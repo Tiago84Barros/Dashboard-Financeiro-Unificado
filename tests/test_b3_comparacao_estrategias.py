@@ -1,27 +1,9 @@
-"""Régua da §29: rendimento pela razão ajustado/bruto, renda e veredito."""
-import math
+"""Régua da §29: renda e valorização pelo pregão diário, trajetória e veredito."""
+from datetime import date
 
 import pytest
 
 import core.b3_comparacao_estrategias as ce
-
-
-def test_rendimento_pela_razao_mede_so_o_provento():
-    # Preço bruto 10 -> 11 (+10%), ajustado 10 -> 11,55 (+15,5%): 5% de provento.
-    assert ce.rendimento_por_razao(10, 10, 11, 11.55) == pytest.approx(0.05)
-
-
-def test_desdobramento_nas_duas_series_nao_vira_provento():
-    # As duas séries descontam o desdobramento: a razão não muda.
-    assert ce.rendimento_por_razao(20, 18, 10, 9) == pytest.approx(0.0)
-
-
-def test_ruido_negativo_pequeno_vira_zero_e_salto_vira_ausencia():
-    assert ce.rendimento_por_razao(10, 10, 10, 9.8) == 0.0
-    assert ce.rendimento_por_razao(10, 10, 10, 9.0) is None      # -10%
-    assert ce.rendimento_por_razao(10, 10, 10, 25.0) is None     # +150%
-    assert ce.rendimento_por_razao(None, 10, 10, 10) is None
-    assert ce.rendimento_por_razao(0, 10, 10, 10) is None
 
 
 def test_carteira_renormaliza_sobre_quem_tem_dado():
@@ -33,14 +15,15 @@ def test_carteira_renormaliza_sobre_quem_tem_dado():
 
 
 def test_trajetoria_gasta_a_renda_e_cresce_so_pelo_preco():
-    # Exemplo da revisão: fechamento 10 -> 11, ajustado 10 -> 11,55.
-    fator = ce.rendimento_por_razao(10.0, 10.0, 11.0, 11.55)
-    assert fator == pytest.approx(0.05)
+    # Exemplo da revisão: preço 10 -> 11 e 5% de provento reinvestido.
+    fator = 0.05
     t = ce.trajetoria_de_renda([
-        {"safra": 2017, "retorno": 0.155, "rendimento": fator, "renda_caixa": 0.048},
-        {"safra": 2018, "retorno": 0.155, "rendimento": fator, "renda_caixa": 0.048},
+        {"safra": 2017, "retorno": 0.155, "rendimento": fator, "renda_caixa": 0.048,
+         "valorizacao": 0.10},
+        {"safra": 2018, "retorno": 0.155, "rendimento": fator, "renda_caixa": 0.048,
+         "valorizacao": 0.10},
     ], capital=100.0)
-    # O capital cresce só pelo preço: 100 x 1,155 / 1,05 = 110 (não 110,50).
+    # O capital cresce só pelo preço: 100 x 1,10 = 110 (não 110,50).
     assert t["anos"][1]["capital_inicio"] == pytest.approx(110.0)
     assert t["capital_final"] == pytest.approx(121.0)
     # A renda é o caixa recebido, não o fator.
@@ -53,9 +36,9 @@ def test_trajetoria_gasta_a_renda_e_cresce_so_pelo_preco():
 
 def test_ano_sem_rendimento_deixa_a_trajetoria_insuficiente_e_nao_vira_zero():
     t = ce.trajetoria_de_renda([
-        {"safra": 2017, "retorno": 0.0, "rendimento": 0.05, "renda_caixa": 0.05},
-        {"safra": 2018, "retorno": 0.0, "rendimento": None, "renda_caixa": None},
-        {"safra": 2019, "retorno": 0.0, "rendimento": 0.05, "renda_caixa": 0.05},
+        {"safra": 2017, "rendimento": 0.05, "renda_caixa": 0.05, "valorizacao": 0.0},
+        {"safra": 2018, "rendimento": None, "renda_caixa": None, "valorizacao": None},
+        {"safra": 2019, "rendimento": 0.05, "renda_caixa": 0.05, "valorizacao": 0.0},
     ], capital=100.0)
     assert t["insuficiente"] is True and t["safras_sem_rendimento"] == [2018]
     for k in ("capital_final", "renda_total", "crescimento_renda_aa",
@@ -64,37 +47,94 @@ def test_ano_sem_rendimento_deixa_a_trajetoria_insuficiente_e_nao_vira_zero():
     assert t["anos"][1]["renda"] is None and t["anos"][2]["capital_inicio"] is None
     # Renda zero MEDIDA continua sendo dado: tendência indefinida, queda contada.
     z = ce.trajetoria_de_renda([
-        {"safra": 2017, "retorno": 0.0, "rendimento": 0.05, "renda_caixa": 0.05},
-        {"safra": 2018, "retorno": 0.0, "rendimento": 0.0, "renda_caixa": 0.0},
+        {"safra": 2017, "rendimento": 0.05, "renda_caixa": 0.05, "valorizacao": 0.0},
+        {"safra": 2018, "rendimento": 0.0, "renda_caixa": 0.0, "valorizacao": 0.0},
     ], capital=100.0)
     assert z["insuficiente"] is False
     assert z["crescimento_renda_aa"] is None and z["quedas_de_renda"] == 1
 
 
-def test_rendimentos_do_ano_separa_fator_e_caixa_da_serie_diaria():
-    # Preço sobe 10 -> 11 em dois passos; provento de 0,50 por ação na data ex
-    # (ajuste retroativo: r = P_{i-1} / (P_{i-1} - D) no dia).
-    c = [10.0, 10.5, 11.0]
-    r_ex = 10.5 / (10.5 - 0.5)
-    a = [10.0, 10.5, 11.0 * r_ex]
-    y = ce.rendimentos_do_ano(zip(c, a))
-    assert y["fator"] == pytest.approx(r_ex - 1.0)
-    # Caixa = 0,50 / 10 (capital do início), não o fator.
+def test_pregao_separa_fator_caixa_e_valorizacao():
+    # Preço 10 -> 10,5 -> 11; provento de 0,50 por ação no último dia.
+    # O motor dá 1 + ret = (k x preco + caixa) / P_{t-1}.
+    linhas = [(10.0, None, 1.0, 0.0),
+              (10.5, 0.05, 1.0, 0.0),
+              (11.0, (11.0 + 0.5) / 10.5 - 1.0, 1.0, 0.5)]
+    y = ce.rendimentos_do_pregao(linhas)
+    # Caixa = 0,50 / 10 (capital do início).
     assert y["caixa"] == pytest.approx(0.05)
+    assert y["preco"] == pytest.approx(0.10)
+    # 1 + retorno = (1 + valorização) x (1 + fator).
+    assert (1 + y["preco"]) * (1 + y["fator"]) == pytest.approx(11.5 / 10.0)
     # Sem provento: fator e caixa zero.
-    assert ce.rendimentos_do_ano([(10.0, 9.0), (11.0, 9.9)]) == {"fator": 0.0, "caixa": 0.0}
+    z = ce.rendimentos_do_pregao([(10.0, None, 1.0, 0.0), (11.0, 0.10, 1.0, 0.0)])
+    assert z == {"fator": 0.0, "caixa": 0.0, "preco": pytest.approx(0.10)}
 
 
-def test_rendimentos_do_ano_ignora_desdobramento_e_tira_quebra():
-    # Desdobramento 2:1 com as duas séries saltando juntas (razão ~1): o índice
-    # de preço que pesa o caixa não cai pela metade.
-    serie = [(20.0, 20.0), (10.0, 10.0), (10.0, 10.0 * 10.0 / 9.5)]
-    y = ce.rendimentos_do_ano(serie)
-    assert y["caixa"] == pytest.approx(0.05)
-    # Razão diária fora da faixa é quebra: o ticker-ano sai.
-    assert ce.rendimentos_do_ano([(10.0, 10.0), (10.0, 9.0)]) is None
-    assert ce.rendimentos_do_ano([(10.0, 10.0)]) is None
-    assert ce.rendimentos_do_ano([(10.0, 10.0), (0.0, 1.0)]) is None
+def test_pregao_desdobramento_multiplica_acoes_e_caixa():
+    # Desdobramento 2:1 no 2º dia (k = 2, preço 20 -> 10); provento de 0,50 por
+    # ação nova no 3º: quem tinha uma ação recebe 2 x 0,50 = 1,00.
+    linhas = [(20.0, None, 1.0, 0.0),
+              (10.0, 0.0, 2.0, 0.0),
+              (10.0, 0.5 / 10.0, 1.0, 0.5)]
+    y = ce.rendimentos_do_pregao(linhas)
+    assert y["preco"] == pytest.approx(0.0)      # 2 x 10 / 20 - 1
+    assert y["caixa"] == pytest.approx(1.0 / 20.0)
+    assert y["fator"] == pytest.approx(0.05)
+
+
+def test_pregao_sem_retorno_conta_zero_e_dado_ruim_sai():
+    # ret vazio (salto sem evento): o motor põe k = P_ant / P e caixa 0.
+    y = ce.rendimentos_do_pregao([(10.0, None, 1.0, 0.0),
+                                  (20.0, float("nan"), 0.5, 0.0)])
+    assert y["preco"] == pytest.approx(0.0) and y["fator"] == 0.0
+    assert ce.rendimentos_do_pregao([(10.0, None, 1.0, 0.0)]) is None
+    assert ce.rendimentos_do_pregao([(0.0, None, 1.0, 0.0), (10.0, 0.0, 1.0, 0.0)]) is None
+    assert ce.rendimentos_do_pregao([(10.0, None, 1.0, 0.0), (10.0, 0.0, 0.0, 0.0)]) is None
+    # Caixa de 150% do capital é dado ruim, não renda.
+    assert ce.rendimentos_do_pregao([(10.0, None, 1.0, 0.0),
+                                     (10.0, 1.5, 1.0, 15.0)]) is None
+    # Ruído negativo pequeno vira zero.
+    r = ce.rendimentos_do_pregao([(10.0, None, 1.0, 0.0), (10.0, -0.01, 1.0, 0.0)])
+    assert r["fator"] == 0.0 and r["preco"] == pytest.approx(0.0)
+
+
+def test_eventos_de_acoes_filtra_rotulo_papel_e_fator():
+    dd = {
+        "cashDividends": [{"isinCode": "BRXXXXACNOR0"}, {"isinCode": "BRXXXXACNOR0"},
+                          {"isinCode": "BRXXXXR01OR0"}],
+        "stockDividends": [
+            {"label": "DESDOBRAMENTO", "factor": 5, "lastDatePrior": "2021-05-03T00:00:00Z",
+             "assetIssued": "BRXXXXACNOR0"},
+            {"label": "BONIFICACAO", "factor": 1.1, "lastDatePrior": "2019-04-30",
+             "assetIssued": None},
+            {"label": "GRUPAMENTO", "factor": 0.008, "lastDatePrior": "2023-08-01"},
+            # resgate e subscrição não ajustam provento
+            {"label": "RESG TOTAL RV", "factor": 1, "lastDatePrior": "2022-01-01"},
+            {"label": "SUBSCRICAO", "factor": 0.2, "lastDatePrior": "2022-02-01"},
+            # outro papel (recibo) e fator 1 ou inválido ficam de fora
+            {"label": "BONIFICACAO", "factor": 1.2, "lastDatePrior": "2020-01-02",
+             "assetIssued": "BRXXXXR01OR0"},
+            {"label": "DESDOBRAMENTO", "factor": 1, "lastDatePrior": "2020-06-01"},
+            {"label": "DESDOBRAMENTO", "factor": None, "lastDatePrior": "2020-07-01"},
+        ],
+    }
+    assert ce.eventos_de_acoes(dd) == [(date(2019, 4, 30), 1.1), (date(2021, 5, 3), 5.0),
+                                      (date(2023, 8, 1), 0.008)]
+    assert ce.eventos_de_acoes(None) == [] and ce.eventos_de_acoes({}) == []
+
+
+def test_fator_de_desajuste_conta_so_eventos_depois_da_data_com():
+    ev = [(date(2019, 4, 30), 1.1), (date(2021, 5, 3), 5.0), (date(2023, 8, 1), 0.008)]
+    # Provento de 2020: desdobramento de 2021 e grupamento de 2023 depois dele.
+    assert ce.fator_de_desajuste(ev, date(2020, 6, 1)) == pytest.approx(5.0 * 0.008)
+    # Na mesma data com do evento, o provento é da ação antiga: não conta.
+    assert ce.fator_de_desajuste(ev, date(2021, 5, 3)) == pytest.approx(0.008)
+    assert ce.fator_de_desajuste(ev, "2018-01-02") == pytest.approx(1.1 * 5.0 * 0.008)
+    assert ce.fator_de_desajuste(ev, date(2024, 1, 2)) == 1.0
+    assert ce.fator_de_desajuste([], date(2020, 1, 2)) == 1.0
+    assert ce.fator_de_desajuste(ev, None) == 1.0
+    assert ce.fator_de_desajuste(ev, float("nan")) == 1.0
 
 
 def test_decisao_reprova_r2_e_r3_com_trajetoria_insuficiente():
@@ -155,4 +195,100 @@ def test_constantes_da_regra_registradas():
     assert ce.CAPITAL_INICIAL == 100_000.0
     assert ce.TOLERANCIA_PONTA_DIAS == 45
     assert (ce.RENDIMENTO_MIN, ce.RENDIMENTO_MAX) == (-0.05, 1.0)
-    assert math.isclose(ce.rendimento_por_razao(1, 1, 1, 1), 0.0)
+    assert ce.VERSAO == "1.3.1"
+    assert ce.ROTULOS_DE_ACOES == {"DESDOBRAMENTO", "BONIFICACAO", "GRUPAMENTO"}
+
+
+def test_valorizacao_da_carteira_e_ponderada_papel_a_papel():
+    # Exemplo da revisão do #810 (régua 1.1.0): pesos iguais, A +100% sem
+    # provento, B 0% de preço com fator de 20%. Retorno total 60%, fator médio
+    # 10%: 1,60/1,10 = 1,4545 não é a valorização. A certa é 50%.
+    rend = {"A": {"fator": 0.0, "caixa": 0.0, "preco": 1.0},
+            "B": {"fator": 0.2, "caixa": 0.2, "preco": 0.0}}
+    lin = ce.linha_de_renda(2017, {"A": 0.5, "B": 0.5}, rend, liquido=0.60, bruto=0.60)
+    assert lin["valorizacao"] == pytest.approx(0.5)
+    assert lin["renda_caixa"] == pytest.approx(0.1)
+    assert lin["rendimento"] == pytest.approx(0.1)
+    assert lin["fator_custo"] == pytest.approx(1.0) and lin["cobertura"] == 1.0
+    t = ce.trajetoria_de_renda([lin], capital=100.0)
+    assert t["capital_final"] == pytest.approx(150.0)
+    assert t["renda_total"] == pytest.approx(10.0)
+
+
+def test_linha_de_renda_aplica_o_custo_e_renormaliza():
+    rend = {"A": {"fator": 0.0, "caixa": 0.0, "preco": 0.10}, "B": None}
+    lin = ce.linha_de_renda(2017, {"a": 0.5, "b": 0.5}, rend, liquido=0.089, bruto=0.10)
+    assert lin["valorizacao"] == pytest.approx(0.10)
+    assert lin["cobertura"] == pytest.approx(0.5)
+    assert lin["fator_custo"] == pytest.approx(1.089 / 1.10)
+    t = ce.trajetoria_de_renda([lin], capital=100.0)
+    assert t["capital_final"] == pytest.approx(100.0 * 1.10 * 1.089 / 1.10)
+    # Sem nenhum papel com dado: a linha fica sem valorização e a trajetória,
+    # insuficiente.
+    vazia = ce.linha_de_renda(2018, {"B": 1.0}, rend, liquido=0.0)
+    assert vazia["valorizacao"] is None and vazia["renda_caixa"] is None
+    assert ce.trajetoria_de_renda([vazia])["insuficiente"] is True
+
+
+def test_custo_de_abril_reduz_o_capital_que_rende():
+    """O custo sai no rebalanceamento, antes do ano: a renda é sobre o investido.
+
+    Capital 100, fator de custo 0,99 e provento de 10%: renda 9,90, não 10.
+    """
+    t = ce.trajetoria_de_renda([
+        {"safra": 2017, "renda_caixa": 0.10, "valorizacao": 0.0, "fator_custo": 0.99},
+        {"safra": 2018, "renda_caixa": 0.10, "valorizacao": 0.0, "fator_custo": 1.0},
+    ], capital=100.0)
+    assert t["anos"][0]["capital_investido"] == pytest.approx(99.0)
+    assert t["anos"][0]["renda"] == pytest.approx(9.90)
+    assert t["anos"][1]["capital_inicio"] == pytest.approx(99.0)
+    assert t["anos"][1]["renda"] == pytest.approx(9.90)
+    assert t["capital_final"] == pytest.approx(99.0)
+
+
+
+def test_provento_com_evento_depois_da_data_com_sai_da_renda():
+    import pandas as pd
+
+    linhas = pd.DataFrame({
+        "ticker": ["aaaa3", "AAAA3", "AAAA3", "BBBB3", "CCCC3"],
+        "ex_date": ["2020-03-01", "2021-06-01", None, "2019-01-01", "2019-01-01"],
+        "event_date": [None, None, "2022-01-01", None, None],
+    })
+    # AAAA3 desdobrou em 01/06/2021: o provento de antes sai (valor talvez
+    # dividido), o do mesmo dia e o de depois (event_date na falta da ex) ficam.
+    # BBBB3 segue o id "X" da cadeia, que não tem evento; CCCC3 tem evento antigo.
+    eventos = {"AAAA3": [date(2021, 6, 1), "2018-01-01"], "CCCC3": ["2018-05-01"]}
+    ids = {"BBBB3": "X"}
+    fica, saiu = ce.proventos_de_base_conhecida(linhas, eventos, lambda t: ids.get(t, t))
+    assert saiu == 1
+    assert list(fica.index) == [1, 2, 3, 4]
+    # Sem data nenhuma e com evento: sai (base desconhecida).
+    sem = pd.DataFrame({"ticker": ["AAAA3"], "ex_date": [None]})
+    assert ce.proventos_de_base_conhecida(sem, eventos)[1] == 1
+    vazio = pd.DataFrame(columns=["ticker", "ex_date"])
+    assert ce.proventos_de_base_conhecida(vazio, eventos)[1] == 0
+
+
+def test_cisao_entra_no_caixa_mas_nao_na_renda():
+    import pandas as pd
+
+    from core import carteira20_retornos as cr
+
+    linhas = []
+    for k, dia in enumerate(pd.bdate_range("2026-09-01", "2026-10-30")):
+        cisao = dia >= pd.Timestamp("2026-10-20")
+        for t in ("AAAA3", *(f"X{n:03d}3" for n in range(25))):
+            close, spec = 10.0, "ON NM"
+            if t == "AAAA3" and cisao:
+                close, spec = 7.0, "ON EC NM"   # cisão: cai 30% e marca "C"
+            linhas.append({"ticker": t, "trade_date": dia, "bdi": "02",
+                           "specification": spec, "close": close, "fator_cotacao": 1})
+    pregoes = cr.pregoes_de_acoes(linhas, {x["ticker"] for x in linhas})
+    ids = {t: t for t in pregoes["ticker"].unique()}
+    vazio = pd.DataFrame(columns=["ticker", "ex_date", "payment_date", "amount", "type"])
+    r = cr.calcular(pregoes, vazio, ids, date(2026, 10, 1), componentes=True)
+    a = r[r["id"] == "AAAA3"]
+    assert a["caixa"].sum() == pytest.approx(3.0)   # o valor da cisão volta no retorno
+    assert a["renda"].sum() == 0.0                  # mas não é dividendo
+    assert (r["renda"] <= r["caixa"] + 1e-12).all()
