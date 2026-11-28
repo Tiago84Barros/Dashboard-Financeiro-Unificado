@@ -2511,15 +2511,15 @@ Os braços, contra pesos iguais no universo (líquido):
 
 | Braço | Excesso médio (p.p.) | IC 95% | Renda (cresc./ano) | Quedas de renda | Capital final (base 100) |
 |---|---|---|---|---|---|
-| Queda, terço negativo (sob a regra) | +16,4 | [1,1; 41,2] | 27,0% | 3 | 366 |
-| **Aportar em todas (controle)** | **+18,0** | [1,6; 44,9] | 27,5% | 2 | 389 |
-| Terço, sem exigir negativo | +16,2 | [1,1; 41,0] | 27,2% | 3 | 362 |
-| Limiar −20% | +18,2 | [1,3; 46,0] | 27,1% | 2 | 387 |
-| Queda, aporte 20% | +15,8 | [1,3; 39,4] | 26,6% | 3 | 360 |
-| Aportar em todas, aporte 20% | +17,6 | [1,8; 43,6] | 27,3% | 3 | 385 |
-| Equilíbrio da §26 | +16,0 | [1,2; 39,5] | 25,0% | 2 | 363 |
-| Rota na régua da §19 | +16,3 | [2,8; 38,5] | 25,0% | 2 | 371 |
-| Pesos iguais no universo | — | — | 18,1% | 3 | 185 |
+| Queda, terço negativo (sob a regra) | +16,4 | [1,1; 41,2] | 24,9% | 2 | 421 |
+| **Aportar em todas (controle)** | **+18,0** | [1,6; 44,9] | 26,4% | 2 | 444 |
+| Terço, sem exigir negativo | +16,2 | [1,1; 41,0] | 25,2% | 2 | 423 |
+| Limiar −20% | +18,2 | [1,3; 46,0] | 25,7% | 2 | 429 |
+| Queda, aporte 20% | +15,8 | [1,3; 39,4] | 24,8% | 2 | 417 |
+| Aportar em todas, aporte 20% | +17,6 | [1,8; 43,6] | 26,5% | 2 | 443 |
+| Equilíbrio da §26 | +16,0 | [1,2; 39,5] | 23,9% | 2 | 409 |
+| Rota na régua da §19 | +16,3 | [2,8; 38,5] | 25,1% | 2 | 434 |
+| Pesos iguais no universo | — | — | 20,4% | 2 | 223 |
 
 Informativos (diferença pareada líquida):
 
@@ -2536,6 +2536,12 @@ O 2º passo só agiu em **3 das 9 safras**: 2020 (2 caídas, 30% do dinheiro),
 2023 (10 caídas, 27%) e 2024 (5 caídas, 56%). Nas outras, os nomes que
 entraram na lista levaram todo o dinheiro. A diferença de 2025 vem dos pesos
 herdados de 2024.
+
+Renda e capital na régua 1.3.2 da §29 (28/11/2026): renda em dinheiro só do
+provento observado, lida do pregão diário, e a mesma linha da §29
+(`ce.linha_de_renda`); a linha "Rota na régua da §19" bate com a rota de valor
+da §29. O excesso e as diferenças pareadas são de retorno e não mudam com a
+régua da renda.
 
 O braço passa, formalmente, nos testes da §19 e em R2 e R3 da §29: isso mede
 a rota, não a concentração. A pergunta da §30 é a diferença contra o

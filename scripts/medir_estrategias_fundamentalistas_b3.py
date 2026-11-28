@@ -1296,19 +1296,18 @@ def medir_aporte_na_queda(rc: dict, *, dry_run: bool = False) -> int:
         todos |= {str(t).upper() for t in por_ano[s]["universo"]}
     rend = pontas_de_preco(todos, safras)
 
-    def y_de(s, campo):
-        return {tk: (None if v is None else v[campo])
-                for (tk, ss), v in rend.items() if ss == s}
-
-    fator = {s: y_de(s, "fator") for s in safras}
-    caixa = {s: y_de(s, "caixa") for s in safras}
+    # A mesma linha da §29 (`ce.linha_de_renda`, régua 1.3.2): renda só do
+    # provento observado, o estimado pela queda do preço fica no retorno, e o
+    # ano em caixa rende a Selic (`ce.linha_de_caixa`).
+    rend_por_safra = {s: {tk: v for (tk, ss), v in rend.items() if ss == s}
+                      for s in safras}
     ew_linhas = []
     for s in safras:
-        uni = [str(t).upper() for t in por_ano[s]["universo"]]
-        y, _ = ce.rendimento_medio(uni, fator[s])
-        yc, _ = ce.rendimento_medio(uni, caixa[s])
-        ew_linhas.append({"safra": s, "retorno": base_ew[s], "rendimento": y,
-                          "renda_caixa": yc})
+        uni = list(dict.fromkeys(str(t).upper() for t in por_ano[s]["universo"]))
+        lin = ce.linha_de_renda(s, {t: 1.0 for t in uni}, rend_por_safra[s],
+                                liquido=base_ew[s])
+        lin.pop("cobertura")
+        ew_linhas.append(lin)
     renda_ew = ce.trajetoria_de_renda(ew_linhas)
 
     def renda_do(m):
@@ -1317,14 +1316,16 @@ def medir_aporte_na_queda(rc: dict, *, dry_run: bool = False) -> int:
             s = int(t["safra"])
             if s not in base_ew or t.get("liquido") is None:
                 continue
-            ps = t.get("fracoes")
-            if ps is None:  # régua da §19: pesos iguais na lista
-                ps = {tk: 1.0 / len(listas[s]) for tk in listas[s]} if listas[s] else {}
-            y, c = ce.rendimento_da_carteira(ps, fator[s])
-            yc, _ = ce.rendimento_da_carteira(ps, caixa[s])
-            cob[str(s)] = c
-            lin.append({"safra": s, "retorno": float(t["liquido"]), "rendimento": y,
-                        "renda_caixa": yc})
+            if t.get("caixa"):
+                linha = ce.linha_de_caixa(s, liquido=t["liquido"], bruto=t.get("bruto"))
+            else:
+                ps = t.get("fracoes")
+                if ps is None:  # régua da §19: pesos iguais na lista
+                    ps = {tk: 1.0 / len(listas[s]) for tk in listas[s]} if listas[s] else {}
+                linha = ce.linha_de_renda(s, ps, rend_por_safra.get(s, {}),
+                                          liquido=t["liquido"], bruto=t.get("bruto"))
+            cob[str(s)] = linha.pop("cobertura")
+            lin.append(linha)
         return ce.trajetoria_de_renda(lin), cob
 
     def pareada(controle, braco, chave="liquido"):
