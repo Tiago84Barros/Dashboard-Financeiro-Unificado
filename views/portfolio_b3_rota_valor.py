@@ -3,13 +3,14 @@ views/portfolio_b3_rota_valor.py — carteira "rota de valor" na aba B3.
 
 Estratégia padrão da aba desde 26/11/2026, por escolha do usuário depois da
 comparação da §29 do guia (`core/b3_comparacao_estrategias.py`), confirmada em
-27/11/2026 na régua 1.3.0 (1.3.1 desde 28/11). Nela, com a renda lida do pregão diário, a rota de
-valor inteira passa o retorno sobre pesos iguais (+16,3 pp, IC acima de zero) e
-o capital final pelo preço, mas falha a R2: a renda caiu em 3 anos, contra 2 de
-pesos iguais (a terceira, 2024, de cerca de 1%). A regra escolheria
-``nota_fatores``; o usuário manteve a rota, fora da regra. A tela lê as duas
-escolhas do arquivo (``escolha`` e ``decisao_do_usuario``) e diz a diferença
-(`ressalva_da_regra`), em vez de afirmar que a rota passa.
+27/11/2026. Nas réguas 1.3.0 e 1.3.1 a rota falhava a R2 (3 quedas de
+renda contra 2 de pesos iguais) e a regra escolhia ``nota_fatores``; o
+usuário manteve a rota. Na régua 1.3.2 (28/11, renda só do provento
+observado) a rota de valor inteira passa nas três: retorno sobre pesos iguais
+(+16,3 pp, IC acima de zero), renda com 2 quedas, como pesos iguais, e capital
+final pelo preço; a regra também a escolhe. A tela lê as duas escolhas do
+arquivo (``escolha`` e ``decisao_do_usuario``) e só avisa quando divergem
+(`ressalva_da_regra`).
 
 A regra é a da medição: `core.b3_estrategias_fundamentalistas.carteira_rota_valor`
 sobre o quadro de decisão de hoje, com a Selic do ano anterior à safra

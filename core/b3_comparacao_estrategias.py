@@ -35,13 +35,25 @@ a régua 1.3.1 abaixo). O código da série segue as trocas de ticker
 
 Régua 1.3.1 (28/11/2026), achados da quinta revisão do PR #810:
 
-- a renda é só dividendo e JCP: o motor devolve ``renda = D + D_imp``, sem o
-  ``k × dist`` da cisão ou da restituição de capital, que fica no retorno
+- a renda é só dividendo e JCP: o motor devolvia ``renda = D + D_imp``, sem o
+  ``k × dist`` (na 1.3.2 a renda passou a ser só ``D``) da cisão ou da restituição de capital, que fica no retorno
   (e portanto no ``fator``) mas não é provento de quem gasta;
 - o provento do banco (os anos sem foto) com evento de ações depois da data
   com sai da renda (`proventos_de_base_conhecida`): o valor dele já vem
   dividido por um número desconhecido de eventos, e o motor o trata como
   provento ausente, em vez de juntá-lo ao pregão bruto na base errada.
+
+Régua 1.3.2 (28/11/2026), achados da sexta revisão do PR #810:
+
+- a renda é só o provento observado (``D``, o valor da tabela): o estimado
+  (``D_imp``, a queda do preço num dia marcado D/J/X sem valor na tabela)
+  fica no retorno e no ``fator``, mas sai à parte em ``renda_imputada``, com
+  o total e a fração dele na trajetória (``renda_imputada_total``,
+  ``fracao_imputada``);
+- ano em que a estratégia medida ficou em caixa (``"caixa": True`` na safra
+  da simulação de retorno) usa `linha_de_caixa`: renda = juro da Selic,
+  valorização zero; antes a trajetória usava as ações que a regra montou e
+  rejeitou.
 
 Até a régua 1.2.1 a renda saía da razão ajustado/bruto de
 `market.historical_prices`, que é mensal até 2025 e mistura duas bases de
@@ -101,9 +113,10 @@ saída diz isso.
 
 Decisão do usuário de 26/11/2026, confirmada em 27/11/2026: a ``rota_valor``
 inteira (+16,3 pp) é a padrão da tela (`views/portfolio_b3_rota_valor.py`),
-fora da regra. Na régua 1.2.1 a regra escolhia a ``rota_valor_top20``; desde a
-1.3.0 a rota falha a R2 por uma queda de renda a mais e a regra escolheria a
-``nota_fatores``. A regra continua gravando a sua escolha em ``escolha``; a do
+fora da regra. Na régua 1.2.1 a regra escolhia a ``rota_valor_top20``; na 1.3.0
+e na 1.3.1 a rota falhava a R2 por uma queda de renda a mais e a regra escolhia
+a ``nota_fatores``; na 1.3.2 a rota passa nas três e a regra também a escolhe.
+A regra continua gravando a sua escolha em ``escolha``; a do
 usuário vai em ``decisao_do_usuario``.
 
 Funções puras: nada de banco nem de Streamlit.
@@ -113,7 +126,7 @@ from __future__ import annotations
 import math
 from datetime import date
 
-VERSAO = "1.3.1"
+VERSAO = "1.3.2"
 
 CAPITAL_INICIAL = 100_000.0
 TOLERANCIA_PONTA_DIAS = 45
@@ -233,21 +246,25 @@ def fator_de_desajuste(eventos, data_com) -> float:
 def rendimentos_do_pregao(linhas) -> dict | None:
     """Fator, caixa e valorização de um papel na safra, do pregão diário.
 
-    ``linhas``: [(preco, ret, k, renda), ...] em ordem de data, da ponta
+    ``linhas``: [(preco, ret, k, renda[, imputada]), ...] em ordem de data, da ponta
     inicial (véspera da vigência; dela só conta o ``preco``) à final, como
     ``core.carteira20_retornos.calcular(componentes=True)`` devolve: ``preco``
     o fechamento bruto, ``k`` ações novas por antiga no dia, ``renda`` o
     provento de renda por ação antiga (a coluna ``renda`` do motor, sem o
     valor de cisão ou restituição de capital que o ``caixa`` dele inclui) e
     ``ret`` o retorno total do dia. A cisão e a restituição ficam no retorno,
-    e por isso no ``fator``, mas não na renda.
+    e por isso no ``fator``, mas não na renda. ``imputada`` (opcional, régua
+    1.3.2) é o provento estimado pela queda do preço num dia marcado D/J/X
+    sem valor na tabela (a coluna ``renda_imputada`` do motor): fica no
+    ``fator`` e sai à parte em ``caixa_imputado``, nunca no ``caixa``.
     Quem compra uma ação na ponta inicial e gasta os proventos tem ``n`` ações
     (``n ×= k``) e recebe ``n × renda`` em cada dia. Devolve
-    ``{"fator", "caixa", "preco"}`` ou None (dado ruim):
+    ``{"fator", "caixa", "caixa_imputado", "preco"}`` ou None (dado ruim):
 
     - ``preco`` = ``n × P_fim / P_0 - 1``, a valorização só pelo preço;
-    - ``caixa`` = ``Σ n × renda / P_0``, o provento recebido em fração do
-      capital do início;
+    - ``caixa`` = ``Σ n × renda / P_0``, o provento observado recebido, em
+      fração do capital do início;
+    - ``caixa_imputado`` = ``Σ n × imputada / P_0``, o estimado;
     - ``fator`` = ``Π (1 + ret) / (1 + preco) - 1``, o provento reinvestido
       (com a cisão ou a restituição de capital, quando houver):
       ``1 + retorno = (1 + valorização) × (1 + fator)``.
@@ -258,19 +275,21 @@ def rendimentos_do_pregao(linhas) -> dict | None:
     ``RENDIMENTO_MIN`` e 0 vira 0.
     """
     try:
-        pts = [(float(p), r, float(k), float(c)) for p, r, k, c in linhas]
-    except (TypeError, ValueError):
+        pts = [(float(x[0]), x[1], float(x[2]), float(x[3]),
+                float(x[4]) if len(x) > 4 else 0.0) for x in linhas]
+    except (TypeError, ValueError, IndexError):
         return None
     if len(pts) < 2:
         return None
     p0, p1 = pts[0][0], pts[-1][0]
     if not (math.isfinite(p0) and math.isfinite(p1) and p0 > 0 and p1 > 0):
         return None
-    n, caixa, total = 1.0, 0.0, 1.0
-    for _, r, k, c in pts[1:]:
-        if not (math.isfinite(k) and k > 0 and math.isfinite(c)):
+    n, caixa, imput, total = 1.0, 0.0, 0.0, 1.0
+    for _, r, k, c, ci in pts[1:]:
+        if not (math.isfinite(k) and k > 0 and math.isfinite(c) and math.isfinite(ci)):
             return None
         caixa += n * c
+        imput += n * ci
         n *= k
         try:
             r = float(r)
@@ -280,10 +299,13 @@ def rendimentos_do_pregao(linhas) -> dict | None:
     preco = n * p1 / p0 - 1.0
     fator = total / (1.0 + preco) - 1.0
     caixa /= p0
+    imput /= p0
     if not (RENDIMENTO_MIN <= fator < RENDIMENTO_MAX
-            and RENDIMENTO_MIN <= caixa < RENDIMENTO_MAX):
+            and RENDIMENTO_MIN <= caixa < RENDIMENTO_MAX
+            and RENDIMENTO_MIN <= imput < RENDIMENTO_MAX):
         return None
-    return {"fator": max(0.0, fator), "caixa": max(0.0, caixa), "preco": preco}
+    return {"fator": max(0.0, fator), "caixa": max(0.0, caixa),
+            "caixa_imputado": max(0.0, imput), "preco": preco}
 
 
 def rendimento_da_carteira(pesos: dict[str, float],
@@ -317,21 +339,48 @@ def linha_de_renda(safra: int, pesos: dict[str, float],
     papel a papel, renormalizados sobre os mesmos papéis com dado (os três
     têm o mesmo None). ``fator_custo`` = ``(1 + liquido) / (1 + bruto)``, o
     custo de transação da própria régua (1 sem ``bruto``: pesos iguais, que
-    é bruto de custo). Devolve a linha de `trajetoria_de_renda` + ``cobertura``.
+    é bruto de custo). ``renda_imputada`` é o ``caixa_imputado`` ponderado do
+    mesmo jeito: só informa e não entra na renda (régua 1.3.2). Devolve a
+    linha de `trajetoria_de_renda` + ``cobertura``.
     """
-    com = {t: {"fator": v["fator"], "caixa": v["caixa"], "preco": v["preco"]}
+    com = {t: {"fator": v["fator"], "caixa": v["caixa"], "preco": v["preco"],
+               "caixa_imputado": v.get("caixa_imputado", 0.0)}
            for t, v in ((str(t).upper(), (rendimentos or {}).get(str(t).upper()))
                         for t in pesos) if v is not None}
     pes = {str(t).upper(): w for t, w in pesos.items()}
     y, cob = rendimento_da_carteira(pes, {t: v["fator"] for t, v in com.items()})
     yc, _ = rendimento_da_carteira(pes, {t: v["caixa"] for t, v in com.items()})
     vp, _ = rendimento_da_carteira(pes, {t: v["preco"] for t, v in com.items()})
+    yi, _ = rendimento_da_carteira(pes, {t: v["caixa_imputado"] for t, v in com.items()})
     liq = None if liquido is None else float(liquido)
     custo = 1.0
     if liq is not None and bruto is not None and 1.0 + float(bruto) > 0:
         custo = (1.0 + liq) / (1.0 + float(bruto))
     return {"safra": int(safra), "retorno": liq, "rendimento": y, "renda_caixa": yc,
-            "valorizacao": vp, "fator_custo": custo, "cobertura": cob}
+            "renda_imputada": yi, "valorizacao": vp, "fator_custo": custo,
+            "cobertura": cob}
+
+
+def linha_de_caixa(safra: int, *, liquido, bruto) -> dict:
+    """Uma safra em que a estratégia medida ficou em CAIXA (régua 1.3.2).
+
+    É a política de caixa da simulação de retorno (`itens_da_cadeia` e
+    `core.b3_oos_carteira.simular_custos`, ``"caixa": True`` na safra): sem
+    carteira salvável, o investidor vende o que tinha e fica na Selic da
+    vigência (``bruto``), com o custo da venda em ``liquido``. Quem gasta a
+    renda gasta o juro: a renda do ano é o juro sobre o capital investido, o
+    capital não se valoriza e a linha sai marcada ``caixa``. Antes da 1.3.2 a
+    trajetória usava as ações que a regra montou e rejeitou, que a estratégia
+    medida nunca comprou.
+    """
+    liq = None if liquido is None else float(liquido)
+    bru = None if bruto is None else float(bruto)
+    custo = 1.0
+    if liq is not None and bru is not None and 1.0 + bru > 0:
+        custo = (1.0 + liq) / (1.0 + bru)
+    return {"safra": int(safra), "retorno": liq, "rendimento": bru, "renda_caixa": bru,
+            "renda_imputada": 0.0, "valorizacao": None if bru is None else 0.0,
+            "fator_custo": custo, "cobertura": 1.0, "caixa": True}
 
 
 def _tendencia_log(rendas: list[float]) -> float | None:
@@ -374,6 +423,8 @@ def trajetoria_de_renda(linhas: list[dict], capital: float = CAPITAL_INICIAL) ->
         ret = None if t.get("retorno") is None else float(t["retorno"])
         info = {"rendimento": y, "renda_caixa": yc, "valorizacao": vp,
                 "fator_custo": custo, "retorno": ret}
+        if t.get("caixa"):
+            info["caixa"] = True
         if yc is None or vp is None or v is None:
             if yc is None or vp is None:
                 faltam.append(s)
@@ -382,16 +433,20 @@ def trajetoria_de_renda(linhas: list[dict], capital: float = CAPITAL_INICIAL) ->
             continue
         yc, vp = float(yc), float(vp)
         investido = v * custo
+        yi = float(t.get("renda_imputada") or 0.0)
         anos.append({"safra": s, "capital_inicio": v, "capital_investido": investido,
-                     "renda": investido * yc, **info})
+                     "renda": investido * yc, "renda_imputada": investido * yi, **info})
         v = investido * (1.0 + vp)
+    em_caixa = [a["safra"] for a in anos if a.get("caixa")]
     if faltam:
         return {"anos": anos, "insuficiente": True, "safras_sem_rendimento": faltam,
                 "capital_final": None, "renda_total": None,
                 "crescimento_renda_aa": None, "quedas_de_renda": None,
-                "renda_ultimo_sobre_primeiro": None}
+                "renda_ultimo_sobre_primeiro": None, "renda_imputada_total": None,
+                "fracao_imputada": None, "safras_em_caixa": em_caixa}
     rendas = [a["renda"] for a in anos]
     quedas = sum(1 for a, b in zip(rendas, rendas[1:]) if b < a)
+    imputada = sum(a["renda_imputada"] for a in anos)
     return {
         "anos": anos,
         "insuficiente": False,
@@ -402,6 +457,12 @@ def trajetoria_de_renda(linhas: list[dict], capital: float = CAPITAL_INICIAL) ->
         "quedas_de_renda": quedas,
         "renda_ultimo_sobre_primeiro": (rendas[-1] / rendas[0])
         if rendas and rendas[0] > 0 else None,
+        # A renda é só a observada; a estimada (régua 1.3.2) sai ao lado, com
+        # a fração dela sobre as duas somadas, para quem lê medir a dúvida.
+        "renda_imputada_total": imputada,
+        "fracao_imputada": imputada / (sum(rendas) + imputada)
+        if sum(rendas) + imputada > 0 else None,
+        "safras_em_caixa": em_caixa,
     }
 
 

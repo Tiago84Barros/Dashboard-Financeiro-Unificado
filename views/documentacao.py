@@ -548,13 +548,14 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
              "data/oos_comparacao_estrategias_b3.json (scripts/comparar_estrategias_b3.py)",
              "Sem guarda de entrada, piso de qualidade, portão de LLM nem tetos de setor",
              "Nove safras; vantagem concentrada em 2020; giro de ~63% ao ano"),
-            "Na comparação da §29 (renda medida pelo pregão diário) ela tem o maior "
-            "retorno sobre pesos iguais com intervalo acima de zero (+16,3 pp ao ano), "
-            "a renda em dinheiro crescendo mais (25,0% contra 19,2% ao ano) e capital "
-            "final quase o dobro, mas falha a regra da renda: caiu em 3 anos, contra 2 "
-            "de pesos iguais (a de 2024 foi de cerca de 1%). A regra escolheria a "
-            "nota + fatores; o usuário manteve a rota, fora da regra, e a tela diz "
-            "isso. Com IR o intervalo encosta no zero, e sem 2020 a vantagem cai "
+            "Na comparação da §29 (renda medida pelo pregão diário, só o provento "
+            "observado) ela tem o maior retorno sobre pesos iguais com intervalo acima "
+            "de zero (+16,3 pp ao ano), a renda em dinheiro crescendo mais (25,1% "
+            "contra 20,4% ao ano), com 2 quedas como pesos iguais, e capital final "
+            "quase o dobro: passa nas três regras e é também a escolha da regra. "
+            "Passa por pouco: antes, com o provento estimado na renda, caía em 3 anos "
+            "e a regra escolhia a nota + fatores. Se as duas escolhas divergirem, a "
+            "tela avisa. Com IR o intervalo encosta no zero, e sem 2020 a vantagem cai "
             "para +5,8 pp: a tela diz as duas coisas.",
         ),
         "ampla_cp": _node(
@@ -583,10 +584,9 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "Tirar os piores foi a única estratégia com ganho medido fora do zero na B3 "
             "(+2,5 pp ao ano sobre pesos iguais); a líder de cada segmento tem intervalo "
             "que cruza o zero. Por isso foi a padrão até a comparação da §29. Ali ela "
-            "passa nas três regras e é a escolha da regra; a rota de valor rende "
-            "muito mais (+16,3 pp ao ano contra +1,7), mas teve uma queda de renda a "
-            "mais, e o usuário ficou com a rota. Segue no seletor, na mesma régua da "
-            "líder.",
+            "passa nas três regras, mas a rota de valor também passa e rende muito "
+            "mais (+16,3 pp ao ano contra +1,7): a regra e o usuário escolhem a rota. "
+            "Segue no seletor, na mesma régua da líder.",
         ),
     },
 )

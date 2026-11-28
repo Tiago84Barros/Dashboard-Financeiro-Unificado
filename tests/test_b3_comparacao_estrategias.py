@@ -68,7 +68,8 @@ def test_pregao_separa_fator_caixa_e_valorizacao():
     assert (1 + y["preco"]) * (1 + y["fator"]) == pytest.approx(11.5 / 10.0)
     # Sem provento: fator e caixa zero.
     z = ce.rendimentos_do_pregao([(10.0, None, 1.0, 0.0), (11.0, 0.10, 1.0, 0.0)])
-    assert z == {"fator": 0.0, "caixa": 0.0, "preco": pytest.approx(0.10)}
+    assert z == {"fator": 0.0, "caixa": 0.0, "caixa_imputado": 0.0,
+                 "preco": pytest.approx(0.10)}
 
 
 def test_pregao_desdobramento_multiplica_acoes_e_caixa():
@@ -195,7 +196,7 @@ def test_constantes_da_regra_registradas():
     assert ce.CAPITAL_INICIAL == 100_000.0
     assert ce.TOLERANCIA_PONTA_DIAS == 45
     assert (ce.RENDIMENTO_MIN, ce.RENDIMENTO_MAX) == (-0.05, 1.0)
-    assert ce.VERSAO == "1.3.1"
+    assert ce.VERSAO == "1.3.2"
     assert ce.ROTULOS_DE_ACOES == {"DESDOBRAMENTO", "BONIFICACAO", "GRUPAMENTO"}
 
 
@@ -292,3 +293,71 @@ def test_cisao_entra_no_caixa_mas_nao_na_renda():
     assert a["caixa"].sum() == pytest.approx(3.0)   # o valor da cisão volta no retorno
     assert a["renda"].sum() == 0.0                  # mas não é dividendo
     assert (r["renda"] <= r["caixa"] + 1e-12).all()
+
+
+def test_provento_imputado_fica_no_retorno_mas_fora_da_renda():
+    """Régua 1.3.2 (P1 do Codex no #810): dia marcado D sem valor na tabela.
+
+    A queda vira provento estimado: entra no retorno e no caixa do motor, sai
+    na coluna ``renda_imputada`` e não na ``renda`` (o dividendo observado).
+    """
+    import pandas as pd
+
+    from core import carteira20_retornos as cr
+
+    linhas = []
+    for dia in pd.bdate_range("2026-09-01", "2026-10-30"):
+        ex = dia >= pd.Timestamp("2026-10-20")
+        for t in ("AAAA3", *(f"X{n:03d}3" for n in range(25))):
+            close, spec = 10.0, "ON NM"
+            if t == "AAAA3" and ex:
+                close, spec = 9.5, "ON ED NM"   # marca D, sem valor na tabela
+            linhas.append({"ticker": t, "trade_date": dia, "bdi": "02",
+                           "specification": spec, "close": close, "fator_cotacao": 1})
+    pregoes = cr.pregoes_de_acoes(linhas, {x["ticker"] for x in linhas})
+    ids = {t: t for t in pregoes["ticker"].unique()}
+    vazio = pd.DataFrame(columns=["ticker", "ex_date", "payment_date", "amount", "type"])
+    r = cr.calcular(pregoes, vazio, ids, date(2026, 10, 1), componentes=True)
+    a = r[r["id"] == "AAAA3"]
+    assert a["renda_imputada"].sum() == pytest.approx(0.5)
+    assert a["renda"].sum() == 0.0
+    assert a["caixa"].sum() == pytest.approx(0.5)
+    # No rendimento do pregão: fica no fator, sai em caixa_imputado.
+    y = ce.rendimentos_do_pregao(zip(a["preco"], a["ret"], a["k"], a["renda"],
+                                     a["renda_imputada"]))
+    assert y["caixa"] == 0.0
+    assert y["caixa_imputado"] == pytest.approx(0.05)
+    assert y["fator"] == pytest.approx(0.05 / 0.95)
+
+
+def test_renda_imputada_sai_ao_lado_e_nao_entra_na_renda():
+    rend = {"A": {"fator": 0.10, "caixa": 0.06, "caixa_imputado": 0.04, "preco": 0.0},
+            "B": {"fator": 0.0, "caixa": 0.0, "preco": 0.0}}   # sem a chave: zero
+    lin = ce.linha_de_renda(2017, {"A": 0.5, "B": 0.5}, rend, liquido=0.05, bruto=0.05)
+    assert lin["renda_caixa"] == pytest.approx(0.03)
+    assert lin["renda_imputada"] == pytest.approx(0.02)
+    t = ce.trajetoria_de_renda([lin], capital=100.0)
+    assert t["renda_total"] == pytest.approx(3.0)
+    assert t["renda_imputada_total"] == pytest.approx(2.0)
+    assert t["fracao_imputada"] == pytest.approx(0.4)
+    # Tupla de quatro (sem imputada) continua valendo: caixa_imputado zero.
+    y = ce.rendimentos_do_pregao([(10.0, None, 1.0, 0.0), (10.0, 0.01, 1.0, 0.1)])
+    assert y["caixa_imputado"] == 0.0 and y["caixa"] == pytest.approx(0.01)
+
+
+def test_ano_em_caixa_rende_a_selic_e_nao_as_acoes_rejeitadas():
+    """Régua 1.3.2 (P2 do Codex no #810): sem carteira salvável, a simulação de
+    retorno fica em caixa; a trajetória de renda segue a mesma política."""
+    lin = ce.linha_de_caixa(2017, liquido=0.098, bruto=0.10)
+    assert lin["caixa"] is True and lin["cobertura"] == 1.0
+    assert lin["renda_caixa"] == pytest.approx(0.10)
+    assert lin["valorizacao"] == 0.0 and lin["renda_imputada"] == 0.0
+    assert lin["fator_custo"] == pytest.approx(1.098 / 1.10)
+    acoes = {"safra": 2018, "renda_caixa": 0.05, "valorizacao": 0.20, "fator_custo": 1.0}
+    t = ce.trajetoria_de_renda([lin, acoes], capital=100.0)
+    investido = 100.0 * 1.098 / 1.10
+    assert t["anos"][0]["renda"] == pytest.approx(investido * 0.10)
+    assert t["anos"][1]["capital_inicio"] == pytest.approx(investido)
+    assert t["capital_final"] == pytest.approx(investido * 1.20)
+    assert t["safras_em_caixa"] == [2017]
+    assert ce.linha_de_caixa(2019, liquido=None, bruto=None)["valorizacao"] is None
