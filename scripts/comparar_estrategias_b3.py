@@ -48,7 +48,8 @@ DECISAO_DO_USUARIO = {
                "com a rota inteira; na 1.3.0 (renda pelo pregão diário) a rota falha só "
                "a R2, por uma queda de renda a mais que pesos iguais (2024, cerca de "
                "1%), e a regra escolheria nota_fatores; o usuário manteve a rota, "
-               "fora da regra, sem mudar a regra"),
+               "fora da regra, sem mudar a regra; na 1.3.2 (renda só do provento "
+               "observado) a rota passa nas três e a regra também a escolhe"),
 }
 
 
@@ -77,6 +78,11 @@ def pontas_de_preco(tickers, safras, info=None):
     Os eventos contados são os da foto e as marcas B/G novas do COTAHIST.
     ``info`` recebe as contagens (``proventos_do_banco``,
     ``proventos_do_banco_sem_base``).
+
+    Régua 1.3.2: devolve também a renda estimada pela queda do preço
+    (``renda_imputada`` do motor), que entra no retorno e sai da renda; a
+    trajetória a informa à parte. Ano em que a estratégia ficou em caixa usa
+    `ce.linha_de_caixa` (juro da Selic), não as ações rejeitadas.
 
     Para cada safra, a série do papel vai da ponta inicial (último pregão até
     a véspera da vigência) à final (último pregão até o fim dela), as duas
@@ -167,7 +173,7 @@ def pontas_de_preco(tickers, safras, info=None):
                 continue
             h = g[(g["data"] >= d0) & (g["data"] <= d1)]
             saida[(tk, s)] = ce.rendimentos_do_pregao(
-                zip(h["preco"], h["ret"], h["k"], h["renda"]))
+                zip(h["preco"], h["ret"], h["k"], h["renda"], h["renda_imputada"]))
     return saida
 
 
@@ -375,9 +381,15 @@ def main() -> int:
             s = int(t["safra"])
             if s not in base_ew or t.get("liquido") is None:
                 continue
-            ps = pesos[rotulo].get(s, {})
-            linha = ce.linha_de_renda(s, ps, rend_por_safra.get(s, {}),
-                                      liquido=t["liquido"], bruto=t.get("bruto"))
+            # Ano em caixa (régua 1.3.2): a simulação de retorno vendeu tudo e
+            # ficou na Selic; a renda segue a mesma política, e não as ações
+            # que a regra montou e rejeitou.
+            ps = {} if t.get("caixa") else pesos[rotulo].get(s, {})
+            if t.get("caixa"):
+                linha = ce.linha_de_caixa(s, liquido=t["liquido"], bruto=t.get("bruto"))
+            else:
+                linha = ce.linha_de_renda(s, ps, rend_por_safra.get(s, {}),
+                                          liquido=t["liquido"], bruto=t.get("bruto"))
             cob[str(s)] = linha.pop("cobertura")
             nomes[str(s)] = len(ps)
             lin.append(linha)
@@ -399,6 +411,8 @@ def main() -> int:
               f"sem_melhor={vs['media_sem_melhor_safra']} "
               f"renda_aa={renda['crescimento_renda_aa']} quedas={renda['quedas_de_renda']} "
               f"cap={renda['capital_final']} renda_tot={renda['renda_total']} "
+              f"imputada={renda.get('fracao_imputada')} "
+              f"em_caixa={renda.get('safras_em_caixa')} "
               f"insuficiente={renda['insuficiente']} "
               f"falhou={r['decisao']['falhou']}", flush=True)
     print(f"pesos_iguais: renda_aa={renda_ew['crescimento_renda_aa']} "
