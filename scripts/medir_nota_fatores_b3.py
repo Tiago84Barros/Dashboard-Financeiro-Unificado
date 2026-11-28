@@ -57,10 +57,12 @@ def _tirar_piores_pela_nota(universo, scores, corte):
     return [t for t in universo if t not in set(saem)]
 
 
-#: Chaves que uma cadeia alternativa (``simular``) pode devolver a mais.
+#: Chaves que a cadeia (``simular`` ou `oos.simular_custos`) pode devolver a
+#: mais. ``caixa`` marca o ano em que a carteira ficou na Selic: a renda da
+#: §29/§30 usa `ce.linha_de_caixa` nele, e não os pesos vazios.
 _EXTRAS_DA_CADEIA = ("giro_venda", "peso_maior", "peso_menor", "fracoes",
                      "n_continuam", "n_novos", "n_caidas", "sem_caidas",
-                     "fracao_nas_caidas")
+                     "fracao_nas_caidas", "caixa")
 
 
 def medir_escolha(por_safra, escolha, *, precos, selic_macro, taxa, selic_mensal,

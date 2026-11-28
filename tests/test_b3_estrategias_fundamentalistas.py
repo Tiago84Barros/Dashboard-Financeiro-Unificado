@@ -192,8 +192,9 @@ def test_medir_escolha_vazia_vira_caixa_e_mesma_regua(monkeypatch):
     def falsa_cadeia(itens, cost_cfg):
         chamadas["itens"] = itens
         return [{"medida": True, "liquido": 0.10, "bruto": 0.10,
-                 "liquido_com_ir": 0.09, "giro": 0.0, "custo_pct": 0.0}
-                for _ in itens]
+                 "liquido_com_ir": 0.09, "giro": 0.0, "custo_pct": 0.0,
+                 **({"caixa": True} if not it.get("pesos") else {})}
+                for it in itens]
 
     monkeypatch.setattr("core.b3_safras.retorno_da_safra", falso_retorno)
     monkeypatch.setattr(oos, "retornos_por_ticker", lambda *a, **k: {})
@@ -206,6 +207,9 @@ def test_medir_escolha_vazia_vira_caixa_e_mesma_regua(monkeypatch):
         comeca_em=2017)
     assert [t["safra"] for t in out["safras"]] == [2017, 2018]
     assert out["safras"][0]["n_carteira"] == 0
+    # O ano em caixa chega marcado à tabela: a renda da §29/§30 usa a Selic.
+    assert out["safras"][0]["caixa"] is True
+    assert "caixa" not in out["safras"][1]
     assert out["safras"][1]["excesso_ew"] == pytest.approx(0.02)
     assert len(chamadas["itens"]) == 2
 
