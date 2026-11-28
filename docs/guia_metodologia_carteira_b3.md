@@ -2090,3 +2090,311 @@ carteira inteira.
   média segue a que refaz a carteira inteira todo abril, e nenhuma passa.
 
 Nada muda na tela.
+
+## 29. Qual estratégia vira o padrão da Criação de Portfólio B3? (26/11/2026, regra registrada antes de medir)
+
+### Que pergunta responde
+
+Pedido do usuário: comparar todas as estratégias medidas até aqui, com os
+dados já corrigidos (leitor da CVM do #805 e preços limpos em 26/11/2026),
+e decidir qual vira o modelo padrão da criação de portfólio B3. O padrão tem
+de render na **valorização** das ações e no **crescimento contínuo dos
+dividendos**, não só no retorno total.
+
+### O que se mede
+
+Todas as estratégias na mesma rodada (perfil Equilibrado, nove safras,
+abril/2017 a março/2026, mesma régua de custos da §19):
+
+- a líder de cada segmento (carteira padrão das medições, sem portão);
+- a nota + fatores (o padrão da tela desde 20/11/2026) e o corte de 30% só
+  pela nota;
+- a líder com o filtro da nota + fatores (§18);
+- rota de valor, fórmula mágica, qualidade constante, qualidade de três anos
+  e líder segurado (§19); rota de valor com 10, 15 e 20 nomes (§20);
+- dividendo de 6% (§23) e com 5, 10, 15 e 20 nomes (§28); metade rota,
+  metade dividendo (§25); dividendo segurado (§26) e só solvência; solvência
+  em dois anos (§27).
+
+Para cada uma, além do retorno, o **rendimento de dividendos** de cada safra
+e a **trajetória de renda** de quem gasta os dividendos. A régua mora em
+`core/b3_comparacao_estrategias.py`:
+
+- fonte (régua 1.3.0, renda acertada na 1.3.1 e na 1.3.2): o pregão diário do COTAHIST no armazém local
+  (`b3_security_history`, preço bruto, os BDIs de ação do motor: o lote
+  padrão e os papéis em recuperação judicial ou sob regime especial, que a
+  rota de valor compra) e os eventos de cada papel
+  (proventos e ações), com o mesmo motor da Carteira 20
+  (`core/carteira20_retorno.calcular`, `componentes=True`). Cada pregão
+  devolve o preço, o fator de ações `k` (desdobramento, bonificação,
+  grupamento) e o caixa por ação na data ex, com
+  `1 + ret = (k × preço + caixa) / P_anterior`;
+- os proventos da foto da brapi vêm **ajustados pelos próprios
+  desdobramentos e bonificações da foto**; o COTAHIST é bruto. Antes de
+  entrar no motor, cada provento é multiplicado pelos fatores dos eventos de
+  ações com data com posterior à dele (`ce.fator_de_desajuste`), restritos ao
+  papel da foto (`ce.eventos_de_acoes`). Na conferência contra o motor, a
+  razão nova/velha das bonificações caiu para mediana 1,03 (186 de 297 a ±15%);
+  das 451 linhas de proventos do banco que completam anos que a foto não tem,
+  as 70 com evento de ações depois da data com saem da renda (régua 1.3.1,
+  `ce.proventos_de_base_conhecida`): o valor delas já vem dividido por um
+  número desconhecido de eventos, e o motor trata o dia como provento
+  ausente; as outras 381 ficam como estão. Os eventos contados são os da
+  foto e as marcas B/G novas do COTAHIST;
+- da véspera ao fim da vigência (tolerância de 45 dias), papel a papel
+  (`ce.rendimentos_do_pregao`): o número de ações começa em 1 e multiplica por
+  `k`; o caixa de quem gasta é a soma de `n × caixa / P_0`; o índice de preço
+  é `n × P_1 / P_0 - 1`; o **fator** (o provento reinvestido) é
+  `Π(1 + ret) / (1 + preço) - 1`. Pregão sem retorno conta zero;
+- rendimento fora de [-5%, 100%) sai como dado ruim; entre -5% e 0 vira 0;
+  papel sem dado sai e os pesos dos outros se renormalizam, com a cobertura
+  registrada;
+- valorização da carteira (régua 1.2.0): o índice de preço de cada papel
+  entre as duas pontas, pesado papel a papel pelos mesmos pesos
+  renormalizados da renda. Dividir o retorno total da carteira pelo fator
+  agregado não isola o preço quando os papéis têm rendimentos diferentes (a
+  revisão do PR #810 mostrou o caso);
+- trajetória: R$ 100 mil em abril/2017; o custo sai em abril, antes do ano
+  (régua 1.2.1): investido = `capital × fator_custo`; renda = investido ×
+  caixa; o capital cresce só pela valorização, `investido × (1 + valorização)`,
+  com `fator_custo = (1 + retorno líquido) / (1 + retorno bruto)` (1 nos
+  pesos iguais).
+  Safra sem rendimento deixa a trajetória **insuficiente** (R2 e R3
+  reprovam), nunca renda zero. Mede a tendência da renda (reta do log), os
+  anos de queda, a renda total e o capital final.
+
+O benchmark é o de sempre: pesos iguais no universo da safra, com a renda
+pela média simples dos rendimentos do universo.
+
+### Regra de decisão (registrada antes de medir)
+
+`core/b3_comparacao_estrategias.py`, versão 1.0.0, commit anterior à
+medição. Uma estratégia é candidata só se passar nas três:
+
+- **R1 — retorno:** excesso líquido médio sobre pesos iguais acima de zero,
+  com IC 95% acima de zero, e média sem a melhor safra acima de zero (testes
+  a e b da §19);
+- **R2 — dividendo crescendo sem parar:** tendência da renda maior ou igual
+  à dos pesos iguais E anos de queda da renda menores ou iguais aos dos pesos
+  iguais;
+- **R3 — valorização:** capital final (só preço) maior ou igual ao dos pesos
+  iguais.
+
+Entre as candidatas, vira padrão a de maior excesso médio. **Sem candidata,
+a nota + fatores continua o padrão**, e a saída diz qual regra cada uma não
+cumpriu. Só informativos: renda total, a pareada contra a nota + fatores e
+contra a líder, e o retorno com IR.
+
+### Limites declarados antes
+
+- Nove safras. Com cerca de 20 estratégias, a chance de alguma passar R1 por
+  sorte é alta; R2 e R3 são contra o mesmo benchmark e não corrigem isso.
+- As estratégias se sobrepõem (top 5 dentro do top 10, segurado dentro do
+  dividendo): não são testes independentes.
+- O caixa sai dos pagamentos desajustados (régua 1.3.0); o desajuste usa os
+  eventos da foto da brapi e não alcança evento que a foto não tem. O caixa é
+  só dividendo e JCP (régua 1.3.1): cisão e restituição de capital inferidas
+  pela queda do preço entram no retorno, não na renda. O provento estimado
+  pela queda do preço num dia marcado como ex sem valor na tabela também
+  entra no retorno e fica fora da renda (régua 1.3.2); a fração dele sai à
+  parte (`fracao_imputada`, de 0 a 6% da renda observada mais a estimada). Ano
+  em que a estratégia ficou em caixa rende a Selic, com valorização zero
+  (régua 1.3.2). Papel que
+  sai da bolsa no meio da vigência fica sem ponta e sai do cálculo da renda
+  (a régua do retorno já trata a saída).
+- Nas estratégias com aporte (§26, §27) os pesos derivam; o rendimento usa
+  pesos iguais na composição da safra.
+- Pequenas baratas (§23) e os perfis Conservador e Amplo ficam de fora: pedem
+  outra rodada da aba. Carteiras sorteadas (§22) e portão de IA (§21) são
+  referência, não concorrentes.
+- O filtro de -5% a 100% tira pregões com dado ruim que sobrarem.
+- (Achado na régua 1.2.0, resolvido na 1.3.0.) A série de
+  `market.historical_prices` é mensal até 2025 e, em 2026, mistura o ponto do
+  dia 01 com o pregão diário em bases de ajuste diferentes: a razão
+  ajustado/bruto vai e volta e inventava provento. Desde a 1.3.0 a renda e a
+  valorização saem do pregão diário do COTAHIST.
+
+### Como rodar
+
+```bash
+python scripts/comparar_estrategias_b3.py --cache-dir <pasta nova>
+```
+
+Pede o armazém local de pé (`dfu_warehouse`). Grava
+`data/oos_comparacao_estrategias_b3.json`, com a regra, a tabela por safra
+de cada estratégia, a trajetória de renda, a cobertura do rendimento e a
+escolha. Uma pasta de cache nova evita reaproveitar a aba montada antes da
+correção dos preços.
+
+### Resultado (28/11/2026, régua 1.3.2): a rota de valor passa nas três; a regra também a escolhe
+
+Nove safras, 2017 a 2025. Excesso e IC em pontos percentuais ao ano sobre
+pesos iguais, líquidos de custo. Renda: tendência anual da renda em dinheiro
+de quem gasta os dividendos. Capital e renda total em R$ mil, partindo de
+R$ 100 mil.
+
+**Régua 1.1.0 (27/11/2026).** A primeira rodada (26/11, régua 1.0.0) usava o
+fator dos proventos reinvestidos como se fosse o dinheiro recebido e tirava o
+capital por `1 + retorno - fator`, que não isola o preço; um ano sem
+rendimento virava renda zero. A revisão do PR #810 apontou as duas coisas, e
+esta é a rodada corrigida. O excesso (R1) não muda; mudam a renda e o capital.
+A rota de valor continua passando nas três; a fórmula mágica passou a passar
+também (com 3 quedas, igual aos pesos iguais).
+
+**Régua 1.2.0 (27/11/2026).** A segunda revisão do PR #810 mostrou que dividir
+o retorno da carteira pelo fator médio não isola o preço quando os papéis têm
+proventos diferentes; a valorização passou a sair papel a papel. Ao conferir,
+apareceu um defeito mais sério: `market.historical_prices` é **mensal até
+2024**, e a regra que tira desdobramento (salto de 45% com as duas séries
+juntas) também tirava quedas e altas reais de um mês, como março de 2020
+(BOVA11 −31%). O salto agora só é desdobramento entre pregões a até 7 dias.
+Com as duas correções, preço × proventos fecha com o retorno da régua quando
+a cobertura é cheia (rota em 2020: +154,6% contra +153,6%); onde a cobertura
+é menor, os papéis sem ponta (em geral os que saíram da bolsa ou pararam de
+negociar) puxam a valorização para cima, mais nos pesos iguais (71% a 88% do
+peso coberto) do que na rota (78% a 100%). O excesso (R1) não muda; mudam a
+renda e o capital, e as cinco candidatas são as mesmas.
+
+**Régua 1.2.1 (27/11/2026).** A terceira revisão do PR #810 notou que o
+custo de transação sai no rebalanceamento de abril, antes do ano, e a renda
+era calculada sobre o capital de antes do custo. Agora a renda é sobre o
+capital já investido. O efeito é pequeno (o custo anual é de décimos de
+ponto); nenhuma estratégia mudou de veredito.
+
+**Régua 1.3.0 (27/11/2026).** A quarta revisão do PR #810 apontou dois
+defeitos na fonte da renda: a série de `market.historical_prices` é mensal
+(o caixa usava o preço do início do mês, não o da véspera da data ex) e, em
+2026, alterna duas bases de ajuste, o que inventava provento (a renda da
+safra 2025 saltava para 13% a 19% em todas as estratégias); e a costura de
+códigos só seguia `market.ticker_alias`. A renda e a valorização passaram a
+sair do pregão diário bruto do COTAHIST, com os proventos da foto da brapi
+desajustados pelos desdobramentos e bonificações da própria foto, todos os
+BDIs de ação que o motor da Carteira 20 aceita e quatro trocas de código que
+só o COTAHIST mostra (TRPL3/TRPL4 → ISAE3/ISAE4, DTEX3 → DXCO3, ESTC3 →
+YDUQ3, conferidas pelo preço do último pregão antigo e do primeiro novo;
+IGTA3 → IGTI3 fica de fora, foi incorporação). Sem elas a rota perdia o
+passado de ISA Energia, Dexco e Yduqs; a cobertura dela subiu de 50% para
+70% em 2017 e de 78% para 89% em 2020. O excesso (R1) não muda. Mudam a
+renda e o capital, e com eles os vereditos: a rota de valor e a top 20 passam
+a ter 3 quedas de renda (2018, 2023 e 2024; a de 2024 é de cerca de 1%),
+contra 2 dos pesos iguais, e falham a R2; a fórmula mágica e a metade rota,
+metade dividendo também; o corte de 30% pela nota passa a passar.
+
+**Régua 1.3.1 (28/11/2026).** A quinta revisão do PR #810 apontou mais dois
+defeitos na renda. O caixa do motor inclui o valor da cisão ou da restituição
+de capital inferido pela queda do preço (`k × dist`), que volta no retorno mas
+não é provento; agora a renda usa só dividendo e JCP (a coluna `renda` do
+motor). E os proventos do banco, que completam os anos sem foto, trazem o
+valor do dia da coleta, já dividido por eventos de ações que não dá para
+contar; os 70 com evento depois da data com saem da renda, e os 381 sem
+evento ficam. O efeito é pequeno: a rota e as rotas de 10, 15 e 20 nomes não
+mudam; nas outras a renda total muda até R$ 3 mil e a tendência até 0,6 ponto.
+A tendência dos pesos iguais sobe de +18,5% para +19,2% ao ano. Nenhum
+veredito muda; a qualidade de três anos passa de 3 para 2 quedas e continua
+reprovada.
+
+**Régua 1.3.2 (28/11/2026).** A sexta revisão do PR #810 apontou mais dois
+defeitos. O motor estima o provento pela queda do preço quando o COTAHIST
+marca o dia como ex e a tabela não tem o valor (`D_imp`); esse valor entrava
+na renda como dinheiro recebido. Agora a renda é só o provento observado; o
+estimado fica no retorno e sai à parte (`renda_imputada_total`,
+`fracao_imputada`: de 0 a 6% conforme a estratégia, 4,9% na rota, 3,7% nos
+pesos iguais). E nos anos em que a estratégia ficou em caixa (a líder com
+filtro de nota + fatores em 2017), a renda e o capital usavam as ações que a
+regra montou e rejeitou; agora o ano rende a Selic, com valorização zero
+(`safras_em_caixa`). O excesso (R1) não muda. Os vereditos mudam em três: **a
+rota de valor passa nas três** (sem o estimado, a renda de 2023 cai mais,
+34,7 → 23,7, e a de 2024 passa a subir, 23,7 → 24,1: duas quedas, igual aos
+pesos iguais) e vira a escolha da regra; a líder de segmento passa de 4 para 2
+quedas e falha só a R1; a líder com filtro, com 2017 em caixa, passa a falhar
+também a R3. A tendência dos pesos iguais sobe de +19,2% para +20,4% ao ano.
+
+**Pesos iguais (benchmark):** renda +20,4% ao ano, 2 quedas (2020 e 2023),
+capital final 223, renda total 72.
+
+| Estratégia | Excesso | IC 95% | Sem a melhor | Renda a.a. | Quedas | Capital | Renda total | Falhou |
+|---|---|---|---|---|---|---|---|---|
+| rota_valor_top20 | +17,0 | [+1,6; +40,0] | +6,6 | +22,7% | 3 | 384 | 178 | R2 |
+| **rota_valor** (padrão desde 26/11, escolha do usuário; da regra desde a 1.3.2) | **+16,3** | [+2,8; +38,5] | +5,8 | +25,1% | 2 | 434 | 175 | — |
+| rota_valor_top15 | +14,8 | [−1,4; +38,5] | +4,2 | +23,4% | 3 | 345 | 164 | R1, R2 |
+| rota_valor_top10 | +12,0 | [−4,0; +36,0] | +1,0 | +25,0% | 2 | 271 | 162 | R1 |
+| rota_mais_dividendo | +9,2 | [+2,9; +18,6] | +5,0 | +22,4% | 3 | 328 | 136 | R2 |
+| formula_magica | +4,2 | [+0,5; +7,6] | +3,3 | +28,6% | 3 | 248 | 113 | R2 |
+| dividendo_6 | +2,1 | [−3,6; +7,3] | +0,5 | +17,4% | 4 | 217 | 95 | R1, R2, R3 |
+| **nota_fatores** (padrão até 26/11; escolha da regra na 1.3.0 e na 1.3.1) | **+1,7** | [+0,6; +2,8] | +1,5 | +22,1% | 2 | 246 | 85 | — |
+| dividendo_segurado_so_solvencia | +1,7 | [−4,0; +6,5] | +0,5 | +14,9% | 4 | 212 | 89 | R1, R2, R3 |
+| dividendo_segurado | +1,7 | [−4,3; +6,7] | +0,5 | +14,9% | 4 | 209 | 89 | R1, R2, R3 |
+| lider_segmento | +1,2 | [−6,6; +9,4] | −1,0 | +41,5% | 2 | 247 | 96 | R1 |
+| **tirar_30_pela_nota** | **+1,2** | [+0,2; +2,1] | +0,9 | +22,3% | 2 | 258 | 90 | — |
+| dividendo_segurado_dois_anos | +0,9 | [−6,7; +6,3] | −0,3 | +14,3% | 3 | 202 | 87 | R1, R2, R3 |
+| qualidade_constante | +0,8 | [−4,7; +6,2] | −0,9 | +18,0% | 5 | 210 | 90 | R1, R2, R3 |
+| lider_filtro_nota_fatores | +0,7 | [−6,7; +8,1] | −1,3 | +23,4% | 3 | 191 | 90 | R1, R2, R3 |
+| dividendo_6_top5 | +0,4 | [−6,9; +7,2] | −1,8 | +17,4% | 4 | 188 | 142 | R1, R2, R3 |
+| lider_segurado | −0,4 | [−4,7; +3,7] | −1,8 | +32,4% | 2 | 226 | 71 | R1 |
+| dividendo_6_top20 | −0,8 | [−7,3; +5,4] | −2,9 | +16,6% | 4 | 159 | 92 | R1, R2, R3 |
+| qualidade_3_anos | −0,8 | [−5,7; +4,2] | −2,5 | +15,8% | 2 | 194 | 70 | R1, R2, R3 |
+| dividendo_6_top10 | −1,0 | [−8,8; +6,1] | −3,1 | +14,5% | 4 | 153 | 89 | R1, R2, R3 |
+| dividendo_6_top15 | −1,7 | [−8,3; +4,4] | −3,4 | +16,3% | 3 | 149 | 85 | R1, R2, R3 |
+
+Três candidatas: rota_valor, nota_fatores e tirar_30_pela_nota. Pela regra
+registrada, vira padrão a de maior excesso: **rota_valor** (+16,3), a mesma
+que o usuário já tinha escolhido. Cobertura do rendimento: 60% a 100% do peso
+por safra.
+
+Renda da rota de valor por safra, em R$ mil: 6,8; 5,8; 8,9; 12,8; 26,3; 34,7;
+23,7; 24,1; 31,9. Pesos iguais: 3,1; 4,1; 5,0; 4,3; 10,2; 10,7; 9,4; 10,1;
+14,7. A rota fica acima dos pesos iguais em todas as safras e termina com o
+dobro da renda anual; cai em dois anos (2018 e 2023), tantos quanto os pesos
+iguais.
+
+**Ressalvas que a regra não pesa, mas a decisão deve pesar:**
+
+- **A R2 conta quedas, não tamanho, e a rota passa por pouco:** na régua
+  1.3.1 a terceira queda (2024) era de cerca de 1% (24,4 → 24,1); sem o
+  provento estimado, 2024 passa a subir 1% (23,7 → 24,1). O veredito da R2
+  vira por essa margem. A regra não distingue uma queda de 1% de uma de 30%.
+- **A rota de 20 nomes e a rota inteira são a mesma carteira de 2017 a
+  2021** (a rota tinha 20 nomes ou menos). A vantagem da de 20 (+0,7 p.p.)
+  vem toda de 2025 (+18,6 p.p.); ela perde em 2022, 2023 e 2024.
+- **A rota depende de 2020:** +153,6% com nove nomes (PRIO3 e ROMI3 acima de
+  400%). Sem a melhor safra o excesso cai para +5,8 (rota) e +6,6 (20 nomes),
+  ainda acima de zero.
+- **Com IR, só a metade rota, metade dividendo segue com IC acima de zero:**
+  +7,5 [+0,8; +17,3]. A rota cai para +14,3 [−0,0; +37,4], a de 20 para
+  +15,1 [−0,9; +38,6] e a nota + fatores para +0,9 [−0,3; +2,1]. O giro da
+  rota é alto (63% a 66% ao ano, contra 26% da nota + fatores).
+- **Pareada contra a nota + fatores:** rota +14,5 [+0,7; +36,9]; 20 nomes
+  +15,2 [−0,3; +38,3]; metade rota, metade dividendo +7,4 [+1,3; +16,8].
+- **A líder de segmento tem a renda que mais cresce** (+41,5% ao ano, 2
+  quedas), mas não passa no retorno.
+- **As outras duas candidatas ganham pouco:** a nota + fatores rende +1,7 p.p. ao
+  ano sobre pesos iguais e, com IR, o IC cruza o zero (+0,9 [−0,3; +2,1]); o
+  corte de 30% pela nota rende +1,2. A rota rende dez vezes mais.
+- Cerca de 20 estratégias na mesma janela: alguma passar por sorte é
+  provável. As estratégias se sobrepõem, o que não é prova independente.
+
+**Decisão do usuário (26/11/2026, confirmada em 27/11/2026): a rota de
+valor inteira é o padrão da tela, fora da regra.** Na régua 1.2.1 a regra
+escolhia a top 20; o usuário preferiu a rota inteira, que tem o IC mais longe
+do zero e só se separa da top 20 em 2025. Nas réguas 1.3.0 e 1.3.1 a rota
+falhava a R2 por uma queda de renda a mais que os pesos iguais, e a regra
+escolhia a nota + fatores; o usuário manteve a rota. Na régua 1.3.2 a rota
+passa nas três e a regra também a escolhe. A regra não mudou: a escolha dela
+e a do usuário ficam gravadas lado a lado (`escolha` e `decisao_do_usuario`),
+e a tela só avisa quando as duas divergem. A tela abre
+nela desde então, com os seis cards desta medição (excesso
+com IC, com IR, tendência e quedas da renda, capital e renda total) e as
+ressalvas de 2020 e do IR. A nota + fatores e a líder de cada segmento seguem
+no seletor. A carteira de hoje usa a mesma regra
+(`carteira_rota_valor`, pesos iguais) sobre o mesmo quadro de múltiplos e a
+Selic do ano anterior à safra, como aqui.
+
+### Leitura
+
+Pela renda e pela valorização juntas, a rota de valor ganha com folga: a
+renda em dinheiro cresce 25% ao ano (pesos iguais, 20,4%), fica acima da dos
+pesos iguais em todas as safras, e o capital fica quase o dobro. A renda
+tropeça tanto quanto a dos pesos iguais: caiu em dois anos (2018 e 2023). Na
+régua 1.3.1 caía em três, um deles por 1%, e a regra escolhia a nota +
+fatores; o veredito vira por essa margem, e vale lê-lo assim. A metade rota, metade dividendo segue a única que aguenta o
+IR com IC acima de zero.
