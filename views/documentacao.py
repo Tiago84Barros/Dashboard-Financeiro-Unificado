@@ -550,7 +550,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
              "Nove safras; vantagem concentrada em 2020; giro de ~63% ao ano"),
             "Na comparação da §29 (renda medida pelo pregão diário) ela tem o maior "
             "retorno sobre pesos iguais com intervalo acima de zero (+16,3 pp ao ano), "
-            "a renda em dinheiro crescendo mais (25,0% contra 18,5% ao ano) e capital "
+            "a renda em dinheiro crescendo mais (25,0% contra 19,2% ao ano) e capital "
             "final quase o dobro, mas falha a regra da renda: caiu em 3 anos, contra 2 "
             "de pesos iguais (a de 2024 foi de cerca de 1%). A regra escolheria a "
             "nota + fatores; o usuário manteve a rota, fora da regra, e a tela diz "

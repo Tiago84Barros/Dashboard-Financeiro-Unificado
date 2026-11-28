@@ -28,9 +28,20 @@ do COTAHIST é bruto, então o provento é multiplicado de volta pelos mesmos
 eventos que a foto lista (`eventos_de_acoes`, `fator_de_desajuste`). Na
 conferência de 27/11/2026 contra o motor (ticker-ano com bonificação), a
 mediana da razão ficou em 1,03; sem o desajuste, a renda antiga sai menor. Os
-proventos do banco que completam os anos sem foto (451 linhas, 31 com evento
-depois) ficam como estão. O código da série segue as trocas de ticker
+proventos do banco que completam os anos sem foto ficam como estão quando não
+há evento de ações depois da data com (381 de 451 na rodada de 28/11/2026; ver
+a régua 1.3.1 abaixo). O código da série segue as trocas de ticker
 (`market.ticker_alias`), como na Carteira 20.
+
+Régua 1.3.1 (28/11/2026), achados da quinta revisão do PR #810:
+
+- a renda é só dividendo e JCP: o motor devolve ``renda = D + D_imp``, sem o
+  ``k × dist`` da cisão ou da restituição de capital, que fica no retorno
+  (e portanto no ``fator``) mas não é provento de quem gasta;
+- o provento do banco (os anos sem foto) com evento de ações depois da data
+  com sai da renda (`proventos_de_base_conhecida`): o valor dele já vem
+  dividido por um número desconhecido de eventos, e o motor o trata como
+  provento ausente, em vez de juntá-lo ao pregão bruto na base errada.
 
 Até a régua 1.2.1 a renda saía da razão ajustado/bruto de
 `market.historical_prices`, que é mensal até 2025 e mistura duas bases de
@@ -90,7 +101,7 @@ saída diz isso.
 
 Decisão do usuário de 26/11/2026, confirmada em 27/11/2026: a ``rota_valor``
 inteira (+16,3 pp) é a padrão da tela (`views/portfolio_b3_rota_valor.py`),
-fora da regra. Na régua 1.2.1 a regra escolhia a ``rota_valor_top20``; na
+fora da regra. Na régua 1.2.1 a regra escolhia a ``rota_valor_top20``; desde a
 1.3.0 a rota falha a R2 por uma queda de renda a mais e a regra escolheria a
 ``nota_fatores``. A regra continua gravando a sua escolha em ``escolha``; a do
 usuário vai em ``decisao_do_usuario``.
@@ -102,7 +113,7 @@ from __future__ import annotations
 import math
 from datetime import date
 
-VERSAO = "1.3.0"
+VERSAO = "1.3.1"
 
 CAPITAL_INICIAL = 100_000.0
 TOLERANCIA_PONTA_DIAS = 45
@@ -163,6 +174,44 @@ def eventos_de_acoes(dividends_data) -> list[tuple[date, float]]:
     return sorted(saida)
 
 
+def proventos_de_base_conhecida(linhas, datas_de_eventos, chave=None):
+    """(proventos do banco com base conhecida, quantos saíram).
+
+    O valor por ação de ``market.dividends`` é o que a brapi devolveu no dia
+    da coleta, já dividido pelos desdobramentos, grupamentos e bonificações
+    até ali; a data da coleta não fica na linha deduplicada. Sem saber quantos
+    eventos o valor já desconta, ele não volta à base bruta do pregão: o
+    provento com evento de ações **depois** da data com sai da renda (o motor
+    trata o dia como provento ausente) em vez de entrar com valor talvez
+    dividido. Sem evento depois da data com, o valor da coleta já é o bruto
+    e fica.
+
+    ``linhas``: quadro com ``ticker`` e ``ex_date`` (``event_date`` quando
+    falta). ``datas_de_eventos``: {chave: [datas]} dos eventos de ações (os
+    que a foto lista e as marcas B/G do COTAHIST). ``chave`` leva o ticker à
+    chave do dicionário (o id da cadeia de códigos); sem ela, o próprio ticker.
+    """
+    import pandas as pd
+
+    if linhas is None or len(linhas) == 0:
+        return linhas, 0
+    ex = pd.to_datetime(linhas["ex_date"], errors="coerce")
+    if "event_date" in linhas:
+        ex = ex.fillna(pd.to_datetime(linhas["event_date"], errors="coerce"))
+    ultimo = {}
+    for k, datas in (datas_de_eventos or {}).items():
+        ds = [x for x in (_data(d) for d in datas or []) if x is not None]
+        if ds:
+            ultimo[k] = max(ds)
+    sai = []
+    for t, d in zip(linhas["ticker"], ex):
+        t = str(t).strip().upper()
+        u = ultimo.get(chave(t) if chave else t)
+        sai.append(u is not None and (pd.isna(d) or u > d.date()))
+    sai = pd.Series(sai, index=linhas.index)
+    return linhas[~sai], int(sai.sum())
+
+
 def fator_de_desajuste(eventos, data_com) -> float:
     """Π dos fatores com data com depois da do provento (1 sem nenhum).
 
@@ -184,19 +233,23 @@ def fator_de_desajuste(eventos, data_com) -> float:
 def rendimentos_do_pregao(linhas) -> dict | None:
     """Fator, caixa e valorização de um papel na safra, do pregão diário.
 
-    ``linhas``: [(preco, ret, k, caixa), ...] em ordem de data, da ponta
+    ``linhas``: [(preco, ret, k, renda), ...] em ordem de data, da ponta
     inicial (véspera da vigência; dela só conta o ``preco``) à final, como
     ``core.carteira20_retornos.calcular(componentes=True)`` devolve: ``preco``
-    o fechamento bruto, ``k`` ações novas por antiga no dia, ``caixa`` o
-    dinheiro por ação antiga e ``1 + ret = (k × preco + caixa) / P_{t-1}``.
+    o fechamento bruto, ``k`` ações novas por antiga no dia, ``renda`` o
+    provento de renda por ação antiga (a coluna ``renda`` do motor, sem o
+    valor de cisão ou restituição de capital que o ``caixa`` dele inclui) e
+    ``ret`` o retorno total do dia. A cisão e a restituição ficam no retorno,
+    e por isso no ``fator``, mas não na renda.
     Quem compra uma ação na ponta inicial e gasta os proventos tem ``n`` ações
-    (``n ×= k``) e recebe ``n × caixa`` em cada dia. Devolve
+    (``n ×= k``) e recebe ``n × renda`` em cada dia. Devolve
     ``{"fator", "caixa", "preco"}`` ou None (dado ruim):
 
     - ``preco`` = ``n × P_fim / P_0 - 1``, a valorização só pelo preço;
-    - ``caixa`` = ``Σ n × caixa / P_0``, o provento recebido em fração do
+    - ``caixa`` = ``Σ n × renda / P_0``, o provento recebido em fração do
       capital do início;
-    - ``fator`` = ``Π (1 + ret) / (1 + preco) - 1``, o provento reinvestido:
+    - ``fator`` = ``Π (1 + ret) / (1 + preco) - 1``, o provento reinvestido
+      (com a cisão ou a restituição de capital, quando houver):
       ``1 + retorno = (1 + valorização) × (1 + fator)``.
 
     ``ret`` vazio (salto sem evento) conta zero; o motor já põe ``k`` que

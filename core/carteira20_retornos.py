@@ -248,7 +248,9 @@ def calcular(pregoes: pd.DataFrame, proventos: pd.DataFrame, ids_por_ticker: dic
     mensal (``core.carteira20_medicao``) precisa para contar ações inteiras e
     creditar os proventos em caixa. No dia de retorno vazio (salto sem evento)
     ``k`` faz o valor da posição ficar parado, como o retorno zero da curva
-    diária.
+    diária. ``renda`` é a parte do ``caixa`` que é provento de renda (``D +
+    D_imp``): sem ``k × dist``, o valor da cisão ou da restituição de capital
+    inferido pela queda, que entra no retorno e no caixa mas não é dividendo.
     """
     d = _por_ativo(pregoes, ids_por_ticker)
     if d.empty:
@@ -358,4 +360,5 @@ def calcular(pregoes: pd.DataFrame, proventos: pd.DataFrame, ids_por_ticker: dic
         saida["preco"] = d["close_unitario"].to_numpy()
         saida["k"] = np.where(vazio, d["p_ant"] / d["close_unitario"], d["k"])
         saida["caixa"] = np.where(vazio, 0.0, d["k"] * d["dist"] + d["D"] + d["D_imp"])
+        saida["renda"] = np.where(vazio, 0.0, d["D"] + d["D_imp"])
     return saida

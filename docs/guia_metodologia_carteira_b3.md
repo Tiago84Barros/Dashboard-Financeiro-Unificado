@@ -2120,7 +2120,7 @@ Para cada uma, além do retorno, o **rendimento de dividendos** de cada safra
 e a **trajetória de renda** de quem gasta os dividendos. A régua mora em
 `core/b3_comparacao_estrategias.py`:
 
-- fonte (régua 1.3.0): o pregão diário do COTAHIST no armazém local
+- fonte (régua 1.3.0, renda acertada na 1.3.1): o pregão diário do COTAHIST no armazém local
   (`b3_security_history`, preço bruto, os BDIs de ação do motor: o lote
   padrão e os papéis em recuperação judicial ou sob regime especial, que a
   rota de valor compra) e os eventos de cada papel
@@ -2135,8 +2135,12 @@ e a **trajetória de renda** de quem gasta os dividendos. A régua mora em
   ações com data com posterior à dele (`ce.fator_de_desajuste`), restritos ao
   papel da foto (`ce.eventos_de_acoes`). Na conferência contra o motor, a
   razão nova/velha das bonificações caiu para mediana 1,03 (186 de 297 a ±15%);
-  as 451 linhas de proventos do banco que completam anos que a foto não tem
-  ficam como estão (31 delas têm evento depois);
+  das 451 linhas de proventos do banco que completam anos que a foto não tem,
+  as 70 com evento de ações depois da data com saem da renda (régua 1.3.1,
+  `ce.proventos_de_base_conhecida`): o valor delas já vem dividido por um
+  número desconhecido de eventos, e o motor trata o dia como provento
+  ausente; as outras 381 ficam como estão. Os eventos contados são os da
+  foto e as marcas B/G novas do COTAHIST;
 - da véspera ao fim da vigência (tolerância de 45 dias), papel a papel
   (`ce.rendimentos_do_pregao`): o número de ações começa em 1 e multiplica por
   `k`; o caixa de quem gasta é a soma de `n × caixa / P_0`; o índice de preço
@@ -2188,7 +2192,9 @@ contra a líder, e o retorno com IR.
 - As estratégias se sobrepõem (top 5 dentro do top 10, segurado dentro do
   dividendo): não são testes independentes.
 - O caixa sai dos pagamentos desajustados (régua 1.3.0); o desajuste usa os
-  eventos da foto da brapi e não alcança evento que a foto não tem. Papel que
+  eventos da foto da brapi e não alcança evento que a foto não tem. O caixa é
+  só dividendo e JCP (régua 1.3.1): cisão e restituição de capital inferidas
+  pela queda do preço entram no retorno, não na renda. Papel que
   sai da bolsa no meio da vigência fica sem ponta e sai do cálculo da renda
   (a régua do retorno já trata a saída).
 - Nas estratégias com aporte (§26, §27) os pesos derivam; o rendimento usa
@@ -2215,7 +2221,7 @@ de cada estratégia, a trajetória de renda, a cobertura do rendimento e a
 escolha. Uma pasta de cache nova evita reaproveitar a aba montada antes da
 correção dos preços.
 
-### Resultado (27/11/2026, régua 1.3.0): a rota de valor falha só a R2; a regra escolheria a nota + fatores; o usuário manteve a rota
+### Resultado (28/11/2026, régua 1.3.1): a rota de valor falha só a R2; a regra escolheria a nota + fatores; o usuário manteve a rota
 
 Nove safras, 2017 a 2025. Excesso e IC em pontos percentuais ao ano sobre
 pesos iguais, líquidos de custo. Renda: tendência anual da renda em dinheiro
@@ -2269,8 +2275,21 @@ a ter 3 quedas de renda (2018, 2023 e 2024; a de 2024 é de cerca de 1%),
 contra 2 dos pesos iguais, e falham a R2; a fórmula mágica e a metade rota,
 metade dividendo também; o corte de 30% pela nota passa a passar.
 
-**Pesos iguais (benchmark):** renda +18,5% ao ano, 2 quedas (2020 e 2023),
-capital final 223, renda total 76.
+**Régua 1.3.1 (28/11/2026).** A quinta revisão do PR #810 apontou mais dois
+defeitos na renda. O caixa do motor inclui o valor da cisão ou da restituição
+de capital inferido pela queda do preço (`k × dist`), que volta no retorno mas
+não é provento; agora a renda usa só dividendo e JCP (a coluna `renda` do
+motor). E os proventos do banco, que completam os anos sem foto, trazem o
+valor do dia da coleta, já dividido por eventos de ações que não dá para
+contar; os 70 com evento depois da data com saem da renda, e os 381 sem
+evento ficam. O efeito é pequeno: a rota e as rotas de 10, 15 e 20 nomes não
+mudam; nas outras a renda total muda até R$ 3 mil e a tendência até 0,6 ponto.
+A tendência dos pesos iguais sobe de +18,5% para +19,2% ao ano. Nenhum
+veredito muda; a qualidade de três anos passa de 3 para 2 quedas e continua
+reprovada.
+
+**Pesos iguais (benchmark):** renda +19,2% ao ano, 2 quedas (2020 e 2023),
+capital final 223, renda total 74.
 
 | Estratégia | Excesso | IC 95% | Sem a melhor | Renda a.a. | Quedas | Capital | Renda total | Falhou |
 |---|---|---|---|---|---|---|---|---|
@@ -2278,31 +2297,31 @@ capital final 223, renda total 76.
 | rota_valor (padrão desde 26/11, escolha do usuário) | +16,3 | [+2,8; +38,5] | +5,8 | +25,0% | 3 | 434 | 184 | R2 |
 | rota_valor_top15 | +14,8 | [−1,4; +38,5] | +4,2 | +22,9% | 3 | 345 | 171 | R1, R2 |
 | rota_valor_top10 | +12,0 | [−4,0; +36,0] | +1,0 | +24,5% | 2 | 271 | 169 | R1 |
-| rota_mais_dividendo | +9,2 | [+2,9; +18,6] | +5,0 | +21,4% | 3 | 328 | 142 | R2 |
-| formula_magica | +4,2 | [+0,5; +7,6] | +3,3 | +27,8% | 3 | 248 | 120 | R2 |
-| dividendo_6 | +2,1 | [−3,6; +7,3] | +0,5 | +15,6% | 4 | 217 | 100 | R1, R2, R3 |
-| **nota_fatores** (padrão até 26/11; escolha da regra na 1.3.0) | **+1,7** | [+0,6; +2,8] | +1,5 | +20,7% | 2 | 246 | 90 | — |
-| dividendo_segurado_so_solvencia | +1,7 | [−4,0; +6,5] | +0,5 | +13,5% | 3 | 212 | 95 | R1, R2, R3 |
-| dividendo_segurado | +1,7 | [−4,3; +6,7] | +0,5 | +13,5% | 3 | 209 | 95 | R1, R2, R3 |
-| lider_segmento | +1,2 | [−6,6; +9,4] | −1,0 | +39,1% | 4 | 247 | 102 | R1, R2 |
-| **tirar_30_pela_nota** | **+1,2** | [+0,2; +2,1] | +0,9 | +21,0% | 2 | 258 | 95 | — |
-| dividendo_segurado_dois_anos | +0,9 | [−6,7; +6,3] | −0,3 | +13,1% | 3 | 202 | 93 | R1, R2, R3 |
+| rota_mais_dividendo | +9,2 | [+2,9; +18,6] | +5,0 | +21,6% | 3 | 328 | 141 | R2 |
+| formula_magica | +4,2 | [+0,5; +7,6] | +3,3 | +27,9% | 3 | 248 | 117 | R2 |
+| dividendo_6 | +2,1 | [−3,6; +7,3] | +0,5 | +16,0% | 4 | 217 | 99 | R1, R2, R3 |
+| **nota_fatores** (padrão até 26/11; escolha da regra desde a 1.3.0) | **+1,7** | [+0,6; +2,8] | +1,5 | +20,8% | 2 | 246 | 89 | — |
+| dividendo_segurado_so_solvencia | +1,7 | [−4,0; +6,5] | +0,5 | +13,5% | 3 | 212 | 93 | R1, R2, R3 |
+| dividendo_segurado | +1,7 | [−4,3; +6,7] | +0,5 | +13,5% | 3 | 209 | 93 | R1, R2, R3 |
+| lider_segmento | +1,2 | [−6,6; +9,4] | −1,0 | +39,1% | 4 | 247 | 100 | R1, R2 |
+| **tirar_30_pela_nota** | **+1,2** | [+0,2; +2,1] | +0,9 | +21,0% | 2 | 258 | 94 | — |
+| dividendo_segurado_dois_anos | +0,9 | [−6,7; +6,3] | −0,3 | +13,1% | 3 | 202 | 91 | R1, R2, R3 |
 | qualidade_constante | +0,8 | [−4,7; +6,2] | −0,9 | +18,0% | 5 | 210 | 90 | R1, R2, R3 |
-| lider_filtro_nota_fatores | +0,7 | [−6,7; +8,1] | −1,3 | +39,5% | 4 | 240 | 109 | R1, R2 |
+| lider_filtro_nota_fatores | +0,7 | [−6,7; +8,1] | −1,3 | +39,5% | 4 | 240 | 107 | R1, R2 |
 | dividendo_6_top5 | +0,4 | [−6,9; +7,2] | −1,8 | +17,4% | 4 | 188 | 142 | R1, R2, R3 |
-| lider_segurado | −0,4 | [−4,7; +3,7] | −1,8 | +31,3% | 3 | 226 | 76 | R1, R2 |
-| dividendo_6_top20 | −0,8 | [−7,3; +5,4] | −2,9 | +14,3% | 4 | 159 | 95 | R1, R2, R3 |
-| qualidade_3_anos | −0,8 | [−5,7; +4,2] | −2,5 | +15,2% | 3 | 194 | 71 | R1, R2, R3 |
-| dividendo_6_top10 | −1,0 | [−8,8; +6,1] | −3,1 | +13,3% | 4 | 153 | 91 | R1, R2, R3 |
-| dividendo_6_top15 | −1,7 | [−8,3; +4,4] | −3,4 | +14,0% | 3 | 149 | 88 | R1, R2, R3 |
+| lider_segurado | −0,4 | [−4,7; +3,7] | −1,8 | +31,3% | 3 | 226 | 75 | R1, R2 |
+| dividendo_6_top20 | −0,8 | [−7,3; +5,4] | −2,9 | +14,6% | 4 | 159 | 94 | R1, R2, R3 |
+| qualidade_3_anos | −0,8 | [−5,7; +4,2] | −2,5 | +15,8% | 2 | 194 | 70 | R1, R2, R3 |
+| dividendo_6_top10 | −1,0 | [−8,8; +6,1] | −3,1 | +13,9% | 4 | 153 | 90 | R1, R2, R3 |
+| dividendo_6_top15 | −1,7 | [−8,3; +4,4] | −3,4 | +14,4% | 3 | 149 | 87 | R1, R2, R3 |
 
 Duas candidatas: nota_fatores e tirar_30_pela_nota. Pela regra registrada,
 vira padrão a de maior excesso: **nota_fatores** (+1,7). Cobertura do
 rendimento: 60% a 100% do peso por safra.
 
 Renda da rota de valor por safra, em R$ mil: 6,8; 5,8; 9,5; 12,8; 32,0; 36,6;
-24,4; 24,1; 31,9. Pesos iguais: 3,7; 4,5; 5,5; 4,7; 11,0; 11,5; 9,7; 10,5;
-15,0. A rota fica acima dos pesos iguais em todas as safras e termina com o
+24,4; 24,1; 31,9. Pesos iguais: 3,3; 4,5; 5,3; 4,7; 10,6; 11,2; 9,7; 10,3;
+14,7. A rota fica acima dos pesos iguais em todas as safras e termina com o
 dobro da renda anual; falha a R2 pela contagem de quedas, não pelo nível.
 
 **Ressalvas que a regra não pesa, mas a decisão deve pesar:**
@@ -2333,7 +2352,7 @@ dobro da renda anual; falha a R2 pela contagem de quedas, não pelo nível.
 **Decisão do usuário (26/11/2026, confirmada em 27/11/2026): a rota de
 valor inteira é o padrão da tela, fora da regra.** Na régua 1.2.1 a regra
 escolhia a top 20; o usuário preferiu a rota inteira, que tem o IC mais longe
-do zero e só se separa da top 20 em 2025. Na régua 1.3.0 a rota falha a R2
+do zero e só se separa da top 20 em 2025. Desde a régua 1.3.0 a rota falha a R2
 por uma queda de renda a mais que os pesos iguais, e a regra escolheria a
 nota + fatores; o usuário manteve a rota. A regra não mudou: a escolha dela e
 a do usuário ficam gravadas lado a lado (`escolha` e `decisao_do_usuario`), e
@@ -2348,7 +2367,7 @@ Selic do ano anterior à safra, como aqui.
 ### Leitura
 
 Pela renda e pela valorização juntas, a rota de valor ganha com folga: a
-renda em dinheiro cresce 25% ao ano (pesos iguais, 18,5%), fica acima da dos
+renda em dinheiro cresce 25% ao ano (pesos iguais, 19,2%), fica acima da dos
 pesos iguais em todas as safras, e o capital fica quase o dobro. O que ela não
 tem é a renda sem tropeço: caiu em três anos, um deles por 1%. A regra
 registrada pede as duas coisas e, com a renda medida pelo pregão diário,

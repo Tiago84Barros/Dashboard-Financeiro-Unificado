@@ -3,7 +3,7 @@ views/portfolio_b3_rota_valor.py — carteira "rota de valor" na aba B3.
 
 Estratégia padrão da aba desde 26/11/2026, por escolha do usuário depois da
 comparação da §29 do guia (`core/b3_comparacao_estrategias.py`), confirmada em
-27/11/2026 na régua 1.3.0. Nela, com a renda lida do pregão diário, a rota de
+27/11/2026 na régua 1.3.0 (1.3.1 desde 28/11). Nela, com a renda lida do pregão diário, a rota de
 valor inteira passa o retorno sobre pesos iguais (+16,3 pp, IC acima de zero) e
 o capital final pelo preço, mas falha a R2: a renda caiu em 3 anos, contra 2 de
 pesos iguais (a terceira, 2024, de cerca de 1%). A regra escolheria

@@ -52,10 +52,10 @@ DECISAO_DO_USUARIO = {
 }
 
 
-def pontas_de_preco(tickers, safras):
+def pontas_de_preco(tickers, safras, info=None):
     """{(ticker, safra): {"fator", "caixa", "preco"} | None} do pregão diário.
 
-    Régua 1.3.0: o pregão bruto do COTAHIST (`market.b3_security_history`,
+    Régua 1.3.0 e seguintes: o pregão bruto do COTAHIST (`market.b3_security_history`,
     os BDIs de ação do motor, `cr.BDIS_ACOES`: o lote padrão e os papéis em
     recuperação ou sob regime especial, que a rota de valor compra; o
     universo inteiro, que o mercado mediano do motor pede) e os
@@ -69,6 +69,14 @@ def pontas_de_preco(tickers, safras):
     pregão é bruto. O código segue as trocas de `market.ticker_alias` e de
     `core.b3_troca_codigo.PARES_CONHECIDOS` (`mapa_de_trocas`): o COTAHIST
     guarda o passado no código antigo, a carteira usa o atual.
+
+    Régua 1.3.1: o caixa de quem gasta é a coluna ``renda`` do motor
+    (dividendo e JCP, sem cisão nem restituição de capital), e o provento do
+    banco com evento de ações depois da data com sai
+    (`ce.proventos_de_base_conhecida`), porque a base dele é desconhecida.
+    Os eventos contados são os da foto e as marcas B/G novas do COTAHIST.
+    ``info`` recebe as contagens (``proventos_do_banco``,
+    ``proventos_do_banco_sem_base``).
 
     Para cada safra, a série do papel vai da ponta inicial (último pregão até
     a véspera da vigência) à final (último pregão até o fim dela), as duas
@@ -105,13 +113,31 @@ def pontas_de_preco(tickers, safras):
     ids = {t: mapa.get(t, t) for t in set(pg["ticker"]) | set(mapa)}
 
     # Proventos: a foto (desajustada pelos eventos dela), os anos que ela não
-    # tem e os papéis sem foto (do banco, como estão).
+    # tem e os papéis sem foto (do banco). O valor do banco está na base do
+    # dia da coleta, que a linha não guarda: com desdobramento, grupamento ou
+    # bonificação depois da data com (da foto ou marca B/G do COTAHIST), a
+    # base é desconhecida e o provento sai da renda.
     eventos = {str(tk).strip().upper(): ce.eventos_de_acoes(dd) for tk, _, _, dd in fotos}
     banco = renda_por_evento(bruto)
     foto = pb.eventos_das_fotos(fotos).drop(columns="foto_em")
     cobertos = set(eventos)
     preenche = pb.anos_que_a_foto_nao_tem(foto, banco[banco["ticker"].isin(cobertos)])
     resto = banco[~banco["ticker"].isin(cobertos)]
+    datas_ev: dict = {}
+    for tk, evs in eventos.items():
+        datas_ev.setdefault(ids.get(tk, tk), []).extend(d for d, _ in evs)
+    pg = pg.sort_values(["ticker", "trade_date"])
+    marca = pg["specification"].map(cr.letras_marca)
+    ant = marca.groupby(pg["ticker"]).shift(1).fillna("")
+    bg = [("B" in a and "B" not in b) or ("G" in a and "G" not in b)
+          for a, b in zip(marca, ant)]
+    for tk, dia in zip(pg.loc[bg, "ticker"], pg.loc[bg, "trade_date"]):
+        datas_ev.setdefault(ids.get(tk, tk), []).append(dia)
+    preenche, sai_p = ce.proventos_de_base_conhecida(preenche, datas_ev, lambda t: ids.get(t, t))
+    resto, sai_r = ce.proventos_de_base_conhecida(resto, datas_ev, lambda t: ids.get(t, t))
+    if info is not None:
+        info["proventos_do_banco"] = int(len(preenche) + len(resto))
+        info["proventos_do_banco_sem_base"] = int(sai_p + sai_r)
     foto = foto.assign(amount=pd.to_numeric(foto["amount"], errors="coerce") * [
         ce.fator_de_desajuste(eventos.get(str(t).strip().upper()), d)
         for t, d in zip(foto["ticker"], pd.to_datetime(foto["ex_date"], errors="coerce"))])
@@ -141,7 +167,7 @@ def pontas_de_preco(tickers, safras):
                 continue
             h = g[(g["data"] >= d0) & (g["data"] <= d1)]
             saida[(tk, s)] = ce.rendimentos_do_pregao(
-                zip(h["preco"], h["ret"], h["k"], h["caixa"]))
+                zip(h["preco"], h["ret"], h["k"], h["renda"]))
     return saida
 
 
@@ -324,7 +350,8 @@ def main() -> int:
     todos = {t for d in pesos.values() for ps in d.values() for t in ps}
     for s in safras:
         todos |= {str(t).upper() for t in por_ano[s]["universo"]}
-    rend = pontas_de_preco(todos, safras)
+    info_renda: dict = {}
+    rend = pontas_de_preco(todos, safras, info_renda)
 
     rend_por_safra = {s: {tk: v for (tk, ss), v in rend.items() if ss == s}
                       for s in safras}
@@ -403,7 +430,8 @@ def main() -> int:
                                "BDIs de ação do motor) e proventos por data com (foto mais nova da brapi, "
                                "multiplicada de volta pelos desdobramentos, grupamentos e "
                                "bonificações que a própria foto lista; banco nos anos sem "
-                               "foto), pelo motor da Carteira 20 "
+                               "foto, menos o provento com evento de ações depois da data "
+                               "com, de base desconhecida), pelo motor da Carteira 20 "
                                "(core.carteira20_retornos, componentes=True); código pelas "
                                "trocas de market.ticker_alias e de PARES_CONHECIDOS"),
             "rendimento": ("fator dos proventos reinvestidos, (1 + retorno total do "
@@ -411,8 +439,10 @@ def main() -> int:
                            f"vigência, tolerância {ce.TOLERANCIA_PONTA_DIAS} dias, válido "
                            f"em [{ce.RENDIMENTO_MIN}, {ce.RENDIMENTO_MAX})"),
             "renda_caixa": ("provento recebido por quem não reinveste, em fração do "
-                            "capital do início: soma de n x caixa do dia / P_0, com n as "
-                            "ações acumuladas pelos desdobramentos e bonificações; válido "
+                            "capital do início: soma de n x renda do dia / P_0 (dividendos "
+                            "e JCP; cisão e restituição de capital ficam no retorno, fora da "
+                            "renda), com n as ações acumuladas pelos desdobramentos e "
+                            "bonificações; válido "
                             f"em [{ce.RENDIMENTO_MIN}, {ce.RENDIMENTO_MAX})"),
             "valorizacao": ("valorização só pelo preço, n x P_fim / P_0 - 1 do pregão "
                             "diário de cada papel, ponderada papel a papel depois"),
@@ -421,7 +451,7 @@ def main() -> int:
                            "= investido x (1 + valorização); safra sem rendimento deixa "
                            "a trajetória insuficiente (R2 e R3 reprovam)"),
         },
-        "fonte": {**fonte,
+        "fonte": {**fonte, **info_renda,
                   "fundamentos": f"aba de Criação de Portfólio B3 sobre {_fonte_efetiva_b3()}"},
         "pesos_iguais": {"renda": renda_ew, "cobertura_do_rendimento": ew_cob},
         "estrategias": tabela,

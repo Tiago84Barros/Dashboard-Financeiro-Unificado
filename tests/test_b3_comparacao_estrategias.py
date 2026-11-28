@@ -195,7 +195,7 @@ def test_constantes_da_regra_registradas():
     assert ce.CAPITAL_INICIAL == 100_000.0
     assert ce.TOLERANCIA_PONTA_DIAS == 45
     assert (ce.RENDIMENTO_MIN, ce.RENDIMENTO_MAX) == (-0.05, 1.0)
-    assert ce.VERSAO == "1.3.0"
+    assert ce.VERSAO == "1.3.1"
     assert ce.ROTULOS_DE_ACOES == {"DESDOBRAMENTO", "BONIFICACAO", "GRUPAMENTO"}
 
 
@@ -245,3 +245,50 @@ def test_custo_de_abril_reduz_o_capital_que_rende():
     assert t["anos"][1]["renda"] == pytest.approx(9.90)
     assert t["capital_final"] == pytest.approx(99.0)
 
+
+
+def test_provento_com_evento_depois_da_data_com_sai_da_renda():
+    import pandas as pd
+
+    linhas = pd.DataFrame({
+        "ticker": ["aaaa3", "AAAA3", "AAAA3", "BBBB3", "CCCC3"],
+        "ex_date": ["2020-03-01", "2021-06-01", None, "2019-01-01", "2019-01-01"],
+        "event_date": [None, None, "2022-01-01", None, None],
+    })
+    # AAAA3 desdobrou em 01/06/2021: o provento de antes sai (valor talvez
+    # dividido), o do mesmo dia e o de depois (event_date na falta da ex) ficam.
+    # BBBB3 segue o id "X" da cadeia, que não tem evento; CCCC3 tem evento antigo.
+    eventos = {"AAAA3": [date(2021, 6, 1), "2018-01-01"], "CCCC3": ["2018-05-01"]}
+    ids = {"BBBB3": "X"}
+    fica, saiu = ce.proventos_de_base_conhecida(linhas, eventos, lambda t: ids.get(t, t))
+    assert saiu == 1
+    assert list(fica.index) == [1, 2, 3, 4]
+    # Sem data nenhuma e com evento: sai (base desconhecida).
+    sem = pd.DataFrame({"ticker": ["AAAA3"], "ex_date": [None]})
+    assert ce.proventos_de_base_conhecida(sem, eventos)[1] == 1
+    vazio = pd.DataFrame(columns=["ticker", "ex_date"])
+    assert ce.proventos_de_base_conhecida(vazio, eventos)[1] == 0
+
+
+def test_cisao_entra_no_caixa_mas_nao_na_renda():
+    import pandas as pd
+
+    from core import carteira20_retornos as cr
+
+    linhas = []
+    for k, dia in enumerate(pd.bdate_range("2026-09-01", "2026-10-30")):
+        cisao = dia >= pd.Timestamp("2026-10-20")
+        for t in ("AAAA3", *(f"X{n:03d}3" for n in range(25))):
+            close, spec = 10.0, "ON NM"
+            if t == "AAAA3" and cisao:
+                close, spec = 7.0, "ON EC NM"   # cisão: cai 30% e marca "C"
+            linhas.append({"ticker": t, "trade_date": dia, "bdi": "02",
+                           "specification": spec, "close": close, "fator_cotacao": 1})
+    pregoes = cr.pregoes_de_acoes(linhas, {x["ticker"] for x in linhas})
+    ids = {t: t for t in pregoes["ticker"].unique()}
+    vazio = pd.DataFrame(columns=["ticker", "ex_date", "payment_date", "amount", "type"])
+    r = cr.calcular(pregoes, vazio, ids, date(2026, 10, 1), componentes=True)
+    a = r[r["id"] == "AAAA3"]
+    assert a["caixa"].sum() == pytest.approx(3.0)   # o valor da cisão volta no retorno
+    assert a["renda"].sum() == 0.0                  # mas não é dividendo
+    assert (r["renda"] <= r["caixa"] + 1e-12).all()
