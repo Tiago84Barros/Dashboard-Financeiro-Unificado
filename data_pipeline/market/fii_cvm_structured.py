@@ -38,7 +38,15 @@ PARSER_NAME = "cvm_fii_structured"
 # 1.8.2: o mensal passa a emitir ``shares_outstanding`` (``Quantidade_Cotas_Emitidas``
 # do ``geral``), com a competencia como data de referencia: o numero de cotas
 # da brapi estava parado desde 2025-07..2026-04.
-PARSER_VERSION = "1.8.2"
+# 1.8.3: ``vacancia_fisica`` e ``delinquency`` do trimestral deixam de tratar
+# o percentual em branco do imóvel como zero (o fundo parecia cheio e
+# adimplente). A média pondera só os imóveis que informaram o campo, com o
+# próprio total de peso, e só sai quando eles cobrem 60% do peso do fundo
+# (ver ``_media_ponderada_informada``). ``liquidity_ratio`` do mensal deixa de
+# ser gravado como zero quando os quatro campos de liquidez vêm em branco.
+# Como em 1.8.1, o zero antigo precisa ser apagado antes do reprocessamento:
+# o fundo que agora não emite a métrica manteria a observação velha.
+PARSER_VERSION = "1.8.3"
 PARSER_SCHEMA_VERSION = "cvm-fii-structured-v2"
 ARCHIVES = {
     "monthly": ("INF_MENSAL", "inf_mensal_fii_{year}.zip"),
@@ -467,6 +475,30 @@ def _rental_property_share(asset: dict, classes: dict[str, float]) -> float | No
     return min(rental / total, 1.0)
 
 
+COBERTURA_MINIMA_IMOVEIS = .60
+
+
+def _media_ponderada_informada(pares: list[tuple[float, float | None]],
+                               peso_total: float) -> tuple[float | None, float | None]:
+    """Média por peso só dos imóveis que informaram o percentual.
+
+    Percentual em branco é desconhecido, não zero: somá-lo como zero fazia o
+    fundo que não preencheu a vacância parecer cheio. Os imóveis que
+    informaram precisam cobrir ``COBERTURA_MINIMA_IMOVEIS`` do peso do fundo;
+    abaixo disso a média descreveria uma fração pequena da carteira e sai
+    ``None``. Devolve ``(média, cobertura)``; a cobertura é ``None`` quando o
+    fundo não tem imóvel com peso.
+    """
+    if peso_total <= 0:
+        return None, None
+    informados = [(peso, valor) for peso, valor in pares if valor is not None]
+    peso_informado = sum(peso for peso, _ in informados)
+    cobertura = peso_informado / peso_total
+    if not informados or cobertura < COBERTURA_MINIMA_IMOVEIS:
+        return None, cobertura
+    return sum(peso * valor for peso, valor in informados) / peso_informado, cobertura
+
+
 def _positive(value):
     """Cotas emitidas zero/negativas sao campo nao informado, nao quantidade."""
     return value if value is not None and value > 0 else None
@@ -486,8 +518,11 @@ def parse_monthly(archive: CvmArchive, ticker_by_cnpj: dict[str, str],
         asset = (assets.get(key) or [{}])[0]
         total_assets = _num(comp.get("Valor_Ativo")) or _num(asset.get("Valor_Ativo"))
         liabilities = _num(asset.get("Total_Passivo"))
-        liquidity = sum(_num(asset.get(field)) or 0 for field in
-                        ("Disponibilidades", "Titulos_Publicos", "Titulos_Privados", "Fundos_Renda_Fixa"))
+        liquidity_parts = [_num(asset.get(field)) for field in
+                           ("Disponibilidades", "Titulos_Publicos", "Titulos_Privados", "Fundos_Renda_Fixa")]
+        # campo em branco soma zero, mas os quatro em branco não são caixa zero
+        liquidity_known = any(part is not None for part in liquidity_parts)
+        liquidity = sum(part or 0 for part in liquidity_parts)
         metrics = {
             "nav_per_share": _num(comp.get("Valor_Patrimonial_Cotas")),
             "equity": _num(comp.get("Patrimonio_Liquido")),
@@ -502,7 +537,8 @@ def parse_monthly(archive: CvmArchive, ticker_by_cnpj: dict[str, str],
             "leverage": (liabilities / total_assets
                          if total_assets and total_assets > 0
                          and liabilities is not None and liabilities >= 0 else None),
-            "liquidity_ratio": liquidity / total_assets if total_assets and liquidity >= 0 else None,
+            "liquidity_ratio": (liquidity / total_assets
+                                if liquidity_known and total_assets and liquidity >= 0 else None),
         }
         for metric, value in metrics.items():
             _append(observations, _observation(
@@ -637,7 +673,9 @@ def parse_quarterly(archive: CvmArchive, ticker_by_cnpj: dict[str, str],
                                                metadata={"source_url": archive.url, "formula": formula}))
 
         prop_rows = properties.get(key) or []
-        vacancy_num = delinquency_num = weight_total = 0.0
+        weight_total = 0.0
+        vacancy_pairs: list[tuple[float, float | None]] = []
+        delinquency_pairs: list[tuple[float, float | None]] = []
         property_amounts: dict[str, float] = defaultdict(float)
         region_amounts: dict[str, float] = defaultdict(float)
         for row in prop_rows:
@@ -646,8 +684,8 @@ def parse_quarterly(archive: CvmArchive, ticker_by_cnpj: dict[str, str],
             if weight <= 0:
                 continue
             weight_total += weight
-            vacancy_num += weight * (_ratio(row.get("Percentual_Vacancia")) or 0)
-            delinquency_num += weight * (_ratio(row.get("Percentual_Inadimplencia")) or 0)
+            vacancy_pairs.append((weight, _ratio(row.get("Percentual_Vacancia"))))
+            delinquency_pairs.append((weight, _ratio(row.get("Percentual_Inadimplencia"))))
             property_name = (
                 _text(row.get("Nome_Imovel"))
                 or _text(row.get("Endereco"))
@@ -666,17 +704,24 @@ def parse_quarterly(archive: CvmArchive, ticker_by_cnpj: dict[str, str],
                 "source_url": archive.url,
             },
         ))
-        for metric, value in (
-            ("vacancia_fisica", vacancy_num / weight_total if weight_total else None),
-            ("delinquency", delinquency_num / weight_total if weight_total else None),
+        vacancy, vacancy_coverage = _media_ponderada_informada(vacancy_pairs, weight_total)
+        delinquency, delinquency_coverage = _media_ponderada_informada(
+            delinquency_pairs, weight_total)
+        for metric, value, coverage in (
+            ("vacancia_fisica", vacancy, vacancy_coverage),
+            ("delinquency", delinquency, delinquency_coverage),
             ("property_diversification",
              1 - sum((amount / sum(property_amounts.values())) ** 2
                      for amount in property_amounts.values())
-             if property_amounts and sum(property_amounts.values()) >= .60 else None),
+             if property_amounts and sum(property_amounts.values()) >= .60 else None, None),
         ):
+            metadata = {"source_url": archive.url, "weight": "revenue_or_invested_share"}
+            if coverage is not None:
+                metadata.update({"reported_weight_share": round(coverage, 6),
+                                 "rule": "blank_is_unknown;coverage>=60%"})
             _append(observations, _observation(context, metric, value, source=source,
                                                raw_payload_id=raw_payload_id,
-                                               metadata={"source_url": archive.url, "weight": "revenue_or_invested_share"}))
+                                               metadata=metadata))
 
         tenant_rows = tenants.get(key) or []
         tenant_shares = [_ratio(row.get("Percentual_Receitas_FII")) for row in tenant_rows]

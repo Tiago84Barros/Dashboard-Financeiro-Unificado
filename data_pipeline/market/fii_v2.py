@@ -422,9 +422,13 @@ def normalize_reports(payload: dict, raw_payload_id: int | None = None) -> list[
         assets = _num(item.get("totalAssets"))
         liabilities = _num(item.get("totalLiabilities"))
         leverage = liabilities / assets if assets and assets > 0 and liabilities is not None else None
-        liquid_assets = sum(_num(item.get(field)) or 0 for field in
-                            ("cash", "governmentBonds", "privateBonds", "fixedIncomeFunds"))
-        liquidity_ratio = liquid_assets / assets if assets and assets > 0 else None
+        liquid_parts = [_num(item.get(field)) for field in
+                        ("cash", "governmentBonds", "privateBonds", "fixedIncomeFunds")]
+        # os quatro em branco não são caixa zero (gêmeo do 1.8.3 do parser CVM)
+        liquid_assets = sum(part or 0 for part in liquid_parts)
+        liquidity_ratio = (liquid_assets / assets
+                           if assets and assets > 0
+                           and any(part is not None for part in liquid_parts) else None)
         monthly_fee = _num(item.get("adminFeeRate"))
         annual_fee = monthly_fee * 12 if monthly_fee is not None and monthly_fee >= 0 else None
         fee_efficiency = max(0.0, 1.0 - annual_fee / .02) if annual_fee is not None else None
