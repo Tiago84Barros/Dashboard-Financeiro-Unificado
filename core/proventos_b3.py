@@ -29,8 +29,10 @@ O publicador (``scripts/publish_proventos_b3.py``) lê a foto no armazém e grav
 a soma anual em ``data/public/proventos_b3.json.gz``. Este módulo guarda as
 duas metades:
 
-* :func:`eventos_das_fotos` -- a regra única que transforma fotos em eventos,
-  usada pelo publicador e pelo valuation histórico;
+* :func:`eventos_das_fotos` -- a regra única que transforma fotos em eventos;
+* :func:`eventos_na_base_da_data` -- a mesma lista, com o valor por ação na
+  base da data (:data:`CORTE_BASE_DE_HOJE`), usada pelo publicador e pelo
+  valuation histórico;
 * :func:`renda_anual` -- a leitura do arquivo publicado, com o banco como
   reserva só para o ticker que o arquivo não cobre.
 """
@@ -69,6 +71,30 @@ SQL_FOTOS = """
     ) AS u
      WHERE jsonb_array_length(dd->'cashDividends') > 0
 """
+
+#: Dia em que a brapi passou a devolver o provento antigo na base de hoje.
+#: Até a coleta de 29/10/2026, o valor por ação vinha como declarado, na base
+#: da data (a do pregão bruto do COTAHIST). Desde a coleta de 14/11/2026, vem
+#: dividido pelos desdobramentos, grupamentos e bonificações posteriores, sem
+#: aviso no dado: BBAS3 2022 caiu à metade pelo desdobramento de 15/04/2024, e
+#: o DY anual dividido pelo fechamento da época caiu junto (12,0% para 6,0%).
+#: Conferido em 29/11/2026 (`docs/guia_metodologia_carteira_b3.md`, §31). Os
+#: fatores que a própria foto lista não desfazem o ajuste com segurança: só
+#: 64,7% dos ticker-anos que mudaram voltam ao valor de antes, porque a brapi
+#: também erra o próprio ajuste (bonificação aplicada duas vezes, valor dobrado
+#: sem evento listado).
+CORTE_BASE_DE_HOJE = "2026-11-14"
+
+#: A foto de referência de cada ticker: a mais nova antes de
+#: :data:`CORTE_BASE_DE_HOJE`, com a lista de proventos. Mesmas colunas de
+#: :data:`SQL_FOTOS`. O armazém guarda as fotos antigas (a poda de
+#: ``scripts/compact_remote_brapi_raw.py`` só apaga no Supabase).
+SQL_FOTOS_DE_REFERENCIA = SQL_FOTOS.replace(
+    "WHERE endpoint = 'quote'",
+    f"WHERE endpoint = 'quote' AND fetched_at < '{CORTE_BASE_DE_HOJE}'")
+
+#: Chave que casa um provento da foto mais nova com o da foto de referência.
+_CHAVE = ["ticker", "type", "ex_date", "payment_date"]
 
 
 def eventos_das_fotos(fotos):
@@ -115,6 +141,77 @@ def eventos_das_fotos(fotos):
     d = d[d["amount"].gt(0) & d["event_date"].notna()]
     return (d[list(COLUNAS)].sort_values(["ticker", "event_date", "type"])
              .reset_index(drop=True))
+
+
+def na_base_da_data(eventos, referencia):
+    """``eventos`` com o valor por ação na base da data, quando há referência.
+
+    ``eventos`` e ``referencia`` saem de :func:`eventos_das_fotos`: o primeiro
+    da foto mais nova (:data:`SQL_FOTOS`), o segundo da foto de referência
+    (:data:`SQL_FOTOS_DE_REFERENCIA`). A lista de proventos continua a da foto
+    mais nova, que é a que tirou os fósseis; só o valor muda. O provento que
+    tem par na referência (mesmo ticker, tipo, data-ex e pagamento) recebe o
+    valor dela. Com várias declarações na mesma chave, o par é pela ordem do
+    valor: o ajuste da brapi divide a chave inteira pelo mesmo fator e não
+    troca a ordem. O provento sem par fica com o valor da foto mais nova: é o
+    declarado depois da referência, que só sai da base da data se houver
+    evento de ações depois dele.
+
+    Conferido em 29/11/2026 contra o arquivo publicado da foto de 29/10
+    (6.288 ticker-anos de 2010 a 2025): a soma por ano volta a bater a 1% em
+    99,1% deles, e em 97,1% dos 2.044 que a foto nova tinha mudado. Os 59 que
+    sobram são de 11 tickers em que a foto nova tem outra lista de proventos
+    (incorporações como BRML3 e ALOS3; ODER4 com a lista refeita).
+
+    ``attrs``: ``valor_da_referencia`` (proventos com par),
+    ``sem_referencia`` (sem par) e ``valor_mudou`` (com par e valor diferente).
+    """
+    import pandas as pd
+
+    if eventos is None or eventos.empty:
+        return eventos
+    if referencia is None or referencia.empty:
+        out = eventos.copy()
+        out.attrs.update(valor_da_referencia=0, sem_referencia=int(len(out)), valor_mudou=0)
+        return out
+
+    def _chaves(d):
+        k = d[_CHAVE].copy()
+        k["ticker"] = k["ticker"].astype(str).str.strip().str.upper()
+        k["type"] = k["type"].astype("string").str.strip().str.upper().fillna("")
+        for c in ("ex_date", "payment_date"):
+            k[c] = pd.to_datetime(k[c], errors="coerce").dt.strftime("%Y-%m-%d").fillna("")
+        k["_ordem"] = (d.assign(**{c: k[c] for c in _CHAVE})
+                        .groupby(_CHAVE)["amount"].rank(method="first"))
+        return k
+
+    out = eventos.reset_index(drop=True)
+    chave_ref = _chaves(referencia).assign(_valor_ref=referencia["amount"].to_numpy())
+    par = (_chaves(out).reset_index()
+           .merge(chave_ref, on=[*_CHAVE, "_ordem"], how="left")
+           .set_index("index").sort_index()["_valor_ref"])
+    com_par = par.notna()
+    mudou = com_par & (par.sub(out["amount"]).abs() > 1e-9)
+    out = out.assign(amount=par.where(com_par, out["amount"]).round(6))
+    out.attrs.update(valor_da_referencia=int(com_par.sum()),
+                     sem_referencia=int((~com_par).sum()),
+                     valor_mudou=int(mudou.sum()))
+    return out
+
+
+def eventos_na_base_da_data(fotos, referencias):
+    """:func:`eventos_das_fotos` das fotos mais novas, pelo valor da referência
+    (:func:`na_base_da_data`). É a regra única do publicador e do valuation."""
+    return na_base_da_data(eventos_das_fotos(fotos), eventos_das_fotos(referencias))
+
+
+def ler_fotos(conn):
+    """``(fotos, referencias)``: as linhas de :data:`SQL_FOTOS` e de
+    :data:`SQL_FOTOS_DE_REFERENCIA`."""
+    from sqlalchemy import text
+
+    return (conn.execute(text(SQL_FOTOS)).fetchall(),
+            conn.execute(text(SQL_FOTOS_DE_REFERENCIA)).fetchall())
 
 
 def anos_que_a_foto_nao_tem(foto, banco):
@@ -198,18 +295,22 @@ def eventos_do_armazem(conn):
     ``data_pipeline.market.ingest`` e ``scripts/publish_valuation_historico``).
     ``attrs["anos_do_banco"]`` conta os ticker-anos que vieram do banco para
     tickers com foto. A soma publicada em :data:`ARQUIVO` continua só da
-    foto: ela é a resposta da brapi, e o banco é reserva.
+    foto: ela é a resposta da brapi, e o banco é reserva. O valor por ação da
+    foto vem na base da data (:func:`eventos_na_base_da_data`), a mesma do
+    fechamento do COTAHIST que divide o DY; ``attrs`` leva também as
+    contagens de :func:`na_base_da_data`.
     """
     import pandas as pd
     from sqlalchemy import text
 
     from core.dividend_types import renda_por_evento, sql_proventos_de_renda
 
-    fotos = conn.execute(text(SQL_FOTOS)).fetchall()
+    fotos, referencias = ler_fotos(conn)
     cobertos = {str(f[0]).strip().upper() for f in fotos}
     bruto = pd.read_sql_query(text(sql_proventos_de_renda("TRUE")), conn)
     banco = renda_por_evento(bruto)
-    da_foto = eventos_das_fotos(fotos).drop(columns="foto_em")
+    na_data = eventos_na_base_da_data(fotos, referencias)
+    da_foto = na_data.drop(columns="foto_em")
     coberto = banco["ticker"].isin(cobertos) if not banco.empty else []
     preenche = anos_que_a_foto_nao_tem(da_foto, banco[coberto] if len(banco) else banco)
     partes = [da_foto, preenche, banco[~coberto] if len(banco) else banco]
@@ -222,6 +323,8 @@ def eventos_do_armazem(conn):
     ex = pd.to_datetime(preenche["ex_date"], errors="coerce").fillna(
         pd.to_datetime(preenche["event_date"], errors="coerce"))
     out.attrs["anos_do_banco"] = int(len(set(zip(preenche["ticker"], ex.dt.year))))
+    for k in ("valor_da_referencia", "sem_referencia", "valor_mudou"):
+        out.attrs[k] = int(na_data.attrs.get(k, 0))
     return out
 
 

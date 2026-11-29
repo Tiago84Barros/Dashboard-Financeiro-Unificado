@@ -420,6 +420,130 @@ def test_eventos_do_armazem_partilha_como_a_leitura(monkeypatch):
 
 
 # --------------------------------------------------------------------------
+# o valor na base da data (a brapi divide o provento antigo desde 14/11/2026)
+# --------------------------------------------------------------------------
+
+_ANTES = datetime(2026, 10, 29, 3, tzinfo=timezone.utc)
+_DEPOIS = datetime(2026, 11, 28, 3, tzinfo=timezone.utc)
+
+#: A resposta antiga: duas declarações no mesmo dia, listadas fora de ordem.
+REF_D = _foto("DDDD3", [
+    _item(0.3, "2022-03-10", "2022-04-15"),
+    _item(0.5, "2022-03-10", "2022-04-15"),
+    _item(0.8, "2023-08-01", "2023-08-20"),
+], quando=_ANTES)
+
+#: A resposta nova: a mesma lista dividida por 2 (desdobramento de 2024), mais
+#: um provento declarado depois da referência e outro com o pagamento mudado.
+NOVA_D = _foto("DDDD3", [
+    _item(0.25, "2022-03-10", "2022-04-15"),
+    _item(0.15, "2022-03-10", "2022-04-15"),
+    _item(0.4, "2023-08-01", "2023-08-22"),   # pagamento mudou: sem par
+    _item(0.6, "2026-09-01", "2026-09-20"),   # novo: sem par
+], quando=_DEPOIS)
+
+
+def test_valor_volta_para_a_base_da_data_pela_chave_e_pela_ordem():
+    ev = pb.eventos_na_base_da_data([NOVA_D], [REF_D])
+
+    abril = ev[ev["event_date"] == pd.Timestamp("2022-04-15")]
+    assert sorted(abril["amount"]) == [0.3, 0.5]
+    # sem par, fica o valor da resposta nova
+    assert ev.loc[ev["event_date"] == pd.Timestamp("2023-08-22"), "amount"].tolist() == [0.4]
+    assert ev.loc[ev["event_date"] == pd.Timestamp("2026-09-20"), "amount"].tolist() == [0.6]
+    # a lista é a da resposta nova: o pagamento de 20/08/2023 não volta
+    assert pd.Timestamp("2023-08-20") not in set(ev["event_date"])
+    assert _anos(soma_por_ano(ev), "DDDD3") == {2022: 0.8, 2023: 0.4, 2026: 0.6}
+    assert ev.attrs == {"valor_da_referencia": 2, "sem_referencia": 2, "valor_mudou": 2}
+    assert list(ev.columns) == list(pb.COLUNAS)
+
+
+def test_sem_referencia_o_valor_fica_o_da_resposta_nova():
+    ev = pb.eventos_na_base_da_data([NOVA_D], [])
+    assert ev["amount"].tolist() == pb.eventos_das_fotos([NOVA_D])["amount"].tolist()
+    assert ev.attrs["sem_referencia"] == 4 and ev.attrs["valor_da_referencia"] == 0
+
+
+def test_resposta_mais_nova_anterior_ao_corte_e_a_propria_referencia():
+    ev = pb.eventos_na_base_da_data([REF_D], [REF_D])
+    assert ev.equals(pb.eventos_das_fotos([REF_D]))
+    assert ev.attrs["valor_mudou"] == 0 and ev.attrs["sem_referencia"] == 0
+
+
+def test_referencia_de_outro_ticker_nao_casa():
+    outro = (("EEEE3",) + REF_D[1:])
+    ev = pb.eventos_na_base_da_data([NOVA_D], [outro])
+    assert ev.attrs["valor_da_referencia"] == 0
+
+
+def test_tres_declaracoes_contra_duas_casa_as_menores():
+    nova = _foto("DDDD3", [_item(v, "2022-03-10", "2022-04-15") for v in (0.15, 0.25, 0.05)],
+                 quando=_DEPOIS)
+    ev = pb.eventos_na_base_da_data([nova], [REF_D])
+    # 0,05 e 0,15 casam com 0,3 e 0,5 pela ordem; 0,25 fica sem par
+    assert sorted(ev["amount"]) == [0.25, 0.3, 0.5]
+
+
+def test_corte_so_na_consulta_de_referencia():
+    assert pb.CORTE_BASE_DE_HOJE in pb.SQL_FOTOS_DE_REFERENCIA
+    assert "fetched_at <" not in pb.SQL_FOTOS
+    assert pb.SQL_FOTOS_DE_REFERENCIA.replace(
+        f" AND fetched_at < '{pb.CORTE_BASE_DE_HOJE}'", "") == pb.SQL_FOTOS
+
+
+class _ConnDuasFotos:
+    """Devolve a resposta nova para ``SQL_FOTOS`` e a antiga para a referência."""
+
+    def __init__(self, novas, referencias):
+        self.novas, self.referencias, self.sqls = novas, referencias, []
+
+    def execute(self, sql):
+        s = str(sql)
+        self.sqls.append(s)
+        linhas = self.referencias if "fetched_at <" in s else self.novas
+
+        class _R:
+            def fetchall(self):
+                return linhas
+        return _R()
+
+
+def test_eventos_do_armazem_usa_o_valor_na_base_da_data(monkeypatch):
+    monkeypatch.setattr(pd, "read_sql_query",
+                        lambda sql, conn, params=None: pd.DataFrame(
+                            [_linha_banco("DDDD3", 0.9, "2019-06-10", "2019-07-10")]))
+
+    ev = pb.eventos_do_armazem(_ConnDuasFotos([NOVA_D], [REF_D]))
+
+    assert _anos(soma_por_ano(ev), "DDDD3") == {2019: 0.9, 2022: 0.8, 2023: 0.4, 2026: 0.6}
+    assert ev.attrs["valor_mudou"] == 2 and ev.attrs["anos_do_banco"] == 1
+
+
+def test_payload_publicado_na_base_da_data():
+    pub = _publicador()
+    p = pub.montar_payload([NOVA_D], datetime(2026, 11, 29, tzinfo=timezone.utc), [REF_D])
+
+    assert p["por_ticker"]["DDDD3"] == {"foto_em": "2026-11-28",
+                                        "anos": {"2022": 0.8, "2023": 0.4, "2026": 0.6}}
+    assert p["base_da_data"] == {"valor_da_referencia": 2, "sem_referencia": 2,
+                                 "valor_mudou": 2}
+    assert "14/11/2026" in p["metodo"]
+
+
+def test_main_le_as_duas_fotos_so_leitura(tmp_path, armazem, capsys):
+    pub = _publicador()
+    nova = (NOVA_D[0], datetime.now(timezone.utc) - timedelta(days=1)) + NOVA_D[2:]
+    armazem["armazem"] = falso = _ArmazemFalso([nova])
+    falso.execute = _ConnDuasFotos([nova], [REF_D]).execute
+    saida = tmp_path / "p.json.gz"
+
+    assert pub.main(["--saida", str(saida)]) == 0
+
+    with gzip.open(saida, "rb") as fh:
+        assert json.loads(fh.read())["por_ticker"]["DDDD3"]["anos"]["2022"] == 0.8
+
+
+# --------------------------------------------------------------------------
 # o publicador
 # --------------------------------------------------------------------------
 

@@ -2817,6 +2817,36 @@ no valor antigo) não está inflado pelo desdobramento do mesmo ano. Os
 saltos de ROE, ROA e ROIC do GPAR3 em 2022 são de um ganho não recorrente
 real, e o valor antigo (0) é que estava errado.
 
+**Correção (29/11): valor na base da data.** A soma de proventos voltou a
+usar o valor por ação da época (`core.proventos_b3.eventos_na_base_da_data`):
+
+- A lista de eventos continua vindo da foto mais nova, então provento novo e
+  provento cancelado seguem valendo.
+- O valor vem da foto de referência: a mais nova coletada antes de
+  14/11/2026 (`CORTE_BASE_DE_HOJE`). O par é achado por papel, tipo, data
+  ex, data de pagamento e a ordem do valor entre as declarações da mesma
+  chave. Sem par (provento posterior à referência), fica o valor novo, que já
+  nasce na base da data.
+- A régua dos fatores de `stockDividends` não foi usada: explica só 1.179
+  dos 2.044 casos e não alcança o AFLT3 nem os papéis com sucessão.
+- No artefato corrigido, 98,2% das 6.342 somas por papel e ano (2010–2025)
+  batem com o de outubro (eram 67,0%). BBAS3 2022 volta a 4,17 por ação;
+  ITSA4 e WEGE3 2021 também voltam; PETR4 não muda.
+- Reprocessamento anual completo no armazém em 29/11 (1.084 papéis, zero
+  erros): o DY do BBAS3 2022 em `market.calculated_metrics` volta de 6,0% a
+  12,0%. No `valuation_historico.json.gz` republicado, 3.278 de 3.300 DY
+  anuais (99,3%) batem com o de 13/11 a ±1%; o de 29/11, 01h33, batia em
+  1.843 (55,8%).
+- O que fica diferente é provento que a própria brapi reviu (valor, data ou
+  inclusão) entre outubro e novembro. A correção não esconde isso: quem não
+  tem par mantém o valor da resposta nova.
+
+Os gêmeos que **não** mudam neste passo: `scripts/comparar_estrategias_b3.py`
+(`pontas_de_preco`) e `core/b3_comparacao_estrategias` são a régua 1.3.2
+congelada da §29 e só se alinham na régua 1.3.3, quando o ciclo 2 voltar. O
+DY corrente de `core/brapi.py` e de `data_pipeline/market/fii.py` divide
+provento recente pelo preço de hoje: as duas pontas já estão na mesma base.
+
 **O que isso quer dizer para a §29 e para este ciclo.**
 
 1. O +16,3 p.p. da §29 foi medido num retrato do dado que deixou de existir

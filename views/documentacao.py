@@ -2772,6 +2772,10 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
                 "core.proventos_b3.renda_anual(), que lê data/public/proventos_b3.json.gz",
                 "Publicador: scripts/publish_proventos_b3.py (armazém local → arquivo)",
                 "Ticker que o arquivo não cobre: market.dividends pela regra renda_por_evento()",
+                "Valor por ação na base da data: desde a coleta de 14/11/2026 a brapi divide o "
+                "provento antigo pelos desdobramentos posteriores; a lista é a da resposta mais "
+                "nova e o valor, o da última resposta antes de 14/11 "
+                "(core.proventos_b3.eventos_na_base_da_data)",
                 "Resposta com mais de 10 dias sem renovação: fila de Configurações → Restrições "
                 "(Análise de Empresa, Comparação de DRE e Portfólio B3) e marca VELHA no "
                 "bloco de demonstrações das LLMs",
@@ -2784,7 +2788,9 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
             "bate em 60% dos ticker-anos e a regra de leitura em 86%, mas essa régua é "
             "circular. Diante da CVM, a única independente e só para FII, o arquivo fica de 8 "
             "a 9 pontos acima da soma crua e empata com a regra; a CVM também erra, e o "
-            "desacordo com ela não mede o erro da brapi.",
+            "desacordo com ela não mede o erro da brapi. Sem a base da data, o DY anual "
+            "dividido pelo fechamento da época saía baixo: em 29/11/2026 só 67% dos "
+            "ticker-anos de 2010 a 2025 batiam com o arquivo de outubro; com ela, 98%.",
         ),
         "b3_relatorio": _node(
             "b3_relatorio", "Relatório do analista e chat do ativo", "Consulta",
