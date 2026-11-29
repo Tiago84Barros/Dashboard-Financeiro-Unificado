@@ -294,9 +294,19 @@ def _grafico_barras(completas: pd.DataFrame):
 _PERFIL_MEDIDO = "Equilibrado (padrão)"
 _TOLERANCIA_REGUA = 1e-6
 _COR_IBOV = "#A78BFA"
+_COR_ROTA = "#F97316"
 
-# (chave, rótulo, cor): uma linha e um cartão por série.
+# Estratégia que a tabela e os cartões do topo medem: a líder de cada
+# segmento (rotas da líder e da nota + fatores) ou a rota de valor (a rota
+# padrão da aba desde 26/11/2026).
+ESTRATEGIA_LIDER = "lider"
+ESTRATEGIA_ROTA_VALOR = "rota_valor"
+
+# (chave, rótulo, cor): uma linha e um cartão por série. A rota de valor
+# vem de `data/oos_comparacao_estrategias_b3.json` (comparação da §29) e só
+# entra quando os pesos iguais dela batem com os da medição da líder.
 _SERIES_ACUMULADO = (
+    ("rota_valor", "Rota de valor", _COR_ROTA),
     ("concentrada", "Líder de cada segmento", _COR_POS),
     ("nota_fatores", "Nota + fatores", _COR_INF),
     ("equal_weight", "Pesos iguais", _COR_NEU),
@@ -305,6 +315,9 @@ _SERIES_ACUMULADO = (
 )
 
 _AJUDA_ACUMULADO = {
+    "rota_valor": "A rota de valor, a carteira padrão da aba: peso igual entre "
+                  "as oportunidades da rota, montada em abril de cada ano com os "
+                  "dados daquele ano. Líquida do custo do giro, sem IR.",
     "concentrada": "A líder de cada segmento aprovado, escolhida em abril de cada "
                    "ano com os dados daquele ano. Líquida do custo do giro, sem IR.",
     "nota_fatores": "Tira os 30% piores pela nota + fatores e divide igual entre "
@@ -317,6 +330,7 @@ _AJUDA_ACUMULADO = {
 }
 
 _CARTAO_ACUMULADO = {
+    "rota_valor": "R$ 1 na rota de valor",
     "concentrada": "R$ 1 na líder de cada segmento",
     "nota_fatores": "R$ 1 em nota + fatores",
     "equal_weight": "R$ 1 em pesos iguais",
@@ -334,13 +348,77 @@ def _fracao(valor) -> float | None:
     return v if math.isfinite(v) else None
 
 
-def series_medidas(carteira: dict | None, notafat: dict | None) -> dict:
+def _serie_da_rota(comparacao: dict | None, perfil: str,
+                   series: dict, avisos: list[str]) -> dict:
+    """Põe a rota de valor em ``series`` (chave ``rota_valor``) se a
+    comparação gravada tiver o mesmo perfil e os mesmos pesos iguais da
+    medição da líder; senão, diz em ``avisos`` por que ela ficou de fora.
+
+    ``retorno`` da comparação é o líquido do custo de abril, sem IR
+    (`core.b3_comparacao_estrategias.linha_de_renda`), a mesma base da líder
+    e da nota + fatores. Devolve o detalhe por safra (bruto, custo, ações),
+    as safras em caixa e a identificação da medição."""
+    vazio = {"detalhe_rota": {}, "em_caixa_rota": [], "medicao_rota": None}
+    if not comparacao:
+        return vazio
+    rota = (comparacao.get("estrategias") or {}).get("rota_valor") or {}
+    anos = [a for a in (rota.get("renda") or {}).get("anos") or []
+            if isinstance(a, dict) and a.get("retorno") is not None]
+    if not anos:
+        avisos.append("A comparação de estratégias gravada não tem a rota de "
+                      "valor safra a safra; a linha dela ficou de fora.")
+        return vazio
+    perfil_c = comparacao.get("perfil")
+    if perfil_c and perfil_c != perfil:
+        avisos.append(f"A comparação de estratégias foi medida no perfil "
+                      f"{perfil_c}, e o resto da tela no {perfil}; a rota de "
+                      "valor ficou de fora.")
+        return vazio
+    serie = {int(a["safra"]): _fracao(a.get("retorno")) for a in anos}
+    ew_c = {int(a["safra"]): _fracao(a.get("retorno"))
+            for a in ((comparacao.get("pesos_iguais") or {}).get("renda") or {})
+            .get("anos") or [] if isinstance(a, dict) and a.get("safra") is not None}
+    ew = series.get("equal_weight")
+    if ew is None:
+        series["rota_valor"] = serie
+        if any(v is not None for v in ew_c.values()):
+            series["equal_weight"] = ew_c
+    else:
+        comuns = [a for a in serie if ew_c.get(a) is not None and ew.get(a) is not None]
+        if not comuns or not all(abs(ew_c[a] - ew[a]) <= _TOLERANCIA_REGUA
+                                 for a in comuns):
+            avisos.append("A comparação de estratégias usa pesos iguais "
+                          "diferentes dos da medição da líder; a rota de valor "
+                          "ficou fora até as duas serem refeitas juntas.")
+            return vazio
+        series["rota_valor"] = serie
+    nomes = rota.get("nomes_por_safra") or {}
+    detalhe = {}
+    for a in anos:
+        safra, liq = int(a["safra"]), _fracao(a.get("retorno"))
+        fator = _fracao(a.get("fator_custo"))
+        bruto = (None if liq is None or not fator or fator <= 0
+                 else (1.0 + liq) / fator - 1.0)
+        n = nomes.get(str(safra), nomes.get(safra))
+        detalhe[safra] = {"bruto": bruto,
+                          "custo": None if bruto is None else bruto - liq,
+                          "n_ativos": n}
+    em_caixa = sorted(int(x) for x in (rota.get("renda") or {}).get("safras_em_caixa") or [])
+    return {"detalhe_rota": detalhe, "em_caixa_rota": em_caixa,
+            "medicao_rota": {"versao_regua": comparacao.get("versao_regua"),
+                             "medido_em": str(comparacao.get("medido_em") or "")[:10],
+                             "janela": comparacao.get("janela")}}
+
+
+def series_medidas(carteira: dict | None, notafat: dict | None,
+                   comparacao: dict | None = None) -> dict:
     """Séries do acumulado lidas das medições gravadas, safra a safra.
 
-    ``carteira`` é `data/oos_carteira_b3.json` e ``notafat`` é
-    `data/oos_nota_fatores_b3.json`, já carregados. Cada safra usa a
-    carteira escolhida naquele abril: nada aqui olha os segmentos que o
-    portão aprova hoje.
+    ``carteira`` é `data/oos_carteira_b3.json`, ``notafat`` é
+    `data/oos_nota_fatores_b3.json` e ``comparacao`` é
+    `data/oos_comparacao_estrategias_b3.json` (de onde sai a rota de valor),
+    já carregados. Cada safra usa a carteira escolhida naquele abril: nada
+    aqui olha os segmentos que o portão aprova hoje.
 
     Devolve ``{"series", "perfil", "em_caixa", "selic_pela_meta", "avisos"}``.
     ``series`` mapeia a chave de `_SERIES_ACUMULADO` para ``{safra: retorno em
@@ -386,6 +464,8 @@ def series_medidas(carteira: dict | None, notafat: dict | None) -> dict:
                               "diferentes; nota + fatores ficou fora do gráfico "
                               "até as duas serem refeitas juntas.")
 
+    rota = _serie_da_rota(comparacao, perfil, series, avisos)
+
     em_caixa = (sorted(int(a) for a in variante.get("safras_em_caixa") or [])
                 if "concentrada" in series else [])
     selic_pela_meta = {int(s["safra"]): sorted(str(m) for m in s["selic_meses_pela_meta"])
@@ -405,7 +485,7 @@ def series_medidas(carteira: dict | None, notafat: dict | None) -> dict:
             "em_caixa": em_caixa, "selic_pela_meta": selic_pela_meta,
             "detalhe_lider": detalhe_lider, "sem_carteira": sem_carteira,
             "custos": (carteira or {}).get("custos") if linhas_c else None,
-            "avisos": avisos}
+            "avisos": avisos, **rota}
 
 
 def frase_selic_pela_meta(medidas: dict, safras) -> str:
@@ -428,22 +508,67 @@ def frase_selic_pela_meta(medidas: dict, safras) -> str:
 
 _COLUNAS_MEDIDAS_PCT = [
     "Líder líquida (%)", "Líder − Selic (pp)", "Líder − pesos iguais (pp)",
-    "Nota + fatores (%)", "Pesos iguais (%)", "Selic (%)", "Ibovespa (%)",
-    "Líder bruta (%)", "Líder com IR (%)", "Giro (%)", "Custo do giro (pp)",
+    "Nota + fatores (%)", "Rota de valor (%)", "Pesos iguais (%)", "Selic (%)",
+    "Ibovespa (%)", "Líder bruta (%)", "Líder com IR (%)", "Giro (%)",
+    "Custo do giro (pp)",
 ]
 _COLUNAS_MEDIDAS = (["Safra"] + _COLUNAS_MEDIDAS_PCT
                     + ["Ações", "Maiores posições"])
+
+# Na rota de valor (a carteira padrão da aba), a tabela mede a rota: ela é a
+# primeira coluna, e a líder e a nota + fatores viram comparação. A rota não
+# grava IR nem giro por safra, só o retorno líquido e o fator de custo.
+_COLUNAS_ROTA_PCT = [
+    "Rota líquida (%)", "Rota − Selic (pp)", "Rota − pesos iguais (pp)",
+    "Líder (%)", "Nota + fatores (%)", "Pesos iguais (%)", "Selic (%)",
+    "Ibovespa (%)", "Rota bruta (%)", "Custo do giro (pp)",
+]
+_COLUNAS_ROTA = ["Safra"] + _COLUNAS_ROTA_PCT + ["Ações"]
 
 
 def _pct(valor: float | None) -> float:
     return float("nan") if valor is None else valor * 100.0
 
 
-def tabela_medida(medidas: dict) -> pd.DataFrame:
-    """Uma linha por safra com a líder de cada segmento medida, lida das
-    medições gravadas (``medidas``, de `series_medidas`). Retornos em %,
-    diferenças em pontos percentuais; célula sem valor fica NaN. Vazia
-    quando não há medição da líder."""
+def _tabela_da_rota(medidas: dict) -> pd.DataFrame:
+    """Uma linha por safra com a rota de valor medida (`series_medidas`,
+    chave ``rota_valor``), a líder e a nota + fatores ao lado. Vazia quando
+    a rota não está nas medições."""
+    series = medidas.get("series") or {}
+    rota = series.get("rota_valor") or {}
+    detalhe = medidas.get("detalhe_rota") or {}
+    linhas = []
+    for safra in sorted(a for a, v in rota.items() if v is not None):
+        liq = rota[safra]
+        sel = (series.get("selic") or {}).get(safra)
+        ew = (series.get("equal_weight") or {}).get(safra)
+        d = detalhe.get(safra) or {}
+        n_ativos = d.get("n_ativos")
+        linhas.append({
+            "Safra": int(safra),
+            "Rota líquida (%)": _pct(liq),
+            "Rota − Selic (pp)": _pct(None if sel is None else liq - sel),
+            "Rota − pesos iguais (pp)": _pct(None if ew is None else liq - ew),
+            "Líder (%)": _pct((series.get("concentrada") or {}).get(safra)),
+            "Nota + fatores (%)": _pct((series.get("nota_fatores") or {}).get(safra)),
+            "Pesos iguais (%)": _pct(ew),
+            "Selic (%)": _pct(sel),
+            "Ibovespa (%)": _pct((series.get("ibovespa") or {}).get(safra)),
+            "Rota bruta (%)": _pct(d.get("bruto")),
+            "Custo do giro (pp)": _pct(d.get("custo")),
+            "Ações": int(n_ativos) if isinstance(n_ativos, (int, float)) else None,
+        })
+    return pd.DataFrame(linhas, columns=_COLUNAS_ROTA)
+
+
+def tabela_medida(medidas: dict, estrategia: str = "lider") -> pd.DataFrame:
+    """Uma linha por safra com a carteira medida, lida das medições gravadas
+    (``medidas``, de `series_medidas`). Com ``estrategia="rota_valor"`` a
+    tabela mede a rota de valor (`_tabela_da_rota`); senão, a líder de cada
+    segmento. Retornos em %, diferenças em pontos percentuais; célula sem
+    valor fica NaN. Vazia quando não há medição da estratégia pedida."""
+    if estrategia == ESTRATEGIA_ROTA_VALOR:
+        return _tabela_da_rota(medidas)
     series = medidas.get("series") or {}
     lider = series.get("concentrada") or {}
     detalhe = medidas.get("detalhe_lider") or {}
@@ -460,6 +585,7 @@ def tabela_medida(medidas: dict) -> pd.DataFrame:
             "Líder − Selic (pp)": _pct(None if sel is None else liq - sel),
             "Líder − pesos iguais (pp)": _pct(None if ew is None else liq - ew),
             "Nota + fatores (%)": _pct((series.get("nota_fatores") or {}).get(safra)),
+            "Rota de valor (%)": _pct((series.get("rota_valor") or {}).get(safra)),
             "Pesos iguais (%)": _pct(ew),
             "Selic (%)": _pct(sel),
             "Ibovespa (%)": _pct((series.get("ibovespa") or {}).get(safra)),
@@ -475,9 +601,13 @@ def tabela_medida(medidas: dict) -> pd.DataFrame:
 
 def resumo_medido(tabela: pd.DataFrame) -> dict:
     """O que os três cartões afirmam, das safras da ``tabela_medida`` que
-    têm a líder e a Selic: quantas são, a média simples da diferença para a
-    Selic (líquida, e também bruta e com IR) e quantas ficaram acima dela."""
-    base = tabela.dropna(subset=["Líder − Selic (pp)"]) if not tabela.empty else tabela
+    têm a carteira medida e a Selic: quantas são, a média simples da
+    diferença para a Selic (líquida, e também bruta e com IR quando a
+    tabela traz essas colunas) e quantas ficaram acima dela. Serve às duas
+    tabelas: a da rota de valor (colunas "Rota ...") e a da líder."""
+    pre = "Rota" if "Rota − Selic (pp)" in tabela.columns else "Líder"
+    exc = f"{pre} − Selic (pp)"
+    base = tabela.dropna(subset=[exc]) if not tabela.empty else tabela
     if base.empty:
         return {"n_medidas": 0, "media_excesso": None, "media_excesso_bruto": None,
                 "media_excesso_com_ir": None, "venceu": 0,
@@ -487,21 +617,41 @@ def resumo_medido(tabela: pd.DataFrame) -> dict:
         serie = serie.dropna()
         return float(serie.mean()) if not serie.empty else None
 
+    def _menos_selic(coluna: str) -> float | None:
+        if coluna not in base.columns:
+            return None
+        return _media(base[coluna] - base["Selic (%)"])
+
     return {
         "n_medidas": len(base),
-        "media_excesso": float(base["Líder − Selic (pp)"].mean()),
-        "media_excesso_bruto": _media(base["Líder bruta (%)"] - base["Selic (%)"]),
-        "media_excesso_com_ir": _media(base["Líder com IR (%)"] - base["Selic (%)"]),
-        "venceu": int((base["Líder − Selic (pp)"] > 0).sum()),
+        "media_excesso": float(base[exc].mean()),
+        "media_excesso_bruto": _menos_selic(f"{pre} bruta (%)"),
+        "media_excesso_com_ir": _menos_selic(f"{pre} com IR (%)"),
+        "venceu": int((base[exc] > 0).sum()),
         "safra_min": int(base["Safra"].min()),
         "safra_max": int(base["Safra"].max()),
     }
 
 
-def legenda_tabela_medida(medidas: dict, resumo: dict) -> str:
+def _frase_fonte_da_rota(medidas: dict) -> str:
+    """De onde sai a rota de valor: a comparação de estratégias gravada."""
+    m = medidas.get("medicao_rota") or {}
+    partes = []
+    if m.get("versao_regua"):
+        partes.append(f"régua {m['versao_regua']}")
+    if m.get("medido_em"):
+        partes.append(f"medida em {m['medido_em']}")
+    return (" A rota de valor sai da comparação de estratégias gravada"
+            + (f" ({', '.join(partes)})" if partes else "") + ".")
+
+
+def legenda_tabela_medida(medidas: dict, resumo: dict,
+                          estrategia: str = ESTRATEGIA_LIDER) -> str:
     """Frase acima dos cartões: quais safras, de onde vem cada carteira e o
     que ficou de fora (safras sem carteira, caixa, Selic pela meta, safra
-    vigente)."""
+    vigente). Na rota de valor, diz que a tabela mede a rota."""
+    if estrategia == ESTRATEGIA_ROTA_VALOR:
+        return _legenda_tabela_da_rota(medidas, resumo)
     n = resumo["n_medidas"]
     if n:
         txt = (f"{n} safra(s) medida(s), de {resumo['safra_min']} a "
@@ -527,10 +677,41 @@ def legenda_tabela_medida(medidas: dict, resumo: dict) -> str:
     return txt
 
 
-def premissas_medidas(medidas: dict) -> str:
-    """Premissas de custo e IR gravadas com a medição da líder."""
+def _legenda_tabela_da_rota(medidas: dict, resumo: dict) -> str:
+    n = resumo["n_medidas"]
+    if n:
+        txt = (f"{n} safra(s) da rota de valor medida(s), de "
+               f"{resumo['safra_min']} a {resumo['safra_max']}.")
+    else:
+        txt = "Nenhuma safra da rota de valor medida ainda."
+    txt += (" Cada safra vai de abril a março e usa as oportunidades da rota "
+            "escolhidas em abril daquele ano, com os dados que existiam então "
+            f"(perfil {medidas.get('perfil') or _PERFIL_MEDIDO}).")
+    txt += _frase_fonte_da_rota(medidas)
+    caixa = medidas.get("em_caixa_rota") or []
+    if caixa:
+        txt += (f" Em {', '.join(str(a) for a in caixa)}, a rota não achou "
+                "oportunidade e ficou na Selic.")
+    txt += (" A líder de cada segmento e a nota + fatores aparecem ao lado, "
+            "das medições próprias delas.")
+    txt += " A safra vigente ainda não fechou e não entra aqui."
+    series = medidas.get("series") or {}
+    txt += frase_selic_pela_meta(
+        medidas, [a for a, v in (series.get("rota_valor") or {}).items()
+                  if v is not None])
+    return txt
+
+
+def premissas_medidas(medidas: dict, estrategia: str = ESTRATEGIA_LIDER) -> str:
+    """Premissas de custo e IR gravadas com a medição da líder. Na rota de
+    valor, abre com a premissa da rota."""
     custos = medidas.get("custos") or {}
     partes = []
+    if estrategia == ESTRATEGIA_ROTA_VALOR:
+        partes.append("Rota de valor: peso igual entre as oportunidades, "
+                      "líquida do custo da troca de abril, sem IR (a medição "
+                      "não grava o IR por safra); custo do giro = bruta − "
+                      "líquida")
     if custos.get("cobrado"):
         partes.append(f"Custo do giro: {custos['cobrado']}")
     if custos.get("spread_bps_large_cap") is not None:
@@ -544,20 +725,39 @@ def premissas_medidas(medidas: dict) -> str:
         "A medição gravada não traz as premissas de custo.")
 
 
-def _column_config_medida() -> dict:
-    """Uma casa decimal nas colunas numéricas, sem mudar o dtype."""
+def _column_config_medida(tabela: pd.DataFrame | None = None) -> dict:
+    """Uma casa decimal nas colunas numéricas, sem mudar o dtype. Com a
+    ``tabela``, formata as colunas em % e pp que ela tem (serve à da rota)."""
+    colunas = (_COLUNAS_MEDIDAS_PCT if tabela is None else
+               [c for c in tabela.columns if c.endswith(("(%)", "(pp)"))])
     cfg = {col: st.column_config.NumberColumn(col, format=_FORMATO_TABELA)
-           for col in _COLUNAS_MEDIDAS_PCT}
+           for col in colunas}
     cfg["Safra"] = st.column_config.NumberColumn("Safra", format="%d")
     cfg["Ações"] = st.column_config.NumberColumn("Ações", format="%d")
     return cfg
 
 
-def legenda_colunas_medida(bloco3_medido: bool) -> str:
+def legenda_colunas_medida(bloco3_medido: bool,
+                           estrategia: str = ESTRATEGIA_LIDER) -> str:
     """Legenda sob a tabela medida. A última frase diz de onde o Bloco 3
     ("O que esperar da safra vigente") tira os números: com as fontes
     medidas ele usa as carteiras de cada abril, e só sem elas volta à
-    reconstrução com os segmentos aprovados hoje."""
+    reconstrução com os segmentos aprovados hoje. Na rota de valor, diz
+    também que o Bloco 3 mede a líder de cada segmento, não a rota."""
+    if estrategia == ESTRATEGIA_ROTA_VALOR:
+        txt = ("Rota líquida = bruta − custo do giro, sem IR, como no "
+               "gráfico; a medição da rota não grava o IR por safra. Líder e "
+               "nota + fatores, líquidas, saem das medições próprias delas. "
+               "Pesos iguais, Selic e Ibovespa seguem brutos.")
+        if bloco3_medido:
+            return txt + (" O bloco \"O que esperar da safra vigente\", mais "
+                          "abaixo, usa a carteira escolhida em cada abril da "
+                          "líder de cada segmento: ele não mede a rota de "
+                          "valor.")
+        return txt + (" O bloco \"O que esperar da safra vigente\", mais "
+                      "abaixo, mede a líder de cada segmento, não a rota, e "
+                      "usa em parte a reconstrução com os segmentos aprovados "
+                      "hoje, e diz onde.")
     txt = ("Líder líquida = bruta − custo do giro, sem IR, como no gráfico. "
            "\"Com IR\" desconta também o imposto da troca de abril. Pesos "
            "iguais, Selic e Ibovespa seguem brutos.")
@@ -570,15 +770,18 @@ def legenda_colunas_medida(bloco3_medido: bool) -> str:
 
 
 def _render_topo_medido(medidas: dict, tabela_m: pd.DataFrame,
-                        bloco3_medido: bool) -> None:
+                        bloco3_medido: bool,
+                        estrategia: str = ESTRATEGIA_LIDER) -> None:
     """Legenda, os três cartões e a tabela das safras medidas."""
     resumo = resumo_medido(tabela_m)
-    st.caption(legenda_tabela_medida(medidas, resumo))
+    rota = estrategia == ESTRATEGIA_ROTA_VALOR
+    st.caption(legenda_tabela_medida(medidas, resumo, estrategia))
     cols = st.columns(3)
     with cols[0]:
         card_metrica("Safras medidas", f"{resumo['n_medidas']}",
                      ajuda="Safras de abril a março já fechadas, cada uma com a "
-                           "carteira escolhida em abril daquele ano")
+                           "carteira escolhida em abril daquele ano"
+                           + (" (rota de valor)" if rota else ""))
     if resumo["n_medidas"]:
         media = resumo["media_excesso"]
         extras = []
@@ -589,17 +792,19 @@ def _render_topo_medido(medidas: dict, tabela_m: pd.DataFrame,
         with cols[1]:
             card_metrica("Excesso médio s/ Selic (líquido)", f"{media:+.1f} pp",
                          positivo=media > 0,
-                         ajuda=("Média simples das safras da líder de cada "
-                                "segmento, líquida do custo do giro, sem IR"
+                         ajuda=("Média simples das safras da "
+                                + ("rota de valor" if rota else
+                                   "líder de cada segmento")
+                                + ", líquida do custo do giro, sem IR"
                                 + (f" ({'; '.join(extras)})" if extras else "")))
         with cols[2]:
             card_metrica("Safras acima da Selic",
                          f"{resumo['venceu']} de {resumo['n_medidas']}",
                          ajuda="Contagem, não significância")
     st.dataframe(tabela_m, width="stretch", hide_index=True,
-                 column_config=_column_config_medida())
-    st.caption(legenda_colunas_medida(bloco3_medido))
-    detalhe_tecnico(premissas_medidas(medidas),
+                 column_config=_column_config_medida(tabela_m))
+    st.caption(legenda_colunas_medida(bloco3_medido, estrategia))
+    detalhe_tecnico(premissas_medidas(medidas, estrategia),
                     codigo="portfolio_b3.safras_premissas_medidas")
 
 
@@ -645,7 +850,7 @@ def vitorias_sobre_pesos_iguais(medidas: dict) -> dict[str, tuple[int, int]]:
     series = medidas.get("series") or {}
     ew = series.get("equal_weight") or {}
     saida = {}
-    for chave in ("concentrada", "nota_fatores"):
+    for chave in ("rota_valor", "concentrada", "nota_fatores"):
         serie = series.get(chave) or {}
         comuns = [a for a, v in serie.items()
                   if v is not None and ew.get(a) is not None]
@@ -663,11 +868,16 @@ def legenda_barras_medidas(medidas: dict) -> str:
            f"{medidas.get('perfil') or _PERFIL_MEDIDO}). As carteiras são "
            "líquidas do custo do giro, sem IR; pesos iguais, Selic e Ibovespa, "
            "brutos.")
-    nomes = {"concentrada": "A líder de cada segmento", "nota_fatores": "nota + fatores"}
+    if series_tem_rota(medidas):
+        txt += _frase_fonte_da_rota(medidas)
+    nomes = {"rota_valor": "A rota de valor",
+             "concentrada": "a líder de cada segmento",
+             "nota_fatores": "nota + fatores"}
     partes = [f"{nomes[k]} em {v} de {n}"
               for k, (v, n) in vitorias_sobre_pesos_iguais(medidas).items()]
     if partes:
-        txt += (" Rendeu mais que os pesos iguais: " + "; ".join(partes)
+        lista = "; ".join(partes)
+        txt += (" Rendeu mais que os pesos iguais: " + lista[0].upper() + lista[1:]
                 + " safras (contagem, não prova).")
     series = medidas.get("series") or {}
     caixa = [a for a in medidas.get("em_caixa") or []
@@ -676,9 +886,23 @@ def legenda_barras_medidas(medidas: dict) -> str:
         lista = ", ".join(str(a) for a in caixa)
         txt += (f" Em {lista}, a líder de cada segmento não coube nas regras e "
                 f"ficou na Selic.")
+    txt += _frase_caixa_da_rota(medidas, set(series.get("rota_valor") or {}))
     txt += frase_selic_pela_meta(
         medidas, [a for a, v in (series.get("selic") or {}).items() if v is not None])
     return txt
+
+
+def series_tem_rota(medidas: dict) -> bool:
+    """True quando a rota de valor entrou nas séries medidas."""
+    return bool((medidas.get("series") or {}).get("rota_valor"))
+
+
+def _frase_caixa_da_rota(medidas: dict, safras) -> str:
+    caixa = [a for a in medidas.get("em_caixa_rota") or [] if a in set(safras)]
+    if not caixa:
+        return ""
+    return (f" Em {', '.join(str(a) for a in caixa)}, a rota de valor não achou "
+            "oportunidade e ficou na Selic.")
 
 
 def dados_da_curva_acumulada(acum: dict) -> pd.DataFrame:
@@ -731,6 +955,9 @@ def legenda_medidas(acum: dict, medidas: dict) -> str:
         lista = ", ".join(str(a) for a in caixa)
         txt += (f" Em {lista}, a líder de cada segmento não coube nas regras e "
                 f"ficou na Selic.")
+    if "rota_valor" in (acum.get("series") or {}):
+        txt += _frase_fonte_da_rota(medidas)
+        txt += _frase_caixa_da_rota(medidas, usadas)
     txt += frase_selic_pela_meta(medidas, usadas)
     return txt
 
@@ -755,16 +982,28 @@ def _render_acumulado(acum: dict, medidas: dict) -> None:
 
 
 def _carregar_medidas() -> dict:
-    """Lê as duas medições gravadas e diz se alguma está vencida."""
+    """Lê as três medições gravadas (líder, nota + fatores e a comparação
+    de estratégias, de onde sai a rota de valor) e diz se alguma está
+    vencida."""
     import core.b3_nota_fatores as nf
     import core.b3_oos_carteira as oos
     from core.b3_methodology import SCORE_VERSION
     from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
+    import core.b3_comparacao_estrategias as ce
     from views.portfolio_b3_nota_fatores import CAMINHO_MEDICAO as CAMINHO_NF
+    from views.portfolio_b3_rota_valor import CAMINHO_MEDICAO as CAMINHO_ROTA
 
     carteira = oos.carregar(oos.CAMINHO_MEDICAO)
     notafat = oos.carregar(CAMINHO_NF)
-    medidas = series_medidas(carteira, notafat)
+    comparacao = oos.carregar(CAMINHO_ROTA)
+    medidas = series_medidas(carteira, notafat, comparacao)
+    if comparacao and series_tem_rota(medidas):
+        motivos = ce.motivos_vencida(comparacao, SCORE_VERSION, PRESETS_VERSION)
+        if motivos:
+            medidas["avisos"].append(
+                "A medição da rota de valor foi gravada com outra versão do "
+                f"código ({'; '.join(motivos)}). A linha mostra o que foi "
+                "medido então.")
     for nome, dados, versao in (("líder de cada segmento", carteira, oos.VERSAO_MEDICAO),
                                 ("nota + fatores", notafat, nf.VERSAO)):
         if not dados:
@@ -826,7 +1065,8 @@ def _render_grafico_safras(completas: pd.DataFrame, medidas: dict) -> None:
 def render_safras(resultados: list[dict], df_precos: pd.DataFrame, *,
                   selic_por_ano: dict[int, float],
                   taxa_selic_aa: float,
-                  selic_mensal: dict[tuple[int, int], float] | None = None) -> None:
+                  selic_mensal: dict[tuple[int, int], float] | None = None,
+                  estrategia: str = ESTRATEGIA_LIDER) -> None:
     """Bloco 1: cartões, tabela e gráfico por safra das carteiras escolhidas
     ano a ano (medições gravadas) contra pesos iguais, Selic e Ibovespa. Sem
     medição da líder, o topo cai para a reconstrução com os segmentos de hoje
@@ -837,6 +1077,11 @@ def render_safras(resultados: list[dict], df_precos: pd.DataFrame, *,
 
     `resultados` e a lista JA FILTRADA pelo gate de aprovacao -- e a
     carteira que a tela publica.
+
+    `estrategia` diz qual carteira o topo mede: na rota de valor (padrão da
+    aba, ``"rota_valor"``) a tabela e os cartões medem a rota, e a líder e a
+    nota + fatores ficam ao lado; sem a rota gravada, o topo volta à líder
+    e um aviso diz isso. O gráfico mostra todas as séries medidas.
 
     `selic_mensal` (achado D13) e a Selic realizada mes a mes de
     `core.b3_data.load_selic_mensal`; sem ela, cada ano usa a meta de
@@ -871,10 +1116,21 @@ def render_safras(resultados: list[dict], df_precos: pd.DataFrame, *,
     medidas = _carregar_medidas()
     tabela_m = tabela_medida(medidas)
     fontes = _carregar_fontes_expectativa(medidas)
+    topo = ESTRATEGIA_LIDER
+    if estrategia == ESTRATEGIA_ROTA_VALOR:
+        tabela_rota = tabela_medida(medidas, ESTRATEGIA_ROTA_VALOR)
+        if not tabela_rota.empty:
+            tabela_m, topo = tabela_rota, ESTRATEGIA_ROTA_VALOR
+        elif not tabela_m.empty:
+            aviso_lacuna(
+                "A medição da rota de valor safra a safra não está gravada ou "
+                "não bate com a régua das outras; a tabela abaixo mede a líder "
+                "de cada segmento.",
+                codigo="tela.portfolio_b3.safras_rota_sem_medicao")
 
     if not tabela_m.empty:
         _render_topo_medido(medidas, tabela_m,
-                            _tela_toda_medida(tabela_m, fontes))
+                            _tela_toda_medida(tabela_m, fontes), topo)
     else:
         _render_topo_reconstruido(resumo, tabela)
 

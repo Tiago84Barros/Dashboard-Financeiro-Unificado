@@ -5420,6 +5420,7 @@ def _rota_rota_valor(
         selic_por_ano=selic_hist,
         taxa_selic_aa=taxa_selic_aa,
         selic_mensal=_selic_mensal(),
+        estrategia="rota_valor",
     )
     _render_metodologia_portfolio()
 
