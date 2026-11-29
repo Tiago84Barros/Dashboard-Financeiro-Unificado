@@ -132,14 +132,19 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from core import b3_comparacao_estrategias as _cmp
 from core import b3_oos_carteira as _oos
 from core import b3_selecao as _selecao
 from core import pesos_por_score as _pps
 from core.b3_precos_saneamento import limites_winsor
 from core.b3_safras import WINSOR_MIN_PAPEIS, WINSOR_PCT_ALTO, WINSOR_PCT_BAIXO
 from core.b3_vigencia import REBAL_MONTH
-from core import b3_comparacao_estrategias as _cmp
-from core.backtest_liquido import IR_FII_GANHO, RastreadorIR, renda_gasta, renda_reinvestida
+from core.backtest_liquido import (
+    IR_FII_GANHO,
+    RastreadorIR,
+    renda_gasta,
+    renda_reinvestida,
+)
 from core.busca_empresa import normalizar
 from core.fii_methodology import VALID_TYPES
 from core.fii_validation import portfolio_turnover

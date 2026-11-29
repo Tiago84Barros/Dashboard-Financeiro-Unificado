@@ -68,6 +68,10 @@ T_LINHAGEM = "fii_lineage_edges"
 T_CHECKPOINT = "fii_cvm_archive_loads"
 # chave natural da observação: UNIQUE da migration 023
 CHAVE_NATURAL = ("ticker", "metric_name", "reference_date", "available_at", "vintage", "source")
+# o que identifica o mesmo fato entre duas gravações: sem ``available_at``,
+# que o ingest preenche com a hora da coleta quando a CVM não publica data
+# (``fii_cvm_structured``: ``published or collected_at``) e muda a cada ingest
+CHAVE_ESTAVEL = tuple(c for c in CHAVE_NATURAL if c != "available_at")
 SUPERSEDES = "supersedes"  # vínculo (id, supersedes_id) que o ON DELETE SET NULL anula
 
 
@@ -268,11 +272,13 @@ def restaurar(conn, arquivo: Path) -> dict:
     """Desfaz a limpeza: devolve as linhas da cópia com os ids originais.
 
     Se o reprocessamento parou no meio, parte das observações já foi regravada
-    com id novo e a mesma chave natural (``UNIQUE (ticker, metric_name,
-    reference_date, available_at, vintage, source)``, migration 023). Essa
-    linha regravada sai, com as arestas de linhagem dela, e a da cópia volta
-    no lugar: a restauração devolve o estado de antes da limpeza, e a
-    linhagem copiada volta a apontar para um id que existe.
+    com id novo para o mesmo fato: mesmo ticker, métrica, referência, versão
+    e fonte (``CHAVE_ESTAVEL``). O ``available_at`` fica fora da comparação:
+    quando a CVM não publica a data, o ingest usa a hora da coleta, e a
+    regravada tem outro. Essa linha regravada sai, com as arestas de
+    linhagem dela, e a da cópia volta no lugar: a restauração devolve o
+    estado de antes da limpeza, e a linhagem copiada volta a apontar para um
+    id que existe. Linha cujo id está na cópia nunca conta como regravada.
 
     Observação com o mesmo id já presente é pulada (restaurar duas vezes não
     duplica). Aresta e checkpoint que já existem são pulados. Aresta cuja
@@ -299,7 +305,8 @@ def restaurar(conn, arquivo: Path) -> dict:
     obs, tipos = _tabela_refletida(conn, T_OBS, meta)
     linhagem = (_tabela_refletida(conn, T_LINHAGEM, meta)[0]
                 if T_LINHAGEM in _tabelas(conn) else None)
-    chave = [c for c in CHAVE_NATURAL if c in obs.c]
+    chave = [c for c in CHAVE_ESTAVEL if c in obs.c]
+    ids_copia = {int(li["id"]) for li in copia.get(T_OBS, [])}
     voltou = pulou = trocadas = 0
     for li in copia.get(T_OBS, []):
         valores = {k: _do_json(v, tipos.get(k)) for k, v in li.items() if k in tipos}
@@ -308,7 +315,8 @@ def restaurar(conn, arquivo: Path) -> dict:
                 pulou += 1
                 continue
             regravadas = [r[0] for r in conn.execute(select(obs.c.id).where(and_(
-                *(obs.c[c].is_not_distinct_from(valores.get(c)) for c in chave))))]
+                *(obs.c[c].is_not_distinct_from(valores.get(c)) for c in chave))))
+                if int(r[0]) not in ids_copia]
             for rid in regravadas:
                 if linhagem is not None:
                     conn.execute(delete(linhagem).where(and_(

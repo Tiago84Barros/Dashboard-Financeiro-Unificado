@@ -200,6 +200,26 @@ def test_restaurar_depois_de_reprocessamento_parcial_troca_a_regravada(conn, tmp
     assert _foto(conn) == antes
 
 
+def test_restaurar_troca_a_regravada_com_outra_data_de_disponibilidade(conn, tmp_path):
+    # sem data de publicação da CVM, o ingest grava a hora da coleta em
+    # available_at: a regravada tem outra, e mesmo assim é o mesmo fato
+    antes = _foto(conn)
+    ids = [li["id"] for li in limpa.ler_alvos(conn, 2016)]
+    limpa.gravar_copia(limpa.ler_para_copia(conn, ids, **_OPCOES),
+                       tmp_path / "copia.jsonl", _OPCOES)
+    limpa.apagar(conn, ids, **_OPCOES)
+    conn.execute(text("""INSERT INTO market.fii_metric_observations VALUES
+        (100, 'AAA11', 'vacancia_fisica', 'cvm_informe_trimestral', '2020-03-31',
+         'cvm_informe_trimestral:2020-03-31:v2', 0.15, NULL, '2026-11-28 03:00:00.000000')"""))
+    conn.execute(text("INSERT INTO market.fii_lineage_edges VALUES "
+                      "('source_raw_payload','9','fii_metric_observation','100')"))
+
+    feito = limpa.restaurar(conn, tmp_path / "copia.jsonl")
+    assert feito["fii_metric_observations"] == {
+        "restauradas": 4, "puladas": 0, "regravadas_substituidas": 1}
+    assert _foto(conn) == antes
+
+
 def test_restaurar_nao_cria_referencia_solta(conn, tmp_path):
     ids = [li["id"] for li in limpa.ler_alvos(conn, 2016)]
     limpa.gravar_copia(limpa.ler_para_copia(conn, ids, **_OPCOES),
