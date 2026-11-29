@@ -138,11 +138,13 @@ def test_copia_confere_e_restaurar_devolve_tudo(conn, tmp_path):
     assert feito["supersedes"] == {"restauradas": 1, "sem_observacao": 0}
     assert _foto(conn) == antes
 
-    # rodar de novo não duplica: tudo já existe
+    # rodar de novo não duplica: as linhas já existem, e o checkpoint do
+    # escopo é reposto igual ao da cópia
     feito = limpa.restaurar(conn, tmp_path / "copia.jsonl")
     assert {t: c.get("puladas") for t, c in feito.items()} == {
         "fii_metric_observations": 4, "fii_lineage_edges": 4,
-        "fii_cvm_archive_loads": 1, "supersedes": None}
+        "fii_cvm_archive_loads": 0, "supersedes": None}
+    assert feito["fii_cvm_archive_loads"]["removidos_pos_limpeza"] == 1
     assert _foto(conn) == antes
 
 
@@ -176,7 +178,7 @@ def test_restaurar_depois_de_reprocessamento_parcial_troca_a_regravada(conn, tmp
     antes = _foto(conn)
     ids = [li["id"] for li in limpa.ler_alvos(conn, 2016)]
     limpa.gravar_copia(limpa.ler_para_copia(conn, ids, **_OPCOES),
-                       tmp_path / "copia.jsonl", {})
+                       tmp_path / "copia.jsonl", _OPCOES)
     limpa.apagar(conn, ids, **_OPCOES)
     # o reprocessamento regravou a vacância v2 de 2020 (mesma chave natural,
     # id novo, valor do 1.8.3) com a sua aresta e o seu checkpoint, e parou
@@ -192,7 +194,8 @@ def test_restaurar_depois_de_reprocessamento_parcial_troca_a_regravada(conn, tmp
     assert feito["fii_metric_observations"] == {
         "restauradas": 4, "puladas": 0, "regravadas_substituidas": 1}
     assert feito["fii_lineage_edges"]["sem_observacao"] == 0
-    assert feito["fii_cvm_archive_loads"] == {"restauradas": 0, "puladas": 1}
+    assert feito["fii_cvm_archive_loads"] == {
+        "restauradas": 1, "puladas": 0, "removidos_pos_limpeza": 1}
     # o banco volta ao estado de antes da limpeza: sem o id 100 nem a aresta dele
     assert _foto(conn) == antes
 
@@ -200,7 +203,7 @@ def test_restaurar_depois_de_reprocessamento_parcial_troca_a_regravada(conn, tmp
 def test_restaurar_nao_cria_referencia_solta(conn, tmp_path):
     ids = [li["id"] for li in limpa.ler_alvos(conn, 2016)]
     limpa.gravar_copia(limpa.ler_para_copia(conn, ids, **_OPCOES),
-                       tmp_path / "copia.jsonl", {})
+                       tmp_path / "copia.jsonl", _OPCOES)
     limpa.apagar(conn, ids, **_OPCOES)
     # cópia adulterada: aresta e vínculo apontam para observação que não volta
     linhas = (tmp_path / "copia.jsonl").read_text().splitlines()
@@ -214,3 +217,36 @@ def test_restaurar_nao_cria_referencia_solta(conn, tmp_path):
     assert feito["fii_lineage_edges"]["sem_observacao"] == 1
     assert feito["supersedes"]["sem_observacao"] == 1
     assert "999" not in _ids(conn, "fii_lineage_edges", "child_id")
+
+
+def test_restaurar_tira_checkpoint_gravado_depois_da_limpeza(conn, tmp_path):
+    # a limpeza roda antes do primeiro ingest 1.8.3: a cópia não tem checkpoint
+    conn.execute(text("DELETE FROM market.fii_cvm_archive_loads WHERE parser_version = '1.8.3'"
+                      " AND archive_kind = 'quarterly'"))
+    antes = _foto(conn)
+    ids = [li["id"] for li in limpa.ler_alvos(conn, 2016)]
+    copia = limpa.gravar_copia(limpa.ler_para_copia(conn, ids, **_OPCOES),
+                               tmp_path / "copia.jsonl", _OPCOES)
+    assert copia["contagem"]["fii_cvm_archive_loads"] == 0
+    limpa.apagar(conn, ids, **_OPCOES)
+    # o reprocessamento concluiu o trimestral de 2020 e o mensal de 2022, e parou
+    for kind, ano in [("quarterly", 2020), ("monthly", 2022)]:
+        conn.execute(text("INSERT INTO market.fii_cvm_archive_loads VALUES (:k, :a,"
+                          " 'cvm_fii_structured', '1.8.3', '2026-11-21 10:00:00.000000')"),
+                     {"k": kind, "a": ano})
+
+    feito = limpa.restaurar(conn, tmp_path / "copia.jsonl")
+    assert feito["fii_cvm_archive_loads"] == {
+        "restauradas": 0, "puladas": 0, "removidos_pos_limpeza": 2}
+    # o próximo ingest relê os dois arquivos; o que está fora do escopo fica
+    assert _foto(conn) == antes
+
+
+def test_restaurar_recusa_copia_sem_escopo(conn, tmp_path):
+    ids = [li["id"] for li in limpa.ler_alvos(conn, 2016)]
+    limpa.gravar_copia(limpa.ler_para_copia(conn, ids, **_OPCOES),
+                       tmp_path / "copia.jsonl", {})
+    limpa.apagar(conn, ids, **_OPCOES)
+    with pytest.raises(RuntimeError, match="escopo"):
+        limpa.restaurar(conn, tmp_path / "copia.jsonl")
+    assert _ids(conn) == {5, 6, 7, 8}

@@ -21,7 +21,9 @@ destrutiva do AGENTS.md): as linhas inteiras que vão sair, mais os vínculos
 (fora do git). Relê o arquivo e confere ids e contagens; só então apaga, na
 mesma transação da leitura. Se algo falhar, nada é apagado. ``--restaurar``
 desfaz a limpeza: devolve as linhas com os ids originais e, se o
-reprocessamento já regravou parte delas, troca a regravada pela da cópia.
+reprocessamento já regravou parte delas, troca a regravada pela da cópia; os
+checkpoints do escopo voltam a ser os da cópia, para o próximo ingest reler
+o arquivo que o reprocessamento interrompido marcou como concluído.
 
 Ordem de uso (no computador que roda o Docker ``dfu_warehouse``)::
 
@@ -277,11 +279,20 @@ def restaurar(conn, arquivo: Path) -> dict:
     observação não existe e vínculo ``supersedes_id`` para id ausente não
     entram: ficam contados, nunca viram referência solta. Cada linha entra no
     seu próprio ponto de salvamento.
+
+    Os checkpoints do escopo da limpeza (mesmo parser, mensal/trimestral, ano
+    a partir de ``desde``, lidos do cabeçalho da cópia) voltam a ser
+    exatamente os da cópia: o que o reprocessamento gravou depois sai. Sem
+    isso, o arquivo reprocessado em parte ficaria marcado como concluído, e o
+    próximo ingest o pularia, deixando o valor velho restaurado no lugar.
     """
     from sqlalchemy import MetaData, and_, delete, exists, select, text
     from sqlalchemy.exc import IntegrityError
 
-    _, copia = ler_copia(arquivo)
+    cabecalho, copia = ler_copia(arquivo)
+    faltam = {"desde", "parser_name", "parser_version"} - set(cabecalho)
+    if faltam:
+        raise RuntimeError(f"cópia sem o escopo da limpeza ({', '.join(sorted(faltam))})")
     meta = MetaData()
     feito: dict[str, dict] = {}
 
@@ -329,10 +340,14 @@ def restaurar(conn, arquivo: Path) -> dict:
         feito[T_LINHAGEM] = {"restauradas": voltou, "puladas": pulou,
                              "sem_observacao": orfas}
 
-    if copia.get(T_CHECKPOINT):
+    if T_CHECKPOINT in _tabelas(conn):
         ck, tipos_c = _tabela_refletida(conn, T_CHECKPOINT, meta)
+        # o escopo volta a ser o da cópia: sai o que o reprocessamento gravou
+        removidos = conn.execute(text("DELETE " + _SQL_CHECKPOINT), {
+            "desde": int(cabecalho["desde"]), "nome": cabecalho["parser_name"],
+            "versao": cabecalho["parser_version"]}).rowcount or 0
         voltou = pulou = 0
-        for li in copia[T_CHECKPOINT]:
+        for li in copia.get(T_CHECKPOINT, []):
             valores = {k: _do_json(v, tipos_c.get(k)) for k, v in li.items() if k in tipos_c}
             try:
                 with conn.begin_nested():
@@ -340,7 +355,8 @@ def restaurar(conn, arquivo: Path) -> dict:
                 voltou += 1
             except IntegrityError:
                 pulou += 1
-        feito[T_CHECKPOINT] = {"restauradas": voltou, "puladas": pulou}
+        feito[T_CHECKPOINT] = {"restauradas": voltou, "puladas": pulou,
+                               "removidos_pos_limpeza": removidos}
 
     vinculos = sem_alvo = 0
     for li in copia.get(SUPERSEDES, []):
@@ -429,6 +445,8 @@ def main() -> int:
                 extra += f", {c['regravadas_substituidas']} regravada(s) pelo reprocessamento trocada(s)"
             if c.get("sem_observacao"):
                 extra += f", {c['sem_observacao']} sem observação (não entrou)"
+            if c.get("removidos_pos_limpeza"):
+                extra += f", {c['removidos_pos_limpeza']} gravado(s) depois da limpeza removido(s)"
             print(f"{tabela}: {c['restauradas']} restaurada(s){extra}")
         return 0
 
