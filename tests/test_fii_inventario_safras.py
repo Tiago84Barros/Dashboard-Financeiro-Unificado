@@ -72,6 +72,19 @@ def test_lacuna_de_referencia_e_lacuna_e_o_mes_pede_o_anterior():
     assert inv.cobertura_mensal([], s, date(2022, 3, 31))["cobertos"] == 0
 
 
+def test_selic_pede_so_o_mes_anterior():
+    s = inv.Safra.do_ano(2021)
+    # março/2021 a fevereiro/2022 cobrem abril/2021 a março/2022
+    datas = list(pd.date_range("2021-03-31", "2022-02-28", freq="ME"))
+    assert inv.cobertura_mensal(datas, s, date(2022, 3, 31), par=False)["completa"]
+    # com o par do IFIX, março/2022 faltaria
+    assert inv.cobertura_mensal(datas, s, date(2022, 3, 31))["faltando"] == ["2022-03"]
+    # buraco em agosto derruba só setembro
+    furado = [d for d in datas if d.month != 8]
+    c = inv.cobertura_mensal(furado, s, date(2022, 3, 31), par=False)
+    assert c["faltando"] == ["2021-09"]
+
+
 def test_saida_na_vigencia_conta_fundo_que_parou_de_negociar():
     fita = pd.concat([
         _meses("VIVO11", "2018-01-01", "2023-06-30"),
@@ -139,6 +152,13 @@ def test_primeira_safra_suficiente_espera_o_ifix_oficial():
     linha = {li["safra"]: li for li in rel["safras"]}[2019]
     assert linha["preco_provento_vp"] == 35 and linha["com_saude_completa"] == 35
     assert inv.safra_suficiente({**linha, "preco_provento_vp": 10})
+
+
+def test_safra_sem_mes_observavel_nao_zera_a_primeira_suficiente():
+    # rodar em abril/2023: ate = 31/03/2023, a safra 2023 ainda não tem mês
+    rel = inv.inventariar(_frames(35, "2015-01-31"), 2019, 2023, date(2023, 3, 31))
+    assert [li["safra"] for li in rel["safras"]] == [2019, 2020, 2021, 2022]
+    assert rel["primeira_safra_suficiente"] == 2019
 
 
 def test_universo_pequeno_nao_e_suficiente():

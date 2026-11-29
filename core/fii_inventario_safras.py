@@ -99,17 +99,21 @@ def _ts(d: date) -> pd.Timestamp:
 
 # ── cobertura mensal de referência (IFIX, Selic) ───────────────────────────
 
-def cobertura_mensal(datas, safra: Safra, ate: date) -> dict:
+def cobertura_mensal(datas, safra: Safra, ate: date, *, par: bool = True) -> dict:
     """Meses da vigência cujo retorno é calculável. Mês sem dado é lacuna: o
     excesso desse mês fica indisponível, nunca zero.
 
-    O mês M conta só com ponto em M **e** em M−1: o retorno do IFIX é o fecho
-    de M sobre o de M−1, e a Selic de M é a de M−1 (só se conhece depois de o
-    mês fechar, como em ``scripts/medir_safras_fii._selic_mensal``).
+    ``par=True`` (IFIX): o mês M conta só com ponto em M **e** em M−1, porque o
+    retorno é o fecho de M sobre o de M−1. ``par=False`` (Selic): basta o ponto
+    de M−1, porque a Selic de M é a de M−1 deslocada um mês (só se conhece
+    depois de o mês fechar, como em ``scripts/medir_safras_fii._selic_mensal``).
     """
     meses = safra.meses(ate)
     com_ponto = set(_datas(pd.Series(list(datas), dtype=object)).dropna().dt.to_period("M"))
-    vistos = {m for m in com_ponto if (m - 1) in com_ponto}
+    if par:
+        vistos = {m for m in com_ponto if (m - 1) in com_ponto}
+    else:
+        vistos = {m + 1 for m in com_ponto}
     faltando = [str(m) for m in meses if m not in vistos]
     return {"meses": len(meses), "cobertos": len(meses) - len(faltando),
             "faltando": faltando, "completa": bool(meses) and not faltando}
@@ -274,7 +278,10 @@ def inventariar(fr: Frames, primeiro: int, ultimo: int, ate: date) -> dict:
     linhas = []
     for ano in range(primeiro, ultimo + 1):
         s = Safra.do_ano(ano)
-        if s.decisao > ate:
+        # a safra cuja vigência ainda não tem mês fechado não entra: sem mês
+        # observável, IFIX e Selic dariam "incompleta" e zerariam a primeira
+        # safra suficiente (rodar em abril, com ``ate`` = 31/03)
+        if not s.meses(ate):
             break
         diaria = tickers_com_preco(fr.fita_diaria, s)
         mensal = tickers_com_preco(fr.precos_mensais, s)
@@ -295,7 +302,7 @@ def inventariar(fr: Frames, primeiro: int, ultimo: int, ate: date) -> dict:
             n_canc = int(canc.loc[(c >= _ts(s.inicio)) & (c <= _ts(s.fim)), "ticker"]
                          .dropna().nunique())
         ifix = cobertura_mensal(fr.ifix_oficial, s, ate)
-        selic = cobertura_mensal(fr.selic, s, ate)
+        selic = cobertura_mensal(fr.selic, s, ate, par=False)
         linhas.append({
             "safra": ano,
             "vigencia_meses": len(s.meses(ate)),

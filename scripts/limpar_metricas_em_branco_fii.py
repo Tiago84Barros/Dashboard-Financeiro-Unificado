@@ -15,19 +15,35 @@ reprocessamento volta a ler (de ``max(2016, ano atual - anos + 1)`` em
 diante), as arestas de linhagem dessas linhas e o checkpoint do parser atual
 nesses anos, para o reprocessamento não pular arquivo.
 
+Antes de apagar, ``--aplicar`` grava a cópia de segurança (regra de migração
+destrutiva do AGENTS.md): as linhas inteiras que vão sair, mais os vínculos
+``supersedes_id`` que o banco anula, num JSONL em ``local_staging/backups/``
+(fora do git). Relê o arquivo e confere ids e contagens; só então apaga, na
+mesma transação da leitura. Se algo falhar, nada é apagado. ``--restaurar``
+devolve as linhas do arquivo e pula as que já existem.
+
 Ordem de uso (no computador que roda o Docker ``dfu_warehouse``)::
 
     python scripts/limpar_metricas_em_branco_fii.py
     python scripts/limpar_metricas_em_branco_fii.py --aplicar
     python scripts/ingest_fii_cvm_local.py --kinds quarterly,monthly --years 11
+
+Caminho de volta, se o reprocessamento falhar::
+
+    python scripts/limpar_metricas_em_branco_fii.py --restaurar local_staging/backups/<arquivo>.jsonl
 """
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
+import json
 import re
 import sys
+import uuid
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
+from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +59,11 @@ ALVOS = (
 VERSAO_MINIMA = (1, 8, 3)
 PRIMEIRO_ANO_CVM = 2016  # o mesmo piso de ingest_cvm_structured
 _LOTE = 1000
+PASTA_COPIAS = ROOT / "local_staging" / "backups"
+T_OBS = "fii_metric_observations"
+T_LINHAGEM = "fii_lineage_edges"
+T_CHECKPOINT = "fii_cvm_archive_loads"
+SUPERSEDES = "supersedes"  # vínculo (id, supersedes_id) que o ON DELETE SET NULL anula
 
 
 def primeiro_ano(anos: int, hoje: date | None = None) -> int:
@@ -103,6 +124,172 @@ def resumo(linhas: list[dict]) -> dict:
             for g in sorted(total)}
 
 
+_SQL_CHECKPOINT = """
+    FROM market.fii_cvm_archive_loads
+    WHERE archive_kind IN ('monthly', 'quarterly') AND archive_year >= :desde
+      AND parser_name = :nome AND parser_version = :versao
+"""
+
+
+def _tabelas(conn) -> set[str]:
+    from sqlalchemy import inspect
+
+    return set(inspect(conn).get_table_names(schema="market"))
+
+
+def _colunas(conn, tabela: str) -> set[str]:
+    from sqlalchemy import inspect
+
+    return {c["name"] for c in inspect(conn).get_columns(tabela, schema="market")}
+
+
+def _em_lotes(conn, sql: str, ids: list, params: dict | None = None) -> list[dict]:
+    from sqlalchemy import bindparam, text
+
+    linhas: list[dict] = []
+    stmt = text(sql).bindparams(bindparam("ids", expanding=True))
+    for i in range(0, len(ids), _LOTE):
+        res = conn.execute(stmt, {**(params or {}), "ids": ids[i:i + _LOTE]})
+        linhas.extend(dict(r._mapping) for r in res)
+    return linhas
+
+
+def ler_para_copia(conn, ids: list[int], *, desde: int, parser_name: str,
+                   parser_version: str) -> dict[str, list[dict]]:
+    """Tudo o que ``apagar`` vai tirar ou mudar, com todas as colunas."""
+    from sqlalchemy import text
+
+    tabelas = _tabelas(conn)
+    copia: dict[str, list[dict]] = {T_OBS: _em_lotes(
+        conn, f"SELECT * FROM market.{T_OBS} WHERE id IN :ids ORDER BY id", ids)}
+    copia[T_LINHAGEM] = _em_lotes(conn, f"""
+        SELECT * FROM market.{T_LINHAGEM}
+        WHERE child_type = 'fii_metric_observation' AND child_id IN :ids
+    """, [str(x) for x in ids]) if T_LINHAGEM in tabelas else []
+    copia[T_CHECKPOINT] = [dict(r._mapping) for r in conn.execute(
+        text("SELECT * " + _SQL_CHECKPOINT),
+        {"desde": desde, "nome": parser_name, "versao": parser_version},
+    )] if T_CHECKPOINT in tabelas else []
+    alvo = set(ids)
+    copia[SUPERSEDES] = [
+        li for li in _em_lotes(conn, f"""
+            SELECT id, supersedes_id FROM market.{T_OBS} WHERE supersedes_id IN :ids
+        """, ids) if li["id"] not in alvo
+    ] if "supersedes_id" in _colunas(conn, T_OBS) else []
+    return copia
+
+
+def _para_json(valor):
+    if isinstance(valor, (datetime, date, time)):
+        return valor.isoformat()
+    if isinstance(valor, Decimal):
+        return str(valor)
+    if isinstance(valor, uuid.UUID):
+        return str(valor)
+    if isinstance(valor, (bytes, bytearray, memoryview)):
+        return {"__bytes__": base64.b64encode(bytes(valor)).decode("ascii")}
+    raise TypeError(f"tipo sem serialização: {type(valor).__name__}")
+
+
+def gravar_copia(copia: dict[str, list[dict]], destino: Path, meta: dict) -> dict:
+    """Grava o JSONL, relê e confere. Erro na conferência levanta exceção."""
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    contagem = {t: len(v) for t, v in copia.items()}
+    with destino.open("w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"meta": {**meta, "contagem": contagem}}, ensure_ascii=False) + "\n")
+        for tabela, linhas in copia.items():
+            for li in linhas:
+                fh.write(json.dumps({"tabela": tabela, "linha": li}, ensure_ascii=False,
+                                    default=_para_json, sort_keys=True) + "\n")
+    meta_lida, lido = ler_copia(destino)
+    if meta_lida.get("contagem") != contagem or {t: len(v) for t, v in lido.items()} != {
+            t: n for t, n in contagem.items() if n}:
+        raise RuntimeError("cópia de segurança não confere: contagem diferente do banco")
+    ids_banco = sorted(int(li["id"]) for li in copia[T_OBS])
+    ids_lidos = sorted(int(li["id"]) for li in lido.get(T_OBS, []))
+    if ids_banco != ids_lidos:
+        raise RuntimeError("cópia de segurança não confere: ids diferentes do banco")
+    sha = hashlib.sha256(destino.read_bytes()).hexdigest()
+    return {"arquivo": destino, "sha256": sha, "contagem": contagem}
+
+
+def ler_copia(arquivo: Path) -> tuple[dict, dict[str, list[dict]]]:
+    meta: dict = {}
+    linhas: dict[str, list[dict]] = {}
+    with Path(arquivo).open(encoding="utf-8") as fh:
+        for n, bruto in enumerate(fh):
+            reg = json.loads(bruto)
+            if n == 0:
+                meta = reg["meta"]
+                continue
+            linhas.setdefault(reg["tabela"], []).append(reg["linha"])
+    return meta, linhas
+
+
+def _do_json(valor, tipo):
+    if valor is None or tipo is None:
+        return valor
+    if isinstance(valor, dict) and "__bytes__" in valor:
+        return base64.b64decode(valor["__bytes__"])
+    if not isinstance(valor, str):
+        return valor
+    if tipo is datetime:
+        return datetime.fromisoformat(valor)
+    if tipo is date:
+        return date.fromisoformat(valor[:10])
+    if tipo is time:
+        return time.fromisoformat(valor)
+    if tipo is Decimal:
+        return Decimal(valor)
+    if tipo is uuid.UUID:
+        return uuid.UUID(valor)
+    return valor
+
+
+def restaurar(conn, arquivo: Path) -> dict:
+    """Devolve as linhas da cópia; a que já existe (conflito) é pulada.
+
+    Cada linha entra no seu próprio ponto de salvamento, para um conflito não
+    derrubar as outras. Os vínculos ``supersedes_id`` só voltam onde ainda
+    estão nulos.
+    """
+    from sqlalchemy import MetaData, Table, text
+    from sqlalchemy.exc import IntegrityError
+
+    _, copia = ler_copia(arquivo)
+    meta = MetaData()
+    feito = {}
+    for tabela in (T_OBS, T_LINHAGEM, T_CHECKPOINT):
+        linhas = copia.get(tabela, [])
+        if not linhas:
+            continue
+        tab = Table(tabela, meta, schema="market", autoload_with=conn)
+        tipos = {}
+        for col in tab.columns:
+            try:
+                tipos[col.name] = col.type.python_type
+            except NotImplementedError:
+                tipos[col.name] = None
+        voltou = pulou = 0
+        for li in linhas:
+            valores = {k: _do_json(v, tipos.get(k)) for k, v in li.items() if k in tipos}
+            try:
+                with conn.begin_nested():
+                    conn.execute(tab.insert().values(**valores))
+                voltou += 1
+            except IntegrityError:
+                pulou += 1
+        feito[tabela] = {"restauradas": voltou, "puladas": pulou}
+    vinculos = 0
+    for li in copia.get(SUPERSEDES, []):
+        vinculos += conn.execute(text(f"""
+            UPDATE market.{T_OBS} SET supersedes_id = :sup
+            WHERE id = :id AND supersedes_id IS NULL
+        """), {"sup": li["supersedes_id"], "id": li["id"]}).rowcount or 0
+    feito[SUPERSEDES] = {"restauradas": vinculos}
+    return feito
+
+
 def apagar(conn, ids: list[int], *, desde: int, parser_name: str,
            parser_version: str) -> dict:
     """Apaga as observações, as arestas de linhagem delas e o checkpoint.
@@ -111,17 +298,15 @@ def apagar(conn, ids: list[int], *, desde: int, parser_name: str,
     também sai: se o 1.8.3 já tivesse rodado antes da limpeza, o
     reprocessamento pularia o arquivo e deixaria o buraco.
     """
-    from sqlalchemy import bindparam, inspect, text
+    from sqlalchemy import bindparam, text
 
-    tabelas = set(inspect(conn).get_table_names(schema="market"))
+    tabelas = _tabelas(conn)
     checkpoints = 0
-    if "fii_cvm_archive_loads" in tabelas:
-        checkpoints = conn.execute(text("""
-            DELETE FROM market.fii_cvm_archive_loads
-            WHERE archive_kind IN ('monthly', 'quarterly') AND archive_year >= :desde
-              AND parser_name = :nome AND parser_version = :versao
-        """), {"desde": desde, "nome": parser_name, "versao": parser_version}).rowcount or 0
-    tem_linhagem = "fii_lineage_edges" in tabelas
+    if T_CHECKPOINT in tabelas:
+        checkpoints = conn.execute(
+            text("DELETE " + _SQL_CHECKPOINT),
+            {"desde": desde, "nome": parser_name, "versao": parser_version}).rowcount or 0
+    tem_linhagem = T_LINHAGEM in tabelas
     apagadas = arestas = 0
     for i in range(0, len(ids), _LOTE):
         lote = ids[i:i + _LOTE]
@@ -159,7 +344,9 @@ def main() -> int:
     ap.add_argument("--anos", type=int, default=11,
                     help="o mesmo --years que o reprocessamento vai usar (padrão 11)")
     ap.add_argument("--aplicar", action="store_true",
-                    help="apaga de fato (armazém local, numa transação)")
+                    help="grava a cópia de segurança, confere e apaga (numa transação)")
+    ap.add_argument("--restaurar", type=Path, metavar="ARQUIVO",
+                    help="devolve ao armazém as linhas de uma cópia gravada por --aplicar")
     args = ap.parse_args()
 
     from sqlalchemy import create_engine
@@ -167,8 +354,16 @@ def main() -> int:
     from data_pipeline.market.fii_cvm_structured import PARSER_NAME, PARSER_VERSION
     from scripts.publish_fii_selection_from_local import _warehouse_url
 
-    desde = primeiro_ano(args.anos)
     engine = create_engine(_warehouse_url())
+    if args.restaurar:
+        with engine.begin() as conn:
+            feito = restaurar(conn, args.restaurar)
+        for tabela, c in feito.items():
+            extra = f", {c['puladas']} já existiam" if "puladas" in c else ""
+            print(f"{tabela}: {c['restauradas']} restaurada(s){extra}")
+        return 0
+
+    desde = primeiro_ano(args.anos)
     with engine.connect() as conn:
         linhas = ler_alvos(conn, desde)
     imprimir(resumo(linhas), desde)
@@ -179,14 +374,27 @@ def main() -> int:
     if not parser_atual_basta(PARSER_VERSION):
         print(f"\nparser {PARSER_VERSION} não corrige o branco; atualize o código antes.")
         return 1
+    carimbo = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    destino = PASTA_COPIAS / f"limpeza_parser_{PARSER_VERSION.replace('.', '_')}_{carimbo}.jsonl"
     with engine.begin() as conn:
-        feito = apagar(conn, [int(li["id"]) for li in linhas], desde=desde,
-                       parser_name=PARSER_NAME, parser_version=PARSER_VERSION)
+        # relê dentro da transação: a cópia é exatamente o que vai sair
+        ids = sorted(int(li["id"]) for li in ler_alvos(conn, desde))
+        opcoes = {"desde": desde, "parser_name": PARSER_NAME, "parser_version": PARSER_VERSION}
+        copia = gravar_copia(ler_para_copia(conn, ids, **opcoes), destino,
+                             {"criada_em": carimbo, **opcoes})
+        print(f"\ncópia de segurança conferida: {copia['arquivo'].relative_to(ROOT)}")
+        print(f"  sha256 {copia['sha256']}")
+        print("  " + ", ".join(f"{t}: {n}" for t, n in copia["contagem"].items()))
+        feito = apagar(conn, ids, **opcoes)
+        if feito["observacoes"] != copia["contagem"][T_OBS]:
+            raise RuntimeError("apagado difere da cópia; transação desfeita")
     print(f"\napagadas {feito['observacoes']} observação(ões), "
           f"{feito['arestas_linhagem']} aresta(s) de linhagem e "
           f"{feito['checkpoints']} checkpoint(s) do parser {PARSER_VERSION}.")
     print("Agora reprocesse:\n  python scripts/ingest_fii_cvm_local.py "
           f"--kinds quarterly,monthly --years {args.anos}")
+    print("Se o reprocessamento falhar, volte com:\n  python "
+          f"scripts/limpar_metricas_em_branco_fii.py --restaurar {destino.relative_to(ROOT)}")
     return 0
 
 
