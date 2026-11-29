@@ -2779,11 +2779,43 @@ cálculo mais novo de cada publicação (`ORDEM_DA_SAFRA_VIGENTE`, desde
   1.277 caíram e 256 subiram.
 
 A fórmula do DY (`dividendos_ps_12m/preco`) não mudou no código; mudaram as
-entradas (proventos, preços ou demonstrações; qual delas pesou mais não foi
-separado). **Não foi verificado** se o valor novo está certo. O histórico de
+entradas. A conferência do mesmo dia separou qual (ver "O valor novo está
+errado" abaixo). O histórico de
 um mesmo número mostra o tamanho da instabilidade: o DY anual de 2020 de um
 mesmo papel já foi gravado como 7,9%, 2,2%, 4,4% e 0% em cinco cálculos desde
 julho.
+
+**O valor novo está errado (conferido em 29/11).** A entrada que mudou foi
+a soma de proventos, não o preço nem o lucro:
+
+- P/L e P/VP quase não foram regravados, então preço e LPA são os mesmos; o
+  Payout anda junto com o DY em 1.025 de 1.032 casos.
+- A partir das fotos de 14/11, a brapi passou a devolver os proventos em
+  dinheiro **antigos** na base de hoje, já divididos pelos desdobramentos e
+  bonificações que vieram depois. O formato do JSON é o mesmo e não há
+  marcador. Exemplo: o JCP do BBAS3 de 12/12/2022 vale 0,3455 na foto de
+  29/10 e 0,17276 na de 14/11; ×2 é o desdobramento de 15/04/2024, exato.
+- O reprocessamento divide esse provento ajustado pelo fechamento **da
+  época** do COTAHIST. As bases se misturam, e o DY e o Payout saem
+  subestimados onde houve evento depois. BBAS3 2022: 12,0% → 6,0%.
+- Nos artefatos publicados (2010–2025), 2.044 de 6.288 somas por papel e
+  ano mudaram mais de 1% (285 papéis; a antiga é maior em 1.626). O produto
+  dos fatores de `stockDividends` posteriores explica 1.179. O resto não:
+  no AFLT3 a foto de 14/11 dobrou todos os valores de 2011–2018 sem evento
+  listado; em papéis com sucessão a composição do histórico também mudou. A
+  razão entre o fechamento da época e o ajustado de `historical_prices` não
+  serve de régua (626 de 1.456), porque o ajustado também desconta
+  proventos.
+- O defeito já chegou às telas: a rotina noturna publicou
+  `proventos_b3.json.gz` e `valuation_historico.json.gz` na `main` em 29/11,
+  01h33.
+
+Os valores de 12/11 (foto de 29/10, provento e preço na mesma base da
+época) são os coerentes para o DY. A regravação de 28/11 é a defeituosa, e
+não a §29. Fica em aberto, sem conferência, se o DY de 2013 do SBSP3 (8,86%
+no valor antigo) não está inflado pelo desdobramento do mesmo ano. Os
+saltos de ROE, ROA e ROIC do GPAR3 em 2022 são de um ganho não recorrente
+real, e o valor antigo (0) é que estava errado.
 
 **O que isso quer dizer para a §29 e para este ciclo.**
 
