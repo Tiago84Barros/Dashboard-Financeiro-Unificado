@@ -530,7 +530,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "da comparação das 21 estratégias (§29 do guia): o seletor \"Estratégia\", "
             "logo depois dos testes complementares, abre nela. Compra em pesos iguais "
             "todo nome com nota de hoje que a rota de valor classifica como "
-            "oportunidade: desconto de 20% ou mais sobre o valor intrínseco (média de "
+            "oportunidade: valor justo pelo menos 20% acima do preço (média de "
             "Graham e Bazin disponíveis) e solvência dentro dos limites (dívida/PL até "
             "2,5, liquidez corrente de 1 ou mais, FCO positivo). A Selic da ressalva de "
             "ROIC é a do ano anterior à safra, como na medição. Seis cards mostram a "

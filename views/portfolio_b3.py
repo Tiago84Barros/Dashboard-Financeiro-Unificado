@@ -2685,8 +2685,8 @@ def _render_rota_de_valor(df_mult_todos: pd.DataFrame, df_set: pd.DataFrame,
     col1, col2, col3 = st.columns(3)
     margem_min = col1.slider(
         "Margem de segurança mínima (%)", 0, 100, 20, 5, key="pb3_vr_margem",
-        help="Desconto exigido frente ao valor intrínseco (média de Graham e "
-             "Bazin disponíveis). Não é a margem vs Selic da rota de segmentos.",
+        help="Quanto o valor justo (média de Graham e Bazin disponíveis) precisa "
+             "estar acima do preço. Não é a margem vs Selic da rota de segmentos.",
     ) / 100.0
     max_div = col2.slider(
         "Endividamento máximo (dívida/PL)", 0.5, 5.0, 2.5, 0.5, key="pb3_vr_div")
@@ -2768,10 +2768,10 @@ def _render_rota_de_valor(df_mult_todos: pd.DataFrame, df_set: pd.DataFrame,
             trap["margem_valor"] = trap["margem_valor"] * 100.0   # fração → %
             st.dataframe(
                 trap[["Ticker", "margem_valor", "motivo"]].head(40).rename(columns={
-                    "margem_valor": "Desconto aparente", "motivo": "Reprovação"}),
+                    "margem_valor": "Valor justo acima do preço", "motivo": "Reprovação"}),
                 hide_index=True, width="stretch",
                 column_config={
-                    "Desconto aparente": st.column_config.NumberColumn(format="%.0f%%"),
+                    "Valor justo acima do preço": st.column_config.NumberColumn(format="%.0f%%"),
                 },
             )
 
@@ -2853,8 +2853,8 @@ def render(show_header: bool = True) -> None:
         )
 
     st.caption(
-        "Escolha um perfil para selecionar as empresas líderes dos segmentos aprovados "
-        "e gerar uma carteira multissetorial."
+        "Escolha um perfil e clique em **Gerar portfólio B3**. A carteira padrão é a "
+        "rota de valor; as outras estratégias ficam no seletor que aparece depois."
     )
 
     # ── PERFIL ────────────────────────────────────────────────────────────────
@@ -3813,7 +3813,7 @@ def render(show_header: bool = True) -> None:
         st.info(
             "O método mudou: agora há uma janela de teste com dados que o modelo "
             "não viu, um controle de falsos positivos e o poder de previsão "
-            "(Rank-IC). Clique em **🚀 Rodar Criação de Portfólio** para "
+            "(Rank-IC). Clique em **Gerar portfólio B3** para "
             "recalcular com o novo modelo."
         )
         return
