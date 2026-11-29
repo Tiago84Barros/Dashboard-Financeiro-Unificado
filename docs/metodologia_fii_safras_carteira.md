@@ -123,6 +123,78 @@ Por que cada uma:
 Nenhum valor novo foi escolhido sem medir: o default fica na regra da B3 até
 a medição no armazém mostrar qual variante sustenta excesso sobre o IFIX.
 
+## Hipótese 2 com o universo leve (fii-safras-1.3.0, regra registrada antes de medir, 29/11/2026)
+
+### Por que a regra mudou
+
+Contagem no armazém local em 29/11/2026, depois do parser 1.8.3 e do
+reprocessamento: com a elegibilidade integrada estrita, as safras de 2017 a
+2019 têm **0** fundos elegíveis, 2020 e 2021 têm **1**, e de 2022 a 2024 o
+universo é quase só papel (15 a 25 fundos). O corte que mais exclui é a
+liquidez mínima de R$ 1 milhão por dia, fixa em reais da época. O dado de
+liquidez existe; a régua é que não deixa universo para medir o líder por
+tipo. Nenhum retorno foi olhado nessa contagem.
+
+Decisão do usuário (29/11/2026): medir a hipótese 2 num **universo leve**,
+igual para todas as hipóteses anuais de FII. A regra estrita fica como
+variante informativa.
+
+### Regra (registrada antes de medir)
+
+1. **Universo leve em 31/03/N** (`universo_leve` em
+   `scripts/medir_safras_fii.py`): snapshot PIT de 31/03/N com
+   `liquidez_diaria` ≥ R$ 300 mil, `history_months` ≥ 24, `dy_12m` > 0 e
+   `pvp` > 0. Sem os portões de proteção da elegibilidade integrada
+   (concentração de locatário, vencimentos, drawdown, renda recorrente
+   mínima). O universo leve é também o dos Pesos Iguais e o da
+   winsorização.
+2. **Grupo com pelo menos 5 fundos** (`min_fundos_grupo=5`): o tipo com menos
+   de 5 fundos no universo da safra não concorre ("grupo com menos de 5
+   fundos"). Líder de 1 a 4 fundos não é liderança. Na contagem, fundo de
+   fundos e híbrido quase nunca chegam a 5.
+3. **Variante principal, fixada antes de medir:** `portao=ifix` com
+   `thr_ifix=0`, `nomes_por_tipo=4`, `segmento=tipo`, `decaimento` ligado.
+   - Portão no IFIX: é o que o investidor compraria no lugar, é a régua da
+     R1, e a Selic bruta pune o FII por um imposto que ele não paga (ver
+     "Adaptações").
+   - 4 nomes por tipo: com cap 0,25, um tipo aprovado já fecha a carteira.
+     Com os 2 nomes da B3, uma safra com um só tipo aprovado vai para caixa.
+   - Decaimento ligado: é a regra da B3, sem motivo medido para mudar.
+   O resto da regra (decisão, custos, IR, D1, winsorização, IFIX oficial) é o
+   da v1.2.0, acima.
+4. **Safras contadas: 2019 a 2025.** 2019 é a primeira com ao menos 5 fundos
+   de papel e 5 de tijolo no universo leve (escolha feita pela contagem, sem
+   retorno). 2017 e 2018 rodam só como histórico do portão. Safra incompleta
+   não conta: a de 2026 está em curso; a de 2025 conta só se sair completa.
+5. **A hipótese 2 passa só se a variante principal passar nas três**, com
+   as regras da §29 do guia da B3 adaptadas ao FII:
+   - **R1 — retorno:** excesso líquido médio sobre o IFIX acima de zero, com
+     IC 95% acima de zero, e média sem a melhor safra acima de zero;
+   - **R2 — renda crescendo:** trajetória de quem gasta o provento, R$ 100
+     mil em abril/2019, capital que cresce só pelo preço: a tendência da
+     renda (reta do log) é maior ou igual à dos Pesos Iguais do universo
+     leve, E os anos de queda da renda são menos ou iguais aos dos Pesos
+     Iguais;
+   - **R3 — capital:** capital final, só pelo preço, maior ou igual ao dos
+     Pesos Iguais e maior ou igual aos R$ 100 mil do começo.
+6. **Só informativos, não decidem:** a grade de variantes (`--portao`,
+   `--nomes-por-tipo`, `--decaimento`, `--segmento`), a regra estrita, o
+   excesso sobre os Pesos Iguais e sobre a Selic, e o capital contra o IPCA.
+7. Passar nas três não muda a tela. A tela só muda depois da decisão do
+   usuário, com as três abas de Configurações no mesmo PR.
+
+### Limites declarados antes
+
+- Sete safras. O IC 95% vai sair largo, e um resultado positivo com IC que
+  cruza o zero é "não distingue do IFIX", não "funciona".
+- A grade de sensibilidade tem dezenas de variantes. Alguma vai passar por
+  sorte, e por isso ela não decide.
+- R$ 300 mil é nominal: em 2019 pesa mais que em 2025.
+- Sem os portões de proteção, entram fundos com locatário concentrado e
+  vencimentos curtos. Esse é o risco que a regra estrita barrava.
+- O portão IFIX e a R1 usam o mesmo índice (ver "Limites conhecidos").
+- A Selic mensal do armazém termina em jan/2026. Não foi buscada fora.
+
 ## O que da B3 ficou de fora
 
 - Resiliência ROIC − Selic: FII não tem ROIC.
