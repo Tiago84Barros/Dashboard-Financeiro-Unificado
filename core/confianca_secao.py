@@ -231,8 +231,10 @@ def nota_medicao_acumulado_safras() -> str:
     gravada e a do motor. A reconstrucao com os segmentos de hoje so aparece
     sem essas medicoes, e a tela diz isso.
     A lider de cada segmento vem de data/oos_carteira_b3.json; nota + fatores,
-    de data/oos_nota_fatores_b3.json (nota acima). Diz de quando e de que
-    versao e cada uma, e se a tela a mostra como vencida."""
+    de data/oos_nota_fatores_b3.json; a rota de valor (desde 28/11/2026 a
+    tabela padrao das safras), de data/oos_comparacao_estrategias_b3.json
+    (notas acima). Diz de quando e de que versao e cada uma, e se a tela a
+    mostra como vencida."""
     try:
         import core.b3_oos_carteira as oos
         from core.b3_methodology import SCORE_VERSION
@@ -246,8 +248,11 @@ def nota_medicao_acumulado_safras() -> str:
                 f"carteiras escolhidas ano a ano, lidas da medicao "
                 f"{dados.get('versao_medicao')} de "
                 f"{str(dados.get('medido_em') or '')[:10]} "
-                "(data/oos_carteira_b3.json, sem o portao de LLM) e da medicao "
-                "de nota + fatores")
+                "(data/oos_carteira_b3.json, sem o portao de LLM), da medicao "
+                "de nota + fatores e, na rota de valor, da comparacao de "
+                "estrategias (data/oos_comparacao_estrategias_b3.json), que so "
+                "entra quando os pesos iguais dela batem com os da tabela; as "
+                "bandas da expectativa medem a lider tambem na rota de valor")
         base += "; " + _nota_ic_da_expectativa()
         return base + ("; VENCIDA: " + "; ".join(motivos) if motivos else "")
     except Exception as exc:  # noqa: BLE001
