@@ -64,8 +64,12 @@ grava nada.
 ```bash
 CODEX="$(command -v codex || ls "$LOCALAPPDATA"/OpenAI/Codex/bin/*/codex.exe 2>/dev/null | head -1)"
 "$CODEX" exec -s read-only --ephemeral --color never \
-  -C "$(pwd)" -o "<scratchpad>/codex_<etapa>.md" "<pedido>"
+  -C "$(pwd)" -o "<scratchpad>/codex_<etapa>.md" "<pedido>" < /dev/null
 ```
+
+- O `< /dev/null` é obrigatório quando o comando roda em segundo plano: sem
+  ele, o Codex fica parado em "Reading additional input from stdin..." e
+  nunca responde.
 
 - Passe **o material** (caminho do levantamento, do registro, do arquivo de
   medição), não a sua conclusão. Um revisor que recebe a hipótese pronta

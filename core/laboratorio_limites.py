@@ -167,7 +167,26 @@ def _por_safra(retornos_por_safra: Mapping) -> dict[int, np.ndarray]:
     return out
 
 
-def teto_do_oraculo(retornos_por_safra: Mapping, k: int,
+def _k_da_safra(k, safra: int) -> int:
+    """Tamanho da carteira na safra: ``k`` fixo ou ``{safra: k}``.
+
+    Safra ausente do mapa tem tamanho 0 e fica fora, como a que tem menos
+    fundos que ``k``.
+    """
+    if isinstance(k, Mapping):
+        v = k.get(safra)
+        try:
+            return int(v) if v is not None else 0
+        except (TypeError, ValueError):
+            return 0
+    return int(k)
+
+
+def _k_saida(k):
+    return {int(s): int(v) for s, v in k.items()} if isinstance(k, Mapping) else int(k)
+
+
+def teto_do_oraculo(retornos_por_safra: Mapping, k: int | Mapping,
                     referencia: Mapping | None = None) -> dict:
     """O que os ``k`` melhores fundos de cada safra renderiam, olhando o futuro.
 
@@ -175,26 +194,29 @@ def teto_do_oraculo(retornos_por_safra: Mapping, k: int,
     lista de retornos), com os fundos que a regra deixaria escolher.
     ``referencia``: ``{safra: retorno}`` do índice, para o excesso. Safra com
     menos de ``k`` fundos fica marcada como insuficiente e fora da média.
+    ``k`` pode ser um mapa ``{safra: k}``, para uma estratégia cujo número de
+    nomes muda de safra para safra.
     """
-    k = int(k)
     linhas = []
     for safra, rets in sorted(_por_safra(retornos_por_safra).items()):
         ref = _ref_finita(referencia, safra)
-        if k < 1 or rets.size < k:
+        ks = _k_da_safra(k, safra)
+        if ks < 1 or rets.size < ks:
             linhas.append({"safra": safra, "n_fundos": int(rets.size), "insuficiente": True})
             continue
-        teto = float(np.sort(rets)[-k:].mean())
+        teto = float(np.sort(rets)[-ks:].mean())
         linhas.append({"safra": safra, "n_fundos": int(rets.size), "insuficiente": False,
                        "teto": teto, "referencia": ref,
                        "excesso": None if ref is None else teto - ref})
     validas = [li for li in linhas if not li["insuficiente"]]
     excessos = [li["excesso"] for li in validas if li["excesso"] is not None]
-    return {"k": k, "safras": linhas, "n": len(validas),
+    return {"k": _k_saida(k), "safras": linhas, "n": len(validas),
             "media_teto": float(np.mean([li["teto"] for li in validas])) if validas else None,
             "media_excesso": float(np.mean(excessos)) if excessos else None}
 
 
-def acaso_por_sorteio(retornos_por_safra: Mapping, k: int, n_sorteios: int = 10_000,
+def acaso_por_sorteio(retornos_por_safra: Mapping, k: int | Mapping,
+                      n_sorteios: int = 10_000,
                       semente: int = 0, referencia: Mapping | None = None,
                       estrategia: float | None = None) -> dict:
     """Distribuição da média por safra de carteiras de ``k`` fundos sorteados.
@@ -207,24 +229,27 @@ def acaso_por_sorteio(retornos_por_safra: Mapping, k: int, n_sorteios: int = 10_
     Com ``referencia``, safra sem retorno finito da referência fica fora e
     vai listada em ``safras_sem_referencia``: excesso não se mistura com
     retorno absoluto. ``estrategia`` tem de ser a média nas mesmas safras.
+
+    ``k`` pode ser um mapa ``{safra: k}``: cada safra sorteia o número de nomes
+    que a estratégia teve nela. Safra fora do mapa fica fora.
     """
-    k = int(k)
     rng = np.random.default_rng(semente)
-    safras = {s: r for s, r in _por_safra(retornos_por_safra).items() if k >= 1 and r.size >= k}
+    safras = {s: r for s, r in _por_safra(retornos_por_safra).items()
+              if 1 <= _k_da_safra(k, s) <= r.size}
     sem_ref: list[int] = []
     if referencia is not None:
         sem_ref = sorted(s for s in safras if _ref_finita(referencia, s) is None)
         safras = {s: r for s, r in safras.items() if s not in sem_ref}
     if not safras or n_sorteios < 1:
-        return {"k": k, "n_safras": 0, "status": "sem_amostra",
+        return {"k": _k_saida(k), "n_safras": 0, "status": "sem_amostra",
                 "safras_sem_referencia": sem_ref}
     total = np.zeros(int(n_sorteios))
     for safra, rets in safras.items():
         ref = 0.0 if referencia is None else _ref_finita(referencia, safra)
-        idx = np.argsort(rng.random((int(n_sorteios), rets.size)), axis=1)[:, :k]
+        idx = np.argsort(rng.random((int(n_sorteios), rets.size)), axis=1)[:, :_k_da_safra(k, safra)]
         total += rets[idx].mean(axis=1) - ref
     medias = total / len(safras)
-    out = {"k": k, "n_safras": len(safras), "status": "ok",
+    out = {"k": _k_saida(k), "n_safras": len(safras), "status": "ok",
            "safras_sem_referencia": sem_ref,
            "p5": float(np.quantile(medias, 0.05)),
            "p50": float(np.quantile(medias, 0.50)),
