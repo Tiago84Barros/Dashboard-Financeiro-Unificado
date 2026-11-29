@@ -2737,3 +2737,66 @@ um roteiro próprio, em `local_staging/laboratorio/` (fora do git, porque
 traz número medido com dado real), chama só funções de produção:
 `montar_recorte`, `medir_escolha`, `retornos_por_ticker`, `pontas_de_preco`,
 `carteira_rota_valor_topn` e `core/laboratorio_limites.py`.
+
+### Conferência de 29/11/2026: não reproduziu, medição parada
+
+O cache foi refeito em pasta nova (29/11, 14h34), com as quatro variáveis
+apontando para o armazém. Os preços vieram de `market.historical_prices`
+(471 colunas, 47.366 pontos sem diferença); as duas tentativas no yfinance
+(CYRE4 e AXIA7) deram 404 e não trouxeram dado. Mesmo assim, **nenhuma das
+nove safras reproduziu a §29** dentro de 0,1 p.p.:
+
+| Safra | §29 (líquido) | 29/11 (líquido) | Nomes §29 → 29/11 |
+|---|---|---|---|
+| 2017 | 13,10 | 12,57 | 10 → 9 |
+| 2018 | 17,29 | 17,82 | 11 → 8 |
+| 2019 | 4,65 | 8,58 | 17 → 12 |
+| 2020 | 99,50 | 69,62 | 9 → 6 |
+| 2021 | −4,47 | −10,47 | 9 → 7 |
+| 2022 | 4,33 | 4,81 | 44 → 43 |
+| 2023 | 1,79 | 3,27 | 40 → 38 |
+| 2024 | 2,31 | 3,81 | 27 → 26 |
+| 2025 | 7,77 | 7,66 | 40 → 39 |
+
+A média cai de +16,25 para +13,08. As outras estratégias da §29 também
+mudam (o líder de segmento vai de +1,24 para −2,72). O cache de 22/11 também
+não reproduz (2018 −14 p.p., 2020 −61 p.p.), então não é cache velho.
+
+**Causa.** Às 22h51 de 28/11 (horário de Brasília), quatro horas depois da
+medição da §29, a rotina noturna rodou
+`run_market_ingest.py renormalize-demonstracoes --warehouse --json --forcar`
+(passo 2 de `brapi_raw_poda`, parada havia 14 dias) e gravou 3.931 safras
+novas de múltiplos anuais em `market.calculated_metric_vintages`, de 2010 a
+2025, com o mesmo `available_at` das anteriores. Como o leitor fica com o
+cálculo mais novo de cada publicação (`ORDEM_DA_SAFRA_VIGENTE`, desde
+24/11), o retrato de cada safra mudou:
+
+- 3.111 das linhas já tinham versão anterior; 3.078 mudaram mais de 1% e
+  2.624 mais de 10%;
+- DY 1.288 e Payout 1.126 são o grosso (P/VP 49, P/L 45, P_FCO 40,
+  EV_EBIT 36);
+- no DY, a razão novo/antigo tem mediana 0,79 (quartis 0,38 e 0,91);
+  1.277 caíram e 256 subiram.
+
+A fórmula do DY (`dividendos_ps_12m/preco`) não mudou no código; mudaram as
+entradas (proventos, preços ou demonstrações; qual delas pesou mais não foi
+separado). **Não foi verificado** se o valor novo está certo. O histórico de
+um mesmo número mostra o tamanho da instabilidade: o DY anual de 2020 de um
+mesmo papel já foi gravado como 7,9%, 2,2%, 4,4% e 0% em cinco cálculos desde
+julho.
+
+**O que isso quer dizer para a §29 e para este ciclo.**
+
+1. O +16,3 p.p. da §29 foi medido num retrato do dado que deixou de existir
+   horas depois. Ele não é reproduzível com o armazém de hoje.
+2. Pela regra desta seção, a medição para aqui. Nenhum teste (P1, Q1, Q2,
+   S1, R, S2, M1, W1) foi rodado. Nenhum número desta seção entra no
+   veredito.
+3. A pergunta "evidência ou sorte" ganhou uma terceira resposta possível,
+   anterior às duas: o resultado depende de qual cálculo de DY e Payout
+   está vigente, e esse cálculo foi refeito ao menos cinco vezes desde julho.
+
+**Defeito à parte (pré-existente).** A chave do cache do motor de medição
+(`scripts/medir_oos_carteira_b3.py`, `oos_{md5(nome do perfil)[:10]}.pkl`)
+leva só o nome do perfil, sem versão do dado nem do código. Um cache de
+antes de uma regravação é reaproveitado sem aviso.
