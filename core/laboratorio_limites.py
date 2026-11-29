@@ -35,7 +35,8 @@ EULER_GAMMA = 0.5772156649015329
 def _amostra(valores: Iterable[float] | None) -> np.ndarray:
     """Valores finitos como vetor; ausente, NaN e infinito ficam fora."""
     out = []
-    for v in valores or []:
+    # ``is None`` explícito: array e Series não têm valor de verdade único.
+    for v in ([] if valores is None else valores):
         try:
             x = float(v)
         except (TypeError, ValueError):
@@ -147,9 +148,20 @@ def quadro_de_limites(excessos: Iterable[float], n_variantes: int = 1,
     return out
 
 
+def _ref_finita(referencia: Mapping | None, safra: int) -> float | None:
+    """Retorno da referência na safra, ou ``None`` se ausente ou não finito."""
+    if referencia is None:
+        return None
+    try:
+        v = float(referencia.get(safra))
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
 def _por_safra(retornos_por_safra: Mapping) -> dict[int, np.ndarray]:
     out: dict[int, np.ndarray] = {}
-    for safra, rets in (retornos_por_safra or {}).items():
+    for safra, rets in ({} if retornos_por_safra is None else retornos_por_safra).items():
         valores = rets.values() if isinstance(rets, Mapping) else rets
         out[int(safra)] = _amostra(valores)
     return out
@@ -167,8 +179,7 @@ def teto_do_oraculo(retornos_por_safra: Mapping, k: int,
     k = int(k)
     linhas = []
     for safra, rets in sorted(_por_safra(retornos_por_safra).items()):
-        ref = None if referencia is None else referencia.get(safra)
-        ref = float(ref) if ref is not None and math.isfinite(float(ref)) else None
+        ref = _ref_finita(referencia, safra)
         if k < 1 or rets.size < k:
             linhas.append({"safra": safra, "n_fundos": int(rets.size), "insuficiente": True})
             continue
@@ -192,21 +203,29 @@ def acaso_por_sorteio(retornos_por_safra: Mapping, k: int, n_sorteios: int = 10_
     iguais, e tira a média das safras (menos a referência, se dada). Safra com
     menos de ``k`` fundos fica fora. ``estrategia`` é a média da estratégia na
     mesma escala; devolve em que percentil dos sorteios ela cai.
+
+    Com ``referencia``, safra sem retorno finito da referência fica fora e
+    vai listada em ``safras_sem_referencia``: excesso não se mistura com
+    retorno absoluto. ``estrategia`` tem de ser a média nas mesmas safras.
     """
     k = int(k)
     rng = np.random.default_rng(semente)
     safras = {s: r for s, r in _por_safra(retornos_por_safra).items() if k >= 1 and r.size >= k}
+    sem_ref: list[int] = []
+    if referencia is not None:
+        sem_ref = sorted(s for s in safras if _ref_finita(referencia, s) is None)
+        safras = {s: r for s, r in safras.items() if s not in sem_ref}
     if not safras or n_sorteios < 1:
-        return {"k": k, "n_safras": 0, "status": "sem_amostra"}
+        return {"k": k, "n_safras": 0, "status": "sem_amostra",
+                "safras_sem_referencia": sem_ref}
     total = np.zeros(int(n_sorteios))
     for safra, rets in safras.items():
-        ref = 0.0
-        if referencia is not None and referencia.get(safra) is not None:
-            ref = float(referencia[safra])
+        ref = 0.0 if referencia is None else _ref_finita(referencia, safra)
         idx = np.argsort(rng.random((int(n_sorteios), rets.size)), axis=1)[:, :k]
         total += rets[idx].mean(axis=1) - ref
     medias = total / len(safras)
     out = {"k": k, "n_safras": len(safras), "status": "ok",
+           "safras_sem_referencia": sem_ref,
            "p5": float(np.quantile(medias, 0.05)),
            "p50": float(np.quantile(medias, 0.50)),
            "p95": float(np.quantile(medias, 0.95))}

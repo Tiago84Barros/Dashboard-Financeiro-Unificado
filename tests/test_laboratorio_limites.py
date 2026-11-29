@@ -83,3 +83,32 @@ def test_sorteio_e_reprodutivel_e_situa_o_oraculo_no_topo():
 
 def test_sorteio_sem_fundos_suficientes_nao_inventa_numero():
     assert lab.acaso_por_sorteio({2020: {"A": 0.1}}, k=2)["status"] == "sem_amostra"
+
+
+def test_sorteio_nao_inventa_referencia_zero():
+    rets = {2020: {"A": 0.10, "B": 0.10}, 2021: {"A": 0.10, "B": 0.10},
+            2022: {"A": 0.10, "B": 0.10}}
+    a = lab.acaso_por_sorteio(rets, k=1, n_sorteios=50,
+                              referencia={2020: 0.10, 2021: None, 2022: float("nan")})
+    assert a["n_safras"] == 1
+    assert a["safras_sem_referencia"] == [2021, 2022]
+    assert a["p50"] == pytest.approx(0.0)
+    sem = lab.acaso_por_sorteio(rets, k=1, referencia={2020: None})
+    assert sem["status"] == "sem_amostra"
+
+
+def test_teto_sem_referencia_finita_fica_fora_do_excesso():
+    rets = {2020: {"A": 0.10}, 2021: {"A": 0.30}}
+    t = lab.teto_do_oraculo(rets, k=1, referencia={2020: 0.05, 2021: float("nan")})
+    assert t["media_excesso"] == pytest.approx(0.05)
+
+
+def test_aceita_array_e_series_como_amostra():
+    import pandas as pd
+
+    q = lab.quadro_de_limites(np.array([0.1, 0.2, 0.3]))
+    assert q["n"] == 3
+    assert lab.quadro_de_limites(pd.Series([0.1, 0.2, 0.3]))["media"] == pytest.approx(0.2)
+    rets = {2020: np.array([0.1, 0.2, 0.3]), 2021: pd.Series([0.0, 0.4])}
+    assert lab.teto_do_oraculo(rets, k=2)["n"] == 2
+    assert lab.acaso_por_sorteio(rets, k=2, n_sorteios=10)["status"] == "ok"
