@@ -539,8 +539,11 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "capital final só pelo preço e a renda total, sempre ao lado de pesos "
             "iguais; uma tabela abre a renda safra a safra. A lista de hoje sai depois "
             "de rodar a aba, com a nota da rota, o desconto, a folga de solvência e o "
-            "motivo; de janeiro a março é prévia. Depois vêm o desempenho safra a "
-            "safra e a metodologia. Não chama LLM e não pode ser salva como "
+            "motivo; de janeiro a março é prévia. Depois vêm os cards das empresas "
+            "(logo, nome e o motivo da rota), a pizza por setor e os Patches 1-5, "
+            "os mesmos da líder (função única); no Patch 1 a régua é a nota da rota, "
+            "e os Patches 2 e 4 avisam que medem a estratégia de líder. Por fim, o "
+            "desempenho safra a safra e a metodologia. Não chama LLM e não pode ser salva como "
             "carteira modelo. A tela avisa quando a medição é de outra versão ou "
             "de outro perfil.",
             ("core/b3_estrategias_fundamentalistas.py: carteira_rota_valor, a regra da medição",

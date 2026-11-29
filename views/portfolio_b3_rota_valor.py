@@ -368,7 +368,7 @@ def render_rota_valor(perfil_ativo: str | None = None) -> None:
 
     estado = st.session_state.get(CHAVE_ESTADO)
     if not estado:
-        st.caption("Clique em **🚀 Rodar Criação de Portfólio** para montar a "
+        st.caption("Clique em **Gerar portfólio B3** para montar a "
                    "lista de hoje.")
         return
     exibir = tabela_para_exibicao(estado.get("tabela"))
