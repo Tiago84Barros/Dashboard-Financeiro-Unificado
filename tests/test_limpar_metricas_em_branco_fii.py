@@ -25,7 +25,9 @@ def conn():
         c.execute(text("""CREATE TABLE market.fii_metric_observations (
             id INTEGER PRIMARY KEY, ticker TEXT, metric_name TEXT, source TEXT,
             reference_date DATE, vintage TEXT, value_numeric NUMERIC,
-            supersedes_id INTEGER REFERENCES fii_metric_observations(id) ON DELETE SET NULL)"""))
+            supersedes_id INTEGER REFERENCES fii_metric_observations(id) ON DELETE SET NULL,
+            available_at DATETIME,
+            UNIQUE (ticker, metric_name, reference_date, available_at, vintage, source))"""))
         c.execute(text("""CREATE TABLE market.fii_lineage_edges (
             parent_type TEXT, parent_id TEXT, child_type TEXT, child_id TEXT,
             UNIQUE (parent_type, parent_id, child_type, child_id))"""))
@@ -47,9 +49,10 @@ def conn():
         ]
         for i, t, m, s, r, v, val in linhas:
             c.execute(text("INSERT INTO market.fii_metric_observations VALUES "
-                           "(:i,:t,:m,:s,:r,:vin,:val,:sup)"),
+                           "(:i,:t,:m,:s,:r,:vin,:val,:sup,:disp)"),
                       {"i": i, "t": t, "m": m, "s": s, "r": date.fromisoformat(r),
-                       "vin": f"{s}:{r}:v{v}", "val": val, "sup": 4 if i == 8 else None})
+                       "vin": f"{s}:{r}:v{v}", "val": val, "sup": 4 if i == 8 else None,
+                       "disp": "2026-11-20 10:00:00.000000"})
             c.execute(text("INSERT INTO market.fii_lineage_edges VALUES "
                            "('source_raw_payload','9','fii_metric_observation',:i)"),
                       {"i": str(i)})
@@ -110,7 +113,7 @@ def _foto(conn):
     return {
         "obs": set(conn.execute(text(
             "SELECT id, ticker, metric_name, source, reference_date, vintage, value_numeric,"
-            " supersedes_id FROM market.fii_metric_observations"))),
+            " supersedes_id, available_at FROM market.fii_metric_observations"))),
         "arestas": set(conn.execute(text("SELECT * FROM market.fii_lineage_edges"))),
         "checkpoints": set(conn.execute(text("SELECT * FROM market.fii_cvm_archive_loads"))),
     }
@@ -130,8 +133,9 @@ def test_copia_confere_e_restaurar_devolve_tudo(conn, tmp_path):
         "SELECT supersedes_id FROM market.fii_metric_observations WHERE id = 8")).scalar() is None
 
     feito = limpa.restaurar(conn, tmp_path / "copia.jsonl")
-    assert feito["fii_metric_observations"] == {"restauradas": 4, "puladas": 0}
-    assert feito["supersedes"] == {"restauradas": 1}
+    assert feito["fii_metric_observations"] == {
+        "restauradas": 4, "puladas": 0, "regravadas_substituidas": 0}
+    assert feito["supersedes"] == {"restauradas": 1, "sem_observacao": 0}
     assert _foto(conn) == antes
 
     # rodar de novo não duplica: tudo já existe
@@ -165,4 +169,48 @@ def test_copia_guarda_a_linha_inteira_em_json(conn, tmp_path):
     linhas = [json.loads(x) for x in (tmp_path / "copia.jsonl").read_text().splitlines()]
     obs = [r["linha"] for r in linhas[1:] if r["tabela"] == "fii_metric_observations"]
     assert set(obs[0]) == {"id", "ticker", "metric_name", "source", "reference_date",
-                           "vintage", "value_numeric", "supersedes_id"}
+                           "vintage", "value_numeric", "supersedes_id", "available_at"}
+
+
+def test_restaurar_depois_de_reprocessamento_parcial_troca_a_regravada(conn, tmp_path):
+    antes = _foto(conn)
+    ids = [li["id"] for li in limpa.ler_alvos(conn, 2016)]
+    limpa.gravar_copia(limpa.ler_para_copia(conn, ids, **_OPCOES),
+                       tmp_path / "copia.jsonl", {})
+    limpa.apagar(conn, ids, **_OPCOES)
+    # o reprocessamento regravou a vacância v2 de 2020 (mesma chave natural,
+    # id novo, valor do 1.8.3) com a sua aresta e o seu checkpoint, e parou
+    conn.execute(text("""INSERT INTO market.fii_metric_observations VALUES
+        (100, 'AAA11', 'vacancia_fisica', 'cvm_informe_trimestral', '2020-03-31',
+         'cvm_informe_trimestral:2020-03-31:v2', 0.15, NULL, '2026-11-20 10:00:00.000000')"""))
+    conn.execute(text("INSERT INTO market.fii_lineage_edges VALUES "
+                      "('source_raw_payload','9','fii_metric_observation','100')"))
+    conn.execute(text("INSERT INTO market.fii_cvm_archive_loads VALUES ('quarterly', 2020,"
+                      " 'cvm_fii_structured', '1.8.3', '2026-11-20 10:00:00.000000')"))
+
+    feito = limpa.restaurar(conn, tmp_path / "copia.jsonl")
+    assert feito["fii_metric_observations"] == {
+        "restauradas": 4, "puladas": 0, "regravadas_substituidas": 1}
+    assert feito["fii_lineage_edges"]["sem_observacao"] == 0
+    assert feito["fii_cvm_archive_loads"] == {"restauradas": 0, "puladas": 1}
+    # o banco volta ao estado de antes da limpeza: sem o id 100 nem a aresta dele
+    assert _foto(conn) == antes
+
+
+def test_restaurar_nao_cria_referencia_solta(conn, tmp_path):
+    ids = [li["id"] for li in limpa.ler_alvos(conn, 2016)]
+    limpa.gravar_copia(limpa.ler_para_copia(conn, ids, **_OPCOES),
+                       tmp_path / "copia.jsonl", {})
+    limpa.apagar(conn, ids, **_OPCOES)
+    # cópia adulterada: aresta e vínculo apontam para observação que não volta
+    linhas = (tmp_path / "copia.jsonl").read_text().splitlines()
+    linhas.append(json.dumps({"tabela": "fii_lineage_edges", "linha": {
+        "parent_type": "source_raw_payload", "parent_id": "9",
+        "child_type": "fii_metric_observation", "child_id": "999"}}))
+    linhas.append(json.dumps({"tabela": "supersedes", "linha": {"id": 5, "supersedes_id": 999}}))
+    (tmp_path / "copia.jsonl").write_text("\n".join(linhas) + "\n")
+
+    feito = limpa.restaurar(conn, tmp_path / "copia.jsonl")
+    assert feito["fii_lineage_edges"]["sem_observacao"] == 1
+    assert feito["supersedes"]["sem_observacao"] == 1
+    assert "999" not in _ids(conn, "fii_lineage_edges", "child_id")

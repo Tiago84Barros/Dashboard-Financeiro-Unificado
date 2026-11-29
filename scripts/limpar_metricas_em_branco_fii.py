@@ -20,7 +20,8 @@ destrutiva do AGENTS.md): as linhas inteiras que vão sair, mais os vínculos
 ``supersedes_id`` que o banco anula, num JSONL em ``local_staging/backups/``
 (fora do git). Relê o arquivo e confere ids e contagens; só então apaga, na
 mesma transação da leitura. Se algo falhar, nada é apagado. ``--restaurar``
-devolve as linhas do arquivo e pula as que já existem.
+desfaz a limpeza: devolve as linhas com os ids originais e, se o
+reprocessamento já regravou parte delas, troca a regravada pela da cópia.
 
 Ordem de uso (no computador que roda o Docker ``dfu_warehouse``)::
 
@@ -63,6 +64,8 @@ PASTA_COPIAS = ROOT / "local_staging" / "backups"
 T_OBS = "fii_metric_observations"
 T_LINHAGEM = "fii_lineage_edges"
 T_CHECKPOINT = "fii_cvm_archive_loads"
+# chave natural da observação: UNIQUE da migration 023
+CHAVE_NATURAL = ("ticker", "metric_name", "reference_date", "available_at", "vintage", "source")
 SUPERSEDES = "supersedes"  # vínculo (id, supersedes_id) que o ON DELETE SET NULL anula
 
 
@@ -246,47 +249,109 @@ def _do_json(valor, tipo):
     return valor
 
 
-def restaurar(conn, arquivo: Path) -> dict:
-    """Devolve as linhas da cópia; a que já existe (conflito) é pulada.
+def _tabela_refletida(conn, nome: str, meta):
+    from sqlalchemy import Table
 
-    Cada linha entra no seu próprio ponto de salvamento, para um conflito não
-    derrubar as outras. Os vínculos ``supersedes_id`` só voltam onde ainda
-    estão nulos.
+    tab = Table(nome, meta, schema="market", autoload_with=conn)
+    tipos = {}
+    for col in tab.columns:
+        try:
+            tipos[col.name] = col.type.python_type
+        except NotImplementedError:
+            tipos[col.name] = None
+    return tab, tipos
+
+
+def restaurar(conn, arquivo: Path) -> dict:
+    """Desfaz a limpeza: devolve as linhas da cópia com os ids originais.
+
+    Se o reprocessamento parou no meio, parte das observações já foi regravada
+    com id novo e a mesma chave natural (``UNIQUE (ticker, metric_name,
+    reference_date, available_at, vintage, source)``, migration 023). Essa
+    linha regravada sai, com as arestas de linhagem dela, e a da cópia volta
+    no lugar: a restauração devolve o estado de antes da limpeza, e a
+    linhagem copiada volta a apontar para um id que existe.
+
+    Observação com o mesmo id já presente é pulada (restaurar duas vezes não
+    duplica). Aresta e checkpoint que já existem são pulados. Aresta cuja
+    observação não existe e vínculo ``supersedes_id`` para id ausente não
+    entram: ficam contados, nunca viram referência solta. Cada linha entra no
+    seu próprio ponto de salvamento.
     """
-    from sqlalchemy import MetaData, Table, text
+    from sqlalchemy import MetaData, and_, delete, exists, select, text
     from sqlalchemy.exc import IntegrityError
 
     _, copia = ler_copia(arquivo)
     meta = MetaData()
-    feito = {}
-    for tabela in (T_OBS, T_LINHAGEM, T_CHECKPOINT):
-        linhas = copia.get(tabela, [])
-        if not linhas:
-            continue
-        tab = Table(tabela, meta, schema="market", autoload_with=conn)
-        tipos = {}
-        for col in tab.columns:
-            try:
-                tipos[col.name] = col.type.python_type
-            except NotImplementedError:
-                tipos[col.name] = None
-        voltou = pulou = 0
-        for li in linhas:
-            valores = {k: _do_json(v, tipos.get(k)) for k, v in li.items() if k in tipos}
+    feito: dict[str, dict] = {}
+
+    obs, tipos = _tabela_refletida(conn, T_OBS, meta)
+    linhagem = (_tabela_refletida(conn, T_LINHAGEM, meta)[0]
+                if T_LINHAGEM in _tabelas(conn) else None)
+    chave = [c for c in CHAVE_NATURAL if c in obs.c]
+    voltou = pulou = trocadas = 0
+    for li in copia.get(T_OBS, []):
+        valores = {k: _do_json(v, tipos.get(k)) for k, v in li.items() if k in tipos}
+        with conn.begin_nested():
+            if conn.execute(select(obs.c.id).where(obs.c.id == valores["id"])).first():
+                pulou += 1
+                continue
+            regravadas = [r[0] for r in conn.execute(select(obs.c.id).where(and_(
+                *(obs.c[c].is_not_distinct_from(valores.get(c)) for c in chave))))]
+            for rid in regravadas:
+                if linhagem is not None:
+                    conn.execute(delete(linhagem).where(and_(
+                        linhagem.c.child_type == "fii_metric_observation",
+                        linhagem.c.child_id == str(rid))))
+                conn.execute(delete(obs).where(obs.c.id == rid))
+            trocadas += len(regravadas)
+            conn.execute(obs.insert().values(**valores))
+            voltou += 1
+    feito[T_OBS] = {"restauradas": voltou, "puladas": pulou,
+                    "regravadas_substituidas": trocadas}
+
+    if copia.get(T_LINHAGEM) and linhagem is not None:
+        _, tipos_l = _tabela_refletida(conn, T_LINHAGEM, MetaData())
+        voltou = pulou = orfas = 0
+        for li in copia[T_LINHAGEM]:
+            valores = {k: _do_json(v, tipos_l.get(k)) for k, v in li.items() if k in tipos_l}
+            filho = valores.get("child_id")
+            if valores.get("child_type") == "fii_metric_observation" and not conn.execute(
+                    select(obs.c.id).where(obs.c.id == int(filho))).first():
+                orfas += 1
+                continue
             try:
                 with conn.begin_nested():
-                    conn.execute(tab.insert().values(**valores))
+                    conn.execute(linhagem.insert().values(**valores))
                 voltou += 1
             except IntegrityError:
                 pulou += 1
-        feito[tabela] = {"restauradas": voltou, "puladas": pulou}
-    vinculos = 0
+        feito[T_LINHAGEM] = {"restauradas": voltou, "puladas": pulou,
+                             "sem_observacao": orfas}
+
+    if copia.get(T_CHECKPOINT):
+        ck, tipos_c = _tabela_refletida(conn, T_CHECKPOINT, meta)
+        voltou = pulou = 0
+        for li in copia[T_CHECKPOINT]:
+            valores = {k: _do_json(v, tipos_c.get(k)) for k, v in li.items() if k in tipos_c}
+            try:
+                with conn.begin_nested():
+                    conn.execute(ck.insert().values(**valores))
+                voltou += 1
+            except IntegrityError:
+                pulou += 1
+        feito[T_CHECKPOINT] = {"restauradas": voltou, "puladas": pulou}
+
+    vinculos = sem_alvo = 0
     for li in copia.get(SUPERSEDES, []):
+        if not conn.execute(select(exists().where(obs.c.id == li["supersedes_id"]))).scalar():
+            sem_alvo += 1
+            continue
         vinculos += conn.execute(text(f"""
             UPDATE market.{T_OBS} SET supersedes_id = :sup
             WHERE id = :id AND supersedes_id IS NULL
         """), {"sup": li["supersedes_id"], "id": li["id"]}).rowcount or 0
-    feito[SUPERSEDES] = {"restauradas": vinculos}
+    feito[SUPERSEDES] = {"restauradas": vinculos, "sem_observacao": sem_alvo}
     return feito
 
 
@@ -360,6 +425,10 @@ def main() -> int:
             feito = restaurar(conn, args.restaurar)
         for tabela, c in feito.items():
             extra = f", {c['puladas']} já existiam" if "puladas" in c else ""
+            if c.get("regravadas_substituidas"):
+                extra += f", {c['regravadas_substituidas']} regravada(s) pelo reprocessamento trocada(s)"
+            if c.get("sem_observacao"):
+                extra += f", {c['sem_observacao']} sem observação (não entrou)"
             print(f"{tabela}: {c['restauradas']} restaurada(s){extra}")
         return 0
 
