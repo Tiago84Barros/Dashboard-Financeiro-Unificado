@@ -1,6 +1,6 @@
 {
  "schema": 2,
- "gerado_em": "2026-11-13T14:42:55-03:00",
+ "gerado_em": "2026-11-28T23:52:13-03:00",
  "revisao": {
   "seq": 1,
   "hash": "958b9b309f5817a1dc80b4a95da150520d3779f5458635bce6f9c36c27231c9e",
@@ -8,7 +8,7 @@
   "data_formacao": "2026-09-30",
   "pregao_execucao": "2026-10-26"
  },
- "dados_ate": "2026-11-12",
+ "dados_ate": "2026-11-27",
  "regras": {
   "capital": 1000.0,
   "custo_por_lado": 0.003,
@@ -25,10 +25,10 @@
  "fontes": {
   "acoes": "pesquisa: dados/b3_retornos_diarios.parquet até 22/10/2026; depois, COTAHIST da B3 + market.dividends do armazém com as regras da pesquisa (retorno total)",
   "bova11": "COTAHIST da B3: fechamento oficial (BDI 14)",
-  "cdi": "BCB/SGS 12 (arquivo publicado até 12/11/2026)",
+  "cdi": "BCB/SGS 12 (arquivo publicado até 26/11/2026)",
   "spread": "COTAHIST da B3: mediana de até 63 pregões até a execução das melhores ofertas do fracionário (BDI 96) contra o fechamento do lote padrão; BOVA11, as do próprio lote padrão"
  },
- "pregoes": 12,
+ "pregoes": 22,
  "datas": [
   "2026-10-26",
   "2026-10-27",
@@ -42,7 +42,17 @@
   "2026-11-09",
   "2026-11-10",
   "2026-11-11",
-  "2026-11-12"
+  "2026-11-12",
+  "2026-11-13",
+  "2026-11-16",
+  "2026-11-17",
+  "2026-11-18",
+  "2026-11-19",
+  "2026-11-23",
+  "2026-11-24",
+  "2026-11-25",
+  "2026-11-26",
+  "2026-11-27"
  ],
  "curvas": {
   "carteira20": [
@@ -58,7 +68,17 @@
    958.3242,
    960.1322,
    968.0588,
-   961.8404
+   961.8404,
+   965.8569,
+   960.6539,
+   961.2785,
+   957.8987,
+   956.2372,
+   951.2487,
+   953.3151,
+   961.7505,
+   1006.7157,
+   1004.215
   ],
   "carteira20_fracoes": [
    994.009,
@@ -73,7 +93,17 @@
    965.836,
    968.5334,
    975.9818,
-   970.7422
+   970.7422,
+   973.2071,
+   964.5975,
+   965.6785,
+   961.249,
+   959.9907,
+   955.0709,
+   955.9785,
+   963.8484,
+   1009.9823,
+   1008.1755
   ],
   "pesos_iguais": [
    994.009,
@@ -86,9 +116,19 @@
    929.6032,
    957.3646,
    973.7066,
-   967.4618,
-   987.1189,
-   972.1
+   967.3994,
+   987.1302,
+   972.1735,
+   983.5159,
+   966.4785,
+   976.3746,
+   966.0351,
+   954.8038,
+   954.2317,
+   951.558,
+   970.6482,
+   1028.2975,
+   1050.4298
   ],
   "bova11": [
    994.6357,
@@ -103,7 +143,17 @@
    980.9277,
    976.8403,
    978.5849,
-   975.3449
+   975.3449,
+   980.9776,
+   965.525,
+   969.7121,
+   954.6583,
+   950.6705,
+   944.4396,
+   940.1528,
+   952.7143,
+   1004.2109,
+   1002.1772
   ],
   "cdi": [
    1000.0,
@@ -118,7 +168,17 @@
    1003.8932,
    1004.3269,
    1004.7608,
-   1005.1949
+   1005.1949,
+   1005.6292,
+   1006.0638,
+   1006.4985,
+   1006.9335,
+   1007.3688,
+   1007.8042,
+   1008.2399,
+   1008.6757,
+   1009.1118,
+   1009.5482
   ]
  },
  "caixa": {
@@ -130,7 +190,7 @@
   {
    "id": "CLSC4_20120120",
    "ticker": "CLSC4",
-   "retorno": 0.108938,
+   "retorno": 0.053819,
    "peso_atual": 0.0,
    "quantidade": 0,
    "preco_compra": 169.27,
@@ -140,8 +200,8 @@
   {
    "id": "CXSE3_20210429",
    "ticker": "CXSE3",
-   "retorno": 0.039992,
-   "peso_atual": 0.047986,
+   "retorno": -0.011092,
+   "peso_atual": 0.043599,
    "quantidade": 2,
    "preco_compra": 21.1,
    "custo_compra": 0.001675,
@@ -150,8 +210,8 @@
   {
    "id": "PETR4_20100104",
    "ticker": "PETR4",
-   "retorno": -0.170379,
-   "peso_atual": 0.048875,
+   "retorno": -0.217892,
+   "peso_atual": 0.044025,
    "quantidade": 1,
    "preco_compra": 53.88,
    "custo_compra": 0.000849,
@@ -160,8 +220,8 @@
   {
    "id": "CPLE3_20100104",
    "ticker": "CPLE3",
-   "retorno": 0.003311,
-   "peso_atual": 0.049695,
+   "retorno": 0.074172,
+   "peso_atual": 0.050837,
    "quantidade": 3,
    "preco_compra": 15.1,
    "custo_compra": 0.001901,
@@ -170,8 +230,8 @@
   {
    "id": "MILS3_20100416",
    "ticker": "MILS3",
-   "retorno": 0.038608,
-   "peso_atual": 0.053828,
+   "retorno": 0.037975,
+   "peso_atual": 0.051401,
    "quantidade": 3,
    "preco_compra": 15.8,
    "custo_compra": 0.00127,
@@ -180,8 +240,8 @@
   {
    "id": "ITSA4_20100104",
    "ticker": "ITSA4",
-   "retorno": 0.013443,
-   "peso_atual": 0.059349,
+   "retorno": 0.052278,
+   "peso_atual": 0.058882,
    "quantidade": 4,
    "preco_compra": 13.39,
    "custo_compra": 0.00143,
@@ -190,8 +250,8 @@
   {
    "id": "GOAU4_20100104",
    "ticker": "GOAU4",
-   "retorno": -0.025298,
-   "peso_atual": 0.049109,
+   "retorno": 0.024009,
+   "peso_atual": 0.049298,
    "quantidade": 4,
    "preco_compra": 11.52,
    "custo_compra": 0.000855,
@@ -200,8 +260,8 @@
   {
    "id": "GGBR4_20100104",
    "ticker": "GGBR4",
-   "retorno": -0.005649,
-   "peso_atual": 0.055339,
+   "retorno": 0.030987,
+   "peso_atual": 0.054825,
    "quantidade": 2,
    "preco_compra": 25.45,
    "custo_compra": 0.001197,
@@ -210,8 +270,8 @@
   {
    "id": "BRDT3_20171215",
    "ticker": "VBBR3",
-   "retorno": -0.071096,
-   "peso_atual": 0.065428,
+   "retorno": 0.060851,
+   "peso_atual": 0.071398,
    "quantidade": 2,
    "preco_compra": 32.21,
    "custo_compra": 0.002183,
@@ -220,8 +280,8 @@
   {
    "id": "BBSE3_20130429",
    "ticker": "BBSE3",
-   "retorno": -0.126565,
-   "peso_atual": 0.041199,
+   "retorno": -0.134446,
+   "peso_atual": 0.039011,
    "quantidade": 1,
    "preco_compra": 43.14,
    "custo_compra": 0.000971,
@@ -230,8 +290,8 @@
   {
    "id": "CBAV3_20210715",
    "ticker": "CBAV3",
-   "retorno": 0.010676,
-   "peso_atual": 0.049684,
+   "retorno": 0.009786,
+   "peso_atual": 0.047431,
    "quantidade": 4,
    "preco_compra": 11.24,
    "custo_compra": 0.001828,
@@ -240,8 +300,8 @@
   {
    "id": "FLRY3_20100104",
    "ticker": "FLRY3",
-   "retorno": -0.047511,
-   "peso_atual": 0.046032,
+   "retorno": 0.099548,
+   "peso_atual": 0.050775,
    "quantidade": 2,
    "preco_compra": 22.1,
    "custo_compra": 0.001728,
@@ -250,8 +310,8 @@
   {
    "id": "BMGB4_20191129",
    "ticker": "BMGB4",
-   "retorno": -0.155844,
-   "peso_atual": 0.045485,
+   "retorno": -0.135197,
+   "peso_atual": 0.044524,
    "quantidade": 8,
    "preco_compra": 6.16,
    "custo_compra": 0.003247,
@@ -260,8 +320,8 @@
   {
    "id": "CPFE3_20100104",
    "ticker": "CPFE3",
-   "retorno": 0.042155,
-   "peso_atual": 0.048656,
+   "retorno": 0.059953,
+   "peso_atual": 0.047285,
    "quantidade": 1,
    "preco_compra": 42.7,
    "custo_compra": 0.001771,
@@ -270,8 +330,8 @@
   {
    "id": "ALUP11_20130424",
    "ticker": "ALUP11",
-   "retorno": 0.032449,
-   "peso_atual": 0.072361,
+   "retorno": 0.084516,
+   "peso_atual": 0.072628,
    "quantidade": 2,
    "preco_compra": 32.05,
    "custo_compra": 0.004827,
@@ -280,8 +340,8 @@
   {
    "id": "UGPA3_20110805",
    "ticker": "UGPA3",
-   "retorno": -0.099886,
-   "peso_atual": 0.034682,
+   "retorno": -0.048114,
+   "peso_atual": 0.035045,
    "quantidade": 1,
    "preco_compra": 35.24,
    "custo_compra": 0.002126,
@@ -290,8 +350,8 @@
   {
    "id": "SSBR3_20110203",
    "ticker": "ALOS3",
-   "retorno": 0.019473,
-   "peso_atual": 0.058387,
+   "retorno": 0.11379,
+   "peso_atual": 0.060951,
    "quantidade": 2,
    "preco_compra": 26.19,
    "custo_compra": 0.001148,
@@ -300,8 +360,8 @@
   {
    "id": "LEVE3_20110112",
    "ticker": "LEVE3",
-   "retorno": -0.030312,
-   "peso_atual": 0.067856,
+   "retorno": 0.03501,
+   "peso_atual": 0.069204,
    "quantidade": 2,
    "preco_compra": 32.0,
    "custo_compra": 0.003222,
@@ -310,8 +370,8 @@
   {
    "id": "ABEV3_20131111",
    "ticker": "ABEV3",
-   "retorno": 0.024723,
-   "peso_atual": 0.051663,
+   "retorno": 0.057905,
+   "peso_atual": 0.050963,
    "quantidade": 3,
    "preco_compra": 15.37,
    "custo_compra": 0.003727,
@@ -320,8 +380,8 @@
   {
    "id": "JHSF3_20100104",
    "ticker": "JHSF3",
-   "retorno": -0.069368,
-   "peso_atual": 0.054388,
+   "retorno": 0.037179,
+   "peso_atual": 0.057918,
    "quantidade": 5,
    "preco_compra": 10.69,
    "custo_compra": 0.006814,
