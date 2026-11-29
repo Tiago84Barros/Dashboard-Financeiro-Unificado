@@ -215,6 +215,15 @@ variante informativa.
   primeiro e grava `hipotese2.decisao`; a grade pedida roda nos dois
   universos com o mesmo mínimo de 5 fundos e a mesma contagem a partir de
   2019, e sai marcada como informativa.
+- Correção achada na primeira rodada, antes de ler qualquer resultado: ano
+  sem nenhum fundo antes do primeiro universo não é safra. O histórico do
+  portão começa no primeiro ano com universo. Antes, o ano vazio de 2001
+  (a série de retornos começa em 2000) levava o DCA do portão para antes do
+  IFIX (julho/2016 no armazém), e todo grupo reprovava com "IFIX ausente no
+  período do portão": zero safras contadas nos dois universos. As medições
+  anteriores com o portão IFIX na regra estrita tinham o mesmo defeito; as
+  do portão Selic, não. Limite que fica: um universo que comece antes do
+  IFIX existir ainda reprova o portão IFIX em todas as safras.
 
 ## O que da B3 ficou de fora
 

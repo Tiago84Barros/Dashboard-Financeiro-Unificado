@@ -470,6 +470,38 @@ def test_portao_ifix_so_decide_com_o_ifix_oficial(fonte):
         r.get("ifix") for r in oficial["safras"]]
 
 
+def test_anos_vazios_antes_do_universo_nao_mudam_a_medicao():
+    # Um ano sem fundo antes do primeiro universo puxava o DCA do portão
+    # para antes do IFIX existir: todo grupo reprovava com "IFIX ausente".
+    # Como no armazém, os fundos têm retorno de antes de o IFIX existir.
+    ret, eleg = _universo()
+    ifix = _ifix_do_universo(ret)
+    cedo = pd.DataFrame([{"date": d, "ticker": tk, "total_return": 0.008,
+                          "price_return": 0.001}
+                         for tk in ret["ticker"].unique()
+                         for d in pd.date_range("2005-01-31", "2016-12-31", freq="ME")])
+    ret = pd.concat([cedo, ret], ignore_index=True)
+    com_vazios = {**{a: [] for a in range(2005, 2017)}, **eleg}
+    kw = dict(selic_decisao={a: 0.10 for a in com_vazios}, selic_mensal=_selic(),
+              params={"portao": "ifix"}, ifix_fonte=fsc.FONTE_IFIX_OFICIAL)
+    a = fsc.medir_safras(eleg, ret, ifix, **kw)
+    b = fsc.medir_safras(com_vazios, ret, ifix, **kw)
+    assert [r["safra"] for r in b["safras"]] == [r["safra"] for r in a["safras"]]
+    def portao(res):  # o Rank-IC pode ser NaN, e NaN nunca é igual a NaN
+        return [[(g["segmento"], g["aprovado"], g["motivo"], g["selecionados"],
+                  g["margem_ifix_pct"]) for g in r["segmentos"]] for r in res["safras"]]
+    assert portao(b) == portao(a)
+    assert [r["pesos"] for r in b["safras"]] == [r["pesos"] for r in a["safras"]]
+    motivos = {g["motivo"] for r in b["safras"] for g in r["segmentos"]}
+    assert "IFIX ausente no período do portão" not in motivos
+
+
+def test_so_anos_vazios_bloqueia():
+    ret, _ = _universo()
+    out = fsc.medir_safras({2018: [], 2019: []}, ret, None, selic_decisao={})
+    assert out["status"] == "blocked"
+
+
 def test_portao_selic_ignora_a_fonte_do_ifix():
     ret, eleg = _universo()
     kw = dict(selic_decisao={a: 0.10 for a in eleg}, selic_mensal=_selic())

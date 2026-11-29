@@ -869,10 +869,15 @@ def medir_safras(elegiveis_por_safra: Mapping[int, list[dict]], retornos: pd.Dat
     total = matriz_de_retornos(retornos, "total_return")
     ir_calculado = retornos is not None and "price_return" in retornos.columns
     preco = matriz_de_retornos(retornos, "price_return") if ir_calculado else pd.DataFrame()
-    safras = sorted(int(a) for a in elegiveis_por_safra)
-    if not safras or total.empty:
+    # Anos iniciais sem nenhum fundo não são safras: o histórico do portão
+    # começa no primeiro ano com universo. Antes, um ano vazio de 2001 puxava
+    # o DCA do portão para antes do IFIX existir, e todo grupo reprovava com
+    # "IFIX ausente no período do portão".
+    com_fundos = sorted(int(a) for a, linhas in elegiveis_por_safra.items() if linhas)
+    if not com_fundos or total.empty:
         return {"versao": VERSAO, "status": "blocked",
                 "blockers": ["sem safras elegíveis ou sem retornos"], "params": p}
+    safras = sorted(int(a) for a in elegiveis_por_safra if int(a) >= com_fundos[0])
     ano_inicio = safras[0]
     ifix_oficial = ifix_fonte == FONTE_IFIX_OFICIAL
     ifix_portao = ifix if ifix_oficial else None
