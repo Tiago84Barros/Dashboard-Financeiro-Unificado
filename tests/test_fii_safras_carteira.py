@@ -665,3 +665,141 @@ def test_linha_do_pit_leva_o_segmento_cadastral_ate_a_carteira():
         {"exposure_type": "segment", "exposure_name": "Logística", "exposure_weight": 1.0}])
     assert row["segment"] == "Logística"
     assert fsc.chave_do_segmento(row, "cadastral") == "tijolo/logistica"
+
+
+# ── hipótese 2 (v1.3.0): universo leve, mínimo por grupo, renda gasta ───────
+
+
+def test_renda_gasta_separa_provento_da_valorizacao():
+    from core.backtest_liquido import renda_gasta
+
+    # 1% de provento/mês sobre preço parado: renda 12%, valorização 0
+    renda, valor = renda_gasta([0.01] * 12, [0.0] * 12)
+    assert renda == pytest.approx(0.12) and valor == pytest.approx(0.0)
+    # o provento incide sobre o valor do mês, que andou pelo preço
+    renda, valor = renda_gasta([0.11, 0.01], [0.10, 0.0])
+    assert renda == pytest.approx(0.01 + 1.10 * 0.01)
+    assert valor == pytest.approx(0.10)
+    # mês sem retorno rende 0 (A-118); mês sem preço vai todo para o preço
+    # nenhum mês separável: desconhecido, não zero
+    assert renda_gasta([None, 0.05], [None, None]) is None
+    renda, valor = renda_gasta([0.02, 0.05], [0.0, None])
+    assert renda == pytest.approx(0.02) and valor == pytest.approx(0.05)
+
+
+def test_trajetoria_da_carteira_a118_renormaliza_e_tira_o_corte_do_winsor():
+    pesos = {"A": 0.5, "B": 0.25, "C": 0.25}
+    # A: rendeu e separa; B: sem retorno na vigência (A-118, rende 0 e fica);
+    # C: com retorno e sem preço separável (sai e renormaliza).
+    brutos = {"A": 0.30, "C": 0.10}
+    winsor = {"A": 0.20, "C": 0.10}
+    gasta = {"A": (0.10, 0.20)}
+    t = fsc.trajetoria_da_carteira(pesos, brutos, winsor, gasta)
+    assert t["cobertura"] == pytest.approx(0.75)
+    assert t["renda_caixa"] == pytest.approx(0.5 * 0.10 / 0.75)
+    # a winsorização cortou 0,10 do A: sai da valorização, nunca da renda
+    assert t["valorizacao"] == pytest.approx(0.5 * (0.20 - 0.10) / 0.75)
+    vazio = fsc.trajetoria_da_carteira({"C": 1.0}, brutos, winsor, gasta)
+    assert vazio["renda_caixa"] is None and vazio["cobertura"] == 0.0
+
+
+def test_grupo_abaixo_do_minimo_nao_concorre():
+    ret, eleg = _universo(n_por_tipo=4)  # 4 fundos por tipo
+    kw = dict(selic_decisao={a: 0.10 for a in eleg}, selic_mensal=_selic())
+    livre = fsc.medir_safras(eleg, ret, None, params={"thr_selic": -100.0}, **kw)
+    assert any(g["aprovado"] for r in livre["safras"] for g in r["segmentos"])
+    out = fsc.medir_safras(eleg, ret, None,
+                           params={"thr_selic": -100.0, "min_fundos_grupo": 5}, **kw)
+    for r in out["safras"]:
+        for g in r["segmentos"]:
+            assert g["aprovado"] is False and g["n_universo"] == 4
+            assert g["motivo"] == "grupo com menos de 5 fundos"
+        assert not r["pesos"]
+
+
+def test_primeira_safra_contada_deixa_as_anteriores_so_como_historico():
+    ret, eleg = _universo()
+    kw = dict(selic_decisao={a: 0.10 for a in eleg}, selic_mensal=_selic())
+    todas = fsc.medir_safras(eleg, ret, None, params={"thr_selic": 0.0}, **kw)
+    out = fsc.medir_safras(eleg, ret, None,
+                           params={"thr_selic": 0.0, "primeira_safra_contada": 2021}, **kw)
+    por = {r["safra"]: r for r in out["safras"]}
+    assert all(not por[a]["contada"] for a in por if a < 2021)
+    assert "histórico do portão" in por[2019]["motivo_fora"]
+    # a cadeia de custo e IR é a mesma: só muda o que conta
+    for ra, rb in zip(todas["safras"], out["safras"]):
+        assert ra.get("liquido") == rb.get("liquido")
+    assert {r["safra"] for r in out["safras"] if r["contada"]} == {
+        r["safra"] for r in todas["safras"] if r["contada"] and r["safra"] >= 2021}
+
+
+def test_medicao_traz_a_trajetoria_de_quem_gasta_e_a_decisao():
+    ret, eleg = _universo()
+    out = fsc.medir_safras(eleg, ret, None, selic_decisao={a: 0.10 for a in eleg},
+                           selic_mensal=_selic(), params={"thr_selic": 0.0})
+    est = out["renda_gasta"]["estrategia"]
+    ew = out["renda_gasta"]["pesos_iguais"]
+    assert est["insuficiente"] is False and ew["insuficiente"] is False
+    assert est["capital_final"] > 0 and ew["renda_total"] > 0
+    contadas = [r["safra"] for r in out["safras"] if r["contada"]]
+    assert [a["safra"] for a in est["anos"]] == contadas
+    assert set(out["decisao"]["testes"]) == {"r1_retorno", "r2_dividendo_crescente",
+                                             "r3_valorizacao"}
+    # sem price_return a trajetória é insuficiente, não inventada
+    sem = fsc.medir_safras(eleg, ret.drop(columns="price_return"), None,
+                           selic_decisao={a: 0.10 for a in eleg}, selic_mensal=_selic(),
+                           params={"thr_selic": 0.0})
+    assert sem["renda_gasta"]["estrategia"]["insuficiente"] is True
+    assert sem["decisao"]["testes"]["r2_dividendo_crescente"] is False
+
+
+def test_r3_reprova_quem_bate_os_pesos_iguais_perdendo_dinheiro():
+    resumo = {"media": 0.01, "ic95": [0.002, 0.02], "media_sem_melhor_safra": 0.005}
+    renda = {"insuficiente": False, "crescimento_renda_aa": 0.05, "quedas_de_renda": 0,
+             "capital_final": 90_000.0}
+    renda_ew = {"insuficiente": False, "crescimento_renda_aa": 0.02, "quedas_de_renda": 1,
+                "capital_final": 80_000.0}
+    d = fsc.decidir_hipotese(resumo, renda, renda_ew)
+    assert d["testes"] == {"r1_retorno": True, "r2_dividendo_crescente": True,
+                           "r3_valorizacao": False}
+    assert d["candidata"] is False and d["falhou"] == ["r3_valorizacao"]
+    d = fsc.decidir_hipotese(resumo, {**renda, "capital_final": 100_000.0}, renda_ew)
+    assert d["candidata"] is True and d["falhou"] == []
+
+
+def test_universo_leve_filtra_liquidez_historico_dy_e_pvp():
+    from scripts.medir_safras_fii import universo_leve
+
+    base = {"tipo": "papel", "liquidez_diaria": 300_000.0, "history_months": 24,
+            "dy_12m": 0.10, "pvp": 0.95}
+    linhas = [
+        {"ticker": "OK0011", **base},
+        {"ticker": "LIQ011", **base, "liquidez_diaria": 299_999.0},
+        {"ticker": "HIS011", **base, "history_months": 23},
+        {"ticker": "DY0011", **base, "dy_12m": 0.0},
+        {"ticker": "PVP011", **base, "pvp": None},
+        {"ticker": "NAN011", **base, "dy_12m": float("nan")},
+        {"ticker": "TIP011", **base, "tipo": None},
+    ]
+    assert [r["ticker"] for r in universo_leve(linhas)] == ["OK0011"]
+
+
+def test_plano_da_hipotese2_poe_a_principal_primeiro_e_o_resto_informa():
+    from types import SimpleNamespace
+
+    from scripts.medir_safras_fii import HIPOTESE2_PRINCIPAL, HIPOTESE2_ROTULO, plano
+
+    args = SimpleNamespace(universo="estrito", primeira_safra=None, min_fundos_grupo="0",
+                           hipotese2=True, portao="ifix", thr_selic="15", thr_ifix="0",
+                           nomes_por_tipo="4,b3", segmento="tipo", decaimento="on")
+    p = plano(args)
+    assert p[0] == (HIPOTESE2_ROTULO, "leve", HIPOTESE2_PRINCIPAL)
+    rotulos = [r for r, _, _ in p]
+    assert len(rotulos) == len(set(rotulos)) == 4  # principal não se repete
+    assert {u for _, u, _ in p} == {"leve", "estrito"}
+    assert all(pr["primeira_safra_contada"] == 2019 and pr["min_fundos_grupo"] == 5
+               for _, _, pr in p)
+    # sem a hipótese 2, o rótulo do universo estrito é o de antes
+    args.hipotese2 = False
+    assert [r for r, _, _ in plano(args)] == [
+        "portao=ifix|thr_ifix=0|nomes_por_tipo=4", "portao=ifix|thr_ifix=0|nomes_por_tipo=b3"]

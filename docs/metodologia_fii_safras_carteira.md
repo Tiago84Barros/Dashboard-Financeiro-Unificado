@@ -195,6 +195,27 @@ variante informativa.
 - O portão IFIX e a R1 usam o mesmo índice (ver "Limites conhecidos").
 - A Selic mensal do armazém termina em jan/2026. Não foi buscada fora.
 
+### Notas de implementação (escritas antes de rodar a medição)
+
+- A safra de 2019 já começa com o custo e o IR da cadeia que vem de 2017:
+  2017 e 2018 rodam como histórico do portão (`primeira_safra_contada=2019`)
+  e deixam carteira, giro e lucro tributável para 2019. Medir de 2019 do
+  zero daria custo de entrada cheio sem a carteira anterior que o portão já
+  escolheu.
+- Trajetória de quem gasta a renda (`core.backtest_liquido.renda_gasta`,
+  `trajetoria_da_carteira`): fundo sem retorno na vigência rende 0 (A-118) e
+  mantém o peso; fundo com retorno sem preço separável sai e os pesos
+  renormalizam (a cobertura fica gravada). O corte da winsorização sai da
+  valorização, nunca do provento. O fator de custo da estratégia é
+  `(1 + líquido) / (1 + bruto)`, giro e IR juntos; os Pesos Iguais não pagam
+  custo, como na §29 da B3. Safra em caixa usa `linha_de_caixa` da B3.
+- O capital contra o IPCA (informativo, regra 6) **não é calculado** nesta
+  versão; fica registrado como não medido, não como "passou".
+- `scripts/medir_safras_fii.py --hipotese2` mede a variante principal
+  primeiro e grava `hipotese2.decisao`; a grade pedida roda nos dois
+  universos com o mesmo mínimo de 5 fundos e a mesma contagem a partir de
+  2019, e sai marcada como informativa.
+
 ## O que da B3 ficou de fora
 
 - Resiliência ROIC − Selic: FII não tem ROIC.

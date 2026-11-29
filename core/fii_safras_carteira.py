@@ -97,6 +97,24 @@ default reproduz a regra da B3, para a medição comparar as duas:
   muda de segmento recomeça a contagem no grupo novo. ``cobertura_segmento``
   de cada safra diz quantos elegíveis tinham segmento cadastral.
 
+- ``min_fundos_grupo`` (v1.3.0, default 0 = sem mínimo): grupo com menos
+  fundos no universo da safra não compete ("grupo com menos de N fundos").
+  O histórico de liderança dele segue sendo contado.
+- ``primeira_safra_contada`` (v1.3.0, default None = todas): safras antes
+  dela só servem de histórico do portão e não entram no resumo nem na
+  trajetória de renda.
+
+Trajetória de quem gasta a renda (v1.3.0, R2 e R3 da hipótese 2 em
+``docs/metodologia_fii_safras_carteira.md``): R$ 100 mil na primeira safra
+contada, o provento gasto e o capital crescendo só pelo preço
+(`core.backtest_liquido.renda_gasta`, fundo a fundo, ponderado pelos pesos).
+A winsorização corta a valorização, nunca o provento. O fator de custo é
+``(1 + liquido) / (1 + bruto)``: giro e IR da safra. Safra em caixa é
+`core.b3_comparacao_estrategias.linha_de_caixa`. Pesos Iguais são o universo
+da safra, sem custo, como na B3. A decisão é `decidir_padrao` da B3 com o
+excesso líquido sobre o IFIX no lugar do R1, e o R3 exige também o capital
+final >= o inicial (`decidir_hipotese`).
+
 Regras herdadas do pipeline FII que continuam valendo:
 
 - mês sem retorno rende 0 (A-118), na safra e no DCA;
@@ -120,12 +138,13 @@ from core import pesos_por_score as _pps
 from core.b3_precos_saneamento import limites_winsor
 from core.b3_safras import WINSOR_MIN_PAPEIS, WINSOR_PCT_ALTO, WINSOR_PCT_BAIXO
 from core.b3_vigencia import REBAL_MONTH
-from core.backtest_liquido import IR_FII_GANHO, RastreadorIR, renda_reinvestida
+from core import b3_comparacao_estrategias as _cmp
+from core.backtest_liquido import IR_FII_GANHO, RastreadorIR, renda_gasta, renda_reinvestida
 from core.busca_empresa import normalizar
 from core.fii_methodology import VALID_TYPES
 from core.fii_validation import portfolio_turnover
 
-VERSAO = "fii-safras-1.2.0"
+VERSAO = "fii-safras-1.3.0"
 
 #: Parâmetros default: os da B3 (gamma, cap, soft, preset recomendado de
 #: aprovação) com as exceções declaradas no docstring do módulo.
@@ -153,6 +172,9 @@ PARAMS_DEFAULT: dict[str, Any] = {
     "thr_ifix": 0.0,
     "nomes_por_tipo": None,
     "segmento": "tipo",
+    # v1.3.0 (hipótese 2 no universo leve, ver docstring)
+    "min_fundos_grupo": 0,
+    "primeira_safra_contada": None,
     # montagem
     "teto_setor": 1.0,
     "teto_ciclico": 1.0,
@@ -532,6 +554,92 @@ def renda_da_safra(total: pd.DataFrame, preco: pd.DataFrame,
     return out
 
 
+def renda_gasta_da_safra(total: pd.DataFrame, preco: pd.DataFrame,
+                         safra: int) -> dict[str, tuple[float, float]]:
+    """(provento gasto, valorização só pelo preço) de cada fundo na vigência."""
+    if total.empty or preco.empty:
+        return {}
+    ini, fim = janela_da_safra(safra)
+    bt = total[(total.index >= ini) & (total.index < fim)]
+    bp = preco.reindex(index=bt.index)
+    out: dict[str, tuple[float, float]] = {}
+    for tk in bt.columns:
+        if tk not in bp.columns:
+            continue
+        r = renda_gasta(bt[tk].tolist(), bp[tk].tolist())
+        if r is not None:
+            out[str(tk)] = (float(r[0]), float(r[1]))
+    return out
+
+
+def trajetoria_da_carteira(pesos: Mapping[str, float], brutos: Mapping[str, float],
+                           winsor: Mapping[str, float],
+                           gasta: Mapping[str, tuple[float, float]]) -> dict:
+    """Provento e valorização ponderados de quem gasta a renda numa safra.
+
+    Fundo sem retorno na vigência rende 0 (A-118): provento e valorização 0.
+    Fundo com retorno e sem preço separável fica de fora, e os pesos são
+    renormalizados sobre os que têm (``cobertura``). O corte da winsorização
+    (bruto − winsorizado) sai da valorização. Nenhum fundo com o dado: None.
+    """
+    rc = vp = soma = total = 0.0
+    for tk, w in pesos.items():
+        w = float(w)
+        total += w
+        if tk not in brutos:
+            soma += w
+            continue
+        if tk not in gasta:
+            continue
+        renda, valor = gasta[tk]
+        rc += w * renda
+        vp += w * (valor - (float(brutos[tk]) - float(winsor[tk])))
+        soma += w
+    if soma <= 0:
+        return {"renda_caixa": None, "valorizacao": None, "cobertura": 0.0}
+    return {"renda_caixa": rc / soma, "valorizacao": vp / soma,
+            "cobertura": soma / total if total > 0 else 0.0}
+
+
+def linhas_de_trajetoria(contadas: list[dict], chave: str) -> list[dict]:
+    """As linhas de `trajetoria_de_renda` da estratégia (``"est"``) ou dos
+    Pesos Iguais (``"ew"``), das safras contadas."""
+    out: list[dict] = []
+    for r in contadas:
+        t = r.get(f"trajetoria_{chave}") or {}
+        if chave == "est" and r.get("caixa"):
+            out.append(_cmp.linha_de_caixa(r["safra"], liquido=r.get("liquido"),
+                                           bruto=r.get("bruto")))
+            continue
+        liq = r.get("liquido") if chave == "est" else r.get("ew")
+        bru = r.get("bruto") if chave == "est" else r.get("ew")
+        custo = 1.0
+        if chave == "est" and liq is not None and bru is not None and 1.0 + float(bru) > 0:
+            custo = (1.0 + float(liq)) / (1.0 + float(bru))
+        out.append({"safra": int(r["safra"]), "retorno": liq, "rendimento": bru,
+                    "renda_caixa": t.get("renda_caixa"), "valorizacao": t.get("valorizacao"),
+                    "fator_custo": custo, "cobertura": t.get("cobertura")})
+    return out
+
+
+def decidir_hipotese(resumo_ifix: Mapping[str, Any], renda: Mapping[str, Any],
+                     renda_ew: Mapping[str, Any],
+                     capital_inicial: float = _cmp.CAPITAL_INICIAL) -> dict:
+    """R1, R2 e R3 da hipótese 2 (``docs/metodologia_fii_safras_carteira.md``).
+
+    `decidir_padrao` da B3, com o excesso líquido sobre o IFIX no R1; o R3
+    exige também o capital final >= o inicial (bater Pesos Iguais perdendo
+    dinheiro não é valorização).
+    """
+    d = _cmp.decidir_padrao(dict(resumo_ifix), dict(renda), dict(renda_ew))
+    k = renda.get("capital_final")
+    if d["testes"]["r3_valorizacao"] and not (k is not None and k >= capital_inicial):
+        d["testes"]["r3_valorizacao"] = False
+    d["candidata"] = all(d["testes"].values())
+    d["falhou"] = [nome for nome, ok in d["testes"].items() if not ok]
+    return d
+
+
 def renda_winsorizada(bruto: float, winsorizado: float, renda: float) -> float:
     """Provento coerente com o retorno winsorizado da safra.
 
@@ -791,12 +899,15 @@ def medir_safras(elegiveis_por_safra: Mapping[int, list[dict]], retornos: pd.Dat
             if (ifix is not None and not ifix_oficial and p["portao"] == "ifix"
                     and motivo == "IFIX ausente no período do portão"):
                 motivo = f"IFIX oficial ausente (fonte: {ifix_fonte or 'não informada'})"
+            n_universo = len(universo_seg[grupo].get(safra) or [])
+            if n_universo < int(p["min_fundos_grupo"] or 0):
+                aprovado, motivo = False, f"grupo com menos de {int(p['min_fundos_grupo'])} fundos"
             sel, pesos_seg, _ranking = selecao_fii(hist, m, safra, p)
             segmentos.append({
                 "segmento": grupo, "tipo": grupo.partition("/")[0],
                 "aprovado": bool(aprovado), "motivo": motivo,
                 "n_lideres": len(hist["lids_por_ano"][safra]),
-                "n_universo": len(universo_seg[grupo].get(safra) or []),
+                "n_universo": n_universo,
                 "selecionados": sel, "maior": m.get("maior"),
                 "margem_selic_pct": (None if m.get("val_selic") is None
                                      else _oos._margem_pct(m["val_est"], m["val_selic"])),
@@ -829,6 +940,12 @@ def medir_safras(elegiveis_por_safra: Mapping[int, list[dict]], retornos: pd.Dat
         renda = {tk: renda_winsorizada(brutos[tk], retornos_cart[tk], renda_safra[tk])
                  for tk in carteira["pesos"] if tk in brutos and tk in renda_safra}
         ew_vals = [_w(brutos[tk]) for tk in universo if tk in brutos]
+        gasta = renda_gasta_da_safra(total, preco, safra) if ir_calculado else {}
+        winsor = {tk: _w(v) for tk, v in brutos.items()}
+        com_ret = [tk for tk in dict.fromkeys(universo) if tk in brutos]
+        trajetoria_est = trajetoria_da_carteira(carteira["pesos"], brutos, winsor, gasta)
+        trajetoria_ew = trajetoria_da_carteira({tk: 1.0 for tk in com_ret}, brutos,
+                                               winsor, gasta)
         meses = meses_da_safra(total, safra)
         selic = selic_decisao.get(safra)
         linhas.append({
@@ -842,6 +959,7 @@ def medir_safras(elegiveis_por_safra: Mapping[int, list[dict]], retornos: pd.Dat
             "selic": None if selic is None else float(selic),
             "ifix": retorno_do_benchmark(ifix, safra, meses_observados(total, safra)),
             "ew": float(np.mean(ew_vals)) if ew_vals else None,
+            "trajetoria_est": trajetoria_est, "trajetoria_ew": trajetoria_ew,
             "n_elegiveis": len(universo),
             "cobertura_segmento": cobertura_do_segmento(elegiveis_por_safra.get(safra) or []),
         })
@@ -852,6 +970,12 @@ def medir_safras(elegiveis_por_safra: Mapping[int, list[dict]], retornos: pd.Dat
     resumos = {chave: _oos.resumir(contadas, chave)
                for chave in ("excesso_liquido_ifix", "excesso_bruto_ifix",
                              "excesso_liquido_ew", "excesso_liquido_selic")}
+    renda = (_cmp.trajetoria_de_renda(linhas_de_trajetoria(contadas, "est"))
+             if contadas else {"insuficiente": True})
+    renda_ew = (_cmp.trajetoria_de_renda(linhas_de_trajetoria(contadas, "ew"))
+                if contadas else {"insuficiente": True})
+    if not ir_calculado:
+        renda = {**renda, "insuficiente": True, "motivo": "sem price_return"}
     return {
         "versao": VERSAO, "status": "ok", "params": p,
         "ir_calculado": ir_calculado,
@@ -862,6 +986,9 @@ def medir_safras(elegiveis_por_safra: Mapping[int, list[dict]], retornos: pd.Dat
                           "portão qualitativo LLM, piso de qualidade, Score de Entrada"],
         "safras": resultado,
         "resumo": resumos,
+        "renda_gasta": {"estrategia": renda, "pesos_iguais": renda_ew,
+                        "capital_inicial": _cmp.CAPITAL_INICIAL},
+        "decisao": decidir_hipotese(resumos["excesso_liquido_ifix"], renda, renda_ew),
         "leitura": _oos.leitura_honesta(resumos["excesso_liquido_ifix"], "IFIX",
                                         alternativa="comprar o IFIX"),
     }
@@ -924,6 +1051,12 @@ def _contabilizar(linhas: list[dict], cadeia: list[dict], p: Mapping[str, Any], 
             if nome == "ifix":
                 base["excesso_bruto_ifix"] = base["bruto"] - ref_v
         base.setdefault("excesso_bruto_ifix", None)
+        primeira = p.get("primeira_safra_contada")
+        if primeira is not None and int(linha["safra"]) < int(primeira):
+            base["contada"] = False
+            base["motivo_fora"] = f"histórico do portão (conta a partir de {int(primeira)})"
+            out.append(base)
+            continue
         base["contada"] = bool(linha.get("completa"))
         if not base["contada"]:
             base["motivo_fora"] = f"vigência em curso ({linha['meses']} de 12 meses)"
