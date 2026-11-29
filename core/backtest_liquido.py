@@ -162,6 +162,33 @@ def renda_reinvestida(totais, precos) -> float | None:
     return renda if algum else None
 
 
+def renda_gasta(totais, precos) -> tuple[float, float] | None:
+    """Provento e valorização de quem GASTA o provento, como frações do valor
+    no início do período: ``(renda, valorizacao)``.
+
+    O gêmeo de `renda_reinvestida` para o investidor que vive da renda: o
+    provento do mês sai do fundo, e o valor seguinte cresce só pelo preço.
+    Mês a mês: renda += (valor só pelo preço antes do mês) × (total − preço);
+    valor *= 1 + preço. ``valorizacao`` = valor final − 1.
+
+    Mesmas regras de mês faltante: sem retorno total o mês rende 0 (A-118);
+    com total e sem preço o provento não é separável e o mês conta todo como
+    preço (renda menor, nunca maior). None quando não há nenhum mês com os
+    dois retornos.
+    """
+    valor, renda, algum = 1.0, 0.0, False
+    for rt, rp in zip(totais, precos):
+        t = _finito(rt)
+        pr = _finito(rp)
+        if t is not None and pr is not None:
+            renda += valor * (t - pr)
+            valor *= 1.0 + pr
+            algum = True
+        elif t is not None:
+            valor *= 1.0 + t
+    return (renda, valor - 1.0) if algum else None
+
+
 class RastreadorIR:
     """Custo de aquisição e IR realizado de uma carteira de pesos, sem escala.
 
