@@ -366,3 +366,74 @@ def test_rotina_nao_grava_a_b3_no_supabase():
     assert chamados == []
     assert "b3_metrics" not in POR_CHAVE
     assert "b3_vintages" not in POR_CHAVE
+
+
+def test_curva_do_tesouro_roda_no_pc_com_o_mesmo_job_do_github():
+    """Plano B de 29/11/2026: o Tesouro derruba as conexões do GitHub.
+
+    O alvo chama o MESMO job do `data_pipeline.yml`, sem armazém e sem
+    `--force`: se o GitHub já baixou a curva no dia, o job sai pulado e não
+    baixa de novo. Com `--force` o PC rebaixaria o CSV inteiro todo dia.
+    """
+    alvo = POR_CHAVE["tesouro_curva"]
+    assert alvo.passos == (("run_data_updates.py", "--source",
+                            "update_tesouro_curva", "--json"),)
+    assert "--force" not in alvo.passos[0]
+    assert alvo.precisa_armazem is False
+    assert alvo.cadencia_dias == 1
+    assert alvo.artefatos == ()
+
+    from data_pipeline.orchestrator import _JOB_MAP
+    from data_pipeline.update_registry import _DEFAULT_REGISTRY
+    assert "update_tesouro_curva" in _JOB_MAP
+    assert any(item["job_name"] == "update_tesouro_curva" and item["is_active"]
+               for item in _DEFAULT_REGISTRY)
+
+
+def _rodar_so_a_curva(monkeypatch, *, deve_rodar: bool, status_job: str) -> int:
+    """`run_data_updates --source update_tesouro_curva` com o banco isolado."""
+    import argparse
+
+    import data_pipeline.orchestrator as orq
+    import data_pipeline.update_registry as registro
+    import data_pipeline.utils.date_utils as datas
+    import data_pipeline.utils.db_utils as db_utils
+    import data_pipeline.utils.logging_utils as logs
+    import run_data_updates
+
+    item = {"job_name": "update_tesouro_curva", "table_name": "tesouro_market_rates",
+            "source_name": "Tesouro Transparente (dados abertos)",
+            "frequency": "diario", "is_active": True}
+    outro = {**item, "job_name": "update_bcb", "table_name": "macro"}
+    rodados: list[str] = []
+
+    monkeypatch.setattr(db_utils, "table_exists", lambda _t: True)
+    monkeypatch.setattr(registro, "seed_registry", lambda: None)
+    monkeypatch.setattr(registro, "get_registry", lambda active_only=True: [outro, item])
+    monkeypatch.setattr(datas, "should_run_job", lambda _i, force=False: deve_rodar)
+    monkeypatch.setattr(logs, "log_skipped", lambda *a, **k: None)
+    monkeypatch.setattr(logs, "update_freshness", lambda *a, **k: None)
+
+    def _run_job(nome, _item):
+        rodados.append(nome)
+        return {"job_name": nome, "status": status_job,
+                "error_message": "Connection reset by peer" if status_job == "failed" else None}
+
+    monkeypatch.setattr(orq, "_run_job", _run_job)
+    codigo = run_data_updates.cmd_run(
+        argparse.Namespace(source="update_tesouro_curva", force=False, json=False))
+    assert rodados == (["update_tesouro_curva"] if deve_rodar else [])
+    return codigo
+
+
+def test_curva_que_falha_reprova_o_alvo(monkeypatch):
+    """Sem código 1 a rotina marcaria a curva em dia com o download caído."""
+    assert _rodar_so_a_curva(monkeypatch, deve_rodar=True, status_job="failed") == 1
+
+
+def test_curva_baixada_passa(monkeypatch):
+    assert _rodar_so_a_curva(monkeypatch, deve_rodar=True, status_job="success") == 0
+
+
+def test_curva_ja_baixada_pelo_github_no_dia_passa_sem_baixar(monkeypatch):
+    assert _rodar_so_a_curva(monkeypatch, deve_rodar=False, status_job="success") == 0

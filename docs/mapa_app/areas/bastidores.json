@@ -112,9 +112,9 @@
         {
           "nome": "Cenário econômico",
           "resumo": "Macro das carteiras, CDI e cenários parecidos",
-          "explicacao": "Todo dia: ajuste das carteiras pelo cenário econômico, CDI diário, Selic, IPCA e Focus para os assistentes de IA, e os 'cenários análogos' (o que aconteceu em momentos parecidos). Toda semana: histórico de preços justos e múltiplos. Telas que dependem: Empresas B3, Empresas Americanas, Seleção de FIIs, Portfólio Global e Investimentos → Inteligência dos Ativos.",
+          "explicacao": "Todo dia: ajuste das carteiras pelo cenário econômico, CDI diário, Selic, IPCA e Focus para os assistentes de IA, os preços diários dos títulos do Tesouro Direto e os 'cenários análogos' (o que aconteceu em momentos parecidos). Os preços do Tesouro entraram aqui em 29/11/2026: o site do Tesouro derruba as conexões da nuvem do GitHub, e a rotina do computador baixa a mesma curva quando a nuvem não conseguiu no dia. Toda semana: histórico de preços justos e múltiplos. Telas que dependem: Empresas B3, Empresas Americanas, Seleção de FIIs, Portfólio Global e Investimentos → Inteligência dos Ativos.",
           "so_admin": false,
-          "fonte": "core/publicacao_agenda.py:292",
+          "fonte": "core/publicacao_agenda.py:292; core/publicacao_agenda.py:419",
           "filhos": []
         },
         {
@@ -193,7 +193,7 @@
         {
           "nome": "Atualização na nuvem duas vezes ao dia",
           "resumo": "Cotações, dólar, Banco Central e Tesouro",
-          "explicacao": "Uma tarefa no GitHub dispara às 9h e às 18h30 (horário de Brasília); o GitHub costuma atrasar esses horários. Quem chegar primeiro no dia faz a atualização, e o segundo disparo só refaz o que falhou. Busca cotações, dólar, indicadores do Banco Central e preços do Tesouro, e faz a limpeza do histórico de recomendações (hoje só em simulação). É o que aparece em Configurações → Dados de mercado.",
+          "explicacao": "Uma tarefa no GitHub dispara às 9h e às 18h30 (horário de Brasília); o GitHub costuma atrasar esses horários. Quem chegar primeiro no dia faz a atualização, e o segundo disparo só refaz o que falhou. Busca cotações, dólar, indicadores do Banco Central e preços do Tesouro (desde 29/11/2026 o site do Tesouro derruba essas conexões; quando isso acontece, a rotina diária do computador baixa os preços), e faz a limpeza do histórico de recomendações (hoje só em simulação). É o que aparece em Configurações → Dados de mercado.",
           "so_admin": false,
           "fonte": ".github/workflows/data_pipeline.yml:4; data_pipeline/utils/date_utils.py:43; data_pipeline/update_registry.py:17",
           "filhos": []
