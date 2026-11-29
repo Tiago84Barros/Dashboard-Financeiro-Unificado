@@ -405,6 +405,26 @@ ALVOS: tuple[Alvo, ...] = (
         artefatos=("data/public/ipca_grupos.json.gz",),
     ),
     Alvo(
+        # Curva do Tesouro Direto (`public.tesouro_market_rates`), a mesma que o
+        # `data_pipeline.yml` baixa no GitHub. O servidor do Tesouro
+        # Transparente derruba as conexões dos runners do GitHub
+        # (`ConnectionResetError(104)`): runs #200, #202, #205, #213 e #214
+        # (22-29/11/2026), e no #215 (29/11, 19:42 UTC) as quatro tentativas
+        # com espera do PR #816 caíram todas. A curva parou em 25/11.
+        # Daqui, com o IP de casa, roda o mesmo job, que grava direto no
+        # Supabase -- não usa o armazém. Sem `--force` de propósito: se o
+        # GitHub já baixou no dia, o job sai "pulado" (código 0) sem baixar de
+        # novo; se a última curva boa é de antes, baixa. Job que falha sai com
+        # código 1 (`run_data_updates.codigo_saida`), e o alvo fica devendo.
+        chave="tesouro_curva",
+        titulo="Curva do Tesouro Direto (Tesouro Transparente)",
+        passos=(("run_data_updates.py", "--source", "update_tesouro_curva",
+                 "--json"),),
+        cadencia_dias=1,
+        modulo="macro",
+        precisa_armazem=False,
+    ),
+    Alvo(
         chave="macro_brasil",
         titulo="Macro do BCB para as LLMs (Selic meta, IPCA 12m, Focus)",
         # Ingestão antes da publicação, como em `macro_insumos`: publicar sem
