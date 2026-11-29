@@ -985,11 +985,11 @@ def _carregar_medidas() -> dict:
     """Lê as três medições gravadas (líder, nota + fatores e a comparação
     de estratégias, de onde sai a rota de valor) e diz se alguma está
     vencida."""
+    import core.b3_comparacao_estrategias as ce
     import core.b3_nota_fatores as nf
     import core.b3_oos_carteira as oos
     from core.b3_methodology import SCORE_VERSION
     from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
-    import core.b3_comparacao_estrategias as ce
     from views.portfolio_b3_nota_fatores import CAMINHO_MEDICAO as CAMINHO_NF
     from views.portfolio_b3_rota_valor import CAMINHO_MEDICAO as CAMINHO_ROTA
 
