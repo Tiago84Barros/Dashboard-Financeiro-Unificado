@@ -2584,85 +2584,156 @@ resultado desta seção muda a tela.
 - **Limites** (`core/laboratorio_limites.quadro_de_limites`): com as 9
   safras, o menor efeito visível é 33,9 p.p. e a barra do acaso com 60
   variantes é ~24,9 p.p. Sem 2020: média +5,9, menor efeito visível 7,9,
-  barra ~5,5 (N=50).
+  barra 5,67 (N=60).
 - **Variantes gastas no mesmo dado (B3 anual 2017–2025):** 37 distintas nos
   JSONs de medição; ~50 contando perfis; ~60 contando os portões. Esta seção
   usa **N = 60**.
 - **O sorteio já foi feito uma vez.** Na §22 (leitor antigo, excesso +9,9) a
   rota ficou acima dos 1.000 sorteios do mesmo tamanho (percentil 100). O
-  teste S1 abaixo é uma nova medida na régua atual, não um teste cego.
+  sorteio abaixo é uma nova medida na régua atual, não um teste cego.
 - **Dose e resposta já medida:** top10 +12,0; top15 +14,8; top20 +17,0;
   rota inteira +16,3. O top10 perde da rota nas 6 safras em que os dois
-  diferem. As duas propostas às cegas leram isso de modo oposto: o S2 abaixo
-  decide, por contraprova.
+  diferem. As duas propostas às cegas leram isso de modo oposto; o S2 abaixo
+  só informa.
 - **Com IR**, o excesso cai para +14,4 e o IC 95% cruza o zero.
 - **Duas fontes de preço.** O excesso sai do preço mensal ajustado
   (`market.historical_prices`, winsorizado); a renda e a valorização da §29
   saem do pregão diário do COTAHIST. No cache antigo, PRIO3 e ROMI3 tinham
   diferenças grandes entre as duas.
 
+### Revisão do registro (29/11/2026, antes de medir)
+
+O estatístico e o Codex leram a primeira versão desta seção (commit
+70a5d80d) e acharam dois furos que bloqueavam:
+
+1. **O P1 já estava decidido.** A conferência obriga a reproduzir a §29:
+   média 16,3, desvio 31,9, erro-padrão 10,6. O IC 95% pela t de Student
+   fica em [−8,2; +40,7] e cruza o zero. (O IC [+2,8; +38,5] do JSON é de
+   bootstrap.) A barra do acaso com N=60 é 24,9, e o menor efeito visível é
+   33,9. Nenhuma medida nova muda isso.
+2. **A regra premiava achar erro.** O P1 só passaria com o excesso de 2020
+   entre 0,2 e 34,9 p.p. (hoje é 99,5). O único caminho era o Q1 achar
+   artefato e a versão conservadora cortar a variância.
+
+Também apontaram:
+
+- gatilhos de "não passa" que o dado não atinge (R2, Q1 conservador, W1
+  com R1);
+- IC sem definição;
+- sorteio só no líquido: a rota gira 48% ao ano, o sorteio 82%, e isso
+  sozinho dá percentil alto no líquido;
+- tratamento diferente de preço ausente entre o sorteio e o motor;
+- o Q1 olhando salto no meio da janela, que não muda o compra-e-segura;
+- o Q2 sem referência fixa;
+- a contagem de variantes curta.
+
+O texto abaixo substitui a tabela e o veredito da primeira versão.
+
+### Três perguntas, cada uma com o que este dado consegue decidir
+
+**A. O prêmio médio de +16 p.p. ao ano é real?** **NÃO TESTÁVEL COM ESTE
+DADO**, declarado antes de medir, pela conta do item 1 acima. Com este
+desvio, seriam precisas 33 safras. O P1 é medido só para o
+registro.
+
+**B. O número é limpo?** (Q1 e Q2.) Decide se o excesso medido vem dos
+preços ou de erro de dado.
+
+**C. A rota escolhe melhor que o acaso dentro do mesmo universo e dos mesmos
+anos?** (S1a e S1b.) É habilidade de seleção, não prêmio médio. O sorteio
+mede a sorte de escolher nomes num ano; não mede a sorte de o período ter
+favorecido o estilo.
+
 ### Conferência antes de qualquer teste
 
-O cache é refeito numa pasta nova, na régua 1.3.2. Antes dos testes, o
-excesso da rota por safra tem de reproduzir o da §29 com diferença de até
-0,1 p.p. em cada safra. Se não reproduzir, a medição para e o defeito vai
-ao registro.
+O cache é refeito numa pasta nova, na régua 1.3.2, com **todas** as
+variáveis de banco (`SUPABASE_UNIFICADO_URL`, `DATABASE_URL`,
+`SUPABASE_DB_URL`, `SUPABASE_DB_URL_B3`) apontando para o armazém local. O
+`load_dotenv` sobe as pastas e acha o `.env` do checkout principal; sem isso,
+`core/b3_db.py` lia a nuvem. O excesso líquido e o bruto da rota por safra
+têm de reproduzir os da §29 com diferença de até 0,1 p.p. em cada safra. Se
+não reproduzirem, a medição para e o defeito vai ao registro.
+
+### Regras comuns
+
+- **IC:** o da t de Student de `quadro_de_limites`, em todo teste.
+- **Percentil:** `100 × (nº abaixo + 0,5 × nº igual) / nº de sorteios`, a
+  mesma regra nos dois sorteios.
+- **Preço ausente:** papel sem retorno rende 0 na rota, nos sorteios e nos
+  pesos iguais, como no motor (`retornos_por_ticker` devolve `None`).
+- **Limiar corrigido:** 99,917 = 100 × (1 − 0,05/60).
+- **Bruto mensal:** `excesso_ew_bruto` do motor (sem custo, sem IR).
 
 ### Testes (registrados antes de medir)
 
-| Id | Papel | O que mede | Regra |
+| Id | Pergunta | O que mede | Regra |
 |---|---|---|---|
-| P1 | decide | Média das 9 safras (líquida, sem IR) | passa se média > barra do acaso com N=60 **e** limite inferior do IC 95% > 0 |
-| S1a | decide | Sorteio no motor (`medir_escolha`, líquido): carteiras do universo de cada safra, pesos iguais, com o número de nomes que a rota teve em cada safra | passa se a rota ficar no percentil ≥ 95. Sorteios: 10.000 se a rodada couber em 3 h; senão 2.000, declarado. Semente 20261129 |
-| S1b | informa | Sorteio bruto por papel (`acaso_por_sorteio` com um tamanho por safra, retornos de `retornos_por_ticker`, referência = média do universo da safra), 10.000 sorteios, semente 20261129, com e sem 2020 | percentil ≥ 99,917 (= 100 × (1 − 0,05/60)) passa a correção pelas 60 variantes |
-| Q1 | decide | Os 9 nomes da rota em 2020, um a um: retorno mensal ajustado e retorno diário (`pontas_de_preco`: (1 + preço) × (1 + fator) − 1) | artefato se (a) um nome não tem série em nenhuma das fontes; ou (b) as fontes diferem em mais de 20 p.p. e trocar o nome pelo diário muda o excesso de 2020 em mais de 5 p.p.; ou (c) um salto diário bruto acima de 20% sem evento (sem desdobramento, grupamento, bonificação nem provento) que volta ao menos 80% em até 5 pregões, num nome que contribui mais de 10 p.p. ao excesso de 2020 |
-| Q2 | decide | Excesso da rota por safra com o motor diário (rota e universo, brutos; nome sem série diária sai dos dois lados e é listado) | passa se o sinal bate com o do mensal em ≥ 8 das 9 safras **e** a média > 0 |
-| R1 | informa | As 8 safras sem 2020 | média > barra do acaso (N=60) e ≥ 7 de 8 positivas. A resolução (~7,9) é maior que a média esperada: passar aqui é "consistente", não prova |
-| R2 | refuta | Sem as caudas: em cada safra saem do universo (e portanto da rota e dos pesos iguais) os nomes no 1% de cima e no 1% de baixo do retorno mensal bruto (arredondado para cima, de cada lado) | passa se média > barra (N=60) e IC acima de zero; refuta se média ≤ 0 |
-| S2 | informa | Dose e resposta: nas safras com 21 nomes ou mais na rota (2022–2025), três faixas pela ordem do `valor_score` (`carteira_rota_valor_topn`): 1–10, 11–20, 21 em diante; retorno bruto médio por faixa | "dose e resposta" se a faixa 1–10 rende mais que a 21+ em ≥ 3 de 4 safras; "invertida" se rende menos em ≥ 3 de 4; senão "sem padrão" |
-| M1 | informa | Regime: alta ou queda pelo sinal do retorno de pesos iguais na safra | conta as safras positivas em cada grupo; com 3 quedas, não decide |
-| W1 | só refuta | A rota nas safras 2013–2016, pela cadeia da §24 (`_segmentos_por_safra(primeira=2013)`, `medir_escolha`, preços sem o corte de 10 anos) | contra se média ≤ 0; consistente se média > 0 e ≥ 3 de 4 positivas. Resolução ~14 p.p.: não confirma nada. Se a cadeia não montar a rota nessas safras, fica não testável |
+| P1 | A | Média e IC t das 9 safras, líquidas | só registro: não pode passar (ver acima) |
+| Q1 | B | Os 9 nomes da rota em 2020: retorno mensal ajustado e diário ((1 + preço) × (1 + fator) − 1, de `pontas_de_preco`) | **artefato** se, para algum nome: (a) falta série em uma das fontes; ou (b) a diferença entre mensal e diário passa de 45 p.p. (com peso 1/9, isso move o excesso de 2020 em mais de 5 p.p.); ou (c) nos 5 pregões de cada ponta da janela há salto diário bruto acima de 20% sem evento (desdobramento, grupamento, bonificação ou provento) que volta ao menos 80% em até 5 pregões, e (retorno do nome − pesos iguais)/9 > 10 p.p. |
+| Q2 | B | Excesso bruto da rota com o motor diário, rota e universo com pesos iguais | o sinal é comparado com o `excesso_ew_bruto` mensal. Safra em que os nomes sem série diária pesam mais de 10% da rota ou do universo conta como "não bate". **Passa** se bate em ≥ 8 de 9 e a média > 0. **Falha** se bate em ≤ 6 de 9 ou a média ≤ 0 |
+| S1a | C | Sorteio no motor (`medir_escolha`): carteiras de pesos iguais do universo de cada safra, com o número de nomes que a rota teve, líquido e bruto, com e sem 2020 | percentil da rota nas quatro leituras (ver veredito) |
+| S1b | C | Sorteio por papel (`acaso_por_sorteio`, k por safra, `retornos_por_ticker` com ausente = 0, referência = média do universo), bruto, com e sem 2020, 10.000 sorteios | o mesmo percentil; conferência do S1a sem custo |
+| R1 | informa | As 8 safras sem 2020 | barra com N=60: 5,67; menor efeito visível 7,9. Já se sabe: média 5,85, 7 de 8 positivas. Não decide nada |
+| R2 | informa | Sem as caudas: em cada safra saem do universo (e da rota) os nomes nos 2,5% de cima e de baixo do retorno mensal **antes** da winsorização (arredondado para cima, de cada lado); os limites da winsorização são recalculados no que sobra | média e IC t. A rota classifica por critério absoluto, então os nomes que ficam são os mesmos. Não decide nada: para zerar a média seria preciso uma queda de uns 146 p.p. |
+| S2 | informa | Dose e resposta nas safras com 21 nomes ou mais na rota (2022–2025): faixas 1–10, 11–20 e 21+ pela ordem do `valor_score` (diferença dos conjuntos de `carteira_rota_valor_topn`), retorno bruto médio | "dose e resposta", "invertida" (faixa 1–10 abaixo da 21+ em ≥ 3 de 4) ou "sem padrão". Previsível pela §29: o esperado é "invertida", e sem efeito real esse padrão sai em ~62% das vezes. A faixa 21+ de 2024 tem só 7 nomes |
+| M1 | informa | Regime: alta ou queda pelo sinal dos pesos iguais | só conta; com 3 quedas, não decide |
+| W1 | informa | Rota em 2013–2016 pela cadeia da §24 (`_segmentos_por_safra(primeira=2013)`, `medir_escolha`, preços sem o corte de 10 anos) | média e sinais; resolução ~14 p.p. Se a cadeia não montar a rota nessas safras, fica não testável |
 
-Se o Q1 der artefato, vale a **versão conservadora**: cada nome marcado
-recebe o menor dos dois retornos, e P1, R1, R2 e S1b são refeitos com ela.
-Essa é a versão que conta no veredito.
+**Se o Q1 der artefato**, vale a **versão conservadora**: cada nome
+marcado recebe o menor dos dois retornos (ausente = 0), e P1, S1a e S1b
+são refeitos com ela. É a versão que conta no veredito da pergunta C.
+
+**Número de sorteios do S1a**, fixado antes de ver resultado: o roteiro
+cronometra 20 sorteios e descarta o resultado deles. Se 10.000 couberem em
+3 h por essa conta, são 10.000; senão, 2.000. Semente 20261129 nos dois
+sorteios.
 
 ### Veredito (regra fixada antes)
 
-- **PASSA (evidência):** P1 passa, S1a no percentil ≥ 95, Q1 sem artefato
-  (ou a versão conservadora ainda passa no P1) e Q2 passa.
-- **NÃO PASSA (sorte ou erro de dado mostrado):** basta um destes: S1a
-  abaixo do percentil 50; Q2 com média ≤ 0; R2 com média ≤ 0; Q1 com
-  artefato e média conservadora ≤ 0; W1 contra **e** R1 com média ≤ 0.
-- **NÃO TESTÁVEL COM ESTE DADO:** todo o resto. O veredito diz quais testes
-  de robustez ficaram de pé e qual o resultado do sorteio, que responde à
-  parte "habilidade de seleção" separadamente.
+- **Pergunta A:** NÃO TESTÁVEL COM ESTE DADO, já decidido.
+- **Pergunta B:** **limpo** se o Q1 não dá artefato e o Q2 passa; **sujo**
+  se o Q2 falha, ou se o Q1 dá artefato e a versão conservadora tira a rota
+  do percentil 95 do S1a bruto (9 safras); senão, **com ressalva** (diz
+  qual).
+- **Pergunta C** (na versão conservadora, se houver):
+  - **PASSA** se a pergunta B não deu "sujo" e o S1a fica no percentil ≥
+    99,917 no líquido e no bruto com as 9 safras, e ≥ 95 no líquido e no
+    bruto sem 2020.
+  - **NÃO PASSA** se o S1a bruto sem 2020 fica abaixo do percentil 50, ou
+    o S1a bruto com as 9 safras fica abaixo do 95, ou a pergunta B deu
+    "sujo".
+  - **NÃO TESTÁVEL** no resto, dizendo qual leitura ficou no meio.
+  - O S1b só confirma: se discordar do S1a bruto em mais de 5 pontos de
+    percentil, o veredito da C ganha ressalva.
 
 ### Variantes
 
-O ciclo não escolhe estratégia nova: mede a mesma rota de vários ângulos. As
-oito visões (P1 a W1, sem contar a conferência) entram no registro de
-hipóteses. Um próximo ciclo sobre o mesmo dado usa N ≥ 68.
+O ciclo não escolhe estratégia nova; mede a mesma rota de vários ângulos.
+As visões que entram no registro: P1; Q1; Q2; S1a nas quatro leituras;
+S1b com e sem 2020; R1; R2; S2; M1; W1; até três refações conservadoras.
+São até 17. Um próximo ciclo sobre este dado usa **N ≥ 77**.
 
 ### Limites declarados antes
 
-- **Nove safras e um choque comum.** O sorteio mede a sorte de escolher
-  nomes dentro dos mesmos anos. Ele não protege contra um período que
-  favoreceu o estilo, como a recuperação de 2020.
+- **Nove safras e um choque comum.** O sorteio não protege contra um
+  período que favoreceu o estilo, como a recuperação de 2020.
 - **N = 60 é o teto.** Variantes do mesmo dado são correlacionadas; o N
   efetivo é menor e a barra fica do lado conservador.
-- **O retorno mensal já é winsorizado.** O R2 corta caudas por cima disso e
-  pode mudar pouco.
-- **O sorteio S1b não tem custo nem IR**; o S1a tem custo, sem IR.
-- **Só a rota medida na régua 1.3.2.** Mudança de régua depois desta
-  seção vira ciclo novo.
+- **A §22 já deu percentil 100** no leitor antigo. O S1a não é cego.
+- **O S1b não tem custo nem IR**; o S1a líquido tem custo, sem IR.
+- **As pontas diárias e as mensais diferem um pouco** de data; o Q2 aceita
+  isso ao comparar só o sinal.
+- **Só a rota na régua 1.3.2.** Mudança de régua depois desta seção vira
+  ciclo novo.
 
 ### Como rodar
 
 O cache sai de
 `python scripts/comparar_estrategias_b3.py --cache-dir <pasta nova> --dry-run`,
-com o armazém local de pé. Os testes usam só funções de produção
-(`montar_recorte`, `medir_escolha`, `retornos_por_ticker`, `pontas_de_preco`,
-`carteira_rota_valor_topn`, `core/laboratorio_limites.py`). O roteiro e a
-medição ficam em `local_staging/laboratorio/` (fora do git): o resultado
-traz número medido com dado real.
+com o armazém local de pé e as quatro variáveis de banco apontando para ele.
+O dry-run não imprime os números por safra, e o
+`scripts/medir_carteiras_aleatorias_b3.py` não sorteia só a rota. Por isso
+um roteiro próprio, em `local_staging/laboratorio/` (fora do git, porque
+traz número medido com dado real), chama só funções de produção:
+`montar_recorte`, `medir_escolha`, `retornos_por_ticker`, `pontas_de_preco`,
+`carteira_rota_valor_topn` e `core/laboratorio_limites.py`.
