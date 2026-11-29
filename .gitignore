@@ -254,6 +254,10 @@ local_staging/logs/
 local_staging/backups/
 local_staging/fii_document_backfill.pid
 local_staging/fii_document_backfill.stop
+# Medições do laboratório de hipóteses: saem do armazém com dado real do
+# usuário. O repositório é público; só o registro (no cofre) e as
+# ferramentas (core/laboratorio_limites.py) são versionados.
+local_staging/laboratorio/
 # Estado da rotina de publicação: é de MÁQUINA, não de repositório. Versionar
 # faria um `git pull` sobrescrever o histórico local de publicações -- e um
 # estado vindo de outra máquina diria "em dia" para vitrines vencidas aqui.
