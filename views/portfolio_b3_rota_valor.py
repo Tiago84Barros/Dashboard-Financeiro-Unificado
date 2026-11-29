@@ -110,7 +110,7 @@ def tabela_para_exibicao(tabela: pd.DataFrame | None) -> pd.DataFrame:
     return pd.DataFrame({
         "Ticker": t["Ticker"],
         "Nota da rota": pd.to_numeric(t["valor_score"], errors="coerce"),
-        "Desconto (%)": pd.to_numeric(t["margem_valor"], errors="coerce") * 100,
+        COL_MARGEM: pd.to_numeric(t["margem_valor"], errors="coerce") * 100,
         "Folga de solvência": pd.to_numeric(t["forca_solvencia"], errors="coerce"),
         "Por quê": t["explicacao"].astype(str),
     }).reset_index(drop=True)
@@ -235,11 +235,17 @@ def _ic(resumo: dict) -> tuple[str | None, bool | None]:
             True if lo > 0 else False if hi is not None and hi < 0 else None)
 
 
+#: Margem = valor justo ÷ preço − 1. Passa de 100% quando o preço é menos da
+#: metade do valor justo; por isso a coluna não se chama "desconto".
+COL_MARGEM = "Valor justo acima do preço (%)"
+
 _AJUDA = {
-    "Nota da rota": "0 a 100: 60% pelo desconto e 40% pela folga de solvência. "
-                    "É a ordem da rota; os pesos da carteira são iguais.",
-    "Desconto (%)": "Quanto o preço está abaixo do valor intrínseco (média de "
-                    "Graham e Bazin disponíveis). Entra a partir de 20%.",
+    "Nota da rota": "0 a 100: 60% pela margem de segurança e 40% pela folga "
+                    "de solvência. É a ordem da rota; os pesos da carteira "
+                    "são iguais.",
+    COL_MARGEM: ("Margem de segurança: quanto o valor justo (média de Graham "
+                 "e Bazin disponíveis) está acima do preço. Entra a partir de "
+                 "20%; 100% quer dizer que o preço é metade do valor justo."),
     "Folga de solvência": "0 a 100: quanto a empresa sobra em dívida/PL e "
                           "liquidez corrente frente aos limites da rota.",
     "Por quê": "O motivo da classificação, com as ressalvas.",
@@ -249,7 +255,7 @@ _AJUDA = {
 def _column_config() -> dict:
     cfg = {"Ticker": st.column_config.TextColumn("Ticker"),
            "Por quê": st.column_config.TextColumn("Por quê", help=_AJUDA["Por quê"])}
-    for col in ("Nota da rota", "Desconto (%)", "Folga de solvência"):
+    for col in ("Nota da rota", COL_MARGEM, "Folga de solvência"):
         cfg[col] = st.column_config.NumberColumn(col, help=_AJUDA[col], format="%.1f")
     return cfg
 
@@ -349,8 +355,8 @@ def render_rota_valor(perfil_ativo: str | None = None) -> None:
         unsafe_allow_html=True)
     st.caption(
         "A estratégia padrão desta aba. Compra, em partes iguais, toda empresa "
-        "que está **barata frente ao seu valor** (desconto de 20% ou mais por "
-        "Graham e Bazin) **e aguenta as dívidas** (dívida até 2,5 vezes o "
+        "que está **barata frente ao seu valor** (valor justo pelo menos 20% "
+        "acima do preço, por Graham e Bazin) **e aguenta as dívidas** (dívida até 2,5 vezes o "
         "patrimônio e liquidez corrente de 1 ou mais). A carteira é refeita uma "
         "vez por ano, em abril. As outras estratégias continuam no seletor acima.")
 

@@ -102,11 +102,11 @@ def test_formar_hoje_sem_quadro_da_lista_vazia_sem_erro():
 def test_tabela_para_exibicao_so_oportunidades_na_ordem_da_rota():
     estado = rv.formar_hoje(_RESULTADOS, _quadro(), selic=0.15, perfil="x", hoje="2026-11-26")
     t = rv.tabela_para_exibicao(estado["tabela"])
-    assert list(t.columns) == ["Ticker", "Nota da rota", "Desconto (%)",
+    assert list(t.columns) == ["Ticker", "Nota da rota", "Valor justo acima do preço (%)",
                                "Folga de solvência", "Por quê"]
     assert set(t["Ticker"]) == set(estado["pesos"])
     assert list(t["Nota da rota"]) == sorted(t["Nota da rota"], reverse=True)
-    assert (t["Desconto (%)"] >= 20).all()
+    assert (t["Valor justo acima do preço (%)"] >= 20).all()
     assert rv.tabela_para_exibicao(None).empty
 
 

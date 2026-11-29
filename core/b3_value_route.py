@@ -285,7 +285,10 @@ def rank_value_opportunities(df: pd.DataFrame, *,
             continue
         if falhas:
             classificacoes.append(ARMADILHA if tem_margem else SEM_MARGEM)
-            desconto = (f"Desconto de {margem:.0%}, mas s" if tem_margem else "S")
+            # A margem é valor justo ÷ preço − 1: passa de 100% quando o preço é
+            # menos da metade do valor justo, e "desconto de 314%" não existe.
+            desconto = (f"Valor justo {margem:.0%} acima do preço, mas s"
+                        if tem_margem else "S")
             explicacoes.append(f"{desconto}olvência comprometida: " + "; ".join(falhas))
             scores.append(float("nan"))
             continue
@@ -307,7 +310,7 @@ def rank_value_opportunities(df: pd.DataFrame, *,
         scores.append(round(100.0 * (.60 * desconto_norm + .40 * folga), 1))
         ressalva = list(resultado.at[i, "ressalvas"])
         explicacoes.append(
-            f"Desconto de {margem:.0%} com solvência preservada"
+            f"Valor justo {margem:.0%} acima do preço, com solvência preservada"
             + (" — ressalva: " + "; ".join(ressalva) if ressalva else ""))
 
     resultado["classificacao"] = classificacoes

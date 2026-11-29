@@ -239,7 +239,7 @@
     {
       "nome": "Criação de Portfólio",
       "resumo": "Monta a carteira sugerida com toda a bolsa",
-      "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez, escolhe as empresas líderes dos segmentos aprovados e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Rodar Criação de Portfólio\". Um seletor escolhe a estratégia: \"Nota + fatores\" abre por padrão; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
+      "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Gerar portfólio B3\". Um seletor escolhe a estratégia: \"Rota de valor\" abre por padrão; \"Nota + fatores\" é a alternativa medida; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
       "so_admin": false,
       "fonte": "views/empresas_b3.py:3262 -> views/portfolio_b3.py:2814",
       "filhos": [
@@ -300,7 +300,7 @@
               ]
             },
             {
-              "nome": "Rodar Criação de Portfólio",
+              "nome": "Gerar portfólio B3",
               "resumo": "Botão que calcula a carteira",
               "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app.",
               "so_admin": false,
