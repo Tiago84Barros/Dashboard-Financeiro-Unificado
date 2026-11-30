@@ -1063,7 +1063,14 @@ FONTE_PROVENTOS_BANCO = "market.dividends deduplicado (sem market.brapi_raw_payl
 
 
 def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
-    """Proventos de renda por ticker, ``[(event_date, ex_date, amount), ...]``.
+    """Proventos de renda por ticker, ``[(event_date, ex_date, amount, amount_hoje), ...]``.
+
+    ``amount`` está na base da data e serve à soma por ano, que divide pelo
+    fechamento da época. ``amount_hoje`` está na base de hoje e serve à soma
+    dos últimos 12 meses, que divide pelo preço de hoje: um desdobramento
+    dentro da janela deixaria o provento anterior a ele na base velha e
+    inflaria o DY (achado do Codex no PR #820). Sem a foto, os dois são o
+    mesmo valor do banco.
 
     ``market.dividends`` cru não serve: o upsert não apaga, e cada revisão da
     brapi deixa a linha velha ao lado da nova. A SBSP3 tem dois JCP de 1,276 em
@@ -1090,11 +1097,38 @@ def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
     def _dia(v):
         return None if v is None or pd.isna(v) else pd.Timestamp(v).date()
 
+    if "amount_hoje" not in ev:
+        ev = ev.assign(amount_hoje=ev["amount"])
     out: dict[str, list[tuple]] = {}
-    for tk, d, ex, a in ev[["ticker", "event_date", "ex_date", "amount"]].itertuples(
-            index=False, name=None):
-        out.setdefault(str(tk).strip().upper(), []).append((_dia(d), _dia(ex), a))
+    for tk, d, ex, a, hoje in ev[["ticker", "event_date", "ex_date", "amount",
+                                  "amount_hoje"]].itertuples(index=False, name=None):
+        out.setdefault(str(tk).strip().upper(), []).append((_dia(d), _dia(ex), a, hoje))
     return out, fonte
+
+
+def _valor_de_hoje(evento: tuple):
+    """O valor na base de hoje de um item de :func:`_eventos_de_renda`. O item
+    de três posições (sem ``amount_hoje``) só tem um valor, e ele vale."""
+    return evento[3] if len(evento) > 3 else evento[2]
+
+
+def _renda_12_meses(ev_tk: list[tuple], data_preco) -> float | None:
+    """Provento por ação dos 12 meses até ``data_preco``, na base de hoje.
+
+    Data-ex define o direito ao provento. A janela usa o mesmo pregão do
+    preço, inclusive em uma execução atrasada. O valor é o da base de hoje
+    (:func:`_valor_de_hoje`), porque o DY dos 12 meses divide pelo preço de
+    hoje; a soma por ano usa o valor da base da data. Sem confirmação de
+    cobertura até o pregão, um intervalo sem observações de data-ex fica
+    vazio, inclusive em pagador antigo, e um provento sem data-ex deixa a
+    soma desconhecida."""
+    divs = [(ev[1], _valor_de_hoje(ev)) for ev in ev_tk]
+    total = sum(float(a) for d, a in divs
+                if data_preco is not None and d is not None
+                and a is not None and 0 <= (data_preco - d).days < 365)
+    tem_historico = any(d is not None and a is not None for d, a in divs)
+    sem_data_ex = any(d is None and a is not None for d, a in divs)
+    return total if total and tem_historico and not sem_data_ex else None
 
 
 def _perderia_base_cvm(anterior, oficial, base_brapi) -> bool:
@@ -1251,23 +1285,11 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                     unit=unit,
                     lucro_anual=inc[3] if inc else None,
                     lpa_anual=inc[4] if inc else None)
-                # (event_date, ex_date, amount) já deduplicados: a mesma regra
-                # do valuation histórico publicado (`_eventos_de_renda`).
+                # (event_date, ex_date, amount, amount_hoje) já deduplicados: a
+                # mesma regra do valuation histórico publicado
+                # (`_eventos_de_renda`).
                 ev_tk = eventos_renda.get(tk, [])
-                # Data-ex define o direito ao provento. A janela usa o mesmo
-                # pregão do preço, inclusive em uma execução atrasada.
-                divs = [(ex, a) for _d, ex, a in ev_tk]
-                div_ps_ttm = sum(float(a) for d, a in divs
-                                 if data_preco is not None and d is not None
-                                 and a is not None and 0 <= (data_preco - d).days < 365)
-
-                # Sem confirmação de cobertura até o pregão, um intervalo sem
-                # observações de data-ex fica vazio, inclusive em pagador antigo.
-                tem_historico_dividendo = any(
-                    d is not None and a is not None for d, a in divs)
-                sem_data_ex = any(d is None and a is not None for d, a in divs)
-                div_ttm_val = (div_ps_ttm if div_ps_ttm
-                               and tem_historico_dividendo and not sem_data_ex else None)
+                div_ttm_val = _renda_12_meses(ev_tk, data_preco)
 
                 # ── Base do snapshot: TTM REAL (soma dos 4 últimos trimestres) ──
                 # Metodologia de consenso (Fundamentus/SI): fluxos (receita/EBIT/
@@ -1469,7 +1491,7 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                 # com provento de ano incerto, e o payout fica desconhecido.
                 # Sem data nenhuma, nenhum ano pode ser dado como zero.
                 anos_incertos, sem_data = set(), False
-                for d_ev, ex, amt in ev_tk:
+                for d_ev, ex, amt, *_hoje in ev_tk:
                     if not amt:
                         continue
                     if ex is not None:

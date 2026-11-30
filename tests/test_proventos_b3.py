@@ -455,7 +455,9 @@ def test_valor_volta_para_a_base_da_data_pela_chave_e_pela_ordem():
     assert pd.Timestamp("2023-08-20") not in set(ev["event_date"])
     assert _anos(soma_por_ano(ev), "DDDD3") == {2022: 0.8, 2023: 0.4, 2026: 0.6}
     assert ev.attrs == {"valor_da_referencia": 2, "sem_referencia": 2, "valor_mudou": 2}
-    assert list(ev.columns) == list(pb.COLUNAS)
+    assert list(ev.columns) == [*pb.COLUNAS, "amount_hoje"]
+    # o valor da resposta nova fica ao lado, para a conta dos 12 meses
+    assert sorted(abril["amount_hoje"]) == [0.15, 0.25]
 
 
 def test_sem_referencia_o_valor_fica_o_da_resposta_nova():
@@ -466,7 +468,8 @@ def test_sem_referencia_o_valor_fica_o_da_resposta_nova():
 
 def test_resposta_mais_nova_anterior_ao_corte_e_a_propria_referencia():
     ev = pb.eventos_na_base_da_data([REF_D], [REF_D])
-    assert ev.equals(pb.eventos_das_fotos([REF_D]))
+    assert ev.drop(columns="amount_hoje").equals(pb.eventos_das_fotos([REF_D]))
+    assert ev["amount_hoje"].tolist() == ev["amount"].tolist()
     assert ev.attrs["valor_mudou"] == 0 and ev.attrs["sem_referencia"] == 0
 
 
@@ -517,6 +520,26 @@ def test_eventos_do_armazem_usa_o_valor_na_base_da_data(monkeypatch):
 
     assert _anos(soma_por_ano(ev), "DDDD3") == {2019: 0.9, 2022: 0.8, 2023: 0.4, 2026: 0.6}
     assert ev.attrs["valor_mudou"] == 2 and ev.attrs["anos_do_banco"] == 1
+
+
+def test_eventos_do_armazem_guarda_o_valor_de_hoje_e_o_do_banco_e_um_so(monkeypatch):
+    monkeypatch.setattr(pd, "read_sql_query",
+                        lambda sql, conn, params=None: pd.DataFrame(
+                            [_linha_banco("DDDD3", 0.9, "2019-06-10", "2019-07-10")]))
+
+    ev = pb.eventos_do_armazem(_ConnDuasFotos([NOVA_D], [REF_D]))
+
+    assert ev["amount_hoje"].notna().all()
+    banco = ev[ev["ex_date"] == pd.Timestamp("2019-06-10")]
+    assert banco["amount_hoje"].tolist() == banco["amount"].tolist() == [0.9]
+    hoje = ev.assign(amount=ev["amount_hoje"])
+    # a soma na base de hoje é a da resposta nova, sem a volta à época
+    assert _anos(soma_por_ano(hoje), "DDDD3") == {2019: 0.9, 2022: 0.4, 2023: 0.4, 2026: 0.6}
+
+
+def test_sem_fotos_o_quadro_vazio_ja_tem_a_coluna_de_hoje():
+    ev = pb.na_base_da_data(pb.eventos_das_fotos([NOVA_D]), pd.DataFrame(columns=pb.COLUNAS))
+    assert ev["amount_hoje"].tolist() == ev["amount"].tolist()
 
 
 def test_payload_publicado_na_base_da_data():

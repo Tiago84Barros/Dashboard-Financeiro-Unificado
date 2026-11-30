@@ -2775,7 +2775,11 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
                 "Valor por ação na base da data: desde a coleta de 14/11/2026 a brapi divide o "
                 "provento antigo pelos desdobramentos posteriores; a lista é a da resposta mais "
                 "nova e o valor, o da última resposta antes de 14/11 "
-                "(core.proventos_b3.eventos_na_base_da_data)",
+                "(core.proventos_b3.eventos_na_base_da_data); o DY dos últimos 12 meses, que "
+                "divide pelo preço de hoje, soma o valor da resposta mais nova (amount_hoje)",
+                "Cópias na base de hoje em market.dividends: 12.944 linhas movidas para "
+                "market.dividends_quarentena em 30/11/2026; o gravador barra as próximas "
+                "(core.proventos_b3.copias_de_evento_conhecido)",
                 "Resposta com mais de 10 dias sem renovação: fila de Configurações → Restrições "
                 "(Análise de Empresa, Comparação de DRE e Portfólio B3) e marca VELHA no "
                 "bloco de demonstrações das LLMs",

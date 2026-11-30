@@ -2841,6 +2841,40 @@ usar o valor por ação da época (`core.proventos_b3.eventos_na_base_da_data`):
   inclusão) entre outubro e novembro. A correção não esconde isso: quem não
   tem par mantém o valor da resposta nova.
 
+**DY dos últimos 12 meses fica na base de hoje (achado do Codex no PR #820).**
+O DY dos 12 meses divide pelo preço de hoje. Com o valor da época, um
+desdobramento dentro da janela deixaria o provento anterior a ele na base
+velha e inflaria o DY. Por isso a leitura leva as duas bases lado a lado:
+
+- `amount` é o valor na base da data e serve à soma por ano, que divide pelo
+  fechamento da época;
+- `amount_hoje` é o valor da foto mais nova e serve à soma dos 12 meses
+  (`data_pipeline.market.ingest._renda_12_meses`);
+- linha que vem do banco, sem foto, tem um valor só, e ele vale nas duas.
+
+**Cópias em `market.dividends`: quarentena e trava (30/11).** A tabela é única
+por (ticker, data do evento, tipo, valor). Quando a brapi devolveu o provento
+antigo dividido pelo desdobramento posterior, o valor novo entrou ao lado do
+velho, e quem soma a tabela direto (PIT de FII, dossiê, memória de mercado,
+Carteira 20) contava o provento duas vezes.
+
+- A regra é uma só, `core.proventos_b3.copias_de_evento_conhecido`: linha de
+  um provento (ticker, tipo, data-ex) que já tinha linha, com pelo menos
+  tantas linhas antigas quanto novas, data-ex com mais de 60 dias
+  (`JANELA_CORRECAO_DIAS`) e par (data do evento, valor) que não existia.
+- A quarentena (`scripts/quarentena_proventos_copias.py`) moveu 12.944 das
+  14.077 linhas criadas desde 14/11 para `market.dividends_quarentena`, na
+  mesma transação que as tirou da tabela. Nada foi apagado de vez. BBAS3
+  volta a ter uma linha só para o JCP de 12/12/2022 (0,3455).
+- Ficaram, por não ter como separar com segurança: 834 linhas de provento
+  que só apareceu depois de 14/11 (pode ser provento antigo listado pela
+  primeira vez já na base de hoje), 296 de proventos com mais linhas novas
+  do que antigas e 3 dentro da janela de correção.
+- A trava do gravador (`data_pipeline.market.repository._upsert`, tabela
+  `dividends`) aplica a mesma regra antes de gravar. Ela guarda o primeiro
+  valor que a tabela viu; se a brapi corrigir de verdade um provento antigo,
+  a correção também fica de fora, e o log diz quantas linhas pulou.
+
 Os gêmeos que **não** mudam neste passo: `scripts/comparar_estrategias_b3.py`
 (`pontas_de_preco`) e `core/b3_comparacao_estrategias` são a régua 1.3.2
 congelada da §29 e só se alinham na régua 1.3.3, quando o ciclo 2 voltar. O

@@ -308,6 +308,42 @@ def _sem_barra_que_pisa_no_diario(conn, rows: list[dict]) -> list[dict]:
     return saida
 
 
+def _sem_copia_de_provento_conhecido(conn, rows: list[dict], hoje=None) -> list[dict]:
+    """Tira do lote de ``dividends`` a cópia de um provento já gravado.
+
+    Desde a coleta de 14/11/2026 a brapi devolve o provento antigo dividido
+    pelos desdobramentos posteriores, sem aviso
+    (``core.proventos_b3.CORTE_BASE_DE_HOJE``). Como o valor está na chave
+    única, o novo entrava ao lado do velho e a soma contava o provento duas
+    vezes: 12.928 linhas assim em 14/11. A regra é
+    ``core.proventos_b3.copias_de_evento_conhecido``, a mesma da quarentena;
+    a data-ex dentro de ``JANELA_CORRECAO_DIAS`` passa, porque ali o valor
+    novo pode ser correção. O valor guardado é o primeiro que a tabela viu,
+    na base da data. Ponto único: todo caminho que grava provento da brapi
+    passa aqui (``ingest_ticker``, ``backfill_series`` e a ingestão de FII)."""
+    from datetime import timedelta
+
+    from core.proventos_b3 import JANELA_CORRECAO_DIAS, copias_de_evento_conhecido
+
+    tickers = sorted({str(r.get("ticker") or "").strip().upper() for r in rows} - {""})
+    if not tickers:
+        return rows
+    res = conn.execute(text(
+        "SELECT ticker, type, ex_date, payment_date, amount "
+        "FROM market.dividends WHERE ticker = ANY(:t)"), {"t": tickers})
+    gravados = [dict(zip(("ticker", "type", "ex_date", "payment_date", "amount"), r))
+                for r in res.fetchall()]
+    if not gravados:
+        return rows
+    ex_ate = (hoje or _date.today()) - timedelta(days=JANELA_CORRECAO_DIAS)
+    copia = copias_de_evento_conhecido(gravados, rows, ex_ate)
+    puladas = sum(copia)
+    if puladas:
+        logger.info("upsert dividends: %d cópia(s) de provento já gravado "
+                    "fora do lote (%s)", puladas, ", ".join(tickers[:5]))
+    return [r for r, c in zip(rows, copia) if not c]
+
+
 def _upsert(conn, table: str, rows: list[dict], page_size: int = 500) -> int:
     """
     UPSERT em LOTE via psycopg2.execute_values (centenas de linhas por statement,
@@ -326,6 +362,10 @@ def _upsert(conn, table: str, rows: list[dict], page_size: int = 500) -> int:
         if not rows:
             return 0
     rows = _dedup(table, rows)
+    if table == "dividends":
+        rows = _sem_copia_de_provento_conhecido(conn, rows)
+        if not rows:
+            return 0
     cols = list(rows[0].keys())
     db_cols = _db_cols(conn, table)
     if db_cols:
