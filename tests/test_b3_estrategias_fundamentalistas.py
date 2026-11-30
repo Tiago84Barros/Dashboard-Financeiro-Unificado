@@ -20,6 +20,11 @@ def _empresa(ticker: str, **campos) -> dict:
     return base
 
 
+def _versao(rotulo: str) -> tuple[int, ...]:
+    """``fundamentalistas-1.10.0`` -> (1, 10, 0): como texto, 1.10 < 1.9."""
+    return tuple(int(p) for p in rotulo.rsplit("-", 1)[1].split("."))
+
+
 def _hist(roics: dict[int, float]) -> pd.DataFrame:
     return pd.DataFrame({"Data": [pd.Timestamp(a, 12, 31) for a in roics],
                          "ROIC": list(roics.values())})
@@ -491,7 +496,7 @@ def test_regra_da_28_registrada():
     assert "(a)" in regra and "(b)" in regra and "(c)" in regra
     assert "MENOR N" in regra and "MAIOR DY médio" in regra
     assert fe.rotulo_dividendo_topn(5) == "dividendo_6_top5"
-    assert fe.VERSAO >= "fundamentalistas-1.8.0"
+    assert _versao(fe.VERSAO) >= (1, 8, 0)
 
 
 # ── §24: o dividendo de 6% em outra janela ──────────────────────────────────
@@ -542,7 +547,7 @@ def test_regra_da_secao_24_registrada():
 
 # ── §25: o dividendo de 6% sobre a rota de valor ────────────────────────────
 def test_regra_da_secao_25_registrada():
-    assert fe.VERSAO >= "fundamentalistas-1.5.0"
+    assert _versao(fe.VERSAO) >= (1, 5, 0)
     texto = fe.REGRA_DE_DECISAO_SOBREPOSICAO_ROTA
     assert "(a)" in texto and "(b)" in texto and "LÍQUIDA" in texto
 
@@ -681,7 +686,7 @@ def test_quem_fica_ignora_dividendo_e_so_tira_por_degradacao():
 
 def test_regra_da_26_fixa_aporte_e_proibe_venda_para_rebalancear():
     regra = fe.REGRA_DE_DECISAO_DIVIDENDO_SEGURADO
-    assert fe.VERSAO >= "fundamentalistas-1.6.0"
+    assert _versao(fe.VERSAO) >= (1, 6, 0)
     assert fe.APORTE_DIVIDENDO_SEGURADO == pytest.approx(0.10)
     assert "ninguém é vendido para voltar ao alvo" in regra
     assert "refeitos em abril" not in regra
@@ -715,7 +720,7 @@ def test_regra_da_27_fixa_dois_anos_e_o_teste_do_giro():
     regra = fe.REGRA_DE_DECISAO_SOLVENCIA_DOIS_ANOS
     assert "dois anos seguidos" in regra and "giro de venda" in regra
     assert fe.PERSISTENTES_DOIS_ANOS == (fe.FALHA_SOLVENCIA,)
-    assert fe.VERSAO >= "fundamentalistas-1.7.0"
+    assert _versao(fe.VERSAO) >= (1, 7, 0)
 
 
 def test_segurar_lideres_barra_reentrada_no_mesmo_ano():
@@ -797,7 +802,7 @@ def test_simular_aportes_sem_comprador_continua_o_da_26():
 
 def test_regra_da_30_registrada_antes_de_medir():
     regra = fe.REGRA_DE_DECISAO_APORTE_NA_QUEDA
-    assert fe.VERSAO >= "fundamentalistas-1.9.0"
+    assert _versao(fe.VERSAO) >= (1, 9, 0)
     for trecho in ("terço", "só os de retorno negativo",
                    "aportar em todas", "IC 95% acima de zero", "R2 e R3"):
         assert trecho in regra, trecho
@@ -813,3 +818,44 @@ def test_ler_diferenca_da_queda_segue_a_regra():
     assert ler({"media": -0.01, "ic95": [-0.03, 0.01]}) == fe.ATRAPALHA
     assert ler({"media": None}) is None
     assert ler({}) is None
+
+
+# ── 12. Rota segurada: a mesma venda do líder segurado (29/11/2026) ─────────
+def test_rota_segurada_fica_fora_dos_cinco_bracos():
+    assert _versao(fe.VERSAO) >= (1, 10, 0)
+    assert fe.ROTA_SEGURADA == "rota_valor_segurada"
+    assert fe.ROTA_SEGURADA not in fe.ESTRATEGIAS
+    assert len(fe.ESTRATEGIAS) == 5
+
+
+def test_rota_segurada_e_lider_segurado_vendem_pela_mesma_regra():
+    # As duas cadeias passam pelos mesmos `segurar_lideres` e `motivos_de_saida`:
+    # com as mesmas entradas e o mesmo retrato, a carteira sai igual.
+    df = pd.DataFrame([_empresa("A3"), _empresa("B3"),
+                       _empresa("QUEBRA3", Liquidez_Corrente=0.5,
+                                Endividamento_Total=5.0, P_FCO=-3.0)])
+    universo = ["A3", "B3", "QUEBRA3"]
+    pl = {"B3": _pl({2019: -1.0})}
+    entradas = {2018: ["A3", "B3", "QUEBRA3"], 2019: ["C3"]}
+
+    def manter(s, lista):
+        m = fe.motivos_de_saida(lista, universo, df, pl, s)
+        return sorted(t for t, v in m.items() if not v)
+
+    rota = fe.segurar_lideres([2018, 2019], entradas.__getitem__, manter)
+    lider = fe.segurar_lideres([2018, 2019], dict(entradas).__getitem__, manter)
+    assert rota == lider == {2018: ["A3", "B3", "QUEBRA3"], 2019: ["A3", "C3"]}
+
+
+def test_medicao_usa_a_mesma_venda_nas_duas_cadeias():
+    # Achado do pedido de 29/11: a venda tem de ser a mesma nas duas. O
+    # recorte monta as duas cadeias com a mesma função de manutenção.
+    import inspect
+
+    from scripts import medir_estrategias_fundamentalistas_b3 as me
+
+    fonte = inspect.getsource(me.montar_recorte)
+    assert fonte.count("manter_se_nao_degradou(") == 3  # a definição e as duas cadeias
+    assert "fe.segurar_lideres(cadeia, lideres_por_safra.__getitem__," in fonte
+    assert "fe.segurar_lideres(cadeia, rota_por_safra.__getitem__," in fonte
+    assert "fe.ROTA_SEGURADA" in fonte

@@ -169,30 +169,44 @@ def montar_recorte(cache_dir: Path | None) -> dict:
         return sorted(str(t).upper() for t, w in (cart.get("pesos") or {}).items()
                       if w and w > 0)
 
+    def manter_se_nao_degradou(saidas):
+        # A venda da regra 5, a mesma para a líder e para a rota segurada
+        # (regra 12): fica quem não tem motivo de saída; ``saidas`` guarda os
+        # que saíram, por safra.
+        def manter(s, lista):
+            p = por_ano[s]
+            ano_max = ano_base_do_score(s)
+            alvos = {str(t).upper() for t in lista}
+            pl = series_pl_ate({tk: v for tk, v in series_pl.items()
+                                if str(tk).upper() in alvos}, ano_max)
+            motivos = fe.motivos_de_saida(lista, p["universo"], p["df_pit"], pl, ano_max)
+            saidas[s] = {t: m for t, m in motivos.items() if m}
+            return sorted(t for t, m in motivos.items() if not m)
+        return manter
+
     saidas_lider: dict[int, dict] = {}
-
-    def manter_lider(s, lista):
-        p = por_ano[s]
-        ano_max = ano_base_do_score(s)
-        alvos = {str(t).upper() for t in lista}
-        pl = series_pl_ate({tk: v for tk, v in series_pl.items()
-                            if str(tk).upper() in alvos}, ano_max)
-        motivos = fe.motivos_de_saida(lista, p["universo"], p["df_pit"], pl, ano_max)
-        saidas_lider[s] = {t: m for t, m in motivos.items() if m}
-        return sorted(t for t, m in motivos.items() if not m)
-
     lideres_por_safra = {s: lideres_padrao(s) for s in cadeia}
     lider_segurado = fe.segurar_lideres(cadeia, lideres_por_safra.__getitem__,
-                                        manter_lider)
+                                        manter_se_nao_degradou(saidas_lider))
+
+    def rota_da_safra(p):
+        return fe.carteira_rota_valor(p["df_pit"], p["universo"],
+                                      selic=selic_da_safra(p["safra"]))
+
+    # Regra 12: a rota com a venda da líder; só a entrada muda.
+    saidas_rota: dict[int, dict] = {}
+    rota_por_safra = {s: rota_da_safra(por_ano[s]) for s in cadeia}
+    rota_segurada = fe.segurar_lideres(cadeia, rota_por_safra.__getitem__,
+                                       manter_se_nao_degradou(saidas_rota))
 
     escolhas = {
-        fe.ROTA_VALOR: lambda p: fe.carteira_rota_valor(
-            p["df_pit"], p["universo"], selic=selic_da_safra(p["safra"])),
+        fe.ROTA_VALOR: rota_da_safra,
         fe.FORMULA_MAGICA: lambda p: fe.carteira_formula_magica(
             p["df_pit"], p["universo"], setor_de=setor_de),
         fe.QUALIDADE_CONSTANTE: qualidade,
         fe.QUALIDADE_3_ANOS: lambda p: segurada.get(p["safra"], []),
         fe.LIDER_SEGURADO: lambda p: lider_segurado.get(p["safra"], []),
+        fe.ROTA_SEGURADA: lambda p: rota_segurada.get(p["safra"], []),
     }
     # Os braços da rota enxuta (PR de 22/11/2026): a rota de valor limitada
     # a N nomes, mesma régua.
@@ -233,6 +247,7 @@ def montar_recorte(cache_dir: Path | None) -> dict:
         "selic_da_safra": selic_da_safra,
         "lideres_por_safra": lideres_por_safra, "lider_segurado": lider_segurado,
         "saidas_lider": saidas_lider, "series_pl": series_pl,
+        "rota_segurada": rota_segurada, "saidas_rota": saidas_rota,
     }
 
 
@@ -609,6 +624,84 @@ def fonte_dos_precos_da_aba(precos_da_aba) -> dict:
         "precos": (f"mensal ajustado de {FONTE_DO_ARMAZEM}: os da aba, conferidos "
                    "ponto a ponto contra uma releitura do armazém"),
         "conferencia_dos_precos": exigir_precos_conferidos(conferencia),
+    }
+
+
+def divergencias_dos_precos(precos_da_aba, longo, *, limite: int = 10) -> dict:
+    """Onde a releitura de hoje difere da rodada: colunas e meses.
+
+    O preço mensal AJUSTADO muda para trás sempre que entra um provento ou um
+    evento de ações novo: a rodada congelada deixa de bater com o armazém de
+    hoje mesmo sem defeito nela. Este resumo diz quanto e onde, para a medição
+    sobre a rodada congelada (`fonte_dos_precos_da_rodada`) registrar a
+    diferença em vez de escondê-la.
+    """
+    import numpy as np
+
+    colunas = [str(c) for c in precos_da_aba.columns]
+    comum = precos_da_aba.index.intersection(longo.index)
+    a = precos_da_aba.loc[comum, colunas].astype(float)
+    b = longo.loc[comum, colunas].astype(float)
+    rel = ((b - a).abs() / a.abs().replace(0, np.nan)).where(a.notna() & b.notna())
+    dret = (b.pct_change(fill_method=None) - a.pct_change(fill_method=None)).abs()
+    mx = rel.max().fillna(0.0)
+    difere = mx[mx > TOLERANCIA_CONFERENCIA].sort_values(ascending=False)
+    maiores = []
+    for c in difere.index[:limite]:
+        meses = rel[c][rel[c] > TOLERANCIA_CONFERENCIA].index
+        maiores.append({
+            "ticker": c, "maior_diferenca_relativa": float(difere[c]),
+            "meses": int(len(meses)),
+            "de": str(meses.min().date()), "ate": str(meses.max().date()),
+            "maior_diferenca_de_retorno_mensal": (
+                float(np.nanmax(dret[c].to_numpy())) if dret[c].notna().any() else None),
+        })
+    return {
+        "colunas_que_diferem": int(len(difere)),
+        "colunas": len(colunas),
+        "maior_diferenca_de_retorno_mensal": (
+            float(np.nanmax(dret.to_numpy())) if dret.notna().to_numpy().any() else None),
+        "maiores": maiores,
+    }
+
+
+def fonte_dos_precos_da_rodada(precos_da_aba, rodada: str) -> dict:
+    """O bloco de preços quando a medição roda, de propósito, na rodada congelada.
+
+    Para comparar com uma medição anterior na MESMA rodada (o mesmo pickle),
+    os preços não podem ser os de hoje: o ajuste por proventos novos muda o
+    passado. A releitura continua exigida do armazém e sem ponto sem par; só
+    a diferença ponto a ponto deixa de parar a medição e vai, medida, ao
+    JSON (`divergencias_dos_precos`). O rótulo diz isso, em vez de
+    "conferidos".
+    """
+    longo, conferencia = precos_sem_corte(precos_da_aba)
+    problemas = []
+    if conferencia.get("fonte_precos") != FONTE_DO_ARMAZEM:
+        problemas.append(f"releitura de {conferencia.get('fonte_precos')}")
+    if not conferencia.get("pontos_comparados"):
+        problemas.append("nenhum ponto comparado")
+    if conferencia.get("pontos_que_a_aba_tem_e_o_longo_nao"):
+        problemas.append(f"{conferencia['pontos_que_a_aba_tem_e_o_longo_nao']} "
+                         "pontos da aba sem par no armazém")
+    if problemas:
+        raise RuntimeError(
+            f"a rodada {rodada} não se sustenta contra {FONTE_DO_ARMAZEM} "
+            f"({'; '.join(problemas)})")
+    dif = conferencia.get("maior_diferenca_relativa")
+    batem = dif is not None and dif <= TOLERANCIA_CONFERENCIA
+    if batem:
+        sufixo = ": confere ponto a ponto com o armazém de hoje"
+    else:
+        sufixo = (": o armazém de hoje difere dela pelo ajuste de proventos e eventos "
+                  "registrados depois (ver divergencias_dos_precos)")
+    return {
+        "precos": (f"mensal ajustado de {FONTE_DO_ARMAZEM} como estava na rodada "
+                   f"congelada {rodada}{sufixo}"),
+        "conferencia_dos_precos": conferencia,
+        "rodada_congelada": rodada,
+        "divergencias_dos_precos": (None if batem
+                                    else divergencias_dos_precos(precos_da_aba, longo)),
     }
 
 
