@@ -2776,7 +2776,12 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
                 "provento antigo pelos desdobramentos posteriores; a lista é a da resposta mais "
                 "nova e o valor, o da última resposta antes de 14/11 "
                 "(core.proventos_b3.eventos_na_base_da_data); o DY dos últimos 12 meses, que "
-                "divide pelo preço de hoje, soma o valor da resposta mais nova (amount_hoje)",
+                "divide pelo preço de hoje, soma o valor da resposta mais nova (amount_hoje); "
+                "o DY anual, que divide pelo fechamento do último pregão do ano, soma o valor "
+                "na base desse pregão: um desdobramento, grupamento ou bonificação no mesmo "
+                "ano, depois da data-ex, divide o provento (amount_ano, "
+                "core.proventos_b3.valor_da_soma_anual), só quando a própria brapi aplicou "
+                "esse fator ao provento; sem a confirmação, fica o valor da data",
                 "Cópias na base de hoje em market.dividends: 12.944 linhas movidas para "
                 "market.dividends_quarentena em 30/11/2026; o gravador barra as próximas "
                 "(core.proventos_b3.copias_de_evento_conhecido)",

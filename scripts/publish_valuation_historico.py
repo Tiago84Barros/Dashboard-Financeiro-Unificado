@@ -664,7 +664,7 @@ def _sucessoes(conn) -> dict:
 def coletar_b3(conn, precos_supabase=None, hoje=None, sucessoes=None,
                proventos=None, fotos_valor=None) -> tuple[dict, dict, str | None]:
     from core.dividend_types import soma_por_ano
-    from core.proventos_b3 import eventos_do_armazem
+    from core.proventos_b3 import eventos_do_armazem, valor_da_soma_anual
 
     fech = _ler(conn, """
         SELECT DISTINCT ON (ticker, EXTRACT(YEAR FROM trade_date))
@@ -696,7 +696,9 @@ def coletar_b3(conn, precos_supabase=None, hoje=None, sucessoes=None,
     # (ticker, ex_date, amount) em market.dividends deixava passar a
     # amortização, a cópia por lote de mil e as revisões que o upsert não apaga.
     eventos = eventos_do_armazem(conn) if proventos is None else proventos
-    prov = soma_por_ano(eventos, data="ex_date")
+    # Valor na base do último pregão do ano, o do fechamento que divide o DY
+    # (`core.proventos_b3.valor_da_soma_anual`, a mesma regra do reprocess).
+    prov = soma_por_ano(valor_da_soma_anual(eventos), data="ex_date")
     # Ticker renomeado: a fita troca de código, o universo não.
     sucessoes = _sucessoes(conn) if sucessoes is None else sucessoes
     universo = set(demos["ticker"].astype(str))

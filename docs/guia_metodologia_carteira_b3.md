@@ -2917,8 +2917,9 @@ a soma de proventos, não o preço nem o lucro:
 
 Os valores de 12/11 (foto de 29/10, provento e preço na mesma base da
 época) são os coerentes para o DY. A regravação de 28/11 é a defeituosa, e
-não a §29. Fica em aberto, sem conferência, se o DY de 2013 do SBSP3 (8,86%
-no valor antigo) não está inflado pelo desdobramento do mesmo ano. Os
+não a §29. O DY de 2013 do SBSP3 (8,86% no valor antigo) estava inflado
+pelo desdobramento de 3 para 1 do mesmo ano: com a correção da base do fim
+do ano, abaixo, ficou em 2,95%. Os
 saltos de ROE, ROA e ROIC do GPAR3 em 2022 são de um ganho não recorrente
 real, e o valor antigo (0) é que estava errado.
 
@@ -2956,6 +2957,55 @@ velha e inflaria o DY. Por isso a leitura leva as duas bases lado a lado:
 - `amount_hoje` é o valor da foto mais nova e serve à soma dos 12 meses
   (`data_pipeline.market.ingest._renda_12_meses`);
 - linha que vem do banco, sem foto, tem um valor só, e ele vale nas duas.
+
+**DY anual na base do fim do ano (segundo achado do Codex no PR #820).** O DY
+anual divide pelo fechamento do último pregão do ano. Um desdobramento,
+grupamento ou bonificação no mesmo ano, depois da data-ex, deixava o provento
+na base da data e o fechamento na base nova: o DY saía multiplicado pelo
+fator. Antes de corrigir, a medição no armazém achou 342 de 9.276 somas por
+papel e ano que mudam mais de 1%, 233 delas em 2010–2025.
+
+- A leitura leva uma terceira coluna, `amount_ano`
+  (`core.proventos_b3.na_base_do_fim_do_ano`): o valor da base da data
+  dividido pelo produto dos fatores de `stockDividends` da foto mais nova com
+  data com entre a data-ex (inclusive) e o último pregão do ano (exclusive).
+- Só o provento com par na referência muda. O sem par já vem da brapi na
+  base de hoje, dividido por todos os eventos posteriores; dividir de novo
+  contaria o mesmo evento duas vezes. Linha do banco e ano completado pelo
+  banco ficam com `amount`.
+- Os dois caminhos do valuation anual usam a mesma função,
+  `core.proventos_b3.valor_da_soma_anual`: o reprocessamento
+  (`data_pipeline.market.ingest._eventos_de_renda`) e
+  `scripts/publish_valuation_historico.coletar_b3`. O teste
+  `test_desdobramento_no_mesmo_ano_da_o_mesmo_dy_nos_dois_caminhos` confere
+  que dão o mesmo DY.
+- Ficam como estão, por decisão: o DY mensal de FII (`coletar_fii`), em que
+  desdobramento no mesmo mês é raro; a seção Dividendos por ação e
+  `load_dividendos_anuais`, que mostram o valor declarado na data; e
+  `comparar_estrategias_b3`, congelado na régua 1.3.2.
+- Limites: o fator vem de `stockDividends` da brapi, que é imperfeito (só
+  64,7% dos fatores desfazem o próprio ajuste da brapi); o último pregão é
+  30/12 recuado ao dia útil, sem calendário de feriados; provento antigo sem
+  par continua na base de hoje.
+- Trava (`core.proventos_b3.TOLERANCIA_FIM_DO_ANO`). A primeira versão
+  aplicava todo fator da lista e errou feio onde a lista da brapi traz um
+  fator que ela mesma não aplicou ao provento: TUPY3 2010 foi de 4,46% para
+  4.458%, ITUB4 2011 de 3,19% para 228%. Agora o fator do ano só vale se
+  `amount / amount_hoje` (o ajuste que a brapi fez no próprio provento) bate,
+  a 2%, o produto do fator do ano pelo dos anos seguintes. Sem confirmação,
+  o provento fica na base da data, como antes da correção.
+- Resultado no armazém (30/11): 997 proventos foram para a base do fim do
+  ano e 248 ficaram sem confirmação. No `valuation_historico.json.gz`, 135 de
+  3.306 DYs anuais mudaram mais de 1% (128 descem, 7 sobem). Conferidos
+  contra o salto do fechamento do COTAHIST na data com, 132 batem o fator a
+  25%; os outros 3 são NTCO3 2019 e SAUD3 2022, sem pregão no dia, e RANI3
+  2012, fator 20 contra salto de 29 (o DY foi de 48% para 7,8%). Exemplos:
+  SBSP3 2013 de 8,86% para 2,95% (desdobramento de 3 para 1 em abril),
+  CEBR6 2021 de 676% para 135%, TAEE11 2012 de 27,4% para 10,5%, MGLU3 2015
+  de 1,06% para 8,5% (grupamento de 8 para 1, confirmado pelo preço).
+- O que continua errado: o provento sem confirmação fica como antes. BEES3
+  2012 (37%, fator 1.000 na lista e salto de 11 no preço) e EALT3 2018 (21%)
+  seguem inflados, porque nem a lista nem o ajuste da brapi batem o preço.
 
 **Cópias em `market.dividends`: quarentena e trava (30/11).** A tabela é única
 por (ticker, data do evento, tipo, valor). Quando a brapi devolveu o provento

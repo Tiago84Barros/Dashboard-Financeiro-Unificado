@@ -143,7 +143,7 @@ def eventos_das_fotos(fotos):
              .reset_index(drop=True))
 
 
-def na_base_da_data(eventos, referencia):
+def na_base_da_data(eventos, referencia, acoes=None):
     """``eventos`` com o valor por ação na base da data, quando há referência.
 
     ``eventos`` e ``referencia`` saem de :func:`eventos_das_fotos`: o primeiro
@@ -169,8 +169,20 @@ def na_base_da_data(eventos, referencia):
     ele na base velha, inflando o DY (achado do Codex no PR #820). A soma por
     ano divide pelo fechamento da época e usa ``amount``.
 
+    Com ``acoes`` (``{ticker: [(data com, fator)]}``, de
+    :func:`core.b3_comparacao_estrategias.eventos_de_acoes`), sai também
+    ``amount_ano``, o valor na base do fim do ano (:func:`na_base_do_fim_do_ano`),
+    que é o que a soma por ano divide pelo fechamento do último pregão. Só o
+    provento com par muda: o sem par já vem na base de hoje, dividido pela
+    brapi por todos os eventos depois dele, e voltar a dividir contaria o
+    mesmo evento duas vezes.
+
     ``attrs``: ``valor_da_referencia`` (proventos com par),
-    ``sem_referencia`` (sem par) e ``valor_mudou`` (com par e valor diferente).
+    ``sem_referencia`` (sem par), ``valor_mudou`` (com par e valor diferente)
+    e, com ``acoes``, ``valor_no_fim_do_ano`` (com par e evento de ações
+    depois da data-ex no mesmo ano) e ``fim_do_ano_sem_confirmacao`` (evento
+    no ano que a própria brapi não aplicou ao provento; ver a trava em
+    :func:`na_base_do_fim_do_ano`).
     """
     import pandas as pd
 
@@ -178,6 +190,9 @@ def na_base_da_data(eventos, referencia):
         return eventos
     if referencia is None or referencia.empty:
         out = eventos.assign(amount_hoje=eventos["amount"])
+        if acoes is not None:
+            out = out.assign(amount_ano=out["amount"])
+            out.attrs.update(valor_no_fim_do_ano=0, fim_do_ano_sem_confirmacao=0)
         out.attrs.update(valor_da_referencia=0, sem_referencia=int(len(out)), valor_mudou=0)
         return out
 
@@ -200,16 +215,106 @@ def na_base_da_data(eventos, referencia):
     mudou = com_par & (par.sub(out["amount"]).abs() > 1e-9)
     out = out.assign(amount_hoje=out["amount"],
                      amount=par.where(com_par, out["amount"]).round(6))
+    if acoes is not None:
+        ano = na_base_do_fim_do_ano(out[com_par], acoes)
+        sem_conf = int(ano.attrs.get("sem_confirmacao", 0))
+        out = out.assign(amount_ano=ano.reindex(out.index).where(com_par, out["amount"]))
+        out.attrs["valor_no_fim_do_ano"] = int(
+            (com_par & out["amount_ano"].sub(out["amount"]).abs().gt(1e-9)).sum())
+        out.attrs["fim_do_ano_sem_confirmacao"] = sem_conf
     out.attrs.update(valor_da_referencia=int(com_par.sum()),
                      sem_referencia=int((~com_par).sum()),
                      valor_mudou=int(mudou.sum()))
     return out
 
 
+def ultimo_pregao_do_ano(ano: int) -> date:
+    """30/12 recuado ao dia útil: o último pregão da B3 no ano (a bolsa não
+    abre em 31/12). Feriado no meio da semana fica fora da conta."""
+    from datetime import timedelta
+
+    d = date(int(ano), 12, 30)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+TOLERANCIA_FIM_DO_ANO = 0.02
+
+
+def na_base_do_fim_do_ano(eventos, acoes):
+    """Série com o valor por ação de ``eventos`` na base do último pregão do
+    ano da data-ex.
+
+    A soma por ano divide pelo fechamento bruto do último pregão do ano. Um
+    desdobramento, grupamento ou bonificação depois da data-ex e antes desse
+    pregão deixa o provento na base velha e o fechamento na nova: o DY do ano
+    sai multiplicado pelo fator (achado do Codex no PR #820). O valor aqui é
+    ``amount / Π fator`` dos eventos de ``acoes[ticker]`` (data com, fator =
+    ações novas por antiga) com data com entre a data-ex (inclusive: quem tem
+    a ação nesse dia recebe o provento e as ações novas) e o último pregão
+    (exclusive: com data com nele, a ação só fica ex no ano seguinte).
+    Evento de outro ano não conta: o do ano seguinte já está fora do
+    fechamento, e o de antes já estava no valor declarado. Sem data-ex, o
+    valor fica como está.
+
+    Trava: com a coluna ``amount_hoje`` (o valor da foto mais nova, que a
+    brapi já dividiu pelos eventos depois do provento), o fator do ano só vale
+    se a própria brapi o confirma: ``amount / amount_hoje`` tem de bater, a
+    ``TOLERANCIA_FIM_DO_ANO``, o produto do fator do ano pelo dos eventos dos
+    anos seguintes. A lista de eventos da brapi traz fatores que ela mesma não
+    aplicou ao provento (grupamento de 1.000 para 1 em TUPY3 em 2010, fator
+    0,01 em ITUB4 em 2011): sem a trava, o DY desses anos ia de 3% a 4% para
+    milhares por cento. O provento sem confirmação fica com ``amount``, como
+    antes da correção. A contagem sai em ``attrs["sem_confirmacao"]``.
+    """
+    import pandas as pd
+
+    ex = pd.to_datetime(eventos["ex_date"], errors="coerce")
+    hoje = eventos["amount_hoje"] if "amount_hoje" in eventos else None
+    fatores, sem_confirmacao = [], 0
+    for i, (tk, d, valor) in enumerate(zip(eventos["ticker"], ex, eventos["amount"])):
+        f_ano, f_depois = 1.0, 1.0
+        if pd.notna(d):
+            d = d.date()
+            fim = ultimo_pregao_do_ano(d.year)
+            for de, fe in acoes.get(str(tk).strip().upper(), ()):
+                if d <= de < fim:
+                    f_ano *= float(fe)
+                elif de >= fim:
+                    f_depois *= float(fe)
+        if f_ano != 1.0 and hoje is not None:
+            h = hoje.iloc[i]
+            f_brapi = float(valor) / float(h) if pd.notna(h) and h else float("nan")
+            if not abs(f_brapi / (f_ano * f_depois) - 1) < TOLERANCIA_FIM_DO_ANO:
+                f_ano, sem_confirmacao = 1.0, sem_confirmacao + 1
+        fatores.append(f_ano)
+    out = (pd.to_numeric(eventos["amount"])
+           / pd.Series(fatores, index=eventos.index, dtype=float)).round(6)
+    out.attrs["sem_confirmacao"] = sem_confirmacao
+    return out
+
+
+def valor_da_soma_anual(eventos):
+    """``eventos`` com ``amount`` na base do fim do ano (``amount_ano``), para
+    a soma por ano que divide pelo fechamento do último pregão. É a regra
+    única dos dois caminhos do valuation anual: o reprocess
+    (``data_pipeline.market.ingest._eventos_de_renda``) e
+    ``scripts/publish_valuation_historico.coletar_b3``. Sem a coluna, os
+    eventos voltam como estão."""
+    if eventos is None or "amount_ano" not in eventos:
+        return eventos
+    return eventos.assign(amount=eventos["amount_ano"].fillna(eventos["amount"]))
+
+
 def eventos_na_base_da_data(fotos, referencias):
     """:func:`eventos_das_fotos` das fotos mais novas, pelo valor da referência
-    (:func:`na_base_da_data`). É a regra única do publicador e do valuation."""
-    return na_base_da_data(eventos_das_fotos(fotos), eventos_das_fotos(referencias))
+    (:func:`na_base_da_data`). É a regra única do publicador e do valuation.
+    Os eventos de ações saem das fotos mais novas e dão ``amount_ano``."""
+    from core.b3_comparacao_estrategias import eventos_de_acoes
+
+    acoes = {str(f[0]).strip().upper(): eventos_de_acoes(f[3]) for f in fotos}
+    return na_base_da_data(eventos_das_fotos(fotos), eventos_das_fotos(referencias), acoes)
 
 
 def ler_fotos(conn):
@@ -310,6 +415,11 @@ def eventos_do_armazem(conn):
     ``amount_hoje`` é o valor na base de hoje, para a conta dos últimos 12
     meses, que divide pelo preço de hoje. Na foto, é o valor da foto mais
     nova; no que vem do banco, é o próprio ``amount``, como antes da correção.
+    ``amount_ano`` é o valor na base do último pregão do ano da data-ex, para
+    a soma por ano (:func:`valor_da_soma_anual`): o provento da foto com
+    referência é dividido pelo desdobramento do mesmo ano que veio depois
+    dele (:func:`na_base_do_fim_do_ano`), quando a própria brapi confirma o
+    fator; o resto fica com ``amount``.
     """
     import pandas as pd
     from sqlalchemy import text
@@ -327,16 +437,19 @@ def eventos_do_armazem(conn):
     partes = [da_foto, preenche, banco[~coberto] if len(banco) else banco]
     partes = [p for p in partes if not p.empty]
     if not partes:
-        out = pd.DataFrame(columns=[*(c for c in COLUNAS if c != "foto_em"), "amount_hoje"])
+        out = pd.DataFrame(columns=[*(c for c in COLUNAS if c != "foto_em"),
+                                    "amount_hoje", "amount_ano"])
     else:
         out = (pd.concat(partes, ignore_index=True)
                  .sort_values(["ticker", "event_date", "type"]).reset_index(drop=True))
-        hoje = out["amount_hoje"] if "amount_hoje" in out else pd.Series(index=out.index, dtype=float)
-        out["amount_hoje"] = hoje.fillna(out["amount"])
+        for col in ("amount_hoje", "amount_ano"):
+            v = out[col] if col in out else pd.Series(index=out.index, dtype=float)
+            out[col] = v.fillna(out["amount"])
     ex = pd.to_datetime(preenche["ex_date"], errors="coerce").fillna(
         pd.to_datetime(preenche["event_date"], errors="coerce"))
     out.attrs["anos_do_banco"] = int(len(set(zip(preenche["ticker"], ex.dt.year))))
-    for k in ("valor_da_referencia", "sem_referencia", "valor_mudou"):
+    for k in ("valor_da_referencia", "sem_referencia", "valor_mudou", "valor_no_fim_do_ano",
+              "fim_do_ano_sem_confirmacao"):
         out.attrs[k] = int(na_data.attrs.get(k, 0))
     return out
 

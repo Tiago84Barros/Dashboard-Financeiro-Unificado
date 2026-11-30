@@ -267,12 +267,14 @@ def _reprocess(monkeypatch, eventos=None):
     return prog, anual
 
 
-def _gemeo():
+def _gemeo(prov=None):
     from scripts import publish_valuation_historico as pub
     fech = pd.DataFrame([{"ticker": "XPTO3", "ano": y, "close": v[3]} for y, v in ANOS.items()])
     demos = pd.DataFrame([{"ticker": "XPTO3", "ano": y, "lucro": v[0], "lpa": v[1],
                            "patrimonio": v[2]} for y, v in ANOS.items()])
-    prov = pd.DataFrame([{"ticker": "XPTO3", "ano": y, "total": v[5]} for y, v in ANOS.items()])
+    if prov is None:
+        prov = pd.DataFrame([{"ticker": "XPTO3", "ano": y, "total": v[5]}
+                             for y, v in ANOS.items()])
     ajust = pd.DataFrame([{"ticker": "XPTO3", "ano": y, "close_ajustado": v[4]}
                           for y, v in ANOS.items()])
     saida, excl = pub.historico_b3(fech, demos, prov, acoes_por_titulo={"XPTO3": 1.0},
@@ -302,6 +304,39 @@ def test_reprocess_e_valuation_publicado_dao_o_mesmo_numero(monkeypatch):
     for y in ANOS:
         assert 100.0 * anual[y]["DY"]["metric_value"] == pytest.approx(
             gemeo["dividend_yield"][y], rel=1e-3)
+
+
+def test_desdobramento_no_mesmo_ano_da_o_mesmo_dy_nos_dois_caminhos(monkeypatch):
+    # 2022: provento com data-ex em junho e desdobramento 2 para 1 em agosto.
+    # O fechamento de 30/12 já é o do papel novo; o provento vale metade na
+    # base dele (``amount_ano``). Os dois caminhos lêem a mesma regra
+    # (``core.proventos_b3.valor_da_soma_anual``) e dão o mesmo DY.
+    import core.proventos_b3 as pb
+    from core.dividend_types import soma_por_ano
+
+    quadro = pd.DataFrame([
+        {"ticker": "XPTO3", "event_date": pd.Timestamp(y, 6, 30),
+         "ex_date": pd.Timestamp(y, 6, 15), "amount": v[5],
+         "amount_hoje": v[5] / 2 if y == 2022 else v[5],
+         "amount_ano": v[5] / 2 if y == 2022 else v[5]}
+        for y, v in ANOS.items()])
+    monkeypatch.setattr(pb, "eventos_do_armazem", lambda conn: quadro)
+
+    class _Sim:
+        def execute(self, sql, params=None):
+            return _Res([(True,)])
+
+    eventos, _fonte = ig._eventos_de_renda(_Sim())
+    prog, anual = _reprocess(monkeypatch, eventos["XPTO3"])
+    prov = soma_por_ano(pb.valor_da_soma_anual(quadro), data="ex_date")
+    gemeo, _excl = _gemeo(prov[["ticker", "ano", "total"]])
+
+    assert prog["erros"] == 0
+    for y in ANOS:
+        assert 100.0 * anual[y]["DY"]["metric_value"] == pytest.approx(
+            gemeo["dividend_yield"][y], rel=1e-3)
+    # 0,5 sobre o fechamento de 20, não 1,0 sobre 20
+    assert 100.0 * anual[2022]["DY"]["metric_value"] == pytest.approx(2.5, rel=1e-3)
 
 
 def test_reprocess_sem_fita_marca_o_preco_ajustado(monkeypatch):

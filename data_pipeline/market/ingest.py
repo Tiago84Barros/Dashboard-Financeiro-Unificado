@@ -1065,12 +1065,15 @@ FONTE_PROVENTOS_BANCO = "market.dividends deduplicado (sem market.brapi_raw_payl
 def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
     """Proventos de renda por ticker, ``[(event_date, ex_date, amount, amount_hoje), ...]``.
 
-    ``amount`` está na base da data e serve à soma por ano, que divide pelo
-    fechamento da época. ``amount_hoje`` está na base de hoje e serve à soma
-    dos últimos 12 meses, que divide pelo preço de hoje: um desdobramento
-    dentro da janela deixaria o provento anterior a ele na base velha e
-    inflaria o DY (achado do Codex no PR #820). Sem a foto, os dois são o
-    mesmo valor do banco.
+    ``amount`` está na base do último pregão do ano da data-ex
+    (``core.proventos_b3.valor_da_soma_anual``) e serve à soma por ano, que
+    divide pelo fechamento desse pregão: um desdobramento no mesmo ano, depois
+    da data-ex, deixaria o provento na base velha e o fechamento na nova.
+    ``amount_hoje`` está na base de hoje e serve à soma dos últimos 12 meses,
+    que divide pelo preço de hoje: um desdobramento dentro da janela deixaria
+    o provento anterior a ele na base velha e inflaria o DY. Os dois são
+    achados do Codex no PR #820. Sem a foto, os dois são o mesmo valor do
+    banco.
 
     ``market.dividends`` cru não serve: o upsert não apaga, e cada revisão da
     brapi deixa a linha velha ao lado da nova. A SBSP3 tem dois JCP de 1,276 em
@@ -1081,12 +1084,12 @@ def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
     import pandas as pd
 
     from core.dividend_types import renda_por_evento, sql_proventos_de_renda
-    from core.proventos_b3 import eventos_do_armazem
+    from core.proventos_b3 import eventos_do_armazem, valor_da_soma_anual
 
     tem_fotos = conn.execute(text(
         "SELECT to_regclass('market.brapi_raw_payloads') IS NOT NULL")).scalar()
     if tem_fotos:
-        ev, fonte = eventos_do_armazem(conn), FONTE_PROVENTOS_FOTO
+        ev, fonte = valor_da_soma_anual(eventos_do_armazem(conn)), FONTE_PROVENTOS_FOTO
     else:
         logger.warning("reprocess: market.brapi_raw_payloads ausente; proventos "
                        "pela regra de leitura de market.dividends")
