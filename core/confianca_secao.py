@@ -779,6 +779,38 @@ def _frescor_fii(conn) -> Componente:
         + (" - ingestao parada" if dias > 30 else ""))
 
 
+# A Carteira-modelo "Diversificada por liquidez" le a MESMA vitrine que a
+# selecao integrada (`market.fii_selection_inputs`), mas ordena pela liquidez
+# media de 12 meses (`liquidez_media_12m` no payload). Vitrine publicada antes
+# dessa chave faz a fila cair na mediana de 6 meses, com aviso na tela. A nota
+# mede quantos fundos da vitrine ja trazem a medida -- sem ela, o Grau de
+# Confianca diria que mede a vitrine sem dizer que o modo novo le um campo
+# que ainda pode nao estar la.
+_SQL_LIQUIDEZ_12M_VITRINE_FII = """
+    SELECT count(*) FILTER (
+               WHERE jsonb_typeof(payload_json::jsonb -> 'liquidez_media_12m') = 'number'),
+           count(*)
+    FROM market.fii_selection_inputs
+    WHERE quality_status IN ('published', 'accepted')"""
+
+
+def _nota_liquidez_12m_fii(conn) -> str:
+    from sqlalchemy import text
+
+    from core.universo_decisao import _tem_vitrine_fii
+    if not _tem_vitrine_fii(conn):
+        return ("Modo Diversificada por liquidez: vitrine indisponivel neste "
+                "ambiente; liquidez de 12 meses nao medida.")
+    com, total = conn.execute(text(_SQL_LIQUIDEZ_12M_VITRINE_FII)).one()
+    com, total = int(com or 0), int(total or 0)
+    if not com:
+        return (f"Modo Diversificada por liquidez: nenhum dos {total} fundos da "
+                "vitrine traz a liquidez de 12 meses; a fila usa a mediana de "
+                "6 meses ate a proxima publicacao.")
+    return (f"Modo Diversificada por liquidez: {com} de {total} fundos da vitrine "
+            "com liquidez media de 12 meses (fita da B3).")
+
+
 def confianca_fii(engine=None) -> ConfiancaSecao:
     from core.database import get_engine
     comps: list[Componente] = []
@@ -799,6 +831,12 @@ def confianca_fii(engine=None) -> ConfiancaSecao:
             # comparado ao preco da EPOCA -- ver core/fii_integridade.py.
             if u and u.investivel:
                 comps.append(_integridade_fii(conn, u))
+            try:
+                notas.append(_nota_liquidez_12m_fii(conn))
+            except Exception as exc:  # noqa: BLE001
+                conn.rollback()
+                notas.append("Modo Diversificada por liquidez: liquidez de 12 "
+                             f"meses nao medida ({type(exc).__name__}).")
     except Exception as exc:  # noqa: BLE001
         logger.warning("confianca FII: %s", exc)
         notas.append(f"medicao parcial: {type(exc).__name__}")

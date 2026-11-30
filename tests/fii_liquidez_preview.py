@@ -1,0 +1,89 @@
+"""Cenários sintéticos da Carteira-modelo "Diversificada por liquidez".
+
+Nenhum dado real: fundos, administradores, inquilinos e posições são
+inventados. Serve ao AppTest e à inspeção visual local
+(``streamlit run tests/fii_liquidez_preview.py``).
+"""
+import time
+from contextlib import ExitStack
+from unittest.mock import patch
+
+import pandas as pd
+import streamlit as st
+
+TIPOS = ("tijolo", "papel", "fof", "hibrido")
+
+
+def linha_sintetica(i: int, **extra) -> dict:
+    linha = {
+        "ticker": f"SINT{i:02d}11", "name": f"Fundo Sintético {i}",
+        "tipo": TIPOS[i % 4], "sector": f"Segmento {i % 8}",
+        "manager": f"Administradora {i % 6}", "history_months": 60,
+        "liquidez_diaria": 2e6 + i * 1e3,
+        "liquidez_media_12m": 9e6 - i * 1e5,
+    }
+    if linha["tipo"] == "tijolo":
+        linha["tenants"] = {"Inquilino Sintético": .5, f"Outro {i}": .5}
+    linha.update(extra)
+    return linha
+
+
+def linhas_do_cenario(cenario: str) -> pd.DataFrame:
+    if cenario == "falha":
+        vazio = pd.DataFrame()
+        vazio.attrs["load_error"] = "database_unavailable"
+        return vazio
+    if cenario == "inviavel":
+        linhas = [linha_sintetica(i) for i in range(6)]
+    elif cenario == "sem_dados":
+        # Vitrine antiga (sem a medida de 12 meses) e sem administrador.
+        linhas = [{k: v for k, v in linha_sintetica(i, manager=None).items()
+                   if k != "liquidez_media_12m"} for i in range(40)]
+    else:
+        linhas = [linha_sintetica(i) for i in range(40)]
+        # Critérios operacionais: um ilíquido e um com pouco histórico.
+        linhas.append(linha_sintetica(90, liquidez_media_12m=2e5))
+        linhas.append(linha_sintetica(91, history_months=6))
+    tabela = pd.DataFrame(linhas)
+    tabela.attrs["snapshot_as_of"] = "2026-11-28"
+    return tabela
+
+
+def carteira_sintetica(fonte: str = "real") -> dict:
+    if fonte == "error":
+        return {"data_source": "error", "posicoes": []}
+    return {"data_source": fonte, "posicoes": [
+        {"ticker": "SINT0011", "classe": "FII", "valor_mercado": 4000.0},
+        {"ticker": "SINT0111", "classe": "FII", "valor_mercado": 500.0},
+        {"ticker": "FORA9911", "classe": "FII", "valor_mercado": 800.0},
+        {"ticker": "ACAO3", "classe": "Ações BR", "valor_mercado": 9000.0},
+    ]}
+
+
+def render_liquidez_preview(cenario: str = "normal", fonte_carteira: str = "real"):
+    import views.fiis as view
+
+    st.session_state["_app4_user"] = {
+        "id": "11111111-1111-1111-1111-111111111111",
+        "expires_at": time.time() + 600,
+    }
+    with ExitStack() as stack:
+        def mocked(target, **kwargs):
+            return stack.enter_context(patch(target, **kwargs))
+
+        mocked("views.fiis._mr.load_fii_methodology_inputs",
+               return_value=linhas_do_cenario(cenario))
+        mocked("core.investimentos.get_carteira",
+               return_value=carteira_sintetica(fonte_carteira))
+        mocked("core.fii_portfolio_model.load_active_fii_portfolio_model",
+               return_value={})
+        mocked("views.fiis._render_portfolio_version_history", return_value=None)
+        st.markdown(view._CSS, unsafe_allow_html=True)
+        st.title("Carteira-modelo · Seleção de FIIs")
+        st.caption("VALIDAÇÃO LOCAL — fundos e posições sintéticos.")
+        view._tab_carteira(pd.DataFrame())
+
+
+if __name__ == "__main__":
+    st.set_page_config(layout="wide", page_title="FIIs · liquidez sintética")
+    render_liquidez_preview(st.query_params.get("cenario", "normal"))

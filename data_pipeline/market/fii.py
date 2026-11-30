@@ -126,8 +126,16 @@ def liquidez_diaria_b3(
     n_months: int = 6,
     min_observed_months: int = 3,
     referencia=None,
+    estatistica: str = "mediana",
 ) -> dict:
     """Estima ADTV com o volume financeiro oficial diário da B3.
+
+    ``estatistica`` escolhe como resumir as somas mensais: ``"mediana"`` (o
+    padrão, usado pelo piso de liquidez da seleção integrada) ou ``"media"``
+    (a liquidez média de 12 meses da carteira diversificada por liquidez,
+    ``core.fii_metodo_liquidez``). É a mesma janela, a mesma âncora e o mesmo
+    tratamento de mês sem negócio -- só o resumo muda, para as duas medidas não
+    virarem duas cópias da regra da janela.
 
     Soma o giro por mês, inclui como zero meses sem negócio e usa a mediana dos
     últimos seis meses encerrados. O mês mais recente da janela é sempre
@@ -163,6 +171,12 @@ def liquidez_diaria_b3(
     """
     import pandas as pd
 
+    if estatistica not in ("mediana", "media"):
+        raise ValueError(f"estatistica desconhecida: {estatistica!r}")
+
+    def _resumo(serie) -> float:
+        return float(serie.median() if estatistica == "mediana" else serie.mean())
+
     rows = []
     for item in history or []:
         try:
@@ -193,7 +207,7 @@ def liquidez_diaria_b3(
                     "observed_months": observed, "lastro_months": observed}
         monthly = window.groupby("month")["financial_volume"].sum()
         months = pd.period_range(first_month, cutoff_month, freq="M")
-        typical = float(monthly.reindex(months, fill_value=0.0).median()) / _PREGOES_MES
+        typical = _resumo(monthly.reindex(months, fill_value=0.0)) / _PREGOES_MES
         available = window["date"].max()
         return {
             "value": typical,
@@ -214,7 +228,7 @@ def liquidez_diaria_b3(
         return {"value": None, "available_at": None,
                 "observed_months": observed, "lastro_months": lastro}
     monthly = window.groupby("month")["financial_volume"].sum()
-    typical = float(monthly.reindex(meses, fill_value=0.0).median()) / _PREGOES_MES
+    typical = _resumo(monthly.reindex(meses, fill_value=0.0)) / _PREGOES_MES
     # Sem negócio na janela não há data de pregão para carimbar, e herdar a do
     # cadastro faria a linhagem do zero apontar para a fonte que ele desmente.
     # A data que sustenta o zero é até quando a fita foi observada.

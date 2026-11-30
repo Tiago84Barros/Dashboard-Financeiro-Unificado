@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "29/11/2026",
+  "data_mapa": "30/11/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -2612,9 +2612,59 @@
         {
           "nome": "Carteira-modelo",
           "resumo": "Monta automaticamente uma carteira de FIIs",
-          "explicacao": "Você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
+          "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão) ou Diversificada por liquidez. Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
           "so_admin": false,
           "filhos": [
+            {
+              "nome": "Método de criação",
+              "resumo": "Seleção integrada ou Diversificada por liquidez",
+              "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez troca a aba por uma regra simples, descrita no item seguinte.",
+              "so_admin": false
+            },
+            {
+              "nome": "Diversificada por liquidez",
+              "resumo": "Os fundos mais negociados, com o mesmo peso",
+              "explicacao": "Regra simples, sem previsão. O app ordena os fundos pela liquidez média de 12 meses, a maior primeiro, e desempata pelo código. Depois dá o mesmo peso aos 20 primeiros (quantidade ajustável). Só entram fundos com a liquidez e o histórico mínimos. O fundo que passaria do teto por fundo, administrador, tipo, segmento, inquilino ou devedor é pulado, e o próximo da fila entra. A tela diz que a regra não prevê juros, não tem portão de mercado, não busca renda alta e não promete bater o IFIX. A lista é revista uma vez por ano.",
+              "so_admin": false,
+              "filhos": [
+                {
+                  "nome": "Critérios e tetos",
+                  "resumo": "Quantidade, liquidez, histórico e limites",
+                  "explicacao": "Quantidade-alvo de fundos (20), liquidez mínima por dia (R$ 1 milhão), histórico mínimo (24 meses) e os tetos em porcentagem da carteira. Os valores iniciais são os mesmos da seleção integrada. O teto por fundo começa em 10%.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Montar carteira por liquidez",
+                  "resumo": "Botão que aplica a regra",
+                  "explicacao": "Nada é calculado antes do clique. Se você mudar um ajuste depois, a carteira mostrada continua a anterior e a tela avisa.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Resultado",
+                  "resumo": "Carteira completa, incompleta ou inviável",
+                  "explicacao": "Faixa verde quando a carteira fecha com todos os fundos. Faixa amarela quando ela só fecha com menos fundos que o alvo, com o motivo. Faixa vermelha quando ela não fecha sem passar de algum teto: nesse caso, nenhum peso é gerado e a tela diz que o teto não foi afrouxado. Abaixo vêm a tabela da carteira, com a posição de cada fundo na fila, e a data da próxima revisão. Se a vitrine ainda não traz a liquidez de 12 meses, a fila usa a de 6 meses e a tela avisa.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Controles de concentração",
+                  "resumo": "Quais tetos foram aplicados e quais ficaram sem dados",
+                  "explicacao": "Tabela com cada teto, a situação (ativo, sem dados ou não se aplica) e a cobertura. Teto sem dado suficiente não é aplicado e aparece como sem dados. A gestora aparece sempre como sem dados: o app só tem o administrador do fundo. Seções que abrem ao clicar listam os fundos pulados por teto e os que ficaram fora dos critérios, com o motivo.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Sugestão de aporte",
+                  "resumo": "Como repartir um aporte, só com compras",
+                  "explicacao": "Você digita o valor do aporte. O app lê os seus FIIs na Carteira e reparte o valor entre os fundos da lista que estão abaixo do peso-alvo, sem passar do alvo. Nunca sugere venda: fundos que você tem e que estão fora da lista ficam como estão. Se a sua carteira não puder ser lida, não há sugestão.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Salvar a carteira por liquidez",
+                  "resumo": "Mesma publicação da seleção integrada",
+                  "explicacao": "Usa o mesmo botão Salvar carteira-modelo. Antes, a tela lista os motivos de cautela: a regra não foi validada contra o IFIX, porque as safras disponíveis não bastam para o teste, e tetos sem dados não foram aplicados. O botão só libera depois de você marcar que entendeu. Carteira inviável não pode ser salva.",
+                  "so_admin": false
+                }
+              ]
+            },
             {
               "nome": "Preferências da seleção",
               "resumo": "Regras e cenário que definem a carteira",

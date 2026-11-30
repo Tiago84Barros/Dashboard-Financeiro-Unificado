@@ -19,6 +19,7 @@ import copy
 import hashlib
 import logging
 import math
+from datetime import date
 from html import escape
 
 import pandas as pd
@@ -26,6 +27,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 import core.market_read as _mr
+from core import fii_metodo_liquidez as _fml
 from core.chat_memory import (
     clear_chat_history,
     conversation_key,
@@ -2033,7 +2035,20 @@ def _tab_busca(df: pd.DataFrame) -> None:
 
 # ── Tab 3: Carteira-modelo ────────────────────────────────────────────────────
 
+_MODO_INTEGRADO = "Seleção integrada"
+_MODOS_DE_CRIACAO = (_MODO_INTEGRADO, _fml.METODO_NOME)
+
+
 def _tab_carteira(ranked: pd.DataFrame) -> None:
+    # Dois modos de criação lado a lado. O padrão continua sendo a seleção
+    # integrada; a regra diversificada por liquidez é a decisão de 30/11/2026
+    # (H3 não testável: ordenar por liquidez e repartir em pesos iguais, sem
+    # previsão de juros, portão de mercado nem promessa de bater o IFIX).
+    modo = st.radio("Método de criação", _MODOS_DE_CRIACAO, horizontal=True,
+                    key="fii_carteira_modo")
+    if modo == _fml.METODO_NOME:
+        _carteira_por_liquidez()
+        return
     st.subheader("Preferências da seleção")
     st.markdown(_info_card_html(
         # FII-07: o card dizia "v6.7" fixo enquanto a metodologia era a
@@ -2106,6 +2121,285 @@ def _assinatura_dos_controles() -> tuple:
         (chave, repr(valor)) for chave, valor in st.session_state.items()
         if str(chave).startswith(("fii_pref_integrated_", "fii_pref_macro_mode"))
     ))
+
+
+# ── Modo "Diversificada por liquidez" ────────────────────────────────────────
+
+_CHAVE_REGRA_LIQUIDEZ = "fii_liq_regra_rodada"
+_CHAVE_ASSINATURA_LIQUIDEZ = "fii_liq_assinatura_rodada"
+
+_O_QUE_A_REGRA_NAO_FAZ = (
+    "Esta regra **não** prevê juros, **não** tem portão de mercado, **não** "
+    "busca DY alto e **não** promete bater o IFIX. Nenhuma seleção medida no "
+    "app bateu o IFIX com amostra suficiente; a regra só diversifica entre os "
+    "fundos mais negociados. Ela também não vende nada sozinha."
+)
+
+_ROTULO_STATUS = {
+    "completa": "Carteira completa",
+    "incompleta": "Carteira incompleta",
+    "inviavel": "Carteira inviável",
+}
+
+
+def _assinatura_liquidez() -> tuple:
+    return tuple(sorted(
+        (chave, repr(valor)) for chave, valor in st.session_state.items()
+        if str(chave).startswith("fii_liq_cfg_")
+    ))
+
+
+def _controles_regra_liquidez() -> _fml.RegraDiversificada | None:
+    """Parâmetros da regra, com os padrões dos presets da seleção integrada."""
+    padrao = _fml.RegraDiversificada()
+    st.markdown("**Critérios operacionais** (decidem quem pode entrar, não o retorno)")
+    c1, c2, c3 = st.columns(3)
+    n_alvo = c1.number_input(
+        "Quantidade-alvo de fundos", min_value=1, max_value=60,
+        value=padrao.n_alvo, step=1, key="fii_liq_cfg_n_alvo",
+        help="Pesos-alvo iguais: cada fundo recebe 1/N da carteira.")
+    liquidez_mi = c2.number_input(
+        "Liquidez mínima (R$ milhões por dia)", min_value=0.0, max_value=100.0,
+        value=padrao.liquidez_minima / 1e6, step=0.1, format="%.1f",
+        key="fii_liq_cfg_liquidez")
+    historico = c3.number_input(
+        "Histórico mínimo (meses)", min_value=0, max_value=240,
+        value=padrao.historico_minimo_meses, step=1, key="fii_liq_cfg_historico")
+    st.markdown("**Tetos de concentração** (% da carteira)")
+    tetos = st.columns(6)
+    campos = (
+        ("teto_fundo", "Por fundo"), ("teto_administrador", "Administrador"),
+        ("teto_tipo", "Tipo"), ("teto_segmento", "Segmento"),
+        ("teto_inquilino", "Inquilino"), ("teto_devedor", "Devedor"),
+    )
+    valores: dict[str, float] = {}
+    for coluna, (campo, rotulo) in zip(tetos, campos):
+        valores[campo] = coluna.number_input(
+            rotulo, min_value=1, max_value=100,
+            value=int(round(100 * getattr(padrao, campo))), step=1,
+            key=f"fii_liq_cfg_{campo}") / 100.0
+    try:
+        return _fml.RegraDiversificada(
+            n_alvo=int(n_alvo), liquidez_minima=float(liquidez_mi) * 1e6,
+            historico_minimo_meses=int(historico), **valores)
+    except ValueError as exc:
+        st.error(f"Parâmetro inválido: {exc}")
+        return None
+
+
+def _carteira_por_liquidez() -> None:
+    st.subheader(f"Carteira {_fml.METODO_NOME.lower()}")
+    st.markdown(_info_card_html(
+        _fml.METODO_NOME,
+        "Ordena os fundos elegíveis pela liquidez média de 12 meses (maior "
+        "primeiro, empate pelo ticker) e dá o mesmo peso a cada um. O fundo que "
+        "estouraria um teto é pulado e o próximo da fila entra. Revisão anual; "
+        "entre revisões, o aporte vai para os fundos abaixo do peso-alvo.",
+        accent="#00C896",
+    ), unsafe_allow_html=True)
+    st.info(_O_QUE_A_REGRA_NAO_FAZ)
+    with st.container(border=True):
+        regra = _controles_regra_liquidez()
+
+    rodar = st.button("🚀 Montar carteira por liquidez", type="primary",
+                      key="fii_liq_rodar", disabled=regra is None)
+    if rodar and regra is not None:
+        st.session_state[_CHAVE_REGRA_LIQUIDEZ] = regra
+        st.session_state[_CHAVE_ASSINATURA_LIQUIDEZ] = _assinatura_liquidez()
+    regra_rodada = st.session_state.get(_CHAVE_REGRA_LIQUIDEZ)
+    if regra_rodada is None:
+        st.info("Ajuste os critérios acima e clique **🚀 Montar carteira por "
+                "liquidez**.")
+        return
+    if st.session_state.get(_CHAVE_ASSINATURA_LIQUIDEZ) != _assinatura_liquidez():
+        st.info("Os critérios mudaram desde a última montagem. A carteira abaixo "
+                "ainda é a anterior; clique no botão para atualizá-la.")
+
+    inputs = _mr.load_fii_methodology_inputs()
+    if _falha_de_leitura_da_vitrine(inputs):
+        return
+    _aviso_de_idade_da_vitrine(inputs)
+    resultado = _fml.montar_carteira(inputs.to_dict("records"), regra_rodada)
+    _mostrar_resultado_liquidez(resultado, inputs)
+
+
+def _mostrar_resultado_liquidez(resultado: dict, inputs: pd.DataFrame) -> None:
+    status = resultado["status"]
+    st.subheader("Resultado")
+    st.caption(
+        f"Fila ordenada por **{resultado['medida_rotulo']}** · "
+        f"{resultado['n_elegiveis']} de {resultado['n_universo']} fundos passaram "
+        "nos critérios operacionais · vitrine de "
+        f"{inputs.attrs.get('snapshot_as_of') or 'data não informada'}")
+    if resultado.get("aviso_medida"):
+        st.warning(resultado["aviso_medida"])
+
+    if status == "inviavel":
+        st.error(
+            f"**{_ROTULO_STATUS[status]}.** Nenhum peso foi gerado.\n\n"
+            + "\n".join(f"- {motivo}" for motivo in resultado["motivos_inviavel"])
+            + "\n\nPara montar, mude os critérios ou os tetos acima, sabendo o "
+            "que cada mudança afrouxa.")
+    elif status == "incompleta":
+        st.warning(f"**{_ROTULO_STATUS[status]}.**\n\n"
+                   + "\n".join(f"- {aviso}" for aviso in resultado["avisos"]
+                               if aviso != resultado.get("aviso_medida")))
+    else:
+        st.success(f"**{_ROTULO_STATUS[status]}**: {len(resultado['pesos'])} "
+                   "fundos com o mesmo peso, todos os tetos ativos respeitados.")
+        outros = [a for a in resultado["avisos"] if a != resultado.get("aviso_medida")]
+        if outros:
+            st.warning("\n".join(f"- {aviso}" for aviso in outros))
+
+    if resultado["carteira"]:
+        tabela = pd.DataFrame([{
+            "Posição na fila": item["posicao"],
+            "Ticker": item["ticker"],
+            "Nome": item.get("nome") or "—",
+            "Tipo": item.get("tipo") or "sem dado",
+            "Segmento": item.get("segmento") or "sem dado",
+            "Administrador": item.get("administrador") or "sem dado",
+            "Liquidez (R$ mi/dia)": item["liquidez"] / 1e6,
+            "Peso-alvo (%)": 100 * item["peso"],
+        } for item in resultado["carteira"]])
+        st.dataframe(tabela, hide_index=True, width="stretch", column_config={
+            "Liquidez (R$ mi/dia)": st.column_config.NumberColumn(format="%.2f"),
+            "Peso-alvo (%)": st.column_config.NumberColumn(format="%.1f"),
+        })
+        revisao = _fml.proxima_revisao(date.today(),
+                                       resultado["regra"]["revisao_meses"])
+        st.caption(f"Próxima revisão da lista: **{revisao.strftime('%d/%m/%Y')}** "
+                   "(anual). Até lá, a lista não muda; só os aportes reequilibram.")
+
+    st.markdown("**Controles de concentração**")
+    st.dataframe(pd.DataFrame([{
+        "Controle": controle["rotulo"],
+        "Teto": "—" if controle.get("teto") is None
+        else f"{100 * controle['teto']:.0f}%",
+        "Situação": controle["situacao"],
+        "Cobertura": "—" if controle.get("cobertura") is None
+        else f"{100 * controle['cobertura']:.0f}%",
+        "Observação": controle.get("motivo") or "",
+    } for controle in resultado["controles"]]), hide_index=True, width="stretch")
+    sem_dados = [c["rotulo"] for c in resultado["controles"]
+                 if c["situacao"] == "sem dados"]
+    if sem_dados:
+        st.caption("Sem dados: " + ", ".join(sem_dados) + ". Esses tetos não "
+                   "foram aplicados, e a carteira não afirma cumpri-los.")
+
+    if resultado["pulados_por_teto"]:
+        with st.expander(f"Pulados por teto ({len(resultado['pulados_por_teto'])})"):
+            st.dataframe(pd.DataFrame([{
+                "Ticker": item["ticker"], "Motivo": item["motivo"],
+                "Liquidez (R$ mi/dia)": item["liquidez"] / 1e6,
+            } for item in resultado["pulados_por_teto"]]), hide_index=True,
+                width="stretch")
+    if resultado["excluidos"]:
+        with st.expander("Fora dos critérios operacionais "
+                         f"({len(resultado['excluidos'])})"):
+            st.dataframe(pd.DataFrame([{
+                "Ticker": item["ticker"], "Motivo": item["motivo"],
+            } for item in resultado["excluidos"]]), hide_index=True, width="stretch")
+
+    if not resultado["pesos"]:
+        return
+    _sugestao_de_aporte_liquidez(resultado["pesos"])
+    _render_save_portfolio(
+        [{"ticker": item["ticker"], "peso": item["peso"], "tipo": item.get("tipo"),
+          "segmento": item.get("segmento"), "nome": item.get("nome"),
+          "score": None, "dy_12m": None, "pvp": None}
+         for item in resultado["carteira"]],
+        {"metodo": _fml.METODO_ID, "regra": resultado["regra"],
+         "medida": resultado["medida"], "status_da_regra": status,
+         "controles": [{"chave": c["chave"], "situacao": c["situacao"]}
+                       for c in resultado["controles"]],
+         "snapshot_as_of": str(inputs.attrs.get("snapshot_as_of") or "")},
+        {"eligible_count": resultado["n_elegiveis"],
+         "universe_count": resultado["n_universo"],
+         "effective_assets": len(resultado["pesos"])},
+        key="fii_save_model_liquidez",
+        motivos=_motivos_da_regra_liquidez(resultado),
+    )
+
+
+def _motivos_da_regra_liquidez(resultado: dict) -> list[str]:
+    """O que a gravação precisa registrar: a regra não foi validada contra o
+    IFIX (a H3 não é testável com as safras que existem)."""
+    motivos = ["regra de diversificação sem validação de desempenho contra o "
+               "IFIX: a amostra de safras não permite testá-la"]
+    if resultado["status"] == "incompleta":
+        motivos.append(f"carteira com {len(resultado['pesos'])} fundos, abaixo do "
+                       f"alvo de {resultado['regra']['n_alvo']}")
+    sem_dados = [c["rotulo"].lower() for c in resultado["controles"]
+                 if c["situacao"] == "sem dados"]
+    if sem_dados:
+        motivos.append("tetos não aplicados por falta de dado: " + ", ".join(sem_dados))
+    return motivos
+
+
+def _posicoes_fii_do_usuario() -> tuple[dict[str, float] | None, str | None]:
+    """Valor de mercado de cada FII da carteira do usuário, ou o motivo de não ter."""
+    from core.investimentos import get_carteira
+    try:
+        dados = get_carteira()
+    except Exception as exc:  # noqa: BLE001 -- a sugestão é opcional
+        _log.warning("carteira do usuário ilegível para o aporte: %s", type(exc).__name__)
+        return None, "não foi possível ler a sua carteira agora"
+    fonte = dados.get("data_source")
+    if fonte == "error":
+        return None, "não foi possível ler a sua carteira agora"
+    if fonte == "mock":
+        return None, "o app está em modo de demonstração, sem a sua carteira real"
+    posicoes: dict[str, float] = {}
+    for posicao in dados.get("posicoes") or []:
+        if str(posicao.get("classe") or "") != "FII":
+            continue
+        ticker = str(posicao.get("ticker") or "").strip().upper()
+        try:
+            valor = float(posicao.get("valor_mercado") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if ticker and math.isfinite(valor) and valor > 0:
+            posicoes[ticker] = posicoes.get(ticker, 0.0) + valor
+    return posicoes, None
+
+
+def _sugestao_de_aporte_liquidez(pesos: dict[str, float]) -> None:
+    st.markdown("---")
+    st.markdown("**Sugestão de aporte** (só compras; nada é vendido)")
+    aporte = st.number_input("Valor do aporte (R$)", min_value=0.0, value=0.0,
+                             step=100.0, format="%.2f", key="fii_liq_aporte")
+    if aporte <= 0:
+        st.caption("Informe um valor para ver como reparti-lo entre os fundos "
+                   "abaixo do peso-alvo.")
+        return
+    posicoes, motivo = _posicoes_fii_do_usuario()
+    if posicoes is None:
+        st.warning(f"Sem sugestão de aporte: {motivo}. Nada foi suposto no lugar.")
+        return
+    sugestao = _fml.sugerir_aporte(pesos, posicoes, aporte)
+    for aviso in sugestao["avisos"]:
+        st.caption(aviso)
+    if sugestao["compras"]:
+        st.dataframe(pd.DataFrame([{
+            "Ticker": compra["ticker"],
+            "Comprar (R$)": compra["valor"],
+            "Posição atual (R$)": compra["posicao_atual"],
+            "Peso atual (%)": 100 * compra["peso_atual"],
+            "Peso depois (%)": 100 * compra["peso_depois"],
+            "Peso-alvo (%)": 100 * compra["peso_alvo"],
+        } for compra in sugestao["compras"]]), hide_index=True, width="stretch",
+            column_config={
+                "Comprar (R$)": st.column_config.NumberColumn(format="%.2f"),
+                "Posição atual (R$)": st.column_config.NumberColumn(format="%.2f"),
+                "Peso atual (%)": st.column_config.NumberColumn(format="%.1f"),
+                "Peso depois (%)": st.column_config.NumberColumn(format="%.1f"),
+                "Peso-alvo (%)": st.column_config.NumberColumn(format="%.1f"),
+            })
+    if sugestao["mantidos_fora_do_alvo"]:
+        st.caption("Fundos que você tem e que estão fora da lista ficam como "
+                   "estão (nenhuma venda sugerida): "
+                   + ", ".join(sugestao["mantidos_fora_do_alvo"]) + ".")
 
 
 _CHAVE_MONTAGEM_GUARDADA = "fii_montagem_guardada"
@@ -2699,7 +2993,7 @@ def motivos_do_bloqueio_de_publicacao() -> list[str]:
 
 
 def _render_save_portfolio(port: list[dict], params: dict, metrics: dict,
-                           *, key: str) -> None:
+                           *, key: str, motivos: list[str] | None = None) -> None:
     """Oferece a mesma persistência para qualquer método de seleção.
 
     Até 08/11/2026 o botão ficava desabilitado sempre que um gate reprovava,
@@ -2714,7 +3008,10 @@ def _render_save_portfolio(port: list[dict], params: dict, metrics: dict,
     ``core.fii_portfolio_model.save_fii_portfolio_model``.
     """
     st.markdown("---")
-    motivos = motivos_do_bloqueio_de_publicacao()
+    # Métodos sem os gates da seleção integrada passam os próprios motivos:
+    # os gates guardados na sessão seriam os de outro método.
+    if motivos is None:
+        motivos = motivos_do_bloqueio_de_publicacao()
     cs1, cs2 = st.columns([3, 1])
     with cs1:
         st.markdown(_info_card_html(
