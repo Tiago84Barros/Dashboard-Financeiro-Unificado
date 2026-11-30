@@ -63,6 +63,10 @@ def compute_snapshot(f: dict) -> dict[str, tuple[float, str]]:
        div_ttm (dividendos POR AÇÃO, 12m), price (último preço), eps (LPA) —
        DY e Payout usam base por ação (os dividendos da BRAPI são por ação,
        enquanto market_cap/net_income são absolutos: misturar daria ~0).
+       div_ttm_base_do_preco (opcional): o mesmo provento na base de ``price``,
+       para o DY, quando o preço e o LPA estão em bases diferentes (ano anual
+       com preço retroajustado, ``ingest._provento_na_base_do_preco``). Sem
+       ele, o DY usa ``div_ttm``.
     Retorna {indicador: (valor, metodo)} apenas com valores válidos na faixa coerente.
     """
     ni  = f.get("net_income")
@@ -76,6 +80,7 @@ def compute_snapshot(f: dict) -> dict[str, tuple[float, str]]:
     fco = f.get("fco")
     mc  = f.get("market_cap")
     div_ps = f.get("div_ttm")
+    div_px = f.get("div_ttm_base_do_preco", div_ps)
     price = f.get("price")
     eps = f.get("eps")
     ca  = f.get("current_assets")
@@ -164,7 +169,7 @@ def compute_snapshot(f: dict) -> dict[str, tuple[float, str]]:
         "P/VP":                (_safe_div(mc, eq),   "market_cap/equity"),
         "EV_EBIT":             (_safe_div(ev, ebit), "(market_cap+net_debt)/ebit"),
         "P_FCO":               (_safe_div(mc, fco),  "market_cap/operating_cash_flow"),
-        "DY":                  (_safe_div(div_ps, price), "dividendos_ps_12m/preco"),
+        "DY":                  (_safe_div(div_px, price), "dividendos_ps_12m/preco"),
         "Payout":              (_safe_div(div_ps, eps),   "dividendos_ps_12m/LPA"),
     }
     out: dict[str, tuple[float, str]] = dict(signals)

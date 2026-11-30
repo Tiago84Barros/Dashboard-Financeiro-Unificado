@@ -112,3 +112,25 @@ def test_aceita_array_e_series_como_amostra():
     rets = {2020: np.array([0.1, 0.2, 0.3]), 2021: pd.Series([0.0, 0.4])}
     assert lab.teto_do_oraculo(rets, k=2)["n"] == 2
     assert lab.acaso_por_sorteio(rets, k=2, n_sorteios=10)["status"] == "ok"
+
+
+def test_sorteio_aceita_um_tamanho_por_safra():
+    rets = {2020: {"A": 0.0, "B": 0.0, "C": 0.0, "D": 1.0},
+            2021: {"E": 0.5, "F": 0.5},
+            2022: {"G": 9.0}}
+    # 2020 sorteia os 4 (média 0,25), 2021 um só (0,5); 2022 fora do mapa.
+    a = lab.acaso_por_sorteio(rets, k={2020: 4, 2021: 1}, n_sorteios=200, estrategia=0.4)
+    assert a["n_safras"] == 2
+    assert a["k"] == {2020: 4, 2021: 1}
+    assert a["p5"] == pytest.approx(0.375) and a["p95"] == pytest.approx(0.375)
+    assert a["percentil_estrategia"] == pytest.approx(100.0)
+    # Tamanho maior que o universo da safra deixa a safra fora, como no k fixo.
+    assert lab.acaso_por_sorteio(rets, k={2021: 3})["status"] == "sem_amostra"
+
+
+def test_teto_aceita_um_tamanho_por_safra():
+    rets = {2020: {"A": 0.1, "B": 0.3}, 2021: {"C": 0.2, "D": 0.4, "E": 0.0}}
+    t = lab.teto_do_oraculo(rets, k={2020: 1, 2021: 2})
+    assert t["k"] == {2020: 1, 2021: 2}
+    assert t["media_teto"] == pytest.approx((0.3 + 0.3) / 2)
+    assert lab.teto_do_oraculo(rets, k={2020: 1})["n"] == 1

@@ -1049,7 +1049,9 @@ def _preco_do_ano(*, sem_ajuste, ajustado) -> tuple[float | None, float | None, 
 
     Sem a fita (ano antes de 2010, tabela ausente, ticker sem pregão no ano)
     fica o preço ajustado, que é o que o reprocess usava antes: correto onde
-    não houve evento depois do ano, e marcado na origem para a auditoria."""
+    não houve evento depois do ano, e marcado na origem para a auditoria.
+    Nesses anos o DY divide o provento na base de hoje, a do preço
+    (:func:`_provento_na_base_do_preco`)."""
     if sem_ajuste:
         fator = (sem_ajuste / ajustado) if ajustado else None
         return float(sem_ajuste), fator, ORIGEM_PRECO_FITA
@@ -1063,7 +1065,19 @@ FONTE_PROVENTOS_BANCO = "market.dividends deduplicado (sem market.brapi_raw_payl
 
 
 def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
-    """Proventos de renda por ticker, ``[(event_date, ex_date, amount), ...]``.
+    """Proventos de renda por ticker, ``[(event_date, ex_date, amount, amount_hoje), ...]``.
+
+    ``amount`` está na base do último pregão do ano da data-ex
+    (``core.proventos_b3.valor_da_soma_anual``) e serve à soma por ano, que
+    divide pelo fechamento desse pregão: um desdobramento no mesmo ano, depois
+    da data-ex, deixaria o provento na base velha e o fechamento na nova.
+    ``amount_hoje`` está na base de hoje e serve à soma dos últimos 12 meses,
+    que divide pelo preço de hoje: um desdobramento dentro da janela deixaria
+    o provento anterior a ele na base velha e inflaria o DY. Serve também ao
+    DY do ano sem a fita, que divide pelo preço retroajustado até hoje
+    (:func:`_provento_na_base_do_preco`). Os três são
+    achados do Codex no PR #820. Sem a foto, os dois são o mesmo valor do
+    banco.
 
     ``market.dividends`` cru não serve: o upsert não apaga, e cada revisão da
     brapi deixa a linha velha ao lado da nova. A SBSP3 tem dois JCP de 1,276 em
@@ -1074,12 +1088,12 @@ def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
     import pandas as pd
 
     from core.dividend_types import renda_por_evento, sql_proventos_de_renda
-    from core.proventos_b3 import eventos_do_armazem
+    from core.proventos_b3 import eventos_do_armazem, valor_da_soma_anual
 
     tem_fotos = conn.execute(text(
         "SELECT to_regclass('market.brapi_raw_payloads') IS NOT NULL")).scalar()
     if tem_fotos:
-        ev, fonte = eventos_do_armazem(conn), FONTE_PROVENTOS_FOTO
+        ev, fonte = valor_da_soma_anual(eventos_do_armazem(conn)), FONTE_PROVENTOS_FOTO
     else:
         logger.warning("reprocess: market.brapi_raw_payloads ausente; proventos "
                        "pela regra de leitura de market.dividends")
@@ -1090,11 +1104,55 @@ def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
     def _dia(v):
         return None if v is None or pd.isna(v) else pd.Timestamp(v).date()
 
+    if "amount_hoje" not in ev:
+        ev = ev.assign(amount_hoje=ev["amount"])
     out: dict[str, list[tuple]] = {}
-    for tk, d, ex, a in ev[["ticker", "event_date", "ex_date", "amount"]].itertuples(
-            index=False, name=None):
-        out.setdefault(str(tk).strip().upper(), []).append((_dia(d), _dia(ex), a))
+    for tk, d, ex, a, hoje in ev[["ticker", "event_date", "ex_date", "amount",
+                                  "amount_hoje"]].itertuples(index=False, name=None):
+        out.setdefault(str(tk).strip().upper(), []).append((_dia(d), _dia(ex), a, hoje))
     return out, fonte
+
+
+def _valor_de_hoje(evento: tuple):
+    """O valor na base de hoje de um item de :func:`_eventos_de_renda`. O item
+    de três posições (sem ``amount_hoje``) só tem um valor, e ele vale."""
+    return evento[3] if len(evento) > 3 else evento[2]
+
+
+def _renda_12_meses(ev_tk: list[tuple], data_preco) -> float | None:
+    """Provento por ação dos 12 meses até ``data_preco``, na base de hoje.
+
+    Data-ex define o direito ao provento. A janela usa o mesmo pregão do
+    preço, inclusive em uma execução atrasada. O valor é o da base de hoje
+    (:func:`_valor_de_hoje`), porque o DY dos 12 meses divide pelo preço de
+    hoje; a soma por ano usa o valor da base da data. Sem confirmação de
+    cobertura até o pregão, um intervalo sem observações de data-ex fica
+    vazio, inclusive em pagador antigo, e um provento sem data-ex deixa a
+    soma desconhecida."""
+    divs = [(ev[1], _valor_de_hoje(ev)) for ev in ev_tk]
+    total = sum(float(a) for d, a in divs
+                if data_preco is not None and d is not None
+                and a is not None and 0 <= (data_preco - d).days < 365)
+    tem_historico = any(d is not None and a is not None for d, a in divs)
+    sem_data_ex = any(d is None and a is not None for d, a in divs)
+    return total if total and tem_historico and not sem_data_ex else None
+
+
+def _provento_na_base_do_preco(dps, ano, origem_px, na_base_de_hoje):
+    """O provento por ação do ano na base do preço que o divide no DY.
+
+    ``dps`` está na base do último pregão do ano (``amount`` de
+    :func:`_eventos_de_renda`) e casa com o fechamento da fita e com o LPA da
+    época: serve ao DY com a fita e ao Payout sempre. Com o preço ajustado
+    (``ORIGEM_PRECO_AJUSTADO``: ano antes de 2010, ticker sem pregão na fita),
+    que está retroajustado até hoje, o DY usa a soma na base de hoje
+    (:func:`_valor_de_hoje`): um desdobramento num ano seguinte baixaria o
+    preço e deixaria o provento na base velha, inflando o DY (achado do Codex
+    no PR #820). O Payout segue com ``dps``, porque o LPA desses anos fica na
+    época."""
+    if origem_px == ORIGEM_PRECO_AJUSTADO and ano in na_base_de_hoje:
+        return na_base_de_hoje[ano]
+    return dps
 
 
 def _perderia_base_cvm(anterior, oficial, base_brapi) -> bool:
@@ -1251,23 +1309,11 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                     unit=unit,
                     lucro_anual=inc[3] if inc else None,
                     lpa_anual=inc[4] if inc else None)
-                # (event_date, ex_date, amount) já deduplicados: a mesma regra
-                # do valuation histórico publicado (`_eventos_de_renda`).
+                # (event_date, ex_date, amount, amount_hoje) já deduplicados: a
+                # mesma regra do valuation histórico publicado
+                # (`_eventos_de_renda`).
                 ev_tk = eventos_renda.get(tk, [])
-                # Data-ex define o direito ao provento. A janela usa o mesmo
-                # pregão do preço, inclusive em uma execução atrasada.
-                divs = [(ex, a) for _d, ex, a in ev_tk]
-                div_ps_ttm = sum(float(a) for d, a in divs
-                                 if data_preco is not None and d is not None
-                                 and a is not None and 0 <= (data_preco - d).days < 365)
-
-                # Sem confirmação de cobertura até o pregão, um intervalo sem
-                # observações de data-ex fica vazio, inclusive em pagador antigo.
-                tem_historico_dividendo = any(
-                    d is not None and a is not None for d, a in divs)
-                sem_data_ex = any(d is None and a is not None for d, a in divs)
-                div_ttm_val = (div_ps_ttm if div_ps_ttm
-                               and tem_historico_dividendo and not sem_data_ex else None)
+                div_ttm_val = _renda_12_meses(ev_tk, data_preco)
 
                 # ── Base do snapshot: TTM REAL (soma dos 4 últimos trimestres) ──
                 # Metodologia de consenso (Fundamentus/SI): fluxos (receita/EBIT/
@@ -1468,12 +1514,21 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                 # deixa de fora), mas o ano do pagamento não vira "zero": é ano
                 # com provento de ano incerto, e o payout fica desconhecido.
                 # Sem data nenhuma, nenhum ano pode ser dado como zero.
-                anos_incertos, sem_data = set(), False
-                for d_ev, ex, amt in ev_tk:
+                # Duas somas por ano, uma por base: a do fim do ano casa com o
+                # fechamento da fita e com o LPA da época, e a de hoje com o
+                # preço ajustado, que é o que sobra sem a fita
+                # (`_provento_na_base_do_preco`).
+                anos_incertos, sem_data, div_year_hoje = set(), False, {}
+                for ev_item in ev_tk:
+                    d_ev, ex, amt = ev_item[:3]
                     if not amt:
                         continue
                     if ex is not None:
                         div_year[ex.year] = div_year.get(ex.year, 0.0) + float(amt)
+                        hoje_v = _valor_de_hoje(ev_item)
+                        if hoje_v is None or hoje_v != hoje_v:  # None ou NaN
+                            hoje_v = amt
+                        div_year_hoje[ex.year] = div_year_hoje.get(ex.year, 0.0) + float(hoje_v)
                     elif d_ev is not None:
                         anos_incertos.add(d_ev.year)
                     else:
@@ -1497,6 +1552,7 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                     if (dps is None and div_year and not sem_data
                             and y not in anos_incertos):
                         dps = 0.0
+                    dps_preco = _provento_na_base_do_preco(dps, y, origem_px, div_year_hoje)
                     ni = i[3] if i else None
                     eps_y = i[4] if i else None
                     # Ações do ano = NI/LPA, época até o teto (`acoes.acoes_e_lpa_do_ano`,
@@ -1520,6 +1576,7 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                         "fco": cfy[0] if cfy else None,
                         "market_cap": (px * shares_y) if (px and shares_y) else None,
                         "price": px, "eps": eps_use, "div_ttm": dps,
+                        "div_ttm_base_do_preco": dps_preco,
                     }
                     if origem_px == ORIGEM_PRECO_AJUSTADO:
                         prog["anos_preco_ajustado"] += 1

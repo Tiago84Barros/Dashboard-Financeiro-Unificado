@@ -2670,3 +2670,405 @@ Pede o armazém local de pé (`dfu_warehouse`). Grava
 `data/oos_comparacao_estrategias_b3.json`, com o braço novo, o bloco
 `mesma_regra_de_venda` (a regra, os dois braços, a diferença pareada e as
 saídas por safra) e a divergência dos preços.
+
+## 32. Laboratório, ciclo 2: a rota de valor é evidência ou sorte? (29/11/2026, regra registrada antes de medir)
+
+### Que pergunta responde
+
+A rota de valor inteira rendeu +16,3 p.p. ao ano sobre pesos iguais (§29,
+régua 1.3.2) e virou o padrão por escolha do usuário. O laboratório de
+hipóteses (`docs/laboratorio_hipoteses.md`) pergunta: **esse excesso se
+separa da sorte e de erro de dado?** A escolha do padrão é do usuário. Nenhum
+resultado desta seção muda a tela.
+
+### O que já se sabe antes de medir
+
+- **Excesso por safra** (líquido de custo, sem IR, p.p.): 2017 +13,1; 2018
+  +17,3; 2019 +4,7; 2020 +99,5; 2021 −4,5; 2022 +4,3; 2023 +1,8; 2024 +2,3;
+  2025 +7,8. Mediana +4,7. A safra 2020 soma cerca de 68% do excesso.
+- **Limites** (`core/laboratorio_limites.quadro_de_limites`): com as 9
+  safras, o menor efeito visível é 33,9 p.p. e a barra do acaso com 60
+  variantes é ~24,9 p.p. Sem 2020: média +5,9, menor efeito visível 7,9,
+  barra 5,67 (N=60).
+- **Variantes gastas no mesmo dado (B3 anual 2017–2025):** 37 distintas nos
+  JSONs de medição; ~50 contando perfis; ~60 contando os portões. Esta seção
+  usa **N = 60**.
+- **O sorteio já foi feito uma vez.** Na §22 (leitor antigo, excesso +9,9) a
+  rota ficou acima dos 1.000 sorteios do mesmo tamanho (percentil 100). O
+  sorteio abaixo é uma nova medida na régua atual, não um teste cego.
+- **Dose e resposta já medida:** top10 +12,0; top15 +14,8; top20 +17,0;
+  rota inteira +16,3. O top10 perde da rota nas 6 safras em que os dois
+  diferem. As duas propostas às cegas leram isso de modo oposto; o S2 abaixo
+  só informa.
+- **Com IR**, o excesso cai para +14,4 e o IC 95% cruza o zero.
+- **Duas fontes de preço.** O excesso sai do preço mensal ajustado
+  (`market.historical_prices`, winsorizado); a renda e a valorização da §29
+  saem do pregão diário do COTAHIST. No cache antigo, PRIO3 e ROMI3 tinham
+  diferenças grandes entre as duas.
+
+### Revisão do registro (29/11/2026, antes de medir)
+
+O estatístico e o Codex leram a primeira versão desta seção (commit
+70a5d80d) e acharam dois furos que bloqueavam:
+
+1. **O P1 já estava decidido.** A conferência obriga a reproduzir a §29:
+   média 16,3, desvio 31,9, erro-padrão 10,6. O IC 95% pela t de Student
+   fica em [−8,2; +40,7] e cruza o zero. (O IC [+2,8; +38,5] do JSON é de
+   bootstrap.) A barra do acaso com N=60 é 24,9, e o menor efeito visível é
+   33,9. Nenhuma medida nova muda isso.
+2. **A regra premiava achar erro.** O P1 só passaria com o excesso de 2020
+   entre 0,2 e 34,9 p.p. (hoje é 99,5). O único caminho era o Q1 achar
+   artefato e a versão conservadora cortar a variância.
+
+Também apontaram:
+
+- gatilhos de "não passa" que o dado não atinge (R2, Q1 conservador, W1
+  com R1);
+- IC sem definição;
+- sorteio só no líquido: a rota gira 48% ao ano, o sorteio 82%, e isso
+  sozinho dá percentil alto no líquido;
+- tratamento diferente de preço ausente entre o sorteio e o motor;
+- o Q1 olhando salto no meio da janela, que não muda o compra-e-segura;
+- o Q2 sem referência fixa;
+- a contagem de variantes curta.
+
+O texto abaixo substitui a tabela e o veredito da primeira versão.
+
+### Três perguntas, cada uma com o que este dado consegue decidir
+
+**A. O prêmio médio de +16 p.p. ao ano é real?** **NÃO TESTÁVEL COM ESTE
+DADO**, declarado antes de medir, pela conta do item 1 acima. Com este
+desvio, seriam precisas 33 safras. O P1 é medido só para o
+registro.
+
+**B. O número é limpo?** (Q1 e Q2.) Decide se o excesso medido vem dos
+preços ou de erro de dado.
+
+**C. A rota escolhe melhor que o acaso dentro do mesmo universo e dos mesmos
+anos?** (S1a e S1b.) É habilidade de seleção, não prêmio médio. O sorteio
+mede a sorte de escolher nomes num ano; não mede a sorte de o período ter
+favorecido o estilo.
+
+### Conferência antes de qualquer teste
+
+O cache é refeito numa pasta nova, na régua 1.3.2, com **todas** as
+variáveis de banco (`SUPABASE_UNIFICADO_URL`, `DATABASE_URL`,
+`SUPABASE_DB_URL`, `SUPABASE_DB_URL_B3`) apontando para o armazém local. O
+`load_dotenv` sobe as pastas e acha o `.env` do checkout principal; sem isso,
+`core/b3_db.py` lia a nuvem. O excesso líquido e o bruto da rota por safra
+têm de reproduzir os da §29 com diferença de até 0,1 p.p. em cada safra. Se
+não reproduzirem, a medição para e o defeito vai ao registro.
+
+### Regras comuns
+
+- **IC:** o da t de Student de `quadro_de_limites`, em todo teste.
+- **Percentil:** `100 × (nº abaixo + 0,5 × nº igual) / nº de sorteios`, a
+  mesma regra nos dois sorteios.
+- **Preço ausente:** papel sem retorno rende 0 na rota, nos sorteios e nos
+  pesos iguais, como no motor (`retornos_por_ticker` devolve `None`).
+- **Limiar corrigido:** 99,917 = 100 × (1 − 0,05/60).
+- **Bruto mensal:** `excesso_ew_bruto` do motor (sem custo, sem IR).
+
+### Testes (registrados antes de medir)
+
+| Id | Pergunta | O que mede | Regra |
+|---|---|---|---|
+| P1 | A | Média e IC t das 9 safras, líquidas | só registro: não pode passar (ver acima) |
+| Q1 | B | Os 9 nomes da rota em 2020: retorno mensal ajustado e diário ((1 + preço) × (1 + fator) − 1, de `pontas_de_preco`) | **artefato** se, para algum nome: (a) falta série em uma das fontes; ou (b) a diferença entre mensal e diário passa de 45 p.p. (com peso 1/9, isso move o excesso de 2020 em mais de 5 p.p.); ou (c) nos 5 pregões de cada ponta da janela há salto diário bruto acima de 20% sem evento (desdobramento, grupamento, bonificação ou provento) que volta ao menos 80% em até 5 pregões, e (retorno do nome − pesos iguais)/9 > 10 p.p. |
+| Q2 | B | Excesso bruto da rota com o motor diário, rota e universo com pesos iguais | o sinal é comparado com o `excesso_ew_bruto` mensal. Safra em que os nomes sem série diária pesam mais de 10% da rota ou do universo conta como "não bate". **Passa** se bate em ≥ 8 de 9 e a média > 0. **Falha** se bate em ≤ 6 de 9 ou a média ≤ 0 |
+| S1a | C | Sorteio no motor (`medir_escolha`): carteiras de pesos iguais do universo de cada safra, com o número de nomes que a rota teve, líquido e bruto, com e sem 2020 | percentil da rota nas quatro leituras (ver veredito) |
+| S1b | C | Sorteio por papel (`acaso_por_sorteio`, k por safra, `retornos_por_ticker` com ausente = 0, referência = média do universo), bruto, com e sem 2020, 10.000 sorteios | o mesmo percentil; conferência do S1a sem custo |
+| R1 | informa | As 8 safras sem 2020 | barra com N=60: 5,67; menor efeito visível 7,9. Já se sabe: média 5,85, 7 de 8 positivas. Não decide nada |
+| R2 | informa | Sem as caudas: em cada safra saem do universo (e da rota) os nomes nos 2,5% de cima e de baixo do retorno mensal **antes** da winsorização (arredondado para cima, de cada lado); os limites da winsorização são recalculados no que sobra | média e IC t. A rota classifica por critério absoluto, então os nomes que ficam são os mesmos. Não decide nada: para zerar a média seria preciso uma queda de uns 146 p.p. |
+| S2 | informa | Dose e resposta nas safras com 21 nomes ou mais na rota (2022–2025): faixas 1–10, 11–20 e 21+ pela ordem do `valor_score` (diferença dos conjuntos de `carteira_rota_valor_topn`), retorno bruto médio | "dose e resposta", "invertida" (faixa 1–10 abaixo da 21+ em ≥ 3 de 4) ou "sem padrão". Previsível pela §29: o esperado é "invertida", e sem efeito real esse padrão sai em ~62% das vezes. A faixa 21+ de 2024 tem só 7 nomes |
+| M1 | informa | Regime: alta ou queda pelo sinal dos pesos iguais | só conta; com 3 quedas, não decide |
+| W1 | informa | Rota em 2013–2016 pela cadeia da §24 (`_segmentos_por_safra(primeira=2013)`, `medir_escolha`, preços sem o corte de 10 anos) | média e sinais; resolução ~14 p.p. Se a cadeia não montar a rota nessas safras, fica não testável |
+
+**Se o Q1 der artefato**, vale a **versão conservadora**: cada nome
+marcado recebe o menor dos dois retornos (ausente = 0), e P1, S1a e S1b
+são refeitos com ela. É a versão que conta no veredito da pergunta C.
+
+**Número de sorteios do S1a**, fixado antes de ver resultado: o roteiro
+cronometra 20 sorteios e descarta o resultado deles. Se 10.000 couberem em
+3 h por essa conta, são 10.000; senão, 2.000. Semente 20261129 nos dois
+sorteios.
+
+### Veredito (regra fixada antes)
+
+- **Pergunta A:** NÃO TESTÁVEL COM ESTE DADO, já decidido.
+- **Pergunta B:** **limpo** se o Q1 não dá artefato e o Q2 passa; **sujo**
+  se o Q2 falha, ou se o Q1 dá artefato e a versão conservadora tira a rota
+  do percentil 95 do S1a bruto (9 safras); senão, **com ressalva** (diz
+  qual).
+- **Pergunta C** (na versão conservadora, se houver):
+  - **PASSA** se a pergunta B não deu "sujo" e o S1a fica no percentil ≥
+    99,917 no líquido e no bruto com as 9 safras, e ≥ 95 no líquido e no
+    bruto sem 2020.
+  - **NÃO PASSA** se o S1a bruto sem 2020 fica abaixo do percentil 50, ou
+    o S1a bruto com as 9 safras fica abaixo do 95, ou a pergunta B deu
+    "sujo".
+  - **NÃO TESTÁVEL** no resto, dizendo qual leitura ficou no meio.
+  - O S1b só confirma: se discordar do S1a bruto em mais de 5 pontos de
+    percentil, o veredito da C ganha ressalva.
+
+### Variantes
+
+O ciclo não escolhe estratégia nova; mede a mesma rota de vários ângulos.
+As visões que entram no registro: P1; Q1; Q2; S1a nas quatro leituras;
+S1b com e sem 2020; R1; R2; S2; M1; W1; até três refações conservadoras.
+São até 17. Um próximo ciclo sobre este dado usa **N ≥ 77**.
+
+### Limites declarados antes
+
+- **Nove safras e um choque comum.** O sorteio não protege contra um
+  período que favoreceu o estilo, como a recuperação de 2020.
+- **N = 60 é o teto.** Variantes do mesmo dado são correlacionadas; o N
+  efetivo é menor e a barra fica do lado conservador.
+- **A §22 já deu percentil 100** no leitor antigo. O S1a não é cego.
+- **O S1b não tem custo nem IR**; o S1a líquido tem custo, sem IR.
+- **As pontas diárias e as mensais diferem um pouco** de data; o Q2 aceita
+  isso ao comparar só o sinal.
+- **Só a rota na régua 1.3.2.** Mudança de régua depois desta seção vira
+  ciclo novo.
+
+### Como rodar
+
+O cache sai de
+`python scripts/comparar_estrategias_b3.py --cache-dir <pasta nova> --dry-run`,
+com o armazém local de pé e as quatro variáveis de banco apontando para ele.
+O dry-run não imprime os números por safra, e o
+`scripts/medir_carteiras_aleatorias_b3.py` não sorteia só a rota. Por isso
+um roteiro próprio, em `local_staging/laboratorio/` (fora do git, porque
+traz número medido com dado real), chama só funções de produção:
+`montar_recorte`, `medir_escolha`, `retornos_por_ticker`, `pontas_de_preco`,
+`carteira_rota_valor_topn` e `core/laboratorio_limites.py`.
+
+### Conferência de 29/11/2026: não reproduziu, medição parada
+
+O cache foi refeito em pasta nova (29/11, 14h34), com as quatro variáveis
+apontando para o armazém. Os preços vieram de `market.historical_prices`
+(471 colunas, 47.366 pontos sem diferença); as duas tentativas no yfinance
+(CYRE4 e AXIA7) deram 404 e não trouxeram dado. Mesmo assim, **nenhuma das
+nove safras reproduziu a §29** dentro de 0,1 p.p.:
+
+| Safra | §29 (líquido) | 29/11 (líquido) | Nomes §29 → 29/11 |
+|---|---|---|---|
+| 2017 | 13,10 | 12,57 | 10 → 9 |
+| 2018 | 17,29 | 17,82 | 11 → 8 |
+| 2019 | 4,65 | 8,58 | 17 → 12 |
+| 2020 | 99,50 | 69,62 | 9 → 6 |
+| 2021 | −4,47 | −10,47 | 9 → 7 |
+| 2022 | 4,33 | 4,81 | 44 → 43 |
+| 2023 | 1,79 | 3,27 | 40 → 38 |
+| 2024 | 2,31 | 3,81 | 27 → 26 |
+| 2025 | 7,77 | 7,66 | 40 → 39 |
+
+A média cai de +16,25 para +13,08. As outras estratégias da §29 também
+mudam (o líder de segmento vai de +1,24 para −2,72). O cache de 22/11 também
+não reproduz (2018 −14 p.p., 2020 −61 p.p.), então não é cache velho.
+
+**Causa.** Às 22h51 de 28/11 (horário de Brasília), quatro horas depois da
+medição da §29, a rotina noturna rodou
+`run_market_ingest.py renormalize-demonstracoes --warehouse --json --forcar`
+(passo 2 de `brapi_raw_poda`, parada havia 14 dias) e gravou 3.931 safras
+novas de múltiplos anuais em `market.calculated_metric_vintages`, de 2010 a
+2025, com o mesmo `available_at` das anteriores. Como o leitor fica com o
+cálculo mais novo de cada publicação (`ORDEM_DA_SAFRA_VIGENTE`, desde
+24/11), o retrato de cada safra mudou:
+
+- 3.111 das linhas já tinham versão anterior; 3.078 mudaram mais de 1% e
+  2.624 mais de 10%;
+- DY 1.288 e Payout 1.126 são o grosso (P/VP 49, P/L 45, P_FCO 40,
+  EV_EBIT 36);
+- no DY, a razão novo/antigo tem mediana 0,79 (quartis 0,38 e 0,91);
+  1.277 caíram e 256 subiram.
+
+A fórmula do DY (`dividendos_ps_12m/preco`) não mudou no código; mudaram as
+entradas. A conferência do mesmo dia separou qual (ver "O valor novo está
+errado" abaixo). O histórico de
+um mesmo número mostra o tamanho da instabilidade: o DY anual de 2020 de um
+mesmo papel já foi gravado como 7,9%, 2,2%, 4,4% e 0% em cinco cálculos desde
+julho.
+
+**O valor novo está errado (conferido em 29/11).** A entrada que mudou foi
+a soma de proventos, não o preço nem o lucro:
+
+- P/L e P/VP quase não foram regravados, então preço e LPA são os mesmos; o
+  Payout anda junto com o DY em 1.025 de 1.032 casos.
+- A partir das fotos de 14/11, a brapi passou a devolver os proventos em
+  dinheiro **antigos** na base de hoje, já divididos pelos desdobramentos e
+  bonificações que vieram depois. O formato do JSON é o mesmo e não há
+  marcador. Exemplo: o JCP do BBAS3 de 12/12/2022 vale 0,3455 na foto de
+  29/10 e 0,17276 na de 14/11; ×2 é o desdobramento de 15/04/2024, exato.
+- O reprocessamento divide esse provento ajustado pelo fechamento **da
+  época** do COTAHIST. As bases se misturam, e o DY e o Payout saem
+  subestimados onde houve evento depois. BBAS3 2022: 12,0% → 6,0%.
+- Nos artefatos publicados (2010–2025), 2.044 de 6.288 somas por papel e
+  ano mudaram mais de 1% (285 papéis; a antiga é maior em 1.626). O produto
+  dos fatores de `stockDividends` posteriores explica 1.179. O resto não:
+  no AFLT3 a foto de 14/11 dobrou todos os valores de 2011–2018 sem evento
+  listado; em papéis com sucessão a composição do histórico também mudou. A
+  razão entre o fechamento da época e o ajustado de `historical_prices` não
+  serve de régua (626 de 1.456), porque o ajustado também desconta
+  proventos.
+- O defeito já chegou às telas: a rotina noturna publicou
+  `proventos_b3.json.gz` e `valuation_historico.json.gz` na `main` em 29/11,
+  01h33.
+
+Os valores de 12/11 (foto de 29/10, provento e preço na mesma base da
+época) são os coerentes para o DY. A regravação de 28/11 é a defeituosa, e
+não a §29. O DY de 2013 do SBSP3 (8,86% no valor antigo) estava inflado
+pelo desdobramento de 3 para 1 do mesmo ano: com a correção da base do fim
+do ano, abaixo, ficou em 2,95%. Os
+saltos de ROE, ROA e ROIC do GPAR3 em 2022 são de um ganho não recorrente
+real, e o valor antigo (0) é que estava errado.
+
+**Correção (29/11): valor na base da data.** A soma de proventos voltou a
+usar o valor por ação da época (`core.proventos_b3.eventos_na_base_da_data`):
+
+- A lista de eventos continua vindo da foto mais nova, então provento novo e
+  provento cancelado seguem valendo.
+- O valor vem da foto de referência: a mais nova coletada antes de
+  14/11/2026 (`CORTE_BASE_DE_HOJE`). O par é achado por papel, tipo, data
+  ex, data de pagamento e a ordem do valor entre as declarações da mesma
+  chave. Sem par (provento posterior à referência), fica o valor novo, que já
+  nasce na base da data.
+- A régua dos fatores de `stockDividends` não foi usada: explica só 1.179
+  dos 2.044 casos e não alcança o AFLT3 nem os papéis com sucessão.
+- No artefato corrigido, 98,2% das 6.342 somas por papel e ano (2010–2025)
+  batem com o de outubro (eram 67,0%). BBAS3 2022 volta a 4,17 por ação;
+  ITSA4 e WEGE3 2021 também voltam; PETR4 não muda.
+- Reprocessamento anual completo no armazém em 29/11 (1.084 papéis, zero
+  erros): o DY do BBAS3 2022 em `market.calculated_metrics` volta de 6,0% a
+  12,0%. No `valuation_historico.json.gz` republicado, 3.278 de 3.300 DY
+  anuais (99,3%) batem com o de 13/11 a ±1%; o de 29/11, 01h33, batia em
+  1.843 (55,8%).
+- O que fica diferente é provento que a própria brapi reviu (valor, data ou
+  inclusão) entre outubro e novembro. A correção não esconde isso: quem não
+  tem par mantém o valor da resposta nova.
+
+**DY dos últimos 12 meses fica na base de hoje (achado do Codex no PR #820).**
+O DY dos 12 meses divide pelo preço de hoje. Com o valor da época, um
+desdobramento dentro da janela deixaria o provento anterior a ele na base
+velha e inflaria o DY. Por isso a leitura leva as duas bases lado a lado:
+
+- `amount` é o valor na base da data e serve à soma por ano, que divide pelo
+  fechamento da época;
+- `amount_hoje` é o valor da foto mais nova e serve à soma dos 12 meses
+  (`data_pipeline.market.ingest._renda_12_meses`);
+- linha que vem do banco, sem foto, tem um valor só, e ele vale nas duas.
+
+**DY anual na base do fim do ano (segundo achado do Codex no PR #820).** O DY
+anual divide pelo fechamento do último pregão do ano. Um desdobramento,
+grupamento ou bonificação no mesmo ano, depois da data-ex, deixava o provento
+na base da data e o fechamento na base nova: o DY saía multiplicado pelo
+fator. Antes de corrigir, a medição no armazém achou 342 de 9.276 somas por
+papel e ano que mudam mais de 1%, 233 delas em 2010–2025.
+
+- A leitura leva uma terceira coluna, `amount_ano`
+  (`core.proventos_b3.na_base_do_fim_do_ano`): o valor da base da data
+  dividido pelo produto dos fatores de `stockDividends` da foto mais nova com
+  data com entre a data-ex (inclusive) e o último pregão do ano (exclusive).
+- Só o provento com par na referência muda. O sem par já vem da brapi na
+  base de hoje, dividido por todos os eventos posteriores; dividir de novo
+  contaria o mesmo evento duas vezes. Linha do banco e ano completado pelo
+  banco ficam com `amount`.
+- Os dois caminhos do valuation anual usam a mesma função,
+  `core.proventos_b3.valor_da_soma_anual`: o reprocessamento
+  (`data_pipeline.market.ingest._eventos_de_renda`) e
+  `scripts/publish_valuation_historico.coletar_b3`. O teste
+  `test_desdobramento_no_mesmo_ano_da_o_mesmo_dy_nos_dois_caminhos` confere
+  que dão o mesmo DY.
+- Ficam como estão, por decisão: o DY mensal de FII (`coletar_fii`), em que
+  desdobramento no mesmo mês é raro; a seção Dividendos por ação e
+  `load_dividendos_anuais`, que mostram o valor declarado na data; e
+  `comparar_estrategias_b3`, congelado na régua 1.3.2.
+- Limites: o fator vem de `stockDividends` da brapi, que é imperfeito (só
+  64,7% dos fatores desfazem o próprio ajuste da brapi); o último pregão é
+  30/12 recuado ao dia útil, sem calendário de feriados; provento antigo sem
+  par continua na base de hoje.
+- Trava (`core.proventos_b3.TOLERANCIA_FIM_DO_ANO`). A primeira versão
+  aplicava todo fator da lista e errou feio onde a lista da brapi traz um
+  fator que ela mesma não aplicou ao provento: TUPY3 2010 foi de 4,46% para
+  4.458%, ITUB4 2011 de 3,19% para 228%. Agora o fator do ano só vale se
+  `amount / amount_hoje` (o ajuste que a brapi fez no próprio provento) bate,
+  a 2%, o produto do fator do ano pelo dos anos seguintes. Sem confirmação,
+  o provento fica na base da data, como antes da correção.
+- Resultado no armazém (30/11): 997 proventos foram para a base do fim do
+  ano e 248 ficaram sem confirmação. No `valuation_historico.json.gz`, 135 de
+  3.306 DYs anuais mudaram mais de 1% (128 descem, 7 sobem). Conferidos
+  contra o salto do fechamento do COTAHIST na data com, 132 batem o fator a
+  25%; os outros 3 são NTCO3 2019 e SAUD3 2022, sem pregão no dia, e RANI3
+  2012, fator 20 contra salto de 29 (o DY foi de 48% para 7,8%). Exemplos:
+  SBSP3 2013 de 8,86% para 2,95% (desdobramento de 3 para 1 em abril),
+  CEBR6 2021 de 676% para 135%, TAEE11 2012 de 27,4% para 10,5%, MGLU3 2015
+  de 1,06% para 8,5% (grupamento de 8 para 1, confirmado pelo preço).
+- O que continua errado: o provento sem confirmação fica como antes. BEES3
+  2012 (37%, fator 1.000 na lista e salto de 11 no preço) e EALT3 2018 (21%)
+  seguem inflados, porque nem a lista nem o ajuste da brapi batem o preço.
+- Ano sem fechamento do COTAHIST (terceiro achado do Codex no PR #820). O
+  reprocessamento (`data_pipeline.market.ingest._preco_do_ano`) cai no preço
+  de `historical_prices`, retroajustado até hoje, quando o código não tem
+  pregão na fita no ano. Isso acontece sobretudo com papel que trocou de
+  código (PCAR4 → PCAR3, KROT3 → COGN3, TNLP4 → OIBR4). Com o provento na
+  base do fim do ano, um evento num ano seguinte deixava o DY na escala
+  errada. Agora o DY desses anos soma `amount_hoje`, a base do preço
+  (`ingest._provento_na_base_do_preco`, campo `div_ttm_base_do_preco` de
+  `metrics.compute_snapshot`). O Payout segue com a base do fim do ano,
+  porque o LPA desses anos fica na época. O publicador
+  (`publish_valuation_historico.historico_b3`) não tem esse recurso: só
+  calcula DY com o fechamento do COTAHIST, e não muda.
+- Resultado no armazém (30/11): 172 de 3.884 DYs anuais de
+  `market.calculated_metrics` mudaram mais de 1% (107 descem, 65 sobem);
+  Payout e P/L não mudaram. Todos são de 2010 em diante, de papel sem pregão
+  no próprio código. Conferidos contra o fechamento do código antigo:
+  COGN3 2013 de 6,5% para 1,5% (o mesmo DY de KROT3 a R$ 39,26), RADL3 2010
+  de 19,2% para 3,8%, PCAR3 2012 de 6,8% para 1,1%, BSLI3 2016 de 40,7% para
+  8,1%, e OIBR4 2010 de 0,005% para 2,1%. Continua duvidoso: IGTI3 (de 5,3%
+  para 0,5% em 2019), em que a troca de IGTA3 por IGTI3 e IGTI11 não fecha
+  com nenhuma das duas bases.
+
+**Cópias em `market.dividends`: quarentena e trava (30/11).** A tabela é única
+por (ticker, data do evento, tipo, valor). Quando a brapi devolveu o provento
+antigo dividido pelo desdobramento posterior, o valor novo entrou ao lado do
+velho, e quem soma a tabela direto (PIT de FII, dossiê, memória de mercado,
+Carteira 20) contava o provento duas vezes.
+
+- A regra é uma só, `core.proventos_b3.copias_de_evento_conhecido`: linha de
+  um provento (ticker, tipo, data-ex) que já tinha linha, com pelo menos
+  tantas linhas antigas quanto novas, data-ex com mais de 60 dias
+  (`JANELA_CORRECAO_DIAS`) e par (data do evento, valor) que não existia.
+- A quarentena (`scripts/quarentena_proventos_copias.py`) moveu 12.944 das
+  14.077 linhas criadas desde 14/11 para `market.dividends_quarentena`, na
+  mesma transação que as tirou da tabela. Nada foi apagado de vez. BBAS3
+  volta a ter uma linha só para o JCP de 12/12/2022 (0,3455).
+- Ficaram, por não ter como separar com segurança: 834 linhas de provento
+  que só apareceu depois de 14/11 (pode ser provento antigo listado pela
+  primeira vez já na base de hoje), 296 de proventos com mais linhas novas
+  do que antigas e 3 dentro da janela de correção.
+- A trava do gravador (`data_pipeline.market.repository._upsert`, tabela
+  `dividends`) aplica a mesma regra antes de gravar. Ela guarda o primeiro
+  valor que a tabela viu; se a brapi corrigir de verdade um provento antigo,
+  a correção também fica de fora, e o log diz quantas linhas pulou.
+
+Os gêmeos que **não** mudam neste passo: `scripts/comparar_estrategias_b3.py`
+(`pontas_de_preco`) e `core/b3_comparacao_estrategias` são a régua 1.3.2
+congelada da §29 e só se alinham na régua 1.3.3, quando o ciclo 2 voltar. O
+DY corrente de `core/brapi.py` e de `data_pipeline/market/fii.py` divide
+provento recente pelo preço de hoje: as duas pontas já estão na mesma base.
+
+**O que isso quer dizer para a §29 e para este ciclo.**
+
+1. O +16,3 p.p. da §29 foi medido num retrato do dado que deixou de existir
+   horas depois. Ele não é reproduzível com o armazém de hoje.
+2. Pela regra desta seção, a medição para aqui. Nenhum teste (P1, Q1, Q2,
+   S1, R, S2, M1, W1) foi rodado. Nenhum número desta seção entra no
+   veredito.
+3. A pergunta "evidência ou sorte" ganhou uma terceira resposta possível,
+   anterior às duas: o resultado depende de qual cálculo de DY e Payout
+   está vigente, e esse cálculo foi refeito ao menos cinco vezes desde julho.
+
+**Defeito à parte (pré-existente).** A chave do cache do motor de medição
+(`scripts/medir_oos_carteira_b3.py`, `oos_{md5(nome do perfil)[:10]}.pkl`)
+leva só o nome do perfil, sem versão do dado nem do código. Um cache de
+antes de uma regravação é reaproveitado sem aviso.
