@@ -118,3 +118,50 @@ def test_fonte_dos_precos_da_aba_usa_a_releitura(monkeypatch):
                         lambda _df: (_df, _conferencia(maior_diferenca_relativa=0.5)))
     with pytest.raises(RuntimeError, match="não conferem"):
         me.fonte_dos_precos_da_aba(df)
+
+
+def _precos(**colunas):
+    import pandas as pd
+
+    idx = pd.to_datetime(["2020-01-31", "2020-02-29", "2020-03-31"])
+    return pd.DataFrame(colunas, index=idx)
+
+
+def test_divergencias_dos_precos_diz_onde_e_quanto():
+    aba = _precos(AAAA3=[10.0, 11.0, 12.0], BBBB3=[5.0, 5.0, 5.0])
+    hoje = _precos(AAAA3=[9.0, 9.9, 12.0], BBBB3=[5.0, 5.0, 5.0])
+    out = me.divergencias_dos_precos(aba, hoje)
+    assert out["colunas"] == 2 and out["colunas_que_diferem"] == 1
+    (m,) = out["maiores"]
+    assert m["ticker"] == "AAAA3" and m["meses"] == 2
+    assert (m["de"], m["ate"]) == ("2020-01-31", "2020-02-29")
+    assert abs(m["maior_diferenca_relativa"] - 0.1) < 1e-12
+    # Retorno de mar/20: 12/11 na aba, 12/9,9 hoje.
+    assert abs(m["maior_diferenca_de_retorno_mensal"] - (12 / 9.9 - 12 / 11)) < 1e-12
+
+
+def test_fonte_dos_precos_da_rodada_grava_a_diferenca(monkeypatch):
+    import pytest
+
+    aba = _precos(AAAA3=[10.0, 11.0, 12.0])
+    hoje = _precos(AAAA3=[9.0, 9.9, 12.0])
+    monkeypatch.setattr(me, "precos_sem_corte", lambda _df: (
+        hoje, _conferencia(maior_diferenca_relativa=0.1)))
+    out = me.fonte_dos_precos_da_rodada(aba, "cache_x/oos_1.pkl")
+    assert out["rodada_congelada"] == "cache_x/oos_1.pkl"
+    assert "difere" in out["precos"] and "conferidos" not in out["precos"]
+    assert out["divergencias_dos_precos"]["colunas_que_diferem"] == 1
+
+    monkeypatch.setattr(me, "precos_sem_corte", lambda _df: (aba, _conferencia()))
+    out = me.fonte_dos_precos_da_rodada(aba, "cache_x/oos_1.pkl")
+    assert "confere ponto a ponto" in out["precos"]
+    assert out["divergencias_dos_precos"] is None
+
+    # A releitura ainda tem de vir do armazém e cobrir todo ponto da aba.
+    for muda, motivo in (({"fonte_precos": "yfinance"}, "releitura de yfinance"),
+                         ({"pontos_comparados": 0}, "nenhum ponto"),
+                         ({"pontos_que_a_aba_tem_e_o_longo_nao": 3}, "sem par")):
+        monkeypatch.setattr(me, "precos_sem_corte",
+                            lambda _df, m=muda: (aba, _conferencia(**m)))
+        with pytest.raises(RuntimeError, match=motivo):
+            me.fonte_dos_precos_da_rodada(aba, "cache_x/oos_1.pkl")

@@ -14,7 +14,13 @@ Uso:
 Grava `data/oos_comparacao_estrategias_b3.json`. A pasta do cache tem de ser
 nova ou montada depois da última mudança de preços no armazém: a conferência
 dos preços (`fonte_dos_precos_da_aba`) para a medição se o pickle não bate
-com `market.historical_prices`.
+com `market.historical_prices`. Com ``--precos-da-rodada`` a medição roda de
+propósito na rodada congelada (para comparar com uma medição anterior no
+mesmo pickle) e grava, medida, a diferença para o armazém de hoje
+(`fonte_dos_precos_da_rodada`).
+
+``rota_valor_segurada`` (29/11/2026) é a rota de valor com a mesma venda do
+``lider_segurado``; ``mesma_regra_de_venda`` traz a pareada das duas.
 """
 from __future__ import annotations
 
@@ -182,20 +188,31 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="mede e imprime sem gravar")
     ap.add_argument("--cache-dir", type=Path, default=None,
                     help="a rodada da aba (o mesmo pickle de medir_oos_carteira_b3.py)")
+    ap.add_argument("--precos-da-rodada", action="store_true",
+                    help=("mede na rodada congelada mesmo que o armazém de hoje "
+                          "difira dela; grava a diferença medida"))
     args = ap.parse_args()
+    if args.precos_da_rodada and args.cache_dir is None:
+        ap.error("--precos-da-rodada exige --cache-dir")
 
     import core.b3_comparacao_estrategias as ce
     from scripts.medir_estrategias_fundamentalistas_b3 import (
         _cadeia_do_dividendo_segurado,
         diferenca_pareada,
         fonte_dos_precos_da_aba,
+        fonte_dos_precos_da_rodada,
         montar_recorte,
     )
     from scripts.medir_lider_filtro_nota_fatores_b3 import aplicar_filtro_na_safra
     from scripts.medir_nota_fatores_b3 import _tirar_piores_pela_nota
 
     rc = montar_recorte(args.cache_dir)
-    fonte = fonte_dos_precos_da_aba(rc["precos"])
+    if args.precos_da_rodada:
+        pickles = sorted(p.name for p in Path(args.cache_dir).glob("*.pkl"))
+        rodada = Path(args.cache_dir).name + "/" + ",".join(pickles)
+        fonte = fonte_dos_precos_da_rodada(rc["precos"], rodada)
+    else:
+        fonte = fonte_dos_precos_da_aba(rc["precos"])
     M, oos, fe, prep = rc["M"], rc["oos"], rc["fe"], rc["prep"]
     nf = prep["nf"]
     resultados, precos, params, decisao = prep["rodada"]
@@ -294,7 +311,7 @@ def main() -> int:
 
     # §19, §20, §23, §28: escolhas de pesos iguais do recorte.
     rotulos = [fe.ROTA_VALOR, fe.FORMULA_MAGICA, fe.QUALIDADE_CONSTANTE,
-               fe.QUALIDADE_3_ANOS, fe.LIDER_SEGURADO,
+               fe.QUALIDADE_3_ANOS, fe.LIDER_SEGURADO, fe.ROTA_SEGURADA,
                *[fe.rotulo_rota_topn(n) for n in fe.TAMANHOS_ROTA_ENXUTA],
                fe.DIVIDENDO_6,
                *[fe.rotulo_dividendo_topn(n) for n in fe.TAMANHOS_DIVIDENDO_TOPN]]
@@ -423,6 +440,25 @@ def main() -> int:
     escolha = ce.escolher_padrao(tabela, PADRAO_ATUAL)
     print(f"padrao: {escolha}", flush=True)
 
+    # Pedido de 29/11/2026: rota e líder com a MESMA venda (só sai quem
+    # degradar). Diferença pareada safra a safra, rota menos líder.
+    mesma_venda = {
+        "regra": ("entra quem a estratégia escolhe em abril; quem já está só sai se "
+                  "deixar o universo, falhar na trava de solvência ou tiver prejuízo "
+                  "no último exercício; dado ausente não é degradação; pesos iguais "
+                  "entre todos"),
+        "rota": fe.ROTA_SEGURADA, "lider": fe.LIDER_SEGURADO,
+        "rota_menos_lider": pareada(fe.LIDER_SEGURADO, fe.ROTA_SEGURADA),
+        "saidas_por_safra": {
+            "rota": {str(s): v for s, v in sorted(rc["saidas_rota"].items()) if v},
+            "lider": {str(s): v for s, v in sorted(rc["saidas_lider"].items()) if v},
+        },
+    }
+    rml = mesma_venda["rota_menos_lider"]
+    print(f"mesma_venda rota-lider: media={rml['media']} ic95={rml['ic95']} "
+          f"safras={[(t['safra'], round(t['dif'], 4)) for t in rml['safras']]}",
+          flush=True)
+
     saida = {
         "versao_regua": ce.VERSAO,
         "versao_metodologia": SCORE_VERSION,
@@ -471,6 +507,7 @@ def main() -> int:
         "estrategias": tabela,
         "escolha": escolha,
         "decisao_do_usuario": DECISAO_DO_USUARIO,
+        "mesma_regra_de_venda": mesma_venda,
         "limites": [
             "nove safras; com ~20 estratégias, alguma passar R1 por sorte é provável",
             "estratégias sobrepostas: não são testes independentes",
