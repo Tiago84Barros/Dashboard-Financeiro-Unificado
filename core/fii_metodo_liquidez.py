@@ -52,8 +52,14 @@ MEDIDA_6M = "liquidez_diaria"
 
 ROTULO_MEDIDA = {
     MEDIDA_12M: "liquidez média de 12 meses (fita da B3)",
-    MEDIDA_6M: "liquidez diária (mediana de 6 meses)",
+    # Não é uma régua só: o app arbitra, fundo a fundo, entre a mediana de 6
+    # meses da fita da B3 e a liquidez declarada no cadastro.
+    MEDIDA_6M: "liquidez diária arbitrada (fita da B3 ou cadastro, por fundo)",
 }
+
+#: Origem da liquidez arbitrada (``liquidez_origem`` da vitrine), para a tela.
+ROTULO_ORIGEM = {"fita_b3": "fita da B3", "declarada": "cadastro",
+                 "ausente": "não informada"}
 
 _EPS = 1e-9
 _POLITICA = PortfolioPolicy()
@@ -155,10 +161,24 @@ def escolher_medida(linhas: Iterable[dict]) -> tuple[str, str | None]:
     linhas = list(linhas)
     if any(_numero(linha.get(MEDIDA_12M)) is not None for linha in linhas):
         return MEDIDA_12M, None
+    contagem: dict[str, int] = {}
+    for linha in linhas:
+        if _numero(linha.get(MEDIDA_6M)) is None:
+            continue
+        origem = _texto(linha.get("liquidez_origem")) or ""
+        rotulo = {"fita_b3": "da fita da B3",
+                  "declarada": "do cadastro"}.get(origem, "sem origem informada")
+        contagem[rotulo] = contagem.get(rotulo, 0) + 1
+    partes = ", ".join(f"{n} {rotulo}" for rotulo, n in
+                       sorted(contagem.items(), key=lambda par: (-par[1], par[0])))
     return MEDIDA_6M, (
         "A vitrine lida ainda não traz a liquidez média de 12 meses (ela entra "
-        "na próxima publicação). A fila usa a liquidez diária de 6 meses "
-        "(mediana), a mesma do piso da seleção integrada, para todos os fundos.")
+        "na próxima publicação). Até lá, a fila usa a liquidez diária que o app "
+        "arbitra fundo a fundo, a mesma do piso da seleção integrada: a mediana "
+        "de 6 meses da fita da B3 quando ela existe e confere, ou a liquidez "
+        "declarada no cadastro. Não é uma régua só, e a coluna \"Origem da "
+        "liquidez\" mostra a de cada fundo"
+        + (f" ({partes})." if partes else "."))
 
 
 def _ticker(linha: dict) -> str:
@@ -258,6 +278,50 @@ def _situacao_dos_controles(elegiveis: list[dict], regra: RegraDiversificada
     situacoes.append({**CONTROLE_GESTORA, "teto": None, "cobertura": None,
                       "fundos_aplicaveis": None, "fundos_com_dado": 0})
     return situacoes
+
+
+def _conferir_cobertura_na_carteira(situacoes: list[dict], escolhidos: list[dict],
+                                    regra: RegraDiversificada) -> list[str]:
+    """Mede a cobertura de cada teto ativo nos fundos ESCOLHIDOS.
+
+    A cobertura dos elegíveis decide se o teto entra na montagem. Mas um fundo
+    sem o dado não soma exposição a nada, e a fila pode escolher justamente os
+    que não têm o dado: 80% dos 100 elegíveis com administrador e nenhum dos 20
+    escolhidos. Aí o teto "ativo" não mediu a carteira. Quando a cobertura na
+    carteira fica abaixo do mínimo, o controle passa a "sem dados" -- a tela
+    não pode dizer que a carteira cumpre um teto que ela não consegue medir.
+    """
+    avisos = []
+    por_chave = {controle["chave"]: controle for controle in CONTROLES}
+    for item in situacoes:
+        controle = por_chave.get(item["chave"])
+        item.setdefault("cobertura_carteira", None)
+        if controle is None or not escolhidos:
+            continue
+        aplicaveis = conhecidos = 0
+        for linha in escolhidos:
+            exposicao = exposicao_do_fundo(linha, controle)
+            if exposicao == {}:
+                continue
+            aplicaveis += 1
+            if exposicao:
+                conhecidos += 1
+        if aplicaveis == 0:
+            continue
+        cobertura = conhecidos / aplicaveis
+        item["cobertura_carteira"] = cobertura
+        if item["situacao"] != "ativo" or                 cobertura + _EPS >= float(regra.cobertura_minima):
+            continue
+        item["situacao"] = "sem dados"
+        item["motivo"] = (
+            f"o teto foi usado na montagem ({item['cobertura']:.0%} dos elegíveis "
+            f"têm o dado), mas só {conhecidos} de {aplicaveis} fundos da carteira "
+            f"têm o dado ({cobertura:.0%}); abaixo do mínimo de "
+            f"{float(regra.cobertura_minima):.0%}, a carteira NÃO pode afirmar "
+            "que cumpre este teto")
+        avisos.append(f"Teto por {item['rotulo'].split(' (')[0].lower()} sem "
+                      f"dados na carteira: {item['motivo']}.")
+    return avisos
 
 
 def _controles_ativos(situacoes: list[dict]) -> list[dict]:
@@ -413,6 +477,9 @@ def montar_carteira(linhas: Iterable[dict],
         pesos = {}
 
     escolhidos_set = set(pesos)
+    avisos.extend(_conferir_cobertura_na_carteira(
+        situacoes, [linha for linha in escolhidos if linha["ticker"] in escolhidos_set],
+        regra))
     candidatos = [{
         "posicao": posicao, "ticker": linha["ticker"],
         "nome": linha.get("name"), "tipo": _tipo(linha),
@@ -420,6 +487,14 @@ def montar_carteira(linhas: Iterable[dict],
         "administrador": _texto(linha.get("manager")),
         "liquidez": linha["_liquidez"],
         "historico_meses": _numero(linha.get("history_months")),
+        # A média de 12 meses só existe na fita da B3; a de 6 é arbitrada.
+        "origem_liquidez": ("fita da B3" if medida == MEDIDA_12M else
+                            ROTULO_ORIGEM.get(_texto(linha.get("liquidez_origem")) or "",
+                                              "não informada")),
+        # Valores da vitrine, gravados com a carteira para o painel geral
+        # calcular DY e P/VP ponderados -- os mesmos campos da seleção integrada.
+        "dy_12m": _numero(linha.get("dy_12m")),
+        "pvp": _numero(linha.get("pvp")),
         "na_carteira": linha["ticker"] in escolhidos_set,
     } for posicao, linha in enumerate(elegiveis, start=1)]
     carteira = [{**item, "peso": pesos[item["ticker"]]}

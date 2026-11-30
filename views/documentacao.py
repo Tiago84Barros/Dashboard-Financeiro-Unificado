@@ -1510,10 +1510,15 @@ FLOW_SELECAO_FIIS = FlowSpec(
             (
                 "core.fii_metodo_liquidez.montar_carteira() e verificar_tetos()",
                 "Liquidez de 12 meses da vitrine (liquidez_media_12m); vitrine antiga "
-                "usa a de 6 meses e a tela avisa",
+                "usa a liquidez diária arbitrada fundo a fundo (fita da B3 ou cadastro), "
+                "com a origem de cada fundo na tabela e aviso na tela",
+                "Lista fixa desde o clique: a revisão conta da data da montagem, que vai "
+                "para a gravação junto com a data da vitrine",
+                "Teto ativo também medido na carteira escolhida: se poucos fundos dela "
+                "têm o dado, o teto vira 'sem dados'",
                 "Gestora sempre 'sem dados': a vitrine só tem o administrador",
                 "Sugestão de aporte só com compras, com as posições FII da Carteira; "
-                "sem carteira real, sem sugestão",
+                "sem carteira real, sem sugestão; posição sem cotação do dia é nomeada",
                 "Gravação com ciência: regra sem validação contra o IFIX",
             ),
             "Nenhuma seleção medida no app bateu o IFIX com amostra suficiente. Esta "

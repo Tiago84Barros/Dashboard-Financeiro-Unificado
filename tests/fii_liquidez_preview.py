@@ -21,6 +21,8 @@ def linha_sintetica(i: int, **extra) -> dict:
         "manager": f"Administradora {i % 6}", "history_months": 60,
         "liquidez_diaria": 2e6 + i * 1e3,
         "liquidez_media_12m": 9e6 - i * 1e5,
+        "liquidez_origem": "declarada" if i % 5 == 0 else "fita_b3",
+        "dy_12m": round(.08 + i * .001, 4), "pvp": .95,
     }
     if linha["tipo"] == "tijolo":
         linha["tenants"] = {"Inquilino Sintético": .5, f"Outro {i}": .5}
@@ -53,16 +55,24 @@ def carteira_sintetica(fonte: str = "real") -> dict:
     if fonte == "error":
         return {"data_source": "error", "posicoes": []}
     return {"data_source": fonte, "posicoes": [
-        {"ticker": "SINT0011", "classe": "FII", "valor_mercado": 4000.0},
-        {"ticker": "SINT0111", "classe": "FII", "valor_mercado": 500.0},
-        {"ticker": "FORA9911", "classe": "FII", "valor_mercado": 800.0},
-        {"ticker": "ACAO3", "classe": "Ações BR", "valor_mercado": 9000.0},
+        {"ticker": "SINT0011", "classe": "FII", "valor_mercado": 4000.0,
+         "cotacao_fonte": "live"},
+        # Sem cotação do dia: o valor vem da última foto da corretora.
+        {"ticker": "SINT0111", "classe": "FII", "valor_mercado": 100.0,
+         "cotacao_fonte": "snapshot", "data_referencia": "2026-11-20"},
+        {"ticker": "FORA9911", "classe": "FII", "valor_mercado": 800.0,
+         "cotacao_fonte": "live"},
+        {"ticker": "ACAO3", "classe": "Ações BR", "valor_mercado": 9000.0,
+         "cotacao_fonte": "live"},
     ]}
 
 
 def render_liquidez_preview(cenario: str = "normal", fonte_carteira: str = "real"):
     import views.fiis as view
 
+    # O teste troca a vitrine entre reruns por aqui, para provar que a lista
+    # montada não muda sozinha quando a vitrine muda.
+    cenario = st.session_state.get("_teste_cenario_vitrine", cenario)
     st.session_state["_app4_user"] = {
         "id": "11111111-1111-1111-1111-111111111111",
         "expires_at": time.time() + 600,

@@ -228,3 +228,50 @@ def test_liquidez_media_de_12_meses_exige_12_meses_de_lastro():
     media = liquidez_diaria_b3(historico, n_months=12, min_observed_months=12,
                                referencia="2026-01-05", estatistica="media")
     assert media["value"] is None
+
+
+def test_teto_ativo_nos_elegiveis_e_sem_dado_na_carteira_vira_sem_dados():
+    # 80% dos 100 elegíveis têm administrador (o mínimo), mas os 20 mais
+    # líquidos -- justamente os escolhidos -- não têm. O teto não mediu nada.
+    linhas = [_fundo(i, manager=None if i < 20 else f"A{i % 6}",
+                     liquidez_media_12m=2e7 - i * 1e5) for i in range(100)]
+    res = fml.montar_carteira(linhas)
+    assert res["status"] == "completa"
+    admin = next(c for c in res["controles"] if c["chave"] == "administrador")
+    assert admin["cobertura"] == pytest.approx(.8)
+    assert admin["cobertura_carteira"] == pytest.approx(0.0)
+    assert admin["situacao"] == "sem dados"
+    assert "NÃO pode afirmar" in admin["motivo"]
+    assert any("sem dados na carteira" in a for a in res["avisos"])
+
+
+def test_teto_ativo_com_dado_na_carteira_continua_ativo():
+    res = fml.montar_carteira(_universo())
+    admin = next(c for c in res["controles"] if c["chave"] == "administrador")
+    assert admin["situacao"] == "ativo"
+    assert admin["cobertura_carteira"] == pytest.approx(1.0)
+
+
+def test_carteira_leva_dy_e_pvp_da_vitrine_para_a_gravacao():
+    linhas = [_fundo(i, dy_12m=.09, pvp=1.02) for i in range(40)]
+    res = fml.montar_carteira(linhas)
+    assert all(item["dy_12m"] == pytest.approx(.09) for item in res["carteira"])
+    assert all(item["pvp"] == pytest.approx(1.02) for item in res["carteira"])
+    assert all(item["origem_liquidez"] == "fita da B3" for item in res["carteira"])
+
+
+def test_medida_de_reserva_diz_que_e_arbitrada_e_conta_as_origens():
+    linhas = []
+    for i in range(30):
+        linha = {k: v for k, v in _fundo(i).items() if k != "liquidez_media_12m"}
+        linha["liquidez_origem"] = ("fita_b3", "declarada", None)[i % 3]
+        linhas.append(linha)
+    res = fml.montar_carteira(linhas)
+    assert res["medida"] == fml.MEDIDA_6M
+    assert "arbitrada" in res["medida_rotulo"]
+    assert "mediana de 6 meses)" not in res["medida_rotulo"]
+    aviso = res["aviso_medida"]
+    assert "10 da fita da B3" in aviso and "10 do cadastro" in aviso
+    assert "10 sem origem informada" in aviso
+    origens = {item["origem_liquidez"] for item in res["candidatos"]}
+    assert origens == {"fita da B3", "cadastro", "não informada"}

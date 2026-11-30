@@ -2125,8 +2125,20 @@ def _assinatura_dos_controles() -> tuple:
 
 # ── Modo "Diversificada por liquidez" ────────────────────────────────────────
 
-_CHAVE_REGRA_LIQUIDEZ = "fii_liq_regra_rodada"
+#: A montagem fica guardada na sessão desde o clique: a lista é o alvo até a
+#: próxima revisão, e não pode mudar sozinha a cada rerun quando a vitrine é
+#: republicada. Guarda o resultado, a data da montagem e a da vitrine.
+_CHAVE_MONTAGEM_LIQUIDEZ = "fii_liq_montagem"
 _CHAVE_ASSINATURA_LIQUIDEZ = "fii_liq_assinatura_rodada"
+
+#: Origem do preço de cada posição (``cotacao_fonte`` de ``get_carteira``).
+_ROTULO_COTACAO = {
+    "live": "cotação do dia",
+    "curva_tesouro": "cotação do dia",
+    "stale": "cotação antiga",
+    "curva_tesouro_antiga": "cotação antiga",
+    "snapshot": "sem cotação atual (última foto ou custo)",
+}
 
 _O_QUE_A_REGRA_NAO_FAZ = (
     "Esta regra **não** prevê juros, **não** tem portão de mercado, **não** "
@@ -2204,33 +2216,39 @@ def _carteira_por_liquidez() -> None:
     rodar = st.button("🚀 Montar carteira por liquidez", type="primary",
                       key="fii_liq_rodar", disabled=regra is None)
     if rodar and regra is not None:
-        st.session_state[_CHAVE_REGRA_LIQUIDEZ] = regra
+        # Só o clique lê a vitrine e monta. Uma vitrine republicada depois não
+        # troca a lista em silêncio: o alvo é o desta montagem até a revisão.
+        inputs = _mr.load_fii_methodology_inputs()
+        if _falha_de_leitura_da_vitrine(inputs):
+            return
+        _aviso_de_idade_da_vitrine(inputs)
+        st.session_state[_CHAVE_MONTAGEM_LIQUIDEZ] = {
+            "resultado": _fml.montar_carteira(inputs.to_dict("records"), regra),
+            "data_formacao": date.today().isoformat(),
+            "snapshot_as_of": str(inputs.attrs.get("snapshot_as_of") or ""),
+        }
         st.session_state[_CHAVE_ASSINATURA_LIQUIDEZ] = _assinatura_liquidez()
-    regra_rodada = st.session_state.get(_CHAVE_REGRA_LIQUIDEZ)
-    if regra_rodada is None:
+    montagem = st.session_state.get(_CHAVE_MONTAGEM_LIQUIDEZ)
+    if montagem is None:
         st.info("Ajuste os critérios acima e clique **🚀 Montar carteira por "
                 "liquidez**.")
         return
     if st.session_state.get(_CHAVE_ASSINATURA_LIQUIDEZ) != _assinatura_liquidez():
         st.info("Os critérios mudaram desde a última montagem. A carteira abaixo "
                 "ainda é a anterior; clique no botão para atualizá-la.")
-
-    inputs = _mr.load_fii_methodology_inputs()
-    if _falha_de_leitura_da_vitrine(inputs):
-        return
-    _aviso_de_idade_da_vitrine(inputs)
-    resultado = _fml.montar_carteira(inputs.to_dict("records"), regra_rodada)
-    _mostrar_resultado_liquidez(resultado, inputs)
+    _mostrar_resultado_liquidez(montagem)
 
 
-def _mostrar_resultado_liquidez(resultado: dict, inputs: pd.DataFrame) -> None:
+def _mostrar_resultado_liquidez(montagem: dict) -> None:
+    resultado = montagem["resultado"]
     status = resultado["status"]
+    formacao = date.fromisoformat(montagem["data_formacao"])
     st.subheader("Resultado")
     st.caption(
         f"Fila ordenada por **{resultado['medida_rotulo']}** · "
         f"{resultado['n_elegiveis']} de {resultado['n_universo']} fundos passaram "
-        "nos critérios operacionais · vitrine de "
-        f"{inputs.attrs.get('snapshot_as_of') or 'data não informada'}")
+        f"nos critérios operacionais · montada em {formacao.strftime('%d/%m/%Y')} "
+        f"com a vitrine de {montagem['snapshot_as_of'] or 'data não informada'}")
     if resultado.get("aviso_medida"):
         st.warning(resultado["aviso_medida"])
 
@@ -2260,16 +2278,19 @@ def _mostrar_resultado_liquidez(resultado: dict, inputs: pd.DataFrame) -> None:
             "Segmento": item.get("segmento") or "sem dado",
             "Administrador": item.get("administrador") or "sem dado",
             "Liquidez (R$ mi/dia)": item["liquidez"] / 1e6,
+            "Origem da liquidez": item.get("origem_liquidez") or "não informada",
             "Peso-alvo (%)": 100 * item["peso"],
         } for item in resultado["carteira"]])
         st.dataframe(tabela, hide_index=True, width="stretch", column_config={
             "Liquidez (R$ mi/dia)": st.column_config.NumberColumn(format="%.2f"),
             "Peso-alvo (%)": st.column_config.NumberColumn(format="%.1f"),
         })
-        revisao = _fml.proxima_revisao(date.today(),
-                                       resultado["regra"]["revisao_meses"])
+        revisao = _fml.proxima_revisao(formacao, resultado["regra"]["revisao_meses"])
         st.caption(f"Próxima revisão da lista: **{revisao.strftime('%d/%m/%Y')}** "
-                   "(anual). Até lá, a lista não muda; só os aportes reequilibram.")
+                   "(anual, contada da montagem). Até lá, a lista não muda; só os "
+                   "aportes reequilibram. Nesta tela, a lista fica fixa enquanto a "
+                   "sessão durar; salve a carteira-modelo para guardá-la até a "
+                   "revisão.")
 
     st.markdown("**Controles de concentração**")
     st.dataframe(pd.DataFrame([{
@@ -2279,6 +2300,8 @@ def _mostrar_resultado_liquidez(resultado: dict, inputs: pd.DataFrame) -> None:
         "Situação": controle["situacao"],
         "Cobertura": "—" if controle.get("cobertura") is None
         else f"{100 * controle['cobertura']:.0f}%",
+        "Cobertura na carteira": "—" if controle.get("cobertura_carteira") is None
+        else f"{100 * controle['cobertura_carteira']:.0f}%",
         "Observação": controle.get("motivo") or "",
     } for controle in resultado["controles"]]), hide_index=True, width="stretch")
     sem_dados = [c["rotulo"] for c in resultado["controles"]
@@ -2307,13 +2330,16 @@ def _mostrar_resultado_liquidez(resultado: dict, inputs: pd.DataFrame) -> None:
     _render_save_portfolio(
         [{"ticker": item["ticker"], "peso": item["peso"], "tipo": item.get("tipo"),
           "segmento": item.get("segmento"), "nome": item.get("nome"),
-          "score": None, "dy_12m": None, "pvp": None}
+          "score": None, "dy_12m": item.get("dy_12m"), "pvp": item.get("pvp")}
          for item in resultado["carteira"]],
         {"metodo": _fml.METODO_ID, "regra": resultado["regra"],
          "medida": resultado["medida"], "status_da_regra": status,
          "controles": [{"chave": c["chave"], "situacao": c["situacao"]}
                        for c in resultado["controles"]],
-         "snapshot_as_of": str(inputs.attrs.get("snapshot_as_of") or "")},
+         "snapshot_as_of": montagem["snapshot_as_of"],
+         "data_formacao": montagem["data_formacao"],
+         "proxima_revisao": _fml.proxima_revisao(
+             formacao, resultado["regra"]["revisao_meses"]).isoformat()},
         {"eligible_count": resultado["n_elegiveis"],
          "universe_count": resultado["n_universo"],
          "effective_assets": len(resultado["pesos"])},
@@ -2337,20 +2363,28 @@ def _motivos_da_regra_liquidez(resultado: dict) -> list[str]:
     return motivos
 
 
-def _posicoes_fii_do_usuario() -> tuple[dict[str, float] | None, str | None]:
-    """Valor de mercado de cada FII da carteira do usuário, ou o motivo de não ter."""
+def _posicoes_fii_do_usuario() -> tuple[dict[str, float] | None, str | None,
+                                         dict[str, str]]:
+    """Valor de mercado de cada FII da carteira do usuário, ou o motivo de não ter.
+
+    O terceiro item é a origem do preço de cada ticker: ``valor_mercado`` pode
+    vir da última foto da corretora ou do custo quando falta a cotação do dia,
+    e a sugestão precisa dizer em que preço a conta se apoia.
+    """
     from core.investimentos import get_carteira
     try:
         dados = get_carteira()
     except Exception as exc:  # noqa: BLE001 -- a sugestão é opcional
         _log.warning("carteira do usuário ilegível para o aporte: %s", type(exc).__name__)
-        return None, "não foi possível ler a sua carteira agora"
+        return None, "não foi possível ler a sua carteira agora", {}
     fonte = dados.get("data_source")
     if fonte == "error":
-        return None, "não foi possível ler a sua carteira agora"
+        return None, "não foi possível ler a sua carteira agora", {}
     if fonte == "mock":
-        return None, "o app está em modo de demonstração, sem a sua carteira real"
+        return (None, "o app está em modo de demonstração, sem a sua carteira real",
+                {})
     posicoes: dict[str, float] = {}
+    origens: dict[str, str] = {}
     for posicao in dados.get("posicoes") or []:
         if str(posicao.get("classe") or "") != "FII":
             continue
@@ -2361,7 +2395,15 @@ def _posicoes_fii_do_usuario() -> tuple[dict[str, float] | None, str | None]:
             continue
         if ticker and math.isfinite(valor) and valor > 0:
             posicoes[ticker] = posicoes.get(ticker, 0.0) + valor
-    return posicoes, None
+            rotulo = _ROTULO_COTACAO.get(str(posicao.get("cotacao_fonte") or ""),
+                                         "origem não informada")
+            data_ref = str(posicao.get("data_referencia") or "").strip()
+            if rotulo != "cotação do dia" and data_ref:
+                rotulo += f", de {data_ref[:10]}"
+            # Duas linhas do mesmo ticker: vale a origem mais fraca.
+            if origens.get(ticker, "cotação do dia") == "cotação do dia":
+                origens[ticker] = rotulo
+    return posicoes, None, origens
 
 
 def _sugestao_de_aporte_liquidez(pesos: dict[str, float]) -> None:
@@ -2373,18 +2415,29 @@ def _sugestao_de_aporte_liquidez(pesos: dict[str, float]) -> None:
         st.caption("Informe um valor para ver como reparti-lo entre os fundos "
                    "abaixo do peso-alvo.")
         return
-    posicoes, motivo = _posicoes_fii_do_usuario()
+    posicoes, motivo, origens = _posicoes_fii_do_usuario()
     if posicoes is None:
         st.warning(f"Sem sugestão de aporte: {motivo}. Nada foi suposto no lugar.")
         return
     sugestao = _fml.sugerir_aporte(pesos, posicoes, aporte)
     for aviso in sugestao["avisos"]:
         st.caption(aviso)
+    sem_cotacao_do_dia = sorted(t for t in posicoes if t in pesos
+                                and origens.get(t) != "cotação do dia")
+    if sem_cotacao_do_dia:
+        st.warning(
+            "Os pesos atuais destes fundos não usam a cotação do dia, e a divisão "
+            "do aporte se apoia neles: "
+            + ", ".join(f"{t} ({origens.get(t, 'origem não informada')})"
+                        for t in sem_cotacao_do_dia)
+            + ". Confira o preço antes de comprar.")
     if sugestao["compras"]:
         st.dataframe(pd.DataFrame([{
             "Ticker": compra["ticker"],
             "Comprar (R$)": compra["valor"],
             "Posição atual (R$)": compra["posicao_atual"],
+            "Preço da posição": (origens.get(compra["ticker"], "origem não informada")
+                                 if compra["posicao_atual"] > 0 else "sem posição"),
             "Peso atual (%)": 100 * compra["peso_atual"],
             "Peso depois (%)": 100 * compra["peso_depois"],
             "Peso-alvo (%)": 100 * compra["peso_alvo"],

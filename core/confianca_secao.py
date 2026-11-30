@@ -782,7 +782,8 @@ def _frescor_fii(conn) -> Componente:
 # A Carteira-modelo "Diversificada por liquidez" le a MESMA vitrine que a
 # selecao integrada (`market.fii_selection_inputs`), mas ordena pela liquidez
 # media de 12 meses (`liquidez_media_12m` no payload). Vitrine publicada antes
-# dessa chave faz a fila cair na mediana de 6 meses, com aviso na tela. A nota
+# dessa chave faz a fila cair na liquidez diaria arbitrada por fundo (fita
+# da B3 ou cadastro), com a origem de cada fundo e aviso na tela. A nota
 # mede quantos fundos da vitrine ja trazem a medida -- sem ela, o Grau de
 # Confianca diria que mede a vitrine sem dizer que o modo novo le um campo
 # que ainda pode nao estar la.
@@ -805,8 +806,9 @@ def _nota_liquidez_12m_fii(conn) -> str:
     com, total = int(com or 0), int(total or 0)
     if not com:
         return (f"Modo Diversificada por liquidez: nenhum dos {total} fundos da "
-                "vitrine traz a liquidez de 12 meses; a fila usa a mediana de "
-                "6 meses ate a proxima publicacao.")
+                "vitrine traz a liquidez de 12 meses; ate a proxima publicacao "
+                "a fila usa a liquidez diaria arbitrada por fundo (fita da B3 "
+                "ou cadastro).")
     return (f"Modo Diversificada por liquidez: {com} de {total} fundos da vitrine "
             "com liquidez media de 12 meses (fita da B3).")
 

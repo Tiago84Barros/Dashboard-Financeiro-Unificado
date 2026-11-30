@@ -128,3 +128,62 @@ def test_gravacao_pede_ciencia_de_que_a_regra_nao_foi_validada_contra_o_ifix():
     assert "sem validação de desempenho contra o IFIX" in _textos(app, "warning")
     salvar = next(b for b in app.button if b.key == "fii_save_model_liquidez")
     assert salvar.disabled
+
+
+def test_lista_montada_nao_muda_quando_a_vitrine_muda_sem_novo_clique():
+    app = _abrir()
+    antes = _tabela_com(app, "Peso-alvo (%)")["Ticker"].tolist()
+    assert len(antes) == 20
+    # A vitrine passa a ter só 6 fundos; sem clique, a lista é a mesma.
+    app.session_state["_teste_cenario_vitrine"] = "inviavel"
+    app.run()
+    assert not app.exception
+    assert _tabela_com(app, "Peso-alvo (%)")["Ticker"].tolist() == antes
+    assert "montada em" in _textos(app, "caption")
+    # Novo clique relê a vitrine e remonta.
+    app.button(key="fii_liq_rodar").click().run()
+    assert "Carteira inviável" in _textos(app, "error")
+
+
+def test_revisao_conta_da_data_da_montagem():
+    from datetime import date
+
+    app = _abrir()
+    montagem = app.session_state["fii_liq_montagem"]
+    formacao = date.fromisoformat(montagem["data_formacao"])
+    revisao = fml.proxima_revisao(formacao)
+    assert revisao.strftime("%d/%m/%Y") in _textos(app, "caption")
+    assert montagem["snapshot_as_of"] == "2026-11-28"
+
+
+def test_aporte_nomeia_posicao_sem_cotacao_do_dia():
+    app = _abrir()
+    app.number_input(key="fii_liq_aporte").set_value(1000.0).run()
+    aviso = _textos(app, "warning")
+    assert "não usam a cotação do dia" in aviso
+    assert "SINT0111 (sem cotação atual (última foto ou custo), de 2026-11-20)" in aviso
+    assert "SINT0011" not in aviso.split("não usam a cotação do dia")[1].split(".")[0]
+    compras = _tabela_com(app, "Comprar (R$)")
+    precos = dict(zip(compras["Ticker"], compras["Preço da posição"]))
+    assert precos["SINT0111"].startswith("sem cotação atual")
+    assert precos["SINT0211"] == "sem posição"
+
+
+def test_origem_da_liquidez_aparece_na_carteira():
+    app = _abrir("sem_dados")
+    carteira = _tabela_com(app, "Peso-alvo (%)")
+    assert set(carteira["Origem da liquidez"]) <= {"fita da B3", "cadastro"}
+    assert "cadastro" in set(carteira["Origem da liquidez"])
+    assert "da fita da B3" in _textos(app, "warning")
+
+
+def test_gravacao_leva_dy_pvp_e_datas_da_montagem():
+    from unittest.mock import patch
+
+    with patch("views.fiis._render_save_portfolio") as salvar:
+        _abrir()
+    port, params = salvar.call_args.args[:2]
+    assert all(item["dy_12m"] is not None and item["pvp"] == pytest.approx(.95)
+               for item in port)
+    assert params["data_formacao"] and params["proxima_revisao"]
+    assert params["snapshot_as_of"] == "2026-11-28"

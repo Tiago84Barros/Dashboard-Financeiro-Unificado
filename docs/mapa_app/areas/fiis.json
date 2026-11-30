@@ -124,14 +124,14 @@
             {
               "nome": "Resultado",
               "resumo": "Carteira completa, incompleta ou inviável",
-              "explicacao": "Faixa verde quando a carteira fecha com todos os fundos. Faixa amarela quando ela só fecha com menos fundos que o alvo, com o motivo. Faixa vermelha quando ela não fecha sem passar de algum teto: nesse caso, nenhum peso é gerado e a tela diz que o teto não foi afrouxado. Abaixo vêm a tabela da carteira, com a posição de cada fundo na fila, e a data da próxima revisão. Se a vitrine ainda não traz a liquidez de 12 meses, a fila usa a de 6 meses e a tela avisa.",
+              "explicacao": "Faixa verde quando a carteira fecha com todos os fundos. Faixa amarela quando ela só fecha com menos fundos que o alvo, com o motivo. Faixa vermelha quando ela não fecha sem passar de algum teto: nesse caso, nenhum peso é gerado e a tela diz que o teto não foi afrouxado. Abaixo vêm a tabela da carteira, com a posição de cada fundo na fila e a origem da liquidez, e a data da próxima revisão, contada do dia da montagem. A lista fica fixa desde o clique: uma vitrine nova não a troca sozinha. Se a vitrine ainda não traz a liquidez de 12 meses, a fila usa a liquidez diária que o app escolhe fundo a fundo (fita da B3 ou cadastro), e a tela avisa quantos fundos vêm de cada origem.",
               "so_admin": false,
               "fonte": "views/fiis.py:2226"
             },
             {
               "nome": "Controles de concentração",
               "resumo": "Quais tetos foram aplicados e quais ficaram sem dados",
-              "explicacao": "Tabela com cada teto, a situação (ativo, sem dados ou não se aplica) e a cobertura. Teto sem dado suficiente não é aplicado e aparece como sem dados. A gestora aparece sempre como sem dados: o app só tem o administrador do fundo. Seções que abrem ao clicar listam os fundos pulados por teto e os que ficaram fora dos critérios, com o motivo.",
+              "explicacao": "Tabela com cada teto, a situação (ativo, sem dados ou não se aplica), a cobertura entre os fundos elegíveis e a cobertura na carteira escolhida. Teto sem dado suficiente não é aplicado e aparece como sem dados. Se poucos fundos da carteira têm o dado, o teto também vira sem dados, porque a carteira não consegue provar que o cumpre. A gestora aparece sempre como sem dados: o app só tem o administrador do fundo. Seções que abrem ao clicar listam os fundos pulados por teto e os que ficaram fora dos critérios, com o motivo.",
               "so_admin": false,
               "fonte": "views/fiis.py:2274"
             },
