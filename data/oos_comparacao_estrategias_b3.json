@@ -2,7 +2,7 @@
   "versao_regua": "1.3.2",
   "versao_metodologia": "2.33.0",
   "versao_presets": "b3-presets-1.0.0",
-  "medido_em": "2026-11-28T18:44:26",
+  "medido_em": "2026-11-29T21:48:20",
   "perfil": "Equilibrado (padrão)",
   "safras": [
     2017,
@@ -29,7 +29,7 @@
     "trajetoria": "investido = capital x (1 + líquido) / (1 + bruto), o custo de abril; renda = investido x renda_caixa; capital seguinte = investido x (1 + valorização); safra sem rendimento deixa a trajetória insuficiente (R2 e R3 reprovam)"
   },
   "fonte": {
-    "precos": "mensal ajustado de market.historical_prices: os da aba, conferidos ponto a ponto contra uma releitura do armazém",
+    "precos": "mensal ajustado de market.historical_prices como estava na rodada congelada cache_oos_2611/oos_b41e5e8c07.pkl: o armazém de hoje difere dela pelo ajuste de proventos e eventos registrados depois (ver divergencias_dos_precos)",
     "conferencia_dos_precos": {
       "fonte_precos": "market.historical_prices",
       "fonte_precos_erro": null,
@@ -40,11 +40,99 @@
       "colunas_sem_preco_sem_corte": 0,
       "pontos_comparados": 47356,
       "pontos_que_a_aba_tem_e_o_longo_nao": 0,
-      "maior_diferenca_relativa": 0.0
+      "maior_diferenca_relativa": 43367.61619047619
+    },
+    "rodada_congelada": "cache_oos_2611/oos_b41e5e8c07.pkl",
+    "divergencias_dos_precos": {
+      "colunas_que_diferem": 338,
+      "colunas": 470,
+      "maior_diferenca_de_retorno_mensal": 0.8974358974358975,
+      "maiores": [
+        {
+          "ticker": "FICT3",
+          "maior_diferenca_relativa": 43367.61619047619,
+          "meses": 121,
+          "de": "2016-11-30",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.7532693984306887
+        },
+        {
+          "ticker": "CEGR3",
+          "maior_diferenca_relativa": 1.0,
+          "meses": 1,
+          "de": "2026-07-31",
+          "ate": "2026-07-31",
+          "maior_diferenca_de_retorno_mensal": 0.8974358974358975
+        },
+        {
+          "ticker": "RAIZ4",
+          "maior_diferenca_relativa": 0.991485,
+          "meses": 64,
+          "de": "2021-08-31",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.43233333333333324
+        },
+        {
+          "ticker": "AZEV3",
+          "maior_diferenca_relativa": 0.7567567567567568,
+          "meses": 1,
+          "de": "2026-11-30",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.6815968841285297
+        },
+        {
+          "ticker": "AALR3",
+          "maior_diferenca_relativa": 0.6030534351145038,
+          "meses": 1,
+          "de": "2026-11-30",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.31854838709677413
+        },
+        {
+          "ticker": "OSXB3",
+          "maior_diferenca_relativa": 0.47272727272727283,
+          "meses": 1,
+          "de": "2026-11-30",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.5200000000000001
+        },
+        {
+          "ticker": "SEQL3",
+          "maior_diferenca_relativa": 0.41082164328657317,
+          "meses": 1,
+          "de": "2026-11-30",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.6833333333333333
+        },
+        {
+          "ticker": "PCAR3",
+          "maior_diferenca_relativa": 0.41015624999999994,
+          "meses": 1,
+          "de": "2026-11-30",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.5048076923076921
+        },
+        {
+          "ticker": "SIMH3",
+          "maior_diferenca_relativa": 0.3860869565217391,
+          "meses": 1,
+          "de": "2026-11-30",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.45867768595041314
+        },
+        {
+          "ticker": "ESTR4",
+          "maior_diferenca_relativa": 0.3562231759656653,
+          "meses": 1,
+          "de": "2026-11-30",
+          "ate": "2026-11-30",
+          "maior_diferenca_de_retorno_mensal": 0.3531914893617022
+        }
+      ]
     },
     "proventos_do_banco": 381,
     "proventos_do_banco_sem_base": 70,
-    "fundamentos": "aba de Criação de Portfólio B3 sobre armazem local"
+    "fundamentos": "aba de Criação de Portfólio B3 sobre banco publicado (nuvem)"
   },
   "pesos_iguais": {
     "renda": {
@@ -53,10 +141,10 @@
           "safra": 2017,
           "capital_inicio": 100000.0,
           "capital_investido": 100000.0,
-          "renda": 3053.918693522969,
+          "renda": 3053.918469585481,
           "renda_imputada": 284.5835185091179,
-          "rendimento": 0.036313051939061286,
-          "renda_caixa": 0.03053918693522969,
+          "rendimento": 0.036313049865518233,
+          "renda_caixa": 0.03053918469585481,
           "valorizacao": 0.28541741806446275,
           "fator_custo": 1.0,
           "retorno": 0.25369392765126486
@@ -65,10 +153,10 @@
           "safra": 2018,
           "capital_inicio": 128541.74180644628,
           "capital_investido": 128541.74180644628,
-          "renda": 4114.186501961477,
+          "renda": 4114.18644881211,
           "renda_imputada": 339.1763794059184,
-          "rendimento": 0.03629173394939438,
-          "renda_caixa": 0.032006618582751716,
+          "rendimento": 0.0362917335949981,
+          "renda_caixa": 0.032006618169272284,
           "valorizacao": 0.15914934535144504,
           "fator_custo": 1.0,
           "retorno": 0.15782033945560164
@@ -77,10 +165,10 @@
           "safra": 2019,
           "capital_inicio": 148999.07586527668,
           "capital_investido": 148999.07586527668,
-          "renda": 5038.6994847345695,
+          "renda": 5024.614718604703,
           "renda_imputada": 248.7385697062234,
-          "rendimento": 0.03392446464937047,
-          "renda_caixa": 0.033816984806607164,
+          "rendimento": 0.033827913164479355,
+          "renda_caixa": 0.03372245558856958,
           "valorizacao": -0.12135129881676257,
           "fator_custo": 1.0,
           "retorno": -0.07373992027676457
@@ -89,10 +177,10 @@
           "safra": 2020,
           "capital_inicio": 130917.84448652802,
           "capital_investido": 130917.84448652802,
-          "renda": 4286.719630361572,
+          "renda": 4286.7197664339465,
           "renda_imputada": 408.9238735772413,
-          "rendimento": 0.02797836827547623,
-          "renda_caixa": 0.032743585468997645,
+          "rendimento": 0.027978369266346084,
+          "renda_caixa": 0.03274358650836989,
           "valorizacao": 0.5751797512426094,
           "fator_custo": 1.0,
           "retorno": 0.5408524351647683
@@ -101,10 +189,10 @@
           "safra": 2021,
           "capital_inicio": 206219.13771150782,
           "capital_investido": 206219.13771150782,
-          "renda": 10157.498636181857,
+          "renda": 10157.498597025964,
           "renda_imputada": 458.93821868437,
-          "rendimento": 0.05488202577926356,
-          "renda_caixa": 0.0492558486516018,
+          "rendimento": 0.05488202560553886,
+          "renda_caixa": 0.04925584846172663,
           "valorizacao": -0.022993123213437123,
           "fator_custo": 1.0,
           "retorno": 0.03917631051626266
@@ -113,10 +201,10 @@
           "safra": 2022,
           "capital_inicio": 201477.51566913835,
           "capital_investido": 201477.51566913835,
-          "renda": 10719.356491117831,
+          "renda": 10719.356550227569,
           "renda_imputada": 463.8004199689497,
-          "rendimento": 0.06653233844910912,
-          "renda_caixa": 0.053203735689896565,
+          "rendimento": 0.06653233877350806,
+          "renda_caixa": 0.053203735983277885,
           "valorizacao": -0.2090970485311961,
           "fator_custo": 1.0,
           "retorno": -0.1487468884801675
@@ -161,12 +249,12 @@
       "insuficiente": false,
       "safras_sem_rendimento": [],
       "capital_final": 223048.13255474024,
-      "renda_total": 71624.44260313683,
-      "crescimento_renda_aa": 0.20431542979735307,
+      "renda_total": 71610.35771594633,
+      "crescimento_renda_aa": 0.20442781312046598,
       "quedas_de_renda": 2,
-      "renda_ultimo_sobre_primeiro": 4.825875427452201,
+      "renda_ultimo_sobre_primeiro": 4.825875781323607,
       "renda_imputada_total": 2742.8309123735735,
-      "fracao_imputada": 0.03688223035098248,
+      "fracao_imputada": 0.036889217032568186,
       "safras_em_caixa": []
     },
     "cobertura_do_rendimento": {
@@ -456,10 +544,10 @@
             "safra": 2017,
             "capital_inicio": 100000.0,
             "capital_investido": 99872.85714285714,
-            "renda": 3666.052100591262,
+            "renda": 3666.051800500207,
             "renda_imputada": 364.45220044047153,
-            "rendimento": 0.03781068196770257,
-            "renda_caixa": 0.03670719157806187,
+            "rendimento": 0.03781067918548024,
+            "renda_caixa": 0.036707188573331016,
             "valorizacao": 0.28438712288320195,
             "fator_custo": 0.9987285714285715,
             "retorno": 0.27133326903721655
@@ -468,10 +556,10 @@
             "safra": 2018,
             "capital_inicio": 128275.41163983934,
             "capital_investido": 128176.83509838372,
-            "renda": 4545.94871180329,
+            "renda": 4545.948641510564,
             "renda_imputada": 417.20556416966525,
-            "rendimento": 0.040911330394682796,
-            "renda_caixa": 0.035466226860056196,
+            "rendimento": 0.040911329924641415,
+            "renda_caixa": 0.0354662263116519,
             "valorizacao": 0.1291509403387901,
             "fator_custo": 0.9992315242633374,
             "retorno": 0.14446744731852945
@@ -480,10 +568,10 @@
             "safra": 2019,
             "capital_inicio": 144730.99388099,
             "capital_investido": 144625.35840280124,
-            "renda": 5468.147527025188,
+            "renda": 5450.590671355051,
             "renda_imputada": 310.05606537322427,
-            "rendimento": 0.03801839064610814,
-            "renda_caixa": 0.037809050829078365,
+            "rendimento": 0.03789439821287956,
+            "renda_caixa": 0.037687655412230105,
             "valorizacao": -0.06707313070489618,
             "fator_custo": 0.9992701253867184,
             "retorno": -0.04443738427131794
@@ -492,10 +580,10 @@
             "safra": 2020,
             "capital_inicio": 134924.8828354077,
             "capital_investido": 134831.0568900618,
-            "renda": 5000.778743400218,
+            "renda": 5000.7789337786235,
             "renda_imputada": 485.49775826571283,
-            "rendimento": 0.031181363727000196,
-            "renda_caixa": 0.037089220085827414,
+            "rendimento": 0.031181365073087546,
+            "renda_caixa": 0.03708922149780481,
             "valorizacao": 0.595188929882954,
             "fator_custo": 0.9993046060639507,
             "retorno": 0.5569124730556005
@@ -504,10 +592,10 @@
             "safra": 2021,
             "capital_inicio": 215081.00935544536,
             "capital_investido": 214884.15746316855,
-            "renda": 10839.835225213572,
+            "renda": 10839.835169015741,
             "renda_imputada": 658.6832922066931,
-            "rendimento": 0.059139735056732146,
-            "renda_caixa": 0.05044501815854682,
+            "rendimento": 0.05913973481745097,
+            "renda_caixa": 0.050445017897020654,
             "valorizacao": -0.01699400662010142,
             "fator_custo": 0.9990847546565513,
             "retorno": 0.05871244080412086
@@ -516,10 +604,10 @@
             "safra": 2022,
             "capital_inicio": 211232.41466868453,
             "capital_investido": 211105.15905417135,
-            "renda": 13262.525020742562,
+            "renda": 13262.525104408207,
             "renda_imputada": 656.4766248591169,
-            "rendimento": 0.07710660497760487,
-            "renda_caixa": 0.0628242582046007,
+            "rendimento": 0.07710660541582799,
+            "renda_caixa": 0.06282425860092283,
             "valorizacao": -0.18431381652647483,
             "fator_custo": 0.9993975564085996,
             "retorno": -0.11433070835582093
@@ -564,12 +652,12 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 246259.20928050732,
-        "renda_total": 85471.81005985831,
-        "crescimento_renda_aa": 0.22103734749022785,
+        "renda_total": 85454.25305165062,
+        "crescimento_renda_aa": 0.22116825324040734,
         "quedas_de_renda": 2,
-        "renda_ultimo_sobre_primeiro": 4.959445901157713,
+        "renda_ultimo_sobre_primeiro": 4.959446307121795,
         "renda_imputada_total": 3678.338859184514,
-        "fracao_imputada": 0.041260041668857,
+        "fracao_imputada": 0.041268168919223004,
         "safras_em_caixa": []
       },
       "cobertura_do_rendimento": {
@@ -699,10 +787,10 @@
             "safra": 2017,
             "capital_inicio": 100000.0,
             "capital_investido": 99870.9523809524,
-            "renda": 3608.2967442636345,
+            "renda": 3608.2964323328288,
             "renda_imputada": 357.38336707210215,
-            "rendimento": 0.03732008477024819,
-            "renda_caixa": 0.036129591820652514,
+            "rendimento": 0.0373200818782013,
+            "renda_caixa": 0.036129588697313864,
             "valorizacao": 0.322966861893665,
             "fator_custo": 0.9987095238095239,
             "retorno": 0.28015265571170134
@@ -711,10 +799,10 @@
             "safra": 2018,
             "capital_inicio": 132125.96046576023,
             "capital_investido": 132025.6624298689,
-            "renda": 4874.406097981205,
+            "renda": 4874.406021555351,
             "renda_imputada": 477.20787521836326,
-            "rendimento": 0.04300504673346799,
-            "renda_caixa": 0.03692014119278102,
+            "rendimento": 0.0430050462373132,
+            "renda_caixa": 0.036920140613909816,
             "valorizacao": 0.15667409588355696,
             "fator_custo": 0.9992408907716716,
             "retorno": 0.15445857064326218
@@ -723,10 +811,10 @@
             "safra": 2019,
             "capital_inicio": 152710.6637244963,
             "capital_investido": 152609.69781713164,
-            "renda": 5884.636944198439,
+            "renda": 5864.637157848987,
             "renda_imputada": 353.1984986562126,
-            "rendimento": 0.038910696136025165,
-            "renda_caixa": 0.038560045844857456,
+            "rendimento": 0.03877684066833522,
+            "renda_caixa": 0.03842899397439627,
             "valorizacao": -0.06956268823099784,
             "fator_custo": 0.9993388418012065,
             "retorno": -0.04829421784888943
@@ -735,10 +823,10 @@
             "safra": 2020,
             "capital_inicio": 141993.75698685172,
             "capital_investido": 141896.64785857848,
-            "renda": 5282.559627345655,
+            "renda": 5282.559833536091,
             "renda_imputada": 525.8211692680358,
-            "rendimento": 0.03134367933004845,
-            "renda_caixa": 0.03722822002539853,
+            "rendimento": 0.03134368071534223,
+            "renda_caixa": 0.03722822147850147,
             "valorizacao": 0.6101481862453219,
             "fator_custo": 0.9993161028320263,
             "retorno": 0.5525527068778491
@@ -747,10 +835,10 @@
             "safra": 2021,
             "capital_inicio": 228474.6301837813,
             "capital_investido": 228259.00348969604,
-            "renda": 11527.750277176685,
+            "renda": 11527.75021574227,
             "renda_imputada": 720.0602005707445,
-            "rendimento": 0.05925233211956672,
-            "renda_caixa": 0.05050293789483342,
+            "rendimento": 0.05925233187331619,
+            "renda_caixa": 0.05050293762568998,
             "valorizacao": -0.011444396273512701,
             "fator_custo": 0.9990562335349364,
             "retorno": 0.05406301948156189
@@ -759,10 +847,10 @@
             "safra": 2022,
             "capital_inicio": 225646.71700076284,
             "capital_investido": 225513.4416652753,
-            "renda": 14131.106328998872,
+            "renda": 14131.106423340172,
             "renda_imputada": 507.8544395143699,
-            "rendimento": 0.07627348459576044,
-            "renda_caixa": 0.06266192482651817,
+            "rendimento": 0.07627348505832927,
+            "renda_caixa": 0.0626619252448582,
             "valorizacao": -0.19506998257787747,
             "fator_custo": 0.9994093628426817,
             "retorno": -0.14480847430640387
@@ -807,12 +895,12 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 258117.95655164836,
-        "renda_total": 89763.55066374452,
-        "crescimento_renda_aa": 0.2233387490428913,
+        "renda_total": 89743.55072813573,
+        "crescimento_renda_aa": 0.22347759007981827,
         "quedas_de_renda": 2,
-        "renda_ultimo_sobre_primeiro": 5.447357038249617,
+        "renda_ultimo_sobre_primeiro": 5.44735750916394,
         "renda_imputada_total": 3796.023956634309,
-        "fracao_imputada": 0.040573334926294884,
+        "fracao_imputada": 0.040582010014766204,
         "safras_em_caixa": []
       },
       "cobertura_do_rendimento": {
@@ -1299,10 +1387,10 @@
             "safra": 2018,
             "capital_inicio": 122161.0088717667,
             "capital_investido": 121965.23468633048,
-            "renda": 5815.640103750137,
+            "renda": 5815.63946833068,
             "renda_imputada": 0.0,
-            "rendimento": 0.04951303309704227,
-            "renda_caixa": 0.04768276893581001,
+            "rendimento": 0.04951302863164912,
+            "renda_caixa": 0.047682763725969204,
             "valorizacao": 0.35467741129807284,
             "fator_custo": 0.9983974085737806,
             "retorno": 0.33067570276536196
@@ -1395,12 +1483,12 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 433599.1838211991,
-        "renda_total": 174923.44805369189,
-        "crescimento_renda_aa": 0.2505258296728319,
+        "renda_total": 174923.44741827244,
+        "crescimento_renda_aa": 0.2505258365044829,
         "quedas_de_renda": 2,
         "renda_ultimo_sobre_primeiro": 4.697984663853501,
         "renda_imputada_total": 8965.99806783075,
-        "fracao_imputada": 0.048757545671792406,
+        "fracao_imputada": 0.04875754584027132,
         "safras_em_caixa": []
       },
       "cobertura_do_rendimento": {
@@ -1559,10 +1647,10 @@
         "media_sem_melhor_safra": 0.03292973279451373
       },
       "com_ir_vs_equal_weight": {
-        "media": 0.02806641525403344,
+        "media": 0.02806641525403348,
         "ic95": [
-          -0.0053566649598153,
-          0.060386926363556866
+          -0.005356664959815299,
+          0.060386926363556845
         ],
         "n_safras": 9,
         "safras_negativas": [
@@ -1572,7 +1660,7 @@
         ],
         "ic_cruza_zero": true,
         "melhor_safra": 2024,
-        "media_sem_melhor_safra": 0.01907894042488733
+        "media_sem_melhor_safra": 0.01907894042488737
       },
       "giro_medio_anual": 0.4504738964720471,
       "renda": {
@@ -1593,10 +1681,10 @@
             "safra": 2018,
             "capital_inicio": 129761.33277956703,
             "capital_investido": 129583.18182842286,
-            "renda": 4748.9800529173845,
+            "renda": 4748.979827881469,
             "renda_imputada": 374.7826534290051,
-            "rendimento": 0.040135706866631586,
-            "renda_caixa": 0.03664812042665663,
+            "rendimento": 0.04013570537816721,
+            "renda_caixa": 0.03664811869004303,
             "valorizacao": 0.21926479946174046,
             "fator_custo": 0.9986270875358008,
             "retorno": 0.23861892995095246
@@ -1605,10 +1693,10 @@
             "safra": 2019,
             "capital_inicio": 157996.21220564627,
             "capital_investido": 157847.458066853,
-            "renda": 6387.774584491559,
+            "renda": 6327.095050918424,
             "renda_imputada": 111.60042346657686,
-            "rendimento": 0.040290386663029885,
-            "renda_caixa": 0.04046802313272698,
+            "rendimento": 0.03989774395780603,
+            "renda_caixa": 0.040083604312707494,
             "valorizacao": -0.10981542607707236,
             "fator_custo": 0.9990584955378572,
             "retorno": -0.09130613788704989
@@ -1617,10 +1705,10 @@
             "safra": 2020,
             "capital_inicio": 140513.37220405872,
             "capital_investido": 140339.65833131754,
-            "renda": 4907.496670387225,
+            "renda": 4907.49730688968,
             "renda_imputada": 746.0923531641115,
-            "rendimento": 0.03292292989545214,
-            "renda_caixa": 0.034968708978908004,
+            "rendimento": 0.03292293421924786,
+            "renda_caixa": 0.03496871351435053,
             "valorizacao": 0.6139411275028389,
             "fator_custo": 0.9987637199932196,
             "retorno": 0.626625930954819
@@ -1629,10 +1717,10 @@
             "safra": 2021,
             "capital_inicio": 226499.94640060983,
             "capital_investido": 226179.06827051492,
-            "renda": 16029.49877244508,
+            "renda": 16029.498593299793,
             "renda_imputada": 1135.5492921558664,
-            "rendimento": 0.08278048457357193,
-            "renda_caixa": 0.07087083210225918,
+            "rendimento": 0.08278048384889178,
+            "renda_caixa": 0.07087083131020849,
             "valorizacao": 0.030916573714955594,
             "fator_custo": 0.9985833191786837,
             "retorno": 0.12488784561329003
@@ -1641,10 +1729,10 @@
             "safra": 2022,
             "capital_inicio": 233171.75010748024,
             "capital_investido": 232884.15175665956,
-            "renda": 24355.24798606506,
+            "renda": 24355.248286690046,
             "renda_imputada": 1085.5030666842472,
-            "rendimento": 0.1318998164852093,
-            "renda_caixa": 0.10458095925528603,
+            "rendimento": 0.13189981791256458,
+            "renda_caixa": 0.10458096054616384,
             "valorizacao": -0.20269252740311727,
             "fator_custo": 0.9987665814975951,
             "retorno": -0.09183906494782135
@@ -1689,12 +1777,12 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 247552.64505910414,
-        "renda_total": 112957.98055082785,
-        "crescimento_renda_aa": 0.2855049753230108,
+        "renda_total": 112897.30155020095,
+        "crescimento_renda_aa": 0.28591403415614236,
         "quedas_de_renda": 3,
         "renda_ultimo_sobre_primeiro": 7.06909602741664,
         "renda_imputada_total": 4237.097899081637,
-        "fracao_imputada": 0.036154230665007156,
+        "fracao_imputada": 0.03617295960027725,
         "safras_em_caixa": []
       },
       "cobertura_do_rendimento": {
@@ -1942,10 +2030,10 @@
             "safra": 2022,
             "capital_inicio": 193610.88287146043,
             "capital_investido": 193283.25931990333,
-            "renda": 14315.694908987316,
+            "renda": 14315.695145005624,
             "renda_imputada": 0.0,
-            "rendimento": 0.08602755694375389,
-            "renda_caixa": 0.0740658811288638,
+            "rendimento": 0.08602755829395484,
+            "renda_caixa": 0.07406588234996442,
             "valorizacao": -0.137025306605685,
             "fator_custo": 0.998307824711617,
             "retorno": -0.06480359070854547
@@ -1990,8 +2078,8 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 210215.51441285008,
-        "renda_total": 90043.32540078182,
-        "crescimento_renda_aa": 0.17973675954392498,
+        "renda_total": 90043.32563680012,
+        "crescimento_renda_aa": 0.1797367598680908,
         "quedas_de_renda": 5,
         "renda_ultimo_sobre_primeiro": 3.170968262468699,
         "renda_imputada_total": 0.0,
@@ -2762,6 +2850,295 @@
         ]
       }
     },
+    "rota_valor_segurada": {
+      "vs_equal_weight": {
+        "media": 0.10966944911001009,
+        "ic95": [
+          0.04322344123510885,
+          0.21059108521234826
+        ],
+        "n_safras": 9,
+        "safras_negativas": [],
+        "ic_cruza_zero": false,
+        "melhor_safra": 2020,
+        "media_sem_melhor_safra": 0.06397867182461402
+      },
+      "com_ir_vs_equal_weight": {
+        "media": 0.09225966255391288,
+        "ic95": [
+          0.024388005326662226,
+          0.1936549504316648
+        ],
+        "n_safras": 9,
+        "safras_negativas": [
+          2021
+        ],
+        "ic_cruza_zero": false,
+        "melhor_safra": 2020,
+        "media_sem_melhor_safra": 0.04633612955322858
+      },
+      "giro_medio_anual": 0.37514135636014545,
+      "renda": {
+        "anos": [
+          {
+            "safra": 2017,
+            "capital_inicio": 100000.0,
+            "capital_investido": 99850.0,
+            "renda": 6791.757339378147,
+            "renda_imputada": 36.95252800713871,
+            "rendimento": 0.06682408692092467,
+            "renda_caixa": 0.06801960279797843,
+            "valorizacao": 0.2234452566025708,
+            "fator_custo": 0.9984999999999999,
+            "retorno": 0.3846713180282506
+          },
+          {
+            "safra": 2018,
+            "capital_inicio": 122161.0088717667,
+            "capital_investido": 122006.20297225937,
+            "renda": 5330.140751750796,
+            "renda_imputada": 422.42036351130565,
+            "rendimento": 0.049920269795199965,
+            "renda_caixa": 0.04368745704644798,
+            "valorizacao": 0.2985965526941162,
+            "fator_custo": 0.9987327716025183,
+            "retorno": 0.2929918812848409
+          },
+          {
+            "safra": 2019,
+            "capital_inicio": 158436.83458707464,
+            "capital_investido": 158241.85298123007,
+            "renda": 7144.866243735798,
+            "renda_imputada": 381.89090646940787,
+            "rendimento": 0.040622650870561584,
+            "renda_caixa": 0.04515155825799948,
+            "valorizacao": -0.0027434347610418835,
+            "fator_custo": 0.9987693416978902,
+            "retorno": 0.007406584895411461
+          },
+          {
+            "safra": 2020,
+            "capital_inicio": 157807.7267811097,
+            "capital_investido": 157676.39841289626,
+            "renda": 10984.271033549681,
+            "renda_imputada": 298.9714867757049,
+            "rendimento": 0.051496406212773564,
+            "renda_caixa": 0.0696633811027693,
+            "valorizacao": 0.9502023719367146,
+            "fator_custo": 0.9991677950700374,
+            "retorno": 1.016048102557947
+          },
+          {
+            "safra": 2021,
+            "capital_inicio": 307500.88618326874,
+            "capital_investido": 307244.7200266616,
+            "renda": 20223.93663552687,
+            "renda_imputada": 1372.3325568617504,
+            "rendimento": 0.07276817901967238,
+            "renda_caixa": 0.06582354493763769,
+            "valorizacao": -0.0262234444986976,
+            "fator_custo": 0.9991669417288948,
+            "retorno": 0.050321834733483506
+          },
+          {
+            "safra": 2022,
+            "capital_inicio": 299187.70516352454,
+            "capital_investido": 298700.6112811587,
+            "renda": 26191.260694803743,
+            "renda_imputada": 1351.0862057240238,
+            "rendimento": 0.11051712529526056,
+            "renda_caixa": 0.0876839875970345,
+            "valorizacao": -0.19449305180174128,
+            "fator_custo": 0.9983719455246344,
+            "retorno": -0.10298064951690988
+          },
+          {
+            "safra": 2023,
+            "capital_inicio": 240605.41781804053,
+            "capital_investido": 240466.40136662038,
+            "renda": 18631.406881880237,
+            "renda_imputada": 765.8135819090166,
+            "rendimento": 0.0760083034302092,
+            "renda_caixa": 0.07748029153342875,
+            "valorizacao": 0.24366420518365847,
+            "fator_custo": 0.9994222222729611,
+            "retorno": 0.278741438401791
+          },
+          {
+            "safra": 2024,
+            "capital_inicio": 299059.45592899254,
+            "capital_investido": 298832.01501518296,
+            "renda": 17716.078540345778,
+            "renda_imputada": 1037.963092597105,
+            "rendimento": 0.067132927602516,
+            "renda_caixa": 0.059284406121765984,
+            "valorizacao": -0.10142594580206722,
+            "fator_custo": 0.9992394792764433,
+            "retorno": -0.03540438813050717
+          },
+          {
+            "safra": 2025,
+            "capital_inicio": 268522.6952563305,
+            "capital_investido": 268310.785472965,
+            "renda": 24614.72051708846,
+            "renda_imputada": 0.0,
+            "rendimento": 0.08225997779132695,
+            "renda_caixa": 0.09173958651605767,
+            "valorizacao": 0.31524073742544506,
+            "fator_custo": 0.9992108310131357,
+            "retorno": 0.38150602781850207
+          }
+        ],
+        "insuficiente": false,
+        "safras_sem_rendimento": [],
+        "capital_final": 352893.2753446629,
+        "renda_total": 137628.4386380595,
+        "crescimento_renda_aa": 0.21206831997170816,
+        "quedas_de_renda": 3,
+        "renda_ultimo_sobre_primeiro": 3.624204942419539,
+        "renda_imputada_total": 5667.430721855453,
+        "fracao_imputada": 0.039550551925684733,
+        "safras_em_caixa": []
+      },
+      "cobertura_do_rendimento": {
+        "2017": 0.7000000000000001,
+        "2018": 0.9230769230769231,
+        "2019": 0.9166666666666666,
+        "2020": 0.9565217391304348,
+        "2021": 0.9166666666666666,
+        "2022": 0.98,
+        "2023": 0.979591836734694,
+        "2024": 0.9069767441860465,
+        "2025": 0.9583333333333333
+      },
+      "nomes_por_safra": {
+        "2017": 10,
+        "2018": 13,
+        "2019": 24,
+        "2020": 23,
+        "2021": 24,
+        "2022": 50,
+        "2023": 49,
+        "2024": 43,
+        "2025": 48
+      },
+      "decisao": {
+        "testes": {
+          "r1_retorno": true,
+          "r2_dividendo_crescente": false,
+          "r3_valorizacao": true
+        },
+        "candidata": false,
+        "falhou": [
+          "r2_dividendo_crescente"
+        ]
+      },
+      "vs_nota_fatores": {
+        "media": 0.09225113091714934,
+        "ic95": [
+          0.021721415201166685,
+          0.19501585547127628
+        ],
+        "n_safras": 9,
+        "safras_negativas": [
+          2021
+        ],
+        "ic_cruza_zero": false,
+        "melhor_safra": 2020,
+        "media_sem_melhor_safra": 0.04639056859399969,
+        "safras": [
+          {
+            "safra": 2017,
+            "dif": 0.11333804899103406
+          },
+          {
+            "safra": 2018,
+            "dif": 0.14852443396631143
+          },
+          {
+            "safra": 2019,
+            "dif": 0.0518439691667294
+          },
+          {
+            "safra": 2020,
+            "dif": 0.45913562950234654
+          },
+          {
+            "safra": 2021,
+            "dif": -0.008390606070637352
+          },
+          {
+            "safra": 2022,
+            "dif": 0.011350058838911048
+          },
+          {
+            "safra": 2023,
+            "dif": 0.0362842800396308
+          },
+          {
+            "safra": 2024,
+            "dif": 0.0017831542266047995
+          },
+          {
+            "safra": 2025,
+            "dif": 0.016391209593413336
+          }
+        ]
+      },
+      "vs_lider": {
+        "media": 0.09728902450465232,
+        "ic95": [
+          -0.0071477237940986375,
+          0.1967149169996415
+        ],
+        "n_safras": 9,
+        "safras_negativas": [
+          2021,
+          2024
+        ],
+        "ic_cruza_zero": true,
+        "melhor_safra": 2020,
+        "media_sem_melhor_safra": 0.07033919037212065,
+        "safras": [
+          {
+            "safra": 2017,
+            "dif": 0.25524203088160413
+          },
+          {
+            "safra": 2018,
+            "dif": 0.21292039511526006
+          },
+          {
+            "safra": 2019,
+            "dif": 0.11798660969503216
+          },
+          {
+            "safra": 2020,
+            "dif": 0.31288769756490575
+          },
+          {
+            "safra": 2021,
+            "dif": -0.13223711832368568
+          },
+          {
+            "safra": 2022,
+            "dif": 0.016014789133362184
+          },
+          {
+            "safra": 2023,
+            "dif": 0.04406641380862486
+          },
+          {
+            "safra": 2024,
+            "dif": -0.15321184160350432
+          },
+          {
+            "safra": 2025,
+            "dif": 0.2019322442702718
+          }
+        ]
+      }
+    },
     "rota_valor_top10": {
       "vs_equal_weight": {
         "media": 0.11957316474658322,
@@ -2783,8 +3160,8 @@
       "com_ir_vs_equal_weight": {
         "media": 0.10213056993121396,
         "ic95": [
-          -0.060262653365899296,
-          0.3479933016686627
+          -0.06026265336589925,
+          0.3479933016686626
         ],
         "n_safras": 9,
         "safras_negativas": [
@@ -2817,10 +3194,10 @@
             "safra": 2018,
             "capital_inicio": 122161.0088717667,
             "capital_investido": 121974.11912333936,
-            "renda": 5277.760631306675,
+            "renda": 5277.759925233628,
             "renda_imputada": 0.0,
-            "rendimento": 0.045179845319981135,
-            "renda_caixa": 0.04326951216569018,
+            "rendimento": 0.04517984035843319,
+            "renda_caixa": 0.04326950637697817,
             "valorizacao": 0.3640666004624548,
             "fator_custo": 0.998470135846508,
             "retorno": 0.3267194437143588
@@ -2913,12 +3290,12 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 270718.7730032412,
-        "renda_total": 162431.82243336606,
-        "crescimento_renda_aa": 0.2502769603694368,
+        "renda_total": 162431.82172729302,
+        "crescimento_renda_aa": 0.25027696873270866,
         "quedas_de_renda": 2,
         "renda_ultimo_sobre_primeiro": 4.467407679630655,
         "renda_imputada_total": 6074.677826941351,
-        "fracao_imputada": 0.03605010974388074,
+        "fracao_imputada": 0.03605010989493729,
         "safras_em_caixa": []
       },
       "cobertura_do_rendimento": {
@@ -3121,10 +3498,10 @@
             "safra": 2018,
             "capital_inicio": 122161.0088717667,
             "capital_investido": 121965.23468633048,
-            "renda": 5815.640103750137,
+            "renda": 5815.63946833068,
             "renda_imputada": 0.0,
-            "rendimento": 0.04951303309704227,
-            "renda_caixa": 0.04768276893581001,
+            "rendimento": 0.04951302863164912,
+            "renda_caixa": 0.047682763725969204,
             "valorizacao": 0.35467741129807284,
             "fator_custo": 0.9983974085737806,
             "retorno": 0.33067570276536196
@@ -3217,12 +3594,12 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 345342.16403281473,
-        "renda_total": 164499.10423162422,
-        "crescimento_renda_aa": 0.23364641874304493,
+        "renda_total": 164499.10359620478,
+        "crescimento_renda_aa": 0.2336464254824835,
         "quedas_de_renda": 3,
         "renda_ultimo_sobre_primeiro": 4.251051774541778,
         "renda_imputada_total": 6421.797365964069,
-        "fracao_imputada": 0.03757174989097226,
+        "fracao_imputada": 0.03757175003064986,
         "safras_em_caixa": []
       },
       "cobertura_do_rendimento": {
@@ -3420,10 +3797,10 @@
             "safra": 2018,
             "capital_inicio": 122161.0088717667,
             "capital_investido": 121965.23468633048,
-            "renda": 5815.640103750137,
+            "renda": 5815.63946833068,
             "renda_imputada": 0.0,
-            "rendimento": 0.04951303309704227,
-            "renda_caixa": 0.04768276893581001,
+            "rendimento": 0.04951302863164912,
+            "renda_caixa": 0.047682763725969204,
             "valorizacao": 0.35467741129807284,
             "fator_custo": 0.9983974085737806,
             "retorno": 0.33067570276536196
@@ -3516,12 +3893,12 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 384419.0080040233,
-        "renda_total": 177677.12762091597,
-        "crescimento_renda_aa": 0.22718160191844716,
+        "renda_total": 177677.12698549652,
+        "crescimento_renda_aa": 0.2271816086225682,
         "quedas_de_renda": 3,
         "renda_ultimo_sobre_primeiro": 4.117453109990871,
         "renda_imputada_total": 6320.476410658906,
-        "fracao_imputada": 0.034350862577396835,
+        "fracao_imputada": 0.0343508626960245,
         "safras_em_caixa": []
       },
       "cobertura_do_rendimento": {
@@ -6140,10 +6517,10 @@
             "safra": 2018,
             "capital_inicio": 121415.37905399532,
             "capital_investido": 121234.17977480275,
-            "renda": 5262.6541038428195,
+            "renda": 5262.653782002933,
             "renda_imputada": 494.4593106501134,
-            "rendimento": 0.04903152597867848,
-            "renda_caixa": 0.0434089966510963,
+            "rendimento": 0.04903152370331891,
+            "renda_caixa": 0.04340899399640035,
             "valorizacao": 0.22800635832848332,
             "fator_custo": 0.9985076085039277,
             "retorno": 0.24090523476340409
@@ -6236,12 +6613,12 @@
         "insuficiente": false,
         "safras_sem_rendimento": [],
         "capital_final": 327871.4468974304,
-        "renda_total": 135676.10125131573,
-        "crescimento_renda_aa": 0.22370164441077156,
+        "renda_total": 135676.10092947586,
+        "crescimento_renda_aa": 0.22370164815257176,
         "quedas_de_renda": 3,
         "renda_ultimo_sobre_primeiro": 4.039012456223949,
         "renda_imputada_total": 5590.1755581716625,
-        "fracao_imputada": 0.039571904097894565,
+        "fracao_imputada": 0.03957190418804925,
         "safras_em_caixa": []
       },
       "cobertura_do_rendimento": {
@@ -6401,6 +6778,394 @@
     "em": "2026-11-26",
     "confirmada_em": "2026-11-27",
     "motivo": "na régua 1.2.1 a regra escolhia a rota_valor_top20 e o usuário ficou com a rota inteira; na 1.3.0 (renda pelo pregão diário) a rota falha só a R2, por uma queda de renda a mais que pesos iguais (2024, cerca de 1%), e a regra escolheria nota_fatores; o usuário manteve a rota, fora da regra, sem mudar a regra; na 1.3.2 (renda só do provento observado) a rota passa nas três e a regra também a escolhe"
+  },
+  "mesma_regra_de_venda": {
+    "regra": "entra quem a estratégia escolhe em abril; quem já está só sai se deixar o universo, falhar na trava de solvência ou tiver prejuízo no último exercício; dado ausente não é degradação; pesos iguais entre todos",
+    "rota": "rota_valor_segurada",
+    "lider": "lider_segurado",
+    "rota_menos_lider": {
+      "media": 0.11405812748003925,
+      "ic95": [
+        0.01797707579349771,
+        0.22772332722814217
+      ],
+      "n_safras": 9,
+      "safras_negativas": [
+        2021,
+        2024
+      ],
+      "ic_cruza_zero": false,
+      "melhor_safra": 2020,
+      "media_sem_melhor_safra": 0.06957366284233223,
+      "safras": [
+        {
+          "safra": 2017,
+          "dif": 0.25524203088155417
+        },
+        {
+          "safra": 2018,
+          "dif": 0.1918599115409474
+        },
+        {
+          "safra": 2019,
+          "dif": 0.1341416797501156
+        },
+        {
+          "safra": 2020,
+          "dif": 0.4699338445816956
+        },
+        {
+          "safra": 2021,
+          "dif": -0.09269596187970897
+        },
+        {
+          "safra": 2022,
+          "dif": 0.02059807631371846
+        },
+        {
+          "safra": 2023,
+          "dif": 0.008949239648080365
+        },
+        {
+          "safra": 2024,
+          "dif": -0.02234035430620862
+        },
+        {
+          "safra": 2025,
+          "dif": 0.06083468079015941
+        }
+      ]
+    },
+    "saidas_por_safra": {
+      "rota": {
+        "2018": {
+          "CALI3": [
+            "falha_solvencia"
+          ],
+          "CGAS5": [
+            "falha_solvencia"
+          ],
+          "SAPR4": [
+            "falha_solvencia"
+          ]
+        },
+        "2020": {
+          "AXIA3": [
+            "falha_solvencia"
+          ],
+          "CGAS5": [
+            "falha_solvencia"
+          ],
+          "EGIE3": [
+            "falha_solvencia"
+          ],
+          "MMAQ4": [
+            "falha_solvencia"
+          ],
+          "MRVE3": [
+            "falha_solvencia"
+          ]
+        },
+        "2021": {
+          "CIEL3": [
+            "falha_solvencia"
+          ],
+          "ENBR3": [
+            "falha_solvencia"
+          ],
+          "EZTC3": [
+            "falha_solvencia"
+          ],
+          "PRIO3": [
+            "falha_solvencia"
+          ]
+        },
+        "2022": {
+          "CESP6": [
+            "saiu_do_universo"
+          ],
+          "CYRE3": [
+            "falha_solvencia"
+          ],
+          "LIGT3": [
+            "falha_solvencia"
+          ],
+          "MMAQ4": [
+            "falha_solvencia"
+          ],
+          "TEND3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ]
+        },
+        "2023": {
+          "BRML3": [
+            "saiu_do_universo"
+          ],
+          "CRPG5": [
+            "saiu_do_universo"
+          ],
+          "IGTI3": [
+            "saiu_do_universo"
+          ],
+          "JHSF3": [
+            "falha_solvencia"
+          ],
+          "PCAR3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "PETR3": [
+            "falha_solvencia"
+          ],
+          "PETR4": [
+            "falha_solvencia"
+          ],
+          "SYNE3": [
+            "saiu_do_universo"
+          ],
+          "YDUQ3": [
+            "prejuizo_no_ultimo_exercicio"
+          ]
+        },
+        "2024": {
+          "CAML3": [
+            "falha_solvencia"
+          ],
+          "CMIG3": [
+            "falha_solvencia"
+          ],
+          "CMIG4": [
+            "falha_solvencia"
+          ],
+          "CPFE3": [
+            "falha_solvencia"
+          ],
+          "CSNA3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "ENAT3": [
+            "falha_solvencia"
+          ],
+          "ENBR3": [
+            "saiu_do_universo"
+          ],
+          "ENEV3": [
+            "falha_solvencia"
+          ],
+          "TAEE11": [
+            "falha_solvencia"
+          ],
+          "TAEE3": [
+            "falha_solvencia"
+          ],
+          "TAEE4": [
+            "falha_solvencia"
+          ],
+          "TASA3": [
+            "saiu_do_universo"
+          ]
+        },
+        "2025": {
+          "CIEL3": [
+            "saiu_do_universo"
+          ],
+          "ISAE4": [
+            "falha_solvencia"
+          ],
+          "JBSS3": [
+            "falha_solvencia"
+          ],
+          "MMAQ4": [
+            "saiu_do_universo"
+          ],
+          "ROMI3": [
+            "saiu_do_universo"
+          ],
+          "SUZB3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "UNIP3": [
+            "saiu_do_universo"
+          ],
+          "USIM3": [
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "USIM5": [
+            "prejuizo_no_ultimo_exercicio"
+          ]
+        }
+      },
+      "lider": {
+        "2018": {
+          "WIZC3": [
+            "falha_solvencia"
+          ]
+        },
+        "2019": {
+          "BPAC11": [
+            "falha_solvencia"
+          ],
+          "CVCB3": [
+            "falha_solvencia"
+          ],
+          "EMBJ3": [
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "SUZB3": [
+            "falha_solvencia"
+          ]
+        },
+        "2020": {
+          "AXIA3": [
+            "falha_solvencia"
+          ],
+          "ENAT3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "KLBN11": [
+            "falha_solvencia"
+          ],
+          "MGLU3": [
+            "falha_solvencia"
+          ],
+          "SAPR4": [
+            "falha_solvencia"
+          ],
+          "SMFT3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "VALE3": [
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "VSPT4": [
+            "prejuizo_no_ultimo_exercicio"
+          ]
+        },
+        "2021": {
+          "CIEL3": [
+            "falha_solvencia"
+          ],
+          "COGN3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "PRIO3": [
+            "falha_solvencia"
+          ],
+          "RIAA3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "TRIS3": [
+            "falha_solvencia"
+          ],
+          "TUPY3": [
+            "prejuizo_no_ultimo_exercicio"
+          ]
+        },
+        "2022": {
+          "ABEV3": [
+            "falha_solvencia"
+          ],
+          "APTI4": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "BEEF3": [
+            "falha_solvencia"
+          ],
+          "CESP6": [
+            "saiu_do_universo"
+          ],
+          "HGTX3": [
+            "saiu_do_universo"
+          ],
+          "LAME4": [
+            "saiu_do_universo"
+          ],
+          "LOGN3": [
+            "falha_solvencia"
+          ],
+          "MGLU3": [
+            "falha_solvencia"
+          ],
+          "VIVT3": [
+            "falha_solvencia"
+          ]
+        },
+        "2023": {
+          "ITSA3": [
+            "falha_solvencia"
+          ],
+          "ITSA4": [
+            "falha_solvencia"
+          ],
+          "JHSF3": [
+            "falha_solvencia"
+          ],
+          "LCAM3": [
+            "saiu_do_universo"
+          ],
+          "MBRF3": [
+            "falha_solvencia"
+          ],
+          "PCAR3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "RANI3": [
+            "falha_solvencia"
+          ],
+          "VIVT3": [
+            "falha_solvencia"
+          ]
+        },
+        "2024": {
+          "ENAT3": [
+            "falha_solvencia"
+          ],
+          "TASA3": [
+            "saiu_do_universo"
+          ]
+        },
+        "2025": {
+          "CMIG3": [
+            "falha_solvencia"
+          ],
+          "DEXP3": [
+            "saiu_do_universo"
+          ],
+          "ISAE4": [
+            "falha_solvencia"
+          ],
+          "JBSS3": [
+            "falha_solvencia"
+          ],
+          "NEMO3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "PETR4": [
+            "falha_solvencia"
+          ],
+          "SANB4": [
+            "falha_solvencia"
+          ],
+          "SUZB3": [
+            "falha_solvencia",
+            "prejuizo_no_ultimo_exercicio"
+          ],
+          "UNIP3": [
+            "saiu_do_universo"
+          ]
+        }
+      }
+    }
   },
   "limites": [
     "nove safras; com ~20 estratégias, alguma passar R1 por sorte é provável",

@@ -78,7 +78,7 @@ SQL_FOTOS = """
 #: dividido pelos desdobramentos, grupamentos e bonificações posteriores, sem
 #: aviso no dado: BBAS3 2022 caiu à metade pelo desdobramento de 15/04/2024, e
 #: o DY anual dividido pelo fechamento da época caiu junto (12,0% para 6,0%).
-#: Conferido em 29/11/2026 (`docs/guia_metodologia_carteira_b3.md`, §31). Os
+#: Conferido em 29/11/2026 (`docs/guia_metodologia_carteira_b3.md`, §32). Os
 #: fatores que a própria foto lista não desfazem o ajuste com segurança: só
 #: 64,7% dos ticker-anos que mudaram voltam ao valor de antes, porque a brapi
 #: também erra o próprio ajuste (bonificação aplicada duas vezes, valor dobrado

@@ -71,6 +71,16 @@ a §23 não viu (§24, regra própria fixada antes de medir em 24/11/2026:
     nomes (5, 10, 15 e 20): os N de maior DY médio, desempate por ticker. Com
     menos de N que passam, fica com todos. Pesos iguais.
 
+12. ``rota_valor_segurada`` (29/11/2026, pedido do usuário: "a condição de
+    venda deve ser similar em ambas as estratégias") — a rota de valor com a
+    MESMA venda do ``lider_segurado``: entra, em abril, quem sai como
+    ``oportunidade`` na safra; quem já está só sai se degradar (deixar o
+    universo, falhar na trava de solvência ou ter prejuízo no último
+    exercício; dado ausente não é degradação). Pesos iguais entre todos.
+    Mesmo `segurar_lideres` e mesmos `motivos_de_saida` da regra 5: a
+    diferença entre as duas fica só na entrada. Comparada à regra 5, pareada,
+    na §29 (``vs_lider_segurado``).
+
 Todas leem só o que se sabia em abril/N: o retrato e o histórico da safra
 (exercícios até N-1, pela regra de vintage do motor), os múltiplos com o preço
 de fim do exercício (``data_pipeline.market.ingest``, histórico anual) e a
@@ -91,13 +101,16 @@ import pandas as pd
 
 from core.b3_value_route import OPORTUNIDADE, rank_value_opportunities
 
-VERSAO = "fundamentalistas-1.9.0"
+VERSAO = "fundamentalistas-1.10.0"
 
 ROTA_VALOR = "rota_valor"
 FORMULA_MAGICA = "formula_magica"
 QUALIDADE_CONSTANTE = "qualidade_constante"
 QUALIDADE_3_ANOS = "qualidade_3_anos"
 LIDER_SEGURADO = "lider_segurado"
+#: Regra 12: a rota de valor com a venda do líder segurado. Fora de
+#: ``ESTRATEGIAS`` (os cinco braços da §19, fixados antes daquela medição).
+ROTA_SEGURADA = "rota_valor_segurada"
 ESTRATEGIAS = (ROTA_VALOR, FORMULA_MAGICA, QUALIDADE_CONSTANTE, QUALIDADE_3_ANOS,
                LIDER_SEGURADO)
 

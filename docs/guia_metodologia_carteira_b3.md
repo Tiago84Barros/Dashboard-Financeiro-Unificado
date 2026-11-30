@@ -2566,7 +2566,112 @@ controle, e ela é negativa.
   aporte espalhado. Aportar em todas também não se separa da régua da §19
   (+1,7, IC cruza o zero).
 
-## 31. Laboratório, ciclo 2: a rota de valor é evidência ou sorte? (29/11/2026, regra registrada antes de medir)
+## 31. Rota e líder com a mesma regra de venda (29/11/2026)
+
+### Que pergunta responde
+
+Na §29, a rota de valor e o líder de cada segmento rodaram no mesmo universo,
+nas mesmas safras, com o mesmo custo e a mesma régua de renda. Mas vendiam por
+regras diferentes:
+
+- a rota vendia todo nome que saía da lista de abril;
+- o líder segurado (`lider_segurado`) só vendia o nome que piorava.
+
+O usuário pediu (29/11/2026) que a condição de venda fosse a mesma nas duas,
+e escolheu "só vende se piorar". Pergunta: **com a mesma venda, a rota ainda
+rende mais que o líder?**
+
+### O que se mede
+
+| Parte | Regra |
+|---|---|
+| Entrada | cada estratégia escolhe os nomes de abril pela própria regra |
+| Saída (igual nas duas) | o nome só sai se piorar: saiu do universo, falhou na trava de solvência ou teve prejuízo no último exercício (lucro de N−1 ≤ 0). Dado que falta não conta como piora |
+| Pesos | iguais entre os nomes da carteira |
+| Braço novo | `rota_valor_segurada` (fora dos cinco braços sob a regra da §29; versão `fundamentalistas-1.10.0`) |
+| Leitura principal | diferença pareada líquida `rota_valor_segurada` − `lider_segurado` |
+
+As duas cadeias passam pela mesma função (`manter_se_nao_degradou` dentro de
+`segurar_lideres`, em `montar_recorte`). Um teste confere que as duas usam a
+mesma regra.
+
+### Preços da rodada congelada
+
+O armazém de hoje já não bate ponto a ponto com a rodada congelada
+`cache_oos_2611`: 338 de 470 colunas de preço diferem. A causa é o ajuste de
+proventos e eventos registrados depois, que reescala o passado (FICT3 em toda a
+série, RAIZ4 desde 2021-08, CEGR3 em 2026-07; AZEV3 e AALR3 no mês parcial de
+2026-11). A medição roda com `--precos-da-rodada`: usa os preços da rodada
+congelada e grava a divergência em `fonte.divergencias_dos_precos`. O retorno
+dos cinco braços sob a regra sai igual ao da §29. A renda muda pouco, porque os
+proventos do banco são mais novos (ex.: `tirar_30`, renda total de 89.763 para
+89.743).
+
+### Resultado (29/11/2026): a rota segue à frente
+
+Leitura principal, líquida, `rota_valor_segurada` − `lider_segurado`:
+
+| Safra | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+|---|---|---|---|---|---|---|---|---|---|
+| Diferença (p.p.) | +25,5 | +19,2 | +13,4 | +47,0 | −9,3 | +2,1 | +0,9 | −2,2 | +6,1 |
+
+Média **+11,4 p.p. ao ano, IC 95% [1,8; 22,8]**, sem a melhor safra (2020)
++7,0. Na §29, com vendas diferentes, a rota pura menos o líder puro dava
++15,0 com IC que cruzava o zero ([−1,5; 35,3]).
+
+Os braços, contra pesos iguais no universo (líquido):
+
+| Braço | Excesso médio (p.p.) | IC 95% | Sem a melhor | Renda (cresc./ano) | Quedas de renda | Capital final (base 100) | Giro/ano | Regras da §29 |
+|---|---|---|---|---|---|---|---|---|
+| Rota de valor (padrão) | +16,3 | [2,8; 38,5] | +5,8 | 25,1% | 2 | 434 | 0,63 | passa |
+| **Rota segurada** | **+11,0** | [4,3; 21,1] | +6,4 | 21,2% | 3 | 353 | 0,38 | falha R2 |
+| Líder segurado | −0,4 | [−4,7; 3,7] | −1,8 | 32,4% | 2 | 226 | 0,40 | falha R1 |
+| Líder do segmento | +1,2 | [−6,6; 9,4] | −1,0 | 41,5% | 2 | 247 | — | falha R1 |
+| Pesos iguais no universo | — | — | — | 20,4% | 2 | 223 | — | — |
+
+Nomes por safra na rota segurada: 10, 13, 24, 23, 24, 50, 49, 43, 48.
+
+Saídas de 2018 a 2025:
+
+| Motivo | Rota segurada | Líder segurado |
+|---|---|---|
+| Trava de solvência | 33 | 36 |
+| Prejuízo no último exercício | 7 | 12 |
+| Saiu do universo | 11 | 7 |
+| Total | 51 | 55 |
+
+### Leitura
+
+- **Com a mesma venda, a rota rende mais que o líder.** +11,4 p.p. ao ano,
+  com IC acima de zero e +7,0 sem 2020. A vantagem da rota vem da escolha de
+  quem entra, não da regra de venda.
+- **Segurar custa à rota.** A rota segurada perde 5,3 p.p. ao ano para a rota
+  pura (IC [−17,7; 2,0], cruza o zero). Quase tudo vem de 2020 (−52 p.p.): os
+  nomes segurados ficaram para trás na recuperação. Em 2019, 2021 e 2024
+  segurar ajudou um pouco.
+- **Segurar troca menos.** O giro cai de 0,63 para 0,38 ao ano, perto do líder
+  segurado (0,40), e a carteira fica com mais nomes.
+- **A rota segurada falha em R2.** A renda cresce acima de pesos iguais
+  (21,2% contra 20,4%), mas cai em três anos, contra dois. Por isso não é
+  candidata.
+- **Nada muda na tela.** A rota de valor pura segue o padrão. O braço novo
+  fica gravado em `data/oos_comparacao_estrategias_b3.json`, no bloco
+  `mesma_regra_de_venda`, e nenhuma tela o lê.
+- **Muitos braços no mesmo período** (§19 a §31): o IC da diferença é
+  otimista. Nove safras.
+
+### Como rodar
+
+```bash
+python scripts/comparar_estrategias_b3.py --cache-dir <pasta da rodada> --precos-da-rodada
+```
+
+Pede o armazém local de pé (`dfu_warehouse`). Grava
+`data/oos_comparacao_estrategias_b3.json`, com o braço novo, o bloco
+`mesma_regra_de_venda` (a regra, os dois braços, a diferença pareada e as
+saídas por safra) e a divergência dos preços.
+
+## 32. Laboratório, ciclo 2: a rota de valor é evidência ou sorte? (29/11/2026, regra registrada antes de medir)
 
 ### Que pergunta responde
 
