@@ -3006,6 +3006,27 @@ papel e ano que mudam mais de 1%, 233 delas em 2010–2025.
 - O que continua errado: o provento sem confirmação fica como antes. BEES3
   2012 (37%, fator 1.000 na lista e salto de 11 no preço) e EALT3 2018 (21%)
   seguem inflados, porque nem a lista nem o ajuste da brapi batem o preço.
+- Ano sem fechamento do COTAHIST (terceiro achado do Codex no PR #820). O
+  reprocessamento (`data_pipeline.market.ingest._preco_do_ano`) cai no preço
+  de `historical_prices`, retroajustado até hoje, quando o código não tem
+  pregão na fita no ano. Isso acontece sobretudo com papel que trocou de
+  código (PCAR4 → PCAR3, KROT3 → COGN3, TNLP4 → OIBR4). Com o provento na
+  base do fim do ano, um evento num ano seguinte deixava o DY na escala
+  errada. Agora o DY desses anos soma `amount_hoje`, a base do preço
+  (`ingest._provento_na_base_do_preco`, campo `div_ttm_base_do_preco` de
+  `metrics.compute_snapshot`). O Payout segue com a base do fim do ano,
+  porque o LPA desses anos fica na época. O publicador
+  (`publish_valuation_historico.historico_b3`) não tem esse recurso: só
+  calcula DY com o fechamento do COTAHIST, e não muda.
+- Resultado no armazém (30/11): 172 de 3.884 DYs anuais de
+  `market.calculated_metrics` mudaram mais de 1% (107 descem, 65 sobem);
+  Payout e P/L não mudaram. Todos são de 2010 em diante, de papel sem pregão
+  no próprio código. Conferidos contra o fechamento do código antigo:
+  COGN3 2013 de 6,5% para 1,5% (o mesmo DY de KROT3 a R$ 39,26), RADL3 2010
+  de 19,2% para 3,8%, PCAR3 2012 de 6,8% para 1,1%, BSLI3 2016 de 40,7% para
+  8,1%, e OIBR4 2010 de 0,005% para 2,1%. Continua duvidoso: IGTI3 (de 5,3%
+  para 0,5% em 2019), em que a troca de IGTA3 por IGTI3 e IGTI11 não fecha
+  com nenhuma das duas bases.
 
 **Cópias em `market.dividends`: quarentena e trava (30/11).** A tabela é única
 por (ticker, data do evento, tipo, valor). Quando a brapi devolveu o provento

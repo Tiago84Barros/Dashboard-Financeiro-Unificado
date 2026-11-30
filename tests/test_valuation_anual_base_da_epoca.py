@@ -356,6 +356,46 @@ def test_reprocess_sem_fita_marca_o_preco_ajustado(monkeypatch):
     assert prog["tickers_com_sucessao"] == 0
 
 
+def test_provento_na_base_do_preco_so_troca_com_o_preco_ajustado():
+    hoje = {2022: 1.0}
+    assert ig._provento_na_base_do_preco(2.0, 2022, ig.ORIGEM_PRECO_AJUSTADO, hoje) == 1.0
+    assert ig._provento_na_base_do_preco(2.0, 2022, ig.ORIGEM_PRECO_FITA, hoje) == 2.0
+    # Ano sem provento com data-ex: fica o que veio (zero ou desconhecido).
+    assert ig._provento_na_base_do_preco(0.0, 2023, ig.ORIGEM_PRECO_AJUSTADO, hoje) == 0.0
+    assert ig._provento_na_base_do_preco(None, 2023, ig.ORIGEM_PRECO_AJUSTADO, hoje) is None
+
+
+def test_sem_fita_o_dy_usa_o_provento_na_base_do_preco_ajustado(monkeypatch):
+    # Sem a fita, o preço do ano é o ajustado (10 em 2022), já dividido pelo
+    # desdobramento 1:2 de um ano seguinte. O provento de 2022 vale 1 na base
+    # da época e 0,5 na de hoje. DY = 0,5 / 10 = 5 %, não 1 / 10 = 10 %
+    # (achado do Codex no PR #820). O Payout divide pelo LPA da época (2), com
+    # o provento da época: 1 / 2 = 50 %.
+    monkeypatch.setattr(ac_cot, "fita_existe", lambda conn: False)
+    eventos = [(dt.date(y, 6, 30), dt.date(y, 6, 15), v[5],
+                v[5] / 2 if y == 2022 else v[5]) for y, v in ANOS.items()]
+    repo = _Repo()
+    monkeypatch.setattr(ig, "repo", repo)
+    monkeypatch.setattr(ig, "_engine", lambda: _Engine(_ConnAnual()))
+    monkeypatch.setattr(ac_cot, "tabela_existe", lambda conn: True)
+    monkeypatch.setattr(ac_cot, "preco_atual",
+                        lambda conn, tk, existe=True, com_data=False: (PRECO_HOJE, PRECO_HOJE, None))
+    monkeypatch.setattr(ac_cot, "ajustados_de_fim_de_ano",
+                        lambda conn, tk: {y: v[4] for y, v in ANOS.items()})
+    monkeypatch.setattr(ig, "_eventos_de_renda", lambda conn: ({"XPTO3": eventos}, "fake"))
+    prog = ig.reprocess_metrics(["XPTO3"])
+    anual = {}
+    for r in repo.linhas:
+        if r["period"] == "annual":
+            anual.setdefault(r["year"], {})[r["metric_name"]] = r
+    assert prog["erros"] == 0
+    assert prog["anos_preco_ajustado"] == len(ANOS)
+    assert anual[2022]["DY"]["metric_value"] == pytest.approx(0.05)
+    assert anual[2022]["Payout"]["metric_value"] == pytest.approx(0.5)
+    # Sem evento depois, as duas bases coincidem: 0,5 / 10.
+    assert anual[2021]["DY"]["metric_value"] == pytest.approx(0.05)
+
+
 def test_provento_sem_data_ex_nao_vira_payout_zero_no_ano_do_pagamento(monkeypatch):
     # 2021 com data-ex; 2022 só com o pagamento. 2022 fica sem DY e sem Payout,
     # como no publicador, que só soma pela data-ex. 2023, sem evento nenhum,

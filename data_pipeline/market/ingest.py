@@ -1049,7 +1049,9 @@ def _preco_do_ano(*, sem_ajuste, ajustado) -> tuple[float | None, float | None, 
 
     Sem a fita (ano antes de 2010, tabela ausente, ticker sem pregão no ano)
     fica o preço ajustado, que é o que o reprocess usava antes: correto onde
-    não houve evento depois do ano, e marcado na origem para a auditoria."""
+    não houve evento depois do ano, e marcado na origem para a auditoria.
+    Nesses anos o DY divide o provento na base de hoje, a do preço
+    (:func:`_provento_na_base_do_preco`)."""
     if sem_ajuste:
         fator = (sem_ajuste / ajustado) if ajustado else None
         return float(sem_ajuste), fator, ORIGEM_PRECO_FITA
@@ -1071,7 +1073,9 @@ def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
     da data-ex, deixaria o provento na base velha e o fechamento na nova.
     ``amount_hoje`` está na base de hoje e serve à soma dos últimos 12 meses,
     que divide pelo preço de hoje: um desdobramento dentro da janela deixaria
-    o provento anterior a ele na base velha e inflaria o DY. Os dois são
+    o provento anterior a ele na base velha e inflaria o DY. Serve também ao
+    DY do ano sem a fita, que divide pelo preço retroajustado até hoje
+    (:func:`_provento_na_base_do_preco`). Os três são
     achados do Codex no PR #820. Sem a foto, os dois são o mesmo valor do
     banco.
 
@@ -1132,6 +1136,23 @@ def _renda_12_meses(ev_tk: list[tuple], data_preco) -> float | None:
     tem_historico = any(d is not None and a is not None for d, a in divs)
     sem_data_ex = any(d is None and a is not None for d, a in divs)
     return total if total and tem_historico and not sem_data_ex else None
+
+
+def _provento_na_base_do_preco(dps, ano, origem_px, na_base_de_hoje):
+    """O provento por ação do ano na base do preço que o divide no DY.
+
+    ``dps`` está na base do último pregão do ano (``amount`` de
+    :func:`_eventos_de_renda`) e casa com o fechamento da fita e com o LPA da
+    época: serve ao DY com a fita e ao Payout sempre. Com o preço ajustado
+    (``ORIGEM_PRECO_AJUSTADO``: ano antes de 2010, ticker sem pregão na fita),
+    que está retroajustado até hoje, o DY usa a soma na base de hoje
+    (:func:`_valor_de_hoje`): um desdobramento num ano seguinte baixaria o
+    preço e deixaria o provento na base velha, inflando o DY (achado do Codex
+    no PR #820). O Payout segue com ``dps``, porque o LPA desses anos fica na
+    época."""
+    if origem_px == ORIGEM_PRECO_AJUSTADO and ano in na_base_de_hoje:
+        return na_base_de_hoje[ano]
+    return dps
 
 
 def _perderia_base_cvm(anterior, oficial, base_brapi) -> bool:
@@ -1493,12 +1514,21 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                 # deixa de fora), mas o ano do pagamento não vira "zero": é ano
                 # com provento de ano incerto, e o payout fica desconhecido.
                 # Sem data nenhuma, nenhum ano pode ser dado como zero.
-                anos_incertos, sem_data = set(), False
-                for d_ev, ex, amt, *_hoje in ev_tk:
+                # Duas somas por ano, uma por base: a do fim do ano casa com o
+                # fechamento da fita e com o LPA da época, e a de hoje com o
+                # preço ajustado, que é o que sobra sem a fita
+                # (`_provento_na_base_do_preco`).
+                anos_incertos, sem_data, div_year_hoje = set(), False, {}
+                for ev_item in ev_tk:
+                    d_ev, ex, amt = ev_item[:3]
                     if not amt:
                         continue
                     if ex is not None:
                         div_year[ex.year] = div_year.get(ex.year, 0.0) + float(amt)
+                        hoje_v = _valor_de_hoje(ev_item)
+                        if hoje_v is None or hoje_v != hoje_v:  # None ou NaN
+                            hoje_v = amt
+                        div_year_hoje[ex.year] = div_year_hoje.get(ex.year, 0.0) + float(hoje_v)
                     elif d_ev is not None:
                         anos_incertos.add(d_ev.year)
                     else:
@@ -1522,6 +1552,7 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                     if (dps is None and div_year and not sem_data
                             and y not in anos_incertos):
                         dps = 0.0
+                    dps_preco = _provento_na_base_do_preco(dps, y, origem_px, div_year_hoje)
                     ni = i[3] if i else None
                     eps_y = i[4] if i else None
                     # Ações do ano = NI/LPA, época até o teto (`acoes.acoes_e_lpa_do_ano`,
@@ -1545,6 +1576,7 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                         "fco": cfy[0] if cfy else None,
                         "market_cap": (px * shares_y) if (px and shares_y) else None,
                         "price": px, "eps": eps_use, "div_ttm": dps,
+                        "div_ttm_base_do_preco": dps_preco,
                     }
                     if origem_px == ORIGEM_PRECO_AJUSTADO:
                         prog["anos_preco_ajustado"] += 1

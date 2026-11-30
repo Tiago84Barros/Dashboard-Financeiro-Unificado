@@ -2781,7 +2781,9 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
                 "na base desse pregão: um desdobramento, grupamento ou bonificação no mesmo "
                 "ano, depois da data-ex, divide o provento (amount_ano, "
                 "core.proventos_b3.valor_da_soma_anual), só quando a própria brapi aplicou "
-                "esse fator ao provento; sem a confirmação, fica o valor da data",
+                "esse fator ao provento; sem a confirmação, fica o valor da data; o ano sem "
+                "o fechamento do COTAHIST divide pelo preço ajustado até hoje, e o DY dele "
+                "soma o valor da resposta mais nova (o Payout segue na base da data)",
                 "Cópias na base de hoje em market.dividends: 12.944 linhas movidas para "
                 "market.dividends_quarentena em 30/11/2026; o gravador barra as próximas "
                 "(core.proventos_b3.copias_de_evento_conhecido)",
