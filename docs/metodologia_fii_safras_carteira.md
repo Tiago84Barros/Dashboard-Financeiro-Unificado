@@ -275,6 +275,27 @@ Por isso a regra abaixo é fixa e não admite variante.
 7. Passar não muda a tela. A tela só muda depois da decisão do usuário, com
    as três abas de Configurações no mesmo PR.
 
+### Resultado (medido em 30/11/2026, depois do commit da regra)
+
+Armazém local, o mesmo dado coletado para a H2. **Não passa**, e o veredito
+do laboratório é **não testável com este dado**, como a previsão dizia.
+
+- Excesso líquido sobre o IFIX: **+2,5 pp/ano**, IC 95% [−3,6; +8,7] (teste
+  t, 7 safras). O resumo do motor dá [−2,0; +7,1]; os dois cruzam o zero.
+- Sem a melhor safra (2020, +13,6): **+0,7**.
+- Barra do acaso com N = 34: **5,3 pp**. A média fica abaixo dela.
+- Desvio 6,7 pp por safra: o menor efeito visível com 7 safras é 8,4 pp; um
+  efeito de 2,5 pp exigiria umas 57 safras.
+- Por safra (2019–2025): −8,0; +13,6; +6,6; +1,8; −0,3; +0,3; +3,7. Universo
+  de 23 a 114 fundos. Giro de 26% a 43% ao ano; custo de 0,06 a 0,11 pp; IR
+  só em 2019 (0,3 pp).
+- Informativos: +0,7 pp sobre a Selic; quem gasta o provento termina com
+  R$ 64,7 mil de cada R$ 100 mil (o preço dos FIIs caiu no período).
+
+Leitura: o universo leve não perde do IFIX e talvez ganhe uns 2 pp por ano,
+mas quase todo o ganho vem da recuperação de 2020. Sete safras não separam
+isso de sorte.
+
 ## O que da B3 ficou de fora
 
 - Resiliência ROIC − Selic: FII não tem ROIC.
