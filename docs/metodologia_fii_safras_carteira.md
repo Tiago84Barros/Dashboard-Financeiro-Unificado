@@ -225,6 +225,77 @@ variante informativa.
   do portão Selic, não. Limite que fica: um universo que comece antes do
   IFIX existir ainda reprova o portão IFIX em todas as safras.
 
+## Hipótese 3: o universo leve inteiro, sem portão (regra registrada antes de medir, 30/11/2026)
+
+### Pergunta
+
+A hipótese 2 não passou (−0,1 pp/ano sobre o IFIX, IC [−6,1; +6,3]), e o
+portão do IFIX deixou 2020–2022 em caixa. Sortear 4 fundos do universo leve
+rendeu, na mediana, +2,6 pp brutos sobre o IFIX. A pergunta agora é de
+**universo**, não de seleção: comprar todo o universo leve em pesos iguais,
+sem portão e sem escolher nomes, bate o IFIX depois de custo e IR?
+
+### Contaminação declarada
+
+Este teste **não é cego**. A medição da hipótese 2 já mostrou, de forma
+indireta, o retorno bruto dos Pesos Iguais por safra (o excesso da H2 sobre
+eles foi −2,7 pp) e a mediana do sorteio (+2,6 pp). O que é novo aqui é o
+número líquido de giro e IR, o intervalo de confiança e o quadro de limites.
+Por isso a regra abaixo é fixa e não admite variante.
+
+### Regra (registrada antes de medir)
+
+1. **Universo:** o universo leve da hipótese 2 em 31/03/N (`universo_leve`),
+   todos os tipos, sem mínimo de fundos por grupo.
+2. **Carteira:** pesos iguais em todos os fundos do universo leve da safra,
+   rebalanceada uma vez por ano (abril a março). Sem portão, sem caixa, sem
+   ranking. Fundo do universo sem retorno na vigência rende 0 e mantém o
+   peso (A-118): saber de antemão quem terá dado seria olhar o futuro.
+3. **Motor de produção:** `core.fii_safras_carteira.medir_safras` com os
+   parâmetros da H2, trocando só três peças: o portão sempre aprova, o
+   mínimo por grupo é zero e a montagem devolve pesos iguais no universo
+   leve da safra. Custo de giro, IR de 20% sobre o ganho, winsorização,
+   cadeia e IFIX oficial são os do motor. A cadeia começa em 2017 (custo
+   cheio de entrada) e as safras contadas são **2019 a 2025**, como na H2.
+4. **Passa só se as quatro valerem**, no excesso líquido sobre o IFIX por
+   safra:
+   - média acima de zero, com IC 95% acima de zero;
+   - média sem a melhor safra acima de zero;
+   - média acima da barra do acaso com **N = 34** (as 33 variantes da H2 no
+     mesmo dado e esta).
+5. **Não decidem, só informam:** a barra com N = 1, o excesso sobre a Selic,
+   a renda de quem gasta o provento e o percentil no sorteio de k fundos.
+   O sorteio **não é critério**: a média dos sorteios de um universo é a
+   própria carteira de pesos iguais dele, e comparar uma com a outra é
+   circular.
+6. **Previsão escrita antes:** com o desvio da H2 (9,1 pp por safra), sete
+   safras só separam de zero um efeito acima de ~12 pp/ano. Um efeito de
+   2–3 pp, o tamanho que a H2 sugere, sai como **NÃO TESTÁVEL COM ESTE
+   DADO**, e é isso que se espera.
+7. Passar não muda a tela. A tela só muda depois da decisão do usuário, com
+   as três abas de Configurações no mesmo PR.
+
+### Resultado (medido em 30/11/2026, depois do commit da regra)
+
+Armazém local, o mesmo dado coletado para a H2. **Não passa**, e o veredito
+do laboratório é **não testável com este dado**, como a previsão dizia.
+
+- Excesso líquido sobre o IFIX: **+2,5 pp/ano**, IC 95% [−3,6; +8,7] (teste
+  t, 7 safras). O resumo do motor dá [−2,0; +7,1]; os dois cruzam o zero.
+- Sem a melhor safra (2020, +13,6): **+0,7**.
+- Barra do acaso com N = 34: **5,3 pp**. A média fica abaixo dela.
+- Desvio 6,7 pp por safra: o menor efeito visível com 7 safras é 8,4 pp; um
+  efeito de 2,5 pp exigiria umas 57 safras.
+- Por safra (2019–2025): −8,0; +13,6; +6,6; +1,8; −0,3; +0,3; +3,7. Universo
+  de 23 a 114 fundos. Giro de 26% a 43% ao ano; custo de 0,06 a 0,11 pp; IR
+  só em 2019 (0,3 pp).
+- Informativos: +0,7 pp sobre a Selic; quem gasta o provento termina com
+  R$ 64,7 mil de cada R$ 100 mil (o preço dos FIIs caiu no período).
+
+Leitura: o universo leve não perde do IFIX e talvez ganhe uns 2 pp por ano,
+mas quase todo o ganho vem da recuperação de 2020. Sete safras não separam
+isso de sorte.
+
 ## O que da B3 ficou de fora
 
 - Resiliência ROIC − Selic: FII não tem ROIC.
