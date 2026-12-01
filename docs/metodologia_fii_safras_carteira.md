@@ -296,6 +296,88 @@ Leitura: o universo leve não perde do IFIX e talvez ganhe uns 2 pp por ano,
 mas quase todo o ganho vem da recuperação de 2020. Sete safras não separam
 isso de sorte.
 
+## Hipótese 4: a carteira "Diversificada por liquidez" da tela (regra registrada antes de medir, 01/12/2026)
+
+### Pergunta
+
+A Carteira-modelo ganhou o modo "Diversificada por liquidez" (PR #823,
+`core/fii_metodo_liquidez.py` no commit `6a8738f0`): os 20 fundos de maior
+liquidez média de 12 meses na fita da B3, com ao menos R$ 1 mi por pregão e
+24 meses de histórico, pesos iguais e tetos de concentração. A regra não
+olha preço, DY nem P/VP. A pergunta: no passado, essa carteira, montada só
+com o que se sabia em 31/03 de cada ano, bateu o IFIX depois de custo e IR?
+
+### O que a contagem já mostrou (feita antes de olhar retorno)
+
+A contagem usou só o snapshot de 31/03/N e a fita da B3 até essa data.
+
+| Safra | Fundos no snapshot | Com R$ 1 mi e 24 meses | Status da regra |
+|---|---|---|---|
+| 2016 | 67 | 3 | inviável |
+| 2017 | 71 | 3 | inviável |
+| 2018 | 81 | 6 | inviável |
+| 2019 | 97 | 8 | inviável |
+| 2020 | 136 | 18 | incompleta (18 fundos, 5,6% cada) |
+| 2021–2025 | 183–333 | 31–61 | completa (20 fundos) |
+
+- **2016 a 2019 não têm carteira.** O teto de 10% por fundo exige 10 fundos,
+  e o mínimo de R$ 1 mi é nominal: em 2017 ele equivalia a bem mais do que
+  hoje. Isso é a regra da tela, não um defeito da medição.
+- **No passado só dois tetos ficam ligados:** administrador e tipo. Segmento,
+  inquilino e devedor ficam "sem dados" (cobertura abaixo de 80% entre os
+  elegíveis em todas as safras; inquilino e devedor têm cobertura zero no
+  snapshot). Nenhum fundo foi pulado por teto em safra alguma. Na prática, a
+  hipótese mede **o ranking por liquidez com pesos iguais**, e não os tetos
+  de segmento, inquilino e devedor que a tela aplica hoje.
+- De 2020 a 2025, entre 10 e 13 fundos por safra têm R$ 1 mi na fita, mas
+  não têm linha no snapshot daquela data, e ficam fora. A tela tem o mesmo limite: ela só vê
+  os fundos da vitrine.
+- Todos os escolhidos têm série de retorno no armazém.
+
+### Contaminação declarada
+
+Este teste **não é cego**. A hipótese 3 já mostrou o universo leve inteiro
+em pesos iguais, safra a safra, e **116 dos 118** fundos escolhidos de 2020
+a 2025 estavam nele (universo de 38 a 114 fundos nessas safras).
+Também já se sabe que 2020 foi a melhor safra da H3 (+13,6 pp). O que é novo
+é a seleção por liquidez, com R$ 1 mi e 24 meses, e o seu número líquido.
+Por isso a regra abaixo é a da tela, sem variante. Não se mede o mínimo de
+R$ 300 mil, nem outra quantidade de fundos, nem outro teto.
+
+### Regra (registrada antes de medir)
+
+1. **Carteira:** `core.fii_metodo_liquidez.montar_carteira` com
+   `RegraDiversificada()` padrão, sobre as linhas do snapshot PIT de 31/03/N
+   com `liquidez_media_12m` = média de 12 meses da fita da B3 até essa data
+   (`liquidez_diaria_b3(..., n_months=12, min_observed_months=12,
+   estatistica="media")`, a mesma função da tela). Pesos da regra: 5% em
+   carteira completa e 1/k em carteira incompleta. Safra "inviável" não tem
+   carteira e não entra na conta.
+2. **Rebalanceamento** anual (abril a março), como as hipóteses 2 e 3. Fundo
+   sem retorno na vigência rende 0 e mantém o peso (A-118).
+3. **Motor de produção:** `core.fii_safras_carteira.medir_safras` com os
+   parâmetros da H2, trocando só três peças: o portão sempre aprova, o
+   mínimo por grupo é zero e a montagem devolve os pesos da regra acima. O
+   universo passado ao motor é o snapshot inteiro da safra. Custo de giro,
+   IR de 20% sobre o ganho, winsorização e IFIX oficial são os do motor.
+4. **Safras contadas: 2020 a 2025** (seis). A cadeia começa em 2020, a
+   primeira safra com carteira, e o custo cheio de entrada cai em 2020.
+   2026 está em vigência e não conta.
+5. **Passa só se as quatro valerem**, no excesso líquido sobre o IFIX por
+   safra:
+   - média acima de zero, com IC 95% acima de zero;
+   - média sem a melhor safra acima de zero;
+   - média acima da barra do acaso com **N = 35** (as 34 da H3 e esta).
+6. **Não decidem, só informam:** a barra com N = 1, o excesso sobre a Selic,
+   a renda de quem gasta o provento e a diferença, safra a safra, para o
+   universo leve inteiro da H3 nas mesmas safras (2020–2025).
+7. **Previsão escrita antes:** com o desvio da H3 (6,7 pp por safra), seis
+   safras só separam de zero um efeito acima de ~9,6 pp/ano, e a barra do
+   acaso com N = 35 fica em ~5,8 pp. Um efeito de 2–3 pp exigiria de 42 a 91
+   safras. O esperado é **NÃO TESTÁVEL COM ESTE DADO**.
+8. Passar não muda a tela. Não passar também não tira o modo da tela: ele
+   nunca prometeu ganhar do IFIX, só diversificar. A decisão é do usuário.
+
 ## O que da B3 ficou de fora
 
 - Resiliência ROIC − Selic: FII não tem ROIC.
