@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from core import ipca_pessoal_dados as dados
 from core.ipca_grupos import INDICE_GERAL, SerieIpcaGrupos
 from core.ipca_pessoal import (
@@ -33,6 +35,22 @@ def test_mock_da_um_resultado_completo():
     assert cats["Moradia"].meses_proprios == 12
     assert cats["Alimentação"].origem == ORIGEM_OFICIAL
     assert cats["Transporte"].origem == ORIGEM_OFICIAL
+
+
+def test_mock_informa_ate_quando_o_ibge_publicou_e_a_cobertura_por_itens():
+    res = calcular_ipca_pessoal(dados.lancamentos_mock(2026, 10), _serie(), 2026, 10)
+    cats = {c.categoria: c for c in res.categorias}
+    assert res.ibge_ate == FIM
+    # Só Moradia é medida pelos itens do usuário; o resto vem do grupo do IPCA.
+    esperado = cats["Moradia"].peso * cats["Moradia"].cobertura
+    assert res.cobertura_itens == pytest.approx(esperado)
+    assert 0 < res.cobertura_itens < 1
+
+
+def test_restaurante_e_categoria_padrao_do_app_e_vai_para_alimentacao():
+    from core.ipca_grupos import grupo_da_categoria
+    assert grupo_da_categoria("Restaurante") == ("Alimentação e bebidas", True)
+    assert grupo_da_categoria("Casa & Construção") == ("Habitação", True)
 
 
 def test_mock_e_deterministico():
