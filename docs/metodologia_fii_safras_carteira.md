@@ -378,6 +378,82 @@ R$ 300 mil, nem outra quantidade de fundos, nem outro teto.
 8. Passar não muda a tela. Não passar também não tira o modo da tela: ele
    nunca prometeu ganhar do IFIX, só diversificar. A decisão é do usuário.
 
+### Emenda antes de medir (01/12/2026): dados corrigidos
+
+Nenhum retorno da H4 foi olhado antes desta emenda. Ao preparar a medição,
+apareceram dois defeitos nos dados que a H2 e a H3 usaram. A regra acima
+fica igual; muda só o dado que entra nela.
+
+**1. Retorno inflado no motor.** `data_pipeline/market/fii_pit.py::_monthly_returns`
+divide o provento por cota da época por um preço de `market.historical_prices`
+que foi retroajustado por desdobramento. Quando o fundo desdobrou depois, o
+rendimento do mês sai multiplicado pela razão do desdobramento (k = fita
+bruta / preço do motor). 79 de 394 FIIs têm algum mês assim, inclusive fundos
+líquidos. No universo leve da H2, a média igual-ponderada de 12 meses da
+vigência 2020 dá 26,1% no motor, 11,5% corrigida e 14,1% no IFIX. O gêmeo está
+em `_monthly_market_features` (DY das features do PIT). **A H2 e a H3 foram
+medidas com esse retorno e ficam reabertas**; não são refeitas aqui. A
+correção do motor de produção é decisão do usuário e fica fora deste teste.
+
+**2. Fundos encerrados fora da foto.** De 2020 a 2025, fundos com R$ 1 mi
+na fita não tinham linha no snapshot PIT (ex.: BCFF11, RBRF11, BBPO11,
+MALL11, IRDM11). A contagem acima os deixava de fora, o que é viés de
+sobrevivência.
+
+**Retorno usado na H4 (substitui o de `dados_h2.pkl`):**
+
+- Fundo coberto pelo motor, mês normal: total = variação de preço do motor +
+  provento do mês / preço bruto do mês anterior. O preço bruto vem da fita da
+  B3; sem fita no mês, preço do motor × k do mês de fita mais próximo (até 6
+  meses); mais longe, só se o VPA da CVM entre os dois meses não variou mais
+  de 50% (senão o mês sai). Mês de desdobramento: fica o total do motor.
+- Fundo sem nenhuma fita (FIAGRO): k = 1, e o mês com rendimento > 5% sai.
+  Sem preço anterior: fica o total do motor se o rendimento implícito for ≤ 5%.
+- Fundo encerrado, ou meses antes de o ticker entrar no motor: retorno só da
+  fita da B3, com desdobramento confirmado pela razão de cotas da CVM; o
+  provento vem de `market.dividends` a partir do 1º mês com provento real e,
+  antes disso, da estimativa da CVM (DY do mês × VPA, defasagem de 1 mês, mais
+  amortização só quando o VPA do mês seguinte cai ao menos metade do anunciado).
+- Máscaras do motor: mês ≤ −95% ou > 150% sai.
+- Conferência no universo leve da H2 (média de 12 meses, corrigida × IFIX):
+  2017 13,1 × 16,0; 2018 10,4 × 5,3; 2019 −7,2 × 0,4; 2020 11,5 × 14,1;
+  2021 −2,3 × −2,3; 2022 −1,7 × −0,7; 2023 20,2 × 23,4; 2024 −3,0 × −2,8;
+  2025 19,8 × 16,8.
+
+**Estimativa da CVM, validada em fundos vivos** (mesmo preço, provento real ×
+estimado, 12 meses): correlação 0,965; viés médio −1,6 pp/ano (mediana −0,03);
+p90 da diferença absoluta 3,8 pp. Ela subestima um pouco. **Sensibilidade
+registrada:** a medição roda também somando 1,6 pp/ano (÷ 12 por mês) aos
+meses com provento estimado pela CVM. Ela só informa; não decide.
+
+**Linhas PIT dos encerrados** (fundo fora do snapshot, liquidez de 12 meses
+≥ R$ 1 mi e pregão na fita até 45 dias antes de 31/03/N): histórico = meses
+desde o 1º pregão na fita; tipo pelas classes de ativo do informe mensal da
+CVM com referência até 2 meses antes da data (mesma função da foto,
+`_type_from_asset_classes`); administrador pelo CNPJ do administrador no
+mesmo informe. HSRE11 e MCHF11 não têm CNPJ na CVM e ficam com tipo e
+administrador vazios (nenhum dos dois entra na carteira).
+
+**Contagem refeita (sem retorno):**
+
+| Safra | Antes | Depois | Entram | Saem |
+|---|---|---|---|---|
+| 2020 | incompleta (18) | completa (20) | BBPO11, BCFF11, MALL11, RBRF11, SDIL11, UBSR11 | ALZR11, FVPQ11, TGAR11, VRTA11 |
+| 2021 | 20 | 20 | BBPO11, BCFF11, IRDM11 | BTLG11, HGCR11, LVBI11 |
+| 2022 | 20 | 20 | BCFF11, CVBI11, IRDM11 | HFOF11, MCCI11, XPML11 |
+| 2023 | 20 | 20 | IRDM11 | MCCI11 |
+| 2024 | 20 | 20 | IRDM11 | RZAK11 |
+| 2025 | 20 | 20 | — | — |
+
+2016 a 2019 continuam inviáveis. Todos os escolhidos têm retorno na vigência.
+Com 2020 completa, o peso é 5% em todas as safras contadas.
+
+**Limites declarados:** cerca de 478 fundo-meses a partir de 2019 ficam sem
+provento (nem real nem estimado) e rendem só o preço; 13 saltos de preço
+acima de 50% sem confirmação da CVM ficam, todos em fundos ilíquidos; a
+comparação com a H3 (item 6) fica só informativa e **não é a mesma régua**,
+porque a H3 usou o retorno inflado.
+
 ## O que da B3 ficou de fora
 
 - Resiliência ROIC − Selic: FII não tem ROIC.
