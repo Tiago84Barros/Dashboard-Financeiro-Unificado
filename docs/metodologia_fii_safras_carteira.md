@@ -326,7 +326,7 @@ A contagem usou só o snapshot de 31/03/N e a fita da B3 até essa data.
 - **No passado só dois tetos ficam ligados:** administrador e tipo. Segmento,
   inquilino e devedor ficam "sem dados" (cobertura abaixo de 80% entre os
   elegíveis em todas as safras; inquilino e devedor têm cobertura zero no
-  snapshot). Nenhum fundo foi pulado por teto em safra alguma. Na prática, a
+  snapshot). Nenhum fundo foi pulado por teto em safra alguma *(frase errada: ver a errata no Resultado)*. Na prática, a
   hipótese mede **o ranking por liquidez com pesos iguais**, e não os tetos
   de segmento, inquilino e devedor que a tela aplica hoje.
 - De 2020 a 2025, entre 10 e 13 fundos por safra têm R$ 1 mi na fita, mas
@@ -453,6 +453,69 @@ provento (nem real nem estimado) e rendem só o preço; 13 saltos de preço
 acima de 50% sem confirmação da CVM ficam, todos em fundos ilíquidos; a
 comparação com a H3 (item 6) fica só informativa e **não é a mesma régua**,
 porque a H3 usou o retorno inflado.
+
+### Resultado (medido em 01/12/2026, depois do commit da emenda)
+
+Armazém local, com o retorno corrigido da emenda. **Não passa.**
+
+- Excesso líquido sobre o IFIX: **−2,4 pp/ano**. IC 95% pelo teste t
+  (6 safras): [−5,3; +0,5], cruza o zero. O resumo do motor (bootstrap) dá
+  [−4,4; −0,5].
+- Sem a melhor safra (2022): **−3,1**.
+- Barra do acaso com N = 35: **2,4 pp**. A média nem é positiva.
+- Desvio 2,8 pp por safra: o menor efeito visível com 6 safras é 3,9 pp; a
+  média medida exigiria umas 13 safras.
+- Por safra (2020–2025): −3,7; −4,7; +1,0; −5,9; +0,3; −1,7. Peso de 5% em
+  todas; giro de 28% a 51% ao ano depois da entrada; custo de 0,07 a 0,25 pp;
+  IR só em 2021 (0,5 pp).
+- Informativos: +0,1 pp sobre a média simples do universo inteiro (IC cruza o
+  zero); −3,5 pp sobre a Selic. Sensibilidade com +1,6 pp/ano nos meses de
+  provento estimado pela CVM: média −2,3, sem a melhor −3,0.
+- H4 − H3 por safra (informativo, réguas diferentes): −17,3; −11,3; −0,8;
+  −5,5; 0,0; −5,4.
+
+**Contraprova.** Duas revisões independentes, por execução:
+
+- *Cético* (veredito: mantido). Reproduziu os números. Contra a média simples
+  dos próprios elegíveis (R$ 1 mi e 24 meses), a carteira fica em torno de
+  −1 pp/ano, IC cruzando o zero. Sorteios de 20 fundos entre os elegíveis
+  põem a carteira perto do percentil 15: escolher os 20 mais líquidos não
+  acrescenta nada. O universo ponderado por valor de mercado, como o IFIX,
+  fica a −0,02 pp do IFIX: o dado reproduz o índice, e o atraso vem dos pesos
+  iguais, não do dado. Direitos de subscrição e diluição valem uns +0,6 pp/ano
+  e não mudam o veredito.
+- *Revisor de dados* (dois defeitos pequenos, corrigidos antes deste
+  resultado):
+  1. Provento repetido no `market.dividends` (mesmo ticker, tipo, data-com e
+     valor, com outra data de pagamento; 528 linhas em 117 tickers, quase
+     todas da brapi). A soma por mês contava duas vezes. Na carteira, só 2022
+     (cinco fundos, um mês cada). Agora conta uma vez.
+  2. Troca de código do mesmo fundo (mesmo CNPJ pelo ISIN): o código antigo
+     rendia zero depois de sair. Agora segue com o novo código (UBSR11 →
+     RECR11 em set/2020; 37 pares no armazém, só esse toca a carteira).
+  Efeito: 2020 passa de −4,4 para −3,7; 2022 de +1,3 para +1,0; a média de
+  −2,5 para −2,4.
+
+**Errata da contagem.** A frase "Nenhum fundo foi pulado por teto" está
+errada. O teto de 25% por administrador pulou fundos de 2020 a 2024, sempre
+do mesmo administrador (2020: TBOF11, IRDM11; 2021: BTLG11, RBRF11; 2022:
+MCCI11, XPML11, RBRF11, RBRR11, VGIP11; 2023: MCCI11; 2024: RZAK11, PVBI11,
+MCCI11, RBRR11). O teto funcionou como a tela manda; o número medido está
+certo. A hipótese mede o ranking por liquidez com pesos iguais e o teto de
+administrador.
+
+**Leitura.** A carteira dos 20 mais líquidos perde do IFIX em quatro de seis
+safras. O "não passa" é robusto. "Perde do IFIX com segurança" não é: o IC
+pelo teste t cruza o zero. A causa principal é o peso igual contra o peso por
+valor de mercado do IFIX, e não a escolha dos fundos.
+
+**Defeito de produção achado no caminho (não corrigido aqui).**
+`data_pipeline/market/fii_pit.py::_monthly_returns` divide o provento por cota
+da época por um fechamento do `historical_prices` retroajustado por
+desdobramento; o rendimento sai inflado em 79 de 394 FIIs. Gêmeos:
+`_features_as_of` (DY de 12 meses do snapshot, mesmo preço ajustado) e,
+a conferir, `data_pipeline/market/fii.py::dy_12m`. As medições H2 e H3 usaram
+esse retorno e ficam reabertas.
 
 ## O que da B3 ficou de fora
 
