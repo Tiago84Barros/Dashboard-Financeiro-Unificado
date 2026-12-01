@@ -352,8 +352,8 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
     subtitle=(
         "Subaba Criação de Portfólio de Empresas B3: setores, subsetores e segmentos "
         "entram no motor; o app testa desempenho e mostra a estratégia escolhida no "
-        "seletor: nota + fatores (padrão) ou a líder de cada segmento, que pode ser "
-        "salva como carteira modelo."
+        "seletor: rota de valor (padrão), nota + fatores ou a líder de cada "
+        "segmento, que pode ser salva como carteira modelo."
     ),
     tela="Empresas B3",
     abas=("Criação de Portfólio",),
@@ -362,7 +362,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ("Segmentação", ("setor_cp", "subsetor_cp", "segmento_cp")),
         ("Motor", ("variacao_cp", "score_cp", "lideres_cp")),
         ("Simulação", ("backtest_cp", "comparacao_cp", "aprovacao_cp")),
-        ("Portfólio", ("pesos_cp", "salvar_cp", "ampla_cp")),
+        ("Portfólio", ("pesos_cp", "salvar_cp", "rota_valor_cp", "ampla_cp")),
     ),
     default="setores_cp",
     nodes={
@@ -384,19 +384,25 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "O desempenho safra a safra usa a Selic realizada mês a mês; a meta do ano só "
             "cobre mês sem dado, e esses meses aparecem nomeados. As duas visões do "
             "gráfico usam as carteiras escolhidas em abril de cada ano, lidas das "
-            "medições gravadas (líder de cada segmento e nota + fatores, as duas "
-            "líquidas do custo do giro, ao lado de pesos iguais, Selic e Ibovespa). "
+            "medições gravadas (rota de valor, líder de cada segmento e nota + "
+            "fatores, as três líquidas do custo do giro, ao lado de pesos iguais, "
+            "Selic e Ibovespa). A rota sai da comparação de estratégias gravada e "
+            "só entra quando os pesos iguais dela batem com os da tabela. "
             "Ano a ano: uma barra por safra e a contagem de safras em que cada "
             "carteira rendeu mais que os pesos iguais. Acumulado: linha do R$ 1 "
             "encadeado, com um card por série com o R$ 1 final e a taxa ao ano; "
             "é o resultado do período, a prova segue o teste ano a ano. Os três "
-            "cartões do topo e a tabela leem as mesmas medições: uma linha por "
-            "safra com a líder líquida, bruta e com IR, a diferença para a Selic "
-            "e para os pesos iguais, giro, custo e as maiores posições. O bloco "
+            "cartões do topo e a tabela leem as mesmas medições. Na rota de valor, "
+            "uma linha por safra com a rota líquida e bruta, a diferença para a "
+            "Selic e para os pesos iguais, a líder, a nota + fatores, o custo e "
+            "as ações compradas. Na líder, a líder líquida, bruta e com IR, a "
+            "diferença para a Selic e para os pesos iguais, giro, custo e as "
+            "maiores posições. O bloco "
             "\"O que esperar da safra vigente\" lê as mesmas safras medidas para "
             "as faixas contra a Selic e os pesos iguais, e o Rank-IC de cada ano "
             "do universo inteiro, sem portão e fora da amostra "
-            "(data/vantagem_oos.json), para \"Ordena?\" e \"Fragilidade\". Sem "
+            "(data/vantagem_oos.json), para \"Ordena?\" e \"Fragilidade\"; ele "
+            "mede a líder de cada segmento, também na rota de valor. Sem "
             "essas medições, ele volta à reconstrução com os segmentos de hoje e "
             "diz isso na tela.",
             ("load_selic_macro()", "load_selic_mensal()", "load_macro_history()", "Taxa Selic média de fallback"),
@@ -524,13 +530,50 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             ("b3_portfolio_models", "b3_portfolio_model_items", "Parâmetros e métricas JSON"),
             "Esse registro vira a base da Avaliação de Portfólio e aparece no Dashboard Geral.",
         ),
+        "rota_valor_cp": _node(
+            "rota_valor_cp", "Rota de valor (estratégia padrão)", "Portfólio",
+            "Estratégia padrão da aba desde 26/11/2026, por escolha do usuário depois "
+            "da comparação das 21 estratégias (§29 do guia): o seletor \"Estratégia\", "
+            "logo depois dos testes complementares, abre nela. Compra em pesos iguais "
+            "todo nome com nota de hoje que a rota de valor classifica como "
+            "oportunidade: valor justo pelo menos 20% acima do preço (média de "
+            "Graham e Bazin disponíveis) e solvência dentro dos limites (dívida/PL até "
+            "2,5, liquidez corrente de 1 ou mais, FCO positivo). A Selic da ressalva de "
+            "ROIC é a do ano anterior à safra, como na medição. Seis cards mostram a "
+            "medição gravada: excesso líquido sobre pesos iguais com intervalo de 95%, "
+            "o mesmo depois do IR, a tendência da renda, os anos de queda da renda, o "
+            "capital final só pelo preço e a renda total, sempre ao lado de pesos "
+            "iguais; uma tabela abre a renda safra a safra. A lista de hoje sai depois "
+            "de rodar a aba, com a nota da rota, o desconto, a folga de solvência e o "
+            "motivo; de janeiro a março é prévia. Depois vêm os cards das empresas "
+            "(logo, nome e o motivo da rota), a pizza por setor e os Patches 1-5, "
+            "os mesmos da líder (função única); no Patch 1 a régua é a nota da rota, "
+            "e os Patches 2 e 4 avisam que medem a estratégia de líder. Por fim, o "
+            "desempenho safra a safra e a metodologia. Não chama LLM e não pode ser salva como "
+            "carteira modelo. A tela avisa quando a medição é de outra versão ou "
+            "de outro perfil.",
+            ("core/b3_estrategias_fundamentalistas.py: carteira_rota_valor, a regra da medição",
+             "core/b3_value_route.py: rank_value_opportunities",
+             "data/oos_comparacao_estrategias_b3.json (scripts/comparar_estrategias_b3.py)",
+             "Sem guarda de entrada, piso de qualidade, portão de LLM nem tetos de setor",
+             "Nove safras; vantagem concentrada em 2020; giro de ~63% ao ano"),
+            "Na comparação da §29 (renda medida pelo pregão diário, só o provento "
+            "observado) ela tem o maior retorno sobre pesos iguais com intervalo acima "
+            "de zero (+16,3 pp ao ano), a renda em dinheiro crescendo mais (25,1% "
+            "contra 20,4% ao ano), com 2 quedas como pesos iguais, e capital final "
+            "quase o dobro: passa nas três regras e é também a escolha da regra. "
+            "Passa por pouco: antes, com o provento estimado na renda, caía em 3 anos "
+            "e a regra escolhia a nota + fatores. Se as duas escolhas divergirem, a "
+            "tela avisa. Com IR o intervalo encosta no zero, e sem 2020 a vantagem cai "
+            "para +5,8 pp: a tela diz as duas coisas.",
+        ),
         "ampla_cp": _node(
-            "ampla_cp", "Nota + fatores (estratégia padrão)", "Portfólio",
-            "Estratégia padrão da aba desde 20/11/2026: o seletor \"Estratégia\", logo "
-            "depois dos testes complementares, abre nela; \"Líder de cada segmento\" "
-            "leva à carteira concentrada, com o portão de LLM e o botão de salvar. A "
-            "rota padrão mostra esta seção, o desempenho safra a safra e a metodologia, "
-            "e não chama LLM. Em vez de escolher o "
+            "ampla_cp", "Nota + fatores", "Portfólio",
+            "Estratégia padrão da aba de 20/11/2026 a 26/11/2026; hoje é a segunda "
+            "opção do seletor \"Estratégia\". \"Líder de cada segmento\", a "
+            "terceira, leva à carteira concentrada, com o portão de LLM e o botão de "
+            "salvar. Esta rota mostra esta seção, o desempenho safra a safra e a "
+            "metodologia, e não chama LLM. Em vez de escolher o "
             "líder de cada segmento, junta todo nome com nota de hoje, tira os 30% de "
             "pior sinal e divide igualmente entre o resto. O sinal é a média do "
             "percentil da nota com o percentil de três fatores: momento 12-1, baixa "
@@ -549,8 +592,10 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
              "Nove safras: efeito pequeno, um ano ruim apaga a vantagem"),
             "Tirar os piores foi a única estratégia com ganho medido fora do zero na B3 "
             "(+2,5 pp ao ano sobre pesos iguais); a líder de cada segmento tem intervalo "
-            "que cruza o zero. Por isso é a padrão. A concentrada segue no seletor, e a "
-            "tela mostra as duas na mesma régua.",
+            "que cruza o zero. Por isso foi a padrão até a comparação da §29. Ali ela "
+            "passa nas três regras, mas a rota de valor também passa e rende muito "
+            "mais (+16,3 pp ao ano contra +1,7): a regra e o usuário escolhem a rota. "
+            "Segue no seletor, na mesma régua da líder.",
         ),
     },
 )
@@ -2699,7 +2744,13 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
             "anual, CAGR, último exercício, demonstrações, dividendos por ação, múltiplos, "
             "fluxo de caixa, estrutura de capital e dívida, rentabilidade, valuation e o score. "
             "A cotação vale a mais nova entre a última barra de preço e o fechamento do pregão da "
-            "B3 (COTAHIST, etapa de fechamento do pregão); market cap, P/L, P/VP e DY acompanham esse preço.",
+            "B3 (COTAHIST, etapa de fechamento do pregão). P/L, P/VP e EV/EBIT usam "
+            "o valor de mercado desse pregão. Para os 12 meses, a referência preferencial "
+            "é o ITR/DFP da CVM com lucro e patrimônio dos controladores. EV usa dívida "
+            "financeira de curto e longo prazo menos caixa e equivalentes. "
+            "Indicadores correntes exigem competência rastreável. Quando o balanço novo "
+            "aguarda recálculo, os múltiplos antigos ficam indisponíveis. Razões de preço "
+            "exigem cotação vigente com até quatro dias corridos.",
             (
                 "_tab_analise()",
                 "buscar_empresas(): um candidato abre direto; vários viram escolha",
@@ -2721,6 +2772,21 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
                 "core.proventos_b3.renda_anual(), que lê data/public/proventos_b3.json.gz",
                 "Publicador: scripts/publish_proventos_b3.py (armazém local → arquivo)",
                 "Ticker que o arquivo não cobre: market.dividends pela regra renda_por_evento()",
+                "Valor por ação na base da data: desde a coleta de 14/11/2026 a brapi divide o "
+                "provento antigo pelos desdobramentos posteriores; a lista é a da resposta mais "
+                "nova e o valor, o da última resposta antes de 14/11 "
+                "(core.proventos_b3.eventos_na_base_da_data); o DY dos últimos 12 meses, que "
+                "divide pelo preço de hoje, soma o valor da resposta mais nova (amount_hoje); "
+                "o DY anual, que divide pelo fechamento do último pregão do ano, soma o valor "
+                "na base desse pregão: um desdobramento, grupamento ou bonificação no mesmo "
+                "ano, depois da data-ex, divide o provento (amount_ano, "
+                "core.proventos_b3.valor_da_soma_anual), só quando a própria brapi aplicou "
+                "esse fator ao provento; sem a confirmação, fica o valor da data; o ano sem "
+                "o fechamento do COTAHIST divide pelo preço ajustado até hoje, e o DY dele "
+                "soma o valor da resposta mais nova (o Payout segue na base da data)",
+                "Cópias na base de hoje em market.dividends: 12.944 linhas movidas para "
+                "market.dividends_quarentena em 30/11/2026; o gravador barra as próximas "
+                "(core.proventos_b3.copias_de_evento_conhecido)",
                 "Resposta com mais de 10 dias sem renovação: fila de Configurações → Restrições "
                 "(Análise de Empresa, Comparação de DRE e Portfólio B3) e marca VELHA no "
                 "bloco de demonstrações das LLMs",
@@ -2733,7 +2799,9 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
             "bate em 60% dos ticker-anos e a regra de leitura em 86%, mas essa régua é "
             "circular. Diante da CVM, a única independente e só para FII, o arquivo fica de 8 "
             "a 9 pontos acima da soma crua e empata com a regra; a CVM também erra, e o "
-            "desacordo com ela não mede o erro da brapi.",
+            "desacordo com ela não mede o erro da brapi. Sem a base da data, o DY anual "
+            "dividido pelo fechamento da época saía baixo: em 29/11/2026 só 67% dos "
+            "ticker-anos de 2010 a 2025 batiam com o arquivo de outubro; com ela, 98%.",
         ),
         "b3_relatorio": _node(
             "b3_relatorio", "Relatório do analista e chat do ativo", "Consulta",
@@ -2857,7 +2925,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "fica recolhido em 'Ver a análise técnica completa'",
                 "Desde 13/11/2026 os cartões de baixo também falam simples: 'Como está a "
                 "economia agora' (cada item com o que é, o número em frases comuns e se sobe "
-                "ou cai), 'Como se compara com empresas parecidas' (típico do setor, nomes "
+                "ou cai), 'Como se compara com empresas parecidas' (mediana do grupo, nomes "
                 "comuns com a sigla entre parênteses), 'Por que você tem este ativo', 'O que "
                 "da economia mexe com este ativo' e 'Se vender, por qual trocar?', que mostra "
                 "o que o substituto tem de melhor e de pior, com os números dos dois lados "

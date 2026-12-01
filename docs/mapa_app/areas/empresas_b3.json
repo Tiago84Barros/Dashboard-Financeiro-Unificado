@@ -1,7 +1,7 @@
 {
   "nome": "Empresas B3",
   "resumo": "Estudar ações brasileiras e montar carteiras",
-  "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e é atualizado todo dia. Se ele não responder, um aviso amarelo no topo diz que os dados mostrados são a cópia guardada em 15/11/2026.",
+  "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis.",
   "so_admin": false,
   "fonte": "app.py:74; views/empresas_b3.py:3253 (abas: design/market_companies.py:72 e :87; despacho em views/empresas_b3.py:3253-3317); fonte dos dados: core/fonte_b3.py (aviso em views/empresas_b3.py::render)",
   "filhos": [
@@ -239,7 +239,7 @@
     {
       "nome": "Criação de Portfólio",
       "resumo": "Monta a carteira sugerida com toda a bolsa",
-      "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez, escolhe as empresas líderes dos segmentos aprovados e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Rodar Criação de Portfólio\". Um seletor escolhe a estratégia: \"Nota + fatores\" abre por padrão; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
+      "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Gerar portfólio B3\". Um seletor escolhe a estratégia: \"Rota de valor\" abre por padrão; \"Nota + fatores\" é a alternativa medida; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
       "so_admin": false,
       "fonte": "views/empresas_b3.py:3262 -> views/portfolio_b3.py:2814",
       "filhos": [
@@ -300,7 +300,7 @@
               ]
             },
             {
-              "nome": "Rodar Criação de Portfólio",
+              "nome": "Gerar portfólio B3",
               "resumo": "Botão que calcula a carteira",
               "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app.",
               "so_admin": false,
@@ -336,32 +336,40 @@
         },
         {
           "nome": "Estratégia",
-          "resumo": "Nota + fatores (padrão) ou líder de cada segmento",
-          "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Nota + fatores\", a estratégia padrão. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes, o parecer da IA e o botão de salvar.",
+          "resumo": "Rota de valor (padrão), nota + fatores ou líder de cada segmento",
+          "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Rota de valor\", a estratégia padrão desde 26/11/2026. \"Nota + fatores\" foi a padrão de 20/11 a 26/11/2026. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes, o parecer da IA e o botão de salvar.",
           "so_admin": false,
-          "fonte": "views/portfolio_b3.py:4061 -> views/portfolio_b3_nota_fatores.py:54",
+          "fonte": "views/portfolio_b3.py:4070 -> views/portfolio_b3_nota_fatores.py:67",
           "filhos": [
             {
-              "nome": "Nota + fatores (padrão)",
-              "resumo": "Estratégia padrão: tira os 30% piores e divide igual no resto",
-              "explicacao": "A estratégia que abre por padrão, desde 20/11/2026, porque foi a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão.",
+              "nome": "Rota de valor (padrão)",
+              "resumo": "Estratégia padrão: compra em partes iguais as empresas baratas e solventes",
+              "explicacao": "A estratégia que abre por padrão, desde 26/11/2026, escolhida pelo usuário depois de comparar 21 estratégias. Compra em partes iguais toda empresa com nota de hoje que a rota de valor marca como oportunidade: preço pelo menos 20% abaixo do valor estimado (Graham e Bazin) e dívida e caixa dentro dos limites. É refeita uma vez por ano, em abril. Seis cartões mostram a medição dos anos passados, sempre ao lado de dividir igual entre todas as empresas: o ganho ao ano com a margem de erro, o mesmo depois do imposto, quanto a renda de dividendos cresceu, em quantos anos ela caiu, o capital final e a renda total. Uma tabela abre a renda ano a ano. A tela avisa que o ganho depende muito de 2020 e que, com imposto, a margem de erro encosta no zero. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm as empresas da carteira em cartões (logo, nome e motivo), a pizza por setor e os Patches 1 a 5, como na líder; no Patch 1 a régua é a nota da rota. Depois vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão.",
               "so_admin": false,
-              "fonte": "views/portfolio_b3.py:5231 -> views/portfolio_b3_nota_fatores.py:202",
+              "fonte": "views/portfolio_b3.py:5381 -> views/portfolio_b3_rota_valor.py:343",
+              "filhos": []
+            },
+            {
+              "nome": "Nota + fatores",
+              "resumo": "Tira os 30% piores e divide igual no resto",
+              "explicacao": "Foi a estratégia padrão de 20/11 a 26/11/2026, quando era a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão.",
+              "so_admin": false,
+              "fonte": "views/portfolio_b3.py:5322 -> views/portfolio_b3_nota_fatores.py:216",
               "filhos": []
             },
             {
               "nome": "Líder de cada segmento",
               "resumo": "A carteira concentrada, uma empresa por segmento aprovado",
-              "explicacao": "A outra estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão.",
+              "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão.",
               "so_admin": false,
-              "fonte": "views/portfolio_b3.py:4061 -> :4068",
+              "fonte": "views/portfolio_b3.py:4070 -> :4084",
               "filhos": [
                 {
                   "nome": "Filtro nota + fatores (em teste)",
                   "resumo": "Tira da líder as empresas entre as 30% piores da nota + fatores",
                   "explicacao": "Uma caixa, desmarcada por padrão, logo abaixo do seletor. Marcada, ela tira da carteira da líder as empresas que estão entre as 30% piores da nota + fatores de hoje e põe no lugar a próxima do mesmo segmento, que também precisa passar pela guarda de entrada e pelo piso de qualidade. Segmento sem substituto perde a vaga. As piores também ficam barradas nas trocas seguintes (Inteligência dos Ativos, parecer da IA, troca ON/PN de liquidez e diversificação). Uma lista mostra quem saiu e quem entrou. Precisa da carteira nota + fatores formada, ou seja, de rodar a aba. A caixa diz o que a medição fora da amostra achou e avisa quando ela é de outro perfil; o filtro só vira padrão se ganhar da líder sem filtro, safra a safra, com margem de erro acima do zero. A carteira salva registra se o filtro estava ligado.",
                   "so_admin": false,
-                  "fonte": "views/portfolio_b3.py:4071 -> views/portfolio_b3_nota_fatores.py:341",
+                  "fonte": "views/portfolio_b3.py:4092 -> views/portfolio_b3_nota_fatores.py:357",
                   "filhos": []
                 }
               ]
@@ -470,7 +478,7 @@
         {
           "nome": "Distribuição Setorial do Portfólio Sugerido",
           "resumo": "Pizza com o peso de cada setor",
-          "explicacao": "Gráfico de pizza que mostra quanto da carteira sugerida está em cada setor da economia. Aparece também depois da composição para revisão; o dinheiro que ela deixa sem aplicar vira a fatia \"Não alocado\", em vez de os setores serem esticados até 100%.",
+          "explicacao": "Gráfico de pizza que mostra quanto da carteira sugerida está em cada setor da economia. Aparece também na rota de valor (padrão) e depois da composição para revisão; o dinheiro que ela deixa sem aplicar vira a fatia \"Não alocado\", em vez de os setores serem esticados até 100%.",
           "so_admin": false,
           "fonte": "views/portfolio_b3.py:4926",
           "filhos": []
@@ -478,7 +486,7 @@
         {
           "nome": "Patch 1 a Patch 5",
           "resumo": "Cinco painéis extras sobre a seleção",
-          "explicacao": "Cinco quadros que abrem ao clicar: \"Régua de Convicção\", \"Dominância\", \"Diversificação e Concentração\", \"Benchmark do Segmento\" e \"Qualidade das Empresas\". Trazem leituras adicionais sobre a força e o equilíbrio das escolhas.",
+          "explicacao": "Cinco quadros que abrem ao clicar: \"Régua de Convicção\", \"Dominância\", \"Diversificação e Concentração\", \"Benchmark do Segmento\" e \"Qualidade das Empresas\". Trazem leituras adicionais sobre a força e o equilíbrio das escolhas. Aparecem também na rota de valor (padrão): lá a régua de convicção usa a nota da rota, e a Dominância e o Benchmark do Segmento avisam que medem a estratégia de líder, não a rota.",
           "so_admin": false,
           "fonte": "views/portfolio_b3.py:4896 -> :1700-1804",
           "filhos": []
@@ -501,7 +509,7 @@
             {
               "nome": "Desempenho safra a safra",
               "resumo": "Resultado de cada carteira anual passada",
-              "explicacao": "Cartões, tabela e gráfico com o resultado da carteira de cada ano contra a Selic e contra as ações em partes iguais. Os três usam a carteira escolhida em abril de cada ano, com os dados daquele ano: a líder de cada segmento e a carteira nota + fatores, as duas já descontando o custo de trocar ações, ao lado das ações em partes iguais, da Selic e do Ibovespa. Ele tem duas visões, à escolha. \"Ano a ano\" mostra uma barra por safra e conta em quantas safras cada carteira rendeu mais que as partes iguais. \"Acumulado (R$ 1)\" mostra quanto R$ 1 vale ao fim de cada safra, com um cartão por linha que diz quanto R$ 1 teria virado e a taxa ao ano. É o resultado do período, não a prova: a prova é o teste ano a ano. Os cartões do topo contam as safras medidas, a média da diferença para a Selic e em quantas safras a líder de cada segmento ficou acima dela. A tabela mostra, por safra, a líder antes e depois do custo e do imposto, as réguas, o giro e as maiores posições. O bloco \"O que esperar da safra vigente\" também usa a carteira escolhida em cada abril.",
+              "explicacao": "Cartões, tabela e gráfico com o resultado da carteira de cada ano contra a Selic e contra as ações em partes iguais. Os três usam a carteira escolhida em abril de cada ano, com os dados daquele ano: a rota de valor, a líder de cada segmento e a carteira nota + fatores, as três já descontando o custo de trocar ações, ao lado das ações em partes iguais, da Selic e do Ibovespa. A rota de valor sai da comparação de estratégias gravada e só entra quando as partes iguais dela batem com as da tabela; se não batem, a tela avisa e a linha fica de fora. Ele tem duas visões, à escolha. \"Ano a ano\" mostra uma barra por safra e conta em quantas safras cada carteira rendeu mais que as partes iguais. \"Acumulado (R$ 1)\" mostra quanto R$ 1 vale ao fim de cada safra, com um cartão por linha que diz quanto R$ 1 teria virado e a taxa ao ano. É o resultado do período, não a prova: a prova é o teste ano a ano. Os cartões do topo contam as safras medidas, a média da diferença para a Selic e em quantas safras a carteira da tela ficou acima dela. Na rota de valor, que abre por padrão, a tabela mostra por safra a rota antes e depois do custo, a diferença para a Selic e para as partes iguais, a líder, a nota + fatores, as réguas e quantas ações a rota comprou. Na líder de cada segmento, mostra a líder antes e depois do custo e do imposto, as réguas, o giro e as maiores posições. O bloco \"O que esperar da safra vigente\" também usa a carteira escolhida em cada abril, mas mede a líder de cada segmento, mesmo na rota de valor, e a tela diz isso.",
               "so_admin": false,
               "fonte": "views/portfolio_b3.py:5187 -> views/portfolio_b3_safras.py:402",
               "filhos": [

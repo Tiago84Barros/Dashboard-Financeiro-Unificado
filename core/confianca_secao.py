@@ -154,6 +154,39 @@ def nota_medicao_nota_fatores() -> str:
         return f"carteira ampla nota + fatores: medicao nao lida ({type(exc).__name__})"
 
 
+def nota_medicao_rota_valor() -> str:
+    """Nota da carteira "rota de valor", a estrategia padrao da Criacao de
+    Portfolio B3 desde 26/11/2026 (escolha do usuario apos a comparacao da
+    secao 29 do guia).
+
+    A lista de hoje sai dos mesmos multiplos e notas que esta secao ja mede; o
+    que e proprio dela e a comparacao fora da amostra gravada em
+    data/oos_comparacao_estrategias_b3.json. A nota diz de quando e de que
+    versao ela e, e se a tela a mostra como vencida -- a mesma regra da tela
+    (core.b3_comparacao_estrategias.motivos_vencida)."""
+    try:
+        import json
+
+        import core.b3_comparacao_estrategias as ce
+        from core.b3_methodology import SCORE_VERSION
+        from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
+        caminho = (Path(__file__).resolve().parents[1] / "data"
+                   / "oos_comparacao_estrategias_b3.json")
+        dados = json.loads(caminho.read_text(encoding="utf-8")) if caminho.exists() else None
+        if not dados or "rota_valor" not in (dados.get("estrategias") or {}):
+            return ("carteira padrao rota de valor: sem medicao gravada "
+                    "(data/oos_comparacao_estrategias_b3.json)")
+        motivos = ce.motivos_vencida(dados, SCORE_VERSION, PRESETS_VERSION)
+        base = (f"carteira padrao rota de valor: comparacao {dados.get('versao_regua')} "
+                f"de {str(dados.get('medido_em') or '')[:10]}, "
+                f"{len(dados.get('safras') or [])} safras, perfil "
+                f"{dados.get('perfil')} (data/oos_comparacao_estrategias_b3.json); "
+                "a lista de hoje usa os mesmos multiplos e notas medidos acima")
+        return base + ("; VENCIDA: " + "; ".join(motivos) if motivos else "")
+    except Exception as exc:  # noqa: BLE001
+        return f"carteira padrao rota de valor: medicao nao lida ({type(exc).__name__})"
+
+
 def nota_medicao_filtro_lider() -> str:
     """Nota do filtro nota + fatores na rota "Lider de cada segmento".
 
@@ -198,8 +231,10 @@ def nota_medicao_acumulado_safras() -> str:
     gravada e a do motor. A reconstrucao com os segmentos de hoje so aparece
     sem essas medicoes, e a tela diz isso.
     A lider de cada segmento vem de data/oos_carteira_b3.json; nota + fatores,
-    de data/oos_nota_fatores_b3.json (nota acima). Diz de quando e de que
-    versao e cada uma, e se a tela a mostra como vencida."""
+    de data/oos_nota_fatores_b3.json; a rota de valor (desde 28/11/2026 a
+    tabela padrao das safras), de data/oos_comparacao_estrategias_b3.json
+    (notas acima). Diz de quando e de que versao e cada uma, e se a tela a
+    mostra como vencida."""
     try:
         import core.b3_oos_carteira as oos
         from core.b3_methodology import SCORE_VERSION
@@ -213,8 +248,11 @@ def nota_medicao_acumulado_safras() -> str:
                 f"carteiras escolhidas ano a ano, lidas da medicao "
                 f"{dados.get('versao_medicao')} de "
                 f"{str(dados.get('medido_em') or '')[:10]} "
-                "(data/oos_carteira_b3.json, sem o portao de LLM) e da medicao "
-                "de nota + fatores")
+                "(data/oos_carteira_b3.json, sem o portao de LLM), da medicao "
+                "de nota + fatores e, na rota de valor, da comparacao de "
+                "estrategias (data/oos_comparacao_estrategias_b3.json), que so "
+                "entra quando os pesos iguais dela batem com os da tabela; as "
+                "bandas da expectativa medem a lider tambem na rota de valor")
         base += "; " + _nota_ic_da_expectativa()
         return base + ("; VENCIDA: " + "; ".join(motivos) if motivos else "")
     except Exception as exc:  # noqa: BLE001
@@ -632,8 +670,10 @@ def confianca_b3(engine=None) -> ConfiancaSecao:
             notas.append("medido na copia do Supabase congelada em 15/11/2026: "
                          + motivo)
     notas.append(NOTA_COTACAO_ACAO)
+    notas.append(NOTA_INDICADORES_CORRENTES_B3)
     notas.append(nota_selic_mensal(engine))
     notas.append(NOTA_DETALHE_DO_CHAT)
+    notas.append(nota_medicao_rota_valor())
     notas.append(nota_medicao_nota_fatores())
     notas.append(nota_medicao_filtro_lider())
     notas.append(nota_medicao_acumulado_safras())
@@ -705,6 +745,13 @@ NOTA_COTACAO_ACAO = (
     "Cotacao: vale a mais nova entre a ultima barra de preco e o fechamento do pregao da B3 "
     "(COTAHIST, market.b3_cotacao_atual); market cap, P/L, P/VP e DY acompanham o preco "
     "escolhido. Papel com desdobramento, grupamento ou salto de escala fica na barra.")
+
+
+NOTA_INDICADORES_CORRENTES_B3 = (
+    "Indicadores correntes da B3: demonstrações ITR/DFP da CVM, com brapi quando "
+    "traz competência mais recente ou a CVM não cobre o papel. O leitor exige "
+    "a competência calculada e, para múltiplos de preço, a cotação vigente. "
+    "A cópia antiga sem referência verificável fica sem esses indicadores.")
 
 
 NOTA_COTACAO_FII = (
@@ -1315,7 +1362,8 @@ def confianca_investimentos(engine=None, user_id: str | None = None) -> Confianc
                                 f"nao medido: {type(exc).__name__}"))
     # Os chats de Visao Geral, Acoes e FIIs citam os proventos publicados.
     comps.append(_proventos_do_chat())
-    return ConfiancaSecao("Investimentos", tuple(comps), base.universo, base.notas)
+    return ConfiancaSecao("Investimentos", tuple(comps), base.universo,
+                          (*base.notas, NOTA_INDICADORES_CORRENTES_B3))
 
 
 def confianca_dashboard_geral(engine=None) -> ConfiancaSecao:

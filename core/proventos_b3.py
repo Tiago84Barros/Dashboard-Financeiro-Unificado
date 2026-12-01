@@ -29,8 +29,10 @@ O publicador (``scripts/publish_proventos_b3.py``) lê a foto no armazém e grav
 a soma anual em ``data/public/proventos_b3.json.gz``. Este módulo guarda as
 duas metades:
 
-* :func:`eventos_das_fotos` -- a regra única que transforma fotos em eventos,
-  usada pelo publicador e pelo valuation histórico;
+* :func:`eventos_das_fotos` -- a regra única que transforma fotos em eventos;
+* :func:`eventos_na_base_da_data` -- a mesma lista, com o valor por ação na
+  base da data (:data:`CORTE_BASE_DE_HOJE`), usada pelo publicador e pelo
+  valuation histórico;
 * :func:`renda_anual` -- a leitura do arquivo publicado, com o banco como
   reserva só para o ticker que o arquivo não cobre.
 """
@@ -69,6 +71,30 @@ SQL_FOTOS = """
     ) AS u
      WHERE jsonb_array_length(dd->'cashDividends') > 0
 """
+
+#: Dia em que a brapi passou a devolver o provento antigo na base de hoje.
+#: Até a coleta de 29/10/2026, o valor por ação vinha como declarado, na base
+#: da data (a do pregão bruto do COTAHIST). Desde a coleta de 14/11/2026, vem
+#: dividido pelos desdobramentos, grupamentos e bonificações posteriores, sem
+#: aviso no dado: BBAS3 2022 caiu à metade pelo desdobramento de 15/04/2024, e
+#: o DY anual dividido pelo fechamento da época caiu junto (12,0% para 6,0%).
+#: Conferido em 29/11/2026 (`docs/guia_metodologia_carteira_b3.md`, §32). Os
+#: fatores que a própria foto lista não desfazem o ajuste com segurança: só
+#: 64,7% dos ticker-anos que mudaram voltam ao valor de antes, porque a brapi
+#: também erra o próprio ajuste (bonificação aplicada duas vezes, valor dobrado
+#: sem evento listado).
+CORTE_BASE_DE_HOJE = "2026-11-14"
+
+#: A foto de referência de cada ticker: a mais nova antes de
+#: :data:`CORTE_BASE_DE_HOJE`, com a lista de proventos. Mesmas colunas de
+#: :data:`SQL_FOTOS`. O armazém guarda as fotos antigas (a poda de
+#: ``scripts/compact_remote_brapi_raw.py`` só apaga no Supabase).
+SQL_FOTOS_DE_REFERENCIA = SQL_FOTOS.replace(
+    "WHERE endpoint = 'quote'",
+    f"WHERE endpoint = 'quote' AND fetched_at < '{CORTE_BASE_DE_HOJE}'")
+
+#: Chave que casa um provento da foto mais nova com o da foto de referência.
+_CHAVE = ["ticker", "type", "ex_date", "payment_date"]
 
 
 def eventos_das_fotos(fotos):
@@ -115,6 +141,189 @@ def eventos_das_fotos(fotos):
     d = d[d["amount"].gt(0) & d["event_date"].notna()]
     return (d[list(COLUNAS)].sort_values(["ticker", "event_date", "type"])
              .reset_index(drop=True))
+
+
+def na_base_da_data(eventos, referencia, acoes=None):
+    """``eventos`` com o valor por ação na base da data, quando há referência.
+
+    ``eventos`` e ``referencia`` saem de :func:`eventos_das_fotos`: o primeiro
+    da foto mais nova (:data:`SQL_FOTOS`), o segundo da foto de referência
+    (:data:`SQL_FOTOS_DE_REFERENCIA`). A lista de proventos continua a da foto
+    mais nova, que é a que tirou os fósseis; só o valor muda. O provento que
+    tem par na referência (mesmo ticker, tipo, data-ex e pagamento) recebe o
+    valor dela. Com várias declarações na mesma chave, o par é pela ordem do
+    valor: o ajuste da brapi divide a chave inteira pelo mesmo fator e não
+    troca a ordem. O provento sem par fica com o valor da foto mais nova: é o
+    declarado depois da referência, que só sai da base da data se houver
+    evento de ações depois dele.
+
+    Conferido em 29/11/2026 contra o arquivo publicado da foto de 29/10
+    (6.288 ticker-anos de 2010 a 2025): a soma por ano volta a bater a 1% em
+    99,1% deles, e em 97,1% dos 2.044 que a foto nova tinha mudado. Os 59 que
+    sobram são de 11 tickers em que a foto nova tem outra lista de proventos
+    (incorporações como BRML3 e ALOS3; ODER4 com a lista refeita).
+
+    A coluna ``amount_hoje`` guarda o valor da foto mais nova, na base de
+    hoje. É o que a conta dos últimos 12 meses precisa: ela divide pelo preço
+    de hoje, e um desdobramento dentro da janela deixaria o provento anterior a
+    ele na base velha, inflando o DY (achado do Codex no PR #820). A soma por
+    ano divide pelo fechamento da época e usa ``amount``.
+
+    Com ``acoes`` (``{ticker: [(data com, fator)]}``, de
+    :func:`core.b3_comparacao_estrategias.eventos_de_acoes`), sai também
+    ``amount_ano``, o valor na base do fim do ano (:func:`na_base_do_fim_do_ano`),
+    que é o que a soma por ano divide pelo fechamento do último pregão. Só o
+    provento com par muda: o sem par já vem na base de hoje, dividido pela
+    brapi por todos os eventos depois dele, e voltar a dividir contaria o
+    mesmo evento duas vezes.
+
+    ``attrs``: ``valor_da_referencia`` (proventos com par),
+    ``sem_referencia`` (sem par), ``valor_mudou`` (com par e valor diferente)
+    e, com ``acoes``, ``valor_no_fim_do_ano`` (com par e evento de ações
+    depois da data-ex no mesmo ano) e ``fim_do_ano_sem_confirmacao`` (evento
+    no ano que a própria brapi não aplicou ao provento; ver a trava em
+    :func:`na_base_do_fim_do_ano`).
+    """
+    import pandas as pd
+
+    if eventos is None or eventos.empty:
+        return eventos
+    if referencia is None or referencia.empty:
+        out = eventos.assign(amount_hoje=eventos["amount"])
+        if acoes is not None:
+            out = out.assign(amount_ano=out["amount"])
+            out.attrs.update(valor_no_fim_do_ano=0, fim_do_ano_sem_confirmacao=0)
+        out.attrs.update(valor_da_referencia=0, sem_referencia=int(len(out)), valor_mudou=0)
+        return out
+
+    def _chaves(d):
+        k = d[_CHAVE].copy()
+        k["ticker"] = k["ticker"].astype(str).str.strip().str.upper()
+        k["type"] = k["type"].astype("string").str.strip().str.upper().fillna("")
+        for c in ("ex_date", "payment_date"):
+            k[c] = pd.to_datetime(k[c], errors="coerce").dt.strftime("%Y-%m-%d").fillna("")
+        k["_ordem"] = (d.assign(**{c: k[c] for c in _CHAVE})
+                        .groupby(_CHAVE)["amount"].rank(method="first"))
+        return k
+
+    out = eventos.reset_index(drop=True)
+    chave_ref = _chaves(referencia).assign(_valor_ref=referencia["amount"].to_numpy())
+    par = (_chaves(out).reset_index()
+           .merge(chave_ref, on=[*_CHAVE, "_ordem"], how="left")
+           .set_index("index").sort_index()["_valor_ref"])
+    com_par = par.notna()
+    mudou = com_par & (par.sub(out["amount"]).abs() > 1e-9)
+    out = out.assign(amount_hoje=out["amount"],
+                     amount=par.where(com_par, out["amount"]).round(6))
+    if acoes is not None:
+        ano = na_base_do_fim_do_ano(out[com_par], acoes)
+        sem_conf = int(ano.attrs.get("sem_confirmacao", 0))
+        out = out.assign(amount_ano=ano.reindex(out.index).where(com_par, out["amount"]))
+        out.attrs["valor_no_fim_do_ano"] = int(
+            (com_par & out["amount_ano"].sub(out["amount"]).abs().gt(1e-9)).sum())
+        out.attrs["fim_do_ano_sem_confirmacao"] = sem_conf
+    out.attrs.update(valor_da_referencia=int(com_par.sum()),
+                     sem_referencia=int((~com_par).sum()),
+                     valor_mudou=int(mudou.sum()))
+    return out
+
+
+def ultimo_pregao_do_ano(ano: int) -> date:
+    """30/12 recuado ao dia útil: o último pregão da B3 no ano (a bolsa não
+    abre em 31/12). Feriado no meio da semana fica fora da conta."""
+    from datetime import timedelta
+
+    d = date(int(ano), 12, 30)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+TOLERANCIA_FIM_DO_ANO = 0.02
+
+
+def na_base_do_fim_do_ano(eventos, acoes):
+    """Série com o valor por ação de ``eventos`` na base do último pregão do
+    ano da data-ex.
+
+    A soma por ano divide pelo fechamento bruto do último pregão do ano. Um
+    desdobramento, grupamento ou bonificação depois da data-ex e antes desse
+    pregão deixa o provento na base velha e o fechamento na nova: o DY do ano
+    sai multiplicado pelo fator (achado do Codex no PR #820). O valor aqui é
+    ``amount / Π fator`` dos eventos de ``acoes[ticker]`` (data com, fator =
+    ações novas por antiga) com data com entre a data-ex (inclusive: quem tem
+    a ação nesse dia recebe o provento e as ações novas) e o último pregão
+    (exclusive: com data com nele, a ação só fica ex no ano seguinte).
+    Evento de outro ano não conta: o do ano seguinte já está fora do
+    fechamento, e o de antes já estava no valor declarado. Sem data-ex, o
+    valor fica como está.
+
+    Trava: com a coluna ``amount_hoje`` (o valor da foto mais nova, que a
+    brapi já dividiu pelos eventos depois do provento), o fator do ano só vale
+    se a própria brapi o confirma: ``amount / amount_hoje`` tem de bater, a
+    ``TOLERANCIA_FIM_DO_ANO``, o produto do fator do ano pelo dos eventos dos
+    anos seguintes. A lista de eventos da brapi traz fatores que ela mesma não
+    aplicou ao provento (grupamento de 1.000 para 1 em TUPY3 em 2010, fator
+    0,01 em ITUB4 em 2011): sem a trava, o DY desses anos ia de 3% a 4% para
+    milhares por cento. O provento sem confirmação fica com ``amount``, como
+    antes da correção. A contagem sai em ``attrs["sem_confirmacao"]``.
+    """
+    import pandas as pd
+
+    ex = pd.to_datetime(eventos["ex_date"], errors="coerce")
+    hoje = eventos["amount_hoje"] if "amount_hoje" in eventos else None
+    fatores, sem_confirmacao = [], 0
+    for i, (tk, d, valor) in enumerate(zip(eventos["ticker"], ex, eventos["amount"])):
+        f_ano, f_depois = 1.0, 1.0
+        if pd.notna(d):
+            d = d.date()
+            fim = ultimo_pregao_do_ano(d.year)
+            for de, fe in acoes.get(str(tk).strip().upper(), ()):
+                if d <= de < fim:
+                    f_ano *= float(fe)
+                elif de >= fim:
+                    f_depois *= float(fe)
+        if f_ano != 1.0 and hoje is not None:
+            h = hoje.iloc[i]
+            f_brapi = float(valor) / float(h) if pd.notna(h) and h else float("nan")
+            if not abs(f_brapi / (f_ano * f_depois) - 1) < TOLERANCIA_FIM_DO_ANO:
+                f_ano, sem_confirmacao = 1.0, sem_confirmacao + 1
+        fatores.append(f_ano)
+    out = (pd.to_numeric(eventos["amount"])
+           / pd.Series(fatores, index=eventos.index, dtype=float)).round(6)
+    out.attrs["sem_confirmacao"] = sem_confirmacao
+    return out
+
+
+def valor_da_soma_anual(eventos):
+    """``eventos`` com ``amount`` na base do fim do ano (``amount_ano``), para
+    a soma por ano que divide pelo fechamento do último pregão. É a regra
+    única dos dois caminhos do valuation anual: o reprocess
+    (``data_pipeline.market.ingest._eventos_de_renda``) e
+    ``scripts/publish_valuation_historico.coletar_b3``. Sem a coluna, os
+    eventos voltam como estão."""
+    if eventos is None or "amount_ano" not in eventos:
+        return eventos
+    return eventos.assign(amount=eventos["amount_ano"].fillna(eventos["amount"]))
+
+
+def eventos_na_base_da_data(fotos, referencias):
+    """:func:`eventos_das_fotos` das fotos mais novas, pelo valor da referência
+    (:func:`na_base_da_data`). É a regra única do publicador e do valuation.
+    Os eventos de ações saem das fotos mais novas e dão ``amount_ano``."""
+    from core.b3_comparacao_estrategias import eventos_de_acoes
+
+    acoes = {str(f[0]).strip().upper(): eventos_de_acoes(f[3]) for f in fotos}
+    return na_base_da_data(eventos_das_fotos(fotos), eventos_das_fotos(referencias), acoes)
+
+
+def ler_fotos(conn):
+    """``(fotos, referencias)``: as linhas de :data:`SQL_FOTOS` e de
+    :data:`SQL_FOTOS_DE_REFERENCIA`."""
+    from sqlalchemy import text
+
+    return (conn.execute(text(SQL_FOTOS)).fetchall(),
+            conn.execute(text(SQL_FOTOS_DE_REFERENCIA)).fetchall())
 
 
 def anos_que_a_foto_nao_tem(foto, banco):
@@ -198,30 +407,50 @@ def eventos_do_armazem(conn):
     ``data_pipeline.market.ingest`` e ``scripts/publish_valuation_historico``).
     ``attrs["anos_do_banco"]`` conta os ticker-anos que vieram do banco para
     tickers com foto. A soma publicada em :data:`ARQUIVO` continua só da
-    foto: ela é a resposta da brapi, e o banco é reserva.
+    foto: ela é a resposta da brapi, e o banco é reserva. O valor por ação da
+    foto vem na base da data (:func:`eventos_na_base_da_data`), a mesma do
+    fechamento do COTAHIST que divide o DY; ``attrs`` leva também as
+    contagens de :func:`na_base_da_data`.
+
+    ``amount_hoje`` é o valor na base de hoje, para a conta dos últimos 12
+    meses, que divide pelo preço de hoje. Na foto, é o valor da foto mais
+    nova; no que vem do banco, é o próprio ``amount``, como antes da correção.
+    ``amount_ano`` é o valor na base do último pregão do ano da data-ex, para
+    a soma por ano (:func:`valor_da_soma_anual`): o provento da foto com
+    referência é dividido pelo desdobramento do mesmo ano que veio depois
+    dele (:func:`na_base_do_fim_do_ano`), quando a própria brapi confirma o
+    fator; o resto fica com ``amount``.
     """
     import pandas as pd
     from sqlalchemy import text
 
     from core.dividend_types import renda_por_evento, sql_proventos_de_renda
 
-    fotos = conn.execute(text(SQL_FOTOS)).fetchall()
+    fotos, referencias = ler_fotos(conn)
     cobertos = {str(f[0]).strip().upper() for f in fotos}
     bruto = pd.read_sql_query(text(sql_proventos_de_renda("TRUE")), conn)
     banco = renda_por_evento(bruto)
-    da_foto = eventos_das_fotos(fotos).drop(columns="foto_em")
+    na_data = eventos_na_base_da_data(fotos, referencias)
+    da_foto = na_data.drop(columns="foto_em")
     coberto = banco["ticker"].isin(cobertos) if not banco.empty else []
     preenche = anos_que_a_foto_nao_tem(da_foto, banco[coberto] if len(banco) else banco)
     partes = [da_foto, preenche, banco[~coberto] if len(banco) else banco]
     partes = [p for p in partes if not p.empty]
     if not partes:
-        out = pd.DataFrame(columns=[c for c in COLUNAS if c != "foto_em"])
+        out = pd.DataFrame(columns=[*(c for c in COLUNAS if c != "foto_em"),
+                                    "amount_hoje", "amount_ano"])
     else:
         out = (pd.concat(partes, ignore_index=True)
                  .sort_values(["ticker", "event_date", "type"]).reset_index(drop=True))
+        for col in ("amount_hoje", "amount_ano"):
+            v = out[col] if col in out else pd.Series(index=out.index, dtype=float)
+            out[col] = v.fillna(out["amount"])
     ex = pd.to_datetime(preenche["ex_date"], errors="coerce").fillna(
         pd.to_datetime(preenche["event_date"], errors="coerce"))
     out.attrs["anos_do_banco"] = int(len(set(zip(preenche["ticker"], ex.dt.year))))
+    for k in ("valor_da_referencia", "sem_referencia", "valor_mudou", "valor_no_fim_do_ano",
+              "fim_do_ano_sem_confirmacao"):
+        out.attrs[k] = int(na_data.attrs.get(k, 0))
     return out
 
 
@@ -329,4 +558,79 @@ def fotos_velhas(lote: dict, hoje: date | None = None) -> list[tuple[str, str]]:
         if foto is not None and foto[1] > FOTO_MAXIMA_DIAS:
             out.append((tk, f"Proventos de {tk}: a resposta mais nova da brapi é de "
                             f"{foto[0]:%d/%m/%Y}, {foto[1]} dias sem renovação."))
+    return out
+
+
+#: Provento com data-ex nesta janela (em dias, até hoje) ainda pode ser
+#: corrigido pela brapi: valor anunciado refeito, data de pagamento remarcada.
+#: Fora dela, um valor novo para um provento já gravado é o ajuste por evento
+#: de ações posterior (:data:`CORTE_BASE_DE_HOJE`), não correção.
+JANELA_CORRECAO_DIAS = 60
+
+
+def _dia_iso(v):
+    if v is None:
+        return None
+    s = str(v)[:10]
+    return None if s in ("", "None", "NaT", "nan") else s
+
+
+def copias_de_evento_conhecido(conhecidos, chegando, ex_ate):
+    """Para cada linha de ``chegando``, se ela é cópia de um provento já gravado.
+
+    É a regra única da trava de ``market.dividends``
+    (``data_pipeline.market.repository``) e da quarentena das cópias de
+    14/11/2026 (``scripts/quarentena_proventos_copias.py``). A tabela é única
+    por (ticker, event_date, tipo, valor): quando a brapi devolve o provento
+    antigo dividido por um desdobramento posterior, o valor novo não pisa no
+    velho, entra ao lado, e a soma conta o provento duas vezes.
+
+    ``conhecidos`` e ``chegando`` são dicionários com ``ticker``, ``type``,
+    ``ex_date``, ``payment_date`` e ``amount``. O provento é o grupo (ticker,
+    tipo, data-ex). Uma linha que chega é cópia quando:
+
+    * a data-ex é anterior a ``ex_ate`` (fora da janela de correção);
+    * o grupo já tem linhas gravadas, pelo menos tantas quantas chegam -- com
+      mais linhas chegando do que gravadas, pode haver provento novo na mesma
+      data-ex, e nada é marcado;
+    * a linha criaria uma linha nova: o par (data do evento, valor a seis
+      casas) não está entre os gravados do grupo. A que repete uma gravada
+      não é cópia, só renova.
+
+    Fica fora o provento antigo que a brapi lista pela primeira vez já na base
+    de hoje: sem linha gravada, não há com que comparar.
+    """
+    limite = _dia_iso(ex_ate)
+
+    def _grupo(r):
+        ex = _dia_iso(r.get("ex_date"))
+        return (str(r.get("ticker") or "").strip().upper(),
+                str(r.get("type") or "").strip().upper(), ex)
+
+    def _linha(r):
+        try:
+            valor = round(float(r.get("amount")), 6)
+        except (TypeError, ValueError):
+            valor = None
+        return (_dia_iso(r.get("payment_date")) or _dia_iso(r.get("ex_date")), valor)
+
+    gravados: dict = {}
+    for r in conhecidos:
+        gravados.setdefault(_grupo(r), set()).add(_linha(r))
+    contagem: dict = {}
+    for r in conhecidos:
+        g = _grupo(r)
+        contagem[g] = contagem.get(g, 0) + 1
+    chegam: dict = {}
+    for r in chegando:
+        g = _grupo(r)
+        chegam[g] = chegam.get(g, 0) + 1
+    out = []
+    for r in chegando:
+        g = _grupo(r)
+        ex = g[2]
+        out.append(bool(
+            ex is not None and limite is not None and ex < limite
+            and contagem.get(g, 0) >= chegam[g]
+            and _linha(r) not in gravados.get(g, set())))
     return out

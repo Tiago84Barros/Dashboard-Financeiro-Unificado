@@ -453,3 +453,59 @@ def test_monthly_emite_cotas_emitidas_com_a_competencia():
 @pytest.mark.parametrize("cotas", ["", "0", "-5"])
 def test_monthly_cotas_ausente_ou_invalida_nao_vira_zero(cotas):
     assert "shares_outstanding" not in _mensal_com_cotas(cotas)
+
+
+def _trimestral_imoveis(linhas: list[str]) -> dict:
+    """Informe trimestral sintético só com a tabela de imóveis."""
+    common = "12.345.678/0001-00;2026-06-30;1"
+    files = {
+        "inf_trimestral_fii_geral_2026.csv":
+            "CNPJ_Fundo_Classe;Data_Referencia;Versao;Data_Entrega\n" + common + ";2026-07-05\n",
+        "inf_trimestral_fii_imovel_2026.csv":
+            "CNPJ_Fundo_Classe;Data_Referencia;Versao;Nome_Imovel;Percentual_Receitas_FII;"
+            "Percentual_Vacancia;Percentual_Inadimplencia\n"
+            + "".join(f"{common};{linha}\n" for linha in linhas),
+    }
+    parsed = parse_archive(_archive("quarterly", files), {"12345678000100": "TEST11"}, 8)
+    return {row["metric_name"]: row for row in parsed["observations"]}
+
+
+def test_quarterly_vacancia_em_branco_nao_vira_imovel_cheio():
+    obs = _trimestral_imoveis(["A;0.5;0.20;0.02", "B;0.3;0.10;0.04", "C;0.2;;"])
+    # C (20% do peso) em branco fica fora: média só de A e B, com o peso deles
+    assert round(obs["vacancia_fisica"]["value_numeric"], 6) == round((.5*.2 + .3*.1) / .8, 6)
+    assert round(obs["delinquency"]["value_numeric"], 6) == round((.5*.02 + .3*.04) / .8, 6)
+    assert json.loads(obs["vacancia_fisica"]["metadata_json"])["reported_weight_share"] == .8
+
+
+def test_quarterly_vacancia_toda_em_branco_nao_e_gravada():
+    obs = _trimestral_imoveis(["A;0.6;;", "B;0.4;;"])
+    assert "vacancia_fisica" not in obs and "delinquency" not in obs
+
+
+def test_quarterly_vacancia_zero_informada_continua_zero():
+    obs = _trimestral_imoveis(["A;0.6;0;0", "B;0.4;0;0"])
+    assert obs["vacancia_fisica"]["value_numeric"] == 0
+    assert obs["delinquency"]["value_numeric"] == 0
+
+
+def test_quarterly_vacancia_com_pouca_cobertura_e_lacuna():
+    # só 30% do peso informou: a média descreveria a minoria da carteira
+    obs = _trimestral_imoveis(["A;0.3;0.05;0.01", "B;0.7;;"])
+    assert "vacancia_fisica" not in obs and "delinquency" not in obs
+
+
+def test_quarterly_vacancia_e_inadimplencia_tem_coberturas_proprias():
+    # vacância informada em tudo; inadimplência só em A (40%): uma não arrasta a outra
+    obs = _trimestral_imoveis(["A;0.4;0.10;0.05", "B;0.6;0.20;"])
+    assert round(obs["vacancia_fisica"]["value_numeric"], 6) == round(.4*.1 + .6*.2, 6)
+    assert "delinquency" not in obs
+
+
+def test_monthly_liquidez_toda_em_branco_nao_vira_zero():
+    em_branco = _monthly_assets(
+        "Valor_Ativo;Disponibilidades;Titulos_Publicos;Imoveis_Renda_Acabados", "1000;;;500")
+    assert "liquidity_ratio" not in em_branco
+    parcial = _monthly_assets(
+        "Valor_Ativo;Disponibilidades;Titulos_Publicos;Imoveis_Renda_Acabados", "1000;100;;500")
+    assert parcial["liquidity_ratio"]["value_numeric"] == .1

@@ -1,0 +1,245 @@
+{
+  "versao_medicao": "fundamentalistas-1.5.0",
+  "versao_metodologia": "2.33.0",
+  "versao_presets": "b3-presets-1.0.0",
+  "medido_em": "2026-11-24T16:17:03",
+  "perfil": "Equilibrado (padrão)",
+  "janela": "abril/2013 a março/2017",
+  "safras_medidas": [
+    2013,
+    2014,
+    2015,
+    2016
+  ],
+  "regra_de_decisao": "o dividendo de 6% (mesma regra da §23, sem mudar nada) é medido nas safras 2013 a 2016, que a §23 não viu. Métrica: excesso por safra, LÍQUIDO do giro, sobre pesos iguais no universo da carteira padrão. Leituras: 'confirma' se (a) a média > 0 com IC 95% acima de zero e (b) a média sem a melhor safra > 0; 'não contradiz' se a média > 0 e (b) > 0, mas o IC cruza o zero; 'contradiz' se a média <= 0 ou (b) <= 0; 'inconclusiva' com menos de três safras medidas. O teste (c) da §23 não se aplica: a carteira padrão não tem carteira antes de 2017. A janela inteira 2013-2025, o excesso com IR e a conferência de 2017-2025 contra a §23 são só informativos. Passar não muda a tela.",
+  "regra": "DY médio dos 3 exercícios até N-1 (todos presentes, DY entre 0 e 100%) >= 6%; sem falha da trava de solvência; universo da carteira padrão; pesos iguais; formada em abril",
+  "metrica_principal": "excesso por safra (abril/N a março/N+1), LÍQUIDO do giro, sobre pesos iguais no universo da carteira padrão",
+  "resultado": {
+    "vs_equal_weight": {
+      "media": 0.049401819209287615,
+      "ic95": [
+        0.01579600330972344,
+        0.08348440660405379
+      ],
+      "n_safras": 4,
+      "safras_negativas": [],
+      "ic_cruza_zero": false,
+      "melhor_safra": 2014,
+      "media_sem_melhor_safra": 0.031803965482336265
+    },
+    "com_ir_vs_equal_weight": {
+      "media": 0.04769106705922306,
+      "ic95": [
+        0.012374499009594333,
+        0.08300763510885178
+      ],
+      "n_safras": 4,
+      "safras_negativas": [],
+      "ic_cruza_zero": false,
+      "melhor_safra": 2014,
+      "media_sem_melhor_safra": 0.029522962615583525
+    },
+    "bruto_vs_equal_weight": {
+      "media": 0.050776973680919234,
+      "ic95": [
+        0.01740050375870643,
+        0.08470699967837604
+      ],
+      "n_safras": 4,
+      "safras_negativas": [],
+      "ic_cruza_zero": false,
+      "melhor_safra": 2014,
+      "media_sem_melhor_safra": 0.03326759066326572
+    },
+    "leitura": "confirma",
+    "testes": {
+      "a_excesso_ew_ic_acima_de_zero": true,
+      "b_sem_melhor_safra_positiva": true
+    },
+    "safras": [
+      {
+        "safra": 2013,
+        "n_universo": 165,
+        "n_carteira": 13,
+        "liquido": -0.009932172535598749,
+        "bruto": -0.008750297890776347,
+        "liquido_com_ir": -0.009932172535598749,
+        "equal_weight": -0.07375206236316065,
+        "excesso_ew": 0.0638198898275619,
+        "excesso_ew_bruto": 0.0650017644723843,
+        "excesso_ew_com_ir": 0.0638198898275619,
+        "giro": 1.0,
+        "custo_pct": 0.001192307692307692
+      },
+      {
+        "safra": 2014,
+        "n_universo": 161,
+        "n_carteira": 11,
+        "liquido": 0.05511827157253979,
+        "bruto": 0.056228013916277915,
+        "liquido_com_ir": 0.05511827157253979,
+        "equal_weight": -0.047077108817601875,
+        "excesso_ew": 0.10219538039014167,
+        "excesso_ew_bruto": 0.10330512273387979,
+        "excesso_ew_com_ir": 0.10219538039014167,
+        "giro": 0.4120062774568119,
+        "custo_pct": 0.0010506655088834843
+      },
+      {
+        "safra": 2015,
+        "n_universo": 159,
+        "n_carteira": 12,
+        "liquido": -0.01866986833029516,
+        "bruto": -0.01710872306422053,
+        "liquido_com_ir": -0.025512876930553152,
+        "equal_weight": -0.046021353576085326,
+        "excesso_ew": 0.027351485245790168,
+        "excesso_ew_bruto": 0.028912630511864795,
+        "excesso_ew_com_ir": 0.020508476645532174,
+        "giro": 0.5901489283695139,
+        "custo_pct": 0.0015883193825278424
+      },
+      {
+        "safra": 2016,
+        "n_universo": 142,
+        "n_carteira": 15,
+        "liquido": 0.30000159889932143,
+        "bruto": 0.3016494545312128,
+        "liquido_com_ir": 0.3000015988993212,
+        "equal_weight": 0.2957610775256647,
+        "excesso_ew": 0.004240521373656714,
+        "excesso_ew_bruto": 0.005888377005548062,
+        "excesso_ew_com_ir": 0.004240521373656492,
+        "giro": 0.4666666666666666,
+        "custo_pct": 0.0012659749721055619
+      }
+    ]
+  },
+  "informativos": {
+    "janela_inteira_2013_2025": {
+      "vs_equal_weight": {
+        "media": 0.029846333048809372,
+        "ic95": [
+          -0.01177216792437752,
+          0.06790257053486635
+        ],
+        "n_safras": 13,
+        "safras_negativas": [
+          2018,
+          2020,
+          2023
+        ],
+        "ic_cruza_zero": true,
+        "melhor_safra": 2022,
+        "media_sem_melhor_safra": 0.019759822488361372
+      },
+      "com_ir_vs_equal_weight": {
+        "media": 0.01635694237598346,
+        "ic95": [
+          -0.025463900290546165,
+          0.05471002404807385
+        ],
+        "n_safras": 13,
+        "safras_negativas": [
+          2017,
+          2018,
+          2020,
+          2021,
+          2023
+        ],
+        "ic_cruza_zero": true,
+        "melhor_safra": 2022,
+        "media_sem_melhor_safra": 0.0067926134192485095
+      },
+      "giro_medio_anual": 0.4992408165228153,
+      "custo_medio_anual": 0.0013101441114282417
+    },
+    "conferencia_com_a_secao_23": {
+      "nota": "2017-2025 com os preços sem corte; a cadeia de custos começa em 2013, então 2017 paga um giro diferente",
+      "safras": [
+        {
+          "safra": 2017,
+          "excesso_aqui": 0.011375814417775132,
+          "excesso_secao_23": 0.011464474635719979,
+          "dif": -8.866021794484702e-05
+        },
+        {
+          "safra": 2018,
+          "excesso_aqui": -0.006685572694155206,
+          "excesso_secao_23": -0.006685572694155428,
+          "dif": 2.220446049250313e-16
+        },
+        {
+          "safra": 2019,
+          "excesso_aqui": 0.06625525277935229,
+          "excesso_secao_23": 0.0662552527793524,
+          "dif": -1.1102230246251565e-16
+        },
+        {
+          "safra": 2020,
+          "excesso_aqui": -0.139291272301016,
+          "excesso_secao_23": -0.139291272301016,
+          "dif": 0.0
+        },
+        {
+          "safra": 2021,
+          "excesso_aqui": 0.028752423068896617,
+          "excesso_secao_23": 0.028752423068896395,
+          "dif": 2.220446049250313e-16
+        },
+        {
+          "safra": 2022,
+          "excesso_aqui": 0.15088445977418544,
+          "excesso_secao_23": 0.15088445977418566,
+          "dif": -2.220446049250313e-16
+        },
+        {
+          "safra": 2023,
+          "excesso_aqui": -0.07889588873872772,
+          "excesso_secao_23": -0.07889588873872772,
+          "dif": 0.0
+        },
+        {
+          "safra": 2024,
+          "excesso_aqui": 0.08020995063156225,
+          "excesso_secao_23": 0.08020995063156247,
+          "dif": -2.220446049250313e-16
+        },
+        {
+          "safra": 2025,
+          "excesso_aqui": 0.07778988585949864,
+          "excesso_secao_23": 0.07778988585949864,
+          "dif": 0.0
+        }
+      ]
+    }
+  },
+  "custos": {
+    "modelo": "CostConfig.brasil_pf_default()",
+    "benchmarks": "brutos (pesos iguais não paga custo): viés contra a carteira"
+  },
+  "fonte": {
+    "precos": "mensal ajustado de market.historical_prices (lido do carregador; outra fonte para a medição), a mesma leitura da aba sem o corte de 10 anos",
+    "conferencia_dos_precos": {
+      "fonte_precos": "market.historical_prices",
+      "fonte_precos_erro": null,
+      "fonte_precos_da_aba": null,
+      "inicio_aba": "2016-11-30",
+      "inicio_sem_corte": "2000-01-31",
+      "colunas": 470,
+      "colunas_sem_preco_sem_corte": 0,
+      "pontos_comparados": 47356,
+      "pontos_que_a_aba_tem_e_o_longo_nao": 0,
+      "maior_diferenca_relativa": 0.0
+    },
+    "fundamentos": "aba de Criação de Portfólio B3 sobre armazem local"
+  },
+  "limites": [
+    "só quatro safras: o IC 95% raramente fica acima de zero com tão pouco",
+    "o universo antigo usa o piso nominal de R$ 1 bi da aba, sem correção pela inflação",
+    "o DY de 2013 precisa dos exercícios 2010 a 2012; quem não tem os três fica fora",
+    "DY e múltiplos anuais com o preço de fim de cada exercício, não o de abril/N",
+    "safra sem nenhum nome vira caixa à Selic",
+    "sem o teste (c): a carteira padrão não tem carteira antes de 2017"
+  ]
+}

@@ -25,6 +25,7 @@ import core.data_reconciliacao as _recon
 import core.market_read as _mr
 import core.pesos_por_score as _pps
 import views.portfolio_b3_nota_fatores as _nota_fatores
+import views.portfolio_b3_rota_valor as _rota_valor
 from core.b3_evidence import sinal_significante, teste_t_unilateral
 from core.b3_methodology import (
     MODEL_SCHEMA_VERSION,
@@ -1694,8 +1695,16 @@ def _render_paineis_analiticos(
     resultados: list[dict],
     proximos_uniq: list[dict],
     df_precos_all: pd.DataFrame,
+    *,
+    rota_valor: bool = False,
 ) -> None:
-    """Paineis analiticos leves, sem dependencias extras."""
+    """Paineis analiticos leves, sem dependencias extras.
+
+    Com ``rota_valor=True`` (carteira rota de valor, 28/11/2026), a régua do
+    Patch 1 usa a nota da própria rota (``nota_rota`` de cada item) em vez
+    do score do segmento, e os Patches 2 e 4 dizem que medem a estratégia de
+    líder, não a rota.
+    """
     if not proximos_uniq:
         return
 
@@ -1708,7 +1717,30 @@ def _render_paineis_analiticos(
                     codigo="portfolio_b3.paineis_app1_nota")
 
     with st.expander("🧩 Patch 1 — Régua de Convicção", expanded=False):
-        if score_global.empty:
+        _notas_rv = pd.DataFrame([
+            {"ticker": p["tk"], "Nota da rota": p.get("nota_rota"),
+             "SETOR": p.get("setor"), "SEGMENTO": p.get("segmento")}
+            for p in proximos_uniq if _finite(p.get("nota_rota"))
+        ]) if rota_valor else pd.DataFrame()
+        if rota_valor and _notas_rv.empty:
+            aviso_lacuna("Régua de convicção indisponível: nenhuma empresa da "
+                         "carteira tem nota da rota.",
+                         codigo="tela.b3.regua_conviccao_rota_sem_nota")
+        elif rota_valor:
+            st.caption("Nota da rota de valor, de 0 a 100: 60% pela margem de "
+                       "segurança e 40% pela folga de solvência.")
+            _notas_rv = _notas_rv.sort_values(["Nota da rota", "ticker"],
+                                              ascending=[False, True])
+            fig = px.bar(
+                _notas_rv, x="ticker", y="Nota da rota", color="Nota da rota",
+                color_continuous_scale=["#FC5C7D", "#F6C90E", "#00C896"],
+                hover_data=["SETOR", "SEGMENTO"],
+            )
+            fig.update_layout(**_plot_layout(320))
+            fig.update_layout(coloraxis_showscale=False)
+            st.plotly_chart(fig, width="stretch",
+                            config={"displayModeBar": False}, key="pb3_patch1")
+        elif score_global.empty:
             aviso_lacuna("Régua de convicção indisponível para esta execução.",
                          codigo="tela.b3.regua_conviccao_indisponivel")
         else:
@@ -1743,6 +1775,10 @@ def _render_paineis_analiticos(
                                 config={"displayModeBar": False}, key="pb3_patch1")
 
     with st.expander("🧩 Patch 2 — Dominância", expanded=False):
+        if rota_valor:
+            st.caption("Quantas vezes a empresa foi líder do segmento pela nota "
+                       "do app. A rota de valor não exige isso; quem nunca foi "
+                       "líder não aparece.")
         if lideres_global.empty:
             aviso_lacuna("Mapa de dominância indisponível para esta execução.",
                          codigo="tela.b3.mapa_dominancia_indisponivel")
@@ -1781,6 +1817,10 @@ def _render_paineis_analiticos(
                             config={"displayModeBar": False}, key="pb3_patch3_seg")
 
     with st.expander("🧩 Patch 4 — Benchmark do Segmento", expanded=False):
+        if rota_valor:
+            st.caption("Resultado medido da estratégia de líder no segmento de "
+                       "cada empresa; não mede a rota de valor, que tem a "
+                       "medição acima.")
         rows = []
         for p in proximos_uniq:
             rows.append({
@@ -2684,8 +2724,8 @@ def _render_rota_de_valor(df_mult_todos: pd.DataFrame, df_set: pd.DataFrame,
     col1, col2, col3 = st.columns(3)
     margem_min = col1.slider(
         "Margem de segurança mínima (%)", 0, 100, 20, 5, key="pb3_vr_margem",
-        help="Desconto exigido frente ao valor intrínseco (média de Graham e "
-             "Bazin disponíveis). Não é a margem vs Selic da rota de segmentos.",
+        help="Quanto o valor justo (média de Graham e Bazin disponíveis) precisa "
+             "estar acima do preço. Não é a margem vs Selic da rota de segmentos.",
     ) / 100.0
     max_div = col2.slider(
         "Endividamento máximo (dívida/PL)", 0.5, 5.0, 2.5, 0.5, key="pb3_vr_div")
@@ -2767,10 +2807,10 @@ def _render_rota_de_valor(df_mult_todos: pd.DataFrame, df_set: pd.DataFrame,
             trap["margem_valor"] = trap["margem_valor"] * 100.0   # fração → %
             st.dataframe(
                 trap[["Ticker", "margem_valor", "motivo"]].head(40).rename(columns={
-                    "margem_valor": "Desconto aparente", "motivo": "Reprovação"}),
+                    "margem_valor": "Valor justo acima do preço", "motivo": "Reprovação"}),
                 hide_index=True, width="stretch",
                 column_config={
-                    "Desconto aparente": st.column_config.NumberColumn(format="%.0f%%"),
+                    "Valor justo acima do preço": st.column_config.NumberColumn(format="%.0f%%"),
                 },
             )
 
@@ -2852,8 +2892,8 @@ def render(show_header: bool = True) -> None:
         )
 
     st.caption(
-        "Escolha um perfil para selecionar as empresas líderes dos segmentos aprovados "
-        "e gerar uma carteira multissetorial."
+        "Escolha um perfil e clique em **Gerar portfólio B3**. A carteira padrão é a "
+        "rota de valor; as outras estratégias ficam no seletor que aparece depois."
     )
 
     # ── PERFIL ────────────────────────────────────────────────────────────────
@@ -3695,8 +3735,8 @@ def render(show_header: bool = True) -> None:
             df_set["ticker"].isin(set(df_set_vivas["ticker"]))
         ].copy()
         st.session_state["pb3_precos_all"] = df_precos_all
-        # Carteira ampla "nota + fatores" (estratégia padrão desde 20/11/2026):
-        # o histórico de fundamentos não fica na sessão, então ela se forma
+        # Carteira ampla "nota + fatores" (opção do seletor; padrão de 20/11 a
+        # 26/11/2026): o histórico de fundamentos não fica na sessão, então ela se forma
         # aqui, no Rodar. Falha nela não derruba a rodada: a seção diz que falta.
         try:
             from core.b3_portfolio_presets import PRESETS as _PRESETS_NF
@@ -3709,6 +3749,19 @@ def render(show_header: bool = True) -> None:
         except Exception as exc:  # noqa: BLE001 -- seção opcional, nomeada na tela
             logger.warning("carteira nota + fatores indisponivel (%s)", exc)
             st.session_state.pop(_nota_fatores.CHAVE_ESTADO, None)
+            _perfil_rodada = None
+        # Carteira "rota de valor" (estratégia padrão desde 26/11/2026): lê o
+        # quadro de decisão enriquecido, gêmeo do `quadro_decisao_pit` que a
+        # medição da §29 usou, com a Selic do ano anterior à safra.
+        try:
+            _ano_rv = int(pd.Timestamp.now().year)
+            st.session_state[_rota_valor.CHAVE_ESTADO] = _rota_valor.formar_hoje(
+                resultados, df_mult_todos,
+                selic=_rota_valor.selic_da_safra(selic_macro, _ano_rv, taxa_selic_aa),
+                perfil=_perfil_rodada or "")
+        except Exception as exc:  # noqa: BLE001 -- seção opcional, nomeada na tela
+            logger.warning("carteira rota de valor indisponivel (%s)", exc)
+            st.session_state.pop(_rota_valor.CHAVE_ESTADO, None)
         st.session_state["pb3_quality_summary"] = quality_summary
         st.session_state["pb3_quality_audit"]   = audit_recon
         st.session_state["pb3_hist_audit"]      = hist_audit
@@ -3793,13 +3846,13 @@ def render(show_header: bool = True) -> None:
             "pb3_resultados", "pb3_df_set", "pb3_precos_all",
             "pb3_quality_summary", "pb3_quality_audit", "pb3_hist_audit",
             "pb3_entry_guard", "pb3_entry_guard_df", "pb3_nota_fatores",
-            "pb3_fonte_reserva",
+            "pb3_rota_valor", "pb3_fonte_reserva",
         ):
             st.session_state.pop(_k, None)
         st.info(
             "O método mudou: agora há uma janela de teste com dados que o modelo "
             "não viu, um controle de falsos positivos e o poder de previsão "
-            "(Rank-IC). Clique em **🚀 Rodar Criação de Portfólio** para "
+            "(Rank-IC). Clique em **Gerar portfólio B3** para "
             "recalcular com o novo modelo."
         )
         return
@@ -4047,13 +4100,21 @@ def render(show_header: bool = True) -> None:
     # ── EVIDÊNCIA NO UNIVERSO (amplitude real, sem multiplicidade) ───────────
     _render_evidencia_universo(resultados)
 
-    # ── ESTRATÉGIA: nota + fatores é a padrão (decisão de 20/11/2026) ─────────
-    # A escolha vem antes do portão qualitativo: a carteira ampla não passa
-    # por ele, e abrir a aba na padrão não gasta chamada de LLM. A líder de
-    # cada segmento continua inteira atrás da outra opção.
+    # ── ESTRATÉGIA: rota de valor é a padrão (decisão de 26/11/2026) ─────────
+    # A escolha vem antes do portão qualitativo: a rota de valor e a nota +
+    # fatores não passam por ele, e abrir a aba na padrão não gasta chamada
+    # de LLM. A líder de cada segmento continua inteira atrás da terceira opção.
     st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
                 unsafe_allow_html=True)
-    if _nota_fatores.escolher_estrategia() == _nota_fatores.ESTRATEGIA_NOTA_FATORES:
+    _estrategia = _nota_fatores.escolher_estrategia()
+    if _estrategia == _nota_fatores.ESTRATEGIA_ROTA_VALOR:
+        _rota_rota_valor(
+            aprovados or resultados, df_precos_all,
+            selic_hist=selic_hist, taxa_selic_aa=taxa_selic_aa,
+            resultados=resultados, df_set=df_set,
+        )
+        return
+    if _estrategia == _nota_fatores.ESTRATEGIA_NOTA_FATORES:
         _rota_nota_fatores(
             aprovados or resultados, df_precos_all,
             selic_hist=selic_hist, taxa_selic_aa=taxa_selic_aa,
@@ -4711,26 +4772,7 @@ def render(show_header: bool = True) -> None:
             codigo="portfolio_b3.restricoes_inviaveis")
 
     if proximos_uniq:
-        for i in range(0, len(proximos_uniq), 3):
-            cols_p = st.columns(3, gap="small")
-            for j, item in enumerate(proximos_uniq[i:i+3]):
-                mot_html = "".join(
-                    f'<div class="pb3-lider-motivo">• {html.escape(str(m))}</div>'
-                    for m in item["motivos"]
-                ) or '<div class="pb3-lider-motivo">Líder do segmento</div>'
-                _tk_html = html.escape(str(item["tk"]))
-                _nome_html = html.escape(str(item["nome"]))
-                with cols_p[j]:
-                    st.markdown(
-                        f'<div class="pb3-lider-card">'
-                        f'{company_logo_html(item["tk"], _logo_url(item["tk"]), css_class="pb3-logo")}'
-                        f'<div class="pb3-lider-ticker">({_tk_html})</div>'
-                        f'<div class="pb3-emp-nome">{_nome_html}</div>'
-                        f'{mot_html}'
-                        f'<div class="pb3-lider-ano">Para compra em {ano_atual}</div>'
-                        f'</div>',
-                        unsafe_allow_html=True,
-                    )
+        _render_cards_empresas(proximos_uniq, ano_atual)
     else:
         st.info("Nenhum líder identificado com os parâmetros atuais.")
 
@@ -5079,6 +5121,71 @@ def render(show_header: bool = True) -> None:
     )
 
 
+def _render_cards_empresas(itens: list[dict], ano_atual: int,
+                           motivo_padrao: str = "Líder do segmento") -> None:
+    """Cartões das empresas da carteira, três por linha: logo, ticker, nome
+    e motivos.
+
+    Função única da líder e da rota de valor (28/11/2026): até então os
+    cartões só existiam no corpo da líder, e a rota de valor, padrão desde
+    26/11, mostrava só a tabela. Item sem motivo mostra ``motivo_padrao``.
+    """
+    for i in range(0, len(itens), 3):
+        cols_p = st.columns(3, gap="small")
+        for j, item in enumerate(itens[i:i+3]):
+            mot_html = "".join(
+                f'<div class="pb3-lider-motivo">• {html.escape(str(m))}</div>'
+                for m in (item.get("motivos") or [])
+            ) or f'<div class="pb3-lider-motivo">{html.escape(motivo_padrao)}</div>'
+            _tk_html = html.escape(str(item["tk"]))
+            _nome_html = html.escape(str(item.get("nome") or item["tk"]))
+            with cols_p[j]:
+                st.markdown(
+                    f'<div class="pb3-lider-card">'
+                    f'{company_logo_html(item["tk"], _logo_url(item["tk"]), css_class="pb3-logo")}'
+                    f'<div class="pb3-lider-ticker">({_tk_html})</div>'
+                    f'<div class="pb3-emp-nome">{_nome_html}</div>'
+                    f'{mot_html}'
+                    f'<div class="pb3-lider-ano">Para compra em {ano_atual}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
+
+def _itens_rota_valor(estado: dict | None, resultados: list[dict],
+                      df_set: pd.DataFrame) -> list[dict]:
+    """A carteira rota de valor de hoje no formato de `proximos_uniq`.
+
+    Setor, segmento, alfa e rank vêm de `_itens_da_revisao` (o segmento em
+    que o ticker tem o maior score do próximo ano); o peso é o da rota
+    (partes iguais). Cada item ganha o motivo da rota, a nota da rota e a
+    margem, e a lista sai na ordem da tabela (`tabela_para_exibicao`).
+    """
+    estado = estado or {}
+    pesos = estado.get("pesos") or {}
+    exibir = _rota_valor.tabela_para_exibicao(estado.get("tabela"))
+    if not pesos or exibir.empty:
+        return []
+    def _norm(t) -> str:
+        return str(t).upper().replace(".SA", "")
+
+    pesos = {_norm(t): p for t, p in pesos.items()}
+    exibir = exibir.assign(Ticker=exibir["Ticker"].map(_norm)).drop_duplicates("Ticker")
+    ordem = [t for t in exibir["Ticker"] if t in pesos]
+    ordem += sorted(t for t in pesos if t not in set(ordem))
+    itens = _itens_da_revisao(
+        {"items": [{"ticker": t, "weight": pesos[t]} for t in ordem]},
+        [], resultados, df_set)
+    por_tk = exibir.set_index("Ticker")
+    for item in itens:
+        tk = item["tk"]
+        if tk in por_tk.index:
+            linha = por_tk.loc[tk]
+            item["nota_rota"] = float(linha["Nota da rota"])
+            item["motivos"] = [str(linha["Por quê"])]
+    return itens
+
+
 def _render_distribuicao_setorial(proximos_uniq: list[dict]) -> None:
     """Pizza do peso de cada setor na carteira em tela.
 
@@ -5249,8 +5356,9 @@ def _render_analises_da_carteira(
         selic_mensal=selic_mensal,
     )
 
-    # A nota + fatores, padrão da aba desde 20/11/2026, tem rota própria
-    # (`_rota_nota_fatores`); aqui só a líder de cada segmento.
+    # A rota de valor (padrão desde 26/11/2026) e a nota + fatores têm rotas
+    # próprias (`_rota_rota_valor`, `_rota_nota_fatores`); aqui só a líder de
+    # cada segmento.
 
     # ── Metodologia e referências científicas ────────────────────────────────
     _render_metodologia_portfolio()
@@ -5270,6 +5378,53 @@ def _selic_mensal() -> dict[tuple[int, int], float]:
         return {}
 
 
+def _rota_rota_valor(
+    base_safras: list[dict],
+    df_precos_all: pd.DataFrame,
+    *,
+    selic_hist: dict[int, float],
+    taxa_selic_aa: float,
+    resultados: list[dict] | None = None,
+    df_set: pd.DataFrame | None = None,
+) -> None:
+    """Estratégia padrão da aba (26/11/2026): a carteira rota de valor.
+
+    Mostra a medição da §29 e a lista de hoje; depois, os cartões das
+    empresas, a pizza por setor e os Patches 1-5 (de volta em 28/11/2026, a
+    pedido do usuário: até então só a líder os tinha), as safras ano a ano
+    (referência de pesos iguais, Selic e Ibovespa) e a metodologia. Como na
+    medição, não passa pelo portão qualitativo, pela guarda de entrada nem
+    pelos tetos, e por isso não chama LLM. `base_safras` tem o mesmo papel
+    que em `_rota_nota_fatores`; `resultados` são todos os segmentos
+    analisados, aprovados ou não, porque o universo da rota é esse.
+    """
+    _estado_rv = st.session_state.get(_rota_valor.CHAVE_ESTADO) or {}
+    _rota_valor.render_rota_valor(perfil_ativo=_estado_rv.get("perfil") or None)
+    _res = resultados if resultados is not None else base_safras
+    _set = df_set if df_set is not None else pd.DataFrame()
+    itens_rv = _itens_rota_valor(_estado_rv, _res, _set)
+    if itens_rv:
+        st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
+                    unsafe_allow_html=True)
+        _safra_rv = int(_estado_rv.get("safra") or pd.Timestamp.now().year)
+        _sec_hdr(f"📋 Empresas da carteira ({len(itens_rv)}, safra {_safra_rv})")
+        st.caption("Cada empresa tem a mesma fração da carteira. O motivo é o "
+                   "da rota de valor.")
+        _render_cards_empresas(itens_rv, _safra_rv, motivo_padrao="Rota de valor")
+        _render_distribuicao_setorial(itens_rv)
+        _render_paineis_analiticos(_res, itens_rv, df_precos_all,
+                                   rota_valor=True)
+    render_safras(
+        base_safras,
+        df_precos_all,
+        selic_por_ano=selic_hist,
+        taxa_selic_aa=taxa_selic_aa,
+        selic_mensal=_selic_mensal(),
+        estrategia="rota_valor",
+    )
+    _render_metodologia_portfolio()
+
+
 def _rota_nota_fatores(
     base_safras: list[dict],
     df_precos_all: pd.DataFrame,
@@ -5277,7 +5432,7 @@ def _rota_nota_fatores(
     selic_hist: dict[int, float],
     taxa_selic_aa: float,
 ) -> None:
-    """Estratégia padrão da aba: a carteira ampla nota + fatores.
+    """Opção do seletor: a carteira ampla nota + fatores.
 
     Mostra a lista de hoje e a medição dela; depois, as safras ano a ano
     (onde a nota + fatores aparece ao lado da líder, de pesos iguais, da Selic

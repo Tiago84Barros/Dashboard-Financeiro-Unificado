@@ -11,6 +11,12 @@ resposta só trouxe amortização fica com ``anos`` vazio: está coberto, e a
 cobertura diz que não houve renda. Resposta com a lista vazia fica de fora, e
 o leitor cai no banco para esse ticker.
 
+O valor por ação vem na base da data. Desde a coleta de 14/11/2026 a brapi
+devolve o provento antigo dividido pelos eventos de ações posteriores; a lista
+continua a da resposta mais nova, e o valor vem da última resposta antes do
+corte (``core.proventos_b3.eventos_na_base_da_data``). Sem isso o DY anual do
+valuation, que divide pelo fechamento da época, sai baixo.
+
 Recusa publicar (saída 1) se a resposta mais nova de todas tiver mais de
 ``FOTO_MAXIMA_DIAS`` dias: renovar ``gerado_em`` sobre coleta parada faria o
 arquivo parecer em dia.
@@ -38,8 +44,11 @@ METODO = ("Anual, por ticker. Resposta mais nova da brapi (market.brapi_raw_payl
           "só renda (dividendo, JCP, rendimento; amortização e restituição de "
           "capital saem), sem a cópia com pagamento no dia da data-ex quando o "
           "mês tem o calendário real, linha idêntica uma vez. Soma por ação, "
-          "valor como declarado, pelo ano de pagamento (data-ex quando a brapi "
-          "não informa o pagamento).")
+          "valor como declarado (na base da data: o provento que a última "
+          "resposta antes de 14/11/2026 já trazia fica com o valor dela, "
+          "porque desde então a brapi o divide pelos desdobramentos e "
+          "bonificações posteriores), pelo ano de pagamento (data-ex quando a "
+          "brapi não informa o pagamento).")
 
 
 def _dia(v) -> date | None:
@@ -52,11 +61,12 @@ def _dia(v) -> date | None:
     return datetime.fromisoformat(str(v)).date()
 
 
-def montar_payload(fotos, agora: datetime) -> dict:
+def montar_payload(fotos, agora: datetime, referencias=()) -> dict:
     """Puro. ``fotos``: tuplas ``(ticker, fetched_at, symbol, dividendsData)``,
-    como ``core.proventos_b3.SQL_FOTOS`` devolve."""
+    como ``core.proventos_b3.SQL_FOTOS`` devolve; ``referencias``: as mesmas
+    tuplas de ``SQL_FOTOS_DE_REFERENCIA``, que dão o valor na base da data."""
     from core.dividend_types import soma_por_ano
-    from core.proventos_b3 import eventos_das_fotos
+    from core.proventos_b3 import eventos_na_base_da_data
 
     fotos = list(fotos)
     quando: dict[str, date] = {}
@@ -65,7 +75,8 @@ def montar_payload(fotos, agora: datetime) -> dict:
         if dia is not None and (tk not in quando or dia > quando[tk]):
             quando[tk] = dia
     anos: dict[str, dict[str, float]] = {tk: {} for tk in quando}
-    for r in soma_por_ano(eventos_das_fotos(fotos)).itertuples():
+    eventos = eventos_na_base_da_data(fotos, list(referencias))
+    for r in soma_por_ano(eventos).itertuples():
         anos.setdefault(str(r.ticker), {})[str(int(r.ano))] = round(float(r.total), 6)
     mais_nova = max(quando.values(), default=None)
     return {
@@ -74,6 +85,8 @@ def montar_payload(fotos, agora: datetime) -> dict:
         "foto_mais_nova": mais_nova.isoformat() if mais_nova else None,
         "n_tickers": len(anos),
         "n_com_renda": sum(1 for a in anos.values() if a),
+        "base_da_data": {k: int(eventos.attrs.get(k, 0)) for k in
+                         ("valor_da_referencia", "sem_referencia", "valor_mudou")},
         "por_ticker": {tk: {"foto_em": quando[tk].isoformat() if tk in quando else None,
                             "anos": dict(sorted(anos[tk].items()))}
                        for tk in sorted(anos)},
@@ -111,7 +124,7 @@ def main(argv=None) -> int:
 
     from sqlalchemy import create_engine, text
 
-    from core.proventos_b3 import SQL_FOTOS
+    from core.proventos_b3 import ler_fotos
     from scripts.publish_fii_selection_from_local import _warehouse_url
     try:
         conn = create_engine(_warehouse_url()).connect()
@@ -120,10 +133,11 @@ def main(argv=None) -> int:
         return 2
     with conn:
         conn.execute(text("SET TRANSACTION READ ONLY"))
-        fotos = conn.execute(text(SQL_FOTOS)).fetchall()
+        fotos, referencias = ler_fotos(conn)
     agora = datetime.now(timezone.utc)
-    payload = montar_payload(fotos, agora)
-    relatorio = {k: payload[k] for k in ("foto_mais_nova", "n_tickers", "n_com_renda")}
+    payload = montar_payload(fotos, agora, referencias)
+    relatorio = {k: payload[k] for k in ("foto_mais_nova", "n_tickers", "n_com_renda",
+                                         "base_da_data")}
     motivo = foto_velha(payload, agora.date())
     if motivo:
         relatorio["erro"] = motivo

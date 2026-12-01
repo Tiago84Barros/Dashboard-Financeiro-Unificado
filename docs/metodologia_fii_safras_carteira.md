@@ -123,6 +123,179 @@ Por que cada uma:
 Nenhum valor novo foi escolhido sem medir: o default fica na regra da B3 até
 a medição no armazém mostrar qual variante sustenta excesso sobre o IFIX.
 
+## Hipótese 2 com o universo leve (fii-safras-1.3.0, regra registrada antes de medir, 29/11/2026)
+
+### Por que a regra mudou
+
+Contagem no armazém local em 29/11/2026, depois do parser 1.8.3 e do
+reprocessamento: com a elegibilidade integrada estrita, as safras de 2017 a
+2019 têm **0** fundos elegíveis, 2020 e 2021 têm **1**, e de 2022 a 2024 o
+universo é quase só papel (15 a 25 fundos). O corte que mais exclui é a
+liquidez mínima de R$ 1 milhão por dia, fixa em reais da época. O dado de
+liquidez existe; a régua é que não deixa universo para medir o líder por
+tipo. Nenhum retorno foi olhado nessa contagem.
+
+Decisão do usuário (29/11/2026): medir a hipótese 2 num **universo leve**,
+igual para todas as hipóteses anuais de FII. A regra estrita fica como
+variante informativa.
+
+### Regra (registrada antes de medir)
+
+1. **Universo leve em 31/03/N** (`universo_leve` em
+   `scripts/medir_safras_fii.py`): snapshot PIT de 31/03/N com
+   `liquidez_diaria` ≥ R$ 300 mil, `history_months` ≥ 24, `dy_12m` > 0 e
+   `pvp` > 0. Sem os portões de proteção da elegibilidade integrada
+   (concentração de locatário, vencimentos, drawdown, renda recorrente
+   mínima). O universo leve é também o dos Pesos Iguais e o da
+   winsorização.
+2. **Grupo com pelo menos 5 fundos** (`min_fundos_grupo=5`): o tipo com menos
+   de 5 fundos no universo da safra não concorre ("grupo com menos de 5
+   fundos"). Líder de 1 a 4 fundos não é liderança. Na contagem, fundo de
+   fundos e híbrido quase nunca chegam a 5.
+3. **Variante principal, fixada antes de medir:** `portao=ifix` com
+   `thr_ifix=0`, `nomes_por_tipo=4`, `segmento=tipo`, `decaimento` ligado.
+   - Portão no IFIX: é o que o investidor compraria no lugar, é a régua da
+     R1, e a Selic bruta pune o FII por um imposto que ele não paga (ver
+     "Adaptações").
+   - 4 nomes por tipo: com cap 0,25, um tipo aprovado já fecha a carteira.
+     Com os 2 nomes da B3, uma safra com um só tipo aprovado vai para caixa.
+   - Decaimento ligado: é a regra da B3, sem motivo medido para mudar.
+   O resto da regra (decisão, custos, IR, D1, winsorização, IFIX oficial) é o
+   da v1.2.0, acima.
+4. **Safras contadas: 2019 a 2025.** 2019 é a primeira com ao menos 5 fundos
+   de papel e 5 de tijolo no universo leve (escolha feita pela contagem, sem
+   retorno). 2017 e 2018 rodam só como histórico do portão. Safra incompleta
+   não conta: a de 2026 está em curso; a de 2025 conta só se sair completa.
+5. **A hipótese 2 passa só se a variante principal passar nas três**, com
+   as regras da §29 do guia da B3 adaptadas ao FII:
+   - **R1 — retorno:** excesso líquido médio sobre o IFIX acima de zero, com
+     IC 95% acima de zero, e média sem a melhor safra acima de zero;
+   - **R2 — renda crescendo:** trajetória de quem gasta o provento, R$ 100
+     mil em abril/2019, capital que cresce só pelo preço: a tendência da
+     renda (reta do log) é maior ou igual à dos Pesos Iguais do universo
+     leve, E os anos de queda da renda são menos ou iguais aos dos Pesos
+     Iguais;
+   - **R3 — capital:** capital final, só pelo preço, maior ou igual ao dos
+     Pesos Iguais e maior ou igual aos R$ 100 mil do começo.
+6. **Só informativos, não decidem:** a grade de variantes (`--portao`,
+   `--nomes-por-tipo`, `--decaimento`, `--segmento`), a regra estrita, o
+   excesso sobre os Pesos Iguais e sobre a Selic, e o capital contra o IPCA.
+7. Passar nas três não muda a tela. A tela só muda depois da decisão do
+   usuário, com as três abas de Configurações no mesmo PR.
+
+### Limites declarados antes
+
+- Sete safras. O IC 95% vai sair largo, e um resultado positivo com IC que
+  cruza o zero é "não distingue do IFIX", não "funciona".
+- A grade de sensibilidade tem dezenas de variantes. Alguma vai passar por
+  sorte, e por isso ela não decide.
+- R$ 300 mil é nominal: em 2019 pesa mais que em 2025.
+- Sem os portões de proteção, entram fundos com locatário concentrado e
+  vencimentos curtos. Esse é o risco que a regra estrita barrava.
+- O portão IFIX e a R1 usam o mesmo índice (ver "Limites conhecidos").
+- A Selic mensal do armazém termina em jan/2026. Não foi buscada fora.
+
+### Notas de implementação (escritas antes de rodar a medição)
+
+- A safra de 2019 já começa com o custo e o IR da cadeia que vem de 2017:
+  2017 e 2018 rodam como histórico do portão (`primeira_safra_contada=2019`)
+  e deixam carteira, giro e lucro tributável para 2019. Medir de 2019 do
+  zero daria custo de entrada cheio sem a carteira anterior que o portão já
+  escolheu.
+- Trajetória de quem gasta a renda (`core.backtest_liquido.renda_gasta`,
+  `trajetoria_da_carteira`): fundo sem retorno na vigência rende 0 (A-118) e
+  mantém o peso; fundo com retorno sem preço separável sai e os pesos
+  renormalizam (a cobertura fica gravada). O corte da winsorização sai da
+  valorização, nunca do provento. O fator de custo da estratégia é
+  `(1 + líquido) / (1 + bruto)`, giro e IR juntos; os Pesos Iguais não pagam
+  custo, como na §29 da B3. Safra em caixa usa `linha_de_caixa` da B3.
+- O capital contra o IPCA (informativo, regra 6) **não é calculado** nesta
+  versão; fica registrado como não medido, não como "passou".
+- `scripts/medir_safras_fii.py --hipotese2` mede a variante principal
+  primeiro e grava `hipotese2.decisao`; a grade pedida roda nos dois
+  universos com o mesmo mínimo de 5 fundos e a mesma contagem a partir de
+  2019, e sai marcada como informativa.
+- Correção achada na primeira rodada, antes de ler qualquer resultado: ano
+  sem nenhum fundo antes do primeiro universo não é safra. O histórico do
+  portão começa no primeiro ano com universo. Antes, o ano vazio de 2001
+  (a série de retornos começa em 2000) levava o DCA do portão para antes do
+  IFIX (julho/2016 no armazém), e todo grupo reprovava com "IFIX ausente no
+  período do portão": zero safras contadas nos dois universos. As medições
+  anteriores com o portão IFIX na regra estrita tinham o mesmo defeito; as
+  do portão Selic, não. Limite que fica: um universo que comece antes do
+  IFIX existir ainda reprova o portão IFIX em todas as safras.
+
+## Hipótese 3: o universo leve inteiro, sem portão (regra registrada antes de medir, 30/11/2026)
+
+### Pergunta
+
+A hipótese 2 não passou (−0,1 pp/ano sobre o IFIX, IC [−6,1; +6,3]), e o
+portão do IFIX deixou 2020–2022 em caixa. Sortear 4 fundos do universo leve
+rendeu, na mediana, +2,6 pp brutos sobre o IFIX. A pergunta agora é de
+**universo**, não de seleção: comprar todo o universo leve em pesos iguais,
+sem portão e sem escolher nomes, bate o IFIX depois de custo e IR?
+
+### Contaminação declarada
+
+Este teste **não é cego**. A medição da hipótese 2 já mostrou, de forma
+indireta, o retorno bruto dos Pesos Iguais por safra (o excesso da H2 sobre
+eles foi −2,7 pp) e a mediana do sorteio (+2,6 pp). O que é novo aqui é o
+número líquido de giro e IR, o intervalo de confiança e o quadro de limites.
+Por isso a regra abaixo é fixa e não admite variante.
+
+### Regra (registrada antes de medir)
+
+1. **Universo:** o universo leve da hipótese 2 em 31/03/N (`universo_leve`),
+   todos os tipos, sem mínimo de fundos por grupo.
+2. **Carteira:** pesos iguais em todos os fundos do universo leve da safra,
+   rebalanceada uma vez por ano (abril a março). Sem portão, sem caixa, sem
+   ranking. Fundo do universo sem retorno na vigência rende 0 e mantém o
+   peso (A-118): saber de antemão quem terá dado seria olhar o futuro.
+3. **Motor de produção:** `core.fii_safras_carteira.medir_safras` com os
+   parâmetros da H2, trocando só três peças: o portão sempre aprova, o
+   mínimo por grupo é zero e a montagem devolve pesos iguais no universo
+   leve da safra. Custo de giro, IR de 20% sobre o ganho, winsorização,
+   cadeia e IFIX oficial são os do motor. A cadeia começa em 2017 (custo
+   cheio de entrada) e as safras contadas são **2019 a 2025**, como na H2.
+4. **Passa só se as quatro valerem**, no excesso líquido sobre o IFIX por
+   safra:
+   - média acima de zero, com IC 95% acima de zero;
+   - média sem a melhor safra acima de zero;
+   - média acima da barra do acaso com **N = 34** (as 33 variantes da H2 no
+     mesmo dado e esta).
+5. **Não decidem, só informam:** a barra com N = 1, o excesso sobre a Selic,
+   a renda de quem gasta o provento e o percentil no sorteio de k fundos.
+   O sorteio **não é critério**: a média dos sorteios de um universo é a
+   própria carteira de pesos iguais dele, e comparar uma com a outra é
+   circular.
+6. **Previsão escrita antes:** com o desvio da H2 (9,1 pp por safra), sete
+   safras só separam de zero um efeito acima de ~12 pp/ano. Um efeito de
+   2–3 pp, o tamanho que a H2 sugere, sai como **NÃO TESTÁVEL COM ESTE
+   DADO**, e é isso que se espera.
+7. Passar não muda a tela. A tela só muda depois da decisão do usuário, com
+   as três abas de Configurações no mesmo PR.
+
+### Resultado (medido em 30/11/2026, depois do commit da regra)
+
+Armazém local, o mesmo dado coletado para a H2. **Não passa**, e o veredito
+do laboratório é **não testável com este dado**, como a previsão dizia.
+
+- Excesso líquido sobre o IFIX: **+2,5 pp/ano**, IC 95% [−3,6; +8,7] (teste
+  t, 7 safras). O resumo do motor dá [−2,0; +7,1]; os dois cruzam o zero.
+- Sem a melhor safra (2020, +13,6): **+0,7**.
+- Barra do acaso com N = 34: **5,3 pp**. A média fica abaixo dela.
+- Desvio 6,7 pp por safra: o menor efeito visível com 7 safras é 8,4 pp; um
+  efeito de 2,5 pp exigiria umas 57 safras.
+- Por safra (2019–2025): −8,0; +13,6; +6,6; +1,8; −0,3; +0,3; +3,7. Universo
+  de 23 a 114 fundos. Giro de 26% a 43% ao ano; custo de 0,06 a 0,11 pp; IR
+  só em 2019 (0,3 pp).
+- Informativos: +0,7 pp sobre a Selic; quem gasta o provento termina com
+  R$ 64,7 mil de cada R$ 100 mil (o preço dos FIIs caiu no período).
+
+Leitura: o universo leve não perde do IFIX e talvez ganhe uns 2 pp por ano,
+mas quase todo o ganho vem da recuperação de 2020. Sete safras não separam
+isso de sorte.
+
 ## O que da B3 ficou de fora
 
 - Resiliência ROIC − Selic: FII não tem ROIC.
