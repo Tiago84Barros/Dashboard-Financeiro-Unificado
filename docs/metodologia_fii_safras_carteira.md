@@ -306,6 +306,11 @@ isso de sorte.
 
 ## Limites conhecidos
 
+- As medições das Hipóteses 2 e 3 foram feitas com o
+  motor PIT que inflava o rendimento de 79 FIIs (provento da época sobre
+  fechamento reajustado). A correção de 02/12/2026 está em
+  `metodologia_fiis_v6_10.md`, seção "Provento da época sobre preço da
+  época"; os números dessas seções precisam ser refeitos.
 - No default, cada tipo aprovado contribui no máximo 2 nomes; com cap 0,25
   são precisos ao menos 2 tipos aprovados, senão a safra vai para caixa
   (`nomes_por_tipo` resolve, se a medição sustentar).

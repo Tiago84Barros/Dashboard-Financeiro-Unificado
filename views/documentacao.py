@@ -1437,9 +1437,14 @@ FLOW_SELECAO_FIIS = FlowSpec(
             "do IFIX na média do walk-forward, líquida de custos: empatar ou perder "
             "reprova. Ganhar com significância não é exigido -- ao lado do selo a "
             "tela mostra o intervalo de 95% do excesso e marca \"não "
-            "significativo\" quando ele cruza o zero.",
+            "significativo\" quando ele cruza o zero. O rendimento de cada mês "
+            "divide o provento pelo preço da cota naquela época, tirado da fita da "
+            "B3 -- o preço gravado é reajustado a cada desdobramento --, e o mesmo "
+            "provento gravado duas vezes conta uma só; mês sem a escala confirmada "
+            "e com rendimento acima de 5% fica fora da conta.",
             (
                 "Safras reconstruídas com dado da época",
+                "Provento dividido pelo preço da época (fita da B3)",
                 "Mínimo metodológico de períodos para valer",
                 "Snapshots verificados e contados na tela",
                 "Excesso médio sobre o IFIX acima de zero para aprovar",

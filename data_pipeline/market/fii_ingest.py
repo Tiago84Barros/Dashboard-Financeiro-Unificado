@@ -22,7 +22,7 @@ from sqlalchemy import text
 
 import core.brapi as brapi
 import core.fii_vacancia as fvac
-from core.dividend_types import sql_apenas_renda, sql_safra_canonica
+from core.dividend_types import renda_por_evento, sql_apenas_renda, sql_safra_canonica
 from core.fii_ticker import e_ticker_fii, sql_ticker_fii
 from core.fii_universo_vivo import registrar as registrar_universo_vivo
 from core.observacao_ausente import valor_observado
@@ -895,20 +895,30 @@ def _derive_income_observations(conn) -> int:
     # e `payment_date`): perder o evento porque um campo de data faltou e
     # descartar evidencia. Hoje sao zero linhas de FII -- e uma equivalencia de
     # regra, nao uma mudanca de numero.
-    rows = conn.execute(text(f"""
-        SELECT d.ticker,
-               date_trunc('month', COALESCE(d.event_date, d.ex_date,
-                                            d.payment_date))::date AS month,
-               sum(d.amount)::float AS amount
+    #
+    # A safra colapsada nao era a unica copia: a brapi regrava o mesmo
+    # provento com outra data de pagamento, e o `sum` do SQL somava as duas.
+    # Medido em 01/12/2026 no armazem local, ~13% da renda de FII somada era
+    # copia. A regra de evento de `renda_por_evento` e a mesma que o PIT
+    # aplica em `_load_frames`: os dois caminhos continuam vendo a mesma renda.
+    import pandas as pd
+    linhas = conn.execute(text(f"""
+        SELECT d.ticker, d.type, d.ex_date, d.payment_date, d.event_date,
+               d.amount::float AS amount, d.created_at
         FROM market.dividends d
         WHERE COALESCE(d.event_date, d.ex_date, d.payment_date) IS NOT NULL
           AND d.amount > 0
           AND {sql_apenas_renda('d.type')}
           AND {sql_safra_canonica('d')}
           AND d.ticker IN (SELECT ticker FROM market.fiis)
-        GROUP BY d.ticker, date_trunc('month', COALESCE(d.event_date, d.ex_date,
-                                                        d.payment_date))::date
-    """)).fetchall()
+    """)).mappings().all()
+    eventos = renda_por_evento(pd.DataFrame([dict(linha) for linha in linhas]))
+    rows = []
+    if not eventos.empty:
+        # `event_date` ja sai preenchido por `renda_por_evento`.
+        eventos["month"] = pd.to_datetime(eventos["event_date"]).dt.to_period("M").dt.to_timestamp()
+        por_mes = eventos.groupby(["ticker", "month"], as_index=False)["amount"].sum()
+        rows = [(t, m.date(), float(v)) for t, m, v in por_mes.itertuples(index=False)]
     universo = [str(linha[0]) for linha in
                 conn.execute(text("SELECT ticker FROM market.fiis")).fetchall()]
     monthly = _serie_mensal_por_ticker(universo, rows)

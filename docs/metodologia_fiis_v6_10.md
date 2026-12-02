@@ -87,6 +87,70 @@ O backtest roda com `top_n = 12`, igual ao piso de cardinalidade, enquanto a
 tela entrega até 14 ativos. A curva medida é, portanto, a da carteira no
 piso, não a da carteira cheia.
 
+## Provento da época sobre preço da época (dados da validação, 02/12/2026)
+
+**Os números da validação acima foram medidos com o rendimento inflado e
+precisam ser refeitos.** A fórmula não mudou (`6.10.0` fica); mudou o dado que
+a validação lê.
+
+### O defeito
+
+`market.historical_prices.close` da brapi legada é reajustado para trás a cada
+desdobramento ou grupamento. O provento de `market.dividends` fica na cota da
+época. O motor PIT (`data_pipeline/market/fii_pit.py`) dividia um pelo outro:
+o rendimento saía multiplicado por k = preço da época / fechamento gravado.
+No armazém local, 79 de 394 FIIs tinham k fora de 0,9–1,1, com k mediano 10
+nesses meses. O volume da mesma fonte não é reajustado, então a liquidez
+`fechamento × volume` saía cerca de 10 vezes menor nesses fundos.
+
+Além disso, cerca de 13% das linhas de provento de FII eram cópias do mesmo
+evento com outra data de pagamento, e o motor somava as duas.
+
+### A correção
+
+- O preço da época vem da fita da B3 (`market.fii_b3_security_history`).
+  No mês com fita, k = fita / fechamento gravado (origem `fita`).
+- Sem fita no mês, vale o k do mês de fita mais próximo: até 6 meses direto
+  (`fita_vizinha`); mais longe, só se o VPA por cota não saltou mais de 1,5×
+  entre os dois meses (`fita_distante_vpa`). Senão, o mês fica com escala
+  `escala_incerta` e sem preço.
+- Ticker sem nenhum mês de fita fica com k = 1 (`sem_fita`), como antes.
+- Sem k confirmado pela fita, o mês com rendimento acima de 5% sai do retorno
+  e é contado em `escala_proventos.meses_descartados_escala`.
+- O DY 12m, o P/VP e a liquidez do snapshot usam o mesmo preço da época, e a
+  origem do k vai em `metric_metadata.price_scale`.
+- O provento repetido conta uma vez: `core.dividend_types.proventos_por_evento`
+  no PIT e `renda_por_evento` na produção (`fii_ingest`), a mesma regra.
+- Usar o k de um mês posterior não olha o futuro: o fechamento gravado já
+  carrega o fator do evento futuro; o k só o desfaz.
+
+### Efeito medido (armazém local, só FIIs, média simples dos fundos com 12 meses no ano)
+
+| Ano | Motor antigo | Corrigido | Mediana corrigida | IFIX |
+|---|---:|---:|---:|---:|
+| 2017 | 34,7% | 15,5% | 15,8% | 19,4% |
+| 2018 | 25,0% | 2,5% | 5,1% | 5,6% |
+| 2019 | 61,5% | 32,5% | 33,7% | 36,0% |
+| 2020 | 0,2% | −12,8% | −12,5% | −10,2% |
+| 2021 | 13,5% | −7,2% | −5,7% | −2,3% |
+| 2022 | 20,2% | 1,9% | 2,9% | 2,2% |
+| 2023 | 31,9% | 11,3% | 15,1% | 15,5% |
+| 2024 | 1,8% | −5,0% | −5,2% | −5,9% |
+| 2025 | 24,4% | 20,2% | 20,2% | 21,1% |
+
+O motor antigo ganhava do IFIX por 15 a 25 pontos ao ano na média simples; o
+corrigido fica perto dele, com a mediana quase em cima. Origem do k por mês:
+`fita` 22.630, `escala_incerta` 2.876, `fita_distante_vpa` 1.372, `sem_fita`
+1.316, `fita_vizinha` 979; 205 meses saíram pelo teto de 5%.
+
+### O que não foi corrigido
+
+- Dentro de um mesmo mês, `historical_prices` pode misturar fontes (brapi
+  legada reajustada e COTAHIST bruto), o que cria degraus no fechamento. O k
+  por mês absorve a maior parte, mas não o degrau dentro do mês.
+- Fundos em `escala_incerta` ficam sem preço nesses meses, e a amostra perde
+  esses fundos-mês em vez de chutar a escala.
+
 ## Identificação
 
 - metodologia e modelo integrado: `6.10.0`;
