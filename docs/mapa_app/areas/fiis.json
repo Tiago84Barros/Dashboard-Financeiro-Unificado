@@ -103,7 +103,7 @@
         {
           "nome": "Diversificada por liquidez",
           "resumo": "Os fundos mais negociados, com o mesmo peso",
-          "explicacao": "Regra simples, sem previsão. O app ordena os fundos pela liquidez média de 12 meses, a maior primeiro, e desempata pelo código. Depois dá o mesmo peso aos 20 primeiros (quantidade ajustável). Só entram fundos com a liquidez e o histórico mínimos. O fundo que passaria do teto por fundo, administrador, tipo, segmento, inquilino ou devedor é pulado, e o próximo da fila entra. A tela diz que a regra não prevê juros, não tem portão de mercado, não busca renda alta e não promete bater o IFIX. A lista é revista uma vez por ano.",
+          "explicacao": "Regra simples, sem previsão. O app ordena os fundos pela liquidez média de 12 meses, a maior primeiro, e desempata pelo código. Depois dá o mesmo peso aos 20 primeiros (quantidade ajustável). Só entram fundos com a liquidez e o histórico mínimos. O fundo que passaria do teto por fundo, administrador, tipo, segmento, inquilino ou devedor é pulado, e o próximo da fila entra. A tela diz que a regra não prevê juros, não tem portão de mercado, não busca renda alta e não promete bater o IFIX. Medida nas safras de 2020 a 2025, a regra rendeu 2,4 pontos por ano abaixo do IFIX. A lista é revista uma vez por ano.",
           "so_admin": false,
           "fonte": "views/fiis.py:2190 (regra em core/fii_metodo_liquidez.py)",
           "filhos": [
@@ -145,7 +145,7 @@
             {
               "nome": "Salvar a carteira por liquidez",
               "resumo": "Mesma publicação da seleção integrada",
-              "explicacao": "Usa o mesmo botão Salvar carteira-modelo. Antes, a tela lista os motivos de cautela: a regra não foi validada contra o IFIX, porque as safras disponíveis não bastam para o teste, e tetos sem dados não foram aplicados. O botão só libera depois de você marcar que entendeu. Carteira inviável não pode ser salva.",
+              "explicacao": "Usa o mesmo botão Salvar carteira-modelo. Antes, a tela lista os motivos de cautela: a regra foi medida contra o IFIX nas safras de 2020 a 2025 e rendeu 2,4 pontos por ano abaixo dele, e tetos sem dados não foram aplicados. O botão só libera depois de você marcar que entendeu. Carteira inviável não pode ser salva.",
               "so_admin": false,
               "fonte": "views/fiis.py:2307"
             }

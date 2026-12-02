@@ -125,7 +125,7 @@ def test_aporte_sem_carteira_real_nao_supoe_posicoes():
 
 def test_gravacao_pede_ciencia_de_que_a_regra_nao_foi_validada_contra_o_ifix():
     app = _abrir()
-    assert "sem validação de desempenho contra o IFIX" in _textos(app, "warning")
+    assert "reprovada contra o IFIX" in _textos(app, "warning")
     salvar = next(b for b in app.button if b.key == "fii_save_model_liquidez")
     assert salvar.disabled
 

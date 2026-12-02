@@ -1437,9 +1437,14 @@ FLOW_SELECAO_FIIS = FlowSpec(
             "do IFIX na média do walk-forward, líquida de custos: empatar ou perder "
             "reprova. Ganhar com significância não é exigido -- ao lado do selo a "
             "tela mostra o intervalo de 95% do excesso e marca \"não "
-            "significativo\" quando ele cruza o zero.",
+            "significativo\" quando ele cruza o zero. O rendimento de cada mês "
+            "divide o provento pelo preço da cota naquela época, tirado da fita da "
+            "B3 -- o preço gravado é reajustado a cada desdobramento --, e o mesmo "
+            "provento gravado duas vezes conta uma só; mês sem a escala confirmada "
+            "e com rendimento acima de 5% fica fora da conta.",
             (
                 "Safras reconstruídas com dado da época",
+                "Provento dividido pelo preço da época (fita da B3)",
                 "Mínimo metodológico de períodos para valer",
                 "Snapshots verificados e contados na tela",
                 "Excesso médio sobre o IFIX acima de zero para aprovar",
@@ -1519,12 +1524,13 @@ FLOW_SELECAO_FIIS = FlowSpec(
                 "Gestora sempre 'sem dados': a vitrine só tem o administrador",
                 "Sugestão de aporte só com compras, com as posições FII da Carteira; "
                 "sem carteira real, sem sugestão; posição sem cotação do dia é nomeada",
-                "Gravação com ciência: regra sem validação contra o IFIX",
+                "Gravação com ciência: regra medida e reprovada contra o IFIX",
             ),
-            "Nenhuma seleção medida no app bateu o IFIX com amostra suficiente. Esta "
-            "regra não tenta: não prevê juros, não tem portão de mercado, não busca DY "
-            "alto. Só diversifica entre os fundos mais negociados, e diz o que não "
-            "conseguiu controlar.",
+            "Nenhuma seleção medida no app bateu o IFIX, e esta regra também não: nas "
+            "safras de 2020 a 2025 rendeu 2,4 p.p. por ano abaixo dele. Ela não tenta "
+            "prever: não prevê juros, não tem portão de mercado, não busca DY alto. Só "
+            "diversifica entre os fundos mais negociados, e diz o que não conseguiu "
+            "controlar.",
         ),
         "monitor_fii": _node(
             "monitor_fii", "Acompanhamento", "Carteira",
@@ -1578,7 +1584,8 @@ FLOW_SELECAO_FIIS = FlowSpec(
         "A Carteira-modelo tem dois métodos de criação: Seleção integrada (padrão, com "
         "score, otimização e portão) e Diversificada por liquidez (fila de liquidez com "
         "pesos iguais e tetos). O segundo nunca passa pelo portão de validação: a tela "
-        "pede ciência de que ele não foi testado contra o IFIX.",
+        "pede ciência de que ele foi medido contra o IFIX e perdeu (−2,4 p.p. por ano "
+        "nas safras de 2020 a 2025).",
     ),
 )
 

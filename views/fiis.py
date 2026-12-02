@@ -2042,8 +2042,9 @@ _MODOS_DE_CRIACAO = (_MODO_INTEGRADO, _fml.METODO_NOME)
 def _tab_carteira(ranked: pd.DataFrame) -> None:
     # Dois modos de criação lado a lado. O padrão continua sendo a seleção
     # integrada; a regra diversificada por liquidez é a decisão de 30/11/2026
-    # (H3 não testável: ordenar por liquidez e repartir em pesos iguais, sem
-    # previsão de juros, portão de mercado nem promessa de bater o IFIX).
+    # (ordenar por liquidez e repartir em pesos iguais, sem previsão de juros,
+    # portão de mercado nem promessa de bater o IFIX). Medida depois como
+    # hipótese 4, ficou abaixo do IFIX; a tela diz isso.
     modo = st.radio("Método de criação", _MODOS_DE_CRIACAO, horizontal=True,
                     key="fii_carteira_modo")
     if modo == _fml.METODO_NOME:
@@ -2142,9 +2143,11 @@ _ROTULO_COTACAO = {
 
 _O_QUE_A_REGRA_NAO_FAZ = (
     "Esta regra **não** prevê juros, **não** tem portão de mercado, **não** "
-    "busca DY alto e **não** promete bater o IFIX. Nenhuma seleção medida no "
-    "app bateu o IFIX com amostra suficiente; a regra só diversifica entre os "
-    "fundos mais negociados. Ela também não vende nada sozinha."
+    "busca DY alto e **não** promete bater o IFIX. Medida nas safras de 2020 a "
+    "2025, ela rendeu 2,4 p.p. por ano **abaixo** do IFIX (intervalo de 95% de "
+    "−5,3 a +0,5): não passou. Nenhuma seleção medida no app bateu o IFIX. A "
+    "regra só diversifica entre os fundos mais negociados. Ela também não vende "
+    "nada sozinha."
 )
 
 _ROTULO_STATUS = {
@@ -2349,10 +2352,11 @@ def _mostrar_resultado_liquidez(montagem: dict) -> None:
 
 
 def _motivos_da_regra_liquidez(resultado: dict) -> list[str]:
-    """O que a gravação precisa registrar: a regra não foi validada contra o
-    IFIX (a H3 não é testável com as safras que existem)."""
-    motivos = ["regra de diversificação sem validação de desempenho contra o "
-               "IFIX: a amostra de safras não permite testá-la"]
+    """O que a gravação precisa registrar: a regra foi medida contra o IFIX e
+    não passou (hipótese 4, ``docs/metodologia_fii_safras_carteira.md``)."""
+    motivos = ["regra de diversificação reprovada contra o IFIX: nas safras de "
+               "2020 a 2025 rendeu 2,4 p.p. por ano abaixo dele (intervalo de "
+               "95% de −5,3 a +0,5)"]
     if resultado["status"] == "incompleta":
         motivos.append(f"carteira com {len(resultado['pesos'])} fundos, abaixo do "
                        f"alvo de {resultado['regra']['n_alvo']}")

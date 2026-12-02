@@ -2,10 +2,15 @@
 
 Parecer conjunto de 30/11/2026, depois das hipóteses 2 e 3 das safras de FII
 (``docs/metodologia_fii_safras_carteira.md``): nenhuma regra de seleção medida
-bateu o IFIX com amostra suficiente para afirmar. A H3 (universo inteiro,
-pesos iguais, sem portão) deu +2,5 p.p./ano com intervalo cruzando o zero e
-precisaria de ~57 safras para confirmar. Em vez de outra seleção "esperta",
-congela-se uma regra que não depende de previsão:
+bateu o IFIX. Em vez de outra seleção "esperta", congela-se uma regra que não
+depende de previsão.
+
+O que se mediu depois (mesmo documento): a própria regra, como hipótese 4
+(01/12/2026, safras 2020-2025), rendeu -2,4 p.p./ano contra o IFIX, intervalo
+de 95% de -5,3 a +0,5 -- não passa. O +2,5 p.p./ano da H3 que motivou o
+parecer vinha do rendimento inflado do motor PIT; remedida em 02/12/2026, a H3
+deu -1,1. A tela diz isso no aviso e na gravação; a regra continua sendo só
+uma forma de diversificar:
 
 1. elegíveis = fundos com liquidez e histórico mínimos (critérios
    operacionais, não sinais de retorno);
