@@ -218,9 +218,24 @@ def sql_proventos_de_renda(filtro: str, *, alias: str = "d",
 def renda_por_evento(df):
     """Um provento de renda por linha, com as colunas de :data:`COLUNAS_EVENTO`.
 
-    ``df`` e um quadro de ``market.dividends`` -- de preferencia o de
-    :func:`sql_proventos_de_renda`; renda e safra canonica sao reaplicadas aqui,
-    e reaplica-las nao muda nada. ``created_at`` e opcional.
+    E :func:`proventos_por_evento` depois de :func:`apenas_renda`: a mesma
+    regra de evento, so que sem devolucao de capital.
+    """
+    return proventos_por_evento(apenas_renda(df))
+
+
+def proventos_por_evento(df):
+    """Um provento por linha, de QUALQUER tipo, com as colunas de
+    :data:`COLUNAS_EVENTO`.
+
+    E a regra de :func:`renda_por_evento` sem o corte de renda: quem mede
+    retorno total (o motor PIT de FII) precisa da amortizacao, que e caixa
+    para o cotista. O agrupamento e por (ticker, tipo), entao uma amortizacao
+    nunca se funde com um rendimento do mesmo valor.
+
+    ``df`` e um quadro de ``market.dividends``; a safra canonica e reaplicada
+    aqui, e reaplica-la nao muda nada. ``created_at`` e opcional, mas sem ele a
+    regravacao fica com a linha de pagamento mais tardio, nao a mais nova.
 
     1. Mesmo valor, data-ex e pagamento dentro das janelas: o mesmo provento
        regravado. Fica a linha gravada por ultimo, que e a informacao mais nova
@@ -257,7 +272,7 @@ def renda_por_evento(df):
     vazio = pd.DataFrame(columns=list(COLUNAS_EVENTO))
     if df is None or len(df) == 0:
         return vazio
-    d = descarta_safra_colapsada(apenas_renda(df)).copy()
+    d = descarta_safra_colapsada(df).copy()
     for c in ("ex_date", "payment_date", "event_date"):
         d[c] = pd.to_datetime(d[c], errors="coerce") if c in d.columns else pd.NaT
     d["event_date"] = d["event_date"].fillna(d["payment_date"]).fillna(d["ex_date"])

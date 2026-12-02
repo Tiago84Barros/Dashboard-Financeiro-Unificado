@@ -16,7 +16,7 @@ import pandas as pd
 import requests
 from sqlalchemy import text
 
-from core.dividend_types import apenas_renda, descarta_safra_colapsada
+from core.dividend_types import apenas_renda, proventos_por_evento
 from core.fii_lookthrough import apply_exposures
 from core.fii_methodology import (
     FORMULA_VERSION,
@@ -126,7 +126,166 @@ def _preco_sem_salto_de_split(fechamento: pd.Series, ajustado: pd.Series) -> pd.
     return float(fechamento.iloc[0]) * (1.0 + corrigida).cumprod()
 
 
-def _monthly_market_features(prices: pd.DataFrame, dividends: pd.DataFrame) -> dict[str, dict]:
+# --- Escala do preco: o provento e da epoca, o fechamento nem sempre ---------
+#
+# `market.historical_prices.close` da brapi legada e reajustado para tras a cada
+# desdobramento/grupamento, mas o provento de `market.dividends` fica na cota da
+# epoca. Dividir um pelo outro inflava o rendimento por k = preco da epoca /
+# fechamento gravado: medido em 01/12/2026 no armazem local, 79 de 394 FIIs,
+# 13,4% das linhas mensais com k fora de 0,9-1,1 e k mediano 10 nelas. O volume
+# da mesma fonte NAO e reajustado (quantidade da fita / volume = 1,0), entao a
+# liquidez `close x volume` saia ~10x menor nesses fundos.
+#
+# O preco da epoca e o fechamento da fita da B3 (`market.fii_b3_security_history`).
+# Onde a fita tem o mes, k = fita / fechamento gravado. Onde nao tem, k vem do
+# mes de fita mais proximo -- e o k so muda num evento de cota, entao:
+#   * ate JANELA_K_VIZINHO_MESES de distancia, vale direto;
+#   * mais longe, so se o VPA por cota nao saltou entre os dois meses
+#     (salto = desdobramento no meio);
+#   * ticker sem nenhum mes de fita: k = 1, que e o que o motor ja fazia.
+# Sem k confirmado pela fita, o mes com rendimento acima de
+# TETO_RENDIMENTO_SEM_FITA sai do retorno: e provento da epoca sobre preco
+# reescalado, nao FII pagando 60% ao ano.
+#
+# Usar o k de um mes POSTERIOR nao e olhar o futuro: o fechamento gravado ja
+# carrega o fator do evento futuro (e retroajustado); o k so o desfaz.
+JANELA_K_VIZINHO_MESES = 6
+FAIXA_VPA_SEM_EVENTO = 1.5
+TETO_RENDIMENTO_SEM_FITA = .05
+
+#: Origem do fator: k confirmado pela fita (no mes ou num vizinho) ...
+ESCALA_CONFIRMADA = ("fita", "fita_vizinha")
+#: ... ou nao confirmado (k pelo VPA, k = 1 sem fita, k indeterminado, legado).
+ESCALA_NAO_CONFIRMADA = ("fita_distante_vpa", "sem_fita", "escala_incerta")
+
+
+def _load_fita_mensal(conn) -> pd.DataFrame:
+    """Ultimo fechamento de cada mes na fita da B3, por ticker (preco da epoca).
+
+    Mesma regra de deduplicacao de ``core.fii_integridade``: no mesmo pregao,
+    a coleta mais nova vence. Colunas: ticker, date (fim do mes), close.
+    """
+    fita = pd.read_sql(text("""
+        SELECT DISTINCT ON (upper(ticker), date_trunc('month', trade_date))
+               upper(ticker) AS ticker, trade_date, close
+        FROM market.fii_b3_security_history
+        WHERE close > 0
+        ORDER BY upper(ticker), date_trunc('month', trade_date), trade_date DESC,
+                 collected_at DESC NULLS LAST, id DESC
+    """), conn)
+    fita["date"] = pd.to_datetime(fita["trade_date"]) + pd.offsets.MonthEnd(0)
+    fita["close"] = pd.to_numeric(fita["close"], errors="coerce")
+    return fita[["ticker", "date", "close"]]
+
+
+def _vpa_mensal(observations: pd.DataFrame | None) -> pd.DataFrame:
+    """VPA (``nav_per_share``) por ticker e fim de mes de referencia."""
+    vazio = pd.DataFrame(columns=["ticker", "date", "vpa"])
+    if observations is None or observations.empty or "metric_name" not in observations:
+        return vazio
+    obs = observations[observations["metric_name"] == "nav_per_share"].copy()
+    if obs.empty:
+        return vazio
+    obs["vpa"] = pd.to_numeric(obs["value_numeric"], errors="coerce")
+    obs["date"] = (pd.to_datetime(obs["reference_date"], errors="coerce")
+                   + pd.offsets.MonthEnd(0))
+    obs = obs[obs["vpa"].gt(0) & obs["date"].notna()]
+    if "knowledge_at" in obs:
+        obs = obs.sort_values("knowledge_at", kind="mergesort")
+    obs["ticker"] = obs["ticker"].astype(str).str.upper()
+    return obs.drop_duplicates(["ticker", "date"], keep="last")[["ticker", "date", "vpa"]]
+
+
+def _fator_bruto_ticker(
+    fechamento: pd.Series, fita: pd.Series | None, vpa: pd.Series | None = None,
+) -> tuple[pd.Series, pd.Series]:
+    """Fator k e sua origem, mes a mes, para UM ticker.
+
+    ``fechamento`` e o fechamento mensal gravado, indexado por fim de mes;
+    ``fita`` e ``vpa`` tambem, ou None. Preco da epoca = fechamento x k.
+    Origem ``escala_incerta`` devolve k NaN.
+    """
+    idx = fechamento.index
+    if fita is None or fita.dropna().empty:
+        return (pd.Series(1.0, index=idx),
+                pd.Series("sem_fita", index=idx, dtype=object))
+    fita = fita[~fita.index.duplicated(keep="last")]
+    meses = pd.date_range(min(idx.min(), fita.index.min()),
+                          max(idx.max(), fita.index.max()), freq="ME")
+    hp = pd.to_numeric(fechamento[~fechamento.index.duplicated(keep="last")],
+                       errors="coerce").reindex(meses)
+    k = fita.reindex(meses) / hp.where(hp > 0)
+    k = k.where((k > 0) & k.map(math.isfinite))
+    perto = (k.ffill(limit=JANELA_K_VIZINHO_MESES)
+             .combine_first(k.bfill(limit=JANELA_K_VIZINHO_MESES)))
+    fator = perto.copy()
+    origem = pd.Series(None, index=meses, dtype=object)
+    origem[k.notna()] = "fita"
+    origem[k.isna() & perto.notna()] = "fita_vizinha"
+    longe = fator.isna()
+    if bool(longe.any()):
+        # O mes de fita mais proximo, preferindo o anterior (a mesma ordem
+        # de `perto`); o VPA dos dois meses diz se houve evento no meio.
+        posicao = pd.Series(range(len(meses)), index=meses, dtype=float).where(k.notna())
+        ref = posicao.ffill().combine_first(posicao.bfill())
+        k_longe = k.ffill().combine_first(k.bfill())
+        vp = (vpa[~vpa.index.duplicated(keep="last")].reindex(meses)
+              if vpa is not None else pd.Series(float("nan"), index=meses))
+        for mes in meses[longe.to_numpy()]:
+            alvo = ref.get(mes)
+            if pd.isna(alvo):
+                continue
+            v0, v1 = vp.get(mes), vp.iloc[int(alvo)]
+            if (pd.notna(v0) and pd.notna(v1) and v0 > 0 and v1 > 0
+                    and 1 / FAIXA_VPA_SEM_EVENTO < v0 / v1 < FAIXA_VPA_SEM_EVENTO):
+                fator[mes] = k_longe[mes]
+                origem[mes] = "fita_distante_vpa"
+        origem[fator.isna()] = "escala_incerta"
+    return fator.reindex(idx), origem.reindex(idx)
+
+
+def _escala_bruta_mensal(
+    fechamento_mensal: pd.DataFrame, fita: pd.DataFrame | None,
+    vpa: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """k e origem para cada (ticker, fim de mes) de ``fechamento_mensal``.
+
+    Entrada: ticker, date (fim de mes), close. Saida: as mesmas linhas, no
+    mesmo indice, com ``fator_bruto`` e ``escala_preco``. ``fita=None`` e o
+    modo legado: k = 1 e origem ``nao_conferida``, sem nenhum corte.
+    """
+    out = fechamento_mensal[["ticker", "date", "close"]].copy()
+    out["date"] = pd.to_datetime(out["date"])
+    out["fator_bruto"] = 1.0
+    out["escala_preco"] = "nao_conferida"
+    if fita is None or out.empty:
+        return out
+    fita = fita.assign(date=pd.to_datetime(fita["date"]),
+                       ticker=fita["ticker"].astype(str).str.upper())
+    fita_por = {str(t): g.set_index("date")["close"].astype(float).sort_index()
+                for t, g in fita.groupby("ticker")}
+    vpa_por = ({str(t): g.set_index("date")["vpa"].astype(float).sort_index()
+                for t, g in vpa.assign(date=pd.to_datetime(vpa["date"])).groupby("ticker")}
+               if vpa is not None and not vpa.empty else {})
+    for ticker, grupo in out.groupby("ticker", sort=False):
+        serie = pd.to_numeric(grupo.set_index("date")["close"], errors="coerce")
+        chave = str(ticker).upper()
+        fator, origem = _fator_bruto_ticker(serie, fita_por.get(chave), vpa_por.get(chave))
+        out.loc[grupo.index, "fator_bruto"] = fator.to_numpy()
+        out.loc[grupo.index, "escala_preco"] = origem.to_numpy()
+    return out
+
+
+def _monthly_market_features(
+    prices: pd.DataFrame, dividends: pd.DataFrame, *,
+    fita: pd.DataFrame | None = None, vpa: pd.DataFrame | None = None,
+) -> dict[str, dict]:
+    """Series por ticker para as features PIT.
+
+    ``close_bruto`` e o fechamento na escala da epoca (``close_raw`` x k, ver
+    ``_escala_bruta_mensal``): e ele que divide o provento (DY 12m), entra no
+    P/VP e multiplica o volume (liquidez). ``fita=None`` e o modo legado (k = 1).
+    """
     output: dict[str, dict] = {}
     if prices.empty:
         return output
@@ -164,7 +323,16 @@ def _monthly_market_features(prices: pd.DataFrame, dividends: pd.DataFrame) -> d
                         .resample("ME").last().reindex(monthly.index))
             monthly["price"] = _preco_sem_salto_de_split(monthly["close_raw"], ajustado)
         monthly["return"] = monthly["price"].pct_change(fill_method=None)
-        daily_value = group["close_raw"] * group["volume"]
+        escala = _escala_bruta_mensal(
+            monthly["close_raw"].rename("close").rename_axis("date").reset_index()
+            .assign(ticker=ticker), fita, vpa).set_index("date")
+        mes = group.index + pd.offsets.MonthEnd(0)
+        group = group.assign(
+            fator_bruto=escala["fator_bruto"].reindex(mes).to_numpy(),
+            escala_preco=escala["escala_preco"].reindex(mes).to_numpy())
+        group["close_bruto"] = group["close_raw"] * group["fator_bruto"]
+        # O volume gravado ja e da epoca: so o preco precisava da escala.
+        daily_value = group["close_bruto"] * group["volume"]
         ticker_div = (div[div["ticker"] == ticker].dropna(subset=["date", "amount"])
                       if not div.empty else pd.DataFrame())
         output[str(ticker)] = {"daily": group, "monthly": monthly,
@@ -179,7 +347,11 @@ def _features_as_of(
     monthly = bundle["monthly"].loc[:cutoff]
     if daily.empty or monthly.empty:
         return {}
-    price = _num(daily["close_raw"].dropna().iloc[-1])
+    ultimo = daily.dropna(subset=["close_raw"]).iloc[-1]
+    # Preco da epoca do ultimo pregao; com escala incerta, nenhum preco -- e
+    # DY e P/VP somem em vez de sair num multiplo do valor.
+    price = _num(ultimo["close_bruto"]) if "close_bruto" in daily else _num(ultimo["close_raw"])
+    price_scale = str(ultimo.get("escala_preco") or "nao_conferida")
     adjusted = monthly["price"].dropna()
     history_months = len(adjusted)
     trailing = adjusted.tail(37)
@@ -252,7 +424,7 @@ def _features_as_of(
         "history_months": history_months, "total_return_trend": trend,
         "max_drawdown": float(drawdown.min()) if len(drawdown) else None,
         "income_growth_per_share_3y": growth, "income_recurrence": recurrence,
-        "liquidity_method": liquidity_method,
+        "liquidity_method": liquidity_method, "price_scale": price_scale,
     }
 
 
@@ -260,12 +432,16 @@ def reconstruct_snapshots(
     prices: pd.DataFrame, dividends: pd.DataFrame, observations: pd.DataFrame,
     exposures: pd.DataFrame, funds: pd.DataFrame, *, start: str | date | None = None,
     end: str | date | None = None, decision_dates: list | None = None,
+    fita: pd.DataFrame | None = None,
 ) -> list[dict]:
     """Snapshots PIT de cada fim de mês entre ``start`` e ``end``.
 
     ``decision_dates`` troca a grade mensal por datas escolhidas (a carteira
-    de safras FII só decide em 31/03); a regra de cada data é a mesma."""
-    bundles = _monthly_market_features(prices, dividends)
+    de safras FII só decide em 31/03); a regra de cada data é a mesma.
+    ``fita`` (de ``_load_fita_mensal``) põe o preço na escala da época; o VPA
+    que confirma a escala longe da fita sai de ``observations``."""
+    bundles = _monthly_market_features(prices, dividends, fita=fita,
+                                       vpa=_vpa_mensal(observations) if fita is not None else None)
     if not bundles:
         return []
     observations = observations.copy()
@@ -318,6 +494,7 @@ def reconstruct_snapshots(
             feature = _features_as_of(bundle, decision)
             if not feature:
                 continue
+            price_scale = feature.pop("price_scale", None)
             ticker_exp = exposures_by_ticker.get(ticker, [])
             asset_classes = {
                 str(item["exposure_name"]): float(item["exposure_weight"])
@@ -352,6 +529,8 @@ def reconstruct_snapshots(
                         "available_at": cutoff.isoformat(), "source": metric_source,
                         "source_quality": metric_quality,
                     }
+                    if metric in ("dy_12m", "liquidez_diaria"):
+                        row["metric_metadata"][metric]["price_scale"] = price_scale
             for obs in observations_by_ticker.get(ticker, []):
                 value = valor_observado(obs)
                 row[str(obs["metric_name"])] = value
@@ -367,7 +546,7 @@ def reconstruct_snapshots(
                 row["pvp"] = float(feature["price"]) / nav
                 row["metric_metadata"]["pvp"] = {
                     "available_at": cutoff.isoformat(), "source": "market_price+cvm_nav",
-                    "source_quality": .93,
+                    "source_quality": .93, "price_scale": price_scale,
                 }
             rows.append(row)
         scored = score_fiis_by_type(rows, as_of=decision.date(), validation_status="unvalidated")
@@ -394,13 +573,21 @@ def _load_frames(conn) -> tuple[pd.DataFrame, ...]:
         WHERE close IS NOT NULL AND ticker NOT IN ('XFIX11','IFIX')
     """), conn)
     dividends = pd.read_sql(text("""
-        SELECT ticker,type,payment_date,ex_date,event_date,amount
+        SELECT ticker,type,payment_date,ex_date,event_date,amount,created_at
         FROM market.dividends WHERE amount > 0
     """), conn)
     # A-131: duas safras do mesmo pagamento inflavam a renda de 187 FIIs
     # (mediana +35,8%). A validacao PIT mede metodologia -- se ela roda sobre a
     # renda dobrada, valida o numero errado. Ver core.dividend_types.
-    dividends = descarta_safra_colapsada(dividends)
+    #
+    # A safra colapsada nao era a unica copia: a brapi regrava o mesmo provento
+    # com outra data de pagamento. Medido em 01/12/2026 no armazem local, nas
+    # linhas de FII, ~13% da renda somada era copia (55.828 -> 48.250 em soma
+    # de valores por cota). `proventos_por_evento` aplica a safra canonica e a
+    # regra de evento de `renda_por_evento`, mas guarda a amortizacao, que e
+    # caixa no retorno total; a renda das features continua passando por
+    # `apenas_renda` em `_monthly_market_features`.
+    dividends = proventos_por_evento(dividends)
     observations = pd.read_sql(text("""
         SELECT ticker,metric_name,value_numeric,value_text,value_json,reference_date,
                knowledge_at,availability_quality,source
@@ -424,13 +611,23 @@ def _last_completed_month_end(as_of: date | datetime | pd.Timestamp | None = Non
 
 
 def _monthly_returns(prices: pd.DataFrame, dividends: pd.DataFrame | None = None, *,
-                     as_of: date | datetime | pd.Timestamp | None = None) -> pd.DataFrame:
+                     as_of: date | datetime | pd.Timestamp | None = None,
+                     fita: pd.DataFrame | None = None,
+                     vpa: pd.DataFrame | None = None) -> pd.DataFrame:
     """Retorno total mensal robusto, sem mês incompleto nem fator retroativo.
 
     A série principal é ``close-to-close + proventos por cota``. O preço ajustado
     só substitui essa série quando o fechamento indica um split/incorporação e o
     retorno ajustado permanece plausível. Se ambas as alternativas forem
     impossíveis, a observação é descartada em vez de contaminar o backtest.
+
+    O provento é da época; o fechamento gravado pode ter sido reescalado por
+    um evento de cota posterior. Por isso o rendimento do mês divide pelo
+    fechamento anterior NA ESCALA DA ÉPOCA (``_escala_bruta_mensal``, com a
+    ``fita`` de ``_load_fita_mensal`` e o ``vpa`` de ``_vpa_mensal``). Sem
+    escala confirmada pela fita, rendimento acima de
+    ``TETO_RENDIMENTO_SEM_FITA`` derruba o mês. ``fita=None`` é o modo legado,
+    sem conferência; a coluna ``escala_provento`` diz qual valeu.
     """
     frame = prices.copy()
     frame["date"] = pd.to_datetime(frame["date"])
@@ -461,17 +658,30 @@ def _monthly_returns(prices: pd.DataFrame, dividends: pd.DataFrame | None = None
                                     on=["ticker", "date"], how="left")
             monthly["cash_dividend"] = monthly["cash_amount"].fillna(0.0)
 
-    monthly["cash_total_return"] = (
-        monthly["close_return"]
-        + monthly["cash_dividend"] / monthly["previous_close"].where(monthly["previous_close"] > 0)
-    )
+    escala = _escala_bruta_mensal(
+        monthly[["ticker", "date", "close_value"]].rename(columns={"close_value": "close"}),
+        fita, vpa)
+    monthly["fator_bruto"] = escala["fator_bruto"]
+    monthly["escala_preco"] = escala["escala_preco"]
+    grouped = monthly.groupby("ticker", group_keys=False)
+    monthly["previous_fator"] = grouped["fator_bruto"].shift(1)
+    monthly["escala_provento"] = grouped["escala_preco"].shift(1)
+    # Escala incerta: fica o fechamento gravado (k = 1) -- e o teto abaixo.
+    previous_raw = (monthly["previous_close"]
+                    * monthly["previous_fator"].fillna(1.0))
+    monthly["cash_yield"] = (monthly["cash_dividend"]
+                             / previous_raw.where(previous_raw > 0))
+    monthly["cash_total_return"] = monthly["close_return"] + monthly["cash_yield"]
+    escala_duvidosa = (monthly["escala_provento"].isin(ESCALA_NAO_CONFIRMADA)
+                       & (monthly["cash_yield"] > TETO_RENDIMENTO_SEM_FITA))
     result = monthly["cash_total_return"].copy()
     # Um salto no fechamento com retorno ajustado plausível é compatível com
     # split/incorporação. O inverso (adjustedClose extremo, close plausível) é
     # revisão retroativa do fator e permanece no retorno cash, como XPML11/2026.
     split_like = (monthly["cash_total_return"].abs() > .50) & (monthly["adjusted_return"].abs() <= .50)
     result = result.where(~split_like, monthly["adjusted_return"])
-    impossible = (result <= -.95) | (result > 1.50) | ~result.map(math.isfinite)
+    impossible = ((result <= -.95) | (result > 1.50) | ~result.map(math.isfinite)
+                  | (escala_duvidosa & ~split_like))
     monthly["total_return"] = result.mask(impossible)
     monthly["return_method"] = "close_plus_dividends"
     monthly.loc[split_like & ~impossible, "return_method"] = "adjusted_split_fallback"
@@ -481,9 +691,13 @@ def _monthly_returns(prices: pd.DataFrame, dividends: pd.DataFrame | None = None
     # trata o provento daquele mês como ganho, o lado conservador do imposto.
     monthly["price_return"] = monthly["close_return"].where(
         ~split_like, monthly["total_return"])
-    return monthly.dropna(subset=["total_return"])[
-        ["date", "ticker", "total_return", "return_method", "price_return"]
-    ]
+    validos = monthly.dropna(subset=["total_return"])
+    out = validos[["date", "ticker", "total_return", "return_method", "price_return",
+                   "escala_provento"]].copy()
+    # Quantos meses o teto derrubou: a conta e de quem le o run, nao some.
+    out.attrs["meses_descartados_escala"] = int(
+        (escala_duvidosa & ~split_like & monthly["close_return"].notna()).sum())
+    return out
 
 
 def _macro_regimes(conn, dates: list[pd.Timestamp]) -> pd.DataFrame:
@@ -645,6 +859,14 @@ def carregar_benchmark_fii(conn, returns: pd.DataFrame,
     return benchmark, benchmark_name
 
 
+def _resumo_escala(returns: pd.DataFrame) -> dict:
+    """Meses de retorno por origem da escala do provento, e os derrubados."""
+    contagem = (returns["escala_provento"].fillna("sem_mes_anterior").value_counts()
+                if "escala_provento" in returns else pd.Series(dtype=int))
+    return {"meses_por_origem": {str(k): int(v) for k, v in contagem.items()},
+            "meses_descartados_escala": int(returns.attrs.get("meses_descartados_escala", 0))}
+
+
 def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
     engine = get_pipeline_engine()
     if engine is None:
@@ -655,7 +877,10 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
         prices, dividends, observations, exposures, funds = _load_frames(conn)
         if prices.empty:
             return {"status": "failed", "blockers": ["histórico de preços ausente"]}
-        returns = _monthly_returns(prices, dividends)
+        fita = _load_fita_mensal(conn)
+        returns = _monthly_returns(prices, dividends, fita=fita,
+                                   vpa=_vpa_mensal(observations))
+        escala_proventos = _resumo_escala(returns)
         if returns.empty:
             return {"status": "failed", "blockers": ["retornos mensais válidos ausentes"]}
         # A decisão mais recente só pode usar um mês integralmente encerrado.
@@ -668,6 +893,7 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
             official_ifix = {"status": "failed", "rows": 0, "error": str(exc)}
         snapshots = reconstruct_snapshots(
             prices, dividends, observations, exposures, funds, start=start, end=end,
+            fita=fita,
         )
         persisted = _persist_snapshots(conn, snapshots)
         snapshot_frame = pd.DataFrame(snapshots)
@@ -715,6 +941,7 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
                                                    "validation_protocol_version": VALIDATION_PROTOCOL_VERSION,
                                                    "strategy_id": LIVE_PORTFOLIO_STRATEGY_ID,
                                                    "official_ifix_ingestion": official_ifix,
+                                                   "escala_proventos": escala_proventos,
                                                    "snapshots_reconstructed": len(snapshots),
                                                    "snapshots_persisted": persisted})),
                 "blockers": json.dumps(blockers, ensure_ascii=False)}).scalar()

@@ -142,7 +142,8 @@ def test_os_dois_consumidores_descartam_a_safra_colapsada():
     errado: 436 linhas colapsadas de FII entravam duas vezes na serie mensal.
     Com o descarte aplicado nos dois, a divergencia vai a zero.
     """
-    donos = {"sql_safra_canonica", "descarta_safra_colapsada", "eh_safra_colapsada"}
+    donos = {"sql_safra_canonica", "descarta_safra_colapsada", "eh_safra_colapsada",
+             "proventos_por_evento"}
     for fonte, nome in ((_FONTE, "_derive_income_observations"),
                         (_FONTE_PIT, "_load_frames")):
         funcao = _funcao(fonte, nome)

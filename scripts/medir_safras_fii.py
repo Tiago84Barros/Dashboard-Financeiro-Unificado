@@ -78,9 +78,12 @@ from core.fii_validation import (  # noqa: E402
     ultimo_snapshot_na_data,
 )
 from data_pipeline.market.fii_pit import (  # noqa: E402
+    _load_fita_mensal,
     _load_frames,
     _macro_scenarios,
     _monthly_returns,
+    _resumo_escala,
+    _vpa_mensal,
     carregar_benchmark_fii,
     reconstruct_snapshots,
 )
@@ -138,7 +141,10 @@ def _selic_mensal(conn) -> pd.Series:
 
 def coletar(conn) -> dict:
     prices, dividends, observations, exposures, funds = _load_frames(conn)
-    returns = _monthly_returns(prices, dividends)
+    # Provento da epoca sobre preco da epoca: a mesma escala da validacao PIT.
+    fita = _load_fita_mensal(conn)
+    returns = _monthly_returns(prices, dividends, fita=fita, vpa=_vpa_mensal(observations))
+    escala_proventos = _resumo_escala(returns)
     if returns.empty:
         return {"status": "blocked", "blockers": ["retornos mensais ausentes"]}
     returns["date"] = pd.to_datetime(returns["date"]).dt.normalize()
@@ -147,7 +153,8 @@ def coletar(conn) -> dict:
     datas = [pd.Timestamp(year=a, month=3, day=31) for a in range(primeiro, ultimo + 1)
              if pd.Timestamp(year=a, month=3, day=31) <= returns["date"].max()]
     snaps = pd.DataFrame(reconstruct_snapshots(
-        prices, dividends, observations, exposures, funds, decision_dates=datas))
+        prices, dividends, observations, exposures, funds, decision_dates=datas,
+        fita=fita))
     if snaps.empty:
         return {"status": "blocked", "blockers": ["nenhum snapshot em 31/03"]}
     s = preparar_snapshots(snaps)
@@ -179,7 +186,8 @@ def coletar(conn) -> dict:
     return {"status": "ok", "elegiveis": elegiveis, "leve": leve,
             "returns": returns, "ifix": ifix,
             "benchmark": nome_bench, "selic_decisao": selic_decisao,
-            "selic_mensal": _selic_mensal(conn), "falhas": falhas, "contagem": contagem}
+            "selic_mensal": _selic_mensal(conn), "falhas": falhas, "contagem": contagem,
+            "escala_proventos": escala_proventos}
 
 
 def _por_tipo(linhas) -> dict[str, int]:
@@ -350,6 +358,7 @@ def main() -> int:
         return 1
     saida = {"versao": VERSAO, "benchmark": dados["benchmark"],
              "falhas_de_insumo": dados["falhas"], "universo": dados["contagem"],
+             "escala_proventos": dados.get("escala_proventos"),
              "variantes": {}}
     for rotulo, universo, params in grade:
         base = dados["leve"] if universo == "leve" else dados["elegiveis"]

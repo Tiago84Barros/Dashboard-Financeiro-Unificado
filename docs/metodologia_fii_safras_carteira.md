@@ -296,6 +296,43 @@ Leitura: o universo leve não perde do IFIX e talvez ganhe uns 2 pp por ano,
 mas quase todo o ganho vem da recuperação de 2020. Sete safras não separam
 isso de sorte.
 
+## Hipóteses 2 e 3 remedidas com o motor corrigido (02/12/2026)
+
+Mesmas regras, mesmo código de medição e mesmo armazém local; só o motor PIT
+mudou (rendimento da época sobre preço da época, provento repetido contado
+uma vez, `metodologia_fiis_v6_10.md`). O universo leve também muda: a
+liquidez dos 79 fundos afetados subiu ~10×, e mais fundos passam no piso.
+
+| | Antes (motor inflado) | Depois (motor corrigido) |
+|---|---|---|
+| **H2** excesso líquido sobre o IFIX | −0,1 pp/ano, IC [−6,1; +6,3] | **−1,4 pp/ano**, IC [−6,3; +4,3] |
+| H2 sem a melhor safra (2020) | — | −3,7 |
+| H2 regras R1 / R2 / R3 | não / sim / não | **não / não / não** |
+| **H3** excesso líquido sobre o IFIX | +2,5 pp/ano, IC [−3,6; +8,7] | **−1,1 pp/ano**, IC [−4,0; +1,7] |
+| H3 sem a melhor safra | +0,7 | −1,8 |
+| H3 barra do acaso (N = 34) | 5,3 pp | 2,5 pp |
+| Universo leve, 2019 → 2025 | 23 → 114 fundos | 22 → 117 fundos |
+
+Por safra (2019–2025), excesso líquido sobre o IFIX:
+
+- H2: −10,5; +12,6; +4,2 (caixa); −7,3; −5,7; −2,4; −0,6. Cinco negativas.
+  Quem gasta o provento termina com R$ 68,5 mil de cada R$ 100 mil; a renda
+  cresce 9,2% ao ano, mas cai em 3 anos, e por isso a R2 deixa de passar.
+- H3: −7,3; −1,3; −0,7; +1,2; −1,7; −0,5; +2,6. O desvio caiu de 6,7 para
+  3,1 pp por safra: o universo leve inteiro em pesos iguais anda colado no
+  IFIX, como se espera de um índice que é quase esse universo.
+
+Leitura:
+
+- **H2 não passa**, agora por mais motivos. O ganho de 2020 que segurava a
+  média era, em parte, rendimento inflado.
+- **H3 não passa.** O "+2,5 pp" de 30/11 era o rendimento inflado dos 79
+  fundos. Com o dado corrigido, o universo leve fica perto do IFIX (o
+  intervalo cruza o zero) e exclui ganho acima de 1,7 pp/ano. A pergunta
+  passou a ter resposta: o universo leve sem portão não bate o IFIX.
+- O 2020 de `ew` (pesos iguais) na H2 caiu de +27,8% para +12,9%: era a
+  safra mais contaminada.
+
 ## O que da B3 ficou de fora
 
 - Resiliência ROIC − Selic: FII não tem ROIC.
@@ -306,6 +343,9 @@ isso de sorte.
 
 ## Limites conhecidos
 
+- As medições de 29 e 30/11 das Hipóteses 2 e 3 usaram o motor PIT que
+  inflava o rendimento de 79 FIIs. Valem os números remedidos em 02/12/2026
+  (seção acima); os de 29 e 30/11 ficam só como histórico.
 - No default, cada tipo aprovado contribui no máximo 2 nomes; com cap 0,25
   são precisos ao menos 2 tipos aprovados, senão a safra vai para caixa
   (`nomes_por_tipo` resolve, se a medição sustentar).
