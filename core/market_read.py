@@ -1463,7 +1463,7 @@ def _load_fii_methodology_inputs_cached(prefer_snapshot: bool = True) -> pd.Data
                 "N_UFs", "Property_Diversification", "CAGR", "Max_Drawdown",
                 "Multi_Setorial", "Series_Source", "Series_AvailableAt",
                 "Liquidity_Fallback", "Liquidity_Source", "Liquidity_AvailableAt",
-                "Liquidity_Months",
+                "Liquidity_Months", "Liquidity_12m", "Liquidity_12m_AvailableAt",
             ) if column in quality.columns
         ]
         base = base.merge(quality[enrichment_columns], on="Ticker", how="left")
@@ -1545,6 +1545,16 @@ def _load_fii_methodology_inputs_cached(prefer_snapshot: bool = True) -> pd.Data
         liquidity_reason = item.get("Liquidez_Motivo")
         if pd.isna(liquidity_reason):
             liquidity_reason = None
+        liquidity_12m = item.get("Liquidity_12m")
+        liquidity_12m = (None if liquidity_12m is None or pd.isna(liquidity_12m)
+                         else float(liquidity_12m))
+        liquidity_12m_at = item.get("Liquidity_12m_AvailableAt")
+        if liquidity_12m_at is None or pd.isna(liquidity_12m_at):
+            liquidity_12m_at = None
+        elif hasattr(liquidity_12m_at, "isoformat"):
+            liquidity_12m_at = liquidity_12m_at.isoformat()[:10]
+        else:
+            liquidity_12m_at = str(liquidity_12m_at)[:10]
         liquidity_provenance = procedencia_liquidez(
             origem=str(liquidity_origin), fonte_fita=liquidity_source,
             fita_available_at=liquidity_available,
@@ -1555,6 +1565,11 @@ def _load_fii_methodology_inputs_cached(prefer_snapshot: bool = True) -> pd.Data
             "pvp": item.get("P/VP"), "liquidez_diaria": item.get("Liquidez_Diaria"),
             "liquidez_origem": str(liquidity_origin),
             "liquidez_motivo": liquidity_reason,
+            # Só a fita oficial da B3, sem arbitragem com o cadastro: a
+            # carteira por liquidez ordena por esta medida e, onde ela falta,
+            # diz que falta em vez de trocar de medida (core.fii_metodo_liquidez).
+            "liquidez_media_12m": liquidity_12m,
+            "liquidez_media_12m_ate": liquidity_12m_at,
             "price": item.get("Preço"), "vpa": item.get("VPA"),
             "patrimonio_liquido": item.get("Patrimonio"),
             "num_cotistas": item.get("Cotistas"), "tipo_gestao": item.get("Gestao"),
@@ -1943,6 +1958,11 @@ def load_fii_quality() -> pd.DataFrame:
     liquidity_map: dict[str, float] = {}
     liquidity_available: dict[str, object] = {}
     liquidity_months: dict[str, int] = {}
+    # Liquidez média de 12 meses encerrados (carteira diversificada por
+    # liquidez). Mesma fita, mesma âncora e mesma regra de mês sem negócio da
+    # mediana de 6 meses acima; só exige 12 meses de lastro e resume pela média.
+    liquidity_12m: dict[str, float] = {}
+    liquidity_12m_at: dict[str, object] = {}
     if b3_candidates:
         b3 = _q("""
             SELECT DISTINCT ON (ticker,trade_date)
@@ -1984,6 +2004,13 @@ def load_fii_quality() -> pd.DataFrame:
                         liquidity_months[ticker] = int(
                             liquidity.get("lastro_months")
                             or liquidity.get("observed_months") or 0)
+                    media_12m = _fz.liquidez_diaria_b3(list(zip(
+                        group["date"], group["financial_volume"],
+                    )), n_months=12, min_observed_months=12,
+                        referencia=referencia_fita, estatistica="media")
+                    if media_12m.get("value") is not None:
+                        liquidity_12m[ticker] = float(media_12m["value"])
+                        liquidity_12m_at[ticker] = media_12m.get("available_at")
                 if ticker not in series_candidates:
                     continue
                 price_history = _fz.latest_contiguous_history(
@@ -2024,6 +2051,8 @@ def load_fii_quality() -> pd.DataFrame:
     )
     base["Liquidity_AvailableAt"] = base["Ticker"].map(liquidity_available)
     base["Liquidity_Months"] = base["Ticker"].map(liquidity_months)
+    base["Liquidity_12m"] = base["Ticker"].map(liquidity_12m)
+    base["Liquidity_12m_AvailableAt"] = base["Ticker"].map(liquidity_12m_at)
     return base
 
 

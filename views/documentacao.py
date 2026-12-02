@@ -1296,7 +1296,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ("Métricas", ("renda_fii", "valuation_fii", "risco_fii", "governanca_fii")),
         ("Score", ("percentil_fii", "cobertura_fii", "confianca_fii")),
         ("Validação", ("pit_fii", "gate_fii")),
-        ("Carteira", ("preferencias_fii", "otimizacao_fii", "monitor_fii")),
+        ("Carteira", ("preferencias_fii", "otimizacao_fii", "liquidez_fii", "monitor_fii")),
         ("Consulta", ("disponiveis_fii", "busca_fii")),
     ),
     default="vitrine_fii",
@@ -1503,6 +1503,35 @@ FLOW_SELECAO_FIIS = FlowSpec(
             "Carteira vazia quase nunca é falta de ativo bom: é teto inalcançável. "
             "O app precisa dizer QUAL limite travou, não devolver uma lista em branco.",
         ),
+        "liquidez_fii": _node(
+            "liquidez_fii", "Modo Diversificada por liquidez", "Carteira",
+            "Segundo método de criação da Carteira-modelo, escolhido no topo da subaba. "
+            "Ordena os fundos elegíveis pela liquidez média de 12 meses (desempate pelo "
+            "código) e dá o mesmo peso aos 20 primeiros, número que você ajusta. Liquidez "
+            "mínima e histórico mínimo são critérios explícitos. O fundo que passaria do "
+            "teto por fundo, administrador, tipo, segmento, inquilino ou devedor é pulado. "
+            "Teto sem dado aparece como 'sem dados' e não é aplicado; carteira que não "
+            "fecha sai como inviável, sem pesos e sem afrouxar o teto. Revisão anual.",
+            (
+                "core.fii_metodo_liquidez.montar_carteira() e verificar_tetos()",
+                "Liquidez de 12 meses da vitrine (liquidez_media_12m); vitrine antiga "
+                "usa a liquidez diária arbitrada fundo a fundo (fita da B3 ou cadastro), "
+                "com a origem de cada fundo na tabela e aviso na tela",
+                "Lista fixa desde o clique: a revisão conta da data da montagem, que vai "
+                "para a gravação junto com a data da vitrine",
+                "Teto ativo também medido na carteira escolhida: se poucos fundos dela "
+                "têm o dado, o teto vira 'sem dados'",
+                "Gestora sempre 'sem dados': a vitrine só tem o administrador",
+                "Sugestão de aporte só com compras, com as posições FII da Carteira; "
+                "sem carteira real, sem sugestão; posição sem cotação do dia é nomeada",
+                "Gravação com ciência: regra medida e reprovada contra o IFIX",
+            ),
+            "Nenhuma seleção medida no app bateu o IFIX, e esta regra também não: nas "
+            "safras de 2020 a 2025 rendeu 2,4 p.p. por ano abaixo dele. Ela não tenta "
+            "prever: não prevê juros, não tem portão de mercado, não busca DY alto. Só "
+            "diversifica entre os fundos mais negociados, e diz o que não conseguiu "
+            "controlar.",
+        ),
         "monitor_fii": _node(
             "monitor_fii", "Acompanhamento", "Carteira",
             "Depois de montada, a carteira é reavaliada a cada nova safra: o que caiu de "
@@ -1552,6 +1581,11 @@ FLOW_SELECAO_FIIS = FlowSpec(
     notes=(
         "Carteira-Modelo e Lista de Diligência não são sinônimos: a primeira passou no "
         "portão de publicação, a segunda não — e a tela diz qual das duas você está vendo.",
+        "A Carteira-modelo tem dois métodos de criação: Seleção integrada (padrão, com "
+        "score, otimização e portão) e Diversificada por liquidez (fila de liquidez com "
+        "pesos iguais e tetos). O segundo nunca passa pelo portão de validação: a tela "
+        "pede ciência de que ele foi medido contra o IFIX e perdeu (−2,4 p.p. por ano "
+        "nas safras de 2020 a 2025).",
     ),
 )
 
