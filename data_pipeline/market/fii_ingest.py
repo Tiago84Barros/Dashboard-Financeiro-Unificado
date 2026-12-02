@@ -874,7 +874,6 @@ def _serie_mensal_por_ticker(universo, rows) -> "dict[str, dict[date, float]]":
 
 
 def _derive_income_observations(conn) -> int:
-    from data_pipeline.market import fii_v2
     # A regra de "o que e renda" tem um dono unico desde o A-128:
     # `core.dividend_types`. Aqui ela estava reescrita a mao como
     # `NOT LIKE '%AMORT%'`, que deixa passar `REST CAP DIN` inteira --
@@ -902,6 +901,8 @@ def _derive_income_observations(conn) -> int:
     # copia. A regra de evento de `renda_por_evento` e a mesma que o PIT
     # aplica em `_load_frames`: os dois caminhos continuam vendo a mesma renda.
     import pandas as pd
+
+    from data_pipeline.market import fii_v2
     linhas = conn.execute(text(f"""
         SELECT d.ticker, d.type, d.ex_date, d.payment_date, d.event_date,
                d.amount::float AS amount, d.created_at
