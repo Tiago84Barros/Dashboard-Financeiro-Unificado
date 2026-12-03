@@ -38,6 +38,7 @@ def coletar_fixture(
     *,
     timeout: float = 30.0,
     obter: Optional[Callable[[str, float], List[dict]]] = None,
+    coletado_em: Optional[str] = None,
 ) -> None:
     """Coleta a fixture SIDRA 7060 (var 63, 66) mês a mês e grava artefato canônico.
 
@@ -47,6 +48,7 @@ def coletar_fixture(
         destino: caminho do arquivo .json.gz a gravar
         timeout: timeout por requisição em segundos
         obter: função opcional para injeção de dependência (testes)
+        coletado_em: timestamp ISO da coleta (para metadados)
 
     Raises:
         RuntimeError: se download falhar (não grava, preserva arquivo anterior)
@@ -57,7 +59,7 @@ def coletar_fixture(
     fn_obter = obter or _obter_padrao
 
     # Delegar para a função de identidade que já implementa a lógica completa
-    coletar_e_congelar_fixture(inicio, fim, destino, timeout=timeout, obter=fn_obter)
+    coletar_e_congelar_fixture(inicio, fim, destino, timeout=timeout, obter=fn_obter, coletado_em=coletado_em)
 
 
 def main():

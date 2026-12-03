@@ -14,7 +14,9 @@ SHA256_V1 = "3c9f5297d714ec0294485c2b733d92d8b47ff6400c6d1e77d72500cdbeb78472"
 
 def test_fonte_da_v1_permanece_igual_ao_baseline():
     fonte = Path(__file__).resolve().parents[1] / "core" / "ipca_pessoal.py"
-    assert hashlib.sha256(fonte.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == SHA256_V1
+    # Normalize todos os tipos de quebra de linha para LF antes do hash
+    conteudo = fonte.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    assert hashlib.sha256(conteudo).hexdigest() == SHA256_V1
 
 
 def test_regressao_v1_encadeia_cesta_sintetica_em_12_meses():

@@ -39,9 +39,9 @@ def test_coletor_grava_gzip_canonico_com_hash_da_fonte_e_proveniencia(tmp_path: 
         return _resposta("2021-12" if "202112" in url else "2022-01")
 
     coletar_fixture(
+        date(2021, 12, 1),
+        date(2022, 1, 1),
         destino,
-        inicio="2021-12",
-        fim="2022-01",
         obter=obter,
         coletado_em="2026-12-03T00:00:00Z",
     )
