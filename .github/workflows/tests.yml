@@ -44,8 +44,11 @@ jobs:
           # Historico completo: tests/test_lacunas_guarda.py compara o branch
           # com origin/main e falha, de proposito, se a base nao existir.
           fetch-depth: 0
-      - name: Normalize line endings
-        run: git config core.autocrlf false && git checkout -- .
+      - name: Force LF line endings
+        run: |
+          git config core.autocrlf false
+          git config core.eol lf
+          git restore --worktree --source=HEAD -- .
 
       - name: Configurar Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5

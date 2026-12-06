@@ -16,12 +16,7 @@ def test_fonte_da_v1_permanece_igual_ao_baseline():
     fonte = Path(__file__).resolve().parents[1] / "core" / "ipca_pessoal.py"
     # Normalize todos os tipos de quebra de linha para LF antes do hash
     conteudo = fonte.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-    actual_hash = hashlib.sha256(conteudo).hexdigest()
-    print(f"DEBUG: File path: {fonte}")
-    print(f"DEBUG: File size: {len(conteudo)} bytes")
-    print(f"DEBUG: Actual hash: {actual_hash}")
-    print(f"DEBUG: Expected hash: {SHA256_V1}")
-    assert actual_hash == SHA256_V1
+    assert hashlib.sha256(conteudo).hexdigest() == SHA256_V1
 
 
 def test_regressao_v1_encadeia_cesta_sintetica_em_12_meses():
