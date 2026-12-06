@@ -11,10 +11,7 @@ import plotly.graph_objects as go
 
 from core.ipca_pessoal_v2 import (
     PREREGISTRO_IDENTIDADE,
-    COMPETENCIAS_TESTE,
-    FixtureSIDRAReal,
     carregar_fixture_real,
-    validar_identidade_real,
 )
 from core.ipca_pessoal_v2.catalogo import desserializar_catalogo, CatalogoIpca
 from core.ipca_pessoal_v2.snapshot import (
