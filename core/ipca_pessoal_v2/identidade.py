@@ -16,11 +16,19 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.ipca_pessoal_v2.catalogo import parse_sidra, serializar_catalogo
 from core.ipca_pessoal_v2.motor import calcular_laspeyres
 from core.ipca_pessoal_v2.snapshot import SnapshotPessoal, serializar_snapshot
+
+
+def _obter_padrao(url: str, timeout: float) -> List[dict]:
+    """Função padrão de download via requests."""
+    import requests
+    resp = requests.get(url, timeout=timeout)
+    resp.raise_for_status()
+    return resp.json()
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -101,6 +109,8 @@ def coletar_e_congelar_fixture(
     destino: Path,
     *,
     timeout: float = 30.0,
+    obter: Optional[Callable[[str, float], List[dict]]] = None,
+    coletado_em: Optional[str] = None,
 ) -> FixtureSIDRAReal:
     """Baixa SIDRA 7060 mês a mês e grava fixture canônica.
 
@@ -123,13 +133,13 @@ def coletar_e_congelar_fixture(
     todas_linhas = []
     atual = inicio
 
+    fn_obter = obter or _obter_padrao
+
     while atual <= fim:
         periodo = atual.strftime("%Y%m")
         url = f"{URL_BASE}/p/{periodo}/c315/all"
         try:
-            resp = requests.get(url, timeout=timeout)
-            resp.raise_for_status()
-            dados = resp.json()
+            dados = fn_obter(url, timeout)
             if isinstance(dados, list) and dados:
                 todas_linhas.extend(dados)
         except Exception as exc:
@@ -164,11 +174,8 @@ def coletar_e_congelar_fixture(
     metadados = {
         "tabela": 7060,
         "variaveis": ["63", "66"],
-        "data_coleta": datetime.utcnow().isoformat() + "Z",
-        "hash_sidra": hashlib.sha256(b"".join(
-            gzip.decompress(serializar_catalogo(parse_sidra([linha])))
-            for linha in todas_linhas
-        )).hexdigest()[:64],
+        "data_coleta": coletado_em or (datetime.utcnow().isoformat() + "Z"),
+        "hash_sidra": hashlib.sha256(json.dumps(todas_linhas, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:64],
         "competencias": sorted({c.isoformat()[:7] for c in folhas_por_competencia}),
         "contagem_folhas": {c.isoformat(): len(f) for c, f in folhas_por_competencia.items()},
     }
@@ -184,7 +191,7 @@ def coletar_e_congelar_fixture(
     )
 
     # Serializar fixture completa
-    _salvar_fixture(fixture, destino)
+    _salvar_fixture(fixture, destino, todas_linhas)
 
     # Recalcular SHA256 do arquivo gravado
     with open(destino, "rb") as f:
@@ -200,7 +207,7 @@ def coletar_e_congelar_fixture(
     )
 
 
-def _salvar_fixture(fixture: FixtureSIDRAReal, destino: Path) -> None:
+def _salvar_fixture(fixture: FixtureSIDRAReal, destino: Path, todas_linhas: List[dict]) -> None:
     """Salva fixture canônica gzip mtime=0."""
     import gzip
 
@@ -210,6 +217,7 @@ def _salvar_fixture(fixture: FixtureSIDRAReal, destino: Path) -> None:
         "fonte": "sidra_7060_real",
         "vars": ["63", "66"],
         "metadados": fixture.metadados,
+        "sidra_bruto": todas_linhas,
         "dados": [
             {
                 "c": comp.isoformat(),

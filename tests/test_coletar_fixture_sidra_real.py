@@ -4,6 +4,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+from datetime import date
 from pathlib import Path
 
 from core.ipca_pessoal_v2.identidade import carregar_fixture_real
@@ -23,6 +24,10 @@ def _resposta(mes: str) -> list[dict[str, str]]:
         cabecalho,
         _linha(mes, "0", "Índice geral", "63", "0,50"),
         _linha(mes, "0", "Índice geral", "66", "100,00"),
+        # Hierarquia completa: grupo -> subgrupo -> item -> subitem
+        _linha(mes, "100", "Grupo 1", "66", "100,00"),
+        _linha(mes, "1.1", "Subgrupo 1.1", "66", "100,00"),
+        _linha(mes, "1.1.1", "Item 1.1.1", "66", "100,00"),
         _linha(mes, "1.1.1.1", "1.1.1.1. Folha A", "63", "0,40"),
         _linha(mes, "1.1.1.1", "1.1.1.1. Folha A", "66", "60,00"),
         _linha(mes, "1.1.1.2", "1.1.1.2. Folha B", "63", "0,65"),
