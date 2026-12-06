@@ -281,10 +281,17 @@ def _escala_bruta_mensal(
     out["escala_preco"] = "nao_conferida"
     if fita is None or out.empty:
         return out
+    # So os tickers pedidos: chamada por ticker (``_serie_mensal_do_ticker``)
+    # agrupava a fita INTEIRA a cada fundo -- ~1,3 s por FII, ~9 min nos 422
+    # da renda publicada. Filtrar antes do groupby nao muda nenhuma serie.
+    pedidos = set(out["ticker"].astype(str).str.upper())
+    fita = fita[fita["ticker"].astype(str).str.upper().isin(pedidos)]
     fita = fita.assign(date=pd.to_datetime(fita["date"]),
                        ticker=fita["ticker"].astype(str).str.upper())
     fita_por = {str(t): g.set_index("date")["close"].astype(float).sort_index()
                 for t, g in fita.groupby("ticker")}
+    if vpa is not None and not vpa.empty:
+        vpa = vpa[vpa["ticker"].astype(str).str.upper().isin(pedidos)]
     vpa_por = ({str(t): g.set_index("date")["vpa"].astype(float).sort_index()
                 for t, g in vpa.assign(date=pd.to_datetime(vpa["date"])).groupby("ticker")}
                if vpa is not None and not vpa.empty else {})
@@ -295,6 +302,73 @@ def _escala_bruta_mensal(
         out.loc[grupo.index, "fator_bruto"] = fator.to_numpy()
         out.loc[grupo.index, "escala_preco"] = origem.to_numpy()
     return out
+
+
+def _barras_por_ticker(prices: pd.DataFrame) -> Iterator[tuple[str, pd.DataFrame]]:
+    """Barras de ``prices`` por ticker, ordenadas e indexadas pela data.
+
+    ``close_raw`` e ``price`` sao o fechamento gravado. O adjustedClose da
+    fonte pode ser reescrito retroativamente quando o provedor recalcula
+    fatores corporativos (ja produziu saltos espurios acima de 600% em FIIs):
+    as features PIT usam o fechamento observavel e tratam os proventos a parte.
+    """
+    frame = prices.copy()
+    frame["date"] = pd.to_datetime(frame["date"]).dt.normalize()
+    frame["close_raw"] = pd.to_numeric(frame["close"], errors="coerce")
+    frame["price"] = frame["close_raw"]
+    frame["volume"] = pd.to_numeric(frame.get("volume"), errors="coerce")
+    for ticker, group in frame.groupby("ticker"):
+        yield str(ticker), (group.sort_values("date")
+                            .drop_duplicates("date", keep="last").set_index("date"))
+
+
+def _serie_mensal_do_ticker(
+    group: pd.DataFrame, ticker: str, fita: pd.DataFrame | None,
+    vpa: pd.DataFrame | None,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
+    """Serie mensal, escala da epoca e base de cotas de UM ticker.
+
+    ``group`` vem de ``_barras_por_ticker``. Devolve:
+
+    * ``monthly``: ``price`` (encadeado sem o salto de split, ver
+      ``_preco_sem_salto_de_split``), ``close_raw`` e ``return``, por fim de mes;
+    * ``escala``: ``fator_bruto`` (k) e ``escala_preco``, por fim de mes;
+    * ``cotas``: a base de cotas S = preco da epoca / preco encadeado. Ela so
+      muda num desdobramento/grupamento; ``_proventos_na_base_do_corte`` a usa
+      para pôr os proventos na cota do corte.
+
+    E a UNICA conta da base de cotas: o motor PIT (``_monthly_market_features``)
+    e a renda publicada (``bases_de_cotas_mensais``, chamada por
+    ``fii_ingest._derive_income_observations``) passam por aqui.
+    """
+    monthly = group[["price", "close_raw"]].resample("ME").last().dropna(subset=["price"])
+    if "adjusted_close" in group:
+        ajustado = (pd.to_numeric(group["adjusted_close"], errors="coerce")
+                    .resample("ME").last().reindex(monthly.index))
+        monthly["price"] = _preco_sem_salto_de_split(monthly["close_raw"], ajustado)
+    monthly["return"] = monthly["price"].pct_change(fill_method=None)
+    escala = _escala_bruta_mensal(
+        monthly["close_raw"].rename("close").rename_axis("date").reset_index()
+        .assign(ticker=ticker), fita, vpa).set_index("date")
+    cotas = ((monthly["close_raw"] * escala["fator_bruto"].reindex(monthly.index))
+             / monthly["price"].where(monthly["price"] > 0))
+    return monthly, escala, cotas
+
+
+def bases_de_cotas_mensais(
+    prices: pd.DataFrame, *, fita: pd.DataFrame | None = None,
+    vpa: pd.DataFrame | None = None,
+) -> dict[str, pd.Series]:
+    """Base de cotas S de cada ticker, por fim de mes (``_serie_mensal_do_ticker``).
+
+    E o insumo de ``_proventos_na_base_do_corte`` fora do motor PIT: a renda
+    publicada converte os proventos para a cota de hoje com a mesma S que a
+    safra PIT usa para a cota do corte.
+    """
+    if prices.empty:
+        return {}
+    return {ticker: _serie_mensal_do_ticker(group, ticker, fita, vpa)[2]
+            for ticker, group in _barras_por_ticker(prices)}
 
 
 def _monthly_market_features(
@@ -323,15 +397,6 @@ def _monthly_market_features(
         volume_b3 = {str(t): pd.to_numeric(g.set_index("trade_date")["financial_volume"],
                                            errors="coerce").sort_index()
                      for t, g in fd.groupby("ticker")}
-    frame = prices.copy()
-    frame["date"] = pd.to_datetime(frame["date"]).dt.normalize()
-    frame["close_raw"] = pd.to_numeric(frame["close"], errors="coerce")
-    # O adjustedClose da fonte pode ser reescrito retroativamente quando o
-    # provedor recalcula fatores corporativos. Isso já produziu saltos espúrios
-    # superiores a 600% em FIIs. Para features PIT usamos o fechamento observável
-    # e tratamos proventos separadamente.
-    frame["price"] = frame["close_raw"]
-    frame["volume"] = pd.to_numeric(frame.get("volume"), errors="coerce")
     # A-128 tambem vale aqui: `_load_frames` trazia a coluna `type` e nunca a
     # filtrava, entao devolucao de capital entrava na serie de RENDA do PIT e
     # nao na da producao. Medido em 13/09/2026 no armazem local, 71 de 401 FIIs
@@ -349,26 +414,13 @@ def _monthly_market_features(
             pd.to_datetime(div["ex_date"], errors="coerce")).fillna(
             pd.to_datetime(div["payment_date"], errors="coerce"))
         div["amount"] = pd.to_numeric(div["amount"], errors="coerce")
-    for ticker, group in frame.groupby("ticker"):
-        group = group.sort_values("date").drop_duplicates("date", keep="last").set_index("date")
-        monthly = group[["price", "close_raw"]].resample("ME").last().dropna(subset=["price"])
-        if "adjusted_close" in group:
-            ajustado = (pd.to_numeric(group["adjusted_close"], errors="coerce")
-                        .resample("ME").last().reindex(monthly.index))
-            monthly["price"] = _preco_sem_salto_de_split(monthly["close_raw"], ajustado)
-        monthly["return"] = monthly["price"].pct_change(fill_method=None)
-        escala = _escala_bruta_mensal(
-            monthly["close_raw"].rename("close").rename_axis("date").reset_index()
-            .assign(ticker=ticker), fita, vpa).set_index("date")
+    for ticker, group in _barras_por_ticker(prices):
+        monthly, escala, cotas = _serie_mensal_do_ticker(group, ticker, fita, vpa)
         mes = group.index + pd.offsets.MonthEnd(0)
         group = group.assign(
             fator_bruto=escala["fator_bruto"].reindex(mes).to_numpy(),
             escala_preco=escala["escala_preco"].reindex(mes).to_numpy())
         group["close_bruto"] = group["close_raw"] * group["fator_bruto"]
-        # Base de cotas do mes: preco da epoca / preco encadeado sem salto. Ela
-        # so muda num desdobramento/grupamento (ver `_proventos_na_base_do_corte`).
-        cotas = ((monthly["close_raw"] * escala["fator_bruto"].reindex(monthly.index))
-                 / monthly["price"].where(monthly["price"] > 0))
         # O volume gravado ja e da epoca: so o preco precisava da escala.
         daily_value = group["close_bruto"] * group["volume"]
         ticker_div = (div[div["ticker"] == ticker].dropna(subset=["date", "amount"])
@@ -780,12 +832,20 @@ def reconstruct_snapshots(
     return snapshots
 
 
-def _load_frames(conn) -> tuple[pd.DataFrame, ...]:
-    prices = pd.read_sql(text("""
+#: Barras de preco do motor PIT. A base de cotas da renda publicada
+#: (``bases_de_cotas_do_armazem``) le a mesma consulta.
+_SQL_PRECOS = """
         SELECT ticker,date,close,adjusted_close,volume,source
         FROM market.historical_prices
         WHERE close IS NOT NULL AND ticker NOT IN ('XFIX11','IFIX')
-    """), conn)
+"""
+#: Observacoes que o motor PIT aceita; o VPA da base de cotas usa o mesmo filtro.
+_FILTRO_OBSERVACOES = ("quality_status IN ('observed','accepted') "
+                       "AND availability_quality <> 'migration_baseline'")
+
+
+def _load_frames(conn) -> tuple[pd.DataFrame, ...]:
+    prices = pd.read_sql(text(_SQL_PRECOS), conn)
     dividends = pd.read_sql(text("""
         SELECT ticker,type,payment_date,ex_date,event_date,amount,created_at
         FROM market.dividends WHERE amount > 0
@@ -802,12 +862,11 @@ def _load_frames(conn) -> tuple[pd.DataFrame, ...]:
     # caixa no retorno total; a renda das features continua passando por
     # `apenas_renda` em `_monthly_market_features`.
     dividends = proventos_por_evento(dividends)
-    observations = pd.read_sql(text("""
+    observations = pd.read_sql(text(f"""
         SELECT ticker,metric_name,value_numeric,value_text,value_json,reference_date,
                knowledge_at,availability_quality,source
         FROM market.fii_metric_observations
-        WHERE quality_status IN ('observed','accepted')
-          AND availability_quality <> 'migration_baseline'
+        WHERE {_FILTRO_OBSERVACOES}
     """), conn)
     exposures = pd.read_sql(text("""
         SELECT ticker,exposure_type,exposure_name,exposure_weight,reference_date,
@@ -817,6 +876,26 @@ def _load_frames(conn) -> tuple[pd.DataFrame, ...]:
     """), conn)
     funds = pd.read_sql(text("SELECT ticker,tipo FROM market.fiis"), conn)
     return prices, dividends, observations, exposures, funds
+
+
+def bases_de_cotas_do_armazem(conn) -> dict[str, pd.Series]:
+    """Base de cotas mensal de cada FII, com os mesmos insumos do motor PIT.
+
+    Mesmas barras (``_SQL_PRECOS``), mesma fita mensal (``_load_fita_mensal``)
+    e mesmo VPA (``_vpa_mensal`` sobre o filtro ``_FILTRO_OBSERVACOES``) que
+    ``run_pit_validation`` passa a ``reconstruct_snapshots``. E dela que
+    ``fii_ingest._derive_income_observations`` tira a S para converter os
+    proventos para a cota de hoje.
+    """
+    prices = pd.read_sql(text(
+        _SQL_PRECOS + " AND ticker IN (SELECT ticker FROM market.fiis)"), conn)
+    observacoes = pd.read_sql(text(f"""
+        SELECT ticker, metric_name, value_numeric, reference_date, knowledge_at
+        FROM market.fii_metric_observations
+        WHERE metric_name = 'nav_per_share' AND {_FILTRO_OBSERVACOES}
+    """), conn)
+    return bases_de_cotas_mensais(prices, fita=_load_fita_mensal(conn),
+                                  vpa=_vpa_mensal(observacoes))
 
 
 def _last_completed_month_end(as_of: date | datetime | pd.Timestamp | None = None) -> pd.Timestamp:

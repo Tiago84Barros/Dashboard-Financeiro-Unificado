@@ -913,18 +913,77 @@ def _derive_income_observations(conn) -> int:
           AND {sql_safra_canonica('d')}
           AND d.ticker IN (SELECT ticker FROM market.fiis)
     """)).mappings().all()
+    #
+    # O provento gravado esta na cota da sua epoca. Num desdobramento 1:10 nos
+    # ultimos tres anos, os pagamentos de antes valiam 10x os de depois: a
+    # recorrencia caia e o crescimento saia negativo sem o fundo ter piorado
+    # (gemeo do achado da contraprova da H5 no motor PIT). A serie mensal vai
+    # para a cota de hoje pela MESMA base de cotas e pela MESMA conversao da
+    # safra PIT -- ver `_renda_mensal_na_cota_de_hoje`.
+    from data_pipeline.market import fii_pit
+    hoje = datetime.now(timezone.utc).date()
     eventos = renda_por_evento(pd.DataFrame([dict(linha) for linha in linhas]))
     rows = []
     if not eventos.empty:
-        # `event_date` ja sai preenchido por `renda_por_evento`.
-        eventos["month"] = pd.to_datetime(eventos["event_date"]).dt.to_period("M").dt.to_timestamp()
-        por_mes = eventos.groupby(["ticker", "month"], as_index=False)["amount"].sum()
-        rows = [(t, m.date(), float(v)) for t, m, v in por_mes.itertuples(index=False)]
+        # A leitura da base roda num SAVEPOINT: tabela de preco ou de fita que
+        # falha nao pode abortar a transacao que ainda grava as observacoes.
+        # Sem base, cada provento fica como gravado (a regra de antes) e o
+        # aviso diz por que.
+        try:
+            with conn.begin_nested():
+                cotas = fii_pit.bases_de_cotas_do_armazem(conn)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("_derive_income_observations: base de cotas indisponivel "
+                           "(%s) -- renda pelo provento gravado, sem conversao de "
+                           "desdobramento", exc)
+            cotas = {}
+        rows = _renda_mensal_na_cota_de_hoje(eventos, cotas, hoje)
     universo = [str(linha[0]) for linha in
                 conn.execute(text("SELECT ticker FROM market.fiis")).fetchall()]
     monthly = _serie_mensal_por_ticker(universo, rows)
-    observations = fii_v2.income_metrics_from_monthly(monthly, as_of=datetime.now(timezone.utc).date())
+    observations = fii_v2.income_metrics_from_monthly(monthly, as_of=hoje)
     return repo.upsert(conn, "fii_metric_observations", observations)
+
+
+def _renda_mensal_na_cota_de_hoje(eventos, cotas: dict, as_of: date) -> list[tuple]:
+    """Renda por (ticker, mes), com cada provento na cota de ``as_of``.
+
+    ``eventos`` sai de ``renda_por_evento`` (``event_date`` ja preenchido);
+    ``cotas`` e a base de cotas S por ticker (``fii_pit.bases_de_cotas_do_armazem``).
+    Cada provento ate o fim do mes de ``as_of`` passa por
+    ``fii_pit._proventos_na_base_do_corte`` -- a mesma funcao da safra PIT,
+    com o corte no fim do mes corrente, o mesmo mes que
+    ``income_metrics_from_monthly`` usa como ultimo mes da janela. So muda o
+    provento quando a razao S_hoje / S_mes sai da faixa de 1,5x (desdobramento
+    ou grupamento); fundo sem S fica como esta. Provento anunciado para depois
+    do mes corrente fica como gravado: ja esta na cota de hoje e nao entra em
+    nenhuma janela.
+    """
+    import pandas as pd
+
+    from data_pipeline.market.fii_pit import _proventos_na_base_do_corte
+    if eventos.empty:
+        return []
+    corte = pd.Timestamp(as_of) + pd.offsets.MonthEnd(0)
+    base = eventos.assign(
+        ticker=eventos["ticker"].astype(str),
+        date=pd.to_datetime(eventos["event_date"]).dt.normalize(),
+        amount=pd.to_numeric(eventos["amount"], errors="coerce"),
+    ).dropna(subset=["date", "amount"])
+    partes = []
+    for ticker, grupo in base.groupby("ticker", sort=False):
+        grupo = grupo.sort_values("date", kind="mergesort")
+        s = cotas.get(ticker)
+        if s is None:
+            s = cotas.get(ticker.upper())
+        partes.append(_proventos_na_base_do_corte(grupo, s, corte))
+        partes.append(grupo[grupo["date"] > corte])
+    convertido = pd.concat(partes, ignore_index=True)
+    if convertido.empty:
+        return []
+    convertido["month"] = convertido["date"].dt.to_period("M").dt.to_timestamp()
+    por_mes = convertido.groupby(["ticker", "month"], as_index=False)["amount"].sum()
+    return [(t, m.date(), float(v)) for t, m, v in por_mes.itertuples(index=False)]
 
 
 def _latest_exposure_rows(conn, exposure_type: str) -> list[dict]:

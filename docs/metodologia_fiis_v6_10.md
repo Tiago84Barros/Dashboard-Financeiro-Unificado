@@ -192,12 +192,19 @@ Conferência: XPML11 em 30/11/2026 dá R$ 19,31 mi/dia no PIT e na produção, a
 mesma conta. Fora do ano de evento o DY não muda (HGLG11, KNRI11, MXRF11 e
 XPML11 em 2019 e 2026).
 
-**Gêmeo na produção, não corrigido aqui:** `fii_ingest._derive_income_observations`
-calcula a recorrência e o crescimento publicados com o provento bruto, sem
-converter a base de cotas. Fundo que desdobrou nos últimos 3 anos sai com
-recorrência e crescimento errados na tela. A correção exige a base de cotas
-na ingestão e fica para um PR próprio. Já `fii.liquidez_diaria` (÷ 21) está
-certa: a produção busca a brapi com `interval="1mo"`.
+**Gêmeo na produção, corrigido em 06/12/2026:**
+`fii_ingest._derive_income_observations` calculava a recorrência e o
+crescimento publicados com o provento bruto. Fundo que desdobrou nos últimos 3
+anos saía com recorrência baixa e crescimento negativo na tela. Agora a
+produção converte cada provento para a cota do fim do mês corrente com as
+mesmas funções do PIT: `fii_pit.bases_de_cotas_do_armazem` (base de cotas pela
+mesma `_serie_mensal_do_ticker` das features, com fita e VPA) e
+`fii_pit._proventos_na_base_do_corte` (faixa de 1,5×, pico falso e vizinhos no
+mês do evento). Provento anunciado para depois do mês corrente e fundo sem
+preço ficam como gravados. A equivalência PIT × produção está em
+`tests/test_fii_renda_publicada_desdobramento.py`. Já `fii.liquidez_diaria`
+(÷ 21) está certa: a produção busca a brapi com `interval="1mo"`. O `dy_12m`
+publicado vem da brapi (`dividendYield12m`), não da soma dos proventos.
 
 ## Identificação
 

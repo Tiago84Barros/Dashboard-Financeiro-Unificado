@@ -1340,7 +1340,10 @@ FLOW_SELECAO_FIIS = FlowSpec(
         "renda_fii": _node(
             "renda_fii", "Renda e recorrência", "Métricas",
             "Não basta o dividend yield do mês: o motor olha o yield recorrente, o crescimento "
-            "da renda por cota em 3 anos e quanto dessa renda se repete.",
+            "da renda por cota em 3 anos e quanto dessa renda se repete. Num fundo que "
+            "desdobrou, os proventos de antes do evento são convertidos para a cota de "
+            "hoje antes da conta, pela mesma regra das safras: sem isso, a renda parecia "
+            "cair dez vezes sem o fundo ter piorado.",
             (
                 "DY recorrente (descontando eventos não repetíveis)",
                 "Crescimento da renda por cota em 3 anos",
