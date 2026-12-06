@@ -32,7 +32,7 @@ from core.ipca_pessoal_v2.repositorio import (
 )
 from core.database import get_engine
 from design.componentes import card_metrica, estado_vazio
-from design.lacunas import aviso_lacuna, falha_de_acao
+from datetime import date
 
 _FEATURE_FLAG = "ipca_pessoal_v2_enabled"
 _COR_PESSOAL = "#FC5C7D"
@@ -184,7 +184,7 @@ def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> 
         pesos_normalizados = {k: v / soma for k, v in pesos_selecionados.items()}
 
         # Criar snapshot
-        from datetime import date, datetime, timezone
+        from datetime import datetime, timezone
         base = max(catalogo.competencias())
         valid_from = _somar_meses(base, 1)
         created_at = datetime.now(timezone.utc)
