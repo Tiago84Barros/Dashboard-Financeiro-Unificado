@@ -78,6 +78,7 @@ from core.fii_validation import (  # noqa: E402
     ultimo_snapshot_na_data,
 )
 from data_pipeline.market.fii_pit import (  # noqa: E402
+    _load_fita_diaria,
     _load_fita_mensal,
     _load_frames,
     _macro_scenarios,
@@ -154,7 +155,7 @@ def coletar(conn) -> dict:
              if pd.Timestamp(year=a, month=3, day=31) <= returns["date"].max()]
     snaps = pd.DataFrame(reconstruct_snapshots(
         prices, dividends, observations, exposures, funds, decision_dates=datas,
-        fita=fita))
+        fita=fita, fita_diaria=_load_fita_diaria(conn)))
     if snaps.empty:
         return {"status": "blocked", "blockers": ["nenhum snapshot em 31/03"]}
     s = preparar_snapshots(snaps)

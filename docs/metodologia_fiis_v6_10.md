@@ -151,6 +151,52 @@ corrigido fica perto dele, com a mediana quase em cima. Origem do k por mês:
 - Fundos em `escala_incerta` ficam sem preço nesses meses, e a amostra perde
   esses fundos-mês em vez de chutar a escala.
 
+## Desdobramento e liquidez nas features da safra (contraprova da H5, 05/12/2026)
+
+Dois defeitos do motor PIT, achados na contraprova da hipótese H5:
+
+1. **DY inflado no ano do desdobramento.** O DY 12m somava proventos de antes
+   do evento (na cota da época, ex.: R$ 0,80) com os de depois (R$ 0,08) e
+   dividia pelo preço de depois. Medido no armazém, no corte de 6 meses após o
+   evento: HGLG11 43,5% → 7,6%, CBOP11 43,1% → 7,8%, FLRP11 406% → 8,9%. A
+   recorrência caía e o crescimento da renda saía negativo pelo mesmo motivo.
+2. **Liquidez ~21× menor desde ~set/2026.** O PIT dividia toda barra da brapi
+   por 21, como se fosse total do mês; desde ~set/2026 a brapi grava barra
+   diária.
+
+Correção (`data_pipeline/market/fii_pit.py`):
+
+- Base de cotas S = fechamento bruto ÷ preço encadeado, no fim de cada mês.
+  Cada provento até o corte vira `valor × S_corte / S_mês`, só quando a razão
+  sai da faixa de 1,5× (oscilação menor não mexe no provento). DY, recorrência
+  e crescimento usam o provento convertido.
+- Queda de S por até 2 meses que volta ao nível de antes é erro de gravação do
+  fechamento, não evento (varredura de 05/12: REIT11, ANCR11, DAMT11 ×0,5 e
+  ×2; VVRI11 ×0,1 por 2 meses). A corrida que chega ao corte nunca é tratada
+  como pico.
+- No mês do evento, o fim de mês não diz se o provento foi pago na cota de
+  antes ou na de depois (HGLG11 e CBOP11 pagaram na de antes; ALZR11 e CPSH11
+  na de depois). Os proventos vizinhos (até 6 meses) decidem; sem vizinho,
+  vale a cota de depois. Medido: o provento do mês do evento casa com os
+  vizinhos em 64 de 71 eventos.
+- Liquidez: com a fita diária da B3 (`b3_cotahist_daily`), a mesma função da
+  liquidez publicada (`fii.liquidez_diaria_b3`: soma por mês, mês sem negócio
+  conta zero, mediana dos 6 meses fechados ÷ 21), ancorada no último pregão
+  da fita até o corte. Sem fita, a granularidade sai do espaçamento das
+  barras: mediana ≥ 14 dias é barra mensal (÷ 21); senão, mediana dos últimos
+  63 pregões. O método vai em `liquidity_method`.
+
+Conferência: XPML11 em 30/11/2026 dá R$ 19,31 mi/dia no PIT e na produção, a
+mesma conta. Fora do ano de evento o DY não muda (HGLG11, KNRI11, MXRF11 e
+XPML11 em 2019 e 2026).
+
+**Gêmeo na produção, não corrigido aqui:** `fii_ingest._derive_income_observations`
+calcula a recorrência e o crescimento publicados com o provento bruto, sem
+converter a base de cotas. Fundo que desdobrou nos últimos 3 anos sai com
+recorrência e crescimento errados na tela. A correção exige a base de cotas
+na ingestão e fica para um PR próprio. Já `fii.liquidez_diaria` (÷ 21) está
+certa: a produção busca a brapi com `interval="1mo"`.
+
 ## Identificação
 
 - metodologia e modelo integrado: `6.10.0`;

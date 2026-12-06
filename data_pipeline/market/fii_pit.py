@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from datetime import date, datetime, time, timezone
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import requests
 from sqlalchemy import text
@@ -33,6 +34,7 @@ from core.fii_validation import (
 )
 from core.observacao_ausente import valor_observado
 from data_pipeline.market import ifix_oficial as _ifix
+from data_pipeline.market.fii import liquidez_diaria_b3
 from data_pipeline.utils.db_utils import get_pipeline_engine
 
 # A série oficial do IFIX mora em ``ifix_oficial`` (o job diário de cotações a
@@ -178,6 +180,25 @@ def _load_fita_mensal(conn) -> pd.DataFrame:
     return fita[["ticker", "date", "close"]]
 
 
+def _load_fita_diaria(conn) -> pd.DataFrame:
+    """Volume financeiro de cada pregao na fita da B3, por ticker.
+
+    Mesma consulta da liquidez publicada (``core.market_read``): no mesmo
+    pregao, a coleta mais nova vence. Colunas: ticker, trade_date,
+    financial_volume. E dela que sai a liquidez PIT (``_liquidez_as_of``).
+    """
+    fita = pd.read_sql(text("""
+        SELECT DISTINCT ON (upper(ticker), trade_date)
+               upper(ticker) AS ticker, trade_date, financial_volume
+        FROM market.fii_b3_security_history
+        WHERE close > 0
+        ORDER BY upper(ticker), trade_date, collected_at DESC NULLS LAST, id DESC
+    """), conn)
+    fita["trade_date"] = pd.to_datetime(fita["trade_date"]).dt.normalize()
+    fita["financial_volume"] = pd.to_numeric(fita["financial_volume"], errors="coerce")
+    return fita
+
+
 def _vpa_mensal(observations: pd.DataFrame | None) -> pd.DataFrame:
     """VPA (``nav_per_share``) por ticker e fim de mes de referencia."""
     vazio = pd.DataFrame(columns=["ticker", "date", "vpa"])
@@ -279,16 +300,29 @@ def _escala_bruta_mensal(
 def _monthly_market_features(
     prices: pd.DataFrame, dividends: pd.DataFrame, *,
     fita: pd.DataFrame | None = None, vpa: pd.DataFrame | None = None,
+    fita_diaria: pd.DataFrame | None = None,
 ) -> dict[str, dict]:
     """Series por ticker para as features PIT.
 
     ``close_bruto`` e o fechamento na escala da epoca (``close_raw`` x k, ver
     ``_escala_bruta_mensal``): e ele que divide o provento (DY 12m), entra no
     P/VP e multiplica o volume (liquidez). ``fita=None`` e o modo legado (k = 1).
+    ``fita_diaria`` (de ``_load_fita_diaria``) e a fonte da liquidez; sem ela,
+    a liquidez sai das barras de ``prices`` (ver ``_liquidez_as_of``).
     """
     output: dict[str, dict] = {}
     if prices.empty:
         return output
+    pregoes_b3: pd.DatetimeIndex | None = None
+    volume_b3: dict[str, pd.Series] = {}
+    if fita_diaria is not None and not fita_diaria.empty:
+        fd = fita_diaria.assign(
+            trade_date=pd.to_datetime(fita_diaria["trade_date"]).dt.normalize(),
+            ticker=fita_diaria["ticker"].astype(str).str.upper())
+        pregoes_b3 = pd.DatetimeIndex(sorted(fd["trade_date"].unique()))
+        volume_b3 = {str(t): pd.to_numeric(g.set_index("trade_date")["financial_volume"],
+                                           errors="coerce").sort_index()
+                     for t, g in fd.groupby("ticker")}
     frame = prices.copy()
     frame["date"] = pd.to_datetime(frame["date"]).dt.normalize()
     frame["close_raw"] = pd.to_numeric(frame["close"], errors="coerce")
@@ -331,13 +365,180 @@ def _monthly_market_features(
             fator_bruto=escala["fator_bruto"].reindex(mes).to_numpy(),
             escala_preco=escala["escala_preco"].reindex(mes).to_numpy())
         group["close_bruto"] = group["close_raw"] * group["fator_bruto"]
+        # Base de cotas do mes: preco da epoca / preco encadeado sem salto. Ela
+        # so muda num desdobramento/grupamento (ver `_proventos_na_base_do_corte`).
+        cotas = ((monthly["close_raw"] * escala["fator_bruto"].reindex(monthly.index))
+                 / monthly["price"].where(monthly["price"] > 0))
         # O volume gravado ja e da epoca: so o preco precisava da escala.
         daily_value = group["close_bruto"] * group["volume"]
         ticker_div = (div[div["ticker"] == ticker].dropna(subset=["date", "amount"])
                       if not div.empty else pd.DataFrame())
         output[str(ticker)] = {"daily": group, "monthly": monthly,
-                               "daily_value": daily_value, "dividends": ticker_div}
+                               "daily_value": daily_value, "dividends": ticker_div,
+                               "cotas": cotas, "pregoes_b3": pregoes_b3,
+                               "volume_b3": volume_b3.get(str(ticker).upper())}
     return output
+
+
+#: Liquidez PIT pela fita: a mesma regra da liquidez publicada.
+LIQUIDEZ_FITA_B3 = "b3_fita_financial_volume_6m"
+
+
+def _liquidez_as_of(
+    bundle: dict, daily: pd.DataFrame, cutoff: pd.Timestamp,
+) -> tuple[float | None, str | None]:
+    """Liquidez diaria tipica (R$/dia) ate ``cutoff`` e o metodo usado.
+
+    Fonte principal: o volume financeiro da fita da B3, pela MESMA funcao da
+    liquidez publicada (``fii.liquidez_diaria_b3``: soma por mes, mes sem
+    negocio vale zero, mediana dos seis meses encerrados / 21). A ancora e o
+    ultimo pregao da fita ate o corte, nao o do proprio fundo (A-135).
+
+    Antes o PIT lia as barras de ``market.historical_prices`` e, se a fonte
+    era a brapi, tratava toda barra como total do mes (/ 21). Desde ~set/2026
+    a brapi grava barra diaria, e a liquidez saia ~21x menor (achado da
+    contraprova da H5, 05/12/2026). As barras ficam so para o fundo sem
+    nenhum pregao na fita ate o corte; ali a granularidade sai do espacamento
+    entre as barras, nao do nome da fonte.
+    """
+    volume = bundle.get("volume_b3")
+    pregoes = bundle.get("pregoes_b3")
+    if pregoes is not None and volume is not None:
+        ate = volume.loc[:cutoff].dropna()
+        if not ate.empty:
+            referencia = pregoes[pregoes <= cutoff].max()
+            # So a janela entra; a primeira linha da fita vai junto, com zero,
+            # para a funcao saber desde quando o fundo esta listado.
+            janela = ate.loc[ate.index > cutoff - pd.DateOffset(months=8)]
+            historico = [(ate.index[0], 0.0)] + list(zip(janela.index, janela.to_numpy()))
+            out = liquidez_diaria_b3(historico, referencia=referencia)
+            return _num(out.get("value")), LIQUIDEZ_FITA_B3
+    value_history = bundle["daily_value"].loc[:cutoff].dropna()
+    if len(value_history) < 3:
+        return None, None
+    sources = daily.get("source", pd.Series(dtype=object)).dropna().astype(str).str.lower()
+    latest_source = sources.iloc[-1] if not sources.empty else ""
+    if "b3" in latest_source or "cotahist" in latest_source:
+        monthly_volume = False
+    else:
+        # A brapi grava barra mensal (volume = total do mes) e, desde ~set/2026,
+        # barra diaria: o nome da fonte nao diz qual. O espacamento da cauda diz.
+        spacing = value_history.tail(12).index.to_series().diff().dt.days.dropna().median()
+        monthly_volume = bool(pd.notna(spacing) and float(spacing) >= 14)
+    if monthly_volume:
+        # Barra mensal: o volume e o total do mes, nao ADTV. Seis barras / 21
+        # pregoes preservam a unidade.
+        return _num(value_history.tail(6).median() / 21.0), "monthly_financial_volume_div_21"
+    return _num(value_history.tail(63).median()), "daily_financial_volume_median_63"
+
+
+#: Variacao da base de cotas que conta como desdobramento/grupamento. Fora
+#: dela o provento fica como esta (k oscila uns poucos % sem evento).
+FAIXA_EVENTO_COTA = 1.5
+#: Corrida mais longa da base de cotas tratada como pico falso: um nivel que
+#: dura ate 2 meses e volta ao nivel de antes nao e evento de cota.
+PICO_MAX_MESES = 2
+#: Janela (meses) dos proventos vizinhos que decidem a base de um provento
+#: pago no proprio mes do evento.
+VIZINHOS_MESES = 6
+
+
+def _fora_da_faixa(razao: float) -> bool:
+    return bool(math.isfinite(razao) and (razao > FAIXA_EVENTO_COTA
+                                          or razao < 1 / FAIXA_EVENTO_COTA))
+
+
+def _base_de_cotas_sem_pico(s: pd.Series) -> pd.Series:
+    """Tira da base de cotas o nivel que dura ate PICO_MAX_MESES e volta.
+
+    Na varredura de 05/12/2026 (451 FIIs do armazem) apareceram pares de
+    salto que se desfazem -- x0,5 num mes e x2 no seguinte (REIT11, ANCR11,
+    DAMT11), x0,1 por dois meses e x10 de volta (VVRI11): erro de gravacao do
+    fechamento, nao desdobramento. Converter o provento desses meses o
+    multiplicaria por 2 ou por 10. So conta como pico a corrida cercada dos
+    dois lados por niveis que concordam entre si; a corrida que chega ao
+    corte nunca e pico (nao ha como confirmar), e um evento real no ultimo
+    mes continua convertendo.
+    """
+    v = s.to_numpy(dtype=float).copy()
+    inicios = [0]
+    for i in range(1, len(v)):
+        if _fora_da_faixa(v[i] / v[inicios[-1]]):
+            inicios.append(i)
+    trechos = list(zip(inicios, inicios[1:] + [len(v)]))
+    for j in range(1, len(trechos) - 1):
+        a, b = trechos[j]
+        prox_a = trechos[j + 1][0]
+        if b - a <= PICO_MAX_MESES and not _fora_da_faixa(v[prox_a] / v[a - 1]):
+            v[a:b] = v[a - 1]
+    return pd.Series(v, index=s.index)
+
+
+def _proventos_na_base_do_corte(
+    div: pd.DataFrame, cotas: pd.Series | None, cutoff: pd.Timestamp,
+) -> pd.DataFrame:
+    """Proventos ate ``cutoff`` com o valor por cota convertido para a base do corte.
+
+    O provento de ``market.dividends`` esta na cota da sua epoca. Num
+    desdobramento 1:10, os pagamentos de antes valem 10x os de depois, e o
+    preco do corte ja e o de depois: a soma de 12 meses dividida pelo preco
+    inflava o DY no ano do evento, a recorrencia caia (a serie "despencava")
+    e o crescimento saia negativo (achado da contraprova da H5, 05/12/2026).
+
+    A base de cotas S de cada mes e preco da epoca / preco encadeado sem salto
+    (``cotas`` do bundle), sem os picos falsos (``_base_de_cotas_sem_pico``).
+    Cada provento vira ``amount x S_corte / S_mes``. So conta como evento a
+    razao fora de 1/FAIXA_EVENTO_COTA..FAIXA_EVENTO_COTA; dentro dela, ou sem
+    S, o fator e 1. Tudo e anterior ao corte.
+
+    O provento pago no proprio mes do evento pode estar na cota de antes ou
+    na de depois (na varredura, HGLG11 e CBOP11 pagaram na de antes; ALZR11 e
+    CPSH11, na de depois). S e de fim de mes e nao diz qual. Decide o valor:
+    vence a base que deixa o provento mais perto da mediana dos vizinhos ja
+    convertidos (ate VIZINHOS_MESES de distancia). Sem vizinho, fica a base
+    de depois.
+    """
+    div = div[div["date"] <= cutoff]
+    if div.empty or cotas is None:
+        return div
+    s = pd.to_numeric(cotas.loc[:cutoff], errors="coerce")
+    s = s[(s > 0) & s.map(math.isfinite)]
+    if s.empty:
+        return div
+    s = _base_de_cotas_sem_pico(s)
+    s_corte = float(s.iloc[-1])
+    meses = s.index
+    valores = s.to_numpy()
+    mes_div = pd.DatetimeIndex(div["date"] + pd.offsets.MonthEnd(0))
+    pos = meses.searchsorted(mes_div, side="right") - 1
+    pos_mes = np.clip(pos, 0, len(s) - 1)
+    s_mes = valores[pos_mes]
+    # mes do evento: S do mes do provento difere do S do mes gravado anterior
+    proprio = (pos >= 1) & (meses[pos_mes] == mes_div)
+    s_ant = np.where(proprio, valores[np.clip(pos - 1, 0, len(s) - 1)], s_mes)
+    ambiguo = np.array([_fora_da_faixa(a / b) for a, b in zip(s_mes, s_ant)], dtype=bool)
+
+    def _fator(base: np.ndarray) -> np.ndarray:
+        f = s_corte / base
+        evento = ((f > FAIXA_EVENTO_COTA) | (f < 1 / FAIXA_EVENTO_COTA)) & np.isfinite(f)
+        return np.where(evento, f, 1.0)
+
+    f_depois, f_antes = _fator(s_mes), _fator(s_ant)
+    valor = div["amount"].to_numpy(dtype=float)
+    fator = f_depois.copy()
+    if ambiguo.any():
+        datas = pd.DatetimeIndex(div["date"])
+        convertido = valor * f_depois
+        janela = pd.Timedelta(days=31 * VIZINHOS_MESES)
+        for i in np.flatnonzero(ambiguo):
+            perto = (~ambiguo) & (abs(datas - datas[i]) <= janela) & (convertido > 0)
+            if not perto.any() or not valor[i] > 0:
+                continue
+            ref = float(np.median(convertido[perto]))
+            erro = [abs(math.log(valor[i] * f / ref)) for f in (f_antes[i], f_depois[i])]
+            if erro[0] < erro[1]:
+                fator[i] = f_antes[i]
+    return div.assign(amount=valor * fator)
 
 
 def _features_as_of(
@@ -358,30 +559,12 @@ def _features_as_of(
     drawdown = trailing / trailing.cummax() - 1.0 if len(trailing) else pd.Series(dtype=float)
     trend = (float(adjusted.iloc[-1] / adjusted.iloc[-13] - 1.0)
              if len(adjusted) >= 13 and adjusted.iloc[-13] > 0 else None)
-    value_history = bundle["daily_value"].loc[:cutoff].dropna()
-    liquidity = None
-    liquidity_method = None
-    if len(value_history) >= 3:
-        sources = daily.get("source", pd.Series(dtype=object)).dropna().astype(str).str.lower()
-        latest_source = sources.iloc[-1] if not sources.empty else ""
-        if "brapi" in latest_source:
-            monthly_volume = True
-        elif "b3" in latest_source or "cotahist" in latest_source:
-            monthly_volume = False
-        else:
-            # Fontes desconhecidas usam somente a cauda observável para inferir
-            # a granularidade, sem varrer toda a série a cada rebalanceamento.
-            spacing = value_history.tail(12).index.to_series().diff().dt.days.dropna().median()
-            monthly_volume = bool(pd.notna(spacing) and float(spacing) >= 14)
-        if monthly_volume:
-            # historical_prices é mensal para a brapi: o volume da barra é o
-            # total do mês, não ADTV. Seis barras / 21 pregões preservam a unidade.
-            liquidity = value_history.tail(6).median() / 21.0
-            liquidity_method = "monthly_financial_volume_div_21"
-        else:
-            liquidity = value_history.tail(63).median()
-            liquidity_method = "daily_financial_volume_median_63"
+    liquidity, liquidity_method = _liquidez_as_of(bundle, daily, cutoff)
+    # Proventos na base de cotas do corte: os tres usos abaixo (DY,
+    # recorrencia e crescimento) leem a mesma serie convertida.
     div = bundle["dividends"]
+    if not div.empty:
+        div = _proventos_na_base_do_corte(div, bundle.get("cotas"), cutoff)
     trailing_div = div[(div["date"] <= cutoff) &
                        (div["date"] > cutoff - pd.Timedelta(days=365))] if not div.empty else div
     dividend_sum = float(trailing_div["amount"].sum()) if not trailing_div.empty else 0.0
@@ -432,16 +615,18 @@ def reconstruct_snapshots(
     prices: pd.DataFrame, dividends: pd.DataFrame, observations: pd.DataFrame,
     exposures: pd.DataFrame, funds: pd.DataFrame, *, start: str | date | None = None,
     end: str | date | None = None, decision_dates: list | None = None,
-    fita: pd.DataFrame | None = None,
+    fita: pd.DataFrame | None = None, fita_diaria: pd.DataFrame | None = None,
 ) -> list[dict]:
     """Snapshots PIT de cada fim de mês entre ``start`` e ``end``.
 
     ``decision_dates`` troca a grade mensal por datas escolhidas (a carteira
     de safras FII só decide em 31/03); a regra de cada data é a mesma.
     ``fita`` (de ``_load_fita_mensal``) põe o preço na escala da época; o VPA
-    que confirma a escala longe da fita sai de ``observations``."""
+    que confirma a escala longe da fita sai de ``observations``.
+    ``fita_diaria`` (de ``_load_fita_diaria``) dá a liquidez pela fita."""
     bundles = _monthly_market_features(prices, dividends, fita=fita,
-                                       vpa=_vpa_mensal(observations) if fita is not None else None)
+                                       vpa=_vpa_mensal(observations) if fita is not None else None,
+                                       fita_diaria=fita_diaria)
     if not bundles:
         return []
     observations = observations.copy()
@@ -878,6 +1063,7 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
         if prices.empty:
             return {"status": "failed", "blockers": ["histórico de preços ausente"]}
         fita = _load_fita_mensal(conn)
+        fita_diaria = _load_fita_diaria(conn)
         returns = _monthly_returns(prices, dividends, fita=fita,
                                    vpa=_vpa_mensal(observations))
         escala_proventos = _resumo_escala(returns)
@@ -893,7 +1079,7 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
             official_ifix = {"status": "failed", "rows": 0, "error": str(exc)}
         snapshots = reconstruct_snapshots(
             prices, dividends, observations, exposures, funds, start=start, end=end,
-            fita=fita,
+            fita=fita, fita_diaria=fita_diaria,
         )
         persisted = _persist_snapshots(conn, snapshots)
         snapshot_frame = pd.DataFrame(snapshots)

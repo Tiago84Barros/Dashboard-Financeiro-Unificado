@@ -1441,7 +1441,11 @@ FLOW_SELECAO_FIIS = FlowSpec(
             "divide o provento pelo preço da cota naquela época, tirado da fita da "
             "B3 -- o preço gravado é reajustado a cada desdobramento --, e o mesmo "
             "provento gravado duas vezes conta uma só; mês sem a escala confirmada "
-            "e com rendimento acima de 5% fica fora da conta.",
+            "e com rendimento acima de 5% fica fora da conta. No ano de um "
+            "desdobramento, o DY, a recorrência e o crescimento da renda da safra "
+            "convertem os proventos de antes para a cota da data da safra, e a "
+            "liquidez da safra sai da fita diária da B3 pela mesma conta da "
+            "liquidez publicada.",
             (
                 "Safras reconstruídas com dado da época",
                 "Provento dividido pelo preço da época (fita da B3)",
