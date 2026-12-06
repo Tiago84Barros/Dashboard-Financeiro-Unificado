@@ -177,8 +177,8 @@ def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> 
         # Criar snapshot
         from datetime import datetime, timezone
         base = max(catalogo.competencias())
-        valid_from = _somar_meses(base, 1)
         created_at = datetime.now(timezone.utc)
+        valid_from = _inicio_vigencia(base, created_at)
 
         try:
             snapshot = criar_snapshot(
@@ -294,6 +294,16 @@ def _somar_meses(d: date, n: int) -> date:
     return date(total // 12, total % 12 + 1, 1)
 
 
+def _inicio_vigencia(base: date, criada_em) -> date:
+    """Primeiro mês de vigência da cesta: depois da base e depois do dia da criação.
+
+    O snapshot exige ``created_at < valid_from``; então a cesta criada em dezembro
+    sobre um catálogo de outubro vale a partir de janeiro, não de novembro.
+    """
+    proximo_mes = _somar_meses(criada_em.date().replace(day=1), 1)
+    return max(_somar_meses(base, 1), proximo_mes)
+
+
 def render_ipca_pessoal_v2() -> None:
     """Ponto de entrada da aba IPCA Pessoal v2."""
     st.markdown("#### 🧺 IPCA Pessoal v2")
@@ -342,6 +352,13 @@ def render_ipca_pessoal_v2() -> None:
 
                 # Calcular até a última competência do catálogo
                 fim = max(competencias)
+                if fim < snapshot.valid_from:
+                    st.info(
+                        f"Cesta criada. Ela vale a partir de {snapshot.valid_from:%m/%Y}; "
+                        f"o último mês publicado pelo IBGE é {fim:%m/%Y}. "
+                        "O resultado aparece quando o IBGE publicar esse mês."
+                    )
+                    return
                 try:
                     resultado = calcular_laspeyres(
                         catalogo=catalogo,
