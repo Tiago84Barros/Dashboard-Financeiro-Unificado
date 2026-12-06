@@ -971,12 +971,12 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
     ),
     tela="Controle Financeiro",
     abas=("Dashboard", "Análises", "Tabelas", "A pagar e receber", "Cartão de Crédito",
-          "IPCA Pessoal"),
+          "IPCA Pessoal", "IPCA Pessoal v2"),
     rows=(
         ("Entrada", ("lanc_manual", "extrato", "fatura_cc")),
         ("Classificação", ("conta", "categoria")),
         ("Natureza do fluxo", ("fluxo_caixa", "previstos", "fluxo_futuro")),
-        ("Visualização", ("abas", "graficos", "ipca_pessoal")),
+        ("Visualização", ("abas", "graficos", "ipca_pessoal", "ipca_pessoal_v2")),
     ),
     default="lanc_manual",
     nodes={
@@ -1121,6 +1121,20 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             ),
             "Mostrar quanto a inflação pesa no seu bolso, e não na família média, "
             "dizendo de onde veio cada número.",
+        ),
+        "ipca_pessoal_v2": _node(
+            "ipca_pessoal_v2", "IPCA Pessoal v2", "Visualização",
+            "Versão em teste (β) aberta para todos: você monta a cesta com subitens "
+            "oficiais do IBGE e o peso de cada um, e a aba calcula a inflação dela "
+            "pelo método Laspeyres com as variações oficiais de cada subitem.",
+            (
+                "Cesta de subitens do IBGE (SIDRA 7060) com pesos que você define",
+                "Resultado em três degraus: cesta, grupo e IPCA geral",
+                "Catálogo do IBGE lido de arquivo publicado (ipca_catalogo)",
+                "Cesta salva por usuário, com cópia local criptografada",
+            ),
+            "Medir a inflação da sua cesta com a precisão dos subitens do IBGE, "
+            "sem inventar preço onde o IBGE não publica.",
         ),
     },
     notes=(

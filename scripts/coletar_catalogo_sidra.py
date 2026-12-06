@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core.ipca_pessoal_v2.catalogo import parse_sidra, serializar_catalogo
 
-URL_BASE = "https://apisidra.ibge.gov.br/values/t/7060/n1/1/v/63,66/p/all/c315/all"
+URL_BASE = "https://apisidra.ibge.gov.br/values/t/7060/n1/1/v/63,66"
 
 
 def _obter_padrao(url: str, timeout: float) -> List[dict]:

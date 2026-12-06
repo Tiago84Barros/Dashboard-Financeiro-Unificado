@@ -1,7 +1,7 @@
 """Aba "🧺  IPCA Pessoal v2" do Controle Financeiro: seleção hierárquica, formulário de pesos e exibição três degraus.
 
 O núcleo v2 mora em core/ipca_pessoal_v2/; a view apenas orquestra formulário, leitura do catálogo/snapshot e apresentação.
-Feature flag: `st.session_state.get('ipca_pessoal_v2_enabled', False)` (default False).
+Aberta para todos desde 06/12/2026 (sem feature flag); lê o catálogo publicado em data/public.
 """
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ import streamlit as st
 from core.database import get_engine
 from core.ipca_pessoal_v2 import (
     PREREGISTRO_IDENTIDADE,
-    carregar_fixture_real,
 )
 from core.ipca_pessoal_v2.catalogo import CatalogoIpca, desserializar_catalogo
 from core.ipca_pessoal_v2.motor import ResultadoLaspeyres, calcular_laspeyres
@@ -27,7 +26,6 @@ from core.ipca_pessoal_v2.snapshot import (
 )
 from design.componentes import card_metrica
 
-_FEATURE_FLAG = "ipca_pessoal_v2_enabled"
 _COR_PESSOAL = "#FC5C7D"
 _COR_OFICIAL = "#4A9EFF"
 _COR_RESTRITO = "#F59E0B"
@@ -72,7 +70,7 @@ def _pp_br(x: float | None) -> str:
 def _carregar_catalogo_publicado() -> CatalogoIpca | None:
     """Lê o catálogo publicado em data/public/ipca_catalogo.json.gz."""
     from pathlib import Path
-    caminho = Path(__file__).resolve().parents[2] / "data" / "public" / "ipca_catalogo.json.gz"
+    caminho = Path(__file__).resolve().parents[1] / "data" / "public" / "ipca_catalogo.json.gz"
     if not caminho.exists():
         return None
     try:
@@ -301,11 +299,6 @@ def render_ipca_pessoal_v2() -> None:
     st.markdown("#### 🧺 IPCA Pessoal v2")
     st.caption("A inflação da sua cesta declarada de subitens, medida pelo método Laspeyres puro com variações oficiais do IBGE.")
 
-    # Feature flag
-    if not st.session_state.get(_FEATURE_FLAG, False):
-        st.info("Esta funcionalidade está em fase β. Ative em Configurações > Recursos experimentais para acessar.")
-        return
-
     # Badge β + aviso
     st.warning(_AVISO_BETA)
 
@@ -340,21 +333,12 @@ def render_ipca_pessoal_v2() -> None:
             if snapshot.catalogo_sha256 != catalogo.sha256:
                 st.error("Snapshot refere catálogo diferente. Crie uma nova cesta.")
             else:
-                # Carregar fixture real para série de variações
-                from pathlib import Path
-                fixture_path = Path(__file__).resolve().parents[2] / "data/fixtures/sidra_7060_folhas_real.json.gz"
-                serie_variacoes = {}
-
-                if fixture_path.exists():
-                    try:
-                        fixture = carregar_fixture_real(fixture_path)
-                        serie_variacoes = dict(fixture.variacoes)
-                    except Exception:
-                        st.warning("Falha ao carregar fixture real. Usando dados do catálogo publicado.")
-                        # Fallback: usar variações do catálogo
-                        for (comp, codigo), item in catalogo.itens.items():
-                            if item.variacao_pct is not None:
-                                serie_variacoes[(comp, codigo)] = item.variacao_pct
+                # Variações oficiais do IBGE publicadas no próprio catálogo.
+                serie_variacoes = {
+                    chave: item.variacao_pct
+                    for chave, item in catalogo.itens.items()
+                    if item.variacao_pct is not None
+                }
 
                 # Calcular até a última competência do catálogo
                 fim = max(competencias)

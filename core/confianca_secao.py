@@ -1102,6 +1102,7 @@ def confianca_controle_financeiro(engine=None) -> ConfiancaSecao:
     comps.extend(_componente_saldo_conferido(engine, notas))
     comps.extend(_componente_previstos_em_dia(engine, notas))
     comps.extend(_componente_ipca_grupos(notas))
+    comps.extend(_componente_ipca_catalogo(notas))
     return ConfiancaSecao("Controle Financeiro", tuple(comps),
                           notas=tuple(notas))
 
@@ -1169,6 +1170,32 @@ def _componente_ipca_grupos(notas: list[str]) -> list[Componente]:
                            "arquivo ipca_grupos.json.gz ausente ou ilegivel")]
     dias = _dias_desde(ultimo)
     return [Componente("Série do IPCA por grupo", _frescor_pct(dias, 75, 150), 0.05,
+                       f"ultimo mes publicado {ultimo:%m/%Y}; ha {dias} dias")]
+
+
+def _componente_ipca_catalogo(notas: list[str]) -> list[Componente]:
+    """A aba IPCA Pessoal v2 afirma a inflação da cesta com o catálogo de
+    subitens do IBGE (SIDRA 7060) publicado em ``data/public/ipca_catalogo.json.gz``.
+
+    Arquivo ausente ou ilegível é defeito (``pct=0.0``): a aba não calcula.
+    Mesma régua de frescor da série por grupo: 75 dias fresco, 150 velho.
+    """
+    from pathlib import Path
+
+    from core.ipca_pessoal_v2.catalogo import desserializar_catalogo
+
+    caminho = Path(__file__).resolve().parents[1] / "data" / "public" / "ipca_catalogo.json.gz"
+    try:
+        comps_cat = desserializar_catalogo(caminho.read_bytes()).competencias()
+    except Exception:
+        comps_cat = ()
+    if not comps_cat:
+        notas.append("catalogo do IPCA por subitem ausente: a aba IPCA Pessoal v2 nao calcula")
+        return [Componente("Catálogo do IPCA por subitem", 0.0, 0.05,
+                           "arquivo ipca_catalogo.json.gz ausente ou ilegivel")]
+    ultimo = max(comps_cat)
+    dias = _dias_desde(ultimo)
+    return [Componente("Catálogo do IPCA por subitem", _frescor_pct(dias, 75, 150), 0.05,
                        f"ultimo mes publicado {ultimo:%m/%Y}; ha {dias} dias")]
 
 

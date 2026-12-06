@@ -127,7 +127,7 @@ def coletar_e_congelar_fixture(
         RuntimeError: se download falhar ou dados inválidos
     """
 
-    URL_BASE = "https://apisidra.ibge.gov.br/values/t/7060/n1/1/v/63,66/p/all/c315/all"
+    URL_BASE = "https://apisidra.ibge.gov.br/values/t/7060/n1/1/v/63,66"
 
     todas_linhas = []
     atual = inicio
