@@ -184,7 +184,9 @@ Correção (`data_pipeline/market/fii_pit.py`):
   conta zero, mediana dos 6 meses fechados ÷ 21), ancorada no último pregão
   da fita até o corte. Sem fita, a granularidade sai do espaçamento das
   barras: mediana ≥ 14 dias é barra mensal (÷ 21); senão, mediana dos últimos
-  63 pregões. O método vai em `liquidity_method`.
+  63 pregões depois da última barra mensal (barra com 25 dias ou mais até a
+  anterior e até a seguinte), para a troca de mensal para diária não misturar
+  total do mês com pregão. O método vai em `liquidity_method`.
 
 Conferência: XPML11 em 30/11/2026 dá R$ 19,31 mi/dia no PIT e na produção, a
 mesma conta. Fora do ano de evento o DY não muda (HGLG11, KNRI11, MXRF11 e

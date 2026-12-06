@@ -20,6 +20,7 @@ numpy==2.4.4
 plotly==5.24.1
 sqlalchemy==2.0.49
 psycopg2-binary==2.9.12
+cryptography==48.0.1
 # Corpus RAG (93.498 chunks) mora em Parquet, nao no Postgres: ocupava 162 MB
 # dos 500 MB do Supabase para servir consultas que sao filtro + ordenacao. Em
 # Parquet+zstd sao 25 MB, e o DuckDB roda o MESMO SQL por cima dos arquivos.

@@ -188,6 +188,21 @@ def test_liquidez_pela_fita_e_a_mesma_conta_da_producao():
     assert feat["liquidez_diaria"] == pytest.approx(esperado["value"])
 
 
+def test_fita_que_acaba_antes_do_corte_ancora_a_janela_na_referencia():
+    """A fita vai até junho e a safra é de novembro: a janela de seis meses é
+    a de junho, como na liquidez publicada, sem descartar dez–fev."""
+    dias_fita = pd.bdate_range("2025-01-02", "2026-06-30")
+    fita_d = _fita_diaria("ANCO11", dias_fita, 1000.0)
+    dias_preco = pd.bdate_range("2025-01-02", "2026-11-30")
+    precos = _precos("ANCO11", dias_preco, 10.0, volume=5.0)
+    bundle = pit._monthly_market_features(precos, pd.DataFrame(), fita_diaria=fita_d)["ANCO11"]
+    feat = pit._features_as_of(bundle, pd.Timestamp("2026-11-30"))
+    esperado = liquidez_diaria_b3([(d, 1000.0) for d in dias_fita], referencia=dias_fita.max())
+    assert feat["liquidity_method"] == pit.LIQUIDEZ_FITA_B3
+    assert feat["liquidez_diaria"] == pytest.approx(esperado["value"])
+    assert feat["liquidez_diaria"] > 900.0
+
+
 def test_fundo_parado_na_fita_conta_zero_e_nao_some():
     """O fundo parou de negociar em 2025, o mercado seguiu: a janela ancorada
     no último pregão da fita dá zero, como na liquidez publicada (A-135)."""
@@ -209,6 +224,30 @@ def test_sem_fita_barra_diaria_da_brapi_nao_e_dividida_por_21():
     feat = pit._features_as_of(bundle, pd.Timestamp("2026-11-30"))
     assert feat["liquidity_method"] == "daily_financial_volume_median_63"
     assert feat["liquidez_diaria"] == pytest.approx(1000.0)
+
+
+def test_sem_fita_troca_de_mensal_para_diaria_nao_mistura_as_barras():
+    """42 barras mensais de R$ 21 mil e depois 21 pregões de R$ 1 mil: a
+    liquidez diária é R$ 1 mil, não a mediana das 63 barras (R$ 21 mil)."""
+    meses = _meses("2023-01-31", 42)
+    dias = pd.bdate_range(meses[-1] + pd.Timedelta(days=1), periods=21)
+    precos = pd.concat([_precos("TROC11", meses, 10.0, volume=2100.0),
+                        _precos("TROC11", dias, 10.0, volume=100.0)], ignore_index=True)
+    bundle = pit._monthly_market_features(precos, pd.DataFrame())["TROC11"]
+    feat = pit._features_as_of(bundle, dias[-1])
+    assert feat["liquidity_method"] == "daily_financial_volume_median_63"
+    assert feat["liquidez_diaria"] == pytest.approx(1000.0)
+
+
+def test_buraco_isolado_de_fundo_diario_nao_corta_a_janela():
+    dias = pd.bdate_range("2026-01-02", "2026-11-30")
+    dias = dias[(dias < "2026-05-01") | (dias > "2026-06-05")]   # um mês sem negócio
+    volume = [100.0 if d < pd.Timestamp("2026-05-01") else 300.0 for d in dias]
+    precos = _precos("BURA11", dias, 10.0, volume=volume)
+    bundle = pit._monthly_market_features(precos, pd.DataFrame())["BURA11"]
+    feat = pit._features_as_of(bundle, dias[-1])
+    esperado = pd.Series([10.0 * v for v in volume]).tail(63).median()
+    assert feat["liquidez_diaria"] == pytest.approx(esperado)
 
 
 def test_sem_fita_barra_mensal_da_brapi_segue_dividida_por_21():
