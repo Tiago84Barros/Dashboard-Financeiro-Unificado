@@ -846,7 +846,15 @@ def normalize_dividends(payload: dict) -> list[dict]:
 
 def income_metrics_from_monthly(monthly: dict[str, dict[date, float]], *,
                                 as_of: date) -> list[dict]:
-    """Deriva recorrência e crescimento de renda sem usar preços futuros."""
+    """Deriva recorrência e crescimento de renda sem usar preços futuros.
+
+    ``monthly`` tem de chegar na cota de hoje: num fundo que desdobrou, o
+    provento de antes do evento (R$ 0,80) somado ao de depois (R$ 0,08) derruba
+    a recorrência e faz o crescimento sair negativo sem o fundo ter piorado.
+    Quem monta a série é ``fii_ingest._renda_mensal_na_cota_de_hoje``, com a
+    mesma base de cotas e a mesma conversão do motor PIT
+    (``fii_pit._proventos_na_base_do_corte``).
+    """
     available = datetime.now(timezone.utc)
     observations: list[dict] = []
     for ticker, values_by_month in monthly.items():
