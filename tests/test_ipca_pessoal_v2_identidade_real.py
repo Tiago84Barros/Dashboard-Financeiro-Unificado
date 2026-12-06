@@ -5,8 +5,6 @@ identidade fica pendente e a interface não pode alegá-la como validada.
 """
 from __future__ import annotations
 
-import gzip
-import json
 from pathlib import Path
 
 import pytest
@@ -17,7 +15,6 @@ from core.ipca_pessoal_v2.identidade import (
     carregar_fixture_real,
     validar_identidade_real,
 )
-
 
 FIXTURE = Path(__file__).parents[1] / "data/fixtures/sidra_7060_folhas_real.json.gz"
 

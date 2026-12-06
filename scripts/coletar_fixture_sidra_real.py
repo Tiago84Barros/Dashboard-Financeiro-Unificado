@@ -73,8 +73,8 @@ def main():
     try:
         inicio = date.fromisoformat(args.inicio + "-01")
         fim = date.fromisoformat(args.fim + "-01")
-    except ValueError as exc:
-        print(f"Formato de data inválido: use YYYY-MM", file=sys.stderr)
+    except ValueError:
+        print("Formato de data inválido: use YYYY-MM", file=sys.stderr)
         sys.exit(1)
 
     destino = Path(args.destino)

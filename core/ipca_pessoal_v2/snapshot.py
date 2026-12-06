@@ -10,12 +10,10 @@ import gzip
 import hashlib
 import json
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from typing import Dict, Optional, Union
-
-from core.ipca_pessoal_v2.catalogo import CatalogoIpca
 
 
 @dataclass(frozen=True)

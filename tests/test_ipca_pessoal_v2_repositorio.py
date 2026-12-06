@@ -20,7 +20,6 @@ from core.ipca_pessoal_v2.repositorio import (
 )
 from core.ipca_pessoal_v2.snapshot import SnapshotPessoal
 
-
 USUARIO_A = UUID("11111111-1111-1111-1111-111111111111")
 USUARIO_B = UUID("22222222-2222-2222-2222-222222222222")
 

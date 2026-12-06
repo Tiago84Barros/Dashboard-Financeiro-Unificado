@@ -11,28 +11,28 @@ from __future__ import annotations
 from core.ipca_pessoal_v2.catalogo import (
     CatalogoIpca,
     ItemCatalogo,
+    desserializar_catalogo,
     parse_sidra,
     serializar_catalogo,
-    desserializar_catalogo,
+)
+from core.ipca_pessoal_v2.identidade import (
+    COMPETENCIAS_TESTE,
+    PREREGISTRO_IDENTIDADE,
+    FixtureSIDRAReal,
+    RelatórioIdentidade,
+    carregar_fixture_real,
+    coletar_e_congelar_fixture,
+    validar_identidade_real,
+)
+from core.ipca_pessoal_v2.motor import (
+    PontoLaspeyres,
+    ResultadoLaspeyres,
+    calcular_laspeyres,
 )
 from core.ipca_pessoal_v2.snapshot import (
     SnapshotPessoal,
-    serializar_snapshot,
     desserializar_snapshot,
-)
-from core.ipca_pessoal_v2.motor import (
-    ResultadoLaspeyres,
-    PontoLaspeyres,
-    calcular_laspeyres,
-)
-from core.ipca_pessoal_v2.identidade import (
-    PREREGISTRO_IDENTIDADE,
-    COMPETENCIAS_TESTE,
-    FixtureSIDRAReal,
-    RelatórioIdentidade,
-    coletar_e_congelar_fixture,
-    carregar_fixture_real,
-    validar_identidade_real,
+    serializar_snapshot,
 )
 
 __all__ = [

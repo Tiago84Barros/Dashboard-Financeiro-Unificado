@@ -12,15 +12,15 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
-from dataclasses import dataclass, field
-from datetime import date, datetime
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.ipca_pessoal_v2.catalogo import parse_sidra, serializar_catalogo
 from core.ipca_pessoal_v2.motor import calcular_laspeyres
-from core.ipca_pessoal_v2.snapshot import SnapshotPessoal, serializar_snapshot
 
 
 def _obter_padrao(url: str, timeout: float) -> List[dict]:
@@ -126,7 +126,6 @@ def coletar_e_congelar_fixture(
     Raises:
         RuntimeError: se download falhar ou dados inválidos
     """
-    import requests
 
     URL_BASE = "https://apisidra.ibge.gov.br/values/t/7060/n1/1/v/63,66/p/all/c315/all"
 
@@ -250,7 +249,7 @@ def carregar_fixture_real(caminho: Path) -> FixtureSIDRAReal:
     # Verificar SHA256 do arquivo
     with open(caminho, "rb") as f:
         arquivo_bytes = f.read()
-    sha256 = hashlib.sha256(arquivo_bytes).hexdigest()
+    hashlib.sha256(arquivo_bytes).hexdigest()
 
     json_bytes = gzip.decompress(arquivo_bytes)
     doc = json.loads(json_bytes.decode("utf-8"))
@@ -309,7 +308,7 @@ def validar_identidade_real(fixture: FixtureSIDRAReal) -> RelatórioIdentidade:
     # Reconstruir catálogo a partir da fixture (já validado)
     itens_catalogo: Dict[Tuple[date, str], ItemCatalogo] = {}
     for (comp, codigo), variacao in fixture.variacoes.items():
-        peso = fixture.pesos_oficiais.get((comp, codigo))
+        _ = fixture.pesos_oficiais.get((comp, codigo))
         # Determinar hierarquia básica (simplificada para folhas)
         nivel = "subitem"
         pai = None
@@ -352,8 +351,6 @@ def validar_identidade_real(fixture: FixtureSIDRAReal) -> RelatórioIdentidade:
         if peso_raw is not None:
             pesos_base[cod] = Decimal(str(peso_raw)) / Decimal(str(soma_pesos))
 
-    from decimal import Decimal
-    from fractions import Fraction
     pesos_fractions = {cod: Fraction(str(p)) for cod, p in pesos_base.items()}
 
     snapshot = criar_snapshot(

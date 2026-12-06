@@ -1,4 +1,3 @@
-import hashlib
 from dataclasses import FrozenInstanceError
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction

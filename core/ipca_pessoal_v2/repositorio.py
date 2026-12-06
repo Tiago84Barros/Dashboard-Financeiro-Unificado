@@ -9,22 +9,23 @@ arquivo em claro.
 from __future__ import annotations
 
 import gzip
-import hashlib
 import json
 import os
 import threading
 from dataclasses import dataclass
-from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Callable, Mapping, Protocol, Sequence
+from typing import Any, Mapping, Protocol
 from uuid import UUID
 
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from core.ipca_pessoal_v2.snapshot import SnapshotPessoal, desserializar_snapshot, serializar_snapshot
-
+from core.ipca_pessoal_v2.snapshot import (
+    SnapshotPessoal,
+    desserializar_snapshot,
+    serializar_snapshot,
+)
 
 ENV_CHAVE_FERNET = "IPCA_PESSOAL_V2_FERNET_KEY"
 PASTA_LOCAL_PADRAO = Path("data/local/ipca_pessoal_v2_snapshots")

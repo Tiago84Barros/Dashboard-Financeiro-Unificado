@@ -330,9 +330,6 @@ def serializar_catalogo(catalogo: CatalogoIpca) -> bytes:
     # gzip determinístico (mtime=0)
     gzipped = gzip.compress(json_bytes, mtime=0)
 
-    # SHA256 do JSON bruto (sem gzip) para identificação de conteúdo
-    sha = hashlib.sha256(json_bytes).hexdigest()
-
     return gzipped
 
 
