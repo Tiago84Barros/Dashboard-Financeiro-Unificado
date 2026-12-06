@@ -180,6 +180,22 @@ def test_corte_e_o_fim_do_mes_corrente():
         _pit(precos, proventos, fita))
 
 
+def test_fita_de_outros_fundos_nao_muda_a_base():
+    """``_escala_bruta_mensal`` filtra a fita e o VPA pelos tickers pedidos antes
+    de agrupar (a chamada por ticker agrupava a fita inteira: ~9 min nos 422
+    FIIs). O filtro não pode mudar a base: fita e VPA de outros fundos, e o
+    ticker em minúsculas na fita, dão a mesma S."""
+    precos, _, fita = _caso_retroajustado()
+    vpa = pd.DataFrame({"ticker": "SPLT11", "date": MESES, "vpa": 9.0})
+    sozinha = pit.bases_de_cotas_mensais(precos, fita=fita, vpa=vpa)["SPLT11"]
+    outros = pd.DataFrame({"ticker": "OUTR11", "date": MESES, "close": 50.0})
+    junta = pit.bases_de_cotas_mensais(
+        precos, fita=pd.concat([outros, fita.assign(ticker="splt11")]),
+        vpa=pd.concat([vpa.assign(ticker="OUTR11", vpa=1.0), vpa]))["SPLT11"]
+    pd.testing.assert_series_equal(junta, sozinha)
+    assert sozinha.iloc[0] == pytest.approx(10 * sozinha.iloc[-1])
+
+
 # --- uma conta só ----------------------------------------------------------------
 
 def _chamadas(fonte: pathlib.Path, nome: str) -> set[str]:

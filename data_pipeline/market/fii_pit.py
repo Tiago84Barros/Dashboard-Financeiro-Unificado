@@ -281,10 +281,17 @@ def _escala_bruta_mensal(
     out["escala_preco"] = "nao_conferida"
     if fita is None or out.empty:
         return out
+    # So os tickers pedidos: chamada por ticker (``_serie_mensal_do_ticker``)
+    # agrupava a fita INTEIRA a cada fundo -- ~1,3 s por FII, ~9 min nos 422
+    # da renda publicada. Filtrar antes do groupby nao muda nenhuma serie.
+    pedidos = set(out["ticker"].astype(str).str.upper())
+    fita = fita[fita["ticker"].astype(str).str.upper().isin(pedidos)]
     fita = fita.assign(date=pd.to_datetime(fita["date"]),
                        ticker=fita["ticker"].astype(str).str.upper())
     fita_por = {str(t): g.set_index("date")["close"].astype(float).sort_index()
                 for t, g in fita.groupby("ticker")}
+    if vpa is not None and not vpa.empty:
+        vpa = vpa[vpa["ticker"].astype(str).str.upper().isin(pedidos)]
     vpa_por = ({str(t): g.set_index("date")["vpa"].astype(float).sort_index()
                 for t, g in vpa.assign(date=pd.to_datetime(vpa["date"])).groupby("ticker")}
                if vpa is not None and not vpa.empty else {})
