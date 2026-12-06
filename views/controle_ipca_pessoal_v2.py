@@ -59,13 +59,13 @@ _EXPLICACAO_3_DEGRAUS = """
 def _pct_br(x: float | None, casas: int = 2) -> str:
     if x is None:
         return "—"
-    return f"{x * 100:.{casas}f}".replace(".", ",") + "%"
+    return f"{float(x) * 100:.{casas}f}".replace(".", ",") + "%"
 
 
 def _pp_br(x: float | None) -> str:
     if x is None:
         return "—"
-    return f"{x * 100:+.2f}".replace(".", ",") + " p.p."
+    return f"{float(x) * 100:+.2f}".replace(".", ",") + " p.p."
 
 
 def _carregar_catalogo_publicado() -> CatalogoIpca | None:
@@ -227,15 +227,21 @@ def _render_resultados(
         st.warning("Nenhum ponto calculado.")
         return
 
-    # Top metrics
+    # Top metrics: pessoal e oficial sobre os MESMOS meses da janela calculada
     ultimo = resultado.pontos[-1]
+    oficial = _acumulado_oficial(catalogo, [p.competencia for p in resultado.pontos])
+    diferenca = (
+        ultimo.acumulado - oficial
+        if ultimo.acumulado is not None and oficial is not None
+        else None
+    )
     col1, col2, col3 = st.columns(3)
     with col1:
-        card_metrica("IPCA Pessoal (12m)", _pct_br(ultimo.acumulado))
+        card_metrica("IPCA Pessoal (acumulado)", _pct_br(ultimo.acumulado))
     with col2:
-        card_metrica("IPCA Oficial (12m)", _pct_br(ultimo.acumulado))  # TODO: oficial real
+        card_metrica("IPCA Oficial (acumulado)", _pct_br(oficial))
     with col3:
-        card_metrica("Diferença", _pp_br(0.0))  # TODO: diferença real
+        card_metrica("Diferença", _pp_br(diferenca))
 
     st.caption(f"Janela: {resultado.base:%m/%Y} a {resultado.valid_to or resultado.pontos[-1].competencia:%m/%Y}.")
 
@@ -292,6 +298,35 @@ def _render_resultados(
         st.json(PREREGISTRO_IDENTIDADE)
 
 
+def _acumulado_oficial(catalogo: CatalogoIpca, competencias: list[date]):
+    """IPCA oficial acumulado nos mesmos meses da cesta; None se faltar algum mês."""
+    from fractions import Fraction
+
+    nivel = Fraction(1)
+    for comp in competencias:
+        geral = next(
+            (it for (c, _cod), it in catalogo.itens.items()
+             if c == comp and it.nivel == "indice_geral"),
+            None,
+        )
+        if geral is None or geral.variacao_pct is None:
+            return None
+        nivel *= 1 + Fraction(geral.variacao_pct) / 100
+    return nivel - 1 if competencias else None
+
+
+def _cesta_salva(user_id) -> object | None:
+    """Última cesta guardada do usuário (a sessão nova não perde a cesta criada antes)."""
+    repo = _obter_repositorio()
+    if repo is None:
+        return None
+    try:
+        cestas = repo.listar(user_id)
+    except Exception:
+        return None
+    return cestas[-1] if cestas else None
+
+
 def _somar_meses(d: date, n: int) -> date:
     total = d.year * 12 + (d.month - 1) + n
     return date(total // 12, total % 12 + 1, 1)
@@ -331,6 +366,13 @@ def render_ipca_pessoal_v2() -> None:
 
     # Verificar se há snapshot no session_state
     snapshot = st.session_state.get("ipca_v2_ultimo_snapshot")
+    if snapshot is None:
+        try:
+            salva = _cesta_salva(require_user())
+        except PermissionError:
+            salva = None
+        if salva is not None:
+            st.session_state["ipca_v2_ultimo_snapshot"] = snapshot = salva
 
     # Abas: Formulário | Resultados
     tab_form, tab_result = st.tabs(["📝 Criar/Atualizar cesta", "📊 Resultados"])

@@ -86,3 +86,23 @@ def test_catalogo_publicado_tem_subitens_folha_com_pesos_de_100_por_cento():
         assert len(folhas) > 300
         assert Decimal("99.5") <= sum(f.peso_pct for f in folhas) <= Decimal("100.5")
         assert all(f.pai for f in folhas)
+
+
+def test_oficial_acumulado_usa_o_indice_geral_dos_mesmos_meses():
+    from datetime import date
+    from decimal import Decimal
+    from fractions import Fraction
+
+    from core.ipca_pessoal_v2.catalogo import CatalogoIpca, ItemCatalogo
+    from views.controle_ipca_pessoal_v2 import _acumulado_oficial
+
+    def geral(mes, v):
+        return ((mes, "7169"), ItemCatalogo(
+            codigo="7169", nome="Indice geral", pai=None, nivel="indice_geral",
+            peso_pct=Decimal("100"), variacao_pct=v, competencia=mes))
+
+    m1, m2 = date(2026, 1, 1), date(2026, 2, 1)
+    cat = CatalogoIpca(itens=dict([geral(m1, Decimal("1")), geral(m2, Decimal("2"))]))
+    assert _acumulado_oficial(cat, [m1, m2]) == Fraction(101, 100) * Fraction(102, 100) - 1
+    assert _acumulado_oficial(cat, [m1, date(2026, 3, 1)]) is None
+    assert _acumulado_oficial(cat, []) is None
