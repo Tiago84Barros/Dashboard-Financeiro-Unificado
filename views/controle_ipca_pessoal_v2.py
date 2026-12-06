@@ -5,27 +5,27 @@ Feature flag: `st.session_state.get('ipca_pessoal_v2_enabled', False)` (default 
 """
 from __future__ import annotations
 
-import streamlit as st
-import pandas as pd
-import plotly.graph_objects as go
+from datetime import date
 
+import plotly.graph_objects as go
+import streamlit as st
+
+from core.database import get_engine
 from core.ipca_pessoal_v2 import (
     PREREGISTRO_IDENTIDADE,
     carregar_fixture_real,
 )
-from core.ipca_pessoal_v2.catalogo import desserializar_catalogo, CatalogoIpca
+from core.ipca_pessoal_v2.catalogo import CatalogoIpca, desserializar_catalogo
+from core.ipca_pessoal_v2.motor import ResultadoLaspeyres, calcular_laspeyres
+from core.ipca_pessoal_v2.repositorio import (
+    ArmazemLocalCriptografado,
+    RepositorioSnapshotsIpca,
+    RepositorioSnapshotsSqlAlchemy,
+)
 from core.ipca_pessoal_v2.snapshot import (
     criar_snapshot,
 )
-from core.ipca_pessoal_v2.motor import calcular_laspeyres, ResultadoLaspeyres
-from core.ipca_pessoal_v2.repositorio import (
-    RepositorioSnapshotsIpca,
-    RepositorioSnapshotsSqlAlchemy,
-    ArmazemLocalCriptografado,
-)
-from core.database import get_engine
 from design.componentes import card_metrica
-from datetime import date
 
 _FEATURE_FLAG = "ipca_pessoal_v2_enabled"
 _COR_PESSOAL = "#FC5C7D"
