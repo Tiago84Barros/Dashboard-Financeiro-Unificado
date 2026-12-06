@@ -24,6 +24,7 @@ from core.ipca_pessoal_v2.repositorio import (
 from core.ipca_pessoal_v2.snapshot import (
     criar_snapshot,
 )
+from core.user_context import require_user
 from design.componentes import card_metrica
 
 _COR_PESSOAL = "#FC5C7D"
@@ -193,14 +194,16 @@ def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> 
             return
 
         # Salvar no repositório
-        if "user_id" not in st.session_state:
+        try:
+            user_id = require_user()
+        except PermissionError:
             st.error("Usuário não autenticado.")
             return
 
         repo = _obter_repositorio()
         if repo:
             try:
-                resultado = repo.salvar(st.session_state["user_id"], snapshot)
+                resultado = repo.salvar(user_id, snapshot)
                 if resultado.criado:
                     st.success(f"Cesta criada ({resultado.destino}). Hash: {resultado.snapshot_hash[:16]}...")
                 else:
@@ -340,7 +343,13 @@ def render_ipca_pessoal_v2() -> None:
             st.info("Nenhuma cesta criada ainda. Use a aba 'Criar/Atualizar cesta'.")
         else:
             # Validar snapshot vs catálogo
-            if snapshot.catalogo_sha256 != catalogo.sha256:
+            catalogo_calculo = catalogo
+            if snapshot.catalogo_sha256 != catalogo.sha256 and (
+                catalogo.sha256_ate(snapshot.base) == snapshot.catalogo_sha256
+            ):
+                # O IBGE publicou meses novos: o passado até a base é idêntico ao da cesta.
+                catalogo_calculo = catalogo.com_sha(snapshot.catalogo_sha256)
+            if snapshot.catalogo_sha256 != catalogo_calculo.sha256:
                 st.error("Snapshot refere catálogo diferente. Crie uma nova cesta.")
             else:
                 # Variações oficiais do IBGE publicadas no próprio catálogo.
@@ -361,7 +370,7 @@ def render_ipca_pessoal_v2() -> None:
                     return
                 try:
                     resultado = calcular_laspeyres(
-                        catalogo=catalogo,
+                        catalogo=catalogo_calculo,
                         snapshot=snapshot,
                         serie_variacoes=serie_variacoes,
                         fim=fim,
