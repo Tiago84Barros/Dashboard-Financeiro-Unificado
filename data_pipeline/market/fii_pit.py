@@ -429,7 +429,31 @@ def _liquidez_as_of(
         # Barra mensal: o volume e o total do mes, nao ADTV. Seis barras / 21
         # pregoes preservam a unidade.
         return _num(value_history.tail(6).median() / 21.0), "monthly_financial_volume_div_21"
-    return _num(value_history.tail(63).median()), "daily_financial_volume_median_63"
+    return _num(_trecho_diario(value_history).tail(63).median()), "daily_financial_volume_median_63"
+
+
+#: Espacamento (dias) a partir do qual uma barra e total do mes, como em
+#: ``normalize._vela_agregada``.
+BARRA_MENSAL_DIAS = 25
+
+
+def _trecho_diario(value_history: pd.Series) -> pd.Series:
+    """Barras depois da ultima barra mensal da serie.
+
+    Na troca da brapi de barra mensal para diaria, as 63 barras mais novas
+    ainda podem misturar totais do mes com pregoes: 42 meses de R$ 21 mil e
+    21 pregoes de R$ 1 mil davam R$ 21 mil/dia (achado do Codex no #828).
+    Barra mensal e a que tem 25 dias ou mais ate a anterior E ate a seguinte;
+    um buraco isolado de um fundo diario pouco negociado nao conta."""
+    gaps = value_history.index.to_series().diff().dt.days.to_numpy()
+    n = len(gaps)
+    ultima_mensal = -1
+    for i in range(1, n - 1):
+        if gaps[i] >= BARRA_MENSAL_DIAS and gaps[i + 1] >= BARRA_MENSAL_DIAS:
+            ultima_mensal = i
+    if ultima_mensal >= 0 and n - 1 - ultima_mensal >= 3:
+        return value_history.iloc[ultima_mensal + 1:]
+    return value_history
 
 
 #: Variacao da base de cotas que conta como desdobramento/grupamento. Fora
