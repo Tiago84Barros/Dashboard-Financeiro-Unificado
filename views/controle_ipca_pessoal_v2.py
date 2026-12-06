@@ -18,9 +18,6 @@ from core.ipca_pessoal_v2 import (
 )
 from core.ipca_pessoal_v2.catalogo import desserializar_catalogo, CatalogoIpca
 from core.ipca_pessoal_v2.snapshot import (
-    SnapshotPessoal,
-    serializar_snapshot,
-    desserializar_snapshot,
     criar_snapshot,
 )
 from core.ipca_pessoal_v2.motor import calcular_laspeyres, ResultadoLaspeyres
@@ -28,10 +25,9 @@ from core.ipca_pessoal_v2.repositorio import (
     RepositorioSnapshotsIpca,
     RepositorioSnapshotsSqlAlchemy,
     ArmazemLocalCriptografado,
-    ResultadoPersistencia,
 )
 from core.database import get_engine
-from design.componentes import card_metrica, estado_vazio
+from design.componentes import card_metrica
 from datetime import date
 
 _FEATURE_FLAG = "ipca_pessoal_v2_enabled"
