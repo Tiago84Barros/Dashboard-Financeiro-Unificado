@@ -188,6 +188,21 @@ def test_liquidez_pela_fita_e_a_mesma_conta_da_producao():
     assert feat["liquidez_diaria"] == pytest.approx(esperado["value"])
 
 
+def test_fita_que_acaba_antes_do_corte_ancora_a_janela_na_referencia():
+    """A fita vai até junho e a safra é de novembro: a janela de seis meses é
+    a de junho, como na liquidez publicada, sem descartar dez–fev."""
+    dias_fita = pd.bdate_range("2025-01-02", "2026-06-30")
+    fita_d = _fita_diaria("ANCO11", dias_fita, 1000.0)
+    dias_preco = pd.bdate_range("2025-01-02", "2026-11-30")
+    precos = _precos("ANCO11", dias_preco, 10.0, volume=5.0)
+    bundle = pit._monthly_market_features(precos, pd.DataFrame(), fita_diaria=fita_d)["ANCO11"]
+    feat = pit._features_as_of(bundle, pd.Timestamp("2026-11-30"))
+    esperado = liquidez_diaria_b3([(d, 1000.0) for d in dias_fita], referencia=dias_fita.max())
+    assert feat["liquidity_method"] == pit.LIQUIDEZ_FITA_B3
+    assert feat["liquidez_diaria"] == pytest.approx(esperado["value"])
+    assert feat["liquidez_diaria"] > 900.0
+
+
 def test_fundo_parado_na_fita_conta_zero_e_nao_some():
     """O fundo parou de negociar em 2025, o mercado seguiu: a janela ancorada
     no último pregão da fita dá zero, como na liquidez publicada (A-135)."""

@@ -408,8 +408,13 @@ def _liquidez_as_of(
         if not ate.empty:
             referencia = pregoes[pregoes <= cutoff].max()
             # So a janela entra; a primeira linha da fita vai junto, com zero,
-            # para a funcao saber desde quando o fundo esta listado.
-            janela = ate.loc[ate.index > cutoff - pd.DateOffset(months=8)]
+            # para a funcao saber desde quando o fundo esta listado. A janela
+            # de ``liquidez_diaria_b3`` e ancorada na referencia, nao no corte:
+            # com a fita acabando meses antes do corte, cortar pelo corte
+            # jogava fora negocios que a funcao ainda conta (achado do Codex
+            # no #828).
+            base = referencia if pd.notna(referencia) else cutoff
+            janela = ate.loc[ate.index > base - pd.DateOffset(months=8)]
             historico = [(ate.index[0], 0.0)] + list(zip(janela.index, janela.to_numpy()))
             out = liquidez_diaria_b3(historico, referencia=referencia)
             return _num(out.get("value")), LIQUIDEZ_FITA_B3
