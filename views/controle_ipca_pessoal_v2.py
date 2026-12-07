@@ -254,7 +254,7 @@ def _render_resultados(
     # Pessoal
     fig.add_trace(go.Scatter(
         x=meses,
-        y=[(p.acumulado or 0) * 100 for p in resultado.pontos],
+        y=[float(p.acumulado) * 100 if p.acumulado is not None else None for p in resultado.pontos],
         name="Sua cesta",
         mode="lines+markers",
         line=dict(color=_COR_PESSOAL, width=3),

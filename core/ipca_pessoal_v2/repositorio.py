@@ -20,6 +20,7 @@ from uuid import UUID
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from core.ipca_pessoal_v2.snapshot import (
     SnapshotPessoal,
@@ -224,7 +225,7 @@ class RepositorioSnapshotsIpca:
         try:
             criado = self._remoto.salvar(user, snapshot)
             return ResultadoPersistencia("remoto", criado, snapshot.sha256)
-        except (ConnectionError, TimeoutError, OSError):
+        except (ConnectionError, TimeoutError, OSError, SQLAlchemyError):
             if self._local is None:
                 raise
             criado = self._local.salvar(user, snapshot)

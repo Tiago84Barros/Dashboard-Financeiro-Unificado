@@ -186,3 +186,25 @@ def test_listar_funciona_so_com_remoto():
 
     repo = RepositorioSnapshotsIpca(Remoto(), None)
     assert repo.listar("00000000-0000-0000-0000-000000000001") == (cesta,)
+
+
+def test_erro_do_banco_cai_para_o_cofre_local():
+    """Violação de chave/integridade no remoto não pode perder a cesta."""
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import IntegrityError
+
+    from core.ipca_pessoal_v2.repositorio import RepositorioSnapshotsIpca
+
+    class Remoto:
+        def salvar(self, user, snapshot):
+            raise IntegrityError("insert", {}, Exception("fk"))
+
+    class Local:
+        def salvar(self, user, snapshot):
+            return True
+
+    cesta = SimpleNamespace(sha256="abc")
+    res = RepositorioSnapshotsIpca(Remoto(), Local()).salvar(
+        "00000000-0000-0000-0000-000000000001", cesta)
+    assert res.destino == "local" and res.criado
