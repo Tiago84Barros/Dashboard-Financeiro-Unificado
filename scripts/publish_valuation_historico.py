@@ -507,7 +507,42 @@ def coletar_fotos_de_valor(conn) -> tuple[list[dict], dict]:
                  ON completo.ticker = mais_novo.ticker
           LEFT JOIN market.brapi_raw_payloads c ON c.id = completo.id
     """))]
-    return linhas_de_valor_de_mercado(fotos)
+    linhas, por_titulo = linhas_de_valor_de_mercado(fotos)
+    return linhas, k_das_units_pelo_lpa_anual(conn, linhas, por_titulo)
+
+
+def k_das_units_pelo_lpa_anual(conn, linhas, por_titulo) -> dict:
+    """``por_titulo`` com o k da unit refeito pelo LPA anual (por ação), o que
+    a conta do ano usa: ``acoes.k_do_lpa_anual``, a mesma do reprocess. Só as
+    units com k = 1 (a brapi dá as ações em units) vão ao banco."""
+    from sqlalchemy import text
+
+    from data_pipeline.market import acoes as ac
+    suspeitas = [tk for tk, k in por_titulo.items()
+                 if k == 1 and ac.exige_k(None, tk)]
+    if not suspeitas:
+        return por_titulo
+    titulos = {str(lin["ticker"]).upper(): lin.get("titulos") for lin in linhas}
+    pares: dict[str, list] = {tk: [] for tk in suspeitas}
+    for tk, ano, lucro, lpa in conn.execute(text("""
+            SELECT DISTINCT ON (ticker, year) ticker, year, net_income, eps
+              FROM market.income_statements
+             WHERE period = 'annual' AND ticker = ANY(:tks)
+             ORDER BY ticker, year, updated_at DESC
+            """), {"tks": suspeitas}).fetchall():
+        pares[str(tk).upper()].append((int(ano), lucro, lpa))
+    return k_das_units_pelos_pares(por_titulo, titulos, pares)
+
+
+def k_das_units_pelos_pares(por_titulo, titulos, pares) -> dict:
+    """Puro: ``por_titulo`` com ``k_do_lpa_anual`` aplicado a cada ticker de
+    ``pares`` ({ticker: [(ano, lucro, lpa)]})."""
+    from data_pipeline.market import acoes as ac
+    saida = dict(por_titulo)
+    for tk, p in pares.items():
+        saida[tk] = ac.k_do_lpa_anual(unit=True, por_titulo=por_titulo.get(tk),
+                                      acoes_atuais=titulos.get(tk), pares=p)
+    return saida
 
 
 def coletar_alavancagem(conn, hoje) -> tuple[dict, dict]:
