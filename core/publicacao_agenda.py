@@ -405,6 +405,18 @@ ALVOS: tuple[Alvo, ...] = (
         artefatos=("data/public/ipca_grupos.json.gz",),
     ),
     Alvo(
+        # Catálogo do IPCA por subitem (SIDRA 7060, variáveis 63 e 66) que a aba
+        # IPCA Pessoal v2 lê. Arquivo canônico, sem data de geração: sem mês
+        # novo do IBGE ele não muda. Semanal basta (o IBGE publica ~dia 10).
+        chave="ipca_catalogo",
+        titulo="Catálogo do IPCA por subitem (SIDRA 7060)",
+        passos=(("scripts/publicar_ipca_catalogo.py",),),
+        cadencia_dias=7,
+        modulo="macro",
+        precisa_armazem=False,
+        artefatos=("data/public/ipca_catalogo.json.gz",),
+    ),
+    Alvo(
         # Curva do Tesouro Direto (`public.tesouro_market_rates`), a mesma que o
         # `data_pipeline.yml` baixa no GitHub. O servidor do Tesouro
         # Transparente derruba as conexões dos runners do GitHub

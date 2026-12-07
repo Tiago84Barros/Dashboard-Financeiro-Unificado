@@ -290,6 +290,7 @@ CARIMBO = {
     "cdi_diario": ("arquivo", "data/public/cdi_diario.json.gz"),
     "macro_brasil": ("arquivo", "data/public/macro_brasil.json.gz"),
     "ipca_grupos": ("arquivo", "data/public/ipca_grupos.json.gz"),
+    "ipca_catalogo": ("arquivo", "data/public/ipca_catalogo.json.gz"),
     "valuation_historico": ("arquivo", "data/public/valuation_historico.json.gz"),
     "cenarios_analogos": ("arquivo", "data/public/cenarios_analogos.json.gz"),
     "informacoes_recentes": ("arquivo", "data/public/informacoes_recentes.json.gz"),
@@ -323,6 +324,8 @@ def _carimbo_do_arquivo(relativo: str):
     # formato próprio dos insumos macro.
     if isinstance(dados, dict) and isinstance(dados.get("gerado_em"), str):
         return datetime.fromisoformat(dados["gerado_em"])
+    if isinstance(dados, dict) and dados.get("fonte") == "sidra_7060":
+        return None  # catálogo canônico: sem data de geração; a 1ª rodada publica
     if isinstance(dados, dict) and "gerado_em" in dados:
         return None  # arquivo à espera da primeira publicação (CDI, Carteira 20)
     from core.macro_data.insumos_publicados import desserializar
