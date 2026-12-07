@@ -644,8 +644,8 @@ def test_alvo_com_artefato_fica_pendente_ate_o_envio(monkeypatch):
     monkeypatch.setattr(av, "levar_artefatos_ao_repositorio", _levar)
 
     assert av.main(["--sem-vigia"]) == 1
-    assert no_envio == {"cdi_diario": "artefato_pendente",
-                        "brapi_raw_poda": "ok", "b3_brapi": "ok"}
+    # Só quem declara artefato vai ao git, e um alvo por chamada.
+    assert no_envio == {"cdi_diario": "artefato_pendente"}
     assert _ultimo_status(feito["gravados"], "cdi_diario") == "artefato_pendente"
     [(titulo, msg)] = feito["avisos"]
     assert titulo == "Dashboard: atualização com falha"
@@ -670,6 +670,74 @@ def test_envio_confirmado_grava_ok_na_hora(monkeypatch):
     assert av.main(["--sem-vigia"]) == 0
     assert all(_ultimo_status(feito["gravados"], c) == "ok" for c in _DEVIDOS_DA_GUARDA)
     assert "ultima_publicacao" in feito["gravados"][-1]["cdi_diario"]
+
+
+def test_artefato_vai_ao_git_antes_do_alvo_seguinte(monkeypatch):
+    """Até 07/12/2026 o commit era um só, depois de todos os alvos: em 06/12 o
+    `b3_brapi` estourou as 4 h da tarefa e levou junto 18 artefatos prontos."""
+    from core.publicacao_git import ResultadoAtualizacao
+
+    _rotina_vigiada(monkeypatch, ResultadoAtualizacao(contem_origin=True))
+    ordem = []
+    monkeypatch.setattr(av, "executar",
+                        lambda alvo, _amb: ordem.append(("roda", alvo.chave))
+                        or (True, ""))
+
+    def _levar(alvos, ao_enviar=None):
+        ordem.extend(("git", a.chave) for a in alvos)
+        for alvo in alvos:
+            ao_enviar(alvo)
+        return []
+
+    monkeypatch.setattr(av, "levar_artefatos_ao_repositorio", _levar)
+
+    assert av.main(["--sem-vigia"]) == 0
+    assert ordem == [("roda", "cdi_diario"), ("git", "cdi_diario"),
+                     ("roda", "brapi_raw_poda"), ("roda", "b3_brapi")]
+
+
+def test_rotina_morta_no_meio_mantem_o_artefato_ja_enviado(monkeypatch):
+    """O processo morto (limite da tarefa, desligamento) não volta para commitar:
+    o que já foi enviado tem de estar no estado como publicado."""
+    from core.publicacao_git import ResultadoAtualizacao
+
+    feito = _rotina_vigiada(monkeypatch, ResultadoAtualizacao(contem_origin=True))
+    enviados = []
+
+    def _executar(alvo, _amb):
+        if alvo.chave == "b3_brapi":
+            raise KeyboardInterrupt("tarefa agendada matou a rotina")
+        return True, ""
+
+    def _levar(alvos, ao_enviar=None):
+        for alvo in alvos:
+            enviados.append(alvo.chave)
+            ao_enviar(alvo)
+        return []
+
+    monkeypatch.setattr(av, "executar", _executar)
+    monkeypatch.setattr(av, "levar_artefatos_ao_repositorio", _levar)
+
+    with pytest.raises(KeyboardInterrupt):
+        av.main(["--sem-vigia"])
+    assert enviados == ["cdi_diario"]
+    assert _ultimo_status(feito["gravados"], "cdi_diario") == "ok"
+    assert "b3_brapi" not in feito["gravados"][-1]
+
+
+def test_falha_do_git_num_alvo_nao_para_os_seguintes(monkeypatch):
+    from core.publicacao_git import ResultadoAtualizacao
+
+    feito = _rotina_vigiada(monkeypatch, ResultadoAtualizacao(contem_origin=True))
+    monkeypatch.setattr(av, "levar_artefatos_ao_repositorio",
+                        lambda alvos, **_k: [f"{a.chave}: push recusado"
+                                             for a in alvos])
+
+    assert av.main(["--sem-vigia"]) == 1
+    assert feito["executados"] == list(_DEVIDOS_DA_GUARDA)
+    assert _ultimo_status(feito["gravados"], "cdi_diario") == "artefato_pendente"
+    [(_titulo, msg)] = feito["avisos"]
+    assert "artefato não publicado -- cdi_diario: push recusado" in msg
 
 
 def test_verificacao_sem_resposta_reprova_em_vez_de_derrubar_a_rotina(monkeypatch):
