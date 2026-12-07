@@ -94,6 +94,34 @@ def _competencias_entre(base: date, fim: date) -> List[date]:
     return [_somar_meses(base, k) for k in range(1, meses + 1)]
 
 
+def _pesos_no_inicio_da_vigencia(
+    snapshot: SnapshotPessoal,
+    serie_variacoes: Dict[Tuple[date, str], Optional[Union[int, float, str, Decimal, Fraction]]],
+) -> Dict[str, Fraction]:
+    """Evolui os pesos declarados na base até o mês anterior a valid_from.
+
+    Cesta de quantidades fixas: os preços dos meses entre a base e a vigência
+    mudam o peso de cada item. Mês sem variação publicada para um item mantém o
+    peso dele (sem imputar); mês sem nenhuma variação não altera nada.
+    """
+    pesos = dict(snapshot.pesos)
+    for comp in _competencias_entre(snapshot.base, snapshot.valid_from):
+        if comp >= snapshot.valid_from:
+            break
+        variacoes = {cod: _validar_variacao(serie_variacoes.get((comp, cod))) for cod in pesos}
+        com_var = {cod: v for cod, v in variacoes.items() if v is not None}
+        if not com_var:
+            continue
+        V = sum(pesos[cod] * v for cod, v in com_var.items())
+        novos = {
+            cod: (p * (1 + com_var[cod]) / (1 + V) if cod in com_var else p)
+            for cod, p in pesos.items()
+        }
+        soma = sum(novos.values())
+        pesos = {cod: p / soma for cod, p in novos.items()}
+    return pesos
+
+
 def calcular_laspeyres(
     catalogo: CatalogoIpca,
     snapshot: SnapshotPessoal,
@@ -152,7 +180,8 @@ def calcular_laspeyres(
         )
 
     # Estado inicial: pesos base (mês-base)
-    pesos_atuais: Dict[str, Fraction] = dict(snapshot.pesos)
+    pesos_inicio = _pesos_no_inicio_da_vigencia(snapshot, serie_variacoes)
+    pesos_atuais: Dict[str, Fraction] = dict(pesos_inicio)
     nivel_base = Fraction(1)  # I_b = 1 (depois multiplica por 100 para exibição)
     acumulado_recorrencia = Fraction(0)  # I_t/I_b - 1
     cadeia_quebrada = False
@@ -280,7 +309,7 @@ def calcular_laspeyres(
 
     # I_t_alt = Σ w_{i,0} * C_{i,t}
     I_alt = Fraction(0)
-    for cod, w0 in snapshot.pesos.items():
+    for cod, w0 in pesos_inicio.items():
         I_alt += w0 * fatores_acumulados[cod]
     acumulado_alt = I_alt - 1
 
@@ -326,7 +355,8 @@ def validar_dupla_formulacao(
             if v is not None:
                 fatores[cod] *= (1 + v)
 
-    I_alt = sum(snapshot.pesos[cod] * fatores[cod] for cod in snapshot.pesos)
+    pesos_inicio = _pesos_no_inicio_da_vigencia(snapshot, serie_variacoes)
+    I_alt = sum(pesos_inicio[cod] * fatores[cod] for cod in snapshot.pesos)
     acumulado_alt = I_alt - 1
 
     return resultado.pontos[-1].acumulado_recorrencia == acumulado_alt
