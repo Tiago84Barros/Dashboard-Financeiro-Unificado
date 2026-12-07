@@ -1,10 +1,25 @@
 """Publicador do catálogo do IPCA por subitem (rotina de publicação)."""
 from datetime import date
-from pathlib import Path
+from decimal import Decimal
 
+from core.ipca_pessoal_v2.catalogo import (
+    CatalogoIpca,
+    ItemCatalogo,
+    serializar_catalogo,
+)
 from scripts import publicar_ipca_catalogo as pub
 
-REAL = Path(pub.CAMINHO)
+
+def _blob(*meses):
+    """Catálogo sintético com um índice geral por mês."""
+    itens = {}
+    for m in meses:
+        itens[(m, "7169")] = ItemCatalogo("7169", "Índice geral", None, "indice_geral",
+                                          Decimal("100"), Decimal("0.5"), m)
+    return serializar_catalogo(CatalogoIpca(itens=itens))
+
+
+REAL = _blob(date(2025, 1, 1), date(2025, 2, 1))
 
 
 def _coletor(chamadas, falha_em=()):
@@ -12,7 +27,7 @@ def _coletor(chamadas, falha_em=()):
         chamadas.append((inicio, fim))
         if fim in falha_em:
             raise RuntimeError("mes ainda nao publicado")
-        destino.write_bytes(REAL.read_bytes())
+        destino.write_bytes(REAL)
     return coletar
 
 
@@ -22,7 +37,7 @@ def test_grava_ate_o_mes_passado(tmp_path):
     rc = pub.main(["--saida", str(saida)], coletar=_coletor(chamadas), hoje=date(2026, 12, 7))
     assert rc == 0
     assert chamadas == [(pub.INICIO_PADRAO, date(2026, 11, 1))]
-    assert saida.read_bytes() == REAL.read_bytes()
+    assert saida.read_bytes() == REAL
 
 
 def test_mes_passado_ainda_nao_saiu_tenta_o_retrasado(tmp_path):
@@ -46,13 +61,23 @@ def test_falha_nos_dois_meses_preserva_o_arquivo(tmp_path):
 
 def test_dry_run_nao_grava_e_recomeca_do_primeiro_mes_do_arquivo(tmp_path):
     saida = tmp_path / "c.json.gz"
-    saida.write_bytes(REAL.read_bytes())
+    saida.write_bytes(REAL)
     chamadas = []
     rc = pub.main(["--saida", str(saida), "--dry-run"], coletar=_coletor(chamadas),
                   hoje=date(2026, 12, 7))
     assert rc == 0
     assert chamadas[0][0] == date(2025, 1, 1)
-    assert saida.read_bytes() == REAL.read_bytes()
+    assert saida.read_bytes() == REAL
+
+
+def test_recusa_catalogo_que_perderia_meses_ja_publicados(tmp_path):
+    """Novembro falhou, outubro passou: não pode trocar o arquivo por um menor."""
+    saida = tmp_path / "c.json.gz"
+    completo = _blob(date(2025, 1, 1), date(2025, 2, 1), date(2025, 3, 1))
+    saida.write_bytes(completo)
+    rc = pub.main(["--saida", str(saida)], coletar=_coletor([]), hoje=date(2026, 12, 7))
+    assert rc == 1
+    assert saida.read_bytes() == completo
 
 
 def test_agenda_e_carimbo_conhecem_o_alvo():

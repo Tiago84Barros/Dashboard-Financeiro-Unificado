@@ -46,6 +46,15 @@ def _inicio(destino: Path) -> date:
     return min(comps) if comps else INICIO_PADRAO
 
 
+def _competencias(blob: bytes | None) -> tuple[date, ...]:
+    if not blob:
+        return ()
+    try:
+        return desserializar_catalogo(blob).competencias()
+    except Exception:  # noqa: BLE001 - arquivo ilegível não protege nada
+        return ()
+
+
 def main(argv: list[str] | None = None, *, coletar=coletar_catalogo,
          hoje: date | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -72,6 +81,16 @@ def main(argv: list[str] | None = None, *, coletar=coletar_catalogo,
         novo = temporario.read_bytes()
         comps = desserializar_catalogo(novo).competencias()
         anterior = args.saida.read_bytes() if args.saida.exists() else None
+        perdidos = sorted(set(_competencias(anterior)) - set(comps))
+        if perdidos:
+            # Um mês que falhou e foi trocado pelo retrasado não pode apagar o
+            # que já estava publicado: o SHA muda e as cestas salvas deixam de valer.
+            print(json.dumps({
+                "status": "erro",
+                "erro": "o novo catálogo perderia meses já publicados: "
+                        + ", ".join(f"{m:%Y-%m}" for m in perdidos)},
+                ensure_ascii=False))
+            return 1
         relatorio = {
             "status": "ok",
             "meses": len(comps),
