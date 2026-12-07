@@ -78,6 +78,7 @@ from design.componentes import (
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 from design.tema_canvas import no_claro
 from views.controle_ipca_pessoal import render_ipca_pessoal
+from views.controle_ipca_pessoal_v2 import render_ipca_pessoal_v2
 from views.controle_previstos import render_previstos
 
 # Chat "Analista Financeiro Pessoal" (aba Análises) — importado localmente na
@@ -3902,7 +3903,7 @@ def render() -> None:
     # os limites, editados em Configurações → Geral desde 31/10/2026.
     _SECOES = ["📊  Dashboard", "📈  Análises", "🧾  Tabelas",
                "📅  A pagar e receber", "💳  Cartão de Crédito",
-               "🧮  IPCA Pessoal"]
+               "🧮  IPCA Pessoal", "🧺  IPCA Pessoal v2"]
     secao = abas_secao(_SECOES, key="cf_secao_ativa", default=_SECOES[0])
 
     if secao == _SECOES[1]:
@@ -3917,5 +3918,7 @@ def render() -> None:
         _tab_cartao(d, sel["ano"], sel["mes"])
     elif secao == _SECOES[5]:
         render_ipca_pessoal(sel["ano"], sel["mes"])
+    elif secao == _SECOES[6]:
+        render_ipca_pessoal_v2()
     else:
         _tab_dashboard(d, historico, fluxo_inv, investido_mes)

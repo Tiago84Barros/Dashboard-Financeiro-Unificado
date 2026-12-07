@@ -69,6 +69,21 @@ class CatalogoIpca:
         return [it for (comp, cod), it in self.itens.items()
                 if comp == competencia and cod.startswith(prefix)]
 
+    def sha256_ate(self, base: date) -> str:
+        """SHA256 do catálogo restrito às competências até ``base`` (inclusive).
+
+        Uma cesta criada com ``base`` = último mês do catálogo guarda o SHA daquele
+        catálogo. Quando o IBGE publica meses novos, o SHA do arquivo muda, mas este
+        continua igual se o passado não foi alterado: é o teste de extensão compatível.
+        """
+        return _sha_dos_itens({k: v for k, v in self.itens.items() if k[0] <= base})
+
+    def com_sha(self, sha256: str) -> "CatalogoIpca":
+        """Mesmos itens, atestando o SHA de uma base anterior já verificada."""
+        novo = CatalogoIpca(itens=self.itens)
+        object.__setattr__(novo, "sha256", sha256)
+        return novo
+
     def variacoes(self) -> Dict[Tuple[date, str], Optional[Decimal]]:
         return {(comp, cod): it.variacao_pct for (comp, cod), it in self.itens.items()}
 
@@ -117,6 +132,83 @@ def _inferir_nivel(codigo: str) -> str:
     elif len(partes) >= 4:
         return "subitem"
     return "desconhecido"
+
+
+_COD_NOME_RE = re.compile(r"^(\d+)\.\s*(.*)$")
+# Tamanho do código de consumo (no nome) -> nível: 1 grupo, 2 subgrupo, 4 item, 7 subitem
+_NIVEL_POR_TAMANHO = {1: "grupo", 2: "subgrupo", 4: "item", 7: "subitem"}
+
+
+def _eh_catalogo_real(codigos) -> bool:
+    """Catálogo real do SIDRA: ids soltos (7169, 7170...), sem ponto e fora de 100-105.
+
+    Nele a hierarquia está no código de consumo do NOME ("1101002.Arroz"), não no id.
+    """
+    return not any("." in c or c in {"100", "101", "102", "103", "104", "105"} for c in codigos)
+
+
+def _montar_itens_reais(temp) -> Dict[Tuple[date, str], "ItemCatalogo"]:
+    """Hierarquia pelo código de consumo do nome: 1 grupo, 2 subgrupo, 4 item, 7 subitem.
+
+    Pai = prefixo mais próximo que existe na competência. Nó sem filhos é folha
+    (``nivel="subitem"``), mesmo que seja item ou subgrupo no IBGE.
+    """
+    por_comp: Dict[date, Dict[str, Tuple[str, str, Dict[str, Any]]]] = {}
+    geral: Dict[date, Tuple[str, Dict[str, Any]]] = {}
+    for (comp, codigo), dados in temp.items():
+        m = _COD_NOME_RE.match(dados["nome"])
+        if m and len(m.group(1)) in _NIVEL_POR_TAMANHO:
+            por_comp.setdefault(comp, {})[m.group(1)] = (codigo, m.group(2).strip(), dados)
+        elif not m:
+            geral[comp] = (codigo, dados)
+        else:
+            raise ValueError(f"Código de consumo com tamanho inesperado: '{dados['nome']}'")
+
+    itens: Dict[Tuple[date, str], ItemCatalogo] = {}
+    for comp, nos in por_comp.items():
+        if comp not in geral:
+            raise ValueError(f"Índice geral ausente em {comp:%m/%Y}")
+        cod_geral = geral[comp][0]
+        paes: Dict[str, str] = {}
+        for cc in nos:
+            pai_cc = None
+            for tam in sorted((t for t in _NIVEL_POR_TAMANHO if t < len(cc)), reverse=True):
+                if cc[:tam] in nos:
+                    pai_cc = cc[:tam]
+                    break
+            paes[cc] = nos[pai_cc][0] if pai_cc else cod_geral
+        com_filhos = {nos[cc][0] for cc in nos} & set(paes.values())
+        for cc, (codigo, nome, dados) in nos.items():
+            nivel = "subitem" if codigo not in com_filhos else _NIVEL_POR_TAMANHO[len(cc)]
+            itens[(comp, codigo)] = ItemCatalogo(
+                codigo=codigo, nome=nome, pai=paes[cc], nivel=nivel,
+                peso_pct=dados.get("peso_pct"), variacao_pct=dados.get("variacao_pct"),
+                competencia=comp)
+        cod, dados = geral[comp]
+        itens[(comp, cod)] = ItemCatalogo(
+            codigo=cod, nome=dados["nome"], pai=None, nivel="indice_geral",
+            peso_pct=dados.get("peso_pct"), variacao_pct=dados.get("variacao_pct"),
+            competencia=comp)
+    return itens
+
+
+def _sha_dos_itens(itens: Dict[Tuple[date, str], "ItemCatalogo"]) -> str:
+    """SHA256 do JSON canônico (sem gzip) dos itens: identifica o conteúdo."""
+    linhas = []
+    for (competencia, codigo) in sorted(itens.keys()):
+        item = itens[(competencia, codigo)]
+        linhas.append({
+            "c": competencia.isoformat(),
+            "id": item.codigo,
+            "n": item.nome,
+            "p": item.pai,
+            "l": item.nivel,
+            "wp": str(item.peso_pct) if item.peso_pct is not None else None,
+            "wv": str(item.variacao_pct) if item.variacao_pct is not None else None,
+        })
+    doc = {"v": 1, "fonte": "sidra_7060", "vars": ["63", "66"], "linhas": linhas}
+    json_str = json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(json_str.encode("utf-8")).hexdigest()
 
 
 def parse_sidra(linhas: List[Dict[str, Any]]) -> CatalogoIpca:
@@ -189,6 +281,7 @@ def parse_sidra(linhas: List[Dict[str, Any]]) -> CatalogoIpca:
     if not temp:
         raise ValueError("Nenhum dado válido encontrado na resposta SIDRA")
 
+    real = _eh_catalogo_real(c for _, c in temp)
     # Construir itens com hierarquia - PASSO 1: coletar dados brutos
     brutos: Dict[Tuple[date, str], Dict[str, Any]] = {}
     for (competencia, codigo), dados in temp.items():
@@ -205,6 +298,9 @@ def parse_sidra(linhas: List[Dict[str, Any]]) -> CatalogoIpca:
     # PASSO 2: resolver hierarquia ordenada por nível (independente da ordem de entrada)
     niveis_ordem = ["indice_geral", "grupo", "subgrupo", "item", "subitem"]
     itens: Dict[Tuple[date, str], ItemCatalogo] = {}
+    if real:
+        itens = _montar_itens_reais(temp)
+        niveis_ordem = []
     
     # Processar por nível, do mais alto para o mais baixo
     for nivel in niveis_ordem:
@@ -272,31 +368,7 @@ def parse_sidra(linhas: List[Dict[str, Any]]) -> CatalogoIpca:
                 )
 
     catalogo = CatalogoIpca(itens=itens)
-    # Calcular SHA256 do JSON canônico (sem gzip) para identificação de conteúdo
-    linhas = []
-    for (competencia, codigo) in sorted(catalogo.itens.keys()):
-        item = catalogo.itens[(competencia, codigo)]
-        linhas.append({
-            "c": competencia.isoformat(),
-            "id": item.codigo,
-            "n": item.nome,
-            "p": item.pai,
-            "l": item.nivel,
-            "wp": str(item.peso_pct) if item.peso_pct is not None else None,
-            "wv": str(item.variacao_pct) if item.variacao_pct is not None else None,
-        })
-
-    doc = {
-        "v": 1,
-        "fonte": "sidra_7060",
-        "vars": ["63", "66"],
-        "linhas": linhas,
-    }
-
-    json_str = json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    json_bytes = json_str.encode("utf-8")
-    sha = hashlib.sha256(json_bytes).hexdigest()
-    object.__setattr__(catalogo, "sha256", sha)
+    object.__setattr__(catalogo, "sha256", _sha_dos_itens(itens))
     return catalogo
 
 

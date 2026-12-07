@@ -93,3 +93,38 @@ def test_motor_rejeita_ancestral_como_parte_da_cesta():
 def test_motor_rejeita_fator_publicado_invalido(variacao):
     with pytest.raises(ValueError, match="Variação"):
         calcular_laspeyres(_catalogo(), _snapshot(), {(JANEIRO, "104"): variacao}, JANEIRO)
+
+
+def test_pesos_evoluem_nos_meses_entre_a_base_e_a_vigencia():
+    """Cesta criada tarde: a alta de janeiro pesa em fevereiro (vigência)."""
+    cat = _catalogo()
+    snap = SnapshotPessoal(
+        base=BASE,
+        created_at=datetime(2022, 1, 15, tzinfo=timezone.utc),
+        valid_from=FEVEREIRO,
+        catalogo_sha256=cat.sha256,
+        pesos={"104": 1, "105": 1},
+    )
+    serie = {
+        (JANEIRO, "104"): 100, (JANEIRO, "105"): 0,
+        (FEVEREIRO, "104"): 10, (FEVEREIRO, "105"): 0,
+    }
+    resultado = calcular_laspeyres(cat, snap, serie, FEVEREIRO)
+    assert [p.competencia for p in resultado.pontos] == [FEVEREIRO]
+    assert resultado.pontos[0].mensal == Fraction(1, 15)  # 2/3 do peso x 10%
+    assert resultado.pontos[0].acumulado == Fraction(1, 15)
+
+
+def test_dado_ausente_antes_da_vigencia_nao_vira_resultado_completo():
+    cat = _catalogo()
+    snap = SnapshotPessoal(
+        base=BASE,
+        created_at=datetime(2022, 1, 15, tzinfo=timezone.utc),
+        valid_from=FEVEREIRO,
+        catalogo_sha256=cat.sha256,
+        pesos={"104": 1, "105": 1},
+    )
+    serie = {(FEVEREIRO, "104"): 10, (FEVEREIRO, "105"): 0}  # janeiro sem dado
+    ponto = calcular_laspeyres(cat, snap, serie, FEVEREIRO).pontos[0]
+    assert ponto.acumulado is None
+    assert "incertos" in ponto.motivo
