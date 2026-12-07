@@ -1,11 +1,11 @@
 {
-  "gerado_em": "2026-11-29T01:32:47+00:00",
-  "linhas": 500333,
-  "chunks_distintos": 500333,
+  "gerado_em": "2026-12-06T07:45:41+00:00",
+  "linhas": 520935,
+  "chunks_distintos": 520935,
   "roots": 364,
-  "ancoras": 215620,
-  "stubs": 396,
-  "bytes": 148206913,
+  "ancoras": 221212,
+  "stubs": 46,
+  "bytes": 154665116,
   "particoes": [
     {
       "arquivo": "chunks_A_2023.parquet",
@@ -24,8 +24,8 @@
     },
     {
       "arquivo": "chunks_A_2026.parquet",
-      "linhas": 22291,
-      "bytes": 6191479
+      "linhas": 23729,
+      "bytes": 6682253
     },
     {
       "arquivo": "chunks_B_2023.parquet",
@@ -44,8 +44,8 @@
     },
     {
       "arquivo": "chunks_B_2026.parquet",
-      "linhas": 28286,
-      "bytes": 7744671
+      "linhas": 30895,
+      "bytes": 8518842
     },
     {
       "arquivo": "chunks_C_2023.parquet",
@@ -64,8 +64,8 @@
     },
     {
       "arquivo": "chunks_C_2026.parquet",
-      "linhas": 27188,
-      "bytes": 7676798
+      "linhas": 29635,
+      "bytes": 8401942
     },
     {
       "arquivo": "chunks_D_2023.parquet",
@@ -84,8 +84,8 @@
     },
     {
       "arquivo": "chunks_D_2026.parquet",
-      "linhas": 5242,
-      "bytes": 1506689
+      "linhas": 5669,
+      "bytes": 1649850
     },
     {
       "arquivo": "chunks_E_2023.parquet",
@@ -104,8 +104,8 @@
     },
     {
       "arquivo": "chunks_E_2026.parquet",
-      "linhas": 15527,
-      "bytes": 4441330
+      "linhas": 16905,
+      "bytes": 4900060
     },
     {
       "arquivo": "chunks_F_2023.parquet",
@@ -124,8 +124,8 @@
     },
     {
       "arquivo": "chunks_F_2026.parquet",
-      "linhas": 3788,
-      "bytes": 1117744
+      "linhas": 4075,
+      "bytes": 1209551
     },
     {
       "arquivo": "chunks_G_2023.parquet",
@@ -144,8 +144,8 @@
     },
     {
       "arquivo": "chunks_G_2026.parquet",
-      "linhas": 8352,
-      "bytes": 2385043
+      "linhas": 8703,
+      "bytes": 2482533
     },
     {
       "arquivo": "chunks_H_2023.parquet",
@@ -164,8 +164,8 @@
     },
     {
       "arquivo": "chunks_H_2026.parquet",
-      "linhas": 6167,
-      "bytes": 1676706
+      "linhas": 6582,
+      "bytes": 1802771
     },
     {
       "arquivo": "chunks_I_2023.parquet",
@@ -184,8 +184,8 @@
     },
     {
       "arquivo": "chunks_I_2026.parquet",
-      "linhas": 10616,
-      "bytes": 2878394
+      "linhas": 11340,
+      "bytes": 3114163
     },
     {
       "arquivo": "chunks_J_2023.parquet",
@@ -204,8 +204,8 @@
     },
     {
       "arquivo": "chunks_J_2026.parquet",
-      "linhas": 2791,
-      "bytes": 646551
+      "linhas": 2995,
+      "bytes": 716202
     },
     {
       "arquivo": "chunks_K_2023.parquet",
@@ -224,8 +224,8 @@
     },
     {
       "arquivo": "chunks_K_2026.parquet",
-      "linhas": 2274,
-      "bytes": 688332
+      "linhas": 2601,
+      "bytes": 779405
     },
     {
       "arquivo": "chunks_L_2023.parquet",
@@ -244,8 +244,8 @@
     },
     {
       "arquivo": "chunks_L_2026.parquet",
-      "linhas": 8095,
-      "bytes": 2380462
+      "linhas": 9010,
+      "bytes": 2675132
     },
     {
       "arquivo": "chunks_M_2023.parquet",
@@ -264,8 +264,8 @@
     },
     {
       "arquivo": "chunks_M_2026.parquet",
-      "linhas": 13024,
-      "bytes": 3657813
+      "linhas": 14346,
+      "bytes": 4103605
     },
     {
       "arquivo": "chunks_N_2023.parquet",
@@ -284,8 +284,8 @@
     },
     {
       "arquivo": "chunks_N_2026.parquet",
-      "linhas": 4726,
-      "bytes": 1246618
+      "linhas": 5282,
+      "bytes": 1402385
     },
     {
       "arquivo": "chunks_O_2023.parquet",
@@ -304,8 +304,8 @@
     },
     {
       "arquivo": "chunks_O_2026.parquet",
-      "linhas": 5748,
-      "bytes": 1576339
+      "linhas": 6307,
+      "bytes": 1741877
     },
     {
       "arquivo": "chunks_P_2023.parquet",
@@ -324,8 +324,8 @@
     },
     {
       "arquivo": "chunks_P_2026.parquet",
-      "linhas": 15441,
-      "bytes": 4241105
+      "linhas": 16903,
+      "bytes": 4708610
     },
     {
       "arquivo": "chunks_Q_2023.parquet",
@@ -344,8 +344,8 @@
     },
     {
       "arquivo": "chunks_Q_2026.parquet",
-      "linhas": 1550,
-      "bytes": 408597
+      "linhas": 1857,
+      "bytes": 475434
     },
     {
       "arquivo": "chunks_R_2023.parquet",
@@ -364,8 +364,8 @@
     },
     {
       "arquivo": "chunks_R_2026.parquet",
-      "linhas": 11727,
-      "bytes": 3424639
+      "linhas": 12745,
+      "bytes": 3763651
     },
     {
       "arquivo": "chunks_S_2023.parquet",
@@ -384,8 +384,8 @@
     },
     {
       "arquivo": "chunks_S_2026.parquet",
-      "linhas": 15351,
-      "bytes": 4157116
+      "linhas": 16832,
+      "bytes": 4640112
     },
     {
       "arquivo": "chunks_T_2023.parquet",
@@ -404,8 +404,8 @@
     },
     {
       "arquivo": "chunks_T_2026.parquet",
-      "linhas": 14167,
-      "bytes": 4163374
+      "linhas": 15780,
+      "bytes": 4661616
     },
     {
       "arquivo": "chunks_U_2023.parquet",
@@ -424,8 +424,8 @@
     },
     {
       "arquivo": "chunks_U_2026.parquet",
-      "linhas": 2737,
-      "bytes": 767820
+      "linhas": 2896,
+      "bytes": 807713
     },
     {
       "arquivo": "chunks_V_2023.parquet",
@@ -444,8 +444,8 @@
     },
     {
       "arquivo": "chunks_V_2026.parquet",
-      "linhas": 10188,
-      "bytes": 2841581
+      "linhas": 10652,
+      "bytes": 3009698
     },
     {
       "arquivo": "chunks_W_2023.parquet",
@@ -464,8 +464,8 @@
     },
     {
       "arquivo": "chunks_W_2026.parquet",
-      "linhas": 2370,
-      "bytes": 714987
+      "linhas": 2375,
+      "bytes": 716856
     },
     {
       "arquivo": "chunks_Y_2023.parquet",
@@ -484,12 +484,12 @@
     },
     {
       "arquivo": "chunks_Y_2026.parquet",
-      "linhas": 491,
-      "bytes": 169885
+      "linhas": 625,
+      "bytes": 198015
     }
   ],
-  "assinatura_chunk_hash": "40315d89d7c5a8b8993ca074f9b6cd37",
-  "assinatura_origem": "40315d89d7c5a8b8993ca074f9b6cd37",
-  "linhas_origem": 500333,
+  "assinatura_chunk_hash": "b8f1fd2c757c9380aa96d0023f866d48",
+  "assinatura_origem": "b8f1fd2c757c9380aa96d0023f866d48",
+  "linhas_origem": 520935,
   "confere": true
 }
