@@ -234,9 +234,12 @@ class Settings:
     FINNHUB_API_KEY: str = _get_secret("FINNHUB_API_KEY")
 
     # Ordem de tentativa. O primeiro que responder atende; os seguintes só
-    # entram quando o anterior falha ou está sem cota.
+    # entram quando o anterior falha ou está sem cota. A Alpha Vantage saiu em
+    # 07/12/2026, por decisão do usuário: o NEWS_SENTIMENT virou endpoint pago
+    # para a chave gratuita e não trazia notícia desde 06/10. O provedor segue
+    # registrado; voltar é pô-lo de novo nesta lista, com plano pago.
     NOTICIAS_PROVEDORES: str = _get_secret(
-        "NOTICIAS_PROVEDORES", "alphavantage,marketaux,rss")
+        "NOTICIAS_PROVEDORES", "marketaux,rss")
 
     # Validade do cache de resposta, em minutos.
     NOTICIAS_CACHE_TTL_MIN: str = _get_secret("NOTICIAS_CACHE_TTL_MIN", "15")
