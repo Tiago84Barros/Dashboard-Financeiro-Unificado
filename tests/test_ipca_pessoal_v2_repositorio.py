@@ -208,3 +208,25 @@ def test_erro_do_banco_cai_para_o_cofre_local():
     res = RepositorioSnapshotsIpca(Remoto(), Local()).salvar(
         "00000000-0000-0000-0000-000000000001", cesta)
     assert res.destino == "local" and res.criado
+
+
+def test_listar_cai_para_o_local_em_erro_do_banco_e_em_ordem_cronologica():
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import OperationalError
+
+    from core.ipca_pessoal_v2.repositorio import RepositorioSnapshotsIpca
+
+    velha = SimpleNamespace(created_at=1, sha256="zzz")
+    nova = SimpleNamespace(created_at=2, sha256="aaa")
+
+    class Remoto:
+        def listar(self, user):
+            raise OperationalError("select", {}, Exception("fora"))
+
+    class Local:
+        def listar(self, user):
+            return (nova, velha)
+
+    repo = RepositorioSnapshotsIpca(Remoto(), Local())
+    assert repo.listar("00000000-0000-0000-0000-000000000001") == (velha, nova)

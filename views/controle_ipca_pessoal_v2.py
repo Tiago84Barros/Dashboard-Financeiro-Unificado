@@ -325,7 +325,7 @@ def _cesta_salva(user_id) -> object | None:
     except Exception:
         st.warning("Não foi possível consultar suas cestas salvas agora. Tente de novo em instantes.")
         return None
-    return cestas[-1] if cestas else None
+    return max(cestas, key=lambda c: (c.created_at, c.sha256)) if cestas else None
 
 
 def _somar_meses(d: date, n: int) -> date:

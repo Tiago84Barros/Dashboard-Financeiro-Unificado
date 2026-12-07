@@ -235,7 +235,7 @@ class RepositorioSnapshotsIpca:
         user = _uuid_usuario(user_id)
         try:
             return self._remoto.obter(user, snapshot_hash)
-        except (ConnectionError, TimeoutError, OSError, SnapshotNaoEncontrado):
+        except (ConnectionError, TimeoutError, OSError, SQLAlchemyError, SnapshotNaoEncontrado):
             if self._local is None:
                 raise
             return self._local.obter(user, snapshot_hash)
@@ -244,10 +244,10 @@ class RepositorioSnapshotsIpca:
         user = _uuid_usuario(user_id)
         try:
             remotos = self._remoto.listar(user)
-        except (ConnectionError, TimeoutError, OSError):
+        except (ConnectionError, TimeoutError, OSError, SQLAlchemyError):
             if self._local is None:
                 raise
-            return self._local.listar(user)
+            return tuple(sorted(self._local.listar(user), key=lambda item: (item.created_at, item.sha256)))
         locais = self._local.listar(user) if self._local is not None else ()
         por_hash = {snapshot.sha256: snapshot for snapshot in remotos}
         por_hash.update({snapshot.sha256: snapshot for snapshot in locais})
