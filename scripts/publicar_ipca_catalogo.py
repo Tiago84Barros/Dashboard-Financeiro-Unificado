@@ -101,7 +101,13 @@ def main(argv: list[str] | None = None, *, coletar=coletar_catalogo,
         }
         if not args.dry_run and novo != anterior:
             args.saida.parent.mkdir(parents=True, exist_ok=True)
-            args.saida.write_bytes(novo)
+            # Atômico: escreve ao lado e troca; disco cheio não trunca o arquivo bom.
+            parcial = args.saida.with_suffix(args.saida.suffix + ".tmp")
+            try:
+                parcial.write_bytes(novo)
+                parcial.replace(args.saida)
+            finally:
+                parcial.unlink(missing_ok=True)
             relatorio["gravado"] = True
     print(json.dumps(relatorio, ensure_ascii=False))
     return 0

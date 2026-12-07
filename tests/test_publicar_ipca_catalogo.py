@@ -80,6 +80,27 @@ def test_recusa_catalogo_que_perderia_meses_ja_publicados(tmp_path):
     assert saida.read_bytes() == completo
 
 
+def test_falha_na_escrita_nao_trunca_o_arquivo_bom(tmp_path, monkeypatch):
+    saida = tmp_path / "c.json.gz"
+    antigo = _blob(date(2025, 1, 1))
+    saida.write_bytes(antigo)
+    original = type(saida).write_bytes
+
+    def quebra(self, dados):
+        if self.suffix == ".tmp":
+            original(self, dados[:5])
+            raise OSError("disco cheio")
+        return original(self, dados)
+
+    monkeypatch.setattr(type(saida), "write_bytes", quebra)
+    try:
+        pub.main(["--saida", str(saida)], coletar=_coletor([]), hoje=date(2026, 12, 7))
+    except OSError:
+        pass
+    assert saida.read_bytes() == antigo
+    assert not list(tmp_path.glob("*.tmp"))
+
+
 def test_agenda_e_carimbo_conhecem_o_alvo():
     from core.publicacao_agenda import ALVOS
     from scripts import atualizar_vitrines as av
