@@ -97,19 +97,26 @@ def _competencias_entre(base: date, fim: date) -> List[date]:
 def _pesos_no_inicio_da_vigencia(
     snapshot: SnapshotPessoal,
     serie_variacoes: Dict[Tuple[date, str], Optional[Union[int, float, str, Decimal, Fraction]]],
-) -> Dict[str, Fraction]:
+) -> Tuple[Dict[str, Fraction], Optional[str]]:
     """Evolui os pesos declarados na base até o mês anterior a valid_from.
 
     Cesta de quantidades fixas: os preços dos meses entre a base e a vigência
     mudam o peso de cada item. Mês sem variação publicada para um item mantém o
-    peso dele (sem imputar); mês sem nenhuma variação não altera nada.
+    peso dele (sem imputar), mas isso torna os pesos incertos: devolve também o
+    motivo, para o cálculo não apresentar o resultado como completo.
     """
     pesos = dict(snapshot.pesos)
+    incerto: Optional[str] = None
     for comp in _competencias_entre(snapshot.base, snapshot.valid_from):
         if comp >= snapshot.valid_from:
             break
         variacoes = {cod: _validar_variacao(serie_variacoes.get((comp, cod))) for cod in pesos}
         com_var = {cod: v for cod, v in variacoes.items() if v is not None}
+        if len(com_var) < len(pesos):
+            incerto = (
+                f"Variação ausente em {comp:%m/%Y}, antes da vigência: "
+                "os pesos no início da vigência são incertos"
+            )
         if not com_var:
             continue
         V = sum(pesos[cod] * v for cod, v in com_var.items())
@@ -119,7 +126,7 @@ def _pesos_no_inicio_da_vigencia(
         }
         soma = sum(novos.values())
         pesos = {cod: p / soma for cod, p in novos.items()}
-    return pesos
+    return pesos, incerto
 
 
 def calcular_laspeyres(
@@ -180,7 +187,7 @@ def calcular_laspeyres(
         )
 
     # Estado inicial: pesos base (mês-base)
-    pesos_inicio = _pesos_no_inicio_da_vigencia(snapshot, serie_variacoes)
+    pesos_inicio, pesos_incertos = _pesos_no_inicio_da_vigencia(snapshot, serie_variacoes)
     pesos_atuais: Dict[str, Fraction] = dict(pesos_inicio)
     nivel_base = Fraction(1)  # I_b = 1 (depois multiplica por 100 para exibição)
     acumulado_recorrencia = Fraction(0)  # I_t/I_b - 1
@@ -244,7 +251,7 @@ def calcular_laspeyres(
         V_hi = V_t + delta_arr
 
         # Se a cadeia estava quebrada, não podemos calcular acumulado confiável
-        if cadeia_quebrada:
+        if cadeia_quebrada or pesos_incertos:
             # Não atualizar nível base, manter None
             mensal = V_t
             acumulado = None
@@ -288,7 +295,10 @@ def calcular_laspeyres(
             cobertura=cobertura,
             intervalo=(V_lo, V_hi),
             ausentes=tuple(sorted(itens_sem_var)),
-            motivo=None if cobertura == 1 else f"Cobertura parcial: {float(cobertura)*100:.1f}% do peso da cesta",
+            motivo=pesos_incertos or (
+                None if cobertura == 1
+                else f"Cobertura parcial: {float(cobertura)*100:.1f}% do peso da cesta"
+            ),
         )
         pontos.append(ponto)
 
@@ -355,7 +365,7 @@ def validar_dupla_formulacao(
             if v is not None:
                 fatores[cod] *= (1 + v)
 
-    pesos_inicio = _pesos_no_inicio_da_vigencia(snapshot, serie_variacoes)
+    pesos_inicio, _incerto = _pesos_no_inicio_da_vigencia(snapshot, serie_variacoes)
     I_alt = sum(pesos_inicio[cod] * fatores[cod] for cod in snapshot.pesos)
     acumulado_alt = I_alt - 1
 
