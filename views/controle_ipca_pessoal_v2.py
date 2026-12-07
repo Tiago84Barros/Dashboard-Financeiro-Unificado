@@ -323,6 +323,7 @@ def _cesta_salva(user_id) -> object | None:
     try:
         cestas = repo.listar(user_id)
     except Exception:
+        st.warning("Não foi possível consultar suas cestas salvas agora. Tente de novo em instantes.")
         return None
     return cestas[-1] if cestas else None
 
