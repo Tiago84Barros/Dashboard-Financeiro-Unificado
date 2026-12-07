@@ -1015,7 +1015,19 @@ def _macro_regimes(conn, dates: list[pd.Timestamp]) -> pd.DataFrame:
 
 
 def _macro_scenarios(conn, dates: list[pd.Timestamp]) -> dict[str, dict[str, float]]:
-    """Usa o último mês integralmente observável antes de cada decisão."""
+    """Macro conhecido na data de cada decisão.
+
+    A linha do mês vem carimbada no último dia dele. Selic e IPCA seguem
+    regras diferentes (achado FII de 07/12/2026):
+
+    * **Selic**: a meta do fim do mês é decidida pelo Copom e pública no
+      próprio dia. A decisão de 31/03 usa a Selic de 31/03 (``<=``). Com
+      ``<`` ela usava fevereiro e errava a Selic de 2020 (4,25 em vez de
+      3,75), 2021, 2022, 2024 e 2025, justamente nos anos em que o Copom
+      mexeu na taxa em março.
+    * **IPCA 12m**: o IBGE publica o de março em meados de abril; em 31/03
+      só o de fevereiro é conhecido (``<``).
+    """
     macro = pd.read_sql(text("""
         SELECT data, "Selic_Final" AS selic, "IPCA_12m" AS ipca
         FROM public.info_economica_mensal ORDER BY data
@@ -1028,14 +1040,16 @@ def _macro_scenarios(conn, dates: list[pd.Timestamp]) -> dict[str, dict[str, flo
     macro = macro.dropna(subset=["data", "selic", "ipca"]).sort_values("data")
     scenarios: dict[str, dict[str, float]] = {}
     for decision in dates:
-        observable = macro[macro["data"] < decision.normalize()]
-        if observable.empty:
+        dia = decision.normalize()
+        ipca_visivel = macro[macro["data"] < dia]
+        selic_visivel = macro[macro["data"] <= dia]
+        if ipca_visivel.empty or selic_visivel.empty:
             continue
-        latest = observable.iloc[-1]
-        selic = float(latest["selic"])
-        ipca = float(latest["ipca"])
-        prior = observable[
-            observable["data"] <= latest["data"] - pd.DateOffset(months=12)
+        selic_row = selic_visivel.iloc[-1]
+        selic = float(selic_row["selic"])
+        ipca = float(ipca_visivel.iloc[-1]["ipca"])
+        prior = selic_visivel[
+            selic_visivel["data"] <= selic_row["data"] - pd.DateOffset(months=12)
         ]
         previous_selic = float(prior.iloc[-1]["selic"]) if not prior.empty else selic
         scenarios[decision.date().isoformat()] = {

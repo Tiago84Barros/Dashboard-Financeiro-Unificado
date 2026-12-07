@@ -61,7 +61,10 @@ def test_parse_b3_ifix_monthly_filters_range_and_invalid_values():
     assert VALIDATION_PROTOCOL_VERSION == "fii-pit-robust-optimizer-3.6.0"
 
 
-def test_macro_scenario_uses_only_month_closed_before_decision(monkeypatch):
+def test_macro_scenario_selic_do_dia_e_ipca_do_mes_anterior(monkeypatch):
+    # Achado FII de 07/12/2026: a meta Selic do fim do mês é pública no próprio
+    # dia (Copom), então a decisão de 28/02 usa a de 28/02. O IPCA 12m do mês
+    # só sai em meados do mês seguinte: fica o de janeiro.
     macro = pd.DataFrame({
         "data": pd.to_datetime([
             "2024-01-31", "2025-01-31", "2025-02-28",
@@ -76,6 +79,26 @@ def test_macro_scenario_uses_only_month_closed_before_decision(monkeypatch):
 
     scenarios = _macro_scenarios(object(), [pd.Timestamp("2025-02-28")])
 
-    assert scenarios["2025-02-28"]["selic"] == 13.0
+    assert scenarios["2025-02-28"]["selic"] == 14.0
+    assert scenarios["2025-02-28"]["cdi"] == 14.0
     assert scenarios["2025-02-28"]["ipca"] == 4.5
-    assert scenarios["2025-02-28"]["selic_change_12m"] == 2.0
+    assert scenarios["2025-02-28"]["selic_change_12m"] == 3.0
+
+
+def test_macro_scenario_decisao_de_31_03_enxerga_o_copom_de_marco(monkeypatch):
+    # 2020: o Copom cortou a meta de 4,25 para 3,75 em 18/03. A safra de 31/03
+    # tem de usar 3,75, não a de fevereiro (a "Selic dos anos em caixa").
+    macro = pd.DataFrame({
+        "data": pd.to_datetime(["2020-02-29", "2020-03-31"], utc=True),
+        "selic": [4.25, 3.75],
+        "ipca": [4.0, 3.3],
+    })
+    monkeypatch.setattr(
+        "data_pipeline.market.fii_pit.pd.read_sql",
+        lambda *_args, **_kwargs: macro.copy(),
+    )
+
+    scenarios = _macro_scenarios(object(), [pd.Timestamp("2020-03-31")])
+
+    assert scenarios["2020-03-31"]["selic"] == 3.75
+    assert scenarios["2020-03-31"]["ipca"] == 4.0
