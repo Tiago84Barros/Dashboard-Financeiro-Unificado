@@ -60,7 +60,9 @@ def test_pl_do_ano_da_unit_fecha_com_o_da_epoca_em_que_o_spot_tinha_k_tres():
     corrigido = ac.acoes_e_lpa_do_ano(lucro=LUCRO, lpa=LPA_ACAO, por_titulo=k, acoes_atuais=UNITS)
     quebrado = ac.acoes_e_lpa_do_ano(lucro=LUCRO, lpa=LPA_ACAO, por_titulo=1.0, acoes_atuais=UNITS)
     assert corrigido == certo
-    pl = lambda base: preco_unit / base[1]
+    def pl(base):
+        return preco_unit / base[1]
+
     assert pl(corrigido) == pytest.approx(5.0)
     assert pl(quebrado) == pytest.approx(15.0)
 
