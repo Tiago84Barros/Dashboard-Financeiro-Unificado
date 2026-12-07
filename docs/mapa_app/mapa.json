@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "06/12/2026",
+  "data_mapa": "07/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -3477,9 +3477,9 @@
               "so_admin": false
             },
             {
-              "nome": "Notícias (Alpha Vantage, Marketaux e RSS)",
+              "nome": "Notícias (Marketaux e RSS)",
               "resumo": "Manchetes do mercado coletadas o dia todo",
-              "explicacao": "Serviços de notícias e canais RSS de veículos. A coleta tenta a cada 30 minutos, mas só gasta a cota quando o modo atual (normal, vigilância ou crise) pede. Telas que dependem: os assistentes de IA de todas as telas e Investimentos → Inteligência dos Ativos (informações recentes).",
+              "explicacao": "Um serviço de notícias (Marketaux) e canais RSS de veículos. A Alpha Vantage saiu em dezembro de 2026, quando o serviço de notícias dela passou a ser pago. A coleta tenta a cada 30 minutos, mas só gasta a cota quando o modo atual (normal, vigilância ou crise) pede. Telas que dependem: os assistentes de IA de todas as telas e Investimentos → Inteligência dos Ativos (informações recentes).",
               "so_admin": false
             }
           ]

@@ -95,7 +95,7 @@ reimplementa a regra, para não haver duas verdades sobre "mudou o suficiente".
 
 | Variável | Padrão | Para quê |
 |---|---|---|
-| `NOTICIAS_PROVEDORES` | `alphavantage,marketaux,rss` | provedores habilitados |
+| `NOTICIAS_PROVEDORES` | `marketaux,rss` | provedores habilitados (a Alpha Vantage saiu em 07/12/2026: o endpoint de notícias virou pago) |
 | `ALPHAVANTAGE_API_KEY` | — | 25 chamadas/dia no plano free |
 | `MARKETAUX_API_KEY` | — | 100 chamadas/dia no plano free |
 | `NOTICIAS_CACHE_TTL_MIN` | `15` | TTL do cache de coleta |
