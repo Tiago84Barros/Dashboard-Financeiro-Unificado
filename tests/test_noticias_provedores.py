@@ -340,6 +340,33 @@ def test_estouro_de_cota_com_http_200_vira_limite_excedido():
         _av(transporte).buscar(Consulta())
 
 
+
+def test_endpoint_pago_e_recusa_do_plano_nao_cota_do_dia():
+    """O aviso de endpoint pago também cita "premium", como o de cota.
+
+    Lido como cota, o painel mandava esperar o dia virar por dois meses; o
+    plano é que não alcança mais o endpoint, e esperar não resolve.
+    """
+    aviso = ("Thank you for using Alpha Vantage! This is a premium endpoint. "
+             "You may subscribe to any of the premium plans to instantly "
+             "unlock all premium endpoints")
+    transporte = TransporteFalso([_ok({"Information": aviso})])
+    with pytest.raises(ProvedorIndisponivel) as erro:
+        _av(transporte).buscar(Consulta())
+    assert not isinstance(erro.value, LimiteExcedido)
+    assert "endpoint pago" in str(erro.value)
+    assert erro.value.retentavel is False
+
+
+def test_feed_do_yahoo_mantem_a_chave_e_sai_do_endereco_morto():
+    from core.noticias.provedores.rss import FEEDS_PADRAO, feeds_padrao
+
+    yahoo = [c for c in FEEDS_PADRAO if c["rotulo"] == "Yahoo Finance"]
+    assert len(yahoo) == 1
+    assert "rssindex" not in yahoo[0]["feed"]
+    nomes = {p.nome for p in feeds_padrao(TransporteFalso([]))}
+    assert "rss:yahoo_finance" in nomes
+
 def test_marketaux_traduz_o_codigo_de_cota_da_propria_api():
     carga = {"error": {"code": "usage_limit_reached", "message": "limite"}}
     transporte = TransporteFalso([_ok(carga)])

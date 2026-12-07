@@ -184,7 +184,18 @@ class AlphaVantage(ProvedorBase):
         if erro:
             raise ProvedorIndisponivel(self.nome, f"recusado pela API: {erro}")
         if aviso:
-            if any(m in aviso.lower() for m in _MARCAS_COTA):
+            baixo = aviso.lower()
+            # "premium endpoint" é recusa do PLANO, não cota do dia: a chave
+            # gratuita deixou de alcançar o NEWS_SENTIMENT (06/10/2026) e o
+            # aviso dizia "limite de requisições atingido" havia dois meses,
+            # mandando esperar a cota voltar. Vem antes das marcas de cota
+            # porque o aviso de cota também cita os planos "premium".
+            if "premium endpoint" in baixo:
+                raise ProvedorIndisponivel(
+                    self.nome,
+                    "endpoint pago: o plano da chave não dá acesso ao "
+                    "NEWS_SENTIMENT")
+            if any(m in baixo for m in _MARCAS_COTA):
                 raise LimiteExcedido(self.nome)
             raise RespostaInvalida(self.nome, aviso)
         if "feed" not in carga:
