@@ -5,7 +5,7 @@ import { dashboardFixture as d } from "@/test/fixture"
 import { GraficoAnoAno } from "./GraficoAnoAno"
 import { GraficoCategorias } from "./GraficoCategorias"
 import { GraficoHistorico } from "./GraficoHistorico"
-import { TooltipMoeda } from "./TooltipMoeda"
+import { TooltipMoeda } from "@/kit/TooltipMoeda"
 
 // jsdom não mede layout: o ResponsiveContainer ficaria com largura 0 e nada seria desenhado.
 // Aqui ele vira um contêiner de tamanho fixo, para o SVG real do Recharts aparecer.

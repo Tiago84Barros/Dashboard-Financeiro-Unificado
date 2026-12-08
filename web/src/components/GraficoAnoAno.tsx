@@ -2,7 +2,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import type { AnoAno } from "@/types"
-import { TooltipMoeda } from "./TooltipMoeda"
+import { TooltipMoeda } from "@/kit/TooltipMoeda"
 
 export function GraficoAnoAno({ dados }: { dados: AnoAno[] }) {
   const semAnimacao = useMenosMovimento()

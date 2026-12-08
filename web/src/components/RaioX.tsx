@@ -6,9 +6,9 @@ import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { decimal, moeda, moedaCompacta, percentual, valido } from "@/lib/format"
 import { corCategoria, corDoTom } from "@/lib/tons"
 import type { RaioX as RaioXDados, Tom } from "@/types"
-import { Cartao } from "./Cartao"
-import { Secao } from "./Secao"
-import { TooltipMoeda } from "./TooltipMoeda"
+import { Cartao } from "@/kit/Cartao"
+import { Secao } from "@/kit/Secao"
+import { TooltipMoeda } from "@/kit/TooltipMoeda"
 
 const CURSOR = { fill: "var(--borda)", fillOpacity: 0.4 }
 const MAX_ROTULO = 14

@@ -1,6 +1,5 @@
-import { Card } from "@/components/ui/card"
 import { moeda, percentual } from "@/lib/format"
-import { corDoTom } from "@/lib/tons"
+import { KpiCard } from "@/kit/KpiCard"
 import type { Dashboard, Kpis, Tom } from "@/types"
 
 interface Cartao { id: string; titulo: string; valor: string; detalhe: string; tom: Tom }
@@ -52,12 +51,7 @@ export function KpiGrid({ kpis, meta }: { kpis: Kpis; meta: Dashboard["meta"] })
     <div className="mt-6 grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(210px, 1fr))` }}
          aria-label="Indicadores financeiros principais">
       {cartoes.map((c, i) => (
-        <Card key={c.id} data-testid={`kpi-${c.id}`} className="entrada p-4 transition-transform hover:-translate-y-0.5"
-              style={{ background: "var(--cartao)", borderColor: "var(--borda)", animationDelay: `${i * 60}ms` }}>
-          <div className="text-xs uppercase tracking-wide" style={{ color: "var(--texto-suave)" }}>{c.titulo}</div>
-          <div className="mt-1 whitespace-nowrap text-2xl font-bold" style={{ color: corDoTom(c.tom) }}>{c.valor}</div>
-          <div className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{c.detalhe}</div>
-        </Card>
+        <KpiCard key={c.id} id={c.id} titulo={c.titulo} valor={c.valor} detalhe={c.detalhe} tom={c.tom} atrasoMs={i * 60} />
       ))}
     </div>
   )
