@@ -182,7 +182,7 @@ def test_ingestao_pula_barra_sem_close_e_grava_as_outras(monkeypatch):
         # O que o provedor devolveu em 02/10: pregão sem fechamento.
         {"date": "2026-10-02", "open": 333.2, "high": 334.5, "low": 330.6,
          "close": None, "adjClose": None, "volume": 31878433},
-    ])
+    ], source="yfinance")
 
     assert n == 1
     assert [r["date"] for r in gravadas] == ["2026-10-01"]

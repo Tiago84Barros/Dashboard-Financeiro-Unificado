@@ -50,6 +50,9 @@ class YFinanceProvider(MarketDataProvider):
     backoff cobre a flakiness residual do Yahoo.
     """
 
+    # Vai para a coluna ``source`` de prices_daily, dividends e splits.
+    source_name = "yfinance"
+
     def __init__(self, ticker_factory: Optional[Callable[[str], Any]] = None,
                  retries: int = 3, retry_wait: float = 2.0,
                  sleep_fn: Callable[[float], None] = time.sleep):
