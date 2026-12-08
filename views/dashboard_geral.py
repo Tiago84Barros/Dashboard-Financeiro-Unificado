@@ -55,6 +55,7 @@ from core.dashboard_geral_calc import (
     maiores_posicoes,
     mes_parcial_ate,
     rotulo_fonte,
+    rotulo_mes_curto,
     rotulo_taxa,
     tom_rentabilidade,
     tom_saldo,
@@ -1091,7 +1092,7 @@ def _secao_resumo_modulos(
                 ("Patrimônio investido", fmt_moeda(pat["investido"]), _COR_INVEST),
                 ("Aportado no ano", fmt_moeda(aportado_ano), _COR_FLUXO),
                 ("Classes de ativos", str(len(classes)), _COR_NEUTRO),
-                ("Rentabilidade", f"{rentab:+.2f}%", _COR_FLUXO if rentab >= 0 else _COR_NEGATIVO),
+                ("Rentabilidade", f"{rentab:+.2f}%", _COR_POR_TOM[tom_rentabilidade(rentab)]),
             ],
             _COR_INVEST,
         )),
@@ -1715,7 +1716,7 @@ def _secao_sugestoes_carteira(
 
 def _fig_historico(hist: list) -> go.Figure:
     """Barras Receitas+Despesas + linha Investimentos (últimos 6 meses)."""
-    labels = [f"{_MESES_PT[h['mes']]}/{str(h['ano'])[2:]}" for h in hist]
+    labels = [rotulo_mes_curto(h["ano"], h["mes"]) for h in hist]
     rec    = [h["receitas"]      for h in hist]
     desp   = [h["despesas"]      for h in hist]
     inv    = [h.get("investimentos", 0.0) for h in hist]

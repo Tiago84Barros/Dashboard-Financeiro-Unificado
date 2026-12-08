@@ -33,6 +33,11 @@ _LEITURA_POR_STATUS = {
 _LEITURA_PADRAO = "As despesas ficaram abaixo das receitas: sobrou caixa no mês."
 
 
+def rotulo_mes_curto(ano: int | str, mes: int) -> str:
+    """Rótulo curto de um mês do histórico, ex. "Dez/26" (view e API usam o mesmo)."""
+    return f"{MESES_PT[mes]}/{str(ano)[2:]}"
+
+
 def rotulo_do_periodo(tem_mes_corrente: bool, visao: dict, hoje: date) -> str:
     """Rótulo "Período" do cabeçalho, casado com a origem dos KPIs.
 

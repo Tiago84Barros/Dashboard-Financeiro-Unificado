@@ -102,7 +102,7 @@ Expected: `Preparing worktree (new branch 'feat/piloto-web-dashboard')`.
 - [ ] **Step 2: Copiar spec e plano (ainda não estão no git) para o worktree**
 
 ```powershell
-$src = "C:\Users\Tiago Barros\OneDrive\Área de Trabalho\Meus Arquivos\Projetos\Dashboard-Financeiro-Unificado"
+$src = "<checkout principal>"
 New-Item -ItemType Directory -Force C:\dev\dfu-piloto-web\docs\superpowers\specs, C:\dev\dfu-piloto-web\docs\superpowers\plans | Out-Null
 Copy-Item "$src\docs\superpowers\specs\2026-12-07-piloto-web-dashboard-design.md" C:\dev\dfu-piloto-web\docs\superpowers\specs\
 Copy-Item "$src\docs\superpowers\plans\2026-12-07-piloto-web-dashboard.md" C:\dev\dfu-piloto-web\docs\superpowers\plans\

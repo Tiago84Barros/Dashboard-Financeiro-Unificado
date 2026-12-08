@@ -94,3 +94,13 @@ def test_a_view_usa_as_mesmas_funcoes_do_modulo_compartilhado():
     assert view._is_exterior_position is calc.is_exterior_position
     assert view._MESES_PT is calc.MESES_PT
     assert view._ROTULO_STATUS_CAIXA is calc.ROTULO_STATUS_CAIXA
+    for nome in (
+        "maior_posicao", "top5_pct", "maiores_posicoes", "rotulo_fonte", "rotulo_mes_curto",
+        "leitura_do_mes", "rotulo_taxa", "tom_saldo", "tom_taxa", "tom_rentabilidade",
+    ):
+        assert getattr(view, nome) is getattr(calc, nome), nome
+
+
+def test_rotulo_mes_curto():
+    assert calc.rotulo_mes_curto(2026, 12) == "Dez/26"
+    assert calc.rotulo_mes_curto("2025", 1) == "Jan/25"

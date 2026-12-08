@@ -32,7 +32,7 @@ function montar(kpis: Kpis, meta: Dashboard["meta"]): Cartao[] {
     const r = kpis.rentabilidade
     lista.push({
       id: "rentabilidade", titulo: "Rentabilidade da carteira", valor: percentual(r.valor, true), tom: r.tom,
-      detalhe: `Sobre o custo consolidado · ${r.valor >= 0 ? "resultado positivo" : "resultado negativo"}`,
+      detalhe: `Sobre o custo consolidado · ${r.tom === "positivo" ? "resultado positivo" : "resultado negativo"}`,
     })
     const v = kpis.proventos
     lista.push({

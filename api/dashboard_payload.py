@@ -14,7 +14,6 @@ from zoneinfo import ZoneInfo
 from core.controle import get_gastos_categoria_anual, get_historico_anual
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import (
-    MESES_PT,
     ROTULO_STATUS_CAIXA,
     leitura_do_mes,
     maior_posicao,
@@ -24,6 +23,7 @@ from core.dashboard_geral_calc import (
     portfolio_position_label,
     rotulo_do_periodo,
     rotulo_fonte,
+    rotulo_mes_curto,
     rotulo_taxa,
     short_asset_label,
     split_br_ext,
@@ -70,7 +70,7 @@ def _f_ou_none(valor: Any) -> float | None:
 
 
 def _rotulo_mes(h: dict) -> str:
-    return f"{MESES_PT[h['mes']]}/{str(h['ano'])[2:]}"
+    return rotulo_mes_curto(h["ano"], h["mes"])
 
 
 def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = None) -> dict:

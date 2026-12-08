@@ -16,6 +16,16 @@ describe("KpiGrid", () => {
     expect(n(screen.getByTestId("kpi-proventos").textContent)).toContain("R$ 12,50")
   })
 
+  it("o texto de resultado segue o tom da API, não o sinal do valor", () => {
+    const neg = { ...d.kpis, rentabilidade: { valor: -3, tom: "negativo" as const } }
+    const { unmount } = render(<KpiGrid kpis={neg} meta={d.meta} />)
+    expect(screen.getByTestId("kpi-rentabilidade").textContent).toContain("resultado negativo")
+    unmount()
+    const pos = { ...d.kpis, rentabilidade: { valor: 3, tom: "positivo" as const } }
+    render(<KpiGrid kpis={pos} meta={d.meta} />)
+    expect(screen.getByTestId("kpi-rentabilidade").textContent).toContain("resultado positivo")
+  })
+
   it("patrimônio sem valor confiável mostra N/D, nunca zero", () => {
     const kpis = { ...d.kpis, patrimonio_investido: { valor: null, num_ativos: 0 } }
     render(<KpiGrid kpis={kpis} meta={d.meta} />)

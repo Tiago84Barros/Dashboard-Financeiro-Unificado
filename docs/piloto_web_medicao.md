@@ -12,6 +12,8 @@ O número de 2 ms só prova que o script roda. Com dados sintéticos ele não di
 
 A coluna Streamlit ficou sem medida: o app exige login e banco reais, e esta máquina de teste usa dados sintéticos. A comparação justa precisa do `.env` do usuário.
 
+A métrica de clique da spec é "trocar período/aba", mas o piloto não tem esse controle; por isso mediu-se um clique de tema, e a coluna Streamlit deverá ser medida depois com a mesma ação.
+
 Como foi medido no Web: a tela útil é o tempo até aparecer o texto "Patrimônio investido" numa página carregada do zero (5 cargas). O clique de tema é o tempo até o DOM parar de mudar (5 cliques).
 
 ## Como repetir com os seus dados
