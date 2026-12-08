@@ -14,3 +14,7 @@ Só roda na sua máquina (`127.0.0.1`). O Streamlit continua sendo a referência
 ## Testes
 
 `npm test` (front) e `py -3.12 -m pytest tests/test_api_*.py` (API).
+
+## Medição
+
+Tempos lado a lado com o Streamlit: [`docs/piloto_web_medicao.md`](../docs/piloto_web_medicao.md).
