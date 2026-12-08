@@ -72,11 +72,11 @@ def guardado(monkeypatch):
 def repo_mudo(monkeypatch, guardado):
     """Neutraliza a gravação: o que se mede aqui é a janela, não o banco."""
     monkeypatch.setattr(ingest.repo, "upsert_prices_daily",
-                        lambda conn, sym, rows: len(rows))
+                        lambda conn, sym, rows, **_: len(rows))
     monkeypatch.setattr(ingest.repo, "upsert_dividends",
-                        lambda conn, sym, rows: len(rows))
+                        lambda conn, sym, rows, **_: len(rows))
     monkeypatch.setattr(ingest.repo, "upsert_splits",
-                        lambda conn, sym, rows: len(rows))
+                        lambda conn, sym, rows, **_: len(rows))
 
 
 def _barras(*pares):

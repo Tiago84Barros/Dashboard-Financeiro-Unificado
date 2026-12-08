@@ -167,6 +167,7 @@ class FmpProvider(MarketDataProvider, FundamentalsProvider):
 
     STABLE_V3 = "v3"
     STABLE_V4 = "v4"
+    source_name = "fmp"  # vai para a coluna ``source`` das tabelas de mercado
 
     def __init__(self, api_key: str, base_url: str = "https://financialmodelingprep.com/api",
                  session: Any = None, rate: int = 300, per: float = 60.0,
