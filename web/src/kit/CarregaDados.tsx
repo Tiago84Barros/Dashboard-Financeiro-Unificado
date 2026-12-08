@@ -1,0 +1,30 @@
+import type { ReactNode } from "react"
+import { useDados } from "@/hooks/useDados"
+
+interface Props<T> {
+  buscar: () => Promise<T>
+  vazio?: (dados: T) => boolean
+  mensagemVazio?: string
+  children: (dados: T) => ReactNode
+}
+
+/** Estados padrão de tela: carregando, erro (com nova tentativa), vazio e pronto. */
+export function CarregaDados<T>({ buscar, vazio, mensagemVazio = "Sem dados para mostrar.", children }: Props<T>) {
+  const { estado, recarregar } = useDados(buscar)
+  if (estado.tipo === "carregando") {
+    return <p role="status" style={{ color: "var(--texto-suave)" }}>Carregando…</p>
+  }
+  if (estado.tipo === "erro") {
+    return (
+      <div role="alert" style={{ color: "var(--cor-negativo)" }}>
+        <p>Não foi possível carregar: {estado.mensagem}</p>
+        <button type="button" onClick={recarregar} className="mt-2 rounded-md border px-3 py-1.5 text-sm"
+                style={{ borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" }}>
+          Tentar de novo
+        </button>
+      </div>
+    )
+  }
+  if (vazio?.(estado.dados)) return <p style={{ color: "var(--texto-suave)" }}>{mensagemVazio}</p>
+  return <>{children(estado.dados)}</>
+}
