@@ -10,7 +10,7 @@ beforeEach(() => {
   localStorage.clear()
   document.documentElement.classList.remove("dark")
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe("useTema", () => {
   it("segue o sistema quando não há preferência salva", () => {
@@ -34,6 +34,28 @@ describe("useTema", () => {
   it("a preferência salva vence o sistema", () => {
     simularSistema(true)
     localStorage.setItem("piloto-web-tema", "claro")
+    const { result } = renderHook(() => useTema())
+    expect(result.current.tema).toBe("claro")
+  })
+  it("armazenamento bloqueado (getItem e setItem lançam) não derruba o hook", () => {
+    simularSistema(true)
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("bloqueado") })
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("cota cheia") })
+    const { result } = renderHook(() => useTema())
+    expect(result.current.tema).toBe("escuro")
+    act(() => result.current.alternar())
+    expect(result.current.tema).toBe("claro")
+    expect(document.documentElement.classList.contains("dark")).toBe(false)
+  })
+  it("sem matchMedia cai em claro e ainda alterna", () => {
+    vi.stubGlobal("matchMedia", undefined)
+    const { result } = renderHook(() => useTema())
+    expect(result.current.tema).toBe("claro")
+    act(() => result.current.alternar())
+    expect(result.current.tema).toBe("escuro")
+  })
+  it("matchMedia que lança também cai em claro", () => {
+    vi.stubGlobal("matchMedia", () => { throw new Error("indisponível") })
     const { result } = renderHook(() => useTema())
     expect(result.current.tema).toBe("claro")
   })

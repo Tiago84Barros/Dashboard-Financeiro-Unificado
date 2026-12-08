@@ -130,11 +130,12 @@
 }
 
 :root {
-  --cor-positivo: #00c896;
-  --cor-alerta: #f6c90e;
-  --cor-negativo: #fc5c7d;
-  --cor-info: #4a9eff;
-  --cor-invest: #9b59b6;
+  /* Tema claro: tons escurecidos, contraste >= 4,5:1 sobre --fundo e --cartao (texto pequeno). */
+  --cor-positivo: #007a5a;
+  --cor-alerta: #8a6200;
+  --cor-negativo: #c2264a;
+  --cor-info: #1a63c4;
+  --cor-invest: #7d3c98;
   --fundo: #f6f7f9;
   --cartao: #ffffff;
   --borda: #e3e6ea;
@@ -142,6 +143,11 @@
   --texto-suave: #5b6472;
 }
 .dark {
+  --cor-positivo: #00c896;
+  --cor-alerta: #f6c90e;
+  --cor-negativo: #fc5c7d;
+  --cor-info: #4a9eff;
+  --cor-invest: #9b59b6;
   --fundo: #0e1117;
   --cartao: #161b24;
   --borda: #262d3a;
