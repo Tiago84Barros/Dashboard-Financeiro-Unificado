@@ -1,0 +1,101 @@
+import { useMemo, useState } from "react"
+import { decimal } from "@/lib/format"
+
+export type Valor = number | string | null
+
+export interface Coluna<L> {
+  chave: string
+  rotulo: string
+  valor: (linha: L) => Valor
+  formatar?: (v: Valor, linha: L | null) => string
+  alinhar?: "esq" | "dir"
+}
+export interface Ordem { chave: string; sentido: "asc" | "desc" }
+
+interface Props<L> {
+  rotulo: string
+  colunas: Coluna<L>[]
+  linhas: L[]
+  idLinha: (linha: L) => string
+  ordemInicial?: Ordem
+  /** Total calculado na API: a tabela só o exibe. */
+  total?: Record<string, Valor>
+}
+
+const vazio = (v: Valor) => v === null || (typeof v === "number" && Number.isNaN(v))
+
+function formatarPadrao(v: Valor): string {
+  if (vazio(v)) return "N/D"
+  return typeof v === "number" ? decimal(v) : String(v)
+}
+
+function comparar(a: Valor, b: Valor): number {
+  if (typeof a === "number" && typeof b === "number") return a - b
+  return String(a).localeCompare(String(b), "pt-BR")
+}
+
+export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, total }: Props<L>) {
+  const [ordem, setOrdem] = useState<Ordem | undefined>(ordemInicial)
+
+  const ordenadas = useMemo(() => {
+    const col = ordem && colunas.find((c) => c.chave === ordem.chave)
+    if (!ordem || !col) return linhas
+    const sinal = ordem.sentido === "asc" ? 1 : -1
+    return [...linhas].sort((x, y) => {
+      const a = col.valor(x)
+      const b = col.valor(y)
+      if (vazio(a) || vazio(b)) return vazio(a) === vazio(b) ? 0 : vazio(a) ? 1 : -1
+      return sinal * comparar(a, b)
+    })
+  }, [linhas, colunas, ordem])
+
+  const alternar = (chave: string) =>
+    setOrdem((o) => (o?.chave === chave ? { chave, sentido: o.sentido === "asc" ? "desc" : "asc" } : { chave, sentido: "asc" }))
+
+  const alinhamento = (c: Coluna<L>, exemplo: Valor) =>
+    (c.alinhar ?? (typeof exemplo === "number" ? "dir" : "esq")) === "dir" ? "text-right" : "text-left"
+
+  if (linhas.length === 0) {
+    return <p style={{ color: "var(--texto-suave)" }}>Sem linhas para mostrar.</p>
+  }
+
+  const exemplo = (c: Coluna<L>): Valor => c.valor(linhas[0])
+  const celula = (c: Coluna<L>, v: Valor, l: L | null) => (c.formatar ?? formatarPadrao)(v, l)
+
+  return (
+    <div className="overflow-x-auto">
+      <table aria-label={rotulo} className="w-full text-sm">
+        <thead>
+          <tr>
+            {colunas.map((c) => (
+              <th key={c.chave} scope="col" className={`px-2 py-1 ${alinhamento(c, exemplo(c))}`}
+                  aria-sort={ordem?.chave === c.chave ? (ordem.sentido === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" onClick={() => alternar(c.chave)} className="font-semibold">{c.rotulo}</button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {ordenadas.map((l) => (
+            <tr key={idLinha(l)} data-testid={`linha-${idLinha(l)}`} className="border-t" style={{ borderColor: "var(--borda)" }}>
+              {colunas.map((c) => (
+                <td key={c.chave} className={`px-2 py-1 ${alinhamento(c, exemplo(c))}`}>{celula(c, c.valor(l), l)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        {total && (
+          <tfoot>
+            <tr data-testid="linha-total" className="border-t font-semibold" style={{ borderColor: "var(--borda)" }}>
+              {colunas.map((c) => (
+                <td key={c.chave} className={`px-2 py-1 ${alinhamento(c, exemplo(c))}`}>
+                  {c.chave in total ? celula(c, total[c.chave], null) : ""}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
+  )
+}
