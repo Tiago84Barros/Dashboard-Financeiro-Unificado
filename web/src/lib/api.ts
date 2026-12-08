@@ -11,10 +11,10 @@ function hostDaApi(): string {
 }
 
 // GET simples, sem headers: o CORS da API só libera GET sem cabeçalhos próprios.
-export async function buscarDashboard(): Promise<Dashboard> {
+export async function buscarJson<T>(caminho: string): Promise<T> {
   let resposta: Response
   try {
-    resposta = await fetch(`${BASE}/api/dashboard`)
+    resposta = await fetch(`${BASE}${caminho}`)
   } catch {
     // fetch só rejeita por falha de rede ("Failed to fetch"): API desligada, CORS ou DNS.
     throw new Error(`Não foi possível falar com a API local (${hostDaApi()}). Ela está rodando?`)
@@ -28,5 +28,7 @@ export async function buscarDashboard(): Promise<Dashboard> {
     } catch { /* corpo sem JSON: fica a mensagem padrão */ }
     throw new Error(mensagem)
   }
-  return (await resposta.json()) as Dashboard
+  return (await resposta.json()) as T
 }
+
+export const buscarDashboard = (): Promise<Dashboard> => buscarJson<Dashboard>("/api/dashboard")
