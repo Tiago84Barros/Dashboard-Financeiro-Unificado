@@ -122,6 +122,7 @@ def _cenario_limite_de_idade(monkeypatch, limite):
         ("dy_12m", 0.99, "2020-10-15"),            # velha: 136 dias antes
         ("nav_per_share", 90.0, "2020-10-15"),     # velha, sem valor calculado
         ("liquidez_diaria", 123.0, "2021-02-20"),  # nova: 8 dias antes
+        ("price", 77.0, "2020-10-15"),             # velha, mas preço não é calculado
     ]
     observations = pd.DataFrame([
         {"ticker": "IDAD11", "metric_name": nome, "value_numeric": valor,
@@ -151,6 +152,9 @@ def test_sem_limite_a_observacao_velha_sobrepoe_o_calculado(monkeypatch):
     assert linha["dy_12m"] == 0.99
     assert linha["nav_per_share"] == 90.0
     assert linha["liquidez_diaria"] == 123.0
+    # o limite vale só para as seis métricas calculadas: preço velho segue valendo
+    assert linha["price"] == 77.0
+    assert linha["price"] == 77.0
 
 
 def test_limite_de_idade_poupa_o_calculado_e_mantem_o_que_nao_tem_calculo(monkeypatch):
@@ -163,3 +167,5 @@ def test_limite_de_idade_poupa_o_calculado_e_mantem_o_que_nao_tem_calculo(monkey
     assert linha["dy_12m"] == pytest.approx(0.096, rel=1e-6)
     assert linha["nav_per_share"] == 90.0
     assert linha["liquidez_diaria"] == 123.0
+    # o limite vale só para as seis métricas calculadas: preço velho segue valendo
+    assert linha["price"] == 77.0

@@ -26,7 +26,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 
-from core.dividend_types import renda_por_evento  # noqa: E402
+from core.dividend_types import apenas_renda, renda_por_evento  # noqa: E402
 from data_pipeline.market import fii_pit as pit  # noqa: E402
 from scripts.publish_fii_selection_from_local import _warehouse_url  # noqa: E402
 
@@ -110,6 +110,7 @@ def medir() -> dict:
         bruto = pd.read_sql(text(
             "SELECT ticker, type, ex_date, amount, created_at FROM market.dividends "
             "WHERE amount > 0"), conn)
+        cotas = pit.bases_de_cotas_do_armazem(conn)
     _, dividends, observations, _, _ = quadros
     hoje = pd.Timestamp("2026-12-07")
     renda = renda_por_evento(dividends).copy()
@@ -122,8 +123,13 @@ def medir() -> dict:
 
     bruto["ex_date"] = pd.to_datetime(bruto["ex_date"], errors="coerce")
     bruto["created_at"] = pd.to_datetime(bruto["created_at"], utc=True)
-    primeiro_carregamento = (bruto.groupby(["ticker", "type", "ex_date", "amount"])["created_at"]
-                             .min().reset_index())
+    # A trava de vazamento olha só os eventos que entram no DY: renda (sem
+    # amortização) e os que sobrevivem à junção por evento de `renda_por_evento`.
+    # `created_at` vem da primeira linha bruta daquele (ticker, data-ex).
+    primeiro = (apenas_renda(bruto).groupby(["ticker", "ex_date"])["created_at"]
+                .min().reset_index())
+    primeiro_carregamento = renda[["ticker", "ex_date"]].drop_duplicates().merge(
+        primeiro, on=["ticker", "ex_date"], how="inner")
 
     obs = observations.copy()
     obs["reference_date"] = pd.to_datetime(obs["reference_date"])
@@ -151,6 +157,22 @@ def medir() -> dict:
         mensais = [t for t in diferentes if int(meses.get(t, 0)) >= MESES_MINIMOS]
         futuro = renda[(renda["ex_date"] > d) & (renda["ex_date"] <= fim)]
         pago = futuro.groupby("ticker")["amount"].sum()
+        # Desdobramento/grupamento no horizonte: o provento futuro estaria na cota
+        # nova e o preço de d na cota velha. Esses fundos saem da comparação
+        # (a mesma faixa e a mesma limpeza de pico do motor).
+        com_evento_de_cotas = set()
+        for t in diferentes:
+            serie = cotas.get(t)
+            if serie is None:
+                continue
+            serie = pd.to_numeric(serie.loc[:fim], errors="coerce")
+            serie = serie[(serie > 0) & np.isfinite(serie)]
+            if len(serie) < 2:
+                continue
+            serie = pit._base_de_cotas_sem_pico(serie)
+            antes = serie.loc[:d]
+            if len(antes) and pit._fora_da_faixa(float(serie.iloc[-1] / antes.iloc[-1])):
+                com_evento_de_cotas.add(t)
         novos = primeiro_carregamento[
             (primeiro_carregamento["ex_date"] > d - pd.Timedelta(days=365))
             & (primeiro_carregamento["ex_date"] <= d)
@@ -170,9 +192,12 @@ def medir() -> dict:
             "outras_metricas_mudam": mudam,
             "mensais_com_dividendo_carregado_depois": len(depois),
             "empates_de_observacao_com_valor_diferente": int((empates > 1).sum()),
+            "fundos_com_evento_de_cotas_no_horizonte": len(com_evento_de_cotas),
         }
         if data in PRIMARIAS:
             for t in diferentes:
+                if t in com_evento_de_cotas:
+                    continue
                 ra, rb = linhas_a[(data, t)], linhas_b[(data, t)]
                 preco = ra.get("price")
                 if not preco or ra.get("dy_12m") is None or rb.get("dy_12m") is None:

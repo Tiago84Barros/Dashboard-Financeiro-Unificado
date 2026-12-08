@@ -228,8 +228,10 @@ aqui.
 - Nas contas, a variante B (45 dias) errou menos a renda dos 60 dias
   seguintes e ordenou melhor os fundos que a produção. Pelas duas medidas
   de estatística ela passaria.
-- Mas todos os fundos mensais do universo tinham dividendo gravado no
-  banco **depois** da decisão (teto registrado: 10%). A maior parte dessas
+- Mas todos os fundos mensais do universo tinham dividendo de renda gravado
+  no banco **depois** da decisão (teto registrado: 10%). A trava conta só
+  os eventos que entram no `dy_12m` (renda, já sem amortização e sem
+  repetição por revisão da brapi). A maior parte dessas
   linhas foi gravada em setembro e outubro, e boa parte delas é de eventos
   antigos. O motor lê o `market.dividends` de hoje e ignora `created_at`,
   então o "calculado na data" não é o que se sabia na data. A regra
@@ -237,6 +239,11 @@ aqui.
 - Segunda leitura (Codex, sem a conclusão): a medição segue o registro e a
   saída do script concorda com ele. Ele aponta o mesmo vazamento e mais um
   risco do mesmo tipo (VPA e fita lidos do armazém atual).
+- A medição tira da comparação o fundo cujo horizonte de 60 dias contém
+  desdobramento ou grupamento (o provento futuro estaria na cota nova e o
+  preço na velha), pela mesma faixa e limpeza de pico do motor. Foi 1 fundo.
+- O limite de idade vale só para as seis métricas calculadas
+  (`METRICAS_CALCULADAS`); preço e as demais observações seguem como antes.
 - A regra continua desligada (`idade_maxima_observacao_dias=None`) e nada
   muda na tela, na vitrine nem nas safras.
 - Remedir exigiria um motor que respeite `created_at` nos proventos. Isso é

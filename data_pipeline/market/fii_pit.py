@@ -513,6 +513,11 @@ def _trecho_diario(value_history: pd.Series) -> pd.Series:
     return value_history
 
 
+#: Metricas que o motor calcula na data da decisao. Uma observacao de
+#: ``market.fii_metric_observations`` sobrepoe o calculo; so estas seis podem
+#: perder para o limite de idade (H6). Preco, VPA etc. nao sao calculados aqui.
+METRICAS_CALCULADAS = ("dy_12m", "liquidez_diaria", "total_return_trend", "max_drawdown",
+                       "income_growth_per_share_3y", "income_recurrence")
 #: Variacao da base de cotas que conta como desdobramento/grupamento. Fora
 #: dela o provento fica como esta (k oscila uns poucos % sem evento).
 FAIXA_EVENTO_COTA = 1.5
@@ -787,8 +792,7 @@ def reconstruct_snapshots(
             # `segment` (cadastro do mensal) so preenche `sector` quando
             # nenhum setor por inquilino e conhecido ate a decisao.
             apply_exposures(row, ticker_exp)
-            for metric in ("dy_12m", "liquidez_diaria", "total_return_trend", "max_drawdown",
-                           "income_growth_per_share_3y", "income_recurrence"):
+            for metric in METRICAS_CALCULADAS:
                 if row.get(metric) is not None:
                     metric_source = "public_market_history"
                     metric_quality = .85
@@ -806,6 +810,7 @@ def reconstruct_snapshots(
             for obs in observations_by_ticker.get(ticker, []):
                 value = valor_observado(obs)
                 if (idade_maxima_observacao_dias is not None
+                        and str(obs["metric_name"]) in METRICAS_CALCULADAS
                         and row.get(str(obs["metric_name"])) is not None
                         and (decision - pd.Timestamp(obs["reference_date"])).days
                         > idade_maxima_observacao_dias):
