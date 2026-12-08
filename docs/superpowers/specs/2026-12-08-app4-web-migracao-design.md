@@ -86,9 +86,10 @@ Entrega: o que toda tela vai reusar, provado reescrevendo o Dashboard Geral
 sobre ela sem mudar nenhum número.
 
 ### 1. Casca do app (`web/`)
-- Roteamento por tela (uma rota por item de `app.py::_ROTAS`), menu lateral com
-  as mesmas seções do Streamlit (Visão, Finanças, Investimentos, Configurações)
-  e os mesmos nomes.
+- Roteamento por hash (`#/<tela>?aba=x&ano=2025`: filtros e abas na URL), uma
+  rota por item de `app.py::_ROTAS`. Menu lateral **plano**, com os mesmos
+  nomes, emoji e ordem do Streamlit (o menu do Streamlit não tem seções).
+  Um teste de CI barra divergência entre `_ROTAS` e o registro do web.
 - Tema claro/escuro e `useMenosMovimento` movidos para o nível do app.
 - Estados padrão de tela: carregando, erro, vazio, parcial (com avisos).
 
@@ -105,9 +106,13 @@ Componentes que as telas seguintes pedem, cada um com teste:
 - `main.py` registra roteadores de `api/telas/`. O endpoint do piloto
   (`/api/dashboard`) passa a viver em `api/telas/dashboard_geral.py` sem mudar o
   contrato.
-- Módulo comum para: erro 503 padronizado, lista de `avisos`, cache curto por
-  rota onde a view já tinha cache, e seleção de fonte (armazém local ou
-  Supabase) numa só função.
+- Módulo comum (`api/comum.py`) com um único tratador de erro: `TelaIndisponivel`
+  vira HTTP 503 com a mensagem em português. A lista de `avisos` continua sendo
+  parte do payload de cada tela.
+- Fora da etapa 1 (YAGNI, entram na primeira etapa que precisar): cache curto
+  por rota e seleção de fonte (armazém local ou Supabase) numa só função.
+- Total de tabela é calculado na API; o front só exibe (sem conta financeira
+  em TypeScript).
 
 ### 4. Equivalência
 - Por tela, teste de identidade (view e API chamam a mesma função) e teste de
