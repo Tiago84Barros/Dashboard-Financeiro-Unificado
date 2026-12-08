@@ -44,4 +44,18 @@ describe("FiltroBusca", () => {
     expect(window.location.hash).toBe("#/tela?q=alfa")
     expect(campo.value).toBe("alfa")
   })
+
+  it("nova digitação cancela o timer anterior (só o último valor é gravado)", () => {
+    vi.useFakeTimers()
+    render(<FiltroBusca nome="q" rotulo="Buscar" atrasoMs={250} />)
+    const campo = screen.getByLabelText("Buscar") as HTMLInputElement
+    fireEvent.change(campo, { target: { value: "al" } })
+    act(() => { vi.advanceTimersByTime(50) })
+    fireEvent.change(campo, { target: { value: "alfa" } })
+    // 200 ms depois do 2º change o timer de "al" (disparo em 250 ms) já teria vencido
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(window.location.hash).toBe("#/tela")
+    act(() => { vi.advanceTimersByTime(50) })
+    expect(window.location.hash).toBe("#/tela?q=alfa")
+  })
 })
