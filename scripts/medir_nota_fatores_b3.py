@@ -33,7 +33,6 @@ import argparse
 import hashlib
 import json
 import os
-import pickle
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -240,12 +239,11 @@ def rodada_da_aba(M, view, nome: str, valores: dict, cache_dir: Path | None, *,
     """
     cache = caminho_do_cache(cache_dir, chave_cache or nome,
                              sem_decaimento=sem_decaimento)
-    rodada = None
-    if cache is not None and cache.exists():
-        with cache.open("rb") as fh:
-            rodada = pickle.load(fh)
-        if len(rodada) != 4:
-            rodada = None
+    from core.database import get_engine
+    selo = M.selo_da_rodada(get_engine())
+    rodada = M.ler_rodada_em_cache(cache, selo)
+    if rodada is not None and len(rodada) != 4:
+        rodada = None
     if rodada is None:
         rotulo = " sem desconto de liderança" if sem_decaimento else ""
         print(f"== perfil {nome}{rotulo}: aba ==", flush=True)
@@ -256,10 +254,7 @@ def rodada_da_aba(M, view, nome: str, valores: dict, cache_dir: Path | None, *,
             rodada = M._rodar_perfil(nome, valores)
         finally:
             view._apply_decay_penalty = original
-        if cache is not None:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            with cache.open("wb") as fh:
-                pickle.dump(rodada, fh)
+        M.gravar_rodada_em_cache(cache, rodada, selo)
     return rodada
 
 
