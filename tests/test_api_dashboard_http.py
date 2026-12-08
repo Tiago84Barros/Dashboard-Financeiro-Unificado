@@ -1,0 +1,48 @@
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import api.main as main  # noqa: E402
+from api.dashboard_payload import DashboardIndisponivel  # noqa: E402
+
+cliente = TestClient(main.app)
+
+
+def test_rota_devolve_o_que_montar_dashboard_monta(monkeypatch):
+    monkeypatch.setattr(main, "montar_dashboard", lambda: {"meta": {"periodo": "Dez 2026"}, "avisos": []})
+    r = cliente.get("/api/dashboard")
+    assert r.status_code == 200
+    assert r.json()["meta"]["periodo"] == "Dez 2026"
+
+
+def test_fonte_base_fora_do_ar_vira_503_com_mensagem(monkeypatch):
+    def quebra():
+        raise DashboardIndisponivel("Visão geral indisponível (X).")
+    monkeypatch.setattr(main, "montar_dashboard", quebra)
+    r = cliente.get("/api/dashboard")
+    assert r.status_code == 503
+    assert "Visão geral indisponível" in r.json()["detail"]
+
+
+def test_saude():
+    assert cliente.get("/api/saude").json() == {"ok": True}
+
+
+def test_cors_libera_so_a_origem_local_do_vite(monkeypatch):
+    monkeypatch.setattr(main, "montar_dashboard", lambda: {})
+    ok = cliente.get("/api/dashboard", headers={"Origin": "http://127.0.0.1:5173"})
+    assert ok.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+    fora = cliente.get("/api/dashboard", headers={"Origin": "https://site-qualquer.example"})
+    assert "access-control-allow-origin" not in fora.headers
+
+
+def test_so_escuta_em_localhost():
+    assert main.HOST == "127.0.0.1"
+
+
+def test_a_api_nao_expoe_metodos_de_escrita():
+    r = cliente.post("/api/dashboard", json={})
+    assert r.status_code == 405
