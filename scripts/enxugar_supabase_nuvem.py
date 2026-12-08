@@ -75,8 +75,8 @@ def _engine(url: str, *, remote: bool):
     return create_engine(parsed, **kwargs)
 
 
-_ASSINATURA = (f"SELECT count(*) AS n, md5(coalesce(string_agg(t::text, '|' "
-               f"ORDER BY id), '')) AS sig FROM {{tabela}} t")
+_ASSINATURA = ("SELECT count(*) AS n, md5(coalesce(string_agg(t::text, '|' "
+              "ORDER BY id), '')) AS sig FROM {tabela} t")
 
 
 def _assinatura(conn, tabela: str) -> tuple[int, str]:
