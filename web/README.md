@@ -8,7 +8,7 @@ até serem migradas.
 
 ## Rodar
 
-Na raiz do repositório:
+Na primeira vez, rode `npm install` em `web/`. Depois, na raiz do repositório:
 
 `py -3.12 scripts/dev_web.py`
 
@@ -16,13 +16,13 @@ O script sobe a API (porta 8000) e o front (porta 5173). Ctrl+C derruba os
 dois. Para dados de demonstração, defina `MOCK_MODE` antes:
 `$env:MOCK_MODE = "true"`.
 
-Depois abra http://127.0.0.1:5173. Na primeira vez, rode `npm install` em
-`web/`.
+Depois abra http://127.0.0.1:5173.
 
 ## Testes
 
 - Front, em `web/`: `npx tsc -b`, `npm run lint`, `npm test` e `npm run build`.
-- API, na raiz: `py -3.12 -m pytest tests/test_api_*.py`.
+- API e script de dev, na raiz:
+  `py -3.12 -m pytest tests/test_api_*.py tests/test_web_rotas_espelham_app.py tests/test_dev_web.py`.
 
 ## Tela nova
 

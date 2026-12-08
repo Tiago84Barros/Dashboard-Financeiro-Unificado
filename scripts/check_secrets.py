@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED_DIRS = {".git", ".claude", ".venv", "venv", "node_modules", "data", "artifacts", "local_staging", "__pycache__", ".pytest_cache", ".ruff_cache"}
-ALLOWED_SUFFIXES = {".py", ".md", ".toml", ".yaml", ".yml", ".json", ".txt", ".sql", ".ini", ".cfg"}
+EXCLUDED_DIRS = {".git", ".claude", ".venv", "venv", "node_modules", "dist", "data", "artifacts", "local_staging", "__pycache__", ".pytest_cache", ".ruff_cache"}
+ALLOWED_SUFFIXES = {".py", ".md", ".toml", ".yaml", ".yml", ".json", ".txt", ".sql", ".ini", ".cfg", ".ts", ".tsx", ".html", ".css"}
 PATTERNS = {
     "OpenAI-style key": re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b"),
     "private key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
