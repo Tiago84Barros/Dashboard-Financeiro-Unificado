@@ -1,0 +1,65 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import { useRota } from "@/lib/rota"
+
+/**
+ * Filtro guardado na URL. `validos`, quando dado, lista os valores aceitos: um
+ * valor da URL fora dela (link velho, digitado à mão) cai no `padrao`, para a
+ * tela e o campo nunca divergirem.
+ */
+export function useFiltroUrl(nome: string, padrao: string, validos?: readonly string[]): [string, (valor: string) => void] {
+  const { params, mudarParams } = useRota()
+  const daUrl = params.get(nome)
+  const valor = daUrl !== null && (!validos || validos.includes(daUrl)) ? daUrl : padrao
+  const gravar = useCallback(
+    (novo: string) => mudarParams({ [nome]: novo === padrao ? null : novo }),
+    [mudarParams, nome, padrao],
+  )
+  return [valor, gravar]
+}
+
+const estiloCampo = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" } as const
+
+export function FiltroSelecao({ nome, rotulo, opcoes, padrao }: {
+  nome: string; rotulo: string; opcoes: { valor: string; rotulo: string }[]; padrao: string
+}) {
+  const valores = opcoes.map((o) => o.valor)
+  // Padrão fora das opções (erro de quem chama): cai na primeira, para o campo nunca ficar sem seleção.
+  const padraoValido = valores.includes(padrao) ? padrao : (valores[0] ?? padrao)
+  const [valor, gravar] = useFiltroUrl(nome, padraoValido, valores)
+  return (
+    <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--texto-suave)" }}>
+      {rotulo}
+      <select value={valor} onChange={(e) => gravar(e.target.value)} className="rounded-md border px-2 py-1.5 text-sm" style={estiloCampo}>
+        {opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+      </select>
+    </label>
+  )
+}
+
+export function FiltroBusca({ nome, rotulo, atrasoMs = 250 }: { nome: string; rotulo: string; atrasoMs?: number }) {
+  const [daUrl, gravar] = useFiltroUrl(nome, "")
+  const [texto, setTexto] = useState(daUrl)
+  const relogio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const pendente = useRef(false)
+  useEffect(() => () => clearTimeout(relogio.current), [])
+  // Voltar/avançar muda a URL com o campo montado: o campo acompanha, a não ser que haja digitação ainda não gravada.
+  useEffect(() => {
+    if (!pendente.current) setTexto(daUrl)
+  }, [daUrl])
+  return (
+    <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--texto-suave)" }}>
+      {rotulo}
+      <input type="search" value={texto} className="rounded-md border px-2 py-1.5 text-sm" style={estiloCampo}
+             onChange={(e) => {
+               const novo = e.target.value
+               setTexto(novo)
+               pendente.current = true
+               clearTimeout(relogio.current)
+               relogio.current = setTimeout(() => {
+                 pendente.current = false
+                 gravar(novo)
+               }, atrasoMs)
+             }} />
+    </label>
+  )
+}

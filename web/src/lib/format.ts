@@ -1,0 +1,38 @@
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
+const BRL_INT = new Intl.NumberFormat("pt-BR", {
+  style: "currency", currency: "BRL", maximumFractionDigits: 0,
+})
+const BRL_COMPACTO = new Intl.NumberFormat("pt-BR", {
+  style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1,
+})
+const PCT = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+const DEC1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+const ND = "N/D"
+export const valido = (v: number | null | undefined): v is number =>
+  v !== null && v !== undefined && Number.isFinite(v)
+
+export function moeda(v: number | null | undefined): string {
+  return valido(v) ? BRL.format(v) : ND
+}
+
+export function moedaCompacta(v: number | null | undefined): string {
+  if (!valido(v)) return ND
+  return Math.abs(v) >= 1000 ? BRL_COMPACTO.format(v) : BRL_INT.format(v)
+}
+
+export function percentual(v: number | null | undefined, sinal = false): string {
+  if (!valido(v)) return ND
+  const texto = `${PCT.format(v)}%`
+  return sinal && v > 0 ? `+${texto}` : texto
+}
+
+export function decimal(v: number | null | undefined): string {
+  return valido(v) ? DEC1.format(v) : ND
+}
+
+export function dataCurta(iso: string): string {
+  const [, mes, dia] = iso.split("-")
+  return `${dia}/${mes}`
+}
