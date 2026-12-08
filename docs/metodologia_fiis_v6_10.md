@@ -218,6 +218,30 @@ No motor de produção (`reconstruct_snapshots`) sobre o warehouse local
 (`dfu_warehouse`). Medições reais ficam em `local_staging/laboratorio/`,
 fora do git. O teste do repositório é sintético.
 
+### Resultado (07/12/2026): NÃO TESTÁVEL COM ESTE DADO
+
+Medido com `scripts/medir_h6_idade_observacao.py`, sem mudar a regra depois
+de ver o número. Os valores ficam no cofre (registro do laboratório), não
+aqui.
+
+- A única decisão primária foi 31/08/2026. A de 30/09 ficou descritiva.
+- Nas contas, a variante B (45 dias) errou menos a renda dos 60 dias
+  seguintes e ordenou melhor os fundos que a produção. Pelas duas medidas
+  de estatística ela passaria.
+- Mas todos os fundos mensais do universo tinham dividendo gravado no
+  banco **depois** da decisão (teto registrado: 10%). A maior parte dessas
+  linhas foi gravada em setembro e outubro, e boa parte delas é de eventos
+  antigos. O motor lê o `market.dividends` de hoje e ignora `created_at`,
+  então o "calculado na data" não é o que se sabia na data. A regra
+  registrada manda o veredito **não testável**.
+- Segunda leitura (Codex, sem a conclusão): a medição segue o registro e a
+  saída do script concorda com ele. Ele aponta o mesmo vazamento e mais um
+  risco do mesmo tipo (VPA e fita lidos do armazém atual).
+- A regra continua desligada (`idade_maxima_observacao_dias=None`) e nada
+  muda na tela, na vitrine nem nas safras.
+- Remedir exigiria um motor que respeite `created_at` nos proventos. Isso é
+  outra hipótese e outra variante, e só entra se o usuário pedir.
+
 ## Provento da época sobre preço da época (dados da validação, 02/12/2026)
 
 **Os números da validação de 14/09 foram medidos com o rendimento inflado.
