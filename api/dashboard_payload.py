@@ -11,6 +11,7 @@ from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from api.comum import TelaIndisponivel
 from core.controle import get_gastos_categoria_anual, get_historico_anual
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import (
@@ -47,7 +48,7 @@ _META_POUPANCA = 30.0
 _FUSO = "America/Cayenne"
 
 
-class DashboardIndisponivel(RuntimeError):
+class DashboardIndisponivel(TelaIndisponivel):
     """A fonte base (visão geral) não respondeu: sem ela não há painel."""
 
 

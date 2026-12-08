@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { dashboardFixture as d } from "@/test/fixture"
 import type { RaioX as RaioXDados } from "@/types"
 import { RaioX } from "./RaioX"
-import { TooltipMoeda } from "./TooltipMoeda"
+import { TooltipMoeda } from "@/kit/TooltipMoeda"
 
 // jsdom não mede layout: o ResponsiveContainer vira um contêiner de tamanho fixo.
 vi.mock("recharts", async (original) => {

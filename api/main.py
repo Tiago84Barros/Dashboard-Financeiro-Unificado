@@ -1,14 +1,15 @@
-"""API local do piloto web. Só leitura, só `127.0.0.1`.
+"""API local do app web. Só leitura, só `127.0.0.1`.
 
-Rodar:  py -3.12 -m api.main
+Rodar:  py -3.12 -m api.main   (ou scripts/dev_web.py, que sobe também o front)
 """
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from api.dashboard_payload import DashboardIndisponivel, montar_dashboard
+from api.comum import registrar_captura_de_erros, registrar_erros
+from api.telas import dashboard_geral
 
 HOST = "127.0.0.1"
 PORT = 8000
@@ -17,7 +18,12 @@ ORIGENS_LOCAIS = ["http://127.0.0.1:5173", "http://localhost:5173"]
 # manda `Host` diferente de localhost e leva 400.
 HOSTS_PERMITIDOS = ["127.0.0.1", "localhost"]
 
-app = FastAPI(title="Piloto web — Dashboard Geral", docs_url=None, redoc_url=None)
+# Uma entrada por tela migrada. Tela nova = roteador novo em api/telas/ + linha aqui.
+ROTEADORES: list[APIRouter] = [dashboard_geral.router]
+
+app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)
+# Ordem importa: o último registrado é o mais externo. Captura de erro por dentro do CORS.
+registrar_captura_de_erros(app)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS_PERMITIDOS)
 app.add_middleware(
     CORSMiddleware,
@@ -25,19 +31,14 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=[],
 )
+registrar_erros(app)
+for _roteador in ROTEADORES:
+    app.include_router(_roteador)
 
 
 @app.get("/api/saude")
 def saude() -> dict:
     return {"ok": True}
-
-
-@app.get("/api/dashboard")
-def dashboard() -> dict:
-    try:
-        return montar_dashboard()
-    except DashboardIndisponivel as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 if __name__ == "__main__":

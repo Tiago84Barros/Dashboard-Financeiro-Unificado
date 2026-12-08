@@ -3,7 +3,7 @@ import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, percentual } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
 import type { Categoria } from "@/types"
-import { TooltipMoeda } from "./TooltipMoeda"
+import { TooltipMoeda } from "@/kit/TooltipMoeda"
 
 export function GraficoCategorias({ ano, itens }: { ano: number; itens: Categoria[] }) {
   const semAnimacao = useMenosMovimento()

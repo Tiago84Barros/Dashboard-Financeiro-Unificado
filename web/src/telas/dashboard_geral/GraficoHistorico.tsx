@@ -2,7 +2,7 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, T
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moedaCompacta } from "@/lib/format"
 import type { PontoHistorico } from "@/types"
-import { TooltipMoeda } from "./TooltipMoeda"
+import { TooltipMoeda } from "@/kit/TooltipMoeda"
 
 export function GraficoHistorico({ dados }: { dados: PontoHistorico[] }) {
   const semAnimacao = useMenosMovimento()

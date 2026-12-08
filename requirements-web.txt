@@ -1,4 +1,4 @@
-# Dependências do piloto web (api/). Fora do requirements.txt de propósito:
+# Dependências do app4 web (api/). Fora do requirements.txt de propósito:
 # o Streamlit Cloud não precisa delas.
 fastapi>=0.133
 uvicorn>=0.41

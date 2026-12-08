@@ -1,0 +1,22 @@
+import type { ComponentType } from "react"
+import { TelaDashboardGeral } from "@/telas/dashboard_geral/Tela"
+
+export interface TelaDef { id: string; rotulo: string; Componente: ComponentType | null }
+
+// Mesmos ids, rótulos (com emoji) e ordem de app.py::_ROTAS; o teste
+// tests/test_web_rotas_espelham_app.py barra qualquer divergência.
+// Componente nulo = tela ainda não migrada (a casca mostra "em breve").
+// Se o teste acusar diferença só no ⚙️, copie o rótulo de app.py byte a byte (tem U+FE0F).
+export const TELAS: TelaDef[] = [
+  { id: "dashboard_geral", rotulo: "📊 Dashboard Geral", Componente: TelaDashboardGeral },
+  { id: "controle_financeiro", rotulo: "💰 Controle Financeiro", Componente: null },
+  { id: "controle_cnpj", rotulo: "💼 Controle CNPJ", Componente: null },
+  { id: "investimentos", rotulo: "📈 Investimentos", Componente: null },
+  { id: "empresas_b3", rotulo: "🏢 Empresas B3", Componente: null },
+  { id: "empresas_americanas", rotulo: "🌎 Empresas Americanas", Componente: null },
+  { id: "fiis", rotulo: "🏬 Seleção de FIIs", Componente: null },
+  { id: "portfolio_global", rotulo: "🌐 Portfólio Global", Componente: null },
+  { id: "configuracoes", rotulo: "⚙️ Configurações", Componente: null },
+]
+
+export const TELA_PADRAO = TELAS[0].id

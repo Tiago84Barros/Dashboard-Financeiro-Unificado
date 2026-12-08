@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { buscarDashboard } from "./api"
+import { buscarDashboard, buscarJson } from "./api"
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -34,5 +34,16 @@ describe("buscarDashboard", () => {
       ok: false, status: 422, json: async () => ({ detail: [{ loc: ["query"], msg: "x" }] }),
     }))
     await expect(buscarDashboard()).rejects.toThrow("A API respondeu 422.")
+  })
+})
+
+describe("buscarJson", () => {
+  it("busca o caminho pedido e devolve o JSON", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ x: 1 }) })
+    vi.stubGlobal("fetch", fetchMock)
+    expect(await buscarJson<{ x: number }>("/api/qualquer")).toEqual({ x: 1 })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/api\/qualquer$/)
+    expect(init).toBeUndefined()
   })
 })
