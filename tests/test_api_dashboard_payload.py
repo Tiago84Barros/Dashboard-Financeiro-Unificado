@@ -218,3 +218,13 @@ def test_rentabilidade_marcada_como_indisponivel_pelo_core_fica_ausente(fontes, 
     })
     out = dp.montar_dashboard(HOJE, AREAS)
     assert out["kpis"]["rentabilidade"] == {"valor": None, "tom": "info"}
+
+
+def test_aviso_de_dados_de_leitura_bem_sucedida_sobe_para_o_painel(fontes, monkeypatch):
+    """Cotação velha / câmbio ausente: a carteira vem, com ressalva que não pode sumir."""
+    ressalva = "Posição VOO sem câmbio válido: fora do total."
+    monkeypatch.setattr(dp, "get_carteira", lambda: {**CARTEIRA, "avisos_dados": [ressalva]})
+    out = dp.montar_dashboard(HOJE, AREAS)
+    assert ressalva in out["avisos"]
+    assert out["avisos"].count(ressalva) == 1
+    assert out["kpis"]["rentabilidade"]["valor"] == 8.5      # a leitura segue valendo

@@ -61,21 +61,25 @@ def _ler(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -
     Os leitores de `core/` costumam capturar a própria exceção e devolver um dict
     com `data_source` "error"/"real_error" (e zeros de enfeite). Isso também é
     falha: vai para `avisos` e a fonte vira o padrão vazio, nunca zero como se
-    fosse resultado.
+    fosse resultado. Os `avisos_dados` do leitor sobem sempre, com falha ou não.
     """
     try:
         lido = leitor()
     except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
         avisos.append(f"Fonte indisponível: {nome} ({type(exc).__name__}).")
         return padrao
-    if isinstance(lido, dict) and lido.get("data_source") in _STATUS_COM_ERRO:
+    if not isinstance(lido, dict):
+        return lido
+    falhou = lido.get("data_source") in _STATUS_COM_ERRO
+    if falhou:
         motivo = lido.get("error_message") or lido.get("error") or "o leitor devolveu erro"
         avisos.append(f"Fonte indisponível: {nome} ({motivo}).")
-        for extra in lido.get("avisos_dados") or []:
-            if extra not in avisos:
-                avisos.append(str(extra))
-        return padrao
-    return lido
+    # Leitura que deu certo, mas com ressalva (cotação velha, câmbio ausente...),
+    # também declara: o painel não pode chamar de "Dados reais" sem dizer a ressalva.
+    for extra in lido.get("avisos_dados") or []:
+        if str(extra) not in avisos:
+            avisos.append(str(extra))
+    return padrao if falhou else lido
 
 
 def _f(valor: Any) -> float:
