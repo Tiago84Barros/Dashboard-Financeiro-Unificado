@@ -64,3 +64,27 @@ def test_todas_as_rotas_da_etapa_1_sao_so_leitura():
 
 def test_main_registra_o_roteador_do_dashboard():
     assert dashboard_geral.router in main.ROTEADORES
+
+
+def test_erro_interno_vira_500_com_cors_e_nao_derruba_o_503(monkeypatch):
+    def quebra():
+        raise RuntimeError("detalhe-que-nao-pode-vazar")
+    monkeypatch.setattr(dashboard_geral, "montar_dashboard", quebra)
+    origem = {"Origin": "http://127.0.0.1:5173"}
+    r = cliente.get("/api/dashboard", headers=origem)
+    assert r.status_code == 500
+    assert r.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+    assert r.json() == {"detail": "Erro interno na API local. Veja o terminal onde ela roda."}
+    assert "detalhe-que-nao-pode-vazar" not in r.text
+
+    def indisponivel():
+        raise DashboardIndisponivel("Visão geral indisponível (X).")
+    monkeypatch.setattr(dashboard_geral, "montar_dashboard", indisponivel)
+    r503 = cliente.get("/api/dashboard", headers=origem)
+    assert r503.status_code == 503
+    assert r503.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+
+
+def test_openapi_e_docs_desligados():
+    assert cliente.get("/openapi.json").status_code == 404
+    assert cliente.get("/docs").status_code == 404

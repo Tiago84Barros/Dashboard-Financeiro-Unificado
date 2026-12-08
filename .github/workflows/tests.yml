@@ -1,6 +1,6 @@
 name: Testes
 
-# Guarda de regressão da suíte (784 testes). A auditoria percentual de
+# Guarda de regressão da suíte. A auditoria percentual de
 # 2026-07 apontou que nenhum workflow executava pytest: as correções de
 # qualidade de dados e as guardas de ingestão dependiam de execução manual.
 on:
