@@ -70,4 +70,22 @@ describe("FiltroBusca", () => {
     act(() => { vi.advanceTimersByTime(50) })
     expect(window.location.hash).toBe("#/tela?q=alfa")
   })
+
+  it("acompanha a URL quando ela muda por fora (voltar/avançar)", async () => {
+    render(<FiltroBusca nome="q" rotulo="Buscar" atrasoMs={10} />)
+    const campo = screen.getByLabelText("Buscar") as HTMLInputElement
+    expect(campo.value).toBe("")
+    act(() => { window.location.hash = "#/tela?q=beta" })
+    await waitFor(() => expect(campo.value).toBe("beta"))
+  })
+
+  it("não sobrescreve o que o usuário digitou e ainda não foi gravado", async () => {
+    vi.useFakeTimers()
+    render(<FiltroBusca nome="q" rotulo="Buscar" atrasoMs={250} />)
+    const campo = screen.getByLabelText("Buscar") as HTMLInputElement
+    fireEvent.change(campo, { target: { value: "gam" } })
+    act(() => { window.location.hash = "#/tela?q=beta" })
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(campo.value).toBe("gam")
+  })
 })

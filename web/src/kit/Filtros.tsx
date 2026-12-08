@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRota } from "@/lib/rota"
 
 /**
@@ -37,17 +37,28 @@ export function FiltroSelecao({ nome, rotulo, opcoes, padrao }: {
 }
 
 export function FiltroBusca({ nome, rotulo, atrasoMs = 250 }: { nome: string; rotulo: string; atrasoMs?: number }) {
-  const [inicial, gravar] = useFiltroUrl(nome, "")
+  const [daUrl, gravar] = useFiltroUrl(nome, "")
+  const [texto, setTexto] = useState(daUrl)
   const relogio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const pendente = useRef(false)
   useEffect(() => () => clearTimeout(relogio.current), [])
+  // Voltar/avançar muda a URL com o campo montado: o campo acompanha, a não ser que haja digitação ainda não gravada.
+  useEffect(() => {
+    if (!pendente.current) setTexto(daUrl)
+  }, [daUrl])
   return (
     <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--texto-suave)" }}>
       {rotulo}
-      <input type="search" defaultValue={inicial} className="rounded-md border px-2 py-1.5 text-sm" style={estiloCampo}
+      <input type="search" value={texto} className="rounded-md border px-2 py-1.5 text-sm" style={estiloCampo}
              onChange={(e) => {
-               const texto = e.target.value
+               const novo = e.target.value
+               setTexto(novo)
+               pendente.current = true
                clearTimeout(relogio.current)
-               relogio.current = setTimeout(() => gravar(texto), atrasoMs)
+               relogio.current = setTimeout(() => {
+                 pendente.current = false
+                 gravar(novo)
+               }, atrasoMs)
              }} />
     </label>
   )

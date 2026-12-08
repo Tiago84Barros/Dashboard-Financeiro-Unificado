@@ -6,6 +6,7 @@ Para dados de demonstração:  $env:MOCK_MODE = "true"  antes de rodar.
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -24,8 +25,13 @@ def comandos(python: str | None = None, npm: str | None = None) -> list[tuple[st
     ]
 
 
-def _encerrar(p: subprocess.Popen) -> None:
-    """Derruba o processo e os filhos. No Windows, `npm.cmd` deixa o node órfão sem /T."""
+def _encerrar(p: subprocess.Popen, forcar: bool = False) -> None:
+    """Derruba o processo e os filhos.
+
+    No Windows, `npm.cmd` deixa o node órfão sem /T. No POSIX, cada processo nasce em
+    seu próprio grupo (`start_new_session`) e o sinal vai para o grupo todo, senão o
+    shell e o Vite do `npm run dev` sobrevivem e seguram a porta 5173.
+    """
     if os.name == "nt":
         subprocess.run(
             ["taskkill", "/PID", str(p.pid), "/T", "/F"],
@@ -34,7 +40,10 @@ def _encerrar(p: subprocess.Popen) -> None:
             check=False,
         )
     else:
-        p.terminate()
+        try:
+            os.killpg(os.getpgid(p.pid), signal.SIGKILL if forcar else signal.SIGTERM)
+        except ProcessLookupError:
+            pass
 
 
 def main() -> int:
@@ -43,7 +52,9 @@ def main() -> int:
     try:
         for nome, cmd, pasta in comandos():
             print(f"[{nome}] {' '.join(cmd)}", flush=True)
-            processos.append(subprocess.Popen(cmd, cwd=pasta))
+            processos.append(
+                subprocess.Popen(cmd, cwd=pasta, start_new_session=(os.name != "nt"))
+            )
         print("Abra http://127.0.0.1:5173  (Ctrl+C para parar)", flush=True)
         while all(p.poll() is None for p in processos):
             time.sleep(0.5)
@@ -58,7 +69,7 @@ def main() -> int:
             try:
                 p.wait(timeout=10)
             except subprocess.TimeoutExpired:
-                p.kill()
+                _encerrar(p, forcar=True)
     return codigo
 
 

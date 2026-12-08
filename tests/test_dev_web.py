@@ -1,7 +1,12 @@
 """scripts/dev_web.py: sobe a API e o front juntos, sem abrir nada para fora."""
 from __future__ import annotations
 
+import os
+import subprocess
+import time
 from pathlib import Path
+
+import pytest
 
 from scripts import dev_web
 
@@ -21,3 +26,21 @@ def test_nenhum_comando_troca_o_host():
     for _nome, cmd, _pasta in dev_web.comandos(python="py-x", npm="npm-x"):
         assert not any("host" in parte.lower() for parte in cmd)
     assert isinstance(dev_web.RAIZ, Path)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="grupo de processos é do POSIX; no Windows vale o taskkill /T")
+def test_encerrar_derruba_tambem_os_filhos_no_posix():
+    # Pai (sh) com um filho (sleep): terminar só o pai deixaria o filho vivo segurando a porta.
+    p = subprocess.Popen(
+        ["sh", "-c", "sleep 60 & echo $!; wait"], stdout=subprocess.PIPE, text=True, start_new_session=True
+    )
+    filho = int(p.stdout.readline())
+    dev_web._encerrar(p)
+    p.wait(timeout=10)
+    for _ in range(50):
+        try:
+            os.kill(filho, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    pytest.fail("o filho continuou vivo depois de _encerrar")
