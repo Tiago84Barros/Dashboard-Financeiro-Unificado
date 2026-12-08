@@ -41,6 +41,20 @@ describe("Tabela", () => {
                    total={{ nome: "Total", valor: 999 }} />)
     expect(n(screen.getByTestId("linha-total").textContent)).toContain("R$ 999,00")
   })
+  it("coluna numérica alinha à direita mesmo com valor nulo na 1ª linha", () => {
+    const comNuloPrimeiro: L[] = [
+      { id: "a", nome: "Alfa", valor: null },
+      { id: "b", nome: "Beta", valor: 20 },
+    ]
+    render(<Tabela rotulo="t" colunas={colunas} linhas={comNuloPrimeiro} idLinha={(l) => l.id}
+                   total={{ nome: "Total", valor: 20 }} />)
+    expect(screen.getByRole("columnheader", { name: "Valor" }).className).toContain("text-right")
+    expect(screen.getByRole("columnheader", { name: "Nome" }).className).toContain("text-left")
+    const celulaA = screen.getByTestId("linha-a").querySelectorAll("td")[1]
+    const celulaB = screen.getByTestId("linha-b").querySelectorAll("td")[1]
+    const celulaTotal = screen.getByTestId("linha-total").querySelectorAll("td")[1]
+    for (const td of [celulaA, celulaB, celulaTotal]) expect(td.className).toContain("text-right")
+  })
   it("sem linhas diz que não há linhas", () => {
     render(<Tabela rotulo="t" colunas={colunas} linhas={[]} idLinha={(l: L) => l.id} />)
     expect(screen.getByText("Sem linhas para mostrar.")).toBeInTheDocument()

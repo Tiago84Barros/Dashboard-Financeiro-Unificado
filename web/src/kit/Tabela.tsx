@@ -52,14 +52,23 @@ export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, tota
   const alternar = (chave: string) =>
     setOrdem((o) => (o?.chave === chave ? { chave, sentido: o.sentido === "asc" ? "desc" : "asc" } : { chave, sentido: "asc" }))
 
-  const alinhamento = (c: Coluna<L>, exemplo: Valor) =>
-    (c.alinhar ?? (typeof exemplo === "number" ? "dir" : "esq")) === "dir" ? "text-right" : "text-left"
+  // Alinhamento por coluna, decidido uma vez: `alinhar` explícito manda; senão,
+  // número no primeiro valor não vazio da coluna alinha à direita.
+  const alinhamentos = useMemo(() => {
+    const mapa: Record<string, string> = {}
+    for (const c of colunas) {
+      const primeiro = linhas.map((l) => c.valor(l)).find((v) => !vazio(v))
+      const dir = (c.alinhar ?? (typeof primeiro === "number" ? "dir" : "esq")) === "dir"
+      mapa[c.chave] = dir ? "text-right" : "text-left"
+    }
+    return mapa
+  }, [colunas, linhas])
 
   if (linhas.length === 0) {
     return <p style={{ color: "var(--texto-suave)" }}>Sem linhas para mostrar.</p>
   }
 
-  const exemplo = (c: Coluna<L>): Valor => c.valor(linhas[0])
+  const alinhamento = (c: Coluna<L>) => alinhamentos[c.chave]
   const celula = (c: Coluna<L>, v: Valor, l: L | null) => (c.formatar ?? formatarPadrao)(v, l)
 
   return (
@@ -68,7 +77,7 @@ export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, tota
         <thead>
           <tr>
             {colunas.map((c) => (
-              <th key={c.chave} scope="col" className={`px-2 py-1 ${alinhamento(c, exemplo(c))}`}
+              <th key={c.chave} scope="col" className={`px-2 py-1 ${alinhamento(c)}`}
                   aria-sort={ordem?.chave === c.chave ? (ordem.sentido === "asc" ? "ascending" : "descending") : "none"}>
                 <button type="button" onClick={() => alternar(c.chave)} className="font-semibold">{c.rotulo}</button>
               </th>
@@ -79,7 +88,7 @@ export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, tota
           {ordenadas.map((l) => (
             <tr key={idLinha(l)} data-testid={`linha-${idLinha(l)}`} className="border-t" style={{ borderColor: "var(--borda)" }}>
               {colunas.map((c) => (
-                <td key={c.chave} className={`px-2 py-1 ${alinhamento(c, exemplo(c))}`}>{celula(c, c.valor(l), l)}</td>
+                <td key={c.chave} className={`px-2 py-1 ${alinhamento(c)}`}>{celula(c, c.valor(l), l)}</td>
               ))}
             </tr>
           ))}
@@ -88,7 +97,7 @@ export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, tota
           <tfoot>
             <tr data-testid="linha-total" className="border-t font-semibold" style={{ borderColor: "var(--borda)" }}>
               {colunas.map((c) => (
-                <td key={c.chave} className={`px-2 py-1 ${alinhamento(c, exemplo(c))}`}>
+                <td key={c.chave} className={`px-2 py-1 ${alinhamento(c)}`}>
                   {c.chave in total ? celula(c, total[c.chave], null) : ""}
                 </td>
               ))}
