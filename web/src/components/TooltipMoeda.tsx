@@ -1,6 +1,13 @@
 import { moeda } from "@/lib/format"
 
-interface Item { name?: string | number; value?: number | string; color?: string; payload?: { fill?: string } }
+// null, undefined e texto vazio viram null (N/D no tooltip): Number(null) seria 0 e mostraria "R$ 0,00".
+function comoNumero(v: number | string | null | undefined): number | null {
+  if (typeof v === "number") return v
+  if (typeof v === "string" && v.trim() !== "") return Number(v)
+  return null
+}
+
+interface Item { name?: string | number; value?: number | string | null; color?: string; payload?: { fill?: string } }
 interface Props { active?: boolean; payload?: Item[]; label?: string | number }
 
 export function TooltipMoeda({ active, payload, label }: Props) {
@@ -11,7 +18,7 @@ export function TooltipMoeda({ active, payload, label }: Props) {
       {label !== undefined && label !== "" && <div className="mb-1 font-semibold">{label}</div>}
       {payload.map((p, i) => (
         <div key={`${p.name}-${i}`} style={{ color: p.color ?? p.payload?.fill ?? "var(--texto)" }}>
-          {p.name}: {moeda(typeof p.value === "number" ? p.value : Number(p.value))}
+          {p.name}: {moeda(comoNumero(p.value))}
         </div>
       ))}
     </div>

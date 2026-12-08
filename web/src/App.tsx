@@ -6,6 +6,7 @@ import { GraficoAnoAno } from "@/components/GraficoAnoAno"
 import { GraficoCategorias } from "@/components/GraficoCategorias"
 import { GraficoHistorico } from "@/components/GraficoHistorico"
 import { KpiGrid } from "@/components/KpiGrid"
+import { RaioX } from "@/components/RaioX"
 import { Secao } from "@/components/Secao"
 import { useTema } from "@/hooks/useTema"
 import { buscarDashboard } from "@/lib/api"
@@ -45,6 +46,7 @@ export default function App() {
               </div>
             </Secao>
           )}
+          {dados.meta.tem_carteira && <RaioX dados={dados.raio_x} />}
           <Avisos avisos={dados.avisos} />
         </>
       )}

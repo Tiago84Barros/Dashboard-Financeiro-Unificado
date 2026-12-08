@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dataCurta, moeda, moedaCompacta, percentual } from "./format"
+import { dataCurta, decimal, moeda, moedaCompacta, percentual } from "./format"
 
 const n = (s: string) => s.replace(/ /g, " ")
 
@@ -28,6 +28,12 @@ describe("format pt-BR", () => {
   it("zero continua sendo número, não ausência", () => {
     expect(n(moeda(0))).toBe("R$ 0,00")
     expect(percentual(0, true)).toBe("0,0%")
+  })
+  it("decimal usa vírgula e uma casa; ausente vira N/D", () => {
+    expect(decimal(2.34)).toBe("2,3")
+    expect(decimal(0)).toBe("0,0")
+    expect(decimal(null)).toBe("N/D")
+    expect(decimal(NaN)).toBe("N/D")
   })
   it("dataCurta", () => {
     expect(dataCurta("2026-12-07")).toBe("07/12")
