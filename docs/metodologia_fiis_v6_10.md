@@ -228,10 +228,11 @@ aqui.
 - Nas contas, a variante B (45 dias) errou menos a renda dos 60 dias
   seguintes e ordenou melhor os fundos que a produção. Pelas duas medidas
   de estatística ela passaria.
-- Mas todos os fundos mensais do universo tinham dividendo de renda gravado
-  no banco **depois** da decisão (teto registrado: 10%). A trava conta só
-  os eventos que entram no `dy_12m` (renda, já sem amortização e sem
-  repetição por revisão da brapi). A maior parte dessas
+- Mas quase todos os fundos mensais do universo (99,6%) tinham dividendo de
+  renda gravado no banco **depois** da decisão (teto registrado: 10%). A
+  trava conta só os eventos que entram no `dy_12m` (renda, já sem
+  amortização e sem repetição por revisão da brapi), na mesma data efetiva
+  e na mesma janela de 12 meses do motor. A maior parte dessas
   linhas foi gravada em setembro e outubro, e boa parte delas é de eventos
   antigos. O motor lê o `market.dividends` de hoje e ignora `created_at`,
   então o "calculado na data" não é o que se sabia na data. A regra

@@ -142,6 +142,12 @@ def medir() -> dict:
     primeiro_carregamento["created_at"] = primeiro_carregamento["created_at"].fillna(
         primeiro_carregamento["created_dia"])
     primeiro_carregamento = primeiro_carregamento.dropna(subset=["created_at"])
+    # Data efetiva do predictor: `event_date` (COALESCE(pagamento, data-ex) na
+    # tabela), com os mesmos recuos de `_monthly_market_features`. A janela dos
+    # 12 meses do DY corre sobre ela, não sobre a data-ex.
+    efetiva = pd.to_datetime(primeiro_carregamento.get("event_date"), errors="coerce")
+    primeiro_carregamento["data_efetiva"] = efetiva.fillna(
+        primeiro_carregamento["ex_date"]).fillna(primeiro_carregamento["payment_date"])
 
     obs = observations.copy()
     obs["reference_date"] = pd.to_datetime(obs["reference_date"])
@@ -188,8 +194,8 @@ def medir() -> dict:
             if len(antes) and pit._fora_da_faixa(float(serie.iloc[-1] / antes.iloc[-1])):
                 com_evento_de_cotas.add(t)
         novos = primeiro_carregamento[
-            (primeiro_carregamento["ex_date"] > d - pd.Timedelta(days=365))
-            & (primeiro_carregamento["ex_date"] <= d)
+            (primeiro_carregamento["data_efetiva"] > d - pd.Timedelta(days=365))
+            & (primeiro_carregamento["data_efetiva"] <= d)
             & (primeiro_carregamento["created_at"] > corte)]
         depois = sorted(set(novos["ticker"]) & set(mensais))
         elegiveis = obs[(obs["knowledge_at"] <= corte) & (obs["reference_date"] <= d)
