@@ -43,6 +43,13 @@ mostra o que a API manda.
    - `GraficoBarras`, `GraficoLinha`, `GraficoPizza`, `GraficoDispersao`;
    - `KpiCard`, `SeloFonte`, `Avisos`, `Cartao`, `Secao`.
 
+   `buscar` pode ser uma lambda inline: ela não dispara nova busca quando muda
+   de identidade. Se a busca depende de algo (ano, ticker, filtro), passe esse
+   algo em `chave` (`<CarregaDados chave={ano} buscar={...}>`): quando a `chave`
+   muda, a tela volta a "Carregando" e busca de novo. Sem `chave`, a busca
+   roda uma vez ao montar e a cada "Tentar de novo". Armadilha: esquecer a
+   `chave` faz o filtro mudar e a tela continuar mostrando o dado antigo.
+
    Formato pt-BR (moeda, percentual, data) só por `web/src/lib/format.ts`.
    Nenhuma regra financeira em TypeScript: nem total, nem tom, nem limite.
 

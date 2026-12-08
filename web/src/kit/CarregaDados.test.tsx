@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { CarregaDados } from "./CarregaDados"
 
@@ -26,5 +26,21 @@ describe("CarregaDados", () => {
     )
     expect(await screen.findByText("Nada por aqui.")).toBeInTheDocument()
     expect(screen.queryByText("conteúdo")).not.toBeInTheDocument()
+  })
+  it("lambda inline não gera loop de busca, e mudar a chave busca de novo", async () => {
+    const chamadas = vi.fn()
+    const Tela = ({ ano }: { ano: string }) => (
+      <CarregaDados chave={ano} buscar={() => { chamadas(ano); return Promise.resolve(`dados ${ano}`) }}>
+        {(d) => <p>{d}</p>}
+      </CarregaDados>
+    )
+    const { rerender } = render(<Tela ano="2025" />)
+    expect(await screen.findByText("dados 2025")).toBeInTheDocument()
+    rerender(<Tela ano="2025" />)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(chamadas).toHaveBeenCalledTimes(1)
+    rerender(<Tela ano="2026" />)
+    expect(await screen.findByText("dados 2026")).toBeInTheDocument()
+    await waitFor(() => expect(chamadas).toHaveBeenCalledTimes(2))
   })
 })

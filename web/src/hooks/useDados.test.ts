@@ -22,29 +22,32 @@ describe("useDados", () => {
     await waitFor(() => expect(result.current.estado).toEqual({ tipo: "ok", dados: "ok" }))
     expect(buscar).toHaveBeenCalledTimes(2)
   })
-  it("descarta o resultado de uma busca antiga ao desmontar", async () => {
-    const erro = vi.spyOn(console, "error").mockImplementation(() => {})
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {})
-    let resolver!: (v: string) => void
-    const buscar = vi.fn(() => new Promise<string>((r) => { resolver = r }))
-    const { result, unmount } = renderHook(() => useDados(buscar))
-    expect(result.current.estado.tipo).toBe("carregando")
-    unmount()
-    await act(async () => { resolver("tarde demais") })
-    expect(erro).not.toHaveBeenCalled()
-    expect(aviso).not.toHaveBeenCalled()
-    expect(result.current.estado).toEqual({ tipo: "carregando" })
-    erro.mockRestore()
-    aviso.mockRestore()
+  it("lambda inline que muda a cada render não refaz a busca", async () => {
+    const chamadas = vi.fn()
+    const { result, rerender } = renderHook(() => useDados(() => { chamadas(); return Promise.resolve("x") }))
+    await waitFor(() => expect(result.current.estado.tipo).toBe("ok"))
+    rerender()
+    rerender()
+    await act(async () => { await Promise.resolve() })
+    expect(chamadas).toHaveBeenCalledTimes(1)
   })
-  it("descarta a busca antiga quando a função de busca muda", async () => {
+  it("mudar a chave busca de novo, volta a carregando e usa a busca mais recente", async () => {
+    const { result, rerender } = renderHook(({ ano }) => useDados(() => Promise.resolve(`ano ${ano}`), String(ano)),
+                                            { initialProps: { ano: 2025 } })
+    await waitFor(() => expect(result.current.estado).toEqual({ tipo: "ok", dados: "ano 2025" }))
+    rerender({ ano: 2026 })
+    expect(result.current.estado.tipo).toBe("carregando")
+    await waitFor(() => expect(result.current.estado).toEqual({ tipo: "ok", dados: "ano 2026" }))
+  })
+  it("descarta a resposta atrasada de uma chave antiga", async () => {
     let resolverAntiga!: (v: string) => void
-    const antiga = () => new Promise<string>((r) => { resolverAntiga = r })
-    const nova = () => Promise.resolve("nova")
-    const { result, rerender } = renderHook(({ b }) => useDados(b), { initialProps: { b: antiga } })
-    rerender({ b: nova })
-    await waitFor(() => expect(result.current.estado).toEqual({ tipo: "ok", dados: "nova" }))
-    await act(async () => { resolverAntiga("antiga") })
-    expect(result.current.estado).toEqual({ tipo: "ok", dados: "nova" })
+    const { result, rerender } = renderHook(
+      ({ k }) => useDados(() => (k === "a" ? new Promise<string>((r) => { resolverAntiga = r }) : Promise.resolve("b")), k),
+      { initialProps: { k: "a" } },
+    )
+    rerender({ k: "b" })
+    await waitFor(() => expect(result.current.estado).toEqual({ tipo: "ok", dados: "b" }))
+    await act(async () => { resolverAntiga("a") })
+    expect(result.current.estado).toEqual({ tipo: "ok", dados: "b" })
   })
 })

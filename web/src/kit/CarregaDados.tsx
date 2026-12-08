@@ -3,14 +3,16 @@ import { useDados } from "@/hooks/useDados"
 
 interface Props<T> {
   buscar: () => Promise<T>
+  /** Muda → busca de novo (ex.: ano ou ticker). Omitida: busca uma vez. */
+  chave?: string
   vazio?: (dados: T) => boolean
   mensagemVazio?: string
   children: (dados: T) => ReactNode
 }
 
 /** Estados padrão de tela: carregando, erro (com nova tentativa), vazio e pronto. */
-export function CarregaDados<T>({ buscar, vazio, mensagemVazio = "Sem dados para mostrar.", children }: Props<T>) {
-  const { estado, recarregar } = useDados(buscar)
+export function CarregaDados<T>({ buscar, chave, vazio, mensagemVazio = "Sem dados para mostrar.", children }: Props<T>) {
+  const { estado, recarregar } = useDados(buscar, chave)
   if (estado.tipo === "carregando") {
     return <p role="status" style={{ color: "var(--texto-suave)" }}>Carregando…</p>
   }
