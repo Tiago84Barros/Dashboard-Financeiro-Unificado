@@ -32,6 +32,10 @@ fecha os dois regimes sem ceder, ao custo de 0,18% de utilidade no easing.
 
 ## Validação point-in-time local
 
+> **Superada.** Os números desta seção (14/09/2026) usavam rendimento
+> inflado. A medição vigente é a de "Validação refeita em 07/12/2026":
+> excesso de −0,20 p.p./mês sobre o IFIX, status `blocked`.
+
 Walk-forward do otimizador v6.8 executado no warehouse local com dados
 observáveis em cada corte, em 14 de setembro de 2026:
 
@@ -87,11 +91,35 @@ O backtest roda com `top_n = 12`, igual ao piso de cardinalidade, enquanto a
 tela entrega até 14 ativos. A curva medida é, portanto, a da carteira no
 piso, não a da carteira cheia.
 
+## Validação refeita em 07/12/2026 (motor corrigido)
+
+Rodada de `scripts/run_fii_optimizer_pit_local.py` (10 anos, `top_n = 12`)
+no warehouse local, com a renda corrigida (#825, #828, #829) e a Selic do
+dia da decisão (#836). Run de validação 165, backtest 69, snapshots
+25.725. Status: **blocked**.
+
+- períodos com retorno utilizável: 117 (116 com excesso);
+- viabilidade do otimizador: 100%; violações de restrição: 0;
+- retorno médio mensal líquido: 0,3533%; IFIX: 0,5524%;
+- **excesso médio mensal: −0,2024 ponto percentual**;
+- bootstrap do excesso: −0,4564 a +0,0289 p.p. ao mês (contém o zero, por
+  pouco);
+- information ratio: −0,4680;
+- drawdown máximo: −22,0%; turnover anualizado: 2,83 vezes;
+- por padrão de carteira: padrão da casa (101 períodos) −0,201 p.p.;
+  exceção (16 períodos) −0,210 p.p.
+
+Blocker registrado: "carteira não ganha do IFIX: excesso médio líquido de
+−0,202 p.p./mês no walk-forward". Os +0,149 p.p. e o IR de 0,4516 de
+14/09 vinham do rendimento inflado em 79 fundos. A rodada de 19/11 (116
+períodos, −0,19 p.p./mês) já apontava para isso; a de hoje confirma com o
+motor corrigido. Nenhuma estratégia de FII bate o IFIX nesta régua.
+
 ## Provento da época sobre preço da época (dados da validação, 02/12/2026)
 
-**Os números da validação acima foram medidos com o rendimento inflado e
-precisam ser refeitos.** A fórmula não mudou (`6.10.0` fica); mudou o dado que
-a validação lê.
+**Os números da validação de 14/09 foram medidos com o rendimento inflado.
+Foram refeitos em 07/12/2026 (seção abaixo) e o resultado se inverteu.** A
+fórmula não mudou (`6.10.0` fica); mudou o dado que a validação lê.
 
 ### O defeito
 
@@ -254,11 +282,9 @@ Na `3.5.0` a fatia ausente rende zero no período, pela mesma regra, e o
 resultado grava `saida_de_campo` (peso ausente médio, máximo e períodos
 afetados), que a tela já sabia exibir.
 
-**A validação de 14/09/2026 precisa ser refeita** no warehouse local
-(`scripts/run_fii_optimizer_pit_local.py`). Retorno médio, excesso, IC e
-regimes acima só mudam nos períodos em que algum fundo da carteira ficou
-sem retorno; enquanto a nova safra não for gravada, eles podem estar
-inflados nesses períodos.
+A validação de 14/09/2026 foi refeita em 07/12/2026 no warehouse local
+(`scripts/run_fii_optimizer_pit_local.py`); ver "Validação refeita em
+07/12/2026".
 
 ## Setor de inquilino só se cobra de quem tem inquilino (parser CVM 1.7.0)
 
