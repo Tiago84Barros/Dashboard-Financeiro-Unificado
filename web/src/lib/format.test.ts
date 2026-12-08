@@ -17,6 +17,18 @@ describe("format pt-BR", () => {
     expect(percentual(8.5, true)).toBe("+8,5%")
     expect(percentual(-2.25, true)).toBe("-2,3%")
   })
+  it("valor ausente ou inválido vira N/D, nunca R$ NaN", () => {
+    for (const v of [null, undefined, NaN, Infinity]) {
+      expect(moeda(v)).toBe("N/D")
+      expect(moedaCompacta(v)).toBe("N/D")
+      expect(percentual(v)).toBe("N/D")
+      expect(percentual(v, true)).toBe("N/D")
+    }
+  })
+  it("zero continua sendo número, não ausência", () => {
+    expect(n(moeda(0))).toBe("R$ 0,00")
+    expect(percentual(0, true)).toBe("0,0%")
+  })
   it("dataCurta", () => {
     expect(dataCurta("2026-12-07")).toBe("07/12")
   })

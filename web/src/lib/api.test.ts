@@ -25,4 +25,14 @@ describe("buscarDashboard", () => {
     }))
     await expect(buscarDashboard()).rejects.toThrow("A API respondeu 500.")
   })
+  it("API desligada vira mensagem legível em português", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
+    await expect(buscarDashboard()).rejects.toThrow(/Não foi possível falar com a API local \(127\.0\.0\.1:8000\)\. Ela está rodando\?/)
+  })
+  it("detail que não é texto (422 do FastAPI) cai na mensagem padrão", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false, status: 422, json: async () => ({ detail: [{ loc: ["query"], msg: "x" }] }),
+    }))
+    await expect(buscarDashboard()).rejects.toThrow("A API respondeu 422.")
+  })
 })

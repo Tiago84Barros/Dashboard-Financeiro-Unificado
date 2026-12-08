@@ -128,3 +128,27 @@
     @apply font-sans;
     }
 }
+
+:root {
+  --cor-positivo: #00c896;
+  --cor-alerta: #f6c90e;
+  --cor-negativo: #fc5c7d;
+  --cor-info: #4a9eff;
+  --cor-invest: #9b59b6;
+  --fundo: #f6f7f9;
+  --cartao: #ffffff;
+  --borda: #e3e6ea;
+  --texto: #14181f;
+  --texto-suave: #5b6472;
+}
+.dark {
+  --fundo: #0e1117;
+  --cartao: #161b24;
+  --borda: #262d3a;
+  --texto: #e8ecf2;
+  --texto-suave: #9aa4b2;
+}
+body { background: var(--fundo); color: var(--texto); font-family: Inter, system-ui, sans-serif; }
+@keyframes entrada { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.entrada { animation: entrada 0.45s ease both; }
+@media (prefers-reduced-motion: reduce) { .entrada { animation: none; } }

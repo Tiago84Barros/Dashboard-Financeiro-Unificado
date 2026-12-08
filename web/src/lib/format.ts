@@ -7,15 +7,21 @@ const BRL_COMPACTO = new Intl.NumberFormat("pt-BR", {
 })
 const PCT = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
+const ND = "N/D"
+const valido = (v: number | null | undefined): v is number =>
+  v !== null && v !== undefined && Number.isFinite(v)
+
 export function moeda(v: number | null | undefined): string {
-  return v === null || v === undefined ? "N/D" : BRL.format(v)
+  return valido(v) ? BRL.format(v) : ND
 }
 
-export function moedaCompacta(v: number): string {
+export function moedaCompacta(v: number | null | undefined): string {
+  if (!valido(v)) return ND
   return Math.abs(v) >= 1000 ? BRL_COMPACTO.format(v) : BRL_INT.format(v)
 }
 
-export function percentual(v: number, sinal = false): string {
+export function percentual(v: number | null | undefined, sinal = false): string {
+  if (!valido(v)) return ND
   const texto = `${PCT.format(v)}%`
   return sinal && v > 0 ? `+${texto}` : texto
 }
