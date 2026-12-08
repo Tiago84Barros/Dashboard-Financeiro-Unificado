@@ -108,7 +108,7 @@ def medir() -> dict:
         fita = pit._load_fita_mensal(conn)
         fita_diaria = pit._load_fita_diaria(conn)
         bruto = pd.read_sql(text(
-            "SELECT ticker, type, ex_date, amount, created_at FROM market.dividends "
+            "SELECT ticker, type, ex_date, payment_date, amount, created_at FROM market.dividends "
             "WHERE amount > 0"), conn)
         cotas = pit.bases_de_cotas_do_armazem(conn)
     _, dividends, observations, _, _ = quadros
@@ -124,12 +124,24 @@ def medir() -> dict:
     bruto["ex_date"] = pd.to_datetime(bruto["ex_date"], errors="coerce")
     bruto["created_at"] = pd.to_datetime(bruto["created_at"], utc=True)
     # A trava de vazamento olha só os eventos que entram no DY: renda (sem
-    # amortização) e os que sobrevivem à junção por evento de `renda_por_evento`.
-    # `created_at` vem da primeira linha bruta daquele (ticker, data-ex).
-    primeiro = (apenas_renda(bruto).groupby(["ticker", "ex_date"])["created_at"]
-                .min().reset_index())
-    primeiro_carregamento = renda[["ticker", "ex_date"]].drop_duplicates().merge(
-        primeiro, on=["ticker", "ex_date"], how="inner")
+    # amortização) e os que sobrevivem à junção por evento de `renda_por_evento`,
+    # um por (ticker, tipo, data-ex, pagamento, valor). `created_at` é o da linha
+    # bruta idêntica ao evento; se o evento é soma de linhas, vale a mais nova do
+    # (ticker, tipo, data-ex). Dois tipos no mesmo dia não se mascaram.
+    bruto_renda = apenas_renda(bruto).copy()
+    bruto_renda["payment_date"] = pd.to_datetime(bruto_renda.get("payment_date"), errors="coerce")
+    bruto_renda["amount"] = pd.to_numeric(bruto_renda["amount"], errors="coerce").astype(float)
+    renda["amount"] = pd.to_numeric(renda["amount"], errors="coerce").astype(float)
+    chave = ["ticker", "type", "ex_date", "payment_date", "amount"]
+    renda["payment_date"] = pd.to_datetime(renda["payment_date"], errors="coerce")
+    exato = bruto_renda.groupby(chave, dropna=False)["created_at"].min().reset_index()
+    do_dia = (bruto_renda.groupby(["ticker", "type", "ex_date"])["created_at"]
+              .max().rename("created_dia").reset_index())
+    primeiro_carregamento = (renda.merge(exato, on=chave, how="left")
+                             .merge(do_dia, on=["ticker", "type", "ex_date"], how="left"))
+    primeiro_carregamento["created_at"] = primeiro_carregamento["created_at"].fillna(
+        primeiro_carregamento["created_dia"])
+    primeiro_carregamento = primeiro_carregamento.dropna(subset=["created_at"])
 
     obs = observations.copy()
     obs["reference_date"] = pd.to_datetime(obs["reference_date"])
@@ -204,7 +216,7 @@ def medir() -> dict:
                     continue
                 real = float(pago.get(t, 0.0)) / float(preco) * 365 / HORIZONTE
                 tabelas.append({"data": data, "ticker": t, "mensal": t in mensais,
-                                "fecha": horizonte_fecha, "dy_a": float(ra["dy_12m"]),
+                                "fecha": horizonte_fecha, "carregado_depois": t in depois, "dy_a": float(ra["dy_12m"]),
                                 "dy_b": float(rb["dy_12m"]), "real": real,
                                 "erro_a": abs(float(ra["dy_12m"]) - real),
                                 "erro_b": abs(float(rb["dy_12m"]) - real)})
@@ -215,9 +227,8 @@ def medir() -> dict:
     resultado: dict = {"limite_dias": LIMITE_DIAS, "ultimo_provento": str(ultimo_provento.date()),
                        "por_decisao": por_decisao, "n_primario": int(len(primario))}
     fundos_primarios = int(primario["ticker"].nunique()) if len(primario) else 0
-    depois_total = sum(por_decisao[d]["mensais_com_dividendo_carregado_depois"]
-                       for d in PRIMARIAS if por_decisao[d]["horizonte_fecha"])
-    parcela_depois = (depois_total / len(primario)) if len(primario) else None
+    # Fração sobre a amostra primária já filtrada (mesmas exclusões do desfecho).
+    parcela_depois = float(primario["carregado_depois"].mean()) if len(primario) else None
     resultado["parcela_com_dividendo_carregado_depois"] = parcela_depois
     if len(primario):
         ic = _bootstrap(primario)
