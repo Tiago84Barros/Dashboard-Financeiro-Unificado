@@ -1,0 +1,47 @@
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { FiltroBusca, FiltroSelecao, useFiltroUrl } from "./Filtros"
+
+beforeEach(() => { window.location.hash = "#/tela" })
+afterEach(() => vi.useRealTimers())
+
+describe("useFiltroUrl", () => {
+  it("usa o padrão sem parâmetro e grava mudanças na URL", async () => {
+    const { result } = renderHook(() => useFiltroUrl("ano", "2026"))
+    expect(result.current[0]).toBe("2026")
+    act(() => result.current[1]("2025"))
+    await waitFor(() => expect(result.current[0]).toBe("2025"))
+    expect(window.location.hash).toBe("#/tela?ano=2025")
+  })
+  it("gravar o padrão limpa a chave", async () => {
+    window.location.hash = "#/tela?ano=2025"
+    const { result } = renderHook(() => useFiltroUrl("ano", "2026"))
+    act(() => result.current[1]("2026"))
+    await waitFor(() => expect(window.location.hash).toBe("#/tela"))
+  })
+})
+
+describe("FiltroSelecao", () => {
+  it("troca a opção e grava na URL", async () => {
+    render(<FiltroSelecao nome="ano" rotulo="Ano" padrao="2026"
+                          opcoes={[{ valor: "2026", rotulo: "2026" }, { valor: "2025", rotulo: "2025" }]} />)
+    fireEvent.change(screen.getByLabelText("Ano"), { target: { value: "2025" } })
+    await waitFor(() => expect(window.location.hash).toBe("#/tela?ano=2025"))
+    expect((screen.getByLabelText("Ano") as HTMLSelectElement).value).toBe("2025")
+  })
+})
+
+describe("FiltroBusca", () => {
+  it("só grava na URL depois da pausa na digitação", () => {
+    vi.useFakeTimers()
+    render(<FiltroBusca nome="q" rotulo="Buscar" atrasoMs={250} />)
+    const campo = screen.getByLabelText("Buscar") as HTMLInputElement
+    fireEvent.change(campo, { target: { value: "al" } })
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(window.location.hash).toBe("#/tela")
+    fireEvent.change(campo, { target: { value: "alfa" } })
+    act(() => { vi.advanceTimersByTime(250) })
+    expect(window.location.hash).toBe("#/tela?q=alfa")
+    expect(campo.value).toBe("alfa")
+  })
+})
