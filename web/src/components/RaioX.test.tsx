@@ -80,6 +80,16 @@ describe("RaioX", () => {
     expect(screen.getByTestId("metrica-top5").textContent).toContain("Maior posição indisponível")
   })
 
+  it("métrica ausente não leva tom de bom resultado: N/D sai neutro", () => {
+    const m = { ...d.raio_x.metricas, rentabilidade: NaN, n_efetivo: NaN, top5_pct: NaN }
+    render(<RaioX dados={com({ metricas: m })} />)
+    for (const id of ["metrica-rentabilidade", "metrica-n-efetivo", "metrica-top5"]) {
+      const valor = screen.getByTestId(id).children[1] as HTMLElement
+      expect(valor.textContent).toBe("N/D")
+      expect(valor.style.color).toBe("var(--texto-suave)")
+    }
+  })
+
   it("lista as classes e o Brasil x Exterior com valores formatados", () => {
     render(<RaioX dados={d.raio_x} />)
     expect(n(screen.getByTestId("classe-Ações").textContent)).toContain("R$ 600,00")
@@ -94,7 +104,7 @@ describe("RaioX", () => {
     expect(n(screen.getByTestId("tabela-evolucao").textContent)).toContain("R$ 950,00")
   })
 
-  it("classe com valor negativo ou zero fica fora da rosca, sem quebrar", () => {
+  it("classe negativa ou zerada sai da rosca mas continua na lista, com a nota", () => {
     pedirMenosMovimento()
     const classes = [
       { nome: "Ações", valor: 600, pct: 100, cor: null },
@@ -103,10 +113,34 @@ describe("RaioX", () => {
     ]
     const { container } = render(<RaioX dados={com({ classes })} />)
     expect(container.querySelectorAll(".recharts-pie-sector path")).toHaveLength(1)
-    expect(screen.queryByTestId("classe-Dívida")).not.toBeInTheDocument()
+    const divida = screen.getByTestId("classe-Dívida")
+    expect(n(divida.textContent)).toContain("-R$ 50,00")
+    expect(divida.textContent).toContain("-8,0%")
+    expect(n(screen.getByTestId("classe-Caixa").textContent)).toContain("R$ 0,00")
+    expect(screen.getByTestId("nota-rosca").textContent).toBe("2 classes com saldo negativo ou zero não aparecem na rosca.")
   })
 
-  it("sem classes positivas diz que não há o que mostrar", () => {
+  it("com uma só classe fora da rosca, a nota fica no singular", () => {
+    const classes = [{ nome: "Ações", valor: 600, pct: 100, cor: null }, { nome: "Dívida", valor: -50, pct: -8, cor: null }]
+    render(<RaioX dados={com({ classes })} />)
+    expect(screen.getByTestId("nota-rosca").textContent).toBe("1 classe com saldo negativo ou zero não aparece na rosca.")
+  })
+
+  it("com todas as classes positivas não há nota", () => {
+    render(<RaioX dados={d.raio_x} />)
+    expect(screen.queryByTestId("nota-rosca")).not.toBeInTheDocument()
+  })
+
+  it("só classes não positivas: sem rosca, mas a lista e a nota aparecem", () => {
+    pedirMenosMovimento()
+    const classes = [{ nome: "Dívida", valor: -50, pct: -100, cor: null }]
+    const { container } = render(<RaioX dados={com({ classes })} />)
+    expect(container.querySelector(".recharts-pie")).toBeNull()
+    expect(screen.getByTestId("classe-Dívida")).toBeInTheDocument()
+    expect(screen.getByTestId("nota-rosca")).toBeInTheDocument()
+  })
+
+  it("sem classes diz que não há o que mostrar", () => {
     render(<RaioX dados={com({ classes: [] })} />)
     expect(screen.getByText("Sem classes de ativos para mostrar.")).toBeInTheDocument()
   })
@@ -167,9 +201,12 @@ describe("RaioX", () => {
 
   it("com menos movimento pedido, o raio-x desenha sem animação", () => {
     const mm = pedirMenosMovimento()
-    render(<RaioX dados={d.raio_x} />)
+    const { container } = render(<RaioX dados={d.raio_x} />)
     expect(mm).toHaveBeenCalledWith("(prefers-reduced-motion: reduce)")
     expect(screen.getByText("Raio X do portfólio investido")).toBeInTheDocument()
+    // Sem animação, a rosca já sai completa (no 1º quadro de uma animação ela sairia vazia).
+    expect(container.querySelectorAll(".recharts-pie-sector path")).toHaveLength(3)
+    expect(container.querySelectorAll(".recharts-bar-rectangle path").length).toBeGreaterThan(0)
   })
 })
 

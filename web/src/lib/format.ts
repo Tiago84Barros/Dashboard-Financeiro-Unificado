@@ -10,7 +10,7 @@ const PCT = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFr
 const DEC1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 const ND = "N/D"
-const valido = (v: number | null | undefined): v is number =>
+export const valido = (v: number | null | undefined): v is number =>
   v !== null && v !== undefined && Number.isFinite(v)
 
 export function moeda(v: number | null | undefined): string {
