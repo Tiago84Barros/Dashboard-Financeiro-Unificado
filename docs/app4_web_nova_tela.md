@@ -32,6 +32,9 @@ mostra o que a API manda.
    Crie os tipos da resposta em `web/src/telas/<tela>/` e uma função de busca
    com `buscarJson<T>("/api/<tela>")` (de `web/src/lib/api.ts`). Os tipos
    espelham o JSON do montador: um campo novo no Python é um campo novo aqui.
+   Atenção ao copiar o Dashboard: herdado do piloto, ele ainda usa
+   `web/src/types.ts` e `buscarDashboard` em `web/src/lib/api.ts`. Tela nova usa
+   a pasta da própria tela.
 
 5. **Tela em `web/src/telas/<tela>/Tela.tsx`.**
    Monte sobre `CarregaDados` (carregando, erro e vazio já vêm prontos) e os
