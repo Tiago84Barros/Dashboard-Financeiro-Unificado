@@ -16,7 +16,8 @@ def test_comandos_sobem_api_e_front_nas_pastas_certas():
 
 
 def test_nenhum_comando_troca_o_host():
+    # Executáveis fixos: o caminho real do Python do CI (hostedtoolcache) contém "host".
     # O host vem de api.main.HOST e de web/vite.config.ts (127.0.0.1); o script não passa --host.
-    for _nome, cmd, _pasta in dev_web.comandos():
+    for _nome, cmd, _pasta in dev_web.comandos(python="py-x", npm="npm-x"):
         assert not any("host" in parte.lower() for parte in cmd)
     assert isinstance(dev_web.RAIZ, Path)
