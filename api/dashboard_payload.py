@@ -1,0 +1,237 @@
+"""Monta o JSON do Dashboard Geral para o piloto web.
+
+Chama as mesmas funções de ``core/`` que ``views/dashboard_geral.py::render``
+chama, e as mesmas contas de ``core.dashboard_geral_calc``. Nada aqui lê ou
+escreve em banco por conta própria. Números vão crus; o formato é do front.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date, datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from core.controle import get_gastos_categoria_anual, get_historico_anual
+from core.controle_indicadores import indicadores_caixa
+from core.dashboard_geral_calc import (
+    MESES_PT,
+    ROTULO_STATUS_CAIXA,
+    leitura_do_mes,
+    maior_posicao,
+    maiores_posicoes,
+    mes_parcial_ate,
+    n_efetivo,
+    portfolio_position_label,
+    rotulo_do_periodo,
+    rotulo_fonte,
+    rotulo_taxa,
+    short_asset_label,
+    split_br_ext,
+    tom_rentabilidade,
+    tom_saldo,
+    tom_taxa,
+    top5_pct,
+)
+from core.financeiro import get_visao_geral, patrimonio_investido_confiavel
+from core.investimentos import (
+    get_carteira,
+    get_cashflow_mensal,
+    get_evolucao_patrimonial,
+)
+from core.secoes_app import visiveis_da_sessao
+
+_CAIXA = "controle_financeiro"
+_CARTEIRA = "investimentos"
+_META_POUPANCA = 30.0
+# Mesmo fuso da tela do Streamlit (views/dashboard_geral.py::render).
+_FUSO = "America/Cayenne"
+
+
+class DashboardIndisponivel(RuntimeError):
+    """A fonte base (visão geral) não respondeu: sem ela não há painel."""
+
+
+def _ler(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -> Any:
+    """Lê uma fonte. Se falhar, devolve o padrão e NOMEIA a falha em `avisos`."""
+    try:
+        return leitor()
+    except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
+        avisos.append(f"Fonte indisponível: {nome} ({type(exc).__name__}).")
+        return padrao
+
+
+def _f(valor: Any) -> float:
+    return float(valor or 0.0)
+
+
+def _rotulo_mes(h: dict) -> str:
+    return f"{MESES_PT[h['mes']]}/{str(h['ano'])[2:]}"
+
+
+def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = None) -> dict:
+    hoje = hoje or datetime.now(ZoneInfo(_FUSO)).date()
+    areas = visiveis_da_sessao() if areas is None else areas
+    tem_caixa = _CAIXA in areas
+    tem_carteira = _CARTEIRA in areas
+    avisos: list[str] = []
+
+    try:
+        d = get_visao_geral()
+    except Exception as exc:  # noqa: BLE001
+        raise DashboardIndisponivel(f"Visão geral indisponível ({type(exc).__name__}).") from exc
+
+    hist_cashflow = _ler("fluxo de caixa mensal", get_cashflow_mensal, [], avisos) if tem_caixa else []
+    hist_anual = (
+        _ler("histórico anual", get_historico_anual, {}, avisos) if tem_caixa or tem_carteira else {}
+    )
+    carteira = _ler("carteira", get_carteira, {}, avisos) if tem_carteira else {}
+    evolucao = _ler("evolução patrimonial", get_evolucao_patrimonial, {}, avisos) if tem_carteira else {}
+    cats = (
+        _ler("categorias de despesa", lambda: get_gastos_categoria_anual(hoje.year), [], avisos)
+        if tem_caixa else []
+    )
+
+    cur = next((h for h in hist_cashflow if h["ano"] == hoje.year and h["mes"] == hoje.month), None)
+    receitas = cur["receitas"] if cur else d["fluxo_mes"]["receitas"]
+    despesas = cur["despesas"] if cur else d["fluxo_mes"]["despesas"]
+    aportes = cur.get("investimentos", 0.0) if cur else 0.0
+    mes_corrente = cur is not None or not tem_caixa
+
+    pat = d["patrimonio"]
+    ind = indicadores_caixa(receitas, despesas, aportes)
+    taxa = ind["poupanca_alocada_pct"] or 0.0
+    de_caixa_anterior = bool(ind["poupanca_de_caixa_anterior"])
+    rentab = _f(carteira.get("rentabilidade_total_pct"))
+    portfolio = d.get("portfolio") or {}
+    prov_mes, prov_ano = portfolio.get("dividendos_mes"), portfolio.get("dividendos_ano")
+    indisponivel = prov_mes is None or prov_ano is None
+    fonte_rotulo, fonte_tom = rotulo_fonte(d.get("data_source", "mock"))
+
+    patrimonio_investido = patrimonio_investido_confiavel(carteira, pat) if tem_carteira else None
+    parcial = mes_parcial_ate(mes_corrente, hoje)
+
+    fora_do_total = (pat.get("fora_do_total") or []) if tem_carteira else []
+    if fora_do_total:
+        avisos.append("Fora do patrimônio por falta de câmbio válido: " + ", ".join(fora_do_total) + ".")
+
+    hist6 = sorted(hist_cashflow, key=lambda h: (h["ano"], h["mes"]))[-6:]
+    total_cats = sum(_f(c["gasto"]) for c in cats)
+    anos = hist_anual.get("anos", []) if hist_anual else []
+    por_ano = hist_anual.get("por_ano", {}) if hist_anual else {}
+
+    posicoes = carteira.get("posicoes", []) if carteira else []
+    total_mercado = _f(carteira.get("total_mercado")) if carteira else 0.0
+    br, ext = split_br_ext(posicoes)
+    maior = maior_posicao(posicoes)
+    snapshots = evolucao.get("snapshots", []) if isinstance(evolucao, dict) else []
+    if tem_carteira and posicoes and not snapshots:
+        avisos.append("Evolução patrimonial sem snapshots suficientes.")
+
+    return {
+        "meta": {
+            "periodo": rotulo_do_periodo(mes_corrente, d, hoje),
+            "data_source": d.get("data_source", "mock"),
+            "fonte_rotulo": fonte_rotulo,
+            "fonte_tom": fonte_tom,
+            "parcial_ate": parcial.isoformat() if parcial else None,
+            "tem_caixa": tem_caixa,
+            "tem_carteira": tem_carteira,
+        },
+        "kpis": {
+            "patrimonio_investido": {
+                "valor": patrimonio_investido,
+                "num_ativos": int(carteira.get("num_ativos") or 0) if carteira else 0,
+            },
+            "saldo_mes": {
+                "valor": ind["saldo"],
+                "status": ind["status"],
+                "rotulo_status": ROTULO_STATUS_CAIXA[ind["status"]],
+                "tom": tom_saldo(ind["status"]),
+            },
+            "taxa_poupanca": {
+                "valor": taxa,
+                "meta": _META_POUPANCA,
+                "sobra": ind["saldo"],
+                "aportes": aportes,
+                "no_teto": bool(ind["poupanca_no_teto"]),
+                "rotulo_status": rotulo_taxa(taxa, de_caixa_anterior),
+                "tom": tom_taxa(taxa, de_caixa_anterior),
+            },
+            "rentabilidade": {"valor": rentab, "tom": tom_rentabilidade(rentab)},
+            "proventos": {
+                "mes": None if indisponivel else float(prov_mes),
+                "ano": None if indisponivel else float(prov_ano),
+            },
+        },
+        "leitura_mes": leitura_do_mes(ind["status"]) if tem_caixa else None,
+        "historico_6m": [
+            {
+                "rotulo": _rotulo_mes(h), "ano": h["ano"], "mes": h["mes"],
+                "receitas": _f(h["receitas"]), "despesas": _f(h["despesas"]),
+                "investimentos": _f(h.get("investimentos")),
+            }
+            for h in hist6
+        ],
+        "categorias_ano": {
+            "ano": hoje.year,
+            "itens": [
+                {
+                    "nome": str(c["nome"]), "gasto": _f(c["gasto"]),
+                    "pct": _f(c["gasto"]) / total_cats * 100 if total_cats else 0.0,
+                }
+                for c in cats
+            ],
+        },
+        "ano_a_ano": [
+            {
+                "ano": a, "receitas": _f(por_ano[a]["receitas"]),
+                "despesas": _f(por_ano[a]["despesas"]),
+                "investimentos": _f(por_ano[a].get("investimentos")),
+            }
+            for a in anos
+        ],
+        "raio_x": {
+            "metricas": {
+                "rentabilidade": rentab,
+                "pct_exterior": (ext / total_mercado * 100) if total_mercado else 0.0,
+                "valor_exterior": ext,
+                "n_efetivo": n_efetivo(posicoes),
+                "top5_pct": top5_pct(posicoes),
+                "maior_posicao": (
+                    {
+                        "rotulo": short_asset_label(portfolio_position_label(maior), 24),
+                        "pct": _f(maior.get("pct_carteira")),
+                    }
+                    if maior else None
+                ),
+            },
+            "classes": [
+                {
+                    "nome": c["nome"], "valor": _f(c["valor"]),
+                    "pct": _f(c.get("pct_carteira")), "cor": c.get("cor"),
+                }
+                for c in (d.get("classes_ativo") or [])
+            ] if tem_carteira else [],
+            "br_ext": {"brasil": br, "exterior": ext},
+            "top_posicoes": [
+                {
+                    "rotulo": short_asset_label(portfolio_position_label(p)),
+                    "ticker": str(p.get("ticker") or ""),
+                    "classe": str(p.get("classe") or ""),
+                    "valor": _f(p.get("valor_mercado")),
+                    "pct": _f(p.get("pct_carteira")),
+                    "cor": p.get("cor"),
+                }
+                for p in maiores_posicoes(posicoes, 10)
+            ],
+            "evolucao": [
+                {
+                    "rotulo": s.get("label"),
+                    "mercado": _f(s.get("valor_mercado")),
+                    "investido": s.get("valor_investido"),
+                }
+                for s in snapshots
+            ],
+        },
+        "avisos": avisos,
+    }
