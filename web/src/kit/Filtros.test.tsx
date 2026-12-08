@@ -22,6 +22,18 @@ describe("useFiltroUrl", () => {
 })
 
 describe("FiltroSelecao", () => {
+  const opcoes = [{ valor: "2026", rotulo: "2026" }, { valor: "2025", rotulo: "2025" }]
+  it("valor da URL fora das opções cai no padrão, no campo e no estado", () => {
+    window.location.hash = "#/tela?ano=1999"
+    render(<FiltroSelecao nome="ano" rotulo="Ano" padrao="2026" opcoes={opcoes} />)
+    expect((screen.getByLabelText("Ano") as HTMLSelectElement).value).toBe("2026")
+    const { result } = renderHook(() => useFiltroUrl("ano", "2026", ["2026", "2025"]))
+    expect(result.current[0]).toBe("2026")
+  })
+  it("padrão fora das opções cai na primeira opção", () => {
+    render(<FiltroSelecao nome="ano" rotulo="Ano" padrao="1999" opcoes={opcoes} />)
+    expect((screen.getByLabelText("Ano") as HTMLSelectElement).value).toBe("2026")
+  })
   it("troca a opção e grava na URL", async () => {
     render(<FiltroSelecao nome="ano" rotulo="Ano" padrao="2026"
                           opcoes={[{ valor: "2026", rotulo: "2026" }, { valor: "2025", rotulo: "2025" }]} />)

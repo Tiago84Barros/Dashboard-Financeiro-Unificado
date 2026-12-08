@@ -16,6 +16,10 @@ describe("Abas", () => {
     expect(screen.getByText("conteúdo um")).toBeInTheDocument()
     expect(screen.queryByText("conteúdo dois")).not.toBeInTheDocument()
   })
+  it("lista vazia não quebra e não renderiza nada", () => {
+    const { container } = render(<Abas rotulo="Seções" abas={[]} />)
+    expect(container).toBeEmptyDOMElement()
+  })
   it("clicar numa aba troca o conteúdo e grava a escolha na URL", async () => {
     render(<Abas rotulo="Seções" abas={abas} />)
     fireEvent.click(screen.getByRole("tab", { name: "Dois" }))

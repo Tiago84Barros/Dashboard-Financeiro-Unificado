@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useRef } from "react"
 import { useRota } from "@/lib/rota"
 
-export function useFiltroUrl(nome: string, padrao: string): [string, (valor: string) => void] {
+/**
+ * Filtro guardado na URL. `validos`, quando dado, lista os valores aceitos: um
+ * valor da URL fora dela (link velho, digitado à mão) cai no `padrao`, para a
+ * tela e o campo nunca divergirem.
+ */
+export function useFiltroUrl(nome: string, padrao: string, validos?: readonly string[]): [string, (valor: string) => void] {
   const { params, mudarParams } = useRota()
-  const valor = params.get(nome) ?? padrao
+  const daUrl = params.get(nome)
+  const valor = daUrl !== null && (!validos || validos.includes(daUrl)) ? daUrl : padrao
   const gravar = useCallback(
     (novo: string) => mudarParams({ [nome]: novo === padrao ? null : novo }),
     [mudarParams, nome, padrao],
@@ -16,7 +22,10 @@ const estiloCampo = { borderColor: "var(--borda)", background: "var(--cartao)", 
 export function FiltroSelecao({ nome, rotulo, opcoes, padrao }: {
   nome: string; rotulo: string; opcoes: { valor: string; rotulo: string }[]; padrao: string
 }) {
-  const [valor, gravar] = useFiltroUrl(nome, padrao)
+  const valores = opcoes.map((o) => o.valor)
+  // Padrão fora das opções (erro de quem chama): cai na primeira, para o campo nunca ficar sem seleção.
+  const padraoValido = valores.includes(padrao) ? padrao : (valores[0] ?? padrao)
+  const [valor, gravar] = useFiltroUrl(nome, padraoValido, valores)
   return (
     <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--texto-suave)" }}>
       {rotulo}

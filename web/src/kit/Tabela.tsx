@@ -98,7 +98,7 @@ export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, tota
             <tr data-testid="linha-total" className="border-t font-semibold" style={{ borderColor: "var(--borda)" }}>
               {colunas.map((c) => (
                 <td key={c.chave} className={`px-2 py-1 ${alinhamento(c)}`}>
-                  {c.chave in total ? celula(c, total[c.chave], null) : ""}
+                  {Object.hasOwn(total, c.chave) ? celula(c, total[c.chave], null) : ""}
                 </td>
               ))}
             </tr>

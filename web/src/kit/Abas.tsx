@@ -7,9 +7,8 @@ export interface Aba { id: string; rotulo: string; conteudo: ReactNode }
 /** Abas com a escolha na URL (`?aba=<id>`). Subabas: outro `Abas` com `nome="subaba"`. */
 export function Abas({ rotulo, abas, nome = "aba" }: { rotulo: string; abas: Aba[]; nome?: string }) {
   const { params, mudarParams } = useRota()
-  const ativa = abas.find((a) => a.id === params.get(nome)) ?? abas[0]
-
   const botoes = useRef<Record<string, HTMLButtonElement | null>>({})
+  const ativa = abas.find((a) => a.id === params.get(nome)) ?? abas[0]
 
   /** Seleciona a aba `destino` pelo teclado e leva o foco até ela (padrão WAI-ARIA). */
   const irPara = (e: KeyboardEvent, destino: number) => {
@@ -26,6 +25,8 @@ export function Abas({ rotulo, abas, nome = "aba" }: { rotulo: string; abas: Aba
     else if (e.key === "Home") irPara(e, 0)
     else if (e.key === "End") irPara(e, abas.length - 1)
   }
+
+  if (!ativa) return null
 
   return (
     <div>

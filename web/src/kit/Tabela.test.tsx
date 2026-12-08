@@ -41,6 +41,12 @@ describe("Tabela", () => {
                    total={{ nome: "Total", valor: 999 }} />)
     expect(n(screen.getByTestId("linha-total").textContent)).toContain("R$ 999,00")
   })
+  it("coluna chamada 'constructor' não herda do protótipo no total", () => {
+    const cols = [...colunas, { chave: "constructor", rotulo: "Ctor", valor: () => "x" }]
+    render(<Tabela rotulo="t" colunas={cols} linhas={linhas} idLinha={(l) => l.id} total={{ nome: "Total" }} />)
+    const tds = screen.getByTestId("linha-total").querySelectorAll("td")
+    expect(tds[tds.length - 1].textContent).toBe("")
+  })
   it("coluna numérica alinha à direita mesmo com valor nulo na 1ª linha", () => {
     const comNuloPrimeiro: L[] = [
       { id: "a", nome: "Alfa", valor: null },
