@@ -154,37 +154,56 @@ resultado: outro valor é hipótese nova, com variante contada.
 
 ### Medidas
 
-Decisões primárias: **31/08/2026 e 30/09/2026** (horizonte de 60 dias
-fechado e com proventos já carregados). A decisão só entra se a data da
-decisão mais 60 dias estiver até 10 dias antes do último provento carregado
-em `market.dividends`.
+Decisões primárias: **31/08/2026 e 30/09/2026**. A decisão só entra se a
+data mais 60 dias estiver até 10 dias antes do último provento carregado em
+`market.dividends`. Corte de dados: o do motor (23:59:59 UTC do dia da
+decisão), igual para A e B.
 
 - Regra A: produção (`None`). Regra B: limite de 45 dias.
-- Universo: fundos cujo `dy_12m` do snapshot **difere** entre A e B (nos
-  demais A e B são idênticos e não informam nada).
-- Verdade: provento pago de verdade no horizonte, `renda_por_evento` com
-  `ex_date` em (decisão, decisão + 60 dias], somado e dividido pelo preço da
-  época que o próprio motor usa na decisão (mesma escala do `dy_12m`),
-  anualizado por 365/60.
-- **Medida primária:** diferença do erro absoluto médio, `EAM(A) − EAM(B)`,
-  entre `dy_12m` e o rendimento realizado anualizado; positiva favorece B.
-  Intervalo de 95% por bootstrap pareado por fundo (10 mil reamostragens,
-  semente 42), as duas decisões juntas, um fundo contado uma vez por decisão.
-- **Medida secundária** (descritiva, sem veredito): correlação de postos de
-  Spearman entre `dy_12m` e o realizado, em A e em B; e a sobreposição dos 12
-  primeiros do ranking de A e de B em 30/11/2026 (sem horizonte realizado).
-- **Auditoria** (descritiva): quantos fundos mudam o `dy_12m` em cada decisão
-  e a variação mediana, em pontos percentuais.
+- Universo primário: fundos cujo `dy_12m` do snapshot **difere** entre A e B
+  **e** que pagam todo mês: pelo menos 10 dos 12 meses anteriores à decisão
+  com provento de rendimento (contado pelo motor, `renda_por_evento`). Os
+  demais fundos que diferem entram numa análise separada, só descritiva,
+  porque 60 dias contêm zero ou um pagamento deles e o realizado não mede o
+  mesmo que o `dy_12m`.
+- Verdade: provento pago no horizonte, `renda_por_evento` com `ex_date` em
+  (decisão, decisão + 60 dias], somado e dividido pelo preço da época que o
+  motor usa na decisão (mesma escala do `dy_12m`), anualizado por 365/60.
+  É uma aproximação curta do rendimento de 12 meses: o horizonte de 12 meses
+  ainda não existe no dado.
+- **Medida primária:** `EAM(A) − EAM(B)`, o erro absoluto médio entre
+  `dy_12m` e o realizado anualizado; positiva favorece B. Intervalo de 95%
+  por bootstrap **por conglomerado de fundo**: reamostra fundos (10 mil
+  vezes, semente 42) e leva as duas decisões de cada fundo juntas, porque os
+  horizontes se sobrepõem em cerca de 30 dias.
+- **Medida de não pior:** correlação de postos de Spearman entre `dy_12m` e o
+  realizado, calculada com as duas decisões juntas e a amostra comum de A e
+  B (empates por posto médio); `ρ(B) − ρ(A)` com intervalo de 95% pelo mesmo
+  bootstrap.
+- **Descritivas, sem veredito:** sobreposição dos 12 primeiros do ranking de
+  A e de B em 30/11/2026; análise dos fundos que diferem mas não pagam todo
+  mês.
+- **Auditoria** (sem veredito): fundos que mudam o `dy_12m` em cada decisão e
+  a variação mediana em pontos percentuais; quantas das outras cinco métricas
+  também mudam (o veredito **não** cobre elas, só o `dy_12m`); empates de
+  observação com valores diferentes no mesmo (fundo, métrica); dividendos
+  com `ex_date` até a decisão e carregados depois dela (`created_at`, quando
+  a coluna existir).
 
 ### Veredito fixado antes
 
-- **PASSA** (como correção de dado, nunca como ganho de retorno): `EAM(A) −
-  EAM(B) > 0` com o limite inferior do intervalo acima de zero **e** Spearman
-  de B não menor que o de A.
+- **PASSA** (como correção do `dy_12m`, nunca como ganho de retorno):
+  limite inferior do intervalo de `EAM(A) − EAM(B)` acima de zero **e** limite
+  inferior do intervalo de `ρ(B) − ρ(A)` acima de −0,05.
 - **NÃO PASSA**: estimativa pontual de `EAM(A) − EAM(B) <= 0`, ou limite
   superior do intervalo abaixo de zero.
-- **NÃO TESTÁVEL COM ESTE DADO**: qualquer outro caso (intervalo cruza o
-  zero, menos de 30 fundos diferentes por decisão, ou horizonte indisponível).
+- **NÃO TESTÁVEL COM ESTE DADO**: qualquer outro caso, incluindo menos de 30
+  fundos mensais diferentes no total, horizonte indisponível ou mais de 10%
+  desses fundos com dividendo carregado depois da decisão (o valor
+  "calculado na data" deixaria de ser da data).
+- O estimando é local: observações velhas que substituíam `dy_12m` calculado
+  nesta fonte (`brapi_fii_v2`) e nestas duas decisões. Não vale como regra
+  para outra fonte ou safra sem nova medição.
 - Quando a regra passar, ela só é proposta; entrar na tela é decisão do
   usuário, e exige reprocessar as safras e atualizar as três abas de
   Configurações se algo estrutural mudar.
