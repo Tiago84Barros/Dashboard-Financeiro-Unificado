@@ -156,8 +156,12 @@ resultado: outro valor é hipótese nova, com variante contada.
 
 Decisões primárias: **31/08/2026 e 30/09/2026**. A decisão só entra se a
 data mais 60 dias estiver até 10 dias antes do último provento carregado em
-`market.dividends`. Corte de dados: o do motor (23:59:59 UTC do dia da
-decisão), igual para A e B.
+`market.dividends`. "Último provento carregado" é o maior `ex_date` que não
+passa da data da medição (07/12/2026); datas de pagamento no futuro, que a
+fonte traz até 2027, não contam. Por esta regra, em 07/12/2026 só a decisão de
+31/08 fecha o horizonte (31/08 + 60 = 30/10); a de 30/09 (29/11) fica de
+fora do veredito e sai só como descritiva. Corte de dados: o do motor
+(23:59:59 UTC do dia da decisão), igual para A e B.
 
 - Regra A: produção (`None`). Regra B: limite de 45 dias.
 - Universo primário: fundos cujo `dy_12m` do snapshot **difere** entre A e B
