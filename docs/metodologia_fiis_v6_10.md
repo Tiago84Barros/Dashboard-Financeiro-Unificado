@@ -115,6 +115,86 @@ Blocker registrado: "carteira não ganha do IFIX: excesso médio líquido de
 períodos, −0,19 p.p./mês) já apontava para isso; a de hoje confirma com o
 motor corrigido. Nenhuma estratégia de FII bate o IFIX nesta régua.
 
+## H6 — limite de idade da observação (pré-registro de 07/12/2026)
+
+**Isto é um pré-registro do laboratório de hipóteses. Foi escrito e commitado
+antes de qualquer medição. Nada aqui muda a tela.**
+
+### Defeito que motivou
+
+`reconstruct_snapshots` aplica as linhas de `market.fii_metric_observations`
+por cima do valor calculado na data (`dy_12m`, `liquidez_diaria`,
+`total_return_trend`, `max_drawdown`, `income_growth_per_share_3y`,
+`income_recurrence`), sem olhar a idade. As observações `brapi_fii_v2` de
+12 a 16/07/2026 (reference_date de 05/2025 a 16/07/2026) valem em todas as
+decisões de 31/07 a 30/11/2026: em 30/11 o `dy_12m` de 429 fundos é o de
+julho, não o calculado em 30/11.
+
+### Regra proposta (uma só variante)
+
+Com `idade_maxima_observacao_dias = 45`: a observação só sobrepõe um valor
+calculado se `decisão − reference_date <= 45 dias`. Sem valor calculado, ela
+ainda vale (dado velho ganha de nenhum). Vale para todas as métricas acima.
+O parâmetro já existe em `reconstruct_snapshots`, desligado por padrão
+(`None` = regra de produção). **Os 45 dias não serão trocados** depois do
+resultado: outro valor é hipótese nova, com variante contada.
+
+### O que o dado deixa medir (limite antes da medição)
+
+- A regra só muda algo em decisões em que exista observação com mais de 45
+  dias: 31/08, 30/09, 31/10 e 30/11/2026. Antes de julho não há observação
+  `brapi_fii_v2`; as safras (decisão de 31/03) e os 117 períodos do
+  backtest mensal não mudam, salvo uns 3 ou 4 períodos finais.
+- Logo, **retorno de carteira não é testável**: duas ou três decisões, sem
+  horizonte realizado suficiente, não separam efeito nenhum de zero. Não será
+  feita afirmação de retorno em nenhum sentido.
+- O que é testável é a **fidelidade do número**: qual dos dois `dy_12m` (o
+  da observação velha ou o calculado na data) prevê melhor o rendimento
+  que o fundo de fato pagou depois.
+
+### Medidas
+
+Decisões primárias: **31/08/2026 e 30/09/2026** (horizonte de 60 dias
+fechado e com proventos já carregados). A decisão só entra se a data da
+decisão mais 60 dias estiver até 10 dias antes do último provento carregado
+em `market.dividends`.
+
+- Regra A: produção (`None`). Regra B: limite de 45 dias.
+- Universo: fundos cujo `dy_12m` do snapshot **difere** entre A e B (nos
+  demais A e B são idênticos e não informam nada).
+- Verdade: provento pago de verdade no horizonte, `renda_por_evento` com
+  `ex_date` em (decisão, decisão + 60 dias], somado e dividido pelo preço da
+  época que o próprio motor usa na decisão (mesma escala do `dy_12m`),
+  anualizado por 365/60.
+- **Medida primária:** diferença do erro absoluto médio, `EAM(A) − EAM(B)`,
+  entre `dy_12m` e o rendimento realizado anualizado; positiva favorece B.
+  Intervalo de 95% por bootstrap pareado por fundo (10 mil reamostragens,
+  semente 42), as duas decisões juntas, um fundo contado uma vez por decisão.
+- **Medida secundária** (descritiva, sem veredito): correlação de postos de
+  Spearman entre `dy_12m` e o realizado, em A e em B; e a sobreposição dos 12
+  primeiros do ranking de A e de B em 30/11/2026 (sem horizonte realizado).
+- **Auditoria** (descritiva): quantos fundos mudam o `dy_12m` em cada decisão
+  e a variação mediana, em pontos percentuais.
+
+### Veredito fixado antes
+
+- **PASSA** (como correção de dado, nunca como ganho de retorno): `EAM(A) −
+  EAM(B) > 0` com o limite inferior do intervalo acima de zero **e** Spearman
+  de B não menor que o de A.
+- **NÃO PASSA**: estimativa pontual de `EAM(A) − EAM(B) <= 0`, ou limite
+  superior do intervalo abaixo de zero.
+- **NÃO TESTÁVEL COM ESTE DADO**: qualquer outro caso (intervalo cruza o
+  zero, menos de 30 fundos diferentes por decisão, ou horizonte indisponível).
+- Quando a regra passar, ela só é proposta; entrar na tela é decisão do
+  usuário, e exige reprocessar as safras e atualizar as três abas de
+  Configurações se algo estrutural mudar.
+
+### Medição e dados
+
+No motor de produção (`reconstruct_snapshots`) sobre o warehouse local
+(`dfu_warehouse`). Medições reais ficam em `local_staging/laboratorio/`,
+fora do git. O teste do repositório é sintético.
+
 ## Provento da época sobre preço da época (dados da validação, 02/12/2026)
 
 **Os números da validação de 14/09 foram medidos com o rendimento inflado.

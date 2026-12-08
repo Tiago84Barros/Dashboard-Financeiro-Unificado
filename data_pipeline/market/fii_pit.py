@@ -697,6 +697,7 @@ def reconstruct_snapshots(
     exposures: pd.DataFrame, funds: pd.DataFrame, *, start: str | date | None = None,
     end: str | date | None = None, decision_dates: list | None = None,
     fita: pd.DataFrame | None = None, fita_diaria: pd.DataFrame | None = None,
+    idade_maxima_observacao_dias: int | None = None,
 ) -> list[dict]:
     """Snapshots PIT de cada fim de mês entre ``start`` e ``end``.
 
@@ -704,7 +705,12 @@ def reconstruct_snapshots(
     de safras FII só decide em 31/03); a regra de cada data é a mesma.
     ``fita`` (de ``_load_fita_mensal``) põe o preço na escala da época; o VPA
     que confirma a escala longe da fita sai de ``observations``.
-    ``fita_diaria`` (de ``_load_fita_diaria``) dá a liquidez pela fita."""
+    ``fita_diaria`` (de ``_load_fita_diaria``) dá a liquidez pela fita.
+    ``idade_maxima_observacao_dias`` (H6, laboratório): ``None`` mantém a regra
+    de produção, em que a observação mais nova de ``fii_metric_observations``
+    sempre vale por cima do número calculado. Com um limite, a observação com
+    mais de N dias entre ``reference_date`` e a decisão não sobrepõe um valor
+    calculado; sem valor calculado ela ainda vale (dado velho ganha de nenhum)."""
     bundles = _monthly_market_features(prices, dividends, fita=fita,
                                        vpa=_vpa_mensal(observations) if fita is not None else None,
                                        fita_diaria=fita_diaria)
@@ -799,6 +805,11 @@ def reconstruct_snapshots(
                         row["metric_metadata"][metric]["price_scale"] = price_scale
             for obs in observations_by_ticker.get(ticker, []):
                 value = valor_observado(obs)
+                if (idade_maxima_observacao_dias is not None
+                        and row.get(str(obs["metric_name"])) is not None
+                        and (decision - pd.Timestamp(obs["reference_date"])).days
+                        > idade_maxima_observacao_dias):
+                    continue
                 row[str(obs["metric_name"])] = value
                 quality = str(obs.get("availability_quality") or "first_observed_proxy")
                 row["metric_metadata"][str(obs["metric_name"])] = {
