@@ -1,11 +1,12 @@
-"""LPA anual das units com 5 ações (ENGI11, KLBN11, SAPR11) em 07/12/2026.
+"""LPA anual das units com 5 ações em 07/12/2026.
 
 Desde 15/11/2026 a brapi dá o ``sharesOutstanding`` da unit em units. O LPA da
 DFP é por ação, e lucro / LPA / units dá k, as ações que a unit carrega. A
-âncora de escala do LPA tolera 10^0,5 (3,16x): cobria k = 3 (TAEE11, ALUP11) e
+âncora de escala do LPA tolera 10^0,5 (3,16x): cobria k = 3 e
 deixava de fora k = 5, e sem âncora o LPA em reais era dividido por 1000
-(ENGI11 2025: 0,00095 em vez de 0,95).
-Valores dos fixtures: payloads reais do armazém local (06-07/12/2026).
+(0,00080 em vez de 0,80).
+Os fixtures são sintéticos: tickers e valores inventados, que guardam só as
+razões lucro / LPA / ações (perto de 5, de 3 e de 1) e as tolerâncias.
 """
 import pytest
 
@@ -24,18 +25,15 @@ def _eps(rows, ano):
 
 @pytest.mark.parametrize("symbol, shares, itens, esperado", [
     # k = 5 (1 ON + 4 PN), ações da unit em units
-    ("ENGI11", 503_673_426, [("2025-12-31", 2_214_439_000, 0.95),
-                             ("2024-12-31", 3_789_678_000, 1.59)], {2025: 0.95, 2024: 1.59}),
-    ("KLBN11", 1_248_295_770, [("2025-12-31", 1_403_135_000, 0.2286),
-                               ("2024-12-31", 1_831_011_000, 0.30107)],
-     {2025: 0.2286, 2024: 0.30107}),
-    ("SAPR11", 302_241_100, [("2025-12-31", 2_079_568_000, 1.29009),
-                             ("2024-12-31", 1_545_347_000, 0.95868)],
-     {2025: 1.29009, 2024: 0.95868}),
+    ("AAAA11", 400_000_000, [("2025-12-31", 1_625_000_000, 0.80),
+                             ("2024-12-31", 2_480_000_000, 1.25)], {2025: 0.80, 2024: 1.25}),
+    ("BBBB11", 1_000_000_000, [("2025-12-31", 1_270_000_000, 0.25),
+                               ("2024-12-31", 1_480_000_000, 0.30)], {2025: 0.25, 2024: 0.30}),
+    ("CCCC11", 300_000_000, [("2025-12-31", 1_950_000_000, 1.30),
+                             ("2024-12-31", 1_400_000_000, 0.95)], {2025: 1.30, 2024: 0.95}),
     # k = 3: já passava pela âncora antiga e continua igual
-    ("TAEE11", 344_498_907, [("2025-12-31", 1_579_863_000, 1.52866),
-                             ("2024-12-31", 1_693_915_000, 1.63901)],
-     {2025: 1.52866, 2024: 1.63901}),
+    ("DDDD11", 350_000_000, [("2025-12-31", 1_600_000_000, 1.50),
+                             ("2024-12-31", 1_700_000_000, 1.60)], {2025: 1.50, 2024: 1.60}),
 ])
 def test_lpa_da_unit_com_acoes_em_units_fica_em_reais(symbol, shares, itens, esperado):
     q = _q(symbol, [{"endDate": d, "netIncome": ni, "basicEarningsPerCommonShare": lpa,
@@ -47,9 +45,9 @@ def test_lpa_da_unit_com_acoes_em_units_fica_em_reais(symbol, shares, itens, esp
 
 def test_unit_com_acoes_ja_em_acoes_nao_muda():
     # antes de 15/11 a brapi dava as ações da companhia (units x k): razão ~1
-    q = _q("KLBN11", [{"endDate": "2025-12-31", "netIncome": 1_403_135_000,
-                       "basicEarningsPerCommonShare": 0.2286}], 6_127_227_074)
-    assert _eps(nz.income_rows(q), 2025) == pytest.approx(0.2286, rel=1e-9)
+    q = _q("BBBB11", [{"endDate": "2025-12-31", "netIncome": 1_270_000_000,
+                       "basicEarningsPerCommonShare": 0.25}], 5_000_000_000)
+    assert _eps(nz.income_rows(q), 2025) == pytest.approx(0.25, rel=1e-9)
 
 
 def test_unit_em_mil_nao_confunde_escala_com_k():
@@ -69,6 +67,6 @@ def test_razao_que_nao_fecha_inteiro_nao_ancora_k():
 
 def test_acao_comum_nao_passa_pelo_ajuste_de_unit():
     # ação (sufixo 3/4): `unit` falso, a conta de antes
-    q = _q("VIVA3", [{"endDate": "2025-12-31", "netIncome": 619_502_300,
-                      "basicEarningsPerCommonShare": 2.63529}], 236_197_780)
-    assert _eps(nz.income_rows(q), 2025) == pytest.approx(2.63529, rel=1e-9)
+    q = _q("TTTT3", [{"endDate": "2025-12-31", "netIncome": 620_000_000,
+                      "basicEarningsPerCommonShare": 2.60}], 240_000_000)
+    assert _eps(nz.income_rows(q), 2025) == pytest.approx(2.60, rel=1e-9)
