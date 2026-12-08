@@ -24,7 +24,9 @@ function montar(kpis: Kpis, meta: Dashboard["meta"]): Cartao[] {
     const t = kpis.taxa_poupanca
     lista.push({
       id: "taxa", titulo: "Taxa de poupança", valor: percentual(t.valor), tom: t.tom,
-      detalhe: `Sobra ${moeda(t.sobra)} + aportes ${moeda(t.aportes)}${t.no_teto ? " · no teto da renda" : ""} · meta ${t.meta}% · ${t.rotulo_status}`,
+      detalhe: t.valor === null
+        ? "Taxa indisponível: os aportes do mês não foram lidos"
+        : `Sobra ${moeda(t.sobra)} + aportes ${moeda(t.aportes)}${t.no_teto ? " · no teto da renda" : ""} · meta ${t.meta}% · ${t.rotulo_status}`,
     })
   }
   if (meta.tem_carteira) {

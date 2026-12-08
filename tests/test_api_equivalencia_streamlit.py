@@ -201,7 +201,7 @@ def _fontes_com_decimal(monkeypatch, snapshots=None):
     ]
     monkeypatch.setattr(dp, "get_visao_geral", lambda: visao)
     monkeypatch.setattr(dp, "get_carteira", lambda: carteira)
-    monkeypatch.setattr(dp, "get_cashflow_mensal", lambda: cashflow)
+    monkeypatch.setattr(dp, "get_cashflow_mensal_estrito", lambda: cashflow)
     if snapshots is not None:
         monkeypatch.setattr(dp, "get_evolucao_patrimonial", lambda: {"snapshots": snapshots})
 

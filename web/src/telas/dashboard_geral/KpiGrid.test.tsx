@@ -34,6 +34,17 @@ describe("KpiGrid", () => {
     expect(t).not.toContain("resultado")
   })
 
+  it("taxa de poupança sem aportes lidos mostra N/D, nunca zero", () => {
+    const kpis = {
+      ...d.kpis,
+      taxa_poupanca: { ...d.kpis.taxa_poupanca, valor: null, aportes: null, tom: "info" as const },
+    }
+    render(<KpiGrid kpis={kpis} meta={d.meta} />)
+    const t = n(screen.getByTestId("kpi-taxa").textContent)
+    expect(t).toContain("N/D")
+    expect(t).toContain("aportes do mês não foram lidos")
+  })
+
   it("patrimônio sem valor confiável mostra N/D, nunca zero", () => {
     const kpis = { ...d.kpis, patrimonio_investido: { valor: null, num_ativos: 0 } }
     render(<KpiGrid kpis={kpis} meta={d.meta} />)

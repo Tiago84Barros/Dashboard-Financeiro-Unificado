@@ -59,10 +59,10 @@ CATS = [{"nome": "Moradia", "gasto": 300.0}, {"nome": "Mercado", "gasto": 100.0}
 def fontes(monkeypatch):
     monkeypatch.setattr(dp, "get_visao_geral", lambda: VISAO)
     monkeypatch.setattr(dp, "get_carteira", lambda: CARTEIRA)
-    monkeypatch.setattr(dp, "get_cashflow_mensal", lambda: CASHFLOW)
+    monkeypatch.setattr(dp, "get_cashflow_mensal_estrito", lambda: CASHFLOW)
     monkeypatch.setattr(dp, "get_historico_anual", lambda: HIST_ANUAL)
     monkeypatch.setattr(dp, "get_evolucao_patrimonial", lambda: EVOLUCAO)
-    monkeypatch.setattr(dp, "get_gastos_categoria_anual", lambda ano: CATS)
+    monkeypatch.setattr(dp, "get_gastos_categoria_anual_estrito", lambda ano: CATS)
 
 
 def test_o_json_e_serializavel_e_tem_as_chaves_do_contrato(fontes):
@@ -139,7 +139,7 @@ def test_fora_do_total_vira_aviso(fontes):
 def test_fonte_que_falha_e_nomeada_em_avisos_e_a_tela_segue(fontes, monkeypatch):
     def quebra(_ano):
         raise RuntimeError("banco fora")
-    monkeypatch.setattr(dp, "get_gastos_categoria_anual", quebra)
+    monkeypatch.setattr(dp, "get_gastos_categoria_anual_estrito", quebra)
     out = dp.montar_dashboard(HOJE, AREAS)
     assert out["categorias_ano"]["itens"] == []
     assert any("categorias de despesa" in a for a in out["avisos"])
@@ -154,7 +154,7 @@ def test_evolucao_sem_snapshots_gera_aviso(fontes, monkeypatch):
 
 
 def test_sem_lancamento_no_mes_corrente_usa_o_ultimo_mes_fechado(fontes, monkeypatch):
-    monkeypatch.setattr(dp, "get_cashflow_mensal", lambda: [c for c in CASHFLOW if c["mes"] != 12])
+    monkeypatch.setattr(dp, "get_cashflow_mensal_estrito", lambda: [c for c in CASHFLOW if c["mes"] != 12])
     out = dp.montar_dashboard(HOJE, AREAS)
     assert out["meta"]["parcial_ate"] is None
     assert out["meta"]["periodo"] == "Dez 2026"          # vem de VISAO["mes_referencia"]
@@ -263,3 +263,56 @@ def test_serie_historica_completa_nao_gera_aviso_de_cobertura(fontes, monkeypatc
     monkeypatch.setattr(dp, "get_evolucao_patrimonial", lambda: evolucao)
     avisos = dp.montar_dashboard(HOJE, AREAS)["avisos"]
     assert not any("Exterior" in a or "Tesouro" in a or "Valor Investido" in a for a in avisos)
+
+
+def test_fluxo_de_caixa_que_falha_nao_vira_aporte_zero(fontes, monkeypatch):
+    """Consulta de aportes falhou: a taxa de poupança fica ausente, nunca recalculada com zero."""
+    def quebra():
+        raise RuntimeError("banco fora")
+
+    monkeypatch.setattr(dp, "get_cashflow_mensal_estrito", quebra)
+    out = dp.montar_dashboard(HOJE, AREAS)
+    assert any("fluxo de caixa mensal" in a for a in out["avisos"])
+    taxa = out["kpis"]["taxa_poupanca"]
+    assert taxa["valor"] is None and taxa["aportes"] is None and taxa["tom"] == "info"
+    assert taxa["no_teto"] is False
+    assert out["historico_6m"] == []
+    assert out["kpis"]["saldo_mes"]["status"] in (None, "deficit")
+
+
+def test_mes_sem_lancamento_com_leitura_ok_segue_como_aporte_zero(fontes, monkeypatch):
+    """Histórico lido, mês corrente ausente: zero é dado conhecido (igual à tela Streamlit)."""
+    monkeypatch.setattr(dp, "get_cashflow_mensal_estrito", lambda: [c for c in CASHFLOW if c["mes"] != 12])
+    out = dp.montar_dashboard(HOJE, AREAS)
+    assert out["kpis"]["taxa_poupanca"]["valor"] is not None
+    assert out["kpis"]["taxa_poupanca"]["aportes"] == 0.0
+
+
+def test_categorias_que_falham_sobem_como_aviso_nao_como_lista_vazia_silenciosa(fontes, monkeypatch):
+    def quebra(ano):
+        raise RuntimeError("banco fora")
+
+    monkeypatch.setattr(dp, "get_gastos_categoria_anual_estrito", quebra)
+    out = dp.montar_dashboard(HOJE, AREAS)
+    assert any("categorias de despesa" in a for a in out["avisos"])
+    assert out["categorias_ano"]["itens"] == []
+
+
+def test_leitores_estritos_do_core_levantam_e_os_comuns_seguem_devolvendo_lista_vazia(monkeypatch):
+    """O leitor comum mantém o contrato das telas Streamlit; o estrito deixa a falha subir."""
+    import core.controle as controle
+    import core.investimentos as inv
+
+    def quebra(*_a, **_k):
+        raise RuntimeError("banco fora")
+
+    monkeypatch.setattr(inv.settings, "MOCK_MODE", False)
+    monkeypatch.setattr(controle.settings, "MOCK_MODE", False)
+    monkeypatch.setattr(inv, "_cashflow_real", quebra)
+    monkeypatch.setattr("core.database.get_engine", quebra)
+    with pytest.raises(RuntimeError):
+        inv.get_cashflow_mensal_estrito()
+    with pytest.raises(RuntimeError):
+        controle.get_gastos_categoria_anual_estrito(2026)
+    assert inv.get_cashflow_mensal() == []
+    assert controle.get_gastos_categoria_anual(2026) == []

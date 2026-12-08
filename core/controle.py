@@ -1558,6 +1558,47 @@ def get_historico_anual() -> dict:
         return {"anos": [], "por_ano": {}, "data_source": "real_error", "error": str(exc)}
 
 
+_GASTOS_CATEGORIA_MOCK = [
+    {"nome": "Moradia",       "gasto": 15_000.00},
+    {"nome": "Alimentação",   "gasto":  9_600.00},
+    {"nome": "Transporte",    "gasto":  4_800.00},
+    {"nome": "Saúde",         "gasto":  2_400.00},
+    {"nome": "Lazer",         "gasto":  3_200.00},
+    {"nome": "Assinaturas",   "gasto":  1_500.00},
+    {"nome": "Educação",      "gasto":  2_000.00},
+]
+
+
+def get_gastos_categoria_anual_estrito(ano: int) -> list:
+    """Mesma leitura de ``get_gastos_categoria_anual``, mas a falha sobe.
+
+    ``[]`` do leitor comum é ambíguo: ano sem despesa ou consulta que falhou.
+    Quem não pode tratar os dois como zero (a API web) usa esta.
+    """
+    if settings.MOCK_MODE:
+        return list(_GASTOS_CATEGORIA_MOCK)
+
+    from sqlalchemy import text
+
+    from core.database import get_engine
+
+    engine = get_engine()
+    if engine is None:
+        raise RuntimeError("Engine indisponível.")
+
+    owner = settings.OWNER_USER_ID
+    if not owner:
+        raise RuntimeError("OWNER_USER_ID não configurado.")
+
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(_SQL_GASTOS_CATEGORIA_ANUAL), {"uid": owner, "ano": ano}
+        ).fetchall()
+
+    return [{"nome": r.category_name, "gasto": round(float(r.total_spent), 2)}
+            for r in rows]
+
+
 @user_cache_data(ttl=300)
 def get_gastos_categoria_anual(ano: int) -> list:
     """
@@ -1565,40 +1606,8 @@ def get_gastos_categoria_anual(ano: int) -> list:
     Exclui compras de cartão de crédito (account_type='credit_card').
     TTL=5min — dados históricos mudam pouco.
     """
-    _mock = [
-        {"nome": "Moradia",       "gasto": 15_000.00},
-        {"nome": "Alimentação",   "gasto":  9_600.00},
-        {"nome": "Transporte",    "gasto":  4_800.00},
-        {"nome": "Saúde",         "gasto":  2_400.00},
-        {"nome": "Lazer",         "gasto":  3_200.00},
-        {"nome": "Assinaturas",   "gasto":  1_500.00},
-        {"nome": "Educação",      "gasto":  2_000.00},
-    ]
-
-    if settings.MOCK_MODE:
-        return _mock
-
     try:
-        from sqlalchemy import text
-
-        from core.database import get_engine
-
-        engine = get_engine()
-        if engine is None:
-            raise RuntimeError("Engine indisponível.")
-
-        owner = settings.OWNER_USER_ID
-        if not owner:
-            raise RuntimeError("OWNER_USER_ID não configurado.")
-
-        with engine.connect() as conn:
-            rows = conn.execute(
-                text(_SQL_GASTOS_CATEGORIA_ANUAL), {"uid": owner, "ano": ano}
-            ).fetchall()
-
-        return [{"nome": r.category_name, "gasto": round(float(r.total_spent), 2)}
-                for r in rows]
-
+        return get_gastos_categoria_anual_estrito(ano)
     except Exception:
         logger.warning(
             "[controle] get_gastos_categoria_anual(%s) falhou — sem fallback mock.",

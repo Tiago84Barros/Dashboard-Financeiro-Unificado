@@ -1901,13 +1901,22 @@ def get_cashflow_mensal() -> list:
     Cada item: {label, ano, mes, receitas, despesas, saldo}
     Uso: gráfico de barras na página Investimentos.
     """
-    if settings.MOCK_MODE:
-        return _cashflow_mock()
     try:
-        return _cashflow_real()
+        return get_cashflow_mensal_estrito()
     except Exception as exc:
         logger.warning("[investimentos] cashflow indisponível (%s).", type(exc).__name__)
         return []
+
+
+def get_cashflow_mensal_estrito() -> list:
+    """Mesma leitura de ``get_cashflow_mensal``, mas a falha sobe.
+
+    ``[]`` de ``get_cashflow_mensal`` é ambíguo: histórico vazio ou consulta que
+    falhou. Quem não pode tratar os dois como zero (a API web) usa esta.
+    """
+    if settings.MOCK_MODE:
+        return _cashflow_mock()
+    return _cashflow_real()
 
 
 def _cashflow_mock() -> list:

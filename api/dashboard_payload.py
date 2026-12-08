@@ -12,7 +12,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from api.comum import TelaIndisponivel
-from core.controle import get_gastos_categoria_anual, get_historico_anual
+from core.controle import get_gastos_categoria_anual_estrito, get_historico_anual
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import (
     ROTULO_STATUS_CAIXA,
@@ -36,7 +36,7 @@ from core.dashboard_geral_calc import (
 from core.financeiro import get_visao_geral, patrimonio_investido_confiavel
 from core.investimentos import (
     get_carteira,
-    get_cashflow_mensal,
+    get_cashflow_mensal_estrito,
     get_evolucao_patrimonial,
 )
 from core.secoes_app import visiveis_da_sessao
@@ -159,27 +159,33 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
     except Exception as exc:  # noqa: BLE001
         raise DashboardIndisponivel(f"Visão geral indisponível ({type(exc).__name__}).") from exc
 
-    hist_cashflow = _ler("fluxo de caixa mensal", get_cashflow_mensal, [], avisos) if tem_caixa else []
+    # None = consulta falhou. [] seria "mês sem lançamento" e viraria aporte zero.
+    hist_lido = _ler("fluxo de caixa mensal", get_cashflow_mensal_estrito, None, avisos) if tem_caixa else []
+    aportes_lidos = hist_lido is not None
+    hist_cashflow = hist_lido if aportes_lidos else []
     hist_anual = (
         _ler("histórico anual", get_historico_anual, {}, avisos) if tem_caixa or tem_carteira else {}
     )
     carteira = _ler("carteira", get_carteira, {}, avisos) if tem_carteira else {}
     evolucao = _ler("evolução patrimonial", get_evolucao_patrimonial, {}, avisos) if tem_carteira else {}
     cats = (
-        _ler("categorias de despesa", lambda: get_gastos_categoria_anual(hoje.year), [], avisos)
+        _ler("categorias de despesa", lambda: get_gastos_categoria_anual_estrito(hoje.year), [], avisos)
         if tem_caixa else []
     )
 
     cur = next((h for h in hist_cashflow if h["ano"] == hoje.year and h["mes"] == hoje.month), None)
     receitas = cur["receitas"] if cur else d["fluxo_mes"]["receitas"]
     despesas = cur["despesas"] if cur else d["fluxo_mes"]["despesas"]
-    aportes = cur.get("investimentos", 0.0) if cur else 0.0
+    aportes = cur.get("investimentos", 0.0) if cur else (0.0 if aportes_lidos else None)
     mes_corrente = cur is not None or not tem_caixa
 
     pat = d["patrimonio"]
-    ind = indicadores_caixa(receitas, despesas, aportes)
-    taxa = ind["poupanca_alocada_pct"] or 0.0
-    de_caixa_anterior = bool(ind["poupanca_de_caixa_anterior"])
+    ind = indicadores_caixa(receitas, despesas, aportes or 0.0)
+    # Sem os aportes não há taxa de poupança nem como saber se eles passaram da
+    # sobra: só o déficit (receitas < despesas) continua certo.
+    status = ind["status"] if aportes is not None or ind["status"] == "deficit" else None
+    taxa = (ind["poupanca_alocada_pct"] or 0.0) if aportes is not None else None
+    de_caixa_anterior = bool(ind["poupanca_de_caixa_anterior"]) and aportes is not None
     # Sem carteira, ou com o core dizendo que a rentabilidade não é calculável,
     # o número fica ausente: zero verde seria um resultado que não existe.
     rentab_ok = bool(carteira) and carteira.get("rentabilidade_total_disponivel", True) is not False
@@ -230,18 +236,23 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
             },
             "saldo_mes": {
                 "valor": _f(ind["saldo"]),
-                "status": ind["status"],
-                "rotulo_status": ROTULO_STATUS_CAIXA[ind["status"]],
-                "tom": tom_saldo(ind["status"]),
+                "status": status,
+                "rotulo_status": (
+                    ROTULO_STATUS_CAIXA[status] if status else "situação indisponível: aportes não lidos"
+                ),
+                "tom": tom_saldo(status) if status else "info",
             },
             "taxa_poupanca": {
                 "valor": taxa,
                 "meta": _META_POUPANCA,
                 "sobra": _f(ind["saldo"]),
-                "aportes": _f(aportes),
-                "no_teto": bool(ind["poupanca_no_teto"]),
-                "rotulo_status": rotulo_taxa(taxa, de_caixa_anterior),
-                "tom": tom_taxa(taxa, de_caixa_anterior),
+                "aportes": None if aportes is None else _f(aportes),
+                "no_teto": aportes is not None and bool(ind["poupanca_no_teto"]),
+                "rotulo_status": (
+                    "indisponível: aportes não lidos" if taxa is None
+                    else rotulo_taxa(taxa, de_caixa_anterior)
+                ),
+                "tom": "info" if taxa is None else tom_taxa(taxa, de_caixa_anterior),
             },
             "rentabilidade": {
                 "valor": rentab, "tom": "info" if rentab is None else tom_rentabilidade(rentab),
@@ -251,7 +262,7 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
                 "ano": None if indisponivel else float(prov_ano),
             },
         },
-        "leitura_mes": leitura_do_mes(ind["status"]) if tem_caixa else None,
+        "leitura_mes": leitura_do_mes(status) if tem_caixa and status else None,
         "historico_6m": [
             {
                 "rotulo": _rotulo_mes(h), "ano": h["ano"], "mes": h["mes"],

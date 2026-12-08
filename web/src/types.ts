@@ -5,9 +5,9 @@ export type Tom = "positivo" | "alerta" | "negativo" | "info"
 
 export interface Kpis {
   patrimonio_investido: { valor: number | null; num_ativos: number }
-  saldo_mes: { valor: number; status: string; rotulo_status: string; tom: Tom }
+  saldo_mes: { valor: number; status: string | null; rotulo_status: string; tom: Tom }
   taxa_poupanca: {
-    valor: number; meta: number; sobra: number; aportes: number
+    valor: number | null; meta: number; sobra: number; aportes: number | null
     no_teto: boolean; rotulo_status: string; tom: Tom
   }
   rentabilidade: { valor: number | null; tom: Tom }
