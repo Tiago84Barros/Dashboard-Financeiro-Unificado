@@ -113,9 +113,11 @@ def medir() -> dict:
         cotas = pit.bases_de_cotas_do_armazem(conn)
     _, dividends, observations, _, _ = quadros
     hoje = pd.Timestamp("2026-12-07")
-    renda = renda_por_evento(dividends).copy()
-    renda["ex_date"] = pd.to_datetime(renda["ex_date"], errors="coerce")
-    renda = renda.dropna(subset=["ex_date"])
+    renda_total = renda_por_evento(dividends).copy()
+    renda_total["ex_date"] = pd.to_datetime(renda_total["ex_date"], errors="coerce")
+    # Só o horizonte realizado exige data-ex; a proveniência (abaixo) usa o
+    # quadro completo, que inclui evento só com data de pagamento.
+    renda = renda_total.dropna(subset=["ex_date"]).copy()
     ultimo_provento = renda.loc[renda["ex_date"] <= hoje, "ex_date"].max()
 
     linhas_a, score_a = _rodar(None, quadros, fita, fita_diaria)
@@ -131,13 +133,14 @@ def medir() -> dict:
     bruto_renda = apenas_renda(bruto).copy()
     bruto_renda["payment_date"] = pd.to_datetime(bruto_renda.get("payment_date"), errors="coerce")
     bruto_renda["amount"] = pd.to_numeric(bruto_renda["amount"], errors="coerce").astype(float)
+    renda_total["amount"] = pd.to_numeric(renda_total["amount"], errors="coerce").astype(float)
     renda["amount"] = pd.to_numeric(renda["amount"], errors="coerce").astype(float)
     chave = ["ticker", "type", "ex_date", "payment_date", "amount"]
-    renda["payment_date"] = pd.to_datetime(renda["payment_date"], errors="coerce")
+    renda_total["payment_date"] = pd.to_datetime(renda_total["payment_date"], errors="coerce")
     exato = bruto_renda.groupby(chave, dropna=False)["created_at"].min().reset_index()
-    do_dia = (bruto_renda.groupby(["ticker", "type", "ex_date"])["created_at"]
+    do_dia = (bruto_renda.groupby(["ticker", "type", "ex_date"], dropna=False)["created_at"]
               .max().rename("created_dia").reset_index())
-    primeiro_carregamento = (renda.merge(exato, on=chave, how="left")
+    primeiro_carregamento = (renda_total.merge(exato, on=chave, how="left")
                              .merge(do_dia, on=["ticker", "type", "ex_date"], how="left"))
     primeiro_carregamento["created_at"] = primeiro_carregamento["created_at"].fillna(
         primeiro_carregamento["created_dia"])
