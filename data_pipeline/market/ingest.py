@@ -1502,6 +1502,13 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                                  "total_assets, equity, cash, gross_debt, net_debt, "
                                  "current_assets, current_liabilities")
                 cf_y = _by_year("cash_flow_statements", "operating_cash_flow")
+                # k do LPA anual (por ação), que não é o do spot quando a brapi
+                # dá as ações da unit em units (`acoes.k_do_lpa_anual`). O
+                # valor de mercado segue com o k do spot: lá as ações vêm em
+                # units e a conta fecha.
+                k_anual = _ac.k_do_lpa_anual(
+                    unit=unit, por_titulo=por_titulo, acoes_atuais=shares,
+                    pares=[(y, v[3], v[4]) for y, v in inc_y.items()])
 
                 # Último close ajustado > 0 do ano, a mesma leitura do valuation
                 # histórico publicado (`acoes_cotacao.ajustados_de_fim_de_ano`).
@@ -1559,7 +1566,7 @@ def reprocess_metrics(tickers: list[str] | None = None, limit: int | None = None
                     # a mesma conta do valuation histórico publicado); acima do
                     # teto e sem resgate pela base de hoje = sem valuation no ano.
                     base_y = _ac.acoes_e_lpa_do_ano(
-                        lucro=ni, lpa=eps_y, por_titulo=por_titulo, acoes_atuais=shares,
+                        lucro=ni, lpa=eps_y, por_titulo=k_anual, acoes_atuais=shares,
                         fator_base=fator_base)
                     shares_y, eps_use = (base_y[0], base_y[1]) if base_y else (None, None)
                     if base_y and base_y[2] == _ac.BASE_DE_HOJE:
