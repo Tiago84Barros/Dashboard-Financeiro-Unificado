@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import type { KeyboardEvent, ReactNode } from "react"
 import { useRota } from "@/lib/rota"
 
@@ -8,10 +9,22 @@ export function Abas({ rotulo, abas, nome = "aba" }: { rotulo: string; abas: Aba
   const { params, mudarParams } = useRota()
   const ativa = abas.find((a) => a.id === params.get(nome)) ?? abas[0]
 
-  const mover = (e: KeyboardEvent, passo: 1 | -1) => {
+  const botoes = useRef<Record<string, HTMLButtonElement | null>>({})
+
+  /** Seleciona a aba `destino` pelo teclado e leva o foco até ela (padrão WAI-ARIA). */
+  const irPara = (e: KeyboardEvent, destino: number) => {
     e.preventDefault()
+    const alvo = abas[(destino + abas.length) % abas.length]
+    mudarParams({ [nome]: alvo.id })
+    botoes.current[alvo.id]?.focus()
+  }
+
+  const teclado = (e: KeyboardEvent) => {
     const i = abas.findIndex((a) => a.id === ativa.id)
-    mudarParams({ [nome]: abas[(i + passo + abas.length) % abas.length].id })
+    if (e.key === "ArrowRight") irPara(e, i + 1)
+    else if (e.key === "ArrowLeft") irPara(e, i - 1)
+    else if (e.key === "Home") irPara(e, 0)
+    else if (e.key === "End") irPara(e, abas.length - 1)
   }
 
   return (
@@ -21,7 +34,7 @@ export function Abas({ rotulo, abas, nome = "aba" }: { rotulo: string; abas: Aba
           <button key={a.id} type="button" role="tab" id={`${nome}-${a.id}`} aria-selected={a.id === ativa.id}
                   aria-controls={`${nome}-painel`} tabIndex={a.id === ativa.id ? 0 : -1}
                   onClick={() => mudarParams({ [nome]: a.id })}
-                  onKeyDown={(e) => { if (e.key === "ArrowRight") mover(e, 1); else if (e.key === "ArrowLeft") mover(e, -1) }}
+                  onKeyDown={teclado} ref={(el) => { botoes.current[a.id] = el }}
                   className="px-3 py-2 text-sm"
                   style={a.id === ativa.id ? { fontWeight: 600, borderBottom: "2px solid var(--cor-info)" } : { color: "var(--texto-suave)" }}>
             {a.rotulo}
