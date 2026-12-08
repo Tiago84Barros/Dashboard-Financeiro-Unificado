@@ -55,6 +55,58 @@ class DashboardIndisponivel(TelaIndisponivel):
 _STATUS_COM_ERRO = frozenset({"error", "real_error"})
 
 
+def _meses_por_ativo(snapshots: list, campo: str) -> str:
+    """``"TPRE2029 (jun/23 a ago/26, 39 meses); LCI (jun/26, 1 mês)"`` — igual à tela Streamlit."""
+    por_ativo: dict[str, list[str]] = {}
+    for s in snapshots:
+        for tk in s.get(campo) or []:
+            por_ativo.setdefault(str(tk), []).append(str(s.get("label")))
+    partes = []
+    for tk in sorted(por_ativo):
+        meses = por_ativo[tk]
+        faixa = meses[0] if len(meses) == 1 else f"{meses[0]} a {meses[-1]}"
+        partes.append(f"{tk} ({faixa}, {len(meses)} {'mês' if len(meses) == 1 else 'meses'})")
+    return "; ".join(partes)
+
+
+def avisos_cobertura_historica(evolucao: dict, snapshots: list) -> list[str]:
+    """Lacunas da série histórica, com a mesma redação da aba de Investimentos.
+
+    Sem isto o gráfico mostra totais parciais do passado ao lado do total
+    consolidado de hoje, e o salto parece crescimento.
+    """
+    out: list[str] = []
+    if evolucao.get("exterior_historico_ok") is False:
+        out.append("Não foi possível recompor o exterior (Nomad) nos meses passados; "
+                   "só o ponto de hoje o inclui.")
+    sem_cotacao = [
+        f"{s.get('label')} ({', '.join(str(t) for t in s['exterior_sem_preco'])})"
+        for s in snapshots if s.get("exterior_sem_preco")
+    ]
+    if sem_cotacao:
+        out.append("Exterior sem cotação na data, fora da soma: " + "; ".join(sem_cotacao) + ".")
+    if evolucao.get("procedencia") == "negociacoes":
+        if evolucao.get("tesouro_historico_ok") is False:
+            out.append("Não foi possível remontar o Tesouro Direto nos meses passados; "
+                       "só o ponto de hoje o inclui.")
+        sem_preco = _meses_por_ativo(snapshots, "sem_preco")
+        if sem_preco:
+            out.append("Sem fechamento da B3 no mês, avaliado pelo custo: " + sem_preco + ".")
+        a_custo = _meses_por_ativo(snapshots, "a_custo")
+        if a_custo:
+            out.append("Sem preço publicado no mês (renda fixa, ou Tesouro antes da série "
+                       "do Tesouro Transparente), avaliado pelo custo: " + a_custo + ".")
+    sem_custo = [str(s.get("label")) for s in snapshots if s.get("valor_investido") is None]
+    if sem_custo:
+        out.append(
+            f"Valor Investido sem linha em {len(sem_custo)} foto(s) "
+            f"({sem_custo[0]} a {sem_custo[-1]}): o relatório da corretora não "
+            "trouxe o custo de todas as posições, e uma soma parcial pareceria "
+            "custo menor que o real."
+        )
+    return out
+
+
 def _ler(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -> Any:
     """Lê uma fonte. Se falhar, devolve o padrão e NOMEIA a falha em `avisos`.
 
@@ -156,6 +208,10 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
     snapshots = evolucao.get("snapshots", []) if isinstance(evolucao, dict) else []
     if tem_carteira and posicoes and not snapshots and evolucao:
         avisos.append("Evolução patrimonial sem snapshots suficientes.")
+    if tem_carteira and isinstance(evolucao, dict) and snapshots:
+        for extra in avisos_cobertura_historica(evolucao, snapshots):
+            if extra not in avisos:
+                avisos.append(extra)
 
     return {
         "meta": {

@@ -228,3 +228,38 @@ def test_aviso_de_dados_de_leitura_bem_sucedida_sobe_para_o_painel(fontes, monke
     assert ressalva in out["avisos"]
     assert out["avisos"].count(ressalva) == 1
     assert out["kpis"]["rentabilidade"]["valor"] == 8.5      # a leitura segue valendo
+
+
+def test_lacunas_da_serie_historica_sobem_para_o_painel(fontes, monkeypatch):
+    """Totais parciais do passado ao lado do total de hoje parecem crescimento: avisar."""
+    evolucao = {
+        "procedencia": "negociacoes",
+        "exterior_historico_ok": False,
+        "tesouro_historico_ok": False,
+        "snapshots": [
+            {"label": "jun/26", "valor_mercado": 100.0, "valor_investido": 90.0,
+             "exterior_sem_preco": ["VOO"], "sem_preco": ["PETR4"], "a_custo": ["LCI"]},
+            {"label": "jul/26", "valor_mercado": 110.0, "valor_investido": None,
+             "sem_preco": ["PETR4"], "a_custo": ["LCI"]},
+        ],
+    }
+    monkeypatch.setattr(dp, "get_evolucao_patrimonial", lambda: evolucao)
+    avisos = dp.montar_dashboard(HOJE, AREAS)["avisos"]
+    texto = " | ".join(avisos)
+    assert "recompor o exterior (Nomad)" in texto
+    assert "Exterior sem cotação na data, fora da soma: jun/26 (VOO)." in avisos
+    assert "remontar o Tesouro Direto" in texto
+    assert "Sem fechamento da B3 no mês, avaliado pelo custo: PETR4 (jun/26 a jul/26, 2 meses)." in avisos
+    assert "LCI (jun/26 a jul/26, 2 meses)" in texto
+    assert "Valor Investido sem linha em 1 foto(s) (jul/26 a jul/26)" in texto
+
+
+def test_serie_historica_completa_nao_gera_aviso_de_cobertura(fontes, monkeypatch):
+    evolucao = {
+        "procedencia": "negociacoes", "exterior_historico_ok": True, "tesouro_historico_ok": True,
+        "snapshots": [{"label": "jun/26", "valor_mercado": 100.0, "valor_investido": 90.0,
+                       "sem_preco": [], "a_custo": []}],
+    }
+    monkeypatch.setattr(dp, "get_evolucao_patrimonial", lambda: evolucao)
+    avisos = dp.montar_dashboard(HOJE, AREAS)["avisos"]
+    assert not any("Exterior" in a or "Tesouro" in a or "Valor Investido" in a for a in avisos)
