@@ -177,7 +177,9 @@ def medir() -> dict:
             serie = cotas.get(t)
             if serie is None:
                 continue
-            serie = pd.to_numeric(serie.loc[:fim], errors="coerce")
+            # a série é indexada no fim do mês: inclui o mês do fim do horizonte inteiro
+            # (evento no meio dele é ambíguo e sai por cautela)
+            serie = pd.to_numeric(serie.loc[:fim + pd.offsets.MonthEnd(0)], errors="coerce")
             serie = serie[(serie > 0) & np.isfinite(serie)]
             if len(serie) < 2:
                 continue
