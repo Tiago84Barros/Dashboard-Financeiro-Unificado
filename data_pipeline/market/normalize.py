@@ -375,7 +375,35 @@ def _acoes(quote: dict):
     return _ac.acoes_emitidas(quote)
 
 
-def _divisores_lpa(items: list[tuple[dict, bool]], pn: bool, acoes) -> dict | None:
+def _acoes_da_companhia_na_unit(ordem, pn: bool, acoes: float) -> float:
+    """As ações da companhia, quando a brapi deu as da UNIT em units.
+
+    Desde 15/11/2026 o ``sharesOutstanding`` da unit vem em units, e o LPA da
+    DFP é por ação: lucro / LPA / units dá k, o número de ações que a unit
+    carrega (3, 5, 2). A âncora de ``_divisores_lpa`` aceita até 10^0,5 de
+    folga, o que cobre k = 3 (TAEE11, ALUP11) mas não k = 5 (ENGI11, KLBN11,
+    SAPR11): sem âncora, vinha o ÷1000 antigo e o LPA gravado saía 1000x
+    pequeno. Aqui k sai do exercício anual mais recente com LPA em reais e
+    vale só se for inteiro de 2 a ``MAX_ACOES_POR_TITULO`` (folga
+    ``TOL_K_DO_LPA_ANUAL``). Campo escalado em MIL dá razão de ~0,001 ou
+    ~1000 vezes k, nunca um inteiro pequeno; fora disso, 1."""
+    from data_pipeline.market import acoes as _ac
+    for it, anual in ordem:
+        bruto, escalado = _lpa_bruto(it, pn)
+        lucro = _nao_zero(it, _LUCRO)
+        if not anual or not escalado or bruto is None or lucro is None or bruto * lucro <= 0:
+            continue
+        razao = lucro / bruto / acoes
+        k = round(razao)
+        if (2 <= k <= _ac.MAX_ACOES_POR_TITULO
+                and abs(razao - k) <= _ac.TOL_K_DO_LPA_ANUAL * k):
+            return acoes * k
+        return acoes
+    return acoes
+
+
+def _divisores_lpa(items: list[tuple[dict, bool]], pn: bool, acoes,
+                   unit: bool = False) -> dict | None:
     """{id(demonstração): divisor do LPA bruto, ou None se o LPA é lixo}.
 
     None (a função toda) quando não há base de ações confiável: sem ações ou
@@ -414,6 +442,8 @@ def _divisores_lpa(items: list[tuple[dict, bool]], pn: bool, acoes) -> dict | No
             return bruto, escalado, None
         return bruto, escalado, (math.log10(abs(lucro / bruto)) if bruto * lucro > 0 else False)
 
+    if unit:
+        acoes = _acoes_da_companhia_na_unit(ordem, pn, acoes)
     hoje = math.log10(acoes)
     ref = k_atual = None
     for it, anual in ordem:
@@ -466,7 +496,9 @@ def income_rows(quote: dict) -> list[dict]:
     tk = _ticker(quote)
     pn = _classe_pn(tk)
     items = _statement_items(quote, "incomeStatementHistory", "incomeStatementHistoryQuarterly")
-    divisores = _divisores_lpa(items, pn, _acoes(quote))
+    from data_pipeline.market import acoes as _ac
+    divisores = _divisores_lpa(items, pn, _acoes(quote),
+                               unit=_ac.exige_k(_infer_asset_type(tk, quote), tk))
     out: list[dict] = []
     for it, annual in items:
         peq = _end_year_quarter(it.get("endDate") or it.get("date"), annual)
