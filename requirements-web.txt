@@ -1,0 +1,5 @@
+﻿# Dependências do piloto web (api/). Fora do requirements.txt de propósito:
+# o Streamlit Cloud não precisa delas.
+fastapi>=0.133
+uvicorn>=0.41
+httpx>=0.27

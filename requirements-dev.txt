@@ -1,2 +1,4 @@
 # Ferramentas de qualidade usadas localmente e no CI.
 ruff==0.16.0
+fastapi>=0.133
+httpx>=0.27
