@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from data_pipeline.market.fii_pit import reconstruct_snapshots
 
@@ -98,3 +99,73 @@ def test_rental_share_enters_the_row_only_after_publication(monkeypatch):
     assert dimension_is_applicable(janeiro, "sector") is True
     assert fevereiro["pct_imoveis_renda"] == 0.0
     assert dimension_is_applicable(fevereiro, "sector") is False
+
+
+def _cenario_limite_de_idade(monkeypatch, limite):
+    """Fundo com 14 meses de preço e provento; observações novas e velhas.
+
+    A decisão é 28/02/2021. ``dy_12m`` tem valor calculado; uma observação de
+    jan/2021 (próxima) e outra de out/2020 (velha) disputam o lugar dele.
+    ``nav_per_share`` não tem valor calculado: só a observação o fornece.
+    """
+    meses = pd.date_range("2020-01-31", periods=14, freq="ME")
+    prices = pd.DataFrame({"ticker": "IDAD11", "date": meses, "close": 100.0,
+                           "adjusted_close": 100.0, "volume": 1000.0,
+                           "source": "test"})
+    dividends = pd.DataFrame([
+        {"ticker": "IDAD11", "type": "RENDIMENTO",
+         "ex_date": str((m - pd.Timedelta(days=10)).date()),
+         "event_date": str((m - pd.Timedelta(days=10)).date()),
+         "payment_date": str(m.date()), "amount": 0.8}
+        for m in meses])
+    linhas = [
+        ("dy_12m", 0.99, "2020-10-15"),            # velha: 136 dias antes
+        ("nav_per_share", 90.0, "2020-10-15"),     # velha, sem valor calculado
+        ("liquidez_diaria", 123.0, "2021-02-20"),  # nova: 8 dias antes
+        ("price", 77.0, "2020-10-15"),             # velha, mas preço não é calculado
+    ]
+    observations = pd.DataFrame([
+        {"ticker": "IDAD11", "metric_name": nome, "value_numeric": valor,
+         "value_text": None, "value_json": None, "reference_date": ref,
+         "knowledge_at": "2021-02-21T00:00:00Z",
+         "availability_quality": "verified_publication", "source": "test"}
+        for nome, valor, ref in linhas])
+    funds = pd.DataFrame([{"ticker": "IDAD11", "tipo": "tijolo"}])
+    vistas: dict[str, dict] = {}
+
+    def fake_score(rows, **_kwargs):
+        vistas.update(rows[0])
+        return [{**rows[0], "type_score": 50.0, "confidence": 0.8, "coverage": 0.9,
+                 "critical_coverage": 0.9, "components": {}, "score_inputs": {},
+                 "missing_metrics": [], "data_readiness_status": "ready"}]
+
+    monkeypatch.setattr("data_pipeline.market.fii_pit.score_fiis_by_type", fake_score)
+    reconstruct_snapshots(prices, dividends, observations, pd.DataFrame(), funds,
+                          decision_dates=["2021-02-28"],
+                          idade_maxima_observacao_dias=limite)
+    return vistas
+
+
+def test_sem_limite_a_observacao_velha_sobrepoe_o_calculado(monkeypatch):
+    """Produção: ``None`` mantém a regra de sempre (a observação ganha)."""
+    linha = _cenario_limite_de_idade(monkeypatch, None)
+    assert linha["dy_12m"] == 0.99
+    assert linha["nav_per_share"] == 90.0
+    assert linha["liquidez_diaria"] == 123.0
+    # o limite vale só para as seis métricas calculadas: preço velho segue valendo
+    assert linha["price"] == 77.0
+    assert linha["price"] == 77.0
+
+
+def test_limite_de_idade_poupa_o_calculado_e_mantem_o_que_nao_tem_calculo(monkeypatch):
+    """Com limite de 45 dias, a observação velha não sobrepõe o calculado.
+
+    Sem valor calculado ela ainda vale; a nova sempre vale.
+    """
+    linha = _cenario_limite_de_idade(monkeypatch, 45)
+    assert linha["dy_12m"] != 0.99
+    assert linha["dy_12m"] == pytest.approx(0.096, rel=1e-6)
+    assert linha["nav_per_share"] == 90.0
+    assert linha["liquidez_diaria"] == 123.0
+    # o limite vale só para as seis métricas calculadas: preço velho segue valendo
+    assert linha["price"] == 77.0

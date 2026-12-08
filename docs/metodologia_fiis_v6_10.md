@@ -115,6 +115,141 @@ Blocker registrado: "carteira não ganha do IFIX: excesso médio líquido de
 períodos, −0,19 p.p./mês) já apontava para isso; a de hoje confirma com o
 motor corrigido. Nenhuma estratégia de FII bate o IFIX nesta régua.
 
+## H6 — limite de idade da observação (pré-registro de 07/12/2026)
+
+**Isto é um pré-registro do laboratório de hipóteses. Foi escrito e commitado
+antes de qualquer medição. Nada aqui muda a tela.**
+
+### Defeito que motivou
+
+`reconstruct_snapshots` aplica as linhas de `market.fii_metric_observations`
+por cima do valor calculado na data (`dy_12m`, `liquidez_diaria`,
+`total_return_trend`, `max_drawdown`, `income_growth_per_share_3y`,
+`income_recurrence`), sem olhar a idade. As observações `brapi_fii_v2` de
+12 a 16/07/2026 (reference_date de 05/2025 a 16/07/2026) valem em todas as
+decisões de 31/07 a 30/11/2026: em 30/11 o `dy_12m` de 429 fundos é o de
+julho, não o calculado em 30/11.
+
+### Regra proposta (uma só variante)
+
+Com `idade_maxima_observacao_dias = 45`: a observação só sobrepõe um valor
+calculado se `decisão − reference_date <= 45 dias`. Sem valor calculado, ela
+ainda vale (dado velho ganha de nenhum). Vale para todas as métricas acima.
+O parâmetro já existe em `reconstruct_snapshots`, desligado por padrão
+(`None` = regra de produção). **Os 45 dias não serão trocados** depois do
+resultado: outro valor é hipótese nova, com variante contada.
+
+### O que o dado deixa medir (limite antes da medição)
+
+- A regra só muda algo em decisões em que exista observação com mais de 45
+  dias: 31/08, 30/09, 31/10 e 30/11/2026. Antes de julho não há observação
+  `brapi_fii_v2`; as safras (decisão de 31/03) e os 117 períodos do
+  backtest mensal não mudam, salvo uns 3 ou 4 períodos finais.
+- Logo, **retorno de carteira não é testável**: duas ou três decisões, sem
+  horizonte realizado suficiente, não separam efeito nenhum de zero. Não será
+  feita afirmação de retorno em nenhum sentido.
+- O que é testável é a **fidelidade do número**: qual dos dois `dy_12m` (o
+  da observação velha ou o calculado na data) prevê melhor o rendimento
+  que o fundo de fato pagou depois.
+
+### Medidas
+
+Decisões primárias: **31/08/2026 e 30/09/2026**. A decisão só entra se a
+data mais 60 dias estiver até 10 dias antes do último provento carregado em
+`market.dividends`. "Último provento carregado" é o maior `ex_date` que não
+passa da data da medição (07/12/2026); datas de pagamento no futuro, que a
+fonte traz até 2027, não contam. Por esta regra, em 07/12/2026 só a decisão de
+31/08 fecha o horizonte (31/08 + 60 = 30/10); a de 30/09 (29/11) fica de
+fora do veredito e sai só como descritiva. Corte de dados: o do motor
+(23:59:59 UTC do dia da decisão), igual para A e B.
+
+- Regra A: produção (`None`). Regra B: limite de 45 dias.
+- Universo primário: fundos cujo `dy_12m` do snapshot **difere** entre A e B
+  **e** que pagam todo mês: pelo menos 10 dos 12 meses anteriores à decisão
+  com provento de rendimento (contado pelo motor, `renda_por_evento`). Os
+  demais fundos que diferem entram numa análise separada, só descritiva,
+  porque 60 dias contêm zero ou um pagamento deles e o realizado não mede o
+  mesmo que o `dy_12m`.
+- Verdade: provento pago no horizonte, `renda_por_evento` com `ex_date` em
+  (decisão, decisão + 60 dias], somado e dividido pelo preço da época que o
+  motor usa na decisão (mesma escala do `dy_12m`), anualizado por 365/60.
+  É uma aproximação curta do rendimento de 12 meses: o horizonte de 12 meses
+  ainda não existe no dado.
+- **Medida primária:** `EAM(A) − EAM(B)`, o erro absoluto médio entre
+  `dy_12m` e o realizado anualizado; positiva favorece B. Intervalo de 95%
+  por bootstrap **por conglomerado de fundo**: reamostra fundos (10 mil
+  vezes, semente 42) e leva as duas decisões de cada fundo juntas, porque os
+  horizontes se sobrepõem em cerca de 30 dias.
+- **Medida de não pior:** correlação de postos de Spearman entre `dy_12m` e o
+  realizado, calculada com as duas decisões juntas e a amostra comum de A e
+  B (empates por posto médio); `ρ(B) − ρ(A)` com intervalo de 95% pelo mesmo
+  bootstrap.
+- **Descritivas, sem veredito:** sobreposição dos 12 primeiros do ranking de
+  A e de B em 30/11/2026; análise dos fundos que diferem mas não pagam todo
+  mês.
+- **Auditoria** (sem veredito): fundos que mudam o `dy_12m` em cada decisão e
+  a variação mediana em pontos percentuais; quantas das outras cinco métricas
+  também mudam (o veredito **não** cobre elas, só o `dy_12m`); empates de
+  observação com valores diferentes no mesmo (fundo, métrica); dividendos
+  com `ex_date` até a decisão e carregados depois dela (`created_at`, quando
+  a coluna existir).
+
+### Veredito fixado antes
+
+- **PASSA** (como correção do `dy_12m`, nunca como ganho de retorno):
+  limite inferior do intervalo de `EAM(A) − EAM(B)` acima de zero **e** limite
+  inferior do intervalo de `ρ(B) − ρ(A)` acima de −0,05.
+- **NÃO PASSA**: estimativa pontual de `EAM(A) − EAM(B) <= 0`, ou limite
+  superior do intervalo abaixo de zero.
+- **NÃO TESTÁVEL COM ESTE DADO**: qualquer outro caso, incluindo menos de 30
+  fundos mensais diferentes no total, horizonte indisponível ou mais de 10%
+  desses fundos com dividendo carregado depois da decisão (o valor
+  "calculado na data" deixaria de ser da data).
+- O estimando é local: observações velhas que substituíam `dy_12m` calculado
+  nesta fonte (`brapi_fii_v2`) e nestas duas decisões. Não vale como regra
+  para outra fonte ou safra sem nova medição.
+- Quando a regra passar, ela só é proposta; entrar na tela é decisão do
+  usuário, e exige reprocessar as safras e atualizar as três abas de
+  Configurações se algo estrutural mudar.
+
+### Medição e dados
+
+No motor de produção (`reconstruct_snapshots`) sobre o warehouse local
+(`dfu_warehouse`). Medições reais ficam em `local_staging/laboratorio/`,
+fora do git. O teste do repositório é sintético.
+
+### Resultado (07/12/2026): NÃO TESTÁVEL COM ESTE DADO
+
+Medido com `scripts/medir_h6_idade_observacao.py`, sem mudar a regra depois
+de ver o número. Os valores ficam no cofre (registro do laboratório), não
+aqui.
+
+- A única decisão primária foi 31/08/2026. A de 30/09 ficou descritiva.
+- Nas contas, a variante B (45 dias) errou menos a renda dos 60 dias
+  seguintes e ordenou melhor os fundos que a produção. Pelas duas medidas
+  de estatística ela passaria.
+- Mas quase todos os fundos mensais do universo (99,6%) tinham dividendo de
+  renda gravado no banco **depois** da decisão (teto registrado: 10%). A
+  trava conta só os eventos que entram no `dy_12m` (renda, já sem
+  amortização e sem repetição por revisão da brapi), na mesma data efetiva
+  e na mesma janela de 12 meses do motor. A maior parte dessas
+  linhas foi gravada em setembro e outubro, e boa parte delas é de eventos
+  antigos. O motor lê o `market.dividends` de hoje e ignora `created_at`,
+  então o "calculado na data" não é o que se sabia na data. A regra
+  registrada manda o veredito **não testável**.
+- Segunda leitura (Codex, sem a conclusão): a medição segue o registro e a
+  saída do script concorda com ele. Ele aponta o mesmo vazamento e mais um
+  risco do mesmo tipo (VPA e fita lidos do armazém atual).
+- A medição tira da comparação o fundo cujo horizonte de 60 dias contém
+  desdobramento ou grupamento (o provento futuro estaria na cota nova e o
+  preço na velha), pela mesma faixa e limpeza de pico do motor. Foi 1 fundo.
+- O limite de idade vale só para as seis métricas calculadas
+  (`METRICAS_CALCULADAS`); preço e as demais observações seguem como antes.
+- A regra continua desligada (`idade_maxima_observacao_dias=None`) e nada
+  muda na tela, na vitrine nem nas safras.
+- Remedir exigiria um motor que respeite `created_at` nos proventos. Isso é
+  outra hipótese e outra variante, e só entra se o usuário pedir.
+
 ## Provento da época sobre preço da época (dados da validação, 02/12/2026)
 
 **Os números da validação de 14/09 foram medidos com o rendimento inflado.
