@@ -34,6 +34,48 @@ from core.b3_portfolio_model import load_active_b3_portfolio_model
 from core.config import settings
 from core.controle import get_gastos_categoria_anual, get_historico_anual
 from core.controle_indicadores import indicadores_caixa
+from core.dashboard_geral_calc import (
+    MESES_PT as _MESES_PT,
+)
+from core.dashboard_geral_calc import (
+    ROTULO_STATUS_CAIXA as _ROTULO_STATUS_CAIXA,
+)
+from core.dashboard_geral_calc import (
+    is_exterior_position as _is_exterior_position,  # noqa: F401 - nome antigo segue importável
+)
+from core.dashboard_geral_calc import (
+    is_rf_ou_tesouro as _is_rf_ou_tesouro,  # noqa: F401 - nome antigo segue importável
+)
+from core.dashboard_geral_calc import (
+    label_tesouro_codigo as _label_tesouro_codigo,  # noqa: F401 - nome antigo segue importável
+)
+from core.dashboard_geral_calc import (
+    leitura_do_mes,
+    maior_posicao,
+    maiores_posicoes,
+    mes_parcial_ate,
+    rotulo_fonte,
+    rotulo_taxa,
+    tom_rentabilidade,
+    tom_saldo,
+    tom_taxa,
+    top5_pct,
+)
+from core.dashboard_geral_calc import (
+    n_efetivo as _n_efetivo,
+)
+from core.dashboard_geral_calc import (
+    portfolio_position_label as _portfolio_position_label,
+)
+from core.dashboard_geral_calc import (
+    rotulo_do_periodo as _rotulo_do_periodo,
+)
+from core.dashboard_geral_calc import (
+    short_asset_label as _short_asset_label,
+)
+from core.dashboard_geral_calc import (
+    split_br_ext as _split_br_ext,
+)
 from core.financeiro import get_visao_geral, patrimonio_investido_confiavel
 from core.inteligencia_ativos import veredito
 from core.investimentos import (
@@ -70,6 +112,14 @@ _TOKEN_POR_COR = {
     _COR_NEGATIVO: "var(--app-danger)",
     _COR_INVEST: "var(--app-accent)",
     _COR_NEUTRO: "var(--app-muted)",
+}
+
+#: Tom (core.dashboard_geral_calc) -> cor desta tela.
+_COR_POR_TOM = {
+    "positivo": _COR_FLUXO,
+    "alerta": _COR_ALERTA,
+    "negativo": _COR_NEGATIVO,
+    "info": _COR_PATRIMONIO,
 }
 
 
@@ -127,36 +177,14 @@ def _subtitulo_do_cabecalho(areas: frozenset[str]) -> str:
     return f"Leitura executiva do que você mantém no menu: {_juntar(partes)}."
 
 
-#: Rótulo curto do estado do caixa, para o detalhe dos KPIs.
-_ROTULO_STATUS_CAIXA = {
-    "deficit": "déficit de caixa",
-    "aportes_excedem_sobra": "positivo · aportes acima da sobra",
-    "equilibrio": "em equilíbrio",
-    "superavit": "positivo",
-}
-
-
 def _cor_saldo_caixa(status: str) -> str:
-    """Mesma regra da tela de Controle Financeiro: vermelho só em déficit de
-    consumo; azul quando despesas + aportes passam da renda (alocação, não
-    gasto); verde no restante."""
-    if status == "deficit":
-        return _COR_NEGATIVO
-    if status == "aportes_excedem_sobra":
-        return _COR_PATRIMONIO
-    return _COR_FLUXO
+    return _COR_POR_TOM[tom_saldo(status)]
 
 
 _CORES_CAT = [
     "#4C9BE8", "#E84C9B", "#F5A623", "#2ECC71", "#A855F7",
     "#7C3AED", "#63cab7", "#E8C94C", "#4CE8D8", "#E8714C",
 ]
-
-_MESES_PT = {
-    1: "Jan", 2: "Fev", 3: "Mar", 4: "Abr",
-    5: "Mai", 6: "Jun", 7: "Jul", 8: "Ago",
-    9: "Set", 10: "Out", 11: "Nov", 12: "Dez",
-}
 
 _DASHBOARD_STYLES = """
 <style>
@@ -556,11 +584,9 @@ def _render_kpi_grid(
     num_ativos = int(carteira.get("num_ativos") or 0)
     saldo_cor = _cor_saldo_caixa(ind["status"])
     de_caixa_anterior = ind["poupanca_de_caixa_anterior"]
-    taxa_cor = (_COR_ALERTA if de_caixa_anterior else
-                _COR_FLUXO if taxa >= 30 else _COR_ALERTA if taxa >= 15 else _COR_NEGATIVO)
-    taxa_status = ("déficit no mês · aporte veio de caixa anterior" if de_caixa_anterior else
-                   "atingida" if taxa >= 30 else "em acompanhamento")
-    rentab_cor = _COR_FLUXO if rentab >= 0 else _COR_NEGATIVO
+    taxa_cor = _COR_POR_TOM[tom_taxa(taxa, de_caixa_anterior)]
+    taxa_status = rotulo_taxa(taxa, de_caixa_anterior)
+    rentab_cor = _COR_POR_TOM[tom_rentabilidade(rentab)]
     patrimonio_valor = (
         fmt_moeda(patrimonio_investido)
         if patrimonio_investido is not None
@@ -692,74 +718,6 @@ def _linha_kv(label: str, valor: str, cor_val: str = "var(--app-text)") -> str:
 # HELPERS — Portfolio
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _is_exterior_position(pos: dict) -> bool:
-    pais = str(pos.get("pais") or pos.get("country") or "BR").upper()
-    moeda = str(pos.get("moeda") or "BRL").upper()
-    return pais not in ("", "BR") or moeda != "BRL"
-
-
-def _split_br_ext(posicoes: list) -> tuple[float, float]:
-    br = sum(float(p.get("valor_mercado") or 0) for p in posicoes if not _is_exterior_position(p))
-    ext = sum(float(p.get("valor_mercado") or 0) for p in posicoes if _is_exterior_position(p))
-    return round(br, 2), round(ext, 2)
-
-
-def _n_efetivo(posicoes: list) -> float:
-    if not posicoes:
-        return 0.0
-    hhi = sum((float(p.get("pct_carteira") or 0) / 100) ** 2 for p in posicoes)
-    return round(1 / hhi, 1) if hhi > 0 else 0.0
-
-
-def _label_tesouro_codigo(ticker: str) -> str | None:
-    codigo = (ticker or "").upper().strip()
-    if not codigo:
-        return None
-    ano = "".join(ch for ch in codigo if ch.isdigit())
-    ano = ano[-4:] if len(ano) >= 4 else ""
-    if codigo.startswith("TSELIC"):
-        return f"Tesouro Selic {ano}".strip()
-    if codigo.startswith("TIPCA"):
-        return f"Tesouro IPCA+ {ano}".strip()
-    if codigo.startswith("TPRE"):
-        return f"Tesouro Prefixado {ano}".strip()
-    if codigo.startswith("TEDUCA"):
-        return f"Tesouro Educa+ {ano}".strip()
-    return None
-
-
-def _is_rf_ou_tesouro(classe: str) -> bool:
-    nome_lower = (classe or "").lower()
-    return any(
-        k in nome_lower
-        for k in ("tesouro", "renda fixa", "fundo rf", "fundo renda fixa")
-    )
-
-
-def _short_asset_label(label: str, max_len: int = 30) -> str:
-    texto = " ".join(str(label or "").split())
-    if len(texto) <= max_len:
-        return texto
-    return texto[:max_len - 1].rstrip() + "…"
-
-
-def _portfolio_position_label(pos: dict) -> str:
-    ticker = str(pos.get("ticker") or "").upper().strip()
-    nome = str(pos.get("nome") or "").strip()
-    classe = str(pos.get("classe") or "")
-
-    if "tesouro" in classe.lower():
-        return _label_tesouro_codigo(ticker) or nome or ticker
-
-    if _is_rf_ou_tesouro(classe):
-        if nome and nome.upper() != ticker:
-            return nome
-        if ticker and not ticker[:1].isalpha():
-            return f"{classe} {ticker}".strip()
-
-    return ticker or nome
-
-
 def _fig_donut_classes(classes: list) -> go.Figure:
     nomes = [c["nome"] for c in classes]
     valores = [c["valor"] for c in classes]
@@ -807,7 +765,7 @@ def _fig_br_exterior(br: float, ext: float) -> go.Figure:
 
 
 def _fig_top_posicoes(posicoes: list) -> go.Figure:
-    top = sorted(posicoes, key=lambda p: float(p.get("valor_mercado") or 0), reverse=True)[:10]
+    top = maiores_posicoes(posicoes, 10)
     top = list(reversed(top))
     labels = [_short_asset_label(_portfolio_position_label(p)) for p in top]
     valores = [float(p.get("valor_mercado") or 0) for p in top]
@@ -1213,10 +1171,8 @@ def _secao_raio_x_portfolio(carteira: dict, evolucao: dict, classes: list) -> No
     br, ext = _split_br_ext(posicoes)
     pct_ext = (ext / total * 100) if total else 0.0
     n_eff = _n_efetivo(posicoes)
-    top1 = max(posicoes, key=lambda p: float(p.get("pct_carteira") or 0))
-    top5 = sum(float(p.get("pct_carteira") or 0) for p in sorted(
-        posicoes, key=lambda p: float(p.get("pct_carteira") or 0), reverse=True
-    )[:5])
+    top1 = maior_posicao(posicoes)
+    top5 = top5_pct(posicoes)
     rentab = float(carteira.get("rentabilidade_total_pct") or 0)
 
     _faixa_destaque(
@@ -1884,25 +1840,6 @@ def _carteira_modelo_us() -> dict:
         return {}
 
 
-def _rotulo_do_periodo(tem_mes_corrente: bool, visao: dict, hoje: _date) -> str:
-    """Rótulo "Período" do cabeçalho, casado com a origem dos KPIs.
-
-    Sem lançamento no mês corrente, receitas e despesas vêm de `fluxo_mes`, que
-    é o último mês com dado. O rótulo era sempre o de hoje: em 1º de setembro a
-    tela dizia "Set" sobre os números de agosto.
-    """
-    atual = f"{_MESES_PT[hoje.month]} {hoje.year}"
-    if tem_mes_corrente:
-        return atual
-    return visao.get("mes_referencia") or atual
-
-
-def mes_parcial_ate(tem_mes_corrente: bool, hoje: _date) -> _date | None:
-    """Dia de corte quando os KPIs são do mês corrente (sempre parcial: o dia
-    de hoje ainda não fechou); None quando vêm do último mês fechado."""
-    return hoje if tem_mes_corrente else None
-
-
 def render() -> None:
     hoje  = _datetime.now(ZoneInfo("America/Cayenne")).date()
     # As seções que a conta mantém no menu (Configurações → Geral), lidas
@@ -1963,11 +1900,8 @@ def render() -> None:
 
     # ── Fonte de dados ─────────────────────────────────────────────────────────
     fonte = d.get("data_source", "mock")
-    badge_label, badge_cor = (
-        ("Dados reais",     _COR_FLUXO)    if fonte == "real" else
-        ("Fallback demonstrativo", _COR_NEGATIVO) if fonte == "mock_fallback" else
-        ("Dados de demonstração", _COR_ALERTA)
-    )
+    badge_label, _tom_fonte = rotulo_fonte(fonte)
+    badge_cor = _COR_POR_TOM[_tom_fonte]
     # Sem o Controle Financeiro, o histórico do caixa não é lido e ``cur`` fica vazio -- e
     # o rótulo cairia no último mês com lançamento ("Maio") ao lado de
     # proventos de outubro. O que sobra no topo (patrimônio, rentabilidade,
@@ -2008,14 +1942,7 @@ def render() -> None:
     # ressalva de que o que vem abaixo é referência analítica, não fato.
     # Fala do caixa: sai junto com o Controle Financeiro.
     _ind_leitura = indicadores_caixa(receitas_mes, despesas_mes, investimentos_mes)
-    leitura = {
-        "deficit": "As despesas superaram as receitas no período: houve déficit de caixa.",
-        "aportes_excedem_sobra": (
-            "As despesas ficaram abaixo das receitas; o que passou da renda foi "
-            "aporte em investimentos, não consumo."
-        ),
-        "equilibrio": "Receitas e despesas se anularam no período.",
-    }.get(_ind_leitura["status"], "As despesas ficaram abaixo das receitas: sobrou caixa no mês.")
+    leitura = leitura_do_mes(_ind_leitura["status"])
     if tem_caixa:
         st.markdown(
             '<div class="dg-shell"><div class="dg-callout">'
