@@ -64,6 +64,11 @@ def _f(valor: Any) -> float:
     return float(valor or 0.0)
 
 
+def _f_ou_none(valor: Any) -> float | None:
+    """`float()` que preserva `None` (ausência não é zero). O core pode mandar `Decimal`."""
+    return None if valor is None else float(valor)
+
+
 def _rotulo_mes(h: dict) -> str:
     return f"{MESES_PT[h['mes']]}/{str(h['ano'])[2:]}"
 
@@ -143,7 +148,7 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
                 "num_ativos": int(carteira.get("num_ativos") or 0) if carteira else 0,
             },
             "saldo_mes": {
-                "valor": ind["saldo"],
+                "valor": _f(ind["saldo"]),
                 "status": ind["status"],
                 "rotulo_status": ROTULO_STATUS_CAIXA[ind["status"]],
                 "tom": tom_saldo(ind["status"]),
@@ -151,8 +156,8 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
             "taxa_poupanca": {
                 "valor": taxa,
                 "meta": _META_POUPANCA,
-                "sobra": ind["saldo"],
-                "aportes": aportes,
+                "sobra": _f(ind["saldo"]),
+                "aportes": _f(aportes),
                 "no_teto": bool(ind["poupanca_no_teto"]),
                 "rotulo_status": rotulo_taxa(taxa, de_caixa_anterior),
                 "tom": tom_taxa(taxa, de_caixa_anterior),
@@ -228,7 +233,7 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
                 {
                     "rotulo": s.get("label"),
                     "mercado": _f(s.get("valor_mercado")),
-                    "investido": s.get("valor_investido"),
+                    "investido": _f_ou_none(s.get("valor_investido")),
                 }
                 for s in snapshots
             ],

@@ -206,13 +206,9 @@ def _fontes_com_decimal(monkeypatch, snapshots=None):
         monkeypatch.setattr(dp, "get_evolucao_patrimonial", lambda: {"snapshots": snapshots})
 
 
-def test_decimal_nas_fontes_que_o_core_ja_converte_nao_vaza_para_o_json(fontes, monkeypatch):
-    """Visão, carteira e proventos com `Decimal`: o JSON sai numérico.
-
-    O fluxo de caixa mensal NÃO entra aqui de propósito (ver o teste xfail abaixo).
-    """
+def test_decimal_nas_fontes_nao_vaza_para_o_json(fontes, monkeypatch):
+    """Visão, carteira, fluxo de caixa e proventos com `Decimal`: o JSON sai numérico."""
     _fontes_com_decimal(monkeypatch)
-    monkeypatch.setattr(dp, "get_cashflow_mensal", lambda: [])   # sem mês corrente: aportes = 0.0
     out = dp.montar_dashboard(HOJE, AREAS)
     json.dumps(out)
     assert out["kpis"]["saldo_mes"]["valor"] == 4000.0
@@ -220,16 +216,25 @@ def test_decimal_nas_fontes_que_o_core_ja_converte_nao_vaza_para_o_json(fontes, 
     assert out["raio_x"]["metricas"]["pct_exterior"] == 20.0
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason=(
-    "Achado do Task 5: `taxa_poupanca.aportes` e `raio_x.evolucao[].investido` passam "
-    "direto da fonte, sem float(). Com Decimal (numeric do Postgres; "
-    "core.investimentos.get_evolucao_patrimonial faz round(Decimal, 2) e devolve Decimal) "
-    "o JSON não serializa. Correção (fora do escopo do Task 5): float() nesses dois pontos "
-    "de api/dashboard_payload.py. Ao corrigir, remover este xfail."))
 def test_decimal_em_aportes_e_valor_investido_serializa(fontes, monkeypatch):
     _fontes_com_decimal(
         monkeypatch,
         snapshots=[{"label": "Jan/26", "valor_mercado": Decimal("900.00"),
                     "valor_investido": Decimal("800.00")}],
     )
-    json.dumps(dp.montar_dashboard(HOJE, AREAS))
+    out = dp.montar_dashboard(HOJE, AREAS)
+    json.dumps(out)
+    assert out["kpis"]["taxa_poupanca"]["aportes"] == 1500.0
+    assert type(out["kpis"]["taxa_poupanca"]["aportes"]) is float
+    assert out["raio_x"]["evolucao"] == [{"rotulo": "Jan/26", "mercado": 900.0, "investido": 800.0}]
+
+
+def test_valor_investido_ausente_continua_null_com_decimal_nos_demais(fontes, monkeypatch):
+    """`None` em `valor_investido` é ausência, não zero: o `float()` não pode tirar isso."""
+    _fontes_com_decimal(
+        monkeypatch,
+        snapshots=[{"label": "Jan/26", "valor_mercado": Decimal("900.00"), "valor_investido": None}],
+    )
+    out = dp.montar_dashboard(HOJE, AREAS)
+    json.dumps(out)
+    assert out["raio_x"]["evolucao"][0]["investido"] is None
