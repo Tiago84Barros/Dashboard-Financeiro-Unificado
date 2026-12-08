@@ -141,6 +141,9 @@
   --borda: #e3e6ea;
   --texto: #14181f;
   --texto-suave: #5b6472;
+  /* Categorias do gráfico de rosca: tons escurecidos no claro (contraste >= 3:1 sobre --cartao). */
+  --cat-1: #2a77c9; --cat-2: #c2327f; --cat-3: #b87400; --cat-4: #1e8f50; --cat-5: #8b3fd1;
+  --cat-6: #5b2fc4; --cat-7: #1f8f7d; --cat-8: #9a7d00; --cat-9: #14867c; --cat-10: #c4502b;
 }
 .dark {
   --cor-positivo: #00c896;
@@ -153,6 +156,8 @@
   --borda: #262d3a;
   --texto: #e8ecf2;
   --texto-suave: #9aa4b2;
+  --cat-1: #4C9BE8; --cat-2: #E84C9B; --cat-3: #F5A623; --cat-4: #2ECC71; --cat-5: #A855F7;
+  --cat-6: #7C3AED; --cat-7: #63cab7; --cat-8: #E8C94C; --cat-9: #4CE8D8; --cat-10: #E8714C;
 }
 body { background: var(--fundo); color: var(--texto); font-family: Inter, system-ui, sans-serif; }
 @keyframes entrada { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
