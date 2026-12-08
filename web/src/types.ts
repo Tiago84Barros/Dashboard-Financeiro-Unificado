@@ -10,7 +10,7 @@ export interface Kpis {
     valor: number; meta: number; sobra: number; aportes: number
     no_teto: boolean; rotulo_status: string; tom: Tom
   }
-  rentabilidade: { valor: number; tom: Tom }
+  rentabilidade: { valor: number | null; tom: Tom }
   proventos: { mes: number | null; ano: number | null }
 }
 
@@ -28,7 +28,7 @@ export interface PontoEvolucao { rotulo: string | null; mercado: number; investi
 
 export interface RaioX {
   metricas: {
-    rentabilidade: number; pct_exterior: number; valor_exterior: number
+    rentabilidade: number | null; pct_exterior: number; valor_exterior: number
     n_efetivo: number; top5_pct: number
     maior_posicao: { rotulo: string; pct: number } | null
   }

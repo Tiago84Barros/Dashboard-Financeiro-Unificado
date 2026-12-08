@@ -52,13 +52,12 @@ export function RaioX({ dados }: { dados: RaioXDados }) {
   const mostraCusto = dados.evolucao.some((p) => valido(p.investido) && p.investido > 0)
   const evolucao = dados.evolucao.map((p) => ({ ...p, rotulo: p.rotulo ?? "N/D" }))
   const umPonto = evolucao.length === 1
-  const rentabOk = valido(m.rentabilidade)
   return (
     <Secao titulo="Raio X do portfólio investido"
            subtitulo="Alocação, diversificação, concentração e evolução do patrimônio — apurados sobre o que você tem de fato em carteira.">
       <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
         <Metrica id="rentabilidade" titulo="Rentabilidade" valor={percentual(m.rentabilidade, true)}
-                 detalhe="Sobre o custo consolidado" tom={!rentabOk ? null : m.rentabilidade >= 0 ? "positivo" : "negativo"} />
+                 detalhe="Sobre o custo consolidado" tom={!valido(m.rentabilidade) ? null : m.rentabilidade >= 0 ? "positivo" : "negativo"} />
         <Metrica id="exterior" titulo="Exterior" valor={percentual(m.pct_exterior)}
                  detalhe={`${moeda(m.valor_exterior)} em ativos globais`} tom="info" />
         <Metrica id="n-efetivo" titulo="N efetivo" valor={decimal(m.n_efetivo)}

@@ -52,13 +52,30 @@ class DashboardIndisponivel(TelaIndisponivel):
     """A fonte base (visão geral) não respondeu: sem ela não há painel."""
 
 
+_STATUS_COM_ERRO = frozenset({"error", "real_error"})
+
+
 def _ler(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -> Any:
-    """Lê uma fonte. Se falhar, devolve o padrão e NOMEIA a falha em `avisos`."""
+    """Lê uma fonte. Se falhar, devolve o padrão e NOMEIA a falha em `avisos`.
+
+    Os leitores de `core/` costumam capturar a própria exceção e devolver um dict
+    com `data_source` "error"/"real_error" (e zeros de enfeite). Isso também é
+    falha: vai para `avisos` e a fonte vira o padrão vazio, nunca zero como se
+    fosse resultado.
+    """
     try:
-        return leitor()
+        lido = leitor()
     except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
         avisos.append(f"Fonte indisponível: {nome} ({type(exc).__name__}).")
         return padrao
+    if isinstance(lido, dict) and lido.get("data_source") in _STATUS_COM_ERRO:
+        motivo = lido.get("error_message") or lido.get("error") or "o leitor devolveu erro"
+        avisos.append(f"Fonte indisponível: {nome} ({motivo}).")
+        for extra in lido.get("avisos_dados") or []:
+            if extra not in avisos:
+                avisos.append(str(extra))
+        return padrao
+    return lido
 
 
 def _f(valor: Any) -> float:
@@ -107,7 +124,10 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
     ind = indicadores_caixa(receitas, despesas, aportes)
     taxa = ind["poupanca_alocada_pct"] or 0.0
     de_caixa_anterior = bool(ind["poupanca_de_caixa_anterior"])
-    rentab = _f(carteira.get("rentabilidade_total_pct"))
+    # Sem carteira, ou com o core dizendo que a rentabilidade não é calculável,
+    # o número fica ausente: zero verde seria um resultado que não existe.
+    rentab_ok = bool(carteira) and carteira.get("rentabilidade_total_disponivel", True) is not False
+    rentab = _f_ou_none(carteira.get("rentabilidade_total_pct")) if rentab_ok else None
     portfolio = d.get("portfolio") or {}
     prov_mes, prov_ano = portfolio.get("dividendos_mes"), portfolio.get("dividendos_ano")
     indisponivel = prov_mes is None or prov_ano is None
@@ -130,7 +150,7 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
     br, ext = split_br_ext(posicoes)
     maior = maior_posicao(posicoes)
     snapshots = evolucao.get("snapshots", []) if isinstance(evolucao, dict) else []
-    if tem_carteira and posicoes and not snapshots:
+    if tem_carteira and posicoes and not snapshots and evolucao:
         avisos.append("Evolução patrimonial sem snapshots suficientes.")
 
     return {
@@ -163,7 +183,9 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
                 "rotulo_status": rotulo_taxa(taxa, de_caixa_anterior),
                 "tom": tom_taxa(taxa, de_caixa_anterior),
             },
-            "rentabilidade": {"valor": rentab, "tom": tom_rentabilidade(rentab)},
+            "rentabilidade": {
+                "valor": rentab, "tom": "info" if rentab is None else tom_rentabilidade(rentab),
+            },
             "proventos": {
                 "mes": None if indisponivel else float(prov_mes),
                 "ano": None if indisponivel else float(prov_ano),

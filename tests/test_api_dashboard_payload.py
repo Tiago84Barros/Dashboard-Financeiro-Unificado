@@ -186,3 +186,35 @@ def test_mock_mode_monta_sem_erro(monkeypatch):
     out = dp.montar_dashboard(HOJE, AREAS)
     json.dumps(out)
     assert out["meta"]["data_source"] in {"mock", "mock_fallback", "real"}
+
+
+def test_leitor_que_devolve_erro_sem_levantar_vira_aviso_e_nao_zero(fontes, monkeypatch):
+    """O core captura a exceção e devolve data_source "error"/"real_error" com zeros de enfeite."""
+    monkeypatch.setattr(dp, "get_carteira", lambda: {
+        "data_source": "error", "error_message": "Não foi possível carregar a carteira real.",
+        "rentabilidade_total_pct": 0.0, "posicoes": [], "total_mercado": 0.0,
+        "avisos_dados": ["Carteira indisponível; nenhum dado sintético foi substituído."],
+    })
+    monkeypatch.setattr(dp, "get_evolucao_patrimonial", lambda: {
+        "data_source": "error", "error_message": "Evolução fora.", "snapshots": [],
+    })
+    monkeypatch.setattr(dp, "get_historico_anual", lambda: {
+        "anos": [], "por_ano": {}, "data_source": "real_error", "error": "banco fora",
+    })
+    out = dp.montar_dashboard(HOJE, AREAS)
+    avisos = " | ".join(out["avisos"])
+    assert "carteira" in avisos and "Não foi possível carregar a carteira real" in avisos
+    assert "Carteira indisponível; nenhum dado sintético" in avisos
+    assert "evolução patrimonial" in avisos and "histórico anual" in avisos and "banco fora" in avisos
+    assert out["kpis"]["rentabilidade"] == {"valor": None, "tom": "info"}
+    assert out["raio_x"]["metricas"]["rentabilidade"] is None
+    assert out["ano_a_ano"] == []
+    assert out["kpis"]["saldo_mes"]["valor"] == 4000.0     # o caixa segue
+
+
+def test_rentabilidade_marcada_como_indisponivel_pelo_core_fica_ausente(fontes, monkeypatch):
+    monkeypatch.setattr(dp, "get_carteira", lambda: {
+        **CARTEIRA, "rentabilidade_total_pct": 0.0, "rentabilidade_total_disponivel": False,
+    })
+    out = dp.montar_dashboard(HOJE, AREAS)
+    assert out["kpis"]["rentabilidade"] == {"valor": None, "tom": "info"}

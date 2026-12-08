@@ -26,6 +26,14 @@ describe("KpiGrid", () => {
     expect(screen.getByTestId("kpi-rentabilidade").textContent).toContain("resultado positivo")
   })
 
+  it("rentabilidade ausente mostra N/D e não afirma resultado", () => {
+    const kpis = { ...d.kpis, rentabilidade: { valor: null, tom: "info" as const } }
+    render(<KpiGrid kpis={kpis} meta={d.meta} />)
+    const t = n(screen.getByTestId("kpi-rentabilidade").textContent)
+    expect(t).toContain("N/D")
+    expect(t).not.toContain("resultado")
+  })
+
   it("patrimônio sem valor confiável mostra N/D, nunca zero", () => {
     const kpis = { ...d.kpis, patrimonio_investido: { valor: null, num_ativos: 0 } }
     render(<KpiGrid kpis={kpis} meta={d.meta} />)
