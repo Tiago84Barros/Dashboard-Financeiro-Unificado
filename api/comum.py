@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -13,6 +15,20 @@ _log = logging.getLogger("api")
 
 class TelaIndisponivel(Exception):
     """A fonte base da tela está fora do ar. A mensagem vai ao usuário, em português."""
+
+
+def ler_fonte(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -> Any:
+    """Lê uma fonte secundária. Se falhar, nomeia a fonte em ``avisos`` e devolve o padrão.
+
+    Só vale para leitor que levanta erro de verdade. O ``_ler`` do Dashboard Geral
+    faz mais (trata também o dict com ``data_source`` de erro) e fica onde está.
+    """
+    try:
+        return leitor()
+    except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
+        _log.warning("Fonte %s indisponível", nome, exc_info=True)
+        avisos.append(f"Fonte indisponível: {nome} ({type(exc).__name__}).")
+        return padrao
 
 
 def registrar_erros(app: FastAPI) -> None:

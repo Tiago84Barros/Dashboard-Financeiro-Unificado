@@ -16,9 +16,9 @@ from __future__ import annotations
 
 import logging
 from datetime import date, timedelta
-from typing import Any, Callable
+from typing import Any
 
-from api.comum import TelaIndisponivel
+from api.comum import TelaIndisponivel, ler_fonte
 from core.pj import relatorios as rel
 from core.pj import repositorio as repo
 from core.pj.painel import (
@@ -71,16 +71,6 @@ NOTA_ESTIMATIVA = ("Estimativa. O valor oficial é o do PGDAS-D, que trata ativi
 # ─────────────────────────────────────────────────────────────────────────────
 # Peças comuns
 # ─────────────────────────────────────────────────────────────────────────────
-
-def _ler(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -> Any:
-    """Lê uma fonte secundária. Se falhar, nomeia a fonte em ``avisos`` e devolve o padrão."""
-    try:
-        return leitor()
-    except Exception as exc:  # noqa: BLE001
-        _log.warning("Controle CNPJ: fonte %s indisponível", nome, exc_info=True)
-        avisos.append(f"Fonte indisponível: {nome} ({type(exc).__name__}).")
-        return padrao
-
 
 def _fonte_base() -> tuple[dict | None, list[dict], PlanoDeContas]:
     try:
@@ -173,7 +163,7 @@ def montar_visao_geral(hoje: date | None = None) -> dict:
     periodo = (f"{rotulo_mes(ano, 1)[:3]}–{rotulo_mes(ano, hoje.month)}" if hoje.month > 1
                else rotulo_mes(ano, 1))
     saldo = repo.saldo_calculado(empresa, lancs, hoje)
-    saldos_extrato = _ler("saldos do extrato", repo.listar_saldos_extrato, [], avisos)
+    saldos_extrato = ler_fonte("saldos do extrato", repo.listar_saldos_extrato, [], avisos)
     conf = conferencia_saldo(saldos_extrato, empresa, lancs)
     sem_n = d["sem_categoria_n"]
     return {
