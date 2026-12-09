@@ -90,11 +90,17 @@ def test_lancamentos_sem_filtro_repassa_vazio(chamadas):
     assert args == (None, None, None, "")
 
 
+@pytest.mark.parametrize("rota", ["lancamentos", "dre", "impostos"])
 @pytest.mark.parametrize("query", ["ano=2026", "mes=3"])
-def test_lancamentos_so_ano_ou_so_mes_da_422(chamadas, query):
-    r = cliente.get(f"/api/controle-cnpj/lancamentos?{query}")
+def test_so_ano_ou_so_mes_da_422(chamadas, rota, query):
+    r = cliente.get(f"/api/controle-cnpj/{rota}?{query}")
     assert r.status_code == 422
-    assert "montar_lancamentos" not in chamadas
+    assert ROTAS[rota] not in chamadas
+
+
+@pytest.mark.parametrize("rota", ["dre", "impostos"])
+def test_ano_e_mes_juntos_passam(chamadas, rota):
+    assert cliente.get(f"/api/controle-cnpj/{rota}?ano=2026&mes=3").status_code == 200
 
 
 @pytest.mark.parametrize("rota,query", [

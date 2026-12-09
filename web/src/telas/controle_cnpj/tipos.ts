@@ -139,6 +139,7 @@ export interface Impostos {
     receita_mes: number
     rbt12: number
     rbt12_proporcional: boolean
+    rbt12_detalhe: string
     aliquota_efetiva: number | null
     anexo_aplicado: string
     faixa: number | null

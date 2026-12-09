@@ -18,6 +18,7 @@ from core.pj import repositorio as repo_real
 from core.pj.plano_contas import PLANO_PADRAO
 from core.pj.simples import estimar_das
 from core.previstos import projetar_saldo, resumir
+from core.utils import fmt_moeda
 
 HOJE = date(2026, 6, 20)
 EMPRESA = {"cnpj": "12345678000190", "razao_social": "Empresa Teste Ltda", "anexo_simples": "V",
@@ -103,6 +104,23 @@ def test_visao_geral_bate_com_a_dre_do_ano_e_com_o_saldo_calculado():
     assert v["conferencia"]["tom"] == ("positivo" if conf["fecha"] else "alerta")
 
 
+def test_conferencia_que_fecha_bate_com_o_painel_e_com_o_texto_da_view(monkeypatch):
+    app = repo_real.saldo_calculado(EMPRESA, LANCS, date(2026, 4, 30))
+    saldos = [{"data": date(2026, 4, 30), "saldo": app, "arquivo": "x.ofx"}]
+    monkeypatch.setattr(cp, "repo", SimpleNamespace(
+        obter_empresa=lambda: EMPRESA, listar_lancamentos=lambda: LANCS,
+        plano_de_contas=lambda: PLANO_PADRAO, listar_saldos_extrato=lambda: saldos,
+        saldo_calculado=repo_real.saldo_calculado, ANEXO_PADRAO=repo_real.ANEXO_PADRAO))
+    conf = painel.conferencia_saldo(saldos, EMPRESA, LANCS)
+    assert conf["fecha"] is True
+    c = cp.montar_visao_geral(HOJE)["conferencia"]
+    assert c["tom"] == "positivo"
+    assert (c["saldo_banco"], c["saldo_app"], c["diferenca"]) == (app, app, 0.0)
+    assert c["data"] == "2026-04-30"
+    assert c["texto"] == ("Conferência: o saldo do app fecha com o do banco em 30/04/2026 "
+                          f"({fmt_moeda(app)}).")
+
+
 @pytest.mark.parametrize("ano,mes", [(2026, 5), (2026, 1), (2025, 12), (2025, 4)])
 def test_impostos_batem_com_estimar_das_na_conta_original_da_view(ano, mes):
     """A conta como a view a fazia antes de subir para o painel (cópia da original)."""
@@ -118,6 +136,9 @@ def test_impostos_batem_com_estimar_das_na_conta_original_da_view(ano, mes):
     k = i["kpis"]
     assert k["receita_mes"] == est.receita_mes
     assert k["rbt12"] == est.rbt12 and k["rbt12_proporcional"] == est.rbt12_proporcional
+    # texto da view (views/controle_cnpj.py, card RBT12)
+    assert k["rbt12_detalhe"] == ("proporcional (menos de 12 meses)" if est.rbt12_proporcional
+                                  else "12 meses anteriores")
     assert k["aliquota_efetiva"] == est.aliquota_efetiva
     assert k["das_estimado"] == est.das_estimado
     assert k["anexo_aplicado"] == est.anexo_aplicado and k["faixa"] == est.faixa
@@ -187,4 +208,5 @@ def test_view_e_api_usam_a_mesma_copia_das_contas_do_painel():
     for nome in ("estimativa_do_mes", "periodos_do_ano_ate", "periodos_disponiveis",
                  "periodos_da_escolha", "datas_do_balanco", "previstos_de", "conferencia_saldo"):
         assert getattr(view, nome) is getattr(painel, nome)
-        assert getattr(cp, nome, getattr(painel, nome)) is getattr(painel, nome)
+        assert hasattr(cp, nome), f"a API não importa {nome} de core.pj.painel"
+        assert getattr(cp, nome) is getattr(painel, nome)

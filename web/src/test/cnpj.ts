@@ -86,7 +86,7 @@ export const balancoFixture: Balanco = {
 
 export const impostosFixture: Impostos = {
   periodo_rotulo: "Dezembro/2026",
-  kpis: { receita_mes: 12000, rbt12: 100000, rbt12_proporcional: false, aliquota_efetiva: 0.0603, anexo_aplicado: "III", faixa: 2, das_estimado: 723.6, vencimento_rotulo: "Janeiro/2027" },
+  kpis: { receita_mes: 12000, rbt12: 100000, rbt12_proporcional: false, rbt12_detalhe: "12 meses anteriores", aliquota_efetiva: 0.0603, anexo_aplicado: "III", faixa: 2, das_estimado: 723.6, vencimento_rotulo: "Janeiro/2027" },
   empresa_anexo: "III",
   aviso_estimativa: null,
   fator_r: 0.3,

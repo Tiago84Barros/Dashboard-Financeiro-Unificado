@@ -219,7 +219,9 @@ def montar_lancamentos(ano: int | None, mes: int | None, categorias: list[str] |
         vazio = f"Nenhum lançamento em {rotulo_mes(ano, mes)}."
 
     busca = busca or ""
-    codigos = [None if c == SEM_CATEGORIA_CODIGO else c for c in (categorias or []) if c]
+    # Como a view: código que não existe mais no plano é descartado; "-" é sem categoria.
+    codigos = [None if c == SEM_CATEGORIA_CODIGO else c for c in (categorias or [])
+               if c == SEM_CATEGORIA_CODIGO or c in plano.por_codigo]
     filtrando = bool(codigos) or bool(busca.strip())
     visiveis = rel.filtrar_lancamentos(do_periodo, codigos, busca) if do_periodo else []
 
@@ -403,11 +405,16 @@ def montar_impostos(ano: int | None, mes: int | None, hoje: date | None = None) 
     anexo = _anexo(empresa)
     calc = estimativa_do_mes(lancs, anexo, ano, mes)
     est, das_pago, seguinte = calc["estimativa"], calc["das_pago"], calc["seguinte"]
-    dif = round(das_pago - (est.das_estimado or 0.0), 2) if das_pago else None
+    # Sem DAS estimado não há diferença: dado ausente nunca vira número.
+    dif = (round(das_pago - est.das_estimado, 2)
+           if das_pago and est.das_estimado is not None else None)
     return {
         "periodo_rotulo": rotulo_mes(ano, mes),
         "kpis": {"receita_mes": est.receita_mes, "rbt12": est.rbt12,
                  "rbt12_proporcional": est.rbt12_proporcional,
+                 # Mesmo texto e mesma condição do card RBT12 da view.
+                 "rbt12_detalhe": ("proporcional (menos de 12 meses)" if est.rbt12_proporcional
+                                   else "12 meses anteriores"),
                  "aliquota_efetiva": est.aliquota_efetiva, "anexo_aplicado": est.anexo_aplicado,
                  "faixa": est.faixa, "das_estimado": est.das_estimado,
                  "vencimento_rotulo": rotulo_mes(*seguinte)},
@@ -421,7 +428,8 @@ def montar_impostos(ano: int | None, mes: int | None, hoje: date | None = None) 
         "das_diferenca": dif,
         "nota_das_pago": None if not das_pago else (
             f"DAS pago em {rotulo_mes(*seguinte)}: {fmt_moeda(das_pago)} "
-            f"(estimado {fmt_moeda(est.das_estimado)}, diferença {fmt_moeda(dif)})."),
+            + ("(sem DAS estimado para comparar)." if dif is None else
+               f"(estimado {fmt_moeda(est.das_estimado)}, diferença {fmt_moeda(dif)}).")),
         "nota_estimativa": NOTA_ESTIMATIVA,
         "avisos": [],
     }

@@ -473,6 +473,7 @@ def test_impostos_kpis_do_mes(fontes):
     assert i["periodo_rotulo"] == "fev/2026"
     assert k["receita_mes"] == 2000.0
     assert k["rbt12"] > 0 and k["rbt12_proporcional"] is True    # menos de 12 meses de histórico
+    assert k["rbt12_detalhe"] == "proporcional (menos de 12 meses)"
     assert k["anexo_aplicado"] == "III"
     assert k["faixa"] == 1
     assert 0 < k["aliquota_efetiva"] < 0.1
@@ -521,3 +522,43 @@ def test_impostos_fora_do_simples_nao_vira_zero(monkeypatch):
 
 def test_impostos_ano_e_mes_padrao_sao_os_de_hoje(fontes):
     assert cp.montar_impostos(None, None, HOJE)["periodo_rotulo"] == "mar/2026"
+
+
+def test_impostos_rbt12_detalhe_com_12_meses_de_historico_e_o_texto_da_view(monkeypatch):
+    lancs = [_l(str(i), date(2025 + (i // 12), i % 12 + 1, 10), 1000.0) for i in range(14)]
+    _troca(monkeypatch, lancs=lancs)
+    k = cp.montar_impostos(2026, 2, HOJE)["kpis"]
+    assert k["rbt12_proporcional"] is False
+    assert k["rbt12_detalhe"] == "12 meses anteriores"
+
+
+def test_impostos_das_diferenca_e_none_quando_o_estimado_e_none(monkeypatch):
+    """RBT12 acima do teto: sem DAS estimado. DAS pago existe, mas a diferença não é o valor pago."""
+    lancs = [_l("1", date(2026, 1, 10), 5_000_000.0),
+             _l("2", date(2026, 2, 10), 1000.0),
+             _l("3", date(2026, 3, 20), -100.0, categoria="das")]
+    _troca(monkeypatch, lancs=lancs)
+    i = cp.montar_impostos(2026, 2, HOJE)
+    assert i["kpis"]["das_estimado"] is None
+    assert i["das_pago"] == 100.0
+    assert i["das_diferenca"] is None
+    assert i["nota_das_pago"] == ("DAS pago em mar/2026: R$ 100,00 "
+                                  "(sem DAS estimado para comparar).")
+
+
+# ── /lancamentos: código de categoria que não existe mais ───────────────────
+
+def _ids(out):
+    return {x["id"] for x in out["linhas"]}
+
+
+def test_lancamentos_codigo_desconhecido_e_descartado_como_na_view(fontes):
+    tudo = cp.montar_lancamentos(None, None, None, "", HOJE)
+    so_desconhecido = cp.montar_lancamentos(None, None, ["categoria_que_sumiu"], "", HOJE)
+    assert _ids(so_desconhecido) == _ids(tudo)               # só desconhecidos: sem filtro de categoria
+    assert so_desconhecido["resumo_filtro"] is None
+    misto = cp.montar_lancamentos(None, None, ["categoria_que_sumiu", "aluguel"], "", HOJE)
+    assert _ids(misto) == _ids(cp.montar_lancamentos(None, None, ["aluguel"], "", HOJE))
+    assert _ids(misto) == {x["id"] for x in LANCS if x["categoria"] == "aluguel"}
+    sem = cp.montar_lancamentos(None, None, ["categoria_que_sumiu", "-"], "", HOJE)
+    assert _ids(sem) == {x["id"] for x in LANCS if not x["categoria"]}

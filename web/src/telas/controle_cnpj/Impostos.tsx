@@ -27,7 +27,7 @@ export function Impostos({ periodos }: { periodos: Periodo[] }) {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <KpiCard id="receita-mes" titulo="Receita do mês" valor={moeda(k.receita_mes)} detalhe={d.periodo_rotulo} tom="info" />
                 <KpiCard id="rbt12" titulo="RBT12" valor={moeda(k.rbt12)} tom="info"
-                         detalhe={k.rbt12_proporcional ? "12 meses anteriores (proporcional)" : "12 meses anteriores"} />
+                         detalhe={k.rbt12_detalhe} />
                 <KpiCard id="aliquota" titulo="Alíquota efetiva" valor={percentualDeFracao(k.aliquota_efetiva, 2)} tom="info"
                          detalhe={k.faixa !== null ? `Anexo ${k.anexo_aplicado}, faixa ${k.faixa}` : "fora do Simples"} />
                 <KpiCard id="das" titulo="DAS estimado" valor={moeda(k.das_estimado)} tom="info"

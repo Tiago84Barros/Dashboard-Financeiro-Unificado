@@ -42,10 +42,14 @@ def lancamentos(
     categorias: str | None = Query(None, max_length=1000, description="Códigos separados por vírgula; '-' é sem categoria."),
     busca: str = Query("", max_length=200),
 ) -> dict:
-    if (ano is None) != (mes is None):
-        raise HTTPException(status_code=422, detail="Informe ano e mês juntos, ou nenhum dos dois.")
+    _exigir_ano_e_mes_juntos(ano, mes)
     codigos = [c for c in (categorias or "").split(",") if c] or None
     return montar_lancamentos(ano, mes, codigos, busca)
+
+
+def _exigir_ano_e_mes_juntos(ano: int | None, mes: int | None) -> None:
+    if (ano is None) != (mes is None):
+        raise HTTPException(status_code=422, detail="Informe ano e mês juntos, ou nenhum dos dois.")
 
 
 @router.get("/controle-cnpj/previstos")
@@ -59,6 +63,7 @@ def dre(
     mes: int | None = Query(None, ge=1, le=12),
     periodo: Literal["mes", "ano", "12m"] = "mes",
 ) -> dict:
+    _exigir_ano_e_mes_juntos(ano, mes)
     return montar_dre(ano, mes, periodo)
 
 
@@ -72,4 +77,5 @@ def impostos(
     ano: int | None = Query(None, **_ANO),
     mes: int | None = Query(None, ge=1, le=12),
 ) -> dict:
+    _exigir_ano_e_mes_juntos(ano, mes)
     return montar_impostos(ano, mes)

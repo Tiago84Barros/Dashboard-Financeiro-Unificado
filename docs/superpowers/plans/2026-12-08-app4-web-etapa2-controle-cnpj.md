@@ -32,7 +32,7 @@ Todas devolvem `avisos: string[]`. `hoje` vem de `date.today()` (os montadores a
 | `GET /previstos` | — | `vazio: bool`, `kpis: {vencidos_n, vencidos_total, a_pagar_30d, a_receber_30d, saldo_hoje \| null, saldo_90d \| null}`, `linhas: [{id, vencimento, descricao, categoria_rotulo, valor, situacao, saldo_apos \| null}]`, `tem_projecao: bool` |
 | `GET /dre` | `ano`, `mes`, `periodo` = `mes\|ano\|12m` | `linhas: [{chave, rotulo, valor, tipo: "total"\|"categoria"}]`, `fora_do_resultado: [{rotulo, valor}]`, `margem \| null`, `sem_categoria_n`, `sem_categoria_total` |
 | `GET /balanco` | `data` (ISO; omitida = hoje) | `datas: [{valor, rotulo}]`, `balanco: null` ou `{total_ativo, total_passivo, total_pl, ativo: [{nome, valor}], passivo: [...], patrimonio_liquido: [...], contas_em_aberto}`, `notas: string[]` |
-| `GET /impostos` | `ano`, `mes` | `kpis: {receita_mes, rbt12, rbt12_proporcional, aliquota_efetiva \| null, anexo_aplicado, faixa \| null, das_estimado \| null, vencimento_rotulo}`, `aviso_estimativa \| null`, `fator_r \| null`, `das_pago \| null`, `das_diferenca \| null`, `empresa_anexo` |
+| `GET /impostos` | `ano`, `mes` | `kpis: {receita_mes, rbt12, rbt12_proporcional, rbt12_detalhe, aliquota_efetiva \| null, anexo_aplicado, faixa \| null, das_estimado \| null, vencimento_rotulo}`, `aviso_estimativa \| null`, `fator_r \| null`, `das_pago \| null`, `das_diferenca \| null`, `empresa_anexo` |
 
 Datas vão em ISO (`AAAA-MM-DD`). Valores em reais, float cru. `ano/mes/periodo/data` inválidos → 422 do FastAPI (validação por tipo/`Literal`).
 

@@ -55,10 +55,10 @@ describe("Impostos", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
-  it("RBT12 proporcional é dito no detalhe; trocar o mês refaz a busca", async () => {
-    const api = mockarApi({ impostos: com({ rbt12_proporcional: true }) })
+  it("o detalhe do RBT12 é o texto pronto da API, sem decisão no front; trocar o mês refaz a busca", async () => {
+    const api = mockarApi({ impostos: com({ rbt12_proporcional: true, rbt12_detalhe: "proporcional (menos de 12 meses)" }) })
     tela()
-    expect((await screen.findByTestId("kpi-rbt12")).textContent).toContain("proporcional")
+    expect((await screen.findByTestId("kpi-rbt12")).textContent).toContain("proporcional (menos de 12 meses)")
     fireEvent.change(screen.getByLabelText("Mês"), { target: { value: "2026-10" } })
     await waitFor(() => expect(api.ultima("impostos")!.searchParams.get("mes")).toBe("10"))
   })
