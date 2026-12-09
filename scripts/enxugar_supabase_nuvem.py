@@ -6,7 +6,8 @@ e Investimentos. Este script faz só o que NÃO muda o que o app mostra:
 
 1. ``market.troca_codigo_backup`` (6,7 MB): trilha de reversão de uma migração
    de códigos de ticker. Só ETL e script leem. Vai inteira para o armazém como
-   ``market.troca_codigo_backup_nuvem`` (conferida linha a linha por assinatura
+   ``market.troca_codigo_backup_nuvem`` (uma cópia nova a cada rodada, nunca
+   sobrescreve; conferida linha a linha por assinatura
    md5, não por contagem) e só então sai da nuvem.
 2. Índices que o banco nunca usou (``idx_scan = 0``, estatística nunca zerada)
    e um dos dois índices únicos idênticos de ``docs_corporativos``.
@@ -24,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
@@ -126,39 +128,74 @@ def _unicos_identicos(conn) -> bool:
     return norm[0] == norm[1]
 
 
-def _copiar_backup(nuvem, local) -> dict:
-    """Copia a tabela inteira para o armazém e confere por assinatura."""
-    with nuvem.connect() as c:
+class _CopiaDiverge(Exception):
+    """A cópia não fechou com a origem: a transação da nuvem é desfeita."""
+
+
+def _destino_novo(local) -> str:
+    """Nome livre para a cópia no armazém. NUNCA reaproveita nem apaga uma antiga.
+
+    O ETL recria ``market.troca_codigo_backup`` na nuvem quando uma nova
+    migração de códigos acontece, então a tabela nova só tem os lotes novos e
+    reinicia os ids. Sobrescrever o arquivo antigo perderia a trilha de
+    reversão dos lotes que já saíram da nuvem. Cada rodada guarda a sua cópia.
+    """
+    with local.connect() as c:
         if not c.execute(text("SELECT to_regclass(:t) IS NOT NULL"),
-                         {"t": BACKUP_NUVEM}).scalar():
-            return {"estado": "ja_removida_da_nuvem"}
-        n_origem, sig_origem = _assinatura(c, BACKUP_NUVEM)
-        colunas = [r[0] for r in c.execute(text(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_schema = 'market' AND table_name = 'troca_codigo_backup' "
-            "ORDER BY ordinal_position"))]
-        # `linha` sobe como TEXTO: o driver parseia jsonb para float e
-        # "21.340000" voltaria como "21.34" -- mesmo valor, outra escrita, e a
-        # conferência por assinatura exata (corretamente) não fecharia.
-        seleciona = ", ".join("linha::text AS linha" if k == "linha" else k
-                              for k in colunas)
-        linhas = [dict(r) for r in c.execute(text(
-            f"SELECT {seleciona} FROM {BACKUP_NUVEM} ORDER BY id")).mappings()]
-    with local.begin() as c:
-        c.execute(text(f"DROP TABLE IF EXISTS {BACKUP_LOCAL}"))
-        c.execute(text(f"CREATE TABLE {BACKUP_LOCAL} "
-                       f"(LIKE market.troca_codigo_backup INCLUDING DEFAULTS)"))
-        if linhas:
-            lista = ", ".join(colunas)
-            marcas = ", ".join(
-                "CAST(:linha AS jsonb)" if k == "linha" else f":{k}" for k in colunas)
-            c.execute(text(f"INSERT INTO {BACKUP_LOCAL} ({lista}) VALUES ({marcas})"),
-                      linhas)
-        n_destino, sig_destino = _assinatura(c, BACKUP_LOCAL)
-    ok = (n_origem, sig_origem) == (n_destino, sig_destino)
-    return {"estado": "copiada_e_conferida" if ok else "DIVERGE",
-            "linhas": n_origem, "assinatura_origem": sig_origem,
-            "assinatura_destino": sig_destino}
+                         {"t": BACKUP_LOCAL}).scalar():
+            return BACKUP_LOCAL
+    return f"{BACKUP_LOCAL}_{datetime.now(timezone.utc):%Y%m%d_%H%M%S}"
+
+
+def _arquivar_e_remover_backup(nuvem, local) -> dict:
+    """Copia a tabela para o armazém, confere por assinatura e só então a apaga.
+
+    Tudo na MESMA transação da nuvem, com a tabela travada: uma migração que
+    gravasse um lote novo entre a leitura e o DROP perderia a trilha sem que a
+    assinatura percebesse. Com a trava, quem tentar escrever espera; se a trava
+    não vier em 30 s (migração em andamento), nada é apagado. Se a cópia
+    divergir, a transação é desfeita e a tabela da nuvem fica intacta.
+    """
+    try:
+        with nuvem.execution_options(isolation_level="READ COMMITTED").begin() as c:
+            if not c.execute(text("SELECT to_regclass(:t) IS NOT NULL"),
+                             {"t": BACKUP_NUVEM}).scalar():
+                return {"estado": "ja_removida_da_nuvem"}
+            c.execute(text("SET LOCAL lock_timeout = '30s'"))
+            c.execute(text(f"LOCK TABLE {BACKUP_NUVEM} IN ACCESS EXCLUSIVE MODE"))
+            n_origem, sig_origem = _assinatura(c, BACKUP_NUVEM)
+            colunas = [r[0] for r in c.execute(text(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = 'market' AND table_name = 'troca_codigo_backup' "
+                "ORDER BY ordinal_position"))]
+            # `linha` sobe como TEXTO: o driver parseia jsonb para float e
+            # "21.340000" voltaria como "21.34" -- mesmo valor, outra escrita, e a
+            # conferência por assinatura exata (corretamente) não fecharia.
+            seleciona = ", ".join("linha::text AS linha" if k == "linha" else k
+                                  for k in colunas)
+            linhas = [dict(r) for r in c.execute(text(
+                f"SELECT {seleciona} FROM {BACKUP_NUVEM} ORDER BY id")).mappings()]
+
+            destino = _destino_novo(local)
+            with local.begin() as d:
+                d.execute(text(f"CREATE TABLE {destino} "
+                               f"(LIKE market.troca_codigo_backup INCLUDING DEFAULTS)"))
+                if linhas:
+                    lista = ", ".join(colunas)
+                    marcas = ", ".join("CAST(:linha AS jsonb)" if k == "linha"
+                                       else f":{k}" for k in colunas)
+                    d.execute(text(f"INSERT INTO {destino} ({lista}) VALUES ({marcas})"),
+                              linhas)
+                n_destino, sig_destino = _assinatura(d, destino)
+            rel = {"destino": destino, "linhas": n_origem,
+                   "assinatura_origem": sig_origem,
+                   "assinatura_destino": sig_destino}
+            if (n_origem, sig_origem) != (n_destino, sig_destino):
+                raise _CopiaDiverge(rel)
+            c.execute(text(f"DROP TABLE {BACKUP_NUVEM}"))
+            return {"estado": "copiada_e_conferida", **rel}
+    except _CopiaDiverge as e:
+        return {"estado": "DIVERGE", **e.args[0]}
 
 
 def executar(aplicar: bool) -> dict:
@@ -182,14 +219,12 @@ def executar(aplicar: bool) -> dict:
         rel["abortado"] = "sessão idle in transaction aberta: VACUUM FULL ficaria parado"
         return rel
 
-    copia = _copiar_backup(nuvem, local)
+    copia = _arquivar_e_remover_backup(nuvem, local)
     rel["copia_backup"] = copia
+    if copia["estado"] == "DIVERGE":
+        rel["abortado"] = "cópia do backup não fechou: nada foi apagado"
+        return rel
     with nuvem.connect() as c:
-        if copia["estado"] == "copiada_e_conferida":
-            c.execute(text(f"DROP TABLE {BACKUP_NUVEM}"))
-        elif copia["estado"] == "DIVERGE":
-            rel["abortado"] = "cópia do backup não fechou: nada foi apagado"
-            return rel
         for ind in rel["indices_sem_uso_hoje"]:
             c.execute(text(f"DROP INDEX IF EXISTS {ind}"))
         if rel["unicos_identicos"]:
