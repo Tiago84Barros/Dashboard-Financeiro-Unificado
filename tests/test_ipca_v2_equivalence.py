@@ -4,7 +4,10 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from core.ipca_pessoal_v2.mapeamento import MapeamentoCategorias, calcular_preenchimento_grupos
+from core.ipca_pessoal_v2.mapeamento import (
+    MapeamentoCategorias,
+    calcular_preenchimento_grupos,
+)
 from core.ipca_pessoal_v2.motor import distribuir_pesos_grupo_para_subitens
 from core.ipca_pessoal_v2.snapshot import criar_snapshot, serializar_snapshot
 

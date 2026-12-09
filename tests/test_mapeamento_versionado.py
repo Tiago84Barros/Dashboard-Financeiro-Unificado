@@ -8,7 +8,11 @@ from core.ipca_pessoal_v2.mapeamento import (
     carregar_mapeamento,
     validar_snapshot_contra_mapeamento,
 )
-from core.ipca_pessoal_v2.snapshot import criar_snapshot, desserializar_snapshot, serializar_snapshot
+from core.ipca_pessoal_v2.snapshot import (
+    criar_snapshot,
+    desserializar_snapshot,
+    serializar_snapshot,
+)
 
 
 def test_snapshot_antigo_mantem_a_versao_e_hash_apos_mudanca_do_yaml(tmp_path):

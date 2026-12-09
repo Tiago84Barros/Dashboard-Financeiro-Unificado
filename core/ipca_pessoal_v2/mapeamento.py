@@ -14,7 +14,6 @@ from typing import Mapping, Sequence
 
 import yaml
 
-
 GRUPOS_IPCA: tuple[str, ...] = (
     "Alimentação e bebidas", "Habitação", "Artigos de residência", "Vestuário",
     "Transportes", "Saúde e cuidados pessoais", "Despesas pessoais",
