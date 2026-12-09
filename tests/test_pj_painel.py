@@ -121,3 +121,31 @@ def test_conferencia_saldo_sem_saldo_inicial_devolve_none():
 
 def test_conferencia_saldo_sem_extrato_devolve_none():
     assert painel.conferencia_saldo([], EMPRESA, LANCS) is None
+
+
+# ── o que a visão geral e os impostos montavam dentro da view ────────────────
+
+def test_periodos_do_ano_ate_vai_de_janeiro_ao_mes_de_hoje():
+    assert painel.periodos_do_ano_ate(HOJE) == [(2026, 1), (2026, 2), (2026, 3)]
+    assert painel.periodos_do_ano_ate(date(2026, 1, 5)) == [(2026, 1)]
+
+
+def test_estimativa_do_mes_bate_com_estimar_das_chamado_direto():
+    from core.pj import relatorios as rel
+    from core.pj.simples import estimar_das
+
+    das = _lanc("d", date(2026, 3, 20), -70.0, categoria="das")
+    lancs = [*LANCS, das]
+    r = painel.estimativa_do_mes(lancs, "III", 2026, 2)
+    serie = rel.serie_mensal(lancs, date(2026, 2, 1), meses=13)
+    hist = rel.meses_desde_o_inicio(serie[:-1], lancs)
+    esperado = estimar_das("III", [s["receita_simples"] for s in hist], serie[-1]["receita_simples"],
+                           folhas_12m_anteriores=[s["folha"] for s in hist])
+    assert r["estimativa"] == esperado
+    assert r["seguinte"] == (2026, 3)
+    assert r["das_pago"] == 70.0      # o DAS de fev paga-se em março
+
+
+def test_estimativa_do_mes_dezembro_vence_em_janeiro_do_ano_seguinte():
+    r = painel.estimativa_do_mes(LANCS, "III", 2025, 12)
+    assert r["seguinte"] == (2026, 1)

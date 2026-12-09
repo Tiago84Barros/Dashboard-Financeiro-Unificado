@@ -31,13 +31,15 @@ from core.pj import repositorio as repo
 from core.pj.painel import (
     conferencia_saldo,
     datas_do_balanco,
+    estimativa_do_mes,
     periodos_da_escolha,
     periodos_disponiveis,
+    periodos_do_ano_ate,
     previstos_de,
     rotulo_mes,
 )
 from core.pj.plano_contas import GRUPOS_DRE, NOME_GRUPO, PLANO_PADRAO, PlanoDeContas
-from core.pj.simples import ANEXOS_DESCRICAO, TABELAS, estimar_das
+from core.pj.simples import ANEXOS_DESCRICAO, TABELAS
 from core.previstos import MAX_REPETICOES, projetar_saldo, resumir, situacao
 from core.utils import escapar_cifrao, fmt_moeda
 from design.componentes import abas_secao, card_metrica, container_pagina, estado_vazio
@@ -113,7 +115,7 @@ def _tab_visao_geral(lancs: list[dict], empresa: dict | None) -> None:
     # geral responde "como vai o ano"; o mês a mês fica na DRE e no gráfico.
     hoje = _date.today()
     ano = hoje.year
-    d = rel.dre(lancs, [(ano, m) for m in range(1, hoje.month + 1)])
+    d = rel.dre(lancs, periodos_do_ano_ate(hoje))
     periodo = (f"{_MESES[1]}–{rotulo_mes(ano, hoje.month)}" if hoje.month > 1
                else rotulo_mes(ano, 1))
     saldo = repo.saldo_calculado(empresa, lancs, hoje)
@@ -614,15 +616,8 @@ def _tab_impostos(lancs: list[dict], empresa: dict | None) -> None:
             st.error(msg)
 
     ano, mes = _seletor_mes(lancs, "cnpj_imp_mes")
-    serie = rel.serie_mensal(lancs, _date(ano, mes, 1), meses=13)
-    anteriores, atual = serie[:-1], serie[-1]
-    historico = rel.meses_desde_o_inicio(anteriores, lancs)
-    est = estimar_das(anexo_atual, [s["receita_simples"] for s in historico],
-                      atual["receita_simples"],
-                      folhas_12m_anteriores=[s["folha"] for s in historico])
-
-    seguinte = (ano, mes + 1) if mes < 12 else (ano + 1, 1)
-    das_pago = rel.serie_mensal(lancs, _date(*seguinte, 1), meses=1)[0]["das_pago"]
+    calc = estimativa_do_mes(lancs, anexo_atual, ano, mes)
+    est, das_pago, seguinte = calc["estimativa"], calc["das_pago"], calc["seguinte"]
     k1, k2, k3, k4 = st.columns(4, gap="small")
     with k1:
         card_metrica("Receita do mês", fmt_moeda(est.receita_mes), rotulo_mes(ano, mes))

@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from core.pj import relatorios as rel
 from core.pj import repositorio as repo
 from core.pj.plano_contas import PlanoDeContas
+from core.pj.simples import estimar_das
 
 _MESES = ["", "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 
@@ -74,3 +75,26 @@ def conferencia_saldo(saldos_extrato: list[dict], empresa: dict | None,
     dif = round(ultimo["saldo"] - (app or 0.0), 2)
     return {"fecha": abs(dif) < 0.01, "data": ultimo["data"], "saldo_banco": ultimo["saldo"],
             "saldo_app": app, "diferenca": dif}
+
+
+def periodos_do_ano_ate(hoje: date | None = None) -> list[tuple[int, int]]:
+    """Janeiro até o mês de ``hoje``, no mesmo ano (o "no ano" da visão geral)."""
+    hoje = hoje or date.today()
+    return [(hoje.year, m) for m in range(1, hoje.month + 1)]
+
+
+def estimativa_do_mes(lancs: list[dict], anexo: str, ano: int, mes: int) -> dict:
+    """DAS estimado do mês e o DAS que a conta mostra pago no mês seguinte.
+
+    ``{"estimativa": EstimativaDAS, "das_pago": float, "seguinte": (ano, mes)}``.
+    ``seguinte`` é o mês do vencimento; ``das_pago`` é 0.0 se nada foi pago.
+    """
+    serie = rel.serie_mensal(lancs, date(ano, mes, 1), meses=13)
+    anteriores, atual = serie[:-1], serie[-1]
+    historico = rel.meses_desde_o_inicio(anteriores, lancs)
+    est = estimar_das(anexo, [s["receita_simples"] for s in historico],
+                      atual["receita_simples"],
+                      folhas_12m_anteriores=[s["folha"] for s in historico])
+    seguinte = (ano, mes + 1) if mes < 12 else (ano + 1, 1)
+    das_pago = rel.serie_mensal(lancs, date(*seguinte, 1), meses=1)[0]["das_pago"]
+    return {"estimativa": est, "das_pago": das_pago, "seguinte": seguinte}
