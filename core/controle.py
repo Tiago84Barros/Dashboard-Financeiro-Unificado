@@ -1654,16 +1654,25 @@ def get_transacoes_filtradas(
 # GASTOS COM PAGAMENTO DE CARTÃO (MENSAL) — mock + real
 # ─────────────────────────────────────────────────────────────────────────────
 
+def get_gastos_cartao_mensal_estrito(ano: int) -> list:
+    """Mesma leitura de ``get_gastos_cartao_mensal``, mas a falha sobe.
+
+    ``[]`` do leitor comum é ambíguo: ano sem lançamento ou consulta que falhou.
+    Quem não pode tratar os dois como zero (a API web) usa esta.
+    """
+    if settings.MOCK_MODE:
+        return _gastos_cartao_mock(ano)
+    return _gastos_cartao_real(ano)
+
+
 @user_cache_data(ttl=300)
 def get_gastos_cartao_mensal(ano: int) -> list:
     """
     Retorna gastos mensais na categoria 'Pagamento de Cartão' para o ano dado.
     Cada item: {"mes": int, "label": str, "total": float}
     """
-    if settings.MOCK_MODE:
-        return _gastos_cartao_mock(ano)
     try:
-        return _gastos_cartao_real(ano)
+        return get_gastos_cartao_mensal_estrito(ano)
     except Exception:
         logger.warning("[controle] get_gastos_cartao_mensal falhou — sem fallback mock.", exc_info=True)
         return []

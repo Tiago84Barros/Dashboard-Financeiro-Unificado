@@ -66,15 +66,27 @@ from core.controle import (
     salvar_orcamentos,
 )
 from core.controle_financeiro_painel import (
+    DESCRICAO_SALDO_ANALISES,
     LIMITE_ULTIMOS,
+    agrupar_categorias_pequenas,
+    aporte_do_mes,
+    descricao_despesa_dia,
+    descricao_poupanca,
     descricao_saldo,
+    despesa_media_dia,
     indice_periodo_com_dados,
     lancamentos_manuais,
+    maior_categoria,
     opcoes_mes,
+    patrimonio_investido,
     pct_da_renda,
+    rotulo_fonte,
     rotulo_tipo,
+    serie_cartao_mensal,
+    texto_periodo_sem_lancamentos,
     tom_comprometido,
     tom_lancamento,
+    tom_poupanca,
     ultimos_seis,
 )
 from core.controle_indicadores import indicadores_caixa
@@ -147,6 +159,15 @@ _COR_POR_TOM_TX = {
     "positivo": _COR_RECEITA,
     "info": _COR_INVEST,
     "neutro": _COR_NEUTRO,
+    "negativo": _COR_DESPESA,
+}
+
+
+# Tom dos KPIs (``info`` = sem dado/sem referência) → cor.
+_COR_POR_TOM_KPI = {
+    "info": _COR_NEUTRO,
+    "positivo": _COR_RECEITA,
+    "alerta": "#F6C90E",
     "negativo": _COR_DESPESA,
 }
 
@@ -263,39 +284,6 @@ def _fig_historico(historico: list, fluxo_inv: dict | None = None) -> go.Figure:
 _COR_OUTROS = "#6B7280"
 
 
-def _agrupar_categorias_pequenas(
-    cats: list, min_pct: float = 3.0, max_itens: int = 7,
-) -> list:
-    """Mantém as maiores categorias e junta as pequenas em um único "Outros".
-
-    Fica de fora do "Outros": quem tem ao menos ``min_pct`` % do total, até
-    ``max_itens`` categorias. A categoria "Outros" que já existe nos dados
-    entra na soma. Devolve ordem decrescente, com "Outros" por último.
-    """
-    total = sum(c["gasto"] for c in cats)
-    if total <= 0:
-        return list(cats)
-    ordenadas = sorted(
-        (c for c in cats if str(c["nome"]).strip().lower() != "outros"),
-        key=lambda c: c["gasto"], reverse=True,
-    )
-    grandes = [c for c in ordenadas[:max_itens]
-               if c["gasto"] / total * 100 >= min_pct]
-    nomes_grandes = {c["nome"] for c in grandes}
-    resto = [c for c in cats if c["nome"] not in nomes_grandes]
-    resultado = [dict(c) for c in grandes]
-    soma_resto = sum(c["gasto"] for c in resto)
-    if resto and soma_resto > 0:
-        # Só uma categoria pequena e nenhuma "Outros" antes: mantém o nome dela.
-        if len(resto) == 1:
-            resultado.append(dict(resto[0]))
-        else:
-            resultado.append({"nome": "Outros", "gasto": soma_resto,
-                              "orcamento": 0.0, "pct_usado": 0.0,
-                              "tipo_badge": ""})
-    return resultado
-
-
 def _cores_categorias(cats: list) -> list:
     """Uma cor por categoria; o grupo "Outros" sempre em cinza."""
     cores = []
@@ -363,13 +351,10 @@ def _fig_yoy(por_ano: dict, anos: list) -> go.Figure:
 
 def _fig_patrimonio_investido(por_ano: dict, anos: list) -> go.Figure:
     """Barras anuais de investimentos + linha acumulada."""
-    # Usa investimentos reais se disponíveis; fallback para saldo positivo
-    vals  = [por_ano[a].get("investimentos") or max(0.0, por_ano[a]["saldo"]) for a in anos]
-    acum  = []
-    total = 0.0
-    for v in vals:
-        total += v
-        acum.append(round(total, 2))
+    # Regra no core: investimentos reais, ou o saldo positivo se não houver.
+    linhas = patrimonio_investido(por_ano, anos)
+    vals = [i["investido"] for i in linhas]
+    acum = [i["acumulado"] for i in linhas]
     anos_str = [str(a) for a in anos]
 
     fig = go.Figure()
@@ -700,12 +685,7 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
     saldo = indicadores["saldo"]
     comprometido = indicadores["comprometido_pct"]
     cor_saldo = _cor_saldo_caixa(indicadores["status"])
-    cor_comp = {
-        "info": _COR_NEUTRO,
-        "positivo": _COR_RECEITA,
-        "alerta": "#F6C90E",
-        "negativo": _COR_DESPESA,
-    }[tom_comprometido(comprometido)]
+    cor_comp = _COR_POR_TOM_KPI[tom_comprometido(comprometido)]
 
     desc_saldo = descricao_saldo(indicadores["status"], investido_mes)
 
@@ -1035,56 +1015,41 @@ def _tab_analises(
     indicadores = indicadores_caixa(receitas, despesas, investido_mes)
     saldo = indicadores["saldo"]
     taxa_poupanca = indicadores["poupanca_alocada_pct"]
-    maior_cat     = cats[0] if cats else None
+    maior_cat     = maior_categoria(cats)
 
     col_m1, col_m2, col_m3, col_m4 = st.columns(4, gap="small")
     with col_m1:
         st.markdown(_kpi_card(
             "Taxa de Poupança",
             fmt_percentual(taxa_poupanca, sinal=False),
-            (f"(Sobra do mês {fmt_moeda(saldo)} + aportes {fmt_moeda(investido_mes)})"
-             " / renda, com teto na renda"
-             + (" · no teto" if indicadores["poupanca_no_teto"] else "")
-             + " · meta de referência: 30%."
-             + (" Mês em déficit: o aporte veio de caixa anterior."
-                if indicadores["poupanca_de_caixa_anterior"] else ""))
-            if taxa_poupanca is not None else "Sem renda positiva para calcular a taxa.",
-            _COR_NEUTRO if taxa_poupanca is None else
-            "#F6C90E"    if indicadores["poupanca_de_caixa_anterior"] else
-            _COR_RECEITA if taxa_poupanca >= 30 else
-            "#F6C90E"    if taxa_poupanca >= 15 else _COR_DESPESA,
+            descricao_poupanca(
+                taxa_poupanca, saldo, investido_mes,
+                indicadores["poupanca_no_teto"],
+                indicadores["poupanca_de_caixa_anterior"],
+            ),
+            _COR_POR_TOM_KPI[tom_poupanca(
+                taxa_poupanca, indicadores["poupanca_de_caixa_anterior"],
+            )],
         ), unsafe_allow_html=True)
     with col_m2:
         st.markdown(_kpi_card(
             "Despesa Média / Dia",
-            fmt_moeda(despesas / 30),
-            f"Baseado em 30 dias · {d['num_transacoes']} lançamentos",
+            fmt_moeda(despesa_media_dia(despesas)),
+            descricao_despesa_dia(d["num_transacoes"]),
             _COR_NEUTRO,
         ), unsafe_allow_html=True)
     with col_m3:
-        # Sem orçamento cadastrado não há "% do orçamento" a mostrar: o
-        # antigo limite implícito (gasto × 1,2) dava 83% para qualquer um.
-        maior_pct = maior_cat.get("pct_usado") if maior_cat else None
-        if not maior_cat:
-            desc_maior, cor_maior = "Sem dados.", _COR_NEUTRO
-        elif maior_pct is None:
-            desc_maior = f"{fmt_moeda(maior_cat['gasto'])} · sem orçamento cadastrado"
-            cor_maior = _COR_NEUTRO
-        else:
-            desc_maior = f"{fmt_moeda(maior_cat['gasto'])} ({maior_pct:.0f}% do orçamento)"
-            cor_maior = (_COR_DESPESA if maior_pct >= 90 else
-                         "#F6C90E" if maior_pct >= 70 else _COR_RECEITA)
         st.markdown(_kpi_card(
             "Maior Categoria",
-            maior_cat["nome"] if maior_cat else "—",
-            desc_maior,
-            cor_maior,
+            maior_cat["nome"],
+            maior_cat["descricao"],
+            _COR_POR_TOM_KPI[maior_cat["tom"]],
         ), unsafe_allow_html=True)
     with col_m4:
         st.markdown(_kpi_card(
             "Saldo Acumulado",
             fmt_moeda(saldo),
-            "Receitas − despesas no período; aportes não reduzem este saldo.",
+            DESCRICAO_SALDO_ANALISES,
             _cor_saldo_caixa(indicadores["status"]),
         ), unsafe_allow_html=True)
 
@@ -1102,7 +1067,7 @@ def _tab_analises(
     if cats_anuais:
         # Nos gráficos, categorias pequenas viram um único "Outros".
         # A tabela abaixo continua com todas, em detalhe.
-        _cats_graf = _agrupar_categorias_pequenas(cats_anuais)
+        _cats_graf = agrupar_categorias_pequenas(cats_anuais)
         col_pizza, col_barras = st.columns([4, 5], gap="medium")
         with col_pizza:
             st.plotly_chart(_fig_pizza_cats(_cats_graf), width="stretch",
@@ -1183,19 +1148,10 @@ def _tab_analises(
     dados_cartao = gastos_cartao.get(_ano_sel_str, [])
     if dados_cartao:
         import pandas as pd
-        # Densifica o eixo: mostra todos os meses do ano (jan → dez, ou jan → mês
-        # atual no ano corrente) com R$ 0 onde não houve lançamento manual, dando
-        # continuidade visual sem puxar dados do CSV (fluxo futuro).
-        _por_mes = {int(item["mes"]): float(item["total"]) for item in dados_cartao}
-        _ano_int = int(_ano_sel_str)
-        _mes_fim = (_date.today().month
-                    if _ano_int == _date.today().year else 12)
-        _mes_fim = max(_mes_fim, max(_por_mes) if _por_mes else 1)
-        dados_cartao = [
-            {"mes": m, "label": f"{m:02d}/{_ano_int}", "total": round(_por_mes.get(m, 0.0), 2)}
-            for m in range(1, _mes_fim + 1)
-        ]
-        labels = [item["label"] for item in dados_cartao]
+        # Eixo denso (jan → dez, ou jan → mês atual no ano corrente) com R$ 0 onde
+        # não houve lançamento manual: regra no core.
+        dados_cartao = serie_cartao_mensal(dados_cartao, int(_ano_sel_str), _date.today())
+        labels = [item["rotulo"] for item in dados_cartao]
         totais = [item["total"] for item in dados_cartao]
 
         fig_cartao = go.Figure()
@@ -1215,7 +1171,7 @@ def _tab_analises(
         )
         st.plotly_chart(fig_cartao, width="stretch", config={"displayModeBar": False})
 
-        rows_cart = [{"Mês": item["label"],
+        rows_cart = [{"Mês": item["rotulo"],
                       "Total (R$)": f"R$ {item['total']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")}
                      for item in dados_cartao]
         st.dataframe(pd.DataFrame(rows_cart), width="stretch", hide_index=False)
@@ -1231,16 +1187,14 @@ def _tab_analises(
                         config={"displayModeBar": False})
 
         import pandas as pd
-        acum = 0.0
-        rows_pat = []
-        for a in anos:
-            inv  = por_ano[a].get("investimentos") or max(0.0, por_ano[a]["saldo"])
-            acum += inv
-            rows_pat.append({
-                "Ano":                str(a),
-                "Investido no ano (R$)":   f"R$ {inv:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
-                "Acumulado investido (R$)": f"R$ {acum:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
-            })
+        rows_pat = [
+            {
+                "Ano":                str(i["ano"]),
+                "Investido no ano (R$)":   f"R$ {i['investido']:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+                "Acumulado investido (R$)": f"R$ {i['acumulado']:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+            }
+            for i in patrimonio_investido(por_ano, anos)
+        ]
         st.dataframe(pd.DataFrame(rows_pat), width="stretch", hide_index=True)
     else:
         st.caption("Sem dados históricos disponíveis.")
@@ -3833,18 +3787,14 @@ def render() -> None:
         for item in historico
     )
     if not periodo_tem_dados and d.get("data_source") == "real":
-        st.info(
-            f"Não há lançamentos liquidados em {sel['label']}. "
-            "Os indicadores permanecem zerados até existirem movimentações nesse período."
-        )
+        st.info(texto_periodo_sem_lancamentos(sel["label"]))
 
     # Badge de fonte de dados
     _fonte = d.get("data_source", "mock")
+    _fonte_rotulo, _fonte_tom = rotulo_fonte(_fonte)
     badge_status(
-        "Dados reais"     if _fonte == "real" else
-        "Fallback (mock)" if _fonte == "mock_fallback" else "Modo mock",
-        "sucesso" if _fonte == "real" else
-        "erro"    if _fonte == "mock_fallback" else "alerta",
+        _fonte_rotulo,
+        {"positivo": "sucesso", "negativo": "erro", "alerta": "alerta"}[_fonte_tom],
     )
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -3858,11 +3808,7 @@ def render() -> None:
     fluxo_inv    = {(f["ano"], f["mes"]): f["aporte"] for f in evolucao.get("fluxo_mensal", [])}
 
     # Investido no mês selecionado (de transfers para categorias de investimento)
-    investido_mes = next(
-        (h["investimentos"] for h in historico
-         if h["ano"] == sel["ano"] and h["mes"] == sel["mes"]),
-        0.0,
-    )
+    investido_mes = aporte_do_mes(historico, sel["ano"], sel["mes"])
 
     # Gastos com Pagamento de Cartão (apenas lançamentos manuais) — {ano_str: [items]}
     _ano_ref = sel["ano"]

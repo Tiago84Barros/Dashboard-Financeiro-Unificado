@@ -10,4 +10,16 @@ describe("KpiCard", () => {
     expect(card.textContent).toContain("Mês")
     expect(screen.getByText("R$ 10,00").getAttribute("style")).toContain("var(--cor-negativo)")
   })
+
+  it("por padrão o valor fica numa linha só", () => {
+    render(<KpiCard id="a" titulo="T" valor="R$ 1,00" detalhe="d" tom="info" />)
+    expect(screen.getByText("R$ 1,00").className).toContain("whitespace-nowrap")
+  })
+
+  it("com quebraValor o valor longo quebra em vez de estourar", () => {
+    render(<KpiCard id="a" titulo="T" valor="Nome muito comprido de categoria" detalhe="d" tom="info" quebraValor />)
+    const v = screen.getByText("Nome muito comprido de categoria")
+    expect(v.className).toContain("break-words")
+    expect(v.className).not.toContain("whitespace-nowrap")
+  })
 })

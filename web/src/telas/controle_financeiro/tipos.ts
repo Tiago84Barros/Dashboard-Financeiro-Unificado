@@ -22,7 +22,7 @@ export interface Lancamento {
   categoria: string
   tipo: string
   tom: TomLancamento
-  valor: number
+  valor: number | null
   conta: string
 }
 
@@ -38,7 +38,50 @@ export interface Dashboard {
     mostrar_pct_renda: boolean
     itens: { nome: string; gasto: number; pct_renda: number | null }[]
   }
-  historico_6m: { ano: number; mes: number; rotulo: string; receitas: number; despesas: number; investimentos: number }[]
+  historico_6m: { ano: number; mes: number; rotulo: string; receitas: number | null; despesas: number | null; investimentos: number | null }[]
   lancamentos: { linhas: Lancamento[]; total: number; limite: number }
+  avisos: string[]
+}
+
+export interface ItemCategoriaAno { nome: string; gasto: number; pct_total: number | null }
+
+export interface AnoComparativo {
+  ano: number
+  receitas: number | null
+  investimentos: number | null
+  despesas: number | null
+}
+
+export interface MesCartao { mes: number; rotulo: string; total: number }
+export interface AnoPatrimonio { ano: number; investido: number; acumulado: number }
+
+/** Status do saldo de caixa; `null` quando o aporte do mês é desconhecido. */
+export type StatusSaldo = "deficit" | "aportes_excedem_sobra" | "superavit" | "equilibrio"
+
+export interface Analises {
+  meta: { fonte_rotulo: string; fonte_tom: Tom }
+  kpis: {
+    poupanca: { valor: number | null; tom: Tom; descricao: string }
+    despesa_dia: { valor: number; descricao: string }
+    maior_categoria: { nome: string | null; valor: number | null; descricao: string; tom: Tom }
+    saldo: { valor: number; status: StatusSaldo | null; tom: Tom; descricao: string }
+  }
+  categorias_ano: {
+    ano: number
+    anos_disponiveis: number[]
+    /** true só quando a leitura deste bloco falhou (vazio + indisponivel != "sem despesas"). */
+    indisponivel: boolean
+    itens: ItemCategoriaAno[]
+    grafico: { nome: string; gasto: number }[]
+  }
+  comparativo: { anos: AnoComparativo[]; aviso: string | null }
+  cartao: {
+    ano: number
+    anos_disponiveis: number[]
+    /** true só quando a leitura do ano exibido falhou. */
+    indisponivel: boolean
+    meses: MesCartao[]
+  }
+  patrimonio: AnoPatrimonio[]
   avisos: string[]
 }

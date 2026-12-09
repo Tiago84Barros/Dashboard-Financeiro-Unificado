@@ -21,6 +21,8 @@ import logging
 import plotly.graph_objects as go
 import streamlit as st
 
+from core.controle_financeiro_painel import patrimonio_investido
+
 logger = logging.getLogger(__name__)
 
 # ── Paleta (igual à view controle_financeiro) ─────────────────────────────────
@@ -120,13 +122,16 @@ def _r_evolucao_patrimonio(d: dict, meta: dict) -> bool:
     por_ano = meta.get("por_ano") or {}
     if not anos:
         return False
-    labels, acum_vals, acum = [], [], 0.0
-    for a in anos:
-        da = por_ano.get(str(a), {})
-        inv = float(da.get("investimentos") or 0) or max(0.0, float(da.get("saldo", 0) or 0))
-        acum += inv
-        labels.append(str(a))
-        acum_vals.append(round(acum, 2))
+    # Regra única no core (investimentos reais ou o saldo positivo); aqui só se
+    # normaliza a entrada do chat (chaves de ano em texto, campos ausentes).
+    normalizado = {
+        a: {"investimentos": float((por_ano.get(str(a)) or {}).get("investimentos") or 0),
+            "saldo": float((por_ano.get(str(a)) or {}).get("saldo", 0) or 0)}
+        for a in anos
+    }
+    linhas = patrimonio_investido(normalizado, list(anos))
+    labels = [str(i["ano"]) for i in linhas]
+    acum_vals = [i["acumulado"] for i in linhas]
     fig = go.Figure(go.Scatter(
         x=labels, y=acum_vals, mode="lines+markers", name="Investido acumulado",
         line=dict(color=_COR_INVEST, width=3), fill="tozeroy",

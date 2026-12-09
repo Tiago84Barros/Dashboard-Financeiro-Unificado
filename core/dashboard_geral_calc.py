@@ -153,12 +153,20 @@ def tom_saldo(status: str) -> str:
     return "positivo"
 
 
+# Limiares da taxa de poupança (em %): fonte única do Dashboard Geral e da aba
+# Análises do Controle Financeiro (``core.controle_financeiro_painel.tom_poupanca``
+# chama ``tom_taxa``).
+POUPANCA_META = 30
+POUPANCA_ATENCAO = 15
+
+
 def tom_taxa(taxa: float, de_caixa_anterior: bool) -> str:
+    """Tom da taxa de poupança já calculada. Aporte de caixa anterior pede atenção, qualquer taxa."""
     if de_caixa_anterior:
         return "alerta"
-    if taxa >= 30:
+    if taxa >= POUPANCA_META:
         return "positivo"
-    if taxa >= 15:
+    if taxa >= POUPANCA_ATENCAO:
         return "alerta"
     return "negativo"
 
@@ -166,7 +174,7 @@ def tom_taxa(taxa: float, de_caixa_anterior: bool) -> str:
 def rotulo_taxa(taxa: float, de_caixa_anterior: bool) -> str:
     if de_caixa_anterior:
         return "déficit no mês · aporte veio de caixa anterior"
-    return "atingida" if taxa >= 30 else "em acompanhamento"
+    return "atingida" if taxa >= POUPANCA_META else "em acompanhamento"
 
 
 def tom_rentabilidade(rentab: float) -> str:

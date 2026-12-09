@@ -180,7 +180,7 @@ def test_historico_falhando_vira_aviso_e_nao_inventa_zero(fontes):
     assert r["historico_6m"] == []
     # Aportes não lidos e sem déficit: sem status, sem texto de aporte.
     s = r["kpis"]["saldo"]
-    assert s["status"] is None and s["tom"] == "positivo"
+    assert s["status"] is None and s["tom"] == "info"
     assert "Investido no mês" not in s["descricao"]
     assert r["kpis"]["saldo"]["valor"] == 2000.0
     # Sem histórico não dá para afirmar que o mês está fora dele.
@@ -226,7 +226,7 @@ def test_base_traz_12_meses_padrao_e_as_sete_secoes(fontes):
     assert [s["id"] for s in b["secoes"]] == [
         "dashboard", "analises", "tabelas", "a_pagar_e_receber", "cartao_credito",
         "ipca_pessoal", "ipca_pessoal_v2"]
-    assert [s["disponivel"] for s in b["secoes"]] == [True] + [False] * 6
+    assert [s["disponivel"] for s in b["secoes"]] == [True, True] + [False] * 5
     assert all(s["rotulo"] for s in b["secoes"])
     assert b["avisos"] == []
 

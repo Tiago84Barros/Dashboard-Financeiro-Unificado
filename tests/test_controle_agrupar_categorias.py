@@ -1,4 +1,4 @@
-from views.controle_financeiro import _agrupar_categorias_pequenas as agrupar
+from core.controle_financeiro_painel import agrupar_categorias_pequenas as agrupar
 
 
 def _cats(pares):
