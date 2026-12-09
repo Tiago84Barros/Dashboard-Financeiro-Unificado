@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dataCurta, decimal, moeda, moedaCompacta, percentual } from "./format"
+import { dataCompleta, dataCurta, decimal, moeda, moedaCompacta, percentual, percentualDeFracao } from "./format"
 
 const n = (s: string) => s.replace(/ /g, " ")
 
@@ -37,5 +37,18 @@ describe("format pt-BR", () => {
   })
   it("dataCurta", () => {
     expect(dataCurta("2026-12-07")).toBe("07/12")
+  })
+})
+
+describe("format: fração e data completa", () => {
+  it("percentualDeFracao multiplica por 100 e usa as casas pedidas", () => {
+    expect(percentualDeFracao(0.0603, 2)).toBe("6,03%")
+    expect(percentualDeFracao(0.25, 0)).toBe("25%")
+    expect(percentualDeFracao(0.256)).toBe("25,6%")
+    expect(percentualDeFracao(null)).toBe("N/D")
+  })
+  it("dataCompleta", () => {
+    expect(dataCompleta("2026-10-05")).toBe("05/10/2026")
+    expect(dataCompleta(null)).toBe("N/D")
   })
 })

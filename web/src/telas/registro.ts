@@ -1,5 +1,6 @@
 import type { ComponentType } from "react"
 import { TelaDashboardGeral } from "@/telas/dashboard_geral/Tela"
+import { TelaControleCnpj } from "@/telas/controle_cnpj/Tela"
 
 export interface TelaDef { id: string; rotulo: string; Componente: ComponentType | null }
 
@@ -10,7 +11,7 @@ export interface TelaDef { id: string; rotulo: string; Componente: ComponentType
 export const TELAS: TelaDef[] = [
   { id: "dashboard_geral", rotulo: "📊 Dashboard Geral", Componente: TelaDashboardGeral },
   { id: "controle_financeiro", rotulo: "💰 Controle Financeiro", Componente: null },
-  { id: "controle_cnpj", rotulo: "💼 Controle CNPJ", Componente: null },
+  { id: "controle_cnpj", rotulo: "💼 Controle CNPJ", Componente: TelaControleCnpj },
   { id: "investimentos", rotulo: "📈 Investimentos", Componente: null },
   { id: "empresas_b3", rotulo: "🏢 Empresas B3", Componente: null },
   { id: "empresas_americanas", rotulo: "🌎 Empresas Americanas", Componente: null },
