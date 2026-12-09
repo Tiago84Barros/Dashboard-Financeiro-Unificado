@@ -93,6 +93,36 @@ PR.
 | Sem caixa: a seção de evolução some | | | |
 | Sem carteira: o Raio-X some | | | |
 
+## Tabela de conferência: Controle CNPJ (etapa 2, só leitura)
+
+Mesmo preparo do Dashboard Geral, na tela 💼 Controle CNPJ, com a mesma
+empresa e o mesmo mês nas duas versões. A web só lê: formulários de lançar,
+classificar, dar baixa e dados da empresa continuam só no Streamlit.
+
+| Aba | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Cabeçalho | Razão social e CNPJ formatado | | | |
+| Visão geral | Receita bruta no ano | | | |
+| Visão geral | Resultado no ano e margem | | | |
+| Visão geral | Saldo em conta | | | |
+| Visão geral | Sem categoria no ano (quantidade e valor) | | | |
+| Visão geral | Conferência com o extrato (texto e cor) | | | |
+| Visão geral | Série de 12 meses: entradas, saídas, resultado | | | |
+| Lançamentos | Mês "Todos os meses": total de linhas | | | |
+| Lançamentos | Filtro de categoria e de busca: linhas mostradas | | | |
+| Lançamentos | Situação (previsto/pago) e origem de cada linha | | | |
+| A pagar e receber | Vencidos (quantidade e valor) | | | |
+| A pagar e receber | A pagar e a receber em 30 dias | | | |
+| A pagar e receber | Saldo hoje e em 90 dias | | | |
+| A pagar e receber | Coluna "Saldo após" por linha | | | |
+| DRE | Mês, Ano e Últimos 12 meses: cada total | | | |
+| DRE | Fora do resultado e aviso de sem categoria | | | |
+| Balanço | Hoje e cada fim de mês: ativo, passivo, PL | | | |
+| Balanço | Sem saldo de abertura: mensagem | | | |
+| Impostos | RBT12, alíquota efetiva, faixa e DAS estimado | | | |
+| Impostos | Fator R (Anexo V) e DAS pago no mês seguinte | | | |
+| Estados | Fonte fora do ar: aviso com o nome da fonte | | | |
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o
