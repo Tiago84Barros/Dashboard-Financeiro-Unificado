@@ -86,9 +86,19 @@ def _montar(**kw):
 
 def test_caminho_feliz_devolve_as_cinco_partes(fontes):
     r = _montar()
-    assert set(r) == {"kpis", "categorias_ano", "comparativo", "cartao", "patrimonio", "avisos"}
+    assert set(r) == {"meta", "kpis", "categorias_ano", "comparativo", "cartao", "patrimonio", "avisos"}
     assert r["avisos"] == []
     json.dumps(r)  # serializa sem Decimal nem date
+
+
+@pytest.mark.parametrize("fonte", ["real", "mock", "mock_fallback"])
+def test_meta_carrega_o_rotulo_da_fonte_base_igual_ao_dashboard(fontes, fonte):
+    from core.controle_financeiro_painel import rotulo_fonte
+    fontes["controle"]["data_source"] = fonte
+    rotulo, tom = rotulo_fonte(fonte)
+    meta = _montar()["meta"]
+    assert meta == {"fonte_rotulo": rotulo, "fonte_tom": tom}
+    assert cf.montar_dashboard(2026, 12)["meta"]["fonte_rotulo"] == rotulo
 
 
 def test_kpis_com_titulos_valores_tons_e_textos_da_tela(fontes):

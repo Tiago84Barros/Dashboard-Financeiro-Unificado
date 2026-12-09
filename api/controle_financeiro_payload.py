@@ -337,7 +337,9 @@ def montar_analises(
     if ano_categorias is None:
         ano_categorias = max(anos) if anos else hoje.year
 
+    fonte_rotulo, fonte_tom = rotulo_fonte(d.get("data_source", "mock"))
     return {
+        "meta": {"fonte_rotulo": fonte_rotulo, "fonte_tom": fonte_tom},
         "kpis": _kpis_analises(d, aportes),
         "categorias_ano": _categorias_do_ano(ano_categorias, anos, avisos),
         "comparativo": _comparativo(hist, anos),

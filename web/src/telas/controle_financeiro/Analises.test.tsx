@@ -38,6 +38,11 @@ describe("aba Análises do Controle Financeiro", () => {
     expect(u.searchParams.has("ano_cartao")).toBe(false)
   })
 
+  it("mostra o selo da fonte que a API manda, inclusive o de contingência", async () => {
+    await abrir(com({ meta: { fonte_rotulo: "Fallback (mock)", fonte_tom: "alerta" } }))
+    expect(screen.getByText("Fallback (mock)")).toBeTruthy()
+  })
+
   it("mostra os 4 KPIs com o texto e a cor do tom que vêm da API", async () => {
     await abrir(analisesSintetica)
     const poupanca = screen.getByTestId("kpi-poupanca")

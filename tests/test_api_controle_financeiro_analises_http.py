@@ -92,7 +92,7 @@ def test_pedido_de_ponta_a_ponta_com_fontes_trocadas_serializa_em_json(monkeypat
     monkeypatch.setattr(cf, "get_gastos_cartao_mensal_estrito", lambda a: [])
     r = cliente.get(f"{ROTA}?ano=2026&mes=12")
     assert r.status_code == 200
-    assert set(r.json()) == {"kpis", "categorias_ano", "comparativo", "cartao", "patrimonio", "avisos"}
+    assert set(r.json()) == {"meta", "kpis", "categorias_ano", "comparativo", "cartao", "patrimonio", "avisos"}
 
 
 def test_erro_inesperado_vira_500_sem_vazar_detalhe(monkeypatch):

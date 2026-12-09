@@ -53,6 +53,7 @@ export const dashboardFixture: Dashboard = {
 }
 
 export const analisesSintetica: Analises = {
+  meta: { fonte_rotulo: "Dados reais", fonte_tom: "positivo" },
   kpis: {
     poupanca: {
       valor: 20, tom: "alerta",

@@ -59,6 +59,7 @@ export interface AnoPatrimonio { ano: number; investido: number; acumulado: numb
 export type StatusSaldo = "deficit" | "aportes_excedem_sobra" | "superavit" | "equilibrio"
 
 export interface Analises {
+  meta: { fonte_rotulo: string; fonte_tom: Tom }
   kpis: {
     poupanca: { valor: number | null; tom: Tom; descricao: string }
     despesa_dia: { valor: number; descricao: string }

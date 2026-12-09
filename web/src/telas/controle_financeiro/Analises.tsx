@@ -7,6 +7,7 @@ import { GraficoLinha } from "@/kit/GraficoLinha"
 import { GraficoPizza } from "@/kit/GraficoPizza"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
+import { SeloFonte } from "@/kit/SeloFonte"
 import { Tabela, type Coluna, type Valor } from "@/kit/Tabela"
 import { moeda, percentual, percentualDeFracao } from "@/lib/format"
 import { useRota } from "@/lib/rota"
@@ -144,6 +145,9 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
         const k = d.kpis
         return (
           <>
+            <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+              <SeloFonte rotulo={d.meta.fonte_rotulo} tom={d.meta.fonte_tom} />
+            </p>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard id="poupanca" titulo="Taxa de Poupança"
                        valor={percentualDeFracao(k.poupanca.valor == null ? null : k.poupanca.valor / 100, 2)}
