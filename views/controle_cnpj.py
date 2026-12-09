@@ -28,6 +28,14 @@ import streamlit as st
 
 from core.pj import relatorios as rel
 from core.pj import repositorio as repo
+from core.pj.painel import (
+    conferencia_saldo,
+    datas_do_balanco,
+    periodos_da_escolha,
+    periodos_disponiveis,
+    previstos_de,
+    rotulo_mes,
+)
 from core.pj.plano_contas import GRUPOS_DRE, NOME_GRUPO, PLANO_PADRAO, PlanoDeContas
 from core.pj.simples import ANEXOS_DESCRICAO, TABELAS, estimar_das
 from core.previstos import MAX_REPETICOES, projetar_saldo, resumir, situacao
@@ -45,23 +53,13 @@ _SECOES = ["📊  Visão geral", "🧾  Lançamentos", "📅  A pagar e receber"
            "📈  DRE", "⚖️  Balanço", "🧮  Impostos"]
 
 
-def _rotulo_mes(ano: int, mes: int) -> str:
-    return f"{_MESES[mes]}/{ano}"
-
-
 def _fmt_data(d) -> str:
     return d.strftime("%d/%m/%Y") if hasattr(d, "strftime") else "-"
 
 
-def _periodos_disponiveis(lancs: list[dict]) -> list[tuple[int, int]]:
-    hoje = _date.today()
-    periodos = set(rel.meses_com_movimento(lancs)) | {(hoje.year, hoje.month)}
-    return sorted(periodos, reverse=True)
-
-
 def _seletor_mes(lancs: list[dict], key: str) -> tuple[int, int]:
-    periodos = _periodos_disponiveis(lancs)
-    return st.selectbox("Mês", periodos, format_func=lambda p: _rotulo_mes(*p), key=key)
+    periodos = periodos_disponiveis(lancs)
+    return st.selectbox("Mês", periodos, format_func=lambda p: rotulo_mes(*p), key=key)
 
 
 def _tabela(linhas: list[list[str]], cabecalho: list[str], alinhar_direita: set[int]) -> str:
@@ -91,7 +89,7 @@ def _valor_html(v: float) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _fig_serie(serie: list[dict]) -> go.Figure:
-    x = [_rotulo_mes(s["ano"], s["mes"]) for s in serie]
+    x = [rotulo_mes(s["ano"], s["mes"]) for s in serie]
     fig = go.Figure()
     fig.add_trace(go.Bar(name="Entradas", x=x, y=[s["entradas"] for s in serie],
                          marker_color=_COR_ENTRADA, opacity=0.85,
@@ -116,8 +114,8 @@ def _tab_visao_geral(lancs: list[dict], empresa: dict | None) -> None:
     hoje = _date.today()
     ano = hoje.year
     d = rel.dre(lancs, [(ano, m) for m in range(1, hoje.month + 1)])
-    periodo = (f"{_MESES[1]}–{_rotulo_mes(ano, hoje.month)}" if hoje.month > 1
-               else _rotulo_mes(ano, 1))
+    periodo = (f"{_MESES[1]}–{rotulo_mes(ano, hoje.month)}" if hoje.month > 1
+               else rotulo_mes(ano, 1))
     saldo = repo.saldo_calculado(empresa, lancs, hoje)
     k1, k2, k3, k4 = st.columns(4, gap="small")
     with k1:
@@ -134,20 +132,18 @@ def _tab_visao_geral(lancs: list[dict], empresa: dict | None) -> None:
                      fmt_moeda(d["sem_categoria_total"]) if d["sem_categoria_n"] else "tudo classificado",
                      positivo=False if d["sem_categoria_n"] else None)
 
-    saldos = repo.listar_saldos_extrato()
-    if saldos and empresa and empresa.get("saldo_inicial") is not None:
-        ultimo = saldos[0]
-        app = repo.saldo_calculado(empresa, lancs, ultimo["data"])
-        dif = round(ultimo["saldo"] - (app or 0.0), 2)
-        if abs(dif) < 0.01:
+    conf = conferencia_saldo(repo.listar_saldos_extrato(), empresa, lancs)
+    if conf is not None:
+        if conf["fecha"]:
             st.success(escapar_cifrao(
-                f"Conferência: o saldo do app fecha com o do banco em {_fmt_data(ultimo['data'])} "
-                f"({fmt_moeda(ultimo['saldo'])})."))
+                f"Conferência: o saldo do app fecha com o do banco em {_fmt_data(conf['data'])} "
+                f"({fmt_moeda(conf['saldo_banco'])})."))
         else:
             st.warning(escapar_cifrao(
-                f"Conferência: em {_fmt_data(ultimo['data'])} o banco tinha "
-                f"{fmt_moeda(ultimo['saldo'])} e o app calcula {fmt_moeda(app)} — diferença de "
-                f"{fmt_moeda(dif)}. Falta ou sobra lançamento até essa data."))
+                f"Conferência: em {_fmt_data(conf['data'])} o banco tinha "
+                f"{fmt_moeda(conf['saldo_banco'])} e o app calcula {fmt_moeda(conf['saldo_app'])} "
+                f"— diferença de {fmt_moeda(conf['diferenca'])}. Falta ou sobra lançamento até "
+                "essa data."))
     if d["sem_categoria_n"]:
         st.caption("Movimento sem categoria entra no caixa e no saldo, mas fica fora da DRE "
                    "até ser classificado na aba Lançamentos.")
@@ -292,14 +288,14 @@ def _filtros_lancamentos(do_periodo: list[dict],
 
 def _tab_lancamentos(lancs: list[dict], plano: PlanoDeContas = PLANO_PADRAO) -> None:
     por_rotulo = {_TODOS_OS_MESES: None,
-                  **{_rotulo_mes(*p): p for p in _periodos_disponiveis(lancs)}}
+                  **{rotulo_mes(*p): p for p in periodos_disponiveis(lancs)}}
     periodo = por_rotulo[st.selectbox("Mês", list(por_rotulo), index=1, key="cnpj_lanc_mes")]
     if periodo is None:
         do_periodo, vazio = list(lancs), "Nenhum lançamento registrado ainda."
     else:
         ano, mes = periodo
         do_periodo = [x for x in lancs if x["data"].year == ano and x["data"].month == mes]
-        vazio = f"Nenhum lançamento em {_rotulo_mes(ano, mes)}."
+        vazio = f"Nenhum lançamento em {rotulo_mes(ano, mes)}."
     visiveis = do_periodo
     if not do_periodo:
         estado_vazio(vazio, "🧾")
@@ -394,10 +390,7 @@ def _tab_lancamentos(lancs: list[dict], plano: PlanoDeContas = PLANO_PADRAO) -> 
 def _tab_previstos(lancs: list[dict], empresa: dict | None,
                    plano: PlanoDeContas = PLANO_PADRAO) -> None:
     hoje = _date.today()
-    previstos = [{"id": x["id"], "descricao": x["descricao"], "valor": x["valor"],
-                  "vencimento": x["data"], "categoria": plano.rotulo(x["categoria"]),
-                  "parcela": x["parcela"], "total_parcelas": x["total_parcelas"]}
-                 for x in lancs if x["status"] == "previsto"]
+    previstos = previstos_de(lancs, plano)
     with st.expander("➕ Nova conta a pagar ou a receber", expanded=not previstos):
         _form_novo_lancamento("cnpj_prev", plano, previsto_padrao=True)
     if not previstos:
@@ -475,18 +468,6 @@ def _tab_previstos(lancs: list[dict], empresa: dict | None,
 # 📈 DRE
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _periodos_da_escolha(escolha: str, ano: int, mes: int) -> list[tuple[int, int]]:
-    if escolha == "Mês":
-        return [(ano, mes)]
-    if escolha == "Ano":
-        return [(ano, m) for m in range(1, 13)]
-    out, a, m = [], ano, mes
-    for _ in range(12):
-        out.append((a, m))
-        a, m = (a, m - 1) if m > 1 else (a - 1, 12)
-    return out
-
-
 def _tab_dre(lancs: list[dict], plano: PlanoDeContas = PLANO_PADRAO) -> None:
     c1, c2 = st.columns([1, 2])
     with c1:
@@ -494,7 +475,7 @@ def _tab_dre(lancs: list[dict], plano: PlanoDeContas = PLANO_PADRAO) -> None:
     with c2:
         escolha = st.radio("Período", ["Mês", "Ano", "Últimos 12 meses"], horizontal=True,
                            key="cnpj_dre_periodo")
-    d = rel.dre(lancs, _periodos_da_escolha(escolha, ano, mes))
+    d = rel.dre(lancs, periodos_da_escolha(escolha, ano, mes))
     g = d["grupos"]
 
     def cat_linhas(grupo: str) -> list[list[str]]:
@@ -538,20 +519,8 @@ def _tab_dre(lancs: list[dict], plano: PlanoDeContas = PLANO_PADRAO) -> None:
 # ⚖️ Balanço
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _datas_do_balanco(lancs: list[dict]) -> dict[str, _date]:
-    """Hoje e o último dia de cada mês já fechado com movimento."""
-    hoje = _date.today()
-    datas = {f"Hoje ({_fmt_data(hoje)})": hoje}
-    for ano, mes in _periodos_disponiveis(lancs):
-        if (ano, mes) >= (hoje.year, hoje.month):
-            continue
-        fim = (_date(ano + (mes == 12), mes % 12 + 1, 1) - timedelta(days=1))
-        datas[f"Fim de {_rotulo_mes(ano, mes)}"] = fim
-    return datas
-
-
 def _tab_balanco(lancs: list[dict], empresa: dict | None) -> None:
-    datas = _datas_do_balanco(lancs)
+    datas = dict(datas_do_balanco(lancs))
     rotulo_data = st.selectbox("Data do balanço", list(datas), key="cnpj_bal_data")
     data = datas[rotulo_data]
     hoje = _date.today()
@@ -656,7 +625,7 @@ def _tab_impostos(lancs: list[dict], empresa: dict | None) -> None:
     das_pago = rel.serie_mensal(lancs, _date(*seguinte, 1), meses=1)[0]["das_pago"]
     k1, k2, k3, k4 = st.columns(4, gap="small")
     with k1:
-        card_metrica("Receita do mês", fmt_moeda(est.receita_mes), _rotulo_mes(ano, mes))
+        card_metrica("Receita do mês", fmt_moeda(est.receita_mes), rotulo_mes(ano, mes))
     with k2:
         card_metrica("RBT12", fmt_moeda(est.rbt12),
                      "proporcional (menos de 12 meses)" if est.rbt12_proporcional else "12 meses anteriores")
@@ -666,7 +635,7 @@ def _tab_impostos(lancs: list[dict], empresa: dict | None) -> None:
                      f"Anexo {est.anexo_aplicado}, faixa {est.faixa}" if est.faixa else "fora do Simples")
     with k4:
         card_metrica("DAS estimado", fmt_moeda(est.das_estimado) if est.das_estimado is not None else "—",
-                     f"vence em {_rotulo_mes(*seguinte)}")
+                     f"vence em {rotulo_mes(*seguinte)}")
     if est.aviso:
         st.error(est.aviso)
     if est.fator_r is not None:
@@ -675,7 +644,7 @@ def _tab_impostos(lancs: list[dict], empresa: dict | None) -> None:
     if das_pago:
         dif = round(das_pago - (est.das_estimado or 0.0), 2)
         st.caption(escapar_cifrao(
-            f"DAS pago em {_rotulo_mes(*seguinte)}: {fmt_moeda(das_pago)} "
+            f"DAS pago em {rotulo_mes(*seguinte)}: {fmt_moeda(das_pago)} "
             f"(estimado {fmt_moeda(est.das_estimado)}, diferença {fmt_moeda(dif)})."))
     st.info("Estimativa. O valor oficial é o do PGDAS-D, que trata atividades mistas, ISS "
             "retido, segregação de receitas e o início de atividade com regra própria. A receita "
