@@ -7,7 +7,7 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { SeloFonte } from "@/kit/SeloFonte"
 import { Tabela, type Coluna, type Valor } from "@/kit/Tabela"
-import { dataCurta, moeda, percentual, valido } from "@/lib/format"
+import { dataCurta, moeda, percentual, percentualDeFracao, valido } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { buscarDashboard } from "./api"
 import type { Dashboard as Dados, Lancamento, TomLancamento } from "./tipos"
@@ -129,7 +129,7 @@ export function Dashboard({ ano, mes }: { ano: number; mes: number }) {
               <KpiCard id="renda" titulo="Renda" valor={moeda(k.renda.valor)} detalhe={k.renda.descricao} tom="positivo" />
               <KpiCard id="despesas" titulo="Despesas" valor={moeda(k.despesas.valor)} detalhe={k.despesas.descricao} tom="negativo" />
               <KpiCard id="saldo" titulo="Saldo do mês" valor={moeda(k.saldo.valor)} detalhe={k.saldo.descricao} tom={k.saldo.tom} />
-              <KpiCard id="comprometido" titulo="Renda comprometida" valor={percentual(k.comprometido.valor)}
+              <KpiCard id="comprometido" titulo="Renda comprometida" valor={percentualDeFracao(k.comprometido.valor == null ? null : k.comprometido.valor / 100, 2)}
                        detalhe={k.comprometido.descricao} tom={k.comprometido.tom} />
             </div>
             <Secao titulo="Despesas por categoria">

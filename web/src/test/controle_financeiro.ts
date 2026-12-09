@@ -10,10 +10,10 @@ export const baseFixture: Base = {
   mes_padrao: { ano: 2026, mes: 12 },
   secoes: [
     { id: "dashboard", rotulo: "📊 Dashboard", disponivel: true },
-    { id: "analises", rotulo: "🔎 Análises", disponivel: false },
+    { id: "analises", rotulo: "📈 Análises", disponivel: false },
     { id: "tabelas", rotulo: "📋 Tabelas", disponivel: false },
     { id: "a_pagar_e_receber", rotulo: "📅 A pagar e receber", disponivel: false },
-    { id: "cartao_credito", rotulo: "💳 Cartão de crédito", disponivel: false },
+    { id: "cartao_credito", rotulo: "💳 Cartão de Crédito", disponivel: false },
     { id: "ipca_pessoal", rotulo: "📉 IPCA Pessoal", disponivel: false },
     { id: "ipca_pessoal_v2", rotulo: "📉 IPCA Pessoal v2", disponivel: false },
   ],
@@ -41,9 +41,9 @@ export const dashboardFixture: Dashboard = {
   ],
   lancamentos: {
     linhas: [
-      { id: 1, data: "2026-12-05", descricao: "Salário exemplo", categoria: "Renda", tipo: "Entrada", tom: "positivo", valor: 10000, conta: "Conta A" },
-      { id: 2, data: "2026-12-04", descricao: "Aluguel exemplo", categoria: "Moradia", tipo: "Saída", tom: "negativo", valor: -3000, conta: "Conta A" },
-      { id: 3, data: "2026-12-03", descricao: "Aporte exemplo", categoria: "Investimentos", tipo: "Aporte", tom: "info", valor: 1200, conta: "Conta A" },
+      { id: 1, data: "2026-12-05", descricao: "Salário exemplo", categoria: "Renda", tipo: "entrada", tom: "positivo", valor: 10000, conta: "Conta A" },
+      { id: 2, data: "2026-12-04", descricao: "Aluguel exemplo", categoria: "Moradia", tipo: "saída", tom: "negativo", valor: -3000, conta: "Conta A" },
+      { id: 3, data: "2026-12-03", descricao: "Aporte exemplo", categoria: "Investimentos", tipo: "investimento", tom: "info", valor: 1200, conta: "Conta A" },
       { id: 4, data: "2026-12-02", descricao: "Transferência exemplo", categoria: "Transferência", tipo: "Transferência", tom: "neutro", valor: 500, conta: "Conta B" },
     ],
     total: 4,

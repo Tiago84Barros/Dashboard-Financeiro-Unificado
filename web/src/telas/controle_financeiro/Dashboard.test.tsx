@@ -42,7 +42,7 @@ describe("Dashboard do Controle Financeiro", () => {
     expect(n(screen.getByTestId("kpi-saldo").textContent)).toContain("R$ 4.000,00")
     expect(screen.getByTestId("kpi-saldo").textContent).toContain("Receitas − despesas; aportes não são despesas.")
     const comprometido = screen.getByTestId("kpi-comprometido")
-    expect(comprometido.textContent).toContain("60,0%")
+    expect(comprometido.textContent).toContain("60,00%")
     expect(comprometido.innerHTML).toContain("var(--cor-alerta)")
     expect(screen.getByTestId("kpi-saldo").innerHTML).toContain("var(--cor-positivo)")
   })

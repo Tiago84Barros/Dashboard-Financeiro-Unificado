@@ -165,7 +165,7 @@ def montar_dashboard(ano: int, mes: int) -> dict:
             "saldo": {
                 "valor": ind["saldo"],
                 "status": status,
-                "tom": tom_saldo(status) if status else "info",
+                "tom": tom_saldo(status) if status else "positivo",
                 "descricao": descricao_saldo(status or "", aportes),
             },
             "comprometido": {
