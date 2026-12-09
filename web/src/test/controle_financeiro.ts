@@ -1,4 +1,4 @@
-import type { Analises, Base, Dashboard } from "@/telas/controle_financeiro/tipos"
+import type { Analises, Base, Conciliacao, Dashboard, Extratos, Tabelas } from "@/telas/controle_financeiro/tipos"
 
 export { mockarApi } from "./cnpj"
 
@@ -11,7 +11,7 @@ export const baseFixture: Base = {
   secoes: [
     { id: "dashboard", rotulo: "📊 Dashboard", disponivel: true },
     { id: "analises", rotulo: "📈 Análises", disponivel: true },
-    { id: "tabelas", rotulo: "📋 Tabelas", disponivel: false },
+    { id: "tabelas", rotulo: "🧾 Tabelas", disponivel: true },
     { id: "a_pagar_e_receber", rotulo: "📅 A pagar e receber", disponivel: false },
     { id: "cartao_credito", rotulo: "💳 Cartão de Crédito", disponivel: false },
     { id: "ipca_pessoal", rotulo: "📉 IPCA Pessoal", disponivel: false },
@@ -100,4 +100,54 @@ export const analisesSintetica: Analises = {
     { ano: 2026, investido: 15000.5, acumulado: 25000.5 },
   ],
   avisos: [],
+}
+
+export const tabelasSintetica: Tabelas = {
+  filtros: { tipo: "Todos", categoria: "Todas", ano: 2026, mes: null, dia: null, texto: "", incluir_fatura: false },
+  opcoes: { categorias: ["Aluguel", "Aporte", "Mercado", "Salário"], anos: [2026, 2025], dias: [] },
+  kpis: { total_filtrado: { valor: 14700.5, quantidade: 4 }, entradas: 10000, saidas: 3200.5, investimentos: 1500 },
+  linhas: [
+    { id: "l1", data: "2026-12-05", descricao: "Salário exemplo", categoria: "Salário", tipo: "entrada", tom: "positivo", valor: 10000, conta: "Conta A" },
+    { id: "l2", data: "2026-12-04", descricao: "Aluguel exemplo com uma descrição bem longa que a tela corta por CSS", categoria: "Aluguel", tipo: "saída", tom: "negativo", valor: -3200.5, conta: "Conta A" },
+    { id: "l3", data: "2026-12-03", descricao: "Aporte exemplo", categoria: "Aporte", tipo: "investimento", tom: "info", valor: 1500, conta: "Conta A" },
+    { id: "l4", data: null, descricao: "Transferência exemplo", categoria: "Transferência", tipo: "Transferência", tom: "neutro", valor: null, conta: "Conta B" },
+  ],
+  total: 4,
+  limite: 200,
+  avisos: [],
+}
+
+export const conciliacaoSintetica: Conciliacao = {
+  pares: [
+    { valor: 250, conta: "Conta A", dias: 1,
+      manual: { data: "2026-12-03", descricao: "Mercado manual exemplo" },
+      importado: { data: "2026-12-04", descricao: "MERCADO EXTRATO EXEMPLO" } },
+    { valor: 99.9, conta: null, dias: 0,
+      manual: { data: "2026-12-10", descricao: "Farmácia manual exemplo" },
+      importado: { data: null, descricao: null } },
+  ],
+  total: 349.9,
+  tolerancia_dias: 3,
+  avisos: [],
+}
+
+export const extratosSintetica: Extratos = {
+  disponivel: true,
+  aviso: null,
+  filtros: { status: "Todos", banco: "Todos", direcao: "Todos", categoria: "Todas" },
+  opcoes: { bancos: ["Banco A", "Banco B"], direcoes: ["entrada", "saida"], categorias: ["Mercado", "Moradia", "Pendente"] },
+  linhas: [
+    { id: "e1", data: "2026-12-02", banco: "Banco A", descricao: "PAGAMENTO EXEMPLO 1", direcao: "saida", categoria: "Moradia", status: "confirmada", valor: -50 },
+    { id: "e2", data: "2026-12-01", banco: "Banco B", descricao: "DEPÓSITO EXEMPLO 2", direcao: "entrada", categoria: "Pendente", status: "pendente", valor: 120.75 },
+    { id: "e3", data: null, banco: null, descricao: null, direcao: null, categoria: "Pendente", status: null, valor: null },
+  ],
+  total: 3,
+  limite: 400,
+}
+
+/** Sem conciliação por padrão no teste de Tela: os três corpos da aba Tabelas. */
+export const corposTabelas = {
+  tabelas: tabelasSintetica,
+  conciliacao: { ...conciliacaoSintetica, pares: [], total: 0 },
+  extratos: extratosSintetica,
 }

@@ -36,6 +36,17 @@ export function FiltroSelecao({ nome, rotulo, opcoes, padrao }: {
   )
 }
 
+/** Caixa de seleção guardada na URL: marcada grava `1`; desmarcada limpa a chave. */
+export function FiltroMarca({ nome, rotulo }: { nome: string; rotulo: string }) {
+  const [valor, gravar] = useFiltroUrl(nome, "", ["", "1"])
+  return (
+    <label className="flex items-center gap-2 text-sm" style={{ color: "var(--texto-suave)" }}>
+      <input type="checkbox" checked={valor === "1"} onChange={(e) => gravar(e.target.checked ? "1" : "")} />
+      {rotulo}
+    </label>
+  )
+}
+
 export function FiltroBusca({ nome, rotulo, atrasoMs = 250 }: { nome: string; rotulo: string; atrasoMs?: number }) {
   const [daUrl, gravar] = useFiltroUrl(nome, "")
   const [texto, setTexto] = useState(daUrl)

@@ -170,6 +170,32 @@ arquivo.
 | Estados | Só 1 ano de histórico: aviso no comparativo | | | |
 | Estados | Histórico anual fora do ar: aviso, sem "sem despesas" | | | |
 
+## Tabela de conferência: Controle Financeiro, aba Tabelas (etapa 3c, só leitura)
+
+Mesmo preparo, na tela 💰 Controle Financeiro, seção 🧾 Tabelas, com o mesmo
+mês no topo e os mesmos filtros nas duas versões. Edição e revisão dos
+lançamentos e dos extratos continuam só no Streamlit. Preencha com os números de
+cada versão; sem valores reais neste arquivo.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Conciliação | Quantidade de pares e soma em R$ do mês | | | |
+| Conciliação | Primeiro par: valor, conta, datas e descrições | | | |
+| Conciliação | Mês sem pares: o bloco não aparece | | | |
+| KPIs | Total Filtrado e quantidade de lançamentos | | | |
+| KPIs | Entradas, Saídas e Investimentos | | | |
+| Filtros | Ano padrão e opções de ano, categoria e dia | | | |
+| Filtros | Dia só aparece com ano e mês escolhidos | | | |
+| Tabela | Colunas e ordem das linhas | | | |
+| Tabela | Primeira e última linha: data, valor, sinal e cor | | | |
+| Tabela | Legenda: "Exibindo 200 de N registros." ou "N lançamento(s) encontrado(s)." | | | |
+| Tabela | Busca por texto e "Incluir fatura de cartão" | | | |
+| Extratos | Quantidade de movimentações com cada filtro | | | |
+| Extratos | Primeira linha: data, banco, direção, status e valor | | | |
+| Estados | Sem lançamentos: "Nenhum lançamento com os filtros aplicados." | | | |
+| Estados | Sem extratos: "Nenhuma movimentação bancária importada para os filtros atuais." | | | |
+| Estados | Módulo de extratos fora do ar: aviso, sem tabela | | | |
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o
