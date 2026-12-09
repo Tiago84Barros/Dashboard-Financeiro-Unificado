@@ -22,12 +22,15 @@ from api.comum import TelaIndisponivel, ler_fonte
 from core.controle import _MESES_PT, get_controle
 from core.controle_financeiro_painel import (
     LIMITE_ULTIMOS,
+    aporte_do_mes,
     descricao_saldo,
     indice_periodo_com_dados,
     lancamentos_manuais,
     opcoes_mes,
     pct_da_renda,
+    rotulo_fonte,
     rotulo_tipo,
+    texto_periodo_sem_lancamentos,
     tom_comprometido,
     tom_lancamento,
     ultimos_seis,
@@ -55,11 +58,6 @@ DESCRICAO_DESPESAS = "Despesas de caixa no período, sem aportes em investimento
 DESCRICAO_COMPROMETIDO = "Despesas de caixa / renda do mês; exclui investimentos."
 DESCRICAO_SEM_RENDA = "Sem renda positiva para calcular a porcentagem."
 FONTE_BASE_INDISPONIVEL = "Não foi possível carregar os lançamentos do mês."
-
-# Mesmos rótulos e tons do selo de fonte da view (`views/controle_financeiro.py::render`).
-_FONTE_ROTULO = {"real": ("Dados reais", "positivo"),
-                 "mock_fallback": ("Fallback (mock)", "negativo")}
-_FONTE_PADRAO = ("Modo mock", "alerta")
 
 
 def _rotulo_mes(ano: int, mes: int) -> str:
@@ -117,8 +115,7 @@ def _aviso_periodo(fonte: str, historico: list[dict] | None, ano: int, mes: int)
         return None
     if any(h.get("ano") == ano and h.get("mes") == mes for h in historico):
         return None
-    return (f"Não há lançamentos liquidados em {_rotulo_mes(ano, mes)}. Os indicadores "
-            "permanecem zerados até existirem movimentações nesse período.")
+    return texto_periodo_sem_lancamentos(_rotulo_mes(ano, mes))
 
 
 def _linha_lancamento(tx: dict) -> dict:
@@ -138,8 +135,7 @@ def montar_dashboard(ano: int, mes: int) -> dict:
     if historico is None:
         aportes = None
     else:
-        aportes = next((h.get("investimentos") or 0.0 for h in historico
-                        if h.get("ano") == ano and h.get("mes") == mes), 0.0)
+        aportes = aporte_do_mes(historico, ano, mes)
     try:
         ind = indicadores_caixa(receitas, despesas, aportes or 0.0)
     except ValueError as exc:
@@ -149,7 +145,7 @@ def montar_dashboard(ano: int, mes: int) -> dict:
     status = ind["status"] if aportes is not None or ind["status"] == "deficit" else None
     comprometido = ind["comprometido_pct"]
     fonte = d.get("data_source", "mock")
-    fonte_rotulo, fonte_tom = _FONTE_ROTULO.get(fonte, _FONTE_PADRAO)
+    fonte_rotulo, fonte_tom = rotulo_fonte(fonte)
 
     cats = d.get("categorias") or []
     manuais = lancamentos_manuais(d.get("transacoes") or [])

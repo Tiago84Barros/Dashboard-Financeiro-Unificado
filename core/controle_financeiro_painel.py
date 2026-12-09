@@ -1,4 +1,4 @@
-"""Regras do Dashboard do Controle Financeiro, sem Streamlit.
+"""Regras do Dashboard e da aba Análises do Controle Financeiro, sem Streamlit.
 
 Uma cópia só: a view do Streamlit e a API do app web chamam estas funções, então
 os dois mostram o mesmo número, o mesmo tom e o mesmo texto.
@@ -106,3 +106,171 @@ def indice_periodo_com_dados(opcoes: list[dict], historico: list[dict]) -> int:
     if not periodos_disponiveis:
         return 0
     return indices[max(periodos_disponiveis)]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Aba Análises
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Meta de referência da taxa de poupança, e limiar de atenção (em %).
+_POUPANCA_META = 30
+_POUPANCA_ATENCAO = 15
+# Uso do orçamento da maior categoria: a partir daqui é atenção / estouro (em %).
+_ORCAMENTO_ATENCAO = 70
+_ORCAMENTO_ESTOURO = 90
+# A despesa média por dia é calculada sobre uma base fixa de 30 dias.
+DIAS_BASE_DESPESA_MEDIA = 30
+
+
+def tom_poupanca(taxa: float | None, de_caixa_anterior: bool) -> str:
+    """Tom da taxa de poupança.
+
+    Sem renda (``None``) é ``info``. Aporte que veio de caixa anterior pede
+    atenção, qualquer que seja a taxa. Depois: 30% ou mais é bom, 15% ou mais
+    pede atenção, abaixo disso é ruim.
+    """
+    if taxa is None:
+        return "info"
+    if de_caixa_anterior:
+        return "alerta"
+    if taxa >= _POUPANCA_META:
+        return "positivo"
+    if taxa >= _POUPANCA_ATENCAO:
+        return "alerta"
+    return "negativo"
+
+
+def descricao_poupanca(
+    taxa: float | None, saldo: float, investido: float,
+    no_teto: bool, de_caixa_anterior: bool,
+) -> str:
+    """Texto sob a taxa de poupança."""
+    if taxa is None:
+        return "Sem renda positiva para calcular a taxa."
+    return (
+        f"(Sobra do mês {fmt_moeda(saldo)} + aportes {fmt_moeda(investido)})"
+        " / renda, com teto na renda"
+        + (" · no teto" if no_teto else "")
+        + " · meta de referência: 30%."
+        + (" Mês em déficit: o aporte veio de caixa anterior." if de_caixa_anterior else "")
+    )
+
+
+def maior_categoria(cats: list[dict]) -> dict:
+    """A maior categoria do mês (a primeira da lista, já ordenada) e o texto dela.
+
+    Devolve ``{nome, gasto, pct_usado, descricao, tom}``. Sem orçamento cadastrado
+    (``pct_usado`` ausente ou ``None``) não há "% do orçamento" a mostrar: o antigo
+    limite implícito (gasto × 1,2) dava 83% para qualquer um. Sem categorias, o
+    nome é "—" e ``gasto``/``pct_usado`` são ``None``.
+    """
+    if not cats:
+        return {"nome": "—", "gasto": None, "pct_usado": None,
+                "descricao": "Sem dados.", "tom": "info"}
+    topo = cats[0]
+    pct = topo.get("pct_usado")
+    gasto = topo["gasto"]
+    if pct is None:
+        descricao = f"{fmt_moeda(gasto)} · sem orçamento cadastrado"
+        tom = "info"
+    else:
+        descricao = f"{fmt_moeda(gasto)} ({pct:.0f}% do orçamento)"
+        tom = ("negativo" if pct >= _ORCAMENTO_ESTOURO else
+               "alerta" if pct >= _ORCAMENTO_ATENCAO else "positivo")
+    return {"nome": topo["nome"], "gasto": gasto, "pct_usado": pct,
+            "descricao": descricao, "tom": tom}
+
+
+def despesa_media_dia(despesas: float) -> float:
+    """Despesa média por dia, sobre a base fixa de 30 dias que a tela declara."""
+    return despesas / DIAS_BASE_DESPESA_MEDIA
+
+
+def agrupar_categorias_pequenas(
+    cats: list, min_pct: float = 3.0, max_itens: int = 7,
+) -> list:
+    """Mantém as maiores categorias e junta as pequenas em um único "Outros".
+
+    Fica de fora do "Outros": quem tem ao menos ``min_pct`` % do total, até
+    ``max_itens`` categorias. A categoria "Outros" que já existe nos dados
+    entra na soma. Devolve ordem decrescente, com "Outros" por último.
+    """
+    total = sum(c["gasto"] for c in cats)
+    if total <= 0:
+        return list(cats)
+    ordenadas = sorted(
+        (c for c in cats if str(c["nome"]).strip().lower() != "outros"),
+        key=lambda c: c["gasto"], reverse=True,
+    )
+    grandes = [c for c in ordenadas[:max_itens]
+               if c["gasto"] / total * 100 >= min_pct]
+    nomes_grandes = {c["nome"] for c in grandes}
+    resto = [c for c in cats if c["nome"] not in nomes_grandes]
+    resultado = [dict(c) for c in grandes]
+    soma_resto = sum(c["gasto"] for c in resto)
+    if resto and soma_resto > 0:
+        # Só uma categoria pequena e nenhuma "Outros" antes: mantém o nome dela.
+        if len(resto) == 1:
+            resultado.append(dict(resto[0]))
+        else:
+            resultado.append({"nome": "Outros", "gasto": soma_resto,
+                              "orcamento": 0.0, "pct_usado": 0.0,
+                              "tipo_badge": ""})
+    return resultado
+
+
+def serie_cartao_mensal(dados: list[dict], ano: int, hoje: date) -> list[dict]:
+    """Série mensal densa dos gastos de cartão: ``[{mes, rotulo "MM/AAAA", total}]``.
+
+    Mostra todos os meses do ano (janeiro até o mês atual, no ano corrente; até
+    dezembro nos demais) com 0 onde não houve lançamento manual, e nunca termina
+    antes do último mês com dado. Sem dado nenhum devolve ``[]``: não se inventa
+    série de zeros.
+    """
+    if not dados:
+        return []
+    por_mes = {int(item["mes"]): float(item["total"]) for item in dados}
+    mes_fim = hoje.month if ano == hoje.year else 12
+    mes_fim = max(mes_fim, max(por_mes))
+    return [
+        {"mes": m, "rotulo": f"{m:02d}/{ano}", "total": round(por_mes.get(m, 0.0), 2)}
+        for m in range(1, mes_fim + 1)
+    ]
+
+
+def patrimonio_investido(por_ano: dict, anos: list) -> list[dict]:
+    """Investido por ano e acumulado: ``[{ano, investido, acumulado}]``.
+
+    Usa os investimentos reais do ano; sem eles (zero ou ausente), cai no saldo
+    positivo (``max(0, saldo)``).
+    """
+    resultado = []
+    total = 0.0
+    for a in anos:
+        item = por_ano[a]
+        investido = item.get("investimentos") or max(0.0, item["saldo"])
+        total += investido
+        resultado.append({"ano": a, "investido": investido, "acumulado": round(total, 2)})
+    return resultado
+
+
+def aporte_do_mes(historico: list[dict], ano: int, mes: int) -> float:
+    """Aporte (``investimentos``) do mês no histórico; ``0.0`` se o mês não está nele."""
+    return next((h.get("investimentos") or 0.0 for h in historico
+                 if h.get("ano") == ano and h.get("mes") == mes), 0.0)
+
+
+def texto_periodo_sem_lancamentos(rotulo: str) -> str:
+    """Aviso de mês sem lançamento liquidado (``rotulo`` como "Dez/2026")."""
+    return (f"Não há lançamentos liquidados em {rotulo}. Os indicadores "
+            "permanecem zerados até existirem movimentações nesse período.")
+
+
+_FONTE_ROTULO = {"real": ("Dados reais", "positivo"),
+                 "mock_fallback": ("Fallback (mock)", "negativo")}
+_FONTE_PADRAO = ("Modo mock", "alerta")
+
+
+def rotulo_fonte(fonte: str) -> tuple[str, str]:
+    """Rótulo e tom do selo de fonte dos dados: real, fallback ou modo mock."""
+    return _FONTE_ROTULO.get(fonte, _FONTE_PADRAO)
