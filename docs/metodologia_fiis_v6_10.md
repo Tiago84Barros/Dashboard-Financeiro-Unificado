@@ -250,6 +250,91 @@ aqui.
 - Remedir exigiria um motor que respeite `created_at` nos proventos. Isso é
   outra hipótese e outra variante, e só entra se o usuário pedir.
 
+## H6b — a mesma regra de 45 dias, com proventos pela data de gravação (pré-registro de 08/12/2026)
+
+**Isto é um pré-registro do laboratório de hipóteses. Foi escrito e commitado
+antes de qualquer medição de erro. Nada aqui muda a tela, a vitrine nem as
+safras.** O usuário pediu esta variante depois que a H6 saiu "não testável".
+Ela conta como variante a mais da mesma ideia (H6 e H6b somam no N da barra
+do acaso).
+
+### O que muda em relação à H6
+
+Só o motor. Na H6, `reconstruct_snapshots` lia o `market.dividends` de hoje:
+um provento gravado em outubro entrava no `dy_12m` calculado "em 31/08". Na
+H6b, quando o motor recebe `dividendos_gravados` (as linhas brutas, com
+`created_at`), cada decisão usa **só as linhas com `created_at` até o corte
+da decisão** (23:59:59 UTC do dia). Depois disso, a regra de evento é a de
+sempre (`proventos_por_evento`, e `apenas_renda` no bundle), aplicada **sobre
+as linhas conhecidas**: se a fonte reescreveu um provento com valor ou data
+de pagamento novos, a chave do upsert muda e a linha velha é a que vale na
+data. Sem o parâmetro, o motor é idêntico ao de hoje (o padrão de produção
+não muda).
+
+As regras A (produção, `None`) e B (45 dias) são as da H6, **as duas rodando
+no motor novo**. Os 45 dias, as decisões (31/08 e 30/09), o universo, a
+verdade, as medidas, o bootstrap (10 mil sorteios, semente 42, por
+conglomerado de fundo) e o veredito são os da H6, sem troca. A única
+diferença de universo: "paga todo mês" passa a contar os eventos **conhecidos
+na decisão** (pelo menos 10 dos 12 meses anteriores), e a verdade continua
+sendo o realizado visto hoje (o futuro, por definição, é lido depois).
+
+### O que o dado deixa medir (limite antes da medição)
+
+- `created_at` é a data em que **nossa carga** gravou a linha, não a data em
+  que o mercado soube do provento. Um provento antigo carregado depois da
+  decisão sai do cálculo mesmo que o mercado o conhecesse. O motor da H6b é,
+  por isso, **conservador (sabe menos do que se sabia)**: ele mede "o que o
+  nosso banco sabia na data", não "o que era público". Um PASSA aqui vale
+  para o que o banco sabia; não prova ganho com o dado público completo.
+- Antes de 22/06/2026 (primeira carga) o banco não sabia de provento nenhum;
+  decisões anteriores teriam `dy_12m` vazio. Só importa para decisões
+  antigas, que a H6b **não** usa.
+- A carga de setembro e outubro de 2026 pode ter regravado eventos de meses
+  antigos. Se muitos fundos mensais perderem eventos por isso, o universo
+  encolhe; o veredito de poucos fundos é "não testável" (regra abaixo), não
+  uma nota de estatística.
+- Antes da medição só foram olhadas **contagens de carga** (linhas por mês de
+  `created_at`) para saber se o desenho era viável. Nenhum erro, correlação
+  ou comparação entre A e B foi calculado.
+
+### Veredito fixado antes
+
+Igual ao da H6, com um ajuste: a trava de vazamento deixa de contar.
+
+- **PASSA** (como correção do `dy_12m`, nunca como ganho de retorno):
+  limite inferior de `EAM(A) − EAM(B)` acima de zero **e** limite inferior de
+  `ρ(B) − ρ(A)` acima de −0,05.
+- **NÃO PASSA**: estimativa pontual de `EAM(A) − EAM(B) <= 0`, ou limite
+  superior do intervalo abaixo de zero.
+- **NÃO TESTÁVEL COM ESTE DADO**: qualquer outro caso, incluindo menos de 30
+  fundos mensais que diferem entre A e B, ou horizonte indisponível.
+- **Trava de vazamento do motor novo:** no motor da H6b a parcela de
+  dividendos gravados depois da decisão e usados no `dy_12m` tem de ser
+  **zero**. Se a medição achar qualquer caso, a rodada é nula (defeito do
+  motor) e é reportada assim, sem veredito.
+- O estimando é local: esta fonte (`brapi_fii_v2`), estas duas decisões e o
+  que o banco sabia. Se passar, a regra só é proposta; entrar na tela é
+  decisão do usuário.
+
+### Descritivas, sem veredito
+
+- Quantos fundos mudam o `dy_12m` entre o motor de hoje e o da H6b na regra
+  A (o tamanho do vazamento no número) e a variação mediana em pontos
+  percentuais.
+- Quantos fundos mensais perdem o `dy_12m` (ficam sem número) no motor novo.
+- Sobreposição dos 12 primeiros do ranking de A e de B em 30/11/2026, no
+  motor novo.
+
+### Medição e dados
+
+No motor de produção (`reconstruct_snapshots`) sobre o warehouse local, com
+`dividendos_gravados` ligado, pelo mesmo script da H6 estendido
+(`scripts/medir_h6_idade_observacao.py`, opção de motor). Medições reais ficam
+em `local_staging/laboratorio/`, fora do git. Os testes do repositório são
+sintéticos e incluem a equivalência: sem linha gravada depois de nenhum
+corte, o motor novo devolve o mesmo que o de hoje.
+
 ## Provento da época sobre preço da época (dados da validação, 02/12/2026)
 
 **Os números da validação de 14/09 foram medidos com o rendimento inflado.
