@@ -1,0 +1,181 @@
+# App4 web: roteiro de conferência lado a lado
+
+Objetivo: provar que a tela web mostra os mesmos números que o Streamlit e
+medir se ela responde mais rápido.
+
+**Os valores reais não entram no repositório.** Este arquivo guarda só as
+tabelas em branco. Preencha uma cópia fora do repositório (planilha ou nota
+pessoal) e não cole o resultado no PR.
+
+## Preparo
+
+1. Use o mesmo usuário e o mesmo `.env` nas duas versões.
+2. Abra o Streamlit: `streamlit run app.py`.
+3. Abra o web: `py -3.12 scripts/dev_web.py` e acesse
+   http://127.0.0.1:5173.
+4. Deixe as duas janelas lado a lado, na mesma tela (Dashboard Geral) e no
+   mesmo período.
+5. Anote a data e a hora da conferência. Se um dado mudou no meio (importação,
+   lançamento), recomece.
+
+## Tabela de conferência: Dashboard Geral
+
+Preencha as colunas Streamlit e Web exatamente como aparecem na tela. Marque
+"Igual?" com sim ou não. Qualquer "não" vira um defeito a investigar antes do
+PR.
+
+### KPIs
+
+| Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|
+| Patrimônio investido (valor) | | | |
+| Patrimônio investido (número de ativos) | | | |
+| Saldo do mês (valor) | | | |
+| Saldo do mês (status e cor) | | | |
+| Taxa de poupança (valor) | | | |
+| Taxa de poupança (meta, sobra e aportes) | | | |
+| Taxa de poupança (status e cor) | | | |
+| Rentabilidade (valor e cor) | | | |
+| Proventos do mês | | | |
+| Proventos do ano | | | |
+| Leitura do mês (texto) | | | |
+
+### Histórico dos últimos 6 meses
+
+| Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|
+| Mês 1: receitas / despesas / investimentos | | | |
+| Mês 2: receitas / despesas / investimentos | | | |
+| Mês 3: receitas / despesas / investimentos | | | |
+| Mês 4: receitas / despesas / investimentos | | | |
+| Mês 5: receitas / despesas / investimentos | | | |
+| Mês 6: receitas / despesas / investimentos | | | |
+| Mês parcial marcado como parcial | | | |
+
+### Categorias do ano
+
+| Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|
+| Ano exibido | | | |
+| Categoria 1: nome, gasto e % | | | |
+| Categoria 2: nome, gasto e % | | | |
+| Categoria 3: nome, gasto e % | | | |
+| Categoria 4: nome, gasto e % | | | |
+| Categoria 5: nome, gasto e % | | | |
+| Ordem das categorias | | | |
+
+### Comparativo ano a ano
+
+| Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|
+| Ano mais antigo: receitas / despesas / investimentos | | | |
+| Ano intermediário: receitas / despesas / investimentos | | | |
+| Ano atual: receitas / despesas / investimentos | | | |
+
+### Raio-X da carteira
+
+| Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|
+| Maior posição (rótulo e %) | | | |
+| Top 5 (%) | | | |
+| Número efetivo de ativos | | | |
+| Classe 1: nome, valor e % | | | |
+| Classe 2: nome, valor e % | | | |
+| Classe 3: nome, valor e % | | | |
+| Maiores posições: ordem e valores | | | |
+| Evolução patrimonial: último ponto (mercado e investido) | | | |
+
+### Avisos e estados
+
+| Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|
+| Fonte fora do ar: aviso aparece com o nome da fonte | | | |
+| Sem caixa: a seção de evolução some | | | |
+| Sem carteira: o Raio-X some | | | |
+
+## Tabela de conferência: Controle CNPJ (etapa 2, só leitura)
+
+Mesmo preparo do Dashboard Geral, na tela 💼 Controle CNPJ, com a mesma
+empresa e o mesmo mês nas duas versões. A web só lê: formulários de lançar,
+classificar, dar baixa e dados da empresa continuam só no Streamlit.
+
+| Aba | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Cabeçalho | Razão social e CNPJ formatado | | | |
+| Visão geral | Receita bruta no ano | | | |
+| Visão geral | Resultado no ano e margem | | | |
+| Visão geral | Saldo em conta | | | |
+| Visão geral | Sem categoria no ano (quantidade e valor) | | | |
+| Visão geral | Conferência com o extrato (texto e cor) | | | |
+| Visão geral | Série de 12 meses: entradas, saídas, resultado | | | |
+| Lançamentos | Mês "Todos os meses": total de linhas | | | |
+| Lançamentos | Filtro de categoria e de busca: linhas mostradas | | | |
+| Lançamentos | Situação (previsto/pago) e origem de cada linha | | | |
+| A pagar e receber | Vencidos (quantidade e valor) | | | |
+| A pagar e receber | A pagar e a receber em 30 dias | | | |
+| A pagar e receber | Saldo hoje e em 90 dias | | | |
+| A pagar e receber | Coluna "Saldo após" por linha | | | |
+| DRE | Mês, Ano e Últimos 12 meses: cada total | | | |
+| DRE | Fora do resultado e aviso de sem categoria | | | |
+| Balanço | Hoje e cada fim de mês: ativo, passivo, PL | | | |
+| Balanço | Sem saldo de abertura: mensagem | | | |
+| Impostos | RBT12, alíquota efetiva, faixa e DAS estimado | | | |
+| Impostos | Fator R (Anexo V) e DAS pago no mês seguinte | | | |
+| Estados | Fonte fora do ar: aviso com o nome da fonte | | | |
+
+## Tabela de conferência: Controle Financeiro, aba Dashboard (etapa 3a, só leitura)
+
+Mesmo preparo, na tela 💰 Controle Financeiro, seção 📊 Dashboard, com o mesmo
+mês nas duas versões. A web só lê: o formulário "Salvar lançamento" e a edição
+de lançamentos continuam só no Streamlit.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Seletor | Mês padrão e as 12 opções | | | |
+| Fonte | Selo de fonte (reais, fallback ou mock) | | | |
+| KPIs | Renda do mês | | | |
+| KPIs | Despesas do mês | | | |
+| KPIs | Saldo líquido, descrição e cor | | | |
+| KPIs | Renda comprometida (%) e cor | | | |
+| Categorias | Primeira e última categoria e valores | | | |
+| Categorias | % da renda de cada categoria | | | |
+| 6 meses | Receitas, despesas e investimentos de cada mês | | | |
+| Lançamentos | Primeira e última linha (data, valor, sinal) | | | |
+| Lançamentos | Total e legenda "Exibindo 30 de N" | | | |
+| Estados | Mês sem lançamentos: aviso do período | | | |
+| Estados | Fonte fora do ar: aviso com o nome da fonte | | | |
+
+## Medida de tempo
+
+Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o
+clique que faz a tela refazer o conteúdo; use o botão de tema se a tela ainda
+não tiver período ou aba).
+
+Como medir:
+
+1. Abra a tela já carregada.
+2. Inicie o cronômetro do navegador (aba Desempenho das ferramentas do
+   desenvolvedor, ou `performance.now()` no console).
+3. Clique na ação.
+4. Pare quando a tela terminar de responder: o conteúdo novo está visível e
+   nada mais muda.
+5. Repita 3 vezes e guarde a **mediana** (o valor do meio).
+
+| Medida | Streamlit | Web |
+|---|---|---|
+| Repetição 1 (ms) | | |
+| Repetição 2 (ms) | | |
+| Repetição 3 (ms) | | |
+| Mediana (ms) | | |
+
+Meça com o mesmo navegador, a mesma máquina e o mesmo usuário. O web em modo
+de desenvolvimento (Vite) é mais lento que o build de produção: anote qual
+dos dois foi usado.
+
+## Registro do resultado
+
+- Guarde as tabelas preenchidas e os tempos fora do repositório.
+- No PR, escreva só o veredito: "igual em todas as linhas" ou a lista de linhas
+  diferentes, sem os valores.
+- Valores reais (patrimônio, saldos, proventos) nunca entram em arquivo
+  versionado, em comentário de PR nem em captura de tela commitada.

@@ -59,3 +59,50 @@ def test_grafico_tem_as_duas_linhas_em_percentual():
     assert [t.name for t in fig.data] == ["IPCA Pessoal", "IPCA oficial"]
     assert fig.data[0].y[0] == approx(0.4)
     assert fig.data[1].y[0] == approx(0.3)
+
+
+def test_vigencia_da_cesta_comeca_depois_da_criacao_e_da_base():
+    from datetime import date, datetime, timezone
+
+    from views.controle_ipca_pessoal_v2 import _inicio_vigencia
+
+    # Catálogo de outubro, cesta criada em 06/12: vale de janeiro (não de novembro).
+    assert _inicio_vigencia(date(2026, 10, 1), datetime(2026, 12, 6, tzinfo=timezone.utc)) == date(2027, 1, 1)
+    # Base recente: o mês seguinte à base continua valendo quando é depois da criação.
+    assert _inicio_vigencia(date(2026, 12, 1), datetime(2026, 12, 6, tzinfo=timezone.utc)) == date(2027, 1, 1)
+    assert _inicio_vigencia(date(2026, 11, 1), datetime(2026, 11, 30, tzinfo=timezone.utc)) == date(2026, 12, 1)
+
+
+def test_catalogo_publicado_tem_subitens_folha_com_pesos_de_100_por_cento():
+    from decimal import Decimal
+    from pathlib import Path
+
+    from core.ipca_pessoal_v2.catalogo import desserializar_catalogo
+
+    caminho = Path(__file__).resolve().parents[1] / "data" / "public" / "ipca_catalogo.json.gz"
+    cat = desserializar_catalogo(caminho.read_bytes())
+    for comp in cat.competencias():
+        folhas = cat.folhas(comp)
+        assert len(folhas) > 300
+        assert Decimal("99.5") <= sum(f.peso_pct for f in folhas) <= Decimal("100.5")
+        assert all(f.pai for f in folhas)
+
+
+def test_oficial_acumulado_usa_o_indice_geral_dos_mesmos_meses():
+    from datetime import date
+    from decimal import Decimal
+    from fractions import Fraction
+
+    from core.ipca_pessoal_v2.catalogo import CatalogoIpca, ItemCatalogo
+    from views.controle_ipca_pessoal_v2 import _acumulado_oficial
+
+    def geral(mes, v):
+        return ((mes, "7169"), ItemCatalogo(
+            codigo="7169", nome="Indice geral", pai=None, nivel="indice_geral",
+            peso_pct=Decimal("100"), variacao_pct=v, competencia=mes))
+
+    m1, m2 = date(2026, 1, 1), date(2026, 2, 1)
+    cat = CatalogoIpca(itens=dict([geral(m1, Decimal("1")), geral(m2, Decimal("2"))]))
+    assert _acumulado_oficial(cat, [m1, m2]) == Fraction(101, 100) * Fraction(102, 100) - 1
+    assert _acumulado_oficial(cat, [m1, date(2026, 3, 1)]) is None
+    assert _acumulado_oficial(cat, []) is None

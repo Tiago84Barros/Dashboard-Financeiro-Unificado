@@ -131,6 +131,20 @@ def test_a_derivacao_real_nao_derruba_a_rodada(conexao):
     assert ausentes > 0, "a rodada nao gravou nenhuma ausencia"
 
 
+def test_base_de_cotas_que_falha_nao_aborta_a_derivacao(conexao, monkeypatch):
+    """A base de cotas (conversao de desdobramento) le preco e fita. Se a
+    leitura falha no banco, o SAVEPOINT segura o erro: a derivacao conclui com
+    o provento gravado, em vez de abortar a transacao que grava as observacoes."""
+    from data_pipeline.market import fii_pit
+    from data_pipeline.market.fii_ingest import _derive_income_observations
+
+    def _quebra(conn):
+        conn.execute(text("SELECT 1 FROM market.tabela_que_nao_existe_zz"))
+
+    monkeypatch.setattr(fii_pit, "bases_de_cotas_do_armazem", _quebra)
+    assert _derive_income_observations(conexao) > 0
+
+
 def test_a_ausencia_do_proprio_ciclo_chega_ao_look_through(conexao):
     """Achado C: o consumidor le a ausencia que a MESMA transacao acabou de
     gravar, ou nao le nada dela.

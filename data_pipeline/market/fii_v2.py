@@ -422,9 +422,13 @@ def normalize_reports(payload: dict, raw_payload_id: int | None = None) -> list[
         assets = _num(item.get("totalAssets"))
         liabilities = _num(item.get("totalLiabilities"))
         leverage = liabilities / assets if assets and assets > 0 and liabilities is not None else None
-        liquid_assets = sum(_num(item.get(field)) or 0 for field in
-                            ("cash", "governmentBonds", "privateBonds", "fixedIncomeFunds"))
-        liquidity_ratio = liquid_assets / assets if assets and assets > 0 else None
+        liquid_parts = [_num(item.get(field)) for field in
+                        ("cash", "governmentBonds", "privateBonds", "fixedIncomeFunds")]
+        # os quatro em branco não são caixa zero (gêmeo do 1.8.3 do parser CVM)
+        liquid_assets = sum(part or 0 for part in liquid_parts)
+        liquidity_ratio = (liquid_assets / assets
+                           if assets and assets > 0
+                           and any(part is not None for part in liquid_parts) else None)
         monthly_fee = _num(item.get("adminFeeRate"))
         annual_fee = monthly_fee * 12 if monthly_fee is not None and monthly_fee >= 0 else None
         fee_efficiency = max(0.0, 1.0 - annual_fee / .02) if annual_fee is not None else None
@@ -842,7 +846,15 @@ def normalize_dividends(payload: dict) -> list[dict]:
 
 def income_metrics_from_monthly(monthly: dict[str, dict[date, float]], *,
                                 as_of: date) -> list[dict]:
-    """Deriva recorrência e crescimento de renda sem usar preços futuros."""
+    """Deriva recorrência e crescimento de renda sem usar preços futuros.
+
+    ``monthly`` tem de chegar na cota de hoje: num fundo que desdobrou, o
+    provento de antes do evento (R$ 0,80) somado ao de depois (R$ 0,08) derruba
+    a recorrência e faz o crescimento sair negativo sem o fundo ter piorado.
+    Quem monta a série é ``fii_ingest._renda_mensal_na_cota_de_hoje``, com a
+    mesma base de cotas e a mesma conversão do motor PIT
+    (``fii_pit._proventos_na_base_do_corte``).
+    """
     available = datetime.now(timezone.utc)
     observations: list[dict] = []
     for ticker, values_by_month in monthly.items():

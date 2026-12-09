@@ -50,7 +50,11 @@ URL_SIDRA = ("https://apisidra.ibge.gov.br/values/t/7060/n1/all/v/63,66/p/all/c3
 _PALAVRAS_GRUPO: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Habitação", ("moradia", "condominio", "luz", "agua", "gas", "aluguel",
                    "casa & construcao")),
-    ("Alimentação e bebidas", ("alimentacao", "mercado", "supermercado")),
+    # "Restaurante" é categoria padrão do app; o IPCA mede a alimentação fora de
+    # casa dentro de "Alimentação e bebidas".
+    ("Alimentação e bebidas", ("alimentacao", "mercado", "supermercado",
+                               "restaurante", "restaurantes", "delivery",
+                               "lanchonete")),
     ("Transportes", ("transporte", "combustivel", "automotivo")),
     ("Saúde e cuidados pessoais", ("saude", "bem estar", "cuidados pessoais")),
     ("Educação", ("educacao",)),

@@ -454,10 +454,16 @@ class SdmxProvider(MacroDataProvider):
         )
 
     def health_check(self) -> ProviderHealth:
+        # ``format`` (csvfile/csvdata) é parâmetro da rota de DADOS. Na rota de
+        # estrutura a OCDE passou a recusá-lo com HTTP 406 (set/2026), e a fonte
+        # era pulada em toda rodada mesmo com a rota de dados respondendo. O
+        # formato da estrutura vai só no Accept. ``detail=allstubs`` lista os
+        # dataflows sem as descrições: a lista completa da OCDE já passa de
+        # 8 MB, perto do teto de ``HttpClient.max_bytes``.
         try:
             response = self.client.get_text(
                 f"{self.base_url}/dataflow/all/all/latest",
-                params={"format": self.data_format},
+                params={"detail": "allstubs"},
                 accept="application/vnd.sdmx.structure+xml",
             )
             normalized = response.lstrip().lower()

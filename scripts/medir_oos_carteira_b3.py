@@ -31,6 +31,12 @@ carteira salvável fica em caixa a Selic nos dois lados (a regra D1 da
 manchete) e sai do resumo; safra em que os pesos iguais não cabem nos tetos
 do perfil sai marcada, e ``resumo_dentro_dos_limites`` refaz a conta sem ela.
 
+Com ``--cache-dir`` o pickle da rodada da aba leva ao lado um selo
+(``<pickle>.selo.json``: versão da nota, versão dos presets e o carimbo mais
+novo das tabelas de métricas e de preço). Selo que não bate com o de hoje faz
+a rodada ser refeita; cache sem selo (as rodadas congeladas de antes de
+07/12/2026) vale, com aviso.
+
 O armazém local precisa estar de pé (`docker ps --filter name=dfu_warehouse`):
 preços saem de lá. Nada é gravado em banco nenhum -- só o JSON.
 """
@@ -71,6 +77,90 @@ _JANELA_ANOS = {"~24 meses": 2, "~36 meses": 3}
 #: corrente (o mesmo objeto em todos). Fica fora de cada resultado para o
 #: pickle do --cache-dir não repeti-lo por segmento.
 _DECISAO: dict = {}
+
+
+#: Selo do que a rodada em cache usou. O pickle do --cache-dir tem o nome do
+#: perfil e nada mais: sem o selo, a rodada de ontem seguia sendo lida depois
+#: de os dados ou a metodologia mudarem, e o §29 "não se reproduzia" sem que
+#: ninguém soubesse por quê (07/12/2026).
+_SELO_DO_CACHE = ".selo.json"
+
+#: Tabelas cujo carimbo mais novo diz "os dados mudaram": (tabela, coluna).
+_CARIMBOS_DE_DADOS = (
+    ("market.calculated_metric_vintages", "recorded_at"),
+    ("market.calculated_metrics", "updated_at"),
+    ("market.historical_prices", "updated_at"),
+)
+
+
+def selo_da_rodada(engine=None) -> dict:
+    """Versões e carimbos de dado de agora. Carimbo que não se consegue ler
+    fica ``None``: o selo diz o que não sabe, não o inventa."""
+    from core.b3_methodology import SCORE_VERSION
+    from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
+    dados: dict = {}
+    if engine is not None:
+        from sqlalchemy import text
+        for tabela, coluna in _CARIMBOS_DE_DADOS:
+            try:
+                with engine.connect() as con:
+                    v = con.execute(text(f"SELECT max({coluna}) FROM {tabela}")).scalar()
+                dados[f"{tabela}.{coluna}"] = None if v is None else str(v)
+            except Exception:  # noqa: BLE001 -- tabela ausente no ambiente
+                dados[f"{tabela}.{coluna}"] = None
+    return {"score_version": SCORE_VERSION, "presets_version": PRESETS_VERSION,
+            "dados": dados}
+
+
+def selo_compativel(guardado, atual: dict) -> tuple[bool, str]:
+    """(vale, motivo). ``guardado`` ausente (cache de antes do selo) vale com
+    aviso: as rodadas congeladas de propósito (§31) não têm selo. Selo com
+    versão ou carimbo de dado diferente não vale. Carimbo ``None`` de um dos
+    lados não compara: não há o que dizer."""
+    if not guardado:
+        return True, "cache sem selo (anterior à regra de 07/12/2026): dado e versão não conferidos"
+    for chave in ("score_version", "presets_version"):
+        if guardado.get(chave) != atual.get(chave):
+            return False, f"{chave}: cache {guardado.get(chave)} ≠ hoje {atual.get(chave)}"
+    antigos, novos = guardado.get("dados") or {}, atual.get("dados") or {}
+    for chave, novo in novos.items():
+        velho = antigos.get(chave)
+        if novo is not None and velho is not None and velho != novo:
+            return False, f"{chave}: cache {velho} ≠ hoje {novo}"
+    return True, "selo confere"
+
+
+def _arquivo_do_selo(cache: Path) -> Path:
+    return cache.with_name(cache.name + _SELO_DO_CACHE)
+
+
+def ler_rodada_em_cache(cache: Path | None, atual: dict):
+    """A rodada do pickle, ou ``None`` quando não há ou o selo não confere
+    (quem chama refaz). O selo é um JSON ao lado de cada pickle: o pickle segue com o nome
+    de sempre, e as medições que o leem não mudam de caminho."""
+    if cache is None or not cache.exists():
+        return None
+    selo_arq = _arquivo_do_selo(cache)
+    guardado = None
+    if selo_arq.exists():
+        guardado = json.loads(selo_arq.read_text(encoding="utf-8"))
+    ok, motivo = selo_compativel(guardado, atual)
+    print(f"  cache {cache.name}: {motivo}", flush=True)
+    if not ok:
+        print("  cache de outra rodada de dados/versão: refazendo", flush=True)
+        return None
+    with cache.open("rb") as fh:
+        return pickle.load(fh)
+
+
+def gravar_rodada_em_cache(cache: Path | None, rodada, atual: dict) -> None:
+    if cache is None:
+        return
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with cache.open("wb") as fh:
+        pickle.dump(rodada, fh)
+    _arquivo_do_selo(cache).write_text(
+        json.dumps(atual, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def _instrumentar_view(view) -> None:
@@ -696,6 +786,7 @@ def main() -> int:
     ibov = ibov_df["BOVA11"].dropna() if "BOVA11" in ibov_df.columns else None
 
     nomes = args.perfil or [RECOMENDADO, CONSERVADOR, AMPLO]
+    selo = selo_da_rodada(get_engine())
     # Fase 1, LLM desligado: a aba roda sem cabeça por perfil (a tese
     # narrativa dela travaria na rede). Fase 2: com o portão medido, a
     # cadeia volta só para os pareceres da época.
@@ -705,20 +796,14 @@ def main() -> int:
         # hash() de str muda a cada processo; md5 do nome é estável.
         cache = (args.cache_dir / f"oos_{hashlib.md5(nome.encode()).hexdigest()[:10]}.pkl"
                  if args.cache_dir else None)
-        rodada = None
-        if cache is not None and cache.exists():
-            with cache.open("rb") as fh:
-                rodada = pickle.load(fh)
-            if len(rodada) != 4:
-                # Cache de antes da 2.32.0: sem o insumo da guarda PIT.
-                print("  cache sem o insumo da guarda PIT: refazendo", flush=True)
-                rodada = None
+        rodada = ler_rodada_em_cache(cache, selo)
+        if rodada is not None and len(rodada) != 4:
+            # Cache de antes da 2.32.0: sem o insumo da guarda PIT.
+            print("  cache sem o insumo da guarda PIT: refazendo", flush=True)
+            rodada = None
         if rodada is None:
             rodada = _rodar_perfil(nome, dict(PRESETS[nome].valores))
-            if cache is not None:
-                cache.parent.mkdir(parents=True, exist_ok=True)
-                with cache.open("wb") as fh:
-                    pickle.dump(rodada, fh)
+            gravar_rodada_em_cache(cache, rodada, selo)
         rodadas[nome] = rodada
 
     avaliador = None

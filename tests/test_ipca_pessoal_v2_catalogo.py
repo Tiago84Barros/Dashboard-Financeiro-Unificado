@@ -121,3 +121,43 @@ def test_coletor_preserva_ultimo_artefato_se_download_falhar(tmp_path):
     with pytest.raises(TimeoutError):
         coletar_catalogo(BASE, JANEIRO, destino, obter=obter)
     assert destino.read_bytes() == anterior
+
+
+def test_catalogo_real_classifica_pelo_codigo_de_consumo_do_nome():
+    """ids soltos do SIDRA (7169...) não carregam hierarquia: o nome carrega."""
+    itens = (
+        ("7169", "Índice geral", "100", "0.5"),
+        ("7170", "1.Alimentação e bebidas", "30", "0.6"),
+        ("7171", "11.Alimentação no domicílio", "30", "0.6"),
+        ("7172", "1101.Cereais", "30", "0.6"),
+        ("7173", "1101002.Arroz", "10", "0.4"),
+        ("7175", "1101051.Feijão", "20", "0.8"),
+        ("7200", "2.Habitação", "70", "0.4"),
+        ("7201", "21.Encargos", "70", "0.4"),
+        ("7202", "2101.Energia", "70", "0.4"),
+    )
+    linhas = [{"D1C": "Brasil (Código)", "D2C": "x"}]
+    for cod, nome, peso, var in itens:
+        linhas.append(linha(date(2026, 10, 1), cod, nome, "66", peso))
+        linhas.append(linha(date(2026, 10, 1), cod, nome, "63", var))
+    cat = parse_sidra(linhas)
+    comp = cat.competencias()[0]
+    assert cat.item(comp, "7173").nivel == "subitem" and cat.item(comp, "7173").pai == "7172"
+    assert cat.item(comp, "7173").nome == "Arroz"
+    assert cat.item(comp, "7172").nivel == "item"
+    assert cat.item(comp, "7170").nivel == "grupo" and cat.item(comp, "7170").pai == "7169"
+    # item sem subitens (Energia) é folha
+    assert {f.codigo for f in cat.folhas(comp)} == {"7173", "7175", "7202"}
+
+
+def test_sha_ate_a_base_sobrevive_a_meses_novos():
+    """Catálogo estendido muda o SHA do arquivo, mas não o do passado até a base."""
+    from pathlib import Path
+
+    from core.ipca_pessoal_v2.catalogo import desserializar_catalogo
+
+    cat = desserializar_catalogo((Path(__file__).resolve().parents[1] / "data" / "public" / "ipca_catalogo.json.gz").read_bytes())
+    comps = cat.competencias()
+    assert cat.sha256_ate(comps[-1]) == cat.sha256
+    assert cat.sha256_ate(comps[-2]) != cat.sha256
+    assert cat.com_sha("x").sha256 == "x" and cat.com_sha("x").itens is cat.itens

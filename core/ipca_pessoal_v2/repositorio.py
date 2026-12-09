@@ -20,6 +20,7 @@ from uuid import UUID
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from core.ipca_pessoal_v2.snapshot import (
     SnapshotPessoal,
@@ -215,7 +216,7 @@ class ArmazemLocalCriptografado:
 class RepositorioSnapshotsIpca:
     """Prioriza a origem remota e cai para o cofre local em falha de rede."""
 
-    def __init__(self, remoto: RepositorioRemoto, local: ArmazemLocalCriptografado):
+    def __init__(self, remoto: RepositorioRemoto, local: ArmazemLocalCriptografado | None):
         self._remoto = remoto
         self._local = local
 
@@ -224,7 +225,9 @@ class RepositorioSnapshotsIpca:
         try:
             criado = self._remoto.salvar(user, snapshot)
             return ResultadoPersistencia("remoto", criado, snapshot.sha256)
-        except (ConnectionError, TimeoutError, OSError):
+        except (ConnectionError, TimeoutError, OSError, SQLAlchemyError):
+            if self._local is None:
+                raise
             criado = self._local.salvar(user, snapshot)
             return ResultadoPersistencia("local", criado, snapshot.sha256)
 
@@ -232,16 +235,20 @@ class RepositorioSnapshotsIpca:
         user = _uuid_usuario(user_id)
         try:
             return self._remoto.obter(user, snapshot_hash)
-        except (ConnectionError, TimeoutError, OSError, SnapshotNaoEncontrado):
+        except (ConnectionError, TimeoutError, OSError, SQLAlchemyError, SnapshotNaoEncontrado):
+            if self._local is None:
+                raise
             return self._local.obter(user, snapshot_hash)
 
     def listar(self, user_id: UUID | str) -> tuple[SnapshotPessoal, ...]:
         user = _uuid_usuario(user_id)
         try:
             remotos = self._remoto.listar(user)
-        except (ConnectionError, TimeoutError, OSError):
-            return self._local.listar(user)
-        locais = self._local.listar(user)
+        except (ConnectionError, TimeoutError, OSError, SQLAlchemyError):
+            if self._local is None:
+                raise
+            return tuple(sorted(self._local.listar(user), key=lambda item: (item.created_at, item.sha256)))
+        locais = self._local.listar(user) if self._local is not None else ()
         por_hash = {snapshot.sha256: snapshot for snapshot in remotos}
         por_hash.update({snapshot.sha256: snapshot for snapshot in locais})
         return tuple(sorted(por_hash.values(), key=lambda item: (item.created_at, item.sha256)))
@@ -250,6 +257,8 @@ class RepositorioSnapshotsIpca:
         """Reenvia ao remoto apenas hashes que ainda não foram aceitos."""
         user = _uuid_usuario(user_id)
         enviados = 0
+        if self._local is None:
+            return enviados
         for snapshot in self._local.listar(user):
             if self._remoto.salvar(user, snapshot):
                 enviados += 1

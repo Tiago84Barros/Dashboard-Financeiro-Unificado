@@ -182,6 +182,7 @@ tarefas obsoletas `DashboardFinanceiro-FII-Backfill` e
 | `detalhe_eua` | 7 dias | trimestres, exercícios e proventos dos EUA em `data/public/detalhe_eua.json.gz`, para o chat da empresa |
 | `us_benchmarks` | 1 dia | SPY, IWB e QQQ: baixa o diário, deriva o mensal e publica só os três |
 | `us_prices` | 30 dias | preços mensais |
+| `tesouro_curva` | 1 dia | curva do Tesouro Direto em `public.tesouro_market_rates` (Supabase), o mesmo job do `data_pipeline.yml`; não usa o armazém |
 
 Duas regras que existem por incidente:
 
@@ -297,6 +298,14 @@ Disable-ScheduledTask -TaskName "DFU - Atualizar vitrines" # suspender
 nativas do Supabase que o app lê direto (`run_market_ingest.py fiis` e
 `benchmark`). Elas ficam remotas de propósito: rodam mesmo com esta máquina
 desligada. Todo o resto da cadeia de FIIs saiu de lá.
+
+`data_pipeline.yml` segue baixando a curva do Tesouro, mas desde 22/11/2026 o
+servidor do Tesouro Transparente derruba as conexões dos runners do GitHub
+(`ConnectionResetError(104)`). No run #215 (29/11/2026) as quatro tentativas
+com espera crescente do PR #816 caíram todas. Por isso o alvo `tesouro_curva`
+roda o mesmo job daqui: quem baixar primeiro no dia grava, e o outro sai
+"pulado" pela frequência diária do registro. Custo aceito: com esta máquina
+desligada e o GitHub bloqueado, a curva para de andar.
 
 O refresh de Empresas B3 (job `refresh-b3`) saiu do agendamento em 05/10/2026
 (caminho A) e só roda por disparo manual. Rodando contra o Supabase, cada

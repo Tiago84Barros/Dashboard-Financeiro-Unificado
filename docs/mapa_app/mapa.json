@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "24/11/2026",
+  "data_mapa": "07/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -291,7 +291,7 @@
     {
       "nome": "Controle Financeiro",
       "resumo": "Lançar, conferir e analisar receitas, despesas e cartão",
-      "explicacao": "Tela do dia a dia do dinheiro: você escolhe o mês, lança entradas e saídas pela barra lateral e navega por seis abas (Dashboard, Análises, Tabelas, A pagar e receber, Cartão de Crédito e IPCA Pessoal). Dá para corrigir lançamentos, conferir extratos importados, categorizar compras do cartão e conversar com um assistente de IA. A importação do extrato do banco e da fatura do cartão não fica aqui: é feita em Configurações → Atualização de dados → Controle Financeiro.",
+      "explicacao": "Tela do dia a dia do dinheiro: você escolhe o mês, lança entradas e saídas pela barra lateral e navega por sete abas (Dashboard, Análises, Tabelas, A pagar e receber, Cartão de Crédito, IPCA Pessoal e IPCA Pessoal v2). Dá para corrigir lançamentos, conferir extratos importados, categorizar compras do cartão e conversar com um assistente de IA. A importação do extrato do banco e da fatura do cartão não fica aqui: é feita em Configurações → Atualização de dados → Controle Financeiro.",
       "so_admin": false,
       "filhos": [
         {
@@ -674,6 +674,12 @@
           "nome": "IPCA Pessoal",
           "resumo": "Sua inflação × IPCA oficial em 12 meses",
           "explicacao": "Calcula a inflação da sua cesta de consumo nos últimos 12 meses e põe ao lado do IPCA oficial do IBGE. O peso de cada categoria vem do seu gasto; a variação de preço vem dos seus gastos repetidos (como condomínio e conta de luz) ou, na falta deles, do grupo equivalente do IPCA. Mostra a contribuição de cada categoria, a comparação dos seus pesos com os do IBGE e uma explicação da conta.",
+          "so_admin": false
+        },
+        {
+          "nome": "IPCA Pessoal v2",
+          "resumo": "Sua inflação pela cesta de subitens do IBGE",
+          "explicacao": "Versão em teste (β) do IPCA Pessoal, aberta para todos. Você monta a sua cesta escolhendo subitens oficiais do IBGE (SIDRA 7060) e o peso de cada um; a aba calcula a inflação da cesta pelo método Laspeyres, com as variações oficiais de cada subitem, e mostra o resultado em três degraus (cesta, grupo e IPCA geral). O catálogo do IBGE é lido de um arquivo publicado, e a cesta pode ser salva. A aba IPCA Pessoal anterior continua ao lado.",
           "so_admin": false
         }
       ],
@@ -1411,7 +1417,7 @@
                 {
                   "nome": "Como se compara com empresas parecidas",
                   "resumo": "O ativo contra os concorrentes, indicador a indicador",
-                  "explicacao": "Uma régua por indicador comparando o ativo com dois parecidos e com o típico do setor; cada indicador tem nome comum ('Lucro sobre o dinheiro dos sócios', com a sigla ROE entre parênteses) e, embaixo, o que ele mede em palavras simples. A avaliação por dimensões passou para dentro de 'Ver a análise técnica completa'. Num ETF, os indicadores do fundo (índice, maiores posições, concentração, taxa, liquidez e setores) vêm do yfinance; o tracking error não é calculado.",
+                  "explicacao": "Uma régua por indicador comparando o ativo com os pares disponíveis e a mediana do grupo. Nas ações B3 o grupo usa o segmento ou o subsetor dentro do mesmo setor. Os múltiplos correntes usam ITR/DFP da CVM e cotação vigente do armazém. O DY típico exige histórico observado. Cada indicador tem nome comum ('Lucro sobre o dinheiro dos sócios', com a sigla ROE entre parênteses) e, embaixo, o que ele mede em palavras simples. A avaliação por dimensões passou para dentro de 'Ver a análise técnica completa'. Num ETF, os indicadores do fundo (índice, maiores posições, concentração, taxa, liquidez e setores) vêm do yfinance; o tracking error não é calculado.",
                   "so_admin": false
                 },
                 {
@@ -1604,7 +1610,7 @@
     {
       "nome": "Empresas B3",
       "resumo": "Estudar ações brasileiras e montar carteiras",
-      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e é atualizado todo dia. Se ele não responder, um aviso amarelo no topo diz que os dados mostrados são a cópia guardada em 15/11/2026.",
+      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis.",
       "so_admin": false,
       "filhos": [
         {
@@ -1792,7 +1798,7 @@
         {
           "nome": "Criação de Portfólio",
           "resumo": "Monta a carteira sugerida com toda a bolsa",
-          "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez, escolhe as empresas líderes dos segmentos aprovados e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Rodar Criação de Portfólio\". Um seletor escolhe a estratégia: \"Nota + fatores\" abre por padrão; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
+          "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Gerar portfólio B3\". Um seletor escolhe a estratégia: \"Rota de valor\" abre por padrão; \"Nota + fatores\" é a alternativa medida; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
           "so_admin": false,
           "filhos": [
             {
@@ -1840,7 +1846,7 @@
                   ]
                 },
                 {
-                  "nome": "Rodar Criação de Portfólio",
+                  "nome": "Gerar portfólio B3",
                   "resumo": "Botão que calcula a carteira",
                   "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app.",
                   "so_admin": false
@@ -1869,20 +1875,26 @@
             },
             {
               "nome": "Estratégia",
-              "resumo": "Nota + fatores (padrão) ou líder de cada segmento",
-              "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Nota + fatores\", a estratégia padrão. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes, o parecer da IA e o botão de salvar.",
+              "resumo": "Rota de valor (padrão), nota + fatores ou líder de cada segmento",
+              "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Rota de valor\", a estratégia padrão desde 26/11/2026. \"Nota + fatores\" foi a padrão de 20/11 a 26/11/2026. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes, o parecer da IA e o botão de salvar.",
               "so_admin": false,
               "filhos": [
                 {
-                  "nome": "Nota + fatores (padrão)",
-                  "resumo": "Estratégia padrão: tira os 30% piores e divide igual no resto",
-                  "explicacao": "A estratégia que abre por padrão, desde 20/11/2026, porque foi a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão.",
+                  "nome": "Rota de valor (padrão)",
+                  "resumo": "Estratégia padrão: compra em partes iguais as empresas baratas e solventes",
+                  "explicacao": "A estratégia que abre por padrão, desde 26/11/2026, escolhida pelo usuário depois de comparar 21 estratégias. Compra em partes iguais toda empresa com nota de hoje que a rota de valor marca como oportunidade: preço pelo menos 20% abaixo do valor estimado (Graham e Bazin) e dívida e caixa dentro dos limites. É refeita uma vez por ano, em abril. Seis cartões mostram a medição dos anos passados, sempre ao lado de dividir igual entre todas as empresas: o ganho ao ano com a margem de erro, o mesmo depois do imposto, quanto a renda de dividendos cresceu, em quantos anos ela caiu, o capital final e a renda total. Uma tabela abre a renda ano a ano. A tela avisa que o ganho depende muito de 2020 e que, com imposto, a margem de erro encosta no zero. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm as empresas da carteira em cartões (logo, nome e motivo), a pizza por setor e os Patches 1 a 5, como na líder; no Patch 1 a régua é a nota da rota. Depois vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Nota + fatores",
+                  "resumo": "Tira os 30% piores e divide igual no resto",
+                  "explicacao": "Foi a estratégia padrão de 20/11 a 26/11/2026, quando era a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão.",
                   "so_admin": false
                 },
                 {
                   "nome": "Líder de cada segmento",
                   "resumo": "A carteira concentrada, uma empresa por segmento aprovado",
-                  "explicacao": "A outra estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão.",
+                  "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão.",
                   "so_admin": false,
                   "filhos": [
                     {
@@ -1976,13 +1988,13 @@
             {
               "nome": "Distribuição Setorial do Portfólio Sugerido",
               "resumo": "Pizza com o peso de cada setor",
-              "explicacao": "Gráfico de pizza que mostra quanto da carteira sugerida está em cada setor da economia. Aparece também depois da composição para revisão; o dinheiro que ela deixa sem aplicar vira a fatia \"Não alocado\", em vez de os setores serem esticados até 100%.",
+              "explicacao": "Gráfico de pizza que mostra quanto da carteira sugerida está em cada setor da economia. Aparece também na rota de valor (padrão) e depois da composição para revisão; o dinheiro que ela deixa sem aplicar vira a fatia \"Não alocado\", em vez de os setores serem esticados até 100%.",
               "so_admin": false
             },
             {
               "nome": "Patch 1 a Patch 5",
               "resumo": "Cinco painéis extras sobre a seleção",
-              "explicacao": "Cinco quadros que abrem ao clicar: \"Régua de Convicção\", \"Dominância\", \"Diversificação e Concentração\", \"Benchmark do Segmento\" e \"Qualidade das Empresas\". Trazem leituras adicionais sobre a força e o equilíbrio das escolhas.",
+              "explicacao": "Cinco quadros que abrem ao clicar: \"Régua de Convicção\", \"Dominância\", \"Diversificação e Concentração\", \"Benchmark do Segmento\" e \"Qualidade das Empresas\". Trazem leituras adicionais sobre a força e o equilíbrio das escolhas. Aparecem também na rota de valor (padrão): lá a régua de convicção usa a nota da rota, e a Dominância e o Benchmark do Segmento avisam que medem a estratégia de líder, não a rota.",
               "so_admin": false
             },
             {
@@ -2000,7 +2012,7 @@
                 {
                   "nome": "Desempenho safra a safra",
                   "resumo": "Resultado de cada carteira anual passada",
-                  "explicacao": "Cartões, tabela e gráfico com o resultado da carteira de cada ano contra a Selic e contra as ações em partes iguais. Os três usam a carteira escolhida em abril de cada ano, com os dados daquele ano: a líder de cada segmento e a carteira nota + fatores, as duas já descontando o custo de trocar ações, ao lado das ações em partes iguais, da Selic e do Ibovespa. Ele tem duas visões, à escolha. \"Ano a ano\" mostra uma barra por safra e conta em quantas safras cada carteira rendeu mais que as partes iguais. \"Acumulado (R$ 1)\" mostra quanto R$ 1 vale ao fim de cada safra, com um cartão por linha que diz quanto R$ 1 teria virado e a taxa ao ano. É o resultado do período, não a prova: a prova é o teste ano a ano. Os cartões do topo contam as safras medidas, a média da diferença para a Selic e em quantas safras a líder de cada segmento ficou acima dela. A tabela mostra, por safra, a líder antes e depois do custo e do imposto, as réguas, o giro e as maiores posições. O bloco \"O que esperar da safra vigente\" também usa a carteira escolhida em cada abril.",
+                  "explicacao": "Cartões, tabela e gráfico com o resultado da carteira de cada ano contra a Selic e contra as ações em partes iguais. Os três usam a carteira escolhida em abril de cada ano, com os dados daquele ano: a rota de valor, a líder de cada segmento e a carteira nota + fatores, as três já descontando o custo de trocar ações, ao lado das ações em partes iguais, da Selic e do Ibovespa. A rota de valor sai da comparação de estratégias gravada e só entra quando as partes iguais dela batem com as da tabela; se não batem, a tela avisa e a linha fica de fora. Ele tem duas visões, à escolha. \"Ano a ano\" mostra uma barra por safra e conta em quantas safras cada carteira rendeu mais que as partes iguais. \"Acumulado (R$ 1)\" mostra quanto R$ 1 vale ao fim de cada safra, com um cartão por linha que diz quanto R$ 1 teria virado e a taxa ao ano. É o resultado do período, não a prova: a prova é o teste ano a ano. Os cartões do topo contam as safras medidas, a média da diferença para a Selic e em quantas safras a carteira da tela ficou acima dela. Na rota de valor, que abre por padrão, a tabela mostra por safra a rota antes e depois do custo, a diferença para a Selic e para as partes iguais, a líder, a nota + fatores, as réguas e quantas ações a rota comprou. Na líder de cada segmento, mostra a líder antes e depois do custo e do imposto, as réguas, o giro e as maiores posições. O bloco \"O que esperar da safra vigente\" também usa a carteira escolhida em cada abril, mas mede a líder de cada segmento, mesmo na rota de valor, e a tela diz isso.",
                   "so_admin": false,
                   "filhos": [
                     {
@@ -2606,9 +2618,59 @@
         {
           "nome": "Carteira-modelo",
           "resumo": "Monta automaticamente uma carteira de FIIs",
-          "explicacao": "Você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
+          "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão) ou Diversificada por liquidez. Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
           "so_admin": false,
           "filhos": [
+            {
+              "nome": "Método de criação",
+              "resumo": "Seleção integrada ou Diversificada por liquidez",
+              "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez troca a aba por uma regra simples, descrita no item seguinte.",
+              "so_admin": false
+            },
+            {
+              "nome": "Diversificada por liquidez",
+              "resumo": "Os fundos mais negociados, com o mesmo peso",
+              "explicacao": "Regra simples, sem previsão. O app ordena os fundos pela liquidez média de 12 meses, a maior primeiro, e desempata pelo código. Depois dá o mesmo peso aos 20 primeiros (quantidade ajustável). Só entram fundos com a liquidez e o histórico mínimos. O fundo que passaria do teto por fundo, administrador, tipo, segmento, inquilino ou devedor é pulado, e o próximo da fila entra. A tela diz que a regra não prevê juros, não tem portão de mercado, não busca renda alta e não promete bater o IFIX. Medida nas safras de 2020 a 2025, a regra rendeu 2,4 pontos por ano abaixo do IFIX. A lista é revista uma vez por ano.",
+              "so_admin": false,
+              "filhos": [
+                {
+                  "nome": "Critérios e tetos",
+                  "resumo": "Quantidade, liquidez, histórico e limites",
+                  "explicacao": "Quantidade-alvo de fundos (20), liquidez mínima por dia (R$ 1 milhão), histórico mínimo (24 meses) e os tetos em porcentagem da carteira. Os valores iniciais são os mesmos da seleção integrada. O teto por fundo começa em 10%.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Montar carteira por liquidez",
+                  "resumo": "Botão que aplica a regra",
+                  "explicacao": "Nada é calculado antes do clique. Se você mudar um ajuste depois, a carteira mostrada continua a anterior e a tela avisa.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Resultado",
+                  "resumo": "Carteira completa, incompleta ou inviável",
+                  "explicacao": "Faixa verde quando a carteira fecha com todos os fundos. Faixa amarela quando ela só fecha com menos fundos que o alvo, com o motivo. Faixa vermelha quando ela não fecha sem passar de algum teto: nesse caso, nenhum peso é gerado e a tela diz que o teto não foi afrouxado. Abaixo vêm a tabela da carteira, com a posição de cada fundo na fila e a origem da liquidez, e a data da próxima revisão, contada do dia da montagem. A lista fica fixa desde o clique: uma vitrine nova não a troca sozinha. Se a vitrine ainda não traz a liquidez de 12 meses, a fila usa a liquidez diária que o app escolhe fundo a fundo (fita da B3 ou cadastro), e a tela avisa quantos fundos vêm de cada origem.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Controles de concentração",
+                  "resumo": "Quais tetos foram aplicados e quais ficaram sem dados",
+                  "explicacao": "Tabela com cada teto, a situação (ativo, sem dados ou não se aplica), a cobertura entre os fundos elegíveis e a cobertura na carteira escolhida. Teto sem dado suficiente não é aplicado e aparece como sem dados. Se poucos fundos da carteira têm o dado, o teto também vira sem dados, porque a carteira não consegue provar que o cumpre. A gestora aparece sempre como sem dados: o app só tem o administrador do fundo. Seções que abrem ao clicar listam os fundos pulados por teto e os que ficaram fora dos critérios, com o motivo.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Sugestão de aporte",
+                  "resumo": "Como repartir um aporte, só com compras",
+                  "explicacao": "Você digita o valor do aporte. O app lê os seus FIIs na Carteira e reparte o valor entre os fundos da lista que estão abaixo do peso-alvo, sem passar do alvo. Nunca sugere venda: fundos que você tem e que estão fora da lista ficam como estão. Se a sua carteira não puder ser lida, não há sugestão.",
+                  "so_admin": false
+                },
+                {
+                  "nome": "Salvar a carteira por liquidez",
+                  "resumo": "Mesma publicação da seleção integrada",
+                  "explicacao": "Usa o mesmo botão Salvar carteira-modelo. Antes, a tela lista os motivos de cautela: a regra foi medida contra o IFIX nas safras de 2020 a 2025 e rendeu 2,4 pontos por ano abaixo dele, e tetos sem dados não foram aplicados. O botão só libera depois de você marcar que entendeu. Carteira inviável não pode ser salva.",
+                  "so_admin": false
+                }
+              ]
+            },
             {
               "nome": "Preferências da seleção",
               "resumo": "Regras e cenário que definem a carteira",
@@ -3415,9 +3477,9 @@
               "so_admin": false
             },
             {
-              "nome": "Notícias (Alpha Vantage, Marketaux e RSS)",
+              "nome": "Notícias (Marketaux e RSS)",
               "resumo": "Manchetes do mercado coletadas o dia todo",
-              "explicacao": "Serviços de notícias e canais RSS de veículos. A coleta tenta a cada 30 minutos, mas só gasta a cota quando o modo atual (normal, vigilância ou crise) pede. Telas que dependem: os assistentes de IA de todas as telas e Investimentos → Inteligência dos Ativos (informações recentes).",
+              "explicacao": "Um serviço de notícias (Marketaux) e canais RSS de veículos. A Alpha Vantage saiu em dezembro de 2026, quando o serviço de notícias dela passou a ser pago. A coleta tenta a cada 30 minutos, mas só gasta a cota quando o modo atual (normal, vigilância ou crise) pede. Telas que dependem: os assistentes de IA de todas as telas e Investimentos → Inteligência dos Ativos (informações recentes).",
               "so_admin": false
             }
           ]
@@ -3449,7 +3511,7 @@
             {
               "nome": "Cenário econômico",
               "resumo": "Macro das carteiras, CDI e cenários parecidos",
-              "explicacao": "Todo dia: ajuste das carteiras pelo cenário econômico, CDI diário, Selic, IPCA e Focus para os assistentes de IA, e os 'cenários análogos' (o que aconteceu em momentos parecidos). Toda semana: histórico de preços justos e múltiplos. Telas que dependem: Empresas B3, Empresas Americanas, Seleção de FIIs, Portfólio Global e Investimentos → Inteligência dos Ativos.",
+              "explicacao": "Todo dia: ajuste das carteiras pelo cenário econômico, CDI diário, Selic, IPCA e Focus para os assistentes de IA, os preços diários dos títulos do Tesouro Direto e os 'cenários análogos' (o que aconteceu em momentos parecidos). Os preços do Tesouro entraram aqui em 29/11/2026: o site do Tesouro derruba as conexões da nuvem do GitHub, e a rotina do computador baixa a mesma curva quando a nuvem não conseguiu no dia. Toda semana: histórico de preços justos e múltiplos. Telas que dependem: Empresas B3, Empresas Americanas, Seleção de FIIs, Portfólio Global e Investimentos → Inteligência dos Ativos.",
               "so_admin": false
             },
             {
@@ -3511,7 +3573,7 @@
             {
               "nome": "Atualização na nuvem duas vezes ao dia",
               "resumo": "Cotações, dólar, Banco Central e Tesouro",
-              "explicacao": "Uma tarefa no GitHub dispara às 9h e às 18h30 (horário de Brasília); o GitHub costuma atrasar esses horários. Quem chegar primeiro no dia faz a atualização, e o segundo disparo só refaz o que falhou. Busca cotações, dólar, indicadores do Banco Central e preços do Tesouro, e faz a limpeza do histórico de recomendações (hoje só em simulação). É o que aparece em Configurações → Dados de mercado.",
+              "explicacao": "Uma tarefa no GitHub dispara às 9h e às 18h30 (horário de Brasília); o GitHub costuma atrasar esses horários. Quem chegar primeiro no dia faz a atualização, e o segundo disparo só refaz o que falhou. Busca cotações, dólar, indicadores do Banco Central e preços do Tesouro (desde 29/11/2026 o site do Tesouro derruba essas conexões; quando isso acontece, a rotina diária do computador baixa os preços), e faz a limpeza do histórico de recomendações (hoje só em simulação). É o que aparece em Configurações → Dados de mercado.",
               "so_admin": false
             },
             {

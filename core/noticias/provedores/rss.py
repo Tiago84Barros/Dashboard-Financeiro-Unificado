@@ -276,7 +276,12 @@ FEEDS_PADRAO: tuple[dict[str, str], ...] = (
      "rotulo": "CNBC", "idioma": "en", "pais": "US"},
     {"feed": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
      "rotulo": "MarketWatch", "idioma": "en", "pais": "US"},
-    {"feed": "https://finance.yahoo.com/news/rssindex",
+    # O ``/news/rssindex`` parou de trazer notícia em 24/09/2026 e hoje responde
+    # 404 com página HTML, recusada pelo DOCTYPE. O feed de manchetes do S&P
+    # 500 segue vivo. O rótulo fica igual, para a chave ``rss:yahoo_finance``
+    # não mudar.
+    {"feed": "https://feeds.finance.yahoo.com/rss/2.0/headline"
+             "?s=%5EGSPC&region=US&lang=en-US",
      "rotulo": "Yahoo Finance", "idioma": "en", "pais": "US"},
 )
 

@@ -113,6 +113,10 @@ class ResultadoIpcaPessoal:
     pesos_por_grupo: tuple[tuple[str, float, float | None], ...] = ()
     ignorados: tuple[Ignorado, ...] = ()
     avisos: tuple[str, ...] = ()
+    # Último mês com Índice geral na série do IBGE (pode ser anterior a ``fim``
+    # pedido pela tela) e fatia do gasto cujo preço vem dos itens do usuário.
+    ibge_ate: date | None = None
+    cobertura_itens: float = 0.0
 
 
 # ── utilitários de mês ───────────────────────────────────────────────────────
@@ -407,8 +411,12 @@ def calcular_ipca_pessoal(lancamentos: list[Lancamento], serie: SerieIpcaGrupos,
     if sem_grupo:
         pesos_por_grupo.append((SEM_GRUPO_DEFINIDO, peso_sem_grupo, None))
 
+    cobertura_itens = sum(c.peso * c.cobertura for c in categorias
+                          if c.origem == ORIGEM_ITENS)
+
     return ResultadoIpcaPessoal(
         ok=True, inicio=janela[0], fim=fim, acumulado_12m=acumulado,
+        ibge_ate=ultimo, cobertura_itens=cobertura_itens,
         oficial_12m=fator_oficial - 1, mensal=tuple(mensal),
         categorias=tuple(categorias), pesos_por_grupo=tuple(pesos_por_grupo),
         ignorados=tuple(sorted(ignorados, key=lambda i: (i.mes, i.categoria, i.item))),

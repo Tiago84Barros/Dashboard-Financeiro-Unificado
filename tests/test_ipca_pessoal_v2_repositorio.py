@@ -170,3 +170,63 @@ def test_rls_real_exige_duas_sessoes_e_chave_anonima():
     if not all(os.getenv(nome) for nome in variaveis):
         pytest.skip("RLS remoto pendente: homologação com duas identidades e chave anônima não configurada")
     pytest.fail("Configure o executor integrado de RLS antes de habilitar esta marca")
+
+
+def test_listar_funciona_so_com_remoto():
+    """Sem a chave Fernet o cofre local não existe; o remoto basta."""
+    from types import SimpleNamespace
+
+    from core.ipca_pessoal_v2.repositorio import RepositorioSnapshotsIpca
+
+    cesta = SimpleNamespace(created_at=1, sha256="abc")
+
+    class Remoto:
+        def listar(self, user):
+            return (cesta,)
+
+    repo = RepositorioSnapshotsIpca(Remoto(), None)
+    assert repo.listar("00000000-0000-0000-0000-000000000001") == (cesta,)
+
+
+def test_erro_do_banco_cai_para_o_cofre_local():
+    """Violação de chave/integridade no remoto não pode perder a cesta."""
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import IntegrityError
+
+    from core.ipca_pessoal_v2.repositorio import RepositorioSnapshotsIpca
+
+    class Remoto:
+        def salvar(self, user, snapshot):
+            raise IntegrityError("insert", {}, Exception("fk"))
+
+    class Local:
+        def salvar(self, user, snapshot):
+            return True
+
+    cesta = SimpleNamespace(sha256="abc")
+    res = RepositorioSnapshotsIpca(Remoto(), Local()).salvar(
+        "00000000-0000-0000-0000-000000000001", cesta)
+    assert res.destino == "local" and res.criado
+
+
+def test_listar_cai_para_o_local_em_erro_do_banco_e_em_ordem_cronologica():
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import OperationalError
+
+    from core.ipca_pessoal_v2.repositorio import RepositorioSnapshotsIpca
+
+    velha = SimpleNamespace(created_at=1, sha256="zzz")
+    nova = SimpleNamespace(created_at=2, sha256="aaa")
+
+    class Remoto:
+        def listar(self, user):
+            raise OperationalError("select", {}, Exception("fora"))
+
+    class Local:
+        def listar(self, user):
+            return (nova, velha)
+
+    repo = RepositorioSnapshotsIpca(Remoto(), Local())
+    assert repo.listar("00000000-0000-0000-0000-000000000001") == (velha, nova)

@@ -1,7 +1,7 @@
 """Aba "🧺  IPCA Pessoal v2" do Controle Financeiro: seleção hierárquica, formulário de pesos e exibição três degraus.
 
 O núcleo v2 mora em core/ipca_pessoal_v2/; a view apenas orquestra formulário, leitura do catálogo/snapshot e apresentação.
-Feature flag: `st.session_state.get('ipca_pessoal_v2_enabled', False)` (default False).
+Aberta para todos desde 06/12/2026 (sem feature flag); lê o catálogo publicado em data/public.
 """
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ import streamlit as st
 from core.database import get_engine
 from core.ipca_pessoal_v2 import (
     PREREGISTRO_IDENTIDADE,
-    carregar_fixture_real,
 )
 from core.ipca_pessoal_v2.catalogo import CatalogoIpca, desserializar_catalogo
 from core.ipca_pessoal_v2.motor import ResultadoLaspeyres, calcular_laspeyres
@@ -25,9 +24,9 @@ from core.ipca_pessoal_v2.repositorio import (
 from core.ipca_pessoal_v2.snapshot import (
     criar_snapshot,
 )
+from core.user_context import require_user
 from design.componentes import card_metrica
 
-_FEATURE_FLAG = "ipca_pessoal_v2_enabled"
 _COR_PESSOAL = "#FC5C7D"
 _COR_OFICIAL = "#4A9EFF"
 _COR_RESTRITO = "#F59E0B"
@@ -60,19 +59,19 @@ _EXPLICACAO_3_DEGRAUS = """
 def _pct_br(x: float | None, casas: int = 2) -> str:
     if x is None:
         return "—"
-    return f"{x * 100:.{casas}f}".replace(".", ",") + "%"
+    return f"{float(x) * 100:.{casas}f}".replace(".", ",") + "%"
 
 
 def _pp_br(x: float | None) -> str:
     if x is None:
         return "—"
-    return f"{x * 100:+.2f}".replace(".", ",") + " p.p."
+    return f"{float(x) * 100:+.2f}".replace(".", ",") + " p.p."
 
 
 def _carregar_catalogo_publicado() -> CatalogoIpca | None:
     """Lê o catálogo publicado em data/public/ipca_catalogo.json.gz."""
     from pathlib import Path
-    caminho = Path(__file__).resolve().parents[2] / "data" / "public" / "ipca_catalogo.json.gz"
+    caminho = Path(__file__).resolve().parents[1] / "data" / "public" / "ipca_catalogo.json.gz"
     if not caminho.exists():
         return None
     try:
@@ -179,8 +178,8 @@ def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> 
         # Criar snapshot
         from datetime import datetime, timezone
         base = max(catalogo.competencias())
-        valid_from = _somar_meses(base, 1)
         created_at = datetime.now(timezone.utc)
+        valid_from = _inicio_vigencia(base, created_at)
 
         try:
             snapshot = criar_snapshot(
@@ -195,14 +194,16 @@ def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> 
             return
 
         # Salvar no repositório
-        if "user_id" not in st.session_state:
+        try:
+            user_id = require_user()
+        except PermissionError:
             st.error("Usuário não autenticado.")
             return
 
         repo = _obter_repositorio()
         if repo:
             try:
-                resultado = repo.salvar(st.session_state["user_id"], snapshot)
+                resultado = repo.salvar(user_id, snapshot)
                 if resultado.criado:
                     st.success(f"Cesta criada ({resultado.destino}). Hash: {resultado.snapshot_hash[:16]}...")
                 else:
@@ -226,15 +227,21 @@ def _render_resultados(
         st.warning("Nenhum ponto calculado.")
         return
 
-    # Top metrics
+    # Top metrics: pessoal e oficial sobre os MESMOS meses da janela calculada
     ultimo = resultado.pontos[-1]
+    oficial = _acumulado_oficial(catalogo, [p.competencia for p in resultado.pontos])
+    diferenca = (
+        ultimo.acumulado - oficial
+        if ultimo.acumulado is not None and oficial is not None
+        else None
+    )
     col1, col2, col3 = st.columns(3)
     with col1:
-        card_metrica("IPCA Pessoal (12m)", _pct_br(ultimo.acumulado))
+        card_metrica("IPCA Pessoal (acumulado)", _pct_br(ultimo.acumulado))
     with col2:
-        card_metrica("IPCA Oficial (12m)", _pct_br(ultimo.acumulado))  # TODO: oficial real
+        card_metrica("IPCA Oficial (acumulado)", _pct_br(oficial))
     with col3:
-        card_metrica("Diferença", _pp_br(0.0))  # TODO: diferença real
+        card_metrica("Diferença", _pp_br(diferenca))
 
     st.caption(f"Janela: {resultado.base:%m/%Y} a {resultado.valid_to or resultado.pontos[-1].competencia:%m/%Y}.")
 
@@ -247,7 +254,7 @@ def _render_resultados(
     # Pessoal
     fig.add_trace(go.Scatter(
         x=meses,
-        y=[(p.acumulado or 0) * 100 for p in resultado.pontos],
+        y=[float(p.acumulado) * 100 if p.acumulado is not None else None for p in resultado.pontos],
         name="Sua cesta",
         mode="lines+markers",
         line=dict(color=_COR_PESSOAL, width=3),
@@ -291,20 +298,55 @@ def _render_resultados(
         st.json(PREREGISTRO_IDENTIDADE)
 
 
+def _acumulado_oficial(catalogo: CatalogoIpca, competencias: list[date]):
+    """IPCA oficial acumulado nos mesmos meses da cesta; None se faltar algum mês."""
+    from fractions import Fraction
+
+    nivel = Fraction(1)
+    for comp in competencias:
+        geral = next(
+            (it for (c, _cod), it in catalogo.itens.items()
+             if c == comp and it.nivel == "indice_geral"),
+            None,
+        )
+        if geral is None or geral.variacao_pct is None:
+            return None
+        nivel *= 1 + Fraction(geral.variacao_pct) / 100
+    return nivel - 1 if competencias else None
+
+
+def _cesta_salva(user_id) -> object | None:
+    """Última cesta guardada do usuário (a sessão nova não perde a cesta criada antes)."""
+    repo = _obter_repositorio()
+    if repo is None:
+        return None
+    try:
+        cestas = repo.listar(user_id)
+    except Exception:
+        st.warning("Não foi possível consultar suas cestas salvas agora. Tente de novo em instantes.")
+        return None
+    return max(cestas, key=lambda c: (c.created_at, c.sha256)) if cestas else None
+
+
 def _somar_meses(d: date, n: int) -> date:
     total = d.year * 12 + (d.month - 1) + n
     return date(total // 12, total % 12 + 1, 1)
+
+
+def _inicio_vigencia(base: date, criada_em) -> date:
+    """Primeiro mês de vigência da cesta: depois da base e depois do dia da criação.
+
+    O snapshot exige ``created_at < valid_from``; então a cesta criada em dezembro
+    sobre um catálogo de outubro vale a partir de janeiro, não de novembro.
+    """
+    proximo_mes = _somar_meses(criada_em.date().replace(day=1), 1)
+    return max(_somar_meses(base, 1), proximo_mes)
 
 
 def render_ipca_pessoal_v2() -> None:
     """Ponto de entrada da aba IPCA Pessoal v2."""
     st.markdown("#### 🧺 IPCA Pessoal v2")
     st.caption("A inflação da sua cesta declarada de subitens, medida pelo método Laspeyres puro com variações oficiais do IBGE.")
-
-    # Feature flag
-    if not st.session_state.get(_FEATURE_FLAG, False):
-        st.info("Esta funcionalidade está em fase β. Ative em Configurações > Recursos experimentais para acessar.")
-        return
 
     # Badge β + aviso
     st.warning(_AVISO_BETA)
@@ -325,6 +367,13 @@ def render_ipca_pessoal_v2() -> None:
 
     # Verificar se há snapshot no session_state
     snapshot = st.session_state.get("ipca_v2_ultimo_snapshot")
+    if snapshot is None:
+        try:
+            salva = _cesta_salva(require_user())
+        except PermissionError:
+            salva = None
+        if salva is not None:
+            st.session_state["ipca_v2_ultimo_snapshot"] = snapshot = salva
 
     # Abas: Formulário | Resultados
     tab_form, tab_result = st.tabs(["📝 Criar/Atualizar cesta", "📊 Resultados"])
@@ -337,30 +386,34 @@ def render_ipca_pessoal_v2() -> None:
             st.info("Nenhuma cesta criada ainda. Use a aba 'Criar/Atualizar cesta'.")
         else:
             # Validar snapshot vs catálogo
-            if snapshot.catalogo_sha256 != catalogo.sha256:
+            catalogo_calculo = catalogo
+            if snapshot.catalogo_sha256 != catalogo.sha256 and (
+                catalogo.sha256_ate(snapshot.base) == snapshot.catalogo_sha256
+            ):
+                # O IBGE publicou meses novos: o passado até a base é idêntico ao da cesta.
+                catalogo_calculo = catalogo.com_sha(snapshot.catalogo_sha256)
+            if snapshot.catalogo_sha256 != catalogo_calculo.sha256:
                 st.error("Snapshot refere catálogo diferente. Crie uma nova cesta.")
             else:
-                # Carregar fixture real para série de variações
-                from pathlib import Path
-                fixture_path = Path(__file__).resolve().parents[2] / "data/fixtures/sidra_7060_folhas_real.json.gz"
-                serie_variacoes = {}
-
-                if fixture_path.exists():
-                    try:
-                        fixture = carregar_fixture_real(fixture_path)
-                        serie_variacoes = dict(fixture.variacoes)
-                    except Exception:
-                        st.warning("Falha ao carregar fixture real. Usando dados do catálogo publicado.")
-                        # Fallback: usar variações do catálogo
-                        for (comp, codigo), item in catalogo.itens.items():
-                            if item.variacao_pct is not None:
-                                serie_variacoes[(comp, codigo)] = item.variacao_pct
+                # Variações oficiais do IBGE publicadas no próprio catálogo.
+                serie_variacoes = {
+                    chave: item.variacao_pct
+                    for chave, item in catalogo.itens.items()
+                    if item.variacao_pct is not None
+                }
 
                 # Calcular até a última competência do catálogo
                 fim = max(competencias)
+                if fim < snapshot.valid_from:
+                    st.info(
+                        f"Cesta criada. Ela vale a partir de {snapshot.valid_from:%m/%Y}; "
+                        f"o último mês publicado pelo IBGE é {fim:%m/%Y}. "
+                        "O resultado aparece quando o IBGE publicar esse mês."
+                    )
+                    return
                 try:
                     resultado = calcular_laspeyres(
-                        catalogo=catalogo,
+                        catalogo=catalogo_calculo,
                         snapshot=snapshot,
                         serie_variacoes=serie_variacoes,
                         fim=fim,

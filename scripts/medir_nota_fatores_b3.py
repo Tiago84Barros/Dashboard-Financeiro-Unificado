@@ -33,7 +33,6 @@ import argparse
 import hashlib
 import json
 import os
-import pickle
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -57,8 +56,17 @@ def _tirar_piores_pela_nota(universo, scores, corte):
     return [t for t in universo if t not in set(saem)]
 
 
+#: Chaves que a cadeia (``simular`` ou `oos.simular_custos`) pode devolver a
+#: mais. ``caixa`` marca o ano em que a carteira ficou na Selic: a renda da
+#: §29/§30 usa `ce.linha_de_caixa` nele, e não os pesos vazios.
+_EXTRAS_DA_CADEIA = ("giro_venda", "peso_maior", "peso_menor", "fracoes",
+                     "n_continuam", "n_novos", "n_caidas", "sem_caidas",
+                     "fracao_nas_caidas", "caixa")
+
+
 def medir_escolha(por_safra, escolha, *, precos, selic_macro, taxa, selic_mensal,
-                  cost_cfg, comeca_em, memo: dict | None = None) -> dict:
+                  cost_cfg, comeca_em, memo: dict | None = None,
+                  simular=None) -> dict:
     """Carteira de pesos iguais em ``escolha(safra)``, medida contra pesos iguais.
 
     Ponto único da régua das carteiras "de regra" da B3 (nota + fatores, o
@@ -74,6 +82,11 @@ def medir_escolha(por_safra, escolha, *, precos, selic_macro, taxa, selic_mensal
     universo). Serve a quem mede milhares de escolhas no mesmo recorte, como
     `scripts/medir_carteiras_aleatorias_b3.py`; o resultado é o mesmo de sem
     ``memo`` (o script confere com ``--conferir``).
+
+    ``simular`` (opcional): troca a cadeia de `oos.simular_custos` (volta aos
+    pesos-alvo todo abril) por outra de mesma assinatura ``(itens, cfg)``, como
+    `core.b3_estrategias_fundamentalistas.simular_aportes` da §26. As chaves a
+    mais que ela devolver (``_EXTRAS_DA_CADEIA``) seguem para a tabela.
     """
     import core.b3_oos_carteira as oos
     from core.b3_safras import SafraCarteira, retorno_da_safra
@@ -112,8 +125,8 @@ def medir_escolha(por_safra, escolha, *, precos, selic_macro, taxa, selic_mensal
                        "inviavel_no_cap": False, "mensuravel": bool(base["mensuravel"]),
                        "selic": base["retorno_selic"], "ew": base["retorno_equal_weight"],
                        "n_universo": len(universo), "n_carteira": len(pesos)})
-    cadeia = oos.simular_custos(oos.itens_da_cadeia(linhas, comeca_em=comeca_em),
-                                cost_cfg)
+    cadeia = (simular or oos.simular_custos)(
+        oos.itens_da_cadeia(linhas, comeca_em=comeca_em), cost_cfg)
     tabela = []
     for r, c in zip(linhas, cadeia):
         if c.get("medida") and r["ew"] is not None:
@@ -127,10 +140,14 @@ def medir_escolha(por_safra, escolha, *, precos, selic_macro, taxa, selic_mensal
                 "excesso_ew_bruto": c["bruto"] - r["ew"],
                 "excesso_ew_com_ir": c["liquido_com_ir"] - r["ew"],
                 "giro": c["giro"], "custo_pct": c["custo_pct"],
+                **{k: c[k] for k in _EXTRAS_DA_CADEIA if k in c},
             })
     resumo = oos.resumir(tabela, "excesso_ew")
     giros = [t["giro"] for t in tabela[1:]]
+    vendas = [t["giro_venda"] for t in tabela[1:] if "giro_venda" in t]
+    extras = {"giro_venda_medio_anual": sum(vendas) / len(vendas)} if vendas else {}
     return {
+        **extras,
         "vs_equal_weight": resumo,
         "bruto_vs_equal_weight": oos.resumir(tabela, "excesso_ew_bruto"),
         "com_ir_vs_equal_weight": oos.resumir(tabela, "excesso_ew_com_ir"),
@@ -222,12 +239,11 @@ def rodada_da_aba(M, view, nome: str, valores: dict, cache_dir: Path | None, *,
     """
     cache = caminho_do_cache(cache_dir, chave_cache or nome,
                              sem_decaimento=sem_decaimento)
-    rodada = None
-    if cache is not None and cache.exists():
-        with cache.open("rb") as fh:
-            rodada = pickle.load(fh)
-        if len(rodada) != 4:
-            rodada = None
+    from core.database import get_engine
+    selo = M.selo_da_rodada(get_engine())
+    rodada = M.ler_rodada_em_cache(cache, selo)
+    if rodada is not None and len(rodada) != 4:
+        rodada = None
     if rodada is None:
         rotulo = " sem desconto de liderança" if sem_decaimento else ""
         print(f"== perfil {nome}{rotulo}: aba ==", flush=True)
@@ -238,10 +254,7 @@ def rodada_da_aba(M, view, nome: str, valores: dict, cache_dir: Path | None, *,
             rodada = M._rodar_perfil(nome, valores)
         finally:
             view._apply_decay_penalty = original
-        if cache is not None:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            with cache.open("wb") as fh:
-                pickle.dump(rodada, fh)
+        M.gravar_rodada_em_cache(cache, rodada, selo)
     return rodada
 
 
@@ -260,6 +273,7 @@ def main() -> int:
     from core.b3_methodology import SCORE_VERSION
     from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
     from core.b3_vigencia import janela_de_vigencia
+    from scripts.medir_estrategias_fundamentalistas_b3 import fonte_dos_precos_da_aba
     from scripts.medir_vantagem_oos import _fonte_efetiva_b3
 
     # Régua oficial da carteira concentrada: controle e início da cadeia.
@@ -335,7 +349,7 @@ def main() -> int:
             "benchmarks": "brutos (pesos iguais não paga custo): viés contra a carteira",
         },
         "fonte": {
-            "precos": "os da aba (mensal ajustado do armazém local)",
+            **fonte_dos_precos_da_aba(precos),
             "fundamentos": f"aba de Criação de Portfólio B3 sobre {_fonte_efetiva_b3()}",
         },
         "fora_da_regra": [

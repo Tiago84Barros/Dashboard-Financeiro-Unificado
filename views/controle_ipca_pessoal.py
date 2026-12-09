@@ -35,7 +35,10 @@ dessa família. Aqui a conta é a mesma, mas com **o seu** orçamento.
    - **seus itens** — quando a categoria tem gastos que se repetem (mesma
      descrição em 3 meses ou mais, sem parcelamento) e eles somam pelo menos
      30% do gasto dela, a variação vem desses valores. Num mês sem par
-     comparável, vale a do grupo do IPCA.
+     comparável, vale a do grupo do IPCA. **Limite:** o app compara o valor
+     gasto no item, não o preço de uma unidade. Contas fixas (aluguel,
+     condomínio, mensalidade) refletem preço; contas que variam com o consumo
+     (luz, mercado, combustível) também refletem a quantidade comprada.
    - **estimativa oficial** — a variação do grupo equivalente do IPCA.
    - **sem grupo definido** — a categoria não tem grupo equivalente e usa o
      Índice geral do IPCA.
@@ -132,7 +135,10 @@ def render_ipca_pessoal(ano: int, mes: int) -> None:
         card_metrica("IPCA oficial (12 meses)", pct_br(res.oficial_12m))
     with k3:
         card_metrica("Diferença", pp_br(diferenca), positivo=diferenca <= 0)
-    st.caption(f"Janela: {res.inicio:%m/%Y} a {res.fim:%m/%Y}.")
+    ate = f" IPCA do IBGE publicado até {res.ibge_ate:%m/%Y}." if res.ibge_ate else ""
+    st.caption(f"Janela: {res.inicio:%m/%Y} a {res.fim:%m/%Y}.{ate} "
+               f"Gasto com preço medido pelos seus itens: "
+               f"{pct_br(res.cobertura_itens, 0)}.")
     for aviso in res.avisos:
         st.info(aviso)
 

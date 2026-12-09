@@ -81,8 +81,33 @@ class CompositeProvider:
         return self._m.get_splits(*a, **k)
 
     @property
+    def market_source_name(self) -> str | None:
+        """Quem entrega preço, provento e split (o ``source_name`` do lado de mercado)."""
+        return getattr(self._m, "source_name", None)
+
+    @property
     def calls_made(self) -> int:
         return getattr(self._f, "calls_made", 0) + getattr(self._m, "calls_made", 0)
+
+
+FONTE_DESCONHECIDA = "desconhecida"
+
+
+def fonte_de_mercado(provider) -> str:
+    """Rótulo gravado em ``source`` de prices_daily, dividends e splits.
+
+    Sai do provedor que de fato baixou o dado, nunca de um valor fixo no
+    repositório (era "fmp" para tudo, mas o preço vinha do Yahoo). Provedor sem
+    nome declarado grava ``desconhecida``: melhor admitir do que atribuir a uma
+    fonte que talvez não seja a verdadeira.
+    """
+    # Conjunto (EDGAR + mercado): só o lado de mercado conta. Se ele não tem
+    # nome, o rótulo do conjunto ("edgar+yfinance") não vale para o preço.
+    if hasattr(provider, "market_source_name"):
+        nome = provider.market_source_name
+    else:
+        nome = getattr(provider, "source_name", None)
+    return str(nome).strip() if nome and str(nome).strip() else FONTE_DESCONHECIDA
 
 logger = logging.getLogger("us_ingest")
 
@@ -212,9 +237,12 @@ def ingest_symbol(provider: FmpProvider, engine, symbol: str, *,
         n += repo.upsert_statements(conn, "cash_flow_statements", company_id, sym, cfw_rows)
         if with_prices:
             try:
-                n += repo.upsert_prices_daily(conn, sym, provider.get_prices_daily(sym))
-                n += repo.upsert_dividends(conn, sym, provider.get_dividends(sym))
-                n += repo.upsert_splits(conn, sym, provider.get_splits(sym))
+                fonte = fonte_de_mercado(provider)
+                n += repo.upsert_prices_daily(conn, sym, provider.get_prices_daily(sym),
+                                              source=fonte)
+                n += repo.upsert_dividends(conn, sym, provider.get_dividends(sym),
+                                           source=fonte)
+                n += repo.upsert_splits(conn, sym, provider.get_splits(sym), source=fonte)
             except ProviderError as exc:
                 repo.log_error(conn, run_id, symbol=sym, domain="prices",
                                error_type="provider", message=str(exc))
@@ -450,12 +478,13 @@ def ingest_prices_only(provider, engine, symbols: Iterable[str], *,
                                     "refazendo histórico", sym, mudou)
                         start, completos = None, completos + 1
                         precos = provider.get_prices_daily(sym, None, None)
-                n = repo.upsert_prices_daily(conn, sym, precos)
+                fonte = fonte_de_mercado(provider)
+                n = repo.upsert_prices_daily(conn, sym, precos, source=fonte)
                 if n:
                     n += repo.upsert_dividends(
-                        conn, sym, provider.get_dividends(sym, start, None))
+                        conn, sym, provider.get_dividends(sym, start, None), source=fonte)
                     n += repo.upsert_splits(
-                        conn, sym, provider.get_splits(sym, start, None))
+                        conn, sym, provider.get_splits(sym, start, None), source=fonte)
             rows += n
             ok += 1 if n else 0
             err += 0 if n else 1

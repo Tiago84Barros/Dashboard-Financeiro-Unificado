@@ -259,6 +259,46 @@ BASE_DA_EPOCA = "epoca"
 BASE_DE_HOJE = "hoje"
 
 
+# Folga entre as ações do último exercício e as de hoje para reconhecer k: a
+# empresa recompra ou emite ao longo dos anos (ALUP11 2025: 2,97 para k = 3).
+TOL_K_DO_LPA_ANUAL = 0.10
+
+
+def k_do_lpa_anual(*, unit: bool, por_titulo, acoes_atuais, pares):
+    """k que converte o LPA anual (por AÇÃO, da CVM) em LPA do título.
+
+    O ``Acoes_por_Titulo`` do spot sai da brapi, e a brapi muda a base do
+    ``sharesOutstanding`` da unit sem avisar. Desde 15/11/2026 ela o dá em
+    units: a razão ações × LPA ÷ lucro fecha em 1 e o spot grava k = 1 em
+    TAEE11, ALUP11, BRBI11, IGTI11, SANB11 e BPAC11 (antes 3, 3, 3, 3, 2 e 3).
+    Para o valor de mercado isso está certo (ações em units ÷ 1). Para o ano,
+    não: o LPA da demonstração continua por ação, e com k = 1 o P/L da unit
+    sai k vezes maior (TAEE11 2020: 15,2 em vez de 5,1).
+
+    Só a unit com k = 1 é ambígua; ação (k = 1 por suposição), unit sem k e
+    unit com k > 1 voltam como vieram. Para a ambígua, k sai do último
+    exercício com lucro e LPA: ações do ano (lucro ÷ LPA) ÷ títulos de hoje.
+    Inteiro dentro de ``TOL_K_DO_LPA_ANUAL`` e até ``MAX_ACOES_POR_TITULO``:
+    é o k; fora disso, None (o ano fica sem valuation, nunca com P/L k vezes
+    maior). Sem nenhum exercício utilizável, volta como veio: não há ano a
+    converter. ``pares``: (ano, lucro, LPA), em qualquer ordem."""
+    if not unit or _f(por_titulo) != 1.0:
+        return por_titulo
+    atuais = _positivo(acoes_atuais)
+    for _, lucro, lpa in sorted((p for p in pares or ()), key=lambda p: -p[0]):
+        lucro, lpa = _f(lucro), _f(lpa)
+        if not lucro or not lpa or lucro / lpa <= 0:
+            continue
+        if atuais is None:
+            return por_titulo
+        razao = lucro / lpa / atuais
+        k = round(razao)
+        if 1 <= k <= MAX_ACOES_POR_TITULO and abs(razao - k) <= TOL_K_DO_LPA_ANUAL * k:
+            return int(k)
+        return None
+    return por_titulo
+
+
 def acoes_e_lpa_do_ano(*, lucro, lpa, por_titulo, acoes_atuais, fator_base=None
                        ) -> tuple[float, float, str] | None:
     """(títulos do ano, LPA por título, base), os dois na base DA ÉPOCA, ou None.

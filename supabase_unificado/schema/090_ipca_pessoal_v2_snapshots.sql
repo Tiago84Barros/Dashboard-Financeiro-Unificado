@@ -8,7 +8,7 @@
 
 CREATE TABLE IF NOT EXISTS public.ipca_pessoal_v2_snapshots (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+    user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
     snapshot_hash char(64) NOT NULL UNIQUE,
     snapshot_jsonb jsonb NOT NULL,
     catalogo_hash char(64) NOT NULL,

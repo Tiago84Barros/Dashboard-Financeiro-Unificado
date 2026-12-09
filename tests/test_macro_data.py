@@ -247,6 +247,74 @@ def test_sdmx_health_check_accepts_structure_document_not_csv():
     assert calls[0][1]["Accept"] == "application/vnd.sdmx.structure+xml"
 
 
+def _servidor_que_recusa_format_na_estrutura(chamadas):
+    """Imita a OCDE desde set/2026: ``format`` na rota de estrutura dá 406; na
+    rota de dados continua valendo."""
+
+    def request(url, **kwargs):
+        params = kwargs.get("params") or {}
+        chamadas.append((url, dict(params)))
+        estrutura = "/dataflow/all/all/latest" in url
+        response = FakeResponse({}, status=406 if estrutura and "format" in params else 200)
+        response.text = (
+            "<Structure/>" if estrutura else "REF_AREA,TIME_PERIOD,OBS_VALUE\nUSA,2025-01,4.0\n"
+        )
+        return response
+
+    return request
+
+
+@pytest.mark.parametrize(
+    "fonte, url, formato",
+    [
+        ("oecd", "https://sdmx.oecd.org/public/rest/v1", "csvfile"),
+        ("ecb", "https://data-api.ecb.europa.eu/service", "csvdata"),
+        ("imf", "https://portal.api.imf.org/gateway/api/v1", "csvfile"),
+    ],
+)
+def test_sdmx_health_check_nao_manda_format_de_dados_na_rota_de_estrutura(fonte, url, formato):
+    """O teste de saúde perguntava a estrutura com ``format=csvfile``: a OCDE
+    respondia 406 e a fonte era pulada, embora a rota de dados funcionasse."""
+    chamadas = []
+    provider = SdmxProvider(
+        fonte,
+        url,
+        HttpClient(request=_servidor_que_recusa_format_na_estrutura(chamadas), sleep=lambda _: None),
+        data_format=formato,
+    )
+
+    saude = provider.health_check()
+    assert saude.available is True, saude.detail
+    url_saude, params_saude = chamadas[0]
+    assert url_saude.endswith("/dataflow/all/all/latest")
+    assert "format" not in params_saude
+    assert params_saude.get("detail") == "allstubs"
+
+    # a rota de dados segue pedindo o formato configurado
+    provider.fetch_observations(ObservationQuery("FLOW|KEY"))
+    assert chamadas[-1][1]["format"] == formato
+
+
+def test_sdmx_health_check_406_na_estrutura_marca_fonte_indisponivel():
+    import requests
+
+    class Recusa(FakeResponse):
+        def raise_for_status(self):
+            raise requests.HTTPError("406 Not Acceptable")
+
+    def request(*_args, **_kwargs):
+        response = Recusa({}, status=406)
+        response.text = ""
+        return response
+
+    provider = SdmxProvider(
+        "oecd",
+        "https://sdmx.oecd.org/public/rest/v1",
+        HttpClient(request=request, sleep=lambda _: None),
+    )
+    assert provider.health_check().available is False
+
+
 def test_sdmx_health_check_rejects_html_login_page():
     def request(*_args, **_kwargs):
         response = FakeResponse({})

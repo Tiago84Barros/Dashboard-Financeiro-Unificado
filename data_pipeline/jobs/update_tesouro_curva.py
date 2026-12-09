@@ -303,6 +303,88 @@ def gravar(
     return gravados, podados
 
 
+# ---------------------------------------------------------------------------
+# Download com novas tentativas
+# ---------------------------------------------------------------------------
+# Entre 22/11 e 29/11/2026 o servidor do Tesouro Transparente derrubou a
+# conexão (``ConnectionResetError(104)`` no aperto de mão TLS) em cinco runs do
+# Pipeline de Dados. Os runs em volta passaram: a falha é intermitente. Uma
+# única tentativa transformava cada queda num dia sem curva.
+#
+# O laço envolve o GET **e** a leitura do corpo (``.content``). O ``Retry`` do
+# urllib3, usado em outros coletores, para no cabeçalho da resposta: uma queda
+# no meio do CSV escaparia dele.
+#
+# Só erro transitório ganha nova tentativa: conexão recusada ou derrubada,
+# tempo esgotado, corpo cortado e HTTP 429/5xx. Um 404 (URL do dataset mudou)
+# falha na hora; repetir só atrasaria o diagnóstico.
+
+DOWNLOAD_TENTATIVAS = max(1, int(os.getenv("TESOURO_CURVA_TENTATIVAS", "4")))
+DOWNLOAD_ESPERA_BASE_S = float(os.getenv("TESOURO_CURVA_ESPERA_BASE_S", "15"))
+# (conexão, leitura): conectar não leva 3 minutos; ler o CSV inteiro pode levar.
+DOWNLOAD_TIMEOUT = (30, 180)
+USER_AGENT = "DashboardFinanceiro/1.0 (+tesouro-curva)"
+_HTTP_TRANSITORIO = frozenset({429, 500, 502, 503, 504})
+
+
+def _erro_transitorio(exc: Exception, requests_mod) -> bool:
+    """True quando vale tentar de novo; False para erro que não muda sozinho."""
+    excecoes = requests_mod.exceptions
+    if isinstance(exc, excecoes.HTTPError):
+        resposta = getattr(exc, "response", None)
+        return getattr(resposta, "status_code", None) in _HTTP_TRANSITORIO
+    return isinstance(
+        exc,
+        (excecoes.ConnectionError, excecoes.Timeout, excecoes.ChunkedEncodingError),
+    )
+
+
+def baixar_csv(
+    url: str = CSV_URL,
+    *,
+    requests_mod=None,
+    tentativas: int = DOWNLOAD_TENTATIVAS,
+    espera_base_s: float = DOWNLOAD_ESPERA_BASE_S,
+    dormir=None,
+) -> bytes:
+    """Baixa o CSV da curva com espera crescente entre tentativas.
+
+    Espera antes da tentativa ``n`` (n >= 2): ``espera_base_s * 2 ** (n - 2)``,
+    ou seja 15 s, 30 s e 60 s no padrão. Esgotadas as tentativas, ou diante de
+    erro não transitório, levanta a última exceção, e ``run()`` registra a
+    falha como antes.
+
+    ``requests_mod`` e ``dormir`` existem para o teste injetar dublês sem rede
+    nem espera real.
+    """
+    if requests_mod is None:
+        import requests as requests_mod
+    if dormir is None:
+        import time
+
+        dormir = time.sleep
+
+    tentativas = max(1, int(tentativas))
+    for tentativa in range(1, tentativas + 1):
+        try:
+            resposta = requests_mod.get(
+                url, timeout=DOWNLOAD_TIMEOUT, headers={"User-Agent": USER_AGENT},
+            )
+            resposta.raise_for_status()
+            return resposta.content
+        except Exception as exc:
+            if tentativa >= tentativas or not _erro_transitorio(exc, requests_mod):
+                raise
+            espera = espera_base_s * (2 ** (tentativa - 1))
+            logger.warning(
+                "update_tesouro_curva: tentativa %d/%d falhou (%s: %s); "
+                "nova tentativa em %.0f s",
+                tentativa, tentativas, type(exc).__name__, str(exc)[:160], espera,
+            )
+            dormir(espera)
+    raise AssertionError("inalcançável: o laço retorna ou levanta")  # pragma: no cover
+
+
 def run() -> dict:
     """Baixa a curva oficial e faz UPSERT em tesouro_market_rates."""
     result = {
@@ -338,10 +420,9 @@ def run() -> dict:
         ensure_schema(engine)
         longas = chaves_detidas(engine)
 
-        resposta = requests.get(CSV_URL, timeout=180)
-        resposta.raise_for_status()
+        conteudo = baixar_csv(CSV_URL, requests_mod=requests)
         registros = parse_csv(
-            resposta.content,
+            conteudo,
             desde=corte,
             desde_outros=corte_outros,
             chaves_longas=longas,

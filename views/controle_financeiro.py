@@ -65,6 +65,18 @@ from core.controle import (
     is_investment_category,
     salvar_orcamentos,
 )
+from core.controle_financeiro_painel import (
+    LIMITE_ULTIMOS,
+    descricao_saldo,
+    indice_periodo_com_dados,
+    lancamentos_manuais,
+    opcoes_mes,
+    pct_da_renda,
+    rotulo_tipo,
+    tom_comprometido,
+    tom_lancamento,
+    ultimos_seis,
+)
 from core.controle_indicadores import indicadores_caixa
 from core.investimentos import get_cashflow_mensal, get_evolucao_patrimonial
 from core.previstos import MAX_REPETICOES, criar_previstos, listar_previstos
@@ -78,6 +90,7 @@ from design.componentes import (
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 from design.tema_canvas import no_claro
 from views.controle_ipca_pessoal import render_ipca_pessoal
+from views.controle_ipca_pessoal_v2 import render_ipca_pessoal_v2
 from views.controle_previstos import render_previstos
 
 # Chat "Analista Financeiro Pessoal" (aba Análises) — importado localmente na
@@ -128,19 +141,18 @@ def _cor_saldo_caixa(status: str) -> str:
     return _COR_RECEITA
 
 
-def _tipo_tx_label(tx: dict) -> str:
-    return tx.get("tipo_label") or ("entrada" if tx.get("eh_receita") else "saída")
+_tipo_tx_label = rotulo_tipo
+
+_COR_POR_TOM_TX = {
+    "positivo": _COR_RECEITA,
+    "info": _COR_INVEST,
+    "neutro": _COR_NEUTRO,
+    "negativo": _COR_DESPESA,
+}
 
 
 def _cor_tx(tx: dict) -> str:
-    tipo = tx.get("tipo_fluxo")
-    if tipo == "income":
-        return _COR_RECEITA
-    if tipo == "investment":
-        return _COR_INVEST
-    if tipo == "transfer":
-        return _COR_NEUTRO
-    return _COR_DESPESA
+    return _COR_POR_TOM_TX[tom_lancamento(tx)]
 
 
 def _norm_ascii(value: object) -> str:
@@ -217,7 +229,7 @@ def _fig_cat_horizontal(cats: list) -> go.Figure:
 
 
 def _fig_historico(historico: list, fluxo_inv: dict | None = None) -> go.Figure:
-    h6 = historico[-6:] if len(historico) >= 6 else historico
+    h6 = ultimos_seis(historico)
     meses         = [h["label"]    for h in h6]
     receitas      = [h["receitas"] for h in h6]
     despesas      = [h["despesas"] for h in h6]
@@ -688,18 +700,14 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
     saldo = indicadores["saldo"]
     comprometido = indicadores["comprometido_pct"]
     cor_saldo = _cor_saldo_caixa(indicadores["status"])
-    cor_comp     = (
-        _COR_NEUTRO if comprometido is None else
-        _COR_RECEITA if comprometido < 60 else
-        "#F6C90E"    if comprometido < 80 else
-        _COR_DESPESA
-    )
+    cor_comp = {
+        "info": _COR_NEUTRO,
+        "positivo": _COR_RECEITA,
+        "alerta": "#F6C90E",
+        "negativo": _COR_DESPESA,
+    }[tom_comprometido(comprometido)]
 
-    desc_saldo = "Receitas − despesas; aportes não são despesas."
-    if indicadores["status"] == "aportes_excedem_sobra":
-        desc_saldo += " Despesas + aportes superam a renda, sem déficit de consumo."
-    if investido_mes > 0:
-        desc_saldo += f" Investido no mês: {fmt_moeda(investido_mes)}"
+    desc_saldo = descricao_saldo(indicadores["status"], investido_mes)
 
     # 4 KPI cards
     c1, c2, c3, c4 = st.columns(4, gap="small")
@@ -743,7 +751,7 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
                             width="stretch",
                             config={"displayModeBar": False})
             # Tabela com % da renda
-            if receitas > 0:
+            if pct_da_renda(1, receitas) is not None:
                 st.markdown(
                     '<div style="display:grid;grid-template-columns:1fr 110px 90px;'
                     'gap:4px;padding:5px 10px;background:var(--app-bg);border-radius:4px 4px 0 0;'
@@ -756,7 +764,7 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
                     unsafe_allow_html=True,
                 )
                 for cat in cats:
-                    pct_r = round(cat["gasto"] / receitas * 100, 1)
+                    pct_r = pct_da_renda(cat["gasto"], receitas)
                     st.markdown(
                         f'<div style="display:grid;grid-template-columns:1fr 110px 90px;'
                         f'gap:4px;padding:5px 10px;background:var(--app-surface);'
@@ -781,7 +789,7 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
             st.caption("Histórico não disponível.")
 
         # ── Tabela resumo 6 meses ─────────────────────────────────────────────
-        ultimos6 = historico[-6:] if len(historico) >= 6 else historico
+        ultimos6 = ultimos_seis(historico)
         if ultimos6:
             import pandas as pd
             rows_t = []
@@ -815,7 +823,7 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
     # Apenas lançamentos inseridos manualmente (source='manual'). Faturas do
     # cartão (source='csv') e extrato bancário (source='import') não entram aqui —
     # vivem nas suas próprias abas e não são fluxo de caixa manual do mês.
-    txs = [t for t in d["transacoes"] if (t.get("source") or "manual") == "manual"]
+    txs = lancamentos_manuais(d["transacoes"])
     if not txs:
         st.caption("Nenhum lançamento manual cadastrado ainda.")
         return
@@ -838,7 +846,7 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
             '</div>',
             unsafe_allow_html=True,
         )
-        for tx in txs[:30]:
+        for tx in txs[:LIMITE_ULTIMOS]:
             cor = _cor_tx(tx)
             tipo_label = _tipo_tx_label(tx)
             st.markdown(
@@ -861,8 +869,8 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
                 f'</div>',
                 unsafe_allow_html=True,
             )
-        if len(txs) > 30:
-            st.caption(f"Exibindo 30 de {len(txs)} lançamentos.")
+        if len(txs) > LIMITE_ULTIMOS:
+            st.caption(f"Exibindo {LIMITE_ULTIMOS} de {len(txs)} lançamentos.")
 
     else:
         st.info("Edite os campos desejados e clique **Salvar alterações** para gravar no banco.")
@@ -876,7 +884,7 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
         # Prepara DataFrame para edição
         import pandas as pd
         rows_edit = []
-        for tx in txs[:30]:
+        for tx in txs[:LIMITE_ULTIMOS]:
             rows_edit.append({
                 "ID":        tx["id"],
                 "Tipo":      _tipo_tx_label(tx),
@@ -3776,36 +3784,10 @@ def _render_chat_cartao(df: pd.DataFrame, df_all: pd.DataFrame, filters: dict) -
 # ══════════════════════════════════════════════════════════════════════════════
 
 def _opcoes_mes(n: int = 12) -> list:
-    hoje = _date.today()
-    result = []
-    for i in range(n):
-        m = hoje.month - i
-        y = hoje.year
-        while m <= 0:
-            m += 12
-            y -= 1
-        result.append({"label": f"{_MESES_PT[m]}/{y}", "ano": y, "mes": m})
-    return result
+    return opcoes_mes(n, _date.today())
 
 
-def _indice_periodo_com_dados(opcoes: list[dict], historico: list[dict]) -> int:
-    """Retorna o índice do mês mais recente realmente presente no histórico."""
-    indices = {
-        (int(opcao["ano"]), int(opcao["mes"])): indice
-        for indice, opcao in enumerate(opcoes)
-    }
-    periodos_disponiveis: list[tuple[int, int]] = []
-    for item in historico:
-        try:
-            periodo = (int(item["ano"]), int(item["mes"]))
-        except (KeyError, TypeError, ValueError):
-            continue
-        if periodo in indices:
-            periodos_disponiveis.append(periodo)
-
-    if not periodos_disponiveis:
-        return 0
-    return indices[max(periodos_disponiveis)]
+_indice_periodo_com_dados = indice_periodo_com_dados
 
 
 def render() -> None:
@@ -3902,7 +3884,7 @@ def render() -> None:
     # os limites, editados em Configurações → Geral desde 31/10/2026.
     _SECOES = ["📊  Dashboard", "📈  Análises", "🧾  Tabelas",
                "📅  A pagar e receber", "💳  Cartão de Crédito",
-               "🧮  IPCA Pessoal"]
+               "🧮  IPCA Pessoal", "🧺  IPCA Pessoal v2"]
     secao = abas_secao(_SECOES, key="cf_secao_ativa", default=_SECOES[0])
 
     if secao == _SECOES[1]:
@@ -3917,5 +3899,7 @@ def render() -> None:
         _tab_cartao(d, sel["ano"], sel["mes"])
     elif secao == _SECOES[5]:
         render_ipca_pessoal(sel["ano"], sel["mes"])
+    elif secao == _SECOES[6]:
+        render_ipca_pessoal_v2()
     else:
         _tab_dashboard(d, historico, fluxo_inv, investido_mes)

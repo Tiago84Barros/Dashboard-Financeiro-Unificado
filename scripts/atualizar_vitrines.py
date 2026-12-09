@@ -238,6 +238,8 @@ def gravar_estado(estado: dict) -> None:
 # `updated_at`, `ingested_at`, `derived_at`, `recorded_at`), então está mapeado
 # alvo a alvo em vez de adivinhado.
 CARIMBO = {
+    "b3_acoes_diario": ("armazem", "SELECT max(completed_at) FROM market.b3_archive_loads WHERE status='completed'"),
+    "b3_ttm": ("armazem", "SELECT max(updated_at) FROM market.calculated_metrics WHERE period='ttm'"),
     "fii_ingest": ("armazem", "SELECT max(updated_at) FROM market.fiis"),
     # O segundo passo (ações) é o último a gravar; a carga dele só conclui
     # depois que a de FIIs baixou o ZIP.
@@ -269,6 +271,14 @@ CARIMBO = {
     "us_painel_armazem": ("armazem",
                           "SELECT max(publicado_em) FROM market_us.score_panel_pub_meta"),
     "noticias_vitrine": ("supabase", "SELECT max(gerada_em) FROM noticias_vitrine_meta"),
+    # A mesma marca que o job usa para decidir se roda (`get_registry` junta
+    # `data_freshness_status`): última curva baixada com sucesso, pelo GitHub
+    # ou por esta máquina. Lido da tabela, a idade do dado
+    # (`max(base_date)`) seria sempre de um pregão atrás e o alvo nunca
+    # pareceria em dia.
+    "tesouro_curva": ("supabase",
+                      "SELECT last_success_at FROM data_freshness_status "
+                      "WHERE job_name = 'update_tesouro_curva'"),
     "espelho_supabase": ("armazem", "SELECT max(executado_em) FROM public.espelho_supabase_meta"),
     # A poda apaga no Supabase e não deixa carimbo lá; o rastro é o manifesto
     # do arquivamento, gravado no armazém pelo primeiro passo.
@@ -280,6 +290,7 @@ CARIMBO = {
     "cdi_diario": ("arquivo", "data/public/cdi_diario.json.gz"),
     "macro_brasil": ("arquivo", "data/public/macro_brasil.json.gz"),
     "ipca_grupos": ("arquivo", "data/public/ipca_grupos.json.gz"),
+    "ipca_catalogo": ("arquivo", "data/public/ipca_catalogo.json.gz"),
     "valuation_historico": ("arquivo", "data/public/valuation_historico.json.gz"),
     "cenarios_analogos": ("arquivo", "data/public/cenarios_analogos.json.gz"),
     "informacoes_recentes": ("arquivo", "data/public/informacoes_recentes.json.gz"),
@@ -313,6 +324,8 @@ def _carimbo_do_arquivo(relativo: str):
     # formato próprio dos insumos macro.
     if isinstance(dados, dict) and isinstance(dados.get("gerado_em"), str):
         return datetime.fromisoformat(dados["gerado_em"])
+    if isinstance(dados, dict) and dados.get("fonte") == "sidra_7060":
+        return None  # catálogo canônico: sem data de geração; a 1ª rodada publica
     if isinstance(dados, dict) and "gerado_em" in dados:
         return None  # arquivo à espera da primeira publicação (CDI, Carteira 20)
     from core.macro_data.insumos_publicados import desserializar

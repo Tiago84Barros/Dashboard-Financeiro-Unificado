@@ -6,6 +6,23 @@ from pathlib import Path
 
 import scripts.medir_decaimento_lideranca_b3 as md
 import scripts.medir_nota_fatores_b3 as nfs
+import scripts.medir_oos_carteira_b3 as oos_b3
+
+
+def _falso_M(rodar):
+    """O `M` da rodada da aba: o `_rodar_perfil` dado e o cache selado de verdade."""
+    return types.SimpleNamespace(
+        _rodar_perfil=rodar,
+        selo_da_rodada=lambda engine: {"score_version": "v", "presets_version": "v", "dados": {}},
+        ler_rodada_em_cache=oos_b3.ler_rodada_em_cache,
+        gravar_rodada_em_cache=oos_b3.gravar_rodada_em_cache,
+    )
+
+
+def _sem_banco(monkeypatch):
+    # O selo é falso aqui; só a engine não pode tentar abrir conexão.
+    import core.database as db
+    monkeypatch.setattr(db, "get_engine", lambda: object())
 
 
 def test_sem_desconto_e_identidade_e_nao_muta():
@@ -28,8 +45,12 @@ def test_cache_sem_desconto_e_separado():
     assert nfs.caminho_do_cache(None, "Equilibrado") is None
 
 
-def test_rodada_sem_desconto_troca_so_durante_a_rodada(tmp_path):
-    original = lambda s, a, **k: {t: v * 0.5 for t, v in s.items()}  # noqa: E731
+def test_rodada_sem_desconto_troca_so_durante_a_rodada(tmp_path, monkeypatch):
+    _sem_banco(monkeypatch)
+
+    def original(s, a, **k):
+        return {t: v * 0.5 for t, v in s.items()}
+
     view = types.SimpleNamespace(_apply_decay_penalty=original)
     vista = []
 
@@ -37,7 +58,7 @@ def test_rodada_sem_desconto_troca_so_durante_a_rodada(tmp_path):
         vista.append(view._apply_decay_penalty({"A3": 1.0}, {"A3": 5}))
         return ("r", "p", "par", "d")
 
-    M = types.SimpleNamespace(_rodar_perfil=rodar)
+    M = _falso_M(rodar)
     rodada = nfs.rodada_da_aba(M, view, "Equilibrado", {}, tmp_path, sem_decaimento=True)
     assert rodada == ("r", "p", "par", "d")
     assert vista == [{"A3": 1.0}]                  # desligado durante a rodada
@@ -50,14 +71,15 @@ def test_rodada_sem_desconto_troca_so_durante_a_rodada(tmp_path):
     assert vista[-1] == {"A3": 0.5}
 
 
-def test_rodada_restaura_o_desconto_mesmo_com_erro(tmp_path):
+def test_rodada_restaura_o_desconto_mesmo_com_erro(tmp_path, monkeypatch):
+    _sem_banco(monkeypatch)
     original = object()
     view = types.SimpleNamespace(_apply_decay_penalty=original)
 
     def quebra(nome, valores):
         raise RuntimeError("aba caiu")
 
-    M = types.SimpleNamespace(_rodar_perfil=quebra)
+    M = _falso_M(quebra)
     try:
         nfs.rodada_da_aba(M, view, "Equilibrado", {}, None, sem_decaimento=True)
     except RuntimeError:

@@ -171,8 +171,13 @@ def upsert_statements(conn, table: str, company_id: int, symbol: str,
     return _exec_many(conn, table, payload, conflict=_STMT_CONFLICT)
 
 
-def upsert_prices_daily(conn, symbol: str, rows: list[dict]) -> int:
+def upsert_prices_daily(conn, symbol: str, rows: list[dict], *, source: str) -> int:
     """Grava as barras diárias; barra sem fechamento fica de fora.
+
+    ``source`` é quem de fato entregou a barra (``ingest.fonte_de_mercado``).
+    Até 07/12/2026 a coluna levava "fmp" fixo, e o preço de toda a tabela vinha
+    do Yahoo. O rótulo mentia sobre a origem justo onde a investigação de
+    saltos e quebras de ajuste precisa saber de quem desconfiar.
 
     Em 02/10/2026 o provedor devolveu o pregão com abertura, máxima, mínima e
     volume, mas sem ``Close`` -- 2.560 de 2.627 símbolos --, e a barra nula
@@ -184,29 +189,29 @@ def upsert_prices_daily(conn, symbol: str, rows: list[dict]) -> int:
         "symbol": symbol, "date": r.get("date"),
         "open": r.get("open"), "high": r.get("high"), "low": r.get("low"),
         "close": r.get("close"), "adjusted_close": r.get("adjClose") or r.get("adjusted_close"),
-        "volume": r.get("volume"), "source": "fmp",
+        "volume": r.get("volume"), "source": source,
     } for r in rows if r.get("date") and r.get("close") is not None]
     return _exec_many(conn, "prices_daily", payload, conflict=["symbol", "date"])
 
 
-def upsert_dividends(conn, symbol: str, rows: list[dict]) -> int:
+def upsert_dividends(conn, symbol: str, rows: list[dict], *, source: str) -> int:
     payload = [{
         "symbol": symbol, "ex_date": r.get("date") or r.get("ex_date"),
         "payment_date": r.get("paymentDate"), "record_date": r.get("recordDate"),
         "declaration_date": r.get("declarationDate"),
         "amount": r.get("dividend") or r.get("amount"),
-        "adjusted_amount": r.get("adjDividend"), "currency": "USD", "source": "fmp",
+        "adjusted_amount": r.get("adjDividend"), "currency": "USD", "source": source,
     } for r in rows if (r.get("dividend") or r.get("amount")) is not None]
     # dividendos: dedup por chave natural, sem sobrescrever (append idempotente)
     return _exec_many(conn, "dividends", payload,
                       conflict=["symbol", "event_date", "amount"], update=[])
 
 
-def upsert_splits(conn, symbol: str, rows: list[dict]) -> int:
+def upsert_splits(conn, symbol: str, rows: list[dict], *, source: str) -> int:
     payload = [{
         "symbol": symbol, "split_date": r.get("date") or r.get("split_date"),
         "numerator": r.get("numerator"), "denominator": r.get("denominator"),
-        "source": "fmp",
+        "source": source,
     } for r in rows if r.get("date") or r.get("split_date")]
     return _exec_many(conn, "splits", payload, conflict=["symbol", "split_date"])
 

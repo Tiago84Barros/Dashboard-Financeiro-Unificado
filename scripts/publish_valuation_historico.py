@@ -143,7 +143,9 @@ METODO = {
            "não passam de 5x as de hoje; acima disso, só o LPA reapresentado "
            "depois de um desdobramento volta para a época, e o resto fica sem "
            "P/L e sem P/VP. Unit sem k fica sem P/L e sem P/VP; DY = proventos "
-           "de renda com data-ex no ano (resposta mais nova da brapi, mais os "
+           "de renda com data-ex no ano (resposta mais nova da brapi, com o "
+           "valor por ação na base da data da última resposta antes de "
+           "14/11/2026, mais os "
            "anos inteiros que ela não tem, de market.dividends) ÷ fechamento. P/L "
            "fora de 1/20x a 20x da mediana do ticker é "
            "descartado; o mesmo teste sobre o valor de mercado implícito "
@@ -505,7 +507,42 @@ def coletar_fotos_de_valor(conn) -> tuple[list[dict], dict]:
                  ON completo.ticker = mais_novo.ticker
           LEFT JOIN market.brapi_raw_payloads c ON c.id = completo.id
     """))]
-    return linhas_de_valor_de_mercado(fotos)
+    linhas, por_titulo = linhas_de_valor_de_mercado(fotos)
+    return linhas, k_das_units_pelo_lpa_anual(conn, linhas, por_titulo)
+
+
+def k_das_units_pelo_lpa_anual(conn, linhas, por_titulo) -> dict:
+    """``por_titulo`` com o k da unit refeito pelo LPA anual (por ação), o que
+    a conta do ano usa: ``acoes.k_do_lpa_anual``, a mesma do reprocess. Só as
+    units com k = 1 (a brapi dá as ações em units) vão ao banco."""
+    from sqlalchemy import text
+
+    from data_pipeline.market import acoes as ac
+    suspeitas = [tk for tk, k in por_titulo.items()
+                 if k == 1 and ac.exige_k(None, tk)]
+    if not suspeitas:
+        return por_titulo
+    titulos = {str(lin["ticker"]).upper(): lin.get("titulos") for lin in linhas}
+    pares: dict[str, list] = {tk: [] for tk in suspeitas}
+    for tk, ano, lucro, lpa in conn.execute(text("""
+            SELECT DISTINCT ON (ticker, year) ticker, year, net_income, eps
+              FROM market.income_statements
+             WHERE period = 'annual' AND ticker = ANY(:tks)
+             ORDER BY ticker, year, updated_at DESC
+            """), {"tks": suspeitas}).fetchall():
+        pares[str(tk).upper()].append((int(ano), lucro, lpa))
+    return k_das_units_pelos_pares(por_titulo, titulos, pares)
+
+
+def k_das_units_pelos_pares(por_titulo, titulos, pares) -> dict:
+    """Puro: ``por_titulo`` com ``k_do_lpa_anual`` aplicado a cada ticker de
+    ``pares`` ({ticker: [(ano, lucro, lpa)]})."""
+    from data_pipeline.market import acoes as ac
+    saida = dict(por_titulo)
+    for tk, p in pares.items():
+        saida[tk] = ac.k_do_lpa_anual(unit=True, por_titulo=por_titulo.get(tk),
+                                      acoes_atuais=titulos.get(tk), pares=p)
+    return saida
 
 
 def coletar_alavancagem(conn, hoje) -> tuple[dict, dict]:
@@ -662,7 +699,7 @@ def _sucessoes(conn) -> dict:
 def coletar_b3(conn, precos_supabase=None, hoje=None, sucessoes=None,
                proventos=None, fotos_valor=None) -> tuple[dict, dict, str | None]:
     from core.dividend_types import soma_por_ano
-    from core.proventos_b3 import eventos_do_armazem
+    from core.proventos_b3 import eventos_do_armazem, valor_da_soma_anual
 
     fech = _ler(conn, """
         SELECT DISTINCT ON (ticker, EXTRACT(YEAR FROM trade_date))
@@ -694,7 +731,9 @@ def coletar_b3(conn, precos_supabase=None, hoje=None, sucessoes=None,
     # (ticker, ex_date, amount) em market.dividends deixava passar a
     # amortização, a cópia por lote de mil e as revisões que o upsert não apaga.
     eventos = eventos_do_armazem(conn) if proventos is None else proventos
-    prov = soma_por_ano(eventos, data="ex_date")
+    # Valor na base do último pregão do ano, o do fechamento que divide o DY
+    # (`core.proventos_b3.valor_da_soma_anual`, a mesma regra do reprocess).
+    prov = soma_por_ano(valor_da_soma_anual(eventos), data="ex_date")
     # Ticker renomeado: a fita troca de código, o universo não.
     sucessoes = _sucessoes(conn) if sucessoes is None else sucessoes
     universo = set(demos["ticker"].astype(str))
