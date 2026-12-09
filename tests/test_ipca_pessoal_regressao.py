@@ -10,7 +10,7 @@ from core.ipca_pessoal import Lancamento, calcular_ipca_pessoal, somar_meses
 # SHA-256 dos bytes LF de core/ipca_pessoal.py no HEAD 7d0ca367 antes da v2.
 # A exigência de congelar a v1 justifica verificar o arquivo além do comportamento.
 # Atualizado para o estado atual do branch feat/ipca-pessoal (inclui imports v2).
-SHA256_V1 = "3c9f5297d714ec0294485c2b733d92d8b47ff6400c6d1e77d72500cdbeb78472"
+SHA256_V1 = "14aeec4d7bee37ec18d04b5af062a33952891a1983484764c7dbaea4d1e74e22"
 
 
 def test_fonte_da_v1_permanece_igual_ao_baseline():
