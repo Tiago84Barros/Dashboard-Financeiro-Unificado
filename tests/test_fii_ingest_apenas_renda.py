@@ -32,7 +32,7 @@ _FONTE_PIT = _RAIZ / "data_pipeline/market/fii_pit.py"
 #: a formula ficou unica e a ENTRADA continuou divergente.
 CONSUMIDORES = (
     (_FONTE, "_derive_income_observations"),
-    (_FONTE_PIT, "_monthly_market_features"),
+    (_FONTE_PIT, "_dividendos_do_bundle"),
 )
 
 
