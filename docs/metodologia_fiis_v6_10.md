@@ -250,6 +250,158 @@ aqui.
 - Remedir exigiria um motor que respeite `created_at` nos proventos. Isso é
   outra hipótese e outra variante, e só entra se o usuário pedir.
 
+## H6b — a mesma regra de 45 dias, com proventos pela data de gravação (pré-registro de 08/12/2026)
+
+**Isto é um pré-registro do laboratório de hipóteses. Foi escrito e commitado
+antes de qualquer medição de erro. Nada aqui muda a tela, a vitrine nem as
+safras.** O usuário pediu esta variante depois que a H6 saiu "não testável".
+Ela conta como variante a mais da mesma ideia (H6 e H6b somam no N da barra
+do acaso).
+
+### O que muda em relação à H6
+
+Só o motor. Na H6, `reconstruct_snapshots` lia o `market.dividends` de hoje:
+um provento gravado em outubro entrava no `dy_12m` calculado "em 31/08". Na
+H6b, quando o motor recebe `dividendos_gravados` (as linhas brutas, com
+`created_at`), cada decisão usa **só as linhas com `created_at` até o corte
+da decisão** (23:59:59 UTC do dia). Depois disso, a regra de evento é a de
+sempre (`proventos_por_evento`, e `apenas_renda` no bundle), aplicada **sobre
+as linhas conhecidas**: se a fonte reescreveu um provento com valor ou data
+de pagamento novos, a chave do upsert muda e a linha velha é a que vale na
+data. Sem o parâmetro, o motor é idêntico ao de hoje (o padrão de produção
+não muda).
+
+As regras A (produção, `None`) e B (45 dias) são as da H6, **as duas rodando
+no motor novo**. Os 45 dias, as decisões (31/08 e 30/09), o universo, a
+verdade, as medidas, o bootstrap (10 mil sorteios, semente 42, por
+conglomerado de fundo) e o veredito são os da H6, sem troca. A única
+diferença de universo: "paga todo mês" passa a contar os eventos **conhecidos
+na decisão** (pelo menos 10 dos 12 meses anteriores), e a verdade continua
+sendo o realizado visto hoje (o futuro, por definição, é lido depois).
+
+### O que o dado deixa medir (limite antes da medição)
+
+- `created_at` é a data em que **nossa carga** gravou a linha, não a data em
+  que o mercado soube do provento. Um provento antigo carregado depois da
+  decisão sai do cálculo mesmo que o mercado o conhecesse. O motor da H6b é,
+  por isso, **conservador (sabe menos do que se sabia)**: ele mede "o que o
+  nosso banco sabia na data", não "o que era público". Um PASSA aqui vale
+  para o que o banco sabia; não prova ganho com o dado público completo.
+- **Só os proventos são filtrados pela data de gravação.** O VPA
+  (`_vpa_mensal` guarda a revisão mais nova, sem olhar `knowledge_at`) e os
+  fatores da fita (`_fator_bruto_ticker` preenche o passado com `bfill`, e
+  pode usar fita futura) continuam lidos como hoje. Eles mexem no preço e no
+  `dy_12m` calculado que B passa a usar, e esse efeito pode não se cancelar
+  entre A e B. A trava de vazamento abaixo só vale para os proventos. Por
+  isso a conclusão, qualquer que seja o veredito, é sobre "uma reconstrução
+  com **proventos** filtrados pela gravação", nunca sobre "o conhecimento
+  integral do banco na decisão". (Achado do Codex no pré-registro, antes de
+  qualquer medição; os dois gêmeos, VPA e fita, ficam reportados, sem mudar
+  a produção.)
+- Antes de 22/06/2026 (primeira carga) o banco não sabia de provento nenhum;
+  decisões anteriores teriam `dy_12m` vazio. Só importa para decisões
+  antigas, que a H6b **não** usa.
+- A carga de setembro e outubro de 2026 pode ter regravado eventos de meses
+  antigos. Se muitos fundos mensais perderem eventos por isso, o universo
+  encolhe; o veredito de poucos fundos é "não testável" (regra abaixo), não
+  uma nota de estatística.
+- Antes da medição só foram olhadas **contagens de carga** (linhas por mês de
+  `created_at`) para saber se o desenho era viável. Nenhum erro, correlação
+  ou comparação entre A e B foi calculado.
+
+### Veredito fixado antes
+
+Igual ao da H6, com um ajuste: a trava de vazamento deixa de contar.
+
+- **PASSA** (como correção do `dy_12m`, nunca como ganho de retorno):
+  limite inferior de `EAM(A) − EAM(B)` acima de zero **e** limite inferior de
+  `ρ(B) − ρ(A)` acima de −0,05. **Multiplicidade (fixada antes de medir, a
+  pedido do Codex):** a H6 e a H6b são duas variantes da mesma ideia nos
+  mesmos dados, então os intervalos da H6b são de **97,5%** (percentis 1,25 e
+  98,75 do bootstrap, correção de Bonferroni para duas variantes), não de
+  95%. Mesmo assim um PASSA é **exploratório**: o desenho não tem a barra do
+  acaso do laboratório (`maximo_esperado_do_acaso` vale para retornos, não
+  para erro de DY), e só vira proposta, nunca regra da tela.
+- **NÃO PASSA**: estimativa pontual de `EAM(A) − EAM(B) <= 0`, ou limite
+  superior do intervalo abaixo de zero.
+- **NÃO TESTÁVEL COM ESTE DADO**: qualquer outro caso, incluindo menos de 30
+  fundos mensais que diferem entre A e B, ou horizonte indisponível.
+- **Trava de vazamento do motor novo:** no motor da H6b a parcela de
+  dividendos gravados depois da decisão e usados no `dy_12m` tem de ser
+  **zero**. Se a medição achar qualquer caso, a rodada é nula (defeito do
+  motor) e é reportada assim, sem veredito.
+- O estimando é local: esta fonte (`brapi_fii_v2`), estas duas decisões e o
+  que o banco sabia. Se passar, a regra só é proposta; entrar na tela é
+  decisão do usuário.
+
+### Descritivas, sem veredito
+
+- Quantos fundos mudam o `dy_12m` entre o motor de hoje e o da H6b na regra
+  A (o tamanho do vazamento no número) e a variação mediana em pontos
+  percentuais.
+- Quantos fundos mensais perdem o `dy_12m` (ficam sem número) no motor novo.
+- Sobreposição dos 12 primeiros do ranking de A e de B em 30/11/2026, no
+  motor novo.
+
+### Medição e dados
+
+No motor de produção (`reconstruct_snapshots`) sobre o warehouse local, com
+`dividendos_gravados` ligado, pelo mesmo script da H6 estendido
+(`scripts/medir_h6_idade_observacao.py`, opção de motor). Medições reais ficam
+em `local_staging/laboratorio/`, fora do git. Os testes do repositório são
+sintéticos e incluem a equivalência: sem linha gravada depois de nenhum
+corte, o motor novo devolve o mesmo que o de hoje.
+
+### Resultado (08/12/2026): NÃO TESTÁVEL COM ESTE DADO (a estimativa favorece B, mas o intervalo cruza o zero)
+
+Medido com `scripts/medir_h6_idade_observacao.py --gravacao`, sem mudar
+nenhuma regra depois de ver o número. Os valores ficam no cofre (registro do
+laboratório), não aqui.
+
+- **O motor novo funcionou.** A trava de vazamento deu zero: a conferência
+  independente (motor de produção sobre uma tabela em que as linhas gravadas
+  depois do corte foram removidas) bateu em todas as comparações, nas duas regras:
+  a A (sem limite) e a B (45 dias), cada uma com o próprio limite. A primeira
+  versão da trava só conferia a A; o Codex apontou que isso não provava a B, e a
+  trava foi estendida às duas antes de mesclar. O resultado não mudou. A parcela de
+  fundos com dividendo gravado depois da decisão foi zero, contra 99,6% na H6.
+- **O universo foi grande o bastante.** Passou do mínimo de 30 fundos, com
+  folga. A recarga de setembro e outubro tirou poucos fundos mensais do
+  cálculo da decisão de 31/08.
+- **O veredito vem da regra escrita antes.** A estimativa pontual de
+  `EAM(A) − EAM(B)` ficou acima de zero e a de `ρ(B) − ρ(A)` também, a favor
+  da variante de 45 dias. Mas o intervalo de 97,5% de `EAM(A) − EAM(B)`
+  inclui zero. Não é PASSA (limite inferior acima de zero) nem NÃO PASSA
+  (estimativa ≤ 0 ou limite superior abaixo de zero). Cai em "qualquer outro
+  caso". O rótulo "não testável" é o da regra; na prática quer dizer
+  **inconclusivo**: o dado deixa medir, mas a diferença é pequena demais para
+  separar do acaso.
+- **O efeito encolheu.** O ganho aparente da H6 era bem maior e vinha com
+  intervalo longe de zero. Com os proventos filtrados pela gravação, a maior
+  parte dele some. É coerente com a leitura da H6: o vazamento dos proventos
+  de hoje favorecia a regra de 45 dias.
+- **Limites que continuam valendo.** A conclusão é sobre uma reconstrução com
+  **proventos** filtrados pela data de gravação, não sobre tudo o que o banco
+  sabia. VPA e fita de preços seguem lidos como hoje. `created_at` é a data da
+  nossa carga, então o motor sabe menos do que o mercado sabia.
+- **Nada muda na tela, na vitrine nem nas safras.** A regra segue desligada
+  (`idade_maxima_observacao_dias=None`). Nenhuma variante nova foi tentada.
+
+### Gêmeos do vazamento (reportados, não corrigidos)
+
+Estes caminhos leem o `market.dividends` de hoje, sem a data de gravação, e
+têm o mesmo problema que a H6b removeu do motor de medição:
+
+- `run_pit_validation` chama `_load_frames`, que agora devolve também as
+  linhas gravadas, mas a validação não as passa a `reconstruct_snapshots`.
+- `scripts/medir_safras_fii.py` chama `reconstruct_snapshots` sem
+  `dividendos_gravados`: o `dy_12m` usado para ranquear as safras vem dos
+  proventos de hoje.
+- VPA (`_vpa_mensal` guarda a revisão mais nova, sem olhar `knowledge_at`) e
+  fita de preços (`bfill` de `_fator_bruto_ticker`).
+
+Mexer em qualquer um deles é decisão do usuário e pede ciclo próprio.
+
 ## Provento da época sobre preço da época (dados da validação, 02/12/2026)
 
 **Os números da validação de 14/09 foram medidos com o rendimento inflado.

@@ -371,6 +371,50 @@ def bases_de_cotas_mensais(
             for ticker, group in _barras_por_ticker(prices)}
 
 
+def _dividendos_do_bundle(dividends: pd.DataFrame) -> pd.DataFrame:
+    """Proventos de renda com ``date`` (data efetiva) e ``amount`` numerico.
+
+    Ponto unico do que entra no ``dividends`` de cada bundle: o caminho de
+    producao (``_monthly_market_features``) e o da H6b
+    (``_dividendos_conhecidos_em``) passam por aqui, para nao terem duas
+    copias da regra de data efetiva e de renda (A-128).
+    """
+    div = apenas_renda(dividends).copy()
+    if not div.empty:
+        div["date"] = pd.to_datetime(div["event_date"], errors="coerce").fillna(
+            pd.to_datetime(div["ex_date"], errors="coerce")).fillna(
+            pd.to_datetime(div["payment_date"], errors="coerce"))
+        div["amount"] = pd.to_numeric(div["amount"], errors="coerce")
+    return div
+
+
+def _dividendos_conhecidos_em(
+    gravados: pd.DataFrame, cutoff: pd.Timestamp,
+) -> dict[str, pd.DataFrame]:
+    """Proventos por ticker como o banco os conhecia em ``cutoff`` (H6b).
+
+    ``gravados`` sao as linhas BRUTAS de ``market.dividends``, com
+    ``created_at``. So entram as gravadas ate ``cutoff``; depois delas, a regra
+    de evento de sempre (``proventos_por_evento``) roda sobre as linhas
+    conhecidas -- e a ordem importa: a chave do upsert inclui valor e
+    pagamento, entao uma revisao e uma linha NOVA, e deduplicar antes do corte
+    deixaria a versao nova vencer na data em que so a velha existia. Linha sem
+    ``created_at`` nao tem data de gravacao: fica de fora.
+
+    ``created_at`` e a data da CARGA, nao a da divulgacao: um provento antigo
+    carregado depois do corte sai daqui mesmo que o mercado o conhecesse.
+    """
+    if "created_at" not in gravados.columns:
+        raise ValueError("dividendos_gravados precisa da coluna created_at")
+    criado = pd.to_datetime(gravados["created_at"], errors="coerce", utc=True)
+    conhecidos = gravados[(criado <= cutoff).to_numpy()]
+    div = _dividendos_do_bundle(proventos_por_evento(conhecidos))
+    if div.empty:
+        return {}
+    div = div.dropna(subset=["date", "amount"])
+    return {str(t): g for t, g in div.groupby("ticker")}
+
+
 def _monthly_market_features(
     prices: pd.DataFrame, dividends: pd.DataFrame, *,
     fita: pd.DataFrame | None = None, vpa: pd.DataFrame | None = None,
@@ -408,12 +452,7 @@ def _monthly_market_features(
     # O corte fica aqui, e nao no SQL, porque este e o unico ponto por onde
     # passam tanto `_load_frames` quanto quem monta a serie em memoria: assim a
     # guarda e provavel por execucao, nao so por leitura.
-    div = apenas_renda(dividends).copy()
-    if not div.empty:
-        div["date"] = pd.to_datetime(div["event_date"], errors="coerce").fillna(
-            pd.to_datetime(div["ex_date"], errors="coerce")).fillna(
-            pd.to_datetime(div["payment_date"], errors="coerce"))
-        div["amount"] = pd.to_numeric(div["amount"], errors="coerce")
+    div = _dividendos_do_bundle(dividends)
     for ticker, group in _barras_por_ticker(prices):
         monthly, escala, cotas = _serie_mensal_do_ticker(group, ticker, fita, vpa)
         mes = group.index + pd.offsets.MonthEnd(0)
@@ -703,6 +742,7 @@ def reconstruct_snapshots(
     end: str | date | None = None, decision_dates: list | None = None,
     fita: pd.DataFrame | None = None, fita_diaria: pd.DataFrame | None = None,
     idade_maxima_observacao_dias: int | None = None,
+    dividendos_gravados: pd.DataFrame | None = None,
 ) -> list[dict]:
     """Snapshots PIT de cada fim de mês entre ``start`` e ``end``.
 
@@ -715,7 +755,13 @@ def reconstruct_snapshots(
     de produção, em que a observação mais nova de ``fii_metric_observations``
     sempre vale por cima do número calculado. Com um limite, a observação com
     mais de N dias entre ``reference_date`` e a decisão não sobrepõe um valor
-    calculado; sem valor calculado ela ainda vale (dado velho ganha de nenhum)."""
+    calculado; sem valor calculado ela ainda vale (dado velho ganha de nenhum).
+    ``dividendos_gravados`` (H6b, laboratório): as linhas BRUTAS de
+    ``market.dividends`` com ``created_at``. ``None`` mantém a produção, que lê
+    todo provento carregado hoje (``dividends``) em toda decisão. Com o quadro,
+    cada decisão usa só as linhas gravadas até o seu corte
+    (``_dividendos_conhecidos_em``) e ``dividends`` fica só para montar as
+    series de preco."""
     bundles = _monthly_market_features(prices, dividends, fita=fita,
                                        vpa=_vpa_mensal(observations) if fita is not None else None,
                                        fita_diaria=fita_diaria)
@@ -738,9 +784,21 @@ def reconstruct_snapshots(
              if decision_dates is not None else pd.date_range(minimum, maximum, freq="ME"))
     fund_map = {str(row.get("ticker")): row for row in funds.to_dict("records")}
     snapshots: list[dict] = []
+    # H6b: o conjunto de linhas conhecidas so cresce com o corte, entao duas
+    # decisoes com a mesma contagem compartilham o resultado (a regra de
+    # evento sobre 50 mil linhas nao roda duas vezes a toa).
+    criado_em = (pd.to_datetime(dividendos_gravados["created_at"], errors="coerce", utc=True)
+                 if dividendos_gravados is not None and "created_at" in dividendos_gravados.columns
+                 else None)
+    div_conhecidos: tuple[int, dict[str, pd.DataFrame]] | None = None
     for decision in dates:
         cutoff = pd.Timestamp(datetime.combine(decision.date(), time(23, 59, 59),
                                                tzinfo=timezone.utc))
+        if dividendos_gravados is not None:
+            n_conhecidas = int((criado_em <= cutoff).sum()) if criado_em is not None else -1
+            if div_conhecidos is None or div_conhecidos[0] != n_conhecidas:
+                div_conhecidos = (n_conhecidas,
+                                  _dividendos_conhecidos_em(dividendos_gravados, cutoff))
         eligible_obs = observations[
             (observations["knowledge_at"] <= cutoff) &
             (observations["reference_date"] <= decision)
@@ -768,6 +826,8 @@ def reconstruct_snapshots(
             daily = bundle["daily"].loc[:decision]
             if daily.empty or (decision - daily.index[-1]).days > 45:
                 continue
+            if div_conhecidos is not None:
+                bundle = {**bundle, "dividends": div_conhecidos[1].get(ticker, pd.DataFrame())}
             feature = _features_as_of(bundle, decision)
             if not feature:
                 continue
@@ -860,12 +920,22 @@ _FILTRO_OBSERVACOES = ("quality_status IN ('observed','accepted') "
                        "AND availability_quality <> 'migration_baseline'")
 
 
-def _load_frames(conn) -> tuple[pd.DataFrame, ...]:
-    prices = pd.read_sql(text(_SQL_PRECOS), conn)
-    dividends = pd.read_sql(text("""
+def _load_dividendos_gravados(conn) -> pd.DataFrame:
+    """Linhas BRUTAS de ``market.dividends``, com ``created_at``.
+
+    E o que ``reconstruct_snapshots(dividendos_gravados=...)`` (H6b) recebe, e
+    o ponto de partida de ``_load_frames``: as duas leituras saem da mesma
+    consulta, entao o quadro da producao e o da H6b nao divergem por filtro.
+    """
+    return pd.read_sql(text("""
         SELECT ticker,type,payment_date,ex_date,event_date,amount,created_at
         FROM market.dividends WHERE amount > 0
     """), conn)
+
+
+def _load_frames(conn) -> tuple[pd.DataFrame, ...]:
+    prices = pd.read_sql(text(_SQL_PRECOS), conn)
+    dividends = _load_dividendos_gravados(conn)
     # A-131: duas safras do mesmo pagamento inflavam a renda de 187 FIIs
     # (mediana +35,8%). A validacao PIT mede metodologia -- se ela roda sobre a
     # renda dobrada, valida o numero errado. Ver core.dividend_types.
