@@ -1616,6 +1616,25 @@ def get_gastos_categoria_anual(ano: int) -> list:
         return []
 
 
+def get_transacoes_filtradas_estrito(
+    tipo: str = "Todos",
+    categoria: str = "Todas",
+    ano: Optional[int] = None,
+    mes: Optional[int] = None,
+    dia: Optional[int] = None,
+    texto: str = "",
+    incluir_fatura_cartao: bool = False,
+) -> list:
+    """Mesma leitura de ``get_transacoes_filtradas``, mas a falha sobe.
+
+    ``[]`` do leitor comum é ambíguo: nenhum lançamento ou consulta que falhou.
+    Quem não pode tratar os dois como iguais (a API web) usa esta.
+    """
+    if settings.MOCK_MODE:
+        return _transacoes_mock_filtradas(tipo, categoria, ano, mes, dia, texto, incluir_fatura_cartao)
+    return _transacoes_real_filtradas(tipo, categoria, ano, mes, dia, texto, incluir_fatura_cartao)
+
+
 @user_cache_data(ttl=60)
 def get_transacoes_filtradas(
     tipo: str = "Todos",
@@ -1635,11 +1654,9 @@ def get_transacoes_filtradas(
     esta aba mistura receitas/despesas/investimentos que já são fluxo de caixa.
     Ver `incluir_fatura_cartao=True` para incluí-los explicitamente na consulta.
     """
-    if settings.MOCK_MODE:
-        return _transacoes_mock_filtradas(tipo, categoria, ano, mes, dia, texto, incluir_fatura_cartao)
-
     try:
-        return _transacoes_real_filtradas(tipo, categoria, ano, mes, dia, texto, incluir_fatura_cartao)
+        return get_transacoes_filtradas_estrito(
+            tipo, categoria, ano, mes, dia, texto, incluir_fatura_cartao)
     except Exception:
         # Sem fallback mock: em modo real, transação fictícia na aba Tabelas
         # é indistinguível de dado do usuário. Tabela vazia é honesta.

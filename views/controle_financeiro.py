@@ -67,19 +67,27 @@ from core.controle import (
 )
 from core.controle_financeiro_painel import (
     DESCRICAO_SALDO_ANALISES,
+    LIMITE_TABELA,
     LIMITE_ULTIMOS,
+    TIPOS_CONSULTA,
     agrupar_categorias_pequenas,
     aporte_do_mes,
     descricao_despesa_dia,
     descricao_poupanca,
     descricao_saldo,
     despesa_media_dia,
+    dias_disponiveis,
+    filtrar_extratos,
     indice_periodo_com_dados,
     lancamentos_manuais,
     maior_categoria,
+    opcoes_consulta,
+    opcoes_extratos,
     opcoes_mes,
     patrimonio_investido,
     pct_da_renda,
+    resumo_consulta,
+    rotulo_categoria_extrato,
     rotulo_fonte,
     rotulo_tipo,
     serie_cartao_mensal,
@@ -1688,7 +1696,7 @@ def _tab_tabelas(d: dict) -> None:
     # 1) Tipo — radio fora do form
     aba = st.radio(
         "Tipo de lançamento",
-        ["Todos", "Receitas", "Despesas", "Investimentos"],
+        list(TIPOS_CONSULTA),
         horizontal=True,
         key="tab_tipo_radio",
     )
@@ -1708,9 +1716,9 @@ def _tab_tabelas(d: dict) -> None:
     # incluir_fatura_cartao=True aqui para os dropdowns mostrarem todas as opções possíveis
     todos = get_transacoes_filtradas(incluir_fatura_cartao=True)
 
-    cats_disponiveis = sorted({t["categoria"] for t in todos})
-    anos_disp = sorted({t.get("ano") for t in todos if t.get("ano")}, reverse=True)
-    [f"{m:02d} - {_MESES_PT[m]}" for m in sorted({t.get("mes") for t in todos if t.get("mes")})]
+    opcoes = opcoes_consulta(todos)
+    cats_disponiveis = opcoes["categorias"]
+    anos_disp = opcoes["anos"]
 
     col_f1, col_f2, col_f3, col_f4 = st.columns(4)
     with col_f1:
@@ -1725,14 +1733,7 @@ def _tab_tabelas(d: dict) -> None:
         f_mes = int(f_mes_label.split(" - ")[0]) if f_mes_label != "Todos" else None
     with col_f4:
         # Dias disponíveis dado ano+mês selecionados
-        if f_ano is not None and f_mes is not None:
-            dias_disp = sorted({
-                t.get("dia") for t in todos
-                if t.get("ano") == f_ano and t.get("mes") == f_mes and t.get("dia")
-            })
-            dias_opcoes = ["Todos"] + [str(d) for d in dias_disp]
-        else:
-            dias_opcoes = ["Todos"]
+        dias_opcoes = ["Todos"] + [str(d) for d in dias_disponiveis(todos, f_ano, f_mes)]
         f_dia_label = st.selectbox("Dia", dias_opcoes, key="tab_fdia")
         f_dia = int(f_dia_label) if f_dia_label != "Todos" else None
 
@@ -1757,16 +1758,14 @@ def _tab_tabelas(d: dict) -> None:
         texto=f_busca,
         incluir_fatura_cartao=f_incluir_fatura,
     )
-    fluxo_do_tipo = {"Receitas": "income", "Despesas": "expense",
-                     "Investimentos": "investment"}.get(aba)
-    txs_f = [t for t in txs_periodo
-             if fluxo_do_tipo is None or t.get("tipo_fluxo") == fluxo_do_tipo]
 
     # ── Resumo ─────────────────────────────────────────────
-    total_filtrado = sum(abs(t["valor"]) for t in txs_f)
-    total_rec      = sum(abs(t["valor"]) for t in txs_periodo if t.get("tipo_fluxo") == "income")
-    total_desp     = sum(abs(t["valor"]) for t in txs_periodo if t.get("tipo_fluxo") == "expense")
-    total_inv      = sum(abs(t["valor"]) for t in txs_periodo if t.get("tipo_fluxo") == "investment")
+    resumo = resumo_consulta(txs_periodo, aba)
+    txs_f = resumo["linhas"]
+    total_filtrado = resumo["total_filtrado"]
+    total_rec      = resumo["entradas"]
+    total_desp     = resumo["saidas"]
+    total_inv      = resumo["investimentos"]
 
     col_s1, col_s2, col_s3, col_s4 = st.columns(4, gap="small")
     with col_s1:
@@ -1810,9 +1809,9 @@ def _tab_tabelas(d: dict) -> None:
     if edit_mode:
         st.info(
             "Edite os campos desejados e clique **Salvar alterações**. "
-            "A edição opera sobre o resultado filtrado (até 200 linhas)."
+            f"A edição opera sobre o resultado filtrado (até {LIMITE_TABELA} linhas)."
         )
-        _editor_lancamentos(txs_f, form_key="form_editor_tabelas", editor_key="editor_tabelas", limit=200)
+        _editor_lancamentos(txs_f, form_key="form_editor_tabelas", editor_key="editor_tabelas", limit=LIMITE_TABELA)
         _render_bank_statement_section(f_ano, f_mes)
         return
 
@@ -1832,7 +1831,7 @@ def _tab_tabelas(d: dict) -> None:
         unsafe_allow_html=True,
     )
 
-    for tx in txs_f[:200]:
+    for tx in txs_f[:LIMITE_TABELA]:
         cor = _cor_tx(tx)
         tipo_label = _tipo_tx_label(tx)
         st.markdown(
@@ -1857,8 +1856,8 @@ def _tab_tabelas(d: dict) -> None:
             unsafe_allow_html=True,
         )
 
-    if len(txs_f) >= 200:
-        st.caption(f"Exibindo 200 de {len(txs_f)} registros.")
+    if len(txs_f) >= LIMITE_TABELA:
+        st.caption(f"Exibindo {LIMITE_TABELA} de {len(txs_f)} registros.")
     else:
         st.caption(f"{len(txs_f)} lançamento(s) encontrado(s).")
 
@@ -2056,12 +2055,10 @@ def _render_bank_statement_section(ano: int | None, mes: int | None) -> None:
         )
 
     rows = get_bank_statement_review_rows(status=status, ano=ano, mes=mes, limit=400)
-    bancos = sorted({str(row.get("banco") or "") for row in rows if row.get("banco")})
-    directions = sorted({str(row.get("direcao") or "") for row in rows if row.get("direcao")})
-    categories_in_rows = sorted({
-        str(row.get("categoria_confirmada_nome") or row.get("categoria_nome") or row.get("categoria_sugerida_texto") or "Pendente")
-        for row in rows
-    })
+    opcoes_ext = opcoes_extratos(rows)
+    bancos = opcoes_ext["bancos"]
+    directions = opcoes_ext["direcoes"]
+    categories_in_rows = opcoes_ext["categorias"]
 
     with col_b:
         bank_filter = st.selectbox("Banco", ["Todos"] + bancos, key="bank_tx_bank_filter")
@@ -2070,16 +2067,7 @@ def _render_bank_statement_section(ano: int | None, mes: int | None) -> None:
     with col_c:
         category_filter = st.selectbox("Categoria", ["Todas"] + categories_in_rows, key="bank_tx_category_filter")
 
-    filtered = []
-    for row in rows:
-        category_label = str(row.get("categoria_confirmada_nome") or row.get("categoria_nome") or row.get("categoria_sugerida_texto") or "Pendente")
-        if bank_filter != "Todos" and row.get("banco") != bank_filter:
-            continue
-        if direction_filter != "Todos" and row.get("direcao") != direction_filter:
-            continue
-        if category_filter != "Todas" and category_label != category_filter:
-            continue
-        filtered.append(row)
+    filtered = filtrar_extratos(rows, bank_filter, direction_filter, category_filter)
 
     if not filtered:
         st.caption("Nenhuma movimentação bancária importada para os filtros atuais.")
@@ -2111,7 +2099,7 @@ def _render_bank_statement_section(ano: int | None, mes: int | None) -> None:
             "Banco": row.get("banco"),
             "Descrição": row.get("descricao_original"),
             "Direção": row.get("direcao"),
-            "Categoria": row.get("categoria_confirmada_nome") or row.get("categoria_nome") or row.get("categoria_sugerida_texto") or "Pendente",
+            "Categoria": rotulo_categoria_extrato(row),
             "Status": row.get("status_classificacao"),
             "Valor (R$)": row.get("valor"),
         }
