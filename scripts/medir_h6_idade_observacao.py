@@ -119,29 +119,41 @@ def _bootstrap(tabela: pd.DataFrame, nivel: float = 95.0) -> dict:
     return {"eam_ic95": pegar(eam), "drho_ic95": pegar(drho)}
 
 
-def _conferir_vazamento(linhas_a, quadros, gravados, fita, fita_diaria) -> dict:
+def _conferir_vazamento(linhas_por_regra, quadros, gravados, fita, fita_diaria) -> dict:
     """Trava da H6b: o motor novo não pode usar linha gravada depois do corte.
 
     Caminho independente: para cada decisão, apaga de fato do quadro as linhas
     com ``created_at`` depois do corte e roda o motor de PRODUÇÃO (sem
     ``dividendos_gravados``). O ``dy_12m`` tem de ser idêntico ao do motor novo.
+
+    Confere as DUAS regras, cada uma com o próprio limite de idade: a regra A
+    (``None``) e a regra B (``LIMITE_DIAS``). Só a B passa pelo corte de 45 dias,
+    e é nela que o ``dy_12m`` calculado (e não o da observação) alimenta a
+    decisão, então a conferência da A sozinha não prova a B.
+    ``linhas_por_regra`` é ``{limite: linhas por (data, ticker)}``.
     """
     prices, _, observations, exposures, funds = quadros
     criado = pd.to_datetime(gravados["created_at"], utc=True)
     divergentes = 0
     comparados = 0
+    por_regra = {}
     for data in DECISOES:
         corte = pd.Timestamp(data + "T23:59:59Z")
         conhecidas = pit.proventos_por_evento(gravados[(criado <= corte).to_numpy()])
         so_conhecido = (prices, conhecidas, observations, exposures, funds)
-        outro, _ = _rodar(None, so_conhecido, fita, fita_diaria, decisoes=[data])
-        for (d, t), linha in linhas_a.items():
-            if d != data:
-                continue
-            comparados += 1
-            if _diferem(linha.get("dy_12m"), outro.get((d, t), {}).get("dy_12m")):
-                divergentes += 1
-    return {"comparados": comparados, "divergentes": divergentes}
+        for limite, linhas in linhas_por_regra.items():
+            outro, _ = _rodar(limite, so_conhecido, fita, fita_diaria, decisoes=[data])
+            rotulo = "A" if limite is None else "B"
+            conta = por_regra.setdefault(rotulo, {"comparados": 0, "divergentes": 0})
+            for (d, t), linha in linhas.items():
+                if d != data:
+                    continue
+                comparados += 1
+                conta["comparados"] += 1
+                if _diferem(linha.get("dy_12m"), outro.get((d, t), {}).get("dy_12m")):
+                    divergentes += 1
+                    conta["divergentes"] += 1
+    return {"comparados": comparados, "divergentes": divergentes, "por_regra": por_regra}
 
 
 def medir(gravacao: bool = False) -> dict:
@@ -169,7 +181,8 @@ def medir(gravacao: bool = False) -> dict:
     if gravacao:
         # A produção de hoje (sem ``dividendos_gravados``), só para as descritivas.
         linhas_prod, _ = _rodar(None, quadros, fita, fita_diaria)
-        vazamento = _conferir_vazamento(linhas_a, quadros, gravados, fita, fita_diaria)
+        vazamento = _conferir_vazamento({None: linhas_a, LIMITE_DIAS: linhas_b}, quadros,
+                                        gravados, fita, fita_diaria)
         criado_bruto = pd.to_datetime(gravados["created_at"], utc=True)
 
     bruto["ex_date"] = pd.to_datetime(bruto["ex_date"], errors="coerce")

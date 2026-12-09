@@ -360,7 +360,10 @@ laboratório), não aqui.
 
 - **O motor novo funcionou.** A trava de vazamento deu zero: a conferência
   independente (motor de produção sobre uma tabela em que as linhas gravadas
-  depois do corte foram removidas) bateu em todas as comparações. A parcela de
+  depois do corte foram removidas) bateu em todas as comparações, nas duas regras:
+  a A (sem limite) e a B (45 dias), cada uma com o próprio limite. A primeira
+  versão da trava só conferia a A; o Codex apontou que isso não provava a B, e a
+  trava foi estendida às duas antes de mesclar. O resultado não mudou. A parcela de
   fundos com dividendo gravado depois da decisão foi zero, contra 99,6% na H6.
 - **O universo foi grande o bastante.** Passou do mínimo de 30 fundos, com
   folga. A recarga de setembro e outubro tirou poucos fundos mensais do
