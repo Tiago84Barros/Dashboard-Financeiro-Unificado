@@ -36,3 +36,16 @@ export function dataCurta(iso: string): string {
   const [, mes, dia] = iso.split("-")
   return `${dia}/${mes}`
 }
+
+/** Fração (0,0603) em percentual pt-BR com `casas` decimais ("6,03%"). */
+export function percentualDeFracao(v: number | null | undefined, casas = 1): string {
+  if (!valido(v)) return ND
+  return `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }).format(v * 100)}%`
+}
+
+/** Data ISO (AAAA-MM-DD) como DD/MM/AAAA. */
+export function dataCompleta(iso: string | null | undefined): string {
+  if (!iso) return ND
+  const [ano, mes, dia] = iso.split("-")
+  return `${dia}/${mes}/${ano}`
+}
