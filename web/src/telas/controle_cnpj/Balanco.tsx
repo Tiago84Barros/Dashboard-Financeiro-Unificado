@@ -11,12 +11,21 @@ import type { Balanco as Dados, ItemBalanco } from "./tipos"
 const itens = (prefixo: string, lista: ItemBalanco[]): LinhaValor[] =>
   lista.map((x, i) => ({ chave: `${prefixo}-${i}`, rotulo: x.nome, valor: x.valor, recuo: true }))
 
+/** AAAA-MM-DD que existe no calendário (2026-02-30 não existe). */
+function dataValida(texto: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false
+  const [a, m, d] = texto.split("-").map(Number)
+  const dt = new Date(Date.UTC(a, m - 1, d))
+  return dt.getUTCFullYear() === a && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+}
+
 export function Balanco() {
   const [data] = useFiltroUrl("data", "")
   // As datas vêm da própria resposta; o seletor fica fora do CarregaDados para não sumir durante a busca.
   const [datas, setDatas] = useState<Dados["datas"]>([])
-  // Data da URL que a API não oferece (link velho) cai em "hoje", que é o padrão da API.
-  const efetiva = datas.length === 0 || datas.some((x) => x.valor === data) ? data : ""
+  // Data da URL que não existe no calendário (a API devolveria 422 e a tela travaria) ou que a API
+  // não oferece (link velho) cai em "hoje", que é o padrão da API.
+  const efetiva = !dataValida(data) || (datas.length > 0 && !datas.some((x) => x.valor === data)) ? "" : data
 
   return (
     <>

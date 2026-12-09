@@ -40,6 +40,15 @@ describe("Balanço", () => {
     await waitFor(() => expect(api.ultima("balanco")!.searchParams.has("data")).toBe(false))
   })
 
+  it.each(["2026-02-30", "lixo", "2026-13-01"])("data inválida na URL (%s) nem chega à API: abre em hoje", async (ruim) => {
+    window.location.hash = `#/controle_cnpj?data=${ruim}`
+    const api = mockarApi({ balanco: balancoFixture })
+    render(<Balanco />)
+    expect(await screen.findByTestId("kpi-ativo")).toBeInTheDocument()
+    expect(api.chamadas.filter((u) => u.pathname.endsWith("/balanco")).every((u) => !u.searchParams.has("data"))).toBe(true)
+    expect(screen.getByLabelText("Data do balanço")).toBeInTheDocument()
+  })
+
   it("sem saldo de abertura (balanco nulo), mostra a frase da API e nenhum total", async () => {
     mockarApi({ balanco: { ...balancoFixture, balanco: null, balanco_tom: null, notas: ["Sem saldo de abertura não há caixa, e sem caixa não há balanço."] } })
     render(<Balanco />)
