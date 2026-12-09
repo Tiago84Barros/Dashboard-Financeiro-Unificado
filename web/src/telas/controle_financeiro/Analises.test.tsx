@@ -1,0 +1,251 @@
+import { cloneElement, isValidElement, type ReactElement } from "react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { analisesSintetica, mockarApi } from "@/test/controle_financeiro"
+import { Analises } from "./Analises"
+import type { Analises as Dados } from "./tipos"
+
+// jsdom não mede layout: o ResponsiveContainer vira um contêiner de tamanho fixo.
+vi.mock("recharts", async (original) => {
+  const recharts = await original<typeof import("recharts")>()
+  return {
+    ...recharts,
+    ResponsiveContainer: ({ children }: { children: ReactElement }) =>
+      isValidElement(children) ? cloneElement(children as ReactElement<{ width?: number; height?: number }>, { width: 640, height: 300 }) : null,
+  }
+})
+
+const n = (s: string | null) => (s ?? "").replace(/ /g, " ")
+const com = (resto: Partial<Dados>): Dados => ({ ...analisesSintetica, ...resto })
+
+async function abrir(dados: Dados) {
+  const api = mockarApi({ analises: dados })
+  render(<Analises ano={2026} mes={12} />)
+  await screen.findByTestId("kpi-poupanca")
+  return api
+}
+
+beforeEach(() => { window.location.hash = "#/controle_financeiro?aba=analises" })
+afterEach(() => vi.unstubAllGlobals())
+
+describe("aba Análises do Controle Financeiro", () => {
+  it("busca o mês pedido, sem anos quando a URL não traz", async () => {
+    const api = await abrir(analisesSintetica)
+    const u = api.ultima("analises")!
+    expect(u.searchParams.get("ano")).toBe("2026")
+    expect(u.searchParams.get("mes")).toBe("12")
+    expect(u.searchParams.has("ano_categorias")).toBe(false)
+    expect(u.searchParams.has("ano_cartao")).toBe(false)
+  })
+
+  it("mostra os 4 KPIs com o texto e a cor do tom que vêm da API", async () => {
+    await abrir(analisesSintetica)
+    const poupanca = screen.getByTestId("kpi-poupanca")
+    expect(poupanca.textContent).toContain("Taxa de Poupança")
+    expect(poupanca.textContent).toContain("20,00%")
+    expect(poupanca.textContent).toContain("Aportes sobre a renda do mês.")
+    expect(poupanca.innerHTML).toContain("var(--cor-positivo)")
+    const dia = screen.getByTestId("kpi-despesa-dia")
+    expect(dia.textContent).toContain("Despesa Média / Dia")
+    expect(n(dia.textContent)).toContain("R$ 200,02")
+    expect(dia.textContent).toContain("Baseado em 30 dias · 12 lançamentos")
+    const maior = screen.getByTestId("kpi-maior-categoria")
+    expect(maior.textContent).toContain("Moradia")
+    expect(maior.textContent).toContain("R$ 3.000,00 do total de despesas")
+    expect(maior.innerHTML).toContain("var(--cor-alerta)")
+    const saldo = screen.getByTestId("kpi-saldo")
+    expect(saldo.textContent).toContain("Saldo Acumulado")
+    expect(n(saldo.textContent)).toContain("R$ 4.000,00")
+    expect(saldo.innerHTML).toContain("var(--cor-positivo)")
+  })
+
+  it("poupança nula mostra N/D e o texto da API, nunca 0%", async () => {
+    await abrir(com({ kpis: { ...analisesSintetica.kpis, poupanca: { valor: null, tom: "info", descricao: "Aportes do mês indisponíveis: taxa não calculada." } } }))
+    const k = screen.getByTestId("kpi-poupanca")
+    expect(k.textContent).toContain("N/D")
+    expect(k.textContent).not.toContain("0,00%")
+    expect(k.textContent).toContain("Aportes do mês indisponíveis: taxa não calculada.")
+    expect(k.innerHTML).toContain("var(--cor-info)")
+  })
+
+  it("maior categoria sem nome mostra N/D", async () => {
+    await abrir(com({ kpis: { ...analisesSintetica.kpis, maior_categoria: { nome: null, valor: null, descricao: "Sem despesas no mês.", tom: "info" } } }))
+    expect(screen.getByTestId("kpi-maior-categoria").textContent).toContain("N/D")
+  })
+
+  it("categorias do ano: rosca, barras e tabela com todas as categorias e % do total", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByRole("img", { name: "Distribuição de despesas por categoria" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Despesas por categoria (anual)" })).toBeInTheDocument()
+    const tabela = screen.getByRole("table", { name: "Despesas por categoria no ano" })
+    for (const cab of ["Categoria", "Gasto (R$)", "% do total"]) {
+      expect(within(tabela).getByRole("button", { name: cab })).toBeInTheDocument()
+    }
+    const moradia = within(tabela).getByTestId("linha-Moradia")
+    expect(n(moradia.textContent)).toContain("R$ 36.000,00")
+    expect(moradia.textContent).toContain("60,0%")
+    expect(within(tabela).getByTestId("linha-Lazer").textContent).toContain("10,0%")
+    // "Outros" só existe no gráfico; a tabela traz o detalhe.
+    expect(within(tabela).queryByTestId("linha-Outros")).not.toBeInTheDocument()
+  })
+
+  it("% do total nulo mostra N/D", async () => {
+    await abrir(com({ categorias_ano: { ...analisesSintetica.categorias_ano, itens: [{ nome: "Moradia", gasto: 0, pct_total: null }] } }))
+    expect(within(screen.getByTestId("linha-Moradia")).getByText("N/D")).toBeInTheDocument()
+  })
+
+  it("sem categorias e sem aviso: 'Sem despesas registradas em AAAA.'", async () => {
+    await abrir(com({ categorias_ano: { ...analisesSintetica.categorias_ano, itens: [], grafico: [] } }))
+    expect(screen.getByText("Sem despesas registradas em 2026.")).toBeInTheDocument()
+  })
+
+  it("sem categorias com aviso de fonte: não conclui 'sem despesas'", async () => {
+    await abrir(com({
+      categorias_ano: { ...analisesSintetica.categorias_ano, itens: [], grafico: [] },
+      avisos: ["Fonte indisponível: despesas por categoria."],
+    }))
+    expect(screen.queryByText(/Sem despesas registradas/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Não foi possível confirmar as despesas de 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Fonte indisponível: despesas por categoria/)).toBeInTheDocument()
+  })
+
+  it("comparativo: gráfico e tabela com os anos", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByRole("img", { name: "Comparativo ano a ano" })).toBeInTheDocument()
+    const tabela = screen.getByRole("table", { name: "Comparativo ano a ano" })
+    for (const cab of ["Ano", "Receitas", "Investimentos", "Despesas"]) {
+      expect(within(tabela).getByRole("button", { name: cab })).toBeInTheDocument()
+    }
+    const l = within(tabela).getByTestId("linha-2026")
+    expect(l.textContent).toContain("2026")
+    expect(n(l.textContent)).toContain("R$ 120.000,00")
+    expect(n(l.textContent)).toContain("R$ 15.000,50")
+    expect(n(l.textContent)).toContain("R$ 80.000,00")
+  })
+
+  it("comparativo com valor nulo mostra N/D, não R$ 0,00", async () => {
+    await abrir(com({ comparativo: { aviso: null, anos: [
+      { ano: 2025, receitas: null, investimentos: 10000, despesas: 70000 },
+      { ano: 2026, receitas: 120000, investimentos: 15000, despesas: 80000 },
+    ] } }))
+    const l = within(screen.getByRole("table", { name: "Comparativo ano a ano" })).getByTestId("linha-2025")
+    expect(l.textContent).toContain("N/D")
+  })
+
+  it("comparativo com aviso da API: mostra o aviso, sem gráfico nem tabela", async () => {
+    await abrir(com({ comparativo: { anos: [], aviso: "O histórico anual não está disponível no momento." } }))
+    expect(screen.getByText("O histórico anual não está disponível no momento.")).toBeInTheDocument()
+    expect(screen.queryByRole("img", { name: "Comparativo ano a ano" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("table", { name: "Comparativo ano a ano" })).not.toBeInTheDocument()
+  })
+
+  it("comparativo com 1 ano: só o aviso; o patrimônio continua", async () => {
+    await abrir(com({
+      comparativo: { anos: [{ ano: 2026, receitas: 1, investimentos: 1, despesas: 1 }], aviso: "Comparativo ano a ano sem histórico: só há 1 ano de dados." },
+      patrimonio: [{ ano: 2026, investido: 1000, acumulado: 1000 }],
+    }))
+    expect(screen.getByText("Comparativo ano a ano sem histórico: só há 1 ano de dados.")).toBeInTheDocument()
+    expect(screen.queryByRole("table", { name: "Comparativo ano a ano" })).not.toBeInTheDocument()
+    expect(screen.getByRole("table", { name: "Evolução do patrimônio investido" })).toBeInTheDocument()
+  })
+
+  it("cartão por mês: gráfico e tabela, com mês sem lançamento em R$ 0,00", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByRole("img", { name: "Gastos com pagamento de cartão (mensal)" })).toBeInTheDocument()
+    const tabela = screen.getByRole("table", { name: "Pagamento de cartão por mês" })
+    expect(n(within(tabela).getByTestId("linha-3").textContent)).toContain("R$ 2.300,75")
+    expect(within(tabela).getByTestId("linha-3").textContent).toContain("03/2026")
+    expect(n(within(tabela).getByTestId("linha-2").textContent)).toContain("R$ 0,00")
+  })
+
+  it("cartão sem meses e sem aviso: 'Sem lançamentos de Pagamento de Cartão para AAAA.'", async () => {
+    await abrir(com({ cartao: { ...analisesSintetica.cartao, meses: [] } }))
+    expect(screen.getByText("Sem lançamentos de 'Pagamento de Cartão' para 2026.")).toBeInTheDocument()
+  })
+
+  it("cartão sem meses com aviso de fonte: não conclui 'sem lançamentos'", async () => {
+    await abrir(com({ cartao: { ...analisesSintetica.cartao, meses: [] }, avisos: ["Fonte indisponível: cartão."] }))
+    expect(screen.queryByText(/Sem lançamentos de/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Não foi possível confirmar os lançamentos de cartão de 2026/)).toBeInTheDocument()
+  })
+
+  it("patrimônio: dois gráficos simples (investido e acumulado) e tabela", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByRole("img", { name: "Investido por ano" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Acumulado investido" })).toBeInTheDocument()
+    const tabela = screen.getByRole("table", { name: "Evolução do patrimônio investido" })
+    for (const cab of ["Ano", "Investido no ano (R$)", "Acumulado investido (R$)"]) {
+      expect(within(tabela).getByRole("button", { name: cab })).toBeInTheDocument()
+    }
+    expect(n(within(tabela).getByTestId("linha-2026").textContent)).toContain("R$ 25.000,50")
+  })
+
+  it("sem patrimônio, diz que não há dados históricos", async () => {
+    await abrir(com({ patrimonio: [] }))
+    expect(screen.getByText("Sem dados históricos disponíveis.")).toBeInTheDocument()
+  })
+
+  it("avisa que o chat financeiro segue no Streamlit", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByText("O chat financeiro segue no Streamlit.")).toBeInTheDocument()
+  })
+
+  it("mostra os avisos da API", async () => {
+    await abrir(com({ avisos: ["Fonte indisponível: aportes do mês."] }))
+    expect(screen.getByText(/Fonte indisponível: aportes do mês/)).toBeInTheDocument()
+  })
+
+  it("seletores de ano trazem os anos da API, do mais novo ao mais antigo, no ano consultado", async () => {
+    await abrir(analisesSintetica)
+    for (const rotulo of ["Ano das categorias", "Ano do cartão"]) {
+      const sel = screen.getByLabelText(rotulo) as HTMLSelectElement
+      expect([...sel.options].map((o) => o.value)).toEqual(["2026", "2025"])
+      expect(sel.value).toBe("2026")
+    }
+  })
+
+  it("seletor mostra o ano consultado mesmo fora de anos_disponiveis", async () => {
+    await abrir(com({ categorias_ano: { ...analisesSintetica.categorias_ano, ano: 2030, anos_disponiveis: [], itens: [], grafico: [] } }))
+    const sel = screen.getByLabelText("Ano das categorias") as HTMLSelectElement
+    expect(sel.value).toBe("2030")
+  })
+
+  it("trocar o ano das categorias busca de novo com ano_categorias", async () => {
+    const api = await abrir(analisesSintetica)
+    fireEvent.change(screen.getByLabelText("Ano das categorias"), { target: { value: "2025" } })
+    await waitFor(() => expect(api.ultima("analises")?.searchParams.get("ano_categorias")).toBe("2025"))
+    expect(api.ultima("analises")?.searchParams.has("ano_cartao")).toBe(false)
+    expect(window.location.hash).toContain("ano_cat=2025")
+  })
+
+  it("trocar o ano do cartão busca de novo com ano_cartao", async () => {
+    const api = await abrir(analisesSintetica)
+    fireEvent.change(screen.getByLabelText("Ano do cartão"), { target: { value: "2025" } })
+    await waitFor(() => expect(api.ultima("analises")?.searchParams.get("ano_cartao")).toBe("2025"))
+    expect(window.location.hash).toContain("ano_cartao=2025")
+  })
+
+  it("?ano_cat e ?ano_cartao na URL vão para a API", async () => {
+    window.location.hash = "#/controle_financeiro?aba=analises&ano_cat=2025&ano_cartao=2024"
+    const api = mockarApi({ analises: analisesSintetica })
+    render(<Analises ano={2026} mes={12} />)
+    await screen.findByTestId("kpi-poupanca")
+    expect(api.ultima("analises")?.searchParams.get("ano_categorias")).toBe("2025")
+    expect(api.ultima("analises")?.searchParams.get("ano_cartao")).toBe("2024")
+  })
+
+  it("ano inválido na URL cai no padrão da API (não manda o parâmetro)", async () => {
+    window.location.hash = "#/controle_financeiro?aba=analises&ano_cat=lixo&ano_cartao=99999"
+    const api = mockarApi({ analises: analisesSintetica })
+    render(<Analises ano={2026} mes={12} />)
+    await screen.findByTestId("kpi-poupanca")
+    expect(api.ultima("analises")?.searchParams.has("ano_categorias")).toBe(false)
+    expect(api.ultima("analises")?.searchParams.has("ano_cartao")).toBe(false)
+  })
+
+  it("503 mostra a mensagem da API", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "Não foi possível carregar os lançamentos do mês." }), { status: 503 })))
+    render(<Analises ano={2026} mes={12} />)
+    expect(await screen.findByText(/Não foi possível carregar os lançamentos do mês/)).toBeInTheDocument()
+  })
+})

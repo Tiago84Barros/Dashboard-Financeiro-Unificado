@@ -145,6 +145,31 @@ de lançamentos continuam só no Streamlit.
 | Estados | Mês sem lançamentos: aviso do período | | | |
 | Estados | Fonte fora do ar: aviso com o nome da fonte | | | |
 
+## Tabela de conferência: Controle Financeiro, aba Análises (etapa 3b, só leitura)
+
+Mesmo preparo, na tela 💰 Controle Financeiro, seção 📈 Análises, com o mesmo
+mês e os mesmos anos de referência nas duas versões. O chat financeiro continua
+só no Streamlit. Preencha com os números de cada versão; sem valores reais neste
+arquivo.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| KPIs | Taxa de Poupança, descrição e cor | | | |
+| KPIs | Despesa Média / Dia e descrição | | | |
+| KPIs | Maior Categoria, descrição e cor | | | |
+| KPIs | Saldo Acumulado e cor | | | |
+| Categorias | Anos do seletor e ano padrão | | | |
+| Categorias | Primeira e última categoria, gasto e % do total | | | |
+| Categorias | Fatia "Outros" do gráfico (só no gráfico) | | | |
+| Comparativo | Receitas, investimentos e despesas de cada ano | | | |
+| Cartão | Anos do seletor e ano padrão | | | |
+| Cartão | Total de cada mês (mês sem lançamento = R$ 0,00) | | | |
+| Patrimônio | Investido no ano e acumulado de cada ano | | | |
+| Estados | Ano sem despesas: "Sem despesas registradas em AAAA." | | | |
+| Estados | Ano sem cartão: "Sem lançamentos de 'Pagamento de Cartão' para AAAA." | | | |
+| Estados | Só 1 ano de histórico: aviso no comparativo | | | |
+| Estados | Histórico anual fora do ar: aviso, sem "sem despesas" | | | |
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o

@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { baseFixture, dashboardFixture, mockarApi } from "@/test/controle_financeiro"
+import { analisesSintetica, baseFixture, dashboardFixture, mockarApi } from "@/test/controle_financeiro"
 import { TelaControleFinanceiro } from "./Tela"
 
-const corpos = { base: baseFixture, dashboard: dashboardFixture }
+const corpos = { base: baseFixture, dashboard: dashboardFixture, analises: analisesSintetica }
 
 beforeEach(() => { window.location.hash = "#/controle_financeiro" })
 afterEach(() => vi.unstubAllGlobals())
@@ -34,6 +34,26 @@ describe("Tela Controle Financeiro", () => {
     expect(window.location.hash).toContain("aba=ipca_pessoal")
     expect(screen.queryByTestId("kpi-renda")).not.toBeInTheDocument()
     expect(api.chamadas.filter((u) => u.pathname.endsWith("/dashboard"))).toHaveLength(1)
+  })
+
+  it("a aba Análises mostra a tela de análises, busca o mês e não diz 'ainda está no Streamlit'", async () => {
+    const api = mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    fireEvent.click(screen.getByRole("tab", { name: "📈 Análises" }))
+    expect(await screen.findByTestId("kpi-poupanca")).toBeInTheDocument()
+    expect(screen.queryByText("Esta seção ainda está no Streamlit.")).not.toBeInTheDocument()
+    expect(window.location.hash).toContain("aba=analises")
+    expect(api.ultima("analises")?.searchParams.get("ano")).toBe("2026")
+    expect(api.ultima("analises")?.searchParams.get("mes")).toBe("12")
+    expect(screen.getByText("O chat financeiro segue no Streamlit.")).toBeInTheDocument()
+  })
+
+  it("seção não disponível, mesmo com rota conhecida, segue como 'ainda está no Streamlit'", async () => {
+    window.location.hash = "#/controle_financeiro?aba=analises"
+    mockarApi({ ...corpos, base: { ...baseFixture, secoes: baseFixture.secoes.map((s) => (s.id === "analises" ? { ...s, disponivel: false } : s)) } })
+    render(<TelaControleFinanceiro />)
+    expect(await screen.findByText("Esta seção ainda está no Streamlit.")).toBeInTheDocument()
   })
 
   it("?mes=2026-11 busca ano=2026 e mes=11", async () => {

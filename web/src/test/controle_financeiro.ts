@@ -1,4 +1,4 @@
-import type { Base, Dashboard } from "@/telas/controle_financeiro/tipos"
+import type { Analises, Base, Dashboard } from "@/telas/controle_financeiro/tipos"
 
 export { mockarApi } from "./cnpj"
 
@@ -10,7 +10,7 @@ export const baseFixture: Base = {
   mes_padrao: { ano: 2026, mes: 12 },
   secoes: [
     { id: "dashboard", rotulo: "📊 Dashboard", disponivel: true },
-    { id: "analises", rotulo: "📈 Análises", disponivel: false },
+    { id: "analises", rotulo: "📈 Análises", disponivel: true },
     { id: "tabelas", rotulo: "📋 Tabelas", disponivel: false },
     { id: "a_pagar_e_receber", rotulo: "📅 A pagar e receber", disponivel: false },
     { id: "cartao_credito", rotulo: "💳 Cartão de Crédito", disponivel: false },
@@ -49,5 +49,49 @@ export const dashboardFixture: Dashboard = {
     total: 4,
     limite: 30,
   },
+  avisos: [],
+}
+
+export const analisesSintetica: Analises = {
+  kpis: {
+    poupanca: { valor: 20, tom: "positivo", descricao: "Aportes sobre a renda do mês." },
+    despesa_dia: { valor: 200.02, descricao: "Baseado em 30 dias · 12 lançamentos" },
+    maior_categoria: { nome: "Moradia", valor: 3000, descricao: "R$ 3.000,00 do total de despesas", tom: "alerta" },
+    saldo: { valor: 4000, status: "superavit", tom: "positivo", descricao: "Receitas − despesas − aportes do mês." },
+  },
+  categorias_ano: {
+    ano: 2026,
+    anos_disponiveis: [2026, 2025],
+    itens: [
+      { nome: "Moradia", gasto: 36000, pct_total: 60 },
+      { nome: "Mercado", gasto: 18000.5, pct_total: 30.0008 },
+      { nome: "Lazer", gasto: 6000, pct_total: 9.9992 },
+    ],
+    grafico: [
+      { nome: "Moradia", gasto: 36000 },
+      { nome: "Mercado", gasto: 18000.5 },
+      { nome: "Outros", gasto: 6000 },
+    ],
+  },
+  comparativo: {
+    anos: [
+      { ano: 2025, receitas: 100000, investimentos: 10000, despesas: 70000 },
+      { ano: 2026, receitas: 120000, investimentos: 15000.5, despesas: 80000 },
+    ],
+    aviso: null,
+  },
+  cartao: {
+    ano: 2026,
+    anos_disponiveis: [2026, 2025],
+    meses: [
+      { mes: 1, rotulo: "01/2026", total: 1500 },
+      { mes: 2, rotulo: "02/2026", total: 0 },
+      { mes: 3, rotulo: "03/2026", total: 2300.75 },
+    ],
+  },
+  patrimonio: [
+    { ano: 2025, investido: 10000, acumulado: 10000 },
+    { ano: 2026, investido: 15000.5, acumulado: 25000.5 },
+  ],
   avisos: [],
 }

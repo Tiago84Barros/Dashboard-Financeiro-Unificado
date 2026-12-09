@@ -3,8 +3,9 @@ import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { FiltroSelecao, useFiltroUrl } from "@/kit/Filtros"
 import { buscarBase } from "./api"
+import { Analises } from "./Analises"
 import { Dashboard } from "./Dashboard"
-import type { Base } from "./tipos"
+import type { Base, Secao } from "./tipos"
 
 const AVISO_LEITURA =
   "Somente leitura. Para lançar, editar ou dar baixa, use o app Streamlit (a escrita vem em etapa posterior do projeto)."
@@ -15,6 +16,12 @@ const valorMes = (ano: number, mes: number): string => `${ano}-${String(mes).pad
 function lerMes(valor: string): { ano: number; mes: number } {
   const [ano, mes] = valor.split("-").map(Number)
   return { ano, mes }
+}
+
+function conteudoSecao(secao: Secao, ano: number, mes: number) {
+  if (secao.disponivel && secao.id === "dashboard") return <Dashboard ano={ano} mes={mes} />
+  if (secao.disponivel && secao.id === "analises") return <Analises ano={ano} mes={mes} />
+  return <p style={{ color: "var(--texto-suave)" }}>Esta seção ainda está no Streamlit.</p>
 }
 
 function Corpo({ base }: { base: Base }) {
@@ -33,9 +40,7 @@ function Corpo({ base }: { base: Base }) {
       <Abas rotulo="Controle Financeiro" abas={base.secoes.map((s) => ({
         id: s.id,
         rotulo: s.rotulo,
-        conteudo: s.id === "dashboard" && s.disponivel
-          ? <Dashboard ano={ano} mes={mes} />
-          : <p style={{ color: "var(--texto-suave)" }}>Esta seção ainda está no Streamlit.</p>,
+        conteudo: conteudoSecao(s, ano, mes),
       }))} />
       <Avisos avisos={base.avisos} />
     </>
