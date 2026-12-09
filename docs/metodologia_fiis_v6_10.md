@@ -287,6 +287,17 @@ sendo o realizado visto hoje (o futuro, por definição, é lido depois).
   por isso, **conservador (sabe menos do que se sabia)**: ele mede "o que o
   nosso banco sabia na data", não "o que era público". Um PASSA aqui vale
   para o que o banco sabia; não prova ganho com o dado público completo.
+- **Só os proventos são filtrados pela data de gravação.** O VPA
+  (`_vpa_mensal` guarda a revisão mais nova, sem olhar `knowledge_at`) e os
+  fatores da fita (`_fator_bruto_ticker` preenche o passado com `bfill`, e
+  pode usar fita futura) continuam lidos como hoje. Eles mexem no preço e no
+  `dy_12m` calculado que B passa a usar, e esse efeito pode não se cancelar
+  entre A e B. A trava de vazamento abaixo só vale para os proventos. Por
+  isso a conclusão, qualquer que seja o veredito, é sobre "uma reconstrução
+  com **proventos** filtrados pela gravação", nunca sobre "o conhecimento
+  integral do banco na decisão". (Achado do Codex no pré-registro, antes de
+  qualquer medição; os dois gêmeos, VPA e fita, ficam reportados, sem mudar
+  a produção.)
 - Antes de 22/06/2026 (primeira carga) o banco não sabia de provento nenhum;
   decisões anteriores teriam `dy_12m` vazio. Só importa para decisões
   antigas, que a H6b **não** usa.
@@ -304,7 +315,13 @@ Igual ao da H6, com um ajuste: a trava de vazamento deixa de contar.
 
 - **PASSA** (como correção do `dy_12m`, nunca como ganho de retorno):
   limite inferior de `EAM(A) − EAM(B)` acima de zero **e** limite inferior de
-  `ρ(B) − ρ(A)` acima de −0,05.
+  `ρ(B) − ρ(A)` acima de −0,05. **Multiplicidade (fixada antes de medir, a
+  pedido do Codex):** a H6 e a H6b são duas variantes da mesma ideia nos
+  mesmos dados, então os intervalos da H6b são de **97,5%** (percentis 1,25 e
+  98,75 do bootstrap, correção de Bonferroni para duas variantes), não de
+  95%. Mesmo assim um PASSA é **exploratório**: o desenho não tem a barra do
+  acaso do laboratório (`maximo_esperado_do_acaso` vale para retornos, não
+  para erro de DY), e só vira proposta, nunca regra da tela.
 - **NÃO PASSA**: estimativa pontual de `EAM(A) − EAM(B) <= 0`, ou limite
   superior do intervalo abaixo de zero.
 - **NÃO TESTÁVEL COM ESTE DADO**: qualquer outro caso, incluindo menos de 30

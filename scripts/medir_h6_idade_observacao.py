@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""H6 do laboratório: limite de idade da observação no motor PIT de FII.
+"""H6 e H6b do laboratório: limite de idade da observação no motor PIT de FII.
 
 Mede, no armazém local e com o motor de produção, a regra A (observação mais
 nova sempre vale) contra a regra B (observação com mais de 45 dias não
@@ -9,10 +9,20 @@ sobrepõe o valor calculado), como pré-registrado em
 Não grava nada no banco. Escreve só ``local_staging/laboratorio/`` (fora do
 git). Rode da raiz do repositório:
 
-    python scripts/medir_h6_idade_observacao.py
+    python scripts/medir_h6_idade_observacao.py            # H6, motor de produção
+    python scripts/medir_h6_idade_observacao.py --gravacao # H6b, proventos pela
+                                                           # data de gravação
+
+A H6b (``docs/metodologia_fiis_v6_10.md``, "H6b") roda as regras A e B no motor
+com ``dividendos_gravados``: cada decisão só vê as linhas de provento com
+``created_at`` até o corte. A trava de vazamento do motor novo é conferida por
+outro caminho: o motor de produção rodado sobre um quadro em que as linhas
+gravadas depois do corte foram apagadas de fato. Qualquer diferença no
+``dy_12m`` anula a rodada.
 """
 from __future__ import annotations
 
+import argparse
 import copy
 import json
 import sys
@@ -44,10 +54,14 @@ TETO_CARREGADO_DEPOIS = 0.10
 METRICAS = ("dy_12m", "liquidez_diaria", "total_return_trend", "max_drawdown",
             "income_growth_per_share_3y", "income_recurrence")
 SAIDA = ROOT / "local_staging" / "laboratorio" / "h6_idade_observacao.json"
+SAIDA_GRAVACAO = ROOT / "local_staging" / "laboratorio" / "h6b_gravacao.json"
 
 
-def _rodar(limite, quadros, fita, fita_diaria) -> tuple[dict, dict]:
-    """Roda o motor e devolve (linhas por (data, ticker), score por (data, ticker))."""
+def _rodar(limite, quadros, fita, fita_diaria, gravados=None,
+           decisoes=DECISOES) -> tuple[dict, dict]:
+    """Roda o motor e devolve (linhas por (data, ticker), score por (data, ticker)).
+
+    ``gravados`` liga a H6b: as linhas brutas de provento, com ``created_at``."""
     prices, dividends, observations, exposures, funds = quadros
     capturadas: dict[tuple[str, str], dict] = {}
     original = pit.score_fiis_by_type
@@ -63,8 +77,8 @@ def _rodar(limite, quadros, fita, fita_diaria) -> tuple[dict, dict]:
     try:
         snaps = pit.reconstruct_snapshots(
             prices, dividends, observations, exposures, funds,
-            decision_dates=DECISOES, fita=fita, fita_diaria=fita_diaria,
-            idade_maxima_observacao_dias=limite)
+            decision_dates=list(decisoes), fita=fita, fita_diaria=fita_diaria,
+            idade_maxima_observacao_dias=limite, dividendos_gravados=gravados)
     finally:
         pit.score_fiis_by_type = original
     scores = {(s["reference_date"], s["ticker"]): float(s["score"]) for s in snaps
@@ -84,8 +98,11 @@ def _spearman(x, y) -> float:
     return float(pd.Series(x).rank().corr(pd.Series(y).rank()))
 
 
-def _bootstrap(tabela: pd.DataFrame) -> dict:
-    """IC de 95% por conglomerado de fundo: o fundo leva todas as suas decisões."""
+def _bootstrap(tabela: pd.DataFrame, nivel: float = 95.0) -> dict:
+    """IC por conglomerado de fundo: o fundo leva todas as suas decisões.
+
+    ``nivel`` 95 na H6; 97,5 na H6b (Bonferroni para as duas variantes)."""
+    cauda = (100.0 - nivel) / 2.0
     grupos = {t: g for t, g in tabela.groupby("ticker")}
     tickers = np.array(list(grupos))
     rng = np.random.default_rng(SEMENTE)
@@ -97,14 +114,41 @@ def _bootstrap(tabela: pd.DataFrame) -> dict:
         drho.append(_spearman(amostra["dy_b"], amostra["real"])
                     - _spearman(amostra["dy_a"], amostra["real"]))
     eam, drho = np.array(eam), np.array(drho)
-    pegar = lambda v: [float(np.nanpercentile(v, 2.5)), float(np.nanpercentile(v, 97.5))]  # noqa: E731
+    pegar = lambda v: [float(np.nanpercentile(v, cauda)),  # noqa: E731
+                       float(np.nanpercentile(v, 100.0 - cauda))]
     return {"eam_ic95": pegar(eam), "drho_ic95": pegar(drho)}
 
 
-def medir() -> dict:
+def _conferir_vazamento(linhas_a, quadros, gravados, fita, fita_diaria) -> dict:
+    """Trava da H6b: o motor novo não pode usar linha gravada depois do corte.
+
+    Caminho independente: para cada decisão, apaga de fato do quadro as linhas
+    com ``created_at`` depois do corte e roda o motor de PRODUÇÃO (sem
+    ``dividendos_gravados``). O ``dy_12m`` tem de ser idêntico ao do motor novo.
+    """
+    prices, _, observations, exposures, funds = quadros
+    criado = pd.to_datetime(gravados["created_at"], utc=True)
+    divergentes = 0
+    comparados = 0
+    for data in DECISOES:
+        corte = pd.Timestamp(data + "T23:59:59Z")
+        conhecidas = pit.proventos_por_evento(gravados[(criado <= corte).to_numpy()])
+        so_conhecido = (prices, conhecidas, observations, exposures, funds)
+        outro, _ = _rodar(None, so_conhecido, fita, fita_diaria, decisoes=[data])
+        for (d, t), linha in linhas_a.items():
+            if d != data:
+                continue
+            comparados += 1
+            if _diferem(linha.get("dy_12m"), outro.get((d, t), {}).get("dy_12m")):
+                divergentes += 1
+    return {"comparados": comparados, "divergentes": divergentes}
+
+
+def medir(gravacao: bool = False) -> dict:
     engine = create_engine(_warehouse_url().replace("postgresql://", "postgresql+psycopg2://"))
     with engine.connect() as conn:
         quadros = pit._load_frames(conn)
+        gravados = pit._load_dividendos_gravados(conn) if gravacao else None
         fita = pit._load_fita_mensal(conn)
         fita_diaria = pit._load_fita_diaria(conn)
         bruto = pd.read_sql(text(
@@ -120,8 +164,13 @@ def medir() -> dict:
     renda = renda_total.dropna(subset=["ex_date"]).copy()
     ultimo_provento = renda.loc[renda["ex_date"] <= hoje, "ex_date"].max()
 
-    linhas_a, score_a = _rodar(None, quadros, fita, fita_diaria)
-    linhas_b, score_b = _rodar(LIMITE_DIAS, quadros, fita, fita_diaria)
+    linhas_a, score_a = _rodar(None, quadros, fita, fita_diaria, gravados)
+    linhas_b, score_b = _rodar(LIMITE_DIAS, quadros, fita, fita_diaria, gravados)
+    if gravacao:
+        # A produção de hoje (sem ``dividendos_gravados``), só para as descritivas.
+        linhas_prod, _ = _rodar(None, quadros, fita, fita_diaria)
+        vazamento = _conferir_vazamento(linhas_a, quadros, gravados, fita, fita_diaria)
+        criado_bruto = pd.to_datetime(gravados["created_at"], utc=True)
 
     bruto["ex_date"] = pd.to_datetime(bruto["ex_date"], errors="coerce")
     bruto["created_at"] = pd.to_datetime(bruto["created_at"], utc=True)
@@ -173,7 +222,16 @@ def medir() -> dict:
                     mudam[m] += 1
             if _diferem(ra.get("dy_12m"), rb.get("dy_12m")):
                 diferentes.append(t)
-        janela = renda[(renda["ex_date"] > d - pd.Timedelta(days=365)) & (renda["ex_date"] <= d)]
+        if gravacao:
+            # H6b: "paga todo mês" conta só o que o banco sabia na decisão.
+            sabida = pit.proventos_por_evento(gravados[(criado_bruto <= corte).to_numpy()])
+            renda_do_dia = renda_por_evento(sabida).copy()
+            renda_do_dia["ex_date"] = pd.to_datetime(renda_do_dia["ex_date"], errors="coerce")
+            renda_do_dia = renda_do_dia.dropna(subset=["ex_date"])
+        else:
+            renda_do_dia = renda
+        janela = renda_do_dia[(renda_do_dia["ex_date"] > d - pd.Timedelta(days=365))
+                              & (renda_do_dia["ex_date"] <= d)]
         meses = janela.assign(mes=janela["ex_date"].dt.to_period("M")).groupby("ticker")["mes"].nunique()
         mensais = [t for t in diferentes if int(meses.get(t, 0)) >= MESES_MINIMOS]
         futuro = renda[(renda["ex_date"] > d) & (renda["ex_date"] <= fim)]
@@ -201,6 +259,10 @@ def medir() -> dict:
             & (primeiro_carregamento["data_efetiva"] <= d)
             & (primeiro_carregamento["created_at"] > corte)]
         depois = sorted(set(novos["ticker"]) & set(mensais))
+        if gravacao:
+            # Na H6b o vazamento não se mede por proveniência, mas pela rodada
+            # independente (``_conferir_vazamento``): aqui só se descreve.
+            depois = []
         elegiveis = obs[(obs["knowledge_at"] <= corte) & (obs["reference_date"] <= d)
                         & (obs["metric_name"] == "dy_12m") & obs["ticker"].isin(diferentes)]
         empates = elegiveis.groupby(["ticker", "reference_date", "knowledge_at"])["value_numeric"].nunique()
@@ -217,6 +279,26 @@ def medir() -> dict:
             "empates_de_observacao_com_valor_diferente": int((empates > 1).sum()),
             "fundos_com_evento_de_cotas_no_horizonte": len(com_evento_de_cotas),
         }
+        if gravacao:
+            hoje_mensais = renda[(renda["ex_date"] > d - pd.Timedelta(days=365))
+                                 & (renda["ex_date"] <= d)]
+            hoje_meses = (hoje_mensais.assign(mes=hoje_mensais["ex_date"].dt.to_period("M"))
+                          .groupby("ticker")["mes"].nunique())
+            mensais_hoje = {t for t in tickers if int(hoje_meses.get(t, 0)) >= MESES_MINIMOS}
+            muda = [t for t in tickers
+                    if _diferem(linhas_prod.get((data, t), {}).get("dy_12m"), linhas_a[(data, t)].get("dy_12m"))]
+            ambos = [abs(float(linhas_prod.get((data, t), {})["dy_12m"])
+                         - float(linhas_a[(data, t)]["dy_12m"])) * 100
+                     for t in muda if linhas_prod.get((data, t), {}).get("dy_12m") is not None
+                     and linhas_a[(data, t)].get("dy_12m") is not None]
+            por_decisao[data]["motor_novo_vs_producao"] = {
+                "fundos_que_mudam_dy_12m": len(muda),
+                "variacao_mediana_pp": float(np.median(ambos)) if ambos else None,
+                "mensais_hoje": len(mensais_hoje),
+                "mensais_que_perdem_dy_12m": sum(
+                    1 for t in mensais_hoje
+                    if linhas_prod.get((data, t), {}).get("dy_12m") is not None
+                    and linhas_a[(data, t)].get("dy_12m") is None)}
         if data in PRIMARIAS:
             for t in diferentes:
                 if t in com_evento_de_cotas:
@@ -242,7 +324,7 @@ def medir() -> dict:
     parcela_depois = float(primario["carregado_depois"].mean()) if len(primario) else None
     resultado["parcela_com_dividendo_carregado_depois"] = parcela_depois
     if len(primario):
-        ic = _bootstrap(primario)
+        ic = _bootstrap(primario, 97.5 if gravacao else 95.0)
         eam = float((primario["erro_a"] - primario["erro_b"]).mean())
         rho_a = _spearman(primario["dy_a"], primario["real"])
         rho_b = _spearman(primario["dy_b"], primario["real"])
@@ -250,8 +332,10 @@ def medir() -> dict:
             "fundos": fundos_primarios, "eam_a": float(primario["erro_a"].mean()),
             "eam_b": float(primario["erro_b"].mean()), "eam_a_menos_b": eam,
             "rho_a": rho_a, "rho_b": rho_b, "rho_b_menos_a": rho_b - rho_a, **ic}
-        if (fundos_primarios < MINIMO_FUNDOS
-                or (parcela_depois or 0) > TETO_CARREGADO_DEPOIS):
+        if gravacao and vazamento["divergentes"] > 0:
+            veredito = "RODADA NULA (vazamento no motor novo)"
+        elif fundos_primarios < MINIMO_FUNDOS or (
+                not gravacao and (parcela_depois or 0) > TETO_CARREGADO_DEPOIS):
             veredito = "NÃO TESTÁVEL COM ESTE DADO"
         elif ic["eam_ic95"][0] > 0 and ic["drho_ic95"][0] > MARGEM_SPEARMAN:
             veredito = "PASSA"
@@ -260,7 +344,12 @@ def medir() -> dict:
         else:
             veredito = "NÃO TESTÁVEL COM ESTE DADO"
     else:
-        veredito = "NÃO TESTÁVEL COM ESTE DADO"
+        veredito = ("RODADA NULA (vazamento no motor novo)"
+                    if gravacao and vazamento["divergentes"] > 0
+                    else "NÃO TESTÁVEL COM ESTE DADO")
+    if gravacao:
+        resultado["motor"] = "H6b (dividendos_gravados)"
+        resultado["vazamento_motor_novo"] = vazamento
     resultado["veredito"] = veredito
     if len(outros):
         resultado["descritivo_fora_do_primario"] = {
@@ -273,12 +362,16 @@ def medir() -> dict:
         ordenado = sorted(((s, t) for (d, t), s in scores.items() if d == final), reverse=True)
         topo[nome] = [t for _, t in ordenado[:12]]
     resultado["top12_30_11"] = {"sobreposicao": len(set(topo["a"]) & set(topo["b"]))}
-    SAIDA.parent.mkdir(parents=True, exist_ok=True)
-    SAIDA.write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
+    saida = SAIDA_GRAVACAO if gravacao else SAIDA
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    saida.write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
     if len(tabela):
-        tabela.to_csv(SAIDA.with_suffix(".csv"), index=False)
+        tabela.to_csv(saida.with_suffix(".csv"), index=False)
     return resultado
 
 
 if __name__ == "__main__":
-    print(json.dumps(medir(), ensure_ascii=False, indent=2))
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--gravacao", action="store_true",
+                    help="H6b: proventos pela data de gravação (created_at)")
+    print(json.dumps(medir(ap.parse_args().gravacao), ensure_ascii=False, indent=2))
