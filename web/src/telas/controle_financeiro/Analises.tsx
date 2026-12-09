@@ -42,12 +42,12 @@ type AnoComp = Dados["comparativo"]["anos"][number]
 type MesCartao = Dados["cartao"]["meses"][number]
 type AnoPat = Dados["patrimonio"][number]
 
-function CategoriasAno({ cat, temAviso }: { cat: Dados["categorias_ano"]; temAviso: boolean }) {
+function CategoriasAno({ cat }: { cat: Dados["categorias_ano"] }) {
   if (cat.itens.length === 0) {
     return (
       <p style={mudo}>
-        {temAviso
-          ? `Não foi possível confirmar as despesas de ${cat.ano}: há fontes indisponíveis (veja os avisos).`
+        {cat.indisponivel
+          ? `Não foi possível confirmar as despesas de ${cat.ano}: a fonte está indisponível (veja os avisos).`
           : `Sem despesas registradas em ${cat.ano}.`}
       </p>
     )
@@ -88,12 +88,12 @@ function Comparativo({ comparativo }: { comparativo: Dados["comparativo"] }) {
   )
 }
 
-function CartaoMensal({ cartao, temAviso }: { cartao: Dados["cartao"]; temAviso: boolean }) {
+function CartaoMensal({ cartao }: { cartao: Dados["cartao"] }) {
   if (cartao.meses.length === 0) {
     return (
       <p style={mudo}>
-        {temAviso
-          ? `Não foi possível confirmar os lançamentos de cartão de ${cartao.ano}: há fontes indisponíveis (veja os avisos).`
+        {cartao.indisponivel
+          ? `Não foi possível confirmar os lançamentos de cartão de ${cartao.ano}: a fonte está indisponível (veja os avisos).`
           : `Sem lançamentos de 'Pagamento de Cartão' para ${cartao.ano}.`}
       </p>
     )
@@ -142,7 +142,6 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
                   buscar={() => buscarAnalises(ano, mes, anoCat, anoCartao)}>
       {(d) => {
         const k = d.kpis
-        const temAviso = d.avisos.length > 0
         return (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -151,21 +150,21 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
                        detalhe={k.poupanca.descricao} tom={k.poupanca.tom} />
               <KpiCard id="despesa-dia" titulo="Despesa Média / Dia" valor={moeda(k.despesa_dia.valor)}
                        detalhe={k.despesa_dia.descricao} tom="info" />
-              <KpiCard id="maior-categoria" titulo="Maior Categoria" valor={k.maior_categoria.nome ?? "N/D"}
+              <KpiCard id="maior-categoria" titulo="Maior Categoria" valor={k.maior_categoria.nome ?? "N/D"} quebraValor
                        detalhe={k.maior_categoria.descricao} tom={k.maior_categoria.tom} />
               <KpiCard id="saldo" titulo="Saldo Acumulado" valor={moeda(k.saldo.valor)}
                        detalhe={k.saldo.descricao} tom={k.saldo.tom} />
             </div>
             <Secao titulo="Distribuição de despesas por categoria (anual)">
               <SeletorAno nome="ano_cat" rotulo="Ano das categorias" disponiveis={d.categorias_ano.anos_disponiveis} atual={d.categorias_ano.ano} />
-              <Cartao><CategoriasAno cat={d.categorias_ano} temAviso={temAviso} /></Cartao>
+              <Cartao><CategoriasAno cat={d.categorias_ano} /></Cartao>
             </Secao>
             <Secao titulo="Comparativo ano a ano">
               <Cartao><Comparativo comparativo={d.comparativo} /></Cartao>
             </Secao>
             <Secao titulo="Gastos com pagamento de cartão (mensal)">
               <SeletorAno nome="ano_cartao" rotulo="Ano do cartão" disponiveis={d.cartao.anos_disponiveis} atual={d.cartao.ano} />
-              <Cartao><CartaoMensal cartao={d.cartao} temAviso={temAviso} /></Cartao>
+              <Cartao><CartaoMensal cartao={d.cartao} /></Cartao>
             </Secao>
             <Secao titulo="Evolução do patrimônio investido (ano a ano)">
               <Cartao><Patrimonio patrimonio={d.patrimonio} aviso={d.comparativo.aviso} /></Cartao>

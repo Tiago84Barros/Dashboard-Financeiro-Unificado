@@ -159,6 +159,8 @@ def test_fluxo_mensal_falhando_nao_inventa_taxa_de_poupanca(fontes):
     assert p["valor"] is None and p["tom"] == "info"
     # O saldo não depende do aporte; o status sem aporte só afirma o déficit.
     assert r["kpis"]["saldo"]["valor"] == 2000.0 and r["kpis"]["saldo"]["status"] is None
+    # Status desconhecido não é "verde": tom neutro (info).
+    assert r["kpis"]["saldo"]["tom"] == "info"
     # O resto da tela segue.
     assert r["categorias_ano"]["itens"]
 
@@ -195,14 +197,33 @@ def test_categorias_do_ano_falhando_vira_aviso_e_nao_sem_despesas(fontes):
     r = _montar()
     assert any("categoria" in a for a in r["avisos"])
     assert r["categorias_ano"]["itens"] == [] and r["categorias_ano"]["grafico"] == []
-    # As outras partes não caem junto.
+    assert r["categorias_ano"]["indisponivel"] is True
+    # As outras partes não caem junto (e só o bloco que falhou fica indisponível).
     assert r["comparativo"]["anos"] and r["cartao"]["meses"]
+    assert r["cartao"]["indisponivel"] is False
 
 
 def test_ano_sem_gasto_vira_lista_vazia_sem_aviso(fontes):
     fontes["cats"] = []
     r = _montar()
     assert r["categorias_ano"]["itens"] == [] and r["avisos"] == []
+    assert r["categorias_ano"]["indisponivel"] is False
+
+
+def test_bloco_vazio_legitimo_nao_fica_indisponivel_quando_outra_fonte_falha(fontes):
+    fontes["cats"] = []
+    fontes["cartao"] = RuntimeError("falha")
+    r = _montar()
+    assert r["avisos"]  # o cartão falhou
+    assert r["categorias_ano"]["itens"] == [] and r["categorias_ano"]["indisponivel"] is False
+    assert r["cartao"]["indisponivel"] is True
+
+
+def test_cartao_vazio_legitimo_nao_fica_indisponivel_quando_outra_fonte_falha(fontes):
+    fontes["cats"] = RuntimeError("falha")
+    r = _montar(ano_cartao=2024)
+    assert r["cartao"]["meses"] == [] and r["cartao"]["indisponivel"] is False
+    assert r["categorias_ano"]["indisponivel"] is True
 
 
 # ── comparativo e patrimônio ────────────────────────────────────────────────
@@ -292,8 +313,9 @@ def test_cartao_falhando_vira_aviso_e_nao_zero(fontes):
     fontes["cartao"] = RuntimeError("falha")
     r = _montar()
     assert any("cartão" in a for a in r["avisos"])
-    assert r["cartao"]["meses"] == []
+    assert r["cartao"]["meses"] == [] and r["cartao"]["indisponivel"] is True
     assert r["comparativo"]["anos"] and r["categorias_ano"]["itens"]
+    assert r["categorias_ano"]["indisponivel"] is False
 
 
 def test_cartao_de_um_ano_falhando_so_tira_aquele_ano(fontes):
@@ -306,7 +328,19 @@ def test_cartao_de_um_ano_falhando_so_tira_aquele_ano(fontes):
     r = _montar()
     assert r["cartao"]["anos_disponiveis"] == [2025]
     assert r["cartao"]["ano"] == 2025 and r["cartao"]["meses"]
+    assert r["cartao"]["indisponivel"] is False  # o ano exibido foi lido
     assert any("cartão de 2026" in a for a in r["avisos"])
+
+
+def test_cartao_do_ano_pedido_que_falha_fica_indisponivel(fontes):
+    def cartao(ano):
+        if ano == 2026:
+            raise RuntimeError("falha")
+        return _cartao(ano)
+
+    fontes["cartao"] = cartao
+    c = _montar(ano_cartao=2026)["cartao"]
+    assert c["ano"] == 2026 and c["meses"] == [] and c["indisponivel"] is True
 
 
 # ── fonte base e tipos ──────────────────────────────────────────────────────

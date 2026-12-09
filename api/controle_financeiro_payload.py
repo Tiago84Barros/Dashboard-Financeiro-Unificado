@@ -188,7 +188,7 @@ def montar_dashboard(ano: int, mes: int) -> dict:
             "saldo": {
                 "valor": ind["saldo"],
                 "status": status,
-                "tom": tom_saldo(status) if status else "positivo",
+                "tom": tom_saldo(status) if status else "info",
                 "descricao": descricao_saldo(status or "", aportes),
             },
             "comprometido": {
@@ -248,7 +248,7 @@ def _kpis_analises(d: dict, aportes: float | None) -> dict:
                             "valor": _f_ou_none(maior["gasto"]),
                             "descricao": maior["descricao"], "tom": maior["tom"]},
         "saldo": {"valor": ind["saldo"], "status": status,
-                  "tom": tom_saldo(status) if status else "positivo",
+                  "tom": tom_saldo(status) if status else "info",
                   "descricao": DESCRICAO_SALDO_ANALISES},
     }
 
@@ -266,13 +266,15 @@ def _historico_anual(avisos: list[str]) -> dict | None:
 
 
 def _categorias_do_ano(ano: int, anos: list[int], avisos: list[str]) -> dict:
-    cats = ler_fonte(f"gastos por categoria de {ano}",
-                     lambda: get_gastos_categoria_anual_estrito(ano), None, avisos)
-    cats = cats or []  # fonte que falhou já tem aviso; bloco vazio, nunca "sem despesas" inventado
+    lidas = ler_fonte(f"gastos por categoria de {ano}",
+                      lambda: get_gastos_categoria_anual_estrito(ano), None, avisos)
+    # Fonte que falhou já tem aviso; o bloco vem vazio e ``indisponivel``, nunca "sem despesas".
+    cats = lidas or []
     total = sum(float(c["gasto"]) for c in cats)
     return {
         "ano": ano,
         "anos_disponiveis": sorted(anos, reverse=True),
+        "indisponivel": lidas is None,
         "itens": [{"nome": str(c["nome"]), "gasto": float(c["gasto"]),
                    "pct_total": float(c["gasto"]) / total * 100 if total > 0 else None}
                   for c in cats],
@@ -312,8 +314,10 @@ def _cartao_do_ano(ano: int | None, anos: list[int], hoje: date, avisos: list[st
     disponiveis = (sorted((a for a in anos if por_ano[a]), reverse=True)
                    or sorted(anos, reverse=True))
     escolhido = ano if ano is not None else (disponiveis[0] if disponiveis else hoje.year)
+    lidos = ler(escolhido)
     return {"ano": escolhido, "anos_disponiveis": disponiveis,
-            "meses": serie_cartao_mensal(ler(escolhido) or [], escolhido, hoje)}
+            "indisponivel": lidos is None,  # a leitura do ano EXIBIDO falhou
+            "meses": serie_cartao_mensal(lidos or [], escolhido, hoje)}
 
 
 def montar_analises(

@@ -15,6 +15,7 @@ from api.comum import TelaIndisponivel
 from core.controle import get_gastos_categoria_anual_estrito, get_historico_anual
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import (
+    POUPANCA_META,
     ROTULO_STATUS_CAIXA,
     leitura_do_mes,
     maior_posicao,
@@ -43,7 +44,7 @@ from core.secoes_app import visiveis_da_sessao
 
 _CAIXA = "controle_financeiro"
 _CARTEIRA = "investimentos"
-_META_POUPANCA = 30.0
+_META_POUPANCA = float(POUPANCA_META)
 # Mesmo fuso da tela do Streamlit (views/dashboard_geral.py::render).
 _FUSO = "America/Cayenne"
 

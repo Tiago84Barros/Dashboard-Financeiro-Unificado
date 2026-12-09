@@ -54,14 +54,18 @@ export const dashboardFixture: Dashboard = {
 
 export const analisesSintetica: Analises = {
   kpis: {
-    poupanca: { valor: 20, tom: "positivo", descricao: "Aportes sobre a renda do mês." },
+    poupanca: {
+      valor: 20, tom: "alerta",
+      descricao: "(Sobra do mês R$ 600,00 + aportes R$ 400,00) / renda, com teto na renda · meta de referência: 30%.",
+    },
     despesa_dia: { valor: 200.02, descricao: "Baseado em 30 dias · 12 lançamentos" },
-    maior_categoria: { nome: "Moradia", valor: 3000, descricao: "R$ 3.000,00 do total de despesas", tom: "alerta" },
-    saldo: { valor: 4000, status: "superavit", tom: "positivo", descricao: "Receitas − despesas − aportes do mês." },
+    maior_categoria: { nome: "Moradia", valor: 3000, descricao: "R$ 3.000,00 (75% do orçamento)", tom: "alerta" },
+    saldo: { valor: 4000, status: "superavit", tom: "positivo", descricao: "Receitas − despesas no período; aportes não reduzem este saldo." },
   },
   categorias_ano: {
     ano: 2026,
     anos_disponiveis: [2026, 2025],
+    indisponivel: false,
     itens: [
       { nome: "Moradia", gasto: 36000, pct_total: 60 },
       { nome: "Mercado", gasto: 18000.5, pct_total: 30.0008 },
@@ -83,6 +87,7 @@ export const analisesSintetica: Analises = {
   cartao: {
     ano: 2026,
     anos_disponiveis: [2026, 2025],
+    indisponivel: false,
     meses: [
       { mes: 1, rotulo: "01/2026", total: 1500 },
       { mes: 2, rotulo: "02/2026", total: 0 },

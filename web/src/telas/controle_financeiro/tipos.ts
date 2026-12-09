@@ -68,11 +68,19 @@ export interface Analises {
   categorias_ano: {
     ano: number
     anos_disponiveis: number[]
+    /** true só quando a leitura deste bloco falhou (vazio + indisponivel != "sem despesas"). */
+    indisponivel: boolean
     itens: ItemCategoriaAno[]
     grafico: { nome: string; gasto: number }[]
   }
   comparativo: { anos: AnoComparativo[]; aviso: string | null }
-  cartao: { ano: number; anos_disponiveis: number[]; meses: MesCartao[] }
+  cartao: {
+    ano: number
+    anos_disponiveis: number[]
+    /** true só quando a leitura do ano exibido falhou. */
+    indisponivel: boolean
+    meses: MesCartao[]
+  }
   patrimonio: AnoPatrimonio[]
   avisos: string[]
 }

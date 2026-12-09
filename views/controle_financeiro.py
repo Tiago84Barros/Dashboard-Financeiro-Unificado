@@ -284,9 +284,6 @@ def _fig_historico(historico: list, fluxo_inv: dict | None = None) -> go.Figure:
 _COR_OUTROS = "#6B7280"
 
 
-_agrupar_categorias_pequenas = agrupar_categorias_pequenas
-
-
 def _cores_categorias(cats: list) -> list:
     """Uma cor por categoria; o grupo "Outros" sempre em cinza."""
     cores = []

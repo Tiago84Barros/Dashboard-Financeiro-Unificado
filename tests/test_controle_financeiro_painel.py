@@ -301,10 +301,10 @@ def test_agrupar_nao_muda_a_entrada():
     assert cats == copia
 
 
-def test_apelido_da_view_aponta_para_core():
-    from views.controle_financeiro import _agrupar_categorias_pequenas
+def test_view_nao_guarda_apelido_morto_do_agrupador():
+    import views.controle_financeiro as view
 
-    assert _agrupar_categorias_pequenas is agrupar_categorias_pequenas
+    assert not hasattr(view, "_agrupar_categorias_pequenas")
 
 
 def test_serie_cartao_ano_corrente_vai_de_janeiro_ao_mes_atual():
@@ -356,6 +356,19 @@ def test_patrimonio_investido_zero_cai_no_saldo_positivo():
     assert [i["acumulado"] for i in r] == [800.0, 800.0, 1000.0]
 
 
+def test_patrimonio_investido_saldo_none_conta_zero():
+    # Sem investimento e sem saldo (None): nada a somar, como a view tratava.
+    por_ano = {2024: {"investimentos": None, "saldo": None},
+               2025: {"investimentos": 0, "saldo": 300.0}}
+    r = patrimonio_investido(por_ano, [2024, 2025])
+    assert [(i["investido"], i["acumulado"]) for i in r] == [(0.0, 0.0), (300.0, 300.0)]
+
+
+def test_patrimonio_investido_saldo_ausente_conta_zero():
+    r = patrimonio_investido({2024: {}}, [2024])
+    assert r == [{"ano": 2024, "investido": 0.0, "acumulado": 0.0}]
+
+
 def test_patrimonio_investido_sem_anos():
     assert patrimonio_investido({}, []) == []
 
@@ -404,3 +417,31 @@ def test_grafico_de_patrimonio_do_chat_usa_a_mesma_regra(monkeypatch):
          2025: {"investimentos": 250.5, "saldo": 0.0}}, [2023, 2024, 2025])
     assert list(fig.data[0].y) == [i["acumulado"] for i in esperado] == [800.0, 800.0, 1050.5]
     assert list(fig.data[0].x) == ["2023", "2024", "2025"]
+
+
+# ── uma régua só para a taxa de poupança (Controle Financeiro e Dashboard Geral) ──
+
+@pytest.mark.parametrize("taxa", [-5.0, 0.0, 14.99, 15.0, 29.99, 30.0, 60.0])
+@pytest.mark.parametrize("caixa_anterior", [False, True])
+def test_tom_poupanca_e_tom_taxa_dao_o_mesmo_tom(taxa, caixa_anterior):
+    from core.dashboard_geral_calc import tom_taxa
+
+    assert tom_poupanca(taxa, caixa_anterior) == tom_taxa(taxa, caixa_anterior)
+
+
+@pytest.mark.parametrize("taxa,esperado", [
+    (-5.0, "negativo"), (14.99, "negativo"), (15.0, "alerta"),
+    (29.99, "alerta"), (30.0, "positivo"), (60.0, "positivo"),
+])
+def test_tabela_de_tons_da_taxa_nos_dois_caminhos(taxa, esperado):
+    from core.dashboard_geral_calc import tom_taxa
+
+    assert tom_poupanca(taxa, False) == tom_taxa(taxa, False) == esperado
+
+
+def test_limiares_da_taxa_moram_num_lugar_so():
+    import core.dashboard_geral_calc as calc
+
+    assert (calc.POUPANCA_META, calc.POUPANCA_ATENCAO) == (30, 15)
+    # nenhuma outra cópia dos limiares em core/controle_financeiro_painel.py
+    assert not hasattr(painel, "_POUPANCA_META") and not hasattr(painel, "_POUPANCA_ATENCAO")

@@ -43,15 +43,15 @@ describe("aba Análises do Controle Financeiro", () => {
     const poupanca = screen.getByTestId("kpi-poupanca")
     expect(poupanca.textContent).toContain("Taxa de Poupança")
     expect(poupanca.textContent).toContain("20,00%")
-    expect(poupanca.textContent).toContain("Aportes sobre a renda do mês.")
-    expect(poupanca.innerHTML).toContain("var(--cor-positivo)")
+    expect(n(poupanca.textContent)).toContain("(Sobra do mês R$ 600,00 + aportes R$ 400,00) / renda")
+    expect(poupanca.innerHTML).toContain("var(--cor-alerta)")
     const dia = screen.getByTestId("kpi-despesa-dia")
     expect(dia.textContent).toContain("Despesa Média / Dia")
     expect(n(dia.textContent)).toContain("R$ 200,02")
     expect(dia.textContent).toContain("Baseado em 30 dias · 12 lançamentos")
     const maior = screen.getByTestId("kpi-maior-categoria")
     expect(maior.textContent).toContain("Moradia")
-    expect(maior.textContent).toContain("R$ 3.000,00 do total de despesas")
+    expect(n(maior.textContent)).toContain("R$ 3.000,00 (75% do orçamento)")
     expect(maior.innerHTML).toContain("var(--cor-alerta)")
     const saldo = screen.getByTestId("kpi-saldo")
     expect(saldo.textContent).toContain("Saldo Acumulado")
@@ -69,7 +69,7 @@ describe("aba Análises do Controle Financeiro", () => {
   })
 
   it("maior categoria sem nome mostra N/D", async () => {
-    await abrir(com({ kpis: { ...analisesSintetica.kpis, maior_categoria: { nome: null, valor: null, descricao: "Sem despesas no mês.", tom: "info" } } }))
+    await abrir(com({ kpis: { ...analisesSintetica.kpis, maior_categoria: { nome: null, valor: null, descricao: "Sem dados.", tom: "info" } } }))
     expect(screen.getByTestId("kpi-maior-categoria").textContent).toContain("N/D")
   })
 
@@ -99,14 +99,23 @@ describe("aba Análises do Controle Financeiro", () => {
     expect(screen.getByText("Sem despesas registradas em 2026.")).toBeInTheDocument()
   })
 
-  it("sem categorias com aviso de fonte: não conclui 'sem despesas'", async () => {
+  it("categorias indisponíveis: não conclui 'sem despesas'", async () => {
     await abrir(com({
-      categorias_ano: { ...analisesSintetica.categorias_ano, itens: [], grafico: [] },
-      avisos: ["Fonte indisponível: despesas por categoria."],
+      categorias_ano: { ...analisesSintetica.categorias_ano, itens: [], grafico: [], indisponivel: true },
+      avisos: ["Fonte indisponível: gastos por categoria de 2026 (RuntimeError)."],
     }))
     expect(screen.queryByText(/Sem despesas registradas/)).not.toBeInTheDocument()
     expect(screen.getByText(/Não foi possível confirmar as despesas de 2026/)).toBeInTheDocument()
-    expect(screen.getByText(/Fonte indisponível: despesas por categoria/)).toBeInTheDocument()
+    expect(screen.getByText(/Fonte indisponível: gastos por categoria de 2026/)).toBeInTheDocument()
+  })
+
+  it("outra fonte falha, mas as categorias estão vazias de verdade: continua 'Sem despesas'", async () => {
+    await abrir(com({
+      categorias_ano: { ...analisesSintetica.categorias_ano, itens: [], grafico: [] },
+      avisos: ["Fonte indisponível: gastos de cartão de 2026 (RuntimeError)."],
+    }))
+    expect(screen.getByText("Sem despesas registradas em 2026.")).toBeInTheDocument()
+    expect(screen.queryByText(/Não foi possível confirmar as despesas/)).not.toBeInTheDocument()
   })
 
   it("comparativo: gráfico e tabela com os anos", async () => {
@@ -163,10 +172,30 @@ describe("aba Análises do Controle Financeiro", () => {
     expect(screen.getByText("Sem lançamentos de 'Pagamento de Cartão' para 2026.")).toBeInTheDocument()
   })
 
-  it("cartão sem meses com aviso de fonte: não conclui 'sem lançamentos'", async () => {
-    await abrir(com({ cartao: { ...analisesSintetica.cartao, meses: [] }, avisos: ["Fonte indisponível: cartão."] }))
+  it("cartão indisponível: não conclui 'sem lançamentos'", async () => {
+    await abrir(com({
+      cartao: { ...analisesSintetica.cartao, meses: [], indisponivel: true },
+      avisos: ["Fonte indisponível: gastos de cartão de 2026 (RuntimeError)."],
+    }))
     expect(screen.queryByText(/Sem lançamentos de/)).not.toBeInTheDocument()
     expect(screen.getByText(/Não foi possível confirmar os lançamentos de cartão de 2026/)).toBeInTheDocument()
+  })
+
+  it("outra fonte falha, mas o cartão está vazio de verdade: continua 'Sem lançamentos'", async () => {
+    await abrir(com({
+      cartao: { ...analisesSintetica.cartao, meses: [] },
+      avisos: ["Fonte indisponível: gastos por categoria de 2026 (RuntimeError)."],
+    }))
+    expect(screen.getByText("Sem lançamentos de 'Pagamento de Cartão' para 2026.")).toBeInTheDocument()
+    expect(screen.queryByText(/Não foi possível confirmar os lançamentos/)).not.toBeInTheDocument()
+  })
+
+  it("nome de categoria longo quebra em vez de estourar o card", async () => {
+    const longa = "Categoria com um nome bem comprido que não cabe numa linha só do card"
+    await abrir(com({ kpis: { ...analisesSintetica.kpis, maior_categoria: { nome: longa, valor: 10, descricao: "x", tom: "info" } } }))
+    const valor = within(screen.getByTestId("kpi-maior-categoria")).getByText(longa)
+    expect(valor.className).toContain("break-words")
+    expect(valor.className).not.toContain("whitespace-nowrap")
   })
 
   it("patrimônio: dois gráficos simples (investido e acumulado) e tabela", async () => {
@@ -191,8 +220,8 @@ describe("aba Análises do Controle Financeiro", () => {
   })
 
   it("mostra os avisos da API", async () => {
-    await abrir(com({ avisos: ["Fonte indisponível: aportes do mês."] }))
-    expect(screen.getByText(/Fonte indisponível: aportes do mês/)).toBeInTheDocument()
+    await abrir(com({ avisos: ["Fonte indisponível: fluxo de caixa mensal (RuntimeError)."] }))
+    expect(screen.getByText(/Fonte indisponível: fluxo de caixa mensal/)).toBeInTheDocument()
   })
 
   it("seletores de ano trazem os anos da API, do mais novo ao mais antigo, no ano consultado", async () => {

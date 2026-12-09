@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from core.controle import _MESES_PT
+from core.dashboard_geral_calc import POUPANCA_META, tom_taxa
 from core.utils import fmt_moeda
 
 # Quantos lançamentos manuais o Dashboard exibe.
@@ -112,9 +113,6 @@ def indice_periodo_com_dados(opcoes: list[dict], historico: list[dict]) -> int:
 # Aba Análises
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Meta de referência da taxa de poupança, e limiar de atenção (em %).
-_POUPANCA_META = 30
-_POUPANCA_ATENCAO = 15
 # Uso do orçamento da maior categoria: a partir daqui é atenção / estouro (em %).
 _ORCAMENTO_ATENCAO = 70
 _ORCAMENTO_ESTOURO = 90
@@ -131,13 +129,7 @@ def tom_poupanca(taxa: float | None, de_caixa_anterior: bool) -> str:
     """
     if taxa is None:
         return "info"
-    if de_caixa_anterior:
-        return "alerta"
-    if taxa >= _POUPANCA_META:
-        return "positivo"
-    if taxa >= _POUPANCA_ATENCAO:
-        return "alerta"
-    return "negativo"
+    return tom_taxa(taxa, de_caixa_anterior)  # limiares: core.dashboard_geral_calc
 
 
 def descricao_poupanca(
@@ -151,7 +143,7 @@ def descricao_poupanca(
         f"(Sobra do mês {fmt_moeda(saldo)} + aportes {fmt_moeda(investido)})"
         " / renda, com teto na renda"
         + (" · no teto" if no_teto else "")
-        + " · meta de referência: 30%."
+        + f" · meta de referência: {POUPANCA_META}%."
         + (" Mês em déficit: o aporte veio de caixa anterior." if de_caixa_anterior else "")
     )
 
@@ -258,7 +250,9 @@ def patrimonio_investido(por_ano: dict, anos: list) -> list[dict]:
     total = 0.0
     for a in anos:
         item = por_ano[a]
-        investido = float(item.get("investimentos") or max(0.0, float(item["saldo"])))
+        # Sem investimento (zero ou ausente) cai no saldo positivo; saldo ausente conta 0.
+        investido = float(item.get("investimentos")
+                          or max(0.0, float(item.get("saldo") or 0.0)))
         total += investido
         resultado.append({"ano": a, "investido": investido, "acumulado": round(total, 2)})
     return resultado
