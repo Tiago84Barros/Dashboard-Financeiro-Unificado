@@ -75,7 +75,7 @@ def test_so_leitura_post_put_delete_dao_405(chamadas, rota):
 def test_o_roteador_so_tem_rotas_get():
     metodos = {m for r in tela.router.routes for m in r.methods}
     assert metodos == {"GET"}
-    assert len(tela.router.routes) == 3
+    assert len(tela.router.routes) == 6  # base, dashboard, analises, tabelas, conciliacao, extratos
 
 
 def test_main_registra_o_roteador():

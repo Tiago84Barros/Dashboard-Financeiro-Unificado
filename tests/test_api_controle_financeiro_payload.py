@@ -226,7 +226,7 @@ def test_base_traz_12_meses_padrao_e_as_sete_secoes(fontes):
     assert [s["id"] for s in b["secoes"]] == [
         "dashboard", "analises", "tabelas", "a_pagar_e_receber", "cartao_credito",
         "ipca_pessoal", "ipca_pessoal_v2"]
-    assert [s["disponivel"] for s in b["secoes"]] == [True, True] + [False] * 5
+    assert [s["disponivel"] for s in b["secoes"]] == [True] * 3 + [False] * 4
     assert all(s["rotulo"] for s in b["secoes"])
     assert b["avisos"] == []
 
