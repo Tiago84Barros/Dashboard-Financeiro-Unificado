@@ -123,6 +123,28 @@ classificar, dar baixa e dados da empresa continuam só no Streamlit.
 | Impostos | Fator R (Anexo V) e DAS pago no mês seguinte | | | |
 | Estados | Fonte fora do ar: aviso com o nome da fonte | | | |
 
+## Tabela de conferência: Controle Financeiro, aba Dashboard (etapa 3a, só leitura)
+
+Mesmo preparo, na tela 💰 Controle Financeiro, seção 📊 Dashboard, com o mesmo
+mês nas duas versões. A web só lê: o formulário "Salvar lançamento" e a edição
+de lançamentos continuam só no Streamlit.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Seletor | Mês padrão e as 12 opções | | | |
+| Fonte | Selo de fonte (reais, fallback ou mock) | | | |
+| KPIs | Renda do mês | | | |
+| KPIs | Despesas do mês | | | |
+| KPIs | Saldo líquido, descrição e cor | | | |
+| KPIs | Renda comprometida (%) e cor | | | |
+| Categorias | Primeira e última categoria e valores | | | |
+| Categorias | % da renda de cada categoria | | | |
+| 6 meses | Receitas, despesas e investimentos de cada mês | | | |
+| Lançamentos | Primeira e última linha (data, valor, sinal) | | | |
+| Lançamentos | Total e legenda "Exibindo 30 de N" | | | |
+| Estados | Mês sem lançamentos: aviso do período | | | |
+| Estados | Fonte fora do ar: aviso com o nome da fonte | | | |
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o
