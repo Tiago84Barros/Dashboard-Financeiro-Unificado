@@ -1,0 +1,80 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { baseFixture, dashboardFixture, mockarApi } from "@/test/controle_financeiro"
+import { TelaControleFinanceiro } from "./Tela"
+
+const corpos = { base: baseFixture, dashboard: dashboardFixture }
+
+beforeEach(() => { window.location.hash = "#/controle_financeiro" })
+afterEach(() => vi.unstubAllGlobals())
+
+describe("Tela Controle Financeiro", () => {
+  it("mostra as 7 abas, na ordem e com os rótulos da API", async () => {
+    mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByRole("tablist")
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(baseFixture.secoes.map((s) => s.rotulo))
+    expect(screen.getAllByRole("tab")).toHaveLength(7)
+  })
+
+  it("abre no Dashboard, com o mês padrão da API", async () => {
+    const api = mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    expect(api.ultima("dashboard")?.searchParams.get("ano")).toBe("2026")
+    expect(api.ultima("dashboard")?.searchParams.get("mes")).toBe("12")
+  })
+
+  it("as outras abas dizem que a seção ainda está no Streamlit e não buscam dados", async () => {
+    const api = mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    fireEvent.click(screen.getByRole("tab", { name: "📉 IPCA Pessoal" }))
+    expect(await screen.findByText("Esta seção ainda está no Streamlit.")).toBeInTheDocument()
+    expect(window.location.hash).toContain("aba=ipca_pessoal")
+    expect(screen.queryByTestId("kpi-renda")).not.toBeInTheDocument()
+    expect(api.chamadas.filter((u) => u.pathname.endsWith("/dashboard"))).toHaveLength(1)
+  })
+
+  it("?mes=2026-11 busca ano=2026 e mes=11", async () => {
+    window.location.hash = "#/controle_financeiro?mes=2026-11"
+    const api = mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    expect(api.ultima("dashboard")?.searchParams.get("mes")).toBe("11")
+  })
+
+  it("?mes inválido cai no mês padrão", async () => {
+    window.location.hash = "#/controle_financeiro?mes=lixo"
+    const api = mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    expect(api.ultima("dashboard")?.searchParams.get("ano")).toBe("2026")
+    expect(api.ultima("dashboard")?.searchParams.get("mes")).toBe("12")
+  })
+
+  it("o seletor de mês tem 12 opções e trocar busca o mês escolhido", async () => {
+    const api = mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    const seletor = screen.getByLabelText("Mês") as HTMLSelectElement
+    expect(seletor.options).toHaveLength(12)
+    fireEvent.change(seletor, { target: { value: "2026-10" } })
+    await waitFor(() => expect(api.ultima("dashboard")?.searchParams.get("mes")).toBe("10"))
+    expect(window.location.hash).toContain("mes=2026-10")
+  })
+
+  it("mostra avisos da base e o aviso de que a tela é só de leitura", async () => {
+    mockarApi({ ...corpos, base: { ...baseFixture, avisos: ["Histórico indisponível."] } })
+    render(<TelaControleFinanceiro />)
+    expect(await screen.findByText(/Histórico indisponível\./)).toBeInTheDocument()
+    expect(screen.getByText(/Somente leitura/)).toBeInTheDocument()
+  })
+
+  it("API fora do ar mostra o erro com 'Tentar de novo'", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "Não foi possível ler o controle financeiro." }), { status: 503 })))
+    render(<TelaControleFinanceiro />)
+    expect(await screen.findByText(/Não foi possível ler o controle financeiro/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument()
+  })
+})

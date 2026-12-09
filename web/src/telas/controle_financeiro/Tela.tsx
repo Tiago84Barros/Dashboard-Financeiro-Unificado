@@ -1,0 +1,55 @@
+import { Abas } from "@/kit/Abas"
+import { Avisos } from "@/kit/Avisos"
+import { CarregaDados } from "@/kit/CarregaDados"
+import { FiltroSelecao, useFiltroUrl } from "@/kit/Filtros"
+import { buscarBase } from "./api"
+import { Dashboard } from "./Dashboard"
+import type { Base } from "./tipos"
+
+const AVISO_LEITURA =
+  "Somente leitura. Para lançar, editar ou dar baixa, use o app Streamlit (a escrita vem em etapa posterior do projeto)."
+
+/** Mês na URL: "AAAA-MM". */
+const valorMes = (ano: number, mes: number): string => `${ano}-${String(mes).padStart(2, "0")}`
+
+function lerMes(valor: string): { ano: number; mes: number } {
+  const [ano, mes] = valor.split("-").map(Number)
+  return { ano, mes }
+}
+
+function Corpo({ base }: { base: Base }) {
+  const opcoes = base.opcoes_mes.map((o) => ({ valor: valorMes(o.ano, o.mes), rotulo: o.rotulo }))
+  const valores = opcoes.map((o) => o.valor)
+  const padrao = valorMes(base.mes_padrao.ano, base.mes_padrao.mes)
+  const padraoValido = valores.includes(padrao) ? padrao : (valores[0] ?? padrao)
+  const [valor] = useFiltroUrl("mes", padraoValido, valores)
+  const { ano, mes } = lerMes(valor)
+
+  return (
+    <>
+      <div className="mb-4">
+        <FiltroSelecao nome="mes" rotulo="Mês" opcoes={opcoes} padrao={padraoValido} />
+      </div>
+      <Abas rotulo="Controle Financeiro" abas={base.secoes.map((s) => ({
+        id: s.id,
+        rotulo: s.rotulo,
+        conteudo: s.id === "dashboard" && s.disponivel
+          ? <Dashboard ano={ano} mes={mes} />
+          : <p style={{ color: "var(--texto-suave)" }}>Esta seção ainda está no Streamlit.</p>,
+      }))} />
+      <Avisos avisos={base.avisos} />
+    </>
+  )
+}
+
+export function TelaControleFinanceiro() {
+  return (
+    <>
+      <header className="mb-4">
+        <h2 className="text-xl font-semibold">Controle Financeiro</h2>
+        <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_LEITURA}</p>
+      </header>
+      <CarregaDados buscar={buscarBase}>{(base) => <Corpo base={base} />}</CarregaDados>
+    </>
+  )
+}
