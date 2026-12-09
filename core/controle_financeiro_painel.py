@@ -181,6 +181,16 @@ def maior_categoria(cats: list[dict]) -> dict:
             "descricao": descricao, "tom": tom}
 
 
+#: Texto sob o "Saldo Acumulado" da aba Análises (a aba Dashboard tem o seu, com o aporte).
+DESCRICAO_SALDO_ANALISES = "Receitas − despesas no período; aportes não reduzem este saldo."
+
+
+def descricao_despesa_dia(n_lancamentos: int | None) -> str:
+    """Texto sob a despesa média por dia. Sem a contagem, só a base de dias."""
+    base = f"Baseado em {DIAS_BASE_DESPESA_MEDIA} dias"
+    return base if n_lancamentos is None else f"{base} · {n_lancamentos} lançamentos"
+
+
 def despesa_media_dia(despesas: float) -> float:
     """Despesa média por dia, sobre a base fixa de 30 dias que a tela declara."""
     return despesas / DIAS_BASE_DESPESA_MEDIA
@@ -248,7 +258,7 @@ def patrimonio_investido(por_ano: dict, anos: list) -> list[dict]:
     total = 0.0
     for a in anos:
         item = por_ano[a]
-        investido = item.get("investimentos") or max(0.0, item["saldo"])
+        investido = float(item.get("investimentos") or max(0.0, float(item["saldo"])))
         total += investido
         resultado.append({"ano": a, "investido": investido, "acumulado": round(total, 2)})
     return resultado
@@ -256,8 +266,8 @@ def patrimonio_investido(por_ano: dict, anos: list) -> list[dict]:
 
 def aporte_do_mes(historico: list[dict], ano: int, mes: int) -> float:
     """Aporte (``investimentos``) do mês no histórico; ``0.0`` se o mês não está nele."""
-    return next((h.get("investimentos") or 0.0 for h in historico
-                 if h.get("ano") == ano and h.get("mes") == mes), 0.0)
+    return float(next((h.get("investimentos") or 0.0 for h in historico
+                       if h.get("ano") == ano and h.get("mes") == mes), 0.0))
 
 
 def texto_periodo_sem_lancamentos(rotulo: str) -> str:

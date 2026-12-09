@@ -66,9 +66,11 @@ from core.controle import (
     salvar_orcamentos,
 )
 from core.controle_financeiro_painel import (
+    DESCRICAO_SALDO_ANALISES,
     LIMITE_ULTIMOS,
     agrupar_categorias_pequenas,
     aporte_do_mes,
+    descricao_despesa_dia,
     descricao_poupanca,
     descricao_saldo,
     despesa_media_dia,
@@ -1036,7 +1038,7 @@ def _tab_analises(
         st.markdown(_kpi_card(
             "Despesa Média / Dia",
             fmt_moeda(despesa_media_dia(despesas)),
-            f"Baseado em 30 dias · {d['num_transacoes']} lançamentos",
+            descricao_despesa_dia(d["num_transacoes"]),
             _COR_NEUTRO,
         ), unsafe_allow_html=True)
     with col_m3:
@@ -1050,7 +1052,7 @@ def _tab_analises(
         st.markdown(_kpi_card(
             "Saldo Acumulado",
             fmt_moeda(saldo),
-            "Receitas − despesas no período; aportes não reduzem este saldo.",
+            DESCRICAO_SALDO_ANALISES,
             _cor_saldo_caixa(indicadores["status"]),
         ), unsafe_allow_html=True)
 
