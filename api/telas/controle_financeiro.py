@@ -1,4 +1,4 @@
-"""Roteador do Controle Financeiro (`views/controle_financeiro.py`), abas Dashboard, Análises e Tabelas. Só leitura.
+"""Roteador do Controle Financeiro (`views/controle_financeiro.py`), abas Dashboard, Análises, Tabelas e Cartão de Crédito. Só leitura.
 
 Falha da fonte base sobe como ``TelaIndisponivel`` -> 503 (``api.comum``).
 Parâmetro de tipo errado ou fora da faixa dá 422 antes de chegar ao montador.
@@ -11,11 +11,13 @@ from api.controle_financeiro_payload import (
     STATUS_EXTRATO,
     montar_analises,
     montar_base,
+    montar_cartao,
     montar_conciliacao,
     montar_dashboard,
     montar_extratos,
     montar_tabelas,
 )
+from core.cartao_credito import TIPOS_LANCAMENTO
 from core.controle_financeiro_painel import ANO_TODOS, TIPOS_CONSULTA
 
 router = APIRouter(prefix="/api")
@@ -29,6 +31,21 @@ def _inteiro_ou_todos(valor: str | None, nome: str, minimo: int, maximo: int) ->
     """``None`` e "todos" (sem filtro) viram ``None``; inteiro fora da faixa ou texto é 422."""
     if valor is None or valor.strip().lower() == ANO_TODOS:
         return None
+    try:
+        n = int(valor)
+    except ValueError:
+        raise _invalido(nome) from None
+    if not minimo <= n <= maximo:
+        raise _invalido(nome)
+    return n
+
+
+def _inteiro_ou_padrao(valor: str | None, nome: str, minimo: int, maximo: int) -> int | str | None:
+    """Ausente = ``None`` (o padrão da tela); "todos" = sem filtro; inteiro fora da faixa ou texto é 422."""
+    if valor is None:
+        return None
+    if valor.strip().lower() == ANO_TODOS:
+        return ANO_TODOS
     try:
         n = int(valor)
     except ValueError:
@@ -101,3 +118,24 @@ def extratos(
     if status not in STATUS_EXTRATO:
         raise _invalido("status")
     return montar_extratos(status, ano, mes, banco, direcao, categoria)
+
+
+@router.get("/controle-financeiro/cartao")
+def cartao(
+    ref_ano: int = Query(..., ge=2000, le=2100),
+    ref_mes: int = Query(..., ge=1, le=12),
+    ano: str | None = Query(None, max_length=10),
+    mes: str | None = Query(None, max_length=10),
+    final: str = Query("Todos", max_length=200),
+    categoria: str = Query("Todas", max_length=200),
+    tipo: str = Query("Todos", max_length=40),
+    texto: str = Query("", max_length=200),
+    parceladas: bool = False,
+    valor_minimo: float = Query(0.0, ge=0, allow_inf_nan=False),
+) -> dict:
+    if tipo not in TIPOS_LANCAMENTO:
+        raise _invalido("tipo")
+    return montar_cartao(
+        ref_ano, ref_mes, _inteiro_ou_padrao(ano, "ano", 2000, 2100),
+        _inteiro_ou_padrao(mes, "mes", 1, 12), final, categoria, tipo, texto, parceladas,
+        valor_minimo)

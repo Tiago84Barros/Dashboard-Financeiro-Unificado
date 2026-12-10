@@ -75,7 +75,8 @@ def test_o_roteador_so_tem_rotas_get():
     assert {r.path for r in tela.router.routes} == {
         "/api/controle-financeiro/base", "/api/controle-financeiro/dashboard",
         "/api/controle-financeiro/analises", "/api/controle-financeiro/tabelas",
-        "/api/controle-financeiro/conciliacao", "/api/controle-financeiro/extratos"}
+        "/api/controle-financeiro/conciliacao", "/api/controle-financeiro/extratos",
+        "/api/controle-financeiro/cartao"}
 
 
 def test_pedido_de_ponta_a_ponta_com_fontes_trocadas_serializa_em_json(monkeypatch):

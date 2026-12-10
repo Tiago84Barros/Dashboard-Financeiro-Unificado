@@ -154,12 +154,13 @@ def test_erro_inesperado_vira_500_sem_vazar_detalhe(monkeypatch, rota, nome):
     assert r.status_code == 500 and "segredo" not in r.text
 
 
-def test_o_roteador_so_tem_rotas_get_e_as_seis_do_controle_financeiro():
+def test_o_roteador_so_tem_rotas_get_e_as_sete_do_controle_financeiro():
     metodos = {m for r in tela.router.routes for m in r.methods}
     assert metodos == {"GET"}
     assert {r.path for r in tela.router.routes} == {
         "/api/controle-financeiro/base", "/api/controle-financeiro/dashboard",
-        "/api/controle-financeiro/analises", TABELAS, CONCILIACAO, EXTRATOS}
+        "/api/controle-financeiro/analises", TABELAS, CONCILIACAO, EXTRATOS,
+        "/api/controle-financeiro/cartao"}
 
 
 # ── de ponta a ponta, com fontes trocadas (sem espião) ───────────────────────
