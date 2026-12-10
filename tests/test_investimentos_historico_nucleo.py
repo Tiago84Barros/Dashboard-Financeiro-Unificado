@@ -540,3 +540,56 @@ def test_posicao_anterior_so_declarados():
         "qtd": 1, "valor": 1.0, "primeira_venda": None}}}, {})
     assert um["titulo"].endswith("· 1 ativo sem custo")
     assert um["pendentes"][0]["primeira_venda"] is None
+
+
+# ── Rodada de correção 1 ─────────────────────────────────────────────────────
+
+EXPLICACAO_ANTIGA = (
+    "Informe a quantidade e o **custo total** que você tinha de cada ativo "
+    "antes de nov/2019. É a linha dele em *Bens e Direitos* da declaração "
+    "de IR de 2019 (situação em 31/12/2018). O app usa esse valor como "
+    "ponto de partida do preço médio. O lucro dessas vendas entra no Ganho "
+    "total e na conta do IR. A carteira atual não muda."
+)
+
+
+def test_caption_do_editor_igual_ao_literal_antigo(monkeypatch):
+    assert "custo total" in h.EXPLICACAO_POSICAO_ANTERIOR
+    assert "Bens e Direitos" in h.EXPLICACAO_POSICAO_ANTERIOR
+    st = _st_dublê()
+    monkeypatch.setattr(inv, "st", st)
+    monkeypatch.setattr(inv, "aviso_lacuna", lambda *a, **k: None)
+    monkeypatch.setattr("core.config.settings", SimpleNamespace(OWNER_USER_ID="u1"))
+    monkeypatch.setattr("core.posicao_anterior.listar", lambda uid, conn=None: {})
+    inv._editor_posicao_anterior(REAL)
+    legendas = [c.args[0] for c in st.caption.call_args_list]
+    assert EXPLICACAO_ANTIGA in legendas
+
+
+def test_aviso_sem_carteira_da_view_igual_ao_do_nucleo(monkeypatch):
+    st = _st_dublê()
+    st.radio.side_effect = lambda label, opcoes, **k: "Na carteira"
+    emitidos = []
+    monkeypatch.setattr(inv, "st", st)
+    monkeypatch.setattr(inv, "aviso_lacuna",
+                        lambda texto, codigo=None, **k: emitidos.append((texto, codigo)))
+    monkeypatch.setattr(inv, "_fig_evolucao_patrimonial", lambda p: MagicMock())
+    inv._proventos_por_ativo({"eventos": EVENTOS}, None)
+    r = h.proventos_por_ativo(EVENTOS, None, "Na carteira", "Todo o histórico",
+                              "Anual", None)
+    aviso = r["aviso"]
+    assert emitidos == [(aviso["texto"], aviso["codigo"])]
+    legendas = [c.args[0] for c in st.caption.call_args_list]
+    assert aviso["legenda"] in legendas
+
+
+def test_por_ativo_aceita_base_pronta():
+    base = h.base_por_ativo(EVENTOS, CART)
+    a = h.proventos_por_ativo(EVENTOS, CART, "Todos", "2022", "Mensal", None, base=base)
+    b = h.proventos_por_ativo(EVENTOS, CART, "Todos", "2022", "Mensal", None)
+    assert a == b
+
+
+def test_codigo_das_fotos_exportado():
+    a = h.avisos_historico(_evo_cheia(), None, False)
+    assert a[-1]["codigo"] == h.CODIGO_SEM_CUSTO_EM_FOTOS

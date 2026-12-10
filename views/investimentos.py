@@ -1937,12 +1937,12 @@ def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
         avisos = _hist.avisos_historico(evolucao, realizado, bool(settings.OWNER_USER_ID))
         # O aviso das vendas sem custo é desenhado pelo editor, junto do formulário.
         for a in avisos:
-            if a["codigo"] in (_hist.CODIGO_VENDAS_SEM_CUSTO, _CODIGO_SEM_CUSTO_EM_FOTOS):
+            if a["codigo"] in (_hist.CODIGO_VENDAS_SEM_CUSTO, _hist.CODIGO_SEM_CUSTO_EM_FOTOS):
                 continue
             _desenha_aviso(a)
         _editor_posicao_anterior(realizado)
         for a in avisos:
-            if a["codigo"] == _CODIGO_SEM_CUSTO_EM_FOTOS:
+            if a["codigo"] == _hist.CODIGO_SEM_CUSTO_EM_FOTOS:
                 _desenha_aviso(a)
     else:
         st.info(_hist.SEM_HISTORICO, icon="📈")
@@ -2038,9 +2038,6 @@ def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
     _proventos_por_ativo(proventos, carteira)
 
 
-_CODIGO_SEM_CUSTO_EM_FOTOS = "tela.investimentos.valor_investido_sem_custo_em_fotos"
-
-
 def _desenha_aviso(a: dict) -> None:
     aviso_lacuna(a["texto"], codigo=a["codigo"])
     if a.get("legenda"):
@@ -2113,7 +2110,8 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
             key="inv_hist_prov_ativo_tipo",
         )
 
-    r = _hist.proventos_por_ativo(eventos, carteira, situacao, periodo, agrup, ativos)
+    r = _hist.proventos_por_ativo(eventos, carteira, situacao, periodo, agrup, ativos,
+                                  base=base)
     if r["vazio"]:
         st.info(r["vazio"], icon="🏦")
         return

@@ -35,6 +35,7 @@ ESCOLHA_UM_ATIVO = "Escolha ao menos um ativo para comparar."
 
 CODIGO_GANHO_METODOLOGIA = "investimentos.ganho_total.metodologia"
 CODIGO_VENDAS_SEM_CUSTO = "tela.investimentos.vendas_sem_custo_pre_extrato"
+CODIGO_SEM_CUSTO_EM_FOTOS = "tela.investimentos.valor_investido_sem_custo_em_fotos"
 CODIGO_PROVENTOS_SEM_CARTEIRA = "tela.investimentos.proventos_sem_carteira_atual"
 
 PROCEDENCIA_NEGOCIACOES = (
@@ -305,7 +306,7 @@ def avisos_historico(evolucao: dict, realizado: dict | None,
     sem_custo = [s["label"] for s in snapshots if s.get("valor_investido") is None]
     if sem_custo:
         avisos.append({
-            "codigo": "tela.investimentos.valor_investido_sem_custo_em_fotos",
+            "codigo": CODIGO_SEM_CUSTO_EM_FOTOS,
             "texto": (f"Valor Investido sem linha em {len(sem_custo)} foto(s) "
                       f"({sem_custo[0]} a {sem_custo[-1]}): o relatório da corretora não "
                       "trouxe o custo de todas as posições, e uma soma parcial pareceria "
@@ -393,9 +394,10 @@ def base_por_ativo(eventos: list, carteira: dict | None) -> dict:
 
 
 def proventos_por_ativo(eventos: list, carteira: dict | None, situacao: str,
-                        periodo: str, agrup: str, ativos: list[str] | None) -> dict:
+                        periodo: str, agrup: str, ativos: list[str] | None,
+                        *, base: dict | None = None) -> dict:
     """Comparação dos pagadores, ativo a ativo, no histórico todo ou num ano."""
-    base = base_por_ativo(eventos, carteira)
+    base = base or base_por_ativo(eventos, carteira)
 
     if situacao not in SITUACOES_ATIVO:
         situacao = "Todos"
