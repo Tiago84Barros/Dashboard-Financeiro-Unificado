@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dataCompleta, dataCurta, decimal, moeda, moedaCompacta, percentual, percentualDeFracao } from "./format"
+import { dataCompleta, dataCurta, decimal, mesAno, moeda, moedaCompacta, percentual, percentualDeFracao, pontosPercentuais } from "./format"
 
 const n = (s: string) => s.replace(/ /g, " ")
 
@@ -50,5 +50,29 @@ describe("format: fração e data completa", () => {
   it("dataCompleta", () => {
     expect(dataCompleta("2026-10-05")).toBe("05/10/2026")
     expect(dataCompleta(null)).toBe("N/D")
+  })
+})
+
+describe("format: mês/ano e pontos percentuais", () => {
+  it("mesAno", () => {
+    expect(mesAno("2026-03-01")).toBe("03/2026")
+    expect(mesAno(null)).toBe("N/D")
+  })
+  it("pontosPercentuais mostra o sinal sempre", () => {
+    expect(pontosPercentuais(0.012)).toBe("+1,20 p.p.")
+    expect(pontosPercentuais(null)).toBe("N/D")
+  })
+  it("pontosPercentuais negativo: caractere do sinal que o ICU do Node produz", () => {
+    // Registra o caractere real (hífen-menos U+002D ou sinal de menos U+2212) em vez de assumir.
+    const saida = pontosPercentuais(-0.0034)
+    expect(saida.endsWith("0,34 p.p.")).toBe(true)
+    expect(saida.codePointAt(0)).toBe(0x2d)
+    expect(saida).toBe("-0,34 p.p.")
+  })
+  it("pontosPercentuais: valor que arredonda para zero mantém o sinal de origem", () => {
+    // signDisplay "always" preserva o sinal mesmo quando o arredondamento zera os dígitos.
+    expect(pontosPercentuais(0.00001)).toBe("+0,00 p.p.")
+    expect(pontosPercentuais(-0.00001)).toBe("-0,00 p.p.")
+    expect(pontosPercentuais(0)).toBe("+0,00 p.p.")
   })
 })

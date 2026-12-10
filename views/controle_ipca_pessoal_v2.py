@@ -14,8 +14,21 @@ from core.database import get_engine
 from core.ipca_pessoal_v2 import (
     PREREGISTRO_IDENTIDADE,
 )
-from core.ipca_pessoal_v2.catalogo import CatalogoIpca, desserializar_catalogo
+from core.ipca_pessoal_v2.catalogo import CatalogoIpca
 from core.ipca_pessoal_v2.motor import ResultadoLaspeyres, calcular_laspeyres
+from core.ipca_pessoal_v2.painel import (
+    AVISO_BETA as _AVISO_BETA,
+)
+from core.ipca_pessoal_v2.painel import (
+    EXPLICACAO_3_DEGRAUS as _EXPLICACAO_3_DEGRAUS,
+)
+from core.ipca_pessoal_v2.painel import (
+    catalogo_do_calculo,
+    catalogo_publicado_estrito,
+    cesta_mais_recente,
+    resumo_do_resultado,
+    serie_variacoes,
+)
 from core.ipca_pessoal_v2.repositorio import (
     ArmazemLocalCriptografado,
     RepositorioSnapshotsIpca,
@@ -31,31 +44,6 @@ _COR_PESSOAL = "#FC5C7D"
 _COR_OFICIAL = "#4A9EFF"
 _COR_RESTRITO = "#F59E0B"
 
-_AVISO_BETA = (
-    "⚠️ **Validação da reconstrução do IPCA por subitens pendente.** "
-    "O motor v2 ainda não foi confrontado com o IPCA oficial em nível de subitens (377 folhas SIDRA). "
-    "Os números abaixo baseiam-se em propriedades matemáticas e teste de identidade em grupos (9 grupos). "
-    "Consulte a documentação para detalhes."
-)
-
-_EXPLICACAO_3_DEGRAUS = """
-**Como os números são calculados**
-
-1. **IPCA oficial** — o índice geral publicado pelo IBGE (SIDRA tabela 7060, variável 63).
-2. **Restrito ao seu subconjunto (pesos oficiais)** — usa apenas os subitens que você escolheu, mas com os pesos *oficiais* do IBGE renormalizados para somar 100%. Mostra o efeito da *composição* da cesta.
-3. **Sua cesta (pesos pessoais)** — aplica as mesmas variações de preço do IBGE aos *seus* pesos informados (participação no orçamento mapeado). Mostra o efeito dos *pesos*.
-
-**Regra de ouro:** gastar mais por comprar mais **não** vira inflação. As quantidades ficam fixas no mês-base; só o preço varia.
-
-**Limitações conhecidas**
-- **Viés de substituição** — tende a *superestimar* a variação do custo de vida (Laspeyres com quantidades fixas).
-- **Qualidade e produtos novos** — não tratados.
-- **Preços médios do IBGE** ≠ preços que você pagou.
-- **Despesas fora do IPCA** e representatividade da cesta.
-- **Validação em nível de subitem pendente** (badge β) — a identidade com o IPCA geral foi testada apenas em 9 grupos agregados.
-"""
-
-
 def _pct_br(x: float | None, casas: int = 2) -> str:
     if x is None:
         return "—"
@@ -69,13 +57,9 @@ def _pp_br(x: float | None) -> str:
 
 
 def _carregar_catalogo_publicado() -> CatalogoIpca | None:
-    """Lê o catálogo publicado em data/public/ipca_catalogo.json.gz."""
-    from pathlib import Path
-    caminho = Path(__file__).resolve().parents[1] / "data" / "public" / "ipca_catalogo.json.gz"
-    if not caminho.exists():
-        return None
+    """Lê o catálogo publicado; ausente ou ilegível vira ``None`` (a tela mostra o erro)."""
     try:
-        return desserializar_catalogo(caminho.read_bytes())
+        return catalogo_publicado_estrito()
     except Exception:
         return None
 
@@ -227,23 +211,17 @@ def _render_resultados(
         st.warning("Nenhum ponto calculado.")
         return
 
-    # Top metrics: pessoal e oficial sobre os MESMOS meses da janela calculada
-    ultimo = resultado.pontos[-1]
-    oficial = _acumulado_oficial(catalogo, [p.competencia for p in resultado.pontos])
-    diferenca = (
-        ultimo.acumulado - oficial
-        if ultimo.acumulado is not None and oficial is not None
-        else None
-    )
+    # Top metrics: pessoal e oficial sobre os MESMOS meses da janela calculada (regra em core/)
+    resumo = resumo_do_resultado(resultado, catalogo)
     col1, col2, col3 = st.columns(3)
     with col1:
-        card_metrica("IPCA Pessoal (acumulado)", _pct_br(ultimo.acumulado))
+        card_metrica("IPCA Pessoal (acumulado)", _pct_br(resumo.pessoal))
     with col2:
-        card_metrica("IPCA Oficial (acumulado)", _pct_br(oficial))
+        card_metrica("IPCA Oficial (acumulado)", _pct_br(resumo.oficial))
     with col3:
-        card_metrica("Diferença", _pp_br(diferenca))
+        card_metrica("Diferença", _pp_br(resumo.diferenca))
 
-    st.caption(f"Janela: {resultado.base:%m/%Y} a {resultado.valid_to or resultado.pontos[-1].competencia:%m/%Y}.")
+    st.caption(f"Janela: {resumo.inicio:%m/%Y} a {resumo.fim:%m/%Y}.")
 
     # Gráfico dos três degraus
     st.markdown("##### Série mensal — três degraus")
@@ -298,23 +276,6 @@ def _render_resultados(
         st.json(PREREGISTRO_IDENTIDADE)
 
 
-def _acumulado_oficial(catalogo: CatalogoIpca, competencias: list[date]):
-    """IPCA oficial acumulado nos mesmos meses da cesta; None se faltar algum mês."""
-    from fractions import Fraction
-
-    nivel = Fraction(1)
-    for comp in competencias:
-        geral = next(
-            (it for (c, _cod), it in catalogo.itens.items()
-             if c == comp and it.nivel == "indice_geral"),
-            None,
-        )
-        if geral is None or geral.variacao_pct is None:
-            return None
-        nivel *= 1 + Fraction(geral.variacao_pct) / 100
-    return nivel - 1 if competencias else None
-
-
 def _cesta_salva(user_id) -> object | None:
     """Última cesta guardada do usuário (a sessão nova não perde a cesta criada antes)."""
     repo = _obter_repositorio()
@@ -325,7 +286,7 @@ def _cesta_salva(user_id) -> object | None:
     except Exception:
         st.warning("Não foi possível consultar suas cestas salvas agora. Tente de novo em instantes.")
         return None
-    return max(cestas, key=lambda c: (c.created_at, c.sha256)) if cestas else None
+    return cesta_mais_recente(cestas)
 
 
 def _somar_meses(d: date, n: int) -> date:
@@ -386,21 +347,12 @@ def render_ipca_pessoal_v2() -> None:
             st.info("Nenhuma cesta criada ainda. Use a aba 'Criar/Atualizar cesta'.")
         else:
             # Validar snapshot vs catálogo
-            catalogo_calculo = catalogo
-            if snapshot.catalogo_sha256 != catalogo.sha256 and (
-                catalogo.sha256_ate(snapshot.base) == snapshot.catalogo_sha256
-            ):
-                # O IBGE publicou meses novos: o passado até a base é idêntico ao da cesta.
-                catalogo_calculo = catalogo.com_sha(snapshot.catalogo_sha256)
-            if snapshot.catalogo_sha256 != catalogo_calculo.sha256:
+            catalogo_calculo = catalogo_do_calculo(catalogo, snapshot)
+            if catalogo_calculo is None:
                 st.error("Snapshot refere catálogo diferente. Crie uma nova cesta.")
             else:
                 # Variações oficiais do IBGE publicadas no próprio catálogo.
-                serie_variacoes = {
-                    chave: item.variacao_pct
-                    for chave, item in catalogo.itens.items()
-                    if item.variacao_pct is not None
-                }
+                serie_var = serie_variacoes(catalogo)
 
                 # Calcular até a última competência do catálogo
                 fim = max(competencias)
@@ -415,7 +367,7 @@ def render_ipca_pessoal_v2() -> None:
                     resultado = calcular_laspeyres(
                         catalogo=catalogo_calculo,
                         snapshot=snapshot,
-                        serie_variacoes=serie_variacoes,
+                        serie_variacoes=serie_var,
                         fim=fim,
                     )
                     _render_resultados(resultado, catalogo, snapshot, competencias)

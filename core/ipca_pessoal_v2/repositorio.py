@@ -240,12 +240,17 @@ class RepositorioSnapshotsIpca:
                 raise
             return self._local.obter(user, snapshot_hash)
 
-    def listar(self, user_id: UUID | str) -> tuple[SnapshotPessoal, ...]:
+    def listar(self, user_id: UUID | str, *, estrito: bool = False) -> tuple[SnapshotPessoal, ...]:
+        """Cestas do dono: remoto unido ao cofre local.
+
+        Com ``estrito=True`` a falha do remoto sobe em vez de cair para o cofre local: quem
+        lê só para mostrar não pode confundir "banco fora" com "sem cesta".
+        """
         user = _uuid_usuario(user_id)
         try:
             remotos = self._remoto.listar(user)
         except (ConnectionError, TimeoutError, OSError, SQLAlchemyError):
-            if self._local is None:
+            if estrito or self._local is None:
                 raise
             return tuple(sorted(self._local.listar(user), key=lambda item: (item.created_at, item.sha256)))
         locais = self._local.listar(user) if self._local is not None else ()

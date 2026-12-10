@@ -6,6 +6,7 @@ import { buscarBase } from "./api"
 import { Analises } from "./Analises"
 import { Cartao } from "./Cartao"
 import { Dashboard } from "./Dashboard"
+import { IpcaPessoalV2 } from "./IpcaPessoalV2"
 import { Tabelas } from "./Tabelas"
 import type { Base, Secao } from "./tipos"
 
@@ -25,6 +26,7 @@ function conteudoSecao(secao: Secao, ano: number, mes: number) {
   if (secao.disponivel && secao.id === "analises") return <Analises ano={ano} mes={mes} />
   if (secao.disponivel && secao.id === "tabelas") return <Tabelas ano={ano} mes={mes} />
   if (secao.disponivel && secao.id === "cartao_credito") return <Cartao ano={ano} mes={mes} />
+  if (secao.disponivel && secao.id === "ipca_pessoal_v2") return <IpcaPessoalV2 />
   return <p style={{ color: "var(--texto-suave)" }}>Esta seção ainda está no Streamlit.</p>
 }
 

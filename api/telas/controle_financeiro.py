@@ -1,4 +1,4 @@
-"""Roteador do Controle Financeiro (`views/controle_financeiro.py`), abas Dashboard, Análises, Tabelas e Cartão de Crédito. Só leitura.
+"""Roteador do Controle Financeiro (`views/controle_financeiro.py`), abas Dashboard, Análises, Tabelas, Cartão de Crédito e IPCA Pessoal v2. Só leitura.
 
 Falha da fonte base sobe como ``TelaIndisponivel`` -> 503 (``api.comum``).
 Parâmetro de tipo errado ou fora da faixa dá 422 antes de chegar ao montador.
@@ -15,6 +15,7 @@ from api.controle_financeiro_payload import (
     montar_conciliacao,
     montar_dashboard,
     montar_extratos,
+    montar_ipca_pessoal_v2,
     montar_tabelas,
 )
 from core.controle_financeiro_painel import ANO_TODOS, TIPOS_CONSULTA
@@ -136,3 +137,8 @@ def cartao(
         ref_ano, ref_mes, _inteiro_ou_padrao(ano, "ano", 2000, 2100),
         _inteiro_ou_padrao(mes, "mes", 1, 12), final, categoria, tipo, texto, parceladas,
         valor_minimo)
+
+
+@router.get("/controle-financeiro/ipca-pessoal-v2")
+def ipca_pessoal_v2() -> dict:
+    return montar_ipca_pessoal_v2()

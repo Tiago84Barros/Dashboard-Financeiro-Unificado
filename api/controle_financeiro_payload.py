@@ -89,19 +89,30 @@ from core.controle_financeiro_painel import (
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import MESES_PT, tom_saldo
 from core.investimentos import get_cashflow_mensal_estrito
+from core.ipca_pessoal_v2 import PREREGISTRO_IDENTIDADE, calcular_laspeyres
+from core.ipca_pessoal_v2.painel import (
+    AVISO_BETA,
+    EXPLICACAO_3_DEGRAUS,
+    catalogo_do_calculo,
+    catalogo_publicado_estrito,
+    cesta_mais_recente,
+    cestas_do_dono_estrito,
+    resumo_do_resultado,
+    serie_variacoes,
+)
 from core.orcamento import TOLERANCIA_DIAS, duplicatas_provaveis
 
 _log = logging.getLogger("api")
 
 N_OPCOES_MES = 12
 #: As seções do app web, na ordem do Streamlit. "A pagar e receber" e o "IPCA Pessoal" (a v1) ficam de fora por decisão do usuário
-#: (09/12/2026): não serão migrados; do IPCA fica só a v2. Dashboard, Análises, Tabelas e Cartão já existem no app web.
+#: (09/12/2026): não serão migrados; do IPCA fica só a v2. Dashboard, Análises, Tabelas, Cartão e IPCA Pessoal v2 já existem no app web.
 SECOES = [
     ("dashboard", "📊 Dashboard", True),
     ("analises", "📈 Análises", True),
     ("tabelas", "🧾 Tabelas", True),
     ("cartao_credito", "💳 Cartão de Crédito", True),
-    ("ipca_pessoal_v2", "🧺 IPCA Pessoal v2", False),
+    ("ipca_pessoal_v2", "🧺 IPCA Pessoal v2", True),
 ]
 
 DESCRICAO_RENDA = "Somatório de todas as entradas no período selecionado."
@@ -809,4 +820,116 @@ def montar_cartao(
         "insights": _insights_json(df, proj, avisos),
         "avisos": avisos,
     })
+    return resposta
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# /ipca-pessoal-v2
+# ─────────────────────────────────────────────────────────────────────────────
+
+IPCA_V2_INDISPONIVEL = "Não foi possível carregar o IPCA Pessoal v2."
+MSG_IPCA_SEM_CESTA = (
+    "Nenhuma cesta criada ainda. Crie a sua na aba 'Criar/Atualizar cesta' do IPCA Pessoal v2, no Streamlit."
+)
+MSG_IPCA_CESTA_INDISPONIVEL = "Não foi possível consultar a sua cesta salva agora. Tente de novo em instantes."
+MSG_IPCA_CATALOGO_DIFERENTE = "Snapshot refere catálogo diferente. Crie uma nova cesta."
+MSG_IPCA_SEM_PONTOS = "Nenhum ponto calculado."
+
+
+def _frac(x: Any) -> float | None:
+    return None if x is None else float(x)
+
+
+def _tom_diferenca(valor: float | None) -> str:
+    if valor is None:
+        return "info"
+    return "alerta" if valor > 0 else "positivo"
+
+
+def montar_ipca_pessoal_v2() -> dict:
+    """Aba IPCA Pessoal v2, só leitura: a cesta mais recente do dono contra o IPCA oficial.
+
+    As contas são as de ``core.ipca_pessoal_v2`` (as mesmas da tela Streamlit). Falha do
+    catálogo ou do motor vira ``TelaIndisponivel``; falha ao ler a cesta vira o estado
+    ``cesta_indisponivel``, nunca "sem cesta". Os pesos da cesta não saem na resposta.
+    """
+    try:
+        catalogo = catalogo_publicado_estrito()
+        competencias = catalogo.competencias()
+    except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
+        _log.warning("IPCA Pessoal v2: catálogo publicado indisponível", exc_info=True)
+        raise TelaIndisponivel(IPCA_V2_INDISPONIVEL) from exc
+    if not competencias:
+        _log.warning("IPCA Pessoal v2: catálogo sem competências")
+        raise TelaIndisponivel(IPCA_V2_INDISPONIVEL)
+    fim = max(competencias)
+
+    resposta: dict[str, Any] = {
+        "meta": _meta_fonte("mock" if settings.MOCK_MODE else "real"),
+        "estado": "sem_cesta",
+        "mensagem": None,
+        "aviso_beta": AVISO_BETA,
+        "explicacao": EXPLICACAO_3_DEGRAUS,
+        "preregistro": dict(PREREGISTRO_IDENTIDADE),
+        "ultimo_ibge": _iso(fim),
+        "cesta": None,
+        "janela": None,
+        "kpis": None,
+        "serie": [],
+        "avisos": [],
+    }
+
+    def encerra(estado: str, texto: str, tom: str) -> dict:
+        resposta["estado"] = estado
+        resposta["mensagem"] = {"texto": texto, "tom": tom}
+        return resposta
+
+    if settings.MOCK_MODE:
+        return encerra("sem_cesta", MSG_IPCA_SEM_CESTA, "info")
+    try:
+        cesta = cesta_mais_recente(cestas_do_dono_estrito(settings.OWNER_USER_ID))
+    except Exception:  # noqa: BLE001
+        _log.warning("IPCA Pessoal v2: não foi possível ler a cesta do dono", exc_info=True)
+        return encerra("cesta_indisponivel", MSG_IPCA_CESTA_INDISPONIVEL, "alerta")
+    if cesta is None:
+        return encerra("sem_cesta", MSG_IPCA_SEM_CESTA, "info")
+
+    resposta["cesta"] = {
+        "base": _iso(cesta.base),
+        "valid_from": _iso(cesta.valid_from),
+        "criada_em": cesta.created_at.isoformat(),
+        "n_subitens": len(cesta.pesos),
+    }
+    catalogo_calculo = catalogo_do_calculo(catalogo, cesta)
+    if catalogo_calculo is None:
+        return encerra("catalogo_diferente", MSG_IPCA_CATALOGO_DIFERENTE, "alerta")
+    if fim < cesta.valid_from:
+        return encerra(
+            "aguardando_ibge",
+            f"Cesta criada. Ela vale a partir de {cesta.valid_from:%m/%Y}; o último mês publicado pelo IBGE "
+            f"é {fim:%m/%Y}. O resultado aparece quando o IBGE publicar esse mês.",
+            "info",
+        )
+    try:
+        resultado = calcular_laspeyres(
+            catalogo=catalogo_calculo, snapshot=cesta, serie_variacoes=serie_variacoes(catalogo), fim=fim)
+        if not resultado.pontos:
+            return encerra("sem_pontos", MSG_IPCA_SEM_PONTOS, "alerta")
+        resumo = resumo_do_resultado(resultado, catalogo)  # mesma regra da tela Streamlit
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("IPCA Pessoal v2: erro no cálculo", exc_info=True)
+        raise TelaIndisponivel(IPCA_V2_INDISPONIVEL) from exc
+
+    diferenca = _frac(resumo.diferenca)
+    resposta["estado"] = "ok"
+    resposta["janela"] = {"inicio": _iso(resumo.inicio), "fim": _iso(resumo.fim)}
+    resposta["kpis"] = {
+        "pessoal": {"valor": _frac(resumo.pessoal), "tom": "info"},
+        "oficial": {"valor": _frac(resumo.oficial), "tom": "info"},
+        "diferenca": {"valor": diferenca, "tom": _tom_diferenca(diferenca)},
+    }
+    resposta["serie"] = [
+        {"competencia": _iso(p.competencia), "pessoal": _frac(p.acumulado), "oficial": _frac(o)}
+        for p, o in zip(resultado.pontos, resumo.serie_oficial)
+    ]
     return resposta

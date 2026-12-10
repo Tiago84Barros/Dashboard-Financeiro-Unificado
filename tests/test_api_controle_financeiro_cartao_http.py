@@ -121,7 +121,7 @@ def test_base_marca_cartao_credito_como_disponivel(monkeypatch):
     monkeypatch.setattr(cf, "get_cashflow_mensal_estrito", lambda: [])
     secoes = {s["id"]: s["disponivel"] for s in cliente.get("/api/controle-financeiro/base").json()["secoes"]}
     assert secoes["cartao_credito"] is True
-    assert secoes["ipca_pessoal_v2"] is False
+    assert secoes["ipca_pessoal_v2"] is True
 
 
 def test_de_ponta_a_ponta_serializa_em_json(monkeypatch):
