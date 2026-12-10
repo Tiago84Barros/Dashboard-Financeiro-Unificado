@@ -156,8 +156,8 @@ def test_fatores_e_coeficientes_iguais_aos_antigos():
     assert list(m.COEFICIENTES) == list(_ANT_COEF)  # a ordem decide o casamento por substring
 
 
-@pytest.mark.parametrize("classe", ["Ações BR", "FIIs", "Fundo Imobiliário", "Renda Fixa", "Tesouro Direto",
-                                    "BDRs", "ETF exterior", "Cripto", "Outros", "", None, "AÇÕES"])
+@pytest.mark.parametrize("classe", ["Ações BR", "FIIs", "FUNDO IMOBILIÁRIO", "Renda Fixa", "Tesouro Direto",
+                                    "BDRs", "ETF exterior", "cripto", "Outros", "", None, "AÇÕES"])
 def test_coeficientes_da_classe_igual_ao_antigo(classe):
     assert m.coeficientes_da_classe(classe) == _antiga_coefs(classe)
 
