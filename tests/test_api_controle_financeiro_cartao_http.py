@@ -65,7 +65,6 @@ def test_aceita_os_seis_tipos(chamadas, tipo):
     "ref_ano=1999&ref_mes=12", "ref_ano=2101&ref_mes=12", "ref_ano=abc&ref_mes=12",
     "ref_ano=2026&ref_mes=0", "ref_ano=2026&ref_mes=13", "ref_ano=2026&ref_mes=x",
     "ref_ano=todos&ref_mes=12", "ref_ano=2026&ref_mes=todos",
-    f"{BASE[1:]}&tipo=Outro", f"{BASE[1:]}&tipo=Compra", f"{BASE[1:]}&tipo=",
     f"{BASE[1:]}&ano=abc", f"{BASE[1:]}&ano=1999", f"{BASE[1:]}&ano=2101",
     f"{BASE[1:]}&ano=2026.5", f"{BASE[1:]}&ano=",
     f"{BASE[1:]}&mes=0", f"{BASE[1:]}&mes=13", f"{BASE[1:]}&mes=x", f"{BASE[1:]}&mes=-1",
@@ -79,6 +78,13 @@ def test_parametro_invalido_ou_faltando_da_422_sem_chamar_o_montador(chamadas, q
     r = cliente.get(f"{CARTAO}?{query}")
     assert r.status_code == 422
     assert "montar_cartao" not in chamadas
+
+
+@pytest.mark.parametrize("tipo", ["Outro", "Compra", ""])
+def test_tipo_desconhecido_nao_da_422_e_a_api_trata_como_todos(chamadas, tipo):
+    r = cliente.get(f"{CARTAO}{BASE}&tipo={tipo}")
+    assert r.status_code == 200
+    assert "montar_cartao" in chamadas
 
 
 def test_texto_de_200_caracteres_passa(chamadas):

@@ -1,3 +1,4 @@
+import { StrictMode } from "react"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cartaoSintetica, mockarApi } from "@/test/controle_financeiro"
@@ -9,9 +10,6 @@ vi.mock("recharts", async (original) => {
   const { comContainerFixo } = await import("@/test/recharts")
   return comContainerFixo(await original<typeof import("recharts")>())
 })
-
-// Vários testes mexem em 6 filtros em sequência (cada um refaz a busca): com a suíte inteira rodando em paralelo, 5 s é pouco.
-vi.setConfig({ testTimeout: 20000 })
 
 const n = (s: string | null) => (s ?? "").replace(/ /g, " ")
 const com = (resto: Partial<Dados>): Dados => ({ ...cartaoSintetica, ...resto })
@@ -27,7 +25,6 @@ async function abrir(dados: Dados = cartaoSintetica) {
 }
 
 const ultima = (api: ReturnType<typeof mockarApi>) => api.ultima("cartao")!.searchParams
-const chamada = (api: ReturnType<typeof mockarApi>, f: (u: URL) => boolean) => api.chamadas.find(f)
 
 beforeEach(() => { window.location.hash = "#/controle_financeiro?aba=cartao_credito" })
 afterEach(() => vi.unstubAllGlobals())
@@ -84,12 +81,31 @@ describe("aba Cartão de Crédito: estados", () => {
   it("mostra as seções, na ordem", async () => {
     await abrir()
     const titulos = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
-    expect(titulos).toEqual(["Cartão de Crédito", "Resumo executivo da fatura", "Gráficos principais",
-      "Compras parceladas", "Tarifas, estornos e pagamentos", "Evolução mensal dos gastos no cartão",
-      "Tabela detalhada de lançamentos"])
     // Os insights ficam logo abaixo do resumo (o que o usuário precisa ver primeiro), antes dos gráficos.
-    const resumo = screen.getByText("Resumo executivo da fatura").closest("section")!
-    expect(within(resumo).getByRole("list", { name: "Insights automáticos" })).toBeTruthy()
+    expect(titulos).toEqual(["Cartão de Crédito", "Resumo executivo da fatura", "Insights automáticos",
+      "Gráficos principais", "Compras parceladas", "Tarifas, estornos e pagamentos",
+      "Evolução mensal dos gastos no cartão", "Tabela detalhada de lançamentos"])
+    const insights = screen.getByRole("heading", { level: 2, name: "Insights automáticos" }).closest("section")!
+    expect(within(insights).getByRole("list", { name: "Insights automáticos" })).toBeTruthy()
+  })
+
+  it("API fora do ar: mostra a mensagem da API e o botão de tentar de novo, nunca 'Nenhuma fatura importada'", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      new Response(JSON.stringify({ detail: "Não foi possível carregar os lançamentos do cartão de crédito." }), { status: 503 })))
+    render(<Cartao ano={2026} mes={12} />)
+    expect(await screen.findByText(/Não foi possível carregar os lançamentos do cartão de crédito\./)).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy()
+    expect(screen.queryByText(/Nenhuma fatura importada/)).toBeNull()
+    expect(screen.queryByText(/Nada com estes filtros/)).toBeNull()
+    // O cabeçalho e o aviso fixo não dependem da resposta.
+    expect(screen.getByText(/continuam no Streamlit/)).toBeTruthy()
+  })
+
+  it("sem totais, sem 'vazio' e sem 'sem_resultado' (resposta incoerente): trata como filtro sem resultado", async () => {
+    await abrir(com({ kpis: null, vazio: false, sem_resultado: false }))
+    expect(screen.getByText("Nenhum lançamento encontrado para os filtros selecionados.")).toBeTruthy()
+    expect(screen.queryByText("Resumo executivo da fatura")).toBeNull()
+    expect(screen.queryByText(/Nenhuma fatura importada/)).toBeNull()
   })
 })
 
@@ -130,7 +146,9 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     for (const c of ["c_final=2222", "c_cat=Mercado", "c_tipo=estorno", "c_ano=2025", "c_mes=todos", "c_parc=1"]) {
       expect(window.location.hash).toContain(c)
     }
-  })
+    // Seis trocas em sequência: cada uma refaz a busca e remonta as oito seções com gráficos. Sozinho leva ~3 s;
+    // com a suíte toda em paralelo passa dos 5 s padrão. Só este teste ganha prazo maior (os demais cabem no padrão).
+  }, 20000)
 
   it("busca por descrição e valor mínimo seguem para a API", async () => {
     const api = await abrir()
@@ -159,25 +177,48 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
   })
 
   it("quando o padrão da API é 'Todos' (ano nulo), a URL limpa mostra 'Todos'", async () => {
-    await abrir(com({ filtros: { ...cartaoSintetica.filtros, ano: null, mes: null } }))
+    await abrir(com({ padroes: { ano: null, mes: null } }))
     expect((screen.getByLabelText("Ano") as HTMLSelectElement).value).toBe("todos")
     expect((screen.getByLabelText("Mês de referência") as HTMLSelectElement).value).toBe("todos")
   })
 
-  it("link com ano na URL: busca o padrão uma vez e escolher o padrão limpa a chave", async () => {
+  it("link com ano na URL: uma só busca, o padrão vem na resposta e escolhê-lo limpa a chave", async () => {
     window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_ano=2025"
     const api = mockarApi({ cartao: cartaoSintetica })
     render(<Cartao ano={2026} mes={12} />)
     await screen.findByText(/continuam no Streamlit/)
-    await waitFor(() => expect(api.chamadas.some((u) => !u.searchParams.has("ano"))).toBe(true))
-    expect(chamada(api, (u) => u.searchParams.get("ano") === "2025")).toBeDefined()
-    expect(api.chamadas).toHaveLength(2)
-    fireEvent.change(await screen.findByLabelText("Ano"), { target: { value: "2026" } })
+    const ano = (await screen.findByLabelText("Ano")) as HTMLSelectElement
+    expect(ano.value).toBe("2025")
+    expect(api.chamadas).toHaveLength(1)
+    expect(ultima(api).get("ano")).toBe("2025")
+    fireEvent.change(ano, { target: { value: "2026" } })
     await waitFor(() => expect(window.location.hash).not.toContain("c_ano"))
   })
 
+  it("sob StrictMode: o padrão vem da resposta e a tela carrega com uma busca por montagem", async () => {
+    window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_ano=2026&c_mes=3"
+    const api = mockarApi({ cartao: com({ padroes: { ano: 2025, mes: 8 } }) })
+    render(<StrictMode><Cartao ano={2026} mes={12} /></StrictMode>)
+    expect(await screen.findByText("Resumo executivo da fatura")).toBeTruthy()
+    // Link com ano e mês na URL: o filtro mostra o da URL; ao limpar a URL, volta ao padrão da resposta.
+    expect((await screen.findByLabelText("Ano") as HTMLSelectElement).value).toBe("2026")
+    expect((screen.getByLabelText("Mês de referência") as HTMLSelectElement).value).toBe("3")
+    expect(api.chamadas.every((u) => u.searchParams.get("ano") === "2026" && u.searchParams.get("mes") === "3")).toBe(true)
+    window.location.hash = "#/controle_financeiro?aba=cartao_credito"
+    await waitFor(() => expect((screen.getByLabelText("Ano") as HTMLSelectElement).value).toBe("2025"))
+    expect((screen.getByLabelText("Mês de referência") as HTMLSelectElement).value).toBe("8")
+  })
+
+  it("valor desconhecido de tipo na URL vai para a API, que o trata como 'Todos'", async () => {
+    window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_tipo=lixo"
+    const api = mockarApi({ cartao: cartaoSintetica })
+    render(<Cartao ano={2026} mes={12} />)
+    await screen.findByText(/continuam no Streamlit/)
+    expect(ultima(api).get("tipo")).toBe("lixo")
+  })
+
   it("valor inválido na URL não vai para a API (ela recusaria com 422)", async () => {
-    window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_tipo=lixo&c_ano=abc&c_mes=13&c_min=-5&c_parc=0"
+    window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_ano=abc&c_mes=13&c_min=-5&c_parc=0"
     const api = mockarApi({ cartao: cartaoSintetica })
     render(<Cartao ano={2026} mes={12} />)
     await screen.findByText(/continuam no Streamlit/)

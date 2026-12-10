@@ -51,7 +51,7 @@ def leitor(monkeypatch):
     return estado
 
 
-CHAVES = {"meta", "vazio", "a_revisar", "filtros", "opcoes", "sem_resultado", "kpis", "categorias",
+CHAVES = {"meta", "vazio", "a_revisar", "filtros", "padroes", "opcoes", "sem_resultado", "kpis", "categorias",
           "estabelecimentos", "parcelas", "fora_do_consumo", "evolucao", "lancamentos",
           "insights", "avisos"}
 
@@ -107,6 +107,24 @@ def test_padrao_cai_no_ultimo_mes_com_lancamento_se_o_de_referencia_nao_tem(leit
 def test_padrao_cai_no_ano_mais_recente_se_o_de_referencia_nao_tem(leitor):
     f = cf.montar_cartao(2030, 7)["filtros"]
     assert (f["ano"], f["mes"]) == (2026, 5)
+
+
+def test_padroes_sao_o_ano_e_o_mes_que_os_filtros_abrem(leitor):
+    r = cf.montar_cartao(2026, 12)
+    assert r["padroes"] == {"ano": 2026, "mes": 5}
+
+
+def test_padroes_nao_mudam_quando_o_usuario_filtra_outro_periodo(leitor):
+    r = cf.montar_cartao(2026, 5, ano=2026, mes=4)
+    assert r["padroes"] == {"ano": 2026, "mes": 5}
+    assert (r["filtros"]["ano"], r["filtros"]["mes"]) == (2026, 4)
+
+
+def test_padroes_sem_fatura_nao_inventam_periodo(leitor):
+    leitor["txs"] = []
+    r = cf.montar_cartao(2026, 5)
+    assert r["padroes"]["ano"] is None
+    json.dumps(r["padroes"], allow_nan=False)
 
 
 def test_ano_e_mes_todos_nao_filtram(leitor):

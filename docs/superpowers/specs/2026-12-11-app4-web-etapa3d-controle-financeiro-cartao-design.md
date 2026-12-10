@@ -79,7 +79,7 @@ chamá-lo dentro do `try`; no modo mock continua `[]` nos dois.
 - `mes`: ausente = padrão (ref_mes se existe no ano, senão o último mês com
   lançamento); `todos` = sem filtro; 1–12.
 - `final`, `categoria` (padrão "Todos"/"Todas"), `tipo` (Todos, compra, tarifa,
-  estorno, pagamento, ajuste; 422 se outro), `texto` (até 200 caracteres),
+  estorno, pagamento, ajuste; outro valor vale "Todos", sem 422), `texto` (até 200 caracteres),
   `parceladas` (bool), `valor_minimo` (≥ 0, padrão 0).
 - Valor de `final`/`categoria` fora das opções cai em "Todos"/"Todas" (como o
   `selectbox`). O JSON devolve os filtros de fato aplicados.

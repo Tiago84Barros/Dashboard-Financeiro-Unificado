@@ -222,6 +222,8 @@ export interface Cartao {
   /** Lançamentos que o importador não soube categorizar (a categorização segue no Streamlit). */
   a_revisar: number
   filtros: FiltrosCartao
+  /** Ano e mês com que os filtros abrem (`null` = "Todos"); não mudam com o que o usuário filtra. */
+  padroes: { ano: number | null; mes: number | null }
   opcoes: {
     anos: number[]
     finais: string[]

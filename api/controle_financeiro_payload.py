@@ -589,14 +589,19 @@ def _opcoes_cartao(df_all: pd.DataFrame) -> dict:
                                 for m in range(1, 13)]}
 
 
+def _padroes_cartao(df_all: pd.DataFrame, ref_ano: int, ref_mes: int) -> tuple[int | None, int | None]:
+    """Ano e mês com que os filtros abrem (``None`` = "Todos"): o padrão de ``padrao_filtros_cartao``."""
+    ano_padrao, mes_padrao = padrao_filtros_cartao(df_all, ref_ano, ref_mes)
+    return (None if isinstance(ano_padrao, str) else ano_padrao), mes_padrao
+
+
 def _filtros_cartao(
     df_all: pd.DataFrame, opcoes: dict, ref_ano: int, ref_mes: int, ano: int | str | None,
     mes: int | str | None, final: str, categoria: str, tipo: str, texto: str,
     parceladas: bool, valor_minimo: float,
 ) -> dict:
     """Filtros de fato aplicados. Valor fora das opções cai no padrão, como o ``selectbox``."""
-    ano_padrao, mes_padrao = padrao_filtros_cartao(df_all, ref_ano, ref_mes)
-    ano_padrao = None if isinstance(ano_padrao, str) else ano_padrao  # "Todos" = sem filtro
+    ano_padrao, mes_padrao = _padroes_cartao(df_all, ref_ano, ref_mes)
     if isinstance(ano, str) and ano.strip().lower() == ANO_TODOS:
         ano_ok = None
     else:
@@ -764,6 +769,7 @@ def montar_cartao(
         "vazio": df_all.empty,
         "a_revisar": 0 if df_all.empty else int((df_all["categoria"] == REVIEW_SENTINEL).sum()),
         "filtros": f,
+        "padroes": dict(zip(("ano", "mes"), _padroes_cartao(df_all, ref_ano, ref_mes))),
         "opcoes": opcoes,
         "sem_resultado": False,
         **_cartao_sem_secoes(),

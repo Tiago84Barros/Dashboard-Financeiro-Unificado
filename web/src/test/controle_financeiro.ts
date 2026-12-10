@@ -152,6 +152,7 @@ export const cartaoSintetica: Cartao = {
   vazio: false,
   a_revisar: 0,
   filtros: { ano: 2026, mes: 12, final: "Todos", categoria: "Todas", tipo: "Todos", texto: "", parceladas: false, valor_minimo: 0 },
+  padroes: { ano: 2026, mes: 12 },
   opcoes: {
     anos: [2026, 2025],
     finais: ["1111", "2222"],

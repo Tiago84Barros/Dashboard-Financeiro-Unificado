@@ -58,7 +58,7 @@ export const buscarExtratos = (p: ParamsExtratos) =>
 
 /**
  * Filtros da aba Cartão. `ref_ano`/`ref_mes` são o mês do topo da tela (só dão o padrão dos filtros).
- * `ano`/`mes` ausentes = o padrão da API; `"todos"` = sem filtro. Ausente, vazio, `false` ou 0 não vão na query.
+ * `ano`/`mes` ausentes = o padrão da API; `"todos"` = sem filtro. Ausente, vazio ou `false` não vão na query; o front só manda `valor_minimo` acima de zero (ver `cartaoParams`).
  */
 export interface ParamsCartao {
   ref_ano: number
@@ -74,4 +74,4 @@ export interface ParamsCartao {
 }
 
 export const buscarCartao = (p: ParamsCartao) =>
-  buscarJson<Cartao>(`${RAIZ}/cartao${montarQuery({ ...p, valor_minimo: p.valor_minimo || undefined })}`)
+  buscarJson<Cartao>(`${RAIZ}/cartao${montarQuery({ ...p })}`)

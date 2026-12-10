@@ -1,7 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { useRota } from "@/lib/rota"
-
-const FILTROS = ["c_ano", "c_mes", "c_final", "c_cat", "c_tipo", "c_busca", "c_parc", "c_min"]
+import { CHAVES_FILTROS_CARTAO } from "./cartaoParams"
 
 function Caixa({ titulo, texto, children }: { titulo: string; texto: string; children?: React.ReactNode }) {
   return (
@@ -27,7 +26,7 @@ export function CartaoSemResultado() {
   return (
     <Caixa titulo="Nada com estes filtros" texto="Nenhum lançamento encontrado para os filtros selecionados.">
       <Button type="button" variant="outline" size="sm" className="mt-3"
-              onClick={() => mudarParams(Object.fromEntries(FILTROS.map((f) => [f, null])))}>
+              onClick={() => mudarParams(Object.fromEntries(CHAVES_FILTROS_CARTAO.map((f) => [f, null])))}>
         Limpar filtros
       </Button>
     </Caixa>

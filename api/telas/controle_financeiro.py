@@ -17,7 +17,6 @@ from api.controle_financeiro_payload import (
     montar_extratos,
     montar_tabelas,
 )
-from core.cartao_credito import TIPOS_LANCAMENTO
 from core.controle_financeiro_painel import ANO_TODOS, TIPOS_CONSULTA
 
 router = APIRouter(prefix="/api")
@@ -133,8 +132,6 @@ def cartao(
     parceladas: bool = False,
     valor_minimo: float = Query(0.0, ge=0, allow_inf_nan=False),
 ) -> dict:
-    if tipo not in TIPOS_LANCAMENTO:
-        raise _invalido("tipo")
     return montar_cartao(
         ref_ano, ref_mes, _inteiro_ou_padrao(ano, "ano", 2000, 2100),
         _inteiro_ou_padrao(mes, "mes", 1, 12), final, categoria, tipo, texto, parceladas,
