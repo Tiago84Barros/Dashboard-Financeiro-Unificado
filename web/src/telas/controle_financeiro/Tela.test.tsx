@@ -9,12 +9,12 @@ beforeEach(() => { window.location.hash = "#/controle_financeiro" })
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Tela Controle Financeiro", () => {
-  it("mostra as 7 abas, na ordem e com os rótulos da API", async () => {
+  it("mostra as 5 abas, na ordem e com os rótulos da API", async () => {
     mockarApi(corpos)
     render(<TelaControleFinanceiro />)
     await screen.findByRole("tablist")
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(baseFixture.secoes.map((s) => s.rotulo))
-    expect(screen.getAllByRole("tab")).toHaveLength(7)
+    expect(screen.getAllByRole("tab")).toHaveLength(5)
   })
 
   it("abre no Dashboard, com o mês padrão da API", async () => {
@@ -29,7 +29,7 @@ describe("Tela Controle Financeiro", () => {
     const api = mockarApi(corpos)
     render(<TelaControleFinanceiro />)
     await screen.findByTestId("kpi-renda")
-    fireEvent.click(screen.getByRole("tab", { name: "📉 IPCA Pessoal" }))
+    fireEvent.click(screen.getByRole("tab", { name: "📉 IPCA Pessoal v2" }))
     expect(await screen.findByText("Esta seção ainda está no Streamlit.")).toBeInTheDocument()
     expect(window.location.hash).toContain("aba=ipca_pessoal")
     expect(screen.queryByTestId("kpi-renda")).not.toBeInTheDocument()

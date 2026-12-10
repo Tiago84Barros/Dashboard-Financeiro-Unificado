@@ -70,14 +70,13 @@ from core.orcamento import TOLERANCIA_DIAS, duplicatas_provaveis
 _log = logging.getLogger("api")
 
 N_OPCOES_MES = 12
-#: As sete seções da tela do Streamlit, na ordem. Dashboard, Análises e Tabelas já existem no app web.
+#: As seções do app web, na ordem do Streamlit. "A pagar e receber" e o "IPCA Pessoal" (a v1) ficam de fora por decisão do usuário
+#: (09/12/2026): não serão migrados; do IPCA fica só a v2. Dashboard, Análises e Tabelas já existem no app web.
 SECOES = [
     ("dashboard", "📊 Dashboard", True),
     ("analises", "📈 Análises", True),
     ("tabelas", "🧾 Tabelas", True),
-    ("a_pagar_e_receber", "📅 A pagar e receber", False),
     ("cartao_credito", "💳 Cartão de Crédito", False),
-    ("ipca_pessoal", "🧮 IPCA Pessoal", False),
     ("ipca_pessoal_v2", "🧺 IPCA Pessoal v2", False),
 ]
 
