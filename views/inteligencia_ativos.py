@@ -62,6 +62,7 @@ from core.inteligencia_ativos import pares as prs
 from core.inteligencia_ativos import referencia_modelo as refm
 from core.inteligencia_ativos import valuation as val
 from core.inteligencia_ativos import veredito as vd
+from core.investimentos_painel import rotulo_aba_inteligencia
 from core.utils import fmt_moeda
 from design.lacunas import aviso_lacuna, detalhe_tecnico
 from views import configuracoes_estrategia as tela_estrategia
@@ -84,8 +85,7 @@ _BOTAO = {
 
 
 def rotulo_aba(liberacao: portao.Liberacao) -> str:
-    icone = "🧠" if liberacao.disponivel else "🔒"
-    return f"{icone}  {ROTULO}"
+    return rotulo_aba_inteligencia(liberacao.disponivel)
 
 
 def render(liberacao: portao.Liberacao, carteira: dict | None = None,
