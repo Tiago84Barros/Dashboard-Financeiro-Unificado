@@ -29,7 +29,7 @@ export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moed
           <Legend />
           {series.map((s, i) => (
             <Line key={s.chave} dataKey={s.chave} name={s.nome} stroke={s.cor ?? corCategoria(i)}
-                  dot={false} strokeWidth={2} isAnimationActive={!menosMovimento} />
+                  dot={s.pontos ? { r: 3 } : false} strokeWidth={2} isAnimationActive={!menosMovimento} />
           ))}
         </LineChart>
       </ResponsiveContainer>

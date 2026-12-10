@@ -6,12 +6,12 @@ escreve em banco por conta própria. Números vão crus; o formato é do front.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from api.comum import TelaIndisponivel
+from api.comum import ler_fonte_verificada as _ler
 from core.controle import get_gastos_categoria_anual_estrito, get_historico_anual
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import (
@@ -51,9 +51,6 @@ _FUSO = "America/Cayenne"
 
 class DashboardIndisponivel(TelaIndisponivel):
     """A fonte base (visão geral) não respondeu: sem ela não há painel."""
-
-
-_STATUS_COM_ERRO = frozenset({"error", "real_error"})
 
 
 def _meses_por_ativo(snapshots: list, campo: str) -> str:
@@ -106,33 +103,6 @@ def avisos_cobertura_historica(evolucao: dict, snapshots: list) -> list[str]:
             "custo menor que o real."
         )
     return out
-
-
-def _ler(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -> Any:
-    """Lê uma fonte. Se falhar, devolve o padrão e NOMEIA a falha em `avisos`.
-
-    Os leitores de `core/` costumam capturar a própria exceção e devolver um dict
-    com `data_source` "error"/"real_error" (e zeros de enfeite). Isso também é
-    falha: vai para `avisos` e a fonte vira o padrão vazio, nunca zero como se
-    fosse resultado. Os `avisos_dados` do leitor sobem sempre, com falha ou não.
-    """
-    try:
-        lido = leitor()
-    except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
-        avisos.append(f"Fonte indisponível: {nome} ({type(exc).__name__}).")
-        return padrao
-    if not isinstance(lido, dict):
-        return lido
-    falhou = lido.get("data_source") in _STATUS_COM_ERRO
-    if falhou:
-        motivo = lido.get("error_message") or lido.get("error") or "o leitor devolveu erro"
-        avisos.append(f"Fonte indisponível: {nome} ({motivo}).")
-    # Leitura que deu certo, mas com ressalva (cotação velha, câmbio ausente...),
-    # também declara: o painel não pode chamar de "Dados reais" sem dizer a ressalva.
-    for extra in lido.get("avisos_dados") or []:
-        if str(extra) not in avisos:
-            avisos.append(str(extra))
-    return padrao if falhou else lido
 
 
 def _f(valor: Any) -> float:

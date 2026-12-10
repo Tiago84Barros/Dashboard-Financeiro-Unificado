@@ -24,6 +24,7 @@ import streamlit as st
 
 import core.data_reconciliacao as _recon
 import core.fundamentus as _fund
+from core import investimentos_painel as _painel
 from core.carteira_tabela import get_extras_tabela, montar_tabela
 from core.correlation_analysis import (
     DEFAULT_CORR_PERIOD,
@@ -35,6 +36,8 @@ from core.correlation_analysis import (
     correlacao_media_ponderada,
     intervalo_confianca_correlacao,
 )
+from core.dashboard_geral_calc import is_exterior_position as _is_exterior_position
+from core.dashboard_geral_calc import n_efetivo as _calc_n_efetivo
 from core.glossario import INTERVALO_95_CORRELACAO
 from core.investimentos import (
     crescimento_patrimonio,
@@ -302,148 +305,20 @@ def _preco_por_ticker_base(df: pd.DataFrame, mapa: dict[str, str]) -> pd.DataFra
     )
 
 
-def _calc_n_efetivo(posicoes: list) -> float:
-    """N efetivo = 1 / Σwi² (índice inverso de Herfindahl)."""
-    if not posicoes:
-        return 0.0
-    hhi = sum((p["pct_carteira"] / 100) ** 2 for p in posicoes)
-    return round(1 / hhi, 1) if hhi > 0 else 0.0
-
-
-def _is_exterior_position(pos: dict) -> bool:
-    pais = str(pos.get("pais") or pos.get("country") or "BR").upper()
-    moeda = str(pos.get("moeda") or "BRL").upper()
-    return pais not in ("", "BR") or moeda != "BRL"
-
-
-def _split_br_ext(posicoes: list) -> tuple:
-    """Retorna (valor_br, valor_ext), respeitando pais e moeda original."""
-    br = sum(p["valor_mercado"] for p in posicoes if not _is_exterior_position(p))
-    ext = sum(p["valor_mercado"] for p in posicoes if _is_exterior_position(p))
-    return round(br, 2), round(ext, 2)
-
-
 def _estado_carteira(carteira: dict, n_efetivo: float, pct_ext: float) -> list:
-    """Gera análise qualitativa da carteira — lista de dicts {tipo, titulo, texto}."""
-    analise  = []
-    carteira["total_mercado"]
-    por_cls  = carteira.get("por_classe", [])
-    rentab   = carteira["rentabilidade_total_pct"]
-
-    # Diversificação
-    if n_efetivo >= 10:
-        analise.append({"tipo": "positivo",
-                        "titulo": "POSITIVO",
-                        "texto": f"Boa diversificação — N efetivo = {n_efetivo} ativos equivalentes."})
-    elif n_efetivo >= 5:
-        analise.append({"tipo": "info",
-                        "titulo": "INFO",
-                        "texto": f"Diversificação moderada — N efetivo = {n_efetivo} ativos equivalentes."})
-    else:
-        analise.append({"tipo": "alerta",
-                        "titulo": "ATENÇÃO",
-                        "texto": f"Baixa diversificação — N efetivo = {n_efetivo}. Considere ampliar para ≥ 10."})
-
-    # Maior classe
-    if por_cls:
-        maior_cls = max(por_cls, key=lambda c: c["pct_carteira"])
-        if maior_cls["pct_carteira"] <= 40:
-            analise.append({"tipo": "info",
-                            "titulo": "INFO",
-                            "texto": f"Maior classe: {maior_cls['nome']} com "
-                                     f"{maior_cls['pct_carteira']:.1f}% — dentro do limite de 40%."})
-        else:
-            analise.append({"tipo": "alerta",
-                            "titulo": "ATENÇÃO",
-                            "texto": f"Concentração alta: {maior_cls['nome']} com "
-                                     f"{maior_cls['pct_carteira']:.1f}% (limite recomendado: 40%)."})
-
-    # Exposição exterior
-    if pct_ext > 0:
-        analise.append({"tipo": "info",
-                        "titulo": "INFO",
-                        "texto": f"Exposição internacional: {pct_ext:.1f}% do patrimônio em moeda estrangeira."})
-
-    # FIIs
-    fii = next((c for c in por_cls if "FII" in c["nome"] or "fii" in c["nome"].lower()), None)
-    if fii:
-        if fii["pct_carteira"] > 0:
-            analise.append({"tipo": "info",
-                            "titulo": "INFO",
-                            "texto": f"FIIs com {fii['pct_carteira']:.2f}% de peso — participação no portfólio."})
-
-    # Resultado em BRL só é interpretado quando todos os custos cambiais são conhecidos.
-    if not carteira.get("rentabilidade_total_disponivel", True):
-        aviso_lacuna(
-            "Retorno consolidado em BRL indisponível: falta o câmbio histórico "
-            "de aquisição de " + (
-                ", ".join(carteira.get("posicoes_sem_cambio_historico") or [])
-                or "ao menos uma posição internacional"
-            ) + ".",
-            codigo="tela.investimentos.retorno_brl_sem_cambio_historico",
-        )
-    elif rentab > 0:
-        analise.append({"tipo": "positivo",
-                        "titulo": "POSITIVO",
-                        "texto": f"Portfólio com resultado positivo de +{rentab:.2f}% sobre o custo."})
-    elif rentab < 0:
-        analise.append({"tipo": "negativo",
-                        "titulo": "ATENÇÃO",
-                        "texto": f"Portfólio em queda de {rentab:.2f}% sobre o custo histórico."})
-    else:
-        analise.append({"tipo": "info",
-                        "titulo": "INFO",
-                        "texto": "Rentabilidade em 0% — importe cotações em Configurações > Atualização de Dados."})
-
-    return analise
+    """Análise qualitativa da carteira — regras em core.investimentos_painel."""
+    itens, aviso = _painel.estado_carteira(carteira, n_efetivo, pct_ext)
+    if aviso:
+        aviso_lacuna(aviso, codigo=_painel.CODIGO_AVISO_RETORNO_BRL)
+    return itens
 
 
-def _acoes_sugeridas(carteira: dict, n_efetivo: float, dy: float) -> list:
-    """Gera lista de ações sugeridas baseadas nos dados do portfólio."""
-    sugestoes = []
-    carteira.get("por_classe", [])
-
-    if carteira.get("posicoes"):
-        sugestoes.append({
-            "cor":   _COR_INFO,
-            "tag":   "📋",
-            "titulo": "Acompanhe os fundamentos dos ativos com maior peso",
-            "texto":  "Revise regularmente os resultados trimestrais, payout e perspectivas dos ativos de maior participação.",
-        })
-
-    if not carteira["cotacoes_disponiveis"]:
-        sugestoes.append({
-            "cor":   _COR_ALERTA,
-            "tag":   "⚡",
-            "titulo": "Importe cotações para atualizar valores de mercado",
-            "texto":  "Acesse Configurações > Atualização de Dados e execute a atualização.",
-        })
-
-    if n_efetivo < 10:
-        sugestoes.append({
-            "cor":   _COR_ALERTA,
-            "tag":   "📊",
-            "titulo": "Considere aumentar a diversificação",
-            "texto":  f"N efetivo atual: {n_efetivo}. Meta recomendada: ≥ 10 ativos equivalentes.",
-        })
-
-    if dy < 3 and dy >= 0:
-        sugestoes.append({
-            "cor":   _COR_NEUTRO,
-            "tag":   "💵",
-            "titulo": "Dividend Yield abaixo de 3%",
-            "texto":  "Avalie incluir mais ativos pagadores de dividendos (FIIs, ações dividendeiras).",
-        })
-
-    if not sugestoes:
-        sugestoes.append({
-            "cor":   _COR_POSITIVO,
-            "tag":   "✅",
-            "titulo": "Portfólio bem estruturado",
-            "texto":  "Continue monitorando e rebalanceando conforme a estratégia.",
-        })
-
-    return sugestoes
+def _acoes_sugeridas(carteira: dict, n_efetivo: float, dy: float | None) -> list:
+    """Ações sugeridas — regras em core.investimentos_painel; o tom vira cor."""
+    cores = {"info": _COR_INFO, "alerta": _COR_ALERTA,
+             "neutro": _COR_NEUTRO, "positivo": _COR_POSITIVO}
+    return [{"cor": cores[i["tom"]], "tag": i["tag"], "titulo": i["titulo"], "texto": i["texto"]}
+            for i in _painel.acoes_sugeridas(carteira, n_efetivo, dy)]
 
 
 def _calc_dependencias_macro(por_classe: list) -> list:
@@ -997,14 +872,9 @@ def _secao_titulo_orig(icone: str, titulo: str, sub: str = "") -> None:
 
 def _fig_evolucao(cashflow: list, total_atual: float) -> go.Figure:
     """Simula evolução patrimonial acumulando saldos mensais de trás para frente."""
-    h = list(reversed(cashflow))      # mais recente primeiro
-    vals = [total_atual]
-    for c in h[:-1]:
-        vals.append(vals[-1] - c["saldo"])  # desfaz cada mês
-
-    vals  = list(reversed(vals))
-    h     = list(reversed(h))
-    meses = [c["label"] for c in h]
+    pontos = _painel.evolucao_por_fluxo(cashflow, total_atual)
+    meses = [x["rotulo"] for x in pontos]
+    vals = [x["valor"] for x in pontos]
 
     fig = go.Figure(go.Scatter(
         x=meses, y=vals,
@@ -1030,33 +900,9 @@ def _fig_evolucao(cashflow: list, total_atual: float) -> go.Figure:
 
 def _fig_radar(carteira: dict, n_efetivo: float, pct_ext: float) -> go.Figure:
     """Radar de risco com 5 dimensões."""
-    posicoes = carteira.get("posicoes", [])
-    carteira["total_mercado"]
-    por_cls  = carteira.get("por_classe", [])
-
-    # Maior posição individual
-    max_pos = max((p["pct_carteira"] for p in posicoes), default=0)
-    # Maior classe
-    max_cls = max((c["pct_carteira"] for c in por_cls), default=0)
-    # FII pct
-    fii = next((c for c in por_cls if "FII" in c["nome"]), None)
-    fii_pct = fii["pct_carteira"] if fii else 0
-
-    # Normaliza 0-10 (10 = máximo risco para concentração, 10 = máximo diversificação para n_efetivo)
-    dim_conc_ativo  = min(max_pos / 40 * 10, 10)          # alto = risco
-    dim_conc_setor  = min(max_cls / 50 * 10, 10)           # alto = risco
-    dim_cambial     = min(pct_ext / 30 * 10, 10)           # alto = exposição
-    dim_fii         = min(fii_pct / 30 * 10, 10)           # informativo
-    dim_diversif    = min(n_efetivo / 20 * 10, 10)         # alto = menos risco
-
-    categorias = [
-        "Concentração<br>Ativo Individual",
-        "Concentração<br>Setorial",
-        "Exposição<br>Cambial",
-        "Exposição<br>FIIs",
-        "Diversificação",
-    ]
-    valores = [dim_conc_ativo, dim_conc_setor, dim_cambial, dim_fii, dim_diversif]
+    eixos = _painel.radar_risco(carteira, n_efetivo, pct_ext)
+    categorias = [e["rotulo"].replace(" ", "<br>", 1) for e in eixos]
+    valores = [e["nota"] for e in eixos]
     valores_closed = valores + [valores[0]]   # fecha o polígono
     cats_closed    = categorias + [categorias[0]]
 
@@ -1235,15 +1081,11 @@ def _fig_evolucao_patrimonial(snapshots: list) -> go.Figure:
     de mercado (virou cota), então somá-lo de novo conta duas vezes. Os
     proventos acumulados aparecem no hover do mercado.
     """
-    labels    = [s["label"]                for s in snapshots]
-    investido = [s["valor_investido"]      for s in snapshots]
-    mercado   = [s["valor_mercado"]        for s in snapshots]
-    proventos = [
-        (s["valor_com_dividendos"] - s["valor_mercado"])
-        if s.get("valor_com_dividendos") is not None and s.get("valor_mercado") is not None
-        else None
-        for s in snapshots
-    ]
+    serie     = _painel.serie_snapshots(snapshots)
+    labels    = [p["rotulo"]    for p in serie]
+    investido = [p["investido"] for p in serie]
+    mercado   = [p["mercado"]   for p in serie]
+    proventos = [p["proventos"] for p in serie]
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(
@@ -1500,17 +1342,7 @@ def _legenda_par(row) -> tuple[str, bool]:
 
 def _rotulo_cotacao_viva(cv: dict | None) -> str:
     """Origem das cotações da carteira: ao vivo (com hora) ou o fechamento do banco."""
-    momento = (cv or {}).get("atualizado_em")
-    if not (cv or {}).get("n_ao_vivo") or momento is None:
-        return "Fechamento gravado"
-    from datetime import datetime, timedelta, timezone
-    from zoneinfo import ZoneInfo
-    # Fora do pregão a barra mais nova é a do último dia útil, datada à
-    # meia-noite UTC (core.cotacao_viva._momento): é fechamento, não ao vivo.
-    if datetime.now(timezone.utc) - momento > timedelta(hours=1):
-        return f"Fechamento de {momento.astimezone(timezone.utc):%d/%m}"
-    local = momento.astimezone(ZoneInfo("America/Sao_Paulo"))
-    return f"Ao vivo às {local:%H:%M} (atraso ~15 min)"
+    return _painel.rotulo_cotacao_viva(cv)
 
 
 @user_cache_data(ttl=900)
@@ -2265,22 +2097,16 @@ def _secao_desempenho_categorias(posicoes: list) -> None:
 
 
 def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: dict) -> None:
-    posicoes   = carteira.get("posicoes", [])
     por_classe = carteira.get("por_classe", [])
+    posicoes   = carteira.get("posicoes", [])
 
-    n_efetivo   = _calc_n_efetivo(posicoes)
-    br, ext     = _split_br_ext(posicoes)
-    total       = carteira["total_mercado"]
-    invest      = carteira["total_investido"]
-    resultado   = round(total - invest, 2)
-    rentab_pct  = carteira["rentabilidade_total_pct"]
-    rentab_total_ok = carteira.get("rentabilidade_total_disponivel", True)
-    pct_br      = round(br  / total * 100, 2) if total > 0 else 0
-    pct_ext     = round(ext / total * 100, 2) if total > 0 else 0
-    renda_12m   = proventos.get("total_12m", proventos.get("total_ano", 0.0))
-    dy          = round(renda_12m / total * 100, 2) if total > 0 else 0
-
-    cor_res = _COR_POSITIVO if resultado >= 0 else _COR_NEGATIVO
+    k = _painel.kpis_dashboard(carteira, proventos, _painel.proventos_ok(proventos))
+    n_efetivo, br, ext = k["n_efetivo"], k["br"], k["ext"]
+    total, resultado = k["total"], k["resultado"]
+    pct_br, pct_ext = k["pct_br"], k["pct_ext"]
+    renda_12m, dy = k["renda_12m"], k["dy"]
+    cor_res = {"positivo": _COR_POSITIVO, "negativo": _COR_NEGATIVO,
+               "neutro": _COR_NEUTRO}[_painel.tom_resultado(k)]
 
     # ── Linha 1: 4 KPI cards ─────────────────────────────────────────────────
     c1, c2, c3, c4 = st.columns(4, gap="small")
@@ -2306,9 +2132,8 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         st.markdown(_kpi(
             "Resultado de Mercado",
             f"{'+' if resultado >= 0 else ''}{fmt_moeda(resultado)}",
-            (f"Mercado/custo: {'+' if rentab_pct >= 0 else ''}{rentab_pct:.2f}% · sem proventos"
-             if rentab_total_ok else "Estimado; retorno em BRL indisponível"),
-            cor_res if rentab_total_ok else _COR_NEUTRO,
+            _painel.detalhe_resultado(k),
+            cor_res,
         ), unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -2317,14 +2142,15 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
     c5, c6, c7 = st.columns(3, gap="small")
     with c5:
         st.markdown(_kpi(
-            "Renda Recebida (12M)", fmt_moeda(renda_12m),
+            "Renda Recebida (12M)",
+            fmt_moeda(renda_12m) if renda_12m is not None else "—",
             "Proventos dos últimos 12 meses",
             _COR_ALERTA,
         ), unsafe_allow_html=True)
     with c6:
         st.markdown(_kpi(
             "Dividend Yield (12M)",
-            fmt_percentual(dy, sinal=False),
+            fmt_percentual(dy, sinal=False) if dy is not None else "—",
             "Renda 12m / Patrimônio atual",
             _COR_ROXO,
         ), unsafe_allow_html=True)
@@ -2364,19 +2190,18 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
                             width="stretch",
                             config={"displayModeBar": False},
                             key="dash_evolucao_snapshot")
-            if evolucao.get("procedencia") == "negociacoes":
-                detalhe_tecnico("Evolução remontada mês a mês pelos extratos de Negociação "
-                                "e Movimentação, a preço de fechamento da B3.",
-                                codigo="investimentos.evolucao_patrimonial.fonte_negociacoes")
-            else:
-                detalhe_tecnico("Evolução baseada nos snapshots de posição importados (XP).",
-                                codigo="investimentos.evolucao_patrimonial.fonte_snapshots")
+            _, _nota = _painel.nota_evolucao(evolucao, bool(cashflow))
+            detalhe_tecnico(
+                _nota,
+                codigo=("investimentos.evolucao_patrimonial.fonte_negociacoes"
+                        if evolucao.get("procedencia") == "negociacoes"
+                        else "investimentos.evolucao_patrimonial.fonte_snapshots"))
         elif cashflow:
             st.plotly_chart(_fig_evolucao(cashflow, total),
                             width="stretch",
                             config={"displayModeBar": False},
                             key="dash_evolucao")
-            detalhe_tecnico("Evolução estimada com base no fluxo de caixa mensal acumulado.",
+            detalhe_tecnico(_painel.nota_evolucao(evolucao, True)[1],
                             codigo="investimentos.evolucao_patrimonial.fonte_fluxo_caixa")
         else:
             st.caption("Sem dados de fluxo de caixa.")
@@ -2396,7 +2221,7 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
                         width="stretch",
                         config={"displayModeBar": False},
                         key="dash_radar")
-        st.caption("0 = mínimo · 10 = máximo para cada dimensão")
+        st.caption(_painel.LEGENDA_RADAR)
 
     with col_acoes:
         st.markdown(
@@ -5188,17 +5013,11 @@ def render() -> None:
         )
     with col_b2:
         # Tesouro pela curva oficial conta como atual: é o PU do dia.
-        _n_atuais = (carteira.get("n_cotacoes_live", 0)
-                     + carteira.get("n_cotacoes_curva", 0))
-        _n_stale = carteira.get("n_cotacoes_stale", 0)
-        _n_tot   = carteira.get("num_ativos", 0)
-        badge_status(
-            (f"Cotações atuais {_n_atuais}/{_n_tot}" if not _n_stale else
-             f"Atuais {_n_atuais} · antigas {_n_stale}"),
-            "sucesso" if _n_atuais and not _n_stale else "alerta",
-        )
+        _rotulo_sel, _ok_sel = _painel.selo_cotacoes(carteira)
+        badge_status(_rotulo_sel, "sucesso" if _ok_sel else "alerta")
     with col_b3:
-        badge_status(f"{proventos['num_eventos']} proventos", "neutro")
+        if _painel.proventos_ok(proventos):
+            badge_status(f"{proventos['num_eventos']} proventos", "neutro")
 
     st.markdown("<br>", unsafe_allow_html=True)
 

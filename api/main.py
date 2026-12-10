@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from api.comum import registrar_captura_de_erros, registrar_erros
-from api.telas import controle_cnpj, controle_financeiro, dashboard_geral
+from api.telas import controle_cnpj, controle_financeiro, dashboard_geral, investimentos
 
 HOST = "127.0.0.1"
 PORT = 8000
@@ -19,7 +19,9 @@ ORIGENS_LOCAIS = ["http://127.0.0.1:5173", "http://localhost:5173"]
 HOSTS_PERMITIDOS = ["127.0.0.1", "localhost"]
 
 # Uma entrada por tela migrada. Tela nova = roteador novo em api/telas/ + linha aqui.
-ROTEADORES: list[APIRouter] = [dashboard_geral.router, controle_cnpj.router, controle_financeiro.router]
+ROTEADORES: list[APIRouter] = [
+    dashboard_geral.router, controle_cnpj.router, controle_financeiro.router, investimentos.router,
+]
 
 app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)
 # Ordem importa: o último registrado é o mais externo. Captura de erro por dentro do CORS.

@@ -135,6 +135,8 @@
   --cor-alerta: #8a6200;
   --cor-negativo: #c2264a;
   --cor-info: #1a63c4;
+  --cor-texto: var(--texto);
+  --cor-neutro: var(--texto-suave);
   --cor-invest: #7d3c98;
   --fundo: #f6f7f9;
   --cartao: #ffffff;
@@ -150,6 +152,8 @@
   --cor-alerta: #f6c90e;
   --cor-negativo: #fc5c7d;
   --cor-info: #4a9eff;
+  --cor-texto: var(--texto);
+  --cor-neutro: var(--texto-suave);
   --cor-invest: #9b59b6;
   --fundo: #0e1117;
   --cartao: #161b24;

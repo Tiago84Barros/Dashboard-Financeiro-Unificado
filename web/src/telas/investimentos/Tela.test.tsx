@@ -1,0 +1,55 @@
+import { fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { baseInvFixture, dashInvFixture, mockarApi } from "@/test/investimentos"
+import { TelaInvestimentos } from "./Tela"
+
+vi.mock("recharts", async (original) => {
+  const { comContainerFixo } = await import("@/test/recharts")
+  return comContainerFixo(await original<typeof import("recharts")>())
+})
+
+beforeEach(() => { window.location.hash = "#/investimentos" })
+afterEach(() => vi.unstubAllGlobals())
+
+describe("Tela Investimentos", () => {
+  it("mostra cabeçalho, metadados, selos e as cinco abas", async () => {
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture })
+    render(<TelaInvestimentos />)
+    await screen.findByRole("tablist")
+    expect(screen.getByText("📈 Investimentos")).toBeInTheDocument()
+    expect(screen.getByText(/Referência: 05\/12\/2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Cotações: Fechamento gravado/)).toBeInTheDocument()
+    for (const s of ["Dados reais", "Fechamento gravado", "4 proventos"]) {
+      expect(screen.getAllByText(s).length).toBeGreaterThan(0)
+    }
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(baseInvFixture.abas.map((a) => a.rotulo))
+    expect(screen.getByText("Só leitura. Para importar, editar ou atualizar, use o Streamlit.")).toBeInTheDocument()
+  })
+
+  it("aviso de proventos aparece uma vez só", async () => {
+    mockarApi({ base: { ...baseInvFixture, avisos: ["Proventos indisponíveis no momento."] }, dashboard: dashInvFixture })
+    render(<TelaInvestimentos />)
+    await screen.findByRole("tablist")
+    await screen.findByText(/Patrimônio Total/)
+    expect(screen.getAllByText(/Proventos indisponíveis no momento\./)).toHaveLength(1)
+  })
+
+  it("aba indisponível diz que ainda está no Streamlit", async () => {
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture })
+    render(<TelaInvestimentos />)
+    fireEvent.click(await screen.findByRole("tab", { name: "📈 Histórico" }))
+    expect(await screen.findByText("Esta aba ainda está no Streamlit.")).toBeInTheDocument()
+  })
+
+  it("referência nula vira 'Não informada'", async () => {
+    mockarApi({ base: { ...baseInvFixture, meta: { ...baseInvFixture.meta, referencia: null } }, dashboard: dashInvFixture })
+    render(<TelaInvestimentos />)
+    expect(await screen.findByText(/Referência: Não informada/)).toBeInTheDocument()
+  })
+
+  it("base com 503 mostra o erro", async () => {
+    mockarApi({}, { base: 503 })
+    render(<TelaInvestimentos />)
+    expect(await screen.findByRole("alert")).toHaveTextContent("Carteira indisponível.")
+  })
+})

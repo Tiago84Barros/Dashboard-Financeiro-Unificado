@@ -1,0 +1,35 @@
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import api.main as main  # noqa: E402
+from api.comum import TelaIndisponivel  # noqa: E402
+from api.telas import investimentos  # noqa: E402
+
+cliente = TestClient(main.app, base_url="http://127.0.0.1")
+
+
+def test_as_duas_rotas_devolvem_o_que_o_montador_monta(monkeypatch):
+    monkeypatch.setattr(investimentos, "montar_base", lambda: {"selos": [], "avisos": []})
+    monkeypatch.setattr(investimentos, "montar_dashboard", lambda: {"kpis": [], "avisos": []})
+    assert cliente.get("/api/investimentos/base").json() == {"selos": [], "avisos": []}
+    r = cliente.get("/api/investimentos/dashboard")
+    assert r.status_code == 200 and r.json() == {"kpis": [], "avisos": []}
+
+
+@pytest.mark.parametrize("rota,montador", [("base", "montar_base"), ("dashboard", "montar_dashboard")])
+def test_carteira_fora_do_ar_vira_503(monkeypatch, rota, montador):
+    def quebra():
+        raise TelaIndisponivel("Não foi possível carregar a carteira de investimentos.")
+    monkeypatch.setattr(investimentos, montador, quebra)
+    r = cliente.get(f"/api/investimentos/{rota}")
+    assert r.status_code == 503
+    assert r.json()["detail"] == "Não foi possível carregar a carteira de investimentos."
+
+
+def test_nao_aceita_escrita():
+    assert cliente.post("/api/investimentos/base", json={}).status_code == 405
+    assert cliente.post("/api/investimentos/dashboard", json={}).status_code == 405

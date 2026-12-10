@@ -1,7 +1,7 @@
 // Espelha api/dashboard_payload.py::montar_dashboard. A API manda números crus;
 // a formatação pt-BR é só do front (lib/format.ts). Sem regra financeira aqui.
 
-export type Tom = "positivo" | "alerta" | "negativo" | "info"
+export type Tom = "positivo" | "alerta" | "negativo" | "info" | "texto" | "neutro" | "invest"
 
 export interface Kpis {
   patrimonio_investido: { valor: number | null; num_ativos: number }
