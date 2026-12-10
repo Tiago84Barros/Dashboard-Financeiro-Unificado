@@ -7,6 +7,7 @@ número seja um só nos dois lados. A leitura da cesta aqui é só SELECT: nunca
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from fractions import Fraction
@@ -19,6 +20,7 @@ from core.ipca_pessoal_v2.catalogo import (
     ItemCatalogo,
     desserializar_catalogo,
 )
+from core.ipca_pessoal_v2.motor import ResultadoLaspeyres
 from core.ipca_pessoal_v2.repositorio import (
     ArmazemLocalCriptografado,
     RepositorioSnapshotsIpca,
@@ -61,7 +63,7 @@ def catalogo_publicado_estrito() -> CatalogoIpca:
 def serie_oficial(catalogo: CatalogoIpca, competencias: Iterable[date]) -> list[Fraction | None]:
     """IPCA oficial acumulado até cada mês de ``competencias`` (índice geral do catálogo).
 
-    Mês sem índice geral ou sem variação zera o acumulado dali em diante (``None``),
+    Mês sem índice geral ou sem variação anula o acumulado dali em diante (vira ``None``, não zero),
     como a regra antiga: o acumulado de uma janela com buraco não existe.
     """
     gerais: dict[date, ItemCatalogo] = {}
@@ -84,6 +86,35 @@ def acumulado_oficial(catalogo: CatalogoIpca, competencias: Sequence[date]) -> F
     """IPCA oficial acumulado nos mesmos meses da cesta; ``None`` se faltar algum mês ou a lista for vazia."""
     serie = serie_oficial(catalogo, competencias)
     return serie[-1] if serie else None
+
+
+@dataclass(frozen=True)
+class ResumoResultado:
+    """O que a aba mostra de um cálculo: KPIs, a linha oficial e a janela do acumulado."""
+
+    pessoal: Fraction | None
+    oficial: Fraction | None
+    diferenca: Fraction | None
+    serie_oficial: tuple[Fraction | None, ...]
+    inicio: date
+    fim: date
+
+
+def resumo_do_resultado(resultado: ResultadoLaspeyres, catalogo: CatalogoIpca) -> ResumoResultado:
+    """KPIs e janela de um cálculo com pontos, sobre os MESMOS meses da cesta.
+
+    A janela começa no primeiro mês que entra no acumulado (o início da vigência), e não no
+    mês-base: o motor só acumula meses a partir de ``valid_from``. A linha oficial usa o
+    catálogo inteiro (todos os meses publicados), como sempre fez a tela.
+    """
+    if not resultado.pontos:
+        raise ValueError("Cálculo sem pontos não tem resumo.")
+    meses = [p.competencia for p in resultado.pontos]
+    oficiais = tuple(serie_oficial(catalogo, meses))
+    pessoal = resultado.pontos[-1].acumulado
+    oficial = oficiais[-1]
+    diferenca = pessoal - oficial if pessoal is not None and oficial is not None else None
+    return ResumoResultado(pessoal, oficial, diferenca, oficiais, meses[0], meses[-1])
 
 
 def serie_variacoes(catalogo: CatalogoIpca) -> dict[tuple[date, str], Decimal]:
@@ -113,10 +144,9 @@ def cesta_mais_recente(cestas: Sequence[SnapshotPessoal]) -> SnapshotPessoal | N
 def cestas_do_dono_estrito(user_id: str) -> list[SnapshotPessoal]:
     """Cestas guardadas do dono. SÓ SELECT. Dono vazio ou banco fora levantam erro.
 
-    Sem chave Fernet configurada, só o banco remoto é lido e a falha dele levanta erro: "sem
-    cesta" e "não consegui ler" não se confundem. Com a chave configurada, porém,
-    ``RepositorioSnapshotsIpca.listar`` engole a falha de conexão/SQL do banco remoto e devolve o
-    cofre local, que pode estar vazio; nesse caso uma lista vazia NÃO prova que o dono não tem cesta.
+    Lê em modo estrito: a falha do banco remoto sobe mesmo com a chave Fernet configurada, em
+    vez de cair para o cofre local (que costuma estar vazio). Assim "sem cesta" e "não consegui
+    ler" nunca se confundem. Com o remoto lido, as cestas do cofre local entram na mesma união.
     """
     if not user_id:
         raise ValueError("Dono da cesta não configurado.")
@@ -127,4 +157,4 @@ def cestas_do_dono_estrito(user_id: str) -> list[SnapshotPessoal]:
         local = ArmazemLocalCriptografado()
     except RuntimeError:
         local = None  # chave Fernet ausente: só o remoto
-    return list(RepositorioSnapshotsIpca(RepositorioSnapshotsSqlAlchemy(engine), local).listar(user_id))
+    return list(RepositorioSnapshotsIpca(RepositorioSnapshotsSqlAlchemy(engine), local).listar(user_id, estrito=True))

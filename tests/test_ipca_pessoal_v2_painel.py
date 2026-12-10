@@ -155,8 +155,9 @@ class _RepoSoLeitura:
         self._cestas = cestas
         self.listou_para = None
 
-    def listar(self, user_id):
+    def listar(self, user_id, *, estrito=False):
         self.listou_para = user_id
+        self.estrito = estrito
         return self._cestas
 
 
@@ -168,6 +169,7 @@ def test_cestas_do_dono_estrito_so_lista(monkeypatch):
     monkeypatch.setattr(painel, "RepositorioSnapshotsIpca", lambda remoto, local: repo)
     assert painel.cestas_do_dono_estrito("00000000-0000-0000-0000-000000000001") == ["cesta"]
     assert repo.listou_para == "00000000-0000-0000-0000-000000000001"
+    assert repo.estrito is True
 
 
 def test_cestas_do_dono_estrito_sem_chave_local_segue_so_remoto(monkeypatch):
@@ -195,3 +197,47 @@ def test_cestas_do_dono_estrito_levanta_sem_dono_ou_sem_banco(monkeypatch):
     monkeypatch.setattr(painel, "get_engine", lambda: None)
     with pytest.raises(RuntimeError):
         painel.cestas_do_dono_estrito("u")
+
+
+def test_resumo_do_resultado_comeca_na_vigencia_e_bate_com_as_pecas():
+    from core.ipca_pessoal_v2 import calcular_laspeyres
+
+    base, jan, fev = date(2021, 12, 1), date(2022, 1, 1), date(2022, 2, 1)
+    cat = _catalogo((base, "0,35", "0,10", "0,20"), (jan, "1,00", "2,00", "2,00"),
+                    (fev, "2,00", "3,00", "3,00"))
+    for vigencia, meses in ((jan, [jan, fev]), (fev, [fev])):
+        snap = _snapshot(cat, base, vigencia)
+        res = calcular_laspeyres(catalogo=painel.catalogo_do_calculo(cat, snap), snapshot=snap,
+                                 serie_variacoes=painel.serie_variacoes(cat), fim=fev)
+        resumo = painel.resumo_do_resultado(res, cat)
+        assert (resumo.inicio, resumo.fim) == (meses[0], meses[-1])
+        assert resumo.serie_oficial == tuple(painel.serie_oficial(cat, meses))
+        assert resumo.oficial == painel.acumulado_oficial(cat, meses)
+        assert resumo.pessoal == res.pontos[-1].acumulado
+        assert resumo.diferenca == resumo.pessoal - resumo.oficial
+
+
+def test_resumo_do_resultado_sem_oficial_deixa_diferenca_vazia():
+    from core.ipca_pessoal_v2 import calcular_laspeyres
+
+    base, jan, fev = date(2021, 12, 1), date(2022, 1, 1), date(2022, 2, 1)
+    cat = _catalogo((base, "0,35", "0,10", "0,20"), (jan, "1,00", "2,00", "2,00"),
+                    (fev, "2,00", "3,00", "3,00"))
+    snap = _snapshot(cat, base, jan)
+    res = calcular_laspeyres(catalogo=painel.catalogo_do_calculo(cat, snap), snapshot=snap,
+                             serie_variacoes=painel.serie_variacoes(cat), fim=fev)
+    so_jan = _cat_geral((jan, Decimal("1")))  # índice geral sem fevereiro
+    resumo = painel.resumo_do_resultado(res, so_jan)
+    assert resumo.oficial is None and resumo.diferenca is None
+    assert resumo.pessoal == res.pontos[-1].acumulado
+
+
+def test_resumo_do_resultado_sem_pontos_levanta():
+    from dataclasses import dataclass
+
+    @dataclass
+    class _Vazio:
+        pontos: tuple = ()
+
+    with pytest.raises(ValueError):
+        painel.resumo_do_resultado(_Vazio(), _cat_geral())

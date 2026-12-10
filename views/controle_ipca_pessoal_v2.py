@@ -23,12 +23,10 @@ from core.ipca_pessoal_v2.painel import (
     EXPLICACAO_3_DEGRAUS as _EXPLICACAO_3_DEGRAUS,
 )
 from core.ipca_pessoal_v2.painel import (
-    acumulado_oficial as _acumulado_oficial,
-)
-from core.ipca_pessoal_v2.painel import (
     catalogo_do_calculo,
     catalogo_publicado_estrito,
     cesta_mais_recente,
+    resumo_do_resultado,
     serie_variacoes,
 )
 from core.ipca_pessoal_v2.repositorio import (
@@ -213,23 +211,17 @@ def _render_resultados(
         st.warning("Nenhum ponto calculado.")
         return
 
-    # Top metrics: pessoal e oficial sobre os MESMOS meses da janela calculada
-    ultimo = resultado.pontos[-1]
-    oficial = _acumulado_oficial(catalogo, [p.competencia for p in resultado.pontos])
-    diferenca = (
-        ultimo.acumulado - oficial
-        if ultimo.acumulado is not None and oficial is not None
-        else None
-    )
+    # Top metrics: pessoal e oficial sobre os MESMOS meses da janela calculada (regra em core/)
+    resumo = resumo_do_resultado(resultado, catalogo)
     col1, col2, col3 = st.columns(3)
     with col1:
-        card_metrica("IPCA Pessoal (acumulado)", _pct_br(ultimo.acumulado))
+        card_metrica("IPCA Pessoal (acumulado)", _pct_br(resumo.pessoal))
     with col2:
-        card_metrica("IPCA Oficial (acumulado)", _pct_br(oficial))
+        card_metrica("IPCA Oficial (acumulado)", _pct_br(resumo.oficial))
     with col3:
-        card_metrica("Diferença", _pp_br(diferenca))
+        card_metrica("Diferença", _pp_br(resumo.diferenca))
 
-    st.caption(f"Janela: {resultado.base:%m/%Y} a {resultado.valid_to or resultado.pontos[-1].competencia:%m/%Y}.")
+    st.caption(f"Janela: {resumo.inicio:%m/%Y} a {resumo.fim:%m/%Y}.")
 
     # Gráfico dos três degraus
     st.markdown("##### Série mensal — três degraus")

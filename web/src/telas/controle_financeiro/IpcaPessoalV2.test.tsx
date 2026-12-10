@@ -30,7 +30,10 @@ describe("aba IPCA Pessoal v2", () => {
     expect(within(screen.getByTestId("kpi-ipca-pessoal")).getByText("4,62%")).toBeTruthy()
     expect(within(screen.getByTestId("kpi-ipca-oficial")).getByText("3,02%")).toBeTruthy()
     expect(within(screen.getByTestId("kpi-ipca-diferenca")).getByText("+1,60 p.p.")).toBeTruthy()
-    expect(screen.getByText("Janela: 12/2021 a 02/2022.")).toBeTruthy()
+    expect(screen.getByText("Janela: 01/2022 a 02/2022.")).toBeTruthy()
+    // O acumulado começa na vigência (início da janela), não no mês-base.
+    expect(within(screen.getByTestId("kpi-ipca-pessoal")).getByText("Acumulado desde 01/2022")).toBeTruthy()
+    expect(screen.queryByText(/mês-base/)).toBeNull()
     expect(screen.getByRole("img", { name: /IPCA/ })).toBeTruthy()
   })
 

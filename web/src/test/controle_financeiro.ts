@@ -13,7 +13,7 @@ export const baseFixture: Base = {
     { id: "analises", rotulo: "📈 Análises", disponivel: true },
     { id: "tabelas", rotulo: "🧾 Tabelas", disponivel: true },
     { id: "cartao_credito", rotulo: "💳 Cartão de Crédito", disponivel: true },
-    { id: "ipca_pessoal_v2", rotulo: "📉 IPCA Pessoal v2", disponivel: true },
+    { id: "ipca_pessoal_v2", rotulo: "🧺 IPCA Pessoal v2", disponivel: true },
   ],
   avisos: [],
 }
@@ -241,7 +241,7 @@ export const ipcaOkSintetica: IpcaPessoalV2 = {
   explicacao: "**Como os números são calculados**\n\n1. **IPCA oficial** — índice geral.\n2. **Sua cesta** — pesos pessoais.\n\n**Limitações conhecidas**\n- **Viés** — tende a superestimar.",
   preregistro, ultimo_ibge: "2022-02-01",
   cesta: { base: "2021-12-01", valid_from: "2022-01-01", criada_em: "2021-12-31T00:00:00+00:00", n_subitens: 2 },
-  janela: { inicio: "2021-12-01", fim: "2022-02-01" },
+  janela: { inicio: "2022-01-01", fim: "2022-02-01" },
   kpis: { pessoal: { valor: 0.0462, tom: "info" }, oficial: { valor: 0.0302, tom: "info" }, diferenca: { valor: 0.016, tom: "alerta" } },
   serie: [{ competencia: "2022-01-01", pessoal: 0.02, oficial: 0.01 }, { competencia: "2022-02-01", pessoal: 0.0462, oficial: 0.0302 }],
   avisos: [],

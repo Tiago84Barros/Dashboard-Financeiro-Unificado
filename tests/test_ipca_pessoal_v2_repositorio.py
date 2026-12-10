@@ -230,3 +230,30 @@ def test_listar_cai_para_o_local_em_erro_do_banco_e_em_ordem_cronologica():
 
     repo = RepositorioSnapshotsIpca(Remoto(), Local())
     assert repo.listar("00000000-0000-0000-0000-000000000001") == (velha, nova)
+
+
+def test_listar_estrito_nao_cai_para_o_cofre_local_quando_o_banco_falha(tmp_path):
+    """Leitura só para mostrar: banco fora sobe como erro, mesmo com o cofre local configurado."""
+    from sqlalchemy.exc import OperationalError
+
+    class Remoto:
+        def listar(self, user):
+            raise OperationalError("select", {}, Exception("fora"))
+
+    local = _armazem(tmp_path)
+    local.salvar(USUARIO_A, _snapshot())
+    repo = RepositorioSnapshotsIpca(Remoto(), local)
+    assert repo.listar(USUARIO_A) == (_snapshot(),)  # o modo tolerante segue igual
+    with pytest.raises(OperationalError):
+        repo.listar(USUARIO_A, estrito=True)
+
+
+def test_listar_estrito_une_remoto_e_local_quando_o_banco_responde(tmp_path):
+    remoto = _RemotoMemoriaComRls()
+    remoto.salvar(USUARIO_A, _snapshot(peso_b=1))
+    local = _armazem(tmp_path)
+    local.salvar(USUARIO_A, _snapshot(peso_b=2))
+    repo = RepositorioSnapshotsIpca(remoto, local)
+    assert repo.listar(USUARIO_A, estrito=True) == repo.listar(USUARIO_A)
+    assert {s.sha256 for s in repo.listar(USUARIO_A, estrito=True)} == {
+        _snapshot(peso_b=1).sha256, _snapshot(peso_b=2).sha256}

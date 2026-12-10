@@ -97,7 +97,7 @@ from core.ipca_pessoal_v2.painel import (
     catalogo_publicado_estrito,
     cesta_mais_recente,
     cestas_do_dono_estrito,
-    serie_oficial,
+    resumo_do_resultado,
     serie_variacoes,
 )
 from core.orcamento import TOLERANCIA_DIAS, duplicatas_provaveis
@@ -913,30 +913,23 @@ def montar_ipca_pessoal_v2() -> dict:
     try:
         resultado = calcular_laspeyres(
             catalogo=catalogo_calculo, snapshot=cesta, serie_variacoes=serie_variacoes(catalogo), fim=fim)
+        if not resultado.pontos:
+            return encerra("sem_pontos", MSG_IPCA_SEM_PONTOS, "alerta")
+        resumo = resumo_do_resultado(resultado, catalogo)  # mesma regra da tela Streamlit
     except Exception as exc:  # noqa: BLE001
         _log.warning("IPCA Pessoal v2: erro no cálculo", exc_info=True)
         raise TelaIndisponivel(IPCA_V2_INDISPONIVEL) from exc
-    if not resultado.pontos:
-        return encerra("sem_pontos", MSG_IPCA_SEM_PONTOS, "alerta")
 
-    meses = [p.competencia for p in resultado.pontos]
-    oficiais = serie_oficial(catalogo, meses)  # catálogo inteiro, como a tela
-    ultimo = resultado.pontos[-1]
-    pessoal = _frac(ultimo.acumulado)
-    oficial = _frac(oficiais[-1])
-    diferenca = (
-        _frac(ultimo.acumulado - oficiais[-1])
-        if ultimo.acumulado is not None and oficiais[-1] is not None else None
-    )
+    diferenca = _frac(resumo.diferenca)
     resposta["estado"] = "ok"
-    resposta["janela"] = {"inicio": _iso(resultado.base), "fim": _iso(resultado.valid_to or meses[-1])}
+    resposta["janela"] = {"inicio": _iso(resumo.inicio), "fim": _iso(resumo.fim)}
     resposta["kpis"] = {
-        "pessoal": {"valor": pessoal, "tom": "info"},
-        "oficial": {"valor": oficial, "tom": "info"},
+        "pessoal": {"valor": _frac(resumo.pessoal), "tom": "info"},
+        "oficial": {"valor": _frac(resumo.oficial), "tom": "info"},
         "diferenca": {"valor": diferenca, "tom": _tom_diferenca(diferenca)},
     }
     resposta["serie"] = [
         {"competencia": _iso(p.competencia), "pessoal": _frac(p.acumulado), "oficial": _frac(o)}
-        for p, o in zip(resultado.pontos, oficiais)
+        for p, o in zip(resultado.pontos, resumo.serie_oficial)
     ]
     return resposta

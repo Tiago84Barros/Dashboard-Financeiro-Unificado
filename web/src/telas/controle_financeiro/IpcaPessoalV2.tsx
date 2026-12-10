@@ -21,18 +21,20 @@ function Mensagem({ m }: { m: NonNullable<Dados["mensagem"]> }) {
 
 function Resultado({ d, k }: { d: Dados; k: NonNullable<Dados["kpis"]> }) {
   const dados = d.serie.map((p) => ({ mes: mesAno(p.competencia), pessoal: p.pessoal, oficial: p.oficial }))
+  // O acumulado começa no início da vigência da cesta (primeiro mês da janela), não no mês-base.
+  const desde = d.janela ? `Acumulado desde ${mesAno(d.janela.inicio)}` : "Acumulado desde o início da vigência"
   return (
     <>
       <div role="group" aria-label="Indicadores do IPCA" className="mt-4 grid gap-4 sm:grid-cols-3">
         <KpiCard id="ipca-pessoal" titulo="IPCA Pessoal (acumulado)" valor={percentualDeFracao(k.pessoal.valor, 2)}
-                 detalhe="Acumulado desde o mês-base" tom={k.pessoal.tom} />
+                 detalhe={desde} tom={k.pessoal.tom} />
         <KpiCard id="ipca-oficial" titulo="IPCA Oficial (acumulado)" valor={percentualDeFracao(k.oficial.valor, 2)}
                  detalhe="Mesmos meses da cesta" tom={k.oficial.tom} />
         <KpiCard id="ipca-diferenca" titulo="Diferença" valor={pontosPercentuais(k.diferenca.valor)}
                  detalhe="Pessoal menos oficial" tom={k.diferenca.tom} />
       </div>
       {d.janela && <p className="mt-2 text-xs" style={mudo}>Janela: {mesAno(d.janela.inicio)} a {mesAno(d.janela.fim)}.</p>}
-      <Secao titulo="Série mensal" subtitulo="Acumulado desde o mês-base: sua cesta contra o IPCA oficial.">
+      <Secao titulo="Série mensal" subtitulo="Acumulado desde o início da vigência da cesta: sua cesta contra o IPCA oficial.">
         <GraficoLinha rotulo="Acumulado do IPCA Pessoal e do IPCA oficial" dados={dados} categoria="mes"
                       series={[{ chave: "pessoal", nome: "Sua cesta" }, { chave: "oficial", nome: "IPCA oficial" }]}
                       formatar={(v) => percentualDeFracao(v, 2)} formatarEixo={(v) => percentualDeFracao(v, 1)} />

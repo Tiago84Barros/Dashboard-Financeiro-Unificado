@@ -64,7 +64,8 @@ def ambiente(monkeypatch):
 def test_ok_traz_janela_serie_e_cesta_sem_pesos(ambiente):
     r = cf.montar_ipca_pessoal_v2()
     assert r["estado"] == "ok" and r["mensagem"] is None
-    assert r["janela"] == {"inicio": "2021-12-01", "fim": "2022-02-01"}
+    # A janela começa na vigência (primeiro mês que entra no acumulado), não no mês-base.
+    assert r["janela"] == {"inicio": "2022-01-01", "fim": "2022-02-01"}
     assert len(r["serie"]) == 2
     assert r["cesta"] == {
         "base": "2021-12-01", "valid_from": "2022-01-01",
@@ -89,6 +90,25 @@ def test_equivale_ao_nucleo(ambiente):
     assert r["kpis"]["oficial"]["valor"] == pytest.approx(float(oficial))
     assert r["kpis"]["diferenca"]["valor"] == pytest.approx(float(esperado.pontos[-1].acumulado - oficial))
     assert r["serie"][-1]["oficial"] == pytest.approx(float(oficial))
+
+
+def test_vigencia_depois_do_mes_seguinte_ao_base_comeca_a_janela_na_vigencia(ambiente):
+    """Cesta real: vigência >= base+2. O acumulado e a janela começam na vigência."""
+    ambiente["cestas"] = [_snapshot(ambiente["catalogo"], BASE, FEV)]
+    r = cf.montar_ipca_pessoal_v2()
+    assert r["estado"] == "ok"
+    assert r["janela"] == {"inicio": "2022-02-01", "fim": "2022-02-01"}
+    assert [linha["competencia"] for linha in r["serie"]] == ["2022-02-01"]
+    assert r["kpis"]["oficial"]["valor"] == pytest.approx(0.02)
+
+
+def test_erro_na_linha_oficial_vira_tela_indisponivel(ambiente, monkeypatch):
+    def quebra(*_a, **_k):
+        raise ValueError("detalhe interno")
+
+    monkeypatch.setattr(cf, "resumo_do_resultado", quebra)
+    with pytest.raises(TelaIndisponivel):
+        cf.montar_ipca_pessoal_v2()
 
 
 def test_oficial_a_mao(ambiente):

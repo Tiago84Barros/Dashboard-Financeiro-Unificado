@@ -94,7 +94,7 @@ def test_oficial_acumulado_usa_o_indice_geral_dos_mesmos_meses():
     from fractions import Fraction
 
     from core.ipca_pessoal_v2.catalogo import CatalogoIpca, ItemCatalogo
-    from views.controle_ipca_pessoal_v2 import _acumulado_oficial
+    from core.ipca_pessoal_v2.painel import acumulado_oficial as _acumulado_oficial
 
     def geral(mes, v):
         return ((mes, "7169"), ItemCatalogo(

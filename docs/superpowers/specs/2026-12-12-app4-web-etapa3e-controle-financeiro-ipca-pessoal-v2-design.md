@@ -11,7 +11,9 @@ Data: 2026-12-12. Segue `docs/app4_web_nova_tela.md`, o desenho geral
   1. Título, legenda e **aviso β** ("Validação da reconstrução … pendente").
   2. **3 KPIs**: IPCA Pessoal (acumulado), IPCA Oficial (acumulado, nos mesmos
      meses da cesta) e Diferença em p.p.
-  3. Legenda da janela ("Janela: MM/AAAA a MM/AAAA").
+  3. Legenda da janela ("Janela: MM/AAAA a MM/AAAA"), do início da vigência ao
+     último mês calculado. O acumulado do motor começa na vigência, não no mês-base;
+     a legenda do Streamlit, que mostrava o mês-base, foi corrigida junto.
   4. **Série mensal**: acumulado da cesta pessoal (Streamlit) e, melhoria de
      layout permitida (10/12/2026), o acumulado oficial nos mesmos meses
      (o Streamlit deixou essa linha comentada como "placeholder").
@@ -45,12 +47,13 @@ gêmeos); o corpo da view e os testes existentes (`_acumulado_oficial`,
 | Função/constante | Origem |
 |---|---|
 | `AVISO_BETA`, `EXPLICACAO_3_DEGRAUS` | textos da view, verbatim |
-| `acumulado_oficial(catalogo, competencias)` | `_acumulado_oficial`, verbatim |
+| `acumulado_oficial(catalogo, competencias)` | `_acumulado_oficial`, reescrita com o mesmo resultado (testes de equivalência) |
+| `resumo_do_resultado(resultado, catalogo)` | KPIs, linha oficial e janela, antes calculados à mão na view; a view e a API usam a mesma função |
 | `catalogo_do_calculo(catalogo, snapshot)` | a regra de `catalogo.com_sha(...)` inline em `render_ipca_pessoal_v2`; devolve `None` se o catálogo não confere |
 | `serie_variacoes(catalogo)` | dict inline da view |
 | `cesta_mais_recente(cestas)` | regra de `_cesta_salva` |
 | `catalogo_publicado_estrito()` | `_carregar_catalogo_publicado` sem engolir erro; a view chama e devolve `None` na falha |
-| `cestas_do_dono_estrito(user_id)` | repositório com `SELECT` apenas; levanta na falha (a view segue com o `_obter_repositorio` tolerante) |
+| `cestas_do_dono_estrito(user_id)` | repositório com `SELECT` apenas, em modo estrito (`listar(..., estrito=True)`): banco fora levanta erro mesmo com o cofre local configurado (a view segue com o `_obter_repositorio` tolerante, que precisa do cofre para gravar) |
 
 `_somar_meses`/`_inicio_vigencia` ficam na view: só o caminho de escrita as usa.
 
@@ -99,7 +102,7 @@ do kit) e de pré-registro (JSON). Sem filtros.
 
 ## Testes e conferência
 
-- Núcleo: movidas verbatim (mesmos testes da view seguem passando) + testes dos
+- Núcleo: movidas com o mesmo resultado (mesmos testes da view seguem passando) + testes dos
   estados e da cesta mais recente.
 - Payload: um teste por estado; **equivalência** com o cálculo da view (mesmo
   catálogo e cesta sintéticos → mesmos KPIs e mesma série que

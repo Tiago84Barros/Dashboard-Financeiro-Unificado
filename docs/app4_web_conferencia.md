@@ -235,25 +235,25 @@ os números de cada versão; sem valores reais neste arquivo.
 
 Preparo: Streamlit e API com `MOCK_MODE=false`, a mesma cesta de teste e o
 mesmo dono (`OWNER_USER_ID` da API igual ao usuário logado no Streamlit). Abra
-💰 Controle Financeiro, aba 📊 IPCA Pessoal v2, nas duas versões. Criar ou
+💰 Controle Financeiro, aba 🧺 IPCA Pessoal v2, nas duas versões. Criar ou
 atualizar a cesta continua só no Streamlit; a web só lê. Preencha com os
 números de cada versão; sem valores reais neste arquivo.
 
 | Bloco | Número/elemento | Streamlit | Web | Igual? |
 |---|---|---|---|---|
 | Cabeçalho | Título e legenda (método Laspeyres puro, variações oficiais do IBGE) | | | |
-| Cabeçalho | Aviso β "Validação pendente." com o mesmo texto | | | |
+| Cabeçalho | Aviso β "Validação da reconstrução do IPCA por subitens pendente." com o mesmo texto | | | |
 | KPIs | IPCA Pessoal (acumulado), duas casas | | | |
 | KPIs | IPCA Oficial (acumulado) nos mesmos meses | | | |
 | KPIs | Diferença em p.p., com sinal | | | |
-| Janela | "Janela: MM/AAAA a MM/AAAA." | | | |
+| Janela | "Janela: MM/AAAA a MM/AAAA.", começando no início da vigência da cesta (não no mês-base) | | | |
 | Gráfico | Linha "Sua cesta": valor de cada mês, ponto a ponto | | | |
 | Gráfico | Último ponto da linha igual ao KPI IPCA Pessoal | | | |
 | Recolhidos | "Limitações e metodologia completa": mesmo texto | | | |
 | Recolhidos | "Pré-registro da validação de identidade": mesmo JSON | | | |
 | Estados | Sem cesta: "Nenhuma cesta criada ainda", sem KPIs nem gráfico | | | |
 | Estados | Cesta indisponível (banco fora do ar): aviso, nunca "sem cesta" | | | |
-| Estados | Aguardando IBGE: mês-base ainda sem variação publicada | | | |
+| Estados | Aguardando IBGE: o IBGE ainda não publicou o mês em que a cesta passa a valer | | | |
 | Estados | Catálogo diferente: cesta feita com outro catálogo | | | |
 | Estados | Sem pontos: cesta sem meses para calcular | | | |
 | Estados | Catálogo ausente: erro no Streamlit, tela indisponível (503) na web | | | |
@@ -267,6 +267,8 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
   e `positivo` quando sobe menos.
 - A tela mostra o selo da fonte dos dados.
 - Um aviso lembra que criar ou atualizar a cesta continua no Streamlit.
+- O filtro de Mês do topo do Controle Financeiro aparece, mas não muda esta
+  aba (o IPCA Pessoal usa o último mês publicado pelo IBGE).
 
 ## Medida de tempo
 

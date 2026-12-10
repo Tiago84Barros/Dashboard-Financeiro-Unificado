@@ -30,7 +30,7 @@ describe("Tela Controle Financeiro", () => {
     render(<TelaControleFinanceiro />)
     await screen.findByTestId("kpi-renda")
     expect(api.ultima("ipca-pessoal-v2")).toBeUndefined()
-    fireEvent.click(screen.getByRole("tab", { name: "📉 IPCA Pessoal v2" }))
+    fireEvent.click(screen.getByRole("tab", { name: "🧺 IPCA Pessoal v2" }))
     expect(await screen.findByRole("heading", { name: "IPCA Pessoal v2" })).toBeInTheDocument()
     expect(await screen.findByTestId("kpi-ipca-pessoal")).toBeInTheDocument()
     expect(screen.queryByText("Esta seção ainda está no Streamlit.")).not.toBeInTheDocument()
