@@ -26,16 +26,23 @@ function blocosDoTexto(texto: string): Bloco[] {
 function Inline({ texto }: { texto: string }) {
   return (
     <>
-      {texto.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((p, i) => {
+      {texto.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g).map((p, i) => {
         if (p.length > 4 && p.startsWith("**") && p.endsWith("**")) return <strong key={i}>{p.slice(2, -2)}</strong>
         if (p.length > 2 && p.startsWith("*") && p.endsWith("*")) return <em key={i}>{p.slice(1, -1)}</em>
+        if (p.length > 2 && p.startsWith("`") && p.endsWith("`")) {
+          return (
+            <code key={i} className="rounded px-1 text-[0.85em]" style={{ background: "var(--borda)" }}>
+              {p.slice(1, -1)}
+            </code>
+          )
+        }
         return <Fragment key={i}>{p}</Fragment>
       })}
     </>
   )
 }
 
-/** Texto simples (negrito, itálico, listas) como elementos React. Nunca injeta HTML. */
+/** Texto simples (negrito, itálico, código, listas) como elementos React. Nunca injeta HTML. */
 export function TextoSimples({ texto }: { texto: string }) {
   return (
     <div className="space-y-2 text-sm">
