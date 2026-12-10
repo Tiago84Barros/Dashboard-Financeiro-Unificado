@@ -38,12 +38,6 @@ from core.correlation_analysis import (
     intervalo_confianca_correlacao,
 )
 from core.dashboard_geral_calc import is_exterior_position as _is_exterior_position
-from core.dashboard_geral_calc import (
-    is_rf_ou_tesouro as _is_rf_ou_tesouro,  # noqa: F401
-)
-from core.dashboard_geral_calc import (
-    label_tesouro_codigo as _label_tesouro_codigo,  # noqa: F401
-)
 from core.dashboard_geral_calc import n_efetivo as _calc_n_efetivo
 from core.glossario import INTERVALO_95_CORRELACAO
 from core.investimentos import (
@@ -254,8 +248,6 @@ def _get_logos(tickers: tuple) -> dict:
 # ── Fatores macro e coeficientes por classe ───────────────────────────────────
 # Fatores e coeficientes moram em core.investimentos_macro (função única com a API web).
 _MACRO_FATORES = _macro.FATORES
-_MACRO_COEF = _macro.COEFICIENTES
-
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -313,18 +305,6 @@ def _acoes_sugeridas(carteira: dict, n_efetivo: float, dy: float | None) -> list
 
 def _calc_dependencias_macro(por_classe: list) -> list:
     return _macro.dependencias_macro(por_classe)
-
-
-def _macro_coefs_for_class(classe: str) -> list:
-    return _macro.coeficientes_da_classe(classe)
-
-
-def _asset_display_label(pos: dict) -> str:
-    return _macro.rotulo_ativo_macro(pos)
-
-
-def _short_asset_label(label: str, max_len: int = 48) -> str:
-    return _macro.rotulo_curto_macro(label, max_len)
 
 
 def _calc_dependencias_macro_ativos(posicoes: list) -> pd.DataFrame:
@@ -2127,7 +2107,8 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         st.caption("Sem dados de alocação por classe.")
 
     # ── Cenário Macroeconômico ─────────────────────────────────────────────────
-    _secao_titulo_orig("🌐", "Cenário Macroeconômico", _macro.SUB_MACRO)
+    _icone_macro, _, _titulo_macro = _macro.TITULO_MACRO.partition(" ")
+    _secao_titulo_orig(_icone_macro, _titulo_macro, _macro.SUB_MACRO)
 
     macro = _get_macro_dados()
 
@@ -2180,14 +2161,17 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
                 f'</span></div>'
                 for d in sorted(deps, key=lambda d: -d["exposicao"])
             )
+            _cor_do_tom = {"negativo": _COR_NEGATIVO, "alerta": _COR_ALERTA, "info": _COR_INFO}
+            _legenda_faixas = " · ".join(
+                f'<span style="color:{_cor_texto(_cor_do_tom[tom])};">■</span> {_html.escape(texto)}'
+                for texto, tom in _macro.LEGENDA_FAIXAS
+            )
             st.markdown(
                 '<div style="font-size:0.76rem;color:var(--app-subtle);padding-top:10px;">'
                 '<b style="color:var(--app-muted);">Leitura por fator</b>'
                 f'{linhas_faixa}'
                 '<div style="margin-top:10px;">'
-                f'<span style="color:{_cor_texto(_COR_NEGATIVO)};">■</span> 70–100 alta · '
-                f'<span style="color:{_cor_texto(_COR_ALERTA)};">■</span> 50–69 moderada · '
-                f'<span style="color:{_cor_texto(_COR_INFO)};">■</span> 0–49 baixa'
+                f'{_legenda_faixas}'
                 '</div></div>',
                 unsafe_allow_html=True,
             )
@@ -2220,7 +2204,7 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         # um ativo não é "nível 3 de exposição": é o ativo respondendo por 3 dos
         # pontos de sensibilidade daquele fator. Explicar isso com a conta na
         # frente, e ancorar na barra da seção anterior, remove a ambiguidade.
-        _total_fator = float(df_macro_ativos[fator_sel].sum())
+        _total_fator = _macro.total_do_fator(df_macro_ativos[fator_sel].tolist())
         st.info(_macro.explicacao_ativos(_total_fator, fator_sel), icon="🧭")
 
         col_exp_chart, col_exp_table = st.columns([2, 1], gap="medium")

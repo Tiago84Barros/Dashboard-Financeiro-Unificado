@@ -215,7 +215,7 @@ def _ativos_expostos(linhas: list[dict], deps: list[dict]) -> dict[str, Any] | N
             fator_padrao = nome
     por_fator: dict[str, Any] = {}
     for fator in macro.FATORES:
-        total = sum(linha[fator] for linha in linhas)
+        total = macro.total_do_fator(linha[fator] for linha in linhas)
         por_fator[fator] = {
             "total": round(total, 2),
             "explicacao": macro.explicacao_ativos(total, fator),

@@ -360,8 +360,16 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
 - O trecho entre crases da explicação dos ativos aparece como código.
 - A "Leitura por fator" fica ao lado do gráfico em telas largas e abaixo dele
   nas estreitas.
+- As barras das dependências seguem, de cima para baixo, a ordem da lista de
+  fatores (Brasil / Risco Fiscal no topo); no Streamlit, a mesma lista sai de
+  baixo para cima.
 - No gráfico dos ativos, o rótulo com mais de 28 caracteres é cortado com
-  "…"; o nome inteiro aparece ao passar o mouse e na tabela.
+  "…"; ao passar o mouse aparece o rótulo da API, que nas duas versões já vem
+  cortado em 48 caracteres com "...". O nome completo fica na coluna Ativo da
+  tabela.
+- Ao passar o mouse numa barra dos ativos, a web mostra o rótulo e a
+  contribuição; ativo, ticker, classe, peso e sensibilidade ficam na tabela ao
+  lado (no Streamlit, também aparecem no passar do mouse).
 - O maior ativo fica no topo do gráfico (no Streamlit, também; a web não
   precisa inverter a lista).
 - A tabela dos ativos rola por dentro com o cabeçalho fixo; a explicação de

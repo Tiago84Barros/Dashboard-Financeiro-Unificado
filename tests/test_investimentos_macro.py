@@ -62,7 +62,7 @@ def _antiga_is_rf(classe):
 
 
 def _antiga_label_tesouro(ticker):
-    # Igual a views/investimentos.py::_label_tesouro_codigo: o ano vem dos
+    # Igual à antiga views/investimentos.py::_label_tesouro_codigo: o ano vem dos
     # dígitos do código, não dos quatro últimos caracteres.
     codigo = (ticker or "").upper().strip()
     if not codigo:
@@ -337,3 +337,31 @@ def test_tudo_fora_do_ar_vira_none(monkeypatch):
 def test_indicadores_declarados_na_ordem_da_tela():
     assert [i[0] for i in m.INDICADORES_MACRO] == ["selic", "ipca_12m", "cdi", "usdbrl", "ibovespa", "sp500"]
     assert m.INDICADORES_MACRO[3] == ("usdbrl", "USD / BRL", "Câmbio atual", "info", "cambio")
+
+
+def test_rotulo_gemeo_do_dashboard_geral_so_diverge_na_rf_com_codigo_numerico():
+    """Gêmeo declarado: ``rotulo_ativo_macro`` x ``portfolio_position_label``.
+
+    Iguais em tudo, menos na renda fixa sem nome próprio e com código que começa
+    por dígito: lá vira "<classe> <código>", aqui fica só o código.
+    """
+    from core.dashboard_geral_calc import portfolio_position_label
+
+    casos = list(POSICOES) + [
+        {"ticker": "123ABC", "nome": "", "classe": "Renda Fixa"},
+        {"ticker": "9XYZ", "nome": "9XYZ", "classe": "Fundo RF"},
+    ]
+    divergentes = []
+    for pos in casos:
+        if m.rotulo_ativo_macro(pos) != portfolio_position_label(pos):
+            divergentes.append(pos["ticker"])
+    assert divergentes == ["123ABC", "9XYZ"]
+    assert m.rotulo_ativo_macro(casos[-2]) == "123ABC"
+    assert portfolio_position_label(casos[-2]) == "Renda Fixa 123ABC"
+
+
+def test_total_do_fator_e_a_soma_exata():
+    valores = [0.1] * 10
+    assert m.total_do_fator(valores) == 1.0
+    assert m.total_do_fator([]) == 0.0
+    assert m.total_do_fator(iter([2.5, 0.5])) == 3.0

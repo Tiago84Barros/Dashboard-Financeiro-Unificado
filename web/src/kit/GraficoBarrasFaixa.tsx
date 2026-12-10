@@ -49,7 +49,7 @@ export function GraficoBarrasFaixa({ rotulo, dados, dominio, marcas, dica, maxCa
                  tickFormatter={(s: string) => cortar(s, maxCaracteres)} tick={{ fill: "var(--texto)", fontSize: 12 }} />
           <Tooltip cursor={{ fill: "var(--borda)", opacity: 0.3 }} content={(p) => <Dica {...p} dica={dica} />} />
           <Bar dataKey="valor" isAnimationActive={!menosMovimento} radius={[0, 4, 4, 0]}>
-            {dados.map((d) => <Cell key={d.nome} fill={corDoTom(d.tom)} />)}
+            {dados.map((d, i) => <Cell key={i} fill={corDoTom(d.tom)} />)}
             <LabelList dataKey="texto" position="right" style={{ fill: "var(--texto)", fontSize: 11 }} />
           </Bar>
         </BarChart>

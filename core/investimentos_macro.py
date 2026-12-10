@@ -11,6 +11,9 @@ soma das contribuições de todos os ativos dá a barra do fator.
 """
 from __future__ import annotations
 
+import math
+from collections.abc import Iterable
+
 from core.dashboard_geral_calc import is_rf_ou_tesouro, label_tesouro_codigo
 
 FATORES: list[str] = [
@@ -59,7 +62,16 @@ def dependencias_macro(por_classe: list[dict]) -> list[dict]:
 
 
 def rotulo_ativo_macro(pos: dict) -> str:
-    """Rótulo do ativo no gráfico e na tabela (Tesouro pelo nome do título)."""
+    """Rótulo do ativo no gráfico e na tabela (Tesouro pelo nome do título).
+
+    Quase igual a ``core.dashboard_geral_calc.portfolio_position_label``, e
+    fica separada de propósito: lá, a renda fixa sem nome e com código que
+    começa por dígito vira ``"<classe> <código>"``; aqui, desde a view antiga
+    de Investimentos, ela mostra só o código. Unir as duas mudaria o rótulo de
+    uma das telas do Streamlit, que é a referência dos números durante a
+    migração web. A equivalência no resto dos casos está testada em
+    ``tests/test_investimentos_macro.py``.
+    """
     ticker = str(pos.get("ticker") or "").upper().strip()
     nome = str(pos.get("nome") or "").strip()
     classe = str(pos.get("classe") or "")
@@ -134,6 +146,17 @@ def tom_contribuicao(v: float) -> str:
     if v >= 5:
         return "alerta"
     return "info"
+
+
+def total_do_fator(valores: Iterable[float]) -> float:
+    """Soma das contribuições de todos os ativos a um fator (o "dá N de 100").
+
+    Uma conta só para a view e para a API. ``math.fsum`` dá a soma exata
+    arredondada uma vez, sem depender da ordem nem do método de soma: antes, a
+    view somava com o pandas e a API com ``sum``, e as duas divergiam em 1 no
+    texto quando o total caía exatamente em ,5.
+    """
+    return math.fsum(float(v) for v in valores)
 
 
 def ranking_do_fator(linhas: list[dict], fator: str, n: int = 12) -> list[dict]:
