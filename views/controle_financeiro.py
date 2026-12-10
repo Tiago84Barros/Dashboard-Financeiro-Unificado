@@ -25,7 +25,6 @@ Novas funcionalidades implementadas na Fase 5.1:
 Dados: core/controle + core/investimentos.get_cashflow_mensal()
 """
 import html
-import re
 import unicodedata
 from datetime import date as _date
 
@@ -39,6 +38,40 @@ from core.card_categorization import (
     categorias_disponiveis,
     nome_unificado,
 )
+
+# isort: off
+# Os nomes com `_` são os de antes da mudança: testes e o resto da view os usam.
+from core.cartao_credito import (
+    CC_FEE_TERMS as _CC_FEE_TERMS,  # noqa: F401
+    CC_IMPORTED_SOURCES as _CC_IMPORTED_SOURCES,  # noqa: F401
+    CC_MERCHANT_PREFIXES as _CC_MERCHANT_PREFIXES,  # noqa: F401
+    CC_MERCHANT_SUFFIXES as _CC_MERCHANT_SUFFIXES,  # noqa: F401
+    CC_PAYMENT_TERMS as _CC_PAYMENT_TERMS,  # noqa: F401
+    CC_REFUND_TERMS as _CC_REFUND_TERMS,  # noqa: F401
+    annotate_card_recurrence as _annotate_card_recurrence,  # noqa: F401
+    apply_card_filters as _apply_card_filters,
+    best_merchant_label as _best_merchant_label,  # noqa: F401
+    card_rows_dataframe as _card_rows_dataframe,
+    classify_card_movement as _classify_card_movement,  # noqa: F401
+    clean_card_description as _clean_card_description,
+    extract_card_final as _extract_card_final,  # noqa: F401
+    insights_cartao,
+    is_credit_card_invoice_source as _is_credit_card_invoice_source,  # noqa: F401
+    movement_invoice_value as _movement_invoice_value,  # noqa: F401
+    norm_ui_text as _norm_ui_text,
+    normalize_merchant_name as _normalize_merchant_name,  # noqa: F401
+    opcoes_filtros_cartao,
+    padrao_ano_mes,
+    prepare_category_analysis as _prepare_category_analysis,
+    prepare_future_invoice_projection as _prepare_future_invoice_projection,
+    prepare_installment_analysis as _prepare_installment_analysis,
+    prepare_merchant_analysis as _prepare_merchant_analysis,
+    prepare_non_consumption as _prepare_non_consumption,
+    prepare_recurring_analysis as _prepare_recurring_analysis,
+    summary_credit_card as _summary_credit_card,
+    to_timestamp as _to_timestamp,  # noqa: F401
+)
+# isort: on
 from core.categorias import listar as listar_categorias
 from core.chat_memory import (
     clear_chat_history,
@@ -139,8 +172,6 @@ _MANUAL_CARD_TERMS = ("cartao", "credito", "fatura")
 # Categoria de transferência permitida no lançamento manual (pagamento mensal da
 # fatura a partir da conta) — não é consumo de cartão, então é isenta do bloqueio.
 _MANUAL_CARD_ALLOWED = {"pagamento de cartao"}
-_CC_IMPORTED_SOURCES = {"csv"}
-
 _CORES_CAT = [
     "#FC5C7D", "#F6C90E", "#4A9EFF", "#00C896", "#9B59B6",
     "#FF6B35", "#1ABC9C", "#E67E22", "#3498DB", "#E91E63",
@@ -199,10 +230,6 @@ def _is_manual_card_related_text(value: object) -> bool:
     if text in _MANUAL_CARD_ALLOWED:
         return False
     return any(term in text for term in _MANUAL_CARD_TERMS)
-
-
-def _is_credit_card_invoice_source(value: object) -> bool:
-    return str(value or "").strip().casefold() in _CC_IMPORTED_SOURCES
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -2169,81 +2196,8 @@ def _render_bank_statement_section(ano: int | None, mes: int | None) -> None:
 # TAB 4 - NOVO PAINEL ANALITICO DO CARTAO
 # ══════════════════════════════════════════════════════════════════════════════
 
-_CC_FEE_TERMS = ("anuidade", "iof", "juros", "multa", "tarifa", "encargo")
-_CC_PAYMENT_TERMS = ("pag fatura", "pagamento fatura", "pagamento de cartao", "boleto fatura")
-_CC_REFUND_TERMS = ("estorno", "credito", "creditos", "reembolso", "cashback")
-_CC_MERCHANT_PREFIXES = {
-    "ec", "ecommerce", "mp", "mercadopago", "pag", "pagseguro", "ifd", "paypal",
-    "br", "www", "loja", "compra", "debito", "credito",
-}
-_CC_MERCHANT_SUFFIXES = {
-    "sa", "s", "a", "ltda", "me", "epp", "eireli", "brasil", "br",
-}
-def _norm_ui_text(value: object) -> str:
-    text = unicodedata.normalize("NFKD", str(value or ""))
-    text = text.encode("ascii", "ignore").decode("ascii")
-    text = text.replace("_", " ").replace("-", " ").strip().casefold()
-    return " ".join(text.split())
-
-
 def _safe(value: object) -> str:
     return html.escape(str(value if value is not None else "-"))
-
-
-def _to_timestamp(value: object) -> object:
-    if value is None or value == "":
-        return pd.NaT
-    try:
-        return pd.to_datetime(value)
-    except Exception:
-        return pd.NaT
-
-
-def _extract_card_final(description: object) -> str:
-    desc = str(description or "")
-    match = re.search(r"Cart\S*\s+(\d{4})", desc, flags=re.IGNORECASE)
-    return match.group(1) if match else "Não informado"
-
-
-def _clean_card_description(description: object) -> str:
-    desc = str(description or "").strip()
-    if " | Compra " in desc:
-        desc = desc.split(" | Compra ", 1)[0].strip()
-    desc = re.sub(r"\s*\|\s*Cart\S*\s+\d{4}.*$", "", desc, flags=re.IGNORECASE).strip()
-    desc = re.sub(r"\s*\|\s*Parcela\s+.*$", "", desc, flags=re.IGNORECASE).strip()
-    return desc or "Sem descricao"
-
-
-def _normalize_merchant_name(description: object) -> str:
-    merchant = _clean_card_description(description)
-    text = _norm_ui_text(merchant)
-    text = re.sub(r"[^a-z0-9 ]+", " ", text)
-    tokens = [t for t in text.split() if t]
-
-    while tokens and tokens[0] in _CC_MERCHANT_PREFIXES:
-        tokens.pop(0)
-    while tokens and (tokens[-1] in _CC_MERCHANT_SUFFIXES or tokens[-1].isdigit()):
-        tokens.pop()
-
-    cleaned = []
-    for token in tokens:
-        if token.isdigit() or (len(token) <= 1 and token not in {"i"}):
-            continue
-        cleaned.append(token)
-
-    if len(cleaned) >= 4 and cleaned[-1] in {"loja", "site", "app"}:
-        cleaned = cleaned[:-1]
-    return " ".join(cleaned[:6]) or _norm_ui_text(merchant) or "sem descricao"
-
-
-def _best_merchant_label(values: pd.Series) -> str:
-    clean = [str(v or "").strip() for v in values if str(v or "").strip()]
-    if not clean:
-        return "Sem descricao"
-    counts = pd.Series(clean).value_counts()
-    top_count = counts.iloc[0]
-    candidates = [idx for idx, value in counts.items() if value == top_count]
-    return sorted(candidates, key=lambda s: (-len(s), s))[0]
 
 
 # ── Assinaturas: nomes canônicos por marca ────────────────────────────────────
@@ -2337,178 +2291,18 @@ def _prepare_subscriptions(df: pd.DataFrame) -> list[dict]:
     return linhas
 
 
-def _classify_card_movement(tx: dict) -> str:
-    tipo_fluxo = tx.get("tipo_fluxo")
-    text = _norm_ui_text(f"{tx.get('categoria', '')} {tx.get('descricao', '')}")
-
-    if tipo_fluxo == "expense":
-        if any(term in text for term in _CC_FEE_TERMS):
-            return "tarifa"
-        return "compra"
-    if any(term in text for term in _CC_PAYMENT_TERMS):
-        return "pagamento"
-    if any(term in text for term in _CC_REFUND_TERMS):
-        return "estorno"
-    if tipo_fluxo == "transfer":
-        return "ajuste"
-    return "ajuste"
-
-
-def _movement_invoice_value(movement: str, amount: float) -> float:
-    value = abs(float(amount or 0.0))
-    if movement in {"compra", "tarifa"}:
-        return value
-    if movement in {"pagamento", "estorno", "ajuste"}:
-        return -value
-    return float(amount or 0.0)
-
-
-def _annotate_card_recurrence(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.copy()
-    df["recorrencia_qtd"] = 0
-    df["recorrencia_meses"] = 0
-    df["recorrencia_valor_medio"] = 0.0
-    df["recorrencia_cv"] = 0.0
-    df["recorrencia_status"] = "-"
-    df["possivel_recorrente"] = False
-
-    compras = df[(df["tipo_lancamento"] == "compra") & (df["estabelecimento_norm"] != "sem descricao")].copy()
-    if compras.empty:
-        return df
-
-    stats = (
-        compras.groupby("estabelecimento_norm", as_index=False)
-        .agg(
-            recorrencia_qtd=("id", "count"),
-            recorrencia_meses=("ano_mes", "nunique"),
-            recorrencia_valor_medio=("valor_fatura", "mean"),
-            recorrencia_valor_std=("valor_fatura", "std"),
-            categoria_ref=("categoria", lambda s: s.mode().iloc[0] if not s.mode().empty else s.iloc[0]),
-        )
-    )
-    stats["recorrencia_valor_std"] = stats["recorrencia_valor_std"].fillna(0.0)
-    stats["recorrencia_cv"] = (
-        stats["recorrencia_valor_std"] / stats["recorrencia_valor_medio"].replace(0, pd.NA)
-    ).fillna(0.0)
-
-    def _status(row: pd.Series) -> str:
-        cat_norm = _norm_ui_text(row["categoria_ref"])
-        is_subscription = any(term in cat_norm for term in ("assinatura", "streaming", "recorrente"))
-        stable_value = float(row["recorrencia_cv"]) <= 0.25
-        if int(row["recorrencia_meses"]) >= 3 or (int(row["recorrencia_meses"]) >= 2 and stable_value):
-            return "recorrente"
-        if int(row["recorrencia_qtd"]) >= 3 and stable_value:
-            return "recorrente"
-        if int(row["recorrencia_meses"]) >= 2 or (is_subscription and int(row["recorrencia_qtd"]) >= 1):
-            return "possivel"
-        return "-"
-
-    stats["recorrencia_status"] = stats.apply(_status, axis=1)
-    stats["possivel_recorrente"] = stats["recorrencia_status"].isin(["recorrente", "possivel"])
-
-    merged = df.merge(
-        stats[[
-            "estabelecimento_norm", "recorrencia_qtd", "recorrencia_meses",
-            "recorrencia_valor_medio", "recorrencia_cv", "recorrencia_status",
-            "possivel_recorrente",
-        ]],
-        on="estabelecimento_norm",
-        how="left",
-        suffixes=("", "_calc"),
-    )
-    merged["recorrencia_qtd"] = merged["recorrencia_qtd_calc"].fillna(merged["recorrencia_qtd"]).astype(int)
-    merged["recorrencia_meses"] = merged["recorrencia_meses_calc"].fillna(merged["recorrencia_meses"]).astype(int)
-    merged["recorrencia_valor_medio"] = merged["recorrencia_valor_medio_calc"].fillna(merged["recorrencia_valor_medio"]).astype(float)
-    merged["recorrencia_cv"] = merged["recorrencia_cv_calc"].fillna(merged["recorrencia_cv"]).astype(float)
-    merged["recorrencia_status"] = merged["recorrencia_status_calc"].fillna(merged["recorrencia_status"])
-    merged["possivel_recorrente"] = merged["possivel_recorrente_calc"].where(
-        merged["possivel_recorrente_calc"].notna(),
-        merged["possivel_recorrente"],
-    ).astype(bool)
-    return merged.drop(columns=[
-        "recorrencia_qtd_calc", "recorrencia_meses_calc", "recorrencia_valor_medio_calc",
-        "recorrencia_cv_calc", "recorrencia_status_calc", "possivel_recorrente_calc",
-    ])
-
-
-def _card_rows_dataframe(transacoes: list[dict]) -> pd.DataFrame:
-    rows = []
-    for tx in transacoes or []:
-        if tx.get("account_type") != "credit_card":
-            continue
-        if not _is_credit_card_invoice_source(tx.get("source")):
-            continue
-
-        due_ts = _to_timestamp(tx.get("data") or tx.get("due_date"))
-        purchase_ts = _to_timestamp(tx.get("data_compra") or tx.get("payment_date") or tx.get("data"))
-        if pd.isna(purchase_ts):
-            purchase_ts = due_ts
-
-        movement = _classify_card_movement(tx)
-        amount = float(tx.get("valor") or 0.0)
-        invoice_value = _movement_invoice_value(movement, amount)
-        inst_current = int(tx.get("installment_current") or 1)
-        inst_total = int(tx.get("installment_total") or 1)
-        desc = str(tx.get("descricao") or "")
-        estabelecimento = _clean_card_description(desc)
-        estabelecimento_norm = _normalize_merchant_name(desc)
-
-        rows.append({
-            "id": tx.get("id"),
-            "data_vencimento": due_ts,
-            "data_compra": purchase_ts,
-            "ano_vencimento": int(due_ts.year) if not pd.isna(due_ts) else None,
-            "mes_vencimento": int(due_ts.month) if not pd.isna(due_ts) else None,
-            "ano_mes": due_ts.strftime("%Y-%m") if not pd.isna(due_ts) else "-",
-            "mes_label": f"{_MESES_PT[int(due_ts.month)]}/{int(due_ts.year)}" if not pd.isna(due_ts) else "-",
-            "descricao": desc,
-            "estabelecimento_raw": estabelecimento,
-            "estabelecimento": estabelecimento,
-            "estabelecimento_norm": estabelecimento_norm,
-            "categoria": tx.get("categoria") or "Sem categoria",
-            "conta": tx.get("conta") or "Sem cartão",
-            "final_cartao": _extract_card_final(desc),
-            "tipo_lancamento": movement,
-            "valor_original": amount,
-            "valor_abs": abs(amount),
-            "valor_fatura": round(invoice_value, 2),
-            "installment_current": inst_current,
-            "installment_total": inst_total,
-            "installment_label": f"{inst_current}/{inst_total}" if inst_total > 1 else "Unica",
-            "installment_group": tx.get("installment_group") or tx.get("id"),
-            "is_parcelada": inst_total > 1,
-            "parcelas_restantes": max(inst_total - inst_current, 0),
-            "source": tx.get("source") or "manual",
-            "status": tx.get("status") or "-",
-        })
-
-    df = pd.DataFrame(rows)
-    if df.empty:
-        return df
-
-    df["valor_pendente_estimado"] = df["valor_fatura"].clip(lower=0) * df["parcelas_restantes"]
-    return _annotate_card_recurrence(df)
-
-
 def _render_card_filters(df: pd.DataFrame, selected_year: int, selected_month: int) -> dict:
-    years = sorted([int(y) for y in df["ano_vencimento"].dropna().unique()], reverse=True)
-    year_options: list[object] = ["Todos"] + years
-    default_year = selected_year if selected_year in years else (years[0] if years else "Todos")
-
-    if default_year == "Todos":
-        available_months = sorted(int(m) for m in df["mes_vencimento"].dropna().unique())
-    else:
-        available_months = sorted(
-            int(m) for m in df.loc[df["ano_vencimento"] == int(default_year), "mes_vencimento"].dropna().unique()
-        )
-    default_month = selected_month if selected_month in available_months else (available_months[-1] if available_months else selected_month)
+    opcoes = opcoes_filtros_cartao(df)
+    year_options: list[object] = ["Todos"] + opcoes["anos"]
+    ano_padrao, default_month = padrao_ano_mes(df, selected_year, selected_month)
+    default_year = ano_padrao if ano_padrao is not None else "Todos"
     month_labels = {f"{m:02d} - {_MESES_PT[m]}": m for m in range(1, 13)}
     month_options = ["Todos"] + list(month_labels.keys())
     default_month_label = next((label for label, month in month_labels.items() if month == default_month), "Todos")
 
-    card_options = ["Todos"] + sorted(v for v in df["final_cartao"].dropna().unique() if v)
-    cat_options = ["Todas"] + sorted(v for v in df["categoria"].dropna().unique() if v)
-    type_options = ["Todos", "compra", "tarifa", "estorno", "pagamento", "ajuste"]
+    card_options = ["Todos"] + opcoes["finais"]
+    cat_options = ["Todas"] + opcoes["categorias"]
+    type_options = opcoes["tipos"]
 
     c1, c2, c3, c4 = st.columns(4, gap="small")
     with c1:
@@ -2544,225 +2338,6 @@ def _render_card_filters(df: pd.DataFrame, selected_year: int, selected_month: i
         "search": search,
         "only_installments": only_installments,
         "min_value": float(min_value or 0.0),
-    }
-
-
-def _apply_card_filters(df: pd.DataFrame, filters: dict) -> pd.DataFrame:
-    out = df.copy()
-    if filters["year"] != "Todos":
-        out = out[out["ano_vencimento"] == int(filters["year"])]
-    if filters["month"]:
-        out = out[out["mes_vencimento"] == int(filters["month"])]
-    if filters["card"] != "Todos":
-        out = out[out["final_cartao"] == filters["card"]]
-    if filters["category"] != "Todas":
-        out = out[out["categoria"] == filters["category"]]
-    if filters["movement"] != "Todos":
-        out = out[out["tipo_lancamento"] == filters["movement"]]
-    if filters["search"]:
-        needle = _norm_ui_text(filters["search"])
-        out = out[out["descricao"].map(_norm_ui_text).str.contains(needle, na=False, regex=False)]
-    if filters["only_installments"]:
-        out = out[out["is_parcelada"]]
-    if filters["min_value"] > 0:
-        out = out[out["valor_abs"] >= filters["min_value"]]
-    return out
-
-
-def _prepare_category_analysis(df: pd.DataFrame) -> pd.DataFrame:
-    compras = df[df["tipo_lancamento"] == "compra"]
-    if compras.empty:
-        return pd.DataFrame(columns=["Categoria", "Total (R$)", "Transações", "Ticket médio", "% compras"])
-    total = compras["valor_fatura"].sum() or 1.0
-    out = (
-        compras.groupby("categoria", as_index=False)
-        .agg(total=("valor_fatura", "sum"), transacoes=("id", "count"), ticket=("valor_fatura", "mean"))
-        .sort_values("total", ascending=False)
-    )
-    out["pct"] = out["total"] / total * 100
-    return out.rename(columns={
-        "categoria": "Categoria",
-        "total": "Total (R$)",
-        "transacoes": "Transações",
-        "ticket": "Ticket médio",
-        "pct": "% compras",
-    })
-
-
-def _prepare_merchant_analysis(df: pd.DataFrame) -> pd.DataFrame:
-    compras = df[df["tipo_lancamento"] == "compra"]
-    if compras.empty:
-        return pd.DataFrame(columns=[
-            "Estabelecimento", "Categoria principal", "Total (R$)", "Transações",
-            "Maior compra", "% compras", "Recorrência", "Meses recorrentes",
-        ])
-    total = compras["valor_fatura"].sum() or 1.0
-    out = (
-        compras.groupby("estabelecimento_norm", as_index=False)
-        .agg(
-            estabelecimento=("estabelecimento", _best_merchant_label),
-            categoria=("categoria", lambda s: s.mode().iloc[0] if not s.mode().empty else s.iloc[0]),
-            total=("valor_fatura", "sum"),
-            transacoes=("id", "count"),
-            maior=("valor_fatura", "max"),
-            recorrencia=("recorrencia_status", lambda s: "recorrente" if "recorrente" in set(s) else "possivel" if "possivel" in set(s) else "-"),
-            meses_recorrentes=("recorrencia_meses", "max"),
-        )
-        .sort_values("total", ascending=False)
-    )
-    out["pct"] = out["total"] / total * 100
-    return out.rename(columns={
-        "estabelecimento": "Estabelecimento",
-        "categoria": "Categoria principal",
-        "total": "Total (R$)",
-        "transacoes": "Transações",
-        "maior": "Maior compra",
-        "recorrencia": "Recorrência",
-        "meses_recorrentes": "Meses recorrentes",
-        "pct": "% compras",
-    })[[
-        "Estabelecimento", "Categoria principal", "Total (R$)", "Transações",
-        "Maior compra", "% compras", "Recorrência", "Meses recorrentes",
-    ]]
-
-
-def _prepare_recurring_analysis(df: pd.DataFrame) -> pd.DataFrame:
-    base = df[(df["tipo_lancamento"] == "compra") & (df["possivel_recorrente"])].copy()
-    if base.empty:
-        return pd.DataFrame(columns=[
-            "Estabelecimento", "Categoria principal", "Recorrência",
-            "Meses", "Transações", "Valor médio", "Total (R$)",
-        ])
-    out = (
-        base.groupby("estabelecimento_norm", as_index=False)
-        .agg(
-            estabelecimento=("estabelecimento", _best_merchant_label),
-            categoria=("categoria", lambda s: s.mode().iloc[0] if not s.mode().empty else s.iloc[0]),
-            recorrencia=("recorrencia_status", lambda s: "recorrente" if "recorrente" in set(s) else "possivel"),
-            meses=("recorrencia_meses", "max"),
-            transacoes=("id", "count"),
-            valor_medio=("valor_fatura", "mean"),
-            total=("valor_fatura", "sum"),
-        )
-    )
-    out["_ordem"] = out["recorrencia"].map({"recorrente": 0, "possivel": 1}).fillna(2)
-    out = out.sort_values(["_ordem", "total"], ascending=[True, False]).drop(columns=["_ordem"])
-    return out.rename(columns={
-        "estabelecimento": "Estabelecimento",
-        "categoria": "Categoria principal",
-        "recorrencia": "Recorrência",
-        "meses": "Meses",
-        "transacoes": "Transações",
-        "valor_medio": "Valor médio",
-        "total": "Total (R$)",
-    })[[
-        "Estabelecimento", "Categoria principal", "Recorrência",
-        "Meses", "Transações", "Valor médio", "Total (R$)",
-    ]]
-
-
-def _prepare_future_invoice_projection(df: pd.DataFrame, months: int = 6) -> pd.DataFrame:
-    parcelas = df[
-        (df["tipo_lancamento"] == "compra")
-        & (df["is_parcelada"])
-        & (df["parcelas_restantes"] > 0)
-    ].copy()
-    if parcelas.empty:
-        return pd.DataFrame(columns=["Mês", "Valor projetado", "Parcelas futuras"])
-
-    rows = []
-    for _, row in parcelas.iterrows():
-        due = row["data_vencimento"]
-        if pd.isna(due):
-            continue
-        remaining = min(int(row["parcelas_restantes"]), int(months))
-        for offset in range(1, remaining + 1):
-            future = due + pd.DateOffset(months=offset)
-            rows.append({
-                "ano_mes": future.strftime("%Y-%m"),
-                "Mês": f"{_MESES_PT[int(future.month)]}/{int(future.year)}",
-                "Valor projetado": float(row["valor_fatura"]),
-                "Parcelas futuras": 1,
-            })
-    if not rows:
-        return pd.DataFrame(columns=["Mês", "Valor projetado", "Parcelas futuras"])
-    return (
-        pd.DataFrame(rows)
-        .groupby(["ano_mes", "Mês"], as_index=False)
-        .agg({"Valor projetado": "sum", "Parcelas futuras": "sum"})
-        .sort_values("ano_mes")
-        [["Mês", "Valor projetado", "Parcelas futuras"]]
-    )
-
-
-def _prepare_installment_analysis(df: pd.DataFrame) -> pd.DataFrame:
-    parcelas = df[(df["tipo_lancamento"] == "compra") & (df["is_parcelada"])].copy()
-    if parcelas.empty:
-        return pd.DataFrame(columns=[
-            "Estabelecimento", "Categoria", "Final", "Parcela atual",
-            "Total parcelas", "Valor no mês", "Restantes", "Pendente estimado",
-        ])
-    out = (
-        parcelas.groupby("installment_group", as_index=False)
-        .agg(
-            estabelecimento=("estabelecimento", "first"),
-            categoria=("categoria", "first"),
-            final=("final_cartao", "first"),
-            parcela_atual=("installment_current", "max"),
-            total_parcelas=("installment_total", "max"),
-            valor_mes=("valor_fatura", "sum"),
-            restantes=("parcelas_restantes", "max"),
-            pendente=("valor_pendente_estimado", "sum"),
-        )
-        .sort_values("pendente", ascending=False)
-    )
-    return out.rename(columns={
-        "estabelecimento": "Estabelecimento",
-        "categoria": "Categoria",
-        "final": "Final",
-        "parcela_atual": "Parcela atual",
-        "total_parcelas": "Total parcelas",
-        "valor_mes": "Valor no mês",
-        "restantes": "Restantes",
-        "pendente": "Pendente estimado",
-    }).drop(columns=["installment_group"], errors="ignore")
-
-
-def _prepare_non_consumption(df: pd.DataFrame) -> pd.DataFrame:
-    base = df[df["tipo_lancamento"].isin(["tarifa", "estorno", "pagamento", "ajuste"])].copy()
-    if base.empty:
-        return pd.DataFrame(columns=["Data", "Tipo", "Descrição", "Categoria", "Valor (R$)"])
-    base["Data"] = base["data_compra"].dt.strftime("%d/%m/%Y")
-    base["Tipo"] = base["tipo_lancamento"].str.title()
-    base["Descrição"] = base["estabelecimento"]
-    base["Categoria"] = base["categoria"]
-    base["Valor (R$)"] = base["valor_abs"]
-    return base[["Data", "Tipo", "Descrição", "Categoria", "Valor (R$)"]].sort_values("Valor (R$)", ascending=False)
-
-
-def _summary_credit_card(df: pd.DataFrame) -> dict:
-    compras = df[df["tipo_lancamento"] == "compra"]
-    tarifas = df[df["tipo_lancamento"] == "tarifa"]
-    estornos = df[df["tipo_lancamento"] == "estorno"]
-    pagamentos = df[df["tipo_lancamento"] == "pagamento"]
-    parceladas = compras[compras["is_parcelada"]]
-
-    maior = compras.sort_values("valor_fatura", ascending=False).head(1)
-    cat = _prepare_category_analysis(df).head(1)
-    return {
-        "total_compras": round(float(compras["valor_fatura"].sum()), 2),
-        "total_liquido": round(float(df["valor_fatura"].sum()), 2),
-        "ticket_medio": round(float(compras["valor_fatura"].mean()), 2) if not compras.empty else 0.0,
-        "maior_valor": round(float(maior["valor_fatura"].iloc[0]), 2) if not maior.empty else 0.0,
-        "maior_desc": str(maior["estabelecimento"].iloc[0]) if not maior.empty else "-",
-        "parceladas_total": round(float(parceladas["valor_fatura"].sum()), 2),
-        "parceladas_qtd": int(len(parceladas)),
-        "tarifas": round(float(tarifas["valor_fatura"].sum()), 2),
-        "estornos": round(float(estornos["valor_abs"].sum()), 2),
-        "pagamentos": round(float(pagamentos["valor_abs"].sum()), 2),
-        "categoria_dominante": str(cat["Categoria"].iloc[0]) if not cat.empty else "-",
-        "categoria_pct": round(float(cat["% compras"].iloc[0]), 1) if not cat.empty else 0.0,
-        "compras_qtd": int(len(compras)),
     }
 
 
@@ -2966,30 +2541,7 @@ def _render_credit_card_insights(
         st.info("Não há lançamentos no filtro atual para gerar insights.")
         return
 
-    s = _summary_credit_card(df)
-    insights = []
-    if s["total_compras"] <= 0 and s["total_liquido"] < 0:
-        insights.append(("info", "O filtro atual mostra mais abatimentos/pagamentos do que consumo real."))
-    if s["categoria_pct"] >= 40:
-        insights.append(("warning", f"A categoria {_safe(s['categoria_dominante'])} concentra {s['categoria_pct']:.1f}% das compras reais."))
-    if s["tarifas"] > 0:
-        insights.append(("warning", f"Foram identificados {fmt_moeda(s['tarifas'])} em tarifas/encargos. Vale conferir anuidade, IOF ou juros."))
-    if s["total_compras"] > 0 and s["parceladas_total"] / s["total_compras"] >= 0.30:
-        share = s["parceladas_total"] / s["total_compras"] * 100
-        insights.append(("warning", f"Compras parceladas representam {share:.1f}% das compras reais do filtro."))
-
-    if projection_df is not None and not projection_df.empty:
-        peak = projection_df.sort_values("Valor projetado", ascending=False).iloc[0]
-        insights.append(("info", f"Parcelas já contratadas projetam {fmt_moeda(peak['Valor projetado'])} para {peak['Mês']}."))
-
-    recorrentes = _prepare_recurring_analysis(df)
-    if not recorrentes.empty:
-        top = recorrentes.iloc[0]
-        insights.append(("info", f"Gasto recorrente detectado: {_safe(top['Estabelecimento'])} aparece em {int(top['Meses'])} mês(es), somando {fmt_moeda(top['Total (R$)'])}."))
-    if not insights:
-        insights.append(("success", "Nenhum alerta relevante no filtro atual. A fatura está bem segmentada entre consumo, ajustes e parcelas."))
-
-    for level, message in insights[:5]:
+    for level, message in insights_cartao(df, projection_df, escapar=_safe):
         if level == "warning":
             st.warning(message)
         elif level == "success":

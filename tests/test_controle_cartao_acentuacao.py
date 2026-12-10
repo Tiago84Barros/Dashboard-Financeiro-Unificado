@@ -15,6 +15,7 @@ import re
 
 import pandas as pd
 
+import core.cartao_credito as cartao_core
 import views.controle_financeiro as cf
 
 # Funções que desenham texto na tela. _kpi_card e _secao_titulo entram porque
@@ -35,21 +36,24 @@ _SEM_ACENTO = re.compile(
 
 
 def test_nenhum_texto_impresso_sai_sem_acento():
-    arvore = ast.parse(inspect.getsource(cf))
     faltas = []
-    for no in ast.walk(arvore):
-        if not isinstance(no, ast.Call):
-            continue
-        nome = (no.func.attr if isinstance(no.func, ast.Attribute)
-                else getattr(no.func, "id", ""))
-        if nome not in _IMPRIMEM_TEXTO:
-            continue
-        for arg in list(no.args) + [kw.value for kw in no.keywords]:
-            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                achado = _SEM_ACENTO.search(arg.value)
-                if achado:
-                    faltas.append(f"linha {no.lineno} ({nome}): '{achado.group(0)}' "
-                                  f"em {arg.value[:60]!r}")
+    # A view e o core do cartão: o código que montava os rótulos das tabelas
+    # (e os textos dos insights) mudou de arquivo e a guarda vai junto.
+    for modulo in (cf, cartao_core):
+        arvore = ast.parse(inspect.getsource(modulo))
+        for no in ast.walk(arvore):
+            if not isinstance(no, ast.Call):
+                continue
+            nome = (no.func.attr if isinstance(no.func, ast.Attribute)
+                    else getattr(no.func, "id", ""))
+            if nome not in _IMPRIMEM_TEXTO:
+                continue
+            for arg in list(no.args) + [kw.value for kw in no.keywords]:
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                    achado = _SEM_ACENTO.search(arg.value)
+                    if achado:
+                        faltas.append(f"{modulo.__name__} linha {no.lineno} ({nome}): "
+                                      f"'{achado.group(0)}' em {arg.value[:60]!r}")
     assert not faltas, "texto visível sem acento:" + str(faltas)
 
 
