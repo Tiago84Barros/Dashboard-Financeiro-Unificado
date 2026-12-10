@@ -1081,15 +1081,11 @@ def _fig_evolucao_patrimonial(snapshots: list) -> go.Figure:
     de mercado (virou cota), então somá-lo de novo conta duas vezes. Os
     proventos acumulados aparecem no hover do mercado.
     """
-    labels    = [s["label"]                for s in snapshots]
-    investido = [s["valor_investido"]      for s in snapshots]
-    mercado   = [s["valor_mercado"]        for s in snapshots]
-    proventos = [
-        (s["valor_com_dividendos"] - s["valor_mercado"])
-        if s.get("valor_com_dividendos") is not None and s.get("valor_mercado") is not None
-        else None
-        for s in snapshots
-    ]
+    serie     = _painel.serie_snapshots(snapshots)
+    labels    = [p["rotulo"]    for p in serie]
+    investido = [p["investido"] for p in serie]
+    mercado   = [p["mercado"]   for p in serie]
+    proventos = [p["proventos"] for p in serie]
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(
@@ -2104,7 +2100,7 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
     por_classe = carteira.get("por_classe", [])
     posicoes   = carteira.get("posicoes", [])
 
-    k = _painel.kpis_dashboard(carteira, proventos, proventos.get("data_source") != "error")
+    k = _painel.kpis_dashboard(carteira, proventos, _painel.proventos_ok(proventos))
     n_efetivo, br, ext = k["n_efetivo"], k["br"], k["ext"]
     total, resultado = k["total"], k["resultado"]
     pct_br, pct_ext = k["pct_br"], k["pct_ext"]
@@ -5020,7 +5016,8 @@ def render() -> None:
         _rotulo_sel, _ok_sel = _painel.selo_cotacoes(carteira)
         badge_status(_rotulo_sel, "sucesso" if _ok_sel else "alerta")
     with col_b3:
-        badge_status(f"{proventos['num_eventos']} proventos", "neutro")
+        if _painel.proventos_ok(proventos):
+            badge_status(f"{proventos['num_eventos']} proventos", "neutro")
 
     st.markdown("<br>", unsafe_allow_html=True)
 

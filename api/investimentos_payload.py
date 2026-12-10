@@ -35,7 +35,7 @@ def _proventos(avisos: list[str]) -> dict | None:
     """None quando falhou (com o aviso do Streamlit, sem repetir o "Fonte indisponível")."""
     descartar: list[str] = []
     lido = ler_fonte_verificada("proventos", get_proventos, None, descartar)
-    if lido is None:
+    if lido is None or not painel.proventos_ok(lido):
         avisos.append(painel.AVISO_PROVENTOS)
     for a in descartar:  # avisos_dados de proventos que deu certo
         if not a.startswith("Fonte indisponível") and a not in avisos:
@@ -97,9 +97,8 @@ def montar_base() -> dict[str, Any]:
 
 def montar_dashboard() -> dict[str, Any]:
     carteira = _carteira()
-    avisos: list[str] = []
-    _avisos_carteira(carteira, avisos)
-    proventos = _proventos(avisos)
+    avisos: list[str] = []  # só os da aba (evolução, fluxo); carteira/proventos ficam no /base
+    proventos = _proventos([])
     k = painel.kpis_dashboard(carteira, proventos or {}, proventos is not None)
     kpis = [
         {"id": "patrimonio", "titulo": "Patrimônio Total", "valor": k["total"], "formato": "moeda",

@@ -4,7 +4,7 @@ import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
 import { TooltipMoeda } from "./TooltipMoeda"
 
-export interface Serie { chave: string; nome: string; cor?: string }
+export interface Serie { chave: string; nome: string; cor?: string; pontos?: boolean }
 
 interface Props {
   rotulo: string

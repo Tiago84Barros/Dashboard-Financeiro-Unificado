@@ -312,8 +312,13 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
   largas.
 - Os proventos acumulados do último ponto aparecem numa linha de texto sob o
   gráfico de snapshots (no Streamlit, no passar do mouse).
-- O radar mostra a nota como "x/10" no passar do mouse, sem quebra de linha
-  nos rótulos.
+- Com proventos fora do ar, os dois escondem o selo "N proventos" (o Streamlit
+  também esconde, desde esta etapa) e mostram o aviso "Proventos indisponíveis
+  no momento." uma vez só, sob as abas.
+- A nota da evolução ("Evolução baseada nos snapshots..." etc.) aparece sob o
+  gráfico na web; no Streamlit ela é um detalhe técnico e não aparece na tela.
+- Os avisos de dados da carteira (`avisos_dados`) aparecem sob as abas na web;
+  no Streamlit só vão para o registro de lacunas.
 - O rótulo da aba Inteligência dos Ativos usa um espaço antes do cadeado
   (dois no Streamlit).
 - As abas que ainda não migraram mostram "Esta aba ainda está no Streamlit.".

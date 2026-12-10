@@ -21,6 +21,11 @@ def _pct(parte: float, total: float) -> float:
     return round(parte / total * 100, 2) if total > 0 else 0
 
 
+def proventos_ok(proventos: dict | None) -> bool:
+    """Proventos lidos sem erro: único critério da view e da API."""
+    return isinstance(proventos, dict) and proventos.get("data_source") != "error"
+
+
 def kpis_dashboard(carteira: dict, proventos: dict, proventos_ok: bool) -> dict:
     """Números do topo da aba. ``renda_12m`` e ``dy`` são None quando os proventos falharam."""
     posicoes = carteira.get("posicoes", [])

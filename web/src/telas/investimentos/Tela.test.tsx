@@ -26,6 +26,14 @@ describe("Tela Investimentos", () => {
     expect(screen.getByText("Só leitura. Para importar, editar ou atualizar, use o Streamlit.")).toBeInTheDocument()
   })
 
+  it("aviso de proventos aparece uma vez só", async () => {
+    mockarApi({ base: { ...baseInvFixture, avisos: ["Proventos indisponíveis no momento."] }, dashboard: dashInvFixture })
+    render(<TelaInvestimentos />)
+    await screen.findByRole("tablist")
+    await screen.findByText(/Patrimônio Total/)
+    expect(screen.getAllByText(/Proventos indisponíveis no momento\./)).toHaveLength(1)
+  })
+
   it("aba indisponível diz que ainda está no Streamlit", async () => {
     mockarApi({ base: baseInvFixture, dashboard: dashInvFixture })
     render(<TelaInvestimentos />)

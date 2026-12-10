@@ -35,6 +35,15 @@ describe("gráficos genéricos do kit", () => {
     const { container } = render(<GraficoLinha rotulo="Evolução" dados={dados} categoria="mes" series={series} />)
     expect(container.querySelectorAll(".recharts-line").length).toBe(2)
   })
+  it("linha: ponto isolado só aparece com pontos ligado", () => {
+    semAnimacao()
+    const isolado = [{ mes: "a", v: null }, { mes: "b", v: 100 }, { mes: "c", v: null }]
+    const sem = render(<GraficoLinha rotulo="x" dados={isolado} categoria="mes" series={[{ chave: "v", nome: "V" }]} />)
+    expect(sem.container.querySelectorAll(".recharts-dot").length).toBe(0)
+    sem.unmount()
+    const com = render(<GraficoLinha rotulo="x" dados={isolado} categoria="mes" series={[{ chave: "v", nome: "V", pontos: true }]} />)
+    expect(com.container.querySelectorAll(".recharts-dot").length).toBe(1)
+  })
   it("pizza: uma fatia por item", () => {
     semAnimacao()
     const { container } = render(

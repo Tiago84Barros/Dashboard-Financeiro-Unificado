@@ -21,7 +21,7 @@ function EvolucaoGrafico({ evolucao }: { evolucao: Evolucao }) {
     return (
       <>
         <GraficoLinha rotulo="Evolução patrimonial" dados={evolucao.serie.map((p) => ({ ...p }))} categoria="rotulo"
-                      series={[{ chave: "mercado", nome: "Valor de Mercado" }, { chave: "investido", nome: "Valor Investido" }]} />
+                      series={[{ chave: "mercado", nome: "Valor de Mercado" }, { chave: "investido", nome: "Valor Investido", pontos: true }]} />
         {ultimo?.proventos != null && (
           <p className="mt-1 text-xs" style={suave}>Proventos acumulados em {ultimo.rotulo}: {moeda(ultimo.proventos)}</p>
         )}

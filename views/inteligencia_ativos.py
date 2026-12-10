@@ -62,7 +62,7 @@ from core.inteligencia_ativos import pares as prs
 from core.inteligencia_ativos import referencia_modelo as refm
 from core.inteligencia_ativos import valuation as val
 from core.inteligencia_ativos import veredito as vd
-from core.investimentos_painel import rotulo_aba_inteligencia
+from core.investimentos_painel import ROTULO_INTELIGENCIA, rotulo_aba_inteligencia
 from core.utils import fmt_moeda
 from design.lacunas import aviso_lacuna, detalhe_tecnico
 from views import configuracoes_estrategia as tela_estrategia
@@ -73,7 +73,7 @@ from views import inteligencia_ativos_resumida as tela_resumida
 
 logger = logging.getLogger(__name__)
 
-ROTULO = "Inteligência dos Ativos"
+ROTULO = ROTULO_INTELIGENCIA
 # Configuração aberta na própria aba (onboarding ou "Minha estratégia").
 ESTRATEGIA_ABERTA = "ia_estrategia_aberta"
 

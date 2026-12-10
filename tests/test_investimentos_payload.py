@@ -124,7 +124,7 @@ def test_proventos_em_erro(monkeypatch):
     kp = {k["id"]: k for k in d["kpis"]}
     assert kp["renda"]["valor"] is None and kp["dy"]["valor"] is None
     assert not any(a["tag"] == "💵" for a in d["acoes"])
-    assert d["avisos"].count(painel.AVISO_PROVENTOS) == 1
+    assert painel.AVISO_PROVENTOS not in d["avisos"]  # aviso do cabeçalho: só no /base
 
 
 def test_dashboard_kpis_e_formatos(monkeypatch):
