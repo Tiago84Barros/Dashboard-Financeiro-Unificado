@@ -7,6 +7,8 @@ import time
 from datetime import date, datetime
 from typing import Any
 
+import pandas as pd
+
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
 from core import investimentos_correlacao as corr
 from core import investimentos_macro as macro
@@ -284,10 +286,17 @@ def _precos_correlacao(symbol_map, period=DEFAULT_CORR_PERIOD, tesouro=()) -> di
         agora = time.monotonic()
         achado = _corr_cache.get(chave)
         if achado is not None and agora - achado[0] < _CORR_TTL_S:
-            return achado[1]
+            return dict(achado[1])
         dados = corr.carregar_precos(symbol_map, period, tesouro)
-        _corr_cache[chave] = (agora, dados)
-        return dados
+        # carregar_precos devolve corr vazio em vez de lançar quando o provedor
+        # falha: guardar isso fixaria "sem séries" por uma hora. Só resultado
+        # com matriz vai para o cache (exceção também não vai).
+        # montar_dados só escreve chaves de primeiro nível no dict recebido
+        # (skipped, weights...): a cópia rasa isola o guardado do devolvido.
+        matriz = dados.get("corr") if isinstance(dados, dict) else None
+        if isinstance(matriz, pd.DataFrame) and not matriz.empty:
+            _corr_cache[chave] = (agora, dict(dados))
+        return dict(dados)
 
 
 def _valores_matriz(matriz: Any) -> list[list[float | None]]:

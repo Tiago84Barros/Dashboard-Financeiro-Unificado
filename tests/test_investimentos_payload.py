@@ -449,3 +449,34 @@ def test_correlacao_carteira_fora_e_montar_dados_que_falha(monkeypatch):
     with pytest.raises(TelaIndisponivel) as e:
         ip.montar_correlacao()
     assert str(e.value) == "Não foi possível montar a correlação entre ativos."
+
+
+def test_correlacao_resultado_vazio_nao_fica_em_cache(monkeypatch):
+    chamadas: list[int] = []
+    _usa_corr(monkeypatch, {"corr": pd.DataFrame(), "overlap": pd.DataFrame()}, chamadas)
+    ip.montar_correlacao()
+    ip.montar_correlacao()
+    assert len(chamadas) == 2
+
+
+def test_correlacao_excecao_nao_fica_em_cache(monkeypatch):
+    _usa_corr(monkeypatch)
+    chamadas: list[int] = []
+
+    def quebra(symbol_map, period="5y", tesouro=()):
+        chamadas.append(1)
+        raise RuntimeError("provedor fora")
+    monkeypatch.setattr(corr_mod, "carregar_precos", quebra)
+    for _ in range(2):
+        with pytest.raises(TelaIndisponivel):
+            ip.montar_correlacao()
+    assert len(chamadas) == 2
+
+
+def test_correlacao_alterar_o_devolvido_nao_altera_o_cache(monkeypatch):
+    _usa_corr(monkeypatch)
+    a = ip._precos_correlacao((("AAAA3", "AAAA3.SA", "BRL"),))
+    a["skipped"] = ["lixo"]
+    a["weights"] = {"x": 1.0}
+    b = ip._precos_correlacao((("AAAA3", "AAAA3.SA", "BRL"),))
+    assert "skipped" not in b and "weights" not in b
