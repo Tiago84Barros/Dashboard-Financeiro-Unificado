@@ -415,6 +415,30 @@ def _dividendos_conhecidos_em(
     return {str(t): g for t, g in div.groupby("ticker")}
 
 
+def aviso_gravacao_tardia(gravados: pd.DataFrame, primeira_decisao) -> str | None:
+    """Texto de bloqueio quando o banco so gravou proventos DEPOIS da decisao.
+
+    Com o corte por ``created_at`` (H6b-2), uma decisao anterior a primeira
+    gravacao nao ve provento nenhum: o resultado sai vazio e sem erro, o que
+    parece "nenhum fundo elegivel" e e so a data da carga. Quem chama usa o
+    texto como bloqueio explicito, em vez de deixar o vazio passar por achado.
+    """
+    if gravados is None or gravados.empty or "created_at" not in gravados.columns:
+        return None
+    criado = pd.to_datetime(gravados["created_at"], errors="coerce", utc=True).dropna()
+    if criado.empty:
+        return None
+    decisao = pd.Timestamp(primeira_decisao)
+    decisao = decisao.tz_localize("UTC") if decisao.tzinfo is None else decisao
+    primeira = criado.min()
+    if primeira <= decisao + pd.Timedelta(days=1):
+        return None
+    return ("proventos gravados no banco so a partir de "
+            f"{primeira.date().isoformat()}: as decisoes ate "
+            f"{decisao.date().isoformat()} nao veem renda conhecida (data de "
+            "carga, nao de divulgacao)")
+
+
 def _monthly_market_features(
     prices: pd.DataFrame, dividends: pd.DataFrame, *,
     fita: pd.DataFrame | None = None, vpa: pd.DataFrame | None = None,
@@ -757,11 +781,16 @@ def reconstruct_snapshots(
     mais de N dias entre ``reference_date`` e a decisão não sobrepõe um valor
     calculado; sem valor calculado ela ainda vale (dado velho ganha de nenhum).
     ``dividendos_gravados`` (H6b, laboratório): as linhas BRUTAS de
-    ``market.dividends`` com ``created_at``. ``None`` mantém a produção, que lê
-    todo provento carregado hoje (``dividends``) em toda decisão. Com o quadro,
-    cada decisão usa só as linhas gravadas até o seu corte
-    (``_dividendos_conhecidos_em``) e ``dividends`` fica só para montar as
-    series de preco."""
+    ``market.dividends`` com ``created_at``. Com o quadro, cada decisão usa só as
+    linhas gravadas até o seu corte (``_dividendos_conhecidos_em``) e
+    ``dividends`` fica só para montar as series de preco e o retorno realizado.
+    É o que a validação PIT (``run_pit_validation``) e as safras
+    (``scripts/medir_safras_fii.py``) passam desde a H6b-2. ``None`` mantém o
+    modo antigo, que lê todo provento carregado hoje em toda decisão e deixa a
+    renda futura vazar para a decisão: só serve a medições que querem
+    reproduzir o número velho (``scripts/medir_h6_idade_observacao.py``).
+    A trava ``tests/test_fii_pit_gravacao_nos_chamadores.py`` barra uma chamada
+    de produção sem o quadro."""
     bundles = _monthly_market_features(prices, dividends, fita=fita,
                                        vpa=_vpa_mensal(observations) if fita is not None else None,
                                        fita_diaria=fita_diaria)
@@ -1285,9 +1314,12 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
             official_ifix = _ingest_b3_ifix_monthly(conn, start=start, end=end)
         except (requests.RequestException, ValueError, json.JSONDecodeError) as exc:
             official_ifix = {"status": "failed", "rows": 0, "error": str(exc)}
+        gravados = _load_dividendos_gravados(conn)
         snapshots = reconstruct_snapshots(
             prices, dividends, observations, exposures, funds, start=start, end=end,
             fita=fita, fita_diaria=fita_diaria,
+            # H6b-2: a decisão só vê o provento que o banco já tinha gravado.
+            dividendos_gravados=gravados,
         )
         persisted = _persist_snapshots(conn, snapshots)
         snapshot_frame = pd.DataFrame(snapshots)
@@ -1322,6 +1354,12 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
         )).scalar() or 0
         if int(historical_tickers) == 0:
             blockers.append("security master histórico B3 ainda não carregado")
+        # Bloqueia quando NENHUMA decisao ve renda gravada; se so as mais
+        # antigas nao veem, o aviso vai nas metricas, sem bloquear.
+        aviso = aviso_gravacao_tardia(gravados, end)
+        if aviso:
+            blockers.append(aviso)
+        backtest["aviso_gravacao"] = aviso_gravacao_tardia(gravados, start)
         status = "passed" if not blockers else "blocked"
         validation_id = conn.execute(text("""
             INSERT INTO market.fii_validation_runs (

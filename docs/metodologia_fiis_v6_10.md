@@ -387,20 +387,40 @@ laboratório), não aqui.
 - **Nada muda na tela, na vitrine nem nas safras.** A regra segue desligada
   (`idade_maxima_observacao_dias=None`). Nenhuma variante nova foi tentada.
 
-### Gêmeos do vazamento (reportados, não corrigidos)
+### Gêmeos do vazamento (H6b-2: corrigidos os dois caminhos)
 
-Estes caminhos leem o `market.dividends` de hoje, sem a data de gravação, e
-têm o mesmo problema que a H6b removeu do motor de medição:
+A validação PIT (`run_pit_validation`) e as safras (`scripts/medir_safras_fii.py`)
+liam o `market.dividends` de hoje em toda decisão. Desde a H6b-2 os dois passam
+`dividendos_gravados=_load_dividendos_gravados(conn)` a `reconstruct_snapshots`:
+é o mesmo motor da H6b, com a mesma função de leitura, e não duas cópias.
+`tests/test_fii_pit_gravacao_nos_chamadores.py` barra, pela AST, qualquer
+chamada de produção sem o quadro. O motor aceita `None` só para a medição que
+quer reproduzir o número velho (`scripts/medir_h6_idade_observacao.py`).
 
-- `run_pit_validation` chama `_load_frames`, que agora devolve também as
-  linhas gravadas, mas a validação não as passa a `reconstruct_snapshots`.
-- `scripts/medir_safras_fii.py` chama `reconstruct_snapshots` sem
-  `dividendos_gravados`: o `dy_12m` usado para ranquear as safras vem dos
-  proventos de hoje.
-- VPA (`_vpa_mensal` guarda a revisão mais nova, sem olhar `knowledge_at`) e
-  fita de preços (`bfill` de `_fator_bruto_ticker`).
+Ficam como estão, com o motivo:
 
-Mexer em qualquer um deles é decisão do usuário e pede ciclo próprio.
+- **Retorno realizado** (`_monthly_returns`, rendimento mensal da carteira): o
+  provento pago no mês é o que o cotista de fato recebeu, na data em que foi
+  pago. Gravá-lo tarde no banco não muda o que a carteira rendeu. O vazamento é
+  só na DECISÃO (o `dy_12m` que ranqueia), não no retorno medido depois dela.
+- **`scripts/inventario_safras_fii.py`**: só conta linhas por `ex_date`, para o
+  inventário de cobertura. Não entra em score nem em retorno.
+- **VPA** (`_vpa_mensal` guarda a revisão mais nova, sem olhar `knowledge_at`) e
+  **fita de preços** (`bfill` de `_fator_bruto_ticker`): continuam lendo o dado
+  de hoje. É um limite declarado, de outro ciclo.
+- **Consequência medida:** como o banco local só começou a gravar proventos
+  recentemente, toda decisão anterior à primeira gravação fica sem renda
+  conhecida. No armazém atual isso zera o universo elegível de TODAS as safras
+  (31/03 de cada ano), e a validação PIT perde o `dy_12m` do histórico. O vazio
+  não é achado: `aviso_gravacao_tardia` o transforma em bloqueio escrito
+  (`status: blocked` nas safras; bloqueio na validação quando nenhuma decisão vê
+  renda gravada; aviso nas métricas quando só as mais antigas não veem). Os
+  números anteriores à correção eram otimistas, pois viam renda futura. Só
+  voltam a ser medidos com histórico de proventos com data de divulgação.
+- `created_at` é a data em que NÓS carregamos a linha, não a data em que o fundo
+  anunciou. O corte é conservador para o histórico antigo (carga em lote):
+  decisões antigas veem pouco provento. Por isso o número depois da correção
+  mede o que o BANCO sabia, não o que o mercado sabia.
 
 ## Provento da época sobre preço da época (dados da validação, 02/12/2026)
 
