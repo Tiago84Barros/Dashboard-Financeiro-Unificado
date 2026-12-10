@@ -37,7 +37,7 @@ function paramsDaUrl(p: URLSearchParams): ParamsTabelas {
   const tipo = p.get("t_tipo")
   return {
     tipo: tipo !== null && TIPOS.includes(tipo) ? tipo : undefined,
-    categoria: p.get("t_cat") ?? undefined,
+    categoria: p.get("t_cat")?.slice(0, TAMANHO_BUSCA) ?? undefined,
     ano: ano === "todos" ? "todos" : lerInteiro(ano, 2000, 2100),
     mes: lerInteiro(p.get("t_mes"), 1, 12),
     dia: lerInteiro(p.get("t_dia"), 1, 31),
@@ -88,10 +88,10 @@ function TabelaLancamentos({ d }: { d: Dados }) {
               <tr key={l.id} data-testid={`linha-${l.id}`} className="border-t" style={{ borderColor: "var(--borda)" }}>
                 <td className="whitespace-nowrap px-2 py-1">{l.data ? dataCompleta(l.data) : "N/D"}</td>
                 <td className="max-w-[18rem] truncate px-2 py-1" title={l.descricao}>{l.descricao || "N/D"}</td>
-                <td className="px-2 py-1">{l.categoria}</td>
+                <td className="px-2 py-1">{l.categoria || "N/D"}</td>
                 <td className="px-2 py-1 text-xs font-semibold" style={{ color: corLancamento(l.tom) }}>{l.tipo}</td>
                 <td className="whitespace-nowrap px-2 py-1 text-right font-semibold" style={{ color: corLancamento(l.tom) }}>{valorLancamento(l)}</td>
-                <td className="px-2 py-1">{l.conta}</td>
+                <td className="px-2 py-1">{l.conta || "N/D"}</td>
               </tr>
             ))}
           </tbody>
@@ -123,8 +123,6 @@ function Resultado({ d, aoCarregar }: { d: Dados; aoCarregar: (d: Dados) => void
         <Cartao><TabelaLancamentos d={d} /></Cartao>
       </div>
       <Avisos avisos={d.avisos} />
-      {/* Os extratos seguem o ano e o mês aplicados à consulta, não o mês do topo da tela. */}
-      <Extratos ano={d.filtros.ano ?? undefined} mes={d.filtros.mes ?? undefined} />
     </>
   )
 }
@@ -144,6 +142,9 @@ export function Tabelas({ ano, mes }: { ano: number; mes: number }) {
           {(d) => <Resultado d={d} aoCarregar={setUltima} />}
         </CarregaDados>
       </Secao>
+      {/* Fora do bloco da consulta: só recarregam quando ano ou mês mudam e seguem na tela se a consulta falhar.
+          Seguem o ano e o mês aplicados à consulta, não o mês do topo da tela. */}
+      {ultima && <Extratos ano={ultima.filtros.ano ?? undefined} mes={ultima.filtros.mes ?? undefined} />}
       <p className="mt-8 text-sm" style={mudo}>A edição e a revisão dos lançamentos e dos extratos seguem no Streamlit.</p>
     </>
   )

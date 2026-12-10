@@ -257,6 +257,25 @@ describe("aba Tabelas: integração com conciliação e extratos", () => {
     expect(await screen.findByRole("table", { name: "Extratos bancários importados" })).toBeInTheDocument()
   })
 
+  it("mudar um filtro da consulta não refaz a busca dos extratos (mesmo ano e mês)", async () => {
+    const api = await abrir()
+    await waitFor(() => expect(api.ultima("extratos")).toBeDefined())
+    const dosExtratos = () => api.chamadas.filter((u) => u.pathname.endsWith("/extratos")).length
+    const antes = dosExtratos()
+    fireEvent.change(await screen.findByLabelText("Tipo"), { target: { value: "Receitas" } })
+    await screen.findByTestId("kpi-total-filtrado")
+    await waitFor(() => expect(api.ultima("tabelas")!.searchParams.get("tipo")).toBe("Receitas"))
+    expect(dosExtratos()).toBe(antes)
+  })
+
+  it("categoria gigante na URL é cortada em 200 caracteres (a API recusaria com 422)", async () => {
+    window.location.hash = `#/controle_financeiro?aba=tabelas&t_cat=${"a".repeat(300)}&x_banco=${"b".repeat(300)}`
+    const api = await abrir()
+    await waitFor(() => expect(api.ultima("extratos")).toBeDefined())
+    expect(api.ultima("tabelas")!.searchParams.get("categoria")).toHaveLength(200)
+    expect(api.ultima("extratos")!.searchParams.get("banco")).toHaveLength(200)
+  })
+
   it("mostra a conciliação quando há pares", async () => {
     await abrir(tabelasSintetica, { conciliacao: conciliacaoSintetica })
     expect(await screen.findByText(/2 possível\(is\) lançamento\(s\) em dobro no mês/)).toBeInTheDocument()

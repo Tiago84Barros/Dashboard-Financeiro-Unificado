@@ -59,9 +59,9 @@ export function Extratos({ ano, mes }: { ano?: number; mes?: number }) {
   const { params } = useRota()
   const p = {
     status: statusValido(params.get("x_status")),
-    banco: params.get("x_banco") ?? undefined,
-    direcao: params.get("x_dir") ?? undefined,
-    categoria: params.get("x_cat") ?? undefined,
+    banco: params.get("x_banco")?.slice(0, 200) ?? undefined,
+    direcao: params.get("x_dir")?.slice(0, 200) ?? undefined,
+    categoria: params.get("x_cat")?.slice(0, 200) ?? undefined,
     ano,
     mes,
   }
