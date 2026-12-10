@@ -313,7 +313,7 @@ def _estado_carteira(carteira: dict, n_efetivo: float, pct_ext: float) -> list:
     return itens
 
 
-def _acoes_sugeridas(carteira: dict, n_efetivo: float, dy: float) -> list:
+def _acoes_sugeridas(carteira: dict, n_efetivo: float, dy: float | None) -> list:
     """Ações sugeridas — regras em core.investimentos_painel; o tom vira cor."""
     cores = {"info": _COR_INFO, "alerta": _COR_ALERTA,
              "neutro": _COR_NEUTRO, "positivo": _COR_POSITIVO}
