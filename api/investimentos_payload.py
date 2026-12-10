@@ -1,4 +1,4 @@
-"""Payload da tela Investimentos (etapas 4a e 4b): cabeçalho e aba Dashboard, só leitura."""
+"""Payload da tela Investimentos (etapas 4a a 4d): cabeçalho e abas, só leitura."""
 from __future__ import annotations
 
 import logging
@@ -11,16 +11,21 @@ import pandas as pd
 
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
 from core import investimentos_correlacao as corr
+from core import investimentos_historico as hist
 from core import investimentos_macro as macro
 from core import investimentos_painel as painel
+from core.config import settings
 from core.correlation_analysis import DEFAULT_CORR_PERIOD
 from core.estrategia import portao
 from core.glossario import INTERVALO_95_CORRELACAO
 from core.investimentos import (
+    decompor_ganho,
     get_carteira,
     get_cashflow_mensal_estrito,
     get_evolucao_patrimonial,
+    get_resultado_realizado,
 )
+from core.posicao_anterior import listar as listar_posicao_anterior
 from core.proventos import get_proventos
 from design.tema_canvas import escalas_correlacao
 
@@ -96,7 +101,7 @@ def montar_base() -> dict[str, Any]:
         "selos": selos,
         "abas": [
             {"id": "dashboard", "rotulo": "📊 Dashboard", "disponivel": True},
-            {"id": "historico", "rotulo": "📈 Histórico", "disponivel": False},
+            {"id": "historico", "rotulo": "📈 Histórico", "disponivel": True},
             {"id": "analise", "rotulo": "🔍 Análise", "disponivel": False},
             {"id": "inteligencia", "rotulo": painel.rotulo_aba_inteligencia(disponivel, " "),
              "disponivel": False},
@@ -334,3 +339,65 @@ def montar_correlacao() -> dict[str, Any]:
         "vazio": corr.SEM_SERIES if vazio else None,
         "indisponivel": corr.INDISPONIVEL if vazio else None,
     }
+
+
+# ── Etapa 4d: Histórico ──────────────────────────────────────────────────────
+NOTA_PENDENTE = "Risco da carteira e Atribuição contra a meta ainda estão no Streamlit."
+
+
+def _evolucao_historico(carteira: dict, proventos: dict | None, avisos: list[str]) -> dict[str, Any]:
+    evolucao = ler_fonte_verificada("evolução patrimonial", get_evolucao_patrimonial, None, avisos)
+    snaps = evolucao.get("snapshots") if isinstance(evolucao, dict) else None
+    if not snaps:
+        return {"vazio": hist.SEM_HISTORICO, "cartoes": [], "parcelas": None, "periodos": {},
+                "procedencia": None, "legenda_crescimento": hist.LEGENDA_CRESCIMENTO,
+                "avisos": [], "posicao_anterior": None}
+    realizado = ler_fonte("resultado realizado", get_resultado_realizado, None, avisos)
+    uid = settings.OWNER_USER_ID
+    posicao = None
+    if uid:  # a parte de leitura do editor; salvar/remover nunca entram na API
+        posicao = hist.posicao_anterior(realizado, listar_posicao_anterior(uid))
+    return {
+        "vazio": None,
+        "cartoes": hist.cartoes_evolucao(evolucao, proventos),
+        "parcelas": hist.parcelas_ganho(decompor_ganho(evolucao, realizado, carteira)),
+        "periodos": {p: painel.serie_snapshots(hist.recorte_evolucao(snaps, p))
+                     for p in hist.PERIODOS_EVOLUCAO},
+        "procedencia": hist.procedencia(evolucao),
+        "legenda_crescimento": hist.LEGENDA_CRESCIMENTO,
+        "avisos": hist.avisos_historico(evolucao, realizado, bool(uid)),
+        "posicao_anterior": posicao,
+    }
+
+
+def montar_historico() -> dict[str, Any]:
+    carteira = _carteira()
+    avisos: list[str] = []
+    proventos = _proventos(avisos)
+    evolucao = _evolucao_historico(carteira, proventos, avisos)
+    mensal = anual = None
+    if proventos is not None:
+        hist_mensal = proventos.get("historico_mensal") or []
+        hist_anual = proventos.get("historico_anual") or hist.anual_de_mensal(hist_mensal)
+        mensal = hist.resumo_proventos(hist_mensal, "Mensal")
+        anual = hist.resumo_proventos(hist_anual, "Anual")
+    eventos = (proventos or {}).get("eventos") or []
+    return {
+        "evolucao": evolucao,
+        "proventos": {"mensal": mensal, "anual": anual, "vazio": hist.SEM_PROVENTOS},
+        "por_ativo_base": hist.base_por_ativo(eventos, carteira),
+        "nota_pendente": NOTA_PENDENTE,
+        "avisos": avisos,
+    }
+
+
+def montar_proventos_ativo(situacao: str | None, periodo: str | None, agrup: str | None,
+                           ativos: str | None) -> dict[str, Any]:
+    """Comparação por ativo. Valor inválido cai no padrão (o core normaliza)."""
+    carteira = _carteira()
+    proventos = _proventos([])
+    eventos = (proventos or {}).get("eventos") or []
+    lista = [a.strip() for a in ativos.split(",") if a.strip()] if ativos else None
+    return hist.proventos_por_ativo(
+        eventos, carteira, situacao or "Todos", periodo or "Todo o histórico",
+        agrup or "Anual", lista or None)
