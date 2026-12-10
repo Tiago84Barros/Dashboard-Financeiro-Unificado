@@ -20,8 +20,8 @@ class TelaIndisponivel(Exception):
 def ler_fonte(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -> Any:
     """Lê uma fonte secundária. Se falhar, nomeia a fonte em ``avisos`` e devolve o padrão.
 
-    Só vale para leitor que levanta erro de verdade. O ``_ler`` do Dashboard Geral
-    faz mais (trata também o dict com ``data_source`` de erro) e fica onde está.
+    Só vale para leitor que levanta erro de verdade. Para leitor que devolve dict
+    com ``data_source`` de erro, use ``ler_fonte_verificada``.
     """
     try:
         return leitor()
@@ -29,6 +29,39 @@ def ler_fonte(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[st
         _log.warning("Fonte %s indisponível", nome, exc_info=True)
         avisos.append(f"Fonte indisponível: {nome} ({type(exc).__name__}).")
         return padrao
+
+
+STATUS_COM_ERRO = frozenset({"error", "real_error"})
+
+
+def ler_fonte_verificada(nome: str, leitor: Callable[[], Any], padrao: Any, avisos: list[str]) -> Any:
+    """Como ``ler_fonte``, e também trata o dict com ``data_source`` de erro como falha.
+
+    Lê uma fonte. Se falhar, devolve o padrão e NOMEIA a falha em `avisos`.
+
+    Os leitores de `core/` costumam capturar a própria exceção e devolver um dict
+    com `data_source` "error"/"real_error" (e zeros de enfeite). Isso também é
+    falha: vai para `avisos` e a fonte vira o padrão vazio, nunca zero como se
+    fosse resultado. Os `avisos_dados` do leitor sobem sempre, com falha ou não.
+    """
+    try:
+        lido = leitor()
+    except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
+        _log.warning("Fonte %s indisponível", nome, exc_info=True)
+        avisos.append(f"Fonte indisponível: {nome} ({type(exc).__name__}).")
+        return padrao
+    if not isinstance(lido, dict):
+        return lido
+    falhou = lido.get("data_source") in STATUS_COM_ERRO
+    if falhou:
+        motivo = lido.get("error_message") or lido.get("error") or "o leitor devolveu erro"
+        avisos.append(f"Fonte indisponível: {nome} ({motivo}).")
+    # Leitura que deu certo, mas com ressalva (cotação velha, câmbio ausente...),
+    # também declara: o painel não pode chamar de "Dados reais" sem dizer a ressalva.
+    for extra in lido.get("avisos_dados") or []:
+        if str(extra) not in avisos:
+            avisos.append(str(extra))
+    return padrao if falhou else lido
 
 
 def registrar_erros(app: FastAPI) -> None:
