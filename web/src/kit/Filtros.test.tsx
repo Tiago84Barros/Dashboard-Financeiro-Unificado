@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { FiltroBusca, FiltroMarca, FiltroSelecao, useFiltroUrl } from "./Filtros"
+import { FiltroBusca, FiltroMarca, FiltroNumero, FiltroSelecao, useFiltroUrl } from "./Filtros"
 
 beforeEach(() => { window.location.hash = "#/tela" })
 afterEach(() => vi.useRealTimers())
@@ -120,5 +120,47 @@ describe("FiltroMarca", () => {
     render(<FiltroMarca nome="f" rotulo="Incluir fatura" />)
     act(() => { window.location.hash = "#/tela?f=1" })
     await waitFor(() => expect((screen.getByLabelText("Incluir fatura") as HTMLInputElement).checked).toBe(true))
+  })
+})
+
+describe("FiltroNumero", () => {
+  it("só grava na URL depois da pausa e guarda o número", () => {
+    vi.useFakeTimers()
+    render(<FiltroNumero nome="min" rotulo="Valor mínimo" atrasoMs={250} passo={50} />)
+    const campo = screen.getByLabelText("Valor mínimo") as HTMLInputElement
+    expect(campo.type).toBe("number")
+    expect(campo.min).toBe("0")
+    expect(campo.step).toBe("50")
+    fireEvent.change(campo, { target: { value: "120.5" } })
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(window.location.hash).toBe("#/tela")
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(window.location.hash).toBe("#/tela?min=120.5")
+  })
+
+  it("vazio, zero, negativo e texto limpam a chave (o padrão é sem mínimo)", () => {
+    vi.useFakeTimers()
+    window.location.hash = "#/tela?min=80&outro=x"
+    render(<FiltroNumero nome="min" rotulo="Valor mínimo" atrasoMs={10} />)
+    const campo = screen.getByLabelText("Valor mínimo") as HTMLInputElement
+    expect(campo.value).toBe("80")
+    for (const v of ["", "0", "-5"]) {
+      act(() => { window.location.hash = "#/tela?min=80&outro=x" })
+      fireEvent.change(campo, { target: { value: v } })
+      act(() => { vi.advanceTimersByTime(20) })
+      expect(window.location.hash).toBe("#/tela?outro=x")
+    }
+  })
+
+  it("valor inválido na URL cai em campo vazio", () => {
+    window.location.hash = "#/tela?min=abc"
+    render(<FiltroNumero nome="min" rotulo="Valor mínimo" />)
+    expect((screen.getByLabelText("Valor mínimo") as HTMLInputElement).value).toBe("")
+  })
+
+  it("acompanha a URL quando ela muda por fora (voltar/avançar)", async () => {
+    render(<FiltroNumero nome="min" rotulo="Valor mínimo" atrasoMs={10} />)
+    act(() => { window.location.hash = "#/tela?min=30" })
+    await waitFor(() => expect((screen.getByLabelText("Valor mínimo") as HTMLInputElement).value).toBe("30"))
   })
 })

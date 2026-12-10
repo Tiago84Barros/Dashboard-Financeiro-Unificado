@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { Analises, Base, Conciliacao, Dashboard, Extratos, Tabelas } from "./tipos"
+import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, Tabelas } from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
 
@@ -55,3 +55,23 @@ export interface ParamsExtratos {
 
 export const buscarExtratos = (p: ParamsExtratos) =>
   buscarJson<Extratos>(`${RAIZ}/extratos${montarQuery({ ...p })}`)
+
+/**
+ * Filtros da aba Cartão. `ref_ano`/`ref_mes` são o mês do topo da tela (só dão o padrão dos filtros).
+ * `ano`/`mes` ausentes = o padrão da API; `"todos"` = sem filtro. Ausente, vazio ou `false` não vão na query; o front só manda `valor_minimo` acima de zero (ver `cartaoParams`).
+ */
+export interface ParamsCartao {
+  ref_ano: number
+  ref_mes: number
+  ano?: number | "todos"
+  mes?: number | "todos"
+  final?: string
+  categoria?: string
+  tipo?: string
+  texto?: string
+  parceladas?: boolean
+  valor_minimo?: number
+}
+
+export const buscarCartao = (p: ParamsCartao) =>
+  buscarJson<Cartao>(`${RAIZ}/cartao${montarQuery({ ...p })}`)

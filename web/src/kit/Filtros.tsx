@@ -74,3 +74,42 @@ export function FiltroBusca({ nome, rotulo, atrasoMs = 250 }: { nome: string; ro
     </label>
   )
 }
+
+/** Número positivo da URL ("120.5"); vazio, zero, negativo ou texto não valem. */
+function numeroPositivo(bruto: string): number | null {
+  const n = bruto.trim() === "" ? NaN : Number(bruto)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/**
+ * Campo numérico (≥ 0) guardado na URL depois de uma pausa na digitação. O padrão é "sem valor":
+ * vazio, zero, negativo ou texto limpam a chave.
+ */
+export function FiltroNumero({ nome, rotulo, passo = 1, atrasoMs = 400 }: { nome: string; rotulo: string; passo?: number; atrasoMs?: number }) {
+  const [daUrl, gravar] = useFiltroUrl(nome, "")
+  const valorUrl = numeroPositivo(daUrl) === null ? "" : daUrl
+  const [texto, setTexto] = useState(valorUrl)
+  const relogio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const pendente = useRef(false)
+  useEffect(() => () => clearTimeout(relogio.current), [])
+  useEffect(() => {
+    if (!pendente.current) setTexto(valorUrl)
+  }, [valorUrl])
+  return (
+    <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--texto-suave)" }}>
+      {rotulo}
+      <input type="number" min={0} step={passo} value={texto} className="rounded-md border px-2 py-1.5 text-sm" style={estiloCampo}
+             onChange={(e) => {
+               const novo = e.target.value
+               setTexto(novo)
+               pendente.current = true
+               clearTimeout(relogio.current)
+               relogio.current = setTimeout(() => {
+                 pendente.current = false
+                 const n = numeroPositivo(novo)
+                 gravar(n === null ? "" : String(n))
+               }, atrasoMs)
+             }} />
+    </label>
+  )
+}

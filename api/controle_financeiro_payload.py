@@ -1,4 +1,4 @@
-"""Controle Financeiro para o app web: o que a aba Dashboard mostra, em JSON.
+"""Controle Financeiro para o app web: o que as abas Dashboard, Análises, Tabelas e Cartão mostram, em JSON.
 
 Os montadores não desenham nada e não gravam nada. As regras moram em
 ``core.controle_financeiro_painel`` e ``core.controle_indicadores`` (a view do
@@ -19,7 +19,29 @@ import logging
 from datetime import date
 from typing import Any
 
+import pandas as pd
+
 from api.comum import TelaIndisponivel, ler_fonte
+from core.card_categorization import REVIEW_SENTINEL
+from core.cartao_credito import (
+    ROTULO_RECORRENCIA,
+    TIPOS_LANCAMENTO,
+    apply_card_filters,
+    card_rows_dataframe,
+    evolucao_mensal_compras,
+    insights_cartao,
+    opcoes_filtros_cartao,
+    ordenar_lancamentos_cartao,
+    padrao_filtros_cartao,
+    prepare_category_analysis,
+    prepare_future_invoice_projection,
+    prepare_installment_analysis,
+    prepare_merchant_analysis,
+    prepare_non_consumption,
+    summary_credit_card,
+    tabela_detalhada_cartao,
+    totais_fora_do_consumo,
+)
 from core.config import settings
 from core.controle import (
     _MESES_PT,
@@ -27,9 +49,11 @@ from core.controle import (
     get_gastos_cartao_mensal_estrito,
     get_gastos_categoria_anual_estrito,
     get_historico_anual,
+    get_transacoes_cartao_credito_estrito,
     get_transacoes_filtradas_estrito,
 )
 from core.controle_financeiro_painel import (
+    ANO_TODOS,
     DESCRICAO_SALDO_ANALISES,
     LIMITE_TABELA,
     LIMITE_ULTIMOS,
@@ -63,21 +87,20 @@ from core.controle_financeiro_painel import (
     ultimos_seis,
 )
 from core.controle_indicadores import indicadores_caixa
-from core.dashboard_geral_calc import tom_saldo
+from core.dashboard_geral_calc import MESES_PT, tom_saldo
 from core.investimentos import get_cashflow_mensal_estrito
 from core.orcamento import TOLERANCIA_DIAS, duplicatas_provaveis
 
 _log = logging.getLogger("api")
 
 N_OPCOES_MES = 12
-#: As sete seções da tela do Streamlit, na ordem. Dashboard, Análises e Tabelas já existem no app web.
+#: As seções do app web, na ordem do Streamlit. "A pagar e receber" e o "IPCA Pessoal" (a v1) ficam de fora por decisão do usuário
+#: (09/12/2026): não serão migrados; do IPCA fica só a v2. Dashboard, Análises, Tabelas e Cartão já existem no app web.
 SECOES = [
     ("dashboard", "📊 Dashboard", True),
     ("analises", "📈 Análises", True),
     ("tabelas", "🧾 Tabelas", True),
-    ("a_pagar_e_receber", "📅 A pagar e receber", False),
-    ("cartao_credito", "💳 Cartão de Crédito", False),
-    ("ipca_pessoal", "🧮 IPCA Pessoal", False),
+    ("cartao_credito", "💳 Cartão de Crédito", True),
     ("ipca_pessoal_v2", "🧺 IPCA Pessoal v2", False),
 ]
 
@@ -95,6 +118,9 @@ AVISO_EXTRATOS_INDISPONIVEL = "Os extratos bancários não estão disponíveis n
 #: Quantos movimentos de extrato a tela lê (o Streamlit também passa ``limit=400``).
 LIMITE_EXTRATOS = 400
 STATUS_EXTRATO = ("Todos", "pendente", "sugerida", "confirmada")
+CARTAO_INDISPONIVEL = "Não foi possível carregar os lançamentos do cartão de crédito."
+#: Quantos lançamentos a tabela detalhada do cartão devolve (``total`` traz a contagem inteira).
+LIMITE_LANCAMENTOS_CARTAO = 500
 
 
 def _rotulo_mes(ano: int, mes: int) -> str:
@@ -521,3 +547,266 @@ def montar_extratos(
         "total": len(filtradas),
         "limite": LIMITE_EXTRATOS,
     }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# /cartao
+# ─────────────────────────────────────────────────────────────────────────────
+
+_TOM_INSIGHT = {"warning": "alerta", "success": "positivo", "info": "info"}
+
+
+def _num(valor: Any) -> float | None:
+    """``float`` que devolve ``None`` para ausência e NaN (N/D, nunca zero nem ``NaN`` no JSON)."""
+    if valor is None or pd.isna(valor):
+        return None
+    return float(valor)
+
+
+def _dia_iso(valor: Any) -> str | None:
+    """Data ISO sem a hora (``Timestamp``/``date``); ``NaT`` e ``None`` viram ``None``."""
+    if valor is None or pd.isna(valor):
+        return None
+    return valor.date().isoformat() if isinstance(valor, pd.Timestamp) else _iso(valor)
+
+
+def _id_json(valor: Any) -> Any:
+    """Identificador que o JSON aceita: número do pandas e ``Decimal``/``UUID`` não passam crus."""
+    if valor is None or isinstance(valor, (str, int)):
+        return valor
+    if hasattr(valor, "item"):
+        return valor.item()
+    return str(valor)
+
+
+def _rotulo_recorrencia(status: Any) -> str:
+    return ROTULO_RECORRENCIA.get(status, "—")
+
+
+def _opcoes_cartao(df_all: pd.DataFrame) -> dict:
+    opcoes = opcoes_filtros_cartao(df_all)
+    return {**opcoes, "meses": [{"valor": m, "rotulo": f"{m:02d} - {_MESES_PT[m]}"}
+                                for m in range(1, 13)]}
+
+
+def _padroes_cartao(df_all: pd.DataFrame, ref_ano: int, ref_mes: int) -> tuple[int | None, int | None]:
+    """Ano e mês com que os filtros abrem (``None`` = "Todos"): o padrão de ``padrao_filtros_cartao``."""
+    ano_padrao, mes_padrao = padrao_filtros_cartao(df_all, ref_ano, ref_mes)
+    return (None if isinstance(ano_padrao, str) else ano_padrao), mes_padrao
+
+
+def _filtros_cartao(
+    df_all: pd.DataFrame, opcoes: dict, ref_ano: int, ref_mes: int, ano: int | str | None,
+    mes: int | str | None, final: str, categoria: str, tipo: str, texto: str,
+    parceladas: bool, valor_minimo: float,
+) -> dict:
+    """Filtros de fato aplicados. Valor fora das opções cai no padrão, como o ``selectbox``."""
+    ano_padrao, mes_padrao = _padroes_cartao(df_all, ref_ano, ref_mes)
+    if isinstance(ano, str) and ano.strip().lower() == ANO_TODOS:
+        ano_ok = None
+    else:
+        ano_ok = ano if isinstance(ano, int) and ano in opcoes["anos"] else ano_padrao
+    if isinstance(mes, str) and mes.strip().lower() == ANO_TODOS:
+        mes_ok = None
+    else:
+        mes_ok = mes if isinstance(mes, int) and 1 <= mes <= 12 else mes_padrao
+    return {
+        "ano": ano_ok,
+        "mes": mes_ok,
+        "final": final if final in opcoes["finais"] else "Todos",
+        "categoria": categoria if categoria in opcoes["categorias"] else "Todas",
+        "tipo": tipo if tipo in TIPOS_LANCAMENTO else "Todos",
+        "texto": texto,
+        "parceladas": bool(parceladas),
+        "valor_minimo": max(float(valor_minimo or 0.0), 0.0),
+    }
+
+
+def _kpis_cartao(df: pd.DataFrame) -> dict:
+    """Os 8 cartões do resumo, com o texto e o tom que ``_render_summary_cards`` usa."""
+    s = summary_credit_card(df)
+    return {
+        "total_compras": {"valor": _num(s["total_compras"]),
+                          "descricao": f"{s['compras_qtd']} compra(s) no filtro.", "tom": "negativo"},
+        "total_liquido": {"valor": _num(s["total_liquido"]),
+                          "descricao": "Compras + tarifas - estornos - pagamentos.",
+                          "tom": "negativo" if s["total_liquido"] >= 0 else "positivo"},
+        "ticket_medio": {"valor": _num(s["ticket_medio"]),
+                         "descricao": "Exclui pagamentos, estornos e tarifas.", "tom": "info"},
+        "maior_compra": {"valor": _num(s["maior_valor"]), "descricao": s["maior_desc"][:42],
+                         "tom": "alerta", "estabelecimento": s["maior_desc"]},
+        "parceladas": {"valor": _num(s["parceladas_total"]),
+                       "descricao": f"{s['parceladas_qtd']} lançamento(s) parcelado(s).",
+                       "tom": "info"},
+        "tarifas": {"valor": _num(s["tarifas"]),
+                    "descricao": "Anuidade, IOF, juros, multa e tarifas.", "tom": "alerta"},
+        "estornos": {"valor": _num(s["estornos"]),
+                     "descricao": "Créditos abatidos na fatura.", "tom": "positivo"},
+        "categoria_dominante": {"valor": s["categoria_dominante"][:24],
+                                "descricao": f"{s['categoria_pct']:.1f}% das compras reais.",
+                                "tom": "info"},
+    }
+
+
+def _projecao_cartao(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
+    """Projeção das parcelas restantes e a mesma lista em JSON, com o mês em ISO.
+
+    ``prepare_future_invoice_projection`` já devolve as linhas por mês de vencimento
+    crescente, só que com o rótulo ("Jun/2026"); o ``ano_mes`` ISO sai do rótulo sem
+    refazer a conta.
+    """
+    proj = prepare_future_invoice_projection(df)
+    mes_por_rotulo = {v: k for k, v in MESES_PT.items()}
+    linhas = []
+    for _, r in proj.iterrows():
+        nome, ano = str(r["Mês"]).split("/")
+        linhas.append({"mes": r["Mês"], "ano_mes": f"{int(ano):04d}-{mes_por_rotulo[nome]:02d}",
+                       "valor": _num(r["Valor projetado"]), "parcelas": int(r["Parcelas futuras"])})
+    return proj, linhas
+
+
+def _parcelas_cartao(df: pd.DataFrame, avisos: list[str]) -> tuple[dict, pd.DataFrame | None]:
+    parcelas = prepare_installment_analysis(df)
+    resultado = ler_fonte("projeção de faturas futuras", lambda: _projecao_cartao(df), None, avisos)
+    proj, linhas = resultado if resultado is not None else (None, [])
+    return {
+        "linhas": [{"estabelecimento": r["Estabelecimento"], "categoria": r["Categoria"],
+                    "final": r["Final"], "parcela_atual": int(r["Parcela atual"]),
+                    "total_parcelas": int(r["Total parcelas"]), "valor_mes": _num(r["Valor no mês"]),
+                    "restantes": int(r["Restantes"]), "pendente": _num(r["Pendente estimado"])}
+                   for _, r in parcelas.head(12).iterrows()],
+        "grafico": [{"estabelecimento": r["Estabelecimento"], "pendente": _num(r["Pendente estimado"])}
+                    for _, r in parcelas.head(10).iterrows()],
+        "projecao": linhas,
+    }, proj
+
+
+def _fora_do_consumo(df: pd.DataFrame) -> dict:
+    por_tipo = totais_fora_do_consumo(df)
+    nao_consumo = prepare_non_consumption(df).head(20)
+    return {
+        "por_tipo": [{"tipo": str(r["tipo_lancamento"]).title(), "total": _num(r["total"])}
+                     for _, r in por_tipo.iterrows()],
+        # ``Data`` sai do quadro como texto dd/mm/aaaa: a data ISO vem da mesma linha de ``df``.
+        "linhas": [{"data": _dia_iso(df.loc[i, "data_compra"]), "tipo": r["Tipo"],
+                    "descricao": r["Descrição"], "categoria": r["Categoria"],
+                    "valor": _num(r["Valor (R$)"])} for i, r in nao_consumo.iterrows()],
+    }
+
+
+def _evolucao_cartao(df: pd.DataFrame) -> list[dict]:
+    """Compras por mês de vencimento (a série do gráfico da view); vazia com menos de 2 meses."""
+    mensal = evolucao_mensal_compras(df)
+    if mensal["ano_mes"].nunique() < 2:
+        return []
+    return [{"ano_mes": r["ano_mes"], "rotulo": r["mes_label"], "total": _num(r["total"])}
+            for _, r in mensal.iterrows()]
+
+
+def _lancamentos_cartao(df: pd.DataFrame) -> dict:
+    """Tabela detalhada: o quadro da view (modo leitura), mais ``id`` e as datas em ISO."""
+    detalhe = ordenar_lancamentos_cartao(df)
+    tabela = tabela_detalhada_cartao(detalhe)
+    return {
+        "linhas": [{
+            "id": _id_json(bruto["id"]), "vencimento": _dia_iso(bruto["data_vencimento"]),
+            "compra": _dia_iso(bruto["data_compra"]), "final": linha["Final"],
+            "tipo": linha["Tipo"], "descricao": linha["Descrição"],
+            "categoria": linha["Categoria"], "parcela": linha["Parcela"],
+            "recorrencia": linha["Recorrência"], "valor_fatura": _num(linha["Valor fatura"]),
+            "origem": linha["Origem"],
+        } for (_, bruto), (_, linha) in zip(
+            detalhe.head(LIMITE_LANCAMENTOS_CARTAO).iterrows(),
+            tabela.head(LIMITE_LANCAMENTOS_CARTAO).iterrows(), strict=True)],
+        "total": len(detalhe),
+        "limite": LIMITE_LANCAMENTOS_CARTAO,
+    }
+
+
+def _insights_json(df: pd.DataFrame, proj: pd.DataFrame | None, avisos: list[str]) -> list[dict]:
+    pares = ler_fonte("insights do cartão", lambda: insights_cartao(df, proj), [], avisos)
+    return [{"tom": _TOM_INSIGHT.get(nivel, "info"), "texto": texto} for nivel, texto in pares]
+
+
+def _cartao_sem_secoes() -> dict:
+    return {
+        "kpis": None, "categorias": [], "estabelecimentos": [],
+        "parcelas": {"linhas": [], "grafico": [], "projecao": []},
+        "fora_do_consumo": {"por_tipo": [], "linhas": []}, "evolucao": [],
+        "lancamentos": {"linhas": [], "total": 0, "limite": LIMITE_LANCAMENTOS_CARTAO},
+        "insights": [],
+    }
+
+
+def montar_cartao(
+    ref_ano: int, ref_mes: int, ano: int | str | None = None, mes: int | str | None = None,
+    final: str = "Todos", categoria: str = "Todas", tipo: str = "Todos", texto: str = "",
+    parceladas: bool = False, valor_minimo: float = 0.0,
+) -> dict:
+    """Aba Cartão de Crédito, como ``views.controle_financeiro._tab_cartao`` (só leitura).
+
+    ``ref_ano``/``ref_mes`` são o mês escolhido no topo da tela: só dão o ano e o mês
+    padrão dos filtros. ``ano``/``mes``: inteiro, ``"todos"`` (sem filtro) ou ``None``
+    (o padrão). ``final``/``categoria``/``tipo`` fora das opções caem em "Todos"/"Todas";
+    ``filtros`` devolve o que foi aplicado.
+
+    Fatura sem lançamento é ``vazio`` (a tela pede a importação); filtro sem resultado é
+    ``sem_resultado``. Falha na leitura dos lançamentos levanta ``TelaIndisponivel``:
+    nunca vira "vazio".
+    """
+    try:
+        txs = get_transacoes_cartao_credito_estrito()
+    except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
+        _log.warning("Controle Financeiro: lançamentos do cartão indisponíveis", exc_info=True)
+        raise TelaIndisponivel(CARTAO_INDISPONIVEL) from exc
+
+    df_all = card_rows_dataframe(txs)
+    opcoes = _opcoes_cartao(df_all)
+    f = _filtros_cartao(df_all, opcoes, ref_ano, ref_mes, ano, mes, final, categoria, tipo,
+                        texto, parceladas, valor_minimo)
+    resposta = {
+        "meta": _meta_fonte("mock" if settings.MOCK_MODE else "real"),
+        "vazio": df_all.empty,
+        "a_revisar": 0 if df_all.empty else int((df_all["categoria"] == REVIEW_SENTINEL).sum()),
+        "filtros": f,
+        "padroes": dict(zip(("ano", "mes"), _padroes_cartao(df_all, ref_ano, ref_mes))),
+        "opcoes": opcoes,
+        "sem_resultado": False,
+        **_cartao_sem_secoes(),
+        "avisos": [],
+    }
+    if df_all.empty:
+        return resposta
+
+    df = apply_card_filters(df_all, {
+        "year": "Todos" if f["ano"] is None else f["ano"], "month": f["mes"], "card": f["final"],
+        "category": f["categoria"], "movement": f["tipo"], "search": f["texto"],
+        "only_installments": f["parceladas"], "min_value": f["valor_minimo"]})
+    if df.empty:
+        resposta["sem_resultado"] = True
+        return resposta
+
+    avisos: list[str] = []
+    parcelas, proj = _parcelas_cartao(df, avisos)
+    categorias = prepare_category_analysis(df)
+    estabelecimentos = prepare_merchant_analysis(df).head(10)
+    resposta.update({
+        "kpis": _kpis_cartao(df),
+        "categorias": [{"categoria": r["Categoria"], "total": _num(r["Total (R$)"]),
+                        "transacoes": int(r["Transações"]), "ticket_medio": _num(r["Ticket médio"]),
+                        "pct": _num(r["% compras"])} for _, r in categorias.iterrows()],
+        "estabelecimentos": [{
+            "estabelecimento": r["Estabelecimento"], "categoria": r["Categoria principal"],
+            "total": _num(r["Total (R$)"]), "transacoes": int(r["Transações"]),
+            "maior": _num(r["Maior compra"]), "pct": _num(r["% compras"]),
+            "recorrencia": _rotulo_recorrencia(r["Recorrência"]),
+            "meses_recorrentes": int(r["Meses recorrentes"]),
+        } for _, r in estabelecimentos.iterrows()],
+        "parcelas": parcelas,
+        "fora_do_consumo": _fora_do_consumo(df),
+        "evolucao": _evolucao_cartao(df),
+        "lancamentos": _lancamentos_cartao(df),
+        "insights": _insights_json(df, proj, avisos),
+        "avisos": avisos,
+    })
+    return resposta

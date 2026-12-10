@@ -397,7 +397,7 @@ def test_base_marca_tabelas_como_disponivel(monkeypatch):
     monkeypatch.setattr(cf, "get_cashflow_mensal_estrito", lambda: [])
     secoes = {s["id"]: s["disponivel"] for s in cf.montar_base(HOJE)["secoes"]}
     assert secoes["tabelas"] is True
-    assert [k for k, v in secoes.items() if v] == ["dashboard", "analises", "tabelas"]
+    assert [k for k, v in secoes.items() if v] == ["dashboard", "analises", "tabelas", "cartao_credito"]
 
 
 # ── Leitura sem DDL e selo de procedência (achados do Codex no PR da aba Tabelas) ──

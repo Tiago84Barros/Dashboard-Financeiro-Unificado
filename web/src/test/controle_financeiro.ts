@@ -1,4 +1,4 @@
-import type { Analises, Base, Conciliacao, Dashboard, Extratos, Tabelas } from "@/telas/controle_financeiro/tipos"
+import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, Tabelas } from "@/telas/controle_financeiro/tipos"
 
 export { mockarApi } from "./cnpj"
 
@@ -12,9 +12,7 @@ export const baseFixture: Base = {
     { id: "dashboard", rotulo: "📊 Dashboard", disponivel: true },
     { id: "analises", rotulo: "📈 Análises", disponivel: true },
     { id: "tabelas", rotulo: "🧾 Tabelas", disponivel: true },
-    { id: "a_pagar_e_receber", rotulo: "📅 A pagar e receber", disponivel: false },
-    { id: "cartao_credito", rotulo: "💳 Cartão de Crédito", disponivel: false },
-    { id: "ipca_pessoal", rotulo: "📉 IPCA Pessoal", disponivel: false },
+    { id: "cartao_credito", rotulo: "💳 Cartão de Crédito", disponivel: true },
     { id: "ipca_pessoal_v2", rotulo: "📉 IPCA Pessoal v2", disponivel: false },
   ],
   avisos: [],
@@ -145,6 +143,83 @@ export const extratosSintetica: Extratos = {
   ],
   total: 3,
   limite: 400,
+}
+
+const CATEGORIAS_CARTAO = ["Mercado", "Restaurante", "Transporte", "Saúde", "Lazer", "Casa", "Educação", "Viagem", "Outros itens"]
+
+export const cartaoSintetica: Cartao = {
+  meta: { fonte_rotulo: "Modo mock", fonte_tom: "alerta" },
+  vazio: false,
+  a_revisar: 0,
+  filtros: { ano: 2026, mes: 12, final: "Todos", categoria: "Todas", tipo: "Todos", texto: "", parceladas: false, valor_minimo: 0 },
+  padroes: { ano: 2026, mes: 12 },
+  opcoes: {
+    anos: [2026, 2025],
+    finais: ["1111", "2222"],
+    categorias: CATEGORIAS_CARTAO,
+    tipos: ["Todos", "compra", "tarifa", "estorno", "pagamento", "ajuste"],
+    meses: Array.from({ length: 12 }, (_, i) => ({ valor: i + 1, rotulo: `${String(i + 1).padStart(2, "0")} - Mês ${i + 1}` })),
+  },
+  sem_resultado: false,
+  kpis: {
+    total_compras: { valor: 3200.5, descricao: "12 compra(s) no filtro.", tom: "negativo" },
+    total_liquido: { valor: 2900, descricao: "Compras + tarifas - estornos - pagamentos.", tom: "negativo" },
+    ticket_medio: { valor: 266.71, descricao: "Exclui pagamentos, estornos e tarifas.", tom: "info" },
+    maior_compra: { valor: 900, descricao: "LOJA EXEMPLO ELETRO", tom: "alerta", estabelecimento: "LOJA EXEMPLO ELETRO" },
+    parceladas: { valor: 1200.25, descricao: "3 lançamento(s) parcelado(s).", tom: "info" },
+    tarifas: { valor: 45.9, descricao: "Anuidade, IOF, juros, multa e tarifas.", tom: "alerta" },
+    estornos: { valor: 80, descricao: "Créditos abatidos na fatura.", tom: "positivo" },
+    categoria_dominante: { valor: "Mercado", descricao: "31.2% das compras reais.", tom: "info" },
+  },
+  categorias: CATEGORIAS_CARTAO.map((categoria, i) => ({
+    categoria, total: 1000 - i * 100, transacoes: 9 - i, ticket_medio: 100 + i, pct: 30 - i * 3,
+  })),
+  estabelecimentos: [
+    { estabelecimento: "LOJA EXEMPLO ELETRO", categoria: "Casa", total: 900, transacoes: 1, maior: 900, pct: 28.1, recorrencia: "—", meses_recorrentes: 0 },
+    { estabelecimento: "MERCADO EXEMPLO", categoria: "Mercado", total: 640.5, transacoes: 4, maior: 200, pct: 20, recorrencia: "Recorrente", meses_recorrentes: 3 },
+    { estabelecimento: "APP EXEMPLO TRANSPORTE", categoria: "Transporte", total: 300, transacoes: 6, maior: 80, pct: 9.4, recorrencia: "Possível", meses_recorrentes: 2 },
+  ],
+  parcelas: {
+    linhas: [
+      { estabelecimento: "LOJA EXEMPLO ELETRO", categoria: "Casa", final: "1111", parcela_atual: 3, total_parcelas: 10, valor_mes: 90, restantes: 7, pendente: 630 },
+      { estabelecimento: "CURSO EXEMPLO", categoria: "Educação", final: "2222", parcela_atual: 1, total_parcelas: 4, valor_mes: 150.5, restantes: 3, pendente: 451.5 },
+    ],
+    grafico: [
+      { estabelecimento: "LOJA EXEMPLO ELETRO", pendente: 630 },
+      { estabelecimento: "CURSO EXEMPLO", pendente: 451.5 },
+    ],
+    projecao: [
+      { mes: "Jan/2027", ano_mes: "2027-01", valor: 240.5, parcelas: 2 },
+      { mes: "Fev/2027", ano_mes: "2027-02", valor: 240.5, parcelas: 2 },
+    ],
+  },
+  fora_do_consumo: {
+    por_tipo: [{ tipo: "Estorno", total: 80 }, { tipo: "Tarifa", total: 45.9 }],
+    linhas: [
+      { data: "2026-12-03", tipo: "Tarifa", descricao: "ANUIDADE EXEMPLO", categoria: "Tarifas", valor: 45.9 },
+      { data: "2026-12-05", tipo: "Estorno", descricao: "ESTORNO EXEMPLO", categoria: "Casa", valor: 80 },
+      { data: null, tipo: "Ajuste", descricao: "AJUSTE EXEMPLO", categoria: "Outros", valor: null },
+    ],
+  },
+  evolucao: [
+    { ano_mes: "2026-11", rotulo: "Nov/2026", total: 2800 },
+    { ano_mes: "2026-12", rotulo: "Dez/2026", total: 3200.5 },
+  ],
+  lancamentos: {
+    linhas: [
+      { id: 11, vencimento: "2026-12-10", compra: "2026-11-28", final: "1111", tipo: "Compra", descricao: "MERCADO EXEMPLO", categoria: "Mercado", parcela: "", recorrencia: "Recorrente", valor_fatura: 200, origem: "fatura" },
+      { id: 12, vencimento: "2026-12-10", compra: "2026-12-02", final: "2222", tipo: "Estorno", descricao: "ESTORNO EXEMPLO", categoria: "Casa", parcela: "", recorrencia: "—", valor_fatura: -80, origem: "fatura" },
+      { id: 13, vencimento: null, compra: null, final: "1111", tipo: "Compra", descricao: "LOJA EXEMPLO ELETRO", categoria: "Casa", parcela: "3/10", recorrencia: "—", valor_fatura: null, origem: "manual" },
+    ],
+    total: 3,
+    limite: 500,
+  },
+  insights: [
+    { tom: "alerta", texto: "Insight de alerta exemplo." },
+    { tom: "positivo", texto: "Insight positivo exemplo." },
+    { tom: "info", texto: "Insight informativo exemplo." },
+  ],
+  avisos: [],
 }
 
 /** Sem conciliação por padrão no teste de Tela: os três corpos da aba Tabelas. */

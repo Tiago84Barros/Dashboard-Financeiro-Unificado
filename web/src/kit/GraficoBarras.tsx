@@ -15,18 +15,29 @@ interface Props {
   formatarEixo?: (v: number) => string
   empilhado?: boolean
   altura?: number
+  /** Barras deitadas: nomes longos (estabelecimentos) ficam legíveis no eixo vertical. */
+  horizontal?: boolean
 }
 
-export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300 }: Props) {
+export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
     <div role="img" aria-label={rotulo} style={{ height: altura }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={dados}>
+        <BarChart data={dados} layout={horizontal ? "vertical" : "horizontal"}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--borda)" />
-          <XAxis dataKey={categoria} stroke="var(--texto-suave)" />
-          <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
+          {horizontal ? (
+            <>
+              <XAxis type="number" stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
+              <YAxis type="category" dataKey={categoria} width={150} interval={0} stroke="var(--texto-suave)" />
+            </>
+          ) : (
+            <>
+              <XAxis dataKey={categoria} stroke="var(--texto-suave)" />
+              <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
+            </>
+          )}
           <Tooltip content={<TooltipMoeda formatar={formatar} />} />
           <Legend />
           {series.map((s, i) => (

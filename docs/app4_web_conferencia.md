@@ -196,6 +196,41 @@ cada versão; sem valores reais neste arquivo.
 | Estados | Sem extratos: "Nenhuma movimentação bancária importada para os filtros atuais." | | | |
 | Estados | Módulo de extratos fora do ar: aviso, sem tabela | | | |
 
+## Tabela de conferência: Controle Financeiro, aba Cartão de Crédito (etapa 3d, só leitura)
+
+Mesmo preparo, na tela 💰 Controle Financeiro, seção 💳 Cartão de Crédito, com
+o mesmo mês no topo e os mesmos filtros nas duas versões. Categorizar
+lançamentos, editar e o chat do cartão continuam só no Streamlit. A web mostra
+os insights logo abaixo do resumo, mas o conteúdo deles é o mesmo. Preencha com
+os números de cada versão; sem valores reais neste arquivo.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Filtros | Ano e mês padrão (com o mês do topo) e opções de ano, final e categoria | | | |
+| Resumo | Total de compras reais e quantidade de compras | | | |
+| Resumo | Total líquido da fatura | | | |
+| Resumo | Ticket médio | | | |
+| Resumo | Maior compra: valor e estabelecimento | | | |
+| Resumo | Compras parceladas: valor e quantidade | | | |
+| Resumo | Tarifas e encargos | | | |
+| Resumo | Estornos | | | |
+| Resumo | Categoria dominante e percentual | | | |
+| Gráficos | Categoria de maior total e o valor dela | | | |
+| Gráficos | Rosca: mais de 7 categorias viram 6 + "Outros" | | | |
+| Gráficos | Estabelecimento de maior total (top 10) | | | |
+| Parcelas | Linhas da tabela e total pendente estimado | | | |
+| Parcelas | Projeção: valor da primeira fatura futura | | | |
+| Tarifas e estornos | Total por tipo e primeira linha da tabela | | | |
+| Evolução | Total do último mês da linha | | | |
+| Tabela | Colunas, primeira linha e valor da fatura com sinal | | | |
+| Tabela | Legenda: "Exibindo 500 de N lançamentos." quando passa do limite | | | |
+| Insights | Textos e tons (alerta, positivo, info) | | | |
+| Filtros | Final, categoria, tipo, busca, "Apenas parceladas" e valor mínimo: totais iguais | | | |
+| Estados | Sem fatura: pede a importação, sem filtros | | | |
+| Estados | Filtro sem resultado: "Nenhum lançamento encontrado para os filtros selecionados." | | | |
+| Estados | Menos de 2 meses: "Ainda não há meses suficientes para comparar a evolução." | | | |
+| Estados | Lançamentos do cartão fora do ar: erro, nunca "sem fatura" | | | |
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o

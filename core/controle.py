@@ -1818,58 +1818,68 @@ def get_historico_cc_mensal() -> list:
         return []
 
 
-@user_cache_data(ttl=60)
-def get_transacoes_cartao_credito() -> list:
-    """Retorna lancamentos de contas de cartao com metadados de fatura e parcela."""
+def get_transacoes_cartao_credito_estrito() -> list:
+    """Mesma leitura de ``get_transacoes_cartao_credito``, mas a falha sobe.
+
+    ``[]`` do leitor comum é ambíguo: cartão sem lançamento ou consulta que
+    falhou. Quem não pode tratar os dois como vazio (a API web) usa esta.
+    Modo mock devolve ``[]`` nos dois.
+    """
     if settings.MOCK_MODE:
         return []
 
+    from sqlalchemy import text
+
+    from core.database import get_engine
+
+    engine = get_engine()
+    if engine is None:
+        raise RuntimeError("Engine indisponivel.")
+    owner = settings.OWNER_USER_ID
+    if not owner:
+        raise RuntimeError("OWNER_USER_ID nao configurado.")
+
+    with engine.connect() as conn:
+        rows = conn.execute(text(_SQL_TRANSACOES_CARTAO), {"uid": owner}).fetchall()
+
+    txs = []
+    for r in rows:
+        val = float(r.amount) if r.amount is not None else 0.0
+        tipo_fluxo = canonical_transaction_type(r.type, r.category_name, val)
+        data = r.due_date
+        compra = getattr(r, "payment_date", None) or data
+        txs.append({
+            "id": r.id,
+            "descricao": r.description,
+            "valor": val,
+            "valor_fmt": format_transaction_amount(val, tipo_fluxo),
+            "data": data,
+            "data_fmt": data.strftime("%d/%m/%Y") if data else "-",
+            "tipo": r.type,
+            "tipo_fluxo": tipo_fluxo,
+            "tipo_label": transaction_type_label(tipo_fluxo),
+            "status": r.status,
+            "source": getattr(r, "source", None) or "manual",
+            "categoria": r.category_name,
+            "conta": r.account_name,
+            "account_type": getattr(r, "account_type", ""),
+            "payment_date": getattr(r, "payment_date", None),
+            "data_compra": compra,
+            "installment_current": int(getattr(r, "installment_current", 1) or 1),
+            "installment_total": int(getattr(r, "installment_total", 1) or 1),
+            "installment_group": getattr(r, "installment_group", None),
+            "eh_receita": tipo_fluxo == "income",
+            "eh_despesa": tipo_fluxo == "expense",
+            "eh_investimento": tipo_fluxo == "investment",
+        })
+    return txs
+
+
+@user_cache_data(ttl=60)
+def get_transacoes_cartao_credito() -> list:
+    """Retorna lancamentos de contas de cartao com metadados de fatura e parcela."""
     try:
-        from sqlalchemy import text
-
-        from core.database import get_engine
-
-        engine = get_engine()
-        if engine is None:
-            raise RuntimeError("Engine indisponivel.")
-        owner = settings.OWNER_USER_ID
-        if not owner:
-            raise RuntimeError("OWNER_USER_ID nao configurado.")
-
-        with engine.connect() as conn:
-            rows = conn.execute(text(_SQL_TRANSACOES_CARTAO), {"uid": owner}).fetchall()
-
-        txs = []
-        for r in rows:
-            val = float(r.amount) if r.amount is not None else 0.0
-            tipo_fluxo = canonical_transaction_type(r.type, r.category_name, val)
-            data = r.due_date
-            compra = getattr(r, "payment_date", None) or data
-            txs.append({
-                "id": r.id,
-                "descricao": r.description,
-                "valor": val,
-                "valor_fmt": format_transaction_amount(val, tipo_fluxo),
-                "data": data,
-                "data_fmt": data.strftime("%d/%m/%Y") if data else "-",
-                "tipo": r.type,
-                "tipo_fluxo": tipo_fluxo,
-                "tipo_label": transaction_type_label(tipo_fluxo),
-                "status": r.status,
-                "source": getattr(r, "source", None) or "manual",
-                "categoria": r.category_name,
-                "conta": r.account_name,
-                "account_type": getattr(r, "account_type", ""),
-                "payment_date": getattr(r, "payment_date", None),
-                "data_compra": compra,
-                "installment_current": int(getattr(r, "installment_current", 1) or 1),
-                "installment_total": int(getattr(r, "installment_total", 1) or 1),
-                "installment_group": getattr(r, "installment_group", None),
-                "eh_receita": tipo_fluxo == "income",
-                "eh_despesa": tipo_fluxo == "expense",
-                "eh_investimento": tipo_fluxo == "investment",
-            })
-        return txs
+        return get_transacoes_cartao_credito_estrito()
     except Exception as exc:
         logger.warning("[controle] get_transacoes_cartao_credito falhou (%s).", type(exc).__name__)
         return []
