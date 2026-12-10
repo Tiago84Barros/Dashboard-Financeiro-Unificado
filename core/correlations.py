@@ -24,7 +24,8 @@ Pendente (versão completa, ~30h adicionais):
   • DCC-GARCH propriamente dito (Engle 2002) — requer otimização ML
     iterativa, mais complexa
   • Copulas (M2c — Embrechts, McNeil & Straumann 2002) para tail dependence
-  • Integração com _build_corr_data() da view investimentos
+  • Integração com core/investimentos_correlacao.py::montar_dados()
+    (antes _build_corr_data() da view investimentos)
 
 Referências:
   RiskMetrics (1996) — EWMA com λ=0.94 (~75 dias half-life)

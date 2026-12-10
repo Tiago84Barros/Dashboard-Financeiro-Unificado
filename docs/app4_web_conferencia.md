@@ -394,7 +394,7 @@ números de cada versão; sem valores reais neste arquivo.
 | Cartões | Maior positiva (duas casas) e o par no detalhe | | | |
 | Cartões | Inversa mais forte (duas casas) e o par no detalhe | | | |
 | Detalhe do IC | Texto do "Detalhe técnico" sob os cartões | | | |
-| Mapa | Mesmos ativos, na mesma ordem, em linhas e colunas | | | |
+| Mapa | Mesmos ativos: colunas na mesma ordem; linhas na ordem inversa (ver abaixo) | | | |
 | Mapa | Valor de cada célula (duas casas) e diagonal em 1,00 | | | |
 | Mapa | Cor: mesma escala (inversa a positiva) nos dois temas | | | |
 | Abas | Relações entre os pares: Positivas, Inversas, Independentes | | | |
@@ -419,7 +419,14 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
 - Os três cartões se distribuem em quantas colunas a largura permitir.
 - As três tabelas de pares ficam em abas (a escolha vai para o endereço, no
   parâmetro `pares`).
-- Os detalhes técnicos (IC e metodologia) ficam em blocos recolhidos.
+- As linhas do mapa vão de cima para baixo na web (o primeiro ativo no topo);
+  o Plotly do Streamlit desenha de baixo para cima (o primeiro ativo no
+  rodapé). As colunas seguem a mesma ordem nas duas versões.
+- Os detalhes técnicos (IC e metodologia) ficam em blocos recolhidos. No
+  Streamlit eles não aparecem na seção: vão para a aba Restrições, como
+  lacunas `detalhe.*`. Confira o texto lá.
+- Par sem contagem de observações mostra "N/D" na web; no Streamlit a célula
+  fica vazia.
 - Os dois avisos (fora da matriz e câmbio) saem juntos, no fim da seção.
 
 ## Medida de tempo
