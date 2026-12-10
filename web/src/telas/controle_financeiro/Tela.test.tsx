@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { analisesSintetica, baseFixture, cartaoSintetica, corposTabelas, dashboardFixture, mockarApi } from "@/test/controle_financeiro"
+import { analisesSintetica, baseFixture, cartaoSintetica, corposTabelas, dashboardFixture, ipcaOkSintetica, mockarApi } from "@/test/controle_financeiro"
 import { TelaControleFinanceiro } from "./Tela"
 
-const corpos = { base: baseFixture, dashboard: dashboardFixture, analises: analisesSintetica, cartao: cartaoSintetica, ...corposTabelas }
+const corpos = { base: baseFixture, dashboard: dashboardFixture, analises: analisesSintetica, cartao: cartaoSintetica, "ipca-pessoal-v2": ipcaOkSintetica, ...corposTabelas }
 
 beforeEach(() => { window.location.hash = "#/controle_financeiro" })
 afterEach(() => vi.unstubAllGlobals())
@@ -25,15 +25,25 @@ describe("Tela Controle Financeiro", () => {
     expect(api.ultima("dashboard")?.searchParams.get("mes")).toBe("12")
   })
 
-  it("as outras abas dizem que a seção ainda está no Streamlit e não buscam dados", async () => {
+  it("a aba IPCA Pessoal v2 mostra a tela, busca só ao abrir e não diz 'ainda está no Streamlit'", async () => {
     const api = mockarApi(corpos)
     render(<TelaControleFinanceiro />)
     await screen.findByTestId("kpi-renda")
+    expect(api.ultima("ipca-pessoal-v2")).toBeUndefined()
     fireEvent.click(screen.getByRole("tab", { name: "📉 IPCA Pessoal v2" }))
-    expect(await screen.findByText("Esta seção ainda está no Streamlit.")).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "IPCA Pessoal v2" })).toBeInTheDocument()
+    expect(await screen.findByTestId("kpi-ipca-pessoal")).toBeInTheDocument()
+    expect(screen.queryByText("Esta seção ainda está no Streamlit.")).not.toBeInTheDocument()
     expect(window.location.hash).toContain("aba=ipca_pessoal")
     expect(screen.queryByTestId("kpi-renda")).not.toBeInTheDocument()
     expect(api.chamadas.filter((u) => u.pathname.endsWith("/dashboard"))).toHaveLength(1)
+  })
+
+  it("abrir por ?aba=ipca_pessoal_v2 mostra o título da aba", async () => {
+    window.location.hash = "#/controle_financeiro?aba=ipca_pessoal_v2"
+    mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    expect(await screen.findByRole("heading", { name: "IPCA Pessoal v2" })).toBeInTheDocument()
   })
 
   it("a aba Análises mostra a tela de análises, busca o mês e não diz 'ainda está no Streamlit'", async () => {
@@ -76,8 +86,8 @@ describe("Tela Controle Financeiro", () => {
   })
 
   it("seção não disponível, mesmo com rota conhecida, segue como 'ainda está no Streamlit'", async () => {
-    window.location.hash = "#/controle_financeiro?aba=analises"
-    mockarApi({ ...corpos, base: { ...baseFixture, secoes: baseFixture.secoes.map((s) => (s.id === "analises" ? { ...s, disponivel: false } : s)) } })
+    window.location.hash = "#/controle_financeiro?aba=ipca_pessoal_v2"
+    mockarApi({ ...corpos, base: { ...baseFixture, secoes: baseFixture.secoes.map((s) => (s.id === "ipca_pessoal_v2" ? { ...s, disponivel: false } : s)) } })
     render(<TelaControleFinanceiro />)
     expect(await screen.findByText("Esta seção ainda está no Streamlit.")).toBeInTheDocument()
   })

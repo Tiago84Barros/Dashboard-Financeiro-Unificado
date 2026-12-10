@@ -1,4 +1,4 @@
-import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, Tabelas } from "@/telas/controle_financeiro/tipos"
+import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, Tabelas } from "@/telas/controle_financeiro/tipos"
 
 export { mockarApi } from "./cnpj"
 
@@ -13,7 +13,7 @@ export const baseFixture: Base = {
     { id: "analises", rotulo: "📈 Análises", disponivel: true },
     { id: "tabelas", rotulo: "🧾 Tabelas", disponivel: true },
     { id: "cartao_credito", rotulo: "💳 Cartão de Crédito", disponivel: true },
-    { id: "ipca_pessoal_v2", rotulo: "📉 IPCA Pessoal v2", disponivel: false },
+    { id: "ipca_pessoal_v2", rotulo: "📉 IPCA Pessoal v2", disponivel: true },
   ],
   avisos: [],
 }
@@ -227,4 +227,27 @@ export const corposTabelas = {
   tabelas: tabelasSintetica,
   conciliacao: { ...conciliacaoSintetica, pares: [], total: 0 },
   extratos: extratosSintetica,
+}
+
+const preregistro = {
+  mes_base: "2021-12", area: "Brasil", convencoes_candidatas: ["peso_mes_t", "peso_mes_t_1", "deriva"],
+  janela_calibracao: ["2022-01", "2022-12"], janela_teste: ["2023-01", "2024-12"], tolerancia_pp: "0.01",
+}
+
+export const ipcaOkSintetica: IpcaPessoalV2 = {
+  meta: { fonte_rotulo: "Dados de demonstração", fonte_tom: "alerta" },
+  estado: "ok", mensagem: null,
+  aviso_beta: "⚠️ **Validação pendente.** Texto de teste do aviso.",
+  explicacao: "**Como os números são calculados**\n\n1. **IPCA oficial** — índice geral.\n2. **Sua cesta** — pesos pessoais.\n\n**Limitações conhecidas**\n- **Viés** — tende a superestimar.",
+  preregistro, ultimo_ibge: "2022-02-01",
+  cesta: { base: "2021-12-01", valid_from: "2022-01-01", criada_em: "2021-12-31T00:00:00+00:00", n_subitens: 2 },
+  janela: { inicio: "2021-12-01", fim: "2022-02-01" },
+  kpis: { pessoal: { valor: 0.0462, tom: "info" }, oficial: { valor: 0.0302, tom: "info" }, diferenca: { valor: 0.016, tom: "alerta" } },
+  serie: [{ competencia: "2022-01-01", pessoal: 0.02, oficial: 0.01 }, { competencia: "2022-02-01", pessoal: 0.0462, oficial: 0.0302 }],
+  avisos: [],
+}
+
+export const ipcaSemCestaSintetica: IpcaPessoalV2 = {
+  ...ipcaOkSintetica, estado: "sem_cesta", cesta: null, janela: null, kpis: null, serie: [],
+  mensagem: { texto: "Nenhuma cesta criada ainda. Crie a sua na aba 'Criar/Atualizar cesta' do IPCA Pessoal v2, no Streamlit.", tom: "info" },
 }

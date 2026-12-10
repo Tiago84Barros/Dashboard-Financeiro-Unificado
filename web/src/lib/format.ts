@@ -49,3 +49,16 @@ export function dataCompleta(iso: string | null | undefined): string {
   const [ano, mes, dia] = iso.split("-")
   return `${dia}/${mes}/${ano}`
 }
+
+/** Data ISO (AAAA-MM-DD) como MM/AAAA. */
+export function mesAno(iso: string | null | undefined): string {
+  if (!iso) return ND
+  const [ano, mes] = iso.split("-")
+  return `${mes}/${ano}`
+}
+
+/** Fração (0,012 = 1,2%) como diferença em pontos percentuais: "+1,20 p.p.". */
+export function pontosPercentuais(v: number | null | undefined): string {
+  if (!valido(v)) return ND
+  return `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "always" }).format(v * 100)} p.p.`
+}

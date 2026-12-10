@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, Tabelas } from "./tipos"
+import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, Tabelas } from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
 
@@ -75,3 +75,5 @@ export interface ParamsCartao {
 
 export const buscarCartao = (p: ParamsCartao) =>
   buscarJson<Cartao>(`${RAIZ}/cartao${montarQuery({ ...p })}`)
+
+export const buscarIpcaPessoalV2 = () => buscarJson<IpcaPessoalV2>(`${RAIZ}/ipca-pessoal-v2`)

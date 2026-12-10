@@ -255,3 +255,22 @@ export interface Cartao {
   insights: InsightCartao[]
   avisos: string[]
 }
+
+export type EstadoIpcaV2 = "ok" | "sem_cesta" | "cesta_indisponivel" | "aguardando_ibge" | "catalogo_diferente" | "sem_pontos"
+
+export interface IpcaKpi { valor: number | null; tom: Tom }
+
+export interface IpcaPessoalV2 {
+  meta: Cartao["meta"]
+  estado: EstadoIpcaV2
+  mensagem: { texto: string; tom: Tom } | null
+  aviso_beta: string
+  explicacao: string
+  preregistro: Record<string, unknown>
+  ultimo_ibge: string
+  cesta: { base: string; valid_from: string; criada_em: string; n_subitens: number } | null
+  janela: { inicio: string; fim: string } | null
+  kpis: { pessoal: IpcaKpi; oficial: IpcaKpi; diferenca: IpcaKpi } | null
+  serie: { competencia: string; pessoal: number | null; oficial: number | null }[]
+  avisos: string[]
+}
