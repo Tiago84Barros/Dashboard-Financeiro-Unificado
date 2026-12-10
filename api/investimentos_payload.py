@@ -1,11 +1,14 @@
-"""Payload da tela Investimentos (etapa 4a): cabeçalho e aba Dashboard, só leitura."""
+"""Payload da tela Investimentos (etapas 4a e 4b): cabeçalho e aba Dashboard, só leitura."""
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from datetime import date, datetime
 from typing import Any
 
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
+from core import investimentos_macro as macro
 from core import investimentos_painel as painel
 from core.estrategia import portao
 from core.investimentos import (
@@ -17,7 +20,7 @@ from core.proventos import get_proventos
 
 _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
-NOTA_FIM_DA_ABA = "Cenário macroeconômico, dependências e correlação ainda estão no Streamlit."
+NOTA_FIM_DA_ABA = "Correlação entre ativos ainda está no Streamlit."
 
 
 def _carteira() -> dict:
@@ -144,4 +147,113 @@ def montar_dashboard() -> dict[str, Any]:
                          for c in carteira.get("por_classe", [])],
         "nota": NOTA_FIM_DA_ABA,
         "avisos": avisos,
+    }
+
+
+# ── Etapa 4b: cenário macro ──────────────────────────────────────────────────
+# O Streamlit guarda os indicadores 15 minutos (user_cache_data, ttl=900). A API
+# faz o mesmo em memória do processo, com trava: só uma busca por vez, e quem
+# chega durante a busca espera e lê o resultado dela. Falha não fica em cache.
+_MACRO_TTL_S = 900.0
+_macro_trava = threading.Lock()
+_macro_cache: dict[str, Any] = {"em": None, "dados": None}
+
+
+def _limpar_cache_macro() -> None:
+    with _macro_trava:
+        _macro_cache.update(em=None, dados=None)
+
+
+def _indicadores_macro() -> dict[str, float | None]:
+    with _macro_trava:
+        agora = time.monotonic()
+        em = _macro_cache["em"]
+        if _macro_cache["dados"] is not None and em is not None and agora - em < _MACRO_TTL_S:
+            return dict(_macro_cache["dados"])
+        try:
+            dados = macro.buscar_indicadores_macro()
+        except Exception:  # noqa: BLE001
+            _log.warning("Indicadores macro indisponíveis", exc_info=True)
+            return {chave: None for chave, *_ in macro.INDICADORES_MACRO}
+        _macro_cache.update(em=agora, dados=dict(dados))
+        return dict(dados)
+
+
+def montar_macro() -> dict[str, Any]:
+    """Seis indicadores do cenário macro. Fonte fora do ar vira None; nunca 503."""
+    dados = _indicadores_macro()
+    return {
+        "titulo": macro.TITULO_MACRO,
+        "subtitulo": macro.SUB_MACRO,
+        "kpis": [
+            {"id": f"macro-{chave}", "titulo": titulo, "valor": dados.get(chave),
+             "formato": formato, "detalhe": detalhe, "tom": tom}
+            for chave, titulo, detalhe, tom, formato in macro.INDICADORES_MACRO
+        ],
+        "fontes": macro.FONTES_MACRO,
+        "avisos": [],
+    }
+
+
+# ── Etapa 4b: dependências macro e ativos expostos ───────────────────────────
+def _fator_item(d: dict) -> dict[str, Any]:
+    faixa, tom = macro.faixa_sensibilidade(d["exposicao"])
+    return {"fator": d["fator"], "exposicao": d["exposicao"], "faixa": faixa, "tom": tom,
+            "texto": macro.texto_leitura(d["exposicao"], faixa)}
+
+
+def _ativos_expostos(linhas: list[dict], deps: list[dict]) -> dict[str, Any] | None:
+    if not linhas:
+        return None
+    fator_padrao = macro.FATORES[0]
+    if deps:
+        nome = max(deps, key=lambda d: d["exposicao"])["fator"]
+        if nome in macro.FATORES:
+            fator_padrao = nome
+    por_fator: dict[str, Any] = {}
+    for fator in macro.FATORES:
+        total = sum(linha[fator] for linha in linhas)
+        por_fator[fator] = {
+            "total": round(total, 2),
+            "explicacao": macro.explicacao_ativos(total, fator),
+            "linhas": [
+                {"ticker": linha["Ticker"], "ativo": linha["Ativo"], "rotulo": linha["Rotulo"],
+                 "classe": linha["Classe"], "peso": linha["Peso (%)"],
+                 "sensibilidade": macro.sensibilidade_da_classe(linha["Classe"], fator),
+                 "contribuicao": linha[fator], "tom": macro.tom_contribuicao(linha[fator])}
+                for linha in macro.ranking_do_fator(linhas, fator)
+            ],
+        }
+    return {
+        "titulo": macro.TITULO_ATIVOS,
+        "subtitulo": macro.SUB_ATIVOS,
+        "fatores": list(macro.FATORES),
+        "fator_padrao": fator_padrao,
+        "por_fator": por_fator,
+        "nota": macro.NOTA_ATIVOS,
+        "ajuda": {"peso": macro.AJUDA_PESO, "sensibilidade": macro.AJUDA_SENSIBILIDADE,
+                  "contribuicao": macro.AJUDA_CONTRIBUICAO},
+    }
+
+
+def montar_dependencias() -> dict[str, Any]:
+    """Dependências macro da carteira e a contribuição de cada ativo. Carteira fora -> 503."""
+    carteira = _carteira()
+    deps = macro.dependencias_macro(carteira.get("por_classe") or [])
+    fatores = [_fator_item(d) for d in deps]
+    linhas = macro.dependencias_macro_ativos(carteira.get("posicoes") or [])
+    return {
+        "titulo": macro.TITULO_DEPENDENCIAS,
+        "subtitulo": macro.SUB_DEPENDENCIAS,
+        "fatores": fatores,
+        "soma": round(sum(d["exposicao"] for d in deps), 1),
+        "explicacao": macro.explicacao_dependencias(deps) if deps else None,
+        "alerta": macro.alerta_concentracao(deps),
+        "leitura": sorted(fatores, key=lambda f: -f["exposicao"]),
+        "legenda_faixas": [{"rotulo": r, "tom": t} for r, t in macro.LEGENDA_FAIXAS],
+        "como_calcula": macro.COMO_CALCULA_DEPENDENCIAS if deps else None,
+        "dica_grafico": macro.DICA_GRAFICO_DEPENDENCIAS,
+        "vazio": None if deps else macro.SEM_ALOCACAO,
+        "ativos": _ativos_expostos(linhas, deps),
+        "avisos": [],
     }

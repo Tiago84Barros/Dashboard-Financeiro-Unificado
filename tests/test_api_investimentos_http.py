@@ -5,6 +5,7 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+import api.investimentos_payload as ip  # noqa: E402
 import api.main as main  # noqa: E402
 from api.comum import TelaIndisponivel  # noqa: E402
 from api.telas import investimentos  # noqa: E402
@@ -20,7 +21,8 @@ def test_as_duas_rotas_devolvem_o_que_o_montador_monta(monkeypatch):
     assert r.status_code == 200 and r.json() == {"kpis": [], "avisos": []}
 
 
-@pytest.mark.parametrize("rota,montador", [("base", "montar_base"), ("dashboard", "montar_dashboard")])
+@pytest.mark.parametrize("rota,montador", [("base", "montar_base"), ("dashboard", "montar_dashboard"),
+                                           ("dependencias", "montar_dependencias")])
 def test_carteira_fora_do_ar_vira_503(monkeypatch, rota, montador):
     def quebra():
         raise TelaIndisponivel("Não foi possível carregar a carteira de investimentos.")
@@ -33,3 +35,17 @@ def test_carteira_fora_do_ar_vira_503(monkeypatch, rota, montador):
 def test_nao_aceita_escrita():
     assert cliente.post("/api/investimentos/base", json={}).status_code == 405
     assert cliente.post("/api/investimentos/dashboard", json={}).status_code == 405
+    assert cliente.post("/api/investimentos/macro", json={}).status_code == 405
+    assert cliente.post("/api/investimentos/dependencias", json={}).status_code == 405
+
+
+
+def test_macro_responde_200_mesmo_com_fonte_fora(monkeypatch):
+    from core import investimentos_macro as macro
+    ip._limpar_cache_macro()
+    monkeypatch.setattr(macro, "buscar_indicadores_macro", lambda: {k: None for k in
+                        ("selic", "ipca_12m", "cdi", "usdbrl", "ibovespa", "sp500")})
+    r = cliente.get("/api/investimentos/macro")
+    ip._limpar_cache_macro()
+    assert r.status_code == 200
+    assert [k["valor"] for k in r.json()["kpis"]] == [None] * 6
