@@ -1,5 +1,5 @@
 import { vi } from "vitest"
-import type { BaseInvest, DashboardInvest, DependenciasInvest, MacroInvest } from "@/telas/investimentos/tipos"
+import type { BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, MacroInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -62,7 +62,6 @@ export const dashInvFixture: DashboardInvest = {
     { nome: "Ações", valor: 600, cor: null },
     { nome: "FIIs", valor: 400, cor: null },
   ],
-  nota: "Correlação entre ativos ainda está no Streamlit.",
   avisos: [],
 }
 
@@ -130,6 +129,42 @@ export const depsInvFixture: DependenciasInvest = {
     },
   },
   avisos: [],
+}
+
+export const corrInvFixture: CorrelacaoDados = {
+  icone: "\u{1F9EC}",
+  titulo: "Correlação entre ativos",
+  subtitulo: "Retornos dos ativos negociáveis para medir a força da diversificação",
+  matriz: {
+    ativos: ["AAAA3", "BBBB4", "CCCC11"],
+    valores: [[1, 0.5, -0.25], [0.5, 1, 0], [-0.25, 0, 1]],
+  },
+  escala: {
+    claro: [[0, "#2563eb"], [0.5, "#ffffff"], [1, "#dc2626"]],
+    escuro: [[0, "#1d4ed8"], [0.5, "#1e293b"], [1, "#b91c1c"]],
+  },
+  kpis: [
+    { id: "dependencia", titulo: "Dependência ponderada", valor: 0.62, detalhe: "Média ponderada pelo peso", tom: "alerta" },
+    { id: "maior_positiva", titulo: "Maior positiva", valor: 0.5, detalhe: "AAAA3 x BBBB4", tom: "info" },
+    { id: "inversa_mais_forte", titulo: "Inversa mais forte", valor: -0.25, detalhe: "AAAA3 x CCCC11", tom: "positivo" },
+  ],
+  detalhe_ic: "IC de 95% por transformação de Fisher.",
+  relacoes: "Relações entre os pares",
+  grupos: [
+    { id: "positivas", rotulo: "Positivas", pares: [
+      { par: "AAAA3 x BBBB4", correlacao: 0.5, observacoes: 24, intervalo: "0,10 a 0,75", leitura: "Moderada" } ] },
+    { id: "inversas", rotulo: "Inversas", pares: [
+      { par: "CCCC11 x AAAA3", correlacao: -0.25, observacoes: 24, intervalo: "-0,60 a 0,20", leitura: "Fraca inversa" } ] },
+    { id: "independentes", rotulo: "Independentes", pares: [
+      { par: "BBBB4 x CCCC11", correlacao: 0, observacoes: null, intervalo: "N/D", leitura: "Nula" } ] },
+  ],
+  ajuda_intervalo: "Faixa em que a correlação verdadeira provavelmente está.",
+  legenda_intervalo: "Intervalo 95%: Faixa em que a correlação verdadeira provavelmente está.",
+  legenda_janela: "Janela comum de 24 meses.",
+  metodologia: "Correlação de Pearson sobre retornos mensais.",
+  avisos: ["Ativo fora da matriz: DDDD3."],
+  vazio: null,
+  indisponivel: null,
 }
 
 /** Troca o `fetch`: cada rota (último trecho do caminho) devolve o corpo dado (ou o status, se for número). */

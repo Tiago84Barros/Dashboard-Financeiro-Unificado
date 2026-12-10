@@ -24,7 +24,6 @@ export interface DashboardInvest {
   radar: { eixos: { rotulo: string; nota: number }[]; legenda: string }
   acoes: Acao[]
   distribuicao: { nome: string; valor: number; cor: string | null }[]
-  nota: string
   avisos: string[]
 }
 
@@ -46,4 +45,17 @@ export interface DependenciasInvest {
   leitura: FatorDep[]; legenda_faixas: { rotulo: string; tom: Tom }[]
   como_calcula: string | null; dica_grafico: string; vazio: string | null
   ativos: AtivosMacro | null; avisos: string[]
+}
+
+// ── Etapa 4c ──
+export interface ParCorrelacao { par: string; correlacao: number; observacoes: number | null; intervalo: string; leitura: string }
+export interface GrupoCorrelacao { id: string; rotulo: string; pares: ParCorrelacao[] }
+export interface CorrelacaoDados {
+  icone: string; titulo: string; subtitulo: string
+  matriz: { ativos: string[]; valores: (number | null)[][] } | null
+  escala: { claro: [number, string][]; escuro: [number, string][] }
+  kpis: Omit<KpiInvest, "formato">[]; detalhe_ic: string | null
+  relacoes: string; grupos: GrupoCorrelacao[]
+  ajuda_intervalo: string; legenda_intervalo: string; legenda_janela: string | null; metodologia: string | null
+  avisos: string[]; vazio: string | null; indisponivel: string | null
 }
