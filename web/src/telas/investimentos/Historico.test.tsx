@@ -128,15 +128,32 @@ describe("Histórico: proventos por ativo", () => {
     expect(urlsProventos().length).toBe(antes)
   })
 
-  it("carteira indisponível desabilita as duas opções e mostra o aviso da API", async () => {
+  it("carteira indisponível desabilita as duas opções; a API recebe a situação da URL e devolve o aviso", async () => {
+    window.location.hash = "#/investimentos?situacao_prov=Na%20carteira"
     const base = { ...histInvFixture.por_ativo_base, carteira_indisponivel: true, opcoes: { ...histInvFixture.por_ativo_base.opcoes, "Na carteira": [], "Saíram da carteira": [] } }
-    montar({ ...histInvFixture, por_ativo_base: base },
-           { ...provAtivoFixture, aviso: { codigo: "c", texto: "Carteira atual indisponível: não dá para separar quem está e quem saiu.", legenda: "Mostrando todos os ativos." } })
+    mockarApi({ historico: { ...histInvFixture, por_ativo_base: base } })
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const u = new URL(entrada)
+      if (u.pathname.endsWith("proventos-ativo")) {
+        const aviso = u.searchParams.get("situacao") !== "Todos"
+          ? { codigo: "c", texto: "Carteira atual indisponível: não dá para separar quem está e quem saiu.", legenda: "Mostrando todos os ativos." } : null
+        return new Response(JSON.stringify({ ...provAtivoFixture, aviso }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ ...histInvFixture, por_ativo_base: base }), { status: 200 })
+    }))
+    render(<Historico />)
     expect(await screen.findByText(/Carteira atual indisponível/)).toBeInTheDocument()
     expect(screen.getByText("Mostrando todos os ativos.")).toBeInTheDocument()
+    expect(urlsProventos()[0].searchParams.get("situacao")).toBe("Na carteira")
     expect(screen.getByRole("button", { name: "Na carteira" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "Saíram da carteira" })).toBeDisabled()
-    expect(screen.getByRole("button", { name: "Todos" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Todos", pressed: true })).toBeEnabled()
+  })
+
+  it("aviso da fonte de proventos não repete o do fim da aba", async () => {
+    montar({ ...histInvFixture, avisos: ["Proventos indisponíveis."] }, { ...provAtivoFixture, avisos: ["Proventos indisponíveis."] })
+    await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    expect(screen.getAllByText(/Proventos indisponíveis\./)).toHaveLength(1)
   })
 
   it("avisos da fonte de proventos aparecem acima do gráfico e vazio mostra só o texto", async () => {

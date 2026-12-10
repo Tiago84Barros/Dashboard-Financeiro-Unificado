@@ -213,7 +213,7 @@ function Resultado({ d, tipoGrafico }: { d: ProventosAtivo; tipoGrafico: string 
   )
 }
 
-function ProventosPorAtivo({ base }: { base: BasePorAtivo }) {
+function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba: string[] }) {
   const [situacao, gravarSituacao] = useFiltroUrl("situacao_prov", "Todos", base.situacoes)
   const periodos = [PADRAO_PERIODO, ...base.anos.map(String)]
   const [periodo, gravarPeriodo] = useFiltroUrl("periodo_prov", PADRAO_PERIODO, periodos)
@@ -222,8 +222,10 @@ function ProventosPorAtivo({ base }: { base: BasePorAtivo }) {
   // "" = nunca mexeu (a API usa os 5 maiores); "-" = o usuário limpou tudo; senão, a lista.
   const [ativosUrl, gravarAtivos] = useFiltroUrl("ativos_prov", "")
 
-  const situacaoEfetiva = base.carteira_indisponivel ? "Todos" : situacao
-  const opcoes = base.opcoes[situacaoEfetiva] ?? []
+  // A API recebe a situação da URL como está: ela nomeia a falha e cai em Todos sozinha.
+  // O botão marcado e as opções seguem o que a API de fato usa.
+  const situacaoExibida = base.carteira_indisponivel && situacao !== "Todos" ? "Todos" : situacao
+  const opcoes = base.opcoes[situacaoExibida] ?? []
   const anoEscolhido = periodo !== PADRAO_PERIODO
   const agrup = anoEscolhido ? "Mensal" : agrupUrl
   const ativos: string[] | null = ativosUrl === "" ? null : ativosUrl === LIMPO ? [] : ativosUrl.split(",")
@@ -235,11 +237,11 @@ function ProventosPorAtivo({ base }: { base: BasePorAtivo }) {
   if (base.vazio) {
     return <Secao titulo={titulo} subtitulo={subtitulo}><p className="text-sm" style={suave}>{base.vazio}</p></Secao>
   }
-  const filtros = { situacao: situacaoEfetiva, periodo, agrup, ativos: ativos === null ? null : marcados }
+  const filtros = { situacao, periodo, agrup, ativos: ativos === null ? null : marcados }
   return (
     <Secao titulo={titulo} subtitulo={subtitulo}>
       <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
-        <Botoes rotulo="Situação" valor={situacao} aoEscolher={gravarSituacao}
+        <Botoes rotulo="Situação" valor={situacaoExibida} aoEscolher={gravarSituacao}
                 opcoes={base.situacoes.map((s) => ({ valor: s, rotulo: s, desabilitada: base.carteira_indisponivel && s !== "Todos" }))} />
         <label className="flex flex-col gap-1 text-xs" style={suave}>
           Período
@@ -264,7 +266,7 @@ function ProventosPorAtivo({ base }: { base: BasePorAtivo }) {
                 {d.aviso.legenda && <p className="mt-1 text-xs" style={suave}>{d.aviso.legenda}</p>}
               </div>
             )}
-            <Avisos avisos={d.avisos} />
+            <Avisos avisos={d.avisos.filter((a) => !avisosAba.includes(a))} />
             <Resultado d={d} tipoGrafico={grafico} />
           </>
         )}
@@ -278,7 +280,7 @@ function Conteudo({ h }: { h: HistoricoInvest }) {
     <>
       <Evolucao e={h.evolucao} />
       <Proventos h={h.proventos} />
-      <ProventosPorAtivo base={h.por_ativo_base} />
+      <ProventosPorAtivo base={h.por_ativo_base} avisosAba={h.avisos} />
       <Avisos avisos={h.avisos} />
       <p className="mt-8 text-xs" style={suave}>{h.nota_pendente}</p>
     </>
