@@ -16,8 +16,8 @@ Data: 2026-12-13. Segue `docs/app4_web_nova_tela.md`, o desenho geral
      Streamlit.".
   3. **Aba Dashboard, primeira metade** (`_tab_dashboard` até antes de
      "🌐 Cenário Macroeconômico"):
-     - linha 1, 4 KPIs: Patrimônio Total, Brasil, Exterior, Resultado de
-       Mercado;
+     - linha 1, 4 KPIs: Patrimônio Total, BR Brasil (título verbatim do
+       Streamlit), Exterior, Resultado de Mercado;
      - linha 2, 3 KPIs: Renda Recebida (12M), Dividend Yield (12M), Nº de
        Ativos;
      - "🗂️ Visão Geral": 🌐 Estado da Carteira e 📐 Evolução Patrimonial;
@@ -71,9 +71,9 @@ trechos da view os usam.
 | `rotulo_aba_inteligencia(disponivel)` | `views.inteligencia_ativos.rotulo_aba` (que passa a delegar) |
 
 Atenção, regras que parecem gêmeas e não são (ficam como estão, com
-comentário): o Estado da Carteira reconhece FII por `"FII" in nome or "fii" in
-nome.lower()` e soma o peso de todas as classes FII; o Radar pega a primeira
-classe com `"FII" in nome`. Não há registro de que a
+comentário): o Estado da Carteira pega a primeira classe com `"FII" in nome or
+"fii" in nome.lower()`; o Radar pega a primeira classe com `"FII" in nome`
+(sem a busca em minúsculas). Não há registro de que a
 diferença seja intencional; a etapa preserva as duas e registra no PR, sem
 mudar número.
 
