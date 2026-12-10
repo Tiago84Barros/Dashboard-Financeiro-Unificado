@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { baseInvFixture, dashInvFixture, mockarApi } from "@/test/investimentos"
+import { baseInvFixture, dashInvFixture, depsInvFixture, macroInvFixture, mockarApi } from "@/test/investimentos"
 import { TelaInvestimentos } from "./Tela"
 
 vi.mock("recharts", async (original) => {
@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe("Tela Investimentos", () => {
   it("mostra cabeçalho, metadados, selos e as cinco abas", async () => {
-    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture })
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
     await screen.findByRole("tablist")
     expect(screen.getByText("📈 Investimentos")).toBeInTheDocument()
@@ -27,7 +27,7 @@ describe("Tela Investimentos", () => {
   })
 
   it("aviso de proventos aparece uma vez só", async () => {
-    mockarApi({ base: { ...baseInvFixture, avisos: ["Proventos indisponíveis no momento."] }, dashboard: dashInvFixture })
+    mockarApi({ base: { ...baseInvFixture, avisos: ["Proventos indisponíveis no momento."] }, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
     await screen.findByRole("tablist")
     await screen.findByText(/Patrimônio Total/)
@@ -35,14 +35,14 @@ describe("Tela Investimentos", () => {
   })
 
   it("aba indisponível diz que ainda está no Streamlit", async () => {
-    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture })
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
     fireEvent.click(await screen.findByRole("tab", { name: "📈 Histórico" }))
     expect(await screen.findByText("Esta aba ainda está no Streamlit.")).toBeInTheDocument()
   })
 
   it("referência nula vira 'Não informada'", async () => {
-    mockarApi({ base: { ...baseInvFixture, meta: { ...baseInvFixture.meta, referencia: null } }, dashboard: dashInvFixture })
+    mockarApi({ base: { ...baseInvFixture, meta: { ...baseInvFixture.meta, referencia: null } }, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
     expect(await screen.findByText(/Referência: Não informada/)).toBeInTheDocument()
   })

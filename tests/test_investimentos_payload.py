@@ -12,7 +12,15 @@ import api.comum as comum
 import api.dashboard_payload as dp
 import api.investimentos_payload as ip
 from api.comum import TelaIndisponivel
+from core import investimentos_macro as macro
 from core import investimentos_painel as painel
+
+
+@pytest.fixture(autouse=True)
+def _sem_cache_macro():
+    ip._limpar_cache_macro()
+    yield
+    ip._limpar_cache_macro()
 
 
 def _carteira(**extra) -> dict:
@@ -84,7 +92,7 @@ def test_ler_fonte_verificada_mesmo_comportamento_do_ler_antigo():
 @pytest.mark.parametrize("fonte", [{"data_source": "error"}, RuntimeError("x")])
 def test_carteira_em_erro_vira_503_nas_duas_rotas(monkeypatch, fonte):
     _usa(monkeypatch, carteira=fonte)
-    for montar in (ip.montar_base, ip.montar_dashboard):
+    for montar in (ip.montar_base, ip.montar_dashboard, ip.montar_dependencias):
         with pytest.raises(TelaIndisponivel, match="carteira de investimentos"):
             montar()
 
@@ -190,3 +198,163 @@ def test_distribuicao_e_nota(monkeypatch):
     d = ip.montar_dashboard()
     assert d["distribuicao"] == [{"nome": "Ações", "valor": 1000.0, "cor": "#111111"}]
     assert d["nota"] == ip.NOTA_FIM_DA_ABA
+
+
+# ── Etapa 4b: cenário macro ──────────────────────────────────────────────────
+_MACRO_CHEIO = {"selic": 10.5, "ipca_12m": 4.25, "cdi": 10.4, "usdbrl": 5.12, "ibovespa": 130250.0, "sp500": 6002.0}
+
+
+def test_macro_monta_os_seis_kpis_na_ordem(monkeypatch):
+    monkeypatch.setattr(macro, "buscar_indicadores_macro", lambda: dict(_MACRO_CHEIO))
+    p = ip.montar_macro()
+    assert p["titulo"] == macro.TITULO_MACRO and p["subtitulo"] == macro.SUB_MACRO
+    assert p["fontes"] == macro.FONTES_MACRO and p["avisos"] == []
+    assert [k["id"] for k in p["kpis"]] == ["macro-selic", "macro-ipca_12m", "macro-cdi",
+                                           "macro-usdbrl", "macro-ibovespa", "macro-sp500"]
+    usd = p["kpis"][3]
+    assert usd == {"id": "macro-usdbrl", "titulo": "USD / BRL", "valor": 5.12, "formato": "cambio",
+                   "detalhe": "Câmbio atual", "tom": "info"}
+    assert p["kpis"][4]["formato"] == "milhares" and p["kpis"][0]["formato"] == "percentual"
+    json.dumps(p)
+
+
+def test_macro_fonte_fora_vira_none_e_nunca_503(monkeypatch):
+    monkeypatch.setattr(macro, "buscar_indicadores_macro", lambda: {**_MACRO_CHEIO, "selic": None})
+    assert ip.montar_macro()["kpis"][0]["valor"] is None
+
+    def quebra():
+        raise RuntimeError("tudo fora")
+    ip._limpar_cache_macro()
+    monkeypatch.setattr(macro, "buscar_indicadores_macro", quebra)
+    assert all(k["valor"] is None for k in ip.montar_macro()["kpis"])
+
+
+def test_macro_usa_cache_de_quinze_minutos(monkeypatch):
+    chamadas = []
+
+    def busca():
+        chamadas.append(1)
+        return dict(_MACRO_CHEIO)
+    relogio = [1000.0]
+    monkeypatch.setattr(macro, "buscar_indicadores_macro", busca)
+    monkeypatch.setattr(ip.time, "monotonic", lambda: relogio[0])
+    ip.montar_macro()
+    relogio[0] += 899
+    ip.montar_macro()
+    assert len(chamadas) == 1
+    relogio[0] += 2
+    ip.montar_macro()
+    assert len(chamadas) == 2
+
+
+def test_macro_falha_nao_fica_em_cache(monkeypatch):
+    estado = {"falha": True}
+
+    def busca():
+        if estado["falha"]:
+            raise RuntimeError("fora")
+        return dict(_MACRO_CHEIO)
+    monkeypatch.setattr(macro, "buscar_indicadores_macro", busca)
+    assert ip.montar_macro()["kpis"][0]["valor"] is None
+    estado["falha"] = False
+    assert ip.montar_macro()["kpis"][0]["valor"] == 10.5
+
+
+def test_macro_tudo_none_nao_fica_em_cache(monkeypatch):
+    estado = {"fora": True}
+
+    def busca():
+        if estado["fora"]:
+            return {chave: None for chave, *_ in macro.INDICADORES_MACRO}
+        return dict(_MACRO_CHEIO)
+    monkeypatch.setattr(macro, "buscar_indicadores_macro", busca)
+    assert ip.montar_macro()["kpis"][0]["valor"] is None
+    estado["fora"] = False
+    assert ip.montar_macro()["kpis"][0]["valor"] == 10.5
+
+
+# ── Etapa 4b: dependências macro ─────────────────────────────────────────────
+def _carteira_macro():
+    return _carteira(
+        posicoes=[
+            {"ticker": "AAAA3", "nome": "A", "classe": "Ações BR", "pct_carteira": 60.0, "valor_mercado": 600.0},
+            {"ticker": "TSELIC2029", "nome": "T", "classe": "Tesouro Direto",
+             "pct_carteira": 40.0, "valor_mercado": 400.0},
+            {"ticker": "ZERO3", "nome": "Z", "classe": "Ações BR", "pct_carteira": 0.0, "valor_mercado": 0.0},
+        ],
+        por_classe=[
+            {"nome": "Ações BR", "pct_carteira": 60.0, "valor_mercado": 600.0, "cor": None},
+            {"nome": "Tesouro Direto", "pct_carteira": 40.0, "valor_mercado": 400.0, "cor": None},
+        ],
+    )
+
+
+def test_dependencias_monta_fatores_faixas_e_textos(monkeypatch):
+    _usa(monkeypatch, carteira=_carteira_macro())
+    p = ip.montar_dependencias()
+    deps = macro.dependencias_macro(_carteira_macro()["por_classe"])
+    assert [f["fator"] for f in p["fatores"]] == macro.FATORES
+    for f, d in zip(p["fatores"], deps):
+        rot, tom = macro.faixa_sensibilidade(d["exposicao"])
+        assert f == {"fator": d["fator"], "exposicao": d["exposicao"], "faixa": rot, "tom": tom,
+                     "texto": macro.texto_leitura(d["exposicao"], rot)}
+    assert p["soma"] == round(sum(d["exposicao"] for d in deps), 1)
+    assert p["explicacao"] == macro.explicacao_dependencias(deps)
+    assert p["alerta"] == macro.alerta_concentracao(deps)
+    assert [f["exposicao"] for f in p["leitura"]] == sorted((d["exposicao"] for d in deps), reverse=True)
+    assert p["legenda_faixas"] == [{"rotulo": r, "tom": t} for r, t in macro.LEGENDA_FAIXAS]
+    assert p["como_calcula"] == macro.COMO_CALCULA_DEPENDENCIAS and p["vazio"] is None
+    assert p["dica_grafico"] == macro.DICA_GRAFICO_DEPENDENCIAS
+    assert p["titulo"] == macro.TITULO_DEPENDENCIAS and p["subtitulo"] == macro.SUB_DEPENDENCIAS
+    assert p["avisos"] == []
+    json.dumps(p)
+
+
+def test_dependencias_ativos_por_fator(monkeypatch):
+    _usa(monkeypatch, carteira=_carteira_macro())
+    a = ip.montar_dependencias()["ativos"]
+    deps = macro.dependencias_macro(_carteira_macro()["por_classe"])
+    assert a["fatores"] == macro.FATORES
+    assert a["fator_padrao"] == max(deps, key=lambda d: d["exposicao"])["fator"]
+    assert set(a["por_fator"]) == set(macro.FATORES)
+    bolsa = a["por_fator"]["Bolsa Brasil"]
+    assert [x["ticker"] for x in bolsa["linhas"]] == ["AAAA3", "TSELIC2029"]  # ZERO3 fica de fora
+    primeira = bolsa["linhas"][0]
+    assert primeira == {"ticker": "AAAA3", "ativo": "AAAA3", "rotulo": "AAAA3", "classe": "Ações BR",
+                        "peso": 60.0, "sensibilidade": 85.0, "contribuicao": 51.0, "tom": "negativo"}
+    assert bolsa["linhas"][1]["ativo"] == "Tesouro Selic 2029"
+    for fator in macro.FATORES:
+        d = next(x["exposicao"] for x in deps if x["fator"] == fator)
+        assert abs(a["por_fator"][fator]["total"] - d) < 0.05
+        assert a["por_fator"][fator]["explicacao"] == macro.explicacao_ativos(
+            sum(x[fator] for x in macro.dependencias_macro_ativos(_carteira_macro()["posicoes"])), fator)
+    assert a["nota"] == macro.NOTA_ATIVOS
+    assert a["ajuda"] == {"peso": macro.AJUDA_PESO, "sensibilidade": macro.AJUDA_SENSIBILIDADE,
+                          "contribuicao": macro.AJUDA_CONTRIBUICAO}
+    assert a["titulo"] == macro.TITULO_ATIVOS and a["subtitulo"] == macro.SUB_ATIVOS
+
+
+def test_dependencias_ranking_limita_a_doze_mas_total_soma_todos(monkeypatch):
+    posicoes = [{"ticker": f"T{i:02d}3", "nome": "", "classe": "Ações BR", "pct_carteira": 5.0,
+                 "valor_mercado": 50.0} for i in range(20)]
+    _usa(monkeypatch, carteira=_carteira(posicoes=posicoes,
+                                          por_classe=[{"nome": "Ações BR", "pct_carteira": 100.0,
+                                                       "valor_mercado": 1000.0, "cor": None}]))
+    bolsa = ip.montar_dependencias()["ativos"]["por_fator"]["Bolsa Brasil"]
+    assert len(bolsa["linhas"]) == 12
+    assert bolsa["total"] == 85.0
+
+
+def test_dependencias_sem_alocacao(monkeypatch):
+    _usa(monkeypatch, carteira=_carteira(por_classe=[], posicoes=[]))
+    p = ip.montar_dependencias()
+    assert p["fatores"] == [] and p["leitura"] == [] and p["soma"] == 0
+    assert p["explicacao"] is None and p["alerta"] is None and p["como_calcula"] is None
+    assert p["vazio"] == macro.SEM_ALOCACAO
+    assert p["ativos"] is None
+
+
+def test_dependencias_sem_por_classe_mas_com_posicoes_usa_o_primeiro_fator(monkeypatch):
+    _usa(monkeypatch, carteira=_carteira(por_classe=[]))
+    p = ip.montar_dependencias()
+    assert p["fatores"] == [] and p["ativos"]["fator_padrao"] == macro.FATORES[0]

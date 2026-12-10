@@ -1,7 +1,7 @@
 import type { Tom } from "@/types"
 
 // Espelha api/investimentos_payload.py. Só números e textos crus: sem regra financeira no front.
-export type FormatoKpi = "moeda" | "moeda_sinal" | "percentual" | "inteiro"
+export type FormatoKpi = "moeda" | "moeda_sinal" | "percentual" | "inteiro" | "cambio" | "milhares"
 export interface KpiInvest { id: string; titulo: string; valor: number | null; formato: FormatoKpi; detalhe: string; tom: Tom }
 export interface Selo { rotulo: string; tom: Tom | null }
 export interface AbaInvest { id: string; rotulo: string; disponivel: boolean }
@@ -26,4 +26,24 @@ export interface DashboardInvest {
   distribuicao: { nome: string; valor: number; cor: string | null }[]
   nota: string
   avisos: string[]
+}
+
+// ── Etapa 4b ──
+export interface MacroInvest { titulo: string; subtitulo: string; kpis: KpiInvest[]; fontes: string; avisos: string[] }
+export interface FatorDep { fator: string; exposicao: number; faixa: string; tom: Tom; texto: string }
+export interface LinhaAtivoMacro {
+  ticker: string | null; ativo: string; rotulo: string; classe: string | null
+  peso: number; sensibilidade: number; contribuicao: number; tom: Tom
+}
+export interface AtivosMacro {
+  titulo: string; subtitulo: string; fatores: string[]; fator_padrao: string
+  por_fator: Record<string, { total: number; explicacao: string; linhas: LinhaAtivoMacro[] }>
+  nota: string; ajuda: { peso: string; sensibilidade: string; contribuicao: string }
+}
+export interface DependenciasInvest {
+  titulo: string; subtitulo: string
+  fatores: FatorDep[]; soma: number; explicacao: string | null; alerta: string | null
+  leitura: FatorDep[]; legenda_faixas: { rotulo: string; tom: Tom }[]
+  como_calcula: string | null; dica_grafico: string; vazio: string | null
+  ativos: AtivosMacro | null; avisos: string[]
 }

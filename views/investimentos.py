@@ -24,6 +24,7 @@ import streamlit as st
 
 import core.data_reconciliacao as _recon
 import core.fundamentus as _fund
+from core import investimentos_macro as _macro
 from core import investimentos_painel as _painel
 from core.carteira_tabela import get_extras_tabela, montar_tabela
 from core.correlation_analysis import (
@@ -245,27 +246,8 @@ def _get_logos(tickers: tuple) -> dict:
 
 
 # ── Fatores macro e coeficientes por classe ───────────────────────────────────
-_MACRO_FATORES = [
-    "Brasil / Risco Fiscal",
-    "Selic / CDI / Juros",
-    "Bolsa Brasil",
-    "Câmbio / Dólar",
-    "Renda Variável EUA",
-    "Inflação / IPCA",
-]
-# Chaves em minúsculas (substring match contra cls["nome"].lower())
-# Valores: [brasil, selic, bolsa_br, cambio, rv_eua, ipca]
-_MACRO_COEF: dict[str, list] = {
-    "ações":      [0.90, 0.20, 0.85, 0.10, 0.10, 0.30],
-    "fii":        [0.85, 0.65, 0.25, 0.05, 0.05, 0.40],
-    "fundo imob": [0.85, 0.65, 0.25, 0.05, 0.05, 0.40],
-    "renda fixa": [0.60, 0.95, 0.05, 0.05, 0.05, 0.55],
-    "tesouro":    [0.55, 0.95, 0.03, 0.03, 0.03, 0.65],
-    "bdr":        [0.20, 0.10, 0.15, 0.80, 0.85, 0.10],
-    "etf":        [0.20, 0.10, 0.20, 0.75, 0.80, 0.10],
-    "cripto":     [0.20, 0.05, 0.15, 0.50, 0.60, 0.15],
-    "default":    [0.55, 0.35, 0.35, 0.25, 0.20, 0.30],
-}
+# Fatores e coeficientes moram em core.investimentos_macro (função única com a API web).
+_MACRO_FATORES = _macro.FATORES
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -322,101 +304,11 @@ def _acoes_sugeridas(carteira: dict, n_efetivo: float, dy: float | None) -> list
 
 
 def _calc_dependencias_macro(por_classe: list) -> list:
-    """Retorna exposição estimada (%) a cada fator macro, ponderada pela alocação."""
-    if not por_classe:
-        return []
-
-    acumulado = [0.0] * len(_MACRO_FATORES)
-    for cls in por_classe:
-        nome_lower = cls["nome"].lower()
-        coefs = _MACRO_COEF["default"]
-        for key, vals in _MACRO_COEF.items():
-            if key != "default" and key in nome_lower:
-                coefs = vals
-                break
-        w = cls["pct_carteira"] / 100
-        for i, c in enumerate(coefs):
-            acumulado[i] += w * c * 100
-
-    return [
-        {"fator": f, "exposicao": round(acumulado[i], 1)}
-        for i, f in enumerate(_MACRO_FATORES)
-    ]
-
-
-def _macro_coefs_for_class(classe: str) -> list:
-    nome_lower = (classe or "").lower()
-    for key, vals in _MACRO_COEF.items():
-        if key != "default" and key in nome_lower:
-            return vals
-    return _MACRO_COEF["default"]
-
-
-def _is_rf_ou_tesouro(classe: str) -> bool:
-    nome_lower = (classe or "").lower()
-    return any(k in nome_lower for k in ("tesouro", "renda fixa", "fundo rf", "fundo renda fixa"))
-
-
-def _label_tesouro_codigo(ticker: str) -> str | None:
-    codigo = (ticker or "").upper().strip()
-    if not codigo:
-        return None
-    ano = "".join(ch for ch in codigo if ch.isdigit())
-    ano = ano[-4:] if len(ano) >= 4 else ""
-    if codigo.startswith("TSELIC"):
-        return f"Tesouro Selic {ano}".strip()
-    if codigo.startswith("TIPCA"):
-        return f"Tesouro IPCA+ {ano}".strip()
-    if codigo.startswith("TPRE"):
-        return f"Tesouro Prefixado {ano}".strip()
-    if codigo.startswith("TEDUCA"):
-        return f"Tesouro Educa+ {ano}".strip()
-    return None
-
-
-def _asset_display_label(pos: dict) -> str:
-    ticker = str(pos.get("ticker") or "").upper().strip()
-    nome = str(pos.get("nome") or "").strip()
-    classe = str(pos.get("classe") or "")
-    if "tesouro" in classe.lower():
-        return _label_tesouro_codigo(ticker) or nome or ticker
-    if _is_rf_ou_tesouro(classe):
-        if nome and nome.upper() != ticker:
-            return nome
-        return ticker
-    return ticker or nome
-
-
-def _short_asset_label(label: str, max_len: int = 48) -> str:
-    texto = " ".join(str(label or "").split())
-    if len(texto) <= max_len:
-        return texto
-    return texto[:max_len - 1].rstrip() + "..."
+    return _macro.dependencias_macro(por_classe)
 
 
 def _calc_dependencias_macro_ativos(posicoes: list) -> pd.DataFrame:
-    """Exposicao macro por ativo, ponderada pelo peso real na carteira."""
-    rows = []
-    for pos in posicoes:
-        peso_pct = float(pos.get("pct_carteira") or 0)
-        if peso_pct <= 0:
-            continue
-        coefs = _macro_coefs_for_class(str(pos.get("classe") or ""))
-        ativo_label = _asset_display_label(pos)
-        row = {
-            "Ticker": pos.get("ticker"),
-            "Ativo": ativo_label,
-            "Rotulo": _short_asset_label(ativo_label),
-            "Nome": pos.get("nome"),
-            "Classe": pos.get("classe"),
-            "Peso (%)": round(peso_pct, 2),
-            "Valor": float(pos.get("valor_mercado") or 0),
-        }
-        for fator, coef in zip(_MACRO_FATORES, coefs):
-            row[fator] = round(peso_pct * float(coef), 2)
-        row["Exposicao Total"] = round(sum(row[f] for f in _MACRO_FATORES), 2)
-        rows.append(row)
-    return pd.DataFrame(rows)
+    return pd.DataFrame(_macro.dependencias_macro_ativos(posicoes))
 
 
 def _yf_symbol_for_pos(pos: dict) -> str | None:
@@ -1122,13 +1014,15 @@ def _fig_evolucao_patrimonial(snapshots: list) -> go.Figure:
     return fig
 
 
+_COR_DO_TOM_MACRO = {"negativo": _COR_NEGATIVO, "alerta": _COR_ALERTA, "info": _COR_INFO}
+_COR_KPI_MACRO = {**_COR_DO_TOM_MACRO, "positivo": _COR_POSITIVO}
+_MOLDE_MACRO = {"percentual": ("{:.2f}%", 1), "cambio": ("R$ {:.4f}", 1), "milhares": ("{:,.1f}k", 1000)}
+
+
 def _faixa_sensibilidade(v: float) -> tuple[str, str]:
     """(rótulo, cor) da faixa de sensibilidade de um fator macro."""
-    if v >= 70:
-        return "Alta", _COR_NEGATIVO
-    if v >= 50:
-        return "Moderada", _COR_ALERTA
-    return "Baixa", _COR_INFO
+    rotulo, tom = _macro.faixa_sensibilidade(v)
+    return rotulo, _COR_DO_TOM_MACRO[tom]
 
 
 def _fig_dependencias_macro(deps: list) -> go.Figure:
@@ -1150,14 +1044,14 @@ def _fig_dependencias_macro(deps: list) -> go.Figure:
         x=valores, y=fatores,
         orientation="h",
         marker_color=cores,
-        text=[f"{v:.0f}/100 · {f}" for v, f in zip(valores, faixas)],
+        text=[_macro.texto_leitura(v, f) for v, f in zip(valores, faixas)],
         textposition="outside",
         textfont={"size": 11, "color": "#E2E8F0"},
         customdata=faixas,
         hovertemplate=(
             "<b>%{y}</b><br>"
             "Sensibilidade: %{x:.0f} de 100 (%{customdata})<br>"
-            "<i>escala própria deste fator — não é fatia da carteira</i>"
+            f"<i>{_macro.DICA_GRAFICO_DEPENDENCIAS}</i>"
             "<extra></extra>"
         ),
     ))
@@ -1183,10 +1077,7 @@ def _fig_dependencias_macro(deps: list) -> go.Figure:
 
 def _sensibilidade_da_classe(classe: str, fator: str) -> float:
     """Sensibilidade 0–100 da classe ao fator (o coeficiente fixo, em %)."""
-    if fator not in _MACRO_FATORES:
-        return 0.0
-    coefs = _macro_coefs_for_class(classe)
-    return round(float(coefs[_MACRO_FATORES.index(fator)]) * 100, 0)
+    return _macro.sensibilidade_da_classe(classe, fator)
 
 
 def _fig_macro_ativos(df_macro: pd.DataFrame, fator: str) -> go.Figure:
@@ -1202,12 +1093,7 @@ def _fig_macro_ativos(df_macro: pd.DataFrame, fator: str) -> go.Figure:
 
     df = df_macro.sort_values(fator, ascending=False).head(12).iloc[::-1]
     valores = df[fator].tolist()
-    cores = [
-        _COR_NEGATIVO if v >= 10 else
-        _COR_ALERTA if v >= 5 else
-        _COR_INFO
-        for v in valores
-    ]
+    cores = [_COR_DO_TOM_MACRO[_macro.tom_contribuicao(float(v))] for v in valores]
     sens = [_sensibilidade_da_classe(c, fator) for c in df["Classe"]]
 
     fig = go.Figure(go.Bar(
@@ -1347,61 +1233,8 @@ def _rotulo_cotacao_viva(cv: dict | None) -> str:
 
 @user_cache_data(ttl=900)
 def _get_macro_dados() -> dict:
-    """Busca indicadores macro: BCB (SELIC, IPCA) + yfinance (câmbio, bolsas)."""
-    try:
-        import yfinance as yf
-    except Exception:
-        yf = None
-
-    # Sem valor de referência: quando a fonte falha o card diz "indisponível".
-    # Antes caía em Selic 14,75 / Ibovespa 130k fixos, exibidos como atuais.
-    dados: dict[str, float | None] = {
-        "selic":     None,
-        "ipca_12m":  None,
-        "cdi":       None,
-        "usdbrl":    None,
-        "ibovespa":  None,
-        "sp500":     None,
-    }
-
-    # BCB: Meta SELIC (432, a do Copom; a 4189 é a efetiva do mês, ~0,10 abaixo),
-    # IPCA 12M (13522, mensal) e CDI anualizado base
-    # 252 (4389 -- medido, não Selic − 0,10). REST com reserva SOAP: o host
-    # api.bcb.gov.br sumiu do DNS em 03/10/2026 e o card ficou "indisponível".
-    from core.bcb_sgs import ultimo_valor_sgs
-    for codigo, chave, janela in [(432, "selic", 15),
-                                  (13522, "ipca_12m", 120),
-                                  (4389, "cdi", 15)]:
-        try:
-            dados[chave] = ultimo_valor_sgs(codigo, janela_dias=janela)
-        except Exception:
-            pass
-
-    # yfinance: câmbio e bolsas
-    for sym, key in [
-        ("USDBRL=X", "usdbrl"),
-        ("^BVSP",    "ibovespa"),
-        ("^GSPC",    "sp500"),
-    ]:
-        if yf is None:
-            break
-        try:
-            hist = yf.Ticker(sym).history(period="5d")
-            if not hist.empty:
-                dados[key] = round(float(hist["Close"].iloc[-1]), 2)
-        except Exception:
-            pass
-
-    # Reserva do câmbio: PTAX venda do BCB (SGS 1). O Yahoo falha por símbolo
-    # na Cloud -- em 04/10/2026 trouxe Ibovespa e S&P mas não USDBRL=X.
-    if dados["usdbrl"] is None:
-        try:
-            ptax = ultimo_valor_sgs(1, janela_dias=10)
-            dados["usdbrl"] = round(ptax, 4) if ptax is not None else None
-        except Exception:
-            pass
-
-    return dados
+    """Indicadores do cenário macro (núcleo em core.investimentos_macro), em cache de 15 min."""
+    return _macro.buscar_indicadores_macro()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -2274,10 +2107,8 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         st.caption("Sem dados de alocação por classe.")
 
     # ── Cenário Macroeconômico ─────────────────────────────────────────────────
-    _secao_titulo_orig(
-        "🌐", "Cenário Macroeconômico",
-        "Dados atualizados a cada 15 minutos",
-    )
+    _icone_macro, _, _titulo_macro = _macro.TITULO_MACRO.partition(" ")
+    _secao_titulo_orig(_icone_macro, _titulo_macro, _macro.SUB_MACRO)
 
     macro = _get_macro_dados()
 
@@ -2285,44 +2116,21 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         valor = macro.get(chave)
         return "indisponível" if valor is None else molde.format(valor / escala)
 
-    cm1, cm2, cm3, cm4, cm5, cm6 = st.columns(6, gap="small")
-    with cm1:
-        st.markdown(_kpi_macro("SELIC", _fmt_macro("selic", "{:.2f}%"),
-                               "Meta SELIC a.a.", _COR_NEGATIVO),
-                    unsafe_allow_html=True)
-    with cm2:
-        st.markdown(_kpi_macro("IPCA 12M", _fmt_macro("ipca_12m", "{:.2f}%"),
-                               "Acumulado 12 meses", _COR_ALERTA),
-                    unsafe_allow_html=True)
-    with cm3:
-        st.markdown(_kpi_macro("CDI", _fmt_macro("cdi", "{:.2f}%"),
-                               "CDI anualizado (base 252)", _COR_ALERTA),
-                    unsafe_allow_html=True)
-    with cm4:
-        st.markdown(_kpi_macro("USD / BRL", _fmt_macro("usdbrl", "R$ {:.4f}"),
-                               "Câmbio atual", _COR_INFO),
-                    unsafe_allow_html=True)
-    with cm5:
-        st.markdown(_kpi_macro("IBOVESPA", _fmt_macro("ibovespa", "{:,.1f}k", 1000),
-                               "Índice Bovespa (pts)", _COR_POSITIVO),
-                    unsafe_allow_html=True)
-    with cm6:
-        st.markdown(_kpi_macro("S&P 500", _fmt_macro("sp500", "{:,.1f}k", 1000),
-                               "Índice S&P 500 (pts)", _COR_POSITIVO),
-                    unsafe_allow_html=True)
+    for col, (chave, titulo, detalhe, tom, formato) in zip(
+            st.columns(6, gap="small"), _macro.INDICADORES_MACRO):
+        molde, escala = _MOLDE_MACRO[formato]
+        with col:
+            st.markdown(_kpi_macro(titulo, _fmt_macro(chave, molde, escala), detalhe,
+                                   _COR_KPI_MACRO[tom]),
+                        unsafe_allow_html=True)
 
     detalhe_tecnico(
-        "Fontes: BCB/SGS (SELIC, IPCA, CDI; PTAX como reserva do câmbio) · Yahoo Finance "
-        "(câmbio, bolsas). Fonte fora do ar aparece como indisponível, nunca como valor fixo.",
+        _macro.FONTES_MACRO,
         codigo="investimentos.macro.fontes",
     )
 
     # ── Dependências Macro do Portfólio ────────────────────────────────────────
-    _secao_titulo_orig(
-        "📐", "Dependências Macro do Portfólio",
-        "Quanto a carteira reage a cada fator — seis medidas independentes, "
-        "de 0 a 100 cada",
-    )
+    _secao_titulo_orig("📐", "Dependências Macro do Portfólio", _macro.SUB_DEPENDENCIAS)
 
     deps = _calc_dependencias_macro(por_classe)
     if deps:
@@ -2330,24 +2138,11 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         # é correto. Cada fator tem escala própria porque o mesmo ativo reage a
         # vários ao mesmo tempo. Dizer isso ANTES do gráfico evita que o usuário
         # tente ler seis barras como fatias de um bolo.
-        st.info(
-            "**Cada fator tem escala própria, de 0 a 100.** As barras não são "
-            "fatias da carteira e **não somam 100%**. A mesma ação brasileira "
-            "reage ao mesmo tempo à Bolsa, ao risco fiscal e aos juros, então "
-            "aparece em mais de uma barra. A soma das seis barras aqui é "
-            f"{sum(d['exposicao'] for d in deps):.0f}, e isso é esperado. "
-            "Leia cada barra sozinha: *“de 0 a 100, o quanto minha carteira "
-            "sente este fator”*.",
-            icon="📐",
-        )
+        st.info(_macro.explicacao_dependencias(deps), icon="📐")
 
-        fator_max = max(deps, key=lambda d: d["exposicao"])
-        if fator_max["exposicao"] >= 60:
-            st.warning(
-                f"⚠️ Sensibilidade alta a **{fator_max['fator']}**: "
-                f"{fator_max['exposicao']:.0f} de 100 — considere diversificar "
-                "para reduzir a concentração nesse fator.",
-            )
+        alerta = _macro.alerta_concentracao(deps)
+        if alerta:
+            st.warning(alerta)
 
         col_chart, col_leg = st.columns([2, 1], gap="medium")
         with col_chart:
@@ -2362,37 +2157,34 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
                 f'<span style="color:var(--app-muted);">{_html.escape(d["fator"])}</span>'
                 f'<span style="color:{_cor_texto(_faixa_sensibilidade(d["exposicao"])[1])};'
                 f'font-weight:700;white-space:nowrap;">'
-                f'{d["exposicao"]:.0f}/100 · {_faixa_sensibilidade(d["exposicao"])[0]}'
+                f'{_macro.texto_leitura(d["exposicao"], _faixa_sensibilidade(d["exposicao"])[0])}'
                 f'</span></div>'
                 for d in sorted(deps, key=lambda d: -d["exposicao"])
+            )
+            _cor_do_tom = {"negativo": _COR_NEGATIVO, "alerta": _COR_ALERTA, "info": _COR_INFO}
+            _legenda_faixas = " · ".join(
+                f'<span style="color:{_cor_texto(_cor_do_tom[tom])};">■</span> {_html.escape(texto)}'
+                for texto, tom in _macro.LEGENDA_FAIXAS
             )
             st.markdown(
                 '<div style="font-size:0.76rem;color:var(--app-subtle);padding-top:10px;">'
                 '<b style="color:var(--app-muted);">Leitura por fator</b>'
                 f'{linhas_faixa}'
                 '<div style="margin-top:10px;">'
-                f'<span style="color:{_cor_texto(_COR_NEGATIVO)};">■</span> 70–100 alta · '
-                f'<span style="color:{_cor_texto(_COR_ALERTA)};">■</span> 50–69 moderada · '
-                f'<span style="color:{_cor_texto(_COR_INFO)};">■</span> 0–49 baixa'
+                f'{_legenda_faixas}'
                 '</div></div>',
                 unsafe_allow_html=True,
             )
-        st.caption(
-            "Como é calculado: cada classe de ativo tem uma sensibilidade fixa "
-            "(0 a 1) a cada fator; a barra é a média dessas sensibilidades "
-            "ponderada pelo peso das classes na carteira. Estimativa indicativa."
-        )
+        st.caption(_macro.COMO_CALCULA_DEPENDENCIAS)
     else:
-        st.caption("Sem dados de alocação para calcular dependências macro.")
+        st.caption(_macro.SEM_ALOCACAO)
 
 
     df_macro_ativos = _calc_dependencias_macro_ativos(posicoes)
     if not df_macro_ativos.empty:
         st.markdown("<br>", unsafe_allow_html=True)
         _secao_titulo_orig(
-            "\U0001F9ED", "Ativos expostos aos fatores macro",
-            "Quanto cada posição contribui, em pontos percentuais, para a "
-            "sensibilidade do fator escolhido",
+            "\U0001F9ED", "Ativos expostos aos fatores macro", _macro.SUB_ATIVOS,
         )
 
         fator_padrao = 0
@@ -2412,18 +2204,8 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         # um ativo não é "nível 3 de exposição": é o ativo respondendo por 3 dos
         # pontos de sensibilidade daquele fator. Explicar isso com a conta na
         # frente, e ancorar na barra da seção anterior, remove a ambiguidade.
-        _total_fator = float(df_macro_ativos[fator_sel].sum())
-        st.info(
-            f"**Como ler os números:** cada valor é quanto o ativo contribui, em "
-            f"**pontos percentuais (p.p.)**. Não é nota, nível nem ranking. "
-            f"A conta é `peso do ativo na carteira × sensibilidade da classe`. "
-            f"Exemplo: um ativo com 5% da carteira, numa classe de sensibilidade "
-            f"60/100, contribui com `5 × 0,60 = 3,0 p.p.`. "
-            f"A soma de **todos** os ativos dá "
-            f"**{_total_fator:.0f} de 100**, a mesma barra de "
-            f"*{fator_sel}* no gráfico acima.",
-            icon="🧭",
-        )
+        _total_fator = _macro.total_do_fator(df_macro_ativos[fator_sel].tolist())
+        st.info(_macro.explicacao_ativos(_total_fator, fator_sel), icon="🧭")
 
         col_exp_chart, col_exp_table = st.columns([2, 1], gap="medium")
         with col_exp_chart:
@@ -2456,22 +2238,14 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
                 hide_index=True,
                 column_config={
                     "Peso na carteira": st.column_config.NumberColumn(
-                        format="%.2f%%", help="Participação do ativo no valor de mercado."),
+                        format="%.2f%%", help=_macro.AJUDA_PESO),
                     "Sensib. classe": st.column_config.NumberColumn(
-                        format="%.0f/100",
-                        help="O quanto a CLASSE do ativo reage a este fator, "
-                             "de 0 (indiferente) a 100 (reage integralmente)."),
+                        format="%.0f/100", help=_macro.AJUDA_SENSIBILIDADE),
                     "Contribuição (p.p.)": st.column_config.NumberColumn(
-                        format="%.2f p.p.",
-                        help="Peso × sensibilidade. Somando todos os ativos "
-                             "resulta na sensibilidade total do fator."),
+                        format="%.2f p.p.", help=_macro.AJUDA_CONTRIBUICAO),
                 },
             )
-        st.caption(
-            "Sensibilidades são coeficientes fixos por classe de ativo — a "
-            "mesma tabela que alimenta as barras da seção anterior. Dois ativos "
-            "da mesma classe têm a mesma sensibilidade e diferem só pelo peso."
-        )
+        st.caption(_macro.NOTA_ATIVOS)
 
     st.markdown("<br>", unsafe_allow_html=True)
     _secao_titulo_orig(

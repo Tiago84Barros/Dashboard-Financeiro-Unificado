@@ -9,6 +9,8 @@ export interface Coluna<L> {
   valor: (linha: L) => Valor
   formatar?: (v: Valor, linha: L | null) => string
   alinhar?: "esq" | "dir"
+  /** Explicação curta da coluna (aparece ao passar o mouse no cabeçalho). */
+  ajuda?: string
 }
 export interface Ordem { chave: string; sentido: "asc" | "desc" }
 
@@ -20,6 +22,8 @@ interface Props<L> {
   ordemInicial?: Ordem
   /** Total calculado na API: a tabela só o exibe. */
   total?: Record<string, Valor>
+  /** Altura máxima em px: a tabela rola por dentro e o cabeçalho fica fixo. */
+  alturaMax?: number
 }
 
 const vazio = (v: Valor) => v === null || (typeof v === "number" && Number.isNaN(v))
@@ -34,7 +38,7 @@ function comparar(a: Valor, b: Valor): number {
   return String(a).localeCompare(String(b), "pt-BR")
 }
 
-export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, total }: Props<L>) {
+export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, total, alturaMax }: Props<L>) {
   const [ordem, setOrdem] = useState<Ordem | undefined>(ordemInicial)
 
   const ordenadas = useMemo(() => {
@@ -72,14 +76,14 @@ export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, tota
   const celula = (c: Coluna<L>, v: Valor, l: L | null) => (c.formatar ?? formatarPadrao)(v, l)
 
   return (
-    <div className="overflow-x-auto">
+    <div className={alturaMax ? "overflow-auto" : "overflow-x-auto"} style={alturaMax ? { maxHeight: alturaMax } : undefined}>
       <table aria-label={rotulo} className="w-full text-sm">
-        <thead>
+        <thead className={alturaMax ? "sticky top-0 z-10" : undefined} style={alturaMax ? { background: "var(--cartao)" } : undefined}>
           <tr>
             {colunas.map((c) => (
               <th key={c.chave} scope="col" className={`px-2 py-1 ${alinhamento(c)}`}
                   aria-sort={ordem?.chave === c.chave ? (ordem.sentido === "asc" ? "ascending" : "descending") : "none"}>
-                <button type="button" onClick={() => alternar(c.chave)} className="font-semibold">{c.rotulo}</button>
+                <button type="button" onClick={() => alternar(c.chave)} title={c.ajuda} className="font-semibold">{c.rotulo}</button>
               </th>
             ))}
           </tr>

@@ -62,3 +62,38 @@ export function pontosPercentuais(v: number | null | undefined): string {
   if (!valido(v)) return ND
   return `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "always" }).format(v * 100)} p.p.`
 }
+
+// Meio-par ("halfEven") arredonda o empate exato como o format do Python:
+// 130,25 -> "130,2". O Intl enxerga o decimal curto (5.12345) e o trata como
+// empate; o Python usa o valor binario exato (5.1235). Por isso o Intl recebe os
+// digitos exatos do double (toPrecision(21)), e o resultado bate com o Python.
+const meioPar = (casas: number) => {
+  const f = new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: casas, maximumFractionDigits: casas, roundingMode: "halfEven",
+  } as Intl.NumberFormatOptions)
+  return (v: number) => f.format(v.toPrecision(21) as unknown as number)
+}
+const CAMBIO = meioPar(4)
+const MILHARES = meioPar(1)
+const CASAS = new Map<number, (v: number) => string>()
+
+/** Cambio com quatro casas: "R$ 5,1234". */
+export function cambio(v: number | null | undefined): string {
+  return valido(v) ? `R$ ${CAMBIO(v)}` : ND
+}
+
+/** Pontos de indice em milhares, uma casa: 130250 -> "130,2k". */
+export function milhares(v: number | null | undefined): string {
+  return valido(v) ? `${MILHARES(v / 1000)}k` : ND
+}
+
+/** Numero com `casas` decimais fixas, meio-par: (3, 2) -> "3,00". */
+export function casasFixas(v: number | null | undefined, casas: number): string {
+  if (!valido(v)) return ND
+  let f = CASAS.get(casas)
+  if (!f) {
+    f = meioPar(casas)
+    CASAS.set(casas, f)
+  }
+  return f(v)
+}

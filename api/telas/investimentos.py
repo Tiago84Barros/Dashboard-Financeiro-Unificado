@@ -1,7 +1,12 @@
-"""Rotas da tela Investimentos (etapa 4a), só GET."""
+"""Rotas da tela Investimentos (etapas 4a e 4b), só GET."""
 from fastapi import APIRouter
 
-from api.investimentos_payload import montar_base, montar_dashboard
+from api.investimentos_payload import (
+    montar_base,
+    montar_dashboard,
+    montar_dependencias,
+    montar_macro,
+)
 
 router = APIRouter(prefix="/api")
 
@@ -14,3 +19,13 @@ def base() -> dict:
 @router.get("/investimentos/dashboard")
 def dashboard() -> dict:
     return montar_dashboard()
+
+
+@router.get("/investimentos/macro")
+def macro() -> dict:
+    return montar_macro()
+
+
+@router.get("/investimentos/dependencias")
+def dependencias() -> dict:
+    return montar_dependencias()
