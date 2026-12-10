@@ -55,13 +55,15 @@ from core.cartao_credito import (
     classify_card_movement as _classify_card_movement,  # noqa: F401
     clean_card_description as _clean_card_description,
     extract_card_final as _extract_card_final,  # noqa: F401
+    evolucao_mensal_compras,
     insights_cartao,
     is_credit_card_invoice_source as _is_credit_card_invoice_source,  # noqa: F401
     movement_invoice_value as _movement_invoice_value,  # noqa: F401
     norm_ui_text as _norm_ui_text,
     normalize_merchant_name as _normalize_merchant_name,  # noqa: F401
     opcoes_filtros_cartao,
-    padrao_ano_mes,
+    ordenar_lancamentos_cartao,
+    padrao_filtros_cartao,
     prepare_category_analysis as _prepare_category_analysis,
     prepare_future_invoice_projection as _prepare_future_invoice_projection,
     prepare_installment_analysis as _prepare_installment_analysis,
@@ -69,7 +71,9 @@ from core.cartao_credito import (
     prepare_non_consumption as _prepare_non_consumption,
     prepare_recurring_analysis as _prepare_recurring_analysis,
     summary_credit_card as _summary_credit_card,
+    tabela_detalhada_cartao,
     to_timestamp as _to_timestamp,  # noqa: F401
+    totais_fora_do_consumo,
 )
 # isort: on
 from core.categorias import listar as listar_categorias
@@ -2294,8 +2298,7 @@ def _prepare_subscriptions(df: pd.DataFrame) -> list[dict]:
 def _render_card_filters(df: pd.DataFrame, selected_year: int, selected_month: int) -> dict:
     opcoes = opcoes_filtros_cartao(df)
     year_options: list[object] = ["Todos"] + opcoes["anos"]
-    ano_padrao, default_month = padrao_ano_mes(df, selected_year, selected_month)
-    default_year = ano_padrao if ano_padrao is not None else "Todos"
+    default_year, default_month = padrao_filtros_cartao(df, selected_year, selected_month)
     month_labels = {f"{m:02d} - {_MESES_PT[m]}": m for m in range(1, 13)}
     month_options = ["Todos"] + list(month_labels.keys())
     default_month_label = next((label for label, month in month_labels.items() if month == default_month), "Todos")
@@ -2439,12 +2442,7 @@ def _fig_horizontal_bar(df: pd.DataFrame, label_col: str, value_col: str, color:
 
 
 def _fig_monthly_evolution(df: pd.DataFrame) -> go.Figure:
-    compras = df[df["tipo_lancamento"] == "compra"]
-    monthly = (
-        compras.groupby(["ano_mes", "mes_label"], as_index=False)
-        .agg(total=("valor_fatura", "sum"))
-        .sort_values("ano_mes")
-    )
+    monthly = evolucao_mensal_compras(df)
     fig = go.Figure(go.Scatter(
         x=monthly["mes_label"],
         y=monthly["total"],
@@ -2489,12 +2487,7 @@ def _fig_future_projection(projection_df: pd.DataFrame) -> go.Figure:
 
 
 def _fig_non_consumption(df: pd.DataFrame) -> go.Figure:
-    base = df[df["tipo_lancamento"].isin(["tarifa", "estorno", "pagamento", "ajuste"])]
-    agg = (
-        base.groupby("tipo_lancamento", as_index=False)
-        .agg(total=("valor_abs", "sum"))
-        .sort_values("total", ascending=True)
-    )
+    agg = totais_fora_do_consumo(df)
     colors = {
         "tarifa": "#F6C90E",
         "estorno": _COR_RECEITA,
@@ -3060,7 +3053,7 @@ def _tab_cartao(d: dict, selected_year: int, selected_month: int) -> None:
 
     st.markdown("<br>", unsafe_allow_html=True)
     with st.expander("Tabela detalhada de lançamentos", expanded=False):
-        detail = df.sort_values(["data_vencimento", "data_compra"], ascending=[False, False]).copy()
+        detail = ordenar_lancamentos_cartao(df)
 
         modo_edicao = st.toggle(
             "✏️ Editar lançamentos",
@@ -3071,25 +3064,7 @@ def _tab_cartao(d: dict, selected_year: int, selected_month: int) -> None:
         if modo_edicao:
             _editor_cartao_detalhado(detail)
         else:
-            detail["Vencimento"] = detail["data_vencimento"].dt.strftime("%d/%m/%Y")
-            detail["Compra"] = detail["data_compra"].dt.strftime("%d/%m/%Y")
-            detail["Tipo"] = detail["tipo_lancamento"].str.title()
-            detail["Valor fatura"] = detail["valor_fatura"]
-            # O status é chave interna ("possivel"); .title() a publicava sem
-            # acento na tabela. O rótulo é traduzido só aqui, na exibição.
-            detail["Recorrência"] = detail["recorrencia_status"].map(
-                {"recorrente": "Recorrente", "possivel": "Possível"}).fillna("—")
-            cols = [
-                "Vencimento", "Compra", "final_cartao", "Tipo", "estabelecimento",
-                "categoria", "installment_label", "Recorrência", "Valor fatura", "source",
-            ]
-            display = detail[cols].rename(columns={
-                "final_cartao": "Final",
-                "estabelecimento": "Descrição",
-                "categoria": "Categoria",
-                "installment_label": "Parcela",
-                "source": "Origem",
-            })
+            display = tabela_detalhada_cartao(detail)
             _render_money_dataframe(display, ["Valor fatura"])
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -3104,14 +3079,8 @@ def _tab_cartao(d: dict, selected_year: int, selected_month: int) -> None:
 
 def _evolucao_compras_mensal(df: pd.DataFrame) -> list[dict]:
     """Série [{label, total}] das compras do cartão por mês de vencimento."""
-    compras = df[df["tipo_lancamento"] == "compra"].copy()
-    if compras.empty:
-        return []
-    grp = (compras.groupby("ano_mes", as_index=False)
-           .agg(total=("valor_fatura", "sum"),
-                label=("mes_label", "first")))
-    grp = grp.sort_values("ano_mes")
-    return [{"label": str(r["label"]), "total": round(float(r["total"]), 2)}
+    grp = evolucao_mensal_compras(df)
+    return [{"label": str(r["mes_label"]), "total": round(float(r["total"]), 2)}
             for _, r in grp.iterrows()]
 
 

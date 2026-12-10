@@ -1,4 +1,4 @@
-"""Controle Financeiro para o app web: o que a aba Dashboard mostra, em JSON.
+"""Controle Financeiro para o app web: o que as abas Dashboard, Análises, Tabelas e Cartão mostram, em JSON.
 
 Os montadores não desenham nada e não gravam nada. As regras moram em
 ``core.controle_financeiro_painel`` e ``core.controle_indicadores`` (a view do
@@ -24,18 +24,23 @@ import pandas as pd
 from api.comum import TelaIndisponivel, ler_fonte
 from core.card_categorization import REVIEW_SENTINEL
 from core.cartao_credito import (
+    ROTULO_RECORRENCIA,
     TIPOS_LANCAMENTO,
     apply_card_filters,
     card_rows_dataframe,
+    evolucao_mensal_compras,
     insights_cartao,
     opcoes_filtros_cartao,
-    padrao_ano_mes,
+    ordenar_lancamentos_cartao,
+    padrao_filtros_cartao,
     prepare_category_analysis,
     prepare_future_invoice_projection,
     prepare_installment_analysis,
     prepare_merchant_analysis,
     prepare_non_consumption,
     summary_credit_card,
+    tabela_detalhada_cartao,
+    totais_fora_do_consumo,
 )
 from core.config import settings
 from core.controle import (
@@ -548,7 +553,6 @@ def montar_extratos(
 # /cartao
 # ─────────────────────────────────────────────────────────────────────────────
 
-_RECORRENCIA_ROTULO = {"recorrente": "Recorrente", "possivel": "Possível"}
 _TOM_INSIGHT = {"warning": "alerta", "success": "positivo", "info": "info"}
 
 
@@ -576,7 +580,7 @@ def _id_json(valor: Any) -> Any:
 
 
 def _rotulo_recorrencia(status: Any) -> str:
-    return _RECORRENCIA_ROTULO.get(status, "—")
+    return ROTULO_RECORRENCIA.get(status, "—")
 
 
 def _opcoes_cartao(df_all: pd.DataFrame) -> dict:
@@ -591,7 +595,8 @@ def _filtros_cartao(
     parceladas: bool, valor_minimo: float,
 ) -> dict:
     """Filtros de fato aplicados. Valor fora das opções cai no padrão, como o ``selectbox``."""
-    ano_padrao, mes_padrao = padrao_ano_mes(df_all, ref_ano, ref_mes)
+    ano_padrao, mes_padrao = padrao_filtros_cartao(df_all, ref_ano, ref_mes)
+    ano_padrao = None if isinstance(ano_padrao, str) else ano_padrao  # "Todos" = sem filtro
     if isinstance(ano, str) and ano.strip().lower() == ANO_TODOS:
         ano_ok = None
     else:
@@ -672,9 +677,7 @@ def _parcelas_cartao(df: pd.DataFrame, avisos: list[str]) -> tuple[dict, pd.Data
 
 
 def _fora_do_consumo(df: pd.DataFrame) -> dict:
-    base = df[df["tipo_lancamento"].isin(["tarifa", "estorno", "pagamento", "ajuste"])]
-    por_tipo = (base.groupby("tipo_lancamento", as_index=False).agg(total=("valor_abs", "sum"))
-                .sort_values("total", ascending=True))
+    por_tipo = totais_fora_do_consumo(df)
     nao_consumo = prepare_non_consumption(df).head(20)
     return {
         "por_tipo": [{"tipo": r["tipo_lancamento"], "total": _num(r["total"])}
@@ -687,28 +690,29 @@ def _fora_do_consumo(df: pd.DataFrame) -> dict:
 
 
 def _evolucao_cartao(df: pd.DataFrame) -> list[dict]:
-    """Compras por mês de vencimento, como ``_fig_monthly_evolution``; vazia com menos de 2 meses."""
-    compras = df[df["tipo_lancamento"] == "compra"]
-    if compras["ano_mes"].nunique() < 2:
+    """Compras por mês de vencimento (a série do gráfico da view); vazia com menos de 2 meses."""
+    mensal = evolucao_mensal_compras(df)
+    if mensal["ano_mes"].nunique() < 2:
         return []
-    mensal = (compras.groupby(["ano_mes", "mes_label"], as_index=False)
-              .agg(total=("valor_fatura", "sum")).sort_values("ano_mes"))
     return [{"ano_mes": r["ano_mes"], "rotulo": r["mes_label"], "total": _num(r["total"])}
             for _, r in mensal.iterrows()]
 
 
 def _lancamentos_cartao(df: pd.DataFrame) -> dict:
-    """Tabela detalhada: mesma ordem e colunas do expander da view (modo leitura)."""
-    detalhe = df.sort_values(["data_vencimento", "data_compra"], ascending=[False, False])
+    """Tabela detalhada: o quadro da view (modo leitura), mais ``id`` e as datas em ISO."""
+    detalhe = ordenar_lancamentos_cartao(df)
+    tabela = tabela_detalhada_cartao(detalhe)
     return {
         "linhas": [{
-            "id": _id_json(r["id"]), "vencimento": _dia_iso(r["data_vencimento"]),
-            "compra": _dia_iso(r["data_compra"]), "final": r["final_cartao"],
-            "tipo": str(r["tipo_lancamento"]).title(), "descricao": r["estabelecimento"],
-            "categoria": r["categoria"], "parcela": r["installment_label"],
-            "recorrencia": _rotulo_recorrencia(r["recorrencia_status"]),
-            "valor_fatura": _num(r["valor_fatura"]), "origem": r["source"],
-        } for _, r in detalhe.head(LIMITE_LANCAMENTOS_CARTAO).iterrows()],
+            "id": _id_json(bruto["id"]), "vencimento": _dia_iso(bruto["data_vencimento"]),
+            "compra": _dia_iso(bruto["data_compra"]), "final": linha["Final"],
+            "tipo": linha["Tipo"], "descricao": linha["Descrição"],
+            "categoria": linha["Categoria"], "parcela": linha["Parcela"],
+            "recorrencia": linha["Recorrência"], "valor_fatura": _num(linha["Valor fatura"]),
+            "origem": linha["Origem"],
+        } for (_, bruto), (_, linha) in zip(
+            detalhe.head(LIMITE_LANCAMENTOS_CARTAO).iterrows(),
+            tabela.head(LIMITE_LANCAMENTOS_CARTAO).iterrows(), strict=True)],
         "total": len(detalhe),
         "limite": LIMITE_LANCAMENTOS_CARTAO,
     }

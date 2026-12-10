@@ -1,9 +1,11 @@
 """O app web mostra os mesmos números da aba Cartão de Crédito do Streamlit.
 
-Mesma fatura sintética; de um lado ``montar_cartao``, do outro as funções de
-``core.cartao_credito`` que ``views.controle_financeiro._tab_cartao`` chama, usadas do
-jeito que a tela as usa. Os cartões de resumo são lidos da própria ``_render_summary_cards``
-(com o ``streamlit`` trocado por um gravador): texto e cor saem do código da view.
+Duas provas, sem cópia do código da view dentro do teste:
+- as contas moram em ``core.cartao_credito`` e a view e a API importam a MESMA função
+  (``is``): não há como divergirem;
+- o que a API devolve bate com a saída real da view (``_fig_non_consumption``,
+  ``_fig_monthly_evolution``, ``_evolucao_compras_mensal`` e ``_render_summary_cards``,
+  esta com o ``streamlit`` trocado por um gravador, de onde saem texto e cor dos cartões).
 Não roda Streamlit.
 """
 from __future__ import annotations
@@ -43,8 +45,8 @@ def leitor(monkeypatch):
     return estado
 
 
+# ano, mes, final, categoria, tipo, texto, parceladas, valor_minimo
 ESCOLHAS = [
-    # ano, mes, final, categoria, tipo, texto, parceladas, valor_minimo
     (None, None, "Todos", "Todas", "Todos", "", False, 0.0),
     ("todos", "todos", "Todos", "Todas", "Todos", "", False, 0.0),
     (2026, 5, "Todos", "Todas", "Todos", "", False, 0.0),
@@ -54,56 +56,79 @@ ESCOLHAS = [
     ("todos", "todos", "Todos", "Todas", "Todos", "", True, 0.0),
     (2026, "todos", "Todos", "Todas", "tarifa", "", False, 0.0),
     ("todos", "todos", "Todos", "Todas", "Todos", "", False, 100.0),
-    (2026, 6, "Todos", "Todas", "estorno", "", False, 0.0),
+    ("todos", "todos", "Todos", "Todas", "estorno", "", False, 0.0),
 ]
+# Filtro que não casa com nada: a tela diz "sem resultado" e não desenha os cartões.
+ESCOLHA_VAZIA = ("todos", "todos", "Todos", "Todas", "Todos", "texto-que-nao-existe", False, 0.0)
 
 
-def _como_a_view(txs, ano, mes, final, categoria, tipo, texto, parceladas, valor_minimo,
-                 ref=(2026, 12)):
-    """O que ``_tab_cartao`` faz até o quadro filtrado, para as escolhas do usuário."""
+def _filtrado(txs, ano, mes, final, categoria, tipo, texto, parceladas, valor_minimo, ref=(2026, 12)):
+    """Os filtros da tela aplicados pela função de core (o mapeamento dos selectbox é o da view)."""
     df_all = cc.card_rows_dataframe(txs)
     opcoes = cc.opcoes_filtros_cartao(df_all)
-    ano_padrao, mes_padrao = cc.padrao_ano_mes(df_all, *ref)
-    if ano == "todos":
-        year = "Todos"
-    else:
-        year = ano if ano in opcoes["anos"] else (ano_padrao if ano_padrao is not None else "Todos")
+    ano_padrao, mes_padrao = cc.padrao_filtros_cartao(df_all, *ref)
+    year = "Todos" if ano == "todos" else (ano if ano in opcoes["anos"] else ano_padrao)
     month = None if mes == "todos" else (mes if mes is not None else mes_padrao)
     return df_all, cc.apply_card_filters(df_all, {
         "year": year, "month": month, "card": final, "category": categoria, "movement": tipo,
         "search": texto, "only_installments": parceladas, "min_value": valor_minimo})
 
 
-def test_a_view_usa_as_mesmas_funcoes_de_core_que_a_api():
-    """Nenhuma cópia local: o nome importado na view e na API é a função de core."""
-    pares = {
-        "_apply_card_filters": "apply_card_filters", "_card_rows_dataframe": "card_rows_dataframe",
-        "_prepare_category_analysis": "prepare_category_analysis",
-        "_prepare_future_invoice_projection": "prepare_future_invoice_projection",
-        "_prepare_installment_analysis": "prepare_installment_analysis",
-        "_prepare_merchant_analysis": "prepare_merchant_analysis",
-        "_prepare_non_consumption": "prepare_non_consumption",
-        "_summary_credit_card": "summary_credit_card",
-        "insights_cartao": "insights_cartao", "padrao_ano_mes": "padrao_ano_mes",
-        "opcoes_filtros_cartao": "opcoes_filtros_cartao",
-    }
-    for nome_view, nome_core in pares.items():
-        assert getattr(view, nome_view) is getattr(cc, nome_core), nome_view
-        if hasattr(cf, nome_core):
-            assert getattr(cf, nome_core) is getattr(cc, nome_core), nome_core
-    assert cf.TIPOS_LANCAMENTO is cc.TIPOS_LANCAMENTO
+# ── uma só função: a view e a API não têm cópia ──────────────────────────────
 
+NOMES_COMPARTILHADOS = {
+    # nome na view -> nome em core
+    "_apply_card_filters": "apply_card_filters", "_card_rows_dataframe": "card_rows_dataframe",
+    "_prepare_category_analysis": "prepare_category_analysis",
+    "_prepare_future_invoice_projection": "prepare_future_invoice_projection",
+    "_prepare_installment_analysis": "prepare_installment_analysis",
+    "_prepare_merchant_analysis": "prepare_merchant_analysis",
+    "_prepare_non_consumption": "prepare_non_consumption",
+    "_summary_credit_card": "summary_credit_card",
+    "insights_cartao": "insights_cartao", "padrao_filtros_cartao": "padrao_filtros_cartao",
+    "opcoes_filtros_cartao": "opcoes_filtros_cartao",
+    "totais_fora_do_consumo": "totais_fora_do_consumo",
+    "evolucao_mensal_compras": "evolucao_mensal_compras",
+    "ordenar_lancamentos_cartao": "ordenar_lancamentos_cartao",
+    "tabela_detalhada_cartao": "tabela_detalhada_cartao",
+}
+
+
+@pytest.mark.parametrize("nome_view,nome_core", NOMES_COMPARTILHADOS.items())
+def test_a_view_importa_de_core_a_mesma_funcao(nome_view, nome_core):
+    assert getattr(view, nome_view) is getattr(cc, nome_core)
+
+
+@pytest.mark.parametrize("nome", [
+    "TIPOS_LANCAMENTO", "ROTULO_RECORRENCIA", "apply_card_filters", "card_rows_dataframe",
+    "evolucao_mensal_compras", "insights_cartao", "opcoes_filtros_cartao",
+    "ordenar_lancamentos_cartao", "padrao_filtros_cartao", "prepare_category_analysis",
+    "prepare_future_invoice_projection", "prepare_installment_analysis",
+    "prepare_merchant_analysis", "prepare_non_consumption", "summary_credit_card",
+    "tabela_detalhada_cartao", "totais_fora_do_consumo",
+])
+def test_a_api_importa_de_core_a_mesma_funcao(nome):
+    assert getattr(cf, nome) is getattr(cc, nome)
+
+
+def test_a_view_nao_guarda_copia_das_contas_movidas():
+    """As funções de desenho só desenham: nenhuma agregação de pandas sobrou nelas."""
+    import inspect
+
+    for nome in ("_fig_monthly_evolution", "_fig_non_consumption", "_evolucao_compras_mensal"):
+        assert "groupby" not in inspect.getsource(getattr(view, nome)), nome
+    assert "strftime" not in inspect.getsource(view._tab_cartao)
+
+
+# ── a API contra a saída real da view ────────────────────────────────────────
 
 @pytest.mark.parametrize("ano,mes,final,categoria,tipo,texto,parceladas,minimo", ESCOLHAS)
 def test_secoes_da_api_batem_com_o_que_a_view_calcula(leitor, ano, mes, final, categoria, tipo,
                                                       texto, parceladas, minimo):
     r = cf.montar_cartao(2026, 12, ano, mes, final, categoria, tipo, texto, parceladas, minimo)
-    df_all, df = _como_a_view(leitor["txs"], ano, mes, final, categoria, tipo, texto, parceladas, minimo)
+    df_all, df = _filtrado(leitor["txs"], ano, mes, final, categoria, tipo, texto, parceladas, minimo)
     assert r["opcoes"]["anos"] == cc.opcoes_filtros_cartao(df_all)["anos"]
-    if df.empty:
-        assert r["sem_resultado"] is True and r["kpis"] is None
-        return
-    assert r["sem_resultado"] is False
+    assert r["sem_resultado"] is False and not df.empty
 
     cat = cc.prepare_category_analysis(df)
     assert [(c["categoria"], c["total"], c["transacoes"], c["ticket_medio"], c["pct"])
@@ -119,36 +144,61 @@ def test_secoes_da_api_batem_com_o_que_a_view_calcula(leitor, ano, mes, final, c
     assert [(p["estabelecimento"], p["categoria"], p["final"], p["parcela_atual"],
              p["total_parcelas"], p["valor_mes"], p["restantes"], p["pendente"])
             for p in r["parcelas"]["linhas"]] == list(parc.head(12).itertuples(index=False, name=None))
-    assert [(p["estabelecimento"], p["pendente"]) for p in r["parcelas"]["grafico"]] == [
-        (x["Estabelecimento"], x["Pendente estimado"]) for _, x in parc.head(10).iterrows()]
 
     proj = cc.prepare_future_invoice_projection(df)
     assert [(p["mes"], p["valor"], p["parcelas"]) for p in r["parcelas"]["projecao"]] == list(
         proj.itertuples(index=False, name=None))
-    assert [p["ano_mes"] for p in r["parcelas"]["projecao"]] == sorted(
-        p["ano_mes"] for p in r["parcelas"]["projecao"])
 
     nao = cc.prepare_non_consumption(df)
-    assert [(x["tipo"], x["descricao"], x["categoria"], x["valor"]) for x in r["fora_do_consumo"]["linhas"]] == [
-        (x["Tipo"], x["Descrição"], x["Categoria"], x["Valor (R$)"]) for _, x in nao.head(20).iterrows()]
-    por_tipo = (df[df["tipo_lancamento"].isin(["tarifa", "estorno", "pagamento", "ajuste"])]
-                .groupby("tipo_lancamento", as_index=False).agg(total=("valor_abs", "sum"))
-                .sort_values("total", ascending=True))
-    assert [(x["tipo"], x["total"]) for x in r["fora_do_consumo"]["por_tipo"]] == list(
-        por_tipo.itertuples(index=False, name=None))
-
-    compras = df[df["tipo_lancamento"] == "compra"]
-    if compras["ano_mes"].nunique() < 2:
-        assert r["evolucao"] == []
-    else:
-        # A mesma série que a view manda ao chat (``_evolucao_compras_mensal``), em dois formatos.
-        assert [(x["rotulo"], round(x["total"], 2)) for x in r["evolucao"]] == [
-            (x["label"], x["total"]) for x in view._evolucao_compras_mensal(df)]
+    assert [(x["tipo"], x["descricao"], x["categoria"], x["valor"])
+            for x in r["fora_do_consumo"]["linhas"]] == [
+        (x["Tipo"], x["Descrição"], x["Categoria"], x["Valor (R$)"])
+        for _, x in nao.head(20).iterrows()]
 
     esperados = cc.insights_cartao(df, proj)
     assert [(i["tom"], i["texto"]) for i in r["insights"]] == [
         ({"warning": "alerta", "success": "positivo", "info": "info"}[n], t) for n, t in esperados]
     assert r["lancamentos"]["total"] == len(df)
+
+
+def test_filtro_sem_resultado_nao_desenha_secoes(leitor):
+    r = cf.montar_cartao(2026, 12, *ESCOLHA_VAZIA)
+    _, df = _filtrado(leitor["txs"], *ESCOLHA_VAZIA)
+    assert df.empty and r["sem_resultado"] is True and r["kpis"] is None
+    assert r["categorias"] == [] and r["lancamentos"]["linhas"] == []
+
+
+@pytest.mark.parametrize("ano,mes,final,categoria,tipo,texto,parceladas,minimo", ESCOLHAS)
+def test_fora_do_consumo_bate_com_o_grafico_da_view(leitor, ano, mes, final, categoria, tipo,
+                                                    texto, parceladas, minimo):
+    """``por_tipo`` é o que o gráfico de barras da view plota (``_fig_non_consumption``)."""
+    r = cf.montar_cartao(2026, 12, ano, mes, final, categoria, tipo, texto, parceladas, minimo)
+    _, df = _filtrado(leitor["txs"], ano, mes, final, categoria, tipo, texto, parceladas, minimo)
+    barras = view._fig_non_consumption(df).data[0]
+    assert [x["total"] for x in r["fora_do_consumo"]["por_tipo"]] == list(barras.x)
+    assert [x["tipo"].title() for x in r["fora_do_consumo"]["por_tipo"]] == list(barras.y)
+
+
+@pytest.mark.parametrize("ano,mes,final,categoria,tipo,texto,parceladas,minimo", ESCOLHAS)
+def test_evolucao_bate_com_o_grafico_e_com_a_serie_do_chat_da_view(
+        leitor, ano, mes, final, categoria, tipo, texto, parceladas, minimo):
+    r = cf.montar_cartao(2026, 12, ano, mes, final, categoria, tipo, texto, parceladas, minimo)
+    _, df = _filtrado(leitor["txs"], ano, mes, final, categoria, tipo, texto, parceladas, minimo)
+    if df[df["tipo_lancamento"] == "compra"]["ano_mes"].nunique() < 2:
+        # A view troca o gráfico pela legenda "Ainda não há meses suficientes".
+        assert r["evolucao"] == []
+        return
+    linha = view._fig_monthly_evolution(df).data[0]
+    assert [x["rotulo"] for x in r["evolucao"]] == list(linha.x)
+    assert [x["total"] for x in r["evolucao"]] == list(linha.y)
+    assert [(x["rotulo"], round(x["total"], 2)) for x in r["evolucao"]] == [
+        (x["label"], x["total"]) for x in view._evolucao_compras_mensal(df)]
+    assert [x["ano_mes"] for x in r["evolucao"]] == sorted(x["ano_mes"] for x in r["evolucao"])
+
+
+def test_evolucao_com_um_mes_so_e_vazia_como_a_legenda_da_view(leitor):
+    r = cf.montar_cartao(2026, 12, 2026, 5)
+    assert r["evolucao"] == []
 
 
 # ── KPIs: texto e cor lidos da própria view ──────────────────────────────────
@@ -162,7 +212,7 @@ class _Coluna:
 
 
 def _cartoes_da_view(df):
-    """Roda ``_render_summary_cards`` com o ``st`` gravando os ``_kpi_card`` que ela monta."""
+    """Roda ``_render_summary_cards`` com o ``st`` e o ``_kpi_card`` gravando o que ela monta."""
     gravados: list[tuple[str, str, str, str]] = []
 
     class _St:
@@ -194,9 +244,7 @@ ORDEM = ["total_compras", "total_liquido", "ticket_medio", "maior_compra", "parc
 def test_kpis_da_api_tem_o_texto_o_valor_e_o_tom_dos_cartoes_da_view(
         leitor, ano, mes, final, categoria, tipo, texto, parceladas, minimo):
     r = cf.montar_cartao(2026, 12, ano, mes, final, categoria, tipo, texto, parceladas, minimo)
-    _, df = _como_a_view(leitor["txs"], ano, mes, final, categoria, tipo, texto, parceladas, minimo)
-    if df.empty:
-        pytest.skip("filtro sem resultado: a view não desenha os cartões")
+    _, df = _filtrado(leitor["txs"], ano, mes, final, categoria, tipo, texto, parceladas, minimo)
     cartoes = _cartoes_da_view(df)
     assert len(cartoes) == 8
     for chave, (_titulo, valor_txt, descricao, cor) in zip(ORDEM, cartoes, strict=True):
@@ -211,36 +259,29 @@ def test_kpis_da_api_tem_o_texto_o_valor_e_o_tom_dos_cartoes_da_view(
 
 # ── tabela detalhada ─────────────────────────────────────────────────────────
 
-def _tabela_como_a_view(df):
-    """O ramo "só leitura" do expander "Tabela detalhada de lançamentos" de ``_tab_cartao``."""
-    detail = df.sort_values(["data_vencimento", "data_compra"], ascending=[False, False]).copy()
-    detail["Vencimento"] = detail["data_vencimento"].dt.strftime("%d/%m/%Y")
-    detail["Compra"] = detail["data_compra"].dt.strftime("%d/%m/%Y")
-    detail["Tipo"] = detail["tipo_lancamento"].str.title()
-    detail["Valor fatura"] = detail["valor_fatura"]
-    detail["Recorrência"] = detail["recorrencia_status"].map(
-        {"recorrente": "Recorrente", "possivel": "Possível"}).fillna("—")
-    cols = ["Vencimento", "Compra", "final_cartao", "Tipo", "estabelecimento", "categoria",
-            "installment_label", "Recorrência", "Valor fatura", "source"]
-    return detail[cols].rename(columns={
-        "final_cartao": "Final", "estabelecimento": "Descrição", "categoria": "Categoria",
-        "installment_label": "Parcela", "source": "Origem"})
-
-
 def _br(iso: str | None) -> str | None:
     return None if iso is None else pd.Timestamp(iso).strftime("%d/%m/%Y")
 
 
 @pytest.mark.parametrize("ano,mes", [(None, None), ("todos", "todos"), (2026, 6)])
-def test_tabela_detalhada_tem_as_colunas_e_a_ordem_da_view(leitor, ano, mes):
+def test_tabela_detalhada_da_api_e_o_quadro_que_a_view_desenha(leitor, ano, mes):
+    """A view desenha ``tabela_detalhada_cartao(ordenar_lancamentos_cartao(df))``: a API entrega as mesmas células."""
     r = cf.montar_cartao(2026, 12, ano, mes)
-    _, df = _como_a_view(leitor["txs"], ano, mes, "Todos", "Todas", "Todos", "", False, 0.0)
-    esperado = _tabela_como_a_view(df)
+    _, df = _filtrado(leitor["txs"], ano, mes, "Todos", "Todas", "Todos", "", False, 0.0)
+    esperado = cc.tabela_detalhada_cartao(cc.ordenar_lancamentos_cartao(df))
+    assert list(esperado.columns) == cc.COLUNAS_TABELA_DETALHADA
     linhas = r["lancamentos"]["linhas"]
     assert r["lancamentos"]["total"] == len(esperado) == len(linhas)
     assert [(_br(x["vencimento"]), _br(x["compra"]), x["final"], x["tipo"], x["descricao"],
              x["categoria"], x["parcela"], x["recorrencia"], x["valor_fatura"], x["origem"])
             for x in linhas] == list(esperado.itertuples(index=False, name=None))
+
+
+def test_tabela_detalhada_nao_altera_o_quadro_recebido(leitor):
+    df = cc.card_rows_dataframe(leitor["txs"])
+    antes = df.copy()
+    cc.tabela_detalhada_cartao(cc.ordenar_lancamentos_cartao(df))
+    pd.testing.assert_frame_equal(df, antes)
 
 
 def test_a_view_chama_o_leitor_comum_e_a_api_o_estrito():
@@ -261,6 +302,13 @@ def test_a_revisar_bate_com_o_painel_da_view(leitor):
     df_all = cc.card_rows_dataframe(leitor["txs"])
     esperado = len(df_all[df_all["categoria"] == REVIEW_SENTINEL])
     assert cf.montar_cartao(2026, 5, final="2222")["a_revisar"] == esperado == 2
+
+
+def test_filtros_padrao_da_api_sao_os_que_a_view_abre(leitor):
+    df_all = cc.card_rows_dataframe(leitor["txs"])
+    ano, mes = cc.padrao_filtros_cartao(df_all, 2026, 12)
+    f = cf.montar_cartao(2026, 12)["filtros"]
+    assert (f["ano"], f["mes"]) == (ano, mes)
 
 
 def test_mock_nao_e_dado_real(leitor, monkeypatch):

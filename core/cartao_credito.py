@@ -443,6 +443,75 @@ def prepare_non_consumption(df: pd.DataFrame) -> pd.DataFrame:
     return base[["Data", "Tipo", "Descrição", "Categoria", "Valor (R$)"]].sort_values("Valor (R$)", ascending=False)
 
 
+TIPOS_FORA_DO_CONSUMO = ("tarifa", "estorno", "pagamento", "ajuste")
+
+# O status é chave interna ("possivel"); o rótulo com acento é traduzido só na exibição.
+ROTULO_RECORRENCIA = {"recorrente": "Recorrente", "possivel": "Possível"}
+
+COLUNAS_TABELA_DETALHADA = [
+    "Vencimento", "Compra", "Final", "Tipo", "Descrição", "Categoria", "Parcela",
+    "Recorrência", "Valor fatura", "Origem",
+]
+
+
+def totais_fora_do_consumo(df: pd.DataFrame) -> pd.DataFrame:
+    """Total por tipo de tarifa, estorno, pagamento e ajuste, do menor para o maior.
+
+    Colunas ``tipo_lancamento`` e ``total``. É a conta do gráfico "Tarifas, estornos
+    e pagamentos".
+    """
+    base = df[df["tipo_lancamento"].isin(TIPOS_FORA_DO_CONSUMO)]
+    return (
+        base.groupby("tipo_lancamento", as_index=False)
+        .agg(total=("valor_abs", "sum"))
+        .sort_values("total", ascending=True)
+    )
+
+
+def evolucao_mensal_compras(df: pd.DataFrame) -> pd.DataFrame:
+    """Compras por mês de vencimento, em ordem de mês.
+
+    Colunas ``ano_mes``, ``mes_label`` e ``total`` (soma de ``valor_fatura``). É a
+    conta do gráfico "Evolução mensal dos gastos no cartão".
+    """
+    compras = df[df["tipo_lancamento"] == "compra"]
+    return (
+        compras.groupby(["ano_mes", "mes_label"], as_index=False)
+        .agg(total=("valor_fatura", "sum"))
+        .sort_values("ano_mes")
+    )
+
+
+def ordenar_lancamentos_cartao(df: pd.DataFrame) -> pd.DataFrame:
+    """Lançamentos do mais novo para o mais antigo (vencimento, depois compra)."""
+    return df.sort_values(["data_vencimento", "data_compra"], ascending=[False, False]).copy()
+
+
+def tabela_detalhada_cartao(detail: pd.DataFrame) -> pd.DataFrame:
+    """Quadro do expander "Tabela detalhada de lançamentos" (modo leitura).
+
+    Recebe o quadro já ordenado por ``ordenar_lancamentos_cartao`` e devolve as
+    colunas de ``COLUNAS_TABELA_DETALHADA``, na mesma ordem de linhas.
+    """
+    detail = detail.copy()
+    detail["Vencimento"] = detail["data_vencimento"].dt.strftime("%d/%m/%Y")
+    detail["Compra"] = detail["data_compra"].dt.strftime("%d/%m/%Y")
+    detail["Tipo"] = detail["tipo_lancamento"].str.title()
+    detail["Valor fatura"] = detail["valor_fatura"]
+    detail["Recorrência"] = detail["recorrencia_status"].map(ROTULO_RECORRENCIA).fillna("—")
+    cols = [
+        "Vencimento", "Compra", "final_cartao", "Tipo", "estabelecimento",
+        "categoria", "installment_label", "Recorrência", "Valor fatura", "source",
+    ]
+    return detail[cols].rename(columns={
+        "final_cartao": "Final",
+        "estabelecimento": "Descrição",
+        "categoria": "Categoria",
+        "installment_label": "Parcela",
+        "source": "Origem",
+    })
+
+
 def summary_credit_card(df: pd.DataFrame) -> dict:
     compras = df[df["tipo_lancamento"] == "compra"]
     tarifas = df[df["tipo_lancamento"] == "tarifa"]
@@ -497,6 +566,12 @@ def padrao_ano_mes(df: pd.DataFrame, ano_ref: int, mes_ref: int) -> tuple[int | 
         )
     default_month = mes_ref if mes_ref in available_months else (available_months[-1] if available_months else mes_ref)
     return default_year, default_month
+
+
+def padrao_filtros_cartao(df: pd.DataFrame, ano_ref: int, mes_ref: int) -> tuple[int | str, int | None]:
+    """Ano e mês que os filtros abrem selecionados: ``padrao_ano_mes`` com ``"Todos"`` no lugar de ``None``."""
+    ano_padrao, mes_padrao = padrao_ano_mes(df, ano_ref, mes_ref)
+    return (ano_padrao if ano_padrao is not None else "Todos"), mes_padrao
 
 
 def opcoes_filtros_cartao(df: pd.DataFrame) -> dict:
