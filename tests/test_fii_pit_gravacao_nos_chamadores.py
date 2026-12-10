@@ -123,3 +123,25 @@ def test_gravacao_anterior_a_decisao_nao_bloqueia():
     # sem coluna, sem linhas ou sem data: nada a afirmar (o motor ja recusa a falta da coluna)
     assert aviso_gravacao_tardia(pd.DataFrame(), "2026-03-31") is None
     assert aviso_gravacao_tardia(pd.DataFrame({"created_at": [None]}), "2026-03-31") is None
+
+
+def test_amortizacao_ou_ticker_de_fora_nao_esconde_gravacao_tardia():
+    """Codex P2 (#854): uma amortizacao gravada cedo, ou o provento de um ticker
+    fora do universo, nao pode esconder que a RENDA dos fundos so foi gravada
+    depois da decisao."""
+    import pandas as pd
+
+    from data_pipeline.market.fii_pit import aviso_gravacao_tardia
+
+    gravados = pd.DataFrame({
+        "ticker": ["AAAA11", "AAAA11", "ZZZZ11"],
+        "type": ["AMORTIZAÇÃO", "RENDIMENTO", "RENDIMENTO"],
+        "created_at": [pd.Timestamp("2020-01-05", tz="UTC"),
+                       pd.Timestamp("2026-06-05", tz="UTC"),
+                       pd.Timestamp("2020-02-01", tz="UTC")],
+    })
+    # sem a correcao o minimo seria 2020-01-05 e o aviso sumia
+    texto = aviso_gravacao_tardia(gravados, "2026-03-31", ["AAAA11"])
+    assert texto and "2026-06-05" in texto
+    # sem universo, ainda so a renda conta: o ZZZZ11 de 2020 e renda e vale
+    assert aviso_gravacao_tardia(gravados, "2026-03-31") is None

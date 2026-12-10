@@ -415,16 +415,26 @@ def _dividendos_conhecidos_em(
     return {str(t): g for t, g in div.groupby("ticker")}
 
 
-def aviso_gravacao_tardia(gravados: pd.DataFrame, primeira_decisao) -> str | None:
+def aviso_gravacao_tardia(
+    gravados: pd.DataFrame, primeira_decisao, tickers=None,
+) -> str | None:
     """Texto de bloqueio quando o banco so gravou proventos DEPOIS da decisao.
 
     Com o corte por ``created_at`` (H6b-2), uma decisao anterior a primeira
     gravacao nao ve provento nenhum: o resultado sai vazio e sem erro, o que
     parece "nenhum fundo elegivel" e e so a data da carga. Quem chama usa o
     texto como bloqueio explicito, em vez de deixar o vazio passar por achado.
+
+    A primeira gravacao conta so a RENDA (``apenas_renda``, a mesma regra de
+    ``_dividendos_do_bundle``) e, com ``tickers``, so a dos fundos do universo
+    reconstruido: uma amortizacao gravada cedo, ou um ticker de fora, nao pode
+    esconder que toda a renda dos fundos foi gravada depois da decisao.
     """
     if gravados is None or gravados.empty or "created_at" not in gravados.columns:
         return None
+    gravados = apenas_renda(gravados)
+    if tickers is not None and "ticker" in gravados.columns:
+        gravados = gravados[gravados["ticker"].isin({str(t) for t in tickers})]
     criado = pd.to_datetime(gravados["created_at"], errors="coerce", utc=True).dropna()
     if criado.empty:
         return None
@@ -1356,10 +1366,11 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
             blockers.append("security master histórico B3 ainda não carregado")
         # Bloqueia quando NENHUMA decisao ve renda gravada; se so as mais
         # antigas nao veem, o aviso vai nas metricas, sem bloquear.
-        aviso = aviso_gravacao_tardia(gravados, end)
+        aviso = aviso_gravacao_tardia(gravados, end, prices["ticker"].unique())
         if aviso:
             blockers.append(aviso)
-        backtest["aviso_gravacao"] = aviso_gravacao_tardia(gravados, start)
+        backtest["aviso_gravacao"] = aviso_gravacao_tardia(
+            gravados, start, prices["ticker"].unique())
         status = "passed" if not blockers else "blocked"
         validation_id = conn.execute(text("""
             INSERT INTO market.fii_validation_runs (

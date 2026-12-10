@@ -163,8 +163,9 @@ def coletar(conn) -> dict:
         dividendos_gravados=gravados))
     if snaps.empty:
         return {"status": "blocked", "blockers": ["nenhum snapshot em 31/03"]}
-    aviso = aviso_gravacao_tardia(gravados, max(datas))
-    aviso_parcial = aviso_gravacao_tardia(gravados, min(datas))
+    universo = prices["ticker"].unique()
+    aviso = aviso_gravacao_tardia(gravados, max(datas), universo)
+    aviso_parcial = aviso_gravacao_tardia(gravados, min(datas), universo)
     if aviso:
         # Vazio por data de carga nao e achado: bloqueia com a causa escrita.
         return {"status": "blocked", "blockers": [aviso]}
