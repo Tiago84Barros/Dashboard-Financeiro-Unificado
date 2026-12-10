@@ -389,7 +389,7 @@ def test_decimal_do_banco_nao_quebra_o_json(fontes):
 
 def test_base_marca_analises_como_disponivel(fontes):
     b = cf.montar_base(HOJE)
-    assert [s["disponivel"] for s in b["secoes"]] == [True] * 4 + [False]
+    assert [s["disponivel"] for s in b["secoes"]] == [True] * 5
 
 
 def test_leitor_estrito_de_cartao_levanta_e_o_comum_segue_devolvendo_lista_vazia(monkeypatch):

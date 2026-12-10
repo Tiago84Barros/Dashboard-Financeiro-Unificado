@@ -111,9 +111,12 @@ def cesta_mais_recente(cestas: Sequence[SnapshotPessoal]) -> SnapshotPessoal | N
 
 
 def cestas_do_dono_estrito(user_id: str) -> list[SnapshotPessoal]:
-    """Cestas guardadas do dono. SÓ SELECT. Dono vazio, banco fora ou falha de leitura levantam erro.
+    """Cestas guardadas do dono. SÓ SELECT. Dono vazio ou banco fora levantam erro.
 
-    Nunca devolve lista vazia por falha: "sem cesta" e "não consegui ler" são coisas diferentes.
+    Sem chave Fernet configurada, só o banco remoto é lido e a falha dele levanta erro: "sem
+    cesta" e "não consegui ler" não se confundem. Com a chave configurada, porém,
+    ``RepositorioSnapshotsIpca.listar`` engole a falha de conexão/SQL do banco remoto e devolve o
+    cofre local, que pode estar vazio; nesse caso uma lista vazia NÃO prova que o dono não tem cesta.
     """
     if not user_id:
         raise ValueError("Dono da cesta não configurado.")
