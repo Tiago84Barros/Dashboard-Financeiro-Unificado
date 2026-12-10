@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { dashInvFixture, mockarApi } from "@/test/investimentos"
+import { dashInvFixture, depsInvFixture, macroInvFixture, mockarApi } from "@/test/investimentos"
 import { Dashboard } from "./Dashboard"
 import type { DashboardInvest } from "./tipos"
 
@@ -13,7 +13,7 @@ const n = (s: string | null) => (s ?? "").replace(/[\u00a0\u202f]/g, " ")
 const com = (resto: Partial<DashboardInvest>): DashboardInvest => ({ ...dashInvFixture, ...resto })
 
 async function abrir(dados: DashboardInvest) {
-  mockarApi({ dashboard: dados })
+  mockarApi({ dashboard: dados, macro: macroInvFixture, dependencias: depsInvFixture })
   render(<Dashboard />)
   await screen.findByTestId("kpi-patrimonio")
 }
@@ -32,7 +32,7 @@ describe("Dashboard de Investimentos", () => {
     expect(texto("renda")).toContain("R$ 50,00")
     expect(texto("dy")).toContain("5,00%")
     expect(texto("ativos")).toContain("2")
-    expect(screen.getAllByTestId(/^kpi-/)).toHaveLength(7)
+    expect(screen.getAllByTestId(/^kpi-(?!macro-)/)).toHaveLength(7)
   })
 
   it("valor nulo vira traço", async () => {
@@ -87,5 +87,14 @@ describe("Dashboard de Investimentos", () => {
     await abrir(com({ avisos: ["Fonte X atrasada."] }))
     expect(screen.getByText(dashInvFixture.nota)).toBeInTheDocument()
     expect(screen.getByText(/Fonte X atrasada\./)).toBeInTheDocument()
+  })
+
+  it("as seções macro aparecem depois da Distribuição", async () => {
+    await abrir(dashInvFixture)
+    await screen.findByTestId("kpi-macro-selic")
+    const distrib = screen.getByText("🟠 Distribuição do Portfólio")
+    const macro = screen.getByText("🌐 Cenário Macroeconômico")
+    expect(distrib.compareDocumentPosition(macro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await screen.findByText("📐 Dependências Macro do Portfólio")).toBeInTheDocument()
   })
 })

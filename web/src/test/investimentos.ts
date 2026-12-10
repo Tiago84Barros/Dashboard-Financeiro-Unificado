@@ -1,5 +1,5 @@
 import { vi } from "vitest"
-import type { BaseInvest, DashboardInvest } from "@/telas/investimentos/tipos"
+import type { BaseInvest, DashboardInvest, DependenciasInvest, MacroInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -62,7 +62,73 @@ export const dashInvFixture: DashboardInvest = {
     { nome: "Ações", valor: 600, cor: null },
     { nome: "FIIs", valor: 400, cor: null },
   ],
-  nota: "Cenário macroeconômico, dependências e correlação ainda estão no Streamlit.",
+  nota: "Correlação entre ativos ainda está no Streamlit.",
+  avisos: [],
+}
+
+export const macroInvFixture: MacroInvest = {
+  titulo: "🌐 Cenário Macroeconômico",
+  subtitulo: "Dados atualizados a cada 15 minutos",
+  kpis: [
+    { id: "macro-selic", titulo: "SELIC", valor: 10.5, formato: "percentual", detalhe: "Meta SELIC a.a.", tom: "negativo" },
+    { id: "macro-ipca_12m", titulo: "IPCA 12M", valor: 4.25, formato: "percentual", detalhe: "Acumulado 12 meses", tom: "alerta" },
+    { id: "macro-cdi", titulo: "CDI", valor: null, formato: "percentual", detalhe: "CDI anualizado (base 252)", tom: "alerta" },
+    { id: "macro-usdbrl", titulo: "USD / BRL", valor: 5.4322, formato: "cambio", detalhe: "Câmbio atual", tom: "info" },
+    { id: "macro-ibovespa", titulo: "IBOVESPA", valor: 130250, formato: "milhares", detalhe: "Índice Bovespa (pts)", tom: "positivo" },
+    { id: "macro-sp500", titulo: "S&P 500", valor: 6002, formato: "milhares", detalhe: "Índice S&P 500 (pts)", tom: "positivo" },
+  ],
+  fontes: "Fontes: BCB/SGS (SELIC, IPCA, CDI; PTAX como reserva do câmbio) · Yahoo Finance (câmbio, bolsas). Fonte fora do ar aparece como indisponível, nunca como valor fixo.",
+  avisos: [],
+}
+
+const fator = (f: string, e: number, faixa: string, tom: "negativo" | "alerta" | "info") =>
+  ({ fator: f, exposicao: e, faixa, tom, texto: `${e.toFixed(0)}/100 · ${faixa}` })
+// (toFixed só para montar a fixture; o texto real vem do Python.)
+const fatoresFixture = [
+  fator("Brasil / Risco Fiscal", 76, "Alta", "negativo"),
+  fator("Selic / CDI / Juros", 50, "Moderada", "alerta"),
+  fator("Bolsa Brasil", 52.2, "Moderada", "alerta"),
+  fator("Câmbio / Dólar", 7.2, "Baixa", "info"),
+  fator("Renda Variável EUA", 7.2, "Baixa", "info"),
+  fator("Inflação / IPCA", 44, "Baixa", "info"),
+]
+
+export const depsInvFixture: DependenciasInvest = {
+  titulo: "📐 Dependências Macro do Portfólio",
+  subtitulo: "Quanto a carteira reage a cada fator — seis medidas independentes, de 0 a 100 cada",
+  fatores: fatoresFixture,
+  soma: 236.6,
+  explicacao: "**Cada fator tem escala própria, de 0 a 100.** As barras não são fatias da carteira e **não somam 100%**.",
+  alerta: "⚠️ Sensibilidade alta a **Brasil / Risco Fiscal**: 76 de 100 — considere diversificar para reduzir a concentração nesse fator.",
+  leitura: [...fatoresFixture].sort((a, b) => b.exposicao - a.exposicao),
+  legenda_faixas: [
+    { rotulo: "70–100 alta", tom: "negativo" }, { rotulo: "50–69 moderada", tom: "alerta" }, { rotulo: "0–49 baixa", tom: "info" },
+  ],
+  como_calcula: "Como é calculado: cada classe de ativo tem uma sensibilidade fixa (0 a 1) a cada fator.",
+  dica_grafico: "escala própria deste fator — não é fatia da carteira",
+  vazio: null,
+  ativos: {
+    titulo: "🧭 Ativos expostos aos fatores macro",
+    subtitulo: "Quanto cada posição contribui, em pontos percentuais, para a sensibilidade do fator escolhido",
+    fatores: fatoresFixture.map((f) => f.fator),
+    fator_padrao: "Brasil / Risco Fiscal",
+    por_fator: Object.fromEntries(fatoresFixture.map((f) => [f.fator, {
+      total: f.exposicao,
+      explicacao: `**Como ler os números:** a conta é \`peso do ativo na carteira × sensibilidade da classe\`. A soma dá **${f.exposicao.toFixed(0)} de 100**, a mesma barra de *${f.fator}*.`,
+      linhas: [
+        { ticker: "AAAA3", ativo: "AAAA3", rotulo: "AAAA3", classe: "Ações BR", peso: 60, sensibilidade: f.fator === "Bolsa Brasil" ? 85 : 90,
+          contribuicao: f.fator === "Bolsa Brasil" ? 51 : 54, tom: "negativo" as const },
+        { ticker: "TSELIC2029", ativo: "Tesouro Selic 2029", rotulo: "Tesouro Selic 2029", classe: "Tesouro Direto", peso: 40,
+          sensibilidade: 55, contribuicao: 22, tom: "negativo" as const },
+      ],
+    }])),
+    nota: "Sensibilidades são coeficientes fixos por classe de ativo — a mesma tabela que alimenta as barras da seção anterior.",
+    ajuda: {
+      peso: "Participação do ativo no valor de mercado.",
+      sensibilidade: "O quanto a CLASSE do ativo reage a este fator, de 0 (indiferente) a 100 (reage integralmente).",
+      contribuicao: "Peso × sensibilidade. Somando todos os ativos resulta na sensibilidade total do fator.",
+    },
+  },
   avisos: [],
 }
 
