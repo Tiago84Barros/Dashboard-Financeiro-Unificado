@@ -39,7 +39,9 @@ function Conteudo({ dash }: { dash: DashboardInvest }) {
   const { estado, evolucao, radar, acoes, distribuicao } = dash
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Colunas pela largura do cartão, não da janela: com o menu lateral,
+          quatro colunas a 1024 px cortavam patrimônios de seis dígitos. */}
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
         {dash.kpis.map((k, i) => (
           <KpiCard key={k.id} id={k.id} titulo={k.titulo} valor={valorKpi(k)} detalhe={k.detalhe} tom={k.tom} atrasoMs={i * 40} />
         ))}
@@ -69,7 +71,9 @@ function Conteudo({ dash }: { dash: DashboardInvest }) {
       </Secao>
 
       <Secao titulo="🎯 Análise de Risco">
-        <div className="grid gap-4 lg:grid-cols-2">
+        {/* Duas colunas só em telas bem largas: o radar precisa de largura
+            para os rótulos dos eixos não saírem cortados. */}
+        <div className="grid gap-4 xl:grid-cols-2">
           <Cartao titulo="🎯 Radar de Risco">
             <GraficoRadar rotulo="Radar de risco" eixos={radar.eixos} />
             <p className="mt-1 text-xs" style={suave}>{radar.legenda}</p>

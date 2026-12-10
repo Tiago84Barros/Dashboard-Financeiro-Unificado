@@ -306,7 +306,8 @@ a mostrar "—" também (antes R$ 0,00 e 0,00%).
 Diferenças aceitas (layout além do Streamlit, números iguais):
 
 - A linha de metadados e os selos ficam juntos, numa faixa sob o título.
-- Os KPIs ficam em quatro colunas na primeira linha e três na segunda.
+- Os KPIs se distribuem em quantas colunas a largura permitir (cada cartão tem no mínimo 15rem), para que valores de seis dígitos não saiam cortados.
+- O radar quebra os rótulos dos eixos em linhas curtas e não mostra a escala numérica no eixo; a nota aparece ao passar o mouse ("x/10"). A Análise de Risco fica em duas colunas só em telas bem largas.
 - Visão Geral, Análise de Risco e Distribuição ficam em duas colunas em telas
   largas.
 - Os proventos acumulados do último ponto aparecem numa linha de texto sob o
