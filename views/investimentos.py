@@ -2143,7 +2143,10 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
                                    _COR_KPI_MACRO[tom]),
                         unsafe_allow_html=True)
 
-    detalhe_tecnico(_macro.FONTES_MACRO, codigo="investimentos.macro.fontes")
+    detalhe_tecnico(
+        _macro.FONTES_MACRO,
+        codigo="investimentos.macro.fontes",
+    )
 
     # ── Dependências Macro do Portfólio ────────────────────────────────────────
     _secao_titulo_orig("📐", "Dependências Macro do Portfólio", _macro.SUB_DEPENDENCIAS)
