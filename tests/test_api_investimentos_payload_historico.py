@@ -160,13 +160,21 @@ def test_proventos_ativo_converte_a_lista(monkeypatch):
     assert r["ativos"] == ["AAAA3", "BBBB4"]
     r = ip.montar_proventos_ativo(None, None, None, "AAAA3, ")
     assert r["ativos"] == ["AAAA3"]
-    vazio = ip.montar_proventos_ativo(None, None, None, "")
-    assert vazio["ativos"] == ["BBBB4", "AAAA3"]
+
+
+def test_proventos_ativo_ausente_usa_o_padrao_e_vazio_pede_escolha(monkeypatch):
+    _usa(monkeypatch)
+    ausente = ip.montar_proventos_ativo(None, None, None, None)
+    assert ausente["ativos"] == ["BBBB4", "AAAA3"] and ausente["avisos"] == []
+    limpo = ip.montar_proventos_ativo(None, None, None, "")
+    assert limpo["ativos"] == [] and limpo["vazio"] == hist.ESCOLHA_UM_ATIVO
 
 
 def test_proventos_ativo_sem_proventos(monkeypatch):
     _usa(monkeypatch, proventos=RuntimeError("falhou"))
-    assert ip.montar_proventos_ativo(None, None, None, None)["vazio"] == hist.SEM_PROVENTOS_POR_ATIVO
+    r = ip.montar_proventos_ativo(None, None, None, None)
+    assert r["vazio"] == hist.SEM_PROVENTOS_POR_ATIVO
+    assert ip.painel.AVISO_PROVENTOS in r["avisos"]
 
 
 def test_montar_base_marca_historico_disponivel(monkeypatch):

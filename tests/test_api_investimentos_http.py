@@ -86,3 +86,12 @@ def test_proventos_ativo_repassa_a_query_string(monkeypatch):
 def test_historico_nao_aceita_escrita():
     assert cliente.post("/api/investimentos/historico", json={}).status_code == 405
     assert cliente.post("/api/investimentos/historico/proventos-ativo", json={}).status_code == 405
+
+
+def test_ativos_vazio_chega_como_texto_vazio_e_ausente_como_none(monkeypatch):
+    visto = []
+    monkeypatch.setattr(investimentos, "montar_proventos_ativo",
+                        lambda s, p, a, ativos: visto.append(ativos) or {})
+    cliente.get("/api/investimentos/historico/proventos-ativo?ativos=")
+    cliente.get("/api/investimentos/historico/proventos-ativo")
+    assert visto == ["", None]

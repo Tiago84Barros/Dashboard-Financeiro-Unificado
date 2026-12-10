@@ -393,11 +393,19 @@ def montar_historico() -> dict[str, Any]:
 
 def montar_proventos_ativo(situacao: str | None, periodo: str | None, agrup: str | None,
                            ativos: str | None) -> dict[str, Any]:
-    """Comparação por ativo. Valor inválido cai no padrão (o core normaliza)."""
+    """Comparação por ativo. Valor inválido cai no padrão (o core normaliza).
+
+    Contrato de ``ativos``: ausente (None) = os 5 maiores pagadores; presente e
+    vazio ("", isto é, ``?ativos=``) = seleção limpa, e o core devolve o texto
+    "escolha ao menos um ativo". O front envia ``ativos=`` ao limpar a seleção.
+    """
     carteira = _carteira()
-    proventos = _proventos([])
+    avisos: list[str] = []
+    proventos = _proventos(avisos)
     eventos = (proventos or {}).get("eventos") or []
-    lista = [a.strip() for a in ativos.split(",") if a.strip()] if ativos else None
-    return hist.proventos_por_ativo(
+    lista = None if ativos is None else [a.strip() for a in ativos.split(",") if a.strip()]
+    saida = hist.proventos_por_ativo(
         eventos, carteira, situacao or "Todos", periodo or "Todo o histórico",
-        agrup or "Anual", lista or None)
+        agrup or "Anual", lista)
+    saida["avisos"] = avisos
+    return saida
