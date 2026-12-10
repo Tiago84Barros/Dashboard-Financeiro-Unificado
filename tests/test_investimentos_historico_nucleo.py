@@ -162,7 +162,7 @@ def test_parcelas_sem_custo_e_amortizacao():
 
 def _evo_cheia(**kw):
     snaps = [
-        _snap("2023-01", "jan/23", exterior_sem_preco=["SPY"], sem_preco=["AAAA3"],
+        _snap("2023-01", "jan/23", exterior_sem_preco=["ZZZZ34"], sem_preco=["AAAA3"],
               a_custo=["TIPCA2029"]),
         _snap("2023-02", "fev/23", vi=None, sem_preco=["AAAA3"]),
     ]
@@ -191,7 +191,7 @@ def test_avisos_ordem_completa():
     assert por["exterior_historico_nao_recomposto"]["legenda"] == (
         "O exterior só está incluído no ponto de hoje.")
     assert por["exterior_sem_cotacao_na_data"]["texto"] == (
-        "Exterior sem cotação na data, fora da soma: jan/23 (SPY).")
+        "Exterior sem cotação na data, fora da soma: jan/23 (ZZZZ34).")
     assert por["exterior_sem_cotacao_na_data"]["legenda"] == (
         "Em algumas datas o exterior ficou fora da soma.")
     assert por["tesouro_historico_nao_recomposto"]["legenda"] == (

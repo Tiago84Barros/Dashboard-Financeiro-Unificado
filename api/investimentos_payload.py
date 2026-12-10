@@ -378,6 +378,10 @@ def montar_historico() -> dict[str, Any]:
     mensal = anual = None
     if proventos is not None:
         hist_mensal = proventos.get("historico_mensal") or []
+        # Gêmeo de duas linhas da ligação mensal/anual de views/investimentos.py:
+        # a tela guarda a própria cópia porque testes fixam o código-fonte dela.
+        # A regra (anual cai para o mensal sem a série anual) vem do core
+        # (anual_de_mensal) e está testada no core e na API.
         hist_anual = proventos.get("historico_anual") or hist.anual_de_mensal(hist_mensal)
         mensal = hist.resumo_proventos(hist_mensal, "Mensal")
         anual = hist.resumo_proventos(hist_anual, "Anual")

@@ -476,8 +476,9 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
   carteira" e mostra o aviso da API.
 - A posição anterior ao extrato é só leitura: a frase "Para declarar ou
   apagar, use o Streamlit." substitui o editor.
-- Os avisos de cada bloco saem com a legenda logo abaixo; os avisos da fonte
-  de proventos saem acima do gráfico de proventos por ativo.
+- Os avisos de cada bloco saem com a legenda logo abaixo. Os avisos de fonte
+  que falhou saem uma vez só, no fim da aba; o bloco de proventos por ativo
+  mostra acima do gráfico só os que não estão lá.
 - Os "Detalhes técnicos" (metodologia, procedência) ficam em blocos recolhidos.
 
 ## Medida de tempo

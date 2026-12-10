@@ -492,8 +492,8 @@ def posicao_anterior(realizado: dict | None, declarados: dict) -> dict | None:
         "explicacao": EXPLICACAO_POSICAO_ANTERIOR,
         "pendentes": [
             {"ativo": t, "quantidade": d["qtd"], "valor": d["valor"],
-             "primeira_venda": (str(d["primeira_venda"])[:10]
-                                if d.get("primeira_venda") else None)}
+             # Valor cru, como a tela do Streamlit sempre mostrou.
+             "primeira_venda": d.get("primeira_venda")}
             for t, d in sorted(pendentes.items(), key=lambda x: -x[1]["valor"])
         ],
         "nota_pendentes": NOTA_PENDENTES,
