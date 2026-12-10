@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { FiltroBusca, FiltroSelecao, useFiltroUrl } from "./Filtros"
+import { FiltroBusca, FiltroMarca, FiltroSelecao, useFiltroUrl } from "./Filtros"
 
 beforeEach(() => { window.location.hash = "#/tela" })
 afterEach(() => vi.useRealTimers())
@@ -87,5 +87,38 @@ describe("FiltroBusca", () => {
     act(() => { window.location.hash = "#/tela?q=beta" })
     act(() => { vi.advanceTimersByTime(100) })
     expect(campo.value).toBe("gam")
+  })
+})
+
+describe("FiltroMarca", () => {
+  it("começa desmarcada e marcar grava 1 na URL", async () => {
+    render(<FiltroMarca nome="f" rotulo="Incluir fatura" />)
+    const caixa = screen.getByLabelText("Incluir fatura") as HTMLInputElement
+    expect(caixa.checked).toBe(false)
+    fireEvent.click(caixa)
+    await waitFor(() => expect(window.location.hash).toBe("#/tela?f=1"))
+    expect(caixa.checked).toBe(true)
+  })
+
+  it("desmarcar limpa a chave da URL", async () => {
+    window.location.hash = "#/tela?f=1&outro=x"
+    render(<FiltroMarca nome="f" rotulo="Incluir fatura" />)
+    const caixa = screen.getByLabelText("Incluir fatura") as HTMLInputElement
+    expect(caixa.checked).toBe(true)
+    fireEvent.click(caixa)
+    await waitFor(() => expect(window.location.hash).toBe("#/tela?outro=x"))
+    expect(caixa.checked).toBe(false)
+  })
+
+  it("lê a URL: só 1 marca; outro valor cai em desmarcada", () => {
+    window.location.hash = "#/tela?f=sim"
+    render(<FiltroMarca nome="f" rotulo="Incluir fatura" />)
+    expect((screen.getByLabelText("Incluir fatura") as HTMLInputElement).checked).toBe(false)
+  })
+
+  it("acompanha a URL quando ela muda por fora", async () => {
+    render(<FiltroMarca nome="f" rotulo="Incluir fatura" />)
+    act(() => { window.location.hash = "#/tela?f=1" })
+    await waitFor(() => expect((screen.getByLabelText("Incluir fatura") as HTMLInputElement).checked).toBe(true))
   })
 })

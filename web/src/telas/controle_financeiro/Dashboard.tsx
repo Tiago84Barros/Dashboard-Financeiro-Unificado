@@ -7,26 +7,14 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { SeloFonte } from "@/kit/SeloFonte"
 import { Tabela, type Coluna, type Valor } from "@/kit/Tabela"
-import { dataCurta, moeda, percentual, percentualDeFracao, valido } from "@/lib/format"
-import { corDoTom } from "@/lib/tons"
+import { dataCurta, moeda, percentual, percentualDeFracao } from "@/lib/format"
 import { buscarDashboard } from "./api"
-import type { Dashboard as Dados, Lancamento, TomLancamento } from "./tipos"
+import { corLancamento, valorLancamento } from "./lancamento"
+import type { Dashboard as Dados } from "./tipos"
 
 const TAMANHO_DESCRICAO = 38
 
 const mudo = { color: "var(--texto-suave)" } as const
-
-/** `neutro` (transferência) só existe no lançamento: pintado aqui, sem mexer no tipo global de tom. */
-const corLancamento = (tom: TomLancamento): string => (tom === "neutro" ? "var(--texto-suave)" : corDoTom(tom))
-
-/** Entrada (+) e saída (−) levam sinal; aporte e transferência, não. Valor cru vem com sinal: usa-se o absoluto. */
-function valorLancamento(l: Lancamento): string {
-  if (!valido(l.valor)) return moeda(null)
-  const texto = moeda(Math.abs(l.valor))
-  if (l.tom === "positivo") return `+${texto}`
-  if (l.tom === "negativo") return `-${texto}`
-  return texto
-}
 
 const celulaMoeda = (v: Valor): string => moeda(typeof v === "number" ? v : null)
 const celulaPct = (v: Valor): string => percentual(typeof v === "number" ? v : null)

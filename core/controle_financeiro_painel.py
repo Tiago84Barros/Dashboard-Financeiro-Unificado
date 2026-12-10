@@ -17,6 +17,12 @@ from core.utils import fmt_moeda
 # Quantos lançamentos manuais o Dashboard exibe.
 LIMITE_ULTIMOS = 30
 
+# Aba Tabelas: os tipos do rádio (mesma ordem e texto), o teto de linhas da
+# tabela e a sentinela do "Todos" no ano (só a API usa; o Streamlit usa o texto).
+TIPOS_CONSULTA = ("Todos", "Receitas", "Despesas", "Investimentos")
+LIMITE_TABELA = 200
+ANO_TODOS = "todos"
+
 
 def tom_comprometido(pct: float | None) -> str:
     """Tom da renda comprometida: sem renda é ``info``; até 60% é bom; até 80% pede atenção."""
@@ -278,3 +284,117 @@ _FONTE_PADRAO = ("Modo mock", "alerta")
 def rotulo_fonte(fonte: str) -> tuple[str, str]:
     """Rótulo e tom do selo de fonte dos dados: real, fallback ou modo mock."""
     return _FONTE_ROTULO.get(fonte, _FONTE_PADRAO)
+
+
+# ── Aba Tabelas: consulta de lançamentos ─────────────────────────────────────
+
+_FLUXO_POR_TIPO = {"Receitas": "income", "Despesas": "expense", "Investimentos": "investment"}
+
+
+def fluxo_do_tipo(tipo: str) -> str | None:
+    """``tipo_fluxo`` do tipo marcado no rádio; ``None`` ("Todos") não recorta."""
+    return _FLUXO_POR_TIPO.get(tipo)
+
+
+def opcoes_consulta(todos: list[dict]) -> dict:
+    """Opções dos seletores: categorias em ordem e anos do mais recente ao mais antigo.
+
+    Calculadas sobre todos os lançamentos, fatura de cartão incluída.
+    """
+    return {
+        "categorias": sorted({t["categoria"] for t in todos}),
+        "anos": sorted({t.get("ano") for t in todos if t.get("ano")}, reverse=True),
+    }
+
+
+def dias_disponiveis(todos: list[dict], ano: int | None, mes: int | None) -> list[int]:
+    """Dias com lançamento em ``ano``/``mes``; ``[]`` se o ano ou o mês é ``None``."""
+    if ano is None or mes is None:
+        return []
+    return sorted({
+        t.get("dia") for t in todos
+        if t.get("ano") == ano and t.get("mes") == mes and t.get("dia")
+    })
+
+
+def _como_inteiro(valor: object) -> int | None:
+    try:
+        return int(valor)  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        return None
+
+
+def normalizar_consulta(todos: list[dict], categoria: str, ano: int | str | None,
+                        mes: int | None, dia: int | None) -> dict:
+    """Valor fora das opções cai no padrão, como o ``selectbox`` do Streamlit.
+
+    Categoria desconhecida vira "Todas". Ano ausente ou desconhecido vira o mais
+    recente (``None`` se não há ano algum); ``ANO_TODOS`` vira ``None`` ("Todos").
+    Mês fora de 1 a 12 vira ``None``. Dia só vale com ano e mês e se existir
+    lançamento nele; senão vira ``None``.
+    """
+    opcoes = opcoes_consulta(todos)
+    anos = opcoes["anos"]
+    if categoria not in opcoes["categorias"]:
+        categoria = "Todas"
+    if ano == ANO_TODOS:
+        ano_ok = None
+    else:
+        ano_int = _como_inteiro(ano)
+        ano_ok = ano_int if ano_int in anos else (anos[0] if anos else None)
+    mes_int = _como_inteiro(mes)
+    mes_ok = mes_int if mes_int is not None and 1 <= mes_int <= 12 else None
+    dia_int = _como_inteiro(dia)
+    dia_ok = dia_int if dia_int in dias_disponiveis(todos, ano_ok, mes_ok) else None
+    return {"categoria": categoria, "ano": ano_ok, "mes": mes_ok, "dia": dia_ok}
+
+
+def resumo_consulta(txs_periodo: list[dict], tipo: str) -> dict:
+    """Linhas e totais da consulta.
+
+    ``txs_periodo`` já vem recortado por período, categoria e busca, mas NÃO pelo
+    tipo. ``linhas`` é o período recortado pelo tipo e ``total_filtrado`` soma o
+    ``abs(valor)`` delas. Entradas, Saídas e Investimentos somam por ``tipo_fluxo``
+    sobre o período inteiro e não mudam com o tipo marcado: com "Despesas"
+    marcado, Entradas e Investimentos seguem mostrando o que há no período.
+    """
+    fluxo = fluxo_do_tipo(tipo)
+    linhas = [t for t in txs_periodo if fluxo is None or t.get("tipo_fluxo") == fluxo]
+
+    def _soma(f: str) -> float:
+        return sum(abs(t["valor"]) for t in txs_periodo if t.get("tipo_fluxo") == f)
+
+    return {
+        "linhas": linhas,
+        "total_filtrado": sum(abs(t["valor"]) for t in linhas),
+        "entradas": _soma("income"),
+        "saidas": _soma("expense"),
+        "investimentos": _soma("investment"),
+    }
+
+
+# ── Aba Tabelas: extratos bancários importados ───────────────────────────────
+
+def rotulo_categoria_extrato(row: dict) -> str:
+    """Categoria de um movimento de extrato: confirmada, nome, sugerida ou "Pendente"."""
+    return str(row.get("categoria_confirmada_nome") or row.get("categoria_nome")
+               or row.get("categoria_sugerida_texto") or "Pendente")
+
+
+def opcoes_extratos(rows: list[dict]) -> dict:
+    """Opções dos filtros do extrato, em ordem e só do que existe nas linhas."""
+    return {
+        "bancos": sorted({str(r.get("banco") or "") for r in rows if r.get("banco")}),
+        "direcoes": sorted({str(r.get("direcao") or "") for r in rows if r.get("direcao")}),
+        "categorias": sorted({rotulo_categoria_extrato(r) for r in rows}),
+    }
+
+
+def filtrar_extratos(rows: list[dict], banco: str, direcao: str, categoria: str) -> list[dict]:
+    """Filtra por banco, direção e categoria; "Todos"/"Todas" não filtra."""
+    return [
+        r for r in rows
+        if (banco == "Todos" or r.get("banco") == banco)
+        and (direcao == "Todos" or r.get("direcao") == direcao)
+        and (categoria == "Todas" or rotulo_categoria_extrato(r) == categoria)
+    ]

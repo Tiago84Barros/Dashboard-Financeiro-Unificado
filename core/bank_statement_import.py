@@ -1752,7 +1752,13 @@ def get_bank_statement_review_rows(
     mes: int | None = None,
     banco: str | None = None,
     limit: int = 250,
+    criar_tabelas: bool = True,
 ) -> list[dict]:
+    """Movimentos importados para revisão.
+
+    ``criar_tabelas=False`` torna a leitura só SELECT: não roda o DDL de ``_ensure_tables`` (a API web
+    é só leitura e pode usar credencial sem permissão de DDL). Sem a tabela criada, devolve ``[]``.
+    """
     if settings.MOCK_MODE:
         return []
     engine = get_engine()
@@ -1777,7 +1783,10 @@ def get_bank_statement_review_rows(
         params["banco"] = banco
 
     with engine.begin() as conn:
-        _ensure_tables(conn)
+        if criar_tabelas:
+            _ensure_tables(conn)
+        elif conn.execute(text("SELECT to_regclass('bank_statement_movements')")).scalar() is None:
+            return []
         rows = conn.execute(
             text(
                 f"""

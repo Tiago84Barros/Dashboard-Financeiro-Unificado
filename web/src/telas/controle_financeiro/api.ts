@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { Analises, Base, Dashboard } from "./tipos"
+import type { Analises, Base, Conciliacao, Dashboard, Extratos, Tabelas } from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
 
@@ -14,3 +14,44 @@ export function buscarAnalises(ano: number, mes: number, anoCategorias?: number,
   if (anoCartao !== undefined) params.set("ano_cartao", String(anoCartao))
   return buscarJson<Analises>(`${RAIZ}/analises?${params.toString()}`)
 }
+
+/** Monta a query só com o que foi informado: vazio, `undefined`, `false` e os padrões "Todos"/"Todas" não vão. */
+function montarQuery(params: Record<string, string | number | boolean | undefined>): string {
+  const q = new URLSearchParams()
+  for (const [chave, valor] of Object.entries(params)) {
+    if (valor === undefined || valor === "" || valor === false || valor === "Todos" || valor === "Todas") continue
+    q.set(chave, String(valor))
+  }
+  const texto = q.toString()
+  return texto ? `?${texto}` : ""
+}
+
+/** Filtros da consulta de lançamentos. Ausente = padrão da API (ano: o mais recente; `"todos"` = sem filtro). */
+export interface ParamsTabelas {
+  tipo?: string
+  categoria?: string
+  ano?: number | "todos"
+  mes?: number
+  dia?: number
+  texto?: string
+  incluir_fatura?: boolean
+}
+
+export const buscarTabelas = (p: ParamsTabelas) =>
+  buscarJson<Tabelas>(`${RAIZ}/tabelas${montarQuery({ ...p })}`)
+
+export const buscarConciliacao = (ano: number, mes: number) =>
+  buscarJson<Conciliacao>(`${RAIZ}/conciliacao?ano=${ano}&mes=${mes}`)
+
+/** `ano` e `mes` são os da consulta (ausente = sem filtro); status/banco/direção/categoria ausentes = Todos. */
+export interface ParamsExtratos {
+  status?: string
+  ano?: number
+  mes?: number
+  banco?: string
+  direcao?: string
+  categoria?: string
+}
+
+export const buscarExtratos = (p: ParamsExtratos) =>
+  buscarJson<Extratos>(`${RAIZ}/extratos${montarQuery({ ...p })}`)

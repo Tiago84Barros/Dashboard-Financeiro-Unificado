@@ -85,3 +85,74 @@ export interface Analises {
   patrimonio: AnoPatrimonio[]
   avisos: string[]
 }
+
+export type TipoConsulta = "Todos" | "Receitas" | "Despesas" | "Investimentos"
+
+export interface Tabelas {
+  /** O que a API aplicou de fato (`null` = Todos): valor fora das opções já vem normalizado. */
+  filtros: {
+    tipo: TipoConsulta
+    categoria: string
+    ano: number | null
+    mes: number | null
+    dia: number | null
+    texto: string
+    incluir_fatura: boolean
+  }
+  opcoes: { categorias: string[]; anos: number[]; dias: number[] }
+  kpis: {
+    total_filtrado: { valor: number; quantidade: number }
+    entradas: number
+    saidas: number
+    investimentos: number
+  }
+  /** No máximo `limite` linhas; `total` é a contagem do tipo antes do corte. */
+  linhas: Lancamento[]
+  total: number
+  limite: number
+  /** Procedência dos lançamentos: dado de demonstração vem rotulado, nunca como real. */
+  meta: { fonte_rotulo: string; fonte_tom: Tom }
+  avisos: string[]
+}
+
+export interface ParConciliacao {
+  valor: number
+  conta: string | null
+  dias: number
+  manual: { data: string | null; descricao: string | null }
+  importado: { data: string | null; descricao: string | null }
+}
+
+export interface Conciliacao {
+  pares: ParConciliacao[]
+  /** Soma em R$ dos valores dos pares, não a contagem (a contagem é `pares.length`). */
+  total: number
+  tolerancia_dias: number
+  meta: { fonte_rotulo: string; fonte_tom: Tom }
+  avisos: string[]
+}
+
+export type StatusExtrato = "Todos" | "pendente" | "sugerida" | "confirmada"
+
+export interface LinhaExtrato {
+  id: number | string | null
+  data: string | null
+  banco: string | null
+  descricao: string | null
+  direcao: string | null
+  categoria: string
+  status: string | null
+  valor: number | null
+}
+
+export interface Extratos {
+  /** `false` quando o módulo de extratos não carrega: `aviso` explica e as listas vêm vazias. */
+  disponivel: boolean
+  aviso: string | null
+  filtros: { status: StatusExtrato; banco: string; direcao: string; categoria: string }
+  opcoes: { bancos: string[]; direcoes: string[]; categorias: string[] }
+  linhas: LinhaExtrato[]
+  /** No máximo `limite` (tamanho da leitura limitada): não é a contagem real de movimentos. */
+  total: number
+  limite: number
+}

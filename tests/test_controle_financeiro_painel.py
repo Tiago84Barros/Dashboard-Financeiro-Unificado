@@ -8,18 +8,29 @@ import pytest
 
 from core import controle_financeiro_painel as painel
 from core.controle_financeiro_painel import (
+    ANO_TODOS,
+    LIMITE_TABELA,
     LIMITE_ULTIMOS,
+    TIPOS_CONSULTA,
     agrupar_categorias_pequenas,
     aporte_do_mes,
     descricao_poupanca,
     descricao_saldo,
     despesa_media_dia,
+    dias_disponiveis,
+    filtrar_extratos,
+    fluxo_do_tipo,
     indice_periodo_com_dados,
     lancamentos_manuais,
     maior_categoria,
+    normalizar_consulta,
+    opcoes_consulta,
+    opcoes_extratos,
     opcoes_mes,
     patrimonio_investido,
     pct_da_renda,
+    resumo_consulta,
+    rotulo_categoria_extrato,
     rotulo_fonte,
     rotulo_tipo,
     serie_cartao_mensal,
@@ -445,3 +456,210 @@ def test_limiares_da_taxa_moram_num_lugar_so():
     assert (calc.POUPANCA_META, calc.POUPANCA_ATENCAO) == (30, 15)
     # nenhuma outra cópia dos limiares em core/controle_financeiro_painel.py
     assert not hasattr(painel, "_POUPANCA_META") and not hasattr(painel, "_POUPANCA_ATENCAO")
+
+
+# ── Aba Tabelas: consulta de lançamentos (lançamentos sintéticos) ─────────────
+
+def _tx(valor, fluxo, categoria="Mercado", ano=2026, mes=5, dia=10, **extra):
+    return {"valor": valor, "tipo_fluxo": fluxo, "categoria": categoria,
+            "ano": ano, "mes": mes, "dia": dia, **extra}
+
+
+TODOS = [
+    _tx(5000.0, "income", "Salário", 2026, 5, 5),
+    _tx(-300.5, "expense", "Mercado", 2026, 5, 10),
+    _tx(-120.0, "expense", "Transporte", 2026, 5, 10),
+    _tx(-800.0, "investment", "Aporte", 2026, 4, 2),
+    _tx(-50.0, "expense", "Mercado", 2025, 12, 31),
+    _tx(10.0, "income", "Bônus", None, None, None),
+]
+
+
+def test_constantes_da_consulta():
+    assert TIPOS_CONSULTA == ("Todos", "Receitas", "Despesas", "Investimentos")
+    assert LIMITE_TABELA == 200
+    assert ANO_TODOS == "todos"
+
+
+@pytest.mark.parametrize("tipo, esperado", [
+    ("Todos", None), ("Receitas", "income"), ("Despesas", "expense"),
+    ("Investimentos", "investment"),
+])
+def test_fluxo_do_tipo(tipo, esperado):
+    assert fluxo_do_tipo(tipo) == esperado
+
+
+def test_fluxo_do_tipo_desconhecido_nao_filtra():
+    assert fluxo_do_tipo("Qualquer") is None
+
+
+def test_opcoes_de_consulta_ordenadas_e_anos_decrescentes():
+    assert opcoes_consulta(TODOS) == {
+        "categorias": ["Aporte", "Bônus", "Mercado", "Salário", "Transporte"],
+        "anos": [2026, 2025],
+    }
+
+
+def test_opcoes_de_consulta_sem_lancamentos():
+    assert opcoes_consulta([]) == {"categorias": [], "anos": []}
+
+
+def test_dias_disponiveis_so_com_ano_e_mes():
+    assert dias_disponiveis(TODOS, 2026, 5) == [5, 10]
+    assert dias_disponiveis(TODOS, 2026, None) == []
+    assert dias_disponiveis(TODOS, None, 5) == []
+    assert dias_disponiveis(TODOS, 2026, 9) == []
+
+
+def test_normalizar_consulta_valores_validos_passam():
+    assert normalizar_consulta(TODOS, "Mercado", 2025, 12, 31) == {
+        "categoria": "Mercado", "ano": 2025, "mes": 12, "dia": 31}
+
+
+def test_normalizar_consulta_categoria_fora_das_opcoes_vira_todas():
+    assert normalizar_consulta(TODOS, "Inexistente", 2026, 5, 10)["categoria"] == "Todas"
+    assert normalizar_consulta(TODOS, "Todas", 2026, 5, 10)["categoria"] == "Todas"
+    assert normalizar_consulta(TODOS, "", 2026, 5, 10)["categoria"] == "Todas"
+
+
+def test_normalizar_consulta_ano_padrao_e_o_mais_recente():
+    assert normalizar_consulta(TODOS, "Todas", None, None, None)["ano"] == 2026
+    assert normalizar_consulta(TODOS, "Todas", 1999, None, None)["ano"] == 2026
+
+
+def test_normalizar_consulta_ano_todos_vira_none():
+    assert normalizar_consulta(TODOS, "Todas", ANO_TODOS, 5, 10)["ano"] is None
+
+
+def test_normalizar_consulta_sem_nenhum_ano_vira_none():
+    sem_ano = [_tx(1.0, "income", ano=None, mes=None, dia=None)]
+    assert normalizar_consulta(sem_ano, "Todas", None, None, None)["ano"] is None
+    assert normalizar_consulta([], "Todas", 2026, None, None)["ano"] is None
+
+
+@pytest.mark.parametrize("mes", [0, 13, -1])
+def test_normalizar_consulta_mes_fora_de_1_a_12_vira_none(mes):
+    assert normalizar_consulta(TODOS, "Todas", 2026, mes, None)["mes"] is None
+
+
+def test_normalizar_consulta_dia_fora_das_opcoes_vira_none():
+    assert normalizar_consulta(TODOS, "Todas", 2026, 5, 11)["dia"] is None
+    # dia só existe com ano e mês
+    assert normalizar_consulta(TODOS, "Todas", ANO_TODOS, 5, 10)["dia"] is None
+    assert normalizar_consulta(TODOS, "Todas", 2026, None, 10)["dia"] is None
+    assert normalizar_consulta(TODOS, "Todas", 2026, 5, 10)["dia"] == 10
+
+
+def test_resumo_consulta_todos():
+    r = resumo_consulta(TODOS[:5], "Todos")
+    assert r["linhas"] == TODOS[:5]
+    assert r["total_filtrado"] == pytest.approx(5000.0 + 300.5 + 120.0 + 800.0 + 50.0)
+    assert r["entradas"] == 5000.0
+    assert r["saidas"] == pytest.approx(470.5)
+    assert r["investimentos"] == 800.0
+
+
+def test_resumo_consulta_radio_recorta_linhas_mas_nao_os_kpis():
+    r = resumo_consulta(TODOS[:5], "Despesas")
+    assert [t["valor"] for t in r["linhas"]] == [-300.5, -120.0, -50.0]
+    assert r["total_filtrado"] == pytest.approx(470.5)
+    # Entradas, Saídas e Investimentos independem do tipo marcado
+    assert r["entradas"] == 5000.0
+    assert r["saidas"] == pytest.approx(470.5)
+    assert r["investimentos"] == 800.0
+
+
+def test_resumo_consulta_valores_negativos_entram_por_modulo():
+    r = resumo_consulta([_tx(-10.0, "income"), _tx(10.0, "income")], "Receitas")
+    assert r["total_filtrado"] == 20.0 and r["entradas"] == 20.0
+
+
+def test_resumo_consulta_vazio():
+    assert resumo_consulta([], "Todos") == {
+        "linhas": [], "total_filtrado": 0, "entradas": 0, "saidas": 0, "investimentos": 0}
+
+
+def test_rotulo_categoria_extrato_quatro_precedencias():
+    row = {"categoria_confirmada_nome": "Confirmada", "categoria_nome": "Nome",
+           "categoria_sugerida_texto": "Sugerida"}
+    assert rotulo_categoria_extrato(row) == "Confirmada"
+    del row["categoria_confirmada_nome"]
+    assert rotulo_categoria_extrato(row) == "Nome"
+    del row["categoria_nome"]
+    assert rotulo_categoria_extrato(row) == "Sugerida"
+    assert rotulo_categoria_extrato({"categoria_confirmada_nome": None,
+                                     "categoria_nome": "", "categoria_sugerida_texto": None}) == "Pendente"
+    assert rotulo_categoria_extrato({}) == "Pendente"
+
+
+EXTRATOS = [
+    {"banco": "Banco B", "direcao": "saida", "categoria_confirmada_nome": "Mercado"},
+    {"banco": "Banco A", "direcao": "entrada", "categoria_sugerida_texto": "Salário"},
+    {"banco": "Banco A", "direcao": "saida"},
+    {"banco": None, "direcao": None},
+]
+
+
+def test_opcoes_extratos_ordenadas_e_so_do_que_existe():
+    assert opcoes_extratos(EXTRATOS) == {
+        "bancos": ["Banco A", "Banco B"],
+        "direcoes": ["entrada", "saida"],
+        "categorias": ["Mercado", "Pendente", "Salário"],
+    }
+    assert opcoes_extratos([]) == {"bancos": [], "direcoes": [], "categorias": []}
+
+
+def test_filtrar_extratos_todos_nao_filtra():
+    assert filtrar_extratos(EXTRATOS, "Todos", "Todos", "Todas") == EXTRATOS
+
+
+def test_filtrar_extratos_por_cada_campo_e_combinados():
+    assert filtrar_extratos(EXTRATOS, "Banco A", "Todos", "Todas") == EXTRATOS[1:3]
+    assert filtrar_extratos(EXTRATOS, "Todos", "saida", "Todas") == [EXTRATOS[0], EXTRATOS[2]]
+    assert filtrar_extratos(EXTRATOS, "Todos", "Todos", "Pendente") == EXTRATOS[2:]
+    assert filtrar_extratos(EXTRATOS, "Banco A", "saida", "Pendente") == [EXTRATOS[2]]
+    assert filtrar_extratos(EXTRATOS, "Banco X", "Todos", "Todas") == []
+
+
+def test_leitor_estrito_de_lancamentos_levanta_e_o_comum_devolve_lista_vazia(monkeypatch):
+    """Argumentos exclusivos por teste: o leitor comum tem cache por argumento."""
+    import core.controle as controle
+
+    def quebra(*_a, **_k):
+        raise RuntimeError("banco fora")
+
+    monkeypatch.setattr(controle.settings, "MOCK_MODE", False)
+    monkeypatch.setattr(controle, "_transacoes_real_filtradas", quebra)
+    with pytest.raises(RuntimeError):
+        controle.get_transacoes_filtradas_estrito(texto="falha-sintetica-1")
+    assert controle.get_transacoes_filtradas(texto="falha-sintetica-1") == []
+
+
+def test_leitor_estrito_de_lancamentos_igual_ao_comum_quando_funciona(monkeypatch):
+    import core.controle as controle
+
+    dados = [_tx(-1.0, "expense")]
+    chamadas = []
+
+    def real(*args):
+        chamadas.append(args)
+        return dados
+
+    monkeypatch.setattr(controle.settings, "MOCK_MODE", False)
+    monkeypatch.setattr(controle, "_transacoes_real_filtradas", real)
+    estrito = controle.get_transacoes_filtradas_estrito(
+        tipo="Despesas", categoria="Mercado", ano=2026, mes=5, dia=10,
+        texto="ok-sintetico-2", incluir_fatura_cartao=True)
+    comum = controle.get_transacoes_filtradas(
+        tipo="Despesas", categoria="Mercado", ano=2026, mes=5, dia=10,
+        texto="ok-sintetico-2", incluir_fatura_cartao=True)
+    assert estrito == comum == dados
+    assert chamadas[0] == ("Despesas", "Mercado", 2026, 5, 10, "ok-sintetico-2", True)
+
+
+def test_leitor_estrito_de_lancamentos_em_modo_mock_devolve_o_mock(monkeypatch):
+    import core.controle as controle
+
+    monkeypatch.setattr(controle.settings, "MOCK_MODE", True)
+    monkeypatch.setattr(controle, "_transacoes_mock_filtradas", lambda *a: ["mock"])
+    assert controle.get_transacoes_filtradas_estrito(texto="mock-sintetico-3") == ["mock"]

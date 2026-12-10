@@ -14,33 +14,45 @@ Regras do contrato:
 """
 from __future__ import annotations
 
+import functools
 import logging
 from datetime import date
 from typing import Any
 
 from api.comum import TelaIndisponivel, ler_fonte
+from core.config import settings
 from core.controle import (
     _MESES_PT,
     get_controle,
     get_gastos_cartao_mensal_estrito,
     get_gastos_categoria_anual_estrito,
     get_historico_anual,
+    get_transacoes_filtradas_estrito,
 )
 from core.controle_financeiro_painel import (
     DESCRICAO_SALDO_ANALISES,
+    LIMITE_TABELA,
     LIMITE_ULTIMOS,
+    TIPOS_CONSULTA,
     agrupar_categorias_pequenas,
     aporte_do_mes,
     descricao_despesa_dia,
     descricao_poupanca,
     descricao_saldo,
     despesa_media_dia,
+    dias_disponiveis,
+    filtrar_extratos,
     indice_periodo_com_dados,
     lancamentos_manuais,
     maior_categoria,
+    normalizar_consulta,
+    opcoes_consulta,
+    opcoes_extratos,
     opcoes_mes,
     patrimonio_investido,
     pct_da_renda,
+    resumo_consulta,
+    rotulo_categoria_extrato,
     rotulo_fonte,
     rotulo_tipo,
     serie_cartao_mensal,
@@ -53,15 +65,16 @@ from core.controle_financeiro_painel import (
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import tom_saldo
 from core.investimentos import get_cashflow_mensal_estrito
+from core.orcamento import TOLERANCIA_DIAS, duplicatas_provaveis
 
 _log = logging.getLogger("api")
 
 N_OPCOES_MES = 12
-#: As sete seções da tela do Streamlit, na ordem. Dashboard e Análises já existem no app web.
+#: As sete seções da tela do Streamlit, na ordem. Dashboard, Análises e Tabelas já existem no app web.
 SECOES = [
     ("dashboard", "📊 Dashboard", True),
     ("analises", "📈 Análises", True),
-    ("tabelas", "🧾 Tabelas", False),
+    ("tabelas", "🧾 Tabelas", True),
     ("a_pagar_e_receber", "📅 A pagar e receber", False),
     ("cartao_credito", "💳 Cartão de Crédito", False),
     ("ipca_pessoal", "🧮 IPCA Pessoal", False),
@@ -76,6 +89,12 @@ FONTE_BASE_INDISPONIVEL = "Não foi possível carregar os lançamentos do mês."
 AVISO_HISTORICO_ANUAL = "O histórico anual não está disponível no momento."
 AVISO_HISTORICO_CURTO = "Comparativo ano a ano sem histórico: só há 1 ano de dados."
 AVISO_SEM_HISTORICO = "Sem dados históricos disponíveis."
+LANCAMENTOS_INDISPONIVEIS = "Não foi possível carregar os lançamentos."
+EXTRATOS_INDISPONIVEIS = "Não foi possível carregar os extratos bancários."
+AVISO_EXTRATOS_INDISPONIVEL = "Os extratos bancários não estão disponíveis no momento."
+#: Quantos movimentos de extrato a tela lê (o Streamlit também passa ``limit=400``).
+LIMITE_EXTRATOS = 400
+STATUS_EXTRATO = ("Todos", "pendente", "sugerida", "confirmada")
 
 
 def _rotulo_mes(ano: int, mes: int) -> str:
@@ -89,6 +108,12 @@ def _iso(d: Any) -> str | None:
 def _f_ou_none(valor: Any) -> float | None:
     """``float()`` que preserva ``None`` (ausência não é zero). O banco pode mandar ``Decimal``."""
     return None if valor is None else float(valor)
+
+
+def _meta_fonte(fonte: str) -> dict:
+    """Selo de procedência: dado de demonstração nunca passa por dado real."""
+    rotulo, tom = rotulo_fonte(fonte)
+    return {"fonte_rotulo": rotulo, "fonte_tom": tom}
 
 
 def _historico(avisos: list[str]) -> list[dict] | None:
@@ -348,4 +373,151 @@ def montar_analises(
                         "acumulado": float(i["acumulado"])}
                        for i in patrimonio_investido(por_ano, anos)],
         "avisos": avisos,
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# /tabelas
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _ler_lancamentos(**filtros: Any) -> list[dict]:
+    """Lê os lançamentos da consulta. Falha vira ``TelaIndisponivel``: nunca "tabela vazia"."""
+    try:
+        return get_transacoes_filtradas_estrito(**filtros)
+    except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
+        _log.warning("Controle Financeiro: lançamentos da consulta indisponíveis", exc_info=True)
+        raise TelaIndisponivel(LANCAMENTOS_INDISPONIVEIS) from exc
+
+
+def montar_tabelas(
+    tipo: str = "Todos", categoria: str = "Todas",
+    ano: int | str | None = None, mes: int | None = None, dia: int | None = None,
+    texto: str = "", incluir_fatura: bool = False,
+) -> dict:
+    """Consulta de lançamentos, como ``views.controle_financeiro._tab_tabelas``.
+
+    ``ano``: inteiro, ``ANO_TODOS`` ("todos") ou ``None`` (= o mais recente com lançamento).
+    ``mes`` e ``dia`` ``None`` = Todos. O JSON devolve em ``filtros`` o que foi aplicado.
+    """
+    if tipo not in TIPOS_CONSULTA:
+        tipo = "Todos"
+    # As opções vêm de todos os lançamentos, fatura de cartão incluída (como a view).
+    todos = _ler_lancamentos(incluir_fatura_cartao=True)
+    aplicado = normalizar_consulta(todos, categoria, ano, mes, dia)
+    # O tipo recorta só a tabela: os cartões somam o período inteiro (ver ``resumo_consulta``).
+    periodo = _ler_lancamentos(
+        tipo="Todos", categoria=aplicado["categoria"], ano=aplicado["ano"], mes=aplicado["mes"],
+        dia=aplicado["dia"], texto=texto, incluir_fatura_cartao=incluir_fatura)
+    resumo = resumo_consulta(periodo, tipo)
+    linhas = resumo["linhas"]
+    opcoes = opcoes_consulta(todos)
+    return {
+        "filtros": {"tipo": tipo, **aplicado, "texto": texto, "incluir_fatura": incluir_fatura},
+        "opcoes": {**opcoes, "dias": dias_disponiveis(todos, aplicado["ano"], aplicado["mes"])},
+        "kpis": {
+            "total_filtrado": {"valor": float(resumo["total_filtrado"]), "quantidade": len(linhas)},
+            "entradas": float(resumo["entradas"]),
+            "saidas": float(resumo["saidas"]),
+            "investimentos": float(resumo["investimentos"]),
+        },
+        "linhas": [_linha_lancamento(t) for t in linhas[:LIMITE_TABELA]],
+        "total": len(linhas),
+        "limite": LIMITE_TABELA,
+        "meta": _meta_fonte("mock" if settings.MOCK_MODE else "real"),
+        "avisos": [],
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# /conciliacao
+# ─────────────────────────────────────────────────────────────────────────────
+
+def montar_conciliacao(ano: int, mes: int) -> dict:
+    """Pares (lançamento manual, lançamento do extrato) que parecem a mesma movimentação.
+
+    Mesma conta da view: ``orc.duplicatas_provaveis`` sobre os lançamentos do mês de
+    ``get_controle`` (o leitor da tabela não traz ``source``). ``total`` é a soma dos
+    valores dos pares, o número entre parênteses do título da tela.
+    """
+    d = _fonte_base(ano, mes)
+    pares = duplicatas_provaveis(d.get("transacoes") or [])
+    return {
+        "pares": [{
+            "valor": float(p["valor"]),
+            "conta": p["manual"].get("conta"),
+            "dias": p["dias"],
+            "manual": {"data": _iso(p["manual"].get("data")),
+                       "descricao": p["manual"].get("descricao")},
+            "importado": {"data": _iso(p["importado"].get("data")),
+                          "descricao": p["importado"].get("descricao")},
+        } for p in pares],
+        "total": float(sum(p["valor"] for p in pares)),
+        "tolerancia_dias": TOLERANCIA_DIAS,
+        "meta": _meta_fonte(d.get("data_source", "mock")),
+        "avisos": [],
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# /extratos
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _leitor_extratos():
+    """``get_bank_statement_review_rows``, ou ``None`` se o módulo de extratos não carrega."""
+    try:
+        from core.bank_statement_import import get_bank_statement_review_rows
+    except Exception:  # noqa: BLE001 - módulo opcional: a tela avisa e segue
+        _log.warning("Controle Financeiro: módulo de extratos não carregou", exc_info=True)
+        return None
+    # A API é só leitura: sem o DDL de ``_ensure_tables`` (CREATE/ALTER), só SELECT.
+    return functools.partial(get_bank_statement_review_rows, criar_tabelas=False)
+
+
+def _linha_extrato(row: dict) -> dict:
+    return {"id": row.get("id"), "data": _iso(row.get("data_movimento")), "banco": row.get("banco"),
+            "descricao": row.get("descricao_original"), "direcao": row.get("direcao"),
+            "categoria": rotulo_categoria_extrato(row), "status": row.get("status_classificacao"),
+            "valor": _f_ou_none(row.get("valor"))}
+
+
+def montar_extratos(
+    status: str = "Todos", ano: int | None = None, mes: int | None = None,
+    banco: str = "Todos", direcao: str = "Todos", categoria: str = "Todas",
+) -> dict:
+    """Extratos bancários importados, como ``_render_bank_statement_section`` (só leitura).
+
+    ``ano``/``mes`` são os da consulta (``None`` = sem filtro). Banco, direção e categoria
+    fora das opções lidas caem em "Todos", como o ``selectbox``; ``filtros`` devolve o aplicado.
+    """
+    if status not in STATUS_EXTRATO:
+        status = "Todos"
+    leitor = _leitor_extratos()
+    if leitor is None:
+        return {"disponivel": False, "aviso": AVISO_EXTRATOS_INDISPONIVEL,
+                "filtros": {"status": status, "banco": "Todos", "direcao": "Todos",
+                            "categoria": "Todas"},
+                "opcoes": {"bancos": [], "direcoes": [], "categorias": []},
+                "linhas": [], "total": 0, "limite": LIMITE_EXTRATOS}
+    try:
+        rows = leitor(status=status, ano=ano, mes=mes, limit=LIMITE_EXTRATOS)
+    except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
+        _log.warning("Controle Financeiro: extratos indisponíveis", exc_info=True)
+        raise TelaIndisponivel(EXTRATOS_INDISPONIVEIS) from exc
+
+    opcoes = opcoes_extratos(rows)
+    if banco not in opcoes["bancos"]:
+        banco = "Todos"
+    if direcao not in opcoes["direcoes"]:
+        direcao = "Todos"
+    if categoria not in opcoes["categorias"]:
+        categoria = "Todas"
+    filtradas = filtrar_extratos(rows, banco, direcao, categoria)
+    return {
+        "disponivel": True,
+        "aviso": None,
+        "filtros": {"status": status, "banco": banco, "direcao": direcao, "categoria": categoria},
+        "opcoes": opcoes,
+        "linhas": [_linha_extrato(r) for r in filtradas[:LIMITE_EXTRATOS]],
+        "total": len(filtradas),
+        "limite": LIMITE_EXTRATOS,
     }
