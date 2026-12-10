@@ -127,6 +127,15 @@ def test_proventos_em_erro(monkeypatch):
     assert painel.AVISO_PROVENTOS not in d["avisos"]  # aviso do cabeçalho: só no /base
 
 
+def test_proventos_com_data_source_error_contam_como_falha(monkeypatch):
+    _usa(monkeypatch, proventos={"data_source": "error", "num_eventos": 0, "total_12m": 0.0})
+    b = ip.montar_base()
+    assert b["avisos"].count(painel.AVISO_PROVENTOS) == 1
+    assert all("proventos" not in s["rotulo"] for s in b["selos"])
+    kp = {k["id"]: k for k in ip.montar_dashboard()["kpis"]}
+    assert kp["renda"]["valor"] is None and kp["dy"]["valor"] is None
+
+
 def test_dashboard_kpis_e_formatos(monkeypatch):
     _usa(monkeypatch)
     d = ip.montar_dashboard()

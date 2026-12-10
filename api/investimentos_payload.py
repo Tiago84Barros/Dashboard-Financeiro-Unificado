@@ -35,12 +35,14 @@ def _proventos(avisos: list[str]) -> dict | None:
     """None quando falhou (com o aviso do Streamlit, sem repetir o "Fonte indisponível")."""
     descartar: list[str] = []
     lido = ler_fonte_verificada("proventos", get_proventos, None, descartar)
-    if lido is None or not painel.proventos_ok(lido):
+    ok = painel.proventos_ok(lido)
+    if not ok:
         avisos.append(painel.AVISO_PROVENTOS)
     for a in descartar:  # avisos_dados de proventos que deu certo
         if not a.startswith("Fonte indisponível") and a not in avisos:
             avisos.append(a)
-    return lido
+    # data_source "error" conta como falha: sem selo e sem renda/DY, igual à view.
+    return lido if ok else None
 
 
 def _avisos_carteira(carteira: dict, avisos: list[str]) -> None:
