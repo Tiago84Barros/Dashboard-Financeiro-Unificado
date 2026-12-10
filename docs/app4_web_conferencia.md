@@ -270,6 +270,54 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
 - O filtro de Mês do topo do Controle Financeiro aparece, mas não muda esta
   aba (o IPCA Pessoal usa o último mês publicado pelo IBGE).
 
+## Tabela de conferência: Investimentos, cabeçalho e aba Dashboard (etapa 4a, só leitura)
+
+Preparo: Streamlit e API com `MOCK_MODE=false` e a mesma carteira. Abra
+📈 Investimentos, aba Dashboard, nas duas versões. Importar, editar e
+atualizar cotações continua só no Streamlit; a web só lê. Preencha com os
+números de cada versão; sem valores reais neste arquivo.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Cabeçalho | Referência (data da carteira) | | | |
+| Cabeçalho | Cotações (rótulo da cotação viva ou "Fechamento gravado") | | | |
+| Cabeçalho | Fonte (rótulo e cor) | | | |
+| Cabeçalho | Selo 1 | | | |
+| Cabeçalho | Selo 2 | | | |
+| Cabeçalho | Selo 3 | | | |
+| KPIs | Patrimônio Total: valor e detalhe | | | |
+| KPIs | BR Brasil: valor e detalhe | | | |
+| KPIs | Exterior: valor e detalhe | | | |
+| KPIs | Resultado de Mercado: valor, sinal e detalhe | | | |
+| KPIs | Renda Recebida (12M): valor e detalhe | | | |
+| KPIs | Dividend Yield (12M): valor (duas casas) e detalhe | | | |
+| KPIs | Nº de Ativos: valor e detalhe | | | |
+| Estado da Carteira | Aviso acima da lista (se houver) | | | |
+| Estado da Carteira | Cada item: tipo, título e texto, na mesma ordem | | | |
+| Evolução | Tipo (snapshots, fluxo de caixa ou vazio) e a nota abaixo do gráfico | | | |
+| Evolução | Último ponto: Valor de Mercado, Valor Investido e proventos acumulados | | | |
+| Radar | Nota de cada uma das cinco dimensões (passar o mouse no Streamlit) | | | |
+| Ações Sugeridas | Cada ação: tag, título e texto, na mesma ordem | | | |
+| Distribuição | Cada fatia: tipo e valor de mercado | | | |
+
+Com proventos fora do ar, a web mostra "—" em Renda e DY; o Streamlit passou
+a mostrar "—" também (antes R$ 0,00 e 0,00%).
+
+Diferenças aceitas (layout além do Streamlit, números iguais):
+
+- A linha de metadados e os selos ficam juntos, numa faixa sob o título.
+- Os KPIs ficam em quatro colunas na primeira linha e três na segunda.
+- Visão Geral, Análise de Risco e Distribuição ficam em duas colunas em telas
+  largas.
+- Os proventos acumulados do último ponto aparecem numa linha de texto sob o
+  gráfico de snapshots (no Streamlit, no passar do mouse).
+- O radar mostra a nota como "x/10" no passar do mouse, sem quebra de linha
+  nos rótulos.
+- O rótulo da aba Inteligência dos Ativos usa um espaço antes do cadeado
+  (dois no Streamlit).
+- As abas que ainda não migraram mostram "Esta aba ainda está no Streamlit.".
+- Um aviso lembra que importar, editar e atualizar continua no Streamlit.
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o
