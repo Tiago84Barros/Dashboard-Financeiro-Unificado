@@ -324,6 +324,54 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
 - As abas que ainda não migraram mostram "Esta aba ainda está no Streamlit.".
 - Um aviso lembra que importar, editar e atualizar continua no Streamlit.
 
+## Tabela de conferência: Investimentos, Cenário Macro e Dependências Macro (etapa 4b, só leitura)
+
+Preparo: Streamlit e API com `MOCK_MODE=false` e a mesma carteira. Abra
+📈 Investimentos, aba Dashboard, nas duas versões, e role até depois da
+Distribuição do Portfólio. Os indicadores macro têm cache de 15 minutos nas
+duas versões: abra as duas na mesma janela de tempo. Preencha com os números
+de cada versão; sem valores reais neste arquivo.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Cenário macro | SELIC (duas casas) | | | |
+| Cenário macro | IPCA 12M (duas casas) | | | |
+| Cenário macro | CDI (duas casas) | | | |
+| Cenário macro | USD / BRL (quatro casas) | | | |
+| Cenário macro | IBOVESPA (milhares, uma casa) | | | |
+| Cenário macro | S&P 500 (milhares, uma casa) | | | |
+| Cenário macro | Indicador fora do ar aparece como "indisponível" | | | |
+| Dependências | Soma das seis barras citada na explicação | | | |
+| Dependências | Alerta de concentração (fator e valor), se houver | | | |
+| Dependências | Cada barra: valor de 0 a 100 e faixa (alta, moderada, baixa) | | | |
+| Dependências | Leitura por fator: mesma ordem, valores e cores | | | |
+| Ativos expostos | Fator que abre selecionado | | | |
+| Ativos expostos | "dá N de 100" da explicação, para o fator aberto | | | |
+| Ativos expostos | Até 12 ativos do gráfico, na mesma ordem, e a contribuição de cada um | | | |
+| Ativos expostos | Tabela: ativo, ticker, classe, peso, sensibilidade e contribuição de cada linha | | | |
+| Ativos expostos | Trocar o fator: a tabela e a explicação mudam igual nas duas | | | |
+
+Diferenças aceitas (layout além do Streamlit, números iguais):
+
+- Os números saem no padrão brasileiro (vírgula decimal): "R$ 5,4322",
+  "130,2k", "3,00 p.p."; o Streamlit mostra "R$ 5.4322", "130.2k",
+  "3.00 p.p.".
+- Os seis indicadores se distribuem em quantas colunas a largura permitir.
+- O trecho entre crases da explicação dos ativos aparece como código.
+- A "Leitura por fator" fica ao lado do gráfico em telas largas e abaixo dele
+  nas estreitas.
+- No gráfico dos ativos, o rótulo com mais de 28 caracteres é cortado com
+  "…"; o nome inteiro aparece ao passar o mouse e na tabela.
+- O maior ativo fica no topo do gráfico (no Streamlit, também; a web não
+  precisa inverter a lista).
+- A tabela dos ativos rola por dentro com o cabeçalho fixo; a explicação de
+  cada coluna aparece ao passar o mouse no cabeçalho.
+- Em empate exato de contribuição, a ordem dos ativos segue a da carteira; no
+  Streamlit, a ordenação do pandas pode trocar dois ativos empatados de lugar.
+  Os números são os mesmos.
+- A nota do fim da aba passa a dizer "Correlação entre ativos ainda está no
+  Streamlit.".
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o
