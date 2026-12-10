@@ -127,7 +127,7 @@ def cartao(
     mes: str | None = Query(None, max_length=10),
     final: str = Query("Todos", max_length=200),
     categoria: str = Query("Todas", max_length=200),
-    tipo: str = Query("Todos", max_length=40),
+    tipo: str = Query("Todos", max_length=200),
     texto: str = Query("", max_length=200),
     parceladas: bool = False,
     valor_minimo: float = Query(0.0, ge=0, allow_inf_nan=False),

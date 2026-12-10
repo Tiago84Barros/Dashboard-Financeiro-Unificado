@@ -685,7 +685,7 @@ def _fora_do_consumo(df: pd.DataFrame) -> dict:
     por_tipo = totais_fora_do_consumo(df)
     nao_consumo = prepare_non_consumption(df).head(20)
     return {
-        "por_tipo": [{"tipo": r["tipo_lancamento"], "total": _num(r["total"])}
+        "por_tipo": [{"tipo": str(r["tipo_lancamento"]).title(), "total": _num(r["total"])}
                      for _, r in por_tipo.iterrows()],
         # ``Data`` sai do quadro como texto dd/mm/aaaa: a data ISO vem da mesma linha de ``df``.
         "linhas": [{"data": _dia_iso(df.loc[i, "data_compra"]), "tipo": r["Tipo"],

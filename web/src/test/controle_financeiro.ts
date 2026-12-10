@@ -194,7 +194,7 @@ export const cartaoSintetica: Cartao = {
     ],
   },
   fora_do_consumo: {
-    por_tipo: [{ tipo: "estorno", total: 80 }, { tipo: "tarifa", total: 45.9 }],
+    por_tipo: [{ tipo: "Estorno", total: 80 }, { tipo: "Tarifa", total: 45.9 }],
     linhas: [
       { data: "2026-12-03", tipo: "Tarifa", descricao: "ANUIDADE EXEMPLO", categoria: "Tarifas", valor: 45.9 },
       { data: "2026-12-05", tipo: "Estorno", descricao: "ESTORNO EXEMPLO", categoria: "Casa", valor: 80 },

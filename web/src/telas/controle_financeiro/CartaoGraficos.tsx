@@ -32,7 +32,7 @@ export function CartaoGraficos({ categorias, estabelecimentos }: Pick<Cartao, "c
       <Bloco titulo="Maiores gastos por estabelecimento">
         {estabelecimentos.length === 0 ? <Vazio texto="Sem estabelecimentos de compra para exibir." />
           : <GraficoBarras rotulo="Maiores gastos por estabelecimento" dados={barrasLoja} categoria="estabelecimento"
-                           series={[{ chave: "total", nome: "Total", cor: "var(--cor-info)" }]} altura={360} />}
+                           series={[{ chave: "total", nome: "Total", cor: "var(--cor-info)" }]} altura={360} horizontal />}
       </Bloco>
     </div>
   )

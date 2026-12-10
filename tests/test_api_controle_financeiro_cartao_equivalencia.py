@@ -176,7 +176,7 @@ def test_fora_do_consumo_bate_com_o_grafico_da_view(leitor, ano, mes, final, cat
     _, df = _filtrado(leitor["txs"], ano, mes, final, categoria, tipo, texto, parceladas, minimo)
     barras = view._fig_non_consumption(df).data[0]
     assert [x["total"] for x in r["fora_do_consumo"]["por_tipo"]] == list(barras.x)
-    assert [x["tipo"].title() for x in r["fora_do_consumo"]["por_tipo"]] == list(barras.y)
+    assert [x["tipo"] for x in r["fora_do_consumo"]["por_tipo"]] == list(barras.y)
 
 
 @pytest.mark.parametrize("ano,mes,final,categoria,tipo,texto,parceladas,minimo", ESCOLHAS)

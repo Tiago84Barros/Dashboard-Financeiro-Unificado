@@ -303,8 +303,8 @@ def test_estabelecimentos_corta_em_10_e_parcelas_em_12_e_10(leitor):
 def test_fora_do_consumo(leitor):
     f = cf.montar_cartao(2026, 5)["fora_do_consumo"]
     # ordem crescente de total, como o gráfico da view
-    assert f["por_tipo"] == [{"tipo": "estorno", "total": 50.0}, {"tipo": "tarifa", "total": 90.0},
-                             {"tipo": "pagamento", "total": 300.0}]
+    assert f["por_tipo"] == [{"tipo": "Estorno", "total": 50.0}, {"tipo": "Tarifa", "total": 90.0},
+                             {"tipo": "Pagamento", "total": 300.0}]
     assert [x["tipo"] for x in f["linhas"]] == ["Pagamento", "Tarifa", "Estorno"]
     assert f["linhas"][0] == {"data": "2026-05-05", "tipo": "Pagamento", "descricao": "PAGAMENTO FATURA",
                               "categoria": "Pagamento de Cartão", "valor": 300.0}
@@ -314,7 +314,7 @@ def test_fora_do_consumo_corta_em_20_linhas(leitor):
     leitor["txs"] = [_tx(i, f"TARIFA {i}", 5 + i, MAI, categoria="Tarifas") for i in range(1, 26)]
     f = cf.montar_cartao(2026, 5)["fora_do_consumo"]
     assert len(f["linhas"]) == 20
-    assert f["por_tipo"][0]["tipo"] == "tarifa"  # as 25 somam num tipo só
+    assert f["por_tipo"][0]["tipo"] == "Tarifa"  # as 25 somam num tipo só
 
 
 def test_evolucao_so_com_dois_meses_ou_mais(leitor):

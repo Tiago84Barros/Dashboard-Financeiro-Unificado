@@ -46,7 +46,7 @@ export function CartaoParcelas({ parcelas }: { parcelas: Cartao["parcelas"] }) {
       <div className="grid gap-4 md:grid-cols-2">
         <Bloco titulo="Pendente estimado por estabelecimento">
           <GraficoBarras rotulo="Pendente estimado por estabelecimento" dados={parcelas.grafico.map((g) => ({ ...g }))}
-                         categoria="estabelecimento" series={[{ chave: "pendente", nome: "Pendente estimado", cor: "var(--cor-info)" }]} />
+                         categoria="estabelecimento" series={[{ chave: "pendente", nome: "Pendente estimado", cor: "var(--cor-info)" }]} horizontal />
         </Bloco>
         <Tabela rotulo="Compras parceladas" colunas={colunasParcelas} linhas={comChave(parcelas.linhas)} idLinha={(p) => p.chave} />
       </div>
