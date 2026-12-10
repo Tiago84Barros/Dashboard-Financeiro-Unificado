@@ -452,6 +452,14 @@ def escala_correlacao() -> list[list]:
     return [list(p) for p in (_ESCALA_CORR_CLARA if no_claro() else _ESCALA_CORR_ESCURA)]
 
 
+def escalas_correlacao() -> dict[str, list[list]]:
+    """As duas escalas de correlação, para quem escolhe o tema sem sessão (a web)."""
+    return {
+        "claro": [list(p) for p in _ESCALA_CORR_CLARA],
+        "escuro": [list(p) for p in _ESCALA_CORR_ESCURA],
+    }
+
+
 def _vigente():
     """Este módulo como está no ``sys.modules`` agora, e não como era na instalação.
 

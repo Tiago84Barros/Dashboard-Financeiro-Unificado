@@ -16,7 +16,6 @@ Dados: core/investimentos + core/proventos
 """
 import html as _html
 import logging
-import re
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -24,19 +23,11 @@ import streamlit as st
 
 import core.data_reconciliacao as _recon
 import core.fundamentus as _fund
+from core import investimentos_correlacao as _corr
 from core import investimentos_macro as _macro
 from core import investimentos_painel as _painel
 from core.carteira_tabela import get_extras_tabela, montar_tabela
-from core.correlation_analysis import (
-    DEFAULT_CORR_PERIOD,
-    JANELA_CORR_MESES,
-    MIN_CORR_MONTHS,
-    calcular_correlacao_mensal,
-    classificar_correlacao,
-    converter_precos_para_brl,
-    correlacao_media_ponderada,
-    intervalo_confianca_correlacao,
-)
+from core.correlation_analysis import DEFAULT_CORR_PERIOD
 from core.dashboard_geral_calc import is_exterior_position as _is_exterior_position
 from core.dashboard_geral_calc import n_efetivo as _calc_n_efetivo
 from core.glossario import INTERVALO_95_CORRELACAO
@@ -254,37 +245,8 @@ _MACRO_FATORES = _macro.FATORES
 # HELPERS — métricas e computed fields
 # ══════════════════════════════════════════════════════════════════════════════
 
-_TICKER_B3 = re.compile(r"^[A-Z]{4}\d{1,2}$")
-
-
-def _com_fracionario(tickers: list[str]) -> dict[str, str]:
-    """Ticker a consultar → ticker da carteira, com o fracionário de cada B3.
-
-    A carteira chega pelo ticker-base (BBAS3), mas cotações e fotos de
-    posição podem estar gravadas só no asset do fracionário (BBAS3F). Só
-    ticker no formato da B3 ganha o F: no exterior o sufixo é outro papel.
-    """
-    mapa = {tk: tk for tk in tickers}
-    for tk in tickers:
-        if _TICKER_B3.match(tk or ""):
-            mapa.setdefault(f"{tk}F", tk)
-    return mapa
-
-
-def _preco_por_ticker_base(df: pd.DataFrame, mapa: dict[str, str]) -> pd.DataFrame:
-    """Uma linha por (data, ticker da carteira); o lote padrão vence o F.
-
-    ``mapa`` é o de `_com_fracionario`. Pede ``data``, ``ticker`` e ``preco``
-    já limpas.
-    """
-    df = df.copy()
-    df["_frac"] = df["ticker"].map(lambda t: mapa.get(t, t) != t)
-    df["ticker"] = df["ticker"].map(lambda t: mapa.get(t, t))
-    return (
-        df.sort_values(["data", "_frac"], ascending=[True, False])
-        .drop_duplicates(["data", "ticker"], keep="last")
-        .drop(columns="_frac")
-    )
+_com_fracionario = _corr.com_fracionario
+_preco_por_ticker_base = _corr.preco_por_ticker_base
 
 
 def _estado_carteira(carteira: dict, n_efetivo: float, pct_ext: float) -> list:
@@ -311,59 +273,16 @@ def _calc_dependencias_macro_ativos(posicoes: list) -> pd.DataFrame:
     return pd.DataFrame(_macro.dependencias_macro_ativos(posicoes))
 
 
-def _yf_symbol_for_pos(pos: dict) -> str | None:
-    ticker = str(pos.get("ticker") or "").upper().strip()
-    if not ticker:
-        return None
-    classe = str(pos.get("classe") or "").lower()
-    pais = str(pos.get("pais") or "BR").upper().strip()
-    if "tesouro" in classe or "renda fixa" in classe or "fundo rf" in classe:
-        return None
-    if pais not in ("", "BR"):
-        return ticker
-    if ticker.endswith("F") and len(ticker) > 4:
-        ticker = ticker[:-1]
-    if any(k in classe for k in ("aç", "fii", "etf")):
-        return f"{ticker}.SA"
-    return None
-
-
-def _eh_tesouro(pos: dict) -> bool:
-    return "tesouro" in str(pos.get("classe") or "").lower()
+_yf_symbol_for_pos = _corr.simbolo_yf
+_eh_tesouro = _corr.eh_tesouro
 
 
 def _pu_tesouro(tesouro: tuple[str, ...]) -> pd.DataFrame:
-    """PU diário de venda dos títulos, lido de `tesouro_market_rates`."""
-    try:
-        from core.database import get_engine
-        from core.tesouro_curva import pu_diario
-        return pu_diario(get_engine(), list(tesouro))
-    except Exception:
-        return pd.DataFrame()
+    return _corr.pu_tesouro(tesouro)
 
 
 def _juntar_pu_tesouro(precos: pd.DataFrame, tesouro: tuple[str, ...]) -> pd.DataFrame:
-    """Acrescenta o PU do Tesouro à grade diária de preços em BRL.
-
-    O Tesouro não tem símbolo no provedor público, mas a curva oficial guarda
-    o PU diário de cada título com a mesma chave do ticker da carteira. Sem
-    esta junção a matriz excluía por classe títulos cuja série estava no banco.
-    Título sem PU não vira coluna: a ausência é declarada por quem chama.
-    """
-    if not tesouro:
-        return precos
-    pu = _pu_tesouro(tuple(tesouro))
-    if pu is None or pu.empty:
-        return precos
-    pu = pu[[c for c in pu.columns if c in tesouro]].copy()
-    pu.index = pd.to_datetime(pu.index, errors="coerce")
-    if precos is None or precos.empty:
-        return pu
-    base = precos.copy()
-    base.index = pd.to_datetime(base.index, errors="coerce")
-    if getattr(base.index, "tz", None) is not None:
-        base.index = base.index.tz_localize(None)
-    return base.join(pu, how="outer").sort_index()
+    return _corr.juntar_pu_tesouro(precos, tesouro, pu=_pu_tesouro)
 
 
 @user_cache_data(ttl=3600, show_spinner=False)
@@ -373,134 +292,7 @@ def _load_corr_precos_db(
     tesouro: tuple[str, ...] = (),
 ) -> dict:
     """Fallback: usa asset_quotes/snapshots do banco quando yfinance nao esta disponivel."""
-    tickers = [tk for tk, _, _ in symbol_map]
-    moedas = {tk: moeda for tk, _, moeda in symbol_map}
-    precisa_usd = any(moeda == "USD" for moeda in moedas.values())
-    if len(tickers) + len(tesouro) < 2:
-        return {"corr": pd.DataFrame(), "returns": pd.DataFrame(), "symbols_ok": []}
-
-    try:
-        from sqlalchemy import bindparam, text
-
-        from core.config import settings
-        from core.database import get_engine
-    except Exception:
-        return {"corr": pd.DataFrame(), "returns": pd.DataFrame(), "symbols_ok": []}
-
-    engine = get_engine()
-    owner = getattr(settings, "OWNER_USER_ID", None)
-    if engine is None or not owner:
-        return {"corr": pd.DataFrame(), "returns": pd.DataFrame(), "symbols_ok": []}
-
-    quote_frame = pd.DataFrame()
-    frames = []
-    with engine.connect() as conn:
-        try:
-            q_quotes = text("""
-                SELECT a.ticker, aq.timestamp::date AS data, aq.close AS preco
-                FROM asset_quotes aq
-                JOIN assets a ON a.id = aq.asset_id
-                WHERE a.ticker IN :tickers
-                  AND aq.close IS NOT NULL
-                  AND aq.timestamp >= CURRENT_DATE - INTERVAL '3 years'
-                ORDER BY aq.timestamp
-            """).bindparams(bindparam("tickers", expanding=True))
-            consulta = _com_fracionario(tickers)
-            tickers_consulta = [*consulta, *(["USDBRL"] if precisa_usd else [])]
-            rows = conn.execute(q_quotes, {"tickers": tickers_consulta}).mappings().all()
-            if rows:
-                quote_frame = pd.DataFrame(rows)
-        except Exception:
-            pass
-
-        if not quote_frame.empty:
-            dfq = quote_frame.copy()
-            dfq["data"] = pd.to_datetime(dfq["data"], errors="coerce")
-            dfq["preco"] = pd.to_numeric(dfq["preco"], errors="coerce")
-            dfq = dfq.dropna(subset=["data", "ticker", "preco"])
-            cambio_para_brl = {}
-            if precisa_usd:
-                fx = dfq.loc[dfq["ticker"] == "USDBRL", ["data", "preco"]]
-                if not fx.empty:
-                    cambio_para_brl["USD"] = fx.set_index("data")["preco"]
-            dfq = _preco_por_ticker_base(dfq, _com_fracionario(tickers))
-            dfq = dfq[dfq["ticker"].isin(tickers)]
-            daily = (
-                dfq.sort_values("data")
-                .pivot(index="data", columns="ticker", values="preco")
-                .sort_index()
-            )
-            conversao = converter_precos_para_brl(daily, moedas, cambio_para_brl)
-            diag = calcular_correlacao_mensal(
-                _juntar_pu_tesouro(conversao["prices"], tesouro), MIN_CORR_MONTHS)
-            corr = diag["corr"]
-            if corr.shape[1] >= 2:
-                return {
-                    **diag,
-                    "symbols_ok": list(corr.columns),
-                    "source": "asset_quotes",
-                    "return_kind": "retorno de preço em BRL",
-                    "base_currency": "BRL",
-                    "fx_source": "asset_quotes: USDBRL" if conversao["converted"] else "não aplicável",
-                    "converted": conversao["converted"],
-                    "missing_fx": conversao["missing_fx"],
-                }
-
-        try:
-            q_snap = text("""
-                SELECT
-                    a.ticker,
-                    pps.report_date::date AS data,
-                    COALESCE(
-                        NULLIF(pps.market_price, 0),
-                        NULLIF(pps.market_value, 0) / NULLIF(pps.quantity, 0)
-                    ) AS preco
-                FROM portfolio_position_snapshots pps
-                JOIN assets a ON a.id = pps.asset_id
-                WHERE pps.user_id = :uid
-                  AND a.ticker IN :tickers
-                  AND pps.report_date >= CURRENT_DATE - INTERVAL '5 years'
-                  AND COALESCE(
-                        NULLIF(pps.market_price, 0),
-                        NULLIF(pps.market_value, 0) / NULLIF(pps.quantity, 0)
-                  ) IS NOT NULL
-                ORDER BY pps.report_date
-            """).bindparams(bindparam("tickers", expanding=True))
-            rows = conn.execute(
-                q_snap, {"uid": owner, "tickers": list(_com_fracionario(tickers))}
-            ).mappings().all()
-            if rows:
-                frames.append(pd.DataFrame(rows))
-        except Exception:
-            pass
-
-    close = pd.DataFrame()
-    if frames:
-        df = pd.concat(frames, ignore_index=True)
-        df["data"] = pd.to_datetime(df["data"], errors="coerce")
-        df["preco"] = pd.to_numeric(df["preco"], errors="coerce")
-        df = df.dropna(subset=["data", "ticker", "preco"])
-        if not df.empty:
-            close = (
-                _preco_por_ticker_base(df, _com_fracionario(tickers))
-                .pivot(index="data", columns="ticker", values="preco")
-                .sort_index()
-            )
-    close = _juntar_pu_tesouro(close, tesouro)
-    if close.empty:
-        return {"corr": pd.DataFrame(), "returns": pd.DataFrame(), "symbols_ok": []}
-    diag = calcular_correlacao_mensal(close, MIN_CORR_MONTHS)
-    corr = diag["corr"]
-    return {
-        **diag,
-        "symbols_ok": list(corr.columns),
-        "source": "portfolio_position_snapshots",
-        "return_kind": "retorno de preço em BRL informado no snapshot",
-        "base_currency": "BRL",
-        "fx_source": "taxa registrada no snapshot",
-        "converted": [tk for tk, moeda in moedas.items() if moeda != "BRL"],
-        "missing_fx": [],
-    }
+    return _corr.carregar_precos_db(symbol_map, period, tesouro, pu=_pu_tesouro)
 
 
 @user_cache_data(ttl=3600, show_spinner=False)
@@ -509,176 +301,13 @@ def _load_corr_precos(
     period: str = DEFAULT_CORR_PERIOD,
     tesouro: tuple[str, ...] = (),
 ) -> dict:
-    """Baixa preços públicos e calcula correlação mensal na moeda-base BRL.
-
-    ``tesouro`` são títulos do Tesouro Direto: entram pelo PU diário da curva
-    oficial, não pelo provedor público.
-    """
-    if len(symbol_map) + len(tesouro) < 2:
-        return {"corr": pd.DataFrame(), "returns": pd.DataFrame(), "symbols_ok": []}
-    try:
-        import yfinance as yf
-    except Exception:
-        return _load_corr_precos_db(symbol_map, period, tesouro)
-
-    asset_symbols = [sym for _, sym, _ in symbol_map]
-    symbol_to_ticker = {sym: tk for tk, sym, _ in symbol_map}
-    moedas = {tk: moeda for tk, _, moeda in symbol_map}
-    precisa_usd = any(moeda == "USD" for moeda in moedas.values())
-    download_symbols = [*asset_symbols, *(["USDBRL=X"] if precisa_usd else [])]
-
-    def _close_from_download(raw_data: pd.DataFrame, symbols: list[str]) -> pd.DataFrame:
-        if raw_data is None or raw_data.empty:
-            return pd.DataFrame()
-        if isinstance(raw_data.columns, pd.MultiIndex):
-            if "Close" in raw_data.columns.get_level_values(0):
-                close_data = raw_data["Close"]
-            elif "Adj Close" in raw_data.columns.get_level_values(0):
-                close_data = raw_data["Adj Close"]
-            else:
-                close_data = raw_data.xs(raw_data.columns.get_level_values(0)[0], axis=1, level=0)
-        else:
-            close_data = raw_data[["Close"]] if "Close" in raw_data.columns else raw_data
-            if len(symbols) == 1 and close_data.shape[1] == 1:
-                close_data.columns = symbols
-        return close_data.rename(columns=symbol_to_ticker)
-
-    try:
-        raw = yf.download(
-            download_symbols,
-            period=period,
-            interval="1d",
-            auto_adjust=True,
-            progress=False,
-            threads=True,
-        )
-    except Exception:
-        return _load_corr_precos_db(symbol_map, period, tesouro)
-
-    close = _close_from_download(raw, download_symbols)
-    ativos_disponiveis = [c for c in close.columns if c in moedas]
-    if close.empty or close[ativos_disponiveis].dropna(axis=1, thresh=30).shape[1] < 2:
-        series = {}
-        for ticker, symbol, _ in symbol_map:
-            try:
-                hist = yf.download(
-                    symbol,
-                    period=period,
-                    interval="1d",
-                    auto_adjust=True,
-                    progress=False,
-                    threads=False,
-                )
-                item_close = _close_from_download(hist, [symbol])
-                if not item_close.empty:
-                    series[ticker] = item_close.iloc[:, 0]
-            except Exception:
-                continue
-        close = pd.DataFrame(series)
-
-    cambio_para_brl = {}
-    if precisa_usd:
-        if "USDBRL=X" in close.columns:
-            cambio_para_brl["USD"] = close.pop("USDBRL=X")
-        else:
-            try:
-                fx_raw = yf.download(
-                    "USDBRL=X",
-                    period=period,
-                    interval="1d",
-                    auto_adjust=True,
-                    progress=False,
-                    threads=False,
-                )
-                fx_close = _close_from_download(fx_raw, ["USDBRL=X"])
-                if not fx_close.empty:
-                    cambio_para_brl["USD"] = fx_close.iloc[:, 0]
-            except Exception:
-                pass
-
-    close = close[[c for c in close.columns if c in moedas]].dropna(axis=1, thresh=30)
-    if close.shape[1] + len(tesouro) < 2:
-        return _load_corr_precos_db(symbol_map, period, tesouro)
-
-    conversao = converter_precos_para_brl(close, moedas, cambio_para_brl)
-    diag = calcular_correlacao_mensal(
-        _juntar_pu_tesouro(conversao["prices"], tesouro), MIN_CORR_MONTHS)
-    corr = diag["corr"]
-    metadata = {
-        "symbols_ok": list(corr.columns),
-        "source": "yfinance",
-        "return_kind": "retorno de preço ajustado em BRL",
-        "base_currency": "BRL",
-        "fx_source": "yfinance: USDBRL=X" if conversao["converted"] else "não aplicável",
-        "converted": conversao["converted"],
-        "missing_fx": conversao["missing_fx"],
-    }
-    if corr.shape[1] < 2:
-        db_data = _load_corr_precos_db(symbol_map, period, tesouro)
-        return db_data if not db_data.get("corr", pd.DataFrame()).empty else {
-            **diag,
-            **metadata,
-        }
-    return {**diag, **metadata}
+    """Baixa preços públicos e calcula correlação mensal na moeda-base BRL."""
+    return _corr.carregar_precos(symbol_map, period, tesouro,
+                                 pu=_pu_tesouro, carregar_db=_load_corr_precos_db)
 
 
 def _build_corr_data(posicoes: list) -> dict:
-    from core.tesouro_curva import chave_da_curva
-
-    symbol_map = []
-    pesos = {}
-    seen = set()
-    skipped = []
-    tesouro = []
-    ticker_da_tela = {}
-    for pos in sorted(posicoes, key=lambda p: float(p.get("valor_mercado") or 0), reverse=True):
-        tk = str(pos.get("ticker") or "").upper().strip()
-        if tk and _eh_tesouro(pos):
-            # A curva é chaveada pelo título: a foto chama o cupom pelo ticker
-            # do principal (TIPCA2032 para TIPCAJ2032). Sem a chave da curva a
-            # matriz pedia o PU de outro título, de outra história.
-            chave = chave_da_curva(tk, pos.get("nome"))
-            if chave not in seen:
-                tesouro.append(chave)
-                ticker_da_tela[chave] = tk
-                pesos[chave] = float(pos.get("valor_mercado") or 0.0)
-                seen.add(chave)
-            continue
-        sym = _yf_symbol_for_pos(pos)
-        if sym:
-            if tk not in seen:
-                moeda = str(pos.get("moeda") or "BRL").upper().strip()
-                if moeda not in {"BRL", "USD"}:
-                    skipped.append(f"{tk} (câmbio {moeda} indisponível)")
-                    continue
-                symbol_map.append((tk, sym, moeda))
-                pesos[tk] = float(pos.get("valor_mercado") or 0.0)
-                seen.add(tk)
-        elif tk:
-            skipped.append(tk)
-    data = _load_corr_precos(tuple(symbol_map[:28]), tesouro=tuple(tesouro))
-    # Título pedido que não chegou à matriz continua declarado, com o motivo:
-    # PU ausente na curva ou menos meses que o mínimo exigido.
-    # Quem lê o aviso conhece o título pelo ticker da tela; quando a curva o
-    # guarda sob outra chave, ela vai junto para a ausência poder ser conferida.
-    na_matriz = set(data.get("corr", pd.DataFrame()).columns)
-    motivo = f"PU do Tesouro sem {MIN_CORR_MONTHS} meses de histórico"
-    skipped.extend(
-        f"{ticker_da_tela[ch]} ({ch} na curva: {motivo})"
-        if ticker_da_tela[ch] != ch else f"{ch} ({motivo})"
-        for ch in tesouro if ch not in na_matriz
-    )
-    data["skipped"] = skipped
-    data["requested"] = [tk for tk, _, _ in symbol_map[:28]] + tesouro
-    data["weights"] = {
-        **{tk: pesos[tk] for tk, _, _ in symbol_map[:28]},
-        **{tk: pesos[tk] for tk in tesouro},
-    }
-    data["portfolio_market_total"] = sum(
-        max(float(pos.get("valor_mercado") or 0.0), 0.0) for pos in posicoes
-    )
-    data["period"] = DEFAULT_CORR_PERIOD
-    return data
+    return _corr.montar_dados(posicoes, carregar=_load_corr_precos)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1162,68 +791,8 @@ def _fig_corr_heatmap(corr: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def _corr_pairs(corr: pd.DataFrame, overlap: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Lista pares com direção, cobertura e incerteza da correlação."""
-    if corr.empty:
-        return pd.DataFrame()
-
-    rows = []
-    cols = list(corr.columns)
-    for i, ativo_a in enumerate(cols):
-        for ativo_b in cols[i + 1:]:
-            val = corr.loc[ativo_a, ativo_b]
-            if pd.isna(val):
-                continue
-            abs_val = abs(float(val))
-            observacoes = (
-                int(overlap.loc[ativo_a, ativo_b])
-                if overlap is not None
-                and ativo_a in overlap.index
-                and ativo_b in overlap.columns
-                else None
-            )
-            ic = (
-                intervalo_confianca_correlacao(float(val), observacoes)
-                if observacoes is not None
-                else None
-            )
-            rows.append({
-                "Par": f"{ativo_a} x {ativo_b}",
-                "Correlação": float(val),
-                "|Correlação|": abs_val,
-                "Observações": observacoes,
-                "Intervalo 95%": f"{ic[0]:.2f} a {ic[1]:.2f}" if ic is not None else "—",
-                "Leitura": classificar_correlacao(float(val)),
-            })
-    return pd.DataFrame(rows).sort_values("|Correlação|", ascending=False)
-
-
-def _legenda_par(row) -> tuple[str, bool]:
-    """Legenda do card de destaque: par, nº de meses e se o IC cruza zero.
-
-    A-123. Medido em 24/08/2026 sobre 3.610 pares de 60 carteiras aleatórias
-    da B3: **82% têm IC 95% cruzando zero** — não são distinguíveis de
-    independência. E janela curta infla |corr| (média 0,188 com n<=34 contra
-    0,150 com n>60), então os pares de janela curta vencem 90% dos cards de
-    destaque sendo 75% dos pares. O card mostrava só a estimativa pontual, e
-    "inversa mais forte -0,34" lido sem o IC [-0,63; +0,07] afirma uma relação
-    que o dado não sustenta.
-    """
-    if row is None:
-        return "", False
-    par = str(row["Par"])
-    n = row.get("Observações")
-    if n is None or pd.isna(n):
-        return par, False
-    n = int(n)
-    ic = intervalo_confianca_correlacao(float(row["Correlação"]), n)
-    if ic is None:
-        return f"{par} · {n} meses", False
-    incerto = ic[0] < 0 < ic[1]
-    texto = f"{par} · {n} meses · intervalo 95% {ic[0]:.2f} a {ic[1]:.2f}"
-    if incerto:
-        texto += " — não distinguível de independência"
-    return texto, incerto
+_corr_pairs = _corr.tabela_pares
+_legenda_par = _corr.legenda_par
 
 
 def _rotulo_cotacao_viva(cv: dict | None) -> str:
@@ -2248,63 +1817,25 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         st.caption(_macro.NOTA_ATIVOS)
 
     st.markdown("<br>", unsafe_allow_html=True)
-    _secao_titulo_orig(
-        "\U0001F9EC", "Correlação entre ativos",
-        "Retornos dos ativos negociáveis para medir a força da diversificação",
-    )
+    _secao_titulo_orig(_corr.ICONE, _corr.TITULO, _corr.SUBTITULO)
     corr_data = _build_corr_data(posicoes)
     corr = corr_data.get("corr", pd.DataFrame())
-    overlap = corr_data.get("overlap", pd.DataFrame())
-    if not corr.empty:
-        pares = _corr_pairs(corr, overlap)
-        if not pares.empty:
-            positivas = pares[pares["Correlação"] > 0].sort_values("Correlação", ascending=False)
-            inversas = pares[pares["Correlação"] < 0].sort_values("Correlação")
-            independentes = pares.sort_values("|Correlação|")
-            dependencia_ponderada = correlacao_media_ponderada(
-                corr,
-                corr_data.get("weights", {}),
-            )
-            maior_positiva = positivas.iloc[0] if not positivas.empty else None
-            maior_inversa = inversas.iloc[0] if not inversas.empty else None
-            ck1, ck2, ck3 = st.columns(3, gap="small")
-            with ck1:
-                st.markdown(_kpi_macro(
-                    "Dependência ponderada",
-                    f"{dependencia_ponderada:.2f}" if dependencia_ponderada is not None else "—",
-                    "Média de |corr.| ponderada pelos pesos; diagnóstico, não nota",
-                    _COR_INFO,
-                ), unsafe_allow_html=True)
-            sub_pos, pos_incerta = _legenda_par(maior_positiva)
-            sub_inv, inv_incerta = _legenda_par(maior_inversa)
-            with ck2:
-                st.markdown(_kpi_macro(
-                    "Maior positiva",
-                    f"{maior_positiva['Correlação']:.2f}" if maior_positiva is not None else "—",
-                    sub_pos or "Nenhum par positivo",
-                    _COR_NEUTRO if pos_incerta
-                    else (_COR_NEGATIVO if maior_positiva is not None
-                          and maior_positiva["Correlação"] >= 0.70 else _COR_ALERTA),
-                ), unsafe_allow_html=True)
-            with ck3:
-                st.markdown(_kpi_macro(
-                    "Inversa mais forte",
-                    f"{maior_inversa['Correlação']:.2f}" if maior_inversa is not None else "—",
-                    sub_inv or "Nenhum par inverso",
-                    _COR_NEUTRO if inv_incerta or maior_inversa is None
-                    else _COR_POSITIVO,
-                ), unsafe_allow_html=True)
-            n_incertos = 0
-            for _, _r in pares.iterrows():
-                _, _inc = _legenda_par(_r)
-                n_incertos += int(_inc)
-            if n_incertos:
+    s = _corr.secao(corr_data)
+    if not s["vazio"]:
+        if s["kpis"]:
+            cor_do_tom = {"info": _COR_INFO, "neutro": _COR_NEUTRO, "negativo": _COR_NEGATIVO,
+                          "alerta": _COR_ALERTA, "positivo": _COR_POSITIVO}
+            for col, k in zip(st.columns(3, gap="small"), s["kpis"]):
+                with col:
+                    st.markdown(_kpi_macro(
+                        k["titulo"],
+                        f"{k['valor']:.2f}" if k["valor"] is not None else "—",
+                        k["detalhe"],
+                        cor_do_tom[k["tom"]],
+                    ), unsafe_allow_html=True)
+            if s["detalhe_ic"]:
                 detalhe_tecnico(
-                    f"{n_incertos} de {len(pares)} pares têm IC 95% cruzando "
-                    "zero: a correlação medida não é distinguível de "
-                    "independência, e a proteção que ela sugere pode não "
-                    "existir. Janela curta infla |correlação|, então o par de "
-                    "menos histórico tende a vencer o destaque.",
+                    s["detalhe_ic"],
                     codigo="investimentos.correlacao.pares_ic_cruza_zero",
                 )
 
@@ -2314,10 +1845,11 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
             config={"displayModeBar": False},
             key="dash_corr_heatmap",
         )
-        if not pares.empty:
-            st.markdown("**Relações entre os pares**")
-            tab_pos, tab_inv, tab_ind = st.tabs(["Positivas", "Inversas", "Independentes"])
-            colunas_pares = ["Par", "Correlação", "Observações", "Intervalo 95%", "Leitura"]
+        if s["grupos"]:
+            st.markdown(f"**{_corr.RELACOES}**")
+            abas = st.tabs([g["rotulo"] for g in s["grupos"]])
+            nomes_colunas = {"par": "Par", "correlacao": "Correlação", "observacoes": "Observações",
+                             "intervalo": "Intervalo 95%", "leitura": "Leitura"}
             config_pares = {
                 "Par": st.column_config.TextColumn(width="medium"),
                 "Correlação": st.column_config.NumberColumn(format="%.2f", width="small"),
@@ -2326,84 +1858,40 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
                     width="medium", help=INTERVALO_95_CORRELACAO.split(": ", 1)[1]),
                 "Leitura": st.column_config.TextColumn(width="medium"),
             }
-            with tab_pos:
-                st.dataframe(
-                    positivas[colunas_pares].head(8),
-                    width="stretch",
-                    hide_index=True,
-                    column_config=config_pares,
-                )
-            with tab_inv:
-                st.dataframe(
-                    inversas[colunas_pares].head(8),
-                    width="stretch",
-                    hide_index=True,
-                    column_config=config_pares,
-                )
-            with tab_ind:
-                st.dataframe(
-                    independentes[colunas_pares].head(8),
-                    width="stretch",
-                    hide_index=True,
-                    column_config=config_pares,
-                )
+            for aba, g in zip(abas, s["grupos"]):
+                with aba:
+                    st.dataframe(
+                        pd.DataFrame(g["pares"], columns=list(nomes_colunas))
+                        .rename(columns=nomes_colunas),
+                        width="stretch",
+                        hide_index=True,
+                        column_config=config_pares,
+                    )
             st.caption(INTERVALO_95_CORRELACAO)
-        pulados = corr_data.get("skipped", [])
-        if pulados:
+        if s["aviso_fora"]:
             aviso_lacuna(
-                "Fora da matriz de correlação: " + ", ".join(pulados[:12]) +
-                ("..." if len(pulados) > 12 else "") +
-                ". Normalmente são renda fixa privada, Tesouro com histórico curto de PU "
-                "ou ativos sem série de preços comparável.",
+                s["aviso_fora"],
                 codigo="tela.investimentos.correlacao_fora_da_matriz",
             )
-        obs_validas = [int(v) for v in pares.get("Observações", []) if pd.notna(v)]
-        faixa_obs = (
-            f"{min(obs_validas)}–{max(obs_validas)} observações sobrepostas por par"
-            if obs_validas else "cobertura não disponível"
-        )
-        pesos = corr_data.get("weights", {})
-        total_carteira = float(corr_data.get("portfolio_market_total") or 0.0)
-        valor_coberto = sum(float(pesos.get(str(tk), 0.0) or 0.0) for tk in corr.columns)
-        cobertura_peso = valor_coberto / total_carteira * 100 if total_carteira > 0 else None
-        convertidos = corr_data.get("converted", [])
-        sem_cambio = corr_data.get("missing_fx", [])
-        # A-135: a legenda dizia "janela solicitada" e parava aí. Solicitar não é
-        # medir: os caminhos que leem do banco usavam a série inteira, e a mesma
-        # matriz misturava pares de 32 e de 556 meses. Agora a janela é comum e
-        # o período efetivamente medido é declarado ao lado dela.
-        jan = corr_data.get("janela_meses", JANELA_CORR_MESES)
-        medido = corr_data.get("periodo_medido")
-        janela_txt = (f"janela comum: últimos {jan} meses" if jan
-                      else "janela: histórico completo")
-        if medido:
-            janela_txt += (f" ({medido[0]:%m/%Y} a {medido[1]:%m/%Y})")
-        st.caption(
-            "Correlação de Pearson sobre retornos mensais; " + janela_txt + "."
-        )
+        st.caption(s["legenda_janela"])
         detalhe_tecnico(
-            f"Correlação de Pearson sobre retornos mensais ({corr_data.get('return_kind', 'preço')}); "
-            f"{janela_txt}; "
-            f"fonte: {corr_data.get('source', 'não identificada')}; moeda-base: "
-            f"{corr_data.get('base_currency', 'não identificada')}; {faixa_obs}; mínimo exigido: "
-            f"{corr_data.get('min_obs', MIN_CORR_MONTHS)} meses"
-            + (f"; cobertura: {cobertura_peso:.1f}% do valor da carteira" if cobertura_peso is not None else "")
-            + (f"; convertidos por {corr_data.get('fx_source')}: {', '.join(convertidos)}" if convertidos else "")
-            + (f"; sem câmbio histórico e fora da matriz: {', '.join(sem_cambio)}" if sem_cambio else "")
-            + ". Pares insuficientes não são exibidos; os intervalos de 95% são aproximações de Fisher.",
+            s["metodologia"],
             codigo="investimentos.correlacao.metodologia",
         )
-        if sem_cambio:
+        if s["aviso_sem_cambio"]:
+            # A linha do aviso fica literal (a guarda de lacunas a lê); o texto
+            # é o mesmo de `_corr.secao`, conferido em
+            # tests/test_investimentos_correlacao_nucleo.py.
+            sem_cambio = corr_data.get("missing_fx", [])
             aviso_lacuna("Sem câmbio histórico e fora da matriz de correlação: "
                          + ", ".join(sem_cambio) + ".",
                          codigo="tela.investimentos.correlacao_sem_cambio")
     else:
         aviso_lacuna(
-            "Não há séries suficientes para montar a matriz de correlação. "
-            "Ativos de renda fixa e Tesouro entram na diversificação por classe, mas não possuem preço diário comparável.",
+            _corr.SEM_SERIES,
             codigo="tela.investimentos.correlacao_sem_series",
         )
-        st.caption("Esta análise não está disponível no momento.")
+        st.caption(_corr.INDISPONIVEL)
 
 def _fmt_pct_aa(v) -> str:
     if v is None:

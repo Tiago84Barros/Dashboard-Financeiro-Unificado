@@ -3,6 +3,7 @@ from fastapi import APIRouter
 
 from api.investimentos_payload import (
     montar_base,
+    montar_correlacao,
     montar_dashboard,
     montar_dependencias,
     montar_macro,
@@ -29,3 +30,8 @@ def macro() -> dict:
 @router.get("/investimentos/dependencias")
 def dependencias() -> dict:
     return montar_dependencias()
+
+
+@router.get("/investimentos/correlacao")
+def correlacao() -> dict:
+    return montar_correlacao()

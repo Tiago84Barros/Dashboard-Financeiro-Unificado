@@ -377,8 +377,57 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
 - Em empate exato de contribuição, a ordem dos ativos segue a da carteira; no
   Streamlit, a ordenação do pandas pode trocar dois ativos empatados de lugar.
   Os números são os mesmos.
-- A nota do fim da aba passa a dizer "Correlação entre ativos ainda está no
-  Streamlit.".
+- A nota do fim da aba ("Correlação entre ativos ainda está no Streamlit.")
+  saiu: a seção de correlação agora existe na web.
+
+## Tabela de conferência: Investimentos, Correlação entre ativos (etapa 4c, só leitura)
+
+Preparo: Streamlit e API com `MOCK_MODE=false` e a mesma carteira. Abra
+📈 Investimentos, aba Dashboard, nas duas versões, e role até a seção
+🧬 Correlação entre ativos, logo depois das seções macro. Preencha com os
+números de cada versão; sem valores reais neste arquivo.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Título | Título e subtítulo da seção | | | |
+| Cartões | Dependência ponderada (duas casas) | | | |
+| Cartões | Maior positiva (duas casas) e o par no detalhe | | | |
+| Cartões | Inversa mais forte (duas casas) e o par no detalhe | | | |
+| Detalhe do IC | Texto do "Detalhe técnico" sob os cartões | | | |
+| Mapa | Mesmos ativos: colunas na mesma ordem; linhas na ordem inversa (ver abaixo) | | | |
+| Mapa | Valor de cada célula (duas casas) e diagonal em 1,00 | | | |
+| Mapa | Cor: mesma escala (inversa a positiva) nos dois temas | | | |
+| Abas | Relações entre os pares: Positivas, Inversas, Independentes | | | |
+| Abas | Colunas: Par, Correlação, Observações, Intervalo 95%, Leitura | | | |
+| Abas | Pares de cada aba, na mesma ordem, com correlação e observações | | | |
+| Legenda | Legenda do Intervalo 95% sob a tabela | | | |
+| Aviso | Aviso de ativo fora da matriz, se houver | | | |
+| Legenda | Legenda da janela comum | | | |
+| Metodologia | Texto do "Detalhe técnico" ao fim | | | |
+| Aviso | Aviso de câmbio (série sem conversão), se houver | | | |
+| Estado vazio | Sem séries: frase de vazio e texto de indisponível, nada mais | | | |
+
+Diferenças aceitas (layout além do Streamlit, números iguais):
+
+- Os números saem no padrão brasileiro (vírgula decimal): "0,62"; o Streamlit
+  mostra "0.62".
+- O mapa é uma tabela HTML com cor por célula (duas paletas, uma por tema),
+  no lugar do gráfico do Plotly: sem zoom, sem barra de cores. O valor
+  aparece escrito em cada célula e, ao passar o mouse, o par e a correlação.
+- Com mais de seis ativos, os nomes das colunas ficam inclinados a 45 graus;
+  o mapa rola na horizontal se não couber.
+- Os três cartões se distribuem em quantas colunas a largura permitir.
+- As três tabelas de pares ficam em abas (a escolha vai para o endereço, no
+  parâmetro `pares`).
+- As linhas do mapa vão de cima para baixo na web (o primeiro ativo no topo);
+  o Plotly do Streamlit desenha de baixo para cima (o primeiro ativo no
+  rodapé). As colunas seguem a mesma ordem nas duas versões.
+- Os detalhes técnicos (IC e metodologia) ficam em blocos recolhidos. No
+  Streamlit eles não aparecem na seção: vão para a aba Restrições, como
+  lacunas `detalhe.*`. Confira o texto lá.
+- Par sem contagem de observações mostra "N/D" na web; no Streamlit a célula
+  fica vazia.
+- Os dois avisos (fora da matriz e câmbio) saem juntos, no fim da seção.
 
 ## Medida de tempo
 

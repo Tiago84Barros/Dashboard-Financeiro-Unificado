@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { dashInvFixture, depsInvFixture, macroInvFixture, mockarApi } from "@/test/investimentos"
+import { dashInvFixture, corrInvFixture, depsInvFixture, macroInvFixture, mockarApi } from "@/test/investimentos"
 import { Dashboard } from "./Dashboard"
 import type { DashboardInvest } from "./tipos"
 
@@ -13,7 +13,7 @@ const n = (s: string | null) => (s ?? "").replace(/[\u00a0\u202f]/g, " ")
 const com = (resto: Partial<DashboardInvest>): DashboardInvest => ({ ...dashInvFixture, ...resto })
 
 async function abrir(dados: DashboardInvest) {
-  mockarApi({ dashboard: dados, macro: macroInvFixture, dependencias: depsInvFixture })
+  mockarApi({ dashboard: dados, macro: macroInvFixture, dependencias: depsInvFixture, correlacao: corrInvFixture })
   render(<Dashboard />)
   await screen.findByTestId("kpi-patrimonio")
 }
@@ -32,7 +32,7 @@ describe("Dashboard de Investimentos", () => {
     expect(texto("renda")).toContain("R$ 50,00")
     expect(texto("dy")).toContain("5,00%")
     expect(texto("ativos")).toContain("2")
-    expect(screen.getAllByTestId(/^kpi-(?!macro-)/)).toHaveLength(7)
+    expect(screen.getAllByTestId(/^kpi-(?!macro-|correlacao-)/)).toHaveLength(7)
   })
 
   it("valor nulo vira traço", async () => {
@@ -83,9 +83,9 @@ describe("Dashboard de Investimentos", () => {
     expect(screen.getByText("Sem dados de alocação por classe.")).toBeInTheDocument()
   })
 
-  it("nota do fim e avisos", async () => {
+  it("avisos do fim; a nota antiga da correlação não aparece mais", async () => {
     await abrir(com({ avisos: ["Fonte X atrasada."] }))
-    expect(screen.getByText(dashInvFixture.nota)).toBeInTheDocument()
+    expect(screen.queryByText("Correlação entre ativos ainda está no Streamlit.")).toBeNull()
     expect(screen.getByText(/Fonte X atrasada\./)).toBeInTheDocument()
   })
 

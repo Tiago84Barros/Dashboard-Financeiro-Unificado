@@ -19,8 +19,10 @@ from core import investimentos_painel as painel
 @pytest.fixture(autouse=True)
 def _sem_cache_macro():
     ip._limpar_cache_macro()
+    ip._limpar_cache_correlacao()
     yield
     ip._limpar_cache_macro()
+    ip._limpar_cache_correlacao()
 
 
 def _carteira(**extra) -> dict:
@@ -193,11 +195,11 @@ def test_estado_aviso_retorno_brl_no_json(monkeypatch):
     assert esperado and d["estado"]["aviso"] == esperado
 
 
-def test_distribuicao_e_nota(monkeypatch):
+def test_distribuicao_sem_nota_de_fim_de_aba(monkeypatch):
     _usa(monkeypatch)
     d = ip.montar_dashboard()
     assert d["distribuicao"] == [{"nome": "Ações", "valor": 1000.0, "cor": "#111111"}]
-    assert d["nota"] == ip.NOTA_FIM_DA_ABA
+    assert "nota" not in d
 
 
 # ── Etapa 4b: cenário macro ──────────────────────────────────────────────────
@@ -358,3 +360,123 @@ def test_dependencias_sem_por_classe_mas_com_posicoes_usa_o_primeiro_fator(monke
     _usa(monkeypatch, carteira=_carteira(por_classe=[]))
     p = ip.montar_dependencias()
     assert p["fatores"] == [] and p["ativos"]["fator_padrao"] == macro.FATORES[0]
+
+
+# ── Etapa 4c: correlação entre ativos ────────────────────────────────────────
+import numpy as np  # noqa: E402
+
+from core import investimentos_correlacao as corr_mod  # noqa: E402
+from core.glossario import INTERVALO_95_CORRELACAO  # noqa: E402
+
+
+def _dados_corr(com_nan=False):
+    nomes = ["AAAA3", "BBBB4", "CCCC3"]
+    m = pd.DataFrame([[1.0, 0.5, -0.25], [0.5, 1.0, 0.0], [-0.25, 0.0, 1.0]], index=nomes, columns=nomes)
+    if com_nan:
+        m.iloc[0, 2] = np.nan
+    ov = pd.DataFrame(36, index=nomes, columns=nomes)
+    return {"corr": m, "overlap": ov, "converted": [], "missing_fx": []}
+
+
+def _usa_corr(monkeypatch, dados=None, chamadas=None):
+    _usa(monkeypatch)
+    dados = _dados_corr() if dados is None else dados
+
+    def carregar(symbol_map, period="5y", tesouro=()):
+        if chamadas is not None:
+            chamadas.append(1)
+        return {**dados}
+    monkeypatch.setattr(corr_mod, "carregar_precos", carregar)
+
+
+def test_correlacao_chaves_e_matriz(monkeypatch):
+    _usa_corr(monkeypatch, _dados_corr(com_nan=True))
+    d = ip.montar_correlacao()
+    assert set(d) == {"icone", "titulo", "subtitulo", "matriz", "escala", "kpis", "detalhe_ic",
+                      "relacoes", "grupos", "ajuda_intervalo", "legenda_intervalo",
+                      "legenda_janela", "metodologia", "avisos", "vazio", "indisponivel"}
+    assert d["titulo"] == corr_mod.TITULO and d["relacoes"] == corr_mod.RELACOES
+    assert d["matriz"]["ativos"] == ["AAAA3", "BBBB4", "CCCC3"]
+    assert d["matriz"]["valores"][0] == [1.0, 0.5, None]
+    assert set(d["escala"]) == {"claro", "escuro"}
+    assert d["ajuda_intervalo"] == INTERVALO_95_CORRELACAO.split(": ", 1)[1]
+    assert d["legenda_intervalo"] == INTERVALO_95_CORRELACAO
+    assert d["vazio"] is None and d["indisponivel"] is None
+    json.dumps(d)
+
+
+def test_correlacao_igual_a_secao_com_virgula(monkeypatch):
+    _usa_corr(monkeypatch)
+    d = ip.montar_correlacao()
+    dados = corr_mod.montar_dados(_carteira()["posicoes"], carregar=lambda sm, tesouro=(): _dados_corr())
+    s = corr_mod.secao(dados, decimal=",")
+    for k in ("kpis", "detalhe_ic", "grupos", "legenda_janela", "metodologia"):
+        assert d[k] == s[k]
+    assert d["avisos"] == [a for a in (s["aviso_fora"], s["aviso_sem_cambio"]) if a]
+
+
+def test_correlacao_sem_matriz(monkeypatch):
+    _usa_corr(monkeypatch, {"corr": pd.DataFrame(), "overlap": pd.DataFrame()})
+    d = ip.montar_correlacao()
+    assert d["matriz"] is None and d["kpis"] == [] and d["grupos"] == []
+    assert d["vazio"] == corr_mod.SEM_SERIES and d["indisponivel"] == corr_mod.INDISPONIVEL
+
+
+def test_correlacao_cache_de_uma_hora(monkeypatch):
+    chamadas: list[int] = []
+    _usa_corr(monkeypatch, chamadas=chamadas)
+    ip.montar_correlacao()
+    ip.montar_correlacao()
+    assert len(chamadas) == 1
+    ip._limpar_cache_correlacao()
+    ip.montar_correlacao()
+    assert len(chamadas) == 2
+    agora = ip.time.monotonic()
+    monkeypatch.setattr(ip.time, "monotonic", lambda: agora + 3601)
+    ip.montar_correlacao()
+    assert len(chamadas) == 3
+
+
+def test_correlacao_carteira_fora_e_montar_dados_que_falha(monkeypatch):
+    _usa(monkeypatch, carteira={"data_source": "error"})
+    with pytest.raises(TelaIndisponivel):
+        ip.montar_correlacao()
+    _usa_corr(monkeypatch)
+
+    def quebra(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(corr_mod, "montar_dados", quebra)
+    with pytest.raises(TelaIndisponivel) as e:
+        ip.montar_correlacao()
+    assert str(e.value) == "Não foi possível montar a correlação entre ativos."
+
+
+def test_correlacao_resultado_vazio_nao_fica_em_cache(monkeypatch):
+    chamadas: list[int] = []
+    _usa_corr(monkeypatch, {"corr": pd.DataFrame(), "overlap": pd.DataFrame()}, chamadas)
+    ip.montar_correlacao()
+    ip.montar_correlacao()
+    assert len(chamadas) == 2
+
+
+def test_correlacao_excecao_nao_fica_em_cache(monkeypatch):
+    _usa_corr(monkeypatch)
+    chamadas: list[int] = []
+
+    def quebra(symbol_map, period="5y", tesouro=()):
+        chamadas.append(1)
+        raise RuntimeError("provedor fora")
+    monkeypatch.setattr(corr_mod, "carregar_precos", quebra)
+    for _ in range(2):
+        with pytest.raises(TelaIndisponivel):
+            ip.montar_correlacao()
+    assert len(chamadas) == 2
+
+
+def test_correlacao_alterar_o_devolvido_nao_altera_o_cache(monkeypatch):
+    _usa_corr(monkeypatch)
+    a = ip._precos_correlacao((("AAAA3", "AAAA3.SA", "BRL"),))
+    a["skipped"] = ["lixo"]
+    a["weights"] = {"x": 1.0}
+    b = ip._precos_correlacao((("AAAA3", "AAAA3.SA", "BRL"),))
+    assert "skipped" not in b and "weights" not in b

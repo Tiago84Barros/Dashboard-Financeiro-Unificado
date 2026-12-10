@@ -7,20 +7,26 @@ import time
 from datetime import date, datetime
 from typing import Any
 
+import pandas as pd
+
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
+from core import investimentos_correlacao as corr
 from core import investimentos_macro as macro
 from core import investimentos_painel as painel
+from core.correlation_analysis import DEFAULT_CORR_PERIOD
 from core.estrategia import portao
+from core.glossario import INTERVALO_95_CORRELACAO
 from core.investimentos import (
     get_carteira,
     get_cashflow_mensal_estrito,
     get_evolucao_patrimonial,
 )
 from core.proventos import get_proventos
+from design.tema_canvas import escalas_correlacao
 
 _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
-NOTA_FIM_DA_ABA = "Correlação entre ativos ainda está no Streamlit."
+CORRELACAO_INDISPONIVEL = "Não foi possível montar a correlação entre ativos."
 
 
 def _carteira() -> dict:
@@ -145,7 +151,6 @@ def montar_dashboard() -> dict[str, Any]:
         "acoes": painel.acoes_sugeridas(carteira, k["n_efetivo"], k["dy"]),
         "distribuicao": [{"nome": c["nome"], "valor": c["valor_mercado"], "cor": c.get("cor")}
                          for c in carteira.get("por_classe", [])],
-        "nota": NOTA_FIM_DA_ABA,
         "avisos": avisos,
     }
 
@@ -259,4 +264,73 @@ def montar_dependencias() -> dict[str, Any]:
         "vazio": None if deps else macro.SEM_ALOCACAO,
         "ativos": _ativos_expostos(linhas, deps),
         "avisos": [],
+    }
+
+
+# ── Etapa 4c: correlação entre ativos ────────────────────────────────────────
+# Mesmo padrão do macro: cache em memória do processo, com trava. A carga de
+# preços é cara; a Streamlit também a guarda. Falha não fica em cache.
+_CORR_TTL_S = 3600.0
+_corr_trava = threading.Lock()
+_corr_cache: dict[tuple, tuple[float, dict]] = {}
+
+
+def _limpar_cache_correlacao() -> None:
+    with _corr_trava:
+        _corr_cache.clear()
+
+
+def _precos_correlacao(symbol_map, period=DEFAULT_CORR_PERIOD, tesouro=()) -> dict:
+    chave = (tuple(symbol_map), period, tuple(tesouro))
+    with _corr_trava:
+        agora = time.monotonic()
+        achado = _corr_cache.get(chave)
+        if achado is not None and agora - achado[0] < _CORR_TTL_S:
+            return dict(achado[1])
+        dados = corr.carregar_precos(symbol_map, period, tesouro)
+        # carregar_precos devolve corr vazio em vez de lançar quando o provedor
+        # falha: guardar isso fixaria "sem séries" por uma hora. Só resultado
+        # com matriz vai para o cache (exceção também não vai).
+        # montar_dados só escreve chaves de primeiro nível no dict recebido
+        # (skipped, weights...): a cópia rasa isola o guardado do devolvido.
+        matriz = dados.get("corr") if isinstance(dados, dict) else None
+        if isinstance(matriz, pd.DataFrame) and not matriz.empty:
+            _corr_cache[chave] = (agora, dict(dados))
+        return dict(dados)
+
+
+def _valores_matriz(matriz: Any) -> list[list[float | None]]:
+    return [[None if v != v else float(v) for v in linha] for linha in matriz.to_numpy().tolist()]
+
+
+def montar_correlacao() -> dict[str, Any]:
+    """Correlação entre os ativos da carteira. Carteira ou conta fora -> 503."""
+    carteira = _carteira()
+    try:
+        dados = corr.montar_dados(carteira.get("posicoes") or [], carregar=_precos_correlacao)
+        s = corr.secao(dados, decimal=",")
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("Correlação indisponível", exc_info=True)
+        raise TelaIndisponivel(CORRELACAO_INDISPONIVEL) from exc
+    matriz = dados.get("corr")
+    tem = matriz is not None and not matriz.empty
+    vazio = bool(s["vazio"]) or not tem
+    return {
+        "icone": corr.ICONE,
+        "titulo": corr.TITULO,
+        "subtitulo": corr.SUBTITULO,
+        "matriz": ({"ativos": [str(c) for c in matriz.columns], "valores": _valores_matriz(matriz)}
+                   if tem else None),
+        "escala": escalas_correlacao(),
+        "kpis": s["kpis"],
+        "detalhe_ic": s["detalhe_ic"],
+        "relacoes": corr.RELACOES,
+        "grupos": s["grupos"],
+        "ajuda_intervalo": INTERVALO_95_CORRELACAO.split(": ", 1)[1],
+        "legenda_intervalo": INTERVALO_95_CORRELACAO,
+        "legenda_janela": s["legenda_janela"],
+        "metodologia": s["metodologia"],
+        "avisos": [a for a in (s["aviso_fora"], s["aviso_sem_cambio"]) if a],
+        "vazio": corr.SEM_SERIES if vazio else None,
+        "indisponivel": corr.INDISPONIVEL if vazio else None,
     }
