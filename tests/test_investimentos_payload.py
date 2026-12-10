@@ -260,6 +260,19 @@ def test_macro_falha_nao_fica_em_cache(monkeypatch):
     assert ip.montar_macro()["kpis"][0]["valor"] == 10.5
 
 
+def test_macro_tudo_none_nao_fica_em_cache(monkeypatch):
+    estado = {"fora": True}
+
+    def busca():
+        if estado["fora"]:
+            return {chave: None for chave, *_ in macro.INDICADORES_MACRO}
+        return dict(_MACRO_CHEIO)
+    monkeypatch.setattr(macro, "buscar_indicadores_macro", busca)
+    assert ip.montar_macro()["kpis"][0]["valor"] is None
+    estado["fora"] = False
+    assert ip.montar_macro()["kpis"][0]["valor"] == 10.5
+
+
 # ── Etapa 4b: dependências macro ─────────────────────────────────────────────
 def _carteira_macro():
     return _carteira(

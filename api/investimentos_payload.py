@@ -175,7 +175,10 @@ def _indicadores_macro() -> dict[str, float | None]:
         except Exception:  # noqa: BLE001
             _log.warning("Indicadores macro indisponíveis", exc_info=True)
             return {chave: None for chave, *_ in macro.INDICADORES_MACRO}
-        _macro_cache.update(em=agora, dados=dict(dados))
+        # Tudo None é a mesma falha vista de dentro (cada fonte tem o seu try):
+        # não fica 15 minutos em cache.
+        if any(v is not None for v in dados.values()):
+            _macro_cache.update(em=agora, dados=dict(dados))
         return dict(dados)
 
 

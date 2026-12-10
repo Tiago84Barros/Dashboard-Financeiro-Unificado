@@ -316,6 +316,17 @@ def test_cambio_cai_para_a_ptax_com_quatro_casas(monkeypatch):
     assert dados["ibovespa"] is None and dados["sp500"] is None
 
 
+def test_ultimo_fechamento_nan_usa_o_anterior(monkeypatch):
+    import core.bcb_sgs as sgs
+    monkeypatch.setattr(sgs, "ultimo_valor_sgs", _sgs_falso({}, []))
+    monkeypatch.setitem(sys.modules, "yfinance", _yf_falso({
+        "USDBRL=X": [5.0, float("nan")], "^BVSP": [float("nan")], "^GSPC": [6000.0]}))
+    dados = m.buscar_indicadores_macro()
+    assert dados["usdbrl"] == 5.0
+    assert dados["ibovespa"] is None
+    assert dados["sp500"] == 6000.0
+
+
 def test_tudo_fora_do_ar_vira_none(monkeypatch):
     import core.bcb_sgs as sgs
     monkeypatch.setattr(sgs, "ultimo_valor_sgs", _sgs_falso({432: "erro", 13522: "erro", 4389: "erro", 1: "erro"}, []))

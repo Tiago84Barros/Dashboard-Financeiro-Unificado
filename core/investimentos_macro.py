@@ -181,7 +181,11 @@ def buscar_indicadores_macro() -> dict[str, float | None]:
         try:
             hist = yf.Ticker(simbolo).history(period="5d")
             if not hist.empty:
-                dados[chave] = round(float(hist["Close"].iloc[-1]), 2)
+                # O último pregão pode vir sem fechamento (NaN): vale o último
+                # fechamento que existe, nunca "nan" na tela nem NaN no JSON.
+                fechamentos = hist["Close"].dropna()
+                if not fechamentos.empty:
+                    dados[chave] = round(float(fechamentos.iloc[-1]), 2)
         except Exception:  # noqa: BLE001
             pass
 
