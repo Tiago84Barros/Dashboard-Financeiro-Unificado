@@ -18,6 +18,13 @@ describe("Conciliação manual × extrato", () => {
     expect(p.get("mes")).toBe("12")
   })
 
+  it("mostra o selo de procedência junto dos pares", async () => {
+    mockarApi({ conciliacao: conciliacaoSintetica })
+    render(<Conciliacao ano={2026} mes={12} />)
+    await screen.findByText(/possível\(is\) lançamento\(s\) em dobro/)
+    expect(screen.getByText("Modo mock")).toBeInTheDocument()
+  })
+
   it("sem pares, não mostra nada (nem o resumo, nem a lista)", async () => {
     const api = mockarApi({ conciliacao: { ...conciliacaoSintetica, pares: [], total: 0 } })
     const { container } = render(<Conciliacao ano={2026} mes={12} />)

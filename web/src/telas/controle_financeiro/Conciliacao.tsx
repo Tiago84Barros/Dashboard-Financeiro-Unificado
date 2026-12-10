@@ -1,5 +1,6 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { SeloFonte } from "@/kit/SeloFonte"
 import { dataCompleta, moeda } from "@/lib/format"
 import { buscarConciliacao } from "./api"
 import type { Conciliacao as Dados } from "./tipos"
@@ -16,6 +17,9 @@ function Pares({ c }: { c: Dados }) {
         <summary className="cursor-pointer text-sm font-semibold" style={{ color: "var(--cor-alerta)" }}>
           {`⚠️ ${c.pares.length} possível(is) lançamento(s) em dobro no mês (${moeda(c.total)})`}
         </summary>
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          <SeloFonte rotulo={c.meta.fonte_rotulo} tom={c.meta.fonte_tom} />
+        </p>
         <p className="mt-2 text-xs" style={mudo}>
           Mesma conta, mesmo valor e datas a até {c.tolerancia_dias} dias: um lançamento manual e um do extrato importado.
           Se forem a mesma movimentação, ela está contada duas vezes no mês. Confira e remova a cópia manual no app

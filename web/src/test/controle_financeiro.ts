@@ -114,6 +114,7 @@ export const tabelasSintetica: Tabelas = {
   ],
   total: 4,
   limite: 200,
+  meta: { fonte_rotulo: "Modo mock", fonte_tom: "alerta" as const },
   avisos: [],
 }
 
@@ -128,6 +129,7 @@ export const conciliacaoSintetica: Conciliacao = {
   ],
   total: 349.9,
   tolerancia_dias: 3,
+  meta: { fonte_rotulo: "Modo mock", fonte_tom: "alerta" as const },
   avisos: [],
 }
 

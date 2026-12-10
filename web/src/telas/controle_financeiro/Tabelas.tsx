@@ -5,6 +5,7 @@ import { Cartao } from "@/kit/Cartao"
 import { FiltroBusca, FiltroMarca, FiltroSelecao } from "@/kit/Filtros"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
+import { SeloFonte } from "@/kit/SeloFonte"
 import { dataCompleta, moeda } from "@/lib/format"
 import { useRota } from "@/lib/rota"
 import { buscarTabelas, type ParamsTabelas } from "./api"
@@ -109,6 +110,9 @@ function Resultado({ d, aoCarregar }: { d: Dados; aoCarregar: (d: Dados) => void
   const k = d.kpis
   return (
     <>
+      <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <SeloFonte rotulo={d.meta.fonte_rotulo} tom={d.meta.fonte_tom} />
+      </p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard id="total-filtrado" titulo="Total Filtrado" valor={moeda(k.total_filtrado.valor)}
                  detalhe={`${k.total_filtrado.quantidade} lançamento(s) selecionado(s)`} tom="info" />

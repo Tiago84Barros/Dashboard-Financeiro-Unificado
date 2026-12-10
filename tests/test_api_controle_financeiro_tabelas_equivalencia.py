@@ -197,5 +197,8 @@ def test_leitor_real_de_extratos_aceita_os_argumentos_que_a_api_passa():
 
     from core.bank_statement_import import get_bank_statement_review_rows
     params = inspect.signature(get_bank_statement_review_rows).parameters
-    assert {"status", "ano", "mes", "limit"} <= set(params)
-    assert cf._leitor_extratos() is get_bank_statement_review_rows
+    assert {"status", "ano", "mes", "limit", "criar_tabelas"} <= set(params)
+    assert params["criar_tabelas"].default is True  # a view do Streamlit segue criando as tabelas
+    leitor = cf._leitor_extratos()
+    assert leitor.func is get_bank_statement_review_rows
+    assert leitor.keywords == {"criar_tabelas": False}  # a API só lê: nada de DDL

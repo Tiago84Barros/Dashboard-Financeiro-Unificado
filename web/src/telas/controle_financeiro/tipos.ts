@@ -110,6 +110,8 @@ export interface Tabelas {
   linhas: Lancamento[]
   total: number
   limite: number
+  /** Procedência dos lançamentos: dado de demonstração vem rotulado, nunca como real. */
+  meta: { fonte_rotulo: string; fonte_tom: Tom }
   avisos: string[]
 }
 
@@ -126,6 +128,7 @@ export interface Conciliacao {
   /** Soma em R$ dos valores dos pares, não a contagem (a contagem é `pares.length`). */
   total: number
   tolerancia_dias: number
+  meta: { fonte_rotulo: string; fonte_tom: Tom }
   avisos: string[]
 }
 

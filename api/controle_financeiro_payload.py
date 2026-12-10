@@ -14,11 +14,13 @@ Regras do contrato:
 """
 from __future__ import annotations
 
+import functools
 import logging
 from datetime import date
 from typing import Any
 
 from api.comum import TelaIndisponivel, ler_fonte
+from core.config import settings
 from core.controle import (
     _MESES_PT,
     get_controle,
@@ -106,6 +108,12 @@ def _iso(d: Any) -> str | None:
 def _f_ou_none(valor: Any) -> float | None:
     """``float()`` que preserva ``None`` (ausência não é zero). O banco pode mandar ``Decimal``."""
     return None if valor is None else float(valor)
+
+
+def _meta_fonte(fonte: str) -> dict:
+    """Selo de procedência: dado de demonstração nunca passa por dado real."""
+    rotulo, tom = rotulo_fonte(fonte)
+    return {"fonte_rotulo": rotulo, "fonte_tom": tom}
 
 
 def _historico(avisos: list[str]) -> list[dict] | None:
@@ -415,6 +423,7 @@ def montar_tabelas(
         "linhas": [_linha_lancamento(t) for t in linhas[:LIMITE_TABELA]],
         "total": len(linhas),
         "limite": LIMITE_TABELA,
+        "meta": _meta_fonte("mock" if settings.MOCK_MODE else "real"),
         "avisos": [],
     }
 
@@ -444,6 +453,7 @@ def montar_conciliacao(ano: int, mes: int) -> dict:
         } for p in pares],
         "total": float(sum(p["valor"] for p in pares)),
         "tolerancia_dias": TOLERANCIA_DIAS,
+        "meta": _meta_fonte(d.get("data_source", "mock")),
         "avisos": [],
     }
 
@@ -459,7 +469,8 @@ def _leitor_extratos():
     except Exception:  # noqa: BLE001 - módulo opcional: a tela avisa e segue
         _log.warning("Controle Financeiro: módulo de extratos não carregou", exc_info=True)
         return None
-    return get_bank_statement_review_rows
+    # A API é só leitura: sem o DDL de ``_ensure_tables`` (CREATE/ALTER), só SELECT.
+    return functools.partial(get_bank_statement_review_rows, criar_tabelas=False)
 
 
 def _linha_extrato(row: dict) -> dict:

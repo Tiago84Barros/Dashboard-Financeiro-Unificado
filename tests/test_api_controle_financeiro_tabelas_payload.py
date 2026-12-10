@@ -68,7 +68,7 @@ def lancamentos(monkeypatch):
 
 def test_caminho_feliz_devolve_filtros_opcoes_kpis_e_linhas(lancamentos):
     r = cf.montar_tabelas()
-    assert set(r) == {"filtros", "opcoes", "kpis", "linhas", "total", "limite", "avisos"}
+    assert set(r) == {"filtros", "opcoes", "kpis", "linhas", "total", "limite", "meta", "avisos"}
     # Ano omitido = o mais recente com lançamento: 2026.
     assert r["filtros"] == {"tipo": "Todos", "categoria": "Todas", "ano": 2026, "mes": None,
                             "dia": None, "texto": "", "incluir_fatura": False}
@@ -243,7 +243,8 @@ def _par(i, manual=date(2026, 12, 3), importado=date(2026, 12, 4), valor=-250.0,
 
 def test_conciliacao_sem_pares(base):
     r = cf.montar_conciliacao(2026, 12)
-    assert r == {"pares": [], "total": 0.0, "tolerancia_dias": 3, "avisos": []}
+    assert r == {"pares": [], "total": 0.0, "tolerancia_dias": 3, "avisos": [],
+                 "meta": {"fonte_rotulo": "Dados reais", "fonte_tom": "positivo"}}
 
 
 def test_conciliacao_devolve_o_par_com_datas_iso(base):
@@ -397,3 +398,93 @@ def test_base_marca_tabelas_como_disponivel(monkeypatch):
     secoes = {s["id"]: s["disponivel"] for s in cf.montar_base(HOJE)["secoes"]}
     assert secoes["tabelas"] is True
     assert [k for k, v in secoes.items() if v] == ["dashboard", "analises", "tabelas"]
+
+
+# ── Leitura sem DDL e selo de procedência (achados do Codex no PR da aba Tabelas) ──
+
+class _Resultado:
+    def __init__(self, escalar=None, linhas=()):
+        self._escalar, self._linhas = escalar, list(linhas)
+
+    def scalar(self):
+        return self._escalar
+
+    def fetchall(self):
+        return self._linhas
+
+
+class _Conexao:
+    def __init__(self, tabela_existe=True):
+        self.sql: list[str] = []
+        self.tabela_existe = tabela_existe
+
+    def execute(self, stmt, params=None):
+        texto = str(stmt)
+        self.sql.append(texto)
+        if "to_regclass" in texto:
+            return _Resultado(escalar="bank_statement_movements" if self.tabela_existe else None)
+        return _Resultado()
+
+
+class _Motor:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def begin(self):
+        conn = self.conn
+
+        class _Ctx:
+            def __enter__(self_):
+                return conn
+
+            def __exit__(self_, *a):
+                return False
+        return _Ctx()
+
+
+def _leitor_real(monkeypatch, conn):
+    import core.bank_statement_import as bsi
+    monkeypatch.setattr(bsi.settings, "MOCK_MODE", False)
+    monkeypatch.setattr(bsi.settings, "OWNER_USER_ID", "00000000-0000-0000-0000-000000000001")
+    monkeypatch.setattr(bsi, "get_engine", lambda: _Motor(conn))
+    monkeypatch.setattr(bsi, "_schema_initialized", False)
+    return bsi
+
+
+def test_leitor_da_api_nao_roda_ddl_so_select(monkeypatch):
+    conn = _Conexao()
+    bsi = _leitor_real(monkeypatch, conn)
+    assert cf._leitor_extratos()(status="Todos", ano=None, mes=None, limit=10) == []
+    ddl = [s for s in conn.sql if any(k in s.upper() for k in ("CREATE ", "ALTER ", "DROP "))]
+    assert ddl == []
+    assert bsi._schema_initialized is False
+    assert any("FROM bank_statement_movements" in s for s in conn.sql)
+
+
+def test_leitor_da_api_sem_a_tabela_devolve_lista_vazia_sem_criar(monkeypatch):
+    conn = _Conexao(tabela_existe=False)
+    _leitor_real(monkeypatch, conn)
+    assert cf._leitor_extratos()(status="Todos", ano=None, mes=None, limit=10) == []
+    assert not any("SELECT\n" in s or "FROM bank_statement_movements" in s for s in conn.sql)
+    assert not any("CREATE " in s.upper() for s in conn.sql)
+
+
+def test_leitor_da_view_continua_criando_as_tabelas(monkeypatch):
+    conn = _Conexao()
+    bsi = _leitor_real(monkeypatch, conn)
+    bsi.get_bank_statement_review_rows(status="Todos", limit=10)
+    assert any("CREATE " in s.upper() for s in conn.sql)
+
+
+def test_tabelas_em_modo_mock_traz_selo_de_modo_mock(monkeypatch):
+    monkeypatch.setattr(cf.settings, "MOCK_MODE", True)
+    monkeypatch.setattr(cf, "_ler_lancamentos", lambda **kw: [])
+    r = cf.montar_tabelas()
+    assert r["meta"] == {"fonte_rotulo": "Modo mock", "fonte_tom": "alerta"}
+    json.dumps(r)
+
+
+def test_tabelas_com_dado_real_traz_selo_de_dados_reais(monkeypatch):
+    monkeypatch.setattr(cf.settings, "MOCK_MODE", False)
+    monkeypatch.setattr(cf, "_ler_lancamentos", lambda **kw: [])
+    assert cf.montar_tabelas()["meta"] == {"fonte_rotulo": "Dados reais", "fonte_tom": "positivo"}

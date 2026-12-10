@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { conciliacaoSintetica, extratosSintetica, mockarApi, tabelasSintetica } from "@/test/controle_financeiro"
 import { Tabelas } from "./Tabelas"
@@ -19,6 +19,15 @@ beforeEach(() => { window.location.hash = "#/controle_financeiro?aba=tabelas" })
 afterEach(() => vi.unstubAllGlobals())
 
 describe("aba Tabelas: consulta de lançamentos", () => {
+  it("mostra o selo de procedência: dado de demonstração nunca passa por real", async () => {
+    await abrir()
+    expect(screen.getByText("Modo mock")).toBeTruthy()
+    cleanup()
+    await abrir(com({ meta: { fonte_rotulo: "Dados reais", fonte_tom: "positivo" as const } }))
+    expect(screen.getByText("Dados reais")).toBeTruthy()
+    expect(screen.queryByText("Modo mock")).toBeNull()
+  })
+
   it("sem filtro na URL, a busca não leva parâmetro nenhum (vale o padrão da API)", async () => {
     const api = await abrir()
     expect([...api.ultima("tabelas")!.searchParams.keys()]).toEqual([])
