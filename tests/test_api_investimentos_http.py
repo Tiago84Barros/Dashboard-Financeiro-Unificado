@@ -22,7 +22,8 @@ def test_as_duas_rotas_devolvem_o_que_o_montador_monta(monkeypatch):
 
 
 @pytest.mark.parametrize("rota,montador", [("base", "montar_base"), ("dashboard", "montar_dashboard"),
-                                           ("dependencias", "montar_dependencias")])
+                                           ("dependencias", "montar_dependencias"),
+                                           ("correlacao", "montar_correlacao")])
 def test_carteira_fora_do_ar_vira_503(monkeypatch, rota, montador):
     def quebra():
         raise TelaIndisponivel("Não foi possível carregar a carteira de investimentos.")
@@ -49,3 +50,9 @@ def test_macro_responde_200_mesmo_com_fonte_fora(monkeypatch):
     ip._limpar_cache_macro()
     assert r.status_code == 200
     assert [k["valor"] for k in r.json()["kpis"]] == [None] * 6
+
+
+def test_correlacao_responde_200_com_o_payload(monkeypatch):
+    monkeypatch.setattr(investimentos, "montar_correlacao", lambda: {"matriz": None, "avisos": []})
+    r = cliente.get("/api/investimentos/correlacao")
+    assert r.status_code == 200 and r.json() == {"matriz": None, "avisos": []}
