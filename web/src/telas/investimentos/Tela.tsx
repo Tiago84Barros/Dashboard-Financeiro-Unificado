@@ -1,0 +1,47 @@
+import { Abas } from "@/kit/Abas"
+import { Avisos } from "@/kit/Avisos"
+import { CarregaDados } from "@/kit/CarregaDados"
+import { SeloFonte } from "@/kit/SeloFonte"
+import { dataCompleta } from "@/lib/format"
+import { buscarBase } from "./api"
+import { Dashboard } from "./Dashboard"
+import type { AbaInvest, BaseInvest } from "./tipos"
+
+const AVISO_LEITURA = "Só leitura. Para importar, editar ou atualizar, use o Streamlit."
+
+function conteudoAba(aba: AbaInvest) {
+  if (aba.disponivel && aba.id === "dashboard") return <Dashboard />
+  return <p style={{ color: "var(--texto-suave)" }}>Esta aba ainda está no Streamlit.</p>
+}
+
+function Corpo({ base }: { base: BaseInvest }) {
+  const { meta } = base
+  const referencia = meta.referencia ? dataCompleta(meta.referencia) : "Não informada"
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-xs" style={{ color: "var(--texto-suave)" }}>
+          Referência: {referencia} · Cotações: {meta.cotacoes} · Fonte: {meta.fonte_rotulo}
+        </span>
+        {base.selos.map((s) => <SeloFonte key={s.rotulo} rotulo={s.rotulo} tom={s.tom ?? undefined} />)}
+      </div>
+      <Abas rotulo="Investimentos" abas={base.abas.map((a) => ({ id: a.id, rotulo: a.rotulo, conteudo: conteudoAba(a) }))} />
+      <Avisos avisos={base.avisos} />
+    </>
+  )
+}
+
+export function TelaInvestimentos() {
+  return (
+    <>
+      <header className="mb-3">
+        <h2 className="text-xl font-semibold">📈 Investimentos</h2>
+        <p className="mt-1 text-sm" style={{ color: "var(--texto-suave)" }}>
+          Carteira consolidada, proventos, risco e evolução patrimonial.
+        </p>
+        <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_LEITURA}</p>
+      </header>
+      <CarregaDados buscar={buscarBase}>{(base) => <Corpo base={base} />}</CarregaDados>
+    </>
+  )
+}
