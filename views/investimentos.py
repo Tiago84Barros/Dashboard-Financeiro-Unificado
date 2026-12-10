@@ -24,6 +24,7 @@ import streamlit as st
 import core.data_reconciliacao as _recon
 import core.fundamentus as _fund
 from core import investimentos_correlacao as _corr
+from core import investimentos_historico as _hist
 from core import investimentos_macro as _macro
 from core import investimentos_painel as _painel
 from core.carteira_tabela import get_extras_tabela, montar_tabela
@@ -32,15 +33,13 @@ from core.dashboard_geral_calc import is_exterior_position as _is_exterior_posit
 from core.dashboard_geral_calc import n_efetivo as _calc_n_efetivo
 from core.glossario import INTERVALO_95_CORRELACAO
 from core.investimentos import (
-    crescimento_patrimonio,
-    crescimento_proventos,
     decompor_ganho,
     get_carteira,
     get_cashflow_mensal,
     get_evolucao_patrimonial,
     get_resultado_realizado,
 )
-from core.proventos import get_proventos, media_por_periodo
+from core.proventos import get_proventos
 from core.tesouro_analysis import (
     analise_suficiencia_tesouro,
     retorno_mercado_sobre_custo,
@@ -537,62 +536,15 @@ def _fig_cashflow_hist(cashflow: list) -> go.Figure:
     return fig
 
 
-_PERIODOS_EVOLUCAO = ("Anos", "12 M", "Tudo")
+_PERIODOS_EVOLUCAO = _hist.PERIODOS_EVOLUCAO
 
 
 def _meses_por_ativo(snapshots: list, campo: str) -> str:
-    """``"TPRE2029 (jun/23 a ago/26, 39 meses); LCI (jun/26 a set/26, 4 meses)"``."""
-    por_ativo: dict[str, list[str]] = {}
-    for s in snapshots:
-        for tk in s.get(campo) or []:
-            por_ativo.setdefault(tk, []).append(s["label"])
-    partes = []
-    for tk in sorted(por_ativo):
-        meses = por_ativo[tk]
-        faixa = meses[0] if len(meses) == 1 else f"{meses[0]} a {meses[-1]}"
-        partes.append(f"{tk} ({faixa}, {len(meses)} {'mês' if len(meses) == 1 else 'meses'})")
-    return "; ".join(partes)
-
-
-def _avisos_historico_reconstruido(evolucao: dict, snapshots: list) -> None:
-    if evolucao.get("tesouro_historico_ok") is False:
-        aviso_lacuna("Não foi possível remontar o Tesouro Direto nos meses passados; "
-                     "só o ponto de hoje o inclui.",
-                     codigo="tela.investimentos.tesouro_historico_nao_recomposto")
-        st.caption("O Tesouro Direto só está incluído no ponto de hoje.")
-    sem_preco = _meses_por_ativo(snapshots, "sem_preco")
-    if sem_preco:
-        aviso_lacuna("Sem fechamento da B3 no mês, avaliado pelo custo: " + sem_preco + ".",
-                     codigo="tela.investimentos.historico_sem_fechamento_b3")
-    a_custo = _meses_por_ativo(snapshots, "a_custo")
-    if a_custo:
-        aviso_lacuna("Sem preço publicado no mês (renda fixa, ou Tesouro antes da série "
-                     "do Tesouro Transparente), avaliado pelo custo: " + a_custo + ".",
-                     codigo="tela.investimentos.historico_avaliado_pelo_custo")
-    if sem_preco or a_custo:
-        st.caption("Alguns meses têm ativos avaliados pelo custo.")
+    return _hist.meses_por_ativo(snapshots, campo)
 
 
 def _recorte_evolucao(snapshots: list, periodo: str) -> list:
-    """Pontos do gráfico conforme o período, no formato da Área do Investidor.
-
-    "Anos": uma foto por ano -- a última de cada ano, com o ano como rótulo
-    (o ano corrente fica com a foto de hoje). É o que a B3 mostra, e evita
-    misturar fotos anuais e mensais no mesmo eixo, onde um ano ocupava o
-    espaço de um mês. "12 M": as fotos dos 12 meses até a mais recente.
-    "Tudo": todas as fotos, como antes.
-    """
-    com_mes = [s for s in snapshots if s.get("mes_str")]
-    if periodo == "Tudo" or len(com_mes) != len(snapshots):
-        return list(snapshots)
-    if periodo == "12 M":
-        ano, mes = map(int, com_mes[-1]["mes_str"].split("-"))
-        corte = f"{ano - 1:04d}-{mes:02d}"
-        return [s for s in com_mes if s["mes_str"] > corte]
-    por_ano: dict[str, dict] = {}
-    for s in com_mes:
-        por_ano[s["mes_str"][:4]] = s
-    return [{**s, "label": ano} for ano, s in sorted(por_ano.items())]
+    return _hist.recorte_evolucao(snapshots, periodo)
 
 
 def _fig_evolucao_patrimonial(snapshots: list) -> go.Figure:
@@ -825,10 +777,7 @@ _PERFORMANCE_PERIODS: dict[str, dict] = {
 }
 
 # Paleta para até 10 séries (cores distintas, contraste com fundo escuro)
-_PERF_PALETTE = [
-    "#4A9EFF", "#00C896", "#F6C90E", "#9B59B6", "#FC5C7D",
-    "#FF6B35", "#48BB78", "#ED8936", "#38B2AC", "#E94560",
-]
+_PERF_PALETTE = _hist.PALETA
 
 
 def _select_top_n_acoes(posicoes: list, n: int = 10) -> list[dict]:
@@ -1893,14 +1842,14 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
         )
         st.caption(_corr.INDISPONIVEL)
 
-def _fmt_pct_aa(v) -> str:
-    if v is None:
-        return "—"
-    return f"{v * 100:+.2f}".replace(".", ",") + "% a.a."
+_fmt_pct_aa = _hist.fmt_pct_aa
+_fmt_cobertura = _hist.fmt_cobertura
+_fmt_brl = _hist.fmt_brl
 
-
-def _fmt_cobertura(c) -> str:
-    return "—" if c is None else f"{c:.0f}%"
+_TOM_COR = {
+    "positivo": _COR_POSITIVO, "negativo": _COR_NEGATIVO,
+    "neutro": _COR_NEUTRO, "info": _COR_INFO,
+}
 
 
 def _bloco_ganho_parcelas(g: dict | None) -> None:
@@ -1908,52 +1857,32 @@ def _bloco_ganho_parcelas(g: dict | None) -> None:
 
     Não há total: as parcelas vêm de populações diferentes (carteira de hoje,
     vendas do extrato da B3, proventos pagos) e somá-las contradizia a TIR.
+    As contas e os textos moram em ``core.investimentos_historico``.
     """
-    if not g:
+    dados = _hist.parcelas_ganho(g)
+    if not dados:
         return
     st.markdown("<br>", unsafe_allow_html=True)
-    nr, rz, pv = g["nao_realizado"], g["realizado"], g["proventos"]
     c1, c2, c3 = st.columns(3, gap="small")
-    with c1:
-        st.markdown(_kpi(
-            "Ganho não realizado", fmt_moeda(nr["valor"]),
-            f"Cobertura {_fmt_cobertura(nr['cobertura_pct'])} do valor, com custo confiável",
-            _COR_POSITIVO if nr["valor"] >= 0 else _COR_NEGATIVO,
-        ), unsafe_allow_html=True)
-    with c2:
-        if rz["valor"] is None:
-            st.markdown(_kpi("Ganho realizado em vendas", "—",
-                             _html.escape(str(rz["nota"])), _COR_NEUTRO),
-                        unsafe_allow_html=True)
-        else:
-            sem_custo = rz.get("valor_sem_custo") or 0.0
-            st.markdown(_kpi(
-                "Ganho realizado em vendas", fmt_moeda(rz["valor"]),
-                f"Cobertura {_fmt_cobertura(rz['cobertura_pct'])} do valor vendido"
-                + (f" · {fmt_moeda(sem_custo)} vendidos sem custo no extrato" if sem_custo else ""),
-                _COR_POSITIVO if rz["valor"] >= 0 else _COR_NEGATIVO,
-            ), unsafe_allow_html=True)
-    with c3:
-        devol = pv.get("devolucao_capital")
-        st.markdown(_kpi(
-            "Proventos recebidos", fmt_moeda(pv["valor"]),
-            f"Classes com provento: {_fmt_cobertura(pv['cobertura_pct'])} do patrimônio"
-            + (f" · {fmt_moeda(devol)} de amortização à parte (devolução de capital)"
-               if devol else ""),
-            _COR_INFO,
-        ), unsafe_allow_html=True)
-    st.caption(
-        "Três parcelas, sem soma: o não realizado é da carteira de hoje, o realizado "
-        "vem das vendas já feitas (só renda variável) e os proventos são "
-        "pagamentos em dinheiro."
-    )
+    for coluna, p in zip((c1, c2, c3), dados["parcelas"]):
+        with coluna:
+            if p["valor"] is None:
+                st.markdown(_kpi(p["titulo"], "—", _html.escape(p["detalhe"]),
+                                 _TOM_COR[p["tom"]]), unsafe_allow_html=True)
+            else:
+                st.markdown(_kpi(p["titulo"], fmt_moeda(p["valor"]), p["detalhe"],
+                                 _TOM_COR[p["tom"]]), unsafe_allow_html=True)
+    st.caption(dados["legenda"])
     detalhe_tecnico(
-        "O realizado vem do extrato de negociação da B3. Somar as parcelas misturava "
-        "populações e contradizia a TIR. Renda fixa, fundos e FIP rendem dentro do valor "
-        "de mercado e, quando a foto da corretora não traz custo real, aparecem como "
-        "'sem marcação' em vez de 0,0%.",
-        codigo="investimentos.ganho_total.metodologia",
+        dados["metodologia"]["texto"],
+        codigo=dados["metodologia"]["codigo"],
     )
+
+
+def _cartao_evolucao(c: dict) -> None:
+    valor = fmt_moeda(c["valor"]) if c["formato"] == "moeda" else _fmt_pct_aa(c["valor"])
+    st.markdown(_kpi(c["titulo"], valor, c["detalhe"], _TOM_COR[c["tom"]]),
+                unsafe_allow_html=True)
 
 
 def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
@@ -1970,34 +1899,14 @@ def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
     if snapshots:
         # KPI summary row
         ck1, ck2, ck3 = st.columns(3, gap="small")
+        cartoes = _hist.cartoes_evolucao(evolucao, proventos)
         with ck1:
-            st.markdown(_kpi(
-                "Valor de Mercado Atual", fmt_moeda(evolucao["total_mercado"]),
-                "Carteira consolidada atual", _COR_POSITIVO,
-            ), unsafe_allow_html=True)
+            _cartao_evolucao(cartoes[0])
         realizado = get_resultado_realizado()
         with ck2:
-            cp = crescimento_patrimonio(snapshots)
-            st.markdown(_kpi(
-                "Crescimento anual do patrimônio",
-                _fmt_pct_aa(cp["taxa"]) if cp else "—",
-                (f"Média de {cp['de']} a {cp['ate']}, aportes incluídos" if cp
-                 else "Menos de 12 meses de histórico"),
-                (_COR_POSITIVO if cp["taxa"] >= 0 else _COR_NEGATIVO) if cp else _COR_NEUTRO,
-            ), unsafe_allow_html=True)
+            _cartao_evolucao(cartoes[1])
         with ck3:
-            pagamentos = [e["payment_date"] for e in proventos.get("eventos") or []
-                          if e.get("payment_date")]
-            cd = crescimento_proventos(proventos.get("historico_anual") or [],
-                                       min(pagamentos) if pagamentos else None)
-            st.markdown(_kpi(
-                "Crescimento anual dos proventos",
-                _fmt_pct_aa(cd["taxa"]) if cd else "—",
-                (f"Média de {cd['de']} ({fmt_moeda(cd['valor_de'])}) a "
-                 f"{cd['ate']} ({fmt_moeda(cd['valor_ate'])})" if cd
-                 else "Menos de dois anos completos de proventos"),
-                (_COR_POSITIVO if cd["taxa"] >= 0 else _COR_NEGATIVO) if cd else _COR_NEUTRO,
-            ), unsafe_allow_html=True)
+            _cartao_evolucao(cartoes[2])
 
         _bloco_ganho_parcelas(decompor_ganho(evolucao, realizado, carteira))
 
@@ -2021,58 +1930,22 @@ def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
                 ]),
                 hide_index=True, width="stretch", height=380,
             )
-        if evolucao.get("procedencia") == "negociacoes":
-            detalhe_tecnico(
-                "Sem extrato de posição da B3, o histórico é remontado no fim de cada mês "
-                "pelos extratos de Negociação e Movimentação: quantidade e custo médio com "
-                "desdobramentos, grupamentos, bonificações e trocas de código. Ações e FIIs "
-                "valem o fechamento do último pregão do mês na fita oficial da B3 "
-                "(COTAHIST, sem retroajuste); Tesouro Direto, o preço de resgate do "
-                "Tesouro Transparente no último dia do mês. O ponto de hoje é a carteira "
-                "atual. Dinheiro de venda ainda não reinvestido sai da curva.",
-                codigo="investimentos.historico.procedencia_negociacoes",
-            )
-        else:
-            detalhe_tecnico(
-                "O histórico vem dos relatórios consolidados da Área do Investidor da B3, "
-                "ações emprestadas incluídas, como na Evolução Patrimonial da B3. "
-                "Cada ponto soma também o exterior (Nomad), que a B3 não mostra: quantidade "
-                "pelas notas de corretagem até a data, preço e dólar do fechamento da data.",
-                codigo="investimentos.historico.procedencia",
-            )
-        st.caption(
-            "Crescimento anual é a taxa por ano (juros compostos) que leva o valor de "
-            "mercado da primeira foto ao de hoje. Inclui os aportes, então não é "
-            "rentabilidade: mede quanto o patrimônio cresceu, não quanto o dinheiro "
-            "rendeu. Proventos usam a mesma taxa, entre o primeiro e o último ano "
-            "civil completo. Ficam de fora o ano corrente e o primeiro ano, se ele "
-            "não começou em janeiro. Os aportes também puxam essa taxa."
-        )
-        if evolucao.get("exterior_historico_ok") is False:
-            aviso_lacuna("Não foi possível recompor o exterior (Nomad) nos meses passados; "
-                         "só o ponto de hoje o inclui.",
-                         codigo="tela.investimentos.exterior_historico_nao_recomposto")
-            st.caption("O exterior só está incluído no ponto de hoje.")
-        sem_preco = [f"{s['label']} ({', '.join(s['exterior_sem_preco'])})"
-                     for s in snapshots if s.get("exterior_sem_preco")]
-        if sem_preco:
-            aviso_lacuna("Exterior sem cotação na data, fora da soma: " + "; ".join(sem_preco) + ".",
-                         codigo="tela.investimentos.exterior_sem_cotacao_na_data")
-            st.caption("Em algumas datas o exterior ficou fora da soma.")
-        if evolucao.get("procedencia") == "negociacoes":
-            _avisos_historico_reconstruido(evolucao, snapshots)
+        proc = _hist.procedencia(evolucao)
+        detalhe_tecnico(proc["texto"], codigo=proc["codigo"])
+        st.caption(_hist.LEGENDA_CRESCIMENTO)
+        from core.config import settings
+        avisos = _hist.avisos_historico(evolucao, realizado, bool(settings.OWNER_USER_ID))
+        # O aviso das vendas sem custo é desenhado pelo editor, junto do formulário.
+        for a in avisos:
+            if a["codigo"] in (_hist.CODIGO_VENDAS_SEM_CUSTO, _CODIGO_SEM_CUSTO_EM_FOTOS):
+                continue
+            _desenha_aviso(a)
         _editor_posicao_anterior(realizado)
-        sem_custo = [s["label"] for s in snapshots if s.get("valor_investido") is None]
-        if sem_custo:
-            aviso_lacuna(
-                f"Valor Investido sem linha em {len(sem_custo)} foto(s) "
-                f"({sem_custo[0]} a {sem_custo[-1]}): o relatório da corretora não "
-                "trouxe o custo de todas as posições, e uma soma parcial pareceria "
-                "custo menor que o real.",
-                codigo="tela.investimentos.valor_investido_sem_custo_em_fotos",
-            )
+        for a in avisos:
+            if a["codigo"] == _CODIGO_SEM_CUSTO_EM_FOTOS:
+                _desenha_aviso(a)
     else:
-        st.info("Sem dados históricos de transações para exibir.", icon="📈")
+        st.info(_hist.SEM_HISTORICO, icon="📈")
 
     st.markdown("<br>", unsafe_allow_html=True)
 
@@ -2097,16 +1970,13 @@ def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
 
     if visao_prov == "Anual" and not hist_anual and hist_prov:
         # Compatibilidade: dicionário antigo em cache ainda sem historico_anual.
-        agg: dict[int, float] = {}
-        for h in hist_prov:
-            agg[h["ano"]] = agg.get(h["ano"], 0.0) + h["total"]
-        hist_anual = [{"ano": a, "label": str(a), "total": round(agg[a], 2),
-                       "num_eventos": 0} for a in sorted(agg)]
+        hist_anual = _hist.anual_de_mensal(hist_prov)
 
     serie_prov = hist_prov if visao_prov == "Mensal" else hist_anual
-    if serie_prov:
-        labels_p = [h["label"] for h in serie_prov]
-        vals_p   = [h["total"] for h in serie_prov]
+    r = _hist.resumo_proventos(serie_prov, visao_prov)
+    if r:
+        labels_p = [h["rotulo"] for h in r["serie"]]
+        vals_p   = [h["total"] for h in r["serie"]]
 
         fig_prov = go.Figure(go.Bar(
             x=labels_p, y=vals_p,
@@ -2127,13 +1997,11 @@ def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
         )
         # Linha da média por período. Meses/anos sem provento contam como zero
         # e o período em curso fica fora — ver core.proventos.media_por_periodo.
-        media_prov = media_por_periodo(serie_prov, visao_prov)
-        if media_prov:
-            unidade = "mês" if visao_prov == "Mensal" else "ano"
+        if r["media"] is not None:
             fig_prov.add_hline(
-                y=media_prov["media"],
+                y=r["media"],
                 line={"color": _COR_NEUTRO, "width": 1.5, "dash": "dash"},
-                annotation_text=f"Média {_fmt_brl(media_prov['media'], 0)}/{unidade}",
+                annotation_text=r["rotulo_media"],
                 annotation_position="top right",
                 annotation_font={"size": 11, "color": _COR_NEUTRO},
             )
@@ -2141,7 +2009,13 @@ def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
                         config={"displayModeBar": False},
                         key="hist_proventos_bar")
 
-        total_exibido = sum(vals_p)
+        total_exibido = r["total"]
+        # A legenda da média vem em texto puro; o valor da média vai em negrito.
+        legenda_media = ""
+        if r["legenda_media"]:
+            valor_media = f"{_fmt_brl(r['media'])}/{'mês' if visao_prov == 'Mensal' else 'ano'}"
+            legenda_media = "  \n" + r["legenda_media"].replace(
+                valor_media, f"**{valor_media}**", 1)
         if visao_prov == "Anual":
             st.markdown(
                 f'<div style="font-size:0.78rem;color:{_cor_texto(_COR_ALERTA)};'
@@ -2150,40 +2024,27 @@ def _tab_historico(cashflow: list, proventos: dict, evolucao: dict,
                 '</div>',
                 unsafe_allow_html=True,
             )
-            st.caption(
-                f"Histórico completo · {serie_prov[0]['label']}–{serie_prov[-1]['label']} "
-                f"({len(serie_prov)} anos)." + _legenda_media_prov(media_prov, "ano")
-            )
+            st.caption(r["resumo"] + legenda_media)
         else:
             st.caption(
                 f"Total no período: **R$ {total_exibido:,.2f}**".replace(",", "X").replace(".", ",").replace("X", ".")
-                + f" · {len(serie_prov)} meses (últimos 12 com dados) — "
-                "escolha **Anual** para o histórico completo"
-                + _legenda_media_prov(media_prov, "mês")
+                + " · " + r["resumo"].replace("Anual", "**Anual**", 1)
+                + legenda_media
             )
     else:
-        st.caption("Sem histórico de proventos.")
+        st.caption(_hist.SEM_PROVENTOS)
 
     st.markdown("<br>", unsafe_allow_html=True)
     _proventos_por_ativo(proventos, carteira)
 
 
-def _legenda_media_prov(media: dict | None, unidade: str) -> str:
-    """Explica a linha tracejada: sobre quantos períodos e o que ficou fora."""
-    if not media:
-        return ""
-    plural = "meses" if unidade == "mês" else "anos"
-    partes = [f"Linha tracejada: média de **{_fmt_brl(media['media'])}/{unidade}** "
-              f"em {media['n_periodos']} {plural} fechados"]
-    if media["periodos_zerados"]:
-        partes.append(f"{media['periodos_zerados']} sem provento contam como zero")
-    if media["excluiu_corrente"]:
-        partes.append(f"o {unidade} em curso fica fora")
-    return "  \n" + " · ".join(partes) + "."
+_CODIGO_SEM_CUSTO_EM_FOTOS = "tela.investimentos.valor_investido_sem_custo_em_fotos"
 
 
-def _fmt_brl(v: float, casas: int = 2) -> str:
-    return f"R$ {v:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+def _desenha_aviso(a: dict) -> None:
+    aviso_lacuna(a["texto"], codigo=a["codigo"])
+    if a.get("legenda"):
+        st.caption(a["legenda"])
 
 
 def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
@@ -2191,7 +2052,6 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
     from core.proventos import (
         SITUACOES_ATIVO,
         filtrar_por_situacao,
-        serie_por_ativo,
         tickers_em_carteira,
     )
 
@@ -2199,9 +2059,9 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
                        "Compare os pagadores ao longo do histórico ou dentro de um ano")
 
     eventos = proventos.get("eventos") or []
-    base = serie_por_ativo(eventos, "anual")
-    if not base["ordem"]:
-        st.caption("Sem proventos por ativo para comparar.")
+    base = _hist.base_por_ativo(eventos, carteira)
+    if base["vazio"]:
+        st.caption(base["vazio"])
         return
 
     em_carteira = tickers_em_carteira(carteira)
@@ -2219,15 +2079,9 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
         situacao = "Todos"
     opcoes = filtrar_por_situacao(base["ordem"], em_carteira, situacao)
     if not opcoes:
-        st.info(
-            "Nenhum ativo que pagou proventos "
-            + ("está na carteira hoje." if situacao == "Na carteira"
-               else "saiu da carteira."),
-            icon="🏦",
-        )
+        st.info(_hist.texto_sem_ativos_na_situacao(situacao), icon="🏦")
         return
 
-    anos = sorted({int(p) for p in base["periodos"]}, reverse=True)
     c_ativos, c_periodo, c_agrup, c_tipo = st.columns([3, 1.2, 1, 1.3])
     with c_ativos:
         # Uma key por situação: cada filtro guarda a própria seleção, e um
@@ -2241,12 +2095,11 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
         )
     with c_periodo:
         periodo = st.selectbox(
-            "Período", ["Todo o histórico", *[str(a) for a in anos]],
+            "Período", ["Todo o histórico", *[str(a) for a in base["anos"]]],
             key="inv_hist_prov_ativo_periodo",
         )
-    ano = None if periodo == "Todo o histórico" else int(periodo)
     with c_agrup:
-        if ano is None:
+        if periodo == "Todo o histórico":
             agrup = st.selectbox("Agrupar por", ["Anual", "Mensal"],
                                  key="inv_hist_prov_ativo_agrup")
         else:
@@ -2260,32 +2113,27 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
             key="inv_hist_prov_ativo_tipo",
         )
 
-    if not ativos:
-        st.info("Escolha ao menos um ativo para comparar.", icon="🏦")
-        return
-
-    dados = serie_por_ativo(eventos, agrup.lower(), ano=ano, tickers=ativos)
-    if not dados["ordem"]:
-        st.info(f"Nenhum dos ativos escolhidos pagou proventos em {periodo}.", icon="🏦")
+    r = _hist.proventos_por_ativo(eventos, carteira, situacao, periodo, agrup, ativos)
+    if r["vazio"]:
+        st.info(r["vazio"], icon="🏦")
         return
 
     # Cor fixa por ativo (pela posição no ranking histórico): trocar o período
     # não pode trocar a cor de um ativo, senão a comparação entre telas engana.
-    cor_de = {t: _PERF_PALETTE[i % len(_PERF_PALETTE)] for i, t in enumerate(base["ordem"])}
-    x = dados["periodos"]
+    x = r["periodos"]
     fig = go.Figure()
-    for t in dados["ordem"]:
-        y = dados["series"][t]
+    for s in r["series"]:
+        t, y = s["ticker"], s["valores"]
         hover = f"<b>{t}</b> · %{{x}}<br>R$ %{{y:,.2f}}<extra></extra>"
         if tipo_graf == "Linhas":
             fig.add_trace(go.Scatter(
                 x=x, y=y, name=t, mode="lines+markers",
-                line={"color": cor_de[t], "width": 2}, marker={"size": 6},
+                line={"color": s["cor"], "width": 2}, marker={"size": 6},
                 hovertemplate=hover,
             ))
         else:
             fig.add_trace(go.Bar(
-                x=x, y=y, name=t, marker_color=cor_de[t], opacity=0.9,
+                x=x, y=y, name=t, marker_color=s["cor"], opacity=0.9,
                 hovertemplate=hover,
             ))
     fig.update_layout(
@@ -2305,36 +2153,28 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
                     key="hist_proventos_por_ativo")
 
     # Ranking do período: o total de cada ativo e quanto ele pesa no conjunto.
-    total = sum(dados["totais"].values()) or 1.0
-    n_periodos = len(x)
-    linhas = []
-    for t in dados["ordem"]:
-        vals = dados["series"][t]
-        pagos = sum(1 for v in vals if v > 0)
-        linhas.append({
-            "Ativo": t,
-            "Total": dados["totais"][t],
-            "% do selecionado": dados["totais"][t] / total * 100,
-            f"Média por {'ano' if agrup == 'Anual' else 'mês'}": dados["totais"][t] / n_periodos,
-            "Períodos com pagamento": f"{pagos}/{n_periodos}",
-        })
+    col_media = r["rotulo_media"]
     st.dataframe(
-        pd.DataFrame(linhas),
+        pd.DataFrame([
+            {
+                "Ativo": linha["ativo"],
+                "Total": linha["total"],
+                "% do selecionado": linha["pct"],
+                col_media: linha["media"],
+                "Períodos com pagamento": linha["pagos"],
+            }
+            for linha in r["ranking"]
+        ]),
         hide_index=True,
         width="stretch",
         column_config={
             "Total": st.column_config.NumberColumn(format="R$ %.2f"),
             "% do selecionado": st.column_config.ProgressColumn(
                 format="%.1f%%", min_value=0, max_value=100),
-            f"Média por {'ano' if agrup == 'Anual' else 'mês'}":
-                st.column_config.NumberColumn(format="R$ %.2f"),
+            col_media: st.column_config.NumberColumn(format="R$ %.2f"),
         },
     )
-    st.caption(
-        f"{periodo} · {len(dados['ordem'])} ativo(s) · total {_fmt_brl(sum(dados['totais'].values()))}. "
-        "Conta só renda (dividendos, JCP e rendimentos de FII); amortização e "
-        "venda de direitos ficam de fora. Períodos sem pagamento aparecem zerados."
-    )
+    st.caption(r["legenda"])
 
 
 def _header_classe(cls_info: dict, renda_cls: float) -> None:
@@ -2639,43 +2479,24 @@ def _editor_posicao_anterior(realizado: dict | None) -> None:
         return
     pendentes = (realizado or {}).get("sem_custo_por_ticker") or {}
     atuais = listar(uid)
-    if not pendentes and not atuais:
+    pos = _hist.posicao_anterior(realizado, atuais)
+    if not pos:
         return
 
-    total = sum(d["valor"] for d in pendentes.values())
-    if pendentes:
-        aviso_lacuna(
-            "Vendas de ativos comprados antes do primeiro extrato da B3 (nov/2019) "
-            "ficaram fora do lucro de vendas: sem o custo de compra, o ganho delas "
-            "não é conhecido.",
-            codigo="tela.investimentos.vendas_sem_custo_pre_extrato",
-        )
-        st.caption(
-            f"{fmt_moeda(total)} em vendas sem custo de compra conhecido ficaram fora "
-            "do lucro de vendas. Informe abaixo."
-        )
+    aviso_vendas = _hist.aviso_vendas_sem_custo(realizado)
+    if aviso_vendas:
+        _desenha_aviso(aviso_vendas)
 
-    titulo = "🗂️ Posição anterior ao extrato da B3"
-    if pendentes:
-        titulo += f" · {len(pendentes)} ativo{'s' if len(pendentes) != 1 else ''} sem custo"
-    elif atuais:
-        titulo += f" · {len(atuais)} declarado{'s' if len(atuais) != 1 else ''}"
-
-    with st.expander(titulo, expanded=False):
-        st.caption(
-            "Informe a quantidade e o **custo total** que você tinha de cada ativo "
-            "antes de nov/2019. É a linha dele em *Bens e Direitos* da declaração "
-            "de IR de 2019 (situação em 31/12/2018). O app usa esse valor como "
-            "ponto de partida do preço médio. O lucro dessas vendas entra no Ganho "
-            "total e na conta do IR. A carteira atual não muda."
-        )
-        if pendentes:
+    with st.expander(pos["titulo"], expanded=False):
+        st.caption(pos["explicacao"].replace("custo total", "**custo total**", 1)
+                   .replace("Bens e Direitos", "*Bens e Direitos*", 1))
+        if pos["pendentes"]:
             st.dataframe(
                 pd.DataFrame([
-                    {"Ativo": t, "Qtd. vendida sem custo": d["qtd"],
-                     "Valor dessas vendas": d["valor"],
-                     "Primeira venda": d["primeira_venda"]}
-                    for t, d in sorted(pendentes.items(), key=lambda x: -x[1]["valor"])
+                    {"Ativo": p["ativo"], "Qtd. vendida sem custo": p["quantidade"],
+                     "Valor dessas vendas": p["valor"],
+                     "Primeira venda": p["primeira_venda"]}
+                    for p in pos["pendentes"]
                 ]),
                 hide_index=True, width="stretch",
                 column_config={
@@ -2683,11 +2504,7 @@ def _editor_posicao_anterior(realizado: dict | None) -> None:
                     "Valor dessas vendas": st.column_config.NumberColumn(format="R$ %.2f"),
                 },
             )
-            st.caption(
-                "A quantidade vendida está nas unidades da data da venda: se houve "
-                "desdobramento ou grupamento depois de 2018, declare a quantidade "
-                "de 2018 — o app aplica os eventos da Movimentação por cima."
-            )
+            st.caption(pos["nota_pendentes"])
 
         opcoes = sorted(set(pendentes) | set(atuais))
         col_a, col_b, col_c = st.columns([2, 2, 2], gap="small")
@@ -2737,14 +2554,14 @@ def _editor_posicao_anterior(realizado: dict | None) -> None:
                 st.cache_data.clear()
                 st.rerun()
 
-        if atuais:
+        if pos["declarados"]:
             st.markdown("**Declarados por você**")
             linhas = "".join(
-                f"<li><b>{t}</b> — {d['quantidade']:,.0f} un., custo "
+                f"<li><b>{d['ativo']}</b> — {d['quantidade']:,.0f} un., custo "
                 f"{fmt_moeda(d['custo_total'])}"
                 + (f" · <i>{_html.escape(d['nota'])}</i>" if d.get("nota") else "")
                 + "</li>"
-                for t, d in sorted(atuais.items())
+                for d in pos["declarados"]
             )
             st.markdown(
                 f'<ul style="margin:4px 0 0 18px;color:var(--app-muted);'
