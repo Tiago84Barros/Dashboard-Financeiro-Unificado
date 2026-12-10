@@ -156,3 +156,100 @@ export interface Extratos {
   total: number
   limite: number
 }
+
+export interface KpiCartao { valor: number | null; descricao: string; tom: Tom }
+
+export interface FiltrosCartao {
+  /** `null` = Todos. Só o que a API aplicou de fato (valor fora das opções já vem normalizado). */
+  ano: number | null
+  mes: number | null
+  final: string
+  categoria: string
+  tipo: string
+  texto: string
+  parceladas: boolean
+  valor_minimo: number
+}
+
+export interface CategoriaCartao { categoria: string; total: number | null; transacoes: number; ticket_medio: number | null; pct: number | null }
+
+export interface EstabelecimentoCartao {
+  estabelecimento: string
+  categoria: string
+  total: number | null
+  transacoes: number
+  maior: number | null
+  pct: number | null
+  recorrencia: string
+  meses_recorrentes: number
+}
+
+export interface ParcelaCartao {
+  estabelecimento: string
+  categoria: string
+  final: string
+  parcela_atual: number
+  total_parcelas: number
+  valor_mes: number | null
+  restantes: number
+  pendente: number | null
+}
+
+export interface ProjecaoCartao { mes: string; ano_mes: string; valor: number | null; parcelas: number }
+
+export interface LinhaForaConsumo { data: string | null; tipo: string; descricao: string; categoria: string; valor: number | null }
+
+export interface LancamentoCartao {
+  id: number | string | null
+  vencimento: string | null
+  compra: string | null
+  final: string
+  tipo: string
+  descricao: string
+  categoria: string
+  parcela: string
+  recorrencia: string
+  valor_fatura: number | null
+  origem: string
+}
+
+export interface InsightCartao { tom: Tom; texto: string }
+
+export interface Cartao {
+  meta: { fonte_rotulo: string; fonte_tom: Tom }
+  /** Nenhum lançamento de fatura importado: a tela pede a importação (as demais seções vêm vazias). */
+  vazio: boolean
+  /** Lançamentos que o importador não soube categorizar (a categorização segue no Streamlit). */
+  a_revisar: number
+  filtros: FiltrosCartao
+  opcoes: {
+    anos: number[]
+    finais: string[]
+    categorias: string[]
+    tipos: string[]
+    meses: { valor: number; rotulo: string }[]
+  }
+  /** Há fatura, mas os filtros não deixam lançamento nenhum. */
+  sem_resultado: boolean
+  /** `null` quando `vazio` ou `sem_resultado`. */
+  kpis: {
+    total_compras: KpiCartao
+    total_liquido: KpiCartao
+    ticket_medio: KpiCartao
+    maior_compra: KpiCartao & { estabelecimento: string }
+    parceladas: KpiCartao
+    tarifas: KpiCartao
+    estornos: KpiCartao
+    categoria_dominante: { valor: string; descricao: string; tom: Tom }
+  } | null
+  categorias: CategoriaCartao[]
+  estabelecimentos: EstabelecimentoCartao[]
+  parcelas: { linhas: ParcelaCartao[]; grafico: { estabelecimento: string; pendente: number | null }[]; projecao: ProjecaoCartao[] }
+  fora_do_consumo: { por_tipo: { tipo: string; total: number | null }[]; linhas: LinhaForaConsumo[] }
+  /** Vazia com menos de 2 meses de compras. */
+  evolucao: { ano_mes: string; rotulo: string; total: number | null }[]
+  /** No máximo `limite` linhas; `total` é a contagem antes do corte. */
+  lancamentos: { linhas: LancamentoCartao[]; total: number; limite: number }
+  insights: InsightCartao[]
+  avisos: string[]
+}

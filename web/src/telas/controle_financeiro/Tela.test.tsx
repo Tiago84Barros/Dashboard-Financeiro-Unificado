@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { analisesSintetica, baseFixture, corposTabelas, dashboardFixture, mockarApi } from "@/test/controle_financeiro"
+import { analisesSintetica, baseFixture, cartaoSintetica, corposTabelas, dashboardFixture, mockarApi } from "@/test/controle_financeiro"
 import { TelaControleFinanceiro } from "./Tela"
 
-const corpos = { base: baseFixture, dashboard: dashboardFixture, analises: analisesSintetica, ...corposTabelas }
+const corpos = { base: baseFixture, dashboard: dashboardFixture, analises: analisesSintetica, cartao: cartaoSintetica, ...corposTabelas }
 
 beforeEach(() => { window.location.hash = "#/controle_financeiro" })
 afterEach(() => vi.unstubAllGlobals())
@@ -61,6 +61,18 @@ describe("Tela Controle Financeiro", () => {
     expect(api.ultima("conciliacao")?.searchParams.get("ano")).toBe("2026")
     expect(api.ultima("conciliacao")?.searchParams.get("mes")).toBe("12")
     expect(screen.getByText("A edição e a revisão dos lançamentos e dos extratos seguem no Streamlit.")).toBeInTheDocument()
+  })
+
+  it("a aba Cartão de Crédito mostra o resumo da fatura, busca com o mês do topo e não diz 'ainda está no Streamlit'", async () => {
+    const api = mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    fireEvent.click(screen.getByRole("tab", { name: "💳 Cartão de Crédito" }))
+    expect(await screen.findByTestId("kpi-total-compras")).toBeInTheDocument()
+    expect(screen.queryByText("Esta seção ainda está no Streamlit.")).not.toBeInTheDocument()
+    expect(window.location.hash).toContain("aba=cartao_credito")
+    expect(api.ultima("cartao")?.searchParams.get("ref_ano")).toBe("2026")
+    expect(api.ultima("cartao")?.searchParams.get("ref_mes")).toBe("12")
   })
 
   it("seção não disponível, mesmo com rota conhecida, segue como 'ainda está no Streamlit'", async () => {
