@@ -5,12 +5,14 @@ import { SeloFonte } from "@/kit/SeloFonte"
 import { dataCompleta } from "@/lib/format"
 import { buscarBase } from "./api"
 import { Dashboard } from "./Dashboard"
+import { Historico } from "./Historico"
 import type { AbaInvest, BaseInvest } from "./tipos"
 
 const AVISO_LEITURA = "Só leitura. Para importar, editar ou atualizar, use o Streamlit."
 
 function conteudoAba(aba: AbaInvest) {
   if (aba.disponivel && aba.id === "dashboard") return <Dashboard />
+  if (aba.disponivel && aba.id === "historico") return <Historico />
   return <p style={{ color: "var(--texto-suave)" }}>Esta aba ainda está no Streamlit.</p>
 }
 

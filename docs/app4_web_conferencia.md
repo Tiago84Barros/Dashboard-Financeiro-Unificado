@@ -429,6 +429,57 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
   fica vazia.
 - Os dois avisos (fora da matriz e câmbio) saem juntos, no fim da seção.
 
+## Tabela de conferência: Investimentos, aba Histórico (etapa 4d, só leitura)
+
+Preparo: Streamlit e API com `MOCK_MODE=false` e a mesma carteira. Abra
+📈 Investimentos, aba Histórico, nas duas versões. Preencha com os números de
+cada versão; sem valores reais neste arquivo.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Cartões | Valor de Mercado Atual | | | |
+| Cartões | Crescimento anual do patrimônio (+x,xx% a.a.) e o detalhe | | | |
+| Cartões | Crescimento anual dos proventos (+x,xx% a.a.) e o detalhe | | | |
+| Parcelas | Ganho não realizado, realizado em vendas e proventos recebidos, cada um com a cobertura | | | |
+| Parcelas | Legenda das parcelas e o "Detalhe técnico" da metodologia | | | |
+| Períodos | Anos, 12 M e Tudo: mesmos pontos de valor de mercado e investido | | | |
+| Períodos | Tabela "Valor de mercado": mesmos valores, ponto mais novo em cima | | | |
+| Procedência | Texto da procedência do histórico | | | |
+| Legenda | Legenda do crescimento anual | | | |
+| Avisos | Cada aviso da evolução, na mesma ordem, com a legenda dele | | | |
+| Posição anterior | Título, explicação, tabela de pendentes, nota e lista de declarados | | | |
+| Proventos | Mensal: total no período, resumo e média (rótulo e valor) | | | |
+| Proventos | Anual: total no período, resumo e média | | | |
+| Proventos | Legenda da média (meses zerados, mês em curso fora) | | | |
+| Por ativo | Situação: Todos, Na carteira, Saíram da carteira (mesmos ativos em cada) | | | |
+| Por ativo | Ativos marcados por padrão: os cinco maiores pagadores | | | |
+| Por ativo | Período (Todo o histórico e os anos) e Agrupar (com ano, só Mensal) | | | |
+| Por ativo | Ranking: Ativo, Total, % do selecionado, Média, Períodos com pagamento | | | |
+| Por ativo | Legenda abaixo do ranking e cores de cada ativo | | | |
+| Estado vazio | Evolução sem histórico: só a frase de vazio | | | |
+| Nota | Nota de Risco e Atribuição, que seguem no Streamlit | | | |
+
+Diferenças aceitas (layout além do Streamlit, números iguais):
+
+- Números no padrão brasileiro (vírgula decimal).
+- Período da evolução (Anos, 12 M, Tudo) e as escolhas de Proventos e de
+  Proventos por ativo são botões ou seletores gravados no endereço
+  (`periodo_evolucao`, `visao_proventos`, `situacao_prov`, `ativos_prov`,
+  `periodo_prov`, `agrup_prov`, `grafico_prov`); o Streamlit usa controles
+  de sessão.
+- Gráfico da evolução e tabela "Valor de mercado" lado a lado em tela larga e
+  empilhados em tela estreita.
+- A média dos proventos é uma linha tracejada com o rótulo no próprio gráfico.
+- Os ativos da comparação são caixas de marcar numa lista rolável, no lugar do
+  seletor múltiplo do Streamlit. Limpar tudo mostra "Escolha ao menos um ativo".
+- A situação com carteira indisponível desabilita "Na carteira" e "Saíram da
+  carteira" e mostra o aviso da API.
+- A posição anterior ao extrato é só leitura: a frase "Para declarar ou
+  apagar, use o Streamlit." substitui o editor.
+- Os avisos de cada bloco saem com a legenda logo abaixo; os avisos da fonte
+  de proventos saem acima do gráfico de proventos por ativo.
+- Os "Detalhes técnicos" (metodologia, procedência) ficam em blocos recolhidos.
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o

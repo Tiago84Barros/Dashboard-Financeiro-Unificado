@@ -1,0 +1,291 @@
+import { Avisos } from "@/kit/Avisos"
+import { CarregaDados } from "@/kit/CarregaDados"
+import { useFiltroUrl } from "@/kit/Filtros"
+import { GraficoBarras } from "@/kit/GraficoBarras"
+import { GraficoLinha } from "@/kit/GraficoLinha"
+import { KpiCard } from "@/kit/KpiCard"
+import { Secao } from "@/kit/Secao"
+import { Tabela, type Coluna } from "@/kit/Tabela"
+import { casasFixas, moeda } from "@/lib/format"
+import { buscarHistorico, buscarProventosAtivo } from "./api"
+import type { BasePorAtivo, EvolucaoHist, HistoricoInvest, PontoSnapshot, PosicaoAnterior, ProventosAtivo, ResumoProventos } from "./tipos"
+import { valorKpi } from "./valorKpi"
+
+const suave = { color: "var(--texto-suave)" }
+const estiloCampo = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" } as const
+
+interface Opcao { valor: string; rotulo: string; desabilitada?: boolean }
+
+/** Grupo de botões de escolha única (o valor vai para a URL pelo chamador). */
+function Botoes({ rotulo, opcoes, valor, aoEscolher }: { rotulo: string; opcoes: Opcao[]; valor: string; aoEscolher: (v: string) => void }) {
+  return (
+    <div role="group" aria-label={rotulo} className="flex flex-wrap items-center gap-1">
+      <span className="mr-1 text-xs" style={suave}>{rotulo}</span>
+      {opcoes.map((o) => (
+        <button key={o.valor} type="button" aria-pressed={o.valor === valor} disabled={o.desabilitada}
+                onClick={() => aoEscolher(o.valor)}
+                className="rounded-md border px-2.5 py-1 text-sm disabled:opacity-50"
+                style={{ ...estiloCampo, ...(o.valor === valor ? { borderColor: "var(--cor-info)", fontWeight: 600 } : {}) }}>
+          {o.rotulo}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function Detalhe({ texto }: { texto: string }) {
+  return (
+    <details className="mt-2 text-xs" style={suave}>
+      <summary className="cursor-pointer">Detalhe técnico</summary>
+      <p className="mt-1">{texto}</p>
+    </details>
+  )
+}
+
+// ── Evolução Patrimonial ──
+
+const COLUNAS_PERIODO: Coluna<PontoSnapshot>[] = [
+  { chave: "rotulo", rotulo: "Período", valor: (l) => l.rotulo },
+  { chave: "mercado", rotulo: "Valor de mercado", valor: (l) => l.mercado, alinhar: "dir", formatar: (v) => moeda(v as number) },
+]
+
+function PosicaoAnteriorBloco({ p }: { p: PosicaoAnterior }) {
+  const colunas: Coluna<PosicaoAnterior["pendentes"][number]>[] = [
+    { chave: "ativo", rotulo: "Ativo", valor: (l) => l.ativo },
+    { chave: "quantidade", rotulo: "Quantidade vendida", valor: (l) => l.quantidade, alinhar: "dir", formatar: (v) => casasFixas(v as number, 0) },
+    { chave: "valor", rotulo: "Valor vendido", valor: (l) => l.valor, alinhar: "dir", formatar: (v) => moeda(v as number) },
+    { chave: "primeira_venda", rotulo: "Primeira venda", valor: (l) => l.primeira_venda },
+  ]
+  return (
+    <details className="mt-4 text-sm">
+      <summary className="cursor-pointer font-semibold">{p.titulo}</summary>
+      <p className="mt-2">{p.explicacao}</p>
+      {p.pendentes.length > 0 && (
+        <div className="mt-2">
+          <Tabela rotulo="Ativos sem custo antes do extrato" colunas={colunas} linhas={p.pendentes} idLinha={(l) => l.ativo} />
+          <p className="mt-1 text-xs" style={suave}>{p.nota_pendentes}</p>
+        </div>
+      )}
+      {p.declarados.length > 0 && (
+        <ul aria-label="Posições declaradas" className="mt-2 list-disc pl-5">
+          {p.declarados.map((d) => (
+            <li key={d.ativo}>
+              {d.ativo}: {casasFixas(d.quantidade, 0)} un., custo total {moeda(d.custo_total)}{d.nota ? ` · ${d.nota}` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-xs" style={suave}>Para declarar ou apagar, use o Streamlit.</p>
+    </details>
+  )
+}
+
+function Evolucao({ e }: { e: EvolucaoHist }) {
+  const [periodo, gravar] = useFiltroUrl("periodo_evolucao", "Anos", ["Anos", "12 M", "Tudo"])
+  const titulo = "📈 Evolução Patrimonial"
+  const subtitulo = "Valor de mercado, custo e ganho total com proventos — histórico completo"
+  if (e.vazio) {
+    return <Secao titulo={titulo} subtitulo={subtitulo}><p className="text-sm" style={suave}>{e.vazio}</p></Secao>
+  }
+  const pontos = e.periodos[periodo] ?? []
+  const linhas = [...pontos].reverse()
+  return (
+    <Secao titulo={titulo} subtitulo={subtitulo}>
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
+        {e.cartoes.map((k, i) => (
+          <KpiCard key={k.id} id={`hist-${k.id}`} titulo={k.titulo} valor={valorKpi(k)} detalhe={k.detalhe} tom={k.tom} atrasoMs={i * 40} />
+        ))}
+      </div>
+      {e.parcelas && (
+        <>
+          <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
+            {e.parcelas.parcelas.map((p, i) => (
+              <KpiCard key={p.id} id={`hist-${p.id}`} titulo={p.titulo} valor={p.valor === null ? "—" : moeda(p.valor)}
+                       detalhe={p.detalhe} tom={p.tom} atrasoMs={i * 40} />
+            ))}
+          </div>
+          <p className="mt-2 text-xs" style={suave}>{e.parcelas.legenda}</p>
+          <Detalhe texto={e.parcelas.metodologia.texto} />
+        </>
+      )}
+      <div className="mt-4">
+        <Botoes rotulo="Período" valor={periodo} aoEscolher={gravar}
+                opcoes={["Anos", "12 M", "Tudo"].map((v) => ({ valor: v, rotulo: v }))} />
+      </div>
+      <div className="mt-3 grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <GraficoLinha rotulo="Evolução patrimonial" dados={pontos.map((p) => ({ ...p }))} categoria="rotulo"
+                      series={[{ chave: "mercado", nome: "Valor de Mercado" }, { chave: "investido", nome: "Valor Investido", pontos: true }]} />
+        <Tabela rotulo="Valor de mercado por período" colunas={COLUNAS_PERIODO} linhas={linhas} idLinha={(l) => l.rotulo} alturaMax={300} />
+      </div>
+      {e.procedencia && <Detalhe texto={e.procedencia.texto} />}
+      <p className="mt-3 text-xs" style={suave}>{e.legenda_crescimento}</p>
+      {e.avisos.map((a) => (
+        <div key={a.codigo + a.texto}>
+          <Avisos avisos={[a.texto]} />
+          {a.legenda && <p className="mt-1 text-xs" style={suave}>{a.legenda}</p>}
+        </div>
+      ))}
+      {e.posicao_anterior && <PosicaoAnteriorBloco p={e.posicao_anterior} />}
+    </Secao>
+  )
+}
+
+// ── Proventos ──
+
+function Proventos({ h }: { h: HistoricoInvest["proventos"] }) {
+  const [visao, gravar] = useFiltroUrl("visao_proventos", "Mensal", ["Mensal", "Anual"])
+  const r: ResumoProventos | null = visao === "Mensal" ? h.mensal : h.anual
+  return (
+    <Secao titulo="💵 Proventos" subtitulo="Dividendos e rendimentos recebidos">
+      <Botoes rotulo="Visão" valor={visao} aoEscolher={gravar}
+              opcoes={[{ valor: "Mensal", rotulo: "Mensal" }, { valor: "Anual", rotulo: "Anual" }]} />
+      {r === null ? (
+        <p className="mt-3 text-sm" style={suave}>{h.vazio}</p>
+      ) : (
+        <div className="mt-3">
+          <GraficoBarras rotulo="Proventos recebidos" dados={r.serie.map((p) => ({ ...p }))} categoria="rotulo"
+                         series={[{ chave: "total", nome: "Proventos", cor: "var(--cor-alerta)" }]}
+                         referencia={r.media !== null && r.rotulo_media ? { valor: r.media, rotulo: r.rotulo_media } : undefined} />
+          {visao === "Anual" ? (
+            <>
+              <p className="mt-2 text-right text-sm font-semibold">Total no período: {moeda(r.total)}</p>
+              <p className="mt-1 text-xs" style={suave}>{r.resumo}</p>
+            </>
+          ) : (
+            <p className="mt-2 text-sm"><span className="font-semibold">Total no período: {moeda(r.total)}</span> · <span style={suave}>{r.resumo}</span></p>
+          )}
+          {r.legenda_media && <p className="mt-1 text-xs" style={suave}>{r.legenda_media}</p>}
+        </div>
+      )}
+    </Secao>
+  )
+}
+
+// ── Proventos por ativo ──
+
+const PADRAO_PERIODO = "Todo o histórico"
+const LIMPO = "-"
+
+function ListaAtivos({ opcoes, marcados, aoMudar }: { opcoes: string[]; marcados: string[]; aoMudar: (n: string[]) => void }) {
+  return (
+    <fieldset className="min-w-0 flex-1">
+      <legend className="text-xs" style={suave}>Ativos</legend>
+      <div className="flex max-h-28 flex-wrap gap-x-3 gap-y-1 overflow-auto text-sm">
+        {opcoes.map((t) => (
+          <label key={t} className="flex items-center gap-1">
+            <input type="checkbox" checked={marcados.includes(t)}
+                   onChange={(ev) => aoMudar(ev.target.checked ? opcoes.filter((o) => marcados.includes(o) || o === t) : marcados.filter((m) => m !== t))} />
+            {t}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function Resultado({ d, tipoGrafico }: { d: ProventosAtivo; tipoGrafico: string }) {
+  if (d.vazio) return <p className="mt-3 text-sm" style={suave}>{d.vazio}</p>
+  const dados = d.periodos.map((p, i) => {
+    const linha: Record<string, number | string | null> = { periodo: p }
+    for (const s of d.series) linha[s.ticker] = s.valores[i] ?? null
+    return linha
+  })
+  const series = d.series.map((s) => ({ chave: s.ticker, nome: s.ticker, cor: s.cor }))
+  const colunas: Coluna<ProventosAtivo["ranking"][number]>[] = [
+    { chave: "ativo", rotulo: "Ativo", valor: (l) => l.ativo },
+    { chave: "total", rotulo: "Total", valor: (l) => l.total, alinhar: "dir", formatar: (v) => moeda(v as number) },
+    { chave: "pct", rotulo: "% do selecionado", valor: (l) => l.pct, alinhar: "dir", formatar: (v) => casasFixas(v as number, 1) + "%" },
+    { chave: "media", rotulo: d.rotulo_media, valor: (l) => l.media, alinhar: "dir", formatar: (v) => moeda(v as number) },
+    { chave: "pagos", rotulo: "Períodos com pagamento", valor: (l) => l.pagos, alinhar: "dir" },
+  ]
+  return (
+    <div className="mt-3">
+      {tipoGrafico === "linhas" ? (
+        <GraficoLinha rotulo="Proventos por ativo" dados={dados} categoria="periodo" series={series} />
+      ) : (
+        <GraficoBarras rotulo="Proventos por ativo" dados={dados} categoria="periodo" series={series} empilhado={tipoGrafico === "empilhado"} />
+      )}
+      <div className="mt-3">
+        <Tabela rotulo="Ranking dos pagadores" colunas={colunas} linhas={d.ranking} idLinha={(l) => l.ativo} />
+      </div>
+      <p className="mt-2 text-xs" style={suave}>{d.legenda}</p>
+    </div>
+  )
+}
+
+function ProventosPorAtivo({ base }: { base: BasePorAtivo }) {
+  const [situacao, gravarSituacao] = useFiltroUrl("situacao_prov", "Todos", base.situacoes)
+  const periodos = [PADRAO_PERIODO, ...base.anos.map(String)]
+  const [periodo, gravarPeriodo] = useFiltroUrl("periodo_prov", PADRAO_PERIODO, periodos)
+  const [agrupUrl, gravarAgrup] = useFiltroUrl("agrup_prov", "Anual", ["Anual", "Mensal"])
+  const [grafico, gravarGrafico] = useFiltroUrl("grafico_prov", "lado", ["lado", "empilhado", "linhas"])
+  // "" = nunca mexeu (a API usa os 5 maiores); "-" = o usuário limpou tudo; senão, a lista.
+  const [ativosUrl, gravarAtivos] = useFiltroUrl("ativos_prov", "")
+
+  const situacaoEfetiva = base.carteira_indisponivel ? "Todos" : situacao
+  const opcoes = base.opcoes[situacaoEfetiva] ?? []
+  const anoEscolhido = periodo !== PADRAO_PERIODO
+  const agrup = anoEscolhido ? "Mensal" : agrupUrl
+  const ativos: string[] | null = ativosUrl === "" ? null : ativosUrl === LIMPO ? [] : ativosUrl.split(",")
+  const marcados = (ativos ?? opcoes.slice(0, 5)).filter((t) => opcoes.includes(t))
+  const mudarAtivos = (n: string[]) => gravarAtivos(n.length === 0 ? LIMPO : n.join(","))
+
+  const titulo = "🏦 Proventos por ativo"
+  const subtitulo = "Compare os pagadores ao longo do histórico ou dentro de um ano"
+  if (base.vazio) {
+    return <Secao titulo={titulo} subtitulo={subtitulo}><p className="text-sm" style={suave}>{base.vazio}</p></Secao>
+  }
+  const filtros = { situacao: situacaoEfetiva, periodo, agrup, ativos: ativos === null ? null : marcados }
+  return (
+    <Secao titulo={titulo} subtitulo={subtitulo}>
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <Botoes rotulo="Situação" valor={situacao} aoEscolher={gravarSituacao}
+                opcoes={base.situacoes.map((s) => ({ valor: s, rotulo: s, desabilitada: base.carteira_indisponivel && s !== "Todos" }))} />
+        <label className="flex flex-col gap-1 text-xs" style={suave}>
+          Período
+          <select value={periodo} onChange={(ev) => gravarPeriodo(ev.target.value)} className="rounded-md border px-2 py-1.5 text-sm" style={estiloCampo}>
+            {periodos.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+        <Botoes rotulo="Agrupar" valor={agrup} aoEscolher={gravarAgrup}
+                opcoes={[{ valor: "Anual", rotulo: "Anual", desabilitada: anoEscolhido }, { valor: "Mensal", rotulo: "Mensal" }]} />
+        <Botoes rotulo="Gráfico" valor={grafico} aoEscolher={gravarGrafico}
+                opcoes={[{ valor: "lado", rotulo: "Barras lado a lado" }, { valor: "empilhado", rotulo: "Barras empilhadas" }, { valor: "linhas", rotulo: "Linhas" }]} />
+      </div>
+      <div className="mt-3 flex">
+        <ListaAtivos opcoes={opcoes} marcados={marcados} aoMudar={mudarAtivos} />
+      </div>
+      <CarregaDados buscar={() => buscarProventosAtivo(filtros)} chave={JSON.stringify(filtros)}>
+        {(d) => (
+          <>
+            {d.aviso && (
+              <div role="note">
+                <Avisos avisos={[d.aviso.texto]} />
+                {d.aviso.legenda && <p className="mt-1 text-xs" style={suave}>{d.aviso.legenda}</p>}
+              </div>
+            )}
+            <Avisos avisos={d.avisos} />
+            <Resultado d={d} tipoGrafico={grafico} />
+          </>
+        )}
+      </CarregaDados>
+    </Secao>
+  )
+}
+
+function Conteudo({ h }: { h: HistoricoInvest }) {
+  return (
+    <>
+      <Evolucao e={h.evolucao} />
+      <Proventos h={h.proventos} />
+      <ProventosPorAtivo base={h.por_ativo_base} />
+      <Avisos avisos={h.avisos} />
+      <p className="mt-8 text-xs" style={suave}>{h.nota_pendente}</p>
+    </>
+  )
+}
+
+/** Aba Histórico de Investimentos: evolução, proventos e proventos por ativo (só leitura). */
+export function Historico() {
+  return <CarregaDados buscar={buscarHistorico}>{(h) => <Conteudo h={h} />}</CarregaDados>
+}

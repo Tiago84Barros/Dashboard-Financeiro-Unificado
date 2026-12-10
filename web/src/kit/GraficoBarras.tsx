@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
@@ -17,9 +17,11 @@ interface Props {
   altura?: number
   /** Barras deitadas: nomes longos (estabelecimentos) ficam legíveis no eixo vertical. */
   horizontal?: boolean
+  /** Linha tracejada num valor (ex.: a média); o valor vem pronto da API. */
+  referencia?: { valor: number; rotulo: string }
 }
 
-export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false }: Props) {
+export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -40,6 +42,10 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
           )}
           <Tooltip content={<TooltipMoeda formatar={formatar} />} />
           <Legend />
+          {referencia && !horizontal && (
+            <ReferenceLine y={referencia.valor} strokeDasharray="6 4" stroke="var(--texto-suave)"
+                           label={{ value: referencia.rotulo, fill: "var(--texto-suave)", position: "insideTopRight" }} />
+          )}
           {series.map((s, i) => (
             <Bar key={s.chave} dataKey={s.chave} name={s.nome} fill={s.cor ?? corCategoria(i)}
                  stackId={empilhado ? "pilha" : undefined} isAnimationActive={!menosMovimento} />
