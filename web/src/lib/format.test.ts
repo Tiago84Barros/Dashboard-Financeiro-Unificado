@@ -69,4 +69,10 @@ describe("format: mês/ano e pontos percentuais", () => {
     expect(saida.codePointAt(0)).toBe(0x2d)
     expect(saida).toBe("-0,34 p.p.")
   })
+  it("pontosPercentuais: valor que arredonda para zero mantém o sinal de origem", () => {
+    // signDisplay "always" preserva o sinal mesmo quando o arredondamento zera os dígitos.
+    expect(pontosPercentuais(0.00001)).toBe("+0,00 p.p.")
+    expect(pontosPercentuais(-0.00001)).toBe("-0,00 p.p.")
+    expect(pontosPercentuais(0)).toBe("+0,00 p.p.")
+  })
 })

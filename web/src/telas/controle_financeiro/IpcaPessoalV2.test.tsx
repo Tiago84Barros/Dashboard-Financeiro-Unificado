@@ -44,7 +44,7 @@ describe("aba IPCA Pessoal v2", () => {
 
   it("sem cesta: mostra a mensagem, mantém aviso beta e selo, e não mostra KPIs nem gráfico", async () => {
     await abrir(ipcaSemCestaSintetica)
-    expect(screen.getByText(/Nenhuma cesta criada ainda/)).toBeTruthy()
+    expect(screen.getByText(/Nenhuma cesta criada ainda/).getAttribute("role")).toBe("status")
     expect(screen.getByRole("note")).toBeTruthy()
     expect(screen.queryByTestId("kpi-ipca-pessoal")).toBeNull()
     expect(screen.queryByRole("img")).toBeNull()
@@ -53,12 +53,12 @@ describe("aba IPCA Pessoal v2", () => {
   it.each<[EstadoIpcaV2]>([["cesta_indisponivel"], ["aguardando_ibge"], ["catalogo_diferente"], ["sem_pontos"]])(
     "estado %s mostra a própria mensagem, em alerta ou em status conforme o tom",
     async (estado) => {
-      for (const tom of ["alerta", "info"] as const) {
+      for (const tom of ["alerta", "negativo", "info"] as const) {
         const texto = `Mensagem de ${estado} (${tom}).`
         mockarApi({ "ipca-pessoal-v2": { ...ipcaSemCestaSintetica, estado, mensagem: { texto, tom } } })
         const r = render(<IpcaPessoalV2 />)
         const el = await screen.findByText(texto)
-        expect(el.getAttribute("role")).toBe(tom === "alerta" ? "alert" : "status")
+        expect(el.getAttribute("role")).toBe(tom === "info" ? "status" : "alert")
         expect(screen.queryByTestId("kpi-ipca-pessoal")).toBeNull()
         r.unmount()
       }
