@@ -60,12 +60,15 @@ gêmeos); o corpo da view e os testes existentes (`_acumulado_oficial`,
 
 ```
 { meta: {fonte_rotulo, fonte_tom},
-  estado: "ok" | "sem_cesta" | "cesta_indisponivel" | "aguardando_ibge" | "catalogo_diferente",
+  estado: "ok" | "sem_cesta" | "cesta_indisponivel" | "aguardando_ibge"
+        | "catalogo_diferente" | "sem_pontos",
+  mensagem: {texto, tom} | null,                     // null só em "ok"
   aviso_beta: str, explicacao: str, preregistro: {...},
   ultimo_ibge: "AAAA-MM-01",
-  cesta: {base, valid_from, criada_em, n_subitens} | null,
+  cesta: {base, valid_from, criada_em, n_subitens} | null,   // sem os pesos
   janela: {inicio, fim} | null,
-  kpis: {pessoal, oficial, diferenca} | null,        // frações (0,0123 = 1,23%); null = N/D
+  kpis: {pessoal: {valor, tom}, oficial: {valor, tom}, diferenca: {valor, tom}} | null,
+                                                     // valor em fração (0,0123 = 1,23%); null = N/D
   serie: [{competencia, pessoal, oficial}],          // acumulado em fração, nos mesmos meses
   avisos: [str] }
 ```
@@ -74,9 +77,13 @@ Estados: `sem_cesta` (nenhuma cesta guardada, ou modo demonstração);
 `cesta_indisponivel` (leitura das cestas falhou ou `OWNER_USER_ID` ausente:
 **nunca** vira "sem cesta"; leva um aviso); `aguardando_ibge` (o último mês do
 IBGE é anterior ao início da vigência da cesta); `catalogo_diferente` (o
-catálogo não confere com o da cesta: "Crie uma nova cesta"). Erro no cálculo do
-motor → `TelaIndisponivel`. `diferenca` = `pessoal − oficial`, `null` se
-qualquer um faltar. `serie[i].oficial` = acumulado oficial até o mês `i`
+catálogo não confere com o da cesta: "Crie uma nova cesta"); `sem_pontos` (o
+motor rodou e não devolveu nenhum mês: "Nenhum ponto calculado."). Cada estado
+fora de `ok` leva `mensagem` com o texto do Streamlit e o tom (`info` em
+`sem_cesta` e `aguardando_ibge`; `alerta` nos demais). Erro no cálculo do
+motor → `TelaIndisponivel`. `diferenca.valor` = `pessoal − oficial`, `null` se
+qualquer um faltar; `diferenca.tom` é `alerta` se positiva, `positivo` se zero
+ou negativa e `info` se `null`. `pessoal.tom` e `oficial.tom` são `info`. `serie[i].oficial` = acumulado oficial até o mês `i`
 (`null` se faltar mês do IBGE); `pessoal` = `acumulado` do ponto (`null` quando
 o mês tem lacuna). Números crus; a formatação pt-BR é do front.
 

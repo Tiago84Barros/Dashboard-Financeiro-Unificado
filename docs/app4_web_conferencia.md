@@ -231,6 +231,43 @@ os números de cada versão; sem valores reais neste arquivo.
 | Estados | Menos de 2 meses: "Ainda não há meses suficientes para comparar a evolução." | | | |
 | Estados | Lançamentos do cartão fora do ar: erro, nunca "sem fatura" | | | |
 
+## Tabela de conferência: Controle Financeiro, aba IPCA Pessoal v2 (etapa 3e, só leitura)
+
+Preparo: Streamlit e API com `MOCK_MODE=false`, a mesma cesta de teste e o
+mesmo dono (`OWNER_USER_ID` da API igual ao usuário logado no Streamlit). Abra
+💰 Controle Financeiro, aba 📊 IPCA Pessoal v2, nas duas versões. Criar ou
+atualizar a cesta continua só no Streamlit; a web só lê. Preencha com os
+números de cada versão; sem valores reais neste arquivo.
+
+| Bloco | Número/elemento | Streamlit | Web | Igual? |
+|---|---|---|---|---|
+| Cabeçalho | Título e legenda (método Laspeyres puro, variações oficiais do IBGE) | | | |
+| Cabeçalho | Aviso β "Validação pendente." com o mesmo texto | | | |
+| KPIs | IPCA Pessoal (acumulado), duas casas | | | |
+| KPIs | IPCA Oficial (acumulado) nos mesmos meses | | | |
+| KPIs | Diferença em p.p., com sinal | | | |
+| Janela | "Janela: MM/AAAA a MM/AAAA." | | | |
+| Gráfico | Linha "Sua cesta": valor de cada mês, ponto a ponto | | | |
+| Gráfico | Último ponto da linha igual ao KPI IPCA Pessoal | | | |
+| Recolhidos | "Limitações e metodologia completa": mesmo texto | | | |
+| Recolhidos | "Pré-registro da validação de identidade": mesmo JSON | | | |
+| Estados | Sem cesta: "Nenhuma cesta criada ainda", sem KPIs nem gráfico | | | |
+| Estados | Cesta indisponível (banco fora do ar): aviso, nunca "sem cesta" | | | |
+| Estados | Aguardando IBGE: mês-base ainda sem variação publicada | | | |
+| Estados | Catálogo diferente: cesta feita com outro catálogo | | | |
+| Estados | Sem pontos: cesta sem meses para calcular | | | |
+| Estados | Catálogo ausente: erro no Streamlit, tela indisponível (503) na web | | | |
+
+Diferenças aceitas (layout além do Streamlit, números iguais):
+
+- O gráfico mostra também a linha "IPCA oficial", ao lado de "Sua cesta".
+- "Limitações e metodologia completa" e "Pré-registro" vêm recolhidos
+  (abrem ao clicar).
+- A Diferença usa o tom `alerta` quando a cesta sobe mais que o IPCA oficial
+  e `positivo` quando sobe menos.
+- A tela mostra o selo da fonte dos dados.
+- Um aviso lembra que criar ou atualizar a cesta continua no Streamlit.
+
 ## Medida de tempo
 
 Ação medida nas duas versões: **trocar período ou aba** (no Dashboard, o
