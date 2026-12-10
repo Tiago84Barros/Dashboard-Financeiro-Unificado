@@ -103,15 +103,17 @@ def test_faixas_de_sensibilidade():
 
 
 def test_dependencias_macro_declaram_que_nao_somam_cem():
-    corpo = inspect.getsource(inv._tab_dashboard)
-    assert "não somam 100%" in corpo
-    assert "escala própria" in corpo
+    from core import investimentos_macro as macro
+    texto = macro.explicacao_dependencias([{"fator": "Bolsa Brasil", "exposicao": 80.0}])
+    assert "não somam 100%" in texto
+    assert "escala própria" in texto
+    assert "_macro.explicacao_dependencias(" in inspect.getsource(inv._tab_dashboard)
 
 
 def test_grafico_macro_usa_escala_fixa_de_zero_a_cem():
     corpo = inspect.getsource(inv._fig_dependencias_macro)
     assert '"range": [0, 128]' in corpo
-    assert "não é fatia da carteira" in corpo
+    assert "_macro.DICA_GRAFICO_DEPENDENCIAS" in corpo
 
 
 def test_sensibilidade_da_classe_reflete_o_coeficiente():
