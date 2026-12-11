@@ -41,6 +41,11 @@ Filtros (o que fica de fora e e contado, nunca some em silencio):
 Identificacao na SEC: o `User-Agent` vem por `--user-agent` (ou pela variavel
 `SEC_UA_INGESTAO_CIK`) e nao ha valor padrao. Este script nao le o `.env`.
 
+Com `--alvo ativos` o mesmo caminho atende os ativos VIVOS que a classificacao
+deixou em `cik_sem_empresa`: a empresa nasce ativa, o perfil (nome e SIC) vem do
+`submissions` da data.sec.gov quando o CIK esta fora de `sec_entidade`, e nada liga
+nem reclassifica o ativo. Quem decide entrar no ranking e outro passo.
+
 Guarda de disco: antes de cada lote mede o espaco livre do disco do armazem e
 para se ficar abaixo de `--disco-min-gb`.
 
@@ -91,6 +96,19 @@ _SQL_SAIDAS = """
   ORDER BY 1
 """
 
+# Ativos VIVOS que a classificacao deixou sem empresa (`cik_sem_empresa`): a SEC
+# lista o CIK, mas a companhia nunca foi ingerida. Entram so os CIKs que ainda
+# nao estao em `companies`.
+_SQL_ATIVOS = """
+  SELECT DISTINCT lpad(substring(e.message from 'CIK ([0-9]+)'), 10, '0') AS cik
+  FROM market_us.ingestion_errors e
+  WHERE e.error_type = 'cik_sem_empresa' AND NOT e.resolved
+    AND substring(e.message from 'CIK ([0-9]+)') IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM market_us.companies c
+                    WHERE c.cik = lpad(substring(e.message from 'CIK ([0-9]+)'), 10, '0'))
+  ORDER BY 1
+"""
+
 _SQL_ENTIDADES = "SELECT cik, nome, sic, sic_descricao, estado_incorporacao FROM market_us.sec_entidade"
 
 
@@ -116,7 +134,7 @@ def classificar(sic: str | None) -> str | None:
     return None
 
 
-def perfil_da_entidade(cik: str, ent: dict) -> dict:
+def perfil_da_entidade(cik: str, ent: dict, ativa: bool = False) -> dict:
     sic = str(ent.get("sic") or "").strip()
     desc = ent.get("sic_descricao")
     return {
@@ -125,7 +143,7 @@ def perfil_da_entidade(cik: str, ent: dict) -> dict:
         "country": ent.get("estado_incorporacao"), "currency": "USD",
         "description": desc, "is_reit": sic == SIC_REIT,
         "is_investment_company": False, "is_adr": False,
-        "is_active": False, "source": "sec_edgar",
+        "is_active": ativa, "source": "sec_edgar",
     }
 
 
@@ -133,6 +151,19 @@ def montar_linhas(facts: dict) -> dict[str, list[dict]]:
     """{tabela: linhas anuais + trimestrais}, sem simbolo (a coluna aceita NULL)."""
     return {tabela: construtor_a(facts, None) + construtor_t(facts, None)
             for tabela, construtor_a, construtor_t in _TABELAS}
+
+
+def _entidade_da_sec(provider: EdgarProvider, cik: str) -> dict | None:
+    """Nome e SIC pelo `submissions` (data.sec.gov), para CIK fora de `sec_entidade`."""
+    try:
+        sub = provider.submissions(cik)
+    except Exception:  # noqa: BLE001
+        return None
+    if not sub:
+        return None
+    return {"nome": sub.get("name"), "sic": sub.get("sic"),
+            "sic_descricao": sub.get("sicDescription"),
+            "estado_incorporacao": sub.get("stateOfIncorporation")}
 
 
 def _baixar(provider: EdgarProvider, cik: str):
@@ -160,6 +191,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--user-agent", default=os.environ.get("SEC_UA_INGESTAO_CIK"),
                     help="identificacao enviada a SEC (sem padrao; o script nao le o .env)")
+    ap.add_argument("--alvo", choices=("deslistadas", "ativos"), default="deslistadas",
+                    help="deslistadas: saidas sem empresa; ativos: ativos vivos "
+                         "sem empresa (cik_sem_empresa). Nenhum liga nem classifica ativo.")
     ap.add_argument("--limit", type=int, default=None, help="so os N primeiros (piloto)")
     ap.add_argument("--aplicar", action="store_true",
                     help="grava no armazem local; sem isto so simula")
@@ -175,15 +209,20 @@ def main() -> int:
 
     engine = _engine()
     with engine.connect() as conn:
-        saidas = [dict(r._mapping) for r in conn.execute(text(_SQL_SAIDAS))]
+        saidas = [dict(r._mapping) for r in conn.execute(text(
+            _SQL_ATIVOS if args.alvo == "ativos" else _SQL_SAIDAS))]
         entidades = {_cik10(r[0]): {"nome": r[1], "sic": r[2], "sic_descricao": r[3],
                                     "estado_incorporacao": r[4]}
                      for r in conn.execute(text(_SQL_ENTIDADES))}
 
-    contagem = {"saidas_sem_empresa": len(saidas)}
+    ativos = args.alvo == "ativos"
+    contagem = {("ativos_sem_empresa" if ativos else "saidas_sem_empresa"): len(saidas)}
     alvos = []
     for s in saidas:
         ent = entidades.get(s["cik"])
+        if ent is None and ativos:
+            alvos.append({**s, "ent": None})   # perfil buscado no submissions
+            continue
         motivo = "fora_da_lista_sec" if ent is None else classificar(ent.get("sic"))
         if motivo:
             contagem[motivo] = contagem.get(motivo, 0) + 1
@@ -212,7 +251,7 @@ def main() -> int:
     if args.aplicar:
         with engine.begin() as conn:
             run_id = repo.start_run(
-                conn, f"us_deslistadas_cik_{time.strftime('%Y%m%d')}",
+                conn, f"us_{'ativos' if ativos else 'deslistadas'}_cik_{time.strftime('%Y%m%d')}",
                 "fundamentals", {"alvos": len(alvos), "fonte": "data.sec.gov"})
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -225,9 +264,19 @@ def main() -> int:
                       flush=True)
                 break
             lote = alvos[inicio:inicio + args.lote]
+            if ativos:
+                for a in lote:
+                    if a["ent"] is None:
+                        a["ent"] = _entidade_da_sec(provider, a["cik"])
             baixados = list(pool.map(lambda a: _baixar(provider, a["cik"]), lote))
             for alvo, (estado, linhas) in zip(lote, baixados):
                 resultado["tentadas"] += 1
+                if ativos and estado == "ok":
+                    motivo = ("sem_perfil" if alvo["ent"] is None
+                              else classificar(alvo["ent"].get("sic")))
+                    if motivo:
+                        resultado[motivo] = resultado.get(motivo, 0) + 1
+                        continue
                 if estado != "ok":
                     chave = "erros" if estado.startswith("erro") else estado
                     resultado[chave] = resultado.get(chave, 0) + 1
@@ -244,13 +293,14 @@ def main() -> int:
                     continue
                 with engine.begin() as conn:
                     company_id = repo.upsert_company(
-                        conn, perfil_da_entidade(alvo["cik"], alvo["ent"]))
+                        conn, perfil_da_entidade(alvo["cik"], alvo["ent"], ativa=ativos))
                     for tabela, v in linhas.items():
                         repo.upsert_statements(conn, tabela, company_id, None, v)
-                    conn.execute(text(
-                        "UPDATE market_us.delistings SET company_id = :c "
-                        "WHERE lpad(cik::text, 10, '0') = :k AND company_id IS NULL"),
-                        {"c": company_id, "k": alvo["cik"]})
+                    if not ativos:
+                        conn.execute(text(
+                            "UPDATE market_us.delistings SET company_id = :c "
+                            "WHERE lpad(cik::text, 10, '0') = :k AND company_id IS NULL"),
+                            {"c": company_id, "k": alvo["cik"]})
                 resultado["gravadas"] += 1
             print(f"[{resultado['tentadas']}/{len(alvos)}] gravadas={resultado['gravadas']} "
                   f"sem_xbrl={resultado['sem_xbrl']} erros={resultado['erros']} "

@@ -74,3 +74,32 @@ def test_montar_linhas_sem_simbolo():
 
 def test_guarda_de_disco_mede_um_caminho_real():
     assert mod._disco_livre_gb(".") > 0
+
+
+def test_perfil_de_ativo_vivo_nasce_ativo():
+    p = mod.perfil_da_entidade("0000012345", {"nome": "ACME", "sic": "2834"}, ativa=True)
+    assert p["is_active"] is True
+    assert p["source"] == "sec_edgar"
+
+
+class _ProvSub:
+    def __init__(self, sub=None, falha=False):
+        self.sub, self.falha = sub, falha
+
+    def submissions(self, cik):
+        if self.falha:
+            raise RuntimeError("rede")
+        return self.sub
+
+
+def test_entidade_da_sec_le_nome_e_sic():
+    ent = mod._entidade_da_sec(_ProvSub({"name": "ACME", "sic": "2834",
+                                         "sicDescription": "Pharma",
+                                         "stateOfIncorporation": "DE"}), "0000012345")
+    assert ent == {"nome": "ACME", "sic": "2834", "sic_descricao": "Pharma",
+                   "estado_incorporacao": "DE"}
+
+
+def test_entidade_da_sec_404_ou_erro_devolve_none():
+    assert mod._entidade_da_sec(_ProvSub(None), "0000012345") is None
+    assert mod._entidade_da_sec(_ProvSub(falha=True), "0000012345") is None
