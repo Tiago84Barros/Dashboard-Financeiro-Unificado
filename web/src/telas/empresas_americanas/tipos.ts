@@ -87,3 +87,170 @@ export interface AnaliseEmpresa {
   estrutura?: CardAnalise[]
   score?: ScoreEmpresa
 }
+
+// Espelha api/empresas_americanas_criacao.py (aba Criação de Portfólio). Os
+// textos e números chegam prontos; o front só exibe.
+export type ValorControle = string | number | boolean
+
+export interface ParametroCriacao {
+  chave: string
+  rotulo: string
+  tipo: "opcao" | "numero" | "booleano"
+  padrao: ValorControle
+  ajuda: string | null
+  opcoes?: { valor: string; rotulo: string }[]
+  min?: number | null
+  max?: number | null
+  passo?: number
+  inteiro?: boolean
+  depende_de?: string
+  exige_historico?: boolean
+}
+
+export interface PerfilMedido {
+  nome: string
+  resumo: string
+  valores: Record<string, ValorControle>
+  evidencias: string[]
+  ressalva: string | null
+}
+
+export interface EstadoPerfil {
+  ativo: string
+  selo: string
+  tom: Tom
+  alertas: string[]
+  personalizado: string | null
+}
+
+export interface CriacaoSpec {
+  titulo: string
+  metadados: { rotulo: string; valor: string }[]
+  avisos: string[]
+  detalhes: string[]
+  vazio: string | null
+  parametros: ParametroCriacao[]
+  perfis: PerfilMedido[]
+  valores: Record<string, ValorControle>
+  perfil: EstadoPerfil
+  historico_disponivel: boolean
+  textos: {
+    intro: string
+    duas_etapas: string
+    universo_acoes: string
+    sem_execucao: string
+    parametros_alterados: string
+    titulo_perfil: string
+    ajuda_perfil: string
+    titulo_evidencias: string
+    legenda_parametros: string
+    legenda_tetos: string
+    titulos: Record<string, string>
+    rotulos_dispersao: Record<string, string>
+    rank_ic_ajuda: string
+    rank_ic_legenda: string
+    metodologia: string
+    nota_streamlit: string
+    nota_demora: string
+    macro_ajuda: string
+  }
+}
+
+export interface KpiCriacao {
+  id: string
+  rotulo: string
+  valor: string
+  ajuda?: string | null
+  alerta?: boolean | null
+  detalhe?: string | null
+  tom?: Tom
+}
+
+export interface CardRevisao {
+  ticker: string
+  categoria: string
+  peso: string
+  score: string
+  score_valor: number | null
+  tom: Tom
+  situacao: string | null
+  aprovado: boolean | null
+  grupo: string | null
+}
+
+export interface RevisaoCriacao {
+  titulo: string
+  legenda: string
+  kpis: KpiCriacao[]
+  alocado: number
+  livre: number
+  cards: CardRevisao[]
+  tabela: Record<string, string | number | null>[]
+  sem_ativo: string | null
+  metas: Record<string, string>[]
+  alocacao: DadosAlocacao | null
+}
+
+export interface DadosAlocacao {
+  ativos: { nome: string; valor: number }[]
+  setores: { nome: string; valor: number }[]
+}
+
+export interface LinhaAuditoria {
+  industria: string
+  setor: string
+  status: string
+  empresas: string
+  lideres: string
+  score_lideres: string
+  vantagem: string
+  cobertura: string
+  spread: string
+  rank_ic: string
+  motivo: string
+}
+
+export interface CardSelecionada {
+  symbol: string
+  nome: string
+  setor: string
+  industria: string
+  peso: string
+  score: string
+  capital: string
+  impacto_macro: string
+  giro: string
+}
+
+export interface PisoQualidade {
+  legenda: string
+  reprovados: { ticker: string; industria: string; motivo: string }[]
+  substituicoes: { entrou: string; saiu: string; industria: string }[]
+  sem_substituto: string | null
+  afrouxado: { texto: string; linhas: { ticker: string; industria: string; motivo: string; cessao: string }[] } | null
+  preservada: string | null
+}
+
+export interface LinhaPortao { tipo: string; texto: string; detalhe?: string }
+
+export interface CriacaoResultado {
+  valores: Record<string, ValorControle>
+  assinatura: Record<string, unknown>
+  vazio: string | null
+  erro: string | null
+  avisos: string[]
+  detalhes: string[]
+  revisao: RevisaoCriacao | null
+  macro: { contexto: string | null } | null
+  composicao: KpiCriacao[] | null
+  filtros: { resumo: { legenda: string; linhas: { criterio: string; removidas: number }[] } | null; tratamento: string } | null
+  auditoria: { linhas: LinhaAuditoria[]; legenda: string } | null
+  sem_carteira: string | null
+  selecionadas: { legenda: string; cards: CardSelecionada[] } | null
+  piso: PisoQualidade | null
+  portao: { titulo: string; aberto: boolean; legenda: string; linhas: LinhaPortao[] } | null
+  resumo: { kpis: KpiCriacao[]; bloqueio_publicacao: string | null; carteira_salva: string | null; info: string | null } | null
+  alocacao: DadosAlocacao | null
+  dispersao: { x: number; y: number; nome: string; setor: string; peso: number }[] | null
+  validacao: { disponivel: boolean; texto: string; aviso: string | null } | null
+}

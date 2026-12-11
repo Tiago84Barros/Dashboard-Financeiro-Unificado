@@ -6,6 +6,7 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSetores } from "./api"
+import { AbaCriacao } from "./Criacao"
 import { AbaEmpresa } from "./Empresa"
 import type { CardEmpresa, GrupoSetor, SetoresEua } from "./tipos"
 
@@ -146,7 +147,7 @@ function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => voi
       <Abas rotulo="Empresas Americanas" abas={[
         { id: "setores", rotulo: "🏢 Empresas por Setor", conteudo: setores },
         { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <AbaEmpresa /> },
-        { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: naStreamlit },
+        { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: <AbaCriacao /> },
         { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: naStreamlit },
       ]} />
       <DetalhesTecnicos detalhes={d.detalhes} />
@@ -155,9 +156,9 @@ function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => voi
 }
 
 /**
- * Tela 🌎 Empresas Americanas (etapas 5a e 5b): só leitura — a lista de empresas por setor, com busca, e a
- * análise de uma empresa. Buscar pede a lista de novo à API, como o rerun do Streamlit; a criação e a avaliação
- * de portfólio seguem lá.
+ * Tela 🌎 Empresas Americanas (etapas 5a, 5b e 5c): só leitura — a lista de empresas por setor, com busca, a
+ * análise de uma empresa e a criação de portfólio (sem salvar). Buscar pede a lista de novo à API, como o rerun
+ * do Streamlit; a avaliação de portfólio segue lá.
  */
 export function TelaEmpresasAmericanas() {
   const [busca, setBusca] = useState("")

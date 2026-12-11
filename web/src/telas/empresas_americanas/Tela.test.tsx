@@ -121,10 +121,10 @@ describe("TelaEmpresasAmericanas", () => {
     expect(screen.queryByRole("button", { name: /Mostrar mais/ })).toBeNull()
   })
 
-  it("as outras abas dizem que seguem no Streamlit", async () => {
+  it("a avaliação de portfólio diz que segue no Streamlit", async () => {
     mockar(() => ({ corpo: base }))
     render(<TelaEmpresasAmericanas />)
-    fireEvent.click(await screen.findByRole("tab", { name: "🚀 Criação de Portfólio" }))
+    fireEvent.click(await screen.findByRole("tab", { name: "🧠 Avaliação de Portfólio" }))
     expect(await screen.findByText("Esta aba ainda está no Streamlit.")).toBeTruthy()
     expect(screen.queryByTestId("card-USBB")).toBeNull()
   })
