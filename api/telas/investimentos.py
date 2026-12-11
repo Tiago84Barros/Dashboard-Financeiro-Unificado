@@ -2,8 +2,8 @@
 from fastapi import APIRouter
 
 from api.investimentos_payload import (
-    montar_base,
     montar_atribuicao,
+    montar_base,
     montar_correlacao,
     montar_dashboard,
     montar_dependencias,
