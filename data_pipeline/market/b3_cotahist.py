@@ -90,6 +90,13 @@ def ler_linhas(
     with zipfile.ZipFile(io.BytesIO(conteudo)) as compactado:
         nomes = [n for n in compactado.namelist() if n.upper().endswith(".TXT")]
         if not nomes:
+            # Os anuais de 1986 a 2001 trazem o arquivo sem extensao
+            # (``COTAHIST.A1986``, ``COTAHIST_A2001``). Sem ``.TXT`` o leitor
+            # devolvia lista vazia em silencio -- e o ano parecia "sem dados".
+            # So vale quando o ZIP tem um unico membro, para nao ler lixo.
+            membros = [n for n in compactado.namelist() if not n.endswith("/")]
+            nomes = membros if len(membros) == 1 else []
+        if not nomes:
             return []
         linhas = compactado.read(nomes[0]).decode("latin-1").splitlines()
     return ler_texto(linhas, bdi_codes=bdi_codes, tpmerc=tpmerc, ofertas=ofertas)
