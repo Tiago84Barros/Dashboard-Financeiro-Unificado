@@ -3,7 +3,11 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
-from core.investimentos_classe_tela import montar_valuations_classe, nota_vacancia
+from core.investimentos_classe_tela import (
+    lacuna_cobertura,
+    montar_valuations_classe,
+    nota_vacancia,
+)
 from core.portfolio_valuations import (
     METRICS,
     METRICS_BY_CLASS,
@@ -42,12 +46,7 @@ def _card(titulo: str, valor: str, sub: str, cor: str) -> str:
 def _registrar_cobertura(rotulo: str, item: dict, denominador: str,
                          base: str = 'valor') -> None:
     """Contagem de ativos e cobertura da média vão para o log, não para o card."""
-    texto = (f"{rotulo}: {item['assets']} ativo(s) · {item['coverage']:.1%} "
-             f"do {base} da {denominador}")
-    if item['value'] is None:
-        aviso_lacuna(texto, codigo='tela.carteira.valuation_sem_media', entidade=rotulo)
-    else:
-        detalhe_tecnico(texto, codigo='carteira.valuation_cobertura', entidade=rotulo)
+    _repassar_lacunas([lacuna_cobertura(rotulo, item, denominador, base)])
 
 
 def _metricas_aplicaveis(tem_acoes: bool, tem_fiis: bool) -> set[str]:
@@ -143,7 +142,7 @@ def render_portfolio_valuations(positions):
 def _repassar_lacunas(lacunas) -> None:
     """Registra aqui as lacunas do núcleo: o módulo de quem chama é o que vale."""
     for item in lacunas:
-        extra = {} if item["entidade"] is None else {"entidade": item["entidade"]}
+        extra = {"entidade": item["entidade"]} if "entidade" in item else {}
         if item["tipo"] == "aviso":
             aviso_lacuna(item["texto"], codigo=item["codigo"], **extra)
         else:

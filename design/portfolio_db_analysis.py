@@ -59,7 +59,7 @@ def _linha_html(linha: dict) -> str:
 def _repassar_lacunas(lacunas) -> None:
     """Registra aqui as lacunas do núcleo: o módulo de quem chama é o que vale."""
     for item in lacunas:
-        extra = {} if item["entidade"] is None else {"entidade": item["entidade"]}
+        extra = {"entidade": item["entidade"]} if "entidade" in item else {}
         if item["tipo"] == "aviso":
             aviso_lacuna(item["texto"], codigo=item["codigo"], **extra)
         else:

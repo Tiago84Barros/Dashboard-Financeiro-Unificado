@@ -41,17 +41,32 @@ _LEGENDA_MEDIAS = (
 )
 
 
-def lacuna(tipo: str, texto: str, codigo: str, entidade: str | None = None) -> dict:
-    """Lacuna a registrar: ``aviso`` (aviso_lacuna) ou ``detalhe`` (detalhe_tecnico)."""
-    return {"tipo": tipo, "texto": texto, "codigo": codigo, "entidade": entidade}
+_SEM_ENTIDADE = object()
+
+
+def lacuna(tipo: str, texto: str, codigo: str, entidade=_SEM_ENTIDADE) -> dict:
+    """Lacuna a registrar: ``aviso`` (aviso_lacuna) ou ``detalhe`` (detalhe_tecnico).
+
+    A chave ``entidade`` só existe quando foi dada (mesmo que seja None): quem
+    repassa a lacuna passa ``entidade=`` se e somente se a chave está presente.
+    """
+    saida = {"tipo": tipo, "texto": texto, "codigo": codigo}
+    if entidade is not _SEM_ENTIDADE:
+        saida["entidade"] = entidade
+    return saida
 
 
 # ── Médias da classe ─────────────────────────────────────────────────────────
 
-def _lacuna_cobertura(rotulo: str, item: dict, base: str) -> dict:
-    """Contagem de ativos e cobertura da média vão para o log, não para o card."""
+def lacuna_cobertura(rotulo: str, item: dict, denominador: str,
+                     base: str = 'valor') -> dict:
+    """Contagem de ativos e cobertura da média vão para o log, não para o card.
+
+    Única regra para os painéis por classe (``denominador='classe'``) e para o
+    resumo da carteira inteira (``'carteira'``).
+    """
     texto = (f"{rotulo}: {item['assets']} ativo(s) · {item['coverage']:.1%} "
-             f"do {base} da classe")
+             f"do {base} da {denominador}")
     if item['value'] is None:
         return lacuna("aviso", texto, 'tela.carteira.valuation_sem_media', rotulo)
     return lacuna("detalhe", texto, 'carteira.valuation_cobertura', rotulo)
@@ -66,7 +81,7 @@ def _grade(titulo: str, sub: str, resultado: dict, metricas, base: str,
         valor = item['value']
         cards.append({"chave": chave, "rotulo": spec.label,
                       "valor": '—' if valor is None else f'{valor:.2f}{spec.unit}'})
-        lacunas.append(_lacuna_cobertura(spec.label + sufixo, item, base))
+        lacunas.append(lacuna_cobertura(spec.label + sufixo, item, 'classe', base))
     return {"titulo": titulo, "sub": sub, "cards": cards, "info": None}
 
 
