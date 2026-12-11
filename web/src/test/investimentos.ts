@@ -1,6 +1,6 @@
 import { vi } from "vitest"
 import type { Tom } from "@/types"
-import type { AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -16,11 +16,11 @@ export const baseInvFixture: BaseInvest = {
     { id: "analise", rotulo: "🔍 Análise", disponivel: true,
       subabas: [
         { id: "visao_geral", rotulo: "📋 Visão Geral", disponivel: true },
-        { id: "acoes", rotulo: "📈 Ações", disponivel: false },
-        { id: "fiis", rotulo: "🏢 FIIs", disponivel: false },
+        { id: "acoes", rotulo: "📈 Ações", disponivel: true },
+        { id: "fiis", rotulo: "🏢 FIIs", disponivel: true },
         { id: "tesouro", rotulo: "🏦 Tesouro", disponivel: true },
         { id: "exterior", rotulo: "🌎 Exterior", disponivel: true },
-        { id: "alertas", rotulo: "🔔 Alertas", disponivel: false },
+        { id: "alertas", rotulo: "🔔 Alertas", disponivel: true },
         { id: "stress", rotulo: "🌪️ Stress", disponivel: true },
       ],
       nota_subaba: "Esta subaba ainda está no Streamlit." },
@@ -688,3 +688,44 @@ export const tesouroPainelFixture: AnaliseTesouroPayload = {
 export const tesouroSemTitulosFixture: AnaliseTesouroPayload = {
   tem_titulos: false, mensagem: "Sem títulos do Tesouro Direto na carteira.", avisos: [], detalhes: [],
 }
+
+// ── Etapa 4e4: Análise › Ações, FIIs e Alertas (dados sintéticos) ──
+const cardFund = (ticker: string, extra: Partial<CardFundamentos> = {}): CardFundamentos => ({
+  ticker, nome: `Empresa ${ticker} <b>&`, logo_url: `https://cdn.exemplo/${ticker}.png`, preco_texto: "R$ 10,00",
+  variacao: { tom: "positivo", texto: "▲ 1.00% hoje" },
+  chips: [{ texto: "Revisar", cor: "yellow" }, { texto: "Setor X", cor: "blue" }],
+  secoes: [
+    { titulo: "Posição", linhas: [{ chave: "Peso", valor: "10.0%", tom: "neutro" }, { chave: "Resultado", valor: "+10.0%", tom: "positivo" }] },
+    { titulo: "Valuation", linhas: [{ chave: "P/L", valor: "25.0x", tom: "atencao" }, { chave: "P/VP", valor: "0.80x", tom: "negativo" }] },
+    { titulo: "Demonstrativos LTM", linhas: [] },
+  ],
+  ...extra,
+})
+export const acoesFixture: AnaliseClassePayload = {
+  tem_posicoes: true,
+  cards: [cardFund("AAAA3"), cardFund("BBBB4", { logo_url: "", variacao: { tom: "negativo", texto: "▼ 2.00% hoje" } })],
+  valuations: exteriorFixture.tem_posicoes ? exteriorFixture.valuations : null,
+  confronto: {
+    titulo: "🆚 Confronto com o universo B3", estado: "ok", mensagem: null, rodape: "Nota de 0 a 100.",
+    linhas: [{ ticker: "AAAA3", subtitulo: "Empresa A", nota: "60.0", badge: "sucesso", tom: "positivo", extras: [] }],
+  },
+  nota_chat: "O chat da classe ainda está no Streamlit.", avisos: ["Fonte indisponível: Fundamentus (Erro)."], detalhes: ["Fonte: Fundamentus."],
+}
+export const fiisFixture: AnaliseClassePayload = {
+  tem_posicoes: true, cards: [cardFund("CCCC11"), cardFund("DDDD11")], valuations: null, confronto: null,
+  nota_chat: "O chat da classe ainda está no Streamlit.", avisos: [], detalhes: [],
+}
+export const acoesSemPosicoesFixture: AnaliseClassePayload = {
+  tem_posicoes: false, mensagem: "Nenhuma ação na carteira.", avisos: [], detalhes: ["Sem posições."],
+}
+const titulosNivel = { red: "Risco", yellow: "Atenção", green: "Oportunidade", blue: "Informação" } as const
+export const alertasFixture: AnaliseAlertasPayload = {
+  alertas: [
+    { nivel: "red", classe_rotulo: "danger", rotulo: "Vacância alta", mensagem: "CCCC11 com vacância de 20% <b>." },
+    { nivel: "yellow", classe_rotulo: "warn", rotulo: "Concentração elevada", mensagem: "AAAA3 pesa 30% da carteira." },
+    { nivel: "green", classe_rotulo: "opp", rotulo: "P/L baixo — possível desconto", mensagem: "BBBB4 com P/L 5x." },
+  ],
+  titulos_nivel: titulosNivel,
+  mensagem_vazia: "Nenhum alerta identificado — portfólio dentro dos parâmetros.", avisos: [], detalhes: ["Fonte: fundamentos."],
+}
+export const alertasVazioFixture: AnaliseAlertasPayload = { ...alertasFixture, alertas: [], detalhes: [] }

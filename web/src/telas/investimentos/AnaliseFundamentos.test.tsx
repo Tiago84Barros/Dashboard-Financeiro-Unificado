@@ -1,0 +1,67 @@
+import { render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { acoesFixture, acoesSemPosicoesFixture, fiisFixture, mockarApi } from "@/test/investimentos"
+import { AnaliseAcoes, AnaliseFiis } from "./AnaliseFundamentos"
+
+vi.mock("recharts", async (original) => {
+  const { comContainerFixo } = await import("@/test/recharts")
+  return comContainerFixo(await original<typeof import("recharts")>())
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe("Análise › Ações", () => {
+  it("desenha cada card com cabeçalho, chips e linhas do núcleo, sem interpretar HTML", async () => {
+    mockarApi({ acoes: acoesFixture })
+    render(<AnaliseAcoes />)
+    const card = await screen.findByTestId("fund-AAAA3")
+    expect(card).toHaveTextContent("Empresa AAAA3 <b>&")
+    expect(card.querySelector("b")).toBeNull()
+    expect(within(card).getByTestId("fund-preco")).toHaveTextContent("R$ 10,00")
+    expect(within(card).getByTestId("fund-variacao").getAttribute("style")).toContain("var(--cor-positivo)")
+    expect(within(card).getAllByTestId("fund-chip").map((c) => c.textContent)).toEqual(["Revisar", "Setor X"])
+    expect(within(card).getAllByTestId("fund-chip")[0].getAttribute("style")).toContain("var(--cor-alerta)")
+    const linhas = within(card).getAllByTestId("fund-linha")
+    expect(linhas).toHaveLength(4)
+    expect(linhas[2]).toHaveTextContent("P/L25.0x")
+    expect(within(linhas[2]).getByText("25.0x").getAttribute("style")).toContain("var(--cor-alerta)")
+    expect(within(linhas[3]).getByText("0.80x").getAttribute("style")).toContain("var(--cor-negativo)")
+    expect(within(card).queryByText("Demonstrativos LTM")).toBeNull()
+    expect(card.querySelector("img")).toHaveAttribute("src", "https://cdn.exemplo/AAAA3.png")
+  })
+
+  it("logo vazio não vira imagem; variação negativa sai em vermelho", async () => {
+    mockarApi({ acoes: acoesFixture })
+    render(<AnaliseAcoes />)
+    const card = await screen.findByTestId("fund-BBBB4")
+    expect(card.querySelector("img")).toBeNull()
+    expect(within(card).getByTestId("fund-variacao").getAttribute("style")).toContain("var(--cor-negativo)")
+  })
+
+  it("médias, confronto, nota do chat, avisos e detalhes", async () => {
+    mockarApi({ acoes: acoesFixture })
+    render(<AnaliseAcoes />)
+    expect(await screen.findByTestId("confronto-AAAA3")).toBeInTheDocument()
+    expect(screen.getByText("📊 Médias de valuation")).toBeInTheDocument()
+    expect(screen.getByTestId("nota-chat")).toHaveTextContent("O chat da classe ainda está no Streamlit.")
+    expect(screen.getByText(/Fonte indisponível: Fundamentus \(Erro\)\./)).toBeInTheDocument()
+  })
+
+  it("sem posições mostra a mensagem do núcleo", async () => {
+    mockarApi({ acoes: acoesSemPosicoesFixture })
+    render(<AnaliseAcoes />)
+    expect(await screen.findByText("Nenhuma ação na carteira.")).toBeInTheDocument()
+    expect(screen.queryByTestId("nota-chat")).toBeNull()
+  })
+})
+
+describe("Análise › FIIs", () => {
+  it("cards sem médias nem confronto quando o payload não traz", async () => {
+    mockarApi({ fiis: fiisFixture })
+    render(<AnaliseFiis />)
+    expect(await screen.findByTestId("fund-CCCC11")).toBeInTheDocument()
+    expect(screen.getByTestId("fund-DDDD11")).toBeInTheDocument()
+    expect(screen.queryByText("📊 Médias de valuation")).toBeNull()
+    expect(screen.queryByTestId("confronto-CCCC11")).toBeNull()
+  })
+})
