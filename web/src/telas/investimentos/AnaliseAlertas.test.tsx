@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { alertasFixture, alertasVazioFixture, mockarApi } from "@/test/investimentos"
+import { alertasFixture, alertasIncompletoFixture, alertasVazioFixture, mockarApi } from "@/test/investimentos"
 import { AnaliseAlertas } from "./AnaliseAlertas"
 
 afterEach(() => vi.unstubAllGlobals())
@@ -25,5 +25,15 @@ describe("Análise › Alertas", () => {
     render(<AnaliseAlertas />)
     expect(await screen.findByText(/Nenhum alerta identificado/)).toHaveTextContent("Nenhum alerta identificado — portfólio dentro dos parâmetros.")
     expect(screen.queryAllByRole("listitem")).toHaveLength(0)
+  })
+
+  it("sem fundamentos não mostra sucesso: avisa a avaliação incompleta", async () => {
+    mockarApi({ alertas: alertasIncompletoFixture })
+    render(<AnaliseAlertas />)
+    const msg = await screen.findByText(/avaliação está incompleta/)
+    expect(msg).not.toHaveTextContent("✅")
+    expect(msg.getAttribute("style")).toContain("var(--cor-alerta)")
+    expect(screen.queryByText(/dentro dos parâmetros/)).toBeNull()
+    expect(screen.getByText(/Sem fundamentos para CCCC11, DDDD11/)).toBeInTheDocument()
   })
 })

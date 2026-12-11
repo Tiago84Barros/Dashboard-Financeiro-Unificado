@@ -89,3 +89,30 @@ def test_alertas_da_carteira_usam_os_mesmos_fundamentos_que_os_cards(monkeypatch
     fiis = [_pos("CCCC11", "FII")]
     ft.alertas_da_carteira(acoes, {"AAAA3": {"pl": 1}}, fiis, {"CCCC11": {"pvp": 1}})
     assert vistos == [("a", {"pl": 1}), ("f", {"pvp": 1})]
+
+
+def test_sem_fundamentos_aponta_o_ativo_que_veio_vazio():
+    # Fundamentus fora do ar: o lote de FIIs devolve o ticker com tudo None.
+    acoes = [_pos("AAAA3F", "Ações"), _pos("BBBB4", "Ações")]
+    fiis = [_pos("CCCC11", "FII"), _pos("DDDD11", "FII")]
+    fd_acoes = {"AAAA3": {"pl": 8.0}, "BBBB4": {"cotacao": 10.0, "pl": None, "pvp": ""}}
+    fd_fiis = {"CCCC11": {"pvp": None, "dy": None, "vacancia_financ": 2.0},
+               "DDDD11": {"dy": 9.0}}
+    assert ft.sem_fundamentos(acoes, fd_acoes, fiis, fd_fiis) == ["BBBB4", "CCCC11"]
+    assert ft.sem_fundamentos(acoes, {}, [], {}) == ["AAAA3F", "BBBB4"]
+
+
+def test_resumo_sem_alertas_so_diz_dentro_dos_parametros_com_cobertura_completa():
+    assert ft.resumo_sem_alertas([]) == (ft.TEXTO_SEM_ALERTAS, True)
+    texto, completo = ft.resumo_sem_alertas(["BBBB4", "CCCC11"])
+    assert not completo and "dentro dos parâmetros" not in texto
+    assert ft.aviso_sem_fundamentos(["BBBB4", "CCCC11"]) == (
+        "Sem fundamentos para BBBB4, CCCC11: os alertas não cobrem esses ativos.")
+    assert ft.aviso_sem_fundamentos([]) is None
+
+
+def test_carga_com_fundamentos_exige_um_valor_que_os_alertas_leem():
+    assert ft.carga_tem_fundamentos("acoes", {"AAAA3": {"pl": 8.0}})
+    assert not ft.carga_tem_fundamentos("acoes", {"AAAA3": {"pl": None, "cotacao": 10.0}})
+    assert not ft.carga_tem_fundamentos("fiis", {"CCCC11": {"pvp": None, "vacancia_financ": 2.0}})
+    assert not ft.carga_tem_fundamentos("fiis", {})

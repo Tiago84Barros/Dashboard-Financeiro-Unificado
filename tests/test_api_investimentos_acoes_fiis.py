@@ -204,6 +204,34 @@ def test_alertas_sem_acoes_nem_fiis_nao_busca_nada(monkeypatch):
     assert out["alertas"] == [] and out["avisos"] == []
 
 
+def test_alertas_com_fundamentus_vazio_nao_dizem_dentro_dos_parametros(monkeypatch):
+    # O Fundamentus fora do ar não lança: devolve o ticker com os campos vazios.
+    _carteira(monkeypatch, _posicoes())
+    vazio_fiis = {"CCCC11": {"pvp": None, "dy": None}, "DDDD11": {"pvp": None, "dy": None}}
+    chamadas = _leitores(monkeypatch, fd_fiis=vazio_fiis)
+    out = ip.montar_analise_alertas()
+    assert out["cobertura_completa"] is False
+    assert "dentro dos parâmetros" not in out["mensagem_vazia"]
+    assert ip.ft.aviso_sem_fundamentos(["CCCC11", "DDDD11"]) in out["avisos"]
+    ip.montar_analise_alertas()
+    assert len(chamadas["fiis"]) == 2  # a carga vazia não fica em cache
+
+
+def test_alertas_com_cobertura_completa_dizem_dentro_dos_parametros(monkeypatch):
+    _carteira(monkeypatch, _posicoes())
+    _leitores(monkeypatch)
+    out = ip.montar_analise_alertas()
+    assert out["cobertura_completa"] is True and out["mensagem_vazia"] == ip.ft.TEXTO_SEM_ALERTAS
+
+
+def test_fiis_com_campos_vazios_nao_ficam_em_cache(monkeypatch):
+    _carteira(monkeypatch, _posicoes())
+    chamadas = _leitores(monkeypatch, fd_fiis={"CCCC11": {"pvp": None}, "DDDD11": {"dy": ""}})
+    ip.montar_analise_fiis()
+    ip.montar_analise_fiis()
+    assert len(chamadas["fiis"]) == 2
+
+
 def test_subabas_acoes_fiis_alertas_disponiveis():
     disp = {s["id"]: s["disponivel"] for s in ip.SUBABAS_ANALISE}
     assert disp["acoes"] and disp["fiis"] and disp["alertas"]

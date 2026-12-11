@@ -13,8 +13,11 @@ function Conteudo({ p }: { p: AnaliseAlertasPayload }) {
   return (
     <>
       {p.alertas.length === 0 ? (
+        // "Dentro dos parâmetros" só quando todo ativo teve fundamentos; senão, avaliação incompleta.
         <p role="status" className="rounded-md border px-3 py-2 text-sm"
-           style={{ ...caixa, borderLeft: "3px solid var(--cor-positivo)" }}>✅ {p.mensagem_vazia}</p>
+           style={{ ...caixa, borderLeft: `3px solid ${p.cobertura_completa ? "var(--cor-positivo)" : "var(--cor-alerta)"}` }}>
+          {p.cobertura_completa ? "✅ " : ""}{p.mensagem_vazia}
+        </p>
       ) : (
         <ul className="space-y-2">
           {p.alertas.map((a, i) => (

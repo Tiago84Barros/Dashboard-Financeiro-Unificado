@@ -336,5 +336,6 @@ export type NivelAlerta = "red" | "yellow" | "green" | "blue"
 export interface AlertaCarteira { nivel: NivelAlerta; classe_rotulo: string; rotulo: string; mensagem: string }
 export interface AnaliseAlertasPayload {
   alertas: AlertaCarteira[]; titulos_nivel: Record<NivelAlerta, string>; mensagem_vazia: string
+  cobertura_completa: boolean
   avisos: string[]; detalhes: string[]
 }

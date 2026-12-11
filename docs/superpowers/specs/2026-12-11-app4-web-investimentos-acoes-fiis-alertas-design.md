@@ -52,6 +52,15 @@ Daqui em diante, as três abas usam `posicoes_acoes`, `posicoes_fiis` e os
 mesmos carregadores (`batch_fund_fmt`, `batch_fiis`). Os alertas saem dos
 mesmos fundamentos que os cards mostram.
 
+4. Com o Fundamentus fora do ar, os carregadores não lançam: devolvem o
+   ticker com os campos vazios. Os Alertas diziam "portfólio dentro dos
+   parâmetros" sem ter avaliado nada (achado do Codex no PR). Agora
+   `sem_fundamentos` lista o ativo sem nenhum campo que os alertas leem;
+   Streamlit e web mostram o aviso com esses tickers, e a lista vazia só diz
+   "dentro dos parâmetros" quando a cobertura é completa
+   (`resumo_sem_alertas`). A API não guarda em cache a carga sem nenhum
+   desses campos (`carga_tem_fundamentos`).
+
 ## API (só GET, 127.0.0.1)
 
 - `GET /api/investimentos/analise/acoes`

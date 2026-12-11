@@ -914,7 +914,9 @@ def _fundamentos_cacheados(classe: str, posicoes: list[dict]) -> tuple[dict, dic
         carregar = ft.carregar_acoes if classe == "acoes" else ft.carregar_fiis
         fd, precos = carregar(posicoes)
         fd, precos = fd or {}, precos or {}
-        if fd:
+        # O Fundamentus fora do ar devolve os tickers com os campos vazios, sem
+        # lançar: essa carga não vale como avaliação e não fica em cache.
+        if ft.carga_tem_fundamentos(classe, fd):
             _guardar_no_cache(_fund_cache, chave, agora, _FUND_TTL_S,
                               (copy.deepcopy(fd), copy.deepcopy(precos)))
         return fd, precos
@@ -999,8 +1001,13 @@ def montar_analise_alertas() -> dict[str, Any]:
     fd_fiis = _ler_fundamentos("fiis", fiis, avisos)[0] if fiis else {}
     alertas = ler_fonte("alertas", lambda: ft.alertas_da_carteira(acoes, fd_acoes, fiis, fd_fiis),
                         [], avisos)
+    faltam = ft.sem_fundamentos(acoes, fd_acoes, fiis, fd_fiis)
+    aviso = ft.aviso_sem_fundamentos(faltam)
+    if aviso:
+        avisos.append(aviso)
+    mensagem_vazia, completa = ft.resumo_sem_alertas(faltam)
     return _json_seguro({
         "alertas": alertas, "titulos_nivel": ft.TITULO_NIVEL,
-        "mensagem_vazia": ft.TEXTO_SEM_ALERTAS,
+        "mensagem_vazia": mensagem_vazia, "cobertura_completa": completa,
         "avisos": avisos, "detalhes": [ft.DETALHE_ALERTAS_FONTE],
     })

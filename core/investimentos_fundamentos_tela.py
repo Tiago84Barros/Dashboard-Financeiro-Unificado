@@ -20,6 +20,9 @@ from core.investimentos_cards_tela import url_logo
 TEXTO_SEM_ACOES = "Sem posições de ações na carteira."
 TEXTO_SEM_FIIS = "Sem posições de FIIs na carteira."
 TEXTO_SEM_ALERTAS = "Nenhum alerta identificado — portfólio dentro dos parâmetros."
+TEXTO_SEM_ALERTAS_INCOMPLETO = (
+    "Nenhum alerta nos ativos com fundamentos — a avaliação está incompleta."
+)
 DETALHE_ALERTAS_FONTE = (
     "Alertas gerados com base nos dados do Fundamentus. "
     "Carregue a aba Ações ou FIIs primeiro para atualizar os dados."
@@ -426,3 +429,49 @@ def alertas_da_carteira(acoes: list[dict], fd_acoes_por_base: dict,
     for pos in fiis:
         todos.extend(fund.alerts_fii(pos, fd_fiis.get(pos["ticker"], {})))
     return alertas_consolidados(todos)
+
+
+# ── Cobertura: o Fundamentus fora do ar devolve dicionários vazios, sem lançar ─
+
+# Os campos que ``fund.alerts_stock`` e ``fund.alerts_fii`` leem. Um ativo sem
+# nenhum deles não foi avaliado, mesmo que o dicionário exista (o lote de FIIs
+# devolve o ticker com tudo ``None``; a vitrine pode preencher só a vacância
+# financeira, que os alertas não leem).
+CAMPOS_ALERTA = {
+    "acoes": ("pl", "pvp", "dy", "roe", "roic", "marg_liq", "div_brut_patrim"),
+    "fiis": ("pvp", "dy", "vacancia_media", "vacancia_fisica", "qtd_imoveis"),
+}
+
+
+def _tem_fundamento(fd: dict | None, classe: str) -> bool:
+    return any((fd or {}).get(c) not in (None, "") for c in CAMPOS_ALERTA[classe])
+
+
+def carga_tem_fundamentos(classe: str, fd: dict) -> bool:
+    """Se a carga trouxe ao menos um valor que os alertas leem (vale guardar em cache)."""
+    return any(_tem_fundamento(v, classe) for v in (fd or {}).values())
+
+
+def sem_fundamentos(acoes: list[dict], fd_acoes_por_base: dict,
+                    fiis: list[dict], fd_fiis: dict) -> list[str]:
+    """Tickers das posições que ficaram sem nenhum fundamento que os alertas leem."""
+    faltam = [p["ticker"] for p in acoes
+              if not _tem_fundamento(fd_acoes_por_base.get(ticker_base(p["ticker"])), "acoes")]
+    faltam += [p["ticker"] for p in fiis if not _tem_fundamento(fd_fiis.get(p["ticker"]), "fiis")]
+    return faltam
+
+
+def aviso_sem_fundamentos(faltam: list[str]) -> str | None:
+    if not faltam:
+        return None
+    return f"Sem fundamentos para {', '.join(faltam)}: os alertas não cobrem esses ativos."
+
+
+def resumo_sem_alertas(faltam: list[str]) -> tuple[str, bool]:
+    """O texto da lista vazia e se a avaliação cobriu toda a carteira.
+
+    "Dentro dos parâmetros" só vale quando todo ativo teve fundamentos.
+    """
+    if faltam:
+        return TEXTO_SEM_ALERTAS_INCOMPLETO, False
+    return TEXTO_SEM_ALERTAS, True

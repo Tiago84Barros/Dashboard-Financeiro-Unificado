@@ -2739,9 +2739,19 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
         fd_acoes_td = _fund_tela.carregar_acoes(acoes_td)[0] if acoes_td else {}
         fd_fiis_td = _fund_tela.carregar_fiis(fiis_td)[0] if fiis_td else {}
         alertas = _fund_tela.alertas_da_carteira(acoes_td, fd_acoes_td, fiis_td, fd_fiis_td)
+        # Fundamentus fora do ar devolve o ticker vazio, sem lançar: "dentro dos
+        # parâmetros" só vale quando todo ativo teve fundamentos.
+        faltam_td = _fund_tela.sem_fundamentos(acoes_td, fd_acoes_td, fiis_td, fd_fiis_td)
+        aviso_td = _fund_tela.aviso_sem_fundamentos(faltam_td)
+        if aviso_td:
+            st.warning(aviso_td, icon="⚠️")
 
         if not alertas:
-            st.success(_fund_tela.TEXTO_SEM_ALERTAS, icon="✅")
+            texto_td, completa_td = _fund_tela.resumo_sem_alertas(faltam_td)
+            if completa_td:
+                st.success(texto_td, icon="✅")
+            else:
+                st.info(texto_td)
         else:
             for a in alertas:
                 st.markdown(_f_alert_html(a["nivel"], a["classe_rotulo"], a["rotulo"],

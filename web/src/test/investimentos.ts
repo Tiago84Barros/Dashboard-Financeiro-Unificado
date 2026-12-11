@@ -726,6 +726,12 @@ export const alertasFixture: AnaliseAlertasPayload = {
     { nivel: "green", classe_rotulo: "opp", rotulo: "P/L baixo — possível desconto", mensagem: "BBBB4 com P/L 5x." },
   ],
   titulos_nivel: titulosNivel,
-  mensagem_vazia: "Nenhum alerta identificado — portfólio dentro dos parâmetros.", avisos: [], detalhes: ["Fonte: fundamentos."],
+  mensagem_vazia: "Nenhum alerta identificado — portfólio dentro dos parâmetros.", cobertura_completa: true,
+  avisos: [], detalhes: ["Fonte: fundamentos."],
 }
 export const alertasVazioFixture: AnaliseAlertasPayload = { ...alertasFixture, alertas: [], detalhes: [] }
+export const alertasIncompletoFixture: AnaliseAlertasPayload = {
+  ...alertasVazioFixture, cobertura_completa: false,
+  mensagem_vazia: "Nenhum alerta nos ativos com fundamentos — a avaliação está incompleta.",
+  avisos: ["Sem fundamentos para CCCC11, DDDD11: os alertas não cobrem esses ativos."],
+}
