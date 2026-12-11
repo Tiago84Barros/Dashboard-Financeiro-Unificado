@@ -683,6 +683,27 @@ def test_exterior_monta_kpis_cards_medias_e_confronto(monkeypatch):
     json.dumps(out, allow_nan=False)
 
 
+def test_exterior_proventos_fora_do_ar_renda_indisponivel(monkeypatch):
+    """Codex P2 (#862): proventos falhou -> renda desconhecida, não R$ 0,00 / 0.00%."""
+    ext, _ = _exterior_falso(monkeypatch, _DB_SINTETICO)
+    monkeypatch.setattr(ip, "_proventos", lambda avisos: None)
+    out = ip.montar_analise_exterior()
+    k = {x["id"]: x for x in out["kpis"]}
+    assert k["renda_12m"]["valor"] == "Indisponível" and k["yield_custo"]["valor"] == "Indisponível"
+    renda = [m for c in out["cards"] for m in c["metricas"] if m["rotulo"] == "Renda recebida (12M)"]
+    assert renda and all(m["valor"] == "Indisponível" for m in renda)
+
+
+def test_posicoes_proventos_fora_do_ar_renda_indisponivel(monkeypatch):
+    _posicoes_falsas(monkeypatch)
+    monkeypatch.setattr(ip, "_proventos", lambda avisos: None)
+    out = ip.montar_analise_posicoes()
+    assert all(b["cabecalho"]["retorno_texto"] == "indisponível" for b in out["classes"])
+    renda = [m for b in out["classes"] for c in b["cards"] for m in c["metricas"]
+             if m["rotulo"] == "Renda recebida (12M)"]
+    assert renda and all(m["valor"] == "Indisponível" for m in renda)
+
+
 def test_exterior_fonte_que_levanta_vira_aviso(monkeypatch):
     _exterior_falso(monkeypatch, RuntimeError("banco"))
     out = ip.montar_analise_exterior()

@@ -1949,8 +1949,9 @@ def _header_html(h: dict) -> None:
     )
 
 
-def _card_ativo(pos: dict, renda: float, logo_url: str = "") -> str:
-    return _card_html(_cards.card_ativo(pos, renda), logo_url)
+def _card_ativo(pos: dict, renda: float, logo_url: str = "",
+                renda_disponivel: bool = True) -> str:
+    return _card_html(_cards.card_ativo(pos, renda, renda_disponivel), logo_url)
 
 
 def _card_html(c: dict, logo_url: str = "") -> str:
@@ -2241,14 +2242,16 @@ def _editor_posicao_anterior(realizado: dict | None) -> None:
 
 
 def _cards_por_classe(posicoes: list[dict], por_classe: list[dict],
-                      renda_por_ticker: dict[str, float]) -> None:
+                      renda_por_ticker: dict[str, float],
+                      renda_disponivel: bool = True) -> None:
     """Cards por ativo, agrupados por classe — herança da antiga aba Carteira.
 
     A tabela de Posições da Visão Geral cobre os mesmos números; os cards
     ficam atrás de um toggle porque trazem o que a tabela não traz (logo,
     retorno com proventos por ativo, cabeçalho de resultado por classe).
     """
-    for bloco in _cards.classes_com_cards(posicoes, por_classe, renda_por_ticker):
+    for bloco in _cards.classes_com_cards(posicoes, por_classe, renda_por_ticker,
+                                          renda_disponivel):
         _header_html(bloco["cabecalho"])
         cards = bloco["cards"]
         for i in range(0, len(cards), 4):
@@ -2629,7 +2632,8 @@ def _fundamentos_exterior(ext_pos) -> dict:
     return _ie.fundamentos_exterior(bruto)
 
 
-def _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt) -> None:
+def _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt,
+                     renda_disponivel: bool = True) -> None:
     """Sub-aba Exterior da Análise."""
     st.markdown("<br>", unsafe_allow_html=True)
 
@@ -2641,7 +2645,8 @@ def _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt) -> None:
         st.info("Sem posições no exterior na carteira.", icon="🌎")
     else:
         # ── KPIs consolidados ─────────────────────────────────────────────
-        kpis = _ie.montar_kpis_exterior(ext_pos, total_mkt, renda_por_ticker)
+        kpis = _ie.montar_kpis_exterior(ext_pos, total_mkt, renda_por_ticker,
+                                        renda_disponivel)
         cor_tom = {
             "texto": "var(--app-text)", "info": _COR_INFO, "positivo": _COR_POSITIVO,
             "negativo": _COR_NEGATIVO, "neutro": _COR_NEUTRO, "invest": _COR_ROXO,
@@ -2680,7 +2685,8 @@ def _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt) -> None:
                 renda_p = renda_por_ticker.get(pos["ticker"], 0.0)
                 with cols[j]:
                     st.markdown(
-                        _card_ativo(pos, renda_p, logos_ext.get(pos["ticker"], "")),
+                        _card_ativo(pos, renda_p, logos_ext.get(pos["ticker"], ""),
+                                    renda_disponivel),
                         unsafe_allow_html=True,
                     )
 
@@ -2812,6 +2818,8 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
     renda_por_ticker = {
         a["ticker"]: a["total"] for a in proventos.get("por_ativo_12m", [])
     }
+    # Proventos que falharam: renda desconhecida, não zero (mesmo critério da API).
+    renda_ok = _painel.proventos_ok(proventos)
 
     # Injeta CSS dos cards (idempotente — Streamlit de-dups <style>)
     st.markdown(_FUND_CSS, unsafe_allow_html=True)
@@ -2860,7 +2868,7 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
 
             # Vindos da antiga aba Carteira.
             if st.toggle("Ver posições em cards, por classe", key="analise_vg_cards"):
-                _cards_por_classe(posicoes, por_classe, renda_por_ticker)
+                _cards_por_classe(posicoes, por_classe, renda_por_ticker, renda_ok)
 
             st.markdown("<br>", unsafe_allow_html=True)
             from design.portfolio_valuations import render_portfolio_valuations
@@ -3037,7 +3045,7 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
     # Exterior — ativos fora do Brasil (Nomad: SPY, IEFA, etc.)
     # ══════════════════════════════════════════════════════════════════════════
     with te:
-        _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt)
+        _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt, renda_ok)
 
     # ══════════════════════════════════════════════════════════════════════════
     # Alertas — consolidado ações + FIIs

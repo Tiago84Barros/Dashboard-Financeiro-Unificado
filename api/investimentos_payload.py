@@ -756,13 +756,16 @@ def montar_analise_posicoes() -> dict[str, Any]:
     avisos: list[str] = []
     if not posicoes:
         return {"tem_posicoes": False, "tabela": None, "classes": [], "avisos": avisos, "detalhes": []}
-    proventos = _proventos(avisos) or {}
+    lido = _proventos(avisos)
+    renda_ok = lido is not None  # falha: renda desconhecida, não zero
+    proventos = lido or {}
     renda_por_ticker = {a["ticker"]: a["total"] for a in proventos.get("por_ativo_12m", [])}
     extras = ler_fonte("extras da tabela", get_extras_tabela, {}, avisos)
     tabela = pt.montar_tela_tabela(montar_tabela(posicoes, renda_por_ticker, extras),
                                    extras.get("fontes_ausentes"))
     classes = ler_fonte("cards por classe",
-                        lambda: ct.classes_com_cards(posicoes, carteira.get("por_classe") or [], renda_por_ticker),
+                        lambda: ct.classes_com_cards(posicoes, carteira.get("por_classe") or [],
+                                                  renda_por_ticker, renda_ok),
                         [], avisos)
     return {"tem_posicoes": True, "tabela": _json_seguro(tabela), "classes": _json_seguro(classes),
             "avisos": avisos, "detalhes": []}
@@ -782,10 +785,12 @@ def montar_analise_exterior() -> dict[str, Any]:
     if not ext:
         return {"tem_posicoes": False, "mensagem": ie.TEXTO_SEM_POSICOES, "avisos": [],
                 "detalhes": [ie.DETALHE_SEM_POSICOES]}
-    proventos = _proventos(avisos) or {}
+    lido = _proventos(avisos)
+    renda_ok = lido is not None  # falha: renda desconhecida, não zero
+    proventos = lido or {}
     renda_por_ticker = {a["ticker"]: a["total"] for a in proventos.get("por_ativo_12m", [])}
     total_mkt = float(carteira.get("total_mercado") or 0.0)
-    k = ie.montar_kpis_exterior(ext, total_mkt, renda_por_ticker)
+    k = ie.montar_kpis_exterior(ext, total_mkt, renda_por_ticker, renda_ok)
     db = ler_fonte("universo de ações dos EUA",
                    lambda: pdba.analise_exterior_db(ie.chaves_exterior(ext)), {}, avisos)
     db = db or {}
@@ -802,7 +807,8 @@ def montar_analise_exterior() -> dict[str, Any]:
     return _json_seguro({
         "tem_posicoes": True, "titulo": ie.TITULO, "subtitulo": k["subtitulo"], "kpis": k["kpis"],
         "titulo_posicoes": ie.TITULO_POSICOES,
-        "cards": [{**ct.card_ativo(p, renda_por_ticker.get(p["ticker"], 0.0)), "logo": ""} for p in ext],
+        "cards": [{**ct.card_ativo(p, renda_por_ticker.get(p["ticker"], 0.0), renda_ok), "logo": ""}
+                  for p in ext],
         "valuations": valuations, "confronto": confronto,
         "nota_chat": ie.NOTA_CHAT, "avisos": avisos, "detalhes": detalhes,
     })

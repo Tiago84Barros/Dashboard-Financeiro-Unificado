@@ -39,7 +39,10 @@ def _tom_sinal(v: float) -> str:
     return "positivo" if v >= 0 else "negativo"
 
 
-def cabecalho_classe(cls_info: dict, renda: float) -> dict[str, Any]:
+def cabecalho_classe(cls_info: dict, renda: float,
+                     renda_disponivel: bool = True) -> dict[str, Any]:
+    """Cabeçalho da classe. O retorno inclui a renda; sem proventos ele é
+    "indisponível", nunca o retorno de mercado vestido de retorno com renda."""
     n = cls_info["num_ativos"]
     vm = cls_info["valor_mercado"]
     ti = cls_info["total_investido"]
@@ -55,10 +58,10 @@ def cabecalho_classe(cls_info: dict, renda: float) -> dict[str, Any]:
         "valor_mercado_texto": fmt_moeda(vm),
         "pct_carteira": pct,
         "pct_texto": f"{pct:.1f}%",
-        "retorno_pct": rsc,
-        "retorno_texto": f"{abs(rsc):.2f}%",
-        "seta": "▲" if rsc >= 0 else "▼",
-        "tom": _tom_sinal(rsc),
+        "retorno_pct": rsc if renda_disponivel else None,
+        "retorno_texto": f"{abs(rsc):.2f}%" if renda_disponivel else "indisponível",
+        "seta": ("▲" if rsc >= 0 else "▼") if renda_disponivel else "",
+        "tom": _tom_sinal(rsc) if renda_disponivel else "neutro",
     }
 
 
@@ -67,7 +70,9 @@ def _quantidade_texto(q: float) -> str:
             else f"{q:,.0f}".replace(",", "."))
 
 
-def card_ativo(pos: dict, renda: float) -> dict[str, Any]:
+def card_ativo(pos: dict, renda: float, renda_disponivel: bool = True) -> dict[str, Any]:
+    """Card de uma posição. ``renda_disponivel=False`` (proventos falharam) mostra
+    renda "Indisponível" e "—" no yield e no resultado com renda, nunca zero."""
     rentab = pos.get("rentab_pct")
     rentab_ok = rentab is not None
     tom_r = (_tom_sinal(rentab) if rentab_ok else "neutro")
@@ -107,11 +112,13 @@ def card_ativo(pos: dict, renda: float) -> dict[str, Any]:
     resultado_val = ("Sem marcação" if sem_marcacao
                      else "—" if custo_ausente or not rentab_ok
                      else f"{seta_r} {abs(rentab):.2f}%")
-    retorno_val = "—" if not comparavel else f"{rsc:.2f}%"
-    yoc_val = "—" if not comparavel or renda <= 0 else f"{yoc:.2f}%"
+    retorno_val = "—" if not comparavel or not renda_disponivel else f"{rsc:.2f}%"
+    yoc_val = ("—" if not comparavel or not renda_disponivel or renda <= 0
+               else f"{yoc:.2f}%")
     resultado_tom = "suave" if custo_ausente or sem_marcacao else tom_r
-    retorno_tom = "suave" if not comparavel else _tom_sinal(rsc)
-    yoc_tom = "sem_base" if (not comparavel or renda <= 0) else "invest"
+    retorno_tom = "suave" if not comparavel or not renda_disponivel else _tom_sinal(rsc)
+    yoc_tom = ("sem_base" if (not comparavel or not renda_disponivel or renda <= 0)
+               else "invest")
     mercado_tom = "muted" if custo_ausente else tom_vm
 
     icone, label = FONTES_COTACAO.get(pos.get("cotacao_fonte", "snapshot"), _FONTE_PADRAO)
@@ -134,7 +141,8 @@ def card_ativo(pos: dict, renda: float) -> dict[str, Any]:
         ("Valor de mercado atual", fmt_moeda(pos["valor_mercado"]), mercado_tom),
         ("Valoriz./Desvalorização (R$)", dif_val, dif_tom),
         (f"Retorno mercado/custo ({pos.get('rentab_moeda', 'BRL')})", resultado_val, resultado_tom),
-        ("Renda recebida (12M)", fmt_moeda(renda), "alerta"),
+        ("Renda recebida (12M)", fmt_moeda(renda) if renda_disponivel else "Indisponível",
+         "alerta" if renda_disponivel else "suave"),
         ("Yield 12M s/ custo", yoc_val, yoc_tom),
         ("Resultado simplificado c/ renda 12M", retorno_val, retorno_tom),
     ]
@@ -152,7 +160,8 @@ def card_ativo(pos: dict, renda: float) -> dict[str, Any]:
 
 
 def classes_com_cards(posicoes: list[dict], por_classe: list[dict],
-                      renda_por_ticker: dict[str, float]) -> list[dict[str, Any]]:
+                      renda_por_ticker: dict[str, float],
+                      renda_disponivel: bool = True) -> list[dict[str, Any]]:
     """Classes na ordem de ``por_classe``, só as que têm posições, cada uma com seus cards."""
     renda_por_classe: dict[str, float] = defaultdict(float)
     pos_por_classe: dict[str, list] = defaultdict(list)
@@ -167,8 +176,9 @@ def classes_com_cards(posicoes: list[dict], por_classe: list[dict],
         if not cls_pos:
             continue
         saida.append({
-            "cabecalho": cabecalho_classe(cls_info, renda_por_classe.get(nome, 0.0)),
-            "cards": [{**card_ativo(p, renda_por_ticker.get(p["ticker"], 0.0)),
+            "cabecalho": cabecalho_classe(cls_info, renda_por_classe.get(nome, 0.0),
+                                          renda_disponivel),
+            "cards": [{**card_ativo(p, renda_por_ticker.get(p["ticker"], 0.0), renda_disponivel),
                        "logo": url.get(p["ticker"], "")} for p in cls_pos],
         })
     return saida

@@ -18,6 +18,8 @@ DETALHE_FONTE = (
     "Cotações diárias via yfinance."
 )
 NOTA_CHAT = "O chat da classe ainda está no Streamlit."
+# Proventos fora do ar: a renda é desconhecida, não zero (mesmo texto do aviso da tela).
+DETALHE_RENDA_INDISPONIVEL = "Proventos indisponíveis no momento."
 
 
 def posicoes_exterior(posicoes: list[dict]) -> list[dict]:
@@ -50,7 +52,10 @@ def fundamentos_exterior(bruto: dict) -> dict:
 
 
 def montar_kpis_exterior(ext_pos: list[dict], total_mkt: float,
-                         renda_por_ticker: dict[str, float]) -> dict:
+                         renda_por_ticker: dict[str, float],
+                         renda_disponivel: bool = True) -> dict:
+    """Seis indicadores do topo. ``renda_disponivel=False`` (proventos falharam)
+    mostra Renda e Yield como "Indisponível", nunca R$ 0,00 e 0.00%."""
     brl = sum(p["valor_mercado"] for p in ext_pos)
     inv = sum(p["total_investido"] for p in ext_pos)
     n = len(ext_pos)
@@ -77,10 +82,15 @@ def montar_kpis_exterior(ext_pos: list[dict], total_mkt: float,
          "tom": (("positivo" if r >= 0 else "negativo") if disponivel else "neutro")},
         {"id": "exposicao_cambial", "titulo": "Exposição Cambial", "valor": f"{pct:.1f}%",
          "detalhe": "Do patrimônio total em moeda estrangeira", "tom": "invest"},
-        {"id": "renda_12m", "titulo": "Renda Registrada (12M)", "valor": fmt_moeda(renda),
-         "detalhe": "Moeda conforme a origem; conversão cambial não é decomposta",
-         "tom": "alerta"},
-        {"id": "yield_custo", "titulo": "Yield sobre Custo", "valor": f"{yoc:.2f}%",
-         "detalhe": "Renda 12M / Custo investido", "tom": "invest"},
+        {"id": "renda_12m", "titulo": "Renda Registrada (12M)",
+         "valor": fmt_moeda(renda) if renda_disponivel else "Indisponível",
+         "detalhe": ("Moeda conforme a origem; conversão cambial não é decomposta"
+                     if renda_disponivel else DETALHE_RENDA_INDISPONIVEL),
+         "tom": "alerta" if renda_disponivel else "neutro"},
+        {"id": "yield_custo", "titulo": "Yield sobre Custo",
+         "valor": f"{yoc:.2f}%" if renda_disponivel else "Indisponível",
+         "detalhe": ("Renda 12M / Custo investido" if renda_disponivel
+                     else DETALHE_RENDA_INDISPONIVEL),
+         "tom": "invest" if renda_disponivel else "neutro"},
     ]
     return {"subtitulo": f"{n} ativos · {pct:.1f}% da carteira total", "kpis": kpis}

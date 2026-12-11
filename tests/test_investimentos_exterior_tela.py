@@ -205,3 +205,44 @@ def test_view_sem_posicoes(monkeypatch):
     assert kpis == [] and titulos == []
     assert lac[0][0] == ("Sem posições no exterior: importar um PDF Nomad em Configurações.",)
     assert ("info", ("Sem posições no exterior na carteira.",), {"icon": "🌎"}) in log
+
+
+def test_renda_indisponivel_nao_vira_zero():
+    """Proventos fora do ar: Renda e Yield ficam "Indisponível", não R$ 0,00 e 0.00%."""
+    ext = [_pos("USAA", 1000.0, 800.0)]
+    k = _kpis(et.montar_kpis_exterior(ext, 3000.0, {}, renda_disponivel=False))
+    for chave in ("renda_12m", "yield_custo"):
+        assert k[chave]["valor"] == "Indisponível"
+        assert k[chave]["tom"] == "neutro"
+        assert k[chave]["detalhe"] == et.DETALHE_RENDA_INDISPONIVEL
+    # O resto não depende de proventos e não muda.
+    ok = _kpis(et.montar_kpis_exterior(ext, 3000.0, {}))
+    for chave in ("valor_mercado", "custo_referencia", "retorno_brl", "exposicao_cambial"):
+        assert k[chave] == ok[chave]
+
+
+def test_view_renda_indisponivel(monkeypatch):
+    log, kpis, titulos, lac = [], [], [], []
+    monkeypatch.setattr(inv, "st", _St(log))
+    monkeypatch.setattr(inv, "_kpi", lambda *a, **k: kpis.append(a) or "KPI")
+    monkeypatch.setattr(inv, "_secao_titulo_orig", lambda *a, **k: titulos.append(a))
+    cards = []
+    monkeypatch.setattr(inv, "_card_ativo", lambda *a, **k: cards.append(a) or "CARD")
+    monkeypatch.setattr(inv, "_bloco_analise_classe", lambda *a, **k: None)
+    monkeypatch.setattr(inv, "_fundamentos_exterior", lambda ext: {})
+    monkeypatch.setattr(inv, "detalhe_tecnico", lambda *a, **k: lac.append((a, k)))
+    inv._subaba_exterior([_pos("USAA", 1000.0, 800.0)], {}, {}, 3000.0, False)
+    assert kpis[4] == ("Renda Registrada (12M)", "Indisponível",
+                       et.DETALHE_RENDA_INDISPONIVEL, "#9CA3AF")
+    assert kpis[5] == ("Yield sobre Custo", "Indisponível",
+                       et.DETALHE_RENDA_INDISPONIVEL, "#9CA3AF")
+    assert cards and all(a[-1] is False for a in cards)
+
+
+def test_tab_analise_repassa_disponibilidade_da_renda():
+    """A Análise decide com o mesmo critério da API (proventos_ok) e repassa às duas telas."""
+    import inspect
+    src = inspect.getsource(inv._tab_analise)
+    assert "renda_ok = _painel.proventos_ok(proventos)" in src
+    assert "_subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt, renda_ok)" in src
+    assert "_cards_por_classe(posicoes, por_classe, renda_por_ticker, renda_ok)" in src
