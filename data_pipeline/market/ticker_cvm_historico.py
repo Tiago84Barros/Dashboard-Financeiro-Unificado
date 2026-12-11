@@ -50,7 +50,8 @@ logger = logging.getLogger(__name__)
 
 SOURCE = "cvm_fca_valor_mobiliario"
 PARSER_NAME = "ticker_cvm_historico"
-PARSER_VERSION = "1.0.0"
+PARSER_VERSION = "1.1.0"
+REGRA = "fca_cnpj_igual_cadastro"  # CNPJ do FCA == CNPJ do cad_cia_aberta -> CD_CVM
 TABELA = "market.ticker_cvm_historico"
 # antes de 2018 a coluna Codigo_Negociacao do FCA vem vazia
 ANO_MIN = 2018
@@ -78,9 +79,11 @@ DDL = (
         collected_at            timestamptz  NOT NULL,
         parser_name             text         NOT NULL,
         parser_version          text         NOT NULL,
+        regra_ligacao           text,
         PRIMARY KEY (ticker, ano_fca, codigo_cvm)
     )
     """,
+    f"ALTER TABLE {TABELA} ADD COLUMN IF NOT EXISTS regra_ligacao text",
     f"CREATE INDEX IF NOT EXISTS ix_ticker_cvm_hist_cod ON {TABELA} (codigo_cvm)",
 )
 
@@ -89,7 +92,7 @@ _CAMPOS = ("ticker", "ano_fca", "codigo_cvm", "cnpj", "valor_mobiliario", "merca
            "segmento", "data_inicio_negociacao", "data_fim_negociacao", "janelas_negociacao",
            "fca_data_referencia", "fca_id_documento", "fca_versao", "source",
            "source_url", "archive_sha256", "cad_sha256", "collected_at",
-           "parser_name", "parser_version")
+           "parser_name", "parser_version", "regra_ligacao")
 _TIPOS = {"ano_fca": "integer", "codigo_cvm": "integer",
           "data_inicio_negociacao": "date", "data_fim_negociacao": "date",
           "fca_data_referencia": "date", "collected_at": "timestamptz",
@@ -158,7 +161,7 @@ def linhas_do_ano(fca_csv: bytes, cadastro: dict[str, dict], ano: int, *, url: s
             "fca_id_documento": rs[0]["fca_id_documento"], "fca_versao": rs[0]["fca_versao"],
             "source": SOURCE, "source_url": url, "archive_sha256": arq_sha,
             "cad_sha256": cad_sha, "collected_at": coletado.isoformat(),
-            "parser_name": PARSER_NAME, "parser_version": PARSER_VERSION,
+            "parser_name": PARSER_NAME, "parser_version": PARSER_VERSION, "regra_ligacao": REGRA,
         })
     return linhas, sobras
 

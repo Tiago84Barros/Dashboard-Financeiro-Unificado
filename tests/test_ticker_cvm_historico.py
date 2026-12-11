@@ -132,3 +132,9 @@ def test_recusa_destino_que_nao_e_o_armazem_local():
     eng = create_engine("postgresql://u:p@db.supabase.co:5432/postgres")
     with pytest.raises(Exception):
         th.ingerir_ano(eng, 2020, _fca(), cad.parse_cad(_CAD), cad_sha="x")
+
+
+def test_cada_ligacao_declara_a_regra_que_a_fez():
+    fca = _fca("11.111.111/0001-11;2020-01-01;1;1;UM;Ações Ordinárias;;;UMMM3;;Bolsa;B3;B3;;;")
+    (lin,), _ = _roda(fca)
+    assert lin["regra_ligacao"] == th.REGRA == "fca_cnpj_igual_cadastro"
