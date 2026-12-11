@@ -1,0 +1,899 @@
+{
+ "kpis_custo_zero": {
+  "lacunas": [],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🏦</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Tesouro Direto — Retorno e Marcação a Mercado</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">1 títulos · resultado de mercado sobre custo R$ 300,00</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Valor de Mercado</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">R$ 300,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">1 títulos em carteira</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Custo Investido</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-info);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">R$ 0,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Valor de compra acumulado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Resultado de Mercado</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-primary);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">+R$ 300,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Mercado − custo; inclui carrego e não é MtM isolado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Retorno Mercado/Custo</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-muted);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">Indisponível</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Retorno de preço acumulado; não inclui imposto</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ]
+  ]
+ },
+ "kpis_misto": {
+  "lacunas": [],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🏦</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Tesouro Direto — Retorno e Marcação a Mercado</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">5 títulos · resultado de mercado sobre custo R$ 400,00</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Valor de Mercado</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">R$ 4.800,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">5 títulos em carteira</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Custo Investido</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-info);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">R$ 4.400,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Valor de compra acumulado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Resultado de Mercado</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-primary);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">+R$ 400,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Mercado − custo; inclui carrego e não é MtM isolado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Retorno Mercado/Custo</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-primary);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">+9.09%</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Retorno de preço acumulado; não inclui imposto</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ]
+  ]
+ },
+ "kpis_negativo": {
+  "lacunas": [],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🏦</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Tesouro Direto — Retorno e Marcação a Mercado</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">1 títulos · resultado de mercado sobre custo -R$ 100,00</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Valor de Mercado</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">R$ 900,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">1 títulos em carteira</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Custo Investido</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-info);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">R$ 1.000,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Valor de compra acumulado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Resultado de Mercado</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-danger);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">-R$ 100,00</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Mercado − custo; inclui carrego e não é MtM isolado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:18px 16px 14px;height:100%;\"><div style=\"font-size:0.60rem;font-weight:800;text-transform:uppercase;letter-spacing:0.13em;color:var(--app-subtle);margin-bottom:8px;\">Retorno Mercado/Custo</div><div style=\"font-size:1.60rem;font-weight:800;color:var(--app-danger);letter-spacing:-0.02em;line-height:1.1;margin-bottom:6px;\">-10.00%</div><div style=\"font-size:0.72rem;color:var(--app-subtle);line-height:1.3;\">Retorno de preço acumulado; não inclui imposto</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ]
+  ]
+ },
+ "macro_erro": {
+  "lacunas": [
+   [
+    "aviso_lacuna",
+    [
+     "Falha X."
+    ],
+    {
+     "codigo": "tela.carteira.db_macro_indisponivel"
+    }
+   ]
+  ],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 🏦 Conjuntura no banco"
+    ],
+    {}
+   ],
+   [
+    "warning",
+    [
+     "A conjuntura não está disponível no momento."
+    ],
+    {}
+   ]
+  ]
+ },
+ "macro_um_ano": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Fonte: public.macro (Supabase). As unidades são as gravadas na tabela — confira a escala antes de comparar com a taxa contratada no seu extrato."
+    ],
+    {
+     "codigo": "carteira.db_macro_fonte"
+    }
+   ]
+  ],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 🏦 Conjuntura no banco"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Selic</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);\">10.50</div><div style=\"font-size:0.68rem;color:var(--app-subtle);\">ano 2025</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">IPCA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);\">4.00</div><div style=\"font-size:0.68rem;color:var(--app-subtle);\">ano 2025</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Juro real ex post</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);\">6.25</div><div style=\"font-size:0.68rem;color:var(--app-subtle);\">ano 2025</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Câmbio</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);\">5.50</div><div style=\"font-size:0.68rem;color:var(--app-subtle);\">ano 2025</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Não existe nota de Tesouro Direto: o emissor é único e não há corte transversal para ranquear."
+    ],
+    {}
+   ]
+  ]
+ },
+ "macro_varios": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Fonte: public.macro. As unidades são as gravadas na tabela — confira a escala antes de comparar com a taxa contratada no seu extrato."
+    ],
+    {
+     "codigo": "carteira.db_macro_fonte"
+    }
+   ]
+  ],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 🏦 Conjuntura no banco"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Selic</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);\">10.50</div><div style=\"font-size:0.68rem;color:var(--app-subtle);\">ano 2025</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">IPCA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);\">4.00</div><div style=\"font-size:0.68rem;color:var(--app-subtle);\">ano 2025</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Juro real ex post</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);\">6.25</div><div style=\"font-size:0.68rem;color:var(--app-subtle);\">ano 2025</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Câmbio</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);\">5.50</div><div style=\"font-size:0.68rem;color:var(--app-subtle);\">ano 2025</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "expander",
+    [
+     "Série recente"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     [
+      {
+       "Ano": 2023,
+       "Câmbio": 5.0,
+       "IPCA": 5.0,
+       "Juro real ex post": 7.0,
+       "Selic": 12.0
+      },
+      {
+       "Ano": 2024,
+       "Câmbio": 5.25,
+       "IPCA": null,
+       "Juro real ex post": 6.5,
+       "Selic": 11.0
+      },
+      {
+       "Ano": 2025,
+       "Câmbio": 5.5,
+       "IPCA": 4.0,
+       "Juro real ex post": 6.25,
+       "Selic": 10.5
+      }
+     ]
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Não existe nota de Tesouro Direto: o emissor é único e não há corte transversal para ranquear."
+    ],
+    {}
+   ]
+  ]
+ },
+ "macro_vazio": {
+  "lacunas": [],
+  "retorno": null,
+  "st": []
+ },
+ "medias_so_curva": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Prazo médio: cobertura 100% do valor"
+    ],
+    {
+     "codigo": "carteira.tesouro_prazo_cobertura"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O valor de mercado de todos os 2 títulos vem da curva oficial do Tesouro (PU de recompra da data-base mais recente), título a título."
+    ],
+    {
+     "codigo": "carteira.tesouro_valor_de_mercado"
+    }
+   ]
+  ],
+  "retorno": {
+   "cobertura_prazo": 1.0,
+   "custo": 3000.0,
+   "marcacao": {
+    "curva": 2,
+    "curva_antiga": 0,
+    "foto": 0
+   },
+   "por_indexador": {
+    "IPCA+": 0.3548387096774194,
+    "Selic": 0.6451612903225806
+   },
+   "prazo_medio_anos": 1.7096774193548387,
+   "resultado": 100.0,
+   "retorno_pct": 3.3333333333333437,
+   "titulos": 2,
+   "valor_mercado": 3100.0,
+   "valor_sem_ano": 0.0
+  },
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias do Tesouro Direto na carteira"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Título público não tem lucro nem patrimônio, logo não tem P/L, P/VP nem DY comparável — inventar um múltiplo aqui seria pior que declarar a ausência. O que se agrega é prazo, retorno e indexador."
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Títulos distintos</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">2</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">posições agregadas por código</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Prazo médio</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">1.7 anos</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">ponderado pelo valor</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Retorno mercado/custo</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-primary);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">+3.33%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">acumulado desde o aporte, não taxa ao ano</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Maior indexador</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-info);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">65%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">Selic</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Composição por indexador: Selic 64.5% · IPCA+ 35.5%"
+    ],
+    {}
+   ]
+  ]
+ },
+ "medias_todos": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Prazo médio: cobertura 94% do valor · Educa+ usa o ano de conversão"
+    ],
+    {
+     "codigo": "carteira.tesouro_prazo_cobertura"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Parte do valor está em títulos sem ano identificável no código e ficou fora do prazo médio."
+    ],
+    {
+     "codigo": "tela.carteira.tesouro_titulo_sem_ano"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Valor de mercado: 2 títulos pela curva oficial do Tesouro (PU de recompra da data-base mais recente); 1 título pela última curva oficial, desatualizada (fora da janela de cotação do dia); 2 títulos pelo saldo da foto da corretora/B3, cujo PU pode ser de dias antes da data do relatório."
+    ],
+    {
+     "codigo": "carteira.tesouro_valor_de_mercado"
+    }
+   ]
+  ],
+  "retorno": {
+   "cobertura_prazo": 0.9375,
+   "custo": 4400.0,
+   "marcacao": {
+    "curva": 2,
+    "curva_antiga": 1,
+    "foto": 2
+   },
+   "por_indexador": {
+    "Educa+": 0.10416666666666667,
+    "IPCA+": 0.22916666666666666,
+    "Outro": 0.0625,
+    "Prefixado": 0.1875,
+    "Selic": 0.4166666666666667
+   },
+   "prazo_medio_anos": 2.577777777777778,
+   "resultado": 400.0,
+   "retorno_pct": 9.090909090909083,
+   "titulos": 5,
+   "valor_mercado": 4800.0,
+   "valor_sem_ano": 300.0
+  },
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias do Tesouro Direto na carteira"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Título público não tem lucro nem patrimônio, logo não tem P/L, P/VP nem DY comparável — inventar um múltiplo aqui seria pior que declarar a ausência. O que se agrega é prazo, retorno e indexador."
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Títulos distintos</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">5</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">posições agregadas por código</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Prazo médio</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">2.6 anos</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">ponderado pelo valor</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Retorno mercado/custo</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-primary);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">+9.09%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">acumulado desde o aporte, não taxa ao ano</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Maior indexador</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-info);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">42%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">Selic</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Composição por indexador: Selic 41.7% · IPCA+ 22.9% · Prefixado 18.8% · Educa+ 10.4% · Outro 6.2%"
+    ],
+    {}
+   ]
+  ]
+ },
+ "medias_vazio": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Prazo médio: cobertura 0% do valor"
+    ],
+    {
+     "codigo": "carteira.tesouro_prazo_cobertura"
+    }
+   ]
+  ],
+  "retorno": {
+   "cobertura_prazo": 0.0,
+   "custo": 0.0,
+   "marcacao": {
+    "curva": 0,
+    "curva_antiga": 0,
+    "foto": 0
+   },
+   "por_indexador": {},
+   "prazo_medio_anos": null,
+   "resultado": 0.0,
+   "retorno_pct": null,
+   "titulos": 0,
+   "valor_mercado": 0.0,
+   "valor_sem_ano": 0.0
+  },
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias do Tesouro Direto na carteira"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Título público não tem lucro nem patrimônio, logo não tem P/L, P/VP nem DY comparável — inventar um múltiplo aqui seria pior que declarar a ausência. O que se agrega é prazo, retorno e indexador."
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Títulos distintos</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">0</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">posições agregadas por código</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Prazo médio</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">ponderado pelo valor</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Retorno mercado/custo</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-primary);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">acumulado desde o aporte, não taxa ao ano</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Maior indexador</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-info);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">—</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ]
+  ]
+ },
+ "por_titulo_com_mtm": {
+  "lacunas": [],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">📊</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Análise por Título</span></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-info);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro Educa+ 2035    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TEDUCA2035 · Conversão 2035 (9 anos a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      +25.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(5,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 400,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 500,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">5.00%</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MARCAÇÃO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">—</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-info);\">🔵 REVISÃO DO OBJETIVO:</strong> O Educa+ possui data de conversão e fluxo mensal próprio. Qualquer venda antecipada exige revisar objetivo, carência, taxas e imposto por lote.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-warning);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro IPCA+ 2029    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TIPCA2029 · Vencimento 2029 (3 anos a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      +10.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(5,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 1.000,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 1.100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">11.00%</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MARCAÇÃO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+5.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-warning);\">🟡 MTM APURADO:</strong> Marcação de +5.00% contra a taxa contratada em cada lote — é efeito de taxa, já sem o carrego. O veredito de manter × trocar está na seção de Marcação a Mercado, acima, e exige uma alternativa nomeada: comparar o título com ele mesmo não mede nada.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro Selic 2027    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TSELIC2027 · Vencimento 2027 (1 ano a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      +0.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(5,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 2.000,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 2.000,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 0,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">20.00%</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MARCAÇÃO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">—</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ SEM SINAL DE TIMING:</strong> Tesouro Selic tem baixa sensibilidade de preço. O retorno acumulado não deve ser interpretado como ganho de MtM nem como sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro     </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TESOURO · Data de referência não identificada    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      —    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(5,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 0,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 300,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 300,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">3.00%</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MARCAÇÃO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">—</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ MTM INDISPONÍVEL:</strong> A taxa contratada por lote não está disponível. Sem ela, não é possível isolar o efeito das taxas de mercado nem emitir sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-warning);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro Prefixado 2028    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TPRE2028 · Vencimento 2028 (2 anos a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      -10.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(5,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 1.000,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 900,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-danger);\">-R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">9.00%</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MARCAÇÃO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-danger);\">-2.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-warning);\">🟡 MTM APURADO:</strong> Marcação de -2.00% contra a taxa contratada em cada lote — é efeito de taxa, já sem o carrego. O veredito de manter × trocar está na seção de Marcação a Mercado, acima, e exige uma alternativa nomeada: comparar o título com ele mesmo não mede nada.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "💡 Retorno mercado/custo inclui carrego, juros e variação de preço — não é marcação a mercado."
+    ],
+    {}
+   ]
+  ]
+ },
+ "por_titulo_prazos": {
+  "lacunas": [],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">📊</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Análise por Título</span></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro IPCA+ 2026    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TIPCA2026 · Vencimento 2026 (este ano)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      +100.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 200,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">2.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ MTM INDISPONÍVEL:</strong> A taxa contratada por lote não está disponível. Sem ela, não é possível isolar o efeito das taxas de mercado nem emitir sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro IPCA+ 2024    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TIPCA2024 · Vencimento em 2024 já ocorreu    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      +0.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 0,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">1.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ MTM INDISPONÍVEL:</strong> A taxa contratada por lote não está disponível. Sem ela, não é possível isolar o efeito das taxas de mercado nem emitir sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro IPCA+ 2027    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TIPCA2027 · Vencimento 2027 (1 ano a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      -25.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 400,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 300,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-danger);\">-R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">3.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ MTM INDISPONÍVEL:</strong> A taxa contratada por lote não está disponível. Sem ela, não é possível isolar o efeito das taxas de mercado nem emitir sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "💡 Retorno mercado/custo inclui carrego, juros e variação de preço — não é marcação a mercado."
+    ],
+    {}
+   ]
+  ]
+ },
+ "por_titulo_sem_mtm": {
+  "lacunas": [],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">📊</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Análise por Título</span></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-info);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro Educa+ 2035    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TEDUCA2035 · Conversão 2035 (9 anos a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      +25.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 400,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 500,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">5.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-info);\">🔵 REVISÃO DO OBJETIVO:</strong> O Educa+ possui data de conversão e fluxo mensal próprio. Qualquer venda antecipada exige revisar objetivo, carência, taxas e imposto por lote.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro IPCA+ 2029    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TIPCA2029 · Vencimento 2029 (3 anos a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      +10.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 1.000,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 1.100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">11.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ MTM INDISPONÍVEL:</strong> A taxa contratada por lote não está disponível. Sem ela, não é possível isolar o efeito das taxas de mercado nem emitir sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro Selic 2027    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TSELIC2027 · Vencimento 2027 (1 ano a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      +0.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 2.000,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 2.000,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 0,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">20.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ SEM SINAL DE TIMING:</strong> Tesouro Selic tem baixa sensibilidade de preço. O retorno acumulado não deve ser interpretado como ganho de MtM nem como sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro     </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TESOURO · Data de referência não identificada    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      —    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 0,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 300,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-primary);\">+R$ 300,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">3.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ MTM INDISPONÍVEL:</strong> A taxa contratada por lote não está disponível. Sem ela, não é possível isolar o efeito das taxas de mercado nem emitir sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:4px solid var(--app-muted);border-radius:10px;padding:16px 18px;margin-bottom:12px;\"><div style=\"display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;\">  <div>    <div style=\"font-size:1.05rem;font-weight:800;color:var(--app-text);\">      Tesouro Prefixado 2028    </div>    <div style=\"font-size:0.72rem;color:var(--app-muted);margin-top:2px;\">      TPRE2028 · Vencimento 2028 (2 anos a frente)    </div>  </div>  <div style=\"text-align:right;\">    <div style=\"font-size:0.65rem;font-weight:800;color:var(--app-info);      text-transform:uppercase;letter-spacing:0.06em;\">      RETORNO MERCADO/CUSTO    </div>    <div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);margin-top:4px;\">      -10.00%    </div>  </div></div><div style=\"display:grid;grid-template-columns:repeat(4,1fr);gap:10px;  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;\">  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">CUSTO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 1.000,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">MERCADO</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">R$ 900,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">RESULTADO R$</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-danger);\">-R$ 100,00</div></div>  <div><div style=\"font-size:0.65rem;color:var(--app-subtle);\">% NA CARTEIRA</div>    <div style=\"font-size:0.85rem;font-weight:700;color:var(--app-muted);\">9.00%</div></div></div><div style=\"font-size:0.80rem;color:var(--app-muted);line-height:1.5;\">  <strong style=\"color:var(--app-muted);\">⚪ MTM INDISPONÍVEL:</strong> A taxa contratada por lote não está disponível. Sem ela, não é possível isolar o efeito das taxas de mercado nem emitir sinal de venda.</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "💡 Retorno mercado/custo inclui carrego, juros e variação de preço — não é marcação a mercado."
+    ],
+    {}
+   ]
+  ]
+ }
+}

@@ -39,14 +39,14 @@
 
 O gravador copia o de `tests/test_investimentos_classe_tela.py` (classe `_St` com `markdown`, `info`, `warning`, `caption`, `columns`, mais `expander` devolvendo `nullcontext()` e `dataframe`), trocando `st`, `aviso_lacuna` e `detalhe_tecnico` em `views.investimentos`, `design.portfolio_valuations` e `design.portfolio_db_analysis`. O golden de módulo troca `design.lacunas.registrar_lacuna` e grava `[fonte, codigo, mensagem, entidade, modulo]`.
 
-Posições sintéticas (`_pos(ticker, mercado, custo, pct, fonte_preco=None)` → dict com `ticker`, `classe="Tesouro Direto"`, `valor_mercado`, `total_investido`, `pct_carteira`, e `fonte_preco` quando dado):
+Posições sintéticas (`_pos(ticker, mercado, custo, pct, cotacao_fonte=None)` → dict com `ticker`, `classe="Tesouro Direto"`, `valor_mercado`, `total_investido`, `pct_carteira`, e `cotacao_fonte` quando dado):
 - TIPCA2029 1100/1000 pct 11.0 fonte `curva_tesouro`
 - TSELIC2027 2000/2000 pct 20.0 fonte `curva_tesouro`
 - TPRE2028 900/1000 pct 9.0 fonte `curva_tesouro_antiga`
 - TEDUCA2035 500/400 pct 5.0 (sem fonte → foto)
 - TESOURO 300/0 pct 3.0 (sem ano, custo zero)
 
-Antes, leia `core/portfolio_valuations.py::aggregate_tesouro` para confirmar o nome do campo de fonte de preço que ele lê, e use esse nome.
+O campo de fonte de preço que `aggregate_tesouro` lê é `cotacao_fonte`.
 
 Casos (dict `_CASOS`, nome → função sem argumento), todos com `ano_atual=2026`:
 - `kpis_misto`: `views._tesouro_kpis_carteira(TODOS)`

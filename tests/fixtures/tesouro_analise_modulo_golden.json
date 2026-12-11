@@ -1,0 +1,84 @@
+{
+ "kpis_custo_zero": [],
+ "kpis_misto": [],
+ "kpis_negativo": [],
+ "macro_erro": [
+  [
+   "tela",
+   "tela.carteira.db_macro_indisponivel",
+   "Falha X.",
+   null,
+   "design/portfolio_db_analysis.py:render_db_macro"
+  ]
+ ],
+ "macro_um_ano": [
+  [
+   "tela",
+   "detalhe.carteira.db_macro_fonte",
+   "Fonte: public.macro (Supabase). As unidades são as gravadas na tabela — confira a escala antes de comparar com a taxa contratada no seu extrato.",
+   null,
+   "design/portfolio_db_analysis.py:render_db_macro"
+  ]
+ ],
+ "macro_varios": [
+  [
+   "tela",
+   "detalhe.carteira.db_macro_fonte",
+   "Fonte: public.macro. As unidades são as gravadas na tabela — confira a escala antes de comparar com a taxa contratada no seu extrato.",
+   null,
+   "design/portfolio_db_analysis.py:render_db_macro"
+  ]
+ ],
+ "macro_vazio": [],
+ "medias_so_curva": [
+  [
+   "tela",
+   "detalhe.carteira.tesouro_prazo_cobertura",
+   "Prazo médio: cobertura 100% do valor",
+   null,
+   "design/portfolio_valuations.py:render_valuations_tesouro"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.tesouro_valor_de_mercado",
+   "O valor de mercado de todos os 2 títulos vem da curva oficial do Tesouro (PU de recompra da data-base mais recente), título a título.",
+   null,
+   "design/portfolio_valuations.py:render_valuations_tesouro"
+  ]
+ ],
+ "medias_todos": [
+  [
+   "tela",
+   "detalhe.carteira.tesouro_prazo_cobertura",
+   "Prazo médio: cobertura 94% do valor · Educa+ usa o ano de conversão",
+   null,
+   "design/portfolio_valuations.py:render_valuations_tesouro"
+  ],
+  [
+   "tela",
+   "tela.carteira.tesouro_titulo_sem_ano",
+   "Parte do valor está em títulos sem ano identificável no código e ficou fora do prazo médio.",
+   null,
+   "design/portfolio_valuations.py:render_valuations_tesouro"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.tesouro_valor_de_mercado",
+   "Valor de mercado: 2 títulos pela curva oficial do Tesouro (PU de recompra da data-base mais recente); 1 título pela última curva oficial, desatualizada (fora da janela de cotação do dia); 2 títulos pelo saldo da foto da corretora/B3, cujo PU pode ser de dias antes da data do relatório.",
+   null,
+   "design/portfolio_valuations.py:render_valuations_tesouro"
+  ]
+ ],
+ "medias_vazio": [
+  [
+   "tela",
+   "detalhe.carteira.tesouro_prazo_cobertura",
+   "Prazo médio: cobertura 0% do valor",
+   null,
+   "design/portfolio_valuations.py:render_valuations_tesouro"
+  ]
+ ],
+ "por_titulo_com_mtm": [],
+ "por_titulo_prazos": [],
+ "por_titulo_sem_mtm": []
+}
