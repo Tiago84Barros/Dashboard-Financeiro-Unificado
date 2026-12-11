@@ -1,6 +1,6 @@
 import { vi } from "vitest"
 import type { Tom } from "@/types"
-import type { AnaliseExteriorPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
+import type { AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -18,7 +18,7 @@ export const baseInvFixture: BaseInvest = {
         { id: "visao_geral", rotulo: "📋 Visão Geral", disponivel: true },
         { id: "acoes", rotulo: "📈 Ações", disponivel: false },
         { id: "fiis", rotulo: "🏢 FIIs", disponivel: false },
-        { id: "tesouro", rotulo: "🏦 Tesouro", disponivel: false },
+        { id: "tesouro", rotulo: "🏦 Tesouro", disponivel: true },
         { id: "exterior", rotulo: "🌎 Exterior", disponivel: true },
         { id: "alertas", rotulo: "🔔 Alertas", disponivel: false },
         { id: "stress", rotulo: "🌪️ Stress", disponivel: true },
@@ -613,4 +613,46 @@ export const exteriorFixture: AnaliseExteriorPayload = {
 }
 export const exteriorSemPosicoesFixture: AnaliseExteriorPayload = {
   tem_posicoes: false, mensagem: "Nenhuma posição no exterior.", avisos: [], detalhes: ["Sem posições."],
+}
+
+const celulaT = (rotulo: string, valor: string, tom: Tom | null = null) => ({ rotulo, valor, tom })
+const cardT = (ticker: string, titulo: string, retorno: string, tom: Tom) => ({
+  ticker, titulo, sub: `${ticker} · vence em 3 anos`, retorno, tom,
+  celulas: [celulaT("CUSTO", "R$ 1.000,00"), celulaT("MERCADO", "R$ 1.100,00"), celulaT("RESULTADO", "+R$ 100,00", "positivo"),
+            celulaT("% NA CARTEIRA", "11.00%")],
+  suficiencia: { icone: "ℹ️", label: "Dado insuficiente", msg: "Falta a taxa contratada <b>do lote</b>." },
+})
+export const tesouroFixture: AnaliseTesouroPayload = {
+  tem_titulos: true, painel_venda: false, nota_painel: null,
+  pobre: {
+    titulo: "Tesouro Direto — Retorno e Marcação a Mercado", subtitulo: "2 títulos",
+    kpis: [kpiExt("valor_mercado", "Valor de Mercado", "R$ 2.000,00", "2 títulos"), kpiExt("custo", "Custo Investido", "R$ 2.000,00", "aportes", "info"),
+           kpiExt("resultado", "Resultado de Mercado", "+R$ 0,00", "mercado − custo", "positivo"), kpiExt("retorno", "Retorno Mercado/Custo", "+0.00%", "acumulado", "positivo")],
+    alerta: "Sem o Extrato Analítico não há marcação.", titulo_cards: "Análise por Título",
+    cards: [cardT("TIPCA2029", "Tesouro IPCA+ 2029", "+10.00%", "info"), cardT("TPRE2028", "Tesouro Prefixado 2028", "-10.00%", "alerta")],
+    nota_cards: "💡 Retorno acumulado, não taxa ao ano.",
+  },
+  medias: {
+    titulo: "📐 Médias do Tesouro Direto na carteira", nota: "Renda fixa não tem P/L.",
+    cards: [{ titulo: "Títulos distintos", valor: "2", detalhe: "posições agregadas por código", tom: "texto" },
+            { titulo: "Prazo médio", valor: "2.5 anos", detalhe: "ponderado pelo valor", tom: "texto" },
+            { titulo: "Retorno mercado/custo", valor: "+0.00%", detalhe: "acumulado", tom: "positivo" },
+            { titulo: "Maior indexador", valor: "55%", detalhe: "IPCA", tom: "info" }],
+    composicao: "Composição por indexador: IPCA 55% · Prefixado 45%",
+  },
+  conjuntura: {
+    titulo: "🏦 Conjuntura no banco", erro: null,
+    cards: [{ rotulo: "Selic", valor: "10.50", ano: "2025" }, { rotulo: "IPCA", valor: "4.00", ano: "2025" },
+            { rotulo: "Juro real ex post", valor: "6.25", ano: "2025" }, { rotulo: "Câmbio", valor: "5.50", ano: "2025" }],
+    anos: [{ ano: 2024, selic: 10, ipca: 4.5, juros_real_ex_ante: 5.5, cambio: null }, { ano: 2025, selic: 10.5, ipca: 4, juros_real_ex_ante: 6.25, cambio: 5.5 }],
+    nota: "Conjuntura lida do banco.",
+  },
+  nota_chat: "O chat da classe ainda está no Streamlit.", avisos: ["Sem marcação a mercado."], detalhes: ["Fonte: public.macro."],
+}
+export const tesouroPainelFixture: AnaliseTesouroPayload = {
+  ...tesouroFixture, painel_venda: true, pobre: null,
+  nota_painel: "O painel levar até o vencimento × vender antes ainda está no Streamlit.",
+}
+export const tesouroSemTitulosFixture: AnaliseTesouroPayload = {
+  tem_titulos: false, mensagem: "Sem títulos do Tesouro Direto na carteira.", avisos: [], detalhes: [],
 }

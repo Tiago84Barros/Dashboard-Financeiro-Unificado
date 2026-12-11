@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  baseInvFixture, exteriorFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
+  baseInvFixture, exteriorFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
 } from "@/test/investimentos"
 import { moeda } from "@/lib/format"
 import { Analise } from "./Analise"
@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 const abaAnalise = baseInvFixture.abas.find((a) => a.id === "analise")!
 
 const montar = (corpos: Record<string, unknown> = {}) => {
-  mockarApi({ "visao-geral": visaoGeralFixture, desempenho: desempenhoFixture, posicoes: posicoesFixture, exterior: exteriorFixture, stress: stressFixture, ...corpos })
+  mockarApi({ "visao-geral": visaoGeralFixture, desempenho: desempenhoFixture, posicoes: posicoesFixture, exterior: exteriorFixture, tesouro: tesouroFixture, stress: stressFixture, ...corpos })
   return render(<Analise aba={abaAnalise} />)
 }
 

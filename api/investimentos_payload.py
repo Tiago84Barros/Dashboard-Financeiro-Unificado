@@ -17,6 +17,7 @@ import core.investimentos_desempenho_tela as dt
 import core.investimentos_exterior_tela as ie
 import core.investimentos_posicoes_tela as pt
 import core.investimentos_stress_tela as st_
+import core.investimentos_tesouro_tela as it
 import core.investimentos_visao_geral_tela as vg
 import core.portfolio_db_analysis as pdba
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
@@ -57,7 +58,7 @@ SUBABAS_ANALISE = [
     {"id": "visao_geral", "rotulo": "📋 Visão Geral", "disponivel": True},
     {"id": "acoes", "rotulo": "📈 Ações", "disponivel": False},
     {"id": "fiis", "rotulo": "🏢 FIIs", "disponivel": False},
-    {"id": "tesouro", "rotulo": "🏦 Tesouro", "disponivel": False},
+    {"id": "tesouro", "rotulo": "🏦 Tesouro", "disponivel": True},
     {"id": "exterior", "rotulo": "🌎 Exterior", "disponivel": True},
     {"id": "alertas", "rotulo": "🔔 Alertas", "disponivel": False},
     {"id": "stress", "rotulo": "🌪️ Stress", "disponivel": True},
@@ -811,4 +812,57 @@ def montar_analise_exterior() -> dict[str, Any]:
                   for p in ext],
         "valuations": valuations, "confronto": confronto,
         "nota_chat": ie.NOTA_CHAT, "avisos": avisos, "detalhes": detalhes,
+    })
+
+
+def _painel_tesouro_aplica() -> bool:
+    return it.painel_venda_aplica(get_engine(), getattr(settings, "OWNER_USER_ID", None))
+
+
+def montar_analise_tesouro() -> dict[str, Any]:
+    """Sub-aba Tesouro da Análise: caminho sem marcação, médias e conjuntura.
+
+    O painel levar × vender é a 4e3b-2: quando ele se aplica, a web só diz
+    que ele ainda está no Streamlit. Se a decisão falhar, cai no caminho sem
+    marcação, como o Streamlit quando o painel não consegue abrir.
+    """
+    carteira = _carteira()
+    tesouros = it.posicoes_tesouro(carteira.get("posicoes") or [])
+    if not tesouros:
+        return {"tem_titulos": False, "mensagem": it.TEXTO_SEM_TITULOS,
+                "avisos": [], "detalhes": []}
+    avisos: list[str] = []
+    detalhes: list[str] = []
+    ano_atual = date.today().year
+    painel_venda = bool(ler_fonte("lotes do Tesouro", _painel_tesouro_aplica, False, avisos))
+    lacunas: list[dict] = []
+    pobre = None
+    if not painel_venda:
+        aviso_sem_mtm, detalhe_mtm = it.lacunas_sem_mtm()
+        k = it.montar_kpis_tesouro(tesouros)
+        pobre = {
+            "titulo": k["titulo"], "subtitulo": k["subtitulo"], "kpis": k["kpis"],
+            "alerta": it.ALERTA_SEM_MTM, "titulo_cards": it.TITULO_CARDS,
+            "cards": it.montar_cards_titulos(tesouros, {}, tem_mtm=False, ano_atual=ano_atual),
+            "nota_cards": it.NOTA_CARDS,
+        }
+        lacunas += [aviso_sem_mtm, detalhe_mtm]
+    medias = it.montar_medias_tesouro(tesouros, ano_atual)
+    lacunas += medias["lacunas"]
+    dados_macro = ler_fonte("conjuntura", pdba.analise_tesouro_db, {}, avisos)
+    conjuntura = it.montar_conjuntura(dados_macro or {})
+    if conjuntura is not None:
+        lacunas += conjuntura["lacunas"]
+        conjuntura = {c: v for c, v in conjuntura.items() if c != "lacunas"}
+    _unico(avisos, (lac["texto"] for lac in lacunas if lac["tipo"] == "aviso"))
+    _unico(detalhes, (lac["texto"] for lac in lacunas if lac["tipo"] == "detalhe"))
+    return _json_seguro({
+        "tem_titulos": True,
+        "painel_venda": painel_venda,
+        "nota_painel": it.NOTA_PAINEL if painel_venda else None,
+        "pobre": pobre,
+        "medias": {c: medias[c] for c in ("titulo", "nota", "cards", "composicao")},
+        "conjuntura": conjuntura,
+        "nota_chat": it.NOTA_CHAT,
+        "avisos": avisos, "detalhes": detalhes,
     })

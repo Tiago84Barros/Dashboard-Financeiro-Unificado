@@ -274,3 +274,23 @@ export type AnaliseExteriorPayload =
   | { tem_posicoes: false; mensagem: string; avisos: string[]; detalhes: string[] }
   | { tem_posicoes: true; titulo: string; subtitulo: string; kpis: KpiTexto[]; titulo_posicoes: string; cards: CardAtivo[];
       valuations: ValuationsClasse | null; confronto: ConfrontoUniverso | null; nota_chat: string; avisos: string[]; detalhes: string[] }
+
+/** Análise › Tesouro (4e3b-1): textos e números já formatados no Python. */
+export interface CelulaTitulo { rotulo: string; valor: string; tom: Tom | null }
+export interface CardTitulo {
+  ticker: string; titulo: string; sub: string; retorno: string; tom: Tom
+  celulas: CelulaTitulo[]; suficiencia: { icone: string; label: string; msg: string }
+}
+export interface CardMediaTesouro { titulo: string; valor: string; detalhe: string; tom: Tom }
+export interface CardConjuntura { rotulo: string; valor: string; ano: string }
+export interface AnoConjuntura { ano: number | string; selic: number | null; ipca: number | null; juros_real_ex_ante: number | null; cambio: number | null }
+export interface TesouroSemMarcacao {
+  titulo: string; subtitulo: string; kpis: KpiTexto[]; alerta: string
+  titulo_cards: string; cards: CardTitulo[]; nota_cards: string
+}
+export interface ConjunturaTesouro { titulo: string; erro: string | null; cards: CardConjuntura[]; anos: AnoConjuntura[]; nota: string | null }
+export type AnaliseTesouroPayload =
+  | { tem_titulos: false; mensagem: string; avisos: string[]; detalhes: string[] }
+  | { tem_titulos: true; painel_venda: boolean; nota_painel: string | null; pobre: TesouroSemMarcacao | null
+      medias: { titulo: string; nota: string; cards: CardMediaTesouro[]; composicao: string | null }
+      conjuntura: ConjunturaTesouro | null; nota_chat: string; avisos: string[]; detalhes: string[] }

@@ -8,13 +8,12 @@ from core.investimentos_classe_tela import (
     montar_valuations_classe,
     nota_vacancia,
 )
+from core.investimentos_tesouro_tela import montar_medias_tesouro
 from core.portfolio_valuations import (
     METRICS,
     METRICS_BY_CLASS,
-    aggregate_tesouro,
     aggregate_valuations,
     load_valuation_fundamentals,
-    texto_marcacao_tesouro,
 )
 from design.lacunas import aviso_lacuna, detalhe_tecnico
 
@@ -209,49 +208,22 @@ def _nota_vacancia_financeira(positions, fundamentals, resultado) -> None:
         detalhe_tecnico(nota["texto"], codigo=nota["codigo"], **_entidade(nota))
 
 
+_COR_MEDIA_TESOURO = {"texto": "var(--app-text)", "positivo": "var(--app-primary)",
+                      "negativo": "var(--app-danger)", "info": "var(--app-info)"}
+
+
 def render_valuations_tesouro(positions, ano_atual: int):
     """Prazo, retorno e composição por indexador — o que é agregável em renda fixa."""
-    resumo = aggregate_tesouro(positions, ano_atual)
-    st.markdown('##### 📐 Médias do Tesouro Direto na carteira')
-    st.caption(
-        'Título público não tem lucro nem patrimônio, logo não tem P/L, P/VP '
-        'nem DY comparável — inventar um múltiplo aqui seria pior que declarar '
-        'a ausência. O que se agrega é prazo, retorno e indexador.'
-    )
-    prazo = resumo['prazo_medio_anos']
-    retorno = resumo['retorno_pct']
-    composicao = resumo['por_indexador']
-    principal = next(iter(composicao.items()), None)
-    cartoes = [
-        ('Títulos distintos', str(resumo['titulos']), 'posições agregadas por código', 'var(--app-text)'),
-        ('Prazo médio',
-         '—' if prazo is None else f'{prazo:.1f} anos',
-         'ponderado pelo valor',
-         'var(--app-text)'),
-        ('Retorno mercado/custo',
-         '—' if retorno is None else f'{retorno:+.2f}%',
-         'acumulado desde o aporte, não taxa ao ano',
-         'var(--app-primary)' if (retorno or 0) >= 0 else 'var(--app-danger)'),
-        ('Maior indexador',
-         '—' if principal is None else f'{principal[1]:.0%}',
-         '—' if principal is None else principal[0],
-         'var(--app-info)'),
-    ]
-    detalhe_tecnico(
-        f"Prazo médio: cobertura {resumo['cobertura_prazo']:.0%} do valor"
-        + (' · Educa+ usa o ano de conversão' if 'Educa+' in composicao else ''),
-        codigo='carteira.tesouro_prazo_cobertura')
-    for col, (titulo, valor, sub, cor) in zip(st.columns(len(cartoes)), cartoes):
+    medias = montar_medias_tesouro(positions, ano_atual)
+    st.markdown(f'##### {medias["titulo"]}')
+    st.caption(medias["nota"])
+    for col, card in zip(st.columns(len(medias["cards"])), medias["cards"]):
         with col:
-            st.markdown(_card(titulo, valor, sub, cor), unsafe_allow_html=True)
-    if composicao:
-        st.caption('Composição por indexador: ' + ' · '.join(
-            f'{nome} {peso:.1%}' for nome, peso in composicao.items()))
-    if resumo['valor_sem_ano'] > 0:
-        aviso_lacuna('Parte do valor está em títulos sem ano identificável no código '
-                     'e ficou fora do prazo médio.',
-                     codigo='tela.carteira.tesouro_titulo_sem_ano')
-    marcacao = texto_marcacao_tesouro(resumo['marcacao'])
-    if marcacao:
-        detalhe_tecnico(marcacao, codigo='carteira.tesouro_valor_de_mercado')
-    return resumo
+            st.markdown(_card(card["titulo"], card["valor"], card["detalhe"],
+                              _COR_MEDIA_TESOURO[card["tom"]]), unsafe_allow_html=True)
+    if medias["composicao"]:
+        st.caption(medias["composicao"])
+    for item in medias["lacunas"]:
+        (aviso_lacuna if item["tipo"] == "aviso" else detalhe_tecnico)(
+            item["texto"], codigo=item["codigo"])
+    return medias["resumo"]

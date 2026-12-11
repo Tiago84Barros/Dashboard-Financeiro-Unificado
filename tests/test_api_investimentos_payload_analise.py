@@ -293,7 +293,7 @@ def test_montar_base_abre_analise_com_sete_subabas(monkeypatch):
     assert [s["id"] for s in analise["subabas"]] == [
         "visao_geral", "acoes", "fiis", "tesouro", "exterior", "alertas", "stress"]
     assert [s["disponivel"] for s in analise["subabas"]] == [
-        True, False, False, False, True, False, True]
+        True, False, False, True, True, False, True]
     for outra in ("dashboard", "historico", "inteligencia", "imposto_renda"):
         assert "subabas" not in abas[outra] and "nota_subaba" not in abas[outra]
 

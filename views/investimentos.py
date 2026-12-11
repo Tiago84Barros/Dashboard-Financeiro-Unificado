@@ -31,6 +31,7 @@ from core import investimentos_historico as _hist
 from core import investimentos_macro as _macro
 from core import investimentos_painel as _painel
 from core import investimentos_stress_tela as _stress
+from core import investimentos_tesouro_tela as _it
 from core import investimentos_visao_geral_tela as _vg
 from core.carteira_tabela import get_extras_tabela, montar_tabela
 from core.correlation_analysis import DEFAULT_CORR_PERIOD
@@ -44,11 +45,6 @@ from core.investimentos import (
     get_resultado_realizado,
 )
 from core.proventos import get_proventos
-from core.tesouro_analysis import (
-    analise_suficiencia_tesouro,
-    retorno_mercado_sobre_custo,
-    tesouro_meta,
-)
 from core.user_context import user_cache_data
 from core.utils import fmt_moeda, fmt_percentual
 from design.componentes import badge_status, container_pagina
@@ -3004,10 +3000,10 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
     with tt:
         st.markdown("<br>", unsafe_allow_html=True)
 
-        tesouros = [p for p in posicoes if "tesouro" in p["classe"].lower()]
+        tesouros = _it.posicoes_tesouro(posicoes)
 
         if not tesouros:
-            st.info("Sem títulos do Tesouro Direto na carteira.", icon="🏦")
+            st.info(_it.TEXTO_SEM_TITULOS, icon="🏦")
         else:
             from datetime import date as _date_today
             ano_atual = _date_today.today().year
@@ -3018,26 +3014,14 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
             # só mercado × custo, que mistura carrego com preço. É nesse caminho
             # mais pobre que a tela cai quando o extrato não foi importado.
             if not _painel_tesouro_venda(tesouros, ano_atual=ano_atual):
+                aviso_sem_mtm, detalhe_mtm = _it.lacunas_sem_mtm()
                 _tesouro_kpis_carteira(tesouros)
-                aviso_lacuna(
-                    "MtM real indisponível: o banco não tem a taxa contratada nem a data de "
-                    "liquidação de cada lote, e sem elas a diferença entre mercado e custo mistura "
-                    "carrego com marcação. Importar o Extrato Analítico em Configurações → "
-                    "Importar dados de investimentos libera a marcação a mercado e o "
-                    "veredito de manter × trocar.",
-                    codigo="tela.investimentos.tesouro_sem_mtm",
-                )
-                st.warning("Marcação a mercado não disponível para estes títulos.",
-                           icon="⚠️")
+                aviso_lacuna(aviso_sem_mtm["texto"], codigo=aviso_sem_mtm["codigo"])
+                st.warning(_it.ALERTA_SEM_MTM, icon="⚠️")
                 st.markdown("<br>", unsafe_allow_html=True)
                 _tesouro_analise_por_titulo(tesouros, {}, tem_mtm=False,
                                             ano_atual=ano_atual)
-                detalhe_tecnico(
-                    "MtM real exige comparar o preço de mercado de hoje com o preço teórico "
-                    "de hoje pela taxa contratada em cada lote, que é o que o Extrato "
-                    "Analítico traz.",
-                    codigo="investimentos.tesouro.mtm_exige_extrato_analitico",
-                )
+                detalhe_tecnico(detalhe_mtm["texto"], codigo=detalhe_mtm["codigo"])
 
             _bloco_analise_classe("tesouro", tesouros, {}, ano_atual=ano_atual)
 
@@ -3606,122 +3590,41 @@ def _serie_marcacao(security_key: str, data_curva) -> list:
 
 def _tesouro_kpis_carteira(tesouros) -> None:
     """Mercado × custo da classe — o que o banco permite dizer sem o extrato."""
-    total_mv_ts = sum(p["valor_mercado"] for p in tesouros)
-    total_vi_ts = sum(p["total_investido"] for p in tesouros)
-    resultado_mercado = total_mv_ts - total_vi_ts
-    retorno_total = retorno_mercado_sobre_custo(total_mv_ts, total_vi_ts)
-    retorno_total_pct = retorno_total * 100 if retorno_total is not None else None
-    cor_resultado = _COR_POSITIVO if resultado_mercado >= 0 else _COR_NEGATIVO
-
-    _secao_titulo_orig(
-        "🏦", "Tesouro Direto — Retorno e Marcação a Mercado",
-        f"{len(tesouros)} títulos · resultado de mercado sobre custo "
-        f"{fmt_moeda(resultado_mercado)}"
-    )
-
-    c1, c2, c3, c4 = st.columns(4, gap="small")
-    with c1:
-        st.markdown(_kpi(
-            "Valor de Mercado", fmt_moeda(total_mv_ts),
-            f"{len(tesouros)} títulos em carteira",
-            "var(--app-text)",
-        ), unsafe_allow_html=True)
-    with c2:
-        st.markdown(_kpi(
-            "Custo Investido", fmt_moeda(total_vi_ts),
-            "Valor de compra acumulado",
-            _COR_INFO,
-        ), unsafe_allow_html=True)
-    with c3:
-        st.markdown(_kpi(
-            "Resultado de Mercado",
-            f"{'+' if resultado_mercado >= 0 else ''}{fmt_moeda(resultado_mercado)}",
-            "Mercado − custo; inclui carrego e não é MtM isolado",
-            cor_resultado,
-        ), unsafe_allow_html=True)
-    with c4:
-        st.markdown(_kpi(
-            "Retorno Mercado/Custo",
-            f"{retorno_total_pct:+.2f}%" if retorno_total_pct is not None else "Indisponível",
-            "Retorno de preço acumulado; não inclui imposto",
-            cor_resultado if retorno_total_pct is not None else _COR_NEUTRO,
-        ), unsafe_allow_html=True)
+    bloco = _it.montar_kpis_tesouro(tesouros)
+    _secao_titulo_orig("🏦", bloco["titulo"], bloco["subtitulo"])
+    for col, kpi in zip(st.columns(4, gap="small"), bloco["kpis"]):
+        with col:
+            st.markdown(_kpi(kpi["titulo"], kpi["valor"], kpi["detalhe"],
+                             _COR_TOM[kpi["tom"]]), unsafe_allow_html=True)
 
 
 def _tesouro_analise_por_titulo(tesouros, mtm_por_chave, *, tem_mtm, ano_atual) -> None:
     """Peso na carteira e suficiência de dado, título por título."""
-    _secao_titulo_orig("📊", "Análise por Título")
+    _secao_titulo_orig("📊", _it.TITULO_CARDS)
 
-    # Ordena apenas para leitura pelo retorno de mercado/custo, sem inferir oportunidade.
-    tesouros_ord = sorted(
-        tesouros,
-        key=lambda p: ((p["valor_mercado"] - p["total_investido"]) / p["total_investido"] * 100
-                       if p["total_investido"] > 0 else 0),
-        reverse=True,
-    )
-
-    for p in tesouros_ord:
-        meta = tesouro_meta(p["ticker"])
-        mv   = float(p["valor_mercado"])
-        vi   = float(p["total_investido"])
-        resultado_abs = mv - vi
-        retorno = retorno_mercado_sobre_custo(mv, vi)
-        retorno_pct = retorno * 100 if retorno is not None else None
-        anos_ref = (meta.ano_referencia - ano_atual) if meta.ano_referencia else None
-        mtm_titulo = mtm_por_chave.get(str(p["ticker"]).upper())
-        rec = analise_suficiencia_tesouro(meta.tipo, mtm_titulo)
-        rec_cor = {
-            "info": _COR_INFO,
-            "alerta": _COR_ALERTA,
-            "neutro": _COR_NEUTRO,
-        }.get(rec["nivel"], _COR_NEUTRO)
-        # A cor do resultado é a do próprio título: a da carteira, que este
-        # trecho usava antes por vir do escopo de fora, pintava de verde o
-        # prejuízo de um papel só porque a classe estava positiva.
-        cor_res_titulo = _COR_POSITIVO if resultado_abs >= 0 else _COR_NEGATIVO
-
-        # Data de conversão do Educa+ não é tratada como vencimento.
-        papel_data = "Conversão" if meta.papel_ano == "conversao" else "Vencimento"
-        if anos_ref is not None:
-            if anos_ref > 0:
-                prazo_str = f"{papel_data} {meta.ano_referencia} ({anos_ref} ano{'s' if anos_ref != 1 else ''} a frente)"
-            elif anos_ref == 0:
-                prazo_str = f"{papel_data} {meta.ano_referencia} (este ano)"
-            else:
-                prazo_str = f"{papel_data} em {meta.ano_referencia} já ocorreu"
-        else:
-            prazo_str = "Data de referência não identificada"
-
-        # A coluna de marcação só existe quando há marcação: uma célula
-        # com "—" em toda linha pareceria dado faltando, quando o que
-        # falta é o extrato.
-        if tem_mtm:
-            cor_mtm_col = (
-                _COR_NEUTRO if mtm_titulo is None
-                else (_COR_POSITIVO if mtm_titulo >= 0 else _COR_NEGATIVO)
-            )
-            celula_mtm = (
-                f'  <div><div style="font-size:0.65rem;color:var(--app-subtle);">MARCAÇÃO</div>'
-                f'    <div style="font-size:0.85rem;font-weight:700;color:{_cor_texto(cor_mtm_col)};">'
-                f'{"—" if mtm_titulo is None else f"{mtm_titulo * 100:+.2f}%"}</div></div>'
-            )
-        else:
-            celula_mtm = ""
-        colunas_grid = 5 if tem_mtm else 4
-
-        # Card individual
+    for card in _it.montar_cards_titulos(tesouros, mtm_por_chave, tem_mtm=tem_mtm,
+                                         ano_atual=ano_atual):
+        rec_cor = _cor_texto(_COR_TOM[card["tom"]])
+        celulas = "".join(
+            f'  <div><div style="font-size:0.65rem;color:var(--app-subtle);">{c["rotulo"]}</div>'
+            f'    <div style="font-size:0.85rem;font-weight:700;color:'
+            f'{"var(--app-muted)" if c["tom"] is None else _cor_texto(_COR_TOM[c["tom"]])};">'
+            f'{c["valor"]}</div></div>'
+            for c in card["celulas"]
+        )
+        suf = card["suficiencia"]
         st.markdown(
             f'<div style="background:var(--app-surface);border:1px solid var(--app-border);'
-            f'border-left:4px solid {_cor_texto(rec_cor)};border-radius:10px;'
+            f'border-left:4px solid {rec_cor};border-radius:10px;'
             f'padding:16px 18px;margin-bottom:12px;">'
             # Header
             f'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">'
             f'  <div>'
             f'    <div style="font-size:1.05rem;font-weight:800;color:var(--app-text);">'
-            f'      {meta.label} {meta.ano_referencia or ""}'
+            f'      {card["titulo"]}'
             f'    </div>'
             f'    <div style="font-size:0.72rem;color:var(--app-muted);margin-top:2px;">'
-            f'      {p["ticker"]} · {prazo_str}'
+            f'      {card["sub"]}'
             f'    </div>'
             f'  </div>'
             f'  <div style="text-align:right;">'
@@ -3730,35 +3633,23 @@ def _tesouro_analise_por_titulo(tesouros, mtm_por_chave, *, tem_mtm, ano_atual) 
             f'      RETORNO MERCADO/CUSTO'
             f'    </div>'
             f'    <div style="font-size:1.15rem;font-weight:800;color:{_cor_texto(_COR_INFO)};margin-top:4px;">'
-            f'      {f"{retorno_pct:+.2f}%" if retorno_pct is not None else "—"}'
+            f'      {card["retorno"]}'
             f'    </div>'
             f'  </div>'
             f'</div>'
-            # Grid 4 colunas
-            f'<div style="display:grid;grid-template-columns:repeat({colunas_grid},1fr);gap:10px;'
+            f'<div style="display:grid;grid-template-columns:repeat({len(card["celulas"])},1fr);gap:10px;'
             f'  padding:8px 0;border-top:1px solid var(--app-border);margin-bottom:8px;">'
-            f'  <div><div style="font-size:0.65rem;color:var(--app-subtle);">CUSTO</div>'
-            f'    <div style="font-size:0.85rem;font-weight:700;color:var(--app-muted);">{fmt_moeda(vi)}</div></div>'
-            f'  <div><div style="font-size:0.65rem;color:var(--app-subtle);">MERCADO</div>'
-            f'    <div style="font-size:0.85rem;font-weight:700;color:var(--app-muted);">{fmt_moeda(mv)}</div></div>'
-            f'  <div><div style="font-size:0.65rem;color:var(--app-subtle);">RESULTADO R$</div>'
-            f'    <div style="font-size:0.85rem;font-weight:700;color:{_cor_texto(cor_res_titulo)};">{"+" if resultado_abs >= 0 else ""}{fmt_moeda(resultado_abs)}</div></div>'
-            f'  <div><div style="font-size:0.65rem;color:var(--app-subtle);">% NA CARTEIRA</div>'
-            f'    <div style="font-size:0.85rem;font-weight:700;color:var(--app-muted);">{p["pct_carteira"]:.2f}%</div></div>'
-            f'{celula_mtm}'
+            f'{celulas}'
             f'</div>'
             # Análise de suficiência, sem recomendação automática.
             f'<div style="font-size:0.80rem;color:var(--app-muted);line-height:1.5;">'
-            f'  <strong style="color:{_cor_texto(rec_cor)};">{rec["icone"]} {rec["label"]}:</strong> {rec["msg"]}'
+            f'  <strong style="color:{rec_cor};">{suf["icone"]} {suf["label"]}:</strong> {suf["msg"]}'
             f'</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
 
-    st.caption(
-        "💡 Retorno mercado/custo inclui carrego, juros e variação de preço — não é "
-        "marcação a mercado."
-    )
+    st.caption(_it.NOTA_CARDS)
 
 
 def _painel_tesouro_venda(tesouros, *, ano_atual) -> bool:
@@ -3777,7 +3668,6 @@ def _painel_tesouro_venda(tesouros, *, ano_atual) -> bool:
         from core.tesouro_curva import curva_disponivel, titulos_ofertados
         from core.tesouro_historico import serie_mtm_posicao
         from core.tesouro_mtm import trajetoria_carrego
-        from core.tesouro_posicao import carregar_titulos
         from core.tesouro_venda import (
             frase_do_destaque,
             frase_do_veredito,
@@ -3792,11 +3682,9 @@ def _painel_tesouro_venda(tesouros, *, ano_atual) -> bool:
         return False
 
     engine = get_engine()
-    owner = getattr(settings, "OWNER_USER_ID", None)
-    if engine is None or not owner:
-        return False
     origem: dict = {}
-    titulos = carregar_titulos(engine, owner, diagnostico=origem)
+    titulos = _it.titulos_do_painel(engine, getattr(settings, "OWNER_USER_ID", None),
+                                    diagnostico=origem)
     if not titulos:
         return False
     da_movimentacao = origem.get("origem") == "movimentacao"
