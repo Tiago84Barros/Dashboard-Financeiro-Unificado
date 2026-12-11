@@ -11,6 +11,7 @@ import { buscarAnaliseVisaoGeral } from "./api"
 import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { AnalisePosicoes } from "./AnalisePosicoes"
 import { DetalhesTecnicos } from "./Risco"
+import { ValuationPortfolio } from "./ValuationPortfolio"
 import type { BarraClasse, ChaveDestaque, LinhaDestaque, VisaoGeralInvest } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -86,7 +87,7 @@ function Conteudo({ v }: { v: VisaoGeralInvest }) {
       </Secao>
       <p className="mt-3 text-xs" style={suave}>{v.nota_pendente}</p>
 
-      {v.tem_posicoes && <><AnaliseDesempenho /><AnalisePosicoes /></>}
+      {v.tem_posicoes && <><AnaliseDesempenho /><AnalisePosicoes /><ValuationPortfolio /></>}
 
       {v.info_sem_posicoes && <p className="mt-4 text-sm" style={{ color: "var(--cor-info)" }}>{v.info_sem_posicoes}</p>}
 
