@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
 
 const RAIZ = "/api/investimentos"
 
@@ -35,3 +35,6 @@ export function buscarProventosAtivo(f: FiltrosProventosAtivo) {
   if (f.ativos !== null) q.set("ativos", f.ativos.join(","))
   return buscarJson<ProventosAtivo>(`${RAIZ}/historico/proventos-ativo?${q.toString()}`)
 }
+
+/** Aba 🧠 Inteligência dos Ativos: só leitura (onboarding ou página resumida). */
+export const buscarInteligencia = () => buscarJson<InteligenciaPayload>(`${RAIZ}/inteligencia`)

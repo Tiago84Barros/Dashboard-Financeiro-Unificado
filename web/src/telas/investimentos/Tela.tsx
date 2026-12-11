@@ -8,6 +8,7 @@ import { buscarBase } from "./api"
 import { Dashboard } from "./Dashboard"
 import { Historico } from "./Historico"
 import { ImpostoRenda } from "./ImpostoRenda"
+import { Inteligencia } from "./Inteligencia"
 import type { AbaInvest, BaseInvest } from "./tipos"
 
 const AVISO_LEITURA = "Só leitura. Para importar, editar ou atualizar, use o Streamlit."
@@ -17,6 +18,7 @@ function conteudoAba(aba: AbaInvest) {
   if (aba.disponivel && aba.id === "historico") return <Historico />
   if (aba.disponivel && aba.id === "analise") return <Analise aba={aba} />
   if (aba.disponivel && aba.id === "imposto_renda") return <ImpostoRenda />
+  if (aba.disponivel && aba.id === "inteligencia") return <Inteligencia />
   return <p style={{ color: "var(--texto-suave)" }}>Esta aba ainda está no Streamlit.</p>
 }
 
