@@ -173,6 +173,34 @@ def sql_mcap_restrito() -> str:
     return base.replace(ancora, ancora + " AND p.symbol = ANY(:simbolos)")
 
 
+def refazer_mcap_restrito(conn, simbolos: list[str]) -> dict:
+    """Upsert do valor de mercado dos `simbolos` + saida do que a regra nao produz mais.
+
+    Espelha `derive_market_cap_history` (upsert, depois remocao das linhas derivadas
+    que ficaram para tras, com o mesmo piso de cardinalidade), mas so para a coorte e
+    na transacao de quem chama. `NOW()` e o inicio da transacao, igual ao
+    `ingested_at` que o upsert grava; linha derivada mais velha e fossil.
+    """
+    if not simbolos:
+        return {"upsert": 0, "antes": 0, "mantidas": 0, "fosseis_removidos": 0}
+    antes = int(conn.execute(text(
+        "SELECT COUNT(*) FROM market_us.market_cap_history "
+        "WHERE symbol = ANY(:s) AND source = :f"), {"s": simbolos, "f": FONTE_MCAP}).scalar() or 0)
+    mudou = conn.execute(text(sql_mcap_restrito()), {"simbolos": simbolos}).rowcount
+    mantidas = int(conn.execute(text(
+        "SELECT COUNT(*) FROM market_us.market_cap_history "
+        "WHERE symbol = ANY(:s) AND source = :f AND ingested_at >= NOW()"),
+        {"s": simbolos, "f": FONTE_MCAP}).scalar() or 0)
+    removidas = 0
+    if enrichment.pode_remover_fosseis(antes, mantidas):
+        removidas = int(conn.execute(text(
+            "DELETE FROM market_us.market_cap_history "
+            "WHERE symbol = ANY(:s) AND source = :f AND ingested_at < NOW()"),
+            {"s": simbolos, "f": FONTE_MCAP}).rowcount or 0)
+    return {"upsert": int(mudou or 0), "antes": antes, "mantidas": mantidas,
+            "fosseis_removidos": removidas}
+
+
 def planejar(conn, run_key: str) -> dict:
     abertas = [str(r[0]) for r in conn.execute(text(SQL_NAO_FINALIZADAS), {"run": run_key})]
     if abertas:
