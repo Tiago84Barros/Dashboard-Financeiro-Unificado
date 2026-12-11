@@ -19,6 +19,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+from core import portfolio_global_bl as tela_bl
 from core import portfolio_global_tela as tela
 from core import transaction_costs
 from core.aporte import com_convergencia, plano_de_aporte
@@ -77,6 +78,10 @@ from core.portfolio_global_analise import (
     tabela_de_pares_redundantes as _tabela_de_pares_redundantes,
 )
 from core.portfolio_global_analise import texto_de_limiares as _texto_de_limiares
+from core.portfolio_global_bl import (  # noqa: F401 - reexportados para os testes
+    alvo_do_motor_bl,
+    tabela_black_litterman,
+)
 from core.portfolio_global_tela import (  # noqa: F401 - reexportados para os testes e a tela
     _B3_LOGO_CDN,
     _MARCAS_TABELA_AUSENTE,
@@ -869,12 +874,8 @@ _CHAVE_ALVO_MOTOR = "portfolio_global_alvo_motor"
 _ALVO_TILT = "Tilt por sinais (padrão)"
 _ALVO_BL = "Black-Litterman"
 
-_AVISO_TEORICO_BL = (
-    "Teórico: μ é o retorno ESPERADO pelo modelo (prior de equilíbrio da sua "
-    "meta + views dos scores), não um retorno observado, e os pesos não são "
-    "ordem de compra. Quem decide o que executar é o motor de movimentação "
-    "abaixo, com custo e banda de rebalanceamento."
-)
+# Regra e textos em core/portfolio_global_bl.py (mesma conta da web).
+_AVISO_TEORICO_BL = tela_bl.AVISO_TEORICO_BL
 
 # Fundo transparente e o cromo escuro do resto do app; design/tema_canvas
 # recolore no tema claro.
@@ -885,64 +886,9 @@ _LAYOUT_PLOTLY = {
 }
 
 
-def alvo_do_motor_bl(df: pd.DataFrame, bl) -> dict[str, float]:
-    """Pesos BL na escala de `weight_global`, que é a do motor.
-
-    O BL normaliza a meta para somar 1; o motor compara contra `weight_global`
-    como vem do snapshot. Se a soma não for 1 (classe com alvo e sem posição),
-    sem reescalar o motor leria um "aumentar" em todo ativo só pela diferença
-    de escala.
-    """
-    soma = float(df.groupby("symbol")["weight_global"].sum().clip(lower=0.0).sum())
-    return {s: w * soma for s, w in bl.pesos_bl.items()}
-
-
 def _ler_restricoes_da_politica(renda_fixa: float | None):
-    """Tetos de `investment_policies` (a política vigente do dono), convertidos
-    para a parcela de risco. Sem política ou com falha na leitura, os padrões
-    de `alocacao_bl` -- e a fonte diz qual dos dois valeu."""
-    from core.global_portfolio import alocacao_bl
-
-    try:
-        from core.estrategia import politica as pol
-        from core.estrategia import repositorio as repo
-
-        registro = repo.politica_para_analise()
-        valores = pol.valores(registro.politica) if registro is not None else None
-    except Exception:  # noqa: BLE001 - política é insumo; sem ela, os padrões valem
-        logger.exception("Falha ao ler a política de investimento para o Black-Litterman")
-        valores = None
-    return alocacao_bl.restricoes_da_politica(valores, renda_fixa)
-
-
-def tabela_black_litterman(res, pesos_reais: dict[str, float]) -> pd.DataFrame:
-    """Meta × BL × carteira real por ativo, em % da parcela de risco.
-
-    Real = valor do ativo ÷ valor de toda a parcela de risco real (ativos fora
-    do modelo entram no denominador): é o peso que ele de fato tem. Ordenada
-    pela mudança que o BL propõe, a maior primeiro.
-    """
-    views = {v.symbol: v for v in res.views}
-    linhas = []
-    for s in res.pesos_meta:
-        v = views.get(s)
-        linhas.append({
-            "Ativo": s,
-            "Classe": carteira_real.ROTULOS.get(res.classes.get(s, ""), res.classes.get(s, "")),
-            "Meta": res.pesos_meta[s] * 100.0,
-            "Black-Litterman": res.pesos_bl.get(s, 0.0) * 100.0,
-            "Real": pesos_reais.get(s, 0.0) * 100.0,
-            "BL − meta (pp)": (res.pesos_bl.get(s, 0.0) - res.pesos_meta[s]) * 100.0,
-            "z do score": v.z if v else None,
-            "α da view": v.alpha * 100.0 if v else None,
-            "π": res.pi[s] * 100.0 if s in res.pi else None,
-            "μ BL": res.mu_bl[s] * 100.0 if s in res.mu_bl else None,
-        })
-    tabela = pd.DataFrame(linhas)
-    if tabela.empty:
-        return tabela
-    ordem = tabela["BL − meta (pp)"].abs().sort_values(ascending=False, kind="stable").index
-    return tabela.loc[ordem].reset_index(drop=True)
+    """Tetos da política vigente na parcela de risco (``core.portfolio_global_bl``)."""
+    return tela_bl.ler_restricoes_da_politica(renda_fixa)
 
 
 def _fig_fronteira(pontos, marcadores):
@@ -951,7 +897,8 @@ def _fig_fronteira(pontos, marcadores):
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=[p[0] * 100 for p in pontos], y=[p[1] * 100 for p in pontos],
-        mode="lines", name="Fronteira (teórica)", line={"color": "#4A9EFF", "width": 2},
+        mode="lines", name=tela_bl.ROTULO_FRONTEIRA,
+        line={"color": tela_bl.COR_FRONTEIRA, "width": 2},
         hovertemplate="vol %{x:.1f}%<br>μ %{y:.2f}%<extra></extra>"))
     for rotulo, (vol, ret), cor in marcadores:
         fig.add_trace(go.Scatter(
@@ -960,21 +907,20 @@ def _fig_fronteira(pontos, marcadores):
             hovertemplate=rotulo + "<br>vol %{x:.1f}%<br>μ %{y:.2f}%<extra></extra>"))
     fig.update_layout(
         **_LAYOUT_PLOTLY,
-        xaxis={"title": "Volatilidade anual (%)", "gridcolor": "#1E2533"},
-        yaxis={"title": "Retorno esperado BL, excesso a.a. (%)", "gridcolor": "#1E2533"})
+        xaxis={"title": tela_bl.EIXO_X_FRONTEIRA, "gridcolor": "#1E2533"},
+        yaxis={"title": tela_bl.EIXO_Y_FRONTEIRA, "gridcolor": "#1E2533"})
     return fig
 
 
 def _fig_acumulado(series: dict[str, pd.Series]):
     import plotly.graph_objects as go
 
-    cores = ["#4A9EFF", "#F5A623", "#00C896"]
     fig = go.Figure()
-    for (rotulo, serie), cor in zip(series.items(), cores):
+    for (rotulo, serie), cor in zip(series.items(), tela_bl.CORES_ACUMULADO):
         fig.add_trace(go.Scatter(x=serie.index, y=serie * 100, mode="lines", name=rotulo,
                                  line={"color": cor, "width": 2}))
     fig.update_layout(**_LAYOUT_PLOTLY,
-                      yaxis={"title": "Acumulado (%)", "gridcolor": "#1E2533"},
+                      yaxis={"title": tela_bl.EIXO_Y_ACUMULADO, "gridcolor": "#1E2533"},
                       xaxis={"gridcolor": "#1E2533"})
     return fig
 
@@ -982,76 +928,40 @@ def _fig_acumulado(series: dict[str, pd.Series]):
 def _benchmark_bl(res, ret: pd.DataFrame, alvos: dict, renda_fixa: float | None) -> None:
     """Benchmark composto: os pesos por classe da meta × IBOV, IFIX, S&P em R$ e CDI.
 
-    Leitura leve: BOVA11 e IVVB11 saem do MESMO `load_precos_mensais` (mesma
-    tupla, mesmo cache de 1 h) que `factors.series_de_fatores` já faz no painel
-    de fatores, então não custam consulta nova; XFIX11 é a única série nova
-    (um ETF, ~1.400 pregões desde 2020). O CDI vem do arquivo publicado
-    (`data/public/cdi_diario.json.gz`), sem banco.
+    A conta mora em ``core.portfolio_global_bl.calcular_benchmark`` (a web usa a
+    mesma). Leitura leve: BOVA11 e IVVB11 saem do MESMO `load_precos_mensais`
+    (mesma tupla, mesmo cache de 1 h) que `factors.series_de_fatores` já faz no
+    painel de fatores; XFIX11 é a única série nova. O CDI vem do arquivo
+    publicado (`data/public/cdi_diario.json.gz`), sem banco.
     """
-    from core.global_portfolio import benchmark
-    from core.market_read import load_precos_mensais
-    from core.rentabilidade import ler_cdi_publicado
-
     st.markdown("##### Benchmark composto")
-    pesos_classe = carteira_real.alvos_globais(alvos, renda_fixa)
-    partes = [load_precos_mensais(tuple(sorted(set(factors.PROXIES.values())))),
-              load_precos_mensais(("XFIX11",))]
-    partes = [p for p in partes if isinstance(p, pd.DataFrame) and not p.empty]
-    precos = pd.concat(partes, axis=1) if partes else pd.DataFrame()
-    if not precos.empty:
-        precos = precos.loc[:, ~precos.columns.duplicated()]
-    ret_proxies = benchmark.retornos_dos_proxies(precos)
-    cdi_m = benchmark.cdi_mensal(ler_cdi_publicado())
-    bench, avisos = benchmark.benchmark_composto(pesos_classe, ret_proxies, cdi_m)
-    st.caption("Pesos: " + " · ".join(
-        f"{benchmark.ROTULO_PROXY.get(c, c)} {p:.0%}" for c, p in pesos_classe.items()))
-    for aviso in avisos:
+    b = tela_bl.calcular_benchmark(res, ret, alvos, renda_fixa)
+    st.caption(b["pesos"])
+    for aviso in b["avisos"]:
         aviso_lacuna(str(aviso), codigo="tela.portfolio_global.benchmark_aviso")
-    if bench.empty:
+    if b["estado"] == "sem_serie":
         st.info("Esta análise não está disponível no momento.")
         aviso_lacuna("Sem série suficiente para montar o benchmark composto.",
                      codigo="tela.portfolio_global.benchmark_sem_serie")
         return
-
-    rf = renda_fixa if "renda_fixa" in pesos_classe else None
-    carteiras = {}
-    for rotulo, pesos in (("Meta (carteiras-modelo)", res.pesos_meta),
-                          ("Black-Litterman", res.pesos_bl)):
-        serie = risk.retorno_do_portfolio(ret, pesos)
-        if serie is not None and not serie.empty:
-            carteiras[rotulo] = benchmark.com_renda_fixa(serie, rf, cdi_m)
-    resumos = {r: benchmark.resumo(s, bench) for r, s in carteiras.items()}
-    resumos = {r: x for r, x in resumos.items() if x is not None}
-    if not resumos:
+    if b["estado"] == "janela_curta":
         st.info("Esta análise não está disponível no momento.")
         aviso_lacuna("Menos de 12 meses em comum entre as carteiras e o benchmark.",
                      codigo="tela.portfolio_global.benchmark_janela_curta")
         return
 
-    colunas = st.columns(len(resumos) + 1)
-    primeiro = next(iter(resumos.values()))
-    with colunas[0]:
-        card_metrica("Benchmark composto", f"{primeiro['retorno_anual_bench']:.1%} a.a.",
-                     ajuda=f"Vol {primeiro['vol_anual_bench']:.1%} a.a. · "
-                           f"{primeiro['meses']} meses ({primeiro['inicio']:%m/%Y} a "
-                           f"{primeiro['fim']:%m/%Y}).")
-    for coluna, (rotulo, x) in zip(colunas[1:], resumos.items()):
+    colunas = st.columns(len(b["cartoes"]))
+    for coluna, c in zip(colunas, b["cartoes"]):
         with coluna:
-            card_metrica(rotulo, f"{x['retorno_anual']:.1%} a.a.",
-                         delta=f"{x['excesso_anual'] * 100:+.1f} pp vs benchmark",
-                         positivo=x["excesso_anual"] >= 0,
-                         ajuda=f"Vol {x['vol_anual']:.1%} a.a. · tracking error "
-                               f"{x['tracking_error']:.1%} a.a.")
-    series = {"Benchmark composto": primeiro["acumulado"]["b"]}
-    series.update({r: x["acumulado"]["c"] for r, x in resumos.items()})
-    st.plotly_chart(_fig_acumulado(series), width="stretch")
-    st.caption("Resultado do passado: não é promessa de retorno futuro.")
+            if c["delta"] is None:
+                card_metrica(c["titulo"], c["valor"], ajuda=c["ajuda"])
+            else:
+                card_metrica(c["titulo"], c["valor"], delta=c["delta"],
+                             positivo=c["positivo"], ajuda=c["ajuda"])
+    st.plotly_chart(_fig_acumulado(b["series"]), width="stretch")
+    st.caption(tela_bl.NOTA_PASSADO)
     detalhe_tecnico(
-        "Retrospectivo e com viés de olhar para trás: os pesos de HOJE (meta e "
-        "BL) aplicados ao passado, com a mesma janela que estimou Σ e os scores "
-        "de agora. Mede se a seleção somou algo à decisão de alocação entre "
-        "classes nesse passado; não promete nada para o futuro. Sem custo de "
-        "transação e com rebalanceamento mensal implícito.",
+        tela_bl.TEXTO_VIES_RETROSPECTIVO,
         codigo="portfolio_global.benchmark_vies_retrospectivo")
 
 
@@ -1060,24 +970,18 @@ def _painel_black_litterman(df: pd.DataFrame, ret: pd.DataFrame, alvos: dict,
     """Painel 'Alocação Black-Litterman' (GLB-01). Devolve o resultado para o
     motor de movimentação e o chat lerem o MESMO cálculo; None se falhar.
 
-    Falha nunca derruba a tela: mesma fronteira de isolamento do motor.
+    Falha nunca derruba a tela: mesma fronteira de isolamento do motor. Cartões,
+    tabelas, fronteira e textos saem de ``core.portfolio_global_bl``.
     """
     from core.global_portfolio import alocacao_bl
 
-    st.markdown("#### Alocação Black-Litterman")
-    st.caption(
-        "Parte da sua meta (prior de equilíbrio π = δΣw) e a inclina pelos "
-        "scores dos três motores. Cada motor pesa conforme a confiança que o "
-        "próprio IC fora da amostra justifica. IC aqui é o Rank-IC: a "
-        "correlação, de −1 a +1, entre a ordem que o score deu aos ativos e a "
-        "ordem dos retornos que eles tiveram depois. Zero é ordem aleatória. "
-        "De +0,05 a +0,10 já é um sinal útil."
-    )
+    st.markdown(f"#### {tela_bl.TITULO_BL}")
+    st.caption(tela_bl.INTRO_BL)
     try:
         restricoes = _ler_restricoes_da_politica(renda_fixa)
         res = alocacao_bl.black_litterman_global(df, ret, restricoes=restricoes)
     except Exception as exc:  # noqa: BLE001 - fronteira de isolamento do Black-Litterman
-        falha_de_acao("Não foi possível calcular a alocação Black-Litterman.", exc)
+        falha_de_acao(tela_bl.TEXTO_FALHA_BL, exc)
         return None
     if not res.disponivel:
         st.info("Esta análise não está disponível no momento.")
@@ -1086,30 +990,21 @@ def _painel_black_litterman(df: pd.DataFrame, ret: pd.DataFrame, alvos: dict,
         return res
 
     st.caption(_AVISO_TEORICO_BL)
-    colunas = st.columns(4)
-    with colunas[0]:
-        card_metrica("Aversão a risco (δ)", f"{res.delta:g}",
-                     ajuda="Escala o prior: π = δΣw. 2,5 é o valor de referência "
-                           "de He-Litterman para uma carteira de ações.")
-    with colunas[1]:
-        card_metrica("Incerteza do prior (τ)", f"{res.tau:g}",
-                     ajuda="Quanto a média de equilíbrio pode errar, em fração de Σ.")
-    with colunas[2]:
-        card_metrica("Encolhimento Ledoit-Wolf", f"{res.alpha_lw:.2f}",
-                     ajuda="Peso do alvo diagonal na covariância (0 = amostral pura).")
-    with colunas[3]:
-        card_metrica("Janela comum", f"{res.meses} meses", ajuda=res.periodo)
+    parametros = tela_bl.cartoes_parametros(res)
+    for coluna, c in zip(st.columns(len(parametros)), parametros):
+        with coluna:
+            card_metrica(c["titulo"], c["valor"], ajuda=c["ajuda"])
 
     colunas = st.columns(len(alocacao_bl.MOTORES))
+    confiancas = {c["id"]: c for c in tela_bl.cartoes_confianca(res)}
     for coluna, motor in zip(colunas, alocacao_bl.MOTORES):
         c = res.motores.get(motor)
         if c is None:
             continue
+        cartao = confiancas[motor]
         with coluna:
-            card_metrica(
-                f"Confiança · {alocacao_bl.ROTULO_MOTOR[motor]}", f"{c.confianca:.1%}",
-                positivo=c.efetiva, accent="#00C896" if c.efetiva else "#FC5C7D",
-                ajuda="Fração do caminho que μ anda até a view.")
+            card_metrica(cartao["titulo"], cartao["valor"], positivo=cartao["positivo"],
+                         accent=cartao["cor"], ajuda=cartao["ajuda"])
             detalhe_tecnico(
                 f"{c.fonte}. Ω = {c.omega_multiplo:.0f}·τ·σ².",
                 codigo="portfolio_global.bl_confianca_fonte",
@@ -1119,11 +1014,7 @@ def _painel_black_litterman(df: pd.DataFrame, ret: pd.DataFrame, alvos: dict,
     detalhe_tecnico(f"Restrições: {res.restricoes.fonte}.",
                     codigo="portfolio_global.bl_restricoes_fonte")
 
-    carteira = _carregar_carteira_real()
-    valores = ({} if carteira.get("data_source") == "error"
-               else carteira_real.valores_reais_por_ativo(carteira.get("posicoes")))
-    total_real = sum(valores.values())
-    pesos_reais = {s: v / total_real for s, v in valores.items()} if total_real else {}
+    valores, pesos_reais = tela_bl.valores_e_pesos_reais(_carregar_carteira_real())
 
     porcento = st.column_config.NumberColumn(format="%.2f%%")
     st.dataframe(tabela_black_litterman(res, pesos_reais), width="stretch",
@@ -1133,55 +1024,19 @@ def _painel_black_litterman(df: pd.DataFrame, ret: pd.DataFrame, alvos: dict,
                      "z do score": st.column_config.NumberColumn(format="%+.2f"),
                      "α da view": porcento, "π": porcento, "μ BL": porcento,
                  })
-    real_classe = res.pesos_por_classe(
-        {s: w for s, w in pesos_reais.items() if s in res.pesos_meta})
-    meta_c, bl_c = res.pesos_por_classe(res.pesos_meta), res.pesos_por_classe(res.pesos_bl)
-    por_classe = [{"Classe": carteira_real.ROTULOS.get(c, c), "Meta": meta_c[c] * 100,
-                   "Black-Litterman": bl_c.get(c, 0.0) * 100,
-                   "Real (ativos do modelo)": real_classe.get(c, 0.0) * 100}
-                  for c in sorted(meta_c)]
-    st.dataframe(pd.DataFrame(por_classe), width="stretch", hide_index=True,
-                 column_config={k: porcento for k in
-                                ("Meta", "Black-Litterman", "Real (ativos do modelo)")})
-    st.caption("% da parcela de risco. Real = valor na aba Investimentos ÷ toda a "
-               "parcela de risco real, inclusive ativos fora das carteiras-modelo.")
+    st.dataframe(pd.DataFrame(tela_bl.tabela_por_classe(res, pesos_reais)), width="stretch",
+                 hide_index=True,
+                 column_config={k: porcento for k in tela_bl.COLUNAS_POR_CLASSE[1:]})
+    st.caption(tela_bl.NOTA_POR_CLASSE)
 
-    pontos = alocacao_bl.fronteira_eficiente(res)
-    marcadores = [("Meta", res.risco_retorno(res.pesos_meta), "#F5A623"),
-                  ("Black-Litterman", res.risco_retorno(res.pesos_bl), "#00C896")]
-    reais_cobertos, fracao = alocacao_bl.pesos_reais_cobertos(res, valores)
-    if reais_cobertos:
-        marcadores.append((f"Carteira real ({fracao:.0%} coberta)",
-                           res.risco_retorno(reais_cobertos), "#FC5C7D"))
-    marcadores = [m for m in marcadores if m[1] is not None]
-    if pontos:
-        st.plotly_chart(_fig_fronteira(pontos, marcadores), width="stretch")
-        if reais_cobertos:
-            st.caption(
-                "Fronteira TEÓRICA: carteiras dos ativos com série sob as mesmas "
-                "restrições do BL, no retorno esperado μ do modelo. O ponto da "
-                "carteira real usa só os ativos dela que têm série no modelo "
-                f"({fracao:.0%} do valor da parcela de risco real) e ignora o resto.")
-        else:
-            st.caption(
-                "Fronteira TEÓRICA sob as mesmas restrições do BL, no retorno "
-                "esperado μ do modelo. Nenhuma posição real coberta pelo modelo "
-                "para marcar.")
+    fronteira = tela_bl.fronteira(res, valores)
+    if fronteira is not None:
+        st.plotly_chart(_fig_fronteira(fronteira["pontos"], fronteira["marcadores"]),
+                        width="stretch")
+        st.caption(fronteira["nota"])
 
-    with st.expander("Como o score vira retorno esperado", expanded=False):
-        st.markdown(
-            "**Grinold-Kahn:** α = IC × σ × z. `z` é o posto do score dentro da "
-            "classe levado à normal (Φ⁻¹((posto − 0,5)/n)); σ é a volatilidade "
-            "anual do ativo em Σ; IC é o Rank-IC medido fora da amostra pelo "
-            "motor (correlação entre a ordem do score e a ordem dos retornos "
-            "seguintes; não é retorno). "
-            "A view é Q = π + α, absoluta, uma por ativo com score.\n\n"
-            "**Confiança (Idzorek):** c = 0,5 × min(IC/0,10, 1); metade se o "
-            "portão de excesso reprovou; 1% sem medição, com versão divergente "
-            "ou IC não significativo. Ω = (1/c − 1)·τ·σ², de modo que μ anda a "
-            "fração c do caminho até Q. Motor sem medição usa IC 0,05 só para "
-            "a view ter direção."
-        )
+    with st.expander(tela_bl.TITULO_COMO_SCORE, expanded=False):
+        st.markdown(tela_bl.TEXTO_COMO_SCORE)
     # Gerado das confianças vigentes: o texto fixo envelheceu (GLB-N1). É
     # procedência da medição, não fórmula: vai para o log.
     detalhe_tecnico(alocacao_bl.explicacao_numeros_de_hoje(res.motores),
