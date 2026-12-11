@@ -1,15 +1,21 @@
-"""Payload do Portfólio Global (etapas 4h1, 4h2, 4h3a e 4h3b), só leitura.
+"""Payload do Portfólio Global (etapas 4h1, 4h2, 4h3a, 4h3b e 4h3c), só leitura.
 
 As três carteiras lidas como um único patrimônio: concentração, top-N,
 métricas, qualidade por classe e composição (4h1, ``core.portfolio_global_tela``),
 correlação, fatores, risco e papéis (4h2, ``core.portfolio_global_analise``)
 o Black-Litterman com o benchmark composto (4h3a, ``core.portfolio_global_bl``)
-e as recomendações do motor de movimentação (4h3b,
-``core.portfolio_global_recomendacoes``). As contas são as mesmas do Streamlit.
+as recomendações do motor de movimentação (4h3b,
+``core.portfolio_global_recomendacoes``) e, em rota própria, o plano de
+aporte (4h3c, ``core.portfolio_global_aporte``). As contas são as mesmas do
+Streamlit.
 
-Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo,
-o aporte e o chat. A API não grava nada: nem
-alocação, nem lacuna. Avisos e detalhes técnicos vão nas listas do payload.
+O plano de aporte tem rota separada (``montar_aporte_payload``) porque muda a
+cada valor digitado: refazer snapshots, Black-Litterman e motor a cada tecla
+seria lento à toa. Ele só lê a alocação salva e a carteira real.
+
+Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo e o
+chat. A API não grava nada: nem alocação, nem lacuna. Avisos e detalhes
+técnicos vão nas listas do payload.
 """
 from __future__ import annotations
 
@@ -18,6 +24,7 @@ from typing import Any
 
 from api.comum import TelaIndisponivel
 from api.investimentos_payload import _json_seguro
+from core import portfolio_global_aporte as aporte_core
 from core import portfolio_global_recomendacoes as rec
 from core import portfolio_global_tela as tela
 from core.global_portfolio import alocacao_bl
@@ -31,12 +38,13 @@ _log = logging.getLogger("api")
 
 TITULO = "🌐 Portfólio Global"
 SUBTITULO = "As três carteiras lidas como um único patrimônio."
-NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo, o aporte e o chat "
+NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo e o chat "
         "continuam no Streamlit por enquanto.")
 AVISO_ANALISE_FALHOU = ("A correlação, os fatores, o risco e os papéis não puderam "
                         "ser calculados agora.")
 AVISO_BL_FALHOU = "O Black-Litterman não pôde ser calculado agora."
 AVISO_RECOMENDACOES_FALHOU = "As recomendações do motor não puderam ser calculadas agora."
+AVISO_APORTE_FALHOU = "O plano de aporte não pôde ser calculado agora."
 ALVOS_DO_MOTOR = ("tilt", "bl")
 
 # O cálculo do Black-Litterman que o painel usa; a API guarda o resultado para
@@ -97,6 +105,27 @@ def _carregar_carteira() -> dict:
     from core.investimentos import get_carteira
 
     return get_carteira()
+
+
+def montar_aporte_payload(aporte: float = 0.0) -> dict[str, Any]:
+    """Plano de aporte para ``aporte`` reais, com os textos do Streamlit.
+
+    Lê só a alocação salva e a carteira real; não grava nada.
+    """
+    try:
+        alocacao = load_allocation_targets()
+    except Exception as exc:  # noqa: BLE001 - mesma fronteira da tela principal
+        _log.warning("Falha ao carregar a alocação para o plano de aporte", exc_info=True)
+        raise TelaIndisponivel(tela.MSG_FALHA_AO_CARREGAR) from exc
+    try:
+        out = aporte_core.montar_aporte(
+            alocacao.get("targets") or {}, alocacao.get("renda_fixa"), aporte,
+            carregar_carteira=_carregar_carteira,
+        )
+    except Exception as exc:  # noqa: BLE001 - o painel não derruba a tela
+        _log.warning("Falha ao calcular o plano de aporte", exc_info=True)
+        raise TelaIndisponivel(AVISO_APORTE_FALHOU) from exc
+    return _json_seguro(out)
 
 
 def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
