@@ -266,5 +266,6 @@ def montar_aporte(alvos: dict | None, renda_fixa: float | None, aporte: object,
     out["cards"] = cards(plano)
     out["alerta"] = alerta(plano)
     out["linhas"] = [_linha_web(r) for r in linhas(plano)]
-    out["nota"] = NOTA_TABELA
+    # A web mostra texto puro (sem markdown): o negrito do Streamlit sai.
+    out["nota"] = NOTA_TABELA.replace("**", "")
     return out

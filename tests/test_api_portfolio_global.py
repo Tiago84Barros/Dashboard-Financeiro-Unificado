@@ -411,7 +411,7 @@ def test_aporte_e_o_do_core_com_a_alocacao_salva(monkeypatch):
     esperado = ap.montar_aporte(_ALVOS, 0.1, 1000.0, carregar_carteira=_carteira_sintetica)
     assert out == json.loads(json.dumps(esperado))
     assert out["cards"][0]["valor"] == "R$ 1.000,00"
-    assert out["nota"] == ap.NOTA_TABELA
+    assert out["nota"] == ap.NOTA_TABELA.replace("**", "")
 
 
 def test_aporte_sem_alvo_nao_le_a_carteira(monkeypatch):

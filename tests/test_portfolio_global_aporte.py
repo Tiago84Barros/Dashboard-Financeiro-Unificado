@@ -142,7 +142,8 @@ def test_montar_aporte_completo():
     out = ap.montar_aporte(ALVOS, 0.1, 1000, carregar_carteira=_carteira)
     assert out["titulo"] == ap.TITULO and out["caption"] == ap.CAPTION
     assert out["campo"]["valor"] == 1000.0 and out["campo"]["passo"] == 500.0
-    assert len(out["cards"]) == 4 and out["nota"] == ap.NOTA_TABELA
+    assert len(out["cards"]) == 4 and out["nota"] == ap.NOTA_TABELA.replace("**", "")
+    assert "**" not in out["nota"] and "acima do alvo" in out["nota"]
     assert out["avisos"] == [] and out["info"] is None
     primeira = out["linhas"][0]
     assert set(primeira["textos"]) == {"peso_atual", "alvo", "diferenca", "aportar",
@@ -241,7 +242,7 @@ def test_streamlit_mostra_o_mesmo_que_a_web(monkeypatch):
     assert [r[ap.COL_CLASSE] for r in tabelas[0]] == [r["classe"] for r in web["linhas"]]
     assert [r[ap.COL_APORTAR] for r in tabelas[0]] == [r["aportar"] for r in web["linhas"]]
     legendas = [a[0] for n, a, _ in fake.chamadas if n == "caption"]
-    assert legendas[0] == web["caption"] and legendas[-1] == web["nota"]
+    assert legendas[0] == web["caption"] and legendas[-1].replace("**", "") == web["nota"]
 
 
 def test_streamlit_registra_lacuna_quando_carteira_falha(monkeypatch):
