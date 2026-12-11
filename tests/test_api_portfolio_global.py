@@ -1,4 +1,4 @@
-"""Tela Portfólio Global na API web (etapas 4h1, 4h2 e 4h3a). Dado sintético.
+"""Tela Portfólio Global na API web (etapas 4h1, 4h2, 4h3a e 4h3b). Dado sintético.
 
 As contas são as de ``core.portfolio_global_tela``, conferidas contra o
 Streamlit em ``tests/test_portfolio_global_tela.py``. Aqui se confere o
@@ -25,6 +25,7 @@ from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 from tests.test_portfolio_global_tela import _ALVOS, _snaps
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
+_MONTAR_RECOMENDACOES_REAL = pgp.rec.montar_recomendacoes
 
 
 @pytest.fixture(autouse=True)
@@ -39,6 +40,10 @@ _ANALISE_FALSA = {"correlacao": {"info": "c"}, "fatores": {"info": "f"},
 
 _BL_FALSO = {"titulo": "bl", "info": None, "tabela": [{"ativo": "AAAA3"}],
              "avisos": ["aviso do BL"], "detalhes": ["detalhe do BL"]}
+
+_REC_FALSO = {"titulo": "rec", "cards": [{"symbol": "AAAA3"}],
+              "avisos": ["aviso das recomendações"],
+              "detalhes": ["detalhe das recomendações"]}
 
 
 @pytest.fixture(autouse=True)
@@ -59,6 +64,10 @@ def _analise_sem_preco(monkeypatch):
     monkeypatch.setattr(pgp, "montar_analise", falsa)
     monkeypatch.setattr(pgp, "montar_black_litterman",
                         lambda *a, **k: json.loads(json.dumps(_BL_FALSO)))
+    monkeypatch.setattr(pgp.rec, "carregar_macro_carteiras",
+                        lambda df: pgp.rec.MacroCarteiras())
+    monkeypatch.setattr(pgp.rec, "montar_recomendacoes",
+                        lambda *a, **k: json.loads(json.dumps(_REC_FALSO)))
     return chamadas
 
 
@@ -81,8 +90,10 @@ def test_leitura_completa_igual_ao_core(monkeypatch):
     esperado = tela.montar_leitura(_snaps(), _ALVOS, total_brl=100000.0)
     assert out["titulo"] == "🌐 Portfólio Global"
     assert out["info"] is None
-    assert out["avisos"] == [*esperado["avisos"], "aviso da análise", "aviso do BL"]
-    assert out["detalhes"] == [*esperado["detalhes"], "detalhe da análise", "detalhe do BL"]
+    assert out["avisos"] == [*esperado["avisos"], "aviso da análise", "aviso do BL",
+                             "aviso das recomendações"]
+    assert out["detalhes"] == [*esperado["detalhes"], "detalhe da análise", "detalhe do BL",
+                               "detalhe das recomendações"]
     for chave in ("concentracao", "top_n", "metricas", "qualidade", "composicao"):
         assert out["leitura"][chave] == json.loads(json.dumps(esperado[chave]))
     json.dumps(out)  # serializável
@@ -140,13 +151,13 @@ def test_outra_falha_vira_503_sem_detalhe_do_erro(monkeypatch):
 
 def test_rota_entrega_o_que_o_montador_monta(monkeypatch):
     monkeypatch.setattr(rota, "montar_portfolio_global",
-                        lambda: {"titulo": "x", "avisos": []})
+                        lambda alvo_motor: {"titulo": "x", "avisos": []})
     r = cliente.get("/api/portfolio-global")
     assert r.status_code == 200 and r.json() == {"titulo": "x", "avisos": []}
 
 
 def test_rota_so_aceita_get(monkeypatch):
-    monkeypatch.setattr(rota, "montar_portfolio_global", lambda: {})
+    monkeypatch.setattr(rota, "montar_portfolio_global", lambda alvo_motor: {})
     assert cliente.post("/api/portfolio-global").status_code in (403, 405)
 
 
@@ -207,9 +218,10 @@ def test_sem_leitura_nao_calcula_analise(monkeypatch, _analise_sem_preco):
 
 
 def test_nota_diz_o_que_ficou_no_streamlit():
-    for parte in ("alocação-alvo", "recomendações", "aporte", "chat"):
+    for parte in ("alocação-alvo", "aporte", "chat"):
         assert parte in pgp.NOTA
-    for parte in ("correlação", "fatores", "risco", "papéis", "Black-Litterman"):
+    for parte in ("correlação", "fatores", "risco", "papéis", "Black-Litterman",
+                  "recomendações"):
         assert parte not in pgp.NOTA
 
 
@@ -220,8 +232,10 @@ def test_black_litterman_vem_no_payload_com_avisos_depois_da_analise(monkeypatch
     out = pgp.montar_portfolio_global()
     assert out["black_litterman"] == {"titulo": "bl", "info": None,
                                       "tabela": [{"ativo": "AAAA3"}]}
-    assert out["avisos"][-2:] == ["aviso da análise", "aviso do BL"]
-    assert out["detalhes"][-2:] == ["detalhe da análise", "detalhe do BL"]
+    assert out["avisos"][-3:] == ["aviso da análise", "aviso do BL",
+                                  "aviso das recomendações"]
+    assert out["detalhes"][-3:] == ["detalhe da análise", "detalhe do BL",
+                                    "detalhe das recomendações"]
 
 
 def test_bl_e_analise_leem_o_mesmo_quadro_de_retornos(monkeypatch):
@@ -241,7 +255,7 @@ def test_bl_e_analise_leem_o_mesmo_quadro_de_retornos(monkeypatch):
         vistos["analise"] = retornos(df)
         return json.loads(json.dumps(_ANALISE_FALSA))
 
-    def painel(df, ret, alvos, renda_fixa, *, carregar_carteira):
+    def painel(df, ret, alvos, renda_fixa, *, carregar_carteira, calcular):
         vistos["bl"] = (ret, alvos, renda_fixa, carregar_carteira)
         return json.loads(json.dumps(_BL_FALSO))
     monkeypatch.setattr(pgp, "montar_analise", analise)
@@ -261,7 +275,8 @@ def test_falha_no_bl_nao_derruba_a_analise(monkeypatch):
     monkeypatch.setattr(pgp, "montar_black_litterman", quebra)
     out = pgp.montar_portfolio_global()
     assert out["black_litterman"] is None and out["analise"] is not None
-    assert out["avisos"][-1] == pgp.AVISO_BL_FALHOU
+    assert pgp.AVISO_BL_FALHOU in out["avisos"]
+    assert out["recomendacoes"] is not None, "o motor roda mesmo sem o BL"
     assert "segredo" not in json.dumps(out)
 
 
@@ -274,13 +289,104 @@ def test_bl_real_com_dado_sintetico_serializa(monkeypatch):
     df_sint, ret_sint = _carteira()
     monkeypatch.setattr(pgp, "montar_posicoes", lambda *a, **k: df_sint)
     monkeypatch.setattr(pgp, "retornos_mensais", lambda df: (ret_sint, None))
+    monkeypatch.setattr(pgp, "_calcular_bl", _calcular)
     monkeypatch.setattr(pgp, "montar_black_litterman", functools.partial(
         tela_bl.montar_black_litterman, ler_restricoes=lambda rf: None,
-        calcular=_calcular, carregar_precos=_precos, ler_cdi=_cdi))
+        carregar_precos=_precos, ler_cdi=_cdi))
     monkeypatch.setattr(pgp, "_carregar_carteira", lambda: {"data_source": "error"})
     out = pgp.montar_portfolio_global()
     bl = out["black_litterman"]
     assert bl["info"] is None and len(bl["tabela"]) == 6
     assert [m["nome"] for m in bl["fronteira"]["marcadores"]] == ["Meta", "Black-Litterman"]
     assert bl["benchmark"]["series"]
+    json.dumps(out)
+
+
+# -- Recomendações do motor (4h3b) ------------------------------------------------
+
+def _res_bl(disponivel=True):
+    from types import SimpleNamespace
+    return SimpleNamespace(disponivel=disponivel, pesos_bl={"AAAA3": 0.5})
+
+
+def _bl_que_calcula(res):
+    """Montador de BL falso que passa pelo ``calcular`` da API, como o real."""
+    def painel(df, ret, alvos, renda_fixa, *, carregar_carteira, calcular):
+        calcular(df, ret, restricoes=None)
+        return json.loads(json.dumps(_BL_FALSO))
+    return painel
+
+
+@pytest.mark.parametrize("alvo", ["tilt", "bl"])
+def test_recomendacoes_recebem_o_alvo_e_o_bl_da_mesma_conta(monkeypatch, alvo):
+    _fontes(monkeypatch)
+    res = _res_bl()
+    monkeypatch.setattr(pgp, "_calcular_bl", lambda df, ret, *, restricoes: res)
+    monkeypatch.setattr(pgp, "montar_black_litterman", _bl_que_calcula(res))
+    vistos = {}
+
+    def montar(df, ret, pesos, alvos, total_brl, *, macro, pesos_bl, alvo):
+        vistos.update(df=df, pesos=pesos, alvos=alvos, total=total_brl,
+                      pesos_bl=pesos_bl, alvo=alvo)
+        return json.loads(json.dumps(_REC_FALSO))
+    monkeypatch.setattr(pgp.rec, "montar_recomendacoes", montar)
+    out = pgp.montar_portfolio_global(alvo_motor=alvo)
+    assert out["recomendacoes"] == {"titulo": "rec", "cards": [{"symbol": "AAAA3"}]}
+    assert vistos["alvo"] == alvo
+    assert vistos["alvos"] == _ALVOS and vistos["total"] == 100000.0
+    df = vistos["df"]
+    assert vistos["pesos"] == dict(zip(df["symbol"], df["weight_global"]))
+    assert vistos["pesos_bl"] == pgp.alvo_do_motor_bl(df, res)
+
+
+def test_sem_bl_disponivel_o_motor_nao_oferece_o_alvo_bl(monkeypatch):
+    _fontes(monkeypatch)
+    res = _res_bl(disponivel=False)
+    monkeypatch.setattr(pgp, "_calcular_bl", lambda df, ret, *, restricoes: res)
+    monkeypatch.setattr(pgp, "montar_black_litterman", _bl_que_calcula(res))
+    vistos = {}
+    monkeypatch.setattr(pgp.rec, "montar_recomendacoes",
+                        lambda *a, **k: vistos.update(k) or json.loads(json.dumps(_REC_FALSO)))
+    pgp.montar_portfolio_global(alvo_motor="bl")
+    assert vistos["pesos_bl"] is None
+
+
+def test_falha_nas_recomendacoes_nao_derruba_a_tela(monkeypatch):
+    _fontes(monkeypatch)
+
+    def quebra(*_a, **_k):
+        raise RuntimeError("host=segredo")
+    monkeypatch.setattr(pgp.rec, "montar_recomendacoes", quebra)
+    out = pgp.montar_portfolio_global()
+    assert out["recomendacoes"] is None
+    assert out["black_litterman"] is not None and out["analise"] is not None
+    assert out["avisos"][-1] == pgp.AVISO_RECOMENDACOES_FALHOU
+    assert "segredo" not in json.dumps(out)
+
+
+def test_rota_aceita_so_tilt_ou_bl(monkeypatch):
+    vistos = []
+    monkeypatch.setattr(rota, "montar_portfolio_global",
+                        lambda alvo_motor="tilt": vistos.append(alvo_motor) or {})
+    assert cliente.get("/api/portfolio-global").status_code == 200
+    assert cliente.get("/api/portfolio-global?alvo_motor=bl").status_code == 200
+    assert cliente.get("/api/portfolio-global?alvo_motor=outro").status_code == 422
+    assert vistos == ["tilt", "bl"]
+
+
+def test_recomendacoes_reais_com_dado_sintetico_serializam(monkeypatch):
+    """Montador de verdade das recomendações, só com o motor trocado por um falso."""
+    from core.global_portfolio import advisor
+
+    _fontes(monkeypatch)
+    acao = advisor.Acao(symbol="AAAA3", acao="aumentar", peso_atual=0.1,
+                        peso_sugerido=0.15, score=0.4, componentes={"momento": 0.4},
+                        analisadores=frozenset({"momento"}), custo_estimado=0.001,
+                        custo_calibrado=True)
+    monkeypatch.setattr(pgp.rec, "montar_recomendacoes", functools.partial(
+        _MONTAR_RECOMENDACOES_REAL, gerar=lambda *a, **k: [acao]))
+    out = pgp.montar_portfolio_global()
+    r = out["recomendacoes"]
+    assert [c["symbol"] for c in r["cards"]] == ["AAAA3"]
+    assert "avisos" not in r and "detalhes" not in r
     json.dumps(out)

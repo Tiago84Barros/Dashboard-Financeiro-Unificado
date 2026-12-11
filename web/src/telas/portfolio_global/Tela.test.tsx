@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { mockarApi } from "@/test/investimentos"
 import { TelaPortfolioGlobal } from "./Tela"
-import type { AnalisePg, PortfolioGlobal } from "./tipos"
+import type { AnalisePg, PortfolioGlobal, RecomendacoesPg } from "./tipos"
 
 beforeEach(() => { window.location.hash = "#/portfolio_global" })
 afterEach(() => vi.unstubAllGlobals())
@@ -86,6 +86,7 @@ const cheio: PortfolioGlobal = {
   },
   analise,
   black_litterman: null,
+  recomendacoes: null,
 }
 
 describe("TelaPortfolioGlobal", () => {
@@ -144,7 +145,7 @@ describe("TelaPortfolioGlobal", () => {
 
   it("sem alvo: mostra só a mensagem, sem seções nem alocação", async () => {
     mockarApi({ "portfolio-global": { ...base, info: "Defina a alocação-alvo.", avisos: [], detalhes: [],
-                                      alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null, analise: null, black_litterman: null } })
+                                      alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null, analise: null, black_litterman: null, recomendacoes: null } })
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByText("Defina a alocação-alvo.")).toBeInTheDocument()
     expect(screen.queryByTestId("alocacao")).not.toBeInTheDocument()
@@ -242,6 +243,40 @@ describe("TelaPortfolioGlobal", () => {
     render(<TelaPortfolioGlobal />)
     await screen.findByRole("heading", { name: "Correlação, fatores e risco" })
     expect(screen.queryByTestId("black-litterman")).not.toBeInTheDocument()
+  })
+
+  it("recomendações: painel depois do Black-Litterman; trocar o alvo busca a tela com alvo_motor=bl", async () => {
+    // Dados sintéticos. A resposta muda com o alvo pedido na URL.
+    const rec = (escolhido: "tilt" | "bl", symbol: string): RecomendacoesPg => ({
+      titulo: "Recomendações do motor de movimentação", caption: null, info: null, limiares: null,
+      alvo: { rotulo: "Alvo do motor", ajuda: "ajuda", escolhido,
+              opcoes: [{ id: "tilt", titulo: "Tilt por sinais (padrão)" }, { id: "bl", titulo: "Black-Litterman" }] },
+      resumo: [], nao_calibrado: null,
+      cards: [{ symbol, acao: "manter", rotulo: "Manter", accent: "#9CA3AF", pesos: "10.00% → 10.00%", custo: "custo",
+                score: null, componentes: [], macro: null, aviso_nao_calibrado: null }],
+    })
+    const bl = { titulo: "Alocação Black-Litterman", intro: "intro", info: null, aviso_teorico: null,
+                 parametros: [], confianca: [], tabela: [], por_classe: [], nota_por_classe: null, fronteira: null,
+                 como_score: null, benchmark: null }
+    const urls: URL[] = []
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const url = new URL(entrada)
+      urls.push(url)
+      const alvo = url.searchParams.get("alvo_motor") === "bl" ? "bl" : "tilt"
+      const corpo = { ...cheio, black_litterman: bl, recomendacoes: rec(alvo, alvo === "bl" ? "BBBB4" : "AAAA3") }
+      return new Response(JSON.stringify(corpo), { status: 200 })
+    }))
+    render(<TelaPortfolioGlobal />)
+    const titulo = await screen.findByRole("heading", { name: "Recomendações do motor de movimentação" })
+    const tituloBl = screen.getByRole("heading", { name: "Alocação Black-Litterman" })
+    expect(tituloBl.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId("rec-AAAA3")).toBeInTheDocument()
+    expect(urls[0].search).toBe("")
+
+    fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
+    expect(await screen.findByTestId("rec-BBBB4")).toBeInTheDocument()
+    expect(urls.at(-1)!.searchParams.get("alvo_motor")).toBe("bl")
+    expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked()
   })
 
   it("API fora do ar: mostra o erro e o botão de tentar de novo", async () => {

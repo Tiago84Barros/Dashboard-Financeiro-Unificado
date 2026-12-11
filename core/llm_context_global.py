@@ -338,7 +338,7 @@ def _bloco_recomendacoes(acoes: Sequence[Any]) -> list[str]:
         # `custo_estimado` esta em REAIS (advisor._resolver_custo multiplica o
         # delta de peso pelo patrimonio), nao em fracao — e `math.nan` quando
         # a classe nao tem parametros calibrados. Mesma leitura de
-        # `views/portfolio_global.texto_de_custo`.
+        # `core.portfolio_global_recomendacoes.texto_de_custo`.
         if getattr(acao, "acao", "") == "indeterminado":
             custo = "não aplicável (sem sinal para este ativo)"
         elif not getattr(acao, "custo_calibrado", True):

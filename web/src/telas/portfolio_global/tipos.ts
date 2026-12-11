@@ -78,6 +78,20 @@ export interface BlackLittermanPg {
   como_score: { titulo: string; texto: string } | null; benchmark: BenchmarkBl | null
 }
 
+export interface ResumoRec { id: string; titulo: string; valor: string; accent: string }
+export interface NaoCalibradoRec { titulo: string; valor: string; positivo: boolean; accent: string; ajuda: string }
+export interface CardRec {
+  symbol: string; acao: string; rotulo: string; accent: string; pesos: string; custo: string
+  score: string | null; componentes: { nome: string; valor: string }[]
+  macro: { texto: string; tom: "positivo" | "negativo" } | null; aviso_nao_calibrado: string | null
+}
+export type AlvoMotor = "tilt" | "bl"
+export interface EscolhaAlvo { rotulo: string; ajuda: string; escolhido: AlvoMotor; opcoes: { id: AlvoMotor; titulo: string }[] }
+export interface RecomendacoesPg {
+  titulo: string; caption: string | null; alvo: EscolhaAlvo | null; info: string | null; limiares: string | null
+  resumo: ResumoRec[]; nao_calibrado: NaoCalibradoRec | null; cards: CardRec[]
+}
+
 export interface PortfolioGlobal {
   titulo: string
   subtitulo: string
@@ -89,4 +103,5 @@ export interface PortfolioGlobal {
   leitura: LeituraPg | null
   analise: AnalisePg | null
   black_litterman: BlackLittermanPg | null
+  recomendacoes: RecomendacoesPg | null
 }

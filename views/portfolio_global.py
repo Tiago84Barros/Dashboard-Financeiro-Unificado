@@ -13,15 +13,13 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, field
-from datetime import date
 
 import pandas as pd
 import streamlit as st
 
 from core import portfolio_global_bl as tela_bl
+from core import portfolio_global_recomendacoes as rec
 from core import portfolio_global_tela as tela
-from core import transaction_costs
 from core.aporte import com_convergencia, plano_de_aporte
 from core.chat_memory import (
     clear_chat_history,
@@ -39,7 +37,6 @@ from core.global_portfolio import (
     metrics,
     risk,
     roles,
-    signals,
 )
 from core.global_portfolio.aggregate import classes_sem_posicao, montar_posicoes
 from core.global_portfolio.returns import Cobertura, retornos_mensais
@@ -106,7 +103,6 @@ from core.portfolio_global_tela import (
 from core.portfolio_global_tela import fmt as _fmt
 from core.portfolio_global_tela import logo_url_ativo as _logo_url_ativo
 from core.portfolio_global_tela import setores_sem_mapa as _setores_sem_mapa
-from core.rebalancing import ThresholdRebalance
 from core.utils import escapar_cifrao
 from design.componentes import card_metrica
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
@@ -115,13 +111,6 @@ from design.portfolio_global_cards import card_papel_html, card_recomendacao_htm
 
 logger = logging.getLogger(__name__)
 
-
-# Politica do motor de movimentacao. Era `CalendarRebalance()` sem data do
-# ultimo rebalanceamento -- que a tela nunca teve --, entao toda consulta caia
-# em "Primeira execucao" e liberava movimento para a carteira inteira. A
-# carteira real ja existe (le as posicoes desde o PR #319): o que decide e o
-# desvio contra o alvo, que se mede sem historico.
-_POLITICA_REBALANCEAMENTO = ThresholdRebalance(banda_abs=0.05, rebal_inicial=False)
 
 # Chave de session_state que carrega a confirmacao de "alocacao salva" atraves
 # do st.rerun() disparado logo apos salvar (ver _editor_de_alocacao).
@@ -535,217 +524,20 @@ def _painel_papeis(df: pd.DataFrame, ret: pd.DataFrame) -> list[roles.PapelDoAti
 
 # ---------------------------------------------------------------------------
 # Fase 3b, Task 6: painel "Recomendações do motor de movimentação"
+# A regra mora em core/portfolio_global_recomendacoes.py, a mesma da rota da
+# web; os nomes antigos ficam aqui para os testes e o chat.
 # ---------------------------------------------------------------------------
-
-# Rotulo e cor de exibicao de cada acao de core.global_portfolio.advisor.Acao —
-# so texto/estilo, nao reinterpreta nem deriva nada da decisao do motor.
-_ROTULO_ACAO: dict[str, str] = {
-    "aumentar": "Aumentar",
-    "reduzir": "Reduzir",
-    "vender": "Vender",
-    "manter": "Manter",
-    "indeterminado": "Indeterminado",
-}
-
-_ACCENT_ACAO: dict[str, str] = {
-    "aumentar": "#00C896",
-    "reduzir": "#F97316",
-    "vender": "#FC5C7D",
-    "manter": "#9CA3AF",
-    "indeterminado": "#9CA3AF",
-}
-
-# Ordem de exibicao dos cartoes de resumo — nao a ordem de ACOES_VALIDAS
-# (um frozenset, sem ordem estavel), e sim a leitura natural do fluxo de
-# decisao (compra -> venda -> nada -> sem dado).
-_ORDEM_RESUMO_ACOES: tuple[str, ...] = ("aumentar", "reduzir", "vender", "manter", "indeterminado")
-
-
-def texto_de_custo(acao: advisor.Acao) -> str:
-    """Texto de exibicao do custo de uma recomendacao.
-
-    Nunca um numero cru quando a classe nao esta calibrada: Task 3 fez
-    `calibrado=False` produzir `math.nan` de proposito, precisamente para
-    nao ser confundido com um custo apurado — este texto intercepta o NaN
-    ANTES de qualquer formatacao numerica (nunca chega a `_fmt`) e devolve
-    "não calibrado" por extenso. Tambem nunca um "R$ 0,00" para o ativo
-    indeterminado: ali `custo_estimado` e 0.0 so porque o motor nunca
-    tentou calcular (Task 4), nao porque o custo de fato seja zero.
-
-    A ressalva de IR fica NA MESMA string do numero, nunca numa nota a
-    parte: o motor (Task 4) sempre chama `custo_venda` com `lucro=0.0`
-    porque esta camada pura nao rastreia preco medio/lote — o IR relatado
-    e sempre 0 por construcao, entao o numero mostrado e so a friccao de
-    negociacao. Isso vale para toda recomendacao cujo peso sugerido caia
-    abaixo do atual (venda ou reducao parcial), mesmo quando a acao final
-    virou "manter" pelo guard de custo — o numero exibido ali tambem veio
-    de `custo_venda`.
-    """
-    if acao.acao == "indeterminado":
-        return "custo: não aplicável (sem sinal para este ativo)"
-    if not acao.custo_calibrado:
-        return "custo: não calibrado (classe sem parâmetros — ver Custo por classe)"
-    texto = f"custo: R$ {_fmt(acao.custo_estimado, casas=2)}"
-    if acao.peso_sugerido < acao.peso_atual:
-        texto += " — fricção de negociação; não inclui IR (sem rastreio de custo de aquisição)"
-    return texto
-
-
-def _resumo_de_acoes(acoes: list[advisor.Acao]) -> dict[str, int]:
-    """Contagem de recomendacoes por acao.
-
-    Toda chave de `advisor.ACOES_VALIDAS` aparece, mesmo com contagem zero
-    — mesma razao de `_resumo_de_papeis`: uma acao que nenhuma recomendacao
-    recebeu hoje (ex.: nenhuma venda) e informacao, nao ausencia dela.
-    """
-    contagem = {a: 0 for a in advisor.ACOES_VALIDAS}
-    for acao in acoes:
-        contagem[acao.acao] = contagem.get(acao.acao, 0) + 1
-    return contagem
-
-
-def _texto_de_limiares_motor() -> str:
-    """Ressalva do motor de movimentacao — mesmo tom e lugar de
-    `_texto_de_limiares` (papel estrategico, Fase 3a): os limiares abaixo
-    sao escolhas de desenho do motor, nao fatos sobre os ativos, e ficam
-    listados para quem le julgar o corte em vez de toma-lo como dado.
-    """
-    partes = [
-        f"limite por ativo = {signals.LIMITE_ATIVO_DEFAULT:.0%}",
-        f"limite por setor = {signals.LIMITE_SETOR_DEFAULT:.0%}",
-        f"limite por país = {signals.LIMITE_PAIS_DEFAULT:.0%}",
-        f"correlação de redundância ≥ {correlation.LIMIAR_REDUNDANCIA:g}",
-        f"tilt de fator extremo = {signals.LIMIAR_TILT_FATOR_EXTREMO:g}",
-        f"sensibilidade do score = {advisor.SENSIBILIDADE_SCORE_DEFAULT:g}",
-        f"peso mínimo antes de virar venda = {advisor.LIMIAR_VENDA_DEFAULT:.2%}",
-        "movimenta só se algum ativo desviar mais de "
-        f"{_POLITICA_REBALANCEAMENTO.banda_abs * 100:.0f} p.p. do peso sugerido",
-    ]
-    return (
-        "Limiares heurísticos do motor de movimentação, ajustáveis e não fatos "
-        "sobre os ativos — " + "; ".join(partes) + "."
-    )
-
-
-def _custos_por_classe() -> dict[str, transaction_costs.CostConfig]:
-    """Mapa classe -> CostConfig que o motor usa para descontar custo.
-
-    Só a B3 tem parâmetro calibrado hoje (`brasil_pf_default`). EUA e FII
-    ficam explicitamente `nao_calibrado`: a ressalva registrada no plano da
-    Fase 3b é explícita — não inventamos alíquota, spread nem isenção para
-    essas classes só para a tela mostrar um número que parece apurado e não
-    é (ver docstring de `core/transaction_costs.py`).
-    """
-    return {
-        transaction_costs.CLASSE_B3: transaction_costs.CostConfig.brasil_pf_default(),
-        transaction_costs.CLASSE_US: transaction_costs.CostConfig.nao_calibrado(
-            transaction_costs.CLASSE_US),
-        transaction_costs.CLASSE_FII: transaction_costs.CostConfig.nao_calibrado(
-            transaction_costs.CLASSE_FII),
-    }
-
-
-def _gerar_recomendacoes(df: pd.DataFrame, ret: pd.DataFrame, pesos: dict,
-                         alvos: dict, total_brl: float | None, *,
-                         loader=None, macro_impacts=None,
-                         pesos_alvo: dict | None = None) -> list[advisor.Acao]:
-    """Monta os sinais (Fase 3b Task 2) a partir dos analisadores de verdade
-    e chama o motor (Task 4). Função pura, sem Streamlit — a fronteira de
-    isolamento contra falha do motor fica em `_painel_recomendacoes`, que a
-    chama dentro de um try/except (mesmo padrão de
-    `dashboard_geral._carteira_modelo_us`).
-
-    Sem série mensal suficiente (menos de dois ativos com retorno, ou
-    `df`/`ret` vazios) não há como calcular risco, correlação ou fatores —
-    devolve lista vazia em vez de propagar exceção ou inventar sinal.
-
-    `loader` só existe para o teste poder injetar uma série de fatores
-    sintética sem tocar o banco — produção sempre usa o default de
-    `factors.series_de_fatores` (mesmo padrão de `_painel_fatores`).
-
-    `pesos_alvo` (GLB-01) troca o tilt pelos pesos Black-Litterman; None
-    mantém o tilt, o padrão de sempre.
-    """
-    if df is None or df.empty or ret is None or ret.empty or ret.shape[1] < 2:
-        return []
-
-    pares = correlation.pares_redundantes(ret)
-    contribuicoes = risk.contribuicao_marginal(ret, pesos)
-    correlacoes_media = correlation.correlacao_media_por_ativo(ret)
-    papeis = roles.classificar(df, retornos=ret, correlacoes=correlacoes_media)
-
-    serie_fatores = factors.series_de_fatores(loader=loader)
-    exposicao_portfolio = None
-    exposicoes_ativos: dict = {}
-    if not serie_fatores.empty:
-        exposicao_portfolio = factors.exposicao_do_portfolio(ret, pesos, serie_fatores)
-        if exposicao_portfolio.exposicoes:
-            exposicoes_ativos = {
-                s: factors.betas_do_ativo(ret[s], serie_fatores) for s in ret.columns
-            }
-
-    # A-150: `sinais_qualidade` ponderava pela confianca do dado desde que foi
-    # escrito, e ninguem nunca passou o argumento -- todo ativo entrava com
-    # conviccao plena, o de dado ruim junto com o de dado impecavel.
-    from core.global_portfolio.confianca_ativos import confianca_por_ativo
-
-    sinais = signals.gerar_sinais(
-        df, contribuicoes=contribuicoes, pares_redundantes=pares, papeis=papeis,
-        alvos=alvos, exposicao_portfolio=exposicao_portfolio,
-        exposicoes_ativos=exposicoes_ativos,
-        confianca=confianca_por_ativo(df),
-    )
-
-    return advisor.recomendar(
-        df, sinais, alvos=alvos, politica=_POLITICA_REBALANCEAMENTO,
-        custos=_custos_por_classe(), patrimonio_total=float(total_brl or 0.0),
-        data_atual=date.today(),
-        macro_impacts=macro_impacts,
-        pesos_alvo=pesos_alvo,
-    )
-
-
-@dataclass(frozen=True)
-class MacroCarteiras:
-    """A camada macro que ajusta as recomendações, lida uma vez por render.
-
-    A tela (expander de `_painel_recomendacoes`) e o chat leem esta mesma
-    leitura: o chat recebia só o macro genérico do bloco de mercado e via
-    "analisadores: macro_data" sem saber quanto nem por quê.
-    """
-
-    impactos: dict = field(default_factory=dict)
-    textos: tuple[str, ...] = ()
-    limitacoes: tuple[str, ...] = ()
-    falha: str | None = None
-
-    def para_llm(self) -> str:
-        if self.falha is not None:
-            return (f"Camada macro das carteiras indisponível nesta consulta "
-                    f"({self.falha}). As recomendações abaixo saíram sem ajuste "
-                    "macro; não trate isso como macro neutro.")
-        partes = list(self.textos) + [f"  limitação: {x}" for x in self.limitacoes]
-        return "\n".join(partes) or "Camada macro das carteiras sem snapshot nesta consulta."
-
-
-def _carregar_macro_carteiras(df: pd.DataFrame) -> MacroCarteiras:
-    """Snapshot macro por classe e deltas de impacto (Docker → arquivo publicado)."""
-    try:
-        from core.macro_data.database import descrever_fonte_macro, get_macro_source
-        from core.macro_data.global_context import load_global_macro_context
-        from core.macro_data.portfolio_context import format_portfolio_macro_context
-
-        fonte_macro = get_macro_source()
-        snapshots, impactos, limitacoes = load_global_macro_context(fonte_macro, df)
-        origem = descrever_fonte_macro(fonte_macro)
-        return MacroCarteiras(
-            impactos=dict(impactos),
-            textos=tuple(format_portfolio_macro_context(s, origem)
-                         for s in snapshots.values()),
-            limitacoes=tuple(limitacoes))
-    except Exception as exc:  # noqa: BLE001 - macro é insumo, não pode derrubar a tela
-        logger.exception("Falha ao carregar o contexto macro das carteiras")
-        return MacroCarteiras(falha=f"{type(exc).__name__}: {str(exc)[:120]}")
+_ROTULO_ACAO = rec.ROTULO_ACAO
+_ACCENT_ACAO = rec.ACCENT_ACAO
+_ORDEM_RESUMO_ACOES = rec.ORDEM_RESUMO_ACOES
+_POLITICA_REBALANCEAMENTO = rec.POLITICA_REBALANCEAMENTO
+texto_de_custo = rec.texto_de_custo
+_resumo_de_acoes = rec.resumo_de_acoes
+_texto_de_limiares_motor = rec.texto_de_limiares_motor
+_custos_por_classe = rec.custos_por_classe
+_gerar_recomendacoes = rec.gerar_recomendacoes
+MacroCarteiras = rec.MacroCarteiras
+_carregar_macro_carteiras = rec.carregar_macro_carteiras
 
 
 def _painel_recomendacoes(df: pd.DataFrame, ret: pd.DataFrame, pesos: dict,
@@ -760,7 +552,7 @@ def _painel_recomendacoes(df: pd.DataFrame, ret: pd.DataFrame, pesos: dict,
     mesmo padrão de fronteira de isolamento que
     `dashboard_geral._carteira_modelo_us` já usa entre módulos.
     """
-    st.markdown("#### Recomendações do motor de movimentação")
+    st.markdown(f"#### {rec.TITULO}")
 
     if macro is None:
         macro = _carregar_macro_carteiras(df)
@@ -770,7 +562,7 @@ def _painel_recomendacoes(df: pd.DataFrame, ret: pd.DataFrame, pesos: dict,
         registrar_limitacoes(macro.limitacoes,
                              modulo="views/portfolio_global.py:contexto_macro",
                              simbolos=df["symbol"] if "symbol" in df else ())
-        st.caption("O ajuste global considera a mudança desde a criação, com limites e custos; requer revisão humana.")
+        st.caption(rec.CAPTION_MACRO)
     else:
         aviso_lacuna(f"Contexto macro indisponível nesta consulta ({macro.falha}).",
                      codigo="tela.portfolio_global.macro_indisponivel")
@@ -780,11 +572,8 @@ def _painel_recomendacoes(df: pd.DataFrame, ret: pd.DataFrame, pesos: dict,
     # apagar o método que ele já conhece.
     pesos_alvo = None
     if bl is not None and bl.disponivel:
-        escolha = st.radio("Alvo do motor", (_ALVO_TILT, _ALVO_BL), horizontal=True,
-                           key=_CHAVE_ALVO_MOTOR,
-                           help="Tilt: o peso da meta inclinado pela média dos sinais. "
-                                "Black-Litterman: os pesos do painel acima (teóricos), "
-                                "ainda sujeitos a custo, banda e tetos.")
+        escolha = st.radio(rec.ROTULO_ALVO, (_ALVO_TILT, _ALVO_BL), horizontal=True,
+                           key=_CHAVE_ALVO_MOTOR, help=rec.AJUDA_ALVO)
         if escolha == _ALVO_BL:
             pesos_alvo = alvo_do_motor_bl(df, bl)
     try:
@@ -816,14 +605,9 @@ def _painel_recomendacoes(df: pd.DataFrame, ret: pd.DataFrame, pesos: dict,
     # o aviso que nomeia os ativos (mesmo padrao de sem_papel_symbols em
     # _painel_papeis).
     nao_calibrados = [a for a in acoes if not a.custo_calibrado]
-    card_metrica(
-        "Recomendações com custo não calibrado",
-        len(nao_calibrados),
-        positivo=(len(nao_calibrados) == 0),
-        accent="#FC5C7D" if nao_calibrados else "#00C896",
-        ajuda="Classe sem parâmetros de custo calibrados: "
-              "o motor recusa mexer até o custo real ser conhecido.",
-    )
+    cartao = rec.cartao_nao_calibrado(nao_calibrados)
+    card_metrica(cartao["titulo"], len(nao_calibrados), positivo=cartao["positivo"],
+                 accent=cartao["accent"], ajuda=cartao["ajuda"])
     if nao_calibrados:
         aviso_lacuna(
             f"{len(nao_calibrados)} recomendação(ões) com custo não calibrado, "
@@ -833,17 +617,9 @@ def _painel_recomendacoes(df: pd.DataFrame, ret: pd.DataFrame, pesos: dict,
 
     # Cards abertos, duas colunas — não um expander por recomendação. Na
     # carteira real são 41 recomendações: lê-las custava 41 cliques, e o que
-    # não se lê não influencia decisão nenhuma. A ordem segue o fluxo de
-    # decisão (_ORDEM_RESUMO_ACOES), não o alfabeto: quem precisa de ação vem
-    # antes de quem não precisa, e "manter" ocupando o topo empurrava para
-    # baixo justamente o que exige leitura.
-    # Dentro de cada ação, o peso atual decrescente, não o alfabeto: reduzir
-    # uma posição de 12% e reduzir uma de 0,4% aparecem lado a lado, e o
-    # alfabeto decidia qual vinha primeiro. Desempate pelo symbol para a ordem
-    # não variar entre renderizações com pesos iguais.
-    ordem = {chave: i for i, chave in enumerate(_ORDEM_RESUMO_ACOES)}
-    ordenadas = sorted(
-        acoes, key=lambda a: (ordem.get(a.acao, 99), -(a.peso_atual or 0.0), a.symbol))
+    # não se lê não influencia decisão nenhuma. A ordem (fluxo de decisão,
+    # depois peso atual decrescente) é a mesma da web: rec.ordenar_acoes.
+    ordenadas = rec.ordenar_acoes(acoes)
     for acao in ordenadas:
         detalhe_tecnico(
             "analisadores: " + (", ".join(sorted(acao.analisadores))
@@ -871,8 +647,8 @@ def _painel_recomendacoes(df: pd.DataFrame, ret: pd.DataFrame, pesos: dict,
 # ---------------------------------------------------------------------------
 
 _CHAVE_ALVO_MOTOR = "portfolio_global_alvo_motor"
-_ALVO_TILT = "Tilt por sinais (padrão)"
-_ALVO_BL = "Black-Litterman"
+_ALVO_TILT = rec.ALVO_TILT
+_ALVO_BL = rec.ALVO_BL
 
 # Regra e textos em core/portfolio_global_bl.py (mesma conta da web).
 _AVISO_TEORICO_BL = tela_bl.AVISO_TEORICO_BL

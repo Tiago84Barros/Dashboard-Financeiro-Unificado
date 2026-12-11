@@ -1,13 +1,14 @@
-"""Payload do Portfólio Global (etapas 4h1, 4h2 e 4h3a), só leitura.
+"""Payload do Portfólio Global (etapas 4h1, 4h2, 4h3a e 4h3b), só leitura.
 
 As três carteiras lidas como um único patrimônio: concentração, top-N,
 métricas, qualidade por classe e composição (4h1, ``core.portfolio_global_tela``),
 correlação, fatores, risco e papéis (4h2, ``core.portfolio_global_analise``)
-e o Black-Litterman com o benchmark composto (4h3a, ``core.portfolio_global_bl``).
-As contas são as mesmas do Streamlit.
+o Black-Litterman com o benchmark composto (4h3a, ``core.portfolio_global_bl``)
+e as recomendações do motor de movimentação (4h3b,
+``core.portfolio_global_recomendacoes``). As contas são as mesmas do Streamlit.
 
 Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo,
-recomendações, aporte e o chat. A API não grava nada: nem
+o aporte e o chat. A API não grava nada: nem
 alocação, nem lacuna. Avisos e detalhes técnicos vão nas listas do payload.
 """
 from __future__ import annotations
@@ -17,28 +18,36 @@ from typing import Any
 
 from api.comum import TelaIndisponivel
 from api.investimentos_payload import _json_seguro
+from core import portfolio_global_recomendacoes as rec
 from core import portfolio_global_tela as tela
+from core.global_portfolio import alocacao_bl
 from core.global_portfolio.aggregate import montar_posicoes
 from core.global_portfolio.returns import retornos_mensais
 from core.portfolio.repository import load_active_snapshots, load_allocation_targets
 from core.portfolio_global_analise import montar_analise
-from core.portfolio_global_bl import montar_black_litterman
+from core.portfolio_global_bl import alvo_do_motor_bl, montar_black_litterman
 
 _log = logging.getLogger("api")
 
 TITULO = "🌐 Portfólio Global"
 SUBTITULO = "As três carteiras lidas como um único patrimônio."
-NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo, as recomendações, "
-        "o aporte e o chat continuam no Streamlit por enquanto.")
+NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo, o aporte e o chat "
+        "continuam no Streamlit por enquanto.")
 AVISO_ANALISE_FALHOU = ("A correlação, os fatores, o risco e os papéis não puderam "
                         "ser calculados agora.")
 AVISO_BL_FALHOU = "O Black-Litterman não pôde ser calculado agora."
+AVISO_RECOMENDACOES_FALHOU = "As recomendações do motor não puderam ser calculadas agora."
+ALVOS_DO_MOTOR = ("tilt", "bl")
+
+# O cálculo do Black-Litterman que o painel usa; a API guarda o resultado para
+# o alvo "Black-Litterman" do motor, como o render() do Streamlit faz.
+_calcular_bl = alocacao_bl.black_litterman_global
 
 
 def _base() -> dict[str, Any]:
     return {"titulo": TITULO, "subtitulo": SUBTITULO, "nota": NOTA, "info": None,
             "avisos": [], "detalhes": [], "alocacao": None, "leitura": None,
-            "analise": None, "black_litterman": None}
+            "analise": None, "black_litterman": None, "recomendacoes": None}
 
 
 def _alocacao(alvos: dict, total_brl: float | None, renda_fixa: float | None) -> dict:
@@ -53,7 +62,8 @@ def _alocacao(alvos: dict, total_brl: float | None, renda_fixa: float | None) ->
     }
 
 
-def montar_portfolio_global() -> dict[str, Any]:
+def montar_portfolio_global(alvo_motor: str = "tilt") -> dict[str, Any]:
+    """``alvo_motor`` é o alvo das recomendações: ``tilt`` (padrão) ou ``bl``."""
     out = _base()
     try:
         snapshots = tela.carregar_snapshots(load_active_snapshots)
@@ -77,7 +87,8 @@ def montar_portfolio_global() -> dict[str, Any]:
     out["detalhes"] = leitura.pop("detalhes")
     out["leitura"] = leitura or None
     if out["leitura"] is not None:
-        _analise(out, snapshots, alvos, total_brl, alocacao.get("renda_fixa"))
+        _analise(out, snapshots, alvos, total_brl, alocacao.get("renda_fixa"),
+                 alvo_motor=alvo_motor)
     return _json_seguro(out)
 
 
@@ -89,8 +100,9 @@ def _carregar_carteira() -> dict:
 
 
 def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
-             renda_fixa: float | None) -> None:
-    """Correlação, fatores, risco, papéis e Black-Litterman, na ordem do Streamlit.
+             renda_fixa: float | None, *, alvo_motor: str = "tilt") -> None:
+    """Correlação, fatores, risco, papéis, Black-Litterman e recomendações, na
+    ordem do Streamlit.
 
     Uma única chamada a ``retornos_mensais``, como em ``render()`` da view:
     a análise e o Black-Litterman leem o mesmo quadro. Uma falha aqui não
@@ -108,14 +120,45 @@ def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
     out["avisos"].extend(analise.pop("avisos"))
     out["detalhes"].extend(analise.pop("detalhes"))
     out["analise"] = analise
+    guardado: dict = {}
+
+    def calcular(df_, ret_, *, restricoes):
+        guardado["res"] = _calcular_bl(df_, ret_, restricoes=restricoes)
+        return guardado["res"]
     try:
         painel = montar_black_litterman(df, ret, alvos, renda_fixa,
-                                        carregar_carteira=_carregar_carteira)
+                                        carregar_carteira=_carregar_carteira,
+                                        calcular=calcular)
     except Exception:  # noqa: BLE001 - a análise continua de pé
         _log.warning("Falha ao montar o Black-Litterman do portfólio global",
                      exc_info=True)
         out["avisos"].append(AVISO_BL_FALHOU)
+    else:
+        out["avisos"].extend(painel.pop("avisos"))
+        out["detalhes"].extend(painel.pop("detalhes"))
+        out["black_litterman"] = painel
+    _recomendacoes(out, df, ret, alvos, total_brl, guardado.get("res"), alvo_motor)
+
+
+def _recomendacoes(out: dict, df, ret, alvos: dict, total_brl: float | None,
+                   res_bl, alvo_motor: str) -> None:
+    """O painel do motor de movimentação, depois do Black-Litterman.
+
+    A escolha do alvo só existe com o BL disponível, como o rádio do
+    Streamlit. Uma falha aqui vira aviso e não derruba o resto da tela.
+    """
+    try:
+        pesos = dict(zip(df["symbol"], df["weight_global"]))
+        pesos_bl = (alvo_do_motor_bl(df, res_bl)
+                    if res_bl is not None and res_bl.disponivel else None)
+        macro = rec.carregar_macro_carteiras(df)
+        painel = rec.montar_recomendacoes(df, ret, pesos, alvos, total_brl, macro=macro,
+                                          pesos_bl=pesos_bl, alvo=alvo_motor)
+    except Exception:  # noqa: BLE001 - o resto da tela continua de pé
+        _log.warning("Falha ao montar as recomendações do portfólio global",
+                     exc_info=True)
+        out["avisos"].append(AVISO_RECOMENDACOES_FALHOU)
         return
     out["avisos"].extend(painel.pop("avisos"))
     out["detalhes"].extend(painel.pop("detalhes"))
-    out["black_litterman"] = painel
+    out["recomendacoes"] = painel
