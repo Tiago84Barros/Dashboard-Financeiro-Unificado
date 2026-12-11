@@ -134,12 +134,12 @@ def _cel_mercado(ln: dict) -> str:
 
 
 def _cel_preco_medio(ln: dict) -> str:
-    if not ln.get("preco_medio"):
+    if pt.valor_ou_none(ln.get("preco_medio")) is None:
         return '<span class="tp-nil">—</span>'
     base = _moeda(ln["preco_medio"])
-    pm_orig = ln.get("preco_medio_moeda_original")
-    if pm_orig and ln.get("moeda") == "USD":
-        return f'{base}<span class="tp-sm">US$&nbsp;{_num_br(float(pm_orig), 2)}</span>'
+    usd = pt.preco_medio_usd(ln)
+    if usd is not None:
+        return f'{base}<span class="tp-sm">US$&nbsp;{_num_br(usd, 2)}</span>'
     return base
 
 
@@ -150,7 +150,7 @@ def _cel_peso(v: float, escala: float) -> str:
 
 
 def _cel_setor(ln: dict) -> str:
-    return f'{_pct(ln.get("pct_setor"), 1)}<span class="tp-sm">{_e(ln.get("setor") or "—")}</span>'
+    return f'{_pct(ln.get("pct_setor"), 1)}<span class="tp-sm">{_e(pt.setor_visivel(ln))}</span>'
 
 
 def _cel_corretora(ln: dict) -> str:
@@ -161,7 +161,8 @@ def _cel_corretora(ln: dict) -> str:
 
 
 def _cel_div(v: float) -> str:
-    if not v:
+    v = pt.valor_ou_none(v)
+    if v is None:
         return '<span class="tp-nil">—</span>'
     return _moeda(v)
 
@@ -187,7 +188,7 @@ def render_tabela_posicoes(tabela: dict, fontes_ausentes: list[str] | None = Non
         '<div class="tp-head"><div>'
         f'<div class="tp-title">{pt.TITULO}</div>'
         f'<div class="tp-sub">{tot.get("n", 0)} ativos em {n_cls} '
-        f'{"tipo" if n_cls == 1 else "tipos"} · valor de mercado '
+        f'{pt.rotulo_tipos(n_cls)} · valor de mercado '
         f'{_moeda(tot.get("valor_mercado"))}</div>'
         f'</div><div class="tp-legend">{legenda}</div></div>'
     )

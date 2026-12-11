@@ -145,3 +145,17 @@ def test_montar_tela_tabela():
     assert tela["aviso_ausentes"] == "corretoras"
     assert [neg for neg, _ in tela["rodape"]] == ["Valores em R$", "% do setor", "1º aporte", "Corretora"]
     assert pt.montar_tela_tabela({"grupos": [], "total": {}}, None, HOJE) is None
+
+
+def test_data_aporte_sem_data_vira_traco():
+    nil = '<span class="tp-nil">—</span>'
+    assert tp.fmt_data_aporte(None, "extrato") == nil
+    assert tp.fmt_data_aporte("xx", "extrato") == nil
+
+
+def test_ajudantes_unicos_do_nucleo():
+    assert pt.rotulo_tipos(1) == "tipo" and pt.rotulo_tipos(2) == "tipos"
+    assert pt.valor_ou_none(0) is None and pt.valor_ou_none(3.5) == 3.5
+    assert pt.preco_medio_usd({"preco_medio_moeda_original": 480, "moeda": "USD", "preco_medio": 2400}) == 480.0
+    assert pt.preco_medio_usd({"preco_medio_moeda_original": 480, "moeda": "BRL", "preco_medio": 2400}) is None
+    assert pt.setor_visivel({"setor": ""}) == "—"

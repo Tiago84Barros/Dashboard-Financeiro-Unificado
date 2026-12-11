@@ -127,6 +127,27 @@ def maior_peso(tabela: dict) -> float:
                default=0.0)
 
 
+def rotulo_tipos(n: int) -> str:
+    return "tipo" if n == 1 else "tipos"
+
+
+def valor_ou_none(v: float | None) -> float | None:
+    """Valor zerado ou ausente vira None (a tela mostra "—")."""
+    return v or None
+
+
+def preco_medio_usd(ln: dict) -> float | None:
+    """Preço médio na moeda original, só para ativo em USD com preço médio."""
+    pm_orig = ln.get("preco_medio_moeda_original")
+    if pm_orig and ln.get("moeda") == "USD" and ln.get("preco_medio"):
+        return float(pm_orig)
+    return None
+
+
+def setor_visivel(ln: dict) -> str:
+    return ln.get("setor") or "—"
+
+
 def aviso_ausentes(ausentes: list[str] | None) -> str | None:
     nomes = [a for a in (ausentes or []) if a]
     return ", ".join(nomes) if nomes else None
@@ -134,22 +155,21 @@ def aviso_ausentes(ausentes: list[str] | None) -> str | None:
 
 def _linha(ln: dict, grupo: str, escala: float, hoje: date | None) -> dict[str, Any]:
     ap = aporte(ln.get("primeiro_aporte"), ln.get("aporte_fonte"), hoje)
-    pm_orig = ln.get("preco_medio_moeda_original")
     return {
         "ticker": ln["ticker"],
         "tag": tag_ativo(ln, grupo),
         "nome": nome_visivel(ln),
         "total_investido": ln["total_investido"],
         "quantidade_texto": fmt_quantidade(ln["quantidade"]),
-        "dividendos_12m": ln["dividendos_12m"] or None,
-        "preco_medio": ln.get("preco_medio") or None,
-        "preco_medio_usd": float(pm_orig) if pm_orig and ln.get("moeda") == "USD" and ln.get("preco_medio") else None,
+        "dividendos_12m": valor_ou_none(ln["dividendos_12m"]),
+        "preco_medio": valor_ou_none(ln.get("preco_medio")),
+        "preco_medio_usd": preco_medio_usd(ln),
         "valor_mercado": ln["valor_mercado"],
         "rentab_pct": ln.get("rentab_pct"),
         "pct_patrimonio": ln["pct_patrimonio"],
         "largura_peso": largura_peso(ln["pct_patrimonio"], escala),
         "pct_setor": ln.get("pct_setor"),
-        "setor": ln.get("setor") or "—",
+        "setor": setor_visivel(ln),
         "aporte_texto": ap["texto"],
         "aporte_nota": ap["nota"],
         "corretoras": list(ln.get("corretoras") or []),
@@ -169,7 +189,7 @@ def montar_tela_tabela(tabela: dict, fontes_ausentes: list[str] | None,
         "titulo": TITULO,
         "n_ativos": tot.get("n", 0),
         "n_tipos": n_cls,
-        "rotulo_tipos": "tipo" if n_cls == 1 else "tipos",
+        "rotulo_tipos": rotulo_tipos(n_cls),
         "colunas": [{"rotulo": r, "alinhamento": a, "dica": d} for r, a, d in COLUNAS],
         "grupos": [{
             "grupo": g["grupo"],
@@ -177,7 +197,7 @@ def montar_tela_tabela(tabela: dict, fontes_ausentes: list[str] | None,
             "icone": icone_grupo(g["grupo"]),
             "rotulo_n": rotulo_ativos(g["n"]),
             "total_investido": g["total_investido"],
-            "dividendos_12m": g["dividendos_12m"] or None,
+            "dividendos_12m": valor_ou_none(g["dividendos_12m"]),
             "valor_mercado": g["valor_mercado"],
             "pct_patrimonio": g["pct_patrimonio"],
             "linhas": [_linha(ln, g["grupo"], escala, hoje) for ln in g["linhas"]],
@@ -185,7 +205,7 @@ def montar_tela_tabela(tabela: dict, fontes_ausentes: list[str] | None,
         "total": {
             "n": tot.get("n", 0),
             "total_investido": tot.get("total_investido"),
-            "dividendos_12m": tot.get("dividendos_12m") or None,
+            "dividendos_12m": valor_ou_none(tot.get("dividendos_12m")),
             "valor_mercado": tot.get("valor_mercado"),
             "pct_patrimonio": tot.get("pct_patrimonio"),
         },
