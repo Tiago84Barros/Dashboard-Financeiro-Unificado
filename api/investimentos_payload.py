@@ -15,6 +15,7 @@ import core.investimentos_cards_tela as ct
 import core.investimentos_classe_tela as ic
 import core.investimentos_desempenho_tela as dt
 import core.investimentos_exterior_tela as ie
+import core.investimentos_fundamentos_tela as ft
 import core.investimentos_posicoes_tela as pt
 import core.investimentos_stress_tela as st_
 import core.investimentos_tesouro_painel_tela as tp
@@ -57,11 +58,11 @@ NOTA_SUBABA = "Esta subaba ainda está no Streamlit."
 # Mesmos rótulos e ordem do ``st.tabs`` da aba Análise em ``views/investimentos.py``.
 SUBABAS_ANALISE = [
     {"id": "visao_geral", "rotulo": "📋 Visão Geral", "disponivel": True},
-    {"id": "acoes", "rotulo": "📈 Ações", "disponivel": False},
-    {"id": "fiis", "rotulo": "🏢 FIIs", "disponivel": False},
+    {"id": "acoes", "rotulo": "📈 Ações", "disponivel": True},
+    {"id": "fiis", "rotulo": "🏢 FIIs", "disponivel": True},
     {"id": "tesouro", "rotulo": "🏦 Tesouro", "disponivel": True},
     {"id": "exterior", "rotulo": "🌎 Exterior", "disponivel": True},
-    {"id": "alertas", "rotulo": "🔔 Alertas", "disponivel": False},
+    {"id": "alertas", "rotulo": "🔔 Alertas", "disponivel": True},
     {"id": "stress", "rotulo": "🌪️ Stress", "disponivel": True},
 ]
 
@@ -882,4 +883,124 @@ def montar_analise_tesouro() -> dict[str, Any]:
         "conjuntura": conjuntura,
         "nota_chat": it.NOTA_CHAT,
         "avisos": avisos, "detalhes": detalhes,
+    })
+
+
+# ── Etapa 4e4: Ações, FIIs e Alertas ─────────────────────────────────────────
+# Os cards leem o Fundamentus e o yfinance (decisão do usuário de 11/12/2026:
+# a web pode buscá-los, como o Streamlit). A carga é cara: fica num cache do
+# processo, com trava, por 10 min — o mesmo TTL dos preços na Streamlit. Só
+# carga com fundamentos entra; falha não fixa "sem dados".
+_FUND_TTL_S = 600.0
+_fund_trava = threading.Lock()
+_fund_cache: dict[tuple, tuple[float, tuple[dict, dict]]] = {}
+
+
+def _limpar_cache_fundamentos() -> None:
+    with _fund_trava:
+        _fund_cache.clear()
+
+
+def _fundamentos_cacheados(classe: str, posicoes: list[dict]) -> tuple[dict, dict]:
+    """(fundamentos, preços) da classe, pelo mesmo leitor dos cards do Streamlit."""
+    tickers = ft.tickers_acoes(posicoes) if classe == "acoes" else ft.tickers_fiis(posicoes)
+    chave = (classe, tuple(sorted(tickers)))
+    with _fund_trava:
+        agora = time.monotonic()
+        achado = _fund_cache.get(chave)
+        if achado is not None and agora - achado[0] < _FUND_TTL_S:
+            fd, precos = achado[1]
+            return copy.deepcopy(fd), copy.deepcopy(precos)
+        carregar = ft.carregar_acoes if classe == "acoes" else ft.carregar_fiis
+        fd, precos = carregar(posicoes)
+        fd, precos = fd or {}, precos or {}
+        if fd:
+            _guardar_no_cache(_fund_cache, chave, agora, _FUND_TTL_S,
+                              (copy.deepcopy(fd), copy.deepcopy(precos)))
+        return fd, precos
+
+
+_NOME_FONTE = {"acoes": "fundamentos das ações (banco e Fundamentus)",
+               "fiis": "fundamentos dos FIIs (Fundamentus)"}
+
+
+def _ler_fundamentos(classe: str, posicoes: list[dict], avisos: list[str]) -> tuple[dict, dict]:
+    return ler_fonte(_NOME_FONTE[classe], lambda: _fundamentos_cacheados(classe, posicoes),
+                     ({}, {}), avisos)
+
+
+def _analise_classe_b3(classe: str, posicoes: list[dict], fundamentos: dict,
+                       avisos: list[str], detalhes: list[str]) -> tuple[dict, dict | None]:
+    """Médias da classe e confronto com o universo do banco, como o Streamlit."""
+    valuations = ic.montar_valuations_classe(classe, posicoes, fundamentos)
+    leitor = pdba.analise_acoes_db if classe == "acoes" else pdba.analise_fiis_db
+    chaves = tuple(sorted({str(p.get("ticker") or "").strip().upper()
+                           for p in posicoes if p.get("ticker")}))
+    db = ler_fonte("universo do banco", lambda: leitor(chaves), {}, avisos) or {}
+    confronto = ic.montar_confronto_universo(classe, db)
+    lacunas = list(valuations.get("lacunas") or [])
+    if classe == "fiis":
+        nota = ic.nota_vacancia(posicoes, fundamentos, valuations.get("resultado") or {})
+        if nota:
+            lacunas.append(nota)
+    lacunas += list((confronto or {}).get("lacunas") or [])
+    _unico(avisos, (lac["texto"] for lac in lacunas if lac.get("tipo") == "aviso"))
+    _unico(detalhes, (lac["texto"] for lac in lacunas if lac.get("tipo") == "detalhe"))
+    valuations = {c: v for c, v in valuations.items() if c not in ("lacunas", "resultado", "pelo_custo")}
+    if confronto is not None:
+        confronto = {c: v for c, v in confronto.items() if c != "lacunas"}
+    return valuations, confronto
+
+
+def montar_analise_acoes() -> dict[str, Any]:
+    """Sub-aba Ações da Análise: cards fundamentalistas, médias e confronto."""
+    acoes = ft.posicoes_acoes(_carteira().get("posicoes") or [])
+    if not acoes:
+        return {"tem_posicoes": False, "mensagem": ft.TEXTO_SEM_ACOES, "avisos": [], "detalhes": []}
+    avisos: list[str] = []
+    detalhes: list[str] = []
+    fd, precos = _ler_fundamentos("acoes", acoes, avisos)
+    cards = ler_fonte("cards das ações", lambda: ft.cards_acoes(acoes, fd, precos), [], avisos)
+    valuations, confronto = _analise_classe_b3(
+        "acoes", acoes, ft.fundamentos_por_ticker_acoes(acoes, fd), avisos, detalhes)
+    return _json_seguro({
+        "tem_posicoes": True, "cards": cards, "valuations": valuations, "confronto": confronto,
+        "nota_chat": ft.NOTA_CHAT, "avisos": avisos, "detalhes": detalhes,
+    })
+
+
+def montar_analise_fiis() -> dict[str, Any]:
+    """Sub-aba FIIs da Análise: cards fundamentalistas, médias e confronto."""
+    fiis = ft.posicoes_fiis(_carteira().get("posicoes") or [])
+    if not fiis:
+        return {"tem_posicoes": False, "mensagem": ft.TEXTO_SEM_FIIS, "avisos": [], "detalhes": []}
+    avisos: list[str] = []
+    detalhes: list[str] = []
+    proventos = _proventos(avisos) or {}
+    renda_por_ticker = {a["ticker"]: a["total"] for a in proventos.get("por_ativo_12m", [])}
+    fd, precos = _ler_fundamentos("fiis", fiis, avisos)
+    cards = ler_fonte("cards dos FIIs",
+                      lambda: ft.cards_fiis(fiis, fd, precos, renda_por_ticker), [], avisos)
+    valuations, confronto = _analise_classe_b3(
+        "fiis", fiis, ft.fundamentos_por_ticker_fiis(fiis, fd), avisos, detalhes)
+    return _json_seguro({
+        "tem_posicoes": True, "cards": cards, "valuations": valuations, "confronto": confronto,
+        "nota_chat": ft.NOTA_CHAT, "avisos": avisos, "detalhes": detalhes,
+    })
+
+
+def montar_analise_alertas() -> dict[str, Any]:
+    """Sub-aba Alertas: os mesmos fundamentos (e o mesmo cache) dos cards."""
+    posicoes = _carteira().get("posicoes") or []
+    avisos: list[str] = []
+    acoes = ft.posicoes_acoes(posicoes)
+    fiis = ft.posicoes_fiis(posicoes)
+    fd_acoes = _ler_fundamentos("acoes", acoes, avisos)[0] if acoes else {}
+    fd_fiis = _ler_fundamentos("fiis", fiis, avisos)[0] if fiis else {}
+    alertas = ler_fonte("alertas", lambda: ft.alertas_da_carteira(acoes, fd_acoes, fiis, fd_fiis),
+                        [], avisos)
+    return _json_seguro({
+        "alertas": alertas, "titulos_nivel": ft.TITULO_NIVEL,
+        "mensagem_vazia": ft.TEXTO_SEM_ALERTAS,
+        "avisos": avisos, "detalhes": [ft.DETALHE_ALERTAS_FONTE],
     })
