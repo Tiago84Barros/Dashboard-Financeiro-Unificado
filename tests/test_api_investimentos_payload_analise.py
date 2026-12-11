@@ -337,8 +337,10 @@ def _desempenho_falsos(monkeypatch, chamadas=None, mercado=None):
 
     def _proibido(*_a, **_k):
         raise AssertionError("a API não grava lacuna")
-    monkeypatch.setattr("core.lacunas.aviso_lacuna", _proibido, raising=False)
-    monkeypatch.setattr("core.lacunas.registrar_lacuna", _proibido, raising=False)
+    monkeypatch.setattr("design.lacunas.aviso_lacuna", _proibido)
+    monkeypatch.setattr("design.lacunas.registrar_lacuna", _proibido)
+    monkeypatch.setattr("core.lacunas.registrar_lacuna", _proibido)
+    monkeypatch.setattr("core.lacunas.registro.registrar_lacuna", _proibido)
     return json
 
 

@@ -380,7 +380,8 @@ def visiveis_de_inicio(nomes: list[str]) -> set[str]:
     return (set(nomes) & dc.INICIAIS) or set(nomes)
 
 
-def _amostradas(series: dict, freq: str | None) -> tuple[dict, list[str]]:
+def amostradas(series: dict, freq: str | None) -> tuple[dict, list[str]]:
+    """As séries amostradas para o gráfico e os nomes não vazios, na ordem de ``CATEGORIAS``."""
     if freq:
         series = {n: dc.amostrar_para_grafico(s, freq) for n, s in series.items()}
     nomes = [c.nome for c in dc.CATEGORIAS if c.nome in series and not series[c.nome].empty]
@@ -389,7 +390,7 @@ def _amostradas(series: dict, freq: str | None) -> tuple[dict, list[str]]:
 
 def series_grafico(series: dict, freq: str | None) -> list[dict]:
     """Uma entrada por linha do gráfico, na ordem de ``CATEGORIAS``."""
-    series, nomes = _amostradas(series, freq)
+    series, nomes = amostradas(series, freq)
     visiveis = visiveis_de_inicio(nomes)
     saida = []
     for nome in nomes:
@@ -402,7 +403,7 @@ def series_grafico(series: dict, freq: str | None) -> list[dict]:
 
 def pontos_grafico(series: dict, freq: str | None) -> list[dict]:
     """As datas de todas as linhas amostradas, em ordem, com o valor de cada uma."""
-    series, nomes = _amostradas(series, freq)
+    series, nomes = amostradas(series, freq)
     datas = sorted({d for n in nomes for d in series[n].index})
     saida = []
     for d in datas:

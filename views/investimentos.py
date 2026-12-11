@@ -1068,7 +1068,7 @@ def _marcar_eventos(fig: go.Figure, eventos: list[dict], x_min, x_max) -> list[d
     dentro = [e for e in eventos or [] if x_min <= e["data"] <= x_max]
     largura = (x_max - x_min) or pd.Timedelta(days=1)
     for i, ev in enumerate(dentro):
-        cor = _COR_NEGATIVO if ev["variacao"] < 0 else _COR_POSITIVO
+        cor = _COR_NEGATIVO if _desemp.tom_evento(ev) == "negativo" else _COR_POSITIVO
         fig.add_shape(type="line", x0=ev["data"], x1=ev["data"], xref="x",
                       y0=0, y1=1, yref="paper", layer="below",
                       line={"color": cor, "width": 1, "dash": "dot"})
@@ -1094,11 +1094,9 @@ def _fig_desempenho_categorias(series: dict, freq: str | None = None,
     iniciais nascem ``legendonly`` -- fora do gráfico e da escala do eixo,
     mas a um clique.
     """
-    from core.desempenho_categorias import CATEGORIAS, POR_NOME, amostrar_para_grafico
+    from core.desempenho_categorias import POR_NOME
 
-    if freq:
-        series = {n: amostrar_para_grafico(s, freq) for n, s in series.items()}
-    nomes = [c.nome for c in CATEGORIAS if c.nome in series and not series[c.nome].empty]
+    series, nomes = _desemp.amostradas(series, freq)
     visiveis = _visiveis_de_inicio(nomes)
     fig = go.Figure()
     if not nomes:
