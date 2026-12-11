@@ -160,7 +160,7 @@ def medir(gravacao: bool = False) -> dict:
     engine = create_engine(_warehouse_url().replace("postgresql://", "postgresql+psycopg2://"))
     with engine.connect() as conn:
         quadros = pit._load_frames(conn)
-        gravados = pit._load_dividendos_gravados(conn) if gravacao else None
+        gravados = pit._load_dividendos_gravados(conn, com_conhecimento=False) if gravacao else None
         fita = pit._load_fita_mensal(conn)
         fita_diaria = pit._load_fita_diaria(conn)
         bruto = pd.read_sql(text(
