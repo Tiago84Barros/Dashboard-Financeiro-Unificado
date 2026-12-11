@@ -4,21 +4,15 @@ import { useFiltroUrl } from "@/kit/Filtros"
 import { Secao } from "@/kit/Secao"
 import { casasFixas, moeda, valido } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
-import type { Tom } from "@/types"
 import { buscarAnalisePosicoes } from "./api"
+import { CardDoAtivo } from "./CardDoAtivo"
 import { DetalhesTecnicos } from "./Risco"
-import type { CardAtivo, ClasseCards, GrupoPosicoes, LinhaPosicao, PosicoesInvest, TabelaPosicoes, TomCard } from "./tipos"
+import { corDoTomCard } from "./tomCard"
+import type { ClasseCards, GrupoPosicoes, LinhaPosicao, PosicoesInvest, TabelaPosicoes } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const ND = "—"
 const alinhar = { l: "text-left", r: "text-right", c: "text-center" } as const
-
-/** Tom do card → cor. `suave`/`sem_base` apagam; `muted` é o texto normal. */
-function corDoTomCard(t: TomCard): string {
-  if (t === "suave" || t === "sem_base") return "var(--texto-suave)"
-  if (t === "muted") return "var(--texto)"
-  return corDoTom(t as Tom)
-}
 
 const dinheiro = (v: number | null | undefined) => (valido(v) ? moeda(v) : ND)
 const pct = (v: number | null | undefined, casas: number) => (valido(v) ? `${casasFixas(v, casas)}%` : ND)
@@ -160,44 +154,6 @@ function Tabela({ t }: { t: TabelaPosicoes }) {
   )
 }
 
-function Card({ c }: { c: CardAtivo }) {
-  return (
-    <div data-testid={`card-${c.ticker}`} className="rounded-md border border-t-4 p-3"
-         style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderTopColor: c.cor }}>
-      <div className="mb-2 flex items-center gap-2">
-        <span data-testid="card-iniciais" className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[0.6rem] font-bold"
-              style={{ background: `color-mix(in srgb, ${c.cor} 25%, var(--cartao))`, color: "var(--texto)" }}>
-          {c.iniciais}
-          {c.logo && (
-            <img src={c.logo} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain"
-                 onError={(e) => { e.currentTarget.style.display = "none" }} />
-          )}
-        </span>
-        <div className="min-w-0">
-          <div className="truncate text-sm font-extrabold">{c.nome_curto}</div>
-          <div className="text-xs" style={suave}>{c.ticker}</div>
-        </div>
-      </div>
-      <span data-testid="card-classe" className="mb-2 inline-block rounded px-1.5 py-0.5 text-[0.58rem] font-bold uppercase tracking-widest"
-            style={{ background: `${c.cor}33`, color: "var(--texto)" }}>{c.classe}</span>
-      <dl className="space-y-1 text-sm">
-        {c.metricas.map((m, i) => (
-          <div key={`${m.rotulo}-${i}`} data-testid="card-metrica" className="flex items-baseline justify-between gap-2">
-            <dt className="text-xs" style={suave}>
-              {m.rotulo}
-              {m.eh_cotacao && (
-                <span data-testid="card-ponto" aria-hidden className="ml-1 inline-block h-[7px] w-[7px] rounded-full align-middle"
-                      style={{ background: corDoTomCard(c.cotacao.ponto_tom) }} />
-              )}
-            </dt>
-            <dd className="font-semibold" style={{ color: corDoTomCard(m.tom) }}>{m.valor}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  )
-}
-
 function Cards({ classes }: { classes: ClasseCards[] }) {
   return (
     <div className="mt-4 space-y-6">
@@ -213,7 +169,7 @@ function Cards({ classes }: { classes: ClasseCards[] }) {
               </span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {k.cards.map((c) => <Card key={c.ticker} c={c} />)}
+              {k.cards.map((c) => <CardDoAtivo key={c.ticker} c={c} />)}
             </div>
           </div>
         )

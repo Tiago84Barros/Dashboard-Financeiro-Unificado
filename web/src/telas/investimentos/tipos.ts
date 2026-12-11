@@ -262,3 +262,15 @@ export interface ClasseCards {
 export interface PosicoesInvest {
   tem_posicoes: boolean; tabela: TabelaPosicoes | null; classes: ClasseCards[]; avisos: string[]; detalhes: string[]
 }
+
+// ── Etapa 4e3a: Análise › Exterior ──
+export interface KpiTexto { id: string; titulo: string; valor: string; detalhe: string; tom: Tom }
+export interface CardMedia { chave: string; rotulo: string; valor: string }
+export interface GradeMedias { titulo: string; sub: string; cards: CardMedia[]; info: string | null }
+export interface ValuationsClasse { titulo: string; disponivel: boolean; info: string | null; grades: GradeMedias[]; legenda: string | null; colunas: number }
+export interface LinhaConfronto { ticker: string; subtitulo: string; nota: string; badge: string; tom: Tom; extras: string[] }
+export interface ConfrontoUniverso { titulo: string; estado: "erro" | "vazio" | "ok"; mensagem: string | null; linhas: LinhaConfronto[]; rodape: string | null }
+export type AnaliseExteriorPayload =
+  | { tem_posicoes: false; mensagem: string; avisos: string[]; detalhes: string[] }
+  | { tem_posicoes: true; titulo: string; subtitulo: string; kpis: KpiTexto[]; titulo_posicoes: string; cards: CardAtivo[];
+      valuations: ValuationsClasse | null; confronto: ConfrontoUniverso | null; nota_chat: string; avisos: string[]; detalhes: string[] }

@@ -1,4 +1,5 @@
 import { Abas } from "@/kit/Abas"
+import { AnaliseExterior } from "./AnaliseExterior"
 import { AnaliseStress } from "./AnaliseStress"
 import { AnaliseVisaoGeral } from "./AnaliseVisaoGeral"
 import type { AbaInvest } from "./tipos"
@@ -6,6 +7,7 @@ import type { AbaInvest } from "./tipos"
 /** Subabas já migradas para a web; as outras mostram a nota da API. */
 function conteudoSubaba(sub: AbaInvest, nota: string) {
   if (sub.disponivel && sub.id === "visao_geral") return <AnaliseVisaoGeral />
+  if (sub.disponivel && sub.id === "exterior") return <AnaliseExterior />
   if (sub.disponivel && sub.id === "stress") return <AnaliseStress />
   return <p style={{ color: "var(--texto-suave)" }}>{nota}</p>
 }

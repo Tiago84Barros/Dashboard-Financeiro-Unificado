@@ -1,5 +1,6 @@
 import { vi } from "vitest"
-import type { AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
+import type { Tom } from "@/types"
+import type { AnaliseExteriorPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -18,7 +19,7 @@ export const baseInvFixture: BaseInvest = {
         { id: "acoes", rotulo: "📈 Ações", disponivel: false },
         { id: "fiis", rotulo: "🏢 FIIs", disponivel: false },
         { id: "tesouro", rotulo: "🏦 Tesouro", disponivel: false },
-        { id: "exterior", rotulo: "🌎 Exterior", disponivel: false },
+        { id: "exterior", rotulo: "🌎 Exterior", disponivel: true },
         { id: "alertas", rotulo: "🔔 Alertas", disponivel: false },
         { id: "stress", rotulo: "🌪️ Stress", disponivel: true },
       ],
@@ -579,3 +580,37 @@ export const posicoesFixture: PosicoesInvest = {
   avisos: [], detalhes: [],
 }
 export const posicoesVaziaFixture: PosicoesInvest = { tem_posicoes: false, tabela: null, classes: [], avisos: [], detalhes: [] }
+
+// ── Etapa 4e3a: Análise › Exterior (sintético) ──
+const kpiExt = (id: string, titulo: string, valor: string, detalhe: string, tom: Tom = "texto") => ({ id, titulo, valor, detalhe, tom })
+const gradeExt = (titulo: string, sub: string): GradeMedias => ({
+  titulo, sub, info: null,
+  cards: [{ chave: "pe", rotulo: "P/L", valor: "20.0" }, { chave: "pb", rotulo: "P/VP", valor: "—" }, { chave: "roe", rotulo: "ROE", valor: "15.0%" }],
+})
+export const exteriorFixture: AnaliseExteriorPayload = {
+  tem_posicoes: true,
+  titulo: "🌎 Exterior", subtitulo: "2 ativos · valores em R$",
+  kpis: [
+    kpiExt("investido", "Investido", "R$ 1.000,00", "custo"), kpiExt("mercado", "Valor de mercado", "R$ 1.200,00", "2 ativos"),
+    kpiExt("retorno", "Retorno", "+20.0%", "sem custo", "positivo"), kpiExt("peso", "Peso na carteira", "25.0%", "do patrimônio", "info"),
+    kpiExt("renda", "Renda 12M", "R$ 50,00", "proventos", "alerta"), kpiExt("dy", "DY", "4.2%", "renda / mercado"),
+  ],
+  titulo_posicoes: "🗂️ Posições do Exterior",
+  cards: [cardPos("USAA", "#F5A623"), cardPos("USBB", "#4C9BE8")],
+  valuations: {
+    titulo: "📊 Médias de valuation", disponivel: true, info: null, colunas: 3,
+    grades: [gradeExt("Simples", "Média simples"), gradeExt("Ponderada", "Média ponderada")],
+    legenda: "Médias sobre os ativos com dado.",
+  },
+  confronto: {
+    titulo: "🆚 Confronto com o universo dos EUA", estado: "ok", mensagem: null, rodape: "Nota de 0 a 100.",
+    linhas: [
+      { ticker: "USAA", subtitulo: "Empresa <b>&", nota: "72.5", badge: "Forte", tom: "positivo", extras: ["Setor X", "Porte Y"] },
+      { ticker: "USBB", subtitulo: "Empresa B", nota: "40.0", badge: "Fraco", tom: "negativo", extras: [] },
+    ],
+  },
+  nota_chat: "Pergunte ao chat sobre o exterior.", avisos: [], detalhes: ["Fonte: universo dos EUA."],
+}
+export const exteriorSemPosicoesFixture: AnaliseExteriorPayload = {
+  tem_posicoes: false, mensagem: "Nenhuma posição no exterior.", avisos: [], detalhes: ["Sem posições."],
+}

@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, VisaoGeralInvest } from "./tipos"
+import type { AnaliseExteriorPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, VisaoGeralInvest } from "./tipos"
 
 const RAIZ = "/api/investimentos"
 
@@ -15,6 +15,7 @@ export const buscarAnaliseVisaoGeral = () => buscarJson<VisaoGeralInvest>(`${RAI
 export const buscarAnaliseDesempenho = (periodo: string) =>
   buscarJson<DesempenhoInvest>(`${RAIZ}/analise/desempenho?${new URLSearchParams({ periodo })}`)
 export const buscarAnalisePosicoes = () => buscarJson<PosicoesInvest>(`${RAIZ}/analise/posicoes`)
+export const buscarAnaliseExterior = () => buscarJson<AnaliseExteriorPayload>(`${RAIZ}/analise/exterior`)
 export const buscarAnaliseStress = () => buscarJson<StressInvest>(`${RAIZ}/analise/stress`)
 
 /** `ativos` ausente = padrão da API (5 maiores); vazio (`ativos=`) = seleção limpa pelo usuário. */
