@@ -19,6 +19,7 @@ de processo com prazo. Falha nunca é guardada.
 """
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -31,7 +32,7 @@ import core.criacao_portfolio_eua as cr
 import core.portao_inteligencia_texto as portao
 import core.revisao_carteira as revisao
 import core.us_data as us
-from api.empresas_americanas_payload import _selo
+from api.empresas_americanas_payload import MERCADO, _selo
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
 from core.carteira_salva_resumo import resumo_da_carteira_salva
 from core.market_companies import translate_us_industry
@@ -140,14 +141,14 @@ def montar_spec() -> dict[str, Any]:
     """Controles, perfis e textos da aba, antes de rodar."""
     valores = cr.valores_iniciais()
     out: dict[str, Any] = {
-        "titulo": TITULO, "metadados": [{"rotulo": "Vitrine", "valor": ""}],
+        "titulo": TITULO, "metadados": [{"rotulo": "Mercado", "valor": MERCADO},
+                                       {"rotulo": "Vitrine", "valor": ""}],
         "avisos": [], "detalhes": [cr.DUAS_ETAPAS], "vazio": None,
         "parametros": list(cr.PARAMETROS), "perfis": cr.perfis(),
         "valores": valores, "perfil": cr.estado_perfil(valores),
         "historico_disponivel": False, "textos": _textos(),
     }
     _selo(out)
-    out["detalhes"] = [cr.DUAS_ETAPAS] + out["detalhes"][1:]
     if _offline():
         out["vazio"] = cr.SEM_DADOS
         return _json_seguro(out)
@@ -250,7 +251,9 @@ def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
     if result.get("macro_snapshot") is None:
         out["avisos"].append(cr.MACRO_INDISPONIVEL)
     else:
-        out["detalhes"].append(cr.texto_macro_fonte(result))
+        fonte = cr.texto_macro_fonte(result)
+        if fonte:
+            out["detalhes"].append(fonte)
         out["macro"] = {"contexto": cr.MACRO_CONTEXTO}
 
     out["composicao"] = cr.kpis_composicao(result)
@@ -314,7 +317,8 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
             out["vazio"] = cr.SEM_SCORE
             return _json_seguro(out)
         painel = _painel()
-        chave = tuple(sorted(params_to_dict(params).items()))
+        # entry_weights é dict: a chave vira texto JSON estável.
+        chave = (json.dumps(params_to_dict(params), sort_keys=True, default=str),)
         candidatos = _com_cache(
             _candidatos_cache, chave, _CANDIDATOS_TTL_S,
             lambda: us.portfolio_candidates_with_renda_sustentavel(scored, params))
