@@ -219,6 +219,48 @@ def selo(modulo: str, carimbo, preco=None) -> dict:
     }
 
 
+def selo_medido(modulo: str, ler_carimbo, ler_preco) -> dict | None:
+    """``selo`` do módulo, ou ``None`` se não deu para medir.
+
+    ``ler_carimbo``/``ler_preco`` são chamadas sem argumento que devolvem o
+    carimbo e a data do preço (o Streamlit passa as versões com cache, a API as
+    diretas). Falha em silêncio de propósito: frescor é contexto do ranking,
+    não o ranking, e banco fora do ar não derruba a tela. Sem a data do preço,
+    vale a publicação.
+    """
+    try:
+        carimbo = ler_carimbo()
+    except Exception:  # noqa: BLE001 - contexto nao derruba a tela
+        return None
+    try:
+        preco = ler_preco()
+    except Exception:  # noqa: BLE001 - sem a data do preco, vale a publicacao
+        preco = None
+    try:
+        return selo(modulo, carimbo, preco=preco)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def mensagem_do_selo(dados: dict | None) -> tuple[str, str] | None:
+    """O que a tela diz sobre o selo: ``("aviso", texto)`` quando a vitrine
+    venceu, ``("detalhe", texto)`` no resto, ``None`` sem selo.
+
+    A gradação é o ponto: um alerta em todo carregamento treina a pessoa a não
+    ler o alerta, e aí o aviso que importa some junto com os outros.
+    """
+    if not dados:
+        return None
+    if dados.get("vencida"):
+        return "aviso", f"Vitrine fora do prazo de publicação: {dados['texto']}"
+    if dados.get("idade") is None or dados.get("idade", 0) < 0:
+        return "detalhe", f"Frescor dos dados: {dados['texto']}"
+    preco = (f" Preço mais recente: {dados['preco_as_of']}."
+             if dados.get("preco_as_of") else "")
+    return "detalhe", (f"Vitrine publicada em {dados['as_of']} "
+                       f"(alvo de atualização: {dados['alvo']} dia(s)).{preco}")
+
+
 def resumo_curto(dados: dict) -> str:
     """Uma linha para o cabeçalho da página, sem esconder o que não se sabe."""
     idade = dados.get("idade")

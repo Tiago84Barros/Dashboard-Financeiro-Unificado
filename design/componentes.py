@@ -629,43 +629,24 @@ def frescor_da_vitrine(modulo: str) -> dict | None:
     e contexto do ranking, nao o ranking. Banco fora do ar nao pode derrubar a
     tela que o usuario abriu para ver a recomendacao.
     """
-    try:
-        from core.frescor import selo
-        carimbo = _carimbo_cacheado(modulo)
-    except Exception:  # noqa: BLE001 - contexto nao derruba a tela
-        return None
-    try:
-        preco = _preco_cacheado(modulo)
-    except Exception:  # noqa: BLE001 - sem a data do preco, vale a publicacao
-        preco = None
-    try:
-        return selo(modulo, carimbo, preco=preco)
-    except Exception:  # noqa: BLE001
-        return None
+    from core.frescor import selo_medido
+    return selo_medido(modulo, lambda: _carimbo_cacheado(modulo),
+                       lambda: _preco_cacheado(modulo))
 
 
 def selo_de_frescor(modulo: str, dados: dict | None = None) -> None:
-    """Declara a idade da vitrine: discreto no prazo, alto quando vence.
-
-    A gradacao e o ponto. Um card de alerta em todo carregamento treina a pessoa
-    a nao ler o card -- e ai o aviso que importa some junto com os outros.
-    """
+    """Declara a idade da vitrine: discreto no prazo, alto quando vence
+    (`core.frescor.mensagem_do_selo`, a mesma regra da API da web)."""
+    from core.frescor import mensagem_do_selo
     dados = dados if dados is not None else frescor_da_vitrine(modulo)
-    if not dados:
+    mensagem = mensagem_do_selo(dados)
+    if mensagem is None:
         return
-    if dados.get("vencida"):
-        aviso_lacuna(f"Vitrine fora do prazo de publicação: {dados['texto']}",
-                     codigo=f"tela.componentes.vitrine_vencida.{modulo}")
-    elif dados.get("idade") is None or dados.get("idade", 0) < 0:
-        detalhe_tecnico(f"Frescor dos dados: {dados['texto']}",
-                        codigo=f"componentes.frescor_vitrine.{modulo}")
+    nivel, texto = mensagem
+    if nivel == "aviso":
+        aviso_lacuna(texto, codigo=f"tela.componentes.vitrine_vencida.{modulo}")
     else:
-        preco = (f" Preço mais recente: {dados['preco_as_of']}."
-                 if dados.get("preco_as_of") else "")
-        detalhe_tecnico(
-            f"Vitrine publicada em {dados['as_of']} "
-            f"(alvo de atualização: {dados['alvo']} dia(s)).{preco}",
-            codigo=f"componentes.frescor_vitrine.{modulo}")
+        detalhe_tecnico(texto, codigo=f"componentes.frescor_vitrine.{modulo}")
 
 
 # ── Atualidade trimestral da B3 (B3-02) ─────────────────────────────────────

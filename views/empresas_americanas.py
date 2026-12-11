@@ -25,6 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import core.us_data as us
 from core.busca_empresa import buscar_empresas
 from core.crescimento import sem_ano_em_curso, ultimo_preco_nao_positivo
+from core.empresas_por_setor import NOTA_PARECIDOS, resolver_busca
 from core.glossario import (
     RANK_IC_CURTO,
     RANK_IC_ESCALA,
@@ -36,7 +37,6 @@ from core.llm_context_ativo import build_us_ativo_context
 from core.macro_data.database import descrever_fonte_macro, get_macro_source
 from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
 from core.market_companies import (
-    filter_market_companies,
     localize_us_company_frame,
     normalize_us_companies,
     translate_us_industry,
@@ -400,26 +400,14 @@ def _tab_empresas_setor(status: dict) -> None:
         placeholder="Digite e pressione Enter", key="us_company_search",
     )
     if query:
-        # Ticker exato ou nome que aponta uma única empresa abre a análise
-        # direto. O filtro de cards também casa setor/indústria; só pula para a
-        # análise quando ele concorda que sobrou uma empresa só — "software" não
-        # pode sumir com o setor inteiro por casar o nome de uma empresa.
-        candidatos = buscar_empresas(query, companies, col_ticker="ticker",
-                                     col_nome="company_name")
-        filtradas = filter_market_companies(companies, query)
-        exato = query.strip().upper() in set(companies["ticker"])
-        if exato or (len(candidatos) == 1 and len(filtradas) == 1
-                     and filtradas["ticker"].iloc[0] == candidatos[0][0]):
-            st.session_state["us_selected_ticker"] = candidatos[0][0]
+        busca = resolver_busca(companies, query)
+        if busca["abrir"]:
+            st.session_state["us_selected_ticker"] = busca["abrir"]
             st.session_state["us_active_tab"] = 1
             st.rerun()
-        if filtradas.empty and candidatos:
-            # Nada casou literalmente, mas a busca aproximada achou (erro de
-            # digitação no nome): mostra esses cards em vez de grade vazia.
-            alvo = {tk for tk, _ in candidatos}
-            filtradas = companies[companies["ticker"].isin(alvo)].reset_index(drop=True)
-            st.caption("Nenhuma correspondência exata — mostrando nomes parecidos.")
-        companies = filtradas
+        if busca["parecidos"]:
+            st.caption(NOTA_PARECIDOS)
+        companies = busca["empresas"]
     render_sector_grid(
         companies, key_prefix="us", selected_ticker=st.session_state.get("us_selected_ticker"),
         selected_state_key="us_selected_ticker", active_state_key="us_active_tab",
