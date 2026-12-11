@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -9,7 +10,8 @@ import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { Analise, Cartoes } from "./Analise"
 import { buscarPortfolioGlobal } from "./api"
 import { BlackLitterman } from "./BlackLitterman"
-import type { AlocacaoPg, AtivoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
+import { Recomendacoes } from "./Recomendacoes"
+import type { AlocacaoPg, AlvoMotor, AtivoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
@@ -119,7 +121,7 @@ function Leitura({ l }: { l: LeituraPg }) {
   )
 }
 
-function Conteudo({ p }: { p: PortfolioGlobal }) {
+function Conteudo({ p, aoTrocarAlvo }: { p: PortfolioGlobal; aoTrocarAlvo: (a: AlvoMotor) => void }) {
   return (
     <div className="space-y-4">
       <header>
@@ -137,6 +139,7 @@ function Conteudo({ p }: { p: PortfolioGlobal }) {
         </>
       )}
       {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
+      {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} />}
       {p.avisos.length > 0 && (
         // Lista recolhida, como na Inteligência: cada seção já mostra "—" no lugar do dado que faltou.
         <details className="rounded-lg border" style={borda}>
@@ -151,7 +154,15 @@ function Conteudo({ p }: { p: PortfolioGlobal }) {
   )
 }
 
-/** Tela 🌐 Portfólio Global (etapas 4h1, 4h2 e 4h3a): só leitura — composição, correlação, fatores, risco, papéis e Black-Litterman. */
+/**
+ * Tela 🌐 Portfólio Global (etapas 4h1 a 4h3b): só leitura — composição, correlação, fatores, risco, papéis,
+ * Black-Litterman e recomendações do motor. Trocar o alvo do motor busca a tela de novo, como o rerun do Streamlit.
+ */
 export function TelaPortfolioGlobal() {
-  return <CarregaDados buscar={buscarPortfolioGlobal}>{(p) => <Conteudo p={p} />}</CarregaDados>
+  const [alvo, setAlvo] = useState<AlvoMotor>("tilt")
+  return (
+    <CarregaDados buscar={() => buscarPortfolioGlobal(alvo)} chave={alvo}>
+      {(p) => <Conteudo p={p} aoTrocarAlvo={setAlvo} />}
+    </CarregaDados>
+  )
 }

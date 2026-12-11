@@ -1071,7 +1071,11 @@ def test_recomendacoes_desempatam_por_peso_dentro_da_mesma_acao():
     Reduzir 12% do patrimonio e reduzir 0,4% apareciam lado a lado com o
     alfabeto decidindo qual vinha primeiro."""
     import inspect
-    fonte = inspect.getsource(portfolio_global._painel_recomendacoes)
+
+    from core import portfolio_global_recomendacoes as rec
+    # A ordem mora no core, a mesma da web; a tela chama a função.
+    assert "rec.ordenar_acoes(" in inspect.getsource(portfolio_global._painel_recomendacoes)
+    fonte = inspect.getsource(rec.ordenar_acoes)
     assert "-(a.peso_atual or 0.0)" in fonte
     assert "a.symbol" in fonte      # desempate deterministico continua
 
