@@ -143,3 +143,82 @@ def test_golden(caso, monkeypatch):
         pytest.skip("golden gravado")
     esperado = json.loads(GOLDEN.read_text("utf-8"))[caso]
     assert obtido == esperado
+
+
+# ── Núcleo, direto ───────────────────────────────────────────────────────────
+
+from core import investimentos_classe_tela as nucleo  # noqa: E402
+
+
+def test_nucleo_sem_streamlit():
+    codigo = ("import sys, core.investimentos_classe_tela; "
+              "sys.exit(1 if 'streamlit' in sys.modules else 0)")
+    raiz = Path(__file__).resolve().parent.parent
+    assert subprocess.run([sys.executable, "-c", codigo], cwd=raiz).returncode == 0
+    assert "streamlit" not in Path(nucleo.__file__).read_text("utf-8")
+
+
+def test_valuations_indisponivel_sem_fundamento():
+    d = nucleo.montar_valuations_classe("exterior", _EXT, {})
+    assert d["disponivel"] is False
+    assert d["grades"] == []
+    assert d["info"] == "Esta análise não está disponível no momento."
+    assert [x["codigo"] for x in d["lacunas"]] == [
+        "tela.carteira.valuation_classe_sem_media"]
+
+
+def test_valuations_cards_com_e_sem_dado():
+    d = nucleo.montar_valuations_classe("exterior", _EXT, _EXT_FUND)
+    assert d["disponivel"] is True and len(d["grades"]) == 2
+    assert d["titulo"] == "📐 Médias de Exterior na carteira"
+    cards = {c["chave"]: c["valor"] for c in d["grades"][0]["cards"]}
+    assert cards["p_fcf"] == "—"
+    assert cards["pe"] == f"{(1000 * 20 + 3000 * 10) / 4000:.2f}x"
+    assert cards["ev_ebitda"] == "10.00x"
+    assert d["grades"][0]["titulo"] == "Pelo valor de mercado"
+    assert d["grades"][1]["info"] is None
+    assert d["legenda"]
+
+
+def test_valuations_sem_custo():
+    d = nucleo.montar_valuations_classe("exterior", _EXT_SEM_CUSTO, _EXT_FUND)
+    assert d["grades"][1]["cards"] == []
+    assert d["grades"][1]["info"].startswith("Sem custo de aquisição conhecido")
+    assert any(x["codigo"] == "tela.carteira.valuation_classe_sem_custo"
+               for x in d["lacunas"])
+
+
+def test_nota_vacancia_so_com_fonte():
+    res = dpv.aggregate_valuations(_FII, _FII_FUND, ("vacancia_financ",))
+    nota = nucleo.nota_vacancia(_FII, _FII_FUND, res)
+    assert nota["tipo"] == "detalhe"
+    assert nota["codigo"] == "carteira.valuation_vacancia_financeira_fonte"
+    assert nucleo.nota_vacancia(_FII, {}, res) is None
+
+
+def test_confronto_none_para_vazio():
+    assert nucleo.montar_confronto_universo("exterior", {}) is None
+    assert nucleo.montar_confronto_universo("exterior", None) is None
+
+
+def test_confronto_estados():
+    erro = nucleo.montar_confronto_universo("exterior", {"erro": "x"})
+    assert erro["estado"] == "erro" and erro["mensagem"] and erro["linhas"] == []
+    vazio = nucleo.montar_confronto_universo("exterior", {"linhas": [], "ausentes": []})
+    assert vazio["estado"] == "vazio"
+    assert vazio["mensagem"] == "Nenhum ativo desta classe para comparar."
+    ok = nucleo.montar_confronto_universo(
+        "exterior", {"linhas": _LINHAS_EXT, "ausentes": ["USCC", "USDD"]})
+    assert ok["estado"] == "ok"
+    assert ok["rodape"] == "Sem nota apurada: USCC, USDD."
+    a, b = ok["linhas"]
+    assert a["subtitulo"] == "Alfa <b>&"
+    assert a["nota"] == "72.3" and a["tom"] == "positivo"
+    assert b["nota"] == "—" and b["tom"] == "neutro"
+
+
+def test_tom_erro_e_negativo():
+    d = nucleo.montar_confronto_universo(
+        "exterior", {"linhas": [{"ticker": "USAA", "badge": "erro", "score": 1}]})
+    assert d["linhas"][0]["tom"] == "negativo"
+    assert nucleo.TOM_DO_BADGE["erro"] == "negativo"
