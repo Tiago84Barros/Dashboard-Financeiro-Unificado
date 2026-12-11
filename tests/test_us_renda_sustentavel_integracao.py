@@ -199,9 +199,11 @@ def test_fluxo_da_criacao_mantem_neutra_a_ausencia_de_historico(monkeypatch):
 
 def test_tela_de_criacao_usa_o_frame_enriquecido_nas_duas_execucoes():
     """Baseline macro e resultado final devem partir da mesma evidência anual."""
-    source = (Path(__file__).parents[1] / "views" / "empresas_americanas.py").read_text(
-        encoding="utf-8"
-    )
+    raiz = Path(__file__).parents[1]
+    source = (raiz / "views" / "empresas_americanas.py").read_text(encoding="utf-8")
+    nucleo = (raiz / "core" / "criacao_portfolio_eua.py").read_text(encoding="utf-8")
 
     assert "portfolio_scored = us.portfolio_candidates_with_renda_sustentavel(" in source
-    assert source.count("portfolio_scored, params, score_panel") == 2
+    # As duas passadas moram num ponto só, chamado pela tela e pela API web.
+    assert "_criacao.rodar_criacao(\n                portfolio_scored, params, score_panel," in source
+    assert nucleo.count("portfolio_scored, params, score_panel") == 2

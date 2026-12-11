@@ -226,13 +226,13 @@ def normalizar_valores(brutos: Mapping[str, object] | None) -> dict[str, Any]:
     return valores
 
 
-def params_de_valores(valores: Mapping[str, Any],
-                      history_available: bool = True) -> USPortfolioCreationParams:
+def params_de_valores(valores: Mapping[str, Any]) -> USPortfolioCreationParams:
     """Os parâmetros da criação a partir dos valores dos controles.
 
     ``adaptive_caps`` é sempre falso: quando os tetos não comportam 100%, a
-    composição mostra o capital não alocado. Sem painel histórico o controle
-    de validação fica desligado, como o widget desabilitado do Streamlit."""
+    composição mostra o capital não alocado. Validação histórica pedida sem
+    painel não é mascarada aqui: o motor devolve
+    ``history_required_unavailable`` e a tela diz isso."""
     return USPortfolioCreationParams(
         min_daily_turnover_usd=TURNOVER_FLOORS[valores["us_create_turnover"]],
         apply_quality_floor=bool(valores["us_create_quality_floor"]),
@@ -255,8 +255,7 @@ def params_de_valores(valores: Mapping[str, Any],
         max_sector_weight=float(valores["us_create_max_sector"]) / 100,
         weighting=valores["us_create_weighting"],
         adaptive_caps=False,
-        require_historical_signal=bool(
-            history_available and valores["us_create_require_history"]),
+        require_historical_signal=bool(valores["us_create_require_history"]),
     )
 
 

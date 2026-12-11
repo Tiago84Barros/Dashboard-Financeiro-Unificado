@@ -22,6 +22,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
+import core.criacao_portfolio_eua as _criacao
 import core.us_data as us
 from core.analise_empresa_eua import (
     MSG_SEM_BUSCA,
@@ -119,10 +120,7 @@ _COR_NEU = "#9CA3AF"
 # `volatility` dos candidatos, e `_base_target`/`build_portfolio` caíam em
 # silêncio para o peso por pontuação -- a tela prometia um método e entregava
 # outro. Volta quando houver volatilidade medida na vitrine.
-_WEIGHTING_LABELS = {
-    "score": "Pontuação fundamentalista",
-    "equal": "Pesos iguais",
-}
+_WEIGHTING_LABELS = _criacao.WEIGHTING_LABELS
 
 # Toda evidência histórica desta tela (Rank-IC, curva do backtest, auditoria por
 # indústria) sai de `market_us.score_vintages`, cujo universo é montado a partir
@@ -145,8 +143,7 @@ _WEIGHTING_LABELS = {
 
 # Avisos do motor de criação que são retorno de solver, não decisão sobre a
 # carteira: vão ao log do administrador, não à tela de uso.
-_PREFIXOS_AVISO_SOLVER = ("Restrições incompatíveis", "Otimização indisponível",
-                          "Projeção por score não convergiu")
+_PREFIXOS_AVISO_SOLVER = _criacao.PREFIXOS_AVISO_SOLVER
 
 
 def _motivo_sem_painel(painel) -> str:
@@ -162,12 +159,7 @@ def _motivo_sem_painel(painel) -> str:
     respondia a pergunta antes de a consulta ser feita, e a resposta ficou
     errada no dia em que a vitrine passou a carregar a safra.
     """
-    motivo = None
-    try:
-        motivo = (painel.attrs or {}).get("motivo")
-    except AttributeError:
-        motivo = None
-    return str(motivo) + "." if motivo else "causa não registrada pela camada de leitura."
+    return _criacao.motivo_sem_painel(painel)
 
 
 def _aviso_sobrevivencia() -> str:
@@ -1384,8 +1376,6 @@ def _tab_criacao_portfolio(status: dict) -> None:
         return
 
     from core.us_portfolio_creation import (
-        USPortfolioCreationParams,
-        build_portfolio_creation,
         params_to_dict,
     )
 
@@ -1563,7 +1553,6 @@ def _tab_criacao_portfolio(status: dict) -> None:
             max_value=30.0, value=0.0, step=0.5,
             disabled=not require_resilience, key="us_create_resilience_spread",
         )
-        adaptive_caps = False
         st.caption("Quando os tetos não comportarem 100%, a composição mostrará "
                    "o capital não alocado e os ativos selecionados dentro dos limites.")
         require_history = st.checkbox(
@@ -1580,38 +1569,31 @@ def _tab_criacao_portfolio(status: dict) -> None:
                 + " A aprovação usa o sinal institucional atual SEC/GAAP.",
                 codigo="tela.eua.criacao_sem_painel_pit")
 
-    market_caps = {
-        "≥ US$ 300 mi": 300_000_000.0, "≥ US$ 1 bi": 1_000_000_000.0,
-        "≥ US$ 2 bi": 2_000_000_000.0, "≥ US$ 5 bi": 5_000_000_000.0,
-        "≥ US$ 10 bi": 10_000_000_000.0,
-    }
-    turnover_floors = {"Sem piso": 0.0, "≥ US$ 1 milhão": 1_000_000.0,
-                       "≥ US$ 5 milhões": 5_000_000.0,
-                       "≥ US$ 20 milhões": 20_000_000.0}
-    params = USPortfolioCreationParams(
-        min_daily_turnover_usd=turnover_floors[turnover_label],
-        apply_quality_floor=bool(apply_floor),
-        benchmark=benchmark,
-        risk_free_rate=float(treasury) / 100,
-        capital_usd=float(capital),
-        monthly_contribution_usd=float(monthly),
-        top_n=int(top_n),
-        leaders_per_industry=int(leaders_per_industry),
-        min_market_cap=market_caps[market_cap_label],
-        min_coverage=float(min_coverage),
-        min_years=int(min_years),
-        min_companies_per_industry=int(min_group),
-        min_entry_score=float(min_entry),
-        min_score_edge=float(min_edge),
-        require_resilience=bool(require_resilience),
-        min_resilience_spread_pp=float(resilience_spread),
-        max_weight=float(max_weight) / 100,
-        max_industry_weight=float(max_industry) / 100,
-        max_sector_weight=float(max_sector) / 100,
-        weighting=weighting,
-        adaptive_caps=bool(adaptive_caps),
-        require_historical_signal=bool(require_history),
-    )
+    # Os rótulos dos controles viram parâmetros num ponto só, também usado
+    # pela API da tela web: core/criacao_portfolio_eua.py.
+    params = _criacao.params_de_valores({
+        "us_create_turnover": turnover_label,
+        "us_create_quality_floor": apply_floor,
+        "us_create_benchmark": benchmark,
+        "us_create_treasury": treasury,
+        "us_create_capital": capital,
+        "us_create_monthly": monthly,
+        "us_create_topn": top_n,
+        "us_create_leaders": leaders_per_industry,
+        "us_create_market_cap": market_cap_label,
+        "us_create_coverage": min_coverage,
+        "us_create_years": min_years,
+        "us_create_group": min_group,
+        "us_create_entry_score": min_entry,
+        "us_create_edge": min_edge,
+        "us_create_resilience": require_resilience,
+        "us_create_resilience_spread": resilience_spread,
+        "us_create_max_weight": max_weight,
+        "us_create_max_industry": max_industry,
+        "us_create_max_sector": max_sector,
+        "us_create_weighting": weighting,
+        "us_create_require_history": require_history,
+    })
 
     macro_labels = {
         "fundamental": "Somente fundamentos",
@@ -1637,33 +1619,15 @@ def _tab_criacao_portfolio(status: dict) -> None:
             portfolio_scored = us.portfolio_candidates_with_renda_sustentavel(
                 scored, params,
             )
-            baseline = build_portfolio_creation(
+            result = _criacao.rodar_criacao(
                 portfolio_scored, params, score_panel,
-                avaliador=_intel_avaliar_us,
-            )
-            snapshot = None
-            holdings_base = baseline.get("holdings", pd.DataFrame())
-            macro_fonte_criacao = get_macro_source()
-            if macro_fonte_criacao is not None and not holdings_base.empty:
-                try:
-                    snapshot = load_portfolio_macro_snapshot(
-                        macro_fonte_criacao,
-                        asset_class="us",
-                        assets=dict(zip(
-                            holdings_base["symbol"].astype(str),
-                            holdings_base["sector_group"].astype(str),
-                        )),
-                    )
-                except (SQLAlchemyError, ValueError):
-                    snapshot = None
-            result = build_portfolio_creation(
-                portfolio_scored, params, score_panel,
-                macro_impacts=(snapshot.impacts if snapshot else {}),
                 macro_mode=macro_mode,
                 avaliador=_intel_avaliar_us,
+                fonte_macro=get_macro_source,
+                carregar_snapshot=load_portfolio_macro_snapshot,
+                descrever_fonte=descrever_fonte_macro,
+                erros_snapshot=(SQLAlchemyError, ValueError),
             )
-            result["macro_snapshot"] = snapshot
-            result["macro_fonte"] = descrever_fonte_macro(macro_fonte_criacao)
             st.session_state["us_portfolio_creation_result"] = result
             st.session_state["us_portfolio_creation_params"] = {
                 **params_to_dict(params), "macro_mode": macro_mode,
