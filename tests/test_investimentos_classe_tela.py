@@ -161,6 +161,40 @@ def _vacancia_direta():
 _CASOS["nota_vacancia_direta"] = _vacancia_direta
 
 
+GOLDEN_MODULO = Path(__file__).parent / "fixtures" / "classe_analise_modulo_golden.json"
+
+
+def _gravar_registros(monkeypatch, funcao):
+    """Registros que chegam ao ``registrar_lacuna``: o ``modulo`` sai do frame
+    de quem chamou ``aviso_lacuna``/``detalhe_tecnico`` e compõe a impressão
+    digital da lacuna na triagem."""
+    import design.lacunas as dl
+
+    registros = []
+    monkeypatch.setattr(dl, "registrar_lacuna", lambda fonte, codigo, mensagem, **k: registros.append(
+        [fonte, codigo, mensagem, k.get("entidade"), k.get("modulo")]))
+    fake = _St([])
+    monkeypatch.setattr(dpv, "st", fake)
+    monkeypatch.setattr(dda, "st", fake)
+    monkeypatch.setattr(dpv, "_load", lambda stocks, fiis: (
+        {t: _ACOES_FUND.get(t, {}) for t in stocks}
+        | {t: _FII_FUND.get(t, {}) for t in fiis}, ["Fonte X"], "01/01/2026 00:00 UTC"))
+    funcao()
+    return json.loads(json.dumps(registros, ensure_ascii=False, default=str))
+
+
+@pytest.mark.parametrize("caso", sorted(_CASOS))
+def test_modulo_das_lacunas_igual_ao_original(caso, monkeypatch):
+    obtido = _gravar_registros(monkeypatch, _CASOS[caso])
+    if os.environ.get("GERAR_GOLDEN_MODULO") == "1":
+        atual = json.loads(GOLDEN_MODULO.read_text("utf-8")) if GOLDEN_MODULO.exists() else {}
+        atual[caso] = obtido
+        GOLDEN_MODULO.write_text(
+            json.dumps(atual, ensure_ascii=False, indent=1, sort_keys=True), "utf-8")
+        pytest.skip("golden gravado")
+    assert obtido == json.loads(GOLDEN_MODULO.read_text("utf-8"))[caso]
+
+
 @pytest.mark.parametrize("caso", sorted(_CASOS))
 def test_golden(caso, monkeypatch):
     obtido = _gravar(monkeypatch, _CASOS[caso])
