@@ -1,0 +1,208 @@
+import { fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  baseInvFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
+} from "@/test/investimentos"
+import { moeda } from "@/lib/format"
+import { Analise } from "./Analise"
+
+vi.mock("recharts", async (original) => {
+  const { comContainerFixo } = await import("@/test/recharts")
+  return comContainerFixo(await original<typeof import("recharts")>())
+})
+
+beforeEach(() => { window.location.hash = "#/investimentos?aba=analise" })
+afterEach(() => vi.unstubAllGlobals())
+
+const abaAnalise = baseInvFixture.abas.find((a) => a.id === "analise")!
+
+const montar = (corpos: Record<string, unknown> = {}) => {
+  mockarApi({ "visao-geral": visaoGeralFixture, stress: stressFixture, ...corpos })
+  return render(<Analise aba={abaAnalise} />)
+}
+
+const abrirStress = async () => fireEvent.click(await screen.findByRole("tab", { name: "🌪️ Stress" }))
+
+describe("Análise do Portfólio", () => {
+  it("mostra o título e as sete subabas na ordem do Streamlit", async () => {
+    montar()
+    expect(screen.getByRole("heading", { name: "🔍 Análise do Portfólio" })).toBeInTheDocument()
+    const trilho = screen.getByRole("tablist", { name: "Análise do Portfólio" })
+    expect(within(trilho).getAllByRole("tab").map((t) => t.textContent)).toEqual(
+      ["📋 Visão Geral", "📈 Ações", "🏢 FIIs", "🏦 Tesouro", "🌎 Exterior", "🔔 Alertas", "🌪️ Stress"])
+    await screen.findByTestId("kpi-analise-investido")
+  })
+
+  it("subaba indisponível mostra a nota do Streamlit", async () => {
+    montar()
+    fireEvent.click(screen.getByRole("tab", { name: "🏢 FIIs" }))
+    expect(await screen.findByText("Esta subaba ainda está no Streamlit.")).toBeInTheDocument()
+  })
+})
+
+describe("Análise › Visão Geral", () => {
+  it("quatro KPIs do resumo com valor e detalhe, e os cartões de classe", async () => {
+    montar()
+    expect(await screen.findByRole("heading", { name: "📋 Resumo do Portfólio" })).toBeInTheDocument()
+    for (const k of visaoGeralFixture.kpis) {
+      const card = screen.getByTestId(`kpi-analise-${k.id}`)
+      expect(card).toHaveTextContent(k.titulo)
+      expect(card).toHaveTextContent(k.valor)
+      expect(card).toHaveTextContent(k.detalhe)
+    }
+    for (const c of visaoGeralFixture.classes) {
+      const card = screen.getByTestId(`kpi-analise-${c.id}`)
+      expect(card).toHaveTextContent(c.titulo)
+      expect(card).toHaveTextContent(c.valor)
+      expect(card).toHaveTextContent(c.detalhe)
+      expect(card.style.borderLeft).toContain("4px solid")
+    }
+  })
+
+  it("destaques nas três colunas, com as linhas", async () => {
+    montar()
+    expect(await screen.findByRole("heading", { name: "🏆 Destaques da Carteira" })).toBeInTheDocument()
+    const val = screen.getByRole("list", { name: "🏆 Maior valorização mercado/custo" })
+    expect(within(val).getAllByRole("listitem")).toHaveLength(2)
+    expect(within(val).getAllByRole("listitem")[0]).toHaveTextContent("AAAA3")
+    expect(within(val).getAllByRole("listitem")[0]).toHaveTextContent("▲ 50.0%")
+    expect(within(val).getAllByRole("listitem")[0]).toHaveTextContent("R$ 5.000,00")
+    const queda = screen.getByRole("list", { name: "📉 Maior queda mercado/custo" })
+    expect(within(queda).getByText("▼ 20.0%").getAttribute("style")).toContain("var(--cor-negativo)")
+    expect(screen.getByRole("list", { name: "⚖️ Maior Peso" })).toHaveTextContent("BBBB4")
+  })
+
+  it("alerta de concentração, rosca, Top 15 e as duas listas de concentração", async () => {
+    montar()
+    expect(await screen.findByRole("heading", { name: "⚠️ Alertas de Concentração" })).toBeInTheDocument()
+    const alerta = screen.getByRole("note", { name: "CONCENTRAÇÃO ELEVADA" })
+    expect(alerta).toHaveTextContent(/AAAA3 \(Ações\) representa 50\.0% da carteira/)
+    expect(screen.getByRole("heading", { name: "🥧 Distribuição por Classe de Ativo" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Distribuição por classe de ativo" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "🏆 Top 15 Posições por Custo" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Top 15 posições por custo" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "📊 Concentração" })).toBeInTheDocument()
+    const cls = screen.getByRole("list", { name: "Por Classe de Ativo" })
+    expect(within(cls).getAllByRole("listitem")[0]).toHaveTextContent("Ações")
+    expect(within(cls).getAllByRole("listitem")[0]).toHaveTextContent("60.0%")
+    expect(within(cls).getAllByRole("listitem")[0]).toHaveTextContent("R$ 6.000,00 · 2 ativos")
+    const setor = screen.getByRole("list", { name: "Por Setor" })
+    expect(within(setor).getAllByRole("listitem")).toHaveLength(2)
+    expect(within(setor).getByText("10.0%").getAttribute("style")).toContain("var(--cor-info)")
+  })
+
+  it("notas, avisos e detalhe técnico", async () => {
+    montar()
+    expect(await screen.findByText(visaoGeralFixture.nota_pendente)).toBeInTheDocument()
+    expect(screen.getByText(visaoGeralFixture.nota_chat)).toBeInTheDocument()
+    expect(within(screen.getByRole("list", { name: "Avisos" })).getByText(/Proventos indisponíveis no momento\./)).toBeInTheDocument()
+    const detalhe = screen.getByText("Detalhe técnico").closest("details")!
+    expect(within(detalhe).getByText("Sem cotações ao vivo: valores pelas cotações do snapshot XP.")).toBeInTheDocument()
+    expect(screen.queryByText("Nenhuma posição encontrada.")).toBeNull()
+  })
+
+  it("sem posições: mostra o recado e os vazios, sem destaques nem alertas", async () => {
+    montar({ "visao-geral": visaoGeralSemPosicoesFixture })
+    expect(await screen.findByText("Nenhuma posição encontrada.")).toBeInTheDocument()
+    expect(screen.getByText("Cotações não disponíveis no momento.").tagName).toBe("STRONG")
+    expect(screen.queryByRole("heading", { name: "🏆 Destaques da Carteira" })).toBeNull()
+    expect(screen.queryByRole("heading", { name: "⚠️ Alertas de Concentração" })).toBeNull()
+    expect(screen.getByText("Sem dados de alocação.")).toBeInTheDocument()
+    expect(screen.getByText("Sem posições.")).toBeInTheDocument()
+    expect(screen.getByText("Sem dados de setor.")).toBeInTheDocument()
+    expect(screen.queryByRole("img")).toBeNull()
+    expect(screen.queryByTestId("kpi-analise-classe-0")).toBeNull()
+  })
+})
+
+describe("Análise › Stress", () => {
+  it("título e subtítulo do Streamlit", async () => {
+    montar()
+    await abrirStress()
+    expect(await screen.findByRole("heading", { name: "🌪️ Stress Tests Históricos" })).toBeInTheDocument()
+    expect(screen.getByText("Quanto a carteira de hoje perderia se cada crise passada se repetisse agora — choques "
+      + "calibrados em dados B3/BCB. Evento ainda em curso entra com o choque observado até agora.")).toBeInTheDocument()
+  })
+
+  it("faixa do pior cenário com as partes em negrito e o tom", async () => {
+    montar()
+    await abrirStress()
+    const faixa = await screen.findByRole("note", { name: "Cenário mais severo para esta carteira" })
+    expect(faixa).toHaveTextContent("Se Crise Alfa (2008) acontecesse hoje, a carteira cairia 30.0% — de R$ 10.000,00 para R$ 7.000,00")
+    expect(within(faixa).getByText("Crise Alfa").tagName).toBe("STRONG")
+    expect(within(faixa).getByText("30.0%").tagName).toBe("STRONG")
+    expect(within(faixa).getByText("30.0%").getAttribute("style")).toContain("var(--cor-negativo)")
+    expect(within(faixa).getByText("12 meses").getAttribute("style")).toContain("var(--cor-alerta)")
+    expect(within(faixa).getByText(/acontecesse hoje/).tagName).not.toBe("STRONG")
+  })
+
+  it("três KPIs, gráfico, legenda do eixo e nota em curso", async () => {
+    montar()
+    await abrirStress()
+    await screen.findByTestId("kpi-stress-queda")
+    for (const k of stressFixture.kpis) {
+      const card = screen.getByTestId(`kpi-stress-${k.id}`)
+      expect(card).toHaveTextContent(k.titulo)
+      expect(card).toHaveTextContent(k.valor)
+      expect(card).toHaveTextContent(k.detalhe)
+    }
+    expect(screen.getByRole("heading", { name: "📉 Queda estimada por crise" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "📉 Queda estimada por crise" })).toBeInTheDocument()
+    expect(screen.getByText("Queda do valor de mercado da carteira atual")).toBeInTheDocument()
+    expect(screen.getByText("Crise Beta", { selector: "strong" })).toBeInTheDocument()
+    expect(screen.getByText(/está em curso: choques observados até agora/)).toBeInTheDocument()
+  })
+
+  it("tabelas com os cabeçalhos do Streamlit e números pelo format.ts", async () => {
+    montar()
+    await abrirStress()
+    expect(await screen.findByRole("heading", { name: "🏦 Renda fixa por indexador — Crise Alfa" })).toBeInTheDocument()
+    const idx = screen.getByRole("table", { name: "🏦 Renda fixa por indexador — Crise Alfa" })
+    expect(within(idx).getAllByRole("columnheader").map((c) => c.textContent))
+      .toEqual(["Indexador", "Valor hoje", "Valor pós-choque", "Queda", "Duration (anos)"])
+    const linhaIdx = within(idx).getByTestId("linha-IPCA+")
+    expect(within(linhaIdx).getAllByRole("cell").map((c) => c.textContent))
+      .toEqual(["IPCA+", moeda(2000), moeda(1800), "10,0%", "3,0"])
+
+    expect(screen.getByRole("heading", { name: "🎯 Onde a perda se concentra — Crise Alfa" })).toBeInTheDocument()
+    expect(screen.getByText("Contribuição", { selector: "strong" })).toBeInTheDocument()
+    const cls = screen.getByRole("table", { name: "🎯 Onde a perda se concentra — Crise Alfa" })
+    expect(within(cls).getAllByRole("columnheader").map((c) => c.textContent))
+      .toEqual(["Classe", "Valor hoje", "Valor pós-choque", "Queda", "Perda", "Contribuição"])
+    expect(within(cls).getByRole("button", { name: "Queda" })).toHaveAttribute("title", "Queda percentual da própria classe.")
+    expect(within(cls).getByRole("button", { name: "Contribuição" })).toHaveAttribute("title", "Participação da classe na perda total da carteira.")
+    expect(within(within(cls).getByTestId("linha-Ações")).getAllByRole("cell").map((c) => c.textContent))
+      .toEqual(["Ações", moeda(6000), moeda(4000), "-33,3%", moeda(2000), "67%"])
+
+    const resumo = screen.getByText("📋 Todos os cenários em números")
+    const cen = within(resumo.closest("details")!).getByRole("table")
+    expect(within(cen).getAllByRole("columnheader").map((c) => c.textContent))
+      .toEqual(["Cenário", "Período", "Valor hoje", "Valor pós-choque", "Queda", "Perda", "Recuperação"])
+    expect(within(cen).getByRole("button", { name: "Recuperação" })).toHaveAttribute("title", "Vazio = evento em curso, recuperação não medida.")
+    expect(within(within(cen).getByTestId("linha-Crise Alfa")).getAllByRole("cell").map((c) => c.textContent))
+      .toEqual(["Crise Alfa", "2008", moeda(10000), moeda(7000), "-30,0%", moeda(3000), "12 meses"])
+    expect(within(within(cen).getByTestId("linha-Crise Beta")).getAllByRole("cell").map((c) => c.textContent).at(-1)).toBe("")
+  })
+
+  it("como os números são calculados, avisos e detalhe técnico", async () => {
+    montar()
+    await abrirStress()
+    const resumo = await screen.findByText("ℹ️ Como estes números são calculados")
+    const itens = within(resumo.closest("details")!).getAllByRole("listitem")
+    expect(itens).toHaveLength(5)
+    expect(within(itens[0]).getByText("choque por classe de ativo").tagName).toBe("STRONG")
+    expect(within(screen.getByRole("list", { name: "Avisos" })).getByText(/TIPCA2029: sem vencimento legível/)).toBeInTheDocument()
+    const detalhe = screen.getByText("Detalhe técnico").closest("details")!
+    expect(within(detalhe).getByText(/Tesouro Selic recebe o choque de pós-fixado/)).toBeInTheDocument()
+  })
+
+  it("indisponível mostra o texto e o aviso, sem KPIs nem gráfico", async () => {
+    montar({ stress: stressIndisponivelFixture })
+    await abrirStress()
+    expect(await screen.findByText("Esta análise não está disponível no momento.")).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "🌪️ Stress Tests Históricos" })).toBeInTheDocument()
+    expect(screen.getByText(/Fonte indisponível: stress tests \(Erro\)\./)).toBeInTheDocument()
+    expect(screen.queryByTestId("kpi-stress-queda")).toBeNull()
+    expect(screen.queryByRole("img")).toBeNull()
+  })
+})

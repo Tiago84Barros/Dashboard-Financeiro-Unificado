@@ -1,5 +1,5 @@
 import { vi } from "vitest"
-import type { AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest } from "@/telas/investimentos/tipos"
+import type { AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -12,7 +12,17 @@ export const baseInvFixture: BaseInvest = {
   abas: [
     { id: "dashboard", rotulo: "📊 Dashboard", disponivel: true },
     { id: "historico", rotulo: "📈 Histórico", disponivel: true },
-    { id: "analise", rotulo: "🔍 Análise", disponivel: false },
+    { id: "analise", rotulo: "🔍 Análise", disponivel: true,
+      subabas: [
+        { id: "visao_geral", rotulo: "📋 Visão Geral", disponivel: true },
+        { id: "acoes", rotulo: "📈 Ações", disponivel: false },
+        { id: "fiis", rotulo: "🏢 FIIs", disponivel: false },
+        { id: "tesouro", rotulo: "🏦 Tesouro", disponivel: false },
+        { id: "exterior", rotulo: "🌎 Exterior", disponivel: false },
+        { id: "alertas", rotulo: "🔔 Alertas", disponivel: false },
+        { id: "stress", rotulo: "🌪️ Stress", disponivel: true },
+      ],
+      nota_subaba: "Esta subaba ainda está no Streamlit." },
     { id: "inteligencia", rotulo: "🧠 Inteligência", disponivel: false },
     { id: "imposto_renda", rotulo: "🧾 Imposto de Renda", disponivel: false },
   ],
@@ -295,6 +305,156 @@ export const atribuicaoIndisponivelFixture: AtribuicaoInvest = {
   disponivel: false,
   texto: "Esta análise não está disponível no momento.",
   avisos: ["Atribuição indisponível: sem meta de alocação."],
+}
+
+// ── Etapa 4e1: Análise › Visão Geral e Stress (textos fixos iguais aos do núcleo Python) ──
+export const visaoGeralFixture: VisaoGeralInvest = {
+  kpis: [
+    { id: "investido", titulo: "Valor Total Investido", valor: "R$ 8.000,00", detalhe: "3 ativos · N efetivo: 2.5", tom: "texto" },
+    { id: "mercado", titulo: "Valor de Mercado", valor: "R$ 10.000,00", detalhe: "3/3 cotações ao vivo", tom: "info" },
+    { id: "retorno", titulo: "Retorno Mercado/Custo", valor: "▲ 25.0%",
+      detalhe: "Mercado − Custo: +R$ 2.000,00 · sem proventos nem ajuste de aportes", tom: "positivo" },
+    { id: "renda", titulo: "Renda Total Recebida (12M)", valor: "R$ 500,00", detalhe: "Dividendos + JCP + Rendimentos", tom: "alerta" },
+  ],
+  info_cotacoes: null,
+  classes: [
+    { id: "classe-0", titulo: "% Ações", valor: "60.0%", detalhe: "2 ativos · R$ 6k", tom: "texto", cor: "#4C9BE8" },
+    { id: "classe-1", titulo: "% FIIs", valor: "40.0%", detalhe: "1 ativo · R$ 4k", tom: "texto", cor: "#E84C9B" },
+  ],
+  tem_posicoes: true,
+  info_sem_posicoes: null,
+  destaques: {
+    valorizacao: [
+      { nome: "AAAA3", valor: "R$ 5.000,00", selo: "▲ 50.0%", tom: "positivo" },
+      { nome: "CCCC11", valor: "R$ 4.000,00", selo: "▲ 10.0%", tom: "positivo" },
+    ],
+    queda: [
+      { nome: "BBBB4", valor: "R$ 1.000,00", selo: "▼ 20.0%", tom: "negativo" },
+    ],
+    peso: [
+      { nome: "AAAA3", valor: "R$ 5.000,00", selo: "50.0%", tom: "negativo" },
+      { nome: "BBBB4", valor: "R$ 1.000,00", selo: "10.0%", tom: "alerta" },
+    ],
+  },
+  titulos_destaques: {
+    valorizacao: "🏆 Maior valorização mercado/custo",
+    queda: "📉 Maior queda mercado/custo",
+    peso: "⚖️ Maior Peso",
+  },
+  alertas_concentracao: [
+    { rotulo: "CONCENTRAÇÃO ELEVADA",
+      texto: "AAAA3 (Ações) representa 50.0% da carteira. Posições acima de 10% ampliam o risco específico." },
+  ],
+  distribuicao: [
+    { nome: "Ações", valor: 6000, cor: "#4C9BE8" },
+    { nome: "FIIs", valor: 4000, cor: "#E84C9B" },
+  ],
+  top15: [
+    { nome: "AAAA3", valor: 4000, tom: "texto", texto: "R$ 4.0k", cor: "#4C9BE8", detalhes: ["Custo: R$ 4.000"] },
+    { nome: "CCCC11", valor: 3000, tom: "texto", texto: "R$ 3.0k", cor: "#E84C9B", detalhes: ["Custo: R$ 3.000"] },
+  ],
+  concentracao_classe: [
+    { nome: "Ações", cor: "#4C9BE8", pct_texto: "60.0%", tom: "negativo", largura: 60, rodape: "R$ 6.000,00 · 2 ativos" },
+    { nome: "FIIs", cor: "#E84C9B", pct_texto: "40.0%", tom: "alerta", largura: 40, rodape: "R$ 4.000,00 · 1 ativo" },
+  ],
+  concentracao_setor: [
+    { nome: "Setor Alfa", pct_texto: "50.0%", tom: "negativo", largura: 50, rodape: "R$ 5.000,00" },
+    { nome: "Setor Beta", pct_texto: "10.0%", tom: "info", largura: 10, rodape: "R$ 1.000,00" },
+  ],
+  vazios: { alocacao: "Sem dados de alocação.", posicoes: "Sem posições.", setor: "Sem dados de setor." },
+  nota_pendente: "Desempenho por categoria, a tabela de posições, os cards por classe e os valuations da carteira ainda estão no Streamlit.",
+  nota_chat: "O chat da carteira continua no Streamlit por enquanto.",
+  avisos: ["Proventos indisponíveis no momento."],
+  detalhes: ["Sem cotações ao vivo: valores pelas cotações do snapshot XP."],
+}
+
+export const visaoGeralSemPosicoesFixture: VisaoGeralInvest = {
+  ...visaoGeralFixture,
+  info_cotacoes: "**Cotações não disponíveis no momento.**",
+  classes: [],
+  tem_posicoes: false,
+  info_sem_posicoes: "Nenhuma posição encontrada.",
+  destaques: null,
+  alertas_concentracao: [],
+  distribuicao: [],
+  top15: [],
+  concentracao_classe: [],
+  concentracao_setor: [],
+  avisos: ["Cotações não disponíveis: é preciso baixar cotações em Configurações > Atualização de Dados (yfinance)."],
+  detalhes: ["Nenhuma posição encontrada: executar o ETL de posições."],
+}
+
+export const stressFixture: StressDisponivel = {
+  disponivel: true,
+  banner: {
+    rotulo: "Cenário mais severo para esta carteira",
+    partes: [
+      { texto: "Se ", forte: false, tom: null },
+      { texto: "Crise Alfa", forte: true, tom: null },
+      { texto: " (2008) acontecesse hoje, a carteira cairia ", forte: false, tom: null },
+      { texto: "30.0%", forte: true, tom: "negativo" },
+      { texto: " — de R$ 10.000,00 para ", forte: false, tom: null },
+      { texto: "R$ 7.000,00", forte: true, tom: null },
+      { texto: ", uma perda de ", forte: false, tom: null },
+      { texto: "R$ 3.000,00", forte: true, tom: "negativo" },
+      { texto: ". ", forte: false, tom: null },
+      { texto: "Historicamente, um evento desse porte levou cerca de ", forte: false, tom: null },
+      { texto: "12 meses", forte: true, tom: "alerta" },
+      { texto: " para ser recuperado.", forte: false, tom: null },
+    ],
+  },
+  kpis: [
+    { id: "queda", titulo: "Queda no pior cenário", valor: "-30.0%", detalhe: "R$ 3.000,00 a menos", tom: "negativo" },
+    { id: "restante", titulo: "Valor restante", valor: "R$ 7.000,00", detalhe: "Quanto sobraria da carteira", tom: "info" },
+    { id: "recuperacao", titulo: "Tempo de recuperação", valor: "12 meses", detalhe: "Mediana histórica do evento", tom: "alerta" },
+  ],
+  titulo_grafico: "📉 Queda estimada por crise",
+  titulo_eixo: "Queda do valor de mercado da carteira atual",
+  barras: [
+    { nome: "Crise Alfa", valor: 30, tom: "negativo", texto: "-30.0%",
+      detalhes: ["Choque alfa.", "Período: 2008", "Queda: 30.0%", "Perda: R$ 3.000", "Recuperação: 12 meses"] },
+    { nome: "Crise Beta", valor: 10, tom: "info", texto: "-10.0%",
+      detalhes: ["Período: 2026", "Queda: 10.0%", "Perda: R$ 1.000", "Recuperação: evento em curso, não medida"] },
+  ],
+  notas_em_curso: ["⏳ **Crise Beta** está em curso: choques observados até agora, sujeitos a revisão, e sem tempo de recuperação."],
+  indexador: {
+    titulo: "🏦 Renda fixa por indexador — Crise Alfa",
+    linhas: [{ indexador: "IPCA+", valor_hoje: 2000, valor_pos: 1800, queda: 10, duration_anos: 3 }],
+  },
+  classes: {
+    titulo: "🎯 Onde a perda se concentra — Crise Alfa",
+    legenda: "**Queda** é o tombo da própria classe. **Contribuição** é quanto dessa classe representa da perda total da carteira.",
+    linhas: [
+      { classe: "Ações", valor_hoje: 6000, valor_pos: 4000, queda: 33.3, perda: 2000, contribuicao: 66.7 },
+      { classe: "FIIs", valor_hoje: 4000, valor_pos: 3000, queda: 25, perda: 1000, contribuicao: 33.3 },
+    ],
+  },
+  titulo_cenarios: "📋 Todos os cenários em números",
+  cenarios: [
+    { cenario: "Crise Alfa", periodo: "2008", valor_hoje: 10000, valor_pos: 7000, queda: 30, perda: 3000, recuperacao: 12 },
+    { cenario: "Crise Beta", periodo: "2026", valor_hoje: 10000, valor_pos: 9000, queda: 10, perda: 1000, recuperacao: null },
+  ],
+  titulo_como: "ℹ️ Como estes números são calculados",
+  como_calcula: [
+    "Cada crise vira um **choque por classe de ativo** medido no evento real (Ações BR, FII, ETF, Tesouro, Renda Fixa). O choque é aplicado à carteira de **hoje**.",
+    "Posições em dólar recebem também o efeito do câmbio do período, que costuma amortecer parte da queda.",
+    "**Recuperação** é a mediana histórica de tempo até o portfólio voltar ao valor pré-choque (Ibovespa como proxy).",
+    "Um evento **em curso** entra com o choque observado até agora e sem recuperação: ela ainda não aconteceu. A classe cujo choque ninguém mediu recebe o de um evento análogo, e a tela diz qual.",
+    "É exercício de ordem de grandeza, não previsão: o modelo aplica choque uniforme por classe e não modela correlações de cauda entre ativos.",
+  ],
+  ajudas: {
+    queda_classe: "Queda percentual da própria classe.",
+    contribuicao: "Participação da classe na perda total da carteira.",
+    recuperacao: "Vazio = evento em curso, recuperação não medida.",
+  },
+  avisos: ["TIPCA2029: sem vencimento legível, choque sem escala."],
+  detalhes: ["Tesouro Selic recebe o choque de pós-fixado; IPCA+ e prefixado, o choque de juros longos escalado pela duration."],
+}
+
+export const stressIndisponivelFixture: StressInvest = {
+  disponivel: false,
+  texto: "Esta análise não está disponível no momento.",
+  avisos: ["Fonte indisponível: stress tests (Erro)."],
 }
 
 export const provAtivoFixture: ProventosAtivo = {

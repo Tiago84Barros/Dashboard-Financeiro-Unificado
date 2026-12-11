@@ -3,6 +3,7 @@ import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { SeloFonte } from "@/kit/SeloFonte"
 import { dataCompleta } from "@/lib/format"
+import { Analise } from "./Analise"
 import { buscarBase } from "./api"
 import { Dashboard } from "./Dashboard"
 import { Historico } from "./Historico"
@@ -13,6 +14,7 @@ const AVISO_LEITURA = "Só leitura. Para importar, editar ou atualizar, use o St
 function conteudoAba(aba: AbaInvest) {
   if (aba.disponivel && aba.id === "dashboard") return <Dashboard />
   if (aba.disponivel && aba.id === "historico") return <Historico />
+  if (aba.disponivel && aba.id === "analise") return <Analise aba={aba} />
   return <p style={{ color: "var(--texto-suave)" }}>Esta aba ainda está no Streamlit.</p>
 }
 
