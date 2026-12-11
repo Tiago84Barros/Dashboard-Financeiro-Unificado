@@ -12,7 +12,8 @@ import pytest
 
 from data_pipeline.market import fii_pit
 from data_pipeline.market.fii_pit import (
-    DEFASAGEM_RESERVA_DIAS,
+    _FILTRO_INFORME_MENSAL,
+    SEM_DATA_VERIFICADA,
     _dividendos_conhecidos_em,
     aviso_gravacao_tardia,
     conhecimento_dos_proventos,
@@ -62,14 +63,22 @@ def test_sem_informe_do_mes_vale_o_primeiro_informe_posterior():
     assert out["conhecido_por"].iloc[0] == "informe_posterior"
 
 
-def test_sem_nenhum_informe_usa_a_reserva_declarada():
+def test_sem_nenhum_informe_fica_sem_data_e_nunca_entra():
+    """Nenhuma data estimada no caminho verificado: sem informe, sem conhecimento."""
     g = _gravados(("AAAA11", "RENDIMENTO", "2020-03-10", "2020-03-20"),
                   ("BBBB11", "RENDIMENTO", "2020-03-10", "2020-03-20"))
     inf = _informes(("BBBB11", "2020-01-01", "2020-02-10"))   # so anterior
     out = conhecimento_dos_proventos(g, inf)
-    esperado = _utc("2020-03-10") + pd.Timedelta(days=DEFASAGEM_RESERVA_DIAS)
-    assert list(out["conhecido_em"]) == [esperado, esperado]
-    assert list(out["conhecido_por"]) == ["reserva", "reserva"]
+    assert out["conhecido_em"].isna().all()
+    assert list(out["conhecido_por"]) == [SEM_DATA_VERIFICADA, SEM_DATA_VERIFICADA]
+    assert _dividendos_conhecidos_em(out, _utc("2030-01-01")) == {}
+
+
+def test_filtro_do_informe_exige_publicacao_verificada():
+    """``first_observed_proxy`` tem knowledge_at = hora da coleta: nao e divulgacao."""
+    assert "availability_quality = 'verified_publication'" in _FILTRO_INFORME_MENSAL
+    assert "first_observed_proxy" not in _FILTRO_INFORME_MENSAL
+    assert "<>" not in _FILTRO_INFORME_MENSAL
 
 
 def test_data_do_evento_segue_a_regra_do_motor():
@@ -97,10 +106,11 @@ def test_linha_sem_data_nenhuma_nunca_entra():
     assert _dividendos_conhecidos_em(out, _utc("2030-01-01")) == {}
 
 
-def test_quadro_de_informes_vazio_cai_na_reserva():
+def test_quadro_de_informes_vazio_deixa_tudo_sem_data():
     g = _gravados(("AAAA11", "RENDIMENTO", "2020-03-10", "2020-03-20"))
     out = conhecimento_dos_proventos(g, pd.DataFrame())
-    assert out["conhecido_por"].iloc[0] == "reserva"
+    assert out["conhecido_por"].iloc[0] == SEM_DATA_VERIFICADA
+    assert pd.isna(out["conhecido_em"].iloc[0])
 
 
 def test_motor_corta_pela_divulgacao_e_nao_pela_carga():
@@ -148,3 +158,10 @@ def test_motor_recusa_quadro_sem_data_de_conhecimento(coluna):
                       "ex_date": ["2020-03-10"], "amount": [1.0]})
     with pytest.raises(ValueError):
         _dividendos_conhecidos_em(g, _utc("2030-01-01"))
+
+
+def test_aviso_quando_nenhuma_renda_tem_data_verificada():
+    g = _gravados(("AAAA11", "RENDIMENTO", "2020-03-10", "2020-03-20"))
+    out = conhecimento_dos_proventos(g, pd.DataFrame())
+    msg = aviso_gravacao_tardia(out, _utc("2020-12-31"))
+    assert msg is not None and "verificada" in msg

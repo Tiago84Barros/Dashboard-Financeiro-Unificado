@@ -446,20 +446,26 @@ do informe é um limite **conservador**: atrasa o conhecimento, nunca o adianta.
 1. `informe_do_mes`: primeira publicação do informe do mês do evento;
 2. `informe_posterior`: faltou o do mês, a menor publicação de um informe de mês
    posterior do mesmo fundo;
-3. `reserva`: sem informe nenhum, evento + `DEFASAGEM_RESERVA_DIAS` (46 dias).
+3. `sem_data_verificada`: sem informe que o cubra, `conhecido_em` fica nulo e o
+   provento **nunca entra**. Não há data estimada (defasagem fixa ou
+   percentil) no caminho verificado: dado ausente é ausente, não inferência
+   disfarçada de observação.
 
-O 46 **não foi escolhido**: é o percentil 95 do atraso real medido nesta mesma
-tabela (informe publicado menos data do evento; mediana 18 dias). Só vale para
-evento sem informe; o `conhecido_por` de cada linha diz qual regra a atendeu.
-Nunca vale data anterior ao próprio evento.
+Só vale informe com `availability_quality = 'verified_publication'`.
+`first_observed_proxy` tem `knowledge_at` igual à hora da coleta, não à da
+publicação, e traria de volta o corte pela data de carga com cara de divulgação.
+O `conhecido_por` de cada linha diz qual regra a atendeu. Nunca vale data
+anterior ao próprio evento. Se nenhuma renda tem data verificada,
+`aviso_gravacao_tardia` bloqueia com texto explícito.
 
 **Limites declarados.** (a) A data é por fundo e mês, não por evento: o provento
 anunciado no começo do mês só é "conhecido" quando o informe sai (mediana 16 dias
 após o fim do mês), então o `dy_12m` da decisão perde, em geral, o último mês de
 renda, igual para todos os fundos. (b) Uma revisão do mesmo evento (valor ou data
 de pagamento novos) herda a data do informe: as duas linhas entram juntas e a
-regra de evento escolhe uma com o que o banco sabe hoje. (c) Fundo sem informe na
-CVM cai na reserva. (d) `created_at` deixa de ser usado no corte quando
+regra de evento escolhe uma com o que o banco sabe hoje. (c) Provento sem informe
+verificado que o cubra (fundo sem informe na CVM, ou evento recente demais) fica
+de fora até o informe sair. (d) `created_at` deixa de ser usado no corte quando
 `conhecido_em` existe; sem ela (quadro sem a coluna) o motor volta ao corte por
 carga. (e) VPA e fita de preços seguem lidos como hoje.
 

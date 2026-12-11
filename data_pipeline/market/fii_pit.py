@@ -388,17 +388,17 @@ def _dividendos_do_bundle(dividends: pd.DataFrame) -> pd.DataFrame:
     return div
 
 
-#: Defasagem de reserva (dias entre o evento e o dia em que o mercado o conhece)
-#: para o provento SEM informe mensal da CVM do fundo, nem do mes nem de um mes
-#: depois. NAO e um numero escolhido: e o percentil 95 do atraso real medido no
-#: armazem (informe publicado menos data do evento, 24.942 eventos de renda,
-#: mediana 18, p95 46). Quem a usa carrega ``conhecido_por = "reserva"``.
-DEFASAGEM_RESERVA_DIAS = 46
-
-#: Filtro do informe mensal que vale como "data de divulgacao do mes".
+#: Filtro do informe mensal que vale como "data de divulgacao do mes". So a
+#: publicacao VERIFICADA vale: ``first_observed_proxy`` tem ``knowledge_at`` igual
+#: a hora da coleta, nao a da publicacao, e traria de volta o corte pela data de
+#: carga com cara de divulgacao da CVM.
 _FILTRO_INFORME_MENSAL = ("source = 'cvm_informe_mensal' "
                           "AND quality_status IN ('observed','accepted') "
-                          "AND availability_quality <> 'migration_baseline'")
+                          "AND availability_quality = 'verified_publication'")
+
+#: Valor de ``conhecido_por`` do provento com data de evento mas SEM informe
+#: verificado que o cubra: ``conhecido_em`` fica nulo e ele nunca entra.
+SEM_DATA_VERIFICADA = "sem_data_verificada"
 
 
 def conhecimento_dos_proventos(
@@ -418,8 +418,11 @@ def conhecimento_dos_proventos(
 
     1. ``informe_do_mes``: a primeira publicacao do informe do mes do evento;
     2. ``informe_posterior``: faltou o do mes, vale a primeira publicacao de um
-       informe de mes POSTERIOR do mesmo fundo;
-    3. ``reserva``: sem informe nenhum, evento + ``DEFASAGEM_RESERVA_DIAS``.
+       informe de mes POSTERIOR do mesmo fundo (tambem data verificada);
+    3. ``sem_data_verificada``: sem informe que o cubra, ``conhecido_em`` fica
+       NULO e o provento nunca entra. Nenhuma data estimada (defasagem fixa ou
+       percentil) entra no caminho verificado: dado ausente e ausente, nao
+       inferencia disfarcada de observacao.
 
     ``informes``: ``ticker``, ``mes`` (qualquer dia do mes de referencia),
     ``knowledge_at``. A data do evento e a de ``_dividendos_do_bundle``
@@ -465,10 +468,8 @@ def conhecimento_dos_proventos(
     conhecido = pd.Series(pd.to_datetime(achado, utc=True), index=out.index)
     origem = pd.Series(origem_l, index=out.index, dtype="object")
     evento_utc = evento.dt.tz_localize("UTC")
-    reserva = evento_utc + pd.Timedelta(days=DEFASAGEM_RESERVA_DIAS)
     faltou = conhecido.isna() & evento.notna()
-    conhecido = conhecido.where(~faltou, reserva)
-    origem = origem.where(~faltou, "reserva")
+    origem = origem.where(~faltou, SEM_DATA_VERIFICADA)
     # nunca antes do proprio evento
     conhecido = conhecido.where(conhecido.isna() | (conhecido >= evento_utc), evento_utc)
     out["conhecido_em"] = conhecido
@@ -544,10 +545,15 @@ def aviso_gravacao_tardia(
     gravados = apenas_renda(gravados)
     if tickers is not None and "ticker" in gravados.columns:
         gravados = gravados[gravados["ticker"].isin({str(t) for t in tickers})]
+    por_divulgacao = "conhecido_em" in gravados.columns
     criado = _conhecimento(gravados).dropna()
     if criado.empty:
+        if por_divulgacao and not gravados.empty:
+            # renda existe, mas nenhuma tem data de divulgacao verificada: o
+            # motor sairia vazio e sem erro, igual a "nenhum fundo elegivel".
+            return ("nenhum provento de renda tem data de divulgacao verificada "
+                    "(informe mensal da CVM): nenhuma decisao ve renda conhecida")
         return None
-    por_divulgacao = "conhecido_em" in gravados.columns
     decisao = pd.Timestamp(primeira_decisao)
     decisao = decisao.tz_localize("UTC") if decisao.tzinfo is None else decisao
     primeira = criado.min()
