@@ -1461,7 +1461,7 @@ def load_us_estilos() -> dict[str, dict]:
         pesquisa = pd.read_sql_query(text("""
         SELECT DISTINCT ON (symbol) symbol, fiscal_year, rnd_expenses
         FROM market_us.income_statements
-        WHERE period = 'annual'
+        WHERE period = 'annual' AND symbol IS NOT NULL
           AND (available_at IS NULL OR available_at <= CURRENT_DATE)
         ORDER BY symbol, fiscal_year DESC, (rnd_expenses IS NULL), updated_at DESC
         """), conn)
@@ -1501,7 +1501,7 @@ def load_us_resiliencia() -> dict[str, dict]:
             SELECT symbol, fiscal_year,
                    operating_income::double precision / NULLIF(revenue, 0) AS margem
             FROM market_us.income_statements
-            WHERE period = 'annual' AND revenue > 0
+            WHERE period = 'annual' AND revenue > 0 AND symbol IS NOT NULL
               AND operating_income IS NOT NULL
         )
         SELECT symbol,
