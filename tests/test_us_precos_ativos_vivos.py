@@ -70,7 +70,7 @@ def _barra(d, c=10.0):
 def _setup(monkeypatch, prontos, barras, livre=50.0):
     conn = _Conn([
         ("to_regclass", _Res(valor="x")),
-        (f"SELECT symbol FROM {lig.TABELA_BACKUP}", _Res([("AAA",), ("BBB",), ("CCC",)])),
+        (f"SELECT DISTINCT symbol FROM {lig.TABELA_BACKUP}", _Res([("AAA",), ("BBB",), ("CCC",)])),
         ("concluido_em IS NOT NULL", _Res([(p,) for p in prontos])),
     ])
     prov = _Prov(barras)
@@ -243,3 +243,20 @@ def test_mcap_restrito_nao_apaga_se_a_regeneracao_for_pequena_demais():
 def test_mcap_restrito_lista_vazia_nao_toca_o_banco():
     conn = _Conn()
     assert lig.refazer_mcap_restrito(conn, [])["upsert"] == 0 and conn.chamadas == []
+
+
+def test_coorte_pede_simbolos_distintos():
+    """P1 do Codex: o mesmo simbolo em duas bolsas nao pode ser baixado duas vezes."""
+    conn = _Conn([("to_regclass", _Res(valor="x")),
+                  ("SELECT DISTINCT symbol", _Res([("AAA",)]))])
+    assert ing.simbolos_da_coorte(conn, "k") == ["AAA"]
+    assert any("SELECT DISTINCT symbol" in s for s, _ in conn.chamadas)
+
+
+def test_backup_ja_existente_nao_ganha_linhas_novas(monkeypatch):
+    """O 2o download do mesmo simbolo nao copia o que o 1o acabou de gravar."""
+    eng, conn, prov = _setup(monkeypatch, set(), {"AAA": [_barra("2020-01-02")]})
+    conn.respostas.insert(0, (f"SELECT 1 FROM {ing.TAB_SIMBOLOS}", _Res(valor=1)))
+    ing.baixar_simbolo(eng, prov, "k", "AAA")
+    sqls = [s for s, _ in conn.chamadas]
+    assert not any(s.lstrip().startswith("INSERT INTO") and "precos_vivas" in s for s in sqls)

@@ -111,10 +111,12 @@ def livre_gb() -> float:
 
 
 def simbolos_da_coorte(conn, run_key: str) -> list[str]:
+    """Simbolos distintos da coorte: `assets` e unico por (symbol, exchange), entao o
+    mesmo simbolo pode vir de duas bolsas e seria baixado duas vezes."""
     if not conn.execute(text("SELECT to_regclass(:t)"), {"t": ligacao.TABELA_BACKUP}).scalar():
         return []
     return [r[0] for r in conn.execute(text(f"""
-        SELECT symbol FROM {ligacao.TABELA_BACKUP}
+        SELECT DISTINCT symbol FROM {ligacao.TABELA_BACKUP}
         WHERE run_key = :r AND desfeito_em IS NULL ORDER BY symbol"""), {"r": run_key})]
 
 
@@ -134,7 +136,15 @@ def simbolos_com_preco_gravado(conn, run_key: str) -> list[str]:
 
 
 def _salvar_antes(conn, run_key: str, sym: str) -> None:
-    """Guarda o estado do simbolo antes da primeira escrita (idempotente)."""
+    """Guarda o estado do simbolo antes da primeira escrita (idempotente).
+
+    Backup que ja existe nunca ganha linhas: copiar de novo pegaria o que o
+    download anterior acabou de gravar, e o `--desfazer` restauraria isso em vez de
+    remover (achado do Codex no #881).
+    """
+    if conn.execute(text(f"SELECT 1 FROM {TAB_SIMBOLOS} WHERE run_key = :r AND symbol = :s"),
+                    {"r": run_key, "s": sym}).scalar():
+        return
     conn.execute(text(f"""
         INSERT INTO {TAB_LINHAS} (run_key, symbol, date, open, high, low, close,
                                   adjusted_close, volume, source, ingested_at)
