@@ -334,6 +334,11 @@ export type AnaliseClassePayload =
       confronto: ConfrontoUniverso | null; nota_chat: string; avisos: string[]; detalhes: string[] }
 export type NivelAlerta = "red" | "yellow" | "green" | "blue"
 export interface AlertaCarteira { nivel: NivelAlerta; classe_rotulo: string; rotulo: string; mensagem: string }
+export interface CardValuationPortfolio { chave: string; rotulo: string; valor: string; sub: string; aplicavel: boolean }
+export interface ValuationPortfolioPayload {
+  titulo: string; aplicavel: boolean; info: string | null; cards: CardValuationPortfolio[]; legenda: string | null
+  avisos: string[]; detalhes: string[]
+}
 export interface AnaliseAlertasPayload {
   alertas: AlertaCarteira[]; titulos_nivel: Record<NivelAlerta, string>; mensagem_vazia: string
   cobertura_completa: boolean

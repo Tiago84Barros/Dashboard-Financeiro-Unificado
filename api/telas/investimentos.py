@@ -10,6 +10,7 @@ from api.investimentos_payload import (
     montar_analise_posicoes,
     montar_analise_stress,
     montar_analise_tesouro,
+    montar_analise_valuation_portfolio,
     montar_analise_visao_geral,
     montar_atribuicao,
     montar_base,
@@ -114,3 +115,8 @@ def analise_fiis() -> dict:
 @router.get("/investimentos/analise/alertas")
 def analise_alertas() -> dict:
     return montar_analise_alertas()
+
+
+@router.get("/investimentos/analise/valuation-portfolio")
+def analise_valuation_portfolio() -> dict:
+    return montar_analise_valuation_portfolio()

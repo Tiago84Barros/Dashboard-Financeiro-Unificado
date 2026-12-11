@@ -3,18 +3,14 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
+from core import investimentos_valuation_portfolio_tela as vp
 from core.investimentos_classe_tela import (
     lacuna_cobertura,
     montar_valuations_classe,
     nota_vacancia,
 )
 from core.investimentos_tesouro_tela import montar_medias_tesouro
-from core.portfolio_valuations import (
-    METRICS,
-    METRICS_BY_CLASS,
-    aggregate_valuations,
-    load_valuation_fundamentals,
-)
+from core.portfolio_valuations import load_valuation_fundamentals
 from design.lacunas import aviso_lacuna, detalhe_tecnico
 
 
@@ -62,87 +58,39 @@ def _registrar_cobertura(rotulo: str, item: dict, denominador: str,
 
 
 def _metricas_aplicaveis(tem_acoes: bool, tem_fiis: bool) -> set[str]:
-    """Indicadores que descrevem algum ativo da carteira.
-
-    Carteira só de Tesouro e exterior não tem P/L a apurar, e uma só de FIIs não
-    tem EV/EBIT: o "—" ali é não se aplicar, não dado faltando, e registrá-lo
-    como lacuna enchia a aba Restrições de falsos positivos.
-    """
-    out = set(METRICS) if tem_acoes else set()
-    if tem_fiis:
-        out |= set(METRICS_BY_CLASS['fiis']) & set(METRICS)
-    return out
+    """Indicadores que descrevem algum ativo da carteira (regra em ``core``)."""
+    return vp.metricas_aplicaveis(tem_acoes, tem_fiis)
 
 
 def render_portfolio_valuations(positions):
-    st.subheader('Valuation médio do portfólio')
-    stocks, fiis, aliases = set(), set(), {}
-    for pos in positions:
-        ticker = str(pos.get('ticker') or '').strip().upper()
-        cls = str(pos.get('classe') or '').lower()
-        if str(pos.get('moeda') or 'BRL').upper() != 'BRL' or str(
-            pos.get('pais') or pos.get('country') or 'BR'
-        ).upper() not in ('BR', ''):
-            continue
-        if 'fii' in cls or 'fundo imob' in cls:
-            fiis.add(ticker)
-            aliases[ticker] = ticker
-        elif any(term in cls for term in ('ação', 'ações', 'acoes', 'acao')):
-            base = ticker[:-1] if ticker.endswith('F') and len(ticker) > 4 else ticker
-            stocks.add(base)
-            aliases[ticker] = base
+    """Resumo da carteira inteira; a regra mora em ``core.investimentos_valuation_portfolio_tela``."""
+    st.subheader(vp.TITULO)
+    stocks, fiis, _ = vp.tickers_valuation(positions)
     if not stocks and not fiis:
-        st.info('Sem ações ou FIIs brasileiros na carteira — é a eles que este '
-                'resumo se aplica.')
+        st.info(vp.INFO_SEM_ATIVOS)
         return
-    aplicaveis = _metricas_aplicaveis(bool(stocks), bool(fiis))
     with st.spinner('Consolidando valuations disponíveis…'):
         data, unavailable, consulted = _load(tuple(sorted(stocks)), tuple(sorted(fiis)))
-    fundamentals = {ticker: data.get(base, {}) for ticker, base in aliases.items()}
-    result = aggregate_valuations(positions, fundamentals)
+    d = vp.montar_valuation_portfolio(positions, data)
     # Mesmos cards CSS dos painéis por classe. Aqui o denominador é a carteira
     # INTEIRA — renda fixa e exterior incluídos —, então cobertura baixa é o
     # estado normal; ela vai para o log de lacunas, não para o card.
-    itens = list(METRICS.items())
-    for offset in range(0, len(itens), 4):
-        for col, (key, label) in zip(st.columns(4), itens[offset:offset + 4]):
-            item = result[key]
-            valor = item['value']
-            sufixo = '%' if key == 'dy' else 'x'
-            aplicavel = key in aplicaveis
-            if aplicavel:
-                _registrar_cobertura(label, item, 'carteira')
+    for lac in d['lacunas']:
+        _registrar_cobertura(lac['entidade'], {}, 'carteira', lacuna=lac)
+    cards = d['cards']
+    for offset in range(0, len(cards), 4):
+        for col, card in zip(st.columns(4), cards[offset:offset + 4]):
             with col:
-                st.markdown(_card(
-                    label,
-                    '—' if valor is None else f'{valor:.2f}{sufixo}',
-                    'média ponderada pelo valor' if aplicavel
-                    else 'não se aplica aos ativos da carteira',
-                    'var(--app-text)',
-                ), unsafe_allow_html=True)
-    if unavailable:
-        aviso_lacuna('Fonte indisponível para: ' + ', '.join(unavailable),
-                     codigo='tela.carteira.fonte_valuation_indisponivel', nivel='warning')
-    st.caption('Médias aritméticas ponderadas pelo valor de mercado em BRL dos ativos com dado válido. '
-               'Sem dado não significa zero; DY zero é incluído. Múltiplos nulos ou negativos são excluídos.')
-    detalhe_tecnico(
-        'Fontes: reconciliação B3/Fundamentus para ações e Fundamentus para FIIs, '
-        'as mesmas da aba Análise; a vacância financeira dos FIIs, que o Fundamentus não '
-        'publica, vem da vitrine da Seleção de FIIs (relatórios gerenciais, com a data de '
-        'referência de cada fundo). DY em percentual informado pela fonte, não yield on cost '
-        'nem renda efetivamente recebida. Tesouro, renda fixa, ETFs, BDRs e exterior não '
-        'entram enquanto não houver indicadores comparáveis integrados neste painel. '
-        'Cobertura sobre o valor positivo conhecido da carteira, incluindo renda fixa.',
-        codigo='carteira.valuation_fontes')
-    detalhe_tecnico(
-        'Média dos múltiplos não equivale a preço total dividido por lucro ou patrimônio '
-        'consolidado. EV/EBIT e EV/EBITDA são médias descritivas ponderadas por posição, '
-        'não agregações de enterprise value. As fontes podem ter datas e janelas distintas; '
-        'não se trata de uma fotografia contábil sincronizada nem previsão de retorno.',
-        codigo='carteira.valuation_limitacoes')
-    detalhe_tecnico(f'Consulta: {consulted} · cache de até 1 hora. '
-                    'Data-base contábil individual não disponível neste resumo.',
-                    codigo='carteira.valuation_consulta')
+                st.markdown(_card(card['rotulo'], card['valor'], card['sub'],
+                                  'var(--app-text)'), unsafe_allow_html=True)
+    fechamento = vp.lacunas_fechamento(unavailable, consulted)
+    for lac in fechamento:
+        if lac['tipo'] == 'aviso':
+            aviso_lacuna(lac['texto'], codigo=lac['codigo'], nivel='warning')
+    st.caption(vp.LEGENDA)
+    for lac in fechamento:
+        if lac['tipo'] == 'detalhe':
+            detalhe_tecnico(lac['texto'], codigo=lac['codigo'])
 
 
 # ══════════════════════════════════════════════════════════════════════════════

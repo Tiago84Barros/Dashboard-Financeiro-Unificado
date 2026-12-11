@@ -6,7 +6,7 @@ import logging
 import math
 import threading
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any
 
 import pandas as pd
@@ -20,8 +20,10 @@ import core.investimentos_posicoes_tela as pt
 import core.investimentos_stress_tela as st_
 import core.investimentos_tesouro_painel_tela as tp
 import core.investimentos_tesouro_tela as it
+import core.investimentos_valuation_portfolio_tela as vpt
 import core.investimentos_visao_geral_tela as vg
 import core.portfolio_db_analysis as pdba
+import core.portfolio_valuations as pv
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
 from core import investimentos_atribuicao_tela as atr_tela
 from core import investimentos_correlacao as corr
@@ -53,7 +55,7 @@ _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
 CORRELACAO_INDISPONIVEL = "Não foi possível montar a correlação entre ativos."
 NOTA_CHAT = "O chat da carteira continua no Streamlit por enquanto."
-NOTA_PENDENTE_VG = "Os valuations da carteira e o editor de preço médio ainda estão no Streamlit."
+NOTA_PENDENTE_VG = "O editor de preço médio ainda está no Streamlit."
 NOTA_SUBABA = "Esta subaba ainda está no Streamlit."
 # Mesmos rótulos e ordem do ``st.tabs`` da aba Análise em ``views/investimentos.py``.
 SUBABAS_ANALISE = [
@@ -1011,3 +1013,57 @@ def montar_analise_alertas() -> dict[str, Any]:
         "mensagem_vazia": mensagem_vazia, "cobertura_completa": completa,
         "avisos": avisos, "detalhes": [ft.DETALHE_ALERTAS_FONTE],
     })
+
+
+# ── Etapa 4e4b: Valuation médio do portfólio (Visão Geral) ───────────────────
+# Rota própria: a busca no Fundamentus é lenta e não deve atrasar a Visão
+# Geral. Cache do processo por 1 hora, como o ``st.cache_data`` do Streamlit;
+# carga com fonte indisponível ou sem nenhum indicador não entra.
+_VAL_TTL_S = 3600.0
+_val_trava = threading.Lock()
+_val_cache: dict[tuple, tuple[float, tuple[dict, list, str]]] = {}
+
+
+def _limpar_cache_valuation() -> None:
+    with _val_trava:
+        _val_cache.clear()
+
+
+def _valuation_cacheado(stocks: tuple, fiis: tuple) -> tuple[dict, list, str]:
+    """(dados, fontes indisponíveis, hora da consulta), pelo leitor do Streamlit."""
+    chave = (stocks, fiis)
+    with _val_trava:
+        agora = time.monotonic()
+        achado = _val_cache.get(chave)
+        if achado is not None and agora - achado[0] < _VAL_TTL_S:
+            return copy.deepcopy(achado[1])
+        data, unavailable = pv.load_valuation_fundamentals(stocks, fiis)
+        data, unavailable = data or {}, list(unavailable or [])
+        consulta = datetime.now(timezone.utc).strftime('%d/%m/%Y %H:%M UTC')
+        if not unavailable and vpt.carga_tem_valuation(data):
+            _guardar_no_cache(_val_cache, chave, agora, _VAL_TTL_S,
+                              copy.deepcopy((data, unavailable, consulta)))
+        return data, unavailable, consulta
+
+
+def montar_analise_valuation_portfolio() -> dict[str, Any]:
+    """Valuation médio da carteira inteira, pelo mesmo núcleo do Streamlit."""
+    posicoes = _carteira().get("posicoes") or []
+    avisos: list[str] = []
+    detalhes: list[str] = []
+    stocks, fiis, _ = vpt.tickers_valuation(posicoes)
+    if not stocks and not fiis:
+        d = vpt.montar_valuation_portfolio(posicoes, {})
+        return {"titulo": d["titulo"], "aplicavel": False, "info": d["info"], "cards": [],
+                "legenda": None, "avisos": avisos, "detalhes": detalhes}
+    data, unavailable, consulta = ler_fonte(
+        "valuations da carteira (banco e Fundamentus)",
+        lambda: _valuation_cacheado(tuple(sorted(stocks)), tuple(sorted(fiis))),
+        ({}, [], datetime.now(timezone.utc).strftime('%d/%m/%Y %H:%M UTC')), avisos)
+    d = vpt.montar_valuation_portfolio(posicoes, data)
+    lacunas = d["lacunas"] + vpt.lacunas_fechamento(unavailable, consulta)
+    _unico(avisos, (x["texto"] for x in lacunas if x["tipo"] == "aviso"))
+    _unico(detalhes, (x["texto"] for x in lacunas if x["tipo"] == "detalhe"))
+    return _json_seguro({"titulo": d["titulo"], "aplicavel": True, "info": None,
+                         "cards": d["cards"], "legenda": vpt.LEGENDA,
+                         "avisos": avisos, "detalhes": detalhes})

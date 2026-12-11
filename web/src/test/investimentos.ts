@@ -1,6 +1,6 @@
 import { vi } from "vitest"
 import type { Tom } from "@/types"
-import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -363,7 +363,7 @@ export const visaoGeralFixture: VisaoGeralInvest = {
     { nome: "Setor Beta", pct_texto: "10.0%", tom: "info", largura: 10, rodape: "R$ 1.000,00" },
   ],
   vazios: { alocacao: "Sem dados de alocação.", posicoes: "Sem posições.", setor: "Sem dados de setor." },
-  nota_pendente: "Os valuations da carteira e o editor de preço médio ainda estão no Streamlit.",
+  nota_pendente: "O editor de preço médio ainda está no Streamlit.",
   nota_chat: "O chat da carteira continua no Streamlit por enquanto.",
   avisos: ["Proventos indisponíveis no momento."],
   detalhes: ["Sem cotações ao vivo: valores pelas cotações do snapshot XP."],
@@ -734,4 +734,23 @@ export const alertasIncompletoFixture: AnaliseAlertasPayload = {
   ...alertasVazioFixture, cobertura_completa: false,
   mensagem_vazia: "Nenhum alerta nos ativos com fundamentos — a avaliação está incompleta.",
   avisos: ["Sem fundamentos para CCCC11, DDDD11: os alertas não cobrem esses ativos."],
+}
+
+export const valuationPortfolioFixture: ValuationPortfolioPayload = {
+  titulo: "Valuation médio do portfólio", aplicavel: true, info: null,
+  cards: [
+    { chave: "dy", rotulo: "DY", valor: "8.00%", sub: "média ponderada pelo valor", aplicavel: true },
+    { chave: "pl", rotulo: "P/L", valor: "8.00x", sub: "média ponderada pelo valor", aplicavel: true },
+    { chave: "pvp", rotulo: "P/VP", valor: "<b>1.00x</b>", sub: "média ponderada pelo valor", aplicavel: true },
+    { chave: "psr", rotulo: "PSR", valor: "—", sub: "média ponderada pelo valor", aplicavel: true },
+    { chave: "p_ebit", rotulo: "P/EBIT", valor: "—", sub: "não se aplica aos ativos da carteira", aplicavel: false },
+  ],
+  legenda: "Médias aritméticas ponderadas pelo valor de mercado em BRL dos ativos com dado válido.",
+  avisos: ["Fonte de valuation indisponível: FIIs."],
+  detalhes: ["Consulta: 11/12/2026 10:00 UTC · cache de até 1 hora."],
+}
+export const valuationPortfolioSemAtivosFixture: ValuationPortfolioPayload = {
+  titulo: "Valuation médio do portfólio", aplicavel: false,
+  info: "Sem ações ou FIIs brasileiros na carteira — é a eles que este resumo se aplica.",
+  cards: [], legenda: null, avisos: [], detalhes: [],
 }
