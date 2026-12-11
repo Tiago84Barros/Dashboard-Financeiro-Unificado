@@ -1,0 +1,90 @@
+import { fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { mockarApi, posicoesFixture, posicoesVaziaFixture } from "@/test/investimentos"
+import { AnalisePosicoes } from "./AnalisePosicoes"
+
+beforeEach(() => { window.location.hash = "#/investimentos?aba=analise" })
+afterEach(() => vi.unstubAllGlobals())
+
+const montar = (corpo: unknown = posicoesFixture) => {
+  mockarApi({ posicoes: corpo })
+  return render(<AnalisePosicoes />)
+}
+
+describe("Análise › Posições da Carteira", () => {
+  it("título, legenda com um chip por grupo e linha de total", async () => {
+    montar()
+    expect(await screen.findByRole("heading", { name: "🗂️ Posições da Carteira" })).toBeInTheDocument()
+    const legenda = screen.getByRole("list", { name: "Legenda por tipo" })
+    expect(within(legenda).getAllByRole("listitem")).toHaveLength(4)
+    expect(within(legenda).getAllByRole("listitem")[0]).toHaveTextContent("Ações 25,0%")
+    expect(screen.getByTestId("pos-total")).toHaveTextContent("Total · 4 ativos")
+    expect(screen.getByText(/4 ativos em 4 tipos/)).toBeInTheDocument()
+  })
+
+  it("mostra — para dividendos e preço médio ausentes", async () => {
+    montar()
+    const linha = await screen.findByTestId("pos-AAAA3")
+    const celulas = within(linha).getAllByRole("cell")
+    expect(celulas[2]).toHaveTextContent("—")
+    expect(celulas[3]).toHaveTextContent("—")
+    expect(celulas[0]).toHaveTextContent("R$")
+  })
+
+  it("preço médio em US$ e tag USD no ativo do exterior; seta pelo sinal", async () => {
+    montar()
+    const zz = await screen.findByTestId("pos-ZZZZ34")
+    expect(zz).toHaveTextContent("US$ 480,00")
+    expect(zz).toHaveTextContent("USD")
+    expect(screen.getByTestId("pos-AAAA3")).toHaveTextContent("▲ 20,0%")
+    expect(screen.getByTestId("pos-CCCC11")).toHaveTextContent("▼ 5,0%")
+    expect(screen.getByTestId("pos-AAAA3").querySelector("span[style*='width']")).toHaveStyle({ width: "100%" })
+  })
+
+  it("rodapé com os pares em negrito e o aviso de fontes ausentes", async () => {
+    montar()
+    const rodape = await screen.findByTestId("pos-rodape")
+    expect(rodape).toHaveTextContent("Valores em R$; ativo em dólar convertido")
+    expect(within(rodape).getByText("Valores em R$").tagName).toBe("B")
+    expect(rodape).toHaveTextContent('Indisponível agora: corretoras — as células que dependem disso ficam "—".')
+  })
+
+  it("sem aviso_ausentes, o rodapé não fala de indisponível", async () => {
+    montar({ ...posicoesFixture, tabela: { ...posicoesFixture.tabela!, aviso_ausentes: null } })
+    expect(await screen.findByTestId("pos-rodape")).not.toHaveTextContent("Indisponível agora")
+  })
+
+  it("botão de cards começa desligado; ao clicar mostra classe, 11 métricas e grava cards=1", async () => {
+    montar()
+    const botao = await screen.findByRole("button", { name: "Ver posições em cards, por classe" })
+    expect(botao).toHaveAttribute("aria-pressed", "false")
+    expect(screen.queryByTestId("classe-Ações")).toBeNull()
+    fireEvent.click(botao)
+    await vi.waitFor(() => expect(botao).toHaveAttribute("aria-pressed", "true"))
+    const classe = await screen.findByTestId("classe-Ações")
+    expect(classe).toHaveTextContent("R$ 1.200,00")
+    expect(classe).toHaveTextContent("25.0% da carteira")
+    expect(classe).toHaveTextContent("▲ 20.00%")
+    expect(within(screen.getByTestId("card-AAAA3")).getAllByTestId("card-metrica")).toHaveLength(11)
+    expect(window.location.hash).toContain("cards=1")
+    fireEvent.click(botao)
+    await vi.waitFor(() => expect(screen.queryByTestId("classe-Ações")).toBeNull())
+  })
+
+  it("logo some se a imagem falhar; iniciais ficam", async () => {
+    montar()
+    fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
+    const card = await screen.findByTestId("card-AAAA3")
+    const img = card.querySelector("img")!
+    expect(img.getAttribute("src")).toBe("https://exemplo.invalid/logos/AAAA3.png")
+    fireEvent.error(img)
+    expect(img.style.display).toBe("none")
+    expect(card).toHaveTextContent("AAAA3")
+  })
+
+  it("tem_posicoes falso não desenha a seção", async () => {
+    montar(posicoesVaziaFixture)
+    await vi.waitFor(() => expect(screen.queryByRole("status")).toBeNull())
+    expect(screen.queryByRole("heading", { name: "🗂️ Posições da Carteira" })).toBeNull()
+  })
+})

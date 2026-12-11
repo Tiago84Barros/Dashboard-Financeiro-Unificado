@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  baseInvFixture, desempenhoFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
+  baseInvFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
 } from "@/test/investimentos"
 import { moeda } from "@/lib/format"
 import { Analise } from "./Analise"
@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 const abaAnalise = baseInvFixture.abas.find((a) => a.id === "analise")!
 
 const montar = (corpos: Record<string, unknown> = {}) => {
-  mockarApi({ "visao-geral": visaoGeralFixture, desempenho: desempenhoFixture, stress: stressFixture, ...corpos })
+  mockarApi({ "visao-geral": visaoGeralFixture, desempenho: desempenhoFixture, posicoes: posicoesFixture, stress: stressFixture, ...corpos })
   return render(<Analise aba={abaAnalise} />)
 }
 
@@ -205,6 +205,18 @@ describe("Análise › Stress", () => {
     expect(screen.getByText(/Fonte indisponível: stress tests \(Erro\)\./)).toBeInTheDocument()
     expect(screen.queryByTestId("kpi-stress-queda")).toBeNull()
     expect(screen.queryByRole("img")).toBeNull()
+  })
+
+  it("com posições, desenha Posições da Carteira depois do Desempenho; sem posições, não", async () => {
+    montar()
+    expect(await screen.findByRole("heading", { name: "🗂️ Posições da Carteira" })).toBeInTheDocument()
+    expect(screen.getByTestId("pos-total")).toHaveTextContent("Total · 4 ativos")
+  })
+
+  it("sem posições na Visão Geral, a seção de Posições não é pedida nem desenhada", async () => {
+    montar({ "visao-geral": visaoGeralSemPosicoesFixture })
+    await screen.findByText(visaoGeralSemPosicoesFixture.info_sem_posicoes!)
+    expect(screen.queryByRole("heading", { name: "🗂️ Posições da Carteira" })).toBeNull()
   })
 
   describe("Desempenho por Categoria", () => {
