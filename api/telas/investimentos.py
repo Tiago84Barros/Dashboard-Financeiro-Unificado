@@ -6,6 +6,7 @@ from api.investimentos_payload import (
     montar_analise_exterior,
     montar_analise_posicoes,
     montar_analise_stress,
+    montar_analise_tesouro,
     montar_analise_visao_geral,
     montar_atribuicao,
     montar_base,
@@ -90,3 +91,8 @@ def analise_posicoes() -> dict:
 @router.get("/investimentos/analise/exterior")
 def analise_exterior() -> dict:
     return montar_analise_exterior()
+
+
+@router.get("/investimentos/analise/tesouro")
+def analise_tesouro() -> dict:
+    return montar_analise_tesouro()
