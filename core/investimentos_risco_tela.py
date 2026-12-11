@@ -308,5 +308,5 @@ def serie_grafico(serie: list[dict]) -> list[dict]:
     """A série do gráfico em frações: TWR acumulado e queda desde o pico (≤ 0)."""
     return [{"data": pd.Timestamp(s["data"]).date().isoformat(),
              "twr": s["indice"] - 1.0,
-             "queda": -s["drawdown"]}
+             "queda": 0.0 - s["drawdown"]}  # 0.0 - x: sem zero negativo
             for s in serie]

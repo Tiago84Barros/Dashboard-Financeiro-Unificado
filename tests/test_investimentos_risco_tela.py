@@ -597,3 +597,10 @@ def test_view_render_indisponivel(monkeypatch, risco, texto):
         ("aviso_lacuna", "tela.investimentos.risco_indisponivel", None, texto),
         ("st.info", None, None, TEXTO_INFO),
     ]
+
+
+def test_serie_grafico_sem_zero_negativo():
+    import math
+    pts = rt.serie_grafico([{"data": date(2026, 4, 14), "indice": 1.0, "drawdown": 0.0},
+                            {"data": date(2026, 4, 15), "indice": 1.0, "drawdown": -0.0}])
+    assert [math.copysign(1.0, p["queda"]) for p in pts] == [1.0, 1.0]

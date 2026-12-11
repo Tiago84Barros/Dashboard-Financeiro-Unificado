@@ -10,10 +10,14 @@ from typing import Any
 import pandas as pd
 
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
+from core import investimentos_atribuicao_tela as atr_tela
 from core import investimentos_correlacao as corr
 from core import investimentos_historico as hist
 from core import investimentos_macro as macro
 from core import investimentos_painel as painel
+from core import investimentos_risco_tela as risco_tela
+from core.carteira_atribuicao import get_atribuicao_carteira, mes_br
+from core.carteira_risco import get_risco_carteira
 from core.config import settings
 from core.correlation_analysis import DEFAULT_CORR_PERIOD
 from core.estrategia import portao
@@ -342,9 +346,6 @@ def montar_correlacao() -> dict[str, Any]:
 
 
 # ── Etapa 4d: Histórico ──────────────────────────────────────────────────────
-NOTA_PENDENTE = "Risco da carteira e Atribuição contra a meta ainda estão no Streamlit."
-
-
 def _evolucao_historico(carteira: dict, proventos: dict | None, avisos: list[str]) -> dict[str, Any]:
     evolucao = ler_fonte_verificada("evolução patrimonial", get_evolucao_patrimonial, None, avisos)
     snaps = evolucao.get("snapshots") if isinstance(evolucao, dict) else None
@@ -390,7 +391,6 @@ def montar_historico() -> dict[str, Any]:
         "evolucao": evolucao,
         "proventos": {"mensal": mensal, "anual": anual, "vazio": hist.SEM_PROVENTOS},
         "por_ativo_base": hist.base_por_ativo(eventos, carteira),
-        "nota_pendente": NOTA_PENDENTE,
         "avisos": avisos,
     }
 
@@ -413,3 +413,83 @@ def montar_proventos_ativo(situacao: str | None, periodo: str | None, agrup: str
         agrup or "Anual", lista)
     saida["avisos"] = avisos
     return saida
+
+
+# ── Etapa 4d2: Risco da carteira e Atribuição contra a meta ─────────────────
+_CHAVES_LINHA = {"Classe": "classe", "Peso real": "peso_real", "Meta": "meta",
+                 "Retorno": "retorno", "Referência": "referencia", "Medido": "medido",
+                 "Alocação": "alocacao", "Seleção": "selecao", "Interação": "interacao",
+                 "Total": "total"}
+
+
+def _linha_api(d: dict) -> dict:
+    """Chaves da tabela do Streamlit (com acento) -> snake_case; chave nova levanta KeyError."""
+    return {_CHAVES_LINHA[k]: v for k, v in d.items()}
+
+
+def montar_risco() -> dict[str, Any]:
+    """Risco da carteira. Nunca 503: a carteira não é pré-requisito deste bloco."""
+    avisos: list[str] = []
+    r = ler_fonte("risco da carteira", get_risco_carteira, None, avisos)
+    if not isinstance(r, dict) or not r.get("disponivel"):
+        if isinstance(r, dict):
+            avisos.append(risco_tela.aviso_indisponivel(r))
+        return {"disponivel": False, "texto": risco_tela.TEXTO_INDISPONIVEL, "avisos": avisos}
+    for a in (risco_tela.aviso_cobertura_parcial(r), risco_tela.aviso_var(r)):
+        if a:
+            avisos.append(a)
+    avisos += [texto for texto, _ticker in risco_tela.avisos_excluidos(r)]
+    return {
+        "disponivel": True,
+        "cartoes": risco_tela.cartoes_dados(r),
+        "legenda": risco_tela.LEGENDA,
+        "alerta": {"texto": r["alerta"]["texto"],
+                   "tom": risco_tela.tom_alerta(r["alerta"]["nivel"])},
+        "explicacoes": [{"titulo": t, "texto": x}
+                        for t, x in risco_tela.explicacoes(r, escapar=False)],
+        "serie": risco_tela.serie_grafico(r.get("serie") or []),
+        "avisos": avisos,
+        "detalhes": [risco_tela.detalhe_serie_cobertura(r), risco_tela.detalhe_amostras(r),
+                     risco_tela.DETALHE_FORMULAS, *risco_tela.notas_o_que_entra(r)],
+    }
+
+
+def montar_atribuicao() -> dict[str, Any]:
+    """Atribuição contra a meta. Nunca 503, como o risco."""
+    avisos: list[str] = []
+    a = ler_fonte("atribuição contra a meta", get_atribuicao_carteira, None, avisos)
+    if not isinstance(a, dict) or not a.get("disponivel"):
+        if isinstance(a, dict):
+            avisos.append(atr_tela.aviso_indisponivel(a))
+        return {"disponivel": False, "texto": atr_tela.TEXTO_INDISPONIVEL, "avisos": avisos}
+    resumo = atr_tela.faixa_resumo(a)
+    acc = a.get("acumulado") or {}
+    if resumo:
+        if not a.get("contiguo"):
+            avisos.append(atr_tela.AVISO_NAO_CONTIGUO)
+    else:
+        avisos.append(atr_tela.AVISO_SEM_MES)
+    meses = []
+    for m in a.get("meses") or []:
+        rotulo = mes_br(m["mes"])
+        if not m["completo"]:
+            avisos.append(atr_tela.aviso_mes_incompleto(m))
+            meses.append({"rotulo": rotulo, "completo": False,
+                          "texto": atr_tela.TEXTO_MES_INCOMPLETO})
+            continue
+        meses.append({"rotulo": rotulo, "completo": True, "titulo": atr_tela.titulo_mes(m),
+                      "linhas": [_linha_api(x) for x in atr_tela.linhas_mes(m)],
+                      "notas": atr_tela.notas_mes(m)})
+    return {
+        "disponivel": True,
+        "legenda": atr_tela.legenda(a),
+        "efeitos": [{"nome": n, "texto": t} for n, t in atr_tela.itens_efeito()],
+        "resumo": resumo,
+        "info": None if resumo else atr_tela.TEXTO_INDISPONIVEL,
+        "grafico": atr_tela.grafico_meses(a["meses"]) if resumo else [],
+        "acumulado": ([_linha_api(x) for x in atr_tela.linhas_classe(acc["efeitos"])]
+                      if resumo else []),
+        "meses": meses,
+        "avisos": avisos,
+        "detalhes": [atr_tela.detalhe_metodologia(a), *atr_tela.notas_limitacoes(a)],
+    }

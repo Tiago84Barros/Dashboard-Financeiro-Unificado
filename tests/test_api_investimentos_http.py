@@ -95,3 +95,13 @@ def test_ativos_vazio_chega_como_texto_vazio_e_ausente_como_none(monkeypatch):
     cliente.get("/api/investimentos/historico/proventos-ativo?ativos=")
     cliente.get("/api/investimentos/historico/proventos-ativo")
     assert visto == ["", None]
+
+
+def test_risco_e_atribuicao_devolvem_o_montador_e_nao_aceitam_escrita(monkeypatch):
+    monkeypatch.setattr(investimentos, "montar_risco", lambda: {"disponivel": False, "avisos": []})
+    monkeypatch.setattr(investimentos, "montar_atribuicao", lambda: {"disponivel": False, "avisos": ["a"]})
+    assert cliente.get("/api/investimentos/risco").json() == {"disponivel": False, "avisos": []}
+    r = cliente.get("/api/investimentos/atribuicao")
+    assert r.status_code == 200 and r.json() == {"disponivel": False, "avisos": ["a"]}
+    assert cliente.post("/api/investimentos/risco", json={}).status_code == 405
+    assert cliente.post("/api/investimentos/atribuicao", json={}).status_code == 405

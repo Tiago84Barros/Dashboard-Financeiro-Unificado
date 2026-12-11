@@ -82,7 +82,7 @@ def test_payload_completo(monkeypatch):
     assert p["proventos"]["anual"]["serie"][0]["rotulo"] == "2026"
     assert p["proventos"]["vazio"] == hist.SEM_PROVENTOS
     assert p["por_ativo_base"]["ordem"] == ["BBBB4", "AAAA3"]
-    assert p["nota_pendente"] == ip.NOTA_PENDENTE
+    assert "nota_pendente" not in p
     assert p["avisos"] == []
 
 
