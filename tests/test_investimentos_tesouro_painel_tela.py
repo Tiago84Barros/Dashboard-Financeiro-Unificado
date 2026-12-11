@@ -128,3 +128,25 @@ def test_data_curva_velha_vira_chip_de_alerta():
                                 data_extrato=None, hoje=HOJE)
     assert [c["tom"] for c in chips] == ["alerta", "alerta"]
     assert chips[1]["negrito"] == "Curva desatualizada"
+
+
+def test_cotacoes_do_titulo(monkeypatch):
+    import pandas as pd
+
+    assert nucleo.cotacoes_do_titulo(None, "TIPCA2029") == []
+    monkeypatch.setattr(_curva, "serie_titulo", lambda engine, chave: pd.DataFrame())
+    assert nucleo.cotacoes_do_titulo(object(), "TIPCA2029") == []
+    monkeypatch.setattr(_curva, "serie_titulo", lambda engine, chave: pd.DataFrame(
+        [{"data": HOJE, "pu": 1000.0}]))
+    assert nucleo.cotacoes_do_titulo(object(), "TIPCA2029") == [{"data": HOJE, "pu": 1000.0}]
+
+
+def test_nucleo_do_painel_sem_streamlit():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    codigo = ("import sys; import core.investimentos_tesouro_painel_tela; "
+              "sys.exit(1 if 'streamlit' in sys.modules else 0)")
+    raiz = Path(__file__).resolve().parents[1]
+    assert subprocess.run([sys.executable, "-c", codigo], cwd=raiz).returncode == 0

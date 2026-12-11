@@ -3577,15 +3577,9 @@ def _serie_marcacao(security_key: str, data_curva) -> list:
     no último dia visto na primeira renderização da sessão.
     """
     from core.database import get_engine
-    from core.tesouro_curva import serie_titulo
+    from core.investimentos_tesouro_painel_tela import cotacoes_do_titulo
 
-    engine = get_engine()
-    if engine is None:
-        return []
-    quadro = serie_titulo(engine, security_key)
-    if quadro is None or quadro.empty:
-        return []
-    return quadro.to_dict("records")
+    return cotacoes_do_titulo(get_engine(), security_key)
 
 
 def _tesouro_kpis_carteira(tesouros) -> None:

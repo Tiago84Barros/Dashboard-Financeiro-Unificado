@@ -147,6 +147,22 @@ class PainelVenda:
     destaque: int | None = None
 
 
+def cotacoes_do_titulo(engine, security_key: str) -> list:
+    """Cotações do título (``tesouro_curva.serie_titulo``) como lista de dicts.
+
+    Lista vazia sem engine ou sem série. O Streamlit embrulha isto num cache
+    de 30 minutos; a API lê direto.
+    """
+    if engine is None:
+        return []
+    from core.tesouro_curva import serie_titulo
+
+    quadro = serie_titulo(engine, security_key)
+    if quadro is None or quadro.empty:
+        return []
+    return quadro.to_dict("records")
+
+
 def preparar_painel(engine, owner, *, hoje: date,
                     cotacoes_de: Callable[[str, date | None], list]) -> PainelVenda | None:
     """Lê os lotes, a curva e o cardápio e devolve o painel pronto.
@@ -154,8 +170,7 @@ def preparar_painel(engine, owner, *, hoje: date,
     ``None`` quando o painel não se aplica (sem a taxa contratada de cada lote
     não há marcação, e a tela cai em mercado × custo). Sem lote nenhum **e**
     com falha anotada no diagnóstico, levanta ``LotesDoTesouroIlegiveis``: a
-    resposta honesta é "não deu para ler", a mesma regra de
-    ``painel_venda_aplica``.
+    resposta honesta é "não deu para ler".
 
     ``cotacoes_de(security_key, data_curva)`` devolve as cotações do título; o
     Streamlit passa a versão com cache de 30 minutos, a API lê direto.
