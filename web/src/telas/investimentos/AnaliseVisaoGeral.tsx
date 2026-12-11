@@ -8,6 +8,7 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { moedaCompacta } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { buscarAnaliseVisaoGeral } from "./api"
+import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { DetalhesTecnicos } from "./Risco"
 import type { BarraClasse, ChaveDestaque, LinhaDestaque, VisaoGeralInvest } from "./tipos"
 
@@ -83,6 +84,8 @@ function Conteudo({ v }: { v: VisaoGeralInvest }) {
         )}
       </Secao>
       <p className="mt-3 text-xs" style={suave}>{v.nota_pendente}</p>
+
+      {v.tem_posicoes && <AnaliseDesempenho />}
 
       {v.info_sem_posicoes && <p className="mt-4 text-sm" style={{ color: "var(--cor-info)" }}>{v.info_sem_posicoes}</p>}
 
