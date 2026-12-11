@@ -60,7 +60,12 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true", help="grava; sem isso apenas simula")
     ap.add_argument("--anos", default=None, help="ano (2015) ou intervalo (2011-2025)")
     ap.add_argument("--cache-apenas", action="store_true", help="nao baixa nada")
+    ap.add_argument("--atualizar", action="store_true",
+                    help="baixa de novo o ZIP de cada ano, mesmo com copia em cache "
+                         "(o ano corrente ganha trimestres novos; a CVM tambem reapresenta)")
     args = ap.parse_args()
+    if args.atualizar and args.cache_apenas:
+        ap.error("--atualizar baixa da CVM; nao combina com --cache-apenas")
 
     livre = livre_gb(Path(sys.executable).anchor or ".")
     logger.info("espaco livre no disco: %.1f GB", livre)
@@ -75,7 +80,7 @@ def main() -> int:
     pastas = pastas_de_cache()
     total = {"anos": [], "linhas": 0, "ausentes": []}
     for ano in _anos(args.anos):
-        zb = itr.achar_zip(ano, pastas)
+        zb = None if args.atualizar else itr.achar_zip(ano, pastas)
         if zb is None:
             if args.cache_apenas:
                 total["ausentes"].append(ano)
@@ -86,12 +91,24 @@ def main() -> int:
                 return 2
             zb = itr.baixar_zip(ano)
             destino = pastas[0]
-            for p in pastas:           # a primeira pasta de cache que ja existe
-                if p.parent.exists():
+            # onde a copia antiga ja mora (assim ela e substituida, nao sombreada);
+            # senao, a primeira pasta de cache que ja existe
+            for p in pastas:
+                if (p / f"itr_cia_aberta_{ano}.zip").exists():
                     destino = p
                     break
+            else:
+                for p in pastas:
+                    if p.parent.exists():
+                        destino = p
+                        break
             destino.mkdir(parents=True, exist_ok=True)
             (destino / f"itr_cia_aberta_{ano}.zip").write_bytes(zb)
+        if engine is not None:
+            livre = livre_gb(Path(sys.executable).anchor or ".")
+            if livre < PISO_DISCO_GB:   # vale tambem para ZIP em cache e apos cada carga
+                logger.error("%.1f GB livres antes de gravar %s: parando (nada apagado)", livre, ano)
+                return 2
         if engine is None:
             rel = {"ano": ano, "linhas": len(itr.linhas_do_ano(
                 zb, ano, url=itr.ITR_URL.format(ano=ano),
