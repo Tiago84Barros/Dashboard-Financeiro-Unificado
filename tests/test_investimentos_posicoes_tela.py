@@ -5,7 +5,12 @@ from pathlib import Path
 
 import design.tabela_posicoes as tp
 from core.carteira_tabela import (
-    ABERTURA, GRUPO_ACOES, GRUPO_AMERICANAS, GRUPO_FII, GRUPO_RENDA_FIXA, montar_tabela,
+    ABERTURA,
+    GRUPO_ACOES,
+    GRUPO_AMERICANAS,
+    GRUPO_FII,
+    GRUPO_RENDA_FIXA,
+    montar_tabela,
 )
 
 GOLDEN = Path(__file__).parent / "fixtures" / "tabela_posicoes_golden.html"
@@ -73,3 +78,70 @@ def test_html_igual_ao_golden(monkeypatch):
 
 def test_tabela_vazia_devolve_vazio():
     assert tp.render_tabela_posicoes({"grupos": [], "total": {}}) == ""
+
+
+import core.investimentos_posicoes_tela as pt  # noqa: E402
+
+
+def test_aporte_textos():
+    assert pt.aporte(None, ABERTURA, HOJE) == {"texto": "antes de " + pt.INICIO_EXTRATO_B3,
+                                               "nota": "posição de abertura"}
+    assert pt.aporte(None, "negociacao", HOJE) == {"texto": None, "nota": None}
+    assert pt.aporte("xx", "negociacao", HOJE) == {"texto": None, "nota": None}
+    assert pt.aporte("2024-01-15", "negociacao", HOJE) == {"texto": "15/01/2024", "nota": "há 2 anos"}
+    assert pt.aporte("2023-01-15", "negociacao", HOJE) == {"texto": "15/01/2023", "nota": "há 3 anos"}
+    assert pt.aporte("2025-12-10", "negociacao", HOJE) == {"texto": "10/12/2025", "nota": "há 1 ano"}
+    assert pt.aporte("2026-11-10", "negociacao", HOJE) == {"texto": "10/11/2026", "nota": "há 1 mês"}
+    assert pt.aporte("2026-09-10", "negociacao", HOJE) == {"texto": "10/09/2026", "nota": "há 3 meses"}
+    assert pt.aporte("2026-11-20", "negociacao", HOJE) == {"texto": "20/11/2026", "nota": "este mês"}
+    assert pt.aporte("2025-03-05", "foto", HOJE) == {"texto": "até 05/03/2025", "nota": "1ª foto de posição"}
+
+
+def test_quantidade_e_num_br():
+    assert pt.fmt_quantidade(1000) == "1.000"
+    assert pt.fmt_quantidade(50.5) == "50,5"
+    assert pt.fmt_quantidade(1.25) == "1,25"
+    assert pt.num_br(1234.5, 2) == "1.234,50"
+
+
+def test_tag_nome_e_largura():
+    assert pt.tag_ativo({"classe": "Tesouro Direto", "moeda": "BRL"}, GRUPO_RENDA_FIXA) == "Tesouro Direto"
+    assert pt.tag_ativo({"classe": "Ações", "moeda": "USD"}, GRUPO_AMERICANAS) == "USD"
+    assert pt.tag_ativo({"classe": "Ações", "moeda": "BRL"}, GRUPO_ACOES) is None
+    assert pt.nome_visivel({"ticker": "BBBB4", "nome": "bbbb4"}) is None
+    assert pt.nome_visivel({"ticker": "AAAA3", "nome": "Empresa A"}) == "Empresa A"
+    assert pt.largura_peso(0.0, 10.0) == 0
+    assert pt.largura_peso(0.01, 10.0) == 2.0
+    assert pt.largura_peso(5.0, 10.0) == 50.0
+    assert pt.largura_peso(5.0, 0.0) == 0
+
+
+def test_cor_e_icone_de_grupo():
+    assert pt.cor_grupo(GRUPO_FII) == "#E84C9B"
+    assert pt.cor_grupo("Outro") == "#F5A623"
+    assert pt.icone_grupo(GRUPO_ACOES) == "📈"
+    assert pt.icone_grupo("Outro") == "◆"
+
+
+def test_montar_tela_tabela():
+    tela = pt.montar_tela_tabela(_tabela(), ["corretoras", ""], HOJE)
+    assert tela["titulo"] == "Posições por tipo de ativo"
+    assert tela["n_ativos"] == 5 and tela["rotulo_tipos"] == "tipos"
+    assert [c["rotulo"] for c in tela["colunas"]][0] == "Ativo"
+    assert {g["grupo"] for g in tela["grupos"]} == {GRUPO_ACOES, GRUPO_FII, GRUPO_AMERICANAS, GRUPO_RENDA_FIXA}
+    acoes = next(g for g in tela["grupos"] if g["grupo"] == GRUPO_ACOES)
+    assert acoes["rotulo_n"] == "2 ativos" and acoes["cor"] == "#4C9BE8" and acoes["icone"] == "📈"
+    a = next(ln for ln in acoes["linhas"] if ln["ticker"] == "AAAA3")
+    assert a["nome"] == "Empresa A" and a["tag"] is None
+    assert a["quantidade_texto"] == "100"
+    assert a["aporte_texto"] == "15/01/2024" and a["aporte_nota"] == "há 2 anos"
+    assert a["corretoras"] == ["Corretora X"]
+    z = next(ln for g in tela["grupos"] for ln in g["linhas"] if ln["ticker"] == "ZZZZ34")
+    assert z["tag"] == "USD" and z["preco_medio_usd"] == 480.0
+    assert z["aporte_texto"].startswith("antes de ")
+    t = next(ln for g in tela["grupos"] for ln in g["linhas"] if ln["ticker"] == "TIPCA2029")
+    assert t["preco_medio"] is None  # preço médio zero vira "—"
+    assert tela["total"]["n"] == 5
+    assert tela["aviso_ausentes"] == "corretoras"
+    assert [neg for neg, _ in tela["rodape"]] == ["Valores em R$", "% do setor", "1º aporte", "Corretora"]
+    assert pt.montar_tela_tabela({"grupos": [], "total": {}}, None, HOJE) is None

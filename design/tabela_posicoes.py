@@ -13,43 +13,7 @@ from __future__ import annotations
 import html as _html
 from datetime import date
 
-from core.carteira_tabela import (
-    ABERTURA,
-    GRUPO_ACOES,
-    GRUPO_AMERICANAS,
-    GRUPO_FII,
-    GRUPO_RENDA_FIXA,
-    INICIO_EXTRATO_B3,
-)
-
-_COR_GRUPO = {
-    GRUPO_ACOES:      "#4C9BE8",
-    GRUPO_FII:        "#E84C9B",
-    GRUPO_AMERICANAS: "#22B8A6",
-    GRUPO_RENDA_FIXA: "#A855F7",
-}
-_COR_OUTROS = "#F5A623"
-
-_ICONE_GRUPO = {
-    GRUPO_ACOES:      "📈",
-    GRUPO_FII:        "🏢",
-    GRUPO_AMERICANAS: "🌎",
-    GRUPO_RENDA_FIXA: "🏦",
-}
-
-# (rótulo, alinhamento, dica) na ordem que o usuário pediu.
-_COLUNAS = (
-    ("Ativo", "l", ""),
-    ("Valor investido", "r", "Custo de aquisição em R$"),
-    ("Quantidade", "r", "Ações ou cotas em custódia"),
-    ("Dividendos 12M", "r", "Dividendos, JCP e rendimentos recebidos nos últimos 12 meses"),
-    ("Preço médio", "r", "Custo médio por ação/cota"),
-    ("Valor de mercado", "r", "Quantidade × última cotação, em R$"),
-    ("% patrimônio", "r", "Peso no valor de mercado total da carteira"),
-    ("% do setor", "r", "Peso do ativo dentro das posições do mesmo setor"),
-    ("1º aporte", "c", "Evidência de posse mais antiga nos extratos importados"),
-    ("Corretora", "l", "Onde o ativo está custodiado"),
-)
+import core.investimentos_posicoes_tela as pt
 
 CSS = """
 <style>
@@ -122,8 +86,7 @@ def _e(s) -> str:
     return _html.escape(str(s if s is not None else ""), quote=True)
 
 
-def _num_br(v: float, casas: int) -> str:
-    return f"{v:_.{casas}f}".replace(".", ",").replace("_", ".")
+_num_br = pt.num_br
 
 
 def _moeda(v: float | None, simbolo: str = "R$") -> str:
@@ -133,12 +96,7 @@ def _moeda(v: float | None, simbolo: str = "R$") -> str:
     return f"{sinal}{simbolo}&nbsp;{_num_br(abs(v), 2)}"
 
 
-def fmt_quantidade(q: float) -> str:
-    """Inteiro sem casas; fração (exterior, Tesouro) com até 4, sem zeros à toa."""
-    if abs(q - round(q)) < 1e-9:
-        return _num_br(round(q), 0)
-    txt = _num_br(q, 4).rstrip("0")
-    return txt.rstrip(",")
+fmt_quantidade = pt.fmt_quantidade
 
 
 def _pct(v: float | None, casas: int = 2) -> str:
@@ -149,40 +107,19 @@ def _pct(v: float | None, casas: int = 2) -> str:
 
 def fmt_data_aporte(iso: str | None, fonte: str | None, hoje: date | None = None) -> str:
     """Célula do 1º aporte: data + tempo de carteira, ou a razão de não ter data."""
-    if fonte == ABERTURA:
-        return (f'antes de {INICIO_EXTRATO_B3}'
-                '<span class="tp-sm">posição de abertura</span>')
-    if not iso:
+    a = pt.aporte(iso, fonte, hoje or date.today())
+    if a["texto"] is None:
         return '<span class="tp-nil">—</span>'
-    try:
-        d = date.fromisoformat(iso[:10])
-    except ValueError:
-        return '<span class="tp-nil">—</span>'
-    hoje = hoje or date.today()
-    meses = (hoje.year - d.year) * 12 + (hoje.month - d.month) - (hoje.day < d.day)
-    if meses >= 12:
-        anos = meses // 12
-        tempo = f"há {anos} ano{'s' if anos > 1 else ''}"
-    elif meses >= 1:
-        tempo = f"há {meses} {'mês' if meses == 1 else 'meses'}"
-    else:
-        tempo = "este mês"
-    prefixo = "até " if fonte == "foto" else ""
-    nota = "1ª foto de posição" if fonte == "foto" else tempo
-    return f'{prefixo}{d.strftime("%d/%m/%Y")}<span class="tp-sm">{_e(nota)}</span>'
+    return f'{a["texto"]}<span class="tp-sm">{_e(a["nota"])}</span>'
 
 
 # ── células ───────────────────────────────────────────────────────────────────
 
 def _cel_ativo(ln: dict) -> str:
-    tag = ""
-    if ln.get("classe") and ln.get("_grupo") == GRUPO_RENDA_FIXA:
-        tag = f'<span class="tp-tag">{_e(ln["classe"])}</span>'
-    elif ln.get("moeda") and ln["moeda"] != "BRL":
-        tag = f'<span class="tp-tag">{_e(ln["moeda"])}</span>'
-    nome = ln.get("nome") or ""
-    nome_html = (f'<div class="tp-nm" title="{_e(nome)}">{_e(nome)}</div>'
-                 if nome and nome.upper() != str(ln["ticker"]).upper() else "")
+    t = pt.tag_ativo(ln, ln.get("_grupo"))
+    tag = f'<span class="tp-tag">{_e(t)}</span>' if t else ""
+    nome = pt.nome_visivel(ln)
+    nome_html = f'<div class="tp-nm" title="{_e(nome)}">{_e(nome)}</div>' if nome else ""
     return f'<div class="tp-tk">{_e(ln["ticker"])}{tag}</div>{nome_html}'
 
 
@@ -207,7 +144,7 @@ def _cel_preco_medio(ln: dict) -> str:
 
 
 def _cel_peso(v: float, escala: float) -> str:
-    largura = max(2.0, min(100.0, v / escala * 100)) if escala > 0 and v > 0 else 0
+    largura = pt.largura_peso(v, escala)
     return (f'<div class="tp-bar">{_pct(v)}<span class="tp-track">'
             f'<span class="tp-fill" style="width:{largura:.1f}%"></span></span></div>')
 
@@ -238,17 +175,17 @@ def render_tabela_posicoes(tabela: dict, fontes_ausentes: list[str] | None = Non
     if not grupos:
         return ""
 
-    maior_peso = max((ln["pct_patrimonio"] for g in grupos for ln in g["linhas"]), default=0.0)
+    maior_peso = pt.maior_peso(tabela)
 
     legenda = "".join(
-        f'<span class="tp-chip"><i style="background:{_COR_GRUPO.get(g["grupo"], _COR_OUTROS)}"></i>'
+        f'<span class="tp-chip"><i style="background:{pt.cor_grupo(g["grupo"])}"></i>'
         f'{_e(g["grupo"])} <b>{_num_br(g["pct_patrimonio"], 1)}%</b></span>'
         for g in grupos
     )
     n_cls = len(grupos)
     head = (
         '<div class="tp-head"><div>'
-        '<div class="tp-title">Posições por tipo de ativo</div>'
+        f'<div class="tp-title">{pt.TITULO}</div>'
         f'<div class="tp-sub">{tot.get("n", 0)} ativos em {n_cls} '
         f'{"tipo" if n_cls == 1 else "tipos"} · valor de mercado '
         f'{_moeda(tot.get("valor_mercado"))}</div>'
@@ -256,17 +193,17 @@ def render_tabela_posicoes(tabela: dict, fontes_ausentes: list[str] | None = Non
     )
 
     ths = "".join(
-        f'<th class="{al}" title="{_e(dica)}">{_e(rot)}</th>' for rot, al, dica in _COLUNAS
+        f'<th class="{al}" title="{_e(dica)}">{_e(rot)}</th>' for rot, al, dica in pt.COLUNAS
     )
 
     corpo: list[str] = []
     for g in grupos:
-        cor = _COR_GRUPO.get(g["grupo"], _COR_OUTROS)
-        icone = _ICONE_GRUPO.get(g["grupo"], "◆")
+        cor = pt.cor_grupo(g["grupo"])
+        icone = pt.icone_grupo(g["grupo"])
         corpo.append(
             f'<tr class="tp-grp" style="--tp-c:{cor}">'
             f'<td class="l tp-ativo"><span class="tp-gn"><i></i>{icone} {_e(g["grupo"])}'
-            f'<span class="tp-gc">{g["n"]} {"ativo" if g["n"] == 1 else "ativos"}</span></span></td>'
+            f'<span class="tp-gc">{pt.rotulo_ativos(g["n"])}</span></span></td>'
             f'<td class="r">{_moeda(g["total_investido"])}</td>'
             '<td></td>'
             f'<td class="r">{_cel_div(g["dividendos_12m"])}</td>'
@@ -303,18 +240,13 @@ def render_tabela_posicoes(tabela: dict, fontes_ausentes: list[str] | None = Non
         '<td></td><td></td><td></td></tr>'
     )
 
-    ausentes = [a for a in (fontes_ausentes or []) if a]
-    aviso = (f' <b>Indisponível agora:</b> {_e(", ".join(ausentes))} — as células '
-             'que dependem disso ficam "—".') if ausentes else ""
+    a = pt.aviso_ausentes(fontes_ausentes)
+    aviso = (f' <b>Indisponível agora:</b> {_e(a)} — as células '
+             'que dependem disso ficam "—".') if a else ""
     rodape = (
         '<div class="tp-foot">'
-        '<b>Valores em R$</b>; ativo em dólar convertido pelo câmbio da carteira. '
-        '<b>% do setor</b>: peso do ativo entre as posições do mesmo setor. '
-        f'<b>1º aporte</b>: compra mais antiga no extrato de Negociação da B3 (começa em '
-        f'{INICIO_EXTRATO_B3}) ou nas notas da Nomad, ou o crédito mais antigo na Movimentação; '
-        '"até" marca ativo que só aparece em foto de posição — a data é a da primeira foto, não a do aporte. '
-        '<b>Corretora</b>: instituição do crédito mais recente na Movimentação da B3; fora da B3, '
-        'a da foto da corretora.' + aviso + '</div>'
+        + "".join(f"<b>{neg}</b>{txt}" for neg, txt in pt.RODAPE)
+        + aviso + '</div>'
     )
 
     return (
