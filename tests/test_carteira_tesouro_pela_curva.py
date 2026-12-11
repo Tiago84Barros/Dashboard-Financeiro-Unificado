@@ -514,10 +514,10 @@ def test_papel_pela_curva_antiga_nao_e_sem_marcacao():
 def test_tela_diz_que_a_curva_esta_desatualizada():
     import inspect
 
+    import core.investimentos_cards_tela as _cards
     import core.investimentos_visao_geral_tela as _vg
     from views import investimentos as inv
-
-    assert "curva do Tesouro desatualizada" in inspect.getsource(inv._card_ativo)
+    assert "curva do Tesouro desatualizada" in inspect.getsource(_cards)
     sub = inspect.getsource(_vg.cotacao_sub)
     assert "n_cotacoes_curva_antiga" in sub
     assert "pela curva do Tesouro desatualizada" in sub

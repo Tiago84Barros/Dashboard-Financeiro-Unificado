@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import core.investimentos_cards_tela as ct
 import views.investimentos as inv
 
 GOLDEN = Path(__file__).parent / "fixtures" / "cards_posicoes_golden.json"
@@ -56,3 +57,43 @@ def _capturar() -> dict:
 
 def test_html_igual_ao_golden():
     assert _capturar() == json.loads(GOLDEN.read_text(encoding="utf-8"))
+
+
+def test_logos():
+    assert ct.url_logo("AAAA3") == "https://raw.githubusercontent.com/thefintz/icones-b3/main/icones/AAAA3.png"
+    assert ct.url_logo("AAAA3F").endswith("/AAAA3.png")
+    assert ct.url_logo("CCCC11.SA").endswith("/CCCC11.png")
+    assert ct.logos(["AAAA3", ""]) == {"AAAA3": ct.url_logo("AAAA3")}
+
+
+def test_cabecalho():
+    c = ct.cabecalho_classe(CLASSE, 100.0)
+    assert c["rotulo_n"] == "2 ativos" and c["tom"] == "positivo" and c["seta"] == "▲"
+    assert c["retorno_texto"] == "16.67%"
+    assert ct.cabecalho_classe({**CLASSE, "total_investido": 0.0}, 0.0)["retorno_pct"] == 0.0
+
+
+def test_card_metricas_e_tons():
+    c = ct.card_ativo(*CASOS["snapshot_live"])
+    rot = [m["rotulo"] for m in c["metricas"]]
+    assert len(rot) == 11 and rot[0] == "Peso na carteira"
+    assert c["cotacao"] == {"icone": "🟢", "rotulo": "🟢 Cotação (mercado atual)", "ponto_tom": "positivo"}
+    assert c["iniciais"] == "AAAA3" and c["nome_curto"] == "Empresa A"
+    u = ct.card_ativo(*CASOS["usuario_curva"])
+    assert u["nome_curto"] == "Tesouro IPCA+ 2029 com"
+    assert any(m["rotulo"] == "Custo informado por você" for m in u["metricas"])
+    f = ct.card_ativo(*CASOS["fallback_stale"])
+    assert next(m for m in f["metricas"] if m["rotulo"] == "Custo investido")["valor"] == "Não informado"
+    assert next(m for m in f["metricas"] if m["rotulo"] == "Quantidade")["valor"] == "0.123456"
+    s = ct.card_ativo(*CASOS["sem_marcacao"])
+    assert any(m["valor"] == "Sem marcação" and m["tom"] == "suave" for m in s["metricas"])
+    a = ct.card_ativo(*CASOS["estimado_curva_antiga"])
+    assert a["cotacao"]["rotulo"] == "🟠 Cotação (curva do Tesouro desatualizada)"
+
+
+def test_classes_com_cards():
+    pos = [CASOS["snapshot_live"][0]]
+    por_classe = [CLASSE, {**CLASSE, "nome": "FIIs"}]
+    out = ct.classes_com_cards(pos, por_classe, {"AAAA3": 50.0})
+    assert len(out) == 1 and out[0]["cabecalho"]["nome"] == "Ações"
+    assert out[0]["cards"][0]["logo"] == ct.url_logo("AAAA3")

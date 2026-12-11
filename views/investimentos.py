@@ -23,6 +23,7 @@ import streamlit as st
 
 import core.data_reconciliacao as _recon
 import core.fundamentus as _fund
+from core import investimentos_cards_tela as _cards
 from core import investimentos_correlacao as _corr
 from core import investimentos_desempenho_tela as _desemp
 from core import investimentos_historico as _hist
@@ -229,18 +230,8 @@ def _f_alert_html(cls: str, lbl_cls: str, label: str, msg: str) -> str:
 
 
 def _get_logos(tickers: tuple) -> dict:
-    """Constrói URLs de logo via CDN icones-b3 (GitHub público, sem auth).
-    Tickers fracionários (PETR3F) mapeados para o ticker-base (PETR3).
-    Logos inexistentes são tratados pelo onerror no img tag.
-    """
-    logos: dict[str, str] = {}
-    for t in tickers:
-        if not t:
-            continue
-        clean = t.removesuffix(".SA")
-        base  = clean[:-1] if clean.endswith("F") and len(clean) > 4 else clean
-        logos[t] = f"{_ICONES_B3_CDN}/{base}.png"
-    return logos
+    """URLs de logo via CDN icones-b3 (regra em core.investimentos_cards_tela)."""
+    return _cards.logos(tickers)
 
 
 # ── Fatores macro e coeficientes por classe ───────────────────────────────────
@@ -1935,24 +1926,25 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
     st.caption(r["legenda"])
 
 
+_COR_TOM_CARD = {
+    "positivo": _COR_POSITIVO, "negativo": _COR_NEGATIVO, "neutro": _COR_NEUTRO,
+    "alerta": _COR_ALERTA, "invest": _COR_ROXO, "sem_base": _COR_SEM_BASE,
+    "suave": "var(--app-subtle)", "muted": "var(--app-muted)",
+}
+
+
 def _header_classe(cls_info: dict, renda_cls: float) -> None:
-    cor  = cls_info.get("cor", "var(--app-subtle)")
-    n    = cls_info["num_ativos"]
-    vm   = cls_info["valor_mercado"]
-    ti   = cls_info["total_investido"]
-    pct  = cls_info["pct_carteira"]
-    resultado = vm + renda_cls - ti
-    rsc  = resultado / ti * 100 if ti > 0 else 0.0
-    cor_rsc = _COR_POSITIVO if rsc >= 0 else _COR_NEGATIVO
-    seta_rsc = "▲" if rsc >= 0 else "▼"
+    h = _cards.cabecalho_classe(cls_info, renda_cls)
+    cor = h["cor"] or "var(--app-subtle)"
+    cor_rsc = _COR_TOM_CARD[h["tom"]]
     st.markdown(
         f'<div style="border-left:4px solid {_cor_texto(cor)};padding:8px 16px;'
         f'background:var(--app-surface-raised);border-radius:0 8px 8px 0;'
         f'margin:24px 0 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">'
-        f'<span style="font-size:1.05rem;font-weight:800;color:var(--app-text);">{cls_info["nome"]}</span>'
+        f'<span style="font-size:1.05rem;font-weight:800;color:var(--app-text);">{h["nome"]}</span>'
         f'<span style="font-size:0.75rem;color:var(--app-subtle);">'
-        f'{n} ativo{"s" if n != 1 else ""} · {fmt_moeda(vm)} · {pct:.1f}% da carteira · '
-        f'<span style="color:{_cor_texto(cor_rsc)};">Ret. s/ custo {seta_rsc} {abs(rsc):.2f}%</span>'
+        f'{h["rotulo_n"]} · {h["valor_mercado_texto"]} · {h["pct_texto"]} da carteira · '
+        f'<span style="color:{_cor_texto(cor_rsc)};">Ret. s/ custo {h["seta"]} {h["retorno_texto"]}</span>'
         f'</span>'
         f'</div>',
         unsafe_allow_html=True,
@@ -1960,96 +1952,15 @@ def _header_classe(cls_info: dict, renda_cls: float) -> None:
 
 
 def _card_ativo(pos: dict, renda: float, logo_url: str = "") -> str:
-    cor      = pos["cor"]
-    rentab   = pos.get("rentab_pct")
-    rentab_ok = rentab is not None
-    cor_r    = (_COR_POSITIVO if rentab >= 0 else _COR_NEGATIVO) if rentab_ok else _COR_NEUTRO
-    seta_r   = ("▲" if rentab >= 0 else "▼") if rentab_ok else ""
-    cor_vm   = _COR_POSITIVO if pos["valor_mercado"] >= pos["total_investido"] else _COR_NEGATIVO
-    dot_cor  = _COR_POSITIVO if pos["preco_atual"] >= pos["preco_medio"] else _COR_NEGATIVO
-    ti       = pos["total_investido"]
-    custo_fonte = pos.get("custo_fonte", "snapshot")
-    custo_ausente = custo_fonte == "mercado_fallback"
-    custo_do_usuario = custo_fonte == "informado_pelo_usuario"
-    moeda = str(pos.get("moeda") or "BRL").upper()
-    custo_cambio_atual = custo_fonte == "cambio_atual_estimado"
-    sem_marcacao = bool(pos.get("sem_marcacao"))
-    custo_comparavel_brl = (not custo_ausente and not custo_cambio_atual
-                            and not sem_marcacao)
-    rsc      = (pos["valor_mercado"] + renda - ti) / ti * 100 if ti > 0 and custo_comparavel_brl else 0.0
-    cor_rsc  = _COR_POSITIVO if rsc >= 0 else _COR_NEGATIVO
-    # Yield on Cost (YoC) — dividend yield personalizado: renda dos ultimos
-    # 12 meses dividida pelo custo total investido pelo usuario. Mostra
-    # melhor o retorno real de proventos do que o DY de mercado.
-    yoc      = renda / ti * 100 if ti > 0 and custo_comparavel_brl else 0.0
-
+    c = _cards.card_ativo(pos, renda)
+    cor = c["cor"]
+    dot_cor = _COR_TOM_CARD[c["cotacao"]["ponto_tom"]]
     dot = (f'<span style="display:inline-block;width:7px;height:7px;border-radius:50%;'
            f'background:{dot_cor};margin-left:3px;vertical-align:middle;"></span>')
-
-    if custo_cambio_atual:
-        custo_label = f"Custo conhecido ({moeda})"
-        custo_original = pos.get("total_investido_moeda_original")
-        custo_val = f"US$ {custo_original:,.2f}" if custo_original is not None else "Não informado"
-    else:
-        # "Estimado" e o custo que esta app calculou esticando um preco medio
-        # sobre uma quantidade que a fonte do preco nao afirma. O custo que a
-        # B3 declara nao entra aqui.
-        if custo_do_usuario:
-            # A procedencia viaja com o numero. Este preco medio nao foi
-            # declarado pela B3 nem calculado das notas: foi digitado pelo
-            # proprio investidor, justamente porque nenhuma das duas fontes
-            # sabia. Exibi-lo como "Custo investido", igual aos outros,
-            # devolveria o palpite com a autoridade da custodia central --
-            # que e como o BBAS3 passou meses publicando R$ 23,92.
-            custo_label = "Custo informado por você"
-        else:
-            custo_label = (
-                "Custo estimado"
-                if custo_fonte in ("preco_medio_estimado", "b3_preco_medio_escalado")
-                else "Custo investido"
-            )
-        custo_val = "Não informado" if custo_ausente else fmt_moeda(ti)
-    resultado_val = ("Sem marcação" if sem_marcacao
-                     else "—" if custo_ausente or not rentab_ok
-                     else f"{seta_r} {abs(rentab):.2f}%")
-    retorno_val = "—" if not custo_comparavel_brl else f"{rsc:.2f}%"
-    yoc_val = "—" if not custo_comparavel_brl or renda <= 0 else f"{yoc:.2f}%"
-    resultado_cor = "var(--app-subtle)" if custo_ausente or sem_marcacao else cor_r
-    retorno_cor = "var(--app-subtle)" if not custo_comparavel_brl else cor_rsc
-    yoc_cor = _COR_SEM_BASE if (not custo_comparavel_brl or renda <= 0) else _COR_ROXO
-    mercado_cor = "var(--app-muted)" if custo_ausente else cor_vm
-
-    # Indicador da fonte e do frescor da cotação.
-    cotacao_fonte = pos.get("cotacao_fonte", "snapshot")
-    if cotacao_fonte == "live":
-        fonte_icon, fonte_label = "🟢", "mercado atual"
-    elif cotacao_fonte == "stale":
-        fonte_icon, fonte_label = "🟠", "mercado desatualizado"
-    elif cotacao_fonte == "curva_tesouro":
-        fonte_icon, fonte_label = "🟢", "curva do Tesouro"
-    elif cotacao_fonte == "curva_tesouro_antiga":
-        fonte_icon, fonte_label = "🟠", "curva do Tesouro desatualizada"
-    else:
-        fonte_icon, fonte_label = "🟡", "snapshot"
-
-    diferenca_r   = pos.get("diferenca_reais", round(pos["valor_mercado"] - ti, 2))
-    dif_sign      = "+" if diferenca_r >= 0 else ""
-    dif_cor       = _COR_POSITIVO if diferenca_r >= 0 else _COR_NEGATIVO
-    dif_val       = "—" if not custo_comparavel_brl else f"{dif_sign}{fmt_moeda(diferenca_r)}"
-
     metricas = [
-        ("Peso na carteira",              f"{pos['pct_carteira']:.2f}%",             "var(--app-muted)"),
-        ("Quantidade",                    f"{pos['quantidade']:,.6f}".rstrip("0").rstrip(".") if "." in f"{pos['quantidade']:.6f}" else f"{pos['quantidade']:,.0f}".replace(",", "."), "var(--app-muted)"),
-        (f"{fonte_icon} Cotação ({fonte_label}) {dot}", fmt_moeda(pos["preco_atual"]), "var(--app-muted)"),
-        ("Preço médio (informado por você)" if custo_do_usuario else "Preço médio (custo)",
-                                          (f"US$ {pos.get('preco_medio_moeda_original', 0):,.2f}" if custo_cambio_atual else fmt_moeda(pos["preco_medio"])), "var(--app-muted)"),
-        (custo_label,                     custo_val,                                   "var(--app-muted)"),
-        ("Valor de mercado atual",        fmt_moeda(pos["valor_mercado"]),              mercado_cor),
-        ("Valoriz./Desvalorização (R$)",  dif_val,                                     dif_cor if custo_comparavel_brl else "var(--app-subtle)"),
-        (f"Retorno mercado/custo ({pos.get('rentab_moeda', 'BRL')})", resultado_val,     resultado_cor),
-        ("Renda recebida (12M)",          fmt_moeda(renda),                             _COR_ALERTA),
-        ("Yield 12M s/ custo",            yoc_val,                                      yoc_cor),
-        ("Resultado simplificado c/ renda 12M", retorno_val,                            retorno_cor),
+        (f'{m["rotulo"]} {dot}' if m["rotulo"] == c["cotacao"]["rotulo"] else m["rotulo"],
+         m["valor"], _COR_TOM_CARD[m["tom"]])
+        for m in c["metricas"]
     ]
     rows_html = "".join(
         f'<div style="display:flex;justify-content:space-between;padding:4px 0;'
@@ -2059,8 +1970,8 @@ def _card_ativo(pos: dict, renda: float, logo_url: str = "") -> str:
         f'</div>'
         for lbl, val, cv in metricas
     )
-    initials   = pos["ticker"][:5]
-    nome_curto = pos["nome"][:22] if len(pos["nome"]) > 22 else pos["nome"]
+    initials   = c["iniciais"]
+    nome_curto = c["nome_curto"]
     # Avatar: iniciais como fundo; imagem CSS transparente quando o CDN falha.
     # A cor da classe passa por `_cor_texto` porque aqui ela e' PREENCHIMENTO e as
     # iniciais vao em branco por cima: o literal do tema escuro (#4A9EFF) rende
