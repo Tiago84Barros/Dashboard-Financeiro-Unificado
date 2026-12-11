@@ -98,8 +98,6 @@ def _cor_texto(cor: str) -> str:
     return _TOKEN_POR_COR.get(str(cor).upper()) or tinta_legivel(cor)
 
 
-_ICONES_B3_CDN = _cards.ICONES_B3_CDN
-
 # ── CSS dos cards fundamentalistas (injetado uma vez por sessão) ──────────────
 _FUND_CSS = """
 <style>
@@ -207,10 +205,8 @@ def _f_color_pct(v, good_positive: bool = True) -> str:
     return "fund-val-neg" if v > 0.1 else ("fund-val-pos" if v < -0.1 else "fund-val")
 
 def _f_logo(ticker: str) -> str:
-    clean = ticker.removesuffix(".SA")
-    base  = clean[:-1] if clean.endswith("F") and len(clean) > 4 else clean
     esc   = _html.escape(ticker)
-    url   = _html.escape(f"{_ICONES_B3_CDN}/{base}.png", quote=True)
+    url   = _html.escape(_cards.url_logo(ticker), quote=True)
     return (
         f'<div style="position:relative;width:36px;height:36px;border-radius:8px;'
         f'background:color-mix(in srgb, var(--app-primary) 20%, transparent);display:flex;align-items:center;'

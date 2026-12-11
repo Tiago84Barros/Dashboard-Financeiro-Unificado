@@ -64,6 +64,9 @@ def test_logos():
     assert ct.url_logo("AAAA3F").endswith("/AAAA3.png")
     assert ct.url_logo("CCCC11.SA").endswith("/CCCC11.png")
     assert ct.logos(["AAAA3", ""]) == {"AAAA3": ct.url_logo("AAAA3")}
+    # gêmeo: o logo do Streamlit usa a mesma regra
+    for t in ("AAAA3", "AAAA3F", "CCCC11.SA"):
+        assert f"url('{ct.url_logo(t)}')" in inv._f_logo(t)
 
 
 def test_cabecalho():
