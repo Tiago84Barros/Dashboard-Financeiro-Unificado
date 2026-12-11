@@ -22,7 +22,7 @@ describe("Análise › Tesouro", () => {
       expect(card).toHaveTextContent(k.valor)
     }
     expect(screen.getByRole("alert")).toHaveTextContent("Sem o Extrato Analítico não há marcação.")
-    expect(screen.queryByTestId("nota-painel")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("painel-venda")).not.toBeInTheDocument()
   })
 
   it("cards por título: retorno, células com tom, suficiência literal e borda no tom", async () => {
@@ -54,9 +54,9 @@ describe("Análise › Tesouro", () => {
     expect(screen.getByText("Fonte: public.macro.")).toBeInTheDocument()
   })
 
-  it("painel aplicável: só a nota, sem KPIs nem cards", async () => {
+  it("painel aplicável: o painel de venda no lugar dos KPIs e cards", async () => {
     montar(tesouroPainelFixture)
-    expect(await screen.findByTestId("nota-painel")).toHaveTextContent("ainda está no Streamlit")
+    expect(await screen.findByTestId("painel-venda")).toHaveTextContent("Venda 1 dos 2 títulos")
     expect(screen.queryByTestId("kpi-tesouro-valor_mercado")).not.toBeInTheDocument()
     expect(screen.queryByTestId("card-titulo-TIPCA2029")).not.toBeInTheDocument()
     expect(screen.getByTestId("media-tesouro-Títulos distintos")).toBeInTheDocument()

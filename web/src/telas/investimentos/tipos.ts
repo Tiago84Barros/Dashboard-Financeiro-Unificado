@@ -289,8 +289,30 @@ export interface TesouroSemMarcacao {
   titulo_cards: string; cards: CardTitulo[]; nota_cards: string
 }
 export interface ConjunturaTesouro { titulo: string; erro: string | null; cards: CardConjuntura[]; anos: AnoConjuntura[]; nota: string | null }
+/** Painel "levar até o vencimento × vender antes" (4e3b-2): tudo pronto no Python. */
+export type VereditoVenda = "LEVAR" | "VENDER" | "SEM_RESPOSTA"
+export interface ChipEstado { tom: "primario" | "alerta" | "sutil" | "info"; antes: string; negrito: string; depois: string }
+export interface KpiVenda { rotulo: string; valor: string; nota: string }
+export interface CardVenda {
+  titulo: string; vencimento: string; veredito: VereditoVenda; icone: string; selo: string; motivo: string
+  celulas: KpiVenda[]
+}
+export interface BarraVenda { nome: string; investido: number | null; liquido_hoje: number | null; liquido_vencimento: number | null; texto_vencimento: string }
+export interface PontoValor { data: string; valor: number }
+export interface GraficoTitulo {
+  rotulo: string; nome: string; prazo: string; titulo_reais: string; titulo_oscilacao: string | null
+  mercado: PontoValor[]; curva: PontoValor[]; trajetoria: PontoValor[]
+  final: { data: string; valor: number; texto: string } | null
+  oscilacao: { data: string; pct: number }[]
+}
+export interface PainelVenda {
+  titulo: string; subtitulo: string; chips: ChipEstado[]
+  hero: { veredito: VereditoVenda; pergunta: string; manchete: string; frase: string; kpis: KpiVenda[] }
+  titulo_cards: string; cards: CardVenda[]; barras: BarraVenda[]
+  graficos: { titulo: string; nota: string; pergunta: string; destaque: number; frase_destaque: string; itens: GraficoTitulo[] } | null
+}
 export type AnaliseTesouroPayload =
   | { tem_titulos: false; mensagem: string; avisos: string[]; detalhes: string[] }
-  | { tem_titulos: true; painel_venda: boolean; nota_painel: string | null; pobre: TesouroSemMarcacao | null
+  | { tem_titulos: true; painel_venda: boolean; painel: PainelVenda | null; pobre: TesouroSemMarcacao | null
       medias: { titulo: string; nota: string; cards: CardMediaTesouro[]; composicao: string | null }
       conjuntura: ConjunturaTesouro | null; nota_chat: string; avisos: string[]; detalhes: string[] }
