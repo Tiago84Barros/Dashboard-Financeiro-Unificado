@@ -109,7 +109,7 @@ def test_base_real(monkeypatch):
     assert [a["id"] for a in b["abas"]] == ["dashboard", "historico", "analise", "inteligencia", "imposto_renda"]
     assert b["abas"][3]["rotulo"] == "🧠 Inteligência dos Ativos"
     assert [a["id"] for a in b["abas"] if a["disponivel"]] == ["dashboard", "historico",
-                                                               "analise"]
+                                                               "analise", "imposto_renda"]
     json.dumps(b)
 
 

@@ -1,0 +1,539 @@
+{
+ "com_alerta": [
+  [
+   "tela",
+   "tela.ir.prejuizo_incerto",
+   "O prejuízo acumulado herda uma venda sem custo de meses anteriores.",
+   null,
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "tela.ir.evento_nao_aplicado",
+   "Evento da Movimentação não aplicado: grupamento sem fator",
+   "AAAA3",
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "tela.ir.evento_nao_aplicado",
+   "Evento da Movimentação não aplicado: evento sem ativo",
+   null,
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "detalhe.ir.codigos_a_conferir",
+   "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE).",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Bonificação em ações (Isentos 18) não é calculada.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Incorporação e transferência de outra corretora continuam sem custo conhecido.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ]
+ ],
+ "completo_ano_antigo": [
+  [
+   "tela",
+   "detalhe.ir.venda_sem_custo_origem",
+   "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo.",
+   null,
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "tela.ir.venda_sem_custo",
+   "Venda de DDDD3 sem custo de aquisição conhecido.",
+   "DDDD3",
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "detalhe.ir.codigos_a_conferir",
+   "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE).",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Bonificação em ações (Isentos 18) não é calculada.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Incorporação e transferência de outra corretora continuam sem custo conhecido.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ]
+ ],
+ "completo_ano_corrente": [
+  [
+   "tela",
+   "detalhe.ir.venda_sem_custo_origem",
+   "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo.",
+   null,
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "tela.ir.venda_sem_custo",
+   "Venda de DDDD3 sem custo de aquisição conhecido.",
+   "DDDD3",
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "detalhe.ir.codigos_a_conferir",
+   "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE).",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Bonificação em ações (Isentos 18) não é calculada.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Incorporação e transferência de outra corretora continuam sem custo conhecido.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ]
+ ],
+ "completo_ano_sugerido": [
+  [
+   "tela",
+   "detalhe.ir.venda_sem_custo_origem",
+   "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo.",
+   null,
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "tela.ir.venda_sem_custo",
+   "Venda de DDDD3 sem custo de aquisição conhecido.",
+   "DDDD3",
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "detalhe.ir.codigos_a_conferir",
+   "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE).",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Bonificação em ações (Isentos 18) não é calculada.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Incorporação e transferência de outra corretora continuam sem custo conhecido.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ]
+ ],
+ "completo_com_falha_de_fonte": [
+  [
+   "tela",
+   "detalhe.ir.venda_sem_custo_origem",
+   "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo.",
+   null,
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "tela.ir.venda_sem_custo",
+   "Venda de DDDD3 sem custo de aquisição conhecido.",
+   "DDDD3",
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "tela.ir.fonte_da_declaracao",
+   "IRPF: fonte não carregou: proventos, posicoes",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.codigos_a_conferir",
+   "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE).",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Bonificação em ações (Isentos 18) não é calculada.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Incorporação e transferência de outra corretora continuam sem custo conhecido.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ]
+ ],
+ "completo_visao_geral": [
+  [
+   "tela",
+   "detalhe.ir.venda_sem_custo_origem",
+   "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo.",
+   null,
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "tela.ir.venda_sem_custo",
+   "Venda de DDDD3 sem custo de aquisição conhecido.",
+   "DDDD3",
+   "views/ir_renda_variavel.py:_registrar_lacunas"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Incorporação e transferência de outra corretora continuam sem custo conhecido.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ]
+ ],
+ "falha_de_carga": [],
+ "sem_banco": [
+  [
+   "tela",
+   "tela.ir.sem_banco_ou_operacoes",
+   "A apuração precisa do banco com as operações importadas.",
+   null,
+   "views/ir_renda_variavel.py:render"
+  ]
+ ],
+ "sem_dado": [],
+ "so_posicao": [
+  [
+   "tela",
+   "detalhe.ir.codigos_a_conferir",
+   "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE).",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Bonificação em ações (Isentos 18) não é calculada.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_declaracao",
+   "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe.",
+   null,
+   "views/ir_renda_variavel.py:_render_declaracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ],
+  [
+   "tela",
+   "detalhe.ir.limitacoes_calculo",
+   "Incorporação e transferência de outra corretora continuam sem custo conhecido.",
+   null,
+   "views/ir_renda_variavel.py:_render_apuracao"
+  ]
+ ],
+ "so_provento_visao_geral": []
+}

@@ -344,3 +344,34 @@ export interface AnaliseAlertasPayload {
   cobertura_completa: boolean
   avisos: string[]; detalhes: string[]
 }
+
+// ── Etapa 4f: Imposto de Renda (`core.ir_renda_variavel_tela`) ──
+export type BlocoFichaIR =
+  | { tipo: "legenda" | "texto" | "subtitulo"; texto: string }
+  | { tipo: "lista"; itens: string[] }
+  | { tipo: "tabela"; colunas: string[]; linhas: Record<string, string>[]; larga: string | null }
+export interface DeclaracaoIR {
+  titulo: string; subtitulo: string; aviso_falha: string | null
+  abas: { id: string; rotulo: string; blocos: BlocoFichaIR[] }[]
+  rodape: string[]
+}
+export type ValorIR = number | string | null
+export interface TabelaValoresIR { colunas: string[]; linhas: Record<string, ValorIR>[]; colunas_moeda: string[] }
+export interface ApuracaoIR extends TabelaValoresIR {
+  titulo: string; subtitulo: string; vazio: string | null
+  resumo: (TabelaValoresIR & { titulo: string }) | null
+  regras_titulo: string; regras: string
+}
+export interface CardIR {
+  id: string; titulo: string; valor: string; detalhe: string; ajuda: string | null
+  tom: "positivo" | "negativo" | "neutro"
+}
+export interface TelaIR {
+  info: string | null; vazio: string | null; cards: CardIR[]
+  declaracao: DeclaracaoIR | null; apuracao: ApuracaoIR | null
+}
+export interface ImpostoRendaPayload {
+  titulo: string; subtitulo: string; info: string | null
+  anos: { valor: string; rotulo: string }[]; ano: string | null
+  tela: TelaIR | null; avisos: string[]; detalhes: string[]
+}

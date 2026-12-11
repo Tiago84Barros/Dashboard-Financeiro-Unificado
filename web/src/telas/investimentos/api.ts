@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
 
 const RAIZ = "/api/investimentos"
 
@@ -22,6 +22,12 @@ export const buscarAnaliseAlertas = () => buscarJson<AnaliseAlertasPayload>(`${R
 export const buscarValuationPortfolio = () => buscarJson<ValuationPortfolioPayload>(`${RAIZ}/analise/valuation-portfolio`)
 export const buscarAnaliseTesouro = () => buscarJson<AnaliseTesouroPayload>(`${RAIZ}/analise/tesouro`)
 export const buscarAnaliseStress = () => buscarJson<StressInvest>(`${RAIZ}/analise/stress`)
+
+/** `ano` nulo = o ano que a API sugere (o último ano fechado com dado). */
+export function buscarImpostoRenda(ano: string | null) {
+  const q = ano ? `?${new URLSearchParams({ ano }).toString()}` : ""
+  return buscarJson<ImpostoRendaPayload>(`${RAIZ}/ir${q}`)
+}
 
 /** `ativos` ausente = padrão da API (5 maiores); vazio (`ativos=`) = seleção limpa pelo usuário. */
 export function buscarProventosAtivo(f: FiltrosProventosAtivo) {

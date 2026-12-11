@@ -1,6 +1,6 @@
 import { vi } from "vitest"
 import type { Tom } from "@/types"
-import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "@/telas/investimentos/tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, ImpostoRendaPayload, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -25,7 +25,7 @@ export const baseInvFixture: BaseInvest = {
       ],
       nota_subaba: "Esta subaba ainda está no Streamlit." },
     { id: "inteligencia", rotulo: "🧠 Inteligência", disponivel: false },
-    { id: "imposto_renda", rotulo: "🧾 Imposto de Renda", disponivel: false },
+    { id: "imposto_renda", rotulo: "🧾 Imposto de Renda", disponivel: true },
   ],
   avisos: [],
 }
@@ -753,4 +753,51 @@ export const valuationPortfolioSemAtivosFixture: ValuationPortfolioPayload = {
   titulo: "Valuation médio do portfólio", aplicavel: false,
   info: "Sem ações ou FIIs brasileiros na carteira — é a eles que este resumo se aplica.",
   cards: [], legenda: null, avisos: [], detalhes: [],
+}
+
+/** Aba 🧾 Imposto de Renda: payload sintético no formato de `/api/investimentos/ir` (ano 2025). */
+export const impostoRendaFixture: ImpostoRendaPayload = {
+  titulo: "Imposto de Renda — renda variável",
+  subtitulo: "Apuração mensal e roteiro da declaração, a partir das negociações importadas.",
+  info: null,
+  anos: [{ valor: "2026", rotulo: "2026 · declaração 2027" }, { valor: "2025", rotulo: "2025 · declaração 2026" },
+         { valor: "geral", rotulo: "Visão geral (todos os anos)" }],
+  ano: "2025",
+  tela: {
+    info: null, vazio: null,
+    cards: [
+      { id: "darf", titulo: "DARFs de 2025", valor: "R$ 150,00", detalhe: "2 mês(es) com imposto", ajuda: "Soma dos DARFs do ano.", tom: "neutro" },
+      { id: "isento", titulo: "Ganho isento", valor: "R$ 1.000,00", detalhe: "vendas de ações até R$ 20 mil", ajuda: null, tom: "positivo" },
+    ],
+    declaracao: {
+      titulo: "Declaração IRPF 2026", subtitulo: "Roteiro ficha a ficha.", aviso_falha: null,
+      abas: [
+        { id: "renda_variavel", rotulo: "Renda variável", blocos: [
+          { tipo: "legenda", texto: "Valores por mês, como no programa da Receita." },
+          { tipo: "tabela", colunas: ["Mês", "Resultado comum"], larga: null,
+            linhas: [{ "Mês": "jan", "Resultado comum": "1.000,00" }, { "Mês": "fev", "Resultado comum": "-200,00" }] },
+        ] },
+        { id: "bens", rotulo: "Bens e Direitos", blocos: [
+          { tipo: "subtitulo", texto: "Ações" },
+          { tipo: "tabela", colunas: ["Código", "Discriminação", "Situação em 31/12"], larga: "Discriminação",
+            linhas: [{ "Código": "31", "Discriminação": "100 ações AAAA3, CNPJ 11.111.111/0001-11", "Situação em 31/12": "1.500,00" }] },
+          { tipo: "lista", itens: ["Confira **AAAA3** no informe <img src=x onerror=alert(1)>"] },
+        ] },
+      ],
+      rodape: ["* Código a conferir no programa da Receita."],
+    },
+    apuracao: {
+      titulo: "Apuração mensal de 2025", subtitulo: "Um mês por linha.",
+      colunas: ["Mês", "Vendas de ações", "DARF", "Situação"],
+      colunas_moeda: ["Vendas de ações", "DARF"],
+      linhas: [
+        { "Mês": "mar/2025", "Vendas de ações": 30000, "DARF": 100, "Situação": "Completo" },
+        { "Mês": "jun/2025", "Vendas de ações": 1000, "DARF": null, "Situação": "Incompleto: venda sem custo" },
+      ],
+      vazio: null, resumo: null,
+      regras_titulo: "Como o cálculo é feito", regras: "- **Ações:** isenção até R$ 20 mil de vendas no mês.",
+    },
+  },
+  avisos: ["1 venda sem custo de aquisição."],
+  detalhes: ["Negociações lidas: 4."],
 }
