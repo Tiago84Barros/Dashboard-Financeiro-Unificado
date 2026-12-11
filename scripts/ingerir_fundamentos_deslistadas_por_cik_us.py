@@ -113,7 +113,8 @@ _SQL_ATIVOS = """
   ORDER BY 1
 """
 
-_SQL_ENTIDADES = "SELECT cik, nome, sic, sic_descricao, estado_incorporacao FROM market_us.sec_entidade"
+_SQL_ENTIDADES = ("SELECT cik, nome, sic, sic_descricao, estado_incorporacao, http_status "
+                  "FROM market_us.sec_entidade")
 
 
 def _engine():
@@ -124,6 +125,36 @@ def _engine():
 
 def _cik10(valor) -> str:
     return str(int(valor)).zfill(10)
+
+
+def separar_alvos(saidas: list[dict], entidades: dict[str, dict], ativos: bool) -> tuple[list[dict], dict]:
+    """Quem segue para a ingestao e a contagem de quem fica de fora, com o motivo.
+
+    `sec_entidade` guarda tambem a consulta que FALHOU (http_status != 200, campos
+    nulos). Esse perfil nao diz nada do CIK: nunca vira `sem_sic`. Em `--alvo ativos`
+    o CIK vai para a busca no `submissions` (data.sec.gov); em `deslistadas`, que
+    nao busca perfil, fica contado a parte, sem motivo inventado.
+    """
+    contagem: dict[str, int] = {}
+    alvos: list[dict] = []
+    for s in saidas:
+        ent = entidades.get(s["cik"])
+        if ent is not None and ent.get("http_status") != 200:
+            if ativos:
+                alvos.append({**s, "ent": None})   # perfil buscado no submissions
+            else:
+                contagem["perfil_em_cache_com_falha"] = \
+                    contagem.get("perfil_em_cache_com_falha", 0) + 1
+            continue
+        if ent is None and ativos:
+            alvos.append({**s, "ent": None})   # perfil buscado no submissions
+            continue
+        motivo = "fora_da_lista_sec" if ent is None else classificar(ent.get("sic"))
+        if motivo:
+            contagem[motivo] = contagem.get(motivo, 0) + 1
+            continue
+        alvos.append({**s, "ent": ent})
+    return alvos, contagem
 
 
 def classificar(sic: str | None) -> str | None:
@@ -216,22 +247,13 @@ def main() -> int:
         saidas = [dict(r._mapping) for r in conn.execute(text(
             _SQL_ATIVOS if args.alvo == "ativos" else _SQL_SAIDAS))]
         entidades = {_cik10(r[0]): {"nome": r[1], "sic": r[2], "sic_descricao": r[3],
-                                    "estado_incorporacao": r[4]}
+                                    "estado_incorporacao": r[4], "http_status": r[5]}
                      for r in conn.execute(text(_SQL_ENTIDADES))}
 
     ativos = args.alvo == "ativos"
     contagem = {("ativos_sem_empresa" if ativos else "saidas_sem_empresa"): len(saidas)}
-    alvos = []
-    for s in saidas:
-        ent = entidades.get(s["cik"])
-        if ent is None and ativos:
-            alvos.append({**s, "ent": None})   # perfil buscado no submissions
-            continue
-        motivo = "fora_da_lista_sec" if ent is None else classificar(ent.get("sic"))
-        if motivo:
-            contagem[motivo] = contagem.get(motivo, 0) + 1
-            continue
-        alvos.append({**s, "ent": ent})
+    alvos, excluidos = separar_alvos(saidas, entidades, ativos)
+    contagem.update(excluidos)
     contagem["candidatas"] = len(alvos)
     if args.limit:
         alvos = alvos[:args.limit]

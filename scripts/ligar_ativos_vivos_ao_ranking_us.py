@@ -89,7 +89,16 @@ SQL_COORTE = """
       ON r.run_key = :run OR r.run_key LIKE replace(:run, '_', '\\_') || '\\_%'
     WHERE c.source = 'sec_edgar' AND c.is_active
       AND c.cik IS NOT NULL
-      AND c.created_at BETWEEN r.started_at AND COALESCE(r.finished_at, NOW())
+      AND r.finished_at IS NOT NULL
+      AND c.created_at BETWEEN r.started_at AND r.finished_at
+"""
+
+# Execucao que nao chegou ao `finish_run` (processo interrompido): sem limite
+# superior, a janela dela engoliria as execucoes seguintes. So coorte fechada vale.
+SQL_NAO_FINALIZADAS = """
+    SELECT r.run_key FROM market_us.ingestion_runs r
+    WHERE (r.run_key = :run OR r.run_key LIKE replace(:run, '_', '\\_') || '\\_%')
+      AND r.finished_at IS NULL
 """
 
 # Ativo VIVO (ativo e nao deslistado) sem vinculo cujo erro aberto
@@ -165,6 +174,10 @@ def sql_mcap_restrito() -> str:
 
 
 def planejar(conn, run_key: str) -> dict:
+    abertas = [str(r[0]) for r in conn.execute(text(SQL_NAO_FINALIZADAS), {"run": run_key})]
+    if abertas:
+        return {"coorte": [], "candidatos": [], "simbolos": [], "mcap_ja_existente": 0,
+                "nao_finalizadas": abertas}
     cands = ler_candidatos(conn, run_key)
     coorte = [dict(r) for r in conn.execute(text(SQL_COORTE), {"run": run_key}).mappings()]
     simbolos = sorted({str(c["symbol"]) for c in cands})
@@ -172,7 +185,7 @@ def planejar(conn, run_key: str) -> dict:
         "SELECT COUNT(*) FROM market_us.market_cap_history WHERE symbol = ANY(:s)"),
         {"s": simbolos}).scalar() or 0) if simbolos else 0
     return {"coorte": coorte, "candidatos": cands, "simbolos": simbolos,
-            "mcap_ja_existente": ja_mcap}
+            "mcap_ja_existente": ja_mcap, "nao_finalizadas": []}
 
 
 def _ligados_sem_classificar(conn, run_key: str) -> set[int]:
@@ -202,6 +215,9 @@ def _classificar_e_conferir(engine, ids: set[int], antes: dict) -> tuple[dict, l
 def aplicar(engine, run_key: str) -> dict:
     with engine.begin() as conn:
         plano = planejar(conn, run_key)
+        if plano["nao_finalizadas"]:
+            return {"aplicado": False, "motivo": "execucao nao finalizada",
+                    "execucoes": plano["nao_finalizadas"]}
         cands = plano["candidatos"]
         if not cands:
             pend = _ligados_sem_classificar(conn, run_key)
@@ -332,6 +348,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         with eng.connect() as conn:
             p = planejar(conn, a.run_key)
+        if p["nao_finalizadas"]:
+            print(json.dumps({"simulacao": True, "motivo": "execucao nao finalizada",
+                              "execucoes": p["nao_finalizadas"]}, ensure_ascii=False))
+            return 1
         r = {"simulacao": True, "coorte": len(p["coorte"]), "ativos_candidatos": len(p["candidatos"]),
              "empresas": len({c["company_id"] for c in p["candidatos"]}),
              "valor_de_mercado_ja_existente": p["mcap_ja_existente"]}

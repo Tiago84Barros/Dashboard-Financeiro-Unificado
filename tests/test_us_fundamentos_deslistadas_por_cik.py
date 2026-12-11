@@ -103,3 +103,41 @@ def test_entidade_da_sec_le_nome_e_sic():
 def test_entidade_da_sec_404_ou_erro_devolve_none():
     assert mod._entidade_da_sec(_ProvSub(None), "0000012345") is None
     assert mod._entidade_da_sec(_ProvSub(falha=True), "0000012345") is None
+
+
+def _saida(cik, symbol):
+    return {"cik": cik, "symbol": symbol}
+
+
+def test_perfil_em_cache_com_falha_nao_vira_sem_sic_em_ativos():
+    # `sec_entidade` guarda tambem a consulta que falhou (http_status != 200, campos nulos)
+    ent_falho = {"nome": None, "sic": None, "sic_descricao": None,
+                 "estado_incorporacao": None, "http_status": 503}
+    ent_ok = {"nome": "Acme", "sic": "3571", "sic_descricao": "x",
+              "estado_incorporacao": "DE", "http_status": 200}
+    saidas = [_saida("0000000001", "AAA"), _saida("0000000002", "BBB"),
+              _saida("0000000003", "CCC")]
+    alvos, excluidos = mod.separar_alvos(
+        saidas, {"0000000001": ent_falho, "0000000002": ent_ok}, ativos=True)
+    por_cik = {a["cik"]: a["ent"] for a in alvos}
+    assert por_cik["0000000001"] is None      # falhou: buscado de novo no submissions
+    assert por_cik["0000000003"] is None      # sem linha em cache: idem
+    assert por_cik["0000000002"] == ent_ok    # perfil bom segue do cache
+    assert "sem_sic" not in excluidos
+
+
+def test_perfil_em_cache_com_falha_em_deslistadas_fica_contado_a_parte():
+    ent_falho = {"nome": None, "sic": None, "sic_descricao": None,
+                 "estado_incorporacao": None, "http_status": 429}
+    alvos, excluidos = mod.separar_alvos(
+        [_saida("0000000001", "AAA")], {"0000000001": ent_falho}, ativos=False)
+    assert alvos == []
+    assert excluidos == {"perfil_em_cache_com_falha": 1}
+
+
+def test_sic_realmente_ausente_com_perfil_200_continua_sem_sic():
+    ent = {"nome": "Acme", "sic": None, "sic_descricao": None,
+           "estado_incorporacao": None, "http_status": 200}
+    alvos, excluidos = mod.separar_alvos(
+        [_saida("0000000001", "AAA")], {"0000000001": ent}, ativos=True)
+    assert alvos == [] and sum(excluidos.values()) == 1

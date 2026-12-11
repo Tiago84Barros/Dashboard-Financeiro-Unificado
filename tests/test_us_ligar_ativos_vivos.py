@@ -262,3 +262,25 @@ def test_desfazer_de_backup_sem_registro_de_erros_nao_reabre_nenhum():
     r = lig.desfazer(_Eng(conn), "r")
     assert not any("SET resolved = FALSE" in s for s, _ in conn.chamadas)
     assert r["erros_reabertos"] == 0 and r["ativos_sem_registro_de_erros"] == 1
+
+
+def test_coorte_so_conta_execucao_finalizada():
+    # sem `finished_at` a janela nao tem teto e engoliria as execucoes seguintes
+    assert "r.finished_at IS NOT NULL" in lig.SQL_COORTE
+    assert "COALESCE(r.finished_at" not in lig.SQL_COORTE
+
+
+def test_execucao_nao_finalizada_barra_o_aplicar_sem_gravar_nada():
+    conn = _Conn([("r.finished_at IS NULL", _Res([("us_ativos_cik_20261211_101500",)]))])
+    r = lig.aplicar(_Eng(conn), "us_ativos_cik_20261211")
+    assert r["aplicado"] is False
+    assert r["execucoes"] == ["us_ativos_cik_20261211_101500"]
+    sqls = " ".join(s for s, _ in conn.chamadas)
+    assert "INSERT" not in sqls and "UPDATE" not in sqls
+
+
+def test_planejar_com_execucao_aberta_devolve_coorte_vazia():
+    conn = _Conn([("r.finished_at IS NULL", _Res([("us_ativos_cik_x_1",)]))])
+    p = lig.planejar(conn, "us_ativos_cik_x")
+    assert p["nao_finalizadas"] == ["us_ativos_cik_x_1"]
+    assert p["coorte"] == [] and p["candidatos"] == []
