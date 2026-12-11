@@ -422,6 +422,53 @@ Ficam como estão, com o motivo:
   decisões antigas veem pouco provento. Por isso o número depois da correção
   mede o que o BANCO sabia, não o que o mercado sabia.
 
+### H6b-3: o provento é conhecido na divulgação do informe mensal da CVM
+
+A H6b-2 cortava por `created_at`, a data da nossa carga (a primeira é de
+jun/2026), e zerava todas as safras de 31/03. A H6b-3 troca o corte pela data
+em que o mercado pôde ler o provento.
+
+**O que existe e o que não existe.** A data de **anúncio** de cada provento não
+está no armazém: `market.dividends` não tem coluna de anúncio; `fii_documents`
+não guarda o aviso de distribuição; e a `approvedOn` da brapi é igual à data-com
+em 96% dos casos em que vem preenchida, e vem preenchida em ~20% dos eventos de
+2023 em diante. Não serve. O que existe, verificado, é a data em que a CVM
+publicou o **informe mensal** do fundo (`market.fii_metric_observations`,
+`source = 'cvm_informe_mensal'`, `availability_quality = 'verified_publication'`,
+`knowledge_at`). Nenhum informe saiu antes do evento (0 em 24.942), então a data
+do informe é um limite **conservador**: atrasa o conhecimento, nunca o adianta.
+
+**A regra** (`fii_pit.conhecimento_dos_proventos`, função única; é lida por
+`_load_dividendos_gravados`, que alimenta `run_pit_validation` e
+`scripts/medir_safras_fii.py`). O evento tem a data de `_dividendos_do_bundle`
+(`event_date`, `ex_date`, `payment_date`). `conhecido_em` é, em ordem:
+
+1. `informe_do_mes`: primeira publicação do informe do mês do evento;
+2. `informe_posterior`: faltou o do mês, a menor publicação de um informe de mês
+   posterior do mesmo fundo;
+3. `sem_data_verificada`: sem informe que o cubra, `conhecido_em` fica nulo e o
+   provento **nunca entra**. Não há data estimada (defasagem fixa ou
+   percentil) no caminho verificado: dado ausente é ausente, não inferência
+   disfarçada de observação.
+
+Só vale informe com `availability_quality = 'verified_publication'`.
+`first_observed_proxy` tem `knowledge_at` igual à hora da coleta, não à da
+publicação, e traria de volta o corte pela data de carga com cara de divulgação.
+O `conhecido_por` de cada linha diz qual regra a atendeu. Nunca vale data
+anterior ao próprio evento. Se nenhuma renda tem data verificada,
+`aviso_gravacao_tardia` bloqueia com texto explícito.
+
+**Limites declarados.** (a) A data é por fundo e mês, não por evento: o provento
+anunciado no começo do mês só é "conhecido" quando o informe sai (mediana 16 dias
+após o fim do mês), então o `dy_12m` da decisão perde, em geral, o último mês de
+renda, igual para todos os fundos. (b) Uma revisão do mesmo evento (valor ou data
+de pagamento novos) herda a data do informe: as duas linhas entram juntas e a
+regra de evento escolhe uma com o que o banco sabe hoje. (c) Provento sem informe
+verificado que o cubra (fundo sem informe na CVM, ou evento recente demais) fica
+de fora até o informe sair. (d) `created_at` deixa de ser usado no corte quando
+`conhecido_em` existe; sem ela (quadro sem a coluna) o motor volta ao corte por
+carga. (e) VPA e fita de preços seguem lidos como hoje.
+
 ## Provento da época sobre preço da época (dados da validação, 02/12/2026)
 
 **Os números da validação de 14/09 foram medidos com o rendimento inflado.

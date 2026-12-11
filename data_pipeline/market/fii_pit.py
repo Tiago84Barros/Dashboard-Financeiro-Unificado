@@ -388,25 +388,131 @@ def _dividendos_do_bundle(dividends: pd.DataFrame) -> pd.DataFrame:
     return div
 
 
+#: Filtro do informe mensal que vale como "data de divulgacao do mes". So a
+#: publicacao VERIFICADA vale: ``first_observed_proxy`` tem ``knowledge_at`` igual
+#: a hora da coleta, nao a da publicacao, e traria de volta o corte pela data de
+#: carga com cara de divulgacao da CVM.
+_FILTRO_INFORME_MENSAL = ("source = 'cvm_informe_mensal' "
+                          "AND quality_status IN ('observed','accepted') "
+                          "AND availability_quality = 'verified_publication'")
+
+#: Valor de ``conhecido_por`` do provento com data de evento mas SEM informe
+#: verificado que o cubra: ``conhecido_em`` fica nulo e ele nunca entra.
+SEM_DATA_VERIFICADA = "sem_data_verificada"
+
+
+def conhecimento_dos_proventos(
+    gravados: pd.DataFrame, informes: pd.DataFrame,
+) -> pd.DataFrame:
+    """Copia de ``gravados`` com ``conhecido_em``: quando o mercado soube (H6b-3).
+
+    A data de ANUNCIO do provento nao existe no armazem (a ``approvedOn`` da
+    brapi e igual a data-com em 96% dos casos e vem preenchida em ~20% dos
+    eventos de 2023 em diante; ``fii_documents`` nao guarda o aviso de
+    distribuicao). O que existe, e e verificado, e a data em que a CVM publicou
+    o informe mensal do fundo (``market.fii_metric_observations``,
+    ``source = 'cvm_informe_mensal'``, ``availability_quality =
+    'verified_publication'``). Ela e SEMPRE posterior ao anuncio (nenhum informe
+    saiu antes do evento em 24.942), entao e um limite conservador: atrasa o
+    conhecimento, nunca o adianta. Regra, em ordem:
+
+    1. ``informe_do_mes``: a primeira publicacao do informe do mes do evento;
+    2. ``informe_posterior``: faltou o do mes, vale a primeira publicacao de um
+       informe de mes POSTERIOR do mesmo fundo (tambem data verificada);
+    3. ``sem_data_verificada``: sem informe que o cubra, ``conhecido_em`` fica
+       NULO e o provento nunca entra. Nenhuma data estimada (defasagem fixa ou
+       percentil) entra no caminho verificado: dado ausente e ausente, nao
+       inferencia disfarcada de observacao.
+
+    ``informes``: ``ticker``, ``mes`` (qualquer dia do mes de referencia),
+    ``knowledge_at``. A data do evento e a de ``_dividendos_do_bundle``
+    (event_date, ex_date, payment_date); linha sem nenhuma fica com
+    ``conhecido_em`` nulo e nunca entra. A ``created_at`` (data da carga) nao
+    conta: e do nosso banco, nao do mercado.
+    """
+    out = gravados.copy()
+    evento = pd.to_datetime(out["event_date"], errors="coerce").fillna(
+        pd.to_datetime(out["ex_date"], errors="coerce")).fillna(
+        pd.to_datetime(out["payment_date"], errors="coerce"))
+    mes = evento.dt.to_period("M").dt.to_timestamp()
+    achado: list = [pd.NaT] * len(out)
+    origem_l: list = [None] * len(out)
+    if informes is not None and not informes.empty:
+        inf = informes.copy()
+        inf["mes"] = pd.to_datetime(inf["mes"]).dt.to_period("M").dt.to_timestamp()
+        inf["knowledge_at"] = pd.to_datetime(inf["knowledge_at"], errors="coerce", utc=True)
+        inf = (inf.dropna(subset=["knowledge_at"]).groupby(["ticker", "mes"], as_index=False)
+               ["knowledge_at"].min().sort_values(["ticker", "mes"]))
+        exato = {(t, m): k for t, m, k in
+                 zip(inf["ticker"], inf["mes"], inf["knowledge_at"])}
+        # menor publicacao entre os meses POSTERIORES (minimo acumulado de tras
+        # para a frente): uma entrega atrasada de um mes antigo nao a adianta.
+        posteriores: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        for t, g in inf.groupby("ticker"):
+            ks = g["knowledge_at"].to_numpy(dtype="datetime64[ns]")
+            posteriores[str(t)] = (g["mes"].to_numpy(dtype="datetime64[ns]"),
+                                   np.minimum.accumulate(ks[::-1])[::-1])
+        for i, (t, m) in enumerate(zip(out["ticker"].astype(str), mes)):
+            if pd.isna(m):
+                continue
+            k = exato.get((t, m))
+            if k is not None:
+                achado[i], origem_l[i] = k, "informe_do_mes"
+                continue
+            meses, minimos = posteriores.get(t, (None, None))
+            if meses is not None:
+                j = int(np.searchsorted(meses, np.datetime64(m), side="right"))
+                if j < len(meses):
+                    achado[i] = pd.Timestamp(minimos[j], tz="UTC")
+                    origem_l[i] = "informe_posterior"
+    conhecido = pd.Series(pd.to_datetime(achado, utc=True), index=out.index)
+    origem = pd.Series(origem_l, index=out.index, dtype="object")
+    evento_utc = evento.dt.tz_localize("UTC")
+    faltou = conhecido.isna() & evento.notna()
+    origem = origem.where(~faltou, SEM_DATA_VERIFICADA)
+    # nunca antes do proprio evento
+    conhecido = conhecido.where(conhecido.isna() | (conhecido >= evento_utc), evento_utc)
+    out["conhecido_em"] = conhecido
+    out["conhecido_por"] = origem
+    return out
+
+
+def _conhecimento(gravados: pd.DataFrame) -> pd.Series:
+    """Data em que cada linha passou a ser conhecida (UTC).
+
+    ``conhecido_em`` (``conhecimento_dos_proventos``) quando o quadro a traz;
+    senao ``created_at``, a data da carga, que so serve a quem nao tem a data
+    de divulgacao. Ponto unico de leitura: o corte do motor, a contagem das
+    linhas conhecidas e o aviso de gravacao tardia passam por aqui.
+    """
+    coluna = "conhecido_em" if "conhecido_em" in gravados.columns else "created_at"
+    if coluna not in gravados.columns:
+        raise ValueError("dividendos_gravados precisa de conhecido_em ou created_at")
+    return pd.to_datetime(gravados[coluna], errors="coerce", utc=True)
+
+
 def _dividendos_conhecidos_em(
     gravados: pd.DataFrame, cutoff: pd.Timestamp,
 ) -> dict[str, pd.DataFrame]:
-    """Proventos por ticker como o banco os conhecia em ``cutoff`` (H6b).
+    """Proventos por ticker como o mercado os conhecia em ``cutoff`` (H6b).
 
-    ``gravados`` sao as linhas BRUTAS de ``market.dividends``, com
-    ``created_at``. So entram as gravadas ate ``cutoff``; depois delas, a regra
-    de evento de sempre (``proventos_por_evento``) roda sobre as linhas
-    conhecidas -- e a ordem importa: a chave do upsert inclui valor e
-    pagamento, entao uma revisao e uma linha NOVA, e deduplicar antes do corte
-    deixaria a versao nova vencer na data em que so a velha existia. Linha sem
-    ``created_at`` nao tem data de gravacao: fica de fora.
+    ``gravados`` sao as linhas BRUTAS de ``market.dividends`` com a data em que
+    cada uma passou a ser conhecida (``_conhecimento``: ``conhecido_em``, ou
+    ``created_at`` na falta dela). So entram as conhecidas ate ``cutoff``;
+    depois delas, a regra de evento de sempre (``proventos_por_evento``) roda
+    sobre as linhas conhecidas -- e a ordem importa: a chave do upsert inclui
+    valor e pagamento, entao uma revisao e uma linha NOVA, e deduplicar antes do
+    corte deixaria a versao nova vencer na data em que so a velha existia.
+    Linha sem data de conhecimento fica de fora.
 
-    ``created_at`` e a data da CARGA, nao a da divulgacao: um provento antigo
-    carregado depois do corte sai daqui mesmo que o mercado o conhecesse.
+    Com ``created_at`` (H6b-2) o corte e a data da CARGA, nao a da divulgacao:
+    um provento antigo carregado depois do corte sai daqui mesmo que o mercado o
+    conhecesse. Com ``conhecido_em`` (H6b-3) o corte e a divulgacao do informe
+    da CVM. Nesse caso uma revisao do mesmo evento (valor ou data de pagamento
+    novos) tem a mesma data da linha velha: as duas entram juntas e a regra de
+    evento escolhe uma, com o que o banco sabe hoje -- limite conhecido.
     """
-    if "created_at" not in gravados.columns:
-        raise ValueError("dividendos_gravados precisa da coluna created_at")
-    criado = pd.to_datetime(gravados["created_at"], errors="coerce", utc=True)
+    criado = _conhecimento(gravados)
     conhecidos = gravados[(criado <= cutoff).to_numpy()]
     div = _dividendos_do_bundle(proventos_por_evento(conhecidos))
     if div.empty:
@@ -418,35 +524,47 @@ def _dividendos_conhecidos_em(
 def aviso_gravacao_tardia(
     gravados: pd.DataFrame, primeira_decisao, tickers=None,
 ) -> str | None:
-    """Texto de bloqueio quando o banco so gravou proventos DEPOIS da decisao.
+    """Texto de bloqueio quando o provento so passa a ser conhecido DEPOIS da decisao.
 
     Com o corte por ``created_at`` (H6b-2), uma decisao anterior a primeira
     gravacao nao ve provento nenhum: o resultado sai vazio e sem erro, o que
     parece "nenhum fundo elegivel" e e so a data da carga. Quem chama usa o
     texto como bloqueio explicito, em vez de deixar o vazio passar por achado.
+    Com ``conhecido_em`` (H6b-3) o mesmo vale para a divulgacao: a primeira
+    decisao tem de ser posterior ao primeiro informe da CVM.
 
-    A primeira gravacao conta so a RENDA (``apenas_renda``, a mesma regra de
+    A primeira data conta so a RENDA (``apenas_renda``, a mesma regra de
     ``_dividendos_do_bundle``) e, com ``tickers``, so a dos fundos do universo
     reconstruido: uma amortizacao gravada cedo, ou um ticker de fora, nao pode
-    esconder que toda a renda dos fundos foi gravada depois da decisao.
+    esconder que toda a renda dos fundos foi conhecida depois da decisao.
     """
-    if gravados is None or gravados.empty or "created_at" not in gravados.columns:
+    if gravados is None or gravados.empty:
+        return None
+    if "conhecido_em" not in gravados.columns and "created_at" not in gravados.columns:
         return None
     gravados = apenas_renda(gravados)
     if tickers is not None and "ticker" in gravados.columns:
         gravados = gravados[gravados["ticker"].isin({str(t) for t in tickers})]
-    criado = pd.to_datetime(gravados["created_at"], errors="coerce", utc=True).dropna()
+    por_divulgacao = "conhecido_em" in gravados.columns
+    criado = _conhecimento(gravados).dropna()
     if criado.empty:
+        if por_divulgacao and not gravados.empty:
+            # renda existe, mas nenhuma tem data de divulgacao verificada: o
+            # motor sairia vazio e sem erro, igual a "nenhum fundo elegivel".
+            return ("nenhum provento de renda tem data de divulgacao verificada "
+                    "(informe mensal da CVM): nenhuma decisao ve renda conhecida")
         return None
     decisao = pd.Timestamp(primeira_decisao)
     decisao = decisao.tz_localize("UTC") if decisao.tzinfo is None else decisao
     primeira = criado.min()
     if primeira <= decisao + pd.Timedelta(days=1):
         return None
-    return ("proventos gravados no banco so a partir de "
-            f"{primeira.date().isoformat()}: as decisoes ate "
-            f"{decisao.date().isoformat()} nao veem renda conhecida (data de "
-            "carga, nao de divulgacao)")
+    return (("proventos conhecidos (divulgacao do informe da CVM) so a partir de "
+             if por_divulgacao else "proventos gravados no banco so a partir de ")
+            + f"{primeira.date().isoformat()}: as decisoes ate "
+            f"{decisao.date().isoformat()} nao veem renda conhecida "
+            + ("(data do informe mensal da CVM)" if por_divulgacao
+               else "(data de carga, nao de divulgacao)"))
 
 
 def _monthly_market_features(
@@ -826,8 +944,9 @@ def reconstruct_snapshots(
     # H6b: o conjunto de linhas conhecidas so cresce com o corte, entao duas
     # decisoes com a mesma contagem compartilham o resultado (a regra de
     # evento sobre 50 mil linhas nao roda duas vezes a toa).
-    criado_em = (pd.to_datetime(dividendos_gravados["created_at"], errors="coerce", utc=True)
-                 if dividendos_gravados is not None and "created_at" in dividendos_gravados.columns
+    criado_em = (_conhecimento(dividendos_gravados)
+                 if dividendos_gravados is not None
+                 and ({"conhecido_em", "created_at"} & set(dividendos_gravados.columns))
                  else None)
     div_conhecidos: tuple[int, dict[str, pd.DataFrame]] | None = None
     for decision in dates:
@@ -959,22 +1078,48 @@ _FILTRO_OBSERVACOES = ("quality_status IN ('observed','accepted') "
                        "AND availability_quality <> 'migration_baseline'")
 
 
-def _load_dividendos_gravados(conn) -> pd.DataFrame:
-    """Linhas BRUTAS de ``market.dividends``, com ``created_at``.
+def _load_informes_mensais(conn) -> pd.DataFrame:
+    """Primeira publicacao do informe mensal da CVM por fundo e mes.
+
+    ``ticker``, ``mes``, ``knowledge_at``: a data em que o mercado passou a
+    poder ler aquele mes do fundo (``availability_quality =
+    'verified_publication'``). Alimenta ``conhecimento_dos_proventos``.
+    """
+    return pd.read_sql(text(f"""
+        SELECT ticker, date_trunc('month', reference_date)::date AS mes,
+               MIN(knowledge_at) AS knowledge_at
+        FROM market.fii_metric_observations
+        WHERE {_FILTRO_INFORME_MENSAL}
+        GROUP BY 1, 2
+    """), conn)
+
+
+def _load_dividendos_gravados(conn, *, com_conhecimento: bool = True) -> pd.DataFrame:
+    """Linhas BRUTAS de ``market.dividends``, com a data em que cada uma foi conhecida.
 
     E o que ``reconstruct_snapshots(dividendos_gravados=...)`` (H6b) recebe, e
     o ponto de partida de ``_load_frames``: as duas leituras saem da mesma
     consulta, entao o quadro da producao e o da H6b nao divergem por filtro.
+    Traz ``created_at`` (data da CARGA) e, de ``conhecimento_dos_proventos``
+    (H6b-3), ``conhecido_em`` e ``conhecido_por``: o corte do motor usa a
+    divulgacao do informe da CVM, nunca a carga. Ponto unico dos dois
+    chamadores (``run_pit_validation`` e ``scripts/medir_safras_fii.py``).
+    ``com_conhecimento=False`` devolve so as colunas do banco (``created_at``):
+    para ``_load_frames``, que nao corta por data, e para a medicao da H6b, que
+    foi pre-registrada com o corte por carga.
     """
-    return pd.read_sql(text("""
+    gravados = pd.read_sql(text("""
         SELECT ticker,type,payment_date,ex_date,event_date,amount,created_at
         FROM market.dividends WHERE amount > 0
     """), conn)
+    if not com_conhecimento:
+        return gravados
+    return conhecimento_dos_proventos(gravados, _load_informes_mensais(conn))
 
 
 def _load_frames(conn) -> tuple[pd.DataFrame, ...]:
     prices = pd.read_sql(text(_SQL_PRECOS), conn)
-    dividends = _load_dividendos_gravados(conn)
+    dividends = _load_dividendos_gravados(conn, com_conhecimento=False)
     # A-131: duas safras do mesmo pagamento inflavam a renda de 187 FIIs
     # (mediana +35,8%). A validacao PIT mede metodologia -- se ela roda sobre a
     # renda dobrada, valida o numero errado. Ver core.dividend_types.
