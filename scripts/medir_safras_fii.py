@@ -78,6 +78,7 @@ from core.fii_validation import (  # noqa: E402
     ultimo_snapshot_na_data,
 )
 from data_pipeline.market.fii_pit import (  # noqa: E402
+    _load_dividendos_gravados,
     _load_fita_diaria,
     _load_fita_mensal,
     _load_frames,
@@ -85,6 +86,7 @@ from data_pipeline.market.fii_pit import (  # noqa: E402
     _monthly_returns,
     _resumo_escala,
     _vpa_mensal,
+    aviso_gravacao_tardia,
     carregar_benchmark_fii,
     reconstruct_snapshots,
 )
@@ -153,11 +155,20 @@ def coletar(conn) -> dict:
     ultimo = int(returns["date"].max().year)
     datas = [pd.Timestamp(year=a, month=3, day=31) for a in range(primeiro, ultimo + 1)
              if pd.Timestamp(year=a, month=3, day=31) <= returns["date"].max()]
+    gravados = _load_dividendos_gravados(conn)
     snaps = pd.DataFrame(reconstruct_snapshots(
         prices, dividends, observations, exposures, funds, decision_dates=datas,
-        fita=fita, fita_diaria=_load_fita_diaria(conn)))
+        fita=fita, fita_diaria=_load_fita_diaria(conn),
+        # H6b-2: cada 31/03 só vê o provento gravado até ali, como a validação PIT.
+        dividendos_gravados=gravados))
     if snaps.empty:
         return {"status": "blocked", "blockers": ["nenhum snapshot em 31/03"]}
+    universo = prices["ticker"].unique()
+    aviso = aviso_gravacao_tardia(gravados, max(datas), universo)
+    aviso_parcial = aviso_gravacao_tardia(gravados, min(datas), universo)
+    if aviso:
+        # Vazio por data de carga nao e achado: bloqueia com a causa escrita.
+        return {"status": "blocked", "blockers": [aviso]}
     s = preparar_snapshots(snaps)
     elegiveis: dict[int, list[dict]] = {}
     leve: dict[int, list[dict]] = {}
@@ -188,7 +199,8 @@ def coletar(conn) -> dict:
             "returns": returns, "ifix": ifix,
             "benchmark": nome_bench, "selic_decisao": selic_decisao,
             "selic_mensal": _selic_mensal(conn), "falhas": falhas, "contagem": contagem,
-            "escala_proventos": escala_proventos}
+            "escala_proventos": escala_proventos,
+            "aviso_gravacao": aviso_parcial}
 
 
 def _por_tipo(linhas) -> dict[str, int]:
@@ -360,6 +372,7 @@ def main() -> int:
     saida = {"versao": VERSAO, "benchmark": dados["benchmark"],
              "falhas_de_insumo": dados["falhas"], "universo": dados["contagem"],
              "escala_proventos": dados.get("escala_proventos"),
+             "aviso_gravacao": dados.get("aviso_gravacao"),
              "variantes": {}}
     for rotulo, universo, params in grade:
         base = dados["leve"] if universo == "leve" else dados["elegiveis"]
