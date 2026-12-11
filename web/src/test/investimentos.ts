@@ -605,8 +605,8 @@ export const exteriorFixture: AnaliseExteriorPayload = {
   confronto: {
     titulo: "🆚 Confronto com o universo dos EUA", estado: "ok", mensagem: null, rodape: "Nota de 0 a 100.",
     linhas: [
-      { ticker: "USAA", subtitulo: "Empresa <b>&", nota: "72.5", badge: "Forte", tom: "positivo", extras: ["Setor X", "Porte Y"] },
-      { ticker: "USBB", subtitulo: "Empresa B", nota: "40.0", badge: "Fraco", tom: "negativo", extras: [] },
+      { ticker: "USAA", subtitulo: "Empresa <b>&", nota: "72.5", badge: "sucesso", tom: "positivo", extras: ["Setor X", "Porte Y"] },
+      { ticker: "USBB", subtitulo: "Empresa B", nota: "40.0", badge: "erro", tom: "negativo", extras: [] },
     ],
   },
   nota_chat: "Pergunte ao chat sobre o exterior.", avisos: [], detalhes: ["Fonte: universo dos EUA."],

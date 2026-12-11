@@ -12,6 +12,7 @@ const suave = { color: "var(--texto-suave)" }
 const caixa = { background: "var(--cartao)", borderColor: "var(--borda)" }
 
 function Info({ children, alerta = false }: { children: React.ReactNode; alerta?: boolean }) {
+  if (children === null || children === undefined || children === "") return null
   return (
     <p role={alerta ? "alert" : undefined} className="rounded-md border px-3 py-2 text-sm"
        style={{ ...caixa, borderLeft: `3px solid ${alerta ? "var(--cor-alerta)" : "var(--cor-info)"}` }}>{children}</p>
@@ -68,7 +69,6 @@ function Confronto({ c }: { c: ConfrontoUniverso }) {
               <div className="shrink-0 text-right">
                 <span className="text-xl font-bold" style={{ color: corDoTom(l.tom) }}>{l.nota}</span>
                 <span className="text-xs" style={suave}>/100</span>
-                {l.badge && <div className="text-xs" style={{ color: corDoTom(l.tom) }}>{l.badge}</div>}
               </div>
             </div>
           ))}
