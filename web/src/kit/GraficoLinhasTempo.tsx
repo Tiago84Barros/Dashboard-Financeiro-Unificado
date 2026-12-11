@@ -6,7 +6,7 @@ import type { Tom } from "@/types"
 
 export interface SerieTempo { nome: string; cor: string; visivel: boolean; final_texto: string }
 export interface PontoTempo { data: string; valores: Record<string, number | null>; textos: Record<string, string> }
-export interface MarcoTempo { data: string; rotulo: string; descricao: string; tom: string }
+export interface MarcoTempo { data: string; rotulo: string; descricao: string; tom: Tom }
 
 interface Props { series: SerieTempo[]; pontos: PontoTempo[]; marcos?: MarcoTempo[]; altura?: number; rotulo: string }
 
@@ -18,7 +18,7 @@ function RotuloMarco({ viewBox, marco, nivel, direita }: RotuloMarcoProps) {
   const x = viewBox?.x ?? 0
   const y = (viewBox?.y ?? 0) + 10 + nivel * 12
   return (
-    <text x={x + (direita ? -3 : 3)} y={y} textAnchor={direita ? "end" : "start"} fontSize={10} fill={corDoTom(marco.tom as Tom)}>
+    <text x={x + (direita ? -3 : 3)} y={y} textAnchor={direita ? "end" : "start"} fontSize={10} fill={corDoTom(marco.tom)}>
       <title>{marco.descricao}</title>
       {marco.rotulo}
     </text>
@@ -81,7 +81,7 @@ export function GraficoLinhasTempo({ series, pontos, marcos = [], altura = 320, 
               const t = Date.parse(m.data)
               const direita = tMax > tMin && (t - tMin) / (tMax - tMin) > 0.8
               return (
-                <ReferenceLine key={`${m.data}-${m.rotulo}-${i}`} x={t} stroke={corDoTom(m.tom as Tom)} strokeDasharray="2 3"
+                <ReferenceLine key={`${m.data}-${m.rotulo}-${i}`} x={t} stroke={corDoTom(m.tom)} strokeDasharray="2 3"
                                label={<RotuloMarco marco={m} nivel={i % 2} direita={direita} />} />
               )
             })}

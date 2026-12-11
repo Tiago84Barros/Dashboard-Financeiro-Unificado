@@ -38,6 +38,13 @@ describe("GraficoLinhasTempo", () => {
     expect(container.querySelectorAll(".recharts-line").length).toBe(2)
     fireEvent.click(b)
     expect(b).toHaveAttribute("aria-pressed", "false")
+    expect(container.querySelectorAll(".recharts-line").length).toBe(1)
+  })
+  it("com todas as séries ocultas o gráfico segue no lugar, sem linhas", () => {
+    const { container } = render(<GraficoLinhasTempo rotulo="Teste" series={series} pontos={pontos} />)
+    fireEvent.click(screen.getByRole("button", { name: /Série A/ }))
+    expect(screen.getByRole("img", { name: "Teste" })).toBeInTheDocument()
+    expect(container.querySelectorAll(".recharts-line").length).toBe(0)
   })
   it("marcos aparecem no SVG com a descrição em title", () => {
     render(<GraficoLinhasTempo rotulo="Teste" series={series} pontos={pontos} marcos={marcos} />)
