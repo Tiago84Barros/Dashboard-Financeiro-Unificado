@@ -77,7 +77,12 @@ def test_ano_sugerido_igual_ao_nucleo_do_streamlit(monkeypatch):
     assert tela["declaracao"] == json.loads(json.dumps(d, default=str))
     a = dict(t["apuracao"])
     lac_a = a.pop("lacunas")
-    assert tela["apuracao"] == a
+    apur = dict(tela["apuracao"])
+    assert apur.pop("colunas_moeda") == [c for c in a["colunas"]
+                                         if c not in irt.COLUNAS_MENSAL_TEXTO]
+    assert "Mês" not in tela["apuracao"]["colunas_moeda"]
+    assert "DARF" in tela["apuracao"]["colunas_moeda"]
+    assert apur == a
     todas = irt.lacunas_apuracao(ins["apuracao"]) + lac_d + lac_a
     assert out["avisos"] == list(dict.fromkeys(x["texto"] for x in todas if x["tipo"] == "aviso"))
     assert out["detalhes"] == list(dict.fromkeys(x["texto"] for x in todas
@@ -119,6 +124,15 @@ def test_visao_geral_sem_vendas(monkeypatch):
     _cenario(monkeypatch, fabrica=_so_provento)
     out = irp.montar_ir("geral")
     assert out["tela"]["vazio"] == irt.SEM_VENDAS_GERAL and out["tela"]["cards"] == []
+
+
+def test_visao_geral_resumo_por_ano_igual_ao_nucleo(monkeypatch):
+    _cenario(monkeypatch)
+    resumo = dict(irp.montar_ir("geral")["tela"]["apuracao"]["resumo"])
+    _, t = _esperado(_completo, irt.VISAO_GERAL)
+    assert resumo.pop("colunas_moeda") == [c for c in irt.COLUNAS_ANUAL
+                                           if c not in irt.COLUNAS_ANUAL_NAO_MOEDA]
+    assert resumo == json.loads(json.dumps(t["apuracao"]["resumo"], default=str))
 
 
 def test_alertas_viram_avisos(monkeypatch):

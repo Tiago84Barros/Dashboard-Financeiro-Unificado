@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { baseInvFixture, dashInvFixture, depsInvFixture, histInvFixture, macroInvFixture, mockarApi, provAtivoFixture, visaoGeralFixture } from "@/test/investimentos"
+import { baseInvFixture, dashInvFixture, depsInvFixture, histInvFixture, impostoRendaFixture, macroInvFixture, mockarApi, provAtivoFixture, visaoGeralFixture } from "@/test/investimentos"
 import { TelaInvestimentos } from "./Tela"
 
 vi.mock("recharts", async (original) => {
@@ -37,7 +37,7 @@ describe("Tela Investimentos", () => {
   it("aba indisponível diz que ainda está no Streamlit", async () => {
     mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
-    fireEvent.click(await screen.findByRole("tab", { name: "🧾 Imposto de Renda" }))
+    fireEvent.click(await screen.findByRole("tab", { name: "🧠 Inteligência" }))
     expect(await screen.findByText("Esta aba ainda está no Streamlit.")).toBeInTheDocument()
   })
 
@@ -48,6 +48,14 @@ describe("Tela Investimentos", () => {
     fireEvent.click(await screen.findByRole("tab", { name: "🔍 Análise" }))
     expect(await screen.findByRole("tablist", { name: "Análise do Portfólio" })).toBeInTheDocument()
     expect(await screen.findByTestId("kpi-analise-investido")).toBeInTheDocument()
+    expect(screen.queryByText("Esta aba ainda está no Streamlit.")).toBeNull()
+  })
+
+  it("aba Imposto de Renda abre a tela nova, não o recado do Streamlit", async () => {
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture, ir: impostoRendaFixture })
+    render(<TelaInvestimentos />)
+    fireEvent.click(await screen.findByRole("tab", { name: "🧾 Imposto de Renda" }))
+    expect(await screen.findByText("🧾 Imposto de Renda — renda variável")).toBeInTheDocument()
     expect(screen.queryByText("Esta aba ainda está no Streamlit.")).toBeNull()
   })
 

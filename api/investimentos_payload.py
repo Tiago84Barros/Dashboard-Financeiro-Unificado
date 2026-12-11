@@ -141,7 +141,7 @@ def montar_base() -> dict[str, Any]:
              "subabas": SUBABAS_ANALISE, "nota_subaba": NOTA_SUBABA},
             {"id": "inteligencia", "rotulo": painel.rotulo_aba_inteligencia(disponivel, " "),
              "disponivel": False},
-            {"id": "imposto_renda", "rotulo": "🧾 Imposto de Renda", "disponivel": False},
+            {"id": "imposto_renda", "rotulo": "🧾 Imposto de Renda", "disponivel": True},
         ],
         "avisos": avisos,
     }

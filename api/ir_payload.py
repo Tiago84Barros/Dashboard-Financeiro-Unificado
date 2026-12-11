@@ -108,5 +108,11 @@ def montar_ir(ano: str | None = None) -> dict[str, Any]:
     a = tela["apuracao"]
     if a:
         _separar(a.pop("lacunas"), out["avisos"], out["detalhes"])
+        # Quais colunas são valores em R$: a web formata, mas não decide (mesma
+        # regra do ``column_config`` da view).
+        a["colunas_moeda"] = [c for c in a["colunas"] if c not in irt.COLUNAS_MENSAL_TEXTO]
+        if a["resumo"]:
+            a["resumo"]["colunas_moeda"] = [c for c in a["resumo"]["colunas"]
+                                            if c not in irt.COLUNAS_ANUAL_NAO_MOEDA]
     out["tela"] = tela
     return _json_seguro(out)
