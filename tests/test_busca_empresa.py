@@ -98,7 +98,10 @@ def test_tela_eua_usa_a_busca_por_nome():
 def test_aba_setor_eua_usa_a_busca_por_nome():
     fonte = (RAIZ / "views" / "empresas_americanas.py").read_text(encoding="utf-8")
     corpo = fonte.split("def _tab_empresas_setor(")[1].split("\ndef ")[0]
-    assert "buscar_empresas(" in corpo
+    # A busca da aba mora na regra única (core/empresas_por_setor.py), que a API também usa.
+    assert "resolver_busca(" in corpo
+    regra = (RAIZ / "core" / "empresas_por_setor.py").read_text(encoding="utf-8")
+    assert "buscar_empresas(" in regra.split("def resolver_busca(")[1].split("\ndef ")[0]
 
 
 def test_erro_de_digitacao_em_nome_parcial():
