@@ -98,11 +98,15 @@ _SQL_SAIDAS = """
 
 # Ativos VIVOS que a classificacao deixou sem empresa (`cik_sem_empresa`): a SEC
 # lista o CIK, mas a companhia nunca foi ingerida. Entram so os CIKs que ainda
-# nao estao em `companies`.
+# nao estao em `companies`, de ativo ainda sem vinculo, ativo e nao deslistado
+# (o erro sozinho nao prova que vive: `log_unlinked_assets` registra todo ativo
+# sem vinculo).
 _SQL_ATIVOS = """
   SELECT DISTINCT lpad(substring(e.message from 'CIK ([0-9]+)'), 10, '0') AS cik
   FROM market_us.ingestion_errors e
+  JOIN market_us.assets a ON a.symbol = e.symbol
   WHERE e.error_type = 'cik_sem_empresa' AND NOT e.resolved
+    AND a.company_id IS NULL AND a.is_active AND NOT a.is_delisted
     AND substring(e.message from 'CIK ([0-9]+)') IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM market_us.companies c
                     WHERE c.cik = lpad(substring(e.message from 'CIK ([0-9]+)'), 10, '0'))

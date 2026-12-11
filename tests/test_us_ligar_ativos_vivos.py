@@ -206,3 +206,59 @@ def test_aplicar_retoma_quando_o_vinculo_gravou_e_a_classificacao_falhou(monkeyp
     assert vistos["ids"] == {2, 3}
     # so classifica: nenhum vinculo, simbolo nem valor de mercado e regravado
     assert not any(s.strip().startswith(("UPDATE", "INSERT", "CREATE")) for s, _ in conn.chamadas)
+
+
+def test_candidatos_so_de_ativo_vivo_e_nao_deslistado():
+    # o erro `cik_sem_empresa` nao prova que o ativo vive: `log_unlinked_assets`
+    # registra todo ativo sem vinculo, deslistado inclusive
+    assert "a.is_active" in lig.SQL_CANDIDATOS
+    assert "NOT a.is_delisted" in lig.SQL_CANDIDATOS
+
+
+def test_coorte_da_ingestao_so_de_ativo_vivo_e_nao_deslistado():
+    from scripts import ingerir_fundamentos_deslistadas_por_cik_us as ing
+    sql = ing._SQL_ATIVOS
+    assert "JOIN market_us.assets a ON a.symbol = e.symbol" in sql
+    assert "a.is_active" in sql and "NOT a.is_delisted" in sql
+    assert "a.company_id IS NULL" in sql
+
+
+def test_aplicar_guarda_os_ids_dos_erros_que_fechou(monkeypatch):
+    cand = {"asset_id": 2, "symbol": "BBB", "company_id": 20, "cik": "0000000020",
+            "analysis_status": "unresolved", "status_reason": "x",
+            "classified_at": None, "updated_at": None}
+    conn = _Conn([("lpad(substring", _Res([cand])),
+                  ("RETURNING id, symbol", _Res([(11, "BBB")]))])
+    monkeypatch.setattr(lig.enrichment, "classify_assets",
+                        lambda eng, ids=None: {"statuses": {}})
+    r = lig.aplicar(_Eng(conn), "us_ativos_cik_x")
+    assert r["erros_fechados"] == 1
+    guarda = [p for s, p in conn.chamadas if "SET erros_fechados" in s]
+    assert guarda == [{"ids": [11], "r": "us_ativos_cik_x", "s": "BBB"}]
+    # a coluna entra tambem na tabela criada antes dela existir
+    assert any("ADD COLUMN IF NOT EXISTS erros_fechados" in s for s, _ in conn.chamadas)
+
+
+def _linha_backup(erros):
+    return {"run_key": "r", "asset_id": 2, "symbol": "BBB", "company_id": 20,
+            "status_antes": "unresolved", "motivo_antes": "x",
+            "classified_at_antes": None, "updated_at_antes": None,
+            "erros_fechados": erros}
+
+
+def test_desfazer_reabre_so_os_erros_que_o_aplicar_fechou():
+    conn = _Conn([("FROM market_us.ligacao_vivas_backup", _Res([_linha_backup([11])]))])
+    r = lig.desfazer(_Eng(conn), "r")
+    reabre = [(s, p) for s, p in conn.chamadas if "SET resolved = FALSE" in s]
+    assert len(reabre) == 1
+    sql, params = reabre[0]
+    assert "id = ANY(:i)" in sql and "symbol = ANY" not in sql   # nada de erro antigo do simbolo
+    assert params == {"i": [11]}
+    assert r["ativos_sem_registro_de_erros"] == 0
+
+
+def test_desfazer_de_backup_sem_registro_de_erros_nao_reabre_nenhum():
+    conn = _Conn([("FROM market_us.ligacao_vivas_backup", _Res([_linha_backup(None)]))])
+    r = lig.desfazer(_Eng(conn), "r")
+    assert not any("SET resolved = FALSE" in s for s, _ in conn.chamadas)
+    assert r["erros_reabertos"] == 0 and r["ativos_sem_registro_de_erros"] == 1

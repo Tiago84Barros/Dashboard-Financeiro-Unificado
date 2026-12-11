@@ -49,7 +49,9 @@ if str(ROOT) not in sys.path:
 from sqlalchemy import create_engine, text  # noqa: E402
 
 from core.us_instrumento import (  # noqa: E402
-    classe_adicional_da_mesma_companhia, ticker_principal_da_emissora)
+    classe_adicional_da_mesma_companhia,
+    ticker_principal_da_emissora,
+)
 from data_pipeline.us import enrichment  # noqa: E402
 
 TABELA_BACKUP = "market_us.ligacao_vivas_backup"
@@ -69,9 +71,13 @@ DDL_BACKUP = f"""
         updated_at_antes      TIMESTAMPTZ,
         aplicado_em           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         desfeito_em           TIMESTAMPTZ,
+        erros_fechados        BIGINT[],
         PRIMARY KEY (run_key, asset_id)
     )
 """
+
+# Tabela criada antes de `erros_fechados` existir: a coluna entra sem perder linha.
+DDL_BACKUP_COLUNA = f"ALTER TABLE {TABELA_BACKUP} ADD COLUMN IF NOT EXISTS erros_fechados BIGINT[]"
 
 # Empresas criadas pela rodada: ativas, da SEC, nascidas entre o inicio e o fim
 # de CADA execucao registrada em `ingestion_runs` cujo run_key e o informado ou
@@ -86,8 +92,9 @@ SQL_COORTE = """
       AND c.created_at BETWEEN r.started_at AND COALESCE(r.finished_at, NOW())
 """
 
-# Ativo sem vinculo cujo erro aberto `cik_sem_empresa` aponta para o CIK de uma
-# empresa da coorte.
+# Ativo VIVO (ativo e nao deslistado) sem vinculo cujo erro aberto
+# `cik_sem_empresa` aponta para o CIK de uma empresa da coorte. O erro sozinho nao
+# prova que o ativo vive: `log_unlinked_assets` registra todo ativo sem vinculo.
 SQL_CANDIDATOS = """
     SELECT a.id AS asset_id, a.symbol, co.company_id, co.cik,
            a.analysis_status, a.status_reason, a.classified_at, a.updated_at
@@ -97,6 +104,7 @@ SQL_CANDIDATOS = """
     JOIN ({coorte}) co
       ON co.cik = lpad(substring(e.message from 'CIK ([0-9]+)'), 10, '0')
     WHERE a.company_id IS NULL AND a.analysis_status = 'unresolved'
+      AND a.is_active AND NOT a.is_delisted
 """
 
 
@@ -214,6 +222,7 @@ def aplicar(engine, run_key: str) -> dict:
             return {"aplicado": False, "motivo": "ja ha valor de mercado desses simbolos",
                     "mcap_ja_existente": plano["mcap_ja_existente"]}
         conn.execute(text(DDL_BACKUP))
+        conn.execute(text(DDL_BACKUP_COLUNA))
         antes = foto_assets(conn)
         giro = _giro(conn, plano["simbolos"])
         principal = escolher_simbolos(cands, giro)
@@ -243,10 +252,21 @@ def aplicar(engine, run_key: str) -> dict:
                     {"s": simbolo, "cid": cid}).rowcount or 0
         mcap = conn.execute(text(sql_mcap_restrito()),
                             {"simbolos": plano["simbolos"]}).rowcount
-        fechados = conn.execute(text("""
+        # Guarda os ids que ESTE passo fechou: o desfazer reabre so esses, e nao o
+        # historico de erros antigos ja resolvidos do mesmo simbolo.
+        fechados_ids: dict[str, list[int]] = {}
+        for rid, sim in conn.execute(text("""
             UPDATE market_us.ingestion_errors SET resolved = TRUE
             WHERE error_type = 'cik_sem_empresa' AND resolved = FALSE
-              AND symbol = ANY(:s)"""), {"s": plano["simbolos"]}).rowcount
+              AND symbol = ANY(:s)
+            RETURNING id, symbol"""), {"s": plano["simbolos"]}):
+            fechados_ids.setdefault(str(sim), []).append(int(rid))
+        for sim, ids_erro in fechados_ids.items():
+            conn.execute(text(f"""
+                UPDATE {TABELA_BACKUP} SET erros_fechados = :ids
+                WHERE run_key = :r AND symbol = :s"""),
+                {"ids": ids_erro, "r": run_key, "s": sim})
+        fechados = sum(len(v) for v in fechados_ids.values())
     ids = {int(c["asset_id"]) for c in cands}
     classe, fora = _classificar_e_conferir(engine, ids, antes)
     return {"aplicado": True, "run_key": run_key, "coorte": len(plano["coorte"]),
@@ -280,14 +300,20 @@ def desfazer(engine, run_key: str) -> dict:
         mcap = conn.execute(text(
             "DELETE FROM market_us.market_cap_history WHERE symbol = ANY(:s) AND source = :f"),
             {"s": simbolos, "f": FONTE_MCAP}).rowcount
-        conn.execute(text("""
+        # So os erros que o `aplicar` fechou (ids guardados). Linha sem registro
+        # (backup de antes da coluna) nao reabre nada: melhor deixar fechado do que
+        # reabrir erro antigo que ja estava resolvido.
+        ids_erro = sorted({int(i) for r in linhas for i in (r.get("erros_fechados") or [])})
+        reabertos = conn.execute(text("""
             UPDATE market_us.ingestion_errors SET resolved = FALSE
-            WHERE error_type = 'cik_sem_empresa' AND resolved = TRUE AND symbol = ANY(:s)"""),
-            {"s": simbolos})
+            WHERE error_type = 'cik_sem_empresa' AND resolved = TRUE AND id = ANY(:i)"""),
+            {"i": ids_erro}).rowcount if ids_erro else 0
+        sem_registro = sum(1 for r in linhas if r.get("erros_fechados") is None)
         conn.execute(text(f"""
             UPDATE {TABELA_BACKUP} SET desfeito_em = NOW()
             WHERE run_key = :r AND desfeito_em IS NULL"""), {"r": run_key})
-    return {"desfeito": True, "ativos": len(linhas), "valor_de_mercado_apagado": int(mcap or 0)}
+    return {"desfeito": True, "ativos": len(linhas), "valor_de_mercado_apagado": int(mcap or 0),
+            "erros_reabertos": int(reabertos or 0), "ativos_sem_registro_de_erros": sem_registro}
 
 
 def main(argv: list[str] | None = None) -> int:
