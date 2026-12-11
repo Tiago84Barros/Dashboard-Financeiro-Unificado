@@ -81,9 +81,12 @@ def _data(s) -> date | None:
         return None
 
 
-def parse_fca_valmob(content: bytes) -> list[dict]:
-    """Retorna [{cnpj_digits, ticker, mercado, segmento}] só de ações/units na bolsa."""
-    out: list[dict] = []
+def _linhas_de_acoes(content: bytes):
+    """Linhas cruas do FCA que são ação/unit/certificado com código de bolsa.
+
+    Filtro único: ``parse_fca_valmob`` e ``parse_fca_valmob_detalhado`` leem o
+    mesmo conjunto, para o mapa corrente e o histórico nunca divergirem de regra.
+    """
     for r in _rows(content):
         ticker = (r.get("Codigo_Negociacao") or "").strip().upper()
         if not _TICKER_RE.match(ticker):
@@ -91,13 +94,36 @@ def parse_fca_valmob(content: bytes) -> list[dict]:
         vm = (r.get("Valor_Mobiliario") or "").lower()
         if not ("ações" in vm or "acoes" in vm or "unit" in vm or "certificado de depósito de ações" in vm):
             continue
-        out.append({
-            "cnpj": cnpj_digits(r.get("CNPJ_Companhia")),
-            "ticker": ticker,
-            "mercado": (r.get("Mercado") or "").strip(),
-            "segmento": (r.get("Segmento") or "").strip() or None,
-        })
-    return out
+        yield ticker, r
+
+
+def parse_fca_valmob(content: bytes) -> list[dict]:
+    """Retorna [{cnpj_digits, ticker, mercado, segmento}] só de ações/units na bolsa."""
+    return [{
+        "cnpj": cnpj_digits(r.get("CNPJ_Companhia")),
+        "ticker": ticker,
+        "mercado": (r.get("Mercado") or "").strip(),
+        "segmento": (r.get("Segmento") or "").strip() or None,
+    } for ticker, r in _linhas_de_acoes(content)]
+
+
+def parse_fca_valmob_detalhado(content: bytes) -> list[dict]:
+    """Como ``parse_fca_valmob``, com as colunas que dão procedência ao código.
+
+    Datas vazias ou malformadas viram ``None``: nada é preenchido por chute.
+    """
+    return [{
+        "cnpj": cnpj_digits(r.get("CNPJ_Companhia")),
+        "ticker": ticker,
+        "valor_mobiliario": (r.get("Valor_Mobiliario") or "").strip() or None,
+        "mercado": (r.get("Mercado") or "").strip() or None,
+        "segmento": (r.get("Segmento") or "").strip() or None,
+        "data_inicio_negociacao": _data(r.get("Data_Inicio_Negociacao")),
+        "data_fim_negociacao": _data(r.get("Data_Fim_Negociacao")),
+        "fca_data_referencia": _data(r.get("Data_Referencia")),
+        "fca_id_documento": (r.get("ID_Documento") or "").strip() or None,
+        "fca_versao": (r.get("Versao") or "").strip() or None,
+    } for ticker, r in _linhas_de_acoes(content)]
 
 
 def build_map(cad: dict[str, dict], fca: list[dict]) -> tuple[dict[str, int], dict[int, dict]]:
