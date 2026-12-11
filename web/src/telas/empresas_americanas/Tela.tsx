@@ -1,10 +1,12 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSetores } from "./api"
+import { AbaEmpresa } from "./Empresa"
 import type { CardEmpresa, GrupoSetor, SetoresEua } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -14,10 +16,19 @@ const NA_STREAMLIT = "Esta aba ainda está no Streamlit."
 /** "N empresa(s)", como `rotulo_total` do core. */
 const rotuloTotal = (n: number) => `${n} ${n === 1 ? "empresa" : "empresas"}`
 
+/** Abre a análise da empresa: a aba 🔍 lê o ticker do endereço, como o `us_selected_ticker` do Streamlit. */
+function useAbrirAnalise() {
+  const { mudarParams } = useRota()
+  return (ticker: string) => mudarParams({ aba: "empresa", ticker })
+}
+
 function Card({ c }: { c: CardEmpresa }) {
+  const abrir = useAbrirAnalise()
   return (
-    <div data-testid={`card-${c.ticker}`} className="flex items-center gap-3 rounded-lg border p-3"
-         style={{ background: "var(--cartao)", ...borda }}>
+    <button type="button" data-testid={`card-${c.ticker}`} onClick={() => abrir(c.ticker)}
+            aria-label={`Analisar ${c.ticker} — ${c.nome}`}
+            className="flex items-center gap-3 rounded-lg border p-3 text-left transition-transform hover:-translate-y-0.5"
+            style={{ background: "var(--cartao)", ...borda }}>
       <span className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-bold"
             style={{ background: "color-mix(in srgb, #5B8DEF 25%, var(--cartao))" }}>
         {c.ticker.slice(0, 1)}
@@ -31,7 +42,7 @@ function Card({ c }: { c: CardEmpresa }) {
         <div className="truncate text-sm" title={c.nome}>{c.nome}</div>
         <div className="truncate text-xs" style={suave} title={c.tag}>{c.tag}</div>
       </div>
-    </div>
+    </button>
   )
 }
 
@@ -99,6 +110,15 @@ function Busca({ valor, aoBuscar }: { valor: string; aoBuscar: (b: string) => vo
 }
 
 function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => void }) {
+  const abrir = useAbrirAnalise()
+  // Ticker exato na busca abre a análise, uma vez por resposta (como o Streamlit troca de aba no rerun).
+  const aberto = useRef<SetoresEua | null>(null)
+  useEffect(() => {
+    if (d.abrir && aberto.current !== d) {
+      aberto.current = d
+      abrir(d.abrir)
+    }
+  }, [d, abrir])
   const naStreamlit = <p style={suave}>{NA_STREAMLIT}</p>
   const setores = (
     <div className="space-y-4 pt-4">
@@ -125,7 +145,7 @@ function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => voi
       <Avisos avisos={d.avisos} />
       <Abas rotulo="Empresas Americanas" abas={[
         { id: "setores", rotulo: "🏢 Empresas por Setor", conteudo: setores },
-        { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: naStreamlit },
+        { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <AbaEmpresa /> },
         { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: naStreamlit },
         { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: naStreamlit },
       ]} />
@@ -135,8 +155,9 @@ function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => voi
 }
 
 /**
- * Tela 🌎 Empresas Americanas (etapa 5a): só leitura — a lista de empresas por setor, com busca. Buscar pede a
- * lista de novo à API, como o rerun do Streamlit; a análise, a criação e a avaliação de portfólio seguem lá.
+ * Tela 🌎 Empresas Americanas (etapas 5a e 5b): só leitura — a lista de empresas por setor, com busca, e a
+ * análise de uma empresa. Buscar pede a lista de novo à API, como o rerun do Streamlit; a criação e a avaliação
+ * de portfólio seguem lá.
  */
 export function TelaEmpresasAmericanas() {
   const [busca, setBusca] = useState("")

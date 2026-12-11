@@ -2,9 +2,11 @@ import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, Responsi
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 
 interface Eixo { rotulo: string; nota: number }
-interface Props { rotulo: string; eixos: Eixo[]; altura?: number }
+/** `maximo`: topo da escala das notas (10 por padrão; a pontuação americana vai até 100). */
+interface Props { rotulo: string; eixos: Eixo[]; altura?: number; maximo?: number }
 
-const nota = (v: unknown) => `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/10`
+const nota = (v: unknown, maximo: number) =>
+  `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/${maximo}`
 
 // Quebra o rótulo em linhas de até ~13 caracteres, por palavra: rótulos longos
 // ("Concentração Ativo Individual") saíam cortados na borda do cartão.
@@ -33,7 +35,7 @@ function RotuloEixo({ x = 0, y = 0, textAnchor = "middle", payload }: PropsRotul
   )
 }
 
-export function GraficoRadar({ rotulo, eixos, altura = 320 }: Props) {
+export function GraficoRadar({ rotulo, eixos, altura = 320, maximo = 10 }: Props) {
   const menosMovimento = useMenosMovimento()
   if (eixos.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -42,8 +44,8 @@ export function GraficoRadar({ rotulo, eixos, altura = 320 }: Props) {
         <RadarChart data={eixos} outerRadius="58%">
           <PolarGrid stroke="var(--borda)" />
           <PolarAngleAxis dataKey="rotulo" stroke="var(--texto-suave)" tick={(p: PropsRotulo) => <RotuloEixo {...p} />} />
-          <PolarRadiusAxis domain={[0, 10]} tick={false} axisLine={false} />
-          <Tooltip formatter={(v) => nota(v)}
+          <PolarRadiusAxis domain={[0, maximo]} tick={false} axisLine={false} />
+          <Tooltip formatter={(v) => nota(v, maximo)}
                    contentStyle={{ background: "var(--cartao)", borderColor: "var(--borda)", color: "var(--texto)" }} />
           <Radar name="Nota" dataKey="nota" stroke="var(--cor-info)" fill="var(--cor-info)" fillOpacity={0.15}
                  isAnimationActive={!menosMovimento} />

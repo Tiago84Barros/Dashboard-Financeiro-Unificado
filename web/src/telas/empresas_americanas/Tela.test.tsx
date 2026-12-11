@@ -75,18 +75,40 @@ describe("TelaEmpresasAmericanas", () => {
     expect(chamadas()[1].searchParams.has("busca")).toBe(false)
   })
 
-  it("busca pela caixa e mostra as notas da busca", async () => {
-    const chamadas = mockar((u) => ({ corpo: u.searchParams.get("busca") === "usbb"
-      ? { ...base, busca: "usbb", abrir: "USBB", nota_abrir: "A análise de USBB ainda está no Streamlit.",
-          nota_busca: "Nenhuma correspondência exata — mostrando nomes parecidos." }
+  it("busca pela caixa e mostra a nota de nomes parecidos", async () => {
+    const chamadas = mockar((u) => ({ corpo: u.searchParams.get("busca") === "brav"
+      ? { ...base, busca: "brav", nota_busca: "Nenhuma correspondência exata — mostrando nomes parecidos." }
       : base }))
     render(<TelaEmpresasAmericanas />)
-    fireEvent.change(await screen.findByRole("searchbox", { name: "Buscar empresa" }), { target: { value: "  usbb " } })
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Buscar empresa" }), { target: { value: "  brav " } })
     fireEvent.click(screen.getByRole("button", { name: "Buscar" }))
-    expect(await screen.findByText("A análise de USBB ainda está no Streamlit.")).toBeTruthy()
-    expect(screen.getByText(/mostrando nomes parecidos/)).toBeTruthy()
-    expect(chamadas()[1].searchParams.get("busca")).toBe("usbb")
-    expect((screen.getByRole("searchbox", { name: "Buscar empresa" }) as HTMLInputElement).value).toBe("usbb")
+    expect(await screen.findByText(/mostrando nomes parecidos/)).toBeTruthy()
+    expect(chamadas()[1].searchParams.get("busca")).toBe("brav")
+    expect((screen.getByRole("searchbox", { name: "Buscar empresa" }) as HTMLInputElement).value).toBe("brav")
+  })
+
+  it("ticker exato na busca abre a aba de análise com o ticker no endereço", async () => {
+    mockar((u) => (u.pathname.endsWith("/empresa/USBB")
+      ? { corpo: { symbol: "USBB", encontrada: false, vazio: "Ticker não encontrado no universo americano publicado.",
+                   avisos: [], detalhes: [], nota_streamlit: "", aviso_escala: "" } }
+      : { corpo: u.searchParams.get("busca") === "usbb"
+        ? { ...base, busca: "usbb", abrir: "USBB", nota_abrir: "Abrindo a análise de USBB." } : base }))
+    render(<TelaEmpresasAmericanas />)
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Buscar empresa" }), { target: { value: "usbb" } })
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }))
+    expect(await screen.findByText("Ticker não encontrado no universo americano publicado.")).toBeTruthy()
+    const params = new URLSearchParams(window.location.hash.split("?")[1])
+    expect(params.get("aba")).toBe("empresa")
+    expect(params.get("ticker")).toBe("USBB")
+  })
+
+  it("clicar no card abre a análise daquela empresa", async () => {
+    mockar(() => ({ corpo: base }))
+    render(<TelaEmpresasAmericanas />)
+    fireEvent.click(await screen.findByRole("button", { name: "Analisar USCC — Charlie Software" }))
+    const params = new URLSearchParams(window.location.hash.split("?")[1])
+    expect(params.get("aba")).toBe("empresa")
+    expect(params.get("ticker")).toBe("USCC")
   })
 
   it("estado vazio, avisos e detalhes vêm da API", async () => {
