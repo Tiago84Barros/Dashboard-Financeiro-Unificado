@@ -26,6 +26,7 @@ import core.fundamentus as _fund
 from core import investimentos_cards_tela as _cards
 from core import investimentos_correlacao as _corr
 from core import investimentos_desempenho_tela as _desemp
+from core import investimentos_exterior_tela as _ie
 from core import investimentos_historico as _hist
 from core import investimentos_macro as _macro
 from core import investimentos_painel as _painel
@@ -2621,22 +2622,81 @@ def _fundamentos_exterior(ext_pos) -> dict:
     aqui: fundo de índice não tem demonstração de companhia, e a cobertura
     baixa que sobra é o escopo do módulo, não falha de ingestão.
     """
-    from core.portfolio_valuations import para_percentual
     from design.portfolio_db_analysis import carregar_db
 
-    chaves = tuple(sorted({str(p.get("ticker") or "").strip().upper()
-                           for p in ext_pos if p.get("ticker")}))
+    chaves = _ie.chaves_exterior(ext_pos)
     bruto = (carregar_db("exterior", chaves) or {}).get("fundamentos") or {}
-    saida: dict = {}
-    for simbolo, campos in bruto.items():
-        convertidos = {}
-        for chave, valor in (campos or {}).items():
-            numero = para_percentual(chave, valor)
-            if numero is not None:
-                convertidos[chave] = numero
-        if convertidos:
-            saida[simbolo] = convertidos
-    return saida
+    return _ie.fundamentos_exterior(bruto)
+
+
+def _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt) -> None:
+    """Sub-aba Exterior da Análise."""
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    ext_pos = _ie.posicoes_exterior(posicoes)
+
+    if not ext_pos:
+        detalhe_tecnico("Sem posições no exterior: importar um PDF Nomad em Configurações.",
+                        codigo="investimentos.exterior.sem_posicoes")
+        st.info("Sem posições no exterior na carteira.", icon="🌎")
+    else:
+        # ── KPIs consolidados ─────────────────────────────────────────────
+        kpis = _ie.montar_kpis_exterior(ext_pos, total_mkt, renda_por_ticker)
+        cor_tom = {
+            "texto": "var(--app-text)", "info": _COR_INFO, "positivo": _COR_POSITIVO,
+            "negativo": _COR_NEGATIVO, "neutro": _COR_NEUTRO, "invest": _COR_ROXO,
+            "alerta": _COR_ALERTA,
+        }
+
+        def _kpi_exterior(k: dict) -> str:
+            return _kpi(k["titulo"], k["valor"], k["detalhe"], cor_tom[k["tom"]])
+
+        _secao_titulo_orig("🌎", "Investimentos no Exterior", kpis["subtitulo"])
+
+        c1, c2, c3, c4 = st.columns(4, gap="small")
+        for col, k in zip((c1, c2, c3, c4), kpis["kpis"][:4]):
+            with col:
+                st.markdown(_kpi_exterior(k), unsafe_allow_html=True)
+
+        # ── Aviso de câmbio + renda recebida ──────────────────────────────
+        st.markdown("<br>", unsafe_allow_html=True)
+        c5, c6 = st.columns(2, gap="small")
+        for col, k in zip((c5, c6), kpis["kpis"][4:]):
+            with col:
+                st.markdown(_kpi_exterior(k), unsafe_allow_html=True)
+
+        # ── Cards individuais (usa o mesmo _card_ativo da Carteira) ───────
+        st.markdown("<br>", unsafe_allow_html=True)
+        _secao_titulo_orig("💼", "Posições")
+
+        # Logos via icones-b3 não cobrem tickers internacionais.
+        # Mantém vazio — _card_ativo cai no fallback "iniciais".
+        logos_ext: dict[str, str] = {}
+
+        for i in range(0, len(ext_pos), 3):
+            chunk = ext_pos[i:i + 3]
+            cols  = st.columns(3, gap="small")
+            for j, pos in enumerate(chunk):
+                renda_p = renda_por_ticker.get(pos["ticker"], 0.0)
+                with cols[j]:
+                    st.markdown(
+                        _card_ativo(pos, renda_p, logos_ext.get(pos["ticker"], "")),
+                        unsafe_allow_html=True,
+                    )
+
+        # ── Nota sobre fonte de dados ─────────────────────────────────────
+        st.markdown("<br>", unsafe_allow_html=True)
+        detalhe_tecnico(
+            "Posições exterior vêm do PDF Nomad consolidado. "
+            "Valores em BRL são convertidos usando USD/BRL do dia do snapshot. "
+            "Cotações diárias via yfinance.",
+            codigo="investimentos.exterior.fonte",
+        )
+
+        _bloco_analise_classe(
+            "exterior", ext_pos, _fundamentos_exterior(ext_pos),
+            carteira=carteira,
+        )
 
 
 def _vereditos_da_carteira(carteira: dict | None, posicoes):
@@ -2977,121 +3037,7 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
     # Exterior — ativos fora do Brasil (Nomad: SPY, IEFA, etc.)
     # ══════════════════════════════════════════════════════════════════════════
     with te:
-        st.markdown("<br>", unsafe_allow_html=True)
-
-        ext_pos = [p for p in posicoes if _is_exterior_position(p)]
-
-        if not ext_pos:
-            detalhe_tecnico("Sem posições no exterior: importar um PDF Nomad em Configurações.",
-                            codigo="investimentos.exterior.sem_posicoes")
-            st.info("Sem posições no exterior na carteira.", icon="🌎")
-        else:
-            # ── KPIs consolidados ─────────────────────────────────────────────
-            total_ext_brl = sum(p["valor_mercado"] for p in ext_pos)
-            total_ext_inv = sum(p["total_investido"] for p in ext_pos)
-            pct_ext_carteira = (
-                total_ext_brl / total_mkt * 100 if total_mkt > 0 else 0.0
-            )
-            rentab_ext = (
-                (total_ext_brl - total_ext_inv) / total_ext_inv * 100
-                if total_ext_inv > 0 else 0.0
-            )
-            rentab_ext_disponivel = all(
-                p.get("retorno_brl_disponivel", True) for p in ext_pos
-            )
-            renda_ext = sum(
-                renda_por_ticker.get(p["ticker"], 0.0) for p in ext_pos
-            )
-            yoc_ext = renda_ext / total_ext_inv * 100 if total_ext_inv > 0 else 0.0
-            cor_rent_ext = _COR_POSITIVO if rentab_ext >= 0 else _COR_NEGATIVO
-            seta_ext = "▲" if rentab_ext >= 0 else "▼"
-
-            _secao_titulo_orig(
-                "🌎", "Investimentos no Exterior",
-                f"{len(ext_pos)} ativos · {pct_ext_carteira:.1f}% da carteira total"
-            )
-
-            c1, c2, c3, c4 = st.columns(4, gap="small")
-            with c1:
-                st.markdown(_kpi(
-                    "Valor de Mercado", fmt_moeda(total_ext_brl),
-                    f"{len(ext_pos)} ativos internacionais",
-                    "var(--app-text)",
-                ), unsafe_allow_html=True)
-            with c2:
-                st.markdown(_kpi(
-                    "Custo de Referência", fmt_moeda(total_ext_inv),
-                    ("Custo histórico em BRL" if rentab_ext_disponivel else
-                     "Estimado no câmbio atual; não é custo histórico BRL"),
-                    _COR_INFO,
-                ), unsafe_allow_html=True)
-            with c3:
-                st.markdown(_kpi(
-                    "Retorno em BRL",
-                    f"{seta_ext} {abs(rentab_ext):.2f}%" if rentab_ext_disponivel else "Indisponível",
-                    ("Mercado − custo histórico / custo" if rentab_ext_disponivel else
-                     "Falta câmbio histórico de aquisição: " + ", ".join(
-                         p["ticker"] for p in ext_pos
-                         if p.get("retorno_brl_disponivel") is False)),
-                    cor_rent_ext if rentab_ext_disponivel else _COR_NEUTRO,
-                ), unsafe_allow_html=True)
-            with c4:
-                st.markdown(_kpi(
-                    "Exposição Cambial",
-                    f"{pct_ext_carteira:.1f}%",
-                    "Do patrimônio total em moeda estrangeira",
-                    _COR_ROXO,
-                ), unsafe_allow_html=True)
-
-            # ── Aviso de câmbio + renda recebida ──────────────────────────────
-            st.markdown("<br>", unsafe_allow_html=True)
-            c5, c6 = st.columns(2, gap="small")
-            with c5:
-                st.markdown(_kpi(
-                    "Renda Registrada (12M)", fmt_moeda(renda_ext),
-                    "Moeda conforme a origem; conversão cambial não é decomposta",
-                    _COR_ALERTA,
-                ), unsafe_allow_html=True)
-            with c6:
-                st.markdown(_kpi(
-                    "Yield sobre Custo",
-                    f"{yoc_ext:.2f}%",
-                    "Renda 12M / Custo investido",
-                    _COR_ROXO,
-                ), unsafe_allow_html=True)
-
-            # ── Cards individuais (usa o mesmo _card_ativo da Carteira) ───────
-            st.markdown("<br>", unsafe_allow_html=True)
-            _secao_titulo_orig("💼", "Posições")
-
-            # Logos via icones-b3 não cobrem tickers internacionais.
-            # Mantém vazio — _card_ativo cai no fallback "iniciais".
-            logos_ext: dict[str, str] = {}
-
-            for i in range(0, len(ext_pos), 3):
-                chunk = ext_pos[i:i + 3]
-                cols  = st.columns(3, gap="small")
-                for j, pos in enumerate(chunk):
-                    renda_p = renda_por_ticker.get(pos["ticker"], 0.0)
-                    with cols[j]:
-                        st.markdown(
-                            _card_ativo(pos, renda_p, logos_ext.get(pos["ticker"], "")),
-                            unsafe_allow_html=True,
-                        )
-
-            # ── Nota sobre fonte de dados ─────────────────────────────────────
-            st.markdown("<br>", unsafe_allow_html=True)
-            detalhe_tecnico(
-                "Posições exterior vêm do PDF Nomad consolidado. "
-                "Valores em BRL são convertidos usando USD/BRL do dia do snapshot. "
-                "Cotações diárias via yfinance.",
-                codigo="investimentos.exterior.fonte",
-            )
-
-            _bloco_analise_classe(
-                "exterior", ext_pos, _fundamentos_exterior(ext_pos),
-                carteira=carteira,
-            )
+        _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt)
 
     # ══════════════════════════════════════════════════════════════════════════
     # Alertas — consolidado ações + FIIs
