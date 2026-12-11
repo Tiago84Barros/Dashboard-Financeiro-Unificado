@@ -19,6 +19,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+from core import portfolio_global_tela as tela
 from core import transaction_costs
 from core.aporte import com_convergencia, plano_de_aporte
 from core.chat_memory import (
@@ -42,19 +43,41 @@ from core.global_portfolio import (
 )
 from core.global_portfolio.aggregate import classes_sem_posicao, montar_posicoes
 from core.global_portfolio.returns import Cobertura, retornos_mensais
-from core.global_portfolio.taxonomy import ROTULOS, nao_mapeados
 from core.inteligencia_ativos import veredito
 from core.lacunas import registrar_limitacoes
 from core.llm_context_global import build_global_portfolio_context
 from core.llm_global import chat_com_portfolio_global
 from core.llm_grounding import aviso_ancoragem
-from core.market_companies import us_logo_url
 from core.portfolio.registry import asset_classes, get_spec
 from core.portfolio.repository import (
     load_active_snapshots,
     load_allocation_targets,
     save_allocation_targets,
 )
+from core.portfolio_global_tela import (  # noqa: F401 - reexportados para os testes e a tela
+    _B3_LOGO_CDN,
+    _MARCAS_TABELA_AUSENTE,
+    _PGCODE_TABELA_AUSENTE,
+    _TOP_NS_CANDIDATOS,
+    _US_SETOR_INDETERMINADO,
+    MSG_FALHA_AO_CARREGAR,
+    MSG_SEM_ALVO,
+    MSG_SEM_SNAPSHOT,
+    detalhe_cobertura,
+    estado_vazio,
+    fracao_para_percentual,
+    mensagem_de_erro_ao_carregar,
+    rotulo_maior,
+    secoes_por_classe,
+    texto_de_apoio_do_ativo,
+    top_ns_a_exibir,
+)
+from core.portfolio_global_tela import (
+    e_erro_de_tabela_ausente as _e_erro_de_tabela_ausente,  # noqa: F401
+)
+from core.portfolio_global_tela import fmt as _fmt
+from core.portfolio_global_tela import logo_url_ativo as _logo_url_ativo
+from core.portfolio_global_tela import setores_sem_mapa as _setores_sem_mapa
 from core.rebalancing import ThresholdRebalance
 from core.utils import escapar_cifrao
 from design.componentes import card_metrica
@@ -64,14 +87,6 @@ from design.portfolio_global_cards import card_papel_html, card_recomendacao_htm
 
 logger = logging.getLogger(__name__)
 
-MSG_SEM_SNAPSHOT = (
-    "Nenhum snapshot encontrado. Rode o schema 049 no Supabase e depois "
-    "`python -m scripts.backfill_portfolio_snapshots --apply`."
-)
-MSG_SEM_ALVO = "Defina a alocação-alvo por classe para consolidar o patrimônio."
-MSG_FALHA_AO_CARREGAR = (
-    "Não foi possível conectar ao banco de dados. Tente novamente em instantes."
-)
 
 # Politica do motor de movimentacao. Era `CalendarRebalance()` sem data do
 # ultimo rebalanceamento -- que a tela nunca teve --, entao toda consulta caia
@@ -84,44 +99,6 @@ _POLITICA_REBALANCEAMENTO = ThresholdRebalance(banda_abs=0.05, rebal_inicial=Fal
 # do st.rerun() disparado logo apos salvar (ver _editor_de_alocacao).
 _FLAG_ALOCACAO_SALVA = "portfolio_global_alocacao_salva"
 
-# Tamanhos de Top-N exibidos na concentracao acumulada (ordem de exibicao).
-_TOP_NS_CANDIDATOS: tuple[int, ...] = (1, 3, 5, 10)
-
-# Fallback deliberado de core/market_companies.py::translate_us_sector quando
-# a fonte (SEC/SIC) nao tras setor determinavel para a empresa. Nao e uma
-# lacuna do nosso mapa — e o proprio dado de origem dizendo "nao sei" — entao
-# fica fora do aviso de "sem mapeamento canonico" (ver _setores_sem_mapa).
-_US_SETOR_INDETERMINADO = "Outros setores"
-
-
-def _setores_sem_mapa(df: pd.DataFrame) -> list[tuple[str, str]]:
-    """Pares (classe, setor bruto) que nao mapearam para um setor canonico.
-
-    `nao_mapeados` espera o setor BRUTO, como a fonte escreveu (contrato da
-    funcao, ver core/global_portfolio/taxonomy.py) — mas `df` (de
-    montar_posicoes) carrega as duas versoes: `sector_raw` (texto original) e
-    `sector` (ja canonico). Passar `sector` faria a funcao tentar re-traduzir
-    um valor que ja é canonico (ex.: "consumer") e nao acharia correspondencia
-    em nenhum vocabulario de origem — acusando quase todo ativo como "sem
-    mapeamento". Por isso remontamos os registros com `sector_raw` no lugar
-    de `sector` antes de chamar.
-
-    Tambem filtra o fallback deliberado do modulo EUA (_US_SETOR_INDETERMINADO):
-    ele já é, por definição, "sem setor na fonte" — listá-lo sob um aviso de
-    "sem mapeamento canônico" sugeriria um problema no nosso mapa que não
-    existe.
-    """
-    registros = (
-        df[["asset_class", "sector_raw"]]
-        .rename(columns={"sector_raw": "sector"})
-        .to_dict(orient="records")
-    )
-    achados = nao_mapeados(registros)
-    return [
-        (classe, setor) for classe, setor in achados
-        if not (classe == "us" and setor == _US_SETOR_INDETERMINADO)
-    ]
-
 
 def carregar_snapshots(*, engine=None, owner_id=None) -> dict[str, dict[str, dict]]:
     """Snapshots do modelo ativo de cada classe registrada."""
@@ -129,103 +106,6 @@ def carregar_snapshots(*, engine=None, owner_id=None) -> dict[str, dict[str, dic
         classe: load_active_snapshots(classe, engine=engine, owner_id=owner_id)
         for classe in asset_classes()
     }
-
-
-def estado_vazio(snapshots: dict, alvos: dict) -> str | None:
-    """Mensagem a exibir quando nao ha o que consolidar, ou None."""
-    if not any(snapshots.get(c) for c in snapshots):
-        return MSG_SEM_SNAPSHOT
-    if not alvos:
-        return MSG_SEM_ALVO
-    return None
-
-
-# undefined_table no Postgres (SQLSTATE); ver
-# https://www.postgresql.org/docs/current/errcodes-appendix.html
-_PGCODE_TABELA_AUSENTE = "42P01"
-
-# SQLite nao tem codigo de erro estruturado: "no such table" e o unico sinal.
-# "does not exist" sozinho e ambiguo demais (aparece em erros de coluna, de
-# funcao etc.); exigir "relation" junto restringe ao caso de tabela.
-_MARCAS_TABELA_AUSENTE = ("no such table",)
-
-
-def _e_erro_de_tabela_ausente(exc: Exception) -> bool:
-    """True quando a excecao representa uma tabela/relacao inexistente.
-
-    Nao usa o tipo da excecao SQLAlchemy (ProgrammingError/OperationalError)
-    como sinal: no psycopg2, OperationalError e a categoria de falha de
-    CONEXAO/autenticacao, nao de relacao ausente — um Supabase fora do ar ou
-    uma credencial errada tambem levantam OperationalError, e confundir os
-    dois faz a tela mentir "rode o schema" quando o problema e outro. O sinal
-    correto vem do erro do driver: pgcode 42P01 (undefined_table) no
-    Postgres, ou a mensagem "no such table" no SQLite (que nao tem pgcode).
-    """
-    orig = getattr(exc, "orig", None)
-    pgcode = getattr(orig, "pgcode", None)
-    if pgcode == _PGCODE_TABELA_AUSENTE:
-        return True
-    texto = str(exc).lower()
-    if any(marca in texto for marca in _MARCAS_TABELA_AUSENTE):
-        return True
-    if "does not exist" in texto and "relation" in texto:
-        return True
-    return False
-
-
-def mensagem_de_erro_ao_carregar(exc: Exception) -> str:
-    """Traduz uma excecao ao carregar snapshots/alocacao para o texto a exibir.
-
-    O schema 049 (tabelas de snapshot e de alocacao-alvo) pode ainda nao ter
-    sido aplicado no Supabase: nesse caso a consulta cai numa tabela
-    inexistente, o que e o primeiro-uso esperado, nao um erro de verdade — a
-    pessoa usuaria ve a orientacao de backfill.
-
-    Qualquer outra falha — incluindo conexao recusada ou autenticacao
-    invalida, que tambem chegam como OperationalError — precisa continuar
-    visivel para quem opera o app, mas NAO como texto cru de excecao Python
-    na tela (driver, host, porta, link do SQLAlchemy): isso e detalhe de
-    implementacao que nao ajuda a pessoa usuaria final e foi documentado como
-    achado A-013. O chamador (`render`) e responsavel por logar o `exc`
-    original por inteiro via `logging.exception` antes de chamar esta funcao;
-    aqui so decidimos qual mensagem amigavel mostrar.
-    """
-    if _e_erro_de_tabela_ausente(exc):
-        return MSG_SEM_SNAPSHOT
-    return MSG_FALHA_AO_CARREGAR
-
-
-def _fmt(valor: float | None, sufixo: str = "", casas: int = 2) -> str:
-    if valor is None:
-        return "—"
-    return f"{valor:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".") + sufixo
-
-
-def fracao_para_percentual(fracao: float | None) -> float | None:
-    """Converte uma fracao (contrato de MetricaAgregada.valor, ex.: dy_consolidado)
-    para pontos percentuais de exibicao.
-
-    core/global_portfolio/metrics.py::dy_consolidado devolve o DY como fracao
-    (0,1307), nao como percentual (13,07) — o mesmo contrato que weight_global
-    ja usa e que esta tela ja multiplica por 100 em varios outros cartoes
-    (concentracao, top-N, peso por ativo). O card de DY historicamente
-    esqueceu essa conversao e exibia "0,13%" em vez de "13,07%"; esta funcao
-    torna a conversao explicita e testavel no ponto de formatacao, sem tocar
-    o valor armazenado.
-    """
-    if fracao is None:
-        return None
-    return fracao * 100.0
-
-
-def detalhe_cobertura(metrica) -> str:
-    """Texto de rodape do card: cobertura e, se for o caso, o aviso."""
-    pct = f"{metrica.cobertura * 100:.0f}%"
-    if metrica.valor is None:
-        return "sem dado disponível"
-    if not metrica.confiavel:
-        return f"⚠️ cobertura {pct} — abaixo do mínimo confiável"
-    return f"cobertura {pct} · {metrica.n_ativos} ativos"
 
 
 def _registrar_cobertura(rotulo: str, metrica) -> None:
@@ -313,88 +193,39 @@ def _editor_de_alocacao(alvos: dict, total_brl: float | None = None,
                     st.error(f"Não foi possível salvar: {exc}")
 
 
-def rotulo_maior(dimensao: str, chave: str | None) -> str:
-    """Traduz a chave do maior item de uma dimensao de concentracao.
-
-    Setor usa o mapa ROTULOS; classe de ativo usa o label do registry
-    (`get_spec`) — a mesma fonte que qualquer outra tela usa para nomear
-    b3/us/fii, em vez da chave crua. Pais e moeda ja chegam prontos para
-    exibicao ('BR', 'USD') e nao passam por traducao nenhuma.
-
-    Funcao pura para poder testar a decisao de rotulagem sem Streamlit,
-    seguindo o padrao de estado_vazio/detalhe_cobertura.
-    """
-    if chave is None:
-        return "—"
-    if dimensao == "sector":
-        return ROTULOS.get(chave, chave)
-    if dimensao == "asset_class":
-        try:
-            return get_spec(chave).label
-        except KeyError:
-            return chave
-    return chave
-
-
-def top_ns_a_exibir(n_posicoes: int) -> list[int]:
-    """Quais cartoes Top-N mostrar dado o numero de posicoes da carteira.
-
-    `concentration.top_n(df, n)` satura no total (100%) quando `n` e maior ou
-    igual ao numero de posicoes — mostrar dois cartoes saturados no mesmo
-    valor so repete informacao (ex.: "Top 10" identico a "Top 5" numa
-    carteira de 4 ativos). Por isso um tamanho so aparece quando e
-    estritamente menor que o numero de posicoes. "Top 1" e sempre exibido,
-    mesmo saturado, para a secao nunca ficar vazia (carteira de 1 ativo).
-    """
-    exibir = [n for n in _TOP_NS_CANDIDATOS if n < n_posicoes]
-    if 1 not in exibir:
-        exibir = [1] + exibir
-    return exibir
-
-
 def _cards_de_concentracao(df: pd.DataFrame, resumo: dict) -> None:
     st.markdown("#### Concentração")
     colunas = st.columns(5)
-    cartoes = [
-        ("Posições efetivas", "symbol", resumo["symbol"], "#5B8DEF"),
-        ("Setores efetivos", "sector", resumo["sector"], "#38BDF8"),
-        ("Países efetivos", "country", resumo["country"], "#34D399"),
-        ("Classes efetivas", "asset_class", resumo["asset_class"], "#FBBF24"),
-    ]
-    for coluna, (rotulo, dimensao, dados, cor) in zip(colunas[:4], cartoes):
-        maior = rotulo_maior(dimensao, dados["maior_nome"])
+    for coluna, (_id, rotulo, dimensao, cor) in zip(colunas[:4], tela.CARTOES_CONCENTRACAO):
+        dados = resumo[dimensao]
         with coluna:
             card_metrica(
                 rotulo,
                 _fmt(dados["numero_efetivo"], casas=1),
-                delta=f'maior: {maior} · {dados["maior_peso"] * 100:.1f}%',
+                delta=tela.delta_concentracao(dimensao, dados),
                 accent=cor,
-                ajuda="Número de posições iguais que teria a mesma concentração (1/HHI).",
+                ajuda=tela.AJUDA_EFETIVO,
             )
     with colunas[4]:
         card_metrica(
             "Desigualdade (Gini)",
             _fmt(concentration.gini(df["weight_global"]), casas=2),
             accent="#F472B6",
-            ajuda=(
-                "0 = todas as posições têm o mesmo peso; perto de 1 = "
-                "patrimônio concentrado em poucas posições."
-            ),
+            ajuda=tela.AJUDA_GINI,
         )
 
 
 def _cards_de_top_n(df: pd.DataFrame) -> None:
     """Participação acumulada das maiores posições (spec §6.3)."""
-    rotulos = {1: "Top 1", 3: "Top 3", 5: "Top 5", 10: "Top 10"}
     ns = top_ns_a_exibir(len(df))
     colunas = st.columns(len(ns))
     for coluna, n in zip(colunas, ns):
         with coluna:
             card_metrica(
-                rotulos[n],
+                f"Top {n}",
                 _fmt(concentration.top_n(df, n) * 100, "%", casas=1),
                 accent="#F97316",
-                ajuda=f"Participação somada das {n} maior(es) posição(ões) do patrimônio.",
+                ajuda=tela.ajuda_top_n(n),
             )
 
 
@@ -415,23 +246,15 @@ def _cards_de_metricas(df: pd.DataFrame) -> None:
             _registrar_cobertura(rotulo, metrica)
             card_metrica(rotulo, valor, accent=cor)
 
-    st.caption(
-        "O P/L e o P/VP agregados usam **earnings yield ponderado**, invertido ao final. "
-        "A média aritmética de múltiplos é matematicamente incorreta e distorce para cima "
-        "quando há empresa de lucro pequeno."
-    )
+    st.caption(tela.NOTA_METRICAS)
 
 
 def _qualidade(df: pd.DataFrame) -> None:
     st.markdown("#### Qualidade por classe")
-    st.caption(
-        "Não existe um número único de qualidade para o patrimônio: score B3, score "
-        "americano e score FII vêm de metodologias e escalas diferentes, e agregá-los "
-        "produziria um valor sem significado."
-    )
+    st.caption(tela.NOTA_QUALIDADE)
     por_classe = metrics.qualidade_por_classe(df)
     if not por_classe:
-        st.info("Sem score disponível nas posições.")
+        st.info(tela.SEM_SCORE)
         return
     colunas = st.columns(len(por_classe))
     for coluna, classe in zip(colunas, sorted(por_classe)):
@@ -440,41 +263,6 @@ def _qualidade(df: pd.DataFrame) -> None:
             _registrar_cobertura(f"Qualidade {get_spec(classe).label}", metrica)
             card_metrica(get_spec(classe).label, _fmt(metrica.valor, casas=1),
                          accent="#A78BFA")
-
-
-def texto_de_apoio_do_ativo(nome: str | None, classe_label: str, setor_label: str,
-                            valor_brl: float | None) -> str:
-    """Texto de apoio do card de um ativo: nome, classe, setor e, se houver, valor.
-
-    valor_brl fica de fora quando None em vez de aparecer como travessão —
-    ele so existe quando o usuario informou o patrimonio total no editor de
-    alocacao (ver _valor_inicial_total); sem isso a ausencia e falta de
-    entrada, nao um zero.
-    """
-    texto = f"{nome or '—'} · {classe_label} · {setor_label}"
-    if valor_brl is not None:
-        texto += f" · R$ {_fmt(valor_brl, casas=0)}"
-    return texto
-
-
-_B3_LOGO_CDN = "https://raw.githubusercontent.com/thefintz/icones-b3/main/icones"
-
-
-def _logo_url_ativo(asset_class: str | None, symbol: str) -> str:
-    """URL pública do logo do ticker, por classe de origem.
-
-    B3 e FII compartilham o mesmo CDN (ambos negociados na B3, mesma
-    convenção de ticker já usada em `views/empresas_b3.py::_logo_url`); EUA
-    usa o provedor de `core.market_companies.us_logo_url`, já usado em
-    `views/empresas_americanas.py`. `render_company_logo` sempre cai no
-    placeholder com a inicial quando a URL não responde — nunca quebra a
-    página por logo ausente (achado A-012).
-    """
-    tk = (symbol or "").strip().upper()
-    if asset_class == "us":
-        return us_logo_url(tk)
-    tk = tk.replace(".SA", "")
-    return f"{_B3_LOGO_CDN}/{tk}.png"
 
 
 def _card_ativo(linha: dict) -> None:
@@ -512,45 +300,8 @@ def _cards_de_ativos(df: pd.DataFrame, *, n_colunas: int = 4) -> None:
                 _card_ativo(linha)
 
 
-def secoes_por_classe(df: pd.DataFrame) -> list[tuple[str, float, pd.DataFrame]]:
-    """Quebra o quadro de posições em seções `(classe, peso agregado, sub)`.
-
-    Classe é tipo e origem ao mesmo tempo no registry (ver
-    `core.portfolio.registry.SPECS`), então agrupar por ela responde as duas
-    perguntas de uma vez. Seções da maior participação para a menor, e DENTRO
-    de cada uma o peso do ativo, decrescente — ordem alfabética intercalava
-    ação brasileira, FII e empresa americana e dava o mesmo destaque a uma
-    posição de 0,4% e a uma de 12%.
-
-    O desempate é o `symbol`, não a ordem de chegada: dois ativos com o mesmo
-    peso arredondado trocariam de lugar entre renderizações, e este projeto já
-    perdeu tempo com ordenação parcial em carteira (ver a decisão de
-    determinismo da seleção B3).
-
-    Função pura, sem Streamlit: é ela que garante que a Composição e o Papel
-    estratégico mostrem a MESMA carteira na MESMA ordem. Duas ordens para o
-    mesmo patrimônio na mesma página é o que confunde de fato.
-    """
-    if df is None or df.empty:
-        return []
-    peso_por_classe = (
-        df.groupby("asset_class")["weight_global"].sum().sort_values(ascending=False)
-    )
-    secoes: list[tuple[str, float, pd.DataFrame]] = []
-    for classe in peso_por_classe.index:
-        sub = (
-            df[df["asset_class"] == classe]
-            .sort_values(["weight_global", "symbol"], ascending=[False, True])
-            .reset_index(drop=True)
-        )
-        secoes.append((classe, float(peso_por_classe[classe]), sub))
-    return secoes
-
-
 def _titulo_de_classe(classe: str, peso: float, n: int) -> str:
-    ativo_noun = "ativo" if n == 1 else "ativos"
-    label = rotulo_maior("asset_class", classe)
-    return f"##### {label} · {peso * 100:.1f}% do patrimônio · {n} {ativo_noun}"
+    return f"##### {tela.titulo_de_classe(classe, peso, n)}"
 
 
 def _cards_de_ativos_por_classe(df: pd.DataFrame, *, n_colunas: int = 4) -> None:
@@ -573,17 +324,10 @@ def _tabelas(df: pd.DataFrame) -> None:
         _cards_de_ativos_por_classe(df)
 
     with aba_setor:
-        setores = concentration.por_dimensao(df, "sector")
-        setores["sector"] = setores["sector"].map(lambda s: ROTULOS.get(s, s))
-        setores["peso"] = (setores["peso"] * 100).round(2)
-        setores.columns = ["Setor", "Peso %", "Ativos"]
-        st.dataframe(setores, width="stretch", hide_index=True)
+        st.dataframe(tela.tabela_por_setor(df), width="stretch", hide_index=True)
 
     with aba_pais:
-        paises = concentration.por_dimensao(df, "country")
-        paises["peso"] = (paises["peso"] * 100).round(2)
-        paises.columns = ["País", "Peso %", "Ativos"]
-        st.dataframe(paises, width="stretch", hide_index=True)
+        st.dataframe(tela.tabela_por_pais(df), width="stretch", hide_index=True)
 
 
 # Ordem deliberada: primeiro o que NÃO pede ação, para o usuário não ler a
