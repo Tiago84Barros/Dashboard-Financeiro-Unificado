@@ -211,9 +211,11 @@ def _serie(bloco: dict | None) -> dict[str, Any] | None:
     if bloco is None:
         return None
     colunas = list(bloco["colunas"])
+    # Sem seletor no Streamlit (fluxo, capital): todas as colunas entram.
+    escolha = bloco.get("padrao", [bloco["rotulos"][c] for c in colunas])
     return {
         "opcoes": [{"chave": c, "rotulo": bloco["rotulos"][c]} for c in colunas],
-        "padrao": [c for c in colunas if bloco["rotulos"][c] in bloco.get("padrao", colunas)],
+        "padrao": [c for c in colunas if bloco["rotulos"][c] in escolha],
         "linhas": _registros(bloco["tabela"], {"fiscal_year": "ano", **{c: c for c in colunas}}),
     }
 
