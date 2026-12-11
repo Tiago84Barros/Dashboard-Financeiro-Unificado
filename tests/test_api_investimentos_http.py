@@ -23,9 +23,11 @@ def test_as_duas_rotas_devolvem_o_que_o_montador_monta(monkeypatch):
 
 @pytest.mark.parametrize("rota,montador", [("base", "montar_base"), ("dashboard", "montar_dashboard"),
                                            ("dependencias", "montar_dependencias"),
-                                           ("correlacao", "montar_correlacao")])
+                                           ("correlacao", "montar_correlacao"),
+                                           ("historico", "montar_historico"),
+                                           ("historico/proventos-ativo", "montar_proventos_ativo")])
 def test_carteira_fora_do_ar_vira_503(monkeypatch, rota, montador):
-    def quebra():
+    def quebra(*_a, **_k):
         raise TelaIndisponivel("Não foi possível carregar a carteira de investimentos.")
     monkeypatch.setattr(investimentos, montador, quebra)
     r = cliente.get(f"/api/investimentos/{rota}")
@@ -56,3 +58,40 @@ def test_correlacao_responde_200_com_o_payload(monkeypatch):
     monkeypatch.setattr(investimentos, "montar_correlacao", lambda: {"matriz": None, "avisos": []})
     r = cliente.get("/api/investimentos/correlacao")
     assert r.status_code == 200 and r.json() == {"matriz": None, "avisos": []}
+
+
+def test_historico_responde_200_com_o_payload(monkeypatch):
+    monkeypatch.setattr(investimentos, "montar_historico", lambda: {"evolucao": {}, "avisos": []})
+    r = cliente.get("/api/investimentos/historico")
+    assert r.status_code == 200 and r.json() == {"evolucao": {}, "avisos": []}
+
+
+def test_proventos_ativo_repassa_a_query_string(monkeypatch):
+    visto = {}
+
+    def monta(situacao, periodo, agrup, ativos):
+        visto.update(situacao=situacao, periodo=periodo, agrup=agrup, ativos=ativos)
+        return {"series": []}
+    monkeypatch.setattr(investimentos, "montar_proventos_ativo", monta)
+    r = cliente.get("/api/investimentos/historico/proventos-ativo",
+                    params={"situacao": "Na carteira", "periodo": "2026", "agrup": "Mensal",
+                            "ativos": "AAAA3,BBBB4"})
+    assert r.status_code == 200 and r.json() == {"series": []}
+    assert visto == {"situacao": "Na carteira", "periodo": "2026", "agrup": "Mensal",
+                     "ativos": "AAAA3,BBBB4"}
+    cliente.get("/api/investimentos/historico/proventos-ativo")
+    assert visto == {"situacao": None, "periodo": None, "agrup": None, "ativos": None}
+
+
+def test_historico_nao_aceita_escrita():
+    assert cliente.post("/api/investimentos/historico", json={}).status_code == 405
+    assert cliente.post("/api/investimentos/historico/proventos-ativo", json={}).status_code == 405
+
+
+def test_ativos_vazio_chega_como_texto_vazio_e_ausente_como_none(monkeypatch):
+    visto = []
+    monkeypatch.setattr(investimentos, "montar_proventos_ativo",
+                        lambda s, p, a, ativos: visto.append(ativos) or {})
+    cliente.get("/api/investimentos/historico/proventos-ativo?ativos=")
+    cliente.get("/api/investimentos/historico/proventos-ativo")
+    assert visto == ["", None]

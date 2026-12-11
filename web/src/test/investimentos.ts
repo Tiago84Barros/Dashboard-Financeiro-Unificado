@@ -1,5 +1,5 @@
 import { vi } from "vitest"
-import type { BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, MacroInvest } from "@/telas/investimentos/tipos"
+import type { BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, HistoricoInvest, MacroInvest, ProventosAtivo } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -11,7 +11,7 @@ export const baseInvFixture: BaseInvest = {
   ],
   abas: [
     { id: "dashboard", rotulo: "📊 Dashboard", disponivel: true },
-    { id: "historico", rotulo: "📈 Histórico", disponivel: false },
+    { id: "historico", rotulo: "📈 Histórico", disponivel: true },
     { id: "analise", rotulo: "🔍 Análise", disponivel: false },
     { id: "inteligencia", rotulo: "🧠 Inteligência", disponivel: false },
     { id: "imposto_renda", rotulo: "🧾 Imposto de Renda", disponivel: false },
@@ -165,6 +165,72 @@ export const corrInvFixture: CorrelacaoDados = {
   avisos: ["Ativo fora da matriz: DDDD3."],
   vazio: null,
   indisponivel: null,
+}
+
+export const histInvFixture: HistoricoInvest = {
+  evolucao: {
+    vazio: null,
+    cartoes: [
+      { id: "mercado", titulo: "Valor de Mercado Atual", valor: 1000, formato: "moeda", detalhe: "Carteira consolidada atual", tom: "positivo" },
+      { id: "crescimento_patrimonio", titulo: "Crescimento anual do patrimônio", valor: 0.125, formato: "pct_aa", detalhe: "Média de 2024 a 2026, aportes incluídos", tom: "positivo" },
+      { id: "crescimento_proventos", titulo: "Crescimento anual dos proventos", valor: null, formato: "pct_aa", detalhe: "Menos de dois anos completos de proventos", tom: "neutro" },
+    ],
+    parcelas: {
+      parcelas: [
+        { id: "nao_realizado", titulo: "Ganho não realizado", valor: 200, detalhe: "Cobertura 100% do valor, com custo confiável", tom: "positivo" },
+        { id: "realizado", titulo: "Ganho realizado em vendas", valor: null, detalhe: "Sem extrato de negociação.", tom: "neutro" },
+        { id: "proventos", titulo: "Proventos recebidos", valor: 50, detalhe: "Classes com provento: 100% do patrimônio", tom: "info" },
+      ],
+      legenda: "Três parcelas, sem soma.",
+      metodologia: { texto: "O realizado vem do extrato de negociação.", codigo: "x" },
+    },
+    periodos: {
+      "Anos": [{ rotulo: "2025", mercado: 800, investido: 700, proventos: 10 }, { rotulo: "2026", mercado: 1000, investido: 800, proventos: 50 }],
+      "12 M": [{ rotulo: "Nov/2026", mercado: 950, investido: 800, proventos: 40 }, { rotulo: "Dez/2026", mercado: 1000, investido: 800, proventos: 50 }],
+      "Tudo": [{ rotulo: "Jan/2025", mercado: 700, investido: 700, proventos: 0 }, { rotulo: "Dez/2026", mercado: 1000, investido: 800, proventos: 50 }],
+    },
+    procedencia: { texto: "Remontado pelos extratos de Negociação.", codigo: "p" },
+    legenda_crescimento: "Crescimento anual é a taxa por ano.",
+    avisos: [{ codigo: "a", texto: "Exterior sem cotação na data.", legenda: "Em algumas datas o exterior ficou fora." }],
+    posicao_anterior: {
+      titulo: "🗂️ Posição anterior ao extrato da B3 · 1 ativo sem custo",
+      explicacao: "Informe a quantidade e o custo total.",
+      pendentes: [{ ativo: "AAAA3", quantidade: 100, valor: 5000, primeira_venda: "2020-03-10" }],
+      nota_pendentes: "A quantidade vendida está nas unidades da data da venda.",
+      declarados: [{ ativo: "BBBB4", quantidade: 200, custo_total: 3000, nota: null }],
+    },
+  },
+  proventos: {
+    mensal: { serie: [{ rotulo: "Out/2026", total: 10 }, { rotulo: "Nov/2026", total: 30 }], media: 20, rotulo_media: "Média R$ 20/mês",
+              total: 40, resumo: "2 meses (últimos 12 com dados)", legenda_media: "Linha tracejada: média mensal." },
+    anual: { serie: [{ rotulo: "2025", total: 100 }, { rotulo: "2026", total: 200 }], media: 150, rotulo_media: "Média R$ 150/ano",
+             total: 300, resumo: "Histórico completo · 2025–2026 (2 anos).", legenda_media: "Linha tracejada: média anual." },
+    vazio: "Sem histórico de proventos.",
+  },
+  por_ativo_base: {
+    vazio: null, ordem: ["AAAA3", "BBBB4", "CCCC11"],
+    cores: { AAAA3: "#4A9EFF", BBBB4: "#00C896", CCCC11: "#F6C90E" },
+    anos: [2026, 2025], situacoes: ["Todos", "Na carteira", "Saíram da carteira"], carteira_indisponivel: false,
+    opcoes: { "Todos": ["AAAA3", "BBBB4", "CCCC11"], "Na carteira": ["AAAA3", "BBBB4"], "Saíram da carteira": ["CCCC11"] },
+  },
+  nota_pendente: "Risco da carteira e Atribuição contra a meta ainda estão no Streamlit.",
+  avisos: [],
+}
+
+export const provAtivoFixture: ProventosAtivo = {
+  situacao: "Todos", periodo: "Todo o histórico", agrup: "Anual", ativos: ["AAAA3", "BBBB4", "CCCC11"],
+  aviso: null, vazio: null, periodos: ["2025", "2026"],
+  series: [
+    { ticker: "AAAA3", cor: "#4A9EFF", valores: [10, 20] },
+    { ticker: "BBBB4", cor: "#00C896", valores: [5, 5] },
+    { ticker: "CCCC11", cor: "#F6C90E", valores: [0, 10] },
+  ],
+  ranking: [
+    { ativo: "AAAA3", total: 30, pct: 60, media: 15, pagos: "2/2" },
+    { ativo: "BBBB4", total: 10, pct: 20, media: 5, pagos: "2/2" },
+    { ativo: "CCCC11", total: 10, pct: 20, media: 5, pagos: "1/2" },
+  ],
+  rotulo_media: "Média por ano", legenda: "Todo o histórico · 3 ativo(s) · total R$ 50,00.", avisos: [],
 }
 
 /** Troca o `fetch`: cada rota (último trecho do caminho) devolve o corpo dado (ou o status, se for número). */

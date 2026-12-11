@@ -10,5 +10,6 @@ export function valorKpi(k: KpiInvest, nulo = "—"): string {
   if (k.formato === "percentual") return casasFixas(v, 2) + "%"
   if (k.formato === "cambio") return cambio(v)
   if (k.formato === "milhares") return milhares(v)
+  if (k.formato === "pct_aa") return (v >= 0 ? "+" : "") + casasFixas(v * 100, 2) + "% a.a."
   return String(v)
 }

@@ -137,6 +137,15 @@ describe("TooltipMoeda", () => {
     expect(n(screen.getByText(/Despesas:/).textContent)).toBe("Despesas: R$ 4.800,50")
   })
 
+  it("extras saem da linha de dados, sem virar série; ausente é N/D", () => {
+    const { rerender } = render(<TooltipMoeda active label="jan/26" extras={[{ chave: "proventos", nome: "Proventos acumulados" }]}
+      payload={[{ name: "Valor de Mercado", value: 1000, payload: { rotulo: "jan/26", mercado: 1000, proventos: 50 } }]} />)
+    expect(n(screen.getByText(/Proventos acumulados:/).textContent)).toBe("Proventos acumulados: R$ 50,00")
+    rerender(<TooltipMoeda active label="jan/26" extras={[{ chave: "proventos", nome: "Proventos acumulados" }]}
+      payload={[{ name: "Valor de Mercado", value: 1000, payload: { rotulo: "jan/26", mercado: 1000, proventos: null } }]} />)
+    expect(screen.getByText("Proventos acumulados: N/D")).toBeInTheDocument()
+  })
+
   it("valor ausente aparece como N/D, nunca zero", () => {
     render(<TooltipMoeda active payload={[{ name: "Investimentos" }]} />)
     expect(screen.getByText("Investimentos: N/D")).toBeInTheDocument()

@@ -1,4 +1,4 @@
-"""Rotas da tela Investimentos (etapas 4a e 4b), só GET."""
+"""Rotas da tela Investimentos (etapas 4a a 4d), só GET."""
 from fastapi import APIRouter
 
 from api.investimentos_payload import (
@@ -6,7 +6,9 @@ from api.investimentos_payload import (
     montar_correlacao,
     montar_dashboard,
     montar_dependencias,
+    montar_historico,
     montar_macro,
+    montar_proventos_ativo,
 )
 
 router = APIRouter(prefix="/api")
@@ -35,3 +37,14 @@ def dependencias() -> dict:
 @router.get("/investimentos/correlacao")
 def correlacao() -> dict:
     return montar_correlacao()
+
+
+@router.get("/investimentos/historico")
+def historico() -> dict:
+    return montar_historico()
+
+
+@router.get("/investimentos/historico/proventos-ativo")
+def proventos_ativo(situacao: str | None = None, periodo: str | None = None,
+                    agrup: str | None = None, ativos: str | None = None) -> dict:
+    return montar_proventos_ativo(situacao, periodo, agrup, ativos)

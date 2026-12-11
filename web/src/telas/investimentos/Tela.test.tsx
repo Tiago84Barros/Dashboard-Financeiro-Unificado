@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { baseInvFixture, dashInvFixture, depsInvFixture, macroInvFixture, mockarApi } from "@/test/investimentos"
+import { baseInvFixture, dashInvFixture, depsInvFixture, histInvFixture, macroInvFixture, mockarApi, provAtivoFixture } from "@/test/investimentos"
 import { TelaInvestimentos } from "./Tela"
 
 vi.mock("recharts", async (original) => {
@@ -37,8 +37,17 @@ describe("Tela Investimentos", () => {
   it("aba indisponível diz que ainda está no Streamlit", async () => {
     mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
-    fireEvent.click(await screen.findByRole("tab", { name: "📈 Histórico" }))
+    fireEvent.click(await screen.findByRole("tab", { name: "🔍 Análise" }))
     expect(await screen.findByText("Esta aba ainda está no Streamlit.")).toBeInTheDocument()
+  })
+
+  it("aba Histórico abre a tela nova, não o recado do Streamlit", async () => {
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture,
+                historico: histInvFixture, "proventos-ativo": provAtivoFixture })
+    render(<TelaInvestimentos />)
+    fireEvent.click(await screen.findByRole("tab", { name: "📈 Histórico" }))
+    expect(await screen.findByText("📈 Evolução Patrimonial")).toBeInTheDocument()
+    expect(screen.queryByText("Esta aba ainda está no Streamlit.")).toBeNull()
   })
 
   it("referência nula vira 'Não informada'", async () => {
