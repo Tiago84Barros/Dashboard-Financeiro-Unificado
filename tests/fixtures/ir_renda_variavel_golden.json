@@ -1,0 +1,9124 @@
+{
+ "_ajudantes": {
+  "2024": {
+   "bens": {
+    "colunas": [
+     "Grupo",
+     "Código",
+     "Discriminação",
+     "CNPJ",
+     "Código de negociação",
+     "Situação em 31/12/2023",
+     "Situação em 31/12/2024",
+     "Observação"
+    ],
+    "linhas": [
+     [
+      "03",
+      "01",
+      "ACOES DA EMPRESA AAAA3 - EMPRESA ALFA S.A., COM O TOTAL DE 3000 ACOES",
+      "11.111.111/0001-11",
+      "AAAA3",
+      "0,00",
+      "30.005,00",
+      ""
+     ],
+     [
+      "03",
+      "01",
+      "ACOES DA EMPRESA BBBB4 - EMPRESA BETA S.A., COM O TOTAL DE 1000 ACOES",
+      "22.222.222/0001-22",
+      "BBBB4",
+      "0,00",
+      "20.000,00",
+      ""
+     ],
+     [
+      "07",
+      "03",
+      "100 COTAS DO FUNDO FUNDO GAMA FII (CCCC11)",
+      "33.333.333/0001-33",
+      "CCCC11",
+      "0,00",
+      "10.000,00",
+      ""
+     ]
+    ]
+   },
+   "conferencias": [],
+   "fichas": {
+    "comum": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "✍️ Mercado à vista – ações",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado líquido do mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado negativo até o mês anterior (✍️ só em JAN)",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Base de cálculo do imposto",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Prejuízo a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Alíquota do imposto",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%"
+      ],
+      [
+       "Imposto devido",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ]
+     ]
+    },
+    "consolidacao": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "Total do imposto devido",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ IR fonte de Day-Trade no mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte de Day-Trade nos meses anteriores",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte de Day-Trade a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte (Lei nº 11.033/2004) a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Imposto a pagar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ Imposto pago",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—"
+      ]
+     ]
+    },
+    "day_trade": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "✍️ Mercado à vista – ações",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado líquido do mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado negativo até o mês anterior (✍️ só em JAN)",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Base de cálculo do imposto",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Prejuízo a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Alíquota do imposto",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%"
+      ],
+      [
+       "Imposto devido",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ]
+     ]
+    }
+   }
+  },
+  "2025": {
+   "bens": {
+    "colunas": [
+     "Grupo",
+     "Código",
+     "Discriminação",
+     "CNPJ",
+     "Código de negociação",
+     "Situação em 31/12/2024",
+     "Situação em 31/12/2025",
+     "Observação"
+    ],
+    "linhas": [
+     [
+      "03",
+      "01",
+      "ACOES DA EMPRESA AAAA3 - EMPRESA ALFA S.A., COM O TOTAL DE 3000 ACOES",
+      "11.111.111/0001-11",
+      "AAAA3",
+      "30.005,00",
+      "0,00",
+      "vendido no ano: situação final zerada"
+     ],
+     [
+      "03",
+      "01",
+      "ACOES DA EMPRESA BBBB4 - EMPRESA BETA S.A., COM O TOTAL DE 1000 ACOES",
+      "22.222.222/0001-22",
+      "BBBB4",
+      "20.000,00",
+      "20.000,00",
+      ""
+     ],
+     [
+      "07",
+      "03",
+      "50 COTAS DO FUNDO FUNDO GAMA FII (CCCC11)",
+      "33.333.333/0001-33",
+      "CCCC11",
+      "10.000,00",
+      "5.000,00",
+      ""
+     ],
+     [
+      "04",
+      "02",
+      "NTN-B PRINCIPAL 15/05/2029",
+      "—",
+      "",
+      "0,00",
+      "1.000,00",
+      ""
+     ]
+    ]
+   },
+   "conferencias": [
+    "**AAAA3**: a corretora tem 10 ações em 31/12 e a apuração, 0. A diferença foi comprada antes do extrato da B3 e está sem custo em Bens e Direitos.",
+    "**BBBB4**: a apuração tem 1000 ações em 31/12 e a posição da corretora não mostra nenhuma. Confira se houve venda ou transferência fora do extrato antes de declarar o saldo.",
+    "**CCCC11**: a apuração tem 50 cotas em 31/12 e a posição da corretora não mostra nenhuma. Confira se houve venda ou transferência fora do extrato antes de declarar o saldo.",
+    "**TIPCA2029**: sem CNPJ na posição da corretora; copie do informe de rendimentos.",
+    "DARF calculado em MAR (Renda Variável, R\\$ 1.347,15), MAI (Renda Variável, R\\$ 38,00), ABR (FII, R\\$ 200,00). O app não sabe se foi pago: em *Imposto pago* digite o valor de cada DARF efetivamente recolhido, pelo comprovante.",
+    "IR fonte **estimado** (0,005% das vendas, 1% do ganho no day-trade), na ficha mensal e em Imposto Pago/Retido. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles.",
+    "Meses com venda sem custo de aquisição: jun/2025. O resultado desses meses está subestimado. Informe a posição que você tinha antes do extrato em Evolução Patrimonial › **Posição anterior ao extrato da B3**."
+   ],
+   "fichas": {
+    "comum": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "✍️ Mercado à vista – ações",
+       "-1.001,67",
+       "0,00",
+       "9.992,67",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado líquido do mês",
+       "-1.001,67",
+       "0,00",
+       "9.992,67",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado negativo até o mês anterior (✍️ só em JAN)",
+       "0,00",
+       "1.001,67",
+       "1.001,67",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Base de cálculo do imposto",
+       "0,00",
+       "0,00",
+       "8.991,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Prejuízo a compensar",
+       "1.001,67",
+       "1.001,67",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Alíquota do imposto",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%"
+      ],
+      [
+       "Imposto devido",
+       "0,00",
+       "0,00",
+       "1.348,65",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ]
+     ]
+    },
+    "consolidacao": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "Total do imposto devido",
+       "0,00",
+       "0,00",
+       "1.348,65",
+       "0,00",
+       "40,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ IR fonte de Day-Trade no mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "2,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte de Day-Trade nos meses anteriores",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte de Day-Trade a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+       "0,00",
+       "0,00",
+       "1,50",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte (Lei nº 11.033/2004) a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Imposto a pagar",
+       "0,00",
+       "0,00",
+       "1.347,15",
+       "0,00",
+       "38,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ Imposto pago",
+       "—",
+       "—",
+       "confirmar: DARF 1.347,15",
+       "—",
+       "confirmar: DARF 38,00",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—"
+      ]
+     ]
+    },
+    "day_trade": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "✍️ Mercado à vista – ações",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "200,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado líquido do mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "200,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado negativo até o mês anterior (✍️ só em JAN)",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Base de cálculo do imposto",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "200,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Prejuízo a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Alíquota do imposto",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%"
+      ],
+      [
+       "Imposto devido",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "40,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ]
+     ]
+    }
+   }
+  },
+  "2026": {
+   "bens": {
+    "colunas": [
+     "Grupo",
+     "Código",
+     "Discriminação",
+     "CNPJ",
+     "Código de negociação",
+     "Situação em 31/12/2025",
+     "Situação em 31/12/2026",
+     "Observação"
+    ],
+    "linhas": [
+     [
+      "03",
+      "01",
+      "ACOES DA EMPRESA BBBB4 - EMPRESA BETA S.A., COM O TOTAL DE 100 ACOES",
+      "22.222.222/0001-22",
+      "BBBB4",
+      "20.000,00",
+      "2.000,00",
+      ""
+     ],
+     [
+      "07",
+      "03",
+      "40 COTAS DO FUNDO FUNDO GAMA FII (CCCC11)",
+      "33.333.333/0001-33",
+      "CCCC11",
+      "5.000,00",
+      "4.000,00",
+      ""
+     ],
+     [
+      "04",
+      "02",
+      "NTN-B PRINCIPAL 15/05/2029",
+      "—",
+      "",
+      "1.000,00",
+      "0,00",
+      "vendido no ano: situação final zerada"
+     ]
+    ]
+   },
+   "conferencias": [
+    "DARF calculado em AGO (Renda Variável, R\\$ 1.348,65), SET (FII, R\\$ 60,00). O app não sabe se foi pago: em *Imposto pago* digite o valor de cada DARF efetivamente recolhido, pelo comprovante.",
+    "IR fonte **estimado** (0,005% das vendas, 1% do ganho no day-trade), na ficha mensal e em Imposto Pago/Retido. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+   ],
+   "fichas": {
+    "comum": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "✍️ Mercado à vista – ações",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "9.000,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado líquido do mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "9.000,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado negativo até o mês anterior (✍️ só em JAN)",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Base de cálculo do imposto",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "9.000,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Prejuízo a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Alíquota do imposto",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%",
+       "15%"
+      ],
+      [
+       "Imposto devido",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "1.350,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ]
+     ]
+    },
+    "consolidacao": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "Total do imposto devido",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "1.350,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ IR fonte de Day-Trade no mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte de Day-Trade nos meses anteriores",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte de Day-Trade a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "1,35",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "IR fonte (Lei nº 11.033/2004) a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Imposto a pagar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "1.348,65",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "✍️ Imposto pago",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "—",
+       "confirmar: DARF 1.348,65",
+       "—",
+       "—",
+       "—",
+       "—"
+      ]
+     ]
+    },
+    "day_trade": {
+     "colunas": [
+      "Linha da ficha",
+      "JAN",
+      "FEV",
+      "MAR",
+      "ABR",
+      "MAI",
+      "JUN",
+      "JUL",
+      "AGO",
+      "SET",
+      "OUT",
+      "NOV",
+      "DEZ"
+     ],
+     "linhas": [
+      [
+       "✍️ Mercado à vista – ações",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado líquido do mês",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Resultado negativo até o mês anterior (✍️ só em JAN)",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Base de cálculo do imposto",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Prejuízo a compensar",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ],
+      [
+       "Alíquota do imposto",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%",
+       "20%"
+      ],
+      [
+       "Imposto devido",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00",
+       "0,00"
+      ]
+     ]
+    }
+   }
+  },
+  "anual": {
+   "colunas": [
+    "Ano",
+    "Ganho isento (ações até R$ 20 mil)",
+    "DARFs do ano",
+    "Prejuízo comum em 31/12",
+    "Prejuízo day trade em 31/12",
+    "Prejuízo FII em 31/12",
+    "IRRF a declarar (est.)",
+    "Meses incompletos"
+   ],
+   "linhas": [
+    [
+     "2026",
+     0.0,
+     1408.65,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0
+    ],
+    [
+     "2025",
+     0.0,
+     1585.15,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1
+    ]
+   ]
+  },
+  "bens_vazio": {
+   "colunas": [],
+   "linhas": []
+  },
+  "mensal": {
+   "colunas": [
+    "Mês",
+    "Vendas de ações",
+    "Isenção",
+    "Ganho isento",
+    "Comum",
+    "Day trade",
+    "FII",
+    "Prejuízo usado",
+    "Imposto",
+    "IRRF est.",
+    "DARF",
+    "Situação"
+   ],
+   "linhas": [
+    [
+     "set/2026",
+     0.0,
+     "Sim",
+     0.0,
+     0.0,
+     0.0,
+     300.0,
+     0.0,
+     60.0,
+     0.0,
+     60.0,
+     "Mês em curso"
+    ],
+    [
+     "ago/2026",
+     27000.0,
+     "Não",
+     0.0,
+     9000.0,
+     0.0,
+     0.0,
+     0.0,
+     1350.0,
+     1.35,
+     1348.65,
+     "DARF até 30/09/2026"
+    ],
+    [
+     "jun/2025",
+     1000.0,
+     "Sim",
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     "Incompleto: venda sem custo"
+    ],
+    [
+     "mai/2025",
+     0.0,
+     "Sim",
+     0.0,
+     0.0,
+     200.0,
+     0.0,
+     0.0,
+     40.0,
+     2.0,
+     38.0,
+     "DARF até 30/06/2025"
+    ],
+    [
+     "abr/2025",
+     0.0,
+     "Sim",
+     0.0,
+     0.0,
+     0.0,
+     1000.0,
+     0.0,
+     200.0,
+     0.0,
+     200.0,
+     "DARF até 30/05/2025"
+    ],
+    [
+     "mar/2025",
+     30000.0,
+     "Não",
+     0.0,
+     9992.666666666666,
+     0.0,
+     0.0,
+     1001.6666666666666,
+     1348.65,
+     1.5,
+     1347.15,
+     "DARF até 30/04/2025"
+    ],
+    [
+     "jan/2025",
+     9000.0,
+     "Sim",
+     0.0,
+     -1001.6666666666666,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     "Nada a pagar"
+    ]
+   ]
+  },
+  "mensal_vazio": {
+   "colunas": [],
+   "linhas": []
+  },
+  "n": [
+   "0,00",
+   "1.234,50",
+   "-0,00",
+   "—"
+  ]
+ },
+ "com_alerta": {
+  "lacunas": [
+   [
+    "aviso_lacuna",
+    [
+     "O prejuízo acumulado herda uma venda sem custo de meses anteriores."
+    ],
+    {
+     "codigo": "tela.ir.prejuizo_incerto"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Evento da Movimentação não aplicado: grupamento sem fator"
+    ],
+    {
+     "codigo": "tela.ir.evento_nao_aplicado",
+     "entidade": "AAAA3"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Evento da Movimentação não aplicado: evento sem ativo"
+    ],
+    {
+     "codigo": "tela.ir.evento_nao_aplicado",
+     "entidade": null
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE)."
+    ],
+    {
+     "codigo": "ir.codigos_a_conferir"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Bonificação em ações (Isentos 18) não é calculada."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Incorporação e transferência de outra corretora continuam sem custo conhecido."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "selectbox",
+    [
+     "Ano-calendário",
+     [
+      "2025 · declaração 2026",
+      "Visão geral · todos os anos"
+     ]
+    ],
+    {
+     "index": 0,
+     "key": "irpf_ano"
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "DARFs de 2025",
+     "R$ 0,00",
+     "nenhum mês com imposto a recolher"
+    ],
+    {
+     "ajuda": "Soma dos DARFs que a apuração calcula para o ano. O app não lê pagamentos: confira com os comprovantes.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "IR fonte a declarar",
+     "R$ 0,00",
+     "ficha Imposto Pago/Retido · estimado"
+    ],
+    {
+     "ajuda": "IR fonte que sobrou em dezembro sem abater imposto, estimado em 0,005% das vendas. O retido de verdade está no informe da corretora.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Prejuízo em 31/12/2025",
+     "R$ 10,00",
+     "Operações comuns R$ 10,00"
+    ],
+    {
+     "ajuda": "Só compensa dentro da mesma cesta. Valor incerto: há venda sem custo conhecido no histórico.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Ganho isento em 2025",
+     "R$ 0,00",
+     "vai na ficha de rendimentos isentos da declaração"
+    ],
+    {
+     "positivo": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Declaração IRPF 2026",
+     "📑",
+     "Ano-calendário 2025. As fichas do programa da Receita, na ordem e com o nome de cada linha. ✍️ marca o que você digita; o resto o programa calcula sozinho."
+    ],
+    {}
+   ],
+   [
+    "tabs",
+    [
+     [
+      "Renda Variável",
+      "FII / Fiagro",
+      "Rendimentos Isentos",
+      "Tributação Exclusiva",
+      "Imposto Pago/Retido",
+      "Bens e Direitos",
+      "Conferir antes de enviar (0)"
+     ]
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Operações Comuns / Day-Trade**, mês a mês. No programa, abra cada mês e copie a coluna dele."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Operações comuns**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Mercado à vista – ações",
+        "0,00",
+        "0,00",
+        "-10,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "-10,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00",
+        "10,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Day-trade**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma operação de day-trade em 2025: os campos ficam zerados."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Consolidação do mês**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte de Day-Trade no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "IR fonte estimado pelas vendas: confira nas notas de corretagem. *Imposto pago* é o que foi recolhido; o app só sabe o DARF que o mês gera."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Outras informações** (o programa soma sozinho)"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00"
+       ],
+       [
+        "Total do imposto pago",
+        "—"
+       ],
+       [
+        "Imposto retido na fonte (Lei nº 11.033/2004)",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Fundos de Investimento Imobiliário ou nas Cadeias Produtivas Agroindustriais**, mês a mês."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma venda de FII ou Fiagro em 2025 e nenhum prejuízo a carregar."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Isentos e Não Tributáveis**. Uma linha por fonte pagadora."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**20* — Ganhos líquidos em operações no mercado à vista de ações negociadas em bolsas de valores nas alienações realizadas até R\\$ 20.000,00 em cada mês, para o conjunto de ações** · valor **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**09 — Lucros e dividendos recebidos** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum dividendo recebido em 2025."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**99* — Outros (rendimentos de FII e Fiagro)** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum rendimento de FII ou Fiagro em 2025."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Sujeitos à Tributação Exclusiva/Definitiva**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**10 — Juros sobre capital próprio** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum juro sobre capital próprio recebido em 2025."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "JCP vai pelo valor líquido (já descontados os 15% retidos). Os rendimentos de Tesouro Direto e CDB resgatados (código 06) vêm do informe de rendimentos da corretora."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Imposto Pago/Retido**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**03* — Imposto sobre a renda na fonte (Lei nº 11.033/2004)** · valor **estimado** **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "É o IR fonte que sobrou em dezembro sem abater imposto de renda variável nem de FII, estimado em 0,005% das vendas. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Bens e Direitos**, a custo de aquisição (nunca a valor de mercado). Em ações e fundos marque *negociados em bolsa* e informe o código de negociação."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum bem em 31/12/2024 nem em 31/12/2025."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nada a conferir: custódia, proventos, CNPJs, custos, DARFs e IR fonte fecham com a apuração."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "\\* Código que as fontes oficiais não confirmam por inteiro: confira se a descrição bate com a da lista do programa."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Apuração mensal de 2025",
+     "📅",
+     "Do mês mais recente para o mais antigo."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Mês",
+       "Vendas de ações",
+       "Isenção",
+       "Ganho isento",
+       "Comum",
+       "Day trade",
+       "FII",
+       "Prejuízo usado",
+       "Imposto",
+       "IRRF est.",
+       "DARF",
+       "Situação"
+      ],
+      "linhas": [
+       [
+        "mar/2025",
+        90.0,
+        "Sim",
+        0.0,
+        -10.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        "Nada a pagar"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Comum": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "DARF": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Day trade": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "FII": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Ganho isento": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "IRRF est.": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Imposto": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Prejuízo usado": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Vendas de ações": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "expander",
+    [
+     "Como o cálculo é feito"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Regras** (Lei 11.033/2004 e IN RFB 1.585/2015):\n- Operações comuns em ações, units, ETF e BDR: **15%** sobre o ganho líquido do mês.\n- Day trade: **20%**. FII, comum ou day trade: **20%**.\n- Ganho em **ações** é isento no mês em que o total vendido de ações fica em até R\\$ 20 mil. ETF, BDR, FII, day trade e direito de subscrição não têm isenção. No mês isento, as ações se compensam entre si primeiro, e só o prejuízo líquido passa adiante.\n- O prejuízo só compensa dentro da mesma cesta (comum, day trade, FII), sem prazo.\n- Direito de subscrição recebido da empresa (GMAT1, HGLG12) tem custo zero: a venda é ganho integral, sem isenção.\n- DARF código **6015**, até o último dia útil do mês seguinte. Abaixo de R\\$ 10 o valor acumula para o próximo DARF.\n- Custo: preço médio ponderado, com a corretagem da compra no custo e a da venda descontada da receita. Desdobro, grupamento, bonificação e subscrição da Movimentação entram pelas mesmas regras do preço médio da carteira.\n- IR fonte: cada ficha tem o seu saldo, zerado em janeiro. O de day-trade abate primeiro, depois o da Lei 11.033; o de FII só abate imposto de FII. A sobra da Lei 11.033 em dezembro vai para Imposto Pago/Retido (03).\n- Bens e Direitos: custo médio em 31/12; ativo vendido no ano continua com a situação final zerada. Tesouro, CDB e FIP saem do valor investido da posição da corretora em dezembro."
+    ],
+    {}
+   ]
+  ]
+ },
+ "completo_ano_antigo": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo."
+    ],
+    {
+     "codigo": "ir.venda_sem_custo_origem"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Venda de DDDD3 sem custo de aquisição conhecido."
+    ],
+    {
+     "codigo": "tela.ir.venda_sem_custo",
+     "entidade": "DDDD3"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE)."
+    ],
+    {
+     "codigo": "ir.codigos_a_conferir"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Bonificação em ações (Isentos 18) não é calculada."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Incorporação e transferência de outra corretora continuam sem custo conhecido."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "selectbox",
+    [
+     "Ano-calendário",
+     [
+      "2026 · declaração 2027",
+      "2025 · declaração 2026",
+      "Visão geral · todos os anos"
+     ]
+    ],
+    {
+     "index": 1,
+     "key": "irpf_ano"
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "DARFs de 2024",
+     "R$ 0,00",
+     "nenhum mês com imposto a recolher"
+    ],
+    {
+     "ajuda": "Soma dos DARFs que a apuração calcula para o ano. O app não lê pagamentos: confira com os comprovantes.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "IR fonte a declarar",
+     "R$ 0,00",
+     "ficha Imposto Pago/Retido · estimado"
+    ],
+    {
+     "ajuda": "IR fonte que sobrou em dezembro sem abater imposto, estimado em 0,005% das vendas. O retido de verdade está no informe da corretora.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Prejuízo em 31/12/2024",
+     "R$ 0,00",
+     "nenhum"
+    ],
+    {
+     "ajuda": "Só compensa dentro da mesma cesta. ",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Ganho isento em 2024",
+     "R$ 0,00",
+     "vai na ficha de rendimentos isentos da declaração"
+    ],
+    {
+     "positivo": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Declaração IRPF 2025",
+     "📑",
+     "Ano-calendário 2024. As fichas do programa da Receita, na ordem e com o nome de cada linha. ✍️ marca o que você digita; o resto o programa calcula sozinho."
+    ],
+    {}
+   ],
+   [
+    "tabs",
+    [
+     [
+      "Renda Variável",
+      "FII / Fiagro",
+      "Rendimentos Isentos",
+      "Tributação Exclusiva",
+      "Imposto Pago/Retido",
+      "Bens e Direitos",
+      "Conferir antes de enviar (0)"
+     ]
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Operações Comuns / Day-Trade**, mês a mês. No programa, abra cada mês e copie a coluna dele."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Operações comuns**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Mercado à vista – ações",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Day-trade**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma operação de day-trade em 2024: os campos ficam zerados."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Consolidação do mês**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte de Day-Trade no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "IR fonte estimado pelas vendas: confira nas notas de corretagem. *Imposto pago* é o que foi recolhido; o app só sabe o DARF que o mês gera."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Outras informações** (o programa soma sozinho)"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00"
+       ],
+       [
+        "Total do imposto pago",
+        "—"
+       ],
+       [
+        "Imposto retido na fonte (Lei nº 11.033/2004)",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Fundos de Investimento Imobiliário ou nas Cadeias Produtivas Agroindustriais**, mês a mês."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma venda de FII ou Fiagro em 2024 e nenhum prejuízo a carregar."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Isentos e Não Tributáveis**. Uma linha por fonte pagadora."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**20* — Ganhos líquidos em operações no mercado à vista de ações negociadas em bolsas de valores nas alienações realizadas até R\\$ 20.000,00 em cada mês, para o conjunto de ações** · valor **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**09 — Lucros e dividendos recebidos** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum dividendo recebido em 2024."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**99* — Outros (rendimentos de FII e Fiagro)** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum rendimento de FII ou Fiagro em 2024."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Sujeitos à Tributação Exclusiva/Definitiva**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**10 — Juros sobre capital próprio** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum juro sobre capital próprio recebido em 2024."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "JCP vai pelo valor líquido (já descontados os 15% retidos). Os rendimentos de Tesouro Direto e CDB resgatados (código 06) vêm do informe de rendimentos da corretora."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Imposto Pago/Retido**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**03* — Imposto sobre a renda na fonte (Lei nº 11.033/2004)** · valor **estimado** **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "É o IR fonte que sobrou em dezembro sem abater imposto de renda variável nem de FII, estimado em 0,005% das vendas. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Bens e Direitos**, a custo de aquisição (nunca a valor de mercado). Em ações e fundos marque *negociados em bolsa* e informe o código de negociação."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Grupo",
+       "Código",
+       "Discriminação",
+       "CNPJ",
+       "Código de negociação",
+       "Situação em 31/12/2023",
+       "Situação em 31/12/2024",
+       "Observação"
+      ],
+      "linhas": [
+       [
+        "03",
+        "01",
+        "ACOES DA EMPRESA AAAA3 - EMPRESA ALFA S.A., COM O TOTAL DE 3000 ACOES",
+        "11.111.111/0001-11",
+        "AAAA3",
+        "0,00",
+        "30.005,00",
+        ""
+       ],
+       [
+        "03",
+        "01",
+        "ACOES DA EMPRESA BBBB4 - EMPRESA BETA S.A., COM O TOTAL DE 1000 ACOES",
+        "22.222.222/0001-22",
+        "BBBB4",
+        "0,00",
+        "20.000,00",
+        ""
+       ],
+       [
+        "07",
+        "03",
+        "100 COTAS DO FUNDO FUNDO GAMA FII (CCCC11)",
+        "33.333.333/0001-33",
+        "CCCC11",
+        "0,00",
+        "10.000,00",
+        ""
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Discriminação": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Nada a conferir: custódia, proventos, CNPJs, custos, DARFs e IR fonte fecham com a apuração."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "\\* Código que as fontes oficiais não confirmam por inteiro: confira se a descrição bate com a da lista do programa."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Apuração mensal de 2024",
+     "📅",
+     "Do mês mais recente para o mais antigo."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma venda em 2024: não há imposto de renda variável a apurar."
+    ],
+    {}
+   ],
+   [
+    "expander",
+    [
+     "Como o cálculo é feito"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Regras** (Lei 11.033/2004 e IN RFB 1.585/2015):\n- Operações comuns em ações, units, ETF e BDR: **15%** sobre o ganho líquido do mês.\n- Day trade: **20%**. FII, comum ou day trade: **20%**.\n- Ganho em **ações** é isento no mês em que o total vendido de ações fica em até R\\$ 20 mil. ETF, BDR, FII, day trade e direito de subscrição não têm isenção. No mês isento, as ações se compensam entre si primeiro, e só o prejuízo líquido passa adiante.\n- O prejuízo só compensa dentro da mesma cesta (comum, day trade, FII), sem prazo.\n- Direito de subscrição recebido da empresa (GMAT1, HGLG12) tem custo zero: a venda é ganho integral, sem isenção.\n- DARF código **6015**, até o último dia útil do mês seguinte. Abaixo de R\\$ 10 o valor acumula para o próximo DARF.\n- Custo: preço médio ponderado, com a corretagem da compra no custo e a da venda descontada da receita. Desdobro, grupamento, bonificação e subscrição da Movimentação entram pelas mesmas regras do preço médio da carteira.\n- IR fonte: cada ficha tem o seu saldo, zerado em janeiro. O de day-trade abate primeiro, depois o da Lei 11.033; o de FII só abate imposto de FII. A sobra da Lei 11.033 em dezembro vai para Imposto Pago/Retido (03).\n- Bens e Direitos: custo médio em 31/12; ativo vendido no ano continua com a situação final zerada. Tesouro, CDB e FIP saem do valor investido da posição da corretora em dezembro."
+    ],
+    {}
+   ]
+  ]
+ },
+ "completo_ano_corrente": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo."
+    ],
+    {
+     "codigo": "ir.venda_sem_custo_origem"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Venda de DDDD3 sem custo de aquisição conhecido."
+    ],
+    {
+     "codigo": "tela.ir.venda_sem_custo",
+     "entidade": "DDDD3"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE)."
+    ],
+    {
+     "codigo": "ir.codigos_a_conferir"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Bonificação em ações (Isentos 18) não é calculada."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Incorporação e transferência de outra corretora continuam sem custo conhecido."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "selectbox",
+    [
+     "Ano-calendário",
+     [
+      "2026 · declaração 2027",
+      "2025 · declaração 2026",
+      "Visão geral · todos os anos"
+     ]
+    ],
+    {
+     "index": 1,
+     "key": "irpf_ano"
+    }
+   ],
+   [
+    "info",
+    [
+     "2026 ainda não terminou: a tela mostra o ano até hoje."
+    ],
+    {
+     "icon": "ℹ️"
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "DARF em aberto",
+     "R$ 1.348,65",
+     "ago/2026 · vence 30/09/2026"
+    ],
+    {
+     "ajuda": "Último mês fechado com imposto cujo vencimento ainda não passou. Confira se já foi pago: o app não lê pagamentos.",
+     "positivo": false
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Mês em curso",
+     "R$ 60,00",
+     "vendas de ações R$ 0,00 de R$ 20.000,00 isentos"
+    ],
+    {
+     "ajuda": "Imposto parcial do mês corrente, antes da compensação do IRRF.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Prejuízo a compensar",
+     "R$ 0,00",
+     "nenhum"
+    ],
+    {
+     "ajuda": "Só compensa dentro da mesma cesta. Valor incerto: há venda sem custo conhecido no histórico.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Ganho isento em 2026",
+     "R$ 0,00",
+     "vai na ficha de rendimentos isentos da declaração"
+    ],
+    {
+     "positivo": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Declaração IRPF 2027",
+     "📑",
+     "Ano-calendário 2026. As fichas do programa da Receita, na ordem e com o nome de cada linha. ✍️ marca o que você digita; o resto o programa calcula sozinho."
+    ],
+    {}
+   ],
+   [
+    "tabs",
+    [
+     [
+      "Renda Variável",
+      "FII / Fiagro",
+      "Rendimentos Isentos",
+      "Tributação Exclusiva",
+      "Imposto Pago/Retido",
+      "Bens e Direitos",
+      "Conferir antes de enviar (2)"
+     ]
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Operações Comuns / Day-Trade**, mês a mês. No programa, abra cada mês e copie a coluna dele."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Operações comuns**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Mercado à vista – ações",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "9.000,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "9.000,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "9.000,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "1.350,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Day-trade**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma operação de day-trade em 2026: os campos ficam zerados."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Consolidação do mês**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "1.350,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte de Day-Trade no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "1,35",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "1.348,65",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "confirmar: DARF 1.348,65",
+        "—",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "IR fonte estimado pelas vendas: confira nas notas de corretagem. *Imposto pago* é o que foi recolhido; o app só sabe o DARF que o mês gera."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Outras informações** (o programa soma sozinho)"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "1.410,00"
+       ],
+       [
+        "Total do imposto pago",
+        "confirmar: DARFs de 1.408,65"
+       ],
+       [
+        "Imposto retido na fonte (Lei nº 11.033/2004)",
+        "1,35"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Fundos de Investimento Imobiliário ou nas Cadeias Produtivas Agroindustriais**, mês a mês."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "300,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "300,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "60,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto retido no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto retido em meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto retido a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "60,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "confirmar: DARF 60,00",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Isentos e Não Tributáveis**. Uma linha por fonte pagadora."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**20* — Ganhos líquidos em operações no mercado à vista de ações negociadas em bolsas de valores nas alienações realizadas até R\\$ 20.000,00 em cada mês, para o conjunto de ações** · valor **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**09 — Lucros e dividendos recebidos** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum dividendo recebido em 2026."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**99* — Outros (rendimentos de FII e Fiagro)** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum rendimento de FII ou Fiagro em 2026."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Sujeitos à Tributação Exclusiva/Definitiva**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**10 — Juros sobre capital próprio** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum juro sobre capital próprio recebido em 2026."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "JCP vai pelo valor líquido (já descontados os 15% retidos). Os rendimentos de Tesouro Direto e CDB resgatados (código 06) vêm do informe de rendimentos da corretora."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Imposto Pago/Retido**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**03* — Imposto sobre a renda na fonte (Lei nº 11.033/2004)** · valor **estimado** **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "É o IR fonte que sobrou em dezembro sem abater imposto de renda variável nem de FII, estimado em 0,005% das vendas. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Bens e Direitos**, a custo de aquisição (nunca a valor de mercado). Em ações e fundos marque *negociados em bolsa* e informe o código de negociação."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Grupo",
+       "Código",
+       "Discriminação",
+       "CNPJ",
+       "Código de negociação",
+       "Situação em 31/12/2025",
+       "Situação em 31/12/2026",
+       "Observação"
+      ],
+      "linhas": [
+       [
+        "03",
+        "01",
+        "ACOES DA EMPRESA BBBB4 - EMPRESA BETA S.A., COM O TOTAL DE 100 ACOES",
+        "22.222.222/0001-22",
+        "BBBB4",
+        "20.000,00",
+        "2.000,00",
+        ""
+       ],
+       [
+        "07",
+        "03",
+        "40 COTAS DO FUNDO FUNDO GAMA FII (CCCC11)",
+        "33.333.333/0001-33",
+        "CCCC11",
+        "5.000,00",
+        "4.000,00",
+        ""
+       ],
+       [
+        "04",
+        "02",
+        "NTN-B PRINCIPAL 15/05/2029",
+        "—",
+        "",
+        "1.000,00",
+        "0,00",
+        "vendido no ano: situação final zerada"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Discriminação": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "- DARF calculado em AGO (Renda Variável, R\\$ 1.348,65), SET (FII, R\\$ 60,00). O app não sabe se foi pago: em *Imposto pago* digite o valor de cada DARF efetivamente recolhido, pelo comprovante."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- IR fonte **estimado** (0,005% das vendas, 1% do ganho no day-trade), na ficha mensal e em Imposto Pago/Retido. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "\\* Código que as fontes oficiais não confirmam por inteiro: confira se a descrição bate com a da lista do programa."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Apuração mensal de 2026",
+     "📅",
+     "Do mês mais recente para o mais antigo."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Mês",
+       "Vendas de ações",
+       "Isenção",
+       "Ganho isento",
+       "Comum",
+       "Day trade",
+       "FII",
+       "Prejuízo usado",
+       "Imposto",
+       "IRRF est.",
+       "DARF",
+       "Situação"
+      ],
+      "linhas": [
+       [
+        "set/2026",
+        0.0,
+        "Sim",
+        0.0,
+        0.0,
+        0.0,
+        300.0,
+        0.0,
+        60.0,
+        0.0,
+        60.0,
+        "Mês em curso"
+       ],
+       [
+        "ago/2026",
+        27000.0,
+        "Não",
+        0.0,
+        9000.0,
+        0.0,
+        0.0,
+        0.0,
+        1350.0,
+        1.35,
+        1348.65,
+        "DARF até 30/09/2026"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Comum": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "DARF": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Day trade": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "FII": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Ganho isento": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "IRRF est.": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Imposto": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Prejuízo usado": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Vendas de ações": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "expander",
+    [
+     "Como o cálculo é feito"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Regras** (Lei 11.033/2004 e IN RFB 1.585/2015):\n- Operações comuns em ações, units, ETF e BDR: **15%** sobre o ganho líquido do mês.\n- Day trade: **20%**. FII, comum ou day trade: **20%**.\n- Ganho em **ações** é isento no mês em que o total vendido de ações fica em até R\\$ 20 mil. ETF, BDR, FII, day trade e direito de subscrição não têm isenção. No mês isento, as ações se compensam entre si primeiro, e só o prejuízo líquido passa adiante.\n- O prejuízo só compensa dentro da mesma cesta (comum, day trade, FII), sem prazo.\n- Direito de subscrição recebido da empresa (GMAT1, HGLG12) tem custo zero: a venda é ganho integral, sem isenção.\n- DARF código **6015**, até o último dia útil do mês seguinte. Abaixo de R\\$ 10 o valor acumula para o próximo DARF.\n- Custo: preço médio ponderado, com a corretagem da compra no custo e a da venda descontada da receita. Desdobro, grupamento, bonificação e subscrição da Movimentação entram pelas mesmas regras do preço médio da carteira.\n- IR fonte: cada ficha tem o seu saldo, zerado em janeiro. O de day-trade abate primeiro, depois o da Lei 11.033; o de FII só abate imposto de FII. A sobra da Lei 11.033 em dezembro vai para Imposto Pago/Retido (03).\n- Bens e Direitos: custo médio em 31/12; ativo vendido no ano continua com a situação final zerada. Tesouro, CDB e FIP saem do valor investido da posição da corretora em dezembro."
+    ],
+    {}
+   ]
+  ]
+ },
+ "completo_ano_sugerido": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo."
+    ],
+    {
+     "codigo": "ir.venda_sem_custo_origem"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Venda de DDDD3 sem custo de aquisição conhecido."
+    ],
+    {
+     "codigo": "tela.ir.venda_sem_custo",
+     "entidade": "DDDD3"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE)."
+    ],
+    {
+     "codigo": "ir.codigos_a_conferir"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Bonificação em ações (Isentos 18) não é calculada."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Incorporação e transferência de outra corretora continuam sem custo conhecido."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "selectbox",
+    [
+     "Ano-calendário",
+     [
+      "2026 · declaração 2027",
+      "2025 · declaração 2026",
+      "Visão geral · todos os anos"
+     ]
+    ],
+    {
+     "index": 1,
+     "key": "irpf_ano"
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "DARFs de 2025",
+     "R$ 1.585,15",
+     "3 mês(es) com imposto a recolher"
+    ],
+    {
+     "ajuda": "Soma dos DARFs que a apuração calcula para o ano. O app não lê pagamentos: confira com os comprovantes.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "IR fonte a declarar",
+     "R$ 0,00",
+     "ficha Imposto Pago/Retido · estimado"
+    ],
+    {
+     "ajuda": "IR fonte que sobrou em dezembro sem abater imposto, estimado em 0,005% das vendas. O retido de verdade está no informe da corretora.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Prejuízo em 31/12/2025",
+     "R$ 0,00",
+     "nenhum"
+    ],
+    {
+     "ajuda": "Só compensa dentro da mesma cesta. Valor incerto: há venda sem custo conhecido no histórico.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Ganho isento em 2025",
+     "R$ 0,00",
+     "vai na ficha de rendimentos isentos da declaração"
+    ],
+    {
+     "positivo": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Declaração IRPF 2026",
+     "📑",
+     "Ano-calendário 2025. As fichas do programa da Receita, na ordem e com o nome de cada linha. ✍️ marca o que você digita; o resto o programa calcula sozinho."
+    ],
+    {}
+   ],
+   [
+    "tabs",
+    [
+     [
+      "Renda Variável",
+      "FII / Fiagro",
+      "Rendimentos Isentos",
+      "Tributação Exclusiva",
+      "Imposto Pago/Retido",
+      "Bens e Direitos",
+      "Conferir antes de enviar (7)"
+     ]
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Operações Comuns / Day-Trade**, mês a mês. No programa, abra cada mês e copie a coluna dele."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Operações comuns**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Mercado à vista – ações",
+        "-1.001,67",
+        "0,00",
+        "9.992,67",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado líquido do mês",
+        "-1.001,67",
+        "0,00",
+        "9.992,67",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "1.001,67",
+        "1.001,67",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "8.991,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "1.001,67",
+        "1.001,67",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "1.348,65",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Day-trade**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Mercado à vista – ações",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "40,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Consolidação do mês**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00",
+        "0,00",
+        "1.348,65",
+        "0,00",
+        "40,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte de Day-Trade no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "2,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+        "0,00",
+        "0,00",
+        "1,50",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "1.347,15",
+        "0,00",
+        "38,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "confirmar: DARF 1.347,15",
+        "—",
+        "confirmar: DARF 38,00",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "IR fonte estimado pelas vendas: confira nas notas de corretagem. *Imposto pago* é o que foi recolhido; o app só sabe o DARF que o mês gera."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Outras informações** (o programa soma sozinho)"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "1.588,65"
+       ],
+       [
+        "Total do imposto pago",
+        "confirmar: DARFs de 1.585,15"
+       ],
+       [
+        "Imposto retido na fonte (Lei nº 11.033/2004)",
+        "1,50"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Fundos de Investimento Imobiliário ou nas Cadeias Produtivas Agroindustriais**, mês a mês."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "1.000,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "1.000,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto retido no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto retido em meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto retido a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "—",
+        "confirmar: DARF 200,00",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Isentos e Não Tributáveis**. Uma linha por fonte pagadora."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**20* — Ganhos líquidos em operações no mercado à vista de ações negociadas em bolsas de valores nas alienações realizadas até R\\$ 20.000,00 em cada mês, para o conjunto de ações** · valor **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**09 — Lucros e dividendos recebidos** · total **R\\$ 100,00**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Beneficiário",
+       "CNPJ da fonte pagadora",
+       "Nome da fonte pagadora",
+       "Ativos",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Titular",
+        "11.111.111/0001-11",
+        "EMPRESA ALFA S.A.",
+        "AAAA3",
+        "100,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**99* — Outros (rendimentos de FII e Fiagro)** · total **R\\$ 150,00**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Beneficiário",
+       "CNPJ da fonte pagadora",
+       "Nome da fonte pagadora",
+       "Ativos",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Titular",
+        "33.333.333/0001-33",
+        "FUNDO GAMA FII",
+        "CCCC11",
+        "110,00"
+       ],
+       [
+        "Titular",
+        "— (consta no informe)",
+        "",
+        "EEEE11",
+        "40,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Sujeitos à Tributação Exclusiva/Definitiva**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**10 — Juros sobre capital próprio** · total **R\\$ 85,00**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Beneficiário",
+       "CNPJ da fonte pagadora",
+       "Nome da fonte pagadora",
+       "Ativos",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Titular",
+        "22.222.222/0001-22",
+        "EMPRESA BETA S.A.",
+        "BBBB4",
+        "85,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "JCP vai pelo valor líquido (já descontados os 15% retidos). Os rendimentos de Tesouro Direto e CDB resgatados (código 06) vêm do informe de rendimentos da corretora."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Imposto Pago/Retido**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**03* — Imposto sobre a renda na fonte (Lei nº 11.033/2004)** · valor **estimado** **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "É o IR fonte que sobrou em dezembro sem abater imposto de renda variável nem de FII, estimado em 0,005% das vendas. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Bens e Direitos**, a custo de aquisição (nunca a valor de mercado). Em ações e fundos marque *negociados em bolsa* e informe o código de negociação."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Grupo",
+       "Código",
+       "Discriminação",
+       "CNPJ",
+       "Código de negociação",
+       "Situação em 31/12/2024",
+       "Situação em 31/12/2025",
+       "Observação"
+      ],
+      "linhas": [
+       [
+        "03",
+        "01",
+        "ACOES DA EMPRESA AAAA3 - EMPRESA ALFA S.A., COM O TOTAL DE 3000 ACOES",
+        "11.111.111/0001-11",
+        "AAAA3",
+        "30.005,00",
+        "0,00",
+        "vendido no ano: situação final zerada"
+       ],
+       [
+        "03",
+        "01",
+        "ACOES DA EMPRESA BBBB4 - EMPRESA BETA S.A., COM O TOTAL DE 1000 ACOES",
+        "22.222.222/0001-22",
+        "BBBB4",
+        "20.000,00",
+        "20.000,00",
+        ""
+       ],
+       [
+        "07",
+        "03",
+        "50 COTAS DO FUNDO FUNDO GAMA FII (CCCC11)",
+        "33.333.333/0001-33",
+        "CCCC11",
+        "10.000,00",
+        "5.000,00",
+        ""
+       ],
+       [
+        "04",
+        "02",
+        "NTN-B PRINCIPAL 15/05/2029",
+        "—",
+        "",
+        "0,00",
+        "1.000,00",
+        ""
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Discriminação": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "- **AAAA3**: a corretora tem 10 ações em 31/12 e a apuração, 0. A diferença foi comprada antes do extrato da B3 e está sem custo em Bens e Direitos."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- **BBBB4**: a apuração tem 1000 ações em 31/12 e a posição da corretora não mostra nenhuma. Confira se houve venda ou transferência fora do extrato antes de declarar o saldo."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- **CCCC11**: a apuração tem 50 cotas em 31/12 e a posição da corretora não mostra nenhuma. Confira se houve venda ou transferência fora do extrato antes de declarar o saldo."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- **TIPCA2029**: sem CNPJ na posição da corretora; copie do informe de rendimentos."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- DARF calculado em MAR (Renda Variável, R\\$ 1.347,15), MAI (Renda Variável, R\\$ 38,00), ABR (FII, R\\$ 200,00). O app não sabe se foi pago: em *Imposto pago* digite o valor de cada DARF efetivamente recolhido, pelo comprovante."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- IR fonte **estimado** (0,005% das vendas, 1% do ganho no day-trade), na ficha mensal e em Imposto Pago/Retido. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- Meses com venda sem custo de aquisição: jun/2025. O resultado desses meses está subestimado. Informe a posição que você tinha antes do extrato em Evolução Patrimonial › **Posição anterior ao extrato da B3**."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "\\* Código que as fontes oficiais não confirmam por inteiro: confira se a descrição bate com a da lista do programa."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Apuração mensal de 2025",
+     "📅",
+     "Do mês mais recente para o mais antigo."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Mês",
+       "Vendas de ações",
+       "Isenção",
+       "Ganho isento",
+       "Comum",
+       "Day trade",
+       "FII",
+       "Prejuízo usado",
+       "Imposto",
+       "IRRF est.",
+       "DARF",
+       "Situação"
+      ],
+      "linhas": [
+       [
+        "jun/2025",
+        1000.0,
+        "Sim",
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        "Incompleto: venda sem custo"
+       ],
+       [
+        "mai/2025",
+        0.0,
+        "Sim",
+        0.0,
+        0.0,
+        200.0,
+        0.0,
+        0.0,
+        40.0,
+        2.0,
+        38.0,
+        "DARF até 30/06/2025"
+       ],
+       [
+        "abr/2025",
+        0.0,
+        "Sim",
+        0.0,
+        0.0,
+        0.0,
+        1000.0,
+        0.0,
+        200.0,
+        0.0,
+        200.0,
+        "DARF até 30/05/2025"
+       ],
+       [
+        "mar/2025",
+        30000.0,
+        "Não",
+        0.0,
+        9992.666666666666,
+        0.0,
+        0.0,
+        1001.6666666666666,
+        1348.65,
+        1.5,
+        1347.15,
+        "DARF até 30/04/2025"
+       ],
+       [
+        "jan/2025",
+        9000.0,
+        "Sim",
+        0.0,
+        -1001.6666666666666,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        "Nada a pagar"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Comum": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "DARF": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Day trade": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "FII": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Ganho isento": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "IRRF est.": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Imposto": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Prejuízo usado": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Vendas de ações": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "expander",
+    [
+     "Como o cálculo é feito"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Regras** (Lei 11.033/2004 e IN RFB 1.585/2015):\n- Operações comuns em ações, units, ETF e BDR: **15%** sobre o ganho líquido do mês.\n- Day trade: **20%**. FII, comum ou day trade: **20%**.\n- Ganho em **ações** é isento no mês em que o total vendido de ações fica em até R\\$ 20 mil. ETF, BDR, FII, day trade e direito de subscrição não têm isenção. No mês isento, as ações se compensam entre si primeiro, e só o prejuízo líquido passa adiante.\n- O prejuízo só compensa dentro da mesma cesta (comum, day trade, FII), sem prazo.\n- Direito de subscrição recebido da empresa (GMAT1, HGLG12) tem custo zero: a venda é ganho integral, sem isenção.\n- DARF código **6015**, até o último dia útil do mês seguinte. Abaixo de R\\$ 10 o valor acumula para o próximo DARF.\n- Custo: preço médio ponderado, com a corretagem da compra no custo e a da venda descontada da receita. Desdobro, grupamento, bonificação e subscrição da Movimentação entram pelas mesmas regras do preço médio da carteira.\n- IR fonte: cada ficha tem o seu saldo, zerado em janeiro. O de day-trade abate primeiro, depois o da Lei 11.033; o de FII só abate imposto de FII. A sobra da Lei 11.033 em dezembro vai para Imposto Pago/Retido (03).\n- Bens e Direitos: custo médio em 31/12; ativo vendido no ano continua com a situação final zerada. Tesouro, CDB e FIP saem do valor investido da posição da corretora em dezembro."
+    ],
+    {}
+   ]
+  ]
+ },
+ "completo_com_falha_de_fonte": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo."
+    ],
+    {
+     "codigo": "ir.venda_sem_custo_origem"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Venda de DDDD3 sem custo de aquisição conhecido."
+    ],
+    {
+     "codigo": "tela.ir.venda_sem_custo",
+     "entidade": "DDDD3"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "IRPF: fonte não carregou: proventos, posicoes"
+    ],
+    {
+     "codigo": "tela.ir.fonte_da_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE)."
+    ],
+    {
+     "codigo": "ir.codigos_a_conferir"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Bonificação em ações (Isentos 18) não é calculada."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Incorporação e transferência de outra corretora continuam sem custo conhecido."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "selectbox",
+    [
+     "Ano-calendário",
+     [
+      "2026 · declaração 2027",
+      "2025 · declaração 2026",
+      "Visão geral · todos os anos"
+     ]
+    ],
+    {
+     "index": 1,
+     "key": "irpf_ano"
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "DARFs de 2025",
+     "R$ 1.585,15",
+     "3 mês(es) com imposto a recolher"
+    ],
+    {
+     "ajuda": "Soma dos DARFs que a apuração calcula para o ano. O app não lê pagamentos: confira com os comprovantes.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "IR fonte a declarar",
+     "R$ 0,00",
+     "ficha Imposto Pago/Retido · estimado"
+    ],
+    {
+     "ajuda": "IR fonte que sobrou em dezembro sem abater imposto, estimado em 0,005% das vendas. O retido de verdade está no informe da corretora.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Prejuízo em 31/12/2025",
+     "R$ 0,00",
+     "nenhum"
+    ],
+    {
+     "ajuda": "Só compensa dentro da mesma cesta. Valor incerto: há venda sem custo conhecido no histórico.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Ganho isento em 2025",
+     "R$ 0,00",
+     "vai na ficha de rendimentos isentos da declaração"
+    ],
+    {
+     "positivo": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Declaração IRPF 2026",
+     "📑",
+     "Ano-calendário 2025. As fichas do programa da Receita, na ordem e com o nome de cada linha. ✍️ marca o que você digita; o resto o programa calcula sozinho."
+    ],
+    {}
+   ],
+   [
+    "warning",
+    [
+     "Parte dos dados não carregou (proventos, posicoes); as fichas que dependem dela estão incompletas."
+    ],
+    {
+     "icon": "⚠️"
+    }
+   ],
+   [
+    "tabs",
+    [
+     [
+      "Renda Variável",
+      "FII / Fiagro",
+      "Rendimentos Isentos",
+      "Tributação Exclusiva",
+      "Imposto Pago/Retido",
+      "Bens e Direitos",
+      "Conferir antes de enviar (7)"
+     ]
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Operações Comuns / Day-Trade**, mês a mês. No programa, abra cada mês e copie a coluna dele."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Operações comuns**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Mercado à vista – ações",
+        "-1.001,67",
+        "0,00",
+        "9.992,67",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado líquido do mês",
+        "-1.001,67",
+        "0,00",
+        "9.992,67",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "1.001,67",
+        "1.001,67",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "8.991,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "1.001,67",
+        "1.001,67",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "1.348,65",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Day-trade**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Mercado à vista – ações",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "40,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Consolidação do mês**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00",
+        "0,00",
+        "1.348,65",
+        "0,00",
+        "40,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte de Day-Trade no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "2,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+        "0,00",
+        "0,00",
+        "1,50",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "1.347,15",
+        "0,00",
+        "38,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "confirmar: DARF 1.347,15",
+        "—",
+        "confirmar: DARF 38,00",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "IR fonte estimado pelas vendas: confira nas notas de corretagem. *Imposto pago* é o que foi recolhido; o app só sabe o DARF que o mês gera."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Outras informações** (o programa soma sozinho)"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "1.588,65"
+       ],
+       [
+        "Total do imposto pago",
+        "confirmar: DARFs de 1.585,15"
+       ],
+       [
+        "Imposto retido na fonte (Lei nº 11.033/2004)",
+        "1,50"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Fundos de Investimento Imobiliário ou nas Cadeias Produtivas Agroindustriais**, mês a mês."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "1.000,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "1.000,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%",
+        "20%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto retido no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto retido em meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto retido a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "200,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "—",
+        "confirmar: DARF 200,00",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Isentos e Não Tributáveis**. Uma linha por fonte pagadora."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**20* — Ganhos líquidos em operações no mercado à vista de ações negociadas em bolsas de valores nas alienações realizadas até R\\$ 20.000,00 em cada mês, para o conjunto de ações** · valor **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**09 — Lucros e dividendos recebidos** · total **R\\$ 100,00**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Beneficiário",
+       "CNPJ da fonte pagadora",
+       "Nome da fonte pagadora",
+       "Ativos",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Titular",
+        "11.111.111/0001-11",
+        "EMPRESA ALFA S.A.",
+        "AAAA3",
+        "100,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**99* — Outros (rendimentos de FII e Fiagro)** · total **R\\$ 150,00**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Beneficiário",
+       "CNPJ da fonte pagadora",
+       "Nome da fonte pagadora",
+       "Ativos",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Titular",
+        "33.333.333/0001-33",
+        "FUNDO GAMA FII",
+        "CCCC11",
+        "110,00"
+       ],
+       [
+        "Titular",
+        "— (consta no informe)",
+        "",
+        "EEEE11",
+        "40,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Sujeitos à Tributação Exclusiva/Definitiva**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**10 — Juros sobre capital próprio** · total **R\\$ 85,00**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Beneficiário",
+       "CNPJ da fonte pagadora",
+       "Nome da fonte pagadora",
+       "Ativos",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Titular",
+        "22.222.222/0001-22",
+        "EMPRESA BETA S.A.",
+        "BBBB4",
+        "85,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "JCP vai pelo valor líquido (já descontados os 15% retidos). Os rendimentos de Tesouro Direto e CDB resgatados (código 06) vêm do informe de rendimentos da corretora."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Imposto Pago/Retido**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**03* — Imposto sobre a renda na fonte (Lei nº 11.033/2004)** · valor **estimado** **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "É o IR fonte que sobrou em dezembro sem abater imposto de renda variável nem de FII, estimado em 0,005% das vendas. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Bens e Direitos**, a custo de aquisição (nunca a valor de mercado). Em ações e fundos marque *negociados em bolsa* e informe o código de negociação."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Grupo",
+       "Código",
+       "Discriminação",
+       "CNPJ",
+       "Código de negociação",
+       "Situação em 31/12/2024",
+       "Situação em 31/12/2025",
+       "Observação"
+      ],
+      "linhas": [
+       [
+        "03",
+        "01",
+        "ACOES DA EMPRESA AAAA3 - EMPRESA ALFA S.A., COM O TOTAL DE 3000 ACOES",
+        "11.111.111/0001-11",
+        "AAAA3",
+        "30.005,00",
+        "0,00",
+        "vendido no ano: situação final zerada"
+       ],
+       [
+        "03",
+        "01",
+        "ACOES DA EMPRESA BBBB4 - EMPRESA BETA S.A., COM O TOTAL DE 1000 ACOES",
+        "22.222.222/0001-22",
+        "BBBB4",
+        "20.000,00",
+        "20.000,00",
+        ""
+       ],
+       [
+        "07",
+        "03",
+        "50 COTAS DO FUNDO FUNDO GAMA FII (CCCC11)",
+        "33.333.333/0001-33",
+        "CCCC11",
+        "10.000,00",
+        "5.000,00",
+        ""
+       ],
+       [
+        "04",
+        "02",
+        "NTN-B PRINCIPAL 15/05/2029",
+        "—",
+        "",
+        "0,00",
+        "1.000,00",
+        ""
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Discriminação": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "- **AAAA3**: a corretora tem 10 ações em 31/12 e a apuração, 0. A diferença foi comprada antes do extrato da B3 e está sem custo em Bens e Direitos."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- **BBBB4**: a apuração tem 1000 ações em 31/12 e a posição da corretora não mostra nenhuma. Confira se houve venda ou transferência fora do extrato antes de declarar o saldo."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- **CCCC11**: a apuração tem 50 cotas em 31/12 e a posição da corretora não mostra nenhuma. Confira se houve venda ou transferência fora do extrato antes de declarar o saldo."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- **TIPCA2029**: sem CNPJ na posição da corretora; copie do informe de rendimentos."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- DARF calculado em MAR (Renda Variável, R\\$ 1.347,15), MAI (Renda Variável, R\\$ 38,00), ABR (FII, R\\$ 200,00). O app não sabe se foi pago: em *Imposto pago* digite o valor de cada DARF efetivamente recolhido, pelo comprovante."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- IR fonte **estimado** (0,005% das vendas, 1% do ganho no day-trade), na ficha mensal e em Imposto Pago/Retido. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "- Meses com venda sem custo de aquisição: jun/2025. O resultado desses meses está subestimado. Informe a posição que você tinha antes do extrato em Evolução Patrimonial › **Posição anterior ao extrato da B3**."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "\\* Código que as fontes oficiais não confirmam por inteiro: confira se a descrição bate com a da lista do programa."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Apuração mensal de 2025",
+     "📅",
+     "Do mês mais recente para o mais antigo."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Mês",
+       "Vendas de ações",
+       "Isenção",
+       "Ganho isento",
+       "Comum",
+       "Day trade",
+       "FII",
+       "Prejuízo usado",
+       "Imposto",
+       "IRRF est.",
+       "DARF",
+       "Situação"
+      ],
+      "linhas": [
+       [
+        "jun/2025",
+        1000.0,
+        "Sim",
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        "Incompleto: venda sem custo"
+       ],
+       [
+        "mai/2025",
+        0.0,
+        "Sim",
+        0.0,
+        0.0,
+        200.0,
+        0.0,
+        0.0,
+        40.0,
+        2.0,
+        38.0,
+        "DARF até 30/06/2025"
+       ],
+       [
+        "abr/2025",
+        0.0,
+        "Sim",
+        0.0,
+        0.0,
+        0.0,
+        1000.0,
+        0.0,
+        200.0,
+        0.0,
+        200.0,
+        "DARF até 30/05/2025"
+       ],
+       [
+        "mar/2025",
+        30000.0,
+        "Não",
+        0.0,
+        9992.666666666666,
+        0.0,
+        0.0,
+        1001.6666666666666,
+        1348.65,
+        1.5,
+        1347.15,
+        "DARF até 30/04/2025"
+       ],
+       [
+        "jan/2025",
+        9000.0,
+        "Sim",
+        0.0,
+        -1001.6666666666666,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        "Nada a pagar"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Comum": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "DARF": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Day trade": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "FII": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Ganho isento": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "IRRF est.": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Imposto": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Prejuízo usado": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Vendas de ações": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "expander",
+    [
+     "Como o cálculo é feito"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Regras** (Lei 11.033/2004 e IN RFB 1.585/2015):\n- Operações comuns em ações, units, ETF e BDR: **15%** sobre o ganho líquido do mês.\n- Day trade: **20%**. FII, comum ou day trade: **20%**.\n- Ganho em **ações** é isento no mês em que o total vendido de ações fica em até R\\$ 20 mil. ETF, BDR, FII, day trade e direito de subscrição não têm isenção. No mês isento, as ações se compensam entre si primeiro, e só o prejuízo líquido passa adiante.\n- O prejuízo só compensa dentro da mesma cesta (comum, day trade, FII), sem prazo.\n- Direito de subscrição recebido da empresa (GMAT1, HGLG12) tem custo zero: a venda é ganho integral, sem isenção.\n- DARF código **6015**, até o último dia útil do mês seguinte. Abaixo de R\\$ 10 o valor acumula para o próximo DARF.\n- Custo: preço médio ponderado, com a corretagem da compra no custo e a da venda descontada da receita. Desdobro, grupamento, bonificação e subscrição da Movimentação entram pelas mesmas regras do preço médio da carteira.\n- IR fonte: cada ficha tem o seu saldo, zerado em janeiro. O de day-trade abate primeiro, depois o da Lei 11.033; o de FII só abate imposto de FII. A sobra da Lei 11.033 em dezembro vai para Imposto Pago/Retido (03).\n- Bens e Direitos: custo médio em 31/12; ativo vendido no ano continua com a situação final zerada. Tesouro, CDB e FIP saem do valor investido da posição da corretora em dezembro."
+    ],
+    {}
+   ]
+  ]
+ },
+ "completo_visao_geral": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Ativos comprados antes do início do extrato da B3 (nov/2019): o ganho dessas vendas não foi tratado nem como lucro nem como prejuízo."
+    ],
+    {
+     "codigo": "ir.venda_sem_custo_origem"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Venda de DDDD3 sem custo de aquisição conhecido."
+    ],
+    {
+     "codigo": "tela.ir.venda_sem_custo",
+     "entidade": "DDDD3"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Incorporação e transferência de outra corretora continuam sem custo conhecido."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "selectbox",
+    [
+     "Ano-calendário",
+     [
+      "2026 · declaração 2027",
+      "2025 · declaração 2026",
+      "Visão geral · todos os anos"
+     ]
+    ],
+    {
+     "index": 1,
+     "key": "irpf_ano"
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {
+     "gap": "small"
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "DARF em aberto",
+     "R$ 1.348,65",
+     "ago/2026 · vence 30/09/2026"
+    ],
+    {
+     "ajuda": "Último mês fechado com imposto cujo vencimento ainda não passou. Confira se já foi pago: o app não lê pagamentos.",
+     "positivo": false
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Mês em curso",
+     "R$ 60,00",
+     "vendas de ações R$ 0,00 de R$ 20.000,00 isentos"
+    ],
+    {
+     "ajuda": "Imposto parcial do mês corrente, antes da compensação do IRRF.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Prejuízo a compensar",
+     "R$ 0,00",
+     "nenhum"
+    ],
+    {
+     "ajuda": "Só compensa dentro da mesma cesta. Valor incerto: há venda sem custo conhecido no histórico.",
+     "positivo": null
+    }
+   ],
+   [
+    "card_metrica",
+    [
+     "Ganho isento em 2026",
+     "R$ 0,00",
+     "vai na ficha de rendimentos isentos da declaração"
+    ],
+    {
+     "positivo": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Apuração mensal",
+     "📅",
+     "Do mês mais recente para o mais antigo."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Mês",
+       "Vendas de ações",
+       "Isenção",
+       "Ganho isento",
+       "Comum",
+       "Day trade",
+       "FII",
+       "Prejuízo usado",
+       "Imposto",
+       "IRRF est.",
+       "DARF",
+       "Situação"
+      ],
+      "linhas": [
+       [
+        "set/2026",
+        0.0,
+        "Sim",
+        0.0,
+        0.0,
+        0.0,
+        300.0,
+        0.0,
+        60.0,
+        0.0,
+        60.0,
+        "Mês em curso"
+       ],
+       [
+        "ago/2026",
+        27000.0,
+        "Não",
+        0.0,
+        9000.0,
+        0.0,
+        0.0,
+        0.0,
+        1350.0,
+        1.35,
+        1348.65,
+        "DARF até 30/09/2026"
+       ],
+       [
+        "jun/2025",
+        1000.0,
+        "Sim",
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        "Incompleto: venda sem custo"
+       ],
+       [
+        "mai/2025",
+        0.0,
+        "Sim",
+        0.0,
+        0.0,
+        200.0,
+        0.0,
+        0.0,
+        40.0,
+        2.0,
+        38.0,
+        "DARF até 30/06/2025"
+       ],
+       [
+        "abr/2025",
+        0.0,
+        "Sim",
+        0.0,
+        0.0,
+        0.0,
+        1000.0,
+        0.0,
+        200.0,
+        0.0,
+        200.0,
+        "DARF até 30/05/2025"
+       ],
+       [
+        "mar/2025",
+        30000.0,
+        "Não",
+        0.0,
+        9992.666666666666,
+        0.0,
+        0.0,
+        1001.6666666666666,
+        1348.65,
+        1.5,
+        1347.15,
+        "DARF até 30/04/2025"
+       ],
+       [
+        "jan/2025",
+        9000.0,
+        "Sim",
+        0.0,
+        -1001.6666666666666,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        "Nada a pagar"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Comum": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "DARF": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Day trade": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "FII": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Ganho isento": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "IRRF est.": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Imposto": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Prejuízo usado": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Vendas de ações": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Resumo por ano",
+     "🗂️"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Ano",
+       "Ganho isento (ações até R$ 20 mil)",
+       "DARFs do ano",
+       "Prejuízo comum em 31/12",
+       "Prejuízo day trade em 31/12",
+       "Prejuízo FII em 31/12",
+       "IRRF a declarar (est.)",
+       "Meses incompletos"
+      ],
+      "linhas": [
+       [
+        "2026",
+        0.0,
+        1408.65,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0
+       ],
+       [
+        "2025",
+        0.0,
+        1585.15,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "DARFs do ano": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Ganho isento (ações até R$ 20 mil)": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "IRRF a declarar (est.)": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Prejuízo FII em 31/12": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Prejuízo comum em 31/12": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      },
+      "Prejuízo day trade em 31/12": {
+       "alignment": null,
+       "default": null,
+       "disabled": null,
+       "help": null,
+       "label": null,
+       "pinned": null,
+       "required": null,
+       "type_config": {
+        "format": "R$ %.2f",
+        "max_value": null,
+        "min_value": null,
+        "step": null,
+        "type": "number"
+       },
+       "width": null
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "expander",
+    [
+     "Como o cálculo é feito"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Regras** (Lei 11.033/2004 e IN RFB 1.585/2015):\n- Operações comuns em ações, units, ETF e BDR: **15%** sobre o ganho líquido do mês.\n- Day trade: **20%**. FII, comum ou day trade: **20%**.\n- Ganho em **ações** é isento no mês em que o total vendido de ações fica em até R\\$ 20 mil. ETF, BDR, FII, day trade e direito de subscrição não têm isenção. No mês isento, as ações se compensam entre si primeiro, e só o prejuízo líquido passa adiante.\n- O prejuízo só compensa dentro da mesma cesta (comum, day trade, FII), sem prazo.\n- Direito de subscrição recebido da empresa (GMAT1, HGLG12) tem custo zero: a venda é ganho integral, sem isenção.\n- DARF código **6015**, até o último dia útil do mês seguinte. Abaixo de R\\$ 10 o valor acumula para o próximo DARF.\n- Custo: preço médio ponderado, com a corretagem da compra no custo e a da venda descontada da receita. Desdobro, grupamento, bonificação e subscrição da Movimentação entram pelas mesmas regras do preço médio da carteira.\n- IR fonte: cada ficha tem o seu saldo, zerado em janeiro. O de day-trade abate primeiro, depois o da Lei 11.033; o de FII só abate imposto de FII. A sobra da Lei 11.033 em dezembro vai para Imposto Pago/Retido (03).\n- Bens e Direitos: custo médio em 31/12; ativo vendido no ano continua com a situação final zerada. Tesouro, CDB e FIP saem do valor investido da posição da corretora em dezembro."
+    ],
+    {}
+   ]
+  ]
+ },
+ "falha_de_carga": {
+  "lacunas": [
+   [
+    "falha_de_acao",
+    [
+     "Não foi possível carregar as operações.",
+     "banco caiu"
+    ],
+    {}
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ]
+  ]
+ },
+ "sem_banco": {
+  "lacunas": [
+   [
+    "aviso_lacuna",
+    [
+     "A apuração precisa do banco com as operações importadas."
+    ],
+    {
+     "codigo": "tela.ir.sem_banco_ou_operacoes"
+    }
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "info",
+    [
+     "Esta análise não está disponível no momento."
+    ],
+    {
+     "icon": "ℹ️"
+    }
+   ]
+  ]
+ },
+ "sem_dado": {
+  "lacunas": [],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "info",
+    [
+     "Nenhuma venda, provento ou posição no extrato importado."
+    ],
+    {
+     "icon": "ℹ️"
+    }
+   ]
+  ]
+ },
+ "so_posicao": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Códigos marcados conferir=True no IRPF: Isentos 20 e 99 (FII, FIP-IE), Bens 04-04 (BDR/direito), 07-05 (ETF/FIP) e 07-06 (FIP-IE)."
+    ],
+    {
+     "codigo": "ir.codigos_a_conferir"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Bonificação em ações (Isentos 18) não é calculada."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "FIP e FIP-IE saem sem CNPJ: a posição consolidada não traz o do fundo."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Tributação Exclusiva 06 (Tesouro/CDB resgatados) não é calculada: vem do informe."
+    ],
+    {
+     "codigo": "ir.limitacoes_declaracao"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O IRRF é estimado (0,005% da venda, 1% do ganho em day trade): o extrato da B3 não traz as notas de corretagem."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O fisco só reconhece day trade na mesma corretora; o extrato consolida as corretoras, então compra numa e venda noutra no mesmo dia aparece como day trade."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "O app não lê DARFs pagos: 'em aberto' quer dizer 'calculado e ainda não vencido'."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Aluguel de ações, opções, termo, futuros e ativos no exterior ficam de fora."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Incorporação e transferência de outra corretora continuam sem custo conhecido."
+    ],
+    {
+     "codigo": "ir.limitacoes_calculo"
+    }
+   ]
+  ],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "selectbox",
+    [
+     "Ano-calendário",
+     [
+      "2025 · declaração 2026",
+      "Visão geral · todos os anos"
+     ]
+    ],
+    {
+     "index": 0,
+     "key": "irpf_ano"
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Declaração IRPF 2026",
+     "📑",
+     "Ano-calendário 2025. As fichas do programa da Receita, na ordem e com o nome de cada linha. ✍️ marca o que você digita; o resto o programa calcula sozinho."
+    ],
+    {}
+   ],
+   [
+    "tabs",
+    [
+     [
+      "Renda Variável",
+      "FII / Fiagro",
+      "Rendimentos Isentos",
+      "Tributação Exclusiva",
+      "Imposto Pago/Retido",
+      "Bens e Direitos",
+      "Conferir antes de enviar (1)"
+     ]
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Operações Comuns / Day-Trade**, mês a mês. No programa, abra cada mês e copie a coluna dele."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Operações comuns**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "✍️ Mercado à vista – ações",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado líquido do mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Resultado negativo até o mês anterior (✍️ só em JAN)",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Base de cálculo do imposto",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Prejuízo a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Alíquota do imposto",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%",
+        "15%"
+       ],
+       [
+        "Imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Day-trade**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma operação de day-trade em 2025: os campos ficam zerados."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Consolidação do mês**"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha da ficha",
+       "JAN",
+       "FEV",
+       "MAR",
+       "ABR",
+       "MAI",
+       "JUN",
+       "JUL",
+       "AGO",
+       "SET",
+       "OUT",
+       "NOV",
+       "DEZ"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte de Day-Trade no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte de Day-Trade a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ IR fonte (Lei nº 11.033/2004) no mês",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) nos meses anteriores",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "IR fonte (Lei nº 11.033/2004) a compensar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "Imposto a pagar",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00",
+        "0,00"
+       ],
+       [
+        "✍️ Imposto pago",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—"
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Linha da ficha": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "IR fonte estimado pelas vendas: confira nas notas de corretagem. *Imposto pago* é o que foi recolhido; o app só sabe o DARF que o mês gera."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Outras informações** (o programa soma sozinho)"
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Linha",
+       "Valor"
+      ],
+      "linhas": [
+       [
+        "Total do imposto devido",
+        "0,00"
+       ],
+       [
+        "Total do imposto pago",
+        "—"
+       ],
+       [
+        "Imposto retido na fonte (Lei nº 11.033/2004)",
+        "0,00"
+       ]
+      ]
+     }
+    ],
+    {
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Renda Variável › Fundos de Investimento Imobiliário ou nas Cadeias Produtivas Agroindustriais**, mês a mês."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma venda de FII ou Fiagro em 2025 e nenhum prejuízo a carregar."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Isentos e Não Tributáveis**. Uma linha por fonte pagadora."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**20* — Ganhos líquidos em operações no mercado à vista de ações negociadas em bolsas de valores nas alienações realizadas até R\\$ 20.000,00 em cada mês, para o conjunto de ações** · valor **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**09 — Lucros e dividendos recebidos** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum dividendo recebido em 2025."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**99* — Outros (rendimentos de FII e Fiagro)** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum rendimento de FII ou Fiagro em 2025."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Rendimentos Sujeitos à Tributação Exclusiva/Definitiva**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**10 — Juros sobre capital próprio** · total **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhum juro sobre capital próprio recebido em 2025."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "JCP vai pelo valor líquido (já descontados os 15% retidos). Os rendimentos de Tesouro Direto e CDB resgatados (código 06) vêm do informe de rendimentos da corretora."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Imposto Pago/Retido**."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**03* — Imposto sobre a renda na fonte (Lei nº 11.033/2004)** · valor **estimado** **R\\$ 0,00**"
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "É o IR fonte que sobrou em dezembro sem abater imposto de renda variável nem de FII, estimado em 0,005% das vendas. O retido de verdade está nas notas de corretagem e no informe da corretora: digite o deles."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Ficha **Bens e Direitos**, a custo de aquisição (nunca a valor de mercado). Em ações e fundos marque *negociados em bolsa* e informe o código de negociação."
+    ],
+    {}
+   ],
+   [
+    "dataframe",
+    [
+     {
+      "colunas": [
+       "Grupo",
+       "Código",
+       "Discriminação",
+       "CNPJ",
+       "Código de negociação",
+       "Situação em 31/12/2024",
+       "Situação em 31/12/2025",
+       "Observação"
+      ],
+      "linhas": [
+       [
+        "04",
+        "02",
+        "NTN-B PRINCIPAL 15/05/2029",
+        "—",
+        "",
+        "0,00",
+        "1.000,00",
+        ""
+       ]
+      ]
+     }
+    ],
+    {
+     "column_config": {
+      "Discriminação": {
+       "TextColumn": {
+        "width": "large"
+       }
+      }
+     },
+     "hide_index": true,
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "- **TIPCA2029**: sem CNPJ na posição da corretora; copie do informe de rendimentos."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "\\* Código que as fontes oficiais não confirmam por inteiro: confira se a descrição bate com a da lista do programa."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "secao_titulo",
+    [
+     "Apuração mensal de 2025",
+     "📅",
+     "Do mês mais recente para o mais antigo."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma venda em 2025: não há imposto de renda variável a apurar."
+    ],
+    {}
+   ],
+   [
+    "expander",
+    [
+     "Como o cálculo é feito"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Regras** (Lei 11.033/2004 e IN RFB 1.585/2015):\n- Operações comuns em ações, units, ETF e BDR: **15%** sobre o ganho líquido do mês.\n- Day trade: **20%**. FII, comum ou day trade: **20%**.\n- Ganho em **ações** é isento no mês em que o total vendido de ações fica em até R\\$ 20 mil. ETF, BDR, FII, day trade e direito de subscrição não têm isenção. No mês isento, as ações se compensam entre si primeiro, e só o prejuízo líquido passa adiante.\n- O prejuízo só compensa dentro da mesma cesta (comum, day trade, FII), sem prazo.\n- Direito de subscrição recebido da empresa (GMAT1, HGLG12) tem custo zero: a venda é ganho integral, sem isenção.\n- DARF código **6015**, até o último dia útil do mês seguinte. Abaixo de R\\$ 10 o valor acumula para o próximo DARF.\n- Custo: preço médio ponderado, com a corretagem da compra no custo e a da venda descontada da receita. Desdobro, grupamento, bonificação e subscrição da Movimentação entram pelas mesmas regras do preço médio da carteira.\n- IR fonte: cada ficha tem o seu saldo, zerado em janeiro. O de day-trade abate primeiro, depois o da Lei 11.033; o de FII só abate imposto de FII. A sobra da Lei 11.033 em dezembro vai para Imposto Pago/Retido (03).\n- Bens e Direitos: custo médio em 31/12; ativo vendido no ano continua com a situação final zerada. Tesouro, CDB e FIP saem do valor investido da posição da corretora em dezembro."
+    ],
+    {}
+   ]
+  ]
+ },
+ "so_provento_visao_geral": {
+  "lacunas": [],
+  "st": [
+   [
+    "secao_titulo",
+    [
+     "Imposto de Renda — renda variável",
+     "🧾",
+     "As fichas da declaração do ano-calendário escolhido, prontas para digitar, e a apuração mês a mês daquele ano (DARF código 6015), a partir dos extratos da B3 e da posição da corretora."
+    ],
+    {}
+   ],
+   [
+    "selectbox",
+    [
+     "Ano-calendário",
+     [
+      "2025 · declaração 2026",
+      "Visão geral · todos os anos"
+     ]
+    ],
+    {
+     "index": 0,
+     "key": "irpf_ano"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Nenhuma venda no extrato importado: não há imposto a apurar."
+    ],
+    {}
+   ]
+  ]
+ }
+}
