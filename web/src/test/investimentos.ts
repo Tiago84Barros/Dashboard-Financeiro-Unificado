@@ -1,5 +1,5 @@
 import { vi } from "vitest"
-import type { BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, HistoricoInvest, MacroInvest, ProventosAtivo } from "@/telas/investimentos/tipos"
+import type { AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -213,8 +213,88 @@ export const histInvFixture: HistoricoInvest = {
     anos: [2026, 2025], situacoes: ["Todos", "Na carteira", "Saíram da carteira"], carteira_indisponivel: false,
     opcoes: { "Todos": ["AAAA3", "BBBB4", "CCCC11"], "Na carteira": ["AAAA3", "BBBB4"], "Saíram da carteira": ["CCCC11"] },
   },
-  nota_pendente: "Risco da carteira e Atribuição contra a meta ainda estão no Streamlit.",
   avisos: [],
+}
+
+export const riscoFixture: RiscoDisponivel = {
+  disponivel: true,
+  cartoes: [
+    { id: "twr", titulo: "Rendimento · TWR", valor: "+10,00%", detalhe: "o CDI rendeu 8,00% no mesmo período", tom: "positivo" },
+    { id: "volatilidade", titulo: "Oscilação · volatilidade anual", valor: "12,0%", detalhe: "o quanto o valor sobe e desce", tom: "texto" },
+    { id: "drawdown", titulo: "Queda máxima · drawdown", valor: "5,0%", detalhe: "hoje 1,0% abaixo do pico · tolerância 20%", tom: "texto" },
+    { id: "var", titulo: "Perda em dia ruim · VaR 95%", valor: "1,50%", detalhe: "só 1 dia em cada 20 perde mais · 1 mês: 4,00%", tom: "texto" },
+    { id: "sharpe", titulo: "Retorno por risco · Sharpe", valor: "0,50", detalhe: "acima do CDI na média dos dias, mas pouco para o risco", tom: "texto" },
+    { id: "beta", titulo: "Sensibilidade à bolsa · beta", valor: "0,80", detalhe: "Ibovespa ±10% → carteira ±8,0%, em média", tom: "texto" },
+  ],
+  legenda: "Os números medem só o desempenho dos investimentos.",
+  alerta: { texto: "A queda máxima ficou dentro da tolerância de 20%.", tom: "positivo" },
+  explicacoes: [
+    { titulo: "Rendimento (TWR)", texto: "Quanto o dinheiro rendeu. **Na sua carteira:** +10,00%, ou seja, cada R$ 100 viraram R$ 110." },
+    { titulo: "Oscilação (volatilidade)", texto: "O quanto o valor sobe e desce. **Na sua carteira:** 12,0% ao ano." },
+  ],
+  serie: [
+    { data: "2026-01-02", twr: 0, queda: 0 },
+    { data: "2026-01-05", twr: 0.02, queda: 0 },
+    { data: "2026-01-06", twr: 0.01, queda: -0.01 },
+  ],
+  avisos: ["AAAA3 ficou fora da série: sem cotação diária."],
+  detalhes: ["Série de 02/01/2026 a 06/01/2026.", "Fórmulas: TWR é o produto de (1 + retorno diário)."],
+}
+
+export const riscoIndisponivelFixture: RiscoInvest = {
+  disponivel: false,
+  texto: "Esta análise não está disponível no momento.",
+  avisos: ["Risco da carteira indisponível: sem série diária."],
+}
+
+export const atribuicaoFixture: AtribuicaoDisponivel = {
+  disponivel: true,
+  legenda: "Efeitos por mês fechado contra a meta de alocação da política: Classe A 50%, Classe B 50%.",
+  efeitos: [
+    { nome: "Alocação", texto: "ganho ou perda por pesar a classe acima ou abaixo da meta." },
+    { nome: "Seleção", texto: "ganho ou perda por os ativos escolhidos renderem mais ou menos." },
+    { nome: "Interação", texto: "o cruzamento dos dois." },
+  ],
+  resumo: "No acumulado, a carteira ficou +1,00 p.p. acima da meta. Carteira 3,00% contra 2,00% da meta.",
+  info: null,
+  grafico: [
+    { mes: "01/2026", alocacao: 0.005, selecao: 0.004, interacao: 0.001, excesso: 0.01 },
+    { mes: "03/2026", alocacao: -0.002, selecao: 0.002, interacao: 0, excesso: 0 },
+  ],
+  acumulado: [
+    { classe: "Classe A", alocacao: "+0,30 p.p.", selecao: "+0,40 p.p.", interacao: "+0,10 p.p.", total: "+0,80 p.p." },
+    { classe: "Classe B", alocacao: "+0,20 p.p.", selecao: "+0,00 p.p.", interacao: "+0,00 p.p.", total: "+0,20 p.p." },
+  ],
+  meses: [
+    {
+      rotulo: "01/2026", completo: true, titulo: "01/2026 · excesso +1,00 p.p. (carteira 2,00%, meta 1,00%)",
+      linhas: [
+        { classe: "Classe A", peso_real: "60,0%", meta: "50%", retorno: "3,00%", referencia: "2,00%", medido: "100%",
+          alocacao: "+0,30 p.p.", selecao: "+0,40 p.p.", interacao: "+0,10 p.p.", total: "+0,80 p.p." },
+        { classe: "Classe B", peso_real: "40,0%", meta: "50%", retorno: "1,00%", referencia: "1,00%", medido: "90%",
+          alocacao: "+0,20 p.p.", selecao: "+0,00 p.p.", interacao: "+0,00 p.p.", total: "+0,20 p.p." },
+      ],
+      notas: ["01/2026: CCCC11 contra o índice spot."],
+    },
+    { rotulo: "02/2026", completo: false, texto: "sem dados suficientes, fora do acumulado." },
+  ],
+  avisos: ["02/2026 incompleto, fora do acumulado: sem cotação de CCCC11."],
+  detalhes: ["Brinson-Fachler por mês fechado.", "Retorno da classe = só a parte com preço diário (coluna **Medido**)."],
+}
+
+export const atribuicaoSemMesFixture: AtribuicaoDisponivel = {
+  ...atribuicaoFixture,
+  resumo: null,
+  info: "Esta análise não está disponível no momento.",
+  grafico: [],
+  acumulado: [],
+  avisos: ["Nenhum mês completo."],
+}
+
+export const atribuicaoIndisponivelFixture: AtribuicaoInvest = {
+  disponivel: false,
+  texto: "Esta análise não está disponível no momento.",
+  avisos: ["Atribuição indisponível: sem meta de alocação."],
 }
 
 export const provAtivoFixture: ProventosAtivo = {

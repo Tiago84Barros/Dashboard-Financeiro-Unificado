@@ -8,6 +8,8 @@ import { Secao } from "@/kit/Secao"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { casasFixas, moeda } from "@/lib/format"
 import { buscarHistorico, buscarProventosAtivo } from "./api"
+import { Atribuicao } from "./Atribuicao"
+import { Risco } from "./Risco"
 import type { BasePorAtivo, EvolucaoHist, HistoricoInvest, PontoSnapshot, PosicaoAnterior, ProventosAtivo, ResumoProventos } from "./tipos"
 import { valorKpi } from "./valorKpi"
 
@@ -283,12 +285,13 @@ function Conteudo({ h }: { h: HistoricoInvest }) {
       <Proventos h={h.proventos} />
       <ProventosPorAtivo base={h.por_ativo_base} avisosAba={h.avisos} />
       <Avisos avisos={h.avisos} />
-      <p className="mt-8 text-xs" style={suave}>{h.nota_pendente}</p>
+      <Risco />
+      <Atribuicao />
     </>
   )
 }
 
-/** Aba Histórico de Investimentos: evolução, proventos e proventos por ativo (só leitura). */
+/** Aba Histórico de Investimentos: evolução, proventos, proventos por ativo, risco e atribuição (só leitura). */
 export function Historico() {
   return <CarregaDados buscar={buscarHistorico}>{(h) => <Conteudo h={h} />}</CarregaDados>
 }

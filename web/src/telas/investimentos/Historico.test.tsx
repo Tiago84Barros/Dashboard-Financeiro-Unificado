@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { histInvFixture, mockarApi, provAtivoFixture } from "@/test/investimentos"
+import { atribuicaoFixture, histInvFixture, mockarApi, provAtivoFixture, riscoFixture } from "@/test/investimentos"
 import { Historico } from "./Historico"
 
 vi.mock("recharts", async (original) => {
@@ -12,7 +12,7 @@ beforeEach(() => { window.location.hash = "#/investimentos" })
 afterEach(() => vi.unstubAllGlobals())
 
 const montar = (hist = histInvFixture, prov = provAtivoFixture) => {
-  mockarApi({ historico: hist, "proventos-ativo": prov })
+  mockarApi({ historico: hist, "proventos-ativo": prov, risco: riscoFixture, atribuicao: atribuicaoFixture })
   return render(<Historico />)
 }
 const urlsProventos = () =>
@@ -139,6 +139,8 @@ describe("Histórico: proventos por ativo", () => {
           ? { codigo: "c", texto: "Carteira atual indisponível: não dá para separar quem está e quem saiu.", legenda: "Mostrando todos os ativos." } : null
         return new Response(JSON.stringify({ ...provAtivoFixture, aviso }), { status: 200 })
       }
+      if (u.pathname.endsWith("/risco")) return new Response(JSON.stringify(riscoFixture), { status: 200 })
+      if (u.pathname.endsWith("/atribuicao")) return new Response(JSON.stringify(atribuicaoFixture), { status: 200 })
       return new Response(JSON.stringify({ ...histInvFixture, por_ativo_base: base }), { status: 200 })
     }))
     render(<Historico />)
@@ -170,9 +172,15 @@ describe("Histórico: proventos por ativo", () => {
   })
 })
 
-describe("Histórico: nota pendente", () => {
-  it("fica no fim da aba", async () => {
+describe("Histórico: risco e atribuição no fim da aba", () => {
+  it("a nota pendente sumiu e os dois blocos vêm depois de Proventos por ativo", async () => {
     montar()
-    expect(await screen.findByText("Risco da carteira e Atribuição contra a meta ainda estão no Streamlit.")).toBeInTheDocument()
+    const risco = await screen.findByRole("heading", { name: "Risco da carteira" })
+    const atribuicao = await screen.findByRole("heading", { name: "Atribuição contra a meta" })
+    const porAtivo = screen.getByRole("heading", { name: "🏦 Proventos por ativo" })
+    expect(porAtivo.compareDocumentPosition(risco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(risco.compareDocumentPosition(atribuicao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText(/ainda estão no Streamlit/)).toBeNull()
+    expect(await screen.findByTestId("kpi-risco-twr")).toBeInTheDocument()
   })
 })
