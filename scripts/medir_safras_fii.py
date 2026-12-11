@@ -65,7 +65,9 @@ from core.fii_integrated_model import (  # noqa: E402
     apply_integrated_eligibility,
 )
 from core.fii_piso_renda import (  # noqa: E402
-    PisoPelaSelic, descricao_do_piso, politica_com_piso,
+    PisoPelaSelic,
+    descricao_do_piso,
+    politica_com_piso,
 )
 from core.fii_safras_carteira import (  # noqa: E402
     PORTOES,
