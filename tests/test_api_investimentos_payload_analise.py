@@ -119,8 +119,7 @@ def test_visao_geral_kpis_iguais_aos_literais_e_ao_html_da_view(monkeypatch):
 
 def test_visao_geral_textos_fixos():
     assert ip.NOTA_CHAT == "O chat da carteira continua no Streamlit por enquanto."
-    assert ip.NOTA_PENDENTE_VG == (
-        "Os valuations da carteira e o editor de preço médio ainda estão no Streamlit.")
+    assert ip.NOTA_PENDENTE_VG == "O editor de preço médio ainda está no Streamlit."
     assert ip.NOTA_SUBABA == "Esta subaba ainda está no Streamlit."
 
 
