@@ -1,0 +1,71 @@
+"""Payload do Portfólio Global (etapa 4h1), só leitura.
+
+As três carteiras lidas como um único patrimônio: concentração, top-N,
+métricas, qualidade por classe e composição. As contas são as mesmas do
+Streamlit (``core.portfolio_global_tela``).
+
+Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo,
+correlação, fatores, risco, papéis, Black-Litterman, recomendações, aporte
+e o chat. A API não grava nada: nem alocação, nem lacuna. Avisos e
+detalhes técnicos vão nas listas do payload.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from api.comum import TelaIndisponivel
+from api.investimentos_payload import _json_seguro
+from core import portfolio_global_tela as tela
+from core.portfolio.repository import load_active_snapshots, load_allocation_targets
+
+_log = logging.getLogger("api")
+
+TITULO = "🌐 Portfólio Global"
+SUBTITULO = "As três carteiras lidas como um único patrimônio."
+NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo, a correlação, os "
+        "fatores, o risco, os papéis, o Black-Litterman, as recomendações, o "
+        "aporte e o chat continuam no Streamlit por enquanto.")
+
+
+def _base() -> dict[str, Any]:
+    return {"titulo": TITULO, "subtitulo": SUBTITULO, "nota": NOTA, "info": None,
+            "avisos": [], "detalhes": [], "alocacao": None, "leitura": None}
+
+
+def _alocacao(alvos: dict, total_brl: float | None, renda_fixa: float | None) -> dict:
+    """A alocação salva, só para mostrar (o editor fica no Streamlit)."""
+    return {
+        "alvos": [{"id": c, "titulo": tela.rotulo_maior("asset_class", c),
+                   "valor": tela.fmt(float(a) * 100, "%", casas=1)}
+                  for c, a in sorted(alvos.items(), key=lambda kv: -float(kv[1] or 0))],
+        "total": f"R$ {tela.fmt(float(total_brl), casas=0)}" if total_brl else None,
+        "renda_fixa": tela.fmt(float(renda_fixa) * 100, "%", casas=1)
+        if renda_fixa is not None else None,
+    }
+
+
+def montar_portfolio_global() -> dict[str, Any]:
+    out = _base()
+    try:
+        snapshots = tela.carregar_snapshots(load_active_snapshots)
+        alocacao = load_allocation_targets()
+    except Exception as exc:  # noqa: BLE001 - mesma fronteira do render() do Streamlit
+        _log.warning("Falha ao carregar snapshots/alocação do portfólio global",
+                     exc_info=True)
+        mensagem = tela.mensagem_de_erro_ao_carregar(exc)
+        if mensagem != tela.MSG_SEM_SNAPSHOT:
+            raise TelaIndisponivel(mensagem) from exc
+        out["info"] = tela.MSG_INDISPONIVEL
+        out["avisos"] = [mensagem]
+        return _json_seguro(out)
+
+    alvos = alocacao.get("targets") or {}
+    total_brl = alocacao.get("total_brl")
+    out["alocacao"] = _alocacao(alvos, total_brl, alocacao.get("renda_fixa"))
+    leitura = tela.montar_leitura(snapshots, alvos, total_brl=total_brl)
+    out["info"] = leitura.pop("info")
+    out["avisos"] = leitura.pop("avisos")
+    out["detalhes"] = leitura.pop("detalhes")
+    out["leitura"] = leitura or None
+    return _json_seguro(out)

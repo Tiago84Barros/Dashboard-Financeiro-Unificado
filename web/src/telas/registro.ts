@@ -3,6 +3,7 @@ import { TelaDashboardGeral } from "@/telas/dashboard_geral/Tela"
 import { TelaControleCnpj } from "@/telas/controle_cnpj/Tela"
 import { TelaInvestimentos } from "@/telas/investimentos/Tela"
 import { TelaControleFinanceiro } from "@/telas/controle_financeiro/Tela"
+import { TelaPortfolioGlobal } from "@/telas/portfolio_global/Tela"
 
 export interface TelaDef { id: string; rotulo: string; Componente: ComponentType | null }
 
@@ -18,7 +19,7 @@ export const TELAS: TelaDef[] = [
   { id: "empresas_b3", rotulo: "🏢 Empresas B3", Componente: null },
   { id: "empresas_americanas", rotulo: "🌎 Empresas Americanas", Componente: null },
   { id: "fiis", rotulo: "🏬 Seleção de FIIs", Componente: null },
-  { id: "portfolio_global", rotulo: "🌐 Portfólio Global", Componente: null },
+  { id: "portfolio_global", rotulo: "🌐 Portfólio Global", Componente: TelaPortfolioGlobal },
   { id: "configuracoes", rotulo: "⚙️ Configurações", Componente: null },
 ]
 
