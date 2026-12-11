@@ -98,9 +98,7 @@ def _cor_texto(cor: str) -> str:
     return _TOKEN_POR_COR.get(str(cor).upper()) or tinta_legivel(cor)
 
 
-_ICONES_B3_CDN = (
-    "https://raw.githubusercontent.com/thefintz/icones-b3/main/icones"
-)
+_ICONES_B3_CDN = _cards.ICONES_B3_CDN
 
 # ── CSS dos cards fundamentalistas (injetado uma vez por sessão) ──────────────
 _FUND_CSS = """
@@ -1934,7 +1932,10 @@ _COR_TOM_CARD = {
 
 
 def _header_classe(cls_info: dict, renda_cls: float) -> None:
-    h = _cards.cabecalho_classe(cls_info, renda_cls)
+    _header_html(_cards.cabecalho_classe(cls_info, renda_cls))
+
+
+def _header_html(h: dict) -> None:
     cor = h["cor"] or "var(--app-subtle)"
     cor_rsc = _COR_TOM_CARD[h["tom"]]
     st.markdown(
@@ -1952,13 +1953,16 @@ def _header_classe(cls_info: dict, renda_cls: float) -> None:
 
 
 def _card_ativo(pos: dict, renda: float, logo_url: str = "") -> str:
-    c = _cards.card_ativo(pos, renda)
+    return _card_html(_cards.card_ativo(pos, renda), logo_url)
+
+
+def _card_html(c: dict, logo_url: str = "") -> str:
     cor = c["cor"]
     dot_cor = _COR_TOM_CARD[c["cotacao"]["ponto_tom"]]
     dot = (f'<span style="display:inline-block;width:7px;height:7px;border-radius:50%;'
            f'background:{dot_cor};margin-left:3px;vertical-align:middle;"></span>')
     metricas = [
-        (f'{m["rotulo"]} {dot}' if m["rotulo"] == c["cotacao"]["rotulo"] else m["rotulo"],
+        (f'{m["rotulo"]} {dot}' if m["eh_cotacao"] else m["rotulo"],
          m["valor"], _COR_TOM_CARD[m["tom"]])
         for m in c["metricas"]
     ]
@@ -1977,7 +1981,7 @@ def _card_ativo(pos: dict, renda: float, logo_url: str = "") -> str:
     # iniciais vao em branco por cima: o literal do tema escuro (#4A9EFF) rende
     # 2,2:1 com branco, o token do claro (#175eac) rende 6,5:1.
     img_tag = (
-        f'<span role="img" aria-label="{_html.escape(pos["ticker"], quote=True)}" '
+        f'<span role="img" aria-label="{_html.escape(c["ticker"], quote=True)}" '
         f'style="position:absolute;inset:0;border-radius:8px;'
         f'background:transparent url(\'{_html.escape(logo_url, quote=True)}\') '
         f'center/contain no-repeat;"></span>'
@@ -1997,11 +2001,11 @@ def _card_ativo(pos: dict, renda: float, logo_url: str = "") -> str:
         f'<div style="overflow:hidden;">'
         f'<div style="font-size:0.83rem;font-weight:800;color:var(--app-text);'
         f'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{nome_curto}</div>'
-        f'<div style="font-size:0.68rem;color:var(--app-subtle);">{pos["ticker"]}</div>'
+        f'<div style="font-size:0.68rem;color:var(--app-subtle);">{c["ticker"]}</div>'
         f'</div></div>'
         f'<span style="font-size:0.58rem;font-weight:700;padding:2px 7px;border-radius:4px;'
         f'background:{cor}33;color:{_cor_texto(cor)};text-transform:uppercase;letter-spacing:0.08em;'
-        f'display:inline-block;margin-bottom:8px;">{pos["classe"]}</span>'
+        f'display:inline-block;margin-bottom:8px;">{c["classe"]}</span>'
         f'<div>{rows_html}</div>'
         f'</div>'
     )
@@ -2247,32 +2251,15 @@ def _cards_por_classe(posicoes: list[dict], por_classe: list[dict],
     ficam atrás de um toggle porque trazem o que a tabela não traz (logo,
     retorno com proventos por ativo, cabeçalho de resultado por classe).
     """
-    from collections import defaultdict as _dd
-
-    renda_por_classe: dict[str, float] = _dd(float)
-    pos_por_classe: dict[str, list] = _dd(list)
-    for p in posicoes:
-        renda_por_classe[p["classe"]] += renda_por_ticker.get(p["ticker"], 0.0)
-        pos_por_classe[p["classe"]].append(p)
-
-    # Busca logos em lote (cache 24h) — falha silenciosa
-    logos = _get_logos(tuple(p["ticker"] for p in posicoes))
-
-    for cls_info in por_classe:
-        cls_nome   = cls_info["nome"]
-        cls_pos    = pos_por_classe.get(cls_nome, [])
-        if not cls_pos:
-            continue
-        _header_classe(cls_info, renda_por_classe.get(cls_nome, 0.0))
-
-        for i in range(0, len(cls_pos), 4):
-            chunk = cls_pos[i:i + 4]
-            cols  = st.columns(4, gap="small")
-            for j, pos in enumerate(chunk):
-                renda_p = renda_por_ticker.get(pos["ticker"], 0.0)
+    for bloco in _cards.classes_com_cards(posicoes, por_classe, renda_por_ticker):
+        _header_html(bloco["cabecalho"])
+        cards = bloco["cards"]
+        for i in range(0, len(cards), 4):
+            cols = st.columns(4, gap="small")
+            for j, card in enumerate(cards[i:i + 4]):
                 with cols[j]:
-                    st.markdown(_card_ativo(pos, renda_p, logos.get(pos["ticker"], "")), unsafe_allow_html=True)
-            if i + 4 < len(cls_pos):
+                    st.markdown(_card_html(card, card["logo"]), unsafe_allow_html=True)
+            if i + 4 < len(cards):
                 st.markdown("<br>", unsafe_allow_html=True)
 
 

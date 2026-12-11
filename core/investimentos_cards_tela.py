@@ -145,7 +145,8 @@ def card_ativo(pos: dict, renda: float) -> dict[str, Any]:
         "iniciais": pos["ticker"][:5],
         "classe": pos["classe"],
         "cor": pos["cor"],
-        "metricas": [{"rotulo": r, "valor": v, "tom": t} for r, v, t in metricas],
+        "metricas": [{"rotulo": r, "valor": v, "tom": t, "eh_cotacao": r == cotacao["rotulo"]}
+                     for r, v, t in metricas],
         "cotacao": cotacao,
     }
 

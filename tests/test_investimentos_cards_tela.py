@@ -97,3 +97,51 @@ def test_classes_com_cards():
     out = ct.classes_com_cards(pos, por_classe, {"AAAA3": 50.0})
     assert len(out) == 1 and out[0]["cabecalho"]["nome"] == "Ações"
     assert out[0]["cards"][0]["logo"] == ct.url_logo("AAAA3")
+
+
+def _tres_classes():
+    pos = [_base(ticker="BBBB4", classe="FIIs"), _base(ticker="AAAA3", classe="Ações"),
+           _base(ticker="CCCC11", classe="FIIs")]
+    por_classe = [{**CLASSE, "nome": "Renda Fixa"}, {**CLASSE, "nome": "FIIs"},
+                  {**CLASSE, "nome": "Ações"}]
+    return pos, por_classe, {"AAAA3": 30.0, "BBBB4": 10.0, "CCCC11": 5.0}
+
+
+def test_classes_selecao_e_ordem_multiclasse():
+    pos, por_classe, renda = _tres_classes()
+    out = ct.classes_com_cards(pos, por_classe, renda)
+    assert [b["cabecalho"]["nome"] for b in out] == ["FIIs", "Ações"]  # sem posição some; ordem de por_classe
+    assert [c["ticker"] for c in out[0]["cards"]] == ["BBBB4", "CCCC11"]  # ordem das posições
+    # renda da classe soma a dos ativos: (2000 + 15 - 1800) / 1800
+    assert out[0]["cabecalho"]["retorno_pct"] == (2000.0 + 15.0 - 1800.0) / 1800.0 * 100
+
+
+def test_view_renderiza_na_mesma_ordem(monkeypatch):
+    import streamlit as st
+    pos, por_classe, renda = _tres_classes()
+    html = []
+    monkeypatch.setattr(st, "markdown", lambda h, **kw: html.append(h))
+
+    class _Col:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(st, "columns", lambda n, **kw: [_Col() for _ in range(n)])
+    inv._cards_por_classe(pos, por_classe, renda)
+    ordem = [t for t in ("FIIs", "Ações") for h in html if f">{t}</span>" in h and "border-left" in h]
+    assert ordem == ["FIIs", "Ações"]
+    pos_tick = [min(i for i, h in enumerate(html) if f">{t}</div>" in h) for t in ("BBBB4", "CCCC11", "AAAA3")]
+    assert pos_tick == sorted(pos_tick)
+
+
+def test_cabecalho_sem_cor_e_custo_cambio_sem_original():
+    c = {k: v for k, v in CLASSE.items() if k != "cor"}
+    assert ct.cabecalho_classe(c, 0.0)["cor"] is None
+    cartao = ct.card_ativo(_base(moeda="USD", custo_fonte="cambio_atual_estimado",
+                                 total_investido_moeda_original=None), 0.0)
+    m = next(m for m in cartao["metricas"] if m["rotulo"] == "Custo conhecido (USD)")
+    assert m["valor"] == "Não informado"
+    assert [x["eh_cotacao"] for x in cartao["metricas"]].count(True) == 1
