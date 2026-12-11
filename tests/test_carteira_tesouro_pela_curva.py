@@ -436,13 +436,17 @@ def test_papel_pela_curva_nao_e_sem_marcacao():
 def test_visao_geral_e_selo_nao_chamam_a_curva_de_foto():
     import inspect
 
+    import core.investimentos_visao_geral_tela as _vg
     from views import investimentos as inv
 
-    corpo = inspect.getsource(inv._tab_analise)
-    visao_geral = corpo[corpo.index("with ta:"):corpo.index("with tb:")]
-    assert "n_cotacoes_curva" in visao_geral
-    assert "pela curva do Tesouro" in visao_geral
-    assert 'carteira.get("n_cotacoes_curva", 0)' in inspect.getsource(inv)
+    # A linha das cotações saiu da view para o núcleo; a view chega a ela
+    # pelos KPIs do Resumo.
+    sub = inspect.getsource(_vg.cotacao_sub)
+    assert "n_cotacoes_curva" in sub
+    assert "pela curva do Tesouro" in sub
+    assert 'carteira.get("n_cotacoes_curva", 0)' in sub
+    assert "_vg.kpis_resumo(" in inspect.getsource(inv._vg_resumo)
+    assert "cotacao_sub(carteira)" in inspect.getsource(_vg.kpis_resumo)
 
 
 def test_contexto_da_llm_diz_quantos_titulos_vieram_da_curva():
@@ -510,13 +514,14 @@ def test_papel_pela_curva_antiga_nao_e_sem_marcacao():
 def test_tela_diz_que_a_curva_esta_desatualizada():
     import inspect
 
+    import core.investimentos_visao_geral_tela as _vg
     from views import investimentos as inv
 
     assert "curva do Tesouro desatualizada" in inspect.getsource(inv._card_ativo)
-    corpo = inspect.getsource(inv._tab_analise)
-    visao_geral = corpo[corpo.index("with ta:"):corpo.index("with tb:")]
-    assert "n_cotacoes_curva_antiga" in visao_geral
-    assert "pela curva do Tesouro desatualizada" in visao_geral
+    sub = inspect.getsource(_vg.cotacao_sub)
+    assert "n_cotacoes_curva_antiga" in sub
+    assert "pela curva do Tesouro desatualizada" in sub
+    assert "_vg.kpis_resumo(" in inspect.getsource(inv._vg_resumo)
 
 
 def test_contexto_da_llm_nao_chama_a_curva_parada_de_cotacao_do_dia():

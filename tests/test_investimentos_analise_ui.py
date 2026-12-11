@@ -20,26 +20,42 @@ def test_visao_geral_nao_tem_subabas():
     """Resumo, Destaques e Concentração ficam na própria Visão Geral.
 
     Chegaram a virar subabas; com o conteúdo que sobrou depois das remoções,
-    um segundo nível de abas só acrescentava cliques.
+    um segundo nível de abas só acrescentava cliques. Os blocos foram para
+    ``_vg_resumo`` e ``_vg_destaques_e_graficos``, chamados de ``with ta:``;
+    o que não pode voltar são as chaves das antigas subabas.
     """
-    corpo = inspect.getsource(inv._tab_analise)
+    corpo = "".join(inspect.getsource(f) for f in (
+        inv._tab_analise, inv._vg_resumo, inv._vg_destaques_e_graficos))
     for marcador in ("vg_resumo", "vg_destaques", "vg_concentracao"):
-        assert marcador not in corpo, marcador
+        assert f'"{marcador}"' not in corpo, marcador
+        assert f"'{marcador}'" not in corpo, marcador
     for titulo in ("Resumo do Portfólio", "Destaques da Carteira", "Concentração"):
         assert titulo in corpo, titulo
 
 
 def test_visao_geral_absorveu_o_que_era_unico_da_carteira():
     """A aba Carteira saiu; o que só ela tinha mora agora na Visão Geral."""
+    import core.investimentos_visao_geral_tela as _vg
+
     assert not hasattr(inv, "_tab_carteira")
     corpo = inspect.getsource(inv._tab_analise)
     trecho = corpo[corpo.index("with ta:"):corpo.index("with tb:")]
+    assert "_vg_resumo(carteira, proventos)" in trecho
+    resumo = inspect.getsource(inv._vg_resumo)
     for marcador in (
         "tela.investimentos.sem_cotacoes",       # aviso sem cotações
         "investimentos.carteira.cotacoes_snapshot",
+        "_vg.kpis_resumo(",
+    ):
+        assert marcador in resumo, marcador
+    nucleo = inspect.getsource(_vg)
+    for marcador in (
         "cotações ao vivo",
         "diferenca_reais",                       # valorização em R$
-        "_calc_n_efetivo(posicoes)",
+        "n_efetivo(posicoes)",
+    ):
+        assert marcador in nucleo, marcador
+    for marcador in (
         "render_portfolio_valuations(posicoes)",
         "_editor_preco_medio_manual(posicoes)",
         "_cards_por_classe(",
