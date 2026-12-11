@@ -81,6 +81,21 @@ describe("Painel de venda do Tesouro", () => {
     expect(screen.getByTestId("final-vencimento")).toHaveTextContent("Líquido no vencimento: R$ 1.300,00")
   })
 
+  it("líquido no vencimento abaixo de todas as linhas brutas continua desenhado", () => {
+    // Título perto do vencimento e sem série histórica: o IR leva o líquido para
+    // baixo do domínio automático do eixo Y, que descartaria o losango.
+    const g = {
+      rotulo: "TPRE2027", nome: "TPRE2027", prazo: "", titulo_reais: "Em reais",
+      titulo_oscilacao: null, mercado: [], curva: [],
+      trajetoria: [{ data: "2026-12-01", valor: 9900 }, { data: "2027-01-01", valor: 9967 }],
+      final: { data: "2027-01-01", valor: 9522, texto: "R$ 9.522,00" }, oscilacao: [],
+    }
+    render(<PainelVendaTesouro p={{ ...painel, graficos: { titulo: "", nota: "", pergunta: "Qual título você quer ver no gráfico",
+      destaque: 0, frase_destaque: "", itens: [g] } }} />)
+    const grafico = screen.getByRole("img", { name: "TPRE2027: Em reais" })
+    expect(within(grafico).getByText("R$ 9.522,00")).toBeInTheDocument()
+  })
+
   it("sem gráficos e sem barras, só o hero e os cards", () => {
     render(<PainelVendaTesouro p={{ ...painel, graficos: null, barras: [] }} />)
     expect(screen.getByTestId("hero-venda")).toBeInTheDocument()

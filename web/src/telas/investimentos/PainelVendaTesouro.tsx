@@ -161,7 +161,9 @@ function GraficoDoTitulo({ g }: { g: GraficoTitulo }) {
               <Line dataKey="trajetoria" stroke={COR_VENCIMENTO} strokeWidth={1.9} strokeDasharray="6 4" dot={false} connectNulls isAnimationActive={animar} />
             )}
             {g.final && (
-              <ReferenceDot x={tempo(g.final.data)} y={g.final.valor} shape={<Losango />}
+              // O líquido no vencimento (já sem IR) pode ficar abaixo de todas as
+              // linhas brutas: o eixo se estende até ele em vez de descartá-lo.
+              <ReferenceDot x={tempo(g.final.data)} y={g.final.valor} shape={<Losango />} ifOverflow="extendDomain"
                             label={{ value: g.final.texto, position: "left", fill: "var(--texto-suave)", fontSize: 11 }} />
             )}
           </ComposedChart>
