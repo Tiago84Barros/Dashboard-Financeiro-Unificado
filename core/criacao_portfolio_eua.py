@@ -21,6 +21,7 @@ from typing import Any
 
 import pandas as pd
 
+from core.glossario import RANK_IC_CURTO, RANK_IC_ESCALA
 from core.us_portfolio_creation import (
     USPortfolioCreationParams,
     build_portfolio_creation,
@@ -358,6 +359,28 @@ DUAS_ETAPAS = ("A aplicação americana é feita em duas etapas para comportar m
 UNIVERSO_ACOES = ("O universo é de **ações**: REITs, fundos, SPACs, preferenciais "
                   "e units ficam de fora, e financeiras usam pesos setoriais próprios.")
 SEM_DADOS = "Sem dados locais para montar a carteira."
+SEM_EXECUCAO = "Configure os parâmetros acima e clique **🚀 Rodar Criação de Portfólio**."
+PARAMETROS_ALTERADOS = (
+    "Os parâmetros foram alterados depois da última execução. Os resultados "
+    "abaixo ainda correspondem à configuração anterior; rode novamente para atualizar.")
+VALIDACAO_SEM_PIT = ("A validação histórica foi exigida, mas o painel PIT não está "
+                     "disponível.")
+RANK_IC_AJUDA = RANK_IC_CURTO
+RANK_IC_LEGENDA = "Rank‑IC: " + RANK_IC_ESCALA
+ROTULOS_DISPERSAO = {"coverage": "Cobertura fundamentalista (%)",
+                     "entry_score": "Score de entrada", "sector_group": "Setor",
+                     "weight": "Peso"}
+TITULOS = {
+    "composicao": "Composição de Entrada — Mercado Americano",
+    "filtros": "🩺 Qualidade, saneamento e filtros do universo",
+    "auditoria": "Auditoria por Indústria",
+    "selecionadas": "Empresas Selecionadas",
+    "piso": "⛔ Empresas barradas pelo piso de qualidade",
+    "resumo": "Resumo do Portfólio",
+    "dispersao": "Relação entre Score e Cobertura",
+    "validacao": "🧪 Validação histórica e benchmarks",
+    "metodologia": "📚 Metodologia e equivalências B3 × Estados Unidos",
+}
 SEM_SCORE = "Sem empresas com pontuação elegível."
 VALIDACAO_INDISPONIVEL = "A validação histórica exigida não está disponível no momento."
 MACRO_INDISPONIVEL = ("Camada macro indisponível nesta execução (sem Docker local e sem arquivo "
@@ -645,3 +668,22 @@ def dados_alocacao(holdings: pd.DataFrame | None) -> dict[str, list[dict]] | Non
     return {"ativos": ativos,
             "setores": [{"nome": str(r["sector_group"]), "valor": float(r["weight"])}
                         for r in setores.to_dict("records")]}
+
+
+def pontos_dispersao(holdings: pd.DataFrame | None) -> list[dict[str, Any]]:
+    """Os pontos de "Relação entre Score e Cobertura": cobertura × score de
+    entrada por empresa, com setor e peso (cor e tamanho no gráfico)."""
+    if holdings is None or holdings.empty:
+        return []
+    pontos = []
+    for r in holdings.to_dict("records"):
+        x = _arred(r.get("coverage"), 4)
+        y = _arred(r.get("entry_score"), 4)
+        if x is None or y is None:
+            continue
+        setor = r.get("sector_group")
+        if setor is None or (isinstance(setor, float) and math.isnan(setor)):
+            setor = "Não classificado"
+        pontos.append({"x": x, "y": y, "nome": str(r.get("symbol")),
+                       "setor": str(setor), "peso": _arred(r.get("weight"), 6) or 0.0})
+    return pontos
