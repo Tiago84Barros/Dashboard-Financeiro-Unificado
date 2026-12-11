@@ -56,14 +56,16 @@ def _linha_html(linha: dict) -> str:
     )
 
 
-def _repassar_lacunas(lacunas) -> None:
-    """Registra aqui as lacunas do núcleo: o módulo de quem chama é o que vale."""
-    for item in lacunas:
-        extra = {"entidade": item["entidade"]} if "entidade" in item else {}
-        if item["tipo"] == "aviso":
-            aviso_lacuna(item["texto"], codigo=item["codigo"], **extra)
-        else:
-            detalhe_tecnico(item["texto"], codigo=item["codigo"], **extra)
+def _entidade(item: dict) -> dict:
+    """``entidade=`` só quando a lacuna do núcleo a trouxe (mesmo que None)."""
+    return {"entidade": item["entidade"]} if "entidade" in item else {}
+
+
+def _rodape_ausentes(rodape: str, lac: dict) -> None:
+    """Quais ativos ficaram sem nota continua na tela (é o resultado por
+    ativo); a causa técnica vai para o log de lacunas."""
+    st.caption(rodape)
+    aviso_lacuna(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
 
 
 def render_db_analysis(classe: str, dados: dict) -> None:
@@ -79,9 +81,15 @@ def render_db_analysis(classe: str, dados: dict) -> None:
     else:
         for linha in d["linhas"]:
             st.markdown(_linha_html(linha), unsafe_allow_html=True)
-        if d["rodape"]:
-            st.caption(d["rodape"])
-    _repassar_lacunas(d["lacunas"])
+    # Cada lacuna sai daqui (ou do rodapé), como antes: o módulo do frame
+    # compõe a impressão digital dela na triagem.
+    for lac in d["lacunas"]:
+        if lac["codigo"] == "tela.carteira.db_sem_nota":
+            _rodape_ausentes(d["rodape"], lac)
+        elif lac["tipo"] == "aviso":
+            aviso_lacuna(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
+        else:
+            detalhe_tecnico(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
 
 
 def render_db_macro(dados: dict) -> None:

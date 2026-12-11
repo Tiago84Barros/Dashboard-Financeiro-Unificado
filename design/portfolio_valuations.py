@@ -43,10 +43,23 @@ def _card(titulo: str, valor: str, sub: str, cor: str) -> str:
     )
 
 
+def _entidade(item: dict) -> dict:
+    """``entidade=`` só quando a lacuna do núcleo a trouxe (mesmo que None)."""
+    return {"entidade": item["entidade"]} if "entidade" in item else {}
+
+
 def _registrar_cobertura(rotulo: str, item: dict, denominador: str,
-                         base: str = 'valor') -> None:
-    """Contagem de ativos e cobertura da média vão para o log, não para o card."""
-    _repassar_lacunas([lacuna_cobertura(rotulo, item, denominador, base)])
+                         base: str = 'valor', *, lacuna: dict | None = None) -> None:
+    """Contagem de ativos e cobertura da média vão para o log, não para o card.
+
+    Emite daqui mesmo: o módulo gravado na lacuna é o de quem chama o
+    ``aviso_lacuna``, e a triagem a identifica por ele.
+    """
+    lac = lacuna or lacuna_cobertura(rotulo, item, denominador, base)
+    if lac["tipo"] == "aviso":
+        aviso_lacuna(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
+    else:
+        detalhe_tecnico(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
 
 
 def _metricas_aplicaveis(tem_acoes: bool, tem_fiis: bool) -> set[str]:
@@ -139,14 +152,8 @@ def render_portfolio_valuations(positions):
 # médias de uma foto e cards de outra, e a divergência não apareceria na tela.
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _repassar_lacunas(lacunas) -> None:
-    """Registra aqui as lacunas do núcleo: o módulo de quem chama é o que vale."""
-    for item in lacunas:
-        extra = {"entidade": item["entidade"]} if "entidade" in item else {}
-        if item["tipo"] == "aviso":
-            aviso_lacuna(item["texto"], codigo=item["codigo"], **extra)
-        else:
-            detalhe_tecnico(item["texto"], codigo=item["codigo"], **extra)
+_COD_VACANCIA = 'carteira.valuation_vacancia_financeira_fonte'
+_COD_COBERTURA = ('tela.carteira.valuation_sem_media', 'carteira.valuation_cobertura')
 
 
 def _grade_medias(grade: dict, colunas: int) -> None:
@@ -182,7 +189,16 @@ def render_valuations_classe(classe, positions, fundamentals, *, colunas: int = 
             st.info(grade["info"])
     if d["legenda"]:
         st.caption(d["legenda"])
-    _repassar_lacunas(d["lacunas"])
+    # Cada lacuna sai de quem a emitia antes, na mesma ordem: o módulo do frame
+    # compõe a impressão digital dela na triagem.
+    for lac in d["lacunas"]:
+        if lac["codigo"] == _COD_VACANCIA:
+            continue
+        if lac["codigo"] in _COD_COBERTURA:
+            _registrar_cobertura(lac["entidade"], {}, "classe", lacuna=lac)
+        else:
+            aviso_lacuna(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
+    _nota_vacancia_financeira(positions, fundamentals, d["resultado"])
     return d["resultado"], d["pelo_custo"]
 
 
@@ -190,7 +206,7 @@ def _nota_vacancia_financeira(positions, fundamentals, resultado) -> None:
     """Diz de onde e de quando veio a vacância financeira que entrou na média."""
     nota = nota_vacancia(positions, fundamentals, resultado)
     if nota:
-        _repassar_lacunas([nota])
+        detalhe_tecnico(nota["texto"], codigo=nota["codigo"], **_entidade(nota))
 
 
 def render_valuations_tesouro(positions, ano_atual: int):
