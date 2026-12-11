@@ -79,6 +79,17 @@ def prioridade(row: dict) -> float:
     return -math.inf if valor is None else valor
 
 
+def tom_score(valor: float | None) -> str:
+    """Faixa só para leitura visual do score 0–100; não reclassifica o ativo."""
+    if valor is None:
+        return "neutro"
+    if valor >= 60:
+        return "positivo"
+    if valor >= 45:
+        return "info"
+    return "alerta"
+
+
 def ordenados(itens: list[dict]) -> list[dict]:
     return sorted(itens, key=lambda row: (-float(row["weight"]), -prioridade(row),
                                           str(row["ticker"])))

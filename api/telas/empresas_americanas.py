@@ -1,8 +1,9 @@
 """Rotas da tela Empresas Americanas (só leitura)."""
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 
+from api.empresas_americanas_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_americanas_payload import (
     buscar_empresa,
     montar_empresa,
@@ -32,3 +33,43 @@ def empresas_americanas_busca(busca: Annotated[str, Query(max_length=120)] = "")
 def empresas_americanas_empresa(symbol: Annotated[str, Path(max_length=12)]) -> dict:
     """Análise de uma empresa americana do universo pontuado."""
     return montar_empresa(symbol)
+
+
+# Valor de controle: opção, número ou lógico; nada maior que isto é válido.
+_TAMANHO_MAX_VALOR = 40
+
+
+def _controles(request: Request) -> dict[str, str]:
+    """Os controles da criação vindos da query; chave repetida ou valor longo é 422."""
+    brutos: dict[str, str] = {}
+    for chave, valor in request.query_params.multi_items():
+        if chave in brutos:
+            raise HTTPException(status_code=422, detail=f"controle repetido: {chave}")
+        if len(valor) > _TAMANHO_MAX_VALOR:
+            raise HTTPException(status_code=422, detail=f"{chave}: valor longo demais")
+        brutos[chave] = valor
+    return brutos
+
+
+@router.get("/empresas-americanas/criacao")
+def empresas_americanas_criacao() -> dict:
+    """Controles, perfis medidos e textos da aba Criação de Portfólio."""
+    return montar_spec()
+
+
+@router.get("/empresas-americanas/criacao/perfil")
+def empresas_americanas_criacao_perfil(request: Request) -> dict:
+    """Selo e alertas do perfil para os valores atuais dos controles."""
+    try:
+        return montar_perfil(_controles(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/empresas-americanas/criacao/rodar")
+def empresas_americanas_criacao_rodar(request: Request) -> dict:
+    """Roda a criação com os controles da query (só leitura: nada é gravado)."""
+    try:
+        return rodar(_controles(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None

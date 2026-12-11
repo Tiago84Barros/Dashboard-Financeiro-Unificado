@@ -88,14 +88,9 @@ _ordenados = _rc.ordenados
 
 
 def _cor_score(score: float | None) -> str:
-    # Faixas só para leitura visual do score 0–100; não reclassificam o ativo.
-    if score is None:
-        return _NEUTRO
-    if score >= 60:
-        return _POSITIVO
-    if score >= 45:
-        return _INFO
-    return _ALERTA
+    # Faixas de core/revisao_carteira.py, as mesmas da tela web.
+    return {"positivo": _POSITIVO, "info": _INFO, "alerta": _ALERTA,
+            "neutro": _NEUTRO}[_rc.tom_score(score)]
 
 
 def _kpi(rotulo: str, valor: str, sub: str, cor: str) -> str:
