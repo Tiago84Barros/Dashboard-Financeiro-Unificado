@@ -290,14 +290,14 @@
           "resumo": "Oscilação, quedas e rendimento contra o CDI",
           "explicacao": "Mede o risco pela variação diária da carteira, sem contar aportes e resgates como ganho. Começa com uma faixa de alerta que compara a maior queda com a tolerância que você declarou na estratégia. Se faltar histórico diário, aparece 'Esta análise não está disponível no momento'.",
           "so_admin": false,
-          "fonte": "views/investimentos_risco.py:264",
+          "fonte": "views/investimentos_risco.py:121",
           "filhos": [
             {
               "nome": "Rendimento · Oscilação · Queda máxima · Perda em dia ruim · Retorno por risco · Sensibilidade à bolsa",
               "resumo": "Seis medidas de risco e retorno, cada uma com o nome simples antes da sigla",
               "explicacao": "Rendimento (TWR) é quanto a carteira rendeu sem contar aportes, comparado ao CDI; Oscilação (volatilidade) é o quanto ela sobe e desce, ao lado da do BOVA11 nos mesmos dias; Queda máxima (drawdown) é o maior tombo desde um pico; Perda em dia ruim (VaR 95%) é a perda que só é superada em 1 de cada 20 dias; Retorno por risco (Sharpe) compara quanto cada dia rendeu, em média, acima do CDI com o sobe e desce da carteira; Sensibilidade à bolsa (beta) diz quanto a carteira tende a se mover quando o Ibovespa varia 10%.",
               "so_admin": false,
-              "fonte": "views/investimentos_risco.py:96 (cartoes)",
+              "fonte": "views/investimentos_risco.py:83 (cartoes; dados em core/investimentos_risco_tela.py:81)",
               "filhos": []
             },
             {
@@ -305,7 +305,7 @@
               "resumo": "Cada medida explicada para quem não é do mercado",
               "explicacao": "Painel recolhido abaixo dos cards. Explica em linguagem simples cada uma das seis medidas e o gráfico, sempre com o valor da sua carteira: quanto R$ 100 viraram, e quanto teriam virado no CDI; o pior tombo, com as datas; quanto se perde num dia ruim a cada R$ 100; e quanto a carteira tende a mexer se o Ibovespa variar 10%.",
               "so_admin": false,
-              "fonte": "views/investimentos_risco.py:318 (explicacoes :132)",
+              "fonte": "views/investimentos_risco.py:154 (explicacoes em core/investimentos_risco_tela.py:121)",
               "filhos": []
             },
             {
@@ -313,7 +313,7 @@
               "resumo": "Linha do rendimento e área das quedas",
               "explicacao": "Gráfico com o rendimento acumulado da carteira e, em vermelho, o quanto ela estava abaixo do último pico em cada dia.",
               "so_admin": false,
-              "fonte": "views/investimentos_risco.py:324 (_grafico :237)",
+              "fonte": "views/investimentos_risco.py:160 (_grafico :94)",
               "filhos": []
             }
           ]
@@ -323,14 +323,14 @@
           "resumo": "De onde veio a diferença para sua meta",
           "explicacao": "Compara, mês a mês, o rendimento da carteira com o de uma carteira montada exatamente na sua meta de alocação, e explica a diferença em três partes: Alocação (pesar mais ou menos uma classe), Seleção (escolher ativos melhores ou piores que a referência da classe) e Interação (a mistura das duas). Só aparece com meta de alocação definida e meses com dados completos.",
           "so_admin": false,
-          "fonte": "views/investimentos_atribuicao.py:105",
+          "fonte": "views/investimentos_atribuicao.py:77",
           "filhos": [
             {
               "nome": "Resumo e gráfico mês a mês",
               "resumo": "Frase-resumo e barras dos três efeitos",
               "explicacao": "Uma frase com o resultado acumulado da carteira contra a meta e um gráfico de barras com os três efeitos em cada mês, mais um losango com a diferença total.",
               "so_admin": false,
-              "fonte": "views/investimentos_atribuicao.py:133-147",
+              "fonte": "views/investimentos_atribuicao.py:97-109",
               "filhos": []
             },
             {
@@ -338,7 +338,7 @@
               "resumo": "Os efeitos somados para cada classe",
               "explicacao": "Tabela com alocação, seleção, interação e total para cada classe de ativo no período todo.",
               "so_admin": false,
-              "fonte": "views/investimentos_atribuicao.py:149",
+              "fonte": "views/investimentos_atribuicao.py:110",
               "filhos": []
             },
             {
@@ -346,7 +346,7 @@
               "resumo": "Uma caixa por mês com o detalhe",
               "explicacao": "Cada mês abre uma caixa com peso real, meta, retorno e referência de cada classe. Meses sem dados aparecem marcados como fora do acumulado.",
               "so_admin": false,
-              "fonte": "views/investimentos_atribuicao.py:156",
+              "fonte": "views/investimentos_atribuicao.py:117",
               "filhos": []
             }
           ]

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { GraficoBarras } from "./GraficoBarras"
 import { GraficoDispersao } from "./GraficoDispersao"
@@ -43,6 +43,42 @@ describe("gráficos genéricos do kit", () => {
     sem.unmount()
     const com = render(<GraficoLinha rotulo="x" dados={isolado} categoria="mes" series={[{ chave: "v", nome: "V", pontos: true }]} />)
     expect(com.container.querySelectorAll(".recharts-dot").length).toBe(1)
+  })
+  it("linha: série com area vira .recharts-area e as outras seguem linha", () => {
+    semAnimacao()
+    const { container } = render(
+      <GraficoLinha rotulo="Risco" dados={dados} categoria="mes"
+                    series={[{ chave: "receitas", nome: "Receitas", area: true }, { chave: "despesas", nome: "Despesas" }]} />,
+    )
+    expect(container.querySelectorAll(".recharts-area").length).toBe(1)
+    expect(container.querySelectorAll(".recharts-line").length).toBe(1)
+  })
+  it("barras: sinal sem empilhado não quebra", () => {
+    semAnimacao()
+    const { container } = render(<GraficoBarras rotulo="s" dados={dados} categoria="mes" series={series} sinal />)
+    expect(container.querySelectorAll(".recharts-bar-rectangle").length).toBe(6)
+  })
+  it("barras: sinal com empilhado desenha uma barra por série e categoria", () => {
+    semAnimacao()
+    const neg = [{ mes: "Jan", a: 10, b: -5 }, { mes: "Fev", a: -2, b: 4 }]
+    const { container } = render(
+      <GraficoBarras rotulo="s" dados={neg} categoria="mes" empilhado sinal
+                     series={[{ chave: "a", nome: "A" }, { chave: "b", nome: "B" }]} />,
+    )
+    expect(container.querySelectorAll(".recharts-bar-rectangle").length).toBe(4)
+  })
+  it("barras: extrasTooltip mostra a linha extra na dica", async () => {
+    semAnimacao()
+    const comExtra = [{ mes: "Jan", a: 10, total: 7 }, { mes: "Fev", a: 4, total: 3 }]
+    const { container } = render(
+      <GraficoBarras rotulo="s" dados={comExtra} categoria="mes" series={[{ chave: "a", nome: "A" }]}
+                     extrasTooltip={[{ chave: "total", nome: "Total" }]} formatar={(v) => `n${v}`} />,
+    )
+    const alvo = container.querySelector(".recharts-wrapper") as HTMLElement
+    // jsdom devolve caixa vazia: sem isto o Recharts não converte o mouse em ponto do gráfico.
+    alvo.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 300, right: 640, bottom: 300, x: 0, y: 0, toJSON: () => ({}) })
+    fireEvent.mouseMove(alvo, { clientX: 150, clientY: 100 })
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Total: n7")
   })
   it("pizza: uma fatia por item", () => {
     semAnimacao()

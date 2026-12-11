@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 
 from api.investimentos_payload import (
+    montar_atribuicao,
     montar_base,
     montar_correlacao,
     montar_dashboard,
@@ -9,6 +10,7 @@ from api.investimentos_payload import (
     montar_historico,
     montar_macro,
     montar_proventos_ativo,
+    montar_risco,
 )
 
 router = APIRouter(prefix="/api")
@@ -48,3 +50,13 @@ def historico() -> dict:
 def proventos_ativo(situacao: str | None = None, periodo: str | None = None,
                     agrup: str | None = None, ativos: str | None = None) -> dict:
     return montar_proventos_ativo(situacao, periodo, agrup, ativos)
+
+
+@router.get("/investimentos/risco")
+def risco() -> dict:
+    return montar_risco()
+
+
+@router.get("/investimentos/atribuicao")
+def atribuicao() -> dict:
+    return montar_atribuicao()
