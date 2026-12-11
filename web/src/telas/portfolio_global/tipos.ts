@@ -1,4 +1,6 @@
-// Espelha api/portfolio_global_payload.py::montar_portfolio_global (etapas 4h1 e 4h2).
+// Espelha api/portfolio_global_payload.py::montar_portfolio_global (etapas 4h1, 4h2 e 4h3a).
+import type { PontoTempo, SerieTempo } from "@/kit/GraficoLinhasTempo"
+
 // Todo número chega formatado pela API; o front só exibe. Sem regra financeira aqui.
 
 export interface CartaoPg { id: string; titulo: string; valor: string; cor: string; detalhe?: string | null; ajuda?: string }
@@ -47,6 +49,35 @@ export interface AnalisePg {
   }
 }
 
+/** Cartão do Black-Litterman: `ajuda` vira o `title`; `delta`/`positivo` só no benchmark e na confiança. */
+export interface CartaoBl {
+  id: string; titulo: string; valor: string; ajuda: string
+  cor?: string; positivo?: boolean | null; delta?: string | null; motor?: string; fonte?: string
+}
+export interface TextosBl { meta: string; bl: string; real: string; diferenca?: string; z?: string; alpha?: string; pi?: string; mu?: string }
+/** Linha por ativo; números em % (0–100) só para ordenar, o texto exibido vem em `textos`. */
+export interface LinhaBl {
+  ativo: string; classe: string; meta: number | null; bl: number | null; real: number | null; diferenca: number | null
+  z: number | null; alpha: number | null; pi: number | null; mu: number | null; textos: TextosBl
+}
+export interface LinhaClasseBl { classe: string; meta: number | null; bl: number | null; real: number | null; textos: TextosBl }
+export interface PontoXY { x: number; y: number }
+export interface MarcadorFronteira extends PontoXY { nome: string; cor: string }
+export interface FronteiraBl {
+  rotulo: string; cor: string; eixo_x: string; eixo_y: string
+  pontos: PontoXY[]; marcadores: MarcadorFronteira[]; nota: string
+}
+export interface BenchmarkBl {
+  titulo: string; info: string | null; pesos: string | null; cartoes: CartaoBl[]
+  series: SerieTempo[]; pontos: PontoTempo[]; eixo_y: string; nota: string | null
+}
+export interface BlackLittermanPg {
+  titulo: string; intro: string; info: string | null; aviso_teorico: string | null
+  parametros: CartaoBl[]; confianca: CartaoBl[]; tabela: LinhaBl[]; por_classe: LinhaClasseBl[]
+  nota_por_classe: string | null; fronteira: FronteiraBl | null
+  como_score: { titulo: string; texto: string } | null; benchmark: BenchmarkBl | null
+}
+
 export interface PortfolioGlobal {
   titulo: string
   subtitulo: string
@@ -57,4 +88,5 @@ export interface PortfolioGlobal {
   alocacao: AlocacaoPg | null
   leitura: LeituraPg | null
   analise: AnalisePg | null
+  black_litterman: BlackLittermanPg | null
 }

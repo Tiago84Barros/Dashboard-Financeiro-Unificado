@@ -1,12 +1,13 @@
-"""Payload do Portfólio Global (etapas 4h1 e 4h2), só leitura.
+"""Payload do Portfólio Global (etapas 4h1, 4h2 e 4h3a), só leitura.
 
 As três carteiras lidas como um único patrimônio: concentração, top-N,
-métricas, qualidade por classe e composição (4h1, ``core.portfolio_global_tela``)
-e correlação, fatores, risco e papéis (4h2, ``core.portfolio_global_analise``).
+métricas, qualidade por classe e composição (4h1, ``core.portfolio_global_tela``),
+correlação, fatores, risco e papéis (4h2, ``core.portfolio_global_analise``)
+e o Black-Litterman com o benchmark composto (4h3a, ``core.portfolio_global_bl``).
 As contas são as mesmas do Streamlit.
 
 Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo,
-Black-Litterman, recomendações, aporte e o chat. A API não grava nada: nem
+recomendações, aporte e o chat. A API não grava nada: nem
 alocação, nem lacuna. Avisos e detalhes técnicos vão nas listas do payload.
 """
 from __future__ import annotations
@@ -18,23 +19,26 @@ from api.comum import TelaIndisponivel
 from api.investimentos_payload import _json_seguro
 from core import portfolio_global_tela as tela
 from core.global_portfolio.aggregate import montar_posicoes
+from core.global_portfolio.returns import retornos_mensais
 from core.portfolio.repository import load_active_snapshots, load_allocation_targets
 from core.portfolio_global_analise import montar_analise
+from core.portfolio_global_bl import montar_black_litterman
 
 _log = logging.getLogger("api")
 
 TITULO = "🌐 Portfólio Global"
 SUBTITULO = "As três carteiras lidas como um único patrimônio."
-NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo, o Black-Litterman, "
-        "as recomendações, o aporte e o chat continuam no Streamlit por enquanto.")
+NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo, as recomendações, "
+        "o aporte e o chat continuam no Streamlit por enquanto.")
 AVISO_ANALISE_FALHOU = ("A correlação, os fatores, o risco e os papéis não puderam "
                         "ser calculados agora.")
+AVISO_BL_FALHOU = "O Black-Litterman não pôde ser calculado agora."
 
 
 def _base() -> dict[str, Any]:
     return {"titulo": TITULO, "subtitulo": SUBTITULO, "nota": NOTA, "info": None,
             "avisos": [], "detalhes": [], "alocacao": None, "leitura": None,
-            "analise": None}
+            "analise": None, "black_litterman": None}
 
 
 def _alocacao(alvos: dict, total_brl: float | None, renda_fixa: float | None) -> dict:
@@ -73,19 +77,30 @@ def montar_portfolio_global() -> dict[str, Any]:
     out["detalhes"] = leitura.pop("detalhes")
     out["leitura"] = leitura or None
     if out["leitura"] is not None:
-        _analise(out, snapshots, alvos, total_brl)
+        _analise(out, snapshots, alvos, total_brl, alocacao.get("renda_fixa"))
     return _json_seguro(out)
 
 
-def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None) -> None:
-    """Correlação, fatores, risco e papéis, na ordem do Streamlit.
+def _carregar_carteira() -> dict:
+    """Posições reais do dono, só leitura (a mesma fonte do Streamlit)."""
+    from core.investimentos import get_carteira
 
-    Uma falha aqui não derruba a composição já montada: vira um aviso que
-    nomeia a parte que faltou, e o detalhe vai só para o log.
+    return get_carteira()
+
+
+def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
+             renda_fixa: float | None) -> None:
+    """Correlação, fatores, risco, papéis e Black-Litterman, na ordem do Streamlit.
+
+    Uma única chamada a ``retornos_mensais``, como em ``render()`` da view:
+    a análise e o Black-Litterman leem o mesmo quadro. Uma falha aqui não
+    derruba a composição já montada: vira um aviso que nomeia a parte que
+    faltou, e o detalhe vai só para o log.
     """
     try:
         df = montar_posicoes(snapshots, alvos, total_brl=total_brl)
-        analise = montar_analise(df)
+        ret, cob = retornos_mensais(df)
+        analise = montar_analise(df, retornos=lambda _d: (ret, cob))
     except Exception:  # noqa: BLE001 - a composição continua de pé
         _log.warning("Falha ao calcular a análise do portfólio global", exc_info=True)
         out["avisos"].append(AVISO_ANALISE_FALHOU)
@@ -93,3 +108,14 @@ def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None) -
     out["avisos"].extend(analise.pop("avisos"))
     out["detalhes"].extend(analise.pop("detalhes"))
     out["analise"] = analise
+    try:
+        painel = montar_black_litterman(df, ret, alvos, renda_fixa,
+                                        carregar_carteira=_carregar_carteira)
+    except Exception:  # noqa: BLE001 - a análise continua de pé
+        _log.warning("Falha ao montar o Black-Litterman do portfólio global",
+                     exc_info=True)
+        out["avisos"].append(AVISO_BL_FALHOU)
+        return
+    out["avisos"].extend(painel.pop("avisos"))
+    out["detalhes"].extend(painel.pop("detalhes"))
+    out["black_litterman"] = painel

@@ -1,4 +1,4 @@
-"""Tela Portfólio Global na API web (etapas 4h1 e 4h2). Dado sintético.
+"""Tela Portfólio Global na API web (etapas 4h1, 4h2 e 4h3a). Dado sintético.
 
 As contas são as de ``core.portfolio_global_tela``, conferidas contra o
 Streamlit em ``tests/test_portfolio_global_tela.py``. Aqui se confere o
@@ -37,15 +37,28 @@ _ANALISE_FALSA = {"correlacao": {"info": "c"}, "fatores": {"info": "f"},
                   "avisos": ["aviso da análise"], "detalhes": ["detalhe da análise"]}
 
 
+_BL_FALSO = {"titulo": "bl", "info": None, "tabela": [{"ativo": "AAAA3"}],
+             "avisos": ["aviso do BL"], "detalhes": ["detalhe do BL"]}
+
+
 @pytest.fixture(autouse=True)
 def _analise_sem_preco(monkeypatch):
-    """Sem banco de preço no teste: a análise é trocada por uma resposta fixa."""
+    """Sem banco de preço no teste: retornos, análise e Black-Litterman são
+    trocados por respostas fixas."""
+    import pandas as pd
+
+    from core.global_portfolio.returns import Cobertura
+
     chamadas = []
 
-    def falsa(df):
+    def falsa(df, *, retornos=None):
         chamadas.append(df)
         return json.loads(json.dumps(_ANALISE_FALSA))
+    monkeypatch.setattr(pgp, "retornos_mensais", lambda df: (
+        pd.DataFrame(), Cobertura((), tuple(df["symbol"]), 0.0, 0)))
     monkeypatch.setattr(pgp, "montar_analise", falsa)
+    monkeypatch.setattr(pgp, "montar_black_litterman",
+                        lambda *a, **k: json.loads(json.dumps(_BL_FALSO)))
     return chamadas
 
 
@@ -68,8 +81,8 @@ def test_leitura_completa_igual_ao_core(monkeypatch):
     esperado = tela.montar_leitura(_snaps(), _ALVOS, total_brl=100000.0)
     assert out["titulo"] == "🌐 Portfólio Global"
     assert out["info"] is None
-    assert out["avisos"] == [*esperado["avisos"], "aviso da análise"]
-    assert out["detalhes"] == [*esperado["detalhes"], "detalhe da análise"]
+    assert out["avisos"] == [*esperado["avisos"], "aviso da análise", "aviso do BL"]
+    assert out["detalhes"] == [*esperado["detalhes"], "detalhe da análise", "detalhe do BL"]
     for chave in ("concentracao", "top_n", "metricas", "qualidade", "composicao"):
         assert out["leitura"][chave] == json.loads(json.dumps(esperado[chave]))
     json.dumps(out)  # serializável
@@ -157,12 +170,9 @@ def test_analise_real_sem_serie_avisa_na_ordem_do_streamlit(monkeypatch):
     vêm depois dos da composição — a ordem em que o Streamlit os mostra."""
     import pandas as pd
 
-    from core.global_portfolio.returns import Cobertura
 
     _fontes(monkeypatch)
-    real = functools.partial(
-        analise_core.montar_analise, serie_fatores=pd.DataFrame,
-        retornos=lambda df: (pd.DataFrame(), Cobertura((), tuple(df["symbol"]), 0.0, 0)))
+    real = functools.partial(analise_core.montar_analise, serie_fatores=pd.DataFrame)
     monkeypatch.setattr(pgp, "montar_analise", real)
     out = pgp.montar_portfolio_global()
     composicao = tela.montar_leitura(_snaps(), _ALVOS, total_brl=100000.0)["avisos"]
@@ -179,7 +189,7 @@ def test_analise_real_sem_serie_avisa_na_ordem_do_streamlit(monkeypatch):
 def test_falha_na_analise_nao_derruba_a_composicao(monkeypatch):
     _fontes(monkeypatch)
 
-    def quebra(df):
+    def quebra(df, **_k):
         raise RuntimeError("host=segredo")
     monkeypatch.setattr(pgp, "montar_analise", quebra)
     out = pgp.montar_portfolio_global()
@@ -197,7 +207,80 @@ def test_sem_leitura_nao_calcula_analise(monkeypatch, _analise_sem_preco):
 
 
 def test_nota_diz_o_que_ficou_no_streamlit():
-    for parte in ("alocação-alvo", "Black-Litterman", "recomendações", "aporte", "chat"):
+    for parte in ("alocação-alvo", "recomendações", "aporte", "chat"):
         assert parte in pgp.NOTA
-    for parte in ("correlação", "fatores", "risco", "papéis"):
+    for parte in ("correlação", "fatores", "risco", "papéis", "Black-Litterman"):
         assert parte not in pgp.NOTA
+
+
+# -- Black-Litterman (4h3a) ------------------------------------------------------
+
+def test_black_litterman_vem_no_payload_com_avisos_depois_da_analise(monkeypatch):
+    _fontes(monkeypatch)
+    out = pgp.montar_portfolio_global()
+    assert out["black_litterman"] == {"titulo": "bl", "info": None,
+                                      "tabela": [{"ativo": "AAAA3"}]}
+    assert out["avisos"][-2:] == ["aviso da análise", "aviso do BL"]
+    assert out["detalhes"][-2:] == ["detalhe da análise", "detalhe do BL"]
+
+
+def test_bl_e_analise_leem_o_mesmo_quadro_de_retornos(monkeypatch):
+    """Uma chamada a retornos_mensais por payload, como no render() da view."""
+    import pandas as pd
+
+    from core.global_portfolio.returns import Cobertura
+
+    _fontes(monkeypatch)
+    quadro = pd.DataFrame({"AAAA3": [0.01, 0.02]})
+    cob = Cobertura(("AAAA3",), (), 1.0, 2)
+    chamadas, vistos = [], {}
+    monkeypatch.setattr(pgp, "retornos_mensais",
+                        lambda df: chamadas.append(df) or (quadro, cob))
+
+    def analise(df, *, retornos):
+        vistos["analise"] = retornos(df)
+        return json.loads(json.dumps(_ANALISE_FALSA))
+
+    def painel(df, ret, alvos, renda_fixa, *, carregar_carteira):
+        vistos["bl"] = (ret, alvos, renda_fixa, carregar_carteira)
+        return json.loads(json.dumps(_BL_FALSO))
+    monkeypatch.setattr(pgp, "montar_analise", analise)
+    monkeypatch.setattr(pgp, "montar_black_litterman", painel)
+    pgp.montar_portfolio_global()
+    assert len(chamadas) == 1
+    assert vistos["analise"][0] is quadro and vistos["bl"][0] is quadro
+    assert vistos["bl"][1] == _ALVOS and vistos["bl"][2] == 0.1
+    assert vistos["bl"][3] is pgp._carregar_carteira
+
+
+def test_falha_no_bl_nao_derruba_a_analise(monkeypatch):
+    _fontes(monkeypatch)
+
+    def quebra(*_a, **_k):
+        raise RuntimeError("host=segredo")
+    monkeypatch.setattr(pgp, "montar_black_litterman", quebra)
+    out = pgp.montar_portfolio_global()
+    assert out["black_litterman"] is None and out["analise"] is not None
+    assert out["avisos"][-1] == pgp.AVISO_BL_FALHOU
+    assert "segredo" not in json.dumps(out)
+
+
+def test_bl_real_com_dado_sintetico_serializa(monkeypatch):
+    """Montador de verdade, com retornos sintéticos e sem banco."""
+    from core import portfolio_global_bl as tela_bl
+    from tests.test_portfolio_global_bl import _calcular, _carteira, _cdi, _precos
+
+    _fontes(monkeypatch)
+    df_sint, ret_sint = _carteira()
+    monkeypatch.setattr(pgp, "montar_posicoes", lambda *a, **k: df_sint)
+    monkeypatch.setattr(pgp, "retornos_mensais", lambda df: (ret_sint, None))
+    monkeypatch.setattr(pgp, "montar_black_litterman", functools.partial(
+        tela_bl.montar_black_litterman, ler_restricoes=lambda rf: None,
+        calcular=_calcular, carregar_precos=_precos, ler_cdi=_cdi))
+    monkeypatch.setattr(pgp, "_carregar_carteira", lambda: {"data_source": "error"})
+    out = pgp.montar_portfolio_global()
+    bl = out["black_litterman"]
+    assert bl["info"] is None and len(bl["tabela"]) == 6
+    assert [m["nome"] for m in bl["fronteira"]["marcadores"]] == ["Meta", "Black-Litterman"]
+    assert bl["benchmark"]["series"]
+    json.dumps(out)

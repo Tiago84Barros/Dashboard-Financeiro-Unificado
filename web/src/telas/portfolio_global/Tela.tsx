@@ -8,6 +8,7 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { Analise, Cartoes } from "./Analise"
 import { buscarPortfolioGlobal } from "./api"
+import { BlackLitterman } from "./BlackLitterman"
 import type { AlocacaoPg, AtivoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -135,6 +136,7 @@ function Conteudo({ p }: { p: PortfolioGlobal }) {
           <Analise a={p.analise} />
         </>
       )}
+      {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
       {p.avisos.length > 0 && (
         // Lista recolhida, como na Inteligência: cada seção já mostra "—" no lugar do dado que faltou.
         <details className="rounded-lg border" style={borda}>
@@ -149,7 +151,7 @@ function Conteudo({ p }: { p: PortfolioGlobal }) {
   )
 }
 
-/** Tela 🌐 Portfólio Global (etapas 4h1 e 4h2): só leitura — composição, correlação, fatores, risco e papéis. */
+/** Tela 🌐 Portfólio Global (etapas 4h1, 4h2 e 4h3a): só leitura — composição, correlação, fatores, risco, papéis e Black-Litterman. */
 export function TelaPortfolioGlobal() {
   return <CarregaDados buscar={buscarPortfolioGlobal}>{(p) => <Conteudo p={p} />}</CarregaDados>
 }
