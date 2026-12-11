@@ -28,6 +28,7 @@ from datetime import date
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from core import investimentos_tesouro_painel_tela as _nucleo
 from core.tesouro_venda import (
     LEVAR,
     SEM_RESPOSTA,
@@ -62,7 +63,7 @@ _TOM = {
     SEM_RESPOSTA: "var(--app-subtle, #6B7280)",
 }
 
-_ICONE = {LEVAR: "✓", VENDER: "⇄", SEM_RESPOSTA: "?"}
+_ICONE = _nucleo.ICONE
 
 TD_CSS = """
 <style>
@@ -213,14 +214,19 @@ TD_CSS = """
 # Formatação
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _reais(valor: float | None, *, sinal: bool = False) -> str:
-    if valor is None:
-        return "—"
-    corpo = f"{abs(valor):,.2f}".replace(",", "~").replace(".", ",").replace("~", ".")
-    if sinal:
-        marca = "+" if valor >= 0 else "−"
-        return f"{marca} R$ {corpo}"
-    return f"{'−' if valor < 0 else ''}R$ {corpo}"
+#: Os números e textos moram em ``core.investimentos_tesouro_painel_tela``; a
+#: tela web lê os mesmos. Aqui fica só a tradução para HTML e plotly.
+_reais = _nucleo.reais
+_rotulo_curto = _nucleo.rotulo_curto
+rotulos_escolha = _nucleo.rotulos_escolha
+
+#: Tom do chip de procedência, pelo nome que o núcleo dá a ele.
+_TOM_CHIP = {
+    "primario": "var(--app-primary, #00C896)",
+    "alerta": "var(--app-warning, #F6C90E)",
+    "sutil": "var(--app-subtle, #6B7280)",
+    "info": "var(--app-info, #4A9EFF)",
+}
 
 
 def _esc(texto) -> str:
@@ -236,39 +242,17 @@ def estado_html(*, data_curva: date | None, data_extrato: date | None,
                 data_movimentacao: date | None = None) -> str:
     """Chips de procedência: de que dia é o preço e de que dia é a posição.
 
-    As duas datas são diferentes e a diferença importa: a posição vem do
-    Extrato Analítico que o usuário importou, o preço vem da curva do Tesouro.
-    Número de mercado com cara de preço de hoje sobre extrato de um mês atrás
-    foi exatamente o defeito que o campo ``fonte_preco`` existe para impedir.
+    O conteúdo de cada chip vem de ``chips_estado`` do núcleo, que explica por
+    que as duas datas são diferentes.
     """
-    chips = []
-    if data_curva is not None:
-        idade = (hoje - data_curva).days
-        velha = idade > dias_curva_velha
-        tom = "var(--app-warning, #F6C90E)" if velha else "var(--app-primary, #00C896)"
-        extra = f" · {idade} dia{'s' if idade != 1 else ''} atrás" if idade > 0 else " · hoje"
-        chips.append(
-            f'<span class="td-chip" style="--td-tom: {tom};">'
-            f'Preço de mercado <b>{data_curva:%d/%m/%Y}</b>{extra}</span>')
-        if velha:
-            chips.append(
-                '<span class="td-chip" style="--td-tom: var(--app-warning, #F6C90E);">'
-                '<b>Curva desatualizada</b> — o ágio é o do último dia coletado'
-                '</span>')
-    else:
-        chips.append(
-            '<span class="td-chip" style="--td-tom: var(--app-subtle, #6B7280);">'
-            '<b>Sem preço de mercado</b> — valor do extrato</span>')
-    if data_extrato is not None:
-        chips.append(
-            '<span class="td-chip" style="--td-tom: var(--app-info, #4A9EFF);">'
-            f'Posição do extrato <b>{data_extrato:%d/%m/%Y}</b></span>')
-    elif data_movimentacao is not None:
-        chips.append(
-            '<span class="td-chip" style="--td-tom: var(--app-info, #4A9EFF);">'
-            f'Compras da movimentação até <b>{data_movimentacao:%d/%m/%Y}</b>'
-            '</span>')
-    return f'<div class="td-estado">{"".join(chips)}</div>'
+    chips = _nucleo.chips_estado(
+        data_curva=data_curva, data_extrato=data_extrato, hoje=hoje,
+        dias_curva_velha=dias_curva_velha, data_movimentacao=data_movimentacao)
+    corpo = "".join(
+        f'<span class="td-chip" style="--td-tom: {_TOM_CHIP[c["tom"]]};">'
+        f'{_esc(c["antes"])}<b>{_esc(c["negrito"])}</b>{_esc(c["depois"])}</span>'
+        for c in chips)
+    return f'<div class="td-estado">{corpo}</div>'
 
 
 def hero_html(resumo: dict, *, veredito: str, manchete: str, frase: str) -> str:
@@ -281,7 +265,7 @@ def hero_html(resumo: dict, *, veredito: str, manchete: str, frase: str) -> str:
     tom = _TOM.get(veredito, _TOM[SEM_RESPOSTA])
     return "".join([
         f'<div class="td-hero" style="--td-tom: {tom};">',
-        '<div class="td-hero-rotulo">Levar até o vencimento ou vender antes?</div>',
+        f'<div class="td-hero-rotulo">{_esc(_nucleo.PERGUNTA)}</div>',
         f'<div class="td-hero-valor">{_esc(manchete)}</div>',
         f'<div class="td-hero-frase">{_esc(frase)}</div>',
         _faixa_kpis_html(resumo),
@@ -290,27 +274,11 @@ def hero_html(resumo: dict, *, veredito: str, manchete: str, frase: str) -> str:
 
 
 def _faixa_kpis_html(resumo: dict) -> str:
-    venc = resumo.get("liquido_vencimento")
-    nota_venc = ("projeção parcial: algum título ficou sem preço"
-                 if resumo.get("projecao_parcial")
-                 else "pela taxa de recompra de hoje até cada vencimento")
-    if resumo.get("depende_do_indice"):
-        nota_venc += "; indexado projetado pelo índice implícito"
-    celulas = [
-        ("Se vender tudo hoje", _reais(resumo.get("liquido_hoje")),
-         "líquido de IR e IOF, pelo preço de recompra"),
-        ("Se levar tudo até o vencimento", _reais(venc), nota_venc),
-        ("Ganho de marcação hoje", _reais(resumo.get("ganho_mtm_liquido"),
-                                          sinal=resumo.get("ganho_mtm_liquido") is not None),
-         "já descontado o IR sobre o ganho"),
-        ("Imposto que a venda anteciparia", _reais(resumo.get("imposto_antecipado")),
-         "IR que carregar deixa para o vencimento"),
-    ]
     blocos = "".join(
-        f'<div class="td-kpi"><div class="td-kpi-rotulo">{_esc(r)}</div>'
-        f'<div class="td-kpi-valor">{v}</div>'
-        f'<div class="td-kpi-nota">{_esc(n)}</div></div>'
-        for r, v, n in celulas)
+        f'<div class="td-kpi"><div class="td-kpi-rotulo">{_esc(k["rotulo"])}</div>'
+        f'<div class="td-kpi-valor">{k["valor"]}</div>'
+        f'<div class="td-kpi-nota">{_esc(k["nota"])}</div></div>'
+        for k in _nucleo.kpis_hero(resumo))
     return f'<div class="td-faixa">{blocos}</div>'
 
 
@@ -325,28 +293,19 @@ def card_html(leitura: LeituraVenda) -> str:
     régua que decide. Faixa de marcação, histórico de oscilação e comparação
     com alternativa escolhida à mão saíram: nenhum deles muda a resposta.
     """
-    tom = _TOM[leitura.veredito]
-    venc = (f"vence em {leitura.vencimento:%d/%m/%Y}"
-            if leitura.vencimento else "sem vencimento no extrato")
-    celulas = [
-        ("Se vender hoje", _reais(leitura.liquido_hoje), "líquido de IR e IOF"),
-        ("Se levar até o fim", _reais(leitura.liquido_vencimento),
-         f"líquido, em {leitura.vencimento:%m/%Y}" if leitura.vencimento
-         else "sem prazo restante"),
-    ]
+    card = _nucleo.card_titulo(leitura)
     grade = "".join(
-        f'<div><div class="td-celula-rotulo">{_esc(r)}</div>'
-        f'<div class="td-celula-valor">{v}</div>'
-        f'<div class="td-celula-nota">{_esc(n)}</div></div>'
-        for r, v, n in celulas)
+        f'<div><div class="td-celula-rotulo">{_esc(c["rotulo"])}</div>'
+        f'<div class="td-celula-valor">{c["valor"]}</div>'
+        f'<div class="td-celula-nota">{_esc(c["nota"])}</div></div>'
+        for c in card["celulas"])
     return "".join([
-        f'<article class="td-card" style="--td-tom: {tom};">',
+        f'<article class="td-card" style="--td-tom: {_TOM[card["veredito"]]};">',
         '<div class="td-card-topo">'
-        f'<span class="td-card-nome">{_esc(leitura.titulo)}</span>'
-        f'<span class="td-card-venc">{_esc(venc)}</span></div>',
-        f'<span class="td-selo">{_ICONE[leitura.veredito]} '
-        f'{_esc(leitura.veredito_rotulo)}</span>',
-        f'<div class="td-regra">{_esc(leitura.veredito_motivo)}</div>',
+        f'<span class="td-card-nome">{_esc(card["titulo"])}</span>'
+        f'<span class="td-card-venc">{_esc(card["vencimento"])}</span></div>',
+        f'<span class="td-selo">{card["icone"]} {_esc(card["selo"])}</span>',
+        f'<div class="td-regra">{_esc(card["motivo"])}</div>',
         f'<div class="td-grade">{grade}</div>',
         "</article>",
     ])
@@ -366,11 +325,6 @@ def cards_html(leituras) -> str:
 # Figuras
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _rotulo_curto(titulo: str) -> str:
-    """"Tesouro IPCA+ 2032" → "IPCA+ 2032": o eixo não precisa repetir o emissor."""
-    return str(titulo or "").replace("Tesouro ", "").strip() or "—"
-
-
 def fig_carregar_vs_vender(leituras) -> go.Figure:
     """Barras horizontais: investido × líquido hoje × líquido no vencimento.
 
@@ -382,26 +336,26 @@ def fig_carregar_vs_vender(leituras) -> go.Figure:
     Título sem projeção entra com ``None`` na terceira barra — barra ausente é
     lacuna visível; barra em zero seria afirmação falsa.
     """
-    ordenadas = sorted(leituras, key=lambda lv: lv.liquido_hoje or 0.0)
-    nomes = [_rotulo_curto(lv.titulo) for lv in ordenadas]
+    linhas = _nucleo.barras(leituras)
+    nomes = [linha["nome"] for linha in linhas]
     fig = go.Figure()
     fig.add_trace(go.Bar(
-        name="Investido", y=nomes, x=[lv.valor_investido for lv in ordenadas],
+        name="Investido", y=nomes, x=[linha["investido"] for linha in linhas],
         orientation="h", marker_color=_FIG_INVESTIDO,
         hovertemplate="<b>%{y}</b><br>Investido: R$ %{x:,.2f}<extra></extra>"))
     fig.add_trace(go.Bar(
         name="Líquido se vender hoje", y=nomes,
-        x=[lv.liquido_hoje for lv in ordenadas], orientation="h",
+        x=[linha["liquido_hoje"] for linha in linhas], orientation="h",
         marker_color=_FIG_VENDER,
         hovertemplate="<b>%{y}</b><br>Vendendo hoje: R$ %{x:,.2f}<extra></extra>"))
     fig.add_trace(go.Bar(
         name="Líquido no vencimento", y=nomes,
-        x=[lv.liquido_vencimento for lv in ordenadas], orientation="h",
+        x=[linha["liquido_vencimento"] for linha in linhas], orientation="h",
         marker_color=_FIG_VENCIMENTO,
         # O rótulo existe porque a escala é compartilhada: ao lado de uma
         # posição de R$ 93 mil, uma de R$ 2,4 mil vira traço e some. O número
         # impresso devolve a leitura ao título pequeno sem distorcer o eixo.
-        text=[_reais(lv.liquido_vencimento) for lv in ordenadas],
+        text=[linha["texto_vencimento"] for linha in linhas],
         textposition="outside", cliponaxis=False,
         textfont={"size": 10, "color": _GRAFICO_NEUTRO},
         hovertemplate="<b>%{y}</b><br>No vencimento: R$ %{x:,.2f}<extra></extra>"))
@@ -420,34 +374,14 @@ def fig_carregar_vs_vender(leituras) -> go.Figure:
     return fig
 
 
-def rotulos_escolha(leituras: list[LeituraVenda]) -> list[str]:
-    """Os nomes que a caixa de escolha do gráfico oferece, sem ambiguidade.
-
-    O nome do papel basta na quase totalidade dos casos. Quando dois títulos
-    da carteira repetem o nome, só ele deixaria quem escolhe no escuro — aí o
-    vencimento entra para desempatar, e entra **só nos repetidos**: carregar
-    a data em todos para resolver dois seria pagar no lugar errado.
-    """
-    nomes = [leitura.titulo for leitura in leituras]
-    repetidos = {nome for nome in nomes if nomes.count(nome) > 1}
-    saida = []
-    for leitura in leituras:
-        if leitura.titulo in repetidos and leitura.vencimento:
-            saida.append(f"{leitura.titulo} · vence em "
-                         f"{leitura.vencimento.strftime('%d/%m/%Y')}")
-        else:
-            saida.append(leitura.titulo)
-    return saida
-
-
 def nome_grafico_html(leitura: LeituraVenda) -> str:
     """A etiqueta do título acima do gráfico dele, com o vencimento ao lado.
 
     Vive aqui, e não na view, porque é apresentação: a view passou a desenhar
     um gráfico por papel e precisa dizer de quem é cada um sem montar HTML.
     """
-    venc = leitura.vencimento
-    prazo = f" · vence em {venc.strftime('%d/%m/%Y')}" if venc else ""
+    prazo = _nucleo.prazo_grafico(leitura)
+    prazo = f" · {prazo}" if prazo else ""
     return (f'<div class="td-grafico-nome">{_esc(leitura.titulo)}'
             f'<span class="td-grafico-prazo">{prazo}</span></div>')
 
@@ -478,55 +412,52 @@ def fig_titulo(leitura: LeituraVenda, serie: list[dict],
     de hoje, não observação. Em título indexado, nem isso — depende do índice
     que vier, e o rótulo do painel diz.
     """
-    pontos = [p for p in serie if p.get("mtm_pct") is not None]
-    com_oscilacao = len(pontos) > 1
-
-    titulo_reais = "Quanto você terá, em reais"
-    if leitura.depende_do_indice:
-        titulo_reais += "  (o trecho futuro depende do índice projetado)"
+    dados = _nucleo.grafico_titulo(leitura, serie, trajetoria)
+    com_oscilacao = dados["titulo_oscilacao"] is not None
+    titulo_reais = dados["titulo_reais"]
 
     if com_oscilacao:
         fig = make_subplots(
             rows=2, cols=1, shared_xaxes=False, vertical_spacing=0.19,
             row_heights=[0.62, 0.38],
-            subplot_titles=(titulo_reais, "Oscilação da marcação"))
+            subplot_titles=(titulo_reais, dados["titulo_oscilacao"]))
     else:
         fig = make_subplots(rows=1, cols=1, subplot_titles=(titulo_reais,))
 
-    if pontos:
+    if dados["mercado"]:
         fig.add_trace(go.Scatter(
-            name="Valor de mercado", x=[p["data"] for p in pontos],
-            y=[p["valor_bruto"] for p in pontos], mode="lines",
+            name="Valor de mercado", x=[p["data"] for p in dados["mercado"]],
+            y=[p["valor"] for p in dados["mercado"]], mode="lines",
             line={"color": _FIG_VENDER, "width": 1.9},
             hovertemplate="%{x|%d/%m/%Y}<br>Mercado: R$ %{y:,.2f}<extra></extra>"),
             row=1, col=1)
-        curva = [p for p in pontos if p.get("valor_curva")]
-        if curva:
+        if dados["curva"]:
             fig.add_trace(go.Scatter(
                 name="Pela taxa que você contratou",
-                x=[p["data"] for p in curva],
-                y=[p["valor_curva"] for p in curva], mode="lines",
+                x=[p["data"] for p in dados["curva"]],
+                y=[p["valor"] for p in dados["curva"]], mode="lines",
                 line={"color": _FIG_CURVA, "width": 1.4, "dash": "dot"},
                 hovertemplate="%{x|%d/%m/%Y}<br>Pela taxa contratada: "
                               "R$ %{y:,.2f}<extra></extra>"),
                 row=1, col=1)
 
-    if trajetoria:
+    if dados["trajetoria"]:
         fig.add_trace(go.Scatter(
             name="Levando até o vencimento",
-            x=[p["data"] for p in trajetoria],
-            y=[p["valor_bruto"] for p in trajetoria], mode="lines",
+            x=[p["data"] for p in dados["trajetoria"]],
+            y=[p["valor"] for p in dados["trajetoria"]], mode="lines",
             line={"color": _FIG_VENCIMENTO, "width": 1.9, "dash": "dash"},
             hovertemplate="%{x|%d/%m/%Y}<br>Carregando: R$ %{y:,.2f}"
                           "<extra></extra>"),
             row=1, col=1)
 
-    if leitura.liquido_vencimento is not None and leitura.vencimento:
+    final = dados["final"]
+    if final is not None:
         fig.add_trace(go.Scatter(
-            name="Líquido no vencimento", x=[leitura.vencimento],
-            y=[leitura.liquido_vencimento], mode="markers+text",
+            name="Líquido no vencimento", x=[final["data"]],
+            y=[final["valor"]], mode="markers+text",
             marker={"color": _FIG_VENCIMENTO, "size": 10, "symbol": "diamond"},
-            text=[_reais(leitura.liquido_vencimento)],
+            text=[final["texto"]],
             textposition="middle left", cliponaxis=False,
             textfont={"size": 11, "color": _GRAFICO_NEUTRO},
             hovertemplate="No vencimento, já com IR: R$ %{y:,.2f}<extra></extra>"),
@@ -534,8 +465,8 @@ def fig_titulo(leitura: LeituraVenda, serie: list[dict],
 
     if com_oscilacao:
         fig.add_trace(go.Scatter(
-            name="Marcação", x=[p["data"] for p in pontos],
-            y=[p["mtm_pct"] * 100 for p in pontos], mode="lines",
+            name="Marcação", x=[p["data"] for p in dados["oscilacao"]],
+            y=[p["pct"] for p in dados["oscilacao"]], mode="lines",
             line={"color": _FIG_VENDER, "width": 1.6}, showlegend=False,
             hovertemplate="%{x|%d/%m/%Y}<br>Marcação: %{y:+.2f}%<extra></extra>"),
             row=2, col=1)

@@ -1,0 +1,1771 @@
+{
+ "agio_vender": {
+  "lacunas": [],
+  "retorno": true,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🏦</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Tesouro Direto — levar até o vencimento ou vender antes</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">2 títulos com taxa contratada por lote</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "\n<style>\n.td-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 7px;\n    margin: 2px 0 10px; }\n.td-chip {\n    --td-tom: var(--app-muted, #8A99AE);\n    display: inline-flex; align-items: center; gap: 5px;\n    padding: 4px 10px;\n    border: 1px solid color-mix(in srgb, var(--td-tom) 30%, transparent);\n    border-radius: 999px;\n    background: color-mix(in srgb, var(--td-tom) 10%, transparent);\n    color: var(--app-text, #E2E8F0);\n    font-size: .66rem; font-weight: 700; white-space: nowrap;\n}\n.td-chip b { color: var(--td-tom); font-weight: 820; }\n.td-hero {\n    --td-tom: var(--app-primary, #00C896);\n    margin: 0 0 14px; padding: 20px 24px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-left: 3px solid var(--td-tom);\n    border-radius: 14px;\n    background: linear-gradient(135deg,\n        color-mix(in srgb, var(--td-tom) 10%, transparent),\n        var(--app-surface-raised, #171D2B) 58%);\n}\n.td-hero-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .64rem; font-weight: 700; letter-spacing: .09em;\n    text-transform: uppercase;\n}\n.td-hero-valor {\n    margin: 6px 0 6px;\n    color: var(--td-tom);\n    font-size: 1.7rem; font-weight: 860; line-height: 1.15;\n}\n.td-hero-frase {\n    color: var(--app-text, #E2E8F0);\n    font-size: .82rem; line-height: 1.5; max-width: 72ch;\n}\n.td-faixa {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));\n    gap: 10px; margin: 16px 0 0;\n}\n.td-kpi {\n    padding: 12px 14px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-radius: 11px;\n    background: var(--app-surface, #121725);\n}\n.td-kpi-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .6rem; font-weight: 700; letter-spacing: .07em;\n    text-transform: uppercase;\n}\n.td-kpi-valor {\n    margin-top: 3px;\n    color: var(--app-text, #E2E8F0);\n    font-size: 1.15rem; font-weight: 820;\n    font-variant-numeric: tabular-nums;\n}\n.td-kpi-nota {\n    margin-top: 2px;\n    color: var(--app-subtle, #6B7280);\n    font-size: .66rem; line-height: 1.35;\n}\n.td-cards {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));\n    gap: 12px; margin: 6px 0 2px;\n}\n.td-card {\n    --td-tom: var(--app-info, #4A9EFF);\n    display: flex; flex-direction: column; gap: 9px;\n    padding: 15px 17px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-top: 2px solid var(--td-tom);\n    border-radius: 13px;\n    background: var(--app-surface-raised, #171D2B);\n}\n.td-card-topo {\n    display: flex; align-items: baseline; justify-content: space-between;\n    gap: 10px;\n}\n.td-card-nome {\n    color: var(--app-text, #E2E8F0);\n    font-size: .95rem; font-weight: 800; line-height: 1.25;\n}\n.td-card-venc {\n    color: var(--app-subtle, #6B7280);\n    font-size: .64rem; font-weight: 700; white-space: nowrap;\n}\n.td-selo {\n    display: inline-flex; align-items: center; gap: 6px;\n    align-self: flex-start; padding: 3px 10px;\n    border: 1px solid color-mix(in srgb, var(--td-tom) 38%, transparent);\n    border-radius: 999px;\n    background: color-mix(in srgb, var(--td-tom) 13%, transparent);\n    color: var(--td-tom);\n    font-size: .66rem; font-weight: 800;\n}\n.td-grade {\n    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));\n    gap: 8px 14px;\n    padding: 9px 0 1px;\n    border-top: 1px solid var(--app-border, rgba(148,163,184,.14));\n}\n.td-celula-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .58rem; font-weight: 700; letter-spacing: .06em;\n    text-transform: uppercase;\n}\n.td-celula-valor {\n    color: var(--app-text, #E2E8F0);\n    font-size: .92rem; font-weight: 800;\n    font-variant-numeric: tabular-nums;\n}\n.td-celula-nota {\n    color: var(--app-subtle, #6B7280);\n    font-size: .62rem; line-height: 1.3;\n}\n.td-regra {\n    padding: 9px 12px;\n    border-left: 2px solid var(--td-tom);\n    border-radius: 0 8px 8px 0;\n    background: color-mix(in srgb, var(--td-tom) 8%, transparent);\n    color: var(--app-text, #E2E8F0);\n    font-size: .74rem; line-height: 1.45;\n}\n.td-regra b { color: var(--td-tom); font-weight: 840; }\n/* Nome do título acima do gráfico dele. Com um gráfico por papel, sem esta\n   etiqueta a sequência vira uma pilha de curvas sem dono. */\n.td-grafico-nome {\n    margin: 14px 0 -8px; padding-left: 2px;\n    color: var(--app-text, #E2E8F0);\n    font-size: .92rem; font-weight: 800; letter-spacing: .01em;\n}\n.td-grafico-prazo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .78rem; font-weight: 600;\n}\n</style>\n<div class=\"td-estado\"><span class=\"td-chip\" style=\"--td-tom: var(--app-primary, #00C896);\">Preço de mercado <b>02/10/2026</b> · hoje</span><span class=\"td-chip\" style=\"--td-tom: var(--app-info, #4A9EFF);\">Posição do extrato <b>30/09/2026</b></span></div><div class=\"td-hero\" style=\"--td-tom: var(--app-warning, #F6C90E);\"><div class=\"td-hero-rotulo\">Levar até o vencimento ou vender antes?</div><div class=\"td-hero-valor\">Vale vender Tesouro Prefixado 2028; os demais, leve até o vencimento</div><div class=\"td-hero-frase\">Vender antes só compensa se o dinheiro for para algo que renda mais do que o título já entrega até o vencimento, descontado o imposto que a venda antecipa. Há oferta do Tesouro hoje que passa dessa conta — o card do título diz qual.</div><div class=\"td-faixa\"><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Se vender tudo hoje</div><div class=\"td-kpi-valor\">R$ 18.825,00</div><div class=\"td-kpi-nota\">líquido de IR e IOF, pelo preço de recompra</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Se levar tudo até o vencimento</div><div class=\"td-kpi-valor\">R$ 22.815,34</div><div class=\"td-kpi-nota\">pela taxa de recompra de hoje até cada vencimento; indexado projetado pelo índice implícito</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Ganho de marcação hoje</div><div class=\"td-kpi-valor\">+ R$ 102,89</div><div class=\"td-kpi-nota\">já descontado o IR sobre o ganho</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Imposto que a venda anteciparia</div><div class=\"td-kpi-valor\">R$ 675,00</div><div class=\"td-kpi-nota\">IR que carregar deixa para o vencimento</div></div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🎯</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Por título</span></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div class=\"td-cards\"><article class=\"td-card\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro IPCA+ 2029</span><span class=\"td-card-venc\">vence em 15/05/2029</span></div><span class=\"td-selo\">✓ Leve até o vencimento</span><div class=\"td-regra\">Vender hoje realizaria a perda de R$ 388,16 da marcação; carregando até o vencimento você recebe a taxa que contratou.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 10.275,00</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">R$ 13.403,98</div><div class=\"td-celula-nota\">líquido, em 05/2029</div></div></div></article><article class=\"td-card\" style=\"--td-tom: var(--app-warning, #F6C90E);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro Prefixado 2028</span><span class=\"td-card-venc\">vence em 01/01/2028</span></div><span class=\"td-selo\">⇄ Vale vender e reaplicar</span><div class=\"td-regra\">Vendendo hoje e comprando Tesouro Prefixado 2032 2032 a 25,00% a.a., você termina acima de carregar: a troca precisa render mais de 9,75% a.a. até 01/2028, e essa oferta passa disso.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 8.550,00</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">R$ 9.411,36</div><div class=\"td-celula-nota\">líquido, em 01/2028</div></div></div></article></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "plotly_chart",
+    [
+     {
+      "data": [
+       {
+        "hovertemplate": "<b>%{y}</b><br>Investido: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#8792A6"
+        },
+        "name": "Investido",
+        "orientation": "h",
+        "type": "bar",
+        "x": [
+         6000.0,
+         9000.0
+        ],
+        "y": [
+         "Prefixado 2028",
+         "IPCA+ 2029"
+        ]
+       },
+       {
+        "hovertemplate": "<b>%{y}</b><br>Vendendo hoje: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#3B82F6"
+        },
+        "name": "Líquido se vender hoje",
+        "orientation": "h",
+        "type": "bar",
+        "x": [
+         8550.0,
+         10275.0
+        ],
+        "y": [
+         "Prefixado 2028",
+         "IPCA+ 2029"
+        ]
+       },
+       {
+        "cliponaxis": false,
+        "hovertemplate": "<b>%{y}</b><br>No vencimento: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#0D9488"
+        },
+        "name": "Líquido no vencimento",
+        "orientation": "h",
+        "text": [
+         "R$ 9.411,36",
+         "R$ 13.403,98"
+        ],
+        "textfont": {
+         "color": "#9CA3AF",
+         "size": 10
+        },
+        "textposition": "outside",
+        "type": "bar",
+        "x": [
+         9411.360862897915,
+         13403.98114368802
+        ],
+        "y": [
+         "Prefixado 2028",
+         "IPCA+ 2029"
+        ]
+       }
+      ],
+      "layout": {
+       "bargap": 0.28,
+       "barmode": "group",
+       "font": {
+        "color": "#9CA3AF"
+       },
+       "height": 240,
+       "legend": {
+        "bgcolor": "rgba(0,0,0,0)",
+        "font": {
+         "size": 11
+        },
+        "orientation": "h",
+        "x": 0,
+        "y": -0.14
+       },
+       "margin": {
+        "b": 10,
+        "l": 0,
+        "r": 90,
+        "t": 10
+       },
+       "paper_bgcolor": "rgba(0,0,0,0)",
+       "plot_bgcolor": "rgba(0,0,0,0)",
+       "xaxis": {
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": ",.0f",
+        "tickprefix": "R$ "
+       },
+       "yaxis": {
+        "automargin": true,
+        "showgrid": false
+       }
+      }
+     }
+    ],
+    {
+     "config": {
+      "displayModeBar": false
+     },
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">📈</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Título por título — levar até o fim × a marcação de hoje</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">escolha o papel: a linha cheia é o preço de recompra; a tracejada, o caminho até o vencimento</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "selectbox",
+    [
+     "Qual título você quer ver no gráfico",
+     [
+      "Tesouro IPCA+ 2029",
+      "Tesouro Prefixado 2028"
+     ]
+    ],
+    {
+     "index": 1,
+     "key": "td_grafico_escolha"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Mais vantajoso de vender hoje: Tesouro Prefixado 2028 — é o maior ágio líquido entre os papéis cuja melhor oferta de hoje passa da taxa de indiferença."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div class=\"td-grafico-nome\">Tesouro Prefixado 2028<span class=\"td-grafico-prazo\"> · vence em 01/01/2028</span></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "plotly_chart",
+    [
+     {
+      "data": [
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Mercado: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#3B82F6",
+         "width": 1.9
+        },
+        "mode": "lines",
+        "name": "Valor de mercado",
+        "type": "scatter",
+        "x": [
+         "2026-08-03",
+         "2026-09-02",
+         "2026-10-02"
+        ],
+        "xaxis": "x",
+        "y": [
+         7840.0,
+         7920.0,
+         8000.0
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Pela taxa contratada: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#8792A6",
+         "dash": "dot",
+         "width": 1.4
+        },
+        "mode": "lines",
+        "name": "Pela taxa que você contratou",
+        "type": "scatter",
+        "x": [
+         "2026-08-03",
+         "2026-09-02",
+         "2026-10-02"
+        ],
+        "xaxis": "x",
+        "y": [
+         7782.438315778827,
+         7847.276556368757,
+         7913.960993068339
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Carregando: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#0D9488",
+         "dash": "dash",
+         "width": 1.9
+        },
+        "mode": "lines",
+        "name": "Levando até o vencimento",
+        "type": "scatter",
+        "x": [
+         "2026-10-02",
+         "2026-10-20",
+         "2026-11-05",
+         "2026-11-23",
+         "2026-12-08",
+         "2026-12-23",
+         "2027-01-11",
+         "2027-01-26",
+         "2027-02-12",
+         "2027-03-01",
+         "2027-03-16",
+         "2027-04-01",
+         "2027-04-16",
+         "2027-05-04",
+         "2027-05-19",
+         "2027-06-04",
+         "2027-06-21",
+         "2027-07-06",
+         "2027-07-21",
+         "2027-08-05",
+         "2027-08-20",
+         "2027-09-06",
+         "2027-09-22",
+         "2027-10-07",
+         "2027-10-25",
+         "2027-11-10",
+         "2027-11-26",
+         "2027-12-13",
+         "2027-12-28",
+         "2028-01-01"
+        ],
+        "xaxis": "x",
+        "y": [
+         9000.0,
+         9033.919281026097,
+         9067.9663973439,
+         9102.141830740205,
+         9136.446064817568,
+         9170.879585001163,
+         9205.442878545628,
+         9240.13643454197,
+         9274.960743924496,
+         9309.91629947774,
+         9345.003595843456,
+         9380.223129527601,
+         9415.575398907376,
+         9451.060904238262,
+         9486.68014766111,
+         9522.433633209246,
+         9558.3218668156,
+         9594.345356319871,
+         9630.504611475699,
+         9666.8001439579,
+         9703.232467369682,
+         9739.802097249934,
+         9776.509551080513,
+         9813.355348293562,
+         9850.340010278867,
+         9887.46406039123,
+         9924.728023957881,
+         9962.132428285906,
+         9999.677802669712,
+         10013.36572105637
+        ],
+        "yaxis": "y"
+       },
+       {
+        "cliponaxis": false,
+        "hovertemplate": "No vencimento, já com IR: R$ %{y:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#0D9488",
+         "size": 10,
+         "symbol": "diamond"
+        },
+        "mode": "markers+text",
+        "name": "Líquido no vencimento",
+        "text": [
+         "R$ 9.411,36"
+        ],
+        "textfont": {
+         "color": "#9CA3AF",
+         "size": 11
+        },
+        "textposition": "middle left",
+        "type": "scatter",
+        "x": [
+         "2028-01-01"
+        ],
+        "xaxis": "x",
+        "y": [
+         9411.360862897915
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Marcação: %{y:+.2f}%<extra></extra>",
+        "line": {
+         "color": "#3B82F6",
+         "width": 1.6
+        },
+        "mode": "lines",
+        "name": "Marcação",
+        "showlegend": false,
+        "type": "scatter",
+        "x": [
+         "2026-08-03",
+         "2026-09-02",
+         "2026-10-02"
+        ],
+        "xaxis": "x2",
+        "y": [
+         0.7396355985818337,
+         0.9267348118656704,
+         1.0871800733794457
+        ],
+        "yaxis": "y2"
+       }
+      ],
+      "layout": {
+       "annotations": [
+        {
+         "font": {
+          "color": "#9CA3AF",
+          "size": 11.5
+         },
+         "showarrow": false,
+         "text": "Quanto você terá, em reais",
+         "x": 0,
+         "xanchor": "left",
+         "xref": "paper",
+         "y": 1.0,
+         "yanchor": "bottom",
+         "yref": "paper"
+        },
+        {
+         "font": {
+          "color": "#9CA3AF",
+          "size": 11.5
+         },
+         "showarrow": false,
+         "text": "Oscilação da marcação",
+         "x": 0,
+         "xanchor": "left",
+         "xref": "paper",
+         "y": 0.3078,
+         "yanchor": "bottom",
+         "yref": "paper"
+        }
+       ],
+       "font": {
+        "color": "#9CA3AF"
+       },
+       "height": 400,
+       "hovermode": "x unified",
+       "legend": {
+        "bgcolor": "rgba(0,0,0,0)",
+        "font": {
+         "size": 11
+        },
+        "orientation": "h",
+        "x": 0,
+        "y": -0.13
+       },
+       "margin": {
+        "b": 10,
+        "l": 0,
+        "r": 20,
+        "t": 26
+       },
+       "paper_bgcolor": "rgba(0,0,0,0)",
+       "plot_bgcolor": "rgba(0,0,0,0)",
+       "shapes": [
+        {
+         "line": {
+          "color": "#7C879B",
+          "dash": "dot",
+          "width": 1
+         },
+         "type": "line",
+         "x0": 0,
+         "x1": 1,
+         "xref": "x2 domain",
+         "y0": 0,
+         "y1": 0,
+         "yref": "y2"
+        }
+       ],
+       "xaxis": {
+        "anchor": "y",
+        "domain": [
+         0.0,
+         1.0
+        ],
+        "showgrid": false
+       },
+       "xaxis2": {
+        "anchor": "y2",
+        "domain": [
+         0.0,
+         1.0
+        ],
+        "showgrid": false
+       },
+       "yaxis": {
+        "anchor": "x",
+        "automargin": true,
+        "domain": [
+         0.4978,
+         1.0
+        ],
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": ",.0f",
+        "tickprefix": "R$ "
+       },
+       "yaxis2": {
+        "anchor": "x2",
+        "automargin": true,
+        "domain": [
+         0.0,
+         0.3078
+        ],
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": "+.1f",
+        "ticksuffix": "%",
+        "zeroline": false
+       }
+      }
+     }
+    ],
+    {
+     "config": {
+      "displayModeBar": false
+     },
+     "key": "td_fig_TPRE2028",
+     "width": "stretch"
+    }
+   ]
+  ]
+ },
+ "extrato_curva_do_dia": {
+  "lacunas": [],
+  "retorno": true,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🏦</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Tesouro Direto — levar até o vencimento ou vender antes</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">3 títulos com taxa contratada por lote</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "\n<style>\n.td-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 7px;\n    margin: 2px 0 10px; }\n.td-chip {\n    --td-tom: var(--app-muted, #8A99AE);\n    display: inline-flex; align-items: center; gap: 5px;\n    padding: 4px 10px;\n    border: 1px solid color-mix(in srgb, var(--td-tom) 30%, transparent);\n    border-radius: 999px;\n    background: color-mix(in srgb, var(--td-tom) 10%, transparent);\n    color: var(--app-text, #E2E8F0);\n    font-size: .66rem; font-weight: 700; white-space: nowrap;\n}\n.td-chip b { color: var(--td-tom); font-weight: 820; }\n.td-hero {\n    --td-tom: var(--app-primary, #00C896);\n    margin: 0 0 14px; padding: 20px 24px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-left: 3px solid var(--td-tom);\n    border-radius: 14px;\n    background: linear-gradient(135deg,\n        color-mix(in srgb, var(--td-tom) 10%, transparent),\n        var(--app-surface-raised, #171D2B) 58%);\n}\n.td-hero-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .64rem; font-weight: 700; letter-spacing: .09em;\n    text-transform: uppercase;\n}\n.td-hero-valor {\n    margin: 6px 0 6px;\n    color: var(--td-tom);\n    font-size: 1.7rem; font-weight: 860; line-height: 1.15;\n}\n.td-hero-frase {\n    color: var(--app-text, #E2E8F0);\n    font-size: .82rem; line-height: 1.5; max-width: 72ch;\n}\n.td-faixa {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));\n    gap: 10px; margin: 16px 0 0;\n}\n.td-kpi {\n    padding: 12px 14px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-radius: 11px;\n    background: var(--app-surface, #121725);\n}\n.td-kpi-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .6rem; font-weight: 700; letter-spacing: .07em;\n    text-transform: uppercase;\n}\n.td-kpi-valor {\n    margin-top: 3px;\n    color: var(--app-text, #E2E8F0);\n    font-size: 1.15rem; font-weight: 820;\n    font-variant-numeric: tabular-nums;\n}\n.td-kpi-nota {\n    margin-top: 2px;\n    color: var(--app-subtle, #6B7280);\n    font-size: .66rem; line-height: 1.35;\n}\n.td-cards {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));\n    gap: 12px; margin: 6px 0 2px;\n}\n.td-card {\n    --td-tom: var(--app-info, #4A9EFF);\n    display: flex; flex-direction: column; gap: 9px;\n    padding: 15px 17px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-top: 2px solid var(--td-tom);\n    border-radius: 13px;\n    background: var(--app-surface-raised, #171D2B);\n}\n.td-card-topo {\n    display: flex; align-items: baseline; justify-content: space-between;\n    gap: 10px;\n}\n.td-card-nome {\n    color: var(--app-text, #E2E8F0);\n    font-size: .95rem; font-weight: 800; line-height: 1.25;\n}\n.td-card-venc {\n    color: var(--app-subtle, #6B7280);\n    font-size: .64rem; font-weight: 700; white-space: nowrap;\n}\n.td-selo {\n    display: inline-flex; align-items: center; gap: 6px;\n    align-self: flex-start; padding: 3px 10px;\n    border: 1px solid color-mix(in srgb, var(--td-tom) 38%, transparent);\n    border-radius: 999px;\n    background: color-mix(in srgb, var(--td-tom) 13%, transparent);\n    color: var(--td-tom);\n    font-size: .66rem; font-weight: 800;\n}\n.td-grade {\n    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));\n    gap: 8px 14px;\n    padding: 9px 0 1px;\n    border-top: 1px solid var(--app-border, rgba(148,163,184,.14));\n}\n.td-celula-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .58rem; font-weight: 700; letter-spacing: .06em;\n    text-transform: uppercase;\n}\n.td-celula-valor {\n    color: var(--app-text, #E2E8F0);\n    font-size: .92rem; font-weight: 800;\n    font-variant-numeric: tabular-nums;\n}\n.td-celula-nota {\n    color: var(--app-subtle, #6B7280);\n    font-size: .62rem; line-height: 1.3;\n}\n.td-regra {\n    padding: 9px 12px;\n    border-left: 2px solid var(--td-tom);\n    border-radius: 0 8px 8px 0;\n    background: color-mix(in srgb, var(--td-tom) 8%, transparent);\n    color: var(--app-text, #E2E8F0);\n    font-size: .74rem; line-height: 1.45;\n}\n.td-regra b { color: var(--td-tom); font-weight: 840; }\n/* Nome do título acima do gráfico dele. Com um gráfico por papel, sem esta\n   etiqueta a sequência vira uma pilha de curvas sem dono. */\n.td-grafico-nome {\n    margin: 14px 0 -8px; padding-left: 2px;\n    color: var(--app-text, #E2E8F0);\n    font-size: .92rem; font-weight: 800; letter-spacing: .01em;\n}\n.td-grafico-prazo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .78rem; font-weight: 600;\n}\n</style>\n<div class=\"td-estado\"><span class=\"td-chip\" style=\"--td-tom: var(--app-primary, #00C896);\">Preço de mercado <b>02/10/2026</b> · hoje</span><span class=\"td-chip\" style=\"--td-tom: var(--app-info, #4A9EFF);\">Posição do extrato <b>30/09/2026</b></span></div><div class=\"td-hero\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-hero-rotulo\">Levar até o vencimento ou vender antes?</div><div class=\"td-hero-valor\">Leve os 3 títulos até o vencimento</div><div class=\"td-hero-frase\">Vender antes só compensa se o dinheiro for para algo que renda mais do que o título já entrega até o vencimento, descontado o imposto que a venda antecipa. Nenhuma oferta do Tesouro hoje passa dessa conta; o motivo de cada título está no card dele.</div><div class=\"td-faixa\"><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Se vender tudo hoje</div><div class=\"td-kpi-valor\">R$ 37.587,50</div><div class=\"td-kpi-nota\">líquido de IR e IOF, pelo preço de recompra</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Se levar tudo até o vencimento</div><div class=\"td-kpi-valor\">R$ 43.147,43</div><div class=\"td-kpi-nota\">pela taxa de recompra de hoje até cada vencimento; indexado projetado pelo índice implícito</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Ganho de marcação hoje</div><div class=\"td-kpi-valor\">− R$ 652,03</div><div class=\"td-kpi-nota\">já descontado o IR sobre o ganho</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Imposto que a venda anteciparia</div><div class=\"td-kpi-valor\">R$ 912,50</div><div class=\"td-kpi-nota\">IR que carregar deixa para o vencimento</div></div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🎯</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Por título</span></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div class=\"td-cards\"><article class=\"td-card\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro Prefixado 2028</span><span class=\"td-card-venc\">vence em 01/01/2028</span></div><span class=\"td-selo\">✓ Leve até o vencimento</span><div class=\"td-regra\">Vender hoje realizaria a perda de R$ 266,54 da marcação; carregando até o vencimento você recebe a taxa que contratou.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 11.612,50</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">R$ 13.421,48</div><div class=\"td-celula-nota\">líquido, em 01/2028</div></div></div></article><article class=\"td-card\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro IPCA+ 2029</span><span class=\"td-card-venc\">vence em 15/05/2029</span></div><span class=\"td-selo\">✓ Leve até o vencimento</span><div class=\"td-regra\">Vender hoje realizaria a perda de R$ 388,16 da marcação; carregando até o vencimento você recebe a taxa que contratou.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 10.275,00</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">R$ 13.403,98</div><div class=\"td-celula-nota\">líquido, em 05/2029</div></div></div></article><article class=\"td-card\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro Selic 2027</span><span class=\"td-card-venc\">vence em 01/03/2027</span></div><span class=\"td-selo\">✓ Leve até o vencimento</span><div class=\"td-regra\">Tesouro Selic quase não marca: vender antes não rende nada a mais e só antecipa R$ 300,00 de imposto. Venda só quando precisar do dinheiro.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 15.700,00</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">R$ 16.321,97</div><div class=\"td-celula-nota\">líquido, em 03/2027</div></div></div></article></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "plotly_chart",
+    [
+     {
+      "data": [
+       {
+        "hovertemplate": "<b>%{y}</b><br>Investido: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#8792A6"
+        },
+        "name": "Investido",
+        "orientation": "h",
+        "type": "bar",
+        "x": [
+         9000.0,
+         9500.0,
+         14000.0
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       },
+       {
+        "hovertemplate": "<b>%{y}</b><br>Vendendo hoje: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#3B82F6"
+        },
+        "name": "Líquido se vender hoje",
+        "orientation": "h",
+        "type": "bar",
+        "x": [
+         10275.0,
+         11612.5,
+         15700.0
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       },
+       {
+        "cliponaxis": false,
+        "hovertemplate": "<b>%{y}</b><br>No vencimento: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#0D9488"
+        },
+        "name": "Líquido no vencimento",
+        "orientation": "h",
+        "text": [
+         "R$ 13.403,98",
+         "R$ 13.421,48",
+         "R$ 16.321,97"
+        ],
+        "textfont": {
+         "color": "#9CA3AF",
+         "size": 10
+        },
+        "textposition": "outside",
+        "type": "bar",
+        "x": [
+         13403.98114368802,
+         13421.478975590122,
+         16321.97289680195
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       }
+      ],
+      "layout": {
+       "bargap": 0.28,
+       "barmode": "group",
+       "font": {
+        "color": "#9CA3AF"
+       },
+       "height": 276,
+       "legend": {
+        "bgcolor": "rgba(0,0,0,0)",
+        "font": {
+         "size": 11
+        },
+        "orientation": "h",
+        "x": 0,
+        "y": -0.14
+       },
+       "margin": {
+        "b": 10,
+        "l": 0,
+        "r": 90,
+        "t": 10
+       },
+       "paper_bgcolor": "rgba(0,0,0,0)",
+       "plot_bgcolor": "rgba(0,0,0,0)",
+       "xaxis": {
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": ",.0f",
+        "tickprefix": "R$ "
+       },
+       "yaxis": {
+        "automargin": true,
+        "showgrid": false
+       }
+      }
+     }
+    ],
+    {
+     "config": {
+      "displayModeBar": false
+     },
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">📈</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Título por título — levar até o fim × a marcação de hoje</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">escolha o papel: a linha cheia é o preço de recompra; a tracejada, o caminho até o vencimento</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "selectbox",
+    [
+     "Qual título você quer ver no gráfico",
+     [
+      "Tesouro Prefixado 2028",
+      "Tesouro IPCA+ 2029",
+      "Tesouro Selic 2027"
+     ]
+    ],
+    {
+     "index": 0,
+     "key": "td_grafico_escolha"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Nenhum título está com ágio relevante hoje: a caixa abre no primeiro da carteira."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div class=\"td-grafico-nome\">Tesouro Prefixado 2028<span class=\"td-grafico-prazo\"> · vence em 01/01/2028</span></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "plotly_chart",
+    [
+     {
+      "data": [
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Mercado: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#3B82F6",
+         "width": 1.9
+        },
+        "mode": "lines",
+        "name": "Valor de mercado",
+        "type": "scatter",
+        "x": [
+         "2026-08-03",
+         "2026-09-02",
+         "2026-10-02"
+        ],
+        "xaxis": "x",
+        "y": [
+         11760.0,
+         11880.0,
+         12000.0
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Pela taxa contratada: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#8792A6",
+         "dash": "dot",
+         "width": 1.4
+        },
+        "mode": "lines",
+        "name": "Pela taxa que você contratou",
+        "type": "scatter",
+        "x": [
+         "2026-08-03",
+         "2026-09-02",
+         "2026-10-02"
+        ],
+        "xaxis": "x",
+        "y": [
+         12117.363433786162,
+         12190.075565995387,
+         12266.541751447081
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Carregando: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#0D9488",
+         "dash": "dash",
+         "width": 1.9
+        },
+        "mode": "lines",
+        "name": "Levando até o vencimento",
+        "type": "scatter",
+        "x": [
+         "2026-10-02",
+         "2026-10-20",
+         "2026-11-05",
+         "2026-11-23",
+         "2026-12-08",
+         "2026-12-23",
+         "2027-01-11",
+         "2027-01-26",
+         "2027-02-12",
+         "2027-03-01",
+         "2027-03-16",
+         "2027-04-01",
+         "2027-04-16",
+         "2027-05-04",
+         "2027-05-19",
+         "2027-06-04",
+         "2027-06-21",
+         "2027-07-06",
+         "2027-07-21",
+         "2027-08-05",
+         "2027-08-20",
+         "2027-09-06",
+         "2027-09-22",
+         "2027-10-07",
+         "2027-10-25",
+         "2027-11-10",
+         "2027-11-26",
+         "2027-12-13",
+         "2027-12-28",
+         "2028-01-01"
+        ],
+        "xaxis": "x",
+        "y": [
+         12000.0,
+         12068.83050170379,
+         12138.055806571312,
+         12207.678179144219,
+         12277.699896953292,
+         12348.123250592947,
+         12418.95054379616,
+         12490.184093509828,
+         12561.826229970575,
+         12633.879296780966,
+         12706.345650986177,
+         12779.227663151105,
+         12852.527717437908,
+         12926.248211684,
+         13000.391557480492,
+         13074.960180251082,
+         13149.956519331394,
+         13225.383028048776,
+         13301.242173802557,
+         13377.53643814476,
+         13454.268316861278,
+         13531.440320053525,
+         13609.054972220538,
+         13687.11481234157,
+         13765.62239395914,
+         13844.580285262566,
+         13923.991069171983,
+         14003.857343422833,
+         14084.181720650839,
+         14113.50467716485
+        ],
+        "yaxis": "y"
+       },
+       {
+        "cliponaxis": false,
+        "hovertemplate": "No vencimento, já com IR: R$ %{y:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#0D9488",
+         "size": 10,
+         "symbol": "diamond"
+        },
+        "mode": "markers+text",
+        "name": "Líquido no vencimento",
+        "text": [
+         "R$ 13.421,48"
+        ],
+        "textfont": {
+         "color": "#9CA3AF",
+         "size": 11
+        },
+        "textposition": "middle left",
+        "type": "scatter",
+        "x": [
+         "2028-01-01"
+        ],
+        "xaxis": "x",
+        "y": [
+         13421.478975590122
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Marcação: %{y:+.2f}%<extra></extra>",
+        "line": {
+         "color": "#3B82F6",
+         "width": 1.6
+        },
+        "mode": "lines",
+        "name": "Marcação",
+        "showlegend": false,
+        "type": "scatter",
+        "x": [
+         "2026-08-03",
+         "2026-09-02",
+         "2026-10-02"
+        ],
+        "xaxis": "x2",
+        "y": [
+         -2.9491847441807884,
+         -2.543672221855231,
+         -2.1729168403607946
+        ],
+        "yaxis": "y2"
+       }
+      ],
+      "layout": {
+       "annotations": [
+        {
+         "font": {
+          "color": "#9CA3AF",
+          "size": 11.5
+         },
+         "showarrow": false,
+         "text": "Quanto você terá, em reais",
+         "x": 0,
+         "xanchor": "left",
+         "xref": "paper",
+         "y": 1.0,
+         "yanchor": "bottom",
+         "yref": "paper"
+        },
+        {
+         "font": {
+          "color": "#9CA3AF",
+          "size": 11.5
+         },
+         "showarrow": false,
+         "text": "Oscilação da marcação",
+         "x": 0,
+         "xanchor": "left",
+         "xref": "paper",
+         "y": 0.3078,
+         "yanchor": "bottom",
+         "yref": "paper"
+        }
+       ],
+       "font": {
+        "color": "#9CA3AF"
+       },
+       "height": 400,
+       "hovermode": "x unified",
+       "legend": {
+        "bgcolor": "rgba(0,0,0,0)",
+        "font": {
+         "size": 11
+        },
+        "orientation": "h",
+        "x": 0,
+        "y": -0.13
+       },
+       "margin": {
+        "b": 10,
+        "l": 0,
+        "r": 20,
+        "t": 26
+       },
+       "paper_bgcolor": "rgba(0,0,0,0)",
+       "plot_bgcolor": "rgba(0,0,0,0)",
+       "shapes": [
+        {
+         "line": {
+          "color": "#7C879B",
+          "dash": "dot",
+          "width": 1
+         },
+         "type": "line",
+         "x0": 0,
+         "x1": 1,
+         "xref": "x2 domain",
+         "y0": 0,
+         "y1": 0,
+         "yref": "y2"
+        }
+       ],
+       "xaxis": {
+        "anchor": "y",
+        "domain": [
+         0.0,
+         1.0
+        ],
+        "showgrid": false
+       },
+       "xaxis2": {
+        "anchor": "y2",
+        "domain": [
+         0.0,
+         1.0
+        ],
+        "showgrid": false
+       },
+       "yaxis": {
+        "anchor": "x",
+        "automargin": true,
+        "domain": [
+         0.4978,
+         1.0
+        ],
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": ",.0f",
+        "tickprefix": "R$ "
+       },
+       "yaxis2": {
+        "anchor": "x2",
+        "automargin": true,
+        "domain": [
+         0.0,
+         0.3078
+        ],
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": "+.1f",
+        "ticksuffix": "%",
+        "zeroline": false
+       }
+      }
+     }
+    ],
+    {
+     "config": {
+      "displayModeBar": false
+     },
+     "key": "td_fig_TPRE2028",
+     "width": "stretch"
+    }
+   ]
+  ]
+ },
+ "movimentacao_curva_velha": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Sem Extrato Analítico importado: os lotes do Tesouro foram remontados das compras da Movimentação da B3 e a taxa de cada lote foi deduzida do PU pago contra a taxa e o PU de compra da curva oficial no dia (erro medido de até 0,004 p.p. contra 24 lotes com extrato). Importar o Extrato Analítico substitui a dedução pela taxa impressa."
+    ],
+    {
+     "codigo": "investimentos.tesouro.lotes_da_movimentacao"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Sem curva do Tesouro no dia da compra de TIPCA2029: esses lotes ficam sem marcação até update_tesouro_curva recarregar a janela longa desses títulos ou o Extrato Analítico ser importado."
+    ],
+    {
+     "codigo": "tela.investimentos.tesouro_lote_sem_taxa"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Lotes da Movimentação que não fecham com a custódia do Tesouro ficaram de fora do painel: TSELIC2027 1.00 remontado × 2.00 na custódia. Importar a Movimentação completa ou o Extrato Analítico."
+    ],
+    {
+     "codigo": "tela.investimentos.tesouro_lotes_divergem_da_custodia"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "A curva mais recente é de 22/09/2026 — 10 dias atrás."
+    ],
+    {
+     "codigo": "tela.investimentos.tesouro_curva_velha"
+    }
+   ]
+  ],
+  "retorno": true,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🏦</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Tesouro Direto — levar até o vencimento ou vender antes</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">3 títulos com a taxa de cada compra</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "\n<style>\n.td-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 7px;\n    margin: 2px 0 10px; }\n.td-chip {\n    --td-tom: var(--app-muted, #8A99AE);\n    display: inline-flex; align-items: center; gap: 5px;\n    padding: 4px 10px;\n    border: 1px solid color-mix(in srgb, var(--td-tom) 30%, transparent);\n    border-radius: 999px;\n    background: color-mix(in srgb, var(--td-tom) 10%, transparent);\n    color: var(--app-text, #E2E8F0);\n    font-size: .66rem; font-weight: 700; white-space: nowrap;\n}\n.td-chip b { color: var(--td-tom); font-weight: 820; }\n.td-hero {\n    --td-tom: var(--app-primary, #00C896);\n    margin: 0 0 14px; padding: 20px 24px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-left: 3px solid var(--td-tom);\n    border-radius: 14px;\n    background: linear-gradient(135deg,\n        color-mix(in srgb, var(--td-tom) 10%, transparent),\n        var(--app-surface-raised, #171D2B) 58%);\n}\n.td-hero-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .64rem; font-weight: 700; letter-spacing: .09em;\n    text-transform: uppercase;\n}\n.td-hero-valor {\n    margin: 6px 0 6px;\n    color: var(--td-tom);\n    font-size: 1.7rem; font-weight: 860; line-height: 1.15;\n}\n.td-hero-frase {\n    color: var(--app-text, #E2E8F0);\n    font-size: .82rem; line-height: 1.5; max-width: 72ch;\n}\n.td-faixa {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));\n    gap: 10px; margin: 16px 0 0;\n}\n.td-kpi {\n    padding: 12px 14px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-radius: 11px;\n    background: var(--app-surface, #121725);\n}\n.td-kpi-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .6rem; font-weight: 700; letter-spacing: .07em;\n    text-transform: uppercase;\n}\n.td-kpi-valor {\n    margin-top: 3px;\n    color: var(--app-text, #E2E8F0);\n    font-size: 1.15rem; font-weight: 820;\n    font-variant-numeric: tabular-nums;\n}\n.td-kpi-nota {\n    margin-top: 2px;\n    color: var(--app-subtle, #6B7280);\n    font-size: .66rem; line-height: 1.35;\n}\n.td-cards {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));\n    gap: 12px; margin: 6px 0 2px;\n}\n.td-card {\n    --td-tom: var(--app-info, #4A9EFF);\n    display: flex; flex-direction: column; gap: 9px;\n    padding: 15px 17px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-top: 2px solid var(--td-tom);\n    border-radius: 13px;\n    background: var(--app-surface-raised, #171D2B);\n}\n.td-card-topo {\n    display: flex; align-items: baseline; justify-content: space-between;\n    gap: 10px;\n}\n.td-card-nome {\n    color: var(--app-text, #E2E8F0);\n    font-size: .95rem; font-weight: 800; line-height: 1.25;\n}\n.td-card-venc {\n    color: var(--app-subtle, #6B7280);\n    font-size: .64rem; font-weight: 700; white-space: nowrap;\n}\n.td-selo {\n    display: inline-flex; align-items: center; gap: 6px;\n    align-self: flex-start; padding: 3px 10px;\n    border: 1px solid color-mix(in srgb, var(--td-tom) 38%, transparent);\n    border-radius: 999px;\n    background: color-mix(in srgb, var(--td-tom) 13%, transparent);\n    color: var(--td-tom);\n    font-size: .66rem; font-weight: 800;\n}\n.td-grade {\n    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));\n    gap: 8px 14px;\n    padding: 9px 0 1px;\n    border-top: 1px solid var(--app-border, rgba(148,163,184,.14));\n}\n.td-celula-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .58rem; font-weight: 700; letter-spacing: .06em;\n    text-transform: uppercase;\n}\n.td-celula-valor {\n    color: var(--app-text, #E2E8F0);\n    font-size: .92rem; font-weight: 800;\n    font-variant-numeric: tabular-nums;\n}\n.td-celula-nota {\n    color: var(--app-subtle, #6B7280);\n    font-size: .62rem; line-height: 1.3;\n}\n.td-regra {\n    padding: 9px 12px;\n    border-left: 2px solid var(--td-tom);\n    border-radius: 0 8px 8px 0;\n    background: color-mix(in srgb, var(--td-tom) 8%, transparent);\n    color: var(--app-text, #E2E8F0);\n    font-size: .74rem; line-height: 1.45;\n}\n.td-regra b { color: var(--td-tom); font-weight: 840; }\n/* Nome do título acima do gráfico dele. Com um gráfico por papel, sem esta\n   etiqueta a sequência vira uma pilha de curvas sem dono. */\n.td-grafico-nome {\n    margin: 14px 0 -8px; padding-left: 2px;\n    color: var(--app-text, #E2E8F0);\n    font-size: .92rem; font-weight: 800; letter-spacing: .01em;\n}\n.td-grafico-prazo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .78rem; font-weight: 600;\n}\n</style>\n<div class=\"td-estado\"><span class=\"td-chip\" style=\"--td-tom: var(--app-warning, #F6C90E);\">Preço de mercado <b>22/09/2026</b> · 10 dias atrás</span><span class=\"td-chip\" style=\"--td-tom: var(--app-warning, #F6C90E);\"><b>Curva desatualizada</b> — o ágio é o do último dia coletado</span><span class=\"td-chip\" style=\"--td-tom: var(--app-info, #4A9EFF);\">Posição do extrato <b>30/09/2026</b></span></div><div class=\"td-hero\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-hero-rotulo\">Levar até o vencimento ou vender antes?</div><div class=\"td-hero-valor\">Leve os 3 títulos até o vencimento</div><div class=\"td-hero-frase\">Vender antes só compensa se o dinheiro for para algo que renda mais do que o título já entrega até o vencimento, descontado o imposto que a venda antecipa. Nenhuma oferta do Tesouro hoje passa dessa conta; o motivo de cada título está no card dele.</div><div class=\"td-faixa\"><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Se vender tudo hoje</div><div class=\"td-kpi-valor\">R$ 37.587,50</div><div class=\"td-kpi-nota\">líquido de IR e IOF, pelo preço de recompra</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Se levar tudo até o vencimento</div><div class=\"td-kpi-valor\">R$ 43.293,52</div><div class=\"td-kpi-nota\">pela taxa de recompra de hoje até cada vencimento; indexado projetado pelo índice implícito</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Ganho de marcação hoje</div><div class=\"td-kpi-valor\">− R$ 663,59</div><div class=\"td-kpi-nota\">já descontado o IR sobre o ganho</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Imposto que a venda anteciparia</div><div class=\"td-kpi-valor\">R$ 912,50</div><div class=\"td-kpi-nota\">IR que carregar deixa para o vencimento</div></div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🎯</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Por título</span></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div class=\"td-cards\"><article class=\"td-card\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro Prefixado 2028</span><span class=\"td-card-venc\">vence em 01/01/2028</span></div><span class=\"td-selo\">✓ Leve até o vencimento</span><div class=\"td-regra\">Vender hoje realizaria a perda de R$ 273,46 da marcação; carregando até o vencimento você recebe a taxa que contratou.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 11.612,50</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">R$ 13.471,48</div><div class=\"td-celula-nota\">líquido, em 01/2028</div></div></div></article><article class=\"td-card\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro IPCA+ 2029</span><span class=\"td-card-venc\">vence em 15/05/2029</span></div><span class=\"td-selo\">✓ Leve até o vencimento</span><div class=\"td-regra\">Vender hoje realizaria a perda de R$ 393,01 da marcação; carregando até o vencimento você recebe a taxa que contratou.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 10.275,00</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">R$ 13.448,58</div><div class=\"td-celula-nota\">líquido, em 05/2029</div></div></div></article><article class=\"td-card\" style=\"--td-tom: var(--app-primary, #00C896);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro Selic 2027</span><span class=\"td-card-venc\">vence em 01/03/2027</span></div><span class=\"td-selo\">✓ Leve até o vencimento</span><div class=\"td-regra\">Tesouro Selic quase não marca: vender antes não rende nada a mais e só antecipa R$ 300,00 de imposto. Venda só quando precisar do dinheiro.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 15.700,00</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">R$ 16.373,46</div><div class=\"td-celula-nota\">líquido, em 03/2027</div></div></div></article></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "plotly_chart",
+    [
+     {
+      "data": [
+       {
+        "hovertemplate": "<b>%{y}</b><br>Investido: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#8792A6"
+        },
+        "name": "Investido",
+        "orientation": "h",
+        "type": "bar",
+        "x": [
+         9000.0,
+         9500.0,
+         14000.0
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       },
+       {
+        "hovertemplate": "<b>%{y}</b><br>Vendendo hoje: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#3B82F6"
+        },
+        "name": "Líquido se vender hoje",
+        "orientation": "h",
+        "type": "bar",
+        "x": [
+         10275.0,
+         11612.5,
+         15700.0
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       },
+       {
+        "cliponaxis": false,
+        "hovertemplate": "<b>%{y}</b><br>No vencimento: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#0D9488"
+        },
+        "name": "Líquido no vencimento",
+        "orientation": "h",
+        "text": [
+         "R$ 13.448,58",
+         "R$ 13.471,48",
+         "R$ 16.373,46"
+        ],
+        "textfont": {
+         "color": "#9CA3AF",
+         "size": 10
+        },
+        "textposition": "outside",
+        "type": "bar",
+        "x": [
+         13448.581885634323,
+         13471.48378656608,
+         16373.45845867661
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       }
+      ],
+      "layout": {
+       "bargap": 0.28,
+       "barmode": "group",
+       "font": {
+        "color": "#9CA3AF"
+       },
+       "height": 276,
+       "legend": {
+        "bgcolor": "rgba(0,0,0,0)",
+        "font": {
+         "size": 11
+        },
+        "orientation": "h",
+        "x": 0,
+        "y": -0.14
+       },
+       "margin": {
+        "b": 10,
+        "l": 0,
+        "r": 90,
+        "t": 10
+       },
+       "paper_bgcolor": "rgba(0,0,0,0)",
+       "plot_bgcolor": "rgba(0,0,0,0)",
+       "xaxis": {
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": ",.0f",
+        "tickprefix": "R$ "
+       },
+       "yaxis": {
+        "automargin": true,
+        "showgrid": false
+       }
+      }
+     }
+    ],
+    {
+     "config": {
+      "displayModeBar": false
+     },
+     "width": "stretch"
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">📈</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Título por título — levar até o fim × a marcação de hoje</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">escolha o papel: a linha cheia é o preço de recompra; a tracejada, o caminho até o vencimento</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "selectbox",
+    [
+     "Qual título você quer ver no gráfico",
+     [
+      "Tesouro Prefixado 2028",
+      "Tesouro IPCA+ 2029",
+      "Tesouro Selic 2027"
+     ]
+    ],
+    {
+     "index": 0,
+     "key": "td_grafico_escolha"
+    }
+   ],
+   [
+    "caption",
+    [
+     "Nenhum título está com ágio relevante hoje: a caixa abre no primeiro da carteira."
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div class=\"td-grafico-nome\">Tesouro Prefixado 2028<span class=\"td-grafico-prazo\"> · vence em 01/01/2028</span></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "plotly_chart",
+    [
+     {
+      "data": [
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Mercado: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#3B82F6",
+         "width": 1.9
+        },
+        "mode": "lines",
+        "name": "Valor de mercado",
+        "type": "scatter",
+        "x": [
+         "2026-07-24",
+         "2026-08-23",
+         "2026-09-22"
+        ],
+        "xaxis": "x",
+        "y": [
+         11760.0,
+         11880.0,
+         12000.0
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Pela taxa contratada: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#8792A6",
+         "dash": "dot",
+         "width": 1.4
+        },
+        "mode": "lines",
+        "name": "Pela taxa que você contratou",
+        "type": "scatter",
+        "x": [
+         "2026-07-24",
+         "2026-08-23",
+         "2026-09-22"
+        ],
+        "xaxis": "x",
+        "y": [
+         12123.503955611584,
+         12196.688825714578,
+         12273.463228641514
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Carregando: R$ %{y:,.2f}<extra></extra>",
+        "line": {
+         "color": "#0D9488",
+         "dash": "dash",
+         "width": 1.9
+        },
+        "mode": "lines",
+        "name": "Levando até o vencimento",
+        "type": "scatter",
+        "x": [
+         "2026-09-22",
+         "2026-10-07",
+         "2026-10-23",
+         "2026-11-10",
+         "2026-11-26",
+         "2026-12-11",
+         "2026-12-29",
+         "2027-01-14",
+         "2027-01-29",
+         "2027-02-17",
+         "2027-03-04",
+         "2027-03-19",
+         "2027-04-06",
+         "2027-04-22",
+         "2027-05-07",
+         "2027-05-24",
+         "2027-06-09",
+         "2027-06-24",
+         "2027-07-09",
+         "2027-07-26",
+         "2027-08-10",
+         "2027-08-25",
+         "2027-09-10",
+         "2027-09-27",
+         "2027-10-13",
+         "2027-10-28",
+         "2027-11-16",
+         "2027-12-01",
+         "2027-12-16",
+         "2027-12-31",
+         "2028-01-01"
+        ],
+        "xaxis": "x",
+        "y": [
+         12000.0,
+         12068.83050170379,
+         12138.055806571312,
+         12207.678179144219,
+         12277.699896953292,
+         12348.123250592947,
+         12418.95054379616,
+         12490.184093509828,
+         12561.826229970575,
+         12633.879296780966,
+         12706.345650986177,
+         12779.227663151105,
+         12852.527717437908,
+         12926.248211684,
+         13000.391557480492,
+         13074.960180251082,
+         13149.956519331394,
+         13225.383028048776,
+         13301.242173802557,
+         13377.53643814476,
+         13454.268316861278,
+         13531.440320053525,
+         13609.054972220538,
+         13687.11481234157,
+         13765.62239395914,
+         13844.580285262566,
+         13923.991069171983,
+         14003.857343422833,
+         14084.181720650839,
+         14164.966828477482,
+         14172.333866548328
+        ],
+        "yaxis": "y"
+       },
+       {
+        "cliponaxis": false,
+        "hovertemplate": "No vencimento, já com IR: R$ %{y:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#0D9488",
+         "size": 10,
+         "symbol": "diamond"
+        },
+        "mode": "markers+text",
+        "name": "Líquido no vencimento",
+        "text": [
+         "R$ 13.471,48"
+        ],
+        "textfont": {
+         "color": "#9CA3AF",
+         "size": 11
+        },
+        "textposition": "middle left",
+        "type": "scatter",
+        "x": [
+         "2028-01-01"
+        ],
+        "xaxis": "x",
+        "y": [
+         13471.48378656608
+        ],
+        "yaxis": "y"
+       },
+       {
+        "hovertemplate": "%{x|%d/%m/%Y}<br>Marcação: %{y:+.2f}%<extra></extra>",
+        "line": {
+         "color": "#3B82F6",
+         "width": 1.6
+        },
+        "mode": "lines",
+        "name": "Marcação",
+        "showlegend": false,
+        "type": "scatter",
+        "x": [
+         "2026-07-24",
+         "2026-08-23",
+         "2026-09-22"
+        ],
+        "xaxis": "x2",
+        "y": [
+         -2.998340718512571,
+         -2.596514761013624,
+         -2.228085288945647
+        ],
+        "yaxis": "y2"
+       }
+      ],
+      "layout": {
+       "annotations": [
+        {
+         "font": {
+          "color": "#9CA3AF",
+          "size": 11.5
+         },
+         "showarrow": false,
+         "text": "Quanto você terá, em reais",
+         "x": 0,
+         "xanchor": "left",
+         "xref": "paper",
+         "y": 1.0,
+         "yanchor": "bottom",
+         "yref": "paper"
+        },
+        {
+         "font": {
+          "color": "#9CA3AF",
+          "size": 11.5
+         },
+         "showarrow": false,
+         "text": "Oscilação da marcação",
+         "x": 0,
+         "xanchor": "left",
+         "xref": "paper",
+         "y": 0.3078,
+         "yanchor": "bottom",
+         "yref": "paper"
+        }
+       ],
+       "font": {
+        "color": "#9CA3AF"
+       },
+       "height": 400,
+       "hovermode": "x unified",
+       "legend": {
+        "bgcolor": "rgba(0,0,0,0)",
+        "font": {
+         "size": 11
+        },
+        "orientation": "h",
+        "x": 0,
+        "y": -0.13
+       },
+       "margin": {
+        "b": 10,
+        "l": 0,
+        "r": 20,
+        "t": 26
+       },
+       "paper_bgcolor": "rgba(0,0,0,0)",
+       "plot_bgcolor": "rgba(0,0,0,0)",
+       "shapes": [
+        {
+         "line": {
+          "color": "#7C879B",
+          "dash": "dot",
+          "width": 1
+         },
+         "type": "line",
+         "x0": 0,
+         "x1": 1,
+         "xref": "x2 domain",
+         "y0": 0,
+         "y1": 0,
+         "yref": "y2"
+        }
+       ],
+       "xaxis": {
+        "anchor": "y",
+        "domain": [
+         0.0,
+         1.0
+        ],
+        "showgrid": false
+       },
+       "xaxis2": {
+        "anchor": "y2",
+        "domain": [
+         0.0,
+         1.0
+        ],
+        "showgrid": false
+       },
+       "yaxis": {
+        "anchor": "x",
+        "automargin": true,
+        "domain": [
+         0.4978,
+         1.0
+        ],
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": ",.0f",
+        "tickprefix": "R$ "
+       },
+       "yaxis2": {
+        "anchor": "x2",
+        "automargin": true,
+        "domain": [
+         0.0,
+         0.3078
+        ],
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": "+.1f",
+        "ticksuffix": "%",
+        "zeroline": false
+       }
+      }
+     }
+    ],
+    {
+     "config": {
+      "displayModeBar": false
+     },
+     "key": "td_fig_TPRE2028",
+     "width": "stretch"
+    }
+   ]
+  ]
+ },
+ "sem_curva": {
+  "lacunas": [
+   [
+    "aviso_lacuna",
+    [
+     "A curva oficial do Tesouro ainda não foi ingerida: os valores são os do extrato, na data em que ele foi gerado. Rodar update_tesouro_curva para marcar a mercado com o preço de hoje."
+    ],
+    {
+     "codigo": "tela.investimentos.tesouro_sem_curva"
+    }
+   ]
+  ],
+  "retorno": true,
+  "st": [
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🏦</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Tesouro Direto — levar até o vencimento ou vender antes</span><div style=\"font-size:0.80rem;color:var(--app-subtle);margin-top:2px;\">3 títulos com taxa contratada por lote</div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "\n<style>\n.td-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 7px;\n    margin: 2px 0 10px; }\n.td-chip {\n    --td-tom: var(--app-muted, #8A99AE);\n    display: inline-flex; align-items: center; gap: 5px;\n    padding: 4px 10px;\n    border: 1px solid color-mix(in srgb, var(--td-tom) 30%, transparent);\n    border-radius: 999px;\n    background: color-mix(in srgb, var(--td-tom) 10%, transparent);\n    color: var(--app-text, #E2E8F0);\n    font-size: .66rem; font-weight: 700; white-space: nowrap;\n}\n.td-chip b { color: var(--td-tom); font-weight: 820; }\n.td-hero {\n    --td-tom: var(--app-primary, #00C896);\n    margin: 0 0 14px; padding: 20px 24px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-left: 3px solid var(--td-tom);\n    border-radius: 14px;\n    background: linear-gradient(135deg,\n        color-mix(in srgb, var(--td-tom) 10%, transparent),\n        var(--app-surface-raised, #171D2B) 58%);\n}\n.td-hero-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .64rem; font-weight: 700; letter-spacing: .09em;\n    text-transform: uppercase;\n}\n.td-hero-valor {\n    margin: 6px 0 6px;\n    color: var(--td-tom);\n    font-size: 1.7rem; font-weight: 860; line-height: 1.15;\n}\n.td-hero-frase {\n    color: var(--app-text, #E2E8F0);\n    font-size: .82rem; line-height: 1.5; max-width: 72ch;\n}\n.td-faixa {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));\n    gap: 10px; margin: 16px 0 0;\n}\n.td-kpi {\n    padding: 12px 14px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-radius: 11px;\n    background: var(--app-surface, #121725);\n}\n.td-kpi-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .6rem; font-weight: 700; letter-spacing: .07em;\n    text-transform: uppercase;\n}\n.td-kpi-valor {\n    margin-top: 3px;\n    color: var(--app-text, #E2E8F0);\n    font-size: 1.15rem; font-weight: 820;\n    font-variant-numeric: tabular-nums;\n}\n.td-kpi-nota {\n    margin-top: 2px;\n    color: var(--app-subtle, #6B7280);\n    font-size: .66rem; line-height: 1.35;\n}\n.td-cards {\n    display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));\n    gap: 12px; margin: 6px 0 2px;\n}\n.td-card {\n    --td-tom: var(--app-info, #4A9EFF);\n    display: flex; flex-direction: column; gap: 9px;\n    padding: 15px 17px;\n    border: 1px solid var(--app-border, rgba(148,163,184,.14));\n    border-top: 2px solid var(--td-tom);\n    border-radius: 13px;\n    background: var(--app-surface-raised, #171D2B);\n}\n.td-card-topo {\n    display: flex; align-items: baseline; justify-content: space-between;\n    gap: 10px;\n}\n.td-card-nome {\n    color: var(--app-text, #E2E8F0);\n    font-size: .95rem; font-weight: 800; line-height: 1.25;\n}\n.td-card-venc {\n    color: var(--app-subtle, #6B7280);\n    font-size: .64rem; font-weight: 700; white-space: nowrap;\n}\n.td-selo {\n    display: inline-flex; align-items: center; gap: 6px;\n    align-self: flex-start; padding: 3px 10px;\n    border: 1px solid color-mix(in srgb, var(--td-tom) 38%, transparent);\n    border-radius: 999px;\n    background: color-mix(in srgb, var(--td-tom) 13%, transparent);\n    color: var(--td-tom);\n    font-size: .66rem; font-weight: 800;\n}\n.td-grade {\n    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));\n    gap: 8px 14px;\n    padding: 9px 0 1px;\n    border-top: 1px solid var(--app-border, rgba(148,163,184,.14));\n}\n.td-celula-rotulo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .58rem; font-weight: 700; letter-spacing: .06em;\n    text-transform: uppercase;\n}\n.td-celula-valor {\n    color: var(--app-text, #E2E8F0);\n    font-size: .92rem; font-weight: 800;\n    font-variant-numeric: tabular-nums;\n}\n.td-celula-nota {\n    color: var(--app-subtle, #6B7280);\n    font-size: .62rem; line-height: 1.3;\n}\n.td-regra {\n    padding: 9px 12px;\n    border-left: 2px solid var(--td-tom);\n    border-radius: 0 8px 8px 0;\n    background: color-mix(in srgb, var(--td-tom) 8%, transparent);\n    color: var(--app-text, #E2E8F0);\n    font-size: .74rem; line-height: 1.45;\n}\n.td-regra b { color: var(--td-tom); font-weight: 840; }\n/* Nome do título acima do gráfico dele. Com um gráfico por papel, sem esta\n   etiqueta a sequência vira uma pilha de curvas sem dono. */\n.td-grafico-nome {\n    margin: 14px 0 -8px; padding-left: 2px;\n    color: var(--app-text, #E2E8F0);\n    font-size: .92rem; font-weight: 800; letter-spacing: .01em;\n}\n.td-grafico-prazo {\n    color: var(--app-muted, #8A99AE);\n    font-size: .78rem; font-weight: 600;\n}\n</style>\n<div class=\"td-estado\"><span class=\"td-chip\" style=\"--td-tom: var(--app-subtle, #6B7280);\"><b>Sem preço de mercado</b> — valor do extrato</span><span class=\"td-chip\" style=\"--td-tom: var(--app-info, #4A9EFF);\">Posição do extrato <b>30/09/2026</b></span></div><div class=\"td-hero\" style=\"--td-tom: var(--app-subtle, #6B7280);\"><div class=\"td-hero-rotulo\">Levar até o vencimento ou vender antes?</div><div class=\"td-hero-valor\">Sem preço de hoje para decidir</div><div class=\"td-hero-frase\">A curva do Tesouro do dia ainda não foi coletada: os valores são os do extrato, e sem o preço de recompra de hoje não há como comparar vender com carregar.</div><div class=\"td-faixa\"><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Se vender tudo hoje</div><div class=\"td-kpi-valor\">R$ 35.253,75</div><div class=\"td-kpi-nota\">líquido de IR e IOF, pelo preço de recompra</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Se levar tudo até o vencimento</div><div class=\"td-kpi-valor\">—</div><div class=\"td-kpi-nota\">projeção parcial: algum título ficou sem preço</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Ganho de marcação hoje</div><div class=\"td-kpi-valor\">—</div><div class=\"td-kpi-nota\">já descontado o IR sobre o ganho</div></div><div class=\"td-kpi\"><div class=\"td-kpi-rotulo\">Imposto que a venda anteciparia</div><div class=\"td-kpi-valor\">R$ 496,25</div><div class=\"td-kpi-nota\">IR que carregar deixa para o vencimento</div></div></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"display:flex;align-items:center;gap:10px;margin-top:24px;margin-bottom:12px;\"><span style=\"font-size:1.5rem\">🎯</span><div><span style=\"font-size:1.30rem;font-weight:800;color:var(--app-text);\">Por título</span></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div class=\"td-cards\"><article class=\"td-card\" style=\"--td-tom: var(--app-subtle, #6B7280);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro Prefixado 2028</span><span class=\"td-card-venc\">vence em 01/01/2028</span></div><span class=\"td-selo\">? Sem preço de hoje para decidir</span><div class=\"td-regra\">A curva do Tesouro do dia não tem este título: sem o preço de recompra de hoje não há como comparar vender com carregar.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 10.298,75</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">—</div><div class=\"td-celula-nota\">líquido, em 01/2028</div></div></div></article><article class=\"td-card\" style=\"--td-tom: var(--app-subtle, #6B7280);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro IPCA+ 2029</span><span class=\"td-card-venc\">vence em 15/05/2029</span></div><span class=\"td-selo\">? Sem preço de hoje para decidir</span><div class=\"td-regra\">A curva do Tesouro do dia não tem este título: sem o preço de recompra de hoje não há como comparar vender com carregar.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 9.765,00</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">—</div><div class=\"td-celula-nota\">líquido, em 05/2029</div></div></div></article><article class=\"td-card\" style=\"--td-tom: var(--app-subtle, #6B7280);\"><div class=\"td-card-topo\"><span class=\"td-card-nome\">Tesouro Selic 2027</span><span class=\"td-card-venc\">vence em 01/03/2027</span></div><span class=\"td-selo\">? Sem preço de hoje para decidir</span><div class=\"td-regra\">A curva do Tesouro do dia não tem este título: sem o preço de recompra de hoje não há como comparar vender com carregar.</div><div class=\"td-grade\"><div><div class=\"td-celula-rotulo\">Se vender hoje</div><div class=\"td-celula-valor\">R$ 15.190,00</div><div class=\"td-celula-nota\">líquido de IR e IOF</div></div><div><div class=\"td-celula-rotulo\">Se levar até o fim</div><div class=\"td-celula-valor\">—</div><div class=\"td-celula-nota\">líquido, em 03/2027</div></div></div></article></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<br>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "plotly_chart",
+    [
+     {
+      "data": [
+       {
+        "hovertemplate": "<b>%{y}</b><br>Investido: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#8792A6"
+        },
+        "name": "Investido",
+        "orientation": "h",
+        "type": "bar",
+        "x": [
+         9000.0,
+         9500.0,
+         14000.0
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       },
+       {
+        "hovertemplate": "<b>%{y}</b><br>Vendendo hoje: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#3B82F6"
+        },
+        "name": "Líquido se vender hoje",
+        "orientation": "h",
+        "type": "bar",
+        "x": [
+         9765.0,
+         10298.750000000002,
+         15190.000000000002
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       },
+       {
+        "cliponaxis": false,
+        "hovertemplate": "<b>%{y}</b><br>No vencimento: R$ %{x:,.2f}<extra></extra>",
+        "marker": {
+         "color": "#0D9488"
+        },
+        "name": "Líquido no vencimento",
+        "orientation": "h",
+        "text": [
+         "—",
+         "—",
+         "—"
+        ],
+        "textfont": {
+         "color": "#9CA3AF",
+         "size": 10
+        },
+        "textposition": "outside",
+        "type": "bar",
+        "x": [
+         null,
+         null,
+         null
+        ],
+        "y": [
+         "IPCA+ 2029",
+         "Prefixado 2028",
+         "Selic 2027"
+        ]
+       }
+      ],
+      "layout": {
+       "bargap": 0.28,
+       "barmode": "group",
+       "font": {
+        "color": "#9CA3AF"
+       },
+       "height": 276,
+       "legend": {
+        "bgcolor": "rgba(0,0,0,0)",
+        "font": {
+         "size": 11
+        },
+        "orientation": "h",
+        "x": 0,
+        "y": -0.14
+       },
+       "margin": {
+        "b": 10,
+        "l": 0,
+        "r": 90,
+        "t": 10
+       },
+       "paper_bgcolor": "rgba(0,0,0,0)",
+       "plot_bgcolor": "rgba(0,0,0,0)",
+       "xaxis": {
+        "gridcolor": "#1E2533",
+        "showgrid": true,
+        "tickformat": ",.0f",
+        "tickprefix": "R$ "
+       },
+       "yaxis": {
+        "automargin": true,
+        "showgrid": false
+       }
+      }
+     }
+    ],
+    {
+     "config": {
+      "displayModeBar": false
+     },
+     "width": "stretch"
+    }
+   ]
+  ]
+ },
+ "sem_titulos": {
+  "lacunas": [],
+  "retorno": false,
+  "st": []
+ }
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -126,48 +127,30 @@ def test_conjuntura_vazia_erro_e_serie():
     assert "public.macro (Supabase)" in dois["lacunas"][0]["texto"]
 
 
-def test_painel_venda_aplica_sem_engine_ou_dono_nao_consulta(monkeypatch):
+def test_titulos_do_painel_sem_engine_ou_dono_nao_consulta(monkeypatch):
+    from core import investimentos_tesouro_painel_tela as tp
     from core import tesouro_posicao
 
     def explode(*a, **k):
         raise AssertionError("não devia consultar")
 
     monkeypatch.setattr(tesouro_posicao, "carregar_titulos", explode)
-    assert it.painel_venda_aplica(None, "dono") is False
-    assert it.painel_venda_aplica(object(), None) is False
+    assert it.titulos_do_painel(None, "dono") == []
+    assert it.titulos_do_painel(object(), None) == []
+    assert tp.preparar_painel(None, "dono", hoje=date(2026, 6, 1),
+                              cotacoes_de=lambda *a: []) is None
 
 
-def test_painel_venda_aplica_segue_os_lotes(monkeypatch):
+def test_leitura_que_falhou_nao_vira_ausencia(monkeypatch):
+    """Do leitor real: lista vazia com falha é "não consegui ler", nunca "não há lotes"."""
+    from core import investimentos_tesouro_painel_tela as tp
     from core import tesouro_posicao
 
-    monkeypatch.setattr(tesouro_posicao, "carregar_titulos", lambda *a, **k: [])
-    assert it.painel_venda_aplica(object(), "dono") is False
-    monkeypatch.setattr(tesouro_posicao, "carregar_titulos", lambda *a, **k: [{"lote": 1}])
-    assert it.painel_venda_aplica(object(), "dono") is True
-
-
-def _carregar_com_falha(lotes):
     def carregar(engine, owner, diagnostico=None):
-        if diagnostico is not None:
-            diagnostico.setdefault("falhas", []).append(
-                "lotes do Extrato Analítico: OperationalError")
-        return lotes
-    return carregar
+        diagnostico.setdefault("falhas", []).append(
+            "lotes do Extrato Analítico: OperationalError")
+        return []
 
-
-def test_painel_venda_aplica_leitura_que_falhou_nao_vira_ausencia(monkeypatch):
-    """Lista vazia com falha é "não consegui ler", nunca "não há lotes"."""
-    from core import tesouro_posicao
-
-    monkeypatch.setattr(tesouro_posicao, "carregar_titulos", _carregar_com_falha([]))
+    monkeypatch.setattr(tesouro_posicao, "carregar_titulos", carregar)
     with pytest.raises(it.LotesDoTesouroIlegiveis, match="OperationalError"):
-        it.painel_venda_aplica(object(), "dono")
-
-
-def test_painel_venda_aplica_com_lotes_apesar_da_falha_segue_aplicavel(monkeypatch):
-    """A Movimentação remontou os lotes: o painel abre, como no Streamlit."""
-    from core import tesouro_posicao
-
-    monkeypatch.setattr(tesouro_posicao, "carregar_titulos",
-                        _carregar_com_falha([{"lote": 1}]))
-    assert it.painel_venda_aplica(object(), "dono") is True
+        tp.preparar_painel(object(), "dono", hoje=date(2026, 6, 1), cotacoes_de=lambda *a: [])

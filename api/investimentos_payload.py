@@ -17,6 +17,7 @@ import core.investimentos_desempenho_tela as dt
 import core.investimentos_exterior_tela as ie
 import core.investimentos_posicoes_tela as pt
 import core.investimentos_stress_tela as st_
+import core.investimentos_tesouro_painel_tela as tp
 import core.investimentos_tesouro_tela as it
 import core.investimentos_visao_geral_tela as vg
 import core.portfolio_db_analysis as pdba
@@ -815,16 +816,27 @@ def montar_analise_exterior() -> dict[str, Any]:
     })
 
 
-def _painel_tesouro_aplica() -> bool:
-    return it.painel_venda_aplica(get_engine(), getattr(settings, "OWNER_USER_ID", None))
+def _painel_tesouro(hoje: date) -> tp.PainelVenda | None:
+    engine = get_engine()
+    return tp.preparar_painel(
+        engine, getattr(settings, "OWNER_USER_ID", None), hoje=hoje,
+        cotacoes_de=lambda chave, _data_curva: tp.cotacoes_do_titulo(engine, chave))
+
+
+def _ler_painel_tesouro(hoje: date) -> tuple[tp.PainelVenda | None, dict | None]:
+    """O painel, ou a lacuna de lotes ilegíveis — o mesmo aviso do Streamlit."""
+    try:
+        return _painel_tesouro(hoje), None
+    except tp.LotesDoTesouroIlegiveis as erro:
+        return None, tp.aviso_ilegiveis(erro)
 
 
 def montar_analise_tesouro() -> dict[str, Any]:
-    """Sub-aba Tesouro da Análise: caminho sem marcação, médias e conjuntura.
+    """Sub-aba Tesouro da Análise: painel levar × vender, médias e conjuntura.
 
-    O painel levar × vender é a 4e3b-2: quando ele se aplica, a web só diz
-    que ele ainda está no Streamlit. Se a decisão falhar, cai no caminho sem
-    marcação, como o Streamlit quando o painel não consegue abrir.
+    Com os lotes lidos, o painel sai do mesmo núcleo do Streamlit
+    (``core.investimentos_tesouro_painel_tela``). Sem eles, ou se a leitura
+    falhar, cai no caminho sem marcação, como o Streamlit.
     """
     carteira = _carteira()
     tesouros = it.posicoes_tesouro(carteira.get("posicoes") or [])
@@ -833,9 +845,14 @@ def montar_analise_tesouro() -> dict[str, Any]:
                 "avisos": [], "detalhes": []}
     avisos: list[str] = []
     detalhes: list[str] = []
-    ano_atual = date.today().year
-    painel_venda = bool(ler_fonte("lotes do Tesouro", _painel_tesouro_aplica, False, avisos))
-    lacunas: list[dict] = []
+    hoje = date.today()
+    ano_atual = hoje.year
+    painel, ilegiveis = ler_fonte("lotes do Tesouro", lambda: _ler_painel_tesouro(hoje),
+                                  (None, None), avisos)
+    painel_venda = painel is not None
+    lacunas: list[dict] = list(painel.lacunas) if painel_venda else []
+    if ilegiveis is not None:
+        lacunas.append(ilegiveis)
     pobre = None
     if not painel_venda:
         aviso_sem_mtm, detalhe_mtm = it.lacunas_sem_mtm()
@@ -859,7 +876,7 @@ def montar_analise_tesouro() -> dict[str, Any]:
     return _json_seguro({
         "tem_titulos": True,
         "painel_venda": painel_venda,
-        "nota_painel": it.NOTA_PAINEL if painel_venda else None,
+        "painel": tp.painel_para_payload(painel) if painel_venda else None,
         "pobre": pobre,
         "medias": {c: medias[c] for c in ("titulo", "nota", "cards", "composicao")},
         "conjuntura": conjuntura,

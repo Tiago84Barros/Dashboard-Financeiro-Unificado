@@ -4,6 +4,7 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { corDoTom } from "@/lib/tons"
 import { buscarAnaliseTesouro } from "./api"
+import { PainelVendaTesouro } from "./PainelVendaTesouro"
 import { DetalhesTecnicos } from "./Risco"
 import type { AnaliseTesouroPayload, AnoConjuntura, CardTitulo, ConjunturaTesouro, TesouroSemMarcacao } from "./tipos"
 
@@ -125,7 +126,7 @@ function Conteudo({ p }: { p: AnaliseTesouroPayload }) {
   }
   return (
     <>
-      {p.nota_painel && <Info testid="nota-painel">{p.nota_painel}</Info>}
+      {p.painel && <PainelVendaTesouro p={p.painel} />}
       {p.pobre && <SemMarcacao s={p.pobre} />}
       <Secao titulo={p.medias.titulo}>
         <p className="mb-2 text-xs" style={suave}>{p.medias.nota}</p>
@@ -148,7 +149,7 @@ function Conteudo({ p }: { p: AnaliseTesouroPayload }) {
   )
 }
 
-/** Análise › Tesouro (`views/investimentos.py`): caminho sem marcação, médias e conjuntura. O painel de venda segue no Streamlit. */
+/** Análise › Tesouro (`views/investimentos.py`): painel de venda (com a marcação dos lotes) ou caminho sem marcação, médias e conjuntura. */
 export function AnaliseTesouro() {
   return <CarregaDados buscar={buscarAnaliseTesouro}>{(p) => <Conteudo p={p} />}</CarregaDados>
 }

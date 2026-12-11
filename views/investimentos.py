@@ -3013,7 +3013,7 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
             # Analítico: sem a taxa contratada de cada lote não existe marcação,
             # só mercado × custo, que mistura carrego com preço. É nesse caminho
             # mais pobre que a tela cai quando o extrato não foi importado.
-            if not _painel_tesouro_venda(tesouros, ano_atual=ano_atual):
+            if not _painel_tesouro_ou_aviso(tesouros, ano_atual=ano_atual):
                 aviso_sem_mtm, detalhe_mtm = _it.lacunas_sem_mtm()
                 _tesouro_kpis_carteira(tesouros)
                 aviso_lacuna(aviso_sem_mtm["texto"], codigo=aviso_sem_mtm["codigo"])
@@ -3577,15 +3577,9 @@ def _serie_marcacao(security_key: str, data_curva) -> list:
     no último dia visto na primeira renderização da sessão.
     """
     from core.database import get_engine
-    from core.tesouro_curva import serie_titulo
+    from core.investimentos_tesouro_painel_tela import cotacoes_do_titulo
 
-    engine = get_engine()
-    if engine is None:
-        return []
-    quadro = serie_titulo(engine, security_key)
-    if quadro is None or quadro.empty:
-        return []
-    return quadro.to_dict("records")
+    return cotacoes_do_titulo(get_engine(), security_key)
 
 
 def _tesouro_kpis_carteira(tesouros) -> None:
@@ -3652,6 +3646,24 @@ def _tesouro_analise_por_titulo(tesouros, mtm_por_chave, *, tem_mtm, ano_atual) 
     st.caption(_it.NOTA_CARDS)
 
 
+def _painel_tesouro_ou_aviso(tesouros, *, ano_atual) -> bool:
+    """O painel de venda, ou o aviso de que os lotes não puderam ser lidos.
+
+    Sem lote nenhum e com falha de leitura, a resposta honesta é "não deu para
+    ler", nunca "não há lote": avisa e devolve ``False`` para a tela cair no
+    caminho mercado × custo.
+    """
+    try:
+        return _painel_tesouro_venda(tesouros, ano_atual=ano_atual)
+    except _it.LotesDoTesouroIlegiveis as erro:
+        from core.investimentos_tesouro_painel_tela import aviso_ilegiveis
+
+        ilegiveis = aviso_ilegiveis(erro)
+        aviso_lacuna(ilegiveis["texto"], codigo=ilegiveis["codigo"])
+        st.warning(ilegiveis["texto"], icon="⚠️")
+        return False
+
+
 def _painel_tesouro_venda(tesouros, *, ano_atual) -> bool:
     """A sub-aba inteira: levar até o vencimento ou vender antes, e por quê.
 
@@ -3663,149 +3675,66 @@ def _painel_tesouro_venda(tesouros, *, ano_atual) -> bool:
     from datetime import date as _date_hoje
 
     try:
+        from core import investimentos_tesouro_painel_tela as _nucleo
         from core.config import settings
         from core.database import get_engine
-        from core.tesouro_curva import curva_disponivel, titulos_ofertados
-        from core.tesouro_historico import serie_mtm_posicao
-        from core.tesouro_mtm import trajetoria_carrego
-        from core.tesouro_venda import (
-            frase_do_destaque,
-            frase_do_veredito,
-            ler_venda,
-            mais_vantajoso_de_vender,
-            manchete_do_veredito,
-            resumo_da_carteira,
-            veredito_da_carteira,
-        )
+        from core.tesouro_venda import frase_do_destaque
         from design import tesouro_painel as _painel
     except Exception:
         return False
 
-    engine = get_engine()
-    origem: dict = {}
-    titulos = _it.titulos_do_painel(engine, getattr(settings, "OWNER_USER_ID", None),
-                                    diagnostico=origem)
-    if not titulos:
+    # Os números e os textos saem do núcleo, o mesmo que a tela web lê; aqui
+    # fica só o desenho. `LotesDoTesouroIlegiveis` sobe para quem chamou, que
+    # avisa e cai no caminho mercado × custo.
+    painel = _nucleo.preparar_painel(
+        get_engine(), getattr(settings, "OWNER_USER_ID", None),
+        hoje=_date_hoje.today(),
+        cotacoes_de=lambda chave, data_curva: _serie_marcacao(chave, data_curva),
+    )
+    if painel is None:
         return False
-    da_movimentacao = origem.get("origem") == "movimentacao"
-    if da_movimentacao:
-        detalhe_tecnico(
-            "Sem Extrato Analítico importado: os lotes do Tesouro foram remontados "
-            "das compras da Movimentação da B3 e a taxa de cada lote foi deduzida "
-            "do PU pago contra a taxa e o PU de compra da curva oficial no dia "
-            "(erro medido de até 0,004 p.p. contra 24 lotes com extrato). "
-            "Importar o Extrato Analítico substitui a dedução pela taxa impressa.",
-            codigo="investimentos.tesouro.lotes_da_movimentacao",
-        )
-        if origem.get("sem_taxa"):
-            aviso_lacuna(
-                "Sem curva do Tesouro no dia da compra de "
-                f"{', '.join(origem['sem_taxa'])}: esses lotes ficam sem marcação "
-                "até update_tesouro_curva recarregar a janela longa desses títulos "
-                "ou o Extrato Analítico ser importado.",
-                codigo="tela.investimentos.tesouro_lote_sem_taxa",
-            )
-        if origem.get("divergentes"):
-            aviso_lacuna(
-                "Lotes da Movimentação que não fecham com a custódia do Tesouro "
-                "ficaram de fora do painel: " + "; ".join(
-                    f"{chave} {lotes:.2f} remontado × {custodia:.2f} na custódia"
-                    for chave, lotes, custodia in origem["divergentes"])
-                + ". Importar a Movimentação completa ou o Extrato Analítico.",
-                codigo="tela.investimentos.tesouro_lotes_divergem_da_custodia",
-            )
-
-    hoje = _date_hoje.today()
-    data_curva = curva_disponivel(engine)
-    ofertados = titulos_ofertados(engine)
 
     # Na tela, os chips de procedência já dizem de que dia é o preço; o
     # registro é para Configurações → Restrições não perder a lacuna.
-    if data_curva is None:
-        aviso_lacuna(
-            "A curva oficial do Tesouro ainda não foi ingerida: os valores são os do "
-            "extrato, na data em que ele foi gerado. Rodar update_tesouro_curva para "
-            "marcar a mercado com o preço de hoje.",
-            codigo="tela.investimentos.tesouro_sem_curva",
-        )
-    elif (hoje - data_curva).days > 5:
-        aviso_lacuna(
-            f"A curva mais recente é de {data_curva.strftime('%d/%m/%Y')} — "
-            f"{(hoje - data_curva).days} dias atrás.",
-            codigo="tela.investimentos.tesouro_curva_velha",
-        )
+    for item in painel.lacunas:
+        registrar = aviso_lacuna if item["tipo"] == "aviso" else detalhe_tecnico
+        registrar(item["texto"], codigo=item["codigo"])
 
-    # Cardápio do dia: só o que está de pé. `titulos_ofertados` devolve a
-    # tabela inteira, vencidos incluídos, e um vencido entraria na comparação
-    # como alternativa comprável.
-    cardapio = []
-    if ofertados is not None and not ofertados.empty:
-        cardapio = [linha for linha in ofertados.to_dict("records")
-                    if linha.get("maturity_date") and linha["maturity_date"] > hoje]
-
-    data_avaliacao = data_curva or hoje
-    leituras = [ler_venda(t, data_avaliacao=data_avaliacao, cardapio=cardapio)
-                for t in titulos]
-    resumo = resumo_da_carteira(leituras)
-
-    _secao_titulo_orig(
-        "🏦", "Tesouro Direto — levar até o vencimento ou vender antes",
-        f"{len(titulos)} título{'s' if len(titulos) != 1 else ''} "
-        + ("com a taxa de cada compra" if da_movimentacao
-           else "com taxa contratada por lote"),
-    )
+    _secao_titulo_orig("🏦", _nucleo.TITULO, _nucleo.subtitulo(painel))
 
     # ── A resposta: de que dia é o preço, e o veredito da carteira ───────────
-    extrato = max((t.report_date for t in titulos if t.report_date), default=None)
     st.markdown(
         _painel.TD_CSS
         + _painel.estado_html(
-            data_curva=data_curva, data_extrato=extrato, hoje=hoje,
-            data_movimentacao=origem.get("ultima_movimentacao") if da_movimentacao else None)
-        + _painel.hero_html(resumo, veredito=veredito_da_carteira(leituras),
-                            manchete=manchete_do_veredito(leituras),
-                            frase=frase_do_veredito(leituras)),
+            data_curva=painel.data_curva, data_extrato=painel.data_extrato,
+            hoje=painel.hoje, data_movimentacao=painel.data_movimentacao)
+        + _painel.hero_html(painel.resumo, veredito=painel.veredito,
+                            manchete=painel.manchete, frase=painel.frase),
         unsafe_allow_html=True,
     )
 
     # ── O veredito por título, com o motivo ──────────────────────────────────
-    _secao_titulo_orig("🎯", "Por título")
-    st.markdown(_painel.cards_html(leituras), unsafe_allow_html=True)
+    _secao_titulo_orig("🎯", _nucleo.TITULO_CARDS)
+    st.markdown(_painel.cards_html(painel.leituras), unsafe_allow_html=True)
 
     # ── Levar até o fim × vender hoje, lado a lado ───────────────────────────
     st.markdown("<br>", unsafe_allow_html=True)
-    st.plotly_chart(_painel.fig_carregar_vs_vender(leituras),
+    st.plotly_chart(_painel.fig_carregar_vs_vender(painel.leituras),
                     width="stretch", config={"displayModeBar": False})
 
     # ── O gráfico do título que o usuário escolher ──────────────────────────
-    graficos = []
-    for titulo, leitura in zip(titulos, leituras):
-        serie = serie_mtm_posicao(
-            titulo.lotes, vencimento=titulo.vencimento,
-            cotacoes=_serie_marcacao(titulo.security_key, data_curva),
-        )
-        trajetoria = trajetoria_carrego(
-            leitura.projecao, data_avaliacao=data_avaliacao,
-            vencimento=titulo.vencimento,
-        )
-        if serie or trajetoria:
-            graficos.append((leitura, serie, trajetoria))
-
+    graficos = painel.graficos
     if graficos:
         st.markdown("<br>", unsafe_allow_html=True)
-        _secao_titulo_orig(
-            "📈", "Título por título — levar até o fim × a marcação de hoje",
-            "escolha o papel: a linha cheia é o preço de recompra; a tracejada, "
-            "o caminho até o vencimento",
-        )
+        _secao_titulo_orig("📈", _nucleo.TITULO_GRAFICOS, _nucleo.NOTA_GRAFICOS)
         candidatos = [leitura for leitura, _, _ in graficos]
         rotulos = _painel.rotulos_escolha(candidatos)
-        destaque = mais_vantajoso_de_vender(candidatos)
+        destaque = painel.destaque
         # Papel que sai da carteira não precisa de guarda aqui: medido no
         # Streamlit 1.63, a escolha guardada que não está mais entre as opções
         # cai sozinha na primeira, sem erro. O `index` só vale na abertura: a
         # partir da primeira escolha é o `key` que manda, como deve ser.
-        escolhido = st.selectbox("Qual título você quer ver no gráfico",
+        escolhido = st.selectbox(_nucleo.PERGUNTA_GRAFICO,
                                  rotulos, index=destaque or 0,
                                  key="td_grafico_escolha")
         st.caption(frase_do_destaque(

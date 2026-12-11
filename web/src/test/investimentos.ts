@@ -623,7 +623,7 @@ const cardT = (ticker: string, titulo: string, retorno: string, tom: Tom) => ({
   suficiencia: { icone: "ℹ️", label: "Dado insuficiente", msg: "Falta a taxa contratada <b>do lote</b>." },
 })
 export const tesouroFixture: AnaliseTesouroPayload = {
-  tem_titulos: true, painel_venda: false, nota_painel: null,
+  tem_titulos: true, painel_venda: false, painel: null,
   pobre: {
     titulo: "Tesouro Direto — Retorno e Marcação a Mercado", subtitulo: "2 títulos",
     kpis: [kpiExt("valor_mercado", "Valor de Mercado", "R$ 2.000,00", "2 títulos"), kpiExt("custo", "Custo Investido", "R$ 2.000,00", "aportes", "info"),
@@ -651,7 +651,39 @@ export const tesouroFixture: AnaliseTesouroPayload = {
 }
 export const tesouroPainelFixture: AnaliseTesouroPayload = {
   ...tesouroFixture, painel_venda: true, pobre: null,
-  nota_painel: "O painel levar até o vencimento × vender antes ainda está no Streamlit.",
+  painel: {
+    titulo: "Tesouro Direto — levar até o vencimento ou vender antes", subtitulo: "2 títulos com a taxa de cada compra",
+    chips: [{ tom: "primario", antes: "Preço do dia ", negrito: "01/12/2026", depois: "" },
+            { tom: "alerta", antes: "Posição de ", negrito: "20/11/2026", depois: " <b>sem</b> recálculo" }],
+    hero: {
+      veredito: "VENDER", pergunta: "Levar até o vencimento ou vender antes?", manchete: "Venda 1 dos 2 títulos",
+      frase: "O ágio do TPRE2028 paga a troca.",
+      kpis: [{ rotulo: "Investido", valor: "R$ 2.000,00", nota: "2 títulos" }, { rotulo: "Vendendo hoje", valor: "R$ 2.100,00", nota: "líquido" },
+             { rotulo: "No vencimento", valor: "R$ 2.400,00", nota: "líquido" }, { rotulo: "Ágio", valor: "+R$ 100,00", nota: "sobre a curva" }],
+    },
+    titulo_cards: "Veredito por título",
+    cards: [
+      { titulo: "TIPCA2029", vencimento: "vence em 15/05/2029", veredito: "LEVAR", icone: "✓", selo: "Leve até o vencimento",
+        motivo: "A taxa contratada segue acima da oferta.", celulas: [{ rotulo: "Hoje", valor: "R$ 1.000,00", nota: "líquido" }, { rotulo: "No fim", valor: "R$ 1.300,00", nota: "líquido" }] },
+      { titulo: "TPRE2028", vencimento: "vence em 01/01/2028", veredito: "VENDER", icone: "↗", selo: "Vale vender",
+        motivo: "O ágio <b>paga</b> a troca.", celulas: [{ rotulo: "Hoje", valor: "R$ 1.100,00", nota: "líquido" }, { rotulo: "No fim", valor: "R$ 1.100,00", nota: "líquido" }] },
+    ],
+    barras: [{ nome: "TIPCA2029", investido: 1000, liquido_hoje: 1000, liquido_vencimento: 1300, texto_vencimento: "R$ 1.300,00" },
+             { nome: "TPRE2028", investido: 1000, liquido_hoje: 1100, liquido_vencimento: null, texto_vencimento: "" }],
+    graficos: {
+      titulo: "Cada título até o vencimento", nota: "O futuro é aritmética, não observação.", pergunta: "Qual título você quer ver no gráfico",
+      destaque: 1, frase_destaque: "O TPRE2028 é o mais vantajoso de vender.",
+      itens: [
+        { rotulo: "TIPCA2029 · vence em 15/05/2029", nome: "TIPCA2029", prazo: "vence em 15/05/2029", titulo_reais: "Em reais (depende do IPCA)", titulo_oscilacao: null,
+          mercado: [{ data: "2026-11-01", valor: 1000 }], curva: [], trajetoria: [{ data: "2026-12-01", valor: 1000 }, { data: "2029-05-15", valor: 1300 }],
+          final: { data: "2029-05-15", valor: 1300, texto: "R$ 1.300,00" }, oscilacao: [] },
+        { rotulo: "TPRE2028 · vence em 01/01/2028", nome: "TPRE2028", prazo: "vence em 01/01/2028", titulo_reais: "Em reais", titulo_oscilacao: "Marcação em %",
+          mercado: [{ data: "2026-11-01", valor: 1050 }, { data: "2026-12-01", valor: 1100 }], curva: [{ data: "2026-11-01", valor: 1000 }, { data: "2026-12-01", valor: 1010 }],
+          trajetoria: [{ data: "2026-12-01", valor: 1100 }, { data: "2028-01-01", valor: 1150 }], final: null,
+          oscilacao: [{ data: "2026-11-01", pct: 5 }, { data: "2026-12-01", pct: 8.9 }] },
+      ],
+    },
+  },
 }
 export const tesouroSemTitulosFixture: AnaliseTesouroPayload = {
   tem_titulos: false, mensagem: "Sem títulos do Tesouro Direto na carteira.", avisos: [], detalhes: [],

@@ -1,4 +1,4 @@
-"""Payload da sub-aba Tesouro da Análise (API web, etapa 4e3b-1).
+"""Payload da sub-aba Tesouro da Análise (API web, etapas 4e3b-1 e 4e3b-2).
 
 Dado sintético (repositório público). A equivalência view ↔ API é a do mesmo
 núcleo: os goldens de ``test_investimentos_tesouro_tela.py`` prendem a view ao
@@ -11,6 +11,7 @@ from datetime import date
 import pytest
 
 import api.investimentos_payload as ip
+import core.investimentos_tesouro_painel_tela as tp
 import core.investimentos_tesouro_tela as it
 
 
@@ -30,17 +31,17 @@ def _falsos(monkeypatch, *, posicoes=None, painel=False, macro=None):
     pos = [_ACAO, *_TESOUROS] if posicoes is None else posicoes
     monkeypatch.setattr(ip, "_carteira", lambda: {"posicoes": pos, "data_source": "real"})
 
-    def decide():
+    def decide(hoje):
         if isinstance(painel, Exception):
             raise painel
-        return painel
+        return painel or None
 
     def conjuntura():
         if isinstance(macro, Exception):
             raise macro
         return _MACRO if macro is None else macro
 
-    monkeypatch.setattr(ip, "_painel_tesouro_aplica", decide)
+    monkeypatch.setattr(ip, "_painel_tesouro", decide)
     monkeypatch.setattr(ip.pdba, "analise_tesouro_db", conjuntura)
 
 
@@ -60,9 +61,9 @@ def test_caminho_sem_marcacao_usa_o_nucleo(monkeypatch):
     _falsos(monkeypatch)
     out = ip.montar_analise_tesouro()
     ano = date.today().year
-    assert set(out) == {"tem_titulos", "painel_venda", "nota_painel", "pobre", "medias",
+    assert set(out) == {"tem_titulos", "painel_venda", "painel", "pobre", "medias",
                         "conjuntura", "nota_chat", "avisos", "detalhes"}
-    assert out["painel_venda"] is False and out["nota_painel"] is None
+    assert out["painel_venda"] is False and out["painel"] is None
     k = it.montar_kpis_tesouro(_TESOUROS)
     assert out["pobre"] == ip._json_seguro({
         "titulo": k["titulo"], "subtitulo": k["subtitulo"], "kpis": k["kpis"],
@@ -84,31 +85,59 @@ def test_caminho_sem_marcacao_usa_o_nucleo(monkeypatch):
         lac["texto"] for lac in medias["lacunas"] + conj["lacunas"] if lac["tipo"] == "detalhe"]
 
 
-def test_painel_aplicavel_so_avisa_que_esta_no_streamlit(monkeypatch):
-    _falsos(monkeypatch, painel=True)
+def _painel_sintetico(monkeypatch, diagnostico=None):
+    """Painel de verdade, do núcleo, com os lotes sintéticos dos goldens."""
+    import core.tesouro_curva as curva
+    from tests.test_tesouro_painel_golden import HOJE, _ofertados, _serie, _titulos
+
+    monkeypatch.setattr(curva, "curva_disponivel", lambda engine: HOJE)
+    monkeypatch.setattr(curva, "titulos_ofertados", lambda engine: _ofertados())
+
+    def titulos_do_painel(engine, owner, diagnostico=None):
+        diagnostico.update(diag)
+        return _titulos(HOJE)
+
+    diag = diagnostico or {"origem": "movimentacao", "ultima_movimentacao": HOJE}
+    monkeypatch.setattr(it, "titulos_do_painel", titulos_do_painel)
+    return tp.preparar_painel(object(), "dono", hoje=HOJE, cotacoes_de=_serie)
+
+
+def test_painel_aplicavel_sai_do_mesmo_nucleo_do_streamlit(monkeypatch):
+    painel = _painel_sintetico(monkeypatch, {"origem": "movimentacao",
+                                             "falhas": ["extrato: ValueError"]})
+    _falsos(monkeypatch, painel=painel)
     out = ip.montar_analise_tesouro()
     assert out["painel_venda"] is True
-    assert out["nota_painel"] == it.NOTA_PAINEL
+    assert out["painel"] == ip._json_seguro(tp.painel_para_payload(painel))
+    assert out["painel"]["graficos"]["itens"], "a carteira sintética tem gráficos"
     assert out["pobre"] is None
     assert it.AVISO_SEM_MTM not in out["avisos"]
     assert it.DETALHE_MTM not in out["detalhes"]
+    # Mesma ordem do Streamlit: as lacunas do painel vêm antes das médias.
+    avisos_painel = [lac["texto"] for lac in painel.lacunas if lac["tipo"] == "aviso"]
+    detalhes_painel = [lac["texto"] for lac in painel.lacunas if lac["tipo"] == "detalhe"]
+    assert avisos_painel and detalhes_painel
+    assert out["avisos"][:len(avisos_painel)] == avisos_painel
+    assert out["detalhes"][:len(detalhes_painel)] == detalhes_painel
     assert out["medias"]["titulo"] == it.TITULO_MEDIAS
 
 
-def test_decisao_do_painel_que_falha_cai_no_caminho_sem_marcacao(monkeypatch):
+def test_leitura_do_painel_que_falha_cai_no_caminho_sem_marcacao(monkeypatch):
     _falsos(monkeypatch, painel=RuntimeError("banco"))
     out = ip.montar_analise_tesouro()
     assert out["painel_venda"] is False and out["pobre"] is not None
     assert out["avisos"][0] == "Fonte indisponível: lotes do Tesouro (RuntimeError)."
 
 
-def test_lotes_ilegiveis_viram_aviso_de_fonte_e_nao_ausencia(monkeypatch):
+def test_lotes_ilegiveis_viram_o_mesmo_aviso_do_streamlit(monkeypatch):
     """Do leitor real até o aviso: a falha anotada no diagnóstico chega à tela."""
     from core import tesouro_posicao
 
+    real = ip._painel_tesouro
     _falsos(monkeypatch)
-    monkeypatch.setattr(ip, "_painel_tesouro_aplica",
-                        lambda: it.painel_venda_aplica(object(), "dono"))
+    monkeypatch.setattr(ip, "_painel_tesouro", real)
+    monkeypatch.setattr(ip, "get_engine", lambda: object())
+    monkeypatch.setattr(ip.settings, "OWNER_USER_ID", "dono", raising=False)
 
     def carregar(engine, owner, diagnostico=None):
         diagnostico.setdefault("falhas", []).append("lotes do Extrato Analítico: OperationalError")
@@ -117,7 +146,9 @@ def test_lotes_ilegiveis_viram_aviso_de_fonte_e_nao_ausencia(monkeypatch):
     monkeypatch.setattr(tesouro_posicao, "carregar_titulos", carregar)
     out = ip.montar_analise_tesouro()
     assert out["painel_venda"] is False and out["pobre"] is not None
-    assert out["avisos"][0] == "Fonte indisponível: lotes do Tesouro (LotesDoTesouroIlegiveis)."
+    assert out["avisos"][:2] == [
+        tp.aviso_ilegiveis("lotes do Extrato Analítico: OperationalError")["texto"],
+        it.AVISO_SEM_MTM]
 
 
 def test_conjuntura_que_levanta_vira_aviso_e_some(monkeypatch):
@@ -140,10 +171,16 @@ def test_conjuntura_vazia_nao_aparece(monkeypatch):
     assert ip.montar_analise_tesouro()["conjuntura"] is None
 
 
-def test_decisao_do_painel_usa_engine_e_dono(monkeypatch):
+def test_painel_usa_engine_dono_e_cotacoes_diretas(monkeypatch):
     vistos = []
     monkeypatch.setattr(ip, "get_engine", lambda: "engine")
     monkeypatch.setattr(ip.settings, "OWNER_USER_ID", "dono", raising=False)
-    monkeypatch.setattr(it, "painel_venda_aplica", lambda e, o: vistos.append((e, o)) or True)
-    assert ip._painel_tesouro_aplica() is True
-    assert vistos == [("engine", "dono")]
+    monkeypatch.setattr(tp, "cotacoes_do_titulo", lambda e, chave: [(e, chave)])
+
+    def preparar(engine, owner, *, hoje, cotacoes_de):
+        vistos.append((engine, owner, hoje, cotacoes_de("TIPCA2029", hoje)))
+        return None
+
+    monkeypatch.setattr(tp, "preparar_painel", preparar)
+    assert ip._painel_tesouro(date(2026, 6, 1)) is None
+    assert vistos == [("engine", "dono", date(2026, 6, 1), [("engine", "TIPCA2029")])]
