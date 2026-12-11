@@ -24,6 +24,7 @@ import streamlit as st
 import core.data_reconciliacao as _recon
 import core.fundamentus as _fund
 from core import investimentos_correlacao as _corr
+from core import investimentos_desempenho_tela as _desemp
 from core import investimentos_historico as _hist
 from core import investimentos_macro as _macro
 from core import investimentos_painel as _painel
@@ -774,14 +775,7 @@ def _get_macro_dados() -> dict:
 # ══════════════════════════════════════════════════════════════════════════════
 
 # Períodos suportados no selectbox + janela de dados a carregar
-_PERFORMANCE_PERIODS: dict[str, dict] = {
-    "3M":  {"days":   95, "yf": "3mo",  "label": "3 meses"},
-    "6M":  {"days":  190, "yf": "6mo",  "label": "6 meses"},
-    "12M": {"days":  370, "yf": "1y",   "label": "12 meses"},
-    "24M": {"days":  740, "yf": "2y",   "label": "24 meses"},
-    "YTD": {"days": None, "yf": "ytd",  "label": "YTD (no ano)"},
-    "5Y":  {"days": 1850, "yf": "5y",   "label": "5 anos"},
-}
+_PERFORMANCE_PERIODS: dict[str, dict] = _desemp.PERIODOS
 
 # Paleta para até 10 séries (cores distintas, contraste com fundo escuro)
 _PERF_PALETTE = _hist.PALETA
@@ -823,82 +817,9 @@ def _load_performance_history(
     `symbol_map` é tupla de (ticker_local, yf_symbol). Tenta yfinance
     primeiro; em caso de falha, usa asset_quotes do banco.
     Retorna DataFrame com index=DatetimeIndex, columns=ticker_local, values=preço.
+    A conta mora em ``core.investimentos_desempenho_tela.carregar_historico``.
     """
-    if not symbol_map:
-        return pd.DataFrame()
-
-    period_cfg = _PERFORMANCE_PERIODS.get(period_key, _PERFORMANCE_PERIODS["12M"])
-    tickers_local = [tk for tk, _ in symbol_map]
-    symbol_to_ticker = {sym: tk for tk, sym in symbol_map}
-
-    # 1) Tenta yfinance (1 chamada batch)
-    try:
-        import yfinance as yf
-        raw = yf.download(
-            [sym for _, sym in symbol_map],
-            period=period_cfg["yf"],
-            interval="1d",
-            auto_adjust=True,
-            progress=False,
-            threads=True,
-        )
-        if raw is not None and not raw.empty:
-            if isinstance(raw.columns, pd.MultiIndex):
-                level0 = raw.columns.get_level_values(0)
-                if "Close" in level0:
-                    close = raw["Close"]
-                elif "Adj Close" in level0:
-                    close = raw["Adj Close"]
-                else:
-                    close = raw.xs(level0[0], axis=1, level=0)
-            else:
-                close = raw[["Close"]] if "Close" in raw.columns else raw
-                if len(symbol_map) == 1:
-                    close.columns = [symbol_map[0][1]]
-            close = close.rename(columns=symbol_to_ticker)
-            close = close.dropna(axis=1, how="all").sort_index()
-            if not close.empty and close.shape[1] >= 1:
-                return close
-    except Exception:
-        pass  # cai no fallback
-
-    # 2) Fallback: asset_quotes
-    try:
-        from sqlalchemy import bindparam, text
-
-        from core.database import get_engine
-        engine = get_engine()
-        if engine is None or not tickers_local:
-            return pd.DataFrame()
-        days = period_cfg["days"] or 365  # YTD aproxima 1y
-        with engine.connect() as conn:
-            q = text("""
-                SELECT a.ticker, aq.timestamp::date AS data, aq.close AS preco
-                FROM asset_quotes aq
-                JOIN assets a ON a.id = aq.asset_id
-                WHERE a.ticker IN :tickers
-                  AND aq.close IS NOT NULL
-                  AND aq.timestamp >= CURRENT_DATE - (:days || ' days')::INTERVAL
-                ORDER BY aq.timestamp
-            """).bindparams(bindparam("tickers", expanding=True))
-            rows = conn.execute(q, {"tickers": list(_com_fracionario(tickers_local)),
-                                    "days": str(days)}).mappings().all()
-        if not rows:
-            return pd.DataFrame()
-        df = pd.DataFrame(rows)
-        df["data"] = pd.to_datetime(df["data"], errors="coerce")
-        df["preco"] = pd.to_numeric(df["preco"], errors="coerce")
-        df = df.dropna(subset=["data", "ticker", "preco"])
-        if df.empty:
-            return pd.DataFrame()
-        pivot = (
-            _preco_por_ticker_base(df, _com_fracionario(tickers_local))
-            .pivot(index="data", columns="ticker", values="preco")
-            .sort_index()
-        )
-        return pivot
-    except Exception:
-        return pd.DataFrame()
+    return _desemp.carregar_historico(symbol_map, period_key)
 
 
 def _fig_performance_historico(
@@ -994,141 +915,65 @@ def _fig_performance_historico(
 # Desempenho por Categoria — Análise › Visão Geral
 # ══════════════════════════════════════════════════════════════════════════════
 
-_PERIODOS_CATEGORIAS = ("6M", "12M", "24M", "5Y", "YTD")
-_CHAVE_USDBRL = "USDBRL"
+_PERIODOS_CATEGORIAS = _desemp.PERIODOS_CATEGORIAS
+_CHAVE_USDBRL = _desemp.CHAVE_USDBRL
 
 
 @user_cache_data(ttl=3600, show_spinner=False)
 def _precos_tesouro_categoria(titulos: tuple[tuple[str, tuple[str, ...]], ...],
                               desde) -> pd.DataFrame:
     from core.database import get_engine
-    from core.desempenho_categorias import precos_tesouro
 
-    posicoes = [{"ticker": tk, "nomes": list(nomes)} for tk, nomes in titulos]
-    return precos_tesouro(get_engine(), posicoes, desde)
+    return _desemp.precos_tesouro_categoria(titulos, desde, engine=get_engine())
 
 
 @user_cache_data(ttl=3600, show_spinner=False)
 def _precos_renda_fixa_categoria(tickers: tuple[str, ...], desde) -> pd.DataFrame:
     from core.config import settings
     from core.database import get_engine
-    from core.desempenho_categorias import precos_renda_fixa
 
-    return precos_renda_fixa(get_engine(), settings.OWNER_USER_ID, list(tickers), desde)
+    return _desemp.precos_renda_fixa_categoria(tickers, desde, engine=get_engine(),
+                                               owner=settings.OWNER_USER_ID)
 
 
 def _series_desempenho_categorias(posicoes: list, period_key: str) -> tuple[dict, dict]:
     """``({categoria: retorno % acumulado}, {categoria: procedência})``.
 
     Cada categoria parte do primeiro dado que tem dentro do período; as linhas
-    não são alinhadas no tempo. Ver ``core.desempenho_categorias``.
+    não são alinhadas no tempo. A conta mora em
+    ``core.investimentos_desempenho_tela.series_categorias``; aqui ficam os
+    carregadores cacheados e o ``aviso_lacuna``, chamado daqui para a lacuna
+    seguir registrada com este módulo.
     """
-    from core import desempenho_categorias as dc
-
-    cfg = _PERFORMANCE_PERIODS[period_key]
-    desde = dc.inicio_do_periodo(cfg["days"])
-    corte = pd.Timestamp(desde)
-    series: dict[str, pd.Series] = {}
-    info: dict[str, dict] = {}
-    grupos = dc.posicoes_por_categoria(posicoes)
-    # Data do primeiro aporte de cada ativo: a mesma da coluna "Primeiro
-    # aporte" da tabela de posições. O histórico anterior não é da carteira.
-    aportes = get_extras_tabela().get("primeiro_aporte") or {}
-
-    # Uma chamada só ao yfinance para todas as categorias de bolsa, câmbio junto:
-    # a Visão Geral é a subaba que abre primeiro.
-    simbolos: dict[str, dict[str, str]] = {}
-    for nome, lista in grupos.items():
-        if dc.POR_NOME[nome].fonte != "mercado":
-            continue
-        for p in lista:
-            if sym := _yf_symbol_for_pos(p):
-                simbolos.setdefault(nome, {})[sym.removesuffix(".SA")] = sym
-    mapa = {base: sym for grupo in simbolos.values() for base, sym in grupo.items()}
-    if any(dc.POR_NOME[n].dolar for n in simbolos):
-        mapa[_CHAVE_USDBRL] = "BRL=X"
-    mercado = (_load_performance_history(tuple(sorted(mapa.items())), period_key)
-               if mapa else pd.DataFrame())
-    usdbrl = mercado.get(_CHAVE_USDBRL, pd.Series(dtype=float))
-
-    for nome, lista in grupos.items():
-        cat = dc.POR_NOME[nome]
-        moeda = "BRL"
-        quantidades: dict[str, float] = {}
-        if cat.fonte == "mercado":
-            for p in lista:
-                if sym := _yf_symbol_for_pos(p):
-                    base = sym.removesuffix(".SA")
-                    quantidades[base] = quantidades.get(base, 0.0) + float(p["quantidade"])
-            cols = [c for c in mercado.columns if c in quantidades]
-            precos = mercado[cols].dropna(how="all") if cols else pd.DataFrame()
-            fonte = "Fechamento diário (yfinance ajustado; na falha, asset_quotes)"
-            if cat.dolar and not precos.empty:
-                em_brl = dc.converter_para_brl(precos, usdbrl)
-                if em_brl.dropna(how="all").empty:
-                    moeda = "USD"
-                else:
-                    precos = em_brl
-        elif cat.fonte == "tesouro":
-            # Os nomes de TODAS as linhas do grupo, não o do representante: um
-            # ticker que junta cupom e principal fica sem série.
-            titulos = tuple(sorted(
-                (str(p["ticker"]).strip(),
-                 tuple(p.get("nomes_do_grupo") or [str(p.get("nome") or "")]))
-                for p in lista))
-            for p in lista:
-                tk = str(p["ticker"]).strip()
-                quantidades[tk] = quantidades.get(tk, 0.0) + float(p["quantidade"])
-            precos = _precos_tesouro_categoria(titulos, desde)
-            fonte = "PU de recompra diário da curva do Tesouro"
-        else:
-            valores: dict[str, float] = {}
-            for p in lista:
-                tk = str(p["ticker"]).strip()
-                valores[tk] = valores.get(tk, 0.0) + float(p.get("valor_mercado") or 0)
-            precos = _precos_renda_fixa_categoria(tuple(sorted(valores)), desde)
-            # A quantidade de hoje pode estar em outra unidade que a da fonte
-            # da série; o peso sai do valor de mercado de hoje.
-            quantidades = dc.quantidades_pelo_valor(precos, valores)
-            fonte = "Valor unitário das fotos de custódia"
-
-        if not precos.empty:
-            precos = precos.copy()
-            precos.index = pd.to_datetime(precos.index)
-            if getattr(precos.index, "tz", None) is not None:
-                precos.index = precos.index.tz_localize(None)
-            precos = precos.loc[precos.index >= corte]
-            posse = dc.inicio_da_posse(aportes, precos.columns)
-            sem_data = sorted(c for c, d in posse.items() if d is None and c in quantidades)
-            if sem_data:
+    pendentes: list[tuple[str, str, str]] = []
+    try:
+        return _desemp.series_categorias(
+            posicoes, period_key,
+            carregar_mercado=lambda mapa, periodo: _load_performance_history(mapa, periodo),
+            carregar_tesouro=lambda titulos, desde: _precos_tesouro_categoria(titulos, desde),
+            carregar_rf=lambda tickers, desde: _precos_renda_fixa_categoria(tickers, desde),
+            aportes=get_extras_tabela().get("primeiro_aporte") or {},
+            avisar=lambda mensagem, codigo, entidade: pendentes.append(
+                (mensagem, codigo, entidade)),
+            simbolo=lambda p: _yf_symbol_for_pos(p),
+        )
+    finally:
+        for mensagem, codigo, entidade in pendentes:
+            if codigo == _desemp.CODIGO_SEM_APORTE:
                 aviso_lacuna(
-                    f"{nome}: sem data de primeiro aporte para {', '.join(sem_data)}; "
-                    "o ativo fica fora da linha da categoria.",
+                    mensagem,
                     codigo="tela.investimentos.desempenho_categoria_sem_aporte",
-                    entidade=nome,
+                    entidade=entidade,
                 )
-            precos = dc.recortar_pela_posse(precos, posse).dropna(how="all")
-        serie = dc.retorno_encadeado(precos, quantidades) if not precos.empty else None
-        cobertos = [c for c in precos.columns
-                    if c in quantidades and precos[c].notna().any()] if not precos.empty else []
-        if serie is None or len(serie) < 2:
-            aviso_lacuna(
-                f"{nome}: sem série de preço no período {period_key} para "
-                f"{', '.join(sorted(quantidades) or [p['ticker'] for p in lista])}.",
-                codigo="tela.investimentos.desempenho_categoria_sem_serie",
-                entidade=nome,
-            )
-            continue
-        series[nome] = serie
-        info[nome] = {
-            "fonte": fonte, "moeda": moeda, "inicio": serie.index[0],
-            "cobertos": len(cobertos), "total": len(lista),
-            "retorno": float(serie.iloc[-1]),
-        }
-    return series, info
+            else:
+                aviso_lacuna(
+                    mensagem,
+                    codigo="tela.investimentos.desempenho_categoria_sem_serie",
+                    entidade=entidade,
+                )
 
 
-_ROTULO_PERIODO_CURTO = {"6M": "6M", "12M": "12M", "24M": "24M", "5Y": "5A", "YTD": "No ano"}
+_ROTULO_PERIODO_CURTO = _desemp.ROTULO_PERIODO_CURTO
 
 _CSS_DESEMPENHO_CATEGORIAS = """
 <style>
@@ -1151,25 +996,21 @@ _CSS_DESEMPENHO_CATEGORIAS = """
 """
 
 
-def _fmt_retorno(v: float, casas: int = 1) -> str:
-    return fmt_percentual(v, casas)
+_fmt_retorno = _desemp.fmt_retorno
 
 
 def _sparkline_svg(serie: pd.Series, cor: str, pontos: int = 48) -> str:
     """Minigráfico SVG da série, só a forma: sem eixo, sem número."""
-    s = serie.dropna()
-    if len(s) < 2:
+    return _svg_sparkline(_desemp.pontos_sparkline(serie, pontos), cor)
+
+
+def _svg_sparkline(spark: dict, cor: str) -> str:
+    if not spark["pontos"]:
         return ""
-    if len(s) > pontos:
-        s = s.iloc[[round(i * (len(s) - 1) / (pontos - 1)) for i in range(pontos)]]
-    vmin, vmax = float(s.min()), float(s.max())
-    amp = (vmax - vmin) or 1.0
-    n = len(s) - 1
-    xy = " ".join(f"{100 * i / n:.2f},{28 - 26 * (float(v) - vmin) / amp:.2f}"
-                  for i, v in enumerate(s.values))
+    xy = " ".join(f"{x:.2f},{y:.2f}" for x, y in spark["pontos"])
     zero = ""
-    if vmin < 0 < vmax:
-        yz = 28 - 26 * (0 - vmin) / amp
+    if spark["zero_y"] is not None:
+        yz = spark["zero_y"]
         zero = (f'<line x1="0" x2="100" y1="{yz:.2f}" y2="{yz:.2f}" '
                 f'stroke="var(--app-border)" stroke-width="1" stroke-dasharray="2 2" '
                 f'vector-effect="non-scaling-stroke"/>')
@@ -1181,64 +1022,31 @@ def _sparkline_svg(serie: pd.Series, cor: str, pontos: int = 48) -> str:
 
 def _cards_desempenho_categorias(series: dict, info: dict) -> str:
     """Placar das categorias, da melhor para a pior no período."""
-    from core.desempenho_categorias import POR_NOME
-
-    ordem = sorted(info, key=lambda n: info[n]["retorno"], reverse=True)
     cards = []
-    for pos, nome in enumerate(ordem, start=1):
-        i = info[nome]
+    for c in _desemp.cartoes(series, info):
         # A cor da linha do gráfico, crua: faixa e minigráfico não são texto, e
         # escurecê-los no claro desfazia a ligação card ↔ linha.
-        cor = POR_NOME[nome].cor
-        cor_ret = _cor_texto(_COR_POSITIVO if i["retorno"] >= 0 else _COR_NEGATIVO)
-        moeda = " · em USD" if i["moeda"] != "BRL" else ""
+        cor = c["cor"]
+        cor_ret = _cor_texto(_COR_POSITIVO if c["tom"] == "positivo" else _COR_NEGATIVO)
         cards.append(
             f'<div class="dcat-card" style="--dcat-cor:{cor};">'
-            f'<div class="dcat-nome"><span class="dcat-pos">{pos}º</span>'
-            f'{_html.escape(nome)}</div>'
-            f'<div class="dcat-ret" style="color:{cor_ret};">{_fmt_retorno(i["retorno"])}</div>'
-            f'<div class="dcat-meta">desde {i["inicio"].strftime("%d/%m/%y")} · '
-            f'{i["cobertos"]}/{i["total"]} ativos{moeda}</div>'
-            f'{_sparkline_svg(series[nome], cor)}'
+            f'<div class="dcat-nome"><span class="dcat-pos">{c["pos"]}º</span>'
+            f'{_html.escape(c["nome"])}</div>'
+            f'<div class="dcat-ret" style="color:{cor_ret};">{c["retorno_texto"]}</div>'
+            f'<div class="dcat-meta">{c["meta"]}</div>'
+            f'{_svg_sparkline(c["sparkline"], cor)}'
             f'</div>'
         )
     return f'<div class="dcat-grid">{"".join(cards)}</div>'
 
 
-def _rotulos_sem_colisao(finais: list[tuple[str, float]], folga: float) -> dict[str, float]:
-    """Posição vertical do rótulo de fim de linha, afastando os que se tocam.
+_rotulos_sem_colisao = _desemp.rotulos_sem_colisao
+_visiveis_de_inicio = _desemp.visiveis_de_inicio
 
-    Só empurra para cima quem encosta no de baixo: rótulo sem vizinho fica na
-    ponta da própria linha.
-    """
-    pos: dict[str, float] = {}
-    anterior = None
-    for nome, y in sorted(finais, key=lambda t: t[1]):
-        alvo = y if anterior is None else max(y, anterior + folga)
-        pos[nome] = alvo
-        anterior = alvo
-    return pos
-
-
-def _visiveis_de_inicio(nomes: list[str]) -> set[str]:
-    """As categorias que o gráfico abre mostrando; sem nenhuma delas, todas."""
-    from core.desempenho_categorias import INICIAIS
-
-    return (set(nomes) & INICIAIS) or set(nomes)
-
-
-# Pontos do gráfico por período: diário em 12 ou 24 meses dava um serrilhado
-# que escondia a tendência (pedido do usuário, 01/11/2026).
-# Quanto maior o período, mais espaçados os pontos: dia a dia em 5 anos
-# desenhava centenas de altos e baixos sem informação (pedido do usuário,
-# 01/11/2026). Cada período fica com ~13 a 45 pontos.
-_AMOSTRA_GRAFICO = {"6M": "W", "YTD": "W", "12M": "M", "24M": "M", "5Y": "Q"}
-_ROTULO_AMOSTRA = {"W": "um ponto por semana", "M": "um ponto por mês",
-                   "Q": "um ponto por trimestre"}
-
-
-_INDICES_EVENTO = (("Ibovespa", "^BVSP"), ("S&P 500", "^GSPC"))
-_ROTULO_CURTO_INDICE = {"Ibovespa": "Ibov", "S&P 500": "S&P"}
+_AMOSTRA_GRAFICO = _desemp.AMOSTRA_GRAFICO
+_ROTULO_AMOSTRA = _desemp.ROTULO_AMOSTRA
+_INDICES_EVENTO = _desemp.INDICES_EVENTO
+_ROTULO_CURTO_INDICE = _desemp.ROTULO_CURTO_INDICE
 
 
 @user_cache_data(ttl=3600, show_spinner=False)
@@ -1248,28 +1056,11 @@ def _eventos_mercado(period_key: str) -> list[dict]:
     Yahoo primeiro; sem o Ibovespa de lá, o BOVA11 da fita oficial da B3
     publicada no repositório (só os pregões recentes).
     """
-    from core import desempenho_categorias as dc
-
-    try:
-        bruto = _load_performance_history(tuple((s, s) for _, s in _INDICES_EVENTO), period_key)
-    except Exception:  # noqa: BLE001 -- sem índice, sem marca; o gráfico segue
-        bruto = pd.DataFrame()
-    indices = {nome: bruto[sym] for nome, sym in _INDICES_EVENTO
-               if not bruto.empty and sym in bruto and bruto[sym].notna().sum() > 1}
-    if "Ibovespa" not in indices:
-        reserva = dc.ibovespa_pela_fita_publica()
-        if not reserva.empty:
-            indices["Ibovespa"] = reserva
-    corte = pd.Timestamp(dc.inicio_do_periodo(_PERFORMANCE_PERIODS[period_key]["days"]))
-    return [e for e in dc.eventos_de_mercado(indices) if e["data"] >= corte]
+    return _desemp.eventos_do_periodo(
+        period_key, lambda mapa, periodo: _load_performance_history(mapa, periodo))
 
 
-def _descricao_evento(ev: dict) -> str:
-    texto = (f'{ev["data"].strftime("%d/%m/%Y")} · {ev["indice"]} '
-             f'{_fmt_retorno(ev["variacao"], 2)} no dia')
-    if ev.get("cenario"):
-        texto += f' · {ev["cenario"]["nome"]}: {ev["cenario"]["descricao"]}'
-    return texto
+_descricao_evento = _desemp.descricao_evento
 
 
 def _marcar_eventos(fig: go.Figure, eventos: list[dict], x_min, x_max) -> list[dict]:
@@ -1283,10 +1074,7 @@ def _marcar_eventos(fig: go.Figure, eventos: list[dict], x_min, x_max) -> list[d
                       line={"color": cor, "width": 1, "dash": "dot"})
         # Perto da borda direita, a etiqueta abre para a esquerda.
         perto_do_fim = (ev["data"] - x_min) / largura > 0.8
-        rotulo = f'{_ROTULO_CURTO_INDICE.get(ev["indice"], ev["indice"])} ' \
-                 f'{_fmt_retorno(ev["variacao"])}'
-        if ev.get("cenario"):
-            rotulo = f'{ev["cenario"]["nome"]} · {rotulo}'
+        rotulo = _desemp.rotulo_evento(ev)
         fig.add_annotation(
             x=ev["data"], y=1, xref="x", yref="paper", yanchor="bottom",
             xanchor="right" if perto_do_fim else "left", xshift=-4 if perto_do_fim else 4,
@@ -1381,12 +1169,7 @@ def _fig_desempenho_categorias(series: dict, freq: str | None = None,
 
 def _secao_desempenho_categorias(posicoes: list) -> None:
     """Placar e linhas de retorno por categoria; a legenda escolhe o que comparar."""
-    from core.desempenho_categorias import CATEGORIAS
-
-    _secao_titulo_orig(
-        "📈", "Desempenho por Categoria",
-        "Retorno de preço das posições atuais, categoria a categoria",
-    )
+    _secao_titulo_orig(_desemp.ICONE, _desemp.TITULO, _desemp.SUBTITULO)
     st.markdown(_CSS_DESEMPENHO_CATEGORIAS, unsafe_allow_html=True)
 
     period_key = st.segmented_control(
@@ -1397,61 +1180,33 @@ def _secao_desempenho_categorias(posicoes: list) -> None:
     with st.spinner("Carregando séries por categoria…"):
         series, info = _series_desempenho_categorias(posicoes, period_key)
     if not series:
-        st.info("Nenhuma categoria da carteira tem série de preço neste período.", icon="📈")
+        st.info(_desemp.VAZIO, icon="📈")
         return
 
     st.markdown(_cards_desempenho_categorias(series, info), unsafe_allow_html=True)
     freq = _AMOSTRA_GRAFICO.get(period_key, "W")
-    eventos = _eventos_mercado(period_key)
-    inicio_x = min(s.index[0] for s in series.values())
-    fim_x = max(s.index[-1] for s in series.values())
-    eventos = [e for e in eventos if inicio_x <= e["data"] <= fim_x]
+    eventos = _desemp.eventos_no_eixo(_eventos_mercado(period_key), series)
     st.plotly_chart(_fig_desempenho_categorias(series, freq, eventos),
                     width="stretch", config={"displayModeBar": False, "scrollZoom": False},
                     key="analise_vg_categorias_graf")
-    st.markdown(
-        f'<div class="dcat-rodape">Período: {_PERFORMANCE_PERIODS[period_key]["label"]}, '
-        f'{_ROTULO_AMOSTRA[freq]} · toque no nome de uma categoria na legenda para mostrar '
-        'ou esconder a linha · cada ativo entra na linha a partir do seu primeiro aporte</div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown(f'<div class="dcat-rodape">{_desemp.rodape(period_key, freq)}</div>',
+                unsafe_allow_html=True)
     if eventos:
         itens = "".join(f"<li>{_html.escape(_descricao_evento(e))}</li>" for e in eventos)
         st.markdown(
-            '<div class="dcat-rodape"><b>Eventos marcados</b> (linhas pontilhadas: pregões '
-            'em que o Ibovespa ou o S&amp;P 500 andou 5% ou mais no dia)'
+            f'<div class="dcat-rodape"><b>{_html.escape(_desemp.TITULO_EVENTOS)}</b> '
+            f'{_html.escape(_desemp.NOTA_EVENTOS)}'
             f'<ul style="margin:2px 0 0 1.1em;padding:0;">{itens}</ul></div>',
             unsafe_allow_html=True,
         )
 
-    with st.expander("Fontes e metodologia"):
-        linhas = []
-        for nome in [c.nome for c in CATEGORIAS if c.nome in info]:
-            i = info[nome]
-            linhas.append({
-                "Categoria": nome,
-                "Retorno no período": _fmt_retorno(i["retorno"], 2),
-                "Início da série": i["inicio"].strftime("%d/%m/%Y"),
-                "Ativos com série": f"{i['cobertos']}/{i['total']}",
-                "Moeda": i["moeda"],
-                "Fonte": i["fonte"],
-            })
+    with st.expander(_desemp.TITULO_METODOLOGIA):
+        linhas = [dict(zip(_desemp.COLUNAS_METODOLOGIA, (
+            linha["categoria"], linha["retorno"], linha["inicio"],
+            linha["cobertos"], linha["moeda"], linha["fonte"],
+        ))) for linha in _desemp.linhas_metodologia(info)]
         st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
-        st.caption(
-            "Não é a rentabilidade da conta. Usa a quantidade de hoje de cada ativo e "
-            "ignora aportes e vendas. Cada ativo entra na linha só a partir do primeiro "
-            "aporte (extrato de Negociação ou Movimentação; na falta, a primeira foto de "
-            "posição). Ativo sem essa data fica de fora, por isso \"Ativos com série\" "
-            "pode ser menor que o total. Cada passo do retorno usa só os ativos com "
-            "preço nas duas datas. FIIs e ações usam o fechamento ajustado, que já "
-            "inclui os proventos. Tesouro com cupom: o cupom não entra no retorno, e a "
-            "linha cai no dia do pagamento. "
-            "Categorias americanas entram em reais, pelo câmbio do dia, salvo quando a "
-            "coluna Moeda diz USD. Eventos marcados: pregões em que o Ibovespa (^BVSP; "
-            "na falta, o BOVA11 da fita oficial da B3) ou o S&P 500 (^GSPC) andou 5% "
-            "ou mais. Dias extremos a menos de 30 dias um do outro viram um evento só, "
-            "o maior. O nome vem dos cenários do Stress."
-        )
+        st.caption(_desemp.CAPTION_METODOLOGIA)
 
 
 def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: dict) -> None:
