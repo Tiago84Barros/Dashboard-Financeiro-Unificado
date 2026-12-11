@@ -1,13 +1,13 @@
-"""Payload do Portfólio Global (etapa 4h1), só leitura.
+"""Payload do Portfólio Global (etapas 4h1 e 4h2), só leitura.
 
 As três carteiras lidas como um único patrimônio: concentração, top-N,
-métricas, qualidade por classe e composição. As contas são as mesmas do
-Streamlit (``core.portfolio_global_tela``).
+métricas, qualidade por classe e composição (4h1, ``core.portfolio_global_tela``)
+e correlação, fatores, risco e papéis (4h2, ``core.portfolio_global_analise``).
+As contas são as mesmas do Streamlit.
 
 Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo,
-correlação, fatores, risco, papéis, Black-Litterman, recomendações, aporte
-e o chat. A API não grava nada: nem alocação, nem lacuna. Avisos e
-detalhes técnicos vão nas listas do payload.
+Black-Litterman, recomendações, aporte e o chat. A API não grava nada: nem
+alocação, nem lacuna. Avisos e detalhes técnicos vão nas listas do payload.
 """
 from __future__ import annotations
 
@@ -17,20 +17,24 @@ from typing import Any
 from api.comum import TelaIndisponivel
 from api.investimentos_payload import _json_seguro
 from core import portfolio_global_tela as tela
+from core.global_portfolio.aggregate import montar_posicoes
 from core.portfolio.repository import load_active_snapshots, load_allocation_targets
+from core.portfolio_global_analise import montar_analise
 
 _log = logging.getLogger("api")
 
 TITULO = "🌐 Portfólio Global"
 SUBTITULO = "As três carteiras lidas como um único patrimônio."
-NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo, a correlação, os "
-        "fatores, o risco, os papéis, o Black-Litterman, as recomendações, o "
-        "aporte e o chat continuam no Streamlit por enquanto.")
+NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo, o Black-Litterman, "
+        "as recomendações, o aporte e o chat continuam no Streamlit por enquanto.")
+AVISO_ANALISE_FALHOU = ("A correlação, os fatores, o risco e os papéis não puderam "
+                        "ser calculados agora.")
 
 
 def _base() -> dict[str, Any]:
     return {"titulo": TITULO, "subtitulo": SUBTITULO, "nota": NOTA, "info": None,
-            "avisos": [], "detalhes": [], "alocacao": None, "leitura": None}
+            "avisos": [], "detalhes": [], "alocacao": None, "leitura": None,
+            "analise": None}
 
 
 def _alocacao(alvos: dict, total_brl: float | None, renda_fixa: float | None) -> dict:
@@ -68,4 +72,24 @@ def montar_portfolio_global() -> dict[str, Any]:
     out["avisos"] = leitura.pop("avisos")
     out["detalhes"] = leitura.pop("detalhes")
     out["leitura"] = leitura or None
+    if out["leitura"] is not None:
+        _analise(out, snapshots, alvos, total_brl)
     return _json_seguro(out)
+
+
+def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None) -> None:
+    """Correlação, fatores, risco e papéis, na ordem do Streamlit.
+
+    Uma falha aqui não derruba a composição já montada: vira um aviso que
+    nomeia a parte que faltou, e o detalhe vai só para o log.
+    """
+    try:
+        df = montar_posicoes(snapshots, alvos, total_brl=total_brl)
+        analise = montar_analise(df)
+    except Exception:  # noqa: BLE001 - a composição continua de pé
+        _log.warning("Falha ao calcular a análise do portfólio global", exc_info=True)
+        out["avisos"].append(AVISO_ANALISE_FALHOU)
+        return
+    out["avisos"].extend(analise.pop("avisos"))
+    out["detalhes"].extend(analise.pop("detalhes"))
+    out["analise"] = analise

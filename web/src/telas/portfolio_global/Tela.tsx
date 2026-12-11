@@ -1,31 +1,17 @@
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
-import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { Analise, Cartoes } from "./Analise"
 import { buscarPortfolioGlobal } from "./api"
-import type { AlocacaoPg, AtivoPg, CartaoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
+import type { AlocacaoPg, AtivoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
-
-/** Grade de cartões; a ajuda do Streamlit (o "?" do card) vira o `title` do cartão. */
-function Cartoes({ id, cartoes, colunas }: { id: string; cartoes: CartaoPg[]; colunas: string }) {
-  return (
-    <div data-testid={id} className={`grid gap-3 ${colunas}`}>
-      {cartoes.map((c, i) => (
-        <div key={c.id} title={c.ajuda}>
-          <KpiCard id={`${id}-${c.id}`} titulo={c.titulo} valor={c.valor} detalhe={c.detalhe ?? ""} tom="texto"
-                   cor={c.cor} atrasoMs={i * 40} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 function Alocacao({ a }: { a: AlocacaoPg }) {
   if (a.alvos.length === 0) return null
@@ -143,6 +129,12 @@ function Conteudo({ p }: { p: PortfolioGlobal }) {
       {p.info && <p role="status" className="rounded-lg border px-3 py-2 text-sm" style={borda}>{p.info}</p>}
       {p.alocacao && <Alocacao a={p.alocacao} />}
       {p.leitura && <Leitura l={p.leitura} />}
+      {p.analise && (
+        <>
+          <h3 className="pt-2 text-lg font-semibold">Correlação, fatores e risco</h3>
+          <Analise a={p.analise} />
+        </>
+      )}
       {p.avisos.length > 0 && (
         // Lista recolhida, como na Inteligência: cada seção já mostra "—" no lugar do dado que faltou.
         <details className="rounded-lg border" style={borda}>
@@ -157,7 +149,7 @@ function Conteudo({ p }: { p: PortfolioGlobal }) {
   )
 }
 
-/** Tela 🌐 Portfólio Global (etapa 4h1): só leitura da composição consolidada. */
+/** Tela 🌐 Portfólio Global (etapas 4h1 e 4h2): só leitura — composição, correlação, fatores, risco e papéis. */
 export function TelaPortfolioGlobal() {
   return <CarregaDados buscar={buscarPortfolioGlobal}>{(p) => <Conteudo p={p} />}</CarregaDados>
 }
