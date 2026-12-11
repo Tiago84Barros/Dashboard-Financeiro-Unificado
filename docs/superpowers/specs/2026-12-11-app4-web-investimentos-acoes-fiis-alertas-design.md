@@ -25,7 +25,9 @@ Sem Streamlit. Funções:
   `tom` ∈ `neutro | positivo | negativo | atencao`. A variação no mês e em
   12 meses sai da série do yfinance aqui; a série nunca vai para o JSON.
 - `alertas_consolidados(alertas)` — ordena vermelho, amarelo, verde, azul e
-  devolve `[{nivel, rotulo_classe, rotulo, mensagem}]`.
+  devolve `[{nivel, classe_rotulo, rotulo, mensagem}]`.
+- `alertas_da_carteira(acoes, fd_acoes, fiis, fd_fiis)` — os alertas das ações
+  e dos FIIs, já consolidados, a partir dos mesmos fundamentos dos cards.
 - Textos: `TEXTO_SEM_ACOES`, `TEXTO_SEM_FIIS`, `TEXTO_SEM_ALERTAS`,
   `DETALHE_ALERTAS_FONTE`, `NOTA_CHAT`.
 
@@ -68,17 +70,20 @@ da classe e confronto com o universo saem de `montar_valuations_classe` e
 
 ## Web
 
-- `AnaliseAcoes.tsx`, `AnaliseFiis.tsx`, `AnaliseAlertas.tsx`.
-- Um componente `CardFundamentos` desenha os dois tipos de card. O tom vira cor
-  pelos tokens do tema; nenhum cálculo no front.
-- Médias e confronto reaproveitam os componentes da subaba Exterior
-  (exportados de `AnaliseExterior.tsx`).
+- `AnaliseFundamentos.tsx` (Ações e FIIs) e `AnaliseAlertas.tsx`.
+- Um componente `CardFundamentosAtivo` desenha os dois tipos de card. O tom vira
+  cor pelos tokens do tema; nenhum cálculo no front.
+- Médias e confronto reaproveitam os componentes da subaba Exterior, que saem
+  para `BlocosClasse.tsx`.
 
 ## Mudanças de layout
 
 - Cards em grade responsiva (1/2/3 colunas) no lugar das 3 colunas fixas.
-- Alertas agrupados por nível com um título de grupo e contagem.
-- O logo cai para as iniciais quando a imagem não carrega.
+- Cada alerta mostra o título do nível (Risco, Atenção, Oportunidade,
+  Informação) na cor do nível, com uma borda lateral da mesma cor.
+- O logo cai para as quatro primeiras letras do ticker quando a imagem não
+  carrega.
+- Seções do card sem nenhuma linha não aparecem.
 
 ## Testes
 
