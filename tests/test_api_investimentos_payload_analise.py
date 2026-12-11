@@ -554,6 +554,46 @@ def test_posicoes_com_nan_serializa_sem_nan(monkeypatch):
     json.dumps(out, allow_nan=False)
 
 
+def test_posicoes_card_quebrado_nao_derruba_a_secao(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import api.main as main
+    _posicoes_falsas(monkeypatch)
+
+    def quebra(*_a, **_k):
+        raise ValueError("card")
+    monkeypatch.setattr(ip.ct, "classes_com_cards", quebra)
+    r = TestClient(main.app, base_url="http://127.0.0.1").get("/api/investimentos/analise/posicoes")
+    assert r.status_code == 200
+    corpo = r.json()
+    assert corpo["tabela"] is not None and corpo["tabela"]["n_ativos"] == 2
+    assert corpo["classes"] == []
+    assert any("cards por classe" in a for a in corpo["avisos"])
+
+
+def test_desempenho_com_nan_serializa_sem_nan(monkeypatch):
+    import json
+
+    from fastapi.testclient import TestClient
+
+    import api.main as main
+    _desempenho_falsos(monkeypatch)
+    orig = ip.dt.series_grafico
+
+    def com_nan(series, freq):
+        saida = orig(series, freq)
+        saida[0]["final"] = float("nan")
+        return saida
+    monkeypatch.setattr(ip.dt, "series_grafico", com_nan)
+    out = ip.montar_analise_desempenho("6M")
+    json.dumps(out, allow_nan=False)
+    assert out["series"][0]["final"] is None
+    ip._limpar_cache_desempenho()
+    r = TestClient(main.app, base_url="http://127.0.0.1").get(
+        "/api/investimentos/analise/desempenho", params={"periodo": "6M"})
+    assert r.status_code == 200 and r.json()["series"][0]["final"] is None
+
+
 def test_posicoes_igual_aos_nucleos_chamados_direto(monkeypatch):
     import datetime as dt
 

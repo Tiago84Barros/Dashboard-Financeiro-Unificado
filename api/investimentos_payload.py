@@ -758,6 +758,8 @@ def montar_analise_posicoes() -> dict[str, Any]:
     extras = ler_fonte("extras da tabela", get_extras_tabela, {}, avisos)
     tabela = pt.montar_tela_tabela(montar_tabela(posicoes, renda_por_ticker, extras),
                                    extras.get("fontes_ausentes"))
-    classes = ct.classes_com_cards(posicoes, carteira.get("por_classe") or [], renda_por_ticker)
+    classes = ler_fonte("cards por classe",
+                        lambda: ct.classes_com_cards(posicoes, carteira.get("por_classe") or [], renda_por_ticker),
+                        [], avisos)
     return {"tem_posicoes": True, "tabela": _json_seguro(tabela), "classes": _json_seguro(classes),
             "avisos": avisos, "detalhes": []}
