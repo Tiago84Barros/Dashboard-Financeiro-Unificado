@@ -16,7 +16,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Callable
 
-from core.ir_renda_variavel import CESTAS, CODIGO_DARF, ROTULO_CESTA
+from core.ir_renda_variavel import CESTAS, CODIGO_DARF, ROTULO_CESTA, apurar
 from core.irpf_declaracao import (
     DIGITAR,
     DIGITAR_EM_JANEIRO,
@@ -26,6 +26,7 @@ from core.irpf_declaracao import (
     LINHAS_RV_CONSOLIDACAO,
     _fmt_qtd,
     anos_disponiveis,
+    carregar_insumos,
     montar,
 )
 from core.utils import fmt_moeda
@@ -686,3 +687,14 @@ def cortes_31_12(ins: dict, hoje: date) -> tuple[str, ...]:
              + [str(p["data"]) for p in ins["proventos"] + ins["posicoes"]])
     primeiro = int(min(datas)[:4]) if datas else hoje.year
     return tuple(f"{a:04d}-12-31" for a in range(primeiro - 1, hoje.year + 1))
+
+
+def carregar(engine, user_id: str, hoje: date) -> dict:
+    """Insumos da declaração + a apuração com a foto de 31/12 de cada ano.
+
+    Ponto único de carga: a view do Streamlit e a API web passam por aqui.
+    """
+    ins = carregar_insumos(engine, user_id)
+    ins["apuracao"] = apurar(ins["transacoes"], ins["eventos"], hoje=hoje,
+                             cortes=cortes_31_12(ins, hoje))
+    return ins

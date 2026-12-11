@@ -20,7 +20,6 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from core.ir_renda_variavel import apurar
 from core.ir_renda_variavel_tela import (
     COLUNAS_ANUAL_NAO_MOEDA,
     COLUNAS_MENSAL_TEXTO,
@@ -33,8 +32,8 @@ from core.ir_renda_variavel_tela import (
     TITULO,
     TITULO_REGRAS,
     VISAO_GERAL,
+    carregar,
     conferencias,
-    cortes_31_12,
     fichas_rv,
     lacunas_apuracao,
     linhas_anuais,
@@ -63,16 +62,12 @@ def _dados() -> dict | None:
     """Insumos da declaração + a apuração com a foto de 31/12 de cada ano."""
     from core.config import settings
     from core.database import get_engine
-    from core.irpf_declaracao import carregar_insumos
 
     engine = get_engine()
     owner = getattr(settings, "OWNER_USER_ID", None)
     if engine is None or not owner:
         return None
-    ins = carregar_insumos(engine, owner)
-    cortes = cortes_31_12(ins, date.today())
-    ins["apuracao"] = apurar(ins["transacoes"], ins["eventos"], cortes=cortes)
-    return ins
+    return carregar(engine, owner, date.today())
 
 
 def _md(texto: str) -> str:
