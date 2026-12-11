@@ -18,8 +18,10 @@ Regras (as mesmas das outras cargas de preco do projeto):
     (`--run-key`). `enrich_warehouse` nao e chamado.
   * REVERSIVEL: antes de escrever em um simbolo, o estado dele (barras diarias,
     ids de dividendos e splits, `first_trade_date`) vai para as tabelas
-    `precos_vivas_*`. `--desfazer` devolve tudo e refaz o mensal e o valor de
-    mercado desses simbolos a partir do diario restaurado.
+    `precos_vivas_*` (inclusive as LINHAS de splits, que o upsert atualiza no
+    mesmo id). `--desfazer` devolve tudo e refaz o mensal e o valor de mercado
+    desses simbolos a partir do diario restaurado, e so marca o simbolo como
+    desfeito no fim: se for interrompido, rodar de novo retoma.
   * DISCO: mede o espaco livre antes de cada lote e para abaixo do piso.
 
     python scripts/ingerir_precos_ativos_vivos_us.py --run-key us_ativos_cik_AAAAMMDD
@@ -57,6 +59,7 @@ logger = logging.getLogger("precos_vivas")
 PISO_DISCO_GB = 4.0
 TAB_SIMBOLOS = "market_us.precos_vivas_backup"
 TAB_LINHAS = "market_us.precos_vivas_linhas_antes"
+TAB_SPLITS = "market_us.precos_vivas_splits_antes"
 
 DDL = [
     f"""CREATE TABLE IF NOT EXISTS {TAB_SIMBOLOS} (
@@ -82,6 +85,18 @@ DDL = [
         adjusted_close NUMERIC, volume BIGINT,
         source         TEXT, ingested_at TIMESTAMPTZ,
         PRIMARY KEY (run_key, symbol, date)
+    )""",
+    # O upsert de splits ATUALIZA a linha no mesmo id; guardar so o id nao devolve
+    # o fator antigo. Dividendos usam DO NOTHING, entao os ids bastam.
+    f"""CREATE TABLE IF NOT EXISTS {TAB_SPLITS} (
+        run_key     TEXT NOT NULL,
+        symbol      TEXT NOT NULL,
+        split_date  DATE NOT NULL,
+        numerator   NUMERIC(20,6) NOT NULL,
+        denominator NUMERIC(20,6) NOT NULL,
+        source      TEXT,
+        ingested_at TIMESTAMPTZ,
+        PRIMARY KEY (run_key, symbol, split_date)
     )""",
 ]
 
@@ -126,6 +141,12 @@ def _salvar_antes(conn, run_key: str, sym: str) -> None:
         SELECT :r, symbol, date, open, high, low, close, adjusted_close, volume,
                source, ingested_at
         FROM market_us.prices_daily WHERE symbol = :s
+        ON CONFLICT DO NOTHING"""), {"r": run_key, "s": sym})
+    conn.execute(text(f"""
+        INSERT INTO {TAB_SPLITS} (run_key, symbol, split_date, numerator, denominator,
+                                  source, ingested_at)
+        SELECT :r, symbol, split_date, numerator, denominator, source, ingested_at
+        FROM market_us.splits WHERE symbol = :s
         ON CONFLICT DO NOTHING"""), {"r": run_key, "s": sym})
     conn.execute(text(f"""
         INSERT INTO {TAB_SIMBOLOS}
@@ -219,9 +240,34 @@ def aplicar(engine, run_key: str, *, lote: int, pausa: float, limite: int | None
             "livre_gb": round(livre_gb(), 1)}
 
 
+def refazer_derivados(engine, simbolos: list[str], *, marcar_run_key: str | None = None) -> dict:
+    """Refaz `prices_monthly` e `market_cap_history` SO desses simbolos.
+
+    Lista vazia nao faz nada: `derive_prices_monthly` le lista vazia como "sem
+    filtro" e rederivaria o armazem inteiro (achado do Codex no #881). O valor de
+    mercado e reconciliado na mesma transacao (linha derivada que a regra deixou
+    de produzir sai), so para a coorte. Com `marcar_run_key`, o simbolo so vira
+    "desfeito" nessa mesma transacao, depois de tudo refeito.
+    """
+    if not simbolos:
+        return {"mensal": None, "valor_de_mercado": None, "aviso": "nenhum simbolo; nada refeito"}
+    mensal = derive_prices_monthly(engine, simbolos=simbolos)
+    with engine.begin() as conn:
+        mcap = ligacao.refazer_mcap_restrito(conn, simbolos)
+        if marcar_run_key:
+            conn.execute(text(f"""
+                UPDATE {TAB_SIMBOLOS} SET desfeito_em = NOW()
+                WHERE run_key = :r AND symbol = ANY(:s) AND desfeito_em IS NULL"""),
+                {"r": marcar_run_key, "s": simbolos})
+    return {"mensal": mensal, "valor_de_mercado": mcap}
+
+
 def derivar(engine, run_key: str) -> dict:
     with engine.begin() as conn:
         simbolos = simbolos_com_preco_gravado(conn, run_key)
+        if not simbolos:
+            return {"simbolos": 0, "aviso": "nenhum simbolo com preco gravado nesta run_key; "
+                    "nada foi alterado"}
         n_ftd = conn.execute(text("""
             UPDATE market_us.assets a SET first_trade_date = m.dmin, updated_at = NOW()
             FROM (SELECT symbol, min(date) AS dmin FROM market_us.prices_daily
@@ -229,21 +275,24 @@ def derivar(engine, run_key: str) -> dict:
             WHERE a.symbol = m.symbol AND a.symbol = ANY(:s)
               AND (a.first_trade_date IS NULL OR m.dmin < a.first_trade_date)"""),
             {"s": simbolos}).rowcount
-    mensal = derive_prices_monthly(engine, simbolos=simbolos)
-    with engine.begin() as conn:
-        mcap = conn.execute(text(ligacao.sql_mcap_restrito()),
-                            {"simbolos": simbolos}).rowcount
+    r = refazer_derivados(engine, simbolos)
     return {"simbolos": len(simbolos), "first_trade_date_alterados": int(n_ftd or 0),
-            "mensal": mensal, "valor_de_mercado_linhas": int(mcap or 0)}
+            "mensal": r["mensal"], "valor_de_mercado": r["valor_de_mercado"]}
 
 
 def desfazer(engine, run_key: str) -> dict:
+    """Devolve o estado anterior. Retomavel: so marca `desfeito_em` no fim.
+
+    Cada passo e idempotente (apagar e reinserir o diario, restaurar splits e
+    first_trade_date, apagar o derivado), entao uma queda no meio deixa o simbolo
+    como pendente e rodar de novo termina o servico.
+    """
     with engine.begin() as conn:
         if not conn.execute(text("SELECT to_regclass(:t)"), {"t": TAB_SIMBOLOS}).scalar():
             return {"desfeito": False, "motivo": "sem backup"}
         simbolos = [r[0] for r in conn.execute(text(f"""
             SELECT symbol FROM {TAB_SIMBOLOS}
-            WHERE run_key = :r AND desfeito_em IS NULL"""), {"r": run_key})]
+            WHERE run_key = :r AND desfeito_em IS NULL ORDER BY symbol"""), {"r": run_key})]
         if not simbolos:
             return {"desfeito": False, "motivo": "nada a desfazer"}
         conn.execute(text("DELETE FROM market_us.prices_daily WHERE symbol = ANY(:s)"),
@@ -263,6 +312,18 @@ def desfazer(engine, run_key: str) -> dict:
             DELETE FROM market_us.splits d USING {TAB_SIMBOLOS} b
             WHERE b.run_key = :r AND b.symbol = d.symbol AND b.desfeito_em IS NULL
               AND NOT (d.id = ANY(b.splits_antes))"""), {"r": run_key})
+        # Split que ja existia e foi ATUALIZADO no mesmo id: devolve a linha original.
+        # Runs feitas antes desta tabela existir nao tem as linhas guardadas.
+        if conn.execute(text("SELECT to_regclass(:t)"), {"t": TAB_SPLITS}).scalar():
+            conn.execute(text(f"""
+                INSERT INTO market_us.splits (symbol, split_date, numerator, denominator,
+                                              source, ingested_at)
+                SELECT symbol, split_date, numerator, denominator, source, ingested_at
+                FROM {TAB_SPLITS} WHERE run_key = :r AND symbol = ANY(:s)
+                ON CONFLICT (symbol, split_date) DO UPDATE SET
+                    numerator = EXCLUDED.numerator, denominator = EXCLUDED.denominator,
+                    source = EXCLUDED.source, ingested_at = EXCLUDED.ingested_at"""),
+                {"r": run_key, "s": simbolos})
         conn.execute(text(f"""
             UPDATE market_us.assets a SET first_trade_date = b.first_trade_antes,
                    updated_at = NOW()
@@ -275,12 +336,7 @@ def desfazer(engine, run_key: str) -> dict:
         conn.execute(text(
             "DELETE FROM market_us.market_cap_history WHERE symbol = ANY(:s) AND source = :f"),
             {"s": simbolos, "f": ligacao.FONTE_MCAP})
-        conn.execute(text(f"""
-            UPDATE {TAB_SIMBOLOS} SET desfeito_em = NOW()
-            WHERE run_key = :r AND desfeito_em IS NULL"""), {"r": run_key})
-    derive_prices_monthly(engine, simbolos=simbolos)
-    with engine.begin() as conn:
-        conn.execute(text(ligacao.sql_mcap_restrito()), {"simbolos": simbolos})
+    refazer_derivados(engine, simbolos, marcar_run_key=run_key)
     return {"desfeito": True, "simbolos": len(simbolos)}
 
 

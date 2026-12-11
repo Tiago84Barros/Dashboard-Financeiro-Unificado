@@ -131,7 +131,7 @@ def test_derivar_so_antecipa_first_trade_date_e_fica_na_coorte(monkeypatch):
     r = ing.derivar(_Eng(conn), "k")
     upd = next(s for s, _ in conn.chamadas if "UPDATE market_us.assets" in s)
     assert "m.dmin < a.first_trade_date" in upd and "a.symbol = ANY(:s)" in upd
-    mcap = [p for s, p in conn.chamadas if "market_cap_history" in s]
+    mcap = [p for s, p in conn.chamadas if "INSERT INTO market_us.market_cap_history" in s]
     assert mcap and mcap[0] == {"simbolos": ["AAA"]}
     assert r["first_trade_date_alterados"] == 1
 
@@ -146,3 +146,100 @@ def test_derivar_so_toca_quem_tem_backup_concluido_para_o_desfazer_cobrir(monkey
     sel = next(s for s, _ in conn.chamadas if "FROM market_us.precos_vivas_backup" in s)
     assert "concluido_em IS NOT NULL" in sel and "desfeito_em IS NULL" in sel
     assert not any("ligacao_vivas_backup" in s and "SELECT symbol" in s for s, _ in conn.chamadas)
+
+
+def test_derivar_sem_simbolo_nao_deriva_o_armazem_inteiro(monkeypatch):
+    """P1 do Codex: lista vazia em derive_prices_monthly significa 'sem filtro'."""
+    conn = _Conn([("to_regclass", _Res(valor="x")),
+                  ("SELECT symbol FROM market_us.precos_vivas_backup", _Res([]))])
+    chamadas = []
+    monkeypatch.setattr(ing, "derive_prices_monthly",
+                        lambda e, simbolos=None: chamadas.append(simbolos) or {})
+    r = ing.derivar(_Eng(conn), "chave-desconhecida")
+    assert chamadas == [] and r["simbolos"] == 0
+    assert not any("UPDATE market_us.assets" in s or "market_cap_history" in s
+                   for s, _ in conn.chamadas)
+
+
+def test_refazer_derivados_com_lista_vazia_nao_faz_nada(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(ing, "derive_prices_monthly",
+                        lambda e, simbolos=None: chamadas.append(simbolos) or {})
+    conn = _Conn()
+    r = ing.refazer_derivados(_Eng(conn), [], marcar_run_key="k")
+    assert chamadas == [] and conn.chamadas == [] and r["mensal"] is None
+
+
+def test_baixar_guarda_as_linhas_de_splits_e_nao_so_os_ids(monkeypatch):
+    """P2 do Codex: o upsert de split atualiza no mesmo id; o id sozinho nao volta."""
+    eng, conn, prov = _setup(monkeypatch, set(), {"AAA": [_barra("2020-01-02")]})
+    ing.baixar_simbolo(eng, prov, "k", "AAA")
+    sqls = [s for s, _ in conn.chamadas]
+    guarda = next(i for i, s in enumerate(sqls) if f"INSERT INTO {ing.TAB_SPLITS}" in s)
+    marca = next(i for i, s in enumerate(sqls) if "SET concluido_em" in s)
+    assert guarda < marca and "numerator" in sqls[guarda]
+
+
+def test_desfazer_devolve_a_linha_original_do_split(monkeypatch):
+    conn = _Conn([("to_regclass", _Res(valor="x")),
+                  ("SELECT symbol FROM market_us.precos_vivas_backup", _Res([("AAA",)]))])
+    monkeypatch.setattr(ing, "derive_prices_monthly", lambda e, simbolos=None: {})
+    ing.desfazer(_Eng(conn), "k")
+    sqls = [s for s, _ in conn.chamadas]
+    volta = next(s for s in sqls if "INSERT INTO market_us.splits" in s)
+    assert f"FROM {ing.TAB_SPLITS}" in volta and "DO UPDATE SET" in volta
+    assert "numerator = EXCLUDED.numerator" in volta
+
+
+def test_desfazer_so_marca_desfeito_depois_de_refazer_mensal_e_mcap(monkeypatch):
+    """P2 do Codex: queda no meio nao pode deixar o simbolo 'desfeito' sem o derivado."""
+    conn = _Conn([("to_regclass", _Res(valor="x")),
+                  ("SELECT symbol FROM market_us.precos_vivas_backup", _Res([("AAA",)]))])
+    ordem = []
+    monkeypatch.setattr(ing, "derive_prices_monthly",
+                        lambda e, simbolos=None: ordem.append("mensal") or {})
+    r = ing.desfazer(_Eng(conn), "k")
+    sqls = [s for s, _ in conn.chamadas]
+    marca = [i for i, s in enumerate(sqls) if "SET desfeito_em = NOW()" in s]
+    mcap = [i for i, s in enumerate(sqls) if "INSERT INTO market_us.market_cap_history" in s]
+    assert len(marca) == 1 and mcap and mcap[0] < marca[0]
+    assert ordem == ["mensal"] and r["desfeito"] is True
+
+
+def test_desfazer_interrompido_no_mensal_fica_pendente_e_retoma(monkeypatch):
+    conn = _Conn([("to_regclass", _Res(valor="x")),
+                  ("SELECT symbol FROM market_us.precos_vivas_backup", _Res([("AAA",)]))])
+
+    def quebra(e, simbolos=None):
+        raise RuntimeError("queda")
+
+    monkeypatch.setattr(ing, "derive_prices_monthly", quebra)
+    try:
+        ing.desfazer(_Eng(conn), "k")
+    except RuntimeError:
+        pass
+    assert not any("SET desfeito_em = NOW()" in s for s, _ in conn.chamadas)
+
+
+def test_mcap_restrito_remove_fossil_so_da_coorte_na_mesma_transacao():
+    """P2 do Codex: o upsert restrito tambem tem de tirar a linha que a regra nao produz mais."""
+    conn = _Conn([("ingested_at >= NOW()", _Res(valor=8)),
+                  ("SELECT COUNT(*)", _Res(valor=10)),
+                  ("DELETE FROM market_us.market_cap_history", _Res(rowcount=2))])
+    r = lig.refazer_mcap_restrito(conn, ["AAA", "BBB"])
+    dele = [(s, p) for s, p in conn.chamadas if "DELETE FROM market_us.market_cap_history" in s]
+    assert len(dele) == 1 and "symbol = ANY(:s)" in dele[0][0] and "ingested_at < NOW()" in dele[0][0]
+    assert dele[0][1]["s"] == ["AAA", "BBB"] and r["fosseis_removidos"] == 2
+
+
+def test_mcap_restrito_nao_apaga_se_a_regeneracao_for_pequena_demais():
+    conn = _Conn([("ingested_at >= NOW()", _Res(valor=1)),
+                  ("SELECT COUNT(*)", _Res(valor=10))])
+    r = lig.refazer_mcap_restrito(conn, ["AAA"])
+    assert r["fosseis_removidos"] == 0
+    assert not any("DELETE FROM" in s for s, _ in conn.chamadas)
+
+
+def test_mcap_restrito_lista_vazia_nao_toca_o_banco():
+    conn = _Conn()
+    assert lig.refazer_mcap_restrito(conn, [])["upsert"] == 0 and conn.chamadas == []
