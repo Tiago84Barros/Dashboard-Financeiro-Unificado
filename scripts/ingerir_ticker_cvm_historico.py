@@ -71,6 +71,20 @@ def livre_gb(caminho: Path) -> float:
     return shutil.disk_usage(caminho).free / 1e9
 
 
+def resumo_do_armazem(engine) -> dict | None:
+    """Contagens da tabela; ``None`` se ela ainda não existe (armazém novo, cache vazio)."""
+    with engine.connect() as conn:
+        if conn.execute(text("SELECT to_regclass(:t)"), {"t": th.TABELA}).scalar() is None:
+            return None
+        return dict(conn.execute(text(f"""
+            SELECT count(*) AS linhas, count(DISTINCT ticker) AS tickers,
+                   count(DISTINCT codigo_cvm) AS empresas,
+                   min(ano_fca) AS de, max(ano_fca) AS ate,
+                   pg_size_pretty(pg_total_relation_size('{th.TABELA}')) AS tamanho
+              FROM {th.TABELA}
+        """)).mappings().one())
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     ap = argparse.ArgumentParser(description=__doc__)
@@ -139,14 +153,7 @@ def main() -> int:
         total["linhas"] += rel["linhas"]
         logger.info("%s", json.dumps(rel, ensure_ascii=False, sort_keys=True))
     if engine is not None:
-        with engine.connect() as conn:
-            total["no_armazem"] = dict(conn.execute(text(f"""
-                SELECT count(*) AS linhas, count(DISTINCT ticker) AS tickers,
-                       count(DISTINCT codigo_cvm) AS empresas,
-                       min(ano_fca) AS de, max(ano_fca) AS ate,
-                       pg_size_pretty(pg_total_relation_size('{th.TABELA}')) AS tamanho
-                  FROM {th.TABELA}
-            """)).mappings().one())
+        total["no_armazem"] = resumo_do_armazem(engine)
     logger.info("%s", json.dumps(total, ensure_ascii=False, sort_keys=True, default=str))
     return 0
 

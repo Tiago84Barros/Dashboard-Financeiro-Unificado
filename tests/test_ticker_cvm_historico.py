@@ -58,7 +58,7 @@ def test_ticker_repetido_agrupa_janelas_e_fim_aberto_prevalece():
     linhas, sobras = _roda(fca)
     (lin,) = linhas
     assert lin["data_inicio_negociacao"] == "2011-10-03" and lin["data_fim_negociacao"] is None
-    assert len(json.loads(lin["janelas_negociacao"])) == 2
+    assert len(lin["janelas_negociacao"]) == 2
     assert sobras["agrupadas"] == 1
     assert lin["segmento"] == "Basico | Novo Mercado"
 
@@ -138,3 +138,70 @@ def test_cada_ligacao_declara_a_regra_que_a_fez():
     fca = _fca("11.111.111/0001-11;2020-01-01;1;1;UM;Ações Ordinárias;;;UMMM3;;Bolsa;B3;B3;;;")
     (lin,), _ = _roda(fca)
     assert lin["regra_ligacao"] == th.REGRA == "fca_cnpj_igual_cadastro"
+
+
+def test_janelas_ficam_como_lista_e_o_lote_serializa_um_array():
+    fca = _fca(
+        "11.111.111/0001-11;2020-01-01;2;900;UM;Ações Ordinárias;;;UMMM3;;Bolsa;B3;B3;2011-10-03;2018-09-27;",
+        "11.111.111/0001-11;2020-01-01;2;900;UM;Ações Ordinárias;;;UMMM3;;Bolsa;B3;B3;2018-09-28;;",
+    )
+    (lin,), _ = _roda(fca)
+    assert isinstance(lin["janelas_negociacao"], list)
+    carga = json.loads(json.dumps([lin], ensure_ascii=False))
+    assert isinstance(carga[0]["janelas_negociacao"], list)  # nao uma string JSON
+
+
+def _engine_do_armazem_ou_pula():
+    from sqlalchemy import create_engine, text
+
+    from scripts.construir_memoria_mercado import warehouse_url
+    try:
+        eng = create_engine(warehouse_url(), connect_args={"connect_timeout": 3})
+        with eng.connect() as c:
+            c.execute(text("SELECT 1"))
+    except Exception:
+        pytest.skip("armazem local indisponivel")
+    return eng
+
+
+def test_ida_e_volta_no_banco_guarda_array_jsonb():
+    """Grava pela mesma SQL de producao numa transacao que e desfeita."""
+    from sqlalchemy import text
+    eng = _engine_do_armazem_ou_pula()
+    fca = _fca(
+        "11.111.111/0001-11;2020-01-01;2;900;UM;Ações Ordinárias;;;ZZTS3;;Bolsa;B3;B3;2011-10-03;2018-09-27;",
+        "11.111.111/0001-11;2020-01-01;2;900;UM;Ações Ordinárias;;;ZZTS3;;Bolsa;B3;B3;2018-09-28;;",
+    )
+    linhas, _ = _roda(fca)
+    with eng.connect() as conn:
+        tx = conn.begin()
+        try:
+            th.garantir_schema(conn)
+            conn.execute(text(th._sql_upsert()), {"linhas": json.dumps(linhas, ensure_ascii=False)})
+            tipo, n = conn.execute(text(
+                f"SELECT jsonb_typeof(janelas_negociacao), jsonb_array_length(janelas_negociacao) "
+                f"FROM {th.TABELA} WHERE ticker = 'ZZTS3'")).one()
+        finally:
+            tx.rollback()
+    assert (tipo, n) == ("array", 2)
+
+
+def test_resumo_pula_quando_a_tabela_nao_existe():
+    from unittest.mock import MagicMock
+
+    from scripts.ingerir_ticker_cvm_historico import resumo_do_armazem
+    engine = MagicMock()
+    conn = engine.connect.return_value.__enter__.return_value
+    conn.execute.return_value.scalar.return_value = None
+    assert resumo_do_armazem(engine) is None
+    assert conn.execute.call_count == 1  # nao tentou consultar a tabela
+
+
+def test_resumo_no_armazem_sem_a_tabela_nao_estoura():
+    from sqlalchemy import text
+    eng = _engine_do_armazem_ou_pula()
+    from scripts.ingerir_ticker_cvm_historico import resumo_do_armazem
+    with eng.connect() as c:
+        assert c.execute(text("SELECT to_regclass('market.tabela_que_nao_existe_zz')")).scalar() is None
+    r = resumo_do_armazem(eng)
+    assert r is None or r["linhas"] >= 0

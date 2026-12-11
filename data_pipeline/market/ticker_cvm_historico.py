@@ -132,6 +132,9 @@ def linhas_do_ano(fca_csv: bytes, cadastro: dict[str, dict], ano: int, *, url: s
 
     ``sobras`` conta o que ficou de fora, para o relatório: CNPJ que o cadastro
     não conhece (``sem_cadastro``) e linhas que se juntaram a outra (``agrupadas``).
+    ``janelas_negociacao`` fica como lista de dicts: o lote inteiro é serializado
+    uma vez só (em ``ingerir_ano``), para o banco receber um array jsonb e não
+    uma string JSON dentro do jsonb.
     """
     arq_sha = sha256(fca_csv)
     grupos: dict[tuple[str, int], list[dict]] = {}
@@ -156,7 +159,7 @@ def linhas_do_ano(fca_csv: bytes, cadastro: dict[str, dict], ano: int, *, url: s
             "mercado": _junta(r["mercado"] for r in rs),
             "segmento": _junta(r["segmento"] for r in rs),
             "data_inicio_negociacao": ini, "data_fim_negociacao": fim,
-            "janelas_negociacao": json.dumps(janelas, ensure_ascii=False),
+            "janelas_negociacao": janelas,  # lista; so vira texto ao serializar o lote
             "fca_data_referencia": _iso(rs[0]["fca_data_referencia"]),
             "fca_id_documento": rs[0]["fca_id_documento"], "fca_versao": rs[0]["fca_versao"],
             "source": SOURCE, "source_url": url, "archive_sha256": arq_sha,
