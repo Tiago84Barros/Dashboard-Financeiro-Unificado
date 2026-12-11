@@ -1130,19 +1130,14 @@ def _render_us_portfolio_cards(holdings: pd.DataFrame) -> None:
         columns = st.columns(4, gap="small")
         for column, (_, row) in zip(columns, holdings.iloc[start:start + 4].iterrows()):
             ticker_raw = str(row.get("symbol", "—"))
+            # Campos formatados em core/criacao_portfolio_eua.py, os mesmos da
+            # tela web. "não medido" é diferente de "não negocia": o giro "—"
+            # diz qual dos dois.
+            card = _criacao.card_empresa(row.to_dict(), translate_us_industry)
             ticker = html.escape(ticker_raw)
-            name = html.escape(str(row.get("name", ticker)))
-            sector = html.escape(str(row.get("sector_group", "Não classificado")))
-            industry = html.escape(translate_us_industry(row.get("industry_group")))
-            weight = float(row.get("weight", 0.0) or 0.0)
-            entry = float(row.get("entry_score", 0.0) or 0.0)
-            allocation = float(row.get("allocation_usd", 0.0) or 0.0)
-            macro_impact = pd.to_numeric(row.get("macro_impact"), errors="coerce")
-            giro = pd.to_numeric(row.get("giro_diario_usd"), errors="coerce")
-            # "não medido" é diferente de "não negocia": o card diz qual dos dois.
-            giro_txt = ("—" if pd.isna(giro) else
-                        f"US$ {giro / 1e6:,.1f} mi" if giro >= 1e6 else
-                        f"US$ {giro / 1e3:,.0f} mil")
+            name = html.escape(card["nome"])
+            sector = html.escape(card["setor"])
+            industry = html.escape(card["industria"])
             with column:
                 # Sem <img> cru via unsafe_allow_html — ver achado A-012.
                 # Container com borda nativa substitui o card CSS custom
@@ -1161,19 +1156,15 @@ def _render_us_portfolio_cards(holdings: pd.DataFrame) -> None:
                     st.markdown(
                         f'<div class="us-pf-meta">{sector} · {industry}</div>'
                         f'<div class="us-pf-row"><span>Score de entrada</span>'
-                        f'<strong>{entry:.1f}</strong></div>'
+                        f'<strong>{card["score"]}</strong></div>'
                         f'<div class="us-pf-row"><span>Peso</span>'
-                        f'<strong>{weight:.1%}</strong></div>'
-                        + (f'<div class="us-pf-row"><span>Impacto macro</span>'
-                           f'<strong>{macro_impact:+.1f}/100</strong></div>'
-                           if pd.notna(macro_impact) else
-                           '<div class="us-pf-row"><span>Impacto macro</span>'
-                           '<strong>sem cobertura</strong></div>')
-                        +
+                        f'<strong>{card["peso"]}</strong></div>'
+                        f'<div class="us-pf-row"><span>Impacto macro</span>'
+                        f'<strong>{card["impacto_macro"]}</strong></div>'
                         f'<div class="us-pf-row"><span>Giro diário</span>'
-                        f'<strong>{giro_txt}</strong></div>'
+                        f'<strong>{card["giro"]}</strong></div>'
                         f'<div class="us-pf-row"><span>Capital simulado</span>'
-                        f'<strong>US$ {allocation:,.0f}</strong></div>',
+                        f'<strong>{card["capital"]}</strong></div>',
                         unsafe_allow_html=True,
                     )
 
@@ -1326,17 +1317,14 @@ def _render_graficos_alocacao_us(holdings: pd.DataFrame) -> None:
     revisão terminava sem eles. Os pesos não são reescalados: o capital que a
     revisão deixa sem aplicar aparece como "Não alocado" nos dois gráficos.
     """
-    if holdings is None or holdings.empty or not {"symbol", "weight"} <= set(holdings):
+    # As fatias saem de core/criacao_portfolio_eua.py, as mesmas da tela web.
+    alocacao = _criacao.dados_alocacao(holdings)
+    if alocacao is None:
         return
-    dados = holdings.assign(
-        sector_group=(holdings["sector_group"] if "sector_group" in holdings
-                      else pd.Series(index=holdings.index, dtype=object)
-                      ).fillna("Não classificado"))[["symbol", "sector_group", "weight"]]
-    sobra = 1.0 - float(dados["weight"].sum())
-    if sobra > 1e-3:
-        dados = pd.concat([dados, pd.DataFrame([{
-            "symbol": "Não alocado", "sector_group": "Não alocado", "weight": sobra}])],
-            ignore_index=True)
+    dados = pd.DataFrame(alocacao["ativos"]).rename(
+        columns={"nome": "symbol", "valor": "weight"})
+    sector_weights = pd.DataFrame(alocacao["setores"]).rename(
+        columns={"nome": "sector_group", "valor": "weight"})
     chart1, chart2 = st.columns(2)
     with chart1:
         fig = px.pie(
@@ -1346,9 +1334,8 @@ def _render_graficos_alocacao_us(holdings: pd.DataFrame) -> None:
         fig.update_layout(**_PLOT_LAYOUT, height=410)
         st.plotly_chart(fig, width="stretch", key="us_create_pie")
     with chart2:
-        sector_weights = dados.groupby("sector_group", dropna=False)["weight"].sum().reset_index()
         fig = px.bar(
-            sector_weights.sort_values("weight"), x="weight", y="sector_group",
+            sector_weights, x="weight", y="sector_group",
             orientation="h", title="Alocação por setor",
             labels={"sector_group": "Setor", "weight": "Peso"},
         )
@@ -1678,9 +1665,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
             codigo="tela.eua.criacao_macro_indisponivel")
     else:
         detalhe_tecnico(
-            f"{result.get('macro_fonte') or 'Macro'} · corte {snapshot.as_of:%d/%m/%Y %H:%M UTC} · "
-            f"cobertura {macro_info.get('coverage', 0):.0%} · "
-            f"turnover atribuído ao macro {macro_info.get('turnover', 0):.1%}.",
+            _criacao.texto_macro_fonte(result),
             codigo="eua.criacao_macro_fonte")
         st.info("Impactos macro são contexto histórico, não previsão de retorno.")
         from functools import partial
@@ -1696,9 +1681,10 @@ def _tab_criacao_portfolio(status: dict) -> None:
             rebuild=partial(apply_us_macro, params=params),
             signature_context={"params": params_to_dict(params), "snapshot": snapshot.snapshot_id},
         )
-    approved = int(audit["status"].eq("Aprovada").sum()) if not audit.empty else 0
-    observation = int(audit["status"].eq("Observação").sum()) if not audit.empty else 0
-    excluded = int(audit["status"].eq("Excluída").sum()) if not audit.empty else 0
+    contagem = _criacao.contagem_status(audit)
+    approved = contagem["Aprovada"]
+    observation = contagem["Observação"]
+    excluded = contagem["Excluída"]
 
     secao_titulo("Composição de Entrada — Mercado Americano", "🎯")
     nao_verificadas = len(result.get("liquidity_unverified") or [])
@@ -1719,19 +1705,13 @@ def _tab_criacao_portfolio(status: dict) -> None:
         card_metrica(
             "Liquidez não verificada", nao_verificadas,
             positivo=False if nao_verificadas else None,
-            ajuda=("Sem série de volume — barradas pelo piso de negociabilidade."
-                   if piso_liquidez > 0 else
-                   "Sem série de volume — no modo exploratório (sem piso) elas "
-                   "permanecem no universo com a liquidez NÃO validada."))
+            ajuda=(_criacao.LIQUIDEZ_AJUDA_COM_PISO if piso_liquidez > 0
+                   else _criacao.LIQUIDEZ_AJUDA_SEM_PISO))
 
     with st.expander("🩺 Qualidade, saneamento e filtros do universo"):
-        if not exclusions.empty:
-            filtered = int(exclusions["count"].sum())
-            st.caption(
-                f"Universo inicial: {result.get('universe_count', 0):,} · "
-                f"removidas sequencialmente: {filtered:,} · "
-                f"elegíveis: {result.get('eligible_count', 0):,}"
-            )
+        filtros = _criacao.resumo_filtros(result)
+        if filtros is not None:
+            st.caption(filtros["legenda"])
             st.dataframe(
                 exclusions.rename(columns={"label": "Critério", "count": "Removidas"})[
                     ["Critério", "Removidas"]
@@ -1850,25 +1830,12 @@ def _tab_criacao_portfolio(status: dict) -> None:
     _render_us_estilos(holdings)
 
     secao_titulo("Resumo do Portfólio", "📊")
-    m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        card_metrica("Ativos", str(metrics.get("assets", 0)),
-                     delta=f"{metrics.get('effective_assets', 0):.1f} efetivos")
-    with m2:
-        card_metrica("Score de entrada", f"{metrics.get('entry_score', 0):.1f}/100")
-    with m3:
-        card_metrica("Maior posição", f"{metrics.get('max_weight', 0):.1%}")
-    with m4:
-        card_metrica("Capital simulado", f"US$ {metrics.get('capital_usd', 0):,.2f}")
-    m5, m6, m7, m8 = st.columns(4)
-    with m5:
-        card_metrica("Setores", str(metrics.get("sectors", 0)))
-    with m6:
-        card_metrica("Indústrias", str(metrics.get("industries", 0)))
-    with m7:
-        card_metrica("Cobertura média", f"{metrics.get('coverage', 0):.1f}%")
-    with m8:
-        card_metrica("Benchmark", str(metrics.get("benchmark", "—")))
+    # Os oito cartões saem de core/criacao_portfolio_eua.py (os mesmos da web).
+    cartoes = _criacao.kpis_resumo(metrics)
+    for linha in (cartoes[:4], cartoes[4:]):
+        for coluna, cartao in zip(st.columns(4), linha):
+            with coluna:
+                card_metrica(cartao["rotulo"], cartao["valor"], delta=cartao["detalhe"])
 
     can_publish = bool(result.get("can_publish"))
     publication_blocking_error = result.get("publication_blocking_error")
@@ -1908,11 +1875,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
         except (RuntimeError, ValueError, SQLAlchemyError) as exc:
             logging.getLogger(__name__).warning(
                 "carteira EUA ativa ilegível: %s", exc)
-        st.info(
-            f"{len(holdings)} ativos · aporte mensal simulado de "
-            f"US$ {metrics.get('monthly_contribution_usd', 0):,.2f} · "
-            f"Treasury de referência {metrics.get('risk_free_rate', 0):.2%}."
-        )
+        st.info(_criacao.texto_info(len(holdings), metrics))
 
     _render_graficos_alocacao_us(holdings)
 

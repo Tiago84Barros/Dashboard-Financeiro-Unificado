@@ -472,7 +472,7 @@ def kpis_composicao(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     piso = float(result.get("liquidity_floor_usd") or 0.0)
     return [
         {"id": "elegiveis", "rotulo": "Empresas elegíveis",
-         "valor": f"{result.get('eligible_count', 0):,}".replace(",", "."), "ajuda": None},
+         "valor": _milhar(result.get("eligible_count", 0)), "ajuda": None},
         {"id": "aprovadas", "rotulo": "Indústrias aprovadas",
          "valor": str(status["Aprovada"]), "ajuda": None},
         {"id": "observacao", "rotulo": "Em observação",
