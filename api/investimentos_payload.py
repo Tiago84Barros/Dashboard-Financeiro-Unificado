@@ -140,7 +140,7 @@ def montar_base() -> dict[str, Any]:
             {"id": "analise", "rotulo": "🔍 Análise", "disponivel": True,
              "subabas": SUBABAS_ANALISE, "nota_subaba": NOTA_SUBABA},
             {"id": "inteligencia", "rotulo": painel.rotulo_aba_inteligencia(disponivel, " "),
-             "disponivel": False},
+             "disponivel": True},
             {"id": "imposto_renda", "rotulo": "🧾 Imposto de Renda", "disponivel": True},
         ],
         "avisos": avisos,
