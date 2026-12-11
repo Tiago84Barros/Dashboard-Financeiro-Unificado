@@ -1,4 +1,4 @@
-"""Tela Portfólio Global na API web (etapa 4h1). Dado sintético.
+"""Tela Portfólio Global na API web (etapas 4h1 e 4h2). Dado sintético.
 
 As contas são as de ``core.portfolio_global_tela``, conferidas contra o
 Streamlit em ``tests/test_portfolio_global_tela.py``. Aqui se confere o
@@ -7,6 +7,7 @@ pode fazer (gravar alocação ou lacuna).
 """
 from __future__ import annotations
 
+import functools
 import inspect
 import json
 
@@ -17,7 +18,9 @@ import api.portfolio_global_payload as pgp
 from api.comum import TelaIndisponivel
 from api.main import app
 from api.telas import portfolio_global as rota
+from core import portfolio_global_analise as analise_core
 from core import portfolio_global_tela as tela
+from core.global_portfolio.aggregate import montar_posicoes
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 from tests.test_portfolio_global_tela import _ALVOS, _snaps
 
@@ -27,6 +30,23 @@ cliente = TestClient(app, base_url="http://127.0.0.1")
 @pytest.fixture(autouse=True)
 def _sem_lacuna(monkeypatch):
     _sem_escrita_de_lacuna(monkeypatch)
+
+
+_ANALISE_FALSA = {"correlacao": {"info": "c"}, "fatores": {"info": "f"},
+                  "risco": {"info": "r"}, "papeis": {"info": "p"},
+                  "avisos": ["aviso da análise"], "detalhes": ["detalhe da análise"]}
+
+
+@pytest.fixture(autouse=True)
+def _analise_sem_preco(monkeypatch):
+    """Sem banco de preço no teste: a análise é trocada por uma resposta fixa."""
+    chamadas = []
+
+    def falsa(df):
+        chamadas.append(df)
+        return json.loads(json.dumps(_ANALISE_FALSA))
+    monkeypatch.setattr(pgp, "montar_analise", falsa)
+    return chamadas
 
 
 def _fontes(monkeypatch, snaps=None, alocacao=None, falha=None):
@@ -48,8 +68,8 @@ def test_leitura_completa_igual_ao_core(monkeypatch):
     esperado = tela.montar_leitura(_snaps(), _ALVOS, total_brl=100000.0)
     assert out["titulo"] == "🌐 Portfólio Global"
     assert out["info"] is None
-    assert out["avisos"] == esperado["avisos"]
-    assert out["detalhes"] == esperado["detalhes"]
+    assert out["avisos"] == [*esperado["avisos"], "aviso da análise"]
+    assert out["detalhes"] == [*esperado["detalhes"], "detalhe da análise"]
     for chave in ("concentracao", "top_n", "metricas", "qualidade", "composicao"):
         assert out["leitura"][chave] == json.loads(json.dumps(esperado[chave]))
     json.dumps(out)  # serializável
@@ -122,3 +142,62 @@ def test_api_nao_grava_alocacao_nem_lacuna():
     for proibido in ("save_allocation_targets", "registrar_lacuna(", "aviso_lacuna(",
                      "detalhe_tecnico(", "falha_de_acao(", "streamlit"):
         assert proibido not in fonte
+
+
+def test_analise_e_a_do_core_com_as_mesmas_posicoes(monkeypatch, _analise_sem_preco):
+    _fontes(monkeypatch)
+    pgp.montar_portfolio_global()
+    (df,) = _analise_sem_preco
+    esperado = montar_posicoes(_snaps(), _ALVOS, total_brl=100000.0)
+    assert df.equals(esperado)
+
+
+def test_analise_real_sem_serie_avisa_na_ordem_do_streamlit(monkeypatch):
+    """Com o montador de verdade e sem série de preço, os avisos da análise
+    vêm depois dos da composição — a ordem em que o Streamlit os mostra."""
+    import pandas as pd
+
+    from core.global_portfolio.returns import Cobertura
+
+    _fontes(monkeypatch)
+    real = functools.partial(
+        analise_core.montar_analise, serie_fatores=pd.DataFrame,
+        retornos=lambda df: (pd.DataFrame(), Cobertura((), tuple(df["symbol"]), 0.0, 0)))
+    monkeypatch.setattr(pgp, "montar_analise", real)
+    out = pgp.montar_portfolio_global()
+    composicao = tela.montar_leitura(_snaps(), _ALVOS, total_brl=100000.0)["avisos"]
+    assert out["avisos"][:len(composicao)] == composicao
+    for texto in (analise_core.TEXTO_CORRELACAO_SEM_SERIE,
+                  analise_core.TEXTO_FATORES_SEM_SERIE, analise_core.TEXTO_RISCO_SEM_SERIE):
+        assert texto in out["avisos"][len(composicao):]
+    assert out["analise"]["risco"]["info"] == tela.MSG_INDISPONIVEL
+    assert out["analise"]["papeis"]["classes"], "papéis não dependem de série"
+    assert "avisos" not in out["analise"] and "detalhes" not in out["analise"]
+    json.dumps(out)
+
+
+def test_falha_na_analise_nao_derruba_a_composicao(monkeypatch):
+    _fontes(monkeypatch)
+
+    def quebra(df):
+        raise RuntimeError("host=segredo")
+    monkeypatch.setattr(pgp, "montar_analise", quebra)
+    out = pgp.montar_portfolio_global()
+    assert out["analise"] is None
+    assert out["leitura"] is not None
+    assert out["avisos"][-1] == pgp.AVISO_ANALISE_FALHOU
+    assert "segredo" not in json.dumps(out)
+
+
+def test_sem_leitura_nao_calcula_analise(monkeypatch, _analise_sem_preco):
+    _fontes(monkeypatch, snaps={})
+    out = pgp.montar_portfolio_global()
+    assert out["analise"] is None
+    assert _analise_sem_preco == []
+
+
+def test_nota_diz_o_que_ficou_no_streamlit():
+    for parte in ("alocação-alvo", "Black-Litterman", "recomendações", "aporte", "chat"):
+        assert parte in pgp.NOTA
+    for parte in ("correlação", "fatores", "risco", "papéis"):
+        assert parte not in pgp.NOTA

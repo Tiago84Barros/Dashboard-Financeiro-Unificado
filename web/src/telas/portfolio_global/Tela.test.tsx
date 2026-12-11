@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { mockarApi } from "@/test/investimentos"
 import { TelaPortfolioGlobal } from "./Tela"
-import type { PortfolioGlobal } from "./tipos"
+import type { AnalisePg, PortfolioGlobal } from "./tipos"
 
 beforeEach(() => { window.location.hash = "#/portfolio_global" })
 afterEach(() => vi.unstubAllGlobals())
@@ -13,6 +13,42 @@ const base = {
   titulo: "🌐 Portfólio Global",
   subtitulo: "As três carteiras lidas como um único patrimônio.",
   nota: "Na web, esta tela só lê.",
+}
+
+const analise: AnalisePg = {
+  correlacao: {
+    info: null,
+    cartoes: [{ id: "correlacao_media", titulo: "Correlação média", valor: "0,42", cor: "#5B8DEF", ajuda: "Média par a par." }],
+    titulo_pares: "Pares redundantes (correlação > 0,80)",
+    pares: [{ ativo1: "AAAA3", ativo2: "BBBB4", correlacao: 0.87 }],
+    sem_pares: null,
+  },
+  fatores: {
+    info: null,
+    linhas: [
+      { fator: "Mercado brasileiro", beta: 0.912, erro_padrao: 0.05, r2: 0.71, n_obs: 36, significativo: "✅ Sim" },
+      { fator: "Ouro", beta: -0.031, erro_padrao: 0.04, r2: 0.71, n_obs: 36, significativo: "⚠️ Não" },
+    ],
+    nota: "Beta **por fator**.",
+  },
+  risco: { info: null, cartoes: [{ id: "vol_anual", titulo: "Volatilidade anual", valor: "12,3%", cor: "#5B8DEF", ajuda: "×√12" }] },
+  papeis: {
+    info: null,
+    sem_papel: { id: "sem_papel", titulo: "Sem papel algum", valor: "1", cor: "#FC5C7D", ajuda: "nenhum papel" },
+    por_papel: [{ id: "renda", titulo: "Geração de renda", valor: "1", cor: "#5B8DEF" }],
+    aviso_sem_papel: "1 ativo sem papel: BBBB4.",
+    classes: [{
+      id: "b3", titulo: "Empresas B3 · 50.0% do patrimônio · 2 ativos",
+      cards: [
+        { symbol: "AAAA3", rotulo: "1 papel", cumpre: true, procedencia: "Empresas B3 · 30.00% do patrimônio",
+          linhas: [{ icone: "✅", titulo: "Geração de renda", detalhe: "payout estável", tom: "positivo" },
+                   { icone: "❔", titulo: "Crescimento", detalhe: "sem LPA", tom: "alerta" }],
+          justificativa: "Paga proventos regulares." },
+        { symbol: "BBBB4", rotulo: "nenhum papel", cumpre: false, procedencia: "",
+          linhas: [{ icone: "—", titulo: "Não cumpre", detalhe: "", tom: "neutro" }], justificativa: "" },
+      ],
+    }],
+  },
 }
 
 const cheio: PortfolioGlobal = {
@@ -48,6 +84,7 @@ const cheio: PortfolioGlobal = {
       paises: [{ rotulo: "BR", peso: 75, n_ativos: 3 }],
     },
   },
+  analise,
 }
 
 describe("TelaPortfolioGlobal", () => {
@@ -106,12 +143,13 @@ describe("TelaPortfolioGlobal", () => {
 
   it("sem alvo: mostra só a mensagem, sem seções nem alocação", async () => {
     mockarApi({ "portfolio-global": { ...base, info: "Defina a alocação-alvo.", avisos: [], detalhes: [],
-                                      alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null } })
+                                      alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null, analise: null } })
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByText("Defina a alocação-alvo.")).toBeInTheDocument()
     expect(screen.queryByTestId("alocacao")).not.toBeInTheDocument()
     expect(screen.queryByText("Concentração")).not.toBeInTheDocument()
     expect(screen.queryByText(/Dados que faltaram/)).not.toBeInTheDocument()
+    expect(screen.queryByText("Correlação, fatores e risco")).not.toBeInTheDocument()
   })
 
   it("qualidade sem score mostra o texto da API no lugar dos cartões", async () => {
@@ -119,6 +157,71 @@ describe("TelaPortfolioGlobal", () => {
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByText("Sem score.")).toBeInTheDocument()
     expect(screen.queryByTestId("qualidade")).not.toBeInTheDocument()
+  })
+
+  it("correlação: cartões e tabela de pares com 2 casas", async () => {
+    mockarApi({ "portfolio-global": cheio })
+    render(<TelaPortfolioGlobal />)
+    expect(await screen.findByRole("heading", { name: "Correlação, fatores e risco" })).toBeInTheDocument()
+    const media = screen.getByTestId("kpi-correlacao-correlacao_media")
+    expect(media).toHaveTextContent("0,42")
+    expect(media.parentElement).toHaveAttribute("title", "Média par a par.")
+    expect(screen.getByText("Pares redundantes (correlação > 0,80)")).toBeInTheDocument()
+    const pares = screen.getByRole("table", { name: "Pares redundantes" })
+    expect(within(pares).getByText("0,87")).toBeInTheDocument()
+    expect(within(pares).getByText("BBBB4")).toBeInTheDocument()
+  })
+
+  it("fatores: tabela com as casas do Streamlit, marca de significância e nota", async () => {
+    mockarApi({ "portfolio-global": cheio })
+    render(<TelaPortfolioGlobal />)
+    const t = await screen.findByRole("table", { name: "Exposição a fatores" })
+    expect(within(t).getByText("0,912")).toBeInTheDocument()
+    expect(within(t).getByText("-0,031")).toBeInTheDocument()
+    expect(within(t).getByText("⚠️ Não")).toBeInTheDocument()
+    expect(screen.getByText("por fator").tagName).toBe("STRONG")
+  })
+
+  it("risco e papéis: cartões, aviso de sem papel e cards por classe", async () => {
+    mockarApi({ "portfolio-global": cheio })
+    render(<TelaPortfolioGlobal />)
+    expect(await screen.findByTestId("kpi-risco-vol_anual")).toHaveTextContent("12,3%")
+    expect(screen.getByTestId("kpi-papeis-sem_papel")).toHaveTextContent("1")
+    expect(screen.getByTestId("kpi-papeis-renda")).toHaveTextContent("Geração de renda")
+    expect(screen.getByText("1 ativo sem papel: BBBB4.")).toBeInTheDocument()
+    const classe = screen.getByRole("region", { name: "Papéis — Empresas B3 · 50.0% do patrimônio · 2 ativos" })
+    const a = within(classe).getByRole("article", { name: "Papel de AAAA3" })
+    expect(a).toHaveTextContent("1 papel")
+    expect(a).toHaveTextContent("Empresas B3 · 30.00% do patrimônio")
+    expect(a).toHaveTextContent("payout estável")
+    expect(a).toHaveTextContent("Paga proventos regulares.")
+    expect(within(a).getByText("✅ Geração de renda").getAttribute("style")).toContain("var(--cor-positivo)")
+    expect(within(a).getByText("❔ Crescimento").getAttribute("style")).toContain("var(--cor-alerta)")
+    expect(within(classe).getByRole("article", { name: "Papel de BBBB4" })).toHaveTextContent("nenhum papel")
+  })
+
+  it("seção sem série mostra a mensagem da API no lugar do conteúdo", async () => {
+    const msg = "Esta análise não está disponível no momento."
+    mockarApi({ "portfolio-global": { ...cheio, analise: {
+      ...analise,
+      correlacao: { ...analise.correlacao, info: msg, cartoes: [], pares: [] },
+      fatores: { info: msg, linhas: [], nota: null },
+      risco: { info: msg, cartoes: [] },
+    } } })
+    render(<TelaPortfolioGlobal />)
+    expect(await screen.findAllByText(msg)).toHaveLength(3)
+    expect(screen.queryByTestId("correlacao")).not.toBeInTheDocument()
+    expect(screen.queryByRole("table", { name: "Exposição a fatores" })).not.toBeInTheDocument()
+    expect(screen.queryByTestId("risco")).not.toBeInTheDocument()
+    expect(screen.getByTestId("kpi-papeis-sem_papel")).toBeInTheDocument()
+  })
+
+  it("sem par redundante: mostra o texto da API no lugar da tabela", async () => {
+    mockarApi({ "portfolio-global": { ...cheio, analise: {
+      ...analise, correlacao: { ...analise.correlacao, pares: [], sem_pares: "Nenhum par acima do limiar." } } } })
+    render(<TelaPortfolioGlobal />)
+    expect(await screen.findByText("Nenhum par acima do limiar.")).toBeInTheDocument()
+    expect(screen.queryByRole("table", { name: "Pares redundantes" })).not.toBeInTheDocument()
   })
 
   it("API fora do ar: mostra o erro e o botão de tentar de novo", async () => {

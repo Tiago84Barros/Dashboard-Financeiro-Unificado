@@ -36,7 +36,6 @@ from core.global_portfolio import (
     correlation,
     factors,
     metrics,
-    returns,
     risk,
     roles,
     signals,
@@ -54,6 +53,30 @@ from core.portfolio.repository import (
     load_allocation_targets,
     save_allocation_targets,
 )
+from core.portfolio_global_analise import (  # noqa: F401 - reexportados para os testes
+    AJUDA_SEM_PAPEL,
+    NOTA_FATORES,
+    TEXTO_SEM_PARES,
+    aviso_de_cobertura,
+    cartoes_de_correlacao,
+    cartoes_de_risco,
+    detalhe_fx,
+    texto_amostra_risco,
+    texto_sem_papel,
+    titulo_pares_redundantes,
+)
+from core.portfolio_global_analise import ROTULO_MOTIVO as _ROTULO_MOTIVO  # noqa: F401
+from core.portfolio_global_analise import (
+    ROTULOS_LIMIAR as _ROTULOS_LIMIAR,  # noqa: F401
+)
+from core.portfolio_global_analise import resumo_de_papeis as _resumo_de_papeis
+from core.portfolio_global_analise import (
+    tabela_de_exposicoes as _tabela_de_exposicoes,
+)
+from core.portfolio_global_analise import (
+    tabela_de_pares_redundantes as _tabela_de_pares_redundantes,
+)
+from core.portfolio_global_analise import texto_de_limiares as _texto_de_limiares
 from core.portfolio_global_tela import (  # noqa: F401 - reexportados para os testes e a tela
     _B3_LOGO_CDN,
     _MARCAS_TABELA_AUSENTE,
@@ -330,130 +353,6 @@ def _tabelas(df: pd.DataFrame) -> None:
         st.dataframe(tela.tabela_por_pais(df), width="stretch", hide_index=True)
 
 
-# Ordem deliberada: primeiro o que NÃO pede ação, para o usuário não ler a
-# lista inteira como defeito.
-_ROTULO_MOTIVO = {
-    returns.MOTIVO_CLASSE_SEM_PRECO: "sem preço por natureza (caixa, renda fixa)",
-    returns.MOTIVO_HISTORICO_INSUFICIENTE: "histórico curto demais",
-    returns.MOTIVO_FORA_DA_JANELA: "fora da janela comum",
-    returns.MOTIVO_SEM_PRECO: "preço ausente na ingestão",
-    returns.MOTIVO_SEM_FX: "câmbio ausente",
-    returns.MOTIVO_FX_STALE: "câmbio defasado",
-}
-
-
-def aviso_de_cobertura(cob: Cobertura) -> str | None:
-    """Mensagem que nomeia os ativos sem série de preços mensal e o quanto do
-    patrimônio fica de fora dos painéis de correlação, fatores e risco.
-
-    Hoje isso e toda a classe `us` (sem preço no Supabase — ver
-    core/global_portfolio/returns.py); mas a função não assume isso, so lê
-    `cob`. Os três painéis calculam sobre a fatia coberta apenas — um deles
-    falar do "patrimônio" sem dizer que na verdade descreve 62% dele mentiria
-    por omissão, o mesmo risco que _setores_sem_mapa e classes_sem_posicao já
-    nomeiam nesta tela. `None` quando a cobertura é total (nada a avisar).
-    """
-    if (cob.peso_coberto >= 1.0
-            and not cob.simbolos_sem_fx and not cob.simbolos_fx_stale
-            and not cob.meses_removidos_intersecao):
-        return None
-    pct_coberto = cob.peso_coberto * 100.0
-    pct_fora = 100.0 - pct_coberto
-    nomes = (
-        ", ".join(cob.simbolos_sem_serie)
-        if cob.simbolos_sem_serie else "nenhum símbolo identificado"
-    )
-    # A lista acima nomeia QUEM ficou de fora; esta quebra diz o QUÊ fazer a
-    # respeito. Caixa e renda fixa não têm série mensal por natureza (nada a
-    # corrigir); um ativo de classe com preço que não veio é falha de ingestão.
-    # Sem separar os dois, a mesma frase pedia ação onde não havia nenhuma.
-    por_motivo = cob.simbolos_por_motivo()
-    quebra = [
-        f"{rotulo}: {', '.join(por_motivo[chave])}"
-        for chave, rotulo in _ROTULO_MOTIVO.items() if por_motivo.get(chave)
-    ]
-    detalhe_motivos = f" Por motivo — {'; '.join(quebra)}." if quebra else ""
-    motivos: list[str] = []
-    if cob.simbolos_sem_fx:
-        motivos.append("câmbio ausente: " + ", ".join(cob.simbolos_sem_fx))
-    if cob.simbolos_fx_stale:
-        motivos.append("câmbio defasado: " + ", ".join(cob.simbolos_fx_stale))
-    detalhe = f" Motivos cambiais — {'; '.join(motivos)}." if motivos else ""
-    # Cobertura e janela sao eixos diferentes: 100% do patrimonio pode estar
-    # coberto e ainda assim faltarem meses. Sem esta frase o usuario leria
-    # "100%" e suporia serie completa.
-    janela = ""
-    if cob.periodo_comum:
-        janela = f" Janela comum: {cob.periodo_comum[0]} a {cob.periodo_comum[1]}."
-    if cob.meses_removidos_intersecao:
-        janela += (
-            f" {len(cob.meses_removidos_intersecao)} meses removidos por falta de "
-            f"preço ou câmbio em algum ativo: "
-            f"{', '.join(cob.meses_removidos_intersecao)}."
-        )
-    return (
-        f"Correlação, fatores e risco cobrem {pct_coberto:.0f}% do patrimônio "
-        f"({pct_fora:.0f}% de fora, sem série mensal válida): {nomes}."
-        f"{detalhe_motivos}{detalhe}{janela}"
-    )
-
-
-def detalhe_fx(cob: Cobertura) -> str | None:
-    """Rastreabilidade da conversão usada nos retornos e no risco."""
-    if not cob.fx_evidence:
-        return None
-    partes: list[str] = []
-    for evidencia in cob.fx_evidence:
-        data = (evidencia.last_observed_at or "não informada")[:10]
-        stale = (
-            f" · {evidencia.stale_months} mês(es) sem taxa dentro da tolerância"
-            if evidencia.stale_months else ""
-        )
-        partes.append(
-            f"{evidencia.currency}→{evidencia.base_currency} · convenção "
-            f"{evidencia.convention} · fonte {evidencia.source} · última observação "
-            f"{data} · defasagem máxima {evidencia.max_age_days} dias{stale}"
-        )
-    return "Câmbio point-in-time: " + " | ".join(partes)
-
-
-def _tabela_de_pares_redundantes(pares: list[tuple[str, str, float]]) -> pd.DataFrame:
-    """Tabela de exibição dos pares redundantes.
-
-    A ordem já vem pronta de `correlation.pares_redundantes` (mais
-    correlacionado primeiro, empate por símbolo) — esta função só formata
-    para exibição, não reordena.
-    """
-    return pd.DataFrame(
-        [(a, b, round(c, 2)) for a, b, c in pares],
-        columns=["Ativo 1", "Ativo 2", "Correlação"],
-    )
-
-
-def _tabela_de_exposicoes(exposicoes: list) -> pd.DataFrame:
-    """Tabela de exibição das exposições a fatores, com marca de significância.
-
-    Um fator não significativo continua na tabela — omiti-lo esconderia que
-    a estimativa é fraca, o mesmo raciocínio de `fatores_excluidos` em
-    core/global_portfolio/factors.py. A marca vai numa coluna de texto
-    própria (não só cor) para não depender de CSS nem sumir num leitor de
-    tela ou numa exportação da tabela.
-    """
-    return pd.DataFrame(
-        [
-            {
-                "Fator": factors.ROTULOS_FATOR.get(e.fator, e.fator),
-                "Beta": round(e.beta, 3),
-                "Erro-padrão": round(e.erro_padrao, 3),
-                "R²": round(e.r2, 2),
-                "Observações": e.n_obs,
-                "Significativo": "✅ Sim" if e.significativo else "⚠️ Não",
-            }
-            for e in exposicoes
-        ]
-    )
-
-
 def _painel_correlacao(ret: pd.DataFrame, pesos: dict) -> None:
     st.markdown("#### Correlação e diversificação")
     if ret.empty or ret.shape[1] < 2:
@@ -465,24 +364,15 @@ def _painel_correlacao(ret: pd.DataFrame, pesos: dict) -> None:
         return
 
     colunas = st.columns(3)
-    cartoes = [
-        ("Correlação média", correlation.correlacao_media(ret), "#5B8DEF",
-         "Média das correlações par a par entre os ativos com série de preços."),
-        ("Razão de diversificação", correlation.razao_diversificacao(ret, pesos), "#38BDF8",
-         "Soma ponderada das volatilidades individuais sobre a volatilidade da "
-         "carteira. 1,0 = nenhuma diversificação real."),
-        ("Apostas efetivas", correlation.apostas_efetivas(ret, pesos), "#34D399",
-         "Número efetivo de apostas independentes na carteira (PCA da "
-         "covariância ponderada pelos pesos)."),
-    ]
-    for coluna, (rotulo, valor, cor, ajuda) in zip(colunas, cartoes):
+    for coluna, cartao in zip(colunas, cartoes_de_correlacao(ret, pesos)):
         with coluna:
-            card_metrica(rotulo, _fmt(valor, casas=2), accent=cor, ajuda=ajuda)
+            card_metrica(cartao["titulo"], _fmt(cartao["valor"], casas=2),
+                         accent=cartao["cor"], ajuda=cartao["ajuda"])
 
-    st.markdown("###### Pares redundantes (correlação ≥ {:.2f})".format(correlation.LIMIAR_REDUNDANCIA))
+    st.markdown(f"###### {titulo_pares_redundantes()}")
     pares = correlation.pares_redundantes(ret)
     if not pares:
-        st.caption("Nenhum par de ativos acima do limiar de redundância.")
+        st.caption(TEXTO_SEM_PARES)
     else:
         st.dataframe(_tabela_de_pares_redundantes(pares), width="stretch", hide_index=True)
 
@@ -512,11 +402,7 @@ def _painel_fatores(ret: pd.DataFrame, pesos: dict) -> None:
         return
 
     st.dataframe(_tabela_de_exposicoes(resultado.exposicoes), width="stretch", hide_index=True)
-    st.caption(
-        "Beta estimado por regressão múltipla contra ETFs-proxy na B3. "
-        "⚠️ marca um fator cujo beta não supera ~2 erros-padrão de zero — "
-        "não é evidência de exposição real, é ruído de amostra."
-    )
+    st.caption(NOTA_FATORES)
     if resultado.fatores_excluidos:
         nomes = ", ".join(
             factors.ROTULOS_FATOR.get(f, f) for f in resultado.fatores_excluidos
@@ -545,95 +431,16 @@ def _painel_risco(ret: pd.DataFrame, pesos: dict) -> None:
             codigo="tela.portfolio_global.risco_serie_curta")
         return
 
-    # A cauda e que sustenta VaR e CVaR, nao o total de meses. Com poucos meses
-    # ela encolhe ate um unico ponto, e ai as duas metricas sao o MESMO numero
-    # (o pior mes) exibido em dois cartoes. Isso e declarado, nao escondido.
-    plural = "meses" if r.n_cauda != 1 else "mês"
-    ajuda_cvar = (
-        f"Perda média dos {r.n_cauda} {plural} que ultrapassam o VaR 95% — "
-        "a cauda além do corte."
-    )
-    if r.n_cauda <= 1:
-        ajuda_cvar += (
-            " Com esta janela a cauda tem uma observação só: este número É o "
-            "pior mês da série, não uma média sobre vários."
-        )
-    ajuda_var = (
-        "Perda mensal no percentil histórico de 5%, sem supor distribuição "
-        "normal."
-    )
-    ajuda_var += (
-        f" A série tem {r.n_obs} meses: o corte é interpolado entre os piores, "
-        "não observado."
-    ) if r.n_obs < 20 else " Aproximadamente 1 a cada 20 meses."
-
+    # Ajudas (cauda de VaR/CVaR declarada) e cartões vêm do core, os mesmos
+    # que a web exibe: core.portfolio_global_analise.cartoes_de_risco.
     colunas = st.columns(4)
-    cartoes = [
-        ("Volatilidade anual", r.vol_anual, "#5B8DEF",
-         "Desvio-padrão dos retornos mensais, anualizado (×√12)."),
-        ("VaR 95%", r.var_95, "#F97316", ajuda_var),
-        ("CVaR 95%", r.cvar_95, "#FC5C7D", ajuda_cvar),
-        ("Drawdown máximo", r.drawdown_max, "#A78BFA",
-         "Maior queda do pico ao vale na série de retornos acumulados mensais "
-         "— quedas dentro do mês não aparecem."),
-    ]
-    for coluna, (rotulo, valor, cor, ajuda) in zip(colunas, cartoes):
+    for coluna, cartao in zip(colunas, cartoes_de_risco(r)):
         with coluna:
-            card_metrica(rotulo, _fmt(valor * 100, "%", casas=1), accent=cor, ajuda=ajuda)
+            card_metrica(cartao["titulo"], _fmt(cartao["valor"] * 100, "%", casas=1),
+                         accent=cartao["cor"], ajuda=cartao["ajuda"])
     detalhe_tecnico(
-        f"Baseado em {r.n_obs} meses de retornos do patrimônio consolidado; "
-        f"VaR e CVaR repousam sobre {r.n_cauda} {plural} de cauda.",
+        texto_amostra_risco(r),
         codigo="portfolio_global.risco_amostra")
-
-
-# Rotulos de exibicao dos limiares de roles.LIMIARES: so texto, a mesma
-# necessidade que ROTULOS_PAPEL ja atende para as chaves de papel — nao
-# reinterpreta nem deriva nada do valor, so nomeia a chave para leitura.
-_ROTULOS_LIMIAR: dict[str, str] = {
-    "payout_instavel": "desvio relativo máximo do payout (renda)",
-    "cagr_minimo": "CAGR mínimo de LPA (crescimento)",
-    "vol_baixa": "volatilidade anualizada máxima (baixa volatilidade)",
-    "correlacao_baixa": "correlação média máxima (diversificação)",
-    "papel_dominante": "% mínimo em recebíveis (proteção contra inflação, FII)",
-    "tijolo_dominante": "% mínimo em imóveis (reserva de valor, FII)",
-}
-
-
-def _texto_de_limiares() -> str:
-    """Frase que declara os limiares como escolhas heurísticas e lista os
-    valores em uso — para que quem le julgue o corte em vez de tomá-lo como
-    fato sobre os ativos (regra do plano de Fase 3a)."""
-    partes = [
-        f"{_ROTULOS_LIMIAR.get(chave, chave)} = {valor:g}"
-        for chave, valor in roles.LIMIARES.items()
-    ]
-    return (
-        "Limiares heurísticos, ajustáveis e não fatos sobre os ativos — "
-        + "; ".join(partes) + "."
-    )
-
-
-def _resumo_de_papeis(entradas: list[roles.PapelDoAtivo]) -> dict:
-    """Agregados do painel: quantos ativos cumprem cada papel e quantos não
-    cumprem papel algum.
-
-    Todo papel de `roles.PAPEIS` aparece no resultado, mesmo com contagem
-    zero, quando ha pelo menos um ativo classificado — um papel que nenhum
-    ativo cumpre (ex.: "renda" na carteira real) e informacao, nao ausencia
-    de informacao, e sumir do resumo esconderia justamente esse caso. Lista
-    vazia devolve resumo vazio: sem ativo classificado nao ha o que contar.
-    """
-    if not entradas:
-        return {"por_papel": {}, "sem_papel": 0}
-
-    contagem = {papel: 0 for papel in roles.PAPEIS}
-    sem_papel = 0
-    for entrada in entradas:
-        if not entrada.papeis:
-            sem_papel += 1
-        for papel in entrada.papeis:
-            contagem[papel] += 1
-    return {"por_papel": contagem, "sem_papel": sem_papel}
 
 
 def _painel_papeis(df: pd.DataFrame, ret: pd.DataFrame) -> list[roles.PapelDoAtivo]:
@@ -669,8 +476,7 @@ def _painel_papeis(df: pd.DataFrame, ret: pd.DataFrame) -> list[roles.PapelDoAti
         resumo["sem_papel"],
         positivo=(resumo["sem_papel"] == 0),
         accent="#FC5C7D" if resumo["sem_papel"] else "#00C896",
-        ajuda="Ativos para os quais nenhuma regra teve evidência suficiente — "
-              "o número acionável deste painel.",
+        ajuda=AJUDA_SEM_PAPEL,
     )
 
     itens_por_papel = list(resumo["por_papel"].items())
@@ -684,10 +490,7 @@ def _painel_papeis(df: pd.DataFrame, ret: pd.DataFrame) -> list[roles.PapelDoAti
 
     sem_papel_symbols = [e.symbol for e in entradas if not e.papeis]
     if sem_papel_symbols:
-        st.warning(
-            f"⚠️ {len(sem_papel_symbols)} ativo(s) sem nenhum papel identificado: "
-            + ", ".join(sem_papel_symbols)
-        )
+        st.warning(texto_sem_papel(sem_papel_symbols))
 
     # Cards abertos, duas colunas — não um expander por ativo. Com 13 posições
     # o painel exigia 13 cliques para ser lido, e a informação que custa um

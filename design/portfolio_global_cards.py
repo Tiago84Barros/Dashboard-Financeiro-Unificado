@@ -19,6 +19,7 @@ from __future__ import annotations
 from html import escape
 
 from core.global_portfolio import advisor, roles
+from core.portfolio_global_analise import card_papel
 from design.componentes import cor_token
 
 # Fundo, borda e texto saem como token, nao como literal. Enquanto eram
@@ -81,25 +82,6 @@ def _cabecalho(symbol: str, rotulo: str, cor: str,
     )
 
 
-def _procedencia(classe_label: str | None, peso: float | None) -> str:
-    """Linha 'de onde vem e quanto pesa', sob o ticker.
-
-    O card dizia só o ticker. Fora da seção da classe, PETR4, MXRF11 e AAPL
-    ficam indistinguíveis quanto à origem, e nada na tela diz se o papel
-    atribuído vale para 0,4% ou para 12% do patrimônio. Peso ausente não vira
-    0,0%: omitir é diferente de afirmar que a posição é irrelevante.
-    """
-    partes: list[str] = []
-    if classe_label:
-        partes.append(str(classe_label))
-    try:
-        if peso is not None and not (isinstance(peso, float) and peso != peso):
-            partes.append(f"{float(peso) * 100:.2f}% do patrimônio")
-    except (TypeError, ValueError):
-        pass
-    return " · ".join(partes)
-
-
 def _linha_papel(icone: str, titulo: str, detalhe: str, cor: str) -> str:
     detalhe_html = (
         f'<div style="font-size:0.68rem;color:{_TEXTO4};line-height:1.35;'
@@ -110,6 +92,12 @@ def _linha_papel(icone: str, titulo: str, detalhe: str, cor: str) -> str:
         f'<div style="font-size:0.74rem;color:{cor_token(cor)};font-weight:600;">'
         f'{icone} {_t(titulo)}</div>{detalhe_html}</div>'
     )
+
+
+# Tom de cada linha do card (decidido em core.portfolio_global_analise.card_papel)
+# para a cor do Streamlit. A web faz o mesmo mapa com as variaveis do tema.
+_COR_DO_TOM = {"positivo": POSITIVO, "negativo": NEGATIVO, "alerta": ALERTA,
+               "neutro": _TEXTO4}
 
 
 def card_papel_html(entrada: roles.PapelDoAtivo, *,
@@ -130,63 +118,17 @@ def card_papel_html(entrada: roles.PapelDoAtivo, *,
     sempre foi — quem chama de fora do painel (teste, chat) não fica obrigado
     a inventar um peso.
     """
-    evidencia_por_papel = {e.papel: e for e in entrada.evidencias}
-    cumpridos = [p for p in roles.PAPEIS if p in entrada.papeis]
-    indeterminados = [p for p in roles.PAPEIS if p in entrada.indeterminados]
-    nao_cumpre = [
-        p for p in roles.PAPEIS
-        if p not in entrada.papeis and p not in entrada.indeterminados
-    ]
-
-    accent = INFO if cumpridos else NEGATIVO
-    rotulo = (
-        f"{len(cumpridos)} papel" if len(cumpridos) == 1
-        else f"{len(cumpridos)} papéis" if cumpridos
-        else "nenhum papel"
-    )
-    partes = [_cabecalho(entrada.symbol, rotulo, accent,
-                         _procedencia(classe_label, peso))]
-
-    for papel in cumpridos:
-        evidencia = evidencia_por_papel.get(papel)
-        partes.append(_linha_papel(
-            "✅", roles.ROTULOS_PAPEL[papel],
-            evidencia.texto if evidencia else "", POSITIVO,
-        ))
-    if not cumpridos:
-        partes.append(_linha_papel(
-            "🔴", "Nenhum papel identificado",
-            "nenhuma regra teve evidência suficiente para este ativo", NEGATIVO,
-        ))
-    # Indeterminado com causa conhecida ganha linha própria com a causa:
-    # "sem dado suficiente" descreve o sintoma e não diz o que falta buscar.
-    # Os demais continuam agrupados sob a frase genérica, que ali é honesta —
-    # a falta é pontual do ativo, não uma lacuna de fonte.
-    motivos = dict(getattr(entrada, "motivos_indeterminado", ()) or ())
-    for papel in [p for p in indeterminados if p in motivos]:
-        partes.append(_linha_papel(
-            "❔", f"Indeterminado: {roles.ROTULOS_PAPEL[papel]}",
-            motivos[papel], ALERTA,
-        ))
-    restantes = [p for p in indeterminados if p not in motivos]
-    if restantes:
-        partes.append(_linha_papel(
-            "❔", "Indeterminado: " + ", ".join(
-                roles.ROTULOS_PAPEL[p] for p in restantes),
-            "sem dado suficiente para avaliar — não é o mesmo que não cumprir",
-            ALERTA,
-        ))
-    if nao_cumpre:
-        partes.append(_linha_papel(
-            "—", "Não cumpre: " + ", ".join(
-                roles.ROTULOS_PAPEL[p] for p in nao_cumpre),
-            "", _TEXTO4,
-        ))
-    if entrada.justificativa:
+    card = card_papel(entrada, classe_label=classe_label, peso=peso)
+    accent = INFO if card["cumpre"] else NEGATIVO
+    partes = [_cabecalho(card["symbol"], card["rotulo"], accent, card["procedencia"])]
+    for linha in card["linhas"]:
+        partes.append(_linha_papel(linha["icone"], linha["titulo"], linha["detalhe"],
+                                   _COR_DO_TOM[linha["tom"]]))
+    if card["justificativa"]:
         partes.append(
             f'<div style="font-size:0.66rem;color:{_TEXTO4};line-height:1.35;'
             f'border-top:1px solid {_BORDA};margin-top:8px;padding-top:7px;">'
-            f'{_t(entrada.justificativa)}</div>'
+            f'{_t(card["justificativa"])}</div>'
         )
     return _moldura(accent, "".join(partes))
 

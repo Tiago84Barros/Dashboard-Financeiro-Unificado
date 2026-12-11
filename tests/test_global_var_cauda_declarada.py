@@ -59,14 +59,32 @@ def test_janela_maior_alarga_a_cauda():
 
 def test_a_ui_declara_o_tamanho_da_cauda_nos_cartoes():
     # Sem `n_cauda` chegando a tela, o usuario ve duas metricas com a mesma
-    # aparencia de independencia. O que se trava aqui e a declaracao.
+    # aparencia de independencia. O que se trava aqui e a declaracao. As
+    # ajudas moraram em `_painel_risco` ate a web; hoje saem de
+    # core.portfolio_global_analise.cartoes_de_risco, o mesmo texto que o
+    # Streamlit e a web exibem.
+    from core.portfolio_global_analise import cartoes_de_risco
+
+    rng = np.random.default_rng(1)
+    ret = _serie(18, rng)
+    r = metricas_de_risco(ret, {c: 0.25 for c in ret.columns})
+    ajudas = {c["id"]: c["ajuda"] for c in cartoes_de_risco(r)}
+    assert f"{r.n_cauda} mês" in ajudas["cvar_95"]
+    assert "pior mês da série" in ajudas["cvar_95"], (
+        "o caso de cauda unitaria precisa ser dito com todas as letras"
+    )
+    assert "1 a cada 20 meses" not in ajudas["var_95"], (
+        "a promessa de frequencia nao pode ser incondicional"
+    )
+
+    longa = metricas_de_risco(_serie(60, rng), {f"A{i}": 0.25 for i in range(4)})
+    ajudas_longa = {c["id"]: c["ajuda"] for c in cartoes_de_risco(longa)}
+    assert "1 a cada 20 meses" in ajudas_longa["var_95"]
+    assert "pior mês da série" not in ajudas_longa["cvar_95"]
+
+
+def test_o_painel_de_risco_usa_os_cartoes_do_core():
     fonte = open("views/portfolio_global.py", encoding="utf-8").read()
     trecho = fonte[fonte.index("def _painel_risco"):]
     trecho = trecho[:trecho.index("\ndef ", 10)]
-    assert "n_cauda" in trecho
-    assert "pior mês da série" in trecho, (
-        "o caso de cauda unitaria precisa ser dito com todas as letras"
-    )
-    assert "1 a cada 20 meses" not in trecho.split("if r.n_obs < 20")[0], (
-        "a promessa de frequencia nao pode ser incondicional"
-    )
+    assert "cartoes_de_risco(r)" in trecho
