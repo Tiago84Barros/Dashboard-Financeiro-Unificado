@@ -49,6 +49,10 @@ class _Eng:
     def begin(self):
         yield self.conn
 
+    @contextmanager
+    def connect(self):
+        yield self.conn
+
 
 def _linha_ativo(i, company_id, symbol):
     # colunas que `classify_assets` le de cada ativo
@@ -160,3 +164,45 @@ def test_desfazer_devolve_o_estado_anterior_e_so_apaga_o_derivado_da_coorte():
     dele = [(s, p) for s, p in conn.chamadas if s.strip().startswith("DELETE")]
     assert len(dele) == 1 and "market_cap_history" in dele[0][0]
     assert dele[0][1] == {"s": ["BBB"], "f": lig.FONTE_MCAP}
+
+
+def test_simbolo_da_demonstracao_ignora_classe_adicional_mesmo_com_giro_maior():
+    # ABCP e classe adicional de ABC: a classificacao o exclui qualquer que seja o
+    # giro, entao as demonstracoes tem de ficar com ABC.
+    cands = [{"company_id": 40, "symbol": "ABC"}, {"company_id": 40, "symbol": "ABCP"}]
+    assert lig.escolher_simbolos(cands, {"ABC": 1e5, "ABCP": 9e7}) == {40: "ABC"}
+
+
+def test_coorte_aceita_uma_execucao_por_run_key_com_o_mesmo_prefixo():
+    # a ingestao grava `..._AAAAMMDD_HHMMSS`: piloto e carga cheia do mesmo dia nao
+    # se atropelam, e a coorte junta as janelas de todas
+    assert "LIKE" in lig.SQL_COORTE and "r.run_key = :run" in lig.SQL_COORTE
+    assert "DISTINCT" in lig.SQL_COORTE
+
+
+def test_reaplicar_depois_de_desfazer_reativa_o_backup(monkeypatch):
+    cand = {"asset_id": 2, "symbol": "BBB", "company_id": 20, "cik": "0000000020",
+            "analysis_status": "unresolved", "status_reason": "x",
+            "classified_at": None, "updated_at": None}
+    conn = _Conn([("lpad(substring", _Res([cand]))])
+    monkeypatch.setattr(lig.enrichment, "classify_assets",
+                        lambda eng, ids=None: {"statuses": {}})
+    lig.aplicar(_Eng(conn), "us_ativos_cik_x")
+    ins = [s for s, _ in conn.chamadas if "INSERT INTO market_us.ligacao_vivas_backup" in s]
+    assert len(ins) == 1
+    assert "DO UPDATE SET" in ins[0] and "desfeito_em = NULL" in ins[0]
+    assert "DO NOTHING" not in ins[0]
+
+
+def test_aplicar_retoma_quando_o_vinculo_gravou_e_a_classificacao_falhou(monkeypatch):
+    # sem candidatos (ja ligados), mas o backup tem ativos ainda `unresolved`
+    conn = _Conn([("to_regclass", _Res(valor="market_us.ligacao_vivas_backup")),
+                  ("ligacao_vivas_backup b", _Res([(2,), (3,)]))])
+    vistos = {}
+    monkeypatch.setattr(lig.enrichment, "classify_assets",
+                        lambda eng, ids=None: vistos.update(ids=ids) or {"statuses": {}})
+    r = lig.aplicar(_Eng(conn), "us_ativos_cik_x")
+    assert r["aplicado"] is True and r["retomada"] is True
+    assert vistos["ids"] == {2, 3}
+    # so classifica: nenhum vinculo, simbolo nem valor de mercado e regravado
+    assert not any(s.strip().startswith(("UPDATE", "INSERT", "CREATE")) for s, _ in conn.chamadas)

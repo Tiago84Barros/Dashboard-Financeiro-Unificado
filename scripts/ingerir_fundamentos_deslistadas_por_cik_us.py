@@ -251,7 +251,7 @@ def main() -> int:
     if args.aplicar:
         with engine.begin() as conn:
             run_id = repo.start_run(
-                conn, f"us_{'ativos' if ativos else 'deslistadas'}_cik_{time.strftime('%Y%m%d')}",
+                conn, f"us_{'ativos' if ativos else 'deslistadas'}_cik_{time.strftime('%Y%m%d_%H%M%S')}",
                 "fundamentals", {"alvos": len(alvos), "fonte": "data.sec.gov"})
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:

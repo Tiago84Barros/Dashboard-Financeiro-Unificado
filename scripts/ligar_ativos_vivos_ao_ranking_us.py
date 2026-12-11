@@ -24,7 +24,8 @@ O que grava, para os ativos da coorte:
     `enrichment.classify_assets`, restrita aos `ids` da coorte);
   - `symbol` nas demonstracoes da coorte (hoje nulo: a ingestao por CIK nao
     carrega o ticker), porque o valor de mercado derivado casa balanco e preco
-    pelo simbolo. Com varios tickers do mesmo CIK, vale o de maior giro;
+    pelo simbolo. Com varios tickers do mesmo CIK, vale o de maior giro entre os que a
+    classificacao nao exclui como classe adicional;
   - `market_cap_history` derivado (preco do mes x acoes do balanco vigente), com a
     mesma SQL de `enrichment.derive_market_cap_history`, restrita aos simbolos
     da coorte e SEM a limpeza de fosseis (que e global);
@@ -47,7 +48,8 @@ if str(ROOT) not in sys.path:
 
 from sqlalchemy import create_engine, text  # noqa: E402
 
-from core.us_instrumento import ticker_principal_da_emissora  # noqa: E402
+from core.us_instrumento import (  # noqa: E402
+    classe_adicional_da_mesma_companhia, ticker_principal_da_emissora)
 from data_pipeline.us import enrichment  # noqa: E402
 
 TABELA_BACKUP = "market_us.ligacao_vivas_backup"
@@ -72,11 +74,13 @@ DDL_BACKUP = f"""
 """
 
 # Empresas criadas pela rodada: ativas, da SEC, nascidas entre o inicio e o fim
-# da execucao registrada em `ingestion_runs`.
+# de CADA execucao registrada em `ingestion_runs` cujo run_key e o informado ou
+# comeca por ele + `_` (a ingestao grava um run_key por execucao: `..._AAAAMMDD_HHMMSS`).
 SQL_COORTE = """
-    SELECT c.id AS company_id, c.cik
+    SELECT DISTINCT c.id AS company_id, c.cik
     FROM market_us.companies c
-    JOIN market_us.ingestion_runs r ON r.run_key = :run
+    JOIN market_us.ingestion_runs r
+      ON r.run_key = :run OR r.run_key LIKE replace(:run, '_', '\\_') || '\\_%'
     WHERE c.source = 'sec_edgar' AND c.is_active
       AND c.cik IS NOT NULL
       AND c.created_at BETWEEN r.started_at AND COALESCE(r.finished_at, NOW())
@@ -112,8 +116,17 @@ def escolher_simbolos(candidatos: list[dict], giro: dict[str, float | None]) -> 
     for c in candidatos:
         por_empresa.setdefault(int(c["company_id"]), {})[str(c["symbol"]).upper()] = \
             giro.get(c["symbol"])
-    return {cid: (ticker_principal_da_emissora(sims) if len(sims) > 1 else next(iter(sims)))
-            for cid, sims in por_empresa.items()}
+    escolhidos: dict[int, str] = {}
+    for cid, sims in por_empresa.items():
+        if len(sims) == 1:
+            escolhidos[cid] = next(iter(sims))
+            continue
+        # A classificacao exclui a classe adicional (ABCP de ABC) qualquer que seja
+        # o giro; o simbolo das demonstracoes tem de ser de quem sobrevive.
+        vivos = {s: g for s, g in sims.items()
+                 if classe_adicional_da_mesma_companhia(s, tuple(sims)) is None}
+        escolhidos[cid] = ticker_principal_da_emissora(vivos or sims)
+    return escolhidos
 
 
 def foto_assets(conn) -> dict[int, tuple]:
@@ -154,12 +167,47 @@ def planejar(conn, run_key: str) -> dict:
             "mcap_ja_existente": ja_mcap}
 
 
+def _ligados_sem_classificar(conn, run_key: str) -> set[int]:
+    """Ativos do backup desta rodada ja ligados, mas ainda `unresolved`.
+
+    Sobram quando a rodada caiu entre o vinculo (uma transacao) e a classificacao
+    (outra): o candidato some (ja tem empresa), e so falta classificar.
+    """
+    if not conn.execute(text("SELECT to_regclass(:t)"), {"t": TABELA_BACKUP}).scalar():
+        return set()
+    return {int(r[0]) for r in conn.execute(text(f"""
+        SELECT b.asset_id FROM {TABELA_BACKUP} b
+        JOIN market_us.assets a ON a.id = b.asset_id
+        WHERE b.run_key = :r AND b.desfeito_em IS NULL
+          AND a.company_id IS NOT NULL AND a.analysis_status = 'unresolved'"""),
+        {"r": run_key})}
+
+
+def _classificar_e_conferir(engine, ids: set[int], antes: dict) -> tuple[dict, list[int]]:
+    classe = enrichment.classify_assets(engine, ids=ids)
+    with engine.connect() as conn:
+        depois = foto_assets(conn)
+    fora = sorted({i for i in depois if depois[i] != antes.get(i)} - ids)
+    return classe, fora
+
+
 def aplicar(engine, run_key: str) -> dict:
     with engine.begin() as conn:
         plano = planejar(conn, run_key)
         cands = plano["candidatos"]
         if not cands:
-            return {"aplicado": False, "motivo": "nenhum candidato", "coorte": len(plano["coorte"])}
+            pend = _ligados_sem_classificar(conn, run_key)
+            if not pend:
+                return {"aplicado": False, "motivo": "nenhum candidato",
+                        "coorte": len(plano["coorte"])}
+            antes_retomada = foto_assets(conn)
+    if not cands:
+        classe, fora = _classificar_e_conferir(engine, pend, antes_retomada)
+        return {"aplicado": True, "retomada": True, "run_key": run_key,
+                "ativos_classificados": len(pend),
+                "ativos_alterados_fora_do_escopo": len(fora), "ids_fora_do_escopo": fora[:20],
+                "statuses": classe["statuses"]}
+    with engine.begin() as conn:
         if plano["mcap_ja_existente"]:
             # O desfazer apaga o valor de mercado "derivado" desses simbolos; se ja
             # havia linha, ele apagaria dado que nao e deste passo.
@@ -175,7 +223,12 @@ def aplicar(engine, run_key: str) -> dict:
                classified_at_antes, updated_at_antes)
             VALUES (:run, :asset_id, :symbol, :company_id, :cik, :analysis_status,
                     :status_reason, :classified_at, :updated_at)
-            ON CONFLICT (run_key, asset_id) DO NOTHING"""),
+            ON CONFLICT (run_key, asset_id) DO UPDATE SET
+              symbol = EXCLUDED.symbol, company_id = EXCLUDED.company_id, cik = EXCLUDED.cik,
+              status_antes = EXCLUDED.status_antes, motivo_antes = EXCLUDED.motivo_antes,
+              classified_at_antes = EXCLUDED.classified_at_antes,
+              updated_at_antes = EXCLUDED.updated_at_antes,
+              aplicado_em = NOW(), desfeito_em = NULL"""),
             [{**c, "run": run_key} for c in cands])
         conn.execute(text("""
             UPDATE market_us.assets a SET company_id = :cid, updated_at = NOW()
@@ -195,11 +248,7 @@ def aplicar(engine, run_key: str) -> dict:
             WHERE error_type = 'cik_sem_empresa' AND resolved = FALSE
               AND symbol = ANY(:s)"""), {"s": plano["simbolos"]}).rowcount
     ids = {int(c["asset_id"]) for c in cands}
-    classe = enrichment.classify_assets(engine, ids=ids)
-    with engine.connect() as conn:
-        depois = foto_assets(conn)
-    alterados = {i for i in depois if depois[i] != antes.get(i)}
-    fora = sorted(alterados - ids)
+    classe, fora = _classificar_e_conferir(engine, ids, antes)
     return {"aplicado": True, "run_key": run_key, "coorte": len(plano["coorte"]),
             "ativos_ligados": len(ids), "empresas": len({c["company_id"] for c in cands}),
             "linhas_de_demonstracao_com_simbolo": int(simbolos_dem),
