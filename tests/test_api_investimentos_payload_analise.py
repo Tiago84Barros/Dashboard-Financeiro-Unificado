@@ -424,3 +424,37 @@ def test_desempenho_carteira_quebrada_e_tela_indisponivel(monkeypatch):
     monkeypatch.setattr(ip, "get_carteira", _devolve(RuntimeError("banco")))
     with pytest.raises(ip.TelaIndisponivel):
         ip.montar_analise_desempenho("12M")
+
+
+def test_guardar_no_cache_poda_vencidos_e_respeita_o_teto(monkeypatch):
+    # Achado do Codex no #860: a chave muda a cada cotação, e o vencido
+    # nunca saía. O mesmo ajudante serve à correlação e ao desempenho.
+    cache: dict = {}
+    ip._guardar_no_cache(cache, ("velho",), 0.0, 10.0, {"v": 1})
+    ip._guardar_no_cache(cache, ("novo",), 10.0, 10.0, {"v": 2})
+    assert list(cache) == [("novo",)]
+
+    monkeypatch.setattr(ip, "_CACHE_TETO", 3)
+    for i in range(5):
+        ip._guardar_no_cache(cache, (i,), 11.0 + i, 100.0, {"v": i})
+    assert len(cache) == 3
+    assert set(cache) == {(2,), (3,), (4,)}
+
+
+def test_desempenho_cache_nao_acumula_assinaturas_vencidas(monkeypatch):
+    _desempenho_falsos(monkeypatch)
+    relogio = iter(float(i) * (ip._DESEMP_TTL_S + 1) for i in range(10))
+    monkeypatch.setattr(ip.time, "monotonic", lambda: next(relogio))
+    valores = iter(range(100, 110))
+    base = ip._carteira
+
+    def _carteira_que_muda():
+        c = copy.deepcopy(base())
+        for p in c.get("posicoes", []):
+            p["valor_mercado"] = float(next(valores))
+            break
+        return c
+    monkeypatch.setattr(ip, "_carteira", _carteira_que_muda)
+    for _ in range(4):
+        ip.montar_analise_desempenho("6M")
+    assert len(ip._desemp_cache) == 1

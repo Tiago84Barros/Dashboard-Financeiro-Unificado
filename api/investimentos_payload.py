@@ -301,6 +301,23 @@ def montar_dependencias() -> dict[str, Any]:
 # ── Etapa 4c: correlação entre ativos ────────────────────────────────────────
 # Mesmo padrão do macro: cache em memória do processo, com trava. A carga de
 # preços é cara; a Streamlit também a guarda. Falha não fica em cache.
+_CACHE_TETO = 32
+
+
+def _guardar_no_cache(cache: dict, chave: tuple, agora: float, ttl: float, valor: Any) -> None:
+    """Guarda ``valor`` e poda o que venceu; acima do teto, sai o mais antigo.
+
+    Chamar com a trava do cache na mão. A chave muda com a cotação (o
+    valor de mercado entra na assinatura): sem a poda, cada atualização de
+    preço deixaria uma cópia vencida no processo para sempre.
+    """
+    for k in [k for k, (em, _) in cache.items() if agora - em >= ttl]:
+        del cache[k]
+    cache[chave] = (agora, valor)
+    while len(cache) > _CACHE_TETO:
+        del cache[min(cache, key=lambda k: cache[k][0])]
+
+
 _CORR_TTL_S = 3600.0
 _corr_trava = threading.Lock()
 _corr_cache: dict[tuple, tuple[float, dict]] = {}
@@ -326,7 +343,7 @@ def _precos_correlacao(symbol_map, period=DEFAULT_CORR_PERIOD, tesouro=()) -> di
         # (skipped, weights...): a cópia rasa isola o guardado do devolvido.
         matriz = dados.get("corr") if isinstance(dados, dict) else None
         if isinstance(matriz, pd.DataFrame) and not matriz.empty:
-            _corr_cache[chave] = (agora, dict(dados))
+            _guardar_no_cache(_corr_cache, chave, agora, _CORR_TTL_S, dict(dados))
         return dict(dados)
 
 
@@ -721,5 +738,5 @@ def montar_analise_desempenho(periodo: str | None = None) -> dict[str, Any]:
             return copy.deepcopy(achado[1])
         payload = _desempenho_calculado(posicoes, periodo)
         if payload["tem_series"]:
-            _desemp_cache[chave] = (agora, copy.deepcopy(payload))
+            _guardar_no_cache(_desemp_cache, chave, agora, _DESEMP_TTL_S, copy.deepcopy(payload))
         return payload
