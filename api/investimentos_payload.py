@@ -1,6 +1,7 @@
 """Payload da tela Investimentos (etapas 4a a 4e): cabeçalho e abas, só leitura."""
 from __future__ import annotations
 
+import copy
 import logging
 import threading
 import time
@@ -9,6 +10,7 @@ from typing import Any
 
 import pandas as pd
 
+import core.investimentos_desempenho_tela as dt
 import core.investimentos_stress_tela as st_
 import core.investimentos_visao_geral_tela as vg
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
@@ -20,8 +22,10 @@ from core import investimentos_painel as painel
 from core import investimentos_risco_tela as risco_tela
 from core.carteira_atribuicao import get_atribuicao_carteira, mes_br
 from core.carteira_risco import get_risco_carteira
+from core.carteira_tabela import get_extras_tabela
 from core.config import settings
 from core.correlation_analysis import DEFAULT_CORR_PERIOD
+from core.database import get_engine
 from core.estrategia import portao
 from core.glossario import INTERVALO_95_CORRELACAO
 from core.investimentos import (
@@ -40,7 +44,7 @@ _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
 CORRELACAO_INDISPONIVEL = "Não foi possível montar a correlação entre ativos."
 NOTA_CHAT = "O chat da carteira continua no Streamlit por enquanto."
-NOTA_PENDENTE_VG = ("Desempenho por categoria, a tabela de posições, as posições em cards por classe e os "
+NOTA_PENDENTE_VG = ("A tabela de posições, as posições em cards por classe e os "
                     "valuations da carteira ainda estão no Streamlit.")
 NOTA_SUBABA = "Esta subaba ainda está no Streamlit."
 # Mesmos rótulos e ordem do ``st.tabs`` da aba Análise em ``views/investimentos.py``.
@@ -297,6 +301,23 @@ def montar_dependencias() -> dict[str, Any]:
 # ── Etapa 4c: correlação entre ativos ────────────────────────────────────────
 # Mesmo padrão do macro: cache em memória do processo, com trava. A carga de
 # preços é cara; a Streamlit também a guarda. Falha não fica em cache.
+_CACHE_TETO = 32
+
+
+def _guardar_no_cache(cache: dict, chave: tuple, agora: float, ttl: float, valor: Any) -> None:
+    """Guarda ``valor`` e poda o que venceu; acima do teto, sai o mais antigo.
+
+    Chamar com a trava do cache na mão. A chave muda com a cotação (o
+    valor de mercado entra na assinatura): sem a poda, cada atualização de
+    preço deixaria uma cópia vencida no processo para sempre.
+    """
+    for k in [k for k, (em, _) in cache.items() if agora - em >= ttl]:
+        del cache[k]
+    cache[chave] = (agora, valor)
+    while len(cache) > _CACHE_TETO:
+        del cache[min(cache, key=lambda k: cache[k][0])]
+
+
 _CORR_TTL_S = 3600.0
 _corr_trava = threading.Lock()
 _corr_cache: dict[tuple, tuple[float, dict]] = {}
@@ -322,7 +343,7 @@ def _precos_correlacao(symbol_map, period=DEFAULT_CORR_PERIOD, tesouro=()) -> di
         # (skipped, weights...): a cópia rasa isola o guardado do devolvido.
         matriz = dados.get("corr") if isinstance(dados, dict) else None
         if isinstance(matriz, pd.DataFrame) and not matriz.empty:
-            _corr_cache[chave] = (agora, dict(dados))
+            _guardar_no_cache(_corr_cache, chave, agora, _CORR_TTL_S, dict(dados))
         return dict(dados)
 
 
@@ -617,3 +638,105 @@ def montar_analise_stress() -> dict[str, Any]:
         "avisos": avisos + avisos_sv,
         "detalhes": detalhes,
     }
+
+
+# ── Etapa 4e2a: Desempenho por Categoria ─────────────────────────────────────
+# Cache como o da correlação: a carga de séries é cara. Só payload com séries
+# fica guardado; falha de fonte (que vira aviso) não fixa "sem séries" por 1 h.
+_DESEMP_TTL_S = 3600.0
+_desemp_trava = threading.Lock()
+_desemp_cache: dict[tuple, tuple[float, dict]] = {}
+
+
+def _limpar_cache_desempenho() -> None:
+    with _desemp_trava:
+        _desemp_cache.clear()
+
+
+def _json_seguro(v: Any) -> Any:
+    """Troca Timestamp e escalares do numpy por tipos que o JSON aceita."""
+    if isinstance(v, dict):
+        return {k: _json_seguro(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_json_seguro(x) for x in v]
+    if isinstance(v, (pd.Timestamp, datetime, date)):
+        return v.strftime("%Y-%m-%d")
+    if hasattr(v, "item") and not isinstance(v, (str, bytes)):
+        return v.item()
+    return v
+
+
+def _desempenho_calculado(posicoes: list, periodo: str) -> dict[str, Any]:
+    avisos: list[str] = []
+
+    def avisar(mensagem: str, codigo: str = "", entidade: str = "") -> None:
+        if mensagem not in avisos:
+            avisos.append(mensagem)
+
+    aportes = ler_fonte("primeiro aporte",
+                        lambda: get_extras_tabela().get("primeiro_aporte") or {}, {}, avisos)
+
+    def _mercado(simbolos, chave):
+        return dt.carregar_historico(simbolos, chave)
+
+    def _tesouro(titulos, desde):
+        return dt.precos_tesouro_categoria(titulos, desde, engine=get_engine())
+
+    def _renda_fixa(tickers, desde):
+        return dt.precos_renda_fixa_categoria(tickers, desde, engine=get_engine(),
+                                              owner=settings.OWNER_USER_ID)
+
+    def _calcular():
+        return dt.series_categorias(posicoes, periodo, carregar_mercado=_mercado,
+                                    carregar_tesouro=_tesouro, carregar_rf=_renda_fixa,
+                                    aportes=aportes, avisar=avisar)
+
+    series, info = ler_fonte("desempenho por categoria", _calcular, ({}, {}), avisos)
+    freq = dt.AMOSTRA_GRAFICO.get(periodo, "W")
+    eventos: list[dict] = []
+    if series:
+        brutos = ler_fonte("eventos de mercado",
+                           lambda: dt.eventos_do_periodo(periodo, dt.carregar_historico),
+                           [], avisos)
+        eventos = [{"data": e["data"], "rotulo": dt.rotulo_evento(e),
+                    "descricao": dt.descricao_evento(e), "tom": dt.tom_evento(e)}
+                   for e in dt.eventos_no_eixo(brutos, series)]
+    return _json_seguro({
+        "periodos": [{"chave": k, "rotulo": dt.ROTULO_PERIODO_CURTO[k]}
+                     for k in dt.PERIODOS_CATEGORIAS],
+        "periodo": periodo,
+        "titulo": f"{dt.ICONE} {dt.TITULO}",
+        "subtitulo": dt.SUBTITULO,
+        "tem_series": bool(series),
+        "vazio": dt.VAZIO,
+        "cartoes": dt.cartoes(series, info),
+        "series": dt.series_grafico(series, freq),
+        "pontos": dt.pontos_grafico(series, freq),
+        "eventos": eventos,
+        "eventos_titulo": dt.TITULO_EVENTOS,
+        "eventos_nota": dt.NOTA_EVENTOS,
+        "rodape": dt.rodape(periodo, freq),
+        "metodologia": {"titulo": dt.TITULO_METODOLOGIA, "colunas": list(dt.COLUNAS_METODOLOGIA),
+                        "linhas": dt.linhas_metodologia(info), "caption": dt.CAPTION_METODOLOGIA},
+        "avisos": avisos,
+    })
+
+
+def montar_analise_desempenho(periodo: str | None = None) -> dict[str, Any]:
+    """Desempenho por Categoria da Visão Geral: retorno de preço das posições atuais."""
+    if periodo not in dt.PERIODOS_CATEGORIAS:
+        periodo = "12M"
+    posicoes = _carteira().get("posicoes", []) or []
+    assinatura = tuple(sorted(
+        (str(p.get("ticker")), str(p.get("classe")), float(p.get("quantidade") or 0),
+         float(p.get("valor_mercado") or 0)) for p in posicoes))
+    chave = (periodo, assinatura)
+    with _desemp_trava:
+        agora = time.monotonic()
+        achado = _desemp_cache.get(chave)
+        if achado is not None and agora - achado[0] < _DESEMP_TTL_S:
+            return copy.deepcopy(achado[1])
+        payload = _desempenho_calculado(posicoes, periodo)
+        if payload["tem_series"]:
+            _guardar_no_cache(_desemp_cache, chave, agora, _DESEMP_TTL_S, copy.deepcopy(payload))
+        return payload

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  baseInvFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
+  baseInvFixture, desempenhoFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
 } from "@/test/investimentos"
 import { moeda } from "@/lib/format"
 import { Analise } from "./Analise"
@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 const abaAnalise = baseInvFixture.abas.find((a) => a.id === "analise")!
 
 const montar = (corpos: Record<string, unknown> = {}) => {
-  mockarApi({ "visao-geral": visaoGeralFixture, stress: stressFixture, ...corpos })
+  mockarApi({ "visao-geral": visaoGeralFixture, desempenho: desempenhoFixture, stress: stressFixture, ...corpos })
   return render(<Analise aba={abaAnalise} />)
 }
 
@@ -205,5 +205,54 @@ describe("Análise › Stress", () => {
     expect(screen.getByText(/Fonte indisponível: stress tests \(Erro\)\./)).toBeInTheDocument()
     expect(screen.queryByTestId("kpi-stress-queda")).toBeNull()
     expect(screen.queryByRole("img")).toBeNull()
+  })
+
+  describe("Desempenho por Categoria", () => {
+    it("mostra a seção com cartões na ordem do payload, botões de período e eventos", async () => {
+      montar()
+      const c1 = await screen.findByTestId("dcat-1")
+      expect(c1).toHaveTextContent("1º Ações Brasil")
+      expect(c1).toHaveTextContent("+20,0%")
+      expect(screen.getByTestId("dcat-2")).toHaveTextContent("2º FIIs")
+      expect(screen.getByTestId("dcat-2")).toHaveTextContent("-5,0%")
+      const grupo = screen.getByRole("group", { name: "Período" })
+      expect(within(grupo).getByRole("button", { name: "12M" })).toHaveAttribute("aria-pressed", "true")
+      expect(within(grupo).getByRole("button", { name: "24M" })).toHaveAttribute("aria-pressed", "false")
+      const lista = screen.getByRole("list", { name: desempenhoFixture.eventos_titulo })
+      expect(within(lista).getAllByRole("listitem").map((l) => l.textContent)).toEqual(desempenhoFixture.eventos.map((e) => e.descricao))
+      expect(screen.getByText(desempenhoFixture.rodape)).toBeInTheDocument()
+    })
+
+    it("mostra a metodologia em details com tabela e legenda", async () => {
+      montar()
+      const resumo = await screen.findByText(desempenhoFixture.metodologia.titulo)
+      const detalhes = resumo.closest("details")!
+      expect(within(detalhes).getByRole("table")).toBeInTheDocument()
+      expect(within(detalhes).getAllByText("Preços diários")).toHaveLength(2)
+      expect(within(detalhes).getByText(desempenhoFixture.metodologia.caption)).toBeInTheDocument()
+    })
+
+    it("clicar em 24M pede ?periodo=24M e grava periodo_cat na URL", async () => {
+      montar()
+      await screen.findByTestId("dcat-1")
+      fireEvent.click(within(screen.getByRole("group", { name: "Período" })).getByRole("button", { name: "24M" }))
+      await vi.waitFor(() => {
+        const urls = (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0])
+        expect(urls.some((u) => u.includes("/analise/desempenho?periodo=24M"))).toBe(true)
+      })
+      expect(window.location.hash).toContain("periodo_cat=24M")
+    })
+
+    it("sem séries mostra o texto vazio", async () => {
+      montar({ desempenho: desempenhoVazioFixture })
+      expect(await screen.findByText(desempenhoVazioFixture.vazio)).toBeInTheDocument()
+      expect(screen.queryByTestId("dcat-1")).not.toBeInTheDocument()
+    })
+
+    it("não aparece sem posições", async () => {
+      montar({ "visao-geral": visaoGeralSemPosicoesFixture })
+      await screen.findByText(visaoGeralSemPosicoesFixture.info_sem_posicoes!)
+      expect(screen.queryByRole("group", { name: "Período" })).not.toBeInTheDocument()
+    })
   })
 })

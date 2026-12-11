@@ -1,5 +1,5 @@
 import { vi } from "vitest"
-import type { AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
+import type { AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -362,7 +362,7 @@ export const visaoGeralFixture: VisaoGeralInvest = {
     { nome: "Setor Beta", pct_texto: "10.0%", tom: "info", largura: 10, rodape: "R$ 1.000,00" },
   ],
   vazios: { alocacao: "Sem dados de alocação.", posicoes: "Sem posições.", setor: "Sem dados de setor." },
-  nota_pendente: "Desempenho por categoria, a tabela de posições, as posições em cards por classe e os valuations da carteira ainda estão no Streamlit.",
+  nota_pendente: "A tabela de posições, as posições em cards por classe e os valuations da carteira ainda estão no Streamlit.",
   nota_chat: "O chat da carteira continua no Streamlit por enquanto.",
   avisos: ["Proventos indisponíveis no momento."],
   detalhes: ["Sem cotações ao vivo: valores pelas cotações do snapshot XP."],
@@ -481,4 +481,50 @@ export function mockarApi(corpos: Record<string, unknown>, status: Record<string
     if (!(nome in corpos)) return new Response(JSON.stringify({ detail: "rota sem corpo no teste" }), { status: 404 })
     return new Response(JSON.stringify(corpos[nome]), { status: 200 })
   }))
+}
+
+export const desempenhoFixture: DesempenhoInvest = {
+  periodos: [{ chave: "6M", rotulo: "6M" }, { chave: "12M", rotulo: "12M" }, { chave: "24M", rotulo: "24M" },
+             { chave: "5Y", rotulo: "5A" }, { chave: "YTD", rotulo: "No ano" }],
+  periodo: "12M",
+  titulo: "📈 Desempenho por Categoria",
+  subtitulo: "Retorno de preço das posições atuais, por categoria.",
+  tem_series: true,
+  vazio: "Sem histórico de preços para as posições atuais.",
+  cartoes: [
+    { pos: 1, nome: "Ações Brasil", cor: "#4A9EFF", retorno: 20, retorno_texto: "+20,0%", tom: "positivo", meta: "desde 01/01/26 · 1/1 ativos",
+      sparkline: { pontos: [[0, 28], [50, 15], [100, 2]], zero_y: null } },
+    { pos: 2, nome: "FIIs", cor: "#00C896", retorno: -5, retorno_texto: "-5,0%", tom: "negativo", meta: "desde 01/01/26 · 1/1 ativos",
+      sparkline: { pontos: [[0, 2], [50, 20], [100, 28]], zero_y: 10 } },
+  ],
+  series: [
+    { nome: "Ações Brasil", cor: "#4A9EFF", visivel: true, final_texto: "+20,0%" },
+    { nome: "FIIs", cor: "#00C896", visivel: true, final_texto: "-5,0%" },
+  ],
+  pontos: [
+    { data: "2026-01-02", valores: { "Ações Brasil": 0, FIIs: 0 }, textos: { "Ações Brasil": "+0,00%", FIIs: "+0,00%" } },
+    { data: "2026-06-01", valores: { "Ações Brasil": 10, FIIs: -2 }, textos: { "Ações Brasil": "+10,00%", FIIs: "-2,00%" } },
+    { data: "2026-12-01", valores: { "Ações Brasil": 20, FIIs: -5 }, textos: { "Ações Brasil": "+20,00%", FIIs: "-5,00%" } },
+  ],
+  eventos: [
+    { data: "2026-03-01", rotulo: "Evento A", descricao: "Evento A — descrição sintética A", tom: "alerta" },
+    { data: "2026-09-01", rotulo: "Evento B", descricao: "Evento B — descrição sintética B", tom: "negativo" },
+  ],
+  eventos_titulo: "Eventos de mercado no período.",
+  eventos_nota: "Linhas verticais no gráfico.",
+  rodape: "Período: 12 meses, amostra semanal.",
+  metodologia: {
+    titulo: "Como é calculado",
+    colunas: ["Categoria", "Retorno", "Início", "Ativos", "Moeda", "Fonte"],
+    linhas: [
+      { categoria: "Ações Brasil", retorno: "+20,00%", inicio: "01/01/2026", cobertos: "1/1", moeda: "BRL", fonte: "Preços diários" },
+      { categoria: "FIIs", retorno: "-5,00%", inicio: "01/01/2026", cobertos: "1/1", moeda: "BRL", fonte: "Preços diários" },
+    ],
+    caption: "Retorno de preço, sem proventos.",
+  },
+  avisos: [],
+}
+
+export const desempenhoVazioFixture: DesempenhoInvest = {
+  ...desempenhoFixture, tem_series: false, cartoes: [], series: [], pontos: [], eventos: [],
 }

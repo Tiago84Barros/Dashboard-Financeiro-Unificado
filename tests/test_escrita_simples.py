@@ -332,7 +332,9 @@ def _fonte(rel: str) -> str:
 
 def test_legenda_da_evolucao_avisa_que_cupom_do_tesouro_nao_entra():
     """``retorno_encadeado`` usa só o preço de resgate: a linha cai no cupom."""
-    fonte = _fonte("views/investimentos.py")
+    # A legenda mora no core desde a etapa 4e2a (a web e o Streamlit a leem de lá).
+    fonte = (_fonte("views/investimentos.py")
+             + _fonte("core/investimentos_desempenho_tela.py"))
     assert "Tesouro com cupom: o cupom não entra no retorno, e a linha cai no dia do pagamento" in fonte
     assert "Tesouro com cupom conta no dia do pagamento" not in fonte
 

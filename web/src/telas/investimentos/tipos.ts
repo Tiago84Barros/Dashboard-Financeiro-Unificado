@@ -1,4 +1,5 @@
 import type { BarraFaixa } from "@/kit/GraficoBarrasFaixa"
+import type { MarcoTempo, PontoTempo, SerieTempo } from "@/kit/GraficoLinhasTempo"
 import type { Tom } from "@/types"
 
 // Espelha api/investimentos_payload.py. Só números e textos crus: sem regra financeira no front.
@@ -203,3 +204,19 @@ export interface StressDisponivel {
   avisos: string[]; detalhes: string[]
 }
 export type StressInvest = StressDisponivel | BlocoIndisponivel
+
+// ── Desempenho por Categoria (Análise › Visão Geral) ──
+export interface PeriodoCategoria { chave: string; rotulo: string }
+export interface CartaoCategoria {
+  pos: number; nome: string; cor: string; retorno: number; retorno_texto: string; tom: Tom; meta: string
+  sparkline: { pontos: [number, number][]; zero_y: number | null }
+}
+export interface LinhaMetodologia { categoria: string; retorno: string; inicio: string; cobertos: string; moeda: string; fonte: string }
+export interface DesempenhoInvest {
+  periodos: PeriodoCategoria[]; periodo: string; titulo: string; subtitulo: string
+  tem_series: boolean; vazio: string
+  cartoes: CartaoCategoria[]; series: SerieTempo[]; pontos: PontoTempo[]; eventos: MarcoTempo[]
+  eventos_titulo: string; eventos_nota: string; rodape: string
+  metodologia: { titulo: string; colunas: string[]; linhas: LinhaMetodologia[]; caption: string }
+  avisos: string[]
+}

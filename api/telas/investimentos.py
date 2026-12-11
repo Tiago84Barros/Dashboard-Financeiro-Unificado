@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 
 from api.investimentos_payload import (
+    montar_analise_desempenho,
     montar_analise_stress,
     montar_analise_visao_geral,
     montar_atribuicao,
@@ -72,3 +73,8 @@ def analise_visao_geral() -> dict:
 @router.get("/investimentos/analise/stress")
 def analise_stress() -> dict:
     return montar_analise_stress()
+
+
+@router.get("/investimentos/analise/desempenho")
+def analise_desempenho(periodo: str | None = None) -> dict:
+    return montar_analise_desempenho(periodo)
