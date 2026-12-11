@@ -22,4 +22,13 @@ describe("KpiCard", () => {
     expect(v.className).toContain("break-words")
     expect(v.className).not.toContain("whitespace-nowrap")
   })
+
+  it("com cor, o cartão ganha a borda esquerda nessa cor; sem cor, não", () => {
+    const { rerender } = render(<KpiCard id="a" titulo="T" valor="1" detalhe="d" tom="info" cor="#123456" />)
+    expect(screen.getByTestId("kpi-a").style.borderLeft).toContain("4px solid")
+    expect(screen.getByTestId("kpi-a").style.borderLeft).toMatch(/#123456|rgb\(18, 52, 86\)/)
+    expect(screen.getByText("1").getAttribute("style")).toContain("var(--cor-info)")
+    rerender(<KpiCard id="a" titulo="T" valor="1" detalhe="d" tom="info" />)
+    expect(screen.getByTestId("kpi-a").style.borderLeft).toBe("")
+  })
 })

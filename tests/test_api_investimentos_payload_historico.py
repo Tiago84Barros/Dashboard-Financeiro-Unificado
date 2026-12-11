@@ -181,4 +181,4 @@ def test_montar_base_marca_historico_disponivel(monkeypatch):
     _usa(monkeypatch)
     monkeypatch.setattr(ip.portao, "verificar", lambda: SimpleNamespace(disponivel=False))
     abas = {a["id"]: a["disponivel"] for a in ip.montar_base()["abas"]}
-    assert abas["historico"] is True and abas["analise"] is False
+    assert abas["historico"] is True and abas["analise"] is True

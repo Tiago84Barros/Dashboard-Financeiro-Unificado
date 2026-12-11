@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cambio, casasFixas, milhares } from "@/lib/format"
 import { GraficoBarrasFaixa } from "./GraficoBarrasFaixa"
@@ -76,6 +76,31 @@ describe("GraficoBarrasFaixa", () => {
     const longo = { nome: "Um nome de ativo bem comprido que não cabe", valor: 3, tom: "info" as const, texto: "3,00 p.p." }
     const { container } = render(<GraficoBarrasFaixa rotulo="A" dados={[longo]} maxCaracteres={10} />)
     expect(container.textContent).toContain("Um nome d…")
+  })
+  it("cor da barra, quando vem, vale mais que o tom", () => {
+    semAnimacao()
+    const comCor = [{ ...dados[0], cor: "#123456" }, dados[1]]
+    const { container } = render(<GraficoBarrasFaixa rotulo="D" dados={comCor} />)
+    const cores = [...container.querySelectorAll(".recharts-bar-rectangle path")].map((p) => p.getAttribute("fill"))
+    expect(cores).toEqual(["#123456", "var(--cor-info)"])
+  })
+  it("formatarEixo é chamado com os valores das marcas do eixo numérico", () => {
+    semAnimacao()
+    const formatar = vi.fn((v: number) => `${v} pts`)
+    render(<GraficoBarrasFaixa rotulo="D" dados={dados} dominio={[0, 100]} marcas={[0, 50, 100]} formatarEixo={formatar} />)
+    const valores = formatar.mock.calls.map((c) => c[0])
+    expect(valores).toEqual(expect.arrayContaining([0, 50, 100]))
+  })
+  it("detalhes viram uma linha cada na dica", async () => {
+    semAnimacao()
+    const { container } = render(<GraficoBarrasFaixa rotulo="D" dados={[{ ...dados[0], detalhes: ["Linha um", "Linha dois"] }, dados[1]]} dica="Frase extra" />)
+    const caixa = { left: 0, top: 0, width: 640, height: 300, right: 640, bottom: 300, x: 0, y: 0, toJSON: () => ({}) }
+    container.querySelector<HTMLElement>(".recharts-wrapper")!.getBoundingClientRect = () => caixa
+    fireEvent.mouseMove(container.querySelector(".recharts-wrapper")!, { clientX: 300, clientY: 60 })
+    const linha = await screen.findByText("Linha um")
+    expect(linha.tagName).toBe("P")
+    expect(screen.getByText("Linha dois").tagName).toBe("P")
+    expect(screen.getByText("Frase extra")).toBeInTheDocument()
   })
   it("vazio", () => {
     render(<GraficoBarrasFaixa rotulo="V" dados={[]} />)

@@ -1,10 +1,15 @@
+import type { BarraFaixa } from "@/kit/GraficoBarrasFaixa"
 import type { Tom } from "@/types"
 
 // Espelha api/investimentos_payload.py. Só números e textos crus: sem regra financeira no front.
 export type FormatoKpi = "moeda" | "moeda_sinal" | "percentual" | "inteiro" | "cambio" | "milhares" | "pct_aa"
 export interface KpiInvest { id: string; titulo: string; valor: number | null; formato: FormatoKpi; detalhe: string; tom: Tom }
 export interface Selo { rotulo: string; tom: Tom | null }
-export interface AbaInvest { id: string; rotulo: string; disponivel: boolean }
+export interface AbaInvest {
+  id: string; rotulo: string; disponivel: boolean
+  /** Só a aba "analise": as sete subabas do Streamlit e a nota das que ainda estão lá. */
+  subabas?: AbaInvest[]; nota_subaba?: string
+}
 export interface BaseInvest {
   meta: { referencia: string | null; cotacoes: string; fonte_rotulo: string; fonte_tom: Tom }
   selos: Selo[]; abas: AbaInvest[]; avisos: string[]
@@ -145,3 +150,56 @@ export interface AtribuicaoDisponivel {
   avisos: string[]; detalhes: string[]
 }
 export type AtribuicaoInvest = AtribuicaoDisponivel | BlocoIndisponivel
+
+// ── Etapa 4e1 (api/investimentos_payload.py::montar_analise_visao_geral e montar_analise_stress) ──
+/** KPI com o valor já formatado pela API. */
+export interface KpiTexto { id: string; titulo: string; valor: string; detalhe: string; tom: Tom }
+/** Cartão de classe: `cor` é a da própria classe (vira borda esquerda). */
+export interface CartaoClasse extends KpiTexto { cor: string }
+export interface LinhaDestaque { nome: string; valor: string; selo: string; tom: Tom }
+/** Linha de Concentração: `largura` em % (0–100); `cor` só nas de classe. */
+export interface BarraClasse { nome: string; cor?: string; pct_texto: string; tom: Tom; largura: number; rodape: string }
+export type ChaveDestaque = "valorizacao" | "queda" | "peso"
+export interface VisaoGeralInvest {
+  kpis: KpiTexto[]
+  info_cotacoes: string | null
+  classes: CartaoClasse[]
+  tem_posicoes: boolean
+  info_sem_posicoes: string | null
+  destaques: Record<ChaveDestaque, LinhaDestaque[]> | null
+  titulos_destaques: Record<ChaveDestaque, string>
+  alertas_concentracao: { rotulo: string; texto: string }[]
+  distribuicao: { nome: string; valor: number; cor: string | null }[]
+  top15: BarraFaixa[]
+  concentracao_classe: BarraClasse[]
+  concentracao_setor: BarraClasse[]
+  vazios: { alocacao: string; posicoes: string; setor: string }
+  nota_pendente: string
+  nota_chat: string
+  avisos: string[]; detalhes: string[]
+}
+
+/** Trecho da frase do pior cenário: `forte` vira negrito; com `tom`, ganha a cor dele. */
+export interface ParteBanner { texto: string; forte: boolean; tom: Tom | null }
+/** Linha das tabelas do Stress (chaves de `_linha_stress`). Números crus; `null` = sem valor. */
+export interface LinhaStress {
+  indexador?: string; classe?: string; cenario?: string; periodo?: string
+  valor_hoje?: number | null; valor_pos?: number | null; queda?: number | null; perda?: number | null
+  contribuicao?: number | null; recuperacao?: number | null; duration_anos?: number | null
+}
+export interface StressDisponivel {
+  disponivel: true
+  banner: { rotulo: string; partes: ParteBanner[] }
+  kpis: KpiTexto[]
+  titulo_grafico: string; titulo_eixo: string
+  barras: BarraFaixa[]
+  notas_em_curso: string[]
+  indexador: { titulo: string; linhas: LinhaStress[] } | null
+  classes: { titulo: string; legenda: string; linhas: LinhaStress[] } | null
+  titulo_cenarios: string
+  cenarios: LinhaStress[]
+  titulo_como: string; como_calcula: string[]
+  ajudas: { queda_classe: string; contribuicao: string; recuperacao: string }
+  avisos: string[]; detalhes: string[]
+}
+export type StressInvest = StressDisponivel | BlocoIndisponivel

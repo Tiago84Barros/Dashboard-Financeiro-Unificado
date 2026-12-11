@@ -25,7 +25,9 @@ def test_as_duas_rotas_devolvem_o_que_o_montador_monta(monkeypatch):
                                            ("dependencias", "montar_dependencias"),
                                            ("correlacao", "montar_correlacao"),
                                            ("historico", "montar_historico"),
-                                           ("historico/proventos-ativo", "montar_proventos_ativo")])
+                                           ("historico/proventos-ativo", "montar_proventos_ativo"),
+                                           ("analise/visao-geral", "montar_analise_visao_geral"),
+                                           ("analise/stress", "montar_analise_stress")])
 def test_carteira_fora_do_ar_vira_503(monkeypatch, rota, montador):
     def quebra(*_a, **_k):
         raise TelaIndisponivel("Não foi possível carregar a carteira de investimentos.")
@@ -105,3 +107,26 @@ def test_risco_e_atribuicao_devolvem_o_montador_e_nao_aceitam_escrita(monkeypatc
     assert r.status_code == 200 and r.json() == {"disponivel": False, "avisos": ["a"]}
     assert cliente.post("/api/investimentos/risco", json={}).status_code == 405
     assert cliente.post("/api/investimentos/atribuicao", json={}).status_code == 405
+
+
+def test_analise_devolve_o_montador_e_nao_aceita_escrita(monkeypatch):
+    monkeypatch.setattr(investimentos, "montar_analise_visao_geral",
+                        lambda: {"kpis": [], "avisos": []})
+    monkeypatch.setattr(investimentos, "montar_analise_stress",
+                        lambda: {"disponivel": False, "texto": "t", "avisos": []})
+    r = cliente.get("/api/investimentos/analise/visao-geral")
+    assert r.status_code == 200 and r.json() == {"kpis": [], "avisos": []}
+    r = cliente.get("/api/investimentos/analise/stress")
+    assert r.status_code == 200 and r.json() == {"disponivel": False, "texto": "t", "avisos": []}
+    assert cliente.post("/api/investimentos/analise/visao-geral", json={}).status_code == 405
+    assert cliente.post("/api/investimentos/analise/stress", json={}).status_code == 405
+
+
+@pytest.mark.parametrize("rota", ["analise/visao-geral", "analise/stress"])
+def test_analise_503_pelo_montador_de_verdade(monkeypatch, rota):
+    def quebra(*_a, **_k):
+        raise RuntimeError("banco")
+    monkeypatch.setattr(ip, "get_carteira", quebra)
+    r = cliente.get(f"/api/investimentos/{rota}")
+    assert r.status_code == 503
+    assert r.json()["detail"] == "Não foi possível carregar a carteira de investimentos."
