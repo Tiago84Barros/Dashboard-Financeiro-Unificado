@@ -51,7 +51,7 @@ function Linha({ l, cor }: { l: LinhaPosicao; cor: string }) {
       <td className="px-3 py-2 text-right">{valido(l.dividendos_12m) ? moeda(l.dividendos_12m) : <Nada />}</td>
       <td className="px-3 py-2 text-right">
         {valido(l.preco_medio) ? moeda(l.preco_medio) : <Nada />}
-        {valido(l.preco_medio) && valido(l.preco_medio_usd) && <Menor>US$ {casasFixas(l.preco_medio_usd, 2)}</Menor>}
+        {valido(l.preco_medio) && valido(l.preco_medio_usd) && <Menor>US$ {casasFixas(l.preco_medio_usd, 2)}</Menor>}
       </td>
       <td className="px-3 py-2 text-right">
         {dinheiro(l.valor_mercado)}
@@ -166,21 +166,31 @@ function Card({ c }: { c: CardAtivo }) {
     <div data-testid={`card-${c.ticker}`} className="rounded-md border border-t-4 p-3"
          style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderTopColor: c.cor }}>
       <div className="mb-2 flex items-center gap-2">
-        <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-[0.6rem] font-bold"
+        <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[0.6rem] font-bold"
               style={{ background: c.cor, color: "#fff" }}>
           {c.iniciais}
-          <img src={c.logo} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain"
-               onError={(e) => { e.currentTarget.style.display = "none" }} />
+          {c.logo && (
+            <img src={c.logo} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain"
+                 onError={(e) => { e.currentTarget.style.display = "none" }} />
+          )}
         </span>
         <div className="min-w-0">
-          <div className="font-semibold">{c.ticker}</div>
-          <div className="truncate text-xs" style={suave}>{c.nome_curto}</div>
+          <div className="truncate text-sm font-extrabold">{c.nome_curto}</div>
+          <div className="text-xs" style={suave}>{c.ticker}</div>
         </div>
       </div>
+      <span data-testid="card-classe" className="mb-2 inline-block rounded px-1.5 py-0.5 text-[0.58rem] font-bold uppercase tracking-widest"
+            style={{ background: `${c.cor}33`, color: c.cor }}>{c.classe}</span>
       <dl className="space-y-1 text-sm">
         {c.metricas.map((m, i) => (
           <div key={`${m.rotulo}-${i}`} data-testid="card-metrica" className="flex items-baseline justify-between gap-2">
-            <dt className="text-xs" style={suave}>{m.rotulo}</dt>
+            <dt className="text-xs" style={suave}>
+              {m.rotulo}
+              {m.eh_cotacao && (
+                <span data-testid="card-ponto" aria-hidden className="ml-1 inline-block h-[7px] w-[7px] rounded-full align-middle"
+                      style={{ background: corDoTomCard(c.cotacao.ponto_tom) }} />
+              )}
+            </dt>
             <dd className="font-semibold" style={{ color: corDoTomCard(m.tom) }}>{m.valor}</dd>
           </div>
         ))}
@@ -197,11 +207,11 @@ function Cards({ classes }: { classes: ClasseCards[] }) {
         return (
           <div key={h.nome} data-testid={`classe-${h.nome}`}>
             <div className="mb-2 flex flex-wrap items-baseline gap-x-3 border-l-4 pl-3" style={{ borderColor: h.cor }}>
-              <h3 className="font-semibold">{h.nome}</h3>
-              <span className="text-xs" style={suave}>{h.rotulo_n}</span>
-              <span className="text-sm">{h.valor_mercado_texto}</span>
-              <span className="text-xs" style={suave}>{h.pct_texto} da carteira</span>
-              <span className="text-sm font-semibold" style={{ color: corDoTomCard(h.tom) }}>{h.seta} {h.retorno_texto}</span>
+              <h3 className="text-base font-extrabold">{h.nome}</h3>
+              <span className="text-xs" style={suave}>
+                {h.rotulo_n} · {h.valor_mercado_texto} · {h.pct_texto} da carteira ·{" "}
+                <span style={{ color: corDoTomCard(h.tom) }}>Ret. s/ custo {h.seta} {h.retorno_texto}</span>
+              </span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {k.cards.map((c) => <Card key={c.ticker} c={c} />)}

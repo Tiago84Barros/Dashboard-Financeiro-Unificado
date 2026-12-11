@@ -34,7 +34,7 @@ describe("Análise › Posições da Carteira", () => {
   it("preço médio em US$ e tag USD no ativo do exterior; seta pelo sinal", async () => {
     montar()
     const zz = await screen.findByTestId("pos-ZZZZ34")
-    expect(zz).toHaveTextContent("US$ 480,00")
+    expect(zz.textContent).toContain("US$\u00a0480,00")
     expect(zz).toHaveTextContent("USD")
     expect(screen.getByTestId("pos-AAAA3")).toHaveTextContent("▲ 20,0%")
     expect(screen.getByTestId("pos-CCCC11")).toHaveTextContent("▼ 5,0%")
@@ -62,13 +62,35 @@ describe("Análise › Posições da Carteira", () => {
     fireEvent.click(botao)
     await vi.waitFor(() => expect(botao).toHaveAttribute("aria-pressed", "true"))
     const classe = await screen.findByTestId("classe-Ações")
-    expect(classe).toHaveTextContent("R$ 1.200,00")
-    expect(classe).toHaveTextContent("25.0% da carteira")
-    expect(classe).toHaveTextContent("▲ 20.00%")
+    expect(classe).toHaveTextContent("1 ativo · R$ 1.200,00 · 25.0% da carteira · Ret. s/ custo ▲ 20.00%")
     expect(within(screen.getByTestId("card-AAAA3")).getAllByTestId("card-metrica")).toHaveLength(11)
     expect(window.location.hash).toContain("cards=1")
     fireEvent.click(botao)
     await vi.waitFor(() => expect(screen.queryByTestId("classe-Ações")).toBeNull())
+  })
+
+  it("card: nome em cima do ticker, selo da classe e ponto de cotação só na métrica de cotação", async () => {
+    montar()
+    fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
+    const card = await screen.findByTestId("card-AAAA3")
+    expect(card.querySelector(".truncate")).toHaveTextContent("Empresa AAAA3")
+    expect(card.textContent!.indexOf("Empresa AAAA3")).toBeLessThan(card.textContent!.indexOf("Métrica 1"))
+    expect(within(card).getByTestId("card-classe")).toHaveTextContent("x")
+    expect(within(card).getByTestId("card-classe").className).toContain("uppercase")
+    const pontos = within(card).getAllByTestId("card-ponto")
+    expect(pontos).toHaveLength(1)
+    expect(pontos[0].style.background).toContain("var(--cor-positivo)")
+    expect(pontos[0].closest("[data-testid=card-metrica]")).toHaveTextContent("Métrica 11")
+  })
+
+  it("sem logo, não desenha a imagem", async () => {
+    const f = structuredClone(posicoesFixture)
+    f.classes[0].cards[0].logo = ""
+    montar(f)
+    fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
+    const card = await screen.findByTestId("card-AAAA3")
+    expect(card.querySelector("img")).toBeNull()
+    expect(card).toHaveTextContent("AAAA3")
   })
 
   it("logo some se a imagem falhar; iniciais ficam", async () => {
@@ -85,6 +107,9 @@ describe("Análise › Posições da Carteira", () => {
   it("tem_posicoes falso não desenha a seção", async () => {
     montar(posicoesVaziaFixture)
     await vi.waitFor(() => expect(screen.queryByRole("status")).toBeNull())
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole("heading", { name: "🗂️ Posições da Carteira" })).toBeNull()
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(screen.queryByRole("table")).toBeNull()
   })
 })
