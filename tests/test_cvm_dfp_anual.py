@@ -123,3 +123,39 @@ def test_destino_que_nao_e_local_e_recusado_antes_de_qualquer_coisa():
     nuvem = create_engine("postgresql://u:p@db.abcdef.supabase.co:5432/postgres")
     with pytest.raises(Exception):
         m.ingerir_ano(nuvem, 2022, _zip())
+
+
+def _zip_duas_datas_base(ano=2022):
+    """Empresa 300 com duas datas-base no mesmo ZIP (troca de fim de exercício)."""
+    cab = _csv(_CAB, [
+        f"3;{ano}-03-31;1;CCC;300;DFP;7;{ano}-04-10;x",
+        f"3;{ano}-12-31;1;CCC;300;DFP;8;{ano + 1}-03-05;x",
+    ])
+    item = "CD_CVM;DT_REFER;ORDEM_EXERC;CD_CONTA;DS_CONTA;VL_CONTA;ESCALA_MOEDA"
+    dre = _csv(item, [
+        f"300;{ano}-03-31;ÚLTIMO;3.01;Receita;111;MIL",
+        f"300;{ano}-12-31;ÚLTIMO;3.01;Receita;999;MIL",
+        f"300;{ano}-03-31;ÚLTIMO;3.11;Lucro do periodo;11;MIL",   # só na data velha
+    ])
+    bpa = _csv(item, [
+        f"300;{ano}-03-31;ÚLTIMO;1;Ativo Total;1;MIL",
+        f"300;{ano}-12-31;ÚLTIMO;1;Ativo Total;7000;MIL",
+    ])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(f"dfp_cia_aberta_{ano}.csv", cab)
+        z.writestr(f"dfp_cia_aberta_DRE_con_{ano}.csv", dre)
+        z.writestr(f"dfp_cia_aberta_BPA_con_{ano}.csv", bpa)
+    return buf.getvalue()
+
+
+def test_duas_datas_base_no_mesmo_zip_nao_misturam_periodos():
+    """Achado do Codex no PR 870: valores e procedência de UMA data-base só."""
+    e = {x.cd_cvm: x for x in m.ler_exercicios(_zip_duas_datas_base(), 2022)}[300]
+    assert str(e.period_end_date.date()) == "2022-12-31"
+    assert e.valores["revenue"] == 999_000.0          # da data-base recente
+    assert e.valores["total_assets"] == 7_000_000.0
+    assert e.valores["net_income"] is None             # conta só da data antiga: não vaza
+    assert e.versions == 1                              # só a entrega da data-base escolhida
+    assert str(e.first_delivered_at.date()) == "2023-03-05"
+    assert str(e.last_delivered_at.date()) == "2023-03-05"

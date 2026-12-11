@@ -134,11 +134,54 @@ def cds_com_dre(zip_bytes: bytes, ano: int) -> set[int]:
     return out
 
 
+def uma_data_base_por_companhia(zip_bytes: bytes, ano: int) -> bytes:
+    """Devolve o ZIP só com a data-base MAIS RECENTE de cada companhia.
+
+    Achado do Codex (PR #870). Quem muda o fim do exercício, ou reapresenta um
+    exercício antigo, aparece com duas ``DT_REFER`` no mesmo ZIP do ano. O leitor
+    (``b3_saidas.ler_dfp``) guarda a primeira ocorrência de cada conta sem olhar a
+    data, e a linha misturaria períodos sob uma data só. Nos dados reais são 19
+    pares companhia-ano em 2010-2025. A tabela tem uma linha por (companhia, ano):
+    fica a data-base mais recente, escolhida pelas DRE (con e ind), e o filtro vale
+    para todos os arquivos do ZIP. Sem duplicidade devolve o mesmo ``zip_bytes``.
+    """
+    z = zipfile.ZipFile(io.BytesIO(zip_bytes))
+    refs = []
+    for escopo in ("con", "ind"):
+        dre = bs._ler_csv(z, f"dfp_cia_aberta_DRE_{escopo}_{ano}.csv")
+        if dre is not None and {"CD_CVM", "DT_REFER"} <= set(dre.columns):
+            refs.append(pd.DataFrame({
+                "cd": pd.to_numeric(dre["CD_CVM"], errors="coerce"),
+                "ref": pd.to_datetime(dre["DT_REFER"], errors="coerce"),
+            }))
+    if not refs:
+        return zip_bytes
+    r = pd.concat(refs).dropna()
+    if (r.groupby("cd")["ref"].nunique() <= 1).all():
+        return zip_bytes
+    escolhida = r.groupby("cd")["ref"].max()
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as novo:
+        for nome in z.namelist():
+            df = bs._ler_csv(z, nome) if nome.lower().endswith(".csv") else None
+            if df is None or not {"CD_CVM", "DT_REFER"} <= set(df.columns):
+                novo.writestr(nome, z.read(nome))
+                continue
+            cd = pd.to_numeric(df["CD_CVM"], errors="coerce")
+            ref = pd.to_datetime(df["DT_REFER"], errors="coerce")
+            alvo = cd.map(escolhida)
+            df = df[(ref == alvo) | alvo.isna()]
+            novo.writestr(nome, df.to_csv(sep=";", index=False).encode("latin1", "replace"))
+    return out.getvalue()
+
+
 def ler_exercicios(zip_bytes: bytes, ano: int, cds: set[int] | None = None) -> list[Exercicio]:
     """Um ``Exercicio`` por companhia com DRE no ZIP do ``ano``.
 
-    ``cds=None`` lê todas as que têm DRE.
+    ``cds=None`` lê todas as que têm DRE. Cada companhia entra com UMA data-base
+    (a mais recente do ZIP): ver ``uma_data_base_por_companhia``.
     """
+    zip_bytes = uma_data_base_por_companhia(zip_bytes, ano)
     if cds is None:
         cds = cds_com_dre(zip_bytes, ano)
     dems = bs.ler_dfp(zip_bytes, ano, cds)
