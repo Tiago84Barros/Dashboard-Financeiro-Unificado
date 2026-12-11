@@ -60,6 +60,7 @@ PISO_DISCO_GB = 4.0
 TAB_SIMBOLOS = "market_us.precos_vivas_backup"
 TAB_LINHAS = "market_us.precos_vivas_linhas_antes"
 TAB_SPLITS = "market_us.precos_vivas_splits_antes"
+TAB_ASSETS = "market_us.precos_vivas_assets_antes"
 
 DDL = [
     f"""CREATE TABLE IF NOT EXISTS {TAB_SIMBOLOS} (
@@ -97,6 +98,15 @@ DDL = [
         source      TEXT,
         ingested_at TIMESTAMPTZ,
         PRIMARY KEY (run_key, symbol, split_date)
+    )""",
+    # `assets` e unico por (symbol, exchange): o first_trade_date volta por asset_id,
+    # nao por simbolo (um valor so seria espalhado por todas as bolsas).
+    f"""CREATE TABLE IF NOT EXISTS {TAB_ASSETS} (
+        run_key          TEXT    NOT NULL,
+        asset_id         INTEGER NOT NULL,
+        symbol           TEXT    NOT NULL,
+        first_trade_date DATE,
+        PRIMARY KEY (run_key, asset_id)
     )""",
 ]
 
@@ -151,6 +161,13 @@ def _salvar_antes(conn, run_key: str, sym: str) -> None:
         SELECT :r, symbol, date, open, high, low, close, adjusted_close, volume,
                source, ingested_at
         FROM market_us.prices_daily WHERE symbol = :s
+        ON CONFLICT DO NOTHING"""), {"r": run_key, "s": sym})
+    conn.execute(text(f"""
+        INSERT INTO {TAB_ASSETS} (run_key, asset_id, symbol, first_trade_date)
+        SELECT :r, a.id, a.symbol, a.first_trade_date
+        FROM market_us.assets a
+        WHERE a.symbol = :s AND a.id IN (SELECT asset_id FROM {ligacao.TABELA_BACKUP}
+                                         WHERE run_key = :r AND symbol = :s)
         ON CONFLICT DO NOTHING"""), {"r": run_key, "s": sym})
     conn.execute(text(f"""
         INSERT INTO {TAB_SPLITS} (run_key, symbol, split_date, numerator, denominator,
@@ -278,13 +295,15 @@ def derivar(engine, run_key: str) -> dict:
         if not simbolos:
             return {"simbolos": 0, "aviso": "nenhum simbolo com preco gravado nesta run_key; "
                     "nada foi alterado"}
-        n_ftd = conn.execute(text("""
+        n_ftd = conn.execute(text(f"""
             UPDATE market_us.assets a SET first_trade_date = m.dmin, updated_at = NOW()
             FROM (SELECT symbol, min(date) AS dmin FROM market_us.prices_daily
                   WHERE symbol = ANY(:s) AND close IS NOT NULL GROUP BY symbol) m
             WHERE a.symbol = m.symbol AND a.symbol = ANY(:s)
+              AND a.id IN (SELECT asset_id FROM {ligacao.TABELA_BACKUP}
+                           WHERE run_key = :r AND desfeito_em IS NULL)
               AND (a.first_trade_date IS NULL OR m.dmin < a.first_trade_date)"""),
-            {"s": simbolos}).rowcount
+            {"s": simbolos, "r": run_key}).rowcount
     r = refazer_derivados(engine, simbolos)
     return {"simbolos": len(simbolos), "first_trade_date_alterados": int(n_ftd or 0),
             "mensal": r["mensal"], "valor_de_mercado": r["valor_de_mercado"]}
@@ -334,11 +353,23 @@ def desfazer(engine, run_key: str) -> dict:
                     numerator = EXCLUDED.numerator, denominator = EXCLUDED.denominator,
                     source = EXCLUDED.source, ingested_at = EXCLUDED.ingested_at"""),
                 {"r": run_key, "s": simbolos})
+        # first_trade_date volta por asset_id. Runs anteriores a TAB_ASSETS nao tem essa
+        # tabela: ficam com o valor unico por simbolo (`first_trade_antes`).
+        tem_assets = conn.execute(text("SELECT to_regclass(:t)"), {"t": TAB_ASSETS}).scalar()
+        if tem_assets:
+            conn.execute(text(f"""
+                UPDATE market_us.assets a SET first_trade_date = x.first_trade_date,
+                       updated_at = NOW()
+                FROM {TAB_ASSETS} x
+                WHERE x.run_key = :r AND x.asset_id = a.id AND x.symbol = ANY(:s)"""),
+                {"r": run_key, "s": simbolos})
         conn.execute(text(f"""
             UPDATE market_us.assets a SET first_trade_date = b.first_trade_antes,
                    updated_at = NOW()
             FROM {TAB_SIMBOLOS} b
-            WHERE b.run_key = :r AND b.symbol = a.symbol AND b.desfeito_em IS NULL"""),
+            WHERE b.run_key = :r AND b.symbol = a.symbol AND b.desfeito_em IS NULL
+              AND a.id IN (SELECT asset_id FROM {ligacao.TABELA_BACKUP} WHERE run_key = :r)
+              {"AND NOT EXISTS (SELECT 1 FROM " + TAB_ASSETS + " x WHERE x.run_key = b.run_key AND x.symbol = b.symbol)" if tem_assets else ""}"""),
             {"r": run_key})
         conn.execute(text(
             "DELETE FROM market_us.prices_monthly WHERE symbol = ANY(:s) AND source = 'derived'"),

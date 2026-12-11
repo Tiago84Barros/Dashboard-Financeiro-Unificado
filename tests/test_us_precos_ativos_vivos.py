@@ -120,6 +120,8 @@ def test_desfazer_restaura_o_diario_e_refaz_o_derivado(monkeypatch):
     volta = next(i for i, s in enumerate(sqls) if f"FROM {ing.TAB_LINHAS}" in s)
     assert apaga < volta
     assert any("SET first_trade_date = b.first_trade_antes" in s for s in sqls)
+    assert any("SET first_trade_date = x.first_trade_date" in s and "x.asset_id = a.id" in s
+               for s in sqls)
     assert chamadas == [("mensal", ["AAA"])] and r["desfeito"] is True
 
 
@@ -145,7 +147,8 @@ def test_derivar_so_toca_quem_tem_backup_concluido_para_o_desfazer_cobrir(monkey
     ing.derivar(_Eng(conn), "k")
     sel = next(s for s, _ in conn.chamadas if "FROM market_us.precos_vivas_backup" in s)
     assert "concluido_em IS NOT NULL" in sel and "desfeito_em IS NULL" in sel
-    assert not any("ligacao_vivas_backup" in s and "SELECT symbol" in s for s, _ in conn.chamadas)
+    assert not any(s.lstrip().startswith("SELECT") and "ligacao_vivas_backup" in s
+                   for s, _ in conn.chamadas)
 
 
 def test_derivar_sem_simbolo_nao_deriva_o_armazem_inteiro(monkeypatch):
@@ -260,3 +263,30 @@ def test_backup_ja_existente_nao_ganha_linhas_novas(monkeypatch):
     ing.baixar_simbolo(eng, prov, "k", "AAA")
     sqls = [s for s, _ in conn.chamadas]
     assert not any(s.lstrip().startswith("INSERT INTO") and "precos_vivas" in s for s in sqls)
+
+
+def test_backup_do_first_trade_date_e_por_asset_id_e_so_da_coorte(monkeypatch):
+    """P2 do Codex: LIMIT 1 por simbolo espalhava uma data por todas as bolsas."""
+    eng, conn, prov = _setup(monkeypatch, set(), {"AAA": [_barra("2020-01-02")]})
+    ing.baixar_simbolo(eng, prov, "k", "AAA")
+    ins = next(s for s, _ in conn.chamadas if f"INSERT INTO {ing.TAB_ASSETS}" in s)
+    assert "a.id" in ins and lig.TABELA_BACKUP in ins
+
+
+def test_desfazer_restaura_first_trade_date_por_asset_id_e_o_legado_so_sem_tabela(monkeypatch):
+    conn = _Conn([("to_regclass", _Res(valor="x")),
+                  ("SELECT symbol FROM market_us.precos_vivas_backup", _Res([("AAA",)]))])
+    monkeypatch.setattr(ing, "derive_prices_monthly", lambda e, simbolos=None: {})
+    ing.desfazer(_Eng(conn), "k")
+    legado = next(s for s, _ in conn.chamadas if "SET first_trade_date = b.first_trade_antes" in s)
+    assert "NOT EXISTS" in legado and ing.TAB_ASSETS in legado   # nao sobrescreve quem tem por asset
+
+
+def test_derivar_so_antecipa_assets_da_coorte(monkeypatch):
+    conn = _Conn([("to_regclass", _Res(valor="x")),
+                  ("SELECT symbol FROM market_us.precos_vivas_backup", _Res([("AAA",)])),
+                  ("UPDATE market_us.assets", _Res(rowcount=1))])
+    monkeypatch.setattr(ing, "derive_prices_monthly", lambda e, simbolos=None: {"ok": True})
+    ing.derivar(_Eng(conn), "k")
+    upd = next(s for s, _ in conn.chamadas if "UPDATE market_us.assets" in s)
+    assert lig.TABELA_BACKUP in upd and "a.id IN" in upd
