@@ -89,7 +89,7 @@ def test_leitura_que_falha_e_nomeada(monkeypatch):
     assert "Leitura das empresas: RuntimeError." in out["detalhes"]
 
 
-def test_ticker_exato_indica_a_analise_no_streamlit():
+def test_ticker_exato_abre_a_analise():
     out = eap.montar_setores(" usbb ")
     assert out["busca"] == "usbb" and out["abrir"] == "USBB"
     assert "USBB" in out["nota_abrir"]

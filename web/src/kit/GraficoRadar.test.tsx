@@ -17,6 +17,16 @@ describe("GraficoRadar", () => {
     expect(screen.getByRole("img", { name: "Radar de risco" })).toBeInTheDocument()
     expect(container.querySelector(".recharts-radar")).not.toBeNull()
   })
+  it("escala até 100 desenha 50/100 no mesmo raio de 5/10", () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const poligono = (el: HTMLElement) => el.querySelector(".recharts-radar-polygon path")?.getAttribute("d")
+    const dez = render(<GraficoRadar rotulo="Radar 10" eixos={["A", "B", "C"].map((r) => ({ rotulo: r, nota: 5 }))} />)
+    const d10 = poligono(dez.container)
+    dez.unmount()
+    const cem = render(<GraficoRadar rotulo="Radar 100" eixos={["A", "B", "C"].map((r) => ({ rotulo: r, nota: 50 }))} maximo={100} />)
+    expect(d10).toBeTruthy()
+    expect(poligono(cem.container)).toBe(d10)
+  })
   it("sem eixos mostra aviso", () => {
     render(<GraficoRadar rotulo="Radar" eixos={[]} />)
     expect(screen.getByText("Sem dados para mostrar.")).toBeInTheDocument()
