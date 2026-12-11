@@ -101,11 +101,12 @@ describe("Análise › Visão Geral", () => {
     expect(screen.queryByText("Nenhuma posição encontrada.")).toBeNull()
   })
 
-  it("sem posições: mostra o recado e os vazios, sem destaques nem alertas", async () => {
+  it("sem posições: mostra o recado, os vazios e o título dos destaques, sem alertas", async () => {
     montar({ "visao-geral": visaoGeralSemPosicoesFixture })
     expect(await screen.findByText("Nenhuma posição encontrada.")).toBeInTheDocument()
     expect(screen.getByText("Cotações não disponíveis no momento.").tagName).toBe("STRONG")
-    expect(screen.queryByRole("heading", { name: "🏆 Destaques da Carteira" })).toBeNull()
+    expect(screen.getByRole("heading", { name: "🏆 Destaques da Carteira" })).toBeInTheDocument()
+    expect(screen.queryByText(visaoGeralFixture.titulos_destaques.valorizacao)).toBeNull()
     expect(screen.queryByRole("heading", { name: "⚠️ Alertas de Concentração" })).toBeNull()
     expect(screen.getByText("Sem dados de alocação.")).toBeInTheDocument()
     expect(screen.getByText("Sem posições.")).toBeInTheDocument()

@@ -40,7 +40,7 @@ _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
 CORRELACAO_INDISPONIVEL = "Não foi possível montar a correlação entre ativos."
 NOTA_CHAT = "O chat da carteira continua no Streamlit por enquanto."
-NOTA_PENDENTE_VG = ("Desempenho por categoria, a tabela de posições, os cards por classe e os "
+NOTA_PENDENTE_VG = ("Desempenho por categoria, a tabela de posições, as posições em cards por classe e os "
                     "valuations da carteira ainda estão no Streamlit.")
 NOTA_SUBABA = "Esta subaba ainda está no Streamlit."
 # Mesmos rótulos e ordem do ``st.tabs`` da aba Análise em ``views/investimentos.py``.

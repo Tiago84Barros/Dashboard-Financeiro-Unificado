@@ -362,7 +362,7 @@ export const visaoGeralFixture: VisaoGeralInvest = {
     { nome: "Setor Beta", pct_texto: "10.0%", tom: "info", largura: 10, rodape: "R$ 1.000,00" },
   ],
   vazios: { alocacao: "Sem dados de alocação.", posicoes: "Sem posições.", setor: "Sem dados de setor." },
-  nota_pendente: "Desempenho por categoria, a tabela de posições, os cards por classe e os valuations da carteira ainda estão no Streamlit.",
+  nota_pendente: "Desempenho por categoria, a tabela de posições, as posições em cards por classe e os valuations da carteira ainda estão no Streamlit.",
   nota_chat: "O chat da carteira continua no Streamlit por enquanto.",
   avisos: ["Proventos indisponíveis no momento."],
   detalhes: ["Sem cotações ao vivo: valores pelas cotações do snapshot XP."],

@@ -86,13 +86,14 @@ function Conteudo({ v }: { v: VisaoGeralInvest }) {
 
       {v.info_sem_posicoes && <p className="mt-4 text-sm" style={{ color: "var(--cor-info)" }}>{v.info_sem_posicoes}</p>}
 
-      {v.destaques && (
-        <Secao titulo="🏆 Destaques da Carteira">
+      {/* Como no Streamlit: o título sempre; o conteúdo só com posições. */}
+      <Secao titulo="🏆 Destaques da Carteira">
+        {v.destaques && (
           <div className="grid gap-4 md:grid-cols-3">
             {ORDEM_DESTAQUES.map((ch) => <Destaque key={ch} titulo={v.titulos_destaques[ch]} linhas={v.destaques![ch]} />)}
           </div>
-        </Secao>
-      )}
+        )}
+      </Secao>
 
       {v.alertas_concentracao.length > 0 && (
         <Secao titulo="⚠️ Alertas de Concentração">

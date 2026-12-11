@@ -3527,7 +3527,8 @@ def _vg_resumo(carteira: dict, proventos: dict) -> None:
 
     if por_classe:
         st.markdown("<br>", unsafe_allow_html=True)
-        n_cls = min(len(por_classe), 6)
+        # O teto de cartões é o do núcleo (``cartoes_classe``), o mesmo da web.
+        n_cls = len(_vg.cartoes_classe(por_classe))
         cols_cls = st.columns(n_cls, gap="small")
         for i, cls in enumerate(por_classe[:n_cls]):
             with cols_cls[i]:
