@@ -1,0 +1,116 @@
+import { fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { TelaEmpresasAmericanas } from "./Tela"
+import type { SetoresEua } from "./tipos"
+
+// Dados 100% sintéticos (repositório público): tickers inventados.
+beforeEach(() => { window.location.hash = "#/empresas_americanas" })
+afterEach(() => vi.unstubAllGlobals())
+
+const base: SetoresEua = {
+  titulo: "Empresas Americanas",
+  subtitulo: "Análise fundamentalista e portfólios.",
+  nota: "Na web, esta tela por enquanto só lista as empresas por setor.",
+  metadados: [{ rotulo: "Mercado", valor: "NYSE · Nasdaq · AMEX" }, { rotulo: "Vitrine", valor: "" }],
+  avisos: [],
+  detalhes: [],
+  vazio: null,
+  busca: "",
+  nota_busca: null,
+  abrir: null,
+  nota_abrir: null,
+  total: 3,
+  mostradas: 2,
+  restantes: 1,
+  limite: 2,
+  pagina: 2,
+  setores: [
+    { titulo: "Tecnologia", classificado: true, total: 2, cards: [
+      { ticker: "USBB", nome: "Bravo Systems", tag: "Tecnologia · Hardware", logo: "https://exemplo.test/usbb.png" },
+      { ticker: "USCC", nome: "Charlie Software", tag: "Tecnologia · Software", logo: "" },
+    ] },
+  ],
+}
+
+const completo: SetoresEua = {
+  ...base, mostradas: 3, restantes: 0, limite: 4,
+  setores: [...base.setores, { titulo: "Sem classificação setorial", classificado: false, total: 1, cards: [
+    { ticker: "USAA", nome: "Alpha Bank Corp", tag: "—", logo: "" },
+  ] }],
+}
+
+function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }) {
+  const fn = vi.fn(async (entrada: string) => {
+    const r = resposta(new URL(entrada))
+    return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
+  })
+  vi.stubGlobal("fetch", fn)
+  return () => fn.mock.calls.map(([u]) => new URL(u))
+}
+
+describe("TelaEmpresasAmericanas", () => {
+  it("mostra cabeçalho, setores, cards e logo com a inicial por baixo", async () => {
+    mockar(() => ({ corpo: base }))
+    render(<TelaEmpresasAmericanas />)
+    expect(await screen.findByRole("heading", { name: "Empresas Americanas" })).toBeTruthy()
+    expect(screen.getByText("NYSE · Nasdaq · AMEX")).toBeTruthy()
+    expect(screen.queryByText(/Vitrine:/)).toBeNull()
+    const setor = screen.getByRole("region", { name: "Tecnologia" })
+    expect(within(setor).getByText("2 empresas")).toBeTruthy()
+    const card = screen.getByTestId("card-USBB")
+    expect(within(card).getByText("Bravo Systems")).toBeTruthy()
+    expect(card.querySelector("img")?.getAttribute("src")).toBe("https://exemplo.test/usbb.png")
+    expect(screen.getByTestId("card-USCC").querySelector("img")).toBeNull()
+    expect(screen.getByText("Mostrando 2 de 3 empresas.")).toBeTruthy()
+  })
+
+  it("Mostrar mais busca com o limite somado à página e mantém a busca", async () => {
+    const chamadas = mockar((u) => ({ corpo: u.searchParams.get("limite") === "4" ? completo : base }))
+    render(<TelaEmpresasAmericanas />)
+    fireEvent.click(await screen.findByRole("button", { name: "Mostrar mais empresas (1 restantes)" }))
+    expect(await screen.findByTestId("card-USAA")).toBeTruthy()
+    expect(screen.getByText("1 empresa")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Mostrar mais/ })).toBeNull()
+    expect(chamadas()[1].searchParams.get("limite")).toBe("4")
+    expect(chamadas()[1].searchParams.has("busca")).toBe(false)
+  })
+
+  it("busca pela caixa e mostra as notas da busca", async () => {
+    const chamadas = mockar((u) => ({ corpo: u.searchParams.get("busca") === "usbb"
+      ? { ...base, busca: "usbb", abrir: "USBB", nota_abrir: "A análise de USBB ainda está no Streamlit.",
+          nota_busca: "Nenhuma correspondência exata — mostrando nomes parecidos." }
+      : base }))
+    render(<TelaEmpresasAmericanas />)
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Buscar empresa" }), { target: { value: "  usbb " } })
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }))
+    expect(await screen.findByText("A análise de USBB ainda está no Streamlit.")).toBeTruthy()
+    expect(screen.getByText(/mostrando nomes parecidos/)).toBeTruthy()
+    expect(chamadas()[1].searchParams.get("busca")).toBe("usbb")
+    expect((screen.getByRole("searchbox", { name: "Buscar empresa" }) as HTMLInputElement).value).toBe("usbb")
+  })
+
+  it("estado vazio, avisos e detalhes vêm da API", async () => {
+    mockar(() => ({ corpo: { ...base, setores: [], vazio: "Sem dados locais para listar as empresas.",
+                             avisos: ["Sem dados locais: sincronize o armazém."], detalhes: ["Leitura: RuntimeError."] } }))
+    render(<TelaEmpresasAmericanas />)
+    expect(await screen.findByText("Sem dados locais para listar as empresas.")).toBeTruthy()
+    expect(within(screen.getByRole("list", { name: "Avisos" })).getByText(/sincronize o armazém/)).toBeTruthy()
+    expect(screen.getByText(/Leitura: RuntimeError/)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Mostrar mais/ })).toBeNull()
+  })
+
+  it("as outras abas dizem que seguem no Streamlit", async () => {
+    mockar(() => ({ corpo: base }))
+    render(<TelaEmpresasAmericanas />)
+    fireEvent.click(await screen.findByRole("tab", { name: "🚀 Criação de Portfólio" }))
+    expect(await screen.findByText("Esta aba ainda está no Streamlit.")).toBeTruthy()
+    expect(screen.queryByTestId("card-USBB")).toBeNull()
+  })
+
+  it("erro da API mostra a mensagem e o botão de tentar de novo", async () => {
+    mockar(() => ({ corpo: { detail: "Falhou." }, status: 500 }))
+    render(<TelaEmpresasAmericanas />)
+    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy()
+  })
+})

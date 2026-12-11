@@ -8,6 +8,14 @@ import time
 import pandas as pd
 import streamlit as st
 
+from core.empresas_por_setor import (
+    ROTULO_SEM_SETOR,
+    SEM_RESULTADO,
+    card,
+    grupos_por_setor,
+    ordenar_empresas,
+    rotulo_total,
+)
 from design.componentes import rolar_para_topo
 
 MARKET_COMPANIES_CSS = """
@@ -267,45 +275,32 @@ def company_logo_html(ticker: str, url: str, *,
 def render_sector_grid(
     companies: pd.DataFrame, *, key_prefix: str, selected_ticker: str | None,
     selected_state_key: str, active_state_key: str, page_size: int = 160,
-    unclassified_label: str = "Sem classificação setorial",
+    unclassified_label: str = ROTULO_SEM_SETOR,
 ) -> None:
     """Renderiza setores + quatro cards por linha e navega ao clicar em Analisar."""
     if companies is None or companies.empty:
-        st.info("Nenhuma empresa encontrada para o filtro atual.")
+        st.info(SEM_RESULTADO)
         return
-    df = companies.copy()
-    for col in ("ticker", "company_name", "sector", "industry", "card_tag", "logo_url"):
-        if col not in df:
-            df[col] = ""
-    df["_sector_sort"] = df["sector"].fillna("").astype(str).str.strip()
-    df["_sector_sort"] = df["_sector_sort"].where(df["_sector_sort"] != "", "￿")
-    df = df.sort_values(["_sector_sort", "industry", "ticker"], kind="stable")
+    df = ordenar_empresas(companies)
 
     limit_key = f"{key_prefix}_visible_limit"
     visible_limit = int(st.session_state.get(limit_key, page_size))
-    visible = df.head(visible_limit)
-    total_counts = df.groupby("sector", dropna=False)["ticker"].size().to_dict()
 
-    for sector, group in visible.groupby("sector", sort=False, dropna=False):
-        sector_text = str(sector).strip() if pd.notna(sector) else ""
-        classified = bool(sector_text)
-        title = sector_text if classified else unclassified_label
-        css_class = "b3-sector-hdr" if classified else "b3-sector-hdr b3-sector-hdr-none"
-        total = int(total_counts.get(sector, len(group)))
-        noun = "empresa" if total == 1 else "empresas"
+    for grupo in grupos_por_setor(df, visible_limit, unclassified_label):
+        title = grupo["titulo"]
+        css_class = ("b3-sector-hdr" if grupo["classificado"]
+                     else "b3-sector-hdr b3-sector-hdr-none")
         st.markdown(
             f'<div class="{css_class}">{html.escape(title)}'
-            f'<span class="b3-sector-count">{total} {noun}</span></div>',
+            f'<span class="b3-sector-count">{rotulo_total(grupo["total"])}</span></div>',
             unsafe_allow_html=True,
         )
-        group = group.reset_index(drop=True)
+        group = grupo["empresas"]
         for start in range(0, len(group), 4):
             cols = st.columns(4, gap="small")
             for offset, (_, row) in enumerate(group.iloc[start:start + 4].iterrows()):
-                ticker = str(row["ticker"])
-                name = str(row["company_name"] or ticker)[:28]
-                tag = str(row["card_tag"] or row["industry"] or "—")
-                logo = str(row["logo_url"] or "")
+                c = card(row)
+                ticker, name, tag, logo = c["ticker"], c["nome"], c["tag"], c["logo"]
                 selected = ticker == (selected_ticker or "")
                 selected_class = " b3-card-selected" if selected else ""
                 with cols[offset]:
