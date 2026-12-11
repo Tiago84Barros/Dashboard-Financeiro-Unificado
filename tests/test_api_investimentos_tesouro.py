@@ -102,6 +102,24 @@ def test_decisao_do_painel_que_falha_cai_no_caminho_sem_marcacao(monkeypatch):
     assert out["avisos"][0] == "Fonte indisponível: lotes do Tesouro (RuntimeError)."
 
 
+def test_lotes_ilegiveis_viram_aviso_de_fonte_e_nao_ausencia(monkeypatch):
+    """Do leitor real até o aviso: a falha anotada no diagnóstico chega à tela."""
+    from core import tesouro_posicao
+
+    _falsos(monkeypatch)
+    monkeypatch.setattr(ip, "_painel_tesouro_aplica",
+                        lambda: it.painel_venda_aplica(object(), "dono"))
+
+    def carregar(engine, owner, diagnostico=None):
+        diagnostico.setdefault("falhas", []).append("lotes do Extrato Analítico: OperationalError")
+        return []
+
+    monkeypatch.setattr(tesouro_posicao, "carregar_titulos", carregar)
+    out = ip.montar_analise_tesouro()
+    assert out["painel_venda"] is False and out["pobre"] is not None
+    assert out["avisos"][0] == "Fonte indisponível: lotes do Tesouro (LotesDoTesouroIlegiveis)."
+
+
 def test_conjuntura_que_levanta_vira_aviso_e_some(monkeypatch):
     _falsos(monkeypatch, macro=RuntimeError("banco"))
     out = ip.montar_analise_tesouro()

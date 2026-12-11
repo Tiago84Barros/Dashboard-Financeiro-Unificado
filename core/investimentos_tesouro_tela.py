@@ -75,8 +75,25 @@ def titulos_do_painel(engine, owner, diagnostico: dict | None = None) -> list:
     return carregar_titulos(engine, owner, diagnostico=diagnostico)
 
 
+class LotesDoTesouroIlegiveis(RuntimeError):
+    """A leitura dos lotes falhou: lista vazia aqui não quer dizer "não há"."""
+
+
 def painel_venda_aplica(engine, owner) -> bool:
-    return bool(titulos_do_painel(engine, owner))
+    """Se o painel levar × vender se aplica.
+
+    ``carregar_titulos`` engole a falha de leitura e devolve lista vazia, com
+    a causa só no ``diagnostico``. Sem lote nenhum e com falha anotada, a
+    resposta honesta é "não deu para ler", então levanta: quem chama nomeia a
+    fonte indisponível em vez de afirmar que falta o extrato. Com lotes lidos
+    apesar de uma falha (a Movimentação remontou o que o extrato não leu), o
+    painel se aplica, como no Streamlit.
+    """
+    diagnostico: dict = {}
+    titulos = titulos_do_painel(engine, owner, diagnostico=diagnostico)
+    if not titulos and diagnostico.get("falhas"):
+        raise LotesDoTesouroIlegiveis("; ".join(diagnostico["falhas"]))
+    return bool(titulos)
 
 
 # ── Caminho sem marcação ─────────────────────────────────────────────────────
