@@ -23,8 +23,27 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 import core.us_data as us
+from core.analise_empresa_eua import (
+    MSG_SEM_BUSCA,
+    NEGATIVO,
+    NEUTRO,
+    PERIODO_PADRAO,
+    PERIODOS,
+    POSITIVO,
+    TRILHAS,
+    bloco_score,
+    filtrar_periodo,
+    fmt_growth,
+    fmt_pct,
+    fmt_ratio,
+    fmt_usd,
+    montar_analise,
+    preparar_universo,
+    rotulo_candidato,
+    score_label,
+    tom_do_valor,
+)
 from core.busca_empresa import buscar_empresas
-from core.crescimento import sem_ano_em_curso, ultimo_preco_nao_positivo
 from core.empresas_por_setor import NOTA_PARECIDOS, resolver_busca
 from core.glossario import (
     RANK_IC_CURTO,
@@ -49,14 +68,6 @@ from core.severidade_flags import (
     SEVERIDADE_RISCO,
     TITULO_SEVERIDADE,
     agrupa_flags_por_severidade,
-)
-from core.us_company_analysis import (
-    annual_dividends,
-    annual_price_returns,
-    derive_metric_history,
-    last_value,
-    numeric_financials,
-    regression_growth,
 )
 from core.us_methodology import US_FUNDAMENTAL_SCORE_VERSION
 from core.validacao_motor import validacao_us
@@ -273,75 +284,21 @@ def _empty_if_offline(status: dict, message: str, icon: str) -> bool:
     return False
 
 
-def _score_label(value) -> tuple[str, str]:
-    try:
-        v = float(value)
-    except (TypeError, ValueError):
-        return "Sem classificação", "neutro"
-    if v >= 75:
-        return "Excelente", "sucesso"
-    if v >= 65:
-        return "Forte", "info"
-    if v >= 50:
-        return "Neutra", "neutro"
-    if v >= 35:
-        return "Fraca", "alerta"
-    return "Crítica", "erro"
-
-
-def _fmt_pct(value, decimals: int = 1) -> str:
-    try:
-        v = float(value)
-        return "—" if not np.isfinite(v) else f"{v * 100:.{decimals}f}%"
-    except (TypeError, ValueError):
-        return "—"
-
-
-def _fmt_ratio(value, decimals: int = 1) -> str:
-    try:
-        v = float(value)
-        return "—" if not np.isfinite(v) else f"{v:.{decimals}f}×"
-    except (TypeError, ValueError):
-        return "—"
-
-
-def _fmt_usd(value) -> str:
-    try:
-        v = float(value)
-        if not np.isfinite(v):
-            return "—"
-    except (TypeError, ValueError):
-        return "—"
-    sign = "-" if v < 0 else ""
-    n = abs(v)
-    if n >= 1e12:
-        return f"{sign}US$ {n / 1e12:.2f} tri"
-    if n >= 1e9:
-        return f"{sign}US$ {n / 1e9:.2f} bi"
-    if n >= 1e6:
-        return f"{sign}US$ {n / 1e6:.2f} mi"
-    return f"{sign}US$ {n:,.2f}"
-
-
-def _fmt_growth(value) -> str:
-    try:
-        v = float(value)
-        return "—" if not np.isfinite(v) else f"{v:+.2%}"
-    except (TypeError, ValueError):
-        return "—"
+# Formatação e tons moram em core.analise_empresa_eua: a web usa os mesmos.
+_score_label = score_label
+_fmt_pct = fmt_pct
+_fmt_ratio = fmt_ratio
+_fmt_usd = fmt_usd
+_fmt_growth = fmt_growth
+_COR_DO_TOM = {POSITIVO: _COR_POS, NEGATIVO: _COR_NEG, NEUTRO: _COR_NEU}
 
 
 def _value_color(value, *, invert: bool = False) -> str:
-    try:
-        v = float(value)
-        if not np.isfinite(v):
-            return _COR_NEU
-        positive = v > 0
-        if invert:
-            positive = not positive
-        return _COR_POS if positive else _COR_NEG
-    except (TypeError, ValueError):
-        return _COR_NEU
+    return _COR_DO_TOM[tom_do_valor(value, invert=invert)]
+
+
+def _cards_da_analise(cards: list[dict]) -> list[tuple[str, str, str, str]]:
+    return [(c["rotulo"], c["valor"], c["legenda"], _COR_DO_TOM[c["tom"]]) for c in cards]
 
 
 def _analysis_card(label: str, value: str, subtitle: str,
@@ -415,32 +372,22 @@ def _tab_empresas_setor(status: dict) -> None:
 
 
 def _render_score_dashboard(row: pd.Series) -> None:
-    label, tipo = _score_label(row.get("score"))
+    bloco = bloco_score(row)
     c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        card_metrica("Pontuação fundamentalista", f"{row.get('score', 0):.1f}/100")
-        badge_status(label, tipo)
-    with c2:
-        card_metrica("Cobertura", f"{row.get('coverage', 0):.0f}%")
-    with c3:
-        card_metrica("ROIC", _fmt_pct(row.get("roic")))
-    with c4:
-        card_metrica("Retorno do fluxo de caixa livre", _fmt_pct(row.get("fcf_yield")))
+    for col, card in zip((c1, c2, c3, c4), bloco["principais"]):
+        with col:
+            card_metrica(card["rotulo"], card["valor"])
+            if card is bloco["principais"][0]:
+                badge_status(bloco["selo"]["rotulo"], bloco["selo"]["tipo"])
     aviso_escala_do_score()
-    # SBC e diluição entraram no score v0.5.0 (auditoria 2026-07): a margem de
-    # caixa GAAP soma a remuneração em ações de volta, e recompra só cria valor
-    # se a base acionária realmente encolher.
     s1, s2, s3 = st.columns(3)
-    with s1:
-        card_metrica("Remuneração em ações / receita", _fmt_pct(row.get("sbc_to_revenue")))
-    with s2:
-        card_metrica("Margem de FCL ex-SBC", _fmt_pct(row.get("fcf_ex_sbc_margin")))
-    with s3:
-        variacao = row.get("share_count_cagr_3y")
-        card_metrica("Variação da base acionária (3a)", _fmt_pct(variacao))
-        if variacao is not None and float(variacao) > 0.02:
-            st.caption("⚠️ Diluição: a emissão de ações supera as recompras.")
-    tracks = [(label_, float(row.get(col, 50))) for col, label_ in _TRACK_LABELS.items()]
+    for col, card in zip((s1, s2, s3), bloco["acionista"]):
+        with col:
+            card_metrica(card["rotulo"], card["valor"])
+    if bloco["diluicao"]:
+        with s3:
+            st.caption(bloco["diluicao"])
+    tracks = [(t["rotulo"], t["nota"]) for t in bloco["radar"]]
     fig = go.Figure(go.Scatterpolar(
         r=[x[1] for x in tracks] + [tracks[0][1]],
         theta=[x[0] for x in tracks] + [tracks[0][0]], fill="toself",
@@ -460,8 +407,7 @@ def _tab_empresa(status: dict) -> None:
     if scored is None or scored.empty:
         estado_vazio("Sem empresas com demonstrações suficientes para análise.", "🔍")
         return
-    scored = scored.copy()
-    scored["symbol"] = scored["symbol"].astype(str).str.upper()
+    scored = preparar_universo(scored)
     valid_symbols = set(scored["symbol"])
     selected = str(st.session_state.get("us_selected_ticker", "") or "").upper()
     if "us_company_ticker_input" not in st.session_state:
@@ -503,7 +449,7 @@ def _tab_empresa(status: dict) -> None:
         st.caption(f"{len(candidatos)} empresas encontradas — escolha uma:")
         cols = st.columns(min(len(candidatos), 4))
         for i, (c_tk, c_nome) in enumerate(candidatos):
-            rotulo = c_tk if c_nome == c_tk else f"{c_tk} — {c_nome}"
+            rotulo = rotulo_candidato(c_tk, c_nome)
             if cols[i % len(cols)].button(rotulo, key=f"us_cand_{c_tk}",
                                           width="stretch"):
                 st.session_state["us_selected_ticker"] = c_tk
@@ -513,8 +459,7 @@ def _tab_empresa(status: dict) -> None:
     symbol = str(st.session_state.get("us_selected_ticker", "") or "").upper()
     if not symbol:
         if not candidatos:
-            st.info("Digite um ticker ou o nome da empresa e clique em "
-                    "**Analisar**.", icon="🔍")
+            st.info(MSG_SEM_BUSCA, icon="🔍")
         return
     match = scored[scored["symbol"] == symbol]
     if match.empty:
@@ -532,29 +477,20 @@ def _tab_empresa(status: dict) -> None:
     row = localize_us_company_frame(match).iloc[0]
 
     with st.spinner(f"Carregando dados de {symbol}…"):
-        financials = numeric_financials(us.company_financials(symbol))
-        market_data = us.company_market_data(symbol)
-    prices = market_data.get("prices", pd.DataFrame()) if isinstance(market_data, dict) else pd.DataFrame()
-    dividends = market_data.get("dividends", pd.DataFrame()) if isinstance(market_data, dict) else pd.DataFrame()
-    if not prices.empty:
-        prices = prices.copy()
-        prices["date"] = pd.to_datetime(prices["date"], errors="coerce")
-        prices["price"] = pd.to_numeric(prices["price"], errors="coerce")
-        prices = prices.dropna().sort_values("date")
-        # Mesmo corte da Empresas B3: antes do último preço ≤ 0 o ajuste por
-        # proventos quebrou e a série está noutra escala.
-        corte_preco = ultimo_preco_nao_positivo(prices["date"], prices["price"])
-        if corte_preco is not None:
-            prices = prices[prices["date"] > corte_preco]
-            aviso_lacuna(
-                f"Preço ajustado chega a ≤ 0 até {corte_preco:%d/%m/%Y}: o histórico "
-                "anterior foi omitido do gráfico, do retorno anual e dos múltiplos "
-                "históricos.",
-                codigo="tela.eua.preco_ajustado_quebrado", entidade=symbol)
-    history = derive_metric_history(financials, prices, dividends)
-    dividend_history = annual_dividends(financials, dividends)
-    current_price = last_value(prices.rename(columns={"price": "value"}), "value") \
-        if not prices.empty else None
+        analise = montar_analise(symbol, row, us.company_financials(symbol),
+                                 us.company_market_data(symbol))
+    financials = analise["financials"]
+    prices = analise["precos"]
+    current_price = analise["preco_atual"]
+    # Mesmo corte da Empresas B3: antes do último preço ≤ 0 o ajuste por
+    # proventos quebrou e a série está noutra escala.
+    corte_preco = analise["corte_preco"]
+    if corte_preco is not None:
+        aviso_lacuna(
+            f"Preço ajustado chega a ≤ 0 até {corte_preco:%d/%m/%Y}: o histórico "
+            "anterior foi omitido do gráfico, do retorno anual e dos múltiplos "
+            "históricos.",
+            codigo="tela.eua.preco_ajustado_quebrado", entidade=symbol)
 
     logo_col, identity_col, price_col = st.columns([1, 5, 2])
     with logo_col:
@@ -568,7 +504,7 @@ def _tab_empresa(status: dict) -> None:
             f'{html.escape(str(row.get("sector", "—")))} · '
             f'{html.escape(str(row.get("industry", "—")))}</div>', unsafe_allow_html=True)
     with price_col:
-        price_text = f"US$ {current_price:,.2f}" if current_price is not None else "—"
+        price_text = analise["preco_texto"]
         st.markdown(
             '<div style="text-align:right;padding-top:8px">'
             f'<div style="font-size:1.60rem;font-weight:800;color:{cor_token(_COR_POS)}">'
@@ -579,15 +515,10 @@ def _tab_empresa(status: dict) -> None:
     st.markdown("<br>", unsafe_allow_html=True)
     _analysis_header("📉 Preço da Ação")
     if not prices.empty:
-        periods = {"1A": 365, "3A": 1095, "5A": 1825, "Máx": None}
         selected_period = st.radio(
-            "Período", list(periods), index=3, horizontal=True,
-            key=f"us_price_period_{symbol}")
-        chart_prices = prices.copy()
-        days = periods[selected_period]
-        if days:
-            chart_prices = chart_prices[
-                chart_prices["date"] >= chart_prices["date"].max() - pd.Timedelta(days=days)]
+            "Período", list(PERIODOS), index=list(PERIODOS).index(PERIODO_PADRAO),
+            horizontal=True, key=f"us_price_period_{symbol}")
+        chart_prices = filtrar_periodo(prices, selected_period)
         fig = px.line(chart_prices, x="date", y="price",
                       color_discrete_sequence=[_COR_INFO])
         fig.update_traces(line_width=1.5)
@@ -600,13 +531,8 @@ def _tab_empresa(status: dict) -> None:
                      codigo="tela.eua.precos_sem_historico", entidade=symbol)
 
     _analysis_header("📊 Retorno Anual do Preço")
-    annual_returns = annual_price_returns(prices)
+    annual_returns = analise["retornos"]
     if not annual_returns.empty:
-        annual_returns = annual_returns.sort_values("Ano")
-        # "2026 (até 28/10)": o ano aberto é acumulado no ano, não o do ano.
-        annual_returns["Ano"] = annual_returns["Rotulo"]
-        annual_returns["Positivo"] = annual_returns["Retorno"] >= 0
-        annual_returns["Texto"] = annual_returns["Retorno"].map(lambda value: f"{value:+.2f}%")
         fig = px.bar(
             annual_returns, x="Retorno", y="Ano", orientation="h", color="Positivo",
             color_discrete_map={True: _COR_POS, False: _COR_NEG}, text="Texto")
@@ -625,58 +551,23 @@ def _tab_empresa(status: dict) -> None:
                      codigo="tela.eua.retornos_anuais_sem_precos", entidade=symbol)
 
     _analysis_header("📈 Crescimento Médio Anual (CAGR)")
-    cagr_items = []
-    # Proventos somados por ano civil: o ano em curso ainda não acabou e
-    # entraria no CAGR como queda. A série GAAP é por exercício fiscal, fechado.
-    dividend_cagr_source = (sem_ano_em_curso(dividend_history, "fiscal_year")
-                            if dividends is not None and not dividends.empty
-                            else dividend_history)
-    for label, field, source in (
-        ("Receita Líquida", "revenue", financials),
-        ("EBIT", "ebit", financials),
-        ("Lucro Líquido", "net_income", financials),
-        ("Dividendos", "dividends_per_share", dividend_cagr_source),
-    ):
-        growth = regression_growth(source, field)
-        rate = growth.taxa if growth is not None else None
-        caption = growth.legenda() if growth is not None else "Sem histórico"
-        cagr_items.append((label, _fmt_growth(rate), caption, _value_color(rate)))
-    _analysis_cards(cagr_items)
+    _analysis_cards(_cards_da_analise(analise["cagr"]))
 
     _analysis_header("📋 Último Exercício Disponível")
-    latest_items = []
-    for label, field, row_field, invert in (
-        ("Receita Líquida", "revenue", "_revenue", False),
-        ("EBIT", "ebit", "_ebit", False),
-        ("Lucro Líquido", "net_income", "_net_income", False),
-        ("Dívida Líquida", "net_debt", "_net_debt", True),
-    ):
-        value = last_value(financials, field)
-        if value is None:
-            value = row.get(row_field)
-        latest_items.append((label, _fmt_usd(value), "Último registro SEC/GAAP",
-                             _value_color(value, invert=invert)))
-    _analysis_cards(latest_items)
+    _analysis_cards(_cards_da_analise(analise["ultimo"]))
 
     _analysis_header("📊 Demonstrações Financeiras — Histórico")
-    statement_map = {
-        "revenue": "Receita Líquida", "ebit": "EBIT", "ebitda": "EBITDA",
-        "net_income": "Lucro Líquido", "total_equity": "Patrimônio Líquido",
-        "net_debt": "Dívida Líquida", "total_debt": "Dívida Total",
-        "total_assets": "Ativo Total",
-    }
-    statement_cols = [column for column in statement_map if column in financials
-                      and financials[column].notna().any()]
-    if statement_cols:
-        labels = [statement_map[column] for column in statement_cols]
-        defaults = [label for label in ("Receita Líquida", "Lucro Líquido") if label in labels]
+    demonstracoes = analise["demonstracoes"]
+    if demonstracoes is not None:
+        statement_map = demonstracoes["rotulos"]
+        labels = list(statement_map.values())
         selected_labels = st.multiselect(
-            "Indicadores", labels, default=defaults or labels[:2],
+            "Indicadores", labels, default=demonstracoes["padrao"],
             key=f"us_statements_{symbol}")
         if selected_labels:
             reverse = {label: column for column, label in statement_map.items()}
             selected_cols = [reverse[label] for label in selected_labels]
-            long = financials[["fiscal_year", *selected_cols]].melt(
+            long = demonstracoes["tabela"][["fiscal_year", *selected_cols]].melt(
                 "fiscal_year", var_name="Indicador", value_name="Valor")
             long["Indicador"] = long["Indicador"].map(statement_map)
             fig = px.line(long, x="fiscal_year", y="Valor", color="Indicador", markers=True,
@@ -690,6 +581,7 @@ def _tab_empresa(status: dict) -> None:
                      codigo="tela.eua.demonstracoes_sem_historico", entidade=symbol)
 
     _analysis_header("💰 Dividendos por ação")
+    dividend_history = analise["dividendos"]
     if not dividend_history.empty:
         fig = px.bar(dividend_history, x="fiscal_year", y="dividends_per_share",
                      color_discrete_sequence=[_COR_ALT])
@@ -702,22 +594,16 @@ def _tab_empresa(status: dict) -> None:
                      codigo="tela.eua.dividendos_sem_historico", entidade=symbol)
 
     _analysis_header("📊 Gráfico de Múltiplos — Histórico")
-    metric_labels = {
-        "net_margin": "Margem Líquida", "operating_margin": "Margem Operacional",
-        "roe": "ROE", "roa": "ROA", "roic": "ROIC", "fcf_margin": "Margem FCL",
-        "dividend_yield": "Dividend Yield", "payout": "Payout",
-    }
-    metric_cols = [column for column in metric_labels if column in history
-                   and history[column].notna().any()]
-    if metric_cols:
-        options = [metric_labels[column] for column in metric_cols]
+    multiplos = analise["multiplos"]
+    if multiplos is not None:
+        metric_labels = multiplos["rotulos"]
+        options = list(metric_labels.values())
         selected_metrics = st.multiselect(
-            "Indicadores (%)", options, default=options[:2], key=f"us_metrics_history_{symbol}")
+            "Indicadores (%)", options, default=multiplos["padrao"], key=f"us_metrics_history_{symbol}")
         if selected_metrics:
             reverse = {label: column for column, label in metric_labels.items()}
             selected_cols = [reverse[label] for label in selected_metrics]
-            plot = history[["fiscal_year", *selected_cols]].copy()
-            plot[selected_cols] = plot[selected_cols] * 100
+            plot = multiplos["tabela"][["fiscal_year", *selected_cols]]
             long = plot.melt("fiscal_year", var_name="Indicador", value_name="Valor (%)")
             long["Indicador"] = long["Indicador"].map(metric_labels)
             fig = px.bar(long, x="fiscal_year", y="Valor (%)", color="Indicador",
@@ -731,23 +617,11 @@ def _tab_empresa(status: dict) -> None:
                      codigo="tela.eua.margens_sem_historico", entidade=symbol)
 
     _analysis_header("💰 Fluxo de Caixa")
-    cashflow_map = {
-        "operating_cash_flow": "FCO (Operacional)",
-        "investing_cash_flow": "FCI (Investimento)",
-        "free_cash_flow": "FCL (Livre)",
-    }
-    cash_items = []
-    for field, label in cashflow_map.items():
-        value = last_value(financials, field)
-        cash_items.append((label, _fmt_usd(value), "Fonte: SEC/GAAP",
-                           _value_color(value)))
-    _analysis_cards(cash_items, columns=3)
-    cash_cols = [field for field in cashflow_map if field in financials
-                 and financials[field].notna().any()]
-    if cash_cols:
-        long = financials[["fiscal_year", *cash_cols]].melt(
-            "fiscal_year", var_name="Fluxo", value_name="Valor")
-        long["Fluxo"] = long["Fluxo"].map(cashflow_map)
+    _analysis_cards(_cards_da_analise(analise["caixa"]), columns=3)
+    fluxo = analise["fluxo"]
+    if fluxo is not None:
+        long = fluxo["tabela"].melt("fiscal_year", var_name="Fluxo", value_name="Valor")
+        long["Fluxo"] = long["Fluxo"].map(fluxo["rotulos"])
         fig = px.bar(long, x="fiscal_year", y="Valor", color="Fluxo", barmode="group",
                      color_discrete_sequence=[_COR_POS, _COR_NEG, _COR_INFO])
         fig.update_layout(**_company_plot_layout(300),
@@ -756,24 +630,11 @@ def _tab_empresa(status: dict) -> None:
                         config={"displayModeBar": False}, key=f"us_cashflow_{symbol}")
 
     _analysis_header("🏛️ Estrutura de Capital e Dívida")
-    capital_map = (
-        ("Caixa", "cash_and_equivalents", False), ("Dívida CP", "short_term_debt", True),
-        ("Dívida LP", "long_term_debt", True), ("Dívida Total", "total_debt", True),
-        ("Dívida Líquida", "net_debt", True), ("Patrimônio Líquido", "total_equity", False),
-    )
-    capital_items = []
-    for label, field, invert in capital_map:
-        value = last_value(financials, field)
-        capital_items.append((label, _fmt_usd(value), "Último período disponível",
-                              _value_color(value, invert=invert)))
-    _analysis_cards(capital_items, columns=3)
-    capital_chart_cols = [field for _, field, _ in capital_map[:3]
-                          if field in financials and financials[field].notna().any()]
-    if capital_chart_cols:
-        label_by_field = {field: label for label, field, _ in capital_map}
-        long = financials[["fiscal_year", *capital_chart_cols]].melt(
-            "fiscal_year", var_name="Item", value_name="Valor")
-        long["Item"] = long["Item"].map(label_by_field)
+    _analysis_cards(_cards_da_analise(analise["capital"]), columns=3)
+    capital_grafico = analise["capital_grafico"]
+    if capital_grafico is not None:
+        long = capital_grafico["tabela"].melt("fiscal_year", var_name="Item", value_name="Valor")
+        long["Item"] = long["Item"].map(capital_grafico["rotulos"])
         fig = px.bar(long, x="fiscal_year", y="Valor", color="Item", barmode="group",
                      color_discrete_sequence=[_COR_POS, _COR_ALT, _COR_NEG])
         fig.update_layout(**_company_plot_layout(300),
@@ -781,52 +642,14 @@ def _tab_empresa(status: dict) -> None:
         st.plotly_chart(fig, width="stretch",
                         config={"displayModeBar": False}, key=f"us_capital_{symbol}")
 
-    def latest_metric(name: str, row_name: str | None = None):
-        value = last_value(history, name)
-        if value is None and row_name:
-            value = row.get(row_name)
-        return value
-
     _analysis_header("📐 Rentabilidade")
-    profitability = []
-    for label, metric, row_metric, subtitle in (
-        ("Margem Líquida", "net_margin", "net_margin", "% Lucro/Receita"),
-        ("Margem Operacional", "operating_margin", "operating_margin", "% EBIT/Receita"),
-        ("ROE", "roe", "roe", "Retorno s/ PL"), ("ROA", "roa", "roa", "Retorno s/ Ativos"),
-        ("ROIC", "roic", "roic", "Retorno s/ Capital"),
-        ("Dividend Yield", "dividend_yield", None, "Dividendos/Preço"),
-    ):
-        value = latest_metric(metric, row_metric)
-        profitability.append((label, _fmt_pct(value, 2), subtitle, _value_color(value)))
-    _analysis_cards(profitability, columns=3)
+    _analysis_cards(_cards_da_analise(analise["rentabilidade"]), columns=3)
 
     _analysis_header("💹 Valuation")
-    valuation = []
-    for label, metric, row_metric, subtitle in (
-        ("P/VP", "p_b", None, "Preço/Valor Patrimonial"),
-        ("P/L", "pe", "pe", "Preço/Lucro"),
-        ("EV/EBIT", "ev_ebit", "ev_ebit", "Valor Empresa/EBIT"),
-        ("P/FCL", "p_fcf", "p_fcf", "Preço/Fluxo de Caixa Livre"),
-    ):
-        value = latest_metric(metric, row_metric)
-        valuation.append((label, _fmt_ratio(value, 2), subtitle, _value_color(value)))
-    payout = latest_metric("payout")
-    valuation.append(("Payout", _fmt_pct(payout, 2), "% Lucro distribuído",
-                      _value_color(payout)))
-    _analysis_cards(valuation)
+    _analysis_cards(_cards_da_analise(analise["valuation"]))
 
     _analysis_header("🏗️ Estrutura de Capital")
-    structure = []
-    for label, metric, row_metric, subtitle, invert in (
-        ("Endividamento", "debt_to_equity", "debt_to_equity", "Dívida Total/PL", True),
-        ("Alavancagem Fin.", "financial_leverage", None, "Ativos/PL", True),
-        ("Liquidez Corrente", "current_ratio", "current_ratio",
-         "Ativo Circ./Passivo Circ.", False),
-    ):
-        value = latest_metric(metric, row_metric)
-        structure.append((label, _fmt_ratio(value, 2), subtitle,
-                          _value_color(value, invert=invert)))
-    _analysis_cards(structure, columns=3)
+    _analysis_cards(_cards_da_analise(analise["estrutura"]), columns=3)
 
     _analysis_header("🏆 Score e critérios de avaliação")
     _render_score_dashboard(row)
@@ -1104,11 +927,7 @@ def _tab_comparacao_empresas(status: dict) -> None:
 
 
 # ── Análise Fundamentalista (score por setor/indústria) ───────────────────────
-_TRACK_LABELS = {
-    "score_quality": "Qualidade", "score_growth": "Crescimento",
-    "score_solidity": "Solidez", "score_capital_efficiency": "Efic. Capital",
-    "score_valuation": "Avaliação", "score_shareholder": "Retorno ao acionista",
-}
+_TRACK_LABELS = TRILHAS
 
 
 def _tab_analise_fundamentalista(status: dict) -> None:
