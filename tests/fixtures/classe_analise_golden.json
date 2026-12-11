@@ -1,0 +1,2769 @@
+{
+ "db_acoes_sem_historico": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "12 pares do tipo X"
+    ],
+    {
+     "codigo": "carteira.db_pares_do_tipo",
+     "entidade": "AAAA3"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "O histórico não veio nesta sessão: a trilha de crescimento ficou sem cobertura e a nota encolheu para o neutro — é perda de convicção, não penalidade."
+    ],
+    {
+     "codigo": "tela.carteira.db_sem_historico_crescimento"
+    }
+   ]
+  ],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 🏦 Estas ações contra o universo da B3"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:3px solid var(--app-info);border-radius:10px;padding:12px 14px;margin-bottom:8px;\"><div style=\"display:flex;justify-content:space-between;align-items:baseline;gap:12px;\"><div style=\"font-size:0.95rem;font-weight:800;color:var(--app-text);\">AAAA3<span style=\"font-size:0.68rem;font-weight:600;color:var(--app-subtle);margin-left:8px;\">X</span></div><div style=\"font-size:1.15rem;font-weight:800;color:var(--app-info);\">50.0<span style=\"font-size:0.62rem;color:var(--app-subtle);font-weight:600;\">/100</span></div></div><div style=\"font-size:0.70rem;color:var(--app-muted);margin-top:5px;line-height:1.4;\"></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ]
+  ]
+ },
+ "db_erro": {
+  "lacunas": [
+   [
+    "aviso_lacuna",
+    [
+     "Banco indisponível. Os cards acima continuam válidos; o que falta é a comparação com os pares."
+    ],
+    {
+     "codigo": "tela.carteira.db_comparacao_indisponivel",
+     "entidade": "exterior"
+    }
+   ]
+  ],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 🌎 Estas posições contra o universo de ações dos EUA"
+    ],
+    {}
+   ],
+   [
+    "warning",
+    [
+     "A comparação com os pares não está disponível no momento. Os cards acima continuam válidos."
+    ],
+    {}
+   ]
+  ]
+ },
+ "db_exterior": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "cobertura 80%"
+    ],
+    {
+     "codigo": "carteira.db_cobertura",
+     "entidade": "USAA"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "confiança 90%"
+    ],
+    {
+     "codigo": "carteira.db_confianca",
+     "entidade": "USAA"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "faltam críticas: a, b, c, d"
+    ],
+    {
+     "codigo": "tela.carteira.db_faltam_criticas",
+     "entidade": "USBB"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Sem nota apurada: USCC. O módulo americano cobre AÇÕES: ETF, BDR e fundo de índice não têm demonstração de companhia e por isso não são pontuados. Não é falha de ingestão, é o escopo do módulo."
+    ],
+    {
+     "codigo": "tela.carteira.db_sem_nota",
+     "entidade": "exterior"
+    }
+   ]
+  ],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 🌎 Estas posições contra o universo de ações dos EUA"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:3px solid var(--app-primary);border-radius:10px;padding:12px 14px;margin-bottom:8px;\"><div style=\"display:flex;justify-content:space-between;align-items:baseline;gap:12px;\"><div style=\"font-size:0.95rem;font-weight:800;color:var(--app-text);\">USAA<span style=\"font-size:0.68rem;font-weight:600;color:var(--app-subtle);margin-left:8px;\">Alfa &lt;b&gt;&amp;</span></div><div style=\"font-size:1.15rem;font-weight:800;color:var(--app-primary);\">72.3<span style=\"font-size:0.62rem;color:var(--app-subtle);font-weight:600;\">/100</span></div></div><div style=\"font-size:0.70rem;color:var(--app-muted);margin-top:5px;line-height:1.4;\">Forte · acima de 80% do universo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:3px solid var(--app-muted);border-radius:10px;padding:12px 14px;margin-bottom:8px;\"><div style=\"display:flex;justify-content:space-between;align-items:baseline;gap:12px;\"><div style=\"font-size:0.95rem;font-weight:800;color:var(--app-text);\">USBB<span style=\"font-size:0.68rem;font-weight:600;color:var(--app-subtle);margin-left:8px;\">Beta</span></div><div style=\"font-size:1.15rem;font-weight:800;color:var(--app-muted);\">—<span style=\"font-size:0.62rem;color:var(--app-subtle);font-weight:600;\">/100</span></div></div><div style=\"font-size:0.70rem;color:var(--app-muted);margin-top:5px;line-height:1.4;\"></div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Sem nota apurada: USCC."
+    ],
+    {}
+   ]
+  ]
+ },
+ "db_fiis_sem_validacao": {
+  "lacunas": [
+   [
+    "aviso_lacuna",
+    [
+     "Sem nota apurada: DDDD11. O fundo não está no snapshot de seleção de FIIs."
+    ],
+    {
+     "codigo": "tela.carteira.db_sem_nota",
+     "entidade": "fiis"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "A metodologia de FIIs está sem validação point-in-time aprovada nesta sessão: as notas servem para diligência, não como recomendação publicada."
+    ],
+    {
+     "codigo": "carteira.db_fii_sem_validacao_pit"
+    }
+   ]
+  ],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 🏢 Estes FIIs contra os pares do mesmo tipo"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:3px solid var(--app-primary);border-radius:10px;padding:12px 14px;margin-bottom:8px;\"><div style=\"display:flex;justify-content:space-between;align-items:baseline;gap:12px;\"><div style=\"font-size:0.95rem;font-weight:800;color:var(--app-text);\">CCCC11<span style=\"font-size:0.68rem;font-weight:600;color:var(--app-subtle);margin-left:8px;\">Tijolo</span></div><div style=\"font-size:1.15rem;font-weight:800;color:var(--app-primary);\">60.0<span style=\"font-size:0.62rem;color:var(--app-subtle);font-weight:600;\">/100</span></div></div><div style=\"font-size:0.70rem;color:var(--app-muted);margin-top:5px;line-height:1.4;\">Validado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-left:3px solid var(--app-warning);border-radius:10px;padding:12px 14px;margin-bottom:8px;\"><div style=\"display:flex;justify-content:space-between;align-items:baseline;gap:12px;\"><div style=\"font-size:0.95rem;font-weight:800;color:var(--app-text);\">DDDD11<span style=\"font-size:0.68rem;font-weight:600;color:var(--app-subtle);margin-left:8px;\">Papel</span></div><div style=\"font-size:1.15rem;font-weight:800;color:var(--app-warning);\">40.0<span style=\"font-size:0.62rem;color:var(--app-subtle);font-weight:600;\">/100</span></div></div><div style=\"font-size:0.70rem;color:var(--app-muted);margin-top:5px;line-height:1.4;\">Só diligência</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Sem nota apurada: DDDD11."
+    ],
+    {}
+   ]
+  ]
+ },
+ "db_sem_linhas": {
+  "lacunas": [],
+  "retorno": null,
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 🌎 Estas posições contra o universo de ações dos EUA"
+    ],
+    {}
+   ],
+   [
+    "info",
+    [
+     "Nenhum ativo desta classe para comparar."
+    ],
+    {}
+   ]
+  ]
+ },
+ "db_vazio_dict": {
+  "lacunas": [],
+  "retorno": null,
+  "st": []
+ },
+ "nota_vacancia_direta": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "Vacância financeira: o Fundamentus não a publica; veio da vitrine da Seleção de FIIs (relatorio_gerencial), referência de 2026-09-30 a 2026-09-30, por fundo. Relatório gerencial antigo entra na média com a data que tem — confira a referência antes de comparar com a vacância física, que é a do Fundamentus de hoje."
+    ],
+    {
+     "codigo": "carteira.valuation_vacancia_financeira_fonte"
+    }
+   ]
+  ],
+  "retorno": null,
+  "st": []
+ },
+ "val_acoes_colunas3": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "DY: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "DY"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "P/L: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/L"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "P/VP: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/VP"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "PSR: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "PSR"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBITDA: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBITDA"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBIT: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBIT"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "ROE: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "ROE"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "ROIC: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "ROIC"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Margem líquida: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Margem líquida"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Cresc. receita 5a: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Cresc. receita 5a"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Dív. bruta/Patrim.: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Dív. bruta/Patrim."
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "DY (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "DY (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "P/L (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/L (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "P/VP (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/VP (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "PSR (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "PSR (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBITDA (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBITDA (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBIT (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBIT (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "ROE (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "ROE (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "ROIC (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "ROIC (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Margem líquida (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Margem líquida (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Cresc. receita 5a (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Cresc. receita 5a (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Dív. bruta/Patrim. (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Dív. bruta/Patrim. (pelo custo)"
+    }
+   ]
+  ],
+  "retorno": [
+   {
+    "cresc_rec_5a": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "div_brut_patrim": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "dy": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 5.0
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "marg_liq": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pl": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 15.0
+    },
+    "psr": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pvp": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 1.5
+    },
+    "roe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 15.0
+    },
+    "roic": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   },
+   {
+    "cresc_rec_5a": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "div_brut_patrim": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "dy": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 5.5
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "marg_liq": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pl": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 17.5
+    },
+    "psr": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pvp": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 1.25
+    },
+    "roe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 17.5
+    },
+    "roic": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   }
+  ],
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias de Ações na carteira"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo valor de mercado**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     3
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">DY</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">5.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/L</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">15.00x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/VP</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">1.50x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     3
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">PSR</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBITDA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBIT</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     3
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROE</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">15.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROIC</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Margem líquida</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     3
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Cresc. receita 5a</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Dív. bruta/Patrim.</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo custo de aquisição**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     3
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">DY</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">5.50%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/L</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">17.50x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/VP</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">1.25x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     3
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">PSR</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBITDA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBIT</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     3
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROE</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">17.50%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROIC</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Margem líquida</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     3
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Cresc. receita 5a</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Dív. bruta/Patrim.</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Média aritmética ponderada dos ativos COM dado válido nesta classe: a primeira grade pesa cada ativo pelo valor de mercado de hoje; a segunda, pelo custo de aquisição (o total investido nele). Ativo que se valorizou pesa mais na primeira; o que caiu, na segunda. Os indicadores são os de hoje nas duas grades: só o peso muda. Múltiplo nulo ou negativo é excluído (indefinido, não barato); margem e crescimento negativos entram, porque são observação legítima. Não é múltiplo contábil consolidado nem previsão de retorno."
+    ],
+    {}
+   ]
+  ]
+ },
+ "val_custo_desconhecido_parcial": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "P/L: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/L"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/S: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/S"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "EV/EBITDA: 1 ativo(s) · 25.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "EV/EBITDA"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBIT: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBIT"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/FCF: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/FCF"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "ROE: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "ROE"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Margem líquida: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Margem líquida"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "FCF yield: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "FCF yield"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Retorno ao acionista: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Retorno ao acionista"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Dividend yield: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Dividend yield"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Fora da média pelo custo, sem custo de aquisição conhecido: USBB. O custo não existe na fonte, ou está em dólar sem o câmbio da compra; não é zero nem o valor de hoje."
+    ],
+    {
+     "codigo": "tela.carteira.valuation_classe_custo_desconhecido",
+     "entidade": "exterior"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "P/L (pelo custo): 1 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/L (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/S (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/S (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "EV/EBITDA (pelo custo): 1 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "EV/EBITDA (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBIT (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBIT (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/FCF (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/FCF (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "ROE (pelo custo): 1 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "ROE (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Margem líquida (pelo custo): 1 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Margem líquida (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "FCF yield (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "FCF yield (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Retorno ao acionista (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Retorno ao acionista (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Dividend yield (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Dividend yield (pelo custo)"
+    }
+   ]
+  ],
+  "retorno": [
+   {
+    "dividend_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 1,
+     "coverage": 0.25,
+     "value": 10.0
+    },
+    "fcf_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "net_margin": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 12.5
+    },
+    "p_fcf": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_s": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 12.5
+    },
+    "roe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 17.5
+    },
+    "shareholder_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   },
+   {
+    "dividend_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 1,
+     "coverage": 1.0,
+     "value": 10.0
+    },
+    "fcf_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "net_margin": {
+     "assets": 1,
+     "coverage": 1.0,
+     "value": 5.0
+    },
+    "p_fcf": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_s": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pe": {
+     "assets": 1,
+     "coverage": 1.0,
+     "value": 20.0
+    },
+    "roe": {
+     "assets": 1,
+     "coverage": 1.0,
+     "value": 10.0
+    },
+    "shareholder_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   }
+  ],
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias de Exterior na carteira"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo valor de mercado**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/L</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">12.50x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/S</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBITDA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">10.00x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBIT</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/FCF</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROE</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">17.50%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Margem líquida</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">12.50%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">FCF yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Retorno ao acionista</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Dividend yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo custo de aquisição**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/L</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">20.00x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/S</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBITDA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">10.00x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBIT</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/FCF</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROE</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">10.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Margem líquida</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">5.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">FCF yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Retorno ao acionista</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Dividend yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Média aritmética ponderada dos ativos COM dado válido nesta classe: a primeira grade pesa cada ativo pelo valor de mercado de hoje; a segunda, pelo custo de aquisição (o total investido nele). Ativo que se valorizou pesa mais na primeira; o que caiu, na segunda. Os indicadores são os de hoje nas duas grades: só o peso muda. Múltiplo nulo ou negativo é excluído (indefinido, não barato); margem e crescimento negativos entram, porque são observação legítima. Não é múltiplo contábil consolidado nem previsão de retorno."
+    ],
+    {}
+   ]
+  ]
+ },
+ "val_exterior_com_dado": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "P/L: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/L"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/S: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/S"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "EV/EBITDA: 1 ativo(s) · 25.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "EV/EBITDA"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBIT: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBIT"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/FCF: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/FCF"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "ROE: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "ROE"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Margem líquida: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Margem líquida"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "FCF yield: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "FCF yield"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Retorno ao acionista: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Retorno ao acionista"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Dividend yield: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Dividend yield"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "P/L (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/L (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/S (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/S (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "EV/EBITDA (pelo custo): 1 ativo(s) · 28.6% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "EV/EBITDA (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBIT (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBIT (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/FCF (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/FCF (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "ROE (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "ROE (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Margem líquida (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Margem líquida (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "FCF yield (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "FCF yield (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Retorno ao acionista (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Retorno ao acionista (pelo custo)"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Dividend yield (pelo custo): 0 ativo(s) · 0.0% do custo da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Dividend yield (pelo custo)"
+    }
+   ]
+  ],
+  "retorno": [
+   {
+    "dividend_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 1,
+     "coverage": 0.25,
+     "value": 10.0
+    },
+    "fcf_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "net_margin": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 12.5
+    },
+    "p_fcf": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_s": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 12.5
+    },
+    "roe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 17.5
+    },
+    "shareholder_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   },
+   {
+    "dividend_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 1,
+     "coverage": 0.2857142857142857,
+     "value": 10.0
+    },
+    "fcf_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "net_margin": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 12.142857142857142
+    },
+    "p_fcf": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_s": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 12.857142857142858
+    },
+    "roe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 17.142857142857142
+    },
+    "shareholder_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   }
+  ],
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias de Exterior na carteira"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo valor de mercado**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/L</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">12.50x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/S</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBITDA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">10.00x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBIT</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/FCF</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROE</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">17.50%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Margem líquida</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">12.50%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">FCF yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Retorno ao acionista</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Dividend yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo custo de aquisição**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/L</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">12.86x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/S</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBITDA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">10.00x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBIT</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/FCF</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROE</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">17.14%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Margem líquida</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">12.14%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">FCF yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Retorno ao acionista</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Dividend yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Média aritmética ponderada dos ativos COM dado válido nesta classe: a primeira grade pesa cada ativo pelo valor de mercado de hoje; a segunda, pelo custo de aquisição (o total investido nele). Ativo que se valorizou pesa mais na primeira; o que caiu, na segunda. Os indicadores são os de hoje nas duas grades: só o peso muda. Múltiplo nulo ou negativo é excluído (indefinido, não barato); margem e crescimento negativos entram, porque são observação legítima. Não é múltiplo contábil consolidado nem previsão de retorno."
+    ],
+    {}
+   ]
+  ]
+ },
+ "val_exterior_sem_media": {
+  "lacunas": [
+   [
+    "aviso_lacuna",
+    [
+     "Nenhum indicador desta classe pôde ser agregado com os dados carregados agora. Ausência de dado não é zero — a média não existe, e não vale a pena exibir um número que não descreve ativo nenhum."
+    ],
+    {
+     "codigo": "tela.carteira.valuation_classe_sem_media",
+     "entidade": "exterior"
+    }
+   ]
+  ],
+  "retorno": [
+   {
+    "dividend_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "fcf_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "net_margin": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_fcf": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_s": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pe": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "roe": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "shareholder_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   },
+   {
+    "dividend_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "fcf_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "net_margin": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_fcf": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_s": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pe": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "roe": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "shareholder_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   }
+  ],
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias de Exterior na carteira"
+    ],
+    {}
+   ],
+   [
+    "info",
+    [
+     "Esta análise não está disponível no momento."
+    ],
+    {}
+   ]
+  ]
+ },
+ "val_fiis_vacancia": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "DY: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "DY"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "P/VP: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/VP"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Vacância física: 1 ativo(s) · 50.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Vacância física"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Vacância financeira: 1 ativo(s) · 50.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Vacância financeira"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "DY (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "DY (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "P/VP (pelo custo): 2 ativo(s) · 100.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/VP (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Vacância física (pelo custo): 1 ativo(s) · 50.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Vacância física (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Vacância financeira (pelo custo): 1 ativo(s) · 50.0% do custo da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Vacância financeira (pelo custo)"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Vacância financeira: o Fundamentus não a publica; veio da vitrine da Seleção de FIIs (relatorio_gerencial), referência de 2026-09-30 a 2026-09-30, por fundo. Relatório gerencial antigo entra na média com a data que tem — confira a referência antes de comparar com a vacância física, que é a do Fundamentus de hoje."
+    ],
+    {
+     "codigo": "carteira.valuation_vacancia_financeira_fonte"
+    }
+   ]
+  ],
+  "retorno": [
+   {
+    "dy": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 9.0
+    },
+    "pvp": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 0.75
+    },
+    "vacancia_financ": {
+     "assets": 1,
+     "coverage": 0.5,
+     "value": 4.0
+    },
+    "vacancia_media": {
+     "assets": 1,
+     "coverage": 0.5,
+     "value": 5.0
+    }
+   },
+   {
+    "dy": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 9.0
+    },
+    "pvp": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 0.75
+    },
+    "vacancia_financ": {
+     "assets": 1,
+     "coverage": 0.5,
+     "value": 4.0
+    },
+    "vacancia_media": {
+     "assets": 1,
+     "coverage": 0.5,
+     "value": 5.0
+    }
+   }
+  ],
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias de FIIs na carteira"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo valor de mercado**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">DY</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">9.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/VP</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">0.75x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Vacância física</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">5.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Vacância financeira</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">4.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo custo de aquisição**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">DY</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">9.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/VP</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">0.75x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Vacância física</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">5.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Vacância financeira</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">4.00%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo custo</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "caption",
+    [
+     "Média aritmética ponderada dos ativos COM dado válido nesta classe: a primeira grade pesa cada ativo pelo valor de mercado de hoje; a segunda, pelo custo de aquisição (o total investido nele). Ativo que se valorizou pesa mais na primeira; o que caiu, na segunda. Os indicadores são os de hoje nas duas grades: só o peso muda. Múltiplo nulo ou negativo é excluído (indefinido, não barato); margem e crescimento negativos entram, porque são observação legítima. Não é múltiplo contábil consolidado nem previsão de retorno."
+    ],
+    {}
+   ]
+  ]
+ },
+ "val_sem_custo": {
+  "lacunas": [
+   [
+    "detalhe_tecnico",
+    [
+     "P/L: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "P/L"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/S: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/S"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "EV/EBITDA: 1 ativo(s) · 25.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "EV/EBITDA"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "EV/EBIT: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "EV/EBIT"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "P/FCF: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "P/FCF"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "ROE: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "ROE"
+    }
+   ],
+   [
+    "detalhe_tecnico",
+    [
+     "Margem líquida: 2 ativo(s) · 100.0% do valor da classe"
+    ],
+    {
+     "codigo": "carteira.valuation_cobertura",
+     "entidade": "Margem líquida"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "FCF yield: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "FCF yield"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Retorno ao acionista: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Retorno ao acionista"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Dividend yield: 0 ativo(s) · 0.0% do valor da classe"
+    ],
+    {
+     "codigo": "tela.carteira.valuation_sem_media",
+     "entidade": "Dividend yield"
+    }
+   ],
+   [
+    "aviso_lacuna",
+    [
+     "Nenhuma posição desta classe com indicador válido tem custo de aquisição positivo; a média pelo custo não foi apurada."
+    ],
+    {
+     "codigo": "tela.carteira.valuation_classe_sem_custo",
+     "entidade": "exterior"
+    }
+   ]
+  ],
+  "retorno": [
+   {
+    "dividend_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 1,
+     "coverage": 0.25,
+     "value": 10.0
+    },
+    "fcf_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "net_margin": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 12.5
+    },
+    "p_fcf": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_s": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 12.5
+    },
+    "roe": {
+     "assets": 2,
+     "coverage": 1.0,
+     "value": 17.5
+    },
+    "shareholder_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   },
+   {
+    "dividend_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebit": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "ev_ebitda": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "fcf_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "net_margin": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_fcf": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "p_s": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "pe": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "roe": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    },
+    "shareholder_yield": {
+     "assets": 0,
+     "coverage": 0.0,
+     "value": null
+    }
+   }
+  ],
+  "st": [
+   [
+    "markdown",
+    [
+     "##### 📐 Médias de Exterior na carteira"
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo valor de mercado**"
+    ],
+    {}
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/L</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">12.50x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/S</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBITDA</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">10.00x</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">EV/EBIT</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">P/FCF</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">ROE</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">17.50%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Margem líquida</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">12.50%</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">FCF yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "columns",
+    [
+     4
+    ],
+    {}
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Retorno ao acionista</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "<div style=\"background:var(--app-surface);border:1px solid var(--app-border);border-radius:10px;padding:14px 14px 12px;height:100%;\"><div style=\"font-size:0.58rem;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);margin-bottom:6px;\">Dividend yield</div><div style=\"font-size:1.35rem;font-weight:800;color:var(--app-text);letter-spacing:-0.02em;line-height:1.1;margin-bottom:5px;\">—</div><div style=\"font-size:0.68rem;color:var(--app-subtle);line-height:1.3;\">média ponderada pelo valor de mercado</div></div>"
+    ],
+    {
+     "unsafe_allow_html": true
+    }
+   ],
+   [
+    "markdown",
+    [
+     "**Pelo custo de aquisição**"
+    ],
+    {}
+   ],
+   [
+    "info",
+    [
+     "Sem custo de aquisição conhecido para os ativos com indicador — a média pelo custo não existe."
+    ],
+    {}
+   ],
+   [
+    "caption",
+    [
+     "Média aritmética ponderada dos ativos COM dado válido nesta classe: a primeira grade pesa cada ativo pelo valor de mercado de hoje; a segunda, pelo custo de aquisição (o total investido nele). Ativo que se valorizou pesa mais na primeira; o que caiu, na segunda. Os indicadores são os de hoje nas duas grades: só o peso muda. Múltiplo nulo ou negativo é excluído (indefinido, não barato); margem e crescimento negativos entram, porque são observação legítima. Não é múltiplo contábil consolidado nem previsão de retorno."
+    ],
+    {}
+   ]
+  ]
+ }
+}
