@@ -532,7 +532,8 @@ export const desempenhoVazioFixture: DesempenhoInvest = {
 // ── Posições da Carteira (sintético) ──
 const linhaPos = (o: Partial<LinhaPosicao> & { ticker: string }): LinhaPosicao => ({
   tag: null, nome: null, total_investido: 1000, quantidade_texto: "100", dividendos_12m: 50, preco_medio: 10, preco_medio_usd: null,
-  valor_mercado: 1200, rentab_pct: 20, pct_patrimonio: 25, largura_peso: 100, pct_setor: 100, setor: "Bancos",
+  valor_mercado: 1200, rentab_pct: 20, rentab_seta: "▲", rentab_texto: "20,0%", rentab_tom: "positivo",
+  pct_patrimonio: 25, largura_peso: 100, pct_setor: 100, setor: "Bancos",
   aporte_texto: "01/01/2024", aporte_nota: "2 anos de carteira", corretoras: ["Corretora X"], ...o,
 })
 const grupoPos = (grupo: string, cor: string, icone: string, linhas: LinhaPosicao[]): GrupoPosicoes => ({
@@ -565,13 +566,14 @@ export const posicoesFixture: PosicoesInvest = {
     ],
     grupos: [
       grupoPos("Ações", "#4C9BE8", "📈", [linhaPos({ ticker: "AAAA3", nome: "Empresa A", dividendos_12m: null, preco_medio: null })]),
-      grupoPos("FIIs", "#E84C9B", "🏢", [linhaPos({ ticker: "CCCC11", setor: "Logística", rentab_pct: -5 })]),
+      grupoPos("FIIs", "#E84C9B", "🏢", [linhaPos({ ticker: "CCCC11", setor: "Logística", rentab_pct: -5, rentab_seta: "▼", rentab_texto: "5,0%", rentab_tom: "negativo" })]),
       grupoPos("Exterior", "#F5A623", "🌎", [linhaPos({ ticker: "ZZZZ34", tag: "USD", preco_medio: 2400, preco_medio_usd: 480, corretoras: [] })]),
       grupoPos("Renda Fixa", "#2ECC71", "🏦", [linhaPos({ ticker: "TIPCA2029", tag: "IPCA+", aporte_texto: null, aporte_nota: null })]),
     ],
-    total: { n: 4, total_investido: 4000, dividendos_12m: 150, valor_mercado: 4800, pct_patrimonio: 100 },
+    total: { n: 4, rotulo: "Total · 4 ativos", total_investido: 4000, dividendos_12m: 150, valor_mercado: 4800, pct_patrimonio: 100 },
     rodape: [["Valores em R$", "; ativo em dólar convertido pelo câmbio da carteira. "]],
     aviso_ausentes: "corretoras",
+    aviso_ausentes_texto: ["Indisponível agora:", ' corretoras — as células que dependem disso ficam "—".'],
   },
   classes: [classePos("Ações", "#4C9BE8", "AAAA3"), classePos("FIIs", "#E84C9B", "CCCC11")],
   avisos: [], detalhes: [],

@@ -49,8 +49,8 @@ describe("Análise › Posições da Carteira", () => {
     expect(rodape).toHaveTextContent('Indisponível agora: corretoras — as células que dependem disso ficam "—".')
   })
 
-  it("sem aviso_ausentes, o rodapé não fala de indisponível", async () => {
-    montar({ ...posicoesFixture, tabela: { ...posicoesFixture.tabela!, aviso_ausentes: null } })
+  it("sem aviso_ausentes_texto, o rodapé não fala de indisponível", async () => {
+    montar({ ...posicoesFixture, tabela: { ...posicoesFixture.tabela!, aviso_ausentes: null, aviso_ausentes_texto: null } })
     expect(await screen.findByTestId("pos-rodape")).not.toHaveTextContent("Indisponível agora")
   })
 
@@ -81,6 +81,34 @@ describe("Análise › Posições da Carteira", () => {
     expect(pontos).toHaveLength(1)
     expect(pontos[0].style.background).toContain("var(--cor-positivo)")
     expect(pontos[0].closest("[data-testid=card-metrica]")).toHaveTextContent("Métrica 11")
+  })
+
+  it("texto legível: iniciais e selo não usam a cor crua da classe", async () => {
+    montar()
+    fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
+    const card = await screen.findByTestId("card-AAAA3")
+    const iniciais = within(card).getByTestId("card-iniciais")
+    const selo = within(card).getByTestId("card-classe")
+    for (const el of [iniciais, selo]) {
+      expect(el.style.color).toBe("var(--texto)")
+      expect(el.style.color.toLowerCase()).not.toContain("#4c9be8")
+    }
+  })
+
+  it("rentabilidade ausente não desenha seta", async () => {
+    const f = structuredClone(posicoesFixture)
+    Object.assign(f.tabela!.grupos[0].linhas[0], { rentab_pct: null, rentab_seta: null, rentab_texto: null, rentab_tom: null })
+    montar(f)
+    const linha = await screen.findByTestId("pos-AAAA3")
+    expect(linha).not.toHaveTextContent("▲")
+    expect(linha).not.toHaveTextContent("▼")
+  })
+
+  it("valores nulos viram — sem quebrar", async () => {
+    const f = structuredClone(posicoesFixture)
+    Object.assign(f.tabela!.grupos[0].linhas[0], { total_investido: null, valor_mercado: null, pct_patrimonio: null, largura_peso: null })
+    montar(f)
+    expect(await screen.findByTestId("pos-AAAA3")).toHaveTextContent("—")
   })
 
   it("sem logo, não desenha a imagem", async () => {

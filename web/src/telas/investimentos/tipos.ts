@@ -225,22 +225,26 @@ export interface DesempenhoInvest {
 export interface ColunaPosicoes { rotulo: string; alinhamento: "l" | "r" | "c"; dica: string }
 export interface LinhaPosicao {
   ticker: string; tag: string | null; nome: string | null
-  total_investido: number; quantidade_texto: string; dividendos_12m: number | null
+  total_investido: number | null; quantidade_texto: string; dividendos_12m: number | null
   preco_medio: number | null; preco_medio_usd: number | null
-  valor_mercado: number; rentab_pct: number | null
-  pct_patrimonio: number; largura_peso: number; pct_setor: number | null; setor: string
+  valor_mercado: number | null; rentab_pct: number | null
+  /** Seta, texto e tom da rentabilidade, prontos (o front só desenha); os três são null sem rentabilidade. */
+  rentab_seta: string | null; rentab_texto: string | null; rentab_tom: "positivo" | "negativo" | null
+  pct_patrimonio: number | null; largura_peso: number | null; pct_setor: number | null; setor: string
   aporte_texto: string | null; aporte_nota: string | null; corretoras: string[]
 }
 export interface GrupoPosicoes {
   grupo: string; cor: string; icone: string; rotulo_n: string
-  total_investido: number; dividendos_12m: number | null; valor_mercado: number; pct_patrimonio: number
+  total_investido: number | null; dividendos_12m: number | null; valor_mercado: number | null; pct_patrimonio: number | null
   linhas: LinhaPosicao[]
 }
 export interface TabelaPosicoes {
   titulo: string; n_ativos: number; n_tipos: number; rotulo_tipos: string
   colunas: ColunaPosicoes[]; grupos: GrupoPosicoes[]
-  total: { n: number; total_investido: number | null; dividendos_12m: number | null; valor_mercado: number | null; pct_patrimonio: number | null }
+  total: { n: number; rotulo: string; total_investido: number | null; dividendos_12m: number | null; valor_mercado: number | null; pct_patrimonio: number | null }
   rodape: [string, string][]; aviso_ausentes: string | null
+  /** Frase do rodapé quando falta fonte: [trecho em negrito, texto que segue]; null sem ausência. */
+  aviso_ausentes_texto: [string, string] | null
 }
 export type TomCard = "positivo" | "negativo" | "neutro" | "alerta" | "invest" | "suave" | "sem_base" | "muted"
 export interface MetricaCard { rotulo: string; valor: string; tom: TomCard; eh_cotacao: boolean }
@@ -250,8 +254,8 @@ export interface CardAtivo {
 }
 export interface ClasseCards {
   cabecalho: {
-    nome: string; cor: string; n: number; rotulo_n: string; valor_mercado: number; valor_mercado_texto: string
-    pct_carteira: number; pct_texto: string; retorno_pct: number; retorno_texto: string; seta: string; tom: TomCard
+    nome: string; cor: string; n: number; rotulo_n: string; valor_mercado: number | null; valor_mercado_texto: string
+    pct_carteira: number | null; pct_texto: string; retorno_pct: number | null; retorno_texto: string; seta: string; tom: TomCard
   }
   cards: CardAtivo[]
 }

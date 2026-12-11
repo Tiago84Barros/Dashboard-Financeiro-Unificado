@@ -42,7 +42,6 @@ function CelulaAtivo({ l }: { l: LinhaPosicao }) {
 }
 
 function Linha({ l, cor }: { l: LinhaPosicao; cor: string }) {
-  const r = l.rentab_pct
   return (
     <tr data-testid={`pos-${l.ticker}`} className="border-t" style={{ borderColor: "var(--borda)" }}>
       <th scope="row" className="sticky left-0 z-[1] px-3 py-2 text-left" style={{ background: "var(--cartao)" }}><CelulaAtivo l={l} /></th>
@@ -55,13 +54,13 @@ function Linha({ l, cor }: { l: LinhaPosicao; cor: string }) {
       </td>
       <td className="px-3 py-2 text-right">
         {dinheiro(l.valor_mercado)}
-        {valido(r) && <Menor cor={r >= 0 ? corDoTom("positivo") : corDoTom("negativo")}>{r >= 0 ? "▲" : "▼"} {casasFixas(Math.abs(r), 1)}%</Menor>}
+        {l.rentab_texto && l.rentab_tom && <Menor cor={corDoTom(l.rentab_tom)}>{l.rentab_seta} {l.rentab_texto}</Menor>}
       </td>
       <td className="px-3 py-2 text-right">
         <div className="flex items-center justify-end gap-2">
           {pct(l.pct_patrimonio, 2)}
           <span aria-hidden className="inline-block h-1.5 w-14 rounded-full" style={{ background: "var(--borda)" }}>
-            <span className="block h-1.5 rounded-full" style={{ width: `${l.largura_peso}%`, background: cor }} />
+            <span className="block h-1.5 rounded-full" style={{ width: `${valido(l.largura_peso) ? l.largura_peso : 0}%`, background: cor }} />
           </span>
         </div>
       </td>
@@ -113,7 +112,7 @@ function Tabela({ t }: { t: TabelaPosicoes }) {
           {t.grupos.map((g) => (
             <li key={g.grupo} className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs" style={{ borderColor: "var(--borda)" }}>
               <i aria-hidden className="inline-block h-2 w-2 rounded-sm" style={{ background: g.cor }} />
-              {g.grupo} <b>{casasFixas(g.pct_patrimonio, 1)}%</b>
+              {g.grupo} <b>{pct(g.pct_patrimonio, 1)}</b>
             </li>
           ))}
         </ul>
@@ -140,7 +139,7 @@ function Tabela({ t }: { t: TabelaPosicoes }) {
           <tfoot>
             <tr data-testid="pos-total" className="border-t-2 font-extrabold" style={{ borderColor: "var(--borda)" }}>
               <th scope="row" className="sticky bottom-0 left-0 z-[3] px-3 py-3 text-left text-xs uppercase tracking-wide" style={{ background: "var(--cartao)" }}>
-                Total · {total.n} ativos
+                {total.rotulo}
               </th>
               <td className="sticky bottom-0 z-[2] px-3 py-3 text-right" style={{ background: "var(--cartao)" }}>{dinheiro(total.total_investido)}</td>
               <td className="sticky bottom-0 z-[2]" style={{ background: "var(--cartao)" }} />
@@ -155,7 +154,7 @@ function Tabela({ t }: { t: TabelaPosicoes }) {
       </div>
       <p data-testid="pos-rodape" className="border-t px-4 py-3 text-xs leading-relaxed" style={{ borderColor: "var(--borda)", ...suave }}>
         {t.rodape.map(([neg, texto], i) => <span key={i}><b style={{ color: "var(--texto)" }}>{neg}</b>{texto}</span>)}
-        {t.aviso_ausentes && <> <b style={{ color: "var(--texto)" }}>Indisponível agora:</b> {t.aviso_ausentes} — as células que dependem disso ficam "—".</>}
+        {t.aviso_ausentes_texto && <> <b style={{ color: "var(--texto)" }}>{t.aviso_ausentes_texto[0]}</b>{t.aviso_ausentes_texto[1]}</>}
       </p>
     </div>
   )
@@ -166,8 +165,8 @@ function Card({ c }: { c: CardAtivo }) {
     <div data-testid={`card-${c.ticker}`} className="rounded-md border border-t-4 p-3"
          style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderTopColor: c.cor }}>
       <div className="mb-2 flex items-center gap-2">
-        <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[0.6rem] font-bold"
-              style={{ background: c.cor, color: "#fff" }}>
+        <span data-testid="card-iniciais" className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[0.6rem] font-bold"
+              style={{ background: `color-mix(in srgb, ${c.cor} 25%, var(--cartao))`, color: "var(--texto)" }}>
           {c.iniciais}
           {c.logo && (
             <img src={c.logo} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain"
@@ -180,7 +179,7 @@ function Card({ c }: { c: CardAtivo }) {
         </div>
       </div>
       <span data-testid="card-classe" className="mb-2 inline-block rounded px-1.5 py-0.5 text-[0.58rem] font-bold uppercase tracking-widest"
-            style={{ background: `${c.cor}33`, color: c.cor }}>{c.classe}</span>
+            style={{ background: `${c.cor}33`, color: "var(--texto)" }}>{c.classe}</span>
       <dl className="space-y-1 text-sm">
         {c.metricas.map((m, i) => (
           <div key={`${m.rotulo}-${i}`} data-testid="card-metrica" className="flex items-baseline justify-between gap-2">
