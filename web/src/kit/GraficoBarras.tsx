@@ -2,9 +2,9 @@ import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContaine
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
-import { TooltipMoeda } from "./TooltipMoeda"
+import { type ExtraTooltip, TooltipMoeda } from "./TooltipMoeda"
 
-export interface Serie { chave: string; nome: string; cor?: string; pontos?: boolean }
+export interface Serie { chave: string; nome: string; cor?: string; pontos?: boolean; area?: boolean }
 
 interface Props {
   rotulo: string
@@ -19,15 +19,20 @@ interface Props {
   horizontal?: boolean
   /** Linha tracejada num valor (ex.: a média); o valor vem pronto da API. */
   referencia?: { valor: number; rotulo: string }
+  /** Com `empilhado`: positivos empilham acima de zero e negativos abaixo. */
+  sinal?: boolean
+  /** Valores da linha de dados mostrados só na dica, sem virar série. */
+  extrasTooltip?: ExtraTooltip[]
 }
 
-export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia }: Props) {
+export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
     <div role="img" aria-label={rotulo} style={{ height: altura }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={dados} layout={horizontal ? "vertical" : "horizontal"}>
+        <BarChart data={dados} layout={horizontal ? "vertical" : "horizontal"}
+                  stackOffset={empilhado && sinal ? "sign" : undefined}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--borda)" />
           {horizontal ? (
             <>
@@ -40,7 +45,7 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
               <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
             </>
           )}
-          <Tooltip content={<TooltipMoeda formatar={formatar} />} />
+          <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
           <Legend />
           {referencia && !horizontal && (
             <ReferenceLine y={referencia.valor} strokeDasharray="6 4" stroke="var(--texto-suave)"

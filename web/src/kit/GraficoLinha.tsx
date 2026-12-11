@@ -1,4 +1,4 @@
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
@@ -23,17 +23,23 @@ export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moed
   return (
     <div role="img" aria-label={rotulo} style={{ height: altura }}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={dados}>
+        <ComposedChart data={dados}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--borda)" />
           <XAxis dataKey={categoria} stroke="var(--texto-suave)" />
           <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
           <Legend />
-          {series.map((s, i) => (
-            <Line key={s.chave} dataKey={s.chave} name={s.nome} stroke={s.cor ?? corCategoria(i)}
-                  dot={s.pontos ? { r: 3 } : false} strokeWidth={2} isAnimationActive={!menosMovimento} />
-          ))}
-        </LineChart>
+          {series.map((s, i) => {
+            const cor = s.cor ?? corCategoria(i)
+            return s.area ? (
+              <Area key={s.chave} type="linear" dataKey={s.chave} name={s.nome} stroke={cor} fill={cor}
+                    fillOpacity={0.18} strokeWidth={2} dot={s.pontos ? { r: 3 } : false} isAnimationActive={!menosMovimento} />
+            ) : (
+              <Line key={s.chave} dataKey={s.chave} name={s.nome} stroke={cor}
+                    dot={s.pontos ? { r: 3 } : false} strokeWidth={2} isAnimationActive={!menosMovimento} />
+            )
+          })}
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   )
