@@ -224,6 +224,7 @@ def ceder_exigencia_ate_diversificar(
     *,
     piso: int = PISO_DE_DIVERSIFICACAO,
     elegibilidade: Callable[..., tuple[list[dict], dict]] = apply_integrated_eligibility,
+    da_casa: IntegratedEligibilityPolicy | None = None,
 ) -> UniversoCedido:
     """Devolve o universo que sustenta ``piso`` candidatos, cedendo o mínimo.
 
@@ -236,6 +237,11 @@ def ceder_exigencia_ate_diversificar(
     elegíveis mais a fila de concessão de proteção, que o orquestrador readmite
     em ordem de severidade. Contar só os estritos subestimaria o universo e
     faria a escada ceder exigência que não precisava ceder.
+
+    ``da_casa`` é o padrão até onde a escada pode ceder; sem ele vale o padrão
+    do módulo (piso de renda de 8%). Quem usa o piso pela Selic
+    (``core.fii_piso_renda``) passa aqui a política da casa com o piso da data,
+    para a cessão parar no mesmo nível que a elegibilidade da data usa.
 
     Não monta carteira. O otimizador roda uma vez, no universo escolhido,
     exatamente como já rodava — a lentidão de que o usuário reclamou não pode
@@ -255,7 +261,7 @@ def ceder_exigencia_ate_diversificar(
             elegiveis, relatorio, politica, (), candidatos, no_pedido, piso)
 
     melhor = (elegiveis, relatorio, politica, (), candidatos)
-    for degrau, descricoes in escada(politica):
+    for degrau, descricoes in escada(politica, da_casa):
         elegiveis, relatorio, candidatos = _conta(degrau)
         # Só troca quando o degrau ganha candidato: ceder exigência sem ganhar
         # ativo é pagar proteção por nada, e aconteceria em todo degrau

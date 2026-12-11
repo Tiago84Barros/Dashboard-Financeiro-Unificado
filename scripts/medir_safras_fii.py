@@ -64,6 +64,9 @@ from core.fii_integrated_model import (  # noqa: E402
     _number,
     apply_integrated_eligibility,
 )
+from core.fii_piso_renda import (  # noqa: E402
+    PisoPelaSelic, descricao_do_piso, politica_com_piso,
+)
 from core.fii_safras_carteira import (  # noqa: E402
     PORTOES,
     SEGMENTACOES,
@@ -142,7 +145,9 @@ def _selic_mensal(conn) -> pd.Series:
     return serie.dropna().shift(1, freq="ME")
 
 
-def coletar(conn) -> dict:
+def coletar(conn, piso_selic=None) -> dict:
+    """Coleta as safras de 31/03. ``piso_selic`` liga a opção do piso de renda
+    pela Selic (``core.fii_piso_renda``); sem ela, os 8% fixos da casa."""
     prices, dividends, observations, exposures, funds = _load_frames(conn)
     # Provento da epoca sobre preco da epoca: a mesma escala da validacao PIT.
     fita = _load_fita_mensal(conn)
@@ -170,6 +175,9 @@ def coletar(conn) -> dict:
         # Vazio por data de carga nao e achado: bloqueia com a causa escrita.
         return {"status": "blocked", "blockers": [aviso]}
     s = preparar_snapshots(snaps)
+    # A Selic da data (a mesma do cenário macro da validação PIT) vem ANTES da
+    # elegibilidade: o piso de renda pela Selic precisa dela em cada 31/03.
+    cen = _macro_scenarios(conn, datas)
     elegiveis: dict[int, list[dict]] = {}
     leve: dict[int, list[dict]] = {}
     falhas: dict[int, str] = {}
@@ -179,7 +187,9 @@ def coletar(conn) -> dict:
         linhas = linhas_pit_na_data(ultimo_snapshot_na_data(s, d, idade_max_dias=0))
         leve[d.year] = universo_leve(linhas)
         try:
-            eleg, info = apply_integrated_eligibility(linhas, IntegratedEligibilityPolicy())
+            eleg, info = apply_integrated_eligibility(linhas, politica_com_piso(
+                IntegratedEligibilityPolicy(),
+                (cen.get(d.date().isoformat()) or {}).get("selic"), piso_selic))
         except ColunasDeElegibilidadeAusentes as exc:
             falhas[d.year] = str(exc)
             continue
@@ -191,7 +201,6 @@ def coletar(conn) -> dict:
                                 cobertura_do_segmento(eleg)["com_segmento"],
                             "universo_leve": len(leve[d.year]),
                             "universo_leve_por_tipo": _por_tipo(leve[d.year])}
-    cen = _macro_scenarios(conn, datas)
     selic_decisao = {d.year: cen[d.date().isoformat()]["selic"] / 100.0
                      for d in datas if d.date().isoformat() in cen}
     ifix, nome_bench = carregar_benchmark_fii(conn, returns)
@@ -200,7 +209,8 @@ def coletar(conn) -> dict:
             "benchmark": nome_bench, "selic_decisao": selic_decisao,
             "selic_mensal": _selic_mensal(conn), "falhas": falhas, "contagem": contagem,
             "escala_proventos": escala_proventos,
-            "aviso_gravacao": aviso_parcial}
+            "aviso_gravacao": aviso_parcial,
+            "piso_renda": descricao_do_piso(piso_selic)}
 
 
 def _por_tipo(linhas) -> dict[str, int]:
@@ -356,14 +366,22 @@ def main() -> int:
                     help="safras antes desta só servem de histórico")
     ap.add_argument("--hipotese2", action="store_true",
                     help="variante principal da hipótese 2 decide; o resto informa")
+    ap.add_argument("--piso-selic-margem", type=float, default=None,
+                    help="OPÇÃO DESLIGADA: piso de renda = max(4%%, Selic − margem), "
+                         "margem em p.p.; sem ela valem os 8%% fixos. Não grava.")
     ap.add_argument("--gravar", action="store_true")
     args = ap.parse_args()
+    piso_selic = (None if args.piso_selic_margem is None
+                  else PisoPelaSelic(margem=args.piso_selic_margem / 100.0))
+    if piso_selic is not None and args.gravar:
+        ap.error("--gravar não vale com o piso pela Selic: o arquivo gravado "
+                 "é o de produção, que usa os 8% fixos")
     grade = plano(args)
     engine = create_engine(
         _warehouse_url().replace("postgresql://", "postgresql+psycopg2://"))
     try:
         with engine.connect() as conn:
-            dados = coletar(conn)
+            dados = coletar(conn, piso_selic)
     finally:
         engine.dispose()
     if dados["status"] != "ok":
@@ -373,6 +391,7 @@ def main() -> int:
              "falhas_de_insumo": dados["falhas"], "universo": dados["contagem"],
              "escala_proventos": dados.get("escala_proventos"),
              "aviso_gravacao": dados.get("aviso_gravacao"),
+             "piso_renda": descricao_do_piso(piso_selic),
              "variantes": {}}
     for rotulo, universo, params in grade:
         base = dados["leve"] if universo == "leve" else dados["elegiveis"]
