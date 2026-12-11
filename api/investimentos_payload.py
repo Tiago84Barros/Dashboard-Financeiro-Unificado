@@ -10,7 +10,9 @@ from typing import Any
 
 import pandas as pd
 
+import core.investimentos_cards_tela as ct
 import core.investimentos_desempenho_tela as dt
+import core.investimentos_posicoes_tela as pt
 import core.investimentos_stress_tela as st_
 import core.investimentos_visao_geral_tela as vg
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
@@ -22,7 +24,7 @@ from core import investimentos_painel as painel
 from core import investimentos_risco_tela as risco_tela
 from core.carteira_atribuicao import get_atribuicao_carteira, mes_br
 from core.carteira_risco import get_risco_carteira
-from core.carteira_tabela import get_extras_tabela
+from core.carteira_tabela import get_extras_tabela, montar_tabela
 from core.config import settings
 from core.correlation_analysis import DEFAULT_CORR_PERIOD
 from core.database import get_engine
@@ -44,8 +46,7 @@ _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
 CORRELACAO_INDISPONIVEL = "Não foi possível montar a correlação entre ativos."
 NOTA_CHAT = "O chat da carteira continua no Streamlit por enquanto."
-NOTA_PENDENTE_VG = ("A tabela de posições, as posições em cards por classe e os "
-                    "valuations da carteira ainda estão no Streamlit.")
+NOTA_PENDENTE_VG = "Os valuations da carteira e o editor de preço médio ainda estão no Streamlit."
 NOTA_SUBABA = "Esta subaba ainda está no Streamlit."
 # Mesmos rótulos e ordem do ``st.tabs`` da aba Análise em ``views/investimentos.py``.
 SUBABAS_ANALISE = [
@@ -740,3 +741,20 @@ def montar_analise_desempenho(periodo: str | None = None) -> dict[str, Any]:
         if payload["tem_series"]:
             _guardar_no_cache(_desemp_cache, chave, agora, _DESEMP_TTL_S, copy.deepcopy(payload))
         return payload
+
+
+def montar_analise_posicoes() -> dict[str, Any]:
+    """Tabela "Posições por tipo de ativo" e cards por classe (Análise → Visão Geral)."""
+    carteira = _carteira()
+    posicoes = carteira.get("posicoes") or []
+    avisos: list[str] = []
+    if not posicoes:
+        return {"tem_posicoes": False, "tabela": None, "classes": [], "avisos": avisos, "detalhes": []}
+    proventos = _proventos(avisos) or {}
+    renda_por_ticker = {a["ticker"]: a["total"] for a in proventos.get("por_ativo_12m", [])}
+    extras = ler_fonte("extras da tabela", get_extras_tabela, {}, avisos)
+    tabela = pt.montar_tela_tabela(montar_tabela(posicoes, renda_por_ticker, extras),
+                                   extras.get("fontes_ausentes"))
+    classes = ct.classes_com_cards(posicoes, carteira.get("por_classe") or [], renda_por_ticker)
+    return {"tem_posicoes": True, "tabela": _json_seguro(tabela), "classes": _json_seguro(classes),
+            "avisos": avisos, "detalhes": []}

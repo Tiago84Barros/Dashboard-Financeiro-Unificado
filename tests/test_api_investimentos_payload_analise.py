@@ -120,8 +120,7 @@ def test_visao_geral_kpis_iguais_aos_literais_e_ao_html_da_view(monkeypatch):
 def test_visao_geral_textos_fixos():
     assert ip.NOTA_CHAT == "O chat da carteira continua no Streamlit por enquanto."
     assert ip.NOTA_PENDENTE_VG == (
-        "A tabela de posições, as posições em cards por classe e os "
-        "valuations da carteira ainda estão no Streamlit.")
+        "Os valuations da carteira e o editor de preço médio ainda estão no Streamlit.")
     assert ip.NOTA_SUBABA == "Esta subaba ainda está no Streamlit."
 
 
@@ -458,3 +457,81 @@ def test_desempenho_cache_nao_acumula_assinaturas_vencidas(monkeypatch):
     for _ in range(4):
         ip.montar_analise_desempenho("6M")
     assert len(ip._desemp_cache) == 1
+
+
+# ── Posições e cards por classe (etapa 4e2b) ─────────────────────────────────
+
+def _pos(**kw):
+    p = {"ticker": "AAAA3", "nome": "Empresa A", "classe": "Ações", "setor": "Bancos",
+         "moeda": "BRL", "cor": "#4C9BE8", "quantidade": 100, "preco_medio": 10.0,
+         "preco_atual": 12.0, "total_investido": 1000.0, "valor_mercado": 1200.0,
+         "rentab_pct": 20.0, "rentab_moeda": "BRL", "pct_carteira": 40.0,
+         "custo_fonte": "snapshot", "cotacao_fonte": "live"}
+    p.update(kw)
+    return p
+
+
+def _posicoes_falsas(monkeypatch, extras=None):
+    posicoes = [_pos(), _pos(ticker="CCCC11", nome="Fundo C", classe="FII", setor="Logística",
+                             valor_mercado=2000.0, total_investido=1800.0)]
+    por_classe = [{"nome": "Ações", "cor": "#4C9BE8", "num_ativos": 1, "valor_mercado": 1200.0,
+                   "total_investido": 1000.0, "pct_carteira": 40.0},
+                  {"nome": "FII", "cor": "#E84C9B", "num_ativos": 1, "valor_mercado": 2000.0,
+                   "total_investido": 1800.0, "pct_carteira": 60.0}]
+    monkeypatch.setattr(ip, "_carteira", lambda: {"posicoes": posicoes, "por_classe": por_classe,
+                                                  "data_source": "real"})
+    monkeypatch.setattr(ip, "_proventos",
+                        lambda avisos: {"por_ativo_12m": [{"ticker": "AAAA3", "total": 50.0}]})
+    monkeypatch.setattr(ip, "get_extras_tabela",
+                        extras or (lambda: {"primeiro_aporte": {}, "corretoras": {},
+                                            "fontes_ausentes": ["corretoras"]}))
+
+
+def _sem_escrita_de_lacuna(monkeypatch):
+    def _proibido(*_a, **_k):
+        raise AssertionError("a API não grava lacuna")
+    monkeypatch.setattr("design.lacunas.aviso_lacuna", _proibido)
+    monkeypatch.setattr("design.lacunas.registrar_lacuna", _proibido)
+    monkeypatch.setattr("core.lacunas.registrar_lacuna", _proibido)
+    monkeypatch.setattr("core.lacunas.registro.registrar_lacuna", _proibido)
+
+
+def test_posicoes_monta_tabela_e_cards(monkeypatch):
+    import json
+    _posicoes_falsas(monkeypatch)
+    out = ip.montar_analise_posicoes()
+    assert out["tem_posicoes"] is True
+    assert out["tabela"]["n_ativos"] == 2 and out["tabela"]["aviso_ausentes"] == "corretoras"
+    assert out["classes"][0]["cards"][0]["ticker"] in {"AAAA3", "CCCC11"}
+    json.dumps(out)  # serializável
+
+
+def test_posicoes_sem_posicoes(monkeypatch):
+    monkeypatch.setattr(ip, "_carteira", lambda: {"posicoes": [], "por_classe": [], "data_source": "real"})
+    monkeypatch.setattr(ip, "_proventos", lambda avisos: None)
+    out = ip.montar_analise_posicoes()
+    assert out == {"tem_posicoes": False, "tabela": None, "classes": [], "avisos": [], "detalhes": []}
+
+
+def test_posicoes_extras_falha_vira_aviso(monkeypatch):
+    def quebra():
+        raise RuntimeError("banco")
+    _posicoes_falsas(monkeypatch, extras=quebra)
+    out = ip.montar_analise_posicoes()
+    assert any("Fonte indisponível: extras da tabela" in a for a in out["avisos"])
+    assert out["tabela"] is not None
+
+
+def test_posicoes_nao_escreve_lacuna(monkeypatch):
+    def quebra():
+        raise RuntimeError("banco")
+    _posicoes_falsas(monkeypatch, extras=quebra)
+    monkeypatch.setattr(ip, "_proventos", lambda avisos: None)
+    _sem_escrita_de_lacuna(monkeypatch)
+    assert ip.montar_analise_posicoes()["tem_posicoes"] is True
+
+
+def test_posicoes_carteira_fora_do_ar_vira_503(monkeypatch):
+    monkeypatch.setattr(ip, "get_carteira", _devolve(RuntimeError("banco")))
+    with pytest.raises(ip.TelaIndisponivel):
+        ip.montar_analise_posicoes()
