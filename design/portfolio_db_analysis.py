@@ -13,6 +13,7 @@ from html import escape
 import streamlit as st
 
 from core.investimentos_classe_tela import montar_confronto_universo
+from core.investimentos_tesouro_tela import montar_conjuntura
 from core.user_context import user_cache_data
 from design.lacunas import aviso_lacuna, detalhe_tecnico
 
@@ -94,48 +95,38 @@ def render_db_analysis(classe: str, dados: dict) -> None:
 
 def render_db_macro(dados: dict) -> None:
     """Conjuntura que precifica o título público — não há score de Tesouro."""
-    if not dados:
+    conj = montar_conjuntura(dados)
+    if conj is None:
         return
-    st.markdown("##### 🏦 Conjuntura no banco")
-    if dados.get("erro"):
-        st.warning("A conjuntura não está disponível no momento.")
-        aviso_lacuna(str(dados["erro"]), codigo="tela.carteira.db_macro_indisponivel")
-        return
-    atual = dados.get("atual") or {}
-    campos = (("selic", "Selic"), ("ipca", "IPCA"),
-              ("juros_real_ex_ante", "Juro real ex post"), ("cambio", "Câmbio"))
-    for col, (chave, rotulo) in zip(st.columns(len(campos)), campos):
-        valor = atual.get(chave)
-        texto = "—" if valor is None else f"{float(valor):.2f}"
+    st.markdown(f"##### {conj['titulo']}")
+    if conj["erro"]:
+        st.warning(conj["erro"])
+    for col, card in zip(st.columns(len(conj["cards"])) if conj["cards"] else [],
+                         conj["cards"]):
         with col:
             st.markdown(
                 f'<div style="background:var(--app-surface);border:1px solid var(--app-border);'
                 f'border-radius:10px;padding:14px 14px 12px;">'
                 f'<div style="font-size:0.58rem;font-weight:800;'
                 f'text-transform:uppercase;letter-spacing:0.12em;color:var(--app-subtle);'
-                f'margin-bottom:6px;">{escape(rotulo)}</div>'
+                f'margin-bottom:6px;">{escape(card["rotulo"])}</div>'
                 f'<div style="font-size:1.35rem;font-weight:800;color:var(--app-text);">'
-                f'{texto}</div>'
+                f'{card["valor"]}</div>'
                 f'<div style="font-size:0.68rem;color:var(--app-subtle);">'
-                f'ano {escape(str(atual.get("ano", "—")))}</div>'
+                f'ano {escape(card["ano"])}</div>'
                 f'</div>', unsafe_allow_html=True)
-    anos = dados.get("anos") or []
-    if len(anos) > 1:
+    if conj["anos"]:
         with st.expander("Série recente"):
             st.dataframe(
                 [{"Ano": a["ano"], "Selic": a["selic"], "IPCA": a["ipca"],
                   "Juro real ex post": a["juros_real_ex_ante"],
-                  "Câmbio": a["cambio"]} for a in anos],
+                  "Câmbio": a["cambio"]} for a in conj["anos"]],
                 width="stretch", hide_index=True)
-    st.caption(
-        "Não existe nota de Tesouro Direto: o emissor é único e não há corte "
-        "transversal para ranquear."
-    )
-    detalhe_tecnico(
-        f"Fonte: {dados.get('fonte', 'public.macro')}. As unidades são as "
-        "gravadas na tabela — confira a escala antes de comparar com a taxa "
-        "contratada no seu extrato.",
-        codigo="carteira.db_macro_fonte")
+    if conj["nota"]:
+        st.caption(conj["nota"])
+    for item in conj["lacunas"]:
+        (aviso_lacuna if item["tipo"] == "aviso" else detalhe_tecnico)(
+            item["texto"], codigo=item["codigo"])
 
 
 # ══════════════════════════════════════════════════════════════════════════════

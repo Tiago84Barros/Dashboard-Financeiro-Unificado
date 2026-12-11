@@ -82,9 +82,11 @@ def test_a_tela_nunca_pergunta_a_suficiencia_com_none_fixo():
     import ast
     import pathlib
 
-    fonte = pathlib.Path("views/investimentos.py").read_text(encoding="utf-8")
+    # A conta saiu da view para o núcleo que a view e a API web compartilham.
     chamadas = [
-        no for no in ast.walk(ast.parse(fonte))
+        no
+        for caminho in ("views/investimentos.py", "core/investimentos_tesouro_tela.py")
+        for no in ast.walk(ast.parse(pathlib.Path(caminho).read_text(encoding="utf-8")))
         if isinstance(no, ast.Call)
         and getattr(no.func, "id", getattr(no.func, "attr", None)) == "analise_suficiencia_tesouro"
     ]
