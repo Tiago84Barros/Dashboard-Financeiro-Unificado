@@ -1,6 +1,7 @@
 """Rotas da tela Investimentos (etapas 4a a 4f), só GET."""
 from fastapi import APIRouter
 
+from api.inteligencia_payload import montar_inteligencia
 from api.investimentos_payload import (
     montar_analise_acoes,
     montar_analise_alertas,
@@ -126,3 +127,8 @@ def analise_valuation_portfolio() -> dict:
 @router.get("/investimentos/ir")
 def imposto_renda(ano: str | None = None) -> dict:
     return montar_ir(ano)
+
+
+@router.get("/investimentos/inteligencia")
+def inteligencia() -> dict:
+    return montar_inteligencia()

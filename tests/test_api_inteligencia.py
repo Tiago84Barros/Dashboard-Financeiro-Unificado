@@ -1,0 +1,249 @@
+"""Aba Inteligência dos Ativos na API web (etapa 4g1). Dado sintético.
+
+A API usa o mesmo núcleo da web conferido contra o Streamlit em
+``tests/test_inteligencia_ativos_tela_web.py``; aqui se confere o caminho:
+portão, carteira, análise lembrada, prazos e o que não pode ser gravado.
+"""
+from __future__ import annotations
+
+import inspect
+import json
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+import api.inteligencia_payload as ip
+import api.investimentos_payload as invp
+from api.comum import TelaIndisponivel
+from api.main import app
+from core import inteligencia_ativos_tela as web
+from core.estrategia import politica as pol
+from core.estrategia import portao
+from core.inteligencia_ativos import destaques_relatorios as dr
+from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
+from tests.test_inteligencia_ativos_adequacao import _analise, _ctx
+from tests.test_inteligencia_ativos_tela_web import CARTEIRA
+
+cliente = TestClient(app, base_url="http://127.0.0.1")
+POLITICA = {"objetivo": "crescimento"}
+
+
+@pytest.fixture(autouse=True)
+def _cache_limpo(monkeypatch):
+    ip._limpar_cache_inteligencia()
+    _sem_escrita_de_lacuna(monkeypatch)
+    yield
+    ip._limpar_cache_inteligencia()
+
+
+def _liberada(version=3):
+    reg = SimpleNamespace(id=7, version=version, updated_at="2026-10-01",
+                          politica=POLITICA)
+    return portao.Liberacao(True, pol.COMPLETED, 100.0, politica=reg)
+
+
+def _fechada(motivo=portao.CONFIGURACAO_NECESSARIA, faltantes=None):
+    falta = pol.OBRIGATORIOS[:2] if faltantes is None else faltantes
+    return portao.Liberacao(False, pol.IN_PROGRESS, 40.0,
+                            faltantes=tuple(falta), motivo=motivo)
+
+
+def _analisado():
+    ctx = _ctx(CARTEIRA)
+    return ctx, [_analise(p["ticker"], ctx) for p in CARTEIRA["posicoes"]]
+
+
+def _cenario(monkeypatch, lib=None, carteira=None, disponivel=True, falha=None):
+    """Portão, carteira e serviço falsos; devolve as chamadas ao serviço."""
+    lib = lib or _liberada()
+    carteira = CARTEIRA if carteira is None else carteira
+    ctx, analises = _analisado()
+    chamadas = []
+
+    def analisar(*, carteira, liberacao):
+        chamadas.append((carteira, liberacao))
+        if falha is not None:
+            raise falha
+        if not disponivel:
+            return {"analysis_available": False}
+        return {"analysis_available": True, "contexto": ctx, "analises": analises}
+    monkeypatch.setattr(ip.portao, "verificar", lambda: lib)
+    monkeypatch.setattr(ip, "_carteira", lambda: carteira)
+    monkeypatch.setattr(ip.servico, "analisar_carteira", analisar)
+    monkeypatch.setattr(ip, "_gerais", lambda: ([], "acervo"))
+    monkeypatch.setattr(ip, "_destaques", lambda tk: ())
+    return chamadas, ctx, analises
+
+
+def test_portao_fechado_mostra_o_onboarding_sem_ler_a_carteira(monkeypatch):
+    lib = _fechada()
+    monkeypatch.setattr(ip.portao, "verificar", lambda: lib)
+
+    def _nao_le():
+        raise AssertionError("portão fechado não lê a carteira")
+    monkeypatch.setattr(ip, "_carteira", _nao_le)
+    out = ip.montar_inteligencia()
+    assert out["liberada"] is False and out["resumida"] is None and out["info"] is None
+    assert out["onboarding"] == web.onboarding(lib, web.Coletor())["cartao"]
+    assert out["titulo"] == "🧠 Inteligência dos Ativos" and out["nota"] == ip.NOTA
+    assert out["avisos"] == [] and out["detalhes"] == []
+
+
+def test_estrategia_ilegivel_vira_info_e_aviso(monkeypatch):
+    monkeypatch.setattr(ip.portao, "verificar",
+                        lambda: _fechada(portao.ESTRATEGIA_INDISPONIVEL))
+    out = ip.montar_inteligencia()
+    assert out["info"] == web.ESTRATEGIA_ILEGIVEL_INFO and out["onboarding"] is None
+    assert out["avisos"] == [web.ESTRATEGIA_ILEGIVEL_AVISO]
+
+
+def test_falha_ao_ler_a_estrategia_fecha_o_portao(monkeypatch):
+    """``portao.verificar`` de verdade: o banco que falha não libera a análise."""
+    def _quebra(**_k):
+        raise RuntimeError("banco fora")
+    monkeypatch.setattr(portao.repo, "carregar", _quebra)
+    out = ip.montar_inteligencia()
+    assert out["liberada"] is False and out["info"] == web.ESTRATEGIA_ILEGIVEL_INFO
+
+
+def test_liberada_monta_a_pagina_resumida_do_nucleo(monkeypatch):
+    chamadas, ctx, analises = _cenario(monkeypatch)
+    out = ip.montar_inteligencia()
+    col = web.Coletor()
+    col.detalhe("Premissa: estratégia versão 3")
+    esperado = web.resumida(analises, ctx, POLITICA, col,
+                            gerais=lambda: ([], "acervo"), destaques=lambda tk: ())
+    assert out["liberada"] is True and out["info"] is None and out["onboarding"] is None
+    assert out["resumida"] == invp._json_seguro(esperado)
+    assert out["avisos"] == col.avisos and out["detalhes"] == col.detalhes
+    assert out["detalhes"][0] == "Premissa: estratégia versão 3"
+    assert chamadas == [(CARTEIRA, _liberada())]
+    json.dumps(out)
+
+
+def test_carteira_sem_posicoes_nao_analisa(monkeypatch):
+    chamadas, *_ = _cenario(monkeypatch, carteira={"posicoes": []})
+    out = ip.montar_inteligencia()
+    assert out["info"] == web.SEM_ATIVOS and out["resumida"] is None
+    assert chamadas == []
+
+
+def test_estrategia_que_mudou_nao_fica_lembrada(monkeypatch):
+    chamadas, *_ = _cenario(monkeypatch, disponivel=False)
+    assert ip.montar_inteligencia()["info"] == web.ESTRATEGIA_MUDOU
+    ip.montar_inteligencia()
+    assert len(chamadas) == 2
+
+
+def test_analise_lembrada_ate_a_carteira_ou_a_politica_mudar(monkeypatch):
+    chamadas, *_ = _cenario(monkeypatch)
+    ip.montar_inteligencia()
+    ip.montar_inteligencia()
+    assert len(chamadas) == 1
+    outra = {**CARTEIRA, "total_mercado": 12000.0}
+    monkeypatch.setattr(ip, "_carteira", lambda: outra)
+    ip.montar_inteligencia()
+    assert len(chamadas) == 2
+    monkeypatch.setattr(ip.portao, "verificar", lambda: _liberada(version=4))
+    ip.montar_inteligencia()
+    assert len(chamadas) == 3
+
+
+def test_chave_igual_a_do_streamlit():
+    from views import inteligencia_ativos as tela_ia
+    lib = _liberada()
+    assert ip.chave_analise(lib, CARTEIRA) == tela_ia._chave_analise(lib, CARTEIRA)
+
+
+def test_analise_vencida_e_refeita(monkeypatch):
+    chamadas, *_ = _cenario(monkeypatch)
+    agora = [1000.0]
+    monkeypatch.setattr(ip.time, "monotonic", lambda: agora[0])
+    ip.montar_inteligencia()
+    agora[0] += ip._ANALISE_TTL_S - 1
+    ip.montar_inteligencia()
+    assert len(chamadas) == 1
+    agora[0] += 2
+    ip.montar_inteligencia()
+    assert len(chamadas) == 2
+
+
+def test_falha_da_analise_vira_503(monkeypatch):
+    _cenario(monkeypatch, falha=RuntimeError("x"))
+    r = cliente.get("/api/investimentos/inteligencia")
+    assert r.status_code == 503 and r.json()["detail"] == ip.FALHA_ANALISE
+
+
+def test_carteira_indisponivel_vira_503(monkeypatch):
+    _cenario(monkeypatch)
+
+    def _falha():
+        raise TelaIndisponivel(invp.CARTEIRA_INDISPONIVEL)
+    monkeypatch.setattr(ip, "_carteira", _falha)
+    r = cliente.get("/api/investimentos/inteligencia")
+    assert r.status_code == 503 and r.json()["detail"] == invp.CARTEIRA_INDISPONIVEL
+
+
+def test_noticiario_geral_lembrado_e_falha_nomeada_sem_cache(monkeypatch):
+    import core.contexto_mercado as cm
+    lidas = []
+
+    def ok():
+        lidas.append(1)
+        return [{"titulo": "T"}], "acervo"
+    monkeypatch.setattr(cm, "itens_gerais", ok)
+    assert ip._gerais() == ([{"titulo": "T"}], "acervo")
+    ip._gerais()
+    assert len(lidas) == 1
+    ip._limpar_cache_inteligencia()
+
+    def falha():
+        lidas.append(2)
+        raise TimeoutError
+    monkeypatch.setattr(cm, "itens_gerais", falha)
+    assert ip._gerais() == ([], "leitura falhou (TimeoutError)")
+    ip._gerais()
+    assert lidas.count(2) == 2  # falha não fica lembrada
+
+
+def test_destaques_lembrados_e_falha_vira_vazio(monkeypatch):
+    d = dr.Destaque("Relatório", "2026-09-30", "ITR", ("Receita subiu.",))
+    lidos = []
+
+    def ler(tk):
+        lidos.append(tk)
+        if tk == "BBBB4":
+            raise OSError
+        return [d]
+    monkeypatch.setattr(ip.dr, "ler", ler)
+    assert ip._destaques("AAAA3") == (d,)
+    ip._destaques("AAAA3")
+    assert ip._destaques("BBBB4") == ()
+    ip._destaques("BBBB4")
+    assert lidos == ["AAAA3", "BBBB4", "BBBB4"]
+
+
+def test_rota_so_aceita_get(monkeypatch):
+    _cenario(monkeypatch)
+    r = cliente.get("/api/investimentos/inteligencia")
+    assert r.status_code == 200 and r.json()["liberada"] is True
+    assert cliente.post("/api/investimentos/inteligencia", json={}).status_code == 405
+
+
+def test_api_nao_grava_nem_chama_llm():
+    fonte = inspect.getsource(ip)
+    for proibido in ("registrar_uma_vez", "registrar_leitura_llm", "portfolio_fit",
+                     "leitura_llm", "from views", "import views", "salvar"):
+        assert proibido not in fonte
+
+
+@pytest.mark.parametrize("disponivel", [True, False])
+def test_base_abre_a_aba_nos_dois_estados(monkeypatch, disponivel):
+    from tests.test_api_investimentos_payload_analise import _usa, carteira_completa
+    _usa(monkeypatch, {**carteira_completa(), "data_source": "real"})
+    monkeypatch.setattr(invp.portao, "verificar",
+                        lambda: SimpleNamespace(disponivel=disponivel))
+    aba = {a["id"]: a for a in invp.montar_base()["abas"]}["inteligencia"]
+    assert aba == {"id": "inteligencia", "disponivel": True,
+                   "rotulo": invp.painel.rotulo_aba_inteligencia(disponivel, " ")}

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { baseInvFixture, dashInvFixture, depsInvFixture, histInvFixture, impostoRendaFixture, macroInvFixture, mockarApi, provAtivoFixture, visaoGeralFixture } from "@/test/investimentos"
+import { baseInvFixture, dashInvFixture, depsInvFixture, histInvFixture, impostoRendaFixture, inteligenciaFixture, macroInvFixture, mockarApi, provAtivoFixture, visaoGeralFixture } from "@/test/investimentos"
 import { TelaInvestimentos } from "./Tela"
 
 vi.mock("recharts", async (original) => {
@@ -35,10 +35,20 @@ describe("Tela Investimentos", () => {
   })
 
   it("aba indisponível diz que ainda está no Streamlit", async () => {
-    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
+    const base = { ...baseInvFixture, abas: baseInvFixture.abas.map((a) => (a.id === "inteligencia" ? { ...a, disponivel: false } : a)) }
+    mockarApi({ base, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
     fireEvent.click(await screen.findByRole("tab", { name: "🧠 Inteligência" }))
     expect(await screen.findByText("Esta aba ainda está no Streamlit.")).toBeInTheDocument()
+  })
+
+  it("aba Inteligência abre a tela nova, não o recado do Streamlit", async () => {
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture,
+                inteligencia: inteligenciaFixture })
+    render(<TelaInvestimentos />)
+    fireEvent.click(await screen.findByRole("tab", { name: "🧠 Inteligência" }))
+    expect(await screen.findByRole("heading", { name: "🧠 Inteligência dos Ativos" })).toBeInTheDocument()
+    expect(screen.queryByText("Esta aba ainda está no Streamlit.")).not.toBeInTheDocument()
   })
 
   it("aba Análise abre as subabas e a Visão Geral, não o recado do Streamlit", async () => {

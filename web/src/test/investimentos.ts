@@ -1,6 +1,6 @@
 import { vi } from "vitest"
 import type { Tom } from "@/types"
-import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, ImpostoRendaPayload, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "@/telas/investimentos/tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
 export const baseInvFixture: BaseInvest = {
@@ -24,7 +24,7 @@ export const baseInvFixture: BaseInvest = {
         { id: "stress", rotulo: "🌪️ Stress", disponivel: true },
       ],
       nota_subaba: "Esta subaba ainda está no Streamlit." },
-    { id: "inteligencia", rotulo: "🧠 Inteligência", disponivel: false },
+    { id: "inteligencia", rotulo: "🧠 Inteligência", disponivel: true },
     { id: "imposto_renda", rotulo: "🧾 Imposto de Renda", disponivel: true },
   ],
   avisos: [],
@@ -800,4 +800,79 @@ export const impostoRendaFixture: ImpostoRendaPayload = {
   },
   avisos: ["1 venda sem custo de aquisição."],
   detalhes: ["Negociações lidas: 4."],
+}
+
+// ── 4g1: Inteligência dos Ativos (sintético) ──
+const baseIA = {
+  titulo: "🧠 Inteligência dos Ativos",
+  nota: "Na web, esta aba só lê.",
+  avisos: [] as string[], detalhes: [] as string[],
+}
+
+export const inteligenciaOnboardingFixture: InteligenciaPayload = {
+  ...baseIA, liberada: false, info: null, resumida: null,
+  onboarding: {
+    kicker: "Primeiro passo", titulo: "Configure sua estratégia",
+    paragrafos: ["A análise compara cada ativo com a sua estratégia."],
+    onde: "Configure no Streamlit, na aba Estratégia.",
+    para_liberar: "Para liberar:",
+    checklist: [{ rotulo: "Objetivo definido", feito: true }, { rotulo: "Metas por classe", feito: false }],
+    liberado: "Depois disso a análise abre sozinha.", pct: 50, progresso: "1 de 2 passos",
+  },
+}
+
+export const inteligenciaFixture: InteligenciaPayload = {
+  ...baseIA, liberada: true, info: null, onboarding: null,
+  resumida: {
+    cenario: { aviso: false, blocos: [
+      { tipo: "titulo", texto: "Cenário de agora" },
+      { tipo: "cenario", itens: [
+        { rotulo: "Juros", o_que_e: "Taxa básica", valor: "10,00%", tendencia: "queda", seta: "▼ caindo" },
+        { rotulo: "Inflação", o_que_e: null, valor: null, tendencia: null, seta: null },
+      ] },
+    ] },
+    grupos: [
+      { chave: "renda_fixa", rotulo: "Renda fixa", icone: "🏦", valor: "R$ 1.000,00", peso: "10,0%",
+        meta: "meta da renda fixa: 20,0%", lista: true, vazio: null, ativos: [],
+        titulos: [{ ticker: "TIPCA2029", nome: "Tesouro IPCA+ 2029", peso: "10,0%", valor: "R$ 1.000,00", parte: 100, parte_texto: "100% do grupo" }] },
+      { chave: "acoes", rotulo: "Ações", icone: "📈", valor: "R$ 9.000,00", peso: "90,0%", meta: null,
+        lista: false, titulos: [], vazio: null, ativos: [{
+          ticker: "AAAA3", nome: "Empresa A", rotulo: "AAAA3 · Empresa A — Manter", decisao: "manter", decisao_rotulo: "Manter",
+          posicao: [
+            { rotulo: "Hoje", valor: "90,0%", detalhe: "R$ 9.000,00", acao: false },
+            { rotulo: "Alvo", valor: "80,0%", detalhe: "", acao: false },
+            { rotulo: "Diferença", valor: "+10,0 p.p.", detalhe: "", acao: false },
+            { rotulo: "O que fazer", valor: "Manter", detalhe: "sem pressa", acao: true },
+          ],
+          cartoes: [
+            { aviso: false, blocos: [
+              { tipo: "titulo", texto: "Em poucas palavras" },
+              { tipo: "paragrafos", itens: ["A empresa segue dentro do esperado."], lead: true },
+              { tipo: "pesos", itens: [{ rotulo: "A favor", texto: "Lucro estável" }, { rotulo: "Contra", texto: "Dívida alta" }] },
+            ] },
+            { aviso: false, blocos: [
+              { tipo: "titulo", texto: "Como se compara com empresas parecidas" },
+              { tipo: "legenda", itens: [{ ticker: "AAAA3", nome: null, ativo: true }, { ticker: "BBBB4", nome: null, ativo: false }], tipico: "Típico dos pares" },
+              { tipo: "metricas", comparar: true, itens: [{
+                rotulo: "P/L", o_que_mede: "Preço sobre lucro", leitura: "Na média", texto_ativo: "10,0", posicao: "na média dos pares",
+                referencia: null, mediana_pos: 50, tipico: "Típico dos pares: 10,0 (entre 1 empresa)", pares: "BBBB4 12,0",
+                pontos: [{ ticker: "AAAA3", texto: "10,0", posicao: 40, eh_ativo: true }, { ticker: "BBBB4", texto: "12,0", posicao: 60, eh_ativo: false }],
+              }] },
+            ] },
+            { aviso: false, blocos: [
+              { tipo: "titulo", texto: "Notícias" },
+              { tipo: "manchetes", itens: [
+                { meta: "01/01 · Fonte A", titulo: "Manchete com link", url: "https://exemplo.test/a" },
+                { meta: "02/01 · Fonte B", titulo: "Manchete sem link seguro", url: "javascript:alert(1)" },
+              ] },
+            ] },
+          ],
+          tecnico: [{ aviso: true, blocos: [
+            { tipo: "alertas", itens: [{ rotulo: "Concentração", texto: "Peso acima do alvo", critico: false }] },
+            { tipo: "dimensoes", itens: [{ rotulo: "Qualidade", leitura: "Boa", tom: "bom", contagem: "2 de 3",
+              criterios: [{ sinal: "✓", tom: "bom", texto: "Margem estável" }] }] },
+          ] }],
+        }] },
+    ],
+  },
 }

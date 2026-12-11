@@ -375,3 +375,56 @@ export interface ImpostoRendaPayload {
   anos: { valor: string; rotulo: string }[]; ano: string | null
   tela: TelaIR | null; avisos: string[]; detalhes: string[]
 }
+
+// ── Etapa 4g1: Inteligência dos Ativos, página resumida (`core.inteligencia_ativos_tela`) ──
+export type TomIA = "bom" | "normal" | "atencao" | "ruim" | "mudo"
+export interface PontoMetricaIA { ticker: string; texto: string; posicao: number; eh_ativo: boolean }
+export interface MetricaIA {
+  rotulo: string; o_que_mede: string | null; leitura: string; texto_ativo: string; posicao: string
+  referencia: string | null; pontos: PontoMetricaIA[]; mediana_pos: number | null
+  tipico: string | null; pares: string | null
+}
+export interface ManchetIA { meta: string; titulo: string; url: string | null }
+export type BlocoIA =
+  | { tipo: "titulo" | "nota" | "vazio"; texto: string }
+  | { tipo: "paragrafos"; itens: string[]; lead: boolean }
+  | { tipo: "lista"; itens: string[] }
+  | { tipo: "pesos"; itens: { rotulo: string | null; texto: string }[] }
+  | { tipo: "leituras"; itens: { rotulo: string; leitura: string; tom: TomIA; frases: string[] }[] }
+  | { tipo: "alertas"; itens: { rotulo: string | null; texto: string; critico: boolean }[] }
+  | { tipo: "dimensoes"; itens: { rotulo: string; leitura: string; tom: TomIA; contagem: string | null
+                                  criterios: { sinal: string; tom: TomIA; texto: string }[] }[] }
+  | { tipo: "trocas"; itens: { ticker: string; nome: string | null; apresentacao: string; vantagens: string[]
+                               desvantagens: string[]; conclusao: string }[] }
+  | { tipo: "legenda"; itens: { ticker: string; nome: string | null; ativo: boolean }[]; tipico: string | null }
+  | { tipo: "metricas"; comparar: boolean; itens: MetricaIA[] }
+  | { tipo: "rotulados"; itens: { rotulo: string; texto: string; extra: string | null }[] }
+  | { tipo: "manchetes"; itens: ManchetIA[] }
+  | { tipo: "documentos"; itens: { meta: string; titulo: string; frases: string[] }[] }
+  | { tipo: "macro"; itens: { rotulo: string; tendencia: string | null; valor: string; porque: string | null
+                              divergente: string | null }[] }
+  | { tipo: "cenario"; itens: { rotulo: string; o_que_e: string | null; valor: string | null
+                                tendencia: string | null; seta: string | null }[] }
+export interface CartaoIA { aviso: boolean; blocos: BlocoIA[] }
+export interface PecaPosicaoIA { rotulo: string; valor: string; detalhe: string; acao: boolean }
+export interface AtivoIA {
+  ticker: string; nome: string | null; rotulo: string; decisao: string; decisao_rotulo: string
+  posicao: PecaPosicaoIA[]; cartoes: CartaoIA[]; tecnico: CartaoIA[]
+}
+export interface TituloGrupoIA {
+  ticker: string; nome: string | null; peso: string; valor: string; parte: number | null; parte_texto: string | null
+}
+export interface GrupoIA {
+  chave: string; rotulo: string; icone: string; valor: string; peso: string; meta: string | null
+  lista: boolean; titulos: TituloGrupoIA[]; vazio: string | null; ativos: AtivoIA[]
+}
+export interface OnboardingIA {
+  kicker: string; titulo: string; paragrafos: string[]; onde: string; para_liberar: string
+  checklist: { rotulo: string; feito: boolean }[]; liberado: string; pct: number; progresso: string
+}
+export interface InteligenciaPayload {
+  titulo: string; nota: string; liberada: boolean; info: string | null
+  onboarding: OnboardingIA | null
+  resumida: { cenario: CartaoIA; grupos: GrupoIA[] } | null
+  avisos: string[]; detalhes: string[]
+}
