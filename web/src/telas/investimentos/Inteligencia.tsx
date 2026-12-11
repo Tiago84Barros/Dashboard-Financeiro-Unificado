@@ -358,7 +358,15 @@ function Conteudo({ p }: { p: InteligenciaPayload }) {
           {p.resumida.grupos.map((g) => <Grupo key={g.chave} g={g} />)}
         </>
       )}
-      <Avisos avisos={p.avisos} />
+      {p.avisos.length > 0 && (
+        // Cada cartão já diz, no lugar, o dado que faltou; a lista junta tudo, recolhida (no Streamlit ela nem aparece).
+        <details className="rounded-lg border" style={borda}>
+          <summary className="cursor-pointer px-3 py-2 text-sm" style={{ color: "var(--cor-alerta)" }}>
+            ⚠️ Dados que faltaram nesta análise ({p.avisos.length})
+          </summary>
+          <div className="px-3 pb-3"><Avisos avisos={p.avisos} /></div>
+        </details>
+      )}
       <DetalhesTecnicos detalhes={p.detalhes} />
     </div>
   )
