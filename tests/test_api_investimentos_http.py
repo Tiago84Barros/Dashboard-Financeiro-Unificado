@@ -122,7 +122,7 @@ def test_analise_devolve_o_montador_e_nao_aceita_escrita(monkeypatch):
     assert cliente.post("/api/investimentos/analise/stress", json={}).status_code == 405
 
 
-@pytest.mark.parametrize("rota", ["analise/visao-geral", "analise/stress"])
+@pytest.mark.parametrize("rota", ["analise/visao-geral", "analise/stress", "analise/desempenho"])
 def test_analise_503_pelo_montador_de_verdade(monkeypatch, rota):
     def quebra(*_a, **_k):
         raise RuntimeError("banco")
@@ -130,3 +130,17 @@ def test_analise_503_pelo_montador_de_verdade(monkeypatch, rota):
     r = cliente.get(f"/api/investimentos/{rota}")
     assert r.status_code == 503
     assert r.json()["detail"] == "Não foi possível carregar a carteira de investimentos."
+
+
+def test_desempenho_repassa_o_periodo_e_nao_aceita_escrita(monkeypatch):
+    visto = []
+
+    def monta(periodo=None):
+        visto.append(periodo)
+        return {"tem_series": False, "avisos": []}
+    monkeypatch.setattr(investimentos, "montar_analise_desempenho", monta)
+    r = cliente.get("/api/investimentos/analise/desempenho", params={"periodo": "24M"})
+    assert r.status_code == 200 and r.json() == {"tem_series": False, "avisos": []}
+    cliente.get("/api/investimentos/analise/desempenho")
+    assert visto == ["24M", None]
+    assert cliente.post("/api/investimentos/analise/desempenho", json={}).status_code == 405

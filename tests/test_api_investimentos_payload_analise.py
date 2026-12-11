@@ -120,7 +120,7 @@ def test_visao_geral_kpis_iguais_aos_literais_e_ao_html_da_view(monkeypatch):
 def test_visao_geral_textos_fixos():
     assert ip.NOTA_CHAT == "O chat da carteira continua no Streamlit por enquanto."
     assert ip.NOTA_PENDENTE_VG == (
-        "Desempenho por categoria, a tabela de posições, as posições em cards por classe e os "
+        "A tabela de posições, as posições em cards por classe e os "
         "valuations da carteira ainda estão no Streamlit.")
     assert ip.NOTA_SUBABA == "Esta subaba ainda está no Streamlit."
 
@@ -306,3 +306,119 @@ def test_subabas_iguais_ao_st_tabs_da_view():
     trecho = trecho[:trecho.index("])")]
     for s in ip.SUBABAS_ANALISE:
         assert f'"{s["rotulo"]}"' in trecho, s["rotulo"]
+
+
+# ── Desempenho por Categoria (etapa 4e2a) ────────────────────────────────────
+
+def _desempenho_falsos(monkeypatch, chamadas=None, mercado=None):
+    import json
+    from datetime import date
+
+    import core.desempenho_categorias as dc
+    from tests import test_investimentos_desempenho_tela as td
+
+    chamadas = chamadas if chamadas is not None else []
+    monkeypatch.setattr(dc, "inicio_do_periodo", lambda dias, hoje=None: date(2026, 1, 1))
+    _usa(monkeypatch, {"posicoes": copy.deepcopy(td._POSICOES), "por_classe": []})
+    monkeypatch.setattr(ip, "get_extras_tabela", lambda: {"primeiro_aporte": td._APORTES})
+    monkeypatch.setattr(ip, "get_engine", lambda: object())
+
+    def _mercado(mapa, periodo):
+        chamadas.append(periodo)
+        if mercado is not None:
+            return mercado
+        return td._MERCADO[[c for c, _ in mapa if c in td._MERCADO]]
+    monkeypatch.setattr(ip.dt, "carregar_historico", _mercado)
+    monkeypatch.setattr(ip.dt, "precos_tesouro_categoria", lambda t, d, engine: td._TESOURO)
+    monkeypatch.setattr(ip.dt, "precos_renda_fixa_categoria",
+                        lambda t, d, engine, owner: td.pd.DataFrame())
+    monkeypatch.setattr(ip.dt, "eventos_do_periodo",
+                        lambda periodo, carregar: td._entradas()[2])
+
+    def _proibido(*_a, **_k):
+        raise AssertionError("a API não grava lacuna")
+    monkeypatch.setattr("core.lacunas.aviso_lacuna", _proibido, raising=False)
+    monkeypatch.setattr("core.lacunas.registrar_lacuna", _proibido, raising=False)
+    return json
+
+
+@pytest.fixture(autouse=True)
+def _limpa_cache_desempenho():
+    ip._limpar_cache_desempenho()
+    yield
+    ip._limpar_cache_desempenho()
+
+
+def test_desempenho_formato_e_json(monkeypatch):
+    json = _desempenho_falsos(monkeypatch)
+    p = ip.montar_analise_desempenho("6M")
+    assert set(p) == {"periodos", "periodo", "titulo", "subtitulo", "tem_series", "vazio",
+                      "cartoes", "series", "pontos", "eventos", "eventos_titulo",
+                      "eventos_nota", "rodape", "metodologia", "avisos"}
+    assert [x["chave"] for x in p["periodos"]] == list(ip.dt.PERIODOS_CATEGORIAS)
+    assert p["periodos"][-1] == {"chave": "YTD", "rotulo": "No ano"}
+    assert p["periodo"] == "6M" and p["tem_series"] is True
+    assert p["titulo"] == f"{ip.dt.ICONE} {ip.dt.TITULO}"
+    assert p["cartoes"] and p["series"] and p["pontos"]
+    assert p["metodologia"]["colunas"] == list(ip.dt.COLUNAS_METODOLOGIA)
+    assert p["metodologia"]["linhas"]
+    for e in p["eventos"]:
+        assert set(e) == {"data", "rotulo", "descricao", "tom"}
+        assert len(e["data"]) == 10 and e["data"][4] == "-"
+    json.dumps(p)  # nada de numpy nem Timestamp
+
+
+def test_desempenho_periodo_invalido_vira_12m(monkeypatch):
+    chamadas = []
+    _desempenho_falsos(monkeypatch, chamadas)
+    assert ip.montar_analise_desempenho("99X")["periodo"] == "12M"
+    assert ip.montar_analise_desempenho(None)["periodo"] == "12M"
+    assert chamadas == ["12M"]  # a segunda veio do cache
+
+
+def test_desempenho_lacuna_vira_aviso_sem_gravar(monkeypatch):
+    _desempenho_falsos(monkeypatch)
+    p = ip.montar_analise_desempenho("12M")  # o carregador falso quebra se gravar lacuna
+    assert any("sem data de primeiro aporte" in a for a in p["avisos"])
+    assert any("sem série de preço" in a for a in p["avisos"])
+    assert len(p["avisos"]) == len(set(p["avisos"]))
+
+
+def test_desempenho_cache_evita_recarregar(monkeypatch):
+    chamadas = []
+    _desempenho_falsos(monkeypatch, chamadas)
+    a = ip.montar_analise_desempenho("12M")
+    a["cartoes"].clear()  # mexer no devolvido não suja o guardado
+    b = ip.montar_analise_desempenho("12M")
+    assert len(chamadas) == 1 and b["cartoes"]
+    ip.montar_analise_desempenho("24M")
+    assert len(chamadas) == 2
+
+
+def test_desempenho_sem_series_nao_vai_para_o_cache(monkeypatch):
+    chamadas = []
+    vazio = ip.pd.DataFrame()
+    _desempenho_falsos(monkeypatch, chamadas, mercado=vazio)
+    monkeypatch.setattr(ip.dt, "precos_tesouro_categoria", lambda t, d, engine: ip.pd.DataFrame())
+    p = ip.montar_analise_desempenho("12M")
+    assert p["tem_series"] is False
+    assert p["cartoes"] == [] and p["series"] == [] and p["eventos"] == []
+    ip.montar_analise_desempenho("12M")
+    assert len(chamadas) == 2
+
+
+def test_desempenho_fonte_quebrada_vira_aviso(monkeypatch):
+    _desempenho_falsos(monkeypatch)
+
+    def quebra(*_a, **_k):
+        raise RuntimeError("yahoo")
+    monkeypatch.setattr(ip.dt, "carregar_historico", quebra)
+    p = ip.montar_analise_desempenho("12M")
+    assert p["tem_series"] is False
+    assert any("Fonte indisponível: desempenho por categoria" in a for a in p["avisos"])
+
+
+def test_desempenho_carteira_quebrada_e_tela_indisponivel(monkeypatch):
+    monkeypatch.setattr(ip, "get_carteira", _devolve(RuntimeError("banco")))
+    with pytest.raises(ip.TelaIndisponivel):
+        ip.montar_analise_desempenho("12M")
