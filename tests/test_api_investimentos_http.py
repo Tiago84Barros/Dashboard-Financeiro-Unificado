@@ -123,7 +123,7 @@ def test_analise_devolve_o_montador_e_nao_aceita_escrita(monkeypatch):
 
 
 @pytest.mark.parametrize("rota", ["analise/visao-geral", "analise/stress", "analise/desempenho",
-                                  "analise/posicoes"])
+                                  "analise/posicoes", "analise/exterior"])
 def test_analise_503_pelo_montador_de_verdade(monkeypatch, rota):
     def quebra(*_a, **_k):
         raise RuntimeError("banco")
@@ -154,3 +154,11 @@ def test_posicoes_devolve_o_montador_e_nao_aceita_escrita(monkeypatch):
     r = cliente.get("/api/investimentos/analise/posicoes")
     assert r.status_code == 200 and r.json()["tem_posicoes"] is False
     assert cliente.post("/api/investimentos/analise/posicoes", json={}).status_code == 405
+
+
+def test_exterior_devolve_o_montador_e_nao_aceita_escrita(monkeypatch):
+    monkeypatch.setattr(investimentos, "montar_analise_exterior",
+                        lambda: {"tem_posicoes": False, "mensagem": "m", "avisos": [], "detalhes": []})
+    r = cliente.get("/api/investimentos/analise/exterior")
+    assert r.status_code == 200 and r.json()["tem_posicoes"] is False
+    assert cliente.post("/api/investimentos/analise/exterior", json={}).status_code == 405
