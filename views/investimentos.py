@@ -27,6 +27,7 @@ from core import investimentos_correlacao as _corr
 from core import investimentos_historico as _hist
 from core import investimentos_macro as _macro
 from core import investimentos_painel as _painel
+from core import investimentos_stress_tela as _stress
 from core.carteira_tabela import get_extras_tabela, montar_tabela
 from core.correlation_analysis import DEFAULT_CORR_PERIOD
 from core.dashboard_geral_calc import is_exterior_position as _is_exterior_position
@@ -64,6 +65,12 @@ _COR_ALERTA   = "#F6C90E"
 _COR_NEUTRO   = "#9CA3AF"
 _COR_ROXO     = "#9B59B6"
 _COR_SEM_BASE = "#718096"
+
+# Tom semântico dos núcleos sem Streamlit (``core.*_tela``) → cor da paleta.
+_COR_TOM = {
+    "positivo": _COR_POSITIVO, "negativo": _COR_NEGATIVO, "alerta": _COR_ALERTA,
+    "info": _COR_INFO, "neutro": _COR_NEUTRO, "texto": "var(--app-text)",
+}
 
 # Em HTML as mesmas cores viram token, para acompanhar o tema claro; o Plotly
 # segue recebendo o literal, porque não resolve `var(--…)`.
@@ -3727,291 +3734,182 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
     # Stress Tests — banca A4ui (2026-05-25)
     # ══════════════════════════════════════════════════════════════════════════
     with ts:
+        _analise_stress(posicoes)
+
+
+def _partes_html(partes: list[dict]) -> str:
+    """Partes de texto do núcleo em HTML: forte vira ``<b>``, com tom ganha cor."""
+    html = []
+    for p in partes:
+        texto = _html.escape(p["texto"])
+        if not p["forte"]:
+            html.append(texto)
+        elif p["tom"] is None:
+            html.append(f"<b>{texto}</b>")
+        else:
+            html.append(f'<b style="color:{_cor_texto(_COR_TOM[p["tom"]])}">{texto}</b>')
+    return "".join(html)
+
+
+def _analise_stress(posicoes: list) -> None:
+    """Subaba 🌪️ Stress da aba Análise (desenho; textos e contas no núcleo)."""
+    st.markdown("<br>", unsafe_allow_html=True)
+    _secao_titulo_orig("🌪️", _stress.TITULO, _stress.SUBTITULO)
+
+    try:
+        from core.stress_tests import aplicar_todos_cenarios, cenario_pior_caso
+    except Exception as exc:
+        aviso_lacuna(f"Módulo de stress tests indisponível ({type(exc).__name__}).",
+                     codigo="tela.investimentos.stress_modulo_indisponivel")
+        st.info(_stress.TEXTO_INDISPONIVEL)
+        return
+    if not posicoes:
+        st.info(_stress.TEXTO_SEM_POSICOES, icon="ℹ️")
+        return
+
+    resultados = aplicar_todos_cenarios(posicoes)
+    pior = cenario_pior_caso(posicoes)
+    numeros = _stress.numeros_pior(pior)
+    perda_abs = numeros["perda_abs"]
+
+    # Frase primeiro, números depois (ver ``_stress.partes_banner``).
+    st.markdown(
+        '<div style="background:color-mix(in srgb, var(--app-danger) 7%, transparent);border-left:3px solid '
+        f'{_COR_NEGATIVO};border-radius:6px;padding:14px 18px;margin-bottom:10px;">'
+        '<div style="font-size:.70rem;font-weight:800;letter-spacing:.12em;'
+        f'text-transform:uppercase;color:{_cor_texto(_COR_NEGATIVO)};margin-bottom:6px;">'
+        f'{_stress.ROTULO_BANNER}</div>'
+        '<div style="font-size:0.95rem;color:var(--app-text);line-height:1.65;">'
+        f'{_partes_html(_stress.partes_banner(pior))}'
+        '</div></div>',
+        unsafe_allow_html=True,
+    )
+
+    for col, k in zip(st.columns(3, gap="small"), _stress.kpis(pior)):
+        with col:
+            st.markdown(_kpi(k["titulo"], k["valor"], k["detalhe"], _COR_TOM[k["tom"]]),
+                        unsafe_allow_html=True)
+
+    # ── Comparação entre cenários ─────────────────────────────────────────────
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown(
+        '<div style="font-size:0.83rem;font-weight:700;color:var(--app-text);'
+        f'margin-bottom:10px;">{_stress.TITULO_GRAFICO}</div>',
+        unsafe_allow_html=True,
+    )
+    ordenados = _stress.ordenar(resultados)
+    bs = _stress.barras(ordenados)
+    fig_stress = go.Figure(go.Bar(
+        x=[b["valor"] for b in bs],
+        y=[b["nome"] for b in bs],
+        orientation="h",
+        marker_color=[_COR_TOM[b["tom"]] for b in bs],
+        text=[b["texto"] for b in bs],
+        textposition="outside",
+        textfont={"size": 11, "color": "#E2E8F0"},
+        customdata=[[b["periodo"], b["perda"], b["recuperacao"], b["descricao"]]
+                    for b in bs],
+        hovertemplate=(
+            "<b>%{y}</b><br>%{customdata[3]}<br>"
+            "Período: %{customdata[0]}<br>"
+            "Queda: %{x:.1f}%<br>"
+            "Perda: R$ %{customdata[1]:,.0f}<br>"
+            "Recuperação: %{customdata[2]}<extra></extra>"
+        ),
+    ))
+    fig_stress.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font_color=_COR_NEUTRO,
+        margin={"t": 10, "b": 44, "l": 0, "r": 80},
+        height=max(240, 42 * len(ordenados) + 90),
+        xaxis={"showgrid": True, "gridcolor": "#1E2533",
+               "ticksuffix": "%",
+               "title": {"text": _stress.TITULO_EIXO,
+                         "font": {"size": 10, "color": "#718096"}}},
+        yaxis={"showgrid": False, "automargin": True},
+        showlegend=False,
+    )
+    st.plotly_chart(fig_stress, width="stretch",
+                    config={"displayModeBar": False},
+                    key="analise_stress_bar")
+
+    # Evento em curso: dizer na tela o que é provisório (ver o núcleo).
+    for t in _stress.notas_em_curso(ordenados):
+        st.caption(t)
+
+    # ── Renda fixa por indexador e duration (INV-A3) ──────────────────────────
+    linhas_idx = _stress.linhas_indexador(pior)
+    if linhas_idx:
         st.markdown("<br>", unsafe_allow_html=True)
-        _secao_titulo_orig(
-            "🌪️", "Stress Tests Históricos",
-            "Quanto a carteira de hoje perderia se cada crise passada se "
-            "repetisse agora — choques calibrados em dados B3/BCB. Evento "
-            "ainda em curso entra com o choque observado até agora.",
+        st.markdown(
+            '<div style="font-size:0.83rem;font-weight:700;color:var(--app-text);'
+            f'margin-bottom:4px;">{_html.escape(_stress.titulo_indexador(pior))}</div>',
+            unsafe_allow_html=True,
+        )
+        st.dataframe(
+            pd.DataFrame(linhas_idx),
+            width="stretch", hide_index=True,
+            column_config={
+                "Valor hoje": st.column_config.NumberColumn(format="R$ %.2f"),
+                "Valor pós-choque": st.column_config.NumberColumn(format="R$ %.2f"),
+                "Queda": st.column_config.NumberColumn(format="%.1f%%"),
+                "Duration (anos)": st.column_config.NumberColumn(format="%.1f"),
+            },
+        )
+        detalhe_tecnico(
+            _stress.DETALHE_PREMISSAS_RF,
+            codigo="investimentos.stress.premissas_renda_fixa",
+        )
+        for _tk in _stress.sem_vencimento(pior):
+            aviso_lacuna(f"{_tk}: sem vencimento legível, choque sem escala.",
+                         codigo="tela.investimentos.stress_sem_vencimento",
+                         entidade=str(_tk))
+
+    # ── Onde dói: perda por classe no pior cenário ────────────────────────────
+    linhas_cls = _stress.linhas_classes(pior, perda_abs)
+    if linhas_cls:
+        st.markdown("<br>", unsafe_allow_html=True)
+        st.markdown(
+            '<div style="font-size:0.83rem;font-weight:700;color:var(--app-text);'
+            f'margin-bottom:4px;">{_html.escape(_stress.titulo_classes(pior))}</div>',
+            unsafe_allow_html=True,
+        )
+        st.caption(_stress.LEGENDA_CLASSES)
+        st.dataframe(
+            pd.DataFrame(linhas_cls),
+            width="stretch", hide_index=True,
+            column_config={
+                "Valor hoje": st.column_config.NumberColumn(format="R$ %.0f"),
+                "Valor pós-choque": st.column_config.NumberColumn(format="R$ %.0f"),
+                "Queda": st.column_config.NumberColumn(
+                    format="-%.1f%%",
+                    help=_stress.AJUDA_QUEDA_CLASSE),
+                "Perda": st.column_config.NumberColumn(format="R$ %.0f"),
+                "Contribuição": st.column_config.ProgressColumn(
+                    format="%.0f%%", min_value=0, max_value=100,
+                    help=_stress.AJUDA_CONTRIBUICAO),
+            },
         )
 
-        try:
-            from core.stress_tests import aplicar_todos_cenarios, cenario_pior_caso
-        except Exception as exc:
-            aviso_lacuna(f"Módulo de stress tests indisponível ({type(exc).__name__}).",
-                         codigo="tela.investimentos.stress_modulo_indisponivel")
-            st.info("Esta análise não está disponível no momento.")
-        else:
-            if not posicoes:
-                st.info("Sem posições na carteira para simular cenários.", icon="ℹ️")
-            else:
-                resultados = aplicar_todos_cenarios(posicoes)
-                pior = cenario_pior_caso(posicoes)
-                # perda_pct do core é NEGATIVO (variação do valor). A tela fala
-                # em "perda", então usa o módulo: exibir "-31%" ao lado de uma
-                # perda em reais POSITIVA obrigava o leitor a reconciliar dois
-                # sinais para a mesma informação.
-                perda_pct = abs(float(pior.get("perda_pct", 0.0))) * 100
-                perda_abs = abs(float(pior.get("perda_absoluta", 0.0)))
-                valor_pre = float(pior.get("total_pre", 0.0))
-                valor_pos = float(pior.get("total_pos", 0.0))
-                # Recuperação ``None`` = não medida (evento em curso). Virar 0
-                # afirmaria "recupera em 0 meses" sobre algo que nem acabou.
-                _rec_bruto = pior.get("tempo_recuperacao_meses")
-                rec_m = int(_rec_bruto) if _rec_bruto is not None else None
-                if rec_m is not None:
-                    _frase_rec = (
-                        'Historicamente, um evento desse porte levou cerca de '
-                        f'<b style="color:{_cor_texto(_COR_ALERTA)}">{rec_m} meses</b> '
-                        'para ser recuperado.')
-                else:
-                    _frase_rec = (
-                        'O evento <b>ainda está em curso</b>: o choque é o observado '
-                        'até agora e o tempo de recuperação não foi medido.')
+    # ── Detalhe numérico de todos os cenários ─────────────────────────────────
+    with st.expander(_stress.TITULO_CENARIOS):
+        st.dataframe(
+            pd.DataFrame(_stress.linhas_cenarios(ordenados)),
+            width="stretch", hide_index=True,
+            column_config={
+                "Valor hoje": st.column_config.NumberColumn(format="R$ %.0f"),
+                "Valor pós-choque": st.column_config.NumberColumn(format="R$ %.0f"),
+                "Queda":  st.column_config.NumberColumn(format="-%.1f%%"),
+                "Perda":  st.column_config.NumberColumn(format="R$ %.0f"),
+                "Recuperação": st.column_config.NumberColumn(
+                    format="%d meses",
+                    help=_stress.AJUDA_RECUPERACAO),
+            },
+        )
 
-                # Frase primeiro, números depois: a pergunta que a aba responde
-                # é "quanto eu perderia e em quanto tempo volto", e a tabela
-                # sozinha não respondia isso sem o leitor montar a conta.
-                st.markdown(
-                    '<div style="background:color-mix(in srgb, var(--app-danger) 7%, transparent);border-left:3px solid '
-                    f'{_COR_NEGATIVO};border-radius:6px;padding:14px 18px;margin-bottom:10px;">'
-                    '<div style="font-size:.70rem;font-weight:800;letter-spacing:.12em;'
-                    f'text-transform:uppercase;color:{_cor_texto(_COR_NEGATIVO)};margin-bottom:6px;">'
-                    'Cenário mais severo para esta carteira</div>'
-                    '<div style="font-size:0.95rem;color:var(--app-text);line-height:1.65;">'
-                    f'Se <b>{_html.escape(str(pior.get("cenario", "—")))}</b> '
-                    f'({_html.escape(str(pior.get("data_ref", "")))}) acontecesse hoje, '
-                    f'a carteira cairia <b style="color:{_cor_texto(_COR_NEGATIVO)}">{perda_pct:.1f}%</b>'
-                    f' — de {fmt_moeda(valor_pre)} para <b>{fmt_moeda(valor_pos)}</b>, '
-                    f'uma perda de <b style="color:{_cor_texto(_COR_NEGATIVO)}">{fmt_moeda(perda_abs)}</b>. '
-                    f'{_frase_rec}'
-                    '</div></div>',
-                    unsafe_allow_html=True,
-                )
+    with st.expander(_stress.TITULO_COMO):
+        st.markdown("- " + "<br/>- ".join(_stress.COMO_CALCULA), unsafe_allow_html=True)
 
-                cs1, cs2, cs3 = st.columns(3, gap="small")
-                with cs1:
-                    st.markdown(_kpi(
-                        "Queda no pior cenário", f"-{perda_pct:.1f}%",
-                        f"{fmt_moeda(perda_abs)} a menos", _COR_NEGATIVO,
-                    ), unsafe_allow_html=True)
-                with cs2:
-                    st.markdown(_kpi(
-                        "Valor restante", fmt_moeda(valor_pos),
-                        "Quanto sobraria da carteira", _COR_INFO,
-                    ), unsafe_allow_html=True)
-                with cs3:
-                    st.markdown(_kpi(
-                        "Tempo de recuperação",
-                        f"{rec_m} meses" if rec_m is not None else "Em curso",
-                        "Mediana histórica do evento" if rec_m is not None
-                        else "Ainda não medido: o evento não terminou",
-                        _COR_ALERTA,
-                    ), unsafe_allow_html=True)
-
-                # ── Comparação entre cenários ─────────────────────────────────
-                st.markdown("<br>", unsafe_allow_html=True)
-                st.markdown(
-                    '<div style="font-size:0.83rem;font-weight:700;color:var(--app-text);'
-                    'margin-bottom:10px;">📉 Queda estimada por crise</div>',
-                    unsafe_allow_html=True,
-                )
-                ordenados = sorted(resultados, key=lambda r: r["perda_pct"])
-                quedas = [abs(float(r["perda_pct"])) * 100 for r in ordenados]
-                fig_stress = go.Figure(go.Bar(
-                    x=quedas,
-                    y=[r["cenario"] for r in ordenados],
-                    orientation="h",
-                    marker_color=[
-                        _COR_NEGATIVO if q >= 25 else
-                        _COR_ALERTA if q >= 12 else _COR_INFO
-                        for q in quedas
-                    ],
-                    text=[f"-{q:.1f}%" for q in quedas],
-                    textposition="outside",
-                    textfont={"size": 11, "color": "#E2E8F0"},
-                    customdata=list(zip(
-                        [r["data_ref"] for r in ordenados],
-                        [abs(float(r["perda_absoluta"])) for r in ordenados],
-                        [(f'{r["tempo_recuperacao_meses"]} meses'
-                          if r["tempo_recuperacao_meses"] is not None
-                          else "evento em curso, não medida")
-                         for r in ordenados],
-                        [r.get("descricao", "") for r in ordenados],
-                    )),
-                    hovertemplate=(
-                        "<b>%{y}</b><br>%{customdata[3]}<br>"
-                        "Período: %{customdata[0]}<br>"
-                        "Queda: %{x:.1f}%<br>"
-                        "Perda: R$ %{customdata[1]:,.0f}<br>"
-                        "Recuperação: %{customdata[2]}<extra></extra>"
-                    ),
-                ))
-                fig_stress.update_layout(
-                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                    font_color=_COR_NEUTRO,
-                    margin={"t": 10, "b": 44, "l": 0, "r": 80},
-                    height=max(240, 42 * len(ordenados) + 90),
-                    xaxis={"showgrid": True, "gridcolor": "#1E2533",
-                           "ticksuffix": "%",
-                           "title": {"text": "Queda do valor de mercado da carteira atual",
-                                     "font": {"size": 10, "color": "#718096"}}},
-                    yaxis={"showgrid": False, "automargin": True},
-                    showlegend=False,
-                )
-                st.plotly_chart(fig_stress, width="stretch",
-                                config={"displayModeBar": False},
-                                key="analise_stress_bar")
-
-                # Evento em curso: dizer na tela o que é provisório. O choque
-                # de uma classe que ninguém mediu é proxy, e o leitor precisa
-                # saber se a carteira dele passou por esse proxy.
-                for r in ordenados:
-                    if not r.get("em_curso"):
-                        continue
-                    _nm = r.get("choque_nao_medido") or {}
-                    _txt = (f"⏳ **{r['cenario']}** está em curso: choques "
-                            "observados até agora, sujeitos a revisão, e sem "
-                            "tempo de recuperação.")
-                    if _nm:
-                        _txt += (" Choque **não medido** (proxy de um evento "
-                                 "análogo) em: " + ", ".join(
-                                     f"{k} ({fmt_moeda(v)})" for k, v in _nm.items())
-                                 + ".")
-                    st.caption(_txt)
-
-                # ── Renda fixa por indexador e duration (INV-A3) ──────────────
-                por_idx = pior.get("por_indexador") or {}
-                if por_idx:
-                    st.markdown("<br>", unsafe_allow_html=True)
-                    st.markdown(
-                        '<div style="font-size:0.83rem;font-weight:700;color:var(--app-text);'
-                        'margin-bottom:4px;">🏦 Renda fixa por indexador — '
-                        f'{_html.escape(str(pior.get("cenario", "")))}</div>',
-                        unsafe_allow_html=True,
-                    )
-                    st.dataframe(
-                        pd.DataFrame([{
-                            "Indexador": k,
-                            "Valor hoje": v["pre"],
-                            "Valor pós-choque": v["pos"],
-                            "Queda": abs(float(v["perda_pct"])) * 100,
-                            "Duration (anos)": v["duration_anos"],
-                        } for k, v in por_idx.items()]),
-                        width="stretch", hide_index=True,
-                        column_config={
-                            "Valor hoje": st.column_config.NumberColumn(format="R$ %.2f"),
-                            "Valor pós-choque": st.column_config.NumberColumn(format="R$ %.2f"),
-                            "Queda": st.column_config.NumberColumn(format="%.1f%%"),
-                            "Duration (anos)": st.column_config.NumberColumn(format="%.1f"),
-                        },
-                    )
-                    sem_dur = pior.get("renda_fixa_sem_duration") or []
-                    detalhe_tecnico(
-                        "Tesouro Selic recebe o choque de pós-fixado; IPCA+ e prefixado, o "
-                        "choque de juros longos escalado pela duration (prazo residual; "
-                        "referência de 5 anos). CDB, LCI e LCA se carregam na curva, sem "
-                        "marcação a mercado: choque zero (o risco deles é de crédito, "
-                        "fora deste modelo). Fundos de renda fixa e FIPs seguem o choque "
-                        "da própria classe.",
-                        codigo="investimentos.stress.premissas_renda_fixa",
-                    )
-                    for _tk in sem_dur:
-                        aviso_lacuna(f"{_tk}: sem vencimento legível, choque sem escala.",
-                                     codigo="tela.investimentos.stress_sem_vencimento",
-                                     entidade=str(_tk))
-
-                # ── Onde dói: perda por classe no pior cenário ────────────────
-                # O core já devolvia por_classe e a tela ignorava. É o dado que
-                # transforma "perco 31%" em "o que eu reduzo para perder menos".
-                por_classe_stress = pior.get("por_classe") or {}
-                if por_classe_stress:
-                    st.markdown("<br>", unsafe_allow_html=True)
-                    st.markdown(
-                        '<div style="font-size:0.83rem;font-weight:700;color:var(--app-text);'
-                        'margin-bottom:4px;">🎯 Onde a perda se concentra — '
-                        f'{_html.escape(str(pior.get("cenario", "")))}</div>',
-                        unsafe_allow_html=True,
-                    )
-                    st.caption(
-                        "**Queda** é o tombo da própria classe. **Contribuição** é "
-                        "quanto dessa classe representa da perda total da carteira "
-                        "— é ela que responde “o que reduzir para amortecer o "
-                        "próximo choque”."
-                    )
-                    linhas_cls = []
-                    for classe, agg in por_classe_stress.items():
-                        pre = float(agg.get("pre", 0.0))
-                        pos = float(agg.get("pos", 0.0))
-                        perda_cls = pre - pos
-                        linhas_cls.append({
-                            "Classe": classe,
-                            "Valor hoje": pre,
-                            "Valor pós-choque": pos,
-                            "Queda": abs(float(agg.get("perda_pct", 0.0))) * 100,
-                            "Perda": perda_cls,
-                            "Contribuição": (perda_cls / perda_abs * 100) if perda_abs else 0.0,
-                        })
-                    linhas_cls.sort(key=lambda r: -r["Perda"])
-                    st.dataframe(
-                        pd.DataFrame(linhas_cls),
-                        width="stretch", hide_index=True,
-                        column_config={
-                            "Valor hoje": st.column_config.NumberColumn(format="R$ %.0f"),
-                            "Valor pós-choque": st.column_config.NumberColumn(format="R$ %.0f"),
-                            "Queda": st.column_config.NumberColumn(
-                                format="-%.1f%%",
-                                help="Queda percentual da própria classe."),
-                            "Perda": st.column_config.NumberColumn(format="R$ %.0f"),
-                            "Contribuição": st.column_config.ProgressColumn(
-                                format="%.0f%%", min_value=0, max_value=100,
-                                help="Participação da classe na perda total da carteira."),
-                        },
-                    )
-
-                # ── Detalhe numérico de todos os cenários ─────────────────────
-                with st.expander("📋 Todos os cenários em números"):
-                    df_stress = pd.DataFrame([{
-                        "Cenário":          r["cenario"],
-                        "Período":          r["data_ref"],
-                        "Valor hoje":       r["total_pre"],
-                        "Valor pós-choque": r["total_pos"],
-                        "Queda":            abs(float(r["perda_pct"])) * 100,
-                        "Perda":            abs(float(r["perda_absoluta"])),
-                        "Recuperação":      r["tempo_recuperacao_meses"],
-                    } for r in ordenados])
-                    st.dataframe(
-                        df_stress,
-                        width="stretch", hide_index=True,
-                        column_config={
-                            "Valor hoje": st.column_config.NumberColumn(format="R$ %.0f"),
-                            "Valor pós-choque": st.column_config.NumberColumn(format="R$ %.0f"),
-                            "Queda":  st.column_config.NumberColumn(format="-%.1f%%"),
-                            "Perda":  st.column_config.NumberColumn(format="R$ %.0f"),
-                            "Recuperação": st.column_config.NumberColumn(
-                                format="%d meses",
-                                help="Vazio = evento em curso, recuperação não medida."),
-                        },
-                    )
-
-                with st.expander("ℹ️ Como estes números são calculados"):
-                    st.markdown(
-                        "- Cada crise vira um **choque por classe de ativo** medido "
-                        "no evento real (Ações BR, FII, ETF, Tesouro, Renda Fixa). "
-                        "O choque é aplicado à carteira de **hoje**.<br/>"
-                        "- Posições em dólar recebem também o efeito do câmbio do "
-                        "período, que costuma amortecer parte da queda.<br/>"
-                        "- **Recuperação** é a mediana histórica de tempo até o "
-                        "portfólio voltar ao valor pré-choque (Ibovespa como proxy).<br/>"
-                        "- Um evento **em curso** entra com o choque observado até "
-                        "agora e sem recuperação: ela ainda não aconteceu. A classe "
-                        "cujo choque ninguém mediu recebe o de um evento análogo, "
-                        "e a tela diz qual.<br/>"
-                        "- É exercício de ordem de grandeza, não previsão: o modelo "
-                        "aplica choque uniforme por classe e não modela correlações "
-                        "de cauda entre ativos.",
-                        unsafe_allow_html=True,
-                    )
 
 # ══════════════════════════════════════════════════════════════════════════════
 # RENDER PRINCIPAL

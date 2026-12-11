@@ -5,6 +5,7 @@ import inspect
 from datetime import date
 from pathlib import Path
 
+import core.investimentos_stress_tela as stress_tela
 import core.proventos as prov
 import views.investimentos as inv
 
@@ -74,24 +75,29 @@ def test_modulo_de_attribution_foi_removido_do_projeto():
 
 def test_stress_apresenta_perda_com_sinal_unico():
     """perda_pct do core é negativo; a tela fala em perda e usa o módulo."""
-    corpo = inspect.getsource(inv._tab_analise)
-    trecho = corpo[corpo.index("with ts:"):]
-    assert 'perda_pct = abs(float(pior.get("perda_pct", 0.0))) * 100' in trecho
-    assert 'perda_abs = abs(float(pior.get("perda_absoluta", 0.0)))' in trecho
+    nucleo = inspect.getsource(stress_tela)
+    assert 'perda_pct = abs(float(pior.get("perda_pct", 0.0))) * 100' in nucleo
+    assert 'perda_abs = abs(float(pior.get("perda_absoluta", 0.0)))' in nucleo
+    assert "_stress.numeros_pior(" in inspect.getsource(inv._analise_stress)
 
 
 def test_stress_expoe_a_perda_por_classe():
     """por_classe já vinha do core e a tela descartava."""
-    trecho = inspect.getsource(inv._tab_analise)
-    trecho = trecho[trecho.index("with ts:"):]
-    assert 'pior.get("por_classe")' in trecho
-    assert "Contribuição" in trecho
+    nucleo = inspect.getsource(stress_tela)
+    assert 'pior.get("por_classe")' in nucleo
+    assert "Contribuição" in nucleo
+    assert "_stress.linhas_classes(" in inspect.getsource(inv._analise_stress)
 
 
 def test_stress_ordena_do_pior_para_o_menor():
-    trecho = inspect.getsource(inv._tab_analise)
-    trecho = trecho[trecho.index("with ts:"):]
-    assert 'ordenados = sorted(resultados, key=lambda r: r["perda_pct"])' in trecho
+    nucleo = inspect.getsource(stress_tela)
+    assert 'ordenados = sorted(resultados, key=lambda r: r["perda_pct"])' in nucleo
+    assert "_stress.ordenar(" in inspect.getsource(inv._analise_stress)
+
+
+def test_stress_subaba_delega_a_funcao_propria():
+    corpo = inspect.getsource(inv._tab_analise)
+    assert "_analise_stress(posicoes)" in corpo[corpo.index("with ts:"):]
 
 
 # ── Aba Dashboard · Dependências macro ───────────────────────────────────────
