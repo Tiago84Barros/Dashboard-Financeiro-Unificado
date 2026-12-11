@@ -18,6 +18,7 @@ import pytest
 
 import design.portfolio_db_analysis as dda
 import design.portfolio_valuations as dpv
+from core.portfolio_valuations import aggregate_valuations
 
 GOLDEN = Path(__file__).parent / "fixtures" / "classe_analise_golden.json"
 
@@ -154,7 +155,7 @@ _CASOS["db_erro_sem_classe"] = lambda: dda.render_db_analysis(
 
 
 def _vacancia_direta():
-    resultado = dpv.aggregate_valuations(_FII, _FII_FUND, ("vacancia_financ",))
+    resultado = aggregate_valuations(_FII, _FII_FUND, ("vacancia_financ",))
     return dpv._nota_vacancia_financeira(_FII, _FII_FUND, resultado)
 
 
@@ -252,7 +253,7 @@ def test_valuations_sem_custo():
 
 
 def test_nota_vacancia_so_com_fonte():
-    res = dpv.aggregate_valuations(_FII, _FII_FUND, ("vacancia_financ",))
+    res = aggregate_valuations(_FII, _FII_FUND, ("vacancia_financ",))
     nota = nucleo.nota_vacancia(_FII, _FII_FUND, res)
     assert nota["tipo"] == "detalhe"
     assert nota["codigo"] == "carteira.valuation_vacancia_financeira_fonte"
