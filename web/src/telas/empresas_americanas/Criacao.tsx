@@ -439,8 +439,11 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
 
       {r.dispersao && r.dispersao.length > 0 && (
         <Secao titulo={t.titulos.dispersao}>
-          <GraficoDispersao rotulo={t.titulos.dispersao} pontos={r.dispersao}
-                            rotuloX={t.rotulos_dispersao.coverage ?? "x"} rotuloY={t.rotulos_dispersao.entry_score ?? "y"} />
+          <GraficoDispersao rotulo={t.titulos.dispersao}
+                            pontos={r.dispersao.map((p) => ({ x: p.x, y: p.y, nome: p.nome, grupo: p.setor, tamanho: p.peso }))}
+                            rotuloX={t.rotulos_dispersao.coverage ?? "x"} rotuloY={t.rotulos_dispersao.entry_score ?? "y"}
+                            rotuloGrupo={t.rotulos_dispersao.sector_group} rotuloTamanho={t.rotulos_dispersao.weight}
+                            formatarTamanho={(v) => percentualDeFracao(v)} altura={430} />
         </Secao>
       )}
 
