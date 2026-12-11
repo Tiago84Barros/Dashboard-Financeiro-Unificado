@@ -1,0 +1,63 @@
+
+<style>
+.tp-wrap{--tp-bg:var(--app-surface,#111827);--tp-raised:var(--app-surface-raised,#1a2333);
+--tp-bd:var(--app-border,rgba(148,163,184,.18));--tp-tx:var(--app-text,#e5e7eb);
+--tp-mu:var(--app-muted,#94a3b8);--tp-sb:var(--app-subtle,#64748b);
+--tp-pos:#16a34a;--tp-neg:#dc2626;
+border:1px solid var(--tp-bd);border-radius:14px;background:var(--tp-bg);
+overflow:hidden;margin:6px 0 4px 0;box-shadow:var(--app-shadow,0 1px 2px rgba(0,0,0,.18));}
+.tp-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;
+gap:12px;padding:16px 20px 14px 20px;border-bottom:1px solid var(--tp-bd);}
+.tp-title{font-size:1.02rem;font-weight:750;color:var(--tp-tx);letter-spacing:-.01em;}
+.tp-sub{font-size:.78rem;color:var(--tp-mu);margin-top:2px;}
+.tp-legend{display:flex;flex-wrap:wrap;gap:6px;}
+.tp-chip{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:600;
+color:var(--tp-tx);padding:3px 10px 3px 8px;border-radius:999px;border:1px solid var(--tp-bd);
+background:var(--tp-raised);white-space:nowrap;}
+.tp-chip i{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.tp-chip b{font-weight:700;color:var(--tp-mu);font-variant-numeric:tabular-nums;}
+.tp-scroll{overflow-x:auto;max-height:720px;overflow-y:auto;}
+.tp-t{border-collapse:separate;border-spacing:0;width:100%;min-width:1180px;font-size:.82rem;
+color:var(--tp-tx);font-variant-numeric:tabular-nums;}
+.tp-t thead th{position:sticky;top:0;z-index:3;background:var(--tp-raised);color:var(--tp-mu);
+font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;padding:10px 10px;
+border-bottom:1px solid var(--tp-bd);white-space:nowrap;cursor:default;}
+.tp-t th.l,.tp-t td.l{text-align:left;}.tp-t th.r,.tp-t td.r{text-align:right;}
+.tp-t th.c,.tp-t td.c{text-align:center;}
+.tp-t thead th:first-child,.tp-t td.tp-ativo{position:sticky;left:0;z-index:2;}
+.tp-t thead th:first-child{z-index:4;}
+.tp-t td{padding:9px 10px;border-bottom:1px solid var(--tp-bd);white-space:nowrap;vertical-align:middle;}
+.tp-t tr.tp-row td{background:var(--tp-bg);}
+.tp-t tr.tp-row:hover td{background:var(--tp-raised);}
+.tp-t td.tp-ativo{box-shadow:inset 3px 0 0 var(--tp-c);min-width:190px;max-width:260px;}
+.tp-tk{font-weight:750;font-size:.84rem;letter-spacing:.01em;}
+.tp-nm{font-size:.72rem;color:var(--tp-mu);overflow:hidden;text-overflow:ellipsis;max-width:240px;}
+.tp-tag{display:inline-block;margin-left:6px;font-size:.6rem;font-weight:700;letter-spacing:.04em;
+text-transform:uppercase;color:var(--tp-mu);border:1px solid var(--tp-bd);border-radius:4px;padding:0 4px;
+vertical-align:1px;}
+.tp-sm{display:block;font-size:.7rem;color:var(--tp-mu);margin-top:1px;}
+.tp-pos{color:var(--tp-pos);}.tp-neg{color:var(--tp-neg);}
+.tp-nil{color:var(--tp-sb);}
+.tp-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+.tp-bar span.tp-track{width:44px;height:5px;border-radius:3px;background:var(--tp-bd);overflow:hidden;
+display:inline-block;}
+.tp-bar span.tp-fill{display:block;height:100%;border-radius:3px;background:var(--tp-c);}
+.tp-brk{display:inline-block;font-size:.7rem;font-weight:650;padding:2px 8px;border-radius:6px;
+background:var(--tp-raised);border:1px solid var(--tp-bd);margin:1px 4px 1px 0;}
+.tp-t tr.tp-grp td{background:var(--tp-raised);border-bottom:1px solid var(--tp-bd);
+border-top:1px solid var(--tp-bd);font-weight:700;padding:11px 12px;}
+.tp-t tr.tp-grp td.tp-ativo{box-shadow:inset 3px 0 0 var(--tp-c);background:var(--tp-raised);}
+.tp-gn{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;text-transform:uppercase;
+letter-spacing:.06em;}
+.tp-gn i{width:9px;height:9px;border-radius:2px;background:var(--tp-c);display:inline-block;}
+.tp-gc{font-size:.68rem;font-weight:650;color:var(--tp-mu);background:var(--tp-bg);border:1px solid var(--tp-bd);
+border-radius:999px;padding:1px 8px;text-transform:none;letter-spacing:0;}
+.tp-t tr.tp-tot td{position:sticky;bottom:0;z-index:2;background:var(--tp-raised);font-weight:800;
+border-top:2px solid var(--tp-bd);border-bottom:none;padding:12px;}
+.tp-t tr.tp-tot td.tp-ativo{z-index:3;box-shadow:none;text-transform:uppercase;letter-spacing:.06em;
+font-size:.76rem;}
+.tp-foot{padding:10px 20px 14px 20px;border-top:1px solid var(--tp-bd);font-size:.7rem;color:var(--tp-mu);
+line-height:1.55;}
+.tp-foot b{color:var(--tp-tx);font-weight:650;}
+</style>
+<div class="tp-wrap"><div class="tp-head"><div><div class="tp-title">Posições por tipo de ativo</div><div class="tp-sub">5 ativos em 4 tipos · valor de mercado R$&nbsp;8.000,00</div></div><div class="tp-legend"><span class="tp-chip"><i style="background:#4C9BE8"></i>Ações <b>20,0%</b></span><span class="tp-chip"><i style="background:#E84C9B"></i>FII <b>26,2%</b></span><span class="tp-chip"><i style="background:#22B8A6"></i>Americanas <b>41,2%</b></span><span class="tp-chip"><i style="background:#A855F7"></i>Renda Fixa <b>12,5%</b></span></div></div><div class="tp-scroll"><table class="tp-t"><thead><tr><th class="l" title="">Ativo</th><th class="r" title="Custo de aquisição em R$">Valor investido</th><th class="r" title="Ações ou cotas em custódia">Quantidade</th><th class="r" title="Dividendos, JCP e rendimentos recebidos nos últimos 12 meses">Dividendos 12M</th><th class="r" title="Custo médio por ação/cota">Preço médio</th><th class="r" title="Quantidade × última cotação, em R$">Valor de mercado</th><th class="r" title="Peso no valor de mercado total da carteira">% patrimônio</th><th class="r" title="Peso do ativo dentro das posições do mesmo setor">% do setor</th><th class="c" title="Evidência de posse mais antiga nos extratos importados">1º aporte</th><th class="l" title="Onde o ativo está custodiado">Corretora</th></tr></thead><tbody><tr class="tp-grp" style="--tp-c:#4C9BE8"><td class="l tp-ativo"><span class="tp-gn"><i></i>📈 Ações<span class="tp-gc">2 ativos</span></span></td><td class="r">R$&nbsp;1.500,00</td><td></td><td class="r">R$&nbsp;50,00</td><td></td><td class="r">R$&nbsp;1.600,00</td><td class="r">20,00%</td><td></td><td></td><td></td></tr><tr class="tp-row" style="--tp-c:#4C9BE8"><td class="l tp-ativo"><div class="tp-tk">AAAA3</div><div class="tp-nm" title="Empresa A">Empresa A</div></td><td class="r">R$&nbsp;1.000,00</td><td class="r">100</td><td class="r">R$&nbsp;50,00</td><td class="r">R$&nbsp;10,00</td><td class="r">R$&nbsp;1.200,00<span class="tp-sm tp-pos">▲ 20,0%</span></td><td class="r"><div class="tp-bar">15,00%<span class="tp-track"><span class="tp-fill" style="width:36.4%"></span></span></div></td><td class="r">75,0%<span class="tp-sm">Bancos</span></td><td class="c">15/01/2024<span class="tp-sm">há 2 anos</span></td><td class="l"><span class="tp-brk">Corretora X</span></td></tr><tr class="tp-row" style="--tp-c:#4C9BE8"><td class="l tp-ativo"><div class="tp-tk">BBBB4</div></td><td class="r">R$&nbsp;500,00</td><td class="r">50,5</td><td class="r"><span class="tp-nil">—</span></td><td class="r">R$&nbsp;10,00</td><td class="r">R$&nbsp;400,00<span class="tp-sm tp-neg">▼ 20,0%</span></td><td class="r"><div class="tp-bar">5,00%<span class="tp-track"><span class="tp-fill" style="width:12.1%"></span></span></div></td><td class="r">25,0%<span class="tp-sm">Bancos</span></td><td class="c">20/11/2026<span class="tp-sm">este mês</span></td><td class="l"><span class="tp-nil">—</span></td></tr><tr class="tp-grp" style="--tp-c:#E84C9B"><td class="l tp-ativo"><span class="tp-gn"><i></i>🏢 FII<span class="tp-gc">1 ativo</span></span></td><td class="r">R$&nbsp;2.000,00</td><td></td><td class="r">R$&nbsp;120,00</td><td></td><td class="r">R$&nbsp;2.100,00</td><td class="r">26,25%</td><td></td><td></td><td></td></tr><tr class="tp-row" style="--tp-c:#E84C9B"><td class="l tp-ativo"><div class="tp-tk">CCCC11</div><div class="tp-nm" title="Fundo C">Fundo C</div></td><td class="r">R$&nbsp;2.000,00</td><td class="r">20</td><td class="r">R$&nbsp;120,00</td><td class="r">R$&nbsp;100,00</td><td class="r">R$&nbsp;2.100,00</td><td class="r"><div class="tp-bar">26,25%<span class="tp-track"><span class="tp-fill" style="width:63.6%"></span></span></div></td><td class="r">100,0%<span class="tp-sm">Logística</span></td><td class="c">até 05/03/2025<span class="tp-sm">1ª foto de posição</span></td><td class="l"><span class="tp-brk">Corretora X</span><span class="tp-brk">Corretora Y</span></td></tr><tr class="tp-grp" style="--tp-c:#22B8A6"><td class="l tp-ativo"><span class="tp-gn"><i></i>🌎 Americanas<span class="tp-gc">1 ativo</span></span></td><td class="r">R$&nbsp;3.000,00</td><td></td><td class="r"><span class="tp-nil">—</span></td><td></td><td class="r">R$&nbsp;3.300,00</td><td class="r">41,25%</td><td></td><td></td><td></td></tr><tr class="tp-row" style="--tp-c:#22B8A6"><td class="l tp-ativo"><div class="tp-tk">ZZZZ34<span class="tp-tag">USD</span></div><div class="tp-nm" title="Empresa Z">Empresa Z</div></td><td class="r">R$&nbsp;3.000,00</td><td class="r">1,25</td><td class="r"><span class="tp-nil">—</span></td><td class="r">R$&nbsp;2.400,00<span class="tp-sm">US$&nbsp;480,00</span></td><td class="r">R$&nbsp;3.300,00<span class="tp-sm tp-pos">▲ 10,0%</span></td><td class="r"><div class="tp-bar">41,25%<span class="tp-track"><span class="tp-fill" style="width:100.0%"></span></span></div></td><td class="r">100,0%<span class="tp-sm">Tecnologia</span></td><td class="c">antes de nov/2019<span class="tp-sm">posição de abertura</span></td><td class="l"><span class="tp-nil">—</span></td></tr><tr class="tp-grp" style="--tp-c:#A855F7"><td class="l tp-ativo"><span class="tp-gn"><i></i>🏦 Renda Fixa<span class="tp-gc">1 ativo</span></span></td><td class="r">R$&nbsp;1.000,00</td><td></td><td class="r"><span class="tp-nil">—</span></td><td></td><td class="r">R$&nbsp;1.000,00</td><td class="r">12,50%</td><td></td><td></td><td></td></tr><tr class="tp-row" style="--tp-c:#A855F7"><td class="l tp-ativo"><div class="tp-tk">TIPCA2029<span class="tp-tag">Tesouro Direto</span></div><div class="tp-nm" title="Tesouro IPCA+ 2029">Tesouro IPCA+ 2029</div></td><td class="r">R$&nbsp;1.000,00</td><td class="r">0,5</td><td class="r"><span class="tp-nil">—</span></td><td class="r"><span class="tp-nil">—</span></td><td class="r">R$&nbsp;1.000,00<span class="tp-sm tp-pos">▲ 0,0%</span></td><td class="r"><div class="tp-bar">12,50%<span class="tp-track"><span class="tp-fill" style="width:30.3%"></span></span></div></td><td class="r">100,0%<span class="tp-sm">Tesouro Direto</span></td><td class="c">01/12/2026<span class="tp-sm">este mês</span></td><td class="l"><span class="tp-nil">—</span></td></tr><tr class="tp-tot"><td class="l tp-ativo">Total · 5 ativos</td><td class="r">R$&nbsp;7.500,00</td><td></td><td class="r">R$&nbsp;170,00</td><td></td><td class="r">R$&nbsp;8.000,00</td><td class="r">100,00%</td><td></td><td></td><td></td></tr></tbody></table></div><div class="tp-foot"><b>Valores em R$</b>; ativo em dólar convertido pelo câmbio da carteira. <b>% do setor</b>: peso do ativo entre as posições do mesmo setor. <b>1º aporte</b>: compra mais antiga no extrato de Negociação da B3 (começa em nov/2019) ou nas notas da Nomad, ou o crédito mais antigo na Movimentação; "até" marca ativo que só aparece em foto de posição — a data é a da primeira foto, não a do aporte. <b>Corretora</b>: instituição do crédito mais recente na Movimentação da B3; fora da B3, a da foto da corretora. <b>Indisponível agora:</b> corretoras — as células que dependem disso ficam "—".</div></div>
