@@ -41,6 +41,13 @@ class _St:
     def caption(self, *a, **k):
         self._reg("caption", a, k)
 
+    def subheader(self, *a, **k):
+        self._reg("subheader", a, k)
+
+    def spinner(self, *a, **k):
+        self._reg("spinner", a, k)
+        return nullcontext()
+
     def columns(self, n, **k):
         self._reg("columns", (n,), k)
         return [nullcontext() for _ in range(n)]
@@ -56,6 +63,9 @@ def _gravar(monkeypatch, funcao):
             monkeypatch.setattr(
                 mod, nome,
                 (lambda n: lambda *a, **k: lac_log.append((n, list(a), dict(k))))(nome))
+    monkeypatch.setattr(dpv, "_load", lambda stocks, fiis: (
+        {t: _ACOES_FUND.get(t, {}) for t in stocks}
+        | {t: _FII_FUND.get(t, {}) for t in fiis}, ["Fonte X"], "01/01/2026 00:00 UTC"))
     retorno = funcao()
     return json.loads(json.dumps(
         {"st": st_log, "lacunas": lac_log, "retorno": retorno},
@@ -122,6 +132,25 @@ _CASOS = {
              "status_publicacao": "diligence_only"}],
             "ausentes": ["DDDD11"], "validacao_aplicavel": False}),
 }
+
+
+_CARTEIRA_BR = [
+    _pos("AAAA3", 2000.0, 1000.0, classe="Ações"),
+    _pos("BBBB4", 2000.0, 3000.0, classe="Ações"),
+    _pos("CCCC11", 1000.0, 900.0, classe="FIIs"),
+    _pos("USAA", 1000.0, 800.0, classe="Exterior", moeda="USD", pais="US"),
+]
+_CASOS["carteira_inteira"] = lambda: dpv.render_portfolio_valuations(_CARTEIRA_BR)
+_CASOS["carteira_sem_br"] = lambda: dpv.render_portfolio_valuations(
+    [_pos("USAA", 1000.0, 800.0, classe="Exterior", moeda="USD", pais="US")])
+# Sem ticker e sem rótulo de classe: o original passava entidade=None.
+_CASOS["db_entidade_none"] = lambda: dda.render_db_analysis("", {
+    "linhas": [{"ticker": "", "nome": "Sem ticker", "score": 50.0, "badge": "info",
+                "cobertura": 0.5, "confianca": 0.5, "pares_tipo": 3, "tipo": "X",
+                "faltantes": ["a"]}],
+    "ausentes": ["USCC"]})
+_CASOS["db_erro_sem_classe"] = lambda: dda.render_db_analysis(
+    "", {"erro": "Falha.", "linhas": [], "ausentes": []})
 
 
 def _vacancia_direta():
