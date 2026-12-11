@@ -114,7 +114,8 @@ function Evolucao({ e }: { e: EvolucaoHist }) {
       </div>
       <div className="mt-3 grid gap-4 lg:grid-cols-[2fr_1fr]">
         <GraficoLinha rotulo="Evolução patrimonial" dados={pontos.map((p) => ({ ...p }))} categoria="rotulo"
-                      series={[{ chave: "mercado", nome: "Valor de Mercado" }, { chave: "investido", nome: "Valor Investido", pontos: true }]} />
+                      series={[{ chave: "mercado", nome: "Valor de Mercado" }, { chave: "investido", nome: "Valor Investido", pontos: true }]}
+                      extrasTooltip={[{ chave: "proventos", nome: "Proventos acumulados" }]} />
         <Tabela rotulo="Valor de mercado por período" colunas={COLUNAS_PERIODO} linhas={linhas} idLinha={(l) => l.rotulo} alturaMax={300} />
       </div>
       {e.procedencia && <Detalhe texto={e.procedencia.texto} />}

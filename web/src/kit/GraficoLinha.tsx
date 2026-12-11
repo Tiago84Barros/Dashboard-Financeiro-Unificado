@@ -3,7 +3,7 @@ import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
 import type { Serie } from "./GraficoBarras"
-import { TooltipMoeda } from "./TooltipMoeda"
+import { type ExtraTooltip, TooltipMoeda } from "./TooltipMoeda"
 
 interface Props {
   rotulo: string
@@ -13,9 +13,11 @@ interface Props {
   formatar?: (v: number | null) => string
   formatarEixo?: (v: number) => string
   altura?: number
+  /** Valores da linha de dados mostrados só na dica, sem virar série. */
+  extrasTooltip?: ExtraTooltip[]
 }
 
-export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, altura = 300 }: Props) {
+export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, altura = 300, extrasTooltip }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -25,7 +27,7 @@ export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moed
           <CartesianGrid strokeDasharray="3 3" stroke="var(--borda)" />
           <XAxis dataKey={categoria} stroke="var(--texto-suave)" />
           <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
-          <Tooltip content={<TooltipMoeda formatar={formatar} />} />
+          <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
           <Legend />
           {series.map((s, i) => (
             <Line key={s.chave} dataKey={s.chave} name={s.nome} stroke={s.cor ?? corCategoria(i)}
