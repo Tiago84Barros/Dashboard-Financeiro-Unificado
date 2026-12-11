@@ -125,12 +125,11 @@ def _cel_ativo(ln: dict) -> str:
 
 def _cel_mercado(ln: dict) -> str:
     base = _moeda(ln["valor_mercado"])
-    r = ln.get("rentab_pct")
-    if r is None:
+    rc = pt.rentab_celula(ln.get("rentab_pct"))
+    if rc["texto"] is None:
         return base
-    cls = "tp-pos" if r >= 0 else "tp-neg"
-    seta = "▲" if r >= 0 else "▼"
-    return f'{base}<span class="tp-sm {cls}">{seta} {_num_br(abs(r), 1)}%</span>'
+    cls = "tp-pos" if rc["tom"] == "positivo" else "tp-neg"
+    return f'{base}<span class="tp-sm {cls}">{rc["seta"]} {rc["texto"]}</span>'
 
 
 def _cel_preco_medio(ln: dict) -> str:
@@ -231,7 +230,7 @@ def render_tabela_posicoes(tabela: dict, fontes_ausentes: list[str] | None = Non
 
     corpo.append(
         '<tr class="tp-tot">'
-        f'<td class="l tp-ativo">Total · {tot.get("n", 0)} ativos</td>'
+        f'<td class="l tp-ativo">{pt.rotulo_total(tot.get("n", 0))}</td>'
         f'<td class="r">{_moeda(tot.get("total_investido"))}</td>'
         '<td></td>'
         f'<td class="r">{_cel_div(tot.get("dividendos_12m") or 0)}</td>'
@@ -241,9 +240,8 @@ def render_tabela_posicoes(tabela: dict, fontes_ausentes: list[str] | None = Non
         '<td></td><td></td><td></td></tr>'
     )
 
-    a = pt.aviso_ausentes(fontes_ausentes)
-    aviso = (f' <b>Indisponível agora:</b> {_e(a)} — as células '
-             'que dependem disso ficam "—".') if a else ""
+    a = pt.aviso_ausentes_texto(fontes_ausentes)
+    aviso = f" <b>{a[0]}</b>{_html.escape(a[1], quote=False)}" if a else ""
     rodape = (
         '<div class="tp-foot">'
         + "".join(f"<b>{neg}</b>{txt}" for neg, txt in pt.RODAPE)

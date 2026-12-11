@@ -153,8 +153,32 @@ def aviso_ausentes(ausentes: list[str] | None) -> str | None:
     return ", ".join(nomes) if nomes else None
 
 
+AVISO_NEGRITO = "Indisponível agora:"
+AVISO_RESTO = ' — as células que dependem disso ficam "—".'
+
+
+def aviso_ausentes_texto(ausentes: list[str] | None) -> tuple[str, str] | None:
+    """Frase do rodapé quando falta fonte: (trecho em negrito, texto que segue)."""
+    nomes = aviso_ausentes(ausentes)
+    return (AVISO_NEGRITO, f" {nomes}{AVISO_RESTO}") if nomes else None
+
+
+def rotulo_total(n: int) -> str:
+    return f"Total · {n} ativos"
+
+
+def rentab_celula(r: float | None) -> dict[str, str | None]:
+    """Seta, texto e tom da rentabilidade sob o valor de mercado; tudo None sem rentabilidade."""
+    if r is None:
+        return {"seta": None, "texto": None, "tom": None}
+    positivo = r >= 0
+    return {"seta": "▲" if positivo else "▼", "texto": f"{num_br(abs(r), 1)}%",
+            "tom": "positivo" if positivo else "negativo"}
+
+
 def _linha(ln: dict, grupo: str, escala: float, hoje: date | None) -> dict[str, Any]:
     ap = aporte(ln.get("primeiro_aporte"), ln.get("aporte_fonte"), hoje)
+    rc = rentab_celula(ln.get("rentab_pct"))
     return {
         "ticker": ln["ticker"],
         "tag": tag_ativo(ln, grupo),
@@ -166,6 +190,9 @@ def _linha(ln: dict, grupo: str, escala: float, hoje: date | None) -> dict[str, 
         "preco_medio_usd": preco_medio_usd(ln),
         "valor_mercado": ln["valor_mercado"],
         "rentab_pct": ln.get("rentab_pct"),
+        "rentab_seta": rc["seta"],
+        "rentab_texto": rc["texto"],
+        "rentab_tom": rc["tom"],
         "pct_patrimonio": ln["pct_patrimonio"],
         "largura_peso": largura_peso(ln["pct_patrimonio"], escala),
         "pct_setor": ln.get("pct_setor"),
@@ -204,6 +231,7 @@ def montar_tela_tabela(tabela: dict, fontes_ausentes: list[str] | None,
         } for g in grupos],
         "total": {
             "n": tot.get("n", 0),
+            "rotulo": rotulo_total(tot.get("n", 0)),
             "total_investido": tot.get("total_investido"),
             "dividendos_12m": valor_ou_none(tot.get("dividendos_12m")),
             "valor_mercado": tot.get("valor_mercado"),
@@ -211,4 +239,5 @@ def montar_tela_tabela(tabela: dict, fontes_ausentes: list[str] | None,
         },
         "rodape": [list(p) for p in RODAPE],
         "aviso_ausentes": aviso_ausentes(fontes_ausentes),
+        "aviso_ausentes_texto": aviso_ausentes_texto(fontes_ausentes),
     }

@@ -143,6 +143,15 @@ def test_montar_tela_tabela():
     assert t["preco_medio"] is None  # preço médio zero vira "—"
     assert tela["total"]["n"] == 5
     assert tela["aviso_ausentes"] == "corretoras"
+    assert tela["total"]["rotulo"] == "Total · 5 ativos"
+    assert tela["aviso_ausentes_texto"] == (
+        "Indisponível agora:", ' corretoras — as células que dependem disso ficam "—".')
+    assert pt.montar_tela_tabela(_tabela(), None, HOJE)["aviso_ausentes_texto"] is None
+    lns = {ln["ticker"]: ln for g in tela["grupos"] for ln in g["linhas"]}
+    assert (lns["AAAA3"]["rentab_seta"], lns["AAAA3"]["rentab_texto"], lns["AAAA3"]["rentab_tom"]) == ("▲", "20,0%", "positivo")
+    assert (lns["BBBB4"]["rentab_seta"], lns["BBBB4"]["rentab_texto"], lns["BBBB4"]["rentab_tom"]) == ("▼", "20,0%", "negativo")
+    assert (lns["TIPCA2029"]["rentab_seta"], lns["TIPCA2029"]["rentab_tom"]) == ("▲", "positivo")  # zero é positivo
+    assert (lns["CCCC11"]["rentab_seta"], lns["CCCC11"]["rentab_texto"], lns["CCCC11"]["rentab_tom"]) == (None, None, None)
     assert [neg for neg, _ in tela["rodape"]] == ["Valores em R$", "% do setor", "1º aporte", "Corretora"]
     assert pt.montar_tela_tabela({"grupos": [], "total": {}}, None, HOJE) is None
 
