@@ -3,15 +3,17 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
+from core.investimentos_classe_tela import (
+    lacuna_cobertura,
+    montar_valuations_classe,
+    nota_vacancia,
+)
 from core.portfolio_valuations import (
-    CLASS_LABELS,
     METRICS,
     METRICS_BY_CLASS,
     aggregate_tesouro,
     aggregate_valuations,
-    custo_desconhecido,
     load_valuation_fundamentals,
-    metric_spec,
     texto_marcacao_tesouro,
 )
 from design.lacunas import aviso_lacuna, detalhe_tecnico
@@ -41,15 +43,23 @@ def _card(titulo: str, valor: str, sub: str, cor: str) -> str:
     )
 
 
+def _entidade(item: dict) -> dict:
+    """``entidade=`` só quando a lacuna do núcleo a trouxe (mesmo que None)."""
+    return {"entidade": item["entidade"]} if "entidade" in item else {}
+
+
 def _registrar_cobertura(rotulo: str, item: dict, denominador: str,
-                         base: str = 'valor') -> None:
-    """Contagem de ativos e cobertura da média vão para o log, não para o card."""
-    texto = (f"{rotulo}: {item['assets']} ativo(s) · {item['coverage']:.1%} "
-             f"do {base} da {denominador}")
-    if item['value'] is None:
-        aviso_lacuna(texto, codigo='tela.carteira.valuation_sem_media', entidade=rotulo)
+                         base: str = 'valor', *, lacuna: dict | None = None) -> None:
+    """Contagem de ativos e cobertura da média vão para o log, não para o card.
+
+    Emite daqui mesmo: o módulo gravado na lacuna é o de quem chama o
+    ``aviso_lacuna``, e a triagem a identifica por ele.
+    """
+    lac = lacuna or lacuna_cobertura(rotulo, item, denominador, base)
+    if lac["tipo"] == "aviso":
+        aviso_lacuna(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
     else:
-        detalhe_tecnico(texto, codigo='carteira.valuation_cobertura', entidade=rotulo)
+        detalhe_tecnico(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
 
 
 def _metricas_aplicaveis(tem_acoes: bool, tem_fiis: bool) -> set[str]:
@@ -142,20 +152,18 @@ def render_portfolio_valuations(positions):
 # médias de uma foto e cards de outra, e a divergência não apareceria na tela.
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _grade_medias(resultado, metricas, colunas: int, sub: str, base: str,
-                  entidade_sufixo: str = '') -> None:
+_COD_VACANCIA = 'carteira.valuation_vacancia_financeira_fonte'
+_COD_COBERTURA = ('tela.carteira.valuation_sem_media', 'carteira.valuation_cobertura')
+
+
+def _grade_medias(grade: dict, colunas: int) -> None:
     """Uma grade de cards, a mesma para os dois pesos."""
-    for offset in range(0, len(metricas), colunas):
-        fatia = list(metricas)[offset:offset + colunas]
-        for col, chave in zip(st.columns(colunas), fatia):
-            item = resultado[chave]
-            spec = metric_spec(chave)
-            valor = item['value']
-            texto = '—' if valor is None else f'{valor:.2f}{spec.unit}'
-            _registrar_cobertura(spec.label + entidade_sufixo, item, 'classe', base)
+    cards = grade["cards"]
+    for offset in range(0, len(cards), colunas):
+        for col, card in zip(st.columns(colunas), cards[offset:offset + colunas]):
             with col:
-                st.markdown(_card(spec.label, texto, sub, 'var(--app-text)'),
-                            unsafe_allow_html=True)
+                st.markdown(_card(card["rotulo"], card["valor"], grade["sub"],
+                                  'var(--app-text)'), unsafe_allow_html=True)
 
 
 def render_valuations_classe(classe, positions, fundamentals, *, colunas: int = 4):
@@ -167,92 +175,38 @@ def render_valuations_classe(classe, positions, fundamentals, *, colunas: int = 
     primeira, o que caiu pesa mais na segunda.
 
     Devolve ``(pelo_mercado, pelo_custo)`` para que o chat receba exatamente os
-    mesmos números exibidos.
+    mesmos números exibidos. A regra mora em ``core.investimentos_classe_tela``.
     """
-    metricas = METRICS_BY_CLASS.get(classe, tuple(METRICS))
-    resultado = aggregate_valuations(positions, fundamentals, metricas)
-    pelo_custo = aggregate_valuations(positions, fundamentals, metricas,
-                                      peso='total_investido')
-    apurados = [k for k in metricas if resultado[k]['value'] is not None]
-    st.markdown(f'##### 📐 Médias de {CLASS_LABELS.get(classe, classe)} na carteira')
-    if not apurados:
-        st.info('Esta análise não está disponível no momento.')
-        aviso_lacuna('Nenhum indicador desta classe pôde ser agregado com os dados '
-                     'carregados agora. Ausência de dado não é zero — a média não '
-                     'existe, e não vale a pena exibir um número que não descreve '
-                     'ativo nenhum.',
-                     codigo='tela.carteira.valuation_classe_sem_media',
-                     entidade=str(classe))
-        return resultado, pelo_custo
-    st.markdown('**Pelo valor de mercado**')
-    _grade_medias(resultado, metricas, colunas,
-                  'média ponderada pelo valor de mercado', 'valor')
-    st.markdown('**Pelo custo de aquisição**')
-    sem_custo = custo_desconhecido(positions)
-    if sem_custo:
-        # Custo imputado pelo valor de mercado, ou em dólar pelo câmbio de hoje,
-        # não é custo de aquisição: o ativo fica fora desta grade, e quem olha
-        # precisa saber quem faltou.
-        aviso_lacuna('Fora da média pelo custo, sem custo de aquisição conhecido: '
-                     + ', '.join(sem_custo) + '. O custo não existe na fonte, '
-                     'ou está em dólar sem o câmbio da compra; não é zero nem o '
-                     'valor de hoje.',
-                     codigo='tela.carteira.valuation_classe_custo_desconhecido',
-                     entidade=str(classe))
-    if any(pelo_custo[k]['value'] is not None for k in metricas):
-        _grade_medias(pelo_custo, metricas, colunas,
-                      'média ponderada pelo custo', 'custo', ' (pelo custo)')
-    else:
-        st.info('Sem custo de aquisição conhecido para os ativos com indicador — '
-                'a média pelo custo não existe.')
-        aviso_lacuna('Nenhuma posição desta classe com indicador válido tem custo '
-                     'de aquisição positivo; a média pelo custo não foi apurada.',
-                     codigo='tela.carteira.valuation_classe_sem_custo',
-                     entidade=str(classe))
-    st.caption(
-        'Média aritmética ponderada dos ativos COM dado válido nesta classe: a '
-        'primeira grade pesa cada ativo pelo valor de mercado de hoje; a segunda, '
-        'pelo custo de aquisição (o total investido nele). Ativo que se valorizou '
-        'pesa mais na primeira; o que caiu, na segunda. Os indicadores são os de '
-        'hoje nas duas grades: só o peso muda. '
-        'Múltiplo nulo ou negativo é excluído (indefinido, não barato); '
-        'margem e crescimento negativos entram, porque são observação legítima. '
-        'Não é múltiplo contábil consolidado nem previsão de retorno.'
-    )
-    _nota_vacancia_financeira(positions, fundamentals, resultado)
-    return resultado, pelo_custo
+    d = montar_valuations_classe(classe, positions, fundamentals, colunas=colunas)
+    st.markdown(f"##### {d['titulo']}")
+    if not d["disponivel"]:
+        st.info(d["info"])
+    for grade in d["grades"]:
+        st.markdown(f"**{grade['titulo']}**")
+        if grade["cards"]:
+            _grade_medias(grade, colunas)
+        if grade["info"]:
+            st.info(grade["info"])
+    if d["legenda"]:
+        st.caption(d["legenda"])
+    # Cada lacuna sai de quem a emitia antes, na mesma ordem: o módulo do frame
+    # compõe a impressão digital dela na triagem.
+    for lac in d["lacunas"]:
+        if lac["codigo"] == _COD_VACANCIA:
+            continue
+        if lac["codigo"] in _COD_COBERTURA:
+            _registrar_cobertura(lac["entidade"], {}, "classe", lacuna=lac)
+        else:
+            aviso_lacuna(lac["texto"], codigo=lac["codigo"], **_entidade(lac))
+    _nota_vacancia_financeira(positions, fundamentals, d["resultado"])
+    return d["resultado"], d["pelo_custo"]
 
 
 def _nota_vacancia_financeira(positions, fundamentals, resultado) -> None:
-    """Diz de onde e de quando veio a vacância financeira que entrou na média.
-
-    O Fundamentus não a publica; ``core.fundamentus.batch_fiis`` a completa
-    com a vitrine da Seleção de FIIs e carrega a procedência em
-    ``vacancia_financ_fonte`` / ``vacancia_financ_ref``. Relatório gerencial
-    tem data própria por fundo, e a mais antiga é a que limita a leitura.
-    """
-    if resultado.get('vacancia_financ', {}).get('value') is None:
-        return
-    tickers = {str(p.get('ticker') or '').upper() for p in positions}
-    refs, fontes = [], set()
-    for t, fd in (fundamentals or {}).items():
-        if str(t).upper() not in tickers or not isinstance(fd, dict):
-            continue
-        if fd.get('vacancia_financ') is None or not fd.get('vacancia_financ_fonte'):
-            continue
-        fontes.add(str(fd['vacancia_financ_fonte']))
-        if fd.get('vacancia_financ_ref'):
-            refs.append(str(fd['vacancia_financ_ref'])[:10])
-    if not fontes:
-        return
-    quando = (f'referência de {min(refs)} a {max(refs)}' if refs
-              else 'sem data de referência publicada')
-    detalhe_tecnico(
-        'Vacância financeira: o Fundamentus não a publica; veio da vitrine da Seleção '
-        f'de FIIs ({", ".join(sorted(fontes))}), {quando}, por fundo. Relatório gerencial '
-        'antigo entra na média com a data que tem — confira a referência antes de '
-        'comparar com a vacância física, que é a do Fundamentus de hoje.',
-        codigo='carteira.valuation_vacancia_financeira_fonte')
+    """Diz de onde e de quando veio a vacância financeira que entrou na média."""
+    nota = nota_vacancia(positions, fundamentals, resultado)
+    if nota:
+        detalhe_tecnico(nota["texto"], codigo=nota["codigo"], **_entidade(nota))
 
 
 def render_valuations_tesouro(positions, ano_atual: int):

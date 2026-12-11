@@ -293,7 +293,7 @@ def test_montar_base_abre_analise_com_sete_subabas(monkeypatch):
     assert [s["id"] for s in analise["subabas"]] == [
         "visao_geral", "acoes", "fiis", "tesouro", "exterior", "alertas", "stress"]
     assert [s["disponivel"] for s in analise["subabas"]] == [
-        True, False, False, False, False, False, True]
+        True, False, False, False, True, False, True]
     for outra in ("dashboard", "historico", "inteligencia", "imposto_renda"):
         assert "subabas" not in abas[outra] and "nota_subaba" not in abas[outra]
 
@@ -618,3 +618,105 @@ def test_posicoes_igual_aos_nucleos_chamados_direto(monkeypatch):
     assert out["classes"] == ip._json_seguro(
         ct_.classes_com_cards(carteira["posicoes"], carteira["por_classe"], renda))
     assert [c["cabecalho"]["nome"] for c in out["classes"]] == ["Ações", "FII"]
+
+
+# ── Exterior ────────────────────────────────────────────────────────────────
+
+def _exterior_falso(monkeypatch, db=None):
+    import core.portfolio_db_analysis as pdba
+    pos = [_pos(ticker="USAA", nome="US A", classe="Ações Exterior", pais="US", moeda="USD"),
+           _pos(ticker="USBB", nome="US B", classe="Ações Exterior", pais="US", moeda="USD",
+                valor_mercado=800.0, total_investido=700.0),
+           _pos()]
+    monkeypatch.setattr(ip, "_carteira", lambda: {"posicoes": pos, "por_classe": [], "data_source": "real",
+                                                  "total_mercado": 4000.0})
+    monkeypatch.setattr(ip, "_proventos",
+                        lambda avisos: {"por_ativo_12m": [{"ticker": "USAA", "total": 30.0}]})
+    chamadas = []
+
+    def falso(simbolos):
+        chamadas.append(tuple(simbolos))
+        if isinstance(db, Exception):
+            raise db
+        return db
+    monkeypatch.setattr(pdba, "analise_exterior_db", falso)
+    return pos[:2], chamadas
+
+
+_DB_SINTETICO = {"fundamentos": {"USAA": {"roe": 0.12, "margem_liquida": 0.1}},
+                 "linhas": [{"ticker": "USAA", "nome": "US A", "score": 71.0, "badge": "bom"}],
+                 "ausentes": ["USBB"]}
+
+
+def test_exterior_sem_posicoes(monkeypatch):
+    monkeypatch.setattr(ip, "_carteira", lambda: {"posicoes": [_pos()], "data_source": "real"})
+    assert ip.montar_analise_exterior() == {
+        "tem_posicoes": False, "mensagem": ip.ie.TEXTO_SEM_POSICOES, "avisos": [],
+        "detalhes": [ip.ie.DETALHE_SEM_POSICOES]}
+
+
+def test_exterior_carteira_com_erro_vira_503(monkeypatch):
+    monkeypatch.setattr(ip, "get_carteira", lambda: {"data_source": "error"})
+    with pytest.raises(ip.TelaIndisponivel):
+        ip.montar_analise_exterior()
+
+
+def test_exterior_monta_kpis_cards_medias_e_confronto(monkeypatch):
+    import json
+    _sem_escrita_de_lacuna(monkeypatch)
+    ext, chamadas = _exterior_falso(monkeypatch, _DB_SINTETICO)
+    out = ip.montar_analise_exterior()
+    assert chamadas == [("USAA", "USBB")]
+    fund = ip.ie.fundamentos_exterior(_DB_SINTETICO["fundamentos"])
+    assert out["kpis"] == ip._json_seguro(ip.ie.montar_kpis_exterior(ext, 4000.0, {"USAA": 30.0})["kpis"])
+    assert [c["ticker"] for c in out["cards"]] == ["USAA", "USBB"]
+    assert all(c["logo"] == "" for c in out["cards"])
+    val = ip.ic.montar_valuations_classe("exterior", ext, fund)
+    assert out["valuations"] == ip._json_seguro(
+        {c: v for c, v in val.items() if c not in ("lacunas", "resultado", "pelo_custo")})
+    conf = ip.ic.montar_confronto_universo("exterior", _DB_SINTETICO)
+    assert out["confronto"] == ip._json_seguro({c: v for c, v in conf.items() if c != "lacunas"})
+    assert out["detalhes"][0] == ip.ie.DETALHE_FONTE
+    assert len(set(out["detalhes"])) == len(out["detalhes"])
+    assert len(set(out["avisos"])) == len(out["avisos"])
+    assert out["nota_chat"] == ip.ie.NOTA_CHAT
+    json.dumps(out, allow_nan=False)
+
+
+def test_exterior_proventos_fora_do_ar_renda_indisponivel(monkeypatch):
+    """Codex P2 (#862): proventos falhou -> renda desconhecida, não R$ 0,00 / 0.00%."""
+    ext, _ = _exterior_falso(monkeypatch, _DB_SINTETICO)
+    monkeypatch.setattr(ip, "_proventos", lambda avisos: None)
+    out = ip.montar_analise_exterior()
+    k = {x["id"]: x for x in out["kpis"]}
+    assert k["renda_12m"]["valor"] == "Indisponível" and k["yield_custo"]["valor"] == "Indisponível"
+    renda = [m for c in out["cards"] for m in c["metricas"] if m["rotulo"] == "Renda recebida (12M)"]
+    assert renda and all(m["valor"] == "Indisponível" for m in renda)
+
+
+def test_posicoes_proventos_fora_do_ar_renda_indisponivel(monkeypatch):
+    _posicoes_falsas(monkeypatch)
+    monkeypatch.setattr(ip, "_proventos", lambda avisos: None)
+    out = ip.montar_analise_posicoes()
+    assert all(b["cabecalho"]["retorno_texto"] == "indisponível" for b in out["classes"])
+    renda = [m for b in out["classes"] for c in b["cards"] for m in c["metricas"]
+             if m["rotulo"] == "Renda recebida (12M)"]
+    assert renda and all(m["valor"] == "Indisponível" for m in renda)
+
+
+def test_exterior_fonte_que_levanta_vira_aviso(monkeypatch):
+    _exterior_falso(monkeypatch, RuntimeError("banco"))
+    out = ip.montar_analise_exterior()
+    assert any("universo de ações dos EUA" in a for a in out["avisos"])
+    assert out["confronto"] is None and out["kpis"] and out["cards"]
+
+
+def test_exterior_erro_da_fonte_vira_confronto_em_erro(monkeypatch):
+    _exterior_falso(monkeypatch, {"erro": "Banco dos EUA fora do ar."})
+    out = ip.montar_analise_exterior()
+    assert out["confronto"]["estado"] == "erro"
+    assert any("Banco dos EUA fora do ar." in a for a in out["avisos"])
+
+
+def test_subaba_exterior_disponivel():
+    assert next(s for s in ip.SUBABAS_ANALISE if s["id"] == "exterior")["disponivel"] is True

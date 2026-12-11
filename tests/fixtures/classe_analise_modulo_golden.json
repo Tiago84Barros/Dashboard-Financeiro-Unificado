@@ -1,0 +1,810 @@
+{
+ "carteira_inteira": [
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "DY: 3 ativo(s) · 83.3% do valor da carteira",
+   "DY",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/L: 2 ativo(s) · 66.7% do valor da carteira",
+   "P/L",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/VP: 3 ativo(s) · 83.3% do valor da carteira",
+   "P/VP",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "PSR: 0 ativo(s) · 0.0% do valor da carteira",
+   "PSR",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/EBIT: 0 ativo(s) · 0.0% do valor da carteira",
+   "P/EBIT",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBITDA: 0 ativo(s) · 0.0% do valor da carteira",
+   "EV/EBITDA",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBIT: 0 ativo(s) · 0.0% do valor da carteira",
+   "EV/EBIT",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.fonte_valuation_indisponivel",
+   "Fonte indisponível para: Fonte X",
+   null,
+   "design/portfolio_valuations.py:render_portfolio_valuations"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_fontes",
+   "Fontes: reconciliação B3/Fundamentus para ações e Fundamentus para FIIs, as mesmas da aba Análise; a vacância financeira dos FIIs, que o Fundamentus não publica, vem da vitrine da Seleção de FIIs (relatórios gerenciais, com a data de referência de cada fundo). DY em percentual informado pela fonte, não yield on cost nem renda efetivamente recebida. Tesouro, renda fixa, ETFs, BDRs e exterior não entram enquanto não houver indicadores comparáveis integrados neste painel. Cobertura sobre o valor positivo conhecido da carteira, incluindo renda fixa.",
+   null,
+   "design/portfolio_valuations.py:render_portfolio_valuations"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_limitacoes",
+   "Média dos múltiplos não equivale a preço total dividido por lucro ou patrimônio consolidado. EV/EBIT e EV/EBITDA são médias descritivas ponderadas por posição, não agregações de enterprise value. As fontes podem ter datas e janelas distintas; não se trata de uma fotografia contábil sincronizada nem previsão de retorno.",
+   null,
+   "design/portfolio_valuations.py:render_portfolio_valuations"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_consulta",
+   "Consulta: 01/01/2026 00:00 UTC · cache de até 1 hora. Data-base contábil individual não disponível neste resumo.",
+   null,
+   "design/portfolio_valuations.py:render_portfolio_valuations"
+  ]
+ ],
+ "carteira_sem_br": [],
+ "db_acoes_sem_historico": [
+  [
+   "tela",
+   "detalhe.carteira.db_pares_do_tipo",
+   "12 pares do tipo X",
+   "AAAA3",
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ],
+  [
+   "tela",
+   "tela.carteira.db_sem_historico_crescimento",
+   "O histórico não veio nesta sessão: a trilha de crescimento ficou sem cobertura e a nota encolheu para o neutro — é perda de convicção, não penalidade.",
+   null,
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ]
+ ],
+ "db_entidade_none": [
+  [
+   "tela",
+   "detalhe.carteira.db_cobertura",
+   "cobertura 50%",
+   null,
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.db_confianca",
+   "confiança 50%",
+   null,
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.db_pares_do_tipo",
+   "3 pares do tipo X",
+   null,
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ],
+  [
+   "tela",
+   "tela.carteira.db_faltam_criticas",
+   "faltam críticas: a",
+   null,
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ],
+  [
+   "tela",
+   "tela.carteira.db_sem_nota",
+   "Sem nota apurada: USCC. O ativo não está no universo consultado.",
+   null,
+   "design/portfolio_db_analysis.py:_rodape_ausentes"
+  ]
+ ],
+ "db_erro": [
+  [
+   "tela",
+   "tela.carteira.db_comparacao_indisponivel",
+   "Banco indisponível. Os cards acima continuam válidos; o que falta é a comparação com os pares.",
+   "exterior",
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ]
+ ],
+ "db_erro_sem_classe": [
+  [
+   "tela",
+   "tela.carteira.db_comparacao_indisponivel",
+   "Falha. Os cards acima continuam válidos; o que falta é a comparação com os pares.",
+   "",
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ]
+ ],
+ "db_exterior": [
+  [
+   "tela",
+   "detalhe.carteira.db_cobertura",
+   "cobertura 80%",
+   "USAA",
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.db_confianca",
+   "confiança 90%",
+   "USAA",
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ],
+  [
+   "tela",
+   "tela.carteira.db_faltam_criticas",
+   "faltam críticas: a, b, c, d",
+   "USBB",
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ],
+  [
+   "tela",
+   "tela.carteira.db_sem_nota",
+   "Sem nota apurada: USCC. O módulo americano cobre AÇÕES: ETF, BDR e fundo de índice não têm demonstração de companhia e por isso não são pontuados. Não é falha de ingestão, é o escopo do módulo.",
+   "exterior",
+   "design/portfolio_db_analysis.py:_rodape_ausentes"
+  ]
+ ],
+ "db_fiis_sem_validacao": [
+  [
+   "tela",
+   "tela.carteira.db_sem_nota",
+   "Sem nota apurada: DDDD11. O fundo não está no snapshot de seleção de FIIs.",
+   "fiis",
+   "design/portfolio_db_analysis.py:_rodape_ausentes"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.db_fii_sem_validacao_pit",
+   "A metodologia de FIIs está sem validação point-in-time aprovada nesta sessão: as notas servem para diligência, não como recomendação publicada.",
+   null,
+   "design/portfolio_db_analysis.py:render_db_analysis"
+  ]
+ ],
+ "db_sem_linhas": [],
+ "db_vazio_dict": [],
+ "nota_vacancia_direta": [
+  [
+   "tela",
+   "detalhe.carteira.valuation_vacancia_financeira_fonte",
+   "Vacância financeira: o Fundamentus não a publica; veio da vitrine da Seleção de FIIs (relatorio_gerencial), referência de 2026-09-30 a 2026-09-30, por fundo. Relatório gerencial antigo entra na média com a data que tem — confira a referência antes de comparar com a vacância física, que é a do Fundamentus de hoje.",
+   null,
+   "design/portfolio_valuations.py:_nota_vacancia_financeira"
+  ]
+ ],
+ "val_acoes_colunas3": [
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "DY: 2 ativo(s) · 100.0% do valor da classe",
+   "DY",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/L: 2 ativo(s) · 100.0% do valor da classe",
+   "P/L",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/VP: 2 ativo(s) · 100.0% do valor da classe",
+   "P/VP",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "PSR: 0 ativo(s) · 0.0% do valor da classe",
+   "PSR",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBITDA: 0 ativo(s) · 0.0% do valor da classe",
+   "EV/EBITDA",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBIT: 0 ativo(s) · 0.0% do valor da classe",
+   "EV/EBIT",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "ROE: 2 ativo(s) · 100.0% do valor da classe",
+   "ROE",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "ROIC: 0 ativo(s) · 0.0% do valor da classe",
+   "ROIC",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Margem líquida: 0 ativo(s) · 0.0% do valor da classe",
+   "Margem líquida",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Cresc. receita 5a: 0 ativo(s) · 0.0% do valor da classe",
+   "Cresc. receita 5a",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Dív. bruta/Patrim.: 0 ativo(s) · 0.0% do valor da classe",
+   "Dív. bruta/Patrim.",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "DY (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "DY (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/L (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "P/L (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/VP (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "P/VP (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "PSR (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "PSR (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBITDA (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "EV/EBITDA (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBIT (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "EV/EBIT (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "ROE (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "ROE (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "ROIC (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "ROIC (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Margem líquida (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "Margem líquida (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Cresc. receita 5a (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "Cresc. receita 5a (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Dív. bruta/Patrim. (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "Dív. bruta/Patrim. (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ]
+ ],
+ "val_custo_desconhecido_parcial": [
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/L: 2 ativo(s) · 100.0% do valor da classe",
+   "P/L",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/S: 0 ativo(s) · 0.0% do valor da classe",
+   "P/S",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "EV/EBITDA: 1 ativo(s) · 25.0% do valor da classe",
+   "EV/EBITDA",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBIT: 0 ativo(s) · 0.0% do valor da classe",
+   "EV/EBIT",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/FCF: 0 ativo(s) · 0.0% do valor da classe",
+   "P/FCF",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "ROE: 2 ativo(s) · 100.0% do valor da classe",
+   "ROE",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Margem líquida: 2 ativo(s) · 100.0% do valor da classe",
+   "Margem líquida",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "FCF yield: 0 ativo(s) · 0.0% do valor da classe",
+   "FCF yield",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Retorno ao acionista: 0 ativo(s) · 0.0% do valor da classe",
+   "Retorno ao acionista",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Dividend yield: 0 ativo(s) · 0.0% do valor da classe",
+   "Dividend yield",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_classe_custo_desconhecido",
+   "Fora da média pelo custo, sem custo de aquisição conhecido: USBB. O custo não existe na fonte, ou está em dólar sem o câmbio da compra; não é zero nem o valor de hoje.",
+   "exterior",
+   "design/portfolio_valuations.py:render_valuations_classe"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/L (pelo custo): 1 ativo(s) · 100.0% do custo da classe",
+   "P/L (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/S (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "P/S (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "EV/EBITDA (pelo custo): 1 ativo(s) · 100.0% do custo da classe",
+   "EV/EBITDA (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBIT (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "EV/EBIT (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/FCF (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "P/FCF (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "ROE (pelo custo): 1 ativo(s) · 100.0% do custo da classe",
+   "ROE (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Margem líquida (pelo custo): 1 ativo(s) · 100.0% do custo da classe",
+   "Margem líquida (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "FCF yield (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "FCF yield (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Retorno ao acionista (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "Retorno ao acionista (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Dividend yield (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "Dividend yield (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ]
+ ],
+ "val_exterior_com_dado": [
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/L: 2 ativo(s) · 100.0% do valor da classe",
+   "P/L",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/S: 0 ativo(s) · 0.0% do valor da classe",
+   "P/S",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "EV/EBITDA: 1 ativo(s) · 25.0% do valor da classe",
+   "EV/EBITDA",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBIT: 0 ativo(s) · 0.0% do valor da classe",
+   "EV/EBIT",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/FCF: 0 ativo(s) · 0.0% do valor da classe",
+   "P/FCF",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "ROE: 2 ativo(s) · 100.0% do valor da classe",
+   "ROE",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Margem líquida: 2 ativo(s) · 100.0% do valor da classe",
+   "Margem líquida",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "FCF yield: 0 ativo(s) · 0.0% do valor da classe",
+   "FCF yield",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Retorno ao acionista: 0 ativo(s) · 0.0% do valor da classe",
+   "Retorno ao acionista",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Dividend yield: 0 ativo(s) · 0.0% do valor da classe",
+   "Dividend yield",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/L (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "P/L (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/S (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "P/S (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "EV/EBITDA (pelo custo): 1 ativo(s) · 28.6% do custo da classe",
+   "EV/EBITDA (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBIT (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "EV/EBIT (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/FCF (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "P/FCF (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "ROE (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "ROE (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Margem líquida (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "Margem líquida (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "FCF yield (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "FCF yield (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Retorno ao acionista (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "Retorno ao acionista (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Dividend yield (pelo custo): 0 ativo(s) · 0.0% do custo da classe",
+   "Dividend yield (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ]
+ ],
+ "val_exterior_sem_media": [
+  [
+   "tela",
+   "tela.carteira.valuation_classe_sem_media",
+   "Nenhum indicador desta classe pôde ser agregado com os dados carregados agora. Ausência de dado não é zero — a média não existe, e não vale a pena exibir um número que não descreve ativo nenhum.",
+   "exterior",
+   "design/portfolio_valuations.py:render_valuations_classe"
+  ]
+ ],
+ "val_fiis_vacancia": [
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "DY: 2 ativo(s) · 100.0% do valor da classe",
+   "DY",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/VP: 2 ativo(s) · 100.0% do valor da classe",
+   "P/VP",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Vacância física: 1 ativo(s) · 50.0% do valor da classe",
+   "Vacância física",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Vacância financeira: 1 ativo(s) · 50.0% do valor da classe",
+   "Vacância financeira",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "DY (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "DY (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/VP (pelo custo): 2 ativo(s) · 100.0% do custo da classe",
+   "P/VP (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Vacância física (pelo custo): 1 ativo(s) · 50.0% do custo da classe",
+   "Vacância física (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Vacância financeira (pelo custo): 1 ativo(s) · 50.0% do custo da classe",
+   "Vacância financeira (pelo custo)",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_vacancia_financeira_fonte",
+   "Vacância financeira: o Fundamentus não a publica; veio da vitrine da Seleção de FIIs (relatorio_gerencial), referência de 2026-09-30 a 2026-09-30, por fundo. Relatório gerencial antigo entra na média com a data que tem — confira a referência antes de comparar com a vacância física, que é a do Fundamentus de hoje.",
+   null,
+   "design/portfolio_valuations.py:_nota_vacancia_financeira"
+  ]
+ ],
+ "val_sem_custo": [
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "P/L: 2 ativo(s) · 100.0% do valor da classe",
+   "P/L",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/S: 0 ativo(s) · 0.0% do valor da classe",
+   "P/S",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "EV/EBITDA: 1 ativo(s) · 25.0% do valor da classe",
+   "EV/EBITDA",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "EV/EBIT: 0 ativo(s) · 0.0% do valor da classe",
+   "EV/EBIT",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "P/FCF: 0 ativo(s) · 0.0% do valor da classe",
+   "P/FCF",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "ROE: 2 ativo(s) · 100.0% do valor da classe",
+   "ROE",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "detalhe.carteira.valuation_cobertura",
+   "Margem líquida: 2 ativo(s) · 100.0% do valor da classe",
+   "Margem líquida",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "FCF yield: 0 ativo(s) · 0.0% do valor da classe",
+   "FCF yield",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Retorno ao acionista: 0 ativo(s) · 0.0% do valor da classe",
+   "Retorno ao acionista",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_sem_media",
+   "Dividend yield: 0 ativo(s) · 0.0% do valor da classe",
+   "Dividend yield",
+   "design/portfolio_valuations.py:_registrar_cobertura"
+  ],
+  [
+   "tela",
+   "tela.carteira.valuation_classe_sem_custo",
+   "Nenhuma posição desta classe com indicador válido tem custo de aquisição positivo; a média pelo custo não foi apurada.",
+   "exterior",
+   "design/portfolio_valuations.py:render_valuations_classe"
+  ]
+ ]
+}

@@ -148,3 +148,24 @@ def test_cabecalho_sem_cor_e_custo_cambio_sem_original():
     m = next(m for m in cartao["metricas"] if m["rotulo"] == "Custo conhecido (USD)")
     assert m["valor"] == "Não informado"
     assert [x["eh_cotacao"] for x in cartao["metricas"]].count(True) == 1
+
+
+def test_renda_indisponivel_nao_vira_zero():
+    """Proventos fora do ar: renda "Indisponível" e "—" no que depende dela, nunca zero."""
+    pos, renda = CASOS["snapshot_live"]
+    cartao = {m["rotulo"]: m for m in ct.card_ativo(pos, 0.0, renda_disponivel=False)["metricas"]}
+    assert cartao["Renda recebida (12M)"]["valor"] == "Indisponível"
+    assert cartao["Renda recebida (12M)"]["tom"] == "suave"
+    assert cartao["Yield 12M s/ custo"]["valor"] == "—"
+    assert cartao["Resultado simplificado c/ renda 12M"]["valor"] == "—"
+    assert cartao["Resultado simplificado c/ renda 12M"]["tom"] == "suave"
+    # O que não depende de renda fica igual.
+    normal = {m["rotulo"]: m for m in ct.card_ativo(pos, 0.0)["metricas"]}
+    for rotulo in ("Valor de mercado atual", "Retorno mercado/custo (BRL)", "Custo investido"):
+        assert cartao[rotulo] == normal[rotulo]
+    cab = ct.cabecalho_classe(CLASSE, 0.0, renda_disponivel=False)
+    assert (cab["retorno_pct"], cab["retorno_texto"], cab["seta"], cab["tom"]) == (
+        None, "indisponível", "", "neutro")
+    blocos = ct.classes_com_cards([pos], [CLASSE | {"nome": "Ações"}], {}, renda_disponivel=False)
+    assert blocos[0]["cabecalho"]["retorno_texto"] == "indisponível"
+    assert blocos[0]["cards"][0]["metricas"] == ct.card_ativo(pos, 0.0, False)["metricas"]

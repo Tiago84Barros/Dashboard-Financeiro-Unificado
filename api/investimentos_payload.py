@@ -12,10 +12,13 @@ from typing import Any
 import pandas as pd
 
 import core.investimentos_cards_tela as ct
+import core.investimentos_classe_tela as ic
 import core.investimentos_desempenho_tela as dt
+import core.investimentos_exterior_tela as ie
 import core.investimentos_posicoes_tela as pt
 import core.investimentos_stress_tela as st_
 import core.investimentos_visao_geral_tela as vg
+import core.portfolio_db_analysis as pdba
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
 from core import investimentos_atribuicao_tela as atr_tela
 from core import investimentos_correlacao as corr
@@ -55,7 +58,7 @@ SUBABAS_ANALISE = [
     {"id": "acoes", "rotulo": "📈 Ações", "disponivel": False},
     {"id": "fiis", "rotulo": "🏢 FIIs", "disponivel": False},
     {"id": "tesouro", "rotulo": "🏦 Tesouro", "disponivel": False},
-    {"id": "exterior", "rotulo": "🌎 Exterior", "disponivel": False},
+    {"id": "exterior", "rotulo": "🌎 Exterior", "disponivel": True},
     {"id": "alertas", "rotulo": "🔔 Alertas", "disponivel": False},
     {"id": "stress", "rotulo": "🌪️ Stress", "disponivel": True},
 ]
@@ -753,13 +756,59 @@ def montar_analise_posicoes() -> dict[str, Any]:
     avisos: list[str] = []
     if not posicoes:
         return {"tem_posicoes": False, "tabela": None, "classes": [], "avisos": avisos, "detalhes": []}
-    proventos = _proventos(avisos) or {}
+    lido = _proventos(avisos)
+    renda_ok = lido is not None  # falha: renda desconhecida, não zero
+    proventos = lido or {}
     renda_por_ticker = {a["ticker"]: a["total"] for a in proventos.get("por_ativo_12m", [])}
     extras = ler_fonte("extras da tabela", get_extras_tabela, {}, avisos)
     tabela = pt.montar_tela_tabela(montar_tabela(posicoes, renda_por_ticker, extras),
                                    extras.get("fontes_ausentes"))
     classes = ler_fonte("cards por classe",
-                        lambda: ct.classes_com_cards(posicoes, carteira.get("por_classe") or [], renda_por_ticker),
+                        lambda: ct.classes_com_cards(posicoes, carteira.get("por_classe") or [],
+                                                  renda_por_ticker, renda_ok),
                         [], avisos)
     return {"tem_posicoes": True, "tabela": _json_seguro(tabela), "classes": _json_seguro(classes),
             "avisos": avisos, "detalhes": []}
+
+
+def _unico(destino: list[str], textos) -> None:
+    for t in textos:
+        if t and t not in destino:
+            destino.append(t)
+
+
+def montar_analise_exterior() -> dict[str, Any]:
+    """Sub-aba Exterior da Análise: KPIs, cards, médias e confronto com o universo dos EUA."""
+    carteira = _carteira()
+    avisos: list[str] = []
+    ext = ie.posicoes_exterior(carteira.get("posicoes") or [])
+    if not ext:
+        return {"tem_posicoes": False, "mensagem": ie.TEXTO_SEM_POSICOES, "avisos": [],
+                "detalhes": [ie.DETALHE_SEM_POSICOES]}
+    lido = _proventos(avisos)
+    renda_ok = lido is not None  # falha: renda desconhecida, não zero
+    proventos = lido or {}
+    renda_por_ticker = {a["ticker"]: a["total"] for a in proventos.get("por_ativo_12m", [])}
+    total_mkt = float(carteira.get("total_mercado") or 0.0)
+    k = ie.montar_kpis_exterior(ext, total_mkt, renda_por_ticker, renda_ok)
+    db = ler_fonte("universo de ações dos EUA",
+                   lambda: pdba.analise_exterior_db(ie.chaves_exterior(ext)), {}, avisos)
+    db = db or {}
+    valuations = ic.montar_valuations_classe(
+        "exterior", ext, ie.fundamentos_exterior(db.get("fundamentos") or {}))
+    confronto = ic.montar_confronto_universo("exterior", db)
+    lacunas = list(valuations.get("lacunas") or []) + list((confronto or {}).get("lacunas") or [])
+    detalhes: list[str] = [ie.DETALHE_FONTE]
+    _unico(detalhes, (lac["texto"] for lac in lacunas if lac.get("tipo") == "detalhe"))
+    _unico(avisos, (lac["texto"] for lac in lacunas if lac.get("tipo") == "aviso"))
+    valuations = {c: v for c, v in valuations.items() if c not in ("lacunas", "resultado", "pelo_custo")}
+    if confronto is not None:
+        confronto = {c: v for c, v in confronto.items() if c != "lacunas"}
+    return _json_seguro({
+        "tem_posicoes": True, "titulo": ie.TITULO, "subtitulo": k["subtitulo"], "kpis": k["kpis"],
+        "titulo_posicoes": ie.TITULO_POSICOES,
+        "cards": [{**ct.card_ativo(p, renda_por_ticker.get(p["ticker"], 0.0), renda_ok), "logo": ""}
+                  for p in ext],
+        "valuations": valuations, "confronto": confronto,
+        "nota_chat": ie.NOTA_CHAT, "avisos": avisos, "detalhes": detalhes,
+    })
