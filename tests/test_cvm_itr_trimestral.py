@@ -2,6 +2,7 @@
 """ITR da CVM: trimestre x acumulado, procedencia e recusa de destino (sem banco)."""
 import io
 import json
+import sys
 import zipfile
 from datetime import datetime, timezone
 
@@ -165,3 +166,76 @@ def test_coluna_de_um_mes_zerada_nao_vira_o_trimestre():
     assert t.valores["revenue"] == 6_383_000.0
     assert t.valores["revenue_ytd"] == 6_383_000.0
     assert t.ytd_months == 3
+
+
+# --- script de carga: piso de disco e atualizacao do cache (achados do Codex) -----------
+
+def _script(monkeypatch, tmp_path, *, livre, zip_em_cache=b"zip"):
+    """Importa o script com tudo de fora trocado: sem banco, sem rede, sem disco real."""
+    from unittest.mock import MagicMock
+
+    import scripts.ingerir_itr_cvm as s
+    from data_pipeline.market import b3_precos
+
+    medidas = iter(livre)
+    chamadas = {"ingerir": 0, "baixar": 0}
+    monkeypatch.setattr(s, "livre_gb", lambda _c: next(medidas))
+    monkeypatch.setattr(s, "create_engine", lambda *_a, **_k: MagicMock())
+    monkeypatch.setattr(s, "warehouse_url", lambda: "postgresql://local")
+    monkeypatch.setattr(b3_precos, "exigir_local", lambda _e: None)
+    monkeypatch.setattr(s, "pastas_de_cache", lambda: [tmp_path / "cache"])
+    monkeypatch.setattr(s.itr, "achar_zip", lambda _ano, _p: zip_em_cache)
+    monkeypatch.setattr(s.itr, "linhas_do_ano", lambda *_a, **_k: [])
+
+    def _ingerir(_e, ano, _zb, **_k):
+        chamadas["ingerir"] += 1
+        return {"ano": ano, "linhas": 0}
+
+    def _baixar(_ano, **_k):
+        chamadas["baixar"] += 1
+        return b"novo"
+
+    monkeypatch.setattr(s.itr, "ingerir_ano", _ingerir)
+    monkeypatch.setattr(s.itr, "baixar_zip", _baixar)
+    return s, chamadas
+
+
+def test_disco_baixo_para_antes_de_gravar_mesmo_com_zip_em_cache(monkeypatch, tmp_path):
+    # 1a medida (inicio) ok; 2a (antes de gravar o ano, ZIP ja no cache) abaixo do piso.
+    s, ch = _script(monkeypatch, tmp_path, livre=[10.0, 3.0])
+    monkeypatch.setattr(sys, "argv", ["x", "--apply", "--anos", "2020"])
+    assert s.main() == 2
+    assert ch["ingerir"] == 0
+
+
+def test_disco_baixo_depois_de_baixar_para_antes_de_gravar(monkeypatch, tmp_path):
+    # inicio ok, antes de baixar ok, DEPOIS de baixar o ZIP o piso foi cruzado.
+    s, ch = _script(monkeypatch, tmp_path, livre=[10.0, 10.0, 3.0], zip_em_cache=None)
+    monkeypatch.setattr(sys, "argv", ["x", "--apply", "--anos", "2020"])
+    assert s.main() == 2
+    assert ch["baixar"] == 1 and ch["ingerir"] == 0
+
+
+def test_atualizar_baixa_de_novo_e_substitui_a_copia_local(monkeypatch, tmp_path):
+    s, ch = _script(monkeypatch, tmp_path, livre=[10.0, 10.0])
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "itr_cia_aberta_2020.zip").write_bytes(b"velho")
+    monkeypatch.setattr(sys, "argv", ["x", "--atualizar", "--anos", "2020"])
+    assert s.main() == 0
+    assert ch["baixar"] == 1
+    assert (cache / "itr_cia_aberta_2020.zip").read_bytes() == b"novo"
+
+
+def test_sem_atualizar_o_cache_e_usado_e_nada_e_baixado(monkeypatch, tmp_path):
+    s, ch = _script(monkeypatch, tmp_path, livre=[10.0])
+    monkeypatch.setattr(sys, "argv", ["x", "--anos", "2020"])
+    assert s.main() == 0
+    assert ch["baixar"] == 0
+
+
+def test_atualizar_nao_combina_com_cache_apenas(monkeypatch, tmp_path):
+    s, _ = _script(monkeypatch, tmp_path, livre=[10.0])
+    monkeypatch.setattr(sys, "argv", ["x", "--atualizar", "--cache-apenas"])
+    with pytest.raises(SystemExit):
+        s.main()
