@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, VisaoGeralInvest } from "./tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, VisaoGeralInvest } from "./tipos"
 
 const RAIZ = "/api/investimentos"
 
@@ -16,6 +16,9 @@ export const buscarAnaliseDesempenho = (periodo: string) =>
   buscarJson<DesempenhoInvest>(`${RAIZ}/analise/desempenho?${new URLSearchParams({ periodo })}`)
 export const buscarAnalisePosicoes = () => buscarJson<PosicoesInvest>(`${RAIZ}/analise/posicoes`)
 export const buscarAnaliseExterior = () => buscarJson<AnaliseExteriorPayload>(`${RAIZ}/analise/exterior`)
+export const buscarAnaliseAcoes = () => buscarJson<AnaliseClassePayload>(`${RAIZ}/analise/acoes`)
+export const buscarAnaliseFiis = () => buscarJson<AnaliseClassePayload>(`${RAIZ}/analise/fiis`)
+export const buscarAnaliseAlertas = () => buscarJson<AnaliseAlertasPayload>(`${RAIZ}/analise/alertas`)
 export const buscarAnaliseTesouro = () => buscarJson<AnaliseTesouroPayload>(`${RAIZ}/analise/tesouro`)
 export const buscarAnaliseStress = () => buscarJson<StressInvest>(`${RAIZ}/analise/stress`)
 

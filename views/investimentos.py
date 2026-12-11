@@ -21,12 +21,12 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-import core.data_reconciliacao as _recon
 import core.fundamentus as _fund
 from core import investimentos_cards_tela as _cards
 from core import investimentos_correlacao as _corr
 from core import investimentos_desempenho_tela as _desemp
 from core import investimentos_exterior_tela as _ie
+from core import investimentos_fundamentos_tela as _fund_tela
 from core import investimentos_historico as _hist
 from core import investimentos_macro as _macro
 from core import investimentos_painel as _painel
@@ -35,7 +35,6 @@ from core import investimentos_tesouro_tela as _it
 from core import investimentos_visao_geral_tela as _vg
 from core.carteira_tabela import get_extras_tabela, montar_tabela
 from core.correlation_analysis import DEFAULT_CORR_PERIOD
-from core.dashboard_geral_calc import is_exterior_position as _is_exterior_position
 from core.glossario import INTERVALO_95_CORRELACAO
 from core.investimentos import (
     decompor_ganho,
@@ -145,46 +144,10 @@ _FUND_CSS = """
 
 # ── Helpers HTML para cards fundamentalistas ──────────────────────────────────
 
-def _f_br(v, d: int = 2) -> str:
-    try:
-        s = f"{float(v):,.{d}f}"
-        return s.replace(",", "X").replace(".", ",").replace("X", ".")
-    except Exception:
-        return "—"
-
-def _f_brs(v, d: int = 2) -> str:
-    return f"R$ {_f_br(v, d)}"
-
-def _f_big(v) -> str:
-    try:
-        v = float(v)
-        if abs(v) >= 1e9:
-            return f"R$ {v/1e9:.2f}B"
-        if abs(v) >= 1e6:
-            return f"R$ {v/1e6:.2f}M"
-        return _f_brs(v, 0)
-    except Exception:
-        return "—"
-
 def _f_chip(label: str, color: str = "blue") -> str:
     return f'<span class="f-chip f-chip-{color}">{_html.escape(label)}</span>'
 
-def _dy_sobre_custo(dy, preco, preco_medio):
-    """DY sobre o custo: o mesmo dividendo por ação dos últimos 12 meses do DY,
-    dividido pelo preço médio em vez da cotação.
-
-    DY = DPA_12m / cotação  →  DPA_12m = DY × cotação  →  DY s/ custo = DY × cotação / PM.
-    Mesmo numerador, só troca o denominador — por isso dá para comparar lado a
-    lado com o DY. Não é a renda que o investidor de fato recebeu: quem comprou
-    há três meses não recebeu 12 meses de proventos.
-    """
-    try:
-        dy, preco, preco_medio = float(dy), float(preco), float(preco_medio)
-    except (TypeError, ValueError):
-        return None
-    if dy <= 0 or preco <= 0 or preco_medio <= 0:
-        return None
-    return dy * preco / preco_medio
+_dy_sobre_custo = _fund_tela.dy_sobre_custo
 
 
 def _f_row(key: str, val: str, cls: str = "fund-val") -> str:
@@ -193,13 +156,6 @@ def _f_row(key: str, val: str, cls: str = "fund-val") -> str:
 
 def _f_sec(title: str) -> str:
     return f'<div class="fund-sec">{_html.escape(title)}</div>'
-
-def _f_color_pct(v, good_positive: bool = True) -> str:
-    if v is None:
-        return "fund-val"
-    if good_positive:
-        return "fund-val-pos" if v > 0.1 else ("fund-val-neg" if v < -0.1 else "fund-val")
-    return "fund-val-neg" if v > 0.1 else ("fund-val-pos" if v < -0.1 else "fund-val")
 
 def _f_logo(ticker: str) -> str:
     esc   = _html.escape(ticker)
@@ -2272,291 +2228,48 @@ def _cls_to_type(classe: str) -> str:
     return "stock"
 
 
-def _stock_card_html(pos: dict, fd: dict, price_info: dict,
-                     alerts: list) -> str:
-    T = _fund.THR
-    ticker = pos["ticker"]
-    name   = (pos.get("nome") or ticker)[:45]
-    peso   = float(pos.get("pct_carteira", 0))
-    custo  = float(pos.get("total_investido", 0))
-    pm     = float(pos.get("preco_medio", 0))
+_CLS_TOM = {"neutro": "fund-val", "positivo": "fund-val-pos",
+            "negativo": "fund-val-neg", "atencao": "fund-val-warn"}
+_CLS_VARIACAO = {"neutro": "fund-chg-neu", "positivo": "fund-chg-pos",
+                 "negativo": "fund-chg-neg"}
 
-    preco   = fd.get("cotacao") or price_info.get("price")
-    chg     = price_info.get("change_pct", 0.0)
-    hist    = price_info.get("hist")
-    vm_mes  = _fund.var_mes(hist)
-    vm_12   = _fund.var_12m(hist)
 
-    pl = fd.get("pl")
-    pvp = fd.get("pvp")
-    psr = fd.get("psr")
-    p_ebit = fd.get("p_ebit")
-    ev_ebit = fd.get("ev_ebit")
-    ev_ebitda = fd.get("ev_ebitda")
-    roe = fd.get("roe")
-    roic = fd.get("roic")
-    ml = fd.get("marg_liq")
-    cresc_r = fd.get("cresc_rec_5a")
-    div_p = fd.get("div_brut_patrim")
-    div_liq = fd.get("div_liquida")
-    liq_c = fd.get("liq_corr")
-    patrim = fd.get("patrim_liq")
-    receita = fd.get("receita_liq")
-    lucro = fd.get("lucro_liq")
-    dy = fd.get("dy")
-    setor = fd.get("setor") or "—"
-    subsetor = fd.get("subsetor") or ""
-
-    chips = []
-    if pvp and pvp < 1.0:
-        chips.append(_f_chip("P/VP < 1", "green"))
-    if pl  and pl  < 10:
-        chips.append(_f_chip("P/L baixo", "green"))
-    if roe and roe > 20:
-        chips.append(_f_chip("ROE alto ▲", "green"))
-    if roic and roic > 15:
-        chips.append(_f_chip("ROIC alto ▲", "green"))
-    if ml  is not None and ml < 0:
-        chips.append(_f_chip("Prejuízo", "red"))
-    if div_p and div_p > T["stock_divida_alta"]:
-        chips.append(_f_chip("Alavancagem ⚠", "red"))
-    if peso > T["stock_conc_max"]:
-        chips.append(_f_chip("Concentrada", "yellow"))
-    if any(a[0] == "red" for a in alerts):
-        chips.append(_f_chip("Revisar", "red"))
-    if not chips:
-        chips.append(_f_chip("Monitorando", "blue"))
-
-    price_str = f"R$ {_f_br(preco)}" if preco else "—"
-    if chg > 0.1:
-        chg_cls = "fund-chg-pos"
-        chg_str = f"▲ {chg:.2f}% hoje"
-    elif chg < -0.1:
-        chg_cls = "fund-chg-neg"
-        chg_str = f"▼ {abs(chg):.2f}% hoje"
-    else:
-        chg_cls = "fund-chg-neu"
-        chg_str = f"{chg:.2f}% hoje"
-
-    R = _f_row
-    S = _f_sec
-    rows  = S("Posição")
-    rows += R("Peso na carteira", f"{peso:.1f}%")
-    rows += R("Custo investido", _f_brs(custo, 0))
-    if pm:
-        rows += R("Preço médio", _f_brs(pm))
-    dy_custo = _dy_sobre_custo(dy, preco, pm)
-    if dy_custo is not None:
-        rows += R("DY sobre o custo", f"{dy_custo:.2f}%")
-
-    rows += S("Valuation")
-    if pl:
-        rows += R("P/L", f"{pl:.1f}x",
-                  "fund-val-warn" if pl > T["stock_pl_alto"] else
-                  "fund-val-pos"  if pl < T["stock_pl_baixo"] else "fund-val")
-    if pvp:
-        rows += R("P/VP", f"{pvp:.2f}x",
-                  "fund-val-warn" if pvp > T["stock_pvp_alto"] else "fund-val")
-    if psr:
-        rows += R("PSR", f"{psr:.2f}x")
-    if p_ebit:
-        rows += R("P/EBIT", f"{p_ebit:.2f}x")
-    if ev_ebitda:
-        rows += R("EV/EBITDA", f"{ev_ebitda:.2f}x")
-    if ev_ebit:
-        rows += R("EV/EBIT", f"{ev_ebit:.2f}x")
-    if dy:
-        rows += R("Dividend Yield", f"{dy:.2f}%",
-                  "fund-val-warn" if dy > T["stock_dy_alto"] else "fund-val-pos")
-
-    rows += S("Rentabilidade")
-    if roe:
-        rows += R("ROE", f"{roe:.1f}%", _f_color_pct(roe - T["stock_roe_baixo"]))
-    if roic:
-        rows += R("ROIC", f"{roic:.1f}%", _f_color_pct(roic - T["stock_roic_baixo"]))
-    if fd.get("marg_bruta") is not None:
-        rows += R("Margem Bruta", f"{fd['marg_bruta']:.1f}%", _f_color_pct(fd["marg_bruta"]))
-    if ml is not None:
-        rows += R("Margem Líq.", f"{ml:.1f}%",
-                  "fund-val-neg" if ml < 0 else ("fund-val-warn" if ml < 5 else "fund-val-pos"))
-    if cresc_r is not None:
-        rows += R("Cresc. Receita 5a", f"{cresc_r:+.1f}%", _f_color_pct(cresc_r))
-
-    rows += S("Endividamento e Liquidez")
-    if div_p:
-        rows += R("Dív.Bruta/Patrim.", f"{div_p:.2f}x",
-                  "fund-val-neg" if div_p > T["stock_divida_alta"] else "fund-val")
-    if div_liq is not None:
-        rows += R("Dívida Líquida", _f_big(div_liq),
-                  "fund-val-neg" if div_liq > 0 else "fund-val-pos")
-    if liq_c:
-        rows += R("Liq. Corrente", f"{liq_c:.2f}x",
-                  "fund-val-pos" if liq_c > 1 else "fund-val-neg")
-    if patrim:
-        rows += R("Patrimônio Líq.", _f_big(patrim))
-
-    rows += S("Demonstrativos LTM")
-    if receita:
-        rows += R("Receita Líq.", _f_big(receita))
-    if lucro is not None:
-        rows += R("Lucro Líq.", _f_big(lucro),
-                  "fund-val-pos" if lucro > 0 else "fund-val-neg")
-
-    rows += S("Preço e Variação")
-    rows += R("Var. no Mês",   f"{vm_mes:+.1f}%" if vm_mes is not None else "—", _f_color_pct(vm_mes))
-    rows += R("Var. 12 Meses", f"{vm_12:+.1f}%"  if vm_12  is not None else "—", _f_color_pct(vm_12))
-    rows += R("Setor", setor)
-    if subsetor:
-        rows += R("Subsetor", subsetor)
-
+def _card_fundamentos_html(card: dict) -> str:
+    """Desenha o card que ``core.investimentos_fundamentos_tela`` montou."""
+    chips = "".join(_f_chip(c["texto"], c["cor"]) for c in card["chips"])
+    rows = ""
+    for secao in card["secoes"]:
+        rows += _f_sec(secao["titulo"])
+        for linha in secao["linhas"]:
+            rows += _f_row(linha["chave"], _html.escape(linha["valor"]),
+                           _CLS_TOM[linha["tom"]])
+    var = card["variacao"]
     return (
         f'<div class="fund-card">'
         f'<div class="fund-header">'
         f'  <div style="display:flex;gap:10px;align-items:flex-start;">'
-        f'    {_f_logo(ticker)}'
-        f'    <div><div class="fund-ticker">{_html.escape(ticker)}</div>'
-        f'    <div class="fund-name">{_html.escape(name)}</div></div>'
+        f'    {_f_logo(card["ticker"])}'
+        f'    <div><div class="fund-ticker">{_html.escape(card["ticker"])}</div>'
+        f'    <div class="fund-name">{_html.escape(card["nome"])}</div></div>'
         f'  </div>'
-        f'  <div><div class="fund-price">{price_str}</div>'
-        f'  <div class="{chg_cls}">{chg_str}</div></div>'
+        f'  <div><div class="fund-price">{card["preco_texto"]}</div>'
+        f'  <div class="{_CLS_VARIACAO[var["tom"]]}">{var["texto"]}</div></div>'
         f'</div>'
-        f'<div style="margin-bottom:8px;">{"".join(chips)}</div>'
+        f'<div style="margin-bottom:8px;">{chips}</div>'
         f'{rows}'
         f'</div>'
     )
+
+
+def _stock_card_html(pos: dict, fd: dict, price_info: dict,
+                     alerts: list) -> str:
+    return _card_fundamentos_html(_fund_tela.card_acao(pos, fd, price_info, alerts))
 
 
 def _fii_card_html(pos: dict, fd: dict, price_info: dict,
                    renda_recebida: float, alerts: list) -> str:
-    T = _fund.THR
-    ticker = pos["ticker"]
-    name   = (pos.get("nome") or ticker)[:45]
-    peso   = float(pos.get("pct_carteira", 0))
-    custo  = float(pos.get("total_investido", 0))
-    qty    = float(pos.get("quantidade", 0))
-
-    preco  = fd.get("cotacao") or price_info.get("price")
-    chg    = price_info.get("change_pct", 0.0)
-    hist   = price_info.get("hist")
-    vm_mes = _fund.var_mes(hist)
-    vm_12  = _fund.var_12m(hist)
-
-    pvp      = fd.get("pvp")
-    dy_f = fd.get("dy")
-    vac      = fd.get("vacancia_media") or fd.get("vacancia_fisica")
-    vac_fin  = fd.get("vacancia_financ")
-    qtd_im   = fd.get("qtd_imoveis")
-    qtd_cot = fd.get("qtd_cotistas")
-    vp_cota  = fd.get("vp_cota")
-    patrim = fd.get("patrim_liq")
-    ult_rend = fd.get("ult_rendimento")
-    data_rend = fd.get("data_rendimento") or ""
-    liq      = fd.get("liq_diaria")
-    seg_raw  = fd.get("segmento") or ""
-    fii_tipo = _fund.get_fii_tipo(ticker, seg_raw)
-    yoc = (renda_recebida / custo * 100) if (renda_recebida > 0 and custo > 0) else None
-
-    chips = []
-    if fii_tipo:
-        chips.append(_f_chip(fii_tipo, "purple"))
-    if pvp and pvp < T["fii_pvp_desconto"]:
-        chips.append(_f_chip("P/VP descontado", "green"))
-    if pvp and pvp > T["fii_pvp_premium"]:
-        chips.append(_f_chip("P/VP c/ prêmio", "yellow"))
-    if vac is not None and vac > T["fii_vacancia_alta"]:
-        chips.append(_f_chip(f"Vacância {vac:.0f}%", "red"))
-    if vac == 0:
-        chips.append(_f_chip("100% ocupado ✓", "green"))
-    if dy_f and 8 <= dy_f <= 13:
-        chips.append(_f_chip("DY saudável", "green"))
-    if dy_f and dy_f > T["fii_dy_alto"]:
-        chips.append(_f_chip("DY elevado ⚠", "yellow"))
-    if qtd_im is not None and qtd_im <= 3:
-        chips.append(_f_chip("Poucos imóveis ⚠", "yellow"))
-    if peso > T["fii_conc_max"]:
-        chips.append(_f_chip("Concentrado", "yellow"))
-    if not chips:
-        chips.append(_f_chip("Monitorando", "blue"))
-
-    price_str = f"R$ {_f_br(preco)}" if preco else "—"
-    if chg > 0.1:
-        chg_cls = "fund-chg-pos"
-        chg_str = f"▲ {chg:.2f}% hoje"
-    elif chg < -0.1:
-        chg_cls = "fund-chg-neg"
-        chg_str = f"▼ {abs(chg):.2f}% hoje"
-    else:
-        chg_cls = "fund-chg-neu"
-        chg_str = f"{chg:.2f}% hoje"
-
-    R = _f_row
-    S = _f_sec
-    rows  = S("Posição")
-    rows += R("Peso na carteira", f"{peso:.1f}%")
-    rows += R("Custo investido", _f_brs(custo, 0))
-    rows += R("Cotas", _f_br(qty, 0))
-    pm_fii = float(pos.get("preco_medio") or 0) or (custo / qty if qty > 0 else 0)
-    dy_custo = _dy_sobre_custo(dy_f, preco, pm_fii)
-    if dy_custo is not None:
-        rows += R("DY sobre o custo", f"{dy_custo:.2f}%")
-
-    rows += S("Indicadores")
-    if pvp:
-        rows += R("P/VP", f"{pvp:.2f}x",
-                  "fund-val-warn" if pvp > T["fii_pvp_premium"] else
-                  "fund-val-pos"  if pvp < T["fii_pvp_desconto"] else "fund-val")
-    if vp_cota:
-        rows += R("VP/Cota", _f_brs(vp_cota))
-    if dy_f:
-        rows += R("Dividend Yield", f"{dy_f:.2f}%",
-                  "fund-val-warn" if dy_f > T["fii_dy_alto"] else "fund-val-pos")
-    if ult_rend:
-        lbl_rend = f"Últ. Rendimento{' (' + data_rend + ')' if data_rend else ''}"
-        rows += R(lbl_rend, _f_brs(ult_rend, 4))
-    if yoc:
-        rows += R("YoC 12M (renda/custo)", f"{yoc:.1f}%", "fund-val-pos")
-    if renda_recebida > 0:
-        rows += R("Renda recebida (12M)", _f_brs(renda_recebida, 0), "fund-val-pos")
-
-    rows += S("Ocupação e Diversificação")
-    if fii_tipo:
-        rows += R("Tipo de FII", fii_tipo, "fund-val-pos")
-    rows += R("Segmento", seg_raw or "—")
-    if vac is not None:
-        rows += R("Vacância Média", f"{vac:.1f}%",
-                  "fund-val-neg" if vac > T["fii_vacancia_alta"] else
-                  "fund-val-pos" if vac == 0 else "fund-val-warn" if vac > 5 else "fund-val")
-    if vac_fin is not None:
-        rows += R("Vacância Financeira", f"{vac_fin:.1f}%")
-    if qtd_im is not None:
-        rows += R("Nº de Imóveis", str(int(qtd_im)),
-                  "fund-val-warn" if qtd_im <= 3 else "fund-val")
-    if qtd_cot is not None:
-        rows += R("Nº de Cotistas", _f_br(qtd_cot, 0))
-    if patrim:
-        rows += R("Patrimônio Líq.", _f_big(patrim))
-    if liq:
-        rows += R("Liq. Diária", _f_big(liq))
-
-    rows += S("Variação de Preço")
-    rows += R("Var. no Mês",   f"{vm_mes:+.1f}%" if vm_mes is not None else "—", _f_color_pct(vm_mes))
-    rows += R("Var. 12 Meses", f"{vm_12:+.1f}%"  if vm_12  is not None else "—", _f_color_pct(vm_12))
-
-    return (
-        f'<div class="fund-card">'
-        f'<div class="fund-header">'
-        f'  <div style="display:flex;gap:10px;align-items:flex-start;">'
-        f'    {_f_logo(ticker)}'
-        f'    <div><div class="fund-ticker">{_html.escape(ticker)}</div>'
-        f'    <div class="fund-name">{_html.escape(name)}</div></div>'
-        f'  </div>'
-        f'  <div><div class="fund-price">{price_str}</div>'
-        f'  <div class="{chg_cls}">{chg_str}</div></div>'
-        f'</div>'
-        f'<div style="margin-bottom:8px;">{"".join(chips)}</div>'
-        f'{rows}'
-        f'</div>'
-    )
+    return _card_fundamentos_html(
+        _fund_tela.card_fii(pos, fd, price_info, renda_recebida, alerts))
 
 
 def _fig_top15(posicoes: list) -> go.Figure:
@@ -2914,36 +2627,23 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
     with tb:
         st.markdown("<br>", unsafe_allow_html=True)
 
-        def _base(t: str) -> str:
-            return t[:-1] if t.endswith("F") and len(t) > 4 else t
-
         # A sub-aba Exterior separa por país e moeda; esta separa pela string
-        # da classe. Uma ação estrangeira cuja classe contenha "Ações" caía nas
-        # DUAS — e no dossiê isso não é cosmético: a concentração setorial sairia
-        # sobre um universo misturado e os pares viriam da B3 para um papel
-        # americano.
-        acoes = [p for p in posicoes
-                 if ("ação" in p["classe"].lower() or "ações" in p["classe"].lower()
-                     or "acoes" in p["classe"].lower()
-                     or p["classe"].lower() == "ações br")
-                 and not _is_exterior_position(p)]
+        # da classe. A ação estrangeira fica só no Exterior (regra no núcleo).
+        acoes = _fund_tela.posicoes_acoes(posicoes)
 
         if not acoes:
-            st.info("Sem posições de ações na carteira.", icon="📈")
+            st.info(_fund_tela.TEXTO_SEM_ACOES, icon="📈")
         else:
-            fund_tks = tuple({_base(p["ticker"]) for p in acoes})
-            price_tks = fund_tks  # yfinance usa mesmos tickers-base
-
-            with st.spinner(f"Buscando dados fundamentalistas para {len(fund_tks)} ações…"):
+            n_acoes = len(_fund_tela.tickers_acoes(acoes))
+            with st.spinner(f"Buscando dados fundamentalistas para {n_acoes} ações…"):
                 # DB primário + Fundamentus validação/fallback (batch sem Status Invest)
-                fd_all    = _recon.batch_fund_fmt(fund_tks)
-                price_all = _fund.fetch_price_data(price_tks)
+                fd_all, price_all = _fund_tela.carregar_acoes(acoes)
 
             for i in range(0, len(acoes), 3):
                 chunk = acoes[i:i + 3]
                 cols  = st.columns(3, gap="small")
                 for j, pos in enumerate(chunk):
-                    base_t = _base(pos["ticker"])
+                    base_t = _fund_tela.ticker_base(pos["ticker"])
                     fd     = fd_all.get(base_t, {})
                     pi     = price_all.get(base_t, {})
                     alts   = _fund.alerts_stock(pos, fd)
@@ -2952,8 +2652,7 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
                                     unsafe_allow_html=True)
 
             _bloco_analise_classe(
-                "acoes", acoes,
-                {p["ticker"]: fd_all.get(_base(p["ticker"]), {}) for p in acoes},
+                "acoes", acoes, _fund_tela.fundamentos_por_ticker_acoes(acoes, fd_all),
                 carteira=carteira,
             )
 
@@ -2963,17 +2662,13 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
     with tc:
         st.markdown("<br>", unsafe_allow_html=True)
 
-        fiis = [p for p in posicoes
-                if "fii" in p["classe"].lower() or "fundo imob" in p["classe"].lower()]
+        fiis = _fund_tela.posicoes_fiis(posicoes)
 
         if not fiis:
-            st.info("Sem posições de FIIs na carteira.", icon="🏢")
+            st.info(_fund_tela.TEXTO_SEM_FIIS, icon="🏢")
         else:
-            fii_tks = tuple(p["ticker"] for p in fiis)
-
-            with st.spinner(f"Buscando dados de {len(fii_tks)} FIIs…"):
-                fd_fiis   = _fund.batch_fiis(fii_tks)
-                price_fiis = _fund.fetch_price_data(fii_tks)
+            with st.spinner(f"Buscando dados de {len(fiis)} FIIs…"):
+                fd_fiis, price_fiis = _fund_tela.carregar_fiis(fiis)
 
             for i in range(0, len(fiis), 3):
                 chunk = fiis[i:i + 3]
@@ -2989,8 +2684,7 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
                                     unsafe_allow_html=True)
 
             _bloco_analise_classe(
-                "fiis", fiis,
-                {p["ticker"]: fd_fiis.get(p["ticker"], {}) for p in fiis},
+                "fiis", fiis, _fund_tela.fundamentos_por_ticker_fiis(fiis, fd_fiis),
                 carteira=carteira,
             )
 
@@ -3036,45 +2730,33 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
     # ══════════════════════════════════════════════════════════════════════════
     with td:
         st.markdown("<br>", unsafe_allow_html=True)
-        detalhe_tecnico("Alertas gerados com base nos dados do Fundamentus. "
-                        "Carregue a aba Ações ou FIIs primeiro para atualizar os dados.",
-                        codigo="investimentos.alertas.fonte")
+        detalhe_tecnico(_fund_tela.DETALHE_ALERTAS_FONTE, codigo="investimentos.alertas.fonte")
 
-        # Coleta alertas dos dados já cacheados (sem refetch)
-        all_alerts: list[tuple] = []
+        # Os mesmos fundamentos (e o mesmo cache) que os cards de Ações e FIIs
+        # leem: o chip "Revisar" do card e a lista daqui não divergem.
+        acoes_td = _fund_tela.posicoes_acoes(posicoes)
+        fiis_td = _fund_tela.posicoes_fiis(posicoes)
+        fd_acoes_td = _fund_tela.carregar_acoes(acoes_td)[0] if acoes_td else {}
+        fd_fiis_td = _fund_tela.carregar_fiis(fiis_td)[0] if fiis_td else {}
+        alertas = _fund_tela.alertas_da_carteira(acoes_td, fd_acoes_td, fiis_td, fd_fiis_td)
+        # Fundamentus fora do ar devolve o ticker vazio, sem lançar: "dentro dos
+        # parâmetros" só vale quando todo ativo teve fundamentos.
+        faltam_td = _fund_tela.sem_fundamentos(acoes_td, fd_acoes_td, fiis_td, fd_fiis_td)
+        aviso_td = _fund_tela.aviso_sem_fundamentos(faltam_td)
+        if aviso_td:
+            st.warning(aviso_td, icon="⚠️")
 
-        def _base_td(t: str) -> str:
-            return t[:-1] if t.endswith("F") and len(t) > 4 else t
-
-        acoes_td = [p for p in posicoes
-                    if "ação" in p["classe"].lower() or "ações" in p["classe"].lower()
-                    or "acoes" in p["classe"].lower() or p["classe"].lower() == "ações br"]
-        for pos in acoes_td:
-            # DB primário + Fundamentus fallback (escala Fundamentus para alerts_stock)
-            fd = _recon.get_multiplos_fund_fmt(_base_td(pos["ticker"]))
-            if not fd:
-                fd = _fund._scrape_stock(_base_td(pos["ticker"]))
-            for a in _fund.alerts_stock(pos, fd):
-                all_alerts.append(a)
-
-        fiis_td = [p for p in posicoes if "fii" in p["classe"].lower()]
-        for pos in fiis_td:
-            fd = _fund._scrape_fii(pos["ticker"])
-            for a in _fund.alerts_fii(pos, fd):
-                all_alerts.append(a)
-
-        if not all_alerts:
-            st.success("Nenhum alerta identificado — portfólio dentro dos parâmetros.", icon="✅")
+        if not alertas:
+            texto_td, completa_td = _fund_tela.resumo_sem_alertas(faltam_td)
+            if completa_td:
+                st.success(texto_td, icon="✅")
+            else:
+                st.info(texto_td)
         else:
-            red    = [a for a in all_alerts if a[0] == "red"]
-            yellow = [a for a in all_alerts if a[0] == "yellow"]
-            green  = [a for a in all_alerts if a[0] == "green"]
-            blue   = [a for a in all_alerts if a[0] == "blue"]
-
-            for group in (red, yellow, green, blue):
-                for cls, lbl_cls, label, msg in group:
-                    st.markdown(_f_alert_html(cls, lbl_cls, label, msg),
-                                unsafe_allow_html=True)
+            for a in alertas:
+                st.markdown(_f_alert_html(a["nivel"], a["classe_rotulo"], a["rotulo"],
+                                          a["mensagem"]),
+                            unsafe_allow_html=True)
 
     # ══════════════════════════════════════════════════════════════════════════
     # Stress Tests — banca A4ui (2026-05-25)

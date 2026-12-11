@@ -2,8 +2,11 @@
 from fastapi import APIRouter
 
 from api.investimentos_payload import (
+    montar_analise_acoes,
+    montar_analise_alertas,
     montar_analise_desempenho,
     montar_analise_exterior,
+    montar_analise_fiis,
     montar_analise_posicoes,
     montar_analise_stress,
     montar_analise_tesouro,
@@ -96,3 +99,18 @@ def analise_exterior() -> dict:
 @router.get("/investimentos/analise/tesouro")
 def analise_tesouro() -> dict:
     return montar_analise_tesouro()
+
+
+@router.get("/investimentos/analise/acoes")
+def analise_acoes() -> dict:
+    return montar_analise_acoes()
+
+
+@router.get("/investimentos/analise/fiis")
+def analise_fiis() -> dict:
+    return montar_analise_fiis()
+
+
+@router.get("/investimentos/analise/alertas")
+def analise_alertas() -> dict:
+    return montar_analise_alertas()

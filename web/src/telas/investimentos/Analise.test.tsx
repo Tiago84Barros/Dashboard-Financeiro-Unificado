@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  baseInvFixture, exteriorFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
+  acoesFixture, alertasFixture, baseInvFixture, exteriorFixture, fiisFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
 } from "@/test/investimentos"
 import { moeda } from "@/lib/format"
 import { Analise } from "./Analise"
@@ -34,9 +34,23 @@ describe("Análise do Portfólio", () => {
   })
 
   it("subaba indisponível mostra a nota do Streamlit", async () => {
-    montar()
+    mockarApi({ "visao-geral": visaoGeralFixture })
+    const aba = { ...abaAnalise, subabas: abaAnalise.subabas!.map((s) => (s.id === "fiis" ? { ...s, disponivel: false } : s)) }
+    render(<Analise aba={aba} />)
     fireEvent.click(screen.getByRole("tab", { name: "🏢 FIIs" }))
     expect(await screen.findByText("Esta subaba ainda está no Streamlit.")).toBeInTheDocument()
+  })
+})
+
+describe("Análise › Ações, FIIs e Alertas (subabas)", () => {
+  it("cada subaba abre a sua tela", async () => {
+    montar({ acoes: acoesFixture, fiis: fiisFixture, alertas: alertasFixture })
+    fireEvent.click(screen.getByRole("tab", { name: "📈 Ações" }))
+    expect(await screen.findByTestId("fund-AAAA3")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("tab", { name: "🏢 FIIs" }))
+    expect(await screen.findByTestId("fund-CCCC11")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("tab", { name: "🔔 Alertas" }))
+    expect(await screen.findByTestId("alerta-red")).toBeInTheDocument()
   })
 })
 

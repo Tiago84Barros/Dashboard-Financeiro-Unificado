@@ -316,3 +316,26 @@ export type AnaliseTesouroPayload =
   | { tem_titulos: true; painel_venda: boolean; painel: PainelVenda | null; pobre: TesouroSemMarcacao | null
       medias: { titulo: string; nota: string; cards: CardMediaTesouro[]; composicao: string | null }
       conjuntura: ConjunturaTesouro | null; nota_chat: string; avisos: string[]; detalhes: string[] }
+
+// ── Etapa 4e4: Análise › Ações, FIIs e Alertas ──
+/** Tom de uma linha do card de fundamentos (`core.investimentos_fundamentos_tela`). */
+export type TomFundamento = "neutro" | "positivo" | "negativo" | "atencao"
+export type CorChip = "green" | "red" | "yellow" | "blue"
+export interface LinhaFundamento { chave: string; valor: string; tom: TomFundamento }
+export interface CardFundamentos {
+  ticker: string; nome: string; logo_url: string; preco_texto: string
+  variacao: { tom: TomFundamento; texto: string }
+  chips: { texto: string; cor: CorChip }[]
+  secoes: { titulo: string; linhas: LinhaFundamento[] }[]
+}
+export type AnaliseClassePayload =
+  | { tem_posicoes: false; mensagem: string; avisos: string[]; detalhes: string[] }
+  | { tem_posicoes: true; cards: CardFundamentos[]; valuations: ValuationsClasse | null
+      confronto: ConfrontoUniverso | null; nota_chat: string; avisos: string[]; detalhes: string[] }
+export type NivelAlerta = "red" | "yellow" | "green" | "blue"
+export interface AlertaCarteira { nivel: NivelAlerta; classe_rotulo: string; rotulo: string; mensagem: string }
+export interface AnaliseAlertasPayload {
+  alertas: AlertaCarteira[]; titulos_nivel: Record<NivelAlerta, string>; mensagem_vazia: string
+  cobertura_completa: boolean
+  avisos: string[]; detalhes: string[]
+}
