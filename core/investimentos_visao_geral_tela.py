@@ -16,6 +16,7 @@ prende as duas cópias.
 from __future__ import annotations
 
 from core.dashboard_geral_calc import n_efetivo
+from core.investimentos_painel import proventos_ok
 from core.utils import fmt_moeda
 
 AVISO_SEM_COTACOES = (
@@ -65,12 +66,18 @@ def cotacao_sub(carteira: dict) -> str:
     ) or "Cotações da última foto"
 
 
-def renda_12m(proventos: dict) -> float:
-    """Proventos dos últimos 12 meses; na falta, os do ano."""
+def renda_12m(proventos: dict | None) -> float | None:
+    """Proventos dos últimos 12 meses; na falta, os do ano.
+
+    None quando os proventos falharam (``proventos_ok``): renda desconhecida
+    não é renda zero. O cartão mostra "—", como o Dashboard.
+    """
+    if not proventos_ok(proventos):
+        return None
     return proventos.get("total_12m", proventos.get("total_ano", 0.0))
 
 
-def kpis_resumo(carteira: dict, renda: float) -> list[dict]:
+def kpis_resumo(carteira: dict, renda: float | None) -> list[dict]:
     """Os quatro KPIs do Resumo do Portfólio, na ordem da tela.
 
     Contagem de cotações ao vivo, valorização em R$ e N efetivo vieram da
@@ -102,7 +109,7 @@ def kpis_resumo(carteira: dict, renda: float) -> list[dict]:
          "detalhe": cotacao_sub(carteira), "tom": "info"},
         {"id": "retorno", "titulo": "Retorno Mercado/Custo", "valor": retorno_valor,
          "detalhe": retorno_detalhe, "tom": retorno_tom},
-        {"id": "renda", "titulo": "Renda Total Recebida (12M)", "valor": fmt_moeda(renda),
+        {"id": "renda", "titulo": "Renda Total Recebida (12M)", "valor": fmt_moeda(renda) if renda is not None else "—",
          "detalhe": "Dividendos + JCP + Rendimentos", "tom": "alerta"},
     ]
 

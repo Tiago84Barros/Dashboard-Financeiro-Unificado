@@ -139,14 +139,14 @@ def test_visao_geral_sem_cotacoes(monkeypatch):
 def test_visao_geral_proventos_fora_do_ar(monkeypatch):
     _usa(monkeypatch, carteira_completa(), RuntimeError("falhou"))
     p = ip.montar_analise_visao_geral()
-    assert p["kpis"][3]["valor"] == "R$ 0,00"
+    assert p["kpis"][3]["valor"] == "—"  # desconhecida, não zero
     assert p["avisos"] == [AVISO_PROVENTOS]
 
 
 def test_visao_geral_proventos_com_data_source_de_erro(monkeypatch):
     _usa(monkeypatch, carteira_completa(), {"data_source": "error", "total_12m": 999.0})
     p = ip.montar_analise_visao_geral()
-    assert p["kpis"][3]["valor"] == "R$ 0,00"
+    assert p["kpis"][3]["valor"] == "—"  # desconhecida, não zero
     assert AVISO_PROVENTOS in p["avisos"]
 
 

@@ -1267,6 +1267,15 @@ def test_renda_12m():
     assert _vg.renda_12m(PROVENTOS_COMPLETOS) == 1500.0
     assert _vg.renda_12m(PROVENTOS_SO_ANO) == 700.0
     assert _vg.renda_12m({}) == 0.0
+    # Falha de proventos é renda desconhecida, não zero.
+    assert _vg.renda_12m(None) is None
+    assert _vg.renda_12m({"data_source": "error", "total_12m": 999.0}) is None
+
+
+def test_kpi_renda_desconhecida_mostra_traco():
+    renda = _vg.kpis_resumo(carteira_completa(), None)[3]
+    assert renda == {"id": "renda", "titulo": "Renda Total Recebida (12M)", "valor": "—",
+                     "detalhe": "Dividendos + JCP + Rendimentos", "tom": "alerta"}
 
 
 def test_kpis_resumo():

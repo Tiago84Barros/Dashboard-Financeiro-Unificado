@@ -519,7 +519,7 @@ def montar_analise_visao_geral() -> dict[str, Any]:
     carteira = _carteira()
     avisos: list[str] = []
     detalhes: list[str] = []
-    proventos = _proventos(avisos)  # None -> renda 0.0, com AVISO_PROVENTOS
+    proventos = _proventos(avisos)  # None -> renda "—", com AVISO_PROVENTOS
     posicoes = carteira.get("posicoes", [])
     por_classe = carteira.get("por_classe", [])
     sem_cotacoes = not carteira.get("cotacoes_disponiveis", True)
@@ -530,7 +530,7 @@ def montar_analise_visao_geral() -> dict[str, Any]:
     if not posicoes:
         detalhes.append(vg.DETALHE_SEM_POSICOES)
     return {
-        "kpis": vg.kpis_resumo(carteira, vg.renda_12m(proventos or {})),
+        "kpis": vg.kpis_resumo(carteira, vg.renda_12m(proventos)),
         "info_cotacoes": vg.INFO_SEM_COTACOES if sem_cotacoes else None,
         "classes": [{**c, "tom": "texto"} for c in vg.cartoes_classe(por_classe)],
         "tem_posicoes": bool(posicoes),
