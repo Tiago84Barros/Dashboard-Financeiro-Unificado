@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import math
 import threading
 import time
 from datetime import date, datetime
@@ -663,7 +664,9 @@ def _json_seguro(v: Any) -> Any:
     if isinstance(v, (pd.Timestamp, datetime, date)):
         return v.strftime("%Y-%m-%d")
     if hasattr(v, "item") and not isinstance(v, (str, bytes)):
-        return v.item()
+        v = v.item()
+    if isinstance(v, float) and not math.isfinite(v):
+        return None
     return v
 
 

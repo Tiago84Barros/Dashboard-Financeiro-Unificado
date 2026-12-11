@@ -535,3 +535,46 @@ def test_posicoes_carteira_fora_do_ar_vira_503(monkeypatch):
     monkeypatch.setattr(ip, "get_carteira", _devolve(RuntimeError("banco")))
     with pytest.raises(ip.TelaIndisponivel):
         ip.montar_analise_posicoes()
+
+
+def test_json_seguro_nao_finitos_viram_none():
+    import numpy as np
+    out = ip._json_seguro({"a": float("nan"), "b": np.float64("inf"), "c": [np.float64("nan"), 1.5],
+                           "d": {"e": float("-inf"), "f": np.int64(3)}})
+    assert out == {"a": None, "b": None, "c": [None, 1.5], "d": {"e": None, "f": 3}}
+
+
+def test_posicoes_com_nan_serializa_sem_nan(monkeypatch):
+    import json
+    _posicoes_falsas(monkeypatch)
+    carteira = ip._carteira()
+    carteira["posicoes"][0]["rentab_pct"] = float("nan")
+    carteira["posicoes"][0]["preco_atual"] = float("inf")
+    out = ip.montar_analise_posicoes()
+    json.dumps(out, allow_nan=False)
+
+
+def test_posicoes_igual_aos_nucleos_chamados_direto(monkeypatch):
+    import datetime as dt
+
+    import core.investimentos_cards_tela as ct_
+    import core.investimentos_posicoes_tela as pt_
+    from core.carteira_tabela import montar_tabela as mt
+    _posicoes_falsas(monkeypatch)
+    carteira = ip._carteira()
+    renda = {"AAAA3": 50.0}
+    extras = {"primeiro_aporte": {}, "corretoras": {}, "fontes_ausentes": ["corretoras"]}
+    hoje = dt.date(2026, 12, 10)
+
+    class _Data(dt.date):
+        @classmethod
+        def today(cls):
+            return hoje
+    monkeypatch.setattr(pt_, "date", _Data, raising=False)
+    out = ip.montar_analise_posicoes()
+    esperado_tab = ip._json_seguro(pt_.montar_tela_tabela(
+        mt(carteira["posicoes"], renda, extras), extras.get("fontes_ausentes"), hoje=hoje))
+    assert out["tabela"] == esperado_tab
+    assert out["classes"] == ip._json_seguro(
+        ct_.classes_com_cards(carteira["posicoes"], carteira["por_classe"], renda))
+    assert [c["cabecalho"]["nome"] for c in out["classes"]] == ["Ações", "FII"]
