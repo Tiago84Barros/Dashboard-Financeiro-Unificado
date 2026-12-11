@@ -262,6 +262,7 @@ describe("TelaPortfolioGlobal", () => {
     vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
       const url = new URL(entrada)
       urls.push(url)
+      if (url.pathname.endsWith("/aporte")) return new Response(JSON.stringify({ detail: "sem aporte no teste" }), { status: 404 })
       const alvo = url.searchParams.get("alvo_motor") === "bl" ? "bl" : "tilt"
       const corpo = { ...cheio, black_litterman: bl, recomendacoes: rec(alvo, alvo === "bl" ? "BBBB4" : "AAAA3") }
       return new Response(JSON.stringify(corpo), { status: 200 })
@@ -271,11 +272,12 @@ describe("TelaPortfolioGlobal", () => {
     const tituloBl = screen.getByRole("heading", { name: "Alocação Black-Litterman" })
     expect(tituloBl.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByTestId("rec-AAAA3")).toBeInTheDocument()
-    expect(urls[0].search).toBe("")
+    expect(urls.find((u) => u.pathname === "/api/portfolio-global")!.search).toBe("")
 
     fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
     expect(await screen.findByTestId("rec-BBBB4")).toBeInTheDocument()
-    expect(urls.at(-1)!.searchParams.get("alvo_motor")).toBe("bl")
+    const telas = urls.filter((u) => u.pathname === "/api/portfolio-global")
+    expect(telas.at(-1)!.searchParams.get("alvo_motor")).toBe("bl")
     expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked()
   })
 
@@ -284,5 +286,34 @@ describe("TelaPortfolioGlobal", () => {
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar")
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument()
+  })
+
+  it("plano de aporte: aparece no fim, busca a rota própria e guarda o valor confirmado", async () => {
+    const plano = {
+      titulo: "Plano de aporte", caption: "Sem vender.", info: null, captions: [],
+      campo: { rotulo: "Aporte a distribuir (R$)", ajuda: "a", passo: 500, minimo: 0, maximo: 1e12, valor: 0 },
+      cards: [], alerta: null, colunas: { classe: "Classe", peso_atual: "P", alvo: "A", diferenca: "D", aportar: "Ap", peso_depois: "PD" },
+      linhas: [], nota: null, avisos: [], detalhes: [],
+    }
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const url = new URL(entrada)
+      const corpo = url.pathname.endsWith("/aporte") ? { ...plano, campo: { ...plano.campo, valor: Number(url.searchParams.get("aporte")) } } : cheio
+      return new Response(JSON.stringify(corpo), { status: 200 })
+    }))
+    render(<TelaPortfolioGlobal />)
+    const campo = await screen.findByLabelText("Aporte a distribuir (R$)")
+    expect(chamadas().find((u) => u.pathname.endsWith("/aporte"))!.searchParams.get("aporte")).toBe("0")
+    fireEvent.change(campo, { target: { value: "1500" } })
+    fireEvent.keyDown(campo, { key: "Enter" })
+    expect(await screen.findByDisplayValue("1500")).toBeInTheDocument()
+    expect(chamadas().filter((u) => u.pathname.endsWith("/aporte")).at(-1)!.searchParams.get("aporte")).toBe("1500")
+  })
+
+  it("sem carteiras-modelo para ler, o plano de aporte não é buscado", async () => {
+    mockarApi({ "portfolio-global": { ...base, info: "Defina a alocação-alvo.", avisos: [], detalhes: [],
+                                       alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null, analise: null, black_litterman: null, recomendacoes: null } })
+    render(<TelaPortfolioGlobal />)
+    expect(await screen.findByText("Defina a alocação-alvo.")).toBeInTheDocument()
+    expect(chamadas().some((u) => u.pathname.endsWith("/aporte"))).toBe(false)
   })
 })

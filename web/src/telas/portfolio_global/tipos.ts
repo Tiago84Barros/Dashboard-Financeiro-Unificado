@@ -105,3 +105,17 @@ export interface PortfolioGlobal {
   black_litterman: BlackLittermanPg | null
   recomendacoes: RecomendacoesPg | null
 }
+
+// Plano de aporte (etapa 4h3c): rota própria, refeita a cada valor confirmado.
+export interface CampoAporte { rotulo: string; ajuda: string; passo: number; minimo: number; maximo: number; valor: number }
+export interface CardAporte { id: string; titulo: string; valor: string; positivo: boolean | null; ajuda: string | null }
+export interface LinhaAporte {
+  classe: string; peso_atual: number; alvo: number; diferenca: number; aportar: number; peso_depois: number
+  textos: { peso_atual: string; alvo: string; diferenca: string; aportar: string; peso_depois: string }
+}
+export interface PlanoAportePg {
+  titulo: string; caption: string; info: string | null; captions: string[]; campo: CampoAporte | null
+  cards: CardAporte[]; alerta: { nivel: "warning" | "info"; texto: string } | null
+  colunas: { classe: string; peso_atual: string; alvo: string; diferenca: string; aportar: string; peso_depois: string }
+  linhas: LinhaAporte[]; nota: string | null; avisos: string[]; detalhes: string[]
+}

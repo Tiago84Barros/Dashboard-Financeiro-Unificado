@@ -9,6 +9,7 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { Analise, Cartoes } from "./Analise"
 import { buscarPortfolioGlobal } from "./api"
+import { Aporte } from "./Aporte"
 import { BlackLitterman } from "./BlackLitterman"
 import { Recomendacoes } from "./Recomendacoes"
 import type { AlocacaoPg, AlvoMotor, AtivoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
@@ -121,7 +122,9 @@ function Leitura({ l }: { l: LeituraPg }) {
   )
 }
 
-function Conteudo({ p, aoTrocarAlvo }: { p: PortfolioGlobal; aoTrocarAlvo: (a: AlvoMotor) => void }) {
+interface PropsConteudo { p: PortfolioGlobal; aoTrocarAlvo: (a: AlvoMotor) => void; aporte: number; aoMudarAporte: (v: number) => void }
+
+function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
   return (
     <div className="space-y-4">
       <header>
@@ -140,6 +143,8 @@ function Conteudo({ p, aoTrocarAlvo }: { p: PortfolioGlobal; aoTrocarAlvo: (a: A
       )}
       {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
       {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} />}
+      {/* Como no Streamlit: o plano de aporte só aparece quando há carteiras-modelo para ler. */}
+      {p.leitura && <Aporte aporte={aporte} aoMudarAporte={aoMudarAporte} />}
       {p.avisos.length > 0 && (
         // Lista recolhida, como na Inteligência: cada seção já mostra "—" no lugar do dado que faltou.
         <details className="rounded-lg border" style={borda}>
@@ -155,14 +160,16 @@ function Conteudo({ p, aoTrocarAlvo }: { p: PortfolioGlobal; aoTrocarAlvo: (a: A
 }
 
 /**
- * Tela 🌐 Portfólio Global (etapas 4h1 a 4h3b): só leitura — composição, correlação, fatores, risco, papéis,
- * Black-Litterman e recomendações do motor. Trocar o alvo do motor busca a tela de novo, como o rerun do Streamlit.
+ * Tela 🌐 Portfólio Global (etapas 4h1 a 4h3c): só leitura — composição, correlação, fatores, risco, papéis,
+ * Black-Litterman, recomendações do motor e plano de aporte. Trocar o alvo do motor busca a tela de novo, como o
+ * rerun do Streamlit; o valor do aporte fica guardado aqui e sobrevive a essa troca, como o session_state.
  */
 export function TelaPortfolioGlobal() {
   const [alvo, setAlvo] = useState<AlvoMotor>("tilt")
+  const [aporte, setAporte] = useState(0)
   return (
     <CarregaDados buscar={() => buscarPortfolioGlobal(alvo)} chave={alvo}>
-      {(p) => <Conteudo p={p} aoTrocarAlvo={setAlvo} />}
+      {(p) => <Conteudo p={p} aoTrocarAlvo={setAlvo} aporte={aporte} aoMudarAporte={setAporte} />}
     </CarregaDados>
   )
 }

@@ -17,10 +17,10 @@ import re
 import pandas as pd
 import streamlit as st
 
+from core import portfolio_global_aporte as aporte_tela
 from core import portfolio_global_bl as tela_bl
 from core import portfolio_global_recomendacoes as rec
 from core import portfolio_global_tela as tela
-from core.aporte import com_convergencia, plano_de_aporte
 from core.chat_memory import (
     clear_chat_history,
     conversation_key,
@@ -30,7 +30,6 @@ from core.chat_memory import (
 )
 from core.global_portfolio import (
     advisor,
-    carteira_real,
     concentration,
     correlation,
     factors,
@@ -824,11 +823,9 @@ def _painel_black_litterman(df: pd.DataFrame, ret: pd.DataFrame, alvos: dict,
 _CHAVE_APORTE = "portfolio_global_aporte_mensal"
 
 # Premissa do numero de convergencia, e ela precisa aparecer na tela junto
-# com o numero — `memoria: declaracao-de-rigor-nao-verificada`.
-_PREMISSA_CONVERGENCIA = (
-    "Convergência calculada a preços constantes: responde “quantos aportes "
-    "iguais fecham a diferença se nada se mover”, não é projeção de mercado."
-)
+# com o numero — `memoria: declaracao-de-rigor-nao-verificada`. O texto mora
+# em core.portfolio_global_aporte, que a web tambem le.
+_PREMISSA_CONVERGENCIA = aporte_tela.PREMISSA_CONVERGENCIA
 
 
 def _carregar_carteira_real() -> dict:
@@ -855,116 +852,60 @@ def _painel_aporte(alvos: dict, renda_fixa: float | None) -> None:
     Lê a carteira REAL (Investimentos), não as carteiras-modelo: somar o
     `weight_global` dos modelos devolvia o próprio alvo e o desvio saía
     sempre 0% -- `memoria: medir-a-fonte-que-a-decisao-le`.
+
+    Base, cards, alerta e tabela vêm de `core.portfolio_global_aporte`, a
+    mesma regra da rota da web; aqui fica só o Streamlit.
     """
-    st.markdown("#### Plano de aporte")
-    st.caption("Sobre a sua carteira real (aba Investimentos), com renda fixa como classe.")
+    st.markdown(f"#### {aporte_tela.TITULO}")
+    st.caption(aporte_tela.CAPTION)
 
     if not alvos:
-        st.info("Defina a alocação-alvo por classe para calcular o plano de aporte.")
+        st.info(aporte_tela.TEXTO_SEM_ALVOS)
         return
     carteira = _carregar_carteira_real()
     if carteira.get("data_source") == "error":
         aviso_lacuna(carteira.get("error_message") or "Carteira real indisponível.",
                      codigo="tela.global.carteira_real_indisponivel", nivel="warning")
         return
-    valores, alvos_plano, fora = carteira_real.base_do_plano(
-        carteira.get("posicoes"), alvos, renda_fixa,
-    )
-    if not valores:
-        st.info("Nenhuma posição com valor de mercado na aba Investimentos.")
+    base = aporte_tela.base_do_plano(alvos, renda_fixa, lambda: carteira)
+    if base.info:
+        st.info(base.info)
         return
-    if carteira.get("data_source") == "mock":
-        st.caption("⚠️ Modo demonstração: posições fictícias.")
-    if fora:
-        st.caption(
-            "Renda fixa fora do plano: defina a fatia de renda fixa na "
-            "alocação-alvo para ela entrar na conta."
-        )
+    for texto in base.captions:
+        st.caption(texto)
 
     aporte = st.number_input(
-        "Aporte a distribuir (R$)",
-        min_value=0.0, step=500.0, value=float(st.session_state.get(_CHAVE_APORTE, 0.0)),
+        aporte_tela.ROTULO_APORTE,
+        min_value=0.0, step=aporte_tela.PASSO_APORTE,
+        value=float(st.session_state.get(_CHAVE_APORTE, 0.0)),
         key=_CHAVE_APORTE,
-        help="Quanto entra de dinheiro novo. O plano nunca vende: distribui "
-             "entre as classes abaixo do peso-alvo.",
+        help=aporte_tela.AJUDA_APORTE,
     )
 
-    plano = plano_de_aporte(valores, alvos_plano, aporte)
-    if aporte > 0:
-        plano = com_convergencia(plano, valores, alvos_plano, aporte)
+    plano = aporte_tela.calcular(base, aporte)
 
     colunas = st.columns(4)
-    with colunas[0]:
-        card_metrica("Aporte", f"R$ {plano.aporte:,.2f}".replace(",", "."))
-    with colunas[1]:
-        card_metrica(
-            "Desvio da carteira",
-            f"{plano.desvio_antes * 100:.1f}% → {plano.desvio_depois * 100:.1f}%",
-            positivo=plano.desvio_depois <= plano.desvio_antes,
-            ajuda="Fração do patrimônio fora do peso-alvo (soma |peso − alvo| ÷ 2), "
-                  "antes e depois deste aporte.",
-        )
-    with colunas[2]:
-        if not plano.convergencia_avaliada:
-            texto, positivo = "—", None
-        elif plano.meses_para_convergir is None:
-            texto, positivo = "não converge", False
-        else:
-            texto, positivo = f"{plano.meses_para_convergir} mês(es)", True
-        card_metrica("Aportes até o alvo", texto, positivo=positivo,
-                     ajuda=_PREMISSA_CONVERGENCIA)
-    with colunas[3]:
-        card_metrica(
-            "Não alocado", f"R$ {plano.sobra:,.2f}".replace(",", "."),
-            positivo=(plano.sobra <= 0.005),
-            ajuda="Dinheiro que o plano não conseguiu direcionar. Deve ser zero "
-                  "no nível de classe; diferente de zero indica alvo mal definido.",
-        )
+    for coluna, card in zip(colunas, aporte_tela.cards(plano)):
+        with coluna:
+            card_metrica(card["titulo"], card["valor"], positivo=card["positivo"],
+                         ajuda=card["ajuda"])
 
-    if plano.convergencia_avaliada and plano.meses_para_convergir is None:
-        st.warning(
-            "⚠️ Com este aporte a carteira não chega ao alvo dentro do horizonte "
-            "avaliado. Aumentar o aporte ou revisar a alocação-alvo são as duas "
-            "saídas — vender não é a única, e não é a assumida aqui."
-        )
-    elif plano.convergencia_avaliada and (plano.meses_para_convergir or 0) > 24:
-        st.info(
-            f"Convergência lenta: {plano.meses_para_convergir} aportes. "
-            "O plano continua válido, mas o alvo demora a ser atingido só com "
-            "dinheiro novo."
-        )
+    aviso = aporte_tela.alerta(plano)
+    if aviso is not None:
+        (st.warning if aviso["nivel"] == "warning" else st.info)(aviso["texto"])
 
-    linhas = [
-        {
-            "Classe": carteira_real.ROTULOS.get(a.symbol, a.symbol),
-            "Peso atual": a.peso_atual * 100.0,
-            "Alvo": a.peso_alvo * 100.0,
-            "Diferença até o alvo (R$)": a.deficit,
-            "Aportar (R$)": a.valor_aportado,
-            "Peso depois": a.peso_depois * 100.0,
-        }
-        for a in plano.alocacoes
-    ]
-    tabela = pd.DataFrame(linhas).sort_values(
-        ["Aportar (R$)", "Classe"], ascending=[False, True]
-    )
+    tabela = pd.DataFrame(aporte_tela.linhas(plano))
     st.dataframe(
         tabela, hide_index=True, width="stretch",
         column_config={
-            "Peso atual": st.column_config.NumberColumn(format="%.2f%%"),
-            "Alvo": st.column_config.NumberColumn(format="%.2f%%"),
-            "Peso depois": st.column_config.NumberColumn(format="%.2f%%"),
-            "Diferença até o alvo (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
-            "Aportar (R$)": st.column_config.NumberColumn(format="R$ %.2f"),
+            aporte_tela.COL_PESO_ATUAL: st.column_config.NumberColumn(format="%.2f%%"),
+            aporte_tela.COL_ALVO: st.column_config.NumberColumn(format="%.2f%%"),
+            aporte_tela.COL_PESO_DEPOIS: st.column_config.NumberColumn(format="%.2f%%"),
+            aporte_tela.COL_DIFERENCA: st.column_config.NumberColumn(format="R$ %.2f"),
+            aporte_tela.COL_APORTAR: st.column_config.NumberColumn(format="R$ %.2f"),
         },
     )
-    st.caption(
-        "Diferença negativa = classe **acima** do alvo. Ela não recebe aporte e "
-        "também não é vendida: o peso se corrige sozinho conforme as outras "
-        "crescem. " + _PREMISSA_CONVERGENCIA
-        + " “Outros” (cripto e o que não tem classe) não tem alvo: pesa no "
-        "patrimônio e nunca recebe aporte."
-    )
+    st.caption(aporte_tela.NOTA_TABELA)
 
 
 # ---------------------------------------------------------------------------

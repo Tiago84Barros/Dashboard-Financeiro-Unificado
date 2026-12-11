@@ -1,4 +1,4 @@
-"""Tela Portfólio Global na API web (etapas 4h1, 4h2, 4h3a e 4h3b). Dado sintético.
+"""Tela Portfólio Global na API web (etapas 4h1, 4h2, 4h3a, 4h3b e 4h3c). Dado sintético.
 
 As contas são as de ``core.portfolio_global_tela``, conferidas contra o
 Streamlit em ``tests/test_portfolio_global_tela.py``. Aqui se confere o
@@ -218,10 +218,10 @@ def test_sem_leitura_nao_calcula_analise(monkeypatch, _analise_sem_preco):
 
 
 def test_nota_diz_o_que_ficou_no_streamlit():
-    for parte in ("alocação-alvo", "aporte", "chat"):
+    for parte in ("alocação-alvo", "chat"):
         assert parte in pgp.NOTA
     for parte in ("correlação", "fatores", "risco", "papéis", "Black-Litterman",
-                  "recomendações"):
+                  "recomendações", "aporte"):
         assert parte not in pgp.NOTA
 
 
@@ -390,3 +390,73 @@ def test_recomendacoes_reais_com_dado_sintetico_serializam(monkeypatch):
     assert [c["symbol"] for c in r["cards"]] == ["AAAA3"]
     assert "avisos" not in r and "detalhes" not in r
     json.dumps(out)
+
+
+# -- Plano de aporte (4h3c) ------------------------------------------------------
+
+def _carteira_sintetica():
+    return {"data_source": "real", "posicoes": [
+        {"ticker": "AAAA3", "classe": "Ações BR", "valor_mercado": 6000.0},
+        {"ticker": "CCCC11", "classe": "FII", "valor_mercado": 3000.0},
+        {"ticker": "TIPCA2029", "classe": "Renda Fixa", "valor_mercado": 1000.0},
+    ]}
+
+
+def test_aporte_e_o_do_core_com_a_alocacao_salva(monkeypatch):
+    from core import portfolio_global_aporte as ap
+
+    _fontes(monkeypatch)
+    monkeypatch.setattr(pgp, "_carregar_carteira", _carteira_sintetica)
+    out = pgp.montar_aporte_payload(1000.0)
+    esperado = ap.montar_aporte(_ALVOS, 0.1, 1000.0, carregar_carteira=_carteira_sintetica)
+    assert out == json.loads(json.dumps(esperado))
+    assert out["cards"][0]["valor"] == "R$ 1.000,00"
+    assert out["nota"] == ap.NOTA_TABELA.replace("**", "")
+
+
+def test_aporte_sem_alvo_nao_le_a_carteira(monkeypatch):
+    _fontes(monkeypatch, alocacao={"targets": {}, "total_brl": None, "renda_fixa": None})
+
+    def explode():
+        raise AssertionError("não deveria ler a carteira")
+    monkeypatch.setattr(pgp, "_carregar_carteira", explode)
+    out = pgp.montar_aporte_payload(500.0)
+    assert out["info"] == pgp.aporte_core.TEXTO_SEM_ALVOS and out["campo"] is None
+
+
+def test_aporte_carteira_indisponivel_vai_para_avisos(monkeypatch):
+    _fontes(monkeypatch)
+    monkeypatch.setattr(pgp, "_carregar_carteira",
+                        lambda: {"data_source": "error", "error_message": "fora do ar"})
+    out = pgp.montar_aporte_payload(0.0)
+    assert out["avisos"] == ["fora do ar"] and out["linhas"] == []
+
+
+def test_aporte_falha_vira_503_sem_detalhe(monkeypatch):
+    _fontes(monkeypatch)
+
+    def quebra():
+        raise RuntimeError("host=segredo")
+    monkeypatch.setattr(pgp, "_carregar_carteira", quebra)
+    with pytest.raises(TelaIndisponivel) as erro:
+        pgp.montar_aporte_payload(100.0)
+    assert str(erro.value) == pgp.AVISO_APORTE_FALHOU
+    r = cliente.get("/api/portfolio-global/aporte?aporte=100")
+    assert r.status_code == 503 and "segredo" not in r.text
+
+    monkeypatch.setattr(pgp, "load_allocation_targets",
+                        lambda: (_ for _ in ()).throw(RuntimeError("senha=segredo")))
+    r = cliente.get("/api/portfolio-global/aporte")
+    assert r.status_code == 503 and "segredo" not in r.text
+
+
+def test_rota_do_aporte_valida_o_valor(monkeypatch):
+    vistos = []
+    monkeypatch.setattr(rota, "montar_aporte_payload",
+                        lambda aporte=0.0: vistos.append(aporte) or {"ok": True})
+    assert cliente.get("/api/portfolio-global/aporte").status_code == 200
+    assert cliente.get("/api/portfolio-global/aporte?aporte=1500.5").status_code == 200
+    for ruim in ("-1", "inf", "nan", "abc", "1e13"):
+        assert cliente.get(f"/api/portfolio-global/aporte?aporte={ruim}").status_code == 422
+    assert vistos == [0.0, 1500.5]
+    assert cliente.post("/api/portfolio-global/aporte").status_code in (403, 405)
