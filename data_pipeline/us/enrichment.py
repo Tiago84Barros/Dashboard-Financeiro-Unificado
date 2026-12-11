@@ -123,8 +123,14 @@ def link_classify_and_log(engine, ticker_cik: dict[str, str]) -> dict:
             "errors": log_unlinked_assets(engine, ticker_cik)}
 
 
-def classify_assets(engine) -> dict:
-    """Separa universo analisável, pendências e instrumentos não operacionais."""
+def classify_assets(engine, ids: set[int] | frozenset[int] | None = None) -> dict:
+    """Separa universo analisável, pendências e instrumentos não operacionais.
+
+    `ids` restringe a ESCRITA a esses `assets.id` (vínculo por símbolo e
+    classificação); a regra é a mesma e é calculada sobre o conjunto inteiro,
+    porque "uma companhia, um ticker elegível" e a exclusão de classe adicional
+    dependem dos irmãos. Sem `ids`, o comportamento é o de sempre: todos os ativos.
+    """
     sql_match = """
         WITH statement_map AS (
             SELECT symbol, MIN(company_id) AS company_id
@@ -141,8 +147,9 @@ def classify_assets(engine) -> dict:
         FROM statement_map sm
         WHERE a.company_id IS NULL AND a.symbol = sm.symbol
     """
+    restringe = ids is not None
     with engine.begin() as conn:
-        matched = conn.execute(text(sql_match)).rowcount
+        matched = 0 if restringe else conn.execute(text(sql_match)).rowcount
         assets = conn.execute(text("""
             SELECT a.id,a.company_id,a.symbol,a.security_type,c.sector,
               c.industry,c.name,c.is_reit,c.is_investment_company,c.reit_election,
@@ -213,11 +220,14 @@ def classify_assets(engine) -> dict:
                 if principal != str(u["symbol"]).upper():
                     u["status"] = "excluded"
                     u["reason"] = MOTIVO_OUTRO_TICKER_DA_EMISSORA.format(base=principal)
-        conn.execute(text("""
-            UPDATE market_us.assets SET analysis_status=:status,
-              status_reason=:reason,classified_at=NOW() WHERE id=:id
-        """), [{"id": u["id"], "status": u["status"], "reason": u["reason"]}
-               for u in updates])
+        if restringe:
+            updates = [u for u in updates if u["id"] in ids]
+        if updates:
+            conn.execute(text("""
+                UPDATE market_us.assets SET analysis_status=:status,
+                  status_reason=:reason,classified_at=NOW() WHERE id=:id
+            """), [{"id": u["id"], "status": u["status"], "reason": u["reason"]}
+                   for u in updates])
         rows = conn.execute(text(
             "SELECT analysis_status, COUNT(*) FROM market_us.assets GROUP BY 1"
         )).fetchall()
