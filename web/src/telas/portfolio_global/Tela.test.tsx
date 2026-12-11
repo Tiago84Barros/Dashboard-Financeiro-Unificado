@@ -85,6 +85,7 @@ const cheio: PortfolioGlobal = {
     },
   },
   analise,
+  black_litterman: null,
 }
 
 describe("TelaPortfolioGlobal", () => {
@@ -143,7 +144,7 @@ describe("TelaPortfolioGlobal", () => {
 
   it("sem alvo: mostra só a mensagem, sem seções nem alocação", async () => {
     mockarApi({ "portfolio-global": { ...base, info: "Defina a alocação-alvo.", avisos: [], detalhes: [],
-                                      alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null, analise: null } })
+                                      alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null, analise: null, black_litterman: null } })
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByText("Defina a alocação-alvo.")).toBeInTheDocument()
     expect(screen.queryByTestId("alocacao")).not.toBeInTheDocument()
@@ -222,6 +223,25 @@ describe("TelaPortfolioGlobal", () => {
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByText("Nenhum par acima do limiar.")).toBeInTheDocument()
     expect(screen.queryByRole("table", { name: "Pares redundantes" })).not.toBeInTheDocument()
+  })
+
+  it("Black-Litterman: painel aparece depois da análise quando a API manda", async () => {
+    const bl = { titulo: "Alocação Black-Litterman", intro: "intro", info: "Sem histórico suficiente.", aviso_teorico: null,
+                 parametros: [], confianca: [], tabela: [], por_classe: [], nota_por_classe: null, fronteira: null,
+                 como_score: null, benchmark: null }
+    mockarApi({ "portfolio-global": { ...cheio, black_litterman: bl } })
+    render(<TelaPortfolioGlobal />)
+    const titulo = await screen.findByRole("heading", { name: "Alocação Black-Litterman" })
+    const analise = screen.getByRole("heading", { name: "Correlação, fatores e risco" })
+    expect(analise.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText("Sem histórico suficiente.")).toBeInTheDocument()
+  })
+
+  it("sem Black-Litterman na resposta: o painel não aparece", async () => {
+    mockarApi({ "portfolio-global": cheio })
+    render(<TelaPortfolioGlobal />)
+    await screen.findByRole("heading", { name: "Correlação, fatores e risco" })
+    expect(screen.queryByTestId("black-litterman")).not.toBeInTheDocument()
   })
 
   it("API fora do ar: mostra o erro e o botão de tentar de novo", async () => {
