@@ -1,4 +1,4 @@
-"""Payload da tela Investimentos (etapas 4a a 4d): cabeçalho e abas, só leitura."""
+"""Payload da tela Investimentos (etapas 4a a 4e): cabeçalho e abas, só leitura."""
 from __future__ import annotations
 
 import logging
@@ -9,6 +9,8 @@ from typing import Any
 
 import pandas as pd
 
+import core.investimentos_stress_tela as st_
+import core.investimentos_visao_geral_tela as vg
 from api.comum import TelaIndisponivel, ler_fonte, ler_fonte_verificada
 from core import investimentos_atribuicao_tela as atr_tela
 from core import investimentos_correlacao as corr
@@ -31,11 +33,26 @@ from core.investimentos import (
 )
 from core.posicao_anterior import listar as listar_posicao_anterior
 from core.proventos import get_proventos
+from core.utils import fmt_moeda
 from design.tema_canvas import escalas_correlacao
 
 _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
 CORRELACAO_INDISPONIVEL = "Não foi possível montar a correlação entre ativos."
+NOTA_CHAT = "O chat da carteira continua no Streamlit por enquanto."
+NOTA_PENDENTE_VG = ("Desempenho por categoria, a tabela de posições, os cards por classe e os "
+                    "valuations da carteira ainda estão no Streamlit.")
+NOTA_SUBABA = "Esta subaba ainda está no Streamlit."
+# Mesmos rótulos e ordem do ``st.tabs`` da aba Análise em ``views/investimentos.py``.
+SUBABAS_ANALISE = [
+    {"id": "visao_geral", "rotulo": "📋 Visão Geral", "disponivel": True},
+    {"id": "acoes", "rotulo": "📈 Ações", "disponivel": False},
+    {"id": "fiis", "rotulo": "🏢 FIIs", "disponivel": False},
+    {"id": "tesouro", "rotulo": "🏦 Tesouro", "disponivel": False},
+    {"id": "exterior", "rotulo": "🌎 Exterior", "disponivel": False},
+    {"id": "alertas", "rotulo": "🔔 Alertas", "disponivel": False},
+    {"id": "stress", "rotulo": "🌪️ Stress", "disponivel": True},
+]
 
 
 def _carteira() -> dict:
@@ -106,7 +123,8 @@ def montar_base() -> dict[str, Any]:
         "abas": [
             {"id": "dashboard", "rotulo": "📊 Dashboard", "disponivel": True},
             {"id": "historico", "rotulo": "📈 Histórico", "disponivel": True},
-            {"id": "analise", "rotulo": "🔍 Análise", "disponivel": False},
+            {"id": "analise", "rotulo": "🔍 Análise", "disponivel": True,
+             "subabas": SUBABAS_ANALISE, "nota_subaba": NOTA_SUBABA},
             {"id": "inteligencia", "rotulo": painel.rotulo_aba_inteligencia(disponivel, " "),
              "disponivel": False},
             {"id": "imposto_renda", "rotulo": "🧾 Imposto de Renda", "disponivel": False},
@@ -492,4 +510,110 @@ def montar_atribuicao() -> dict[str, Any]:
         "meses": meses,
         "avisos": avisos,
         "detalhes": [atr_tela.detalhe_metodologia(a), *atr_tela.notas_limitacoes(a)],
+    }
+
+
+# ── Etapa 4e1: aba Análise, subabas Visão Geral e Stress ────────────────────
+def montar_analise_visao_geral() -> dict[str, Any]:
+    """Visão Geral da aba Análise. Os avisos da carteira ficam no /base, sem repetir."""
+    carteira = _carteira()
+    avisos: list[str] = []
+    detalhes: list[str] = []
+    proventos = _proventos(avisos)  # None -> renda 0.0, com AVISO_PROVENTOS
+    posicoes = carteira.get("posicoes", [])
+    por_classe = carteira.get("por_classe", [])
+    sem_cotacoes = not carteira.get("cotacoes_disponiveis", True)
+    if sem_cotacoes:
+        avisos.append(vg.AVISO_SEM_COTACOES)
+    if vg.sem_cotacao_viva(carteira):
+        detalhes.append(vg.DETALHE_COTACOES_SNAPSHOT)
+    if not posicoes:
+        detalhes.append(vg.DETALHE_SEM_POSICOES)
+    return {
+        "kpis": vg.kpis_resumo(carteira, vg.renda_12m(proventos or {})),
+        "info_cotacoes": vg.INFO_SEM_COTACOES if sem_cotacoes else None,
+        "classes": [{**c, "tom": "texto"} for c in vg.cartoes_classe(por_classe)],
+        "tem_posicoes": bool(posicoes),
+        "info_sem_posicoes": None if posicoes else vg.INFO_SEM_POSICOES,
+        "destaques": vg.destaques(posicoes) if posicoes else None,
+        "titulos_destaques": vg.TITULOS_DESTAQUES,
+        "alertas_concentracao": vg.alertas_concentracao(posicoes),
+        "distribuicao": [{"nome": c["nome"], "valor": c["valor_mercado"], "cor": c.get("cor")}
+                         for c in por_classe],
+        "top15": [{**t, "tom": "texto",
+                   "detalhes": [f"Custo: {fmt_moeda(t['valor'], casas=0)}"]}
+                  for t in vg.top15(posicoes)],
+        "concentracao_classe": vg.concentracao_classe(por_classe),
+        "concentracao_setor": vg.concentracao_setor(carteira.get("por_setor", [])),
+        "vazios": {"alocacao": vg.CAPTION_SEM_ALOCACAO, "posicoes": vg.CAPTION_SEM_POSICOES,
+                   "setor": vg.CAPTION_SEM_SETOR},
+        "nota_pendente": NOTA_PENDENTE_VG,
+        "nota_chat": NOTA_CHAT,
+        "avisos": avisos,
+        "detalhes": detalhes,
+    }
+
+
+_CHAVES_STRESS = {"Indexador": "indexador", "Classe": "classe", "Cenário": "cenario",
+                  "Período": "periodo", "Valor hoje": "valor_hoje",
+                  "Valor pós-choque": "valor_pos", "Queda": "queda", "Perda": "perda",
+                  "Contribuição": "contribuicao", "Recuperação": "recuperacao",
+                  "Duration (anos)": "duration_anos"}
+
+
+def _linha_stress(d: dict) -> dict:
+    """Chaves das tabelas do Stress (com acento) -> snake_case; chave nova levanta KeyError."""
+    return {_CHAVES_STRESS[k]: v for k, v in d.items()}
+
+
+def montar_analise_stress() -> dict[str, Any]:
+    """Stress da aba Análise: cenários históricos sobre a carteira atual."""
+    carteira = _carteira()
+    posicoes = carteira.get("posicoes", [])
+    avisos: list[str] = []
+    if not posicoes:
+        return {"disponivel": False, "texto": st_.TEXTO_SEM_POSICOES, "avisos": []}
+
+    def _calcular():
+        from core.stress_tests import aplicar_todos_cenarios, cenario_pior_caso
+        return aplicar_todos_cenarios(posicoes), cenario_pior_caso(posicoes)
+
+    calc = ler_fonte("stress tests", _calcular, None, avisos)
+    if calc is None:
+        return {"disponivel": False, "texto": st_.TEXTO_INDISPONIVEL, "avisos": avisos}
+    resultados, pior = calc
+    n = st_.numeros_pior(pior)
+    ordenados = st_.ordenar(resultados)
+    detalhes: list[str] = []
+    avisos_sv: list[str] = []
+    linhas_idx = st_.linhas_indexador(pior)
+    if linhas_idx:
+        detalhes.append(st_.DETALHE_PREMISSAS_RF)
+        avisos_sv = [st_.aviso_sem_vencimento(tk) for tk in st_.sem_vencimento(pior)]
+    linhas_cls = st_.linhas_classes(pior, n["perda_abs"])
+    return {
+        "disponivel": True,
+        "banner": {"rotulo": st_.ROTULO_BANNER, "partes": st_.partes_banner(pior)},
+        "kpis": st_.kpis(pior),
+        "titulo_grafico": st_.TITULO_GRAFICO,
+        "titulo_eixo": st_.TITULO_EIXO,
+        "barras": [{"nome": b["nome"], "valor": b["valor"], "tom": b["tom"],
+                    "texto": b["texto"], "detalhes": st_.detalhes_barra(b)}
+                   for b in st_.barras(ordenados)],
+        "notas_em_curso": st_.notas_em_curso(ordenados),
+        "indexador": ({"titulo": st_.titulo_indexador(pior),
+                       "linhas": [_linha_stress(d) for d in linhas_idx]}
+                      if linhas_idx else None),
+        "classes": ({"titulo": st_.titulo_classes(pior), "legenda": st_.LEGENDA_CLASSES,
+                     "linhas": [_linha_stress(d) for d in linhas_cls]}
+                    if linhas_cls else None),
+        "titulo_cenarios": st_.TITULO_CENARIOS,
+        "cenarios": [_linha_stress(d) for d in st_.linhas_cenarios(ordenados)],
+        "titulo_como": st_.TITULO_COMO,
+        "como_calcula": list(st_.COMO_CALCULA),
+        "ajudas": {"queda_classe": st_.AJUDA_QUEDA_CLASSE,
+                   "contribuicao": st_.AJUDA_CONTRIBUICAO,
+                   "recuperacao": st_.AJUDA_RECUPERACAO},
+        "avisos": avisos + avisos_sv,
+        "detalhes": detalhes,
     }

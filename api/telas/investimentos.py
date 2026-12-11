@@ -1,7 +1,9 @@
-"""Rotas da tela Investimentos (etapas 4a a 4d), só GET."""
+"""Rotas da tela Investimentos (etapas 4a a 4e), só GET."""
 from fastapi import APIRouter
 
 from api.investimentos_payload import (
+    montar_analise_stress,
+    montar_analise_visao_geral,
     montar_atribuicao,
     montar_base,
     montar_correlacao,
@@ -60,3 +62,13 @@ def risco() -> dict:
 @router.get("/investimentos/atribuicao")
 def atribuicao() -> dict:
     return montar_atribuicao()
+
+
+@router.get("/investimentos/analise/visao-geral")
+def analise_visao_geral() -> dict:
+    return montar_analise_visao_geral()
+
+
+@router.get("/investimentos/analise/stress")
+def analise_stress() -> dict:
+    return montar_analise_stress()

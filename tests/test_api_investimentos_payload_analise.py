@@ -1,0 +1,308 @@
+"""Payload da aba Análise: Visão Geral e Stress (API web, etapa 4e1).
+
+Dado sintético (repositório público): as carteiras e os cenários são os das
+Tasks 1 e 2, importados dos testes do núcleo. A equivalência view ↔ API é a do
+mesmo núcleo: o HTML que a view monta a partir do que a API devolve é o HTML
+capturado da view antes da mudança.
+"""
+from __future__ import annotations
+
+import copy
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+import api.investimentos_payload as ip
+import core.investimentos_stress_tela as st_
+import core.investimentos_visao_geral_tela as vg
+import core.stress_tests as core_stress
+import views.investimentos as inv
+from core.investimentos_painel import AVISO_PROVENTOS
+from tests.test_investimentos_stress_tela import (
+    BANNER_A,
+    KPIS_A,
+    _miolo_banner,
+    _pior_a,
+    _pior_b,
+    _resultados,
+)
+from tests.test_investimentos_visao_geral_tela import (
+    _COLUNAS_4,
+    PROVENTOS_COMPLETOS,
+    RENDER_COMPLETA,
+    _apos,
+    carteira_completa,
+    carteira_sem_cotacao,
+    carteira_vazia,
+)
+
+
+def _devolve(v):
+    def f(*_a, **_k):
+        if isinstance(v, Exception):
+            raise v
+        return copy.deepcopy(v)
+    return f
+
+
+def _usa(monkeypatch, carteira, proventos=PROVENTOS_COMPLETOS):
+    monkeypatch.setattr(ip, "get_carteira", _devolve(carteira))
+    monkeypatch.setattr(ip, "get_proventos", _devolve(proventos))
+
+
+def _stress(monkeypatch, pior, carteira=None):
+    _usa(monkeypatch, carteira_completa() if carteira is None else carteira)
+    monkeypatch.setattr(core_stress, "aplicar_todos_cenarios", lambda _p: _resultados())
+    monkeypatch.setattr(core_stress, "cenario_pior_caso",
+                        _devolve(pior) if isinstance(pior, Exception)
+                        else (lambda _p: copy.deepcopy(pior)))
+    return ip.montar_analise_stress()
+
+
+# ── Visão Geral ─────────────────────────────────────────────────────────────
+
+def test_visao_geral_formato_completo(monkeypatch):
+    _usa(monkeypatch, carteira_completa())
+    p = ip.montar_analise_visao_geral()
+    c = carteira_completa()
+    assert set(p) == {"kpis", "info_cotacoes", "classes", "tem_posicoes", "info_sem_posicoes",
+                      "destaques", "titulos_destaques", "alertas_concentracao", "distribuicao",
+                      "top15", "concentracao_classe", "concentracao_setor", "vazios",
+                      "nota_pendente", "nota_chat", "avisos", "detalhes"}
+    assert p["kpis"] == vg.kpis_resumo(c, 1500.0)
+    assert p["info_cotacoes"] is None
+    assert len(p["classes"]) == 6
+    assert p["classes"][0] == {"id": "classe-0", "titulo": "% Classe 1", "valor": "52.0%",
+                               "detalhe": "3 ativos · R$ 52k", "cor": "#00C896",
+                               "tom": "texto"}
+    assert p["tem_posicoes"] is True and p["info_sem_posicoes"] is None
+    assert p["destaques"] == vg.destaques(c["posicoes"])
+    assert p["titulos_destaques"] == vg.TITULOS_DESTAQUES
+    assert p["alertas_concentracao"] == vg.alertas_concentracao(c["posicoes"])
+    assert p["distribuicao"] == [{"nome": k["nome"], "valor": k["valor_mercado"], "cor": k["cor"]}
+                                 for k in c["por_classe"]]
+    assert len(p["distribuicao"]) == 7
+    assert p["top15"][0] == {"nome": "Tesouro IPCA+ 2029", "valor": 25000.0,
+                             "texto": "R$ 25.0k", "cor": "#F6C90E", "tom": "texto",
+                             "detalhes": ["Custo: R$ 25.000"]}
+    assert p["top15"][-1]["detalhes"] == ["Custo: R$ 800"]
+    assert [t["nome"] for t in p["top15"]] == [t["nome"] for t in vg.top15(c["posicoes"])]
+    assert p["concentracao_classe"] == vg.concentracao_classe(c["por_classe"])
+    assert p["concentracao_setor"] == vg.concentracao_setor(c["por_setor"])
+    assert p["vazios"] == {"alocacao": "Sem dados de alocação.", "posicoes": "Sem posições.",
+                           "setor": "Sem dados de setor."}
+    assert p["nota_pendente"] == ip.NOTA_PENDENTE_VG
+    assert p["nota_chat"] == ip.NOTA_CHAT
+    assert p["avisos"] == [] and p["detalhes"] == []
+
+
+def test_visao_geral_kpis_iguais_aos_literais_e_ao_html_da_view(monkeypatch):
+    _usa(monkeypatch, carteira_completa())
+    ks = ip.montar_analise_visao_geral()["kpis"]
+    assert ks == [
+        {"id": "investido", "titulo": "Valor Total Investido", "valor": "R$ 83.800,00",
+         "detalhe": "7 ativos · N efetivo: 14.7", "tom": "texto"},
+        {"id": "mercado", "titulo": "Valor de Mercado", "valor": "R$ 88.900,00",
+         "detalhe": "4/7 cotações ao vivo · 1/7 pela curva do Tesouro · "
+                    "1/7 pela curva do Tesouro desatualizada", "tom": "info"},
+        {"id": "retorno", "titulo": "Retorno Mercado/Custo", "valor": "▲ 6.1%",
+         "detalhe": "Mercado − Custo: +R$ 5.100,00 · sem proventos nem ajuste de aportes",
+         "tom": "positivo"},
+        {"id": "renda", "titulo": "Renda Total Recebida (12M)", "valor": "R$ 1.500,00",
+         "detalhe": "Dividendos + JCP + Rendimentos", "tom": "alerta"},
+    ]
+    htmls = [inv._kpi(k["titulo"], k["valor"], k["detalhe"], inv._COR_TOM[k["tom"]])
+             for k in ks]
+    assert htmls == _apos(RENDER_COMPLETA, _COLUNAS_4, 4)
+
+
+def test_visao_geral_textos_fixos():
+    assert ip.NOTA_CHAT == "O chat da carteira continua no Streamlit por enquanto."
+    assert ip.NOTA_PENDENTE_VG == (
+        "Desempenho por categoria, a tabela de posições, os cards por classe e os "
+        "valuations da carteira ainda estão no Streamlit.")
+    assert ip.NOTA_SUBABA == "Esta subaba ainda está no Streamlit."
+
+
+def test_visao_geral_sem_cotacoes(monkeypatch):
+    _usa(monkeypatch, carteira_sem_cotacao(), {"total_ano": 700.0})
+    p = ip.montar_analise_visao_geral()
+    assert p["info_cotacoes"] == vg.INFO_SEM_COTACOES
+    assert p["avisos"] == [vg.AVISO_SEM_COTACOES]
+    assert p["detalhes"] == [vg.DETALHE_COTACOES_SNAPSHOT]
+    assert p["kpis"][3]["valor"] == "R$ 700,00"
+    assert p["kpis"][2]["valor"] == "Indisponível em BRL"
+    assert len(p["classes"]) == 3
+
+
+def test_visao_geral_proventos_fora_do_ar(monkeypatch):
+    _usa(monkeypatch, carteira_completa(), RuntimeError("falhou"))
+    p = ip.montar_analise_visao_geral()
+    assert p["kpis"][3]["valor"] == "R$ 0,00"
+    assert p["avisos"] == [AVISO_PROVENTOS]
+
+
+def test_visao_geral_proventos_com_data_source_de_erro(monkeypatch):
+    _usa(monkeypatch, carteira_completa(), {"data_source": "error", "total_12m": 999.0})
+    p = ip.montar_analise_visao_geral()
+    assert p["kpis"][3]["valor"] == "R$ 0,00"
+    assert AVISO_PROVENTOS in p["avisos"]
+
+
+def test_visao_geral_sem_posicoes(monkeypatch):
+    _usa(monkeypatch, carteira_vazia())
+    p = ip.montar_analise_visao_geral()
+    assert p["tem_posicoes"] is False
+    assert p["destaques"] is None
+    assert p["info_sem_posicoes"] == vg.INFO_SEM_POSICOES
+    assert vg.DETALHE_SEM_POSICOES in p["detalhes"]
+    assert p["classes"] == [] and p["top15"] == [] and p["distribuicao"] == []
+    assert p["alertas_concentracao"] == []
+    assert p["concentracao_classe"] == [] and p["concentracao_setor"] == []
+
+
+def test_visao_geral_nao_repete_avisos_da_carteira(monkeypatch):
+    _usa(monkeypatch, {**carteira_completa(), "avisos_dados": ["Câmbio velho."]})
+    assert "Câmbio velho." not in ip.montar_analise_visao_geral()["avisos"]
+
+
+def test_visao_geral_carteira_fora_do_ar_vira_503(monkeypatch):
+    _usa(monkeypatch, RuntimeError("banco"))
+    with pytest.raises(ip.TelaIndisponivel):
+        ip.montar_analise_visao_geral()
+
+
+# ── Stress ──────────────────────────────────────────────────────────────────
+
+def test_stress_formato_completo(monkeypatch):
+    p = _stress(monkeypatch, _pior_a())
+    assert set(p) == {"disponivel", "banner", "kpis", "titulo_grafico", "titulo_eixo", "barras",
+                      "notas_em_curso", "indexador", "classes", "titulo_cenarios", "cenarios",
+                      "titulo_como", "como_calcula", "ajudas", "avisos", "detalhes"}
+    assert p["disponivel"] is True
+    assert p["banner"] == {"rotulo": "Cenário mais severo para esta carteira",
+                           "partes": st_.partes_banner(_pior_a())}
+    assert p["kpis"] == st_.kpis(_pior_a())
+    assert p["titulo_grafico"] == "📉 Queda estimada por crise"
+    assert p["titulo_eixo"] == "Queda do valor de mercado da carteira atual"
+    assert [b["nome"] for b in p["barras"]] == ["Cenário A", "Cenário B", "Cenário C"]
+    barra_a = p["barras"][0]
+    assert set(barra_a) == {"nome", "valor", "tom", "texto", "detalhes"}
+    assert barra_a["valor"] == pytest.approx(30.0)
+    assert (barra_a["nome"], barra_a["tom"], barra_a["texto"]) == (
+        "Cenário A", "negativo", "-30.0%")
+    assert barra_a["detalhes"] == ["Choque sintético A.", "Período: 2020-03", "Queda: 30.0%",
+                                   "Perda: R$ 30.000", "Recuperação: 18 meses"]
+    assert [b["tom"] for b in p["barras"]] == ["negativo", "alerta", "info"]
+    assert p["notas_em_curso"] == st_.notas_em_curso(st_.ordenar(_resultados()))
+    assert p["indexador"]["titulo"] == "🏦 Renda fixa por indexador — Cenário A"
+    assert p["indexador"]["linhas"] == [
+        {"indexador": "Indexador P", "valor_hoje": 20000.0, "valor_pos": 18000.0,
+         "queda": pytest.approx(10.0), "duration_anos": 4.5},
+        {"indexador": "Indexador Q", "valor_hoje": 10000.0, "valor_pos": 10000.0,
+         "queda": 0.0, "duration_anos": None},
+    ]
+    assert p["classes"]["titulo"] == "🎯 Onde a perda se concentra — Cenário A"
+    assert p["classes"]["legenda"] == st_.LEGENDA_CLASSES
+    assert p["classes"]["linhas"][0] == {
+        "classe": "Classe X", "valor_hoje": 40000.0, "valor_pos": 24000.0,
+        "queda": pytest.approx(40.0), "perda": 16000.0,
+        "contribuicao": pytest.approx(16000.0 / 30000.0 * 100)}
+    assert [c["classe"] for c in p["classes"]["linhas"]] == ["Classe X", "Classe Y"]
+    assert p["titulo_cenarios"] == "📋 Todos os cenários em números"
+    assert p["cenarios"][1] == {"cenario": "Cenário B", "periodo": "out/2026 & seguintes",
+                                "valor_hoje": 100000.0, "valor_pos": 85000.0,
+                                "queda": pytest.approx(15.0), "perda": 15000.0,
+                                "recuperacao": None}
+    assert [c["recuperacao"] for c in p["cenarios"]] == [18, None, 2]
+    assert p["titulo_como"] == "ℹ️ Como estes números são calculados"
+    assert p["como_calcula"] == list(st_.COMO_CALCULA)
+    assert p["ajudas"] == {"queda_classe": st_.AJUDA_QUEDA_CLASSE,
+                           "contribuicao": st_.AJUDA_CONTRIBUICAO,
+                           "recuperacao": st_.AJUDA_RECUPERACAO}
+    assert p["avisos"] == ["TIPCA2029: sem vencimento legível, choque sem escala."]
+    assert p["detalhes"] == [st_.DETALHE_PREMISSAS_RF]
+
+
+def test_stress_kpis_e_banner_iguais_ao_html_da_view(monkeypatch):
+    p = _stress(monkeypatch, _pior_a())
+    assert [inv._kpi(k["titulo"], k["valor"], k["detalhe"], inv._COR_TOM[k["tom"]])
+            for k in p["kpis"]] == KPIS_A
+    assert inv._partes_html(p["banner"]["partes"]) == _miolo_banner(BANNER_A)
+
+
+def test_stress_pior_em_curso_sem_tabelas(monkeypatch):
+    p = _stress(monkeypatch, _pior_b())
+    assert p["disponivel"] is True
+    assert p["indexador"] is None and p["classes"] is None
+    assert p["avisos"] == [] and p["detalhes"] == []
+    assert p["kpis"][2]["valor"] == "Em curso"
+
+
+def test_stress_sem_posicoes(monkeypatch):
+    p = _stress(monkeypatch, _pior_a(), carteira=carteira_vazia())
+    assert p == {"disponivel": False, "texto": "Sem posições na carteira para simular cenários.",
+                 "avisos": []}
+
+
+def test_stress_calculo_quebrado(monkeypatch):
+    p = _stress(monkeypatch, RuntimeError("falhou"))
+    assert p == {"disponivel": False, "texto": "Esta análise não está disponível no momento.",
+                 "avisos": ["Fonte indisponível: stress tests (RuntimeError)."]}
+
+
+def test_stress_modulo_quebrado(monkeypatch):
+    _usa(monkeypatch, carteira_completa())
+    monkeypatch.setitem(sys.modules, "core.stress_tests", None)
+    p = ip.montar_analise_stress()
+    assert p["disponivel"] is False
+    assert p["texto"] == st_.TEXTO_INDISPONIVEL
+    assert len(p["avisos"]) == 1
+    # sys.modules com None levanta ModuleNotFoundError, subclasse de ImportError; é o
+    # mesmo nome que a view mostra no aviso_lacuna do módulo indisponível.
+    assert p["avisos"][0] == "Fonte indisponível: stress tests (ModuleNotFoundError)."
+    assert issubclass(ModuleNotFoundError, ImportError)
+
+
+def test_stress_carteira_fora_do_ar_vira_503(monkeypatch):
+    _usa(monkeypatch, {"data_source": "error"})
+    with pytest.raises(ip.TelaIndisponivel):
+        ip.montar_analise_stress()
+
+
+def test_linha_stress_chave_estranha_levanta():
+    assert ip._linha_stress({"Cenário": "A", "Duration (anos)": 1.0}) == {
+        "cenario": "A", "duration_anos": 1.0}
+    with pytest.raises(KeyError):
+        ip._linha_stress({"Coluna nova": 1})
+
+
+# ── base: a aba Análise abre com as sete subabas ────────────────────────────
+
+def test_montar_base_abre_analise_com_sete_subabas(monkeypatch):
+    _usa(monkeypatch, {**carteira_completa(), "data_source": "real"})
+    monkeypatch.setattr(ip.portao, "verificar", lambda: SimpleNamespace(disponivel=False))
+    abas = {a["id"]: a for a in ip.montar_base()["abas"]}
+    analise = abas["analise"]
+    assert analise == {"id": "analise", "rotulo": "🔍 Análise", "disponivel": True,
+                       "subabas": ip.SUBABAS_ANALISE, "nota_subaba": ip.NOTA_SUBABA}
+    # Mesmos rótulos e ordem do st.tabs da view.
+    assert [s["rotulo"] for s in analise["subabas"]] == [
+        "📋 Visão Geral", "📈 Ações", "🏢 FIIs", "🏦 Tesouro", "🌎 Exterior", "🔔 Alertas",
+        "🌪️ Stress"]
+    assert [s["id"] for s in analise["subabas"]] == [
+        "visao_geral", "acoes", "fiis", "tesouro", "exterior", "alertas", "stress"]
+    assert [s["disponivel"] for s in analise["subabas"]] == [
+        True, False, False, False, False, False, True]
+    for outra in ("dashboard", "historico", "inteligencia", "imposto_renda"):
+        assert "subabas" not in abas[outra] and "nota_subaba" not in abas[outra]
+
+
+def test_subabas_iguais_ao_st_tabs_da_view():
+    import inspect
+    fonte = inspect.getsource(inv)
+    trecho = fonte[fonte.index("ta, tb, tc, tt, te, td, ts = st.tabs(["):]
+    trecho = trecho[:trecho.index("])")]
+    for s in ip.SUBABAS_ANALISE:
+        assert f'"{s["rotulo"]}"' in trecho, s["rotulo"]
