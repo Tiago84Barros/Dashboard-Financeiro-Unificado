@@ -1444,7 +1444,18 @@ def _resumo_escala(returns: pd.DataFrame) -> dict:
             "meses_descartados_escala": int(returns.attrs.get("meses_descartados_escala", 0))}
 
 
-def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
+def run_pit_validation(
+    *, years: int = 10, top_n: int = 12, piso_selic: Any = None,
+) -> dict:
+    """Roda a validação PIT e grava o run.
+
+    ``piso_selic`` (``core.fii_piso_renda.PisoPelaSelic``) liga a opção
+    experimental do piso de renda pela Selic. É sempre experimental: o run
+    sai com o bloqueio ``MOTIVO_PISO_EXPERIMENTAL`` e **não é gravado** em
+    ``market.fii_validation_runs``, porque um run bloqueado mais novo
+    esconderia o último run aprovado da produção (o filtro "vigente" lê o
+    mais recente). Desligada (padrão), nada muda.
+    """
     engine = get_pipeline_engine()
     if engine is None:
         return {"status": "failed", "blockers": ["banco indisponível"]}
@@ -1476,7 +1487,8 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
             # H6b-2: a decisão só vê o provento que o banco já tinha gravado.
             dividendos_gravados=gravados,
         )
-        persisted = _persist_snapshots(conn, snapshots)
+        persisted = (_persist_snapshots(conn, snapshots)
+                     if piso_selic is None else 0)
         snapshot_frame = pd.DataFrame(snapshots)
         benchmark, benchmark_name = carregar_benchmark_fii(conn, returns, end)
         if snapshot_frame.empty:
@@ -1491,6 +1503,7 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
             backtest = robust_optimizer_point_in_time_backtest(
                 snapshot_frame, returns, benchmark, scenarios, top_n=top_n,
                 transaction_cost=.0015, slippage=.0010, correlation_penalty=.12,
+                piso_selic=piso_selic,
             )
         backtest["validation_protocol_version"] = VALIDATION_PROTOCOL_VERSION
         backtest["strategy_id"] = LIVE_PORTFOLIO_STRATEGY_ID
@@ -1517,6 +1530,13 @@ def run_pit_validation(*, years: int = 10, top_n: int = 12) -> dict:
         backtest["aviso_gravacao"] = aviso_gravacao_tardia(
             gravados, start, prices["ticker"].unique())
         status = "passed" if not blockers else "blocked"
+        if piso_selic is not None:
+            # Experimental: devolve a medição sem gravar (ver docstring).
+            return {"status": status, "persistido": False,
+                    "snapshots": len(snapshots),
+                    "periods": int(backtest.get("periods") or 0),
+                    "benchmark": benchmark_name, "blockers": blockers,
+                    "metrics": backtest, "regimes": regime_results}
         validation_id = conn.execute(text("""
             INSERT INTO market.fii_validation_runs (
                 methodology_version,as_of_date,status,metrics_json,blockers_json,finished_at

@@ -4,10 +4,13 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable
 
 import numpy as np
 import pandas as pd
+
+if TYPE_CHECKING:  # só tipo: o módulo do piso importa a política, que importa daqui
+    from core.fii_piso_renda import PisoPelaSelic
 
 VALIDATION_STRATEGY_ID = "fii_rank_equal_weight_buffered.v1"
 
@@ -19,6 +22,10 @@ VALIDATION_STRATEGY_ID = "fii_rank_equal_weight_buffered.v1"
 # filtro: sem ele, a auditoria de cada dia esconde o último run PIT aprovado --
 # foi assim que a vitrine de FIIs parou de publicar desde 28/09/2026.
 FILTRO_RUN_VALIDACAO_PIT = "metrics_json->'backtest' IS NOT NULL"
+
+#: Bloqueio fixo de um run que usou o piso de renda pela Selic (opção desligada).
+MOTIVO_PISO_EXPERIMENTAL = (
+    "piso de renda pela Selic é opção experimental: run fora da produção")
 
 
 def validation_supports_strategy(validation: dict[str, Any], strategy_id: str) -> bool:
@@ -467,6 +474,7 @@ def robust_optimizer_point_in_time_backtest(
     correlation_penalty: float = .12, min_return_coverage: float = .80,
     correlation_lookback_months: int = 36, correlation_min_months: int = 12,
     medir_rascunho: bool = False,
+    piso_selic: PisoPelaSelic | None = None,
 ) -> dict[str, Any]:
     """Walk-forward do mesmo otimizador robusto usado pela carteira-modelo.
 
@@ -496,6 +504,11 @@ def robust_optimizer_point_in_time_backtest(
     macro ausente, estágio ``data_prerequisites``) e o período sem datas de
     retorno -- falta de dado não é decisão de ficar em caixa.
 
+    ``piso_selic`` (padrão ``None``, produção) liga a opção de testar o piso de
+    renda recorrente pela Selic da data da decisão (``core.fii_piso_renda``).
+    Desligada, a elegibilidade é a da casa, com os 8% fixos. Ligada, o run sai
+    carimbado em ``piso_renda`` e NÃO é um run de produção.
+
     ``medir_rascunho=True`` mede o rascunho recusado com os próprios pesos,
     como fazia a 1ª versão da correção. É SENSIBILIDADE: a chamada padrão a
     roda sozinha quando há recusa e devolve o resumo em
@@ -515,6 +528,7 @@ def robust_optimizer_point_in_time_backtest(
         apply_integrated_eligibility,
     )
     from core.fii_methodology import MacroScenario
+    from core.fii_piso_renda import descricao_do_piso, politica_com_piso
     from core.fii_portfolio_v4 import (
         LIVE_PORTFOLIO_STRATEGY_ID,
         PortfolioPolicy,
@@ -634,9 +648,13 @@ def robust_optimizer_point_in_time_backtest(
 
         latest = ultimo_snapshot_na_data(s, decision)
         rows = linhas_pit_na_data(latest)
+        # Piso de renda da data: com `piso_selic=None` (padrão, produção) a
+        # política é a da casa, 8% fixos; ligado, usa a Selic de `decision`.
+        selic_da_data = (macro_scenarios.get(decision.date().isoformat()) or {}).get("selic")
         try:
             eligible, eligibility = apply_integrated_eligibility(
-                rows, IntegratedEligibilityPolicy(),
+                rows, politica_com_piso(
+                    IntegratedEligibilityPolicy(), selic_da_data, piso_selic),
             )
         except ColunasDeElegibilidadeAusentes as erro:
             # Safra sem as colunas que a política lê é falha de insumo, não
@@ -1037,6 +1055,9 @@ def robust_optimizer_point_in_time_backtest(
         "optimizer_failure_summary": failure_summary,
         "correlation_penalty": float(correlation_penalty),
         "correlation_lookback_months": int(correlation_lookback_months),
+        # Carimbo do piso de renda usado (core.fii_piso_renda): "fixo" é a
+        # produção; "selic" é a opção experimental, nunca um run de produção.
+        "piso_renda": descricao_do_piso(piso_selic),
         "observations": result.to_dict("records"),
     }
     if not medir_rascunho and publicacao_recusada:
@@ -1050,7 +1071,7 @@ def robust_optimizer_point_in_time_backtest(
             min_return_coverage=min_return_coverage,
             correlation_lookback_months=correlation_lookback_months,
             correlation_min_months=correlation_min_months,
-            medir_rascunho=True,
+            medir_rascunho=True, piso_selic=piso_selic,
         )
         if rascunho.get("status") == "calculated":
             saida["sensibilidade_rascunho"] = {
@@ -1167,5 +1188,9 @@ def validate_methodology(backtest: dict[str, Any], regime_results: dict[str, Any
     if pd.isna(ci.get("lower", np.nan)):
         blockers.append("intervalo bootstrap indisponível")
     blockers.extend(bloqueio_por_excesso(backtest))
+    if (backtest.get("piso_renda") or {}).get("modo") == "selic":
+        # Opção experimental (core.fii_piso_renda): só vira padrão por decisão
+        # do usuário. Um run com ela ligada nunca é "passed" por acidente.
+        blockers.append(MOTIVO_PISO_EXPERIMENTAL)
     return {"status": "passed" if not blockers else "blocked", "blockers": blockers,
             "thresholds": thresholds.__dict__, "backtest": backtest, "regimes": regime_results}
