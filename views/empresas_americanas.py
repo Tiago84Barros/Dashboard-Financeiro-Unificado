@@ -1199,13 +1199,7 @@ def _semear_perfil_us_padrao() -> None:
 
 def _render_perfil_us() -> None:
     """Perfis medidos + alerta quando a configuração tem custo conhecido."""
-    from core.us_portfolio_presets import (
-        PERSONALIZADO,
-        PRESETS,
-        RECOMENDADO,
-        avaliar_configuracao,
-        identificar_perfil,
-    )
+    from core.us_portfolio_presets import PRESETS
 
     def _aplicar(nome: str):
         def _cb():
@@ -1214,14 +1208,14 @@ def _render_perfil_us() -> None:
         return _cb
 
     # Estado ATUAL dos controles — não o do perfil escolhido no seletor.
-    atual = {chave: st.session_state.get(chave)
-             for item in PRESETS.values() for chave in item.valores}
-    ativo = identificar_perfil(atual)
-    alertas = avaliar_configuracao(atual)
-
-    cor = cor_token("#00C896" if ativo != PERSONALIZADO and not alertas
-                    else "#F6C90E" if alertas else "#4A9EFF")
-    selo = ativo if ativo != PERSONALIZADO else "Personalizada"
+    # A regra do selo e dos alertas mora em core/criacao_portfolio_eua.py,
+    # também usada pela API da tela web.
+    estado = _criacao.estado_perfil(
+        {chave: st.session_state.get(chave) for chave in _criacao.chaves_de_perfil()})
+    alertas = estado["alertas"]
+    cor = cor_token({"positivo": "#00C896", "alerta": "#F6C90E"}.get(
+        estado["tom"], "#4A9EFF"))
+    selo = estado["selo"]
     st.markdown(
         f'<div style="display:flex;align-items:center;gap:10px;margin:4px 0 10px">'
         f'<span style="font-size:.78rem;font-weight:700;color:var(--app-text)">'
@@ -1238,9 +1232,7 @@ def _render_perfil_us() -> None:
         # mas leitor de tela precisa do nome do controle.
         "Perfil de configuração", list(PRESETS), key="us_create_perfil",
         label_visibility="collapsed",
-        help="Combinações cujo efeito foi MEDIDO no universo americano real. "
-             "Aplicar sobrescreve os parâmetros; depois disso ajuste o que "
-             "quiser — o app avisa se a alteração tiver custo conhecido.")
+        help=_criacao.AJUDA_PERFIL)
     col_btn.button("Aplicar perfil", key="us_create_aplicar_perfil",
                    on_click=_aplicar(escolhido), width="stretch")
 
@@ -1251,10 +1243,8 @@ def _render_perfil_us() -> None:
         if preset.ressalva:
             detalhe_tecnico(preset.ressalva, codigo="eua.perfil_ressalva")
 
-    if ativo == PERSONALIZADO:
-        st.caption(
-            "Os controles não correspondem a nenhum perfil medido. Para voltar "
-            f"ao padrão, escolha “{RECOMENDADO}” e clique em Aplicar perfil.")
+    if estado["personalizado"]:
+        st.caption(estado["personalizado"])
     for alerta in alertas:
         st.warning(alerta, icon="⚠️")
 
