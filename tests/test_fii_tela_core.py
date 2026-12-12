@@ -1,0 +1,102 @@
+"""Regras puras da tela Seleção de FIIs (core/fii_tela.py), com dados sintéticos.
+
+A view Streamlit e a API web chamam estas funções; os testes garantem que o
+filtro, a ordem dos cards e os textos não dependem de quem chama.
+"""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pandas as pd
+
+import views.fiis as fiis
+from core import fii_tela
+from core.fii_methodology import METHODOLOGY_VERSION
+from core.fii_taxonomy import ORDEM_CATEGORIAS_FII
+
+
+def _ranked() -> pd.DataFrame:
+    cat_a, cat_b = ORDEM_CATEGORIAS_FII[0], ORDEM_CATEGORIAS_FII[1]
+    return pd.DataFrame([
+        {"Ticker": "CCCC11", "Categoria": cat_b, "Tipo": "tijolo", "Score": 80.0,
+         "DY_12m": 0.10, "P/VP": 0.90},
+        {"Ticker": "DDDD11", "Categoria": cat_a, "Tipo": "papel", "Score": 50.0,
+         "DY_12m": 0.12, "P/VP": 1.00},
+        {"Ticker": "FFFF11", "Categoria": cat_a, "Tipo": "papel", "Score": 70.0,
+         "DY_12m": None, "P/VP": None},
+        {"Ticker": "GGGG11", "Categoria": "Categoria inventada", "Tipo": "fof",
+         "Score": 90.0, "DY_12m": 0.08, "P/VP": 1.40},
+    ])
+
+
+def test_view_usa_as_funcoes_do_core():
+    assert fiis._methodology_inputs_to_vitrine is fii_tela.methodology_inputs_to_vitrine
+    assert fiis._fii_data_health_metrics is fii_tela.fii_data_health_metrics
+    assert fiis._publication_gate_message is fii_tela.publication_gate_message
+    assert fiis._metadado_do_excesso is fii_tela.metadado_do_excesso
+    assert fiis._selection_status_copy is fii_tela.selection_status_copy
+    assert fiis._fii_logo_url is fii_tela.fii_logo_url
+    assert fiis._FII_DISPONIVEIS_PAGE_SIZE == fii_tela.TAMANHO_PAGINA_DISPONIVEIS == 80
+
+
+def test_opcoes_de_filtro_seguem_a_ordem_canonica():
+    opcoes = fii_tela.opcoes_de_filtro(_ranked())
+    assert opcoes["categorias"] == [ORDEM_CATEGORIAS_FII[0], ORDEM_CATEGORIAS_FII[1]]
+    assert opcoes["tipos"] == ["fof", "papel", "tijolo"]
+
+
+def test_filtro_padrao_corta_pvp_acima_de_1_3_e_mantem_pvp_ausente_fora():
+    view = fii_tela.filtrar_disponiveis(_ranked())
+    # P/VP ausente vira 99 e sai; P/VP 1,40 sai pelo teto padrão 1,3.
+    assert sorted(view["Ticker"]) == ["CCCC11", "DDDD11"]
+
+
+def test_filtro_por_categoria_tipo_e_dy_minimo():
+    ranked = _ranked()
+    assert list(fii_tela.filtrar_disponiveis(
+        ranked, categoria=ORDEM_CATEGORIAS_FII[0], pvp_max=1.5)["Ticker"]) == ["DDDD11"]
+    assert list(fii_tela.filtrar_disponiveis(ranked, tipo="tijolo")["Ticker"]) == ["CCCC11"]
+    assert list(fii_tela.filtrar_disponiveis(ranked, dy_min=11.0)["Ticker"]) == ["DDDD11"]
+
+
+def test_ordem_dos_cards_categoria_canonica_depois_score():
+    ordenado = fii_tela.ordenar_disponiveis(_ranked())
+    assert list(ordenado["Ticker"]) == ["FFFF11", "DDDD11", "CCCC11", "GGGG11"]
+    assert "_categoria_sort" not in ordenado.columns
+
+
+def test_texto_metodologia_ranking_conta_os_fundos_sem_score():
+    df = pd.DataFrame({"Ticker": ["CCCC11", "DDDD11", "FFFF11"], "updated_at": [None] * 3})
+    ranked = df.head(2)
+    texto = fii_tela.texto_metodologia_ranking(df, ranked)
+    assert texto.startswith(f"Metodologia Integrada {METHODOLOGY_VERSION}:")
+    assert "1 fundos ficaram sem score" in texto
+
+
+def test_lacunas_do_universo_vazio_e_da_divergencia():
+    vazio = pd.DataFrame()
+    assert fii_tela.lacuna_universo_vazio(vazio)["codigo"] == "tela.fii.universo_vazio"
+    vazio.attrs["load_error"] = "x"
+    assert fii_tela.lacuna_universo_vazio(vazio)["codigo"] == "tela.fii.universo_falha_leitura"
+    assert fii_tela.lacuna_divergencia({"vitrine_rows": 3, "snapshot_rows": 3}) is None
+    lacuna = fii_tela.lacuna_divergencia({"vitrine_rows": 2, "snapshot_rows": 3})
+    assert lacuna["codigo"] == "tela.fii.vitrine_snapshot_divergentes"
+    assert "contém 2 fundos" in lacuna["texto"]
+
+
+def test_textos_de_qualidade_e_rotulo_de_validacao():
+    metrics = {"snapshot_rows": 3, "required_coverage": .9, "scoreable_rows": 3,
+               "ranked_rows": 2, "ready_count": 1, "median_confidence": .8,
+               "snapshot_version": "sintetico.v1"}
+    assert fii_tela.texto_qualidade_resumo(metrics) == (
+        "Qualidade dos dados · prontidão 1/3 · confiança mediana 80% · campos essenciais 90%")
+    pendente = SimpleNamespace(reasons=("backtest pendente",))
+    aprovado = SimpleNamespace(reasons=())
+    assert "não forem aprovadas" in fii_tela.texto_qualidade_detalhe(metrics, pendente)
+    assert "foi aprovada" in fii_tela.texto_qualidade_detalhe(metrics, aprovado)
+    assert fii_tela.rotulo_validacao(True) == "Point-in-time aplicável"
+    assert fii_tela.rotulo_validacao(False) == "Motor atual pendente"
+
+
+def test_montar_universo_vazio_devolve_none():
+    assert fii_tela.montar_universo(pd.DataFrame(), False) is None

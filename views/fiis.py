@@ -28,6 +28,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 import core.market_read as _mr
 from core import fii_metodo_liquidez as _fml
+from core import fii_tela
 from core.chat_memory import (
     clear_chat_history,
     conversation_key,
@@ -63,7 +64,6 @@ from core.fii_portfolio_v4 import (
 )
 from core.fii_renda_recorrente import dy_recorrente
 from core.fii_selection_explanations import build_selection_reports
-from core.fii_taxonomy import ORDEM_CATEGORIAS_FII, categoria_fii
 from core.fii_validation import (
     PISO_EXCESSO_MEDIO,
     leitura_do_excesso,
@@ -138,12 +138,9 @@ def _cor_texto(cor: str) -> str:
 # FII é sempre listado na B3 — mesmo CDN de logo usado em empresas_b3.py e
 # reaproveitado em views/portfolio_global.py (sem módulo central para essa
 # constante no projeto; cada vitrine mantém a própria cópia curta).
-_B3_LOGO_CDN = "https://raw.githubusercontent.com/thefintz/icones-b3/main/icones"
 
 
-def _fii_logo_url(ticker: str) -> str:
-    tk = (ticker or "").strip().upper().replace(".SA", "")
-    return f"{_B3_LOGO_CDN}/{tk}.png"
+_fii_logo_url = fii_tela.fii_logo_url
 
 _CSS = """
 <style>
@@ -234,70 +231,11 @@ _CSS = """
 _TABS = ["📋 FIIs Disponíveis", "🔎 Busca de ativo", "🧺 Carteira-modelo",
          "📈 Retrospectiva"]
 
-_SNAPSHOT_REQUIRED_FIELDS = (
-    "ticker", "tipo", "dy_12m", "pvp", "liquidez_diaria", "history_months",
-    "max_drawdown", "vacancia_fisica", "property_count", "region_count",
-)
-
-
-def _methodology_inputs_to_vitrine(inputs: pd.DataFrame) -> pd.DataFrame:
-    """Projeta o snapshot metodológico no formato visual sem uma segunda consulta."""
-    if inputs.empty:
-        return inputs.copy()
-    mapping = {
-        "ticker": "Ticker", "name": "Nome", "sector": "Segmento", "tipo": "Tipo",
-        "price": "Preço", "pvp": "P/VP", "dy_12m": "DY_12m",
-        "liquidez_diaria": "Liquidez_Diaria", "patrimonio_liquido": "Patrimonio",
-        "vpa": "VPA", "num_cotistas": "Cotistas", "tipo_gestao": "Gestao",
-        "pct_imoveis": "Pct_Imoveis", "pct_papel": "Pct_Papel",
-        "pct_caixa": "Pct_Caixa", "pct_fundos": "Pct_Fundos",
-        "liquidez_origem": "Liquidez_Origem", "price_date": "Price_Date",
-        "vpa_ref_date": "Vpa_Ref",
-        "dy_date": "Dy_Date", "pl_ref_date": "Pl_Ref",
-    }
-    classificacoes = inputs.apply(
-        lambda row: categoria_fii(
-            row.get("tipo"),
-            ticker=row.get("ticker"),
-            segmento=row.get("sector"),
-            nome=row.get("name"),
-            mandato=row.get("mandate"),
-        ),
-        axis=1,
-    )
-    frame = inputs.rename(columns=mapping).copy()
-    for column in (*mapping.values(), "updated_at", "cvm_ref_date", "vacancia_ref_date"):
-        if column not in frame:
-            frame[column] = pd.NA
-    # Não usa o segmento bruto isoladamente: a fonte pode trazer atividade de
-    # locatário (ex.: "Alimentação") nesse campo.
-    frame["Categoria"] = classificacoes
-    return frame[[*mapping.values(), "Categoria", "updated_at", "cvm_ref_date", "vacancia_ref_date"]]
-
-
-def _snapshot_as_of(inputs: pd.DataFrame):
-    dates = []
-    for row in inputs.to_dict("records"):
-        metadata = row.get("snapshot_metadata") or {}
-        value = metadata.get("as_of_date") if isinstance(metadata, dict) else None
-        parsed = pd.to_datetime(value, errors="coerce")
-        if pd.notna(parsed):
-            dates.append(parsed.date())
-    return min(dates) if dates else None
-
-
-def _selection_status_copy(*, validation_applicable: bool, can_publish: bool) -> dict[str, str]:
-    approved = validation_applicable and can_publish
-    return {
-        "footer": (
-            "O universo bruto atende ao gate vigente; a Carteira-modelo ainda "
-            "aplica elegibilidade e controles próprios."
-            if approved else
-            "Esta aba mostra o universo bruto de FIIs disponíveis, antes de qualquer "
-            "filtro de elegibilidade; a Carteira-modelo usa somente o subconjunto "
-            "elegível e possui gate de publicação próprio."
-        ),
-    }
+# Regras puras da tela moram em core/fii_tela.py (a API web chama as mesmas).
+_SNAPSHOT_REQUIRED_FIELDS = fii_tela.SNAPSHOT_REQUIRED_FIELDS
+_methodology_inputs_to_vitrine = fii_tela.methodology_inputs_to_vitrine
+_snapshot_as_of = fii_tela.snapshot_as_of
+_selection_status_copy = fii_tela.selection_status_copy
 
 
 def render(show_header: bool = True) -> None:
@@ -306,21 +244,16 @@ def render(show_header: bool = True) -> None:
         validation, LIVE_PORTFOLIO_STRATEGY_ID
     )
     st.markdown(_CSS, unsafe_allow_html=True)
-    detalhe_tecnico(f"Metodologia de FIIs {METHODOLOGY_VERSION}.",
+    detalhe_tecnico(fii_tela.texto_versao_metodologia(),
                     codigo="fii.metodologia_versao")
 
     if show_header:
         container_pagina(
-            "Seleção de FIIs",
-            "Universo disponível, busca de ativo, carteira-modelo e retrospectiva de fundos imobiliários.",
+            fii_tela.TITULO,
+            fii_tela.SUBTITULO,
             "🏬",
             metadados=[
-                (
-                    "Validação",
-                    "Point-in-time aplicável"
-                    if validation_applicable
-                    else "Motor atual pendente",
-                ),
+                ("Validação", fii_tela.rotulo_validacao(validation_applicable)),
                 # FII-02: o selo acima atesta o protocolo e a média positiva,
                 # não a significância. O IC do excesso fica ao lado no cabeçalho.
                 ("Excesso vs IFIX", _metadado_do_excesso(validation)),
@@ -330,49 +263,15 @@ def render(show_header: bool = True) -> None:
 
     with st.spinner("Carregando snapshot auditável de FIIs…"):
         inputs = _mr.load_fii_methodology_inputs()
-    df = _methodology_inputs_to_vitrine(inputs)
-    if df.empty:
-        if inputs.attrs.get("load_error"):
-            st.info("Esta análise não está disponível no momento.")
-            aviso_lacuna(
-                "Não foi possível consultar o universo de FIIs (leitura somente "
-                "leitura da vitrine falhou).",
-                codigo="tela.fii.universo_falha_leitura")
-        else:
-            st.info("Esta análise não está disponível no momento.")
-            aviso_lacuna("Ainda não há FIIs no banco. Rode `python run_market_ingest.py fiis` "
-                         "(+ `fiis-cvm`, `fiis-series`) para popular.",
-                         codigo="tela.fii.universo_vazio")
+    universo = fii_tela.montar_universo(inputs, validation_applicable)
+    if universo is None:
+        lacuna = fii_tela.lacuna_universo_vazio(inputs)
+        st.info(fii_tela.TEXTO_INDISPONIVEL)
+        aviso_lacuna(lacuna["texto"], codigo=lacuna["codigo"])
         return
-    df = df.copy()
-    # P/VP efetivo (fix auditoria FII 2026-07): preço ÷ VPA CVM quando
-    # disponível — a MESMA fonte da aba Busca; senão o priceToBook da brapi.
-    # Score e exibição passam a usar o mesmo número.
-    if "VPA" in df.columns:
-        df["P/VP"] = [
-            _fz.pvp_efetivo(p, v, b)
-            for p, v, b in zip(df["Preço"], df["VPA"], df["P/VP"])
-        ]
-    scored_v4 = score_fiis_by_type(
-        inputs.to_dict("records") if not inputs.empty else [],
-        validation_status="passed" if validation_applicable else "unvalidated",
-    )
-    score_map = {r["ticker"]: r for r in scored_v4}
-    df["Score"] = df["Ticker"].map(lambda ticker: (score_map.get(ticker) or {}).get("type_score"))
-    df["Confiança"] = df["Ticker"].map(lambda ticker: (score_map.get(ticker) or {}).get("confidence"))
-    df["Cobertura"] = df["Ticker"].map(lambda ticker: (score_map.get(ticker) or {}).get("coverage"))
-    df["Status_Publicação"] = df["Ticker"].map(
-        lambda ticker: (score_map.get(ticker) or {}).get("publication_status", "diligence_only"))
-    gate = evaluate_publication_gate(
-        scored_v4, expected_universe=len(df),
-        validation_status="passed" if validation_applicable else "unvalidated",
-        snapshot_as_of=_snapshot_as_of(inputs),
-    )
+    df, ranked, gate = universo.df, universo.ranked, universo.gate
     st.session_state["fii_raw_publication_gate"] = gate
-    ranked = df[df["Score"].notna()].sort_values(
-        "Score", ascending=False
-    ).reset_index(drop=True)
-    health_metrics = _fii_data_health_metrics(df, ranked, inputs, scored_v4, gate)
+    health_metrics = universo.metrics
     # O banner de "universo bruto em diligência" saiu: ele repetia, em quatro
     # linhas e em TODAS as abas, o que "Qualidade dos dados" já mostra logo
     # abaixo. A primeira aba não é mais rotulada por esse estado — ela só
@@ -380,8 +279,8 @@ def render(show_header: bool = True) -> None:
     # (Empresas por Setor). O sinal do gate segue vivo em "Qualidade dos
     # dados" e na aprovação abaixo, porque aí é notícia, não rótulo de aba.
     if gate.can_publish_recommendation:
-        st.success("Cobertura, confiança e validação atendidas — "
-                   "apta à publicação como Carteira Modelo.")
+        # Texto em core/fii_tela.TEXTO_APROVADO: "apta à publicação como Carteira Modelo".
+        st.success(fii_tela.TEXTO_APROVADO)
     _render_data_health_summary(health_metrics, gate)
 
     # Abas por botão (permitem trocar de aba programaticamente — ex.: card → Busca).
@@ -615,83 +514,8 @@ def _diagnostico_de_factibilidade(result: dict) -> None:
                             codigo="fii.preselecao_nota_viabilidade")
 
 
-def _fii_data_health_metrics(
-    vitrine: pd.DataFrame,
-    ranked: pd.DataFrame,
-    inputs: pd.DataFrame,
-    scored: list[dict],
-    gate,
-) -> dict[str, float | int | str]:
-    """Calcula os números exibidos no informativo de consistência do App 4."""
-    source_rows = len(inputs)
-    required_coverage: list[float] = []
-    for row in inputs.to_dict("records"):
-        metadata = row.get("snapshot_metadata") or {}
-        snapshot_cov = metadata.get("coverage") if isinstance(metadata, dict) else None
-        value = snapshot_cov.get("coverage_pct") if isinstance(snapshot_cov, dict) else None
-        if value is not None:
-            try:
-                required_coverage.append(float(value) / 100.0)
-                continue
-            except (TypeError, ValueError):
-                pass
-        present = sum(row.get(field) is not None and pd.notna(row.get(field))
-                      for field in _SNAPSHOT_REQUIRED_FIELDS)
-        required_coverage.append(present / len(_SNAPSHOT_REQUIRED_FIELDS))
-
-    ready_count = sum(row.get("data_readiness_status") == "ready" for row in scored)
-    confidence_qualified_count = sum(
-        float(row.get("confidence") or 0.0) >= .75 for row in scored
-    )
-    return {
-        "snapshot_rows": source_rows,
-        "vitrine_rows": len(vitrine),
-        "ranked_rows": len(ranked),
-        "scoreable_rows": len(scored),
-        "required_coverage": sum(required_coverage) / len(required_coverage)
-        if required_coverage else 0.0,
-        "ready_count": ready_count,
-        "ready_fraction": ready_count / len(scored) if scored else 0.0,
-        "confidence_qualified_count": confidence_qualified_count,
-        "confidence_qualified_fraction": (
-            confidence_qualified_count / len(scored) if scored else 0.0
-        ),
-        "median_confidence": float(getattr(gate, "median_confidence", 0.0) or 0.0),
-        "snapshot_version": str(
-            next((
-                (row.get("snapshot_metadata") or {}).get("schema_version")
-                for row in inputs.to_dict("records")
-                if isinstance(row.get("snapshot_metadata"), dict)
-                and (row.get("snapshot_metadata") or {}).get("schema_version")
-            ),
-            "fallback_market_tables",
-        )),
-    }
-
-
-def _publication_gate_message(
-    metrics: dict[str, float | int | str],
-    gate,
-) -> str:
-    """Traduz o gate técnico em uma mensagem verificável na própria tela."""
-    scoreable = int(metrics["scoreable_rows"])
-    ready = int(metrics["ready_count"])
-    ready_fraction = float(metrics["ready_fraction"])
-    confidence_qualified = int(metrics["confidence_qualified_count"])
-    confidence_qualified_fraction = float(metrics["confidence_qualified_fraction"])
-    confidence = float(metrics["median_confidence"])
-    parts = [
-        f"Diagnóstico do universo completo: prontidão metodológica {ready}/{scoreable} "
-        f"({ready_fraction:.1%}; mínimo 80%)",
-        f"confiança ≥75%: {confidence_qualified}/{scoreable} "
-        f"({confidence_qualified_fraction:.1%})",
-        f"confiança mediana {confidence:.1%} (mínimo 75%)",
-    ]
-    if any("backtest" in reason or "robustez" in reason for reason in gate.reasons):
-        parts.append("backtest point-in-time/robustez estatística pendente")
-    if any("cobertura do universo" in reason for reason in gate.reasons):
-        parts.append(f"cobertura do universo {float(gate.universe_coverage):.1%}")
-    return " · ".join(parts)
+_fii_data_health_metrics = fii_tela.fii_data_health_metrics
+_publication_gate_message = fii_tela.publication_gate_message
 
 
 def _render_data_health_summary(metrics: dict[str, float | int | str], gate) -> None:
@@ -702,41 +526,22 @@ def _render_data_health_summary(metrics: dict[str, float | int | str], gate) -> 
     sincronização é restrição de dado e entra na fila de correção.
     """
     detalhe_tecnico(
-        f"Qualidade dos dados · prontidão {int(metrics['ready_count'])}/"
-        f"{int(metrics['scoreable_rows'])} · confiança mediana "
-        f"{float(metrics['median_confidence']):.0%} · campos essenciais "
-        f"{float(metrics['required_coverage']):.0%}",
+        fii_tela.texto_qualidade_resumo(metrics),
         codigo="fii.qualidade_dados_resumo")
     _render_data_health_detail(metrics, gate)
-    if metrics["vitrine_rows"] != metrics["snapshot_rows"]:
+    lacuna = fii_tela.lacuna_divergencia(metrics)
+    if lacuna is not None:
         aviso_lacuna(
-            "Divergência de sincronização: a vitrine usada no ranking contém "
-            f"{metrics['vitrine_rows']} fundos, mas o snapshot metodológico contém "
-            f"{metrics['snapshot_rows']}. O ranking pode estar em cache ou em um build anterior.",
-            codigo="tela.fii.vitrine_snapshot_divergentes",
+            lacuna["texto"],
+            codigo=lacuna["codigo"],
         )
 
 
 def _render_data_health_detail(metrics: dict[str, float | int | str], gate) -> None:
     detalhe_tecnico(_publication_gate_message(metrics, gate),
                     codigo="fii.gate_publicacao")
-    validation_pending = any(
-        "backtest" in reason or "robustez" in reason for reason in gate.reasons
-    )
-    publication_note = (
-        "A publicação continua bloqueada enquanto a confiança e a validação point-in-time não forem aprovadas."
-        if validation_pending else
-        "A validação point-in-time foi aprovada; a publicação continua bloqueada somente pelos gates de "
-        "cobertura crítica e confiança dos fundos."
-    )
     detalhe_tecnico(
-        f"Snapshot consumido: {metrics['snapshot_rows']} · campos essenciais "
-        f"{metrics['required_coverage']:.1%} (média de 10 campos) · FIIs pontuáveis "
-        f"{metrics['scoreable_rows']}/{metrics['snapshot_rows']} (ranking exibido: "
-        f"{metrics['ranked_rows']}) · prontidão metodológica "
-        f"{metrics['ready_count']}/{metrics['scoreable_rows']} · confiança mediana "
-        f"{metrics['median_confidence']:.1%} (mínimo 75%). {publication_note} "
-        f"Fonte: {metrics['snapshot_version']}.",
+        fii_tela.texto_qualidade_detalhe(metrics, gate),
         codigo="fii.qualidade_dados_detalhe")
 
 
@@ -890,28 +695,7 @@ def _aviso_de_concentracao_livre(inativos: list[dict]) -> str:
     return f"A carteira pode concentrar sem limite em: {dimensoes}."
 
 
-def _metadado_do_excesso(validation: dict) -> str:
-    """Intervalo 95% do excesso mensal, curto para o cabeçalho da página.
-
-    Era "IC 95%": a sigla colidia com o "IC" de Rank-IC nas outras telas. O
-    significado da faixa vai em legenda logo abaixo do cabeçalho
-    (`INTERVALO_95_EXCESSO_IFIX`), porque o cabeçalho não comporta tooltip.
-    """
-    excesso = leitura_do_excesso(validation.get("metrics") or {})
-    if not excesso["disponivel"]:
-        return "Intervalo indisponível"
-    inferior = f"{excesso['inferior'] * 100:+.2f}".replace(".", ",")
-    superior = f"{excesso['superior'] * 100:+.2f}".replace(".", ",")
-    faixa = f"Intervalo 95% {inferior} a {superior} p.p./mês"
-    if excesso["significativo"]:
-        return faixa
-    # D12: o lado do zero aparece também no cabeçalho -- "não significativo"
-    # sozinho fazia o run que perde do IFIX ler igual ao que ganha sem prova.
-    if excesso["perde_significativo"]:
-        return f"{faixa} · perde do IFIX"
-    if excesso["negativo"]:
-        return f"{faixa} · negativo, não significativo"
-    return f"{faixa} · não significativo"
+_metadado_do_excesso = fii_tela.metadado_do_excesso
 
 
 def _card_do_protocolo_pit(validation_status: str, validation_metrics: dict) -> str:
@@ -1694,7 +1478,7 @@ def _fii_available_card_html(row: "pd.Series") -> str:
     )
 
 
-_FII_DISPONIVEIS_PAGE_SIZE = 80
+_FII_DISPONIVEIS_PAGE_SIZE = fii_tela.TAMANHO_PAGINA_DISPONIVEIS
 
 
 def _cards_de_fiis_disponiveis(view: pd.DataFrame) -> None:
@@ -1705,10 +1489,7 @@ def _cards_de_fiis_disponiveis(view: pd.DataFrame) -> None:
     Paginada (`_FII_DISPONIVEIS_PAGE_SIZE`) porque o universo tem centenas de
     fundos — sem isso, 350+ cards renderizariam de uma vez.
     """
-    df = view.copy()
-    ordem = {categoria: indice for indice, categoria in enumerate(ORDEM_CATEGORIAS_FII)}
-    df["_categoria_sort"] = df["Categoria"].map(ordem).fillna(len(ordem)).astype(int)
-    df = df.sort_values(["_categoria_sort", "Score"], ascending=[True, False], kind="stable")
+    df = fii_tela.ordenar_disponiveis(view)
 
     limit_key = "fii_disponiveis_visible_limit"
     visible_limit = int(st.session_state.get(limit_key, _FII_DISPONIVEIS_PAGE_SIZE))
@@ -1752,14 +1533,12 @@ def _cards_de_fiis_disponiveis(view: pd.DataFrame) -> None:
 
 
 def _tab_ranking(df: pd.DataFrame, ranked: pd.DataFrame) -> None:
-    fora = len(df) - len(ranked)
+    opcoes = fii_tela.opcoes_de_filtro(ranked)
     c1, c2, c3, c4 = st.columns([2, 1.3, 1, 1])
     with c1:
-        categorias_presentes = set(ranked["Categoria"].dropna().tolist())
-        categorias = [item for item in ORDEM_CATEGORIAS_FII if item in categorias_presentes]
-        categoria = st.selectbox("Categoria", ["(todas)"] + categorias, index=0)
+        categoria = st.selectbox("Categoria", ["(todas)"] + opcoes["categorias"], index=0)
     with c2:
-        tipos = ["(todos)"] + sorted(ranked["Tipo"].dropna().unique().tolist())
+        tipos = ["(todos)"] + opcoes["tipos"]
         tipo = st.selectbox("Tipo", tipos, index=0,
                             help="tijolo=imóveis · papel=CRI · fof=cotas de FII · híbrido")
     with c3:
@@ -1767,23 +1546,22 @@ def _tab_ranking(df: pd.DataFrame, ranked: pd.DataFrame) -> None:
     with c4:
         pvp_max = st.slider("P/VP máx.", 0.5, 1.5, 1.3, 0.05)
 
-    view = ranked.copy()
-    if categoria != "(todas)":
-        view = view[view["Categoria"] == categoria]
-    if tipo != "(todos)":
-        view = view[view["Tipo"] == tipo]
-    view = view[(view["DY_12m"].fillna(0) * 100 >= dy_min) & (view["P/VP"].fillna(99) <= pvp_max)]
+    view = fii_tela.filtrar_disponiveis(
+        ranked,
+        categoria=None if categoria == "(todas)" else categoria,
+        tipo=None if tipo == "(todos)" else tipo,
+        dy_min=dy_min, pvp_max=pvp_max,
+    )
 
     # Sem KPIs medianos: mediana de DY e de P/VP sobre um recorte filtrado não
     # descreve nem o mercado nem uma carteira — quem decide alocação é a
     # Carteira-modelo, que tem os próprios números. Cards CSS (não tabela),
     # mesmo padrão visual de "Empresas por Setor" nas vitrines B3/EUA.
     if view.empty:
-        st.warning("Nenhum FII atende aos filtros.")
+        st.warning(fii_tela.TEXTO_SEM_FILTRO)
     else:
         st.caption(f"{len(view)} FIIs no universo com os filtros atuais.")
         _cards_de_fiis_disponiveis(view)
-    ts = df["updated_at"].max() if "updated_at" in df.columns else None
     raw_gate = st.session_state.get("fii_raw_publication_gate")
     status_copy = _selection_status_copy(
         # O gate só pode ser publicável quando a validação PIT aplicável passou.
@@ -1791,10 +1569,7 @@ def _tab_ranking(df: pd.DataFrame, ranked: pd.DataFrame) -> None:
         can_publish=bool(raw_gate and raw_gate.can_publish_recommendation),
     )
     detalhe_tecnico(
-        f"Metodologia Integrada {METHODOLOGY_VERSION}: comparação somente dentro de cada categoria; "
-        f"dados ausentes reduzem cobertura e confiança, sem imputação neutra. "
-        f"{fora} fundos ficaram sem score por tipo ausente/inválido. "
-        f"Atualizado: {fmt_datetime_br(ts) if ts is not None else '—'}.",
+        fii_tela.texto_metodologia_ranking(df, ranked),
         codigo="fii.ranking_metodologia_atualizacao")
     st.caption(status_copy["footer"])
     aviso_escala_do_score()
