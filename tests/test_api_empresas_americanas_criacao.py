@@ -20,6 +20,7 @@ import api.empresas_americanas_criacao as eac
 import api.empresas_americanas_payload as eap
 import core.criacao_portfolio_eua as cr
 import core.revisao_carteira as revisao
+import core.trajetoria_macro as tm
 from api.main import app
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 
@@ -236,7 +237,8 @@ def test_macro_com_corte_vira_contexto_e_detalhe(monkeypatch):
     _com_resultado(monkeypatch, _resultado(macro_snapshot=snap, macro_fonte="Docker",
                                            macro={"coverage": 0.5, "turnover": 0.01}))
     out = eac.rodar({})
-    assert out["macro"] == {"contexto": cr.MACRO_CONTEXTO}
+    assert out["macro"] == {"contexto": cr.MACRO_CONTEXTO, "trajetoria": {
+        "titulo": tm.TITULO, "legenda": tm.LEGENDA, "botao": tm.BOTAO}}
     assert cr.MACRO_INDISPONIVEL not in out["avisos"]
     assert cr.texto_macro_fonte(_resultado(
         macro_snapshot=snap, macro_fonte="Docker",
