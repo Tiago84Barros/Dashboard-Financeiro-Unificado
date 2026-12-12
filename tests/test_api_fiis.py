@@ -109,6 +109,7 @@ def test_paginacao_conta_o_grupo_inteiro(monkeypatch):
     monkeypatch.setattr(fp._mr, "load_fii_methodology_inputs", lambda *_a, **_k: _inputs(6))
     out = fp.montar_disponiveis(limite=3)
     assert (out["total"], out["mostradas"], out["restantes"]) == (10, 3, 7)
+    assert out["pagina"] == fii_tela.TAMANHO_PAGINA_DISPONIVEIS  # o "Mostrar mais" soma uma página
     assert sum(len(g["cards"]) for g in out["grupos"]) == 3
 
 

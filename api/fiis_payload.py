@@ -46,7 +46,8 @@ def _base() -> dict[str, Any]:
         "avisos": [], "detalhes": [], "vazio": None, "aprovado": None,
         "filtros": {"categorias": [], "tipos": []},
         "contagem": None, "total": 0, "mostradas": 0, "restantes": 0,
-        "limite": 0, "grupos": [], "rodape": None,
+        "limite": 0, "pagina": fii_tela.TAMANHO_PAGINA_DISPONIVEIS,
+        "grupos": [], "rodape": None,
         "aviso_escala": AVISO_ESCALA_NAO_COMPARAVEL,
     }
 
