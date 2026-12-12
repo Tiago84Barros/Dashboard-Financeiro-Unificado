@@ -167,11 +167,22 @@ def test_resiliencia_igual_a_da_view():
         {k: (v.razao, v.classe) for k, v in _ref_resiliencia(frame).items()}
 
 
+ROTULOS_ESTILOS = ["Ticker", "Nome", "Momento 12m (%)", "Nota momento",
+                   "P&D / valor de mercado (%)", "Nota P&D"]
+
+
 def test_estilos_igual_ao_da_view():
+    """Mesmos números da view antiga. Só saem as quatro colunas técnicas que a
+    localização de setor acrescentava vazias (sector_raw, industry_raw, sector,
+    industry): o recorte de estilos não traz setor, e a view as mostrava cruas."""
     frame = _frame()
-    pd.testing.assert_frame_equal(cr.tabela_estilos(frame), _ref_estilos(frame))
+    ref = _ref_estilos(frame)
+    assert {"sector_raw", "industry_raw", "sector", "industry"} <= set(ref.columns)
+    novo = cr.tabela_estilos(frame)
+    assert list(novo.columns) == ROTULOS_ESTILOS
+    pd.testing.assert_frame_equal(novo, ref[ROTULOS_ESTILOS])
     dados = cr.dados_estilos(frame)
-    assert dados["colunas"] == list(_ref_estilos(frame).columns)
+    assert dados["colunas"] == ROTULOS_ESTILOS
     assert dados["linhas"][0]["Ticker"] == "usaa"
     assert dados["linhas"][0]["Momento 12m (%)"] == pytest.approx(12.0)
     assert dados["linhas"][2]["Momento 12m (%)"] is None

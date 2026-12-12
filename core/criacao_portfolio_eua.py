@@ -821,9 +821,10 @@ def tabela_estilos(holdings: pd.DataFrame | None) -> pd.DataFrame | None:
     for coluna, _, em_pct in COLUNAS_ESTILOS:
         if em_pct and coluna in show:
             show[coluna] = pd.to_numeric(show[coluna], errors="coerce") * 100
-    from core.market_companies import localize_us_company_frame
-    return localize_us_company_frame(show).rename(
-        columns={c: r for c, r, _ in COLUNAS_ESTILOS})
+    # Antes passava por localize_us_company_frame, que só traduz setor e
+    # indústria: aqui não há nenhum dos dois, e ela acrescentava quatro colunas
+    # técnicas vazias (sector_raw, industry_raw, sector, industry) à tabela.
+    return show.rename(columns={c: r for c, r, _ in COLUNAS_ESTILOS})
 
 
 def dados_estilos(holdings: pd.DataFrame | None) -> dict[str, Any] | None:
