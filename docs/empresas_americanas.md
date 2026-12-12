@@ -294,8 +294,15 @@ feita).
 
 ### 7. Riscos
 
-- **Cobertura EDGAR**: só empresas que arquivam na SEC (inclui ADRs com 20-F em
-  fase futura; hoje só 10-K anual). Setor vem do código SIC, menos granular que
+- **Cobertura EDGAR**: só empresas que arquivam na SEC. O ranking e a vitrine
+  leem só 10-K anual em USD. Emissores estrangeiros (20-F/40-F, ifrs-full ou
+  us-gaap, moeda de origem) têm leitor próprio (`build_foreign_rows`) e carga
+  local (`ingerir_fundamentos_deslistadas_por_cik_us.py --alvo estrangeiras`):
+  balanço anual na moeda original, sem conversão, com formulário, taxonomia e data
+  de arquivamento por linha (migration 091, só no armazém local). Ligar essas
+  empresas ao ranking é decisão à parte: exige tratar moeda e medir o efeito.
+  Limite conhecido: poucos emissores informam pagamentos (capex, dividendos) com
+  sinal invertido; o parser aplica a mesma convenção do 10-K. Setor vem do código SIC, menos granular que
   a taxonomia GICS da FMP.
 - **yfinance sem SLA**: raspa o Yahoo; pode quebrar sem aviso. Aceitável para
   preço (dado replicado), inadequado para fundamento — que por isso vem da SEC.
