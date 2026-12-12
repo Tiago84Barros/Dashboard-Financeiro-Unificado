@@ -63,8 +63,8 @@ _log = logging.getLogger("api")
 TITULO = "Empresas B3"
 SUBTITULO = "Análise fundamentalista e construção quantitativa de portfólios brasileiros."
 MERCADO = "B3 · Brasil"
-NOTA = ("Na web, esta tela lista as empresas por setor e mostra a análise da "
-        "empresa. Criação e Avaliação de Portfólio e Carteira 20 continuam no Streamlit.")
+NOTA = ("Na web, as cinco abas desta tela só leem. Ficam no Streamlit: salvar a carteira "
+        "da Criação de Portfólio, a análise por LLM da Avaliação e o chat.")
 AVISO_FALHA_LEITURA = "A lista de empresas da B3 não pôde ser lida agora."
 
 # Uma hora, como o ``st.cache_data`` de ``design.componentes``; a chave é o dia e

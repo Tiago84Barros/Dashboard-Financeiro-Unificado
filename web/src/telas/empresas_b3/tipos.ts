@@ -151,3 +151,40 @@ export interface AvaliacaoB3 {
   portao: PortaoSalvoB3 | null
   macro: { ano: number; titulo: string; cards: CardMacroB3[] } | null
 }
+
+/** Aba 📒 Carteira 20: tudo pronto na API, a tela só exibe. Títulos de seção são (título, ícone, subtítulo). */
+export type TituloSecaoC20 = [string, string, string]
+export interface CardTopoC20 { rotulo: string; valor: string; delta: string | null; ajuda: string | null }
+export interface MetricaC20 { rotulo: string; valor: string; tom: "pos" | "neg" | "nd" | "" }
+export interface CardAtivoC20 { ticker: string; nome: string; setor: string; rank: number; logo: string | null; metricas: MetricaC20[] }
+export interface CardDesempenhoC20 { chave: string; rotulo: string; valor: string; delta: string | null; positivo: boolean | null; ajuda: string | null }
+export interface SerieC20 { chave: string; rotulo: string; cor: string; largura: number; traco: "solid" | "dot" | "dash"; valores: (number | null)[] }
+export interface GraficoC20 { datas: string[]; marcadores: boolean; series: SerieC20[] }
+export type CelulaC20 = string | number | null
+export interface TabelaC20 { colunas: string[]; linhas: CelulaC20[][] }
+export interface CurvaMedicaoC20 { chave: string; rotulo: string; nominal: TabelaC20; real: TabelaC20; legenda: string }
+export interface Carteira20B3 {
+  estado: "ok" | "sem_registro"
+  titulo: TituloSecaoC20
+  titulos: { carteira: TituloSecaoC20; desempenho: TituloSecaoC20; medicao: string; expectativa: TituloSecaoC20; historico: TituloSecaoC20 }
+  mensagem: string | null
+  avisos: string[]
+  cadeia?: { integra: boolean; erros: string[]; texto: string }
+  cards?: CardTopoC20[]
+  carteira?: { cards: CardAtivoC20[]; legenda: string; correcoes: string | null } | null
+  sem_revisao?: string
+  desempenho?: {
+    periodo_curto: string; estado: string; alerta: string | null; vazio: string | null
+    cards: CardDesempenhoC20[]; grafico: GraficoC20 | null; legenda: string | null; avisos: string[]
+  }
+  medicao?: {
+    estado: string; alerta: string | null; vazio: string | null; regras: string[]
+    curvas: CurvaMedicaoC20[] | null; ajuda_curva: string; rotulo_real: string; ipca_pendente: string | null
+    posicoes: (TabelaC20 & { titulo: string }) | null; avisos: string[]
+  }
+  expectativa?: {
+    resumo: string; nota_rank_ic: string; contra_o_indice: string | null; criterio: string[]
+    tabela: TabelaC20; ajuda_rank_ic: string
+  } | null
+  historico?: TabelaC20 & { legenda: string }
+}

@@ -638,14 +638,14 @@
       "resumo": "Acompanha uma carteira-teste de 20 ações",
       "explicacao": "Acompanha uma carteira de pesquisa com as 20 ações de maior nota, 5% em cada, revista no fim de abril e de outubro. As escolhas são registradas antes de os resultados acontecerem, para um teste honesto, e nenhuma conclusão é tirada antes de 12 meses. Se ainda não houver registro publicado, aparece apenas um aviso.",
       "so_admin": false,
-      "fonte": "views/empresas_b3.py:2913 -> views/carteira20_b3.py:499",
+      "fonte": "views/empresas_b3.py:2913 -> views/carteira20_b3.py:283",
       "filhos": [
         {
           "nome": "Cadeia íntegra",
           "resumo": "Confirma que nada foi alterado depois",
           "explicacao": "Selo que confirma que os registros não foram mexidos depois de gravados. Se algo foi alterado, aparece \"Cadeia QUEBRADA\" com a lista de problemas.",
           "so_admin": false,
-          "fonte": "views/carteira20_b3.py:143",
+          "fonte": "views/carteira20_b3.py:86",
           "filhos": []
         },
         {
@@ -653,7 +653,7 @@
           "resumo": "Datas da carteira atual e da próxima",
           "explicacao": "Três cartões: quando a carteira atual foi formada, quando será a próxima revisão (com aviso se estiver atrasada) e quantas revisões já existem.",
           "so_admin": false,
-          "fonte": "views/carteira20_b3.py:153",
+          "fonte": "views/carteira20_b3.py:93",
           "filhos": []
         },
         {
@@ -661,7 +661,7 @@
           "resumo": "As 20 ações atuais em cartões",
           "explicacao": "Cartões das 20 ações com posição no ranking, logotipo, retorno e peso atual de cada uma. É acompanhamento de pesquisa, não recomendação.",
           "so_admin": false,
-          "fonte": "views/carteira20_b3.py:261",
+          "fonte": "views/carteira20_b3.py:150",
           "filhos": []
         },
         {
@@ -669,7 +669,7 @@
           "resumo": "Rendimento contra Ibovespa, CDI e média",
           "explicacao": "Gráfico de quanto R$ 1.000 aplicados na carteira teriam virado, ao lado do BOVA11 (fundo que segue o Ibovespa), do CDI e das ações em partes iguais, já com custos e imposto. Embaixo, a \"Medição mensal do protocolo\": uma linha por fim de mês com quanto cada carteira valeria, em duas versões -- com R$ 500 aplicados todo mês ou só com os R$ 1.000 do início -- e, se quiser, descontada a inflação.",
           "so_admin": false,
-          "fonte": "views/carteira20_b3.py:406 (medição mensal :454)",
+          "fonte": "views/carteira20_b3.py:201 (medição mensal :226)",
           "filhos": []
         },
         {
@@ -677,7 +677,7 @@
           "resumo": "Expectativa e regras para o veredito",
           "explicacao": "O que os testes anteriores sugerem e os critérios para dar o veredito final. Só aparece se essas informações estiverem no registro.",
           "so_admin": false,
-          "fonte": "views/carteira20_b3.py:473",
+          "fonte": "views/carteira20_b3.py:262",
           "filhos": []
         },
         {
@@ -685,7 +685,7 @@
           "resumo": "Todas as revisões gravadas, em ordem",
           "explicacao": "Tabela com todos os registros em ordem, cada um com um código de verificação ligado ao anterior; nada é editado depois de gravado.",
           "so_admin": false,
-          "fonte": "views/carteira20_b3.py:307",
+          "fonte": "views/carteira20_b3.py:165",
           "filhos": []
         }
       ]
