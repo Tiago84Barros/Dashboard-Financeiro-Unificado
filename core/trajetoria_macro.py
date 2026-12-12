@@ -11,6 +11,8 @@ reaplica a composição atual ao macro de cada fim de ano. Nada é gravado.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
@@ -41,6 +43,16 @@ COLUNAS: tuple[tuple[str, str], ...] = (
     ("impacto_macro", "Impacto macro"),
     ("cobertura", "Cobertura"),
 )
+
+
+def impressao_carteira(holdings: pd.DataFrame | None) -> str:
+    """Impressão digital da carteira: entra na chave de quem guarda a trajetória.
+
+    Score ou fundamentos novos mudam os pesos sem mudar o snapshot macro; sem
+    isto, a trajetória guardada descreveria a carteira anterior."""
+    linhas = [] if holdings is None else holdings.to_dict("records")
+    texto = json.dumps(linhas, sort_keys=True, default=str)
+    return hashlib.sha256(texto.encode()).hexdigest()
 
 
 def cortes(agora: datetime, ano_inicial: int = ANO_INICIAL) -> list[datetime]:

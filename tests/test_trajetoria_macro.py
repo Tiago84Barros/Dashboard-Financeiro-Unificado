@@ -76,3 +76,17 @@ def test_streamlit_usa_o_nucleo_e_nao_tem_copia_dos_textos():
     assert "tm.calcular(" in fonte and "tm.do_ano(" in fonte and "tm.anos(" in fonte
     for texto in (tm.LEGENDA, tm.BOTAO, tm.INDISPONIVEL, tm.ROTULO_ANO, "range(start_year"):
         assert texto not in fonte
+
+
+def test_impressao_da_carteira_segue_pesos_e_scores():
+    base = pd.DataFrame([{"symbol": "USAA", "weight": 0.6, "entry_score": 80.0},
+                         {"symbol": "USBB", "weight": 0.4, "entry_score": 60.0}])
+    assert tm.impressao_carteira(base) == tm.impressao_carteira(base.copy())
+    assert tm.impressao_carteira(base) != tm.impressao_carteira(base.assign(weight=[.5, .5]))
+    assert tm.impressao_carteira(base) != tm.impressao_carteira(base.assign(entry_score=[1., 2.]))
+    assert tm.impressao_carteira(None) == tm.impressao_carteira(pd.DataFrame())
+
+
+def test_api_e_streamlit_usam_a_mesma_impressao_da_carteira():
+    for arq in (("design", "macro_portfolio.py"), ("api", "empresas_americanas_trajetoria.py")):
+        assert "tm.impressao_carteira(" in (RAIZ.joinpath(*arq)).read_text(encoding="utf-8")

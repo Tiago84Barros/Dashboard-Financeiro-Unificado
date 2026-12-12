@@ -114,6 +114,25 @@ def test_resultado_fica_guardado_no_mesmo_dia(monkeypatch):
     assert len(vezes) == 2
 
 
+def test_carteira_nova_com_o_mesmo_snapshot_nao_reusa_a_trajetoria(monkeypatch):
+    # Achado do Codex no PR 886: score ou fundamentos mudam os pesos sem mudar o
+    # snapshot macro; a chave tem de seguir a carteira, como no Streamlit.
+    _com_macro(monkeypatch)
+    vezes = []
+    monkeypatch.setattr("core.macro_data.portfolio_context.historical_macro_weight_path",
+                        lambda e, **kw: vezes.append(kw["holdings"]) or _trajetoria(e, **kw))
+    eat.montar_trajetoria({}, agora=AGORA)
+    eac._limpar_cache_criacao()
+    nova = _carteira().assign(weight=[0.5, 0.5])
+    _com_resultado(monkeypatch, _resultado(
+        macro_snapshot=SimpleNamespace(as_of=datetime(2026, 1, 2), snapshot_id="snap-1"),
+        macro_fonte="Docker", holdings=nova,
+        macro={"mode": "moderate", "coverage": 1.0, "turnover": 0.0}))
+    eat.montar_trajetoria({}, agora=AGORA)
+    assert len(vezes) == 2
+    assert vezes[1]["weight"].tolist() == [0.5, 0.5]
+
+
 def test_sem_resultado_guardado_recalcula_a_carteira(monkeypatch):
     chamadas = []
     _com_macro(monkeypatch, chamadas)

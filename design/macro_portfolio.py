@@ -30,7 +30,7 @@ def render_historical_macro_path(
     """Exibe pesos contrafactuais; cálculo só ocorre após ação explícita."""
     signature = hashlib.sha256(json.dumps({
         "class": asset_class, "mode": mode, "start": start_year,
-        "holdings": holdings.to_dict("records"), "context": signature_context,
+        "holdings": tm.impressao_carteira(holdings), "context": signature_context,
         "date": datetime.now(timezone.utc).date().isoformat(),
     }, sort_keys=True, default=str).encode()).hexdigest()
     if st.session_state.get(f"{key}_signature") != signature:

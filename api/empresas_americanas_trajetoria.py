@@ -87,8 +87,9 @@ def montar_trajetoria(brutos: Mapping[str, object], *,
 
     agora = agora or datetime.now(timezone.utc)
     mode = str((result.get("macro") or {}).get("mode"))
-    # A assinatura do Streamlit: controles, modo, snapshot e o dia (UTC).
-    chave = (*chave_resultado(params, macro_mode), mode, snapshot.snapshot_id,
+    # A assinatura do Streamlit: controles, modo, carteira, snapshot e o dia (UTC).
+    chave = (*chave_resultado(params, macro_mode), mode,
+             tm.impressao_carteira(result.get("holdings")), snapshot.snapshot_id,
              agora.date().isoformat())
     path = _do_cache(_cache, chave, _TTL_S)
     if path is None:
