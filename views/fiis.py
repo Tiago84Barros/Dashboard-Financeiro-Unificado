@@ -1432,13 +1432,12 @@ def _render_portfolio_table(slot, primary: pd.DataFrame | None,
     })
 
 
+_CLASSE_DA_FAIXA = {"alto": "fii-sc-high", "medio": "fii-sc-mid", "baixo": "fii-sc-low"}
+
+
 def _fii_score_class(score: float) -> str:
     """Mesmo limiar de badge usado em empresas_b3.py (score>=70 alto, >=40 médio)."""
-    if score >= 70:
-        return "fii-sc-high"
-    if score >= 40:
-        return "fii-sc-mid"
-    return "fii-sc-low"
+    return _CLASSE_DA_FAIXA[fii_tela.faixa_do_score(score)]
 
 
 def _fii_available_card_html(row: "pd.Series") -> str:
@@ -1450,23 +1449,20 @@ def _fii_available_card_html(row: "pd.Series") -> str:
     conteúdo caindo fora dela. Por isso o logo entra como HTML
     (``company_logo_html``) em vez de ``st.image``.
     """
-    ticker_raw = str(row.get("Ticker") or "—")
-    ticker = escape(ticker_raw)
-    nome = escape(str(row.get("Nome") or "—")[:26])
-    categoria = escape(str(row.get("Categoria") or "Não classificado"))
-    score = float(row.get("Score") or 0.0)
-    score_cls = _fii_score_class(score)
-    dy, pvp, liquidez = row.get("DY_12m"), row.get("P/VP"), row.get("Liquidez_Diaria")
-    dy_txt = f"{dy * 100:.1f}%" if pd.notna(dy) else "—"
-    pvp_txt = f"{pvp:.2f}" if pd.notna(pvp) else "—"
-    liq_txt = f"R$ {liquidez / 1000:.0f}k" if pd.notna(liquidez) else "—"
-    logo = company_logo_html(ticker_raw, _fii_logo_url(ticker_raw), css_class="fii-logo")
+    card = fii_tela.card_disponivel(row)
+    ticker = escape(card["ticker"])
+    nome = escape(card["nome"])
+    categoria = escape(card["categoria"])
+    score = card["score"]
+    score_cls = _CLASSE_DA_FAIXA[card["faixa"]]
+    dy_txt, pvp_txt, liq_txt = card["dy"], card["pvp"], card["liquidez"]
+    logo = company_logo_html(card["ticker"], card["logo"], css_class="fii-logo")
     return (
         '<div class="fii-card" style="padding-bottom:10px;margin-bottom:0;'
         'border-bottom:none;border-bottom-left-radius:0;border-bottom-right-radius:0;">'
         f'<div class="fii-head">{logo}<div class="fii-idt">'
         f'<div class="fii-top"><span class="fii-tk">{ticker}</span>'
-        f'<span class="fii-score {score_cls}">{score:.0f}</span></div>'
+        f'<span class="fii-score {score_cls}">{score}</span></div>'
         f'<div class="fii-nome">{nome}</div>'
         f'</div></div>'
         f'<div class="fii-seg">{categoria}</div>'
@@ -1495,11 +1491,12 @@ def _cards_de_fiis_disponiveis(view: pd.DataFrame) -> None:
     visible_limit = int(st.session_state.get(limit_key, _FII_DISPONIVEIS_PAGE_SIZE))
     visible = df.head(visible_limit)
     prebuscar_logos(_fii_logo_url(str(tk)) for tk in visible["Ticker"])
-    total_por_categoria = df.groupby("Categoria", dropna=False)["Ticker"].size().to_dict()
+    totais = {g["titulo"]: g["total"] for g in fii_tela.grupos_disponiveis(df, visible_limit)}
 
     for categoria, grupo in visible.groupby("Categoria", sort=False, dropna=False):
-        titulo = str(categoria).strip() if pd.notna(categoria) and str(categoria).strip() else "Não classificado"
-        total = int(total_por_categoria.get(categoria, len(grupo)))
+        titulo = (str(categoria).strip() if pd.notna(categoria) and str(categoria).strip()
+                  else fii_tela.ROTULO_SEM_CATEGORIA)
+        total = int(totais.get(titulo, len(grupo)))
         fundo_noun = "fundo" if total == 1 else "fundos"
         st.markdown(
             f'<div class="fii-hdr">{escape(titulo)}'
@@ -1560,7 +1557,7 @@ def _tab_ranking(df: pd.DataFrame, ranked: pd.DataFrame) -> None:
     if view.empty:
         st.warning(fii_tela.TEXTO_SEM_FILTRO)
     else:
-        st.caption(f"{len(view)} FIIs no universo com os filtros atuais.")
+        st.caption(fii_tela.texto_contagem_filtro(len(view)))
         _cards_de_fiis_disponiveis(view)
     raw_gate = st.session_state.get("fii_raw_publication_gate")
     status_copy = _selection_status_copy(

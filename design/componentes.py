@@ -588,13 +588,10 @@ def aviso_cobertura_do_universo(modulo: str) -> None:
         u = _universo_cacheado(modulo)
     except Exception:  # noqa: BLE001 - contexto nao derruba a tela
         return
-    if not u.investivel:
+    texto = u.texto_cobertura()
+    if texto is None:
         return
-    # `.capitalize()` minusculiza o RESTO: "DY", "P/VP" e "B3" viravam
-    # "dy", "p/vp" e "b3" no meio da nota do gate.
-    nota = f" {u.notas[0][:1].upper()}{u.notas[0][1:]}." if u.notas else ""
-    detalhe_tecnico(f"Cobertura da recomendacao: {u.resumo()}.{nota}",
-                    codigo=f"componentes.cobertura_universo.{modulo}")
+    detalhe_tecnico(texto, codigo=f"componentes.cobertura_universo.{modulo}")
 
 
 # ── Selo de frescor: de quando e o dado que esta tela esta mostrando ────────

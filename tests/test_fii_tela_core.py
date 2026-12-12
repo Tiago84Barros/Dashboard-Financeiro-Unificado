@@ -100,3 +100,36 @@ def test_textos_de_qualidade_e_rotulo_de_validacao():
 
 def test_montar_universo_vazio_devolve_none():
     assert fii_tela.montar_universo(pd.DataFrame(), False) is None
+
+
+def test_faixa_do_score_segue_os_cortes_da_tela():
+    assert [fii_tela.faixa_do_score(s) for s in (70, 69.9, 40, 39.9)] == [
+        "alto", "medio", "medio", "baixo"]
+
+
+def test_card_disponivel_formata_como_o_card_html():
+    linha = pd.Series({"Ticker": "ABCD11", "Nome": "Fundo Sintético de Nome Bem Comprido",
+                       "Categoria": "Logística", "Score": 71.6, "DY_12m": .123,
+                       "P/VP": .97, "Liquidez_Diaria": 1_500_000})
+    card = fii_tela.card_disponivel(linha)
+    assert card["ticker"] == "ABCD11" and len(card["nome"]) <= 26
+    assert (card["score"], card["faixa"]) == ("72", "alto")
+    assert (card["dy"], card["pvp"], card["liquidez"]) == ("12.3%", "0.97", "R$ 1500k")
+    vazio = fii_tela.card_disponivel(pd.Series({"Ticker": "ABCD11", "Score": 10.0}))
+    assert (vazio["dy"], vazio["pvp"], vazio["liquidez"]) == ("—", "—", "—")
+    assert vazio["categoria"] == fii_tela.ROTULO_SEM_CATEGORIA
+
+
+def test_grupos_disponiveis_contam_a_categoria_inteira():
+    ordenado = fii_tela.ordenar_disponiveis(_ranked())
+    grupos = fii_tela.grupos_disponiveis(ordenado, 1)
+    assert len(grupos) == 1 and len(grupos[0]["cards"]) == 1
+    assert grupos[0]["total"] == int((ordenado["Categoria"] == grupos[0]["titulo"]).sum())
+    assert fii_tela.texto_contagem_filtro(3) == "3 FIIs no universo com os filtros atuais."
+
+
+def test_texto_cobertura_do_universo():
+    from core.universo_decisao import Universo
+    assert Universo("fii", nominal=5, investivel=0, apto=0).texto_cobertura() is None
+    u = Universo("fii", nominal=10, investivel=8, apto=6, notas=("nota sintética",))
+    assert u.texto_cobertura() == f"Cobertura da recomendacao: {u.resumo()}. Nota sintética."

@@ -33,7 +33,8 @@ __all__ = [
     "publication_gate_message", "texto_versao_metodologia", "texto_qualidade_resumo",
     "texto_qualidade_detalhe", "lacuna_universo_vazio", "lacuna_divergencia",
     "montar_universo", "opcoes_de_filtro", "filtrar_disponiveis", "ordenar_disponiveis",
-    "texto_metodologia_ranking", "rotulo_validacao",
+    "texto_metodologia_ranking", "rotulo_validacao", "faixa_do_score", "card_disponivel",
+    "grupos_disponiveis", "texto_contagem_filtro", "ROTULO_SEM_CATEGORIA",
 ]
 
 TITULO = "Seleção de FIIs"
@@ -381,3 +382,57 @@ def texto_metodologia_ranking(df: pd.DataFrame, ranked: pd.DataFrame) -> str:
         f"{fora} fundos ficaram sem score por tipo ausente/inválido. "
         f"Atualizado: {fmt_datetime_br(ts) if ts is not None else '—'}."
     )
+
+
+ROTULO_SEM_CATEGORIA = "Não classificado"
+
+
+def faixa_do_score(score: float) -> str:
+    """Mesmo limiar de badge das empresas B3 (>=70 alto, >=40 médio)."""
+    if score >= 70:
+        return "alto"
+    if score >= 40:
+        return "medio"
+    return "baixo"
+
+
+def card_disponivel(row) -> dict[str, str]:
+    """Textos do card de um FII na aba Disponíveis (sem HTML: quem chama escapa)."""
+    ticker = str(row.get("Ticker") or "—")
+    score = float(row.get("Score") or 0.0)
+    dy, pvp, liquidez = row.get("DY_12m"), row.get("P/VP"), row.get("Liquidez_Diaria")
+    return {
+        "ticker": ticker,
+        "nome": str(row.get("Nome") or "—")[:26],
+        "categoria": str(row.get("Categoria") or ROTULO_SEM_CATEGORIA),
+        "score": f"{score:.0f}",
+        "faixa": faixa_do_score(score),
+        "dy": f"{dy * 100:.1f}%" if pd.notna(dy) else "—",
+        "pvp": f"{pvp:.2f}" if pd.notna(pvp) else "—",
+        "liquidez": f"R$ {liquidez / 1000:.0f}k" if pd.notna(liquidez) else "—",
+        "logo": fii_logo_url(ticker),
+    }
+
+
+def texto_contagem_filtro(n: int) -> str:
+    return f"{n} FIIs no universo com os filtros atuais."
+
+
+def grupos_disponiveis(ordenado: pd.DataFrame, limite: int) -> list[dict[str, Any]]:
+    """Cards visíveis (os ``limite`` primeiros) agrupados por categoria.
+
+    ``total`` conta o grupo inteiro, não só a parte visível -- é o número que
+    o cabeçalho da categoria mostra.
+    """
+    visivel = ordenado.head(limite)
+    total_por_categoria = ordenado.groupby("Categoria", dropna=False)["Ticker"].size().to_dict()
+    grupos = []
+    for categoria, grupo in visivel.groupby("Categoria", sort=False, dropna=False):
+        titulo = (str(categoria).strip()
+                  if pd.notna(categoria) and str(categoria).strip() else ROTULO_SEM_CATEGORIA)
+        grupos.append({
+            "titulo": titulo,
+            "total": int(total_por_categoria.get(categoria, len(grupo))),
+            "cards": [card_disponivel(row) for _, row in grupo.iterrows()],
+        })
+    return grupos
