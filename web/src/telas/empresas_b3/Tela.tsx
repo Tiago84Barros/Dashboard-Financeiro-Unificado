@@ -5,6 +5,7 @@ import { GradeSetores } from "@/kit/GradeSetores"
 import { useRespostaAtual } from "@/kit/useRespostaAtual"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSetoresB3 } from "./api"
+import { AbaEmpresaB3 } from "./Empresa"
 import type { SetoresB3 } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -40,7 +41,7 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
       <Abas rotulo="Empresas B3" abas={[
         { id: "setores", rotulo: "🏢 Empresas por Setor",
           conteudo: <div className="pt-4"><GradeSetores dados={d} aoCarregar={trocar} maisCards={buscarSetoresB3} /></div> },
-        { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <NoStreamlit nome="A Análise de Empresa" /> },
+        { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <AbaEmpresaB3 /> },
         { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: <NoStreamlit nome="A Criação de Portfólio" /> },
         { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <NoStreamlit nome="A Avaliação de Portfólio" /> },
         { id: "carteira20", rotulo: "📒 Carteira 20", conteudo: <NoStreamlit nome="A Carteira 20" /> },
@@ -51,8 +52,8 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
 }
 
 /**
- * Tela 🏢 Empresas B3 (etapa 6a): só leitura — a lista de ações da B3 por setor, com "Mostrar mais". As outras
- * quatro abas seguem no Streamlit até as próximas etapas.
+ * Tela 🏢 Empresas B3 (etapas 6a e 6b): só leitura — a lista de ações da B3 por setor, com "Mostrar mais", e a
+ * análise de uma empresa. As outras três abas seguem no Streamlit até as próximas etapas.
  */
 export function TelaEmpresasB3() {
   return (

@@ -13,7 +13,6 @@ Logos:           thefintz/icones-b3 CDN (público, sem auth)
 """
 from __future__ import annotations
 
-import difflib
 import html
 import logging
 from dataclasses import dataclass
@@ -22,12 +21,13 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-import requests
 import streamlit as st
 import yfinance as yf
 
+import core.analise_empresa_b3 as _ae
 import core.b3_company_score as _company_score
 import core.b3_data as _db  # facade de leitura B3 — fonte financeira única: market.* (brapi)
+import core.b3_yfinance as _b3yf
 import core.data_quality as _dq
 import core.market_read as _mr  # séries do market.* (preços mensais ajustados) p/ backtest
 import core.pesos_por_score as _pps
@@ -36,14 +36,6 @@ from core.b3_renda_sustentavel import enrich_decision_universe
 from core.b3_slopes import SLOPE_COLS, compute_slope_log, enrich_com_slopes
 from core.b3_vigencia import REBAL_MONTH as _REBAL_MONTH
 from core.busca_empresa import buscar_empresas, normalizar_ticker
-from core.crescimento import (
-    Crescimento,
-    anos_de_datas,
-    cagr_regressao,
-    retornos_anuais,
-    sem_ano_em_curso,
-    ultimo_preco_nao_positivo,
-)
 from core.empresas_b3_setores import (
     AVISO_CADASTRO_VAZIO,
     AVISO_CADASTRO_VAZIO_ABA,
@@ -58,7 +50,6 @@ from core.empresas_b3_setores import (
 )
 from core.llm_context_ativo import build_b3_ativo_context
 from core.market_companies import normalize_b3_companies
-from core.proventos_b3 import FOTO_MAXIMA_DIAS, idade_da_foto, procedencia
 from core.validacao_motor import validacao_b3
 from design.chat_ativo import render_chat_ativo
 from design.componentes import (
@@ -212,77 +203,30 @@ _CSS = """
 # Helpers de formatação
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _fv(v, d: int = 2) -> str:
-    try:
-        if v is None or (isinstance(v, float) and (np.isnan(v) or np.isinf(v))):
-            return "—"
-        x = float(v)
-        # Padrão pt-BR: vírgula decimal e "mil/mi/bi". Antes saía "R$ 801.0K",
-        # com ponto decimal e sufixo em inglês, na tela da Criação de Portfólio.
-        if abs(x) >= 1e9:
-            return f"R$ {x/1e9:.2f} bi".replace(".", ",")
-        if abs(x) >= 1e6:
-            return f"R$ {x/1e6:.2f} mi".replace(".", ",")
-        if abs(x) >= 1e3:
-            return f"R$ {x/1e3:.1f} mil".replace(".", ",")
-        return f"{x:_.{d}f}".replace(".", ",").replace("_", ".")
-    except Exception:
-        return "—"
-
-
-def _fp(v, d: int = 2) -> str:
-    try:
-        if v is None or (isinstance(v, float) and (np.isnan(v) or np.isinf(v))):
-            return "—"
-        return f"{float(v):.{d}f}%"
-    except Exception:
-        return "—"
-
-
-def _fg(v) -> str:
-    try:
-        if v is None or (isinstance(v, float) and (np.isnan(v) or np.isinf(v))):
-            return "—"
-        return f"{float(v)*100:+.2f}%"
-    except Exception:
-        return "—"
+# Formatação e contas da Análise de Empresa moram em core.analise_empresa_b3,
+# a mesma regra que a API web usa.
+_fv = _ae.fmt_valor
+_fp = _ae.fmt_pct
+_fg = _ae.fmt_cresc
 
 
 _logo_url = logo_url
 
 
+_COR_DO_TOM = {_ae.POSITIVO: _COR_POS, _ae.NEGATIVO: _COR_NEG,
+               _ae.NEUTRO: _COR_NEU, _ae.ALERTA: _COR_ALT}
+
+
 def _cor_val(v, invert: bool = False) -> str:
-    try:
-        x = float(v)
-        if np.isnan(x) or np.isinf(x):
-            return _COR_NEU
-        pos = x > 0
-        if invert:
-            pos = not pos
-        return _COR_POS if pos else _COR_NEG
-    except Exception:
-        return _COR_NEU
+    return _COR_DO_TOM[_ae.tom_do_valor(v, invert=invert)]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # CAGR via regressão em log
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _cagr(df: pd.DataFrame, col: str) -> Crescimento | None:
-    """CAGR por regressão log (``core.crescimento``) com janela e motivo."""
-    if df is None or df.empty or col not in df.columns or "Data" not in df.columns:
-        return None
-    return cagr_regressao(anos_de_datas(df["Data"]), df[col])
-
-
-def _last_val(df: pd.DataFrame, col: str) -> float | None:
-    try:
-        if df is None or df.empty or col not in df.columns:
-            return None
-        s = pd.to_numeric(df[col], errors="coerce").dropna()
-        return float(s.iloc[-1]) if not s.empty else None
-    except Exception:
-        return None
+_cagr = _ae.cagr
+_last_val = _ae.ultimo_valor
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -304,7 +248,7 @@ def _last_val(df: pd.DataFrame, col: str) -> float | None:
 # abaixo) SÃO market-first: são somas anuais, sem perda de granularidade.
 # ══════════════════════════════════════════════════════════════════════════════
 
-_YF_TIMEOUT_SEGUNDOS = 10
+_YF_TIMEOUT_SEGUNDOS = _b3yf.TIMEOUT_SEGUNDOS
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -312,18 +256,7 @@ def _preco_atual_com_status(ticker: str) -> tuple[float | None, str]:
     """Cotação pontual via yfinance. Retorna (preço, status); status é
     'ok', 'sem_dado' (ticker sem cotação — ausência real) ou 'falha_rede'
     (timeout/erro de conexão — não confundir com ausência de dado, A-011)."""
-    tk = ticker.strip().upper().replace(".SA", "")
-    falhou_rede = False
-    for var in [f"{tk}.SA", tk]:
-        try:
-            p = yf.Ticker(var).fast_info.last_price
-            if p and float(p) > 0:
-                return float(p), "ok"
-        except (requests.RequestException, TimeoutError, OSError):
-            falhou_rede = True
-        except Exception:
-            pass
-    return None, ("falha_rede" if falhou_rede else "sem_dado")
+    return _b3yf.preco_atual_com_status(ticker, yf)
 
 
 def _preco_atual(ticker: str) -> float | None:
@@ -339,20 +272,7 @@ def _preco_atual(ticker: str) -> float | None:
 @st.cache_data(ttl=3600, show_spinner=False)
 def _yf_dividendos_anuais(ticker: str) -> pd.DataFrame:
     """Retorna DataFrame [Data, Dividendos] com totais anuais via yfinance."""
-    tk = ticker.strip().upper().replace(".SA", "")
-    for var in [f"{tk}.SA", tk]:
-        try:
-            divs = yf.Ticker(var).dividends
-            if divs is not None and not divs.empty:
-                if hasattr(divs.index, "tz") and divs.index.tz is not None:
-                    divs.index = divs.index.tz_localize(None)
-                anuais = divs.resample("YE").sum()
-                anuais = anuais[anuais > 0]
-                if not anuais.empty:
-                    return pd.DataFrame({"Data": anuais.index, "Dividendos": anuais.values})
-        except Exception:
-            pass
-    return pd.DataFrame()
+    return _b3yf.dividendos_anuais(ticker, yf)
 
 
 def _dividendos_anuais_market_first(ticker: str) -> tuple[pd.DataFrame, str]:
@@ -367,22 +287,13 @@ def _dividendos_anuais_market_first(ticker: str) -> tuple[pd.DataFrame, str]:
     O dia da resposta da brapi é procedência: vai para o registro, e a
     resposta que parou de renovar entra na fila de Restrições.
     """
-    try:
-        df_market = _mr.load_dividendos_anuais(ticker)
-    except Exception:
-        df_market = pd.DataFrame()
-    if df_market.empty:
-        return _yf_dividendos_anuais(ticker), "yfinance"
-    foto = idade_da_foto(df_market.attrs)
-    if foto is not None:
-        detalhe_tecnico(f"Proventos anuais de {ticker}: {procedencia(df_market.attrs)}.",
-                        codigo="b3.proventos_procedencia", entidade=ticker)
-        if foto[1] > FOTO_MAXIMA_DIAS:
-            aviso_lacuna(
-                f"Proventos de {ticker}: a resposta mais nova da brapi é de "
-                f"{foto[0]:%d/%m/%Y}, {foto[1]} dias sem renovação.",
-                codigo="tela.b3.proventos_foto_velha", entidade=ticker)
-    return df_market, df_market.attrs.get("fonte") or "market.dividends"
+    # Busca no módulo na hora da chamada: os testes trocam as duas fontes.
+    df, fonte, registros = _b3yf.proventos_anuais(
+        ticker, lambda tk: _mr.load_dividendos_anuais(tk), lambda tk: _yf_dividendos_anuais(tk))
+    for r in registros:
+        registrar = detalhe_tecnico if r["tipo"] == "detalhe" else aviso_lacuna
+        registrar(r["mensagem"], codigo=r["codigo"], entidade=ticker)
+    return df, fonte
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -477,28 +388,7 @@ def _yf_precos(ticker: str) -> pd.DataFrame:
     DataFrame vazio — distinto de ausência real de dado (vazio sem attrs) —
     para a UI poder mostrar um aviso em vez de a seção sumir em silêncio.
     """
-    tk = ticker.strip().upper().replace(".SA", "")
-    falhou_rede = False
-    for var in [f"{tk}.SA", tk]:
-        try:
-            hist = yf.Ticker(var).history(
-                period="max", auto_adjust=True, timeout=_YF_TIMEOUT_SEGUNDOS,
-            )
-            if hist is not None and not hist.empty:
-                if hasattr(hist.index, "tz") and hist.index.tz is not None:
-                    hist.index = hist.index.tz_localize(None)
-                df = hist[["Close"]].reset_index()
-                df.columns = ["Data", "Preco"]
-                df["Data"] = pd.to_datetime(df["Data"])
-                return df
-        except (requests.RequestException, TimeoutError, OSError):
-            falhou_rede = True
-        except Exception:
-            pass
-    out = pd.DataFrame()
-    if falhou_rede:
-        out.attrs["load_error"] = "falha_rede"
-    return out
+    return _b3yf.precos_diarios(ticker, yf)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -823,19 +713,7 @@ def _enrich_com_evidencia_historica(
     return enrich_decision_universe(df_mult, hist_batch, tickers)
 
 
-def _score_value_usable(field: str, value: object) -> bool:
-    try:
-        x = float(value)
-    except (TypeError, ValueError):
-        return False
-    if not np.isfinite(x):
-        return False
-    lo, hi = _SCORE_RANGES.get(field, (None, None))
-    if lo is not None and x < lo:
-        return False
-    if hi is not None and x > hi:
-        return False
-    return True
+_score_value_usable = _ae.valor_utilizavel
 
 
 def _clean_score_inputs(df: pd.DataFrame, cols: list[str] | tuple[str, ...] | None = None) -> pd.DataFrame:
@@ -2248,88 +2126,15 @@ def _ind_card(label: str, valor: str, sub: str, cor: str) -> str:
 
 def _build_indicators(mult: pd.Series, fontes: dict | None = None,
                       grupo: str = "todos") -> list[tuple]:
-    """
-    Monta lista de indicadores para exibição em cards.
-    grupo: 'rentabilidade' | 'valuation' | 'estrutura' | 'todos'
-    """
-    def _g(key: str):
-        if mult.empty:
-            return None
-        kn = key.lower().replace(" ", "").replace("_", "").replace(".", "")
-        for k, v in mult.items():
-            if kn in str(k).lower().replace(" ", "").replace("_", "").replace(".", ""):
-                try:
-                    x = float(v)
-                    return x if np.isfinite(x) else None
-                except Exception:
-                    continue
-        return None
+    """Cartões de indicadores (rótulo, valor, legenda, cor) para a tela.
+    grupo: 'rentabilidade' | 'valuation' | 'estrutura' | 'todos'.
+    A regra mora em ``core.analise_empresa_b3.cards_indicadores``."""
+    return _cards_da_tela(_ae.cards_indicadores(mult, fontes, grupo))
 
-    def _g_pct(key: str):
-        """Valor % em escala de exibição (×100 — o banco guarda decimal)."""
-        v = _g(key)
-        return None if v is None else v * 100.0
 
-    def _badge(db_key: str) -> str:
-        if not fontes:
-            return ""
-        src = fontes.get(db_key, "")
-        return {"db_sobrescrito": " ⚠️", "web": " 🌐", "yfinance": " 📈"}.get(src, "")
-
-    def _add(inds, lbl, v, sub, pct=True, inv=False, fmt_fn=None, db_key: str = ""):
-        badge = _badge(db_key)
-        lbl_b = lbl + badge
-        if v is None:
-            val, cor = "—", _COR_NEU
-        else:
-            val = fmt_fn(v) if fmt_fn else (_fp(v) if pct else f"{v:.2f}")
-            cor = _cor_val(v, invert=inv)
-            # O número aparece como está no banco; o rótulo avisa que ele é
-            # implausível (a faixa canônica o tira do score) em vez de escondê-lo.
-            if (pct and db_key in _PCT_DECIMAL and v != 0
-                    and not _score_value_usable(db_key, v / 100.0)):
-                sub, cor = "Fora da faixa plausível — fora do score", _COR_ALT
-        inds.append((lbl_b, val, sub, cor))
-
-    inds: list[tuple] = []
-    r = grupo
-
-    if r in ("rentabilidade", "todos"):
-        _add(inds, "Margem Líquida",     _g_pct("Margem_Liquida"),    "% Lucro/Receita",    db_key="Margem_Liquida")
-        _add(inds, "Margem Operacional", _g_pct("Margem_Operacional"), "% EBIT/Receita",     db_key="Margem_Operacional")
-        _add(inds, "ROE",                _g_pct("ROE"),                "Retorno s/ PL",      db_key="ROE")
-        _add(inds, "ROA",                _g_pct("ROA"),                "Retorno s/ Ativos",  db_key="ROA")
-        _add(inds, "ROIC",               _g_pct("ROIC"),               "Retorno s/ Capital", db_key="ROIC")
-        _add(inds, "Dividend Yield",     _g_pct("DY"),                 "Dividendos/Preço",   db_key="DY")
-
-    if r in ("valuation", "todos"):
-        _add(inds, "P/VP",
-             _g("P/VP") or _g("PVP"),
-             "Preço/Val. Patrimonial", pct=False, fmt_fn=lambda v: f"{v:.2f}x", db_key="P/VP")
-        _add(inds, "P/L",
-             _g("P/L") or _g("PL"),
-             "Preço/Lucro", pct=False, fmt_fn=lambda v: f"{v:.1f}x", db_key="P/L")
-        _add(inds, "EV/EBIT",
-             _g("EV_EBIT") or _g("EV/EBIT"),
-             "Valor Empresa/EBIT", pct=False, fmt_fn=lambda v: f"{v:.1f}x", db_key="EV_EBIT")
-        _add(inds, "P/FCO",
-             _g("P_FCO") or _g("P/FCO"),
-             "Preço/Fluxo de Caixa", pct=False, fmt_fn=lambda v: f"{v:.1f}x", db_key="P_FCO")
-        _add(inds, "Payout",             _g_pct("Payout"),             "% Lucro distribuído", db_key="Payout")
-
-    if r in ("estrutura", "todos"):
-        _add(inds, "Endividamento",
-             _g("Endividamento_Total"),
-             "Dív. Total/PL", pct=False, fmt_fn=lambda v: f"{v:.2f}x", inv=True,
-             db_key="Endividamento_Total")
-        _add(inds, "Alavancagem Fin.", _g("Alavancagem_Financeira"),
-             "Ativos/PL", pct=False, fmt_fn=lambda v: f"{v:.2f}x", inv=True)
-        _add(inds, "Liquidez Corrente",
-             _g("Liquidez_Corrente"),
-             "Ativo Circ/Passivo Circ", pct=False, fmt_fn=lambda v: f"{v:.2f}x",
-             db_key="Liquidez_Corrente")
-
-    return inds
+def _cards_da_tela(cards: list[dict]) -> list[tuple]:
+    """Cartões do core (tom) em tuplas (rótulo, valor, legenda, cor) da tela."""
+    return [(c["rotulo"], c["valor"], c["legenda"], _COR_DO_TOM[c["tom"]]) for c in cards]
 
 
 def _plot_layout(height: int = 340) -> dict:
@@ -2687,32 +2492,10 @@ def _render_b3_score_dashboard(
 
 
 def _universo_b3_de(carrega_setores, carrega_multiplos) -> tuple[str, ...]:
-    """Une as duas fontes de universo, tolerando falha de qualquer uma delas.
-
-    Separada do wrapper cacheado de proposito: assim o teste exercita a regra
-    passando as leituras como argumento, sem depender de monkeypatch em modulo
-    compartilhado (que vaza entre testes) nem do cache do Streamlit (que o CI
-    desliga).
-    """
-    universo: set[str] = set()
-    try:
-        df_set = carrega_setores()
-        if not df_set.empty and "ticker" in df_set.columns:
-            universo |= {str(t).strip().upper() for t in df_set["ticker"].dropna()}
-    except Exception as exc:  # noqa: BLE001 — leitura opcional
-        logger.warning("universo B3: load_setores falhou (%s)", exc)
-    try:
-        df_mult = carrega_multiplos()
-        col = next((c for c in df_mult.columns if c.lower() == "ticker"), None)
-        if col:
-            universo |= {str(t).strip().upper() for t in df_mult[col].dropna()}
-    except Exception as exc:  # noqa: BLE001 — leitura opcional
-        logger.warning("universo B3: load_multiplos_todos falhou (%s)", exc)
-    universo.discard("")
-    return tuple(sorted(universo))
+    """Une as duas fontes de universo; a regra mora em ``core.analise_empresa_b3``."""
+    return _ae.universo_b3(carrega_setores, carrega_multiplos)
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
 def _universo_b3_tickers() -> tuple[str, ...]:
     """Tickers que este módulo sabe analisar: cadastro de setores ∪ fundamentos.
 
@@ -2761,10 +2544,10 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
         st.session_state.pop("b3_busca_candidatos", None)
         candidatos = []
     if candidatos:
-        st.caption(f"{len(candidatos)} empresas encontradas — escolha uma:")
+        st.caption(_ae.legenda_candidatos(len(candidatos)))
         cols = st.columns(min(len(candidatos), 4))
         for i, (c_tk, c_nome) in enumerate(candidatos):
-            rotulo = c_tk if c_nome == c_tk else f"{c_tk} — {c_nome}"
+            rotulo = _ae.rotulo_candidato(c_tk, c_nome)
             if cols[i % len(cols)].button(rotulo, key=f"b3_cand_{c_tk}",
                                           width="stretch"):
                 st.session_state["b3_ticker_sel"] = c_tk
@@ -2774,8 +2557,7 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
     tk = normalizar_ticker(st.session_state.get("b3_ticker_sel", ""))
     if not tk:
         if not candidatos:
-            st.info("Digite um ticker ou o nome da empresa e clique em "
-                    "**Analisar**.", icon="🔍")
+            st.info(_ae.MSG_SEM_BUSCA, icon="🔍")
         return
 
     # ── Ticker conhecido? ─────────────────────────────────────────────────────
@@ -2784,33 +2566,24 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
     # configuração de banco. Erro de digitação tem que parecer erro de digitação.
     universo = _universo_b3_tickers()
     if universo and tk not in universo:
-        sugestoes = difflib.get_close_matches(tk, universo, n=4, cutoff=0.6)
-        st.error(
-            f"**{tk}** não está entre os {len(universo)} papéis da B3 que este "
-            "módulo cobre. O banco está acessível — o que não existe é o ticker.",
-            icon="🚫",
-        )
-        if sugestoes:
-            st.caption("Talvez você queira: " + " · ".join(f"`{x}`" for x in sugestoes))
         # O universo acima vem do Supabase. Antes de o usuário concluir que o
         # ticker não existe, a tela varre o armazém local: erro de digitação
         # dá "nenhuma linha" lá também; papel real fora da vitrine, não.
         from core.varredura_armazem import resumo_para_tela
 
-        varredura = resumo_para_tela("b3", tk)
-        if varredura:
-            st.caption(varredura)
-        aviso_lacuna(f"{tk} fora do universo B3 da vitrine. {varredura}",
-                     codigo="tela.b3.ticker_fora_da_vitrine", entidade=tk)
+        fora = _ae.fora_do_universo(tk, universo, resumo_para_tela("b3", tk))
+        st.error(fora["erro"], icon="🚫")
+        if fora["sugestoes"]:
+            st.caption("Talvez você queira: " + " · ".join(f"`{x}`" for x in fora["sugestoes"]))
+        if fora["varredura"]:
+            st.caption(fora["varredura"])
+        aviso_lacuna(fora["aviso"]["mensagem"], codigo=fora["aviso"]["codigo"], entidade=tk)
         return
 
     # ── Header ────────────────────────────────────────────────────────────────
     preco, preco_status = _preco_atual_com_status(tk)
-    info_row = (df_set[df_set["ticker"] == tk].iloc[0]
-                if not df_set.empty and tk in df_set["ticker"].values else None)
-    nome_emp = info_row["nome_empresa"] if info_row is not None else tk
-    setor    = info_row["SETOR"]    if info_row is not None else "—"
-    subsetor = info_row["SUBSETOR"] if info_row is not None else "—"
+    cab = _ae.cabecalho(tk, df_set)
+    nome_emp, setor, subsetor = cab["nome"], cab["setor"], cab["subsetor"]
 
     col_logo, col_info, col_preco = st.columns([1, 5, 2])
     with col_logo:
@@ -2824,19 +2597,13 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
             unsafe_allow_html=True,
         )
     with col_preco:
-        preco_str = f"R$ {preco:,.2f}" if preco else "—"
-        if preco_status == "falha_rede":
-            preco_legenda = "Cotação indisponível"
-            aviso_lacuna("Falha de rede/timeout ao consultar o yfinance.",
-                         codigo="tela.b3.cotacao_falha_rede", entidade=tk)
-        elif preco_status == "sem_dado":
-            preco_legenda = "Cotação indisponível"
-            aviso_lacuna("Sem cotação disponível no yfinance.",
-                         codigo="tela.b3.cotacao_sem_dado", entidade=tk)
-        else:
-            preco_legenda = "Cotação"
-            detalhe_tecnico("Cotação vinda do yfinance.",
-                            codigo="b3.cotacao_fonte", entidade=tk)
+        cot = _ae.cotacao(tk, preco, preco_status)
+        preco_str, preco_legenda = cot["texto"], cot["legenda"]
+        if cot["aviso"]:
+            aviso_lacuna(cot["aviso"]["mensagem"], codigo=cot["aviso"]["codigo"], entidade=tk)
+        if cot["detalhe"]:
+            detalhe_tecnico(cot["detalhe"]["mensagem"], codigo=cot["detalhe"]["codigo"],
+                            entidade=tk)
         st.markdown(
             f'<div style="text-align:right;padding-top:8px;">'
             f'<div style="font-size:1.60rem;font-weight:800;color:{cor_token(_COR_POS)};">{preco_str}</div>'
@@ -2854,8 +2621,7 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
         # Snapshot limpo do market.* (sem reconciliação por scraping); DY e
         # Payout já vêm nele.
         mult = _db.load_multiplos(tk)
-        fontes_recon = {k: "market" for k in getattr(mult, "index", [])
-                        if k not in ("Ticker", "data", "data_preco", "fonte_ttm")}
+        fontes_recon = _ae.fontes_do_snapshot(mult)
         df_yf_divs, fonte_divs = _dividendos_anuais_market_first(tk)
         df_precos    = _yf_precos(tk)
 
@@ -2864,20 +2630,15 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
     if base_indicadores:
         st.caption(base_indicadores)
     elif mult.empty and not df_fin.empty:
-        st.caption("Indicadores correntes indisponíveis. A série anual continua abaixo.")
+        st.caption(_ae.MSG_SEM_DADOS_INDICADORES)
 
     # Provento maior que o preço do dia deixa o fator de ajuste negativo e o
     # histórico anterior noutra escala: o gráfico e o retorno anual usam só o
     # trecho depois do último preço ≤ 0.
-    corte_preco = (ultimo_preco_nao_positivo(df_precos["Data"], df_precos["Preco"])
-                   if not df_precos.empty else None)
-    if corte_preco is not None:
-        df_precos = df_precos[df_precos["Data"] > corte_preco]
-        aviso_lacuna(
-            f"Preço ajustado do yfinance chega a ≤ 0 até {corte_preco:%d/%m/%Y} "
-            "(provento maior que o preço do dia): o histórico anterior foi "
-            "omitido do gráfico e do retorno anual.",
-            codigo="tela.b3.preco_ajustado_quebrado", entidade=tk)
+    falha_rede_precos = df_precos.attrs.get("load_error") == "falha_rede"
+    df_precos, _corte, aviso_corte = _ae.cortar_precos(df_precos)
+    if aviso_corte:
+        aviso_lacuna(aviso_corte["mensagem"], codigo=aviso_corte["codigo"], entidade=tk)
 
     sem_banco = df_fin.empty and mult.empty
 
@@ -2886,18 +2647,13 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
     # ══════════════════════════════════════════════════════════════════════════
     if not df_precos.empty:
         _sec_hdr("📉 Preço da Ação")
-        detalhe_tecnico("Fonte: yfinance (histórico diário; ver nota de arquitetura "
-                        "A-011 — market.historical_prices só guarda 1 candle/mês).",
-                        codigo="b3.preco_fonte", entidade=tk)
+        detalhe_tecnico(_ae.FONTE_PRECO, codigo="b3.preco_fonte", entidade=tk)
 
-        periodos = {"1A": 365, "3A": 1095, "5A": 1825, "Máx": None}
-        sel_per = st.radio("Período", list(periodos.keys()),
-                           index=3, horizontal=True, key=f"b3_per_{tk}")
-        dias = periodos[sel_per]
-        df_p = df_precos.copy()
-        if dias:
-            cutoff = df_p["Data"].max() - pd.Timedelta(days=dias)
-            df_p = df_p[df_p["Data"] >= cutoff]
+        periodos = list(_ae.PERIODOS)
+        sel_per = st.radio("Período", periodos,
+                           index=periodos.index(_ae.PERIODO_PADRAO), horizontal=True,
+                           key=f"b3_per_{tk}")
+        df_p = _ae.filtrar_periodo(df_precos, sel_per)
 
         fig_preco = px.line(df_p, x="Data", y="Preco",
                             color_discrete_sequence=[_COR_INF])
@@ -2910,12 +2666,7 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
 
         # Retorno anual
         _sec_hdr("📊 Retorno Anual do Preço")
-        ret = retornos_anuais(df_precos["Data"], df_precos["Preco"])
-        # "2026 (até 28/10)": o ano aberto é acumulado no ano, não o do ano.
-        ret["Ano"]      = ret["Rotulo"]
-        ret["Positivo"] = ret["Retorno"] >= 0
-        ret["Texto"]    = ret["Retorno"].map(lambda v: f"{v:+.2f}%")
-        ret_sorted = ret.sort_values("Ano")
+        ret_sorted = _ae.retornos_do_preco(df_precos)
 
         fig_ret = px.bar(
             ret_sorted, x="Retorno", y="Ano", orientation="h",
@@ -2943,270 +2694,133 @@ def _tab_analise(df_set: pd.DataFrame) -> None:
     # ══════════════════════════════════════════════════════════════════════════
     if not sem_banco:
         _sec_hdr("📈 Crescimento Médio Anual (CAGR)")
-        c1, c2, c3, c4 = st.columns(4, gap="small")
-        for col, lbl, field in [
-            (c1, "Receita Líquida", "Receita_Liquida"),
-            (c2, "EBIT",            "EBIT"),
-            (c3, "Lucro Líquido",   "Lucro_Liquido"),
-            (c4, "Dividendos",      "Dividendos"),
-        ]:
-            df_src = df_fin
-            fonte = ""
-            if field == "Dividendos" and (df_fin.empty or "Dividendos" not in df_fin.columns):
-                # Soma de proventos por ano civil: o ano em curso entraria
-                # no CAGR como queda.
-                df_src = sem_ano_em_curso(df_yf_divs, "Data")
-                fonte = f" · fonte: {fonte_divs}"
-            cres = _cagr(df_src, field)
-            g = cres.taxa if cres is not None else None
-            subtitulo = (cres.legenda() if cres is not None else "Sem histórico") + fonte
-            with col:
-                st.markdown(
-                    _ind_card(lbl, _fg(g), subtitulo,
-                              _cor_val(g) if g is not None else _COR_NEU),
-                    unsafe_allow_html=True,
-                )
+        _render_cards(_cards_da_tela(_ae.cards_cagr(df_fin, df_yf_divs, fonte_divs)), n_cols=4)
 
         if not df_fin.empty:
             _sec_hdr("📋 Último Exercício Disponível")
-            r1, r2, r3, r4 = st.columns(4, gap="small")
-            for col, lbl, field, inv in [
-                (r1, "Receita Líquida", "Receita_Liquida", False),
-                (r2, "EBIT",           "EBIT",            False),
-                (r3, "Lucro Líquido",  "Lucro_Liquido",   False),
-                (r4, "Dívida Líquida", "Divida_Liquida",  True),
-            ]:
-                v = _last_val(df_fin, field)
-                with col:
-                    st.markdown(
-                        _ind_card(lbl, _fv(v), "Último registro no banco",
-                                  _cor_val(v, invert=inv) if v is not None else _COR_NEU),
-                        unsafe_allow_html=True,
-                    )
+            _render_cards(_cards_da_tela(_ae.cards_ultimo(df_fin)), n_cols=4)
 
         # Gráfico DRE histórico
-        if not df_fin.empty and "Data" in df_fin.columns:
+        dre = _ae.serie_dre(df_fin)
+        if _ae.tem_serie(df_fin):
             _sec_hdr("📊 Demonstrações Financeiras — Histórico")
+        if dre:
             # Fix auditoria 2026-07: "Dividendos" saiu deste gráfico — a coluna
-            # é soma anual POR AÇÃO (R$/ação: market.dividends.rate e backfill
-            # yfinance), unidade incompatível com Receita/EBIT/Lucro (R$ totais);
-            # no mesmo eixo a linha ficava achatada em ~0. Ganhou gráfico próprio.
-            cands_dre = [
-                ("Receita_Liquida", "Receita Líquida"), ("EBIT", "EBIT"),
-                ("Lucro_Liquido", "Lucro Líquido"), ("Patrimonio_Liquido", "Patrimônio Líquido"),
-                ("Divida_Liquida", "Dívida Líquida"), ("Divida_Total", "Dívida Total"),
-                ("Ativo_Total", "Ativo Total"),
-            ]
-            disp_dre = [(coluna, rotulo) for coluna, rotulo in cands_dre if coluna in df_fin.columns]
-            if disp_dre:
-                opcoes = [rotulo for _, rotulo in disp_dre]
-                deflt  = [x for x in ("Receita Líquida", "Lucro Líquido") if x in opcoes]
-                sel    = st.multiselect("Indicadores", opcoes, default=deflt or opcoes[:2],
-                                        key=f"b3_dre_sel_{tk}")
-                if sel:
-                    lbl2col  = {rotulo: coluna for coluna, rotulo in disp_dre}
-                    cols_sel = [lbl2col[rotulo] for rotulo in sel if rotulo in lbl2col]
-                    plot     = df_fin[["Data"] + cols_sel].copy()
-                    for c in cols_sel:
-                        plot[c] = pd.to_numeric(plot[c], errors="coerce")
-                    melt = plot.melt("Data", value_vars=cols_sel,
-                                     var_name="Indicador", value_name="Valor")
-                    melt["Indicador"] = melt["Indicador"].map({coluna: rotulo for coluna, rotulo in disp_dre})
-                    fig = px.line(melt, x="Data", y="Valor", color="Indicador", markers=True,
-                                  color_discrete_sequence=[
-                                      _COR_POS, _COR_INF, _COR_ALT, _COR_NEG,
-                                      "#9B59B6", "#E67E22", _COR_NEU])
-                    fig.update_layout(**_plot_layout(340))
-                    fig.update_yaxes(title="R$ (valores absolutos)")
-                    st.plotly_chart(fig, width="stretch",
-                                    config={"displayModeBar": False}, key=f"b3_dre_{tk}")
+            # é soma anual POR AÇÃO (R$/ação), unidade incompatível com
+            # Receita/EBIT/Lucro (R$ totais). Ganhou gráfico próprio.
+            opcoes = [dre["rotulos"][c] for c in dre["colunas"]]
+            deflt = [dre["rotulos"][c] for c in dre["padrao"]]
+            sel = st.multiselect("Indicadores", opcoes, default=deflt,
+                                 key=f"b3_dre_sel_{tk}")
+            if sel:
+                lbl2col = {rotulo: coluna for coluna, rotulo in dre["rotulos"].items()}
+                cols_sel = [lbl2col[rotulo] for rotulo in sel if rotulo in lbl2col]
+                melt = dre["tabela"].melt("Data", value_vars=cols_sel,
+                                          var_name="Indicador", value_name="Valor")
+                melt["Indicador"] = melt["Indicador"].map(dre["rotulos"])
+                fig = px.line(melt, x="Data", y="Valor", color="Indicador", markers=True,
+                              color_discrete_sequence=[
+                                  _COR_POS, _COR_INF, _COR_ALT, _COR_NEG,
+                                  "#9B59B6", "#E67E22", _COR_NEU])
+                fig.update_layout(**_plot_layout(340))
+                fig.update_yaxes(title="R$ (valores absolutos)")
+                st.plotly_chart(fig, width="stretch",
+                                config={"displayModeBar": False}, key=f"b3_dre_{tk}")
 
-            # Dividendos em gráfico próprio, com a unidade correta (R$/ação)
-            if "Dividendos" in df_fin.columns:
-                _div_plot = df_fin[["Data", "Dividendos"]].copy()
-                _div_plot["Dividendos"] = pd.to_numeric(
-                    _div_plot["Dividendos"], errors="coerce")
-                _div_plot = _div_plot.dropna()
-                if not _div_plot.empty:
-                    _sec_hdr("💰 Dividendos por ação")
-                    fig_dv = px.bar(_div_plot, x="Data", y="Dividendos",
-                                    color_discrete_sequence=[_COR_ALT])
-                    fig_dv.update_layout(**_plot_layout(240))
-                    fig_dv.update_yaxes(title="R$/ação (soma anual)")
-                    st.plotly_chart(fig_dv, width="stretch",
-                                    config={"displayModeBar": False},
-                                    key=f"b3_dre_divps_{tk}")
+        # Dividendos em gráfico próprio, com a unidade correta (R$/ação)
+        _div_plot = _ae.dividendos_por_acao(df_fin)
+        if not _div_plot.empty:
+            _sec_hdr("💰 Dividendos por ação")
+            fig_dv = px.bar(_div_plot, x="Data", y="Dividendos",
+                            color_discrete_sequence=[_COR_ALT])
+            fig_dv.update_layout(**_plot_layout(240))
+            fig_dv.update_yaxes(title="R$/ação (soma anual)")
+            st.plotly_chart(fig_dv, width="stretch",
+                            config={"displayModeBar": False},
+                            key=f"b3_dre_divps_{tk}")
 
-        # Histórico de Múltiplos (%) via tabela multiplos
-        if not df_mult_hist.empty and "Data" in df_mult_hist.columns:
+        # Histórico de Múltiplos (%) via tabela multiplos (decimal → %)
+        mh = _ae.serie_multiplos(df_mult_hist)
+        if _ae.tem_serie(df_mult_hist):
             _sec_hdr("📊 Gráfico de Múltiplos — Histórico")
-            pct_cols = [c for c in ("Margem_Liquida", "Margem_Operacional",
-                                     "ROE", "ROA", "ROIC", "DY", "Payout")
-                        if c in df_mult_hist.columns]
-            if pct_cols:
-                opcoes_m = [c.replace("_", " ") for c in pct_cols]
-                deflt_m  = opcoes_m[:2]
-                sel_m    = st.multiselect("Indicadores (%)", opcoes_m, default=deflt_m,
-                                          key=f"b3_mult_sel_{tk}")
-                if sel_m:
-                    m2col = {c.replace("_", " "): c for c in pct_cols}
-                    sel_cols = [m2col[s] for s in sel_m if s in m2col]
-                    pm = df_mult_hist[["Data"] + sel_cols].copy()
-                    for c in sel_cols:
-                        pm[c] = pd.to_numeric(pm[c], errors="coerce")
-                        pm[c] = pm[c] * 100.0  # decimal → % (ver _PCT_DECIMAL)
-                    melt_m = pm.melt("Data", value_vars=sel_cols,
-                                      var_name="Indicador", value_name="Valor (%)")
-                    melt_m["Indicador"] = melt_m["Indicador"].str.replace("_", " ")
-                    fig_m = px.bar(melt_m, x="Data", y="Valor (%)", color="Indicador",
-                                   barmode="group",
-                                   color_discrete_sequence=[
-                                       _COR_POS, _COR_INF, _COR_ALT, _COR_NEG,
-                                       "#9B59B6", "#E67E22"])
-                    fig_m.update_layout(**_plot_layout(300))
-                    st.plotly_chart(fig_m, width="stretch",
-                                    config={"displayModeBar": False}, key=f"b3_mhist_{tk}")
+        if mh:
+            opcoes_m = [mh["rotulos"][c] for c in mh["colunas"]]
+            sel_m = st.multiselect("Indicadores (%)", opcoes_m,
+                                   default=[mh["rotulos"][c] for c in mh["padrao"]],
+                                   key=f"b3_mult_sel_{tk}")
+            if sel_m:
+                m2col = {rotulo: c for c, rotulo in mh["rotulos"].items()}
+                sel_cols = [m2col[x] for x in sel_m if x in m2col]
+                melt_m = mh["tabela"].melt("Data", value_vars=sel_cols,
+                                           var_name="Indicador", value_name="Valor (%)")
+                melt_m["Indicador"] = melt_m["Indicador"].map(mh["rotulos"])
+                fig_m = px.bar(melt_m, x="Data", y="Valor (%)", color="Indicador",
+                               barmode="group",
+                               color_discrete_sequence=[
+                                   _COR_POS, _COR_INF, _COR_ALT, _COR_NEG,
+                                   "#9B59B6", "#E67E22"])
+                fig_m.update_layout(**_plot_layout(300))
+                st.plotly_chart(fig_m, width="stretch",
+                                config={"displayModeBar": False}, key=f"b3_mhist_{tk}")
 
-        # Fluxo de Caixa (condicional) — exige df não-vazio e coluna 'Data'
-        # (df vazio traz as colunas FC + 'data' minúscula sem renomear → quebraria
-        # o select df_fin[["Data"] + fco_cols] abaixo).
-        fco_cols = [c for c in ("FCO", "FCI", "FCF", "Fluxo_Caixa_Operacional",
-                                 "Fluxo_Caixa_Investimento", "Fluxo_Caixa_Livre")
-                    if c in df_fin.columns] if (not df_fin.empty and "Data" in df_fin.columns) else []
-        if fco_cols:
+        # Fluxo de Caixa (condicional) — exige df não-vazio e coluna 'Data'.
+        fluxo = _ae.fluxo_caixa(df_fin)
+        if fluxo:
             _sec_hdr("💰 Fluxo de Caixa")
-            labels_fco = {
-                "FCO": "FCO (Operacional)", "FCI": "FCI (Investimento)",
-                "FCF": "FCF (Livre)",
-                "Fluxo_Caixa_Operacional": "FCO (Operacional)",
-                "Fluxo_Caixa_Investimento": "FCI (Investimento)",
-                "Fluxo_Caixa_Livre": "FCF (Livre)",
-            }
-            kpi_cols = st.columns(len(fco_cols), gap="small")
-            for idx, fc in enumerate(fco_cols):
-                v = _last_val(df_fin, fc)
-                lbl = labels_fco.get(fc, fc)
-                with kpi_cols[idx]:
-                    st.markdown(
-                        _ind_card(lbl, _fv(v), "Fonte: BD",
-                                  _cor_val(v) if v is not None else _COR_NEU),
-                        unsafe_allow_html=True,
-                    )
-            plot_fc = df_fin[["Data"] + fco_cols].copy()
-            for c in fco_cols:
-                plot_fc[c] = pd.to_numeric(plot_fc[c], errors="coerce")
-            melt_fc = plot_fc.melt("Data", value_vars=fco_cols,
-                                    var_name="Fluxo", value_name="Valor")
-            melt_fc["Fluxo"] = melt_fc["Fluxo"].map(labels_fco)
+            _render_cards(_cards_da_tela(fluxo["cards"]), n_cols=len(fluxo["cards"]))
+            melt_fc = fluxo["tabela"].melt("Data", value_vars=fluxo["colunas"],
+                                           var_name="Fluxo", value_name="Valor")
+            melt_fc["Fluxo"] = melt_fc["Fluxo"].map(fluxo["rotulos"])
             fig_fc = px.bar(melt_fc, x="Data", y="Valor", color="Fluxo", barmode="group",
-                             color_discrete_sequence=[_COR_POS, _COR_NEG, _COR_INF])
+                            color_discrete_sequence=[_COR_POS, _COR_NEG, _COR_INF])
             fig_fc.update_layout(**_plot_layout(300))
             st.plotly_chart(fig_fc, width="stretch",
                             config={"displayModeBar": False}, key=f"b3_fco_{tk}")
 
         # Estrutura de Capital e Dívida
-        _cap_map = [
-            ("Caixa",             ["Caixa", "Caixa_Equivalentes", "Disponibilidades"], False),
-            ("Dívida CP",         ["Divida_CP", "Divida_Curto_Prazo"],                  True),
-            ("Dívida LP",         ["Divida_LP", "Divida_Longo_Prazo"],                  True),
-            ("Dívida Total",      ["Divida_Total"],                                      True),
-            ("Dívida Líquida",    ["Divida_Liquida"],                                    True),
-            ("Patrimônio Líquido",["Patrimonio_Liquido"],                                False),
-        ]
-        # resolve qual coluna usar para cada item
-        _cap_disp = []
-        for lbl, candidatos_c, inv in _cap_map:
-            col_found = next((c for c in candidatos_c if c in df_fin.columns), None)
-            if col_found:
-                _cap_disp.append((lbl, col_found, inv))
-
-        if _cap_disp:
+        capital = _ae.estrutura_capital(df_fin)
+        if capital:
             _sec_hdr("🏛️ Estrutura de Capital e Dívida")
-            kpi_c = st.columns(len(_cap_disp), gap="small")
-            for idx, (lbl, col_c, inv) in enumerate(_cap_disp):
-                v = _last_val(df_fin, col_c)
-                with kpi_c[idx]:
-                    st.markdown(
-                        _ind_card(lbl, _fv(v), "Último período disponível",
-                                  _cor_val(v, invert=inv) if v is not None else _COR_NEU),
-                        unsafe_allow_html=True,
-                    )
+            _render_cards(_cards_da_tela(capital["cards"]), n_cols=len(capital["cards"]))
             # Gráfico histórico: Caixa, Dívida CP, Dívida LP
-            _chart_cap_cols = [c for lbl, c, _ in _cap_disp
-                               if any(k in c for k in ("Caixa", "Divida_CP", "Divida_LP",
-                                                        "Disponib", "Curto", "Longo"))]
-            if _chart_cap_cols and "Data" in df_fin.columns:
-                plot_cap = df_fin[["Data"] + _chart_cap_cols].copy()
-                for c in _chart_cap_cols:
-                    plot_cap[c] = pd.to_numeric(plot_cap[c], errors="coerce")
-                lbl_map = {c: lbl for lbl, c, _ in _cap_disp}
-                melt_cap = plot_cap.melt("Data", value_vars=_chart_cap_cols,
-                                          var_name="Item", value_name="Valor (R$)")
-                melt_cap["Item"] = melt_cap["Item"].map(lbl_map)
+            if capital["colunas"]:
+                melt_cap = capital["tabela"].melt("Data", value_vars=capital["colunas"],
+                                                  var_name="Item", value_name="Valor (R$)")
+                melt_cap["Item"] = melt_cap["Item"].map(capital["rotulos"])
                 fig_cap = px.bar(melt_cap, x="Data", y="Valor (R$)", color="Item",
-                                  barmode="group",
-                                  color_discrete_sequence=[_COR_POS, _COR_ALT, _COR_NEG])
+                                 barmode="group",
+                                 color_discrete_sequence=[_COR_POS, _COR_ALT, _COR_NEG])
                 fig_cap.update_layout(**_plot_layout(300))
                 st.plotly_chart(fig_cap, width="stretch",
                                 config={"displayModeBar": False}, key=f"b3_cap_{tk}")
 
     elif df_precos.empty:
-        if df_precos.attrs.get("load_error") == "falha_rede":
-            st.info("O histórico de preços não está disponível no momento.")
-            aviso_lacuna(
-                "Não foi possível carregar o histórico de preços: falha de "
-                "rede/timeout ao consultar a yfinance. Não é um problema de "
-                "configuração de banco.",
-                codigo="tela.b3.historico_precos_falha_rede", entidade=tk)
-        elif sem_banco:
-            st.info(f"**{tk}** ainda não tem dados publicados para análise.")
+        # A falha de rede vem de df_precos.attrs.get("load_error") == "falha_rede",
+        # lido antes do corte do preço ajustado.
+        varredura = ""
+        if not falha_rede_precos and sem_banco:
             from core.varredura_armazem import resumo_para_tela
 
             varredura = resumo_para_tela("b3", tk)
-            if varredura:
-                st.caption(varredura)
-            aviso_lacuna(
-                f"{tk} é um ticker conhecido, mas não há preço nem "
-                "fundamentos publicados para ele. Costuma ser papel de baixa "
-                f"liquidez ou recém-listado, ainda sem safra de dados. {varredura}",
-                codigo="tela.b3.ticker_sem_dados", entidade=tk)
-        else:
-            st.info("O gráfico de preço não está disponível no momento.")
-            aviso_lacuna(
-                f"Sem histórico de preços para {tk} na yfinance. Os "
-                "fundamentos seguem vindo do banco — só o gráfico de "
-                "preço ficou vazio.",
-                codigo="tela.b3.historico_precos_vazio", entidade=tk)
+        vazio = _ae.sem_precos(tk, falha_rede=falha_rede_precos, sem_banco=sem_banco,
+                               varredura=varredura)
+        st.info(vazio["info"])
+        if vazio["varredura"]:
+            st.caption(vazio["varredura"])
+        aviso_lacuna(vazio["aviso"]["mensagem"], codigo=vazio["aviso"]["codigo"], entidade=tk)
 
     # ══════════════════════════════════════════════════════════════════════════
     # SEÇÃO 3 — Múltiplos Fundamentalistas (agrupados)
     # ══════════════════════════════════════════════════════════════════════════
-    _sec_hdr("📐 Rentabilidade")
-    inds_rent = _build_indicators(mult, fontes=fontes_recon, grupo="rentabilidade")
-    if any(v != "—" for _, v, _, _ in inds_rent):
-        _render_cards(inds_rent, n_cols=3)
-    else:
-        st.caption("Dados de rentabilidade não disponíveis.")
-        aviso_lacuna("Indicadores de rentabilidade sem dado para o ativo.",
-                     codigo="tela.b3.indicadores_rentabilidade_ausentes", entidade=tk)
-
-    _sec_hdr("💹 Valuation")
-    inds_val = _build_indicators(mult, fontes=fontes_recon, grupo="valuation")
-    if any(v != "—" for _, v, _, _ in inds_val):
-        _render_cards(inds_val, n_cols=4)
-    else:
-        st.caption("Dados de valuation não disponíveis.")
-        aviso_lacuna("Indicadores de valuation sem dado para o ativo.",
-                     codigo="tela.b3.indicadores_valuation_ausentes", entidade=tk)
-
-    _sec_hdr("🏗️ Estrutura de Capital")
-    inds_est = _build_indicators(mult, fontes=fontes_recon, grupo="estrutura")
-    if any(v != "—" for _, v, _, _ in inds_est):
-        _render_cards(inds_est, n_cols=3)
-    else:
-        st.caption("Dados de estrutura não disponíveis.")
-        aviso_lacuna("Indicadores de estrutura sem dado para o ativo.",
-                     codigo="tela.b3.indicadores_estrutura_ausentes", entidade=tk)
+    for grupo, titulo, n_cols in _ae.GRUPOS:
+        _sec_hdr(titulo)
+        inds = _build_indicators(mult, fontes=fontes_recon, grupo=grupo)
+        if any(v != "—" for _, v, _, _ in inds):
+            _render_cards(inds, n_cols=n_cols)
+        else:
+            legenda, aviso = _ae.indicadores_ausentes(grupo)
+            st.caption(legenda)
+            aviso_lacuna(aviso["mensagem"], codigo=aviso["codigo"], entidade=tk)
 
     _sec_hdr("🏆 Score e critérios de avaliação")
     _render_b3_score_dashboard(tk, mult, df_set)

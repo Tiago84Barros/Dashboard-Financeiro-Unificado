@@ -175,8 +175,11 @@ db.load_multiplos = lambda *a, **k: pd.Series(dtype=object)
     assert "falha de rede" not in texto.lower()
     assert "yfinance" not in texto.lower()
     assert "Cotação indisponível" in texto
+    # A regra da cotação mora no core (a API web usa a mesma); a tela só a chama.
     corpo = inspect.getsource(b3._tab_analise)
-    assert 'codigo="tela.b3.cotacao_falha_rede"' in corpo
+    assert "_ae.cotacao(" in corpo
+    import core.analise_empresa_b3 as ae
+    assert '"tela.b3.cotacao_falha_rede"' in inspect.getsource(ae.cotacao)
 
 
 def test_ui_usa_fonte_market_first_para_dividendos_quando_disponivel():
