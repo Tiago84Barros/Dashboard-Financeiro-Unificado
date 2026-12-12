@@ -6,21 +6,13 @@ import { useRespostaAtual } from "@/kit/useRespostaAtual"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSetoresB3 } from "./api"
 import { AbaAvaliacaoB3 } from "./Avaliacao"
+import { AbaCarteira20B3 } from "./Carteira20"
 import { AbaCriacaoB3 } from "./Criacao"
 import { AbaEmpresaB3 } from "./Empresa"
 import type { SetoresB3 } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
-
-/** Aba que ainda não veio para a web: diz onde ela está hoje. */
-function NoStreamlit({ nome }: { nome: string }) {
-  return (
-    <p className="mt-4 rounded-lg border px-3 py-3 text-sm" style={{ ...borda, ...suave }}>
-      {nome} ainda não está na web. Por enquanto, use esta aba no app em Streamlit.
-    </p>
-  )
-}
 
 function Conteudo({ d: inicial }: { d: SetoresB3 }) {
   // Cabeçalho, avisos, detalhes e cards vêm da mesma resposta, também depois do "Mostrar mais".
@@ -46,7 +38,7 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
         { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <AbaEmpresaB3 /> },
         { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: <AbaCriacaoB3 /> },
         { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <AbaAvaliacaoB3 /> },
-        { id: "carteira20", rotulo: "📒 Carteira 20", conteudo: <NoStreamlit nome="A Carteira 20" /> },
+        { id: "carteira20", rotulo: "📒 Carteira 20", conteudo: <AbaCarteira20B3 /> },
       ]} />
       <DetalhesTecnicos detalhes={d.detalhes} />
     </div>
@@ -54,8 +46,8 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
 }
 
 /**
- * Tela 🏢 Empresas B3 (etapas 6a, 6b, 6c e 6d): só leitura — a lista de ações da B3 por setor, com "Mostrar mais", a
- * análise de uma empresa, os controles da Criação de Portfólio e a carteira salva na Avaliação. A Carteira 20 segue no Streamlit.
+ * Tela 🏢 Empresas B3 (etapas 6a a 6e): só leitura — a lista de ações da B3 por setor, com "Mostrar mais", a
+ * análise de uma empresa, os controles da Criação de Portfólio e a carteira salva na Avaliação e o registro da Carteira 20.
  */
 export function TelaEmpresasB3() {
   return (
