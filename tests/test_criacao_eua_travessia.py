@@ -192,3 +192,10 @@ def test_travessia_junta_ciclo_e_estilos():
     assert t["titulo_ciclo"] == cr.TITULO_CICLO
     assert t["ciclo"] == cr.dados_ciclo(frame)
     assert t["estilos"] == cr.dados_estilos(frame)
+    # Os cabeçalhos são os que a view antiga usava no rename.
+    assert [(c["chave"], c["rotulo"]) for c in t["colunas_ciclo"]] == [
+        ("ticker", "Ticker"), ("veredito", "Veredito"), ("razao", "Razão de margem"),
+        ("margem_normal", "Margem normal"), ("margem_crise", "Margem na crise"),
+        ("crises", "Crises medidas")]
+    assert [c["chave"] for c in t["colunas_ciclo"] if c["pct"]] == [
+        "margem_normal", "margem_crise"]

@@ -693,6 +693,15 @@ def pontos_dispersao(holdings: pd.DataFrame | None) -> list[dict[str, Any]]:
 # ------------------------------------------------------ travessia de recessão ---
 
 TITULO_CICLO = "Travessia de recessão — medida, não inferida do setor"
+# (chave da linha, cabeçalho na tela, mostrada como "x,x%").
+COLUNAS_CICLO = (
+    ("ticker", "Ticker", False),
+    ("veredito", "Veredito", False),
+    ("razao", "Razão de margem", False),
+    ("margem_normal", "Margem normal", True),
+    ("margem_crise", "Margem na crise", True),
+    ("crises", "Crises medidas", False),
+)
 CICLO_INDISPONIVEL = "Esta análise não está disponível no momento."
 CICLO_SEM_SERIE = ("Sem série anual suficiente neste recorte para medir margem de "
                    "crise. No app publicado, exige vitrine republicada.")
@@ -843,4 +852,6 @@ def dados_travessia(holdings: pd.DataFrame | None) -> dict[str, Any] | None:
     if ciclo is None:
         return None
     return {"titulo_ciclo": TITULO_CICLO, "ciclo": ciclo,
+            "colunas_ciclo": [{"chave": c, "rotulo": r, "pct": p}
+                              for c, r, p in COLUNAS_CICLO],
             "estilos": dados_estilos(holdings)}

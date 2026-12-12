@@ -726,15 +726,12 @@ def _render_us_ciclo(entry: pd.DataFrame) -> None:
     st.caption(dados["legenda"])
 
     if dados["linhas"]:
-        tabela = pd.DataFrame(dados["linhas"]).rename(columns={
-            "ticker": "Ticker", "veredito": "Veredito", "razao": "Razão de margem",
-            "margem_normal": "Margem normal", "margem_crise": "Margem na crise",
-            "crises": "Crises medidas"})
+        tabela = pd.DataFrame(dados["linhas"]).rename(
+            columns={c: r for c, r, _ in _criacao.COLUNAS_CICLO})
         st.dataframe(tabela, hide_index=True, width="stretch",
                      column_config={
-                         "Margem normal": st.column_config.NumberColumn(format="%.1f%%"),
-                         "Margem na crise": st.column_config.NumberColumn(format="%.1f%%"),
-                     })
+                         r: st.column_config.NumberColumn(format="%.1f%%")
+                         for _, r, pct in _criacao.COLUNAS_CICLO if pct})
         st.caption(dados["ordem"])
 
 
