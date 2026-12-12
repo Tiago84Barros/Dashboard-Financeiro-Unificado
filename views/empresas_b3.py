@@ -16,7 +16,6 @@ from __future__ import annotations
 import difflib
 import html
 import logging
-import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -44,6 +43,18 @@ from core.crescimento import (
     retornos_anuais,
     sem_ano_em_curso,
     ultimo_preco_nao_positivo,
+)
+from core.empresas_b3_setores import (
+    AVISO_CADASTRO_VAZIO,
+    AVISO_CADASTRO_VAZIO_ABA,
+    CDN_LOGOS,
+    INFO_INDISPONIVEL,
+    ROTULO_SEM_SETOR_B3,
+    SEM_ACOES,
+    aviso_do_cadastro,
+    eh_acao,
+    logo_url,
+    so_acoes,
 )
 from core.llm_context_ativo import build_b3_ativo_context
 from core.market_companies import normalize_b3_companies
@@ -137,15 +148,8 @@ def _avisar_fonte_precos(df: pd.DataFrame, uso: str) -> None:
             codigo="tela.b3.precos_indisponiveis", nivel="warning")
 
 
-# Variável que realmente resolve a conexão desde o cutover de 2026-07;
-# `SUPABASE_DB_URL_B3` só alimenta o fallback legado de `core/b3_db.py`.
-VAR_CONEXAO = (
-    "`SUPABASE_UNIFICADO_URL` (ou `DATABASE_URL` / `SUPABASE_DB_URL`) "
-    "no `.env` ou nos secrets do Streamlit Cloud"
-)
-
 # ── Constantes ────────────────────────────────────────────────────────────────
-_CDN = "https://raw.githubusercontent.com/thefintz/icones-b3/main/icones"
+_CDN = CDN_LOGOS
 
 
 # Campos % do market.* — decimal por contrato (``core.data_quality.PCT_FIELDS``:
@@ -244,9 +248,7 @@ def _fg(v) -> str:
         return "—"
 
 
-def _logo_url(ticker: str) -> str:
-    tk = ticker.strip().upper().replace(".SA", "")
-    return f"{_CDN}/{tk}.png"
+_logo_url = logo_url
 
 
 def _cor_val(v, invert: bool = False) -> str:
@@ -665,52 +667,20 @@ def _yf_trailing12m_divs(ticker: str) -> float:
 # TAB 1 — Empresas por Setor
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _eh_acao(ticker: str, nome: str = "") -> bool:
-    """
-    True só para AÇÕES (ON/PN/units de empresas); filtra FIIs, ETFs, BDRs e
-    subscrições do card. Critério por sufixo do ticker B3:
-      3/4/5/6/7/8 → ON/PN/PNA/PNB/PNC/PND (ação);
-      11          → unit: ação só se tiver nome real (senão é FII/ETF);
-      demais (34/35/32, 3511, 211, 12…) → BDR/subscrição/outro → não-ação.
-    """
-    ticker_norm = str(ticker).strip().upper().replace(".SA", "")
-    # Código padrão B3: raiz de quatro caracteres alfanuméricos + classe.
-    # Evita resíduos corrompidos do legado como "C3" e "K3".
-    if not re.fullmatch(r"[A-Z0-9]{4}\d{1,2}", ticker_norm):
-        return False
-    m = re.search(r"(\d+)$", ticker_norm)
-    if not m:
-        return False
-    num = m.group(1)
-    if num in {"3", "4", "5", "6", "7", "8"}:
-        return True
-    if num == "11":
-        n = str(nome or "").strip()
-        return n != "" and n.upper() != str(ticker).strip().upper()
-    return False
-
-
-def _so_acoes(df_set: pd.DataFrame) -> pd.DataFrame:
-    """Mantém só ações no card de Empresas B3 (remove FIIs/ETFs/BDRs)."""
-    if df_set.empty or "ticker" not in df_set.columns:
-        return df_set
-    mask = df_set.apply(
-        lambda r: _eh_acao(r["ticker"], r.get("nome_empresa", "")), axis=1)
-    return df_set[mask].reset_index(drop=True)
+# A regra mora em ``core.empresas_b3_setores`` (a mesma da API da web).
+_eh_acao = eh_acao
+_so_acoes = so_acoes
 
 
 def _tab_empresas(df_set: pd.DataFrame) -> None:
     if df_set.empty:
-        st.info("Esta análise não está disponível no momento.")
-        aviso_lacuna(
-            "O cadastro de setores voltou vazio — o app não conseguiu ler o "
-            "banco. Confira " + VAR_CONEXAO + ".",
-            codigo="tela.b3.cadastro_setores_vazio")
+        st.info(INFO_INDISPONIVEL)
+        aviso_lacuna(AVISO_CADASTRO_VAZIO_ABA, codigo="tela.b3.cadastro_setores_vazio")
         return
     # Card mostra só AÇÕES — remove FIIs, ETFs, BDRs e subscrições.
     df_set = _so_acoes(df_set)
     if df_set.empty:
-        st.info("Nenhuma ação encontrada na lista de setores.")
+        st.info(SEM_ACOES)
         return
     # Sem busca por ticker: a navegação desta aba é por setor, e o botão
     # "Analisar" de cada card já leva à Análise de Empresa.
@@ -718,7 +688,7 @@ def _tab_empresas(df_set: pd.DataFrame) -> None:
     render_sector_grid(
         companies, key_prefix="b3", selected_ticker=st.session_state.get("b3_ticker_sel"),
         selected_state_key="b3_ticker_sel", active_state_key="b3_active_tab",
-        unclassified_label="Sem classificação setorial B3",
+        unclassified_label=ROTULO_SEM_SETOR_B3,
     )
 
 
@@ -3303,18 +3273,11 @@ def render() -> None:
     # histórico de múltiplos, preços) podem cair na reserva depois deste ponto.
     slot_reserva = st.empty()
 
-    if df_set.empty:
-        aviso_lacuna(
-            "Cadastro de setores vazio — o app não conseguiu ler o banco. "
-            "Confira " + VAR_CONEXAO + ".",
-            codigo="tela.b3.cadastro_setores_vazio_cabecalho")
-    elif fallback_legado:
-        aviso_lacuna(
-            "Taxonomia setorial via fonte legada (`public.setores`, banco "
-            "resolvido separadamente do restante do app) — a fonte primária "
-            "(`market.*`) falhou ou está vazia. Classificação de setor/subsetor "
-            "pode divergir/estar desatualizada em relação às demais telas.",
-            codigo="tela.b3.taxonomia_fonte_legada")
+    aviso_cadastro = aviso_do_cadastro(df_set, fallback_legado)
+    if aviso_cadastro == AVISO_CADASTRO_VAZIO:
+        aviso_lacuna(aviso_cadastro, codigo="tela.b3.cadastro_setores_vazio_cabecalho")
+    elif aviso_cadastro:
+        aviso_lacuna(aviso_cadastro, codigo="tela.b3.taxonomia_fonte_legada")
 
     active = render_market_tabs(state_key="b3_active_tab", key_prefix="b3",
                                 itens=NAV_ITEMS_B3)

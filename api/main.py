@@ -14,6 +14,7 @@ from api.telas import (
     controle_financeiro,
     dashboard_geral,
     empresas_americanas,
+    empresas_b3,
     investimentos,
     portfolio_global,
 )
@@ -28,7 +29,7 @@ HOSTS_PERMITIDOS = ["127.0.0.1", "localhost"]
 # Uma entrada por tela migrada. Tela nova = roteador novo em api/telas/ + linha aqui.
 ROTEADORES: list[APIRouter] = [
     dashboard_geral.router, controle_cnpj.router, controle_financeiro.router, investimentos.router,
-    portfolio_global.router, empresas_americanas.router,
+    portfolio_global.router, empresas_americanas.router, empresas_b3.router,
 ]
 
 app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)

@@ -1,0 +1,60 @@
+import { Abas } from "@/kit/Abas"
+import { Avisos } from "@/kit/Avisos"
+import { CarregaDados } from "@/kit/CarregaDados"
+import { GradeSetores } from "@/kit/GradeSetores"
+import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { buscarSetoresB3 } from "./api"
+import type { SetoresB3 } from "./tipos"
+
+const suave = { color: "var(--texto-suave)" }
+const borda = { borderColor: "var(--borda)" }
+
+/** Aba que ainda não veio para a web: diz onde ela está hoje. */
+function NoStreamlit({ nome }: { nome: string }) {
+  return (
+    <p className="mt-4 rounded-lg border px-3 py-3 text-sm" style={{ ...borda, ...suave }}>
+      {nome} ainda não está na web. Por enquanto, use esta aba no app em Streamlit.
+    </p>
+  )
+}
+
+function Conteudo({ d }: { d: SetoresB3 }) {
+  return (
+    <div className="space-y-4">
+      <header>
+        <h2 className="text-xl font-semibold">{d.titulo}</h2>
+        <p className="text-sm" style={suave}>{d.subtitulo}</p>
+        <div className="mt-2 flex flex-wrap gap-2 text-xs">
+          {d.metadados.filter((m) => m.valor).map((m) => (
+            <span key={m.rotulo} className="rounded-full border px-3 py-1" style={borda}>
+              {m.rotulo}: <strong>{m.valor}</strong>
+            </span>
+          ))}
+        </div>
+        <p className="mt-2 text-xs" style={suave}>{d.nota}</p>
+      </header>
+      <Avisos avisos={d.avisos} />
+      <Abas rotulo="Empresas B3" abas={[
+        { id: "setores", rotulo: "🏢 Empresas por Setor",
+          conteudo: <div className="pt-4"><GradeSetores inicial={d} maisCards={buscarSetoresB3} /></div> },
+        { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <NoStreamlit nome="A Análise de Empresa" /> },
+        { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: <NoStreamlit nome="A Criação de Portfólio" /> },
+        { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <NoStreamlit nome="A Avaliação de Portfólio" /> },
+        { id: "carteira20", rotulo: "📒 Carteira 20", conteudo: <NoStreamlit nome="A Carteira 20" /> },
+      ]} />
+      <DetalhesTecnicos detalhes={d.detalhes} />
+    </div>
+  )
+}
+
+/**
+ * Tela 🏢 Empresas B3 (etapa 6a): só leitura — a lista de ações da B3 por setor, com "Mostrar mais". As outras
+ * quatro abas seguem no Streamlit até as próximas etapas.
+ */
+export function TelaEmpresasB3() {
+  return (
+    <CarregaDados buscar={() => buscarSetoresB3()} chave="setores">
+      {(d) => <Conteudo d={d} />}
+    </CarregaDados>
+  )
+}
