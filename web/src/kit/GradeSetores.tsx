@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRota } from "@/lib/rota"
 
 /** Card de empresa, como `core.empresas_por_setor.card`. */
@@ -65,23 +65,30 @@ function Setor({ g }: { g: GrupoSetor }) {
 
 /**
  * Grade de empresas por setor com "Mostrar mais", como `render_sector_grid` do Streamlit. `maisCards` pede de novo
- * à API com o limite novo; a lista fica na tela enquanto espera.
+ * à API com o limite novo; a lista fica na tela enquanto espera. A resposta nova sobe por `aoCarregar`: a tela
+ * guarda a resposta inteira (`useRespostaAtual`), e avisos e detalhes acompanham os cards.
  */
-export function GradeSetores<T extends DadosGrade>({ inicial, maisCards }: {
-  inicial: T
+export function GradeSetores<T extends DadosGrade>({ dados: d, aoCarregar, maisCards }: {
+  dados: T
+  aoCarregar: (nova: T) => void
   maisCards: (limite: number) => Promise<T>
 }) {
-  const [d, setD] = useState(inicial)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  // Resposta que chega depois de a grade sair da tela (uma busca nova) não sobe.
+  const viva = useRef(true)
+  useEffect(() => {
+    viva.current = true
+    return () => { viva.current = false }
+  }, [])
 
   const mostrarMais = () => {
     setCarregando(true)
     setErro(null)
     maisCards(d.limite + d.pagina)
-      .then(setD)
-      .catch((e: unknown) => setErro(e instanceof Error ? e.message : String(e)))
-      .finally(() => setCarregando(false))
+      .then((nova) => { if (viva.current) aoCarregar(nova) })
+      .catch((e: unknown) => { if (viva.current) setErro(e instanceof Error ? e.message : String(e)) })
+      .finally(() => { if (viva.current) setCarregando(false) })
   }
 
   if (d.vazio) return <p style={suave}>{d.vazio}</p>

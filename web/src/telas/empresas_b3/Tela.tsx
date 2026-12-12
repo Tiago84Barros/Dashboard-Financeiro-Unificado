@@ -2,6 +2,7 @@ import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { GradeSetores } from "@/kit/GradeSetores"
+import { useRespostaAtual } from "@/kit/useRespostaAtual"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSetoresB3 } from "./api"
 import type { SetoresB3 } from "./tipos"
@@ -18,7 +19,9 @@ function NoStreamlit({ nome }: { nome: string }) {
   )
 }
 
-function Conteudo({ d }: { d: SetoresB3 }) {
+function Conteudo({ d: inicial }: { d: SetoresB3 }) {
+  // Cabeçalho, avisos, detalhes e cards vêm da mesma resposta, também depois do "Mostrar mais".
+  const [d, trocar] = useRespostaAtual(inicial)
   return (
     <div className="space-y-4">
       <header>
@@ -36,7 +39,7 @@ function Conteudo({ d }: { d: SetoresB3 }) {
       <Avisos avisos={d.avisos} />
       <Abas rotulo="Empresas B3" abas={[
         { id: "setores", rotulo: "🏢 Empresas por Setor",
-          conteudo: <div className="pt-4"><GradeSetores inicial={d} maisCards={buscarSetoresB3} /></div> },
+          conteudo: <div className="pt-4"><GradeSetores dados={d} aoCarregar={trocar} maisCards={buscarSetoresB3} /></div> },
         { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <NoStreamlit nome="A Análise de Empresa" /> },
         { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: <NoStreamlit nome="A Criação de Portfólio" /> },
         { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <NoStreamlit nome="A Avaliação de Portfólio" /> },

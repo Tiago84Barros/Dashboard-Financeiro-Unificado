@@ -75,6 +75,16 @@ describe("TelaEmpresasAmericanas", () => {
     expect(chamadas()[1].searchParams.has("busca")).toBe(false)
   })
 
+  it("Mostrar mais troca também os avisos e detalhes pelos da resposta nova", async () => {
+    mockar((u) => ({ corpo: u.searchParams.get("limite") === "4"
+      ? { ...completo, avisos: ["Aviso sintético novo."], detalhes: ["Detalhe sintético novo."] }
+      : base }))
+    render(<TelaEmpresasAmericanas />)
+    fireEvent.click(await screen.findByRole("button", { name: "Mostrar mais empresas (1 restantes)" }))
+    expect(await screen.findByText(/Aviso sintético novo\./)).toBeTruthy()
+    expect(screen.getByText("Detalhe sintético novo.")).toBeTruthy()
+  })
+
   it("busca pela caixa e mostra a nota de nomes parecidos", async () => {
     const chamadas = mockar((u) => ({ corpo: u.searchParams.get("busca") === "brav"
       ? { ...base, busca: "brav", nota_busca: "Nenhuma correspondência exata — mostrando nomes parecidos." }
@@ -85,6 +95,21 @@ describe("TelaEmpresasAmericanas", () => {
     expect(await screen.findByText(/mostrando nomes parecidos/)).toBeTruthy()
     expect(chamadas()[1].searchParams.get("busca")).toBe("brav")
     expect((screen.getByRole("searchbox", { name: "Buscar empresa" }) as HTMLInputElement).value).toBe("brav")
+  })
+
+  it("busca nova depois do Mostrar mais volta à resposta da busca", async () => {
+    mockar((u) => ({ corpo: u.searchParams.get("busca") === "brav"
+      ? { ...base, busca: "brav", avisos: ["Aviso sintético da busca."] }
+      : u.searchParams.get("limite") === "4" ? { ...completo, avisos: ["Aviso sintético da página."] } : base }))
+    render(<TelaEmpresasAmericanas />)
+    fireEvent.click(await screen.findByRole("button", { name: "Mostrar mais empresas (1 restantes)" }))
+    expect(await screen.findByText(/Aviso sintético da página\./)).toBeTruthy()
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar empresa" }), { target: { value: "brav" } })
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }))
+    expect(await screen.findByText(/Aviso sintético da busca\./)).toBeTruthy()
+    expect(screen.queryByText(/Aviso sintético da página/)).toBeNull()
+    expect(screen.queryByTestId("card-USAA")).toBeNull()
+    expect(screen.getByRole("button", { name: "Mostrar mais empresas (1 restantes)" })).toBeTruthy()
   })
 
   it("ticker exato na busca abre a aba de análise com o ticker no endereço", async () => {

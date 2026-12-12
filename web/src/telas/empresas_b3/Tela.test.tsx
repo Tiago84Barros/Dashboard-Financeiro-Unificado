@@ -73,6 +73,16 @@ describe("TelaEmpresasB3", () => {
     expect(chamadas()[1].searchParams.get("limite")).toBe("4")
   })
 
+  it("Mostrar mais troca também os avisos e detalhes pelos da resposta nova", async () => {
+    mockar((u) => ({ corpo: u.searchParams.get("limite") === "4"
+      ? { ...completo, avisos: ["Aviso sintético da reserva."], detalhes: ["Detalhe sintético da reserva."] }
+      : base }))
+    render(<TelaEmpresasB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Mostrar mais empresas (1 restantes)" }))
+    expect(await screen.findByText(/Aviso sintético da reserva\./)).toBeTruthy()
+    expect(screen.getByText("Detalhe sintético da reserva.")).toBeTruthy()
+  })
+
   it("lista vazia mostra a frase da API; avisos e detalhes aparecem", async () => {
     mockar(() => ({ corpo: { ...base, vazio: "Esta análise não está disponível no momento.", setores: [], total: 0,
       mostradas: 0, restantes: 0, avisos: ["A lista de empresas da B3 não pôde ser lida agora."],

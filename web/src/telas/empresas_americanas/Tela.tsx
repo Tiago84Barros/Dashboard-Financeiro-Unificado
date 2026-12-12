@@ -4,6 +4,7 @@ import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { GradeSetores } from "@/kit/GradeSetores"
+import { useRespostaAtual } from "@/kit/useRespostaAtual"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSetores } from "./api"
@@ -39,23 +40,25 @@ function Busca({ valor, aoBuscar }: { valor: string; aoBuscar: (b: string) => vo
   )
 }
 
-function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => void }) {
+function Conteudo({ d: resposta, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => void }) {
   const abrir = useAbrirAnalise()
+  // Cabeçalho, avisos, detalhes e cards vêm da mesma resposta, também depois do "Mostrar mais".
+  const [d, trocar] = useRespostaAtual(resposta)
   // Ticker exato na busca abre a análise, uma vez por resposta (como o Streamlit troca de aba no rerun).
   const aberto = useRef<SetoresEua | null>(null)
   useEffect(() => {
-    if (d.abrir && aberto.current !== d) {
-      aberto.current = d
-      abrir(d.abrir)
+    if (resposta.abrir && aberto.current !== resposta) {
+      aberto.current = resposta
+      abrir(resposta.abrir)
     }
-  }, [d, abrir])
+  }, [resposta, abrir])
   const setores = (
     <div className="space-y-4 pt-4">
       <Busca valor={d.busca} aoBuscar={aoBuscar} />
       {d.nota_abrir && <p role="status" className="rounded-lg border px-3 py-2 text-sm" style={borda}>{d.nota_abrir}</p>}
       {d.nota_busca && <p className="text-sm" style={suave}>{d.nota_busca}</p>}
-      <GradeSetores key={`${d.busca}|${d.limite}`} inicial={d}
-                    maisCards={(limite) => buscarSetores(d.busca, limite)} />
+      <GradeSetores key={resposta.busca} dados={d} aoCarregar={trocar}
+                    maisCards={(limite) => buscarSetores(resposta.busca, limite)} />
     </div>
   )
   return (
