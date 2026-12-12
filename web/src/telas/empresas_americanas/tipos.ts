@@ -1,10 +1,9 @@
+import type { GrupoSetor } from "@/kit/GradeSetores"
 import type { PontoCurva, SerieCurva } from "@/kit/GraficoCurvaCapital"
 import type { Tom } from "@/types"
 
 /** Contrato de `/api/empresas-americanas/setores` (api/empresas_americanas_payload.py). */
-export interface CardEmpresa { ticker: string; nome: string; tag: string; logo: string }
-
-export interface GrupoSetor { titulo: string; classificado: boolean; total: number; cards: CardEmpresa[] }
+export type { CardEmpresa, GrupoSetor } from "@/kit/GradeSetores"
 
 export interface SetoresEua {
   titulo: string

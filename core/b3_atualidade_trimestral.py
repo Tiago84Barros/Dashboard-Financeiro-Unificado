@@ -325,3 +325,24 @@ def texto_do_score(score: Mapping) -> str | None:
             f"o TTM calculado até o {rotulo(score.get('base_mais_comum'))} ou "
             "antes, embora o banco já tenha demonstração mais recente da mesma "
             "empresa. As métricas não foram recalculadas sobre ela.")
+
+
+def aviso_da_medida(medida: Mapping | None) -> tuple[str, str] | None:
+    """O que a tela mostra sobre a atualidade da base: ``("aviso"|"detalhe", texto)``.
+
+    Aviso quando o universo está um trimestre (ou mais) atrás ou o score usa
+    TTM velho; detalhe discreto quando está em dia; ``None`` sem medida.
+    Regra única do Streamlit (``design.componentes``) e da API da web.
+    """
+    if not medida:
+        return None
+    universo = medida.get("universo") or {}
+    aviso_score = texto_do_score(medida.get("score") or {})
+    if universo.get("atrasada") or aviso_score:
+        partes = [universo.get("texto")] if universo.get("atrasada") else []
+        if aviso_score:
+            partes.append(aviso_score)
+        return "aviso", "Fundamentos com trimestre defasado: " + " ".join(partes)
+    if universo.get("texto"):
+        return "detalhe", str(universo["texto"])
+    return None

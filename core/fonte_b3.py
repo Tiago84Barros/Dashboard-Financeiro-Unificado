@@ -150,6 +150,16 @@ def consultar(sql: str, params: dict | None = None, *, ler_direto) -> pd.DataFra
     return _marcar(ler_direto(sql, params), FONTE_RESERVA)
 
 
+#: Aviso da tela quando alguma leitura da B3 caiu na cópia congelada.
+AVISO_RESERVA_TELA = ("O armazém de dados não respondeu. Os dados da B3 desta tela podem "
+                      "ser a cópia guardada em 15/11/2026 e estar desatualizados.")
+
+
+def detalhe_reserva(motivo: str) -> str:
+    """Detalhe técnico que acompanha :data:`AVISO_RESERVA_TELA`."""
+    return f"B3 lida da cópia congelada do Supabase: {motivo}."
+
+
 def aviso_reserva() -> str | None:
     """Texto do aviso se alguma leitura recente caiu na cópia congelada."""
     with _trava:

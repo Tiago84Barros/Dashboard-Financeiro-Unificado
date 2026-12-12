@@ -679,23 +679,18 @@ def aviso_atualidade_trimestral_b3() -> None:
     try:
         from datetime import date
 
-        from core.b3_atualidade_trimestral import texto_do_score
+        from core.b3_atualidade_trimestral import aviso_da_medida
         medida = _atualidade_b3_cacheada(date.today().isoformat())
     except Exception:  # noqa: BLE001 - contexto nao derruba a tela
         return
-    if not medida:
+    saida = aviso_da_medida(medida)
+    if saida is None:
         return
-    universo = medida.get("universo") or {}
-    aviso_score = texto_do_score(medida.get("score") or {})
-    if universo.get("atrasada") or aviso_score:
-        partes = [universo.get("texto")] if universo.get("atrasada") else []
-        if aviso_score:
-            partes.append(aviso_score)
-        aviso_lacuna("Fundamentos com trimestre defasado: " + " ".join(partes),
-                     codigo="tela.componentes.b3_trimestre_defasado")
-    elif universo.get("texto"):
-        detalhe_tecnico(str(universo["texto"]),
-                        codigo="componentes.b3_atualidade_trimestral")
+    tipo, texto = saida
+    if tipo == "aviso":
+        aviso_lacuna(texto, codigo="tela.componentes.b3_trimestre_defasado")
+    else:
+        detalhe_tecnico(texto, codigo="componentes.b3_atualidade_trimestral")
 
 
 def _tinta(token: str, pct: int = 12) -> str:
@@ -1034,14 +1029,11 @@ def aviso_fonte_reserva_b3(slot) -> None:
     Empresas B3 e, pelo roteador do ``app.py``, Dashboard Geral, Seleção de
     FIIs e Portfólio Global (preços mensais das posições brasileiras).
     """
-    from core.fonte_b3 import aviso_reserva
+    from core.fonte_b3 import AVISO_RESERVA_TELA, aviso_reserva, detalhe_reserva
 
     motivo = aviso_reserva()
     if not motivo:
         return
     with slot.container():
-        st.warning(
-            "O armazém de dados não respondeu. Os dados da B3 desta tela podem "
-            "ser a cópia guardada em 15/11/2026 e estar desatualizados.")
-        detalhe_tecnico(f"B3 lida da cópia congelada do Supabase: {motivo}.",
-                        codigo="b3.fonte_reserva")
+        st.warning(AVISO_RESERVA_TELA)
+        detalhe_tecnico(detalhe_reserva(motivo), codigo="b3.fonte_reserva")
