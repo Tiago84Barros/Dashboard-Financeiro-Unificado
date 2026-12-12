@@ -70,3 +70,62 @@ export interface AnaliseEmpresaB3 {
   capital?: { cards: CardB3[]; serie: SerieB3 | null } | null
   indicadores?: { grupo: string; titulo: string; colunas: number; cards: CardB3[]; legenda: string | null }[]
 }
+
+/** Valor de um controle da Criação de Portfólio: o que a API devolve e recebe. */
+export type ValorControleB3 = string | number | boolean
+
+/** Um controle da aba 🚀 Criação de Portfólio (core/criacao_portfolio_b3.PARAMETROS). */
+export interface ParametroCriacaoB3 {
+  chave: string
+  rotulo: string
+  tipo: "opcao" | "numero" | "booleano"
+  padrao: ValorControleB3
+  ajuda: string | null
+  grupo: string | null
+  opcoes?: { valor: string; rotulo: string }[]
+  min?: number | null
+  max?: number | null
+  passo?: number
+  inteiro?: boolean
+  deslizante?: boolean
+  depende_de?: string
+}
+
+export interface PerfilMedidoB3 {
+  nome: string
+  resumo: string
+  valores: Record<string, ValorControleB3>
+  evidencias: string[]
+  ressalva: string | null
+}
+
+/** Selo do perfil para os controles atuais e o quadro de aprovação que eles pedem. */
+export interface EstadoCriacaoB3 {
+  perfil: { ativo: string; selo: string; tom: Tom; alertas: string[]; personalizado: string | null }
+  aprovacao: { legendas: string[]; detalhes: string[] }
+}
+
+/** Contrato de `/api/empresas-b3/criacao` (api/empresas_b3_criacao.py). */
+export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
+  titulo: string
+  metadados: { rotulo: string; valor: string }[]
+  avisos: string[]
+  detalhes: string[]
+  vazio: string | null
+  grupos: string[]
+  parametros: ParametroCriacaoB3[]
+  gate_quali: { chave: string; rotulo: string; ajuda: string; grupo: string; disponivel: boolean; aviso: string }
+  perfis: PerfilMedidoB3[]
+  valores: Record<string, ValorControleB3>
+  textos: {
+    intro: string
+    titulo_parametros: string
+    legenda_parametros: string
+    titulo_aprovacao: string
+    rotulo_botao: string
+    titulo_perfil: string
+    ajuda_perfil: string
+    rotulo_aplicar: string
+    nota_streamlit: string
+  }
+}
