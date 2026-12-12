@@ -327,6 +327,11 @@ def test_expectativa(tmp_path):
     assert exp["nota_rank_ic"] == tela.NOTA_RANK_IC
     assert tela.linhas_expectativa(regs)[0]["Rank-IC"] == 0.05
     assert tela.expectativa(_registros(tmp_path / "b", protocolo={})) is None
+    # Na tela montada a expectativa leva só a tabela, sem a cópia das linhas em dicionário.
+    montada = tela.montar(regs, None, None, date(2026, 10, 1), {})["expectativa"]
+    assert "linhas" not in montada
+    assert montada["tabela"]["colunas"][0] == "Período"
+    assert montada["tabela"]["linhas"][0][0] == "2015-2020"
 
 
 def test_historico(tmp_path):

@@ -741,7 +741,8 @@ def montar(registros: list[dict] | None, desempenho_bruto: dict | None,
 
     exp = expectativa(registros)
     if exp:
-        exp = {**exp, "tabela": _tabela(COLUNAS_EXPECTATIVA, exp.pop("linhas")),
+        linhas = exp.pop("linhas")
+        exp = {**exp, "tabela": _tabela(COLUNAS_EXPECTATIVA, linhas),
                "ajuda_rank_ic": AJUDA_RANK_IC}
     return {"estado": "ok", "titulo": TITULO, "titulos": titulos, "mensagem": None,
             "cadeia": cadeia(c20.verificar_cadeia(registros)),
