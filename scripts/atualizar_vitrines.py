@@ -85,6 +85,12 @@ TIMEOUT_VERIFICACAO = 30 * 60
 # alvo novo começa; os que sobram ficam vencidos para a próxima execução e
 # entram na notificação de falha. Quem subir o limite da tarefa passa
 # `--prazo-min` junto; 0 desliga.
+#
+# O prazo só impede alvo NOVO: um alvo longo que começa perto dele ainda pode
+# estourar as 4 h. Em 06/12/2026 o `b3_brapi` começou dentro do prazo e foi
+# morto às 05h29 -- e, como o commit ficava para o fim, levou junto 18
+# artefatos já prontos. Por isso cada artefato vai para a `origin/main` logo
+# depois do seu alvo (ver `_publicar`): a morte custa só o alvo em curso.
 PRAZO_ROTINA_MIN = 225
 # Marca a execução filha de `recarregar`, para ela não recarregar de novo.
 _RECARREGADA = "DFU_ROTINA_RECARREGADA"
@@ -466,6 +472,11 @@ def verificar(modulos: set[str], ambiente: dict) -> tuple[bool, str]:
 def levar_artefatos_ao_repositorio(alvos_ok: list, ao_enviar=None) -> list[str]:
     """Commita e empurra os artefatos dos alvos que publicaram com sucesso.
 
+    `_publicar` chama com um alvo por vez, logo depois de ele publicar: até
+    07/12/2026 a chamada era uma só, depois de todos os alvos, e a rotina
+    morta no meio (limite de 4 h da tarefa, desligamento) perdia o commit de
+    tudo que já estava pronto -- de 02 a 05/12 nenhum artefato chegou à main.
+
     ``ao_enviar(alvo)`` é chamado quando o artefato do alvo está na
     `origin/main` -- só aí o alvo conta como publicado. Até 13/11/2026 o estado
     gravava "ok" logo depois do publicador; o push do `rag_corpus` não
@@ -669,8 +680,14 @@ def _publicar(args, atualizacao=None) -> int:
         # origin/main: o código está em dia, mas o artefato não será commitado.
         falhas.append(f"main local não atualizada -- {atualizacao.resumo()}")
     publicados: list[str] = []
-    publicados_alvos: list = []
     modulos: set[str] = set()
+    avisos_git: list[str] = []
+
+    def _enviado(alvo) -> None:
+        nonlocal estado
+        estado = registrar_resultado(estado, alvo.chave, True, agora,
+                                     versoes.get(alvo.chave))
+        gravar_estado(estado)
 
     adiados: list[str] = []
     for alvo, motivo in devidos:
@@ -689,9 +706,19 @@ def _publicar(args, atualizacao=None) -> int:
         gravar_estado(estado)
         if ok:
             publicados.append(alvo.chave)
-            publicados_alvos.append(alvo)
             modulos.add(alvo.modulo)
             registrar(f"  {alvo.chave}: OK")
+            # Commit e push AGORA, antes do alvo seguinte: a rotina que morre
+            # depois daqui não leva este artefato junto. A falha do git vira
+            # aviso e não para a fila; o alvo segue pendente para a próxima.
+            # O fast-forward que vem antes do commit pode trazer merge novo, e
+            # os alvos seguintes rodam com ele: o código só fica mais novo que
+            # o do início, nunca mais velho que a origin/main -- a guarda do
+            # topo continua valendo. A versão gravada é a do início; se o merge
+            # mudou um publicador, a próxima execução o roda de novo.
+            if alvo.artefatos:
+                avisos_git.extend(
+                    levar_artefatos_ao_repositorio([alvo], ao_enviar=_enviado))
         else:
             falhas.append(f"{alvo.chave}: {detalhe}")
             registrar(f"  {alvo.chave}: FALHOU -- {detalhe}")
@@ -701,19 +728,6 @@ def _publicar(args, atualizacao=None) -> int:
                  f"próxima execução: {', '.join(adiados)}")
         registrar(f"  {aviso}")
         falhas.append(aviso)
-
-    # Antes de verificar, porque a verificação lê a vitrine e não o repositório:
-    # a ordem entre as duas não muda o resultado de nenhuma, mas um artefato que
-    # não foi commitado tem de entrar na mesma notificação que o resto.
-    situacao = {"estado": estado}
-
-    def _enviado(alvo) -> None:
-        situacao["estado"] = registrar_resultado(
-            situacao["estado"], alvo.chave, True, agora, versoes.get(alvo.chave))
-        gravar_estado(situacao["estado"])
-
-    avisos_git = levar_artefatos_ao_repositorio(publicados_alvos,
-                                                ao_enviar=_enviado)
 
     verificacao_ok, verificacao = verificar(modulos, ambiente)
     if verificacao:
