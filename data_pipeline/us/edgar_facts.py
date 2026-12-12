@@ -17,11 +17,21 @@ Três diferenças importantes em relação à FMP, tratadas aqui:
   3. PIT: cada fato traz `filed` — a data em que o filing ficou público. É a
      melhor `available_at` possível (mais rigorosa que o acceptedDate da FMP).
 
-Puro (sem rede/DB). Coberto por tests/test_us_edgar_facts.py.
+Emissores ESTRANGEIROS (formularios 20-F e 40-F, taxonomia ifrs-full ou us-gaap,
+moeda de origem) tem leitor proprio: `build_foreign_rows`. So balanco ANUAL (o
+emissor estrangeiro nao entrega 10-Q; o 6-K nao e estruturado), na moeda original
+sem conversao, com formulario, taxonomia e data de arquivamento em cada linha
+(`source_form`, `source_taxonomy`, `available_at`). O caminho americano (10-K, USD)
+nao muda: `LEITURA_US` e o padrao de todo construtor. Quando uma regra de leitura
+muda, vale para os dois (mesma funcao parametrizada por `Leitura`, nao copia).
+
+Puro (sem rede/DB). Coberto por tests/test_us_edgar_facts.py e
+tests/test_us_fundamentos_estrangeiros.py.
 """
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import date
 from typing import Any, Optional
 
@@ -46,6 +56,32 @@ _QUARTERLY_MIN_DAYS, _QUARTERLY_MAX_DAYS = 70, 110
 # v8: PL do controlador (A6), mais aliases de divida e dividendo (A7/A8) e
 # contagem de acoes sem `CommonStockSharesIssued` cru, com a capa `dei` (A2/A4).
 PARSER_VERSION = "companyfacts-parser-v8"
+# Emissor estrangeiro (20-F/40-F). Versao propria, para as linhas americanas
+# (10-K, USD) continuarem com o rotulo `companyfacts-parser-v8` e o mesmo hash.
+PARSER_VERSION_ESTRANGEIRO = "companyfacts-foreign-v1"
+
+
+@dataclass(frozen=True)
+class Leitura:
+    """Como ler o companyfacts de um emissor: formularios, taxonomia e moeda.
+
+    O padrao (`LEITURA_US`) e o de sempre: 10-K, USD, taxonomias na ordem
+    us-gaap, ifrs-full, dei. Emissor estrangeiro (20-F/40-F) usa uma leitura
+    propria, com UMA taxonomia (a do balanco dele) e a moeda em que ele publica.
+    Nenhuma conversao de moeda acontece aqui: o valor sai na moeda de origem.
+    """
+    forms: tuple[str, ...] = ("10-K",)
+    taxonomias: tuple[str, ...] = ("us-gaap", "ifrs-full", "dei")
+    moeda: str = "USD"
+    estrangeira: bool = False
+
+    def unidade(self, unit: str) -> str:
+        """`USD/shares` vira `<moeda>/shares`; `shares` e `USD` seguem a moeda."""
+        return unit.replace("USD", self.moeda) if "USD" in unit else unit
+
+
+LEITURA_US = Leitura()
+FORMS_ESTRANGEIROS = ("20-F", "40-F")
 
 # ── Mapas de conceitos (ordem = prioridade) ───────────────────────────────────
 INCOME_CONCEPTS: dict[str, list[str]] = {
@@ -113,14 +149,15 @@ _BANK_MARKER_TAGS = (
 )
 
 
-def _e_intermediario_financeiro(cf: dict) -> bool:
+def _e_intermediario_financeiro(cf: dict, leitura: Leitura = LEITURA_US) -> bool:
     """Qualifica o filer pelo XBRL, no nivel da COMPANHIA, nao da linha.
 
     Por companhia e nao por exercicio de proposito: um banco que num ano nao
     reporta `NoninterestIncome` continua banco, e alternar a definicao de receita
     ao longo da serie produziria CAGR e margens comparando grandezas diferentes.
     """
-    return any(_entries(cf, tag, _USD) for tag in _BANK_MARKER_TAGS)
+    return any(_entries(cf, tag, leitura.moeda, leitura.taxonomias)
+               for tag in _BANK_MARKER_TAGS)
 
 
 def _bank_revenue(row: dict[str, Any]) -> Optional[float]:
@@ -143,9 +180,10 @@ def _bank_revenue(row: dict[str, Any]) -> Optional[float]:
     return (juros or 0.0) + (tarifas or 0.0)
 
 
-def _aplicar_receita_bancaria(rows: list[dict], cf: dict, symbol: str | None) -> None:
+def _aplicar_receita_bancaria(rows: list[dict], cf: dict, symbol: str | None,
+                              leitura: Leitura = LEITURA_US) -> None:
     """Substitui a receita nas linhas, so quando o filer e um banco."""
-    banco = _e_intermediario_financeiro(cf)
+    banco = _e_intermediario_financeiro(cf, leitura)
     for r in rows:
         substituta = _bank_revenue(r) if banco else None
         if substituta is not None and substituta < 0:
@@ -223,6 +261,8 @@ _DEI_SHARES_TAG = "EntityCommonStockSharesOutstanding"
 # Fatos instantaneos do balanco que ancoram "qual e o fim do balanco deste filing".
 _BALANCE_ANCHOR_TAGS = ("Assets", "LiabilitiesAndStockholdersEquity",
                         "StockholdersEquity", "Liabilities")
+_BALANCE_ANCHOR_TAGS_IFRS = ("Assets", "EquityAndLiabilities", "Equity", "Liabilities")
+_IFRS_SHARES_OUTSTANDING_TAGS = ["NumberOfSharesOutstanding"]
 
 CASHFLOW_CONCEPTS: dict[str, list[str]] = {
     "operating_cash_flow": ["NetCashProvidedByUsedInOperatingActivities",
@@ -254,6 +294,90 @@ NEGATE_FIELDS = frozenset({"capex", "acquisitions", "investments", "stock_repurc
                            "debt_repayment", "dividends_paid"})
 
 
+# ── Emissor estrangeiro: taxonomia ifrs-full ──────────────────────────────────
+# Mesmos campos do schema, tags do IFRS. Escolhas que diferem do mapa us-gaap:
+#   - lucro e PL do CONTROLADOR primeiro (mesmo perimetro, regra A6); o
+#     consolidado so entra na falta dele e, sem minoritarios, os dois coincidem;
+#   - divida so de EMPRESTIMOS (`Borrowings`). Arrendamento IFRS 16 e passivo de
+#     arrendamento a parte (`LeaseLiabilities`) e nao entra na divida, ao
+#     contrario de `LongTermDebtAndCapitalLeaseObligations` do us-gaap;
+#   - `InterestExpense` sem cair em `FinanceCosts`: este inclui cambio, desconto
+#     financeiro e juros de arrendamento. Ausente > inventado.
+# Mapa conferido contra os 1.057 emissores 20-F/40-F do cadastro (contagem por
+# tag na nota do vault de 11/12/2026), so com tags que de fato aparecem.
+IFRS_INCOME_CONCEPTS: dict[str, list[str]] = {
+    "revenue": ["Revenue", "RevenueFromContractsWithCustomers"],
+    "cost_of_revenue": ["CostOfSales"],
+    "gross_profit": ["GrossProfit"],
+    "rnd_expenses": ["ResearchAndDevelopmentExpense"],
+    "sga_expenses": ["SellingGeneralAndAdministrativeExpense",
+                     "GeneralAndAdministrativeExpense"],
+    "operating_income": ["ProfitLossFromOperatingActivities"],
+    "interest_expense": ["InterestExpense"],
+    "income_tax": ["IncomeTaxExpenseContinuingOperations"],
+    "net_income": ["ProfitLossAttributableToOwnersOfParent", "ProfitLoss"],
+}
+IFRS_INCOME_SHARE_CONCEPTS = {
+    "eps": (["BasicEarningsLossPerShare"], _USD_PER_SHARE),
+    "eps_diluted": (["DilutedEarningsLossPerShare"], _USD_PER_SHARE),
+    "weighted_shares": (["WeightedAverageShares"], _SHARES),
+    "weighted_shares_diluted": (["AdjustedWeightedAverageShares"], _SHARES),
+}
+IFRS_BALANCE_CONCEPTS: dict[str, list[str]] = {
+    "cash_and_equivalents": ["CashAndCashEquivalents"],
+    "short_term_investments": ["CurrentInvestments"],
+    "current_assets": ["CurrentAssets"],
+    "total_assets": ["Assets"],
+    "goodwill": ["Goodwill"],
+    "intangibles": ["IntangibleAssetsOtherThanGoodwill"],
+    # So o total combinado. `ShorttermBorrowings` e `CurrentPortionOfLongtermBorrowings`
+    # sao PARTES que se somam (ver `IFRS_BALANCE_AUX_CONCEPTS`), nao sinonimos.
+    "short_term_debt": ["CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings"],
+    "long_term_debt": ["LongtermBorrowings"],
+    "current_liabilities": ["CurrentLiabilities"],
+    "total_liabilities": ["Liabilities"],
+    "total_equity": ["EquityAttributableToOwnersOfParent", "Equity"],
+    "total_equity_incl_nci": ["Equity"],
+    "retained_earnings": ["RetainedEarnings"],
+}
+# `Borrowings` e o TOTAL (corrente + nao corrente): so vale sem nenhuma das partes
+# (mesma regra do combinado us-gaap, em `_resolver_divida_combinada`).
+# Divida de curto prazo em partes: sem o combinado do periodo, as duas se somam
+# (`_resolver_divida_combinada`); com o combinado, as partes ja estao dentro dele.
+IFRS_BALANCE_AUX_CONCEPTS: dict[str, list[str]] = {
+    "_debt_combined": ["Borrowings"],
+    "_std_parte_a": ["ShorttermBorrowings"],
+    "_std_parte_b": ["CurrentPortionOfLongtermBorrowings"],
+}
+IFRS_CASHFLOW_CONCEPTS: dict[str, list[str]] = {
+    "operating_cash_flow": ["CashFlowsFromUsedInOperatingActivities"],
+    "capex": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"],
+    "acquisitions": [
+        "CashFlowsUsedInObtainingControlOfSubsidiariesOrOtherBusinessesClassifiedAsInvestingActivities"],
+    "investments": [],
+    "stock_issuance": ["ProceedsFromIssuingShares"],
+    "stock_repurchase": ["PaymentsToAcquireOrRedeemEntitysShares"],
+    "debt_issuance": ["ProceedsFromBorrowingsClassifiedAsFinancingActivities"],
+    "debt_repayment": ["RepaymentsOfBorrowingsClassifiedAsFinancingActivities"],
+    "dividends_paid": ["DividendsPaidClassifiedAsFinancingActivities", "DividendsPaid"],
+    "stock_based_compensation": ["AdjustmentsForSharebasedPayments"],
+    "depreciation_and_amortization": [
+        "AdjustmentsForDepreciationAndAmortisationExpense",
+        "DepreciationAndAmortisationExpense"],
+}
+
+
+def _conceitos(leitura: Leitura) -> dict[str, dict]:
+    """Mapas de conceitos da leitura: us-gaap (padrao) ou ifrs-full."""
+    if leitura.taxonomias[0] == "ifrs-full":
+        return {"income": IFRS_INCOME_CONCEPTS, "share": IFRS_INCOME_SHARE_CONCEPTS,
+                "bank": {}, "balance": IFRS_BALANCE_CONCEPTS,
+                "aux": IFRS_BALANCE_AUX_CONCEPTS, "cashflow": IFRS_CASHFLOW_CONCEPTS}
+    return {"income": INCOME_CONCEPTS, "share": INCOME_SHARE_CONCEPTS,
+            "bank": BANK_REVENUE_CONCEPTS, "balance": BALANCE_CONCEPTS,
+            "aux": BALANCE_AUX_CONCEPTS, "cashflow": CASHFLOW_CONCEPTS}
+
+
 def _is_annual_duration(start: Optional[str], end: str) -> bool:
     """True para fatos instantâneos (sem start) ou durações de ~12 meses."""
     if not start:
@@ -280,17 +404,19 @@ def _valid_filing_timing(end: Any, filed: Any) -> bool:
     return bool(period_end and filing_date and filing_date >= period_end)
 
 
-def _entries(cf: dict, tag: str, unit: str) -> list[dict]:
+def _entries(cf: dict, tag: str, unit: str,
+             taxonomias: tuple[str, ...] = LEITURA_US.taxonomias) -> list[dict]:
     facts = (cf or {}).get("facts", {})
-    for taxonomy in ("us-gaap", "ifrs-full", "dei"):
+    for taxonomy in taxonomias:
         node = facts.get(taxonomy, {}).get(tag)
         if node:
             return node.get("units", {}).get(unit, []) or []
     return []
 
 
-def _annual_points(entries: list[dict]) -> dict[str, dict]:
-    """{period_end: {val, filed}} de 10-K, escolhendo o filing MAIS ANTIGO.
+def _annual_points(entries: list[dict],
+                   forms: tuple[str, ...] = LEITURA_US.forms) -> dict[str, dict]:
+    """{period_end: {val, filed, form}} de 10-K (ou dos `forms`), filing MAIS ANTIGO.
 
     O 10-K de 2023 traz 2022 como comparativo; o original de 2022 foi arquivado
     antes. Pegar o `filed` mais antigo por período dá a data em que o número
@@ -298,7 +424,7 @@ def _annual_points(entries: list[dict]) -> dict[str, dict]:
     """
     by_end: dict[str, dict] = {}
     for e in entries:
-        if not str(e.get("form") or "").startswith("10-K"):
+        if not str(e.get("form") or "").startswith(forms):
             continue
         end, filed = e.get("end"), e.get("filed")
         if not end or not filed or not _valid_filing_timing(end, filed):
@@ -307,7 +433,8 @@ def _annual_points(entries: list[dict]) -> dict[str, dict]:
             continue
         cur = by_end.get(end)
         if cur is None or str(filed) < str(cur["filed"]):
-            by_end[end] = {"val": e.get("val"), "filed": filed}
+            by_end[end] = {"val": e.get("val"), "filed": filed,
+                           "form": e.get("form")}
     return by_end
 
 
@@ -392,25 +519,29 @@ def _mesclar_alias(merged: dict, end, point, *, zero_cede: bool) -> None:
         merged[end] = point
 
 
-def _collect(cf: dict, concepts: dict[str, list[str]], unit: str = _USD) -> dict[str, dict]:
+def _collect(cf: dict, concepts: dict[str, list[str]], unit: str = _USD,
+             leitura: Leitura = LEITURA_US) -> dict[str, dict]:
     """{field: {end: {val, filed}}} — primeiro alias que tiver dado para o período."""
     out: dict[str, dict] = {}
     for field, tags in concepts.items():
         merged: dict[str, dict] = {}
         zero_cede = field in _CAMPOS_ONDE_ZERO_CEDE
         for tag in tags:
-            for end, point in _annual_points(_entries(cf, tag, unit)).items():
+            entradas = _entries(cf, tag, unit, leitura.taxonomias)
+            for end, point in _annual_points(entradas, leitura.forms).items():
                 _mesclar_alias(merged, end, point, zero_cede=zero_cede)
         out[field] = merged
     return out
 
 
-def _collect_units(cf: dict, concepts: dict) -> dict[str, dict]:
+def _collect_units(cf: dict, concepts: dict,
+                   leitura: Leitura = LEITURA_US) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for field, (tags, unit) in concepts.items():
         merged: dict[str, dict] = {}
         for tag in tags:
-            for end, point in _annual_points(_entries(cf, tag, unit)).items():
+            entradas = _entries(cf, tag, leitura.unidade(unit), leitura.taxonomias)
+            for end, point in _annual_points(entradas, leitura.forms).items():
                 merged.setdefault(end, point)
         out[field] = merged
     return out
@@ -442,7 +573,8 @@ def _collect_quarterly_units(cf: dict, concepts: dict, *, instant: bool = False)
     return out
 
 
-def _anchor_end_por_accn(cf: dict, forms: str) -> dict[str, str]:
+def _anchor_end_por_accn(cf: dict, forms: str | tuple[str, ...],
+                         leitura: Leitura = LEITURA_US) -> dict[str, str]:
     """{accn: fim do balanco corrente} a partir de fatos instantaneos do filing.
 
     O fato `dei` de capa tem `end` = data da capa (semanas depois do balanco) e
@@ -451,8 +583,9 @@ def _anchor_end_por_accn(cf: dict, forms: str) -> dict[str, str]:
     balanco corrente (os demais sao comparativos do exercicio anterior).
     """
     out: dict[str, str] = {}
-    for tag in _BALANCE_ANCHOR_TAGS:
-        for e in _entries(cf, tag, _USD):
+    for tag in (_BALANCE_ANCHOR_TAGS_IFRS if leitura.taxonomias[0] == "ifrs-full"
+                else _BALANCE_ANCHOR_TAGS):
+        for e in _entries(cf, tag, leitura.moeda, leitura.taxonomias):
             accn, end, filed = e.get("accn"), e.get("end"), e.get("filed")
             if (not accn or not end or not filed or e.get("start")
                     or not str(e.get("form") or "").startswith(forms)
@@ -463,7 +596,8 @@ def _anchor_end_por_accn(cf: dict, forms: str) -> dict[str, str]:
     return out
 
 
-def _dei_shares_points(cf: dict, *, quarterly: bool) -> dict:
+def _dei_shares_points(cf: dict, *, quarterly: bool,
+                       leitura: Leitura = LEITURA_US) -> dict:
     """Capa do filing (`dei`), classes somadas, na chave do periodo do balanco.
 
     A capa informa as acoes em circulacao numa data POSTERIOR ao balanco (do
@@ -477,10 +611,11 @@ def _dei_shares_points(cf: dict, *, quarterly: bool) -> dict:
     nao comparaveis; nao ha como detectar isso sem a dimensao, e fica como lacuna
     declarada, sem caso especial por ticker.
     """
-    forms = "10-Q" if quarterly else "10-K"
-    anchor = _anchor_end_por_accn(cf, forms)
+    forms = "10-Q" if quarterly else leitura.forms
+    anchor = _anchor_end_por_accn(cf, forms, leitura)
     grupos: dict[tuple, dict] = {}
-    for e in _entries(cf, _DEI_SHARES_TAG, _SHARES):
+    # `dei` e a capa do filing, em qualquer taxonomia de balanco
+    for e in _entries(cf, _DEI_SHARES_TAG, _SHARES, (*leitura.taxonomias, "dei")):
         accn, end, filed = e.get("accn"), e.get("end"), e.get("filed")
         if (not accn or accn not in anchor or not end or not filed
                 or not str(e.get("form") or "").startswith(forms)):
@@ -510,7 +645,7 @@ def _dei_shares_points(cf: dict, *, quarterly: bool) -> dict:
             key = (fy, int(fp[1]))
         else:
             key = period_end
-        point = {"val": g["val"], "filed": filed}
+        point = {"val": g["val"], "filed": filed, "form": g["e"].get("form")}
         if quarterly:
             point["end"] = period_end
         cur = out.get(key)
@@ -525,21 +660,23 @@ def _dei_shares_points(cf: dict, *, quarterly: bool) -> dict:
     return out
 
 
-def _points(cf: dict, tags: list[str], *, quarterly: bool) -> dict:
+def _points(cf: dict, tags: list[str], *, quarterly: bool,
+            leitura: Leitura = LEITURA_US) -> dict:
     merged: dict = {}
     for tag in tags:
-        entries = _entries(cf, tag, _SHARES)
+        entries = _entries(cf, tag, _SHARES, leitura.taxonomias)
         pts = (_quarterly_points(entries, instant=True) if quarterly
-               else _annual_points(entries))
+               else _annual_points(entries, leitura.forms))
         for key, point in pts.items():
             merged.setdefault(key, point)
     return merged
 
 
-def _issued_menos_tesouraria(cf: dict, *, quarterly: bool) -> dict:
+def _issued_menos_tesouraria(cf: dict, *, quarterly: bool,
+                             leitura: Leitura = LEITURA_US) -> dict:
     """Issued - Treasury do mesmo periodo; sem tesouraria (ou <= 0) nao ha valor."""
-    issued = _points(cf, _SHARES_ISSUED_TAGS, quarterly=quarterly)
-    treasury = _points(cf, _SHARES_TREASURY_TAGS, quarterly=quarterly)
+    issued = _points(cf, _SHARES_ISSUED_TAGS, quarterly=quarterly, leitura=leitura)
+    treasury = _points(cf, _SHARES_TREASURY_TAGS, quarterly=quarterly, leitura=leitura)
     out: dict = {}
     for key, pt in issued.items():
         tr = treasury.get(key)
@@ -552,20 +689,28 @@ def _issued_menos_tesouraria(cf: dict, *, quarterly: bool) -> dict:
         iss, trs = to_float(pt["val"]), to_float(tr["val"])
         if iss is None or trs is None or iss - trs <= 0:
             continue
-        point = {"val": iss - trs, "filed": max(str(pt["filed"]), str(tr["filed"]))}
+        point = {"val": iss - trs, "filed": max(str(pt["filed"]), str(tr["filed"])),
+                 "form": pt.get("form")}
         if quarterly:
             point["end"] = pt["end"]
         out[key] = point
     return out
 
 
-def _acoes_em_circulacao(cf: dict, *, quarterly: bool) -> dict:
+def _acoes_em_circulacao(cf: dict, *, quarterly: bool,
+                         leitura: Leitura = LEITURA_US) -> dict:
     """{periodo: {val, filed}} de `shares_outstanding`, na ordem de prioridade."""
     merged: dict = {}
+    ifrs = leitura.taxonomias[0] == "ifrs-full"
     for fonte in (
-        lambda: _dei_shares_points(cf, quarterly=quarterly),
-        lambda: _points(cf, _SHARES_OUTSTANDING_TAGS, quarterly=quarterly),
-        lambda: _issued_menos_tesouraria(cf, quarterly=quarterly),
+        lambda: _dei_shares_points(cf, quarterly=quarterly, leitura=leitura),
+        lambda: _points(cf, _IFRS_SHARES_OUTSTANDING_TAGS if ifrs
+                        else _SHARES_OUTSTANDING_TAGS,
+                        quarterly=quarterly, leitura=leitura),
+        # IFRS nao tem tesouraria em contagem de acoes (so em valor): sem a
+        # subtracao, "emitidas" incluiria as proprias acoes e nao entra.
+        lambda: {} if ifrs else _issued_menos_tesouraria(
+            cf, quarterly=quarterly, leitura=leitura),
     ):
         for key, point in fonte().items():
             merged.setdefault(key, point)
@@ -580,7 +725,22 @@ def _resolver_divida_combinada(collected: dict) -> None:
     evita que um combinado descartado entre no `available_at` e no `filed_at`.
     """
     combinado = collected.pop("_debt_combined", {})
-    curto = collected.get("short_term_debt", {})
+    parte_a = collected.pop("_std_parte_a", {})
+    parte_b = collected.pop("_std_parte_b", {})
+    curto = collected.setdefault("short_term_debt", {}) if (parte_a or parte_b) \
+        else collected.get("short_term_debt", {})
+    # Partes do curto prazo (IFRS): somam-se quando o periodo nao tem o combinado.
+    for chave in sorted(set(parte_a) | set(parte_b)):
+        if chave in curto:
+            continue
+        pts = [p for p in (parte_a.get(chave), parte_b.get(chave)) if p is not None]
+        if all(to_float(p["val"]) is None for p in pts):
+            continue
+        curto[chave] = {
+            "val": sum(to_float(p["val"]) or 0.0 for p in pts),
+            "filed": max(str(p["filed"]) for p in pts),
+            "form": ",".join(sorted({str(p["form"]) for p in pts if p.get("form")})) or None,
+        }
     longo = collected.setdefault("long_term_debt", {})
     for chave, ponto in combinado.items():
         if chave not in curto and chave not in longo:
@@ -612,7 +772,8 @@ def _exercicio_publicavel(ano: int, symbol: str | None, referencia: Any) -> bool
     return False
 
 
-def _build_rows(collected: dict[str, dict], symbol: str | None = None) -> list[dict]:
+def _build_rows(collected: dict[str, dict], symbol: str | None = None,
+                leitura: Leitura = LEITURA_US) -> list[dict]:
     """Monta uma linha por período, com available_at conservador (filing mais tardio)."""
     ends: set[str] = set()
     for per_field in collected.values():
@@ -628,11 +789,14 @@ def _build_rows(collected: dict[str, dict], symbol: str | None = None) -> list[d
         row: dict[str, Any] = {}
         filings: list[str] = []
         filed_por_campo: dict[str, str] = {}
+        formularios: set[str] = set()
         for field, per_field in collected.items():
             point = per_field.get(end)
             if point is None:
                 row[field] = None            # ausente ≠ zero
                 continue
+            if point.get("form"):
+                formularios.add(str(point["form"]))
             val = to_float(point["val"])
             if val is not None and field in NEGATE_FIELDS:
                 val = -val                    # pagamento (XBRL +) → saída (projeto −)
@@ -647,8 +811,10 @@ def _build_rows(collected: dict[str, dict], symbol: str | None = None) -> list[d
             "period": "annual", "fiscal_year": d.year, "fiscal_quarter": 0,
             "reference_date": d, "published_date": parse_date(available),
             "available_at": parse_date(available),
-            "currency": "USD", "unit": "absolute", "source": "sec_edgar",
-            "source_version": PARSER_VERSION, "quality_status": "raw",
+            "currency": leitura.moeda, "unit": "absolute", "source": "sec_edgar",
+            "source_version": (PARSER_VERSION_ESTRANGEIRO if leitura.estrangeira
+                               else PARSER_VERSION),
+            "quality_status": "raw",
         })
         if symbol:
             row["symbol"] = symbol
@@ -657,6 +823,11 @@ def _build_rows(collected: dict[str, dict], symbol: str | None = None) -> list[d
         # financeiros da linha, e contaminá-lo com metadado de procedencia
         # faria toda a base parecer alterada na proxima ingestao.
         row["filed_at"] = dict(filed_por_campo)
+        if leitura.estrangeira:
+            # procedencia do emissor estrangeiro: formulario e taxonomia de
+            # onde o numero saiu (a moeda ja esta em `currency`, no hash)
+            row["source_form"] = ",".join(sorted(formularios)) or None
+            row["source_taxonomy"] = leitura.taxonomias[0]
         rows.append(row)
     return rows
 
@@ -738,33 +909,41 @@ DERIVADORES = {"income_statements": derivar_income,
                "cash_flow_statements": derivar_cashflow}
 
 
-def build_income_rows(cf: dict, symbol: str | None = None) -> list[dict]:
-    collected = _collect(cf, INCOME_CONCEPTS, _USD)
-    collected.update(_collect_units(cf, INCOME_SHARE_CONCEPTS))
+def build_income_rows(cf: dict, symbol: str | None = None,
+                      leitura: Leitura = LEITURA_US) -> list[dict]:
+    m = _conceitos(leitura)
+    collected = _collect(cf, m["income"], leitura.moeda, leitura)
+    collected.update(_collect_units(cf, m["share"], leitura))
     # Os auxiliares entram ANTES de _build_rows para que o content_hash reflita
     # os insumos da receita: se o filer passa a reportar juros liquidos, o hash
     # muda e a re-ingestao detecta. Sao removidos depois -- nao existem no schema.
-    collected.update(_collect(cf, BANK_REVENUE_CONCEPTS, _USD))
-    rows = _build_rows(collected, symbol)
+    collected.update(_collect(cf, m["bank"], leitura.moeda, leitura))
+    rows = _build_rows(collected, symbol, leitura)
     for r in rows:
         derivar_income(r)
-    _aplicar_receita_bancaria(rows, cf, symbol)
+    _aplicar_receita_bancaria(rows, cf, symbol, leitura)
     return rows
 
 
-def build_balance_rows(cf: dict, symbol: str | None = None) -> list[dict]:
-    collected = _collect(cf, BALANCE_CONCEPTS, _USD)
-    collected.update(_collect(cf, BALANCE_AUX_CONCEPTS, _USD))
-    collected["shares_outstanding"] = _acoes_em_circulacao(cf, quarterly=False)
+def build_balance_rows(cf: dict, symbol: str | None = None,
+                       leitura: Leitura = LEITURA_US) -> list[dict]:
+    m = _conceitos(leitura)
+    collected = _collect(cf, m["balance"], leitura.moeda, leitura)
+    collected.update(_collect(cf, m["aux"], leitura.moeda, leitura))
+    collected["shares_outstanding"] = _acoes_em_circulacao(
+        cf, quarterly=False, leitura=leitura)
     _resolver_divida_combinada(collected)
-    rows = _build_rows(collected, symbol)
+    rows = _build_rows(collected, symbol, leitura)
     for r in rows:
         derivar_balance(r)
     return rows
 
 
-def build_cashflow_rows(cf: dict, symbol: str | None = None) -> list[dict]:
-    rows = _build_rows(_collect(cf, CASHFLOW_CONCEPTS, _USD), symbol)
+def build_cashflow_rows(cf: dict, symbol: str | None = None,
+                        leitura: Leitura = LEITURA_US) -> list[dict]:
+    m = _conceitos(leitura)
+    rows = _build_rows(_collect(cf, m["cashflow"], leitura.moeda, leitura),
+                       symbol, leitura)
     for r in rows:
         derivar_cashflow(r)
     return rows
@@ -810,6 +989,109 @@ def build_cashflow_quarterly_rows(cf: dict, symbol: str | None = None) -> list[d
         ocf, capex = r.get("operating_cash_flow"), r.get("capex")
         r["free_cash_flow"] = None if ocf is None or capex is None else ocf + capex
     return rows
+
+
+# ── Emissor estrangeiro (20-F/40-F) ───────────────────────────────────────────
+# So o balanco ANUAL: 20-F e 40-F nao tem trimestre, e o 6-K (o "trimestral" do
+# estrangeiro) nao traz `fp` confiavel nem formato fixo. Por isso os construtores
+# trimestrais nao ganharam `leitura`: continuam lendo so 10-Q, em USD.
+def _unidade_monetaria(unit: str) -> bool:
+    return unit != _SHARES and "/" not in unit
+
+
+def perfil_estrangeiro(cf: dict) -> list[Leitura]:
+    """Leituras de um emissor 20-F/40-F, uma por moeda, a principal primeiro.
+
+    Vazio quando o companyfacts nao tem `Assets` anual de 20-F/40-F. A taxonomia
+    e UMA por emissor (a que mais periodos de balanco cobre; empate vai para
+    ifrs-full), para que uma linha nunca misture tags de duas taxonomias. A moeda
+    principal e a de mais periodos (empate: a do periodo mais recente); as outras
+    ficam como reserva para periodos em que o emissor trocou de moeda. Valores
+    publicados como "conveniencia" em outra moeda ficam de fora quando a moeda
+    principal ja cobre o periodo (`build_foreign_rows`). Nao ha conversao.
+    """
+    facts = (cf or {}).get("facts", {})
+    melhor: tuple[int, int, str, dict[str, dict]] | None = None
+    for prioridade, taxonomia in enumerate(("ifrs-full", "us-gaap")):
+        node = facts.get(taxonomia, {}).get("Assets")
+        if not node:
+            continue
+        por_moeda: dict[str, dict] = {}
+        for unit, entradas in (node.get("units") or {}).items():
+            if not _unidade_monetaria(unit):
+                continue
+            pts = _annual_points(entradas or [], FORMS_ESTRANGEIROS)
+            if pts:
+                por_moeda[unit] = pts
+        if not por_moeda:
+            continue
+        periodos = len({end for pts in por_moeda.values() for end in pts})
+        cand = (periodos, -prioridade, taxonomia, por_moeda)
+        if melhor is None or cand[:2] > melhor[:2]:
+            melhor = cand
+    if melhor is None:
+        return []
+    _, _, taxonomia, por_moeda = melhor
+    ordem = sorted(por_moeda, key=lambda u: (-len(por_moeda[u]),
+                                             _contra(max(por_moeda[u])), u))
+    return [Leitura(forms=FORMS_ESTRANGEIROS, taxonomias=(taxonomia, "dei"),
+                    moeda=u, estrangeira=True) for u in ordem]
+
+
+def _contra(texto: str) -> tuple:
+    """Chave de ordenacao decrescente para uma data ISO (maior primeiro)."""
+    return tuple(-ord(c) for c in texto)
+
+
+_CONSTRUTORES_ANUAIS = (
+    ("income_statements", build_income_rows),
+    ("balance_sheets", build_balance_rows),
+    ("cash_flow_statements", build_cashflow_rows),
+)
+
+
+_CHAVE_CONCEITOS = {"income_statements": "income", "balance_sheets": "balance",
+                    "cash_flow_statements": "cashflow"}
+
+
+def _campos_monetarios(tabela: str, leitura: Leitura) -> list[str]:
+    """Campos de valor monetario da tabela (sem acoes nem LPA)."""
+    return list(_conceitos(leitura)[_CHAVE_CONCEITOS[tabela]])
+
+
+def build_foreign_rows(cf: dict, symbol: str | None = None) -> dict[str, list[dict]]:
+    """{tabela: linhas anuais} de um emissor 20-F/40-F; vazio se nao for um.
+
+    Uma linha por periodo, na moeda principal; a moeda reserva so entra em
+    periodo que a principal nao cobre. Cada linha leva `currency`,
+    `source_form`, `source_taxonomy`, `available_at` (data de arquivamento do
+    ultimo insumo) e `source_version` do leitor estrangeiro.
+    """
+    leituras = perfil_estrangeiro(cf)
+    out: dict[str, list[dict]] = {t: [] for t, _ in _CONSTRUTORES_ANUAIS}
+    for tabela, construtor in _CONSTRUTORES_ANUAIS:
+        vistos: set[tuple[int, int]] = set()
+        sem_dinheiro: list[dict] = []
+        for leitura in leituras:
+            campos = _campos_monetarios(tabela, leitura)
+            for r in construtor(cf, symbol, leitura):
+                chave = (r["fiscal_year"], r["fiscal_quarter"])
+                if chave in vistos:
+                    continue
+                if not any(r.get(c) is not None for c in campos):
+                    # So quantidade de acoes/EPS: nao "cobre" o periodo, senao
+                    # tira a linha da moeda que tem as demonstracoes.
+                    sem_dinheiro.append(r)
+                    continue
+                vistos.add(chave)
+                out[tabela].append(r)
+        for r in sem_dinheiro:
+            chave = (r["fiscal_year"], r["fiscal_quarter"])
+            if chave not in vistos:
+                vistos.add(chave)
+                out[tabela].append(r)
+        out[tabela].sort(key=lambda r: (r["fiscal_year"], r["fiscal_quarter"]))
+    return out
 
 
 def cik_from_facts(cf: dict) -> Optional[str]:

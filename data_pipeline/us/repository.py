@@ -137,6 +137,18 @@ def colunas_da_tabela(conn, table: str) -> set[str]:
     return {r[0] for r in rows}
 
 
+# Colunas de procedencia que so as linhas de emissor estrangeiro (20-F/40-F) levam.
+COLUNAS_PROCEDENCIA_ESTRANGEIRA = ("source_form", "source_taxonomy")
+TABELAS_DEMONSTRACOES = ("income_statements", "balance_sheets", "cash_flow_statements")
+
+
+def faltam_colunas_de_procedencia(conn) -> list[str]:
+    """`tabela.coluna` que faltam para gravar emissor estrangeiro (migration 091)."""
+    return [f"{t}.{c}" for t in TABELAS_DEMONSTRACOES
+            for c in COLUNAS_PROCEDENCIA_ESTRANGEIRA
+            if c not in colunas_da_tabela(conn, t)]
+
+
 def equity_identity_expr(colunas: set[str]) -> str:
     """PL da identidade ativo = passivo + PL: o consolidado quando a coluna existe.
 
@@ -163,6 +175,15 @@ def upsert_statements(conn, table: str, company_id: int, symbol: str,
         if "total_equity_incl_nci" not in colunas_da_tabela(conn, table):
             rows = [{k: v for k, v in r.items() if k != "total_equity_incl_nci"}
                     for r in rows]
+    if any(c in r for r in rows for c in COLUNAS_PROCEDENCIA_ESTRANGEIRA):
+        # Procedencia do emissor estrangeiro (migration 091). Sem as colunas o
+        # campo extra derrubaria o INSERT; quem GRAVA estrangeiro confere antes
+        # (`faltam_colunas_de_procedencia`) e recusa, para a procedencia nunca
+        # sumir calada. Linha americana nunca traz estas chaves.
+        presentes = colunas_da_tabela(conn, table)
+        rows = [{k: v for k, v in r.items()
+                 if k not in COLUNAS_PROCEDENCIA_ESTRANGEIRA or k in presentes}
+                for r in rows]
     for r in rows:
         linha = {**r, "company_id": company_id, "symbol": symbol}
         if "filed_at" in linha:

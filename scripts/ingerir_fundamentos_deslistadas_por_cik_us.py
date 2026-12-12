@@ -46,6 +46,19 @@ deixou em `cik_sem_empresa`: a empresa nasce ativa, o perfil (nome e SIC) vem do
 `submissions` da data.sec.gov quando o CIK esta fora de `sec_entidade`, e nada liga
 nem reclassifica o ativo. Quem decide entrar no ranking e outro passo.
 
+Com `--alvo estrangeiras` o mesmo caminho le os emissores ESTRANGEIROS (formularios
+20-F e 40-F, taxonomia ifrs-full ou us-gaap, quase sempre em moeda que nao e o
+dolar) entre os ativos VIVOS sem empresa (as saidas ficam para outro passo). O leitor e o de
+`edgar_facts.build_foreign_rows`: so balanco ANUAL, na MOEDA DE ORIGEM (nada e
+convertido), com formulario, taxonomia e data de arquivamento em cada linha.
+Diferencas de filtro: o CIK sem SIC NAO e excluido (quase todo emissor estrangeiro
+nunca foi perfilado), e quem fica de fora e decidido pela evidencia dos proprios
+fatos -- sem `Assets` anual de 20-F/40-F, ou so com balanco e nenhum resultado nem
+fluxo de caixa (fundo, trust de metal), nao entra --, alem dos SICs de veiculo
+de investimento e securitizacao quando o SIC e conhecido. Como nos ativos, nada
+liga o ativo nem muda o ranking. Exige a migration 091 no armazem local (colunas
+`source_form` e `source_taxonomy`); sem ela o script recusa gravar.
+
 Guarda de disco: antes de cada lote mede o espaco livre do disco do armazem e
 para se ficar abaixo de `--disco-min-gb`.
 
@@ -56,6 +69,7 @@ para se ficar abaixo de `--disco-min-gb`.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
 import shutil
@@ -113,6 +127,17 @@ _SQL_ATIVOS = """
   ORDER BY 1
 """
 
+# Reprocessar o que o proprio `--alvo estrangeiras` ja gravou (depois de corrigir o
+# parser): so quem tem balanco com procedencia de 20-F/40-F. Os americanos
+# (procedencia nula) nunca entram. O upsert reescreve pela chave do periodo.
+_SQL_JA_CARREGADAS_ESTRANGEIRAS = """
+  SELECT DISTINCT c.cik
+  FROM market_us.companies c
+  JOIN market_us.balance_sheets b ON b.company_id = c.id
+  WHERE b.source_form IS NOT NULL AND c.cik IS NOT NULL
+  ORDER BY 1
+"""
+
 _SQL_ENTIDADES = ("SELECT cik, nome, sic, sic_descricao, estado_incorporacao, http_status "
                   "FROM market_us.sec_entidade")
 
@@ -127,7 +152,8 @@ def _cik10(valor) -> str:
     return str(int(valor)).zfill(10)
 
 
-def separar_alvos(saidas: list[dict], entidades: dict[str, dict], ativos: bool) -> tuple[list[dict], dict]:
+def separar_alvos(saidas: list[dict], entidades: dict[str, dict], ativos: bool,
+                  *, exigir_sic: bool = True) -> tuple[list[dict], dict]:
     """Quem segue para a ingestao e a contagem de quem fica de fora, com o motivo.
 
     `sec_entidade` guarda tambem a consulta que FALHOU (http_status != 200, campos
@@ -149,7 +175,8 @@ def separar_alvos(saidas: list[dict], entidades: dict[str, dict], ativos: bool) 
         if ent is None and ativos:
             alvos.append({**s, "ent": None})   # perfil buscado no submissions
             continue
-        motivo = "fora_da_lista_sec" if ent is None else classificar(ent.get("sic"))
+        motivo = ("fora_da_lista_sec" if ent is None
+                  else classificar(ent.get("sic"), exigir_sic=exigir_sic))
         if motivo:
             contagem[motivo] = contagem.get(motivo, 0) + 1
             continue
@@ -157,11 +184,16 @@ def separar_alvos(saidas: list[dict], entidades: dict[str, dict], ativos: bool) 
     return alvos, contagem
 
 
-def classificar(sic: str | None) -> str | None:
-    """Motivo de exclusao, ou None quando a entidade segue para a ingestao."""
+def classificar(sic: str | None, *, exigir_sic: bool = True) -> str | None:
+    """Motivo de exclusao, ou None quando a entidade segue para a ingestao.
+
+    `exigir_sic=False` (emissor estrangeiro): o SIC vazio nao exclui, porque o
+    cadastro `sec_entidade` nunca perfilou a maioria deles. Os SICs de veiculo
+    de investimento e securitizacao continuam excluindo quando o SIC e conhecido.
+    """
     sic = str(sic or "").strip()
     if not sic:
-        return "sem_sic"
+        return "sem_sic" if exigir_sic else None
     if sic.startswith(SIC_INVESTIMENTO):
         return "sic_investimento"
     if sic.startswith(SIC_SECURITIZACAO):
@@ -169,13 +201,14 @@ def classificar(sic: str | None) -> str | None:
     return None
 
 
-def perfil_da_entidade(cik: str, ent: dict, ativa: bool = False) -> dict:
+def perfil_da_entidade(cik: str, ent: dict, ativa: bool = False,
+                       moeda: str = "USD") -> dict:
     sic = str(ent.get("sic") or "").strip()
     desc = ent.get("sic_descricao")
     return {
         "cik": cik, "name": ent.get("nome") or f"CIK {cik}",
         "sector": desc, "industry": desc,
-        "country": ent.get("estado_incorporacao"), "currency": "USD",
+        "country": ent.get("estado_incorporacao"), "currency": moeda,
         "description": desc, "is_reit": sic == SIC_REIT,
         "is_investment_company": False, "is_adr": False,
         "is_active": ativa, "source": "sec_edgar",
@@ -186,6 +219,48 @@ def montar_linhas(facts: dict) -> dict[str, list[dict]]:
     """{tabela: linhas anuais + trimestrais}, sem simbolo (a coluna aceita NULL)."""
     return {tabela: construtor_a(facts, None) + construtor_t(facts, None)
             for tabela, construtor_a, construtor_t in _TABELAS}
+
+
+def montar_linhas_estrangeira(facts: dict) -> tuple[dict[str, list[dict]], str]:
+    """({tabela: linhas anuais}, motivo): motivo vazio quando o emissor entra.
+
+    So entra quem tem `Assets` anual em 20-F/40-F E ao menos um resultado ou fluxo
+    de caixa operacional. Trust de metal e fundo trazem so o balanco: ficam de
+    fora pela evidencia dos proprios fatos, sem lista de nomes.
+    """
+    if not ef.perfil_estrangeiro(facts):
+        return {}, "sem_20f_40f"
+    linhas = ef.build_foreign_rows(facts, None)
+    operacional = (
+        any(r.get("revenue") is not None or r.get("net_income") is not None
+            for r in linhas["income_statements"])
+        or any(r.get("operating_cash_flow") is not None
+               for r in linhas["cash_flow_statements"]))
+    if not operacional:
+        return {}, "so_balanco"
+    return linhas, ""
+
+
+def _moeda_principal(linhas: dict[str, list[dict]]) -> str:
+    """Moeda da linha mais recente do balanco (a do emissor hoje)."""
+    bal = linhas.get("balance_sheets") or []
+    return bal[-1]["currency"] if bal else "USD"
+
+
+def _facts_do_cache(cache: Path | None, cik: str) -> dict | None:
+    if cache is None:
+        return None
+    f = cache / f"{cik}.json.gz"
+    if not f.exists():
+        return None
+    try:
+        with gzip.open(f, "rt", encoding="utf-8") as fh:
+            return json.load(fh)
+    except (EOFError, OSError, ValueError):
+        # gzip truncado (EOFError), corrompido (BadGzipFile e OSError) ou JSON
+        # cortado (ValueError): arquivo ilegivel conta como AUSENTE e o
+        # chamador baixa de novo, em vez de derrubar o lote inteiro.
+        return None
 
 
 def _entidade_da_sec(provider: EdgarProvider, cik: str) -> dict | None:
@@ -201,16 +276,33 @@ def _entidade_da_sec(provider: EdgarProvider, cik: str) -> dict | None:
             "estado_incorporacao": sub.get("stateOfIncorporation")}
 
 
-def _baixar(provider: EdgarProvider, cik: str):
+def _baixar(provider: EdgarProvider, cik: str, *, estrangeira: bool = False,
+            cache: Path | None = None):
     """Roda no worker: rede + parser. Devolve ('ok', linhas) ou (motivo, None)."""
-    try:
-        facts = provider._get(COMPANYFACTS_URL.format(cik=cik))
-    except Exception as exc:  # noqa: BLE001
-        return f"erro_rede:{type(exc).__name__}", None
+    facts = _facts_do_cache(cache, cik)
+    if facts is None:
+        try:
+            facts = provider._get(COMPANYFACTS_URL.format(cik=cik))
+        except Exception as exc:  # noqa: BLE001
+            return f"erro_rede:{type(exc).__name__}", None
+        if facts and cache is not None:
+            cache.mkdir(parents=True, exist_ok=True)
+            # grava num temporario e renomeia: queda no meio da escrita nao
+            # deixa um .gz cortado com o nome definitivo
+            destino = cache / f"{cik}.json.gz"
+            tmp = cache / f"{cik}.json.gz.{os.getpid()}.tmp"
+            with gzip.open(tmp, "wt", encoding="utf-8") as fh:
+                json.dump(facts, fh)
+            os.replace(tmp, destino)
     if not facts:
         return "sem_xbrl", None
     try:
-        linhas = montar_linhas(facts)
+        if estrangeira:
+            linhas, motivo = montar_linhas_estrangeira(facts)
+            if motivo:
+                return motivo, None
+        else:
+            linhas = montar_linhas(facts)
     except Exception as exc:  # noqa: BLE001
         return f"erro_parser:{type(exc).__name__}", None
     if not any(linhas.values()):
@@ -226,9 +318,19 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--user-agent", default=os.environ.get("SEC_UA_INGESTAO_CIK"),
                     help="identificacao enviada a SEC (sem padrao; o script nao le o .env)")
-    ap.add_argument("--alvo", choices=("deslistadas", "ativos"), default="deslistadas",
+    ap.add_argument("--alvo", choices=("deslistadas", "ativos", "estrangeiras"),
+                    default="deslistadas",
                     help="deslistadas: saidas sem empresa; ativos: ativos vivos "
-                         "sem empresa (cik_sem_empresa). Nenhum liga nem classifica ativo.")
+                         "sem empresa (cik_sem_empresa); estrangeiras: ativos vivos "
+                         "lidos como emissor 20-F/40-F na moeda de origem. "
+                         "Nenhum liga nem classifica ativo.")
+    ap.add_argument("--recarregar", action="store_true",
+                    help="so com --alvo estrangeiras: em vez dos ativos sem empresa, "
+                         "reprocessa as empresas que esta carga ja gravou "
+                         "(apos corrigir o parser); o upsert reescreve por periodo")
+    ap.add_argument("--cache", default=None,
+                    help="pasta com <cik>.json.gz do companyfacts: le dali e, "
+                         "quando baixa, grava ali (nao versionar)")
     ap.add_argument("--limit", type=int, default=None, help="so os N primeiros (piloto)")
     ap.add_argument("--aplicar", action="store_true",
                     help="grava no armazem local; sem isto so simula")
@@ -243,16 +345,35 @@ def main() -> int:
     args = ap.parse_args()
 
     engine = _engine()
+    estrangeira = args.alvo == "estrangeiras"
+    if args.recarregar and not estrangeira:
+        print("--recarregar so vale com --alvo estrangeiras.", file=sys.stderr)
+        return 2
+    cache = Path(args.cache) if args.cache else None
     with engine.connect() as conn:
-        saidas = [dict(r._mapping) for r in conn.execute(text(
-            _SQL_ATIVOS if args.alvo == "ativos" else _SQL_SAIDAS))]
+        if estrangeira:
+            # So os ativos vivos (o que a medicao cobriu). As saidas sem empresa
+            # que sejam emissor estrangeiro ficam para outro passo.
+            sql = _SQL_JA_CARREGADAS_ESTRANGEIRAS if args.recarregar else _SQL_ATIVOS
+            saidas = [{"cik": r[0], "viva": True}
+                      for r in conn.execute(text(sql))]
+        else:
+            saidas = [dict(r._mapping) for r in conn.execute(text(
+                _SQL_ATIVOS if args.alvo == "ativos" else _SQL_SAIDAS))]
         entidades = {_cik10(r[0]): {"nome": r[1], "sic": r[2], "sic_descricao": r[3],
                                     "estado_incorporacao": r[4], "http_status": r[5]}
                      for r in conn.execute(text(_SQL_ENTIDADES))}
 
-    ativos = args.alvo == "ativos"
-    contagem = {("ativos_sem_empresa" if ativos else "saidas_sem_empresa"): len(saidas)}
-    alvos, excluidos = separar_alvos(saidas, entidades, ativos)
+    # `ativos`: o perfil vem do `submissions` e a empresa nasce ativa. Em
+    # `estrangeiras` isso vale so para a parte viva (`viva`) e o perfil e buscado
+    # depois do portao dos fatos, para nao gastar chamada com quem fica de fora.
+    ativos = args.alvo in ("ativos", "estrangeiras")
+    if estrangeira:
+        contagem = {("ja_carregadas" if args.recarregar else "vivas_sem_empresa"):
+                    len(saidas)}
+    else:
+        contagem = {("ativos_sem_empresa" if ativos else "saidas_sem_empresa"): len(saidas)}
+    alvos, excluidos = separar_alvos(saidas, entidades, ativos, exigir_sic=not estrangeira)
     contagem.update(excluidos)
     contagem["candidatas"] = len(alvos)
     if args.limit:
@@ -274,10 +395,17 @@ def main() -> int:
                  "modo": "aplicar" if args.aplicar else "simulacao"}
     t0 = time.time()
     run_id = None
+    if args.aplicar and estrangeira:
+        with engine.connect() as conn:
+            faltam = repo.faltam_colunas_de_procedencia(conn)
+        if faltam:
+            print("RECUSADO: faltam colunas de procedencia no armazem local "
+                  f"(aplique a migration 091): {', '.join(faltam)}", file=sys.stderr)
+            return 4
     if args.aplicar:
         with engine.begin() as conn:
             run_id = repo.start_run(
-                conn, f"us_{'ativos' if ativos else 'deslistadas'}_cik_{time.strftime('%Y%m%d_%H%M%S')}",
+                conn, f"us_{args.alvo}_cik_{time.strftime('%Y%m%d_%H%M%S')}",
                 "fundamentals", {"alvos": len(alvos), "fonte": "data.sec.gov"})
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -290,16 +418,26 @@ def main() -> int:
                       flush=True)
                 break
             lote = alvos[inicio:inicio + args.lote]
-            if ativos:
+            if ativos and not estrangeira:
                 for a in lote:
                     if a["ent"] is None:
                         a["ent"] = _entidade_da_sec(provider, a["cik"])
-            baixados = list(pool.map(lambda a: _baixar(provider, a["cik"]), lote))
+            baixados = list(pool.map(
+                lambda a: _baixar(provider, a["cik"], estrangeira=estrangeira, cache=cache),
+                lote))
+            if estrangeira:
+                # perfil so de quem passou pelo portao dos fatos
+                pendentes = [a for a, (est, _) in zip(lote, baixados)
+                             if est == "ok" and a["ent"] is None]
+                for a, ent in zip(pendentes, pool.map(
+                        lambda a: _entidade_da_sec(provider, a["cik"]), pendentes)):
+                    a["ent"] = ent
             for alvo, (estado, linhas) in zip(lote, baixados):
                 resultado["tentadas"] += 1
                 if ativos and estado == "ok":
                     motivo = ("sem_perfil" if alvo["ent"] is None
-                              else classificar(alvo["ent"].get("sic")))
+                              else classificar(alvo["ent"].get("sic"),
+                                               exigir_sic=not estrangeira))
                     if motivo:
                         resultado[motivo] = resultado.get(motivo, 0) + 1
                         continue
@@ -317,12 +455,15 @@ def main() -> int:
                 if not args.aplicar:
                     resultado["gravadas"] += 1
                     continue
+                viva = alvo["viva"] if estrangeira else ativos
+                moeda = _moeda_principal(linhas) if estrangeira else "USD"
                 with engine.begin() as conn:
                     company_id = repo.upsert_company(
-                        conn, perfil_da_entidade(alvo["cik"], alvo["ent"], ativa=ativos))
+                        conn, perfil_da_entidade(alvo["cik"], alvo["ent"], ativa=viva,
+                                                 moeda=moeda))
                     for tabela, v in linhas.items():
                         repo.upsert_statements(conn, tabela, company_id, None, v)
-                    if not ativos:
+                    if not viva:
                         conn.execute(text(
                             "UPDATE market_us.delistings SET company_id = :c "
                             "WHERE lpad(cik::text, 10, '0') = :k AND company_id IS NULL"),

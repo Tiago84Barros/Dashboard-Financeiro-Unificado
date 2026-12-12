@@ -251,6 +251,7 @@ local_staging/fii_b3_cotahist/
 # Respostas da SEC guardadas pelo publicador de saídas: 1.607 arquivos, 5 MB,
 # reconstruíveis a partir da fonte. Versionar cache é versionar a rede.
 local_staging/cache_us_saidas/
+local_staging/cache_us_facts_estrangeiros/
 local_staging/logs/
 local_staging/backups/
 local_staging/fii_document_backfill.pid
