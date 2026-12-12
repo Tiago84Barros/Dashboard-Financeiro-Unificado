@@ -3,14 +3,14 @@
   "resumo": "Estudar ações brasileiras e montar carteiras",
   "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis.",
   "so_admin": false,
-  "fonte": "app.py:74; views/empresas_b3.py:3253 (abas: design/market_companies.py:72 e :87; despacho em views/empresas_b3.py:3253-3317); fonte dos dados: core/fonte_b3.py (aviso em views/empresas_b3.py::render)",
+  "fonte": "app.py:74; views/empresas_b3.py:2847 (abas: design/market_companies.py:72 e :87; despacho em views/empresas_b3.py:2896-2915); fonte dos dados: core/fonte_b3.py (aviso em views/empresas_b3.py::render)",
   "filhos": [
     {
       "nome": "Empresas por Setor",
       "resumo": "Vitrine de todas as empresas, separadas por setor",
       "explicacao": "Mostra as ações da bolsa em cartões, organizadas por setor da economia (fundos imobiliários, ETFs e BDRs ficam de fora). É a aba que abre primeiro e serve de porta de entrada: você passeia pelos setores e escolhe uma empresa para estudar.",
       "so_admin": false,
-      "fonte": "views/empresas_b3.py:667 -> design/market_companies.py:243",
+      "fonte": "views/empresas_b3.py:557 -> design/market_companies.py:243",
       "filhos": [
         {
           "nome": "Faixas de setor",
@@ -52,14 +52,14 @@
       "resumo": "Raio-x completo de uma empresa",
       "explicacao": "Você digita o código ou o nome de uma empresa e vê tudo sobre ela numa página só: preço, resultados ao longo dos anos, indicadores, uma nota de qualidade, um relatório e um chat para tirar dúvidas. Serve para estudar uma empresa antes de decidir investir. Enquanto nenhuma empresa é escolhida, só aparece a busca. Quando o código digitado não está na lista publicada, a tela diz também o que o armazém local tem sobre ele, para separar erro de digitação de papel real fora da lista.",
       "so_admin": false,
-      "fonte": "views/empresas_b3.py:2738",
+      "fonte": "views/empresas_b3.py:2511 -> core/analise_empresa_b3.py:302 (universo) e :329 (fora do universo)",
       "filhos": [
         {
           "nome": "Ticker ou nome da empresa",
           "resumo": "Busca por código ou nome, com botão Analisar",
           "explicacao": "Campo de busca com o botão \"Analisar\" (ticker é o código da ação na bolsa, como PETR4). Se o texto combinar com várias empresas, aparecem botões para escolher uma; se o código não existir, o app avisa e sugere códigos parecidos.",
           "so_admin": false,
-          "fonte": "views/empresas_b3.py:2741",
+          "fonte": "views/empresas_b3.py:2516",
           "filhos": []
         },
         {
@@ -67,7 +67,7 @@
           "resumo": "Logo, nome, setor e cotação atual",
           "explicacao": "Mostra o logotipo, o código e o nome da empresa, o setor e o subsetor e, à direita, a cotação atual em reais. Quando não dá para obter a cotação, aparece \"Cotação indisponível\".",
           "so_admin": false,
-          "fonte": "views/empresas_b3.py:2815",
+          "fonte": "views/empresas_b3.py:2588 -> core/analise_empresa_b3.py:347 e :359; core/b3_yfinance.py",
           "filhos": []
         },
         {
@@ -75,14 +75,14 @@
           "resumo": "Gráfico do preço e retorno de cada ano",
           "explicacao": "Gráfico de linha com a evolução do preço da ação, com escolha de período (1A, 3A, 5A ou Máx). Só aparece se houver histórico de preços para a empresa.",
           "so_admin": false,
-          "fonte": "views/empresas_b3.py:2868",
+          "fonte": "views/empresas_b3.py:2649 -> core/analise_empresa_b3.py:377-404; core/b3_yfinance.py",
           "filhos": [
             {
               "nome": "Retorno Anual do Preço",
               "resumo": "Barras de alta ou queda por ano",
               "explicacao": "Barras verdes (ano de alta) e vermelhas (ano de queda) com quanto a ação variou em cada ano. O ano em andamento mostra o acumulado até a data.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:2892",
+              "fonte": "views/empresas_b3.py:2668 -> core/analise_empresa_b3.py:406",
               "filhos": []
             }
           ]
@@ -92,14 +92,14 @@
           "resumo": "Crescimento, resultados, dividendos, caixa e dívidas",
           "explicacao": "Conjunto de seções com o histórico financeiro: quanto a empresa cresceu, vendeu e lucrou, quanto pagou de dividendos, quanto dinheiro gerou e quanto deve. Só aparece quando o app tem os balanços da empresa; algumas seções só surgem se o dado específico existir.",
           "so_admin": false,
-          "fonte": "views/empresas_b3.py:2923-3154",
+          "fonte": "views/empresas_b3.py:2696-2813",
           "filhos": [
             {
               "nome": "Crescimento Médio Anual (CAGR)",
               "resumo": "Quanto receita, lucro e dividendos crescem por ano",
               "explicacao": "Quatro cartões com o crescimento médio por ano (CAGR) da receita, do EBIT (lucro da operação), do lucro líquido e dos dividendos.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:2925",
+              "fonte": "views/empresas_b3.py:2696 -> core/analise_empresa_b3.py:444",
               "filhos": []
             },
             {
@@ -107,7 +107,7 @@
               "resumo": "Resultados do último ano fechado",
               "explicacao": "Cartões com receita, EBIT, lucro líquido e dívida líquida do último ano completo publicado.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:2951",
+              "fonte": "views/empresas_b3.py:2700 -> core/analise_empresa_b3.py:461",
               "filhos": []
             },
             {
@@ -115,7 +115,7 @@
               "resumo": "Gráfico de receita, lucro e outras linhas",
               "explicacao": "Gráfico com a evolução das principais linhas do resultado ao longo dos anos. Na caixa \"Indicadores\" você escolhe quais linhas ver.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:2969",
+              "fonte": "views/empresas_b3.py:2706",
               "filhos": []
             },
             {
@@ -123,7 +123,7 @@
               "resumo": "Quanto foi pago por ação em cada ano",
               "explicacao": "Gráfico com os dividendos pagos por ação ano a ano. Aparece quando a empresa tem esse histórico.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:3011",
+              "fonte": "views/empresas_b3.py:2733",
               "filhos": []
             },
             {
@@ -131,7 +131,7 @@
               "resumo": "Indicadores em % ao longo dos anos",
               "explicacao": "Gráfico com a evolução de indicadores em porcentagem, como ROE (lucro sobre o patrimônio), margens e dividend yield. Em \"Indicadores (%)\" você escolhe quais mostrar.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:3022",
+              "fonte": "views/empresas_b3.py:2745",
               "filhos": []
             },
             {
@@ -139,7 +139,7 @@
               "resumo": "Dinheiro gerado, investido e financiado",
               "explicacao": "Cartões e gráfico do dinheiro que a empresa gerou com a operação, gastou em investimentos e movimentou com empréstimos e pagamentos a acionistas.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:3057",
+              "fonte": "views/empresas_b3.py:2769",
               "filhos": []
             },
             {
@@ -147,7 +147,7 @@
               "resumo": "Caixa, dívidas e patrimônio da empresa",
               "explicacao": "Cartões e gráfico com caixa, dívidas de curto e de longo prazo e patrimônio, para ver se a empresa está endividada demais.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:3104",
+              "fonte": "views/empresas_b3.py:2783",
               "filhos": []
             }
           ]
@@ -157,14 +157,14 @@
           "resumo": "Cartões de rentabilidade, preço e endividamento",
           "explicacao": "Três blocos de cartões com os indicadores mais recentes da empresa. Se faltar dado, o bloco diz que a informação não está disponível.",
           "so_admin": false,
-          "fonte": "views/empresas_b3.py:3159-3184",
+          "fonte": "views/empresas_b3.py:2815-2823 -> core/analise_empresa_b3.py:96 e :208",
           "filhos": [
             {
               "nome": "Rentabilidade",
               "resumo": "Quanto a empresa ganha com o que tem",
               "explicacao": "Indicadores como ROE, ROIC (retorno sobre o dinheiro investido no negócio) e margens de lucro.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:3159",
+              "fonte": "views/empresas_b3.py:2815 -> core/analise_empresa_b3.py:96",
               "filhos": []
             },
             {
@@ -172,7 +172,7 @@
               "resumo": "Se a ação está cara ou barata",
               "explicacao": "Indicadores que comparam o preço da ação com os resultados, como P/L (preço dividido pelo lucro), P/VP (preço dividido pelo patrimônio) e dividend yield (dividendos sobre o preço).",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:3168",
+              "fonte": "views/empresas_b3.py:2815 -> core/analise_empresa_b3.py:96",
               "filhos": []
             },
             {
@@ -180,7 +180,7 @@
               "resumo": "Endividamento e folga de caixa",
               "explicacao": "Indicadores de dívida em relação ao patrimônio e de liquidez corrente (se o dinheiro de curto prazo cobre as contas de curto prazo).",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:3177",
+              "fonte": "views/empresas_b3.py:2815 -> core/analise_empresa_b3.py:96",
               "filhos": []
             }
           ]
@@ -190,14 +190,14 @@
           "resumo": "Nota de qualidade comparada às concorrentes",
           "explicacao": "Dá à empresa uma nota de 0 a 100, comparando-a com empresas parecidas, e diz em que faixa ela fica. Ajuda a saber rapidamente se a empresa está entre as melhores ou as piores do seu grupo.",
           "so_admin": false,
-          "fonte": "views/empresas_b3.py:3186 -> :2652",
+          "fonte": "views/empresas_b3.py:2825 -> :2447",
           "filhos": [
             {
               "nome": "Pontuação fundamentalista",
               "resumo": "Nota, cobertura, ROIC e retorno do caixa",
               "explicacao": "Cartões com a nota e a classificação, a \"Cobertura\" (quanto dos dados necessários existia) e dois indicadores de qualidade: ROIC e \"Retorno do fluxo de caixa operacional\".",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:2662",
+              "fonte": "views/empresas_b3.py:2461",
               "filhos": []
             },
             {
@@ -205,7 +205,7 @@
               "resumo": "Pontos fortes e fracos num só desenho",
               "explicacao": "Gráfico em forma de teia que mostra a nota da empresa em cada critério avaliado. Aparece quando há critérios com nota.",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:2682",
+              "fonte": "views/empresas_b3.py:2477",
               "filhos": []
             },
             {
@@ -213,7 +213,7 @@
               "resumo": "Tese, alertas e critérios em detalhe",
               "explicacao": "Quadro que abre ao clicar. Traz a tese (pontos fortes), as condições que derrubariam a tese, alertas, a tabela de critérios, a sensibilidade aos juros e eventos recentes informados à CVM (órgão que fiscaliza a bolsa).",
               "so_admin": false,
-              "fonte": "views/empresas_b3.py:2695",
+              "fonte": "views/empresas_b3.py:2490",
               "filhos": []
             }
           ]
@@ -223,7 +223,7 @@
           "resumo": "Parecer pronto com tese, riscos e contexto",
           "explicacao": "Relatório automático, escrito por regras fixas a partir dos dados da empresa: um resumo, as leituras principais, \"Tese — o que sustenta\" ao lado de \"Riscos — o que pode dar errado\" e um bloco de contexto. Ajuda a formar uma opinião sem precisar ler todos os números.",
           "so_admin": false,
-          "fonte": "views/empresas_b3.py:3189 -> design/relatorio_analista.py:234",
+          "fonte": "views/empresas_b3.py:2829 -> design/relatorio_analista.py:234",
           "filhos": []
         },
         {
@@ -231,7 +231,7 @@
           "resumo": "Chat com inteligência artificial sobre a empresa",
           "explicacao": "Chat em que você pergunta sobre resultados, dívidas, concorrentes ou riscos e recebe respostas baseadas só no que o app sabe da empresa, que avisam quando falta informação. Há perguntas prontas em botões e o botão \"Limpar chat\" para recomeçar. Também lê os pregões diários recentes da bolsa (cerca de três meses, arquivo da B3 com alguns dias de atraso, fechamento sem desconto de proventos), para falar da queda ou alta de agora e não só do fechamento do mês. Recebe ainda os proventos por ação de cada ano, o do ano em curso e o já anunciado, e o dividend yield dos últimos cinco anos com a média e a mediana, para responder sobre dividendo médio e pagamento fora do padrão. Antes de dizer que falta informação, ela recebe uma varredura do armazém local (o banco grande que fica no computador do dono do app): quantas linhas e de que período existem ali sobre o ativo, fonte por fonte. Assim ela separa \"o dado não existe\" de \"o dado existe e não chegou a esta conversa\".",
           "so_admin": false,
-          "fonte": "views/empresas_b3.py:3226 -> design/chat_ativo.py:70; core/pregoes_recentes.py; core/llm_ferramentas.py::proventos_ativo",
+          "fonte": "views/empresas_b3.py:2832 -> design/chat_ativo.py:70; core/pregoes_recentes.py; core/llm_ferramentas.py::proventos_ativo",
           "filhos": []
         }
       ]
@@ -241,7 +241,7 @@
       "resumo": "Monta a carteira sugerida com toda a bolsa",
       "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Gerar portfólio B3\". Um seletor escolhe a estratégia: \"Rota de valor\" abre por padrão; \"Nota + fatores\" é a alternativa medida; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
       "so_admin": false,
-      "fonte": "views/empresas_b3.py:3262 -> views/portfolio_b3.py:2814",
+      "fonte": "views/empresas_b3.py:2905 -> views/portfolio_b3.py:2814",
       "filhos": [
         {
           "nome": "Montar a carteira",
@@ -540,7 +540,7 @@
       "resumo": "Avalia a carteira salva como um todo",
       "explicacao": "Julga a carteira salva na Criação de Portfólio como conjunto (diversificação, concentração, riscos, dividendos e qualidade) e responde se ela é coerente e defensável. Só funciona se houver uma carteira salva; se ela estiver desatualizada, aparece apenas um aviso.",
       "so_admin": false,
-      "fonte": "views/empresas_b3.py:3266 -> views/analise_portfolio_b3.py:1508",
+      "fonte": "views/empresas_b3.py:2909 -> views/analise_portfolio_b3.py:1508",
       "filhos": [
         {
           "nome": "Portfolio B3 Modelo (ano)",
@@ -638,7 +638,7 @@
       "resumo": "Acompanha uma carteira-teste de 20 ações",
       "explicacao": "Acompanha uma carteira de pesquisa com as 20 ações de maior nota, 5% em cada, revista no fim de abril e de outubro. As escolhas são registradas antes de os resultados acontecerem, para um teste honesto, e nenhuma conclusão é tirada antes de 12 meses. Se ainda não houver registro publicado, aparece apenas um aviso.",
       "so_admin": false,
-      "fonte": "views/empresas_b3.py:3274 -> views/carteira20_b3.py:499",
+      "fonte": "views/empresas_b3.py:2913 -> views/carteira20_b3.py:499",
       "filhos": [
         {
           "nome": "Cadeia íntegra",

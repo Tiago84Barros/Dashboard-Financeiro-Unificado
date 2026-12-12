@@ -93,13 +93,17 @@ describe("TelaEmpresasB3", () => {
     expect(screen.queryByText(/Mostrando/)).toBeNull()
   })
 
-  it("card abre a aba Análise de Empresa, que por enquanto aponta para o Streamlit", async () => {
-    mockar(() => ({ corpo: base }))
+  it("card abre a aba Análise de Empresa com o ticker do card", async () => {
+    mockar((u) => ({ corpo: u.pathname.endsWith("/empresa/AAAA3")
+      ? { ticker: "AAAA3", encontrada: true, vazio: null, fora: null, avisos: [], detalhes: [],
+          nota_streamlit: "Score no Streamlit.", nome: "Alfa Energia SA", setor: "Energia", subsetor: "Geração",
+          cotacao: { texto: "R$ 10,00", legenda: "Cotação do dia" }, indicadores: [] }
+      : base }))
     render(<TelaEmpresasB3 />)
     fireEvent.click(await screen.findByTestId("card-AAAA3"))
     expect(window.location.hash).toContain("aba=empresa")
     expect(window.location.hash).toContain("ticker=AAAA3")
-    expect(await screen.findByText(/A Análise de Empresa ainda não está na web/)).toBeTruthy()
+    expect(await screen.findByRole("heading", { name: "AAAA3 — Alfa Energia SA" })).toBeTruthy()
   })
 
   it("tem as cinco abas da barra do Streamlit, na mesma ordem", async () => {
