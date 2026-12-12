@@ -231,3 +231,9 @@ def test_rota_recusa_ticker_longo():
 
 def test_nota_nao_cita_mais_a_analise_de_empresa_no_streamlit():
     assert "Análise de Empresa" not in ebp.NOTA.split("Criação")[1]
+
+
+def test_nota_nao_manda_mais_a_carteira20_nem_a_avaliacao_para_o_streamlit():
+    # Etapas 6c-6e: as abas de portfólio e a Carteira 20 já são lidas na web.
+    assert "Carteira 20" not in ebp.NOTA
+    assert "continuam no Streamlit" not in ebp.NOTA
