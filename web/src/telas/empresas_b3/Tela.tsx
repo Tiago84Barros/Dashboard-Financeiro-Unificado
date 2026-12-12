@@ -5,6 +5,7 @@ import { GradeSetores } from "@/kit/GradeSetores"
 import { useRespostaAtual } from "@/kit/useRespostaAtual"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSetoresB3 } from "./api"
+import { AbaAvaliacaoB3 } from "./Avaliacao"
 import { AbaCriacaoB3 } from "./Criacao"
 import { AbaEmpresaB3 } from "./Empresa"
 import type { SetoresB3 } from "./tipos"
@@ -44,7 +45,7 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
           conteudo: <div className="pt-4"><GradeSetores dados={d} aoCarregar={trocar} maisCards={buscarSetoresB3} /></div> },
         { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <AbaEmpresaB3 /> },
         { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: <AbaCriacaoB3 /> },
-        { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <NoStreamlit nome="A Avaliação de Portfólio" /> },
+        { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <AbaAvaliacaoB3 /> },
         { id: "carteira20", rotulo: "📒 Carteira 20", conteudo: <NoStreamlit nome="A Carteira 20" /> },
       ]} />
       <DetalhesTecnicos detalhes={d.detalhes} />
@@ -53,8 +54,8 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
 }
 
 /**
- * Tela 🏢 Empresas B3 (etapas 6a, 6b e 6c): só leitura — a lista de ações da B3 por setor, com "Mostrar mais", a
- * análise de uma empresa e os controles da Criação de Portfólio. As outras duas abas seguem no Streamlit.
+ * Tela 🏢 Empresas B3 (etapas 6a, 6b, 6c e 6d): só leitura — a lista de ações da B3 por setor, com "Mostrar mais", a
+ * análise de uma empresa, os controles da Criação de Portfólio e a carteira salva na Avaliação. A Carteira 20 segue no Streamlit.
  */
 export function TelaEmpresasB3() {
   return (

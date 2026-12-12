@@ -129,3 +129,25 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
     nota_streamlit: string
   }
 }
+
+// ── Avaliação de Portfólio (etapa 6d1): carteira salva, portão e macro, só leitura ──
+
+export interface CardCarteiraB3 { rotulo: string; valor: string; sub: string; mod: "pos" | "neg" | "neu" }
+export interface CardMacroB3 { rotulo: string; valor: string; delta: string; cor: boolean | null }
+export interface ItemAvaliacaoB3 { ticker: string; nome: string; setor: string; segmento: string; peso: string; logo: string | null }
+export interface LinhaPortaoB3 { tipo: string; texto: string }
+export interface PortaoSalvoB3 { titulo: string; aberto: boolean; nota: string | null; legenda: string | null; linhas: LinhaPortaoB3[] }
+
+/** Contrato de `/api/empresas-b3/avaliacao` (api/empresas_b3_avaliacao.py). */
+export interface AvaliacaoB3 {
+  titulo: string
+  intro: string
+  estado: "ok" | "sem_carteira" | "defasada" | "falha"
+  mensagem: string | null
+  nota: string
+  avisos: string[]
+  detalhes: string[]
+  carteira: { nome: string; cards: CardCarteiraB3[]; itens: ItemAvaliacaoB3[] } | null
+  portao: PortaoSalvoB3 | null
+  macro: { ano: number; titulo: string; cards: CardMacroB3[] } | null
+}

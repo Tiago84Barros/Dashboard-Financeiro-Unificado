@@ -540,14 +540,14 @@
       "resumo": "Avalia a carteira salva como um todo",
       "explicacao": "Julga a carteira salva na Criação de Portfólio como conjunto (diversificação, concentração, riscos, dividendos e qualidade) e responde se ela é coerente e defensável. Só funciona se houver uma carteira salva; se ela estiver desatualizada, aparece apenas um aviso.",
       "so_admin": false,
-      "fonte": "views/empresas_b3.py:2909 -> views/analise_portfolio_b3.py:1508",
+      "fonte": "views/empresas_b3.py:2909 -> views/analise_portfolio_b3.py:1380",
       "filhos": [
         {
           "nome": "Portfolio B3 Modelo (ano)",
           "resumo": "Resumo da carteira salva",
           "explicacao": "Cartões com número de empresas, ano-base, ganho médio sobre a Selic e nota média, mais os logotipos das empresas e o registro dos vetos feitos quando a carteira foi criada.",
           "so_admin": false,
-          "fonte": "views/analise_portfolio_b3.py:1563 -> :238",
+          "fonte": "views/analise_portfolio_b3.py:1431 -> :238",
           "filhos": []
         },
         {
@@ -555,7 +555,7 @@
           "resumo": "Selic, inflação, dólar e PIB",
           "explicacao": "Cartões com a Selic, a inflação (IPCA), o dólar e o crescimento do PIB, com a variação de cada um.",
           "so_admin": false,
-          "fonte": "views/analise_portfolio_b3.py:416",
+          "fonte": "views/analise_portfolio_b3.py:292",
           "filhos": []
         },
         {
@@ -563,7 +563,7 @@
           "resumo": "Pede um parecer da carteira à IA",
           "explicacao": "O botão \"Executar Análise LLM\" pede a uma inteligência artificial de texto (LLM) um parecer sobre a carteira, conferindo os números do app com os sites Fundamentus e Status Invest; \"Limpar\" apaga o resultado. Se a inteligência artificial não estiver disponível, aparece um aviso e o resto da aba, inclusive o chat, não é mostrado.",
           "so_admin": false,
-          "fonte": "views/analise_portfolio_b3.py:1579",
+          "fonte": "views/analise_portfolio_b3.py:1442",
           "filhos": []
         },
         {
@@ -571,14 +571,14 @@
           "resumo": "Parecer geral sobre a carteira",
           "explicacao": "Cartões de resumo e três quadros de texto com o parecer da carteira como um todo. Só aparece depois de executar a análise.",
           "so_admin": false,
-          "fonte": "views/analise_portfolio_b3.py:446",
+          "fonte": "views/analise_portfolio_b3.py:318",
           "filhos": [
             {
               "nome": "Resumo Executivo + Papel dos Ativos",
               "resumo": "Síntese e função de cada empresa",
               "explicacao": "Vem aberto: síntese do parecer e o papel de cada empresa dentro da carteira.",
               "so_admin": false,
-              "fonte": "views/analise_portfolio_b3.py:462",
+              "fonte": "views/analise_portfolio_b3.py:334",
               "filhos": []
             },
             {
@@ -586,7 +586,7 @@
               "resumo": "O que a carteira tem de bom e de ruim",
               "explicacao": "Quadro que abre ao clicar com os pontos fortes e fracos da carteira.",
               "so_admin": false,
-              "fonte": "views/analise_portfolio_b3.py:482",
+              "fonte": "views/analise_portfolio_b3.py:354",
               "filhos": []
             },
             {
@@ -594,7 +594,7 @@
               "resumo": "Análise detalhada da carteira",
               "explicacao": "Quadro que abre ao clicar com o relatório estratégico completo, por tema.",
               "so_admin": false,
-              "fonte": "views/analise_portfolio_b3.py:495",
+              "fonte": "views/analise_portfolio_b3.py:367",
               "filhos": []
             }
           ]
@@ -604,7 +604,7 @@
           "resumo": "Novos pesos sugeridos para cada empresa",
           "explicacao": "Mostra os pesos sugeridos para cada empresa depois de juntar os números, o parecer e a conferência na internet, comparados com os pesos originais. Só aparece depois de executar a análise.",
           "so_admin": false,
-          "fonte": "views/analise_portfolio_b3.py:559",
+          "fonte": "views/analise_portfolio_b3.py:431",
           "filhos": []
         },
         {
@@ -612,7 +612,7 @@
           "resumo": "Um parecer para cada empresa da carteira",
           "explicacao": "Um quadro por empresa, que abre ao clicar, com faixa de valor, peso, preço, dívida, dividendos, principal ponto positivo, principal risco e uma conclusão. Só aparece depois de executar a análise.",
           "so_admin": false,
-          "fonte": "views/analise_portfolio_b3.py:1676 -> :607",
+          "fonte": "views/analise_portfolio_b3.py:1536 -> :607",
           "filhos": []
         },
         {
@@ -620,7 +620,7 @@
           "resumo": "Fechamento do parecer",
           "explicacao": "Texto final com a conclusão sobre a carteira. Só aparece depois de executar a análise.",
           "so_admin": false,
-          "fonte": "views/analise_portfolio_b3.py:871",
+          "fonte": "views/analise_portfolio_b3.py:743",
           "filhos": []
         },
         {
@@ -628,7 +628,7 @@
           "resumo": "Chat com IA sobre a sua carteira",
           "explicacao": "Chat para perguntar sobre a carteira, com o botão \"Limpar chat\". Funciona mesmo antes de executar a análise, usando os números reais das empresas, e pode responder com gráficos.",
           "so_admin": false,
-          "fonte": "views/analise_portfolio_b3.py:1692 -> :1397",
+          "fonte": "views/analise_portfolio_b3.py:1552 -> :1397",
           "filhos": []
         }
       ]

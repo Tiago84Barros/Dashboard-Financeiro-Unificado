@@ -237,4 +237,5 @@ def cenario_macro(macro_hist: Mapping[int, Mapping[str, Any]] | None) -> dict[st
         ],
     }
 
+
 TEXTO_FALHA_CARTEIRA = "Não foi possível carregar a carteira salva."
