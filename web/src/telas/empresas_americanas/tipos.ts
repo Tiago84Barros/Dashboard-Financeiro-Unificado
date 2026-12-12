@@ -321,3 +321,35 @@ export interface ValidacaoHistorica {
   avisos: string[]
   detalhes: string[]
 }
+
+// ── Avaliação de Portfólio (etapa 5d): carteira salva, só leitura ─────────
+/** Card com a faixa decidida no core: pos (verde), neg (vermelho), neu. */
+export interface CardFaixa { rotulo: string; valor: string; sub: string; mod: "pos" | "neg" | "neu" }
+/** Card do macro: `cor` true sobe (favorável), false desce (adverso), null neutro. */
+export interface CardMacro { rotulo: string; valor: string; sub: string; cor: boolean | null }
+export interface ItemAvaliacao { ticker: string; nome: string; setor: string; industria: string; peso: string; logo: string | null }
+export interface CampoMacro { chave: string; rotulo: string; minimo: number; maximo: number; passo: number; valor: number; atual: number }
+export interface PortaoSalvo { titulo: string; aberto: boolean; nota: string | null; legenda: string | null; linhas: LinhaPortao[] }
+
+export interface AvaliacaoEua {
+  titulo: string
+  intro: string
+  estado: "ok" | "sem_carteira" | "defasada" | "falha"
+  mensagem: string | null
+  nota: string
+  avisos: string[]
+  detalhes: string[]
+  carteira: { nome: string; cards: CardFaixa[]; itens: ItemAvaliacao[] } | null
+  portao: PortaoSalvo | null
+  cambio: { titulo: string; texto: string; referencia: string } | null
+  macro: {
+    titulo: string
+    selo: { observado: boolean; texto: string }
+    cards: CardMacro[]
+    legenda_setores: string
+    impulsos: { setor: string; valor: number; texto: string }[]
+    controles: { titulo: string; texto: string; campos: CampoMacro[] }
+    ajustado: boolean
+  } | null
+  quantitativa: { titulo: string; cards: CardFaixa[]; sem_pontuacao: string | null } | null
+}

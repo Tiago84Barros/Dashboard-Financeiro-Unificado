@@ -20,6 +20,16 @@ COMO_SUBSTITUI = {
 }
 GRUPO = {"b3": "segmento", "us": "indústria", "fii": "tipo"}
 
+# Carteira salva: ``None`` é carteira salva antes do registro (não se sabe);
+# log sem nada é "nada vetado".
+SALVO_SEM_LOG = (
+    "Esta carteira foi salva antes de o log do portão ser gravado: "
+    "não dá para saber o que foi vetado ou substituído na criação. "
+    "Refaça e salve a seleção para registrá-lo.")
+SALVO_SEM_CONTEUDO = (
+    "Na criação, nenhum nome foi vetado nem substituído e todas as "
+    "avaliações estavam disponíveis.")
+
 
 def tem_conteudo(log: dict | None) -> bool:
     return bool(log) and any(log.values())
@@ -83,3 +93,15 @@ def linhas(log: dict | None, grupo: str = "segmento") -> list[dict]:
                "detalhe": f"Veto persistente: {v['motivo']}"}
               for v in log.get("persistentes", ())]
     return saida
+
+
+def salvo(log: dict | None, tela: str) -> dict:
+    """O bloco do portão da carteira salva para a API web: título, se nasce
+    aberto, a nota (sem log ou sem conteúdo) ou legenda e linhas."""
+    if log is None or not tem_conteudo(log):
+        return {"titulo": TITULO_SALVO, "aberto": aberto(log),
+                "nota": SALVO_SEM_LOG if log is None else SALVO_SEM_CONTEUDO,
+                "legenda": None, "linhas": []}
+    return {"titulo": TITULO_SALVO, "aberto": aberto(log), "nota": None,
+            "legenda": legenda(COMO_SUBSTITUI[tela]),
+            "linhas": linhas(log, GRUPO[tela])}

@@ -1,7 +1,7 @@
 import { buscarJson } from "@/lib/api"
 import type {
   TrajetoriaMacro, ValidacaoHistorica,
-  AnaliseEmpresa, BuscaEmpresa, CriacaoResultado, CriacaoSpec, EstadoPerfil, SetoresEua, ValorControle,
+  AnaliseEmpresa, AvaliacaoEua, BuscaEmpresa, CriacaoResultado, CriacaoSpec, EstadoPerfil, SetoresEua, ValorControle,
 } from "./tipos"
 
 /** Empresas por setor; `busca` e `limite` só vão na URL quando não são o padrão, como na API. */
@@ -46,3 +46,7 @@ export const buscarTrajetoria = (valores: Record<string, ValorControle>) =>
 /** Validação histórica (backtest PIT) para Top N, ponderação e índice; sem valores, a API usa os padrões. */
 export const buscarValidacao = (valores?: { top_n: number; ponderacao: string; benchmark: string }) =>
   buscarJson<ValidacaoHistorica>(`/api/empresas-americanas/criacao/validacao${valores ? `?${consultaDosValores(valores)}` : ""}`)
+
+/** Avaliação da carteira salva; `consulta` leva só os controles macro mexidos (vazio = cenário observado). */
+export const buscarAvaliacao = (consulta = "") =>
+  buscarJson<AvaliacaoEua>(`/api/empresas-americanas/avaliacao${consulta ? `?${consulta}` : ""}`)
