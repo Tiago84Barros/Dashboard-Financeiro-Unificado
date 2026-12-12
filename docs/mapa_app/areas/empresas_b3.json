@@ -241,21 +241,21 @@
       "resumo": "Monta a carteira sugerida com toda a bolsa",
       "explicacao": "Aplica o método de seleção a todos os segmentos da bolsa de uma vez e monta uma carteira com várias áreas da economia. Você escolhe um perfil e clica em \"Gerar portfólio B3\". Um seletor escolhe a estratégia: \"Rota de valor\" abre por padrão; \"Nota + fatores\" é a alternativa medida; \"Líder de cada segmento\" mostra as empresas líderes e permite salvar a carteira. Quase tudo só aparece depois de rodar.",
       "so_admin": false,
-      "fonte": "views/empresas_b3.py:2905 -> views/portfolio_b3.py:2814",
+      "fonte": "views/empresas_b3.py:2907 -> views/portfolio_b3.py:2867",
       "filhos": [
         {
           "nome": "Montar a carteira",
           "resumo": "Perfil, ajustes finos e botão de rodar",
           "explicacao": "Parte de cima da aba, sempre visível: escolha do perfil, ajustes opcionais e o botão que inicia o cálculo. Na primeira visita o perfil recomendado já vem selecionado.",
           "so_admin": false,
-          "fonte": "views/portfolio_b3.py:2835-3188",
+          "fonte": "views/portfolio_b3.py:2880-3225",
           "filhos": [
             {
               "nome": "Perfil de configuração",
               "resumo": "Escolhe uma combinação de ajustes já testada",
               "explicacao": "Mostra o perfil ativo (ou \"Personalizada\") e uma caixa para escolher outro, com o botão \"Aplicar perfil\". Os perfis são combinações testadas no passado; se a sua configuração tiver um custo conhecido, aparece um alerta.",
               "so_admin": false,
-              "fonte": "views/portfolio_b3.py:2250",
+              "fonte": "views/portfolio_b3.py:2283",
               "filhos": []
             },
             {
@@ -263,14 +263,14 @@
               "resumo": "Cerca de 25 ajustes finos, opcionais",
               "explicacao": "Quadro fechado com os ajustes detalhados, já preenchidos pelo perfil. Mexer é opcional, e o app avisa quando uma mudança tem custo conhecido.",
               "so_admin": false,
-              "fonte": "views/portfolio_b3.py:2845",
+              "fonte": "views/portfolio_b3.py:2896",
               "filhos": [
                 {
                   "nome": "Régua de aprovação dos segmentos",
                   "resumo": "Quanto é preciso bater a Selic e o mercado",
                   "explicacao": "Controles como \"Margem mín. vs Selic\", \"Margem mín. vs Pesos Iguais\", \"Critério de aprovação\" e \"Janela de validação\": definem quanto a estratégia precisa ter superado a Selic e a compra de todas em partes iguais para um segmento ser aprovado.",
                   "so_admin": false,
-                  "fonte": "views/portfolio_b3.py:2851-3179",
+                  "fonte": "views/portfolio_b3.py:2897-3223",
                   "filhos": []
                 },
                 {
@@ -278,7 +278,7 @@
                   "resumo": "Tamanho, liquidez e qualidade mínimos",
                   "explicacao": "Tamanho mínimo (valor de mercado), liquidez mínima, histórico mínimo de balanços, exigir retorno acima da Selic, piso absoluto de qualidade e incluir no teste as empresas que já saíram da bolsa.",
                   "so_admin": false,
-                  "fonte": "views/portfolio_b3.py:2851-3179",
+                  "fonte": "views/portfolio_b3.py:2897-3223",
                   "filhos": []
                 },
                 {
@@ -286,7 +286,7 @@
                   "resumo": "Tetos por setor, por ação e correlação",
                   "explicacao": "Teto por setor, teto para setores cíclicos (os que sobem e caem com a economia), limite por ação adaptável e diversificação por correlação, que evita ações que andam juntas.",
                   "so_admin": false,
-                  "fonte": "views/portfolio_b3.py:2851-3179",
+                  "fonte": "views/portfolio_b3.py:2897-3223",
                   "filhos": []
                 },
                 {
@@ -294,7 +294,7 @@
                   "resumo": "Aporte, ano inicial e parecer por IA",
                   "explicacao": "Aporte mensal, ano de início do teste, \"Mostrar segmentos aprovados\", peso de barganha, uso do histórico macro e \"Parecer qualitativo (LLM)\", em que uma inteligência artificial de texto pode vetar e substituir empresas.",
                   "so_admin": false,
-                  "fonte": "views/portfolio_b3.py:2851-3179",
+                  "fonte": "views/portfolio_b3.py:2897-3223",
                   "filhos": []
                 }
               ]
@@ -304,7 +304,7 @@
               "resumo": "Botão que calcula a carteira",
               "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app.",
               "so_admin": false,
-              "fonte": "views/portfolio_b3.py:3187 (resultado só após :3452)",
+              "fonte": "views/portfolio_b3.py:3225 (resultado só após :3490)",
               "filhos": []
             }
           ]
@@ -314,7 +314,7 @@
           "resumo": "Detalhe de cada segmento que passou no teste",
           "explicacao": "Um bloco por segmento aprovado com os resultados do teste no passado. Só aparece se \"Mostrar segmentos aprovados\" estiver marcado nos parâmetros avançados. Os segmentos reprovados ou inconclusivos não são listados: a tabela que os mostrava saiu da tela em 30/10/2026.",
           "so_admin": false,
-          "fonte": "views/portfolio_b3.py:3931-3938",
+          "fonte": "views/portfolio_b3.py:4014-4021",
           "filhos": []
         },
         {

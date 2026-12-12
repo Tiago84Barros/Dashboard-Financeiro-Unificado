@@ -21,6 +21,7 @@ import core.b3_saidas as _saidas
 import core.b3_selecao as _selecao
 import core.b3_troca_codigo as _troca
 import core.b3_universo_pit as _upit
+import core.criacao_portfolio_b3 as _criacao
 import core.data_reconciliacao as _recon
 import core.market_read as _mr
 import core.pesos_por_score as _pps
@@ -2286,13 +2287,7 @@ def _render_perfil_configuracao() -> None:
     perfis vêm da varredura automatizada sobre o universo real, não de gosto —
     cada um declara a evidência que o sustenta (core/b3_portfolio_presets.py).
     """
-    from core.b3_portfolio_presets import (
-        PERSONALIZADO,
-        PRESETS,
-        RECOMENDADO,
-        avaliar_configuracao,
-        identificar_perfil,
-    )
+    from core.b3_portfolio_presets import PRESETS
 
     def _aplicar(nome: str):
         def _cb():
@@ -2301,20 +2296,16 @@ def _render_perfil_configuracao() -> None:
         return _cb
 
     # Estado ATUAL dos controles (não o do perfil escolhido no seletor).
-    atual = {chave: st.session_state.get(chave)
-             for preset_item in PRESETS.values() for chave in preset_item.valores}
-    ativo = identificar_perfil(atual)
-    alertas = avaliar_configuracao(atual)
-
-    _ok = ativo != PERSONALIZADO and not alertas
-    _cor = "#00C896" if _ok else ("#F6C90E" if alertas else "#4A9EFF")
+    # Regra única com a API web: core/criacao_portfolio_b3.estado_perfil.
+    estado = _criacao.estado_perfil(st.session_state)
+    _cor = {"positivo": "#00C896", "alerta": "#F6C90E"}.get(estado["tom"], "#4A9EFF")
     _tok = cor_token(_cor)
-    _selo = ativo if ativo != PERSONALIZADO else "Personalizada"
+    _selo = estado["selo"]
     st.markdown(
         f'<div style="display:flex;align-items:center;gap:10px;'
         f'margin:4px 0 10px;">'
         f'<span style="font-size:0.78rem;font-weight:700;color:var(--app-text);">'
-        f'Perfil de configuração</span>'
+        f'{html.escape(_criacao.TITULO_PERFIL)}</span>'
         f'<span style="font-size:0.66rem;font-weight:700;letter-spacing:.04em;'
         f'color:{_tok};border:1px solid color-mix(in srgb, {_tok} 33%, transparent);'
         f'background:color-mix(in srgb, {_tok} 8%, transparent);'
@@ -2329,10 +2320,7 @@ def _render_perfil_configuracao() -> None:
         # mas leitor de tela precisa do nome do controle.
         "Perfil de configuração", list(PRESETS), key="pb3_perfil_escolha",
         label_visibility="collapsed",
-        help="Combinações cujo efeito foi MEDIDO no universo real. Aplicar um "
-             "perfil sobrescreve os parâmetros avançados; depois disso você "
-             "pode ajustar o que quiser — o app avisa se a alteração tiver "
-             "custo conhecido.",
+        help=_criacao.AJUDA_PERFIL,
     )
     col_btn.button("Aplicar perfil", key="pb3_aplicar_perfil",
                    on_click=_aplicar(escolhido), width="stretch")
@@ -2348,11 +2336,9 @@ def _render_perfil_configuracao() -> None:
         detalhe_tecnico(str(preset.ressalva), codigo="portfolio_b3.perfil_ressalva",
                         entidade=str(escolhido))
 
-    if ativo == PERSONALIZADO:
-        st.caption(
-            "Os controles não correspondem a nenhum perfil medido. Para voltar "
-            f"ao padrão, escolha “{RECOMENDADO}” e clique em Aplicar perfil.")
-    for alerta in alertas:
+    if estado["personalizado"]:
+        st.caption(estado["personalizado"])
+    for alerta in estado["alertas"]:
         st.warning(alerta, icon="⚠️")
 
 
@@ -2967,13 +2953,9 @@ def render(show_header: bool = True) -> None:
                      "mercado). É mais robusto e depende menos de um período recente "
                      "fora do normal.",
             )
-            criterio_modo = (
-                "economico" if _criterio.startswith("Econômico") else
-                "sinal" if _criterio.startswith("Sinal") else "retorno"
-            )
+            criterio_modo = _criacao.modo_criterio(_criterio)
             usar_gate_sinal = criterio_modo == "sinal"
-            walk_forward = "Walk-forward" in _janela_label
-            janela_val_anos = 3 if "36" in _janela_label else 2
+            walk_forward, janela_val_anos = _criacao.janela_validacao(_janela_label)
             left, right = st.columns(2)
             thr_selic = left.number_input(
                 "Margem mín. vs Selic · histórico (%)", 0.0, 500.0, 0.0, 5.0,
@@ -3018,7 +3000,7 @@ def render(show_header: bool = True) -> None:
                      "um intervalo de 90%, e o intervalo inteiro abaixo de zero "
                      "reprova.",
             )
-            usar_ew_como_criterio = uso_ew == "Exigir margem mínima"
+            usar_ew_como_criterio = _criacao.usa_piso_ew(uso_ew)
             exigir_vantagem_selecao = st.checkbox(
                 "Exigir vantagem de seleção comprovada (IC 90% do excesso sobre "
                 "Pesos Iguais acima de zero)",
@@ -3032,66 +3014,12 @@ def render(show_header: bool = True) -> None:
                      "mais honesta de que 'a escolha acrescenta algo', mas não é a "
                      "regra comum.",
             )
-            with st.expander("Como os segmentos são aprovados"):
-                if criterio_modo == "economico":
-                    if usar_ew_como_criterio:
-                        st.caption(
-                            "✅ O piso **vs Pesos Iguais** está ligado. Neste modo ele "
-                            "vale sobre o histórico inteiro: o segmento precisa passar "
-                            "nos **dois** exames (Selic **e** 1/N)."
-                        )
-                    else:
-                        st.caption(
-                            "⚠️ O piso **vs Pesos Iguais** está desligado: o segmento "
-                            "passa só por bater a Selic. Sem esse segundo exame, nada "
-                            "garante que a seleção supere a divisão igual entre as "
-                            "empresas do próprio segmento."
-                        )
-                    st.caption(
-                        "**Como a aprovação funciona — modo Econômico (Brasil):** um "
-                        "segmento passa quando **rende mais que o Tesouro Selic no "
-                        "histórico**, pela margem definida acima. Este critério "
-                        "**econômico** aguenta amostra pequena e mercado instável. "
-                        "Estudos acadêmicos mostram que o critério econômico vence nos "
-                        "ciclos ruins, que dominam a B3. A **estatística** serve só de "
-                        "**freio**: ela **reprova** o segmento cujo sinal seja "
-                        "**claramente anti-preditivo** (Rank-IC < −0,05, ou seja, o "
-                        "score ordena as empresas ao contrário do retorno que elas "
-                        "tiveram depois). Ela **NÃO exige** prova de significância, "
-                        "pois na B3 (poucas empresas, história curta) isso reprovaria "
-                        "quase tudo. As colunas de valor-p e Rank-IC são só "
-                        "**diagnóstico**. Não decidem a aprovação."
-                    )
-                else:
-                    st.caption(
-                        "**Como a aprovação funciona — modo estatístico:** um segmento "
-                        "passa quando prova **habilidade de seleção**. Isso quer dizer "
-                        "duas coisas. Primeira: supera a carteira de **Pesos Iguais** "
-                        "do próprio segmento, com **significância estatística** "
-                        "(Benjamini-Hochberg, q ≤ 10%, + valor-p unilateral), na "
-                        "**janela de validação fora da amostra**. Segunda: tem **poder "
-                        "preditivo** consistente (≥ 2 anos de Rank-IC positivo). O "
-                        "teste é **neutro ao cenário da economia**: se o segmento todo "
-                        "caiu, os Pesos Iguais caíram junto. A **margem vs Selic** é só "
-                        "**diagnóstico** e **não reprova**."
-                    )
-                    detalhe_tecnico(
-                        "Modo estatístico exige amplitude estatística que a B3 raramente "
-                        "tem — se aprovar pouco, use o modo Econômico (Brasil).",
-                        codigo="portfolio_b3.modo_estatistico_amplitude")
-                st.caption(
-                    "📖 **Glossário:** *Pesos Iguais* = carteira que põe o mesmo valor "
-                    "em cada empresa do segmento (referência, sem escolha). *Fora da "
-                    "amostra / janela de validação* = os ~24 meses finais, que o modelo "
-                    "não usou para se montar. *Significância / valor-p* = chance de o "
-                    "resultado ser sorte (quanto menor, melhor). *Falsos positivos "
-                    "(Benjamini-Hochberg)* = ajuste por testar dezenas de segmentos de "
-                    "uma vez. *Poder preditivo (Rank-IC)* = correlação, de −1 a +1, "
-                    "entre a ordem do score e a ordem dos retornos que as empresas "
-                    "tiveram depois. 0 é ordem aleatória, +0,05 a +0,10 já é um fator "
-                    "útil e acima de +0,10 é raro. Não é retorno: +0,09 não quer dizer "
-                    "9% a mais."
-                )
+            with st.expander(_criacao.TITULO_APROVACAO):
+                _aprov = _criacao.textos_aprovacao(criterio_modo, usar_ew_como_criterio)
+                for _legenda in _aprov["legendas"]:
+                    st.caption(_legenda)
+                for _detalhe in _aprov["detalhes"]:
+                    detalhe_tecnico(_detalhe, codigo="portfolio_b3.modo_estatistico_amplitude")
 
         with st.container(border=True):
             st.markdown("#### Elegibilidade das empresas")
@@ -3121,13 +3049,8 @@ def render(show_header: bool = True) -> None:
                      "escolhe classes com pouco negócio (ex.: a ON de uma holding "
                      "cuja PN concentra todo o giro).",
             )
-            _MCAP_MAP = {"Sem filtro": 0.0, "≥ R$ 1 bi": 1e9, "≥ R$ 2 bi": 2e9, "≥ R$ 5 bi": 5e9}
-            min_mcap = _MCAP_MAP[_liq_label]
-            _ADTV_MAP = {
-                "Sem filtro": 0.0, "≥ R$ 500 mil": 5e5, "≥ R$ 1 mi": 1e6,
-                "≥ R$ 5 mi": 5e6, "≥ R$ 20 mi": 2e7,
-            }
-            min_adtv = _ADTV_MAP[_adtv_label]
+            min_mcap = _criacao.TAMANHOS[_liq_label]
+            min_adtv = _criacao.LIQUIDEZES[_adtv_label]
             left, right = st.columns(2)
             max_anos_lid = left.number_input(
                 "Máx. anos desde última liderança", 1, 20, 5, 1,
