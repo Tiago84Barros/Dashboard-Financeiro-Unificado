@@ -376,6 +376,7 @@ TITULOS = {
     "auditoria": "Auditoria por Indústria",
     "selecionadas": "Empresas Selecionadas",
     "piso": "⛔ Empresas barradas pelo piso de qualidade",
+    "travessia": "Travessia de Recessão",
     "resumo": "Resumo do Portfólio",
     "dispersao": "Relação entre Score e Cobertura",
     "validacao": "🧪 Validação histórica e benchmarks",
@@ -687,3 +688,171 @@ def pontos_dispersao(holdings: pd.DataFrame | None) -> list[dict[str, Any]]:
         pontos.append({"x": x, "y": y, "nome": str(r.get("symbol")),
                        "setor": str(setor), "peso": _arred(r.get("weight"), 6) or 0.0})
     return pontos
+
+
+# ------------------------------------------------------ travessia de recessão ---
+
+TITULO_CICLO = "Travessia de recessão — medida, não inferida do setor"
+# (chave da linha, cabeçalho na tela, mostrada como "x,x%").
+COLUNAS_CICLO = (
+    ("ticker", "Ticker", False),
+    ("veredito", "Veredito", False),
+    ("razao", "Razão de margem", False),
+    ("margem_normal", "Margem normal", True),
+    ("margem_crise", "Margem na crise", True),
+    ("crises", "Crises medidas", False),
+)
+CICLO_INDISPONIVEL = "Esta análise não está disponível no momento."
+CICLO_SEM_SERIE = ("Sem série anual suficiente neste recorte para medir margem de "
+                   "crise. No app publicado, exige vitrine republicada.")
+CICLO_ORDEM = ("Ordenado da pior para a melhor travessia. Razão abaixo de 0,40 "
+               "é frágil; a partir de 0,80, resiliente.")
+TITULO_ESTILOS = "🚀 Momento e pesquisa e desenvolvimento das escolhidas"
+ESTILOS_LEGENDA = (
+    "Momento: retorno total de 12 meses, até 1 mês antes do último pregão. P&D: "
+    "despesa com pesquisa e desenvolvimento do último exercício, dividida pelo "
+    "valor de mercado. As notas são o percentil no universo elegível (posição "
+    "da empresa entre as demais, de 0 a 100). Campo vazio vale 50, neutro, na "
+    "nota de entrada. Isso acontece quando a empresa não declara P&D ou não "
+    "tem 12 meses de preço. Nos EUA, de 1927 a 2025, o terço com mais momento "
+    "rendeu 4,1% ao ano acima do mercado. O terço com mais P&D rendeu 3,7% ao "
+    "ano acima do mercado (base acadêmica sem viés de sobrevivência, antes de custos).")
+# Colunas de estilo: chave no frame → rótulo na tela, e se a tela mostra em %.
+COLUNAS_ESTILOS = (("symbol", "Ticker", False), ("name", "Nome", False),
+                   ("momento_12_1", "Momento 12m (%)", True),
+                   ("score_momentum", "Nota momento", False),
+                   ("pd_valor_mercado", "P&D / valor de mercado (%)", True),
+                   ("score_pd", "Nota P&D", False))
+
+
+def _num(valor: object) -> float | None:
+    v = pd.to_numeric(valor, errors="coerce")
+    return None if pd.isna(v) else float(v)
+
+
+def resiliencia_do_frame(frame: pd.DataFrame | None) -> dict:
+    """Vereditos de travessia de recessão a partir das colunas do cross-section."""
+    from core.us_cycle_evidence import montar
+
+    exigidas = ("crise_razao", "crise_anos_2008", "crise_anos_covid")
+    if frame is None or frame.empty or not all(c in frame.columns for c in exigidas):
+        return {}
+    bruto = {}
+    for _, linha in frame.iterrows():
+        razao = pd.to_numeric(linha.get("crise_razao"), errors="coerce")
+        if pd.isna(razao):
+            continue
+        bruto[str(linha.get("symbol", "")).upper()] = {
+            "razao": float(razao),
+            "margem_normal": pd.to_numeric(linha.get("crise_margem_normal"),
+                                           errors="coerce"),
+            "margem_crise": pd.to_numeric(linha.get("crise_margem_crise"),
+                                          errors="coerce"),
+            "anos_2008": pd.to_numeric(linha.get("crise_anos_2008"), errors="coerce"),
+            "anos_covid": pd.to_numeric(linha.get("crise_anos_covid"), errors="coerce"),
+        }
+    return montar(bruto)
+
+
+def rotulos_classe() -> dict[str, str]:
+    from core.us_cycle_evidence import FRAGIL, INTERMEDIARIO, RESILIENTE
+    return {RESILIENTE: "Resilientes", INTERMEDIARIO: "Intermediárias",
+            FRAGIL: "Frágeis"}
+
+
+def legenda_ciclo(cob: Mapping[str, int]) -> str:
+    return (
+        f"Só a crise de 2008-09 sustenta veredito: foi recessão de demanda. "
+        f"{cob['so_covid']} empresa(s) deste recorte só alcançam 2020 — choque de "
+        "oferta, curto e com estímulo fiscal — e ficam **sem veredito** em vez de "
+        "receberem um número frágil. A razão é margem operacional na crise "
+        "dividida pela margem em anos normais."
+    )
+
+
+def dados_ciclo(holdings: pd.DataFrame | None) -> dict[str, Any] | None:
+    """"Travessia de recessão": cartões, legenda e tabela (até 50 linhas, da
+    pior para a melhor razão). ``None`` sem carteira; ``medido=False`` quando o
+    recorte não traz série anual (a tela declara em vez de sumir)."""
+    from core.us_cycle_evidence import FRAGIL, INTERMEDIARIO, RESILIENTE, cobertura
+
+    if holdings is None or holdings.empty:
+        return None
+    medidas = resiliencia_do_frame(holdings)
+    if not medidas:
+        return {"medido": False, "cards": [], "legenda": CICLO_INDISPONIVEL,
+                "linhas": [], "ordem": None}
+    cob = cobertura(medidas)
+    rotulos = rotulos_classe()
+    contagem = {k: 0 for k in rotulos}
+    for v in medidas.values():
+        if v.confiavel:
+            contagem[v.classe] = contagem.get(v.classe, 0) + 1
+    cards = [{"id": "com_veredito", "rotulo": "Com veredito",
+              "valor": str(cob["com_veredito"]),
+              "detalhe": f"de {cob['total']} medidas"}]
+    cards += [{"id": k, "rotulo": rotulos[k], "valor": str(contagem[k]), "detalhe": None}
+              for k in (RESILIENTE, INTERMEDIARIO, FRAGIL)]
+    linhas = [{
+        "ticker": v.symbol,
+        "veredito": rotulos.get(v.classe, "—"),
+        "razao": round(v.razao, 2),
+        # Frações no motor, pontos percentuais na tela.
+        "margem_normal": v.margem_normal * 100,
+        "margem_crise": v.margem_crise * 100,
+        "crises": v.crises_medidas,
+    } for v in medidas.values() if v.confiavel]
+    if linhas:
+        # Mesma ordenação de sempre: sort_values do pandas sobre a razão arredondada.
+        linhas = pd.DataFrame(linhas).sort_values("razao").head(50).to_dict("records")
+    return {"medido": True, "cards": cards, "legenda": legenda_ciclo(cob),
+            "linhas": linhas, "ordem": CICLO_ORDEM if linhas else None}
+
+
+def tabela_estilos(holdings: pd.DataFrame | None) -> pd.DataFrame | None:
+    """Momento e P&D das escolhidas, já em pontos percentuais onde a tela usa %.
+    ``None`` quando o frame não traz as colunas de estilo (a seção não aparece)."""
+    if holdings is None or holdings.empty:
+        return None
+    cols = [c for c, _, _ in COLUNAS_ESTILOS if c in holdings]
+    if "symbol" not in cols or not {"score_momentum", "score_pd"} & set(cols):
+        return None
+    show = holdings[cols].copy()
+    for coluna, _, em_pct in COLUNAS_ESTILOS:
+        if em_pct and coluna in show:
+            show[coluna] = pd.to_numeric(show[coluna], errors="coerce") * 100
+    # Antes passava por localize_us_company_frame, que só traduz setor e
+    # indústria: aqui não há nenhum dos dois, e ela acrescentava quatro colunas
+    # técnicas vazias (sector_raw, industry_raw, sector, industry) à tabela.
+    return show.rename(columns={c: r for c, r, _ in COLUNAS_ESTILOS})
+
+
+def dados_estilos(holdings: pd.DataFrame | None) -> dict[str, Any] | None:
+    tabela = tabela_estilos(holdings)
+    if tabela is None:
+        return None
+    numericas = [r for c, r, _ in COLUNAS_ESTILOS if c not in ("symbol", "name")]
+    linhas = []
+    for registro in tabela.to_dict("records"):
+        linha: dict[str, Any] = {}
+        for rotulo, valor in registro.items():
+            if rotulo in numericas:
+                linha[rotulo] = _num(valor)
+            else:
+                linha[rotulo] = None if valor is None or (
+                    isinstance(valor, float) and math.isnan(valor)) else str(valor)
+        linhas.append(linha)
+    return {"titulo": TITULO_ESTILOS, "colunas": list(tabela.columns),
+            "numericas": [c for c in tabela.columns if c in numericas],
+            "linhas": linhas, "legenda": ESTILOS_LEGENDA}
+
+
+def dados_travessia(holdings: pd.DataFrame | None) -> dict[str, Any] | None:
+    """A seção "Travessia de Recessão" inteira: ciclo e estilos."""
+    ciclo = dados_ciclo(holdings)
+    if ciclo is None:
+        return None
+    return {"titulo_ciclo": TITULO_CICLO, "ciclo": ciclo,
+            "colunas_ciclo": [{"chave": c, "rotulo": r, "pct": p}
+                              for c, r, p in COLUNAS_CICLO],
+            "estilos": dados_estilos(holdings)}

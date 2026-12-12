@@ -700,95 +700,39 @@ def _render_dossie_for(symbol: str) -> None:
 
 
 def _resiliencia_do_frame(frame: pd.DataFrame) -> dict:
-    """Vereditos de travessia de recessão a partir das colunas do cross-section."""
-    from core.us_cycle_evidence import montar
-
-    exigidas = ("crise_razao", "crise_anos_2008", "crise_anos_covid")
-    if frame is None or frame.empty or not all(c in frame.columns for c in exigidas):
-        return {}
-    bruto = {}
-    for _, linha in frame.iterrows():
-        razao = pd.to_numeric(linha.get("crise_razao"), errors="coerce")
-        if pd.isna(razao):
-            continue
-        bruto[str(linha.get("symbol", "")).upper()] = {
-            "razao": float(razao),
-            "margem_normal": pd.to_numeric(linha.get("crise_margem_normal"),
-                                           errors="coerce"),
-            "margem_crise": pd.to_numeric(linha.get("crise_margem_crise"),
-                                          errors="coerce"),
-            "anos_2008": pd.to_numeric(linha.get("crise_anos_2008"), errors="coerce"),
-            "anos_covid": pd.to_numeric(linha.get("crise_anos_covid"), errors="coerce"),
-        }
-    return montar(bruto)
+    """Vereditos de travessia de recessão (regra única em core/criacao_portfolio_eua.py)."""
+    return _criacao.resiliencia_do_frame(frame)
 
 
 def _render_us_ciclo(entry: pd.DataFrame) -> None:
-    """Como as empresas do recorte atravessaram a última recessão de demanda."""
-    from core.us_cycle_evidence import (
-        FRAGIL,
-        INTERMEDIARIO,
-        RESILIENTE,
-        cobertura,
-    )
+    """Como as empresas do recorte atravessaram a última recessão de demanda.
 
-    if entry is None or entry.empty:
+    Cartões, legenda e tabela saem de ``_criacao.dados_ciclo`` (os mesmos da web)."""
+    dados = _criacao.dados_ciclo(entry)
+    if dados is None:
         return
-    medidas = _resiliencia_do_frame(entry)
-    st.markdown("**Travessia de recessão — medida, não inferida do setor**")
-    if not medidas:
-        st.caption("Esta análise não está disponível no momento.")
+    st.markdown(f"**{_criacao.TITULO_CICLO}**")
+    if not dados["medido"]:
+        st.caption(dados["legenda"])
         aviso_lacuna("Sem série anual suficiente neste recorte para medir margem de "
                      "crise. No app publicado, exige vitrine republicada.",
                      codigo="tela.eua.ciclo_sem_serie_anual")
         return
 
-    cob = cobertura(medidas)
-    rotulos = {RESILIENTE: "Resilientes", INTERMEDIARIO: "Intermediárias",
-               FRAGIL: "Frágeis"}
-    contagem = {k: 0 for k in rotulos}
-    for v in medidas.values():
-        if v.confiavel:
-            contagem[v.classe] = contagem.get(v.classe, 0) + 1
+    for coluna, cartao in zip(st.columns(4), dados["cards"]):
+        with coluna:
+            card_metrica(cartao["rotulo"], cartao["valor"], delta=cartao["detalhe"])
 
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        card_metrica("Com veredito", str(cob["com_veredito"]),
-                     delta=f"de {cob['total']} medidas")
-    with c2:
-        card_metrica(rotulos[RESILIENTE], str(contagem[RESILIENTE]))
-    with c3:
-        card_metrica(rotulos[INTERMEDIARIO], str(contagem[INTERMEDIARIO]))
-    with c4:
-        card_metrica(rotulos[FRAGIL], str(contagem[FRAGIL]))
+    st.caption(dados["legenda"])
 
-    st.caption(
-        f"Só a crise de 2008-09 sustenta veredito: foi recessão de demanda. "
-        f"{cob['so_covid']} empresa(s) deste recorte só alcançam 2020 — choque de "
-        "oferta, curto e com estímulo fiscal — e ficam **sem veredito** em vez de "
-        "receberem um número frágil. A razão é margem operacional na crise "
-        "dividida pela margem em anos normais."
-    )
-
-    linhas = [{
-        "Ticker": v.symbol,
-        "Veredito": rotulos.get(v.classe, "—"),
-        "Razão de margem": round(v.razao, 2),
-        # Frações no motor, pontos percentuais na tela — sem isto a coluna
-        # formatada como "%.1f%%" mostraria 0,0% para uma margem de 8%.
-        "Margem normal": v.margem_normal * 100,
-        "Margem na crise": v.margem_crise * 100,
-        "Crises medidas": v.crises_medidas,
-    } for v in medidas.values() if v.confiavel]
-    if linhas:
-        tabela = pd.DataFrame(linhas).sort_values("Razão de margem")
-        st.dataframe(tabela.head(50), hide_index=True, width="stretch",
+    if dados["linhas"]:
+        tabela = pd.DataFrame(dados["linhas"]).rename(
+            columns={c: r for c, r, _ in _criacao.COLUNAS_CICLO})
+        st.dataframe(tabela, hide_index=True, width="stretch",
                      column_config={
-                         "Margem normal": st.column_config.NumberColumn(format="%.1f%%"),
-                         "Margem na crise": st.column_config.NumberColumn(format="%.1f%%"),
-                     })
-        st.caption("Ordenado da pior para a melhor travessia. Razão abaixo de 0,40 "
-                   "é frágil; a partir de 0,80, resiliente.")
+                         r: st.column_config.NumberColumn(format="%.1f%%")
+                         for _, r, pct in _criacao.COLUNAS_CICLO if pct})
+        st.caption(dados["ordem"])
 
 
 def _texto_premissas_liquido_us(premissas: dict) -> str:
@@ -1944,34 +1888,19 @@ def _tab_avaliacao_portfolio(status: dict) -> None:
 
 
 def _render_us_estilos(holdings: pd.DataFrame) -> None:
-    """Momento e P&D de cada ação escolhida: as duas trilhas de estilo da nota."""
-    cols = [c for c in ("symbol", "name", "momento_12_1", "score_momentum",
-                        "pd_valor_mercado", "score_pd") if c in holdings]
-    if "symbol" not in cols or not {"score_momentum", "score_pd"} & set(cols):
+    """Momento e P&D de cada ação escolhida: as duas trilhas de estilo da nota.
+
+    A tabela sai de ``_criacao.tabela_estilos`` (a mesma da web)."""
+    tabela = _criacao.tabela_estilos(holdings)
+    if tabela is None:
         return
-    show = holdings[cols].copy()
-    for coluna in ("momento_12_1", "pd_valor_mercado"):
-        if coluna in show:
-            show[coluna] = pd.to_numeric(show[coluna], errors="coerce") * 100
-    with st.expander("🚀 Momento e pesquisa e desenvolvimento das escolhidas"):
+    with st.expander(_criacao.TITULO_ESTILOS):
         st.dataframe(
-            localize_us_company_frame(show).rename(columns={
-                "symbol": "Ticker", "name": "Nome", "momento_12_1": "Momento 12m (%)",
-                "score_momentum": "Nota momento", "pd_valor_mercado": "P&D / valor de mercado (%)",
-                "score_pd": "Nota P&D"}),
-            hide_index=True, width="stretch",
+            tabela, hide_index=True, width="stretch",
             column_config={c: st.column_config.NumberColumn(format="%.1f")
                            for c in ("Momento 12m (%)", "Nota momento",
                                      "P&D / valor de mercado (%)", "Nota P&D")})
-        st.caption(
-            "Momento: retorno total de 12 meses, até 1 mês antes do último pregão. P&D: "
-            "despesa com pesquisa e desenvolvimento do último exercício, dividida pelo "
-            "valor de mercado. As notas são o percentil no universo elegível (posição "
-            "da empresa entre as demais, de 0 a 100). Campo vazio vale 50, neutro, na "
-            "nota de entrada. Isso acontece quando a empresa não declara P&D ou não "
-            "tem 12 meses de preço. Nos EUA, de 1927 a 2025, o terço com mais momento "
-            "rendeu 4,1% ao ano acima do mercado. O terço com mais P&D rendeu 3,7% ao "
-            "ano acima do mercado (base acadêmica sem viés de sobrevivência, antes de custos).")
+        st.caption(_criacao.ESTILOS_LEGENDA)
 
 
 # ── Criação de Portfólio ──────────────────────────────────────────────────────

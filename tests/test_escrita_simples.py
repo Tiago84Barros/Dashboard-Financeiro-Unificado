@@ -340,6 +340,8 @@ def test_legenda_da_evolucao_avisa_que_cupom_do_tesouro_nao_entra():
 
 
 def test_legenda_dos_fatores_eua_mantem_acima_do_mercado_nos_dois_retornos():
-    fonte = _fonte("views/empresas_americanas.py")
+    # A legenda mora no core desde a etapa 5c2a (a web e o Streamlit a leem de lá).
+    fonte = (_fonte("views/empresas_americanas.py")
+             + _fonte("core/criacao_portfolio_eua.py"))
     assert "rendeu 4,1% ao ano acima do mercado" in fonte
     assert "rendeu 3,7% ao ano acima do mercado" in fonte

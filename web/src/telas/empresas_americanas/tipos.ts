@@ -233,6 +233,23 @@ export interface PisoQualidade {
 
 export interface LinhaPortao { tipo: string; texto: string; detalhe?: string }
 
+export type ValorTabela = string | number | null
+
+export interface CicloTravessia {
+  medido: boolean
+  cards: { id: string; rotulo: string; valor: string; detalhe: string | null }[]
+  legenda: string | null
+  linhas: Record<string, ValorTabela>[]
+  ordem: string | null
+}
+
+export interface Travessia {
+  titulo_ciclo: string
+  ciclo: CicloTravessia
+  colunas_ciclo: { chave: string; rotulo: string; pct: boolean }[]
+  estilos: { titulo: string; colunas: string[]; numericas: string[]; linhas: Record<string, ValorTabela>[]; legenda: string } | null
+}
+
 export interface CriacaoResultado {
   valores: Record<string, ValorControle>
   assinatura: Record<string, unknown>
@@ -249,6 +266,7 @@ export interface CriacaoResultado {
   selecionadas: { legenda: string; cards: CardSelecionada[] } | null
   piso: PisoQualidade | null
   portao: { titulo: string; aberto: boolean; legenda: string; linhas: LinhaPortao[] } | null
+  travessia: Travessia | null
   resumo: { kpis: KpiCriacao[]; bloqueio_publicacao: string | null; carteira_salva: string | null; info: string | null } | null
   alocacao: DadosAlocacao | null
   dispersao: { x: number; y: number; nome: string; setor: string; peso: number }[] | null
