@@ -219,7 +219,7 @@ def test_resultado_completo_na_ordem_da_tela(monkeypatch):
     assert out["alocacao"]["ativos"][-1]["nome"] == "Não alocado"
     assert [p["nome"] for p in out["dispersao"]] == ["USAA", "USBB"]
     assert out["piso"] is None and out["portao"] is None and out["macro"] is None
-    assert out["validacao"] == {"disponivel": True, "texto": eac.VALIDACAO_NO_STREAMLIT,
+    assert out["validacao"] == {"disponivel": True, "texto": eac.VALIDACAO_DISPONIVEL,
                                 "aviso": None}
     assert cr.PAINEL_DISPONIVEL in out["detalhes"]
 
@@ -282,11 +282,41 @@ def test_piso_e_portao(monkeypatch):
     assert "Avaliação indisponível: timeout" in out["detalhes"]
 
 
+def test_travessia_sem_serie_anual_declara_e_vai_para_detalhes(monkeypatch):
+    """_holdings() não traz as colunas de crise: a seção declara a
+    indisponibilidade e o motivo vai para os detalhes (sem gravar lacuna)."""
+    _com_resultado(monkeypatch, _resultado())
+    out = eac.rodar({})
+    assert out["travessia"]["ciclo"] == {
+        "medido": False, "cards": [], "legenda": cr.CICLO_INDISPONIVEL,
+        "linhas": [], "ordem": None}
+    assert out["travessia"]["estilos"] is None
+    assert cr.CICLO_SEM_SERIE in out["detalhes"]
+
+
+def test_travessia_medida_com_ciclo_e_estilos(monkeypatch):
+    h = _holdings().assign(
+        crise_razao=[0.9, 0.3], crise_margem_normal=[0.2, 0.1],
+        crise_margem_crise=[0.18, 0.03], crise_anos_2008=[3, 3],
+        crise_anos_covid=[3, 3], momento_12_1=[0.1, float("nan")],
+        score_momentum=[80.0, 50.0])
+    _com_resultado(monkeypatch, _resultado(holdings=h))
+    out = eac.rodar({})
+    json.dumps(out)
+    assert out["travessia"] == json.loads(json.dumps(
+        eac._json_seguro(cr.dados_travessia(h))))
+    ciclo = out["travessia"]["ciclo"]
+    assert ciclo["medido"] and [x["ticker"] for x in ciclo["linhas"]] == ["USBB", "USAA"]
+    assert out["travessia"]["estilos"]["linhas"][1]["Momento 12m (%)"] is None
+    assert cr.CICLO_SEM_SERIE not in out["detalhes"]
+
+
 def test_sem_carteira(monkeypatch):
     _com_resultado(monkeypatch, _resultado(holdings=pd.DataFrame()))
     out = eac.rodar({})
     assert out["sem_carteira"] == cr.SEM_CARTEIRA
     assert out["selecionadas"] is None and out["resumo"] is None
+    assert out["travessia"] is None
     assert out["composicao"] is not None
 
 

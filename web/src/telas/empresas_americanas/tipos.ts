@@ -1,3 +1,4 @@
+import type { PontoCurva, SerieCurva } from "@/kit/GraficoCurvaCapital"
 import type { Tom } from "@/types"
 
 /** Contrato de `/api/empresas-americanas/setores` (api/empresas_americanas_payload.py). */
@@ -233,6 +234,23 @@ export interface PisoQualidade {
 
 export interface LinhaPortao { tipo: string; texto: string; detalhe?: string }
 
+export type ValorTabela = string | number | null
+
+export interface CicloTravessia {
+  medido: boolean
+  cards: { id: string; rotulo: string; valor: string; detalhe: string | null }[]
+  legenda: string | null
+  linhas: Record<string, ValorTabela>[]
+  ordem: string | null
+}
+
+export interface Travessia {
+  titulo_ciclo: string
+  ciclo: CicloTravessia
+  colunas_ciclo: { chave: string; rotulo: string; pct: boolean }[]
+  estilos: { titulo: string; colunas: string[]; numericas: string[]; linhas: Record<string, ValorTabela>[]; legenda: string } | null
+}
+
 export interface CriacaoResultado {
   valores: Record<string, ValorControle>
   assinatura: Record<string, unknown>
@@ -249,8 +267,34 @@ export interface CriacaoResultado {
   selecionadas: { legenda: string; cards: CardSelecionada[] } | null
   piso: PisoQualidade | null
   portao: { titulo: string; aberto: boolean; legenda: string; linhas: LinhaPortao[] } | null
+  travessia: Travessia | null
   resumo: { kpis: KpiCriacao[]; bloqueio_publicacao: string | null; carteira_salva: string | null; info: string | null } | null
   alocacao: DadosAlocacao | null
   dispersao: { x: number; y: number; nome: string; setor: string; peso: number }[] | null
   validacao: { disponivel: boolean; texto: string; aviso: string | null } | null
+}
+
+// ── Validação histórica (etapa 5c2b): backtest PIT, só leitura ─────────────
+export interface CartaoValidacao { rotulo: string; valor: string; ajuda: string | null; delta: string | null }
+
+export interface ControlesValidacao {
+  top_n: { rotulo: string; min: number; max: number; padrao: number; valor: number }
+  ponderacao: { rotulo: string; valor: string; opcoes: { valor: string; rotulo: string }[] }
+  benchmark: { rotulo: string; valor: string; opcoes: string[] }
+}
+
+
+export interface ValidacaoHistorica {
+  titulo: string
+  legenda: string
+  controles: ControlesValidacao
+  vazio: string | null
+  rank_ic: { titulo: string; legenda: string; cartoes: CartaoValidacao[]; leitura: string; escala: string } | null
+  liquido: { ok: boolean; aviso: string | null; titulo: string | null; cartoes: CartaoValidacao[]; cartoes_indice: CartaoValidacao[]; legenda: string | null } | null
+  bruto: { titulo: string; legenda: string; cartoes: CartaoValidacao[] } | null
+  benchmark: { modo: "indice" | "erro" | "sem_indice" | null; titulo: string | null; cartoes: CartaoValidacao[]; detalhe: string | null; aviso: string | null; legenda: string | null } | null
+  alerta: string | null
+  curva: { series: SerieCurva[]; pontos: PontoCurva[]; legenda: string; detalhe: string | null } | null
+  avisos: string[]
+  detalhes: string[]
 }

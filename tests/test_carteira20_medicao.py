@@ -343,9 +343,9 @@ def test_ipca_mantem_o_publicado_e_busca_so_o_que_falta(monkeypatch, tmp_path):
     from core import macro_brasil as mb
     from scripts import carteira20_medicao as pub
 
-    # Sem o arquivo real publicado: a rotina noturna o atualiza (ex.: IPCA de
-    # novembro) e o valor dele venceria o do `baixar` falso deste teste.
-    monkeypatch.setattr(mb, "CAMINHO_PADRAO", tmp_path / "inexistente.json.gz")
+    # O arquivo real do macro_brasil muda toda noite: com o IPCA de um mês
+    # novo publicado, ele preencheria o mês que o teste quer ver baixado.
+    monkeypatch.setattr(mb, "CAMINHO_PADRAO", tmp_path / "ausente.json.gz")
 
     pedidos = []
 

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AbaCriacao } from "./Criacao"
 import type { CriacaoResultado, CriacaoSpec, EstadoPerfil } from "./tipos"
+import { validacaoSintetica } from "./validacaoFixture"
 
 vi.mock("recharts", async (original) => {
   const { comContainerFixo } = await import("@/test/recharts")
@@ -38,7 +39,8 @@ const spec: CriacaoSpec = {
     titulo_perfil: "Perfil de configuração", ajuda_perfil: "Ajuda do perfil.", titulo_evidencias: "Por que estes valores",
     legenda_parametros: "Legenda dos parâmetros.", legenda_tetos: "Legenda dos tetos.",
     titulos: { composicao: "Composição de Entrada", filtros: "Filtros", auditoria: "Auditoria por Indústria",
-               selecionadas: "Empresas Selecionadas", piso: "Piso de qualidade", resumo: "Resumo do Portfólio",
+               selecionadas: "Empresas Selecionadas", piso: "Piso de qualidade", travessia: "Travessia de Recessão",
+               resumo: "Resumo do Portfólio",
                dispersao: "Relação entre Score e Cobertura", validacao: "Validação histórica", metodologia: "Metodologia" },
     rotulos_dispersao: { coverage: "Cobertura (%)", entry_score: "Score de entrada" },
     rank_ic_ajuda: "Ajuda do rank-IC.", rank_ic_legenda: "Legenda do rank-IC.", metodologia: "Texto da **metodologia**.",
@@ -74,11 +76,31 @@ const resultado: CriacaoResultado = {
           substituicoes: [{ entrou: "USCC", saiu: "USBC", industria: "Software" }], sem_substituto: null, afrouxado: null, preservada: null },
   portao: { titulo: "Portão da Inteligência", aberto: true, legenda: "Legenda do portão.",
             linhas: [{ tipo: "vetado", texto: "**USBC** vetada pela Inteligência." }] },
+  travessia: {
+    titulo_ciclo: "Travessia de teste",
+    ciclo: {
+      medido: true,
+      cards: [{ id: "com_veredito", rotulo: "Com veredito", valor: "2", detalhe: "de 3 medidas" },
+              { id: "resiliente", rotulo: "Resiliente", valor: "1", detalhe: null }],
+      legenda: "Legenda do ciclo, **sem veredito** em negrito.",
+      linhas: [{ ticker: "USBB", veredito: "Frágil", razao: 0.25, margem_normal: 12, margem_crise: 3, crises: 1 },
+               { ticker: "USAA", veredito: "Resiliente", razao: 1.1, margem_normal: 20.04, margem_crise: 22, crises: 2 }],
+      ordem: "Ordenado da pior para a melhor.",
+    },
+    colunas_ciclo: [
+      { chave: "ticker", rotulo: "Ticker", pct: false }, { chave: "veredito", rotulo: "Veredito", pct: false },
+      { chave: "razao", rotulo: "Razão de margem", pct: false }, { chave: "margem_normal", rotulo: "Margem normal", pct: true },
+      { chave: "margem_crise", rotulo: "Margem na crise", pct: true }, { chave: "crises", rotulo: "Crises medidas", pct: false },
+    ],
+    estilos: { titulo: "Momento e P&D das escolhidas", colunas: ["Ticker", "Nome", "Momento 12m (%)"], numericas: ["Momento 12m (%)"],
+               linhas: [{ Ticker: "USAA", Nome: "Alpha Corp", "Momento 12m (%)": 12.34 }, { Ticker: "USBB", Nome: null, "Momento 12m (%)": null }],
+               legenda: "Legenda dos estilos." },
+  },
   resumo: { kpis: [{ id: "n", rotulo: "Empresas", valor: "2" }], bloqueio_publicacao: "Publicação bloqueada no teste.",
             carteira_salva: null, info: "Info do resumo." },
   alocacao: { ativos: [{ nome: "USCC", valor: 1 }], setores: [{ nome: "Tecnologia", valor: 1 }] },
   dispersao: [{ x: 90, y: 75, nome: "USCC", setor: "Tecnologia", peso: 1 }],
-  validacao: { disponivel: true, texto: "A validação histórica continua no Streamlit.", aviso: null },
+  validacao: { disponivel: true, texto: "O teste histórico usa o painel PIT sintético.", aviso: null },
 }
 
 type Resposta = { ok: boolean; status?: number; corpo: unknown }
@@ -91,6 +113,7 @@ beforeEach(() => {
   rotas = {
     "/api/empresas-americanas/criacao/perfil": { ok: true, corpo: perfilPadrao },
     "/api/empresas-americanas/criacao/rodar": { ok: true, corpo: resultado },
+    "/api/empresas-americanas/criacao/validacao": { ok: true, corpo: validacaoSintetica() },
     "/api/empresas-americanas/criacao": { ok: true, corpo: spec },
   }
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
@@ -173,9 +196,47 @@ describe("AbaCriacao", () => {
     expect(screen.getByText("Publicação bloqueada no teste.")).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Carteira: alocação por setor" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Relação entre Score e Cobertura" })).toBeInTheDocument()
-    expect(screen.getByText("A validação histórica continua no Streamlit.")).toBeInTheDocument()
+    expect(screen.getByText("O teste histórico usa o painel PIT sintético.")).toBeInTheDocument()
+    expect(await screen.findByText("🧪 Teste histórico sintético")).toBeInTheDocument()
     expect(screen.getByText(/Aviso do resultado/)).toBeInTheDocument()
     expect(screen.queryByText("Ajuste e rode.")).not.toBeInTheDocument()
+  })
+
+  it("mostra a Travessia de Recessão com cartões, tabela formatada e estilos recolhidos", async () => {
+    render(<AbaCriacao />)
+    fireEvent.click(await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ }))
+    expect(await screen.findByRole("heading", { name: "Travessia de Recessão" })).toBeInTheDocument()
+    expect(screen.getByText("Travessia de teste")).toBeInTheDocument()
+    expect(screen.getByTestId("kpi-ciclo-com_veredito")).toHaveTextContent("de 3 medidas")
+    expect(screen.getByTestId("kpi-ciclo-resiliente")).toHaveTextContent("1")
+    expect(screen.getByText("sem veredito").tagName).toBe("STRONG")
+    const ciclo = within(screen.getByRole("table", { name: "Travessia de teste" }))
+    expect(ciclo.getByText("0,25")).toBeInTheDocument()
+    expect(ciclo.getByText("20,0%")).toBeInTheDocument()
+    expect(ciclo.getByText("3,0%")).toBeInTheDocument()
+    expect(screen.getByText("Ordenado da pior para a melhor.")).toBeInTheDocument()
+    const estilos = screen.getByText("Momento e P&D das escolhidas").closest("details")
+    expect(estilos).not.toHaveAttribute("open")
+    const tabelaEstilos = within(screen.getByRole("table", { name: "Momento e P&D das escolhidas" }))
+    expect(tabelaEstilos.getByText("12,3")).toBeInTheDocument()
+    expect(tabelaEstilos.getAllByText("N/D")).toHaveLength(2)
+    expect(screen.getByText("Legenda dos estilos.")).toBeInTheDocument()
+    // A Travessia vem antes do Resumo, como no Streamlit.
+    const travessia = screen.getByRole("heading", { name: "Travessia de Recessão" })
+    const resumo = screen.getByRole("heading", { name: "Resumo do Portfólio" })
+    expect(travessia.compareDocumentPosition(resumo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("declara a Travessia não medida sem cartões nem tabela", async () => {
+    rotas["/api/empresas-americanas/criacao/rodar"] = { ok: true, corpo: { ...resultado, travessia: {
+      ...resultado.travessia!, ciclo: { medido: false, cards: [], legenda: "Esta análise não está disponível no momento.", linhas: [], ordem: null },
+      estilos: null } } }
+    render(<AbaCriacao />)
+    fireEvent.click(await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ }))
+    expect(await screen.findByText("Esta análise não está disponível no momento.")).toBeInTheDocument()
+    expect(screen.queryByTestId("kpi-ciclo-com_veredito")).not.toBeInTheDocument()
+    expect(screen.queryByRole("table", { name: "Travessia de teste" })).not.toBeInTheDocument()
+    expect(screen.queryByText("Momento e P&D das escolhidas")).not.toBeInTheDocument()
   })
 
   it("avisa quando os controles mudam depois de rodar", async () => {

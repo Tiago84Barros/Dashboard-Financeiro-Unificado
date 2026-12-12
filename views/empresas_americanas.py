@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 import core.criacao_portfolio_eua as _criacao
 import core.us_data as us
+import core.validacao_historica_eua as _validacao
 from core.analise_empresa_eua import (
     MSG_SEM_BUSCA,
     NEGATIVO,
@@ -49,8 +50,6 @@ from core.empresas_por_setor import NOTA_PARECIDOS, resolver_busca
 from core.glossario import (
     RANK_IC_CURTO,
     RANK_IC_ESCALA,
-    ajuda_rank_ic,
-    faixa_rank_ic,
 )
 from core.inteligencia_ativos import veredito
 from core.llm_context_ativo import build_us_ativo_context
@@ -179,16 +178,7 @@ def _aviso_sobrevivencia() -> str:
     Sem medição disponível o texto volta ao aviso qualitativo -- número que
     ninguém apurou não se afirma.
     """
-    from core.us_survivorship import (
-        frase_mortalidade,
-        frase_score_vs_morte,
-        frase_turnover,
-        frase_universo,
-    )
-
-    partes = [frase_universo(), frase_turnover(), frase_mortalidade(),
-              frase_score_vs_morte(), _frase_regra_pit()]
-    return " ".join(p for p in partes if p)
+    return _validacao.aviso_sobrevivencia(_frase_regra_pit())
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -210,20 +200,7 @@ def _frase_regra_pit() -> str:
         c = cobertura_procedencia(get_engine())
     except Exception:  # noqa: BLE001
         return ""
-    if c["regra"] == "indisponivel" or not c["linhas"]:
-        return ""
-    if c["regra"] == "campo":
-        return ("A visibilidade point-in-time e por campo: cada dado entra na "
-                "safra a partir do proprio arquivamento na SEC.")
-    if c["regra"] == "mista":
-        return (f"A visibilidade point-in-time e por campo em "
-                f"{c['fracao']:.0%} das linhas anuais; o restante ainda usa a "
-                "regra por linha, que espera o campo mais tardio e por isso "
-                "esconde exercicios de quem tem historico mais longo.")
-    return ("A visibilidade point-in-time ainda e por linha: o exercicio so "
-            "entra na safra quando o ultimo de seus campos foi arquivado, o "
-            "que subestima o dado disponivel de quem seguiu arquivando.")
-
+    return _validacao.frase_regra_pit(c)
 
 def _render_company_analysis_css() -> None:
     st.markdown("""
@@ -700,180 +677,70 @@ def _render_dossie_for(symbol: str) -> None:
 
 
 def _resiliencia_do_frame(frame: pd.DataFrame) -> dict:
-    """Vereditos de travessia de recessão a partir das colunas do cross-section."""
-    from core.us_cycle_evidence import montar
-
-    exigidas = ("crise_razao", "crise_anos_2008", "crise_anos_covid")
-    if frame is None or frame.empty or not all(c in frame.columns for c in exigidas):
-        return {}
-    bruto = {}
-    for _, linha in frame.iterrows():
-        razao = pd.to_numeric(linha.get("crise_razao"), errors="coerce")
-        if pd.isna(razao):
-            continue
-        bruto[str(linha.get("symbol", "")).upper()] = {
-            "razao": float(razao),
-            "margem_normal": pd.to_numeric(linha.get("crise_margem_normal"),
-                                           errors="coerce"),
-            "margem_crise": pd.to_numeric(linha.get("crise_margem_crise"),
-                                          errors="coerce"),
-            "anos_2008": pd.to_numeric(linha.get("crise_anos_2008"), errors="coerce"),
-            "anos_covid": pd.to_numeric(linha.get("crise_anos_covid"), errors="coerce"),
-        }
-    return montar(bruto)
+    """Vereditos de travessia de recessão (regra única em core/criacao_portfolio_eua.py)."""
+    return _criacao.resiliencia_do_frame(frame)
 
 
 def _render_us_ciclo(entry: pd.DataFrame) -> None:
-    """Como as empresas do recorte atravessaram a última recessão de demanda."""
-    from core.us_cycle_evidence import (
-        FRAGIL,
-        INTERMEDIARIO,
-        RESILIENTE,
-        cobertura,
-    )
+    """Como as empresas do recorte atravessaram a última recessão de demanda.
 
-    if entry is None or entry.empty:
+    Cartões, legenda e tabela saem de ``_criacao.dados_ciclo`` (os mesmos da web)."""
+    dados = _criacao.dados_ciclo(entry)
+    if dados is None:
         return
-    medidas = _resiliencia_do_frame(entry)
-    st.markdown("**Travessia de recessão — medida, não inferida do setor**")
-    if not medidas:
-        st.caption("Esta análise não está disponível no momento.")
+    st.markdown(f"**{_criacao.TITULO_CICLO}**")
+    if not dados["medido"]:
+        st.caption(dados["legenda"])
         aviso_lacuna("Sem série anual suficiente neste recorte para medir margem de "
                      "crise. No app publicado, exige vitrine republicada.",
                      codigo="tela.eua.ciclo_sem_serie_anual")
         return
 
-    cob = cobertura(medidas)
-    rotulos = {RESILIENTE: "Resilientes", INTERMEDIARIO: "Intermediárias",
-               FRAGIL: "Frágeis"}
-    contagem = {k: 0 for k in rotulos}
-    for v in medidas.values():
-        if v.confiavel:
-            contagem[v.classe] = contagem.get(v.classe, 0) + 1
+    for coluna, cartao in zip(st.columns(4), dados["cards"]):
+        with coluna:
+            card_metrica(cartao["rotulo"], cartao["valor"], delta=cartao["detalhe"])
 
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        card_metrica("Com veredito", str(cob["com_veredito"]),
-                     delta=f"de {cob['total']} medidas")
-    with c2:
-        card_metrica(rotulos[RESILIENTE], str(contagem[RESILIENTE]))
-    with c3:
-        card_metrica(rotulos[INTERMEDIARIO], str(contagem[INTERMEDIARIO]))
-    with c4:
-        card_metrica(rotulos[FRAGIL], str(contagem[FRAGIL]))
+    st.caption(dados["legenda"])
 
-    st.caption(
-        f"Só a crise de 2008-09 sustenta veredito: foi recessão de demanda. "
-        f"{cob['so_covid']} empresa(s) deste recorte só alcançam 2020 — choque de "
-        "oferta, curto e com estímulo fiscal — e ficam **sem veredito** em vez de "
-        "receberem um número frágil. A razão é margem operacional na crise "
-        "dividida pela margem em anos normais."
-    )
-
-    linhas = [{
-        "Ticker": v.symbol,
-        "Veredito": rotulos.get(v.classe, "—"),
-        "Razão de margem": round(v.razao, 2),
-        # Frações no motor, pontos percentuais na tela — sem isto a coluna
-        # formatada como "%.1f%%" mostraria 0,0% para uma margem de 8%.
-        "Margem normal": v.margem_normal * 100,
-        "Margem na crise": v.margem_crise * 100,
-        "Crises medidas": v.crises_medidas,
-    } for v in medidas.values() if v.confiavel]
-    if linhas:
-        tabela = pd.DataFrame(linhas).sort_values("Razão de margem")
-        st.dataframe(tabela.head(50), hide_index=True, width="stretch",
+    if dados["linhas"]:
+        tabela = pd.DataFrame(dados["linhas"]).rename(
+            columns={c: r for c, r, _ in _criacao.COLUNAS_CICLO})
+        st.dataframe(tabela, hide_index=True, width="stretch",
                      column_config={
-                         "Margem normal": st.column_config.NumberColumn(format="%.1f%%"),
-                         "Margem na crise": st.column_config.NumberColumn(format="%.1f%%"),
-                     })
-        st.caption("Ordenado da pior para a melhor travessia. Razão abaixo de 0,40 "
-                   "é frágil; a partir de 0,80, resiliente.")
+                         r: st.column_config.NumberColumn(format="%.1f%%")
+                         for _, r, pct in _criacao.COLUNAS_CICLO if pct})
+        st.caption(dados["ordem"])
 
 
 def _texto_premissas_liquido_us(premissas: dict) -> str:
     """Premissas do retorno líquido em reais, na tela (auditoria app4, EUA-J)."""
-    def _pct(chave: str, casas: int = 0) -> str:
-        return f"{float(premissas.get(chave) or 0) * 100:.{casas}f}%".replace(".", ",")
-    dividendo = ("o dividendo observado de cada ação"
-                 if premissas.get("dividendo") == "observado no painel" else
-                 f"um dividend yield declarado de {_pct('dividend_yield_premissa', 1)} "
-                 "a.a. (o painel não separa preço de provento)")
-    return (
-        "Líquido em reais: custo de giro de "
-        f"{float(premissas.get('custo_transacao_bps') or 0):.0f} bps + slippage de "
-        f"{float(premissas.get('slippage_bps') or 0):.0f} bps por unidade de "
-        f"turnover; retenção de {_pct('retencao_dividendos')} na fonte sobre "
-        f"{dividendo}; conversão pelo USDBRL de fim de mês; IR de "
-        f"{_pct('ir_ganho_capital')} sobre o ganho realizado em reais no "
-        "rebalanceamento (Lei 14.754, com compensação de prejuízo); IOF de "
-        f"{_pct('iof_remessa', 1)} na remessa e {_pct('iof_ingresso', 2)} no "
-        "ingresso. Sem IR na liquidação final. Os pesos iguais de comparação "
-        "saem em reais, brutos: são o universo, não um investidor."
-    )
+    return _validacao.texto_premissas_liquido(premissas)
 
 
 def _bloco_liquido_us(res: dict) -> None:
     """Líquido em reais como padrão, bruto ao lado (auditoria app4, EUA-J)."""
-    liquido = res.get("liquido") or {}
-    if not liquido.get("ok"):
+    bloco = _validacao.bloco_liquido(res)
+    if not bloco["ok"]:
         aviso_lacuna(
-            "Retorno líquido em reais indisponível ("
-            + str(liquido.get("motivo") or "sem série de USDBRL")
-            + "). Os números abaixo são brutos, em dólar, sem custo nem imposto.",
+            bloco["aviso"],
             codigo="tela.eua.backtest_liquido_indisponivel", nivel="warning")
         return
 
-    def _p(x):
-        return "—" if x is None else f"{x * 100:.2f}%"
+    secao_titulo(bloco["titulo"], "🇧🇷")
+    _cartoes_validacao(bloco["cartoes"])
+    if bloco["cartoes_indice"]:
+        _cartoes_validacao(bloco["cartoes_indice"])
+    st.caption(bloco["legenda"])
 
-    secao_titulo("Retorno líquido em reais (padrão)", "🇧🇷")
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        card_metrica("Retorno anual líquido (R$)",
-                     _p(liquido["portfolio_brl_liquido"].get("ann_return")),
-                     ajuda="Depois de custo, retenção, IR e IOF.")
-    with c2:
-        card_metrica("Retorno anual bruto (R$)",
-                     _p(liquido["portfolio_brl_bruto"].get("ann_return")),
-                     ajuda="Só a conversão cambial, sem custo nem imposto.")
-    with c3:
-        card_metrica("Excesso líquido sobre pesos iguais",
-                     _p(liquido.get("excess_ann_vs_ew_liquido")))
-    with c4:
-        card_metrica("Excesso bruto sobre pesos iguais",
-                     _p(liquido.get("excess_ann_vs_ew_brl_bruto")),
-                     ajuda="Em reais, sem custo nem imposto. Em dólar, o "
-                           "excesso bruto está na seção seguinte.")
-    bm_liq = res.get("benchmark_liquido") or {}
-    estado_bm = res.get("benchmark") or {}
-    if bm_liq.get("ok") and estado_bm.get("ok"):
-        from core.us_backtest import _nome_indice
-        nome = _nome_indice(estado_bm)
-        d1, d2, d3, _ = st.columns(4)
-        with d1:
-            card_metrica(f"{nome} líquido (R$)",
-                         _p(bm_liq["portfolio_brl_liquido"].get("ann_return")),
-                         ajuda="Retorno anual do índice comprado e mantido, pela "
-                               "mesma conta da estratégia: custo, retenção, "
-                               "câmbio, IR e IOF.")
-        with d2:
-            card_metrica(f"{nome} bruto (R$)",
-                         _p(bm_liq["portfolio_brl_bruto"].get("ann_return")),
-                         ajuda="Só a conversão cambial do retorno total em dólar.")
-        with d3:
-            card_metrica(f"Excesso líquido sobre o {nome}",
-                         _p(res.get("excess_ann_liquido_vs_benchmark")),
-                         ajuda="Retorno anual líquido da estratégia menos o do "
-                               "índice, os dois em reais, nas datas que o índice "
-                               "cobre. É a pergunta do bolso: valeu escolher "
-                               "ações em vez de comprar o índice?")
-    st.caption(
-        f"Por período, em média: custo de giro {_p(liquido.get('custo_medio'))}, "
-        f"retenção {_p(liquido.get('retencao_media'))}, IR "
-        f"{_p(liquido.get('ir_medio'))}; IOF de ida e volta "
-        f"{_p(liquido.get('iof_total'))} no total. "
-        + _texto_premissas_liquido_us(liquido.get("premissas") or {}))
+
+def _cartoes_validacao(cartoes: list[dict]) -> None:
+    """Cartões do núcleo em linhas de quatro, como a tela sempre mostrou."""
+    for inicio in range(0, len(cartoes), 4):
+        colunas = st.columns(4)
+        for coluna, c in zip(colunas, cartoes[inicio:inicio + 4]):
+            with coluna:
+                card_metrica(c["rotulo"], c["valor"], delta=c.get("delta"),
+                             ajuda=c.get("ajuda"))
 
 
 def _tab_comparacao_empresas(status: dict) -> None:
@@ -1944,34 +1811,19 @@ def _tab_avaliacao_portfolio(status: dict) -> None:
 
 
 def _render_us_estilos(holdings: pd.DataFrame) -> None:
-    """Momento e P&D de cada ação escolhida: as duas trilhas de estilo da nota."""
-    cols = [c for c in ("symbol", "name", "momento_12_1", "score_momentum",
-                        "pd_valor_mercado", "score_pd") if c in holdings]
-    if "symbol" not in cols or not {"score_momentum", "score_pd"} & set(cols):
+    """Momento e P&D de cada ação escolhida: as duas trilhas de estilo da nota.
+
+    A tabela sai de ``_criacao.tabela_estilos`` (a mesma da web)."""
+    tabela = _criacao.tabela_estilos(holdings)
+    if tabela is None:
         return
-    show = holdings[cols].copy()
-    for coluna in ("momento_12_1", "pd_valor_mercado"):
-        if coluna in show:
-            show[coluna] = pd.to_numeric(show[coluna], errors="coerce") * 100
-    with st.expander("🚀 Momento e pesquisa e desenvolvimento das escolhidas"):
+    with st.expander(_criacao.TITULO_ESTILOS):
         st.dataframe(
-            localize_us_company_frame(show).rename(columns={
-                "symbol": "Ticker", "name": "Nome", "momento_12_1": "Momento 12m (%)",
-                "score_momentum": "Nota momento", "pd_valor_mercado": "P&D / valor de mercado (%)",
-                "score_pd": "Nota P&D"}),
-            hide_index=True, width="stretch",
+            tabela, hide_index=True, width="stretch",
             column_config={c: st.column_config.NumberColumn(format="%.1f")
                            for c in ("Momento 12m (%)", "Nota momento",
                                      "P&D / valor de mercado (%)", "Nota P&D")})
-        st.caption(
-            "Momento: retorno total de 12 meses, até 1 mês antes do último pregão. P&D: "
-            "despesa com pesquisa e desenvolvimento do último exercício, dividida pelo "
-            "valor de mercado. As notas são o percentil no universo elegível (posição "
-            "da empresa entre as demais, de 0 a 100). Campo vazio vale 50, neutro, na "
-            "nota de entrada. Isso acontece quando a empresa não declara P&D ou não "
-            "tem 12 meses de preço. Nos EUA, de 1927 a 2025, o terço com mais momento "
-            "rendeu 4,1% ao ano acima do mercado. O terço com mais P&D rendeu 3,7% ao "
-            "ano acima do mercado (base acadêmica sem viés de sobrevivência, antes de custos).")
+        st.caption(_criacao.ESTILOS_LEGENDA)
 
 
 # ── Criação de Portfólio ──────────────────────────────────────────────────────
@@ -2029,17 +1881,17 @@ def _tab_portfolio(status: dict) -> None:
 
 # ── Testes históricos sem viés temporal ───────────────────────────────────────
 def _tab_backtests(status: dict) -> None:
-    secao_titulo("Teste histórico com janela móvel — ponto no tempo", "🧪")
-    st.caption("Pontuações recalculadas em cada data usando apenas informações já "
-               "disponíveis, evitando antecipação indevida.")
+    secao_titulo(_validacao.TITULO, "🧪")
+    st.caption(_validacao.LEGENDA)
     detalhe_tecnico("Requer histórico PIT: python run_us_ingest.py score-history "
                     "--warehouse.", codigo="eua.backtests_requer_pit")
     c1, c2, c3 = st.columns(3)
     with c1:
-        top_n = st.slider("Top N por período", 5, 40, 20, key="us_bt_topn")
+        top_n = st.slider("Top N por período", _validacao.TOP_N_MIN, _validacao.TOP_N_MAX,
+                          _validacao.TOP_N_PADRAO, key="us_bt_topn")
     with c2:
         wmode = st.selectbox(
-            "Ponderação", ["score", "equal"],
+            "Ponderação", list(_validacao.PONDERACOES),
             format_func=lambda value: _WEIGHTING_LABELS[value], key="us_bt_wmode",
         )
     with c3:
@@ -2048,41 +1900,16 @@ def _tab_backtests(status: dict) -> None:
 
     res = us.backtest(top_n=top_n, weighting=wmode, benchmark=benchmark)
     if not res.get("ok"):
-        estado_vazio("Esta análise não está disponível no momento.", "🧪")
+        estado_vazio(_validacao.INDISPONIVEL, "🧪")
         aviso_lacuna(res.get("reason", "teste histórico indisponível"),
                      codigo="tela.eua.backtests_indisponivel")
         return
 
     ic = res["rank_ic"]
-    p = res["portfolio"]
-
-    def _p(x, mult=100, suf="%"):
-        return "—" if x is None else f"{x*mult:.2f}{suf}"
-
-    secao_titulo(f"Correlação entre classificação e retorno ({res['n_periods']} períodos)", "📐")
-    _faixa_ic = faixa_rank_ic(ic["mean"])
-    st.caption(
-        "Em cada safra, as empresas são ordenadas pela nota e pelo retorno que "
-        "tiveram no período seguinte; a **correlação média (Rank-IC)** mede se "
-        "as duas ordens coincidem — de −1 a +1, com 0 = ordem aleatória.")
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        card_metrica("Correlação média (Rank-IC)",
-                     "—" if ic["mean"] is None else f"{ic['mean']:.3f}",
-                     delta=(f"ordenação {_faixa_ic[0]}" if _faixa_ic else None),
-                     ajuda=ajuda_rank_ic(ic["mean"]))
-    with c2:
-        card_metrica("Estatística t", "—" if ic["t_stat"] is None else f"{ic['t_stat']:.2f}",
-                     ajuda="Quantos erros-padrão a correlação média está acima "
-                           "de zero. Acima de 2 costuma indicar que não é acaso.")
-    with c3:
-        card_metrica("p-valor", "—" if ic["p_value"] is None else f"{ic['p_value']:.3f}",
-                     ajuda="Chance de uma correlação média deste tamanho surgir "
-                           "por acaso se a nota não tivesse poder nenhum.")
-    with c4:
-        card_metrica("Taxa de acerto", _p(ic["hit_rate"]),
-                     ajuda="Fração das safras em que o Rank-IC foi positivo, "
-                           "isto é, em que a nota ordenou mais certo que errado.")
+    bloco_ic = _validacao.bloco_rank_ic(res)
+    secao_titulo(bloco_ic["titulo"], "📐")
+    st.caption(bloco_ic["legenda"])
+    _cartoes_validacao(bloco_ic["cartoes"])
     # Chamada só de dentro do expander "Validação histórica e benchmarks":
     # o Streamlit não aninha expanders, então a explicação vai em legenda.
     explicar_rank_ic(ic["mean"], dentro_de_expander=True)
@@ -2091,122 +1918,52 @@ def _tab_backtests(status: dict) -> None:
 
     _bloco_liquido_us(res)
 
-    secao_titulo("Desempenho bruto em dólar versus pesos iguais", "📈")
-    st.caption("Retorno total em USD, sem custo, imposto nem câmbio. É a "
-               "régua da ordenação (Rank-IC, a correlação de ranking acima, e o "
-               "excesso guardado na medição fora da amostra). Não é o que "
-               "sobra no bolso.")
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        card_metrica("Retorno anual.", _p(p["ann_return"]))
-    with c2:
-        card_metrica("Excesso sobre pesos iguais", _p(res.get("excess_ann_vs_ew")))
-    with c3:
-        # `performance_stats` e chamada sem `rf`, entao a taxa livre de risco e
-        # ZERO: o numero e retorno sobre volatilidade, nao excesso sobre
-        # volatilidade. Com Treasury em digito unico isso ja desloca o valor de
-        # forma material, e o rotulo "Sharpe" promete a outra coisa. Enquanto
-        # nao houver serie de taxa livre de risco americana no pipeline, o
-        # cartao diz o que de fato calcula.
-        card_metrica(
-            "Sharpe (rf = 0)",
-            "—" if p["sharpe"] is None else f"{p['sharpe']:.2f}",
-            ajuda="Retorno anualizado dividido pela volatilidade anualizada. "
-                  "A taxa livre de risco não entra: sem série de Treasury no "
-                  "pipeline, descontá-la seria inventar o número. Um Sharpe "
-                  "com rf > 0 seria menor que este.",
-        )
-    with c4:
-        card_metrica("Queda máxima", _p(p["max_drawdown"]))
-    c5, c6, c7, c8 = st.columns(4)
-    with c5:
-        card_metrica("Sortino", "—" if p["sortino"] is None else f"{p['sortino']:.2f}")
-    with c6:
-        card_metrica("Calmar", "—" if p["calmar"] is None else f"{p['calmar']:.2f}")
-    with c7:
-        card_metrica("Volatilidade", _p(p["volatility"]))
-    with c8:
-        card_metrica("Giro médio da carteira", _p(res.get("avg_turnover")))
+    bloco_bruto = _validacao.bloco_bruto(res)
+    secao_titulo(bloco_bruto["titulo"], "📈")
+    st.caption(bloco_bruto["legenda"])
+    _cartoes_validacao(bloco_bruto["cartoes"])
     from core.us_survivorship import frase_medicao_de_retorno
     _frase_retorno = frase_medicao_de_retorno()
     if _frase_retorno:
         detalhe_tecnico(_frase_retorno, codigo="eua.backtests_medicao_retorno")
 
     benchmark_state = res.get("benchmark") or {}
-    if benchmark_state.get("modo") == "indice" and benchmark_state.get("ok"):
-        secao_titulo(f"Comparação contra {benchmark_state['simbolo']}", "📊")
-        card_metrica("Excesso anualizado", _p(res.get("excess_ann_vs_benchmark")))
+    bloco_bm = _validacao.bloco_benchmark(res)
+    if bloco_bm["modo"] == "indice":
+        secao_titulo(bloco_bm["titulo"], "📊")
+        excesso = bloco_bm["cartoes"][0]
+        card_metrica(excesso["rotulo"], excesso["valor"])
+        # Mesmo texto de `bloco_benchmark["detalhe"]`, que a web mostra.
         detalhe_tecnico(f"Retorno total em USD, nas mesmas janelas de "
                         f"{benchmark_state.get('horizonte_meses')} meses do painel PIT.",
                         codigo="eua.backtests_benchmark_janelas")
-    elif benchmark_state and not benchmark_state.get("ok"):
+    elif bloco_bm["modo"] == "erro":
         aviso_lacuna(benchmark_state.get("mensagem", "Benchmark indisponível; "
                      "o excesso contra índice não foi calculado."),
                      codigo="tela.eua.benchmark_pit_indisponivel", nivel="warning")
-    elif benchmark_state.get("modo") == "sem_indice":
-        st.caption("Comparação contra índice desativada explicitamente; pesos iguais "
-                   "do universo continuam como baseline interno.")
+    elif bloco_bm["modo"] == "sem_indice":
+        st.caption(bloco_bm["legenda"])
 
-    # A-116: a fracao do painel que saiu na ultima cotacao porque a acao
-    # deslistou. Sem isso o leitor nao tem como saber quanto do resultado
-    # repousa sobre saida forcada -- e a versao anterior simplesmente apagava
-    # essas acoes, o que fazia o backtest parecer melhor do que foi.
-    censura = res.get("censura") or {}
-    if censura.get("sem_saida"):
-        # A-161: o silencio de antes era lido como "nao houve deslistagem".
+    # A-116/A-161: a fracao do painel que saiu na ultima cotacao porque a acao
+    # deslistou, e o silencio quando nenhuma saiu. O texto mora no nucleo
+    # (`core.validacao_historica_eua.textos_censura`), o mesmo da web.
+    censura = {c["codigo"]: c["texto"]
+               for c in _validacao.textos_censura(res, _aviso_sobrevivencia())}
+    if "eua.backtests_censura_sem_saida" in censura:
         detalhe_tecnico(
-            f"Nenhuma das {censura.get('n_observacoes', 0)} observações, ao "
-            f"longo de {censura.get('anos', 0)} anos, é de ação que parou de "
-            "negociar. Isso não é ausência de deslistagem no mercado: é "
-            "ausência dela neste painel, cujo universo é montado a partir "
-            "de quem sobreviveu até hoje. O resultado é o de uma "
-            "carteira que nunca teve uma posição quebrar. "
-            + _aviso_sobrevivencia(),
+            censura["eua.backtests_censura_sem_saida"],
             codigo="eua.backtests_censura_sem_saida")
-    if censura.get("n_censurado"):
-        # "Elas entram pela última cotação" era o fecho FIXO desta frase. Com a
-        # convenção de retorno de deslistagem ligada, parte destas linhas não
-        # entra mais assim -- e uma frase fixa sobre o estado do dado envelhece
-        # na direção de continuar soando como rigor depois de virar falsa.
-        convencionado = int(censura.get("n_convencionado") or 0)
-        texto = (
-            f"{censura['n_censurado']} de {censura['n_observacoes']} observações "
-            f"({censura.get('fracao_censurada', 0.0):.1%}) são de ações que "
-            "pararam de negociar antes do fim do horizonte. ")
-        if convencionado:
-            from core.us_convencao_saida import frase_convencao
-            texto += (
-                f"Destas, {convencionado} receberam retorno por convenção "
-                "declarada em vez da última cotação, porque a causa da saída "
-                f"é conhecida. {frase_convencao()} As demais entram pela última "
-                "cotação, que para uma falência ainda tende a ficar otimista.")
-        else:
-            texto += (
-                "Elas entram pela última cotação, como se a posição tivesse "
-                "sido vendida ali. Deslistagem real costuma liquidar mais perto "
-                "de zero, então o retorno destas ainda tende a ficar otimista.")
-            if not censura.get("n_desfechos"):
-                texto += (
-                    " A causa de cada saída ainda não foi publicada na vitrine "
-                    "(`scripts/classificar_saidas_us.py` e republicação), então "
-                    "a convenção por desfecho não está valendo aqui.")
+    texto = censura.get("eua.backtests_censura_deslistagem")
+    if texto:
         detalhe_tecnico(texto, codigo="eua.backtests_censura_deslistagem")
-    if censura.get("n_inobservavel"):
+    if "eua.backtests_censura_inobservavel" in censura:
         detalhe_tecnico(
-            f"{censura['n_inobservavel']} pares (data, ação) ficaram de fora por "
-            "não haver preço no horizonte nem cotação de saída — retorno "
-            "inobservável, não retorno zero.",
+            censura["eua.backtests_censura_inobservavel"],
             codigo="eua.backtests_censura_inobservavel")
 
-    concentration = res.get("concentration") or {}
-    if concentration and not concentration.get("eligible_for_conclusion", True):
-        st.warning(
-            "Resultado teórico sem teto de posição: o maior peso observado "
-            f"({concentration.get('max_weight', 0.0):.1%}) excede a política "
-            f"de {concentration.get('policy_max_weight', 0.0):.1%} "
-            f"(HHI máximo {concentration.get('max_hhi', 0.0):.3f}). "
-            "Não use este backtest para concluir sobre uma carteira investível."
-        )
+    alerta = _validacao.alerta_concentracao(res)
+    if alerta:
+        st.warning(alerta)
 
     if res.get("equity_curve"):
         from core.us_backtest import curvas_capital
@@ -2221,28 +1978,19 @@ def _tab_backtests(status: dict) -> None:
             st.caption(_legenda_curva_capital(info_curva, res.get("benchmark") or {}))
             if info_curva.get("janela_recortada"):
                 detalhe_tecnico(
-                    f"O índice não cobre todas as datas do teste, então todas as "
-                    f"curvas foram recompostas a partir de {info_curva['inicio']} "
-                    f"({info_curva['n_periodos']} períodos), a mesma janela do "
-                    "excesso anualizado. Partir cada linha de uma data diferente "
-                    "faria a mais curta parecer pior só por ter composto menos anos.",
+                    _validacao.detalhe_janela_curva(info_curva),
                     codigo="eua.backtests_curva_janela_benchmark")
 
 
-# Cor por ATIVO e traço por TRATAMENTO: a estratégia é azul e o índice é
-# vermelho; tracejado é bruto, cheio é líquido. Cada par que se compara (bruto
-# com bruto, líquido com líquido) fica com o mesmo traço, em cores diferentes.
-_COR_ESTRATEGIA = "#4C78A8"
-_COR_BENCHMARK = "#E45756"
-_COR_PESOS_IGUAIS = "#9CA3AF"
+# Cor por ATIVO e traço por TRATAMENTO: as regras moram no núcleo, as mesmas
+# da curva da web.
+_COR_ESTRATEGIA = _validacao.COR_ESTRATEGIA
+_COR_BENCHMARK = _validacao.COR_BENCHMARK
+_COR_PESOS_IGUAIS = _validacao.COR_PESOS_IGUAIS
 
 
 def _estilo_curva(coluna: str, indices: list[str]) -> dict:
-    if coluna.startswith("Pesos iguais"):
-        return dict(color=_COR_PESOS_IGUAIS, width=2, dash="dot")
-    cor = _COR_BENCHMARK if coluna in indices else _COR_ESTRATEGIA
-    bruto = " bruta " in f" {coluna} " or " bruto " in f" {coluna} "
-    return dict(color=cor, width=2 if bruto else 3, dash="dash" if bruto else "solid")
+    return _validacao.estilo_curva(coluna, indices)
 
 
 def _figura_curva_capital(curve: pd.DataFrame, indices: list[str] | None = None,
@@ -2278,41 +2026,7 @@ def _legenda_curva_capital(info: dict, estado: dict) -> str:
     O aviso de benchmark indisponível vai só para o log de lacunas; sem dizê-lo
     aqui, a curva sem o S&P 500 parecia um seletor esquecido.
     """
-    em_reais = info.get("moeda") == "BRL"
-    referencia = info.get("benchmark")
-    if em_reais:
-        texto = ("Todas as linhas estão em reais. Bruto (tracejado) é só a "
-                 "conversão cambial do retorno total em dólar; líquido (cheio) "
-                 "desconta custo de giro, retenção de 30% sobre dividendos, IR de "
-                 "15% sobre o ganho realizado e IOF de ida e volta.")
-        if referencia:
-            texto += (" O índice passa pela mesma conta, comprado na primeira data e "
-                      "mantido: como não há venda, não paga IR no caminho. Compare "
-                      "bruto com bruto e líquido com líquido. A linha de pesos iguais "
-                      "aparece ao clicar na legenda.")
-    elif referencia:
-        texto = (f"Linhas em dólar, em retorno total e antes de custo e imposto: o "
-                 f"câmbio não estava disponível para converter. Referências: "
-                 f"{referencia} e pesos iguais do universo.")
-    else:
-        texto = ("Linhas em dólar, em retorno total e antes de custo e imposto: o "
-                 "câmbio não estava disponível para converter.")
-    if referencia and info.get("janela_recortada"):
-        texto += (f" O índice não cobre todo o teste, então todas as linhas foram "
-                  f"recompostas de {info['inicio']} a {info['fim']} "
-                  f"({info['n_periodos']} períodos), a mesma janela do excesso "
-                  "anualizado.")
-    if not referencia:
-        if estado.get("modo") == "erro":
-            rotulo = estado.get("rotulo") or estado.get("simbolo") or "O índice escolhido"
-            texto += (f" {rotulo} ficou fora do gráfico: não há série mensal "
-                      "publicada para ele no período do teste. A referência é a "
-                      "carteira de pesos iguais do universo, bruta.")
-        else:
-            texto += (" A referência é a carteira de pesos iguais do universo, "
-                      "bruta. Escolha um índice no seletor “Benchmark de mercado” "
-                      "para incluí-lo.")
-    return texto
+    return _validacao.legenda_curva(info, estado)
 
 
 # ── Qualidade dos Dados ───────────────────────────────────────────────────────

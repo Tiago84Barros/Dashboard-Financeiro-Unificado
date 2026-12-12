@@ -14,8 +14,9 @@ import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarCriacao, buscarPerfil, rodarCriacao } from "./api"
 import type {
   CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, LinhaAuditoria,
-  ParametroCriacao, ValorControle,
+  ParametroCriacao, Travessia, ValorControle, ValorTabela,
 } from "./tipos"
+import { ValidacaoHistoricaEua } from "./ValidacaoHistorica"
 
 // Aba 🚀 Criação de Portfólio (etapa 5c). Só leitura: os controles vão na URL de um
 // GET, a API roda a mesma regra do Streamlit e devolve tudo pronto. Nada é salvo.
@@ -267,6 +268,68 @@ function TabelaRegistros({ rotulo, linhas }: { rotulo: string; linhas: Record<st
   return <Tabela rotulo={rotulo} colunas={colunas} linhas={linhas} idLinha={(l) => String(Object.values(l)[0])} />
 }
 
+const casas = (n: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: n, maximumFractionDigits: n })
+const UMA_CASA = casas(1)
+const DUAS_CASAS = casas(2)
+const vazioTabela = (v: ValorTabela) => v === null || (typeof v === "number" && Number.isNaN(v))
+
+/** Formatação das colunas da Travessia, a mesma do Streamlit: margens com "%.1f%%",
+ *  razão com duas casas (já arredondada na API), estilos com "%.1f". */
+function formatarCiclo(chave: string, pct: boolean) {
+  return (v: ValorTabela) => {
+    if (vazioTabela(v)) return "N/D"
+    if (typeof v !== "number") return String(v)
+    if (pct) return `${UMA_CASA.format(v)}%`
+    if (chave === "razao") return DUAS_CASAS.format(v)
+    return INTEIRO.format(v)
+  }
+}
+
+function SecaoTravessia({ titulo, dados }: { titulo: string; dados: Travessia }) {
+  const { ciclo, estilos } = dados
+  const colunasCiclo: Coluna<Record<string, ValorTabela>>[] = dados.colunas_ciclo.map((c) => ({
+    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCiclo(c.chave, c.pct),
+  }))
+  const colunasEstilos: Coluna<Record<string, ValorTabela>>[] = (estilos?.colunas ?? []).map((c) => ({
+    chave: c, rotulo: c, valor: (l) => l[c] ?? null,
+    formatar: estilos?.numericas.includes(c) ? (v) => (vazioTabela(v) ? "N/D" : UMA_CASA.format(Number(v))) : undefined,
+  }))
+  return (
+    <Secao titulo={titulo}>
+      <h3 className="text-sm font-semibold">{dados.titulo_ciclo}</h3>
+      {!ciclo.medido ? (
+        ciclo.legenda && <p className="mt-1 text-sm" style={suave}>{ciclo.legenda}</p>
+      ) : (
+        <>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {ciclo.cards.map((c) => (
+              <KpiCard key={c.id} id={`ciclo-${c.id}`} titulo={c.rotulo} valor={c.valor} detalhe={c.detalhe ?? ""} tom="info" />
+            ))}
+          </div>
+          {ciclo.legenda && <div className="mt-2 text-xs" style={suave}><TextoSimples texto={ciclo.legenda} /></div>}
+          {ciclo.linhas.length > 0 && (
+            <div className="mt-3">
+              <Tabela rotulo={dados.titulo_ciclo} colunas={colunasCiclo} linhas={ciclo.linhas}
+                      idLinha={(l) => String(l.ticker)} alturaMax={420} />
+              {ciclo.ordem && <p className="mt-1 text-xs" style={suave}>{ciclo.ordem}</p>}
+            </div>
+          )}
+        </>
+      )}
+      {estilos && (
+        <details className="mt-4 rounded-lg border p-3" style={caixa}>
+          <summary className="cursor-pointer font-semibold">{estilos.titulo}</summary>
+          <div className="mt-2">
+            <Tabela rotulo={estilos.titulo} colunas={colunasEstilos} linhas={estilos.linhas}
+                    idLinha={(l) => String(l[estilos.colunas[0]])} alturaMax={420} />
+          </div>
+          <p className="mt-2 text-xs" style={suave}>{estilos.legenda}</p>
+        </details>
+      )}
+    </Secao>
+  )
+}
+
 function Alocacao({ dados, prefixo }: { dados: DadosAlocacao; prefixo: string }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -424,6 +487,8 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
         </details>
       )}
 
+      {r.travessia && <SecaoTravessia titulo={t.titulos.travessia} dados={r.travessia} />}
+
       {r.resumo && (
         <Secao titulo={t.titulos.resumo}>
           <Kpis id="resumo" kpis={r.resumo.kpis} />
@@ -451,6 +516,7 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
         <Secao titulo={t.titulos.validacao}>
           <p className="text-sm">{r.validacao.texto}</p>
           {r.validacao.aviso && <p className="mt-1 text-sm" style={{ color: "var(--cor-alerta)" }}>{r.validacao.aviso}</p>}
+          {r.validacao.disponivel && <div className="mt-3"><ValidacaoHistoricaEua /></div>}
         </Secao>
       )}
 
