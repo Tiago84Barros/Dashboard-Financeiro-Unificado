@@ -127,6 +127,17 @@ _SQL_ATIVOS = """
   ORDER BY 1
 """
 
+# Reprocessar o que o proprio `--alvo estrangeiras` ja gravou (depois de corrigir o
+# parser): so quem tem balanco com procedencia de 20-F/40-F. Os americanos
+# (procedencia nula) nunca entram. O upsert reescreve pela chave do periodo.
+_SQL_JA_CARREGADAS_ESTRANGEIRAS = """
+  SELECT DISTINCT c.cik
+  FROM market_us.companies c
+  JOIN market_us.balance_sheets b ON b.company_id = c.id
+  WHERE b.source_form IS NOT NULL AND c.cik IS NOT NULL
+  ORDER BY 1
+"""
+
 _SQL_ENTIDADES = ("SELECT cik, nome, sic, sic_descricao, estado_incorporacao, http_status "
                   "FROM market_us.sec_entidade")
 
@@ -242,8 +253,14 @@ def _facts_do_cache(cache: Path | None, cik: str) -> dict | None:
     f = cache / f"{cik}.json.gz"
     if not f.exists():
         return None
-    with gzip.open(f, "rt", encoding="utf-8") as fh:
-        return json.load(fh)
+    try:
+        with gzip.open(f, "rt", encoding="utf-8") as fh:
+            return json.load(fh)
+    except (EOFError, OSError, ValueError):
+        # gzip truncado (EOFError), corrompido (BadGzipFile e OSError) ou JSON
+        # cortado (ValueError): arquivo ilegivel conta como AUSENTE e o
+        # chamador baixa de novo, em vez de derrubar o lote inteiro.
+        return None
 
 
 def _entidade_da_sec(provider: EdgarProvider, cik: str) -> dict | None:
@@ -270,8 +287,13 @@ def _baixar(provider: EdgarProvider, cik: str, *, estrangeira: bool = False,
             return f"erro_rede:{type(exc).__name__}", None
         if facts and cache is not None:
             cache.mkdir(parents=True, exist_ok=True)
-            with gzip.open(cache / f"{cik}.json.gz", "wt", encoding="utf-8") as fh:
+            # grava num temporario e renomeia: queda no meio da escrita nao
+            # deixa um .gz cortado com o nome definitivo
+            destino = cache / f"{cik}.json.gz"
+            tmp = cache / f"{cik}.json.gz.{os.getpid()}.tmp"
+            with gzip.open(tmp, "wt", encoding="utf-8") as fh:
                 json.dump(facts, fh)
+            os.replace(tmp, destino)
     if not facts:
         return "sem_xbrl", None
     try:
@@ -302,6 +324,10 @@ def main() -> int:
                          "sem empresa (cik_sem_empresa); estrangeiras: ativos vivos "
                          "lidos como emissor 20-F/40-F na moeda de origem. "
                          "Nenhum liga nem classifica ativo.")
+    ap.add_argument("--recarregar", action="store_true",
+                    help="so com --alvo estrangeiras: em vez dos ativos sem empresa, "
+                         "reprocessa as empresas que esta carga ja gravou "
+                         "(apos corrigir o parser); o upsert reescreve por periodo")
     ap.add_argument("--cache", default=None,
                     help="pasta com <cik>.json.gz do companyfacts: le dali e, "
                          "quando baixa, grava ali (nao versionar)")
@@ -320,13 +346,17 @@ def main() -> int:
 
     engine = _engine()
     estrangeira = args.alvo == "estrangeiras"
+    if args.recarregar and not estrangeira:
+        print("--recarregar so vale com --alvo estrangeiras.", file=sys.stderr)
+        return 2
     cache = Path(args.cache) if args.cache else None
     with engine.connect() as conn:
         if estrangeira:
             # So os ativos vivos (o que a medicao cobriu). As saidas sem empresa
             # que sejam emissor estrangeiro ficam para outro passo.
+            sql = _SQL_JA_CARREGADAS_ESTRANGEIRAS if args.recarregar else _SQL_ATIVOS
             saidas = [{"cik": r[0], "viva": True}
-                      for r in conn.execute(text(_SQL_ATIVOS))]
+                      for r in conn.execute(text(sql))]
         else:
             saidas = [dict(r._mapping) for r in conn.execute(text(
                 _SQL_ATIVOS if args.alvo == "ativos" else _SQL_SAIDAS))]
@@ -339,7 +369,8 @@ def main() -> int:
     # depois do portao dos fatos, para nao gastar chamada com quem fica de fora.
     ativos = args.alvo in ("ativos", "estrangeiras")
     if estrangeira:
-        contagem = {"vivas_sem_empresa": len(saidas)}
+        contagem = {("ja_carregadas" if args.recarregar else "vivas_sem_empresa"):
+                    len(saidas)}
     else:
         contagem = {("ativos_sem_empresa" if ativos else "saidas_sem_empresa"): len(saidas)}
     alvos, excluidos = separar_alvos(saidas, entidades, ativos, exigir_sic=not estrangeira)

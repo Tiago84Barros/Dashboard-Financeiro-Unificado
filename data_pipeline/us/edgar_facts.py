@@ -330,8 +330,9 @@ IFRS_BALANCE_CONCEPTS: dict[str, list[str]] = {
     "total_assets": ["Assets"],
     "goodwill": ["Goodwill"],
     "intangibles": ["IntangibleAssetsOtherThanGoodwill"],
-    "short_term_debt": ["CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings",
-                        "ShorttermBorrowings", "CurrentPortionOfLongtermBorrowings"],
+    # So o total combinado. `ShorttermBorrowings` e `CurrentPortionOfLongtermBorrowings`
+    # sao PARTES que se somam (ver `IFRS_BALANCE_AUX_CONCEPTS`), nao sinonimos.
+    "short_term_debt": ["CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings"],
     "long_term_debt": ["LongtermBorrowings"],
     "current_liabilities": ["CurrentLiabilities"],
     "total_liabilities": ["Liabilities"],
@@ -341,7 +342,13 @@ IFRS_BALANCE_CONCEPTS: dict[str, list[str]] = {
 }
 # `Borrowings` e o TOTAL (corrente + nao corrente): so vale sem nenhuma das partes
 # (mesma regra do combinado us-gaap, em `_resolver_divida_combinada`).
-IFRS_BALANCE_AUX_CONCEPTS: dict[str, list[str]] = {"_debt_combined": ["Borrowings"]}
+# Divida de curto prazo em partes: sem o combinado do periodo, as duas se somam
+# (`_resolver_divida_combinada`); com o combinado, as partes ja estao dentro dele.
+IFRS_BALANCE_AUX_CONCEPTS: dict[str, list[str]] = {
+    "_debt_combined": ["Borrowings"],
+    "_std_parte_a": ["ShorttermBorrowings"],
+    "_std_parte_b": ["CurrentPortionOfLongtermBorrowings"],
+}
 IFRS_CASHFLOW_CONCEPTS: dict[str, list[str]] = {
     "operating_cash_flow": ["CashFlowsFromUsedInOperatingActivities"],
     "capex": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"],
@@ -718,7 +725,22 @@ def _resolver_divida_combinada(collected: dict) -> None:
     evita que um combinado descartado entre no `available_at` e no `filed_at`.
     """
     combinado = collected.pop("_debt_combined", {})
-    curto = collected.get("short_term_debt", {})
+    parte_a = collected.pop("_std_parte_a", {})
+    parte_b = collected.pop("_std_parte_b", {})
+    curto = collected.setdefault("short_term_debt", {}) if (parte_a or parte_b) \
+        else collected.get("short_term_debt", {})
+    # Partes do curto prazo (IFRS): somam-se quando o periodo nao tem o combinado.
+    for chave in sorted(set(parte_a) | set(parte_b)):
+        if chave in curto:
+            continue
+        pts = [p for p in (parte_a.get(chave), parte_b.get(chave)) if p is not None]
+        if all(to_float(p["val"]) is None for p in pts):
+            continue
+        curto[chave] = {
+            "val": sum(to_float(p["val"]) or 0.0 for p in pts),
+            "filed": max(str(p["filed"]) for p in pts),
+            "form": ",".join(sorted({str(p["form"]) for p in pts if p.get("form")})) or None,
+        }
     longo = collected.setdefault("long_term_debt", {})
     for chave, ponto in combinado.items():
         if chave not in curto and chave not in longo:
@@ -1028,6 +1050,15 @@ _CONSTRUTORES_ANUAIS = (
 )
 
 
+_CHAVE_CONCEITOS = {"income_statements": "income", "balance_sheets": "balance",
+                    "cash_flow_statements": "cashflow"}
+
+
+def _campos_monetarios(tabela: str, leitura: Leitura) -> list[str]:
+    """Campos de valor monetario da tabela (sem acoes nem LPA)."""
+    return list(_conceitos(leitura)[_CHAVE_CONCEITOS[tabela]])
+
+
 def build_foreign_rows(cf: dict, symbol: str | None = None) -> dict[str, list[dict]]:
     """{tabela: linhas anuais} de um emissor 20-F/40-F; vazio se nao for um.
 
@@ -1040,11 +1071,23 @@ def build_foreign_rows(cf: dict, symbol: str | None = None) -> dict[str, list[di
     out: dict[str, list[dict]] = {t: [] for t, _ in _CONSTRUTORES_ANUAIS}
     for tabela, construtor in _CONSTRUTORES_ANUAIS:
         vistos: set[tuple[int, int]] = set()
+        sem_dinheiro: list[dict] = []
         for leitura in leituras:
+            campos = _campos_monetarios(tabela, leitura)
             for r in construtor(cf, symbol, leitura):
                 chave = (r["fiscal_year"], r["fiscal_quarter"])
                 if chave in vistos:
                     continue
+                if not any(r.get(c) is not None for c in campos):
+                    # So quantidade de acoes/EPS: nao "cobre" o periodo, senao
+                    # tira a linha da moeda que tem as demonstracoes.
+                    sem_dinheiro.append(r)
+                    continue
+                vistos.add(chave)
+                out[tabela].append(r)
+        for r in sem_dinheiro:
+            chave = (r["fiscal_year"], r["fiscal_quarter"])
+            if chave not in vistos:
                 vistos.add(chave)
                 out[tabela].append(r)
         out[tabela].sort(key=lambda r: (r["fiscal_year"], r["fiscal_quarter"]))

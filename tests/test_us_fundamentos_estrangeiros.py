@@ -324,3 +324,102 @@ def test_upsert_tira_a_procedencia_quando_a_coluna_nao_existe(monkeypatch):
                         lambda conn, t: {"source_form", "source_taxonomy"})
     repo.upsert_statements(_Conn(), "balance_sheets", 1, None, [row])
     assert vistos["p"][0]["source_form"] == "40-F"
+
+
+# ── achados do Codex no #884 ──────────────────────────────────────────────────
+def _filed_anos(*anos):
+    return {f"{a}-12-31": f"{a + 1}-03-30" for a in anos}
+
+
+def test_troca_de_moeda_linha_so_de_acoes_nao_cobre_o_periodo():
+    """Achado 1: EPS na moeda antiga nao pode tirar a DRE da moeda nova."""
+    f = _filed_anos(2021, 2022, 2023)
+    ifrs = {
+        # BRL tem mais periodos de balanco: e a moeda principal
+        "Assets": {"units": {
+            "BRL": _serie({"2021-12-31": 10.0, "2022-12-31": 11.0, "2023-12-31": 12.0},
+                          f, duracao=False),
+            "USD": _serie({"2023-12-31": 2.4}, f, duracao=False)}},
+        "Revenue": {"units": {
+            "BRL": _serie({"2021-12-31": 100.0, "2022-12-31": 110.0}, f, duracao=True),
+            "USD": _serie({"2023-12-31": 24.0}, f, duracao=True)}},
+        # 2023 em BRL so tem LPA (valor por acao), sem nenhuma demonstracao
+        "BasicEarningsLossPerShare": {"units": {
+            "BRL/shares": _serie({"2023-12-31": 0.5}, f, duracao=True)}},
+    }
+    cf = {"cik": 1234, "facts": {"ifrs-full": ifrs}}
+    assert [x.moeda for x in ef.perfil_estrangeiro(cf)] == ["BRL", "USD"]
+    dre = {r["fiscal_year"]: r for r in ef.build_foreign_rows(cf)["income_statements"]}
+    assert dre[2023]["currency"] == "USD" and dre[2023]["revenue"] == 24.0
+    assert dre[2022]["currency"] == "BRL" and dre[2022]["revenue"] == 110.0
+
+
+def test_linha_so_de_acoes_ainda_sai_quando_ninguem_tem_demonstracao():
+    f = _filed_anos(2023)
+    cf = {"cik": 1234, "facts": {"ifrs-full": {
+        "Assets": _tag("BRL", _serie({"2023-12-31": 12.0}, f, duracao=False)),
+        "BasicEarningsLossPerShare": {"units": {
+            "BRL/shares": _serie({"2023-12-31": 0.5}, f, duracao=True)}}}}}
+    dre = ef.build_foreign_rows(cf)["income_statements"]
+    assert [r["fiscal_year"] for r in dre] == [2023]       # nao some, so nao cobre
+
+
+def _cf_com_divida(**tags):
+    cf = _cf_ifrs_cad()
+    for nome, val in tags.items():
+        cf["facts"]["ifrs-full"][nome] = _tag(
+            "CAD", _serie({"2023-12-31": val}, _FILED, duracao=False))
+    return {r["fiscal_year"]: r
+            for r in ef.build_foreign_rows(cf)["balance_sheets"]}[2023]
+
+
+def test_curto_prazo_em_partes_soma_as_duas():
+    """Achado 2: emprestimo de curto prazo + parcela circulante do longo se somam."""
+    r = _cf_com_divida(ShorttermBorrowings=80.0, CurrentPortionOfLongtermBorrowings=20.0)
+    assert r["short_term_debt"] == 100.0 and r["total_debt"] == 100.0
+
+
+def test_curto_prazo_so_uma_parte_vale_sozinha():
+    assert _cf_com_divida(ShorttermBorrowings=80.0)["short_term_debt"] == 80.0
+    assert _cf_com_divida(
+        CurrentPortionOfLongtermBorrowings=20.0)["short_term_debt"] == 20.0
+
+
+def test_curto_prazo_combinado_vence_as_partes():
+    r = _cf_com_divida(CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings=150.0,
+                       ShorttermBorrowings=80.0,
+                       CurrentPortionOfLongtermBorrowings=20.0)
+    assert r["short_term_debt"] == 150.0                   # as partes ja estao nele
+
+
+def test_curto_prazo_em_partes_nao_soma_com_o_total_borrowings():
+    r = _cf_com_divida(Borrowings=300.0, ShorttermBorrowings=80.0,
+                       CurrentPortionOfLongtermBorrowings=20.0)
+    assert r["short_term_debt"] == 100.0 and r["long_term_debt"] is None
+    assert r["total_debt"] == 100.0                        # Borrowings so vale sem partes
+
+
+def test_cache_truncado_conta_como_ausente_e_baixa_de_novo(tmp_path):
+    """Achado 3: gzip cortado nao derruba o lote."""
+    cf = _cf_ifrs_cad("20-F")
+    bom = tmp_path / "bom.gz"
+    with gzip.open(bom, "wt", encoding="utf-8") as fh:
+        json.dump(cf, fh)
+    dados = bom.read_bytes()
+    (tmp_path / "0000009999.json.gz").write_bytes(dados[: len(dados) // 2])
+    (tmp_path / "0000008888.json.gz").write_bytes(b"isto nao e gzip")
+    with gzip.open(tmp_path / "0000007777.json.gz", "wt", encoding="utf-8") as fh:
+        fh.write('{"facts": {')                            # gzip ok, JSON cortado
+    baixados = []
+
+    class _Rede:
+        def _get(self, url):
+            baixados.append(url)
+            return cf
+
+    for cik in ("0000009999", "0000008888", "0000007777"):
+        assert mod._facts_do_cache(tmp_path, cik) is None
+        assert mod._baixar(_Rede(), cik, estrangeira=True, cache=tmp_path)[0] == "ok"
+    assert len(baixados) == 3
+    # a baixa de novo regravou o cache: agora le sem rede
+    assert mod._facts_do_cache(tmp_path, "0000009999") == cf
