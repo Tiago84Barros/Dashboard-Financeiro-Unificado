@@ -101,6 +101,19 @@ class Universo:
         return (f"{self.apto} de {self.investivel} ativos negociaveis "
                 f"({self.share_apto * 100:.0f}%){preco}{casca}")
 
+    def texto_cobertura(self) -> str | None:
+        """Linha "Cobertura da recomendacao" das abas de ranking.
+
+        ``None`` sem ativo investivel. Casa unica para a tela Streamlit
+        (``design.componentes.aviso_cobertura_do_universo``) e a API web.
+        """
+        if not self.investivel:
+            return None
+        # `.capitalize()` minusculiza o RESTO: "DY", "P/VP" e "B3" viravam
+        # "dy", "p/vp" e "b3" no meio da nota do gate.
+        nota = f" {self.notas[0][:1].upper()}{self.notas[0][1:]}." if self.notas else ""
+        return f"Cobertura da recomendacao: {self.resumo()}.{nota}"
+
 
 def _scalar(conn, sql: str, params: dict | None = None) -> int:
     from sqlalchemy import text

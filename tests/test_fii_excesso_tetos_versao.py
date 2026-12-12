@@ -206,7 +206,10 @@ def test_tela_nao_tem_versao_fixa_da_metodologia():
     # Desde 05/10/2026 a versão sai da tela e vai para o registro do
     # administrador; continua vindo da mesma constante, nunca de literal.
     assert 'f"Seleção Integrada de FIIs · v{METHODOLOGY_VERSION}"' not in fonte
-    assert 'detalhe_tecnico(f"Metodologia de FIIs {METHODOLOGY_VERSION}."' in fonte
+    assert "detalhe_tecnico(fii_tela.texto_versao_metodologia()," in fonte
+    core = (_RAIZ / "core" / "fii_tela.py").read_text(encoding="utf-8")
+    assert not re.search(r"""["'][^"'\n]*\bv6\.\d""", core)
+    assert 'return f"Metodologia de FIIs {METHODOLOGY_VERSION}."' in core
 
 
 def test_versoes_do_modelo_e_do_manifesto_seguem_a_metodologia():

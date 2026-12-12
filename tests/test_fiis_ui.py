@@ -13,6 +13,7 @@ from pathlib import Path
 
 import core.fii_exigencia_cedente as fii_exigencia_cedente
 import views.fiis as fiis
+from core import fii_tela
 from core.fii_carteira_protegida import STATUS_READMITIDO
 from core.fii_integrated_model import apply_integrated_eligibility
 
@@ -96,8 +97,11 @@ def test_filtros_do_ranking_mantem_tipo_e_metricas():
     for controle in ('st.selectbox("Categoria"', 'st.selectbox("Tipo"',
                      'st.slider("DY 12m mín. (%)"', 'st.slider("P/VP máx."'):
         assert controle in corpo, controle
-    assert 'view["DY_12m"].fillna(0) * 100 >= dy_min' in corpo
-    assert 'view["P/VP"].fillna(99) <= pvp_max' in corpo
+    # O filtro mora em core/fii_tela (a API web chama o mesmo); a aba o chama.
+    assert "fii_tela.filtrar_disponiveis(" in corpo
+    regra = inspect.getsource(fii_tela.filtrar_disponiveis)
+    assert 'view["DY_12m"].fillna(0) * 100 >= dy_min' in regra
+    assert 'view["P/VP"].fillna(99) <= pvp_max' in regra
 
 
 # ── 3 e 8. Scroll ao topo ────────────────────────────────────────────────────
@@ -386,7 +390,9 @@ def test_pipeline_de_selecao_preservado():
 
 
 def test_score_do_universo_continua_igual():
-    corpo = inspect.getsource(fiis.render)
+    # O universo é montado em core/fii_tela (a API web chama o mesmo).
+    assert "fii_tela.montar_universo(" in inspect.getsource(fiis.render)
+    corpo = inspect.getsource(fii_tela.montar_universo)
     assert "score_fiis_by_type(" in corpo
     assert 'df["Score"] = df["Ticker"].map' in corpo
     assert 'ranked = df[df["Score"].notna()].sort_values(' in corpo

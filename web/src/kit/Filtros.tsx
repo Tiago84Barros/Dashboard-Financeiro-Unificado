@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { numeroNaFaixa } from "@/lib/faixa"
 import { useRota } from "@/lib/rota"
 
 /**
@@ -108,6 +109,41 @@ export function FiltroNumero({ nome, rotulo, passo = 1, atrasoMs = 400 }: { nome
                  pendente.current = false
                  const n = numeroPositivo(novo)
                  gravar(n === null ? "" : String(n))
+               }, atrasoMs)
+             }} />
+    </label>
+  )
+}
+
+/**
+ * Controle deslizante guardado na URL depois de uma pausa, como o `st.slider` do Streamlit. O padrão limpa a
+ * chave; valor da URL fora da faixa cai no padrão, para a tela e o controle nunca divergirem.
+ */
+export function FiltroFaixa({ nome, rotulo, min, max, passo, padrao, casas = 2, sufixo = "", atrasoMs = 300 }: {
+  nome: string; rotulo: string; min: number; max: number; passo: number; padrao: number
+  casas?: number; sufixo?: string; atrasoMs?: number
+}) {
+  const [daUrl, gravar] = useFiltroUrl(nome, "")
+  const valorUrl = numeroNaFaixa(daUrl, min, max) ?? padrao
+  const [valor, setValor] = useState(valorUrl)
+  const relogio = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const pendente = useRef(false)
+  useEffect(() => () => clearTimeout(relogio.current), [])
+  useEffect(() => {
+    if (!pendente.current) setValor(valorUrl)
+  }, [valorUrl])
+  return (
+    <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--texto-suave)" }}>
+      <span>{rotulo}: <strong style={{ color: "var(--texto)" }}>{valor.toFixed(casas)}{sufixo}</strong></span>
+      <input type="range" min={min} max={max} step={passo} value={valor} aria-label={rotulo}
+             onChange={(e) => {
+               const novo = Number(e.target.value)
+               setValor(novo)
+               pendente.current = true
+               clearTimeout(relogio.current)
+               relogio.current = setTimeout(() => {
+                 pendente.current = false
+                 gravar(novo === padrao ? "" : String(novo))
                }, atrasoMs)
              }} />
     </label>
