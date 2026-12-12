@@ -16,6 +16,7 @@ import type {
   CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, LinhaAuditoria,
   ParametroCriacao, Travessia, ValorControle, ValorTabela,
 } from "./tipos"
+import { TrajetoriaMacro } from "./TrajetoriaMacro"
 import { ValidacaoHistoricaEua } from "./ValidacaoHistorica"
 
 // Aba 🚀 Criação de Portfólio (etapa 5c). Só leitura: os controles vão na URL de um
@@ -392,6 +393,9 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
       )}
 
       {r.macro?.contexto && <p className="mt-4 text-xs" style={suave}>{r.macro.contexto}</p>}
+      {r.macro?.trajetoria && (
+        <TrajetoriaMacro key={JSON.stringify(r.valores)} textos={r.macro.trajetoria} valores={r.valores} />
+      )}
 
       {r.composicao && (
         <Secao titulo={t.titulos.composicao}>

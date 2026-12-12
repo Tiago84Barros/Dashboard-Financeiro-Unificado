@@ -12,10 +12,10 @@ A Travessia de Recessão (ciclo e estilos) sai de
 ``core.criacao_portfolio_eua.dados_travessia``, a mesma que o Streamlit usa.
 
 Fica no Streamlit: salvar como carteira padrão, histórico de versões e
-restauração (escrita) e o caminho macro histórico (etapa 5c2c). A validação
-histórica com backtests tem rota própria (``api.empresas_americanas_validacao``);
-aqui ``validacao`` só diz se o painel PIT permite rodá-la. A API não registra
-lacuna: o
+restauração (escrita). A validação histórica com backtests tem rota própria
+(``api.empresas_americanas_validacao``); aqui ``validacao`` só diz se o painel
+PIT permite rodá-la. A sensibilidade dos pesos ao histórico macro também
+(``api.empresas_americanas_trajetoria``). A API não registra lacuna: o
 que o Streamlit manda para a aba Restrições vai aqui em ``detalhes``.
 
 O ``core.us_data`` só guarda cache dentro do Streamlit. Aqui o universo
@@ -36,6 +36,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import core.criacao_portfolio_eua as cr
 import core.portao_inteligencia_texto as portao
 import core.revisao_carteira as revisao
+import core.trajetoria_macro as tm
 import core.us_data as us
 from api.empresas_americanas_payload import MERCADO, _selo
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
@@ -70,6 +71,10 @@ _universo_cache: dict[tuple, tuple[float, Any]] = {}
 _painel_cache: dict[tuple, tuple[float, Any]] = {}
 _candidatos_cache: dict[tuple, tuple[float, Any]] = {}
 _avaliacao_cache: dict[tuple, tuple[float, Any]] = {}
+# O último resultado de cada combinação de controles: a trajetória macro
+# (``api.empresas_americanas_trajetoria``) parte da carteira que o botão montou.
+_resultado_cache: dict[tuple, tuple[float, Any]] = {}
+_RESULTADO_TETO = 8
 
 
 def _limpar_cache_criacao() -> None:
@@ -78,6 +83,7 @@ def _limpar_cache_criacao() -> None:
         _painel_cache.clear()
         _candidatos_cache.clear()
         _avaliacao_cache.clear()
+        _resultado_cache.clear()
 
 
 def _do_cache(cache: dict, chave: tuple, ttl: float) -> Any:
@@ -264,7 +270,11 @@ def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
         fonte = cr.texto_macro_fonte(result)
         if fonte:
             out["detalhes"].append(fonte)
-        out["macro"] = {"contexto": cr.MACRO_CONTEXTO}
+        # A seção da trajetória só abre com contexto macro, como no Streamlit;
+        # o cálculo fica para o botão (rota ``/criacao/trajetoria``).
+        out["macro"] = {"contexto": cr.MACRO_CONTEXTO,
+                        "trajetoria": {"titulo": tm.TITULO, "legenda": tm.LEGENDA,
+                                       "botao": tm.BOTAO}}
 
     out["composicao"] = cr.kpis_composicao(result)
     out["filtros"] = {"resumo": cr.resumo_filtros(result),
@@ -326,26 +336,48 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
         out["vazio"] = cr.SEM_DADOS
         return _json_seguro(out)
     try:
-        scored = _universo()
-        if scored is None or scored.empty:
-            out["vazio"] = cr.SEM_SCORE
-            return _json_seguro(out)
-        painel = _painel()
-        # entry_weights é dict: a chave vira texto JSON estável.
-        chave = (json.dumps(params_to_dict(params), sort_keys=True, default=str),)
-        candidatos = _com_cache(
-            _candidatos_cache, chave, _CANDIDATOS_TTL_S,
-            lambda: us.portfolio_candidates_with_renda_sustentavel(scored, params))
-        from core.macro_data.database import descrever_fonte_macro, get_macro_source
-        from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
-        result = cr.rodar_criacao(
-            candidatos, params, painel, macro_mode=macro_mode, avaliador=_avaliar,
-            fonte_macro=get_macro_source, carregar_snapshot=load_portfolio_macro_snapshot,
-            descrever_fonte=descrever_fonte_macro,
-            erros_snapshot=(SQLAlchemyError, ValueError))
+        calculado = executar(params, macro_mode)
     except Exception as exc:  # noqa: BLE001 - falha nomeada, nunca some
         _log.warning("Falha ao rodar a criação de portfólio americana", exc_info=True)
         out["erro"] = AVISO_FALHA
         out["detalhes"].append(f"Criação de portfólio: {type(exc).__name__}.")
         return _json_seguro(out)
+    if calculado is None:
+        out["vazio"] = cr.SEM_SCORE
+        return _json_seguro(out)
+    result, painel = calculado
     return _json_seguro(montar_resultado(result, painel, out))
+
+
+def chave_resultado(params: Any, macro_mode: str) -> tuple[str, str]:
+    """Controles em texto JSON estável (``entry_weights`` é dict) mais o modo macro."""
+    return (json.dumps(params_to_dict(params), sort_keys=True, default=str), str(macro_mode))
+
+
+def executar(params: Any, macro_mode: str) -> tuple[Mapping[str, Any], pd.DataFrame | None] | None:
+    """As duas passadas da criação; ``None`` quando não há universo pontuado.
+
+    O resultado fica guardado para a trajetória macro. Exceção sobe."""
+    scored = _universo()
+    if scored is None or scored.empty:
+        return None
+    painel = _painel()
+    chave = chave_resultado(params, macro_mode)
+    candidatos = _com_cache(
+        _candidatos_cache, chave[:1], _CANDIDATOS_TTL_S,
+        lambda: us.portfolio_candidates_with_renda_sustentavel(scored, params))
+    from core.macro_data.database import descrever_fonte_macro, get_macro_source
+    from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
+    result = cr.rodar_criacao(
+        candidatos, params, painel, macro_mode=macro_mode, avaliador=_avaliar,
+        fonte_macro=get_macro_source, carregar_snapshot=load_portfolio_macro_snapshot,
+        descrever_fonte=descrever_fonte_macro,
+        erros_snapshot=(SQLAlchemyError, ValueError))
+    _guardar(_resultado_cache, chave, _CANDIDATOS_TTL_S, (result, painel), _RESULTADO_TETO)
+    return result, painel
+
+
+def resultado(params: Any, macro_mode: str) -> tuple[Mapping[str, Any], pd.DataFrame | None] | None:
+    """O resultado guardado pelo botão Rodar, ou um novo cálculo se ele expirou."""
+    achado = _do_cache(_resultado_cache, chave_resultado(params, macro_mode), _CANDIDATOS_TTL_S)
+    return achado if achado is not None else executar(params, macro_mode)

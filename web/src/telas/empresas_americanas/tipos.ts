@@ -251,6 +251,29 @@ export interface Travessia {
   estilos: { titulo: string; colunas: string[]; numericas: string[]; linhas: Record<string, ValorTabela>[]; legenda: string } | null
 }
 
+export interface LinhaTrajetoria {
+  ativo: string
+  peso_fundamental: number | null
+  peso_contextual: number | null
+  delta_peso: number | null
+  impacto_macro: number | null
+  cobertura: number | null
+}
+
+/** Sensibilidade dos pesos ao histórico macro (rota /criacao/trajetoria). */
+export interface TrajetoriaMacro {
+  titulo: string
+  legenda: string
+  detalhes: string[]
+  botao: string
+  rotulo_ano: string
+  colunas: { chave: keyof LinhaTrajetoria; rotulo: string }[]
+  anos: number[]
+  por_ano: Record<string, LinhaTrajetoria[]>
+  avisos: string[]
+  erro: string | null
+}
+
 export interface CriacaoResultado {
   valores: Record<string, ValorControle>
   assinatura: Record<string, unknown>
@@ -259,7 +282,7 @@ export interface CriacaoResultado {
   avisos: string[]
   detalhes: string[]
   revisao: RevisaoCriacao | null
-  macro: { contexto: string | null } | null
+  macro: { contexto: string | null; trajetoria: { titulo: string; legenda: string; botao: string } | null } | null
   composicao: KpiCriacao[] | null
   filtros: { resumo: { legenda: string; linhas: { criterio: string; removidas: number }[] } | null; tratamento: string } | null
   auditoria: { linhas: LinhaAuditoria[]; legenda: string } | null

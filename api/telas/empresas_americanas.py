@@ -9,6 +9,7 @@ from api.empresas_americanas_payload import (
     montar_empresa,
     montar_setores,
 )
+from api.empresas_americanas_trajetoria import montar_trajetoria
 from api.empresas_americanas_validacao import montar_validacao
 from core.empresas_por_setor import TAMANHO_PAGINA
 
@@ -81,5 +82,14 @@ def empresas_americanas_criacao_validacao(request: Request) -> dict:
     """Validação histórica (backtest PIT) com Top N, ponderação e benchmark da query."""
     try:
         return montar_validacao(_controles(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/empresas-americanas/criacao/trajetoria")
+def empresas_americanas_criacao_trajetoria(request: Request) -> dict:
+    """Sensibilidade dos pesos ao histórico macro para os controles da query."""
+    try:
+        return montar_trajetoria(_controles(request))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
