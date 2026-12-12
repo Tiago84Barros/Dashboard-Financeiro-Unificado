@@ -1,5 +1,6 @@
 import { buscarJson } from "@/lib/api"
 import type {
+  ValidacaoHistorica,
   AnaliseEmpresa, BuscaEmpresa, CriacaoResultado, CriacaoSpec, EstadoPerfil, SetoresEua, ValorControle,
 } from "./tipos"
 
@@ -37,3 +38,7 @@ export const buscarPerfil = (valores: Record<string, ValorControle>) =>
 /** Botão 🚀 Rodar Criação de Portfólio: só leitura, nada é salvo. */
 export const rodarCriacao = (valores: Record<string, ValorControle>) =>
   buscarJson<CriacaoResultado>(`/api/empresas-americanas/criacao/rodar?${consultaDosValores(valores)}`)
+
+/** Validação histórica (backtest PIT) para Top N, ponderação e índice; sem valores, a API usa os padrões. */
+export const buscarValidacao = (valores?: { top_n: number; ponderacao: string; benchmark: string }) =>
+  buscarJson<ValidacaoHistorica>(`/api/empresas-americanas/criacao/validacao${valores ? `?${consultaDosValores(valores)}` : ""}`)

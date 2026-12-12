@@ -117,9 +117,10 @@ def test_backtest_reporta_quantas_linhas_vieram_da_convencao() -> None:
 
 def test_tela_nao_afirma_ultima_cotacao_quando_houve_convencao() -> None:
     # A frase fixa "elas entram pela ultima cotacao" envelhece invertida no dia
-    # em que parte das linhas deixa de entrar assim.
+    # em que parte das linhas deixa de entrar assim. O texto mora no nucleo
+    # unico da validacao historica, que o Streamlit e a API web chamam.
     from pathlib import Path
-    fonte = Path("views/empresas_americanas.py").read_text(encoding="utf-8")
+    fonte = Path("core/validacao_historica_eua.py").read_text(encoding="utf-8")
     i = fonte.index('if censura.get("n_censurado")')
     bloco = fonte[i:i + 2200]
     assert "n_convencionado" in bloco

@@ -12,8 +12,10 @@ A Travessia de Recessão (ciclo e estilos) sai de
 ``core.criacao_portfolio_eua.dados_travessia``, a mesma que o Streamlit usa.
 
 Fica no Streamlit: salvar como carteira padrão, histórico de versões e
-restauração (escrita), o caminho macro histórico e a validação histórica com
-backtests (etapa 5c2). A API não registra lacuna: o
+restauração (escrita) e o caminho macro histórico (etapa 5c2c). A validação
+histórica com backtests tem rota própria (``api.empresas_americanas_validacao``);
+aqui ``validacao`` só diz se o painel PIT permite rodá-la. A API não registra
+lacuna: o
 que o Streamlit manda para a aba Restrições vai aqui em ``detalhes``.
 
 O ``core.us_data`` só guarda cache dentro do Streamlit. Aqui o universo
@@ -44,15 +46,14 @@ from core.us_portfolio_creation import params_to_dict
 _log = logging.getLogger("api")
 
 TITULO = "🚀 Criação de Portfólio"
-NOTA_STREAMLIT = ("Salvar como carteira padrão, o histórico de versões e a validação "
-                  "histórica com backtests continuam no Streamlit (aba 🚀 Criação "
-                  "de Portfólio).")
+NOTA_STREAMLIT = ("Salvar como carteira padrão e o histórico de versões continuam "
+                  "no Streamlit (aba 🚀 Criação de Portfólio).")
 NOTA_DEMORA = ("A primeira execução lê o universo inteiro e a Inteligência dos Ativos "
                "de cada líder: pode levar alguns minutos. As seguintes são rápidas.")
 AVISO_SEM_PAINEL = ("Painel histórico PIT indisponível: {motivo}"
                     " A aprovação usa o sinal institucional atual SEC/GAAP.")
-VALIDACAO_NO_STREAMLIT = ("Os backtests da validação histórica continuam no Streamlit "
-                          "(aba 🚀 Criação de Portfólio).")
+VALIDACAO_DISPONIVEL = ("O teste histórico usa o painel PIT: escolha o Top N, a "
+                        "ponderação e o índice de comparação.")
 AVISO_FALHA = "A criação de portfólio não pôde rodar agora."
 AVISO_FALHA_LEITURA = "O universo americano pontuado não pôde ser lido agora."
 
@@ -305,7 +306,7 @@ def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
     out["dispersao"] = cr.pontos_dispersao(holdings)
     if painel is not None and not painel.empty:
         out["detalhes"].append(cr.PAINEL_DISPONIVEL)
-        out["validacao"] = {"disponivel": True, "texto": VALIDACAO_NO_STREAMLIT,
+        out["validacao"] = {"disponivel": True, "texto": VALIDACAO_DISPONIVEL,
                             "aviso": None}
     else:
         out["validacao"] = {"disponivel": False, "texto": cr.ANALISE_INDISPONIVEL,

@@ -16,6 +16,7 @@ import type {
   CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, LinhaAuditoria,
   ParametroCriacao, Travessia, ValorControle, ValorTabela,
 } from "./tipos"
+import { ValidacaoHistoricaEua } from "./ValidacaoHistorica"
 
 // Aba 🚀 Criação de Portfólio (etapa 5c). Só leitura: os controles vão na URL de um
 // GET, a API roda a mesma regra do Streamlit e devolve tudo pronto. Nada é salvo.
@@ -515,6 +516,7 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
         <Secao titulo={t.titulos.validacao}>
           <p className="text-sm">{r.validacao.texto}</p>
           {r.validacao.aviso && <p className="mt-1 text-sm" style={{ color: "var(--cor-alerta)" }}>{r.validacao.aviso}</p>}
+          {r.validacao.disponivel && <div className="mt-3"><ValidacaoHistoricaEua /></div>}
         </Secao>
       )}
 
