@@ -60,6 +60,8 @@ def _isolado(monkeypatch):
     monkeypatch.setattr(ebp, "medir_banco", lambda _c, _h: {})
     monkeypatch.setattr(ebp, "ConexaoB3", lambda: object())
     monkeypatch.setattr(ebp, "aviso_reserva", lambda: None)
+    monkeypatch.setattr(ebp, "conferir_volta", lambda: False)
+    monkeypatch.setattr(ebp, "geracao", lambda: 0)
     monkeypatch.setattr(ebp._db, "load_setores", lambda *a, **k: _setores())
 
 
@@ -150,6 +152,38 @@ def test_medida_fica_em_cache(monkeypatch):
     ebp.montar_setores()
     ebp.montar_setores()
     assert len(chamadas) == 1
+
+
+def test_confere_a_volta_do_armazem_antes_de_ler(monkeypatch):
+    """Como o ``app.py`` do Streamlit: a volta do armazém limpa o cache antes das leituras."""
+    ordem = []
+    monkeypatch.setattr(ebp, "conferir_volta", lambda: ordem.append("volta") or False)
+    monkeypatch.setattr(ebp, "selo_medido", lambda *_a: ordem.append("selo"))
+    monkeypatch.setattr(ebp, "medir_banco", lambda _c, _h: ordem.append("medida") or {})
+    monkeypatch.setattr(ebp._db, "load_setores", lambda *a, **k: ordem.append("setores") or _setores())
+    ebp.montar_setores()
+    assert ordem[0] == "volta" and set(ordem[1:]) == {"selo", "medida", "setores"}
+
+
+def test_volta_do_armazem_renova_a_medida_em_cache(monkeypatch):
+    chamadas, ger = [], [0]
+    monkeypatch.setattr(ebp, "medir_banco", lambda _c, _h: chamadas.append(1) or {"x": 1})
+    monkeypatch.setattr(ebp, "geracao", lambda: ger[0])
+
+    def volta():
+        ger[0] += 1
+        return True
+    ebp.montar_setores()
+    monkeypatch.setattr(ebp, "conferir_volta", volta)
+    ebp.montar_setores()
+    assert len(chamadas) == 2
+
+
+def test_falha_na_conferencia_nao_derruba_a_tela(monkeypatch):
+    def quebra():
+        raise RuntimeError("fora")
+    monkeypatch.setattr(ebp, "conferir_volta", quebra)
+    assert ebp.montar_setores()["total"] == 3
 
 
 def test_selo_da_vitrine(monkeypatch):

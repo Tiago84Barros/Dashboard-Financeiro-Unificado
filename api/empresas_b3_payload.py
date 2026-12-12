@@ -34,7 +34,14 @@ from core.empresas_por_setor import (
     grupos_por_setor,
     ordenar_empresas,
 )
-from core.fonte_b3 import AVISO_RESERVA_TELA, ConexaoB3, aviso_reserva, detalhe_reserva
+from core.fonte_b3 import (
+    AVISO_RESERVA_TELA,
+    ConexaoB3,
+    aviso_reserva,
+    conferir_volta,
+    detalhe_reserva,
+    geracao,
+)
 from core.frescor import (
     carimbo_do_modulo,
     data_do_preco,
@@ -53,7 +60,9 @@ NOTA = ("Na web, esta tela lista as empresas por setor. Análise de Empresa, "
         "Criação e Avaliação de Portfólio e Carteira 20 continuam no Streamlit.")
 AVISO_FALHA_LEITURA = "A lista de empresas da B3 não pôde ser lida agora."
 
-# Uma hora, como o ``st.cache_data`` de ``design.componentes``; a chave é o dia.
+# Uma hora, como o ``st.cache_data`` de ``design.componentes``; a chave é o dia e
+# a geração de ``core.fonte_b3``: a volta do armazém troca a geração e a medida
+# feita sobre a cópia congelada deixa de valer.
 _ATUALIDADE_TTL_S = 3600.0
 _atualidade_cache: dict[tuple, tuple[float, Any]] = {}
 
@@ -79,7 +88,7 @@ def _selo(out: dict[str, Any]) -> None:
 
 def _medida_atualidade() -> dict | None:
     hoje = date.today()
-    return _com_cache(_atualidade_cache, (hoje.isoformat(),), _ATUALIDADE_TTL_S,
+    return _com_cache(_atualidade_cache, (hoje.isoformat(), geracao()), _ATUALIDADE_TTL_S,
                       lambda: medir_banco(ConexaoB3(), hoje))
 
 
@@ -103,8 +112,23 @@ def _reserva(out: dict[str, Any]) -> None:
         out["detalhes"].append(detalhe_reserva(motivo))
 
 
+def conferir_volta_do_armazem() -> None:
+    """Antes de ler: se a B3 caiu na cópia congelada e o armazém voltou, limpa o cache.
+
+    É o que o ``app.py`` do Streamlit faz antes de desenhar a tela; sem isso a
+    lista de empresas ficaria na cópia congelada até o cache vencer, enquanto o
+    selo, que lê ao vivo, já descreveria o armazém. A conferência é extra: falha
+    não derruba a tela.
+    """
+    try:
+        conferir_volta()
+    except Exception:  # noqa: BLE001 - conferência é extra, nunca requisito
+        _log.warning("Falha ao conferir se o armazém voltou", exc_info=True)
+
+
 def montar_setores(limite: int = TAMANHO_PAGINA) -> dict[str, Any]:
     """Empresas B3 por setor; ``limite`` é quantos cards ficam visíveis."""
+    conferir_volta_do_armazem()
     out = _base()
     out["limite"] = limite
     _selo(out)
