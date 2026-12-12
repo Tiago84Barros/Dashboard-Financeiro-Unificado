@@ -1,4 +1,4 @@
-"""Payload de Empresas Americanas (etapas 5a e 5b), só leitura.
+"""Payload de Empresas Americanas (etapas 5a a 5d), só leitura.
 
 A grade por setor e a busca saem de ``core.empresas_por_setor``, a mesma regra
 que o Streamlit (``views/empresas_americanas.py`` e
@@ -12,8 +12,8 @@ registra como lacuna vai aqui nas listas ``avisos`` e ``detalhes``.
 A aba 🔍 Análise de Empresa (5b) sai de ``core.analise_empresa_eua``, a mesma
 regra do ``_tab_empresa`` do Streamlit. Dossiê, relatório do analista e chat
 continuam no Streamlit (LLM e escrita ficam fora da API). A aba Criação de
-Portfólio (5c) sai de ``api.empresas_americanas_criacao``; a Avaliação de
-Portfólio continua no Streamlit por enquanto.
+Portfólio (5c) sai de ``api.empresas_americanas_criacao`` e a Avaliação de
+Portfólio (5d), de ``api.empresas_americanas_avaliacao``.
 """
 from __future__ import annotations
 
@@ -62,9 +62,9 @@ _log = logging.getLogger("api")
 TITULO = "Empresas Americanas"
 SUBTITULO = "Análise fundamentalista e portfólios com dados corporativos SEC/GAAP."
 MERCADO = "NYSE · Nasdaq · AMEX"
-NOTA = ("Na web, esta tela por enquanto lista as empresas por setor, mostra a "
-        "análise da empresa e cria o portfólio. A avaliação de portfólio continua "
-        "no Streamlit.")
+NOTA = ("Na web, esta tela lista as empresas por setor, mostra a análise da "
+        "empresa, cria o portfólio e avalia a carteira salva. Salvar e a análise "
+        "por LLM continuam no Streamlit.")
 VAZIO_OFFLINE = "Sem dados locais para listar as empresas."
 AVISO_OFFLINE = ("Sem dados locais: a listagem de empresas depende da "
                  "sincronização do armazém americano.")

@@ -22,7 +22,13 @@ import core.us_macro as um
 from data_pipeline.us import macro as ing
 
 _RAIZ = Path(__file__).resolve().parents[1]
-_FONTE_BRUTA = (_RAIZ / "views" / "analise_portfolio_us.py").read_text(encoding="utf-8")
+# A tela e o núcleo que ela consome (``core.avaliacao_portfolio_eua``, que a
+# API web também usa): os textos e a regra do macro moram no núcleo desde a
+# migração da tela para a web, e continuam sendo o que a tela mostra.
+_FONTE_BRUTA = "\n".join(
+    (_RAIZ / caminho).read_text(encoding="utf-8")
+    for caminho in ("views/analise_portfolio_us.py", "core/avaliacao_portfolio_eua.py")
+)
 
 # Emenda literais adjacentes ("...de " \n "mercado") antes de procurar frases:
 # o texto que o usuário lê não tem as quebras que o código-fonte tem, e um

@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
+from api.empresas_americanas_avaliacao import montar_avaliacao
 from api.empresas_americanas_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_americanas_payload import (
     buscar_empresa,
@@ -91,5 +92,14 @@ def empresas_americanas_criacao_trajetoria(request: Request) -> dict:
     """Sensibilidade dos pesos ao histórico macro para os controles da query."""
     try:
         return montar_trajetoria(_controles(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/empresas-americanas/avaliacao")
+def empresas_americanas_avaliacao(request: Request) -> dict:
+    """Avaliação da carteira salva no cenário macro da query (vazio = observado)."""
+    try:
+        return montar_avaliacao(_controles(request))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None

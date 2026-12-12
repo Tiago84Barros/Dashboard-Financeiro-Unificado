@@ -15,12 +15,12 @@ o que é intrínseco ao mercado americano:
 """
 from __future__ import annotations
 
-import json
 import logging
 
 import pandas as pd
 import streamlit as st
 
+import core.avaliacao_portfolio_eua as apf
 import core.us_data as us
 from core.chat_memory import (
     clear_chat_history,
@@ -40,19 +40,13 @@ from core.llm_b3 import (
 from core.llm_context_us import build_llm_context_for_us_portfolio_chat
 from core.llm_falha import motivo_falha_llm
 from core.llm_grounding import aviso_ancoragem
-from core.market_companies import (
-    translate_us_industry,
-    translate_us_sector,
-    us_logo_url,
-)
+from core.market_companies import us_logo_url
 from core.portfolio_report_us import (
-    CAMBIO_VELHO_DIAS,
     GRAU_LABEL,
     MARCA_LABEL,
     analyze_us_portfolio_report,
     generate_company_us_report,
     grau_de_confianca,
-    idade_do_cambio,
     motivo_do_grau,
 )
 from core.portfolio_staleness import texto_defasagem
@@ -62,12 +56,6 @@ from core.severidade_flags import (
     SEVERIDADE_RISCO,
     TITULO_SEVERIDADE,
     agrupa_flags_por_severidade,
-)
-from core.us_macro import (
-    FONTE_OBSERVADO,
-    FONTE_PREMISSA,
-    USMacroSnapshot,
-    evaluate_macro,
 )
 from core.us_portfolio_model import load_active_us_portfolio_model
 from core.utils import escapar_cifrao
@@ -91,6 +79,12 @@ from views.analise_portfolio_b3 import (
 logger = logging.getLogger(__name__)
 
 _STATE = "apus_state"
+# Chave de sessão de cada controle do cenário macro (as mesmas de antes).
+_CHAVE_CONTROLE = {
+    "fed_funds": "apus_fed", "cpi_yoy": "apus_cpi", "real_gdp_yoy": "apus_pib",
+    "unemployment": "apus_unemp", "yield_curve_10y_2y": "apus_curve",
+    "high_yield_spread": "apus_hy",
+}
 _CHAT = "apus_chat_history"
 
 
@@ -100,42 +94,23 @@ _CHAT = "apus_chat_history"
 
 def _render_portfolio_salvo(model: dict, pesos_novos: dict[str, float] | None) -> None:
     items = model.get("items", [])
-    metrics = model.get("metrics_json") or {}
-    if isinstance(metrics, str):
-        try:
-            metrics = json.loads(metrics)
-        except Exception:
-            metrics = {}
-
-    entrada = metrics.get("entry_score")
-    if entrada is None and items:
-        entrada = _media_das_notas(items, "entry_score")
-    setores = {str(it.get("setor") or "—") for it in items}
-    nome = model.get("name") or "Portfólio EUA Modelo"
+    nome = apf.nome_da_carteira(model)
 
     st.markdown(f'<div class="apb3-section-title">📂 {nome}</div>', unsafe_allow_html=True)
 
-    cards = "".join([
-        _kpi_card("Empresas", str(len(items)), "na carteira"),
-        _kpi_card("Ano-base", str(model.get("ano_compra") or "—"), "ciclo de referência"),
-        _kpi_card(
-            "Score de entrada",
-            f"{float(entrada):.1f}" if entrada is not None else "—",
-            "média das selecionadas",
-            _score_mod(entrada, 60, 40),
-        ),
-        _kpi_card("Setores", str(len(setores)), "diversificação por setor"),
-    ])
+    # Cards e ordem dos itens saem do núcleo que a API web também usa.
+    cards = "".join(_kpi_card(c["rotulo"], c["valor"], c["sub"], c["mod"])
+                    for c in apf.cards_carteira(model))
     st.markdown(f'<div class="apb3-kpi-row">{cards}</div>', unsafe_allow_html=True)
 
     # Colunas fixas — sem <img onerror> cru, achado A-012.
-    itens_ordenados = sorted(items, key=lambda x: -float(x.get("weight") or 0))
+    itens_ordenados = apf.itens_por_peso(items)
     _LOGO_GRID_COLS = 6
     for start in range(0, len(itens_ordenados), _LOGO_GRID_COLS):
         cols_logo = st.columns(_LOGO_GRID_COLS, gap="small")
         linha = itens_ordenados[start:start + _LOGO_GRID_COLS]
         for col, it in zip(cols_logo, linha):
-            tk = str(it.get("ticker") or it.get("symbol") or "")
+            tk = apf.ticker_do_item(it)
             peso_original = float(it.get("weight") or 0)
             peso = (pesos_novos.get(tk, peso_original) if pesos_novos else peso_original)
             with col:
@@ -143,7 +118,7 @@ def _render_portfolio_salvo(model: dict, pesos_novos: dict[str, float] | None) -
                 render_company_logo(tk, us_logo_url(tk), size=38)
                 st.markdown(
                     f'<div class="apb3-logo-ticker">{tk}</div>'
-                    f'<div class="apb3-logo-weight">{peso*100:.1f}%</div>'
+                    f'<div class="apb3-logo-weight">{apf.texto_peso(peso)}</div>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )
@@ -154,19 +129,7 @@ def _render_portfolio_salvo(model: dict, pesos_novos: dict[str, float] | None) -
 
 def _avaliacao_quantitativa(model: dict, scored: pd.DataFrame, macro: dict) -> dict:
     """Roda a avaliação determinística sobre a carteira SALVA."""
-    items = model.get("items", [])
-    if not items or scored is None or scored.empty:
-        return {}
-    try:
-        from core.us_portfolio_analysis import evaluate_portfolio
-        holdings = pd.DataFrame([
-            {"symbol": str(it.get("ticker") or it.get("symbol") or "").upper(),
-             "weight": float(it.get("weight") or 0) * 100.0}
-            for it in items
-        ])
-        return evaluate_portfolio(holdings, scored, macro) or {}
-    except Exception:  # noqa: BLE001 - camada determinística não bloqueia a aba
-        return {}
+    return apf.avaliacao_quantitativa(model.get("items", []), scored, macro)
 
 
 def _render_avaliacao_quantitativa(avaliacao: dict) -> None:
@@ -179,31 +142,17 @@ def _render_avaliacao_quantitativa(avaliacao: dict) -> None:
     """
     if not avaliacao or not avaliacao.get("ok"):
         return
-    st.markdown('<div class="apb3-section-title">📐 Avaliação Quantitativa '
-                '(determinística)</div>', unsafe_allow_html=True)
-    ajuste = avaliacao.get("macro_adjustment", 0)
-    cards = "".join([
-        _kpi_card("Pontuação consolidada", f"{avaliacao.get('adjusted_score', 0):.1f}/100",
-                  f"macro {ajuste:+.1f} · {avaliacao.get('classification', '—')}",
-                  _score_mod(avaliacao.get("adjusted_score"), 60, 45)),
-        _kpi_card("Diversificação", f"{avaliacao.get('diversification_score', 0):.0f}/100",
-                  f"{avaliacao.get('effective_assets', 0):.1f} ativos efetivos",
-                  _score_mod(avaliacao.get("diversification_score"), 60, 40)),
-        _kpi_card("Maior setor", f"{avaliacao.get('max_sector_weight', 0):.1f}%",
-                  "concentração setorial máxima",
-                  "neg" if avaliacao.get("max_sector_weight", 0) > 35 else "neu"),
-        _kpi_card("Cobertura pontuada", f"{avaliacao.get('coverage_weight', 0):.1f}%",
-                  "do peso com score válido",
-                  "pos" if avaliacao.get("coverage_weight", 0) >= 90 else "neg"),
-    ])
+    st.markdown(f'<div class="apb3-section-title">{apf.TITULO_QUANTITATIVA}</div>',
+                unsafe_allow_html=True)
+    cards = "".join(_kpi_card(c["rotulo"], c["valor"], c["sub"], c["mod"])
+                    for c in apf.cards_avaliacao(avaliacao))
     st.markdown(f'<div class="apb3-kpi-row">{cards}</div>', unsafe_allow_html=True)
-    for alerta in avaliacao.get("alerts", []):
+    for alerta in apf.alertas_avaliacao(avaliacao):
         detalhe_tecnico(str(alerta), codigo="portfolio_us.avaliacao_alerta")
-    ausentes = avaliacao.get("missing") or []
-    if ausentes:
+    sem_pontuacao = apf.texto_sem_pontuacao(avaliacao)
+    if sem_pontuacao:
         aviso_lacuna(
-            "Sem pontuação no universo: " + ", ".join(map(str, ausentes))
-            + " — é lacuna de cobertura do warehouse, não qualidade ruim.",
+            sem_pontuacao,
             codigo="tela.portfolio_us.sem_pontuacao_no_universo",
         )
 
@@ -220,45 +169,24 @@ def _render_macro(macro: dict) -> None:
         aviso_lacuna("Cenário macro americano indisponível.",
                      codigo="tela.portfolio_us.macro_indisponivel")
         return
-    entradas = macro.get("inputs") or {}
-    observado = bool(macro.get("observado"))
-    selo = ('<span class="apb3-tag-pill" style="color:var(--app-primary);">📡 observado'
-            + (f' · {macro.get("as_of")}' if macro.get("as_of") else "") + '</span>'
-            if observado else
-            '<span class="apb3-tag-pill" style="color:var(--app-warning);">📐 premissa de simulação</span>')
+    selo = apf.selo_macro(macro)
+    cor_selo = "var(--app-primary)" if selo["observado"] else "var(--app-warning)"
     st.markdown(
-        '<div class="apb3-section-title">🌐 Cenário Macroeconômico — Estados Unidos '
-        f'{selo}</div>',
+        f'<div class="apb3-section-title">{apf.TITULO_MACRO} '
+        f'<span class="apb3-tag-pill" style="color:{cor_selo};">{selo["texto"]}</span></div>',
         unsafe_allow_html=True,
     )
-    tom = macro.get("tone", "neutro")
-    cor_regime = {"favorável": True, "adverso": False}.get(tom)
-    cards = "".join([
-        _macro_card("Fed funds", f"{entradas.get('fed_funds', 0):.2f}%",
-                    "taxa de política monetária", None),
-        _macro_card("CPI a/a", f"{entradas.get('cpi_yoy', 0):.2f}%",
-                    "inflação ao consumidor", None),
-        _macro_card("PIB real a/a", f"{entradas.get('real_gdp_yoy', 0):.2f}%",
-                    "atividade", None),
-        _macro_card("Desemprego", f"{entradas.get('unemployment', 0):.2f}%",
-                    "mercado de trabalho", None),
-        _macro_card("Curva 10a-2a", f"{entradas.get('yield_curve_10y_2y', 0):+.2f} p.p.",
-                    "inclinação da curva", None),
-        _macro_card("Regime", f"{macro.get('score', 0):.0f}/100",
-                    str(macro.get("regime", "—")), cor_regime),
-    ])
+    cards = "".join(_macro_card(c["rotulo"], c["valor"], c["sub"], c["cor"])
+                    for c in apf.cards_macro(macro))
     st.markdown(f'<div class="apb3-macro-row">{cards}</div>', unsafe_allow_html=True)
 
-    impactos = macro.get("sector_impacts") or {}
-    if impactos:
-        ordenados = sorted(impactos.items(), key=lambda kv: -kv[1])
-        chips = "".join(
-            f'<span class="apb3-tag-pill">{translate_us_sector(setor)} {valor:+.1f}</span>'
-            for setor, valor in ordenados
-        )
+    impulsos = apf.impulsos_por_setor(macro)
+    if impulsos:
+        chips = "".join(f'<span class="apb3-tag-pill">{i["texto"]}</span>'
+                        for i in impulsos)
         st.markdown(
             '<div style="font-size:.72rem;color:var(--app-muted);margin:-8px 0 6px;">'
-            'Impulso do regime por setor (-10 a +10)</div>' + chips,
+            f'{apf.LEGENDA_SETORES}</div>' + chips,
             unsafe_allow_html=True,
         )
 
@@ -277,66 +205,32 @@ def _controles_macro() -> dict:
     except Exception:  # noqa: BLE001 - leitura opcional
         observado = {}
 
-    padrao = USMacroSnapshot()
-    base = {
-        "fed_funds": observado.get("fed_funds", padrao.fed_funds),
-        "cpi_yoy": observado.get("cpi_yoy", padrao.cpi_yoy),
-        "real_gdp_yoy": observado.get("real_gdp_yoy", padrao.real_gdp_yoy),
-        "unemployment": observado.get("unemployment", padrao.unemployment),
-        "yield_curve_10y_2y": observado.get("yield_curve_10y_2y", padrao.yield_curve_10y_2y),
-        "high_yield_spread": observado.get("high_yield_spread", padrao.high_yield_spread),
-    }
     tem_observado = bool(observado)
 
     if tem_observado:
         detalhe_tecnico(
-            "Regime macro com séries oficiais (FRED) ingeridas no warehouse; "
-            f"data-base {observado.get('as_of') or 'não informada'}.",
+            apf.texto_macro_observado(observado.get("as_of")),
             codigo="portfolio_us.macro_fonte",
         )
     else:
         aviso_lacuna(
-            "O cenário macro é premissa de simulação, não leitura de mercado: "
-            "nenhuma série do FRED foi ingerida. Para usar dado observado, rode "
-            "`python run_us_ingest.py macro --warehouse`.",
+            apf.TEXTO_MACRO_PREMISSA,
             codigo="tela.portfolio_us.macro_sem_serie_fred",
         )
 
-    with st.expander("⚙️ Ajustar o cenário macro usado na análise", expanded=False):
-        st.caption(
-            "Alterar qualquer valor transforma a leitura em cenário hipotético: "
-            "o relatório passa a responder “e se”, não “como está” — e é marcado "
-            "como premissa mesmo que haja série observada."
-        )
-        c1, c2, c3 = st.columns(3)
-        fed = c1.number_input("Fed funds (%)", 0.0, 12.0,
-                              float(base["fed_funds"]), 0.25, key="apus_fed")
-        cpi = c2.number_input("CPI a/a (%)", -2.0, 15.0,
-                              float(base["cpi_yoy"]), 0.1, key="apus_cpi")
-        pib = c3.number_input("PIB real a/a (%)", -5.0, 8.0,
-                              float(base["real_gdp_yoy"]), 0.1, key="apus_pib")
-        c4, c5, c6 = st.columns(3)
-        desemp = c4.number_input("Desemprego (%)", 2.0, 15.0,
-                                 float(base["unemployment"]), 0.1, key="apus_unemp")
-        curva = c5.number_input("Curva 10a-2a (p.p.)", -3.0, 3.0,
-                                float(base["yield_curve_10y_2y"]), 0.05, key="apus_curve")
-        spread = c6.number_input("Spread high yield (p.p.)", 1.0, 20.0,
-                                 float(base["high_yield_spread"]), 0.1, key="apus_hy")
-
-    escolhido = {
-        "fed_funds": fed, "cpi_yoy": cpi, "real_gdp_yoy": pib,
-        "unemployment": desemp, "yield_curve_10y_2y": curva,
-        "high_yield_spread": spread,
-    }
-    # Mexeu num controle → deixa de ser observação e vira cenário. Manter o
-    # rótulo "observado" depois de o usuário alterar o número seria pior que
-    # não ter rótulo nenhum.
-    intacto = all(abs(escolhido[k] - float(base[k])) < 1e-9 for k in escolhido)
-    fonte = FONTE_OBSERVADO if (tem_observado and intacto) else FONTE_PREMISSA
-    return evaluate_macro(USMacroSnapshot(
-        **escolhido, fonte=fonte,
-        as_of=observado.get("as_of") if fonte == FONTE_OBSERVADO else None,
-    ))
+    # Controles, faixas e valor de partida vêm do núcleo que a API web também
+    # usa; a regra "mexeu, vira premissa" mora em ``apf.avaliar_macro``.
+    controles = apf.controles_macro(observado)
+    with st.expander(apf.TITULO_CONTROLES, expanded=False):
+        st.caption(apf.TEXTO_CENARIO_HIPOTETICO)
+        colunas = [*st.columns(3), *st.columns(3)]
+        escolhido = {
+            c["chave"]: col.number_input(
+                c["rotulo"], c["minimo"], c["maximo"], c["valor"], c["passo"],
+                key=_CHAVE_CONTROLE[c["chave"]])
+            for col, c in zip(colunas, controles)
+        }
+    return apf.avaliar_macro(observado, escolhido)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -762,46 +656,15 @@ def _linha_do_score(scored: pd.DataFrame, ticker: str):
 def _usd_brl_da_base() -> tuple[float | None, object]:
     """Última cotação USD/BRL do banco unificado (asset_quotes) e a data dela.
 
-    Número real, não estimativa: a exposição cambial só é dizível se a taxa
-    tiver origem. A data vai junto porque a última linha da tabela pode ser de
-    semanas atrás, e sem ela a tela e o prompt a liam como a taxa de hoje.
-    Sem a cotação, ``(None, None)`` e o relatório declara a ausência.
+    A consulta mora em ``core.avaliacao_portfolio_eua.usd_brl_da_base``; aqui
+    fica só o cache da tela. Sem a cotação, ``(None, None)``.
     """
-    try:
-        from sqlalchemy import text
-
-        from core.database import get_engine
-        engine = get_engine()
-        if engine is None:
-            return None, None
-        with engine.connect() as conn:
-            linha = conn.execute(text("""
-                SELECT q.close, q.date
-                FROM asset_quotes q
-                JOIN assets a ON a.id = q.asset_id
-                WHERE UPPER(a.ticker) IN ('USDBRL', 'USDBRL=X', 'USD/BRL')
-                ORDER BY q.date DESC
-                LIMIT 1
-            """)).first()
-        if linha is None or linha[0] is None:
-            return None, None
-        return float(linha[0]), linha[1]
-    except Exception:  # noqa: BLE001 - câmbio é contexto, não bloqueio
-        return None, None
+    return apf.usd_brl_da_base()
 
 
 def _referencia_cambio(taxa: float | None, data) -> str:
     """Fim da frase do câmbio: taxa e data do fechamento, marcando a velha."""
-    if not taxa:
-        return "."
-    idade = idade_do_cambio(data)
-    if idade is None:
-        return f" (referência na base: R$ {taxa:.2f}, sem data do fechamento)."
-    quando = f"{pd.Timestamp(data):%d/%m/%Y}"
-    if idade > CAMBIO_VELHO_DIAS:
-        return (f" (referência na base: R$ {taxa:.2f}, fechamento de {quando} — "
-                f"{idade} dias atrás, não é a taxa de hoje).")
-    return f" (referência na base: R$ {taxa:.2f}, fechamento de {quando})."
+    return apf.referencia_cambio(taxa, data)
 
 
 def _executar_analise(items: list[dict], macro: dict, scored: pd.DataFrame,
@@ -1153,11 +1016,7 @@ def render(show_header: bool = True) -> None:
             return
 
     if not model or not model.get("items"):
-        st.info(
-            "Nenhum portfólio modelo salvo. Crie uma carteira na aba "
-            "**🚀 Criação de Portfólio** e clique em **💾 Salvar como carteira padrão**.",
-            icon="ℹ️",
-        )
+        st.info(apf.TEXTO_SEM_CARTEIRA, icon="ℹ️")
         return
     if model.get("is_stale"):
         # Estado bloqueado da carteira e acionável (refazer em Criação de
@@ -1172,9 +1031,7 @@ def render(show_header: bool = True) -> None:
     # Enriquece os itens salvos com a classificação corrente do warehouse: o
     # modelo grava setor e indústria do momento do salvamento, e a leitura de
     # concentração precisa do rótulo traduzido.
-    for it in items:
-        it["setor"] = translate_us_sector(it.get("setor"), it.get("industria"))
-        it["industria"] = translate_us_industry(it.get("industria") or it.get("setor"))
+    apf.traduzir_itens(items)
 
     with st.spinner("Carregando universo americano…"):
         try:
@@ -1192,21 +1049,13 @@ def render(show_header: bool = True) -> None:
         status = us.data_status() or {}
     except Exception:  # noqa: BLE001
         status = {}
-    modo_txt = {"warehouse": "warehouse local completo",
-                "snapshot": "vitrine publicada"}.get(str(status.get("mode") or ""), "origem não identificada")
-    ultima = status.get("last_update")
     usd_brl, usd_brl_data = _usd_brl_da_base()
     detalhe_tecnico(
-        f"Base: {modo_txt}"
-        + (f"; última ingestão {str(ultima)[:19]}" if ultima else
-           "; data de ingestão não informada")
-        + (f"; universo {status['companies']} empresas" if status.get("companies") else ""),
+        apf.texto_base(status),
         codigo="portfolio_us.base_procedencia",
     )
     detalhe_tecnico(
-        "Sem base documental indexada para o mercado americano: a evidência vem "
-        "do dossiê determinístico e dos indicadores de qualidade (Piotroski, Altman, "
-        "Sloan), calculados em código sobre as demonstrações SEC.",
+        apf.TEXTO_SEM_BASE_DOCUMENTAL,
         codigo="portfolio_us.sem_base_documental",
     )
     if not usd_brl:
@@ -1214,9 +1063,7 @@ def render(show_header: bool = True) -> None:
                      codigo="tela.portfolio_us.sem_cotacao_usdbrl")
     st.markdown(
         '<div style="font-size:.76rem;color:var(--app-muted);margin:-8px 0 12px;line-height:1.7;">'
-        '💱 <b>Carteira em dólares.</b> Seu retorno em reais é o retorno do '
-        'ativo combinado com a variação do câmbio — o USD/BRL é um segundo '
-        'ativo embutido nesta carteira'
+        f'💱 <b>{apf.CAMBIO_TITULO}</b> {apf.CAMBIO_TEXTO}'
         + _referencia_cambio(usd_brl, usd_brl_data)
         + '</div>',
         unsafe_allow_html=True,

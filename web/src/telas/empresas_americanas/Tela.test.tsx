@@ -121,12 +121,17 @@ describe("TelaEmpresasAmericanas", () => {
     expect(screen.queryByRole("button", { name: /Mostrar mais/ })).toBeNull()
   })
 
-  it("a avaliação de portfólio diz que segue no Streamlit", async () => {
-    mockar(() => ({ corpo: base }))
+  it("a aba de avaliação pede a carteira salva à API", async () => {
+    const chamadas = mockar((u) => u.pathname.endsWith("/avaliacao")
+      ? { corpo: { titulo: "🧠 Avaliação de Portfólio — Estados Unidos", intro: "Intro sintética.", estado: "sem_carteira",
+                   mensagem: "Nenhuma carteira salva.", nota: "Nota sintética.", avisos: [], detalhes: [], carteira: null,
+                   portao: null, cambio: null, macro: null, quantitativa: null } }
+      : { corpo: base })
     render(<TelaEmpresasAmericanas />)
     fireEvent.click(await screen.findByRole("tab", { name: "🧠 Avaliação de Portfólio" }))
-    expect(await screen.findByText("Esta aba ainda está no Streamlit.")).toBeTruthy()
+    expect(await screen.findByText("Nenhuma carteira salva.")).toBeTruthy()
     expect(screen.queryByTestId("card-USBB")).toBeNull()
+    expect(chamadas().some((u) => u.pathname === "/api/empresas-americanas/avaliacao")).toBe(true)
   })
 
   it("erro da API mostra a mensagem e o botão de tentar de novo", async () => {

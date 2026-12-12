@@ -52,13 +52,8 @@ def render_conteudo_salvo(log: dict | None, *, tela: str) -> None:
     """O corpo de ``render_salvo`` sem o expander, para quem já está dentro
     de um (o Streamlit não aninha expanders)."""
     if log is None:
-        st.caption(
-            "Esta carteira foi salva antes de o log do portão ser gravado: "
-            "não dá para saber o que foi vetado ou substituído na criação. "
-            "Refaça e salve a seleção para registrá-lo.")
+        st.caption(_pt.SALVO_SEM_LOG)
     elif not tem_conteudo(log):
-        st.caption(
-            "Na criação, nenhum nome foi vetado nem substituído e todas as "
-            "avaliações estavam disponíveis.")
+        st.caption(_pt.SALVO_SEM_CONTEUDO)
     else:
         render(log, como_substitui=COMO_SUBSTITUI[tela], grupo=GRUPO[tela])

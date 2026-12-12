@@ -6,13 +6,13 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSetores } from "./api"
+import { AbaAvaliacao } from "./Avaliacao"
 import { AbaCriacao } from "./Criacao"
 import { AbaEmpresa } from "./Empresa"
 import type { CardEmpresa, GrupoSetor, SetoresEua } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
-const NA_STREAMLIT = "Esta aba ainda está no Streamlit."
 
 /** "N empresa(s)", como `rotulo_total` do core. */
 const rotuloTotal = (n: number) => `${n} ${n === 1 ? "empresa" : "empresas"}`
@@ -120,7 +120,6 @@ function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => voi
       abrir(d.abrir)
     }
   }, [d, abrir])
-  const naStreamlit = <p style={suave}>{NA_STREAMLIT}</p>
   const setores = (
     <div className="space-y-4 pt-4">
       <Busca valor={d.busca} aoBuscar={aoBuscar} />
@@ -148,7 +147,7 @@ function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => voi
         { id: "setores", rotulo: "🏢 Empresas por Setor", conteudo: setores },
         { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <AbaEmpresa /> },
         { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: <AbaCriacao /> },
-        { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: naStreamlit },
+        { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <AbaAvaliacao /> },
       ]} />
       <DetalhesTecnicos detalhes={d.detalhes} />
     </div>
@@ -156,9 +155,9 @@ function Conteudo({ d, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => voi
 }
 
 /**
- * Tela 🌎 Empresas Americanas (etapas 5a, 5b e 5c): só leitura — a lista de empresas por setor, com busca, a
- * análise de uma empresa e a criação de portfólio (sem salvar). Buscar pede a lista de novo à API, como o rerun
- * do Streamlit; a avaliação de portfólio segue lá.
+ * Tela 🌎 Empresas Americanas (etapas 5a a 5d): só leitura — a lista de empresas por setor, com busca, a
+ * análise de uma empresa, a criação de portfólio (sem salvar) e a avaliação da carteira salva. Buscar pede a
+ * lista de novo à API, como o rerun do Streamlit; a análise por LLM e o chat da avaliação seguem lá.
  */
 export function TelaEmpresasAmericanas() {
   const [busca, setBusca] = useState("")
