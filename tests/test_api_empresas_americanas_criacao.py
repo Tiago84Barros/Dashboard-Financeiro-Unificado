@@ -436,3 +436,20 @@ def test_cor_do_streamlit_segue_o_tom(valor):
     cores = {"positivo": pr._POSITIVO, "info": pr._INFO, "alerta": pr._ALERTA,
              "neutro": pr._NEUTRO}
     assert pr._cor_score(valor) == cores[revisao.tom_score(valor)]
+
+
+def test_avaliacao_guarda_uma_travessia_inteira(monkeypatch):
+    """Uma execução avalia os líderes de todas as indústrias aprovadas, e a
+    criação percorre essa lista mais de uma vez (base e macro). O cache da
+    avaliação tem de caber a travessia inteira: com o teto genérico de 32,
+    a segunda passada refazia todas as avaliações."""
+    import core.inteligencia_ativos.veredito as veredito
+
+    chamadas: list[str] = []
+    monkeypatch.setattr(veredito, "avaliar_ativo",
+                        lambda tk, mercado: chamadas.append(tk) or {"tk": tk})
+    tickers = [f"US{i:02d}" for i in range(200)]
+    for _ in range(2):
+        for tk in tickers:
+            assert eac._avaliar(tk) == {"tk": tk}
+    assert len(chamadas) == len(tickers)

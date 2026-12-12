@@ -314,8 +314,9 @@ def montar_dependencias() -> dict[str, Any]:
 _CACHE_TETO = 32
 
 
-def _guardar_no_cache(cache: dict, chave: tuple, agora: float, ttl: float, valor: Any) -> None:
-    """Guarda ``valor`` e poda o que venceu; acima do teto, sai o mais antigo.
+def _guardar_no_cache(cache: dict, chave: tuple, agora: float, ttl: float, valor: Any,
+                      teto: int | None = None) -> None:
+    """Guarda ``valor`` e poda o que venceu; acima do ``teto`` (``_CACHE_TETO`` se omitido), sai o mais antigo.
 
     Chamar com a trava do cache na mão. A chave muda com a cotação (o
     valor de mercado entra na assinatura): sem a poda, cada atualização de
@@ -324,7 +325,8 @@ def _guardar_no_cache(cache: dict, chave: tuple, agora: float, ttl: float, valor
     for k in [k for k, (em, _) in cache.items() if agora - em >= ttl]:
         del cache[k]
     cache[chave] = (agora, valor)
-    while len(cache) > _CACHE_TETO:
+    limite = _CACHE_TETO if teto is None else teto
+    while len(cache) > limite:
         del cache[min(cache, key=lambda k: cache[k][0])]
 
 

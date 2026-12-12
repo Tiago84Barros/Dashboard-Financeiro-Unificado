@@ -56,6 +56,10 @@ AVISO_FALHA_LEITURA = "O universo americano pontuado não pôde ser lido agora."
 _UNIVERSO_TTL_S = 900.0
 _CANDIDATOS_TTL_S = 900.0
 _AVALIACAO_TTL_S = 3600.0
+# Uma execução avalia o líder de cada indústria aprovada e percorre a lista
+# mais de uma vez (base e macro): o teto genérico de 32 entradas despejava a
+# primeira passada antes da segunda. Este cabe o universo inteiro de líderes.
+_AVALIACAO_TETO = 4096
 
 _trava = threading.Lock()
 _universo_cache: dict[tuple, tuple[float, Any]] = {}
@@ -80,18 +84,19 @@ def _do_cache(cache: dict, chave: tuple, ttl: float) -> Any:
     return None
 
 
-def _guardar(cache: dict, chave: tuple, ttl: float, valor: Any) -> None:
+def _guardar(cache: dict, chave: tuple, ttl: float, valor: Any, teto: int | None = None) -> None:
     with _trava:
-        _guardar_no_cache(cache, chave, time.monotonic(), ttl, valor)
+        _guardar_no_cache(cache, chave, time.monotonic(), ttl, valor, teto=teto)
 
 
-def _com_cache(cache: dict, chave: tuple, ttl: float, ler: Callable[[], Any]) -> Any:
+def _com_cache(cache: dict, chave: tuple, ttl: float, ler: Callable[[], Any],
+               teto: int | None = None) -> Any:
     achado = _do_cache(cache, chave, ttl)
     if achado is not None:
         return achado
     valor = ler()  # exceção sobe e nada é guardado
     if valor is not None:
-        _guardar(cache, chave, ttl, valor)
+        _guardar(cache, chave, ttl, valor, teto)
     return valor
 
 
@@ -111,7 +116,8 @@ def _avaliar(tk: str) -> Any:
 
     chave = str(tk).upper()
     return _com_cache(_avaliacao_cache, (chave,), _AVALIACAO_TTL_S,
-                      lambda: veredito.avaliar_ativo(chave, mercado="us"))
+                      lambda: veredito.avaliar_ativo(chave, mercado="us"),
+                      teto=_AVALIACAO_TETO)
 
 
 def _offline() -> bool:
