@@ -1,6 +1,6 @@
 import { buscarJson } from "@/lib/api"
 import type {
-  AnaliseEmpresaB3, BuscaEmpresaB3, CriacaoSpecB3, EstadoCriacaoB3, SetoresB3, ValorControleB3,
+  AnaliseEmpresaB3, AvaliacaoB3, BuscaEmpresaB3, CriacaoSpecB3, EstadoCriacaoB3, SetoresB3, ValorControleB3,
 } from "./tipos"
 
 /** Empresas B3 por setor; `limite` só vai na URL quando não é o padrão, como na API. */
@@ -24,3 +24,6 @@ export function buscarEstadoCriacaoB3(valores: Record<string, ValorControleB3>) 
   for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
   return buscarJson<EstadoCriacaoB3>(`/api/empresas-b3/criacao/perfil?${p.toString()}`)
 }
+
+/** Aba 🧠 Avaliação de Portfólio: carteira salva, portão gravado e cenário macro (só leitura). */
+export const buscarAvaliacaoB3 = () => buscarJson<AvaliacaoB3>("/api/empresas-b3/avaliacao")
