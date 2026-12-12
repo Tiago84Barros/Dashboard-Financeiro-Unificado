@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import core.avaliacao_portfolio_b3 as _apb3
 import core.b3_data as _db  # facade de leitura B3 — fonte financeira única: market.* (brapi)
 import core.data_reconciliacao as _recon
 from core.b3_methodology import media_scores_comparaveis
@@ -238,45 +239,22 @@ def _texto_nota(rotulo: str, nota: float | None) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _render_portfolio_salvo(model: dict, pesos_novos: dict[str, float] | None) -> None:
-    items    = model.get("items", [])
-    metrics  = model.get("metrics_json") or {}
-    if isinstance(metrics, str):
-        import json
-        try:
-            metrics = json.loads(metrics)
-        except Exception:
-            metrics = {}
-
-    n        = len(items)
-    alpha_m  = metrics.get("alpha_selic_medio") or (
-        float(np.mean([it["alpha_selic"] for it in items])) if items else 0.0
-    )
-    score_m  = metrics.get("score_medio") or _media_das_notas(items)
-    ano      = model.get("ano_compra") or "—"
-    name     = model.get("name") or "Portfólio B3 Modelo"
+    items = model.get("items", [])
+    name = _apb3.nome_da_carteira(model)
 
     st.markdown(
         f'<div class="apb3-section-title">📂 {name}</div>',
         unsafe_allow_html=True,
     )
 
-    mod_alpha = "pos" if alpha_m > 0 else ("neg" if alpha_m < 0 else "neu")
-    cards_html = "".join([
-        _kpi_card("Empresas", str(n), "na carteira"),
-        _kpi_card("Ano-base", str(ano), "ciclo de referência"),
-        _kpi_card(
-            "Alpha vs Selic",
-            f"{alpha_m:+.1f}%",
-            "média histórica do portfólio",
-            mod_alpha,
-        ),
-        _kpi_card("Score médio", f"{score_m:.1f}" if score_m is not None else "—",
-                  "scoring quantitativo"),
-    ])
+    cards_html = "".join(
+        _kpi_card(c["rotulo"], c["valor"], c["sub"], c["mod"])
+        for c in _apb3.cards_carteira(model)
+    )
     st.markdown(f'<div class="apb3-kpi-row">{cards_html}</div>', unsafe_allow_html=True)
 
     # Grade de logos + pesos (colunas fixas — sem <img onerror> cru, achado A-012)
-    itens_ordenados = sorted(items, key=lambda x: -float(x.get("weight") or 0))
+    itens_ordenados = _apb3.itens_por_peso(items)
     _LOGO_GRID_COLS = 6
     for start in range(0, len(itens_ordenados), _LOGO_GRID_COLS):
         cols_logo = st.columns(_LOGO_GRID_COLS, gap="small")
@@ -290,7 +268,7 @@ def _render_portfolio_salvo(model: dict, pesos_novos: dict[str, float] | None) -
                 render_company_logo(tk, _logo_url(tk), size=38)
                 st.markdown(
                     f'<div class="apb3-logo-ticker">{tk}</div>'
-                    f'<div class="apb3-logo-weight">{w_exib*100:.1f}%</div>'
+                    f'<div class="apb3-logo-weight">{_apb3.texto_peso(w_exib)}</div>'
                     f'</div>',
                     unsafe_allow_html=True,
                 )
@@ -304,127 +282,21 @@ def _render_portfolio_salvo(model: dict, pesos_novos: dict[str, float] | None) -
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _render_macro(macro_hist: dict) -> None:
-    if not macro_hist:
-        st.caption("Esta análise não está disponível no momento.")
-        aviso_lacuna("Cenário macro indisponível — configure a tabela `macro` no Supabase.",
+    cenario = _apb3.cenario_macro(macro_hist)
+    if cenario is None:
+        st.caption(_apb3.TEXTO_INDISPONIVEL)
+        aviso_lacuna(_apb3.TEXTO_MACRO_INDISPONIVEL,
                      codigo="tela.portfolio_b3.analise_macro_indisponivel")
         return
 
-    anos = sorted(macro_hist.keys())
-    ano_cur = anos[-1]
-    ano_ant = anos[-2] if len(anos) >= 2 else None
-    cur = macro_hist[ano_cur]
-    ant = macro_hist.get(ano_ant, {}) if ano_ant else {}
-
-    def _fmt_rate(val: float) -> str:
-        """Formata taxa: se decimal (≤1) multiplica ×100, se já % usa direto."""
-        if abs(val) <= 1.0:
-            return f"{val * 100:.2f}%"
-        return f"{val:.2f}%"
-
-    def _rate_diff(key: str) -> tuple[str, bool | None]:
-        """Delta para taxas: pp = diff×100 se decimal, diff direto se já em %."""
-        vc = cur.get(key)
-        va = ant.get(key)
-        try:
-            vc, va = float(vc), float(va)
-        except Exception:
-            return "—", None
-        if not (np.isfinite(vc) and np.isfinite(va)):
-            return "—", None
-        d = vc - va
-        mult = 100.0 if abs(vc) <= 1.0 else 1.0
-        d_pp = d * mult
-        sign = "▲" if d > 0 else ("▼" if d < 0 else "=")
-        return f"{sign} {abs(d_pp):.2f}pp vs {ano_ant}", d > 0
-
-    def _cambio_diff() -> tuple[str, bool | None]:
-        vc = cur.get("cambio")
-        va = ant.get("cambio")
-        try:
-            vc, va = float(vc), float(va)
-        except Exception:
-            return "—", None
-        if not (np.isfinite(vc) and np.isfinite(va)):
-            return "—", None
-        d = vc - va
-        sign = "▲" if d > 0 else ("▼" if d < 0 else "=")
-        return f"{sign} R$ {abs(d):.2f} vs {ano_ant}", d > 0
-
-    def _pib_fmt_and_diff() -> tuple[str, str, bool | None]:
-        """
-        PIB — BCB série 4380 armazena em R$ milhões correntes (acumulado trimestral).
-        Multiplicamos por 1e6 para obter o valor real antes de formatar.
-        Se o valor corrente for < 60% do anterior, assume ano incompleto e omite delta.
-        """
-        vc = cur.get("pib")
-        va = ant.get("pib")
-        try:
-            vc_f = float(vc)
-        except Exception:
-            return "—", "—", None
-        if not np.isfinite(vc_f):
-            return "—", "—", None
-
-        if abs(vc_f) <= 100:
-            # Taxa de crescimento decimal/percentual (fallback para dados legados)
-            display = _fmt_rate(vc_f)
-            try:
-                va_f = float(va)
-                if np.isfinite(va_f) and abs(va_f) <= 100:
-                    d = vc_f - va_f
-                    mult = 100.0 if abs(vc_f) <= 1.0 else 1.0
-                    d_pp = d * mult
-                    sign = "▲" if d > 0 else ("▼" if d < 0 else "=")
-                    return display, f"{sign} {abs(d_pp):.2f}pp vs {ano_ant}", d > 0
-            except Exception:
-                pass
-            return display, "—", None
-
-        # Converte de R$ milhões → R$ (valor real)
-        actual = vc_f * 1_000_000
-        if actual >= 1e12:
-            display = f"R$ {actual / 1e12:.1f}T"
-        elif actual >= 1e9:
-            display = f"R$ {actual / 1e9:.0f}B"
-        else:
-            display = f"R$ {actual:,.0f}"
-
-        try:
-            va_f = float(va)
-            if np.isfinite(va_f) and va_f > 0:
-                # Ano incompleto: valor corrente < 60% do ano anterior → omite delta
-                if vc_f < va_f * 0.60:
-                    return display, "ano em curso", None
-                pct = (vc_f - va_f) / va_f * 100.0
-                sign = "▲" if pct > 0 else ("▼" if pct < 0 else "=")
-                return display, f"{sign} {abs(pct):.1f}% vs {ano_ant}", pct > 0
-        except Exception:
-            pass
-        return display, "—", None
-
-    selic_v  = cur.get("selic")
-    ipca_v   = cur.get("ipca")
-    selic_val  = _fmt_rate(float(selic_v))  if selic_v  is not None else "—"
-    ipca_val   = _fmt_rate(float(ipca_v))   if ipca_v   is not None else "—"
-    cambio_val = f"R$ {cur['cambio']:.2f}"  if cur.get("cambio") is not None else "—"
-    pib_val, pib_delta, pib_up = _pib_fmt_and_diff()
-
-    selic_delta, selic_up   = _rate_diff("selic")
-    ipca_delta,  ipca_up    = _rate_diff("ipca")
-    cambio_delta, cambio_up = _cambio_diff()
-
     st.markdown(
-        f'<div class="apb3-section-title">🌐 Cenário Macroeconômico — {ano_cur}</div>',
+        f'<div class="apb3-section-title">{cenario["titulo"]}</div>',
         unsafe_allow_html=True,
     )
-
-    macro_html = "".join([
-        _macro_card("Selic a.a.", selic_val,  selic_delta,  not selic_up  if selic_up  is not None else None),
-        _macro_card("IPCA",       ipca_val,   ipca_delta,   not ipca_up   if ipca_up   is not None else None),
-        _macro_card("USD / BRL",  cambio_val, cambio_delta, not cambio_up if cambio_up is not None else None),
-        _macro_card("PIB",        pib_val,    pib_delta,    pib_up),
-    ])
+    macro_html = "".join(
+        _macro_card(c["rotulo"], c["valor"], c["delta"], c["cor"])
+        for c in cenario["cards"]
+    )
     st.markdown(f'<div class="apb3-macro-row">{macro_html}</div>', unsafe_allow_html=True)
 
 
@@ -1546,11 +1418,7 @@ def render(show_header: bool = True) -> None:
         model = load_active_b3_portfolio_model()
 
     if not model or not model.get("items"):
-        st.info(
-            "Nenhum portfólio modelo salvo. "
-            "Crie e salve uma carteira na aba **🚀 Criação de Portfólio** primeiro.",
-            icon="ℹ️",
-        )
+        st.info(_apb3.TEXTO_SEM_CARTEIRA, icon="ℹ️")
         return
     if model.get("is_stale"):
         st.error(texto_defasagem(model), icon="🕓")
@@ -1564,9 +1432,6 @@ def render(show_header: bool = True) -> None:
         macro_hist     = _db.load_macro_history()
         cobertura_docs = get_cobertura_docs(tickers_tuple)
 
-    n_com_docs = sum(1 for v in cobertura_docs.values() if v > 0)
-    total_chunks = sum(cobertura_docs.values())
-
     # ── Portfólio salvo + macro sempre visíveis ───────────────────────────────
     state = st.session_state.get("apb3_state", {})
     pesos_exib = state.get("pesos_novos") if state else None
@@ -1574,13 +1439,8 @@ def render(show_header: bool = True) -> None:
     _render_portfolio_salvo(model, pesos_exib)
 
     # Cobertura RAG: detalhe técnico, fora da tela de uso.
-    if n_com_docs > 0:
-        detalhe_tecnico(f"{n_com_docs}/{len(items)} empresas com documentos CVM "
-                        f"({total_chunks:,} chunks) — RAG ativo",
-                        codigo="portfolio_b3.analise_cobertura_rag")
-    else:
-        detalhe_tecnico("Sem documentos CVM — análise somente com dados quantitativos",
-                        codigo="portfolio_b3.analise_cobertura_rag")
+    detalhe_tecnico(_apb3.texto_cobertura_rag(cobertura_docs, len(items)),
+                    codigo="portfolio_b3.analise_cobertura_rag")
 
     st.markdown('<hr class="apb3-divider">', unsafe_allow_html=True)
     _render_macro(macro_hist)

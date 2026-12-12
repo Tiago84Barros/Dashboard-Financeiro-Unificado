@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
+from api.empresas_b3_avaliacao import montar_avaliacao
 from api.empresas_b3_criacao import montar_perfil, montar_spec
 from api.empresas_b3_payload import buscar_empresa, montar_empresa, montar_setores
 from api.telas.empresas_americanas import _controles
@@ -44,3 +45,9 @@ def empresas_b3_criacao_perfil(request: Request) -> dict:
         return montar_perfil(_controles(request))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/empresas-b3/avaliacao")
+def empresas_b3_avaliacao() -> dict:
+    """Carteira salva, portão na criação, cobertura CVM e cenário macro."""
+    return montar_avaliacao()
