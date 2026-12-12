@@ -219,7 +219,7 @@ def test_resultado_completo_na_ordem_da_tela(monkeypatch):
     assert out["alocacao"]["ativos"][-1]["nome"] == "Não alocado"
     assert [p["nome"] for p in out["dispersao"]] == ["USAA", "USBB"]
     assert out["piso"] is None and out["portao"] is None and out["macro"] is None
-    assert out["validacao"] == {"disponivel": True, "texto": eac.VALIDACAO_NO_STREAMLIT,
+    assert out["validacao"] == {"disponivel": True, "texto": eac.VALIDACAO_DISPONIVEL,
                                 "aviso": None}
     assert cr.PAINEL_DISPONIVEL in out["detalhes"]
 
