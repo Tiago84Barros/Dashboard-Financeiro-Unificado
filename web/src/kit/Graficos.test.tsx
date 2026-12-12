@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { GraficoBarras } from "./GraficoBarras"
-import { GraficoDispersao } from "./GraficoDispersao"
+import { GraficoDispersao, TooltipDispersao } from "./GraficoDispersao"
 import { GraficoLinha } from "./GraficoLinha"
 import { GraficoPizza } from "./GraficoPizza"
 
@@ -94,6 +94,32 @@ describe("gráficos genéricos do kit", () => {
                         pontos={[{ x: 1, y: 2 }, { x: 2, y: 3 }, { x: 3, y: 1 }]} />,
     )
     expect(container.querySelectorAll(".recharts-scatter-symbol").length).toBe(3)
+  })
+  it("dispersão com grupo: uma série e uma legenda por grupo", () => {
+    semAnimacao()
+    const { container } = render(
+      <GraficoDispersao rotulo="Score x cobertura" rotuloX="Cobertura" rotuloY="Score" rotuloGrupo="Setor"
+                        pontos={[{ x: 1, y: 2, nome: "USAA", grupo: "Tecnologia", tamanho: 0.5 },
+                                 { x: 2, y: 3, nome: "USBB", grupo: "Saúde", tamanho: 0.3 },
+                                 { x: 3, y: 1, nome: "USCC", grupo: "Tecnologia", tamanho: 0.2 }]} />,
+    )
+    expect(container.querySelectorAll(".recharts-scatter-symbol").length).toBe(3)
+    expect(container.querySelectorAll(".recharts-scatter").length).toBe(2)
+    const legenda = [...container.querySelectorAll(".recharts-legend-item-text")].map((e) => e.textContent)
+    expect(legenda).toEqual(["Tecnologia", "Saúde"])
+  })
+  it("dica da dispersão diz qual ativo é o ponto, com grupo e tamanho", () => {
+    render(
+      <TooltipDispersao active rotuloX="Cobertura" rotuloY="Score" rotuloGrupo="Setor" rotuloTamanho="Peso"
+                        formatar={(v) => String(v)} formatarTamanho={(v) => `${(v ?? 0) * 100}%`}
+                        payload={[{ payload: { x: 90, y: 75, nome: "USAA", grupo: "Tecnologia", tamanho: 0.25 } }]} />,
+    )
+    const dica = screen.getByRole("tooltip")
+    expect(dica).toHaveTextContent("USAA")
+    expect(dica).toHaveTextContent("Cobertura: 90")
+    expect(dica).toHaveTextContent("Score: 75")
+    expect(dica).toHaveTextContent("Setor: Tecnologia")
+    expect(dica).toHaveTextContent("Peso: 25%")
   })
   it("sem dados, todos dizem que não há dados", () => {
     render(<GraficoBarras rotulo="a" dados={[]} categoria="mes" series={series} />)

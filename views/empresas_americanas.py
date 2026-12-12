@@ -22,6 +22,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
+import core.criacao_portfolio_eua as _criacao
 import core.us_data as us
 from core.analise_empresa_eua import (
     MSG_SEM_BUSCA,
@@ -119,10 +120,7 @@ _COR_NEU = "#9CA3AF"
 # `volatility` dos candidatos, e `_base_target`/`build_portfolio` caíam em
 # silêncio para o peso por pontuação -- a tela prometia um método e entregava
 # outro. Volta quando houver volatilidade medida na vitrine.
-_WEIGHTING_LABELS = {
-    "score": "Pontuação fundamentalista",
-    "equal": "Pesos iguais",
-}
+_WEIGHTING_LABELS = _criacao.WEIGHTING_LABELS
 
 # Toda evidência histórica desta tela (Rank-IC, curva do backtest, auditoria por
 # indústria) sai de `market_us.score_vintages`, cujo universo é montado a partir
@@ -145,8 +143,7 @@ _WEIGHTING_LABELS = {
 
 # Avisos do motor de criação que são retorno de solver, não decisão sobre a
 # carteira: vão ao log do administrador, não à tela de uso.
-_PREFIXOS_AVISO_SOLVER = ("Restrições incompatíveis", "Otimização indisponível",
-                          "Projeção por score não convergiu")
+_PREFIXOS_AVISO_SOLVER = _criacao.PREFIXOS_AVISO_SOLVER
 
 
 def _motivo_sem_painel(painel) -> str:
@@ -162,12 +159,7 @@ def _motivo_sem_painel(painel) -> str:
     respondia a pergunta antes de a consulta ser feita, e a resposta ficou
     errada no dia em que a vitrine passou a carregar a safra.
     """
-    motivo = None
-    try:
-        motivo = (painel.attrs or {}).get("motivo")
-    except AttributeError:
-        motivo = None
-    return str(motivo) + "." if motivo else "causa não registrada pela camada de leitura."
+    return _criacao.motivo_sem_painel(painel)
 
 
 def _aviso_sobrevivencia() -> str:
@@ -1138,19 +1130,14 @@ def _render_us_portfolio_cards(holdings: pd.DataFrame) -> None:
         columns = st.columns(4, gap="small")
         for column, (_, row) in zip(columns, holdings.iloc[start:start + 4].iterrows()):
             ticker_raw = str(row.get("symbol", "—"))
+            # Campos formatados em core/criacao_portfolio_eua.py, os mesmos da
+            # tela web. "não medido" é diferente de "não negocia": o giro "—"
+            # diz qual dos dois.
+            card = _criacao.card_empresa(row.to_dict(), translate_us_industry)
             ticker = html.escape(ticker_raw)
-            name = html.escape(str(row.get("name", ticker)))
-            sector = html.escape(str(row.get("sector_group", "Não classificado")))
-            industry = html.escape(translate_us_industry(row.get("industry_group")))
-            weight = float(row.get("weight", 0.0) or 0.0)
-            entry = float(row.get("entry_score", 0.0) or 0.0)
-            allocation = float(row.get("allocation_usd", 0.0) or 0.0)
-            macro_impact = pd.to_numeric(row.get("macro_impact"), errors="coerce")
-            giro = pd.to_numeric(row.get("giro_diario_usd"), errors="coerce")
-            # "não medido" é diferente de "não negocia": o card diz qual dos dois.
-            giro_txt = ("—" if pd.isna(giro) else
-                        f"US$ {giro / 1e6:,.1f} mi" if giro >= 1e6 else
-                        f"US$ {giro / 1e3:,.0f} mil")
+            name = html.escape(card["nome"])
+            sector = html.escape(card["setor"])
+            industry = html.escape(card["industria"])
             with column:
                 # Sem <img> cru via unsafe_allow_html — ver achado A-012.
                 # Container com borda nativa substitui o card CSS custom
@@ -1169,19 +1156,15 @@ def _render_us_portfolio_cards(holdings: pd.DataFrame) -> None:
                     st.markdown(
                         f'<div class="us-pf-meta">{sector} · {industry}</div>'
                         f'<div class="us-pf-row"><span>Score de entrada</span>'
-                        f'<strong>{entry:.1f}</strong></div>'
+                        f'<strong>{card["score"]}</strong></div>'
                         f'<div class="us-pf-row"><span>Peso</span>'
-                        f'<strong>{weight:.1%}</strong></div>'
-                        + (f'<div class="us-pf-row"><span>Impacto macro</span>'
-                           f'<strong>{macro_impact:+.1f}/100</strong></div>'
-                           if pd.notna(macro_impact) else
-                           '<div class="us-pf-row"><span>Impacto macro</span>'
-                           '<strong>sem cobertura</strong></div>')
-                        +
+                        f'<strong>{card["peso"]}</strong></div>'
+                        f'<div class="us-pf-row"><span>Impacto macro</span>'
+                        f'<strong>{card["impacto_macro"]}</strong></div>'
                         f'<div class="us-pf-row"><span>Giro diário</span>'
-                        f'<strong>{giro_txt}</strong></div>'
+                        f'<strong>{card["giro"]}</strong></div>'
                         f'<div class="us-pf-row"><span>Capital simulado</span>'
-                        f'<strong>US$ {allocation:,.0f}</strong></div>',
+                        f'<strong>{card["capital"]}</strong></div>',
                         unsafe_allow_html=True,
                     )
 
@@ -1207,13 +1190,7 @@ def _semear_perfil_us_padrao() -> None:
 
 def _render_perfil_us() -> None:
     """Perfis medidos + alerta quando a configuração tem custo conhecido."""
-    from core.us_portfolio_presets import (
-        PERSONALIZADO,
-        PRESETS,
-        RECOMENDADO,
-        avaliar_configuracao,
-        identificar_perfil,
-    )
+    from core.us_portfolio_presets import PRESETS
 
     def _aplicar(nome: str):
         def _cb():
@@ -1222,14 +1199,14 @@ def _render_perfil_us() -> None:
         return _cb
 
     # Estado ATUAL dos controles — não o do perfil escolhido no seletor.
-    atual = {chave: st.session_state.get(chave)
-             for item in PRESETS.values() for chave in item.valores}
-    ativo = identificar_perfil(atual)
-    alertas = avaliar_configuracao(atual)
-
-    cor = cor_token("#00C896" if ativo != PERSONALIZADO and not alertas
-                    else "#F6C90E" if alertas else "#4A9EFF")
-    selo = ativo if ativo != PERSONALIZADO else "Personalizada"
+    # A regra do selo e dos alertas mora em core/criacao_portfolio_eua.py,
+    # também usada pela API da tela web.
+    estado = _criacao.estado_perfil(
+        {chave: st.session_state.get(chave) for chave in _criacao.chaves_de_perfil()})
+    alertas = estado["alertas"]
+    cor = cor_token({"positivo": "#00C896", "alerta": "#F6C90E"}.get(
+        estado["tom"], "#4A9EFF"))
+    selo = estado["selo"]
     st.markdown(
         f'<div style="display:flex;align-items:center;gap:10px;margin:4px 0 10px">'
         f'<span style="font-size:.78rem;font-weight:700;color:var(--app-text)">'
@@ -1246,9 +1223,7 @@ def _render_perfil_us() -> None:
         # mas leitor de tela precisa do nome do controle.
         "Perfil de configuração", list(PRESETS), key="us_create_perfil",
         label_visibility="collapsed",
-        help="Combinações cujo efeito foi MEDIDO no universo americano real. "
-             "Aplicar sobrescreve os parâmetros; depois disso ajuste o que "
-             "quiser — o app avisa se a alteração tiver custo conhecido.")
+        help=_criacao.AJUDA_PERFIL)
     col_btn.button("Aplicar perfil", key="us_create_aplicar_perfil",
                    on_click=_aplicar(escolhido), width="stretch")
 
@@ -1259,10 +1234,8 @@ def _render_perfil_us() -> None:
         if preset.ressalva:
             detalhe_tecnico(preset.ressalva, codigo="eua.perfil_ressalva")
 
-    if ativo == PERSONALIZADO:
-        st.caption(
-            "Os controles não correspondem a nenhum perfil medido. Para voltar "
-            f"ao padrão, escolha “{RECOMENDADO}” e clique em Aplicar perfil.")
+    if estado["personalizado"]:
+        st.caption(estado["personalizado"])
     for alerta in alertas:
         st.warning(alerta, icon="⚠️")
 
@@ -1344,17 +1317,14 @@ def _render_graficos_alocacao_us(holdings: pd.DataFrame) -> None:
     revisão terminava sem eles. Os pesos não são reescalados: o capital que a
     revisão deixa sem aplicar aparece como "Não alocado" nos dois gráficos.
     """
-    if holdings is None or holdings.empty or not {"symbol", "weight"} <= set(holdings):
+    # As fatias saem de core/criacao_portfolio_eua.py, as mesmas da tela web.
+    alocacao = _criacao.dados_alocacao(holdings)
+    if alocacao is None:
         return
-    dados = holdings.assign(
-        sector_group=(holdings["sector_group"] if "sector_group" in holdings
-                      else pd.Series(index=holdings.index, dtype=object)
-                      ).fillna("Não classificado"))[["symbol", "sector_group", "weight"]]
-    sobra = 1.0 - float(dados["weight"].sum())
-    if sobra > 1e-3:
-        dados = pd.concat([dados, pd.DataFrame([{
-            "symbol": "Não alocado", "sector_group": "Não alocado", "weight": sobra}])],
-            ignore_index=True)
+    dados = pd.DataFrame(alocacao["ativos"]).rename(
+        columns={"nome": "symbol", "valor": "weight"})
+    sector_weights = pd.DataFrame(alocacao["setores"]).rename(
+        columns={"nome": "sector_group", "valor": "weight"})
     chart1, chart2 = st.columns(2)
     with chart1:
         fig = px.pie(
@@ -1364,9 +1334,8 @@ def _render_graficos_alocacao_us(holdings: pd.DataFrame) -> None:
         fig.update_layout(**_PLOT_LAYOUT, height=410)
         st.plotly_chart(fig, width="stretch", key="us_create_pie")
     with chart2:
-        sector_weights = dados.groupby("sector_group", dropna=False)["weight"].sum().reset_index()
         fig = px.bar(
-            sector_weights.sort_values("weight"), x="weight", y="sector_group",
+            sector_weights, x="weight", y="sector_group",
             orientation="h", title="Alocação por setor",
             labels={"sector_group": "Setor", "weight": "Peso"},
         )
@@ -1384,8 +1353,6 @@ def _tab_criacao_portfolio(status: dict) -> None:
         return
 
     from core.us_portfolio_creation import (
-        USPortfolioCreationParams,
-        build_portfolio_creation,
         params_to_dict,
     )
 
@@ -1563,7 +1530,6 @@ def _tab_criacao_portfolio(status: dict) -> None:
             max_value=30.0, value=0.0, step=0.5,
             disabled=not require_resilience, key="us_create_resilience_spread",
         )
-        adaptive_caps = False
         st.caption("Quando os tetos não comportarem 100%, a composição mostrará "
                    "o capital não alocado e os ativos selecionados dentro dos limites.")
         require_history = st.checkbox(
@@ -1580,38 +1546,31 @@ def _tab_criacao_portfolio(status: dict) -> None:
                 + " A aprovação usa o sinal institucional atual SEC/GAAP.",
                 codigo="tela.eua.criacao_sem_painel_pit")
 
-    market_caps = {
-        "≥ US$ 300 mi": 300_000_000.0, "≥ US$ 1 bi": 1_000_000_000.0,
-        "≥ US$ 2 bi": 2_000_000_000.0, "≥ US$ 5 bi": 5_000_000_000.0,
-        "≥ US$ 10 bi": 10_000_000_000.0,
-    }
-    turnover_floors = {"Sem piso": 0.0, "≥ US$ 1 milhão": 1_000_000.0,
-                       "≥ US$ 5 milhões": 5_000_000.0,
-                       "≥ US$ 20 milhões": 20_000_000.0}
-    params = USPortfolioCreationParams(
-        min_daily_turnover_usd=turnover_floors[turnover_label],
-        apply_quality_floor=bool(apply_floor),
-        benchmark=benchmark,
-        risk_free_rate=float(treasury) / 100,
-        capital_usd=float(capital),
-        monthly_contribution_usd=float(monthly),
-        top_n=int(top_n),
-        leaders_per_industry=int(leaders_per_industry),
-        min_market_cap=market_caps[market_cap_label],
-        min_coverage=float(min_coverage),
-        min_years=int(min_years),
-        min_companies_per_industry=int(min_group),
-        min_entry_score=float(min_entry),
-        min_score_edge=float(min_edge),
-        require_resilience=bool(require_resilience),
-        min_resilience_spread_pp=float(resilience_spread),
-        max_weight=float(max_weight) / 100,
-        max_industry_weight=float(max_industry) / 100,
-        max_sector_weight=float(max_sector) / 100,
-        weighting=weighting,
-        adaptive_caps=bool(adaptive_caps),
-        require_historical_signal=bool(require_history),
-    )
+    # Os rótulos dos controles viram parâmetros num ponto só, também usado
+    # pela API da tela web: core/criacao_portfolio_eua.py.
+    params = _criacao.params_de_valores({
+        "us_create_turnover": turnover_label,
+        "us_create_quality_floor": apply_floor,
+        "us_create_benchmark": benchmark,
+        "us_create_treasury": treasury,
+        "us_create_capital": capital,
+        "us_create_monthly": monthly,
+        "us_create_topn": top_n,
+        "us_create_leaders": leaders_per_industry,
+        "us_create_market_cap": market_cap_label,
+        "us_create_coverage": min_coverage,
+        "us_create_years": min_years,
+        "us_create_group": min_group,
+        "us_create_entry_score": min_entry,
+        "us_create_edge": min_edge,
+        "us_create_resilience": require_resilience,
+        "us_create_resilience_spread": resilience_spread,
+        "us_create_max_weight": max_weight,
+        "us_create_max_industry": max_industry,
+        "us_create_max_sector": max_sector,
+        "us_create_weighting": weighting,
+        "us_create_require_history": require_history,
+    })
 
     macro_labels = {
         "fundamental": "Somente fundamentos",
@@ -1637,33 +1596,15 @@ def _tab_criacao_portfolio(status: dict) -> None:
             portfolio_scored = us.portfolio_candidates_with_renda_sustentavel(
                 scored, params,
             )
-            baseline = build_portfolio_creation(
+            result = _criacao.rodar_criacao(
                 portfolio_scored, params, score_panel,
-                avaliador=_intel_avaliar_us,
-            )
-            snapshot = None
-            holdings_base = baseline.get("holdings", pd.DataFrame())
-            macro_fonte_criacao = get_macro_source()
-            if macro_fonte_criacao is not None and not holdings_base.empty:
-                try:
-                    snapshot = load_portfolio_macro_snapshot(
-                        macro_fonte_criacao,
-                        asset_class="us",
-                        assets=dict(zip(
-                            holdings_base["symbol"].astype(str),
-                            holdings_base["sector_group"].astype(str),
-                        )),
-                    )
-                except (SQLAlchemyError, ValueError):
-                    snapshot = None
-            result = build_portfolio_creation(
-                portfolio_scored, params, score_panel,
-                macro_impacts=(snapshot.impacts if snapshot else {}),
                 macro_mode=macro_mode,
                 avaliador=_intel_avaliar_us,
+                fonte_macro=get_macro_source,
+                carregar_snapshot=load_portfolio_macro_snapshot,
+                descrever_fonte=descrever_fonte_macro,
+                erros_snapshot=(SQLAlchemyError, ValueError),
             )
-            result["macro_snapshot"] = snapshot
-            result["macro_fonte"] = descrever_fonte_macro(macro_fonte_criacao)
             st.session_state["us_portfolio_creation_result"] = result
             st.session_state["us_portfolio_creation_params"] = {
                 **params_to_dict(params), "macro_mode": macro_mode,
@@ -1724,9 +1665,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
             codigo="tela.eua.criacao_macro_indisponivel")
     else:
         detalhe_tecnico(
-            f"{result.get('macro_fonte') or 'Macro'} · corte {snapshot.as_of:%d/%m/%Y %H:%M UTC} · "
-            f"cobertura {macro_info.get('coverage', 0):.0%} · "
-            f"turnover atribuído ao macro {macro_info.get('turnover', 0):.1%}.",
+            _criacao.texto_macro_fonte(result),
             codigo="eua.criacao_macro_fonte")
         st.info("Impactos macro são contexto histórico, não previsão de retorno.")
         from functools import partial
@@ -1742,9 +1681,10 @@ def _tab_criacao_portfolio(status: dict) -> None:
             rebuild=partial(apply_us_macro, params=params),
             signature_context={"params": params_to_dict(params), "snapshot": snapshot.snapshot_id},
         )
-    approved = int(audit["status"].eq("Aprovada").sum()) if not audit.empty else 0
-    observation = int(audit["status"].eq("Observação").sum()) if not audit.empty else 0
-    excluded = int(audit["status"].eq("Excluída").sum()) if not audit.empty else 0
+    contagem = _criacao.contagem_status(audit)
+    approved = contagem["Aprovada"]
+    observation = contagem["Observação"]
+    excluded = contagem["Excluída"]
 
     secao_titulo("Composição de Entrada — Mercado Americano", "🎯")
     nao_verificadas = len(result.get("liquidity_unverified") or [])
@@ -1765,19 +1705,13 @@ def _tab_criacao_portfolio(status: dict) -> None:
         card_metrica(
             "Liquidez não verificada", nao_verificadas,
             positivo=False if nao_verificadas else None,
-            ajuda=("Sem série de volume — barradas pelo piso de negociabilidade."
-                   if piso_liquidez > 0 else
-                   "Sem série de volume — no modo exploratório (sem piso) elas "
-                   "permanecem no universo com a liquidez NÃO validada."))
+            ajuda=(_criacao.LIQUIDEZ_AJUDA_COM_PISO if piso_liquidez > 0
+                   else _criacao.LIQUIDEZ_AJUDA_SEM_PISO))
 
     with st.expander("🩺 Qualidade, saneamento e filtros do universo"):
-        if not exclusions.empty:
-            filtered = int(exclusions["count"].sum())
-            st.caption(
-                f"Universo inicial: {result.get('universe_count', 0):,} · "
-                f"removidas sequencialmente: {filtered:,} · "
-                f"elegíveis: {result.get('eligible_count', 0):,}"
-            )
+        filtros = _criacao.resumo_filtros(result)
+        if filtros is not None:
+            st.caption(filtros["legenda"])
             st.dataframe(
                 exclusions.rename(columns={"label": "Critério", "count": "Removidas"})[
                     ["Critério", "Removidas"]
@@ -1896,25 +1830,12 @@ def _tab_criacao_portfolio(status: dict) -> None:
     _render_us_estilos(holdings)
 
     secao_titulo("Resumo do Portfólio", "📊")
-    m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        card_metrica("Ativos", str(metrics.get("assets", 0)),
-                     delta=f"{metrics.get('effective_assets', 0):.1f} efetivos")
-    with m2:
-        card_metrica("Score de entrada", f"{metrics.get('entry_score', 0):.1f}/100")
-    with m3:
-        card_metrica("Maior posição", f"{metrics.get('max_weight', 0):.1%}")
-    with m4:
-        card_metrica("Capital simulado", f"US$ {metrics.get('capital_usd', 0):,.2f}")
-    m5, m6, m7, m8 = st.columns(4)
-    with m5:
-        card_metrica("Setores", str(metrics.get("sectors", 0)))
-    with m6:
-        card_metrica("Indústrias", str(metrics.get("industries", 0)))
-    with m7:
-        card_metrica("Cobertura média", f"{metrics.get('coverage', 0):.1f}%")
-    with m8:
-        card_metrica("Benchmark", str(metrics.get("benchmark", "—")))
+    # Os oito cartões saem de core/criacao_portfolio_eua.py (os mesmos da web).
+    cartoes = _criacao.kpis_resumo(metrics)
+    for linha in (cartoes[:4], cartoes[4:]):
+        for coluna, cartao in zip(st.columns(4), linha):
+            with coluna:
+                card_metrica(cartao["rotulo"], cartao["valor"], delta=cartao["detalhe"])
 
     can_publish = bool(result.get("can_publish"))
     publication_blocking_error = result.get("publication_blocking_error")
@@ -1954,11 +1875,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
         except (RuntimeError, ValueError, SQLAlchemyError) as exc:
             logging.getLogger(__name__).warning(
                 "carteira EUA ativa ilegível: %s", exc)
-        st.info(
-            f"{len(holdings)} ativos · aporte mensal simulado de "
-            f"US$ {metrics.get('monthly_contribution_usd', 0):,.2f} · "
-            f"Treasury de referência {metrics.get('risk_free_rate', 0):.2%}."
-        )
+        st.info(_criacao.texto_info(len(holdings), metrics))
 
     _render_graficos_alocacao_us(holdings)
 

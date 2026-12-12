@@ -14,12 +14,12 @@ e linha em branco no meio fecha o bloco HTML do Streamlit.
 from __future__ import annotations
 
 import json
-import math
 from html import escape
 
 import pandas as pd
 import streamlit as st
 
+from core import revisao_carteira as _rc
 from design.componentes import cor_token
 from design.lacunas import detalhe_tecnico
 
@@ -77,58 +77,20 @@ def _t(texto: object) -> str:
     return escape(" ".join(str(texto).split()), quote=True)
 
 
-def _numero(valor: object) -> float | None:
-    try:
-        numero = float(valor)
-    except (TypeError, ValueError):
-        return None
-    return numero if math.isfinite(numero) else None
-
-
-def _categoria(row: dict) -> str:
-    return row.get("tipo") or row.get("sector_group") or row.get("setor") or "Não classificado"
-
-
-def _score(row: dict) -> object:
-    # B3 traz o score do segmento à parte: ali ``quality`` é só a prioridade
-    # interna do otimizador (posição na fila), não um score 0–100.
-    # Grupo de uma empresa só: o percentil não compara ninguém (saía 0,0 até a
-    # 2.32.0, sai no neutro desde a 2.33.0), e mostrar o número leria como
-    # posição no grupo (caso WEGE3, 16/11/2026).
-    if row.get("score_sem_par"):
-        return None
-    if "score_segmento" in row:
-        return row["score_segmento"]
-    return row.get("type_score", row.get("entry_score", row.get("quality")))
-
-
-def _backtest(row: dict) -> str | None:
-    """Situação do grupo de origem, quando a rota informa.
-
-    Na B3 é o segmento no backtest; nos EUA a rota manda o texto pronto em
-    ``situacao_grupo`` (indústria aprovada, em observação com a margem, ou de
-    amostra abaixo do mínimo), porque lá não há backtest por indústria."""
-    if "situacao_grupo" in row:
-        return str(row["situacao_grupo"])
-    if "aprovado" not in row:
-        return None
-    if row["aprovado"]:
-        return "Segmento aprovado no backtest"
-    margem = _numero(row.get("evidencia_segmento"))
-    if margem is None:
-        return "Segmento não aprovado · sem medição"
-    return f"Segmento não aprovado · margem {margem:+.1f}%"
+# Regra única em ``core.revisao_carteira`` (twin da API web); os nomes
+# privados ficam como apelidos para quem já os importava daqui.
+_numero = _rc.numero
+_categoria = _rc.categoria
+_score = _rc.score
+_backtest = _rc.backtest
+_prioridade = _rc.prioridade
+_ordenados = _rc.ordenados
 
 
 def _cor_score(score: float | None) -> str:
-    # Faixas só para leitura visual do score 0–100; não reclassificam o ativo.
-    if score is None:
-        return _NEUTRO
-    if score >= 60:
-        return _POSITIVO
-    if score >= 45:
-        return _INFO
-    return _ALERTA
+    # Faixas de core/revisao_carteira.py, as mesmas da tela web.
+    return {"positivo": _POSITIVO, "info": _INFO, "alerta": _ALERTA,
+            "neutro": _NEUTRO}[_rc.tom_score(score)]
 
 
 def _kpi(rotulo: str, valor: str, sub: str, cor: str) -> str:
@@ -141,18 +103,9 @@ def _kpi(rotulo: str, valor: str, sub: str, cor: str) -> str:
 def _html_resumo(result: dict) -> str:
     alocado = float(result.get("allocated_weight") or 0.0)
     livre = float(result.get("unallocated_weight") or 0.0)
-    itens = result.get("items") or []
-    pesos = [float(row["weight"]) for row in itens]
-    scores = [s for s in (_numero(_score(row)) for row in itens) if s is not None]
-    n = len(itens)
-    sub_alocado = (f"{n} ativo{'s' if n != 1 else ''} · maior peso {max(pesos):.2%}"
-                   if pesos else "nenhum ativo comporta os limites")
-    sub_livre = "não presume investimento nem retorno"
-    kpis = [_kpi("Alocado em ativos", f"{alocado:.1%}", sub_alocado, _POSITIVO),
-            _kpi("Capital não alocado", f"{livre:.1%}", sub_livre, _NEUTRO)]
-    if scores:
-        kpis.append(_kpi("Score médio observado", f"{sum(scores) / len(scores):.1f}",
-                         f"de {min(scores):.1f} a {max(scores):.1f}", _INFO))
+    cores = {"positivo": _POSITIVO, "neutro": _NEUTRO, "info": _INFO}
+    kpis = [_kpi(k["rotulo"], k["valor"], k["detalhe"], cores[k["tom"]])
+            for k in _rc.kpis(result)]
     largura_a = max(0.0, min(alocado, 1.0)) * 100
     largura_l = max(0.0, min(livre, 1.0)) * 100
     barra = (f'<div class="pr-barra" role="img" aria-label="{alocado:.1%} alocado, {livre:.1%} não alocado">'
@@ -166,10 +119,7 @@ def _html_resumo(result: dict) -> str:
 def _html_card(posicao: int, row: dict) -> str:
     score = _numero(_score(row))
     cor = _cor_score(score)
-    if row.get("score_sem_par"):
-        texto_score = "sem par comparável"
-    else:
-        texto_score = f"{score:.1f}" if score is not None else "—"
+    texto_score = _rc.texto_score(row)
     preenchido = max(0.0, min(score or 0.0, 100.0))
     return (f'<div class="pr-card">'
             f'<div class="pr-topo"><span class="pr-ticker">{_t(row["ticker"])}</span>'
@@ -195,28 +145,9 @@ def _html_backtest(row: dict) -> str:
             f'{_t(texto)}</span>')
 
 
-def _prioridade(row: dict) -> float:
-    """Desempate dos cards de mesmo peso: a prioridade de alocação.
-
-    O score exibido não compara grupos: na B3 é do segmento, nos FIIs é
-    percentil dentro do tipo. A ordem vem de ``quality``, o critério que a
-    rota de revisão maximizou (na B3 já põe aprovados à frente; nos FIIs é a
-    utilidade da carteira normal). Nos EUA é a posição na fila da revisão:
-    líderes por indústria, indústrias aprovadas antes das demais.
-    """
-    valor = _numero(row.get("quality") if "quality" in row else _score(row))
-    return -math.inf if valor is None else valor
-
-
-def _ordenados(itens: list[dict]) -> list[dict]:
-    return sorted(itens, key=lambda row: (-float(row["weight"]), -_prioridade(row),
-                                          str(row["ticker"])))
-
-
 def render_portfolio_review(result, *, key):
-    st.subheader("Composição possível com proteção ao investidor")
-    st.caption("Proposta para revisão. Os pesos se referem ao capital total; "
-               "a parcela não alocada não representa um investimento ou retorno presumido.")
+    st.subheader(_rc.TITULO)
+    st.caption(_rc.LEGENDA)
     itens = _ordenados(list(result["items"]))
     cards = "".join(_html_card(i, row) for i, row in enumerate(itens, start=1))
     grade = f'<div class="pr-grid">{cards}</div>' if cards else ""
@@ -224,29 +155,17 @@ def render_portfolio_review(result, *, key):
                 unsafe_allow_html=True)
     if itens:
         with st.expander("Ver composição em tabela"):
-            st.dataframe(pd.DataFrame([
-                {"Ativo": row["ticker"], "Peso do capital total": f"{row['weight']:.2%}",
-                 "Categoria / setor": _categoria(row), "Score observado": _score(row),
-                 **({"Indústria": row.get("industry_group") or "—",
-                     "Situação da indústria": _backtest(row)}
-                    if "situacao_grupo" in row else
-                    {"Segmento": row.get("segmento") or "—",
-                     "Backtest do segmento": _backtest(row)}
-                    if "aprovado" in row else {})}
-                for row in itens]), hide_index=True, width="stretch")
+            st.dataframe(pd.DataFrame([_rc.linha_tabela(row) for row in itens]),
+                         hide_index=True, width="stretch")
     else:
-        st.info("O capital permanece 100% não alocado: não há candidato com evidência "
-                "suficiente que comporte os limites de proteção nesta execução.")
+        st.info(_rc.TEXTO_SEM_ATIVO)
     for reason in result.get("reasons", []):
         detalhe_tecnico(str(reason), codigo="carteira.composicao_motivo")
     targets = result.get("category_targets") or {}
     if targets:
         with st.expander("Metas por categoria e composição obtida"):
-            st.dataframe(pd.DataFrame([
-                {"Categoria": kind, "Meta mínima": f"{values['minimum']:.0%}",
-                 "Meta máxima": f"{values['maximum']:.0%}",
-                 "Alocação obtida": f"{values['actual']:.1%}"}
-                for kind, values in targets.items()]), hide_index=True, width="stretch")
+            st.dataframe(pd.DataFrame(_rc.linhas_metas(targets)),
+                         hide_index=True, width="stretch")
     # Exportação só da composição visível e das ressalvas: nenhum dado bruto.
     payload = {"status": "proposta_para_revisao", "can_publish": False,
                "items": [{"ticker": row["ticker"], "weight": row["weight"]}

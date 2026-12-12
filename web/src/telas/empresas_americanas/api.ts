@@ -1,5 +1,7 @@
 import { buscarJson } from "@/lib/api"
-import type { AnaliseEmpresa, BuscaEmpresa, SetoresEua } from "./tipos"
+import type {
+  AnaliseEmpresa, BuscaEmpresa, CriacaoResultado, CriacaoSpec, EstadoPerfil, SetoresEua, ValorControle,
+} from "./tipos"
 
 /** Empresas por setor; `busca` e `limite` só vão na URL quando não são o padrão, como na API. */
 export const buscarSetores = (busca = "", limite?: number) => {
@@ -17,3 +19,21 @@ export const buscarCandidatos = (busca: string) =>
 /** Análise de uma empresa: os mesmos números da aba 🔍 Empresa do Streamlit. */
 export const buscarEmpresa = (symbol: string) =>
   buscarJson<AnaliseEmpresa>(`/api/empresas-americanas/empresa/${encodeURIComponent(symbol)}`)
+
+/** Os controles viram query string: booleano como true/false, número como texto. */
+export function consultaDosValores(valores: Record<string, ValorControle>): string {
+  const p = new URLSearchParams()
+  for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
+  return p.toString()
+}
+
+/** Aba Criação de Portfólio: controles, perfis medidos e textos. */
+export const buscarCriacao = () => buscarJson<CriacaoSpec>("/api/empresas-americanas/criacao")
+
+/** Selo do perfil para o estado atual dos controles (a regra fica na API). */
+export const buscarPerfil = (valores: Record<string, ValorControle>) =>
+  buscarJson<EstadoPerfil>(`/api/empresas-americanas/criacao/perfil?${consultaDosValores(valores)}`)
+
+/** Botão 🚀 Rodar Criação de Portfólio: só leitura, nada é salvo. */
+export const rodarCriacao = (valores: Record<string, ValorControle>) =>
+  buscarJson<CriacaoResultado>(`/api/empresas-americanas/criacao/rodar?${consultaDosValores(valores)}`)

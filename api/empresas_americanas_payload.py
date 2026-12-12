@@ -11,8 +11,9 @@ registra como lacuna vai aqui nas listas ``avisos`` e ``detalhes``.
 
 A aba 🔍 Análise de Empresa (5b) sai de ``core.analise_empresa_eua``, a mesma
 regra do ``_tab_empresa`` do Streamlit. Dossiê, relatório do analista e chat
-continuam no Streamlit (LLM e escrita ficam fora da API). As abas Criação e
-Avaliação de Portfólio também continuam no Streamlit por enquanto.
+continuam no Streamlit (LLM e escrita ficam fora da API). A aba Criação de
+Portfólio (5c) sai de ``api.empresas_americanas_criacao``; a Avaliação de
+Portfólio continua no Streamlit por enquanto.
 """
 from __future__ import annotations
 
@@ -61,9 +62,9 @@ _log = logging.getLogger("api")
 TITULO = "Empresas Americanas"
 SUBTITULO = "Análise fundamentalista e portfólios com dados corporativos SEC/GAAP."
 MERCADO = "NYSE · Nasdaq · AMEX"
-NOTA = ("Na web, esta tela por enquanto lista as empresas por setor e mostra a "
-        "análise da empresa. A criação e a avaliação de portfólio continuam no "
-        "Streamlit.")
+NOTA = ("Na web, esta tela por enquanto lista as empresas por setor, mostra a "
+        "análise da empresa e cria o portfólio. A avaliação de portfólio continua "
+        "no Streamlit.")
 VAZIO_OFFLINE = "Sem dados locais para listar as empresas."
 AVISO_OFFLINE = ("Sem dados locais: a listagem de empresas depende da "
                  "sincronização do armazém americano.")

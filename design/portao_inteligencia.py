@@ -5,59 +5,38 @@ from __future__ import annotations
 
 import streamlit as st
 
+from core import portao_inteligencia_texto as _pt
 from design.lacunas import detalhe_tecnico
 
-TITULO = "🧭 Inteligência dos Ativos — vetos e substituições"
-TITULO_SALVO = "🧭 Inteligência dos Ativos na criação desta carteira"
-
-# Quem entra no lugar do vetado e o grupo da vaga, por tela. A criação e a
-# leitura da carteira salva usam o mesmo texto.
-COMO_SUBSTITUI = {
-    "b3": "O substituto é o próximo do ranking do MESMO segmento e herda o peso.",
-    "us": ("O substituto é o próximo do ranking da MESMA indústria que também "
-           "passa no piso de qualidade; os pesos são reotimizados."),
-    "fii": ("O otimizador remonta a carteira sem o vetado, sob as mesmas "
-            "restrições; quem entra é escolha dele, não herança de vaga."),
-}
-GRUPO = {"b3": "segmento", "us": "indústria", "fii": "tipo"}
-
-
-def tem_conteudo(log: dict | None) -> bool:
-    return bool(log) and any(log.values())
+# Textos e constantes em ``core.portao_inteligencia_texto`` (twin da API web).
+TITULO = _pt.TITULO
+TITULO_SALVO = _pt.TITULO_SALVO
+COMO_SUBSTITUI = _pt.COMO_SUBSTITUI
+GRUPO = _pt.GRUPO
+tem_conteudo = _pt.tem_conteudo
 
 
 def render(log: dict, *, como_substitui: str, grupo: str = "segmento") -> None:
     """Lista vetados, substituições, vagas vazias, avaliações indisponíveis e
     vetados que restaram. ``como_substitui`` diz, na legenda, quem entra no
     lugar do vetado nesta tela."""
-    st.caption(
-        "A carteira criada é compra: nome que a Inteligência dos Ativos "
-        "manda avaliar troca ou não aportar (alerta eliminatório, qualidade "
-        f"frágil) não entra. {como_substitui} Nada aqui altera score; "
-        "avaliação indisponível não veta, mas é listada."
-    )
+    st.caption(_pt.legenda(como_substitui))
     for v in log.get("vetados", ()):
-        st.markdown(f"❌ **{v['tk']}** ({v['segmento']}) — {v['limite']}: "
-                    f"{v['motivo']}")
+        st.markdown(_pt.linha_vetado(v))
     for s in log.get("substituicoes", ()):
-        st.markdown(f"🔁 **{s['entra']}** entra no lugar de **{s['sai']}** "
-                    f"({s['segmento']})")
+        st.markdown(_pt.linha_substituicao(s))
     for s in log.get("vagas_vazias", ()):
-        st.markdown(f"⬜ Vaga de **{s['sai']}** ({s['segmento']}) ficou "
-                    f"vazia: nenhum substituto do mesmo {grupo} passou.")
+        st.markdown(_pt.linha_vaga_vazia(s, grupo))
     for s in log.get("indisponiveis", ()):
         detalhe_tecnico(f"Avaliação indisponível: {s['erro']}",
                         codigo="inteligencia.portao_avaliacao_indisponivel",
                         entidade=str(s["tk"]))
-        st.markdown(f"⚠️ **{s['tk']}** ({s['segmento']}): avaliação "
-                    "indisponível; entrou sem o portão.")
+        st.markdown(_pt.linha_indisponivel(s))
     for v in log.get("persistentes", ()):
         detalhe_tecnico(f"Veto persistente: {v['motivo']}",
                         codigo="inteligencia.portao_veto_persistente",
                         entidade=str(v["tk"]))
-        st.warning(f"**{v['tk']}** ({v['segmento']}) continua na carteira com "
-                   f"limite {v['limite']}: o otimizador não fechou a carteira "
-                   "sem ele. Não aporte nele sem rever o alerta.")
+        st.warning(_pt.linha_persistente(v))
 
 
 def render_salvo(log: dict | None, *, tela: str,
@@ -65,8 +44,7 @@ def render_salvo(log: dict | None, *, tela: str,
     """O log do portão gravado no resumo da carteira salva (``tela`` é
     ``"b3"``, ``"us"`` ou ``"fii"``). ``None`` é carteira salva antes do
     registro: diz que não se sabe, em vez de sugerir que nada foi vetado."""
-    aberto = bool(log and (log.get("vetados") or log.get("persistentes")))
-    with st.expander(titulo, expanded=aberto):
+    with st.expander(titulo, expanded=_pt.aberto(log)):
         render_conteudo_salvo(log, tela=tela)
 
 
