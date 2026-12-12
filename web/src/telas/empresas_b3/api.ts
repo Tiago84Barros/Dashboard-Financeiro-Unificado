@@ -1,5 +1,7 @@
 import { buscarJson } from "@/lib/api"
-import type { AnaliseEmpresaB3, BuscaEmpresaB3, SetoresB3 } from "./tipos"
+import type {
+  AnaliseEmpresaB3, BuscaEmpresaB3, CriacaoSpecB3, EstadoCriacaoB3, SetoresB3, ValorControleB3,
+} from "./tipos"
 
 /** Empresas B3 por setor; `limite` só vai na URL quando não é o padrão, como na API. */
 export const buscarSetoresB3 = (limite?: number) =>
@@ -12,3 +14,13 @@ export const buscarCandidatosB3 = (busca: string) =>
 /** Análise de uma empresa da B3, os mesmos números da aba 🔍 do Streamlit. */
 export const buscarEmpresaB3 = (ticker: string) =>
   buscarJson<AnaliseEmpresaB3>(`/api/empresas-b3/empresa/${encodeURIComponent(ticker)}`)
+
+/** Aba 🚀 Criação de Portfólio: controles, perfis medidos e textos (só leitura). */
+export const buscarCriacaoB3 = () => buscarJson<CriacaoSpecB3>("/api/empresas-b3/criacao")
+
+/** Selo do perfil e quadro de aprovação para os controles atuais (a regra fica na API). */
+export function buscarEstadoCriacaoB3(valores: Record<string, ValorControleB3>) {
+  const p = new URLSearchParams()
+  for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
+  return buscarJson<EstadoCriacaoB3>(`/api/empresas-b3/criacao/perfil?${p.toString()}`)
+}
