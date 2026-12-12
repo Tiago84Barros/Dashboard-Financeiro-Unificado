@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AbaCriacao } from "./Criacao"
 import type { CriacaoResultado, CriacaoSpec, EstadoPerfil } from "./tipos"
+import { validacaoSintetica } from "./validacaoFixture"
 
 vi.mock("recharts", async (original) => {
   const { comContainerFixo } = await import("@/test/recharts")
@@ -99,7 +100,7 @@ const resultado: CriacaoResultado = {
             carteira_salva: null, info: "Info do resumo." },
   alocacao: { ativos: [{ nome: "USCC", valor: 1 }], setores: [{ nome: "Tecnologia", valor: 1 }] },
   dispersao: [{ x: 90, y: 75, nome: "USCC", setor: "Tecnologia", peso: 1 }],
-  validacao: { disponivel: true, texto: "A validação histórica continua no Streamlit.", aviso: null },
+  validacao: { disponivel: true, texto: "O teste histórico usa o painel PIT sintético.", aviso: null },
 }
 
 type Resposta = { ok: boolean; status?: number; corpo: unknown }
@@ -112,6 +113,7 @@ beforeEach(() => {
   rotas = {
     "/api/empresas-americanas/criacao/perfil": { ok: true, corpo: perfilPadrao },
     "/api/empresas-americanas/criacao/rodar": { ok: true, corpo: resultado },
+    "/api/empresas-americanas/criacao/validacao": { ok: true, corpo: validacaoSintetica() },
     "/api/empresas-americanas/criacao": { ok: true, corpo: spec },
   }
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
@@ -194,7 +196,8 @@ describe("AbaCriacao", () => {
     expect(screen.getByText("Publicação bloqueada no teste.")).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Carteira: alocação por setor" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Relação entre Score e Cobertura" })).toBeInTheDocument()
-    expect(screen.getByText("A validação histórica continua no Streamlit.")).toBeInTheDocument()
+    expect(screen.getByText("O teste histórico usa o painel PIT sintético.")).toBeInTheDocument()
+    expect(await screen.findByText("🧪 Teste histórico sintético")).toBeInTheDocument()
     expect(screen.getByText(/Aviso do resultado/)).toBeInTheDocument()
     expect(screen.queryByText("Ajuste e rode.")).not.toBeInTheDocument()
   })
