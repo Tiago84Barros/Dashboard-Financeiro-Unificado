@@ -693,6 +693,7 @@ def pontos_dispersao(holdings: pd.DataFrame | None) -> list[dict[str, Any]]:
 # ------------------------------------------------------ travessia de recessão ---
 
 TITULO_CICLO = "Travessia de recessão — medida, não inferida do setor"
+CICLO_INDISPONIVEL = "Esta análise não está disponível no momento."
 CICLO_SEM_SERIE = ("Sem série anual suficiente neste recorte para medir margem de "
                    "crise. No app publicado, exige vitrine republicada.")
 CICLO_ORDEM = ("Ordenado da pior para a melhor travessia. Razão abaixo de 0,40 "
@@ -770,8 +771,8 @@ def dados_ciclo(holdings: pd.DataFrame | None) -> dict[str, Any] | None:
         return None
     medidas = resiliencia_do_frame(holdings)
     if not medidas:
-        return {"medido": False, "cards": [], "legenda": None, "linhas": [],
-                "ordem": None}
+        return {"medido": False, "cards": [], "legenda": CICLO_INDISPONIVEL,
+                "linhas": [], "ordem": None}
     cob = cobertura(medidas)
     rotulos = rotulos_classe()
     contagem = {k: 0 for k in rotulos}

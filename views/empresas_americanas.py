@@ -713,7 +713,7 @@ def _render_us_ciclo(entry: pd.DataFrame) -> None:
         return
     st.markdown(f"**{_criacao.TITULO_CICLO}**")
     if not dados["medido"]:
-        st.caption("Esta análise não está disponível no momento.")
+        st.caption(dados["legenda"])
         aviso_lacuna("Sem série anual suficiente neste recorte para medir margem de "
                      "crise. No app publicado, exige vitrine republicada.",
                      codigo="tela.eua.ciclo_sem_serie_anual")
@@ -1772,7 +1772,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
                 intel_log, grupo=_portao_ui.GRUPO["us"],
                 como_substitui=_portao_ui.COMO_SUBSTITUI["us"])
 
-    secao_titulo(_criacao.TITULOS["travessia"], "🛡️")
+    secao_titulo("Travessia de Recessão", "🛡️")
     _render_us_ciclo(holdings)
     _render_us_estilos(holdings)
 

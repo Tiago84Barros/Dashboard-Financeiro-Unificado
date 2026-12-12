@@ -150,8 +150,9 @@ def test_ciclo_sem_colunas_declara_nao_medido():
     frame = _frame().drop(columns=["crise_razao"])
     assert _ref_ciclo(frame) is None
     novo = cr.dados_ciclo(frame)
-    assert novo == {"medido": False, "cards": [], "legenda": None, "linhas": [],
-                    "ordem": None}
+    assert novo == {"medido": False, "cards": [], "legenda": cr.CICLO_INDISPONIVEL,
+                    "linhas": [], "ordem": None}
+    assert cr.CICLO_INDISPONIVEL == "Esta análise não está disponível no momento."
 
 
 def test_ciclo_sem_carteira_some():

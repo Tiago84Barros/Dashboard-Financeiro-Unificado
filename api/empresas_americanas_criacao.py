@@ -8,9 +8,12 @@ o bloco do portão da Inteligência dos Ativos, de
 ``core.portao_inteligencia_texto``; a frase da carteira no banco, de
 ``core.carteira_salva_resumo``.
 
+A Travessia de Recessão (ciclo e estilos) sai de
+``core.criacao_portfolio_eua.dados_travessia``, a mesma que o Streamlit usa.
+
 Fica no Streamlit: salvar como carteira padrão, histórico de versões e
-restauração (escrita), a Travessia de Recessão, o caminho macro histórico e a
-validação histórica com backtests (etapa 5c2). A API não registra lacuna: o
+restauração (escrita), o caminho macro histórico e a validação histórica com
+backtests (etapa 5c2). A API não registra lacuna: o
 que o Streamlit manda para a aba Restrições vai aqui em ``detalhes``.
 
 O ``core.us_data`` só guarda cache dentro do Streamlit. Aqui o universo
@@ -41,9 +44,9 @@ from core.us_portfolio_creation import params_to_dict
 _log = logging.getLogger("api")
 
 TITULO = "🚀 Criação de Portfólio"
-NOTA_STREAMLIT = ("Salvar como carteira padrão, o histórico de versões, a Travessia de "
-                  "Recessão e a validação histórica com backtests continuam no "
-                  "Streamlit (aba 🚀 Criação de Portfólio).")
+NOTA_STREAMLIT = ("Salvar como carteira padrão, o histórico de versões e a validação "
+                  "histórica com backtests continuam no Streamlit (aba 🚀 Criação "
+                  "de Portfólio).")
 NOTA_DEMORA = ("A primeira execução lê o universo inteiro e a Inteligência dos Ativos "
                "de cada líder: pode levar alguns minutos. As seguintes são rápidas.")
 AVISO_SEM_PAINEL = ("Painel histórico PIT indisponível: {motivo}"
@@ -232,7 +235,7 @@ def _base_resultado(valores: dict[str, Any], assinatura: dict) -> dict[str, Any]
             "avisos": [], "detalhes": [], "revisao": None, "macro": None,
             "composicao": None, "filtros": None, "auditoria": None,
             "sem_carteira": None, "selecionadas": None, "piso": None, "portao": None,
-            "resumo": None, "alocacao": None, "dispersao": None, "validacao": None}
+            "travessia": None, "resumo": None, "alocacao": None, "dispersao": None, "validacao": None}
 
 
 def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
@@ -285,6 +288,10 @@ def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
     for linha in (out["portao"] or {}).get("linhas", []):
         if linha.get("detalhe"):
             out["detalhes"].append(linha["detalhe"])
+    out["travessia"] = cr.dados_travessia(holdings)
+    if out["travessia"] and not out["travessia"]["ciclo"]["medido"]:
+        # O Streamlit manda este texto para a aba Restrições (aviso_lacuna).
+        out["detalhes"].append(cr.CICLO_SEM_SERIE)
 
     metrics = result.get("metrics") or {}
     out["resumo"] = {
