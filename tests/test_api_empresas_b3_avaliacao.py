@@ -9,6 +9,7 @@ Dado sintético (AAAA3, BBBB4, CCCC11).
 from __future__ import annotations
 
 import json
+import logging
 
 import pytest
 from fastapi.testclient import TestClient
@@ -160,3 +161,23 @@ def test_modelo_do_cache_nao_e_mutado(monkeypatch):
 
 def test_rota_so_aceita_get():
     assert cliente.post("/api/empresas-b3/avaliacao").status_code == 405
+
+
+@pytest.mark.parametrize("alvo", ["modelo", "macro", "cobertura"])
+def test_falha_nao_grava_senha_no_log(monkeypatch, caplog, alvo):
+    """Achado do Codex no #891: o ``exc_info`` levava a URL com senha ao terminal da API."""
+    url = "postgresql://usuario:s3nh4@db.exemplo.test/x"
+
+    def _quebra(*_a):
+        raise RuntimeError(f"falhou {url}")
+
+    modulo, nome = {"modelo": (bpm, "load_active_b3_portfolio_model"),
+                    "macro": (db, "load_macro_history"),
+                    "cobertura": (rag, "get_cobertura_docs")}[alvo]
+    monkeypatch.setattr(modulo, nome, _quebra)
+    with caplog.at_level(logging.WARNING, logger="api"):
+        bav.montar_avaliacao()
+    registros = [r for r in caplog.records if r.name == "api"]
+    assert registros, "a falha tem de ser registrada"
+    assert "s3nh4" not in caplog.text
+    assert all(r.exc_info is None for r in registros)

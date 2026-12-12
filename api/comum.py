@@ -10,7 +10,23 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
+from core.seguranca.segredos import FiltroDeSegredos
+
 _log = logging.getLogger("api")
+
+
+def proteger_logger(log: logging.Logger) -> None:
+    """Mascara segredos (URL com senha, token) antes de o registro sair do logger.
+
+    Todas as rotas usam o mesmo logger ``api``; o filtro fica nele e vale para
+    todas. Ele também troca o traceback (``exc_info``) pelo texto já mascarado,
+    porque a URL com senha costuma vir na mensagem da exceção. Idempotente.
+    """
+    if not any(isinstance(f, FiltroDeSegredos) for f in log.filters):
+        log.addFilter(FiltroDeSegredos())
+
+
+proteger_logger(_log)
 
 
 class TelaIndisponivel(Exception):

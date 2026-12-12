@@ -18,12 +18,14 @@ from typing import Any
 
 import core.avaliacao_portfolio_b3 as apb3
 import core.portao_inteligencia_texto as portao
+from api.comum import proteger_logger
 from api.empresas_americanas_criacao import _com_cache
 from api.investimentos_payload import _json_seguro
 from core.empresas_b3_setores import logo_url
 from core.portfolio_staleness import texto_defasagem
 
 _log = logging.getLogger("api")
+proteger_logger(_log)
 
 NOTA_STREAMLIT = ("A análise qualitativa por LLM, os relatórios por empresa e o chat "
                   "continuam no Streamlit (Empresas B3 → 🧠 Avaliação de Portfólio).")
