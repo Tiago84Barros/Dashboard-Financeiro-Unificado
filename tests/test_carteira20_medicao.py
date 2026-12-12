@@ -339,8 +339,13 @@ def test_componentes_da_pesquisa_refazem_o_retorno_total(monkeypatch, tmp_path):
     assert c.loc[date(2026, 10, 23), "k"] == 2.0 and c.loc[date(2026, 10, 23), "caixa"] == 0.4
 
 
-def test_ipca_mantem_o_publicado_e_busca_so_o_que_falta():
+def test_ipca_mantem_o_publicado_e_busca_so_o_que_falta(monkeypatch, tmp_path):
+    from core import macro_brasil as mb
     from scripts import carteira20_medicao as pub
+
+    # Sem o arquivo real publicado: a rotina noturna o atualiza (ex.: IPCA de
+    # novembro) e o valor dele venceria o do `baixar` falso deste teste.
+    monkeypatch.setattr(mb, "CAMINHO_PADRAO", tmp_path / "inexistente.json.gz")
 
     pedidos = []
 
