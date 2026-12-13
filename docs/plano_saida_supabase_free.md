@@ -294,6 +294,39 @@ confira antes que nenhum dos dois precisa do histórico remoto.
    VACUUM (FULL, ANALYZE) market.fii_score_snapshots;
    ```
 
+### 5.6 Dezembro de 2026: cache da brapi e dois índices quase sem uso
+
+Medido em 12/12/2026, só leitura. O banco tinha 477 MB (MiB) dos 500.
+
+- **Respostas antigas de `quote`: ficam.** São 468 linhas (~47 MB) que já
+  têm uma resposta mais nova do mesmo ticker, mas todas as 468 são citadas
+  pelas demonstrações (`raw_payload_id` de `income_statements`,
+  `cash_flow_statements` e `balance_sheets`, ~84 mil linhas). A Validação B3
+  mede essa linhagem por junção no banco conectado
+  (`core/b3_validation.py::medir_linhagem`); apagá-las mostraria essas linhas
+  como órfãs. A poda diária (`compact_remote_brapi_raw`, passo `brapi_raw_poda`
+  da rotina) já guarda só a resposta mais nova por ticker e tudo o que é
+  citado. `supersedes_id` não protege nada: é um vínculo da tabela com ela
+  mesma e protegeria a cadeia inteira. Liberar esses 47 MB pede o INF-A2: a
+  tabela sai da nuvem e a validação passa a ler `b3_linhagem.json`.
+- **VACUUM FULL de `brapi_raw_payloads`: ~17 MB.** 77,2 MB no disco para
+  60,1 MB de dado vivo (DELETE não devolve disco).
+- **Índices `market.idx_calcmetric_conf` e
+  `market.idx_metric_vintages_available`: ~5,7 MB.** 1 e 15 leituras desde a
+  criação. O primeiro indexa só `confidence_score`, usado como filtro ao lado
+  de ticker e ano; o segundo só `available_at`, que as leituras ordenam
+  depois de ticker e ano (coberto por `idx_metric_vintages_lookup`).
+
+Tudo isso é um comando, depois do merge, fora das 19:30 e das ~23:00:
+
+```bash
+python -m scripts.enxugar_supabase_nuvem            # simulação
+python -m scripts.enxugar_supabase_nuvem --apply
+```
+
+O script só derruba um índice se o uso, na hora, não tiver passado do medido
+e se a estatística do banco nunca tiver sido zerada. Ganho esperado: ~23 MB.
+
 ---
 
 ## 6. Alternativa paga ou outro host

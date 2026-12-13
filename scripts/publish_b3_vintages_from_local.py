@@ -17,6 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# Sem índice só em available_at: ele saiu do Supabase em 12/2026
+# (scripts/enxugar_supabase_nuvem.py, INDICES_POUCO_USADOS). As leituras ordenam
+# available_at depois de ticker e ano, o que idx_metric_vintages_lookup cobre.
 DDL = """
 CREATE TABLE IF NOT EXISTS market.calculated_metric_vintages (
     id BIGSERIAL PRIMARY KEY,
@@ -37,8 +40,6 @@ CREATE TABLE IF NOT EXISTS market.calculated_metric_vintages (
 CREATE INDEX IF NOT EXISTS idx_metric_vintages_lookup
     ON market.calculated_metric_vintages
        (ticker,period,year,quarter,metric_name,available_at,recorded_at);
-CREATE INDEX IF NOT EXISTS idx_metric_vintages_available
-    ON market.calculated_metric_vintages (available_at);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_metric_vintage_artifact
     ON market.calculated_metric_vintages
        (ticker,period,year,quarter,metric_name,available_at,recorded_at);

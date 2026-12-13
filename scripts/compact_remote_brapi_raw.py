@@ -51,6 +51,17 @@ def _colunas_que_referenciam(conn) -> list[tuple[str, str]]:
 def _sql_de_poda(referencias: list[tuple[str, str]], *, contar: bool = False) -> str:
     """Poda do que nenhum consumidor lê. Ver o preservado em cada CTE.
 
+    Preservado: o último payload de cada (endpoint, ticker) -- em ``quote``,
+    a resposta mais recente de cada ticker --, o lote de FII em andamento, a
+    janela recente e TODO payload cujo id outra tabela guarda em
+    ``raw_payload_id`` (as demonstrações apontam para respostas antigas de
+    ``quote``; a Validação B3 mede essa linhagem por junção).
+
+    ``supersedes_id`` NÃO preserva nada, de propósito. É um vínculo da tabela
+    com ela mesma (cada resposta nova aponta para a anterior, ON DELETE SET
+    NULL): se ele protegesse o alvo, o último payload protegeria o penúltimo,
+    que protegeria o antepenúltimo, e a poda nunca mais apagaria uma cadeia.
+
     `contar=True` devolve a MESMA seleção como SELECT count(*), para a simulação
     poder mostrar o número exato que o --apply vai remover. Um dry run que monta
     a consulta por conta própria mede outra coisa que não a que vai rodar.
