@@ -117,8 +117,19 @@ def pontas_de_preco(tickers, safras, info=None):
                          "bdis": list(cr.BDIS_ACOES)})
         aliases = con.execute(text(
             "SELECT brapi_symbol, b3_ticker, motivo FROM market.ticker_alias")).fetchall()
-        fotos = con.execute(text(pb.SQL_FOTOS)).fetchall()
         bruto = pd.read_sql_query(text(sql_proventos_de_renda("TRUE")), con)
+
+    # As fotos brutas da brapi moram no armazém: a cópia do Supabase esvazia
+    # por `scripts/retirar_brapi_raw_nuvem.py`. É o mesmo banco que
+    # `publish_proventos_b3.py` lê para a mesma consulta.
+    from sqlalchemy import create_engine
+    from scripts.publish_fii_selection_from_local import _warehouse_url
+    armazem = create_engine(_warehouse_url())
+    try:
+        with armazem.connect() as con:
+            fotos = con.execute(text(pb.SQL_FOTOS)).fetchall()
+    finally:
+        armazem.dispose()
 
     pg["ticker"] = pg["ticker"].astype(str).str.strip().str.upper()
     mapa = mapa_de_trocas(None, aliases)
