@@ -56,7 +56,7 @@ describe("Tela Controle Financeiro", () => {
     expect(window.location.hash).toContain("aba=analises")
     expect(api.ultima("analises")?.searchParams.get("ano")).toBe("2026")
     expect(api.ultima("analises")?.searchParams.get("mes")).toBe("12")
-    expect(screen.getByText("O chat financeiro segue no Streamlit.")).toBeInTheDocument()
+    expect(screen.queryByText("O chat financeiro segue no Streamlit.")).not.toBeInTheDocument()
   })
 
   it("a aba Tabelas mostra a consulta, a conciliação do mês do topo e os extratos, sem 'ainda está no Streamlit'", async () => {

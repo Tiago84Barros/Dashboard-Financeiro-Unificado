@@ -36,7 +36,6 @@ from core import orcamento as orc
 from core.card_categorization import (
     REVIEW_SENTINEL,
     categorias_disponiveis,
-    nome_unificado,
 )
 
 # isort: off
@@ -53,13 +52,14 @@ from core.cartao_credito import (
     best_merchant_label as _best_merchant_label,  # noqa: F401
     card_rows_dataframe as _card_rows_dataframe,
     classify_card_movement as _classify_card_movement,  # noqa: F401
-    clean_card_description as _clean_card_description,
+    clean_card_description as _clean_card_description,  # noqa: F401
     extract_card_final as _extract_card_final,  # noqa: F401
+    evolucao_compras_serie as _evolucao_compras_mensal,  # noqa: F401
     evolucao_mensal_compras,
     insights_cartao,
     is_credit_card_invoice_source as _is_credit_card_invoice_source,  # noqa: F401
     movement_invoice_value as _movement_invoice_value,  # noqa: F401
-    norm_ui_text as _norm_ui_text,
+    norm_ui_text as _norm_ui_text,  # noqa: F401
     normalize_merchant_name as _normalize_merchant_name,  # noqa: F401
     opcoes_filtros_cartao,
     ordenar_lancamentos_cartao,
@@ -69,17 +69,17 @@ from core.cartao_credito import (
     prepare_installment_analysis as _prepare_installment_analysis,
     prepare_merchant_analysis as _prepare_merchant_analysis,
     prepare_non_consumption as _prepare_non_consumption,
-    prepare_recurring_analysis as _prepare_recurring_analysis,
+    prepare_recurring_analysis as _prepare_recurring_analysis,  # noqa: F401
     summary_credit_card as _summary_credit_card,
     tabela_detalhada_cartao,
     to_timestamp as _to_timestamp,  # noqa: F401
     totais_fora_do_consumo,
 )
 # isort: on
+import core.chat_controle_financeiro_fluxo as fluxo_cf
 from core.categorias import listar as listar_categorias
 from core.chat_memory import (
     clear_chat_history,
-    conversation_key,
     load_chat_history,
     save_chat_history,
     visible_chat_history,
@@ -136,7 +136,7 @@ from core.controle_financeiro_painel import (
 )
 from core.controle_indicadores import indicadores_caixa
 from core.investimentos import get_cashflow_mensal, get_evolucao_patrimonial
-from core.previstos import MAX_REPETICOES, criar_previstos, listar_previstos
+from core.previstos import MAX_REPETICOES, criar_previstos
 from core.utils import escapar_cifrao, fmt_moeda, fmt_percentual
 from design.componentes import (
     abas_secao,
@@ -1260,28 +1260,8 @@ def _aviso_ancoragem(resposta: str, contexto: str,
     return aviso_ancoragem(resposta, contexto, pergunta)
 
 
-def _previstos_para_chat() -> list | None:
-    """Previstos para o contexto do chat; ``None`` quando a leitura falha,
-    para o contexto nomear a fonte que faltou em vez de dizer "nenhum"."""
-    try:
-        return listar_previstos()
-    except Exception:  # noqa: BLE001
-        return None
-
-
-def _ipca_pessoal_para_chat(ano: int, mes: int):
-    """IPCA Pessoal para o contexto do chat; ``None`` quando a leitura falha,
-    para o contexto dizer que não calculou em vez de calar."""
-    try:
-        from core.ipca_pessoal_dados import ipca_pessoal_do_mes
-        return ipca_pessoal_do_mes(ano, mes)
-    except Exception:  # noqa: BLE001
-        # O chat segue sem o bloco, mas a causa fica no log: um defeito da
-        # conta não pode passar por simples falha de leitura.
-        import logging
-
-        logging.getLogger(__name__).exception("IPCA Pessoal para o chat falhou")
-        return None
+_previstos_para_chat = fluxo_cf.previstos_para_chat
+_ipca_pessoal_para_chat = fluxo_cf.ipca_pessoal_para_chat
 
 
 def _render_chat_financeiro(
@@ -1298,8 +1278,6 @@ def _render_chat_financeiro(
         render_financas_charts,
     )
     from core.llm_b3 import llm_disponivel, provedores_disponiveis
-    from core.llm_context_financeiro import build_financas_chat_context
-    from core.llm_financeiro import chat_com_financas, parse_chart_directives
 
     _secao_titulo("🤖", "Analista Financeiro Pessoal (IA)")
     st.markdown(
@@ -1327,21 +1305,14 @@ def _render_chat_financeiro(
     )
 
     # Reinicia o histórico quando o mês selecionado muda (o contexto muda junto).
-    _ctx_sig = f"{ano_ref}-{mes_ref}-{d.get('data_source')}"
-    _memory_key = conversation_key("controle_financeiro", _ctx_sig)
+    _ctx_sig = fluxo_cf.assinatura_pessoal(ano_ref, mes_ref, d.get("data_source"))
+    _memory_key = fluxo_cf.chave_pessoal(ano_ref, mes_ref, d.get("data_source"))
     if st.session_state.get("cf_chat_ctx_sig") not in (None, _ctx_sig):
         st.session_state.pop("cf_chat_history", None)
     st.session_state["cf_chat_ctx_sig"] = _ctx_sig
 
     # Sugestões de perguntas iniciais
-    suggestions = [
-        "Quais categorias mais comprometem minha renda?",
-        "Onde posso reduzir gastos sem afetar despesas essenciais?",
-        "Quanto posso investir mensalmente mantendo o orçamento equilibrado?",
-        "Projete meu saldo para os próximos seis meses.",
-        "Compare meus gastos dos últimos três meses.",
-        "Simule o impacto de uma redução de 15% nas despesas não essenciais.",
-    ]
+    suggestions = fluxo_cf.SUGESTOES_PESSOAL
     suggested_input = None
     _sug_cols = st.columns(3)
     for i, q in enumerate(suggestions):
@@ -1372,7 +1343,7 @@ def _render_chat_financeiro(
     # O st.chat_input é SEMPRE renderizado (nunca em short-circuit): se ficasse
     # atrás de `suggested_input or ...`, clicar numa sugestão pulava a renderização
     # do campo e a caixa de digitar sumia até o próximo rerun.
-    typed_input = st.chat_input("Pergunte sobre suas finanças…", key="cf_chat_input")
+    typed_input = st.chat_input(fluxo_cf.PLACEHOLDER_PESSOAL, key="cf_chat_input")
     user_input = suggested_input or typed_input
     if not user_input:
         return
@@ -1385,13 +1356,21 @@ def _render_chat_financeiro(
         chart_directives: list[dict] = []
         chart_meta: dict = {}
         aviso_ancoragem = ""
-        with st.spinner("Analisando seus dados financeiros…"):
+        with st.spinner(fluxo_cf.ESPERA_PESSOAL):
             try:
-                cats_anual = get_gastos_categoria_anual(ano_ref)
-                context, chart_meta = build_financas_chat_context(
-                    user_question=user_input,
+                # Leitura que falhou não vira "sem dado" no contexto: as
+                # fontes vazias são relidas pela leitura estrita e, na falha,
+                # o contexto nomeia a fonte (mesma regra da web).
+                cats_anual = fluxo_cf.categorias_anuais_para_chat(ano_ref)
+                gastos_cartao = fluxo_cf.cartao_para_chat(gastos_cartao)
+                historico_chat = fluxo_cf.historico_para_chat(historico)
+                if historico_chat is not historico:
+                    investido_mes = fluxo_cf.aporte_para_chat(
+                        historico_chat, ano_ref, mes_ref)
+                context, chart_meta = fluxo_cf.contexto_pessoal(
+                    user_input,
                     dados_mes=d,
-                    historico=historico,
+                    historico=historico_chat,
                     hist_anual=hist_anual,
                     gastos_categoria_anual=cats_anual,
                     gastos_cartao=gastos_cartao,
@@ -1399,23 +1378,15 @@ def _render_chat_financeiro(
                     investido_mes=investido_mes,
                     ano_ref=ano_ref,
                     mes_ref=mes_ref,
-                    previstos=_previstos_para_chat(),
-                    ipca_pessoal=_ipca_pessoal_para_chat(ano_ref, mes_ref),
                 )
-                # Premissa do app: macro e noticiário geral acompanham toda
-                # conversa — juro e inflação mudam a leitura do orçamento.
-                from core.contexto_mercado import bloco_contexto_mercado
-
-                context = context + "\n\n" + bloco_contexto_mercado()
-                resposta_raw = chat_com_financas(context, history[:-1], user_input)
-                resposta, chart_directives = parse_chart_directives(resposta_raw)
+                resposta, chart_directives, aviso_ancoragem = fluxo_cf.responder_pessoal(
+                    context, history[:-1], user_input)
                 if not chart_directives:
                     chart_directives = infer_financas_chart_directives(user_input, chart_meta)
-                aviso_ancoragem = _aviso_ancoragem(resposta, context, user_input)
             except Exception as exc:
                 from core.llm_falha import mensagem_falha_llm
                 resposta = None
-                falha = mensagem_falha_llm(exc, "chat do fluxo de caixa")
+                falha = mensagem_falha_llm(exc, fluxo_cf.FALHA_PESSOAL)
         if resposta is None:
             # A falha é aviso, não fala do assistente: gravada, voltava no
             # contexto do turno seguinte como resposta dele (LLM-A11).
@@ -2204,97 +2175,6 @@ def _safe(value: object) -> str:
     return html.escape(str(value if value is not None else "-"))
 
 
-# ── Assinaturas: nomes canônicos por marca ────────────────────────────────────
-# A operadora muda o descritor do mesmo serviço entre meses (ex.: "CLAUDE.AI
-# SUBSCRIPTION SA" vs "ANTHROPIC* CLAUDE SUB SA"), o que quebra a detecção de
-# recorrência por estabelecimento. Este mapa canoniza variantes conhecidas para
-# um nome único, e também identifica marcas de assinatura fora da categoria
-# "Assinaturas" (ex.: Wellhub, que fica em Saúde).
-# (palavra-chave em MAIÚSCULO sem acento) -> nome exibido
-_SUBSCRIPTION_BRANDS = [
-    ("ANTHROPIC", "Claude (Anthropic)"), ("CLAUDE", "Claude (Anthropic)"),
-    ("CHATGPT", "OpenAI"), ("OPENAI", "OpenAI"),
-    ("IFOOD", "iFood Club"), ("LIVELO", "Clube Livelo"), ("SMILES", "Smiles"),
-    ("WELLHUB", "Wellhub"), ("GYMPASS", "Wellhub"),
-    ("SUPABASE", "Supabase"), ("BRAPI", "Brapi"), ("JUSBRASIL", "JusBrasil"),
-    ("GOOGLE", "Google"), ("SPOTIFY", "Spotify"), ("NETFLIX", "Netflix"),
-    ("DISNEY", "Disney+"), ("AMAZON PRIME", "Amazon Prime"), ("PRIME VIDEO", "Prime Video"),
-    ("YOUTUBE", "YouTube Premium"), ("NIO FIBRA", "Nio Fibra"), ("MICROSOFT", "Microsoft"),
-    ("APPLE", "Apple"), ("ICLOUD", "Apple iCloud"),
-]
-
-
-def _subscription_brand(description: object) -> str | None:
-    """Nome canônico da assinatura se a descrição casar uma marca conhecida."""
-    up = _norm_ui_text(description).upper()
-    for kw, nome in _SUBSCRIPTION_BRANDS:
-        if kw in up:
-            return nome
-    return None
-
-
-def _prepare_subscriptions(df: pd.DataFrame) -> list[dict]:
-    """
-    Lista consolidada de ASSINATURAS/serviços recorrentes, agrupada por marca
-    canônica. Fonte confiável: tudo na categoria 'Assinaturas' (ou no nome antigo
-    da fatura, ainda não migrado) MAIS qualquer compra cuja descrição case uma marca de assinatura conhecida
-    (ex.: Wellhub, que fica em Saúde). Agrega as linhas de IOF junto do principal.
-    """
-    if df.empty:
-        return []
-    compras = df[df["tipo_lancamento"] == "compra"].copy()
-    if compras.empty:
-        return []
-    marca = compras["descricao"].map(_subscription_brand)
-    eh_assinatura_cat = compras["categoria"].map(nome_unificado) == "Assinaturas"
-    # Guarda anti-marketplace: uma compra PARCELADA (installment_total > 1) sem
-    # marca de assinatura conhecida quase nunca é assinatura — é compra avulsa
-    # que pode ter caído na categoria por engano. Só entra por marca conhecida.
-    nao_parcelada = ~compras["is_parcelada"].fillna(False).astype(bool)
-    base = compras[(eh_assinatura_cat & nao_parcelada) | marca.notna()].copy()
-    if base.empty:
-        return []
-    base["_marca"] = base["descricao"].map(
-        lambda d: _subscription_brand(d) or _clean_card_description(d))
-
-    # Referência de "atividade": ordinal (ano*12+mês) da fatura MAIS RECENTE entre
-    # TODAS as compras do cartão. Uma assinatura é ATIVA se sua última cobrança
-    # está na fatura mais recente ou na anterior (gap <= 1). Assim, assinaturas
-    # canceladas/pontuais (ex.: um mês só, há vários meses) não são contadas como
-    # "em uso" — evita inflar o total mensal atual.
-    def _ord(ano, mes) -> int:
-        return int(ano) * 12 + int(mes)
-
-    comp_ok = compras.dropna(subset=["ano_vencimento", "mes_vencimento"])
-    global_last = int((comp_ok["ano_vencimento"].astype(int) * 12
-                       + comp_ok["mes_vencimento"].astype(int)).max()) if not comp_ok.empty else 0
-
-    linhas = []
-    for nome, grupo in base.groupby("_marca"):
-        g_ok = grupo.dropna(subset=["ano_vencimento", "mes_vencimento"])
-        meses = sorted({int(m) for m in grupo["mes_vencimento"].dropna()})
-        total = float(grupo["valor_fatura"].sum())
-        n_meses = len(meses) or 1
-        cat = grupo["categoria"].mode()
-        last_ord = int((g_ok["ano_vencimento"].astype(int) * 12
-                        + g_ok["mes_vencimento"].astype(int)).max()) if not g_ok.empty else 0
-        ativa = bool(global_last and (global_last - last_ord) <= 1)
-        ult_ano, ult_mes = (last_ord // 12, last_ord % 12) if last_ord else (0, 0)
-        linhas.append({
-            "Assinatura": str(nome),
-            "Categoria": str(cat.iloc[0]) if not cat.empty else "-",
-            "Total (R$)": round(total, 2),
-            "Meses": n_meses,
-            "Média mensal": round(total / n_meses, 2),
-            "Lancamentos": int(len(grupo)),
-            "Ativa": ativa,
-            "Ultima cobranca": f"{_MESES_PT.get(ult_mes, '')}/{ult_ano}" if last_ord else "-",
-        })
-    # Ativas primeiro, depois por custo mensal.
-    linhas.sort(key=lambda x: (not x["Ativa"], -x["Média mensal"]))
-    return linhas
-
-
 def _render_card_filters(df: pd.DataFrame, selected_year: int, selected_month: int) -> dict:
     opcoes = opcoes_filtros_cartao(df)
     year_options: list[object] = ["Todos"] + opcoes["anos"]
@@ -3077,13 +2957,6 @@ def _tab_cartao(d: dict, selected_year: int, selected_month: int) -> None:
     _render_chat_cartao(df, df_all, filters)
 
 
-def _evolucao_compras_mensal(df: pd.DataFrame) -> list[dict]:
-    """Série [{label, total}] das compras do cartão por mês de vencimento."""
-    grp = evolucao_mensal_compras(df)
-    return [{"label": str(r["mes_label"]), "total": round(float(r["total"]), 2)}
-            for _, r in grp.iterrows()]
-
-
 def _render_chat_cartao(df: pd.DataFrame, df_all: pd.DataFrame, filters: dict) -> None:
     """
     Chat "Analista Financeiro do Cartão": conversa em linguagem natural sobre a
@@ -3100,8 +2973,6 @@ def _render_chat_cartao(df: pd.DataFrame, df_all: pd.DataFrame, filters: dict) -
         render_financas_charts,
     )
     from core.llm_b3 import llm_disponivel, provedores_disponiveis
-    from core.llm_context_financeiro import build_cartao_chat_context
-    from core.llm_financeiro import chat_com_cartao, parse_chart_directives
 
     _secao_titulo("🤖", "Analista Financeiro do Cartão (IA)")
     st.markdown(
@@ -3129,24 +3000,14 @@ def _render_chat_cartao(df: pd.DataFrame, df_all: pd.DataFrame, filters: dict) -
     )
 
     # Descrição do filtro ativo + assinatura de contexto (reinicia o chat se mudar).
-    anos = sorted({int(a) for a in df["ano_vencimento"].dropna().unique()})
-    filtro_label = (f"{len(df)} lançamento(s)"
-                    + (f"; vencimentos {anos[0]}–{anos[-1]}" if anos else "")
-                    + (f"; cartão final {filters.get('card')}" if filters.get("card") else ""))
-    _ctx_sig = f"{filtro_label}|{round(float(df['valor_fatura'].sum()), 2)}"
-    _memory_key = conversation_key("cartao_credito", _ctx_sig)
+    filtro_label = fluxo_cf.rotulo_filtro_cartao(df, filters)
+    _ctx_sig = fluxo_cf.assinatura_cartao(df, filtro_label)
+    _memory_key = fluxo_cf.chave_cartao(df, filtro_label)
     if st.session_state.get("cc_chat_ctx_sig") not in (None, _ctx_sig):
         st.session_state.pop("cc_chat_history", None)
     st.session_state["cc_chat_ctx_sig"] = _ctx_sig
 
-    suggestions = [
-        "Quais assinaturas recorrentes eu tenho e quanto somam por mês?",
-        "Onde posso cortar na fatura sem afetar o essencial?",
-        "Quanto das minhas compras é essencial vs não essencial?",
-        "Projete minhas próximas faturas pelas parcelas em aberto.",
-        "Quais estabelecimentos mais pesaram na fatura?",
-        "Simule o impacto de cortar 20% dos gastos não essenciais.",
-    ]
+    suggestions = fluxo_cf.SUGESTOES_CARTAO
     suggested_input = None
     _sug_cols = st.columns(3)
     for i, q in enumerate(suggestions):
@@ -3174,7 +3035,7 @@ def _render_chat_cartao(df: pd.DataFrame, df_all: pd.DataFrame, filters: dict) -
                 except Exception:
                     pass
 
-    typed_input = st.chat_input("Pergunte sobre a sua fatura…", key="cc_chat_input")
+    typed_input = st.chat_input(fluxo_cf.PLACEHOLDER_CARTAO, key="cc_chat_input")
     user_input = suggested_input or typed_input
     if not user_input:
         return
@@ -3187,37 +3048,20 @@ def _render_chat_cartao(df: pd.DataFrame, df_all: pd.DataFrame, filters: dict) -
         chart_directives: list[dict] = []
         chart_meta: dict = {}
         aviso_ancoragem = ""
-        with st.spinner("Analisando a sua fatura…"):
+        with st.spinner(fluxo_cf.ESPERA_CARTAO):
             try:
-                context, chart_meta = build_cartao_chat_context(
-                    user_question=user_input,
-                    resumo=_summary_credit_card(df),
-                    categorias=_prepare_category_analysis(df).to_dict("records"),
-                    estabelecimentos=_prepare_merchant_analysis(df).to_dict("records"),
-                    parcelas=_prepare_installment_analysis(df).to_dict("records"),
-                    projecao=_prepare_future_invoice_projection(df).to_dict("records"),
-                    nao_consumo=_prepare_non_consumption(df).to_dict("records"),
-                    evolucao_mensal=_evolucao_compras_mensal(df),
-                    recorrentes=_prepare_recurring_analysis(df).to_dict("records"),
-                    # Assinaturas: SEMPRE de todas as faturas (df_all), para a lista
-                    # ser completa mesmo com filtro de mês/cartão ativo.
-                    assinaturas=_prepare_subscriptions(df_all),
-                    filtro_label=filtro_label,
-                )
-                # Premissa do app: macro e noticiário geral acompanham toda
-                # conversa — juro e inflação mudam a leitura do orçamento.
-                from core.contexto_mercado import bloco_contexto_mercado
-
-                context = context + "\n\n" + bloco_contexto_mercado()
-                resposta_raw = chat_com_cartao(context, history[:-1], user_input)
-                resposta, chart_directives = parse_chart_directives(resposta_raw)
+                # Assinaturas: SEMPRE de todas as faturas (df_all), para a lista
+                # ser completa mesmo com filtro de mês/cartão ativo.
+                context, chart_meta = fluxo_cf.contexto_cartao(
+                    user_input, df, df_all, filtro_label)
+                resposta, chart_directives, aviso_ancoragem = fluxo_cf.responder_cartao(
+                    context, history[:-1], user_input)
                 if not chart_directives:
                     chart_directives = infer_cartao_chart_directives(user_input, chart_meta)
-                aviso_ancoragem = _aviso_ancoragem(resposta, context, user_input)
             except Exception as exc:
                 from core.llm_falha import mensagem_falha_llm
                 resposta = None
-                falha = mensagem_falha_llm(exc, "chat do cartão de crédito")
+                falha = mensagem_falha_llm(exc, fluxo_cf.FALHA_CARTAO)
         if resposta is None:
             # A falha é aviso, não fala do assistente: gravada, voltava no
             # contexto do turno seguinte como resposta dele (LLM-A11).

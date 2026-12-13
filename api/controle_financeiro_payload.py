@@ -633,6 +633,19 @@ def _filtros_cartao(
     }
 
 
+def filtros_da_tela(f: dict) -> dict:
+    """Os filtros aplicados no formato de ``views.controle_financeiro._render_card_filters``."""
+    return {
+        "year": "Todos" if f["ano"] is None else f["ano"], "month": f["mes"], "card": f["final"],
+        "category": f["categoria"], "movement": f["tipo"], "search": f["texto"],
+        "only_installments": f["parceladas"], "min_value": f["valor_minimo"]}
+
+
+def aplicar_filtros_cartao(df_all: pd.DataFrame, f: dict) -> pd.DataFrame:
+    """Lançamentos que passam nos filtros aplicados; a aba e o chat do cartão usam esta."""
+    return apply_card_filters(df_all, filtros_da_tela(f))
+
+
 def _kpis_cartao(df: pd.DataFrame) -> dict:
     """Os 8 cartões do resumo, com o texto e o tom que ``_render_summary_cards`` usa."""
     s = summary_credit_card(df)
@@ -789,10 +802,7 @@ def montar_cartao(
     if df_all.empty:
         return resposta
 
-    df = apply_card_filters(df_all, {
-        "year": "Todos" if f["ano"] is None else f["ano"], "month": f["mes"], "card": f["final"],
-        "category": f["categoria"], "movement": f["tipo"], "search": f["texto"],
-        "only_installments": f["parceladas"], "min_value": f["valor_minimo"]})
+    df = aplicar_filtros_cartao(df_all, f)
     if df.empty:
         resposta["sem_resultado"] = True
         return resposta

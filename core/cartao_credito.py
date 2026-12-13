@@ -14,6 +14,7 @@ import unicodedata
 
 import pandas as pd
 
+from core.card_categorization import nome_unificado
 from core.dashboard_geral_calc import MESES_PT
 from core.utils import fmt_moeda
 
@@ -627,3 +628,101 @@ def insights_cartao(
         insights.append(("success", "Nenhum alerta relevante no filtro atual. A fatura está bem segmentada entre consumo, ajustes e parcelas."))
 
     return insights[:5]
+
+
+# ── Assinaturas: nomes canônicos por marca ────────────────────────────────────
+# A operadora muda o descritor do mesmo serviço entre meses (ex.: "CLAUDE.AI
+# SUBSCRIPTION SA" vs "ANTHROPIC* CLAUDE SUB SA"), o que quebra a detecção de
+# recorrência por estabelecimento. Este mapa canoniza variantes conhecidas para
+# um nome único, e também identifica marcas de assinatura fora da categoria
+# "Assinaturas" (ex.: Wellhub, que fica em Saúde).
+# (palavra-chave em MAIÚSCULO sem acento) -> nome exibido
+SUBSCRIPTION_BRANDS = [
+    ("ANTHROPIC", "Claude (Anthropic)"), ("CLAUDE", "Claude (Anthropic)"),
+    ("CHATGPT", "OpenAI"), ("OPENAI", "OpenAI"),
+    ("IFOOD", "iFood Club"), ("LIVELO", "Clube Livelo"), ("SMILES", "Smiles"),
+    ("WELLHUB", "Wellhub"), ("GYMPASS", "Wellhub"),
+    ("SUPABASE", "Supabase"), ("BRAPI", "Brapi"), ("JUSBRASIL", "JusBrasil"),
+    ("GOOGLE", "Google"), ("SPOTIFY", "Spotify"), ("NETFLIX", "Netflix"),
+    ("DISNEY", "Disney+"), ("AMAZON PRIME", "Amazon Prime"), ("PRIME VIDEO", "Prime Video"),
+    ("YOUTUBE", "YouTube Premium"), ("NIO FIBRA", "Nio Fibra"), ("MICROSOFT", "Microsoft"),
+    ("APPLE", "Apple"), ("ICLOUD", "Apple iCloud"),
+]
+
+
+def subscription_brand(description: object) -> str | None:
+    """Nome canônico da assinatura se a descrição casar uma marca conhecida."""
+    up = norm_ui_text(description).upper()
+    for kw, nome in SUBSCRIPTION_BRANDS:
+        if kw in up:
+            return nome
+    return None
+
+
+def prepare_subscriptions(df: pd.DataFrame) -> list[dict]:
+    """
+    Lista consolidada de ASSINATURAS/serviços recorrentes, agrupada por marca
+    canônica. Fonte confiável: tudo na categoria 'Assinaturas' (ou no nome antigo
+    da fatura, ainda não migrado) MAIS qualquer compra cuja descrição case uma marca de assinatura conhecida
+    (ex.: Wellhub, que fica em Saúde). Agrega as linhas de IOF junto do principal.
+    """
+    if df.empty:
+        return []
+    compras = df[df["tipo_lancamento"] == "compra"].copy()
+    if compras.empty:
+        return []
+    marca = compras["descricao"].map(subscription_brand)
+    eh_assinatura_cat = compras["categoria"].map(nome_unificado) == "Assinaturas"
+    # Guarda anti-marketplace: uma compra PARCELADA (installment_total > 1) sem
+    # marca de assinatura conhecida quase nunca é assinatura — é compra avulsa
+    # que pode ter caído na categoria por engano. Só entra por marca conhecida.
+    nao_parcelada = ~compras["is_parcelada"].fillna(False).astype(bool)
+    base = compras[(eh_assinatura_cat & nao_parcelada) | marca.notna()].copy()
+    if base.empty:
+        return []
+    base["_marca"] = base["descricao"].map(
+        lambda d: subscription_brand(d) or clean_card_description(d))
+
+    # Referência de "atividade": ordinal (ano*12+mês) da fatura MAIS RECENTE entre
+    # TODAS as compras do cartão. Uma assinatura é ATIVA se sua última cobrança
+    # está na fatura mais recente ou na anterior (gap <= 1). Assim, assinaturas
+    # canceladas/pontuais (ex.: um mês só, há vários meses) não são contadas como
+    # "em uso" — evita inflar o total mensal atual.
+    def _ord(ano, mes) -> int:
+        return int(ano) * 12 + int(mes)
+
+    comp_ok = compras.dropna(subset=["ano_vencimento", "mes_vencimento"])
+    global_last = int((comp_ok["ano_vencimento"].astype(int) * 12
+                       + comp_ok["mes_vencimento"].astype(int)).max()) if not comp_ok.empty else 0
+
+    linhas = []
+    for nome, grupo in base.groupby("_marca"):
+        g_ok = grupo.dropna(subset=["ano_vencimento", "mes_vencimento"])
+        meses = sorted({int(m) for m in grupo["mes_vencimento"].dropna()})
+        total = float(grupo["valor_fatura"].sum())
+        n_meses = len(meses) or 1
+        cat = grupo["categoria"].mode()
+        last_ord = int((g_ok["ano_vencimento"].astype(int) * 12
+                        + g_ok["mes_vencimento"].astype(int)).max()) if not g_ok.empty else 0
+        ativa = bool(global_last and (global_last - last_ord) <= 1)
+        ult_ano, ult_mes = (last_ord // 12, last_ord % 12) if last_ord else (0, 0)
+        linhas.append({
+            "Assinatura": str(nome),
+            "Categoria": str(cat.iloc[0]) if not cat.empty else "-",
+            "Total (R$)": round(total, 2),
+            "Meses": n_meses,
+            "Média mensal": round(total / n_meses, 2),
+            "Lancamentos": int(len(grupo)),
+            "Ativa": ativa,
+            "Ultima cobranca": f"{MESES_PT.get(ult_mes, '')}/{ult_ano}" if last_ord else "-",
+        })
+    # Ativas primeiro, depois por custo mensal.
+    linhas.sort(key=lambda x: (not x["Ativa"], -x["Média mensal"]))
+    return linhas
+
+
+def evolucao_compras_serie(df: pd.DataFrame) -> list[dict]:
+    """Série [{label, total}] das compras do cartão por mês de vencimento."""
+    grp = evolucao_mensal_compras(df)
+    return [{"label": str(r["mes_label"]), "total": round(float(r["total"]), 2)}
+            for _, r in grp.iterrows()]

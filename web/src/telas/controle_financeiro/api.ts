@@ -1,4 +1,5 @@
-import { buscarJson } from "@/lib/api"
+import type { ChatInfo, RespostaChat } from "@/kit/Chat"
+import { buscarJson, postarJson } from "@/lib/api"
 import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, Tabelas } from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
@@ -77,3 +78,33 @@ export const buscarCartao = (p: ParamsCartao) =>
   buscarJson<Cartao>(`${RAIZ}/cartao${montarQuery({ ...p })}`)
 
 export const buscarIpcaPessoalV2 = () => buscarJson<IpcaPessoalV2>(`${RAIZ}/ipca-pessoal-v2`)
+
+// Chats da tela (rotas em /api/chat): a conversa fica gravada no servidor, nunca no navegador.
+const CHAT_PESSOAL = "/api/chat/controle-financeiro"
+const CHAT_CARTAO = "/api/chat/cartao-credito"
+
+/** "Analista Financeiro Pessoal" (aba Análises): fala do mês do topo da tela. */
+export const buscarChatPessoal = (ano: number, mes: number) =>
+  buscarJson<ChatInfo>(`${CHAT_PESSOAL}?ano=${ano}&mes=${mes}`)
+export const enviarChatPessoal = (pergunta: string, ano: number, mes: number) =>
+  postarJson<RespostaChat>(`${CHAT_PESSOAL}/mensagem`, { pergunta, ano, mes })
+export const limparChatPessoal = (ano: number, mes: number) =>
+  postarJson<{ ok: boolean }>(`${CHAT_PESSOAL}/limpar`, { ano, mes })
+
+/** Os filtros da aba no corpo do POST: só o que foi informado (o resto é o padrão da API, como na query). */
+function filtrosNoCorpo(p: ParamsCartao): Record<string, string | number | boolean> {
+  const corpo: Record<string, string | number | boolean> = {}
+  for (const [chave, valor] of Object.entries(p)) {
+    if (valor === undefined || valor === "" || valor === false) continue
+    corpo[chave] = valor
+  }
+  return corpo
+}
+
+/** "Analista Financeiro do Cartão" (aba Cartão): fala dos lançamentos dos filtros da aba. */
+export const buscarChatCartao = (p: ParamsCartao) =>
+  buscarJson<ChatInfo>(`${CHAT_CARTAO}${montarQuery({ ...p })}`)
+export const enviarChatCartao = (pergunta: string, p: ParamsCartao) =>
+  postarJson<RespostaChat>(`${CHAT_CARTAO}/mensagem`, { ...filtrosNoCorpo(p), pergunta })
+export const limparChatCartao = (p: ParamsCartao) =>
+  postarJson<{ ok: boolean }>(`${CHAT_CARTAO}/limpar`, filtrosNoCorpo(p))

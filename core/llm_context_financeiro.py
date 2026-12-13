@@ -86,12 +86,12 @@ def build_financas_chat_context(
     *,
     user_question: str,
     dados_mes: dict,
-    historico: list,
-    hist_anual: dict,
-    gastos_categoria_anual: list,
-    gastos_cartao: dict,
-    evolucao: dict,
-    investido_mes: float,
+    historico: list | None,
+    hist_anual: dict | None,
+    gastos_categoria_anual: list | None,
+    gastos_cartao: dict | None,
+    evolucao: dict | None,
+    investido_mes: float | None,
     ano_ref: int,
     mes_ref: int,
     previstos: list | None = None,
@@ -103,12 +103,19 @@ def build_financas_chat_context(
 
     Parâmetros (todos filtrados por OWNER_USER_ID na origem):
       dados_mes              : retorno de get_controle(ano, mes)
-      historico              : get_cashflow_mensal() — últimos 12 meses
+      historico              : get_cashflow_mensal() — últimos 12 meses;
+                               None = a consulta falhou (não é "sem histórico")
       hist_anual             : get_historico_anual()
       gastos_categoria_anual : get_gastos_categoria_anual(ano_ref)
       gastos_cartao          : {ano_str: [{mes,label,total}], "todos": [...]}
       evolucao               : get_evolucao_patrimonial()
-      investido_mes          : investido no mês selecionado
+
+    Fonte secundária que falhou chega como ``None`` (ou, no comparativo anual e
+    no patrimônio, com o ``data_source`` de erro que a própria leitura grava; no
+    cartão, ``None`` no ano que falhou). O contexto nomeia a falha em vez de
+    dizer "sem dado" -- gasto não lido não é gasto inexistente.
+      investido_mes          : investido no mês selecionado; None = o fluxo de
+                               caixa não foi lido, e o aporte não vira zero
       ano_ref, mes_ref       : mês selecionado no header
       previstos              : core.previstos.listar_previstos(); None = não lido
                                (a fonte que falha é nomeada, nunca some)
@@ -118,9 +125,13 @@ def build_financas_chat_context(
     categorias = dados_mes.get("categorias", []) or []
     fonte = dados_mes.get("data_source", "mock")
 
+    # Aporte que não foi lido não é aporte zero: sem ele, a taxa com aportes
+    # não é calculada; saldo, renda comprometida e renda não consumida não
+    # dependem do aporte e seguem (achado do Codex no PR #905).
+    aporte_lido = investido_mes is not None
     _ind = indicadores_caixa(receitas, despesas, float(investido_mes or 0))
     saldo = round(_ind["saldo"], 2)
-    taxa_poupanca = round(_ind["poupanca_alocada_pct"] or 0.0, 1)
+    taxa_poupanca = round(_ind["poupanca_alocada_pct"] or 0.0, 1) if aporte_lido else None
     taxa_nao_consumida = round(_ind["poupanca_pct"] or 0.0, 1)
     comprometido = round(_ind["comprometido_pct"] or 0.0, 1)
 
@@ -155,8 +166,11 @@ def build_financas_chat_context(
     receitas_cats = [{"nome": n, "valor": round(v, 2)}
                      for n, v in sorted(rec_por_cat.items(), key=lambda kv: -kv[1])]
 
-    por_ano = hist_anual.get("por_ano", {}) or {}
-    anos = sorted(hist_anual.get("anos", []) or [])
+    hist_anual_falhou = (hist_anual is None
+                         or (hist_anual or {}).get("data_source") == "real_error")
+    por_ano = (hist_anual or {}).get("por_ano", {}) or {}
+    anos = sorted((hist_anual or {}).get("anos", []) or [])
+    evolucao_falhou = evolucao is None or (evolucao or {}).get("data_source") == "error"
 
     cats_mes = [
         {"nome": c.get("nome", "—"), "gasto": round(float(c.get("gasto", 0) or 0), 2),
@@ -181,12 +195,13 @@ def build_financas_chat_context(
         "mes_label": f"{_MESES_PT.get(mes_ref, '')}/{ano_ref}",
         "receitas_mes": round(receitas, 2),
         "despesas_mes": round(despesas, 2),
-        "investido_mes": round(float(investido_mes or 0), 2),
+        "investido_mes": round(float(investido_mes), 2) if aporte_lido else None,
         "saldo_mes": saldo,
         "taxa_poupanca_pct": taxa_poupanca,
         "taxa_renda_nao_consumida_pct": taxa_nao_consumida,
-        "poupanca_no_teto": _ind["poupanca_no_teto"],
-        "poupanca_de_caixa_anterior": _ind["poupanca_de_caixa_anterior"],
+        "poupanca_no_teto": _ind["poupanca_no_teto"] if aporte_lido else None,
+        "poupanca_de_caixa_anterior": (_ind["poupanca_de_caixa_anterior"]
+                                       if aporte_lido else None),
         "renda_comprometida_pct": comprometido,
         "categorias_mes": cats_mes,
         "receitas_categorias_mes": receitas_cats,
@@ -214,17 +229,26 @@ def build_financas_chat_context(
     L.append(f"MÊS SELECIONADO ({_MESES_PT.get(mes_ref, '')}/{ano_ref}):")
     L.append(f"  Receitas: {_brl(receitas)}")
     L.append(f"  Despesas (exclui compras no cartão de crédito): {_brl(despesas)}")
-    L.append(f"  Investimentos/aportes no mês: {_brl(investido_mes)}")
+    if aporte_lido:
+        L.append(f"  Investimentos/aportes no mês: {_brl(investido_mes)}")
+    else:
+        L.append("  Investimentos/aportes no mês: não informado — o fluxo de caixa mensal "
+                 "não foi lido (a consulta falhou). Não presuma aporte zero.")
     L.append(f"  Saldo do mês (Receitas − Despesas): {_brl(saldo)}")
     L.append(f"  Renda comprometida (Despesas / Receitas): {_pct(comprometido)}")
-    L.append(f"  Taxa de poupança: {_pct(taxa_poupanca)} (meta de referência: 30%)")
+    if aporte_lido:
+        L.append(f"  Taxa de poupança: {_pct(taxa_poupanca)} (meta de referência: 30%)")
+    else:
+        L.append("  Taxa de poupança: não calculada — depende dos aportes do mês, "
+                 "que não foram lidos (meta de referência: 30%)")
     L.append("    Definição: (Saldo do mês + aportes) / Receitas, com teto na própria "
              "renda — o aporte pode vir de caixa guardado em meses anteriores, e o teto "
              "impede que dinheiro de fora do mês passe de 100%."
-             + (" O teto está ativo neste mês." if _ind["poupanca_no_teto"] else ""))
+             + (" O teto está ativo neste mês." if aporte_lido and _ind["poupanca_no_teto"]
+                else ""))
     L.append(f"    Só a renda não consumida (Saldo / Receitas), sem os aportes: "
              f"{_pct(taxa_nao_consumida)}")
-    if _ind["poupanca_de_caixa_anterior"]:
+    if aporte_lido and _ind["poupanca_de_caixa_anterior"]:
         L.append("    ATENÇÃO: mês em déficit — o aporte saiu de caixa de meses anteriores; "
                  "não trate a taxa com aporte como meta de poupança atingida.")
     L.append("  Aporte em investimento é alocação da sobra, não despesa: não entra "
@@ -280,6 +304,9 @@ def build_financas_chat_context(
         for h in fluxo_mensal:
             L.append(f"  {h['label']}: {_brl(h['receitas'])} | {_brl(h['despesas'])} | "
                      f"{_brl(h['saldo'])} | {_brl(h['investimentos'])}")
+    elif historico is None:
+        L.append("  Fluxo de caixa mensal indisponível: a consulta falhou "
+                 "(não é ausência de movimento).")
     else:
         L.append("  Sem histórico mensal disponível.")
 
@@ -290,6 +317,9 @@ def build_financas_chat_context(
             d = por_ano.get(a, {})
             L.append(f"  {a}: {_brl(d.get('receitas', 0))} | {_brl(d.get('despesas', 0))} | "
                      f"{_brl(d.get('investimentos', 0))}")
+    elif hist_anual_falhou:
+        L.append("  Comparativo ano a ano indisponível: a consulta falhou "
+                 "(não é ausência de movimento).")
     else:
         L.append("  Sem histórico anual disponível.")
 
@@ -300,12 +330,20 @@ def build_financas_chat_context(
         for c in cats_anual[:20]:
             L.append(f"  {c['nome']}: {_brl(c['gasto'])} "
                      f"({_pct(c['gasto'] / tot_an * 100)}) | {c['essencialidade']}")
+    elif gastos_categoria_anual is None:
+        L.append("  Despesas anuais por categoria indisponíveis: a consulta falhou "
+                 "(não é ausência de gasto).")
     else:
         L.append("  Sem despesas anuais por categoria.")
 
     # ── Cartão de crédito (fluxo do mês, lançamentos manuais) ────────────────
     cartao_todos = (gastos_cartao or {}).get(str(ano_ref)) or []
-    if cartao_todos:
+    if gastos_cartao is None or (str(ano_ref) in gastos_cartao
+                                 and gastos_cartao[str(ano_ref)] is None):
+        L.append("")
+        L.append(f"  Pagamentos de cartão de {ano_ref} indisponíveis: a consulta falhou "
+                 "(não é ausência de pagamento).")
+    elif cartao_todos:
         L.append("")
         L.append(f"PAGAMENTOS DE CARTÃO POR MÊS EM {ano_ref} (categoria 'Pagamento de Cartão'):")
         for item in cartao_todos:
@@ -313,7 +351,11 @@ def build_financas_chat_context(
 
     # ── Patrimônio investido ─────────────────────────────────────────────────
     snaps = (evolucao or {}).get("snapshots", []) or []
-    if snaps:
+    if evolucao_falhou:
+        L.append("")
+        L.append("  Patrimônio investido indisponível: a consulta falhou "
+                 "(não presuma patrimônio zero).")
+    elif snaps:
         ult = snaps[-1]
         L.append("")
         L.append("PATRIMÔNIO INVESTIDO (evolução):")
