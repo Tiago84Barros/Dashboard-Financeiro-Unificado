@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from api.fiis_payload import montar_disponiveis
+from api.fiis_payload import montar_busca, montar_disponiveis
 from core.fii_tela import TAMANHO_PAGINA_DISPONIVEIS
 
 router = APIRouter(prefix="/api")
@@ -20,3 +20,9 @@ def fiis_disponiveis(
     """Cabeçalho e aba FIIs Disponíveis; categoria/tipo vazios são "todos"."""
     return montar_disponiveis(categoria=categoria or None, tipo=tipo or None,
                               dy_min=dy_min, pvp_max=pvp_max, limite=limite)
+
+
+@router.get("/fiis/busca")
+def fiis_busca(ticker: Annotated[str, Query(max_length=16)] = "") -> dict:
+    """Aba Busca de ativo; sem ticker (ou fora da vitrine), o FII de maior Score."""
+    return montar_busca(ticker or None)

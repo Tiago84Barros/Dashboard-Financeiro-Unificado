@@ -35,6 +35,14 @@ __all__ = [
     "montar_universo", "opcoes_de_filtro", "filtrar_disponiveis", "ordenar_disponiveis",
     "texto_metodologia_ranking", "rotulo_validacao", "faixa_do_score", "card_disponivel",
     "grupos_disponiveis", "texto_contagem_filtro", "ROTULO_SEM_CATEGORIA",
+    "TEXTO_BUSCA_LEGENDA", "TEXTO_SEM_HISTORICO", "TEXTO_SERIE_INDISPONIVEL",
+    "ROTULO_PVP_MENSAL", "ROTULO_VPA_MENSAL", "ROTULO_PROVENTOS", "LEGENDA_COMPOSICAO",
+    "ROTULO_IMOVEIS_POR_REGIAO", "TEXTO_DETALHE_VACANCIA", "TEXTO_DETALHE_LIQUIDEZ",
+    "TIPOS_TIJOLO", "KPIS_DA_VITRINE", "fmt_pct", "fmt_money", "data_base",
+    "kpis_da_vitrine", "opcoes_busca", "lacuna_busca_sem_fiis", "lacuna_sem_dados",
+    "lacuna_sem_serie_mensal", "lacuna_pvp_mensal", "lacuna_imoveis_nao_coletados",
+    "tipo_normalizado", "tags_busca", "kpis_busca", "composicao_busca", "detem_imoveis",
+    "texto_sem_imoveis", "resumo_imoveis", "imoveis_por_regiao",
 ]
 
 TITULO = "Seleção de FIIs"
@@ -436,3 +444,189 @@ def grupos_disponiveis(ordenado: pd.DataFrame, limite: int) -> list[dict[str, An
             "cards": [card_disponivel(row) for _, row in grupo.iterrows()],
         })
     return grupos
+
+
+# ── Aba 🔎 Busca de ativo ─────────────────────────────────────────────────────
+# Regras e textos da busca por FII. A view desenha com Streamlit; a API
+# devolve os mesmos textos, já formatados. Nada aqui lê banco nem registra
+# lacuna: as lacunas saem como {"texto", "codigo"} para quem chama decidir.
+
+TEXTO_BUSCA_LEGENDA = ("Selecione um FII para ver o histórico fundamentalista, vacância, "
+                       "composição e a carteira de imóveis (com a região, p/ tijolo/logística).")
+TEXTO_SEM_HISTORICO = "O histórico mensal deste FII não está disponível no momento."
+TEXTO_SERIE_INDISPONIVEL = "— série indisponível."
+ROTULO_PVP_MENSAL = "P/VP mensal (fechamento da B3 ÷ VPA)"
+ROTULO_VPA_MENSAL = "VPA mensal (valor patrimonial da cota)"
+ROTULO_PROVENTOS = "Proventos pagos por cota (R$)"
+LEGENDA_COMPOSICAO = "Participação por classe de ativo sobre o ativo total."
+ROTULO_IMOVEIS_POR_REGIAO = "Imóveis por região"
+TEXTO_DETALHE_VACANCIA = "Vacância do fundo: fonte Status Invest."
+TEXTO_DETALHE_LIQUIDEZ = (
+    "Liquidez/dia é a mediana de 6 meses fechados do giro diário na B3; "
+    "Fundamentus, Status Invest e Investidor10 usam média de 30 dias ou de "
+    "3 meses, então os números não coincidem.")
+
+TIPOS_TIJOLO = frozenset({"tijolo", "hibrido"})
+
+KPIS_DA_VITRINE = ("Preço", "P/VP", "DY_12m", "VPA", "Patrimonio", "Cotistas",
+                   "Liquidez_Diaria", "updated_at", "cvm_ref_date", "Liquidez_Origem",
+                   "Price_Date", "Vpa_Ref", "Dy_Date", "Pl_Ref")
+
+
+def fmt_pct(v) -> str:
+    return f"{v*100:.1f}%" if v is not None and pd.notna(v) else "—"
+
+
+def fmt_money(v, dec: int = 2) -> str:
+    return f"R$ {v:,.{dec}f}" if v is not None and pd.notna(v) else "—"
+
+
+def data_base(valor, formato: str = "%d/%m/%Y") -> str | None:
+    ts = pd.to_datetime(valor, errors="coerce")
+    return None if pd.isna(ts) else ts.strftime(formato)
+
+
+def kpis_da_vitrine(d: pd.Series, vitrine: pd.DataFrame, ticker: str) -> pd.Series:
+    """D5: a Busca lia `market.fiis` do Supabase (dado de 28/10) enquanto o
+    Ranking lia a vitrine; os dois discordavam na mesma tela. Os KPIs passam a
+    vir da linha da vitrine do Ranking; campo ausente nela fica como estava."""
+    out = d.copy()
+    if vitrine is None or vitrine.empty or "Ticker" not in vitrine:
+        return out
+    linha = vitrine[vitrine["Ticker"] == ticker]
+    if linha.empty:
+        return out
+    linha = linha.iloc[0]
+    for campo in KPIS_DA_VITRINE:
+        if campo in linha.index and pd.notna(linha[campo]):
+            out[campo] = linha[campo]
+    return out
+
+
+def opcoes_busca(df: pd.DataFrame) -> list[tuple[str, str]]:
+    """(rótulo "TICKER — Nome", ticker) do universo, do maior Score ao menor."""
+    if df is None or df.empty or "Ticker" not in df:
+        return []
+    opts = df.sort_values("Score", ascending=False, na_position="last") if "Score" in df else df
+    return [(f"{r['Ticker']} — {r.get('Nome')}", str(r["Ticker"])) for _, r in opts.iterrows()]
+
+
+def lacuna_busca_sem_fiis() -> dict[str, str]:
+    return {"texto": "Não há FIIs disponíveis na vitrine.", "codigo": "tela.fii.busca_sem_fiis"}
+
+
+def lacuna_sem_dados(ticker: str) -> dict[str, str]:
+    return {"texto": f"Sem dados para {ticker}.", "codigo": "tela.fii.sem_dados"}
+
+
+def lacuna_sem_serie_mensal() -> dict[str, str]:
+    return {"texto": "Sem série mensal da CVM para este FII (`fiis-metrics`).",
+            "codigo": "tela.fii.sem_serie_mensal_cvm"}
+
+
+def lacuna_pvp_mensal(falha_leitura: bool) -> dict[str, str]:
+    """A-134: separar "não deu para ler" de "não há pregão casado com o VPA"."""
+    if falha_leitura:
+        return {"texto": "P/VP mensal sem preço: falha ao ler a fita da B3.",
+                "codigo": "tela.fii.pvp_falha_leitura_preco"}
+    return {"texto": "P/VP mensal sem pregão da B3 casado com o VPA.",
+            "codigo": "tela.fii.pvp_sem_pregao_casado"}
+
+
+def lacuna_imoveis_nao_coletados() -> dict[str, str]:
+    return {"texto": ("Ainda não há imóveis coletados para este FII. Rode "
+                      "`python run_market_ingest.py fiis-imoveis` (coleta best-effort por scraping)."),
+            "codigo": "tela.fii.imoveis_nao_coletados"}
+
+
+def tipo_normalizado(d) -> str:
+    return (d.get("Tipo") or "").strip().lower()
+
+
+def tags_busca(d) -> list[str]:
+    return [str(t) for t in (d.get("Tipo"), d.get("Segmento"), d.get("Gestao")) if t]
+
+
+def kpis_busca(d) -> dict[str, Any]:
+    """Os oito KPIs da Busca, na ordem da tela, e os detalhes técnicos que eles abrem.
+
+    Data-base de cada KPI: cotação (dia da leitura de mercado) e competência
+    do Informe Mensal da CVM (VPA e patrimônio). Sem `price_at` (migration
+    088) a data da cotação é desconhecida: nunca usar `updated_at` (renovado
+    por qualquer UPDATE) nem a data da série.
+    """
+    tipo = tipo_normalizado(d)
+    detalhes: list[dict[str, str]] = []
+    pl = d.get("Patrimonio")
+    cot = (f"{int(d['Cotistas']):,}".replace(",", ".")
+           if pd.notna(d.get("Cotistas")) else "—")
+    if tipo in TIPOS_TIJOLO:
+        ref = d.get("Vacancia_Ref")
+        vac_val, vac_sub = fmt_pct(d.get("Vacancia")), (f"ref. {ref}" if ref else None)
+        detalhes.append({"texto": TEXTO_DETALHE_VACANCIA, "codigo": "fii.vacancia_fonte"})
+    else:
+        vac_val, vac_sub = "n/a", "não se aplica (papel/FoF)"
+
+    dia_preco = data_base(d.get("Price_Date"))
+    sub_preco = f"cotação de {dia_preco}" if dia_preco else "data da cotação desconhecida"
+    dia_dy = data_base(d.get("Dy_Date"))
+    sub_dy = f"DY de {dia_dy}" if dia_dy else "data do DY desconhecida"
+    comp_pl = data_base(d.get("Pl_Ref"), "%m/%Y") or data_base(d.get("cvm_ref_date"), "%m/%Y")
+    sub_pl = f"CVM {comp_pl}" if comp_pl else None
+    comp = data_base(d.get("Vpa_Ref"), "%m/%Y") or data_base(d.get("cvm_ref_date"), "%m/%Y")
+    sub_cvm = f"CVM {comp}" if comp else None
+    fita_b3 = str(d.get("Liquidez_Origem") or "") == "fita_b3"
+    if fita_b3:
+        detalhes.append({"texto": TEXTO_DETALHE_LIQUIDEZ, "codigo": "fii.liquidez_mediana_6m"})
+    pvp = d.get("P/VP")
+    kpis = [
+        {"id": "preco", "rotulo": "Preço", "valor": fmt_money(d.get("Preço")), "sub": sub_preco},
+        {"id": "pvp", "rotulo": "P/VP", "valor": f"{pvp:.2f}" if pd.notna(pvp) else "—",
+         "sub": f"preço ÷ VPA ({sub_cvm})" if sub_cvm else None},
+        {"id": "dy", "rotulo": "DY 12m", "valor": fmt_pct(d.get("DY_12m")), "sub": sub_dy},
+        {"id": "vpa", "rotulo": "VPA", "valor": fmt_money(d.get("VPA")), "sub": sub_cvm},
+        {"id": "patrimonio", "rotulo": "Patrimônio",
+         "valor": fmt_money(pl / 1e9, 2) + " bi" if pd.notna(pl) else "—", "sub": sub_pl},
+        {"id": "cotistas", "rotulo": "Cotistas", "valor": cot, "sub": None},
+        {"id": "vacancia", "rotulo": "Vacância", "valor": vac_val, "sub": vac_sub},
+        {"id": "liquidez", "rotulo": "Liquidez/dia",
+         "valor": fmt_money(d.get("Liquidez_Diaria"), 0),
+         "sub": "mediana de 6 meses" if fita_b3 else None},
+    ]
+    return {"kpis": kpis, "detalhes": detalhes}
+
+
+def composicao_busca(d) -> dict[str, float]:
+    """Participação por classe de ativo; classe sem número fica de fora."""
+    comp = {"Imóveis": d.get("Pct_Imoveis"), "Papel/CRI": d.get("Pct_Papel"),
+            "Caixa": d.get("Pct_Caixa"), "Cotas de FII": d.get("Pct_Fundos")}
+    return {k: float(v) for k, v in comp.items() if v is not None and pd.notna(v)}
+
+
+def detem_imoveis(tipo: str) -> bool:
+    """Tipo vazio conta como "pode ter": a tela procura os imóveis."""
+    return not tipo or tipo in TIPOS_TIJOLO
+
+
+def texto_sem_imoveis(tipo: str, destaque: str = "") -> str:
+    """Aviso de FII de papel/FoF; `destaque="**"` põe o tipo em negrito (Markdown)."""
+    return (f"Este FII é do tipo {destaque}{tipo}{destaque} — não detém imóveis diretamente "
+            "(carteira de papel/cotas). Sem lista de imóveis.")
+
+
+def resumo_imoveis(d, imoveis: pd.DataFrame) -> dict[str, Any]:
+    """Nº de imóveis, regiões e área total, como os três KPIs da tela."""
+    n = d.get("Num_Imoveis")
+    vazio = imoveis is None or imoveis.empty
+    n_val = int(n) if pd.notna(n) else (0 if vazio else len(imoveis))
+    regioes = 0 if vazio else int(imoveis["Região"].dropna().nunique())
+    area_tot = (f"{imoveis['Área_m2'].sum():,.0f}".replace(",", ".")
+                if (not vazio and imoveis["Área_m2"].notna().any()) else "—")
+    return {"n": n_val, "regioes": regioes, "area": area_tot}
+
+
+def imoveis_por_regiao(imoveis: pd.DataFrame) -> pd.Series:
+    """Contagem de imóveis por região, da maior para a menor."""
+    if imoveis is None or imoveis.empty or not imoveis["Região"].notna().any():
+        return pd.Series(dtype="int64")
+    return imoveis.groupby("Região").size().sort_values(ascending=False)

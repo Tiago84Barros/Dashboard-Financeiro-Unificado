@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react"
+import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { FiltroFaixa, FiltroSelecao, useFiltroUrl } from "@/kit/Filtros"
 import { useRespostaAtual } from "@/kit/useRespostaAtual"
 import { numeroNaFaixa } from "@/lib/faixa"
+import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarDisponiveisFii, type FiltrosFii } from "./api"
+import { BuscaAtivoFii } from "./Busca"
 import type { CardFii, DisponiveisFii, GrupoFii } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -33,6 +36,7 @@ function Metrica({ rotulo, valor }: { rotulo: string; valor: string }) {
 }
 
 function Card({ c }: { c: CardFii }) {
+  const { mudarParams } = useRota()
   const cor = COR_DA_FAIXA[c.faixa]
   return (
     <article data-testid={`card-${c.ticker}`} aria-label={`${c.ticker} — ${c.nome}`}
@@ -64,6 +68,12 @@ function Card({ c }: { c: CardFii }) {
         <Metrica rotulo="P/VP" valor={c.pvp} />
         <Metrica rotulo="Liquidez" valor={c.liquidez} />
       </div>
+      {/* Como o botão "Analisar" do card no Streamlit: leva à aba 🔎 Busca de ativo com o FII escolhido. */}
+      <button type="button" onClick={() => mudarParams({ aba: "busca", ticker: c.ticker })}
+              aria-label={`Analisar ${c.ticker}`}
+              className="mt-3 w-full rounded-md border px-3 py-1.5 text-xs font-semibold" style={{ ...borda, color: "var(--texto)" }}>
+        Analisar
+      </button>
     </article>
   )
 }
@@ -163,11 +173,10 @@ function Cabecalho({ d }: { d: DisponiveisFii }) {
 }
 
 /**
- * Tela 🏬 Seleção de FIIs (etapa 7a): só leitura — o cabeçalho e a aba 📋 FIIs Disponíveis, com os filtros na URL
- * e "Mostrar mais". Cabeçalho e opções de filtro ficam da última resposta enquanto um filtro novo carrega.
+ * Aba 📋 FIIs Disponíveis (etapa 7a), com os filtros na URL e "Mostrar mais". Opções de filtro ficam da última
+ * resposta enquanto um filtro novo carrega.
  */
-export function TelaFiis() {
-  const [base, setBase] = useState<DisponiveisFii | null>(null)
+function Disponiveis({ base, aoResponder }: { base: DisponiveisFii | null; aoResponder: (d: DisponiveisFii) => void }) {
   const [categoriaUrl] = useFiltroUrl("categoria", "")
   const [tipoUrl] = useFiltroUrl("tipo", "")
   const [dyUrl] = useFiltroUrl("dy_min", "")
@@ -185,7 +194,6 @@ export function TelaFiis() {
 
   return (
     <div className="space-y-4">
-      {base && <Cabecalho d={base} />}
       <h3 className="text-lg font-semibold">📋 FIIs Disponíveis</h3>
       {base && !base.vazio && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -201,8 +209,37 @@ export function TelaFiis() {
         </div>
       )}
       <CarregaDados buscar={() => buscarDisponiveisFii(filtros)} chave={chave}>
-        {(d) => <Lista d={d} filtros={filtros} aoResponder={setBase} />}
+        {(d) => <Lista d={d} filtros={filtros} aoResponder={aoResponder} />}
       </CarregaDados>
+    </div>
+  )
+}
+
+/**
+ * Tela 🏬 Seleção de FIIs: só leitura. Cabeçalho comum e as abas 📋 FIIs Disponíveis (7a) e 🔎 Busca de ativo (7b);
+ * a aba escolhida fica na URL (`?aba=`), e o FII da busca em `?ticker=`.
+ */
+export function TelaFiis() {
+  const [base, setBase] = useState<DisponiveisFii | null>(null)
+  const { params } = useRota()
+  const naBusca = params.get("aba") === "busca"
+  // Quem abre direto na Busca também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
+  useEffect(() => {
+    if (!naBusca || base) return
+    let viva = true
+    buscarDisponiveisFii({ dy_min: DY.padrao, pvp_max: PVP.padrao })
+      .then((d) => { if (viva) setBase(d) })
+      .catch(() => { /* a Busca nomeia as próprias falhas; sem cabeçalho, a tela segue */ })
+    return () => { viva = false }
+  }, [naBusca, base])
+
+  return (
+    <div className="space-y-4">
+      {base && <Cabecalho d={base} />}
+      <Abas rotulo="Seleção de FIIs" abas={[
+        { id: "disponiveis", rotulo: "📋 FIIs Disponíveis", conteudo: <Disponiveis base={base} aoResponder={setBase} /> },
+        { id: "busca", rotulo: "🔎 Busca de ativo", conteudo: <BuscaAtivoFii /> },
+      ]} />
     </div>
   )
 }

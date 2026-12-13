@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { DisponiveisFii } from "./tipos"
+import type { BuscaFii, DisponiveisFii } from "./tipos"
 
 export interface FiltrosFii {
   categoria?: string
@@ -19,4 +19,10 @@ export function buscarDisponiveisFii(f: FiltrosFii = {}) {
   if (f.limite !== undefined) p.set("limite", String(f.limite))
   const q = p.toString()
   return buscarJson<DisponiveisFii>(`/api/fiis/disponiveis${q ? `?${q}` : ""}`)
+}
+
+/** Aba 🔎 Busca de ativo; sem ticker, a API abre o FII de maior Score. */
+export function buscarBuscaFii(ticker = "") {
+  const q = ticker ? `?${new URLSearchParams({ ticker })}` : ""
+  return buscarJson<BuscaFii>(`/api/fiis/busca${q}`)
 }

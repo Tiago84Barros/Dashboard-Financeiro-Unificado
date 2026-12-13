@@ -133,3 +133,76 @@ def test_texto_cobertura_do_universo():
     assert Universo("fii", nominal=5, investivel=0, apto=0).texto_cobertura() is None
     u = Universo("fii", nominal=10, investivel=8, apto=6, notas=("nota sintética",))
     assert u.texto_cobertura() == f"Cobertura da recomendacao: {u.resumo()}. Nota sintética."
+
+
+# ── Busca de ativo (etapa 7b): a view e a API leem estas regras ──────────────
+
+def test_opcoes_busca_vem_do_maior_score_e_score_vazio_por_ultimo():
+    df = pd.DataFrame([
+        {"Ticker": "CCCC11", "Nome": "Fundo Gama", "Score": 40.0},
+        {"Ticker": "DDDD11", "Nome": "Fundo Delta", "Score": None},
+        {"Ticker": "FFFF11", "Nome": "Fundo Fi", "Score": 90.0},
+    ])
+    assert fii_tela.opcoes_busca(df) == [
+        ("FFFF11 — Fundo Fi", "FFFF11"), ("CCCC11 — Fundo Gama", "CCCC11"),
+        ("DDDD11 — Fundo Delta", "DDDD11")]
+    assert fii_tela.opcoes_busca(pd.DataFrame()) == []
+
+
+def test_kpis_busca_tijolo_mostra_vacancia_e_datas_base():
+    d = pd.Series({
+        "Tipo": "Tijolo", "Preço": 100.0, "P/VP": 0.95, "DY_12m": 0.09, "VPA": 105.0,
+        "Patrimonio": 1.5e9, "Cotistas": 12345, "Vacancia": 0.05, "Vacancia_Ref": "2026-11",
+        "Liquidez_Diaria": 100000.0, "Liquidez_Origem": "fita_b3",
+        "Price_Date": None, "Dy_Date": None, "Vpa_Ref": pd.Timestamp("2026-10-31"),
+        "Pl_Ref": None, "cvm_ref_date": None,
+    })
+    out = fii_tela.kpis_busca(d)
+    ids = [k["id"] for k in out["kpis"]]
+    assert ids == ["preco", "pvp", "dy", "vpa", "patrimonio", "cotistas", "vacancia", "liquidez"]
+    kpi = {k["id"]: k for k in out["kpis"]}
+    assert kpi["pvp"]["valor"] == "0.95"
+    assert kpi["pvp"]["sub"] == "preço ÷ VPA (CVM 10/2026)"
+    assert kpi["preco"]["sub"] == "data da cotação desconhecida"
+    assert kpi["cotistas"]["valor"] == "12.345"
+    assert kpi["patrimonio"]["valor"].endswith(" bi")
+    assert kpi["vacancia"]["sub"] == "ref. 2026-11"
+    assert kpi["liquidez"]["sub"] == "mediana de 6 meses"
+    assert [x["codigo"] for x in out["detalhes"]] == ["fii.vacancia_fonte", "fii.liquidez_mediana_6m"]
+
+
+def test_kpis_busca_papel_nao_aplica_vacancia_e_falta_vira_traco():
+    d = pd.Series({"Tipo": "papel", "P/VP": None, "Cotistas": None, "Patrimonio": None})
+    out = fii_tela.kpis_busca(d)
+    kpi = {k["id"]: k for k in out["kpis"]}
+    assert (kpi["vacancia"]["valor"], kpi["vacancia"]["sub"]) == ("n/a", "não se aplica (papel/FoF)")
+    assert kpi["pvp"]["valor"] == kpi["cotistas"]["valor"] == kpi["patrimonio"]["valor"] == "—"
+    assert kpi["liquidez"]["sub"] is None
+    assert out["detalhes"] == []
+
+
+def test_composicao_busca_e_fracao_e_classe_vazia_sai():
+    d = pd.Series({"Pct_Imoveis": 0.9, "Pct_Papel": None, "Pct_Caixa": 0.1, "Pct_Fundos": float("nan")})
+    assert fii_tela.composicao_busca(d) == {"Imóveis": 0.9, "Caixa": 0.1}
+
+
+def test_resumo_imoveis_conta_regioes_e_soma_area():
+    imoveis = pd.DataFrame([
+        {"Região": "Sudeste", "Área_m2": 10000.0},
+        {"Região": "Sudeste", "Área_m2": 20000.0},
+        {"Região": None, "Área_m2": None},
+    ])
+    assert fii_tela.resumo_imoveis(pd.Series({"Num_Imoveis": None}), imoveis) == {
+        "n": 3, "regioes": 1, "area": "30.000"}
+    # Número declarado pelo fundo vale mais que a contagem da lista.
+    assert fii_tela.resumo_imoveis(pd.Series({"Num_Imoveis": 7}), imoveis)["n"] == 7
+    assert fii_tela.resumo_imoveis(pd.Series({"Num_Imoveis": None}), pd.DataFrame()) == {
+        "n": 0, "regioes": 0, "area": "—"}
+    assert fii_tela.imoveis_por_regiao(imoveis).to_dict() == {"Sudeste": 2}
+
+
+def test_texto_sem_imoveis_igual_na_view_e_na_web():
+    assert fii_tela.detem_imoveis("") and fii_tela.detem_imoveis("tijolo")
+    assert not fii_tela.detem_imoveis("papel")
+    web = fii_tela.texto_sem_imoveis("papel")
+    assert fii_tela.texto_sem_imoveis("papel", "**") == web.replace("papel", "**papel**", 1)

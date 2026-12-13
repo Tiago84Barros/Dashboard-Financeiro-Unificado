@@ -1576,54 +1576,27 @@ def _tab_ranking(df: pd.DataFrame, ranked: pd.DataFrame) -> None:
 
 # ── Tab 2: Busca de ativo (detalhe por FII) ───────────────────────────────────
 
-def _fmt_pct(v) -> str:
-    return f"{v*100:.1f}%" if v is not None and pd.notna(v) else "—"
+# Regras e textos da Busca moram em core/fii_tela.py (a API web chama os mesmos).
+_fmt_pct = fii_tela.fmt_pct
+_fmt_money = fii_tela.fmt_money
+_TIPOS_TIJOLO = fii_tela.TIPOS_TIJOLO
+_KPIS_DA_VITRINE = fii_tela.KPIS_DA_VITRINE
+_kpis_da_vitrine = fii_tela.kpis_da_vitrine
+_data_base = fii_tela.data_base
 
-
-def _fmt_money(v, dec: int = 2) -> str:
-    return f"R$ {v:,.{dec}f}" if v is not None and pd.notna(v) else "—"
-
-
-_TIPOS_TIJOLO = {"tijolo", "hibrido"}
-
-
-_KPIS_DA_VITRINE = ("Preço", "P/VP", "DY_12m", "VPA", "Patrimonio", "Cotistas",
-                    "Liquidez_Diaria", "updated_at", "cvm_ref_date", "Liquidez_Origem",
-                    "Price_Date", "Vpa_Ref", "Dy_Date", "Pl_Ref")
-
-
-def _kpis_da_vitrine(d: pd.Series, vitrine: pd.DataFrame, ticker: str) -> pd.Series:
-    """D5: a Busca lia `market.fiis` do Supabase (dado de 28/10) enquanto o
-    Ranking lia a vitrine; os dois discordavam na mesma tela. Os KPIs passam a
-    vir da linha da vitrine do Ranking; campo ausente nela fica como estava."""
-    out = d.copy()
-    if vitrine is None or vitrine.empty or "Ticker" not in vitrine:
-        return out
-    linha = vitrine[vitrine["Ticker"] == ticker]
-    if linha.empty:
-        return out
-    linha = linha.iloc[0]
-    for campo in _KPIS_DA_VITRINE:
-        if campo in linha.index and pd.notna(linha[campo]):
-            out[campo] = linha[campo]
-    return out
-
-
-def _data_base(valor, formato: str = "%d/%m/%Y") -> str | None:
-    ts = pd.to_datetime(valor, errors="coerce")
-    return None if pd.isna(ts) else ts.strftime(formato)
+# Realce de cada KPI da Busca (só apresentação; rótulo, valor e sub vêm do core).
+_ACENTO_KPI_BUSCA = {"pvp": "#B084F6", "dy": "#00C896", "vpa": "#4A9EFF",
+                     "cotistas": "#4A9EFF", "vacancia": "#F6C90E"}
 
 
 def _tab_busca(df: pd.DataFrame) -> None:
-    st.caption("Selecione um FII para ver o histórico fundamentalista, vacância, "
-               "composição e a carteira de imóveis (com a região, p/ tijolo/logística).")
+    st.caption(fii_tela.TEXTO_BUSCA_LEGENDA)
 
-    opts = df.sort_values("Score", ascending=False, na_position="last")
-    labels = {f"{r['Ticker']} — {r['Nome']}": r["Ticker"] for _, r in opts.iterrows()}
+    labels = dict(fii_tela.opcoes_busca(df))
     if not labels:
-        st.info("Esta análise não está disponível no momento.")
-        aviso_lacuna("Não há FIIs disponíveis na vitrine.",
-                     codigo="tela.fii.busca_sem_fiis")
+        st.info(fii_tela.TEXTO_INDISPONIVEL)
+        lacuna = fii_tela.lacuna_busca_sem_fiis()
+        aviso_lacuna(lacuna["texto"], codigo=lacuna["codigo"])
         return
     # pré-seleção vinda de um card da aba Ranking (botão "Analisar")
     keys = list(labels.keys())
@@ -1634,74 +1607,29 @@ def _tab_busca(df: pd.DataFrame) -> None:
 
     d = _mr.load_fii_one(tk)
     if d is None or d.empty:
-        st.info("Esta análise não está disponível no momento.")
-        aviso_lacuna(f"Sem dados para {tk}.", codigo="tela.fii.sem_dados",
-                     nivel="warning", entidade=tk)
+        st.info(fii_tela.TEXTO_INDISPONIVEL)
+        lacuna = fii_tela.lacuna_sem_dados(tk)
+        aviso_lacuna(lacuna["texto"], codigo=lacuna["codigo"], nivel="warning", entidade=tk)
         return
     d = _kpis_da_vitrine(d, df, tk)
-    tipo = (d.get("Tipo") or "").strip().lower()
+    tipo = fii_tela.tipo_normalizado(d)
 
     # ── Cabeçalho / KPIs ──────────────────────────────────────────────────────
     st.markdown(f"### {d.get('Ticker')} · {d.get('Nome') or ''}")
-    tags = [t for t in (d.get("Tipo"), d.get("Segmento"), d.get("Gestao")) if t]
+    tags = fii_tela.tags_busca(d)
     if tags:
-        st.caption(" · ".join(str(t) for t in tags))
+        st.caption(" · ".join(tags))
 
-    pl = d.get("Patrimonio")
-    cot = (f"{int(d['Cotistas']):,}".replace(",", ".")
-           if pd.notna(d.get("Cotistas")) else "—")
-    vac = d.get("Vacancia")
-    if tipo in _TIPOS_TIJOLO:
-        ref = d.get("Vacancia_Ref")
-        vac_val = _fmt_pct(vac)
-        vac_sub = f"ref. {ref}" if ref else None
-        detalhe_tecnico("Vacância do fundo: fonte Status Invest.",
-                        codigo="fii.vacancia_fonte", entidade=tk)
-    else:
-        vac_val, vac_sub = "n/a", "não se aplica (papel/FoF)"
-
-    # Data-base de cada KPI: cotação (dia da leitura de mercado) e competência
-    # do Informe Mensal da CVM (VPA e patrimônio).
-    # Sem `price_at` (migration 088) a data da cotacao e desconhecida: nunca
-    # usar `updated_at` (renovado por qualquer UPDATE) nem a data da serie.
-    dia_preco = _data_base(d.get("Price_Date"))
-    sub_preco = f"cotação de {dia_preco}" if dia_preco else "data da cotação desconhecida"
-    dia_dy = _data_base(d.get("Dy_Date"))
-    sub_dy = f"DY de {dia_dy}" if dia_dy else "data do DY desconhecida"
-    comp_pl = _data_base(d.get("Pl_Ref"), "%m/%Y") or _data_base(d.get("cvm_ref_date"), "%m/%Y")
-    sub_pl = f"CVM {comp_pl}" if comp_pl else None
-    comp = _data_base(d.get("Vpa_Ref"), "%m/%Y") or _data_base(d.get("cvm_ref_date"), "%m/%Y")
-    sub_cvm = f"CVM {comp}" if comp else None
-    fita_b3 = str(d.get("Liquidez_Origem") or "") == "fita_b3"
-    if fita_b3:
-        detalhe_tecnico(
-            "Liquidez/dia é a mediana de 6 meses fechados do giro diário na B3; "
-            "Fundamentus, Status Invest e Investidor10 usam média de 30 dias ou de "
-            "3 meses, então os números não coincidem.",
-            codigo="fii.liquidez_mediana_6m", entidade=tk)
-    r1 = st.columns(4)
-    r1[0].markdown(_kpi_html("Preço", _fmt_money(d.get("Preço")), sub=sub_preco,
-                             sub_color="#4A5568"), unsafe_allow_html=True)
-    r1[1].markdown(_kpi_html("P/VP", f"{d.get('P/VP'):.2f}" if pd.notna(d.get("P/VP")) else "—",
-                             sub=(f"preço ÷ VPA ({sub_cvm})" if sub_cvm else None),
-                             sub_color="#4A5568", accent="#B084F6"), unsafe_allow_html=True)
-    r1[2].markdown(_kpi_html("DY 12m", _fmt_pct(d.get("DY_12m")), sub=sub_dy,
-                             sub_color="#4A5568", accent="#00C896"),
-                   unsafe_allow_html=True)
-    r1[3].markdown(_kpi_html("VPA", _fmt_money(d.get("VPA")), sub=sub_cvm,
-                             sub_color="#4A5568", accent="#4A9EFF"),
-                   unsafe_allow_html=True)
-    r2 = st.columns(4)
-    r2[0].markdown(_kpi_html("Patrimônio", _fmt_money(pl / 1e9, 2) + " bi" if pd.notna(pl) else "—",
-                             sub=sub_pl, sub_color="#4A5568"),
-                   unsafe_allow_html=True)
-    r2[1].markdown(_kpi_html("Cotistas", cot, accent="#4A9EFF"), unsafe_allow_html=True)
-    r2[2].markdown(_kpi_html("Vacância", vac_val, sub=vac_sub, sub_color="#4A5568",
-                             accent="#F6C90E"), unsafe_allow_html=True)
-    r2[3].markdown(_kpi_html("Liquidez/dia", _fmt_money(d.get("Liquidez_Diaria"), 0),
-                             sub="mediana de 6 meses" if fita_b3 else None,
-                             sub_color="#4A5568"),
-                   unsafe_allow_html=True)
+    painel = fii_tela.kpis_busca(d)
+    for det in painel["detalhes"]:
+        detalhe_tecnico(det["texto"], codigo=det["codigo"], entidade=tk)
+    kpis = painel["kpis"]
+    for linha in (kpis[:4], kpis[4:]):
+        cols = st.columns(4)
+        for col, k in zip(cols, linha):
+            col.markdown(_kpi_html(k["rotulo"], k["valor"], sub=k["sub"], sub_color="#4A5568",
+                                   accent=_ACENTO_KPI_BUSCA.get(k["id"], "#00C896")),
+                         unsafe_allow_html=True)
 
     st.divider()
 
@@ -1709,28 +1637,24 @@ def _tab_busca(df: pd.DataFrame) -> None:
     st.markdown("#### 📈 Histórico fundamentalista")
     met = _mr.load_fii_metrics_mensal(tk)
     if met.empty:
-        st.info("O histórico mensal deste FII não está disponível no momento.")
-        aviso_lacuna("Sem série mensal da CVM para este FII (`fiis-metrics`).",
-                     codigo="tela.fii.sem_serie_mensal_cvm", entidade=tk)
+        st.info(fii_tela.TEXTO_SEM_HISTORICO)
+        lacuna = fii_tela.lacuna_sem_serie_mensal()
+        aviso_lacuna(lacuna["texto"], codigo=lacuna["codigo"], entidade=tk)
     else:
         c1, c2 = st.columns(2)
         with c1:
-            st.caption("P/VP mensal (fechamento da B3 ÷ VPA)")
+            st.caption(fii_tela.ROTULO_PVP_MENSAL)
             pvp_serie = met.dropna(subset=["P/VP"])[["Data", "P/VP"]]
             if pvp_serie.empty:
                 # A-134: separar "não deu para ler" de "não há pregão casado
                 # com o VPA" -- a falha de leitura não pode passar por ausência.
-                if met.attrs.get("pvp_load_error"):
-                    aviso_lacuna("P/VP mensal sem preço: falha ao ler a fita da B3.",
-                                 codigo="tela.fii.pvp_falha_leitura_preco", entidade=tk)
-                else:
-                    aviso_lacuna("P/VP mensal sem pregão da B3 casado com o VPA.",
-                                 codigo="tela.fii.pvp_sem_pregao_casado", entidade=tk)
-                st.caption("— série indisponível.")
+                lacuna = fii_tela.lacuna_pvp_mensal(bool(met.attrs.get("pvp_load_error")))
+                aviso_lacuna(lacuna["texto"], codigo=lacuna["codigo"], entidade=tk)
+                st.caption(fii_tela.TEXTO_SERIE_INDISPONIVEL)
             else:
                 st.line_chart(pvp_serie.set_index("Data"))
         with c2:
-            st.caption("VPA mensal (valor patrimonial da cota)")
+            st.caption(fii_tela.ROTULO_VPA_MENSAL)
             st.line_chart(met[["Data", "VPA"]].dropna().set_index("Data"))
 
     # proventos (série) — sempre que houver
@@ -1740,18 +1664,16 @@ def _tab_busca(df: pd.DataFrame) -> None:
         dv = pd.DataFrame(divs, columns=["Data", "Provento"])
         dv["Data"] = pd.to_datetime(dv["Data"], errors="coerce")
         dv = dv.dropna(subset=["Data"]).set_index("Data").sort_index()
-        st.caption("Proventos pagos por cota (R$)")
+        st.caption(fii_tela.ROTULO_PROVENTOS)
         st.bar_chart(dv["Provento"])
 
     st.divider()
 
     # ── Composição de ativos ──────────────────────────────────────────────────
-    comp = {"Imóveis": d.get("Pct_Imoveis"), "Papel/CRI": d.get("Pct_Papel"),
-            "Caixa": d.get("Pct_Caixa"), "Cotas de FII": d.get("Pct_Fundos")}
-    comp = {k: float(v) for k, v in comp.items() if v is not None and pd.notna(v)}
+    comp = fii_tela.composicao_busca(d)
     if comp:
         st.markdown("#### 🧩 Composição de ativos")
-        st.caption("Participação por classe de ativo sobre o ativo total.")
+        st.caption(fii_tela.LEGENDA_COMPOSICAO)
         st.bar_chart(pd.Series(comp, name="Composição"))
 
     st.divider()
@@ -1759,20 +1681,17 @@ def _tab_busca(df: pd.DataFrame) -> None:
     # ── Imóveis do fundo ──────────────────────────────────────────────────────
     st.markdown("#### 🏢 Imóveis do fundo")
     imoveis = pd.DataFrame()
-    if tipo and tipo not in _TIPOS_TIJOLO:
-        st.info(f"Este FII é do tipo **{tipo}** — não detém imóveis diretamente "
-                "(carteira de papel/cotas). Sem lista de imóveis.")
+    if not fii_tela.detem_imoveis(tipo):
+        st.info(fii_tela.texto_sem_imoveis(tipo, destaque="**"))
     else:
         imoveis = _mr.load_fii_imoveis(tk)
-        n = d.get("Num_Imoveis")
-        n_val = int(n) if pd.notna(n) else (len(imoveis) if not imoveis.empty else 0)
-        regioes = imoveis["Região"].dropna().nunique() if not imoveis.empty else 0
-        area_tot = (f"{imoveis['Área_m2'].sum():,.0f}".replace(",", ".")
-                    if (not imoveis.empty and imoveis["Área_m2"].notna().any()) else "—")
+        resumo = fii_tela.resumo_imoveis(d, imoveis)
         cols = st.columns(3)
-        cols[0].markdown(_kpi_html("Nº de imóveis", n_val, accent="#00C896"), unsafe_allow_html=True)
-        cols[1].markdown(_kpi_html("Regiões", regioes or "—", accent="#B084F6"), unsafe_allow_html=True)
-        cols[2].markdown(_kpi_html("Área total (m²)", area_tot, accent="#4A9EFF"), unsafe_allow_html=True)
+        cols[0].markdown(_kpi_html("Nº de imóveis", resumo["n"], accent="#00C896"), unsafe_allow_html=True)
+        cols[1].markdown(_kpi_html("Regiões", resumo["regioes"] or "—", accent="#B084F6"),
+                         unsafe_allow_html=True)
+        cols[2].markdown(_kpi_html("Área total (m²)", resumo["area"], accent="#4A9EFF"),
+                         unsafe_allow_html=True)
         if not imoveis.empty:
             st.dataframe(imoveis, width="stretch", hide_index=True, column_config={
                 "Imóvel": st.column_config.TextColumn("Imóvel", width="medium"),
@@ -1781,14 +1700,13 @@ def _tab_busca(df: pd.DataFrame) -> None:
                 "Pct_Receita": st.column_config.NumberColumn("% Receita", format="percent"),
             })
             # resumo por região (relevante p/ logística/tijolo)
-            if imoveis["Região"].notna().any():
-                por_reg = imoveis.groupby("Região").size().sort_values(ascending=False)
-                st.caption("Imóveis por região")
+            por_reg = fii_tela.imoveis_por_regiao(imoveis)
+            if not por_reg.empty:
+                st.caption(fii_tela.ROTULO_IMOVEIS_POR_REGIAO)
                 st.bar_chart(por_reg)
         else:
-            aviso_lacuna("Ainda não há imóveis coletados para este FII. Rode "
-                         "`python run_market_ingest.py fiis-imoveis` (coleta best-effort por scraping).",
-                         codigo="tela.fii.imoveis_nao_coletados", entidade=tk)
+            lacuna = fii_tela.lacuna_imoveis_nao_coletados()
+            aviso_lacuna(lacuna["texto"], codigo=lacuna["codigo"], entidade=tk)
 
     st.divider()
     st.markdown("#### 🧭 Relatório do analista")
