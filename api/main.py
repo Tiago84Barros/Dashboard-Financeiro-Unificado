@@ -1,4 +1,7 @@
-"""API local do app web. Só leitura, só `127.0.0.1`.
+"""API local do app web. Só `127.0.0.1`; só lê, salvo o histórico dos chats.
+
+A única escrita (histórico dos chats, decisão do usuário) mora em
+`/api/chat/` e exige o token de partida de `api/seguranca_escrita.py`.
 
 Rodar:  py -3.12 -m api.main   (ou scripts/dev_web.py, que sobe também o front)
 """
@@ -8,8 +11,11 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from api import seguranca_escrita
 from api.comum import registrar_captura_de_erros, registrar_erros
+from api.seguranca_escrita import HOST, HOSTS_PERMITIDOS, ORIGENS_LOCAIS, PORT
 from api.telas import (
+    chat,
     controle_cnpj,
     controle_financeiro,
     dashboard_geral,
@@ -20,17 +26,13 @@ from api.telas import (
     portfolio_global,
 )
 
-HOST = "127.0.0.1"
-PORT = 8000
-ORIGENS_LOCAIS = ["http://127.0.0.1:5173", "http://localhost:5173"]
-# Contra DNS rebinding: site de fora que aponte o próprio nome para 127.0.0.1
-# manda `Host` diferente de localhost e leva 400.
-HOSTS_PERMITIDOS = ["127.0.0.1", "localhost"]
+__all__ = ["HOST", "HOSTS_PERMITIDOS", "ORIGENS_LOCAIS", "PORT", "ROTEADORES", "app"]
 
 # Uma entrada por tela migrada. Tela nova = roteador novo em api/telas/ + linha aqui.
 ROTEADORES: list[APIRouter] = [
     dashboard_geral.router, controle_cnpj.router, controle_financeiro.router, investimentos.router,
     portfolio_global.router, empresas_americanas.router, empresas_b3.router, fiis.router,
+    seguranca_escrita.router, chat.router,
 ]
 
 app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)
@@ -40,8 +42,10 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS_PERMITIDOS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ORIGENS_LOCAIS,
-    allow_methods=["GET"],
-    allow_headers=[],
+    # POST só existe em /api/chat/ e exige o cabeçalho do token, que o CORS
+    # libera apenas para as origens locais (preflight).
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", seguranca_escrita.CABECALHO],
 )
 registrar_erros(app)
 for _roteador in ROTEADORES:

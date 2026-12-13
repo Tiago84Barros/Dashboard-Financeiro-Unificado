@@ -18,8 +18,10 @@ RETENTION_SECONDS = 30 * 86400
 MAX_CONVERSATIONS = 30
 
 
-def load(conversation: str) -> list:
-    uid = require_user()
+def load(conversation: str, *, uid: str | None = None) -> list:
+    """Conversa gravada. ``uid`` só vem da API local, que lê o dono do
+    servidor (``settings.OWNER_USER_ID``); no Streamlit, a sessão logada."""
+    uid = uid or require_user()
     with _engine().connect() as conn:
         value = conn.execute(text("SELECT extra_settings FROM user_settings WHERE user_id = :uid"),
                              {"uid": uid}).scalar()
@@ -29,8 +31,8 @@ def load(conversation: str) -> list:
     return chat.get("messages", [])
 
 
-def save(conversation: str, messages: list) -> None:
-    uid = require_user()
+def save(conversation: str, messages: list, *, uid: str | None = None) -> None:
+    uid = uid or require_user()
     now = time.time()
     with _engine().begin() as conn:
         extra = locked_preferences(conn, uid)
@@ -41,8 +43,8 @@ def save(conversation: str, messages: list) -> None:
         write_preferences(conn, uid, extra)
 
 
-def clear(conversation: str) -> None:
-    uid = require_user()
+def clear(conversation: str, *, uid: str | None = None) -> None:
+    uid = uid or require_user()
     with _engine().begin() as conn:
         extra = locked_preferences(conn, uid)
         extra.get(FIELD, {}).pop(conversation, None)

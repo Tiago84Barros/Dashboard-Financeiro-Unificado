@@ -54,7 +54,6 @@ from design.tema_canvas import escalas_correlacao
 _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
 CORRELACAO_INDISPONIVEL = "Não foi possível montar a correlação entre ativos."
-NOTA_CHAT = "O chat da carteira continua no Streamlit por enquanto."
 NOTA_PENDENTE_VG = "O editor de preço médio ainda está no Streamlit."
 NOTA_SUBABA = "Esta subaba ainda está no Streamlit."
 # Mesmos rótulos e ordem do ``st.tabs`` da aba Análise em ``views/investimentos.py``.
@@ -581,7 +580,6 @@ def montar_analise_visao_geral() -> dict[str, Any]:
         "vazios": {"alocacao": vg.CAPTION_SEM_ALOCACAO, "posicoes": vg.CAPTION_SEM_POSICOES,
                    "setor": vg.CAPTION_SEM_SETOR},
         "nota_pendente": NOTA_PENDENTE_VG,
-        "nota_chat": NOTA_CHAT,
         "avisos": avisos,
         "detalhes": detalhes,
     }

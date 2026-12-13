@@ -1,4 +1,5 @@
-import { buscarJson } from "@/lib/api"
+import { buscarJson, postarJson } from "@/lib/api"
+import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
 
 const RAIZ = "/api/investimentos"
@@ -38,3 +39,10 @@ export function buscarProventosAtivo(f: FiltrosProventosAtivo) {
 
 /** Aba 🧠 Inteligência dos Ativos: só leitura (onboarding ou página resumida). */
 export const buscarInteligencia = () => buscarJson<InteligenciaPayload>(`${RAIZ}/inteligencia`)
+
+// Chat da Visão Geral: a única escrita da API (histórico), com token de partida.
+const CHAT_GERAL = "/api/chat/carteira/geral"
+export const buscarChatGeral = () => buscarJson<ChatInfo>(CHAT_GERAL)
+export const enviarChatGeral = (pergunta: string, valoresReais: boolean) =>
+  postarJson<RespostaChat>(`${CHAT_GERAL}/mensagem`, { pergunta, valores_reais: valoresReais })
+export const limparChatGeral = () => postarJson<{ ok: boolean }>(`${CHAT_GERAL}/limpar`)

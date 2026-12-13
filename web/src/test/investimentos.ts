@@ -1,4 +1,5 @@
 import { vi } from "vitest"
+import type { ChatInfo } from "@/kit/Chat"
 import type { Tom } from "@/types"
 import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
@@ -364,7 +365,6 @@ export const visaoGeralFixture: VisaoGeralInvest = {
   ],
   vazios: { alocacao: "Sem dados de alocação.", posicoes: "Sem posições.", setor: "Sem dados de setor." },
   nota_pendente: "O editor de preço médio ainda está no Streamlit.",
-  nota_chat: "O chat da carteira continua no Streamlit por enquanto.",
   avisos: ["Proventos indisponíveis no momento."],
   detalhes: ["Sem cotações ao vivo: valores pelas cotações do snapshot XP."],
 }
@@ -475,6 +475,15 @@ export const provAtivoFixture: ProventosAtivo = {
 }
 
 /** Troca o `fetch`: cada rota (último trecho do caminho) devolve o corpo dado (ou o status, se for número). */
+/** Chat da Visão Geral (rota ``/api/chat/carteira/geral``): textos sintéticos. */
+export const chatGeralFixture: ChatInfo = {
+  titulo: "💬 Converse sobre a carteira", tem_posicoes: true, disponivel: true, mensagem_indisponivel: "Sem provedor.",
+  sugestoes: ["Sugestão sintética"], placeholder: "Pergunte sobre a carteira", espera: "Consultando…",
+  rotulo_reais: "Incluir valores em reais", ajuda_reais: "Ajuda sintética.",
+  cartao: { percentual: { titulo: "Só percentuais", texto: "Sem reais." }, reais: { titulo: "Com reais", texto: "Com reais." } },
+  lembradas: 0, aviso_memoria: null,
+}
+
 export function mockarApi(corpos: Record<string, unknown>, status: Record<string, number> = {}) {
   vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
     const nome = new URL(entrada).pathname.split("/").pop() ?? ""

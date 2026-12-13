@@ -120,7 +120,13 @@ def test_a_view_anexa_o_detalhe_nos_dois_chats():
     fonte_modulo = inspect.getsource(investimentos)
     assert "def _contexto_geral(" in fonte_modulo
     assert "build_context=_contexto_geral" in fonte_modulo
-    assert "bloco_detalhe_armazem(quadro_das_posicoes(posicoes), pergunta)" in fonte_modulo
+    assert "contexto_geral(carteira, proventos, posicoes, pergunta" in fonte_modulo
+    # O contexto da Visão Geral mora em core.chat_carteira_fluxo, que a web
+    # também chama: é lá que a varredura do armazém entra.
+    from core import chat_carteira_fluxo
+    fonte_fluxo = inspect.getsource(chat_carteira_fluxo.contexto_geral)
+    assert "bloco_detalhe_armazem(quadro_das_posicoes(posicoes), pergunta)" in fonte_fluxo
+    assert "bloco_contexto_mercado(ativos_por_classe(posicoes)" in fonte_fluxo
 
 
 def test_prompt_da_analise_explica_o_bloco():
