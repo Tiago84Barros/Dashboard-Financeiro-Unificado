@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/telas/registro", () => ({
   TELAS: [
@@ -11,8 +11,26 @@ vi.mock("@/telas/registro", () => ({
 
 import { Casca } from "./Casca"
 
+/** Seções ocultas que a API devolve; null = a leitura falha (rede fora). */
+let ocultas: string[] | null = null
+let leituraFalhou = false
+
 describe("Casca", () => {
-  beforeEach(() => { window.location.hash = "" })
+  beforeEach(() => {
+    window.location.hash = ""
+    ocultas = null
+    leituraFalhou = false
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      if (!new URL(u, "http://localhost").pathname.endsWith("/api/configuracoes/secoes") || ocultas === null) {
+        throw new TypeError("Failed to fetch")
+      }
+      return new Response(JSON.stringify({
+        fixas: [{ modulo: "a", nome: "Alfa", rotulo: "📊 Alfa" }], opcionais: [], conta_nova: [],
+        ocultas, leitura_falhou: leituraFalhou,
+      }))
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
 
   it("sem hash mostra a tela padrão", () => {
     render(<Casca />)
@@ -28,5 +46,33 @@ describe("Casca", () => {
     act(() => { window.location.hash = "#/b" })
     await waitFor(() => expect(screen.getByText(/Em breve/)).toBeInTheDocument())
     expect(screen.getAllByText("💰 Beta").length).toBeGreaterThan(0)
+  })
+
+  it("seção tirada do menu some do menu e da rota", async () => {
+    ocultas = ["b"]
+    window.location.hash = "#/b"
+    render(<Casca />)
+    await waitFor(() => expect(screen.queryByText("💰 Beta")).toBeNull())
+    expect(screen.getByText("conteúdo da alfa")).toBeInTheDocument()
+  })
+  it("seção fixa nunca sai, mesmo se a lista a trouxer", async () => {
+    ocultas = ["a"]
+    render(<Casca />)
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(screen.getAllByText("📊 Alfa").length).toBeGreaterThan(0)
+  })
+  it("leitura que falhou mostra todas as seções", async () => {
+    ocultas = ["b"]
+    leituraFalhou = true
+    render(<Casca />)
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(screen.getAllByText("💰 Beta").length).toBeGreaterThan(0)
+  })
+  it("relê depois que a aba Geral grava", async () => {
+    render(<Casca />)
+    expect(screen.getAllByText("💰 Beta").length).toBeGreaterThan(0)
+    ocultas = ["b"]
+    act(() => { window.dispatchEvent(new Event("app4:secoes")) })
+    await waitFor(() => expect(screen.queryByText("💰 Beta")).toBeNull())
   })
 })

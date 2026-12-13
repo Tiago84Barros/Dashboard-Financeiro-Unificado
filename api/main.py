@@ -17,6 +17,7 @@ from api.seguranca_escrita import HOST, HOSTS_PERMITIDOS, ORIGENS_LOCAIS, PORT
 from api.telas import (
     chat,
     configuracoes,
+    configuracoes_geral,
     controle_cnpj,
     controle_financeiro,
     dashboard_geral,
@@ -33,7 +34,7 @@ __all__ = ["HOST", "HOSTS_PERMITIDOS", "ORIGENS_LOCAIS", "PORT", "ROTEADORES", "
 ROTEADORES: list[APIRouter] = [
     dashboard_geral.router, controle_cnpj.router, controle_financeiro.router, investimentos.router,
     portfolio_global.router, empresas_americanas.router, empresas_b3.router, fiis.router,
-    configuracoes.router, seguranca_escrita.router, chat.router,
+    configuracoes.router, configuracoes_geral.router, seguranca_escrita.router, chat.router,
 ]
 
 app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)
@@ -43,8 +44,8 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS_PERMITIDOS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ORIGENS_LOCAIS,
-    # POST só existe em /api/chat/ e exige o cabeçalho do token, que o CORS
-    # libera apenas para as origens locais (preflight).
+    # POST só existe em /api/chat/ e /api/configuracoes/ e exige o cabeçalho
+    # do token, que o CORS libera apenas para as origens locais (preflight).
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", seguranca_escrita.CABECALHO],
 )

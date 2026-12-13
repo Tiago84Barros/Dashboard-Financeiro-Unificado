@@ -1,8 +1,9 @@
 """Escrita segura na API local: token de partida, origem e cabeçalho próprio.
 
-A API só escreve o histórico dos chats (decisão do usuário, etapa 8). Toda
+A API escreve o histórico dos chats (etapa 8) e, desde a decisão do usuário
+de 13/12/2026 ("tudo vai para a web"), as gravações de Configurações. Toda
 rota POST depende de ``exigir_token``; um teste percorre as rotas e barra POST
-sem ele ou fora de ``/api/chat/``. Desenho em
+sem ele, fora de ``/api/chat/`` e ``/api/configuracoes/`` ou fora da lista. Desenho em
 ``docs/superpowers/specs/2026-12-13-app4-web-etapa8-chat-design.md``.
 
 Por que três travas:

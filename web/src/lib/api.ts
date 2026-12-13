@@ -49,7 +49,7 @@ function tokenDeEscrita(renovar = false): Promise<Token> {
   return tokenPedido
 }
 
-/** POST da única escrita da API (histórico dos chats), com o token no cabeçalho.
+/** POST das escritas da API (chats e, desde 13/12/2026, Configurações), com o token no cabeçalho.
  * Um 403 pode ser token velho (a API reiniciou): renova uma vez e tenta de novo. */
 export async function postarJson<T>(caminho: string, corpo?: unknown): Promise<T> {
   const enviar = async (renovar: boolean) => {
