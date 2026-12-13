@@ -4,15 +4,18 @@ import { TextoSimples } from "./TextoSimples"
 /** Textos da conversa que a API manda (GET); nada aqui é decidido no navegador. */
 export interface ChatInfo {
   titulo: string
+  /** Texto de abertura (chat do Portfólio B3); os chats da carteira não têm. */
+  intro?: string
   tem_posicoes: boolean
   disponivel: boolean
   mensagem_indisponivel: string
   sugestoes: string[]
   placeholder: string
   espera: string
-  rotulo_reais: string
-  ajuda_reais: string
-  cartao: Record<"percentual" | "reais", { titulo: string; texto: string }>
+  /** Opção de valores em reais e o cartão que a explica: só nos chats da carteira. */
+  rotulo_reais?: string
+  ajuda_reais?: string
+  cartao?: Record<"percentual" | "reais", { titulo: string; texto: string }>
   /** Quantas mensagens a memória guarda; o texto delas não volta à tela. */
   lembradas: number
   aviso_memoria: string | null
@@ -51,7 +54,12 @@ export function Chat({ info, enviar, limpar }: Props) {
 
   if (!info.tem_posicoes) return null
 
-  const titulo = <h3 className="mb-3 text-base font-semibold">{info.titulo}</h3>
+  const titulo = (
+    <>
+      <h3 className="mb-3 text-base font-semibold">{info.titulo}</h3>
+      {info.intro && <p className="mb-3 text-sm" style={suave}>{info.intro}</p>}
+    </>
+  )
   if (!info.disponivel) {
     return (
       <section aria-label="Chat da carteira" className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
@@ -102,20 +110,24 @@ export function Chat({ info, enviar, limpar }: Props) {
     void perguntar(texto)
   }
 
-  const cartao = info.cartao[reais ? "reais" : "percentual"]
+  const cartao = info.cartao?.[reais ? "reais" : "percentual"]
   return (
     <section aria-label="Chat da carteira" className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
       {titulo}
-      <label htmlFor={idReais} className="flex items-center gap-2 text-sm" title={info.ajuda_reais}>
-        <input id={idReais} type="checkbox" checked={reais} disabled={ocupado}
-               onChange={(e) => setReais(e.target.checked)} />
-        {info.rotulo_reais}
-      </label>
-      <div data-testid="chat-cartao" className="my-3 rounded-lg border border-l-[3px] px-3.5 py-3"
-           style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderLeftColor: "var(--cor-invest)" }}>
-        <p className="mb-1 text-[0.8rem] font-bold">{cartao.titulo}</p>
-        <p className="text-xs leading-relaxed" style={suave}>{cartao.texto}</p>
-      </div>
+      {info.rotulo_reais && (
+        <label htmlFor={idReais} className="flex items-center gap-2 text-sm" title={info.ajuda_reais}>
+          <input id={idReais} type="checkbox" checked={reais} disabled={ocupado}
+                 onChange={(e) => setReais(e.target.checked)} />
+          {info.rotulo_reais}
+        </label>
+      )}
+      {cartao && (
+        <div data-testid="chat-cartao" className="my-3 rounded-lg border border-l-[3px] px-3.5 py-3"
+             style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderLeftColor: "var(--cor-invest)" }}>
+          <p className="mb-1 text-[0.8rem] font-bold">{cartao.titulo}</p>
+          <p className="text-xs leading-relaxed" style={suave}>{cartao.texto}</p>
+        </div>
+      )}
       <div className="flex flex-wrap items-start gap-2">
         {info.sugestoes.map((s) => (
           <button key={s} type="button" className={botao} style={corBotao} disabled={ocupado}

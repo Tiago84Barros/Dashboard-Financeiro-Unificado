@@ -1,5 +1,6 @@
 import pandas as pd
 
+import core.chat_portfolio_b3_fluxo as fluxo
 import views.analise_portfolio_b3 as apb3
 
 
@@ -58,7 +59,7 @@ def test_portfolio_fundamentals_uses_reconciled_multiples(monkeypatch):
         apb3._portfolio_fundamentals.clear()
 
     monkeypatch.setattr(
-        apb3._db,
+        fluxo._db,
         "load_multiplos_todos",
         lambda: pd.DataFrame({"Ticker": ["AAA3"], "DY": [0.0], "P/L": [0.0]}),
     )
@@ -72,10 +73,45 @@ def test_portfolio_fundamentals_uses_reconciled_multiples(monkeypatch):
             {},
         )
 
-    monkeypatch.setattr(apb3._recon, "batch_multiplos_reconciliados", fake_reconciled)
-    monkeypatch.setattr(apb3._db, "load_demonstracoes_batch", lambda tickers: {})
+    monkeypatch.setattr(fluxo._recon, "batch_multiplos_reconciliados", fake_reconciled)
+    monkeypatch.setattr(fluxo._db, "load_demonstracoes_batch", lambda tickers: {})
 
     fund = apb3._portfolio_fundamentals(("AAA3",))
 
     assert fund["AAA3"]["DY"] == 0.075
     assert fund["AAA3"]["P/L"] == 12.5
+
+
+def test_contexto_do_core_junta_base_camada_ampla_conjuntura_e_veredito(monkeypatch):
+    """Streamlit e web montam o contexto pela mesma função, na mesma ordem."""
+    import core.contexto_mercado as cm
+
+    visto: dict = {}
+    model = {"items": [{"ticker": "BBBB4", "weight": 0.5}, {"ticker": "AAAA3", "weight": 0.5}]}
+
+    def ampla(**kw):
+        visto["ampla"] = kw
+        return kw["base_context"] + "|AMPLA", {"mentioned_tickers": ["CCCC11"]}
+
+    monkeypatch.setattr(fluxo, "documentos_da_pergunta", lambda *a: "DOCS")
+    monkeypatch.setattr(fluxo, "contexto_base",
+                        lambda model, state, macro, fund, consol, w, cob, rag: f"BASE[{rag}]")
+    monkeypatch.setattr(fluxo, "build_llm_context_for_portfolio_chat", ampla)
+    monkeypatch.setattr(cm, "conjuntura_da_carteira", lambda mercado, items: f"CONJ-{mercado}")
+    monkeypatch.setattr(fluxo, "veredito_do_chat",
+                        lambda items, mencionados: (f"|VER{mencionados}", {"AAAA3": {}}))
+    hist = [{"role": "user", "content": "antes"}]
+    texto, avaliacoes, meta = fluxo.contexto(model, "pergunta", hist, {}, {}, fund={})
+    assert texto == "BASE[DOCS]|AMPLA\n\nCONJ-b3|VER['CCCC11']"
+    assert avaliacoes == {"AAAA3": {}}
+    assert meta == {"mentioned_tickers": ["CCCC11"]}
+    assert visto["ampla"]["history"] is hist
+    assert visto["ampla"]["portfolio_tickers"] == ["BBBB4", "AAAA3"]
+
+
+def test_responder_do_core_tira_o_bloco_de_graficos(monkeypatch):
+    monkeypatch.setattr(fluxo, "chat_coerente", lambda *a: 'Texto.\n```charts\n[{"type": "bar"}]\n```')
+    monkeypatch.setattr(fluxo, "aviso_ancoragem", lambda resposta, ctx, p: "")
+    resposta, diretivas, aviso = fluxo.responder("CTX", [], "p", {})
+    assert "charts" not in resposta and resposta.strip() == "Texto."
+    assert aviso == ""

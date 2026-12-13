@@ -1,16 +1,17 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { Chat } from "@/kit/Chat"
 import { KpiCard } from "@/kit/KpiCard"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { corDoTom } from "@/lib/tons"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import type { Tom } from "@/types"
-import { buscarAvaliacaoB3 } from "./api"
+import { buscarAvaliacaoB3, buscarChatPortfolioB3, enviarChatPortfolioB3, limparChatPortfolioB3 } from "./api"
 import type { AvaliacaoB3, CardCarteiraB3, CardMacroB3, ItemAvaliacaoB3 } from "./tipos"
 
 // Aba 🧠 Avaliação de Portfólio da B3 (etapa 6d1). Só leitura: a carteira salva, o portão
-// gravado nela e o cenário macro saem prontos da API. A análise por LLM, os relatórios
-// por empresa e o chat continuam no Streamlit.
+// gravado nela e o cenário macro saem prontos da API. A análise por LLM e os relatórios
+// por empresa continuam no Streamlit; o chat da carteira salva vem por último.
 
 const suave = { color: "var(--texto-suave)" }
 const caixa = { borderColor: "var(--borda)", background: "var(--cartao)" }
@@ -55,7 +56,22 @@ function Avaliacao({ d }: { d: AvaliacaoB3 }) {
       )}
       {d.macro && <Macro m={d.macro} />}
       <DetalhesTecnicos detalhes={d.detalhes} />
+      {d.estado === "ok" && <ChatPortfolioB3 />}
     </div>
+  )
+}
+
+/** Chat da carteira salva, por último na aba (como no Streamlit). Os gráficos
+ * que a IA pede ficam no Streamlit; aqui vai só o texto. */
+function ChatPortfolioB3() {
+  return (
+    <CarregaDados buscar={buscarChatPortfolioB3} chave="chat-portfolio-b3">
+      {(info) => (
+        <Chat info={info}
+          enviar={(pergunta) => enviarChatPortfolioB3(pergunta)}
+          limpar={limparChatPortfolioB3} />
+      )}
+    </CarregaDados>
   )
 }
 

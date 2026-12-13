@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { AbaAvaliacaoB3 } from "./Avaliacao"
 import type { AvaliacaoB3 } from "./tipos"
@@ -39,11 +39,27 @@ const ok: AvaliacaoB3 = {
   },
 }
 
+const chat = {
+  titulo: "💬 Tire Dúvidas sobre o Portfólio", intro: "Introdução sintética do chat.",
+  tem_posicoes: true, disponivel: true, mensagem_indisponivel: "Indisponível.", sugestoes: [],
+  placeholder: "Pergunte sobre o portfólio…", espera: "Consultando…", lembradas: 0, aviso_memoria: null,
+}
+
 function mockar(corpo: unknown, status = 200) {
-  const fn = vi.fn(async (_u: string) => new Response(JSON.stringify(corpo), { status }))
+  const fn = vi.fn(async (u: string, _init?: RequestInit) => {
+    const caminho = new URL(u).pathname
+    if (caminho === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
+    if (caminho === "/api/chat/portfolio-b3/mensagem") {
+      return new Response(JSON.stringify({ resposta: "Resposta sintética.", aviso_ancoragem: null,
+                                           aviso_memoria: null, lembradas: 2 }))
+    }
+    if (caminho.startsWith("/api/chat/")) return new Response(JSON.stringify(chat))
+    return new Response(JSON.stringify(corpo), { status })
+  })
   vi.stubGlobal("fetch", fn)
   return fn
 }
+const caminhos = (fn: ReturnType<typeof mockar>) => fn.mock.calls.map((c) => new URL(c[0]).pathname)
 
 describe("AbaAvaliacaoB3", () => {
   it("monta carteira, portão e cenário macro com a cor no delta", async () => {
@@ -73,24 +89,43 @@ describe("AbaAvaliacaoB3", () => {
 
     expect(within(screen.getByRole("list", { name: "Avisos" })).getByText(/Aviso sintético/)).toBeTruthy()
     expect(screen.getByText(/Detalhe sintético/)).toBeTruthy()
+    expect(await screen.findByText(chat.titulo)).toBeTruthy()
     expect(screen.queryByRole("status")).toBeNull()
   })
 
+  it("o chat da carteira salva vem por último e pergunta só o texto", async () => {
+    const fn = mockar(ok)
+    render(<AbaAvaliacaoB3 />)
+    const secao = (await screen.findByText(chat.titulo)).closest("section")!
+    expect(within(secao).getByText(chat.intro)).toBeTruthy()
+    expect(within(secao).queryByRole("checkbox")).toBeNull()
+    const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
+    expect(caixa.getAttribute("placeholder")).toBe(chat.placeholder)
+    fireEvent.change(caixa, { target: { value: "Qual o DY médio?" } })
+    fireEvent.submit(caixa.closest("form")!)
+    expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
+    const post = fn.mock.calls.find((c) => new URL(c[0]).pathname === "/api/chat/portfolio-b3/mensagem")!
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ pergunta: "Qual o DY médio?" })
+    expect((post[1]!.headers as Record<string, string>)["X-Token"]).toBe("t")
+  })
+
   it("sem carteira mostra só a mensagem", async () => {
-    mockar({ ...ok, estado: "sem_carteira", mensagem: "Nenhuma carteira salva ainda.", avisos: [], detalhes: [],
+    const fn = mockar({ ...ok, estado: "sem_carteira", mensagem: "Nenhuma carteira salva ainda.", avisos: [], detalhes: [],
              carteira: null, portao: null, macro: null })
     render(<AbaAvaliacaoB3 />)
     expect((await screen.findByText("Nenhuma carteira salva ainda.")).closest("[role=status]")).toBeTruthy()
     expect(screen.queryByRole("list", { name: "Empresas da carteira" })).toBeNull()
     expect(screen.queryByText("Portão de inteligência")).toBeNull()
+    expect(caminhos(fn).filter((c) => c.startsWith("/api/chat/"))).toEqual([])
   })
 
   it("carteira defasada mostra só o motivo, como o Streamlit", async () => {
-    mockar({ ...ok, estado: "defasada", mensagem: "Carteira salva com a versão X.", avisos: [], detalhes: [],
+    const fn = mockar({ ...ok, estado: "defasada", mensagem: "Carteira salva com a versão X.", avisos: [], detalhes: [],
              carteira: null, portao: null, macro: null })
     render(<AbaAvaliacaoB3 />)
     expect((await screen.findByText("Carteira salva com a versão X.")).closest("[role=status]")).toBeTruthy()
     expect(screen.queryByRole("region", { name: "Carteira Sintética" })).toBeNull()
+    expect(caminhos(fn).filter((c) => c.startsWith("/api/chat/"))).toEqual([])
   })
 
   it("erro da API vira mensagem de falha", async () => {

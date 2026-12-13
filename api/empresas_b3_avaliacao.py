@@ -6,8 +6,8 @@ cartões e itens, a cobertura de documentos CVM e o cenário macro. O bloco do
 portão da Inteligência dos Ativos na criação sai de
 ``core.portao_inteligencia_texto.salvo``.
 
-Fica no Streamlit: a análise qualitativa por LLM, o relatório por empresa e o
-chat. A API não registra lacuna: o que o Streamlit manda para a aba Restrições
+Fica no Streamlit: a análise qualitativa por LLM e o relatório por empresa. O
+chat da aba é ``api.chat_portfolio_b3``. A API não registra lacuna: o que o Streamlit manda para a aba Restrições
 vai aqui em ``avisos`` e ``detalhes``.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ from core.portfolio_staleness import texto_defasagem
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-NOTA_STREAMLIT = ("A análise qualitativa por LLM, os relatórios por empresa e o chat "
+NOTA_STREAMLIT = ("A análise qualitativa por LLM e os relatórios por empresa "
                   "continuam no Streamlit (Empresas B3 → 🧠 Avaliação de Portfólio).")
 
 _TTL_S = 60.0

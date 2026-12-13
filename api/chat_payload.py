@@ -230,24 +230,39 @@ def responder(classe: str, pergunta: str, valores_reais: bool) -> dict[str, Any]
     if not tickers:
         raise TelaIndisponivel(SEM_POSICOES)
     chave = fluxo.chave_da_conversa(classe, tickers)
+
+    def gerar(historico: list[dict[str, str]]) -> tuple[str, str | None]:
+        from api.inteligencia_payload import _analisar
+        if classe == "geral":
+            contexto = fluxo.contexto_geral(carteira, _proventos(), posicoes, pergunta,
+                                            valores_reais=valores_reais)
+        else:
+            contexto = _contexto_da_classe(classe, posicoes, pergunta, valores_reais)
+        # Como no Streamlit: o Tesouro não tem decisão da Inteligência.
+        vereditos = (None if classe == "tesouro" else
+                     fluxo.vereditos_da_carteira(carteira, posicoes, _analisar))
+        contexto, avaliacoes = fluxo.com_veredito(contexto, vereditos, pergunta)
+        return fluxo.responder(classe, contexto, historico, pergunta, avaliacoes)
+
+    return conversar(chave, uid, pergunta, gerar, "Chat da carteira não respondeu")
+
+
+def conversar(chave: str, uid: str, pergunta: str,
+              gerar: Callable[[list[dict[str, str]]], tuple[str, str | None]],
+              falha: str) -> dict[str, Any]:
+    """Um turno de qualquer chat da web: memória, resposta e gravação.
+
+    ``gerar`` recebe a conversa anterior e devolve (resposta, aviso de
+    ancoragem); roda marcado por ``pedido_interativo``. Falha vira texto fixo
+    e o log leva só a classe do erro.
+    """
     with _trava_escrita:
         historico, pendentes, lido = _historico(chave, uid)
         try:
-            from api.inteligencia_payload import _analisar
             with pedido_interativo():
-                if classe == "geral":
-                    contexto = fluxo.contexto_geral(carteira, _proventos(), posicoes, pergunta,
-                                                    valores_reais=valores_reais)
-                else:
-                    contexto = _contexto_da_classe(classe, posicoes, pergunta, valores_reais)
-                # Como no Streamlit: o Tesouro não tem decisão da Inteligência.
-                vereditos = (None if classe == "tesouro" else
-                             fluxo.vereditos_da_carteira(carteira, posicoes, _analisar))
-                contexto, avaliacoes = fluxo.com_veredito(contexto, vereditos, pergunta)
-                resposta, aviso = fluxo.responder(classe, contexto, historico, pergunta,
-                                                  avaliacoes)
+                resposta, aviso = gerar(historico)
         except Exception as exc:  # noqa: BLE001 - provedor fora do ar, timeout
-            _avisar("Chat da carteira não respondeu", exc)
+            _avisar(falha, exc)
             raise TelaIndisponivel(fluxo.FALHA_RESPOSTA) from exc
         turnos = [{"role": "user", "content": pergunta},
                   {"role": "assistant", "content": resposta}]
@@ -275,8 +290,13 @@ def limpar(classe: str) -> dict[str, Any]:
     tickers = _tickers(_posicoes_da_classe(classe, _carteira().get("posicoes") or []))
     if not tickers:
         return {"ok": True}
+    apagar(fluxo.chave_da_conversa(classe, tickers), uid)
+    return {"ok": True}
+
+
+def apagar(chave: str, uid: str) -> None:
+    """Apaga a conversa salva e os turnos pendentes dela."""
     from core import chat_repository
-    chave = fluxo.chave_da_conversa(classe, tickers)
     with _trava_escrita:
         try:
             chat_repository.clear(chave, uid=uid)
@@ -284,4 +304,3 @@ def limpar(classe: str) -> dict[str, Any]:
             _avisar("Não foi possível limpar o chat", exc)
             raise TelaIndisponivel(fluxo.MEMORIA_INDISPONIVEL) from exc
         _pendentes.pop((uid, chave), None)
-    return {"ok": True}

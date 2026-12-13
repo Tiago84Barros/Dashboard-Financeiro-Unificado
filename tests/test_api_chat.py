@@ -162,7 +162,9 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
             chamadas = [d.call for d in rota.dependant.dependencies]
             assert exigir_token in chamadas, rota.path
     assert sorted(escritas) == ["/api/chat/carteira/{classe}/limpar",
-                                "/api/chat/carteira/{classe}/mensagem"]
+                                "/api/chat/carteira/{classe}/mensagem",
+                                "/api/chat/portfolio-b3/limpar",
+                                "/api/chat/portfolio-b3/mensagem"]
 
 
 # -- conversa ---------------------------------------------------------------------
