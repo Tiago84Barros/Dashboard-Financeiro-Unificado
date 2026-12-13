@@ -170,3 +170,192 @@ def test_rota_http_e_validacao_dos_parametros():
     assert cliente.get("/api/fiis/disponiveis", params={"pvp_max": 2}).status_code == 422
     assert cliente.get("/api/fiis/disponiveis", params={"limite": 0}).status_code == 422
     assert cliente.post("/api/fiis/disponiveis").status_code == 405
+
+
+# ── Etapa 7b: aba 🔎 Busca de ativo ──────────────────────────────────────────
+
+def _detalhe(tk: str = "DDDD11", tipo: str = "Tijolo") -> pd.Series:
+    return pd.Series({
+        "Ticker": tk, "Nome": f"Fundo {tk}", "Segmento": "Logística", "Tipo": tipo,
+        "Preço": 100.0, "P/VP": .95, "DY_12m": .09, "Liquidez_Diaria": 1_500_000.0,
+        "Patrimonio": 2.5e9, "VPA": 105.0, "Cotistas": 123456, "Gestao": "Ativa",
+        "Pct_Imoveis": .8, "Pct_Papel": .1, "Pct_Caixa": .1, "Pct_Fundos": None,
+        "Vacancia": .05, "Vacancia_Ref": "06/2026", "Num_Imoveis": 3, "Score": 70.0,
+    })
+
+
+def _mensal(pvp: bool = True) -> pd.DataFrame:
+    df = pd.DataFrame({
+        "Data": pd.to_datetime(["2026-01-31", "2026-02-28", "2026-03-31"]),
+        "VPA": [100.0, 101.0, 102.0],
+        "P/VP": [.9, .92, .94] if pvp else [None, None, None],
+    })
+    return df
+
+
+def _imoveis() -> pd.DataFrame:
+    return pd.DataFrame({
+        "Imóvel": ["Galpão A", "Galpão B", "Galpão C"], "Área_m2": [1000.0, 2000.0, None],
+        "Vacância": [0.0, .1, None], "Cidade": ["Cidade X", "Cidade Y", "Cidade Z"],
+        "UF": ["SP", "SP", "MG"], "Região": ["Sudeste", "Sudeste", None],
+        "Segmento": ["Logística"] * 3, "Pct_Receita": [.5, .3, .2], "Fonte": ["sintética"] * 3,
+    })
+
+
+@pytest.fixture
+def busca(monkeypatch):
+    chamados = {"imoveis": 0}
+
+    def imoveis(_tk):
+        chamados["imoveis"] += 1
+        return _imoveis()
+
+    monkeypatch.setattr(fp._mr, "load_fii_one", lambda tk: _detalhe(tk))
+    monkeypatch.setattr(fp._mr, "load_fii_metrics_mensal", lambda _tk: _mensal())
+    monkeypatch.setattr(fp._mr, "load_fii_series", lambda tks: {"dividendos": {
+        tks[0]: [(pd.Timestamp("2026-02-15"), .8), (pd.Timestamp("2026-01-15"), .7)]}})
+    monkeypatch.setattr(fp._mr, "load_fii_imoveis", imoveis)
+    return chamados
+
+
+def test_busca_usa_as_mesmas_regras_da_tela(busca):
+    out = fp.montar_busca("DDDD11")
+    json.dumps(out)
+    universo = fii_tela.montar_universo(_inputs(), False)
+    assert [(o["rotulo"], o["valor"]) for o in out["opcoes"]] == fii_tela.opcoes_busca(universo.df)
+    assert out["ticker"] == "DDDD11"
+    assert out["legenda"] == fii_tela.TEXTO_BUSCA_LEGENDA
+    assert out["cabecalho"] == "DDDD11 · Fundo DDDD11"
+    assert out["tags"] == "Tijolo · Logística · Ativa"
+    d = fii_tela.kpis_da_vitrine(_detalhe(), universo.df, "DDDD11")
+    painel = fii_tela.kpis_busca(d)
+    assert out["kpis"] == json.loads(json.dumps(fp._json_seguro(painel["kpis"])))
+    assert [k["id"] for k in out["kpis"]] == [
+        "preco", "pvp", "dy", "vpa", "patrimonio", "cotistas", "vacancia", "liquidez"]
+    for det in painel["detalhes"]:
+        assert det["texto"] in out["detalhes"]
+    assert out["historico"]["vazio"] is None
+    assert [p["valor"] for p in out["historico"]["pvp"]] == [.9, .92, .94]
+    assert out["historico"]["vpa"][0] == {"data": "2026-01-31", "valor": 100.0}
+    assert out["proventos"] == [{"data": "2026-01-15", "valor": .7},
+                                {"data": "2026-02-15", "valor": .8}]
+    assert out["composicao"] == [{"classe": k, "valor": v}
+                                 for k, v in fii_tela.composicao_busca(d).items()]
+    im = out["imoveis"]
+    assert im["detem"] is True and busca["imoveis"] == 1
+    assert im["resumo"]["n"] == 3 and im["resumo"]["regioes"] == 1
+    assert im["linhas"][0]["vacancia"] == "0.00%" and im["linhas"][2]["area"] == "—"
+    assert im["por_regiao"] == [{"regiao": "Sudeste", "n": 2}]
+    assert out["avisos"] == []
+
+
+def test_busca_sem_ticker_abre_o_maior_score_e_ticker_fora_avisa(busca):
+    universo = fii_tela.montar_universo(_inputs(), False)
+    primeiro = fii_tela.opcoes_busca(universo.df)[0][1]
+    assert fp.montar_busca()["ticker"] == primeiro
+    out = fp.montar_busca("ZZZZ11")
+    assert out["ticker"] == primeiro
+    assert fp.AVISO_TICKER_FORA.format(tk="ZZZZ11") in out["avisos"]
+
+
+def test_busca_fii_de_papel_nao_le_imoveis(busca, monkeypatch):
+    monkeypatch.setattr(fp._mr, "load_fii_one", lambda tk: _detalhe(tk, tipo="Papel"))
+    out = fp.montar_busca("CCCC11")
+    assert out["imoveis"] == {"detem": False, "texto": fii_tela.texto_sem_imoveis("papel"),
+                              "resumo": None, "linhas": [], "por_regiao": []}
+    assert busca["imoveis"] == 0
+    vac = next(k for k in out["kpis"] if k["id"] == "vacancia")
+    assert vac["valor"] == "n/a"
+
+
+def test_busca_lacunas_viram_avisos_sem_gravar(busca, monkeypatch):
+    monkeypatch.setattr(fp._mr, "load_fii_metrics_mensal", lambda _tk: _mensal(pvp=False))
+    monkeypatch.setattr(fp._mr, "load_fii_imoveis", lambda _tk: pd.DataFrame())
+    monkeypatch.setattr(fp._mr, "load_fii_series", lambda _t: {"dividendos": {}})
+    out = fp.montar_busca("DDDD11")
+    assert fii_tela.lacuna_pvp_mensal(False)["texto"] in out["avisos"]
+    assert out["historico"]["pvp_indisponivel"] == fii_tela.TEXTO_SERIE_INDISPONIVEL
+    assert fii_tela.lacuna_imoveis_nao_coletados()["texto"] in out["avisos"]
+    assert out["imoveis"]["resumo"]["regioes"] == "—"
+    assert out["proventos"] == []
+
+    vazio = pd.DataFrame(columns=["Data", "VPA", "P/VP"])
+    monkeypatch.setattr(fp._mr, "load_fii_metrics_mensal", lambda _tk: vazio)
+    out = fp.montar_busca("DDDD11")
+    assert out["historico"]["vazio"] == fii_tela.TEXTO_SEM_HISTORICO
+    assert fii_tela.lacuna_sem_serie_mensal()["texto"] in out["avisos"]
+
+    monkeypatch.setattr(fp._mr, "load_fii_one", lambda _tk: pd.Series(dtype=object))
+    out = fp.montar_busca("DDDD11")
+    assert out["vazio"] == fii_tela.TEXTO_INDISPONIVEL
+    assert out["avisos"] == [fii_tela.lacuna_sem_dados("DDDD11")["texto"]]
+
+
+def test_busca_falhas_de_leitura_nomeiam_a_fonte(busca, monkeypatch):
+    def falha(*_a, **_k):
+        raise RuntimeError("sintético")
+
+    monkeypatch.setattr(fp._mr, "load_fii_metrics_mensal", falha)
+    monkeypatch.setattr(fp._mr, "load_fii_series", falha)
+    monkeypatch.setattr(fp._mr, "load_fii_imoveis", falha)
+    out = fp.montar_busca("DDDD11")
+    assert "Leitura do histórico mensal: RuntimeError." in out["detalhes"]
+    assert "Leitura dos proventos: RuntimeError." in out["detalhes"]
+    assert "Leitura dos imóveis: RuntimeError." in out["detalhes"]
+    assert out["kpis"]
+
+    monkeypatch.setattr(fp._mr, "load_fii_methodology_inputs", falha)
+    out = fp.montar_busca("DDDD11")
+    assert out["vazio"] == fii_tela.TEXTO_INDISPONIVEL
+    assert out["avisos"] == [fp.AVISO_FALHA_LEITURA]
+
+
+def test_busca_universo_vazio(busca, monkeypatch):
+    monkeypatch.setattr(fp._mr, "load_fii_methodology_inputs", lambda *_a, **_k: pd.DataFrame())
+    out = fp.montar_busca()
+    assert out["vazio"] == fii_tela.TEXTO_INDISPONIVEL
+    assert out["avisos"] == [fii_tela.lacuna_busca_sem_fiis()["texto"]]
+
+
+def test_rota_http_da_busca(busca):
+    r = cliente.get("/api/fiis/busca", params={"ticker": "DDDD11"})
+    assert r.status_code == 200 and r.json()["ticker"] == "DDDD11"
+    assert cliente.get("/api/fiis/busca", params={"ticker": "X" * 17}).status_code == 422
+    assert cliente.post("/api/fiis/busca").status_code == 405
+
+
+def test_busca_falha_dos_imoveis_nao_vira_zero_nem_lacuna_de_coleta(busca, monkeypatch):
+    """Falha de leitura não é carteira vazia: o número fica desconhecido."""
+    def falha(_tk):
+        raise RuntimeError("fonte fora")
+
+    def detalhe(tk):
+        d = _detalhe(tk)
+        d["Num_Imoveis"] = None
+        return d
+
+    monkeypatch.setattr(fp._mr, "load_fii_one", detalhe)
+    monkeypatch.setattr(fp._mr, "load_fii_imoveis", falha)
+    out = fp.montar_busca("DDDD11")
+    json.dumps(out)
+    im = out["imoveis"]
+    assert im["detem"] is True
+    assert im["resumo"] == {"n": "—", "regioes": "—", "area": "—"}
+    assert im["linhas"] == [] and im["por_regiao"] == []
+    assert fii_tela.lacuna_imoveis_nao_coletados()["texto"] not in out["avisos"]
+    assert fp.AVISO_FALHA_IMOVEIS in out["avisos"]
+
+
+def test_busca_falha_dos_imoveis_mantem_o_numero_da_ficha(busca, monkeypatch):
+    def detalhe(tk):
+        d = _detalhe(tk)
+        d["Num_Imoveis"] = 7
+        return d
+
+    def falha(_tk):
+        raise RuntimeError("fonte fora")
+
+    monkeypatch.setattr(fp._mr, "load_fii_one", detalhe)
+    monkeypatch.setattr(fp._mr, "load_fii_imoveis", falha)
+    out = fp.montar_busca("DDDD11")
+    assert out["imoveis"]["resumo"]["n"] == 7
