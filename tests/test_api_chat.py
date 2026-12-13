@@ -165,6 +165,8 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/ativo/{mercado}/{ticker}/mensagem",
                                 "/api/chat/cartao-credito/limpar",
                                 "/api/chat/cartao-credito/mensagem",
+                                "/api/chat/carteira-fii/limpar",
+                                "/api/chat/carteira-fii/mensagem",
                                 "/api/chat/carteira/{classe}/limpar",
                                 "/api/chat/carteira/{classe}/mensagem",
                                 "/api/chat/controle-financeiro/limpar",

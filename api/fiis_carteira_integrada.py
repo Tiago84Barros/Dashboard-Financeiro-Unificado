@@ -7,8 +7,10 @@ e o mesmo portão da Inteligência dos Ativos. As regras moram em ``core``; aqui
 só a ordem das chamadas, que é a mesma da tela -- quem mudar uma muda a outra
 (``tests/test_api_fiis_carteira_integrada.py`` confere os dois caminhos).
 
-A API não grava nada e não chama LLM: salvar a carteira-modelo, o chat e o
-download da revisão seguem no Streamlit. O que a tela registra como lacuna
+A montagem não grava nada e não chama LLM: salvar a carteira-modelo e o
+download da revisão seguem no Streamlit. O chat da carteira (``api/chat_carteira_fii``)
+pede a esta montagem os mesmos insumos que a tela passa a ``_render_fii_chat``,
+por ``insumos_do_chat``. O que a tela registra como lacuna
 (``aviso_lacuna``) ou detalhe técnico (``detalhe_tecnico``) vai aqui em
 ``avisos`` e ``detalhes``, sem registro: quem registra é o Streamlit.
 """
@@ -30,6 +32,7 @@ import core.portao_inteligencia_texto as portao
 import core.revisao_carteira as revisao
 from api.comum import proteger_logger
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
+from core import chat_carteira_fii_fluxo as _fluxo_chat
 from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
 from core.fii_carteira_protegida import montar_carteira_com_concessao
@@ -71,8 +74,8 @@ proteger_logger(_log)
 
 AVISO_FALHA_INESPERADA = "A Seleção integrada não pôde ser montada agora."
 NOTA_FORA_DA_WEB = (
-    "O chat da carteira, salvar a carteira-modelo e o download da revisão "
-    "seguem no Streamlit, na aba 💼 Carteira-modelo da Seleção de FIIs."
+    "Salvar a carteira-modelo e o download da revisão seguem no Streamlit, "
+    "na aba 💼 Carteira-modelo da Seleção de FIIs."
 )
 NOTA_DEMORA = (
     "A montagem testa centenas de combinações e pode levar até um minuto. "
@@ -503,6 +506,7 @@ def _saida_vazia() -> dict:
         "publicavel": None, "macro": None, "tabela": None, "kpis": None,
         "nota_parcial": None, "cenarios": None, "composicao": None, "criterio": None,
         "explicacoes": None, "nota_fora_da_web": NOTA_FORA_DA_WEB, "selecao": None,
+        "conversa": None,
     }
 
 
@@ -518,7 +522,19 @@ def montar_integrada(preferences: dict) -> dict:
     return _json_seguro(out)
 
 
-def _montar_integrada(preferences: dict, out: dict) -> None:
+def insumos_do_chat(preferences: dict) -> dict | None:
+    """Os insumos que a tela passa a ``_render_fii_chat``: itens, universo
+    pontuado, metodologia, resultado, cenário, explicações e preços.
+
+    ``None`` quando a montagem para antes da seleção (leitura falhou, universo
+    vazio, revisão sem itens): aí a tela também não mostra o chat."""
+    insumos: dict = {}
+    _montar_integrada(preferences, _saida_vazia(), insumos)
+    return insumos or None
+
+
+def _montar_integrada(preferences: dict, out: dict,
+                      insumos_chat: dict | None = None) -> None:
     scenario = preferences["scenario"]
     portfolio_policy = preferences["portfolio_policy"]
     eligibility_policy = preferences["eligibility_policy"]
@@ -755,6 +771,9 @@ def _montar_integrada(preferences: dict, out: dict) -> None:
     # O ``st.session_state["fii_port"]`` da tela: a seleção que a aba
     # Retrospectiva mede. A web o devolve para a própria tela reenviar.
     out["selecao"] = [{"ticker": t, "peso": float(w)} for t, w in weights.items()] or None
+    # A conversa do chat sobre esta seleção: a web a reenvia e o chat confere que a
+    # remontagem ainda dá a seleção mostrada (``api.chat_carteira_fii``).
+    out["conversa"] = _fluxo_chat.chave_conversa(items, scenario) if items else None
     precos = _mr.load_precos_mensais(tuple(sorted(set(weights) | {"XFIX11", "BOVA11"})))
     explicacoes = build_selection_reports(items, scored, scenario=scenario, prices=precos)
     if parcial:
@@ -766,3 +785,10 @@ def _montar_integrada(preferences: dict, out: dict) -> None:
                                         pode_publicar=bool(result.get("can_publish"))),
     }
     out["explicacoes"] = [_explicacao(e, i) for i, e in enumerate(explicacoes)]
+    if insumos_chat is not None:
+        # Os mesmos argumentos de ``_render_fii_chat`` na tela.
+        insumos_chat.update(
+            items=items, scored=scored,
+            methodology_rows=inputs.to_dict("records"), result=result,
+            scenario=scenario, reports=explicacoes, prices=precos,
+            scenario_provenance=preferences.get("scenario_provenance") or {})

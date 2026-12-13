@@ -8,6 +8,7 @@ import type { CarteiraSpec, DisponiveisFii, MontagemIntegrada, SpecIntegrada } f
 beforeEach(() => { window.location.hash = "#/fiis?aba=carteira" })
 afterEach(() => { vi.unstubAllGlobals() })
 
+const CONVERSA = "fii_portfolio:" + "a".repeat(24)
 const disponiveis: DisponiveisFii = {
   titulo: "Seleção de FIIs", subtitulo: "Subtítulo sintético.", nota: "Nota sintética.",
   metadados: [], legenda: "Legenda.", avisos: [], detalhes: [], vazio: null, aprovado: null,
@@ -39,7 +40,7 @@ const spec: SpecIntegrada = {
   macro_modo_rotulo: "Postura macro",
   macro_modos: [{ valor: "moderate", rotulo: "Moderada" }, { valor: "strong", rotulo: "Forte" }],
   macro_modo_padrao: "moderate", macro_modo_ajuda: "Ajuda da postura.",
-  nota_fora_da_web: "Chat e salvar seguem no Streamlit.", nota_demora: "A montagem leva alguns segundos.",
+  nota_fora_da_web: "Salvar segue no Streamlit.", nota_demora: "A montagem leva alguns segundos.",
 }
 
 const card = (label: string, value: string, accent = "#00C896") => ({ label, value, sub: null, sub_color: "#999", accent })
@@ -78,8 +79,9 @@ const montagem: MontagemIntegrada = {
       papel: "Âncora de renda.", ressalvas: ["Ressalva sintética."], evidencia: "Evidência sintética.",
     },
   ],
-  nota_fora_da_web: "Chat e salvar seguem no Streamlit.",
+  nota_fora_da_web: "Salvar segue no Streamlit.",
   selecao: [{ ticker: "SINT0011", peso: 0.125 }, { ticker: "SINT0111", peso: 0.1 }],
+  conversa: CONVERSA,
 }
 
 const validacaoMinima = {
@@ -94,16 +96,32 @@ const retroVazia = {
 
 type Resposta = { corpo: unknown; status?: number }
 
+const chatInfo = {
+  titulo: "💬 Tire dúvidas sintéticas", intro: "Introdução sintética do chat.",
+  tem_posicoes: true, disponivel: true, mensagem_indisponivel: "Indisponível.", sugestoes: ["Por que este peso?"],
+  placeholder: "Pergunte sobre a seleção…", espera: "Consultando…", lembradas: 0, aviso_memoria: null,
+}
+let posts: { caminho: string; corpo: unknown }[] = []
+
 function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
-  const fn = vi.fn(async (entrada: string) => {
-    const r = await resposta(new URL(entrada))
+  posts = []
+  const fn = vi.fn(async (entrada: string, init?: RequestInit) => {
+    const u = new URL(entrada, "http://localhost")
+    if (u.pathname === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
+    if (init?.method === "POST") {
+      posts.push({ caminho: u.pathname, corpo: init.body ? JSON.parse(String(init.body)) : null })
+      return new Response(JSON.stringify(u.pathname.endsWith("/limpar") ? { ok: true }
+        : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
+    }
+    const r = await resposta(u)
     return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
   })
   vi.stubGlobal("fetch", fn)
-  return () => fn.mock.calls.map(([u]) => new URL(u))
+  return () => fn.mock.calls.map(([u]) => new URL(u, "http://localhost"))
 }
 
 const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
+  if (u.pathname === "/api/chat/carteira-fii") return { corpo: chatInfo }
   if (u.pathname.endsWith("/integrada/montar")) return { corpo: m }
   if (u.pathname.endsWith("/carteira/integrada")) return { corpo: spec }
   if (u.pathname.endsWith("/carteira/liquidez")) return { corpo: specCarteira }
@@ -237,6 +255,58 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     const pedido = chamadas().find((u) => u.pathname.endsWith("/retrospectiva/selecao"))!
     expect(pedido.searchParams.get("tickers")).toBe("SINT0011,SINT0111")
     expect(pedido.searchParams.get("pesos")).toBe("0.125,0.1")
+  })
+
+  it("depois de montar, o chat conversa com os critérios da montagem", async () => {
+    const chamadas = mockar((u) => rota(u))
+    render(<TelaFiis />)
+    expect(screen.queryByText(chatInfo.titulo)).toBeNull()  // sem carteira, sem chat
+    fireEvent.change(await screen.findByLabelText("Número de FIIs"), { target: { value: "10" } })
+    fireEvent.click(await botaoMontar())
+    const secao = (await screen.findByText(chatInfo.titulo)).closest("section")!
+    const leitura = chamadas().find((u) => u.pathname === "/api/chat/carteira-fii")!
+    expect(leitura.searchParams.get("n_ativos")).toBe("10")
+    expect(leitura.searchParams.get("macro_mode")).toBe("moderate")
+    expect(leitura.searchParams.get("conversa")).toBe(CONVERSA)
+
+    // Critério mexido depois da montagem não muda a conversa: ela é sobre a carteira mostrada.
+    fireEvent.change(screen.getByLabelText("Número de FIIs"), { target: { value: "12" } })
+    const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
+    fireEvent.change(caixa, { target: { value: "Por que SINT0011?" } })
+    fireEvent.submit(caixa.closest("form")!)
+    expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
+    expect(posts).toHaveLength(1)
+    expect(posts[0].caminho).toBe("/api/chat/carteira-fii/mensagem")
+    const corpo = posts[0].corpo as { pergunta: string; criterios: Record<string, unknown>; conversa: string }
+    expect(corpo.pergunta).toBe("Por que SINT0011?")
+    expect(corpo.conversa).toBe(CONVERSA)
+    expect(corpo.criterios.n_ativos).toBe(10)
+    expect(corpo.criterios.imoveis).toBe(false)
+    expect(corpo.criterios.macro_mode).toBe("moderate")
+
+    fireEvent.click(within(secao).getByRole("button", { name: /Limpar/ }))
+    await waitFor(() => expect(posts).toHaveLength(2))
+    // Limpar manda só a conversa mostrada: não depende de remontar a seleção.
+    expect(posts[1]).toEqual({ caminho: "/api/chat/carteira-fii/limpar", corpo: { conversa: CONVERSA } })
+  })
+
+  it("chat sem provedor mostra a mensagem do servidor", async () => {
+    mockar((u) => (u.pathname === "/api/chat/carteira-fii"
+      ? { corpo: { ...chatInfo, disponivel: false } } : rota(u)))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    expect(await screen.findByText("Indisponível.")).toBeTruthy()
+    expect(screen.queryByRole("textbox", { name: "Sua pergunta" })).toBeNull()
+  })
+
+  it("montagem sem seleção (falha ou recusa) não abre chat", async () => {
+    const falha: MontagemIntegrada = { ...montagem, tabela: null, explicacoes: null, selecao: null, conversa: null,
+      falha: { titulo: "Não foi possível montar", texto: "Tente de novo mais tarde." } }
+    const chamadas = mockar((u) => rota(u, falha))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    await screen.findByText("Não foi possível montar")
+    expect(chamadas().some((u) => u.pathname.startsWith("/api/chat/"))).toBe(false)
   })
 
   it("trocar para a liquidez e voltar mantém a montagem integrada", async () => {
