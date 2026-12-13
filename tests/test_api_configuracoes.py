@@ -1,4 +1,4 @@
-"""API da ⚙️ Configurações: abas 🗺️ Mapa do App e 🎯 Grau de Confiança (só leitura)."""
+"""API da ⚙️ Configurações: abas 🗺️ Mapa do App, 🎯 Grau de Confiança e 🧭 Restrições (só leitura)."""
 from __future__ import annotations
 
 import pytest
@@ -220,6 +220,200 @@ def test_faixa_unica_para_secao_e_numero_geral():
 def test_api_da_confianca_nunca_remede_nem_grava():
     """Ler é o único caminho: medir e gravar seguem atrás do botão do Streamlit."""
     proibidos = {"gravar", "podar", "relatorio", "_medir_e_gravar", "comparacao_de_rigor"}
+    raiz = Path(__file__).parents[1]
+    for arquivo in ("api/configuracoes_payload.py", "api/telas/configuracoes.py"):
+        arvore = ast.parse((raiz / arquivo).read_text(encoding="utf-8"))
+        nomes = {n.id for n in ast.walk(arvore) if isinstance(n, ast.Name)}
+        nomes |= {n.attr for n in ast.walk(arvore) if isinstance(n, ast.Attribute)}
+        nomes |= {a.name for n in ast.walk(arvore) if isinstance(n, ast.ImportFrom) for a in n.names}
+        assert not (nomes & proibidos), (arquivo, nomes & proibidos)
+
+
+# --- 🧭 Restrições --------------------------------------------------------
+
+from core.lacunas import painel as lacunas_painel  # noqa: E402
+
+
+def _item_lacuna(imp, natureza, status, tela, msg, codigo, **extra):
+    base = {"impressao": imp, "natureza": natureza, "status": status, "tela": tela,
+            "ultima_mensagem": msg, "codigo": codigo, "entidade": "",
+            "modulo": "views/tela_a.py:render", "ocorrencias": 3, "ocorrencias_14d": 2,
+            "primeira_vez": "2026-10-01T10:00:00+00:00",
+            "ultima_vez": "2026-10-05T10:00:00+00:00", "contexto": {"n": 4, "a": "x"},
+            "reincidente": False, "prioridade": 5, "campo_interno": "fora"}
+    return {**base, **extra}
+
+
+def _painel_sintetico():
+    return lacunas_painel.Painel(
+        itens=[_item_lacuna("r1", "Restrição", "aberta", "Tela A", "Sem dado para **AAAA3** hoje",
+                            "tela.a.sem_dado", reincidente=True, entidade="AAAA3"),
+               _item_lacuna("e1", "Erro", "em_pr", "Tela B", "KeyError: <b>chave</b>", "KeyError",
+                            pr_url="https://example.test/pr/1"),
+               _item_lacuna("d1", "Detalhe técnico", "legitima", "Tela A", "Metodologia 2.1.0",
+                            "detalhe.a.versao", nota_triagem="aceita em teste"),
+               _item_lacuna("r2", "Restrição", "resolvida", "Tela C", "Fonte X fora", "",
+                            reincidente=True)],
+        fontes={"local": "ok (3 registros)", "cloud": "indisponivel: OperationalError"},
+        gerado_em="2026-10-05T12:00:00+00:00")
+
+
+@pytest.fixture
+def restricoes(monkeypatch):
+    payload.limpar_cache_restricoes()
+    chamadas = []
+
+    def carregar():
+        chamadas.append(1)
+        return _painel_sintetico()
+
+    monkeypatch.setattr(payload.lacunas_painel, "carregar", carregar)
+    yield chamadas
+    payload.limpar_cache_restricoes()
+
+
+def test_restricoes_devolve_fontes_cards_e_itens(restricoes):
+    r = cliente.get("/api/configuracoes/restricoes")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["fontes"] == [
+        {"nome": "local", "estado": "ok (3 registros)", "ok": True},
+        {"nome": "cloud", "estado": "indisponivel: OperationalError", "ok": False},
+    ]
+    assert d["lido_em"] == "05/10/2026 09:00"
+    assert d["cache_min"] == 5
+    assert [(c["rotulo"], c["valor"], c["tom"]) for c in d["cards"]] == [
+        ("Restrições pendentes", 1, "warning"), ("Erros pendentes", 1, "danger"),
+        ("Detalhes técnicos", 1, "info"), ("Reincidentes", 1, "danger")]
+    assert d["total"] == 4
+    # Filtro padrão do Streamlit: a fila em aberto de Restrição e Erro.
+    assert d["filtro"] == {"natureza": "Restrição e Erro", "situacao": lacunas_painel.STATUS_EM_ABERTO,
+                           "tela": "Todas", "busca": ""}
+    assert [i["impressao"] for i in d["itens"]] == ["r1", "e1"]
+
+
+def test_restricoes_filtram_pela_funcao_do_streamlit(restricoes):
+    todas = {"natureza": "Todas", "situacao": "Todas"}
+    d = cliente.get("/api/configuracoes/restricoes", params=todas).json()
+    assert [i["impressao"] for i in d["itens"]] == ["r1", "e1", "d1", "r2"]
+    d = cliente.get("/api/configuracoes/restricoes", params={**todas, "tela": "Tela A"}).json()
+    assert [i["impressao"] for i in d["itens"]] == ["r1", "d1"]
+    d = cliente.get("/api/configuracoes/restricoes", params={**todas, "busca": "  DETALHE.A "}).json()
+    assert [i["impressao"] for i in d["itens"]] == ["d1"]
+    d = cliente.get("/api/configuracoes/restricoes", params={"natureza": "Detalhe técnico",
+                                                             "situacao": "Aceita"}).json()
+    assert [i["impressao"] for i in d["itens"]] == ["d1"]
+    for natureza, valores in lacunas_painel.FILTRO_NATUREZA.items():
+        for situacao, codigos in lacunas_painel.FILTRO_STATUS.items():
+            d = cliente.get("/api/configuracoes/restricoes",
+                            params={"natureza": natureza, "situacao": situacao}).json()
+            esperado = lacunas_painel.filtrar(_painel_sintetico().itens, valores, codigos)
+            assert [i["impressao"] for i in d["itens"]] == [i["impressao"] for i in esperado]
+
+
+def test_restricoes_recusam_filtro_que_a_tela_nao_oferece(restricoes):
+    for params in ({"natureza": "Outra"}, {"situacao": "Outra"}, {"tela": "x" * 121},
+                   {"busca": "x" * 201}):
+        r = cliente.get("/api/configuracoes/restricoes", params=params)
+        assert r.status_code == 422, params
+
+
+def test_restricoes_tela_que_sumiu_do_log_volta_vazia_e_escolhivel(restricoes):
+    """A tela escolhida pode sumir na releitura (ex.: a nuvem caiu e só ela
+    tinha registros dessa tela). Não é 422: a fila volta vazia, a tela segue
+    entre as opções desta resposta para o seletor mostrá-la, e o usuário
+    consegue voltar a "Todas" sem perder fontes nem filtros."""
+    r = cliente.get("/api/configuracoes/restricoes", params={"tela": "Tela Z"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["itens"] == [] and d["filtro"]["tela"] == "Tela Z"
+    assert d["filtros"]["telas"][-1] == "Tela Z" and d["total"] == 4
+    # Só desta resposta: o cache não ganha a tela inventada.
+    outro = cliente.get("/api/configuracoes/restricoes").json()
+    assert "Tela Z" not in outro["filtros"]["telas"]
+
+
+def test_restricoes_cards_sao_os_mesmos_do_streamlit(restricoes):
+    """A tela do Streamlit e a API contam pela mesma função de ``core``."""
+    d = cliente.get("/api/configuracoes/restricoes").json()
+    esperado = lacunas_painel.cards_contagem(_painel_sintetico().itens)
+    assert [(c["rotulo"], c["valor"], c["texto"], c["tom"]) for c in d["cards"]] == [
+        tuple(c) for c in esperado]
+
+
+def test_restricoes_item_sai_so_com_os_campos_do_desenho(restricoes):
+    d = cliente.get("/api/configuracoes/restricoes", params={"natureza": "Todas", "situacao": "Todas"}).json()
+    r1, e1, d1, _ = d["itens"]
+    assert "campo_interno" not in r1 and "prioridade" not in r1
+    assert r1["situacao"] == "🔴 Pendente" and r1["status_rotulo"] == "Pendente"
+    assert r1["mensagem_partes"] == [
+        {"texto": "Sem dado para ", "negrito": False}, {"texto": "AAAA3", "negrito": True},
+        {"texto": " hoje", "negrito": False}]
+    assert r1["primeira_vez"] == "01/10/2026 07:00" and r1["ultima_vez"] == "05/10/2026 07:00"
+    assert r1["contexto"] == "a=x, n=4"
+    assert r1["entidade"] == "AAAA3" and r1["reincidente"] is True and r1["tom"] == "warning"
+    # HTML da mensagem sai como texto: quem desenha escapa.
+    assert e1["mensagem_partes"] == [{"texto": "KeyError: <b>chave</b>", "negrito": False}]
+    assert e1["situacao"] == "🔵 Correção em PR" and e1["pr_url"] == "https://example.test/pr/1"
+    assert d1["nota_triagem"] == "aceita em teste" and d1["tom"] == "info"
+
+
+def test_restricoes_filtros_sao_os_do_streamlit(restricoes):
+    from views import configuracoes_restricoes as tela
+
+    d = cliente.get("/api/configuracoes/restricoes").json()
+    f = d["filtros"]
+    assert [(x["rotulo"], tuple(x["valores"])) for x in f["naturezas"]] == list(tela._NAT_OPCOES.items())
+    assert [(x["rotulo"], tuple(x["valores"])) for x in f["situacoes"]] == list(tela._STATUS_OPCOES.items())
+    assert f["telas"] == ["Todas", "Tela A", "Tela B", "Tela C"]
+
+
+def test_restricoes_guarda_por_cinco_minutos(restricoes):
+    cliente.get("/api/configuracoes/restricoes")
+    cliente.get("/api/configuracoes/restricoes", params={"natureza": "Todas"})
+    assert len(restricoes) == 1
+    cliente.get("/api/configuracoes/restricoes", params={"recarregar": "true"})
+    assert len(restricoes) == 2
+
+
+def test_restricoes_falha_vira_503_com_a_fonte_nomeada(monkeypatch):
+    payload.limpar_cache_restricoes()
+
+    def quebra():
+        raise RuntimeError("segredo-nao-sai")
+
+    monkeypatch.setattr(payload.lacunas_painel, "carregar", quebra)
+    r = cliente.get("/api/configuracoes/restricoes")
+    assert r.status_code == 503
+    assert "Restrições" in r.text and "RuntimeError" in r.text and "segredo" not in r.text
+    payload.limpar_cache_restricoes()
+
+
+def test_restricoes_le_o_log_de_verdade_sem_gravar(monkeypatch, tmp_path):
+    """Sem o log local e sem nuvem, a fila sai vazia e a fonte é nomeada; a
+    pasta não é criada (ler nunca grava)."""
+    import functools
+
+    payload.limpar_cache_restricoes()
+    pasta = tmp_path / "lacunas"
+    real = lacunas_painel.carregar
+    monkeypatch.setattr(payload.lacunas_painel, "carregar",
+                        functools.partial(real, pasta=pasta, ler_nuvem=False))
+    d = cliente.get("/api/configuracoes/restricoes").json()
+    assert d["itens"] == [] and d["total"] == 0 and d["fontes"] == [{"nome": "local", "estado": "sem log local", "ok": False}]
+    assert not pasta.exists()
+    payload.limpar_cache_restricoes()
+
+
+def test_restricoes_nao_aceitam_escrita(restricoes):
+    for metodo in ("post", "put", "patch", "delete"):
+        assert getattr(cliente, metodo)("/api/configuracoes/restricoes").status_code == 405
+
+
+def test_api_das_restricoes_nunca_decide_nem_grava():
+    """A decisão (``painel.decidir``) e a gravação do log seguem no Streamlit."""
+    proibidos = {"decidir", "nota_admin", "gravar_json", "gravar_cloud", "marcar",
+                 "STATUS_DECIDIVEIS", "prompt_claude_code"}
     raiz = Path(__file__).parents[1]
     for arquivo in ("api/configuracoes_payload.py", "api/telas/configuracoes.py"):
         arvore = ast.parse((raiz / arquivo).read_text(encoding="utf-8"))

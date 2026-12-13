@@ -22,6 +22,7 @@ Nada aqui levanta para a view: falha de fonte vira texto em ``fontes``, como no
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -147,6 +148,127 @@ def carregar(engine=None, *, pasta: Path | None = None,
     itens.sort(key=lambda i: i.get("ultima_vez") or "", reverse=True)
     itens.sort(key=lambda i: (i["natureza"] == "Detalhe técnico", -i.get("prioridade", 0)))
     return Painel(itens=itens, fontes=fontes, gerado_em=agora.isoformat())
+
+
+# --- Leitura da aba (Streamlit e app web) --------------------------------
+# A aba do Streamlit (``views/configuracoes_restricoes.py``) e a do app web
+# (``api/configuracoes_payload.py``) filtram, contam e rotulam a mesma fila
+# pelas funcoes abaixo: uma regra de filtro em cada tela acabaria mostrando
+# duas filas diferentes do mesmo log.
+
+TODAS = "Todas"
+
+#: Filtro de natureza: cada rotulo aponta para o conjunto que filtra; a tupla
+#: vazia e "sem filtro". A combinacao que se usa de fato (a fila do corretor)
+#: e uma opcao so.
+FILTRO_NATUREZA: dict[str, tuple[str, ...]] = {
+    "Restrição e Erro": ("Restrição", "Erro"),
+    **{n: (n,) for n in NATUREZAS},
+    TODAS: (),
+}
+STATUS_EM_ABERTO = "Em aberto (Pendente, Em análise, Correção em PR)"
+FILTRO_STATUS: dict[str, tuple[str, ...]] = {
+    STATUS_EM_ABERTO: ("aberta", "incerta", "em_pr"),
+    **{rotulo: (cod,) for cod, rotulo in STATUS_ROTULO.items()},
+    TODAS: (),
+}
+
+#: Ponto colorido da Situacao. O dataframe do Streamlit desenha em canvas e
+#: ignora CSS, entao o estado entra no proprio texto.
+PONTO_STATUS = {
+    "aberta": "🔴",
+    "incerta": "🟡",
+    "em_pr": "🔵",
+    "legitima": "⚪",
+    "resolvida": "🟢",
+}
+
+
+def rotulo_situacao(status: str) -> str:
+    """``"🔴 Pendente"``: o ponto e o rotulo do status, como a tabela mostra."""
+    return (PONTO_STATUS.get(status, "") + " "
+            + STATUS_ROTULO.get(status, status)).strip()
+
+
+def tom_da_natureza(nat: str) -> str:
+    return "danger" if nat == "Erro" else "warning" if nat == "Restrição" else "info"
+
+
+def contagens(itens: list[dict]) -> dict[str, int]:
+    """Os quatro numeros do topo da aba.
+
+    Restricao e Erro contam so o que segue em aberto (nem Aceita nem
+    Resolvida); Detalhe tecnico conta tudo; Reincidente conta o que voltou e
+    ainda nao foi resolvido de novo.
+    """
+    ativos = [i for i in itens if i["status"] not in ("legitima", "resolvida")]
+    return {
+        "restricoes": sum(1 for i in ativos if i["natureza"] == "Restrição"),
+        "erros": sum(1 for i in ativos if i["natureza"] == "Erro"),
+        "detalhes": sum(1 for i in itens if i["natureza"] == "Detalhe técnico"),
+        "reincidentes": sum(1 for i in itens
+                            if i.get("reincidente") and i["status"] != "resolvida"),
+    }
+
+
+def cards_contagem(itens: list[dict]) -> list[tuple[str, int, str, str]]:
+    """``(rotulo, valor, explicacao, tom)`` dos quatro cards do topo, na ordem."""
+    c = contagens(itens)
+    return [
+        ("Restrições pendentes", c["restricoes"],
+         "Falta dado, fonte ou cálculo. Fila do corretor diário.", "warning"),
+        ("Erros pendentes", c["erros"],
+         "Exceção que chegou à fronteira de uma tela.", "danger"),
+        ("Detalhes técnicos", c["detalhes"],
+         "Procedência, metodologia e amostra. Informativo.", "info"),
+        ("Reincidentes", c["reincidentes"],
+         "Voltaram a aparecer depois de marcadas como resolvidas.", "danger"),
+    ]
+
+def filtrar(itens: list[dict], naturezas: tuple[str, ...], status: tuple[str, ...],
+            tela: str = TODAS, busca: str = "") -> list[dict]:
+    """A fila filtrada. Conjunto vazio nao filtra; a busca, ja aparada, varre
+    a mensagem e o codigo sem diferenciar maiuscula."""
+    busca = (busca or "").strip().lower()
+    return [
+        i for i in itens
+        if (not naturezas or i["natureza"] in naturezas)
+        and (not status or i["status"] in status)
+        and (tela == TODAS or i["tela"] == tela)
+        and (not busca or busca in (i.get("ultima_mensagem") or "").lower()
+             or busca in (i.get("codigo") or "").lower())
+    ]
+
+
+def data_curta(valor: str | None) -> str:
+    """``dd/mm/aaaa hh:mm`` no horario de Brasilia; sem fuso, o texto cru."""
+    if not valor:
+        return "—"
+    import pandas as pd
+
+    try:
+        return pd.Timestamp(valor).tz_convert("America/Sao_Paulo").strftime("%d/%m/%Y %H:%M")
+    except (ValueError, TypeError):
+        return str(valor)[:16]
+
+
+_NEGRITO = re.compile(r"\*\*(.+?)\*\*")
+
+
+def partes_mensagem(texto: str) -> list[tuple[str, bool]]:
+    """A mensagem em trechos ``(texto, negrito)``: o ``**BBSE3**`` que a tela
+    de uso escreve em negrito vira trecho marcado, sem asterisco a mostra.
+    Nenhum HTML: quem desenha escapa cada trecho."""
+    partes: list[tuple[str, bool]] = []
+    pos = 0
+    for m in _NEGRITO.finditer(texto):
+        if m.start() > pos:
+            partes.append((texto[pos:m.start()], False))
+        partes.append((m.group(1), True))
+        pos = m.end()
+    if pos < len(texto):
+        partes.append((texto[pos:], False))
+    return partes
 
 
 def nota_admin(texto: str | None, agora: datetime) -> str:
