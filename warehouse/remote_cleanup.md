@@ -82,6 +82,14 @@ aceitável e preserva a integridade do aplicativo.
 > pré-requisito real: **arquivar antes de compactar**. O script se recusa a rodar
 > se algum hash remoto faltar no warehouse local, e é assim que deve ser.
 
+> **Dezembro de 2026: a tabela esvazia, mas não sai.** O coletor do GitHub
+> grava o bruto em arquivo e o armazém o importa. A nuvem esvazia por
+> `scripts/retirar_brapi_raw_nuvem.py` (simulação; `--apply` apaga por id e
+> roda o VACUUM FULL). Não use `DROP TABLE` nesta tabela: recriá-la reinicia a
+> sequência de ids, e os `raw_payload_id` das demonstrações passariam a apontar
+> para payloads que não são a origem delas. Ver
+> `docs/plano_saida_supabase_free.md` §5.7.
+
 Não remover automaticamente `public.docs_corporativos` ou
 `public.docs_corporativos_chunks`: elas não estão na lista armazém e podem
 conter documentos usados pelo aplicativo. Também não remover nenhuma tabela de

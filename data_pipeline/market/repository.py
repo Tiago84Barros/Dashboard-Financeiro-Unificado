@@ -678,13 +678,30 @@ def save_raw_payload(conn, ticker, endpoint, payload, status="success", error=No
                      collected_at=None,
                      source_published_at=None,
                      request_fingerprint: str | None = None,
-                     source: str = "brapi.dev") -> int | None:
+                     source: str = "brapi.dev",
+                     fetched_at=None) -> int | None:
     """Persiste payload bruto de forma idempotente e retorna sua proveniência.
 
     A mesma resposta para a mesma requisição reutiliza o id anterior. Uma
     resposta diferente cria nova versão e aponta para a anterior por
     ``supersedes_id``. Bancos sem a migration 024 usam o formato legado.
+
+    Com ``BRAPI_RAW_ARQUIVO`` definido (os jobs do GitHub), NÃO toca o banco:
+    acrescenta o registro ao arquivo (``brapi_raw_arquivo``) e devolve ``None``.
+    ``scripts/importar_brapi_raw_actions.py`` repete esta mesma chamada no
+    armazém, com ``fetched_at`` e ``collected_at`` da coleta.
     """
+    from data_pipeline.market import brapi_raw_arquivo as _arquivo
+
+    caminho = _arquivo.destino()
+    if caminho is not None:
+        _arquivo.acrescentar(caminho, _arquivo.registro(
+            ticker=ticker, endpoint=endpoint, payload=payload, status=status,
+            error=error, request_params=request_params,
+            response_headers=response_headers, http_status=http_status,
+            source=source, source_published_at=source_published_at,
+            request_fingerprint=request_fingerprint, collected_at=collected_at))
+        return None
     payload_text = (json.dumps(payload, ensure_ascii=False, default=str,
                                sort_keys=True, separators=(",", ":"))
                     if payload is not None else None)
@@ -738,12 +755,13 @@ def save_raw_payload(conn, ticker, endpoint, payload, status="success", error=No
           ticker, endpoint, payload_json, source, request_status, error_message,
           request_fingerprint, request_params_json, response_headers_json,
           content_sha256, http_status, source_published_at, collected_at,
-          supersedes_id, revision_detected
+          supersedes_id, revision_detected, fetched_at
         ) VALUES (
           :tk, :ep, CAST(:pl AS jsonb), :source, :st, :err,
           :fp, CAST(:params AS jsonb), CAST(:headers AS jsonb),
           :sha, :http, :published, COALESCE(:collected, now()), :previous,
-          CASE WHEN :previous IS NULL THEN false ELSE true END
+          CASE WHEN :previous IS NULL THEN false ELSE true END,
+          COALESCE(CAST(:fetched AS timestamptz), now())
         )
         ON CONFLICT DO NOTHING
         RETURNING id
@@ -754,6 +772,7 @@ def save_raw_payload(conn, ticker, endpoint, payload, status="success", error=No
         "headers": json.dumps(response_headers or {}, ensure_ascii=False, default=str),
         "sha": content_sha, "http": http_status, "published": source_published_at,
         "collected": collected_at, "previous": previous, "source": source,
+        "fetched": fetched_at,
     })
     value = res.scalar()
     if value is not None:

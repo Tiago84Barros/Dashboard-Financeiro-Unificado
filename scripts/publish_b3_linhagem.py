@@ -41,8 +41,8 @@ def medir(conn, *, agora: datetime | None = None) -> dict:
 
     from core import b3_validation as bv
 
-    if not bv._table_exists(conn, "market.brapi_raw_payloads"):
-        raise LookupError("market.brapi_raw_payloads ausente no armazém")
+    if not bv.payloads_brutos_presentes(conn):
+        raise LookupError("market.brapi_raw_payloads ausente ou vazia no armazém")
     tabelas = {t: bv.medir_linhagem(conn, t)
                for t in TABELAS if bv._table_exists(conn, t)}
     if not tabelas:

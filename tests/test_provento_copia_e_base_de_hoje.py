@@ -241,13 +241,12 @@ def test_eventos_de_renda_levam_as_duas_bases(monkeypatch):
          "ex_date": pd.NaT, "amount": 0.9, "amount_hoje": 0.9},
     ])
     monkeypatch.setattr(mod, "eventos_do_armazem", lambda conn: quadro)
+    # Banco com as fotos: a pergunta mora em core.b3_validation (ponto único).
+    import core.b3_validation as bv
+    monkeypatch.setattr(bv, "payloads_brutos_presentes", lambda conn: True)
 
     class _Conn:
-        def execute(self, sql, params=None):
-            class _R:
-                def scalar(self_inner):
-                    return True
-            return _R()
+        pass
 
     ev, fonte = ig._eventos_de_renda(_Conn())
     assert fonte == ig.FONTE_PROVENTOS_FOTO
