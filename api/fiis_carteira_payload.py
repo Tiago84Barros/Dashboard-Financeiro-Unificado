@@ -4,8 +4,8 @@ Modo "Diversificada por liquidez": a regra é a de
 ``core.fii_metodo_liquidez`` e os textos saem de ``core.fii_carteira_liquidez``,
 as mesmas casas da tela do Streamlit (``views/fiis.py::_carteira_por_liquidez``).
 
-A API não grava nada. Salvar a carteira-modelo segue no Streamlit; o modo
-"Seleção integrada" também, até a etapa 7c2. O que o Streamlit registra como
+A API não grava nada. Salvar a carteira-modelo segue no Streamlit. O modo
+"Seleção integrada" mora em ``api.fiis_carteira_integrada`` (etapa 7c2). O que o Streamlit registra como
 lacuna (falha de leitura da vitrine, vitrine fora do prazo) vai aqui em
 ``falha`` e ``detalhes``.
 """
@@ -26,9 +26,10 @@ from core import fii_metodo_liquidez as _fml
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-NOTA = ("Na web, a Carteira-modelo monta o modo Diversificada por liquidez. "
-        "A Seleção integrada e salvar a carteira-modelo seguem no Streamlit.")
-NOTA_INTEGRADA = ("A Seleção integrada segue no Streamlit nesta etapa, na aba "
+NOTA = ("Na web, a Carteira-modelo monta os dois modos: Seleção integrada e "
+        "Diversificada por liquidez. Salvar a carteira-modelo segue no Streamlit.")
+NOTA_INTEGRADA = ("Na Seleção integrada, o mapa de correlação, os diagnósticos do "
+                  "histórico, o chat e salvar seguem no Streamlit, na aba "
                   "💼 Carteira-modelo da Seleção de FIIs.")
 NOTA_SALVAR = ("Salvar a carteira-modelo segue no Streamlit: lá a lista fica "
                "guardada até a revisão. Aqui ela fica fixa enquanto a página "
@@ -51,7 +52,7 @@ def montar_spec() -> dict[str, Any]:
     padrao = _fml.RegraDiversificada()
     return {
         "nota": NOTA, "nota_integrada": NOTA_INTEGRADA,
-        "modos": [MODO_INTEGRADO, _fml.METODO_NOME], "modo_web": _fml.METODO_NOME,
+        "modos": [MODO_INTEGRADO, _fml.METODO_NOME], "modo_padrao": MODO_INTEGRADO,
         "metodo_nome": _fml.METODO_NOME, "texto_metodo": _fcl.TEXTO_METODO,
         "o_que_nao_faz": _fcl.O_QUE_A_REGRA_NAO_FAZ,
         "padrao": {

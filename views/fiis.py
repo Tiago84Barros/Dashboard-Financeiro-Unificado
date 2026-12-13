@@ -983,42 +983,7 @@ def _render_portfolio_history_diagnostics(weights: dict[str, float],
     st.plotly_chart(figure, width="stretch", key="fii_integrated_risk_curve")
 
 
-def _merge_portfolio_views(primary: pd.DataFrame | None,
-                           complementary: pd.DataFrame | None) -> pd.DataFrame:
-    """Une as seleções v4 e complementar sem duplicar ativos ou métricas comuns."""
-    frames = [frame.copy() for frame in (primary, complementary)
-              if frame is not None and not frame.empty]
-    if not frames:
-        return pd.DataFrame()
-    merged = frames[0]
-    for extra in frames[1:]:
-        merged = merged.merge(extra, on="Ticker", how="outer", suffixes=("", "__extra"))
-        for column in list(merged.columns):
-            if not column.endswith("__extra"):
-                continue
-            base = column.removesuffix("__extra")
-            if base in merged.columns:
-                merged[base] = merged[base].combine_first(merged[column])
-                merged = merged.drop(columns=column)
-            else:
-                merged = merged.rename(columns={column: base})
-    preferred = [
-        "Ticker", "Tipo", "Segmento", "Peso", "Score", "Peso v4", "Peso complementar",
-        "Ajuste macro", "Impacto macro",
-        "Score v4", "Score complementar", "Confiança", "Cobertura", "DY recorrente", "DY divulgado",
-        "P/VP", "Liquidez/dia", "Qtd. ativos", "Vacância", "Imóveis",
-        "Divers. imóveis", "Regiões", "Divers. regiões", "Qtd. papéis",
-        "Divers. papel", "Qtd. fundos", "Divers. FoF", "Cresc. a.a.",
-        "Pior queda", "Hist. (m)", "Status",
-    ]
-    ordered = [column for column in preferred if column in merged.columns]
-    ordered.extend(column for column in merged.columns if column not in ordered)
-    sort_columns = [column for column in ("Peso", "Peso v4", "Peso complementar")
-                    if column in merged.columns]
-    result = merged[ordered]
-    if sort_columns:
-        result = result.sort_values(by=sort_columns, ascending=False, na_position="last")
-    return result.reset_index(drop=True)
+_merge_portfolio_views = _fci.unir_visoes_da_carteira
 
 
 def _render_portfolio_table(slot, primary: pd.DataFrame | None,
