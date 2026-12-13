@@ -16,6 +16,7 @@ from api.comum import registrar_captura_de_erros, registrar_erros
 from api.seguranca_escrita import HOST, HOSTS_PERMITIDOS, ORIGENS_LOCAIS, PORT
 from api.telas import (
     chat,
+    configuracoes,
     controle_cnpj,
     controle_financeiro,
     dashboard_geral,
@@ -32,7 +33,7 @@ __all__ = ["HOST", "HOSTS_PERMITIDOS", "ORIGENS_LOCAIS", "PORT", "ROTEADORES", "
 ROTEADORES: list[APIRouter] = [
     dashboard_geral.router, controle_cnpj.router, controle_financeiro.router, investimentos.router,
     portfolio_global.router, empresas_americanas.router, empresas_b3.router, fiis.router,
-    seguranca_escrita.router, chat.router,
+    configuracoes.router, seguranca_escrita.router, chat.router,
 ]
 
 app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)
