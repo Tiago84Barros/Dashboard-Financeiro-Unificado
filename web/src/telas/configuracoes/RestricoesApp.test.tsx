@@ -198,6 +198,25 @@ describe("🧭 Restrições (só leitura)", () => {
     expect(within(screen.getByLabelText("Tela")).getByRole("option", { name: "Tela C" })).toBeInTheDocument()
   })
 
+  it("falha depois da 1ª leitura mantém o painel e os filtros à mão", async () => {
+    const pedidos = servidor(() => [r1, e1])
+    render(<RestricoesApp />)
+    await screen.findByRole("table")
+    const ok = globalThis.fetch
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const url = new URL(entrada)
+      if (url.searchParams.get("tela") === "Tela B") return new Response("{}", { status: 503 })
+      return (ok as typeof fetch)(entrada)
+    }))
+    fireEvent.change(screen.getByLabelText("Tela"), { target: { value: "Tela B" } })
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar")
+    expect(screen.getByTestId("restricoes-estado")).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText("Tela"), { target: { value: "Todas" } })
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+    expect(pedidos[pedidos.length - 1].searchParams.get("tela")).toBe("Todas")
+    expect(screen.getByText("2 de 3 registros.")).toBeInTheDocument()
+  })
+
   it("API fora do ar mostra o erro com nova tentativa", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "Restrições indisponíveis (OperationalError)." }), { status: 503 })))
     render(<RestricoesApp />)

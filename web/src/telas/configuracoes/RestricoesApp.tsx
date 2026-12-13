@@ -278,13 +278,13 @@ export function RestricoesApp() {
           aceitar, corrigir ou acompanhar.
         </p>
       </header>
-      {estado.tipo === "erro" ? (
-        <Falha mensagem={estado.mensagem} tentar={tentarDeNovo} />
-      ) : dados ? (
+      {/* A falha não esconde o painel já lido: fontes e filtros seguem à mão para mudar o pedido. */}
+      {estado.tipo === "erro" && <Falha mensagem={estado.mensagem} tentar={tentarDeNovo} />}
+      {dados ? (
         <Painel dados={dados} filtro={vigente ?? dados.filtro} texto={texto} atualizando={estado.tipo === "carregando"}
                 mudar={mudar} digitar={setTexto} recarregar={() => setRecarga((r) => r + 1)} />
       ) : (
-        <Carregando />
+        estado.tipo !== "erro" && <Carregando />
       )}
     </div>
   )

@@ -279,7 +279,11 @@ def montar_restricoes(natureza: str = NATUREZA_PADRAO, situacao: str = SITUACAO_
         raise FiltroInvalido("Situação fora das opções da tela.")
     itens, base = _painel_em_cache()
     if tela not in base["filtros"]["telas"]:
-        raise FiltroInvalido("Tela fora das opções da tela.")
+        # A tela pode sumir na releitura (a fonte que a tinha caiu). Fila
+        # vazia, e a tela entra nas opções DESTA resposta para o seletor
+        # mostrá-la e o usuário poder voltar a "Todas"; o cache não muda.
+        base = {**base, "filtros": {**base["filtros"],
+                                    "telas": [*base["filtros"]["telas"], tela]}}
     vistos = lacunas_painel.filtrar(itens, lacunas_painel.FILTRO_NATUREZA[natureza],
                                     lacunas_painel.FILTRO_STATUS[situacao], tela, busca)
     return {**base,

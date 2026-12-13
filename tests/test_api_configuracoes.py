@@ -312,10 +312,25 @@ def test_restricoes_filtram_pela_funcao_do_streamlit(restricoes):
 
 
 def test_restricoes_recusam_filtro_que_a_tela_nao_oferece(restricoes):
-    for params in ({"natureza": "Outra"}, {"situacao": "Outra"}, {"tela": "Tela Z"},
+    for params in ({"natureza": "Outra"}, {"situacao": "Outra"}, {"tela": "x" * 121},
                    {"busca": "x" * 201}):
         r = cliente.get("/api/configuracoes/restricoes", params=params)
         assert r.status_code == 422, params
+
+
+def test_restricoes_tela_que_sumiu_do_log_volta_vazia_e_escolhivel(restricoes):
+    """A tela escolhida pode sumir na releitura (ex.: a nuvem caiu e só ela
+    tinha registros dessa tela). Não é 422: a fila volta vazia, a tela segue
+    entre as opções desta resposta para o seletor mostrá-la, e o usuário
+    consegue voltar a "Todas" sem perder fontes nem filtros."""
+    r = cliente.get("/api/configuracoes/restricoes", params={"tela": "Tela Z"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["itens"] == [] and d["filtro"]["tela"] == "Tela Z"
+    assert d["filtros"]["telas"][-1] == "Tela Z" and d["total"] == 4
+    # Só desta resposta: o cache não ganha a tela inventada.
+    outro = cliente.get("/api/configuracoes/restricoes").json()
+    assert "Tela Z" not in outro["filtros"]["telas"]
 
 
 def test_restricoes_cards_sao_os_mesmos_do_streamlit(restricoes):
