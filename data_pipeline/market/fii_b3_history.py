@@ -191,8 +191,19 @@ def _ano_fechado_carregado(engine, year: int) -> bool:
                  "version": PARSER_VERSION}).scalar())
 
 
-def ingest_b3_history(*, years: int = 10) -> dict:
-    engine = get_pipeline_engine()
+def ingest_b3_history(*, years: int = 10, first_year: int | None = None,
+                      last_year: int | None = None, engine=None) -> dict:
+    """Carrega o COTAHIST de FII (BDI 12).
+
+    Por omissao, os ultimos `years` anos. `first_year` e `last_year` pedem uma
+    faixa fechada (ex.: 2002 a 2009 para o historico antigo) e ganham do
+    `years`. Antes de 2002 nao ha FII sob BDI 12: o ano sem linha vira erro.
+
+    `engine` grava num banco escolhido por quem chama (ex.: o armazem local);
+    sem ele, usa a engine do pipeline (o banco principal do app).
+    """
+    if engine is None:
+        engine = get_pipeline_engine()
     if engine is None:
         return {"status": "failed", "errors": ["banco indisponível"]}
     current = datetime.now(timezone.utc).year
@@ -207,7 +218,13 @@ def ingest_b3_history(*, years: int = 10) -> dict:
             return {**report, "status": "failed",
                     "errors": ["migration 037 pendente"], "tickers": 0}
         _register_parser(conn)
-    for year in range(current - max(int(years), 1) + 1, current + 1):
+    if first_year is not None or last_year is not None:
+        primeiro = int(first_year) if first_year is not None else current
+        ultimo = int(last_year) if last_year is not None else current
+        anos = range(primeiro, ultimo + 1)
+    else:
+        anos = range(current - max(int(years), 1) + 1, current + 1)
+    for year in anos:
         sha: str | None = None
         try:
             if year < current and _ano_fechado_carregado(engine, year):
@@ -231,7 +248,7 @@ def ingest_b3_history(*, years: int = 10) -> dict:
                 else:
                     report["errors"].append(mensagem)
             if not rows:
-                # Todo ano do COTAHIST tem FII desde 2010; zero linhas é
+                # Todo ano do COTAHIST tem FII desde 2002; zero linhas é
                 # arquivo errado, não ano vazio. Registrar 'completed' faria o
                 # carimbo da rotina dizer que a fita está em dia.
                 raise RuntimeError(f"COTAHIST {year} sem nenhuma linha de FII")

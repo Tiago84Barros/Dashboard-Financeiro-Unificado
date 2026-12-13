@@ -59,6 +59,22 @@ def _configure_database() -> str:
     return url
 
 
+def _exigir_armazem_local(engine) -> None:
+    """Recusa gravar se o destino EFETIVO nao e o armazem local.
+
+    Redefinir variaveis de ambiente nao basta: ``core.config._get_secret`` da
+    prioridade ao ``st.secrets`` (``.streamlit/secrets.toml``). A conferencia e
+    a guarda unica do projeto, na engine ja criada, antes de qualquer escrita:
+    ela olha host, ``?host=`` e ``?hostaddr=``.
+    """
+    from core.destino_local import DestinoRemotoRecusado, exigir_local
+
+    try:
+        exigir_local(engine, o_que="o backfill de documentos de FII")
+    except DestinoRemotoRecusado as exc:
+        raise SystemExit(f"recusado: {exc}") from exc
+
+
 def _append_log(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:
@@ -164,6 +180,7 @@ def main() -> int:
     engine = get_pipeline_engine()
     if engine is None:
         raise RuntimeError("banco local indisponivel")
+    _exigir_armazem_local(engine)
     log_path = (ROOT / args.log_file).resolve()
     stop_path = (ROOT / args.stop_file).resolve()
     pid_path = (ROOT / args.pid_file).resolve()

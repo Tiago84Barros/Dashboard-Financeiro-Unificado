@@ -43,6 +43,12 @@ FRAGMENTOS_REMOTOS = ("supabase.co", "supabase.com", "pooler.supabase",
                       "azure.com", "gcp.")
 
 
+#: Parâmetros da query que o libpq/psycopg2 usa NO LUGAR do host da URL.
+#: ``postgresql://u:s@localhost/db?host=remoto`` conecta em ``remoto``, e
+#: ``hostaddr`` (um IP) vence os dois. Olhar só ``url.host`` não vê isso.
+PARAMETROS_DE_HOST = ("host", "hostaddr")
+
+
 class DestinoRemotoRecusado(RuntimeError):
     """Gravação pedida em banco que não é o armazém local."""
 
@@ -68,9 +74,31 @@ def e_local(engine) -> bool:
     texto = url_da_engine(engine).lower()
     if any(fragmento in texto for fragmento in FRAGMENTOS_REMOTOS):
         return False
+    if not _hosts_da_query_sao_locais(getattr(url, "query", None)):
+        return False
     if not host:
         return True
     return host in HOSTS_LOCAIS
+
+
+def _hosts_da_query_sao_locais(query) -> bool:
+    """``False`` se ``?host=`` ou ``?hostaddr=`` aponta para fora do local.
+
+    O libpq aceita vários valores separados por vírgula, e um deles basta para
+    a conexão sair da máquina. Caminho absoluto (``/var/run/...``) é soquete
+    Unix, local por construção; o fragmento de nuvem nele já foi barrado antes.
+    """
+    for chave in PARAMETROS_DE_HOST:
+        valor = (query or {}).get(chave)
+        if valor is None:
+            continue
+        valores = (valor,) if isinstance(valor, str) else tuple(valor)
+        for item in valores:
+            for parte in str(item).split(","):
+                parte = parte.strip().lower()
+                if parte and not parte.startswith("/") and parte not in HOSTS_LOCAIS:
+                    return False
+    return True
 
 
 def exigir_local(engine, *, o_que: str) -> None:
