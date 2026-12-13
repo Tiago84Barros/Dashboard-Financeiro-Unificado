@@ -321,3 +321,41 @@ export interface Seguranca {
 }
 
 export interface RespostaExclusao extends RespostaGravacao { linhas?: number; tabelas?: number }
+
+// -- 🔁 Atualização de dados → 💳 Fatura do cartão -----------------------------------
+
+export interface ContaCartao { id: string; nome: string }
+
+export interface FaturaTela {
+  contas: ContaCartao[]
+  aviso_sem_conta: string | null
+  vencimento_padrao: string
+  linhas_previa: number
+  tamanho_maximo: number
+}
+
+export interface LinhaFatura {
+  linha: number; compra: string; vencimento: string; final: string; categoria: string
+  descricao: string; parcela: string; tipo: "despesa" | "crédito"; valor: number
+}
+
+export interface ResumoFatura {
+  total_bruto: number; compras_reais: number; tarifas: number; pagamentos: number
+  estornos: number; creditos: number; net_total: number
+}
+
+export interface PreviaFatura {
+  arquivo: string
+  vencimento: string
+  vencimento_do_nome: string
+  total_linhas: number
+  linhas: LinhaFatura[]
+  erros: string[]
+  erros_extra: number
+  resumo: ResumoFatura
+  parceladas: number
+  cartoes: string[]
+  pode_importar: boolean
+}
+
+export interface RespostaImportacao extends RespostaGravacao { inseridos?: number; ignorados?: number }

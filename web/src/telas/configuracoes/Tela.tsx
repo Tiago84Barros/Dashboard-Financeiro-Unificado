@@ -1,4 +1,5 @@
 import { Abas } from "@/kit/Abas"
+import { AtualizacaoApp } from "./AtualizacaoApp"
 import { BancoApp } from "./BancoApp"
 import { ConfiancaApp } from "./ConfiancaApp"
 import { DadosMercadoApp } from "./DadosMercadoApp"
@@ -9,8 +10,9 @@ import { MapaApp } from "./MapaApp"
 import { RestricoesApp } from "./RestricoesApp"
 
 const AVISO_LEITURA =
-  "As abas Geral, Dados de mercado, Banco de dados e Segurança gravam; as outras são só de leitura. " +
-  "A importação de dados (CSV/Excel) continua no app Streamlit por enquanto."
+  "As abas Geral, Atualização de dados, Dados de mercado, Banco de dados e Segurança gravam; as outras são só " +
+  "de leitura. Na Atualização de dados, a fatura do cartão já importa pela web; extrato bancário, investimentos " +
+  "e CNPJ continuam no app Streamlit por enquanto."
 
 export function TelaConfiguracoes() {
   return (
@@ -27,6 +29,7 @@ export function TelaConfiguracoes() {
         { id: "geral", rotulo: "⚙️ Geral", conteudo: <GeralApp /> },
         { id: "confianca", rotulo: "🎯 Grau de Confiança", conteudo: <ConfiancaApp /> },
         { id: "restricoes", rotulo: "🧭 Restrições", conteudo: <RestricoesApp /> },
+        { id: "atualizacao", rotulo: "🔁 Atualização de dados", conteudo: <AtualizacaoApp /> },
         { id: "dados", rotulo: "🔄 Dados de mercado", conteudo: <DadosMercadoApp /> },
         { id: "banco", rotulo: "🗄️ Banco de dados", conteudo: <BancoApp /> },
         { id: "seguranca", rotulo: "🔒 Segurança", conteudo: <SegurancaApp /> },

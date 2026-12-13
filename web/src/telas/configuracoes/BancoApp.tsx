@@ -159,8 +159,8 @@ export function BancoApp() {
     <>
       <p className="mb-1 text-sm" style={estiloSuave}>Verifique conexão, capacidade e schema do banco.</p>
       <p className="mb-3 text-xs" style={estiloSuave}>
-        Criar as tabelas ausentes grava no banco e pede confirmação. Importar arquivos (CSV/Excel) continua no app
-        Streamlit.
+        Criar as tabelas ausentes grava no banco e pede confirmação. Importar arquivos fica na aba Atualização de
+        dados.
       </p>
       <Releitura buscar={buscarBanco} versao={versao}>{(dados) => <Corpo dados={dados} acao={acao} />}</Releitura>
     </>
