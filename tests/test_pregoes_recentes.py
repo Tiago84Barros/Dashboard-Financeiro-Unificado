@@ -488,8 +488,9 @@ def test_chats_de_ativo_e_de_fii_pedem_o_pregao_dos_seus_ativos():
     # A regra do chat de ativo mora no fluxo comum (Streamlit e web).
     chat_ativo = (raiz / "core" / "chat_ativo_fluxo.py").read_text(encoding="utf-8")
     assert 'tickers_movimento=[tk] if mercado in ("b3", "fii") else ()' in chat_ativo
-    fiis = (raiz / "views" / "fiis.py").read_text(encoding="utf-8")
-    assert "bloco_contexto_mercado(\n                    tickers_movimento=alvos)" in fiis
+    # O chat da Carteira-modelo de FIIs também (Streamlit e web).
+    fiis = (raiz / "core" / "chat_carteira_fii_fluxo.py").read_text(encoding="utf-8")
+    assert "bloco_contexto_mercado(tickers_movimento=alvos)" in fiis
 
 
 def test_movimento_com_falha_nomeia_a_falha(monkeypatch):
