@@ -16,7 +16,6 @@ import logging
 import os
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -24,24 +23,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 log = logging.getLogger("carregar_fii_historico_antigo")
 
 
-def _apontar_para_armazem_local() -> str:
-    """Aponta o banco do processo para o armazem local, nunca para o Supabase.
+_HOSTS_LOCAIS = {"localhost", "127.0.0.1", "::1"}
 
-    O ``ingest_b3_history`` grava no ``get_engine()``, que na producao e o
-    Supabase. Esta carga e so local: o ambiente e redefinido antes de importar
-    ``core.config`` e o script recusa qualquer destino que nao seja localhost.
+
+def _engine_do_armazem_local():
+    """Engine criada direto da URL do armazem local, nunca do Supabase.
+
+    Nao passa por ``core.config`` nem por ``get_engine()``: ``_get_secret`` da
+    prioridade ao ``st.secrets`` (``.streamlit/secrets.toml``) sobre o ambiente,
+    entao redefinir variaveis de ambiente nao garante o destino. O host e
+    conferido na engine ja criada (o destino efetivo), antes de qualquer escrita.
     """
+    from sqlalchemy import create_engine
+
     url = os.getenv("WAREHOUSE_DB_URL", "").strip()
     if not url:
         from scripts.publish_fii_selection_from_local import _warehouse_url
 
         url = _warehouse_url()
-    host = (urlparse(url).hostname or "").lower()
-    if host not in {"localhost", "127.0.0.1", "::1"}:
+    engine = create_engine(url.replace("postgresql://", "postgresql+psycopg2://", 1))
+    host = (engine.url.host or "").lower()
+    if host not in _HOSTS_LOCAIS:
+        engine.dispose()
         raise SystemExit(f"recusado: destino {host!r} nao e o armazem local")
-    for chave in ("SUPABASE_UNIFICADO_URL", "DATABASE_URL", "SUPABASE_DB_URL"):
-        os.environ[chave] = url
-    return url
+    return engine
 
 
 def simular(hist, de: int, ate: int) -> None:
@@ -62,14 +67,14 @@ def main() -> int:
     if args.de < 2002 or args.ate < args.de:
         ap.error("faixa invalida: antes de 2002 nao ha FII sob BDI 12")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    _apontar_para_armazem_local()
     from data_pipeline.market import fii_b3_history as hist
 
     if not args.apply:
         simular(hist, args.de, args.ate)
         print("Simulacao: nada gravado. Use --apply para gravar no armazem local.")
         return 0
-    rep = hist.ingest_b3_history(first_year=args.de, last_year=args.ate)
+    rep = hist.ingest_b3_history(first_year=args.de, last_year=args.ate,
+                                 engine=_engine_do_armazem_local())
     print(rep)
     return 0 if rep.get("status") != "failed" and not rep.get("errors") else 1
 

@@ -192,14 +192,18 @@ def _ano_fechado_carregado(engine, year: int) -> bool:
 
 
 def ingest_b3_history(*, years: int = 10, first_year: int | None = None,
-                      last_year: int | None = None) -> dict:
+                      last_year: int | None = None, engine=None) -> dict:
     """Carrega o COTAHIST de FII (BDI 12).
 
     Por omissao, os ultimos `years` anos. `first_year` e `last_year` pedem uma
     faixa fechada (ex.: 2002 a 2009 para o historico antigo) e ganham do
     `years`. Antes de 2002 nao ha FII sob BDI 12: o ano sem linha vira erro.
+
+    `engine` grava num banco escolhido por quem chama (ex.: o armazem local);
+    sem ele, usa a engine do pipeline (o banco principal do app).
     """
-    engine = get_pipeline_engine()
+    if engine is None:
+        engine = get_pipeline_engine()
     if engine is None:
         return {"status": "failed", "errors": ["banco indisponível"]}
     current = datetime.now(timezone.utc).year
