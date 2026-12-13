@@ -102,14 +102,10 @@ from design.relatorio_analista import secao_relatorio
 _log = logging.getLogger(__name__)
 
 # Metadados por tipo de FII: emoji, rótulo e cor de destaque do card.
-_TIPO_META = {
-    "tijolo":  ("🧱", "Tijolo",     "#00C896"),
-    "papel":   ("📄", "Papel/CRI",  "#4A9EFF"),
-    "fof":     ("🏢", "FoF",        "#B084F6"),
-    "hibrido": ("🔀", "Híbrido",    "#F6C90E"),
-}
+# Moram em core/fii_carteira_integrada.py, que a web também lê.
+_TIPO_META = _fci.TIPO_META
 _TIPO_ORDER = ["tijolo", "papel", "fof", "hibrido"]
-_TIPO_OUTROS = ("🏦", "Outros", "#9CA3AF")
+_TIPO_OUTROS = _fci.TIPO_OUTROS
 
 # Os literais acima seguem para o Plotly, que não resolve `var(--…)`; em HTML os
 # mesmos papéis viram token, para acompanhar o tema claro.

@@ -36,6 +36,16 @@ _log = logging.getLogger(__name__)
 
 TIPOS = ("tijolo", "papel", "fof", "hibrido")
 
+# Emoji, rótulo e cor de destaque por tipo de FII, nos cards e no gráfico de
+# composição. Antes morava só em ``views/fiis.py``.
+TIPO_META = {
+    "tijolo":  ("🧱", "Tijolo",     "#00C896"),
+    "papel":   ("📄", "Papel/CRI",  "#4A9EFF"),
+    "fof":     ("🏢", "FoF",        "#B084F6"),
+    "hibrido": ("🔀", "Híbrido",    "#F6C90E"),
+}
+TIPO_OUTROS = ("🏦", "Outros", "#9CA3AF")
+
 TITULO_CRITERIO = "Critério de comparação"
 TITULO_CENARIOS = "Cenários estruturais"
 TEXTO_CENARIOS = ("Sensibilidades quantitativas para comparação; não representam "
