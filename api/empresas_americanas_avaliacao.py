@@ -7,8 +7,8 @@ ou ajustado nos controles) e a avaliação quantitativa determinística. O bloco
 do portão da Inteligência dos Ativos na criação sai de
 ``core.portao_inteligencia_texto.salvo``.
 
-Fica no Streamlit: a análise qualitativa por LLM, o relatório por empresa e o
-chat. A API não registra lacuna: o que o Streamlit manda para a aba Restrições
+Fica no Streamlit: a análise qualitativa por LLM e o relatório por empresa. O
+chat mora em ``api.chat_portfolio_eua``. A API não registra lacuna: o que o Streamlit manda para a aba Restrições
 vai aqui em ``avisos`` e ``detalhes``.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ from core.portfolio_staleness import texto_defasagem
 _log = logging.getLogger("api")
 
 TITULO = "🧠 Avaliação de Portfólio — Estados Unidos"
-NOTA_STREAMLIT = ("A análise qualitativa por LLM, os relatórios por empresa e o chat "
+NOTA_STREAMLIT = ("A análise qualitativa por LLM e os relatórios por empresa "
                   "continuam no Streamlit (aba 🧠 Avaliação de Portfólio).")
 
 _TTL_S = 60.0

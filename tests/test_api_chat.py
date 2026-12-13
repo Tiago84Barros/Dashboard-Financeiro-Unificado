@@ -164,7 +164,9 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
     assert sorted(escritas) == ["/api/chat/carteira/{classe}/limpar",
                                 "/api/chat/carteira/{classe}/mensagem",
                                 "/api/chat/portfolio-b3/limpar",
-                                "/api/chat/portfolio-b3/mensagem"]
+                                "/api/chat/portfolio-b3/mensagem",
+                                "/api/chat/portfolio-eua/limpar",
+                                "/api/chat/portfolio-eua/mensagem"]
 
 
 # -- conversa ---------------------------------------------------------------------

@@ -1,10 +1,11 @@
 """Rotas dos chats da web (etapa 8). Toda escrita exige o token de partida."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from api import chat_portfolio_b3 as portfolio_b3
+from api import chat_portfolio_eua as portfolio_eua
 from api.chat_payload import Classe, limpar, montar_chat, responder
 from api.seguranca_escrita import exigir_token
 
@@ -57,3 +58,27 @@ def portfolio_b3_mensagem(corpo: PerguntaPortfolio) -> dict:
 @router.post("/portfolio-b3/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_b3_limpar() -> dict:
     return portfolio_b3.limpar()
+
+
+class PerguntaPortfolioEua(PerguntaPortfolio):
+    """A pergunta e os controles macro mexidos na aba (vazio = cenário observado)."""
+
+    cenario: dict[str, float] = {}
+
+
+@router.get("/portfolio-eua")
+def portfolio_eua_chat() -> dict:
+    return portfolio_eua.montar_chat()
+
+
+@router.post("/portfolio-eua/mensagem", dependencies=[Depends(exigir_token)])
+def portfolio_eua_mensagem(corpo: PerguntaPortfolioEua) -> dict:
+    try:
+        return portfolio_eua.responder(corpo.pergunta, corpo.cenario)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.post("/portfolio-eua/limpar", dependencies=[Depends(exigir_token)])
+def portfolio_eua_limpar() -> dict:
+    return portfolio_eua.limpar()

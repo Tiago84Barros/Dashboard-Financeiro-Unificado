@@ -18,7 +18,12 @@ import core.portfolio_report_us as rel_us
 import views.analise_portfolio_us as view_us
 
 _RAIZ = Path(__file__).resolve().parents[1]
-_FONTE_US = (_RAIZ / "views" / "analise_portfolio_us.py").read_text(encoding="utf-8")
+# O chat da tela americana tem a regra (e o título) em ``core/`` desde a
+# migração web: a seção conta como da tela se estiver no módulo que ela chama.
+_FONTE_US = "\n".join(
+    (_RAIZ / caminho).read_text(encoding="utf-8")
+    for caminho in ("views/analise_portfolio_us.py", "core/chat_portfolio_eua_fluxo.py")
+)
 _FONTE_B3 = (_RAIZ / "views" / "analise_portfolio_b3.py").read_text(encoding="utf-8")
 
 
