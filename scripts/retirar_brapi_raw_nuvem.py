@@ -195,18 +195,27 @@ def avaliar(nuvem: dict, armazem: dict, *, agora: datetime,
             linhagem: dict | None, quieto_horas: int = QUIETO_HORAS) -> dict[str, Any]:
     linhas = nuvem["linhas"]
     sem_manifesto = chaves_sem_manifesto(linhas, armazem["manifesto"])
+    # Todo payload de sucesso precisa de cópia local, com ou sem hash. A
+    # migration 024 criou ``content_sha256`` sem preencher o passado, e o
+    # arquivamento põe a linha sem hash no manifesto mas só copia o corpo de
+    # quem tem hash: o manifesto sozinho não prova que o corpo existe no armazém.
     sem_copia = sorted(
         r["id"] for r in linhas
-        if r["request_status"] == "success" and r.get("content_sha256")
-        and casar(r, armazem)[0] is None)
+        if r["request_status"] == "success" and casar(r, armazem)[0] is None)
+    sem_copia_sem_hash = sum(
+        1 for r in linhas
+        if r["id"] in set(sem_copia) and not r.get("content_sha256"))
     ultimo = _dt(max((r["fetched_at"] for r in linhas), default=None))
     bloqueios: list[str] = []
     if sem_manifesto:
         bloqueios.append(f"{len(sem_manifesto)} payload(s) da nuvem fora do manifesto "
                          "do armazém: rode scripts/archive_remote_brapi_raw.py")
     if sem_copia:
+        extra = (f" ({sem_copia_sem_hash} sem content_sha256: o arquivamento não copia "
+                 "o corpo deles; copie-os para o armazém antes, pela mesma identidade "
+                 "do manifesto)" if sem_copia_sem_hash else "")
         bloqueios.append(f"{len(sem_copia)} payload(s) de sucesso sem cópia no armazém: "
-                         "rode scripts/archive_remote_brapi_raw.py")
+                         f"rode scripts/archive_remote_brapi_raw.py{extra}")
     if ultimo is not None and agora - ultimo < timedelta(hours=quieto_horas):
         bloqueios.append(f"a nuvem recebeu payload em {ultimo.isoformat()}, há menos de "
                          f"{quieto_horas} h: o coletor ainda grava lá")
@@ -234,6 +243,7 @@ def avaliar(nuvem: dict, armazem: dict, *, agora: datetime,
         "banco_mb_estimado_depois": round(nuvem["banco_mb"] - ganho, 1),
         "fora_do_manifesto": len(sem_manifesto),
         "sucesso_sem_copia": len(sem_copia),
+        "sucesso_sem_copia_sem_hash": sem_copia_sem_hash,
         "casamento": {"chave": casados.count("chave"), "hash": casados.count("hash"),
                       "sem_copia_local": casados.count(None)},
         "linhagem_publicada": None if linhagem is None else {

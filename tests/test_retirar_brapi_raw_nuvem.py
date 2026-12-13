@@ -107,6 +107,27 @@ def test_erro_sem_conteudo_nao_exige_copia_mas_exige_manifesto():
     assert rel["casamento"]["sem_copia_local"] == 1
 
 
+def test_sucesso_sem_hash_e_sem_copia_local_bloqueia_mesmo_no_manifesto():
+    """Linha anterior à migration 024: sem ``content_sha256``. O arquivamento
+    a põe no manifesto, mas não copia o corpo; apagá-la perderia a única cópia."""
+    linhas = [_linha(1), _linha(2, sha="")]
+    armazem = _armazem_que_cobre(linhas)
+    del armazem["por_chave"][rt.chave_de_payload(linhas[1])]
+    rel = rt.avaliar(_nuvem(linhas), armazem, agora=AGORA, linhagem=_LINHAGEM_OK)
+    assert rel["fora_do_manifesto"] == 0
+    assert rel["sucesso_sem_copia"] == 1
+    assert rel["sucesso_sem_copia_sem_hash"] == 1
+    assert any("sem content_sha256" in b for b in rel["bloqueios"])
+
+
+def test_sucesso_sem_hash_com_copia_pela_identidade_nao_bloqueia():
+    linhas = [_linha(1, sha="")]
+    rel = rt.avaliar(_nuvem(linhas), _armazem_que_cobre(linhas), agora=AGORA,
+                     linhagem=_LINHAGEM_OK)
+    assert rel["bloqueios"] == []
+    assert rel["casamento"]["chave"] == 1
+
+
 def test_payload_recente_na_nuvem_bloqueia_porque_o_coletor_ainda_grava_la():
     linhas = [_linha(1, dias=0)]
     rel = rt.avaliar(_nuvem(linhas), _armazem_que_cobre(linhas), agora=AGORA,

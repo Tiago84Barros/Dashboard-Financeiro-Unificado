@@ -360,7 +360,7 @@ python -m scripts.retirar_brapi_raw_nuvem            # simulação
 python -m scripts.retirar_brapi_raw_nuvem --apply
 ```
 
-Bloqueia quando falta payload da nuvem no manifesto ou cópia no armazém, quando
+Bloqueia quando falta payload da nuvem no manifesto ou cópia no armazém (todo payload de sucesso, com ou sem hash), quando
 a nuvem recebeu payload nas últimas 26 h, quando `b3_linhagem.json` falta ou
 tem mais de 14 dias, ou quando há sessão `idle in transaction`. A simulação de
 12/12/2026 bloqueou pelos quatro motivos esperados antes do merge (610 fora do
