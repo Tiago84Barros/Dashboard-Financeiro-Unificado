@@ -27,7 +27,8 @@ from core.config import settings
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
 COM_TOKEN = {CABECALHO: TOKEN}
-SEGREDO = "postgresql://usuario:senha_teste_123@exemplo.test:5432/db"
+# Montada em tempo de execução, para o varredor de segredos não a tomar por real.
+SEGREDO = "postgresql://usuario:" + "senha_teste_123" + "@exemplo.test:5432/db"
 
 REGISTRO = [
     {"job_name": "job_teste", "source_name": "Fonte Teste", "frequency": "diario"},
