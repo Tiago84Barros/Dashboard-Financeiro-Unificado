@@ -1,4 +1,3 @@
-import { useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Tabela, type Coluna } from "@/kit/Tabela"
@@ -6,6 +5,7 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas, moeda, valido } from "@/lib/format"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarAporteLiquidez, buscarCarteiraSpec, montarCarteiraLiquidez } from "./api"
+import type { Campo, MemoriaCarteiraFii, Valores } from "./memoriaCarteira"
 import type {
   AporteLiquidez, CarteiraSpec, CompraAporte, ControleCarteira, ExcluidoCarteira, FundoCarteira,
   MontagemLiquidez, PuladoPorTeto,
@@ -14,9 +14,9 @@ import type {
 // Aba 💼 Carteira-modelo, modo "Diversificada por liquidez" (etapa 7c1). Só leitura: os
 // critérios vão na URL de um GET, a API monta com a mesma regra do Streamlit e devolve tudo
 // pronto. Nada é salvo; a seleção integrada e salvar a carteira seguem no Streamlit.
+// A montagem mora em `useMemoriaCarteiraFii` (memoriaCarteira.ts), chamado pela tela acima
+// das abas: `Abas` desmonta a aba inativa, e a carteira montada tem de sobreviver à troca.
 
-type Campo = number | ""
-type Valores = Record<string, Campo>
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
@@ -55,29 +55,26 @@ function Entrada({ rotulo, valor, min, max, passo, ajuda, mudar }: {
   )
 }
 
-type Execucao =
-  | { tipo: "ocioso" }
-  | { tipo: "rodando" }
-  | { tipo: "pronto"; m: MontagemLiquidez; enviados: string }
-  | { tipo: "erro"; mensagem: string }
-
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-function Carteira({ spec }: { spec: CarteiraSpec }) {
-  const [valores, setValores] = useState<Valores>(() => ({ ...spec.padrao }))
-  const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
-  const rodada = useRef(0)
-  const mudar = (chave: string, v: Campo) => setValores((atual) => ({ ...atual, [chave]: v }))
+function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }) {
+  const { execucao, setExecucao } = mem
+  const valores = mem.valores ?? spec.padrao
+  const mudar = (chave: string, v: Campo) => mem.setValores((atual) => ({ ...(atual ?? spec.padrao), [chave]: v }))
   const incompletos = Object.values(valores).some((v) => v === "")
 
   const montar = () => {
     if (incompletos) return
-    const n = ++rodada.current
+    const vale = mem.novaRodada()
     const enviados = assinatura(valores)
     setExecucao({ tipo: "rodando" })
+    // Montagem nova, lista-alvo nova: a sugestão de aporte anterior deixa de valer.
+    mem.novaRodadaAporte()
+    mem.setAporte({ tipo: "ocioso" })
+    mem.setValorAporte(0)
     montarCarteiraLiquidez(valores as Record<string, number>).then(
-      (m) => { if (n === rodada.current) setExecucao({ tipo: "pronto", m, enviados }) },
-      (e: unknown) => { if (n === rodada.current) setExecucao({ tipo: "erro", mensagem: mensagemDe(e) }) },
+      (m) => { if (vale()) setExecucao({ tipo: "pronto", m, enviados }) },
+      (e: unknown) => { if (vale()) setExecucao({ tipo: "erro", mensagem: mensagemDe(e) }) },
     )
   }
   const alterados = execucao.tipo === "pronto" && execucao.enviados !== assinatura(valores)
@@ -136,7 +133,7 @@ function Carteira({ spec }: { spec: CarteiraSpec }) {
         )}
         {execucao.tipo === "rodando" && <p role="status" className="text-sm" style={suave}>Montando a carteira…</p>}
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
-        {execucao.tipo === "pronto" && <Resultado m={execucao.m} />}
+        {execucao.tipo === "pronto" && <Resultado m={execucao.m} mem={mem} />}
       </div>
     </div>
   )
@@ -177,7 +174,7 @@ const colunasExcluidos: Coluna<ExcluidoCarteira>[] = [
   { chave: "motivo", rotulo: "Motivo", valor: (l) => l.motivo },
 ]
 
-function Resultado({ m }: { m: MontagemLiquidez }) {
+function Resultado({ m, mem }: { m: MontagemLiquidez; mem: MemoriaCarteiraFii }) {
   const r = m.resultado
   const t = m.textos
   return (
@@ -234,7 +231,7 @@ function Resultado({ m }: { m: MontagemLiquidez }) {
               </div>
             </details>
           )}
-          {Object.keys(r.pesos).length > 0 && <Aporte key={JSON.stringify(r.pesos)} pesos={r.pesos} />}
+          {Object.keys(r.pesos).length > 0 && <Aporte pesos={r.pesos} mem={mem} />}
         </>
       )}
       <DetalhesTecnicos detalhes={m.detalhes} />
@@ -253,25 +250,17 @@ const colunasAporte: Coluna<CompraAporte>[] = [
   { chave: "peso_alvo", rotulo: "Peso-alvo (%)", valor: (l) => l.peso_alvo, formatar: (v) => pct1(typeof v === "number" ? v : null) },
 ]
 
-type EstadoAporte =
-  | { tipo: "ocioso" }
-  | { tipo: "rodando" }
-  | { tipo: "pronto"; a: AporteLiquidez; valor: number }
-  | { tipo: "erro"; mensagem: string }
-
 /** Sugestão de aporte para a lista-alvo desta montagem: só compras, nada é vendido. */
-function Aporte({ pesos }: { pesos: Record<string, number> }) {
-  const [valor, setValor] = useState<Campo>(0)
-  const [estado, setEstado] = useState<EstadoAporte>({ tipo: "ocioso" })
-  const rodada = useRef(0)
+function Aporte({ pesos, mem }: { pesos: Record<string, number>; mem: MemoriaCarteiraFii }) {
+  const { valorAporte: valor, setValorAporte: setValor, aporte: estado, setAporte: setEstado } = mem
   const sugerir = () => {
     if (valor === "") return
-    const n = ++rodada.current
+    const vale = mem.novaRodadaAporte()
     const enviado = valor
     setEstado({ tipo: "rodando" })
     buscarAporteLiquidez(pesos, enviado).then(
-      (a) => { if (n === rodada.current) setEstado({ tipo: "pronto", a, valor: enviado }) },
-      (e: unknown) => { if (n === rodada.current) setEstado({ tipo: "erro", mensagem: mensagemDe(e) }) },
+      (a) => { if (vale()) setEstado({ tipo: "pronto", a, valor: enviado }) },
+      (e: unknown) => { if (vale()) setEstado({ tipo: "erro", mensagem: mensagemDe(e) }) },
     )
   }
   return (
@@ -314,6 +303,6 @@ function ResultadoAporte({ a }: { a: AporteLiquidez }) {
 }
 
 /** Aba 💼 Carteira-modelo da Seleção de FIIs. */
-export function AbaCarteiraFii() {
-  return <CarregaDados buscar={buscarCarteiraSpec}>{(spec) => <Carteira spec={spec} />}</CarregaDados>
+export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
+  return <CarregaDados buscar={buscarCarteiraSpec}>{(spec) => <Carteira spec={spec} mem={mem} />}</CarregaDados>
 }

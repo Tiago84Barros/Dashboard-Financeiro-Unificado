@@ -42,6 +42,7 @@ LIMITES = {
     "teto": (1, 100), "aporte": (0.0, 1e12),
 }
 MAX_FUNDOS_APORTE = 60
+_TOLERANCIA_SOMA = 1e-6  # folga do arredondamento do 1/N vindo da tela
 _TICKER = re.compile(r"^[A-Z0-9]{4,12}$")
 
 
@@ -179,8 +180,10 @@ def ler_alvo(tickers: str, pesos: str) -> dict[str, float]:
         if not math.isfinite(peso) or not 0.0 < peso <= 1.0:
             raise ValueError("peso fora de (0, 1]")
         alvo[nome] = peso
-    if sum(alvo.values()) > 1.0 + 1e-6:
-        raise ValueError("os pesos somam mais que 100%")
+    # A lista-alvo é a da montagem (pesos iguais, somam 100%). Soma menor faria o
+    # aporte inteiro ir para os fundos listados, como se fossem a carteira toda.
+    if abs(sum(alvo.values()) - 1.0) > _TOLERANCIA_SOMA:
+        raise ValueError("os pesos precisam somar 100%")
     return alvo
 
 

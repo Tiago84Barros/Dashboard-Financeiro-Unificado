@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TelaFiis } from "./Tela"
 import type { AporteLiquidez, CarteiraSpec, DisponiveisFii, MontagemLiquidez } from "./tipos"
@@ -211,6 +211,42 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     expect(pedido.searchParams.get("tickers")).toBe("SINT0011,SINT0111,SINT0211")
     expect(pedido.searchParams.get("pesos")?.split(",")).toHaveLength(3)
     expect(pedido.searchParams.get("valor")).toBe("1000")
+  })
+
+  it("carteira montada, critérios e aporte sobrevivem à troca de aba", async () => {
+    mockar((u) => rota(u))
+    render(<TelaFiis />)
+    await botaoMontar()
+    fireEvent.change(screen.getByLabelText("Histórico mínimo (meses)"), { target: { value: "24" } })
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Carteira por liquidez" })
+    fireEvent.change(screen.getByLabelText("Valor do aporte (R$)"), { target: { value: "1000" } })
+    fireEvent.click(screen.getByRole("button", { name: "Sugerir aporte" }))
+    await screen.findByRole("table", { name: "Sugestão de aporte" })
+
+    fireEvent.click(screen.getByRole("tab", { name: "📋 FIIs Disponíveis" }))
+    await waitFor(() => expect(screen.queryByRole("table", { name: "Carteira por liquidez" })).toBeNull())
+    fireEvent.click(screen.getByRole("tab", { name: "💼 Carteira-modelo" }))
+
+    expect(await screen.findByRole("table", { name: "Carteira por liquidez" })).toBeTruthy()
+    expect(screen.getByRole("table", { name: "Sugestão de aporte" })).toBeTruthy()
+    expect((screen.getByLabelText("Histórico mínimo (meses)") as HTMLInputElement).value).toBe("24")
+    expect((screen.getByLabelText("Valor do aporte (R$)") as HTMLInputElement).value).toBe("1000")
+    expect(screen.queryByText(/critérios mudaram/)).toBeNull()
+  })
+
+  it("montar de novo zera a sugestão de aporte da lista anterior", async () => {
+    mockar((u) => rota(u))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    await screen.findByText("Resultado")
+    fireEvent.change(screen.getByLabelText("Valor do aporte (R$)"), { target: { value: "1000" } })
+    fireEvent.click(screen.getByRole("button", { name: "Sugerir aporte" }))
+    await screen.findByRole("table", { name: "Sugestão de aporte" })
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Carteira por liquidez" })
+    expect(screen.queryByRole("table", { name: "Sugestão de aporte" })).toBeNull()
+    expect((screen.getByLabelText("Valor do aporte (R$)") as HTMLInputElement).value).toBe("0")
   })
 
   it("parâmetro recusado pela API (422) aparece como alerta", async () => {

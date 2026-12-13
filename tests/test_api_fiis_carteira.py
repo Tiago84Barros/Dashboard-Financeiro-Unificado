@@ -199,10 +199,22 @@ def test_aporte_sem_carteira_real_nao_supoe(monkeypatch, fonte):
     {"tickers": "SINT0011", "pesos": "nan"},
     {"tickers": "A;B", "pesos": "0.5"},
     {"tickers": "", "pesos": ""},
+    # Pesos que somam menos de 100% não são uma carteira-alvo: o aporte inteiro iria para eles.
+    {"tickers": "SINT0011", "pesos": "0.5"},
+    {"tickers": "SINT0011,SINT0111", "pesos": "0.3,0.3"},
 ])
 def test_alvo_invalido_e_422(params):
     r = cliente.get("/api/fiis/carteira/liquidez/aporte", params={**params, "valor": 10})
     assert r.status_code == 422
+
+
+def test_alvo_aceita_pesos_iguais_de_uma_montagem():
+    # O 1/N que a tela devolve (13 fundos: dízima) soma 100% só a menos do arredondamento.
+    n = 13
+    alvo = fc.ler_alvo(",".join(f"X{i:03d}11" for i in range(n)), ",".join([str(1 / n)] * n))
+    assert len(alvo) == n
+    with pytest.raises(ValueError, match="somar 100%"):
+        fc.ler_alvo("SINT0011,SINT0111", "0.5,0.49")
 
 
 def test_core_falha_de_leitura_e_idade():

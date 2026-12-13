@@ -10,6 +10,7 @@ import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarDisponiveisFii, type FiltrosFii } from "./api"
 import { BuscaAtivoFii } from "./Busca"
 import { AbaCarteiraFii } from "./Carteira"
+import { useMemoriaCarteiraFii } from "./memoriaCarteira"
 import type { CardFii, DisponiveisFii, GrupoFii } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -223,6 +224,8 @@ function Disponiveis({ base, aoResponder }: { base: DisponiveisFii | null; aoRes
  */
 export function TelaFiis() {
   const [base, setBase] = useState<DisponiveisFii | null>(null)
+  // A carteira montada fica aqui, acima das abas: `Abas` desmonta a aba inativa.
+  const carteira = useMemoriaCarteiraFii()
   const { params } = useRota()
   const aba = params.get("aba")
   const foraDaLista = aba === "busca" || aba === "carteira"
@@ -242,7 +245,7 @@ export function TelaFiis() {
       <Abas rotulo="Seleção de FIIs" abas={[
         { id: "disponiveis", rotulo: "📋 FIIs Disponíveis", conteudo: <Disponiveis base={base} aoResponder={setBase} /> },
         { id: "busca", rotulo: "🔎 Busca de ativo", conteudo: <BuscaAtivoFii /> },
-        { id: "carteira", rotulo: "💼 Carteira-modelo", conteudo: <AbaCarteiraFii /> },
+        { id: "carteira", rotulo: "💼 Carteira-modelo", conteudo: <AbaCarteiraFii mem={carteira} /> },
       ]} />
     </div>
   )
