@@ -322,3 +322,40 @@ def test_rota_http_da_busca(busca):
     assert r.status_code == 200 and r.json()["ticker"] == "DDDD11"
     assert cliente.get("/api/fiis/busca", params={"ticker": "X" * 17}).status_code == 422
     assert cliente.post("/api/fiis/busca").status_code == 405
+
+
+def test_busca_falha_dos_imoveis_nao_vira_zero_nem_lacuna_de_coleta(busca, monkeypatch):
+    """Falha de leitura não é carteira vazia: o número fica desconhecido."""
+    def falha(_tk):
+        raise RuntimeError("fonte fora")
+
+    def detalhe(tk):
+        d = _detalhe(tk)
+        d["Num_Imoveis"] = None
+        return d
+
+    monkeypatch.setattr(fp._mr, "load_fii_one", detalhe)
+    monkeypatch.setattr(fp._mr, "load_fii_imoveis", falha)
+    out = fp.montar_busca("DDDD11")
+    json.dumps(out)
+    im = out["imoveis"]
+    assert im["detem"] is True
+    assert im["resumo"] == {"n": "—", "regioes": "—", "area": "—"}
+    assert im["linhas"] == [] and im["por_regiao"] == []
+    assert fii_tela.lacuna_imoveis_nao_coletados()["texto"] not in out["avisos"]
+    assert fp.AVISO_FALHA_IMOVEIS in out["avisos"]
+
+
+def test_busca_falha_dos_imoveis_mantem_o_numero_da_ficha(busca, monkeypatch):
+    def detalhe(tk):
+        d = _detalhe(tk)
+        d["Num_Imoveis"] = 7
+        return d
+
+    def falha(_tk):
+        raise RuntimeError("fonte fora")
+
+    monkeypatch.setattr(fp._mr, "load_fii_one", detalhe)
+    monkeypatch.setattr(fp._mr, "load_fii_imoveis", falha)
+    out = fp.montar_busca("DDDD11")
+    assert out["imoveis"]["resumo"]["n"] == 7

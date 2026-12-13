@@ -39,6 +39,7 @@ NOTA_RELATORIO = ("O relatório do analista e o chat deste FII seguem no Streaml
 AVISO_TICKER_FORA = "{tk} não está entre os FIIs da vitrine; a busca mostra o primeiro da lista."
 AVISO_FALHA_VALIDACAO = "A validação da metodologia de FIIs não pôde ser lida agora."
 AVISO_FALHA_LEITURA = "O universo de FIIs não pôde ser lido agora."
+AVISO_FALHA_IMOVEIS = "A lista de imóveis deste FII não pôde ser lida agora."
 
 # Mesmo TTL do ``st.cache_data`` de ``design.componentes._universo_cacheado``:
 # ``universo_fii`` leva cerca de 1,6 s e não muda a cada clique de filtro.
@@ -272,9 +273,17 @@ def _imoveis(out: dict[str, Any], d: pd.Series, tk: str, tipo: str) -> None:
         imoveis = _mr.load_fii_imoveis(tk)
     except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
         _log.warning("Falha ao ler os imóveis do FII", exc_info=True)
-        out["avisos"].append("A lista de imóveis deste FII não pôde ser lida agora.")
+        out["avisos"].append(AVISO_FALHA_IMOVEIS)
         out["detalhes"].append(f"Leitura dos imóveis: {type(exc).__name__}.")
-        imoveis = pd.DataFrame()
+        # Falha de leitura não é carteira vazia: sem "0 imóveis" e sem o aviso
+        # de coleta pendente. O número da ficha do fundo, se houver, continua.
+        n = d.get("Num_Imoveis")
+        out["imoveis"] = {
+            "detem": True, "texto": None,
+            "resumo": {"n": int(n) if pd.notna(n) else "—", "regioes": "—", "area": "—"},
+            "linhas": [], "por_regiao": [],
+        }
+        return
     resumo = fii_tela.resumo_imoveis(d, imoveis)
     resumo["regioes"] = resumo["regioes"] or "—"
     vazio = imoveis is None or imoveis.empty

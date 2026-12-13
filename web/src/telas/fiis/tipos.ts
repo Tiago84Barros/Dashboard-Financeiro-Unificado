@@ -74,7 +74,8 @@ export interface ImoveisFii {
   detem: boolean
   /** Papel/FoF: o aviso de que o fundo não detém imóveis diretamente. */
   texto: string | null
-  resumo: { n: number; regioes: number | string; area: string } | null
+  /** `n` é "—" quando a leitura dos imóveis falhou e a ficha não traz o número. */
+  resumo: { n: number | string; regioes: number | string; area: string } | null
   linhas: LinhaImovel[]
   por_regiao: { regiao: string; n: number }[]
 }
