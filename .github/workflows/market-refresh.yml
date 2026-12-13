@@ -29,10 +29,14 @@ jobs:
   # do Supabase (egress, numa conta que estourou a cota) e cada consulta a
   # brapi gravava o payload bruto la (`brapi_raw_payloads`, 64 MB de 500).
   #
-  # O job fica so como reserva manual (workflow_dispatch) ate o DROP de
-  # `brapi_raw_payloads` no Supabase: ele grava payload bruto na nuvem e deixa
-  # de funcionar quando a tabela sair. Com o computador desligado, Empresas B3
-  # para e a vitrine aparece como velha -- custo aceito.
+  # O job fica so como reserva manual (workflow_dispatch). Desde 12/12/2026 o
+  # payload bruto vai para arquivo (BRAPI_RAW_ARQUIVO) e sobe como artefato;
+  # o Supabase nao recebe mais `brapi_raw_payloads`. Efeito aceito: as
+  # demonstracoes gravadas aqui ficam com `raw_payload_id` NULL (o id so
+  # nasce quando o armazem importa o artefato), e a composicao do capital
+  # lida dos payloads (`_composicoes_mais_novas`) nao acha nada na nuvem. Com o
+  # computador desligado, Empresas B3 para e a vitrine aparece como velha --
+  # custo aceito.
   refresh-b3:
     name: Atualizacao Empresas B3
     if: github.event_name == 'workflow_dispatch'
@@ -44,6 +48,10 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       BRAPI_TOKEN: ${{ secrets.BRAPI_TOKEN }}
       MARKET_DELAY: "1.0"
+      # Payload bruto da brapi vai para arquivo, nunca para o Supabase
+      # (data_pipeline/market/brapi_raw_arquivo.py); o armazem local o
+      # importa pelo artefato (scripts/importar_brapi_raw_actions.py).
+      BRAPI_RAW_ARQUIVO: brapi_raw/brapi_raw.jsonl.gz
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -85,6 +93,16 @@ jobs:
       - name: Snapshot de prontidao B3
         if: steps.mode.outputs.mode != 'schema'
         run: python -m scripts.snapshot_b3_readiness
+      # Sobe mesmo se um passo anterior falhou: o que foi coletado ate ali
+      # e procedencia, e o importador do armazem o regrava.
+      - name: Guardar payload bruto (artefato)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brapi-raw-${{ github.run_id }}-refresh-b3
+          path: brapi_raw/
+          retention-days: 30
+          if-no-files-found: ignore
 
   refresh-fiis:
     name: Atualizacao FIIs
@@ -99,6 +117,10 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       BRAPI_TOKEN: ${{ secrets.BRAPI_TOKEN }}
       MARKET_DELAY: "1.0"
+      # Payload bruto da brapi vai para arquivo, nunca para o Supabase
+      # (data_pipeline/market/brapi_raw_arquivo.py); o armazem local o
+      # importa pelo artefato (scripts/importar_brapi_raw_actions.py).
+      BRAPI_RAW_ARQUIVO: brapi_raw/brapi_raw.jsonl.gz
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -140,3 +162,13 @@ jobs:
       - name: Benchmark IFIX
         if: steps.mode.outputs.mode == 'daily' || steps.mode.outputs.mode == 'both'
         run: python run_market_ingest.py benchmark --json
+      # Sobe mesmo se um passo anterior falhou: o que foi coletado ate ali
+      # e procedencia, e o importador do armazem o regrava.
+      - name: Guardar payload bruto (artefato)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brapi-raw-${{ github.run_id }}-refresh-fiis
+          path: brapi_raw/
+          retention-days: 30
+          if-no-files-found: ignore

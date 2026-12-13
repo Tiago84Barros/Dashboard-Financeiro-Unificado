@@ -314,6 +314,14 @@ estourou a cota de 5 GB) e cada consulta à brapi gravava o payload bruto em
 `brapi_raw_payloads` (64 MB dos 500). Agora são os alvos `b3_brapi` e
 `b3_brapi_anual`, que gravam só no armazém.
 
+Desde dezembro de 2026, os jobs que ainda rodam no GitHub (`refresh-fiis`, o
+disparo manual de `refresh-b3`, `bootstrap-brapi` e `validate-brapi`) também
+não gravam o bruto no Supabase: `BRAPI_RAW_ARQUIVO` desvia o payload para um
+`jsonl.gz`, que sobe como artefato do job. O alvo `brapi_raw_actions`
+(`scripts/importar_brapi_raw_actions.py --apply`) o importa no armazém. A
+tabela da nuvem esvazia por `scripts/retirar_brapi_raw_nuvem.py`
+(`docs/plano_saida_supabase_free.md` §5.7).
+
 **Desde 15/11/2026 a rotina não publica a B3 no Supabase** (diretriz do usuário:
 o Supabase free não recebe atualização, salvo o que o usuário sobe pela
 interface). Saíram da rotina `publish_b3_brapi_from_local.py`,

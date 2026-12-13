@@ -321,6 +321,9 @@ def test_desdobramento_no_mesmo_ano_da_o_mesmo_dy_nos_dois_caminhos(monkeypatch)
          "amount_ano": v[5] / 2 if y == 2022 else v[5]}
         for y, v in ANOS.items()])
     monkeypatch.setattr(pb, "eventos_do_armazem", lambda conn: quadro)
+    # Banco com as fotos: a pergunta mora em core.b3_validation (ponto único).
+    import core.b3_validation as bv
+    monkeypatch.setattr(bv, "payloads_brutos_presentes", lambda conn: True)
 
     class _Sim:
         def execute(self, sql, params=None):

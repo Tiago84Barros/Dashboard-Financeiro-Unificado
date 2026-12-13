@@ -593,6 +593,19 @@ ALVOS: tuple[Alvo, ...] = (
         artefatos=("data/public/rag",),
     ),
     Alvo(
+        # Desde 12/12/2026 os jobs do GitHub que consultam a brapi não gravam o
+        # payload bruto no Supabase: ele vai para um artefato do Actions
+        # (`brapi-raw-<run>-<job>`, 30 dias). Este alvo o traz ao armazém pela
+        # mesma `save_raw_payload`, antes da poda, para que a renormalização das
+        # demonstrações já o enxergue. Artefato que expira sem importar some de
+        # vez -- por isso a cadência diária, com folga de 29 dias.
+        chave="brapi_raw_actions",
+        titulo="Payload bruto da brapi vindo do GitHub",
+        passos=(("scripts/importar_brapi_raw_actions.py", "--apply"),),
+        cadencia_dias=1,
+        modulo="b3",
+    ),
+    Alvo(
         # O cache bruto da brapi é o que mais cresce no Supabase: ~2,6 MB/dia de
         # cotações e ~48 MB aos sábados (anuais), sem nada que pode. Os dois
         # scripts existiam e ninguém os chamava -- o último arquivamento foi em

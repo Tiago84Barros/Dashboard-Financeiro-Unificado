@@ -54,6 +54,9 @@ def test_payload_coletado_depois_da_linha_nao_e_procedencia():
 
 def test_ponteiro_orfao_aparece_separado_de_impossivel():
     conn = _base()
+    # Tabela vazia conta como ausente (cai no artefato): um payload qualquer
+    # mantém a medida no banco, que é o que este teste quer.
+    _payload(conn, 1, "2026-07-01")
     _linha(conn, "VALE3", "2026-07-06", 99999)
     c = lineage_counts(conn, "market.income_statements")
     assert c["dangling_rows"] == 1
@@ -62,6 +65,7 @@ def test_ponteiro_orfao_aparece_separado_de_impossivel():
 
 def test_linha_sem_ponteiro_nao_entra_em_nenhum_balde_de_defeito():
     conn = _base()
+    _payload(conn, 1, "2026-07-01")  # tabela vazia cairia no artefato
     _linha(conn, "ITUB4", "2026-07-06", None)
     c = lineage_counts(conn, "market.income_statements")
     assert c["rows"] == 1

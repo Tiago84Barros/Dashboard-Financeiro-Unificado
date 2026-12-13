@@ -88,6 +88,7 @@ FII).
 |---|---|---|
 | Corpus RAG (chunks) | Parquet local, alvo `rag_corpus` | −162 MB de tamanho |
 | `brapi_raw_payloads` antigos | arquivados no armazém; poda diária pelo alvo `brapi_raw_poda` | tamanho controlado; a tabela ainda existe |
+| `brapi_raw_payloads` inteira (dez/2026) | os jobs do GitHub gravam o bruto em arquivo, o armazém o importa (alvo `brapi_raw_actions`); a nuvem esvazia por `scripts/retirar_brapi_raw_nuvem.py` (§5.7) | ~74 MB, depois do `--apply` |
 | Painel PIT dos EUA | `market_us.score_panel_pub`, pronto (PR #448) | o maior egress de julho a setembro (~2,2 GB) |
 | `load_score_panel` | lê 39 mil preços em vez de 368 mil (PR #445) | ~9× menos por leitura |
 | `score_panel`, `scored_universe`, `asymmetry_universe`, múltiplos B3 | TTL de 12 h (PRs #444/#445) | — |
@@ -326,6 +327,49 @@ python -m scripts.enxugar_supabase_nuvem --apply
 
 O script só derruba um índice se o uso, na hora, não tiver passado do medido
 e se a estatística do banco nunca tiver sido zerada. Ganho esperado: ~23 MB.
+
+### 5.7 Dezembro de 2026: `brapi_raw_payloads` sai do Supabase
+
+Medido em 12/12/2026, só leitura: 3.553 linhas, 73,8 MB no disco
+(`quote` 1.562 linhas e 49,9 MB de JSON; `quote_fii_full` 1.991 e 13,9 MB),
+num banco de 477 MB. Nenhuma tela lê a tabela. Quem gravava nela eram os jobs
+do GitHub Actions (`market-refresh`, `bootstrap-brapi`, `validate-brapi`).
+
+O que muda:
+
+- **Coletor.** Com `BRAPI_RAW_ARQUIVO` definido, `save_raw_payload` grava o
+  bruto num `jsonl.gz` (`data_pipeline/market/brapi_raw_arquivo.py`) e não toca
+  o banco. Os jobs definem a variável e sobem o arquivo como artefato
+  `brapi-raw-<run>-<job>` (30 dias).
+- **Armazém.** `scripts/importar_brapi_raw_actions.py --apply` (alvo diário
+  `brapi_raw_actions`) baixa os artefatos e regrava cada registro em
+  `market.brapi_raw_payloads` do armazém, com a hora da coleta. O registro de
+  importados (`market.brapi_actions_importados`) evita importar duas vezes.
+- **Linhagem.** As FKs `raw_payload_id → brapi_raw_payloads` do schema 019 não
+  existem no Supabase (só a `supersedes_id` da própria tabela). Os ponteiros
+  das demonstrações ficam como estão; `market.brapi_remote_retirada`, no
+  armazém, guarda id remoto → payload local. Com a tabela vazia, a Validação
+  B3 lê `data/public/b3_linhagem.json` (tabela vazia conta como ausente em
+  `core/b3_validation.py::payloads_brutos_presentes`), e o reprocesso de
+  proventos cai em `market.dividends`.
+
+A retirada é um comando, que só apaga se nada bloquear:
+
+```bash
+python -m scripts.retirar_brapi_raw_nuvem            # simulação
+python -m scripts.retirar_brapi_raw_nuvem --apply
+```
+
+Bloqueia quando falta payload da nuvem no manifesto ou cópia no armazém (todo payload de sucesso, com ou sem hash), quando
+a nuvem recebeu payload nas últimas 26 h, quando `b3_linhagem.json` falta ou
+tem mais de 14 dias, ou quando há sessão `idle in transaction`. A simulação de
+12/12/2026 bloqueou pelos quatro motivos esperados antes do merge (610 fora do
+manifesto, coleta de 13/12 01:21 UTC, linhagem da cópia principal velha). A
+ordem, então, é: merge; uma noite da rotina (`brapi_raw_poda` arquiva,
+`b3_linhagem` republica); 26 h sem coleta na nuvem; simulação limpa; `--apply`
+fora das 19:30 e das ~23:00. O `--apply` apaga por id, em lotes, só as linhas
+conferidas, e roda `VACUUM (FULL, ANALYZE)`. Nunca DROP, CREATE ou TRUNCATE: a
+sequência dos ids tem de continuar. Ganho estimado: ~74 MB (477 → ~404 MB).
 
 ---
 

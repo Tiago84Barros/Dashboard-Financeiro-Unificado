@@ -174,7 +174,9 @@ DROP TABLE IF EXISTS market.fii_metric_observations;
 DROP TABLE IF EXISTS market.fii_b3_security_history;
 DROP TABLE IF EXISTS market.cri_security_observations;
 DROP TABLE IF EXISTS market.fii_exposures;
-DROP TABLE IF EXISTS market.brapi_raw_payloads;
+-- market.brapi_raw_payloads NÃO entra aqui: esvazia por
+-- scripts/retirar_brapi_raw_nuvem.py. DROP/CREATE reinicia a sequência dos ids
+-- (ver docs/plano_saida_supabase_free.md §5.7).
 DROP TABLE IF EXISTS market.historical_price_observations;
 DROP TABLE IF EXISTS market.calculated_metric_vintages;
 DROP TABLE IF EXISTS market.fii_documents;

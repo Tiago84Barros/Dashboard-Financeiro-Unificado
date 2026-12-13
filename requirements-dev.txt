@@ -2,3 +2,5 @@
 ruff==0.16.0
 fastapi>=0.133
 httpx>=0.27
+# Os testes que leem .github/workflows/*.yml (desvio do bruto da brapi).
+PyYAML>=6.0

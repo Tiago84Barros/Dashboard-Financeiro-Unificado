@@ -24,6 +24,10 @@ jobs:
       PYTHONUNBUFFERED: "1"
       DATABASE_URL:           ${{ secrets.DATABASE_URL }}
       BRAPI_TOKEN:            ${{ secrets.BRAPI_TOKEN }}
+      # Payload bruto da brapi vai para arquivo, nunca para o Supabase
+      # (data_pipeline/market/brapi_raw_arquivo.py); o armazem local o
+      # importa pelo artefato (scripts/importar_brapi_raw_actions.py).
+      BRAPI_RAW_ARQUIVO: brapi_raw/brapi_raw.jsonl.gz
     steps:
       - uses: actions/checkout@v4
 
@@ -64,3 +68,14 @@ jobs:
 
       - name: Validação controlada (sem bootstrap)
         run: python run_market_ingest.py validate --tickers ${{ github.event.inputs.tickers }} --json
+
+      # Sobe mesmo se um passo anterior falhou: o que foi coletado ate ali
+      # e procedencia, e o importador do armazem o regrava.
+      - name: Guardar payload bruto (artefato)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brapi-raw-${{ github.run_id }}-validate
+          path: brapi_raw/
+          retention-days: 30
+          if-no-files-found: ignore

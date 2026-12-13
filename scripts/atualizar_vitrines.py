@@ -282,6 +282,8 @@ CARIMBO = {
     "espelho_supabase": ("armazem", "SELECT max(executado_em) FROM public.espelho_supabase_meta"),
     # A poda apaga no Supabase e não deixa carimbo lá; o rastro é o manifesto
     # do arquivamento, gravado no armazém pelo primeiro passo.
+    "brapi_raw_actions": ("armazem",
+                          "SELECT max(importado_em) FROM market.brapi_actions_importados"),
     "brapi_raw_poda": ("armazem",
                        "SELECT max(archived_at) FROM market.brapi_remote_archive_manifest"),
     # Publica num arquivo do repositório, não numa tabela: o carimbo é o

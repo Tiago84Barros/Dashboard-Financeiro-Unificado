@@ -198,6 +198,8 @@ def test_publicador_que_simula_por_omissao_carrega_apply(alvo):
         "scripts/publish_noticias_vitrine.py",
         "scripts/espelhar_supabase_local.py",
         "scripts/compact_remote_brapi_raw.py",
+        "scripts/importar_brapi_raw_actions.py",
+        "scripts/retirar_brapi_raw_nuvem.py",
         "scripts/backfill_cvm_ipe.py",
         "scripts/publish_b3_brapi_from_local.py",
     }

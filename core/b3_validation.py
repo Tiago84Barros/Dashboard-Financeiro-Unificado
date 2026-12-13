@@ -150,14 +150,30 @@ def _contagem_sem_payloads(conn, table: str, motivo: str) -> dict[str, Any]:
     }
 
 
-def _payloads_presentes(conn) -> bool:
+def payloads_brutos_presentes(conn) -> bool:
+    """``market.brapi_raw_payloads`` existe E tem ao menos uma linha.
+
+    Tabela vazia conta como ausente. É o estado do Supabase depois de
+    ``scripts/retirar_brapi_raw_nuvem.py --apply``: a tabela fica (DROP/CREATE
+    reiniciaria o BIGSERIAL), mas sem nenhum payload. Medir a procedência ali
+    daria todo ponteiro como órfão, e a regra de proventos pelas fotos daria
+    proventos zerados -- os dois leitores precisam cair na reserva deles.
+
+    Ponto único: ``lineage_counts``, ``scripts/publish_b3_linhagem.py`` e o
+    ``reprocess`` de ``data_pipeline/market/ingest.py`` perguntam aqui.
+    """
     # to_regclass só existe no Postgres; o inspetor cobre os outros dialetos
     # (os testes de procedência rodam em SQLite).
     if conn.dialect.name == "postgresql":
-        return _table_exists(conn, _PAYLOADS)
-    from sqlalchemy import inspect as _inspect
-    schema, nome = _PAYLOADS.split(".")
-    return _inspect(conn).has_table(nome, schema=schema)
+        existe = _table_exists(conn, _PAYLOADS)
+    else:
+        from sqlalchemy import inspect as _inspect
+        schema, nome = _PAYLOADS.split(".")
+        existe = _inspect(conn).has_table(nome, schema=schema)
+    if not existe:
+        return False
+    return conn.execute(text(f"SELECT 1 FROM {_PAYLOADS} LIMIT 1")).first() is not None
+
 
 
 def lineage_counts(conn, table: str, *,
@@ -168,22 +184,23 @@ def lineage_counts(conn, table: str, *,
     1. Com ``market.brapi_raw_payloads`` no banco, mede ali mesmo
        (``verificacao='banco'``). A poda diária preserva todo payload referenciado
        (``scripts/compact_remote_brapi_raw.py``), então a junção continua válida.
-    2. Sem a tabela, usa a contagem publicada do armazém local
+    2. Sem a tabela -- ou com ela vazia, como fica o Supabase depois da
+       retirada -- usa a contagem publicada do armazém local
        (``verificacao='artefato_armazem'``, com ``gerado_em``, ``idade_dias`` e
        ``velho``). É a medida das demonstrações do ARMAZÉM, não das linhas deste
        banco. Por isso as linhas daqui seguem ao lado, em ``rows_banco_atual``.
     3. Sem nenhum dos dois, ``verificacao='indisponivel'``: conta as linhas e os
        ponteiros e deixa os baldes em ``None``.
     """
-    if _payloads_presentes(conn):
+    if payloads_brutos_presentes(conn):
         return {**medir_linhagem(conn, table), "verificacao": "banco"}
     publicado = ler_artefato_linhagem(artefato, agora=agora)
     medida = (publicado or {}).get("tabelas", {}).get(table)
     if not isinstance(medida, dict):
-        motivo = (f"{_PAYLOADS} ausente neste banco e sem contagem publicada do "
+        motivo = (f"{_PAYLOADS} ausente ou vazia neste banco e sem contagem publicada do "
                   "armazém local (rode scripts/publish_b3_linhagem.py)")
         if publicado is not None:
-            motivo = (f"{_PAYLOADS} ausente neste banco e o artefato publicado "
+            motivo = (f"{_PAYLOADS} ausente ou vazia neste banco e o artefato publicado "
                       f"não traz {table}")
         return _contagem_sem_payloads(conn, table, motivo)
     proprio = _contagem_sem_payloads(conn, table, "")
