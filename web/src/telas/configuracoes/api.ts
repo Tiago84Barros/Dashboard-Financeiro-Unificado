@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { Confianca, FiltroRestricoes, Mapa, Restricoes } from "./tipos"
+import type { Confianca, Documentacao, FiltroRestricoes, Mapa, Restricoes, VisaoGeralDoc } from "./tipos"
 
 export const buscarMapa = () => buscarJson<Mapa>("/api/configuracoes/mapa")
 export const buscarConfianca = () => buscarJson<Confianca>("/api/configuracoes/confianca")
@@ -11,3 +11,9 @@ export function buscarRestricoes(filtro?: FiltroRestricoes, recarregar = false) 
   const s = q.toString()
   return buscarJson<Restricoes>(`/api/configuracoes/restricoes${s ? `?${s}` : ""}`)
 }
+
+export const buscarDocumentacao = () => buscarJson<Documentacao>("/api/configuracoes/documentacao")
+
+/** O HTML da Visão geral no tema da tela (`dark` | `light`, os temas do Streamlit). */
+export const buscarVisaoGeral = (tema: VisaoGeralDoc["tema"]) =>
+  buscarJson<VisaoGeralDoc>(`/api/configuracoes/documentacao/visao-geral?tema=${tema}`)

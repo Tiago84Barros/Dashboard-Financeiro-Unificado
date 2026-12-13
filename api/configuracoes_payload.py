@@ -16,6 +16,13 @@ Duas abas por ora:
   ``views/configuracoes_restricoes.py`` lê, com as contagens, os filtros e
   os rótulos das mesmas funções de ``core``. Nunca decide: a "Decisão"
   (``painel.decidir``) e o atalho do Claude Code seguem no Streamlit.
+* 📚 Documentação: os fluxogramas, o dicionário de indicadores e a ordem das
+  abas de ``core.documentacao_conteudo``, os mesmos que ``views/documentacao.py``
+  desenha, com o detalhe de cada etapa saído da mesma
+  ``_generic_flow_detail``. A Visão geral é o mesmo HTML do iframe do
+  Streamlit (``design.visao_geral_app.pagina_html``), devolvido como texto
+  para o React pôr num iframe isolado. Só texto do app: não lê banco nem
+  conta de ninguém.
 """
 from __future__ import annotations
 
@@ -26,6 +33,7 @@ from typing import Any
 
 from api.comum import TelaIndisponivel, proteger_logger
 from core import confianca_snapshot
+from core import documentacao_conteudo as doc
 from core.confianca_secao import (
     FAIXA_ALTA,
     FAIXA_MEDIA,
@@ -38,6 +46,8 @@ from core.confianca_secao import (
 )
 from core.lacunas import painel as lacunas_painel
 from design.mapa_app import dados_mapa
+from design.visao_geral_app import TEMAS as TEMAS_VISAO_GERAL
+from design.visao_geral_app import pagina_html
 
 _log = logging.getLogger("api")
 proteger_logger(_log)
@@ -289,3 +299,109 @@ def montar_restricoes(natureza: str = NATUREZA_PADRAO, situacao: str = SITUACAO_
     return {**base,
             "filtro": {"natureza": natureza, "situacao": situacao, "tela": tela, "busca": busca},
             "itens": [_item_restricao(i) for i in vistos]}
+
+
+# ── 📚 Documentação ────────────────────────────────────────────────────────
+
+#: A cor de cada grupo do dicionário (``_GROUP_ACCENTS``) traduzida para o tom
+#: da paleta da web, como ``cor_token`` a traduz para o tema do Streamlit.
+_TOM_POR_COR = {
+    "#00C896": "positivo",
+    "#4A9EFF": "info",
+    "#F6C90E": "alerta",
+    "#9B51E0": "invest",
+    "#FC5C7D": "negativo",
+}
+#: Grupo sem cor declarada: o Streamlit cai no verde (``#00C896``).
+_TOM_PADRAO = "positivo"
+
+
+def _tom_do_grupo(grupo: str) -> str:
+    cor = doc._GROUP_ACCENTS.get(grupo, "#00C896")
+    return _TOM_POR_COR.get(cor.upper(), _TOM_PADRAO)
+
+
+def _etapa(flow: doc.FlowSpec, node_id: str, rotulo: str) -> dict[str, Any]:
+    no = flow.nodes[node_id]
+    return {
+        "id": node_id,
+        "rotulo": rotulo,
+        "camada": no.layer,
+        "detalhe": doc._generic_flow_detail(flow, no),
+    }
+
+
+def _fluxo(flow: doc.FlowSpec) -> dict[str, Any]:
+    return {
+        "chave": flow.key,
+        "titulo": flow.title,
+        "subtitulo": flow.subtitle,
+        "notas": list(flow.notes),
+        "padrao": flow.default,
+        "etapas": [_etapa(flow, nid, rotulo) for nid, rotulo in doc._flow_sequence(flow)],
+    }
+
+
+def _aba_documentacao(rotulo: str, conteudo: doc.FlowSpec | str) -> dict[str, Any]:
+    if isinstance(conteudo, doc.FlowSpec):
+        return {"rotulo": rotulo, "tipo": "fluxo", "fluxo": _fluxo(conteudo)}
+    if conteudo == doc.VISAO_GERAL:
+        return {"rotulo": rotulo, "tipo": "visao_geral"}
+    if conteudo == doc.DICIONARIO:
+        return {"rotulo": rotulo, "tipo": "indicadores"}
+    raise ValueError(f"aba da documentação sem desenho: {rotulo!r}")
+
+
+def montar_documentacao() -> dict[str, Any]:
+    """As abas da 📚 Documentação na ordem do Streamlit, com o texto de cada uma."""
+    grupos = sorted({item["Grupo"] for item in doc.INDICADORES})
+    return {
+        "intro_fluxo": doc.INTRO_FLUXO,
+        "abas": [_aba_documentacao(rotulo, c) for rotulo, c in doc.ABAS],
+        "indicadores": {
+            "titulo": doc.INDICADORES_TITULO,
+            "intro": doc.INDICADORES_INTRO,
+            "grupos": ["Todos", *grupos],
+            "itens": [
+                {
+                    "grupo": item["Grupo"],
+                    "indicador": item["Indicador"],
+                    "o_que_mede": item["O que mede"],
+                    "importancia": item["Importância"],
+                    "leitura": item["Leitura"],
+                    "autores": item["Autores"],
+                    "tom": _tom_do_grupo(item["Grupo"]),
+                }
+                for item in doc.INDICADORES
+            ],
+            "demonstracoes": [
+                {
+                    "demonstracao": item["Demonstração"],
+                    "componentes": item["Componentes"],
+                    "importancia": item["Importância"],
+                    "cuidados": item["Cuidados"],
+                }
+                for item in doc.DEMONSTRACOES
+            ],
+            "autores": [{"autor": autor, "texto": texto} for autor, texto in doc.AUTORES],
+            "nota_autores": doc.NOTA_AUTORES,
+        },
+    }
+
+
+def montar_visao_geral(tema: str) -> dict[str, Any]:
+    """O HTML da Visão geral com o tema pedido, o mesmo do iframe do Streamlit.
+
+    Sai como texto para o React pôr em ``<iframe srcDoc sandbox="">``: o
+    documento roda isolado, sem script e sem acesso à página do app.
+    """
+    if tema not in TEMAS_VISAO_GERAL:
+        raise FiltroInvalido("Tema fora das opções da tela (dark ou light).")
+    try:
+        html = pagina_html(tema)
+    except (OSError, ValueError) as exc:
+        _log.warning("visão geral ilegível: %s", type(exc).__name__)
+        raise TelaIndisponivel(
+            "A página da Visão geral (docs/visao_geral/como_funciona.html) não pôde ser lida."
+        ) from None
+    return {"tema": tema, "html": html}

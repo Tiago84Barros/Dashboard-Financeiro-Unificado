@@ -183,9 +183,13 @@ def test_teto_manager_e_do_administrador_nao_da_gestora():
     `administratorCnpj`) só trazem o administrador."""
     assert ROTULO_DIMENSAO["manager"] == "administrador"
     assert set(ROTULO_DIMENSAO) == set(LIMITS)
-    doc = (_RAIZ / "views" / "documentacao.py").read_text(encoding="utf-8")
-    assert "Teto por gestora" not in doc
-    assert "por gestora e por administradora" not in doc
+    # O texto da Documentação mora no core desde que a versão web passou a
+    # lê-lo; a tela do Streamlit só o desenha. As duas são conferidas.
+    for arquivo in (_RAIZ / "views" / "documentacao.py",
+                    _RAIZ / "core" / "documentacao_conteudo.py"):
+        doc = arquivo.read_text(encoding="utf-8")
+        assert "Teto por gestora" not in doc
+        assert "por gestora e por administradora" not in doc
 
 
 def test_legenda_antiga_com_nomes_internos_saiu_da_tela():

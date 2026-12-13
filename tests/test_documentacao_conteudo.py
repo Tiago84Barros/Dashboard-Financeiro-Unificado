@@ -65,6 +65,38 @@ def test_nenhum_texto_da_documentacao_sai_sem_acento():
     assert not faltas, "texto visível sem acento: " + str(faltas)
 
 
+def test_textos_fixos_da_tela_tem_acento():
+    """Os textos fixos que o core passou a guardar, os mesmos no Streamlit e na web."""
+    from core import documentacao_conteudo as conteudo
+    for nome in ("INTRO_FLUXO", "INDICADORES_TITULO", "INDICADORES_INTRO", "NOTA_AUTORES"):
+        texto = getattr(conteudo, nome)
+        assert not _SEM_ACENTO.search(texto), nome
+
+
+def test_abas_do_core_cobrem_todo_fluxo_uma_vez():
+    """``ABAS`` é a lista que a versão web lê: todo fluxo de FLOWS entra nela
+    exatamente uma vez, e as duas abas sem fluxo também."""
+    from core import documentacao_conteudo as conteudo
+    conteudos = [c for _rotulo, c in conteudo.ABAS]
+    fluxos = [c for c in conteudos if isinstance(c, conteudo.FlowSpec)]
+    assert sorted(f.key for f in fluxos) == sorted(f.key for f in doc.FLOWS)
+    assert len({f.key for f in fluxos}) == len(fluxos)
+    assert [c for c in conteudos if isinstance(c, str)] == [
+        conteudo.VISAO_GERAL, conteudo.DICIONARIO]
+    assert len({r for r, _ in conteudo.ABAS}) == len(conteudo.ABAS)
+
+
+def test_core_da_documentacao_nao_importa_streamlit():
+    """A API da versão web importa o core; Streamlit lá dentro a quebraria."""
+    import ast
+    from pathlib import Path
+    arvore = ast.parse(Path(__file__).resolve().parents[1].joinpath(
+        "core", "documentacao_conteudo.py").read_text(encoding="utf-8"))
+    modulos = {a.name for n in ast.walk(arvore) if isinstance(n, ast.Import) for a in n.names}
+    modulos |= {n.module or "" for n in ast.walk(arvore) if isinstance(n, ast.ImportFrom)}
+    assert not any(m.split(".")[0] in {"streamlit", "views"} for m in modulos), modulos
+
+
 def test_todo_id_citado_no_fluxograma_tem_no():
     """`rows` e `nodes` precisam descrever o mesmo grafo, nos dois sentidos."""
     for flow in doc.FLOWS:

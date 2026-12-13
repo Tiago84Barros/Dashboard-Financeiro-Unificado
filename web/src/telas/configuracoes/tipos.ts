@@ -1,3 +1,5 @@
+import type { Tom } from "@/types"
+
 /** Um nó do Mapa do App (`docs/mapa_app/mapa.json`, via `/api/configuracoes/mapa`). */
 export interface NoMapa {
   nome: string
@@ -124,3 +126,60 @@ export interface FiltroRestricoes {
   tela: string
   busca: string
 }
+
+/** Detalhe de uma etapa do fluxograma (`_generic_flow_detail`, o mesmo do Streamlit). */
+export interface DetalheEtapa {
+  titulo: string
+  objetivo: string
+  dados: string
+  formula: string
+  exemplo: string
+  interpretacao: string
+  impacto: string
+  limitacao: string
+}
+
+export interface EtapaFluxo { id: string; rotulo: string; camada: string; detalhe: DetalheEtapa }
+
+export interface FluxoDoc {
+  chave: string
+  titulo: string
+  subtitulo: string
+  notas: string[]
+  /** Etapa aberta ao entrar na aba. */
+  padrao: string
+  etapas: EtapaFluxo[]
+}
+
+export type AbaDoc =
+  | { rotulo: string; tipo: "visao_geral" }
+  | { rotulo: string; tipo: "indicadores" }
+  | { rotulo: string; tipo: "fluxo"; fluxo: FluxoDoc }
+
+export interface IndicadorDoc {
+  grupo: string
+  indicador: string
+  o_que_mede: string
+  importancia: string
+  leitura: string
+  autores: string
+  tom: Tom
+}
+
+/** 📚 Documentação (`/api/configuracoes/documentacao`): o texto de `core/documentacao_conteudo.py`. */
+export interface Documentacao {
+  intro_fluxo: string
+  abas: AbaDoc[]
+  indicadores: {
+    titulo: string
+    intro: string
+    grupos: string[]
+    itens: IndicadorDoc[]
+    demonstracoes: { demonstracao: string; componentes: string; importancia: string; cuidados: string }[]
+    autores: { autor: string; texto: string }[]
+    nota_autores: string
+  }
+}
+
+/** Visão geral: o mesmo HTML do iframe do Streamlit, com o tema pedido. */
+export interface VisaoGeralDoc { tema: "dark" | "light"; html: string }
