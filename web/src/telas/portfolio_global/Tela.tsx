@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -123,16 +123,19 @@ function Leitura({ l }: { l: LeituraPg }) {
   )
 }
 
-/** Chat do patrimônio: a `conversa` é a que a tela devolveu, e a pergunta leva o alvo do motor
- *  escolhido, para a LLM ler as mesmas recomendações mostradas. Limpar usa só a conversa. */
-function ChatPortfolioGlobal({ conversa, alvo }: { conversa: string; alvo: AlvoMotor }) {
+interface TelaDoChat { conversa: string; versao: string }
+
+/** Chat do patrimônio: `conversa` e `versao` são as que a tela devolveu, e a pergunta leva o alvo
+ *  do motor escolhido, para a LLM ler as mesmas recomendações mostradas. Limpar usa só a conversa. */
+function ChatPortfolioGlobal({ conversa, versao, alvo }: TelaDoChat & { alvo: AlvoMotor }) {
   return (
-    <CarregaDados buscar={() => buscarChatPortfolioGlobal(conversa)} chave={`chat-portfolio-global-${conversa}`}>
+    <CarregaDados buscar={() => buscarChatPortfolioGlobal(conversa, versao)}
+                  chave={`chat-portfolio-global-${conversa}-${versao}`}>
       {(info) => (
         <Chat
           info={info}
           rotulo="Chat do Portfólio Global"
-          enviar={(pergunta) => enviarChatPortfolioGlobal(pergunta, conversa, alvo)}
+          enviar={(pergunta) => enviarChatPortfolioGlobal(pergunta, conversa, versao, alvo)}
           limpar={() => limparChatPortfolioGlobal(conversa)}
         />
       )}
@@ -140,11 +143,9 @@ function ChatPortfolioGlobal({ conversa, alvo }: { conversa: string; alvo: AlvoM
   )
 }
 
-interface PropsConteudo {
-  p: PortfolioGlobal; alvo: AlvoMotor; aoTrocarAlvo: (a: AlvoMotor) => void; aporte: number; aoMudarAporte: (v: number) => void
-}
+interface PropsConteudo { p: PortfolioGlobal; aoTrocarAlvo: (a: AlvoMotor) => void; aporte: number; aoMudarAporte: (v: number) => void }
 
-function Conteudo({ p, alvo, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
+function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
   return (
     <div className="space-y-4">
       <header>
@@ -166,7 +167,6 @@ function Conteudo({ p, alvo, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteud
       {/* Como no Streamlit: o plano de aporte só aparece quando há carteiras-modelo para ler. */}
       {p.leitura && <Aporte aporte={aporte} aoMudarAporte={aoMudarAporte} />}
       {/* Como no Streamlit, o chat fecha a análise. */}
-      {p.conversa && <ChatPortfolioGlobal conversa={p.conversa} alvo={alvo} />}
       {p.avisos.length > 0 && (
         // Lista recolhida, como na Inteligência: cada seção já mostra "—" no lugar do dado que faltou.
         <details className="rounded-lg border" style={borda}>
@@ -186,12 +186,35 @@ function Conteudo({ p, alvo, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteud
  * Black-Litterman, recomendações do motor e plano de aporte — e o chat do patrimônio, que grava só a conversa. Trocar o alvo do motor busca a tela de novo, como o
  * rerun do Streamlit; o valor do aporte fica guardado aqui e sobrevive a essa troca, como o session_state.
  */
+/** Passa ao pai a conversa e a versão da leitura mostrada (ou `null` sem patrimônio). */
+function LembrarChat({ conversa, versao, aoMudar }: {
+  conversa: string | null; versao: string | null; aoMudar: (c: TelaDoChat | null) => void
+}) {
+  useEffect(() => {
+    aoMudar(conversa && versao ? { conversa, versao } : null)
+  }, [conversa, versao, aoMudar])
+  return null
+}
+
 export function TelaPortfolioGlobal() {
   const [alvo, setAlvo] = useState<AlvoMotor>("tilt")
   const [aporte, setAporte] = useState(0)
+  // O chat fica fora do carregamento que depende do alvo do motor: trocar Tilt/Black-Litterman
+  // recarrega a tela, mas não apaga a conversa, o rascunho nem a resposta em espera.
+  const [chat, setChat] = useState<TelaDoChat | null>(null)
+  const lembrar = useCallback((novo: TelaDoChat | null) => setChat((atual) =>
+    atual?.conversa === novo?.conversa && atual?.versao === novo?.versao ? atual : novo), [])
   return (
-    <CarregaDados buscar={() => buscarPortfolioGlobal(alvo)} chave={alvo}>
-      {(p) => <Conteudo p={p} alvo={alvo} aoTrocarAlvo={setAlvo} aporte={aporte} aoMudarAporte={setAporte} />}
-    </CarregaDados>
+    <div className="space-y-4">
+      <CarregaDados buscar={() => buscarPortfolioGlobal(alvo)} chave={alvo}>
+        {(p) => (
+          <>
+            <LembrarChat conversa={p.conversa} versao={p.versao} aoMudar={lembrar} />
+            <Conteudo p={p} aoTrocarAlvo={setAlvo} aporte={aporte} aoMudarAporte={setAporte} />
+          </>
+        )}
+      </CarregaDados>
+      {chat && <ChatPortfolioGlobal conversa={chat.conversa} versao={chat.versao} alvo={alvo} />}
+    </div>
   )
 }

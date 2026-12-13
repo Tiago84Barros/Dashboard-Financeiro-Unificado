@@ -11,12 +11,13 @@ export const buscarAporte = (aporte: number) =>
   buscarJson<PlanoAportePg>(`/api/portfolio-global/aporte?aporte=${encodeURIComponent(String(aporte))}`)
 
 // Chat "Tire dúvidas sobre o patrimônio": o servidor remonta as posições e confere, pela `conversa`
-// que a tela devolveu, que ainda é o patrimônio mostrado. Só a conversa é gravada.
+// (os ativos, que guardam o histórico) e pela `versao` (pesos, valores e alocação) que a tela
+// devolveu, que ainda é o patrimônio mostrado. Só a conversa é gravada.
 const CHAT = "/api/chat/portfolio-global"
-export const buscarChatPortfolioGlobal = (conversa: string) =>
-  buscarJson<ChatInfo>(`${CHAT}?conversa=${encodeURIComponent(conversa)}`)
+export const buscarChatPortfolioGlobal = (conversa: string, versao: string) =>
+  buscarJson<ChatInfo>(`${CHAT}?conversa=${encodeURIComponent(conversa)}&versao=${encodeURIComponent(versao)}`)
 /** `alvo_motor` é o alvo do motor escolhido na tela: o chat lê as mesmas recomendações mostradas. */
-export const enviarChatPortfolioGlobal = (pergunta: string, conversa: string, alvo_motor: AlvoMotor) =>
-  postarJson<RespostaChat>(`${CHAT}/mensagem`, { pergunta, conversa, alvo_motor })
+export const enviarChatPortfolioGlobal = (pergunta: string, conversa: string, versao: string, alvo_motor: AlvoMotor) =>
+  postarJson<RespostaChat>(`${CHAT}/mensagem`, { pergunta, conversa, versao, alvo_motor })
 export const limparChatPortfolioGlobal = (conversa: string) =>
   postarJson<{ ok: boolean }>(`${CHAT}/limpar`, { conversa })

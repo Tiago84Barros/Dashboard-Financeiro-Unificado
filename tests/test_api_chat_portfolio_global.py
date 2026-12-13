@@ -45,6 +45,9 @@ def _insumos(df: pd.DataFrame) -> dict:
 
 
 CHAVE = fluxo_chat.chave_conversa(_df())
+# A versão do patrimônio que a tela mostrou: posições de _df() e a alocação de carregar().
+VERSAO = fluxo_chat.versao_tela(_df(), {}, None, None)
+LER = {"conversa": CHAVE, "versao": VERSAO}
 
 
 @pytest.fixture(autouse=True)
@@ -108,15 +111,16 @@ def chat(monkeypatch, banco):
     return visto
 
 
-def _perguntar(texto="Como está o risco?", conversa=CHAVE, **extra):
-    return cliente.post(ROTA_MSG, json={"pergunta": texto, "conversa": conversa, **extra},
+def _perguntar(texto="Como está o risco?", conversa=CHAVE, versao=VERSAO, **extra):
+    return cliente.post(ROTA_MSG, json={"pergunta": texto, "conversa": conversa,
+                                        "versao": versao, **extra},
                         headers=COM_TOKEN)
 
 
 def test_post_sem_token_leva_403(chat, banco):
     for cabecalhos in ({}, {CABECALHO: "errado"}):
         for rota in (ROTA_MSG, ROTA_LIMPAR):
-            r = cliente.post(rota, json={"pergunta": "oi", "conversa": CHAVE},
+            r = cliente.post(rota, json={"pergunta": "oi", **LER},
                              headers=cabecalhos)
             assert r.status_code == 403
             assert r.json() == {"detail": seguranca_escrita.RECUSADO}
@@ -125,13 +129,16 @@ def test_post_sem_token_leva_403(chat, banco):
 
 
 @pytest.mark.parametrize("corpo", [
-    {"pergunta": "", "conversa": CHAVE},
-    {"pergunta": "x" * 4001, "conversa": CHAVE},
-    {"pergunta": "oi", "conversa": CHAVE, "user_id": "outro"},
-    {"pergunta": "oi", "conversa": CHAVE, "alvo_motor": "agressivo"},
+    {"pergunta": "", **LER},
+    {"pergunta": "x" * 4001, **LER},
+    {"pergunta": "oi", **LER, "user_id": "outro"},
+    {"pergunta": "oi", **LER, "alvo_motor": "agressivo"},
     {"pergunta": "oi"},
-    {"pergunta": "oi", "conversa": "portfolio_global:xyz"},
-    {"pergunta": "oi", "conversa": "portfolio_b3:" + "a" * 24},
+    {"pergunta": "oi", "conversa": CHAVE},
+    {"pergunta": "oi", "conversa": CHAVE, "versao": "xyz"},
+    {"pergunta": "oi", "conversa": CHAVE, "versao": "A" * 24},
+    {"pergunta": "oi", "conversa": "portfolio_global:xyz", "versao": VERSAO},
+    {"pergunta": "oi", "conversa": "portfolio_b3:" + "a" * 24, "versao": VERSAO},
     {},
 ])
 def test_corpo_invalido_leva_422_sem_chamar_a_llm(chat, banco, corpo):
@@ -143,16 +150,19 @@ def test_corpo_invalido_leva_422_sem_chamar_a_llm(chat, banco, corpo):
 
 def test_get_recusa_conversa_de_outro_chat(chat):
     for ruim in ("portfolio_global:xyz", "portfolio_b3:" + "a" * 24, ""):
-        assert cliente.get(ROTA_GET, params={"conversa": ruim}).status_code == 422
+        assert cliente.get(ROTA_GET, params={**LER, "conversa": ruim}).status_code == 422
+    for ruim in ("xyz", "A" * 24, ""):
+        assert cliente.get(ROTA_GET, params={**LER, "versao": ruim}).status_code == 422
     assert cliente.get(ROTA_GET).status_code == 422
-    assert cliente.get(ROTA_GET, params={"conversa": CHAVE, "extra": 1}).status_code == 422
+    assert cliente.get(ROTA_GET, params={"conversa": CHAVE}).status_code == 422
+    assert cliente.get(ROTA_GET, params={**LER, "extra": 1}).status_code == 422
     assert chat["cargas"] == 0
 
 
 def test_get_devolve_textos_do_fluxo_e_quantas_mensagens_lembra(chat, banco):
     banco["conversas"][CHAVE] = [{"role": "user", "content": "antes"},
                                  {"role": "assistant", "content": "ok"}]
-    out = cliente.get(ROTA_GET, params={"conversa": CHAVE}).json()
+    out = cliente.get(ROTA_GET, params=LER).json()
     assert out["titulo"] == fluxo_chat.TITULO
     assert out["intro"] == fluxo_chat.INTRO
     assert out["placeholder"] == fluxo_chat.PLACEHOLDER
@@ -173,7 +183,7 @@ def test_alvo_do_motor_da_tela_chega_aos_insumos(chat, banco):
 def test_sem_carteira_nao_conversa(chat, banco, monkeypatch):
     monkeypatch.setattr(fluxo_chat, "posicoes", lambda _s, _a: None)
     monkeypatch.setattr(fluxo_chat, "insumos", lambda _s, _a, alvo_motor="tilt": None)
-    out = cliente.get(ROTA_GET, params={"conversa": CHAVE}).json()
+    out = cliente.get(ROTA_GET, params=LER).json()
     assert out["tem_posicoes"] is False and out["disponivel"] is False
     r = _perguntar()
     assert r.status_code == 503 and r.json()["detail"] == cpg.SEM_CARTEIRA
@@ -186,7 +196,7 @@ def test_leitura_que_falha_nao_derruba_e_nao_vaza(chat, banco, monkeypatch, capl
 
     monkeypatch.setattr(cpg, "_carregar", quebra)
     caplog.set_level("WARNING", logger="api")
-    out = cliente.get(ROTA_GET, params={"conversa": CHAVE})
+    out = cliente.get(ROTA_GET, params=LER)
     assert out.status_code == 200 and out.json()["tem_posicoes"] is False
     r = _perguntar()
     assert r.status_code == 503 and "segredo" not in r.text
@@ -233,7 +243,7 @@ def test_falha_do_provedor_nao_grava_e_nao_vaza_detalhe(chat, banco, monkeypatch
 
 def test_sem_provedor_nao_chama_a_llm(chat, banco, monkeypatch):
     monkeypatch.setattr(cp, "_llm_disponivel", lambda: False)
-    assert cliente.get(ROTA_GET, params={"conversa": CHAVE}).json()["disponivel"] is False
+    assert cliente.get(ROTA_GET, params=LER).json()["disponivel"] is False
     r = _perguntar()
     assert r.status_code == 503 and r.json()["detail"] == fluxo.SEM_PROVEDOR
     assert "pergunta" not in chat and chat["motores"] == []
@@ -247,13 +257,49 @@ def test_carteira_que_mudou_nao_responde(chat, banco, monkeypatch):
     monkeypatch.setattr(fluxo_chat, "posicoes", lambda _s, _a: outra)
     monkeypatch.setattr(fluxo_chat, "insumos",
                         lambda _s, _a, alvo_motor="tilt": _insumos(outra))
-    out = cliente.get(ROTA_GET, params={"conversa": CHAVE}).json()
+    out = cliente.get(ROTA_GET, params=LER).json()
     assert out["tem_posicoes"] is True and out["disponivel"] is False
     assert out["mensagem_indisponivel"] == cpg.CARTEIRA_MUDOU
     r = _perguntar()
     assert r.status_code == 503 and r.json()["detail"] == cpg.CARTEIRA_MUDOU
     assert "pergunta" not in chat
     assert banco["conversas"] == {CHAVE: [{"role": "user", "content": "antes"}]}
+
+
+@pytest.mark.parametrize("alocacao", [
+    {"targets": {}, "total_brl": 2000.0},
+    {"targets": {"acoes_br": 0.5}},
+    {"targets": {}, "renda_fixa": 0.1},
+])
+def test_alocacao_que_mudou_com_os_mesmos_ativos_nao_responde(chat, banco, monkeypatch,
+                                                            alocacao):
+    """Mesmos ativos, mesma conversa (o histórico fica), mas outro alvo, total ou
+    renda fixa: a pergunta não é respondida com números que a tela não mostra."""
+    banco["conversas"][CHAVE] = [{"role": "user", "content": "antes"}]
+    monkeypatch.setattr(cpg, "_carregar", lambda: ({"b3": "snap"}, alocacao))
+    out = cliente.get(ROTA_GET, params=LER).json()
+    assert out["disponivel"] is False and out["mensagem_indisponivel"] == cpg.CARTEIRA_MUDOU
+    r = _perguntar()
+    assert r.status_code == 503 and r.json()["detail"] == cpg.CARTEIRA_MUDOU
+    assert "pergunta" not in chat
+    assert banco["conversas"] == {CHAVE: [{"role": "user", "content": "antes"}]}
+
+
+def test_peso_que_mudou_com_os_mesmos_ativos_nao_responde(chat, banco, monkeypatch):
+    pesos = _df().assign(weight_global=[0.5, 0.25, 0.25])
+    assert fluxo_chat.chave_conversa(pesos) == CHAVE
+    monkeypatch.setattr(fluxo_chat, "posicoes", lambda _s, _a: pesos)
+    monkeypatch.setattr(fluxo_chat, "insumos",
+                        lambda _s, _a, alvo_motor="tilt": _insumos(pesos))
+    assert cliente.get(ROTA_GET, params=LER).json()["mensagem_indisponivel"] == cpg.CARTEIRA_MUDOU
+    r = _perguntar()
+    assert r.status_code == 503 and r.json()["detail"] == cpg.CARTEIRA_MUDOU
+    assert "pergunta" not in chat and banco["conversas"] == {}
+
+
+def test_versao_ignora_a_ordem_das_linhas():
+    assert fluxo_chat.versao_tela(_df(), {}, None, None) == fluxo_chat.versao_tela(
+        _df().iloc[::-1], {}, None, None)
 
 
 def test_limpar_apaga_so_a_conversa_mostrada_sem_remontar(chat, banco, monkeypatch):

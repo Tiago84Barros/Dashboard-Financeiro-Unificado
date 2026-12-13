@@ -10,10 +10,11 @@ Os insumos são os que ``render()`` do Streamlit passa a ``_painel_chat``,
 montados por ``fluxo_chat.insumos`` com as mesmas funções dos painéis; o alvo
 do motor (``tilt`` ou ``bl``) é o que a tela mostra.
 
-A web manda a ``conversa`` que a tela devolveu (a chave das posições
-mostradas). Se as carteiras mudaram desde então, o chat não responde sobre o
-patrimônio errado: pede para recarregar. Limpar usa essa chave e não depende
-de remontar nada.
+A web manda a ``conversa`` (a chave das posições mostradas, que guarda o
+histórico) e a ``versao`` (a impressão digital de pesos, valores e alocação)
+que a tela devolveu. Se as carteiras ou a alocação mudaram desde então, o chat
+não responde sobre um patrimônio que a pessoa não está vendo: pede para
+recarregar. Limpar usa só a conversa e não depende de remontar nada.
 
 Memória, gravação, travas e tratamento de falha são os dos outros chats
 (``api.chat_payload.conversar``/``apagar``): o dono vem do servidor e a
@@ -36,11 +37,13 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 SEM_CARTEIRA = "Sem patrimônio consolidado para conversar."
-CARTEIRA_MUDOU = ("As carteiras mudaram desde que a tela foi aberta. Recarregue o "
-                  "Portfólio Global para conversar sobre o patrimônio atual.")
+CARTEIRA_MUDOU = ("As carteiras ou a alocação mudaram desde que a tela foi aberta. "
+                  "Recarregue o Portfólio Global para conversar sobre o patrimônio atual.")
 FALHA = "Chat do Portfólio Global não respondeu"
 # A chave de ``fluxo_chat.chave_conversa``: só conversas do Portfólio Global.
 CONVERSA = r"^portfolio_global:[0-9a-f]{24}$"
+# A impressão digital de ``fluxo_chat.versao_tela``.
+VERSAO = r"^[0-9a-f]{24}$"
 
 
 def _carregar() -> tuple[dict, dict]:
@@ -48,19 +51,38 @@ def _carregar() -> tuple[dict, dict]:
     return tela.carregar_snapshots(load_active_snapshots), load_allocation_targets()
 
 
+def _versao(df, alocacao: dict) -> str:
+    """A ``versao_tela`` com os mesmos argumentos que o payload da tela usa."""
+    return fluxo_chat.versao_tela(df, alocacao.get("targets") or {},
+                                  alocacao.get("total_brl"), alocacao.get("renda_fixa"))
+
+
 def _posicoes():
-    """As posições consolidadas; ``None`` sem carteira ou se a leitura falhou."""
-    return cp._tentar("Portfólio Global", lambda: fluxo_chat.posicoes(*_carregar()), None)
+    """``(posições, versão)``; ``None`` sem carteira ou se a leitura falhou."""
+    def ler():
+        snapshots, alocacao = _carregar()
+        df = fluxo_chat.posicoes(snapshots, alocacao)
+        return None if df is None else (df, _versao(df, alocacao))
+
+    return cp._tentar("Portfólio Global", ler, None)
 
 
-def _insumos(alvo_motor: str) -> dict | None:
-    """Os insumos do chat; ``None`` sem carteira ou se a montagem falhou."""
-    return cp._tentar("Insumos do chat do Portfólio Global",
-                      lambda: fluxo_chat.insumos(*_carregar(), alvo_motor=alvo_motor),
-                      None)
+def _insumos(alvo_motor: str):
+    """``(insumos, versão)``; ``None`` sem carteira ou se a montagem falhou."""
+    def montar():
+        snapshots, alocacao = _carregar()
+        insumos = fluxo_chat.insumos(snapshots, alocacao, alvo_motor=alvo_motor)
+        return None if insumos is None else (insumos, _versao(insumos["df"], alocacao))
+
+    return cp._tentar("Insumos do chat do Portfólio Global", montar, None)
 
 
-def montar_chat(conversa: str) -> dict[str, Any]:
+def _mesma_tela(df, versao_atual: str, conversa: str, versao: str) -> bool:
+    """A conversa e a versão que a tela devolveu ainda são o patrimônio atual."""
+    return fluxo_chat.chave_conversa(df) == conversa and versao_atual == versao
+
+
+def montar_chat(conversa: str, versao: str) -> dict[str, Any]:
     """Textos do chat, se há provedor e quantas mensagens a conversa lembra."""
     base: dict[str, Any] = {
         "titulo": fluxo_chat.TITULO,
@@ -74,11 +96,11 @@ def montar_chat(conversa: str) -> dict[str, Any]:
         "lembradas": 0,
         "aviso_memoria": None,
     }
-    df = _posicoes()
-    if df is None:
+    mostrado = _posicoes()
+    if mostrado is None:
         return base
     base["tem_posicoes"] = True
-    if fluxo_chat.chave_conversa(df) != conversa:
+    if not _mesma_tela(*mostrado, conversa, versao):
         base["mensagem_indisponivel"] = CARTEIRA_MUDOU
         return base
     base["disponivel"] = cp._llm_disponivel()
@@ -88,15 +110,17 @@ def montar_chat(conversa: str) -> dict[str, Any]:
     return base
 
 
-def responder(pergunta: str, conversa: str, alvo_motor: str = "tilt") -> dict[str, Any]:
+def responder(pergunta: str, conversa: str, versao: str,
+              alvo_motor: str = "tilt") -> dict[str, Any]:
     """Pergunta → resposta conferida; grava a conversa só no sucesso."""
     uid = cp._dono()
     if not cp._llm_disponivel():
         raise TelaIndisponivel(fluxo.SEM_PROVEDOR)
-    insumos = _insumos(alvo_motor)
-    if insumos is None:
+    montado = _insumos(alvo_motor)
+    if montado is None:
         raise TelaIndisponivel(SEM_CARTEIRA)
-    if fluxo_chat.chave_conversa(insumos["df"]) != conversa:
+    insumos, versao_atual = montado
+    if not _mesma_tela(insumos["df"], versao_atual, conversa, versao):
         raise TelaIndisponivel(CARTEIRA_MUDOU)
     df = insumos.pop("df")
 

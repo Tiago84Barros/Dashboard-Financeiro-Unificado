@@ -15,6 +15,8 @@ em ``insumos``, com as mesmas funções e na mesma ordem.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 
@@ -108,6 +110,22 @@ def chave_conversa(df: pd.DataFrame) -> str:
     """Chave da conversa salva: os ativos da carteira. Streamlit e web leem o
     mesmo histórico."""
     return conversation_key("portfolio_global", ",".join(sorted(df["symbol"].astype(str))))
+
+
+def versao_tela(df: pd.DataFrame, alvos: dict, total_brl: float | None,
+                renda_fixa: float | None) -> str:
+    """Impressão digital do patrimônio que a tela mostrou: as posições (pesos e
+    valores) e a alocação salva (alvos, total e renda fixa).
+
+    A ``chave_conversa`` segue só os ativos, para o histórico sobreviver a uma
+    mudança de peso. Esta muda a cada mudança de peso, alvo ou total, e deixa
+    a web recusar uma pergunta feita sobre uma tela velha, em vez de responder
+    com números que a pessoa não está vendo.
+    """
+    corpo = df.sort_values("symbol", kind="stable").to_csv(index=False) + json.dumps(
+        {"alvos": alvos, "total_brl": total_brl, "renda_fixa": renda_fixa},
+        sort_keys=True, default=str)
+    return hashlib.sha256(corpo.encode("utf-8")).hexdigest()[:24]
 
 
 def itens_do_veredito(df: pd.DataFrame, pergunta: str) -> list[dict]:

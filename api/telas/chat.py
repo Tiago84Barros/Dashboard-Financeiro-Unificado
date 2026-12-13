@@ -136,6 +136,7 @@ def carteira_fii_limpar(corpo: LimparCarteiraFii) -> dict:
 # ── Portfólio Global ─────────────────────────────────────────────────────────
 
 ConversaGlobal = Annotated[str, StringConstraints(pattern=portfolio_global.CONVERSA)]
+VersaoGlobal = Annotated[str, StringConstraints(pattern=portfolio_global.VERSAO)]
 
 
 class ConsultaChatGlobal(BaseModel):
@@ -145,21 +146,29 @@ class ConsultaChatGlobal(BaseModel):
     conversa: ConversaGlobal
 
 
+class LeituraChatGlobal(ConsultaChatGlobal):
+    """A conversa e a versão do patrimônio que a tela do Portfólio Global devolveu."""
+
+    versao: VersaoGlobal
+
+
 class PerguntaGlobal(PerguntaPortfolio):
-    """A pergunta, a conversa que a tela devolveu e o alvo do motor mostrado."""
+    """A pergunta, a conversa e a versão que a tela devolveu e o alvo do motor mostrado."""
 
     conversa: ConversaGlobal
+    versao: VersaoGlobal
     alvo_motor: Literal["tilt", "bl"] = "tilt"
 
 
 @router.get("/portfolio-global")
-def portfolio_global_chat(consulta: Annotated[ConsultaChatGlobal, Query()]) -> dict:
-    return portfolio_global.montar_chat(consulta.conversa)
+def portfolio_global_chat(consulta: Annotated[LeituraChatGlobal, Query()]) -> dict:
+    return portfolio_global.montar_chat(consulta.conversa, consulta.versao)
 
 
 @router.post("/portfolio-global/mensagem", dependencies=[Depends(exigir_token)])
 def portfolio_global_mensagem(corpo: PerguntaGlobal) -> dict:
-    return portfolio_global.responder(corpo.pergunta, corpo.conversa, corpo.alvo_motor)
+    return portfolio_global.responder(corpo.pergunta, corpo.conversa, corpo.versao,
+                                      corpo.alvo_motor)
 
 
 @router.post("/portfolio-global/limpar", dependencies=[Depends(exigir_token)])

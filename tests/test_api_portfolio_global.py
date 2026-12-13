@@ -109,10 +109,31 @@ def test_conversa_do_chat_e_a_chave_das_posicoes_mostradas(monkeypatch):
     assert out["conversa"].startswith("portfolio_global:")
 
 
+def test_versao_da_tela_e_a_mesma_que_o_chat_confere(monkeypatch):
+    """O chat recalcula a versão com a mesma regra e as mesmas fontes: a tela
+    aberta conversa; mudou peso, total ou renda fixa, a versão muda."""
+    import api.chat_portfolio_global as cpg
+    _fontes(monkeypatch)
+    monkeypatch.setattr(cpg, "load_active_snapshots", pgp.load_active_snapshots)
+    monkeypatch.setattr(cpg, "load_allocation_targets", pgp.load_allocation_targets)
+    out = pgp.montar_portfolio_global()
+    df, versao = cpg._posicoes()
+    assert out["versao"] == versao and len(versao) == 24
+    assert cpg._mesma_tela(df, versao, out["conversa"], out["versao"])
+    for mudanca in ({"total_brl": 120000.0}, {"renda_fixa": 0.2},
+                    {"targets": {**_ALVOS, "b3": _ALVOS["b3"] + 0.01}}):
+        _fontes(monkeypatch, alocacao={"targets": _ALVOS, "total_brl": 100000.0,
+                                       "notes": None, "renda_fixa": 0.1, **mudanca})
+        monkeypatch.setattr(cpg, "load_allocation_targets", pgp.load_allocation_targets)
+        assert pgp.montar_portfolio_global()["versao"] != versao
+        assert cpg._posicoes()[1] != versao
+
+
 def test_sem_alvo_nao_ha_conversa(monkeypatch):
     _fontes(monkeypatch, alocacao={"targets": {}, "total_brl": None,
                                    "notes": None, "renda_fixa": None})
-    assert pgp.montar_portfolio_global()["conversa"] is None
+    out = pgp.montar_portfolio_global()
+    assert out["conversa"] is None and out["versao"] is None
 
 
 def test_alocacao_salva_e_mostrada_em_ordem_de_peso(monkeypatch):

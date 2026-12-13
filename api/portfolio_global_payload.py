@@ -15,7 +15,8 @@ seria lento à toa. Ele só lê a alocação salva e a carteira real.
 
 Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo. O
 chat tem rotas próprias (``api.chat_portfolio_global``); este payload só
-entrega a ``conversa``, a chave das posições mostradas. A API não grava nada:
+entrega a ``conversa`` (a chave das posições mostradas) e a ``versao`` (a
+impressão digital de pesos, valores e alocação). A API não grava nada:
 nem alocação, nem lacuna. Avisos e detalhes técnicos vão nas listas do payload.
 """
 from __future__ import annotations
@@ -58,7 +59,7 @@ def _base() -> dict[str, Any]:
     return {"titulo": TITULO, "subtitulo": SUBTITULO, "nota": NOTA, "info": None,
             "avisos": [], "detalhes": [], "alocacao": None, "leitura": None,
             "analise": None, "black_litterman": None, "recomendacoes": None,
-            "conversa": None}
+            "conversa": None, "versao": None}
 
 
 def _alocacao(alvos: dict, total_brl: float | None, renda_fixa: float | None) -> dict:
@@ -145,6 +146,7 @@ def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
         df = montar_posicoes(snapshots, alvos, total_brl=total_brl)
         if not df.empty:
             out["conversa"] = fluxo_chat.chave_conversa(df)
+            out["versao"] = fluxo_chat.versao_tela(df, alvos, total_brl, renda_fixa)
         ret, cob = retornos_mensais(df)
         analise = montar_analise(df, retornos=lambda _d: (ret, cob))
     except Exception:  # noqa: BLE001 - a composição continua de pé

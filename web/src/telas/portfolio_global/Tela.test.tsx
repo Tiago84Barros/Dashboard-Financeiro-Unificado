@@ -88,6 +88,7 @@ const cheio: PortfolioGlobal = {
   black_litterman: null,
   recomendacoes: null,
   conversa: null,
+  versao: null,
 }
 
 describe("TelaPortfolioGlobal", () => {
@@ -322,6 +323,7 @@ describe("TelaPortfolioGlobal", () => {
 describe("Chat do Portfólio Global", () => {
   // Dados sintéticos: a chave e os textos não vêm de carteira real.
   const CONVERSA = "portfolio_global:0123456789abcdef01234567"
+  const VERSAO = "89abcdef0123456789abcdef"
   const chatInfo = {
     titulo: "💬 Tire dúvidas sintéticas", intro: "Introdução sintética.", tem_posicoes: true, disponivel: true,
     mensagem_indisponivel: "Indisponível sintético.", sugestoes: [], placeholder: "Pergunte…", espera: "Consultando…",
@@ -351,7 +353,8 @@ describe("Chat do Portfólio Global", () => {
       if (u.pathname === "/api/chat/portfolio-global") return new Response(JSON.stringify(info))
       if (u.pathname.endsWith("/aporte")) return new Response(JSON.stringify({ detail: "sem aporte no teste" }), { status: 404 })
       const alvo = u.searchParams.get("alvo_motor") === "bl" ? "bl" : "tilt"
-      return new Response(JSON.stringify({ ...cheio, recomendacoes: rec(alvo), conversa }))
+      return new Response(JSON.stringify({ ...cheio, recomendacoes: rec(alvo), conversa,
+                                           versao: conversa ? VERSAO : null }))
     }))
   }
 
@@ -362,7 +365,8 @@ describe("Chat do Portfólio Global", () => {
     expect(secao.getAttribute("aria-label")).toBe("Chat do Portfólio Global")
     const leitura = urls.find((u) => u.pathname === "/api/chat/portfolio-global")!
     expect(leitura.searchParams.get("conversa")).toBe(CONVERSA)
-    // Depois do plano de aporte: o chat é a última seção, como no Streamlit.
+    expect(leitura.searchParams.get("versao")).toBe(VERSAO)
+    // Depois das recomendações e do plano de aporte: o chat é a última seção.
     const recomendacoes = screen.getByRole("heading", { name: "Recomendações do motor de movimentação" })
     expect(recomendacoes.compareDocumentPosition(secao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
@@ -371,7 +375,8 @@ describe("Chat do Portfólio Global", () => {
     fireEvent.submit(caixa.closest("form")!)
     expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
     expect(posts).toEqual([{ caminho: "/api/chat/portfolio-global/mensagem",
-                             corpo: { pergunta: "Por que reduzir AAAA3?", conversa: CONVERSA, alvo_motor: "tilt" } }])
+                             corpo: { pergunta: "Por que reduzir AAAA3?", conversa: CONVERSA, versao: VERSAO,
+                                     alvo_motor: "tilt" } }])
 
     fireEvent.click(within(secao).getByRole("button", { name: /Limpar/ }))
     await waitFor(() => expect(posts).toHaveLength(2))
@@ -390,6 +395,27 @@ describe("Chat do Portfólio Global", () => {
     fireEvent.submit(caixa.closest("form")!)
     await waitFor(() => expect(posts).toHaveLength(1))
     expect((posts[0].corpo as { alvo_motor: string }).alvo_motor).toBe("bl")
+  })
+
+  it("trocar Tilt/Black-Litterman recarrega a tela sem apagar a conversa nem o rascunho", async () => {
+    mockar()
+    render(<TelaPortfolioGlobal />)
+    let secao = (await screen.findByText(chatInfo.titulo)).closest("section")!
+    const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
+    fireEvent.change(caixa, { target: { value: "Pergunta sintética" } })
+    fireEvent.submit(caixa.closest("form")!)
+    expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
+    fireEvent.change(within(secao).getByRole("textbox", { name: "Sua pergunta" }),
+                     { target: { value: "Rascunho sintético" } })
+    const leiturasDoChat = () => urls.filter((u) => u.pathname === "/api/chat/portfolio-global").length
+    expect(leiturasDoChat()).toBe(1)
+
+    fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked())
+    secao = screen.getByText(chatInfo.titulo).closest("section")!
+    expect(within(secao).getByText("Resposta sintética.")).toBeTruthy()
+    expect(within(secao).getByRole("textbox", { name: "Sua pergunta" })).toHaveValue("Rascunho sintético")
+    expect(leiturasDoChat()).toBe(1)
   })
 
   it("sem provedor ou com carteira mudada, mostra a mensagem do servidor e não abre a caixa", async () => {
