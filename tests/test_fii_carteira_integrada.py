@@ -145,3 +145,22 @@ def test_metricas_especificas_sem_dado_nao_viram_zero():
     assert linha["Qtd. fundos"] == 2
     assert abs(linha["Divers. FoF"] - 0.5) < 1e-9
     assert pd.isna(linha["Vacância"])
+
+
+def test_chave_da_montagem_ignora_procedencia_e_muda_com_o_dado():
+    class _Entrada:
+        attrs = {"snapshot_as_of": "2026-01-02"}
+
+    base = dict(
+        preferences={"correlation_penalty": 0.12, "scenario_provenance": {"selic": "a"}},
+        portfolio_policy="politica", eligible_rows=[{"ticker": "CCCC11", "dy": 0.1}],
+        candidatos_da_concessao=(), validation_status="passed",
+        previous_weights={"CCCC11": 0.5}, macro_snapshot=None, inputs=_Entrada())
+    chave = fci.chave_da_montagem(**base)
+    assert chave == fci.chave_da_montagem(**base)
+    outra_procedencia = dict(base, preferences={"correlation_penalty": 0.12,
+                                                "scenario_provenance": {"selic": "b"}})
+    assert fci.chave_da_montagem(**outra_procedencia) == chave
+    outra_linha = dict(base, eligible_rows=[{"ticker": "CCCC11", "dy": 0.2}])
+    assert fci.chave_da_montagem(**outra_linha) != chave
+    assert fiis._chave_da_montagem is fci.chave_da_montagem

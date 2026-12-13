@@ -16,7 +16,6 @@ Fonte nativa do market.* (BRAPI Pro + CVM Informe Mensal). FII não tem DRE/ROE.
 from __future__ import annotations
 
 import copy
-import hashlib
 import logging
 from datetime import date
 from html import escape
@@ -1718,27 +1717,7 @@ def _sugestao_de_aporte_liquidez(pesos: dict[str, float]) -> None:
 _CHAVE_MONTAGEM_GUARDADA = "fii_montagem_guardada"
 
 
-def _chave_da_montagem(preferences: dict, portfolio_policy, eligible_rows: list,
-                       candidatos_da_concessao, validation_status: str,
-                       previous_weights: dict, macro_snapshot, inputs) -> str:
-    """Impressão digital de tudo o que entra na montagem da carteira.
-
-    Linhas inteiras, não só os tickers: a mesma lista de fundos com uma métrica
-    diferente monta outra carteira. ``repr`` é estável para dicts, números e
-    as políticas (dataclasses), e o hash custa milissegundos diante da montagem.
-    """
-    partes = (
-        repr(sorted((k, repr(v)) for k, v in preferences.items()
-                    if k != "scenario_provenance")),
-        repr(portfolio_policy),
-        repr(eligible_rows),
-        repr(list(candidatos_da_concessao or ())),
-        validation_status,
-        repr(sorted(previous_weights.items())),
-        repr(getattr(macro_snapshot, "impacts", None)),
-        repr(inputs.attrs.get("snapshot_as_of")),
-    )
-    return hashlib.sha256("\x1f".join(partes).encode("utf-8")).hexdigest()
+_chave_da_montagem = _fci.chave_da_montagem
 
 
 def _intel_avaliar_fii(tk: str):
