@@ -1,5 +1,7 @@
 import { buscarJson } from "@/lib/api"
-import type { AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemLiquidez } from "./tipos"
+import type {
+  AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemIntegrada, MontagemLiquidez, SpecIntegrada,
+} from "./tipos"
 
 export interface FiltrosFii {
   categoria?: string
@@ -46,4 +48,14 @@ export function buscarAporteLiquidez(pesos: Record<string, number>, valor: numbe
     valor: String(valor),
   })
   return buscarJson<AporteLiquidez>(`/api/fiis/carteira/liquidez/aporte?${p}`)
+}
+
+/** Modo "Seleção integrada": controles, padrões e textos do formulário (não monta nada). */
+export const buscarSpecIntegrada = () => buscarJson<SpecIntegrada>("/api/fiis/carteira/integrada")
+
+/** Monta a carteira da Seleção integrada com a vitrine de agora. Só lê; nada é salvo. */
+export function montarCarteiraIntegrada(valores: Record<string, number | boolean | string>) {
+  const p = new URLSearchParams()
+  for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
+  return buscarJson<MontagemIntegrada>(`/api/fiis/carteira/integrada/montar?${p}`)
 }

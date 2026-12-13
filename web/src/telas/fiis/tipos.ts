@@ -1,3 +1,5 @@
+import type { Tom } from "@/types"
+
 /** Payload de GET /api/fiis/disponiveis (api/fiis_payload.py::montar_disponiveis). */
 
 export interface MetadadoFii { rotulo: string; valor: string }
@@ -109,7 +111,7 @@ export interface CarteiraSpec {
   nota: string
   nota_integrada: string
   modos: string[]
-  modo_web: string
+  modo_padrao: string
   metodo_nome: string
   texto_metodo: string
   o_que_nao_faz: string
@@ -200,4 +202,129 @@ export interface AporteLiquidez {
   aviso_cotacao: string | null
   compras: CompraAporte[]
   mantidos_fora: string | null
+}
+
+// ---- Carteira-modelo, modo "Seleção integrada" (etapa 7c2) ----
+
+export interface CampoIntegrada {
+  chave: string
+  rotulo: string
+  min: number
+  max: number
+  passo: number
+  padrao: number
+  inteiro?: boolean
+  ajuda?: string | null
+}
+
+export interface OpcaoIntegrada { chave: string; rotulo: string }
+
+export interface SpecIntegrada {
+  carteira: CampoIntegrada[]
+  pvp: OpcaoIntegrada
+  patrimoniais_titulo: string
+  patrimoniais: OpcaoIntegrada[]
+  patrimoniais_legenda: string
+  incerteza: CampoIntegrada
+  macro: CampoIntegrada[]
+  macro_texto: { aviso: string | null; legenda: string; detalhe: string }
+  titulo_carteira: string
+  titulo_macro: string
+  macro_modo_rotulo: string
+  macro_modos: { valor: string; rotulo: string }[]
+  macro_modo_padrao: string
+  macro_modo_ajuda: string
+  nota_fora_da_web: string
+  nota_demora: string
+}
+
+/** Card pronto da API: rótulo, valor, linha de apoio e as cores do Streamlit. */
+export interface CardIntegrada {
+  label: string
+  value: string
+  sub: string | null
+  sub_color: string
+  accent: string
+}
+
+export type RegistroIntegrada = Record<string, string | number | null>
+
+export interface ColunaIntegrada { chave: string; formato: string | null; ajuda: string | null }
+
+export interface KpiRevisao { id: string; rotulo: string; valor: string; detalhe: string; tom: Tom }
+
+export interface CardRevisao {
+  ticker: string
+  categoria: string
+  peso: string
+  score: string
+  score_valor: number | null
+  tom: Tom
+  situacao: string | null
+  aprovado: boolean
+  grupo: string | null
+}
+
+export interface RevisaoIntegrada {
+  titulo: string
+  legenda: string
+  kpis: KpiRevisao[]
+  alocado: number
+  livre: number
+  cards: CardRevisao[]
+  tabela: RegistroIntegrada[]
+  sem_ativo: string | null
+  metas_titulo: string
+  metas: RegistroIntegrada[]
+  motivos: string[]
+}
+
+export interface ExplicacaoIntegrada {
+  ticker: string
+  posicao: string
+  meta: string
+  cor: string
+  aberto: boolean
+  fatos: string[]
+  fortes: string[]
+  operacao: string[]
+  estrutura: string[]
+  mercado: string[]
+  papel: string
+  ressalvas: string[]
+  evidencia: string
+}
+
+export interface MontagemIntegrada {
+  falha: { titulo: string; texto: string } | null
+  erro: string | null
+  avisos: string[]
+  detalhes: string[]
+  cedida: { titulo: string; texto: string } | null
+  exclusao: { titulo: string; aberto: boolean; so_ausencia: string | null; linhas: RegistroIntegrada[] } | null
+  aviso_estritos: string | null
+  portao: {
+    titulo: string; aberto: boolean; legenda: string
+    linhas: { tipo: string; texto: string; detalhe?: string }[]
+  } | null
+  factibilidade: {
+    titulo: string; subtitulo: string; info: string
+    legenda_categorias: string; categorias: RegistroIntegrada[]
+    legenda_controles: string; controles: RegistroIntegrada[]
+    notas: string[]
+  } | null
+  revisao: RevisaoIntegrada | null
+  concentracao: { titulo: string; texto: string } | null
+  alocacao: CardIntegrada[] | null
+  gate: CardIntegrada[] | null
+  kpis: CardIntegrada[] | null
+  publicavel: { ok: boolean; texto: string } | null
+  macro: { legenda: string | null; info: string | null } | null
+  tabela: { colunas: ColunaIntegrada[]; linhas: RegistroIntegrada[] } | null
+  nota_parcial: string | null
+  cenarios: { titulo: string; texto: string; itens: { nome: string; impacto: number }[] } | null
+  composicao: { titulo: string; linhas: { tipo: string; valor: number; texto: string }[] } | null
+  criterio: { titulo_secao: string; titulo: string; texto: string } | null
+  explicacoes: ExplicacaoIntegrada[] | null
+  nota_fora_da_web: string
 }

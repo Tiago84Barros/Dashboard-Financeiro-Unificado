@@ -16,9 +16,9 @@ const disponiveis: DisponiveisFii = {
 }
 
 const spec: CarteiraSpec = {
-  nota: "Nota da carteira sintética.", nota_integrada: "A integrada segue no Streamlit.",
-  modos: ["Diversificada por liquidez", "Seleção integrada"], modo_web: "Diversificada por liquidez",
-  metodo_nome: "Diversificada por Liquidez", texto_metodo: "Fila por **liquidez**.",
+  nota: "Nota da carteira sintética.", nota_integrada: "Mapa de correlação segue no Streamlit.",
+  modos: ["Seleção integrada", "Diversificada por liquidez"], modo_padrao: "Seleção integrada",
+  metodo_nome: "Diversificada por liquidez", texto_metodo: "Fila por **liquidez**.",
   o_que_nao_faz: "A regra não prevê retorno.",
   padrao: { n_alvo: 3, liquidez_mi: 1, historico: 12, teto_fundo: 10, teto_administrador: 30,
             teto_tipo: 70, teto_segmento: 35, teto_inquilino: 20, teto_devedor: 20 },
@@ -76,11 +76,28 @@ function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
   return () => fn.mock.calls.map(([u]) => new URL(u))
 }
 
+// O modo padrão da aba é a Seleção integrada; os testes daqui trocam para a liquidez. A spec
+// da integrada responde vazia de campos: só o seletor importa aqui (CarteiraIntegrada.test.tsx
+// cobre o modo integrado).
+const specIntegradaMinima = {
+  carteira: [], pvp: { chave: "pvp_abaixo_1", rotulo: "P/VP abaixo de 1" }, patrimoniais_titulo: "Filtros",
+  patrimoniais: [], patrimoniais_legenda: "", incerteza: { chave: "incerteza_pct", rotulo: "Incerteza (%)",
+  min: 0, max: 100, passo: 1, padrao: 10 }, macro: [], macro_texto: { aviso: null, legenda: "", detalhe: "" },
+  titulo_carteira: "Critérios", titulo_macro: "Macro", macro_modo_rotulo: "Postura", macro_modos: [],
+  macro_modo_padrao: "moderate", macro_modo_ajuda: "", nota_fora_da_web: "", nota_demora: "",
+}
+
 const rota = (u: URL, m: MontagemLiquidez = montagem): Resposta => {
+  if (u.pathname.endsWith("/carteira/integrada")) return { corpo: specIntegradaMinima }
   if (u.pathname.endsWith("/carteira/liquidez")) return { corpo: spec }
   if (u.pathname.endsWith("/montar")) return { corpo: m }
   if (u.pathname.endsWith("/aporte")) return { corpo: aporte }
   return { corpo: disponiveis }
+}
+
+async function renderLiquidez() {
+  render(<TelaFiis />)
+  fireEvent.click(await screen.findByRole("radio", { name: "Diversificada por liquidez" }))
 }
 
 const botaoMontar = () => screen.findByRole("button", { name: "🚀 Montar carteira por liquidez" })
@@ -88,8 +105,8 @@ const botaoMontar = () => screen.findByRole("button", { name: "🚀 Montar carte
 describe("Carteira-modelo por liquidez (FIIs)", () => {
   it("abre na aba da URL com o método, os critérios padrão e nada montado", async () => {
     const chamadas = mockar((u) => rota(u))
-    render(<TelaFiis />)
-    expect(await screen.findByRole("heading", { name: "Carteira diversificada por liquidez" })).toBeTruthy()
+    await renderLiquidez()
+    expect(await screen.findByRole("heading", { name: "Diversificada por liquidez" })).toBeTruthy()
     expect(screen.getByRole("tab", { name: "💼 Carteira-modelo" }).getAttribute("aria-selected")).toBe("true")
     expect(await screen.findByText("Selo X")).toBeTruthy()  // cabeçalho comum da tela
     expect(screen.getByText("A regra não prevê retorno.")).toBeTruthy()
@@ -101,7 +118,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
 
   it("montar envia os critérios e mostra status, carteira, controles, pulados e excluídos", async () => {
     const chamadas = mockar((u) => rota(u))
-    render(<TelaFiis />)
+    await renderLiquidez()
     fireEvent.change(await screen.findByLabelText("Liquidez mínima (R$ milhões por dia)"), { target: { value: "2.5" } })
     fireEvent.click(await botaoMontar())
     expect(await screen.findByText("Resultado")).toBeTruthy()
@@ -126,7 +143,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
 
   it("critério alterado depois de montar avisa que a carteira ainda é a anterior", async () => {
     mockar((u) => rota(u))
-    render(<TelaFiis />)
+    await renderLiquidez()
     fireEvent.click(await botaoMontar())
     await screen.findByText("Resultado")
     expect(screen.queryByText(/Os critérios mudaram/)).toBeNull()
@@ -136,7 +153,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
 
   it("critério vazio desliga o botão", async () => {
     mockar((u) => rota(u))
-    render(<TelaFiis />)
+    await renderLiquidez()
     const botao = await botaoMontar()
     fireEvent.change(screen.getByLabelText("Histórico mínimo (meses)"), { target: { value: "" } })
     expect((botao as HTMLButtonElement).disabled).toBe(true)
@@ -152,7 +169,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
       if (n === 1) return new Promise<Resposta>((ok) => { liberarVelha = ok })
       return { corpo: montagem }
     })
-    render(<TelaFiis />)
+    await renderLiquidez()
     const botao = await botaoMontar()
     fireEvent.click(botao)
     fireEvent.change(screen.getByLabelText("Por fundo"), { target: { value: "15" } })
@@ -170,7 +187,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
       falha: { titulo: "Não foi possível ler a vitrine", texto: "Tente de novo mais tarde." },
     }
     mockar((u) => rota(u, falha))
-    render(<TelaFiis />)
+    await renderLiquidez()
     fireEvent.click(await botaoMontar())
     const alerta = await screen.findByRole("alert")
     expect(within(alerta).getByText("Não foi possível ler a vitrine")).toBeTruthy()
@@ -187,7 +204,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
                 rodape_status: "Para montar, mude os critérios.", revisao: null },
     }
     mockar((u) => rota(u, inviavel))
-    render(<TelaFiis />)
+    await renderLiquidez()
     fireEvent.click(await botaoMontar())
     const status = await screen.findByTestId("status-carteira")
     expect(within(status).getByText("Carteira inviável")).toBeTruthy()
@@ -199,7 +216,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
 
   it("aporte envia a lista-alvo da montagem e o valor, e mostra as compras", async () => {
     const chamadas = mockar((u) => rota(u))
-    render(<TelaFiis />)
+    await renderLiquidez()
     fireEvent.click(await botaoMontar())
     await screen.findByText("Resultado")
     fireEvent.change(screen.getByLabelText("Valor do aporte (R$)"), { target: { value: "1000" } })
@@ -215,7 +232,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
 
   it("carteira montada, critérios e aporte sobrevivem à troca de aba", async () => {
     mockar((u) => rota(u))
-    render(<TelaFiis />)
+    await renderLiquidez()
     await botaoMontar()
     fireEvent.change(screen.getByLabelText("Histórico mínimo (meses)"), { target: { value: "24" } })
     fireEvent.click(await botaoMontar())
@@ -237,7 +254,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
 
   it("montar de novo zera a sugestão de aporte da lista anterior", async () => {
     mockar((u) => rota(u))
-    render(<TelaFiis />)
+    await renderLiquidez()
     fireEvent.click(await botaoMontar())
     await screen.findByText("Resultado")
     fireEvent.change(screen.getByLabelText("Valor do aporte (R$)"), { target: { value: "1000" } })
@@ -252,7 +269,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
   it("parâmetro recusado pela API (422) aparece como alerta", async () => {
     mockar((u) => (u.pathname.endsWith("/montar")
       ? { corpo: { detail: "Teto por fundo fora do limite." }, status: 422 } : rota(u)))
-    render(<TelaFiis />)
+    await renderLiquidez()
     fireEvent.click(await botaoMontar())
     expect(await screen.findByText("Teto por fundo fora do limite.")).toBeTruthy()
   })

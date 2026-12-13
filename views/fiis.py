@@ -16,9 +16,7 @@ Fonte nativa do market.* (BRAPI Pro + CVM Informe Mensal). FII não tem DRE/ROE.
 from __future__ import annotations
 
 import copy
-import hashlib
 import logging
-import math
 from datetime import date
 from html import escape
 
@@ -27,6 +25,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 import core.market_read as _mr
+from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
 from core import fii_metodo_liquidez as _fml
 from core import fii_tela
@@ -66,9 +65,7 @@ from core.fii_portfolio_v4 import (
 from core.fii_renda_recorrente import dy_recorrente
 from core.fii_selection_explanations import build_selection_reports
 from core.fii_validation import (
-    PISO_EXCESSO_MEDIO,
     leitura_do_excesso,
-    texto_do_excesso,
     validation_supports_strategy,
     veredito_do_excesso,
 )
@@ -105,14 +102,10 @@ from design.relatorio_analista import secao_relatorio
 _log = logging.getLogger(__name__)
 
 # Metadados por tipo de FII: emoji, rótulo e cor de destaque do card.
-_TIPO_META = {
-    "tijolo":  ("🧱", "Tijolo",     "#00C896"),
-    "papel":   ("📄", "Papel/CRI",  "#4A9EFF"),
-    "fof":     ("🏢", "FoF",        "#B084F6"),
-    "hibrido": ("🔀", "Híbrido",    "#F6C90E"),
-}
+# Moram em core/fii_carteira_integrada.py, que a web também lê.
+_TIPO_META = _fci.TIPO_META
 _TIPO_ORDER = ["tijolo", "papel", "fof", "hibrido"]
-_TIPO_OUTROS = ("🏦", "Outros", "#9CA3AF")
+_TIPO_OUTROS = _fci.TIPO_OUTROS
 
 # Os literais acima seguem para o Plotly, que não resolve `var(--…)`; em HTML os
 # mesmos papéis viram token, para acompanhar o tema claro.
@@ -394,56 +387,14 @@ def _diagnostico_de_exclusao(eligibility: dict, *, expandido: bool) -> None:
         )
 
 
-def _universo_vazio_por_ausencia(eligibility: dict) -> bool:
-    """True quando toda exclusão foi métrica ausente (dado, não filtro)."""
-    contagem = eligibility.get("exclusion_counts") or {}
-    total = eligibility.get("universe_count") or 0
-    ausencias = sum(v for k, v in contagem.items() if "ausente" in str(k))
-    return bool(total and ausencias >= total)
-
-
-def _mensagem_de_universo_vazio(eligibility: dict) -> str:
-    """A saída sugerida tem que corresponder ao que de fato reprovou."""
-    if _universo_vazio_por_ausencia(eligibility):
-        return ("Nenhum FII foi avaliado: todos foram excluídos por métrica ausente. "
-                "O problema é de dado, não de filtro — relaxar os critérios não "
-                "mudaria o resultado.")
-    return "Nenhum FII atende à combinação escolhida. Relaxe os filtros de elegibilidade."
+_universo_vazio_por_ausencia = _fci.universo_vazio_por_ausencia
+_mensagem_de_universo_vazio = _fci.mensagem_de_universo_vazio
 
 
 def _linhas_de_factibilidade(result: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Converte a evidência do otimizador em tabelas legíveis e testáveis.
-
-    Não infere uma causa nova nem altera a política: preserva na interface as
-    bandas e os limites que o motor já aplicou nesta tentativa.
-    """
-    diagnostics = result.get("feasibility_diagnostics") or {}
-    available = diagnostics.get("available_by_type") or {}
-    bands = diagnostics.get("effective_type_bands") or {}
-    labels = {
-        "tijolo": "Tijolo", "papel": "Papel", "fof": "FoF", "hibrido": "Híbrido",
-    }
-    categories = pd.DataFrame([
-        {
-            "Categoria": labels.get(str(fii_type), str(fii_type).title()),
-            "FIIs elegíveis": int(available.get(fii_type) or 0),
-            "Piso da alocação": float((bands.get(fii_type) or {}).get("min") or 0),
-            "Teto da alocação": float((bands.get(fii_type) or {}).get("max") or 0),
-        }
-        for fii_type in ("tijolo", "papel", "fof", "hibrido")
-        if fii_type in available or fii_type in bands
-    ])
-    limits = diagnostics.get("portfolio_limits") or {}
-    controls = pd.DataFrame([
-        {"Limite aplicado": "Máximo de FIIs", "Valor": limits.get("max_assets")},
-        {"Limite aplicado": "Mínimo de FIIs", "Valor": limits.get("min_assets")},
-        {"Limite aplicado": "Peso mínimo por FII", "Valor": limits.get("min_asset_weight")},
-        {"Limite aplicado": "Peso máximo por FII", "Valor": limits.get("max_asset")},
-        {"Limite aplicado": "Liquidez diária mínima", "Valor": limits.get("min_daily_liquidity")},
-        {"Limite aplicado": "Máximo em FIIs ilíquidos", "Valor": limits.get("max_illiquid")},
-        {"Limite aplicado": "Incerteza ponderada máxima", "Valor": limits.get("max_weighted_uncertainty")},
-    ])
-    return categories, controls
+    """Tabelas da evidência do otimizador; as linhas saem de ``core``."""
+    categorias, controles = _fci.linhas_de_factibilidade(result)
+    return pd.DataFrame(categorias), pd.DataFrame(controles)
 
 
 def _diagnostico_de_factibilidade(result: dict) -> None:
@@ -515,7 +466,7 @@ def _scenario_cards_html(values: dict[str, float]) -> str:
     cards = []
     for name, value in values.items():
         css = "pos" if float(value) >= 0 else "neg"
-        label = str(name).replace("_", " ").title()
+        label = _fci.rotulo_de_cenario(name)
         cards.append(
             f'<div class="fii-scenario {css}"><div class="name">{escape(label)}</div>'
             f'<div class="impact">{float(value):+.1%}</div></div>'
@@ -523,217 +474,32 @@ def _scenario_cards_html(values: dict[str, float]) -> str:
     return '<div class="fii-scenario-grid">' + "".join(cards) + "</div>"
 
 
-def _avisos_de_cessao_de_protecao(result: dict) -> list[str]:
-    """Avisos derivados do resultado da carteira — regra pura, sem Streamlit.
+def _kpi_do_card(card: dict) -> str:
+    """Desenha um card de ``core.fii_carteira_integrada`` com ``_kpi_html``."""
+    return _kpi_html(card["label"], card["value"], sub=card["sub"],
+                     sub_color=card["sub_color"], accent=card["accent"])
 
-    Fora da tela para poder ser testada pelo comportamento: o teste anterior
-    checava o TEXTO-FONTE do render, e texto-fonte passa a valer mesmo quando a
-    mensagem deixa de aparecer. A concessão de elegibilidade aparece ticker a
-    ticker, com o portão que cada fundo reprovou — proteção cedida não é
-    ausência de risco, e nota agregada não diz de quem é o risco.
-    """
-    avisos: list[str] = []
-    cessao = result.get("shape_cession") or {}
-    if cessao.get("nivel") == "excecao":
-        # Qualificar em vez de rebaixar: a carteira sai, com o numero na mao.
-        # Esconde-la nao informa nada; entrega-la calada informa errado.
-        avisos.append(
-            "CARTEIRA DE EXCEÇÃO — o universo desta data não comportava a "
-            "diversificação exigida. Os limites de forma foram cedidos em até "
-            f"{float(cessao.get('grau') or 0.0):.0%} e a maior posição ficou "
-            f"em {float(cessao.get('maior_posicao') or 0.0):.1%}. A carteira é "
-            "entregue porque recusar-se a montá-la não informaria nada, mas "
-            "ela não está sob o padrão de diversificação da casa."
-        )
-    elif cessao.get("grupos"):
-        avisos.append(
-            "Limites de forma cedidos pelo mínimo necessário para a carteira "
-            f"existir ({', '.join(sorted(cessao['grupos']))}); a maior posição "
-            f"ficou em {float(cessao.get('maior_posicao') or 0.0):.1%}. "
-            "Nenhum portão de risco foi cedido."
-        )
-    elif cessao.get("nivel") in {"sem universo investivel",
-                                 "forma aberta e ainda inviavel"}:
-        avisos.append(
-            "Nenhuma carteira foi montada nesta data: nem abrindo inteiramente "
-            "os limites de forma o universo produz portfólio. Ceder aqui "
-            "exigiria afrouxar um portão de risco, e portão de risco não cede."
-        )
-    if result.get("viability_notes"):
-        avisos.append(
-            "Proteção ajustada para preservar a viabilidade da carteira: "
-            + " ".join(str(nota) for nota in result["viability_notes"])
-        )
-    if result.get("protecao_cedida_na_elegibilidade"):
-        avisos.append(
-            "Fundos readmitidos com proteção cedida na elegibilidade (o "
-            "universo estrito não fechava a carteira): "
-            + " · ".join(
-                f"{item['ticker']} — {', '.join(item['motivos'])}"
-                + ("" if item["na_carteira"] else " (fora da carteira final)")
-                for item in result["protecao_cedida_na_elegibilidade"]
-            )
-        )
-    return avisos
+
+_avisos_de_cessao_de_protecao = _fci.avisos_de_cessao_de_protecao
 
 
 def _card_de_renda_recorrente(result: dict) -> str:
-    """Card do DY recorrente ponderado, com a cobertura do cálculo declarada.
-
-    O ponderado só vale para quem divulgou recorrência: se o número sai de
-    metade do peso da carteira, o card diz metade. E sem nenhum fundo medido
-    ele mostra traço — imprimir 0,0% publicaria ausência de dado como renda
-    inexistente.
-    """
-    recorrente = result.get("recurrent_yield_12m")
-    cobertura = float(result.get("recurrent_yield_coverage") or 0.0)
-    dy = result.get("trailing_yield_12m")
-    divulgado = (f"DY divulgado: {dy:.1%}; não é previsão" if dy is not None
-                 else "DY divulgado indisponível; não é previsão")
-    if recorrente is None:
-        return _kpi_html("DY recorrente ponderado", "—",
-                         sub=f"nenhum fundo da carteira divulgou recorrência · {divulgado}",
-                         sub_color="#F6C90E", accent="#F6C90E")
-    if cobertura < .999:
-        return _kpi_html("DY recorrente ponderado", f"{recorrente:.1%}",
-                         sub=(f"ponderado sobre {cobertura:.0%} do peso — o restante "
-                              f"não divulgou recorrência · {divulgado}"),
-                         sub_color="#F6C90E", accent="#F6C90E")
-    return _kpi_html("DY recorrente ponderado", f"{recorrente:.1%}", sub=divulgado)
+    """Card do DY recorrente ponderado; a regra mora em ``core``."""
+    return _kpi_do_card(_fci.card_de_renda_recorrente(result))
 
 
-def _universo_exibido(estritos, candidatos, result: dict) -> list[dict]:
-    """Universo que a tela realmente apresenta: estrito mais os readmitidos.
-
-    Os KPIs de prontidão e confiança saíam de `scored`, calculado só sobre o
-    universo estrito, enquanto a carteira ao lado podia estar cheia de
-    readmitidos pela cessão de proteção. Com o estrito vazio e candidatos, a
-    tela publicava "0/0" de prontidão junto de uma carteira montada — número
-    de um universo medindo outro.
-
-    A distinção não se apaga: o readmitido entra marcado com
-    ``STATUS_READMITIDO``, o mesmo carimbo que o orquestrador usa.
-    """
-    from core.fii_carteira_protegida import STATUS_READMITIDO
-
-    readmitidos = {str(item.get("ticker") or "")
-                   for item in (result.get("protecao_cedida_na_elegibilidade") or ())}
-    return list(estritos) + [
-        {**row, "eligibility_status": STATUS_READMITIDO}
-        for row in candidatos if str(row.get("ticker") or "") in readmitidos
-    ]
-
-
-def _aviso_de_tetos_inativos(inativos: list[dict]) -> str:
-    """Nomeia cada teto de concentração que o otimizador deixou de aplicar.
-
-    FII-03 (auditoria de 04/10/2026): com cobertura abaixo do mínimo o
-    otimizador faz ``continue`` e o teto some sem aviso — inquilino 0 de 219,
-    devedor 8,4%, indexador 57,9% e região 70,8%, contra 80% exigidos. A
-    legenda antiga listava só os nomes internos (``tenant``, ``debtor``); quem
-    lê a carteira precisa saber que ela pode concentrar nessas dimensões.
-    """
-    if not inativos:
-        return ""
-    partes = [
-        f"{t['rotulo']} (cobertura {t['cobertura']:.1%} contra mínimo de "
-        f"{t['minimo']:.0%}; teto de {t['teto']:.0%} não aplicado)"
-        for t in inativos
-    ]
-    return (
-        f"**{len(inativos)} tetos de concentração inativos** por falta de "
-        "cobertura: " + "; ".join(partes) + ". A carteira pode concentrar "
-        "nessas dimensões sem limite; setor e emissor têm histórico "
-        "point-in-time obrigatório."
-    )
-
-
-def _aviso_de_concentracao_livre(inativos: list[dict]) -> str:
-    """Frase da tela de uso: o risco para a carteira, sem cobertura nem mínimo.
-
-    Desde 05/10/2026 o detalhe técnico (cobertura contra mínimo, teto não
-    aplicado) vai para Configurações → Restrições via ``aviso_lacuna``; quem
-    investe precisa saber só em que dimensões a carteira pode concentrar.
-    """
-    if not inativos:
-        return ""
-    dimensoes = ", ".join(t["rotulo"] for t in inativos)
-    return f"A carteira pode concentrar sem limite em: {dimensoes}."
-
-
+_universo_exibido = _fci.universo_exibido
+_aviso_de_tetos_inativos = _fci.aviso_de_tetos_inativos
+_aviso_de_concentracao_livre = _fci.aviso_de_concentracao_livre
 _metadado_do_excesso = fii_tela.metadado_do_excesso
 
 
 def _card_do_protocolo_pit(validation_status: str, validation_metrics: dict) -> str:
-    """Card do veredito do protocolo PIT, com a cessão de proteção da safra.
-
-    `robust_optimizer_point_in_time_backtest` grava `concession_periods` e
-    `concession_period_fraction` no `metrics_json` desde que a concessão
-    existe, e nenhum consumidor os lia. Na safra real, 42 dos 70 períodos só
-    tiveram carteira porque a proteção foi cedida — e o card dizia "Aprovado"
-    em verde, sem uma palavra sobre isso. Veredito de integridade temporal
-    apresentado como ausência de risco é exatamente o defeito que este branch
-    inteiro existe para impedir.
-
-    Função pura de propósito: o teste do texto-fonte do render continua
-    passando quando a mensagem some da tela.
-    """
-    aprovado = validation_status == "passed"
-    pit = validation_metrics.get("backtest") or {}
-    periodos = int(pit.get("periods") or 0)
-    cedidos = int(pit.get("concession_periods") or 0)
-    fracao = float(pit.get("concession_period_fraction") or 0.0)
-    # A-162: o rótulo diz o que o certificado realmente atesta. Desde
-    # 19/11/2026 (protocolo 3.6.0) o portão exige excesso médio > 0 sobre o
-    # IFIX (`PISO_EXCESSO_MEDIO`); significância continua fora dele. Um
-    # "passed" que perde do índice só pode vir de protocolo anterior, e o card
-    # diz isso em vez de repetir a promessa nova sobre um certificado velho.
-    excesso = leitura_do_excesso(validation_metrics)
-    ganha = excesso["media"] is not None and excesso["media"] > PISO_EXCESSO_MEDIO
-    if aprovado and not ganha:
-        sub = (f"integridade temporal, metodologia {METHODOLOGY_VERSION}; "
-               "certificado anterior ao portão que exige ganhar do IFIX")
-    else:
-        sub = (f"integridade temporal e excesso médio positivo sobre o IFIX, "
-               f"metodologia {METHODOLOGY_VERSION}; significância não exigida")
-    valor = "Aprovado" if aprovado else "Pendente"
-    accent = sub_color = "#00C896" if aprovado else "#FC5C7D"
-    if cedidos > 0:
-        valor = f"{valor} com cessão"
-        sub += (f" · {cedidos} de {periodos} safras ({fracao:.0%}) só tiveram "
-                "carteira porque a proteção foi cedida na elegibilidade — "
-                "proteção cedida não é ausência de risco")
-        # Âmbar mesmo aprovado, na borda E no subtítulo: o verde desta tela
-        # significa "sem ressalva", e a ressalva é justamente o subtítulo.
-        accent = sub_color = "#F6C90E"
-    # FII-02: o IC do excesso sai junto do selo. No run 90 ele vai de −0,127
-    # a +0,380 p.p./mês — "Aprovado" sem isso ao lado é lido como "bate o
-    # índice com folga". O piso do IC (`PISO_IC_EXCESSO`) é aviso, não
-    # bloqueio; o portão exige só a média positiva.
-    sub += " · " + texto_do_excesso(excesso)
-    if aprovado and excesso["disponivel"] and not excesso["significativo"]:
-        # D12: o rótulo diz de que lado do zero o excesso está. Perder do
-        # IFIX com significância pinta o card de vermelho mesmo aprovado: o
-        # selo atesta o protocolo, e o número ao lado dele é uma perda.
-        valor = f"{valor} · {veredito_do_excesso(excesso)}"
-        accent = sub_color = ("#FC5C7D" if excesso["perde_significativo"]
-                              else "#F6C90E")
-    return _kpi_html("Protocolo PIT", valor, sub=sub, sub_color=sub_color,
-                     accent=accent)
+    """Card do veredito do protocolo PIT; a regra mora em ``core``."""
+    return _kpi_do_card(_fci.card_do_protocolo_pit(validation_status, validation_metrics))
 
 
-def _posicao_no_ranking(explanation: dict) -> str:
-    """Sem posição no ranking do tipo, diz isso — não inventa a última.
-
-    Readmitido pela cessão de proteção não foi pontuado contra os pares do seu
-    tipo. Publicar "#N de N · top 100%" apresentaria ausência de medição como a
-    pior medição possível.
-    """
-    rank = explanation.get("rank")
-    pares = int(explanation.get("peer_count") or 0)
-    if rank is None:
-        return "sem posição no ranking do tipo"
-    return f"#{int(rank)} de {pares} · top {int(explanation.get('top_percent') or 0)}%"
+_posicao_no_ranking = _fci.posicao_no_ranking
 
 
 def _selection_card_html(explanation: dict, *, expanded: bool = False) -> str:
@@ -932,100 +698,11 @@ def _comp_tipo_chart(pf: pd.DataFrame) -> None:
     st.plotly_chart(fig, width="stretch")
 
 
-def _number_or_none(value):
-    try:
-        number = float(value)
-        return number if math.isfinite(number) else None
-    except (TypeError, ValueError):
-        return None
-
-
-def _first_number(*values):
-    for value in values:
-        number = _number_or_none(value)
-        if number is not None:
-            return number
-    return None
-
-
-def _exposure_diversification(exposures) -> float | None:
-    """Índice 1-HHI dos pesos divulgados; ausência não vira diversidade zero."""
-    if not isinstance(exposures, dict) or not exposures:
-        return None
-    weights = [_number_or_none(value) for value in exposures.values()]
-    weights = [value for value in weights if value is not None and value > 0]
-    total = sum(weights)
-    if not weights or total <= 0:
-        return None
-    return float(1 - sum((value / total) ** 2 for value in weights))
-
-
-def _fii_specific_metrics_frame(inputs: pd.DataFrame) -> pd.DataFrame:
-    """Métricas estruturais aplicáveis a cada tipo de FII para a tabela única."""
-    columns = [
-        "Ticker", "Qtd. ativos", "Vacância", "Imóveis", "Divers. imóveis",
-        "Regiões", "Divers. regiões", "Qtd. papéis", "Divers. papel",
-        "Qtd. fundos", "Divers. FoF", "Cresc. a.a.", "Pior queda", "Hist. (m)",
-    ]
-    if inputs is None or inputs.empty:
-        return pd.DataFrame(columns=columns)
-    rows = []
-    for item in inputs.to_dict("records"):
-        fii_type = str(item.get("tipo") or "").lower()
-        is_brick = fii_type in {"tijolo", "hibrido"}
-        is_paper = fii_type in {"papel", "hibrido"}
-        is_fof = fii_type in {"fof", "hibrido"}
-        holdings = item.get("holdings") if isinstance(item.get("holdings"), dict) else {}
-        issuers = item.get("issuers") if isinstance(item.get("issuers"), dict) else {}
-        regions = item.get("regions") if isinstance(item.get("regions"), dict) else {}
-        property_count = _number_or_none(item.get("property_count"))
-        financial_count = _number_or_none(item.get("financial_asset_count"))
-        holding_count = len(holdings) if holdings else None
-        total_count = _number_or_none(item.get("portfolio_item_count"))
-        if total_count is None:
-            parts = [value for value in (property_count, financial_count, holding_count)
-                     if value is not None]
-            total_count = sum(parts) if parts else None
-        paper_diversification = _first_number(
-            item.get("debtor_diversification"), item.get("issuer_diversification"))
-        if paper_diversification is None:
-            paper_diversification = _exposure_diversification(issuers)
-        geographic_diversification = _number_or_none(item.get("geographic_diversification"))
-        if geographic_diversification is None:
-            geographic_diversification = _exposure_diversification(regions)
-        rows.append({
-            "Ticker": str(item.get("ticker") or ""),
-            "Qtd. ativos": total_count,
-            "Vacância": _number_or_none(item.get("vacancia_fisica")) if is_brick else None,
-            "Imóveis": property_count if is_brick and property_count and property_count > 0 else None,
-            "Divers. imóveis": (_number_or_none(item.get("property_diversification"))
-                                 if is_brick else None),
-            "Regiões": (_number_or_none(item.get("region_count"))
-                        if is_brick and _number_or_none(item.get("region_count")) else None),
-            "Divers. regiões": geographic_diversification if is_brick else None,
-            "Qtd. papéis": financial_count if is_paper and financial_count and financial_count > 0 else None,
-            "Divers. papel": paper_diversification if is_paper else None,
-            "Qtd. fundos": holding_count if is_fof else None,
-            "Divers. FoF": _exposure_diversification(holdings) if is_fof else None,
-            "Cresc. a.a.": _number_or_none(item.get("total_return_trend")),
-            "Pior queda": _number_or_none(item.get("max_drawdown")),
-            "Hist. (m)": _number_or_none(item.get("history_months")),
-        })
-    return pd.DataFrame(rows, columns=columns).drop_duplicates("Ticker", keep="last")
-
-
-def _enrich_portfolio_view(frame: pd.DataFrame, enrichment: pd.DataFrame | None) -> pd.DataFrame:
-    if frame is None or frame.empty or enrichment is None or enrichment.empty:
-        return frame
-    merged = frame.merge(enrichment, on="Ticker", how="left", suffixes=("", "__enrichment"))
-    for column in [name for name in merged.columns if name.endswith("__enrichment")]:
-        base = column.removesuffix("__enrichment")
-        if base in merged.columns:
-            merged[base] = merged[base].combine_first(merged[column])
-            merged = merged.drop(columns=column)
-        else:
-            merged = merged.rename(columns={column: base})
-    return merged
+_number_or_none = _fci.number_or_none
+_first_number = _fci.first_number
+_exposure_diversification = _fci.exposure_diversification
+_fii_specific_metrics_frame = _fci.fii_specific_metrics_frame
+_enrich_portfolio_view = _fci.enrich_portfolio_view
 
 
 def _quality_portfolio_view(pf: pd.DataFrame) -> pd.DataFrame:
@@ -1171,18 +848,7 @@ def _integrated_preference_controls() -> dict:
     }
 
 
-def _portfolio_return_correlation(prices: pd.DataFrame, order: list[str],
-                                  *, min_months: int = 12) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Retornos e correlação par-a-par com amostra mínima explícita."""
-    if prices is None or prices.empty:
-        return pd.DataFrame(), pd.DataFrame()
-    returns = prices.pct_change(fill_method=None)
-    usable = [ticker for ticker in order if ticker in returns.columns
-              and int(returns[ticker].notna().sum()) >= min_months]
-    if len(usable) < 2:
-        return returns, pd.DataFrame()
-    corr = returns[usable].corr(min_periods=min_months)
-    return returns, corr
+_portfolio_return_correlation = _fci.portfolio_return_correlation
 
 
 def _render_portfolio_correlation(weights: dict[str, float],
@@ -1317,42 +983,7 @@ def _render_portfolio_history_diagnostics(weights: dict[str, float],
     st.plotly_chart(figure, width="stretch", key="fii_integrated_risk_curve")
 
 
-def _merge_portfolio_views(primary: pd.DataFrame | None,
-                           complementary: pd.DataFrame | None) -> pd.DataFrame:
-    """Une as seleções v4 e complementar sem duplicar ativos ou métricas comuns."""
-    frames = [frame.copy() for frame in (primary, complementary)
-              if frame is not None and not frame.empty]
-    if not frames:
-        return pd.DataFrame()
-    merged = frames[0]
-    for extra in frames[1:]:
-        merged = merged.merge(extra, on="Ticker", how="outer", suffixes=("", "__extra"))
-        for column in list(merged.columns):
-            if not column.endswith("__extra"):
-                continue
-            base = column.removesuffix("__extra")
-            if base in merged.columns:
-                merged[base] = merged[base].combine_first(merged[column])
-                merged = merged.drop(columns=column)
-            else:
-                merged = merged.rename(columns={column: base})
-    preferred = [
-        "Ticker", "Tipo", "Segmento", "Peso", "Score", "Peso v4", "Peso complementar",
-        "Ajuste macro", "Impacto macro",
-        "Score v4", "Score complementar", "Confiança", "Cobertura", "DY recorrente", "DY divulgado",
-        "P/VP", "Liquidez/dia", "Qtd. ativos", "Vacância", "Imóveis",
-        "Divers. imóveis", "Regiões", "Divers. regiões", "Qtd. papéis",
-        "Divers. papel", "Qtd. fundos", "Divers. FoF", "Cresc. a.a.",
-        "Pior queda", "Hist. (m)", "Status",
-    ]
-    ordered = [column for column in preferred if column in merged.columns]
-    ordered.extend(column for column in merged.columns if column not in ordered)
-    sort_columns = [column for column in ("Peso", "Peso v4", "Peso complementar")
-                    if column in merged.columns]
-    result = merged[ordered]
-    if sort_columns:
-        result = result.sort_values(by=sort_columns, ascending=False, na_position="last")
-    return result.reset_index(drop=True)
+_merge_portfolio_views = _fci.unir_visoes_da_carteira
 
 
 def _render_portfolio_table(slot, primary: pd.DataFrame | None,
@@ -2047,27 +1678,7 @@ def _sugestao_de_aporte_liquidez(pesos: dict[str, float]) -> None:
 _CHAVE_MONTAGEM_GUARDADA = "fii_montagem_guardada"
 
 
-def _chave_da_montagem(preferences: dict, portfolio_policy, eligible_rows: list,
-                       candidatos_da_concessao, validation_status: str,
-                       previous_weights: dict, macro_snapshot, inputs) -> str:
-    """Impressão digital de tudo o que entra na montagem da carteira.
-
-    Linhas inteiras, não só os tickers: a mesma lista de fundos com uma métrica
-    diferente monta outra carteira. ``repr`` é estável para dicts, números e
-    as políticas (dataclasses), e o hash custa milissegundos diante da montagem.
-    """
-    partes = (
-        repr(sorted((k, repr(v)) for k, v in preferences.items()
-                    if k != "scenario_provenance")),
-        repr(portfolio_policy),
-        repr(eligible_rows),
-        repr(list(candidatos_da_concessao or ())),
-        validation_status,
-        repr(sorted(previous_weights.items())),
-        repr(getattr(macro_snapshot, "impacts", None)),
-        repr(inputs.attrs.get("snapshot_as_of")),
-    )
-    return hashlib.sha256("\x1f".join(partes).encode("utf-8")).hexdigest()
+_chave_da_montagem = _fci.chave_da_montagem
 
 
 def _intel_avaliar_fii(tk: str):
@@ -2215,13 +1826,7 @@ def _carteira_integrada(preferences: dict):
     _correlacao_da_ultima_tentativa: list[pd.DataFrame] = []
 
     def _correlacao_dos_candidatos(pontuadas: list[dict]):
-        per_type = max(int(portfolio_policy.max_assets), 12)
-        candidatos: list[str] = []
-        for fii_type in _TIPO_ORDER:
-            candidatos.extend([
-                str(row["ticker"]) for row in pontuadas if row.get("tipo") == fii_type
-            ][:per_type])
-        candidatos = list(dict.fromkeys(candidatos))
+        candidatos = _fci.candidatos_da_correlacao(pontuadas, portfolio_policy.max_assets)
         chave = tuple(sorted(candidatos))
         if chave not in _correlacoes:
             precos = _mr.load_precos_mensais(chave)
@@ -2374,9 +1979,7 @@ def _carteira_integrada(preferences: dict):
     investable_ready = sum(
         row.get("data_readiness_status") == "ready" for row in scored_exibido
     )
-    composicao = (f"{len(eligible_rows)} estritos + {readmitidos_exibidos} "
-                  "readmitidos por cessão de proteção" if readmitidos_exibidos
-                  else f"{len(eligible_rows)} elegíveis estritos")
+    composicao = _fci.texto_de_composicao(len(eligible_rows), readmitidos_exibidos)
     gate_cards = st.columns(3)
     gate_cards[0].markdown(_kpi_html(
         "Prontidão do universo da carteira",
@@ -2527,8 +2130,8 @@ def _carteira_integrada(preferences: dict):
     comp_left, comp_right = st.columns([2, 1])
     with comp_left:
         st.markdown(_info_card_html(
-            "Cenários estruturais",
-            "Sensibilidades quantitativas para comparação; não representam previsões.",
+            _fci.TITULO_CENARIOS,
+            _fci.TEXTO_CENARIOS,
             accent="#4A9EFF",
         ), unsafe_allow_html=True)
         st.markdown(_scenario_cards_html(result["scenario_returns"]), unsafe_allow_html=True)
@@ -2543,26 +2146,12 @@ def _carteira_integrada(preferences: dict):
     report_prices = _mr.load_precos_mensais(tuple(sorted(set(weights) | {"XFIX11", "BOVA11"})))
     explanations = build_selection_reports(items, scored, scenario=scenario, prices=report_prices)
     if partial_review:
-        for explanation in explanations:
-            explanation["role"] = explanation["role"].replace(
-                "dentro da banda tática de", "na parcela investida em")
-            explanation["caveats"] = list(explanation.get("caveats") or []) + [
-                "Composição parcial: bandas por tipo são metas, não garantia de enquadramento; "
-                "saldo não alocado separado e publicação ainda bloqueada."
-            ]
+        _fci.ajustar_explicacoes_parciais(explanations)
     st.markdown("#### Por que estes FIIs avançaram para a seleção")
     st.markdown(_info_card_html(
-        "Critério de comparação",
-        "Comparação exclusiva com fundos do mesmo tipo. O score já incorpora renda, P/VP, "
-        "liquidez, estabilidade histórica, governança e métricas próprias da categoria. "
-        + ("A composição ajustada preserva os tetos de proteção e prioriza qualidade, "
-           "confiança e renda recorrente entre os ativos elegíveis. " if partial_review else
-        "O otimizador combina score (45%), confiança (30%), renda (25%) e uma preferência "
-        "moderada por evidência nominal observada, penalizando concentração, estresse e "
-        "correlação. ")
-        + ("Os destaques passaram pelos gates vigentes."
-           if result.get("can_publish")
-           else "Os destaques permanecem prioridades de diligência."),
+        _fci.TITULO_CRITERIO,
+        _fci.texto_do_criterio(parcial=partial_review,
+                               pode_publicar=bool(result.get("can_publish"))),
         accent="#00C896",
     ), unsafe_allow_html=True)
     explanation_cols = st.columns(2)

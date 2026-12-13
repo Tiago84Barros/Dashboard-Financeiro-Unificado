@@ -5,15 +5,18 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas, moeda, valido } from "@/lib/format"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarAporteLiquidez, buscarCarteiraSpec, montarCarteiraLiquidez } from "./api"
+import { CarteiraIntegrada } from "./CarteiraIntegrada"
+import { Entrada } from "./Entrada"
 import type { Campo, MemoriaCarteiraFii, Valores } from "./memoriaCarteira"
 import type {
   AporteLiquidez, CarteiraSpec, CompraAporte, ControleCarteira, ExcluidoCarteira, FundoCarteira,
   MontagemLiquidez, PuladoPorTeto,
 } from "./tipos"
 
-// Aba 💼 Carteira-modelo, modo "Diversificada por liquidez" (etapa 7c1). Só leitura: os
+// Aba 💼 Carteira-modelo: seletor "Método de criação" e o modo "Diversificada por liquidez"
+// (etapa 7c1); o modo "Seleção integrada" (7c2) mora em CarteiraIntegrada.tsx. Só leitura: os
 // critérios vão na URL de um GET, a API monta com a mesma regra do Streamlit e devolve tudo
-// pronto. Nada é salvo; a seleção integrada e salvar a carteira seguem no Streamlit.
+// pronto. Nada é salvo; salvar a carteira-modelo segue no Streamlit.
 // A montagem mora em `useMemoriaCarteiraFii` (memoriaCarteira.ts), chamado pela tela acima
 // das abas: `Abas` desmonta a aba inativa, e a carteira montada tem de sobreviver à troca.
 
@@ -21,7 +24,6 @@ import type {
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
 const caixa = { ...borda, background: "var(--cartao)" }
-const campo = { ...borda, background: "var(--cartao)", color: "var(--texto)" } as const
 const botao = { background: "var(--cor-info)", color: "var(--cartao)" }
 
 const CRITERIOS: { chave: string; rotulo: string; passo: number; ajuda?: string }[] = [
@@ -41,23 +43,9 @@ const pct1 = (v: number | null | undefined) => (valido(v) ? `${casasFixas(100 * 
 
 const assinatura = (v: Valores) => JSON.stringify(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
 
-function Entrada({ rotulo, valor, min, max, passo, ajuda, mudar }: {
-  rotulo: string; valor: Campo; min: number; max: number; passo: number; ajuda?: string
-  mudar: (v: Campo) => void
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-sm" title={ajuda}>
-      <span style={suave}>{rotulo}</span>
-      <input type="number" value={valor} min={min} max={max} step={passo}
-             onChange={(e) => mudar(e.target.value === "" ? "" : Number(e.target.value))}
-             className="rounded-md border px-2 py-1.5 text-sm" style={campo} />
-    </label>
-  )
-}
-
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }) {
+function CarteiraLiquidez({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }) {
   const { execucao, setExecucao } = mem
   const valores = mem.valores ?? spec.padrao
   const mudar = (chave: string, v: Campo) => mem.setValores((atual) => ({ ...(atual ?? spec.padrao), [chave]: v }))
@@ -82,13 +70,6 @@ function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold">Carteira {spec.metodo_nome.toLowerCase()}</h2>
-        <p className="mt-1 text-sm" style={suave}>{spec.nota}</p>
-        <p className="mt-1 text-xs" style={suave}>
-          Modos da aba: {spec.modos.join(" · ")}. Aqui: <strong>{spec.modo_web}</strong>. {spec.nota_integrada}
-        </p>
-      </div>
       <div className="rounded-lg border p-4" style={{ ...caixa, borderLeft: "4px solid #00C896" }}>
         <h3 className="mb-2 font-semibold">{spec.metodo_nome}</h3>
         <TextoSimples texto={spec.texto_metodo} />
@@ -303,6 +284,32 @@ function ResultadoAporte({ a }: { a: AporteLiquidez }) {
 }
 
 /** Aba 💼 Carteira-modelo da Seleção de FIIs. */
+/** Cabeçalho da aba e o "Método de criação" do Streamlit; abre no modo padrão da API. */
+function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }) {
+  const modo = mem.modo ?? spec.modo_padrao
+  const integrada = modo !== spec.metodo_nome
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold">Carteira-modelo</h2>
+        <p className="mt-1 text-sm" style={suave}>{spec.nota}</p>
+      </div>
+      <fieldset className="flex flex-wrap gap-4 text-sm">
+        <legend className="mb-1 font-semibold">Método de criação</legend>
+        {spec.modos.map((m) => (
+          <label key={m} className="flex items-center gap-2">
+            <input type="radio" name="fii-carteira-modo" value={m} checked={modo === m}
+                   onChange={() => mem.setModo(m)} />
+            {m}
+          </label>
+        ))}
+      </fieldset>
+      {integrada && <p className="text-xs" style={suave}>{spec.nota_integrada}</p>}
+      {integrada ? <CarteiraIntegrada mem={mem} /> : <CarteiraLiquidez spec={spec} mem={mem} />}
+    </div>
+  )
+}
+
 export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
   return <CarregaDados buscar={buscarCarteiraSpec}>{(spec) => <Carteira spec={spec} mem={mem} />}</CarregaDados>
 }

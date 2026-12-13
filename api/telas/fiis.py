@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
+from api import fiis_carteira_integrada as integrada
 from api import fiis_carteira_payload as carteira
 from api.fiis_payload import montar_busca, montar_disponiveis
 from core.fii_tela import TAMANHO_PAGINA_DISPONIVEIS
@@ -69,3 +70,52 @@ def fiis_carteira_liquidez_aporte(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return carteira.montar_aporte(alvo, valor)
+
+
+@router.get("/fiis/carteira/integrada")
+def fiis_carteira_integrada_spec() -> dict:
+    """Controles da Seleção integrada: faixas, padrões e o cenário observado."""
+    return integrada.montar_spec_integrada()
+
+
+@router.get("/fiis/carteira/integrada/montar")
+def fiis_carteira_integrada_montar(
+    n_ativos: Annotated[int, Query(ge=8, le=20)] = 14,
+    max_fii_pct: Annotated[int, Query(ge=5, le=25)] = 10,
+    liquidez_mi: Annotated[float, Query(ge=0.0, le=20.0)] = 1.0,
+    historico: Annotated[int, Query(ge=0, le=60)] = 24,
+    dy_pct: Annotated[float, Query(ge=0.0, le=20.0)] = 8.0,
+    drawdown_pct: Annotated[int, Query(ge=10, le=60)] = 35,
+    correlacao: Annotated[float, Query(ge=0.0, le=0.30)] = 0.12,
+    pvp_abaixo_1: bool = False,
+    regioes: bool = False,
+    imoveis: bool = False,
+    multicategoria: bool = False,
+    incerteza_pct: Annotated[int, Query(ge=20, le=50)] = 35,
+    selic: Annotated[float | None, Query(ge=0.0, le=30.0)] = None,
+    ipca: Annotated[float | None, Query(ge=-2.0, le=20.0)] = None,
+    delta_selic: Annotated[float | None, Query(ge=-15.0, le=15.0)] = None,
+    vacancia_pct: Annotated[float, Query(ge=0.0, le=20.0)] = 8.0,
+    credito_pct: Annotated[float, Query(ge=0.0, le=10.0)] = 3.0,
+    macro_mode: Annotated[str, Query(max_length=20)] = "moderate",
+) -> dict:
+    """Monta a Seleção integrada com a vitrine de agora. Só lê; nada é salvo.
+
+    Selic, IPCA e Δ Selic ausentes valem o padrão observado, como na tela."""
+    observado = integrada.cenario_observado()
+    padroes = {c["chave"]: c["padrao"] for c in integrada.campos_macro(observado)}
+    try:
+        prefs = integrada.preferencias(
+            n_ativos=n_ativos, max_fii_pct=max_fii_pct, liquidez_mi=liquidez_mi,
+            historico=historico, dy_pct=dy_pct, drawdown_pct=drawdown_pct,
+            correlacao=correlacao, pvp_abaixo_1=pvp_abaixo_1, regioes=regioes,
+            imoveis=imoveis, multicategoria=multicategoria,
+            incerteza_pct=incerteza_pct,
+            selic=padroes["selic"] if selic is None else selic,
+            ipca=padroes["ipca"] if ipca is None else ipca,
+            delta_selic=padroes["delta_selic"] if delta_selic is None else delta_selic,
+            vacancia_pct=vacancia_pct, credito_pct=credito_pct,
+            macro_mode=macro_mode, observado=observado)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return integrada.montar_integrada(prefs)

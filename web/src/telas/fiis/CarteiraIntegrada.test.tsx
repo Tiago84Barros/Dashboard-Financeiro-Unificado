@@ -1,0 +1,254 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { formatarCelula, impactoCenario } from "./formatoIntegrada"
+import { TelaFiis } from "./Tela"
+import type { CarteiraSpec, DisponiveisFii, MontagemIntegrada, SpecIntegrada } from "./tipos"
+
+// Dados 100% sintéticos (repositório público): códigos, nomes e números inventados.
+beforeEach(() => { window.location.hash = "#/fiis?aba=carteira" })
+afterEach(() => { vi.unstubAllGlobals() })
+
+const disponiveis: DisponiveisFii = {
+  titulo: "Seleção de FIIs", subtitulo: "Subtítulo sintético.", nota: "Nota sintética.",
+  metadados: [], legenda: "Legenda.", avisos: [], detalhes: [], vazio: null, aprovado: null,
+  filtros: { categorias: [], tipos: [] }, contagem: "0 FII.", total: 0, mostradas: 0, restantes: 0,
+  limite: 24, pagina: 24, grupos: [], rodape: "Rodapé.", aviso_escala: "Escala.",
+}
+
+const specCarteira: CarteiraSpec = {
+  nota: "Nota da carteira sintética.", nota_integrada: "Mapa de correlação segue no Streamlit.",
+  modos: ["Seleção integrada", "Diversificada por liquidez"], modo_padrao: "Seleção integrada",
+  metodo_nome: "Diversificada por liquidez", texto_metodo: "Fila por liquidez.", o_que_nao_faz: "Nada.",
+  padrao: { n_alvo: 3 }, tetos: [],
+  limites: { n_alvo: [1, 60], liquidez_mi: [0, 100], historico: [0, 240], teto: [1, 100], aporte: [0, 1e12] },
+}
+
+const campo = (chave: string, rotulo: string, padrao: number, extra = {}) =>
+  ({ chave, rotulo, min: 0, max: 100, passo: 1, padrao, ...extra })
+
+const spec: SpecIntegrada = {
+  carteira: [campo("n_ativos", "Número de FIIs", 8, { inteiro: true }), campo("max_fii_pct", "Peso máximo por FII (%)", 15)],
+  pvp: { chave: "pvp_abaixo_1", rotulo: "Só P/VP abaixo de 1" },
+  patrimoniais_titulo: "Filtros patrimoniais",
+  patrimoniais: [{ chave: "regioes", rotulo: "Mais de uma região" }, { chave: "imoveis", rotulo: "Mais de um imóvel" }],
+  patrimoniais_legenda: "Legenda patrimonial sintética.",
+  incerteza: campo("incerteza_pct", "Incerteza (%)", 10),
+  macro: [campo("selic", "Selic (%)", 11.5, { passo: 0.25 })],
+  macro_texto: { aviso: null, legenda: "Legenda macro sintética.", detalhe: "Detalhe macro sintético." },
+  titulo_carteira: "Critérios da carteira", titulo_macro: "Cenário macro",
+  macro_modo_rotulo: "Postura macro",
+  macro_modos: [{ valor: "moderate", rotulo: "Moderada" }, { valor: "strong", rotulo: "Forte" }],
+  macro_modo_padrao: "moderate", macro_modo_ajuda: "Ajuda da postura.",
+  nota_fora_da_web: "Chat e salvar seguem no Streamlit.", nota_demora: "A montagem leva alguns segundos.",
+}
+
+const card = (label: string, value: string, accent = "#00C896") => ({ label, value, sub: null, sub_color: "#999", accent })
+
+const montagem: MontagemIntegrada = {
+  falha: null, erro: null, avisos: ["Aviso sintético."], detalhes: ["Detalhe técnico sintético."],
+  cedida: null, exclusao: null, aviso_estritos: null,
+  portao: {
+    titulo: "Portão de qualidade", aberto: false, legenda: "Legenda do portão.",
+    linhas: [{ tipo: "indisponivel", texto: "SINT0211: avaliação indisponível.", detalhe: "Causa sintética." }],
+  },
+  factibilidade: null, revisao: null, concentracao: null,
+  alocacao: [card("Alocado em FIIs", "100%"), card("Capital não alocado", "0%", "#F6C90E")],
+  gate: null, kpis: [card("Yield médio", "9,0%")],
+  publicavel: { ok: true, texto: "Carteira publicável." },
+  macro: { legenda: "Macro: premissa do usuário.", info: null },
+  tabela: {
+    colunas: [
+      { chave: "Ticker", formato: null, ajuda: null }, { chave: "Peso", formato: "percent", ajuda: "Peso na carteira." },
+      { chave: "Score", formato: "score", ajuda: null }, { chave: "Ajuste macro", formato: "sinal1", ajuda: null },
+      { chave: "P/VP", formato: "dec2", ajuda: null }, { chave: "Liquidez/dia", formato: "reais0", ajuda: null },
+    ],
+    linhas: [
+      { Ticker: "SINT0011", Peso: 0.125, Score: 72.34, "Ajuste macro": 1.26, "P/VP": 0.9, "Liquidez/dia": 2500000 },
+      { Ticker: "SINT0111", Peso: 0.1, Score: 61, "Ajuste macro": -0.5, "P/VP": null, "Liquidez/dia": 900000 },
+    ],
+  },
+  nota_parcial: null,
+  cenarios: { titulo: "Cenários", texto: "Impacto estimado.", itens: [{ nome: "Selic +2", impacto: -0.031 }, { nome: "Selic -1", impacto: 0.012 }] },
+  composicao: { titulo: "Composição", linhas: [{ tipo: "tijolo", valor: 60, texto: "60%" }, { tipo: "papel", valor: 40, texto: "40%" }] },
+  criterio: { titulo_secao: "Critério", titulo: "Como os pesos saem", texto: "Texto do critério." },
+  explicacoes: [
+    {
+      ticker: "SINT0011", posicao: "1º", meta: "tijolo · 12,5%", cor: "#00C896", aberto: true,
+      fatos: ["Fato sintético."], fortes: [], operacao: [], estrutura: [], mercado: [],
+      papel: "Âncora de renda.", ressalvas: ["Ressalva sintética."], evidencia: "Evidência sintética.",
+    },
+  ],
+  nota_fora_da_web: "Chat e salvar seguem no Streamlit.",
+}
+
+type Resposta = { corpo: unknown; status?: number }
+
+function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
+  const fn = vi.fn(async (entrada: string) => {
+    const r = await resposta(new URL(entrada))
+    return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
+  })
+  vi.stubGlobal("fetch", fn)
+  return () => fn.mock.calls.map(([u]) => new URL(u))
+}
+
+const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
+  if (u.pathname.endsWith("/integrada/montar")) return { corpo: m }
+  if (u.pathname.endsWith("/carteira/integrada")) return { corpo: spec }
+  if (u.pathname.endsWith("/carteira/liquidez")) return { corpo: specCarteira }
+  return { corpo: disponiveis }
+}
+
+const botaoMontar = () => screen.findByRole("button", { name: "🚀 Montar carteira integrada" })
+
+describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
+  it("abre no modo integrado com os critérios padrão e nada montado", async () => {
+    const chamadas = mockar((u) => rota(u))
+    render(<TelaFiis />)
+    await botaoMontar()
+    expect((screen.getByRole("radio", { name: "Seleção integrada" }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByText("Mapa de correlação segue no Streamlit.")).toBeTruthy()
+    expect((screen.getByLabelText("Número de FIIs") as HTMLInputElement).value).toBe("8")
+    expect((screen.getByLabelText("Selic (%)") as HTMLInputElement).value).toBe("11.5")
+    expect((screen.getByLabelText("Só P/VP abaixo de 1") as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText("Postura macro") as HTMLSelectElement).value).toBe("moderate")
+    expect(screen.getByText(/Ajuste os critérios acima e clique/)).toBeTruthy()
+    expect(chamadas().some((u) => u.pathname.endsWith("/montar"))).toBe(false)  // só monta no clique
+  })
+
+  it("montar envia números, caixas marcadas e a postura macro", async () => {
+    const chamadas = mockar((u) => rota(u))
+    render(<TelaFiis />)
+    fireEvent.change(await screen.findByLabelText("Número de FIIs"), { target: { value: "10" } })
+    fireEvent.click(screen.getByLabelText("Mais de um imóvel"))
+    fireEvent.change(screen.getByLabelText("Postura macro"), { target: { value: "strong" } })
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Carteira integrada" })
+    const pedido = chamadas().find((u) => u.pathname.endsWith("/integrada/montar"))!
+    expect(pedido.searchParams.get("n_ativos")).toBe("10")
+    expect(pedido.searchParams.get("selic")).toBe("11.5")
+    expect(pedido.searchParams.get("imoveis")).toBe("true")
+    expect(pedido.searchParams.get("regioes")).toBe("false")
+    expect(pedido.searchParams.get("pvp_abaixo_1")).toBe("false")
+    expect(pedido.searchParams.get("macro_mode")).toBe("strong")
+  })
+
+  it("mostra cards, tabela no formato do Streamlit, cenários, composição e explicações", async () => {
+    mockar((u) => rota(u))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    const tabela = await screen.findByRole("table", { name: "Carteira integrada" })
+    expect(within(tabela).getByText("12,50%")).toBeTruthy()
+    expect(within(tabela).getByText("72,3")).toBeTruthy()
+    expect(within(tabela).getByText("+1,3")).toBeTruthy()
+    expect(within(tabela).getByText("-0,5")).toBeTruthy()
+    expect(within(tabela).getByText("—")).toBeTruthy()
+    expect(within(tabela).getByText("R$ 2.500.000")).toBeTruthy()
+    expect(within(screen.getByTestId("cards-alocacao")).getByText("Capital não alocado")).toBeTruthy()
+    expect(within(screen.getByTestId("cards-kpis")).getByText("9,0%")).toBeTruthy()
+    expect(screen.getByText("Carteira publicável.")).toBeTruthy()
+    expect(screen.getByText("Aviso sintético.", { exact: false })).toBeTruthy()
+    expect(within(screen.getByTestId("cenario-Selic +2")).getByText("-3,1%")).toBeTruthy()
+    expect(within(screen.getByTestId("cenario-Selic -1")).getByText("+1,2%")).toBeTruthy()
+    const explicacao = screen.getByTestId("explicacao-SINT0011")
+    expect(explicacao.hasAttribute("open")).toBe(true)
+    expect(within(explicacao).getByText("Sem destaque quantitativo adicional.")).toBeTruthy()
+    expect(within(explicacao).getByText("Âncora de renda.")).toBeTruthy()
+    expect(screen.getByText("SINT0211: avaliação indisponível.")).toBeTruthy()
+    expect(screen.getByText("Como os pesos saem")).toBeTruthy()
+    expect(screen.getByText("Detalhe técnico sintético.")).toBeTruthy()
+  })
+
+  it("critério alterado depois de montar avisa que a carteira ainda é a anterior", async () => {
+    mockar((u) => rota(u))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Carteira integrada" })
+    expect(screen.queryByText(/Os critérios mudaram/)).toBeNull()
+    fireEvent.click(screen.getByLabelText("Mais de uma região"))
+    expect(screen.getByText(/Os critérios mudaram/)).toBeTruthy()
+  })
+
+  it("critério vazio desliga o botão", async () => {
+    mockar((u) => rota(u))
+    render(<TelaFiis />)
+    const botao = await botaoMontar()
+    fireEvent.change(screen.getByLabelText("Peso máximo por FII (%)"), { target: { value: "" } })
+    expect((botao as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it("falha da montagem vira alerta, sem tabela", async () => {
+    const falha: MontagemIntegrada = {
+      ...montagem, tabela: null, cenarios: null, composicao: null, explicacoes: null, alocacao: null, kpis: null,
+      falha: { titulo: "Não foi possível montar", texto: "Tente de novo mais tarde." },
+    }
+    mockar((u) => rota(u, falha))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    const alerta = await screen.findByRole("alert")
+    expect(within(alerta).getByText("Não foi possível montar")).toBeTruthy()
+    expect(screen.queryByRole("table", { name: "Carteira integrada" })).toBeNull()
+  })
+
+  it("parâmetro recusado pela API (422) aparece como alerta", async () => {
+    mockar((u) => (u.pathname.endsWith("/integrada/montar")
+      ? { corpo: { detail: "Número de FIIs fora do limite." }, status: 422 } : rota(u)))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    expect(await screen.findByText("Número de FIIs fora do limite.")).toBeTruthy()
+  })
+
+  it("modo escolhido e carteira montada sobrevivem à troca de aba", async () => {
+    mockar((u) => rota(u))
+    render(<TelaFiis />)
+    fireEvent.change(await screen.findByLabelText("Número de FIIs"), { target: { value: "12" } })
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Carteira integrada" })
+
+    fireEvent.click(screen.getByRole("tab", { name: "📋 FIIs Disponíveis" }))
+    await waitFor(() => expect(screen.queryByRole("table", { name: "Carteira integrada" })).toBeNull())
+    fireEvent.click(screen.getByRole("tab", { name: "💼 Carteira-modelo" }))
+
+    expect(await screen.findByRole("table", { name: "Carteira integrada" })).toBeTruthy()
+    expect((screen.getByLabelText("Número de FIIs") as HTMLInputElement).value).toBe("12")
+    expect(screen.queryByText(/critérios mudaram/)).toBeNull()
+  })
+
+  it("trocar para a liquidez e voltar mantém a montagem integrada", async () => {
+    mockar((u) => rota(u))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Carteira integrada" })
+    fireEvent.click(screen.getByRole("radio", { name: "Diversificada por liquidez" }))
+    expect(await screen.findByRole("button", { name: "🚀 Montar carteira por liquidez" })).toBeTruthy()
+    expect(screen.queryByRole("table", { name: "Carteira integrada" })).toBeNull()
+    fireEvent.click(screen.getByRole("radio", { name: "Seleção integrada" }))
+    expect(await screen.findByRole("table", { name: "Carteira integrada" })).toBeTruthy()
+  })
+})
+
+describe("formatarCelula (formato da tabela integrada)", () => {
+  it("segue o st.column_config de cada coluna", () => {
+    expect(formatarCelula("percent", 0.05)).toBe("5,00%")
+    expect(formatarCelula("barra_pct", 0.875)).toBe("87,50%")
+    expect(formatarCelula("score", 55.56)).toBe("55,6")
+    expect(formatarCelula("sinal1", 0)).toBe("+0,0")
+    expect(formatarCelula("sinal1", -2.04)).toBe("-2,0")
+    expect(formatarCelula("dec2", 1.234)).toBe("1,23")
+    expect(formatarCelula("inteiro", 7)).toBe("7")
+    expect(formatarCelula(null, "texto")).toBe("texto")
+  })
+
+  it("vazio, nulo e não finito viram travessão", () => {
+    expect(formatarCelula("percent", null)).toBe("—")
+    expect(formatarCelula("score", undefined)).toBe("—")
+    expect(formatarCelula(null, "")).toBe("—")
+    expect(formatarCelula("dec2", Number.NaN)).toBe("—")
+  })
+
+  it("impacto do cenário tem sinal e uma casa", () => {
+    expect(impactoCenario(0.012)).toBe("+1,2%")
+    expect(impactoCenario(-0.031)).toBe("-3,1%")
+    expect(impactoCenario(0)).toBe("+0,0%")
+  })
+})
