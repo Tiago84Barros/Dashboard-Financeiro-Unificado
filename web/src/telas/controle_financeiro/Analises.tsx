@@ -1,5 +1,6 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { Chat } from "@/kit/Chat"
 import { Cartao } from "@/kit/Cartao"
 import { FiltroSelecao } from "@/kit/Filtros"
 import { GraficoBarras } from "@/kit/GraficoBarras"
@@ -11,7 +12,7 @@ import { SeloFonte } from "@/kit/SeloFonte"
 import { Tabela, type Coluna, type Valor } from "@/kit/Tabela"
 import { moeda, percentual, percentualDeFracao } from "@/lib/format"
 import { useRota } from "@/lib/rota"
-import { buscarAnalises } from "./api"
+import { buscarAnalises, buscarChatPessoal, enviarChatPessoal, limparChatPessoal } from "./api"
 import type { Analises as Dados } from "./tipos"
 
 const mudo = { color: "var(--texto-suave)" } as const
@@ -173,11 +174,24 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
             <Secao titulo="Evolução do patrimônio investido (ano a ano)">
               <Cartao><Patrimonio patrimonio={d.patrimonio} aviso={d.comparativo.aviso} /></Cartao>
             </Secao>
-            <p className="mt-8 text-sm" style={mudo}>O chat financeiro segue no Streamlit.</p>
+            <ChatPessoal ano={ano} mes={mes} />
             <Avisos avisos={d.avisos} />
           </>
         )
       }}
+    </CarregaDados>
+  )
+}
+
+/** Chat "Analista Financeiro Pessoal": vem por último, como no Streamlit. */
+function ChatPessoal({ ano, mes }: { ano: number; mes: number }) {
+  return (
+    <CarregaDados chave={`chat-pessoal-${ano}-${mes}`} buscar={() => buscarChatPessoal(ano, mes)}>
+      {(info) => (
+        <Chat key={`${ano}-${mes}`} info={info} rotulo="Chat financeiro"
+              enviar={(pergunta) => enviarChatPessoal(pergunta, ano, mes)}
+              limpar={() => limparChatPessoal(ano, mes)} />
+      )}
     </CarregaDados>
   )
 }

@@ -1,13 +1,15 @@
 """Rotas dos chats da web (etapa 8). Toda escrita exige o token de partida."""
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from api import chat_controle_financeiro as controle_financeiro
 from api import chat_portfolio_b3 as portfolio_b3
 from api import chat_portfolio_eua as portfolio_eua
 from api.chat_payload import Classe, limpar, montar_chat, responder
 from api.seguranca_escrita import exigir_token
+from api.telas.controle_financeiro import _inteiro_ou_padrao
 
 router = APIRouter(prefix="/api/chat")
 
@@ -82,3 +84,98 @@ def portfolio_eua_mensagem(corpo: PerguntaPortfolioEua) -> dict:
 @router.post("/portfolio-eua/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_eua_limpar() -> dict:
     return portfolio_eua.limpar()
+
+
+# ── Controle Financeiro: Analista Pessoal (Análises) e do Cartão ─────────────
+
+Ano = Annotated[int, Field(ge=2000, le=2100)]
+Mes = Annotated[int, Field(ge=1, le=12)]
+Texto = Annotated[str, StringConstraints(max_length=200)]
+_PERGUNTA = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
+                                             max_length=4000)]
+
+
+class MesEscolhido(BaseModel):
+    """O mês do topo da tela; usuário nunca vem do cliente."""
+    model_config = ConfigDict(extra="forbid")
+
+    ano: Ano
+    mes: Mes
+
+
+class PerguntaFinanceiro(MesEscolhido):
+    pergunta: _PERGUNTA
+
+
+class FiltrosCartao(BaseModel):
+    """Os filtros da aba Cartão, como a rota da aba os recebe."""
+    model_config = ConfigDict(extra="forbid")
+
+    ref_ano: Ano
+    ref_mes: Mes
+    ano: Ano | Literal["todos"] | None = None
+    mes: Mes | Literal["todos"] | None = None
+    final: Texto = "Todos"
+    categoria: Texto = "Todas"
+    tipo: Texto = "Todos"
+    texto: Texto = ""
+    parceladas: bool = False
+    valor_minimo: float = Field(0.0, ge=0, allow_inf_nan=False)
+
+
+class PerguntaCartao(FiltrosCartao):
+    pergunta: _PERGUNTA
+
+
+@router.get("/controle-financeiro")
+def controle_financeiro_chat(
+    ano: int = Query(..., ge=2000, le=2100),
+    mes: int = Query(..., ge=1, le=12),
+) -> dict:
+    return controle_financeiro.montar_pessoal(ano, mes)
+
+
+@router.post("/controle-financeiro/mensagem", dependencies=[Depends(exigir_token)])
+def controle_financeiro_mensagem(corpo: PerguntaFinanceiro) -> dict:
+    return controle_financeiro.responder_pessoal(corpo.pergunta, corpo.ano, corpo.mes)
+
+
+@router.post("/controle-financeiro/limpar", dependencies=[Depends(exigir_token)])
+def controle_financeiro_limpar(corpo: MesEscolhido) -> dict:
+    return controle_financeiro.limpar_pessoal(corpo.ano, corpo.mes)
+
+
+def _filtros(corpo: FiltrosCartao) -> dict[str, Any]:
+    return corpo.model_dump(exclude={"pergunta"})
+
+
+@router.get("/cartao-credito")
+def cartao_credito_chat(
+    ref_ano: int = Query(..., ge=2000, le=2100),
+    ref_mes: int = Query(..., ge=1, le=12),
+    ano: str | None = Query(None, max_length=10),
+    mes: str | None = Query(None, max_length=10),
+    final: str = Query("Todos", max_length=200),
+    categoria: str = Query("Todas", max_length=200),
+    tipo: str = Query("Todos", max_length=200),
+    texto: str = Query("", max_length=200),
+    parceladas: bool = False,
+    valor_minimo: float = Query(0.0, ge=0, allow_inf_nan=False),
+) -> dict:
+    return controle_financeiro.montar_cartao({
+        "ref_ano": ref_ano, "ref_mes": ref_mes,
+        "ano": _inteiro_ou_padrao(ano, "ano", 2000, 2100),
+        "mes": _inteiro_ou_padrao(mes, "mes", 1, 12),
+        "final": final, "categoria": categoria, "tipo": tipo, "texto": texto,
+        "parceladas": parceladas, "valor_minimo": valor_minimo,
+    })
+
+
+@router.post("/cartao-credito/mensagem", dependencies=[Depends(exigir_token)])
+def cartao_credito_mensagem(corpo: PerguntaCartao) -> dict:
+    return controle_financeiro.responder_cartao(corpo.pergunta, _filtros(corpo))
+
+
+@router.post("/cartao-credito/limpar", dependencies=[Depends(exigir_token)])
+def cartao_credito_limpar(corpo: FiltrosCartao) -> dict:
+    return controle_financeiro.limpar_cartao(_filtros(corpo))

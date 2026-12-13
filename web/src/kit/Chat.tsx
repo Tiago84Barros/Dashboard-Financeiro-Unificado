@@ -34,6 +34,8 @@ interface Props {
   info: ChatInfo
   enviar: (pergunta: string, valoresReais: boolean) => Promise<RespostaChat>
   limpar: () => Promise<unknown>
+  /** Nome da seção para leitores de tela (padrão: "Chat da carteira"). */
+  rotulo?: string
 }
 
 const suave = { color: "var(--texto-suave)" }
@@ -42,7 +44,7 @@ const corBotao = { borderColor: "var(--borda)", background: "var(--cartao)", col
 
 /** Chat da carteira. Como no Streamlit, a tela mostra só as mensagens desta
  * visita; a memória guardada vai à LLM pela API, nunca ao navegador. */
-export function Chat({ info, enviar, limpar }: Props) {
+export function Chat({ info, enviar, limpar, rotulo = "Chat da carteira" }: Props) {
   const [mensagens, setMensagens] = useState<Mensagem[]>([])
   const [reais, setReais] = useState(false)
   const [texto, setTexto] = useState("")
@@ -62,7 +64,7 @@ export function Chat({ info, enviar, limpar }: Props) {
   )
   if (!info.disponivel) {
     return (
-      <section aria-label="Chat da carteira" className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
+      <section aria-label={rotulo} className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
         {titulo}
         <p role="status" className="text-sm" style={suave}>{info.mensagem_indisponivel}</p>
       </section>
@@ -112,7 +114,7 @@ export function Chat({ info, enviar, limpar }: Props) {
 
   const cartao = info.cartao?.[reais ? "reais" : "percentual"]
   return (
-    <section aria-label="Chat da carteira" className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
+    <section aria-label={rotulo} className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
       {titulo}
       {info.rotulo_reais && (
         <label htmlFor={idReais} className="flex items-center gap-2 text-sm" title={info.ajuda_reais}>

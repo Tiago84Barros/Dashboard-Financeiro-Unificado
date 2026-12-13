@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
 import { SeloFonte } from "@/kit/SeloFonte"
 import { useRota } from "@/lib/rota"
-import { buscarCartao } from "./api"
+import { buscarCartao, buscarChatCartao, enviarChatCartao, limparChatCartao, type ParamsCartao } from "./api"
 import { paramsCartaoDaUrl } from "./cartaoParams"
 import { CartaoFiltros } from "./CartaoFiltros"
 import { CartaoForaConsumo } from "./CartaoForaConsumo"
@@ -16,7 +17,22 @@ import { CartaoResumo } from "./CartaoResumo"
 import type { Cartao as Dados } from "./tipos"
 
 const mudo = { color: "var(--texto-suave)" } as const
-function Corpo({ d }: { d: Dados }) {
+/** Chat "Analista Financeiro do Cartão": conversa sobre os lançamentos dos filtros da aba.
+ *  Filtro novo, conversa nova (como no Streamlit, a chave da conversa leva os filtros). */
+function ChatCartao({ p }: { p: ParamsCartao }) {
+  const chave = JSON.stringify(p)
+  return (
+    <CarregaDados chave={`chat-cartao-${chave}`} buscar={() => buscarChatCartao(p)}>
+      {(info) => (
+        <Chat key={chave} info={info} rotulo="Chat do cartão"
+              enviar={(pergunta) => enviarChatCartao(pergunta, p)}
+              limpar={() => limparChatCartao(p)} />
+      )}
+    </CarregaDados>
+  )
+}
+
+function Corpo({ d, p }: { d: Dados; p: ParamsCartao }) {
   const k = d.kpis
   if (d.sem_resultado || k === null) {
     return <CartaoSemResultado />
@@ -32,11 +48,12 @@ function Corpo({ d }: { d: Dados }) {
       <Secao titulo="Tarifas, estornos e pagamentos"><CartaoForaConsumo fora={d.fora_do_consumo} /></Secao>
       <Secao titulo="Evolução mensal dos gastos no cartão"><CartaoEvolucao evolucao={d.evolucao} /></Secao>
       <Secao titulo="Tabela detalhada de lançamentos"><CartaoTabelaLancamentos lancamentos={d.lancamentos} /></Secao>
+      <ChatCartao p={p} />
     </>
   )
 }
 
-function Resultado({ d, aoCarregar }: { d: Dados; aoCarregar: (d: Dados) => void }) {
+function Resultado({ d, p, aoCarregar }: { d: Dados; p: ParamsCartao; aoCarregar: (d: Dados) => void }) {
   useEffect(() => { aoCarregar(d) }, [d, aoCarregar])
   return (
     <>
@@ -46,7 +63,7 @@ function Resultado({ d, aoCarregar }: { d: Dados; aoCarregar: (d: Dados) => void
       )}
       {d.vazio
         ? <CartaoSemFatura />
-        : <Corpo d={d} />}
+        : <Corpo d={d} p={p} />}
       <Avisos avisos={d.avisos} />
     </>
   )
@@ -64,11 +81,11 @@ export function Cartao({ ano, mes }: { ano: number; mes: number }) {
       <header className="mb-3">
         <h2 className="text-lg font-semibold">Cartão de Crédito</h2>
         <p className="text-xs" style={mudo}>Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.</p>
-        <p className="mt-1 text-xs" style={mudo}>Categorizar lançamentos, editar e o chat do cartão continuam no Streamlit.</p>
+        <p className="mt-1 text-xs" style={mudo}>Categorizar e editar lançamentos continuam no Streamlit.</p>
       </header>
       {ultima && !ultima.vazio && <CartaoFiltros opcoes={ultima.opcoes} padroes={ultima.padroes} />}
       <CarregaDados chave={JSON.stringify(p)} buscar={() => buscarCartao(p)}>
-        {(d) => <Resultado d={d} aoCarregar={setUltima} />}
+        {(d) => <Resultado d={d} p={p} aoCarregar={setUltima} />}
       </CarregaDados>
     </>
   )

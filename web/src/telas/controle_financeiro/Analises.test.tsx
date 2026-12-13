@@ -219,9 +219,9 @@ describe("aba Análises do Controle Financeiro", () => {
     expect(screen.getByText("Sem dados históricos disponíveis.")).toBeInTheDocument()
   })
 
-  it("avisa que o chat financeiro segue no Streamlit", async () => {
+  it("não diz mais que o chat financeiro segue no Streamlit", async () => {
     await abrir(analisesSintetica)
-    expect(screen.getByText("O chat financeiro segue no Streamlit.")).toBeInTheDocument()
+    expect(screen.queryByText("O chat financeiro segue no Streamlit.")).not.toBeInTheDocument()
   })
 
   it("mostra os avisos da API", async () => {

@@ -122,6 +122,30 @@ por LLM fica no Streamlit; na web o contexto diz que ela não foi executada, com
 tela do Streamlit diz antes de rodar. A web mostra o chat por último na aba, só com
 a carteira em estado `ok`.
 
+## Chats do Controle Financeiro
+
+Dois chats, um PR. O "Analista Financeiro Pessoal" fica por último na aba Análises;
+o "Analista Financeiro do Cartão", por último na aba Cartão, depois da tabela de
+lançamentos. A regra dos dois mora em `core/chat_controle_financeiro_fluxo.py`:
+textos, chaves da conversa (`chave_pessoal(ano, mes, fonte)` e
+`chave_cartao(df, rotulo_do_filtro)`), contexto (`contexto_pessoal`,
+`contexto_cartao`, ambos com o bloco de mercado) e resposta (`responder_pessoal`,
+`responder_cartao`). O Streamlit e a API chamam as mesmas funções. As contas do
+cartão que a tela usava (assinaturas, evolução das compras) foram para
+`core/cartao_credito.py`, e os filtros da aba para `api/controle_financeiro_payload.py`
+(`filtros_da_tela`, `aplicar_filtros_cartao`), que a rota da aba e o chat dividem.
+
+Rotas:
+
+- `/api/chat/controle-financeiro?ano=&mes=` (GET), POST `mensagem` com
+  `{ano, mes, pergunta}`, POST `limpar` com `{ano, mes}`.
+- `/api/chat/cartao-credito` (GET com os filtros da aba na query), POST `mensagem`
+  com os filtros e a pergunta, POST `limpar` com os filtros. Chave a mais dá 422.
+  Sem lançamento no filtro, o GET devolve `tem_posicoes: false` e o POST dá 503.
+
+Filtro novo é conversa nova, como no Streamlit: a chave da conversa leva o filtro.
+A web não mostra os gráficos que a IA pede; mostra só o texto.
+
 ## Configurações
 
 As três abas não mudam enquanto o Streamlit é o menu oficial.

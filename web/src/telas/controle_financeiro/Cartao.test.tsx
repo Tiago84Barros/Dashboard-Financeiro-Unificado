@@ -25,6 +25,8 @@ async function abrir(dados: Dados = cartaoSintetica) {
 }
 
 const ultima = (api: ReturnType<typeof mockarApi>) => api.ultima("cartao")!.searchParams
+/** Só as buscas da aba (o chat do cartão tem rota própria). */
+const daAba = (api: ReturnType<typeof mockarApi>) => api.chamadas.filter((u) => u.pathname.endsWith("/cartao"))
 
 beforeEach(() => { window.location.hash = "#/controle_financeiro?aba=cartao_credito" })
 afterEach(() => vi.unstubAllGlobals())
@@ -35,7 +37,7 @@ describe("aba Cartão de Crédito: estados", () => {
     expect(screen.getByRole("heading", { name: "Cartão de Crédito" })).toBeTruthy()
     expect(screen.getByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")).toBeTruthy()
     expect(screen.getByText("Modo mock")).toBeTruthy()
-    expect(screen.getByText(/Categorizar lançamentos, editar e o chat do cartão continuam no Streamlit\./)).toBeTruthy()
+    expect(screen.getByText(/^Categorizar e editar lançamentos continuam no Streamlit\.$/)).toBeTruthy()
     expect(screen.queryByText(/a categorizar/)).toBeNull()
   })
 
@@ -189,7 +191,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     await screen.findByText(/continuam no Streamlit/)
     const ano = (await screen.findByLabelText("Ano")) as HTMLSelectElement
     expect(ano.value).toBe("2025")
-    expect(api.chamadas).toHaveLength(1)
+    expect(daAba(api)).toHaveLength(1)
     expect(ultima(api).get("ano")).toBe("2025")
     fireEvent.change(ano, { target: { value: "2026" } })
     await waitFor(() => expect(window.location.hash).not.toContain("c_ano"))
@@ -223,7 +225,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     render(<Cartao ano={2026} mes={12} />)
     await screen.findByText(/continuam no Streamlit/)
     expect([...ultima(api).keys()].sort()).toEqual(["ref_ano", "ref_mes"])
-    expect(api.chamadas).toHaveLength(1)
+    expect(daAba(api)).toHaveLength(1)
   })
 
   it("texto longo da URL é cortado em 200 caracteres", async () => {
