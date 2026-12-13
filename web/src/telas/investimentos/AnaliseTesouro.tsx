@@ -4,6 +4,7 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { corDoTom } from "@/lib/tons"
 import { buscarAnaliseTesouro } from "./api"
+import { ChatCarteira } from "./ChatCarteira"
 import { PainelVendaTesouro } from "./PainelVendaTesouro"
 import { DetalhesTecnicos } from "./Risco"
 import type { AnaliseTesouroPayload, AnoConjuntura, CardTitulo, ConjunturaTesouro, TesouroSemMarcacao } from "./tipos"
@@ -142,9 +143,9 @@ function Conteudo({ p }: { p: AnaliseTesouroPayload }) {
         {p.medias.composicao && <p data-testid="composicao" className="mt-2 text-xs" style={suave}>{p.medias.composicao}</p>}
       </Secao>
       {p.conjuntura && <Conjuntura c={p.conjuntura} />}
-      <p data-testid="nota-chat" className="mt-6 text-sm" style={suave}>{p.nota_chat}</p>
       <Avisos avisos={p.avisos} />
       <DetalhesTecnicos detalhes={p.detalhes} />
+      <ChatCarteira classe="tesouro" />
     </>
   )
 }

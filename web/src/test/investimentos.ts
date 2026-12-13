@@ -484,9 +484,19 @@ export const chatGeralFixture: ChatInfo = {
   lembradas: 0, aviso_memoria: null,
 }
 
+/** Chat de uma sub-aba de classe: mesmo contrato do geral, outro título. */
+export const chatClasseFixture: ChatInfo = { ...chatGeralFixture, titulo: "💬 Converse sobre a classe", sugestoes: ["Sugestão da classe"] }
+
+/** Corpos dos quatro chats de classe, pelas chaves que `mockarApi` dá às rotas do chat. */
+export const chatsDeClasse = { "chat-acoes": chatClasseFixture, "chat-fiis": chatClasseFixture, "chat-tesouro": chatClasseFixture, "chat-exterior": chatClasseFixture }
+
+/** Rota → corpo pelo último trecho do caminho; as do chat ganham o prefixo `chat-`
+ *  (`/api/chat/carteira/tesouro` → `chat-tesouro`), para não colidir com a sub-aba da classe. */
 export function mockarApi(corpos: Record<string, unknown>, status: Record<string, number> = {}) {
   vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
-    const nome = new URL(entrada).pathname.split("/").pop() ?? ""
+    const caminho = new URL(entrada).pathname
+    const ultimo = caminho.split("/").pop() ?? ""
+    const nome = caminho.startsWith("/api/chat/carteira/") && caminho.split("/").length === 5 ? `chat-${ultimo}` : ultimo
     if (status[nome]) return new Response(JSON.stringify({ detail: "Carteira indisponível." }), { status: status[nome] })
     if (!(nome in corpos)) return new Response(JSON.stringify({ detail: "rota sem corpo no teste" }), { status: 404 })
     return new Response(JSON.stringify(corpos[nome]), { status: 200 })
@@ -618,7 +628,7 @@ export const exteriorFixture: AnaliseExteriorPayload = {
       { ticker: "USBB", subtitulo: "Empresa B", nota: "40.0", badge: "erro", tom: "negativo", extras: [] },
     ],
   },
-  nota_chat: "Pergunte ao chat sobre o exterior.", avisos: [], detalhes: ["Fonte: universo dos EUA."],
+  avisos: [], detalhes: ["Fonte: universo dos EUA."],
 }
 export const exteriorSemPosicoesFixture: AnaliseExteriorPayload = {
   tem_posicoes: false, mensagem: "Nenhuma posição no exterior.", avisos: [], detalhes: ["Sem posições."],
@@ -656,7 +666,7 @@ export const tesouroFixture: AnaliseTesouroPayload = {
     anos: [{ ano: 2024, selic: 10, ipca: 4.5, juros_real_ex_ante: 5.5, cambio: null }, { ano: 2025, selic: 10.5, ipca: 4, juros_real_ex_ante: 6.25, cambio: 5.5 }],
     nota: "Conjuntura lida do banco.",
   },
-  nota_chat: "O chat da classe ainda está no Streamlit.", avisos: ["Sem marcação a mercado."], detalhes: ["Fonte: public.macro."],
+  avisos: ["Sem marcação a mercado."], detalhes: ["Fonte: public.macro."],
 }
 export const tesouroPainelFixture: AnaliseTesouroPayload = {
   ...tesouroFixture, painel_venda: true, pobre: null,
@@ -718,11 +728,11 @@ export const acoesFixture: AnaliseClassePayload = {
     titulo: "🆚 Confronto com o universo B3", estado: "ok", mensagem: null, rodape: "Nota de 0 a 100.",
     linhas: [{ ticker: "AAAA3", subtitulo: "Empresa A", nota: "60.0", badge: "sucesso", tom: "positivo", extras: [] }],
   },
-  nota_chat: "O chat da classe ainda está no Streamlit.", avisos: ["Fonte indisponível: Fundamentus (Erro)."], detalhes: ["Fonte: Fundamentus."],
+  avisos: ["Fonte indisponível: Fundamentus (Erro)."], detalhes: ["Fonte: Fundamentus."],
 }
 export const fiisFixture: AnaliseClassePayload = {
   tem_posicoes: true, cards: [cardFund("CCCC11"), cardFund("DDDD11")], valuations: null, confronto: null,
-  nota_chat: "O chat da classe ainda está no Streamlit.", avisos: [], detalhes: [],
+  avisos: [], detalhes: [],
 }
 export const acoesSemPosicoesFixture: AnaliseClassePayload = {
   tem_posicoes: false, mensagem: "Nenhuma ação na carteira.", avisos: [], detalhes: ["Sem posições."],

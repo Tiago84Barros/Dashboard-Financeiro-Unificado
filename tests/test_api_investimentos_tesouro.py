@@ -62,7 +62,7 @@ def test_caminho_sem_marcacao_usa_o_nucleo(monkeypatch):
     out = ip.montar_analise_tesouro()
     ano = date.today().year
     assert set(out) == {"tem_titulos", "painel_venda", "painel", "pobre", "medias",
-                        "conjuntura", "nota_chat", "avisos", "detalhes"}
+                        "conjuntura", "avisos", "detalhes"}
     assert out["painel_venda"] is False and out["painel"] is None
     k = it.montar_kpis_tesouro(_TESOUROS)
     assert out["pobre"] == ip._json_seguro({
@@ -75,7 +75,6 @@ def test_caminho_sem_marcacao_usa_o_nucleo(monkeypatch):
         {c: medias[c] for c in ("titulo", "nota", "cards", "composicao")})
     conj = it.montar_conjuntura(_MACRO)
     assert out["conjuntura"] == ip._json_seguro({c: v for c, v in conj.items() if c != "lacunas"})
-    assert out["nota_chat"] == it.NOTA_CHAT
     # Mesma ordem do Streamlit: aviso do caminho, lacunas das médias, conjuntura.
     assert out["avisos"] == [it.AVISO_SEM_MTM,
                              "Parte do valor está em títulos sem ano identificável no código "

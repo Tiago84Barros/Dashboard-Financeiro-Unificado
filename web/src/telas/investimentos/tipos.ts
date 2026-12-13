@@ -272,7 +272,7 @@ export interface ConfrontoUniverso { titulo: string; estado: "erro" | "vazio" | 
 export type AnaliseExteriorPayload =
   | { tem_posicoes: false; mensagem: string; avisos: string[]; detalhes: string[] }
   | { tem_posicoes: true; titulo: string; subtitulo: string; kpis: KpiTexto[]; titulo_posicoes: string; cards: CardAtivo[];
-      valuations: ValuationsClasse | null; confronto: ConfrontoUniverso | null; nota_chat: string; avisos: string[]; detalhes: string[] }
+      valuations: ValuationsClasse | null; confronto: ConfrontoUniverso | null; avisos: string[]; detalhes: string[] }
 
 /** Análise › Tesouro (4e3b-1): textos e números já formatados no Python. */
 export interface CelulaTitulo { rotulo: string; valor: string; tom: Tom | null }
@@ -314,7 +314,7 @@ export type AnaliseTesouroPayload =
   | { tem_titulos: false; mensagem: string; avisos: string[]; detalhes: string[] }
   | { tem_titulos: true; painel_venda: boolean; painel: PainelVenda | null; pobre: TesouroSemMarcacao | null
       medias: { titulo: string; nota: string; cards: CardMediaTesouro[]; composicao: string | null }
-      conjuntura: ConjunturaTesouro | null; nota_chat: string; avisos: string[]; detalhes: string[] }
+      conjuntura: ConjunturaTesouro | null; avisos: string[]; detalhes: string[] }
 
 // ── Etapa 4e4: Análise › Ações, FIIs e Alertas ──
 /** Tom de uma linha do card de fundamentos (`core.investimentos_fundamentos_tela`). */
@@ -330,7 +330,7 @@ export interface CardFundamentos {
 export type AnaliseClassePayload =
   | { tem_posicoes: false; mensagem: string; avisos: string[]; detalhes: string[] }
   | { tem_posicoes: true; cards: CardFundamentos[]; valuations: ValuationsClasse | null
-      confronto: ConfrontoUniverso | null; nota_chat: string; avisos: string[]; detalhes: string[] }
+      confronto: ConfrontoUniverso | null; avisos: string[]; detalhes: string[] }
 export type NivelAlerta = "red" | "yellow" | "green" | "blue"
 export interface AlertaCarteira { nivel: NivelAlerta; classe_rotulo: string; rotulo: string; mensagem: string }
 export interface CardValuationPortfolio { chave: string; rotulo: string; valor: string; sub: string; aplicavel: boolean }

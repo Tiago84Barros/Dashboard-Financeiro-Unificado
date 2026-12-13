@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { acoesFixture, acoesSemPosicoesFixture, fiisFixture, mockarApi } from "@/test/investimentos"
+import { acoesFixture, acoesSemPosicoesFixture, chatClasseFixture, chatsDeClasse, fiisFixture, mockarApi } from "@/test/investimentos"
 import { AnaliseAcoes, AnaliseFiis } from "./AnaliseFundamentos"
 
 vi.mock("recharts", async (original) => {
@@ -10,7 +10,19 @@ vi.mock("recharts", async (original) => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+const urls = () => (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0])
+
 describe("Análise › Ações", () => {
+  it("o chat da classe fecha a sub-aba, pela rota da classe", async () => {
+    mockarApi({ acoes: acoesFixture, ...chatsDeClasse })
+    render(<AnaliseAcoes />)
+    const chat = await screen.findByRole("region", { name: "Chat da carteira" })
+    expect(within(chat).getByRole("heading", { name: chatClasseFixture.titulo })).toBeInTheDocument()
+    expect(within(chat).getByRole("button", { name: "Sugestão da classe" })).toBeInTheDocument()
+    expect(urls().filter((u) => u.includes("/api/chat/")).map((u) => new URL(u).pathname)).toEqual(["/api/chat/carteira/acoes"])
+    // por último: nada da sub-aba depois do chat
+    expect(chat.nextElementSibling).toBeNull()
+  })
   it("desenha cada card com cabeçalho, chips e linhas do núcleo, sem interpretar HTML", async () => {
     mockarApi({ acoes: acoesFixture })
     render(<AnaliseAcoes />)
@@ -38,12 +50,11 @@ describe("Análise › Ações", () => {
     expect(within(card).getByTestId("fund-variacao").getAttribute("style")).toContain("var(--cor-negativo)")
   })
 
-  it("médias, confronto, nota do chat, avisos e detalhes", async () => {
+  it("médias, confronto, avisos e detalhes", async () => {
     mockarApi({ acoes: acoesFixture })
     render(<AnaliseAcoes />)
     expect(await screen.findByTestId("confronto-AAAA3")).toBeInTheDocument()
     expect(screen.getByText("📊 Médias de valuation")).toBeInTheDocument()
-    expect(screen.getByTestId("nota-chat")).toHaveTextContent("O chat da classe ainda está no Streamlit.")
     expect(screen.getByText(/Fonte indisponível: Fundamentus \(Erro\)\./)).toBeInTheDocument()
   })
 
@@ -51,11 +62,22 @@ describe("Análise › Ações", () => {
     mockarApi({ acoes: acoesSemPosicoesFixture })
     render(<AnaliseAcoes />)
     expect(await screen.findByText("Nenhuma ação na carteira.")).toBeInTheDocument()
-    expect(screen.queryByTestId("nota-chat")).toBeNull()
+    expect(screen.queryByRole("region", { name: "Chat da carteira" })).toBeNull()
+    expect(urls().some((u) => u.includes("/api/chat/"))).toBe(false)
   })
 })
 
 describe("Análise › FIIs", () => {
+  it("o chat da classe fecha a sub-aba, pela rota da classe", async () => {
+    mockarApi({ fiis: fiisFixture, ...chatsDeClasse })
+    render(<AnaliseFiis />)
+    const chat = await screen.findByRole("region", { name: "Chat da carteira" })
+    expect(within(chat).getByRole("heading", { name: chatClasseFixture.titulo })).toBeInTheDocument()
+    expect(within(chat).getByRole("button", { name: "Sugestão da classe" })).toBeInTheDocument()
+    expect(urls().filter((u) => u.includes("/api/chat/")).map((u) => new URL(u).pathname)).toEqual(["/api/chat/carteira/fiis"])
+    // por último: nada da sub-aba depois do chat
+    expect(chat.nextElementSibling).toBeNull()
+  })
   it("cards sem médias nem confronto quando o payload não traz", async () => {
     mockarApi({ fiis: fiisFixture })
     render(<AnaliseFiis />)

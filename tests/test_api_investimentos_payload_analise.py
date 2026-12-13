@@ -678,7 +678,7 @@ def test_exterior_monta_kpis_cards_medias_e_confronto(monkeypatch):
     assert out["detalhes"][0] == ip.ie.DETALHE_FONTE
     assert len(set(out["detalhes"])) == len(out["detalhes"])
     assert len(set(out["avisos"])) == len(out["avisos"])
-    assert out["nota_chat"] == ip.ie.NOTA_CHAT
+    assert "nota_chat" not in out  # o chat da classe agora mora na web
     json.dumps(out, allow_nan=False)
 
 

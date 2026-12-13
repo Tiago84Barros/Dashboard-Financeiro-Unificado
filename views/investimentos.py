@@ -2430,7 +2430,6 @@ def _vereditos_da_carteira(carteira: dict | None, posicoes):
 
 def _bloco_analise_classe(classe, posicoes_classe, fundamentos, *,
                           ano_atual=None, carteira: dict | None = None) -> None:
-    from core.llm_context_carteira import build_carteira_classe_context
     from design.chat_carteira import render_chat_carteira
     from design.portfolio_db_analysis import (
         carregar_db,
@@ -2465,40 +2464,17 @@ def _bloco_analise_classe(classe, posicoes_classe, fundamentos, *,
 
     def _contexto(_pergunta, *, valores_reais: bool = False) -> str:
         # Os documentos só são lidos quando a LLM vai ser chamada — a aba
-        # inteira não paga a consulta ao acervo em cada rerun.
-        # Premissa do app: a LLM recebe tudo o que os dois bancos têm — macro,
-        # curva, noticiário geral e o dos ativos desta classe. O Tesouro não
-        # tem ticker com notícia; recebe macro e manchetes gerais.
-        from core.contexto_mercado import CLASSE_DA_ABA, bloco_contexto_mercado
+        # inteira não paga a consulta ao acervo em cada rerun. A regra do
+        # contexto mora em core.chat_carteira_fluxo, a mesma da web.
+        from core.chat_carteira_fluxo import contexto_classe
 
-        conj = CLASSE_DA_ABA.get(classe)
-        ativos = ({conj: {str(p.get("ticker") or "").upper(): str(p.get("setor") or "")
-                          for p in posicoes_classe}} if conj else None)
-        contexto = build_carteira_classe_context(
-            classe, posicoes_classe, valuations=valuations,
+        return contexto_classe(
+            classe, posicoes_classe, _pergunta, valuations=valuations,
             valuations_custo=valuations_custo, db=db,
             tesouro=tesouro, macro=macro, fundamentos=fundamentos,
             documentos=carregar_documentos(classe, chaves),
-            valores_reais=valores_reais,
-            # Data e taxa contratada de cada compra: sem elas a LLM dizia que
-            # esses dados não existiam, com o Extrato Analítico no banco.
             lotes_tesouro=carregar_lotes_tesouro() if classe == "tesouro" else None,
-        ) + "\n\n" + bloco_contexto_mercado(ativos)
-        if conj:
-            # Liquidez, preço, proventos, trimestres e score mês a mês: o
-            # mesmo detalhe que a tela da classe lê, do armazém ou pelo túnel.
-            from core.llm_context_global_armazem import (
-                MAX_NA_ABA_DA_CLASSE,
-                bloco_detalhe_armazem,
-                quadro_das_posicoes,
-            )
-
-            detalhe = bloco_detalhe_armazem(
-                quadro_das_posicoes(posicoes_classe, classe=conj), _pergunta,
-                max_por_classe=MAX_NA_ABA_DA_CLASSE, classes=(conj,))
-            if detalhe:
-                contexto += "\n\n" + detalhe
-        return contexto
+            valores_reais=valores_reais)
 
     render_chat_carteira(classe=classe, tickers=tickers,
                          build_context=_contexto,

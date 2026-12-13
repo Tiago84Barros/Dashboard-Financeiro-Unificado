@@ -4,8 +4,8 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { buscarAnaliseExterior } from "./api"
 import { Confronto, Info, Medias } from "./BlocosClasse"
-import { suave } from "./estilosClasse"
 import { CardDoAtivo } from "./CardDoAtivo"
+import { ChatCarteira } from "./ChatCarteira"
 import { DetalhesTecnicos } from "./Risco"
 import type { AnaliseExteriorPayload } from "./tipos"
 
@@ -33,9 +33,9 @@ function Conteudo({ p }: { p: AnaliseExteriorPayload }) {
       </Secao>
       {p.valuations && <Medias v={p.valuations} />}
       {p.confronto && <Confronto c={p.confronto} />}
-      <p data-testid="nota-chat" className="mt-6 text-sm" style={suave}>{p.nota_chat}</p>
       <Avisos avisos={p.avisos} />
       <DetalhesTecnicos detalhes={p.detalhes} />
+      <ChatCarteira classe="exterior" />
     </>
   )
 }

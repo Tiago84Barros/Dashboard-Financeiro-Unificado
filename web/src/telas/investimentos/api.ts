@@ -40,9 +40,11 @@ export function buscarProventosAtivo(f: FiltrosProventosAtivo) {
 /** Aba 🧠 Inteligência dos Ativos: só leitura (onboarding ou página resumida). */
 export const buscarInteligencia = () => buscarJson<InteligenciaPayload>(`${RAIZ}/inteligencia`)
 
-// Chat da Visão Geral: a única escrita da API (histórico), com token de partida.
-const CHAT_GERAL = "/api/chat/carteira/geral"
-export const buscarChatGeral = () => buscarJson<ChatInfo>(CHAT_GERAL)
-export const enviarChatGeral = (pergunta: string, valoresReais: boolean) =>
-  postarJson<RespostaChat>(`${CHAT_GERAL}/mensagem`, { pergunta, valores_reais: valoresReais })
-export const limparChatGeral = () => postarJson<{ ok: boolean }>(`${CHAT_GERAL}/limpar`)
+// Chats da carteira (Visão Geral e uma sub-aba por classe): a única escrita da API
+// (histórico), com token de partida. A classe vai na rota; fora da lista, a API dá 422.
+export type ClasseChat = "geral" | "acoes" | "fiis" | "tesouro" | "exterior"
+const chatDa = (classe: ClasseChat) => `/api/chat/carteira/${classe}`
+export const buscarChat = (classe: ClasseChat) => buscarJson<ChatInfo>(chatDa(classe))
+export const enviarChat = (classe: ClasseChat, pergunta: string, valoresReais: boolean) =>
+  postarJson<RespostaChat>(`${chatDa(classe)}/mensagem`, { pergunta, valores_reais: valoresReais })
+export const limparChat = (classe: ClasseChat) => postarJson<{ ok: boolean }>(`${chatDa(classe)}/limpar`)

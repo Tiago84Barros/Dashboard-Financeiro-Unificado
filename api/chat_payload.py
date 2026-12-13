@@ -1,4 +1,7 @@
-"""Chat da carteira servido à web: mesma regra do Streamlit, histórico gravado.
+"""Chats da carteira servidos à web: mesma regra do Streamlit, histórico gravado.
+
+Um chat para a carteira inteira (``geral``) e um por classe da Análise do
+Portfólio (Ações, FIIs, Tesouro, Exterior).
 
 As regras moram em ``core.chat_carteira_fluxo`` (sugestões, contexto,
 veredito, resposta conferida); aqui só entram a identidade do servidor, o
@@ -13,6 +16,9 @@ histórico e o tratamento de falha. Desenho:
 - Turno respondido que o banco não guardou fica em ``_pendentes`` (só neste
   processo, como a sessão do Streamlit) e entra na próxima pergunta, até uma
   gravação dar certo.
+- O contexto de cada classe sai de ``fluxo.contexto_classe``, o mesmo do
+  Streamlit, com os números que a sub-aba da web mostra (médias pelo mercado e
+  pelo custo, universo do banco, conjuntura, lotes do Tesouro e documentos).
 - O pedido roda marcado por ``pedido_interativo``: o Claude atende o chat da
   web como atende o do Streamlit.
 - Falha vira texto fixo. O log ``api`` leva só a classe do erro: a exceção do
@@ -22,7 +28,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import Any
+from datetime import date
+from typing import Any, Callable, Literal, get_args
 
 from api.comum import TelaIndisponivel, proteger_logger
 from core import chat_carteira_fluxo as fluxo
@@ -35,7 +42,8 @@ proteger_logger(_log)
 
 SEM_DONO = "A API local não sabe de quem é a conversa (OWNER_USER_ID vazio)."
 SEM_POSICOES = "Sem posições na carteira para conversar."
-CLASSE = "geral"
+Classe = Literal["geral", "acoes", "fiis", "tesouro", "exterior"]
+classeS: tuple[str, ...] = get_args(Classe)
 # Uma escrita de conversa por vez: duas perguntas simultâneas não se apagam.
 _trava_escrita = threading.Lock()
 # (dono, conversa) -> turnos respondidos que o banco ainda não guardou.
@@ -69,6 +77,82 @@ def _proventos() -> dict | None:
         return None
 
 
+def _posicoes_da_classe(classe: str, posicoes: list[dict]) -> list[dict]:
+    """As posições que a sub-aba da classe mostra, pela regra da própria tela."""
+    import core.investimentos_exterior_tela as ie
+    import core.investimentos_fundamentos_tela as ft
+    import core.investimentos_tesouro_tela as it
+    filtro: dict[str, Callable[[list[dict]], list[dict]]] = {
+        "geral": list, "acoes": ft.posicoes_acoes, "fiis": ft.posicoes_fiis,
+        "tesouro": it.posicoes_tesouro, "exterior": ie.posicoes_exterior,
+    }
+    return filtro[classe](posicoes)
+
+
+def _tentar(nome: str, ler: Callable[[], Any], padrao: Any) -> Any:
+    """Fonte que falha fica de fora do contexto; o log leva só a classe do erro."""
+    try:
+        return ler()
+    except Exception as exc:  # noqa: BLE001 - o contexto segue sem a fonte
+        _avisar(f"{nome} indisponível para o chat", exc)
+        return padrao
+
+
+def _engine():
+    from core.database import get_engine
+    return _tentar("Banco", get_engine, None)
+
+
+def _chaves(posicoes: list[dict]) -> tuple[str, ...]:
+    return tuple(sorted({str(p.get("ticker") or "").strip().upper()
+                         for p in posicoes if p.get("ticker")}))
+
+
+def _contexto_da_classe(classe: str, posicoes: list[dict], pergunta: str,
+                        valores_reais: bool) -> str:
+    """Os mesmos insumos que ``_bloco_analise_classe`` dá ao chat no Streamlit."""
+    import core.investimentos_classe_tela as ic
+    import core.investimentos_exterior_tela as ie
+    import core.investimentos_fundamentos_tela as ft
+    import core.investimentos_tesouro_tela as it
+    import core.portfolio_db_analysis as pdba
+
+    chaves = _chaves(posicoes)
+    extra: dict[str, Any] = {}
+    fundamentos: dict = {}
+    if classe == "tesouro":
+        extra["tesouro"] = it.montar_medias_tesouro(posicoes, date.today().year)["resumo"]
+        extra["macro"] = _tentar("Conjuntura", pdba.analise_tesouro_db, None)
+        from core.tesouro_posicao import lotes_para_contexto
+        extra["lotes_tesouro"] = _tentar(
+            "Lotes do Tesouro", lambda: lotes_para_contexto(_engine(), _dono()),
+            {"erro": "leitura dos lotes falhou"})
+    else:
+        if classe == "exterior":
+            db = _tentar("Universo dos EUA", lambda: pdba.analise_exterior_db(chaves), {}) or {}
+            fundamentos = ie.fundamentos_exterior(db.get("fundamentos") or {})
+        else:
+            from api.investimentos_payload import _fundamentos_cacheados
+            fd, _ = _tentar("Fundamentos", lambda: _fundamentos_cacheados(classe, posicoes),
+                            ({}, {}))
+            por_ticker = (ft.fundamentos_por_ticker_acoes if classe == "acoes"
+                          else ft.fundamentos_por_ticker_fiis)
+            fundamentos = por_ticker(posicoes, fd)
+            leitor = pdba.analise_acoes_db if classe == "acoes" else pdba.analise_fiis_db
+            db = _tentar("Universo do banco", lambda: leitor(chaves), {}) or {}
+        valuations = ic.montar_valuations_classe(classe, posicoes, fundamentos)
+        extra.update(valuations=valuations.get("resultado"),
+                     valuations_custo=valuations.get("pelo_custo"), db=db)
+    from core.carteira_documentos import documentos_da_classe
+    documentos = _tentar("Documentos da classe",
+                         lambda: documentos_da_classe(classe, chaves, engine=_engine()),
+                         {"fonte": "", "itens": [], "sem_corpus": [],
+                          "erro": "leitura dos documentos falhou"})
+    return fluxo.contexto_classe(classe, posicoes, pergunta, fundamentos=fundamentos,
+                                 documentos=documentos, valores_reais=valores_reais,
+                                 **extra)
+
+
 def _tickers(posicoes: list[dict]) -> tuple[str, ...]:
     return fluxo.tickers_presentes(p.get("ticker") for p in posicoes)
 
@@ -100,28 +184,28 @@ def _historico(chave: str, uid: str) -> tuple[list[dict[str, str]], list[dict[st
     return _sanitize(salvo + pendentes), pendentes, lido
 
 
-def montar_chat_geral() -> dict[str, Any]:
+def montar_chat(classe: str) -> dict[str, Any]:
     """Textos da conversa, se há provedor e quantas mensagens ela lembra.
 
     Como no Streamlit, a memória alimenta a LLM, mas a tela abre vazia: só as
     mensagens desta visita aparecem.
     """
     carteira = _carteira()
-    tickers = _tickers(carteira.get("posicoes") or [])
-    rotulo, ajuda = fluxo.rotulo_reais(CLASSE)
+    tickers = _tickers(_posicoes_da_classe(classe, carteira.get("posicoes") or []))
+    rotulo, ajuda = fluxo.rotulo_reais(classe)
     base: dict[str, Any] = {
-        "titulo": f"💬 Converse sobre {fluxo.TITULO[CLASSE]}",
+        "titulo": f"💬 Converse sobre {fluxo.TITULO[classe]}",
         "tem_posicoes": bool(tickers),
         "disponivel": False,
         "mensagem_indisponivel": fluxo.SEM_PROVEDOR,
-        "sugestoes": list(fluxo.SUGESTOES[CLASSE]),
-        "placeholder": fluxo.PLACEHOLDER[CLASSE],
+        "sugestoes": list(fluxo.SUGESTOES[classe]),
+        "placeholder": fluxo.PLACEHOLDER[classe],
         "espera": fluxo.ESPERA,
         "rotulo_reais": rotulo,
         "ajuda_reais": ajuda,
         "cartao": {
-            "percentual": dict(zip(("titulo", "texto"), fluxo.cartao(CLASSE, len(tickers), False))),
-            "reais": dict(zip(("titulo", "texto"), fluxo.cartao(CLASSE, len(tickers), True))),
+            "percentual": dict(zip(("titulo", "texto"), fluxo.cartao(classe, len(tickers), False))),
+            "reais": dict(zip(("titulo", "texto"), fluxo.cartao(classe, len(tickers), True))),
         },
         "lembradas": 0,
         "aviso_memoria": None,
@@ -129,34 +213,38 @@ def montar_chat_geral() -> dict[str, Any]:
     if not tickers:
         return base
     base["disponivel"] = _llm_disponivel()
-    historico, _, lido = _historico(fluxo.chave_da_conversa(CLASSE, tickers), _dono())
+    historico, _, lido = _historico(fluxo.chave_da_conversa(classe, tickers), _dono())
     base["lembradas"] = len(historico)
     base["aviso_memoria"] = None if lido else fluxo.MEMORIA_INDISPONIVEL
     return base
 
 
-def responder_geral(pergunta: str, valores_reais: bool) -> dict[str, Any]:
+def responder(classe: str, pergunta: str, valores_reais: bool) -> dict[str, Any]:
     """Pergunta → resposta conferida; grava a conversa só no sucesso."""
     uid = _dono()
     if not _llm_disponivel():
         raise TelaIndisponivel(fluxo.SEM_PROVEDOR)
     carteira = _carteira()
-    posicoes = carteira.get("posicoes") or []
+    posicoes = _posicoes_da_classe(classe, carteira.get("posicoes") or [])
     tickers = _tickers(posicoes)
     if not tickers:
         raise TelaIndisponivel(SEM_POSICOES)
-    chave = fluxo.chave_da_conversa(CLASSE, tickers)
+    chave = fluxo.chave_da_conversa(classe, tickers)
     with _trava_escrita:
         historico, pendentes, lido = _historico(chave, uid)
         try:
             from api.inteligencia_payload import _analisar
             with pedido_interativo():
-                contexto = fluxo.contexto_geral(carteira, _proventos(), posicoes, pergunta,
-                                                valores_reais=valores_reais)
-                contexto, avaliacoes = fluxo.com_veredito(
-                    contexto, fluxo.vereditos_da_carteira(carteira, posicoes, _analisar),
-                    pergunta)
-                resposta, aviso = fluxo.responder(CLASSE, contexto, historico, pergunta,
+                if classe == "geral":
+                    contexto = fluxo.contexto_geral(carteira, _proventos(), posicoes, pergunta,
+                                                    valores_reais=valores_reais)
+                else:
+                    contexto = _contexto_da_classe(classe, posicoes, pergunta, valores_reais)
+                # Como no Streamlit: o Tesouro não tem decisão da Inteligência.
+                vereditos = (None if classe == "tesouro" else
+                             fluxo.vereditos_da_carteira(carteira, posicoes, _analisar))
+                contexto, avaliacoes = fluxo.com_veredito(contexto, vereditos, pergunta)
+                resposta, aviso = fluxo.responder(classe, contexto, historico, pergunta,
                                                   avaliacoes)
         except Exception as exc:  # noqa: BLE001 - provedor fora do ar, timeout
             _avisar("Chat da carteira não respondeu", exc)
@@ -181,14 +269,14 @@ def responder_geral(pergunta: str, valores_reais: bool) -> dict[str, Any]:
             "aviso_memoria": aviso_memoria, "lembradas": len(novo)}
 
 
-def limpar_geral() -> dict[str, Any]:
-    """Apaga a conversa da carteira atual."""
+def limpar(classe: str) -> dict[str, Any]:
+    """Apaga a conversa da classe com as posições de agora."""
     uid = _dono()
-    tickers = _tickers(_carteira().get("posicoes") or [])
+    tickers = _tickers(_posicoes_da_classe(classe, _carteira().get("posicoes") or []))
     if not tickers:
         return {"ok": True}
     from core import chat_repository
-    chave = fluxo.chave_da_conversa(CLASSE, tickers)
+    chave = fluxo.chave_da_conversa(classe, tickers)
     with _trava_escrita:
         try:
             chat_repository.clear(chave, uid=uid)

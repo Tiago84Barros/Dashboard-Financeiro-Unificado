@@ -1,17 +1,28 @@
 import { render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { mockarApi, tesouroFixture, tesouroPainelFixture, tesouroSemTitulosFixture } from "@/test/investimentos"
+import { chatClasseFixture, chatsDeClasse, mockarApi, tesouroFixture, tesouroPainelFixture, tesouroSemTitulosFixture } from "@/test/investimentos"
 import { AnaliseTesouro } from "./AnaliseTesouro"
 
 beforeEach(() => { window.location.hash = "#/investimentos?aba=analise&subaba=tesouro" })
 afterEach(() => vi.unstubAllGlobals())
 
 const montar = (corpo: unknown = tesouroFixture, status: Record<string, number> = {}) => {
-  mockarApi({ tesouro: corpo }, status)
+  mockarApi({ tesouro: corpo, ...chatsDeClasse }, status)
   return render(<AnaliseTesouro />)
 }
 
+const urls = () => (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0])
+
 describe("Análise › Tesouro", () => {
+  it("o chat da classe fecha a sub-aba, pela rota da classe", async () => {
+    montar()
+    const chat = await screen.findByRole("region", { name: "Chat da carteira" })
+    expect(within(chat).getByRole("heading", { name: chatClasseFixture.titulo })).toBeInTheDocument()
+    expect(within(chat).getByRole("button", { name: "Sugestão da classe" })).toBeInTheDocument()
+    expect(urls().filter((u) => u.includes("/api/chat/")).map((u) => new URL(u).pathname)).toEqual(["/api/chat/carteira/tesouro"])
+    // por último: nada da sub-aba depois do chat
+    expect(chat.nextElementSibling).toBeNull()
+  })
   it("quatro KPIs do caminho sem marcação e o alerta", async () => {
     montar()
     expect(await screen.findByRole("heading", { name: "🏦 Tesouro Direto — Retorno e Marcação a Mercado" })).toBeInTheDocument()
@@ -39,7 +50,7 @@ describe("Análise › Tesouro", () => {
     expect(screen.getByTestId("nota-cards")).toHaveTextContent("💡 Retorno acumulado, não taxa ao ano.")
   })
 
-  it("médias, composição, conjuntura com série recolhível e nota do chat", async () => {
+  it("médias, composição, conjuntura com série recolhível", async () => {
     montar()
     expect(await screen.findByTestId("media-tesouro-Prazo médio")).toHaveTextContent("2.5 anos")
     expect(screen.getByTestId("composicao")).toHaveTextContent("IPCA 55% · Prefixado 45%")
@@ -49,7 +60,6 @@ describe("Análise › Tesouro", () => {
     expect(serie.tagName).toBe("DETAILS")
     expect(within(serie).getAllByRole("row")).toHaveLength(3)
     expect(within(serie).getByText("—")).toBeInTheDocument()
-    expect(screen.getByTestId("nota-chat")).toHaveTextContent("O chat da classe ainda está no Streamlit.")
     expect(screen.getByRole("list", { name: "Avisos" })).toHaveTextContent("Sem marcação a mercado.")
     expect(screen.getByText("Fonte: public.macro.")).toBeInTheDocument()
   })
@@ -73,7 +83,8 @@ describe("Análise › Tesouro", () => {
   it("sem títulos mostra a mensagem", async () => {
     montar(tesouroSemTitulosFixture)
     expect(await screen.findByText("Sem títulos do Tesouro Direto na carteira.")).toBeInTheDocument()
-    expect(screen.queryByTestId("nota-chat")).not.toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Chat da carteira" })).not.toBeInTheDocument()
+    expect(urls().some((u) => u.includes("/api/chat/"))).toBe(false)
   })
 
   it("carteira fora do ar mostra o erro", async () => {

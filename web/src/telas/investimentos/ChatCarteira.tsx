@@ -1,12 +1,21 @@
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Chat } from "@/kit/Chat"
-import { buscarChatGeral, enviarChatGeral, limparChatGeral } from "./api"
+import { buscarChat, enviarChat, limparChat, type ClasseChat } from "./api"
 
-/** Chat da carteira inteira, por último na Visão Geral (como no Streamlit). */
-export function ChatCarteiraGeral() {
+/** Chat da carteira: a inteira (Visão Geral) ou só a classe da sub-aba, sempre por último (como no Streamlit). */
+export function ChatCarteira({ classe }: { classe: ClasseChat }) {
   return (
-    <CarregaDados buscar={buscarChatGeral}>
-      {(info) => <Chat info={info} enviar={enviarChatGeral} limpar={limparChatGeral} />}
+    <CarregaDados key={classe} chave={classe} buscar={() => buscarChat(classe)}>
+      {(info) => (
+        <Chat info={info}
+          enviar={(pergunta, valoresReais) => enviarChat(classe, pergunta, valoresReais)}
+          limpar={() => limparChat(classe)} />
+      )}
     </CarregaDados>
   )
+}
+
+/** Chat da carteira inteira, por último na Visão Geral. */
+export function ChatCarteiraGeral() {
+  return <ChatCarteira classe="geral" />
 }

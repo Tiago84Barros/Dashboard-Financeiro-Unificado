@@ -1,17 +1,28 @@
 import { render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { exteriorFixture, exteriorSemPosicoesFixture, mockarApi } from "@/test/investimentos"
+import { chatClasseFixture, chatsDeClasse, exteriorFixture, exteriorSemPosicoesFixture, mockarApi } from "@/test/investimentos"
 import { AnaliseExterior } from "./AnaliseExterior"
 
 beforeEach(() => { window.location.hash = "#/investimentos?aba=analise" })
 afterEach(() => vi.unstubAllGlobals())
 
 const montar = (corpo: unknown = exteriorFixture) => {
-  mockarApi({ exterior: corpo })
+  mockarApi({ exterior: corpo, ...chatsDeClasse })
   return render(<AnaliseExterior />)
 }
 
+const urls = () => (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0])
+
 describe("Análise › Exterior", () => {
+  it("o chat da classe fecha a sub-aba, pela rota da classe", async () => {
+    montar()
+    const chat = await screen.findByRole("region", { name: "Chat da carteira" })
+    expect(within(chat).getByRole("heading", { name: chatClasseFixture.titulo })).toBeInTheDocument()
+    expect(within(chat).getByRole("button", { name: "Sugestão da classe" })).toBeInTheDocument()
+    expect(urls().filter((u) => u.includes("/api/chat/")).map((u) => new URL(u).pathname)).toEqual(["/api/chat/carteira/exterior"])
+    // por último: nada da sub-aba depois do chat
+    expect(chat.nextElementSibling).toBeNull()
+  })
   it("seis KPIs com valor e detalhe", async () => {
     montar()
     expect(await screen.findByRole("heading", { name: "🌎 Exterior" })).toBeInTheDocument()
@@ -50,10 +61,9 @@ describe("Análise › Exterior", () => {
     expect(screen.getByTestId("confronto-rodape")).toHaveTextContent("Nota de 0 a 100.")
   })
 
-  it("nota do chat e detalhe técnico", async () => {
+  it("detalhe técnico", async () => {
     montar()
-    expect(await screen.findByTestId("nota-chat")).toHaveTextContent("Pergunte ao chat sobre o exterior.")
-    expect(screen.getByText("Detalhe técnico")).toBeInTheDocument()
+    expect(await screen.findByText("Detalhe técnico")).toBeInTheDocument()
     expect(screen.getByText("Fonte: universo dos EUA.")).toBeInTheDocument()
   })
 
@@ -67,6 +77,8 @@ describe("Análise › Exterior", () => {
   it("sem posições mostra a mensagem", async () => {
     montar(exteriorSemPosicoesFixture)
     expect(await screen.findByText("Nenhuma posição no exterior.")).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Chat da carteira" })).toBeNull()
+    expect(urls().some((u) => u.includes("/api/chat/"))).toBe(false)
   })
 
   it("valuations e confronto nulos não quebram", async () => {
