@@ -23,9 +23,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 log = logging.getLogger("carregar_fii_historico_antigo")
 
 
-_HOSTS_LOCAIS = {"localhost", "127.0.0.1", "::1"}
-
-
 def _engine_do_armazem_local():
     """Engine criada direto da URL do armazem local, nunca do Supabase.
 
@@ -36,16 +33,20 @@ def _engine_do_armazem_local():
     """
     from sqlalchemy import create_engine
 
+    from core.destino_local import DestinoRemotoRecusado, exigir_local
+
     url = os.getenv("WAREHOUSE_DB_URL", "").strip()
     if not url:
         from scripts.publish_fii_selection_from_local import _warehouse_url
 
         url = _warehouse_url()
     engine = create_engine(url.replace("postgresql://", "postgresql+psycopg2://", 1))
-    host = (engine.url.host or "").lower()
-    if host not in _HOSTS_LOCAIS:
+    try:
+        # Guarda unica do projeto: confere host, ?host= e ?hostaddr= da URL.
+        exigir_local(engine, o_que="a carga do COTAHIST de FII")
+    except DestinoRemotoRecusado as exc:
         engine.dispose()
-        raise SystemExit(f"recusado: destino {host!r} nao e o armazem local")
+        raise SystemExit(f"recusado: {exc}") from exc
     return engine
 
 

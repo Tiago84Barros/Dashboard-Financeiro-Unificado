@@ -14,9 +14,48 @@ URL_LOCAL = "postgresql://u:s@localhost:5433/db"
 URL_REMOTA = "postgresql://u:s@aws-1-sa-east-1.pooler.supabase.com:5432/postgres"
 
 
+URLS_COM_DESTINO_NA_QUERY = (
+    "postgresql://u:s@localhost:5433/db?host=remoto.exemplo.com",
+    "postgresql://u:s@localhost:5433/db?hostaddr=203.0.113.7",
+    "postgresql://u:s@localhost:5433/db?host=localhost,remoto.exemplo.com",
+    "postgresql://u:s@localhost:5433/db?host=remoto.exemplo.com&hostaddr=127.0.0.1",
+)
+
+
+@pytest.mark.parametrize("url", URLS_COM_DESTINO_NA_QUERY)
+def test_host_ou_hostaddr_remoto_na_query_e_recusado(monkeypatch, url):
+    """O host da URL e local, mas o psycopg2 conecta no da query string."""
+    monkeypatch.setenv("WAREHOUSE_DB_URL", url)
+    with pytest.raises(SystemExit, match="recusado"):
+        carga._engine_do_armazem_local()
+
+
+@pytest.mark.parametrize("url", URLS_COM_DESTINO_NA_QUERY)
+def test_backfill_recusa_host_ou_hostaddr_remoto_na_query(url):
+    from sqlalchemy import create_engine
+
+    import scripts.backfill_fii_documents_local as backfill
+
+    with pytest.raises(SystemExit, match="recusado"):
+        backfill._exigir_armazem_local(create_engine(url.replace("postgresql://", "postgresql+psycopg2://", 1)))
+
+
+@pytest.mark.parametrize("url", (
+    "postgresql://u:s@localhost:5433/db?host=127.0.0.1",
+    "postgresql://u:s@localhost:5433/db?hostaddr=127.0.0.1",
+    "postgresql://u:s@/db?host=/var/run/postgresql",
+))
+def test_destino_local_na_query_continua_aceito(url):
+    from sqlalchemy import create_engine
+
+    from core.destino_local import exigir_local
+
+    exigir_local(create_engine(url.replace("postgresql://", "postgresql+psycopg2://", 1)), o_que="teste")
+
+
 def test_url_remota_do_armazem_e_recusada(monkeypatch):
     monkeypatch.setenv("WAREHOUSE_DB_URL", URL_REMOTA)
-    with pytest.raises(SystemExit, match="nao e o armazem local"):
+    with pytest.raises(SystemExit, match="recusado"):
         carga._engine_do_armazem_local()
 
 
@@ -85,6 +124,6 @@ def test_backfill_de_documentos_recusa_engine_remota():
     import scripts.backfill_fii_documents_local as backfill
 
     remota = SimpleNamespace(url=SimpleNamespace(host="aws-1-sa-east-1.pooler.supabase.com"))
-    with pytest.raises(SystemExit, match="nao e o armazem local"):
+    with pytest.raises(SystemExit, match="recusado"):
         backfill._exigir_armazem_local(remota)
     backfill._exigir_armazem_local(SimpleNamespace(url=SimpleNamespace(host="localhost")))

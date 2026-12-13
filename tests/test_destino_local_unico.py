@@ -58,6 +58,16 @@ def test_destino_de_nuvem_com_host_na_query_e_recusado(nome, guarda):
 
 
 @pytest.mark.parametrize("nome,guarda", GUARDAS)
+@pytest.mark.parametrize("consulta", ("host=remoto.exemplo.com",
+                                      "hostaddr=203.0.113.7",
+                                      "host=localhost,remoto.exemplo.com"))
+def test_host_local_na_url_com_destino_remoto_na_query_e_recusado(nome, guarda, consulta):
+    """O libpq conecta no ``host``/``hostaddr`` da query, nao no da URL."""
+    with pytest.raises(destino_local.DestinoRemotoRecusado):
+        guarda(_eng(f"postgresql+psycopg2://u:s@localhost:5433/d?{consulta}"))
+
+
+@pytest.mark.parametrize("nome,guarda", GUARDAS)
 def test_supabase_direto_continua_recusado(nome, guarda):
     with pytest.raises(destino_local.DestinoRemotoRecusado):
         guarda(_eng("postgresql+psycopg2://u:s@db.abc.supabase.co:5432/postgres"))
@@ -158,6 +168,8 @@ def test_as_duas_guardas_concordam_em_todo_destino_testado():
         "postgresql://u:s@x.pooler.supabase.com:6543/postgres",
         "postgresql://u:s@algo.neon.tech/d",
         "sqlite://",
+        "postgresql://u:s@localhost:5433/d?host=remoto.exemplo.com",
+        "postgresql://u:s@localhost:5433/d?hostaddr=203.0.113.7",
     ]
     for url in urls:
         veredito = []

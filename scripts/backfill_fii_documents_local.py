@@ -63,12 +63,16 @@ def _exigir_armazem_local(engine) -> None:
     """Recusa gravar se o destino EFETIVO nao e o armazem local.
 
     Redefinir variaveis de ambiente nao basta: ``core.config._get_secret`` da
-    prioridade ao ``st.secrets`` (``.streamlit/secrets.toml``). O host e lido da
-    engine ja criada, antes de qualquer escrita.
+    prioridade ao ``st.secrets`` (``.streamlit/secrets.toml``). A conferencia e
+    a guarda unica do projeto, na engine ja criada, antes de qualquer escrita:
+    ela olha host, ``?host=`` e ``?hostaddr=``.
     """
-    host = (engine.url.host or "").lower()
-    if host not in {"localhost", "127.0.0.1", "::1"}:
-        raise SystemExit(f"recusado: destino {host!r} nao e o armazem local")
+    from core.destino_local import DestinoRemotoRecusado, exigir_local
+
+    try:
+        exigir_local(engine, o_que="o backfill de documentos de FII")
+    except DestinoRemotoRecusado as exc:
+        raise SystemExit(f"recusado: {exc}") from exc
 
 
 def _append_log(path: Path, payload: dict) -> None:
