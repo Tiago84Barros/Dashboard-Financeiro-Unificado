@@ -18,7 +18,7 @@ from api import main, seguranca_escrita
 from api.main import app
 from api.seguranca_escrita import CABECALHO, TOKEN, exigir_token
 from core import chat_carteira_fluxo as fluxo
-from core import chat_repository
+from core import chat_repository, llm_b3
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
 ORIGEM = {"Origin": "http://127.0.0.1:5173"}
@@ -26,6 +26,13 @@ COM_TOKEN = {CABECALHO: TOKEN}
 DONO = "dono-sintetico"
 CARTEIRA = {"posicoes": [{"ticker": "AAAA3"}, {"ticker": "CCCC11"}]}
 CHAVE = fluxo.chave_da_conversa("geral", ["AAAA3", "CCCC11"])
+LLM_DISPONIVEL_REAL = cp._llm_disponivel
+
+
+@pytest.fixture(autouse=True)
+def _sem_pendentes(monkeypatch):
+    """Turnos pendentes moram no processo: cada teste começa do zero."""
+    monkeypatch.setattr(cp, "_pendentes", {})
 
 
 @pytest.fixture
@@ -71,7 +78,7 @@ def chat(monkeypatch, banco):
 
     def responder(classe, contexto, anterior, pergunta, avaliacoes, *, chat=None):
         visto.update(classe=classe, contexto=contexto, anterior=list(anterior),
-                     avaliacoes=avaliacoes)
+                     avaliacoes=avaliacoes, interativo=llm_b3._sessao_interativa())
         return f"resposta a {pergunta}", "aviso sintético"
 
     monkeypatch.setattr(fluxo, "contexto_geral", contexto_geral)
@@ -284,3 +291,104 @@ def test_mesma_chave_de_conversa_do_streamlit():
     assert CHAVE == conversation_key("chat_carteira", assinatura)
     fonte = inspect.getsource(cp)
     assert "fluxo.chave_da_conversa(CLASSE" in fonte
+
+
+# -- achados da revisão do PR #901 ----------------------------------------------
+
+def test_pedido_da_web_conta_como_quem_esta_na_tela(chat, banco, monkeypatch):
+    """O Claude atende quem está na tela: o pedido da web também, o lote não."""
+    monkeypatch.setattr(llm_b3, "_get_anthropic_client", lambda: object())
+    for nome in ("_get_openrouter_client", "_get_openai_client", "_get_gemini_client"):
+        monkeypatch.setattr(llm_b3, nome, lambda: None)
+    monkeypatch.setattr(cp, "_llm_disponivel", LLM_DISPONIVEL_REAL)
+    assert llm_b3.llm_disponivel() is False  # fora do pedido, nada muda
+    assert cliente.get("/api/chat/carteira/geral").json()["disponivel"] is True
+    assert _perguntar().status_code == 200
+    assert chat["interativo"] is True
+    assert llm_b3._sessao_interativa() is False  # a marca não vaza da requisição
+
+
+def test_log_de_falha_nao_leva_a_conversa(chat, banco, monkeypatch, caplog):
+    """A exceção do banco carrega os parâmetros do SQL: só a classe vai ao log."""
+    def quebra_save(conversa, mensagens, *, uid=None):
+        raise RuntimeError(f"parametros {mensagens}")
+
+    def quebra_load(conversa, *, uid=None):
+        raise RuntimeError("parametros conteudo-privado")
+
+    def quebra_clear(conversa, *, uid=None):
+        raise RuntimeError("parametros conteudo-privado")
+
+    caplog.set_level("WARNING", logger="api")
+    monkeypatch.setattr(chat_repository, "save", quebra_save)
+    assert _perguntar("conteudo-privado").status_code == 200
+    monkeypatch.setattr(chat_repository, "load", quebra_load)
+    assert _perguntar("conteudo-privado").status_code == 200
+    monkeypatch.setattr(chat_repository, "clear", quebra_clear)
+    cliente.post("/api/chat/carteira/geral/limpar", headers=COM_TOKEN)
+    registros = [r for r in caplog.records if r.name == "api"]
+    assert registros, "a falha precisa ser registrada"
+    for r in registros:
+        assert r.exc_info is None
+        assert "conteudo-privado" not in r.getMessage()
+        assert "RuntimeError" in r.getMessage()
+
+
+def test_gravacao_que_falha_nao_esquece_a_conversa_desta_visita(chat, banco, monkeypatch):
+    falhar = {"save": True}
+    salvar = chat_repository.save
+
+    def save(conversa, mensagens, *, uid=None):
+        if falhar["save"]:
+            raise RuntimeError("banco fora")
+        salvar(conversa, mensagens, uid=uid)
+
+    monkeypatch.setattr(chat_repository, "save", save)
+    banco["conversas"][CHAVE] = [{"role": "user", "content": "antiga"}]
+    assert _perguntar("primeira").status_code == 200
+    assert _perguntar("segunda").status_code == 200
+    assert chat["anterior"] == [
+        {"role": "user", "content": "antiga"},
+        {"role": "user", "content": "primeira"},
+        {"role": "assistant", "content": "resposta a primeira"}]
+    falhar["save"] = False
+    r = _perguntar("terceira")
+    assert r.json()["aviso_memoria"] is None
+    assert [m["content"] for m in banco["conversas"][CHAVE]] == [
+        "antiga", "primeira", "resposta a primeira", "segunda", "resposta a segunda",
+        "terceira", "resposta a terceira"]
+    assert cp._pendentes == {}
+
+
+def test_leitura_que_falha_nao_esquece_e_nao_duplica(chat, banco, monkeypatch):
+    falhar = {"load": True}
+    ler = chat_repository.load
+
+    def load(conversa, *, uid=None):
+        if falhar["load"]:
+            raise RuntimeError("banco fora")
+        return ler(conversa, uid=uid)
+
+    monkeypatch.setattr(chat_repository, "load", load)
+    banco["conversas"][CHAVE] = [{"role": "user", "content": "antiga"}]
+    assert _perguntar("primeira").status_code == 200
+    assert _perguntar("segunda").status_code == 200
+    assert chat["anterior"] == [{"role": "user", "content": "primeira"},
+                                {"role": "assistant", "content": "resposta a primeira"}]
+    assert banco["conversas"][CHAVE] == [{"role": "user", "content": "antiga"}]
+    assert cliente.get("/api/chat/carteira/geral").json()["lembradas"] == 4
+    falhar["load"] = False
+    assert _perguntar("terceira").status_code == 200
+    assert [m["content"] for m in banco["conversas"][CHAVE]] == [
+        "antiga", "primeira", "resposta a primeira", "segunda", "resposta a segunda",
+        "terceira", "resposta a terceira"]
+
+
+def test_limpar_tambem_esquece_os_turnos_pendentes(chat, banco, monkeypatch):
+    def quebra(conversa, mensagens, *, uid=None):
+        raise RuntimeError("banco fora")
+    monkeypatch.setattr(chat_repository, "save", quebra)
+    assert _perguntar("primeira").status_code == 200
+    assert cliente.post("/api/chat/carteira/geral/limpar", headers=COM_TOKEN).status_code == 200
+    assert _perguntar("segunda").status_code == 200
+    assert chat["anterior"] == []

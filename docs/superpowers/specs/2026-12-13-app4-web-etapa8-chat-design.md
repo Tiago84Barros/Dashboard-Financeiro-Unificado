@@ -31,9 +31,15 @@ restaurar versões seguem fora.
    tickers que o servidor leu, nunca do cliente.
 6. **Histórico limpo.** Mensagens passam por `core.chat_memory._sanitize`
    (só `user`/`assistant`, texto, 40 mensagens, 12 mil caracteres cada).
-   Pergunta sem resposta não é gravada.
-7. **Sem segredo na resposta.** Falha do provedor vira texto fixo em português;
-   o detalhe vai ao log `api`, protegido por `proteger_logger`.
+   Pergunta sem resposta não é gravada. Turno respondido que o banco não
+   guardou (leitura ou gravação falhou) fica em memória do processo, como a
+   sessão do Streamlit, e entra na próxima pergunta até uma gravação dar certo.
+7. **Sem segredo na resposta nem no log.** Falha vira texto fixo em português.
+   O log `api` leva só a classe do erro: a exceção do banco carrega os
+   parâmetros do SQL, que são a própria conversa.
+8. **Mesmo crédito do Streamlit.** O pedido roda marcado por
+   `core.llm_b3.pedido_interativo`: o Claude atende o chat da web como atende
+   quem está na tela do Streamlit. Rotina e job nunca usam a marca.
 
 ## Uma regra, dois caminhos
 

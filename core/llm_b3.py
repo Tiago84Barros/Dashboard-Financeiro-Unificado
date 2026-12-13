@@ -13,6 +13,8 @@ sobre setores/segmentos do mercado brasileiro para gerar análise institucional.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import logging
 import os
@@ -191,13 +193,36 @@ def _anthropic_effort() -> str:
         return _ANTHROPIC_EFFORT_DEFAULT
 
 
+# Pedido de quem está na tela fora do Streamlit (a API web local). Vale só
+# no trecho marcado por ``pedido_interativo``; thread nova não herda a marca.
+_PEDIDO_INTERATIVO: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "app4_pedido_interativo", default=False)
+
+
+@contextlib.contextmanager
+def pedido_interativo():
+    """Marca o trecho como pedido de quem está na tela (chat da API web).
+
+    A API não tem contexto do Streamlit; sem a marca, o Claude sairia da
+    cadeia dos chats da web. Rotina e job nunca usam a marca.
+    """
+    marca = _PEDIDO_INTERATIVO.set(True)
+    try:
+        yield
+    finally:
+        _PEDIDO_INTERATIVO.reset(marca)
+
+
 def _sessao_interativa() -> bool:
     """Esta thread serve uma sessão do navegador?
 
     Rotina noturna, script, job e thread solta (o prazo do portão PIT roda numa)
     não têm contexto de execução do Streamlit. É a fronteira do crédito pago:
     o Claude atende quem está na tela, e o lote fica com os elos de sempre.
+    O chat da API web marca o pedido com ``pedido_interativo``.
     """
+    if _PEDIDO_INTERATIVO.get():
+        return True
     try:
         from streamlit.runtime.scriptrunner import get_script_run_ctx
         return get_script_run_ctx(suppress_warning=True) is not None

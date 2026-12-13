@@ -10,7 +10,13 @@ histórico e o tratamento de falha. Desenho:
   então as duas telas continuam a mesma conversa.
 - Pergunta sem resposta não é gravada. Leitura do histórico que falhou não
   deixa gravar por cima (a conversa salva não some).
-- Falha do provedor vira texto fixo; o detalhe vai só ao log ``api``.
+- Turno respondido que o banco não guardou fica em ``_pendentes`` (só neste
+  processo, como a sessão do Streamlit) e entra na próxima pergunta, até uma
+  gravação dar certo.
+- O pedido roda marcado por ``pedido_interativo``: o Claude atende o chat da
+  web como atende o do Streamlit.
+- Falha vira texto fixo. O log ``api`` leva só a classe do erro: a exceção do
+  banco carrega os parâmetros do SQL, que são a própria conversa.
 """
 from __future__ import annotations
 
@@ -22,6 +28,7 @@ from api.comum import TelaIndisponivel, proteger_logger
 from core import chat_carteira_fluxo as fluxo
 from core.chat_memory import _sanitize
 from core.config import settings
+from core.llm_b3 import pedido_interativo
 
 _log = logging.getLogger("api")
 proteger_logger(_log)
@@ -31,6 +38,13 @@ SEM_POSICOES = "Sem posições na carteira para conversar."
 CLASSE = "geral"
 # Uma escrita de conversa por vez: duas perguntas simultâneas não se apagam.
 _trava_escrita = threading.Lock()
+# (dono, conversa) -> turnos respondidos que o banco ainda não guardou.
+_pendentes: dict[tuple[str, str], list[dict[str, str]]] = {}
+
+
+def _avisar(mensagem: str, exc: BaseException) -> None:
+    """Só a classe do erro: o texto dele pode trazer a conversa ou valores."""
+    _log.warning("%s (%s)", mensagem, type(exc).__name__)
 
 
 def _dono() -> str:
@@ -50,8 +64,8 @@ def _proventos() -> dict | None:
     from core.proventos import get_proventos
     try:
         return get_proventos()
-    except Exception:  # noqa: BLE001 - o contexto segue sem a renda
-        _log.warning("Proventos indisponíveis para o chat", exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - o contexto segue sem a renda
+        _avisar("Proventos indisponíveis para o chat", exc)
         return None
 
 
@@ -64,18 +78,26 @@ def _ler(chave: str, uid: str) -> tuple[list[dict[str, str]], bool]:
     from core import chat_repository
     try:
         return _sanitize(chat_repository.load(chave, uid=uid)), True
-    except Exception:  # noqa: BLE001 - sem memória, a conversa segue
-        _log.warning("Histórico do chat indisponível", exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - sem memória, a conversa segue
+        _avisar("Histórico do chat indisponível", exc)
         return [], False
 
 
 def _llm_disponivel() -> bool:
     from core.llm_b3 import llm_disponivel
     try:
-        return bool(llm_disponivel())
-    except Exception:  # noqa: BLE001
-        _log.warning("Falha ao listar provedores de LLM", exc_info=True)
+        with pedido_interativo():
+            return bool(llm_disponivel())
+    except Exception as exc:  # noqa: BLE001
+        _avisar("Falha ao listar provedores de LLM", exc)
         return False
+
+
+def _historico(chave: str, uid: str) -> tuple[list[dict[str, str]], list[dict[str, str]], bool]:
+    """(conversa para a LLM, turnos pendentes, leitura deu certo)."""
+    salvo, lido = _ler(chave, uid)
+    pendentes = list(_pendentes.get((uid, chave), []))
+    return _sanitize(salvo + pendentes), pendentes, lido
 
 
 def montar_chat_geral() -> dict[str, Any]:
@@ -107,7 +129,7 @@ def montar_chat_geral() -> dict[str, Any]:
     if not tickers:
         return base
     base["disponivel"] = _llm_disponivel()
-    historico, lido = _ler(fluxo.chave_da_conversa(CLASSE, tickers), _dono())
+    historico, _, lido = _historico(fluxo.chave_da_conversa(CLASSE, tickers), _dono())
     base["lembradas"] = len(historico)
     base["aviso_memoria"] = None if lido else fluxo.MEMORIA_INDISPONIVEL
     return base
@@ -125,29 +147,36 @@ def responder_geral(pergunta: str, valores_reais: bool) -> dict[str, Any]:
         raise TelaIndisponivel(SEM_POSICOES)
     chave = fluxo.chave_da_conversa(CLASSE, tickers)
     with _trava_escrita:
-        historico, lido = _ler(chave, uid)
+        historico, pendentes, lido = _historico(chave, uid)
         try:
             from api.inteligencia_payload import _analisar
-            contexto = fluxo.contexto_geral(carteira, _proventos(), posicoes, pergunta,
-                                            valores_reais=valores_reais)
-            contexto, avaliacoes = fluxo.com_veredito(
-                contexto, fluxo.vereditos_da_carteira(carteira, posicoes, _analisar),
-                pergunta)
-            resposta, aviso = fluxo.responder(CLASSE, contexto, historico, pergunta,
-                                              avaliacoes)
+            with pedido_interativo():
+                contexto = fluxo.contexto_geral(carteira, _proventos(), posicoes, pergunta,
+                                                valores_reais=valores_reais)
+                contexto, avaliacoes = fluxo.com_veredito(
+                    contexto, fluxo.vereditos_da_carteira(carteira, posicoes, _analisar),
+                    pergunta)
+                resposta, aviso = fluxo.responder(CLASSE, contexto, historico, pergunta,
+                                                  avaliacoes)
         except Exception as exc:  # noqa: BLE001 - provedor fora do ar, timeout
-            _log.warning("Chat da carteira não respondeu", exc_info=True)
+            _avisar("Chat da carteira não respondeu", exc)
             raise TelaIndisponivel(fluxo.FALHA_RESPOSTA) from exc
-        aviso_memoria = None if lido else fluxo.MEMORIA_INDISPONIVEL
-        novo = _sanitize(historico + [{"role": "user", "content": pergunta},
-                                      {"role": "assistant", "content": resposta}])
+        turnos = [{"role": "user", "content": pergunta},
+                  {"role": "assistant", "content": resposta}]
+        novo = _sanitize(historico + turnos)
+        gravado = False
         if lido:
             from core import chat_repository
             try:
                 chat_repository.save(chave, novo, uid=uid)
-            except Exception:  # noqa: BLE001 - a resposta sai, a memória avisa
-                _log.warning("Histórico do chat não foi gravado", exc_info=True)
-                aviso_memoria = fluxo.MEMORIA_INDISPONIVEL
+                gravado = True
+            except Exception as exc:  # noqa: BLE001 - a resposta sai, a memória avisa
+                _avisar("Histórico do chat não foi gravado", exc)
+        if gravado:
+            _pendentes.pop((uid, chave), None)
+        else:
+            _pendentes[(uid, chave)] = _sanitize(pendentes + turnos)
+        aviso_memoria = None if gravado else fluxo.MEMORIA_INDISPONIVEL
     return {"resposta": resposta, "aviso_ancoragem": aviso or None,
             "aviso_memoria": aviso_memoria, "lembradas": len(novo)}
 
@@ -159,10 +188,12 @@ def limpar_geral() -> dict[str, Any]:
     if not tickers:
         return {"ok": True}
     from core import chat_repository
+    chave = fluxo.chave_da_conversa(CLASSE, tickers)
     with _trava_escrita:
+        _pendentes.pop((uid, chave), None)
         try:
-            chat_repository.clear(fluxo.chave_da_conversa(CLASSE, tickers), uid=uid)
+            chat_repository.clear(chave, uid=uid)
         except Exception as exc:  # noqa: BLE001
-            _log.warning("Não foi possível limpar o chat", exc_info=True)
+            _avisar("Não foi possível limpar o chat", exc)
             raise TelaIndisponivel(fluxo.MEMORIA_INDISPONIVEL) from exc
     return {"ok": True}
