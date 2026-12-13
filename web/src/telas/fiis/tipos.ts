@@ -100,3 +100,104 @@ export interface BuscaFii {
   nota_relatorio: string
   rotulos: { pvp: string; vpa: string; proventos: string; composicao: string; por_regiao: string }
 }
+
+// ---- 💼 Carteira-modelo, modo "Diversificada por liquidez" (7c1). Só leitura. ----
+
+export interface TetoCarteira { campo: string; rotulo: string }
+
+export interface CarteiraSpec {
+  nota: string
+  nota_integrada: string
+  modos: string[]
+  modo_web: string
+  metodo_nome: string
+  texto_metodo: string
+  o_que_nao_faz: string
+  /** Padrões dos controles; tetos em % inteiro, liquidez em R$ milhões por dia. */
+  padrao: Record<string, number>
+  tetos: TetoCarteira[]
+  limites: Record<string, [number, number]>
+}
+
+export interface FundoCarteira {
+  posicao: number
+  ticker: string
+  nome: string | null
+  tipo: string | null
+  segmento: string | null
+  administrador: string | null
+  /** R$ por dia. */
+  liquidez: number
+  origem_liquidez: string | null
+  /** Fração (0,05 = 5%). */
+  peso: number
+}
+
+export interface ControleCarteira {
+  chave: string
+  rotulo: string
+  teto: number | null
+  situacao: string
+  cobertura: number | null
+  cobertura_carteira?: number | null
+  motivo?: string | null
+}
+
+export interface PuladoPorTeto { ticker: string; motivo: string; liquidez: number }
+export interface ExcluidoCarteira { ticker: string; motivo: string }
+
+export interface ResultadoLiquidez {
+  status: "completa" | "incompleta" | "inviavel"
+  medida: string
+  medida_rotulo: string
+  carteira: FundoCarteira[]
+  pesos: Record<string, number>
+  controles: ControleCarteira[]
+  pulados_por_teto: PuladoPorTeto[]
+  excluidos: ExcluidoCarteira[]
+  n_elegiveis: number
+  n_universo: number
+}
+
+export interface TextosLiquidez {
+  cabecalho: string
+  aviso_medida: string | null
+  status: string
+  rotulo_status: string
+  texto_status: string | null
+  lista_status: string[]
+  outros_avisos: string[]
+  rodape_status?: string
+  revisao: string | null
+  proxima_revisao?: string
+  sem_dados: string | null
+}
+
+export interface MontagemLiquidez {
+  falha: { titulo: string; texto: string } | null
+  detalhes: string[]
+  avisos: string[]
+  resultado: ResultadoLiquidez | null
+  textos: TextosLiquidez | null
+  nota_salvar: string
+  data_formacao?: string
+  snapshot_as_of?: string
+}
+
+export interface CompraAporte {
+  ticker: string
+  valor: number
+  posicao_atual: number
+  preco_da_posicao: string
+  peso_atual: number
+  peso_depois: number
+  peso_alvo: number
+}
+
+export interface AporteLiquidez {
+  motivo: string | null
+  avisos: string[]
+  aviso_cotacao: string | null
+  compras: CompraAporte[]
+  mantidos_fora: string | null
+}

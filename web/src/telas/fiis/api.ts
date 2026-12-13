@@ -1,5 +1,5 @@
 import { buscarJson } from "@/lib/api"
-import type { BuscaFii, DisponiveisFii } from "./tipos"
+import type { AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemLiquidez } from "./tipos"
 
 export interface FiltrosFii {
   categoria?: string
@@ -25,4 +25,25 @@ export function buscarDisponiveisFii(f: FiltrosFii = {}) {
 export function buscarBuscaFii(ticker = "") {
   const q = ticker ? `?${new URLSearchParams({ ticker })}` : ""
   return buscarJson<BuscaFii>(`/api/fiis/busca${q}`)
+}
+
+/** Aba 💼 Carteira-modelo: textos, padrões e limites dos controles (não lê dado). */
+export const buscarCarteiraSpec = () => buscarJson<CarteiraSpec>("/api/fiis/carteira/liquidez")
+
+/** Monta a carteira por liquidez com a vitrine de agora. Só lê; nada é salvo. */
+export function montarCarteiraLiquidez(valores: Record<string, number>) {
+  const p = new URLSearchParams()
+  for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
+  return buscarJson<MontagemLiquidez>(`/api/fiis/carteira/liquidez/montar?${p}`)
+}
+
+/** Sugestão de aporte para a lista-alvo da última montagem: só compras. */
+export function buscarAporteLiquidez(pesos: Record<string, number>, valor: number) {
+  const tickers = Object.keys(pesos)
+  const p = new URLSearchParams({
+    tickers: tickers.join(","),
+    pesos: tickers.map((t) => String(pesos[t])).join(","),
+    valor: String(valor),
+  })
+  return buscarJson<AporteLiquidez>(`/api/fiis/carteira/liquidez/aporte?${p}`)
 }
