@@ -145,8 +145,10 @@ function Fluxo({ tela, acao }: { tela: FaturaTela; acao: Acao }) {
     }
   }
 
+  /** A leitura do arquivo também é um pedido: se o usuário escolher outro arquivo antes de ela
+   *  terminar, a leitura antiga é descartada em vez de sobrescrever a escolha nova. */
   const escolher = async (f: File | undefined) => {
-    pedido.current++
+    const n = ++pedido.current
     setArquivo(null)
     setPrevia(null)
     setErro(null)
@@ -157,9 +159,11 @@ function Fluxo({ tela, acao }: { tela: FaturaTela; acao: Acao }) {
     }
     try {
       const lido = await lerArquivo(f)
+      if (n !== pedido.current) return
       setArquivo(lido)
       await prever(lido)
     } catch (e) {
+      if (n !== pedido.current) return
       setErro(e instanceof Error ? e.message : String(e))
     }
   }

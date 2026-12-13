@@ -64,6 +64,31 @@ describe("Fatura do cartão", () => {
     expect(screen.queryByLabelText("Conta do cartão")).not.toBeInTheDocument()
   })
 
+  it("leitura antiga que termina depois da nova é descartada: vale o último arquivo escolhido", async () => {
+    // FileReader controlado: cada leitura só termina quando o teste manda.
+    const leitores: { nome: string; terminar: () => void }[] = []
+    class LeitorLento {
+      result: string | null = null
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      readAsDataURL(f: File) {
+        leitores.push({ nome: f.name, terminar: () => { this.result = `data:text/csv;base64,${btoa(f.name)}`; this.onload?.() } })
+      }
+    }
+    vi.stubGlobal("FileReader", LeitorLento)
+    const api = mockarGravacao({ fatura: tela }, () => ({ corpo: previa() }))
+    render(<FaturaCartao />)
+    await screen.findByLabelText("Arquivo CSV da fatura")
+    escolherArquivo("fatura_a.csv")
+    escolherArquivo("fatura_b.csv")
+    expect(leitores.map((l) => l.nome)).toEqual(["fatura_a.csv", "fatura_b.csv"])
+    leitores[1].terminar()
+    expect(await screen.findByTestId("fatura-previa")).toBeInTheDocument()
+    leitores[0].terminar()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(api.posts).toEqual([{ caminho: `${BASE}/previa`, corpo: { nome: "fatura_b.csv", conteudo: btoa("fatura_b.csv") } }])
+  })
+
   it("arquivo escolhido pede a prévia em base64, sem vencimento, e mostra cards e tabela da API", async () => {
     const api = mockarGravacao({ fatura: tela }, () => ({ corpo: previa() }))
     render(<FaturaCartao />)
