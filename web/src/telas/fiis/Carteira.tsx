@@ -86,7 +86,7 @@ function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }
         <h2 className="text-xl font-semibold">Carteira {spec.metodo_nome.toLowerCase()}</h2>
         <p className="mt-1 text-sm" style={suave}>{spec.nota}</p>
         <p className="mt-1 text-xs" style={suave}>
-          Modos da aba: {spec.modos.join(" · ")}. Aqui: <strong>{spec.modo_web}</strong>. {spec.nota_integrada}
+          Modos da aba: {spec.modos.join(" · ")}. Aqui na web: <strong>{spec.metodo_nome}</strong>. {spec.nota_integrada}
         </p>
       </div>
       <div className="rounded-lg border p-4" style={{ ...caixa, borderLeft: "4px solid #00C896" }}>

@@ -109,7 +109,7 @@ export interface CarteiraSpec {
   nota: string
   nota_integrada: string
   modos: string[]
-  modo_web: string
+  modo_padrao: string
   metodo_nome: string
   texto_metodo: string
   o_que_nao_faz: string

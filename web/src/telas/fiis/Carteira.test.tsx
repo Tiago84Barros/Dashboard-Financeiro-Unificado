@@ -17,7 +17,7 @@ const disponiveis: DisponiveisFii = {
 
 const spec: CarteiraSpec = {
   nota: "Nota da carteira sintética.", nota_integrada: "A integrada segue no Streamlit.",
-  modos: ["Diversificada por liquidez", "Seleção integrada"], modo_web: "Diversificada por liquidez",
+  modos: ["Diversificada por liquidez", "Seleção integrada"], modo_padrao: "Seleção integrada",
   metodo_nome: "Diversificada por Liquidez", texto_metodo: "Fila por **liquidez**.",
   o_que_nao_faz: "A regra não prevê retorno.",
   padrao: { n_alvo: 3, liquidez_mi: 1, historico: 12, teto_fundo: 10, teto_administrador: 30,
