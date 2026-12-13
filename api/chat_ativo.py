@@ -5,11 +5,17 @@ A regra mora em ``core.chat_ativo_fluxo``, a mesma da barra do Streamlit
 conversa por ativo), a conjuntura de ``core.contexto_mercado``, o veredito da
 Inteligência dos Ativos e a resposta conferida.
 
-O contexto do ativo é o que a tela do Streamlit monta: para a empresa
-americana, ``build_us_ativo_context`` com a linha da vitrine, as
-demonstrações e o preço de ``core.analise_empresa_eua.montar_analise`` (os
-mesmos números da aba 🔍 Empresa) e o texto do relatório do analista. O
-relatório que falha é nomeado no contexto, nunca some.
+O contexto do ativo é o que a tela do Streamlit monta:
+
+- empresa americana: ``build_us_ativo_context`` com a linha da vitrine, as
+  demonstrações e o preço de ``core.analise_empresa_eua.montar_analise`` (os
+  mesmos números da aba 🔍 Empresa) e o texto do relatório do analista;
+- empresa da B3: ``build_b3_ativo_context`` com o cabeçalho do cadastro
+  (``core.analise_empresa_b3.cabecalho``), o preço com o status, o snapshot
+  de múltiplos com a procedência, as demonstrações e o relatório do analista
+  (com setor, como a aba 🔍 Análise de Empresa).
+
+O relatório que falha é nomeado no contexto, nunca some.
 
 Memória, gravação, travas e tratamento de falha são os dos outros chats
 (``api.chat_payload.conversar``/``apagar``): o dono vem do servidor e a
@@ -28,27 +34,34 @@ from core import chat_carteira_fluxo as fluxo_carteira
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-MERCADOS = ("us",)
+MERCADOS = ("us", "b3")
 NAO_RESPONDEU = "Chat do ativo não respondeu"
 
 
 def _simbolo(mercado: str, ticker: str) -> str:
     """Símbolo normalizado; vazio quando o mercado ou o formato não vale."""
-    from api.empresas_americanas_payload import SIMBOLO_VALIDO
+    if mercado == "us":
+        from api.empresas_americanas_payload import SIMBOLO_VALIDO
 
-    tk = str(ticker or "").strip().upper()
-    if mercado not in MERCADOS or not SIMBOLO_VALIDO.fullmatch(tk):
-        return ""
-    return tk
+        tk = str(ticker or "").strip().upper()
+        return tk if SIMBOLO_VALIDO.fullmatch(tk) else ""
+    if mercado == "b3":
+        from api.empresas_b3_payload import TICKER_VALIDO
+        from core.busca_empresa import normalizar_ticker
+
+        tk = normalizar_ticker(str(ticker or ""))
+        return tk if tk and TICKER_VALIDO.fullmatch(tk) else ""
+    return ""
 
 
-def _relatorio(tk: str, nome: str, mercado: str) -> str:
+def _relatorio(tk: str, nome: str, mercado: str, setor: str = "") -> str:
     """Texto do relatório do analista para o contexto, como o Streamlit monta
-    (sem setor, como o portão da Inteligência lê o ativo americano)."""
+    (o ativo americano vai sem setor, como o portão da Inteligência o lê)."""
     from core.inteligencia_ativos import relatorio_analista as ra
 
     try:
-        return ra.texto(ra.montar_relatorio(tk, nome or None, None, mercado=mercado))
+        return ra.texto(ra.montar_relatorio(tk, nome or None, setor or None,
+                                            mercado=mercado))
     except Exception as exc:  # noqa: BLE001 - o contexto segue com a falha nomeada
         cp._avisar("Relatório do analista indisponível para o chat", exc)
         return ra.texto_de_falha(tk, exc)
@@ -89,6 +102,42 @@ def _empresa_us(tk: str) -> tuple[Any, dict]:
     return row, analise
 
 
+def _empresa_b3(tk: str) -> dict[str, Any]:
+    """Insumos do chat da aba 🔍 Análise de Empresa da B3, lidos como a tela lê.
+
+    Ticker fora do universo não tem chat no Streamlit: vira mensagem da tela
+    (503), com a mesma frase do aviso "ticker não encontrado"."""
+    import core.analise_empresa_b3 as _ae
+    import core.b3_data as _db
+    import core.b3_yfinance as _b3yf
+    from api import empresas_b3_payload as b3
+
+    b3.conferir_volta_do_armazem()
+    try:
+        universo = b3._universo()
+    except Exception as exc:  # noqa: BLE001
+        cp._avisar("Universo B3 indisponível para o chat", exc)
+        raise TelaIndisponivel(b3.AVISO_FALHA_EMPRESA) from exc
+    if universo and tk not in universo:
+        from core.varredura_armazem import resumo_para_tela
+
+        fora = _ae.fora_do_universo(tk, universo, resumo_para_tela("b3", tk))
+        raise TelaIndisponivel(b3._sem_negrito(fora["erro"]))
+    try:
+        preco, preco_status = _b3yf.preco_atual_com_status(tk)
+        cab = _ae.cabecalho(tk, b3._setores())
+        df_fin = _db.load_demonstracoes(tk)
+        mult = _db.load_multiplos(tk)
+        fontes = _ae.fontes_do_snapshot(mult)
+    except Exception as exc:  # noqa: BLE001
+        cp._avisar("Dados da empresa B3 indisponíveis para o chat", exc)
+        raise TelaIndisponivel(b3.AVISO_FALHA_EMPRESA) from exc
+    return {"nome": str(cab["nome"] or ""), "setor": str(cab["setor"] or ""),
+            "subsetor": str(cab["subsetor"] or ""), "preco": preco,
+            "preco_status": preco_status, "mult": mult, "df_fin": df_fin,
+            "fontes": fontes}
+
+
 def montar_chat(mercado: str, ticker: str) -> dict[str, Any]:
     """Textos do chat do ativo, se há provedor e quantas mensagens ele lembra."""
     tk = _simbolo(mercado, ticker)
@@ -126,16 +175,33 @@ def responder(mercado: str, ticker: str, pergunta: str) -> dict[str, Any]:
     uid = cp._dono()
     if not cp._llm_disponivel():
         raise TelaIndisponivel(fluxo.SEM_PROVEDOR)
-    row, analise = _empresa_us(tk)
-    nome = str(row.get("name", "") or "")
+    if mercado == "us":
+        row, analise = _empresa_us(tk)
+        nome = str(row.get("name", "") or "")
+
+        def base_do_ativo() -> str:
+            from core.llm_context_ativo import build_us_ativo_context
+
+            return build_us_ativo_context(
+                tk, user_question=pergunta, row=row, financials=analise["financials"],
+                current_price=analise["preco_atual"],
+                relatorio=_relatorio(tk, nome, mercado))
+    else:
+        emp = _empresa_b3(tk)
+        nome = emp["nome"]
+
+        def base_do_ativo() -> str:
+            from core.llm_context_ativo import build_b3_ativo_context
+
+            return build_b3_ativo_context(
+                tk, user_question=pergunta, nome=nome, setor=emp["setor"],
+                subsetor=emp["subsetor"], preco=emp["preco"],
+                preco_status=emp["preco_status"], mult=emp["mult"],
+                df_fin=emp["df_fin"], fontes=emp["fontes"],
+                relatorio=_relatorio(tk, nome, mercado, emp["setor"]))
 
     def gerar(historico: list[dict[str, str]]) -> tuple[str, str | None]:
-        from core.llm_context_ativo import build_us_ativo_context
-
-        base = build_us_ativo_context(
-            tk, user_question=pergunta, row=row, financials=analise["financials"],
-            current_price=analise["preco_atual"],
-            relatorio=_relatorio(tk, nome, mercado))
+        base = base_do_ativo()
         contexto, avaliacoes = fluxo.contexto(base, mercado=mercado, tk=tk, nome=nome)
         return fluxo.responder(contexto, historico, pergunta, avaliacoes,
                                mercado=mercado, tk=tk)

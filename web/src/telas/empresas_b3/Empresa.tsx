@@ -2,13 +2,14 @@ import { useState } from "react"
 import type { FormEvent } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { Chat } from "@/kit/Chat"
 import { GraficoBarras } from "@/kit/GraficoBarras"
 import { GraficoLinha } from "@/kit/GraficoLinha"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
-import { buscarCandidatosB3, buscarEmpresaB3 } from "./api"
+import { buscarCandidatosB3, buscarChatAtivoB3, buscarEmpresaB3, enviarChatAtivoB3, limparChatAtivoB3 } from "./api"
 import type { AnaliseEmpresaB3, BuscaEmpresaB3, CardB3, SerieB3 } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -257,9 +258,27 @@ function Analise({ d, aoAbrir }: { d: AnaliseEmpresaB3; aoAbrir: (ticker: string
         </Secao>
       ))}
 
+      <ChatAtivo ticker={d.ticker} />
+
       <p className="mt-6 rounded-lg border px-3 py-2 text-xs" style={{ ...borda, ...suave }}>{d.nota_streamlit}</p>
       <DetalhesTecnicos detalhes={d.detalhes} />
     </div>
+  )
+}
+
+/** O chat do ativo fecha a análise, como no Streamlit; uma conversa por empresa. */
+function ChatAtivo({ ticker }: { ticker: string }) {
+  return (
+    <CarregaDados buscar={() => buscarChatAtivoB3(ticker)} chave={`chat-ativo-b3-${ticker}`}>
+      {(info) => (
+        <Chat
+          info={info}
+          rotulo={`Chat sobre ${ticker}`}
+          enviar={(pergunta) => enviarChatAtivoB3(ticker, pergunta)}
+          limpar={() => limparChatAtivoB3(ticker)}
+        />
+      )}
+    </CarregaDados>
   )
 }
 
@@ -325,7 +344,8 @@ function Escolha({ r, aoAbrir }: { r: BuscaEmpresaB3; aoAbrir: (ticker: string) 
 
 /**
  * Aba 🔍 Análise de Empresa da B3 (etapa 6b): só leitura. O ticker escolhido fica no endereço (`ticker=`), então
- * o card de um setor abre a análise direto. Score, relatório do analista e chat do ativo seguem no Streamlit.
+ * o card de um setor abre a análise direto. O chat do ativo fecha a análise; score e relatório do analista
+ * seguem no Streamlit.
  */
 export function AbaEmpresaB3() {
   const { params, mudarParams } = useRota()

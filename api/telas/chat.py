@@ -182,9 +182,11 @@ def cartao_credito_limpar(corpo: FiltrosCartao) -> dict:
     return controle_financeiro.limpar_cartao(_filtros(corpo))
 
 
-# ── Chat de um ativo (análise da empresa americana) ──────────────────────────
+# ── Chat de um ativo (análise da empresa americana ou da B3) ────────────────
 
-# Símbolo da vitrine americana (BRK.B, BF-B): fora do formato leva 422.
+# Mercado com chat na web; outro leva 422.
+Mercado = Annotated[Literal["us", "b3"], Path()]
+# Símbolo da vitrine (BRK.B, BF-B, PETR4): fora do formato leva 422.
 Simbolo = Annotated[str, Path(pattern=r"^[A-Za-z0-9.\-]{1,12}$")]
 
 
@@ -195,16 +197,16 @@ def _ativo(chamada, *args: Any) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
-@router.get("/ativo/us/{ticker}")
-def ativo_us_chat(ticker: Simbolo) -> dict:
-    return ativo.montar_chat("us", ticker)
+@router.get("/ativo/{mercado}/{ticker}")
+def ativo_chat(mercado: Mercado, ticker: Simbolo) -> dict:
+    return ativo.montar_chat(mercado, ticker)
 
 
-@router.post("/ativo/us/{ticker}/mensagem", dependencies=[Depends(exigir_token)])
-def ativo_us_mensagem(ticker: Simbolo, corpo: PerguntaPortfolio) -> dict:
-    return _ativo(ativo.responder, "us", ticker, corpo.pergunta)
+@router.post("/ativo/{mercado}/{ticker}/mensagem", dependencies=[Depends(exigir_token)])
+def ativo_mensagem(mercado: Mercado, ticker: Simbolo, corpo: PerguntaPortfolio) -> dict:
+    return _ativo(ativo.responder, mercado, ticker, corpo.pergunta)
 
 
-@router.post("/ativo/us/{ticker}/limpar", dependencies=[Depends(exigir_token)])
-def ativo_us_limpar(ticker: Simbolo) -> dict:
-    return _ativo(ativo.limpar, "us", ticker)
+@router.post("/ativo/{mercado}/{ticker}/limpar", dependencies=[Depends(exigir_token)])
+def ativo_limpar(mercado: Mercado, ticker: Simbolo) -> dict:
+    return _ativo(ativo.limpar, mercado, ticker)
