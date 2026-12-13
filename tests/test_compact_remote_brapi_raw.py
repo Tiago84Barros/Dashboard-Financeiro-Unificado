@@ -61,6 +61,17 @@ def test_poda_preserva_todo_payload_referenciado_por_outra_tabela():
     assert "p.id NOT IN (SELECT id FROM referenciados WHERE id IS NOT NULL)" in sql
 
 
+def test_supersedes_id_nao_protege_a_resposta_anterior():
+    """Vínculo da tabela com ela mesma: protegeria a cadeia inteira de cada ticker.
+
+    Cada resposta nova de `quote` aponta para a anterior. Se o alvo de
+    `supersedes_id` fosse preservado, a última protegeria a penúltima, e assim
+    por diante: a regra "só a mais recente por ticker" nunca valeria.
+    """
+    sql = _sql_de_poda(REFS)
+    assert "supersedes_id" not in sql
+
+
 def test_tabela_nova_entra_na_preservacao_sem_editar_o_script():
     """A lista branca ja apagou dado neste projeto (a coorte preferida).
 

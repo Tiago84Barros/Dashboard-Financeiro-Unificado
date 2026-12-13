@@ -10,10 +10,16 @@ e Investimentos. Este script faz só o que NÃO muda o que o app mostra:
    sobrescreve; conferida linha a linha por assinatura
    md5, não por contagem) e só então sai da nuvem.
 2. Índices que o banco nunca usou (``idx_scan = 0``, estatística nunca zerada)
-   e um dos dois índices únicos idênticos de ``docs_corporativos``.
+   e um dos dois índices únicos idênticos de ``docs_corporativos``. Dois
+   índices quase sem uso (medidos em 12/12/2026) caem se o uso não tiver
+   passado do medido: ver ``INDICES_POUCO_USADOS``. Com a estatística do banco
+   zerada, nenhum índice cai: ``idx_scan = 0`` deixaria de significar "nunca".
 3. ``VACUUM FULL`` das tabelas inchadas. O cache bruto da brapi tinha 108 MB de
    TOAST para ~57 MB de dado vivo: a poda diária faz DELETE, e DELETE não
-   devolve disco.
+   devolve disco. Medido em 12/12/2026: 77,2 MB no disco para 60,1 MB de dado
+   vivo; o VACUUM FULL devolve ~17 MB. Ele trava a tabela (ACCESS EXCLUSIVE)
+   e precisa de ~60 MB livres para a cópia: rode fora das 19:30 (rotina
+   noturna) e das ~23:00 de Brasília (coleta de FIIs do GitHub Actions).
 
 Sem ``--apply`` é simulação: só lê e mostra o que faria. Com ``--apply`` grava
 na nuvem, então só rode com autorização. O VACUUM FULL roda por conexão direta
@@ -50,6 +56,17 @@ INDICES_SEM_USO = (
     "public.idx_asset_quotes_ts",
 )
 #: Dois índices únicos idênticos sobre doc_hash: fica um, cai o outro.
+#: Índices QUASE sem uso, com o uso medido em 12/12/2026 (``idx_scan`` desde a
+#: criação; estatística nunca zerada). Caem só se, na hora, o uso não tiver
+#: passado do medido: uso novo quer dizer que uma consulta nova precisa deles.
+INDICES_POUCO_USADOS = {
+    # 2,9 MB. confidence_score só aparece como filtro ao lado de ticker e ano
+    # (core/market_read.py), que têm índice próprio. 1 leitura, em 16/08/2026.
+    "market.idx_calcmetric_conf": 1,
+    # 2,9 MB. available_at só aparece no ORDER BY depois de ticker e ano, o
+    # que idx_metric_vintages_lookup já cobre. 15 leituras, a última em 13/11.
+    "market.idx_metric_vintages_available": 15,
+}
 INDICE_UNICO_DUPLICADO = ("public", "docs_corporativos_doc_hash_uq",
                           "docs_corporativos_uq_hash")
 
@@ -106,14 +123,23 @@ def _sessoes_travadas(conn) -> list[tuple]:
     """)).all()]
 
 
-def _indice_ainda_sem_uso(conn, qualificado: str) -> bool:
+def _indice_ainda_sem_uso(conn, qualificado: str, teto: int = 0) -> bool:
+    """O índice existe, não é PK nem único, e foi lido no máximo ``teto`` vezes."""
     schema, nome = qualificado.split(".", 1)
     r = conn.execute(text("""
         SELECT s.idx_scan, i.indisunique, i.indisprimary
         FROM pg_stat_user_indexes s JOIN pg_index i ON i.indexrelid = s.indexrelid
         WHERE s.schemaname = :s AND s.indexrelname = :n
     """), {"s": schema, "n": nome}).first()
-    return bool(r) and r.idx_scan == 0 and not r.indisunique and not r.indisprimary
+    return (bool(r) and r.idx_scan <= teto
+            and not r.indisunique and not r.indisprimary)
+
+
+def _estatistica_zerada(conn) -> bool:
+    """Alguém zerou a contagem de uso: ``idx_scan`` baixo deixa de provar desuso."""
+    return conn.execute(text(
+        "SELECT stats_reset IS NOT NULL FROM pg_stat_database "
+        "WHERE datname = current_database()")).scalar() is True
 
 
 def _unicos_identicos(conn) -> bool:
@@ -206,8 +232,11 @@ def executar(aplicar: bool) -> dict:
         rel["banco_mb_antes"] = _tamanho_banco(c)
         rel["tabelas_mb_antes"] = {t: _mb(c, t) for t in VACUUM_FULL}
         rel["sessoes_travadas"] = [str(s) for s in _sessoes_travadas(c)]
-        rel["indices_sem_uso_hoje"] = [i for i in INDICES_SEM_USO
-                                       if _indice_ainda_sem_uso(c, i)]
+        rel["estatistica_zerada"] = _estatistica_zerada(c)
+        rel["indices_sem_uso_hoje"] = [] if rel["estatistica_zerada"] else (
+            [i for i in INDICES_SEM_USO if _indice_ainda_sem_uso(c, i)]
+            + [i for i, teto in INDICES_POUCO_USADOS.items()
+               if _indice_ainda_sem_uso(c, i, teto)])
         rel["unicos_identicos"] = _unicos_identicos(c)
         existe = c.execute(text("SELECT to_regclass(:t) IS NOT NULL"),
                            {"t": BACKUP_NUVEM}).scalar()
@@ -225,8 +254,10 @@ def executar(aplicar: bool) -> dict:
         rel["abortado"] = "cópia do backup não fechou: nada foi apagado"
         return rel
     with nuvem.connect() as c:
+        # CONCURRENTLY: calculated_metrics é lida pelo app o tempo todo, e o
+        # DROP comum a travaria. Roda fora de transação (a conexão é AUTOCOMMIT).
         for ind in rel["indices_sem_uso_hoje"]:
-            c.execute(text(f"DROP INDEX IF EXISTS {ind}"))
+            c.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS {ind}"))
         if rel["unicos_identicos"]:
             schema, cai, _ = INDICE_UNICO_DUPLICADO
             c.execute(text(f"DROP INDEX IF EXISTS {schema}.{cai}"))

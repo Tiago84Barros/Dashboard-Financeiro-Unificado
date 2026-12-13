@@ -13,6 +13,7 @@ def test_so_tabelas_que_o_app_nao_le_ou_pouco_travam_entram_no_vacuum():
 def test_nao_ha_tabela_de_controle_financeiro_ou_investimento_no_escopo():
     # Exceção pedida pelo usuário: finanças e investimentos ficam no Supabase.
     alvos = (list(e.VACUUM_FULL) + list(e.INDICES_SEM_USO)
+             + list(e.INDICES_POUCO_USADOS)
              + [e.BACKUP_NUVEM, e.BACKUP_LOCAL])
     assert not [a for a in alvos if "transactions" in a or "bank_" in a
                 or "investment" in a or "portfolio" in a]
@@ -52,6 +53,24 @@ def test_indice_usado_ou_unico_ou_pk_nao_cai():
         linha = _Linha(**{**sem_uso.__dict__, **mudanca})
         assert not e._indice_ainda_sem_uso(_Conexao(linha), "public.x")
     assert not e._indice_ainda_sem_uso(_Conexao(None), "public.x")
+
+
+def test_indice_pouco_usado_cai_so_ate_o_uso_medido():
+    # Uso novo depois da medição de 12/12/2026 = alguém passou a precisar dele.
+    linha = _Linha(idx_scan=15, indisunique=False, indisprimary=False)
+    assert e._indice_ainda_sem_uso(_Conexao(linha), "market.x", teto=15)
+    mais = _Linha(idx_scan=16, indisunique=False, indisprimary=False)
+    assert not e._indice_ainda_sem_uso(_Conexao(mais), "market.x", teto=15)
+    # Sem teto, a regra antiga vale: só cai o que nunca foi lido.
+    assert not e._indice_ainda_sem_uso(_Conexao(linha), "market.x")
+
+
+def test_indices_pouco_usados_sao_os_dois_medidos_e_nenhum_e_unico():
+    assert e.INDICES_POUCO_USADOS == {
+        "market.idx_calcmetric_conf": 1,
+        "market.idx_metric_vintages_available": 15,
+    }
+    assert not set(e.INDICES_POUCO_USADOS) & set(e.INDICES_SEM_USO)
 
 
 class _Escalar:
@@ -96,3 +115,18 @@ def test_copia_roda_com_a_tabela_travada_e_sem_dropar_o_arquivo():
     assert fonte.index("raise _CopiaDiverge") < fonte.index("DROP TABLE {BACKUP_NUVEM}")
     # O arquivo do armazém jamais é apagado.
     assert "DROP TABLE IF EXISTS" not in fonte
+
+
+def test_estatistica_zerada_impede_queda_de_indice():
+    # Depois de um reset, idx_scan baixo não prova desuso.
+    assert e._estatistica_zerada(_LocalFalso(True))
+    assert not e._estatistica_zerada(_LocalFalso(None))
+    import inspect
+    fonte = inspect.getsource(e.executar)
+    assert 'if rel["estatistica_zerada"]' in fonte
+
+
+def test_indice_cai_sem_travar_a_tabela_que_o_app_le():
+    import inspect
+    fonte = inspect.getsource(e.executar)
+    assert "DROP INDEX CONCURRENTLY IF EXISTS {ind}" in fonte
