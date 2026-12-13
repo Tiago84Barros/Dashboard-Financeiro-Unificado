@@ -96,6 +96,10 @@ def _pertence(chave: str, prefixo: str) -> bool:
     return chave.startswith(f"{prefixo}:")
 
 
+# A API web usa a mesma regra para esquecer os turnos pendentes da seção.
+pertence = _pertence
+
+
 def contagens() -> dict[str, int]:
     """Quantas conversas gravadas cada seção tem hoje, numa leitura só.
 

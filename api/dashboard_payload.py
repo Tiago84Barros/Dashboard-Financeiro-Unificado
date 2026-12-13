@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from api.comum import TelaIndisponivel
 from api.comum import ler_fonte_verificada as _ler
+from api.identidade import areas_visiveis
 from core.controle import get_gastos_categoria_anual_estrito, get_historico_anual
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import (
@@ -40,7 +41,6 @@ from core.investimentos import (
     get_cashflow_mensal_estrito,
     get_evolucao_patrimonial,
 )
-from core.secoes_app import visiveis_da_sessao
 
 _CAIXA = "controle_financeiro"
 _CARTEIRA = "investimentos"
@@ -120,7 +120,7 @@ def _rotulo_mes(h: dict) -> str:
 
 def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = None) -> dict:
     hoje = hoje or datetime.now(ZoneInfo(_FUSO)).date()
-    areas = visiveis_da_sessao() if areas is None else areas
+    areas = areas_visiveis() if areas is None else areas
     tem_caixa = _CAIXA in areas
     tem_carteira = _CARTEIRA in areas
     avisos: list[str] = []

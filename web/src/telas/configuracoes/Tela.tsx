@@ -3,12 +3,13 @@ import { BancoApp } from "./BancoApp"
 import { ConfiancaApp } from "./ConfiancaApp"
 import { DadosMercadoApp } from "./DadosMercadoApp"
 import { DocumentacaoApp } from "./DocumentacaoApp"
+import { GeralApp } from "./GeralApp"
 import { MapaApp } from "./MapaApp"
 import { RestricoesApp } from "./RestricoesApp"
 
 const AVISO_LEITURA =
-  "Somente leitura. As outras abas (Geral, importação de dados e Segurança) e os botões que " +
-  "atualizam dados ou criam tabelas continuam no app Streamlit por enquanto."
+  "A aba Geral grava as suas escolhas; as outras são só de leitura. A importação de dados, a Segurança e os " +
+  "botões que atualizam dados ou criam tabelas continuam no app Streamlit por enquanto."
 
 export function TelaConfiguracoes() {
   return (
@@ -22,6 +23,7 @@ export function TelaConfiguracoes() {
         <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_LEITURA}</p>
       </header>
       <Abas rotulo="Configurações" abas={[
+        { id: "geral", rotulo: "⚙️ Geral", conteudo: <GeralApp /> },
         { id: "confianca", rotulo: "🎯 Grau de Confiança", conteudo: <ConfiancaApp /> },
         { id: "restricoes", rotulo: "🧭 Restrições", conteudo: <RestricoesApp /> },
         { id: "dados", rotulo: "🔄 Dados de mercado", conteudo: <DadosMercadoApp /> },

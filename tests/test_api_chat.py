@@ -149,7 +149,8 @@ def test_corpo_invalido_leva_422_sem_chamar_a_llm(chat, banco, corpo):
 
 
 def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
-    """A API só lê, salvo o histórico dos chats: um POST novo fora disso falha aqui."""
+    """Toda escrita da API exige o token e está listada aqui: um POST novo falha
+    até ser conferido (chats e, desde 13/12/2026, a aba Geral de Configurações)."""
     escritas = []
     for roteador in main.ROTEADORES:
         for rota in roteador.routes:
@@ -158,7 +159,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                 continue
             escritas.append(rota.path)
             assert metodos == {"POST"}, rota.path
-            assert rota.path.startswith("/api/chat/"), rota.path
+            assert rota.path.startswith(("/api/chat/", "/api/configuracoes/")), rota.path
             chamadas = [d.call for d in rota.dependant.dependencies]
             assert exigir_token in chamadas, rota.path
     assert sorted(escritas) == ["/api/chat/ativo/{mercado}/{ticker}/limpar",
@@ -176,7 +177,13 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/portfolio-eua/limpar",
                                 "/api/chat/portfolio-eua/mensagem",
                                 "/api/chat/portfolio-global/limpar",
-                                "/api/chat/portfolio-global/mensagem"]
+                                "/api/chat/portfolio-global/mensagem",
+                                "/api/configuracoes/geral/categorias/criar",
+                                "/api/configuracoes/geral/categorias/devolver",
+                                "/api/configuracoes/geral/categorias/retirar",
+                                "/api/configuracoes/geral/memoria/limpar",
+                                "/api/configuracoes/geral/orcamento",
+                                "/api/configuracoes/geral/secoes"]
 
 
 # -- conversa ---------------------------------------------------------------------

@@ -252,3 +252,37 @@ export interface Banco {
   /** Nulo quando o banco não está configurado ou a verificação falhou. */
   schema: { total: number; existentes: number; ausentes: string[] } | null
 }
+
+// -- ⚙️ Geral (gravações desde a decisão de 13/12/2026) ------------------------
+
+export interface SecaoMenu { modulo: string; nome: string; rotulo: string; descricao?: string }
+
+export interface Secoes {
+  fixas: SecaoMenu[]
+  opcionais: SecaoMenu[]
+  conta_nova: string[]
+  ocultas: string[]
+  leitura_falhou: boolean
+}
+
+export interface ItemOrcamento { id: string; nome: string; retirada: boolean; limite: number }
+export interface Orcamento { mes: string; erro: string | null; itens: ItemOrcamento[] }
+
+export interface SecaoMemoria { prefixo: string; rotulo: string; conversas: number }
+export interface Memoria { erro: string | null; todas: string; total: number; secoes: SecaoMemoria[] }
+
+export interface Geral { secoes: Secoes; orcamento: Orcamento; memoria: Memoria }
+
+export type TipoCategoria = "entrada" | "saida" | "investimento"
+export interface Categoria { id: string | null; nome: string; minha: boolean }
+export interface Categorias {
+  tipo: TipoCategoria
+  rotulo: string
+  tipos: { valor: TipoCategoria; rotulo: string }[]
+  erro: string | null
+  no_seletor: Categoria[]
+  retiradas: Categoria[]
+  sem_banco: string[]
+}
+
+export interface RespostaGravacao { ok: boolean; mensagem: string }

@@ -1,13 +1,14 @@
-"""Roteador da ⚙️ Configurações (`views/configuracoes.py`). Só leitura.
+"""Roteador da ⚙️ Configurações (`views/configuracoes.py`): as abas que só leem.
 
 Por ora, as abas 🗺️ Mapa do App, 🎯 Grau de Confiança (a última medição
 gravada, sem remedir), 🧭 Restrições (a fila de lacunas, sem decidir),
 🔄 Dados de mercado (as fontes do pipeline e o log, sem semear nem rodar),
 🗄️ Banco de dados (conexão, capacidade e schema, sem criar tabela) e
-📚 Documentação (o texto dos fluxogramas e a Visão geral). As
-abas e os botões que gravam (Geral, importações, execução do pipeline,
-criação de schema, Segurança, decisões de Restrições, "Medir agora") seguem
-no Streamlit até a decisão de segurança do usuário.
+📚 Documentação (o texto dos fluxogramas e a Visão geral). A aba Geral, que
+grava, mora em ``api/telas/configuracoes_geral.py``. Os outros botões que
+gravam (importações, execução do pipeline, criação de schema, Segurança,
+decisões de Restrições, "Medir agora") seguem no Streamlit por ora; a decisão
+de 13/12/2026 é levá-los à web, um por vez, atrás do token.
 """
 from __future__ import annotations
 

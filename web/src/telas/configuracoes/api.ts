@@ -1,6 +1,7 @@
-import { buscarJson } from "@/lib/api"
+import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Banco, Confianca, DadosMercado, Documentacao, FiltroRestricoes, Mapa, Restricoes, VisaoGeralDoc,
+  Banco, Categorias, Confianca, DadosMercado, Documentacao, FiltroRestricoes, Geral, Mapa,
+  RespostaGravacao, Restricoes, Secoes, TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
 
 export const buscarMapa = () => buscarJson<Mapa>("/api/configuracoes/mapa")
@@ -22,3 +23,27 @@ export const buscarVisaoGeral = (tema: VisaoGeralDoc["tema"]) =>
 
 export const buscarDadosMercado = () => buscarJson<DadosMercado>("/api/configuracoes/dados-mercado")
 export const buscarBanco = () => buscarJson<Banco>("/api/configuracoes/banco")
+
+// -- ⚙️ Geral -------------------------------------------------------------------
+
+const GERAL = "/api/configuracoes/geral"
+
+export const buscarGeral = () => buscarJson<Geral>(GERAL)
+/** As seções ocultas que o menu obedece (lidas uma vez por processo da API). */
+export const buscarSecoes = () => buscarJson<Secoes>("/api/configuracoes/secoes")
+export const buscarCategorias = (tipo: TipoCategoria) =>
+  buscarJson<Categorias>(`${GERAL}/categorias?tipo=${tipo}`)
+
+export const salvarSecoes = (ocultas: string[]) =>
+  postarJson<RespostaGravacao>(`${GERAL}/secoes`, { ocultas })
+export const criarCategoria = (nome: string, tipo: TipoCategoria) =>
+  postarJson<RespostaGravacao>(`${GERAL}/categorias/criar`, { nome, tipo })
+export const retirarCategorias = (ids: string[], tipo: TipoCategoria) =>
+  postarJson<RespostaGravacao>(`${GERAL}/categorias/retirar`, { ids, tipo })
+export const devolverCategorias = (ids: string[]) =>
+  postarJson<RespostaGravacao>(`${GERAL}/categorias/devolver`, { ids })
+export const salvarOrcamento = (limites: Record<string, number>) =>
+  postarJson<RespostaGravacao & { gravados: number }>(`${GERAL}/orcamento`, { limites })
+/** Apagar é irreversível: a API só aceita com `confirmar: true`. */
+export const limparMemoria = (secao: string) =>
+  postarJson<RespostaGravacao & { apagadas: number }>(`${GERAL}/memoria/limpar`, { secao, confirmar: true })

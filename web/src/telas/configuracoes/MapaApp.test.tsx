@@ -125,17 +125,15 @@ describe("Mapa do App", () => {
 })
 
 describe("Tela de Configurações", () => {
-  it("abre com o cabeçalho, as abas na ordem do Streamlit e o aviso de só leitura", async () => {
+  it("abre com o cabeçalho, as abas na ordem do Streamlit e o aviso do que falta migrar", async () => {
     mockarApi({ mapa, confianca: { faixas: { alta: 75, media: 55 }, validade_dias: 7, sem_afirmacao: [], medicao: null } })
     render(<TelaConfiguracoes />)
     expect(screen.getByRole("heading", { name: "Central de Configurações" })).toBeInTheDocument()
-    expect(screen.getByText(/Somente leitura\./)).toBeInTheDocument()
-    expect(screen.getByText(/Somente leitura\./).textContent).not.toContain("Grau de Confiança")
-    expect(screen.getByText(/Somente leitura\./).textContent).not.toContain("Restrições")
-    expect(screen.getByText(/Somente leitura\./).textContent).not.toContain("Documentação")
-    expect(screen.getByText(/Somente leitura\./).textContent).not.toContain("Dados de mercado")
-    expect(screen.getByText(/Somente leitura\./).textContent).not.toMatch(/banco/i)
-    expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["🎯 Grau de Confiança", "🧭 Restrições", "🔄 Dados de mercado", "🗄️ Banco de dados", "🗺️ Mapa do App", "📚 Documentação"])
+    const aviso = screen.getByText(/continuam no app Streamlit/).textContent ?? ""
+    expect(aviso).toContain("A aba Geral grava as suas escolhas")
+    for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "Dados de mercado"]) expect(aviso).not.toContain(migrada)
+    expect(aviso).not.toMatch(/banco/i)
+    expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔄 Dados de mercado", "🗄️ Banco de dados", "🗺️ Mapa do App", "📚 Documentação"])
     fireEvent.click(screen.getByRole("tab", { name: "🗺️ Mapa do App" }))
     expect(await screen.findByTestId("mapa-telas")).toBeInTheDocument()
   })

@@ -2,13 +2,49 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import wraps
 
 import streamlit as st
 from streamlit.runtime.scriptrunner import get_script_run_ctx
 
+#: Quem age numa chamada da API web. Fora do bloco de
+#: ``como_dono_do_servidor`` vale ``None`` e a identidade é a da sessão do
+#: Streamlit, como sempre foi.
+_PRINCIPAL_DO_SERVIDOR: ContextVar[dict | None] = ContextVar(
+    "app4_principal_do_servidor", default=None)
+
+
+@contextmanager
+def como_dono_do_servidor() -> Iterator[str]:
+    """Age como o dono deste computador dentro do bloco, numa chamada da API web.
+
+    A web roda só no computador do dono e não tem tela de login: quem grava é
+    sempre ``settings.OWNER_USER_ID``, o mesmo dono que os chats da web já
+    usam. A identidade nunca vem do cliente. Sem o dono configurado, recusa
+    antes de chegar ao banco.
+
+    As funções de ``core/`` que perguntam ``require_user()`` passam a
+    responder por esse dono só aqui dentro; ao sair, volta o que havia.
+    """
+    from core.config import settings
+
+    uid = str(settings.OWNER_USER_ID or "").strip()
+    if not uid:
+        raise PermissionError("OWNER_USER_ID não configurado.")
+    marca = _PRINCIPAL_DO_SERVIDOR.set({"id": uid, "expires_at": float("inf")})
+    try:
+        yield uid
+    finally:
+        _PRINCIPAL_DO_SERVIDOR.reset(marca)
+
 
 def principal() -> dict:
+    servidor = _PRINCIPAL_DO_SERVIDOR.get()
+    if servidor is not None:
+        return dict(servidor)
     value = st.session_state.get("_app4_user", {})
     if not isinstance(value, dict) or value.get("expires_at", 0) <= time.time():
         return {}
@@ -16,6 +52,8 @@ def principal() -> dict:
 
 
 def current_owner(legacy_owner: str = "") -> str:
+    if _PRINCIPAL_DO_SERVIDOR.get() is not None:
+        return str(principal().get("id", ""))
     if get_script_run_ctx(suppress_warning=True) is not None:
         return str(principal().get("id", ""))
     # Jobs de manutenção não têm sessão de navegador.
@@ -31,6 +69,8 @@ def require_user() -> str:
 
 def web_owner() -> str | None:
     """None só em jobs/CLI; navegador sem login é sempre recusado."""
+    if _PRINCIPAL_DO_SERVIDOR.get() is not None:
+        return require_user()
     if get_script_run_ctx(suppress_warning=True) is None:
         return None
     return require_user()
