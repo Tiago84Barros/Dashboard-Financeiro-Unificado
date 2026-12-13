@@ -1,7 +1,8 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Banco, Categorias, Confianca, DadosMercado, Documentacao, FiltroRestricoes, Geral, Mapa,
-  RespostaCriacao, RespostaExclusao, RespostaExecucao, RespostaGravacao, Restricoes, Secoes, Seguranca, TipoCategoria, VisaoGeralDoc,
+  Banco, Categorias, Confianca, DadosMercado, Documentacao, FaturaTela, FiltroRestricoes, Geral, Mapa, PreviaFatura,
+  RespostaCriacao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, Restricoes, Secoes, Seguranca,
+  TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
 
 const DADOS_MERCADO = "/api/configuracoes/dados-mercado"
@@ -70,3 +71,22 @@ export const trocarSenha = (atual: string, nova: string, confirmacao: string) =>
 /** Não tem volta: a API só aceita com `confirmar: true` e o e-mail da conta digitado. */
 export const excluirConta = (id: string, banco: string, email: string) =>
   postarJson<RespostaExclusao>(`${SEGURANCA}/excluir-conta`, { id, banco, email, confirmar: true })
+
+// -- 🔁 Atualização de dados → 💳 Fatura do cartão -----------------------------------
+
+const FATURA = "/api/configuracoes/importacao/fatura"
+
+/** O arquivo vai em base64; a API lê com o mesmo leitor do Streamlit e não grava. */
+export interface ArquivoLido { nome: string; conteudo: string }
+
+export const buscarFatura = () => buscarJson<FaturaTela>(FATURA)
+/** Sem `vencimento`, a API tira a data do nome do arquivo (como o Streamlit). */
+export const previaFatura = (arquivo: ArquivoLido, vencimento?: string) =>
+  postarJson<PreviaFatura>(`${FATURA}/previa`, vencimento ? { ...arquivo, vencimento } : { ...arquivo })
+export const importarFatura = (arquivo: ArquivoLido, vencimento: string, conta: string) =>
+  postarJson<RespostaImportacao>(`${FATURA}/importar`, { ...arquivo, vencimento, conta })
+export const corrigirPagamentosFatura = (conta: string) =>
+  postarJson<RespostaGravacao & { corrigidos: number }>(`${FATURA}/corrigir-pagamentos`, { conta })
+/** Apaga os lançamentos CSV da fatura: a API só aceita com `confirmar: true`. */
+export const limparFatura = (conta: string, vencimento: string) =>
+  postarJson<RespostaGravacao & { apagados: number }>(`${FATURA}/limpar`, { conta, vencimento, confirmar: true })
