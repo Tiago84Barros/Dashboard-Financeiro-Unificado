@@ -130,10 +130,10 @@ def test_rank_ic_insignificante_nao_vira_ressalva(tmp_path):
 
 def test_tela_marca_o_corte_do_detalhe_em_vez_de_apagar():
     """Truncar é aceitável; truncar sem o leitor perceber, não."""
-    from views.confianca import _resumo
+    from core.confianca_secao import resumo_detalhe
 
     curto = "IC 95% de -1% a +2%"
-    assert _resumo(curto) == curto
+    assert resumo_detalhe(curto) == curto
     longo = "x" * 900
-    cortado = _resumo(longo)
+    cortado = resumo_detalhe(longo)
     assert cortado.endswith("…") and len(cortado) < len(longo)
