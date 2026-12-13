@@ -48,6 +48,9 @@ _PRECISAM = ("outdated", "error", "never_updated", "attention")
 
 # O que o "Atualizar tudo" do Streamlit atualiza (o expander "ℹ️ O que é
 # atualizado...").
+# Tabelas que o pipeline de atualização exige (aba 🔄 Dados de mercado).
+TABELAS_PIPELINE = ("data_update_registry", "data_update_logs", "data_freshness_status")
+
 EXPLICACAO_ATUALIZACAO: tuple[tuple[str, str, str], ...] = (
     ("Cotações", "preços históricos de ações e FIIs", "Diária"),
     ("Indicadores macroeconômicos",

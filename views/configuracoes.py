@@ -609,15 +609,19 @@ def _render_atualizacao() -> None:
         )
         return
 
-    from data_pipeline.utils.db_utils import ensure_pipeline_tables, table_exists
+    from data_pipeline.utils.db_utils import ensure_pipeline_tables
+    from etl.schema_setup import inspecionar_tabelas
 
-    pipeline_ok = (
-        table_exists("data_update_registry")
-        and table_exists("data_update_logs")
-        and table_exists("data_freshness_status")
-    )
+    presenca = inspecionar_tabelas(diag.TABELAS_PIPELINE)
+    if presenca is None:
+        # Banco fora do ar não é "pipeline não inicializado": sem botão de criar.
+        st.warning(
+            "Não foi possível consultar o banco agora. Tente de novo em instantes.",
+            icon="⚠️",
+        )
+        return
 
-    if not pipeline_ok:
+    if not all(presenca.values()):
         st.warning(
             "As tabelas do pipeline ainda não foram criadas. "
             "Isso acontece uma única vez.",

@@ -63,6 +63,14 @@ describe("Dados de mercado", () => {
     expect(screen.queryByRole("button", { name: /Inicializar/ })).toBeNull()
   })
 
+  it("banco fora do ar não vira tabelas não criadas", async () => {
+    mockarApi({ "dados-mercado": { explicacao, disponivel: true, pipeline_pronto: false, conferido: false } })
+    render(<DadosMercadoApp />)
+    expect(await screen.findByText(/Não foi possível consultar o banco agora/)).toBeInTheDocument()
+    expect(screen.queryByText(/ainda não foram criadas/)).toBeNull()
+    expect(screen.queryByRole("button", { name: /Inicializar/ })).toBeNull()
+  })
+
   it("registro vazio mostra as mensagens do Streamlit", async () => {
     mockarApi({ "dados-mercado": { ...completo, fontes: [], log: [] } })
     render(<DadosMercadoApp />)

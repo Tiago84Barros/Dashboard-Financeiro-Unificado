@@ -31,7 +31,6 @@ from core import diagnostico_ambiente as diag
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-_TABELAS_PIPELINE = ("data_update_registry", "data_update_logs", "data_freshness_status")
 _LIMITE_LOG = 20
 
 
@@ -53,10 +52,14 @@ def montar_dados_mercado() -> dict[str, Any]:
     if not settings.has_database:
         return {**base, "disponivel": False, "pipeline_pronto": False}
 
-    from data_pipeline.utils.db_utils import table_exists
+    from etl.schema_setup import inspecionar_tabelas
 
-    if not all(table_exists(t) for t in _TABELAS_PIPELINE):
-        return {**base, "disponivel": True, "pipeline_pronto": False}
+    presenca = inspecionar_tabelas(diag.TABELAS_PIPELINE)
+    if presenca is None:
+        # Banco fora do ar não é "tabelas não criadas": fica "não conferido".
+        return {**base, "disponivel": True, "pipeline_pronto": False, "conferido": False}
+    if not all(presenca.values()):
+        return {**base, "disponivel": True, "pipeline_pronto": False, "conferido": True}
 
     from data_pipeline.orchestrator import (
         get_last_global_update,
@@ -71,6 +74,7 @@ def montar_dados_mercado() -> dict[str, Any]:
         **base,
         "disponivel": True,
         "pipeline_pronto": True,
+        "conferido": True,
         "resumo": diag.resumo_fontes(registry, ultima),
         "fontes": [diag.linha_fonte(s) for s in registry],
         "log": [diag.linha_log(lg) for lg in logs],

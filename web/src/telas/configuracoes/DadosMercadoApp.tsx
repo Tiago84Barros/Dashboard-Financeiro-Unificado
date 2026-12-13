@@ -64,6 +64,14 @@ function Corpo({ dados }: { dados: DadosMercado }) {
       </div>
     )
   }
+  if (dados.conferido === false) {
+    return (
+      <div className="space-y-4">
+        <Aviso tom="alerta">Não foi possível consultar o banco agora. Tente de novo em instantes.</Aviso>
+        <Explicacao dados={dados} />
+      </div>
+    )
+  }
   if (!dados.pipeline_pronto) {
     return (
       <div className="space-y-4">

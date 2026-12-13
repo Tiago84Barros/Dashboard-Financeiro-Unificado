@@ -212,8 +212,10 @@ export interface DadosMercado {
   explicacao: { linhas: { nome: string; detalhe: string; frequencia: string }[]; nota: string }
   /** Falso quando o banco não está configurado. */
   disponivel: boolean
-  /** Falso quando as tabelas do pipeline ainda não existem. */
+  /** Falso quando as tabelas do pipeline ainda não existem (ou não deu para conferir). */
   pipeline_pronto: boolean
+  /** Falso quando o banco não respondeu: não se sabe se as tabelas existem. */
+  conferido?: boolean
   resumo?: {
     ok: number; precisam: number; total: number; ultima: string
     detalhe_ok: string; detalhe_precisam: string; tom_precisam: TomDiag

@@ -31,6 +31,7 @@ _DADOS = "/api/configuracoes/dados-mercado"
 _BANCO = "/api/configuracoes/banco"
 
 from etl.schema_setup import inspecionar_schema as _INSPECAO_REAL  # noqa: E402
+from etl.schema_setup import inspecionar_tabelas as _INSPECAO_TABELAS_REAL  # noqa: E402
 
 # Chave sintética com o formato que o detector reconhece; nunca é real.
 _CHAVE = "sk-ant-api03-" + "A" * 40
@@ -76,7 +77,7 @@ def proibidos(monkeypatch):
 def pipeline(monkeypatch, proibidos):
     import data_pipeline.orchestrator as orq
     import data_pipeline.update_registry as reg
-    import data_pipeline.utils.db_utils as dbu
+    import etl.schema_setup as schema_setup
 
     estado = {
         "tabelas": True,
@@ -105,7 +106,12 @@ def pipeline(monkeypatch, proibidos):
         return estado["logs"]
 
     monkeypatch.setattr(settings, "SUPABASE_UNIFICADO_URL", "postgresql://teste")
-    monkeypatch.setattr(dbu, "table_exists", lambda _t: estado["tabelas"])
+    def _inspecionar(nomes):
+        if estado["tabelas"] is None:
+            return None
+        return {n: estado["tabelas"] for n in nomes}
+
+    monkeypatch.setattr(schema_setup, "inspecionar_tabelas", _inspecionar)
     monkeypatch.setattr(reg, "get_registry", _registry)
     monkeypatch.setattr(orq, "get_recent_update_logs", _logs)
     monkeypatch.setattr(orq, "get_last_global_update", lambda: _QUANDO)
@@ -158,8 +164,33 @@ def test_pipeline_sem_tabelas_nao_cria(pipeline, proibidos):
     pipeline["tabelas"] = False
     corpo = _get(_DADOS)
     assert corpo["disponivel"] and not corpo["pipeline_pronto"]
+    assert corpo["conferido"] is True
     assert "fontes" not in corpo
     assert proibidos == []
+
+
+def test_pipeline_banco_fora_do_ar_nao_vira_tabela_ausente(pipeline, proibidos):
+    """Banco inacessível é "não conferido", não "tabelas não criadas" (Codex, #915)."""
+    pipeline["tabelas"] = None
+    corpo = _get(_DADOS)
+    assert corpo["disponivel"] and not corpo["pipeline_pronto"]
+    assert corpo["conferido"] is False
+    assert "fontes" not in corpo
+    assert proibidos == []
+
+
+def test_pipeline_inspecao_real_que_falha_nao_e_conferida(pipeline, monkeypatch):
+    import etl.schema_setup as schema
+
+    monkeypatch.setattr(schema, "inspecionar_tabelas", _INSPECAO_TABELAS_REAL)
+    monkeypatch.setattr(schema, "get_engine", lambda: _EngineQueFalha())
+
+    def _inspect(_e):
+        raise RuntimeError("catálogo indisponível")
+
+    monkeypatch.setattr(schema, "sa_inspect", _inspect)
+    corpo = _get(_DADOS)
+    assert corpo["conferido"] is False and not corpo["pipeline_pronto"]
 
 
 def test_sem_banco(monkeypatch, proibidos):
