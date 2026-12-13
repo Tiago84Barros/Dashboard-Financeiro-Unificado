@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from api import fiis_carteira_integrada as integrada
 from api import fiis_carteira_payload as carteira
+from api import fiis_retrospectiva as retrospectiva
 from api.fiis_payload import montar_busca, montar_disponiveis
 from core.fii_tela import TAMANHO_PAGINA_DISPONIVEIS
 
@@ -119,3 +120,22 @@ def fiis_carteira_integrada_montar(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return integrada.montar_integrada(prefs)
+
+
+@router.get("/fiis/retrospectiva")
+def fiis_retrospectiva() -> dict:
+    """Aba Retrospectiva: a validação point-in-time da metodologia."""
+    return retrospectiva.montar_validacao()
+
+
+@router.get("/fiis/retrospectiva/selecao")
+def fiis_retrospectiva_selecao(
+    tickers: Annotated[str, Query(max_length=900)],
+    pesos: Annotated[str, Query(max_length=1500)],
+) -> dict:
+    """Retrospectiva buy-and-hold da seleção da última montagem. Só lê."""
+    try:
+        selecao = retrospectiva.ler_selecao(tickers, pesos)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return retrospectiva.montar_retrospectiva(selecao)

@@ -502,7 +502,7 @@ def _saida_vazia() -> dict:
         "revisao": None, "concentracao": None, "alocacao": None, "gate": None,
         "publicavel": None, "macro": None, "tabela": None, "kpis": None,
         "nota_parcial": None, "cenarios": None, "composicao": None, "criterio": None,
-        "explicacoes": None, "nota_fora_da_web": NOTA_FORA_DA_WEB,
+        "explicacoes": None, "nota_fora_da_web": NOTA_FORA_DA_WEB, "selecao": None,
     }
 
 
@@ -752,6 +752,9 @@ def _montar_integrada(preferences: dict, out: dict) -> None:
                          "linhas": _composicao(items, result, parcial)}
 
     weights = {item["ticker"]: item["weight"] for item in items}
+    # O ``st.session_state["fii_port"]`` da tela: a seleção que a aba
+    # Retrospectiva mede. A web o devolve para a própria tela reenviar.
+    out["selecao"] = [{"ticker": t, "peso": float(w)} for t, w in weights.items()] or None
     precos = _mr.load_precos_mensais(tuple(sorted(set(weights) | {"XFIX11", "BOVA11"})))
     explicacoes = build_selection_reports(items, scored, scenario=scenario, prices=precos)
     if parcial:

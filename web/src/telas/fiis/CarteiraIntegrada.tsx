@@ -9,11 +9,12 @@ import { casasFixas, valido } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarSpecIntegrada, montarCarteiraIntegrada } from "./api"
+import { CardsFii as Cards } from "./CardsFii"
 import { Entrada } from "./Entrada"
 import { formatarCelula, impactoCenario } from "./formatoIntegrada"
 import type { Campo, MemoriaCarteiraFii, ValoresIntegrada } from "./memoriaCarteira"
 import type {
-  CardIntegrada, ColunaIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
+  ColunaIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
   RevisaoIntegrada, SpecIntegrada,
 } from "./tipos"
 
@@ -163,21 +164,6 @@ function TabelaRegistros({ rotulo, linhas }: { rotulo: string; linhas: RegistroI
     formatar: (v) => (v === null || v === undefined ? "—" : typeof v === "number" ? casasFixas(v, 2) : String(v)),
   }))
   return <Tabela rotulo={rotulo} colunas={colunas} linhas={linhas} idLinha={(l) => JSON.stringify(l)} />
-}
-
-function Cards({ id, cards }: { id: string; cards: CardIntegrada[] }) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid={`cards-${id}`}>
-      {cards.map((c) => (
-        <div key={c.label} data-testid={`card-${c.label}`} className="rounded-lg border p-3"
-             style={{ ...caixa, borderLeft: `4px solid ${c.accent}` }}>
-          <p className="text-xs" style={suave}>{c.label}</p>
-          <p className="text-xl font-semibold">{c.value}</p>
-          {c.sub && <p className="text-xs" style={{ color: c.sub_color }}>{c.sub}</p>}
-        </div>
-      ))}
-    </div>
-  )
 }
 
 function Revisao({ r }: { r: RevisaoIntegrada }) {

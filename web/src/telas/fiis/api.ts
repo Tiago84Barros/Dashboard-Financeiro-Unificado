@@ -1,6 +1,7 @@
 import { buscarJson } from "@/lib/api"
 import type {
-  AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemIntegrada, MontagemLiquidez, SpecIntegrada,
+  AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemIntegrada, MontagemLiquidez, RetrospectivaFii,
+  SpecIntegrada, ValidacaoFii,
 } from "./tipos"
 
 export interface FiltrosFii {
@@ -58,4 +59,16 @@ export function montarCarteiraIntegrada(valores: Record<string, number | boolean
   const p = new URLSearchParams()
   for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
   return buscarJson<MontagemIntegrada>(`/api/fiis/carteira/integrada/montar?${p}`)
+}
+
+/** Aba 📈 Retrospectiva: a validação point-in-time da metodologia. Só lê. */
+export const buscarValidacaoFii = () => buscarJson<ValidacaoFii>("/api/fiis/retrospectiva")
+
+/** Retrospectiva buy-and-hold da seleção montada na aba 💼 Carteira-modelo. Só lê. */
+export function buscarRetrospectivaFii(selecao: { ticker: string; peso: number }[]) {
+  const p = new URLSearchParams({
+    tickers: selecao.map((s) => s.ticker).join(","),
+    pesos: selecao.map((s) => String(s.peso)).join(","),
+  })
+  return buscarJson<RetrospectivaFii>(`/api/fiis/retrospectiva/selecao?${p}`)
 }

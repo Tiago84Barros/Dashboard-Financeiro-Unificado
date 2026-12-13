@@ -9,8 +9,9 @@ de ``design.componentes.aviso_cobertura_do_universo("fii")``.
 
 A API não grava nada: o que o Streamlit registra como lacuna vai aqui nas
 listas ``avisos`` e ``detalhes``. A Carteira-modelo por liquidez mora em
-``api.fiis_carteira_payload``; a seleção integrada, salvar a carteira, a
-retrospectiva, o relatório do analista e o chat de FIIs ficam no Streamlit
+``api.fiis_carteira_payload``, a seleção integrada em
+``api.fiis_carteira_integrada`` e a Retrospectiva em ``api.fiis_retrospectiva``;
+salvar a carteira, o relatório do analista e o chat de FIIs ficam no Streamlit
 nesta etapa.
 """
 from __future__ import annotations
@@ -33,9 +34,9 @@ from design.componentes import AVISO_ESCALA_NAO_COMPARAVEL
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-NOTA = ("Na web, esta tela lê as abas FIIs Disponíveis, Busca de ativo e a "
-        "Carteira-modelo por liquidez. A seleção integrada, salvar a carteira, "
-        "a retrospectiva, o relatório do analista e o chat seguem no Streamlit.")
+NOTA = ("Na web, esta tela lê as quatro abas: FIIs Disponíveis, Busca de ativo, "
+        "Carteira-modelo e Retrospectiva. Salvar a carteira, o mapa de correlação, "
+        "o relatório do analista e o chat seguem no Streamlit.")
 NOTA_RELATORIO = ("O relatório do analista e o chat deste FII seguem no Streamlit, "
                   "na aba 🔎 Busca de ativo.")
 AVISO_TICKER_FORA = "{tk} não está entre os FIIs da vitrine; a busca mostra o primeiro da lista."

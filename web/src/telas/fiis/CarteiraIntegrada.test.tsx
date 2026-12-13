@@ -79,6 +79,17 @@ const montagem: MontagemIntegrada = {
     },
   ],
   nota_fora_da_web: "Chat e salvar seguem no Streamlit.",
+  selecao: [{ ticker: "SINT0011", peso: 0.125 }, { ticker: "SINT0111", peso: 0.1 }],
+}
+
+const validacaoMinima = {
+  titulo: "Validação sintética", cards: [], saida_de_campo: null, liquido: null, coortes: [],
+  bloqueada: false, bloqueada_texto: null, bloqueios: null, gates_atendidos: null, alerta: null,
+  retrospectiva: { titulo: "Retrospectiva sintética", sem_carteira: "Monte a carteira primeiro." },
+}
+const retroVazia = {
+  titulo: "Retrospectiva sintética", legenda: "Legenda da retrospectiva.", detalhes: [], bench_nome: "IFIX (XFIX11)",
+  sem_serie: "Sem série sintética.", avisos: [], kpis: [], serie: [], legenda_grafico: null,
 }
 
 type Resposta = { corpo: unknown; status?: number }
@@ -96,6 +107,8 @@ const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
   if (u.pathname.endsWith("/integrada/montar")) return { corpo: m }
   if (u.pathname.endsWith("/carteira/integrada")) return { corpo: spec }
   if (u.pathname.endsWith("/carteira/liquidez")) return { corpo: specCarteira }
+  if (u.pathname.endsWith("/retrospectiva/selecao")) return { corpo: retroVazia }
+  if (u.pathname.endsWith("/fiis/retrospectiva")) return { corpo: validacaoMinima }
   return { corpo: disponiveis }
 }
 
@@ -212,6 +225,18 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     expect(await screen.findByRole("table", { name: "Carteira integrada" })).toBeTruthy()
     expect((screen.getByLabelText("Número de FIIs") as HTMLInputElement).value).toBe("12")
     expect(screen.queryByText(/critérios mudaram/)).toBeNull()
+  })
+
+  it("a Retrospectiva recebe a seleção da carteira montada", async () => {
+    const chamadas = mockar((u) => rota(u))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Carteira integrada" })
+    fireEvent.click(screen.getByRole("tab", { name: "📈 Retrospectiva" }))
+    expect(await screen.findByText("Sem série sintética.")).toBeTruthy()
+    const pedido = chamadas().find((u) => u.pathname.endsWith("/retrospectiva/selecao"))!
+    expect(pedido.searchParams.get("tickers")).toBe("SINT0011,SINT0111")
+    expect(pedido.searchParams.get("pesos")).toBe("0.125,0.1")
   })
 
   it("trocar para a liquidez e voltar mantém a montagem integrada", async () => {

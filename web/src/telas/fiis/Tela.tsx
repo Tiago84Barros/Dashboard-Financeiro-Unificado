@@ -11,6 +11,7 @@ import { buscarDisponiveisFii, type FiltrosFii } from "./api"
 import { BuscaAtivoFii } from "./Busca"
 import { AbaCarteiraFii } from "./Carteira"
 import { useMemoriaCarteiraFii } from "./memoriaCarteira"
+import { AbaRetrospectivaFii } from "./Retrospectiva"
 import type { CardFii, DisponiveisFii, GrupoFii } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -219,7 +220,7 @@ function Disponiveis({ base, aoResponder }: { base: DisponiveisFii | null; aoRes
 
 /**
  * Tela 🏬 Seleção de FIIs: só leitura. Cabeçalho comum e as abas 📋 FIIs Disponíveis (7a), 🔎 Busca de ativo (7b)
- * e 💼 Carteira-modelo por liquidez (7c1);
+ * 💼 Carteira-modelo (7c1, 7c2) e 📈 Retrospectiva (7d);
  * a aba escolhida fica na URL (`?aba=`), e o FII da busca em `?ticker=`.
  */
 export function TelaFiis() {
@@ -228,8 +229,8 @@ export function TelaFiis() {
   const carteira = useMemoriaCarteiraFii()
   const { params } = useRota()
   const aba = params.get("aba")
-  const foraDaLista = aba === "busca" || aba === "carteira"
-  // Quem abre direto na Busca ou na Carteira também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
+  const foraDaLista = aba === "busca" || aba === "carteira" || aba === "retrospectiva"
+  // Quem abre direto na Busca, na Carteira ou na Retrospectiva também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
   useEffect(() => {
     if (!foraDaLista || base) return
     let viva = true
@@ -246,6 +247,7 @@ export function TelaFiis() {
         { id: "disponiveis", rotulo: "📋 FIIs Disponíveis", conteudo: <Disponiveis base={base} aoResponder={setBase} /> },
         { id: "busca", rotulo: "🔎 Busca de ativo", conteudo: <BuscaAtivoFii /> },
         { id: "carteira", rotulo: "💼 Carteira-modelo", conteudo: <AbaCarteiraFii mem={carteira} /> },
+        { id: "retrospectiva", rotulo: "📈 Retrospectiva", conteudo: <AbaRetrospectivaFii mem={carteira} /> },
       ]} />
     </div>
   )
