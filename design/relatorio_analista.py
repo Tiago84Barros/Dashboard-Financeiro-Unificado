@@ -275,7 +275,6 @@ def secao_relatorio(ticker: str, nome: str | None = None,
     except Exception as exc:  # noqa: BLE001 - a tela segue sem o relatório
         falha_de_acao("Não foi possível montar o relatório do analista agora.",
                       exc)
-        return (f"[Relatório de analista (regras) — {tk}]: falha ao montar "
-                f"({type(exc).__name__}).")
+        return ra.texto_de_falha(tk, exc)
     render_relatorio(rel)
     return ra.texto(rel)

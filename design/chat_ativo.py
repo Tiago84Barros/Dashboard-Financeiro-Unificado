@@ -11,47 +11,19 @@ from typing import Callable, Sequence
 
 import streamlit as st
 
+from core import chat_ativo_fluxo as fluxo
 from core.chat_memory import (
     clear_chat_history,
-    conversation_key,
     load_chat_history,
     save_chat_history,
     visible_chat_history,
 )
-from core.inteligencia_ativos import veredito
-from core.llm_ativo import chat_com_ativo
 from core.llm_b3 import llm_disponivel, provedores_disponiveis
-from core.llm_grounding import aviso_ancoragem
 from core.utils import escapar_cifrao
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 
 _PROVEDOR_LABEL = {"anthropic": "Claude", "openai": "OpenAI", "gemini": "Gemini",
                    "openrouter": "OpenRouter"}
-
-_SUGESTOES_PADRAO: dict[str, tuple[str, ...]] = {
-    "b3": (
-        "Quais são os principais riscos desta empresa hoje?",
-        "Como ela se compara aos pares do mesmo segmento?",
-        "O que os números não mostram sobre esta empresa?",
-    ),
-    "us": (
-        "Quais são os principais riscos desta empresa hoje?",
-        "Como ela se compara aos pares da mesma indústria?",
-        "O que sustenta (ou não) o score desta empresa?",
-    ),
-    "fii": (
-        "Quais são os principais riscos deste fundo hoje?",
-        "Como ele se compara a fundos do mesmo tipo?",
-        "O que o P/VP e o DY deste fundo escondem?",
-    ),
-}
-
-_PLACEHOLDER = {
-    "b3": "Pergunte sobre {tk} — resultados, múltiplos, pares, riscos…",
-    "us": "Pergunte sobre {tk} — demonstrações, múltiplos, pares, riscos…",
-    "fii": "Pergunte sobre {tk} — carteira, vacância, renda, pares…",
-}
-
 
 def _card_html(titulo: str, texto: str, accent: str) -> str:
     """Card CSS em UM único bloco — moldura e conteúdo nunca se separam."""
@@ -88,19 +60,13 @@ def render_chat_ativo(
     if not tk:
         return
 
-    rotulo = f"{tk} — {nome}" if nome else tk
     st.markdown("---")
-    st.markdown(f"#### 💬 Converse sobre {tk}")
-    st.markdown(_card_html(
-        f"Chat focado em {rotulo}",
-        "Pergunte sobre resultados, múltiplos, endividamento, pares, riscos e o que "
-        "falta de dado. A resposta usa apenas o que este app carregou sobre o ativo "
-        "e diz explicitamente quando uma informação não está disponível.",
-        accent,
-    ), unsafe_allow_html=True)
+    st.markdown(f"#### {fluxo.titulo(tk)}")
+    st.markdown(_card_html(fluxo.titulo_cartao(tk, nome), fluxo.INTRO, accent),
+                unsafe_allow_html=True)
 
     if not llm_disponivel():
-        st.info("Esta conversa não está disponível no momento.")
+        st.info(fluxo.SEM_PROVEDOR)
         aviso_lacuna("Nenhum provedor LLM configurado para o chat do ativo",
                      codigo="tela.inteligencia.chat_ativo_sem_provedor",
                      entidade=tk)
@@ -116,7 +82,7 @@ def render_chat_ativo(
     sig_key = f"chat_ativo_{mercado}_signature"
     signature = f"{mercado}:{tk}"
     anterior = st.session_state.get(sig_key)
-    memory_key = conversation_key("chat_ativo", signature)
+    memory_key = fluxo.chave_conversa(mercado, tk)
     if anterior is not None and anterior != signature:
         # Cada ativo tem sua própria conversa persistida; trocar de ativo não
         # apaga a anterior nem a mistura com o contexto atual.
@@ -130,8 +96,7 @@ def render_chat_ativo(
             clear_chat_history(memory_key, session_key=hist_key)
             st.rerun()
 
-    perguntas = tuple(sugestoes) if sugestoes else _SUGESTOES_PADRAO.get(
-        mercado, _SUGESTOES_PADRAO["b3"])
+    perguntas = tuple(sugestoes) if sugestoes else fluxo.sugestoes(mercado)
     sugerida = None
     if perguntas:
         colunas = st.columns(len(perguntas))
@@ -151,7 +116,7 @@ def render_chat_ativo(
             st.markdown(escapar_cifrao(mensagem["content"]))
 
     digitada = st.chat_input(
-        _PLACEHOLDER.get(mercado, _PLACEHOLDER["b3"]).format(tk=tk),
+        fluxo.placeholder(mercado, tk),
         key=f"chat_ativo_{mercado}_input",
     )
     pergunta = sugerida or digitada
@@ -163,27 +128,15 @@ def render_chat_ativo(
         st.markdown(escapar_cifrao(pergunta))
     with conversa.chat_message("assistant"):
         aviso = ""
-        with st.spinner(f"Consultando os dados de {tk}, pares e qualidade…"):
+        with st.spinner(fluxo.espera(tk)):
             try:
-                # O bloco do ativo já traz o noticiário dele; aqui entram macro,
-                # curva, câmbio, manchetes gerais e os pregões diários do
-                # próprio ativo (só B3/FII estão no COTAHIST) — premissa do app.
-                from core.contexto_mercado import bloco_contexto_mercado
-
-                contexto = build_context(pergunta) + "\n\n" + bloco_contexto_mercado(
-                    tickers_movimento=[tk] if mercado in ("b3", "fii") else ())
-                # O veredito da Inteligência dos Ativos para este ativo, e a
-                # resposta conferida contra ele.
-                avaliacoes: dict = {}
-                if mercado in veredito.MERCADOS:
-                    contexto, avaliacoes = veredito.anexar(
-                        contexto, [{"ticker": tk, "nome": nome or None}],
-                        mercado=mercado)
-                resposta = veredito.responder_coerente(
-                    lambda h, msg: chat_com_ativo(contexto, h, msg,
-                                                  mercado=mercado, ticker=tk),
-                    historico[:-1], pergunta, avaliacoes)
-                aviso = aviso_ancoragem(resposta, contexto, pergunta)
+                # Conjuntura, pregões do ativo e veredito da Inteligência dos
+                # Ativos: a mesma regra da web (core.chat_ativo_fluxo).
+                contexto, avaliacoes = fluxo.contexto(
+                    build_context(pergunta), mercado=mercado, tk=tk, nome=nome)
+                resposta, aviso = fluxo.responder(
+                    contexto, historico[:-1], pergunta, avaliacoes,
+                    mercado=mercado, tk=tk)
             except Exception as exc:  # provedor fora do ar, timeout, dado ausente
                 resposta = None
                 falha_de_acao("Não foi possível responder agora. Tente de novo em instantes.", exc)

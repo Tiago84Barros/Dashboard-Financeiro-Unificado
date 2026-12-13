@@ -1,0 +1,336 @@
+"""Chat do ativo (empresa americana) na API web (etapa 8). Dado sintético; LLM e banco simulados.
+
+Confere as travas da escrita (token, corpo, símbolo), o contexto montado no
+servidor com os mesmos insumos do Streamlit, o histórico gravado só no sucesso
+e que a regra é a mesma da barra do Streamlit (``core.chat_ativo_fluxo``).
+"""
+from __future__ import annotations
+
+import inspect
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+import api.chat_ativo as cha
+import api.chat_payload as cp
+import core.chat_ativo_fluxo as fluxo
+from api import seguranca_escrita
+from api.main import app
+from api.seguranca_escrita import CABECALHO, TOKEN
+from core import chat_repository, llm_b3
+
+cliente = TestClient(app, base_url="http://127.0.0.1")
+COM_TOKEN = {CABECALHO: TOKEN}
+DONO = "dono-sintetico"
+CHAVE = fluxo.chave_conversa("us", "USAA")
+LINHA = pd.Series({"symbol": "USAA", "name": "Alpha Corp"})
+ANALISE = {"financials": pd.DataFrame({"fiscal_year": [2023], "revenue": [10.0]}),
+           "preco_atual": 20.0}
+ROTA = "/api/chat/ativo/us/USAA"
+
+
+@pytest.fixture(autouse=True)
+def _sem_pendentes(monkeypatch):
+    monkeypatch.setattr(cp, "_pendentes", {})
+
+
+@pytest.fixture
+def banco(monkeypatch):
+    salvo: dict = {"conversas": {}, "uids": []}
+
+    def load(conversa, *, uid=None):
+        salvo["uids"].append(uid)
+        return list(salvo["conversas"].get(conversa, []))
+
+    def save(conversa, mensagens, *, uid=None):
+        salvo["uids"].append(uid)
+        salvo["conversas"][conversa] = list(mensagens)
+
+    def clear(conversa, *, uid=None):
+        salvo["uids"].append(uid)
+        salvo["conversas"].pop(conversa, None)
+
+    monkeypatch.setattr(chat_repository, "load", load)
+    monkeypatch.setattr(chat_repository, "save", save)
+    monkeypatch.setattr(chat_repository, "clear", clear)
+    return salvo
+
+
+@pytest.fixture
+def chat(monkeypatch, banco):
+    """Empresa, relatório, contexto e fluxo simulados; devolve o que cada um recebeu."""
+    import core.llm_context_ativo as lca
+    from core.inteligencia_ativos import relatorio_analista as ra
+
+    visto: dict = {}
+    monkeypatch.setattr(cp, "settings", SimpleNamespace(OWNER_USER_ID=DONO))
+    monkeypatch.setattr(cp, "_llm_disponivel", lambda: True)
+    monkeypatch.setattr(cha, "_empresa_us", lambda tk: (LINHA, ANALISE))
+    monkeypatch.setattr(ra, "montar_relatorio",
+                        lambda tk, nome, setor, *, mercado: ("REL", tk, nome, setor, mercado))
+    monkeypatch.setattr(ra, "texto", lambda rel: f"RELATÓRIO {rel}")
+
+    def base(symbol, *, user_question, row, financials, current_price, relatorio):
+        visto.update(symbol=symbol, user_question=user_question, row=row,
+                     financials=financials, current_price=current_price, relatorio=relatorio)
+        return "BASE"
+
+    def contexto(texto, *, mercado, tk, nome=""):
+        visto.update(base=texto, mercado=mercado, tk=tk, nome=nome)
+        return "CONTEXTO", {"USAA": {}}
+
+    def responder(context, history, pergunta, avaliacoes, *, mercado, tk):
+        visto.update(contexto=context, anterior=list(history), pergunta=pergunta,
+                     avaliacoes=avaliacoes, interativo=llm_b3._sessao_interativa())
+        return f"resposta a {pergunta}", "aviso sintético"
+
+    monkeypatch.setattr(lca, "build_us_ativo_context", base)
+    monkeypatch.setattr(fluxo, "contexto", contexto)
+    monkeypatch.setattr(fluxo, "responder", responder)
+    return visto
+
+
+def _perguntar(texto="Como está a dívida?", rota=ROTA, **extra):
+    return cliente.post(f"{rota}/mensagem", json={"pergunta": texto, **extra},
+                        headers=COM_TOKEN)
+
+
+def test_post_sem_token_leva_403(chat, banco):
+    for cabecalhos in ({}, {CABECALHO: "errado"}):
+        for rota in (f"{ROTA}/mensagem", f"{ROTA}/limpar"):
+            r = cliente.post(rota, json={"pergunta": "oi"}, headers=cabecalhos)
+            assert r.status_code == 403
+            assert r.json() == {"detail": seguranca_escrita.RECUSADO}
+    assert banco["conversas"] == {}
+    assert "pergunta" not in chat
+
+
+@pytest.mark.parametrize("corpo", [
+    {"pergunta": ""},
+    {"pergunta": "x" * 4001},
+    {"pergunta": "oi", "user_id": "outro"},
+    {"pergunta": "oi", "valores_reais": True},
+    {"pergunta": "oi", "ticker": "USBB"},
+    {},
+])
+def test_corpo_invalido_leva_422_sem_chamar_a_llm(chat, banco, corpo):
+    r = cliente.post(f"{ROTA}/mensagem", json=corpo, headers=COM_TOKEN)
+    assert r.status_code == 422
+    assert "pergunta" not in chat
+    assert banco["conversas"] == {}
+
+
+@pytest.mark.parametrize("simbolo", ["US$A", "A" * 13, "US%20A"])
+def test_simbolo_fora_do_formato_leva_422(chat, banco, simbolo):
+    assert cliente.get(f"/api/chat/ativo/us/{simbolo}").status_code == 422
+    assert _perguntar(rota=f"/api/chat/ativo/us/{simbolo}").status_code == 422
+    r = cliente.post(f"/api/chat/ativo/us/{simbolo}/limpar", headers=COM_TOKEN)
+    assert r.status_code == 422
+    assert "pergunta" not in chat and banco["conversas"] == {}
+
+
+def test_so_o_mercado_americano_tem_rota():
+    assert cliente.get("/api/chat/ativo/b3/USAA").status_code == 404
+    with pytest.raises(ValueError):
+        cha.responder("b3", "USAA", "oi")
+    assert cha.montar_chat("fii", "USAA")["tem_posicoes"] is False
+
+
+def test_get_devolve_textos_do_fluxo_e_quantas_mensagens_lembra(chat, banco):
+    banco["conversas"][CHAVE] = [{"role": "user", "content": "antes"},
+                                 {"role": "assistant", "content": "ok"}]
+    out = cliente.get("/api/chat/ativo/us/usaa").json()
+    assert out["titulo"] == fluxo.titulo("USAA") == "💬 Converse sobre USAA"
+    assert out["intro"] == fluxo.INTRO and "<" not in out["intro"]
+    assert out["placeholder"] == fluxo.placeholder("us", "USAA")
+    assert out["espera"] == fluxo.espera("USAA")
+    assert out["sugestoes"] == list(fluxo.SUGESTOES_PADRAO["us"])
+    assert out["tem_posicoes"] is True and out["disponivel"] is True
+    assert out["mensagem_indisponivel"] == fluxo.SEM_PROVEDOR
+    assert out["lembradas"] == 2 and out["aviso_memoria"] is None
+    assert banco["uids"] == [DONO]
+
+
+def test_pergunta_monta_o_contexto_do_streamlit_e_grava(chat, banco):
+    banco["conversas"][CHAVE] = [{"role": "user", "content": "antes"},
+                                 {"role": "assistant", "content": "ok"}]
+    r = _perguntar("Como está a dívida?")
+    assert r.status_code == 200
+    assert r.json() == {"resposta": "resposta a Como está a dívida?",
+                        "aviso_ancoragem": "aviso sintético",
+                        "aviso_memoria": None, "lembradas": 4}
+    # Os mesmos insumos de build_us_ativo_context que a aba 🔍 Empresa passa.
+    assert chat["symbol"] == "USAA" and chat["user_question"] == "Como está a dívida?"
+    assert chat["row"] is LINHA and chat["financials"] is ANALISE["financials"]
+    assert chat["current_price"] == 20.0
+    assert chat["relatorio"] == "RELATÓRIO ('REL', 'USAA', 'Alpha Corp', None, 'us')"
+    assert (chat["base"], chat["mercado"], chat["tk"], chat["nome"]) == (
+        "BASE", "us", "USAA", "Alpha Corp")
+    assert chat["contexto"] == "CONTEXTO" and chat["avaliacoes"] == {"USAA": {}}
+    assert chat["anterior"] == [{"role": "user", "content": "antes"},
+                                {"role": "assistant", "content": "ok"}]
+    assert chat["interativo"] is True
+    assert banco["conversas"][CHAVE][-2:] == [
+        {"role": "user", "content": "Como está a dívida?"},
+        {"role": "assistant", "content": "resposta a Como está a dívida?"}]
+    assert set(banco["uids"]) == {DONO}
+
+
+def test_relatorio_que_falha_vai_nomeado_ao_contexto(chat, banco, monkeypatch, caplog):
+    from core.inteligencia_ativos import relatorio_analista as ra
+
+    def quebra(*a, **k):
+        raise RuntimeError("detalhe-privado")
+
+    monkeypatch.setattr(ra, "montar_relatorio", quebra)
+    caplog.set_level("WARNING", logger="api")
+    assert _perguntar().status_code == 200
+    assert chat["relatorio"] == (
+        "[Relatório de analista (regras) — USAA]: falha ao montar (RuntimeError).")
+    for reg in caplog.records:
+        assert reg.exc_info is None and "detalhe-privado" not in reg.getMessage()
+
+
+def test_empresa_indisponivel_nao_chama_a_llm(chat, banco, monkeypatch):
+    from api.comum import TelaIndisponivel
+
+    def fora(tk):
+        raise TelaIndisponivel("Empresa fora da vitrine.")
+
+    monkeypatch.setattr(cha, "_empresa_us", fora)
+    r = _perguntar()
+    assert r.status_code == 503 and r.json()["detail"] == "Empresa fora da vitrine."
+    assert "pergunta" not in chat and banco["conversas"] == {}
+
+
+def test_falha_do_provedor_nao_grava_e_nao_vaza_detalhe(chat, banco, monkeypatch, caplog):
+    def quebra(*a, **k):
+        raise RuntimeError("segredo-do-provedor")
+
+    monkeypatch.setattr(fluxo, "responder", quebra)
+    caplog.set_level("WARNING", logger="api")
+    r = _perguntar()
+    assert r.status_code == 503
+    assert r.json()["detail"] == fluxo.FALHA_RESPOSTA
+    assert "segredo" not in r.text
+    assert banco["conversas"] == {}
+    for reg in caplog.records:
+        assert reg.exc_info is None and "segredo" not in reg.getMessage()
+
+
+def test_sem_provedor_nao_chama_a_llm(chat, banco, monkeypatch):
+    monkeypatch.setattr(cp, "_llm_disponivel", lambda: False)
+    assert cliente.get(ROTA).json()["disponivel"] is False
+    r = _perguntar()
+    assert r.status_code == 503 and r.json()["detail"] == fluxo.SEM_PROVEDOR
+    assert "pergunta" not in chat
+
+
+def test_limpar_apaga_so_a_conversa_do_ativo(chat, banco):
+    outra = fluxo.chave_conversa("us", "USBB")
+    banco["conversas"][CHAVE] = [{"role": "user", "content": "x"}]
+    banco["conversas"][outra] = [{"role": "user", "content": "y"}]
+    r = cliente.post(f"{ROTA}/limpar", headers=COM_TOKEN)
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert CHAVE not in banco["conversas"] and outra in banco["conversas"]
+
+
+# -- leitura da empresa ----------------------------------------------------------------
+
+def _empresa(monkeypatch, *, offline=False, universo=None, analise=None):
+    import core.analise_empresa_eua as aee
+    import core.market_companies as mc
+    import core.us_data as us
+    from api import empresas_americanas_payload as eua
+
+    monkeypatch.setattr(eua, "_offline", lambda: offline)
+    monkeypatch.setattr(eua, "_universo", universo or (
+        lambda: pd.DataFrame({"symbol": ["USAA", "USBB"], "name": ["Alpha Corp", "Beta"]})))
+    monkeypatch.setattr(mc, "localize_us_company_frame", lambda df: df)
+    monkeypatch.setattr(us, "company_financials", lambda s: "FIN")
+    monkeypatch.setattr(us, "company_market_data", lambda s: "MKT")
+    monkeypatch.setattr(aee, "montar_analise", analise or (
+        lambda s, row, fin, mkt: {"symbol": s, "nome": row["name"], "fin": fin, "mkt": mkt}))
+
+
+def test_empresa_le_a_mesma_linha_e_analise_da_tela(monkeypatch):
+    _empresa(monkeypatch)
+    row, analise = cha._empresa_us("USAA")
+    assert row["name"] == "Alpha Corp"
+    assert analise == {"symbol": "USAA", "nome": "Alpha Corp", "fin": "FIN", "mkt": "MKT"}
+
+
+def test_empresa_fora_da_vitrine_ou_offline_vira_mensagem_da_tela(monkeypatch):
+    from api import empresas_americanas_payload as eua
+    from api.comum import TelaIndisponivel
+    from core.analise_empresa_eua import MSG_FORA_DA_VITRINE
+
+    _empresa(monkeypatch)
+    with pytest.raises(TelaIndisponivel, match=MSG_FORA_DA_VITRINE):
+        cha._empresa_us("USCC")
+    _empresa(monkeypatch, offline=True)
+    with pytest.raises(TelaIndisponivel, match=eua.VAZIO_OFFLINE_EMPRESA):
+        cha._empresa_us("USAA")
+
+    def quebra(*a, **k):
+        raise RuntimeError("x")
+
+    _empresa(monkeypatch, analise=quebra)
+    with pytest.raises(TelaIndisponivel, match=eua.AVISO_FALHA_EMPRESA):
+        cha._empresa_us("USAA")
+
+
+# -- regra única com o Streamlit -------------------------------------------------------
+
+def test_streamlit_usa_o_mesmo_fluxo():
+    import design.chat_ativo as barra
+    fonte = inspect.getsource(barra.render_chat_ativo)
+    for trecho in ("fluxo.chave_conversa(mercado, tk)", "fluxo.contexto(",
+                   "fluxo.responder(", "fluxo.sugestoes(mercado)",
+                   "fluxo.placeholder(mercado, tk)", "fluxo.titulo(tk)"):
+        assert trecho in fonte
+
+
+def test_chave_igual_a_do_streamlit_antes_da_mudanca():
+    from core.chat_memory import conversation_key
+    assert CHAVE == conversation_key("chat_ativo", "us:USAA")
+
+
+def test_contexto_soma_conjuntura_e_veredito(monkeypatch):
+    import core.contexto_mercado as cm
+    from core.inteligencia_ativos import veredito
+
+    pedidos: list = []
+    monkeypatch.setattr(cm, "bloco_contexto_mercado",
+                        lambda *, tickers_movimento: pedidos.append(tuple(tickers_movimento)) or "MERCADO")
+    monkeypatch.setattr(veredito, "anexar",
+                        lambda texto, itens, *, mercado: (texto + "|VEREDITO", {"USAA": itens}))
+    texto, aval = fluxo.contexto("ATIVO", mercado="us", tk="USAA", nome="Alpha Corp")
+    assert texto == "ATIVO\n\nMERCADO|VEREDITO"
+    assert aval == {"USAA": [{"ticker": "USAA", "nome": "Alpha Corp"}]}
+    # Pregões diários só para B3/FII (COTAHIST); o americano não pede.
+    fluxo.contexto("ATIVO", mercado="b3", tk="AAAA3")
+    assert pedidos == [(), ("AAAA3",)]
+
+
+def test_responder_confere_contra_o_veredito_e_ancora(monkeypatch):
+    from core.inteligencia_ativos import veredito
+
+    chamadas: list = []
+    monkeypatch.setattr(fluxo, "chat_com_ativo",
+                        lambda ctx, h, msg, **k: chamadas.append((ctx, list(h), msg, k)) or "RESPOSTA")
+    monkeypatch.setattr(veredito, "responder_coerente",
+                        lambda gerar, hist, pergunta, aval: gerar(hist, pergunta))
+    monkeypatch.setattr(fluxo, "aviso_ancoragem", lambda r, c, p: f"ancora {r} {c} {p}")
+    resposta, aviso = fluxo.responder("CTX", [{"role": "user", "content": "a"}], "Pergunta?",
+                                      {}, mercado="us", tk="USAA")
+    assert resposta == "RESPOSTA" and aviso == "ancora RESPOSTA CTX Pergunta?"
+    assert chamadas == [("CTX", [{"role": "user", "content": "a"}], "Pergunta?",
+                         {"mercado": "us", "ticker": "USAA"})]
+
+
+def test_empresa_americana_nao_diz_mais_que_o_chat_fica_no_streamlit():
+    from api import empresas_americanas_payload as eua
+    assert "chat" not in eua.NOTA_STREAMLIT

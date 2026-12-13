@@ -206,9 +206,9 @@ def test_chat_do_ativo_pergunta_nova_fica_acima_da_barra(monkeypatch):
     monkeypatch.setattr(chat, "llm_disponivel", lambda: True)
     monkeypatch.setattr(chat, "provedores_disponiveis", lambda: ["anthropic"])
     _memoria(monkeypatch, chat)
-    monkeypatch.setattr(chat, "chat_com_ativo",
+    monkeypatch.setattr(chat.fluxo, "chat_com_ativo",
                         lambda _ctx, _hist, _perg, **_k: "Resposta nova")
-    monkeypatch.setattr(chat.veredito, "anexar",
+    monkeypatch.setattr(chat.fluxo.veredito, "anexar",
                         lambda contexto, *_a, **_k: (contexto, {}))
     monkeypatch.setattr(contexto_mercado, "bloco_contexto_mercado",
                         lambda *_a, **_k: "MERCADO")

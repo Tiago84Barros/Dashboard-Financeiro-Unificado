@@ -60,3 +60,11 @@ export const buscarChatPortfolioEua = () => buscarJson<ChatInfo>(CHAT_PORTFOLIO)
 export const enviarChatPortfolioEua = (pergunta: string, cenario: Record<string, number> = {}) =>
   postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta, cenario })
 export const limparChatPortfolioEua = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
+
+// Chat "💬 Converse sobre {ticker}" da análise da empresa: uma conversa por
+// ativo, guardada no servidor; a escrita é só o histórico, com o token.
+const chatAtivo = (symbol: string) => `/api/chat/ativo/us/${encodeURIComponent(symbol)}`
+export const buscarChatAtivoEua = (symbol: string) => buscarJson<ChatInfo>(chatAtivo(symbol))
+export const enviarChatAtivoEua = (symbol: string, pergunta: string) =>
+  postarJson<RespostaChat>(`${chatAtivo(symbol)}/mensagem`, { pergunta })
+export const limparChatAtivoEua = (symbol: string) => postarJson<{ ok: boolean }>(`${chatAtivo(symbol)}/limpar`)

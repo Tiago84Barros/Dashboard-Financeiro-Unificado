@@ -283,7 +283,7 @@ def test_chat_da_interface_lembra_sem_renderizar_passado(monkeypatch):
         captured.append(history)
         return "Resposta nova sintética"
 
-    monkeypatch.setattr(view, "chat_com_ativo", llm)
+    monkeypatch.setattr(view.fluxo, "chat_com_ativo", llm)
     app = AppTest.from_string('''
 import time
 import streamlit as st

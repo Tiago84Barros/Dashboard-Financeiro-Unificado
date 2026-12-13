@@ -2,6 +2,7 @@ import { useState } from "react"
 import type { FormEvent } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { Chat } from "@/kit/Chat"
 import { GraficoBarras } from "@/kit/GraficoBarras"
 import { GraficoLinha } from "@/kit/GraficoLinha"
 import { GraficoRadar } from "@/kit/GraficoRadar"
@@ -10,7 +11,7 @@ import { Secao } from "@/kit/Secao"
 import { useRota } from "@/lib/rota"
 import { corDoTom } from "@/lib/tons"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
-import { buscarCandidatos, buscarEmpresa } from "./api"
+import { buscarCandidatos, buscarChatAtivoEua, buscarEmpresa, enviarChatAtivoEua, limparChatAtivoEua } from "./api"
 import type { AnaliseEmpresa, BuscaEmpresa, CardAnalise, SerieAnual } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -239,9 +240,27 @@ function Analise({ d }: { d: AnaliseEmpresa }) {
       <Secao titulo="🏗️ Estrutura de Capital"><Cards id="estrutura" cards={d.estrutura ?? []} colunas={3} /></Secao>
       <Secao titulo="🏆 Score e critérios de avaliação"><Score d={d} /></Secao>
 
+      <ChatAtivo symbol={d.symbol} />
+
       <p className="mt-6 rounded-lg border px-3 py-2 text-xs" style={{ ...borda, ...suave }}>{d.nota_streamlit}</p>
       <DetalhesTecnicos detalhes={d.detalhes} />
     </div>
+  )
+}
+
+/** O chat do ativo fecha a análise, como no Streamlit; uma conversa por empresa. */
+function ChatAtivo({ symbol }: { symbol: string }) {
+  return (
+    <CarregaDados buscar={() => buscarChatAtivoEua(symbol)} chave={`chat-ativo-us-${symbol}`}>
+      {(info) => (
+        <Chat
+          info={info}
+          rotulo={`Chat sobre ${symbol}`}
+          enviar={(pergunta) => enviarChatAtivoEua(symbol, pergunta)}
+          limpar={() => limparChatAtivoEua(symbol)}
+        />
+      )}
+    </CarregaDados>
   )
 }
 
