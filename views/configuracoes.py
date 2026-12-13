@@ -30,6 +30,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
+from core import diagnostico_ambiente as diag
 from core.auth import encerrar_sessao, esta_autenticado
 from core.config import settings
 from core.database import get_database_storage_status, get_db_status
@@ -390,22 +391,9 @@ def _render_investimentos() -> None:
 # Tab 3 — Atualizar Dados Financeiros
 # ═══════════════════════════════════════════════════════════════════════════════
 
-_FRESHNESS_ICON = {
-    "updated":       "✅",
-    "attention":     "🟡",
-    "outdated":      "🔴",
-    "never_updated": "⚪",
-    "error":         "❌",
-    "skipped":       "⚪",
-}
-_FRESHNESS_LABEL = {
-    "updated":       "Atualizado",
-    "attention":     "Atenção",
-    "outdated":      "Desatualizado",
-    "never_updated": "Nunca atualizado",
-    "error":         "Erro",
-    "skipped":       "Ignorado",
-}
+# Rótulos, contadores e linhas das abas 🔄 Dados de mercado e 🗄️ Banco de
+# dados moram em ``core/diagnostico_ambiente.py``, a mesma regra que a tela web
+# usa (``api/diagnosticos_payload.py``).
 
 
 _CONFIG_CSS = """
@@ -621,15 +609,19 @@ def _render_atualizacao() -> None:
         )
         return
 
-    from data_pipeline.utils.db_utils import ensure_pipeline_tables, table_exists
+    from data_pipeline.utils.db_utils import ensure_pipeline_tables
+    from etl.schema_setup import inspecionar_tabelas
 
-    pipeline_ok = (
-        table_exists("data_update_registry")
-        and table_exists("data_update_logs")
-        and table_exists("data_freshness_status")
-    )
+    presenca = inspecionar_tabelas(diag.TABELAS_PIPELINE)
+    if presenca is None:
+        # Banco fora do ar não é "pipeline não inicializado": sem botão de criar.
+        st.warning(
+            "Não foi possível consultar o banco agora. Tente de novo em instantes.",
+            icon="⚠️",
+        )
+        return
 
-    if not pipeline_ok:
+    if not all(presenca.values()):
         st.warning(
             "As tabelas do pipeline ainda não foram criadas. "
             "Isso acontece uma única vez.",
@@ -648,26 +640,29 @@ def _render_atualizacao() -> None:
 
     from data_pipeline.orchestrator import get_last_global_update
     from data_pipeline.update_registry import get_registry, seed_registry
-    from data_pipeline.utils.date_utils import fmt_datetime_br
 
     seed_registry()
-    # get_registry JOIN já traz freshness + description + frequency em uma única query
-    registry_list = get_registry(active_only=True)
-    ultima = get_last_global_update()
+    # get_registry JOIN já traz freshness + description + frequency em uma única query.
+    # Modo estrito: leitura que falha não vira "nenhuma fonte" nem "tudo em dia".
+    try:
+        registry_list = get_registry(active_only=True, estrito=True)
+        ultima = get_last_global_update(estrito=True)
+    except Exception:  # noqa: BLE001 -- o aviso abaixo é a resposta
+        st.warning(
+            "Não foi possível consultar o banco agora. Tente de novo em instantes.",
+            icon="⚠️",
+        )
+        return
 
     # ── Resumo compacto ────────────────────────────────────────────────────────
-    ok_count  = sum(1 for s in registry_list if (s.get("freshness_status") or "never_updated") == "updated")
-    bad_count = sum(1 for s in registry_list if (s.get("freshness_status") or "never_updated") in
-                    ("outdated", "error", "never_updated", "attention"))
-    total_count = len(registry_list)
-    ultima_fmt = fmt_datetime_br(ultima) if ultima else "Nunca"
-    detalhe_bad = "Tudo em dia" if bad_count == 0 else f"{bad_count} fonte(s) exigem atenção"
+    resumo = diag.resumo_fontes(registry_list, ultima)
 
     st.markdown(
         '<div class="upd-card-grid">'
-        + _update_summary_card_html("Fontes OK", str(ok_count), f"{total_count} fontes ativas monitoradas", "ok")
-        + _update_summary_card_html("Precisam atualizar", str(bad_count), detalhe_bad, "warn" if bad_count else "ok")
-        + _update_summary_card_html("Última atualização (BRT)", ultima_fmt, "Horário de Brasília", "info")
+        + _update_summary_card_html("Fontes OK", str(resumo["ok"]), resumo["detalhe_ok"], "ok")
+        + _update_summary_card_html("Precisam atualizar", str(resumo["precisam"]),
+                                    resumo["detalhe_precisam"], resumo["tom_precisam"])
+        + _update_summary_card_html("Última atualização (BRT)", resumo["ultima"], "Horário de Brasília", "info")
         + "</div>",
         unsafe_allow_html=True,
     )
@@ -676,17 +671,14 @@ def _render_atualizacao() -> None:
 
     # ── O que cada fonte atualiza ──────────────────────────────────────────────
     with st.expander("ℹ️ O que é atualizado ao clicar em 'Atualizar tudo'?"):
-        st.markdown("""
-| O que é atualizado | Frequência |
-|---|---|
-| **Cotações** — preços históricos de ações e FIIs | Diária |
-| **Indicadores macroeconômicos** — SELIC, IPCA, câmbio, PIB, balança comercial, ICC e dívida pública | Diária |
-| **Macro consolidado** — série histórica anual dos mesmos indicadores | Mensal |
-| **Documentos corporativos** — fatos relevantes, resultados trimestrais e atas de empresas listadas | Semanal |
-
-> Transações, operações e proventos **não** são atualizados automaticamente —
-> eles vêm de importação manual (aba **🔁 Atualização de dados › 💳 Controle Financeiro**) ou lançamento direto no app.
-        """)
+        linhas_md = "\n".join(
+            f"| **{nome}** — {detalhe} | {freq} |"
+            for nome, detalhe, freq in diag.EXPLICACAO_ATUALIZACAO
+        )
+        st.markdown(
+            "| O que é atualizado | Frequência |\n|---|---|\n" + linhas_md
+            + "\n\n> " + diag.NOTA_ATUALIZACAO
+        )
 
     # ── Botões de execução ─────────────────────────────────────────────────────
     col_run, col_force = st.columns([1, 1])
@@ -708,32 +700,8 @@ def _render_atualizacao() -> None:
     st.divider()
 
     # ── Tabela de fontes ───────────────────────────────────────────────────────
-    _FREQ_LABEL = {
-        "diario": "Diária", "semanal": "Semanal", "mensal": "Mensal",
-        "trimestral": "Trimestral", "manual": "Manual",
-    }
-
     if registry_list:
-        dados = []
-        for s in registry_list:
-            fs   = s.get("freshness_status") or "never_updated"
-            icon = _FRESHNESS_ICON.get(fs, "?")
-            lbl  = _FRESHNESS_LABEL.get(fs, fs)
-            err  = (s.get("last_error_message") or "")[:80]
-            desc = s.get("description") or "—"
-            freq = s.get("frequency") or "—"
-            try:
-                registros = int(s.get("last_records_inserted") or 0)
-            except (TypeError, ValueError):
-                registros = 0
-            dados.append({
-                "O que atualiza":   desc[:60] + "…" if len(desc) > 60 else desc,
-                "Frequência":       _FREQ_LABEL.get(freq, freq),
-                "Status":           f"{icon} {lbl}",
-                "Última OK":        fmt_datetime_br(s.get("last_success_at")),
-                "Registros":        registros,
-                "Erro":             err,
-            })
+        dados = [diag.linha_fonte(s) for s in registry_list]
         st.dataframe(
             pd.DataFrame(dados),
             width="stretch",
@@ -754,10 +722,10 @@ def _render_atualizacao() -> None:
         )
 
     # ── Executar job individual ────────────────────────────────────────────────
-    registry = get_registry(active_only=True)
+    registry = registry_list
     # Importações manuais (frequency='manual') não rodam pelo orquestrador.
     # Filtramos do expander de execução individual para não exibir botão inerte.
-    runnable = [it for it in registry if (it.get("frequency") or "").lower() != "manual"]
+    runnable = diag.fontes_executaveis(registry)
     if runnable:
         with st.expander("▶ Executar fonte individualmente"):
             cols = st.columns(min(len(runnable), 3))
@@ -770,26 +738,16 @@ def _render_atualizacao() -> None:
     # ── Log de execuções ───────────────────────────────────────────────────────
     with st.expander("📋 Log de execuções recentes"):
         from data_pipeline.orchestrator import get_recent_update_logs
-        logs = get_recent_update_logs(limit=20)
-        if logs:
-            _STATUS_ICON = {"success": "✅", "partial_success": "🟡",
-                            "skipped": "⚪", "failed": "❌", "running": "🔵", "error": "❌"}
-            log_dados = []
-            for lg in logs:
-                s = lg.get("status", "?")
-                log_dados.append({
-                    "Início":  fmt_datetime_br(lg.get("started_at")),
-                    "Job":     lg.get("job_name", "—"),
-                    "Status":  f"{_STATUS_ICON.get(s, '?')} {s}",
-                    "Inserts": int(lg.get("records_inserted") or 0),
-                    "Falhas":  int(lg.get("records_failed") or 0),
-                    "Tempo":   f"{lg.get('execution_time_seconds', 0):.1f}s"
-                               if lg.get("execution_time_seconds") else "—",
-                    "Erro":    (lg.get("error_message") or "")[:60],
-                })
-            st.dataframe(pd.DataFrame(log_dados), width="stretch", hide_index=True)
+        try:
+            logs = get_recent_update_logs(limit=20, estrito=True)
+        except Exception:  # noqa: BLE001 -- falha não é "nenhum log"
+            st.warning("Não foi possível ler o log agora.", icon="⚠️")
         else:
-            st.caption("Nenhum log registrado.")
+            if logs:
+                log_dados = [diag.linha_log(lg) for lg in logs]
+                st.dataframe(pd.DataFrame(log_dados), width="stretch", hide_index=True)
+            else:
+                st.caption("Nenhum log registrado.")
 
 
 def _executar_pipeline(update_group: str, force: bool) -> None:
@@ -836,6 +794,26 @@ def _executar_pipeline(update_group: str, force: bool) -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 # Tab 3 — Informações do BD
 # ═══════════════════════════════════════════════════════════════════════════════
+
+def _render_presenca_schema(schema: dict) -> None:
+    total = schema["total"]
+    existentes = schema["existentes"]
+    ausentes = len(schema["ausentes"])
+
+    col_p, col_b = st.columns([3, 1])
+    with col_p:
+        st.progress(existentes / total if total else 0)
+        st.caption(f"{existentes}/{total} tabelas presentes")
+    with col_b:
+        if ausentes > 0:
+            if st.button(f"Criar {ausentes} tabela(s)", type="primary", width="stretch"):
+                _executar_criar_schema()
+        else:
+            st.success("Schema completo ✓")
+
+    if ausentes > 0:
+        st.caption(f"Ausentes: {', '.join(schema['ausentes'])}")
+
 
 def _render_banco() -> None:
     status = get_db_status()
@@ -890,7 +868,7 @@ def _render_banco() -> None:
         )
         _render_storage_health(show_header=False)
 
-    from etl.schema_setup import TABELAS_ESPERADAS, verificar_schema
+    from etl.schema_setup import TABELAS_ESPERADAS, inspecionar_schema
 
     with st.container(border=True, key="cfg_database_schema"):
         _render_workflow_header(
@@ -899,26 +877,13 @@ def _render_banco() -> None:
             "Verificação", "Ação confirmada",
         )
         with st.spinner("Verificando schema…"):
-            presenca = verificar_schema()
+            presenca = inspecionar_schema()
 
-        total = len(TABELAS_ESPERADAS)
-        existentes = sum(1 for v in presenca.values() if v)
-        ausentes = total - existentes
-
-        col_p, col_b = st.columns([3, 1])
-        with col_p:
-            st.progress(existentes / total if total else 0)
-            st.caption(f"{existentes}/{total} tabelas presentes")
-        with col_b:
-            if ausentes > 0:
-                if st.button(f"Criar {ausentes} tabela(s)", type="primary", width="stretch"):
-                    _executar_criar_schema()
-            else:
-                st.success("Schema completo ✓")
-
-        if ausentes > 0:
-            faltando = [t for t in TABELAS_ESPERADAS if not presenca[t]]
-            st.caption(f"Ausentes: {', '.join(faltando)}")
+        if presenca is None:
+            # Banco fora do ar não é "0/N tabelas": sem leitura, sem botão de criar.
+            st.warning("Não foi possível verificar o schema agora.")
+        else:
+            _render_presenca_schema(diag.resumo_schema(presenca, TABELAS_ESPERADAS))
 
     with st.container(border=True, key="cfg_database_imports"):
         _render_workflow_header(
@@ -953,52 +918,22 @@ def _render_storage_health(*, show_header: bool = True) -> None:
         )
         return
 
-    status = storage.get("status", "unknown")
-    used_mb = float(storage.get("used_mb", 0.0))
-    limit_mb = float(storage.get("limit_mb", 0.0))
-    remaining_mb = float(storage.get("remaining_mb", 0.0))
-    pct_used = float(storage.get("pct_used", 0.0))
-
-    if status == "danger":
-        st.error(storage.get("message"))
-    elif status in {"critical", "attention"}:
-        st.warning(storage.get("message"))
-    else:
-        st.success(storage.get("message"))
-
-    # Tons dos cards conforme o status de uso. "Uso atual" e "Espaço livre"
-    # acompanham o nível de risco; "Limite monitorado" é sempre informacional.
-    if status == "danger":
-        tone_uso, tone_livre = "warn", "warn"
-    elif status in {"critical", "attention"}:
-        tone_uso, tone_livre = "warn", "warn"
-    else:
-        tone_uso, tone_livre = "ok", "ok"
-
-    detalhe_uso = f"{pct_used:.1f}% da cota monitorada"
-    detalhe_limite = (
-        "Plano Free do Supabase — ajustável por `SUPABASE_DB_LIMIT_MB`"
-    )
-    if remaining_mb < 50:
-        detalhe_livre = "Margem apertada — planejar limpeza ou upgrade"
-    elif remaining_mb < 150:
-        detalhe_livre = "Margem confortável, mas vale acompanhar"
-    else:
-        detalhe_livre = "Margem ampla para novos dados"
+    # Tons e textos dos cards: ``core/diagnostico_ambiente.py``. "Uso atual" e
+    # "Espaço livre" acompanham o nível de risco; "Limite monitorado" é sempre
+    # informacional.
+    cap = diag.cartoes_capacidade(storage)
+    {"erro": st.error, "alerta": st.warning}.get(cap["nivel"], st.success)(cap["mensagem"])
 
     st.markdown(
         '<div class="upd-card-grid">'
-        + _update_summary_card_html("Uso atual", f"{used_mb:.1f} MB", detalhe_uso, tone_uso)
-        + _update_summary_card_html("Limite monitorado", f"{limit_mb:.0f} MB", detalhe_limite, "info")
-        + _update_summary_card_html("Espaço livre", f"{remaining_mb:.1f} MB", detalhe_livre, tone_livre)
+        + _update_summary_card_html("Uso atual", cap["uso"]["valor"], cap["uso"]["detalhe"], cap["uso"]["tom"])
+        + _update_summary_card_html("Limite monitorado", cap["limite"]["valor"], cap["limite"]["detalhe"], "info")
+        + _update_summary_card_html("Espaço livre", cap["livre"]["valor"], cap["livre"]["detalhe"], cap["livre"]["tom"])
         + "</div>",
         unsafe_allow_html=True,
     )
 
-    st.progress(
-        min(max(pct_used / 100, 0.0), 1.0),
-        text=f"{pct_used:.1f}% da cota monitorada",
-    )
+    st.progress(cap["pct"] / 100, text=cap["pct_texto"])
 
     top_tables = storage.get("top_tables") or []
     if top_tables:

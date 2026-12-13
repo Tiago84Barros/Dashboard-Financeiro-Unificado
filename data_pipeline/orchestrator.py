@@ -231,11 +231,18 @@ def get_update_status() -> list[dict]:
         return []
 
 
-def get_recent_update_logs(limit: int = 50) -> list[dict]:
-    """Retorna os logs mais recentes de execução."""
+def get_recent_update_logs(limit: int = 50, *, estrito: bool = False) -> list[dict]:
+    """
+    Retorna os logs mais recentes de execução.
+
+    Com ``estrito=True`` a falha é relançada em vez de virar ``[]`` (telas de
+    diagnóstico: banco inacessível não é "nenhum log registrado").
+    """
     from data_pipeline.utils.db_utils import get_pipeline_engine, table_exists
     engine = get_pipeline_engine()
-    if engine is None or not table_exists("data_update_logs"):
+    if estrito and engine is None:
+        raise RuntimeError("banco do pipeline indisponível")
+    if engine is None or (not estrito and not table_exists("data_update_logs")):
         return []
     try:
         with engine.connect() as conn:
@@ -246,6 +253,9 @@ def get_recent_update_logs(limit: int = 50) -> list[dict]:
             """), {"lim": limit}).fetchall()
             return [dict(r._mapping) for r in rows]
     except Exception as exc:
+        if estrito:
+            logger.warning("get_recent_update_logs: %s", type(exc).__name__)
+            raise
         logger.warning("get_recent_update_logs: %s", exc)
         return []
 
@@ -257,11 +267,18 @@ def get_outdated_sources() -> list[dict]:
             ("outdated", "error", "never_updated")]
 
 
-def get_last_global_update() -> datetime | None:
-    """Retorna o timestamp da última execução com sucesso em qualquer fonte."""
+def get_last_global_update(*, estrito: bool = False) -> datetime | None:
+    """
+    Retorna o timestamp da última execução com sucesso em qualquer fonte.
+
+    Com ``estrito=True`` a falha é relançada em vez de virar ``None`` (telas de
+    diagnóstico: banco inacessível não é "nunca atualizado").
+    """
     from data_pipeline.utils.db_utils import get_pipeline_engine, table_exists
     engine = get_pipeline_engine()
-    if engine is None or not table_exists("data_freshness_status"):
+    if estrito and engine is None:
+        raise RuntimeError("banco do pipeline indisponível")
+    if engine is None or (not estrito and not table_exists("data_freshness_status")):
         return None
     try:
         with engine.connect() as conn:
@@ -269,5 +286,8 @@ def get_last_global_update() -> datetime | None:
                 "SELECT MAX(last_success_at) FROM data_freshness_status"
             )).scalar()
             return val
-    except Exception:
+    except Exception as exc:
+        if estrito:
+            logger.warning("get_last_global_update: %s", type(exc).__name__)
+            raise
         return None
