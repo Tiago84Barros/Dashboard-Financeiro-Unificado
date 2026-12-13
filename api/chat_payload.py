@@ -190,10 +190,10 @@ def limpar_geral() -> dict[str, Any]:
     from core import chat_repository
     chave = fluxo.chave_da_conversa(CLASSE, tickers)
     with _trava_escrita:
-        _pendentes.pop((uid, chave), None)
         try:
             chat_repository.clear(chave, uid=uid)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - a tela mantém a conversa; a memória também
             _avisar("Não foi possível limpar o chat", exc)
             raise TelaIndisponivel(fluxo.MEMORIA_INDISPONIVEL) from exc
+        _pendentes.pop((uid, chave), None)
     return {"ok": True}

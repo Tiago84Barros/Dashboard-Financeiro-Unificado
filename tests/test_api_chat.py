@@ -392,3 +392,18 @@ def test_limpar_tambem_esquece_os_turnos_pendentes(chat, banco, monkeypatch):
     assert cliente.post("/api/chat/carteira/geral/limpar", headers=COM_TOKEN).status_code == 200
     assert _perguntar("segunda").status_code == 200
     assert chat["anterior"] == []
+
+
+def test_limpar_que_falha_mantem_os_turnos_pendentes(chat, banco, monkeypatch):
+    def quebra_save(conversa, mensagens, *, uid=None):
+        raise RuntimeError("banco fora")
+
+    def quebra_clear(conversa, *, uid=None):
+        raise RuntimeError("banco fora")
+
+    monkeypatch.setattr(chat_repository, "save", quebra_save)
+    monkeypatch.setattr(chat_repository, "clear", quebra_clear)
+    assert _perguntar("primeira").status_code == 200
+    assert cliente.post("/api/chat/carteira/geral/limpar", headers=COM_TOKEN).status_code == 503
+    assert _perguntar("segunda").status_code == 200
+    assert [m["content"] for m in chat["anterior"]] == ["primeira", "resposta a primeira"]
