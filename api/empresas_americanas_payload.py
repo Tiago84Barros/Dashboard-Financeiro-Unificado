@@ -10,8 +10,9 @@ A API não grava nada: nem lacuna, nem empresa escolhida. O que o Streamlit
 registra como lacuna vai aqui nas listas ``avisos`` e ``detalhes``.
 
 A aba 🔍 Análise de Empresa (5b) sai de ``core.analise_empresa_eua``, a mesma
-regra do ``_tab_empresa`` do Streamlit. Dossiê, relatório do analista e chat
-continuam no Streamlit (LLM e escrita ficam fora da API). A aba Criação de
+regra do ``_tab_empresa`` do Streamlit. Dossiê e relatório do analista
+continuam no Streamlit; o chat do ativo sai de ``api.chat_ativo`` (rotas em
+``/api/chat/ativo/us``). A aba Criação de
 Portfólio (5c) sai de ``api.empresas_americanas_criacao`` e a Avaliação de
 Portfólio (5d), de ``api.empresas_americanas_avaliacao``.
 """
@@ -63,8 +64,8 @@ TITULO = "Empresas Americanas"
 SUBTITULO = "Análise fundamentalista e portfólios com dados corporativos SEC/GAAP."
 MERCADO = "NYSE · Nasdaq · AMEX"
 NOTA = ("Na web, esta tela lista as empresas por setor, mostra a análise da "
-        "empresa, cria o portfólio e avalia a carteira salva. Salvar e a análise "
-        "por LLM continuam no Streamlit.")
+        "empresa com o chat do ativo, cria o portfólio e avalia a carteira salva. "
+        "Salvar, o dossiê e o relatório do analista continuam no Streamlit.")
 VAZIO_OFFLINE = "Sem dados locais para listar as empresas."
 AVISO_OFFLINE = ("Sem dados locais: a listagem de empresas depende da "
                  "sincronização do armazém americano.")
@@ -73,8 +74,8 @@ AVISO_FALHA_LEITURA = "A lista de empresas americanas não pôde ser lida agora.
 NOTA_ABRIR = "Abrindo a análise de {ticker}."
 VAZIO_OFFLINE_EMPRESA = "Sem dados locais para analisar empresas."
 AVISO_FALHA_EMPRESA = "Os dados da empresa não puderam ser lidos agora."
-NOTA_STREAMLIT = ("Dossiê, relatório do analista e chat do ativo continuam no "
-                  "Streamlit (aba 🔍 Empresa).")
+NOTA_STREAMLIT = ("Dossiê e relatório do analista continuam no Streamlit "
+                  "(aba 🔍 Empresa).")
 # Símbolo da vitrine americana: letras, dígitos, ponto e hífen (BRK.B, BF-B).
 SIMBOLO_VALIDO = re.compile(r"[A-Z0-9.\-]{1,12}")
 # O mesmo teto da tela do Streamlit (``us.companies(limit=5000)``).

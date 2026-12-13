@@ -27,7 +27,7 @@ const card = (rotulo: string, valor: string, tom: "positivo" | "negativo" | "neu
 
 const analise: AnaliseEmpresa = {
   symbol: "USAA", encontrada: true, vazio: null, avisos: ["Preço com lacuna recente."], detalhes: ["Leitura: ok."],
-  nota_streamlit: "Dossiê, relatório do analista e chat do ativo continuam no Streamlit (aba 🔍 Empresa).",
+  nota_streamlit: "Dossiê e relatório do analista continuam no Streamlit (aba 🔍 Empresa).",
   aviso_escala: "Nota relativa ao universo comparável desta aba.",
   nome: "Alpha Corp", setor: "Tecnologia", industria: "Software", logo: "", preco_texto: "US$ 20.00",
   precos: [{ data: "2020-01-02", preco: 10 }, { data: "2023-06-01", preco: 15 }, { data: "2023-12-29", preco: 20 }],
@@ -187,5 +187,54 @@ describe("AbaEmpresa", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Ticker ou nome da empresa" }), { target: { value: "x" } })
     fireEvent.click(screen.getByRole("button", { name: "Analisar" }))
     expect((await screen.findByRole("alert")).textContent).toMatch(/Não foi possível buscar/)
+  })
+})
+
+describe("Chat do ativo na análise", () => {
+  const chat = {
+    titulo: "💬 Converse sobre USAA", intro: "Introdução sintética do chat.",
+    tem_posicoes: true, disponivel: true, mensagem_indisponivel: "Indisponível.", sugestoes: ["Quais os riscos?"],
+    placeholder: "Pergunte sobre USAA…", espera: "Consultando…", lembradas: 0, aviso_memoria: null,
+  }
+  let posts: { caminho: string; corpo: unknown }[] = []
+
+  function mockarComChat(info: unknown = chat) {
+    posts = []
+    const fn = vi.fn(async (u: string, init?: RequestInit) => {
+      const caminho = new URL(u, "http://localhost").pathname
+      if (caminho === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
+      if (caminho.endsWith("/mensagem") || caminho.endsWith("/limpar")) {
+        posts.push({ caminho, corpo: init?.body ? JSON.parse(String(init.body)) : null })
+        return new Response(JSON.stringify(caminho.endsWith("/limpar") ? { ok: true }
+          : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
+      }
+      if (caminho.startsWith("/api/chat/")) return new Response(JSON.stringify(info))
+      return new Response(JSON.stringify(analise))
+    })
+    vi.stubGlobal("fetch", fn)
+    return () => fn.mock.calls.map(([u]) => new URL(u, "http://localhost").pathname)
+  }
+
+  it("fecha a análise com o chat da empresa e manda só a pergunta", async () => {
+    window.location.hash = "#/empresas_americanas?aba=empresa&ticker=USAA"
+    const chamadas = mockarComChat()
+    render(<AbaEmpresa />)
+    // A análise (com gráficos) vem antes do chat: sob a suíte inteira passa de 1 s.
+    const secao = (await screen.findByText(chat.titulo, {}, { timeout: 5000 })).closest("section")!
+    expect(secao.getAttribute("aria-label")).toBe("Chat sobre USAA")
+    expect(chamadas()).toContain("/api/chat/ativo/us/USAA")
+    const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
+    fireEvent.change(caixa, { target: { value: "Como está a dívida?" } })
+    fireEvent.submit(caixa.closest("form")!)
+    expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
+    expect(posts).toEqual([{ caminho: "/api/chat/ativo/us/USAA/mensagem", corpo: { pergunta: "Como está a dívida?" } }])
+  })
+
+  it("sem provedor mostra a mensagem do servidor", async () => {
+    window.location.hash = "#/empresas_americanas?aba=empresa&ticker=USAA"
+    mockarComChat({ ...chat, disponivel: false })
+    render(<AbaEmpresa />)
+    expect(await screen.findByText("Indisponível.", {}, { timeout: 5000 })).toBeTruthy()
+    expect(screen.queryByRole("textbox", { name: "Sua pergunta" })).toBeNull()
   })
 })

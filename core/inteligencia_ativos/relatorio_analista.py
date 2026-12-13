@@ -595,6 +595,13 @@ def _sinal(p: float) -> str:
     return f"{'+' if p > 0 else ''}{av_._br(p)}%"
 
 
+def texto_de_falha(ticker: str, exc: BaseException) -> str:
+    """O lugar do relatório no contexto do chat quando ele não pôde ser
+    montado: a falha é nomeada, nunca some (Streamlit e web)."""
+    return (f"[Relatório de analista (regras) — {ticker}]: falha ao montar "
+            f"({type(exc).__name__}).")
+
+
 def texto(r: RelatorioAnalista) -> str:
     """Bloco para a LLM: o relatório inteiro, com a régua e as limitações."""
     linhas = [f"[Relatório de analista (regras) — {r.ticker}]",

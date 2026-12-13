@@ -485,7 +485,8 @@ def test_tickers_movimento_dao_pregao_sem_puxar_o_noticiario(monkeypatch):
 def test_chats_de_ativo_e_de_fii_pedem_o_pregao_dos_seus_ativos():
     """Os dois chats chamavam o bloco sem ativo e perdiam a linha do próprio ativo."""
     raiz = Path(__file__).resolve().parents[1]
-    chat_ativo = (raiz / "design" / "chat_ativo.py").read_text(encoding="utf-8")
+    # A regra do chat de ativo mora no fluxo comum (Streamlit e web).
+    chat_ativo = (raiz / "core" / "chat_ativo_fluxo.py").read_text(encoding="utf-8")
     assert 'tickers_movimento=[tk] if mercado in ("b3", "fii") else ()' in chat_ativo
     fiis = (raiz / "views" / "fiis.py").read_text(encoding="utf-8")
     assert "bloco_contexto_mercado(\n                    tickers_movimento=alvos)" in fiis

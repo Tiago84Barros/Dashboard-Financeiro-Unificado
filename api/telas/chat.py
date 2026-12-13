@@ -1,9 +1,10 @@
 """Rotas dos chats da web (etapa 8). Toda escrita exige o token de partida."""
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from api import chat_ativo as ativo
 from api import chat_controle_financeiro as controle_financeiro
 from api import chat_portfolio_b3 as portfolio_b3
 from api import chat_portfolio_eua as portfolio_eua
@@ -179,3 +180,31 @@ def cartao_credito_mensagem(corpo: PerguntaCartao) -> dict:
 @router.post("/cartao-credito/limpar", dependencies=[Depends(exigir_token)])
 def cartao_credito_limpar(corpo: FiltrosCartao) -> dict:
     return controle_financeiro.limpar_cartao(_filtros(corpo))
+
+
+# ── Chat de um ativo (análise da empresa americana) ──────────────────────────
+
+# Símbolo da vitrine americana (BRK.B, BF-B): fora do formato leva 422.
+Simbolo = Annotated[str, Path(pattern=r"^[A-Za-z0-9.\-]{1,12}$")]
+
+
+def _ativo(chamada, *args: Any) -> dict:
+    try:
+        return chamada(*args)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/ativo/us/{ticker}")
+def ativo_us_chat(ticker: Simbolo) -> dict:
+    return ativo.montar_chat("us", ticker)
+
+
+@router.post("/ativo/us/{ticker}/mensagem", dependencies=[Depends(exigir_token)])
+def ativo_us_mensagem(ticker: Simbolo, corpo: PerguntaPortfolio) -> dict:
+    return _ativo(ativo.responder, "us", ticker, corpo.pergunta)
+
+
+@router.post("/ativo/us/{ticker}/limpar", dependencies=[Depends(exigir_token)])
+def ativo_us_limpar(ticker: Simbolo) -> dict:
+    return _ativo(ativo.limpar, "us", ticker)
