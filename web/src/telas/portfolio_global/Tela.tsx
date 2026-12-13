@@ -2,13 +2,14 @@ import { useState } from "react"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { Analise, Cartoes } from "./Analise"
-import { buscarPortfolioGlobal } from "./api"
+import { buscarChatPortfolioGlobal, buscarPortfolioGlobal, enviarChatPortfolioGlobal, limparChatPortfolioGlobal } from "./api"
 import { Aporte } from "./Aporte"
 import { BlackLitterman } from "./BlackLitterman"
 import { Recomendacoes } from "./Recomendacoes"
@@ -122,9 +123,28 @@ function Leitura({ l }: { l: LeituraPg }) {
   )
 }
 
-interface PropsConteudo { p: PortfolioGlobal; aoTrocarAlvo: (a: AlvoMotor) => void; aporte: number; aoMudarAporte: (v: number) => void }
+/** Chat do patrimônio: a `conversa` é a que a tela devolveu, e a pergunta leva o alvo do motor
+ *  escolhido, para a LLM ler as mesmas recomendações mostradas. Limpar usa só a conversa. */
+function ChatPortfolioGlobal({ conversa, alvo }: { conversa: string; alvo: AlvoMotor }) {
+  return (
+    <CarregaDados buscar={() => buscarChatPortfolioGlobal(conversa)} chave={`chat-portfolio-global-${conversa}`}>
+      {(info) => (
+        <Chat
+          info={info}
+          rotulo="Chat do Portfólio Global"
+          enviar={(pergunta) => enviarChatPortfolioGlobal(pergunta, conversa, alvo)}
+          limpar={() => limparChatPortfolioGlobal(conversa)}
+        />
+      )}
+    </CarregaDados>
+  )
+}
 
-function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
+interface PropsConteudo {
+  p: PortfolioGlobal; alvo: AlvoMotor; aoTrocarAlvo: (a: AlvoMotor) => void; aporte: number; aoMudarAporte: (v: number) => void
+}
+
+function Conteudo({ p, alvo, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
   return (
     <div className="space-y-4">
       <header>
@@ -145,6 +165,8 @@ function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
       {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} />}
       {/* Como no Streamlit: o plano de aporte só aparece quando há carteiras-modelo para ler. */}
       {p.leitura && <Aporte aporte={aporte} aoMudarAporte={aoMudarAporte} />}
+      {/* Como no Streamlit, o chat fecha a análise. */}
+      {p.conversa && <ChatPortfolioGlobal conversa={p.conversa} alvo={alvo} />}
       {p.avisos.length > 0 && (
         // Lista recolhida, como na Inteligência: cada seção já mostra "—" no lugar do dado que faltou.
         <details className="rounded-lg border" style={borda}>
@@ -160,8 +182,8 @@ function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
 }
 
 /**
- * Tela 🌐 Portfólio Global (etapas 4h1 a 4h3c): só leitura — composição, correlação, fatores, risco, papéis,
- * Black-Litterman, recomendações do motor e plano de aporte. Trocar o alvo do motor busca a tela de novo, como o
+ * Tela 🌐 Portfólio Global (etapas 4h1 a 4h3c e 8): só leitura — composição, correlação, fatores, risco, papéis,
+ * Black-Litterman, recomendações do motor e plano de aporte — e o chat do patrimônio, que grava só a conversa. Trocar o alvo do motor busca a tela de novo, como o
  * rerun do Streamlit; o valor do aporte fica guardado aqui e sobrevive a essa troca, como o session_state.
  */
 export function TelaPortfolioGlobal() {
@@ -169,7 +191,7 @@ export function TelaPortfolioGlobal() {
   const [aporte, setAporte] = useState(0)
   return (
     <CarregaDados buscar={() => buscarPortfolioGlobal(alvo)} chave={alvo}>
-      {(p) => <Conteudo p={p} aoTrocarAlvo={setAlvo} aporte={aporte} aoMudarAporte={setAporte} />}
+      {(p) => <Conteudo p={p} alvo={alvo} aoTrocarAlvo={setAlvo} aporte={aporte} aoMudarAporte={setAporte} />}
     </CarregaDados>
   )
 }

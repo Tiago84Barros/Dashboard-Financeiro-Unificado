@@ -352,7 +352,10 @@ def test_render_passa_o_mesmo_bl_ao_motor_e_ao_chat():
     assert "bl = _painel_black_litterman(" in src
     assert src.index("_painel_black_litterman(") < src.index("_painel_recomendacoes(")
     assert "macro=macro, bl=bl)" in src
-    assert "bl.para_llm()" in inspect.getsource(v._painel_chat)
+    from core import chat_portfolio_global_fluxo as fluxo_chat
+
+    assert "macro=macro, bl=bl)" in inspect.getsource(v._painel_chat)
+    assert "bl.para_llm()" in inspect.getsource(fluxo_chat.contexto)
 
 
 def test_explicacao_de_hoje_sai_das_confiancas_vigentes():

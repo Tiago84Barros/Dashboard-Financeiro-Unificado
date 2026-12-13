@@ -86,9 +86,12 @@ def test_leitores_sao_os_das_abas_de_cada_classe():
 
 
 def test_o_chat_da_tela_anexa_o_detalhe():
+    from core import chat_portfolio_global_fluxo as fluxo_chat
     from views import portfolio_global
 
-    fonte = inspect.getsource(portfolio_global._painel_chat)
+    # A tela e a web montam o contexto pela mesma regra.
+    assert "fluxo_chat.contexto(" in inspect.getsource(portfolio_global._painel_chat)
+    fonte = inspect.getsource(fluxo_chat)
     assert "bloco_detalhe_armazem(df, pergunta)" in fonte
     # Depois do bloco de mercado e antes da chamada ao modelo.
     assert (fonte.index("bloco_contexto_mercado(") < fonte.index("bloco_detalhe_armazem(df")

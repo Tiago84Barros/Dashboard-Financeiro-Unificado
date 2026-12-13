@@ -104,6 +104,8 @@ export interface PortfolioGlobal {
   analise: AnalisePg | null
   black_litterman: BlackLittermanPg | null
   recomendacoes: RecomendacoesPg | null
+  /** Chave da conversa do chat, derivada das posições mostradas; `null` sem patrimônio. */
+  conversa: string | null
 }
 
 // Plano de aporte (etapa 4h3c): rota própria, refeita a cada valor confirmado.
