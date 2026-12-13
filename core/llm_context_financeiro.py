@@ -87,10 +87,10 @@ def build_financas_chat_context(
     user_question: str,
     dados_mes: dict,
     historico: list | None,
-    hist_anual: dict,
-    gastos_categoria_anual: list,
-    gastos_cartao: dict,
-    evolucao: dict,
+    hist_anual: dict | None,
+    gastos_categoria_anual: list | None,
+    gastos_cartao: dict | None,
+    evolucao: dict | None,
     investido_mes: float | None,
     ano_ref: int,
     mes_ref: int,
@@ -109,6 +109,11 @@ def build_financas_chat_context(
       gastos_categoria_anual : get_gastos_categoria_anual(ano_ref)
       gastos_cartao          : {ano_str: [{mes,label,total}], "todos": [...]}
       evolucao               : get_evolucao_patrimonial()
+
+    Fonte secundária que falhou chega como ``None`` (ou, no comparativo anual e
+    no patrimônio, com o ``data_source`` de erro que a própria leitura grava; no
+    cartão, ``None`` no ano que falhou). O contexto nomeia a falha em vez de
+    dizer "sem dado" -- gasto não lido não é gasto inexistente.
       investido_mes          : investido no mês selecionado; None = o fluxo de
                                caixa não foi lido, e o aporte não vira zero
       ano_ref, mes_ref       : mês selecionado no header
@@ -161,8 +166,11 @@ def build_financas_chat_context(
     receitas_cats = [{"nome": n, "valor": round(v, 2)}
                      for n, v in sorted(rec_por_cat.items(), key=lambda kv: -kv[1])]
 
-    por_ano = hist_anual.get("por_ano", {}) or {}
-    anos = sorted(hist_anual.get("anos", []) or [])
+    hist_anual_falhou = (hist_anual is None
+                         or (hist_anual or {}).get("data_source") == "real_error")
+    por_ano = (hist_anual or {}).get("por_ano", {}) or {}
+    anos = sorted((hist_anual or {}).get("anos", []) or [])
+    evolucao_falhou = evolucao is None or (evolucao or {}).get("data_source") == "error"
 
     cats_mes = [
         {"nome": c.get("nome", "—"), "gasto": round(float(c.get("gasto", 0) or 0), 2),
@@ -309,6 +317,9 @@ def build_financas_chat_context(
             d = por_ano.get(a, {})
             L.append(f"  {a}: {_brl(d.get('receitas', 0))} | {_brl(d.get('despesas', 0))} | "
                      f"{_brl(d.get('investimentos', 0))}")
+    elif hist_anual_falhou:
+        L.append("  Comparativo ano a ano indisponível: a consulta falhou "
+                 "(não é ausência de movimento).")
     else:
         L.append("  Sem histórico anual disponível.")
 
@@ -319,12 +330,20 @@ def build_financas_chat_context(
         for c in cats_anual[:20]:
             L.append(f"  {c['nome']}: {_brl(c['gasto'])} "
                      f"({_pct(c['gasto'] / tot_an * 100)}) | {c['essencialidade']}")
+    elif gastos_categoria_anual is None:
+        L.append("  Despesas anuais por categoria indisponíveis: a consulta falhou "
+                 "(não é ausência de gasto).")
     else:
         L.append("  Sem despesas anuais por categoria.")
 
     # ── Cartão de crédito (fluxo do mês, lançamentos manuais) ────────────────
     cartao_todos = (gastos_cartao or {}).get(str(ano_ref)) or []
-    if cartao_todos:
+    if gastos_cartao is None or (str(ano_ref) in gastos_cartao
+                                 and gastos_cartao[str(ano_ref)] is None):
+        L.append("")
+        L.append(f"  Pagamentos de cartão de {ano_ref} indisponíveis: a consulta falhou "
+                 "(não é ausência de pagamento).")
+    elif cartao_todos:
         L.append("")
         L.append(f"PAGAMENTOS DE CARTÃO POR MÊS EM {ano_ref} (categoria 'Pagamento de Cartão'):")
         for item in cartao_todos:
@@ -332,7 +351,11 @@ def build_financas_chat_context(
 
     # ── Patrimônio investido ─────────────────────────────────────────────────
     snaps = (evolucao or {}).get("snapshots", []) or []
-    if snaps:
+    if evolucao_falhou:
+        L.append("")
+        L.append("  Patrimônio investido indisponível: a consulta falhou "
+                 "(não presuma patrimônio zero).")
+    elif snaps:
         ult = snaps[-1]
         L.append("")
         L.append("PATRIMÔNIO INVESTIDO (evolução):")

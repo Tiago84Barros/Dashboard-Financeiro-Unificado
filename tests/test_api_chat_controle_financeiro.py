@@ -246,9 +246,9 @@ def test_fonte_secundaria_que_falha_nao_derruba_o_pessoal(chat, monkeypatch, cap
     # Fluxo de caixa que falhou fica None, não []: o contexto diz que não leu
     # (achado do Codex no PR #905), em vez de aporte R$ 0,00.
     assert ins["historico"] is None
-    assert ins["hist_anual"] == {} and ins["evolucao"] == {}
-    assert ins["gastos_categoria_anual"] == []
-    assert ins["gastos_cartao"] == {"todos": [], str(ANO): []}
+    assert ins["hist_anual"] is None and ins["evolucao"] is None
+    assert ins["gastos_categoria_anual"] is None
+    assert ins["gastos_cartao"] == {"todos": [], str(ANO): None}
     assert ins["investido_mes"] is None
     for reg in caplog.records:
         assert reg.exc_info is None
@@ -256,11 +256,15 @@ def test_fonte_secundaria_que_falha_nao_derruba_o_pessoal(chat, monkeypatch, cap
 
 
 def test_fluxo_que_falha_chega_ao_contexto_como_nao_lido(chat, monkeypatch):
-    """Com o contexto real: a falha do fluxo mensal não vira aporte zero."""
+    """Com o contexto real: fonte que falha é nomeada, nunca vira zero ou "sem dado"."""
     def quebra(*a, **k):
         raise RuntimeError("fonte-privada")
 
-    monkeypatch.setattr(cfp, "get_cashflow_mensal_estrito", quebra)
+    for nome in ("get_cashflow_mensal_estrito", "get_historico_anual",
+                 "get_gastos_categoria_anual_estrito", "get_gastos_cartao_mensal_estrito"):
+        monkeypatch.setattr(cfp, nome, quebra)
+    monkeypatch.setattr(ccf, "get_evolucao_patrimonial", quebra)
+
     def contexto(pergunta, **insumos):
         # Os insumos que a API montou, no construtor real do contexto.
         from core.llm_context_financeiro import build_financas_chat_context
@@ -274,6 +278,12 @@ def test_fluxo_que_falha_chega_ao_contexto_como_nao_lido(chat, monkeypatch):
     assert "Investimentos/aportes no mês: R$ 0,00" not in texto
     assert "Investimentos/aportes no mês: não informado" in texto
     assert "Taxa de poupança: não calculada" in texto
+    for falha in ("Despesas anuais por categoria indisponíveis",
+                  "Comparativo ano a ano indisponível",
+                  f"Pagamentos de cartão de {ANO} indisponíveis",
+                  "Patrimônio investido indisponível"):
+        assert falha in texto
+    assert "Sem despesas anuais por categoria." not in texto
 
 
 def test_fonte_base_que_falha_leva_503(chat, banco, monkeypatch):

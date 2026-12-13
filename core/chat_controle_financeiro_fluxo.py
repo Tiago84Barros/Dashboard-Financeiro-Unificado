@@ -150,6 +150,47 @@ def historico_para_chat(historico: list | None) -> list | None:
         return None
 
 
+def categorias_anuais_para_chat(ano: int) -> list | None:
+    """Despesas anuais por categoria; ``None`` quando a leitura falha.
+
+    A leitura tolerante da tela devolve ``[]`` também na falha, e o contexto
+    diria "Sem despesas anuais por categoria." (achado do Codex no PR #905).
+    """
+    try:
+        from core.controle import get_gastos_categoria_anual_estrito
+        return get_gastos_categoria_anual_estrito(ano)
+    except Exception as exc:  # noqa: BLE001 - o contexto diz que a fonte falhou
+        _log.warning("Despesas anuais por categoria indisponíveis para o chat (%s)",
+                     type(exc).__name__)
+        return None
+
+
+def cartao_para_chat(gastos_cartao: dict) -> dict:
+    """Pagamentos de cartão por ano, com ``None`` no ano cuja leitura falhou.
+
+    A tela lê ``get_gastos_cartao_mensal``, que devolve ``[]`` também na falha.
+    O ano vazio é relido pela leitura estrita; se ela falha, o ano fica
+    ``None`` e o contexto nomeia a falha.
+    """
+    from core.controle import get_gastos_cartao_mensal_estrito
+
+    saida: dict = {}
+    for chave, itens in (gastos_cartao or {}).items():
+        if chave == "todos":
+            continue
+        if itens:
+            saida[chave] = itens
+            continue
+        try:
+            saida[chave] = get_gastos_cartao_mensal_estrito(int(chave))
+        except Exception as exc:  # noqa: BLE001 - o contexto diz que a fonte falhou
+            _log.warning("Pagamentos de cartão indisponíveis para o chat (%s)",
+                         type(exc).__name__)
+            saida[chave] = None
+    saida["todos"] = [i for chave in sorted(saida) for i in (saida[chave] or [])]
+    return saida
+
+
 def aporte_para_chat(historico: list | None, ano: int, mes: int) -> float | None:
     """Aporte do mês; ``None`` se o fluxo de caixa não foi lido (nunca zero inventado)."""
     if historico is None:
@@ -167,8 +208,9 @@ def _com_mercado(texto: str) -> str:
 
 
 def contexto_pessoal(
-    pergunta: str, *, dados_mes: dict, historico: list | None, hist_anual: dict,
-    gastos_categoria_anual: list, gastos_cartao: dict, evolucao: dict,
+    pergunta: str, *, dados_mes: dict, historico: list | None, hist_anual: dict | None,
+    gastos_categoria_anual: list | None, gastos_cartao: dict | None,
+    evolucao: dict | None,
     investido_mes: float | None, ano_ref: int, mes_ref: int,
 ) -> tuple[str, dict]:
     """(contexto completo, meta dos gráficos) de uma pergunta do chat pessoal."""

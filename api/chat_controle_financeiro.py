@@ -68,31 +68,36 @@ def _aviso(aviso: str | None) -> str | None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _gastos_cartao(anos: list) -> dict:
-    """{ano_str: itens, "todos": itens}, como ``views.controle_financeiro.render``."""
+    """{ano_str: itens, "todos": itens}, como ``views.controle_financeiro.render``.
+
+    Ano cuja leitura falhou fica ``None``: o contexto diz que não leu, em vez
+    de "sem pagamento de cartão".
+    """
     gastos: dict = {"todos": []}
     for a in anos:
         itens = cp._tentar(f"Gastos do cartão de {a}",
-                           lambda a=a: cfp.get_gastos_cartao_mensal_estrito(a), []) or []
+                           lambda a=a: cfp.get_gastos_cartao_mensal_estrito(a), None)
         gastos[str(a)] = itens
-        gastos["todos"].extend(itens)
+        gastos["todos"].extend(itens or [])
     return gastos
 
 
 def _insumos_pessoal(ano: int, mes: int) -> dict[str, Any]:
     """Os mesmos insumos que a tela passa a ``_render_chat_financeiro``."""
     d = cfp._fonte_base(ano, mes)
-    # None = a consulta falhou: o contexto diz isso em vez de "aporte R$ 0,00".
+    # None = a consulta falhou: o contexto nomeia a falha em vez de dizer "sem
+    # dado" ou "aporte R$ 0,00" (achados do Codex no PR #905).
     historico = cp._tentar("Fluxo de caixa mensal", cfp.get_cashflow_mensal_estrito, None)
-    hist_anual = cp._tentar("Histórico anual", cfp.get_historico_anual, {}) or {}
-    evolucao = cp._tentar("Evolução patrimonial", get_evolucao_patrimonial, {}) or {}
+    hist_anual = cp._tentar("Histórico anual", cfp.get_historico_anual, None)
+    evolucao = cp._tentar("Evolução patrimonial", get_evolucao_patrimonial, None)
     return {
         "dados_mes": d,
         "historico": historico,
         "hist_anual": hist_anual,
         "gastos_categoria_anual": cp._tentar(
             f"Gastos por categoria de {ano}",
-            lambda: cfp.get_gastos_categoria_anual_estrito(ano), []) or [],
-        "gastos_cartao": _gastos_cartao(hist_anual.get("anos", [ano])),
+            lambda: cfp.get_gastos_categoria_anual_estrito(ano), None),
+        "gastos_cartao": _gastos_cartao((hist_anual or {}).get("anos") or [ano]),
         "evolucao": evolucao,
         "investido_mes": fluxo_cf.aporte_para_chat(historico, ano, mes),
         "ano_ref": ano,

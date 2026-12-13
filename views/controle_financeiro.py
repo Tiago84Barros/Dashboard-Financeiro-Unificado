@@ -1358,10 +1358,11 @@ def _render_chat_financeiro(
         aviso_ancoragem = ""
         with st.spinner(fluxo_cf.ESPERA_PESSOAL):
             try:
-                cats_anual = get_gastos_categoria_anual(ano_ref)
-                # Histórico vazio pode ser consulta que falhou: o chat relê
-                # pela leitura estrita e, na falha, o aporte fica "não
-                # informado" em vez de R$ 0,00 (mesma regra da web).
+                # Leitura que falhou não vira "sem dado" no contexto: as
+                # fontes vazias são relidas pela leitura estrita e, na falha,
+                # o contexto nomeia a fonte (mesma regra da web).
+                cats_anual = fluxo_cf.categorias_anuais_para_chat(ano_ref)
+                gastos_cartao = fluxo_cf.cartao_para_chat(gastos_cartao)
                 historico_chat = fluxo_cf.historico_para_chat(historico)
                 if historico_chat is not historico:
                     investido_mes = fluxo_cf.aporte_para_chat(
