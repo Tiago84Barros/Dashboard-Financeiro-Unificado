@@ -25,7 +25,10 @@ from core import chat_repository as repo
 RAIZ = Path(__file__).parents[1]
 APP = RAIZ / "app.py"
 CONFIG = RAIZ / "views/configuracoes.py"
-FONTES = sorted((RAIZ / "views").glob("*.py")) + sorted((RAIZ / "design").glob("*.py"))
+# A regra dos chats mora em ``core/chat_*_fluxo.py`` desde a migração web
+# (Streamlit e API usam a mesma): a chave da conversa sai de lá.
+FONTES = (sorted((RAIZ / "views").glob("*.py")) + sorted((RAIZ / "design").glob("*.py"))
+          + sorted((RAIZ / "core").glob("chat_*_fluxo.py")))
 
 _CHAMADAS_DE_HISTORICO = {"load_chat_history", "save_chat_history",
                           "clear_chat_history"}
