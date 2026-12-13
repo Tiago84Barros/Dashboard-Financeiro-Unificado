@@ -161,8 +161,8 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
             assert rota.path.startswith("/api/chat/"), rota.path
             chamadas = [d.call for d in rota.dependant.dependencies]
             assert exigir_token in chamadas, rota.path
-    assert sorted(escritas) == ["/api/chat/carteira/geral/limpar",
-                                "/api/chat/carteira/geral/mensagem"]
+    assert sorted(escritas) == ["/api/chat/carteira/{classe}/limpar",
+                                "/api/chat/carteira/{classe}/mensagem"]
 
 
 # -- conversa ---------------------------------------------------------------------
@@ -290,7 +290,7 @@ def test_mesma_chave_de_conversa_do_streamlit():
     assinatura = fluxo.assinatura("geral", fluxo.tickers_presentes(["CCCC11", "AAAA3"]))
     assert CHAVE == conversation_key("chat_carteira", assinatura)
     fonte = inspect.getsource(cp)
-    assert "fluxo.chave_da_conversa(CLASSE" in fonte
+    assert "fluxo.chave_da_conversa(classe, tickers)" in fonte
 
 
 # -- achados da revisão do PR #901 ----------------------------------------------
@@ -407,3 +407,189 @@ def test_limpar_que_falha_mantem_os_turnos_pendentes(chat, banco, monkeypatch):
     assert cliente.post("/api/chat/carteira/geral/limpar", headers=COM_TOKEN).status_code == 503
     assert _perguntar("segunda").status_code == 200
     assert [m["content"] for m in chat["anterior"]] == ["primeira", "resposta a primeira"]
+
+
+# -- chats das classes (Ações, FIIs, Tesouro, Exterior) ---------------------------
+
+CARTEIRA_CLASSES = {"posicoes": [
+    {"ticker": "AAAA3", "classe": "Ações", "pais": "BR", "moeda": "BRL"},
+    {"ticker": "CCCC11", "classe": "FII", "pais": "BR", "moeda": "BRL"},
+    {"ticker": "TIPCA2029", "classe": "Tesouro Direto", "pais": "BR", "moeda": "BRL"},
+    {"ticker": "USAA", "classe": "Ações", "pais": "US", "moeda": "USD"},
+]}
+DA_CLASSE = {"acoes": ["AAAA3"], "fiis": ["CCCC11"], "tesouro": ["TIPCA2029"],
+             "exterior": ["USAA"]}
+
+
+@pytest.fixture
+def chat_classe(monkeypatch, chat):
+    """A carteira tem uma posição por classe; o contexto da classe é simulado."""
+    monkeypatch.setattr(cp, "_carteira", lambda: CARTEIRA_CLASSES)
+
+    def contexto(classe, posicoes, pergunta, valores_reais):
+        chat.update(contexto_classe=classe, posicoes=[p["ticker"] for p in posicoes],
+                    valores_reais=valores_reais)
+        return "CONTEXTO_CLASSE"
+
+    monkeypatch.setattr(cp, "_contexto_da_classe", contexto)
+
+    def vereditos(carteira, posicoes, analisar):
+        chat["posicoes_veredito"] = [p["ticker"] for p in posicoes]
+        return lambda pergunta: ("VEREDITO", {})
+
+    monkeypatch.setattr(fluxo, "vereditos_da_carteira", vereditos)
+    return chat
+
+
+@pytest.mark.parametrize("classe", sorted(DA_CLASSE))
+def test_chat_da_classe_usa_so_as_posicoes_da_sub_aba(chat_classe, banco, classe):
+    info = cliente.get(f"/api/chat/carteira/{classe}").json()
+    assert info["titulo"] == f"💬 Converse sobre {fluxo.TITULO[classe]}"
+    assert info["sugestoes"] == list(fluxo.SUGESTOES[classe])
+    assert info["disponivel"] is True and info["tem_posicoes"] is True
+
+    r = cliente.post(f"/api/chat/carteira/{classe}/mensagem",
+                     json={"pergunta": "E o risco?", "valores_reais": True},
+                     headers=COM_TOKEN)
+    assert r.status_code == 200, r.text
+    assert chat_classe["contexto_classe"] == classe
+    assert chat_classe["posicoes"] == DA_CLASSE[classe]
+    assert chat_classe["valores_reais"] is True
+    assert chat_classe["classe"] == classe
+    # A conversa é a mesma do Streamlit: chave pela classe e pelos tickers dela.
+    chave = fluxo.chave_da_conversa(classe, DA_CLASSE[classe])
+    assert [m["role"] for m in banco["conversas"][chave]] == ["user", "assistant"]
+    assert set(banco["uids"]) == {DONO}
+
+    assert cliente.post(f"/api/chat/carteira/{classe}/limpar",
+                        headers=COM_TOKEN).status_code == 200
+    assert chave not in banco["conversas"]
+
+
+def test_tesouro_nao_recebe_veredito_e_as_outras_classes_recebem(chat_classe, banco):
+    cliente.post("/api/chat/carteira/tesouro/mensagem", json={"pergunta": "oi"},
+                 headers=COM_TOKEN)
+    assert "posicoes_veredito" not in chat_classe
+    assert chat_classe["contexto"] == "CONTEXTO_CLASSE"
+    cliente.post("/api/chat/carteira/fiis/mensagem", json={"pergunta": "oi"},
+                 headers=COM_TOKEN)
+    assert chat_classe["posicoes_veredito"] == ["CCCC11"]
+    assert chat_classe["contexto"] == "CONTEXTO_CLASSE\n\nVEREDITO"
+
+
+def test_classe_sem_posicao_nao_conversa(chat_classe, banco, monkeypatch):
+    monkeypatch.setattr(cp, "_carteira", lambda: {"posicoes": [CARTEIRA_CLASSES["posicoes"][0]]})
+    info = cliente.get("/api/chat/carteira/fiis").json()
+    assert info["tem_posicoes"] is False and info["disponivel"] is False
+    r = cliente.post("/api/chat/carteira/fiis/mensagem", json={"pergunta": "oi"},
+                     headers=COM_TOKEN)
+    assert r.status_code == 503
+    assert banco["conversas"] == {}
+
+
+def test_classe_desconhecida_leva_422_sem_ler_nada(chat_classe, banco):
+    assert cliente.get("/api/chat/carteira/cripto").status_code == 422
+    r = cliente.post("/api/chat/carteira/cripto/mensagem", json={"pergunta": "oi"},
+                     headers=COM_TOKEN)
+    assert r.status_code == 422
+    assert banco["uids"] == []
+
+
+def test_classe_sem_token_leva_403(chat_classe, banco):
+    for classe in DA_CLASSE:
+        for rota in ("mensagem", "limpar"):
+            r = cliente.post(f"/api/chat/carteira/{classe}/{rota}", json={"pergunta": "oi"})
+            assert r.status_code == 403
+    assert banco["conversas"] == {}
+
+
+def test_posicoes_da_classe_seguem_a_regra_das_sub_abas():
+    """Mesmo filtro das sub-abas da Análise do Portfólio, inclusive a ação
+    estrangeira, que fica só no Exterior."""
+    pos = CARTEIRA_CLASSES["posicoes"]
+    for classe, esperado in DA_CLASSE.items():
+        assert [p["ticker"] for p in cp._posicoes_da_classe(classe, pos)] == esperado
+    assert len(cp._posicoes_da_classe("geral", pos)) == len(pos)
+
+
+@pytest.fixture
+def insumos(monkeypatch):
+    """Leitores da tela simulados; devolve o que ``fluxo.contexto_classe`` recebeu."""
+    import api.investimentos_payload as invp
+    import core.carteira_documentos as docs
+    import core.investimentos_classe_tela as ic
+    import core.portfolio_db_analysis as pdba
+    import core.tesouro_posicao as tpos
+
+    visto: dict = {}
+    monkeypatch.setattr(cp, "settings", SimpleNamespace(OWNER_USER_ID=DONO))
+    monkeypatch.setattr(cp, "_engine", lambda: "ENGINE")
+    monkeypatch.setattr(invp, "_fundamentos_cacheados",
+                        lambda classe, pos: ({"AAAA3": {"pl": 1.0}, "CCCC11": {"pvp": 1.0}}, {}))
+    monkeypatch.setattr(pdba, "analise_acoes_db", lambda chaves: {"db": "acoes", "chaves": chaves})
+    monkeypatch.setattr(pdba, "analise_fiis_db", lambda chaves: {"db": "fiis", "chaves": chaves})
+    monkeypatch.setattr(pdba, "analise_exterior_db",
+                        lambda chaves: {"db": "exterior", "fundamentos": {}})
+    monkeypatch.setattr(pdba, "analise_tesouro_db", lambda: {"macro": True})
+    monkeypatch.setattr(ic, "montar_valuations_classe",
+                        lambda classe, pos, fund: {"resultado": {"m": classe},
+                                                   "pelo_custo": {"c": classe}})
+    monkeypatch.setattr(tpos, "lotes_para_contexto",
+                        lambda engine, uid: {"engine": engine, "uid": uid})
+
+    def documentos(classe, chaves, *, engine=None):
+        visto["pedido_documentos"] = (classe, chaves, engine)
+        return {"fonte": "sintética", "itens": [], "sem_corpus": [], "erro": None}
+
+    monkeypatch.setattr(docs, "documentos_da_classe", documentos)
+
+    def contexto_classe(classe, posicoes, pergunta, **kw):
+        visto.update(classe=classe, pergunta=pergunta, **kw)
+        return "CTX"
+
+    monkeypatch.setattr(fluxo, "contexto_classe", contexto_classe)
+    return visto
+
+
+@pytest.mark.parametrize("classe", ["acoes", "fiis", "exterior"])
+def test_contexto_da_classe_recebe_os_insumos_da_sub_aba(insumos, classe):
+    pos = cp._posicoes_da_classe(classe, CARTEIRA_CLASSES["posicoes"])
+    assert cp._contexto_da_classe(classe, pos, "P?", True) == "CTX"
+    assert insumos["valuations"] == {"m": classe}
+    assert insumos["valuations_custo"] == {"c": classe}
+    assert insumos["db"]["db"] == classe
+    assert insumos["valores_reais"] is True
+    assert insumos["pedido_documentos"] == (classe, tuple(DA_CLASSE[classe]), "ENGINE")
+    assert insumos["documentos"]["fonte"] == "sintética"
+    assert "lotes_tesouro" not in insumos and "tesouro" not in insumos
+
+
+def test_contexto_do_tesouro_leva_lotes_conjuntura_e_medias(insumos, monkeypatch):
+    import core.investimentos_tesouro_tela as it
+    monkeypatch.setattr(it, "montar_medias_tesouro",
+                        lambda pos, ano: {"resumo": {"ano": ano, "n": len(pos)}})
+    pos = cp._posicoes_da_classe("tesouro", CARTEIRA_CLASSES["posicoes"])
+    cp._contexto_da_classe("tesouro", pos, "P?", False)
+    assert insumos["tesouro"]["n"] == 1
+    assert insumos["macro"] == {"macro": True}
+    assert insumos["lotes_tesouro"] == {"engine": "ENGINE", "uid": DONO}
+    assert "valuations" not in insumos and "db" not in insumos
+
+
+def test_fonte_que_falha_fica_de_fora_sem_derrubar_o_chat(insumos, monkeypatch, caplog):
+    import core.portfolio_db_analysis as pdba
+    import core.tesouro_posicao as tpos
+
+    def falha(*a, **k):
+        raise RuntimeError("segredo-da-conversa")
+
+    monkeypatch.setattr(pdba, "analise_fiis_db", falha)
+    monkeypatch.setattr(tpos, "lotes_para_contexto", falha)
+    pos = cp._posicoes_da_classe("fiis", CARTEIRA_CLASSES["posicoes"])
+    with caplog.at_level("WARNING", logger="api"):
+        cp._contexto_da_classe("fiis", pos, "P?", False)
+        cp._contexto_da_classe("tesouro", cp._posicoes_da_classe(
+            "tesouro", CARTEIRA_CLASSES["posicoes"]), "P?", False)
+    assert insumos["lotes_tesouro"]["erro"]
+    assert "RuntimeError" in caplog.text
+    assert "segredo-da-conversa" not in caplog.text

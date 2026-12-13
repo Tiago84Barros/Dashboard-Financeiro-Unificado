@@ -39,7 +39,6 @@ NOTA_CARDS = (
     "💡 Retorno mercado/custo inclui carrego, juros e variação de preço — não é "
     "marcação a mercado."
 )
-NOTA_CHAT = "O chat da classe ainda está no Streamlit."
 
 TITULO_MEDIAS = "📐 Médias do Tesouro Direto na carteira"
 NOTA_MEDIAS = (

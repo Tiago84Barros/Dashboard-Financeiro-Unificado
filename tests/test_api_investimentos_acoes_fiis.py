@@ -99,7 +99,7 @@ def test_acoes_monta_cards_medias_e_confronto_pelo_mesmo_nucleo(monkeypatch):
         _sem_lacunas(ip.ic.montar_valuations_classe("acoes", acoes, fund)))
     conf = ip.ic.montar_confronto_universo("acoes", _DB)
     assert out["confronto"] == ip._json_seguro({c: v for c, v in conf.items() if c != "lacunas"})
-    assert out["nota_chat"] == ip.ft.NOTA_CHAT
+    assert "nota_chat" not in out  # o chat da classe agora mora na web
     assert len(set(out["avisos"])) == len(out["avisos"])
     assert len(set(out["detalhes"])) == len(out["detalhes"])
     json.dumps(out, allow_nan=False)

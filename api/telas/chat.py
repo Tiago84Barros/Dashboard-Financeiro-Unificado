@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from api.chat_payload import limpar_geral, montar_chat_geral, responder_geral
+from api.chat_payload import Classe, limpar, montar_chat, responder
 from api.seguranca_escrita import exigir_token
 
 router = APIRouter(prefix="/api/chat")
@@ -19,16 +19,17 @@ class Pergunta(BaseModel):
     valores_reais: bool = False
 
 
-@router.get("/carteira/geral")
-def carteira_geral() -> dict:
-    return montar_chat_geral()
+# Classe fora da lista leva 422 antes de qualquer leitura.
+@router.get("/carteira/{classe}")
+def carteira(classe: Classe) -> dict:
+    return montar_chat(classe)
 
 
-@router.post("/carteira/geral/mensagem", dependencies=[Depends(exigir_token)])
-def carteira_geral_mensagem(corpo: Pergunta) -> dict:
-    return responder_geral(corpo.pergunta, corpo.valores_reais)
+@router.post("/carteira/{classe}/mensagem", dependencies=[Depends(exigir_token)])
+def carteira_mensagem(classe: Classe, corpo: Pergunta) -> dict:
+    return responder(classe, corpo.pergunta, corpo.valores_reais)
 
 
-@router.post("/carteira/geral/limpar", dependencies=[Depends(exigir_token)])
-def carteira_geral_limpar() -> dict:
-    return limpar_geral()
+@router.post("/carteira/{classe}/limpar", dependencies=[Depends(exigir_token)])
+def carteira_limpar(classe: Classe) -> dict:
+    return limpar(classe)

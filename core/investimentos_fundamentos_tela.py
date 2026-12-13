@@ -27,7 +27,6 @@ DETALHE_ALERTAS_FONTE = (
     "Alertas gerados com base nos dados do Fundamentus. "
     "Carregue a aba Ações ou FIIs primeiro para atualizar os dados."
 )
-NOTA_CHAT = "O chat da classe ainda está no Streamlit."
 LIMITE_NOME = 45
 
 # Ordem em que a subaba Alertas desenha os níveis, e o rótulo de cada grupo na web.

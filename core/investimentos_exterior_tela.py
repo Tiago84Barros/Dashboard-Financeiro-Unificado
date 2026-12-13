@@ -17,7 +17,6 @@ DETALHE_FONTE = (
     "Valores em BRL são convertidos usando USD/BRL do dia do snapshot. "
     "Cotações diárias via yfinance."
 )
-NOTA_CHAT = "O chat da classe ainda está no Streamlit."
 # Proventos fora do ar: a renda é desconhecida, não zero (mesmo texto do aviso da tela).
 DETALHE_RENDA_INDISPONIVEL = "Proventos indisponíveis no momento."
 

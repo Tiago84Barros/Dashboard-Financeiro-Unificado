@@ -3,6 +3,7 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { Secao } from "@/kit/Secao"
 import { buscarAnaliseAcoes, buscarAnaliseFiis } from "./api"
 import { Confronto, Info, Medias } from "./BlocosClasse"
+import { ChatCarteira } from "./ChatCarteira"
 import { caixa, suave } from "./estilosClasse"
 import { DetalhesTecnicos } from "./Risco"
 import type { AnaliseClassePayload, CardFundamentos, CorChip, TomFundamento } from "./tipos"
@@ -71,7 +72,7 @@ export function CardFundamentosAtivo({ c }: { c: CardFundamentos }) {
   )
 }
 
-function Conteudo({ p, titulo }: { p: AnaliseClassePayload; titulo: string }) {
+function Conteudo({ p, titulo, classe }: { p: AnaliseClassePayload; titulo: string; classe: "acoes" | "fiis" }) {
   if (!p.tem_posicoes) {
     return (
       <>
@@ -90,19 +91,19 @@ function Conteudo({ p, titulo }: { p: AnaliseClassePayload; titulo: string }) {
       </Secao>
       {p.valuations && <Medias v={p.valuations} />}
       {p.confronto && <Confronto c={p.confronto} />}
-      <p data-testid="nota-chat" className="mt-6 text-sm" style={suave}>{p.nota_chat}</p>
       <Avisos avisos={p.avisos} />
       <DetalhesTecnicos detalhes={p.detalhes} />
+      <ChatCarteira classe={classe} />
     </>
   )
 }
 
 /** Análise › Ações (`views/investimentos.py`): cards de fundamentos, médias de valuation e confronto com o universo. */
 export function AnaliseAcoes() {
-  return <CarregaDados buscar={buscarAnaliseAcoes}>{(p) => <Conteudo p={p} titulo="📈 Ações" />}</CarregaDados>
+  return <CarregaDados buscar={buscarAnaliseAcoes}>{(p) => <Conteudo p={p} titulo="📈 Ações" classe="acoes" />}</CarregaDados>
 }
 
 /** Análise › FIIs: cards de fundamentos, médias de valuation e confronto com o universo de FIIs. */
 export function AnaliseFiis() {
-  return <CarregaDados buscar={buscarAnaliseFiis}>{(p) => <Conteudo p={p} titulo="🏢 FIIs" />}</CarregaDados>
+  return <CarregaDados buscar={buscarAnaliseFiis}>{(p) => <Conteudo p={p} titulo="🏢 FIIs" classe="fiis" />}</CarregaDados>
 }

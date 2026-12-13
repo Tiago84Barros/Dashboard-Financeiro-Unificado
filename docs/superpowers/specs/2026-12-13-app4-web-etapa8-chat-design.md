@@ -51,17 +51,30 @@ Visão Geral (`contexto_geral`) e o veredito da carteira
 funções. O contexto segue a premissa máxima: `bloco_contexto_mercado` e a
 varredura do armazém (`bloco_detalhe_armazem`) entram iguais nos dois.
 
-## Rotas (primeiro PR: Visão Geral)
+O chat de cada classe (Ações, FIIs, Tesouro, Exterior) usa `contexto_classe`,
+também em `core/chat_carteira_fluxo.py`: o contexto da classe
+(`build_carteira_classe_context`), o bloco de mercado dos ativos da classe e a
+varredura do armazém do universo dela (ações → B3, FIIs → FII, exterior → EUA;
+o Tesouro não tem universo no armazém). O Streamlit
+(`views/investimentos.py::_bloco_analise_classe`) e a API montam os insumos da
+mesma forma: o Tesouro leva médias, macro e lotes e não leva veredito; as outras
+classes levam valuations, banco e fundamentos; todas levam os documentos.
 
-- `GET  /api/chat/carteira/geral` — título, sugestões, placeholder, o texto de
+## Rotas (`{classe}` = geral, acoes, fiis, tesouro ou exterior)
+
+- `GET  /api/chat/carteira/{classe}` — título, sugestões, placeholder, o texto de
   espera (`ESPERA`, o mesmo do spinner do Streamlit), se há provedor e quantas mensagens a memória guarda (`lembradas`). O texto salvo
   não volta para a tela: como no Streamlit, a memória alimenta a LLM, e a tela
   mostra só as mensagens da visita.
-- `POST /api/chat/carteira/geral/mensagem` — pergunta → resposta, aviso de
+- `POST /api/chat/carteira/{classe}/mensagem` — pergunta → resposta, aviso de
   ancoragem, aviso de memória e a nova contagem.
-- `POST /api/chat/carteira/geral/limpar` — apaga a conversa.
+- `POST /api/chat/carteira/{classe}/limpar` — apaga a conversa.
 
-As outras classes e os outros chats (controle financeiro, cartão, ativo,
+Classe fora da lista dá 422. A chave da conversa é a do Streamlit
+(`chave_da_conversa(classe, tickers)`), então a conversa é a mesma nos dois.
+O botão "Gerar dossiê da classe" fica para um PR próprio.
+
+Os outros chats (controle financeiro, cartão, ativo,
 portfólios B3/EUA/FII/global) entram um PR por tela, pelas mesmas peças.
 
 ## Web
@@ -69,9 +82,9 @@ portfólios B3/EUA/FII/global) entram um PR por tela, pelas mesmas peças.
 `web/src/lib/api.ts` ganha `postarJson`, que busca o token uma vez e o manda no
 cabeçalho. `web/src/kit/Chat.tsx` desenha mensagens com `TextoSimples` (nunca
 HTML), sugestões, campo de pergunta, a caixa "enviar valores em reais" e o botão
-Limpar. Na Visão Geral ele toma o lugar da nota "o chat continua no Streamlit".
-Só é pedido quando a carteira tem posições; a nota saiu do payload da Visão
-Geral (as outras classes mantêm a delas até o PR de cada uma). Uma falha tira a
+Limpar. Na Visão Geral e em cada sub-aba de classe ele toma o lugar da nota "o chat
+continua no Streamlit", sempre por último. Só é pedido quando a carteira (ou a
+classe) tem posições; a nota saiu de todos os payloads da Análise. Uma falha tira a
 pergunta da conversa e devolve o texto à caixa, como o Streamlit, que só grava
 o par pergunta–resposta no sucesso.
 

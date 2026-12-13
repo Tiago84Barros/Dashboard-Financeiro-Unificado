@@ -112,10 +112,15 @@ def test_a_view_anexa_o_detalhe_nos_dois_chats():
     """
     from views import investimentos
 
+    # O contexto da aba da classe mora em core.chat_carteira_fluxo, o mesmo
+    # que a web chama; a tela só o chama.
     fonte = inspect.getsource(investimentos._bloco_analise_classe)
-    assert "bloco_detalhe_armazem(" in fonte
-    assert "classes=(conj,)" in fonte and "MAX_NA_ABA_DA_CLASSE" in fonte
-    assert "quadro_das_posicoes(posicoes_classe, classe=conj)" in fonte
+    assert "contexto_classe(" in fonte
+    from core import chat_carteira_fluxo as _fluxo
+    fonte_classe = inspect.getsource(_fluxo.contexto_classe)
+    assert "bloco_detalhe_armazem(" in fonte_classe
+    assert "classes=(conj,)" in fonte_classe and "MAX_NA_ABA_DA_CLASSE" in fonte_classe
+    assert "quadro_das_posicoes(posicoes_classe, classe=conj)" in fonte_classe
 
     fonte_modulo = inspect.getsource(investimentos)
     assert "def _contexto_geral(" in fonte_modulo

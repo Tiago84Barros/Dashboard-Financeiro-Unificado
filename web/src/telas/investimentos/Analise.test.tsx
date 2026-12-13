@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  acoesFixture, alertasFixture, chatGeralFixture, baseInvFixture, exteriorFixture, fiisFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, valuationPortfolioFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
+  acoesFixture, alertasFixture, chatGeralFixture, chatsDeClasse, baseInvFixture, exteriorFixture, fiisFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, valuationPortfolioFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
 } from "@/test/investimentos"
 import { moeda } from "@/lib/format"
 import { Analise } from "./Analise"
@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 const abaAnalise = baseInvFixture.abas.find((a) => a.id === "analise")!
 
 const montar = (corpos: Record<string, unknown> = {}) => {
-  mockarApi({ "visao-geral": visaoGeralFixture, geral: chatGeralFixture, desempenho: desempenhoFixture, posicoes: posicoesFixture, exterior: exteriorFixture, tesouro: tesouroFixture, stress: stressFixture, "valuation-portfolio": valuationPortfolioFixture, ...corpos })
+  mockarApi({ "visao-geral": visaoGeralFixture, "chat-geral": chatGeralFixture, ...chatsDeClasse, desempenho: desempenhoFixture, posicoes: posicoesFixture, exterior: exteriorFixture, tesouro: tesouroFixture, stress: stressFixture, "valuation-portfolio": valuationPortfolioFixture, ...corpos })
   return render(<Analise aba={abaAnalise} />)
 }
 

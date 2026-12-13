@@ -815,7 +815,7 @@ def montar_analise_exterior() -> dict[str, Any]:
         "cards": [{**ct.card_ativo(p, renda_por_ticker.get(p["ticker"], 0.0), renda_ok), "logo": ""}
                   for p in ext],
         "valuations": valuations, "confronto": confronto,
-        "nota_chat": ie.NOTA_CHAT, "avisos": avisos, "detalhes": detalhes,
+        "avisos": avisos, "detalhes": detalhes,
     })
 
 
@@ -883,7 +883,6 @@ def montar_analise_tesouro() -> dict[str, Any]:
         "pobre": pobre,
         "medias": {c: medias[c] for c in ("titulo", "nota", "cards", "composicao")},
         "conjuntura": conjuntura,
-        "nota_chat": it.NOTA_CHAT,
         "avisos": avisos, "detalhes": detalhes,
     })
 
@@ -969,7 +968,7 @@ def montar_analise_acoes() -> dict[str, Any]:
         "acoes", acoes, ft.fundamentos_por_ticker_acoes(acoes, fd), avisos, detalhes)
     return _json_seguro({
         "tem_posicoes": True, "cards": cards, "valuations": valuations, "confronto": confronto,
-        "nota_chat": ft.NOTA_CHAT, "avisos": avisos, "detalhes": detalhes,
+        "avisos": avisos, "detalhes": detalhes,
     })
 
 
@@ -989,7 +988,7 @@ def montar_analise_fiis() -> dict[str, Any]:
         "fiis", fiis, ft.fundamentos_por_ticker_fiis(fiis, fd), avisos, detalhes)
     return _json_seguro({
         "tem_posicoes": True, "cards": cards, "valuations": valuations, "confronto": confronto,
-        "nota_chat": ft.NOTA_CHAT, "avisos": avisos, "detalhes": detalhes,
+        "avisos": avisos, "detalhes": detalhes,
     })
 
 

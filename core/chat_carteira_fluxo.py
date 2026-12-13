@@ -188,6 +188,50 @@ def contexto_geral(carteira: Mapping | None, proventos: Mapping | None,
     return contexto + ("\n\n" + detalhe if detalhe else "")
 
 
+def contexto_classe(classe: str, posicoes_classe: Sequence[Mapping], pergunta: str, *,
+                    valuations=None, valuations_custo=None, db=None,
+                    tesouro=None, macro=None, fundamentos=None,
+                    documentos=None, lotes_tesouro=None,
+                    valores_reais: bool = False) -> str:
+    """Contexto do chat de uma classe (Ações, FIIs, Tesouro, Exterior).
+
+    Premissa do app: a LLM recebe tudo o que os dois bancos têm — macro,
+    curva, noticiário geral e o dos ativos desta classe. O Tesouro não tem
+    ticker com notícia; recebe macro e manchetes gerais. Ações, FIIs e
+    Exterior recebem ainda o detalhe do armazém local (liquidez, preço,
+    proventos, trimestres e score mês a mês) que a tela da classe lê.
+    Quem chama lê documentos e lotes só quando a LLM vai ser chamada.
+    """
+    from core.contexto_mercado import CLASSE_DA_ABA, bloco_contexto_mercado
+    from core.llm_context_carteira import build_carteira_classe_context
+
+    conj = CLASSE_DA_ABA.get(classe)
+    ativos = ({conj: {str(p.get("ticker") or "").upper(): str(p.get("setor") or "")
+                      for p in posicoes_classe}} if conj else None)
+    contexto = build_carteira_classe_context(
+        classe, posicoes_classe, valuations=valuations,
+        valuations_custo=valuations_custo, db=db,
+        tesouro=tesouro, macro=macro, fundamentos=fundamentos,
+        documentos=documentos, valores_reais=valores_reais,
+        # Data e taxa contratada de cada compra: sem elas a LLM dizia que
+        # esses dados não existiam, com o Extrato Analítico no banco.
+        lotes_tesouro=lotes_tesouro if classe == "tesouro" else None,
+    ) + "\n\n" + bloco_contexto_mercado(ativos)
+    if conj:
+        from core.llm_context_global_armazem import (
+            MAX_NA_ABA_DA_CLASSE,
+            bloco_detalhe_armazem,
+            quadro_das_posicoes,
+        )
+
+        detalhe = bloco_detalhe_armazem(
+            quadro_das_posicoes(posicoes_classe, classe=conj), pergunta,
+            max_por_classe=MAX_NA_ABA_DA_CLASSE, classes=(conj,))
+        if detalhe:
+            contexto += "\n\n" + detalhe
+    return contexto
+
+
 def vereditos_da_carteira(carteira: Mapping | None, posicoes: Sequence[Mapping],
                           analisar: Callable[[Any, Mapping], dict],
                           ) -> Callable[[str], tuple[str, dict]]:
