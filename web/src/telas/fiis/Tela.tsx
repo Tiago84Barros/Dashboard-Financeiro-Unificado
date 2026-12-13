@@ -9,6 +9,8 @@ import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarDisponiveisFii, type FiltrosFii } from "./api"
 import { BuscaAtivoFii } from "./Busca"
+import { AbaCarteiraFii } from "./Carteira"
+import { useMemoriaCarteiraFii } from "./memoriaCarteira"
 import type { CardFii, DisponiveisFii, GrupoFii } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -216,22 +218,26 @@ function Disponiveis({ base, aoResponder }: { base: DisponiveisFii | null; aoRes
 }
 
 /**
- * Tela 🏬 Seleção de FIIs: só leitura. Cabeçalho comum e as abas 📋 FIIs Disponíveis (7a) e 🔎 Busca de ativo (7b);
+ * Tela 🏬 Seleção de FIIs: só leitura. Cabeçalho comum e as abas 📋 FIIs Disponíveis (7a), 🔎 Busca de ativo (7b)
+ * e 💼 Carteira-modelo por liquidez (7c1);
  * a aba escolhida fica na URL (`?aba=`), e o FII da busca em `?ticker=`.
  */
 export function TelaFiis() {
   const [base, setBase] = useState<DisponiveisFii | null>(null)
+  // A carteira montada fica aqui, acima das abas: `Abas` desmonta a aba inativa.
+  const carteira = useMemoriaCarteiraFii()
   const { params } = useRota()
-  const naBusca = params.get("aba") === "busca"
-  // Quem abre direto na Busca também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
+  const aba = params.get("aba")
+  const foraDaLista = aba === "busca" || aba === "carteira"
+  // Quem abre direto na Busca ou na Carteira também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
   useEffect(() => {
-    if (!naBusca || base) return
+    if (!foraDaLista || base) return
     let viva = true
     buscarDisponiveisFii({ dy_min: DY.padrao, pvp_max: PVP.padrao })
       .then((d) => { if (viva) setBase(d) })
-      .catch(() => { /* a Busca nomeia as próprias falhas; sem cabeçalho, a tela segue */ })
+      .catch(() => { /* cada aba nomeia as próprias falhas; sem cabeçalho, a tela segue */ })
     return () => { viva = false }
-  }, [naBusca, base])
+  }, [foraDaLista, base])
 
   return (
     <div className="space-y-4">
@@ -239,6 +245,7 @@ export function TelaFiis() {
       <Abas rotulo="Seleção de FIIs" abas={[
         { id: "disponiveis", rotulo: "📋 FIIs Disponíveis", conteudo: <Disponiveis base={base} aoResponder={setBase} /> },
         { id: "busca", rotulo: "🔎 Busca de ativo", conteudo: <BuscaAtivoFii /> },
+        { id: "carteira", rotulo: "💼 Carteira-modelo", conteudo: <AbaCarteiraFii mem={carteira} /> },
       ]} />
     </div>
   )

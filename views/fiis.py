@@ -27,6 +27,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 import core.market_read as _mr
+from core import fii_carteira_liquidez as _fcl
 from core import fii_metodo_liquidez as _fml
 from core import fii_tela
 from core.chat_memory import (
@@ -333,14 +334,7 @@ def _info_card_html(title: str, body: str, *, accent: str = "#4A9EFF") -> str:
             f'<div class="title">{escape(title)}</div>{escape(body)}</div>')
 
 
-_SAIDA_DE_FALHA = {
-    "snapshot_stale": ("Rode a atualização a partir do armazém local "
-                       "(`python scripts/atualizar_vitrines.py`), que reingere o "
-                       "cadastro e republica a vitrine na ordem certa."),
-    "database_unavailable": "Verifique a conexão e recarregue a página.",
-    "snapshot_hash_invalid": ("Republique a vitrine a partir do armazém local "
-                              "(`python scripts/atualizar_vitrines.py`)."),
-}
+_SAIDA_DE_FALHA = _fcl.SAIDA_DE_FALHA
 
 
 def _falha_de_leitura_da_vitrine(inputs: pd.DataFrame) -> bool:
@@ -350,21 +344,12 @@ def _falha_de_leitura_da_vitrine(inputs: pd.DataFrame) -> bool:
     elegibilidade: cada fundo sem métrica era reprovado por ausência, e a tela
     mandava o usuário relaxar filtros que não tinham reprovado ninguém.
     """
-    erro = inputs.attrs.get("load_error")
-    if not erro and not inputs.empty:
+    falha = _fcl.falha_de_leitura(inputs.attrs, inputs.empty)
+    if falha is None:
         return False
-    codigo_erro = str(erro or "")
-    causa_tecnica = _mr.causa_falha_vitrine_fii(erro)
-    saida_tecnica = _SAIDA_DE_FALHA.get(
-        codigo_erro, "Recarregue a página em alguns instantes.")
-    idade = inputs.attrs.get("snapshot_age_days")
-    as_of = inputs.attrs.get("snapshot_as_of")
-    detalhe = ""
-    if as_of:
-        detalhe = f" A última publicação é de {as_of}"
-        if idade is not None:
-            detalhe += f", há {int(idade)} dia(s)"
-        detalhe += "."
+    causa_tecnica = falha["causa_tecnica"]
+    saida_tecnica = falha["saida_tecnica"]
+    detalhe = falha["detalhe"]
     detalhe_tecnico(
         f"A seleção não rodou porque {causa_tecnica}.{detalhe} {saida_tecnica}",
         codigo="fii.vitrine_falha_leitura")
@@ -372,37 +357,18 @@ def _falha_de_leitura_da_vitrine(inputs: pd.DataFrame) -> bool:
                  codigo="tela.fii.vitrine_falha_leitura")
     # Só as duas causas que o usuário entende vão para a tela; as demais
     # (hash, consulta, worker) ficam no registro.
-    if codigo_erro in ("snapshot_stale", "database_unavailable"):
-        causa = causa_tecnica
-        saida = ("Recarregue a página em alguns instantes."
-                 if codigo_erro == "snapshot_stale"
-                 else "Verifique a conexão e recarregue a página.")
-    else:
-        causa = "o universo de FIIs não pôde ser carregado"
-        saida = "Recarregue a página em alguns instantes."
-    st.markdown(_info_card_html(
-        "Sem carteira: falha ao ler os dados, não reprovação dos fundos",
-        f"A seleção não rodou porque {causa}. Nenhum fundo foi avaliado "
-        f"e nenhum filtro reprovou nada — não relaxe os critérios por causa "
-        f"desta tela. {saida}",
-        accent="#FC5C7D",
-    ), unsafe_allow_html=True)
+    st.markdown(_info_card_html(falha["titulo"], falha["texto"], accent="#FC5C7D"),
+                unsafe_allow_html=True)
     return True
 
 
 def _aviso_de_idade_da_vitrine(inputs: pd.DataFrame) -> None:
     """Vitrine velha mas válida vira banda declarada, não bloqueio silencioso."""
-    if not inputs.attrs.get("snapshot_stale_warning"):
+    texto = _fcl.texto_idade_vitrine(inputs.attrs)
+    if texto is None:
         return
-    idade = inputs.attrs.get("snapshot_age_days")
-    alvo = inputs.attrs.get("snapshot_max_age_days")
-    limite = inputs.attrs.get("snapshot_hard_max_age_days")
     detalhe_tecnico(
-        f"Vitrine fora do prazo de publicação: dados de "
-        f"{inputs.attrs.get('snapshot_as_of', 'data desconhecida')}, há {idade} "
-        f"dia(s); alvo de publicação {alvo} dia(s); a vitrine deixa de valer aos "
-        f"{limite}. Fundamentos mudam pouco nesse intervalo; preço, liquidez e "
-        f"P/VP mudam.",
+        texto,
         codigo="fii.vitrine_fora_do_prazo")
 
 
@@ -1823,28 +1789,9 @@ _CHAVE_MONTAGEM_LIQUIDEZ = "fii_liq_montagem"
 _CHAVE_ASSINATURA_LIQUIDEZ = "fii_liq_assinatura_rodada"
 
 #: Origem do preço de cada posição (``cotacao_fonte`` de ``get_carteira``).
-_ROTULO_COTACAO = {
-    "live": "cotação do dia",
-    "curva_tesouro": "cotação do dia",
-    "stale": "cotação antiga",
-    "curva_tesouro_antiga": "cotação antiga",
-    "snapshot": "sem cotação atual (última foto ou custo)",
-}
-
-_O_QUE_A_REGRA_NAO_FAZ = (
-    "Esta regra **não** prevê juros, **não** tem portão de mercado, **não** "
-    "busca DY alto e **não** promete bater o IFIX. Medida nas safras de 2020 a "
-    "2025, ela rendeu 2,4 p.p. por ano **abaixo** do IFIX (intervalo de 95% de "
-    "−5,3 a +0,5): não passou. Nenhuma seleção medida no app bateu o IFIX. A "
-    "regra só diversifica entre os fundos mais negociados. Ela também não vende "
-    "nada sozinha."
-)
-
-_ROTULO_STATUS = {
-    "completa": "Carteira completa",
-    "incompleta": "Carteira incompleta",
-    "inviavel": "Carteira inviável",
-}
+_ROTULO_COTACAO = _fcl.ROTULO_COTACAO
+_O_QUE_A_REGRA_NAO_FAZ = _fcl.O_QUE_A_REGRA_NAO_FAZ
+_ROTULO_STATUS = _fcl.ROTULO_STATUS
 
 
 def _assinatura_liquidez() -> tuple:
@@ -1872,11 +1819,7 @@ def _controles_regra_liquidez() -> _fml.RegraDiversificada | None:
         value=padrao.historico_minimo_meses, step=1, key="fii_liq_cfg_historico")
     st.markdown("**Tetos de concentração** (% da carteira)")
     tetos = st.columns(6)
-    campos = (
-        ("teto_fundo", "Por fundo"), ("teto_administrador", "Administrador"),
-        ("teto_tipo", "Tipo"), ("teto_segmento", "Segmento"),
-        ("teto_inquilino", "Inquilino"), ("teto_devedor", "Devedor"),
-    )
+    campos = _fcl.CAMPOS_TETO
     valores: dict[str, float] = {}
     for coluna, (campo, rotulo) in zip(tetos, campos):
         valores[campo] = coluna.number_input(
@@ -1896,10 +1839,7 @@ def _carteira_por_liquidez() -> None:
     st.subheader(f"Carteira {_fml.METODO_NOME.lower()}")
     st.markdown(_info_card_html(
         _fml.METODO_NOME,
-        "Ordena os fundos elegíveis pela liquidez média de 12 meses (maior "
-        "primeiro, empate pelo ticker) e dá o mesmo peso a cada um. O fundo que "
-        "estouraria um teto é pulado e o próximo da fila entra. Revisão anual; "
-        "entre revisões, o aporte vai para os fundos abaixo do peso-alvo.",
+        _fcl.TEXTO_METODO,
         accent="#00C896",
     ), unsafe_allow_html=True)
     st.info(_O_QUE_A_REGRA_NAO_FAZ)
@@ -2059,45 +1999,8 @@ def _motivos_da_regra_liquidez(resultado: dict) -> list[str]:
 
 def _posicoes_fii_do_usuario() -> tuple[dict[str, float] | None, str | None,
                                          dict[str, str]]:
-    """Valor de mercado de cada FII da carteira do usuário, ou o motivo de não ter.
-
-    O terceiro item é a origem do preço de cada ticker: ``valor_mercado`` pode
-    vir da última foto da corretora ou do custo quando falta a cotação do dia,
-    e a sugestão precisa dizer em que preço a conta se apoia.
-    """
-    from core.investimentos import get_carteira
-    try:
-        dados = get_carteira()
-    except Exception as exc:  # noqa: BLE001 -- a sugestão é opcional
-        _log.warning("carteira do usuário ilegível para o aporte: %s", type(exc).__name__)
-        return None, "não foi possível ler a sua carteira agora", {}
-    fonte = dados.get("data_source")
-    if fonte == "error":
-        return None, "não foi possível ler a sua carteira agora", {}
-    if fonte == "mock":
-        return (None, "o app está em modo de demonstração, sem a sua carteira real",
-                {})
-    posicoes: dict[str, float] = {}
-    origens: dict[str, str] = {}
-    for posicao in dados.get("posicoes") or []:
-        if str(posicao.get("classe") or "") != "FII":
-            continue
-        ticker = str(posicao.get("ticker") or "").strip().upper()
-        try:
-            valor = float(posicao.get("valor_mercado") or 0.0)
-        except (TypeError, ValueError):
-            continue
-        if ticker and math.isfinite(valor) and valor > 0:
-            posicoes[ticker] = posicoes.get(ticker, 0.0) + valor
-            rotulo = _ROTULO_COTACAO.get(str(posicao.get("cotacao_fonte") or ""),
-                                         "origem não informada")
-            data_ref = str(posicao.get("data_referencia") or "").strip()
-            if rotulo != "cotação do dia" and data_ref:
-                rotulo += f", de {data_ref[:10]}"
-            # Duas linhas do mesmo ticker: vale a origem mais fraca.
-            if origens.get(ticker, "cotação do dia") == "cotação do dia":
-                origens[ticker] = rotulo
-    return posicoes, None, origens
+    """Valor de mercado de cada FII do usuário (``core.fii_carteira_liquidez``)."""
+    return _fcl.posicoes_fii_do_usuario()
 
 
 def _sugestao_de_aporte_liquidez(pesos: dict[str, float]) -> None:
@@ -2116,22 +2019,16 @@ def _sugestao_de_aporte_liquidez(pesos: dict[str, float]) -> None:
     sugestao = _fml.sugerir_aporte(pesos, posicoes, aporte)
     for aviso in sugestao["avisos"]:
         st.caption(aviso)
-    sem_cotacao_do_dia = sorted(t for t in posicoes if t in pesos
-                                and origens.get(t) != "cotação do dia")
+    sem_cotacao_do_dia = _fcl.fundos_sem_cotacao_do_dia(posicoes, pesos, origens)
     if sem_cotacao_do_dia:
-        st.warning(
-            "Os pesos atuais destes fundos não usam a cotação do dia, e a divisão "
-            "do aporte se apoia neles: "
-            + ", ".join(f"{t} ({origens.get(t, 'origem não informada')})"
-                        for t in sem_cotacao_do_dia)
-            + ". Confira o preço antes de comprar.")
+        st.warning(_fcl.texto_sem_cotacao_do_dia(sem_cotacao_do_dia, origens))
     if sugestao["compras"]:
         st.dataframe(pd.DataFrame([{
             "Ticker": compra["ticker"],
             "Comprar (R$)": compra["valor"],
             "Posição atual (R$)": compra["posicao_atual"],
-            "Preço da posição": (origens.get(compra["ticker"], "origem não informada")
-                                 if compra["posicao_atual"] > 0 else "sem posição"),
+            "Preço da posição": _fcl.preco_da_posicao(
+                compra["ticker"], compra["posicao_atual"], origens),
             "Peso atual (%)": 100 * compra["peso_atual"],
             "Peso depois (%)": 100 * compra["peso_depois"],
             "Peso-alvo (%)": 100 * compra["peso_alvo"],
@@ -2144,9 +2041,7 @@ def _sugestao_de_aporte_liquidez(pesos: dict[str, float]) -> None:
                 "Peso-alvo (%)": st.column_config.NumberColumn(format="%.1f"),
             })
     if sugestao["mantidos_fora_do_alvo"]:
-        st.caption("Fundos que você tem e que estão fora da lista ficam como "
-                   "estão (nenhuma venda sugerida): "
-                   + ", ".join(sugestao["mantidos_fora_do_alvo"]) + ".")
+        st.caption(_fcl.texto_mantidos_fora(sugestao["mantidos_fora_do_alvo"]))
 
 
 _CHAVE_MONTAGEM_GUARDADA = "fii_montagem_guardada"
