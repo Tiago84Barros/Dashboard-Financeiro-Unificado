@@ -46,7 +46,7 @@ const categorias: Categorias = {
 
 interface Post { caminho: string; corpo: Record<string, unknown> }
 
-function mockar(dados: Geral = geral(), resposta: Record<string, unknown> = { ok: true, mensagem: "Gravado sintético." }) {
+function mockar(dados: Geral | (() => Geral) = geral(), resposta: Record<string, unknown> = { ok: true, mensagem: "Gravado sintético." }) {
   const posts: Post[] = []
   const gets: string[] = []
   vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
@@ -57,7 +57,9 @@ function mockar(dados: Geral = geral(), resposta: Record<string, unknown> = { ok
       return new Response(JSON.stringify(resposta))
     }
     gets.push(url.pathname + url.search)
-    if (url.pathname === "/api/configuracoes/geral") return new Response(JSON.stringify(dados))
+    if (url.pathname === "/api/configuracoes/geral") {
+      return new Response(JSON.stringify(typeof dados === "function" ? dados() : dados))
+    }
     if (url.pathname === "/api/configuracoes/geral/categorias") return new Response(JSON.stringify(categorias))
     return new Response(JSON.stringify({ detail: "rota sem corpo no teste" }), { status: 404 })
   }))
@@ -173,6 +175,44 @@ describe("Configurações → Geral", () => {
     fireEvent.click(within(orc).getByRole("button", { name: "Salvar limites" }))
     expect(await within(orc).findByRole("alert")).toHaveTextContent("Valor inválido em Categoria Um")
     expect(posts).toEqual([])
+  })
+
+  it("orçamento: aceita centavos e valores fora de múltiplos de 50", async () => {
+    const { posts } = mockar()
+    render(<GeralApp />)
+    const orc = await bloco("🎯 Limites de orçamento")
+    const campo = await within(orc).findByRole("spinbutton", { name: "Categoria Um" })
+    fireEvent.change(campo, { target: { value: "125.5" } })
+    expect(campo).toHaveAttribute("step", "any")
+    expect((campo as HTMLInputElement).checkValidity()).toBe(true)
+    fireEvent.click(within(orc).getByRole("button", { name: "Salvar limites" }))
+    await waitFor(() => expect(posts).toEqual([{ caminho: "/api/configuracoes/geral/orcamento", corpo: { limites: { c1: 125.5, c2: 50 } } }]))
+  })
+
+  it("gravar num bloco não apaga o que foi digitado nos outros", async () => {
+    let leituras = 0
+    const { posts } = mockar(() => {
+      leituras += 1
+      const d = geral()
+      // A segunda leitura traz a categoria recém-criada no orçamento.
+      if (leituras > 1) d.orcamento.itens.push({ id: "c9", nome: "Categoria Nova", retirada: false, limite: 0 })
+      return d
+    })
+    render(<GeralApp />)
+    const orc = await bloco("🎯 Limites de orçamento")
+    fireEvent.change(await within(orc).findByRole("spinbutton", { name: "Categoria Um" }), { target: { value: "333" } })
+    const sec = await bloco("🧭 Seções do aplicativo")
+    fireEvent.click(within(sec).getByRole("checkbox", { name: /Opção A/ }))
+
+    const cat = await bloco("🏷️ Categorias do Controle Financeiro")
+    fireEvent.change(await within(cat).findByRole("textbox", { name: "Nova categoria" }), { target: { value: "Categoria Nova" } })
+    fireEvent.click(within(cat).getByRole("button", { name: "➕ Criar categoria" }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+
+    expect(await within(orc).findByRole("spinbutton", { name: "Categoria Nova" })).toHaveValue(0)
+    expect(leituras).toBe(2)
+    expect(within(orc).getByRole("spinbutton", { name: "Categoria Um" })).toHaveValue(333)
+    expect(within(sec).getByRole("checkbox", { name: /Opção A/ })).not.toBeChecked()
   })
 
   it("memória: só apaga depois da confirmação explícita", async () => {

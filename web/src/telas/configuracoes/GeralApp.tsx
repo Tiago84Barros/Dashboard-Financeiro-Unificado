@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import { useDados, type Estado } from "@/hooks/useDados"
 import { CarregaDados } from "@/kit/CarregaDados"
 import type { Tom } from "@/types"
@@ -65,8 +65,18 @@ function useGravacao({ aoGravar, setRecado }: Gravador) {
   return { ocupado, gravar }
 }
 
-/** Carregando e erro da leitura da aba, dentro de cada bloco. */
-function Leitura({ estado, reler, children }: { estado: Estado<Geral>; reler: () => void; children: (d: Geral) => ReactNode }) {
+/**
+ * Carregando e erro da leitura da aba, dentro de cada bloco.
+ *
+ * Gravar num bloco relê a aba inteira, mas só ESSE bloco renasce: os outros
+ * seguem com a leitura anterior e com o que o usuário já digitou neles (antes,
+ * criar uma categoria apagava o rascunho dos limites e das seções).
+ */
+function Leitura({ leitura, versao, reler, children }: {
+  leitura: LeituraGeral; versao: number; reler: () => void; children: (d: Geral) => ReactNode
+}) {
+  const { estado, ultima } = leitura
+  if (ultima && ultima.pedido >= versao) return <Fragment key={versao}>{children(ultima.dados)}</Fragment>
   if (estado.tipo === "carregando") return <p role="status" style={estiloSuave}>Carregando…</p>
   if (estado.tipo === "erro") {
     return (
@@ -76,8 +86,10 @@ function Leitura({ estado, reler, children }: { estado: Estado<Geral>; reler: ()
       </div>
     )
   }
-  return <>{children(estado.dados)}</>
+  return <Fragment key={versao}>{children(estado.dados)}</Fragment>
 }
+
+interface LeituraGeral { estado: Estado<Geral>; ultima: { pedido: number; dados: Geral } | null }
 
 // -- 02 · Seções do aplicativo ----------------------------------------------------
 
@@ -275,8 +287,9 @@ function ConteudoOrcamento({ dados, g }: { dados: Orcamento; g: Gravador }) {
   function enviar() {
     const limites: Record<string, number> = {}
     for (const item of dados.itens) {
-      const n = Number((valores[item.id] ?? "").replace(",", "."))
-      if (!Number.isFinite(n) || n < 0 || valores[item.id].trim() === "") {
+      const texto = valores[item.id] ?? String(item.limite)
+      const n = Number(texto.replace(",", "."))
+      if (!Number.isFinite(n) || n < 0 || texto.trim() === "") {
         g.setRecado({ tom: "negativo", texto: `Valor inválido em ${item.nome}: use um número maior ou igual a zero.` })
         return
       }
@@ -297,8 +310,8 @@ function ConteudoOrcamento({ dados, g }: { dados: Orcamento; g: Gravador }) {
             <label key={item.id} className="flex flex-col text-sm"
                    title={item.retirada ? "Retirada do seletor, mas com limite em vigor: zere para encerrá-lo." : undefined}>
               {item.retirada ? `${item.nome} (retirada)` : item.nome}
-              <input type="number" min={0} step={50} inputMode="decimal" className={classeCampo} style={estiloCampo}
-                     value={valores[item.id] ?? ""}
+              <input type="number" min={0} step="any" inputMode="decimal" className={classeCampo} style={estiloCampo}
+                     value={valores[item.id] ?? String(item.limite)}
                      onChange={(e) => setValores((v) => ({ ...v, [item.id]: e.target.value }))} />
             </label>
           ))}
@@ -350,13 +363,24 @@ function ConteudoMemoria({ dados, g }: { dados: Memoria; g: Gravador }) {
 // -- a aba --------------------------------------------------------------------------
 
 export function GeralApp() {
-  const [versao, setVersao] = useState(0)
+  // pedido: cada releitura da aba; versoes: o pedido que cada bloco esperou.
+  const [pedido, setPedido] = useState(0)
+  const [versoes, setVersoes] = useState<Record<string, number>>({})
+  const [ultima, setUltima] = useState<LeituraGeral["ultima"]>(null)
   const [recados, setRecados] = useState<Record<string, Recado>>({})
   const [tipo, setTipo] = useState<TipoCategoria>("saida")
-  const { estado } = useDados(buscarGeral, String(versao))
-  const reler = () => setVersao((v) => v + 1)
+  const { estado } = useDados(buscarGeral, String(pedido))
+  // Guarda a última leitura boa (ajuste de estado no render, sem efeito).
+  if (estado.tipo === "ok" && ultima?.pedido !== pedido) setUltima({ pedido, dados: estado.dados })
+  const leitura: LeituraGeral = { estado, ultima }
+  const relerBloco = (bloco: string) => () => {
+    const novo = pedido + 1
+    setPedido(novo)
+    setVersoes((v) => ({ ...v, [bloco]: novo }))
+  }
+  const v = (bloco: string) => versoes[bloco] ?? 0
   const g = (bloco: string): Gravador => ({
-    aoGravar: reler,
+    aoGravar: relerBloco(bloco),
     recado: recados[bloco] ?? null,
     setRecado: (r) => setRecados((atual) => ({ ...atual, [bloco]: r })),
   })
@@ -371,12 +395,12 @@ export function GeralApp() {
       </Bloco>
       <Bloco indice="02" titulo="🧭 Seções do aplicativo" recado={recados.secoes ?? null}
              descricao="Escolha o que aparece no menu lateral e no Dashboard Geral. Tirar do menu não apaga nada: a seção volta inteira quando você a ligar.">
-        <Leitura estado={estado} reler={reler}>{(d) => <ConteudoSecoes dados={d.secoes} g={g("secoes")} />}</Leitura>
+        <Leitura leitura={leitura} versao={v("secoes")} reler={relerBloco("secoes")}>{(d) => <ConteudoSecoes dados={d.secoes} g={g("secoes")} />}</Leitura>
       </Bloco>
-      <BlocoCategorias versao={versao} tipo={tipo} setTipo={setTipo} g={g("categorias")} />
+      <BlocoCategorias versao={v("categorias")} tipo={tipo} setTipo={setTipo} g={g("categorias")} />
       <Bloco indice="04" titulo="🎯 Limites de orçamento" recado={recados.orcamento ?? null}
              descricao="O teto mensal de gasto por categoria de despesa que os alertas e os painéis usam.">
-        <Leitura estado={estado} reler={reler}>{(d) => <ConteudoOrcamento dados={d.orcamento} g={g("orcamento")} />}</Leitura>
+        <Leitura leitura={leitura} versao={v("orcamento")} reler={relerBloco("orcamento")}>{(d) => <ConteudoOrcamento dados={d.orcamento} g={g("orcamento")} />}</Leitura>
       </Bloco>
       <Bloco indice="05" titulo="👤 Trocar de usuário" descricao="Não se aplica à versão web.">
         <p className="text-xs" style={estiloSuave}>
@@ -385,7 +409,7 @@ export function GeralApp() {
       </Bloco>
       <Bloco indice="06" titulo="🧹 Limpar histórico da LLM" recado={recados.memoria ?? null}
              descricao="Escolha a seção cuja conversa deve ser apagada. Nada é apagado sem a escolha e o clique.">
-        <Leitura estado={estado} reler={reler}>{(d) => <ConteudoMemoria dados={d.memoria} g={g("memoria")} />}</Leitura>
+        <Leitura leitura={leitura} versao={v("memoria")} reler={relerBloco("memoria")}>{(d) => <ConteudoMemoria dados={d.memoria} g={g("memoria")} />}</Leitura>
       </Bloco>
     </div>
   )

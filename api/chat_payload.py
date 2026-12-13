@@ -294,6 +294,23 @@ def limpar(classe: str) -> dict[str, Any]:
     return {"ok": True}
 
 
+def apagar_secoes(prefixos: tuple[str, ...], uid: str) -> int:
+    """Apaga todas as conversas das seções e os turnos pendentes delas.
+
+    Usa a mesma trava de ``conversar()``: uma resposta em andamento não grava
+    de volta o histórico que acabou de ser apagado. ``uid`` tem de ser o dono
+    em contexto (``clear_prefixos`` apaga como ``require_user()``).
+    """
+    from core import chat_repository
+    with _trava_escrita:
+        apagadas = chat_repository.clear_prefixos(prefixos)
+        mortas = [k for k in _pendentes
+                  if k[0] == uid and any(chat_repository.pertence(k[1], p) for p in prefixos)]
+        for k in mortas:
+            _pendentes.pop(k, None)
+    return apagadas
+
+
 def apagar(chave: str, uid: str) -> None:
     """Apaga a conversa salva e os turnos pendentes dela."""
     from core import chat_repository

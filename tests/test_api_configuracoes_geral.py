@@ -286,3 +286,48 @@ def test_limpar_que_falha_diz_que_nada_foi_apagado(banco, monkeypatch):
                      json={"secao": geral.TODAS, "confirmar": True}, headers=COM_TOKEN)
     assert r.status_code == 200
     assert r.json() == {"ok": False, "apagadas": 0, "mensagem": "Nada foi apagado."}
+
+
+def test_limpar_esquece_turnos_pendentes_so_das_secoes_apagadas(banco, monkeypatch):
+    """Turno que o banco não guardou não volta pela próxima pergunta."""
+    import api.chat_payload as chat_payload
+    alvo = chat_repository.SECOES[0].prefixo
+    outra = chat_repository.SECOES[1].prefixo
+    pendentes = {(DONO, f"{alvo}:conversa_um"): [{"role": "user", "content": "a"}],
+                 (DONO, f"{outra}:conversa_dois"): [{"role": "user", "content": "b"}],
+                 ("outro-dono", f"{alvo}:conversa_um"): [{"role": "user", "content": "c"}]}
+    monkeypatch.setattr(chat_payload, "_pendentes", dict(pendentes))
+    r = cliente.post("/api/configuracoes/geral/memoria/limpar",
+                     json={"secao": alvo, "confirmar": True}, headers=COM_TOKEN)
+    assert r.json()["ok"] is True
+    assert set(chat_payload._pendentes) == {(DONO, f"{outra}:conversa_dois"),
+                                            ("outro-dono", f"{alvo}:conversa_um")}
+
+
+def test_limpar_que_falha_mantem_os_pendentes(banco, monkeypatch):
+    import api.chat_payload as chat_payload
+    alvo = chat_repository.SECOES[0].prefixo
+    monkeypatch.setattr(chat_payload, "_pendentes",
+                        {(DONO, f"{alvo}:conversa_um"): [{"role": "user", "content": "a"}]})
+
+    def quebra(prefixos):
+        raise RuntimeError("fora")
+    monkeypatch.setattr(chat_repository, "clear_prefixos", quebra)
+    cliente.post("/api/configuracoes/geral/memoria/limpar",
+                 json={"secao": alvo, "confirmar": True}, headers=COM_TOKEN)
+    assert (DONO, f"{alvo}:conversa_um") in chat_payload._pendentes
+
+
+def test_limpar_espera_a_resposta_do_chat_em_andamento(banco, monkeypatch):
+    """Apaga sob a mesma trava de conversar(): não corre no meio de uma resposta."""
+    import api.chat_payload as chat_payload
+    visto: list[bool] = []
+    original = chat_repository.clear_prefixos
+
+    def espia(prefixos):
+        visto.append(chat_payload._trava_escrita.locked())
+        return original(prefixos)
+    monkeypatch.setattr(chat_repository, "clear_prefixos", espia)
+    r = cliente.post("/api/configuracoes/geral/memoria/limpar",
+                     json={"secao": geral.TODAS, "confirmar": True}, headers=COM_TOKEN)
+    assert r.json()["ok"] is True and visto == [True]

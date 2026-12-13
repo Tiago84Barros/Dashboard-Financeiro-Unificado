@@ -18,10 +18,12 @@ import math
 from datetime import date
 from typing import Any
 
+from api import chat_payload
 from api.comum import proteger_logger
 from api.identidade import como_dono, gravar_secoes, secoes_ocultas
 from core import categorias as cat_repo
 from core import chat_repository, secoes_app
+from core.user_context import require_user
 
 _log = logging.getLogger("api")
 proteger_logger(_log)
@@ -215,7 +217,9 @@ def limpar_memoria(secao: str) -> dict:
     else:
         raise PedidoInvalido(f"Seção desconhecida: {secao}.")
     try:
-        apagadas = como_dono(lambda: chat_repository.clear_prefixos(alvo))
+        # Pela trava do chat: pergunta em andamento não regrava o que saiu, e
+        # turno pendente (banco fora na hora) também é esquecido.
+        apagadas = como_dono(lambda: chat_payload.apagar_secoes(tuple(alvo), require_user()))
     except PermissionError:
         raise
     except Exception as exc:  # noqa: BLE001
