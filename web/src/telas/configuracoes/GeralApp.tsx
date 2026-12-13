@@ -1,51 +1,17 @@
 import { Fragment, useState, type ReactNode } from "react"
 import { useDados, type Estado } from "@/hooks/useDados"
 import { CarregaDados } from "@/kit/CarregaDados"
-import type { Tom } from "@/types"
 import {
   buscarCategorias, buscarGeral, criarCategoria, devolverCategorias, limparMemoria, retirarCategorias,
   salvarOrcamento, salvarSecoes,
 } from "./api"
 import { EVENTO_SECOES } from "./eventos"
+import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
+import { Bloco, type Recado } from "./ui"
 import type { Categorias, Geral, Memoria, Orcamento, RespostaGravacao, Secoes, TipoCategoria } from "./tipos"
-
-const estiloSuave = { color: "var(--texto-suave)" }
-const classeBotao = "rounded-md border px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-const estiloBotao = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" }
-const estiloPrimario = { borderColor: "var(--cor-info)", background: "var(--cor-info)", color: "#fff" }
-const classeCampo = "rounded-md border px-2 py-1.5 text-sm"
-const estiloCampo = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" }
-
-type Recado = { tom: Tom; texto: string } | null
 
 /** O recado mora na aba, não no bloco: depois de gravar, o bloco relê e renasce. */
 interface Gravador { aoGravar: () => void; recado: Recado; setRecado: (r: Recado) => void }
-
-function Bloco({ indice, titulo, descricao, recado, children }: {
-  indice: string; titulo: string; descricao: string; recado?: Recado; children: ReactNode
-}) {
-  return (
-    <section className="space-y-3 rounded-xl border p-4" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
-      <header>
-        <p className="text-xs font-semibold" style={estiloSuave}>{indice}</p>
-        <h3 className="text-lg font-semibold">{titulo}</h3>
-        <p className="text-sm" style={estiloSuave}>{descricao}</p>
-      </header>
-      <MostraRecado recado={recado ?? null} />
-      {children}
-    </section>
-  )
-}
-
-function MostraRecado({ recado }: { recado: Recado }) {
-  if (!recado) return null
-  return (
-    <p role={recado.tom === "negativo" ? "alert" : "status"} className="rounded-md border px-3 py-2 text-sm"
-       style={{ borderColor: `var(--cor-${recado.tom})`, color: "var(--texto)" }}>
-      {recado.texto}
-    </p>
-  )
-}
 
 /** Resposta da API vira recado: erro fica na tela, acerto avisa e relê a aba. */
 function useGravacao({ aoGravar, setRecado }: Gravador) {
