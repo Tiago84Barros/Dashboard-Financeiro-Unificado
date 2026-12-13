@@ -91,31 +91,45 @@ def portfolio_eua_limpar() -> dict:
 
 # ── Carteira-modelo de FIIs (Seleção integrada) ──────────────────────────────
 
+ConversaFii = Annotated[str, StringConstraints(pattern=carteira_fii.CONVERSA)]
+
+
+class ConsultaChatCarteiraFii(CriteriosIntegrada):
+    """Os critérios da montagem mostrada e a conversa que ela devolveu."""
+
+    conversa: ConversaFii
+
+
 class PerguntaCarteiraFii(PerguntaPortfolio):
-    """A pergunta e os critérios da Seleção integrada mostrada na aba."""
+    """A pergunta, os critérios da Seleção integrada mostrada na aba e a conversa
+    que a montagem devolveu: o chat confere que ainda fala daquela seleção."""
 
     criterios: CriteriosIntegrada = CriteriosIntegrada()
+    conversa: ConversaFii
 
 
 class LimparCarteiraFii(BaseModel):
+    """Só a conversa mostrada: limpar não depende de remontar a seleção."""
     model_config = ConfigDict(extra="forbid")
 
-    criterios: CriteriosIntegrada = CriteriosIntegrada()
+    conversa: ConversaFii
 
 
 @router.get("/carteira-fii")
-def carteira_fii_chat(criterios: Annotated[CriteriosIntegrada, Query()]) -> dict:
-    return carteira_fii.montar_chat(preferencias_integrada(criterios))
+def carteira_fii_chat(consulta: Annotated[ConsultaChatCarteiraFii, Query()]) -> dict:
+    criterios = CriteriosIntegrada(**consulta.model_dump(exclude={"conversa"}))
+    return carteira_fii.montar_chat(preferencias_integrada(criterios), consulta.conversa)
 
 
 @router.post("/carteira-fii/mensagem", dependencies=[Depends(exigir_token)])
 def carteira_fii_mensagem(corpo: PerguntaCarteiraFii) -> dict:
-    return carteira_fii.responder(corpo.pergunta, preferencias_integrada(corpo.criterios))
+    return carteira_fii.responder(corpo.pergunta, preferencias_integrada(corpo.criterios),
+                                  corpo.conversa)
 
 
 @router.post("/carteira-fii/limpar", dependencies=[Depends(exigir_token)])
 def carteira_fii_limpar(corpo: LimparCarteiraFii) -> dict:
-    return carteira_fii.limpar(preferencias_integrada(corpo.criterios))
+    return carteira_fii.limpar(corpo.conversa)
 
 
 # ── Controle Financeiro: Analista Pessoal (Análises) e do Cartão ─────────────

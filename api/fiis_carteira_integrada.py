@@ -32,6 +32,7 @@ import core.portao_inteligencia_texto as portao
 import core.revisao_carteira as revisao
 from api.comum import proteger_logger
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
+from core import chat_carteira_fii_fluxo as _fluxo_chat
 from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
 from core.fii_carteira_protegida import montar_carteira_com_concessao
@@ -505,6 +506,7 @@ def _saida_vazia() -> dict:
         "publicavel": None, "macro": None, "tabela": None, "kpis": None,
         "nota_parcial": None, "cenarios": None, "composicao": None, "criterio": None,
         "explicacoes": None, "nota_fora_da_web": NOTA_FORA_DA_WEB, "selecao": None,
+        "conversa": None,
     }
 
 
@@ -769,6 +771,9 @@ def _montar_integrada(preferences: dict, out: dict,
     # O ``st.session_state["fii_port"]`` da tela: a seleção que a aba
     # Retrospectiva mede. A web o devolve para a própria tela reenviar.
     out["selecao"] = [{"ticker": t, "peso": float(w)} for t, w in weights.items()] or None
+    # A conversa do chat sobre esta seleção: a web a reenvia e o chat confere que a
+    # remontagem ainda dá a seleção mostrada (``api.chat_carteira_fii``).
+    out["conversa"] = _fluxo_chat.chave_conversa(items, scenario) if items else None
     precos = _mr.load_precos_mensais(tuple(sorted(set(weights) | {"XFIX11", "BOVA11"})))
     explicacoes = build_selection_reports(items, scored, scenario=scenario, prices=precos)
     if parcial:

@@ -8,6 +8,7 @@ import type { CarteiraSpec, DisponiveisFii, MontagemIntegrada, SpecIntegrada } f
 beforeEach(() => { window.location.hash = "#/fiis?aba=carteira" })
 afterEach(() => { vi.unstubAllGlobals() })
 
+const CONVERSA = "fii_portfolio:" + "a".repeat(24)
 const disponiveis: DisponiveisFii = {
   titulo: "Seleção de FIIs", subtitulo: "Subtítulo sintético.", nota: "Nota sintética.",
   metadados: [], legenda: "Legenda.", avisos: [], detalhes: [], vazio: null, aprovado: null,
@@ -80,6 +81,7 @@ const montagem: MontagemIntegrada = {
   ],
   nota_fora_da_web: "Salvar segue no Streamlit.",
   selecao: [{ ticker: "SINT0011", peso: 0.125 }, { ticker: "SINT0111", peso: 0.1 }],
+  conversa: CONVERSA,
 }
 
 const validacaoMinima = {
@@ -265,6 +267,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     const leitura = chamadas().find((u) => u.pathname === "/api/chat/carteira-fii")!
     expect(leitura.searchParams.get("n_ativos")).toBe("10")
     expect(leitura.searchParams.get("macro_mode")).toBe("moderate")
+    expect(leitura.searchParams.get("conversa")).toBe(CONVERSA)
 
     // Critério mexido depois da montagem não muda a conversa: ela é sobre a carteira mostrada.
     fireEvent.change(screen.getByLabelText("Número de FIIs"), { target: { value: "12" } })
@@ -274,15 +277,17 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
     expect(posts).toHaveLength(1)
     expect(posts[0].caminho).toBe("/api/chat/carteira-fii/mensagem")
-    const corpo = posts[0].corpo as { pergunta: string; criterios: Record<string, unknown> }
+    const corpo = posts[0].corpo as { pergunta: string; criterios: Record<string, unknown>; conversa: string }
     expect(corpo.pergunta).toBe("Por que SINT0011?")
+    expect(corpo.conversa).toBe(CONVERSA)
     expect(corpo.criterios.n_ativos).toBe(10)
     expect(corpo.criterios.imoveis).toBe(false)
     expect(corpo.criterios.macro_mode).toBe("moderate")
 
     fireEvent.click(within(secao).getByRole("button", { name: /Limpar/ }))
     await waitFor(() => expect(posts).toHaveLength(2))
-    expect(posts[1]).toEqual({ caminho: "/api/chat/carteira-fii/limpar", corpo: { criterios: corpo.criterios } })
+    // Limpar manda só a conversa mostrada: não depende de remontar a seleção.
+    expect(posts[1]).toEqual({ caminho: "/api/chat/carteira-fii/limpar", corpo: { conversa: CONVERSA } })
   })
 
   it("chat sem provedor mostra a mensagem do servidor", async () => {
@@ -295,7 +300,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
   })
 
   it("montagem sem seleção (falha ou recusa) não abre chat", async () => {
-    const falha: MontagemIntegrada = { ...montagem, tabela: null, explicacoes: null, selecao: null,
+    const falha: MontagemIntegrada = { ...montagem, tabela: null, explicacoes: null, selecao: null, conversa: null,
       falha: { titulo: "Não foi possível montar", texto: "Tente de novo mais tarde." } }
     const chamadas = mockar((u) => rota(u, falha))
     render(<TelaFiis />)

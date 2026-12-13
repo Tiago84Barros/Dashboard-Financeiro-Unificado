@@ -68,7 +68,8 @@ export function montarCarteiraIntegrada(valores: Criterios) {
 }
 
 // Chat "Tire dúvidas sobre os FIIs e a seleção" da Seleção integrada: o servidor remonta a
-// seleção com os mesmos critérios da montagem mostrada e conversa sobre ela. Só a conversa é gravada.
+// seleção com os mesmos critérios da montagem mostrada e confere, pela `conversa` que a
+// montagem devolveu, que ainda é a seleção mostrada. Só a conversa é gravada.
 type Criterios = Record<string, number | boolean | string>
 const CHAT_CARTEIRA = "/api/chat/carteira-fii"
 const consultaDe = (criterios: Criterios) => {
@@ -76,12 +77,12 @@ const consultaDe = (criterios: Criterios) => {
   for (const [chave, v] of Object.entries(criterios)) p.set(chave, String(v))
   return p
 }
-export const buscarChatCarteiraFii = (criterios: Criterios) =>
-  buscarJson<ChatInfo>(`${CHAT_CARTEIRA}?${consultaDe(criterios)}`)
-export const enviarChatCarteiraFii = (pergunta: string, criterios: Criterios) =>
-  postarJson<RespostaChat>(`${CHAT_CARTEIRA}/mensagem`, { pergunta, criterios })
-export const limparChatCarteiraFii = (criterios: Criterios) =>
-  postarJson<{ ok: boolean }>(`${CHAT_CARTEIRA}/limpar`, { criterios })
+export const buscarChatCarteiraFii = (criterios: Criterios, conversa: string) =>
+  buscarJson<ChatInfo>(`${CHAT_CARTEIRA}?${consultaDe({ ...criterios, conversa })}`)
+export const enviarChatCarteiraFii = (pergunta: string, criterios: Criterios, conversa: string) =>
+  postarJson<RespostaChat>(`${CHAT_CARTEIRA}/mensagem`, { pergunta, criterios, conversa })
+export const limparChatCarteiraFii = (conversa: string) =>
+  postarJson<{ ok: boolean }>(`${CHAT_CARTEIRA}/limpar`, { conversa })
 
 /** Aba 📈 Retrospectiva: a validação point-in-time da metodologia. Só lê. */
 export const buscarValidacaoFii = () => buscarJson<ValidacaoFii>("/api/fiis/retrospectiva")

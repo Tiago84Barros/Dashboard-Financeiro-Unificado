@@ -156,7 +156,8 @@ function Formulario({ spec, mem }: { spec: SpecIntegrada; mem: MemoriaCarteiraFi
         {execucao.tipo === "rodando" && <p role="status" className="text-sm" style={suave}>Montando a carteira…</p>}
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
         {execucao.tipo === "pronto" && <Resultado m={execucao.m} />}
-        {execucao.tipo === "pronto" && execucao.m.selecao?.length ? <ChatCarteiraFii enviados={execucao.enviados} /> : null}
+        {execucao.tipo === "pronto" && execucao.m.selecao?.length && execucao.m.conversa
+          ? <ChatCarteiraFii enviados={execucao.enviados} conversa={execucao.m.conversa} /> : null}
       </div>
       <p className="text-xs" style={suave}>{spec.nota_fora_da_web}</p>
     </div>
@@ -164,18 +165,20 @@ function Formulario({ spec, mem }: { spec: SpecIntegrada; mem: MemoriaCarteiraFi
 }
 
 /** Chat da seleção montada: os critérios são os da última montagem, não os do formulário
- *  (que podem ter mudado depois). A conversa muda quando a seleção ou o cenário mudam. */
-function ChatCarteiraFii({ enviados }: { enviados: string }) {
+ *  (que podem ter mudado depois), e a `conversa` é a que a montagem devolveu. O servidor
+ *  confere que a seleção ainda é a mostrada; limpar usa só a conversa. */
+function ChatCarteiraFii({ enviados, conversa }: { enviados: string; conversa: string }) {
   if (!enviados) return null
   const criterios = Object.fromEntries(JSON.parse(enviados) as [string, Campo | boolean | string][])
   return (
     <div className="mt-6">
-      <CarregaDados buscar={() => buscarChatCarteiraFii(criterios)} chave={`chat-carteira-fii-${enviados}`}>
+      <CarregaDados buscar={() => buscarChatCarteiraFii(criterios, conversa)}
+                    chave={`chat-carteira-fii-${conversa}-${enviados}`}>
         {(info) => (
           <Chat
             info={info}
-            enviar={(pergunta) => enviarChatCarteiraFii(pergunta, criterios)}
-            limpar={() => limparChatCarteiraFii(criterios)}
+            enviar={(pergunta) => enviarChatCarteiraFii(pergunta, criterios, conversa)}
+            limpar={() => limparChatCarteiraFii(conversa)}
           />
         )}
       </CarregaDados>

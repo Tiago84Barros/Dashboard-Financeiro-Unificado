@@ -10,6 +10,11 @@ mesma montagem de ``api.fiis_carteira_integrada`` entrega os insumos que a
 tela passa a ``_render_fii_chat``. Sem seleção montada, não há chat, como na
 tela.
 
+A web manda também a ``conversa`` que a montagem mostrada devolveu (a chave
+da seleção e do cenário que a tela exibe). Se os dados mudaram desde então e
+a remontagem dá outra seleção, o chat não responde sobre a carteira errada:
+pede para montar de novo. Limpar usa essa chave e não depende de remontar.
+
 Memória, gravação, travas e tratamento de falha são os dos outros chats
 (``api.chat_payload.conversar``/``apagar``): o dono vem do servidor, a chave
 sai da seleção e do cenário (a mesma do Streamlit) e a pergunta sem resposta
@@ -30,6 +35,10 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 SEM_SELECAO = "Sem seleção de FIIs montada para conversar."
+SELECAO_MUDOU = ("Os dados da seleção mudaram desde a montagem. Monte a carteira de novo "
+                 "para conversar sobre a seleção atual.")
+# A chave de ``fluxo_fii.chave_conversa``: só conversas da Carteira-modelo de FIIs.
+CONVERSA = r"^fii_portfolio:[0-9a-f]{24}$"
 
 
 def _insumos(preferences: dict) -> dict | None:
@@ -43,7 +52,7 @@ def _chave(insumos: dict) -> str:
     return fluxo_fii.chave_conversa(insumos["items"], insumos["scenario"])
 
 
-def montar_chat(preferences: dict) -> dict[str, Any]:
+def montar_chat(preferences: dict, conversa: str) -> dict[str, Any]:
     """Textos do chat, se há provedor e quantas mensagens a conversa lembra."""
     base: dict[str, Any] = {
         "titulo": fluxo_fii.TITULO,
@@ -61,14 +70,17 @@ def montar_chat(preferences: dict) -> dict[str, Any]:
     if insumos is None:
         return base
     base["tem_posicoes"] = True
+    if _chave(insumos) != conversa:
+        base["mensagem_indisponivel"] = SELECAO_MUDOU
+        return base
     base["disponivel"] = cp._llm_disponivel()
-    historico, _, lido = cp._historico(_chave(insumos), cp._dono())
+    historico, _, lido = cp._historico(conversa, cp._dono())
     base["lembradas"] = len(historico)
     base["aviso_memoria"] = None if lido else fluxo.MEMORIA_INDISPONIVEL
     return base
 
 
-def responder(pergunta: str, preferences: dict) -> dict[str, Any]:
+def responder(pergunta: str, preferences: dict, conversa: str) -> dict[str, Any]:
     """Pergunta → resposta conferida; grava a conversa só no sucesso."""
     uid = cp._dono()
     if not cp._llm_disponivel():
@@ -76,19 +88,18 @@ def responder(pergunta: str, preferences: dict) -> dict[str, Any]:
     insumos = _insumos(preferences)
     if insumos is None:
         raise TelaIndisponivel(SEM_SELECAO)
+    if _chave(insumos) != conversa:
+        raise TelaIndisponivel(SELECAO_MUDOU)
 
     def gerar(historico: list[dict[str, str]]) -> tuple[str, str | None]:
         contexto, avaliacoes = fluxo_fii.contexto(pergunta, **insumos)
         return fluxo_fii.responder(contexto, historico, pergunta, avaliacoes)
 
-    return cp.conversar(_chave(insumos), uid, pergunta, gerar,
+    return cp.conversar(conversa, uid, pergunta, gerar,
                         "Chat da Carteira-modelo de FIIs não respondeu")
 
 
-def limpar(preferences: dict) -> dict[str, Any]:
-    """Apaga a conversa da seleção montada com estes critérios."""
-    uid = cp._dono()
-    insumos = _insumos(preferences)
-    if insumos is not None:
-        cp.apagar(_chave(insumos), uid)
+def limpar(conversa: str) -> dict[str, Any]:
+    """Apaga a conversa da seleção mostrada; falha da memória vira 503, não "ok"."""
+    cp.apagar(conversa, cp._dono())
     return {"ok": True}

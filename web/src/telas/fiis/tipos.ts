@@ -329,6 +329,8 @@ export interface MontagemIntegrada {
   nota_fora_da_web: string
   /** A seleção montada (`fii_port` no Streamlit): a aba 📈 Retrospectiva a devolve à API. */
   selecao: { ticker: string; peso: number }[] | null
+  /** Chave da conversa do chat sobre a seleção mostrada; o chat a reenvia ao servidor. */
+  conversa: string | null
 }
 
 /** Texto de detalhe técnico com o código da lacuna que o Streamlit registra ao mostrá-lo. */

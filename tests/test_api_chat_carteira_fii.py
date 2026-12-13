@@ -105,8 +105,16 @@ def chat(monkeypatch, banco):
     return visto
 
 
-def _perguntar(texto="Por que CCCC11 entrou?", **extra):
-    return cliente.post(ROTA_MSG, json={"pergunta": texto, **extra}, headers=COM_TOKEN)
+def _perguntar(texto="Por que CCCC11 entrou?", conversa=None, **extra):
+    criterios = extra.get("criterios", {})
+    corpo = {"pergunta": texto,
+             "conversa": _chave(**criterios) if conversa is None else conversa, **extra}
+    return cliente.post(ROTA_MSG, json=corpo, headers=COM_TOKEN)
+
+
+def _consultar(conversa=None, **criterios):
+    return cliente.get(ROTA_GET, params={**criterios,
+                                         "conversa": _chave(**criterios) if conversa is None else conversa})
 
 
 def test_post_sem_token_leva_403(chat, banco):
@@ -127,6 +135,9 @@ def test_post_sem_token_leva_403(chat, banco):
     {"pergunta": "oi", "criterios": {"selic": 45}},
     {"pergunta": "oi", "criterios": {"chave_inventada": 1}},
     {"pergunta": "oi", "criterios": {"macro_mode": "agressivo"}},
+    {"pergunta": "oi"},
+    {"pergunta": "oi", "conversa": "fii_portfolio:xyz"},
+    {"pergunta": "oi", "conversa": "portfolio_b3:" + "a" * 24},
     {},
 ])
 def test_corpo_invalido_leva_422_sem_chamar_a_llm(chat, banco, corpo):
@@ -137,21 +148,25 @@ def test_corpo_invalido_leva_422_sem_chamar_a_llm(chat, banco, corpo):
 
 
 def test_limpar_recusa_corpo_com_campo_a_mais(chat, banco):
-    r = cliente.post(ROTA_LIMPAR, json={"criterios": {}, "user_id": "outro"},
+    r = cliente.post(ROTA_LIMPAR, json={"conversa": _chave(), "user_id": "outro"},
                      headers=COM_TOKEN)
     assert r.status_code == 422
 
 
 def test_get_recusa_criterio_fora_da_faixa(chat):
-    assert cliente.get(ROTA_GET, params={"n_ativos": 30}).status_code == 422
-    assert cliente.get(ROTA_GET, params={"selic": 45}).status_code == 422
+    conversa = _chave()
+    assert _consultar(conversa, n_ativos=30).status_code == 422
+    assert _consultar(conversa, selic=45).status_code == 422
+    for ruim in ("fii_portfolio:xyz", "portfolio_b3:" + "a" * 24, ""):
+        assert _consultar(ruim).status_code == 422
+    assert cliente.get(ROTA_GET).status_code == 422
     assert chat["prefs"] == []
 
 
 def test_get_devolve_textos_do_fluxo_e_quantas_mensagens_lembra(chat, banco):
     banco["conversas"][_chave()] = [{"role": "user", "content": "antes"},
                                     {"role": "assistant", "content": "ok"}]
-    out = cliente.get(ROTA_GET).json()
+    out = _consultar().json()
     assert out["titulo"] == fluxo_fii.TITULO
     assert out["intro"] == fluxo_fii.INTRO
     assert out["placeholder"] == fluxo_fii.PLACEHOLDER
@@ -165,7 +180,7 @@ def test_get_devolve_textos_do_fluxo_e_quantas_mensagens_lembra(chat, banco):
 
 def test_criterios_da_aba_viram_as_preferences_da_montagem(chat, banco):
     from api.telas.fiis import CriteriosIntegrada, preferencias_integrada
-    assert cliente.get(ROTA_GET, params={"n_ativos": 12, "dy_pct": 9.5}).status_code == 200
+    assert _consultar(n_ativos=12, dy_pct=9.5).status_code == 200
     assert chat["prefs"][-1] == preferencias_integrada(
         CriteriosIntegrada(n_ativos=12, dy_pct=9.5))
     assert _perguntar(criterios={"n_ativos": 12, "dy_pct": 9.5}).status_code == 200
@@ -181,7 +196,7 @@ def test_cenario_diferente_e_outra_conversa(chat, banco):
 def test_sem_selecao_montada_nao_conversa(chat, banco, monkeypatch):
     for vazio in (None, {}, {"items": []}):
         monkeypatch.setattr(integrada, "insumos_do_chat", lambda _p, v=vazio: v)
-        out = cliente.get(ROTA_GET).json()
+        out = _consultar().json()
         assert out["tem_posicoes"] is False and out["disponivel"] is False
         r = _perguntar()
         assert r.status_code == 503
@@ -195,7 +210,7 @@ def test_montagem_que_falha_nao_derruba_e_nao_vaza(chat, banco, monkeypatch, cap
 
     monkeypatch.setattr(integrada, "insumos_do_chat", quebra)
     caplog.set_level("WARNING", logger="api")
-    out = cliente.get(ROTA_GET)
+    out = _consultar()
     assert out.status_code == 200 and out.json()["tem_posicoes"] is False
     r = _perguntar()
     assert r.status_code == 503 and "segredo" not in r.text
@@ -245,7 +260,7 @@ def test_falha_do_provedor_nao_grava_e_nao_vaza_detalhe(chat, banco, monkeypatch
 
 def test_sem_provedor_nao_chama_a_llm(chat, banco, monkeypatch):
     monkeypatch.setattr(cp, "_llm_disponivel", lambda: False)
-    assert cliente.get(ROTA_GET).json()["disponivel"] is False
+    assert _consultar().json()["disponivel"] is False
     r = _perguntar()
     assert r.status_code == 503
     assert r.json()["detail"] == fluxo_fii.SEM_PROVEDOR
@@ -256,9 +271,66 @@ def test_limpar_apaga_so_a_conversa_da_selecao(chat, banco):
     outra = "outra:conversa"
     banco["conversas"][_chave()] = [{"role": "user", "content": "x"}]
     banco["conversas"][outra] = [{"role": "user", "content": "y"}]
-    r = cliente.post(ROTA_LIMPAR, json={}, headers=COM_TOKEN)
+    r = cliente.post(ROTA_LIMPAR, json={"conversa": _chave()}, headers=COM_TOKEN)
     assert r.status_code == 200 and r.json() == {"ok": True}
     assert _chave() not in banco["conversas"] and outra in banco["conversas"]
+
+
+def test_selecao_que_mudou_desde_a_montagem_nao_responde(chat, banco, monkeypatch):
+    """A tela mostra a seleção da montagem; se os dados mudaram e a remontagem dá outra
+    seleção, o chat não responde sobre a carteira errada nem troca de conversa."""
+    mostrada = _chave()
+    banco["conversas"][mostrada] = [{"role": "user", "content": "antes"}]
+
+    def outra_selecao(preferences):
+        chat["prefs"].append(preferences)
+        insumos = _insumos(preferences)
+        insumos["items"] = [{"ticker": "CCCC11", "weight": 0.5, "tipo": "tijolo"},
+                            {"ticker": "FFFF11", "weight": 0.5, "tipo": "papel"}]
+        return insumos
+
+    monkeypatch.setattr(integrada, "insumos_do_chat", outra_selecao)
+    out = _consultar(mostrada).json()
+    assert out["tem_posicoes"] is True and out["disponivel"] is False
+    assert out["mensagem_indisponivel"] == ccf.SELECAO_MUDOU
+    r = _perguntar(conversa=mostrada)
+    assert r.status_code == 503 and r.json()["detail"] == ccf.SELECAO_MUDOU
+    assert "pergunta" not in chat
+    assert banco["conversas"] == {mostrada: [{"role": "user", "content": "antes"}]}
+
+
+def test_limpar_nao_depende_de_remontar_a_selecao(chat, banco, monkeypatch):
+    def quebra(_p):
+        raise RuntimeError("vitrine fora do ar")
+
+    monkeypatch.setattr(integrada, "insumos_do_chat", quebra)
+    banco["conversas"][_chave()] = [{"role": "user", "content": "x"}]
+    r = cliente.post(ROTA_LIMPAR, json={"conversa": _chave()}, headers=COM_TOKEN)
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert banco["conversas"] == {}
+    assert set(banco["uids"]) == {DONO}
+
+
+def test_limpar_que_falha_avisa_em_vez_de_dizer_que_limpou(chat, banco, monkeypatch):
+    def quebra(conversa, *, uid=None):
+        raise RuntimeError("segredo-do-banco")
+
+    monkeypatch.setattr(chat_repository, "clear", quebra)
+    r = cliente.post(ROTA_LIMPAR, json={"conversa": _chave()}, headers=COM_TOKEN)
+    assert r.status_code == 503
+    assert r.json()["detail"] == fluxo.MEMORIA_INDISPONIVEL
+    assert "segredo" not in r.text
+
+
+@pytest.mark.parametrize("corpo", [
+    {}, {"conversa": "fii_portfolio:xyz"}, {"conversa": "portfolio_b3:" + "a" * 24},
+    {"criterios": {}},
+])
+def test_limpar_recusa_conversa_que_nao_e_da_carteira_de_fiis(chat, banco, corpo):
+    banco["conversas"]["portfolio_b3:" + "a" * 24] = [{"role": "user", "content": "y"}]
+    r = cliente.post(ROTA_LIMPAR, json=corpo, headers=COM_TOKEN)
+    assert r.status_code == 422
+    assert list(banco["conversas"]) == ["portfolio_b3:" + "a" * 24]
 
 
 # -- mesma regra do Streamlit ----------------------------------------------------------
@@ -289,9 +361,14 @@ def test_montagem_real_entrega_o_que_o_contexto_pede(monkeypatch):
     assert insumos is not None
     params = set(inspect.signature(fluxo_fii.contexto).parameters) - {"pergunta"}
     assert set(insumos) == params
-    tabela = integrada.montar_integrada(prefs)["tabela"]["linhas"]
+    montada = integrada.montar_integrada(prefs)
+    tabela = montada["tabela"]["linhas"]
     assert sorted(i["ticker"] for i in insumos["items"]) == sorted(
         linha["Ticker"] for linha in tabela)
+    # A montagem mostrada carrega a conversa da seleção que exibe: a mesma chave
+    # que a remontagem do chat calcula, para o chat conferir que fala dela.
+    assert montada["conversa"] == fluxo_fii.chave_conversa(insumos["items"],
+                                                           insumos["scenario"])
     assert insumos["scenario"] == prefs["scenario"]
     assert gravou == []
     integrada._limpar_cache_integrada()
