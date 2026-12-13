@@ -13,7 +13,11 @@ O contexto do ativo é o que a tela do Streamlit monta:
 - empresa da B3: ``build_b3_ativo_context`` com o cabeçalho do cadastro
   (``core.analise_empresa_b3.cabecalho``), o preço com o status, o snapshot
   de múltiplos com a procedência, as demonstrações e o relatório do analista
-  (com setor, como a aba 🔍 Análise de Empresa).
+  (com setor, como a aba 🔍 Análise de Empresa);
+- FII: ``build_fii_ativo_context`` com a linha do fundo e os KPIs da vitrine
+  (``core.fii_tela.kpis_da_vitrine``), o universo da Seleção de FIIs (os
+  pares), a carteira de imóveis quando o tipo tem imóvel e o relatório do
+  analista (sem setor, como a aba 🔎 Busca de ativo).
 
 O relatório que falha é nomeado no contexto, nunca some.
 
@@ -34,8 +38,10 @@ from core import chat_carteira_fluxo as fluxo_carteira
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-MERCADOS = ("us", "b3")
+MERCADOS = ("us", "b3", "fii")
 NAO_RESPONDEU = "Chat do ativo não respondeu"
+AVISO_FII_FORA = "{tk} não está entre os FIIs da vitrine; o chat conversa sobre os FIIs da busca."
+AVISO_FALHA_FII = "O detalhe de {tk} não pôde ser lido agora."
 
 
 def _simbolo(mercado: str, ticker: str) -> str:
@@ -51,6 +57,11 @@ def _simbolo(mercado: str, ticker: str) -> str:
 
         tk = normalizar_ticker(str(ticker or ""))
         return tk if tk and TICKER_VALIDO.fullmatch(tk) else ""
+    if mercado == "fii":
+        from api.fiis_carteira_payload import _TICKER
+
+        tk = str(ticker or "").strip().upper()
+        return tk if _TICKER.fullmatch(tk) else ""
     return ""
 
 
@@ -138,6 +149,44 @@ def _empresa_b3(tk: str) -> dict[str, Any]:
             "fontes": fontes}
 
 
+def _fii(tk: str) -> dict[str, Any]:
+    """Insumos do chat da aba 🔎 Busca de ativo de um FII, lidos como a tela lê.
+
+    O Streamlit só abre o chat de um FII da vitrine com dados: fora disso, e na
+    falha de leitura, vira mensagem da tela (503). A falha dos imóveis também
+    para o chat: o contexto diria "não cadastrada", e falha não é ausência."""
+    import pandas as pd
+
+    import core.market_read as _mr
+    from api import fiis_payload as fp
+    from core import fii_tela
+
+    out: dict[str, Any] = {"avisos": [], "detalhes": []}
+    universo = fp._ler_universo(out)
+    if universo is None:
+        raise TelaIndisponivel(fp.AVISO_FALHA_LEITURA)
+    df = universo.df
+    if tk not in {t for _, t in fii_tela.opcoes_busca(df)}:
+        raise TelaIndisponivel(AVISO_FII_FORA.format(tk=tk))
+    try:
+        d = _mr.load_fii_one(tk)
+    except Exception as exc:  # noqa: BLE001
+        cp._avisar("Detalhe do FII indisponível para o chat", exc)
+        raise TelaIndisponivel(AVISO_FALHA_FII.format(tk=tk)) from exc
+    if d is None or d.empty:
+        raise TelaIndisponivel(fii_tela.lacuna_sem_dados(tk)["texto"])
+    d = fii_tela.kpis_da_vitrine(d, df, tk)
+    imoveis = pd.DataFrame()
+    if fii_tela.detem_imoveis(fii_tela.tipo_normalizado(d)):
+        try:
+            imoveis = _mr.load_fii_imoveis(tk)
+        except Exception as exc:  # noqa: BLE001
+            cp._avisar("Imóveis do FII indisponíveis para o chat", exc)
+            raise TelaIndisponivel(fp.AVISO_FALHA_IMOVEIS) from exc
+    return {"nome": str(d.get("Nome") or ""), "dados": d, "universo": df,
+            "imoveis": imoveis}
+
+
 def montar_chat(mercado: str, ticker: str) -> dict[str, Any]:
     """Textos do chat do ativo, se há provedor e quantas mensagens ele lembra."""
     tk = _simbolo(mercado, ticker)
@@ -185,6 +234,17 @@ def responder(mercado: str, ticker: str, pergunta: str) -> dict[str, Any]:
             return build_us_ativo_context(
                 tk, user_question=pergunta, row=row, financials=analise["financials"],
                 current_price=analise["preco_atual"],
+                relatorio=_relatorio(tk, nome, mercado))
+    elif mercado == "fii":
+        fii = _fii(tk)
+        nome = fii["nome"]
+
+        def base_do_ativo() -> str:
+            from core.llm_context_ativo import build_fii_ativo_context
+
+            return build_fii_ativo_context(
+                tk, user_question=pergunta, dados=fii["dados"],
+                universo=fii["universo"], imoveis=fii["imoveis"],
                 relatorio=_relatorio(tk, nome, mercado))
     else:
         emp = _empresa_b3(tk)

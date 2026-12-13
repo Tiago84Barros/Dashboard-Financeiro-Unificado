@@ -58,13 +58,29 @@ const busca: BuscaFii = {
   rotulos,
 }
 
-function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }) {
-  const fn = vi.fn(async (entrada: string) => {
-    const r = resposta(new URL(entrada))
+const chat = {
+  titulo: "💬 Converse sobre CCCC11", intro: "Introdução sintética do chat.",
+  tem_posicoes: true, disponivel: true, mensagem_indisponivel: "Indisponível.", sugestoes: ["Como está a vacância?"],
+  placeholder: "Pergunte sobre CCCC11…", espera: "Consultando…", lembradas: 0, aviso_memoria: null,
+}
+let posts: { caminho: string; corpo: unknown }[] = []
+
+function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }, infoChat: unknown = chat) {
+  posts = []
+  const fn = vi.fn(async (entrada: string, init?: RequestInit) => {
+    const u = new URL(entrada, "http://localhost")
+    if (u.pathname === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
+    if (u.pathname.endsWith("/mensagem") || u.pathname.endsWith("/limpar")) {
+      posts.push({ caminho: u.pathname, corpo: init?.body ? JSON.parse(String(init.body)) : null })
+      return new Response(JSON.stringify(u.pathname.endsWith("/limpar") ? { ok: true }
+        : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
+    }
+    if (u.pathname.startsWith("/api/chat/")) return new Response(JSON.stringify(infoChat))
+    const r = resposta(u)
     return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
   })
   vi.stubGlobal("fetch", fn)
-  return () => fn.mock.calls.map(([u]) => new URL(u))
+  return () => fn.mock.calls.map(([u]) => new URL(u, "http://localhost"))
 }
 
 const rota = (u: URL, b: BuscaFii = busca) =>
@@ -148,5 +164,36 @@ describe("Busca de ativo (FIIs)", () => {
     expect(await screen.findByText("Sem dados do universo.")).toBeTruthy()
     expect(screen.queryByRole("combobox", { name: "FII" })).toBeNull()
     expect(screen.getByText(/Nenhum FII na vitrine\./)).toBeTruthy()
+  })
+})
+
+describe("Chat do FII na Busca de ativo", () => {
+  it("fecha a Busca com o chat do fundo e manda só a pergunta", async () => {
+    const chamadas = mockar((u) => rota(u))
+    render(<TelaFiis />)
+    const secao = (await screen.findByText(chat.titulo, {}, { timeout: 5000 })).closest("section")!
+    expect(secao.getAttribute("aria-label")).toBe("Chat sobre CCCC11")
+    expect(chamadas().map((u) => u.pathname)).toContain("/api/chat/ativo/fii/CCCC11")
+    const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
+    fireEvent.change(caixa, { target: { value: "E a vacância?" } })
+    fireEvent.submit(caixa.closest("form")!)
+    expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
+    expect(posts).toEqual([{ caminho: "/api/chat/ativo/fii/CCCC11/mensagem", corpo: { pergunta: "E a vacância?" } }])
+  })
+
+  it("sem provedor mostra a mensagem do servidor", async () => {
+    mockar((u) => rota(u), { ...chat, disponivel: false })
+    render(<TelaFiis />)
+    expect(await screen.findByText("Indisponível.", {}, { timeout: 5000 })).toBeTruthy()
+    expect(screen.queryByRole("textbox", { name: "Sua pergunta" })).toBeNull()
+  })
+
+  it("universo vazio não abre chat", async () => {
+    const vazio: BuscaFii = { ...busca, opcoes: [], ticker: null, cabecalho: null, kpis: [], historico: null,
+      proventos: [], composicao: [], imoveis: null, vazio: "Sem dados do universo." }
+    const chamadas = mockar((u) => rota(u, vazio))
+    render(<TelaFiis />)
+    expect(await screen.findByText("Sem dados do universo.")).toBeTruthy()
+    expect(chamadas().some((u) => u.pathname.startsWith("/api/chat/"))).toBe(false)
   })
 })

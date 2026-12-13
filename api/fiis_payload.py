@@ -11,8 +11,8 @@ A API não grava nada: o que o Streamlit registra como lacuna vai aqui nas
 listas ``avisos`` e ``detalhes``. A Carteira-modelo por liquidez mora em
 ``api.fiis_carteira_payload``, a seleção integrada em
 ``api.fiis_carteira_integrada`` e a Retrospectiva em ``api.fiis_retrospectiva``;
-salvar a carteira, o relatório do analista e o chat de FIIs ficam no Streamlit
-nesta etapa.
+salvar a carteira, o relatório do analista e o chat da Carteira-modelo ficam
+no Streamlit nesta etapa; o chat do FII mora em ``api.chat_ativo``.
 """
 from __future__ import annotations
 
@@ -36,8 +36,9 @@ proteger_logger(_log)
 
 NOTA = ("Na web, esta tela lê as quatro abas: FIIs Disponíveis, Busca de ativo, "
         "Carteira-modelo e Retrospectiva. Salvar a carteira, o mapa de correlação, "
-        "o relatório do analista e o chat seguem no Streamlit.")
-NOTA_RELATORIO = ("O relatório do analista e o chat deste FII seguem no Streamlit, "
+        "o relatório do analista e o chat da Carteira-modelo seguem no Streamlit; "
+        "o chat do FII conversa aqui, na Busca de ativo.")
+NOTA_RELATORIO = ("O relatório do analista deste FII segue no Streamlit, "
                   "na aba 🔎 Busca de ativo.")
 AVISO_TICKER_FORA = "{tk} não está entre os FIIs da vitrine; a busca mostra o primeiro da lista."
 AVISO_FALHA_VALIDACAO = "A validação da metodologia de FIIs não pôde ser lida agora."
