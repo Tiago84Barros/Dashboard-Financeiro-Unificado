@@ -7,6 +7,7 @@ import { TelaPortfolioGlobal } from "@/telas/portfolio_global/Tela"
 import { TelaEmpresasAmericanas } from "@/telas/empresas_americanas/Tela"
 import { TelaEmpresasB3 } from "@/telas/empresas_b3/Tela"
 import { TelaFiis } from "@/telas/fiis/Tela"
+import { TelaConfiguracoes } from "@/telas/configuracoes/Tela"
 
 export interface TelaDef { id: string; rotulo: string; Componente: ComponentType | null }
 
@@ -27,7 +28,7 @@ export const TELAS: TelaDef[] = [
   { id: "empresas_americanas", rotulo: "🌎 Empresas Americanas", Componente: TelaEmpresasAmericanas },
   { id: "fiis", rotulo: "🏬 Seleção de FIIs", Componente: TelaFiis },
   { id: "portfolio_global", rotulo: "🌐 Portfólio Global", Componente: TelaPortfolioGlobal },
-  { id: "configuracoes", rotulo: "⚙️ Configurações", Componente: null },
+  { id: "configuracoes", rotulo: "⚙️ Configurações", Componente: TelaConfiguracoes },
 ]
 
 export const TELA_PADRAO = TELAS[0].id

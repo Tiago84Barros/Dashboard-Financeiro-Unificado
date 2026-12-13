@@ -32,6 +32,11 @@ def _modelo() -> str:
     return modelo
 
 
+def dados_mapa() -> dict:
+    """O ``mapa.json`` lido do disco: a mesma fonte do iframe e da API do app web."""
+    return json.loads((PASTA / "mapa.json").read_text(encoding="utf-8"))
+
+
 @lru_cache(maxsize=1)
 def _dados_embutidos() -> str:
     """O mapa.json compacto, pronto para morar dentro de ``<script>``.
@@ -39,8 +44,7 @@ def _dados_embutidos() -> str:
     Todo ``<`` vira ``\\u003c``: o JSON.parse lê igual, e nenhum texto do mapa
     consegue fechar o ``<script>`` nem abrir comentário HTML no meio dele.
     """
-    dados = json.loads((PASTA / "mapa.json").read_text(encoding="utf-8"))
-    texto = json.dumps(dados, ensure_ascii=False, separators=(",", ":"))
+    texto = json.dumps(dados_mapa(), ensure_ascii=False, separators=(",", ":"))
     return texto.replace("<", "\\u003c")
 
 
