@@ -204,7 +204,7 @@
               "resumo": "Planilhas da área do investidor da B3",
               "explicacao": "Aceita vários arquivos de uma vez: Negociação, Movimentação, Relatório Consolidado (o da XP), Posição Detalhada, Posição e o Extrato da conta da Rico (deste, só os rendimentos e dividendos pagos). O app descobre sozinho o tipo de cada arquivo. Depois do botão 'Importar', mostra o que entrou, o que já existia e o que foi recusado.",
               "so_admin": false,
-              "fonte": "views/configuracoes.py:1577",
+              "fonte": "views/configuracoes.py:1589",
               "filhos": []
             },
             {
@@ -212,7 +212,7 @@
               "resumo": "Extratos do Tesouro Direto",
               "explicacao": "Aceita o Extrato Consolidado (quanto você tem) e o Extrato Analítico (taxa e data de cada compra, necessários para calcular quanto o título vale hoje). Pode misturar os dois tipos no mesmo envio.",
               "so_admin": false,
-              "fonte": "views/configuracoes.py:1600",
+              "fonte": "views/configuracoes.py:1612",
               "filhos": []
             },
             {
@@ -220,7 +220,7 @@
               "resumo": "Notas de compra e venda da Nomad",
               "explicacao": "Envie as notas de negociação em PDF exportadas pela Nomad, várias de uma vez, e receba um resumo único. Alimenta a parte internacional da sua carteira.",
               "so_admin": false,
-              "fonte": "views/configuracoes.py:1314",
+              "fonte": "views/configuracoes.py:1326",
               "filhos": []
             },
             {
@@ -228,7 +228,7 @@
               "resumo": "Refazer as posições da carteira",
               "explicacao": "O botão 'Recalcular' refaz as posições a partir de todas as suas operações, pelo preço médio. Isso já acontece sozinho após cada importação; use quando você lançou algo por outro caminho.",
               "so_admin": false,
-              "fonte": "views/configuracoes.py:1358",
+              "fonte": "views/configuracoes.py:1370",
               "filhos": []
             }
           ]
@@ -271,7 +271,7 @@
           "resumo": "Botões para atualizar agora",
           "explicacao": "'Atualizar tudo' roda só o que já venceu pela frequência de cada fonte. 'Forçar atualização' ignora a frequência e roda tudo. No fim aparece quantas deram certo, falharam ou foram puladas. Um quadro recolhível explica o que é atualizado e com que frequência.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:650",
+          "fonte": "views/configuracoes.py:658",
           "filhos": []
         },
         {
@@ -279,7 +279,7 @@
           "resumo": "Situação de cada fonte de dados",
           "explicacao": "Uma linha por fonte, com as colunas O que atualiza, Frequência, Status, Última OK, Registros e Erro. Os ícones mostram se a fonte está atualizada, em atenção, desatualizada ou com erro.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:666",
+          "fonte": "views/configuracoes.py:674",
           "filhos": []
         },
         {
@@ -287,7 +287,7 @@
           "resumo": "Atualizar uma fonte só",
           "explicacao": "Um botão para cada fonte automática, que roda aquela fonte na hora, mesmo fora da frequência normal.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:696",
+          "fonte": "views/configuracoes.py:704",
           "filhos": []
         },
         {
@@ -295,7 +295,7 @@
           "resumo": "Histórico das últimas 20 rodadas",
           "explicacao": "Tabela com início, nome da tarefa, resultado, quantos registros entraram, falhas, tempo gasto e mensagem de erro.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:700",
+          "fonte": "views/configuracoes.py:708",
           "filhos": []
         }
       ]
@@ -305,14 +305,14 @@
       "resumo": "Saúde e espaço da base de dados do app",
       "explicacao": "Diagnóstico da base de dados da versão online do app, onde ficam seus lançamentos e sua carteira. Não mostra senhas nem endereços. Um comentário no código ainda diz que só o administrador vê esta aba, mas hoje ela aparece para todos.",
       "so_admin": false,
-      "fonte": "views/configuracoes.py:119 → views/configuracoes.py:755",
+      "fonte": "views/configuracoes.py:119 → views/configuracoes.py:767",
       "filhos": [
         {
           "nome": "Conexão e contexto",
           "resumo": "Conectado? Dados reais ou de exemplo?",
           "explicacao": "Três sinais: se a base de dados está conectada, se os dados são reais ou de demonstração e se o dono do app está configurado. Avisos sobre a configuração do ambiente ficam num quadro recolhível.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:759",
+          "fonte": "views/configuracoes.py:771",
           "filhos": []
         },
         {
@@ -320,7 +320,7 @@
           "resumo": "Quanto espaço já foi usado",
           "explicacao": "Cartões com uso atual, limite acompanhado (500 MB no plano gratuito) e espaço livre, uma barra de progresso e a lista das maiores tabelas.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:821",
+          "fonte": "views/configuracoes.py:833",
           "filhos": []
         },
         {
@@ -328,7 +328,7 @@
           "resumo": "Conferir se a estrutura está completa",
           "explicacao": "Compara as tabelas que o app espera com as que existem. Se faltar alguma, aparece o botão 'Criar N tabela(s)'; se estiver tudo certo, aparece 'Schema completo ✓'.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:831",
+          "fonte": "views/configuracoes.py:843",
           "filhos": []
         },
         {
@@ -336,14 +336,14 @@
           "resumo": "Importar planilhas de transações, operações ou proventos",
           "explicacao": "Uma porta para trazer dados de planilha, sempre com simulação antes de gravar. As importações da B3, XP e Nomad não ficam aqui, e sim em Atualização de dados.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:875",
+          "fonte": "views/configuracoes.py:887",
           "filhos": [
             {
               "nome": "Importar dados de arquivo (CSV / Excel)",
               "resumo": "Subir planilha de transações, operações ou proventos",
               "explicacao": "Escolha o tipo de dado, envie a planilha e rode primeiro a 'Simulação' para ver o que entraria. Desligando a simulação, o botão vira 'GRAVAR NO BANCO'. Sem arquivo, a tela mostra o modelo de colunas para baixar.",
               "so_admin": false,
-              "fonte": "views/configuracoes.py:957",
+              "fonte": "views/configuracoes.py:969",
               "filhos": []
             }
           ]
@@ -355,7 +355,7 @@
       "resumo": "Senha, sessão, quem tem acesso e quem está logado",
       "explicacao": "Cuida do acesso ao app: trocar a sua senha, encerrar a sessão e gerar a senha protegida do app. Três blocos são só do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de uma conta com todos os dados dela; os demais veem um aviso no lugar. Criar conta saiu daqui em 14/11/2026: qualquer pessoa cria a própria conta na aba 'Criar conta' da tela de login, e a conta nova fica num segundo Supabase, porque o primeiro está cheio. Ela começa com o menu enxuto: Dashboard Geral, Controle Financeiro, Investimentos e Configurações; o resto se liga na aba Geral, em Seções do aplicativo.",
       "so_admin": false,
-      "fonte": "views/configuracoes.py:137 → views/configuracoes.py:1928",
+      "fonte": "views/configuracoes.py:137 → views/configuracoes.py:1940",
       "filhos": [
         {
           "nome": "Minha conta",
@@ -370,7 +370,7 @@
           "resumo": "Senha do app ligada? Sessão ativa?",
           "explicacao": "Mostra se o app está protegido por senha e se a sessão deste navegador está ativa. O botão 'Encerrar sessão' faz sair.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:1936",
+          "fonte": "views/configuracoes.py:1948",
           "filhos": []
         },
         {
@@ -378,7 +378,7 @@
           "resumo": "Gerar a senha protegida do app",
           "explicacao": "Em 'Gerar hash de senha (APP_PASSWORD)', você digita uma senha e o app mostra a versão embaralhada dela, que é a que deve ser guardada na configuração do app. Assim a senha nunca fica gravada como texto legível.",
           "so_admin": false,
-          "fonte": "views/configuracoes.py:1956",
+          "fonte": "views/configuracoes.py:1968",
           "filhos": []
         },
         {
@@ -386,7 +386,7 @@
           "resumo": "Lista de quem tem acesso",
           "explicacao": "Tabela com nome, e-mail, data de cadastro, situação (ativo ou inativo), perfil e o banco onde a conta mora: o Supabase principal, para as contas antigas, ou o das contas novas. Só o administrador vê a lista; os demais veem um aviso explicando que ela é restrita.",
           "so_admin": true,
-          "fonte": "views/configuracoes.py:1981; design/user_accounts.py:59",
+          "fonte": "views/configuracoes.py:1993; design/user_accounts.py:59",
           "filhos": []
         },
         {
@@ -394,7 +394,7 @@
           "resumo": "Quantas pessoas e quem está com o app aberto",
           "explicacao": "Mostra, em três cards, o número de pessoas logadas neste momento, quantas abas do navegador isso soma e a hora da atividade mais recente, e abaixo uma tabela com o nome de cada pessoa, a hora em que entrou, a última atividade e o banco da conta. Uma pessoa conta enquanto a aba está aberta e o login não expirou. Só o administrador vê; os demais veem um aviso.",
           "so_admin": true,
-          "fonte": "views/configuracoes.py:1989; design/user_accounts.py:111",
+          "fonte": "views/configuracoes.py:2001; design/user_accounts.py:111",
           "filhos": []
         },
         {
@@ -402,7 +402,7 @@
           "resumo": "Apagar uma conta e todos os dados dela",
           "explicacao": "Escolha a conta, leia o aviso e digite o e-mail dela para confirmar. O botão 'Excluir conta e todos os dados' apaga lançamentos, contas, cartões, carteiras, importações, preferências e memória das conversas da pessoa. Não tem volta. A conta do administrador não aparece na lista. Só o administrador vê; os demais veem um aviso.",
           "so_admin": true,
-          "fonte": "views/configuracoes.py:2000; design/user_accounts.py:153",
+          "fonte": "views/configuracoes.py:2012; design/user_accounts.py:153",
           "filhos": []
         }
       ]

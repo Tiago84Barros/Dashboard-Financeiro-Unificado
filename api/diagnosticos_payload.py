@@ -67,9 +67,14 @@ def montar_dados_mercado() -> dict[str, Any]:
     )
     from data_pipeline.update_registry import get_registry
 
-    registry = get_registry(active_only=True)
-    ultima = get_last_global_update()
-    logs = get_recent_update_logs(limit=_LIMITE_LOG)
+    try:
+        # Modo estrito: leitura que falha não vira "nenhuma fonte" nem "tudo em dia".
+        registry = get_registry(active_only=True, estrito=True)
+        ultima = get_last_global_update(estrito=True)
+        logs = get_recent_update_logs(limit=_LIMITE_LOG, estrito=True)
+    except Exception as exc:  # noqa: BLE001 -- a aba mostra "não foi possível consultar"
+        _log.warning("leitura do pipeline falhou: %s", type(exc).__name__)
+        return {**base, "disponivel": True, "pipeline_pronto": False, "conferido": False}
     return {
         **base,
         "disponivel": True,

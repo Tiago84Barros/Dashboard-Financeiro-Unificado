@@ -642,9 +642,17 @@ def _render_atualizacao() -> None:
     from data_pipeline.update_registry import get_registry, seed_registry
 
     seed_registry()
-    # get_registry JOIN já traz freshness + description + frequency em uma única query
-    registry_list = get_registry(active_only=True)
-    ultima = get_last_global_update()
+    # get_registry JOIN já traz freshness + description + frequency em uma única query.
+    # Modo estrito: leitura que falha não vira "nenhuma fonte" nem "tudo em dia".
+    try:
+        registry_list = get_registry(active_only=True, estrito=True)
+        ultima = get_last_global_update(estrito=True)
+    except Exception:  # noqa: BLE001 -- o aviso abaixo é a resposta
+        st.warning(
+            "Não foi possível consultar o banco agora. Tente de novo em instantes.",
+            icon="⚠️",
+        )
+        return
 
     # ── Resumo compacto ────────────────────────────────────────────────────────
     resumo = diag.resumo_fontes(registry_list, ultima)
@@ -714,7 +722,7 @@ def _render_atualizacao() -> None:
         )
 
     # ── Executar job individual ────────────────────────────────────────────────
-    registry = get_registry(active_only=True)
+    registry = registry_list
     # Importações manuais (frequency='manual') não rodam pelo orquestrador.
     # Filtramos do expander de execução individual para não exibir botão inerte.
     runnable = diag.fontes_executaveis(registry)
@@ -730,12 +738,16 @@ def _render_atualizacao() -> None:
     # ── Log de execuções ───────────────────────────────────────────────────────
     with st.expander("📋 Log de execuções recentes"):
         from data_pipeline.orchestrator import get_recent_update_logs
-        logs = get_recent_update_logs(limit=20)
-        if logs:
-            log_dados = [diag.linha_log(lg) for lg in logs]
-            st.dataframe(pd.DataFrame(log_dados), width="stretch", hide_index=True)
+        try:
+            logs = get_recent_update_logs(limit=20, estrito=True)
+        except Exception:  # noqa: BLE001 -- falha não é "nenhum log"
+            st.warning("Não foi possível ler o log agora.", icon="⚠️")
         else:
-            st.caption("Nenhum log registrado.")
+            if logs:
+                log_dados = [diag.linha_log(lg) for lg in logs]
+                st.dataframe(pd.DataFrame(log_dados), width="stretch", hide_index=True)
+            else:
+                st.caption("Nenhum log registrado.")
 
 
 def _executar_pipeline(update_group: str, force: bool) -> None:

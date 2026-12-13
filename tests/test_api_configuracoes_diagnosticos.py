@@ -97,13 +97,21 @@ def pipeline(monkeypatch, proibidos):
         "chamadas": {},
     }
 
-    def _registry(active_only=False):
+    def _registry(active_only=False, *, estrito=False):
         estado["chamadas"]["active_only"] = active_only
+        estado["chamadas"]["estrito_registry"] = estrito
+        if estado.get("falha_leitura"):
+            raise RuntimeError("leitura negada")
         return estado["registry"]
 
-    def _logs(limit=50):
+    def _logs(limit=50, *, estrito=False):
         estado["chamadas"]["limit"] = limit
+        estado["chamadas"]["estrito_logs"] = estrito
         return estado["logs"]
+
+    def _ultima(*, estrito=False):
+        estado["chamadas"]["estrito_ultima"] = estrito
+        return _QUANDO
 
     monkeypatch.setattr(settings, "SUPABASE_UNIFICADO_URL", "postgresql://teste")
     def _inspecionar(nomes):
@@ -114,7 +122,7 @@ def pipeline(monkeypatch, proibidos):
     monkeypatch.setattr(schema_setup, "inspecionar_tabelas", _inspecionar)
     monkeypatch.setattr(reg, "get_registry", _registry)
     monkeypatch.setattr(orq, "get_recent_update_logs", _logs)
-    monkeypatch.setattr(orq, "get_last_global_update", lambda: _QUANDO)
+    monkeypatch.setattr(orq, "get_last_global_update", _ultima)
     return estado
 
 
@@ -140,8 +148,72 @@ def test_dados_mercado_usa_as_linhas_do_core(pipeline, proibidos):
     assert corpo["log"] == [diag.linha_log(lg) for lg in pipeline["logs"]]
     assert corpo["log"][0]["Tempo"] == "1.2s" or corpo["log"][0]["Tempo"] == "1.3s"
     assert corpo["log"][1]["Tempo"] == "—" and corpo["log"][1]["Inserts"] == 0
-    assert pipeline["chamadas"] == {"active_only": True, "limit": 20}
+    assert pipeline["chamadas"]["active_only"] is True and pipeline["chamadas"]["limit"] == 20
     assert proibidos == []
+
+
+def test_dados_mercado_le_em_modo_estrito(pipeline):
+    _get(_DADOS)
+    ch = pipeline["chamadas"]
+    assert ch["estrito_registry"] and ch["estrito_logs"] and ch["estrito_ultima"]
+
+
+def test_leitura_que_falha_nao_vira_tudo_em_dia(pipeline, proibidos):
+    """SELECT negado não é "nenhuma fonte, tudo em dia" (Codex, #915)."""
+    pipeline["falha_leitura"] = True
+    corpo = _get(_DADOS)
+    assert corpo["conferido"] is False and not corpo["pipeline_pronto"]
+    assert "resumo" not in corpo and "fontes" not in corpo and "log" not in corpo
+    assert proibidos == []
+
+
+class _ConexaoQueFalha:
+    def __enter__(self):
+        raise RuntimeError("permissão negada")
+
+    def __exit__(self, *_a):
+        return False
+
+
+class _EngineSemLeitura:
+    """Engine sintético: o catálogo responde, mas o SELECT é negado."""
+
+    def connect(self):
+        return _ConexaoQueFalha()
+
+
+def test_leitores_reais_no_modo_estrito_relancam(monkeypatch):
+    import data_pipeline.orchestrator as orq
+    import data_pipeline.update_registry as reg
+    import data_pipeline.utils.db_utils as dbu
+
+    monkeypatch.setattr(dbu, "get_pipeline_engine", lambda: _EngineSemLeitura())
+    monkeypatch.setattr(dbu, "table_exists", lambda _t: True)
+    # Modo padrão (orquestrador): continua engolindo a falha.
+    assert reg.get_registry(active_only=True) == []
+    assert orq.get_recent_update_logs(limit=5) == []
+    assert orq.get_last_global_update() is None
+    # Modo estrito (telas de diagnóstico): a falha sobe.
+    for chamada in (
+        lambda: reg.get_registry(active_only=True, estrito=True),
+        lambda: orq.get_recent_update_logs(limit=5, estrito=True),
+        lambda: orq.get_last_global_update(estrito=True),
+    ):
+        with pytest.raises(RuntimeError):
+            chamada()
+
+
+def test_leitores_estritos_sem_engine_relancam(monkeypatch):
+    import data_pipeline.orchestrator as orq
+    import data_pipeline.update_registry as reg
+    import data_pipeline.utils.db_utils as dbu
+
+    monkeypatch.setattr(dbu, "get_pipeline_engine", lambda: None)
+    assert reg.get_registry() == []
+    with pytest.raises(RuntimeError):
+        reg.get_registry(estrito=True)
+    with pytest.raises(RuntimeError):
+        orq.get_last_global_update(estrito=True)
 
 
 def test_erro_de_job_sai_mascarado(pipeline):

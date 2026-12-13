@@ -232,11 +232,19 @@ _DEFAULT_REGISTRY: list[dict] = [
 ]
 
 
-def get_registry(active_only: bool = False) -> list[dict]:
-    """Retorna todos os registros de data_update_registry."""
+def get_registry(active_only: bool = False, *, estrito: bool = False) -> list[dict]:
+    """
+    Retorna todos os registros de data_update_registry.
+
+    Por padrão, falha vira ``[]`` (o orquestrador só precisa seguir em frente).
+    Com ``estrito=True`` a falha é relançada: as telas de diagnóstico usam esse
+    modo para não mostrar banco inacessível como "nenhuma fonte registrada".
+    """
     from data_pipeline.utils.db_utils import get_pipeline_engine, table_exists
     engine = get_pipeline_engine()
-    if engine is None or not table_exists("data_update_registry"):
+    if estrito and engine is None:
+        raise RuntimeError("banco do pipeline indisponível")
+    if engine is None or (not estrito and not table_exists("data_update_registry")):
         return []
     try:
         where = "WHERE r.is_active = TRUE" if active_only else ""
@@ -259,6 +267,9 @@ def get_registry(active_only: bool = False) -> list[dict]:
             """)).fetchall()
             return [dict(r._mapping) for r in rows]
     except Exception as exc:
+        if estrito:
+            logger.warning("get_registry falhou: %s", type(exc).__name__)
+            raise
         logger.warning("get_registry falhou: %s", exc)
         return []
 
