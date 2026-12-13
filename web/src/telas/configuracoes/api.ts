@@ -1,8 +1,20 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
   Banco, Categorias, Confianca, DadosMercado, Documentacao, FiltroRestricoes, Geral, Mapa,
-  RespostaExclusao, RespostaGravacao, Restricoes, Secoes, Seguranca, TipoCategoria, VisaoGeralDoc,
+  RespostaCriacao, RespostaExclusao, RespostaExecucao, RespostaGravacao, Restricoes, Secoes, Seguranca, TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
+
+const DADOS_MERCADO = "/api/configuracoes/dados-mercado"
+
+/** Cria as tabelas do pipeline (uma vez só); a API exige `confirmar: true`. */
+export const inicializarPipeline = () =>
+  postarJson<RespostaCriacao>(`${DADOS_MERCADO}/inicializar`, { confirmar: true })
+/** Sem fonte: tudo (`forcar` ignora a frequência). Com fonte: só ela, sempre forçada. */
+export const executarPipeline = (fonte?: string, forcar = false) =>
+  postarJson<RespostaExecucao>(`${DADOS_MERCADO}/executar`, fonte ? { fonte } : { forcar })
+/** Cria as tabelas ausentes do schema; a API exige `confirmar: true`. */
+export const criarTabelas = () =>
+  postarJson<RespostaCriacao>("/api/configuracoes/banco/criar-tabelas", { confirmar: true })
 
 export const buscarMapa = () => buscarJson<Mapa>("/api/configuracoes/mapa")
 export const buscarConfianca = () => buscarJson<Confianca>("/api/configuracoes/confianca")

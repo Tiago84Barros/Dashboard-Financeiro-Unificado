@@ -9,8 +9,8 @@ import { MapaApp } from "./MapaApp"
 import { RestricoesApp } from "./RestricoesApp"
 
 const AVISO_LEITURA =
-  "As abas Geral e Segurança gravam; as outras são só de leitura. A importação de dados e os botões que " +
-  "atualizam dados ou criam tabelas continuam no app Streamlit por enquanto."
+  "As abas Geral, Dados de mercado, Banco de dados e Segurança gravam; as outras são só de leitura. " +
+  "A importação de dados (CSV/Excel) continua no app Streamlit por enquanto."
 
 export function TelaConfiguracoes() {
   return (

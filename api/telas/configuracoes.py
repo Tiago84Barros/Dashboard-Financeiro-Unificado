@@ -2,13 +2,16 @@
 
 Por ora, as abas 🗺️ Mapa do App, 🎯 Grau de Confiança (a última medição
 gravada, sem remedir), 🧭 Restrições (a fila de lacunas, sem decidir),
-🔄 Dados de mercado (as fontes do pipeline e o log, sem semear nem rodar),
-🗄️ Banco de dados (conexão, capacidade e schema, sem criar tabela) e
-📚 Documentação (o texto dos fluxogramas e a Visão geral). A aba Geral, que
-grava, mora em ``api/telas/configuracoes_geral.py``. Os outros botões que
-gravam (importações, execução do pipeline, criação de schema, Segurança,
-decisões de Restrições, "Medir agora") seguem no Streamlit por ora; a decisão
-de 13/12/2026 é levá-los à web, um por vez, atrás do token.
+🔄 Dados de mercado (as fontes do pipeline e o log),
+🗄️ Banco de dados (conexão, capacidade e schema) e
+📚 Documentação (o texto dos fluxogramas e a Visão geral). O que grava mora
+em outros roteadores, atrás do token: a aba Geral em
+``api/telas/configuracoes_geral.py``, a Segurança em
+``api/telas/configuracoes_seguranca.py`` e os botões de Dados de mercado
+(inicializar, rodar o pipeline) e de Banco (criar tabelas) em
+``api/telas/configuracoes_acoes.py``. As importações, as decisões de
+Restrições e o "Medir agora" seguem no Streamlit por ora; a decisão de
+13/12/2026 é levá-los à web, um por vez.
 """
 from __future__ import annotations
 

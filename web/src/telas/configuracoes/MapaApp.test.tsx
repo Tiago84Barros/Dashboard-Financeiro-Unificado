@@ -129,10 +129,11 @@ describe("Tela de Configurações", () => {
     mockarApi({ mapa, confianca: { faixas: { alta: 75, media: 55 }, validade_dias: 7, sem_afirmacao: [], medicao: null } })
     render(<TelaConfiguracoes />)
     expect(screen.getByRole("heading", { name: "Central de Configurações" })).toBeInTheDocument()
-    const aviso = screen.getByText(/continuam no app Streamlit/).textContent ?? ""
-    expect(aviso).toContain("As abas Geral e Segurança gravam")
-    for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "Dados de mercado", "a Segurança"]) expect(aviso).not.toContain(migrada)
-    expect(aviso).not.toMatch(/banco/i)
+    const aviso = screen.getByText(/continua no app Streamlit/).textContent ?? ""
+    expect(aviso).toContain("As abas Geral, Dados de mercado, Banco de dados e Segurança gravam")
+    // Só a importação segue no Streamlit: nada de "botões que atualizam/criam tabelas" ali.
+    expect(aviso).toContain("A importação de dados (CSV/Excel) continua no app Streamlit")
+    for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "atualizam", "criam tabelas"]) expect(aviso).not.toContain(migrada)
     expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔄 Dados de mercado", "🗄️ Banco de dados", "🔒 Segurança", "🗺️ Mapa do App", "📚 Documentação"])
     fireEvent.click(screen.getByRole("tab", { name: "🗺️ Mapa do App" }))
     expect(await screen.findByTestId("mapa-telas")).toBeInTheDocument()
