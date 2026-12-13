@@ -30,6 +30,8 @@ cliente = TestClient(main.app, base_url="http://127.0.0.1")
 _DADOS = "/api/configuracoes/dados-mercado"
 _BANCO = "/api/configuracoes/banco"
 
+from etl.schema_setup import inspecionar_schema as _INSPECAO_REAL  # noqa: E402
+
 # Chave sintética com o formato que o detector reconhece; nunca é real.
 _CHAVE = "sk-ant-api03-" + "A" * 40
 _URL_COM_CHAVE = f"https://api.exemplo.test/v1/dados?apikey={_CHAVE}"
@@ -187,7 +189,7 @@ def banco(monkeypatch, proibidos):
     }
     monkeypatch.setattr(db, "get_db_status", lambda: estado["status"])
     monkeypatch.setattr(db, "get_database_storage_status", lambda: estado["storage"])
-    monkeypatch.setattr(schema, "verificar_schema", lambda: estado["presenca"])
+    monkeypatch.setattr(schema, "inspecionar_schema", lambda: estado["presenca"])
     monkeypatch.setattr(schema, "TABELAS_ESPERADAS", ["tabela_um", "tabela_dois"])
     return estado
 
@@ -225,10 +227,57 @@ def test_schema_que_falha_vira_nulo(banco, monkeypatch):
     def _falha():
         raise RuntimeError(_URL_COM_CHAVE)
 
-    monkeypatch.setattr(schema, "verificar_schema", _falha)
+    monkeypatch.setattr(schema, "inspecionar_schema", _falha)
     corpo = _get(_BANCO)
     assert corpo["schema"] is None
     assert _CHAVE not in str(corpo)
+
+
+class _EngineQueFalha:
+    """Engine sintético: a inspeção do catálogo cai, como num banco fora do ar."""
+
+
+@pytest.mark.parametrize("engine", [None, _EngineQueFalha()])
+def test_inspecao_que_falha_e_desconhecida_nao_schema_vazio(engine, monkeypatch):
+    """Banco fora do ar não pode virar "0/N tabelas, todas ausentes" (Codex, #915)."""
+    import etl.schema_setup as schema
+
+    def _inspect(_e):
+        raise RuntimeError("catálogo indisponível")
+
+    monkeypatch.setattr(schema, "get_engine", lambda: engine)
+    monkeypatch.setattr(schema, "sa_inspect", _inspect)
+    monkeypatch.setattr(schema, "TABELAS_ESPERADAS", ["tabela_um", "tabela_dois"])
+    assert schema.inspecionar_schema() is None
+    # O leitor antigo continua devolvendo tudo False para o criar_schema.
+    assert schema.verificar_schema() == {"tabela_um": False, "tabela_dois": False}
+
+
+def test_rota_banco_com_inspecao_real_que_falha_devolve_nulo(banco, monkeypatch):
+    import etl.schema_setup as schema
+
+    monkeypatch.setattr(schema, "inspecionar_schema", _INSPECAO_REAL)
+
+    def _inspect(_e):
+        raise RuntimeError("catálogo indisponível")
+
+    monkeypatch.setattr(schema, "get_engine", lambda: _EngineQueFalha())
+    monkeypatch.setattr(schema, "sa_inspect", _inspect)
+    assert _get(_BANCO)["schema"] is None
+
+
+def test_inspecao_ok_le_o_catalogo(monkeypatch):
+    import etl.schema_setup as schema
+
+    class _Insp:
+        def get_table_names(self):
+            return ["tabela_um", "outra"]
+
+    monkeypatch.setattr(schema, "get_engine", lambda: _EngineQueFalha())
+    monkeypatch.setattr(schema, "sa_inspect", lambda _e: _Insp())
+    monkeypatch.setattr(schema, "TABELAS_ESPERADAS", ["tabela_um", "tabela_dois"])
+    assert schema.inspecionar_schema() == {"tabela_um": True, "tabela_dois": False}
+    assert schema.verificar_schema() == {"tabela_um": True, "tabela_dois": False}
 
 
 def test_avisos_nao_trazem_valor_de_variavel(banco, monkeypatch):

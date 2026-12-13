@@ -78,12 +78,14 @@ def montar_dados_mercado() -> dict[str, Any]:
 
 
 def _schema() -> dict[str, Any] | None:
-    from etl.schema_setup import TABELAS_ESPERADAS, verificar_schema
+    from etl.schema_setup import TABELAS_ESPERADAS, inspecionar_schema
 
     try:
-        presenca = verificar_schema()
+        presenca = inspecionar_schema()
     except Exception as exc:  # noqa: BLE001 -- a aba mostra "não verificado"
-        _log.warning("verificar_schema falhou: %s", type(exc).__name__)
+        _log.warning("inspecionar_schema falhou: %s", type(exc).__name__)
+        return None
+    if presenca is None:  # banco fora do ar não é schema vazio
         return None
     return diag.resumo_schema(presenca, TABELAS_ESPERADAS)
 

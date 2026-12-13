@@ -779,6 +779,26 @@ def _executar_pipeline(update_group: str, force: bool) -> None:
 # Tab 3 — Informações do BD
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def _render_presenca_schema(schema: dict) -> None:
+    total = schema["total"]
+    existentes = schema["existentes"]
+    ausentes = len(schema["ausentes"])
+
+    col_p, col_b = st.columns([3, 1])
+    with col_p:
+        st.progress(existentes / total if total else 0)
+        st.caption(f"{existentes}/{total} tabelas presentes")
+    with col_b:
+        if ausentes > 0:
+            if st.button(f"Criar {ausentes} tabela(s)", type="primary", width="stretch"):
+                _executar_criar_schema()
+        else:
+            st.success("Schema completo ✓")
+
+    if ausentes > 0:
+        st.caption(f"Ausentes: {', '.join(schema['ausentes'])}")
+
+
 def _render_banco() -> None:
     status = get_db_status()
 
@@ -832,7 +852,7 @@ def _render_banco() -> None:
         )
         _render_storage_health(show_header=False)
 
-    from etl.schema_setup import TABELAS_ESPERADAS, verificar_schema
+    from etl.schema_setup import TABELAS_ESPERADAS, inspecionar_schema
 
     with st.container(border=True, key="cfg_database_schema"):
         _render_workflow_header(
@@ -841,26 +861,13 @@ def _render_banco() -> None:
             "Verificação", "Ação confirmada",
         )
         with st.spinner("Verificando schema…"):
-            presenca = verificar_schema()
+            presenca = inspecionar_schema()
 
-        schema = diag.resumo_schema(presenca, TABELAS_ESPERADAS)
-        total = schema["total"]
-        existentes = schema["existentes"]
-        ausentes = len(schema["ausentes"])
-
-        col_p, col_b = st.columns([3, 1])
-        with col_p:
-            st.progress(existentes / total if total else 0)
-            st.caption(f"{existentes}/{total} tabelas presentes")
-        with col_b:
-            if ausentes > 0:
-                if st.button(f"Criar {ausentes} tabela(s)", type="primary", width="stretch"):
-                    _executar_criar_schema()
-            else:
-                st.success("Schema completo ✓")
-
-        if ausentes > 0:
-            st.caption(f"Ausentes: {', '.join(schema['ausentes'])}")
+        if presenca is None:
+            # Banco fora do ar não é "0/N tabelas": sem leitura, sem botão de criar.
+            st.warning("Não foi possível verificar o schema agora.")
+        else:
+            _render_presenca_schema(diag.resumo_schema(presenca, TABELAS_ESPERADAS))
 
     with st.container(border=True, key="cfg_database_imports"):
         _render_workflow_header(

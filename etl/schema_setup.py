@@ -240,21 +240,40 @@ TABELAS_ESPERADAS: list[str] = [nome for nome, _ in _DDL]
 
 # ── Funções públicas ──────────────────────────────────────────────────────────
 
+def inspecionar_schema() -> dict[str, bool] | None:
+    """
+    Lê no catálogo quais tabelas do schema unificado existem.
+
+    Retorna ``None`` quando não há engine ou a inspeção falha: banco fora do
+    ar é "não verificado", nunca "schema vazio". As telas de diagnóstico
+    (Streamlit e API web) usam esta leitura para não mostrar uma queda como
+    "0/N tabelas presentes".
+    """
+    engine = get_engine()
+    if engine is None:
+        return None
+    try:
+        existentes = set(sa_inspect(engine).get_table_names())
+    except Exception as exc:  # noqa: BLE001 -- quem chama mostra "não verificado"
+        logger.warning("inspecionar_schema falhou: %s", type(exc).__name__)
+        return None
+    return {t: (t in existentes) for t in TABELAS_ESPERADAS}
+
+
 def verificar_schema() -> dict[str, bool]:
     """
     Verifica quais tabelas do schema unificado existem no banco conectado.
 
     Retorna:
         {'usuarios': True, 'contas': False, ...}  — False se não conectado
+
+    Usada pelo ``criar_schema``. Para exibir o estado ao usuário, use
+    ``inspecionar_schema``, que distingue falha de schema vazio.
     """
-    engine = get_engine()
-    if engine is None:
+    presenca = inspecionar_schema()
+    if presenca is None:
         return {t: False for t in TABELAS_ESPERADAS}
-    try:
-        existentes = set(sa_inspect(engine).get_table_names())
-        return {t: (t in existentes) for t in TABELAS_ESPERADAS}
-    except Exception:
-        return {t: False for t in TABELAS_ESPERADAS}
+    return presenca
 
 
 def criar_schema() -> dict[str, object]:
