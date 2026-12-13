@@ -130,10 +130,10 @@ describe("Tela de Configurações", () => {
     render(<TelaConfiguracoes />)
     expect(screen.getByRole("heading", { name: "Central de Configurações" })).toBeInTheDocument()
     const aviso = screen.getByText(/continuam no app Streamlit/).textContent ?? ""
-    expect(aviso).toContain("A aba Geral grava as suas escolhas")
-    for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "Dados de mercado"]) expect(aviso).not.toContain(migrada)
+    expect(aviso).toContain("As abas Geral e Segurança gravam")
+    for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "Dados de mercado", "a Segurança"]) expect(aviso).not.toContain(migrada)
     expect(aviso).not.toMatch(/banco/i)
-    expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔄 Dados de mercado", "🗄️ Banco de dados", "🗺️ Mapa do App", "📚 Documentação"])
+    expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔄 Dados de mercado", "🗄️ Banco de dados", "🔒 Segurança", "🗺️ Mapa do App", "📚 Documentação"])
     fireEvent.click(screen.getByRole("tab", { name: "🗺️ Mapa do App" }))
     expect(await screen.findByTestId("mapa-telas")).toBeInTheDocument()
   })

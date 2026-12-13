@@ -1,7 +1,7 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
   Banco, Categorias, Confianca, DadosMercado, Documentacao, FiltroRestricoes, Geral, Mapa,
-  RespostaGravacao, Restricoes, Secoes, TipoCategoria, VisaoGeralDoc,
+  RespostaExclusao, RespostaGravacao, Restricoes, Secoes, Seguranca, TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
 
 export const buscarMapa = () => buscarJson<Mapa>("/api/configuracoes/mapa")
@@ -47,3 +47,14 @@ export const salvarOrcamento = (limites: Record<string, number>) =>
 /** Apagar é irreversível: a API só aceita com `confirmar: true`. */
 export const limparMemoria = (secao: string) =>
   postarJson<RespostaGravacao & { apagadas: number }>(`${GERAL}/memoria/limpar`, { secao, confirmar: true })
+
+// -- 🔒 Segurança ----------------------------------------------------------------
+
+const SEGURANCA = "/api/configuracoes/seguranca"
+
+export const buscarSeguranca = () => buscarJson<Seguranca>(SEGURANCA)
+export const trocarSenha = (atual: string, nova: string, confirmacao: string) =>
+  postarJson<RespostaGravacao>(`${SEGURANCA}/senha`, { atual, nova, confirmacao })
+/** Não tem volta: a API só aceita com `confirmar: true` e o e-mail da conta digitado. */
+export const excluirConta = (id: string, banco: string, email: string) =>
+  postarJson<RespostaExclusao>(`${SEGURANCA}/excluir-conta`, { id, banco, email, confirmar: true })

@@ -286,3 +286,27 @@ export interface Categorias {
 }
 
 export interface RespostaGravacao { ok: boolean; mensagem: string }
+
+// -- 🔒 Segurança ------------------------------------------------------------------
+
+export interface UsuarioCadastrado {
+  id: string; banco: "principal" | "novos"; nome: string; email: string; cadastro: string
+  situacao: "Ativo" | "Inativo"; perfil: "Administrador" | "Usuário"; banco_nome: string
+}
+
+export interface CandidatoExclusao {
+  id: string; banco: "principal" | "novos"; nome: string; email: string; banco_nome: string
+}
+
+export interface Seguranca {
+  protecao: { senha_configurada: boolean }
+  admin: boolean
+  usuarios: {
+    permitido: boolean; motivo: string | null; erro: string | null; avisos: string[]
+    linhas: UsuarioCadastrado[]; ativos: number
+  }
+  logados: { disponivel: boolean; motivo: string }
+  exclusao: { permitido: boolean; motivo: string | null; candidatos: CandidatoExclusao[] }
+}
+
+export interface RespostaExclusao extends RespostaGravacao { linhas?: number; tabelas?: number }
