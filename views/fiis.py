@@ -28,6 +28,7 @@ import core.market_read as _mr
 from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
 from core import fii_metodo_liquidez as _fml
+from core import fii_retrospectiva as _fre
 from core import fii_tela
 from core.chat_memory import (
     clear_chat_history,
@@ -65,9 +66,7 @@ from core.fii_portfolio_v4 import (
 from core.fii_renda_recorrente import dy_recorrente
 from core.fii_selection_explanations import build_selection_reports
 from core.fii_validation import (
-    leitura_do_excesso,
     validation_supports_strategy,
-    veredito_do_excesso,
 )
 from core.glossario import INTERVALO_95_EXCESSO_IFIX
 from core.inteligencia_ativos import veredito
@@ -2365,322 +2364,98 @@ def _render_portfolio_version_history(key: str) -> None:
 
 
 # ── Tab 4: Backtest ───────────────────────────────────────────────────────────
+# As regras e os textos moram em `core/fii_retrospectiva.py`, que a API web
+# também usa; aqui só se desenha.
 
-def _cards_por_padrao(curvas: dict) -> None:
-    """Separa o desempenho das carteiras sob o padrão da casa e das de exceção.
-
-    A curva de manchete inclui as duas — elas foram entregues, e omitir a de
-    exceção mediria uma estratégia que ninguém correu. Mas se o excesso vier
-    da concentração das carteiras de exceção, a manchete credita à
-    metodologia um prêmio que é de risco cedido. Só a separação mostra isso.
-    """
-    _cards_de_coortes("Padrão da casa × carteiras de exceção", (
-        ("Sob o padrão da casa", "#00C896", curvas.get("padrao_da_casa") or {},
-         "limites de forma íntegros ou cedidos levemente"),
-        ("Carteiras de exceção", "#F6C90E", curvas.get("excecao") or {},
-         "maior posição acima de 2× o teto, ou menos de 5 ativos"),
-    ), codigo="fii.backtest_coortes_nao_contiguas")
+_texto_premissas_liquido_fii = _fre.texto_premissas_liquido
 
 
-def _cards_por_publicacao(curvas: dict, sensibilidade: dict | None = None) -> None:
-    """Separa a carteira publicável dos meses em caixa a Selic.
-
-    Mês sem carteira publicável -- o portão de transparência recusou o
-    rascunho, ou o otimizador não montou carteira -- conta na manchete como
-    caixa a Selic da decisão: a tela mostra o rascunho, mas não deixa
-    publicá-lo, e ninguém o recebeu como carteira-modelo. Mesma regra da
-    medição fora da amostra da Empresas B3. O rascunho medido com os próprios
-    pesos sai só como sensibilidade. Só aparece quando houve mês em caixa ou
-    rascunho medido.
-
-    Aceita ainda métricas gravadas antes da unificação (chave
-    ``publicacao_recusada``), quando o rascunho entrava na manchete.
-    """
-    if "caixa" not in curvas and int(
-            (curvas.get("publicacao_recusada") or {}).get("periods") or 0):
-        _cards_de_coortes("Carteira publicável × rascunho não publicável", (
-            ("Carteira publicável", "#00C896", curvas.get("publicavel") or {},
-             "passou pelo portão de transparência"),
-            ("Rascunho não publicável", "#F6C90E",
-             curvas.get("publicacao_recusada") or {},
-             "medição anterior: rascunho medido com os próprios pesos"),
-        ), codigo="fii.backtest_coortes_publicacao")
-        return
-    if not int((curvas.get("caixa") or {}).get("periods") or 0):
-        return
-    _cards_de_coortes("Carteira publicável × caixa a Selic", (
-        ("Carteira publicável", "#00C896", curvas.get("publicavel") or {},
-         "passou pelo portão de transparência"),
-        ("Caixa a Selic", "#F6C90E", curvas.get("caixa") or {},
-         "sem carteira publicável: rascunho recusado ou nenhuma carteira"),
-    ), codigo="fii.backtest_coortes_publicacao")
-    sens = sensibilidade or {}
-    if int(sens.get("periods") or 0):
-        excesso = sens.get("mean_excess")
-        texto_excesso = ("—" if excesso is None or pd.isna(excesso)
-                         else f"{float(excesso):+.2%}")
-        datas = sens.get("periodos_com_rascunho") or []
-        detalhe_tecnico(
-            "Sensibilidade, não manchete: medindo o rascunho recusado com os "
-            f"próprios pesos em {len(datas)} mês(es), em vez de caixa, o "
-            f"retorno médio seria {float(sens.get('mean_return') or 0):+.2%} "
-            f"por período e o excesso sobre o IFIX {texto_excesso}. Ninguém "
-            "recebeu essa carteira como carteira-modelo; o número só mostra "
-            "quanto o portão de transparência custou ou poupou.",
-            codigo="fii.backtest_sensibilidade_rascunho")
+def _linha_de_cards(cards: list[dict]) -> None:
+    colunas = st.columns(len(cards))
+    for coluna, card in zip(colunas, cards):
+        coluna.markdown(_kpi_do_card(card), unsafe_allow_html=True)
 
 
-def _cards_de_coortes(cabecalho: str, coortes: tuple, *, codigo: str) -> None:
+def _cards_de_coortes(bloco: dict | None) -> None:
     """Uma linha de cartões por coorte de períodos do backtest PIT."""
-    if not any(int(dados.get("periods") or 0) for _, _, dados, _ in coortes):
+    if bloco is None:
         return
-
-    st.markdown(f"#### {cabecalho}")
-    for titulo, cor, dados, nota in coortes:
-        periodos = int(dados.get("periods") or 0)
-        if not periodos:
-            st.caption(f"**{titulo}** — nenhum período nesta coorte.")
+    st.markdown(f"#### {bloco['cabecalho']}")
+    for linha in bloco["coortes"]:
+        if not linha["cards"]:
+            st.caption(f"**{linha['titulo']}** — {linha['vazio']}")
             continue
-        excesso = dados.get("mean_excess")
-        colunas = st.columns(4)
-        colunas[0].markdown(
-            _kpi_html(titulo, f"{periodos} períodos", sub=nota,
-                      sub_color="#4A5568", accent=cor),
-            unsafe_allow_html=True)
-        colunas[1].markdown(
-            _kpi_html("Retorno médio",
-                      f"{float(dados.get('mean_return') or 0):+.2%}",
-                      sub="por período", sub_color="#4A5568", accent=cor),
-            unsafe_allow_html=True)
-        colunas[2].markdown(
-            _kpi_html("Excesso sobre o IFIX",
-                      "—" if excesso is None or pd.isna(excesso)
-                      else f"{float(excesso):+.2%}",
-                      sub="por período", sub_color="#4A5568", accent=cor),
-            unsafe_allow_html=True)
-        colunas[3].markdown(
-            _kpi_html("Pior queda",
-                      f"{float(dados.get('max_drawdown_concatenado') or 0):.1%}",
-                      sub="curva concatenada", sub_color="#4A5568", accent=cor),
-            unsafe_allow_html=True)
+        _linha_de_cards(linha["cards"])
     detalhe_tecnico(
-        "Os períodos de cada coorte não são contíguos: a curva compõe "
-        "meses salteados e responde como se comportaram estas carteiras, "
-        "não quanto se teria ganho. O mês que ficou de fora não vira caixa "
-        "nem índice. Por isso a queda máxima aparece como concatenada, e a "
-        "validação da metodologia continua sendo julgada pela curva completa.",
-        codigo=codigo)
-
-
-def _texto_premissas_liquido_fii(premissas: dict) -> str:
-    """Premissas do líquido como frase: a alíquota que só existe no cálculo
-    ninguém contesta."""
-    return (
-        f"Premissas do líquido: custo de giro de "
-        f"{float(premissas.get('custo_transacao_bps') or 0):.0f} bps + slippage de "
-        f"{float(premissas.get('slippage_bps') or 0):.0f} bps por unidade de "
-        f"turnover; IR de {float(premissas.get('ir_ganho_capital') or 0):.0%} sobre "
-        "o ganho de capital realizado no rebalanceamento, com compensação de "
-        "prejuízo; rendimento distribuído isento (PF); sem IR na liquidação "
-        "final, porque o IFIX de comparação também não paga. O IFIX segue "
-        "bruto: é o índice, não um investidor."
-    )
+        bloco["detalhe"], codigo=bloco["codigo"])
+    if bloco.get("sensibilidade"):
+        detalhe_tecnico(
+            bloco["sensibilidade"], codigo=_fre.CODIGO_SENSIBILIDADE)
 
 
 def _bloco_liquido_fii(pit: dict) -> None:
-    """Bruto, após custos e líquido de IR lado a lado (auditoria app4, FII-10).
-
-    Certificado anterior ao líquido não tem as chaves; nele o excesso exibido
-    é após custos e sem IR, e a tela diz isso em vez de rotulá-lo líquido.
-    """
-    if not pit or pit.get("status") != "calculated":
+    """Bruto, após custos e líquido de IR lado a lado (auditoria app4, FII-10)."""
+    bloco = _fre.bloco_liquido(pit)
+    if bloco is None:
         return
-    if "mean_excess_bruto" not in pit:
+    if bloco["pre_liquido"]:
         detalhe_tecnico(
-            "Este certificado é anterior ao retorno líquido: o excesso e o "
-            "intervalo já descontam custo de giro (15 + 10 bps), mas não os 20% "
-            "de IR sobre o ganho de capital do giro. Passa a ser líquido no "
-            "próximo processamento da validação PIT.",
-            codigo="fii.backtest_certificado_pre_liquido")
+            bloco["pre_liquido"], codigo=_fre.CODIGO_PRE_LIQUIDO)
         return
-
-    def _pct(valor) -> str:
-        return "—" if valor is None or pd.isna(valor) else f"{float(valor):+.2%}"
-
-    st.markdown("#### Excesso sobre o IFIX: bruto × líquido")
-    colunas = st.columns(4)
-    colunas[0].markdown(_kpi_html(
-        "Bruto", _pct(pit.get("mean_excess_bruto")), sub="sem custo nem IR",
-        sub_color="#4A5568", accent="#9CA3AF"), unsafe_allow_html=True)
-    colunas[1].markdown(_kpi_html(
-        "Após custos", _pct(pit.get("mean_excess_apos_custos")),
-        sub="giro descontado", sub_color="#4A5568", accent="#4A9EFF"),
-        unsafe_allow_html=True)
-    if pit.get("ir_calculado"):
-        liquido_sub, liquido_val = "custos e IR — padrão", _pct(pit.get("mean_excess"))
-    else:
-        liquido_sub, liquido_val = "IR não calculado: retornos sem preço", "—"
-    colunas[2].markdown(_kpi_html(
-        "Líquido", liquido_val, sub=liquido_sub, sub_color="#4A5568",
-        accent="#00C896"), unsafe_allow_html=True)
-    colunas[3].markdown(_kpi_html(
-        "IR médio", f"{float(pit.get('mean_ir_periodo') or 0):.2%}",
-        sub="por período, sobre o giro", sub_color="#4A5568",
-        accent="#F6C90E"), unsafe_allow_html=True)
-    st.caption("Excesso médio por período.")
-    detalhe_tecnico(_texto_premissas_liquido_fii(pit.get("premissas_liquido") or {}),
-                    codigo="fii.backtest_premissas_liquido")
+    st.markdown(f"#### {bloco['titulo']}")
+    _linha_de_cards(bloco["cards"])
+    st.caption(bloco["legenda"])
+    detalhe_tecnico(bloco["premissas"], codigo=_fre.CODIGO_PREMISSAS)
 
 
 def _tab_backtest() -> None:
-    st.subheader("Validação point-in-time da metodologia")
-    validation = _mr.load_fii_validation_status(METHODOLOGY_VERSION)
-    validation_metrics = validation.get("metrics") or {}
-    pit = validation_metrics.get("backtest") or {}
-    pit_status = str(validation.get("status") or "unvalidated")
-    status_label = {"passed": "Aprovada", "blocked": "Bloqueada",
-                    "failed": "Falhou"}.get(pit_status, "Não executada")
-    cards = st.columns(5)
-    cards[0].markdown(_kpi_html("Validação PIT", status_label,
-                                accent="#00C896" if pit_status == "passed" else "#F6C90E"),
-                      unsafe_allow_html=True)
-    cards[1].markdown(_kpi_html("Períodos", int(pit.get("periods") or 0),
-                                sub="mínimo metodológico: 36", sub_color="#4A5568",
-                                accent="#4A9EFF"), unsafe_allow_html=True)
-    cards[2].markdown(_kpi_html("Snapshots verificados",
-                                f"{float(pit.get('verified_snapshot_fraction') or 0):.0%}",
-                                sub="data de disponibilidade comprovada", sub_color="#4A5568",
-                                accent="#B084F6"), unsafe_allow_html=True)
-    cards[3].markdown(_kpi_html("Cobertura de retornos",
-                                f"{float(pit.get('return_observation_coverage') or 0):.0%}",
-                                accent="#4A9EFF"), unsafe_allow_html=True)
-    excesso = leitura_do_excesso(pit)
-    ci_text = (f"{excesso['inferior']:+.2%} a {excesso['superior']:+.2%}"
-               if excesso["disponivel"] else "—")
-    cards[4].markdown(_kpi_html("IC bootstrap do excesso", ci_text,
-                                sub=(("95%, líquido de custos e IR"
-                                      if pit.get("ir_calculado") else
-                                      "95%, após custos, sem IR")
-                                     + (f" · {veredito_do_excesso(excesso)}"
-                                        if excesso["disponivel"]
-                                        and not excesso["significativo"] else "")),
-                                sub_color="#4A5568",
-                                accent=("#00C896" if excesso["significativo"]
-                                        else "#FC5C7D" if excesso["perde_significativo"]
-                                        else "#F6C90E")),
-                      unsafe_allow_html=True)
-    # A-118: quanto da carteira saiu de campo (liquidação, incorporação ou fim
-    # do dado) em vez de ter retorno observado. A versão anterior redistribuía
-    # essa fatia entre os sobreviventes, então o número nem existia.
-    saida = pit.get("saida_de_campo") or {}
-    if float(saida.get("peso_ausente_medio") or 0) > 0:
+    st.subheader(_fre.TITULO_VALIDACAO)
+    leitura = _fre.ler_validacao(_mr.load_fii_validation_status(METHODOLOGY_VERSION))
+    pit, excesso = leitura["pit"], leitura["excesso"]
+    _linha_de_cards(_fre.cards_da_validacao(leitura["status"], pit, excesso))
+    saida = _fre.texto_saida_de_campo(pit)
+    if saida:
         detalhe_tecnico(
-            f"Em {saida.get('periodos_com_ausencia')} dos "
-            f"{saida.get('periodos')} períodos, parte da carteira ficou sem "
-            f"retorno observado — {float(saida['peso_ausente_medio']):.1%} do "
-            f"peso em média, até {float(saida.get('peso_ausente_maximo') or 0):.1%} "
-            "no pior período. Essa fatia rende zero no cálculo: não "
-            "inventamos a perda, que pode ser buraco de dado, mas ela também "
-            "não rende o que os fundos sobreviventes renderam.",
-            codigo="fii.backtest_saida_de_campo")
+            saida, codigo=_fre.CODIGO_SAIDA_DE_CAMPO)
 
     _bloco_liquido_fii(pit)
-    _cards_por_padrao(pit.get("curvas_por_padrao") or {})
-    _cards_por_publicacao(pit.get("curvas_por_publicacao") or {},
-                          pit.get("sensibilidade_rascunho"))
+    _cards_de_coortes(_fre.coortes_por_padrao(pit.get("curvas_por_padrao") or {}))
+    _cards_de_coortes(_fre.coortes_por_publicacao(pit.get("curvas_por_publicacao") or {},
+                                                  pit.get("sensibilidade_rascunho")))
 
-    blockers = validation.get("blockers") or []
-    if blockers:
-        st.warning("Validação ainda bloqueada.")
+    if leitura["bloqueios"]:
+        st.warning(_fre.VALIDACAO_BLOQUEADA)
         detalhe_tecnico(
-            "Motivos da validação bloqueada: "
-            + " · ".join(str(item) for item in blockers),
-            codigo="fii.backtest_validacao_bloqueios")
+            _fre.texto_bloqueios(leitura["bloqueios"]), codigo=_fre.CODIGO_BLOQUEIOS)
     else:
-        st.success("Backtest PIT, cobertura, estabilidade, regimes e custos atenderam aos gates.")
-        # O que os gates NÃO perguntam. Sem isto, "atenderam aos gates" é lido
-        # como "a estratégia funciona": nenhum dos critérios acima exige que o
-        # excesso sobre o índice seja distinguível de zero.
-        # O piso é `PISO_IC_EXCESSO`, o mesmo do card da carteira.
-        if excesso["perde_significativo"]:
-            # D12: perder do índice com o intervalo inteiro abaixo de zero não
-            # é "não significativo" -- é uma perda que a amostra distingue de
-            # acaso, e a tela diz isso com todas as letras.
-            st.error(
-                f"Os gates (testes de aprovação) medem se o **método foi "
-                f"seguido direito**, não se ele dá vantagem. O excesso médio "
-                f"sobre o IFIX tem intervalo de 95% de "
-                f"{excesso['inferior']:+.2%} a {excesso['superior']:+.2%} por "
-                f"período. O intervalo inteiro fica abaixo de zero: "
-                f"**a carteira perde do IFIX** nesta amostra, e acaso não "
-                f"explica a perda. O selo \"Aprovado\" atesta o método, não o "
-                f"desempenho."
-            )
-        elif excesso["disponivel"] and excesso["negativo"] and not excesso["significativo"]:
-            st.warning(
-                f"Os gates (testes de aprovação) medem se o **método foi "
-                f"seguido direito**, não se ele dá vantagem. O excesso médio "
-                f"sobre o IFIX é **negativo** "
-                f"({excesso['media']:+.2%} por período): na média a carteira "
-                f"rendeu menos que o índice. O intervalo de 95% vai de "
-                f"{excesso['inferior']:+.2%} a {excesso['superior']:+.2%}, então "
-                f"o acaso pode explicar a diferença. Mesmo assim, não há "
-                f"evidência de que a carteira supere o IFIX, e a média aponta "
-                f"para o outro lado."
-            )
-        elif excesso["disponivel"] and not excesso["significativo"]:
-            st.warning(
-                f"Os gates (testes de aprovação) medem se o **método foi "
-                f"seguido direito**, não se ele dá vantagem. O excesso médio "
-                f"sobre o IFIX tem intervalo de 95% de "
-                f"{excesso['inferior']:+.2%} a {excesso['superior']:+.2%} por "
-                f"período: **excesso não significativo**. O intervalo não fica "
-                f"acima do piso de {excesso['piso']:+.2%}, então o acaso pode "
-                f"explicar a vantagem observada nesta amostra. A carteira se "
-                f"apoia na diversificação e na qualidade do ativo, não em "
-                f"evidência de que supera o índice."
-            )
+        st.success(_fre.GATES_ATENDIDOS)
+        alerta = _fre.alerta_dos_gates(excesso)
+        if alerta:
+            (st.error if alerta["tipo"] == "error" else st.warning)(alerta["texto"])
 
-    st.markdown("#### Retrospectiva da seleção atual")
+    st.markdown(f"#### {_fre.TITULO_RETROSPECTIVA}")
     weights = st.session_state.get("fii_port")
     if not weights:
-        st.info("Monte a carteira na aba **Carteira-modelo** primeiro.")
+        st.info(_fre.SEM_CARTEIRA)
         return
-    st.caption("Retrospectiva buy-and-hold das posições e pesos atuais.")
+    st.caption(_fre.LEGENDA_RETROSPECTIVA)
     detalhe_tecnico(
-        "Retrospectiva buy-and-hold: há viés de sobrevivência e de seleção; "
-        "não é um backtest point-in-time nem uma validação fora da amostra.",
-        codigo="fii.retrospectiva_vies_sobrevivencia")
-    bench_nome = "IFIX (XFIX11)"   # a brapi não tem histórico do IFIX puro; XFIX11 (ETF) o replica
+        _fre.VIES_RETROSPECTIVA, codigo=_fre.CODIGO_VIES)
+    bench_nome = _fre.BENCH_NOME
     series = _mr.load_fii_series(tuple(sorted(weights)))
-    bench = _mr.load_fii_series(("XFIX11",)).get("precos", {}).get("XFIX11")
+    bench = _mr.load_fii_series((_fre.BENCH_TICKER,)).get("precos", {}).get(_fre.BENCH_TICKER)
     # adjusted_close já é RETORNO TOTAL (ajustado por proventos+splits) → não
     # somar dividendos de novo (evita dupla contagem). XFIX11 é retorno total.
     serie, met = _fz.backtest(weights, series.get("precos", {}), {},
                               benchmark=bench, benchmark_nome=bench_nome)
     if serie.empty:
-        st.info("Esta análise não está disponível no momento.")
-        aviso_lacuna("Sem série histórica suficiente para o backtest da seleção atual.",
+        st.info(_fre.SEM_SERIE)
+        aviso_lacuna(_fre.LACUNA_SEM_SERIE,
                      codigo="tela.fii.backtest_sem_serie")
         return
-    bret = met.get("bench_retorno")
-    alpha = (met["retorno_total"] - bret) if (met["retorno_total"] is not None and bret is not None) else None
-    cart_val = f"{met['retorno_total']*100:.1f}%" if met["retorno_total"] is not None else "—"
-    cart_sub = f"CAGR {met['cagr']*100:.1f}%" if met["cagr"] is not None else None
-    alfa_val = f"{alpha*100:+.1f} p.p." if alpha is not None else "—"
-    alfa_accent = "#00C896" if (alpha or 0) >= 0 else "#FC5C7D"
-    k1, k2, k3, k4 = st.columns(4)
-    k1.markdown(_kpi_html("Carteira (total)", cart_val, cart_sub, accent="#00C896"),
-                unsafe_allow_html=True)
-    k2.markdown(_kpi_html("IFIX (benchmark)", f"{bret*100:.1f}%" if bret is not None else "—",
-                          accent="#9CA3AF"), unsafe_allow_html=True)
-    k3.markdown(_kpi_html("Alfa vs IFIX", alfa_val, accent=alfa_accent), unsafe_allow_html=True)
-    k4.markdown(_kpi_html("Período", f"{met['anos']} anos · {met['n_ativos']} ativos",
-                          accent="#4A9EFF"), unsafe_allow_html=True)
+    _linha_de_cards(_fre.kpis_da_retrospectiva(met))
     cols = [c for c in ("Carteira", bench_nome) if c in serie.columns]
     st.line_chart(serie.set_index("Data")[cols])
-    st.caption("Índice base 100 na mesma janela efetivamente disponível para carteira e "
-               "XFIX11. O resultado mostra como a carteira atual teria se comportado; "
-               "não reproduz decisões históricas.")
-    detalhe_tecnico("Retorno total ajustado, sem custos ou impostos.",
-                    codigo="fii.retrospectiva_retorno_total")
+    st.caption(_fre.LEGENDA_GRAFICO)
+    detalhe_tecnico(_fre.RETORNO_TOTAL,
+                    codigo=_fre.CODIGO_RETORNO_TOTAL)

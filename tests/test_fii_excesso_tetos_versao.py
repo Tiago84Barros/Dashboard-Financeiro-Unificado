@@ -296,8 +296,22 @@ def test_d12_motor_e_tela_concordam_no_lado_do_zero():
 
 
 def test_d12_aba_de_backtest_tem_aviso_proprio_para_perda():
+    """Os textos moram em `core/fii_retrospectiva.py`, que a tela Streamlit e
+    a API web usam; a aba de backtest tem de chamá-lo."""
     fonte = (_RAIZ / "views" / "fiis.py").read_text(encoding="utf-8")
-    corpo = fonte.split("def _tab_backtest", 1)[1]
+    assert "_fre.alerta_dos_gates(excesso)" in fonte.split("def _tab_backtest", 1)[1]
+    core = (_RAIZ / "core" / "fii_retrospectiva.py").read_text(encoding="utf-8")
+    corpo = core.split("def alerta_dos_gates", 1)[1]
     assert 'if excesso["perde_significativo"]:' in corpo
     assert "a carteira perde do IFIX" in corpo
     assert 'excesso["negativo"] and not excesso["significativo"]' in corpo
+
+
+def test_d12_alerta_dos_gates_separa_perda_de_nao_significativo():
+    from core.fii_retrospectiva import alerta_dos_gates
+    from core.fii_validation import leitura_do_excesso
+
+    perde = alerta_dos_gates(leitura_do_excesso(_PERDE_SIG["backtest"]))
+    neg = alerta_dos_gates(leitura_do_excesso(_NEGATIVO_NAO_SIG["backtest"]))
+    assert perde["tipo"] == "error" and "a carteira perde do IFIX" in perde["texto"]
+    assert neg["tipo"] == "warning" and "**negativo**" in neg["texto"]
