@@ -1,4 +1,4 @@
-"""API da ⚙️ Configurações: aba 🗺️ Mapa do App (só leitura)."""
+"""API da ⚙️ Configurações: abas 🗺️ Mapa do App e 🎯 Grau de Confiança (só leitura)."""
 from __future__ import annotations
 
 import pytest
@@ -95,3 +95,135 @@ def test_mapa_ilegivel_vira_503_com_a_fonte_nomeada(monkeypatch):
 
 def test_mapa_nao_aceita_escrita():
     assert cliente.post("/api/configuracoes/mapa", json={}).status_code == 405
+
+
+# -- 🎯 Grau de Confiança ------------------------------------------------------
+
+import ast  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from core import confianca_snapshot  # noqa: E402
+from core.confianca_secao import (  # noqa: E402
+    FAIXA_ALTA,
+    FAIXA_MEDIA,
+    Componente,
+    ConfiancaSecao,
+    confianca_global,
+    faixa_do_pct,
+)
+
+_AGORA = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+
+
+def _secoes():
+    return [
+        ConfiancaSecao("Empresas B3", (
+            Componente("Frescor", 90.0, 0.5, "Pregão de teste."),
+            Componente("Integridade", None, 0.5, "não medido: tabela de teste ausente"),
+        ), notas=("Nota de teste.",)),
+        ConfiancaSecao("Seção Teste", (Componente("Cobertura", 40.0, 1.0, "LOJA TESTE"),)),
+        ConfiancaSecao("Seção Vazia", (Componente("Algo", None, 1.0, "sem dado"),)),
+    ]
+
+
+def _rigor_json():
+    """Como o rigor volta do JSON gravado: tupla vira lista."""
+    return {
+        "dimensoes": ["Pergunta 1", "Pergunta 2"],
+        "motores": {
+            "Motor A": {"Pergunta 1": [True, "ok"], "Pergunta 2": [False, "x" * 500]},
+            "Motor B": {"Pergunta 1": None, "Pergunta 2": [None, "não apurada"]},
+        },
+    }
+
+
+def _servir(monkeypatch, snap):
+    monkeypatch.setattr(payload.confianca_snapshot, "carregar_ultimo", lambda: snap)
+    monkeypatch.setattr(confianca_snapshot, "_agora", lambda: _AGORA)
+
+
+def test_confianca_sem_medicao_devolve_estado_vazio(monkeypatch):
+    _servir(monkeypatch, None)
+    r = cliente.get("/api/configuracoes/confianca")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["medicao"] is None
+    assert d["faixas"] == {"alta": FAIXA_ALTA, "media": FAIXA_MEDIA}
+    assert d["validade_dias"] == confianca_snapshot.VALIDADE_DIAS
+    assert d["sem_afirmacao"] == ["Configurações"]
+
+
+def test_confianca_le_a_ultima_medicao_com_os_numeros_do_core(monkeypatch):
+    secoes = _secoes()
+    medido = _AGORA - timedelta(hours=3)
+    _servir(monkeypatch, (secoes, _rigor_json(), medido))
+    m = cliente.get("/api/configuracoes/confianca").json()["medicao"]
+    assert m["medido_em"] == medido.isoformat()
+    assert m["medido_em_texto"] == medido.astimezone().strftime("%d/%m/%Y %H:%M")
+    assert m["idade"] == "ha 3 horas" and m["vencida"] is False
+    assert (m["secoes_medidas"], m["secoes_total"]) == (2, 3)
+    geral = confianca_global(secoes)
+    assert m["geral"] == {"pct": pytest.approx(geral), "faixa": faixa_do_pct(geral)}
+    assert m["contagem_faixas"] == {"Alta": 1, "Baixa": 1, "Nao medido": 1}
+
+    b3, teste, vazia = m["secoes"]
+    assert b3["pct"] == 90.0 and b3["faixa"] == "Alta" and b3["cobertura"] == 0.5
+    # Não medido continua None: zero puniria uma falha que ninguém observou.
+    assert b3["componentes"][1] == {"nome": "Integridade", "pct": None,
+                                    "evidencia": "não medido: tabela de teste ausente"}
+    assert b3["notas"] == ["Nota de teste."]
+    assert b3["fora_da_nota"] == ["Carteira 20"]
+    assert teste["faixa"] == "Baixa" and teste["fora_da_nota"] == []
+    assert vazia["pct"] is None and vazia["faixa"] == "Nao medido" and vazia["cobertura"] == 0.0
+
+
+def test_confianca_rigor_como_a_tabela_do_streamlit(monkeypatch):
+    _servir(monkeypatch, (_secoes(), _rigor_json(), _AGORA))
+    rigor = cliente.get("/api/configuracoes/confianca").json()["medicao"]["rigor"]
+    assert rigor["dimensoes"] == ["Pergunta 1", "Pergunta 2"]
+    a, b = rigor["motores"]["Motor A"], rigor["motores"]["Motor B"]
+    assert a["Pergunta 1"] == {"ok": True, "detalhe": "ok"}
+    assert a["Pergunta 2"]["ok"] is False
+    assert len(a["Pergunta 2"]["detalhe"]) == 420 and a["Pergunta 2"]["detalhe"].endswith("…")
+    assert b["Pergunta 1"] == {"ok": None, "detalhe": "não declarada"}
+    assert b["Pergunta 2"] == {"ok": None, "detalhe": "não apurada"}
+
+
+@pytest.mark.parametrize("rigor", [None, {}, {"dimensoes": [], "motores": {}}])
+def test_confianca_sem_rigor_nao_monta_tabela(monkeypatch, rigor):
+    _servir(monkeypatch, (_secoes(), rigor, _AGORA))
+    assert cliente.get("/api/configuracoes/confianca").json()["medicao"]["rigor"] is None
+
+
+def test_confianca_medicao_velha_vem_marcada(monkeypatch):
+    _servir(monkeypatch, (_secoes(), None, _AGORA - timedelta(days=10)))
+    m = cliente.get("/api/configuracoes/confianca").json()["medicao"]
+    assert m["vencida"] is True and m["idade"] == "ha 10 dias"
+
+
+def test_confianca_ida_e_volta_pelo_json_gravado(monkeypatch):
+    """O caminho real: payload serializado como a tabela guarda, lido de volta."""
+    bruto = confianca_snapshot.serializar(_secoes(), None)
+    secoes, rigor = confianca_snapshot.desserializar(bruto)
+    _servir(monkeypatch, (secoes, rigor, _AGORA))
+    m = cliente.get("/api/configuracoes/confianca").json()["medicao"]
+    assert [s["pct"] for s in m["secoes"]] == [90.0, 40.0, None]
+
+
+def test_faixa_unica_para_secao_e_numero_geral():
+    for p in (None, 0.0, FAIXA_MEDIA - 0.1, FAIXA_MEDIA, FAIXA_ALTA - 0.1, FAIXA_ALTA, 100.0):
+        sec = ConfiancaSecao("S", (Componente("c", p, 1.0, ""),))
+        assert sec.faixa == faixa_do_pct(p)
+
+
+def test_api_da_confianca_nunca_remede_nem_grava():
+    """Ler é o único caminho: medir e gravar seguem atrás do botão do Streamlit."""
+    proibidos = {"gravar", "podar", "relatorio", "_medir_e_gravar", "comparacao_de_rigor"}
+    raiz = Path(__file__).parents[1]
+    for arquivo in ("api/configuracoes_payload.py", "api/telas/configuracoes.py"):
+        arvore = ast.parse((raiz / arquivo).read_text(encoding="utf-8"))
+        nomes = {n.id for n in ast.walk(arvore) if isinstance(n, ast.Name)}
+        nomes |= {n.attr for n in ast.walk(arvore) if isinstance(n, ast.Attribute)}
+        nomes |= {a.name for n in ast.walk(arvore) if isinstance(n, ast.ImportFrom) for a in n.names}
+        assert not (nomes & proibidos), (arquivo, nomes & proibidos)

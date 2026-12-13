@@ -41,8 +41,10 @@ from core.confianca_secao import (
     SECOES_SEM_AFIRMACAO,
     ConfiancaSecao,
     confianca_global,
+    faixa_do_pct,
     fora_da_nota,
     relatorio,
+    resumo_detalhe,
 )
 from core.user_context import user_cache_data
 
@@ -484,18 +486,6 @@ def _rigor() -> dict:
                         for classe, dims in comp.items()}}
 
 
-def _resumo(detalhe: object, limite: int = 420) -> str:
-    """Encurta o detalhe do portão SEM apagar a ressalva em silêncio.
-
-    O corte anterior era em 150 caracteres e sem marca: a justificativa dos EUA
-    reprova pelo intervalo e ressalva na sequência que o score ainda ordena o
-    universo -- exatamente a metade que sumia. Truncar é aceitável; truncar sem
-    o leitor perceber transforma uma meia-verdade em conclusão.
-    """
-    texto = str(detalhe)
-    return texto if len(texto) <= limite else texto[:limite - 1].rstrip() + "…"
-
-
 def _tabela_rigor_html(dados: dict | None) -> str:
     """Por que as três notas não são comparáveis entre si.
 
@@ -522,7 +512,7 @@ def _tabela_rigor_html(dados: dict | None) -> str:
             simbolo, cor = _SIMBOLO[ok]
             celulas.append(
                 f'<td><div class="conf-rigor-simbolo" style="color:{cor}">{simbolo}</div>'
-                f'<div class="conf-rigor-detalhe">{html.escape(_resumo(detalhe))}'
+                f'<div class="conf-rigor-detalhe">{html.escape(resumo_detalhe(detalhe))}'
                 "</div></td>")
         linhas.append('<tr><td class="conf-rigor-dim">'
                       f'{html.escape(dim)}</td>' + "".join(celulas) + "</tr>")
@@ -599,10 +589,7 @@ def _hero_html(geral: float | None, secoes) -> str:
     altas carregando três baixas. Os chips por faixa respondem isso sem exigir
     que se leia a grade inteira.
     """
-    faixa = ("Alta" if (geral or 0) >= FAIXA_ALTA else
-             "Media" if (geral or 0) >= FAIXA_MEDIA else "Baixa")
-    if geral is None:
-        faixa = "Nao medido"
+    faixa = faixa_do_pct(geral)
     cor = _COR[faixa]
     contagem = {f: sum(1 for s in secoes if s.faixa == f)
                 for f in ("Alta", "Media", "Baixa", "Nao medido")}

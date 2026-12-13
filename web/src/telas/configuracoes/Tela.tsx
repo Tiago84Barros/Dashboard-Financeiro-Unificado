@@ -1,8 +1,9 @@
 import { Abas } from "@/kit/Abas"
+import { ConfiancaApp } from "./ConfiancaApp"
 import { MapaApp } from "./MapaApp"
 
 const AVISO_LEITURA =
-  "Somente leitura. As outras abas (Geral, Grau de Confiança, Restrições, atualização e importação de dados, " +
+  "Somente leitura. As outras abas (Geral, Restrições, atualização e importação de dados, " +
   "banco, segurança e Documentação) continuam no app Streamlit por enquanto."
 
 export function TelaConfiguracoes() {
@@ -17,6 +18,7 @@ export function TelaConfiguracoes() {
         <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_LEITURA}</p>
       </header>
       <Abas rotulo="Configurações" abas={[
+        { id: "confianca", rotulo: "🎯 Grau de Confiança", conteudo: <ConfiancaApp /> },
         { id: "mapa", rotulo: "🗺️ Mapa do App", conteudo: <MapaApp /> },
       ]} />
     </>

@@ -125,12 +125,14 @@ describe("Mapa do App", () => {
 })
 
 describe("Tela de Configurações", () => {
-  it("abre com o cabeçalho, a aba do mapa e o aviso de só leitura", async () => {
-    mockarApi({ mapa })
+  it("abre com o cabeçalho, as abas na ordem do Streamlit e o aviso de só leitura", async () => {
+    mockarApi({ mapa, confianca: { faixas: { alta: 75, media: 55 }, validade_dias: 7, sem_afirmacao: [], medicao: null } })
     render(<TelaConfiguracoes />)
     expect(screen.getByRole("heading", { name: "Central de Configurações" })).toBeInTheDocument()
     expect(screen.getByText(/Somente leitura\./)).toBeInTheDocument()
-    expect(screen.getByRole("tab", { name: "🗺️ Mapa do App" })).toBeInTheDocument()
+    expect(screen.getByText(/Somente leitura\./).textContent).not.toContain("Grau de Confiança")
+    expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["🎯 Grau de Confiança", "🗺️ Mapa do App"])
+    fireEvent.click(screen.getByRole("tab", { name: "🗺️ Mapa do App" }))
     expect(await screen.findByTestId("mapa-telas")).toBeInTheDocument()
   })
 })

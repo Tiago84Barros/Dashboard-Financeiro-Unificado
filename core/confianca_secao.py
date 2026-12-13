@@ -301,6 +301,33 @@ def _declarar_nao_medidos(comps: list["Componente"], motivo: str,
 FAIXA_ALTA = 75.0
 FAIXA_MEDIA = 55.0
 
+
+def faixa_do_pct(p: float | None) -> str:
+    """Faixa de um percentual de confianca: ``Alta``, ``Media``, ``Baixa`` ou
+    ``Nao medido``. Regua unica da secao, do numero geral do app (Streamlit) e
+    do app web -- tres copias da mesma comparacao divergiriam na primeira
+    mudanca de limiar."""
+    if p is None:
+        return "Nao medido"
+    if p >= FAIXA_ALTA:
+        return "Alta"
+    if p >= FAIXA_MEDIA:
+        return "Media"
+    return "Baixa"
+
+
+def resumo_detalhe(detalhe: object, limite: int = 420) -> str:
+    """Encurta o detalhe do portao SEM apagar a ressalva em silencio.
+
+    O corte anterior era em 150 caracteres e sem marca: a justificativa dos EUA
+    reprova pelo intervalo e ressalva na sequencia que o score ainda ordena o
+    universo -- exatamente a metade que sumia. Truncar e aceitavel; truncar sem
+    o leitor perceber transforma uma meia-verdade em conclusao. Mora aqui para
+    o Streamlit (``views/confianca.py``) e o app web cortarem no mesmo ponto.
+    """
+    texto = str(detalhe)
+    return texto if len(texto) <= limite else texto[:limite - 1].rstrip() + "…"
+
 # Telas do menu que nao fazem afirmacao sobre dado (ajuste, texto, mapa).
 # Declarar "nao se aplica" e diferente de declarar 0%, e a tela de Grau de
 # Confianca escreve a declaracao: tela ausente pareceria tela sem problema.
@@ -394,14 +421,7 @@ class ConfiancaSecao:
 
     @property
     def faixa(self) -> str:
-        p = self.pct
-        if p is None:
-            return "Nao medido"
-        if p >= FAIXA_ALTA:
-            return "Alta"
-        if p >= FAIXA_MEDIA:
-            return "Media"
-        return "Baixa"
+        return faixa_do_pct(self.pct)
 
 
 # ── auxiliares de medicao ────────────────────────────────────────────────────
