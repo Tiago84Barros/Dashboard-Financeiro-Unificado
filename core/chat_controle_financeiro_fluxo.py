@@ -131,6 +131,33 @@ def ipca_pessoal_para_chat(ano: int, mes: int):
         return None
 
 
+def historico_para_chat(historico: list | None) -> list | None:
+    """Fluxo de caixa mensal para o contexto do chat; ``None`` quando a leitura falha.
+
+    A tela do Streamlit lê ``get_cashflow_mensal()``, que devolve ``[]`` tanto
+    para histórico vazio quanto para consulta que falhou. Com lista vazia o
+    chat relê pela leitura estrita, que deixa a falha subir: aporte que não
+    foi lido não pode virar "R$ 0,00" no contexto (achado do Codex no PR #905).
+    """
+    if historico:
+        return historico
+    try:
+        from core.investimentos import get_cashflow_mensal_estrito
+        return get_cashflow_mensal_estrito()
+    except Exception as exc:  # noqa: BLE001 - o contexto diz que a fonte falhou
+        _log.warning("Fluxo de caixa mensal indisponível para o chat (%s)",
+                     type(exc).__name__)
+        return None
+
+
+def aporte_para_chat(historico: list | None, ano: int, mes: int) -> float | None:
+    """Aporte do mês; ``None`` se o fluxo de caixa não foi lido (nunca zero inventado)."""
+    if historico is None:
+        return None
+    from core.controle_financeiro_painel import aporte_do_mes
+    return aporte_do_mes(historico, ano, mes)
+
+
 def _com_mercado(texto: str) -> str:
     # Premissa do app: macro e noticiário geral acompanham toda
     # conversa — juro e inflação mudam a leitura do orçamento.
@@ -140,9 +167,9 @@ def _com_mercado(texto: str) -> str:
 
 
 def contexto_pessoal(
-    pergunta: str, *, dados_mes: dict, historico: list, hist_anual: dict,
+    pergunta: str, *, dados_mes: dict, historico: list | None, hist_anual: dict,
     gastos_categoria_anual: list, gastos_cartao: dict, evolucao: dict,
-    investido_mes: float, ano_ref: int, mes_ref: int,
+    investido_mes: float | None, ano_ref: int, mes_ref: int,
 ) -> tuple[str, dict]:
     """(contexto completo, meta dos gráficos) de uma pergunta do chat pessoal."""
     from core.llm_context_financeiro import build_financas_chat_context

@@ -26,7 +26,6 @@ from api import chat_payload as cp
 from api import controle_financeiro_payload as cfp
 from api.comum import TelaIndisponivel, proteger_logger
 from core import chat_carteira_fluxo as fluxo
-from core.controle_financeiro_painel import aporte_do_mes
 from core.investimentos import get_evolucao_patrimonial
 
 _log = logging.getLogger("api")
@@ -82,7 +81,8 @@ def _gastos_cartao(anos: list) -> dict:
 def _insumos_pessoal(ano: int, mes: int) -> dict[str, Any]:
     """Os mesmos insumos que a tela passa a ``_render_chat_financeiro``."""
     d = cfp._fonte_base(ano, mes)
-    historico = cp._tentar("Fluxo de caixa mensal", cfp.get_cashflow_mensal_estrito, []) or []
+    # None = a consulta falhou: o contexto diz isso em vez de "aporte R$ 0,00".
+    historico = cp._tentar("Fluxo de caixa mensal", cfp.get_cashflow_mensal_estrito, None)
     hist_anual = cp._tentar("Histórico anual", cfp.get_historico_anual, {}) or {}
     evolucao = cp._tentar("Evolução patrimonial", get_evolucao_patrimonial, {}) or {}
     return {
@@ -94,7 +94,7 @@ def _insumos_pessoal(ano: int, mes: int) -> dict[str, Any]:
             lambda: cfp.get_gastos_categoria_anual_estrito(ano), []) or [],
         "gastos_cartao": _gastos_cartao(hist_anual.get("anos", [ano])),
         "evolucao": evolucao,
-        "investido_mes": aporte_do_mes(historico, ano, mes),
+        "investido_mes": fluxo_cf.aporte_para_chat(historico, ano, mes),
         "ano_ref": ano,
         "mes_ref": mes,
     }

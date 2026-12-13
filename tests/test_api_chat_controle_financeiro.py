@@ -243,13 +243,37 @@ def test_fonte_secundaria_que_falha_nao_derruba_o_pessoal(chat, monkeypatch, cap
     caplog.set_level("WARNING", logger="api")
     assert _pessoal().status_code == 200
     ins = chat["insumos"]
-    assert ins["historico"] == [] and ins["hist_anual"] == {} and ins["evolucao"] == {}
+    # Fluxo de caixa que falhou fica None, não []: o contexto diz que não leu
+    # (achado do Codex no PR #905), em vez de aporte R$ 0,00.
+    assert ins["historico"] is None
+    assert ins["hist_anual"] == {} and ins["evolucao"] == {}
     assert ins["gastos_categoria_anual"] == []
     assert ins["gastos_cartao"] == {"todos": [], str(ANO): []}
-    assert ins["investido_mes"] == 0
+    assert ins["investido_mes"] is None
     for reg in caplog.records:
         assert reg.exc_info is None
         assert "fonte-privada" not in reg.getMessage()
+
+
+def test_fluxo_que_falha_chega_ao_contexto_como_nao_lido(chat, monkeypatch):
+    """Com o contexto real: a falha do fluxo mensal não vira aporte zero."""
+    def quebra(*a, **k):
+        raise RuntimeError("fonte-privada")
+
+    monkeypatch.setattr(cfp, "get_cashflow_mensal_estrito", quebra)
+    def contexto(pergunta, **insumos):
+        # Os insumos que a API montou, no construtor real do contexto.
+        from core.llm_context_financeiro import build_financas_chat_context
+        texto, meta = build_financas_chat_context(user_question=pergunta, **insumos)
+        chat["contexto_real"] = texto
+        return texto, meta
+
+    monkeypatch.setattr(fluxo_cf, "contexto_pessoal", contexto)
+    assert _pessoal().status_code == 200
+    texto = chat["contexto_real"]
+    assert "Investimentos/aportes no mês: R$ 0,00" not in texto
+    assert "Investimentos/aportes no mês: não informado" in texto
+    assert "Taxa de poupança: não calculada" in texto
 
 
 def test_fonte_base_que_falha_leva_503(chat, banco, monkeypatch):
