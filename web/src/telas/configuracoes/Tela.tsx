@@ -1,11 +1,12 @@
 import { Abas } from "@/kit/Abas"
 import { ConfiancaApp } from "./ConfiancaApp"
+import { DocumentacaoApp } from "./DocumentacaoApp"
 import { MapaApp } from "./MapaApp"
 import { RestricoesApp } from "./RestricoesApp"
 
 const AVISO_LEITURA =
   "Somente leitura. As outras abas (Geral, atualização e importação de dados, " +
-  "banco, segurança e Documentação) continuam no app Streamlit por enquanto."
+  "banco e segurança) continuam no app Streamlit por enquanto."
 
 export function TelaConfiguracoes() {
   return (
@@ -22,6 +23,7 @@ export function TelaConfiguracoes() {
         { id: "confianca", rotulo: "🎯 Grau de Confiança", conteudo: <ConfiancaApp /> },
         { id: "restricoes", rotulo: "🧭 Restrições", conteudo: <RestricoesApp /> },
         { id: "mapa", rotulo: "🗺️ Mapa do App", conteudo: <MapaApp /> },
+        { id: "documentacao", rotulo: "📚 Documentação", conteudo: <DocumentacaoApp /> },
       ]} />
     </>
   )

@@ -1,7 +1,8 @@
 """Roteador da ⚙️ Configurações (`views/configuracoes.py`). Só leitura.
 
 Por ora, as abas 🗺️ Mapa do App, 🎯 Grau de Confiança (a última medição
-gravada, sem remedir) e 🧭 Restrições (a fila de lacunas, sem decidir). As
+gravada, sem remedir), 🧭 Restrições (a fila de lacunas, sem decidir) e
+📚 Documentação (o texto dos fluxogramas e a Visão geral). As
 abas que gravam (Geral, importações, pipeline,
 schema, Segurança, decisões de Restrições, "Medir agora") seguem no Streamlit
 até a decisão de segurança do usuário.
@@ -16,8 +17,10 @@ from api.configuracoes_payload import (
     FiltroInvalido,
     limpar_cache_restricoes,
     montar_confianca,
+    montar_documentacao,
     montar_mapa,
     montar_restricoes,
+    montar_visao_geral,
 )
 
 router = APIRouter(prefix="/api")
@@ -47,5 +50,18 @@ def restricoes(
         limpar_cache_restricoes()
     try:
         return montar_restricoes(natureza, situacao, tela, busca)
+    except FiltroInvalido as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/configuracoes/documentacao")
+def documentacao() -> dict:
+    return montar_documentacao()
+
+
+@router.get("/configuracoes/documentacao/visao-geral")
+def documentacao_visao_geral(tema: str = Query("dark", max_length=10)) -> dict:
+    try:
+        return montar_visao_geral(tema)
     except FiltroInvalido as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None

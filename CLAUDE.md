@@ -108,7 +108,7 @@ mesmo PR**, nunca num PR "de documentação" depois:
 | Aba | Onde se edita |
 |---|---|
 | 🗺️ Mapa do App | `docs/mapa_app/areas/<área>.json` e depois `python scripts/montar_mapa_app.py` |
-| 📚 Documentação | `views/documentacao.py`: a aba, o `FlowSpec`, os nós e as notas da tela |
+| 📚 Documentação | `core/documentacao_conteudo.py`: as abas, o `FlowSpec`, os nós e as notas da tela (o desenho fica em `views/documentacao.py`) |
 | 🎯 Grau de Confiança | `core/confianca_secao.py`: `_SECOES` (tela que afirma número) ou `SECOES_SEM_AFIRMACAO`, e a tabela/coluna que a seção mede |
 
 Conta como mudança de estrutura:

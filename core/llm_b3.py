@@ -883,7 +883,7 @@ Gere o relatório em JSON com EXATAMENTE este schema:
 # script chama analisar_empresa/analisar_portfolio -- a Avaliação de Portfólio
 # B3 usa core.portfolio_report_b3 e a seleção usa dossie_b3.gerar_parecer_empresa.
 # Mantidas por decisão (não apagar sem validação): scripts/avaliar_provedor_llm.py
-# reaproveita _PROMPT_EMPRESA e os _fmt_*, e views/documentacao.py as descreve.
+# reaproveita _PROMPT_EMPRESA e os _fmt_*, e core/documentacao_conteudo.py as descreve.
 # Não recebem REGRA_CONTEXTO_MERCADO nem o check de ancoragem; quem as religar
 # precisa acrescentar os dois.
 def analisar_empresa(
