@@ -30,7 +30,6 @@ confiança.
 from __future__ import annotations
 
 import os
-import re
 from html import escape
 from urllib.parse import urlencode
 
@@ -44,23 +43,13 @@ _FILTRO_STATUS = "cfg_restr_status"
 _FILTRO_TELA = "cfg_restr_tela"
 _FILTRO_BUSCA = "cfg_restr_busca"
 _ESCOLHA = "cfg_restr_escolha"
-_TODAS = "Todas"
+_TODAS = painel.TODAS
 
 #: Filtros em caixa de seleção, não em multiselect: as pílulas verdes do
-#: multiselect ocupavam duas linhas com todas as opções escritas na tela. Cada
-#: rótulo aponta para o conjunto que filtra; a tupla vazia é "sem filtro". As
-#: combinações que se usam de fato (a fila do corretor) viraram uma opção só.
-_NAT_OPCOES: dict[str, tuple[str, ...]] = {
-    "Restrição e Erro": ("Restrição", "Erro"),
-    **{n: (n,) for n in painel.NATUREZAS},
-    _TODAS: (),
-}
-_STATUS_EM_ABERTO = "Em aberto (Pendente, Em análise, Correção em PR)"
-_STATUS_OPCOES: dict[str, tuple[str, ...]] = {
-    _STATUS_EM_ABERTO: ("aberta", "incerta", "em_pr"),
-    **{rotulo: (cod,) for cod, rotulo in painel.STATUS_ROTULO.items()},
-    _TODAS: (),
-}
+#: multiselect ocupavam duas linhas com todas as opções escritas na tela. Os
+#: conjuntos moram em ``core.lacunas.painel``, que o app web também lê.
+_NAT_OPCOES = painel.FILTRO_NATUREZA
+_STATUS_OPCOES = painel.FILTRO_STATUS
 
 #: Enviar o item ao Claude Code. ``prompt`` pré-preenche uma sessão nova em
 #: claude.ai/code com o repositório já anexado; a sessão fixa é a conversa do
@@ -262,14 +251,8 @@ _TOM = {
 
 #: Ponto colorido na coluna Situacao. O dataframe desenha em canvas e ignora
 #: CSS (``memoria: canvas-do-data-editor-ignora-css``), entao o estado precisa
-#: entrar no proprio texto da celula.
-_PONTO_STATUS = {
-    "aberta": "🔴",
-    "incerta": "🟡",
-    "em_pr": "🔵",
-    "legitima": "⚪",
-    "resolvida": "🟢",
-}
+#: entrar no proprio texto da celula (``painel.rotulo_situacao``).
+_PONTO_STATUS = painel.PONTO_STATUS
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -284,13 +267,7 @@ def _limpar_cache() -> None:
         limpar()
 
 
-def _data_curta(valor: str | None) -> str:
-    if not valor:
-        return "—"
-    try:
-        return pd.Timestamp(valor).tz_convert("America/Sao_Paulo").strftime("%d/%m/%Y %H:%M")
-    except (ValueError, TypeError):
-        return str(valor)[:16]
+_data_curta = painel.data_curta
 
 
 def render() -> None:
@@ -362,26 +339,10 @@ def render_painel(dados: painel.Painel) -> None:
         _limpar_cache()
         st.rerun()
 
-    ativos = [i for i in itens if i["status"] not in ("legitima", "resolvida")]
     st.markdown(
         '<section class="restr-kpis">'
-        + _kpi_html("Restrições pendentes",
-                    sum(1 for i in ativos if i["natureza"] == "Restrição"),
-                    "Falta dado, fonte ou cálculo. Fila do corretor diário.",
-                    "warning")
-        + _kpi_html("Erros pendentes",
-                    sum(1 for i in ativos if i["natureza"] == "Erro"),
-                    "Exceção que chegou à fronteira de uma tela.",
-                    "danger")
-        + _kpi_html("Detalhes técnicos",
-                    sum(1 for i in itens if i["natureza"] == "Detalhe técnico"),
-                    "Procedência, metodologia e amostra. Informativo.",
-                    "info")
-        + _kpi_html("Reincidentes",
-                    sum(1 for i in itens
-                        if i.get("reincidente") and i["status"] != "resolvida"),
-                    "Voltaram a aparecer depois de marcadas como resolvidas.",
-                    "danger")
+        + "".join(_kpi_html(rotulo, valor, detalhe, tom)
+                  for rotulo, valor, detalhe, tom in painel.cards_contagem(itens))
         + "</section>",
         unsafe_allow_html=True,
     )
@@ -405,17 +366,9 @@ def render_painel(dados: painel.Painel) -> None:
                                                  key=_FILTRO_STATUS)]
         telas = sorted({i["tela"] for i in itens})
         tela = f3.selectbox("Tela", [_TODAS, *telas], key=_FILTRO_TELA)
-        busca = f4.text_input("Buscar no texto ou no código",
-                              key=_FILTRO_BUSCA).strip().lower()
+        busca = f4.text_input("Buscar no texto ou no código", key=_FILTRO_BUSCA)
 
-    vistos = [
-        i for i in itens
-        if (not naturezas or i["natureza"] in naturezas)
-        and (not status_sel or i["status"] in status_sel)
-        and (tela == _TODAS or i["tela"] == tela)
-        and (not busca or busca in (i.get("ultima_mensagem") or "").lower()
-             or busca in (i.get("codigo") or "").lower())
-    ]
+    vistos = painel.filtrar(itens, naturezas, status_sel, tela, busca)
     if not vistos:
         st.caption(f"0 de {len(itens)} registros.")
         st.info("Nenhum registro atende a esses filtros — filtro estreito "
@@ -426,8 +379,7 @@ def render_painel(dados: painel.Painel) -> None:
         "!": "⚠" if i.get("reincidente") else "",
         "Tela": i["tela"],
         "Natureza": i["natureza"],
-        "Situação": (_PONTO_STATUS.get(i["status"], "") + " "
-                     + painel.STATUS_ROTULO.get(i["status"], i["status"])).strip(),
+        "Situação": painel.rotulo_situacao(i["status"]),
         "Mensagem": i.get("ultima_mensagem") or "",
         "Ativo": i.get("entidade") or "",
         "Vezes (14d)": i.get("ocorrencias_14d", 0),
@@ -467,9 +419,7 @@ def render_painel(dados: painel.Painel) -> None:
     _render_claude_code(item)
 
 
-def _tom_da_natureza(natureza: str) -> str:
-    return ("danger" if natureza == "Erro"
-            else "warning" if natureza == "Restrição" else "info")
+_tom_da_natureza = painel.tom_da_natureza
 
 
 def mensagem_html(texto: str) -> str:
@@ -479,7 +429,8 @@ def mensagem_html(texto: str) -> str:
     que a tela escreve em negrito saía com os asteriscos à mostra. Escapa
     primeiro e só depois troca o par ``**`` por ``<strong>``.
     """
-    return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escape(texto))
+    return "".join(f"<strong>{escape(trecho)}</strong>" if negrito else escape(trecho)
+                   for trecho, negrito in painel.partes_mensagem(texto))
 
 
 def _campo_html(rotulo: str, valor: str) -> str:

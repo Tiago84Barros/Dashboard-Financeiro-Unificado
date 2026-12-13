@@ -70,3 +70,57 @@ export interface Confianca {
   sem_afirmacao: string[]
   medicao: MedicaoConfianca | null
 }
+
+/** Tom da natureza, o mesmo de `painel.tom_da_natureza`. */
+export type TomRestricao = "danger" | "warning" | "info"
+
+export interface ItemRestricao {
+  impressao: string
+  tela: string
+  natureza: string
+  tom: TomRestricao
+  status: string
+  status_rotulo: string
+  situacao: string
+  mensagem: string
+  /** Mensagem em trechos: `negrito` marca o que vinha entre `**`. Nunca HTML. */
+  mensagem_partes: { texto: string; negrito: boolean }[]
+  entidade: string
+  modulo: string
+  codigo: string
+  ocorrencias: number
+  ocorrencias_14d: number
+  primeira_vez: string
+  ultima_vez: string
+  reincidente: boolean
+  contexto: string
+  pr_url: string
+  nota_triagem: string
+}
+
+/** Opção de filtro: `valores` vazio não filtra. */
+export interface OpcaoFiltro {
+  rotulo: string
+  valores: string[]
+}
+
+/** Fila da 🧭 Restrições (`/api/configuracoes/restricoes`), só leitura. */
+export interface Restricoes {
+  fontes: { nome: string; estado: string; ok: boolean }[]
+  lido_em: string
+  cache_min: number
+  cards: { rotulo: string; valor: number; texto: string; tom: string }[]
+  filtros: { naturezas: OpcaoFiltro[]; situacoes: OpcaoFiltro[]; telas: string[] }
+  /** Registros no log, antes do filtro. */
+  total: number
+  filtro: FiltroRestricoes
+  /** Já filtrados pela API (`painel.filtrar`, a mesma função do Streamlit). */
+  itens: ItemRestricao[]
+}
+
+export interface FiltroRestricoes {
+  natureza: string
+  situacao: string
+  tela: string
+  busca: string
+}

@@ -11,10 +11,17 @@ Duas abas por ora:
   (``core.confianca_snapshot.carregar_ultimo``), a mesma que
   ``views/confianca.py`` lê. Nunca remede e nunca grava: "Medir agora" e
   "Recalcular" seguem no Streamlit até a decisão de segurança do usuário.
+* 🧭 Restrições: a fila de lacunas que ``core.lacunas.painel.carregar``
+  funde (log local + ``app_lacunas``), a mesma que
+  ``views/configuracoes_restricoes.py`` lê, com as contagens, os filtros e
+  os rótulos das mesmas funções de ``core``. Nunca decide: a "Decisão"
+  (``painel.decidir``) e o atalho do Claude Code seguem no Streamlit.
 """
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from typing import Any
 
 from api.comum import TelaIndisponivel, proteger_logger
@@ -29,6 +36,7 @@ from core.confianca_secao import (
     fora_da_nota,
     resumo_detalhe,
 )
+from core.lacunas import painel as lacunas_painel
 from design.mapa_app import dados_mapa
 
 _log = logging.getLogger("api")
@@ -161,3 +169,119 @@ def montar_confianca() -> dict[str, Any]:
             "rigor": _rigor(rigor),
         },
     }
+
+
+# --- 🧭 Restrições ---------------------------------------------------------
+
+#: Mesmo prazo do ``st.cache_data(ttl=300)`` da aba do Streamlit: o chip
+#: "cache 5 min" da tela diz a verdade nas duas.
+_RESTRICOES_TTL_S = 300.0
+_restricoes_cache: dict[str, tuple[float, tuple[list[dict[str, Any]], dict[str, Any]]]] = {}
+
+#: Filtro padrão, o mesmo do Streamlit: a fila em aberto de Restrição e Erro.
+NATUREZA_PADRAO = "Restrição e Erro"
+SITUACAO_PADRAO = lacunas_painel.STATUS_EM_ABERTO
+
+
+class FiltroInvalido(ValueError):
+    """Rótulo de filtro que a tela não oferece (vira 422)."""
+_restricoes_trava = threading.Lock()
+
+
+def limpar_cache_restricoes() -> None:
+    with _restricoes_trava:
+        _restricoes_cache.clear()
+
+
+def _item_restricao(i: dict[str, Any]) -> dict[str, Any]:
+    """Só os campos que a tabela e a ficha desenham, com as datas já no
+    formato curto e a mensagem em trechos (negrito sem HTML)."""
+    msg = str(i.get("ultima_mensagem") or "")
+    contexto = i.get("contexto") or {}
+    return {
+        "impressao": str(i["impressao"]),
+        "tela": str(i.get("tela") or ""),
+        "natureza": str(i["natureza"]),
+        "tom": lacunas_painel.tom_da_natureza(i["natureza"]),
+        "status": str(i["status"]),
+        "status_rotulo": lacunas_painel.STATUS_ROTULO.get(i["status"], str(i["status"])),
+        "situacao": lacunas_painel.rotulo_situacao(i["status"]),
+        "mensagem": msg,
+        "mensagem_partes": [{"texto": tr, "negrito": ng}
+                            for tr, ng in lacunas_painel.partes_mensagem(msg)],
+        "entidade": str(i.get("entidade") or ""),
+        "modulo": str(i.get("modulo") or ""),
+        "codigo": str(i.get("codigo") or ""),
+        "ocorrencias": int(i.get("ocorrencias") or 0),
+        "ocorrencias_14d": int(i.get("ocorrencias_14d") or 0),
+        "primeira_vez": lacunas_painel.data_curta(i.get("primeira_vez")),
+        "ultima_vez": lacunas_painel.data_curta(i.get("ultima_vez")),
+        "reincidente": bool(i.get("reincidente")),
+        "contexto": (", ".join(f"{k}={v}" for k, v in sorted(contexto.items()))
+                     if isinstance(contexto, dict) else str(contexto)),
+        "pr_url": str(i.get("pr_url") or ""),
+        "nota_triagem": str(i.get("nota_triagem") or ""),
+    }
+
+
+def _ler_restricoes() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    try:
+        dados = lacunas_painel.carregar()
+    except Exception as exc:  # noqa: BLE001 - a falha vira 503 com a fonte nomeada
+        _log.warning("painel de restricoes nao lido (%s)", type(exc).__name__)
+        raise TelaIndisponivel(f"Restrições indisponíveis ({type(exc).__name__}).") from exc
+    itens = dados.itens
+    return itens, {
+        "fontes": [{"nome": str(nome), "estado": str(estado),
+                    "ok": str(estado).startswith("ok")}
+                   for nome, estado in dados.fontes.items()],
+        "lido_em": lacunas_painel.data_curta(dados.gerado_em),
+        "cache_min": int(_RESTRICOES_TTL_S // 60),
+        "cards": [{"rotulo": r, "valor": v, "texto": tx, "tom": tom}
+                  for r, v, tx, tom in lacunas_painel.cards_contagem(itens)],
+        "filtros": {
+            "naturezas": [{"rotulo": r, "valores": list(v)}
+                          for r, v in lacunas_painel.FILTRO_NATUREZA.items()],
+            "situacoes": [{"rotulo": r, "valores": list(v)}
+                          for r, v in lacunas_painel.FILTRO_STATUS.items()],
+            "telas": [lacunas_painel.TODAS,
+                      *sorted({i["tela"] for i in itens if i.get("tela")})],
+        },
+        "total": len(itens),
+    }
+
+
+def _painel_em_cache() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    agora = time.monotonic()
+    with _restricoes_trava:
+        achado = _restricoes_cache.get("painel")
+        if achado and agora - achado[0] < _RESTRICOES_TTL_S:
+            return achado[1]
+    valor = _ler_restricoes()
+    with _restricoes_trava:
+        _restricoes_cache["painel"] = (time.monotonic(), valor)
+    return valor
+
+
+def montar_restricoes(natureza: str = NATUREZA_PADRAO, situacao: str = SITUACAO_PADRAO,
+                      tela: str = lacunas_painel.TODAS, busca: str = "") -> dict[str, Any]:
+    """A fila de 🧭 Restrições, só leitura, lida no máximo a cada 5 minutos.
+
+    Lê com ``painel.carregar`` -- que funde sem gravar -- e nunca chama
+    ``painel.decidir``. Os filtros são os rótulos que a tela oferece e passam
+    por ``painel.filtrar``, a mesma função do Streamlit. A falha de uma fonte
+    (log local ou nuvem) volta nomeada em ``fontes``; a da leitura inteira
+    vira 503.
+    """
+    if natureza not in lacunas_painel.FILTRO_NATUREZA:
+        raise FiltroInvalido("Natureza fora das opções da tela.")
+    if situacao not in lacunas_painel.FILTRO_STATUS:
+        raise FiltroInvalido("Situação fora das opções da tela.")
+    itens, base = _painel_em_cache()
+    if tela not in base["filtros"]["telas"]:
+        raise FiltroInvalido("Tela fora das opções da tela.")
+    vistos = lacunas_painel.filtrar(itens, lacunas_painel.FILTRO_NATUREZA[natureza],
+                                    lacunas_painel.FILTRO_STATUS[situacao], tela, busca)
+    return {**base,
+            "filtro": {"natureza": natureza, "situacao": situacao, "tela": tela, "busca": busca},
+            "itens": [_item_restricao(i) for i in vistos]}
