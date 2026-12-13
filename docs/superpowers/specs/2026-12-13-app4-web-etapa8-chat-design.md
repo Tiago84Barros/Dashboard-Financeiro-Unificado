@@ -107,6 +107,21 @@ carteira salva válida o POST dá 503. A web mostra o chat por último na aba, s
 a carteira em estado `ok`, sem a opção de reais. Os gráficos que a IA pede ficam no
 Streamlit; a web mostra só o texto.
 
+## Chat do Portfólio EUA
+
+O chat "Tire Dúvidas sobre o Portfólio" (Empresas Americanas → 🧠 Avaliação de
+Portfólio) segue o mesmo molde. A regra mora em `core/chat_portfolio_eua_fluxo.py`:
+`contexto(model, state, macro, pergunta)` junta a carteira salva, o portão, a camada
+ampla do universo americano, a conjuntura e o veredito do portão; `responder` confere
+a resposta e mede a ancoragem; a chave é `chave_conversa(model)` (prefixo `apus`).
+Rotas em `/api/chat/portfolio-eua` (GET, POST `mensagem`, POST `limpar`). O corpo do
+POST leva, além da pergunta, o `cenario` macro da aba (os controles que estão no
+endereço; vazio = cenário observado), conferido pela mesma `validar_escolha` da
+avaliação: chave desconhecida ou valor fora da faixa dá 422. A análise qualitativa
+por LLM fica no Streamlit; na web o contexto diz que ela não foi executada, como a
+tela do Streamlit diz antes de rodar. A web mostra o chat por último na aba, só com
+a carteira em estado `ok`.
+
 ## Configurações
 
 As três abas não mudam enquanto o Streamlit é o menu oficial.

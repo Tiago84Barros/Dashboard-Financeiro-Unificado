@@ -21,10 +21,10 @@ import pandas as pd
 import streamlit as st
 
 import core.avaliacao_portfolio_eua as apf
+import core.chat_portfolio_eua_fluxo as _chat
 import core.us_data as us
 from core.chat_memory import (
     clear_chat_history,
-    conversation_key,
     load_chat_history,
     save_chat_history,
     visible_chat_history,
@@ -32,14 +32,11 @@ from core.chat_memory import (
 from core.data_quality import to_float
 from core.inteligencia_ativos import veredito
 from core.llm_b3 import (
-    chat_coerente,
     llm_disponivel,
     provedores_disponiveis,
     redistribuir_pesos,
 )
-from core.llm_context_us import build_llm_context_for_us_portfolio_chat
 from core.llm_falha import motivo_falha_llm
-from core.llm_grounding import aviso_ancoragem
 from core.market_companies import us_logo_url
 from core.portfolio_report_us import (
     GRAU_LABEL,
@@ -821,84 +818,14 @@ def _executar_analise(items: list[dict], macro: dict, scored: pd.DataFrame,
 # Chat contextual
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _pesos_do_modelo(model: dict) -> dict[str, float]:
-    bruto = {
-        str(it.get("ticker") or it.get("symbol") or "").upper(): float(it.get("weight") or 0)
-        for it in model.get("items", [])
-    }
-    total = sum(bruto.values()) or 1.0
-    return {k: v / total for k, v in bruto.items()}
-
-
-def _contexto_base_chat(model: dict, state: dict, macro: dict,
-                        pesos: dict[str, float]) -> str:
-    """Contexto real da carteira americana para o chat."""
-    items = model.get("items", [])
-    por_peso = sorted(items, key=lambda it: -float(it.get("weight") or 0))
-    linhas = ["PORTFÓLIO AMERICANO ATUALMENTE AVALIADO:"]
-    linhas.append(f"  Nome: {model.get('name') or 'Carteira modelo EUA'}"
-                  + (f" | Ano de compra: {model['ano_compra']}" if model.get("ano_compra") else ""))
-    linhas.append(f"  Nº de empresas: {len(items)}")
-
-    setores: dict[str, float] = {}
-    industrias: dict[str, float] = {}
-    for it in items:
-        tk = str(it.get("ticker") or "").upper()
-        peso = pesos.get(tk, 0.0)
-        setores[str(it.get("setor") or "—")] = setores.get(str(it.get("setor") or "—"), 0.0) + peso
-        rot = str(it.get("industria") or "—")
-        industrias[rot] = industrias.get(rot, 0.0) + peso
-    linhas.append("  Composição por setor: " + ", ".join(
-        f"{s}={w*100:.0f}%" for s, w in sorted(setores.items(), key=lambda x: -x[1])))
-    linhas.append("  Composição por indústria: " + ", ".join(
-        f"{s}={w*100:.0f}%" for s, w in sorted(industrias.items(), key=lambda x: -x[1])[:10]))
-    linhas.append("  Portão da Inteligência dos Ativos na criação (vetos e substituições):")
-    linhas.extend(veredito.log_para_texto(veredito.log_do_payload(model.get("params_json"))))
-
-    linhas.append("\nEMPRESAS DA CARTEIRA (dados gravados na Criação de Portfólio):")
-    for it in por_peso:
-        tk = str(it.get("ticker") or "").upper()
-        meta = [f"peso={pesos.get(tk, 0.0)*100:.1f}%"]
-        if it.get("industria"):
-            meta.append(f"indústria={it['industria']}")
-        if it.get("entry_score") is not None:
-            meta.append(f"score_entrada={float(it['entry_score']):.1f}")
-        if it.get("coverage") is not None:
-            meta.append(f"cobertura={float(it['coverage']):.0f}%")
-        linhas.append(f"  {tk} ({it.get('nome', '')}) | " + " | ".join(meta))
-
-    if state:
-        port_an = state.get("port_analise", {})
-        items_an = state.get("items_analisados", [])
-        pesos_novos = state.get("pesos_novos", {})
-        linhas.append("\nANÁLISE QUALITATIVA (LLM) JÁ EXECUTADA:")
-        linhas.append(
-            f"  Qualidade: {port_an.get('qualidade_carteira','N/D')} | "
-            f"Perspectiva 12m: {port_an.get('perspectiva_12m','N/D')} | "
-            f"Score médio: {port_an.get('score_medio','N/D')}"
-        )
-        if port_an.get("resumo_executivo"):
-            linhas.append(f"  Resumo: {port_an['resumo_executivo'][:400]}")
-        for it in sorted(items_an, key=lambda x: -pesos_novos.get(x.get("ticker", ""), 0))[:30]:
-            an = it.get("analise", {})
-            extras = []
-            if an.get("perspectiva"):
-                extras.append(f"perspectiva={an['perspectiva']}")
-            if an.get("resumo"):
-                extras.append(f"tese={an['resumo'][:160]}")
-            if extras:
-                linhas.append(f"  {it.get('ticker', '')}: " + " | ".join(extras))
-    else:
-        linhas.append(
-            "\nANÁLISE QUALITATIVA (LLM): ainda não executada nesta sessão. Os dados "
-            "quantitativos acima já permitem responder a maioria das perguntas."
-        )
-    return "\n".join(linhas)
+# A regra do chat mora em core.chat_portfolio_eua_fluxo, a mesma da API web.
+_pesos_do_modelo = _chat.pesos_do_modelo
+_contexto_base_chat = _chat.contexto_base
 
 
 def _render_chat(model: dict, state: dict, macro: dict) -> None:
     st.markdown('<hr class="apb3-divider">', unsafe_allow_html=True)
-    st.markdown('<div class="apb3-section-title">💬 Tire Dúvidas sobre o Portfólio</div>',
+    st.markdown(f'<div class="apb3-section-title">{_chat.TITULO}</div>',
                 unsafe_allow_html=True)
     st.markdown(
         '<p style="font-size:0.78rem;color:var(--app-muted);margin-bottom:16px;">'
@@ -912,12 +839,10 @@ def _render_chat(model: dict, state: dict, macro: dict) -> None:
     _, col_limpar = st.columns([5, 1])
     with col_limpar:
         if st.button("🗑️ Limpar chat", key="apus_chat_clear", width="stretch"):
-            clear_chat_history(conversation_key("apus", ",".join(
-                sorted(str(item.get("ticker") or "") for item in model.get("items", [])))), session_key=_CHAT)
+            clear_chat_history(_chat.chave_conversa(model), session_key=_CHAT)
             st.rerun()
 
-    _memory_key = conversation_key("apus", ",".join(
-        sorted(str(item.get("ticker") or "") for item in model.get("items", []))))
+    _memory_key = _chat.chave_conversa(model)
     # A conversa mora num container aberto antes do st.chat_input. Dentro de
     # aba ou coluna a barra aparece onde é chamada; a pergunta nova e a
     # resposta escritas aqui ficam acima dela, e a barra fica no fim do chat.
@@ -927,7 +852,7 @@ def _render_chat(model: dict, state: dict, macro: dict) -> None:
         with conversa.chat_message(msg["role"]):
             st.markdown(escapar_cifrao(msg["content"]))
 
-    pergunta = st.chat_input("Pergunte sobre o portfólio…", key="apus_chat_input")
+    pergunta = st.chat_input(_chat.PLACEHOLDER, key="apus_chat_input")
     if not pergunta:
         return
 
@@ -937,32 +862,15 @@ def _render_chat(model: dict, state: dict, macro: dict) -> None:
 
     with conversa.chat_message("assistant"):
         aviso = ""
-        with st.spinner("Consultando carteira, universo americano e indústrias…"):
+        with st.spinner(_chat.ESPERA):
             try:
-                pesos = _pesos_do_modelo(model)
-                contexto, _meta = build_llm_context_for_us_portfolio_chat(
-                    user_question=pergunta,
-                    base_context=_contexto_base_chat(model, state, macro, pesos),
-                    model=model,
-                    weights=pesos,
-                    macro=macro,
-                    portfolio_tickers=[str(it.get("ticker") or "")
-                                       for it in model.get("items", [])],
-                )
-                from core.contexto_mercado import conjuntura_da_carteira
-
-                contexto = contexto + "\n\n" + conjuntura_da_carteira(
-                    "us", model.get("items", []))
-                contexto, avaliacoes = veredito.anexar(
-                    contexto, model.get("items", []),
-                    (_meta or {}).get("mentioned_tickers"), mercado="us")
-                resposta = chat_coerente(contexto, historico[:-1], pergunta,
-                                         avaliacoes)
-                aviso = aviso_ancoragem(resposta, contexto, pergunta)
+                contexto, avaliacoes = _chat.contexto(model, state, macro, pergunta)
+                resposta, aviso = _chat.responder(contexto, historico[:-1], pergunta,
+                                                  avaliacoes)
             except Exception as exc:  # noqa: BLE001
                 from core.llm_falha import mensagem_falha_llm
                 resposta = None
-                falha = mensagem_falha_llm(exc, "chat da Avaliação de Portfólio EUA")
+                falha = mensagem_falha_llm(exc, _chat.CONTEXTO_FALHA)
         if resposta is None:
             # A falha é aviso, não fala do assistente: gravada, voltava no
             # contexto do turno seguinte como resposta dele (LLM-A11).

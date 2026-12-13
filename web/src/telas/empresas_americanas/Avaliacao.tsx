@@ -2,18 +2,20 @@ import { useState } from "react"
 import type { FormEvent } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { Chat } from "@/kit/Chat"
 import { KpiCard } from "@/kit/KpiCard"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import type { Tom } from "@/types"
-import { buscarAvaliacao } from "./api"
+import { buscarAvaliacao, buscarChatPortfolioEua, enviarChatPortfolioEua, limparChatPortfolioEua } from "./api"
 import type { AvaliacaoEua, CampoMacro, CardFaixa, CardMacro, ItemAvaliacao } from "./tipos"
 
 // Aba 🧠 Avaliação de Portfólio (etapa 5d). Só leitura: a carteira salva, o portão
 // gravado nela, o câmbio, o cenário macro e a avaliação quantitativa saem prontos da
 // API. Os controles macro vão no endereço, como os widgets do Streamlit no rerun;
-// a análise por LLM, os relatórios e o chat continuam no Streamlit.
+// a análise por LLM e os relatórios continuam no Streamlit. O chat conversa no
+// mesmo cenário macro da aba.
 
 /** As seis chaves do cenário macro que a API aceita na query. */
 const CHAVES_MACRO = [
@@ -43,12 +45,12 @@ export function AbaAvaliacao() {
   const consulta = consultaMacro(params)
   return (
     <CarregaDados buscar={() => buscarAvaliacao(consulta)} chave={consulta}>
-      {(d) => <Avaliacao d={d} />}
+      {(d) => <Avaliacao d={d} consulta={consulta} />}
     </CarregaDados>
   )
 }
 
-function Avaliacao({ d }: { d: AvaliacaoEua }) {
+function Avaliacao({ d, consulta }: { d: AvaliacaoEua; consulta: string }) {
   return (
     <div className="space-y-6 pt-4">
       <header>
@@ -88,7 +90,29 @@ function Avaliacao({ d }: { d: AvaliacaoEua }) {
         </section>
       )}
       <DetalhesTecnicos detalhes={d.detalhes} />
+      {d.estado === "ok" && <ChatPortfolioEua consulta={consulta} />}
     </div>
+  )
+}
+
+/** Os controles macro do endereço viram o cenário que o chat manda à API. */
+function cenarioDaConsulta(consulta: string): Record<string, number> {
+  const cenario: Record<string, number> = {}
+  for (const [chave, v] of new URLSearchParams(consulta)) cenario[chave] = Number(v)
+  return cenario
+}
+
+function ChatPortfolioEua({ consulta }: { consulta: string }) {
+  return (
+    <CarregaDados buscar={buscarChatPortfolioEua} chave="chat-portfolio-eua">
+      {(info) => (
+        <Chat
+          info={info}
+          enviar={(pergunta) => enviarChatPortfolioEua(pergunta, cenarioDaConsulta(consulta))}
+          limpar={limparChatPortfolioEua}
+        />
+      )}
+    </CarregaDados>
   )
 }
 

@@ -1,4 +1,5 @@
-import { buscarJson } from "@/lib/api"
+import type { ChatInfo, RespostaChat } from "@/kit/Chat"
+import { buscarJson, postarJson } from "@/lib/api"
 import type {
   TrajetoriaMacro, ValidacaoHistorica,
   AnaliseEmpresa, AvaliacaoEua, BuscaEmpresa, CriacaoResultado, CriacaoSpec, EstadoPerfil, SetoresEua, ValorControle,
@@ -50,3 +51,12 @@ export const buscarValidacao = (valores?: { top_n: number; ponderacao: string; b
 /** Avaliação da carteira salva; `consulta` leva só os controles macro mexidos (vazio = cenário observado). */
 export const buscarAvaliacao = (consulta = "") =>
   buscarJson<AvaliacaoEua>(`/api/empresas-americanas/avaliacao${consulta ? `?${consulta}` : ""}`)
+
+// Chat "Tire Dúvidas sobre o Portfólio": a carteira é a salva no servidor; a
+// escrita é só o histórico da conversa, com o token de partida. O cenário macro
+// é o da aba (os controles do endereço); vazio = cenário observado.
+const CHAT_PORTFOLIO = "/api/chat/portfolio-eua"
+export const buscarChatPortfolioEua = () => buscarJson<ChatInfo>(CHAT_PORTFOLIO)
+export const enviarChatPortfolioEua = (pergunta: string, cenario: Record<string, number> = {}) =>
+  postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta, cenario })
+export const limparChatPortfolioEua = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
