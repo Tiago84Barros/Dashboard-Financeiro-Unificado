@@ -63,11 +63,25 @@ export function buscarAporteLiquidez(pesos: Record<string, number>, valor: numbe
 export const buscarSpecIntegrada = () => buscarJson<SpecIntegrada>("/api/fiis/carteira/integrada")
 
 /** Monta a carteira da Seleção integrada com a vitrine de agora. Só lê; nada é salvo. */
-export function montarCarteiraIntegrada(valores: Record<string, number | boolean | string>) {
-  const p = new URLSearchParams()
-  for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
-  return buscarJson<MontagemIntegrada>(`/api/fiis/carteira/integrada/montar?${p}`)
+export function montarCarteiraIntegrada(valores: Criterios) {
+  return buscarJson<MontagemIntegrada>(`/api/fiis/carteira/integrada/montar?${consultaDe(valores)}`)
 }
+
+// Chat "Tire dúvidas sobre os FIIs e a seleção" da Seleção integrada: o servidor remonta a
+// seleção com os mesmos critérios da montagem mostrada e conversa sobre ela. Só a conversa é gravada.
+type Criterios = Record<string, number | boolean | string>
+const CHAT_CARTEIRA = "/api/chat/carteira-fii"
+const consultaDe = (criterios: Criterios) => {
+  const p = new URLSearchParams()
+  for (const [chave, v] of Object.entries(criterios)) p.set(chave, String(v))
+  return p
+}
+export const buscarChatCarteiraFii = (criterios: Criterios) =>
+  buscarJson<ChatInfo>(`${CHAT_CARTEIRA}?${consultaDe(criterios)}`)
+export const enviarChatCarteiraFii = (pergunta: string, criterios: Criterios) =>
+  postarJson<RespostaChat>(`${CHAT_CARTEIRA}/mensagem`, { pergunta, criterios })
+export const limparChatCarteiraFii = (criterios: Criterios) =>
+  postarJson<{ ok: boolean }>(`${CHAT_CARTEIRA}/limpar`, { criterios })
 
 /** Aba 📈 Retrospectiva: a validação point-in-time da metodologia. Só lê. */
 export const buscarValidacaoFii = () => buscarJson<ValidacaoFii>("/api/fiis/retrospectiva")

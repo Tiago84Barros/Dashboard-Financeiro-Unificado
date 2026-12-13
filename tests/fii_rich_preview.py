@@ -79,7 +79,7 @@ def render_preview(mode="partial", history=True, llm=True, falha_llm=False):
             ano=2025, selic=15., ipca=4., fonte="fixture sintética"))
         mocked("views.fiis.llm_disponivel", return_value=llm)
         mocked("views.fiis.provedores_disponiveis", return_value=["simulado"])
-        mocked("views.fiis.chat_com_fiis", side_effect=answer)
+        mocked("core.chat_carteira_fii_fluxo.chat_com_fiis", side_effect=answer)
         if mode == "partial":
             mocked("views.fiis.montar_carteira_com_concessao", side_effect=force_partial)
         st.markdown(view._CSS, unsafe_allow_html=True)

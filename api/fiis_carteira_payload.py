@@ -29,7 +29,7 @@ proteger_logger(_log)
 NOTA = ("Na web, a Carteira-modelo monta os dois modos: Seleção integrada e "
         "Diversificada por liquidez. Salvar a carteira-modelo segue no Streamlit.")
 NOTA_INTEGRADA = ("Na Seleção integrada, o mapa de correlação, os diagnósticos do "
-                  "histórico, o chat e salvar seguem no Streamlit, na aba "
+                  "histórico e salvar seguem no Streamlit, na aba "
                   "💼 Carteira-modelo da Seleção de FIIs.")
 NOTA_SALVAR = ("Salvar a carteira-modelo segue no Streamlit: lá a lista fica "
                "guardada até a revisão. Aqui ela fica fixa enquanto a página "

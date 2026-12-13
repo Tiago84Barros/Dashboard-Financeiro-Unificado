@@ -5,12 +5,14 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api import chat_ativo as ativo
+from api import chat_carteira_fii as carteira_fii
 from api import chat_controle_financeiro as controle_financeiro
 from api import chat_portfolio_b3 as portfolio_b3
 from api import chat_portfolio_eua as portfolio_eua
 from api.chat_payload import Classe, limpar, montar_chat, responder
 from api.seguranca_escrita import exigir_token
 from api.telas.controle_financeiro import _inteiro_ou_padrao
+from api.telas.fiis import CriteriosIntegrada, preferencias_integrada
 
 router = APIRouter(prefix="/api/chat")
 
@@ -85,6 +87,35 @@ def portfolio_eua_mensagem(corpo: PerguntaPortfolioEua) -> dict:
 @router.post("/portfolio-eua/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_eua_limpar() -> dict:
     return portfolio_eua.limpar()
+
+
+# ── Carteira-modelo de FIIs (Seleção integrada) ──────────────────────────────
+
+class PerguntaCarteiraFii(PerguntaPortfolio):
+    """A pergunta e os critérios da Seleção integrada mostrada na aba."""
+
+    criterios: CriteriosIntegrada = CriteriosIntegrada()
+
+
+class LimparCarteiraFii(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    criterios: CriteriosIntegrada = CriteriosIntegrada()
+
+
+@router.get("/carteira-fii")
+def carteira_fii_chat(criterios: Annotated[CriteriosIntegrada, Query()]) -> dict:
+    return carteira_fii.montar_chat(preferencias_integrada(criterios))
+
+
+@router.post("/carteira-fii/mensagem", dependencies=[Depends(exigir_token)])
+def carteira_fii_mensagem(corpo: PerguntaCarteiraFii) -> dict:
+    return carteira_fii.responder(corpo.pergunta, preferencias_integrada(corpo.criterios))
+
+
+@router.post("/carteira-fii/limpar", dependencies=[Depends(exigir_token)])
+def carteira_fii_limpar(corpo: LimparCarteiraFii) -> dict:
+    return carteira_fii.limpar(preferencias_integrada(corpo.criterios))
 
 
 # ── Controle Financeiro: Analista Pessoal (Análises) e do Cartão ─────────────

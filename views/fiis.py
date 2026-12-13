@@ -25,6 +25,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 import core.market_read as _mr
+from core import chat_carteira_fii_fluxo as fluxo_chat_fii
 from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
 from core import fii_metodo_liquidez as _fml
@@ -32,7 +33,6 @@ from core import fii_retrospectiva as _fre
 from core import fii_tela
 from core.chat_memory import (
     clear_chat_history,
-    conversation_key,
     load_chat_history,
     save_chat_history,
     visible_chat_history,
@@ -72,13 +72,6 @@ from core.glossario import INTERVALO_95_EXCESSO_IFIX
 from core.inteligencia_ativos import veredito
 from core.llm_b3 import llm_disponivel, provedores_disponiveis
 from core.llm_context_ativo import build_fii_ativo_context
-from core.llm_context_fii import (
-    build_fii_chat_context,
-    get_warehouse_detail_context,
-    tickers_para_detalhe,
-)
-from core.llm_fii import chat_com_fiis
-from core.llm_grounding import aviso_ancoragem
 from core.macro_cenario import CenarioObservado, cenario_macro_observado
 from core.macro_data.database import descrever_fonte_macro, get_macro_source
 from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
@@ -564,17 +557,13 @@ def _render_fii_chat(*, items: list[dict], scored: list[dict], methodology_rows:
                      scenario_provenance: dict[str, str] | None = None) -> None:
     """Chat contextual da carteira de FIIs, inspirado na Avaliação de Portfólio B3."""
     st.markdown("---")
-    st.markdown("#### 💬 Tire dúvidas sobre os FIIs e a seleção")
+    st.markdown(f"#### {fluxo_chat_fii.TITULO}")
     st.markdown(_info_card_html(
-        "Chat especializado em FIIs",
-        "Pergunte por que um fundo entrou, compare pares, avalie riscos de vacância, crédito, "
-        "indexadores, concentração, liquidez ou o efeito do cenário macro. A resposta usa os "
-        "dados da seleção atual e explicita quando uma informação não está disponível.",
-        accent="#B084F6",
+        fluxo_chat_fii.CARTAO_TITULO, fluxo_chat_fii.INTRO, accent="#B084F6",
     ), unsafe_allow_html=True)
 
     if not llm_disponivel():
-        st.info("O chat não está disponível no momento.")
+        st.info(fluxo_chat_fii.SEM_PROVEDOR)
         aviso_lacuna(
             "Nenhum provedor LLM configurado (OPENAI_API_KEY ou GEMINI_API_KEY).",
             codigo="tela.fii.chat_sem_provedor")
@@ -586,16 +575,12 @@ def _render_fii_chat(*, items: list[dict], scored: list[dict], methodology_rows:
         provider_labels.get(provider, provider) for provider in providers),
         codigo="fii.chat_provedor")
 
-    signature = repr((
-        tuple(sorted((str(item.get("ticker")), round(float(item.get("weight") or 0), 6))
-                     for item in items)),
-        tuple(sorted(scenario.__dict__.items())),
-    ))
+    signature = fluxo_chat_fii.assinatura(items, scenario)
     previous_signature = st.session_state.get("fii_chat_context_signature")
-    memory_key = conversation_key("fii_portfolio", signature)
+    memory_key = fluxo_chat_fii.chave_conversa(items, scenario)
     if previous_signature is not None and previous_signature != signature:
         st.session_state.pop("fii_chat_history", None)
-        st.caption("O histórico foi reiniciado porque a seleção ou o cenário mudou.")
+        st.caption(fluxo_chat_fii.REINICIADO)
     st.session_state["fii_chat_context_signature"] = signature
 
     _, clear_col = st.columns([5, 1])
@@ -604,11 +589,7 @@ def _render_fii_chat(*, items: list[dict], scored: list[dict], methodology_rows:
             clear_chat_history(memory_key, session_key="fii_chat_history")
             st.rerun()
 
-    suggestions = (
-        "Quais são os principais riscos desta seleção?",
-        "Quais FIIs se destacam em renda sem depender apenas do DY?",
-        "Como o cenário de juros afeta tijolo, papel e FoFs desta carteira?",
-    )
+    suggestions = fluxo_chat_fii.SUGESTOES
     suggested_input = None
     suggestion_cols = st.columns(3)
     for index, question in enumerate(suggestions):
@@ -627,7 +608,7 @@ def _render_fii_chat(*, items: list[dict], scored: list[dict], methodology_rows:
             st.markdown(escapar_cifrao(message["content"]))
 
     typed_input = st.chat_input(
-        "Pergunte sobre os FIIs ou sobre a carteira…", key="fii_chat_input")
+        fluxo_chat_fii.PLACEHOLDER, key="fii_chat_input")
     user_input = suggested_input or typed_input
     if not user_input:
         return
@@ -637,39 +618,20 @@ def _render_fii_chat(*, items: list[dict], scored: list[dict], methodology_rows:
         st.markdown(escapar_cifrao(user_input))
     with conversa.chat_message("assistant"):
         aviso = ""
-        with st.spinner("Consultando seleção, pares, cenário e qualidade dos dados…"):
+        with st.spinner(fluxo_chat_fii.ESPERA):
             try:
-                context = build_fii_chat_context(
-                    user_question=user_input,
-                    selected_items=items,
-                    scored_rows=scored,
-                    methodology_rows=methodology_rows,
-                    portfolio_result=result,
-                    scenario=scenario,
-                    reports=reports,
-                    prices=prices,
-                    scenario_provenance=scenario_provenance,
-                )
-                from core.contexto_mercado import bloco_contexto_mercado
-
-                alvos = tickers_para_detalhe(user_input, items)
-                detalhe = get_warehouse_detail_context(alvos)
-                if detalhe:
-                    context = context + "\n\n" + detalhe
-                context = context + "\n\n" + bloco_contexto_mercado(
-                    tickers_movimento=alvos)
-                # Citados primeiro, depois a seleção por peso: o mesmo
-                # veredito da Inteligência dos Ativos, conferido na resposta.
-                context, avaliacoes = veredito.anexar(
-                    context, [{"ticker": t} for t in alvos], mercado="fii")
-                answer = veredito.responder_coerente(
-                    lambda h, msg: chat_com_fiis(context, h, msg),
-                    history[:-1], user_input, avaliacoes)
-                aviso = aviso_ancoragem(answer, context, user_input)
+                # A regra mora em ``core.chat_carteira_fii_fluxo``, a mesma da web.
+                context, avaliacoes = fluxo_chat_fii.contexto(
+                    user_input, items=items, scored=scored,
+                    methodology_rows=methodology_rows, result=result,
+                    scenario=scenario, reports=reports, prices=prices,
+                    scenario_provenance=scenario_provenance)
+                answer, aviso = fluxo_chat_fii.responder(
+                    context, history[:-1], user_input, avaliacoes)
             except Exception as exc:
                 from core.llm_falha import mensagem_falha_llm
                 answer = None
-                falha = mensagem_falha_llm(exc, "chat da Seleção de FIIs")
+                falha = mensagem_falha_llm(exc, fluxo_chat_fii.CONTEXTO_FALHA)
         if answer is None:
             # A falha é aviso, não fala do assistente: gravada, voltava no
             # contexto do turno seguinte como resposta dele (LLM-A11).
