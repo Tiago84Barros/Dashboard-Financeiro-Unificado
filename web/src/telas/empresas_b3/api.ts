@@ -39,3 +39,10 @@ export const buscarChatPortfolioB3 = () => buscarJson<ChatInfo>(CHAT_PORTFOLIO)
 export const enviarChatPortfolioB3 = (pergunta: string) =>
   postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta })
 export const limparChatPortfolioB3 = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
+
+// Chat do ativo da aba 🔍 Análise de Empresa: uma conversa por ticker, montada no servidor.
+const chatAtivo = (ticker: string) => `/api/chat/ativo/b3/${encodeURIComponent(ticker)}`
+export const buscarChatAtivoB3 = (ticker: string) => buscarJson<ChatInfo>(chatAtivo(ticker))
+export const enviarChatAtivoB3 = (ticker: string, pergunta: string) =>
+  postarJson<RespostaChat>(`${chatAtivo(ticker)}/mensagem`, { pergunta })
+export const limparChatAtivoB3 = (ticker: string) => postarJson<{ ok: boolean }>(`${chatAtivo(ticker)}/limpar`)

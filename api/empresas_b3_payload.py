@@ -63,8 +63,9 @@ _log = logging.getLogger("api")
 TITULO = "Empresas B3"
 SUBTITULO = "Análise fundamentalista e construção quantitativa de portfólios brasileiros."
 MERCADO = "B3 · Brasil"
-NOTA = ("Na web, as cinco abas desta tela só leem. Ficam no Streamlit: salvar a carteira "
-        "da Criação de Portfólio, a análise por LLM da Avaliação e o chat.")
+NOTA = ("Na web, as cinco abas desta tela só leem; o chat do ativo e o da carteira salva "
+        "conversam. Ficam no Streamlit: salvar a carteira da Criação de Portfólio e a "
+        "análise por LLM da Avaliação.")
 AVISO_FALHA_LEITURA = "A lista de empresas da B3 não pôde ser lida agora."
 
 # Uma hora, como o ``st.cache_data`` de ``design.componentes``; a chave é o dia e
@@ -177,8 +178,8 @@ def montar_setores(limite: int = TAMANHO_PAGINA) -> dict[str, Any]:
 
 # ── Etapa 6b: aba 🔍 Análise de Empresa ──────────────────────────────────────
 
-NOTA_STREAMLIT = ("Score e critérios de avaliação, relatório do analista e chat do "
-                  "ativo continuam no Streamlit.")
+NOTA_STREAMLIT = ("Score e critérios de avaliação e relatório do analista continuam no "
+                  "Streamlit.")
 AVISO_FALHA_EMPRESA = "Os dados da empresa não puderam ser lidos agora."
 TICKER_VALIDO = re.compile(r"[A-Z0-9]{1,12}")
 

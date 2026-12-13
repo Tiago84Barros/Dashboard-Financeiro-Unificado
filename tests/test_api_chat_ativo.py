@@ -1,4 +1,4 @@
-"""Chat do ativo (empresa americana) na API web (etapa 8). Dado sintético; LLM e banco simulados.
+"""Chat do ativo (empresa americana e da B3) na API web (etapa 8). Dado sintético; LLM e banco simulados.
 
 Confere as travas da escrita (token, corpo, símbolo), o contexto montado no
 servidor com os mesmos insumos do Streamlit, o histórico gravado só no sucesso
@@ -131,11 +131,23 @@ def test_simbolo_fora_do_formato_leva_422(chat, banco, simbolo):
     assert "pergunta" not in chat and banco["conversas"] == {}
 
 
-def test_so_o_mercado_americano_tem_rota():
-    assert cliente.get("/api/chat/ativo/b3/USAA").status_code == 404
+def test_mercado_sem_chat_na_web_leva_422():
+    assert cliente.get("/api/chat/ativo/fii/USAA").status_code == 422
+    r = cliente.post("/api/chat/ativo/fii/USAA/mensagem", json={"pergunta": "oi"},
+                     headers=COM_TOKEN)
+    assert r.status_code == 422
     with pytest.raises(ValueError):
-        cha.responder("b3", "USAA", "oi")
+        cha.responder("fii", "USAA", "oi")
     assert cha.montar_chat("fii", "USAA")["tem_posicoes"] is False
+
+
+def test_ticker_b3_fora_do_formato_leva_422(chat, banco):
+    # BRK.B passa no formato da rota (é símbolo americano), mas não é ticker da B3.
+    assert _perguntar(rota="/api/chat/ativo/b3/AAAA.B").status_code == 422
+    r = cliente.post("/api/chat/ativo/b3/AAAA.B/limpar", headers=COM_TOKEN)
+    assert r.status_code == 422
+    assert cha.montar_chat("b3", "AAAA.B")["tem_posicoes"] is False
+    assert "pergunta" not in chat and banco["conversas"] == {}
 
 
 def test_get_devolve_textos_do_fluxo_e_quantas_mensagens_lembra(chat, banco):
@@ -237,6 +249,122 @@ def test_limpar_apaga_so_a_conversa_do_ativo(chat, banco):
     assert CHAVE not in banco["conversas"] and outra in banco["conversas"]
 
 
+# -- empresa da B3 ----------------------------------------------------------------------
+
+CHAVE_B3 = fluxo.chave_conversa("b3", "AAAA3")
+MULT = pd.Series({"P/L": 10.0})
+FIN = pd.DataFrame({"ano": [2023], "receita": [10.0]})
+EMPRESA_B3 = {"nome": "Empresa Teste", "setor": "Setor Teste", "subsetor": "Subsetor Teste",
+              "preco": 12.5, "preco_status": "ok", "mult": MULT, "df_fin": FIN,
+              "fontes": {"P/L": "snapshot"}}
+
+
+@pytest.fixture
+def chat_b3(chat, monkeypatch):
+    import core.llm_context_ativo as lca
+
+    monkeypatch.setattr(cha, "_empresa_b3", lambda tk: EMPRESA_B3)
+
+    def base(ticker, *, user_question, nome, setor, subsetor, preco, preco_status, mult,
+             df_fin, fontes, relatorio):
+        chat.update(b3=dict(ticker=ticker, user_question=user_question, nome=nome,
+                            setor=setor, subsetor=subsetor, preco=preco,
+                            preco_status=preco_status, mult=mult, df_fin=df_fin,
+                            fontes=fontes, relatorio=relatorio))
+        return "BASE B3"
+
+    monkeypatch.setattr(lca, "build_b3_ativo_context", base)
+    return chat
+
+
+def test_b3_get_usa_os_textos_e_a_chave_do_mercado(chat_b3, banco):
+    banco["conversas"][CHAVE_B3] = [{"role": "user", "content": "antes"}]
+    out = cliente.get("/api/chat/ativo/b3/aaaa3").json()
+    assert out["titulo"] == fluxo.titulo("AAAA3")
+    assert out["placeholder"] == fluxo.placeholder("b3", "AAAA3")
+    assert out["sugestoes"] == list(fluxo.SUGESTOES_PADRAO["b3"])
+    assert out["lembradas"] == 1 and out["tem_posicoes"] is True
+
+
+def test_b3_pergunta_monta_o_contexto_do_streamlit_e_grava(chat_b3, banco):
+    r = _perguntar("E a margem?", rota="/api/chat/ativo/b3/AAAA3")
+    assert r.status_code == 200
+    assert r.json()["resposta"] == "resposta a E a margem?"
+    # Os mesmos insumos de build_b3_ativo_context que a aba 🔍 Análise de Empresa passa;
+    # o relatório da B3 leva o setor.
+    assert chat_b3["b3"] == {
+        "ticker": "AAAA3", "user_question": "E a margem?", "nome": "Empresa Teste",
+        "setor": "Setor Teste", "subsetor": "Subsetor Teste", "preco": 12.5,
+        "preco_status": "ok", "mult": MULT, "df_fin": FIN, "fontes": {"P/L": "snapshot"},
+        "relatorio": "RELATÓRIO ('REL', 'AAAA3', 'Empresa Teste', 'Setor Teste', 'b3')"}
+    assert (chat_b3["base"], chat_b3["mercado"], chat_b3["tk"], chat_b3["nome"]) == (
+        "BASE B3", "b3", "AAAA3", "Empresa Teste")
+    assert "symbol" not in chat_b3  # o contexto americano não entra
+    assert banco["conversas"][CHAVE_B3][-1] == {"role": "assistant",
+                                                "content": "resposta a E a margem?"}
+
+
+def test_b3_limpar_apaga_so_a_conversa_do_ativo(chat_b3, banco):
+    banco["conversas"][CHAVE_B3] = [{"role": "user", "content": "x"}]
+    banco["conversas"][CHAVE] = [{"role": "user", "content": "y"}]
+    r = cliente.post("/api/chat/ativo/b3/AAAA3/limpar", headers=COM_TOKEN)
+    assert r.status_code == 200
+    assert CHAVE_B3 not in banco["conversas"] and CHAVE in banco["conversas"]
+
+
+def _empresa_b3(monkeypatch, *, universo=("AAAA3", "BBBB4"), quebra=None):
+    import core.analise_empresa_b3 as ae
+    import core.b3_data as db
+    import core.b3_yfinance as b3yf
+    import core.varredura_armazem as va
+    from api import empresas_b3_payload as b3
+
+    lidos: list[str] = []
+    monkeypatch.setattr(b3, "conferir_volta_do_armazem", lambda: lidos.append("volta"))
+    monkeypatch.setattr(b3, "_universo", lambda: universo)
+    monkeypatch.setattr(b3, "_setores", lambda: pd.DataFrame({
+        "ticker": ["AAAA3"], "nome_empresa": ["Empresa Teste"], "SETOR": ["Setor Teste"],
+        "SUBSETOR": ["Subsetor Teste"]}))
+    monkeypatch.setattr(va, "resumo_para_tela", lambda mercado, tk: "varredura sintética")
+    monkeypatch.setattr(b3yf, "preco_atual_com_status", lambda tk: (12.5, "ok"))
+    monkeypatch.setattr(db, "load_demonstracoes", quebra or (lambda tk: FIN))
+    monkeypatch.setattr(db, "load_multiplos", lambda tk: MULT)
+    monkeypatch.setattr(ae, "fontes_do_snapshot", lambda m: {"P/L": "snapshot"})
+    return lidos
+
+
+def test_empresa_b3_le_o_que_a_tela_le(monkeypatch):
+    lidos = _empresa_b3(monkeypatch)
+    assert cha._empresa_b3("AAAA3") == EMPRESA_B3
+    assert lidos == ["volta"]
+
+
+def test_empresa_b3_fora_do_universo_ou_com_falha_vira_mensagem_da_tela(monkeypatch):
+    from api import empresas_b3_payload as b3
+    from api.comum import TelaIndisponivel
+
+    _empresa_b3(monkeypatch)
+    with pytest.raises(TelaIndisponivel) as erro:
+        cha._empresa_b3("CCCC3")
+    assert "CCCC3 não está entre os 2 papéis" in str(erro.value)
+    assert "**" not in str(erro.value)
+
+    def quebra(*a, **k):
+        raise RuntimeError("detalhe-privado")
+
+    _empresa_b3(monkeypatch, quebra=quebra)
+    with pytest.raises(TelaIndisponivel, match=b3.AVISO_FALHA_EMPRESA):
+        cha._empresa_b3("AAAA3")
+
+    def universo_quebrado():
+        raise RuntimeError("detalhe-privado")
+
+    _empresa_b3(monkeypatch)
+    monkeypatch.setattr(b3, "_universo", universo_quebrado)
+    with pytest.raises(TelaIndisponivel, match=b3.AVISO_FALHA_EMPRESA):
+        cha._empresa_b3("AAAA3")
+
+
 # -- leitura da empresa ----------------------------------------------------------------
 
 def _empresa(monkeypatch, *, offline=False, universo=None, analise=None):
@@ -334,3 +462,9 @@ def test_responder_confere_contra_o_veredito_e_ancora(monkeypatch):
 def test_empresa_americana_nao_diz_mais_que_o_chat_fica_no_streamlit():
     from api import empresas_americanas_payload as eua
     assert "chat" not in eua.NOTA_STREAMLIT
+
+
+def test_empresa_b3_nao_diz_mais_que_o_chat_fica_no_streamlit():
+    from api import empresas_b3_payload as b3
+    assert "chat" not in b3.NOTA_STREAMLIT
+    assert "chat" not in b3.NOTA.split("Ficam no Streamlit")[1]
