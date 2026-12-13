@@ -58,9 +58,14 @@ if str(ROOT) not in sys.path:
 from core import b3_validation as bv  # noqa: E402
 from core.destino_local import exigir_local  # noqa: E402
 from scripts.archive_remote_brapi_raw import (  # noqa: E402
-    chave_de_payload, chaves_sem_manifesto)
+    chave_de_payload,
+    chaves_sem_manifesto,
+)
 from scripts.enxugar_supabase_nuvem import (  # noqa: E402
-    _engine, _sessoes_travadas, _tamanho_banco)
+    _engine,
+    _sessoes_travadas,
+    _tamanho_banco,
+)
 
 TABELA = "market.brapi_raw_payloads"
 MAPA = "market.brapi_remote_retirada"

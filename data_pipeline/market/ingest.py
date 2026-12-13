@@ -1087,10 +1087,9 @@ def _eventos_de_renda(conn) -> tuple[dict[str, list[tuple]], str]:
     leitura de `market.dividends` (`renda_por_evento`) e a fonte fica nomeada."""
     import pandas as pd
 
+    from core.b3_validation import payloads_brutos_presentes
     from core.dividend_types import renda_por_evento, sql_proventos_de_renda
     from core.proventos_b3 import eventos_do_armazem, valor_da_soma_anual
-
-    from core.b3_validation import payloads_brutos_presentes
 
     # Vazia conta como ausente: o Supabase fica com a tabela sem linhas depois
     # da retirada, e as fotos dariam proventos zerados para todo ticker.

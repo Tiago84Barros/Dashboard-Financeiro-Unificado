@@ -123,6 +123,7 @@ def pontas_de_preco(tickers, safras, info=None):
     # por `scripts/retirar_brapi_raw_nuvem.py`. É o mesmo banco que
     # `publish_proventos_b3.py` lê para a mesma consulta.
     from sqlalchemy import create_engine
+
     from scripts.publish_fii_selection_from_local import _warehouse_url
     armazem = create_engine(_warehouse_url())
     try:
