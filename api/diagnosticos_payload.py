@@ -1,0 +1,121 @@
+"""Payload das abas 🔄 Dados de mercado e 🗄️ Banco de dados (⚙️ Configurações).
+
+Só leitura. As linhas, os contadores e os textos saem de
+``core.diagnostico_ambiente``, a mesma regra que ``views/configuracoes.py``
+usa no Streamlit.
+
+O que a aba do Streamlit faz e esta API NÃO faz, por gravar:
+
+* ``seed_registry()`` (INSERT ... ON CONFLICT UPDATE no registro do pipeline),
+  que o Streamlit roda ao abrir a aba. Aqui se lê o registro como está;
+* ``ensure_pipeline_tables()`` (o botão "Inicializar pipeline");
+* ``run_updates`` ("Atualizar tudo", "Forçar atualização", "Executar fonte");
+* ``criar_schema`` ("Criar N tabela(s)");
+* a importação de CSV/Excel.
+
+Essas ações seguem no Streamlit até a decisão de segurança do usuário.
+
+Nenhum valor de variável de ambiente sai daqui: o diagnóstico de conexão é
+booleano, os avisos de ambiente só nomeiam variáveis (``Settings.validate``),
+o erro de medição do banco é só a classe da exceção e a mensagem de erro de
+job passa por ``core.seguranca.segredos.mascarar``.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from api.comum import proteger_logger
+from core import diagnostico_ambiente as diag
+
+_log = logging.getLogger("api")
+proteger_logger(_log)
+
+_TABELAS_PIPELINE = ("data_update_registry", "data_update_logs", "data_freshness_status")
+_LIMITE_LOG = 20
+
+
+def _explicacao() -> dict[str, Any]:
+    return {
+        "linhas": [
+            {"nome": nome, "detalhe": detalhe, "frequencia": freq}
+            for nome, detalhe, freq in diag.EXPLICACAO_ATUALIZACAO
+        ],
+        "nota": diag.NOTA_ATUALIZACAO,
+    }
+
+
+def montar_dados_mercado() -> dict[str, Any]:
+    """🔄 Dados de mercado: as fontes do pipeline, o resumo e o log recente."""
+    from core.config import settings
+
+    base: dict[str, Any] = {"explicacao": _explicacao()}
+    if not settings.has_database:
+        return {**base, "disponivel": False, "pipeline_pronto": False}
+
+    from data_pipeline.utils.db_utils import table_exists
+
+    if not all(table_exists(t) for t in _TABELAS_PIPELINE):
+        return {**base, "disponivel": True, "pipeline_pronto": False}
+
+    from data_pipeline.orchestrator import (
+        get_last_global_update,
+        get_recent_update_logs,
+    )
+    from data_pipeline.update_registry import get_registry
+
+    registry = get_registry(active_only=True)
+    ultima = get_last_global_update()
+    logs = get_recent_update_logs(limit=_LIMITE_LOG)
+    return {
+        **base,
+        "disponivel": True,
+        "pipeline_pronto": True,
+        "resumo": diag.resumo_fontes(registry, ultima),
+        "fontes": [diag.linha_fonte(s) for s in registry],
+        "log": [diag.linha_log(lg) for lg in logs],
+    }
+
+
+def _schema() -> dict[str, Any] | None:
+    from etl.schema_setup import TABELAS_ESPERADAS, verificar_schema
+
+    try:
+        presenca = verificar_schema()
+    except Exception as exc:  # noqa: BLE001 -- a aba mostra "não verificado"
+        _log.warning("verificar_schema falhou: %s", type(exc).__name__)
+        return None
+    return diag.resumo_schema(presenca, TABELAS_ESPERADAS)
+
+
+def _capacidade() -> dict[str, Any]:
+    from core.database import get_database_storage_status
+
+    storage = get_database_storage_status()
+    if not storage.get("ok"):
+        return {"ok": False}
+    top = [
+        {"tabela": str(t.get("table_name", "")),
+         "mb": round(float(t.get("total_mb", 0.0)), 2),
+         "bytes": int(t.get("total_bytes", 0) or 0)}
+        for t in storage.get("top_tables") or []
+    ]
+    return {"ok": True, **diag.cartoes_capacidade(storage), "maiores": top}
+
+
+def montar_banco() -> dict[str, Any]:
+    """🗄️ Banco de dados: conexão, capacidade e integridade do schema."""
+    from core.config import settings
+    from core.database import get_db_status
+
+    status = get_db_status()
+    conexao = {
+        "configurado": bool(status.get("configurado")),
+        "conectado": bool(status.get("conectado")),
+        "mock_mode": bool(status.get("mock_mode")),
+        "owner_configurado": bool(settings.has_owner),
+        "avisos": list(settings.validate()),
+    }
+    if not conexao["configurado"]:
+        return {"conexao": conexao, "capacidade": None, "schema": None}
+    return {"conexao": conexao, "capacidade": _capacidade(), "schema": _schema()}

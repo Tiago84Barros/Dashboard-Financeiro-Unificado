@@ -1,11 +1,13 @@
 """Roteador da ⚙️ Configurações (`views/configuracoes.py`). Só leitura.
 
 Por ora, as abas 🗺️ Mapa do App, 🎯 Grau de Confiança (a última medição
-gravada, sem remedir), 🧭 Restrições (a fila de lacunas, sem decidir) e
+gravada, sem remedir), 🧭 Restrições (a fila de lacunas, sem decidir),
+🔄 Dados de mercado (as fontes do pipeline e o log, sem semear nem rodar),
+🗄️ Banco de dados (conexão, capacidade e schema, sem criar tabela) e
 📚 Documentação (o texto dos fluxogramas e a Visão geral). As
-abas que gravam (Geral, importações, pipeline,
-schema, Segurança, decisões de Restrições, "Medir agora") seguem no Streamlit
-até a decisão de segurança do usuário.
+abas e os botões que gravam (Geral, importações, execução do pipeline,
+criação de schema, Segurança, decisões de Restrições, "Medir agora") seguem
+no Streamlit até a decisão de segurança do usuário.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from api.configuracoes_payload import (
     montar_restricoes,
     montar_visao_geral,
 )
+from api.diagnosticos_payload import montar_banco, montar_dados_mercado
 
 router = APIRouter(prefix="/api")
 
@@ -65,3 +68,13 @@ def documentacao_visao_geral(tema: str = Query("dark", max_length=10)) -> dict:
         return montar_visao_geral(tema)
     except FiltroInvalido as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/configuracoes/dados-mercado")
+def dados_mercado() -> dict:
+    return montar_dados_mercado()
+
+
+@router.get("/configuracoes/banco")
+def banco() -> dict:
+    return montar_banco()

@@ -183,3 +183,70 @@ export interface Documentacao {
 
 /** Visão geral: o mesmo HTML do iframe do Streamlit, com o tema pedido. */
 export interface VisaoGeralDoc { tema: "dark" | "light"; html: string }
+
+/** Tom que `core/diagnostico_ambiente.py` decide para os cartões (o mesmo do Streamlit). */
+export type TomDiag = "ok" | "warn" | "info"
+
+export interface LinhaFonte {
+  "O que atualiza": string
+  "Frequência": string
+  Status: string
+  "Última OK": string
+  Registros: number
+  /** Já mascarado pela API (token em URL some). */
+  Erro: string
+}
+
+export interface LinhaLog {
+  "Início": string
+  Job: string
+  Status: string
+  Inserts: number
+  Falhas: number
+  Tempo: string
+  Erro: string
+}
+
+/** 🔄 Dados de mercado (`/api/configuracoes/dados-mercado`): leitura do registro do pipeline. */
+export interface DadosMercado {
+  explicacao: { linhas: { nome: string; detalhe: string; frequencia: string }[]; nota: string }
+  /** Falso quando o banco não está configurado. */
+  disponivel: boolean
+  /** Falso quando as tabelas do pipeline ainda não existem. */
+  pipeline_pronto: boolean
+  resumo?: {
+    ok: number; precisam: number; total: number; ultima: string
+    detalhe_ok: string; detalhe_precisam: string; tom_precisam: TomDiag
+  }
+  fontes?: LinhaFonte[]
+  log?: LinhaLog[]
+}
+
+export interface CartaoDiag { valor: string; detalhe: string; tom: TomDiag }
+
+export type CapacidadeBanco =
+  | { ok: false }
+  | {
+      ok: true
+      nivel: "erro" | "alerta" | "sucesso"
+      mensagem: string
+      uso: CartaoDiag
+      limite: CartaoDiag
+      livre: CartaoDiag
+      pct: number
+      pct_texto: string
+      maiores: { tabela: string; mb: number; bytes: number }[]
+    }
+
+/** 🗄️ Banco de dados (`/api/configuracoes/banco`): conexão, capacidade e schema. */
+export interface Banco {
+  conexao: {
+    configurado: boolean; conectado: boolean; mock_mode: boolean; owner_configurado: boolean
+    /** Só nomeiam variáveis de ambiente; nunca trazem valor. */
+    avisos: string[]
+  }
+  /** Nulo quando o banco não está configurado. */
+  capacidade: CapacidadeBanco | null
+  /** Nulo quando o banco não está configurado ou a verificação falhou. */
+  schema: { total: number; existentes: number; ausentes: string[] } | null
+}
