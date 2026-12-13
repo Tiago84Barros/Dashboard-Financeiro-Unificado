@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { mockarApi } from "@/test/investimentos"
 import { TelaPortfolioGlobal } from "./Tela"
@@ -87,6 +87,8 @@ const cheio: PortfolioGlobal = {
   analise,
   black_litterman: null,
   recomendacoes: null,
+  conversa: null,
+  versao: null,
 }
 
 describe("TelaPortfolioGlobal", () => {
@@ -315,5 +317,119 @@ describe("TelaPortfolioGlobal", () => {
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByText("Defina a alocação-alvo.")).toBeInTheDocument()
     expect(chamadas().some((u) => u.pathname.endsWith("/aporte"))).toBe(false)
+  })
+})
+
+describe("Chat do Portfólio Global", () => {
+  // Dados sintéticos: a chave e os textos não vêm de carteira real.
+  const CONVERSA = "portfolio_global:0123456789abcdef01234567"
+  const VERSAO = "89abcdef0123456789abcdef"
+  const chatInfo = {
+    titulo: "💬 Tire dúvidas sintéticas", intro: "Introdução sintética.", tem_posicoes: true, disponivel: true,
+    mensagem_indisponivel: "Indisponível sintético.", sugestoes: [], placeholder: "Pergunte…", espera: "Consultando…",
+    lembradas: 0, aviso_memoria: null,
+  }
+  const rec = (escolhido: "tilt" | "bl"): RecomendacoesPg => ({
+    titulo: "Recomendações do motor de movimentação", caption: null, info: null, limiares: null,
+    alvo: { rotulo: "Alvo do motor", ajuda: "ajuda", escolhido,
+            opcoes: [{ id: "tilt", titulo: "Tilt por sinais (padrão)" }, { id: "bl", titulo: "Black-Litterman" }] },
+    resumo: [], nao_calibrado: null, cards: [],
+  })
+  let posts: { caminho: string; corpo: unknown }[] = []
+  let urls: URL[] = []
+
+  function mockar(info: unknown = chatInfo, conversa: string | null = CONVERSA) {
+    posts = []
+    urls = []
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string, init?: RequestInit) => {
+      const u = new URL(entrada, "http://localhost")
+      urls.push(u)
+      if (u.pathname === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
+      if (init?.method === "POST") {
+        posts.push({ caminho: u.pathname, corpo: init.body ? JSON.parse(String(init.body)) : null })
+        return new Response(JSON.stringify(u.pathname.endsWith("/limpar") ? { ok: true }
+          : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
+      }
+      if (u.pathname === "/api/chat/portfolio-global") return new Response(JSON.stringify(info))
+      if (u.pathname.endsWith("/aporte")) return new Response(JSON.stringify({ detail: "sem aporte no teste" }), { status: 404 })
+      const alvo = u.searchParams.get("alvo_motor") === "bl" ? "bl" : "tilt"
+      return new Response(JSON.stringify({ ...cheio, recomendacoes: rec(alvo), conversa,
+                                           versao: conversa ? VERSAO : null }))
+    }))
+  }
+
+  it("fecha a tela, lê a conversa devolvida e manda pergunta, conversa e alvo do motor", async () => {
+    mockar()
+    render(<TelaPortfolioGlobal />)
+    const secao = (await screen.findByText(chatInfo.titulo)).closest("section")!
+    expect(secao.getAttribute("aria-label")).toBe("Chat do Portfólio Global")
+    const leitura = urls.find((u) => u.pathname === "/api/chat/portfolio-global")!
+    expect(leitura.searchParams.get("conversa")).toBe(CONVERSA)
+    expect(leitura.searchParams.get("versao")).toBe(VERSAO)
+    // Depois das recomendações e do plano de aporte: o chat é a última seção.
+    const recomendacoes = screen.getByRole("heading", { name: "Recomendações do motor de movimentação" })
+    expect(recomendacoes.compareDocumentPosition(secao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
+    fireEvent.change(caixa, { target: { value: "Por que reduzir AAAA3?" } })
+    fireEvent.submit(caixa.closest("form")!)
+    expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
+    expect(posts).toEqual([{ caminho: "/api/chat/portfolio-global/mensagem",
+                             corpo: { pergunta: "Por que reduzir AAAA3?", conversa: CONVERSA, versao: VERSAO,
+                                     alvo_motor: "tilt" } }])
+
+    fireEvent.click(within(secao).getByRole("button", { name: /Limpar/ }))
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(posts[1]).toEqual({ caminho: "/api/chat/portfolio-global/limpar", corpo: { conversa: CONVERSA } })
+  })
+
+  it("com o alvo Black-Litterman escolhido, a pergunta leva alvo_motor=bl", async () => {
+    mockar()
+    render(<TelaPortfolioGlobal />)
+    await screen.findByText(chatInfo.titulo)
+    fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked())
+    const secao = (await screen.findByText(chatInfo.titulo)).closest("section")!
+    const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
+    fireEvent.change(caixa, { target: { value: "E pelo BL?" } })
+    fireEvent.submit(caixa.closest("form")!)
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect((posts[0].corpo as { alvo_motor: string }).alvo_motor).toBe("bl")
+  })
+
+  it("trocar Tilt/Black-Litterman recarrega a tela sem apagar a conversa nem o rascunho", async () => {
+    mockar()
+    render(<TelaPortfolioGlobal />)
+    let secao = (await screen.findByText(chatInfo.titulo)).closest("section")!
+    const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
+    fireEvent.change(caixa, { target: { value: "Pergunta sintética" } })
+    fireEvent.submit(caixa.closest("form")!)
+    expect(await within(secao).findByText("Resposta sintética.")).toBeTruthy()
+    fireEvent.change(within(secao).getByRole("textbox", { name: "Sua pergunta" }),
+                     { target: { value: "Rascunho sintético" } })
+    const leiturasDoChat = () => urls.filter((u) => u.pathname === "/api/chat/portfolio-global").length
+    expect(leiturasDoChat()).toBe(1)
+
+    fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked())
+    secao = screen.getByText(chatInfo.titulo).closest("section")!
+    expect(within(secao).getByText("Resposta sintética.")).toBeTruthy()
+    expect(within(secao).getByRole("textbox", { name: "Sua pergunta" })).toHaveValue("Rascunho sintético")
+    expect(leiturasDoChat()).toBe(1)
+  })
+
+  it("sem provedor ou com carteira mudada, mostra a mensagem do servidor e não abre a caixa", async () => {
+    mockar({ ...chatInfo, disponivel: false })
+    render(<TelaPortfolioGlobal />)
+    expect(await screen.findByText("Indisponível sintético.")).toBeTruthy()
+    expect(screen.queryByRole("textbox", { name: "Sua pergunta" })).toBeNull()
+  })
+
+  it("sem conversa na resposta (sem patrimônio), o chat não é buscado", async () => {
+    mockar(chatInfo, null)
+    render(<TelaPortfolioGlobal />)
+    await screen.findByRole("heading", { name: "Recomendações do motor de movimentação" })
+    expect(urls.some((u) => u.pathname.startsWith("/api/chat/"))).toBe(false)
+    expect(screen.queryByText(chatInfo.titulo)).toBeNull()
   })
 })

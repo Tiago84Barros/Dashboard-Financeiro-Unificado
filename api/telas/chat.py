@@ -9,6 +9,7 @@ from api import chat_carteira_fii as carteira_fii
 from api import chat_controle_financeiro as controle_financeiro
 from api import chat_portfolio_b3 as portfolio_b3
 from api import chat_portfolio_eua as portfolio_eua
+from api import chat_portfolio_global as portfolio_global
 from api.chat_payload import Classe, limpar, montar_chat, responder
 from api.seguranca_escrita import exigir_token
 from api.telas.controle_financeiro import _inteiro_ou_padrao
@@ -130,6 +131,49 @@ def carteira_fii_mensagem(corpo: PerguntaCarteiraFii) -> dict:
 @router.post("/carteira-fii/limpar", dependencies=[Depends(exigir_token)])
 def carteira_fii_limpar(corpo: LimparCarteiraFii) -> dict:
     return carteira_fii.limpar(corpo.conversa)
+
+
+# ── Portfólio Global ─────────────────────────────────────────────────────────
+
+ConversaGlobal = Annotated[str, StringConstraints(pattern=portfolio_global.CONVERSA)]
+VersaoGlobal = Annotated[str, StringConstraints(pattern=portfolio_global.VERSAO)]
+
+
+class ConsultaChatGlobal(BaseModel):
+    """A conversa que a tela do Portfólio Global devolveu."""
+    model_config = ConfigDict(extra="forbid")
+
+    conversa: ConversaGlobal
+
+
+class LeituraChatGlobal(ConsultaChatGlobal):
+    """A conversa e a versão do patrimônio que a tela do Portfólio Global devolveu."""
+
+    versao: VersaoGlobal
+
+
+class PerguntaGlobal(PerguntaPortfolio):
+    """A pergunta, a conversa e a versão que a tela devolveu e o alvo do motor mostrado."""
+
+    conversa: ConversaGlobal
+    versao: VersaoGlobal
+    alvo_motor: Literal["tilt", "bl"] = "tilt"
+
+
+@router.get("/portfolio-global")
+def portfolio_global_chat(consulta: Annotated[LeituraChatGlobal, Query()]) -> dict:
+    return portfolio_global.montar_chat(consulta.conversa, consulta.versao)
+
+
+@router.post("/portfolio-global/mensagem", dependencies=[Depends(exigir_token)])
+def portfolio_global_mensagem(corpo: PerguntaGlobal) -> dict:
+    return portfolio_global.responder(corpo.pergunta, corpo.conversa, corpo.versao,
+                                      corpo.alvo_motor)
+
+
+@router.post("/portfolio-global/limpar", dependencies=[Depends(exigir_token)])
+def portfolio_global_limpar(corpo: ConsultaChatGlobal) -> dict:
+    return portfolio_global.limpar(corpo.conversa)
 
 
 # ── Controle Financeiro: Analista Pessoal (Análises) e do Cartão ─────────────

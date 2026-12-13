@@ -13,9 +13,11 @@ O plano de aporte tem rota separada (``montar_aporte_payload``) porque muda a
 cada valor digitado: refazer snapshots, Black-Litterman e motor a cada tecla
 seria lento à toa. Ele só lê a alocação salva e a carteira real.
 
-Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo e o
-chat. A API não grava nada: nem alocação, nem lacuna. Avisos e detalhes
-técnicos vão nas listas do payload.
+Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo. O
+chat tem rotas próprias (``api.chat_portfolio_global``); este payload só
+entrega a ``conversa`` (a chave das posições mostradas) e a ``versao`` (a
+impressão digital de pesos, valores e alocação). A API não grava nada:
+nem alocação, nem lacuna. Avisos e detalhes técnicos vão nas listas do payload.
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ from typing import Any
 
 from api.comum import TelaIndisponivel
 from api.investimentos_payload import _json_seguro
+from core import chat_portfolio_global_fluxo as fluxo_chat
 from core import portfolio_global_aporte as aporte_core
 from core import portfolio_global_recomendacoes as rec
 from core import portfolio_global_tela as tela
@@ -38,8 +41,8 @@ _log = logging.getLogger("api")
 
 TITULO = "🌐 Portfólio Global"
 SUBTITULO = "As três carteiras lidas como um único patrimônio."
-NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo e o chat "
-        "continuam no Streamlit por enquanto.")
+NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo continua no "
+        "Streamlit por enquanto.")
 AVISO_ANALISE_FALHOU = ("A correlação, os fatores, o risco e os papéis não puderam "
                         "ser calculados agora.")
 AVISO_BL_FALHOU = "O Black-Litterman não pôde ser calculado agora."
@@ -55,7 +58,8 @@ _calcular_bl = alocacao_bl.black_litterman_global
 def _base() -> dict[str, Any]:
     return {"titulo": TITULO, "subtitulo": SUBTITULO, "nota": NOTA, "info": None,
             "avisos": [], "detalhes": [], "alocacao": None, "leitura": None,
-            "analise": None, "black_litterman": None, "recomendacoes": None}
+            "analise": None, "black_litterman": None, "recomendacoes": None,
+            "conversa": None, "versao": None}
 
 
 def _alocacao(alvos: dict, total_brl: float | None, renda_fixa: float | None) -> dict:
@@ -140,6 +144,9 @@ def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
     """
     try:
         df = montar_posicoes(snapshots, alvos, total_brl=total_brl)
+        if not df.empty:
+            out["conversa"] = fluxo_chat.chave_conversa(df)
+            out["versao"] = fluxo_chat.versao_tela(df, alvos, total_brl, renda_fixa)
         ret, cob = retornos_mensais(df)
         analise = montar_analise(df, retornos=lambda _d: (ret, cob))
     except Exception:  # noqa: BLE001 - a composição continua de pé

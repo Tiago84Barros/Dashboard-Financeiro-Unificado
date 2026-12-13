@@ -12,18 +12,17 @@ tests/test_portfolio_global_view.py.
 from __future__ import annotations
 
 import logging
-import re
 
 import pandas as pd
 import streamlit as st
 
+from core import chat_portfolio_global_fluxo as fluxo_chat
 from core import portfolio_global_aporte as aporte_tela
 from core import portfolio_global_bl as tela_bl
 from core import portfolio_global_recomendacoes as rec
 from core import portfolio_global_tela as tela
 from core.chat_memory import (
     clear_chat_history,
-    conversation_key,
     load_chat_history,
     save_chat_history,
     visible_chat_history,
@@ -39,11 +38,7 @@ from core.global_portfolio import (
 )
 from core.global_portfolio.aggregate import classes_sem_posicao, montar_posicoes
 from core.global_portfolio.returns import Cobertura, retornos_mensais
-from core.inteligencia_ativos import veredito
 from core.lacunas import registrar_limitacoes
-from core.llm_context_global import build_global_portfolio_context
-from core.llm_global import chat_com_portfolio_global
-from core.llm_grounding import aviso_ancoragem
 from core.portfolio.registry import asset_classes, get_spec
 from core.portfolio.repository import (
     load_active_snapshots,
@@ -915,22 +910,9 @@ def _painel_aporte(alvos: dict, renda_fixa: float | None) -> None:
 _CHAVE_CHAT = "portfolio_global_chat_historico"
 
 
-def _itens_do_veredito(df: pd.DataFrame, pergunta: str) -> list[dict]:
-    """Ações e FIIs da carteira para o bloco de veredito, com mercado: os
-    citados na pergunta primeiro (o bloco tem teto de tickers)."""
-    texto = str(pergunta or "").upper()
-    itens = []
-    for linha in df.to_dict("records"):
-        classe = str(linha.get("asset_class") or "").strip().lower()
-        simbolo = str(linha.get("symbol") or "").strip().upper()
-        if classe in veredito.MERCADOS and simbolo:
-            citado = re.search(rf"(?<![A-Z0-9]){re.escape(simbolo)}(?![A-Z0-9])",
-                               texto) is not None
-            itens.append((not citado, {"ticker": simbolo, "mercado": classe,
-                                       "setor": str(linha.get("sector_raw")
-                                                    or linha.get("sector") or "")
-                                       or None}))
-    return [item for _, item in sorted(itens, key=lambda x: x[0])]
+# A regra (contexto, veredito e resposta) mora em core/chat_portfolio_global_fluxo.py,
+# a mesma da rota da web; o nome antigo fica aqui para os testes.
+_itens_do_veredito = fluxo_chat.itens_do_veredito
 
 
 def _painel_chat(df: pd.DataFrame, *, alvos: dict, total_brl: float | None,
@@ -943,30 +925,23 @@ def _painel_chat(df: pd.DataFrame, *, alvos: dict, total_brl: float | None,
     `cob`, `pesos`, os papeis de `_painel_papeis` e as recomendacoes de
     `_painel_recomendacoes`. Nada e recalculado por outro caminho: se a tela
     mostra um numero, o chat le o mesmo numero (`memoria:
-    medir-a-fonte-que-a-decisao-le`).
+    medir-a-fonte-que-a-decisao-le`). O macro e o Black-Litterman da tela
+    entram por `fluxo_chat.contexto`, a mesma regra da web.
 
     Falha do provedor de LLM nunca derruba o Portfolio Global: cai numa
     mensagem dentro da propria conversa, mesma fronteira de isolamento de
     `_painel_recomendacoes`.
     """
-    st.markdown("#### 💬 Converse com a IA sobre este patrimônio")
-    st.caption(
-        "A IA responde só com os dados do app. Os da tela: composição, alvo x "
-        "real, concentração, múltiplos, risco, correlação, papel estratégico, "
-        "as recomendações do motor e o ajuste macro que as mudou. Os lidos na "
-        "hora da pergunta: macro, noticiário e o detalhe do armazém (liquidez, "
-        "trimestres, proventos) dos ativos. A IA não busca nada na web. Onde o "
-        "dado falta, ela diz que falta."
-    )
+    st.markdown(f"#### {fluxo_chat.TITULO}")
+    st.caption(fluxo_chat.INTRO)
 
+    _memory_key = fluxo_chat.chave_conversa(df)
     _, coluna_limpar = st.columns([5, 1])
     with coluna_limpar:
         if st.button("🗑️ Limpar chat", key="pg_chat_clear", width="stretch"):
-            clear_chat_history(conversation_key("portfolio_global", ",".join(sorted(df["symbol"].astype(str)))),
-                               session_key=_CHAVE_CHAT)
+            clear_chat_history(_memory_key, session_key=_CHAVE_CHAT)
             st.rerun()
 
-    _memory_key = conversation_key("portfolio_global", ",".join(sorted(df["symbol"].astype(str))))
     # A conversa mora num container aberto antes do st.chat_input. Dentro de
     # aba ou coluna a barra aparece onde é chamada; a pergunta nova e a
     # resposta escritas aqui ficam acima dela, e a barra fica no fim do chat.
@@ -976,10 +951,7 @@ def _painel_chat(df: pd.DataFrame, *, alvos: dict, total_brl: float | None,
         with conversa.chat_message(mensagem["role"]):
             st.markdown(escapar_cifrao(mensagem["content"]))
 
-    pergunta = st.chat_input(
-        "Pergunte sobre a alocação, o risco ou as recomendações…",
-        key="pg_chat_input",
-    )
+    pergunta = st.chat_input(fluxo_chat.PLACEHOLDER, key="pg_chat_input")
     if not pergunta:
         return
 
@@ -989,48 +961,18 @@ def _painel_chat(df: pd.DataFrame, *, alvos: dict, total_brl: float | None,
 
     with conversa.chat_message("assistant"):
         aviso = ""
-        with st.spinner("Consultando os dados do patrimônio consolidado…"):
+        with st.spinner(fluxo_chat.ESPERA):
             try:
-                contexto = build_global_portfolio_context(
-                    df, alvos=alvos, total_brl=total_brl, retornos=ret,
-                    cobertura=cob, pesos=pesos, papeis=papeis, acoes=acoes,
-                    macro_carteiras=(macro.para_llm() if macro is not None else None),
-                )
-                # GLB-01: a mesma alocação Black-Litterman que a tela mostra.
-                if bl is not None:
-                    contexto += "\n\n" + bl.para_llm()
-                # Premissa do app: macro, curva e noticiário dos dois bancos
-                # entram em toda conversa, com o dos ativos da carteira.
-                from core.contexto_mercado import bloco_contexto_mercado
-
-                ativos: dict[str, dict[str, str]] = {}
-                for linha in df.to_dict("records"):
-                    classe = str(linha.get("asset_class") or "").strip().lower()
-                    simbolo = str(linha.get("symbol") or "").strip().upper()
-                    if classe in ("b3", "fii", "us") and simbolo:
-                        ativos.setdefault(classe, {})[simbolo] = str(
-                            linha.get("sector_raw") or linha.get("sector") or "")
-                contexto += "\n\n" + bloco_contexto_mercado(
-                    ativos, max_itens_por_classe=6)
-                # Liquidez, trimestres, proventos e score mês a mês que os
-                # snapshots não guardam: do armazém, direto ou pelo túnel.
-                from core.llm_context_global_armazem import bloco_detalhe_armazem
-
-                detalhe = bloco_detalhe_armazem(df, pergunta)
-                if detalhe:
-                    contexto += "\n\n" + detalhe
-                # O mesmo veredito da Inteligência dos Ativos por ação e FII
-                # (carteiras-modelo: o limite do ativo), conferido na resposta.
-                contexto, avaliacoes = veredito.anexar(
-                    contexto, _itens_do_veredito(df, pergunta))
-                resposta = veredito.responder_coerente(
-                    lambda h, msg: chat_com_portfolio_global(contexto, h, msg),
-                    historico[:-1], pergunta, avaliacoes)
-                aviso = aviso_ancoragem(resposta, contexto, pergunta)
+                contexto, avaliacoes = fluxo_chat.contexto(
+                    df, pergunta, alvos=alvos, total_brl=total_brl, ret=ret,
+                    cob=cob, pesos=pesos, papeis=papeis, acoes=acoes,
+                    macro=macro, bl=bl)
+                resposta, aviso = fluxo_chat.responder(
+                    contexto, historico[:-1], pergunta, avaliacoes)
             except Exception as exc:  # noqa: BLE001 - fronteira de isolamento do provedor
                 from core.llm_falha import mensagem_falha_llm
                 resposta = None
-                falha = mensagem_falha_llm(exc, "chat do Portfólio Global")
+                falha = mensagem_falha_llm(exc, fluxo_chat.CONTEXTO_FALHA)
         if resposta is None:
             # A falha é aviso, não fala do assistente: gravada, voltava no
             # contexto do turno seguinte como resposta dele (LLM-A11).

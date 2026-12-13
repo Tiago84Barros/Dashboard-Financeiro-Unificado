@@ -950,6 +950,97 @@ def test_o_chat_le_o_resultado_dos_paineis_em_vez_de_recalcular():
     chat = inspect.getsource(portfolio_global._painel_chat)
     assert "roles.classificar" not in chat
     assert "_gerar_recomendacoes" not in chat
+    from core import chat_portfolio_global_fluxo as fluxo_chat
+
+    # O contexto so le o que recebe; quem monta os insumos (a web) e
+    # `fluxo_chat.insumos`, com as mesmas funcoes dos paineis (teste abaixo).
+    regra = inspect.getsource(fluxo_chat.contexto)
+    assert "roles.classificar" not in regra
+    assert "gerar_recomendacoes" not in regra
+
+
+def _insumos_espionados(monkeypatch, *, quebra=()):
+    """Troca as funcoes que `fluxo_chat.insumos` chama por espias sinteticas."""
+    from types import SimpleNamespace
+
+    from core import chat_portfolio_global_fluxo as fluxo_chat
+
+    df = pd.DataFrame({"symbol": ["AAAA3", "CCCC11"], "weight_global": [0.6, 0.4]})
+    ordem: list = []
+    bl = SimpleNamespace(disponivel=True)
+    macro = SimpleNamespace(impactos={"AAAA3": 0.1})
+
+    def espia(nome, valor):
+        def f(*a, **k):
+            ordem.append((nome, a, k))
+            if nome in quebra:
+                raise RuntimeError("falha sintetica")
+            return valor
+        return f
+
+    monkeypatch.setattr(fluxo_chat.tela, "estado_vazio", lambda s, a: False)
+    monkeypatch.setattr(fluxo_chat, "montar_posicoes", espia("posicoes", df))
+    monkeypatch.setattr(fluxo_chat, "retornos_mensais", espia("retornos", ("RET", "COB")))
+    monkeypatch.setattr(fluxo_chat.correlation, "correlacao_media_por_ativo",
+                        espia("correlacao", "CORR"))
+    monkeypatch.setattr(fluxo_chat.roles, "classificar", espia("papeis", ["P"]))
+    monkeypatch.setattr(fluxo_chat, "ler_restricoes_da_politica", espia("restricoes", "R"))
+    monkeypatch.setattr(fluxo_chat.alocacao_bl, "black_litterman_global", espia("bl", bl))
+    monkeypatch.setattr(fluxo_chat.rec, "carregar_macro_carteiras", espia("macro", macro))
+    monkeypatch.setattr(fluxo_chat, "alvo_do_motor_bl", espia("alvo_bl", {"AAAA3": 1.0}))
+    monkeypatch.setattr(fluxo_chat.rec, "gerar_recomendacoes", espia("acoes", ["A"]))
+    alocacao = {"targets": {"acoes_br": 1.0}, "total_brl": 500.0, "renda_fixa": 0.2}
+    return fluxo_chat, alocacao, ordem, df, bl, macro
+
+
+def test_insumos_do_chat_seguem_a_ordem_e_as_funcoes_dos_paineis(monkeypatch):
+    """A web monta os insumos sem a tela; precisa chamar o mesmo que `render()`:
+    uma leitura de retornos, papeis, Black-Litterman com a politica, uma
+    leitura macro e o motor com o alvo escolhido."""
+    import inspect
+
+    fluxo_chat, alocacao, ordem, df, bl, macro = _insumos_espionados(monkeypatch)
+    ins = fluxo_chat.insumos({"b3": "snap"}, alocacao)
+    assert [o[0] for o in ordem] == ["posicoes", "retornos", "correlacao", "papeis",
+                                     "restricoes", "bl", "macro", "acoes"]
+    assert ordem[0][2] == {"total_brl": 500.0}
+    assert ordem[4][1] == (0.2,)
+    acoes = ordem[-1]
+    assert acoes[1] == (df, "RET", {"AAAA3": 0.6, "CCCC11": 0.4}, {"acoes_br": 1.0}, 500.0)
+    assert acoes[2] == {"macro_impacts": macro.impactos, "pesos_alvo": None}
+    assert ins == {"df": df, "alvos": {"acoes_br": 1.0}, "total_brl": 500.0,
+                   "ret": "RET", "cob": "COB", "pesos": {"AAAA3": 0.6, "CCCC11": 0.4},
+                   "papeis": ["P"], "acoes": ["A"], "macro": macro, "bl": bl}
+
+    ordem.clear()
+    fluxo_chat.insumos({"b3": "snap"}, alocacao, alvo_motor="bl")
+    assert "alvo_bl" in [o[0] for o in ordem]
+    assert ordem[-1][2]["pesos_alvo"] == {"AAAA3": 1.0}
+
+    # A ordem da tela, para quem mudar uma sem a outra.
+    fonte = inspect.getsource(portfolio_global.render)
+    posicoes = [fonte.index(t) for t in ("retornos_mensais(", "_painel_papeis(",
+                                          "_painel_black_litterman(",
+                                          "_carregar_macro_carteiras(",
+                                          "_painel_recomendacoes(", "_painel_chat(")]
+    assert posicoes == sorted(posicoes)
+
+
+def test_insumos_do_chat_painel_que_falha_entra_vazio(monkeypatch):
+    fluxo_chat, alocacao, _, _, _, _ = _insumos_espionados(
+        monkeypatch, quebra=("papeis", "bl", "acoes"))
+    ins = fluxo_chat.insumos({"b3": "snap"}, alocacao, alvo_motor="bl")
+    assert ins["papeis"] == [] and ins["bl"] is None and ins["acoes"] == []
+
+
+def test_insumos_do_chat_sem_carteira_devolve_none(monkeypatch):
+    from core import chat_portfolio_global_fluxo as fluxo_chat
+
+    monkeypatch.setattr(fluxo_chat.tela, "estado_vazio", lambda s, a: True)
+    assert fluxo_chat.insumos({}, {}) is None
+    monkeypatch.setattr(fluxo_chat.tela, "estado_vazio", lambda s, a: False)
+    monkeypatch.setattr(fluxo_chat, "montar_posicoes", lambda *a, **k: pd.DataFrame())
+    assert fluxo_chat.insumos({"b3": "snap"}, {"targets": {}}) is None
 
 
 def test_paineis_devolvem_lista_vazia_quando_nao_ha_o_que_mostrar():
@@ -1170,9 +1261,18 @@ def test_macro_e_lido_uma_vez_e_chega_ao_motor_e_ao_chat():
     fonte = inspect.getsource(portfolio_global.render)
     assert "macro = _carregar_macro_carteiras(df)" in fonte
     assert fonte.count("macro=macro") == 2
+    from core import chat_portfolio_global_fluxo as fluxo_chat
+
     chat = inspect.getsource(portfolio_global._painel_chat)
-    assert "macro.para_llm()" in chat
+    assert "macro=macro" in chat
     assert "_carregar_macro_carteiras" not in chat
+    regra = inspect.getsource(fluxo_chat.contexto)
+    assert "macro.para_llm()" in regra
+    assert "carregar_macro_carteiras" not in regra
+    # Na web, quem le e `fluxo_chat.insumos`: uma leitura, a mesma do motor.
+    montagem = inspect.getsource(fluxo_chat.insumos)
+    assert montagem.count("carregar_macro_carteiras(") == 1
+    assert "macro_impacts=macro.impactos" in montagem
 
 
 def test_falha_do_macro_vira_texto_que_nomeia_a_falha(monkeypatch):

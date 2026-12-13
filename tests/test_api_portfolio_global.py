@@ -99,6 +99,43 @@ def test_leitura_completa_igual_ao_core(monkeypatch):
     json.dumps(out)  # serializável
 
 
+def test_conversa_do_chat_e_a_chave_das_posicoes_mostradas(monkeypatch):
+    """A tela entrega a chave que o chat confere: a mesma que o Streamlit usa."""
+    from core import chat_portfolio_global_fluxo as fluxo_chat
+    _fontes(monkeypatch)
+    out = pgp.montar_portfolio_global()
+    df = pgp.montar_posicoes(_snaps(), _ALVOS, total_brl=100000.0)
+    assert out["conversa"] == fluxo_chat.chave_conversa(df)
+    assert out["conversa"].startswith("portfolio_global:")
+
+
+def test_versao_da_tela_e_a_mesma_que_o_chat_confere(monkeypatch):
+    """O chat recalcula a versão com a mesma regra e as mesmas fontes: a tela
+    aberta conversa; mudou peso, total ou renda fixa, a versão muda."""
+    import api.chat_portfolio_global as cpg
+    _fontes(monkeypatch)
+    monkeypatch.setattr(cpg, "load_active_snapshots", pgp.load_active_snapshots)
+    monkeypatch.setattr(cpg, "load_allocation_targets", pgp.load_allocation_targets)
+    out = pgp.montar_portfolio_global()
+    df, versao = cpg._posicoes()
+    assert out["versao"] == versao and len(versao) == 24
+    assert cpg._mesma_tela(df, versao, out["conversa"], out["versao"])
+    for mudanca in ({"total_brl": 120000.0}, {"renda_fixa": 0.2},
+                    {"targets": {**_ALVOS, "b3": _ALVOS["b3"] + 0.01}}):
+        _fontes(monkeypatch, alocacao={"targets": _ALVOS, "total_brl": 100000.0,
+                                       "notes": None, "renda_fixa": 0.1, **mudanca})
+        monkeypatch.setattr(cpg, "load_allocation_targets", pgp.load_allocation_targets)
+        assert pgp.montar_portfolio_global()["versao"] != versao
+        assert cpg._posicoes()[1] != versao
+
+
+def test_sem_alvo_nao_ha_conversa(monkeypatch):
+    _fontes(monkeypatch, alocacao={"targets": {}, "total_brl": None,
+                                   "notes": None, "renda_fixa": None})
+    out = pgp.montar_portfolio_global()
+    assert out["conversa"] is None and out["versao"] is None
+
+
 def test_alocacao_salva_e_mostrada_em_ordem_de_peso(monkeypatch):
     _fontes(monkeypatch)
     aloc = pgp.montar_portfolio_global()["alocacao"]
@@ -218,10 +255,9 @@ def test_sem_leitura_nao_calcula_analise(monkeypatch, _analise_sem_preco):
 
 
 def test_nota_diz_o_que_ficou_no_streamlit():
-    for parte in ("alocação-alvo", "chat"):
-        assert parte in pgp.NOTA
+    assert "alocação-alvo" in pgp.NOTA
     for parte in ("correlação", "fatores", "risco", "papéis", "Black-Litterman",
-                  "recomendações", "aporte"):
+                  "recomendações", "aporte", "chat"):
         assert parte not in pgp.NOTA
 
 
