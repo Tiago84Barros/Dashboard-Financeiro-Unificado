@@ -146,6 +146,8 @@ def test_dados_mercado_usa_as_linhas_do_core(pipeline, proibidos):
     assert corpo["fontes"][2]["O que atualiza"].endswith("…")
     assert corpo["fontes"][2]["Frequência"] == "Manual"
     assert corpo["log"] == [diag.linha_log(lg) for lg in pipeline["logs"]]
+    # Os botões de "Executar fonte": a de frequência manual não ganha botão.
+    assert [e["job"] for e in corpo["executaveis"]] == ["job_teste", "job_dois"]
     assert corpo["log"][0]["Tempo"] == "1.2s" or corpo["log"][0]["Tempo"] == "1.3s"
     assert corpo["log"][1]["Tempo"] == "—" and corpo["log"][1]["Inserts"] == 0
     assert pipeline["chamadas"]["active_only"] is True and pipeline["chamadas"]["limit"] == 20

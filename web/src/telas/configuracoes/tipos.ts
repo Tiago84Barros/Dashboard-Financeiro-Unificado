@@ -222,7 +222,18 @@ export interface DadosMercado {
   }
   fontes?: LinhaFonte[]
   log?: LinhaLog[]
+  /** Fontes com botão "Executar" (as manuais ficam de fora, como no Streamlit). */
+  executaveis?: { job: string; nome: string }[]
 }
+
+/** Uma linha do "Detalhes por job" de uma execução do pipeline. */
+export interface DetalheJob { icone: string; nome: string; inseridos: number; falhas: number; tempo: string; erro: string }
+
+/** Resposta de `POST /api/configuracoes/dados-mercado/executar`. */
+export interface RespostaExecucao { tom: "ok" | "alerta" | "erro"; mensagem: string; detalhes: DetalheJob[] }
+
+/** Resposta de "Inicializar pipeline" e de "Criar N tabela(s)"; os erros já vêm mascarados. */
+export interface RespostaCriacao { ok: boolean; mensagem: string; criadas: string[]; erros: string[] }
 
 export interface CartaoDiag { valor: string; detalhe: string; tom: TomDiag }
 

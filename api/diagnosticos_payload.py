@@ -4,16 +4,14 @@ Só leitura. As linhas, os contadores e os textos saem de
 ``core.diagnostico_ambiente``, a mesma regra que ``views/configuracoes.py``
 usa no Streamlit.
 
-O que a aba do Streamlit faz e esta API NÃO faz, por gravar:
+Este módulo só lê. Os botões que gravam ("Inicializar pipeline", "Atualizar
+tudo", "Forçar atualização", "Executar fonte", "Criar N tabela(s)") moram em
+``api.diagnosticos_acoes``, atrás do token de escrita, desde 13/12/2026.
 
-* ``seed_registry()`` (INSERT ... ON CONFLICT UPDATE no registro do pipeline),
-  que o Streamlit roda ao abrir a aba. Aqui se lê o registro como está;
-* ``ensure_pipeline_tables()`` (o botão "Inicializar pipeline");
-* ``run_updates`` ("Atualizar tudo", "Forçar atualização", "Executar fonte");
-* ``criar_schema`` ("Criar N tabela(s)");
-* a importação de CSV/Excel.
-
-Essas ações seguem no Streamlit até a decisão de segurança do usuário.
+O que a aba do Streamlit faz e a leitura daqui NÃO faz: ``seed_registry()``
+(INSERT ... ON CONFLICT UPDATE no registro do pipeline), que o Streamlit roda
+ao abrir a aba. Aqui se lê o registro como está; ``run_updates`` semeia antes
+de rodar. A importação de CSV/Excel segue no Streamlit por enquanto.
 
 Nenhum valor de variável de ambiente sai daqui: o diagnóstico de conexão é
 booleano, os avisos de ambiente só nomeiam variáveis (``Settings.validate``),
@@ -82,6 +80,13 @@ def montar_dados_mercado() -> dict[str, Any]:
         "conferido": True,
         "resumo": diag.resumo_fontes(registry, ultima),
         "fontes": [diag.linha_fonte(s) for s in registry],
+        # Os botões de "Executar fonte individualmente": as de frequência
+        # manual não rodam pelo orquestrador e não ganham botão inerte.
+        "executaveis": [
+            {"job": str(it.get("job_name", "")),
+             "nome": str(it.get("source_name") or it.get("job_name") or "?")}
+            for it in diag.fontes_executaveis(registry)
+        ],
         "log": [diag.linha_log(lg) for lg in logs],
     }
 

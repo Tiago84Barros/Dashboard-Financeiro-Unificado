@@ -1,13 +1,15 @@
-import { CarregaDados } from "@/kit/CarregaDados"
+import { useState } from "react"
 import { KpiCard } from "@/kit/KpiCard"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import type { Tom } from "@/types"
-import { buscarBanco } from "./api"
+import { type Acao, deCriacao, useAcao } from "./acoes"
+import { buscarBanco, criarTabelas } from "./api"
+import { estiloSuave } from "./estilos"
+import { Releitura } from "./Releitura"
 import { Aviso, Secao } from "./SecaoDiag"
 import type { Banco, CapacidadeBanco } from "./tipos"
 import { tomDoDiag } from "./tomDiag"
-
-const estiloSuave = { color: "var(--texto-suave)" }
+import { ComConfirmacao, MostraSaida } from "./ui"
 
 type Maior = { tabela: string; mb: number; bytes: number }
 
@@ -100,7 +102,7 @@ function Capacidade({ cap }: { cap: CapacidadeBanco }) {
   )
 }
 
-function Schema({ schema }: { schema: Banco["schema"] }) {
+function Schema({ schema, acao }: { schema: Banco["schema"]; acao: Acao }) {
   return (
     <Secao titulo="Integridade do schema" texto="Compare a estrutura instalada com as tabelas esperadas pelo aplicativo."
            selo="Verificação">
@@ -122,23 +124,28 @@ function Schema({ schema }: { schema: Banco["schema"] }) {
           ) : (
             <>
               <p className="text-sm" style={estiloSuave}>Ausentes: {schema.ausentes.join(", ")}</p>
-              <p className="text-xs" style={estiloSuave}>Criar as tabelas ausentes continua no app Streamlit.</p>
+              <ComConfirmacao rotulo={`Criar ${schema.ausentes.length} tabela(s)`} sim="Sim, criar"
+                              pergunta={`Criar no banco as ${schema.ausentes.length} tabela(s) ausente(s)?`}
+                              desabilitado={acao.rodando !== null}
+                              aoConfirmar={() => acao.rodar("criar", async () => deCriacao(await criarTabelas()))} />
+              {acao.rodando === "criar" && <p role="status" className="text-sm" style={estiloSuave}>Criando tabelas…</p>}
             </>
           )}
+          <MostraSaida saida={acao.saida} />
         </>
       )}
     </Secao>
   )
 }
 
-function Corpo({ dados }: { dados: Banco }) {
+function Corpo({ dados, acao }: { dados: Banco; acao: Acao }) {
   return (
     <div className="space-y-4">
       <Conexao c={dados.conexao} />
       {dados.conexao.configurado && (
         <>
           {dados.capacidade && <Capacidade cap={dados.capacidade} />}
-          <Schema schema={dados.schema} />
+          <Schema schema={dados.schema} acao={acao} />
         </>
       )}
     </div>
@@ -146,13 +153,16 @@ function Corpo({ dados }: { dados: Banco }) {
 }
 
 export function BancoApp() {
+  const [versao, setVersao] = useState(0)
+  const acao = useAcao(() => setVersao((v) => v + 1))
   return (
     <>
       <p className="mb-1 text-sm" style={estiloSuave}>Verifique conexão, capacidade e schema do banco.</p>
       <p className="mb-3 text-xs" style={estiloSuave}>
-        Somente leitura. Criar tabelas e importar arquivos (CSV/Excel) continuam no app Streamlit.
+        Criar as tabelas ausentes grava no banco e pede confirmação. Importar arquivos (CSV/Excel) continua no app
+        Streamlit.
       </p>
-      <CarregaDados buscar={buscarBanco}>{(dados) => <Corpo dados={dados} />}</CarregaDados>
+      <Releitura buscar={buscarBanco} versao={versao}>{(dados) => <Corpo dados={dados} acao={acao} />}</Releitura>
     </>
   )
 }

@@ -629,12 +629,12 @@ def _render_atualizacao() -> None:
         )
         if st.button("Inicializar pipeline", type="primary"):
             with st.spinner("Criando tabelas..."):
-                res = ensure_pipeline_tables()
-            if res.get("ok"):
-                st.success("Pipeline inicializado.")
+                saida = diag.resultado_criacao(ensure_pipeline_tables())
+            if saida["ok"]:
+                st.success(diag.PIPELINE_INICIALIZADO)
                 st.rerun()
             else:
-                for e in res.get("erros", []):
+                for e in saida["erros"]:
                     st.error(e)
         return
 
@@ -757,36 +757,24 @@ def _executar_pipeline(update_group: str, force: bool) -> None:
     with st.spinner(f"Executando {label}…"):
         resultado = run_updates(update_group=update_group, force=force)
 
-    status = resultado.get("status", "?")
-    ok     = resultado.get("success_count", 0)
-    falhou = resultado.get("failed_count", 0)
-    skip   = resultado.get("skipped_count", 0)
-    total  = resultado.get("total_jobs", 0)
-
-    if status == "success":
-        st.success(f"✅ {ok}/{total} concluídos · {skip} pulados por frequência")
-    elif status == "partial_success":
-        st.warning(f"🟡 {ok} OK · {falhou} com falha · {skip} pulados")
-    elif status == "error":
-        st.error(resultado.get("error", "Erro desconhecido"))
+    # Mensagem e detalhe saem de ``core.diagnostico_ambiente``: a web mostra
+    # o mesmo texto para a mesma execução.
+    saida = diag.resultado_execucao(resultado)
+    {"ok": st.success, "alerta": st.warning}.get(saida["tom"], st.error)(saida["mensagem"])
+    if resultado.get("status") == "error":
         return
-    else:
-        st.error(f"❌ {falhou}/{total} falharam")
 
-    results = resultado.get("results", [])
-    if results:
+    if saida["detalhes"]:
         with st.expander("Detalhes por job"):
-            _ICON = {"success": "✅", "partial_success": "🟡", "skipped": "⚪", "failed": "❌"}
-            for r in results:
-                s = r.get("status", "?")
+            for d in saida["detalhes"]:
                 st.markdown(
-                    f"{_ICON.get(s, '?')} **{r.get('source_name', r.get('job_name', '?'))}** — "
-                    f"{r.get('records_inserted', 0)} inseridos · "
-                    f"{r.get('records_failed', 0)} falhas · "
-                    f"{r.get('execution_time_seconds', 0):.1f}s"
+                    f"{d['icone']} **{d['nome']}** — "
+                    f"{d['inseridos']} inseridos · "
+                    f"{d['falhas']} falhas · "
+                    f"{d['tempo']}"
                 )
-                if r.get("error_message"):
-                    st.caption(f"Erro: {r['error_message'][:120]}")
+                if d["erro"]:
+                    st.caption(f"Erro: {d['erro']}")
 
     st.rerun()
 
@@ -956,13 +944,12 @@ def _render_storage_health(*, show_header: bool = True) -> None:
 def _executar_criar_schema() -> None:
     from etl.schema_setup import criar_schema
     with st.spinner("Criando tabelas…"):
-        result = criar_schema()
-    if result["ok"]:
-        criadas = result.get("criadas", [])
-        st.success(f"Criadas: {', '.join(criadas)}" if criadas else "Nenhuma tabela nova.")
+        saida = diag.resultado_criacao(criar_schema())
+    if saida["ok"]:
+        st.success(saida["mensagem"])
     else:
-        st.error("Erros ao criar schema:")
-        for e in result["erros"]:
+        st.error(saida["mensagem"])
+        for e in saida["erros"]:
             st.code(e)
     st.rerun()
 

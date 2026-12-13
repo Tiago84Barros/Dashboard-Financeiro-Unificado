@@ -7,7 +7,10 @@ de um texto.
 
 Tudo é só leitura e sem Streamlit. O que grava -- semear o registro do
 pipeline, rodar um job, criar tabela, importar arquivo -- fica fora deste
-módulo e continua só no Streamlit.
+módulo: o Streamlit e a API local (desde 13/12/2026, ``api/diagnosticos_acoes.py``)
+chamam as mesmas funções de ``data_pipeline`` e ``etl``. Daqui saem só os textos
+do resultado (``resultado_execucao``, ``resultado_criacao``), para as duas
+telas dizerem a mesma coisa sobre a mesma execução.
 
 Mensagem de erro de job passa por ``core.seguranca.segredos.mascarar`` antes
 de virar linha: ela vem de exceção de API externa e pode carregar URL com
@@ -188,3 +191,61 @@ def resumo_schema(presenca: dict[str, bool], esperadas: list[str] | tuple[str, .
         "existentes": existentes,
         "ausentes": [t for t in esperadas if not presenca.get(t)],
     }
+
+
+PIPELINE_INICIALIZADO = "Pipeline inicializado."
+
+_ICONE_JOB = {"success": "✅", "partial_success": "🟡", "skipped": "⚪", "failed": "❌"}
+
+
+def resultado_execucao(resultado: dict[str, Any]) -> dict[str, Any]:
+    """Mensagem e detalhe por job de uma execução de ``run_updates``.
+
+    ``tom`` segue ``st.success``/``st.warning``/``st.error``: ``ok``, ``alerta``
+    ou ``erro``. Erro de job sai mascarado e cortado em 120 caracteres.
+    """
+    status = resultado.get("status", "?")
+    ok = _inteiro(resultado.get("success_count"))
+    falhou = _inteiro(resultado.get("failed_count"))
+    skip = _inteiro(resultado.get("skipped_count"))
+    total = _inteiro(resultado.get("total_jobs"))
+    if status == "success":
+        tom, msg = "ok", f"✅ {ok}/{total} concluídos · {skip} pulados por frequência"
+    elif status == "partial_success":
+        tom, msg = "alerta", f"🟡 {ok} OK · {falhou} com falha · {skip} pulados"
+    elif status == "error":
+        return {"tom": "erro",
+                "mensagem": erro_seguro(resultado.get("error") or "Erro desconhecido", 300),
+                "detalhes": []}
+    else:
+        tom, msg = "erro", f"❌ {falhou}/{total} falharam"
+    detalhes = []
+    for r in resultado.get("results") or []:
+        try:
+            tempo = float(r.get("execution_time_seconds") or 0)
+        except (TypeError, ValueError):
+            tempo = 0.0
+        detalhes.append({
+            "icone": _ICONE_JOB.get(r.get("status", "?"), "?"),
+            "nome": str(r.get("source_name", r.get("job_name", "?"))),
+            "inseridos": _inteiro(r.get("records_inserted")),
+            "falhas": _inteiro(r.get("records_failed")),
+            "tempo": f"{tempo:.1f}s",
+            "erro": erro_seguro(r.get("error_message"), 120),
+        })
+    return {"tom": tom, "mensagem": msg, "detalhes": detalhes}
+
+
+def resultado_criacao(resultado: dict[str, Any], sucesso: str | None = None) -> dict[str, Any]:
+    """Mensagem de ``criar_schema``/``ensure_pipeline_tables``; erros mascarados.
+
+    ``sucesso`` troca a mensagem de êxito (o "Inicializar pipeline" diz
+    "Pipeline inicializado.", como no Streamlit).
+    """
+    if resultado.get("ok"):
+        criadas = [str(t) for t in resultado.get("criadas") or []]
+        padrao = f"Criadas: {', '.join(criadas)}" if criadas else "Nenhuma tabela nova."
+        return {"ok": True, "mensagem": sucesso or padrao,
+                "criadas": criadas, "erros": []}
+    return {"ok": False, "mensagem": "Erros ao criar schema:", "criadas": [],
+            "erros": [erro_seguro(e, 500) for e in resultado.get("erros") or []]}

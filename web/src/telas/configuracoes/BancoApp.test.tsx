@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { mockarApi } from "@/test/cnpj"
+import { mockarGravacao } from "@/test/gravacao"
 import { BancoApp } from "./BancoApp"
 import type { Banco } from "./tipos"
 
@@ -36,7 +37,30 @@ describe("Banco de dados", () => {
     expect(within(maiores).getByText("12.35")).toBeInTheDocument()
     expect(screen.getByTestId("schema-contagem").textContent).toBe("1/2 tabelas presentes")
     expect(screen.getByText("Ausentes: tabela_dois")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /Criar|Importar/ })).toBeNull()
+    expect(screen.getByRole("button", { name: "Criar 1 tabela(s)" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Importar/ })).toBeNull()
+  })
+
+  it("Criar tabelas pede confirmação, manda confirmar=true e relê", async () => {
+    const api = mockarGravacao({ banco: conectado },
+                               () => ({ corpo: { ok: true, mensagem: "Criadas: tabela_dois", criadas: ["tabela_dois"], erros: [] } }))
+    render(<BancoApp />)
+    fireEvent.click(await screen.findByRole("button", { name: "Criar 1 tabela(s)" }))
+    expect(screen.getByRole("group", { name: "Criar no banco as 1 tabela(s) ausente(s)?" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(api.posts).toHaveLength(0)
+    fireEvent.click(screen.getByRole("button", { name: "Criar 1 tabela(s)" }))
+    fireEvent.click(screen.getByRole("button", { name: "Sim, criar" }))
+    expect(await screen.findByText("Criadas: tabela_dois")).toBeInTheDocument()
+    expect(api.posts).toEqual([{ caminho: "/api/configuracoes/banco/criar-tabelas", corpo: { confirmar: true } }])
+    await waitFor(() => expect(api.gets.filter((g) => g.endsWith("/banco"))).toHaveLength(2))
+  })
+
+  it("schema completo não oferece criar", async () => {
+    mockarApi({ banco: { ...conectado, schema: { total: 2, existentes: 2, ausentes: [] } } })
+    render(<BancoApp />)
+    await screen.findByTestId("banco-schema")
+    expect(screen.queryByRole("button", { name: /Criar/ })).toBeNull()
   })
 
   it("schema completo e avisos de ambiente", async () => {

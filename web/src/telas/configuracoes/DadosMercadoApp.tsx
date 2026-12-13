@@ -1,12 +1,14 @@
-import { CarregaDados } from "@/kit/CarregaDados"
+import { useState } from "react"
 import { KpiCard } from "@/kit/KpiCard"
 import { Tabela, type Coluna } from "@/kit/Tabela"
-import { buscarDadosMercado } from "./api"
+import { type Acao, deCriacao, deExecucao, useAcao } from "./acoes"
+import { buscarDadosMercado, executarPipeline, inicializarPipeline } from "./api"
+import { classeBotao, estiloBotao, estiloPrimario, estiloSuave } from "./estilos"
+import { Releitura } from "./Releitura"
 import { Aviso, Secao } from "./SecaoDiag"
 import type { DadosMercado, LinhaFonte, LinhaLog } from "./tipos"
 import { tomDoDiag } from "./tomDiag"
-
-const estiloSuave = { color: "var(--texto-suave)" }
+import { ComConfirmacao, MostraSaida } from "./ui"
 
 const texto = (chave: keyof LinhaFonte & string, rotulo: string): Coluna<LinhaFonte> =>
   ({ chave, rotulo, valor: (l) => l[chave] })
@@ -52,7 +54,44 @@ function Explicacao({ dados }: { dados: DadosMercado }) {
   )
 }
 
-function Corpo({ dados }: { dados: DadosMercado }) {
+/** "🔄 Atualizar tudo" e "⚡ Forçar atualização", como no Streamlit. */
+function BotoesAtualizar({ acao }: { acao: Acao }) {
+  const ocupado = acao.rodando !== null
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <button type="button" className={classeBotao} style={estiloPrimario} disabled={ocupado}
+              onClick={() => acao.rodar("tudo", async () => deExecucao(await executarPipeline()))}>
+        {acao.rodando === "tudo" ? "Executando pipeline…" : "🔄 Atualizar tudo"}
+      </button>
+      <button type="button" className={classeBotao} style={estiloBotao} disabled={ocupado}
+              title="Ignora o controle de frequência e executa todos os jobs agora"
+              onClick={() => acao.rodar("forcar", async () => deExecucao(await executarPipeline(undefined, true)))}>
+        {acao.rodando === "forcar" ? "Executando pipeline…" : "⚡ Forçar atualização"}
+      </button>
+    </div>
+  )
+}
+
+/** "▶ Executar fonte individualmente": só as fontes não manuais; roda sempre forçada. */
+function PorFonte({ dados, acao }: { dados: DadosMercado; acao: Acao }) {
+  const executaveis = dados.executaveis ?? []
+  if (!executaveis.length) return null
+  return (
+    <details className="rounded-md border px-3 py-2" style={{ borderColor: "var(--borda)" }}>
+      <summary className="cursor-pointer text-sm font-medium">▶ Executar fonte individualmente</summary>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        {executaveis.map((f) => (
+          <button key={f.job} type="button" className={classeBotao} style={estiloBotao} disabled={acao.rodando !== null}
+                  onClick={() => acao.rodar(`fonte:${f.job}`, async () => deExecucao(await executarPipeline(f.job)))}>
+            {acao.rodando === `fonte:${f.job}` ? `Executando ${f.nome}…` : f.nome}
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+function Corpo({ dados, acao }: { dados: DadosMercado; acao: Acao }) {
   if (!dados.disponivel) {
     return (
       <div className="space-y-4">
@@ -75,10 +114,12 @@ function Corpo({ dados }: { dados: DadosMercado }) {
   if (!dados.pipeline_pronto) {
     return (
       <div className="space-y-4">
-        <Aviso tom="alerta">
-          As tabelas do pipeline ainda não foram criadas. Isso acontece uma única vez. O botão “Inicializar pipeline”
-          continua no app Streamlit.
-        </Aviso>
+        <Aviso tom="alerta">As tabelas do pipeline ainda não foram criadas. Isso acontece uma única vez.</Aviso>
+        <ComConfirmacao rotulo="Inicializar pipeline" sim="Sim, criar as tabelas"
+                        pergunta="Criar agora as tabelas do pipeline no banco?" desabilitado={acao.rodando !== null}
+                        aoConfirmar={() => acao.rodar("inicializar", async () => deCriacao(await inicializarPipeline()))} />
+        {acao.rodando === "inicializar" && <p role="status" className="text-sm" style={estiloSuave}>Criando tabelas…</p>}
+        <MostraSaida saida={acao.saida} />
         <Explicacao dados={dados} />
       </div>
     )
@@ -88,6 +129,8 @@ function Corpo({ dados }: { dados: DadosMercado }) {
   const log = dados.log ?? []
   return (
     <div className="space-y-4">
+      <BotoesAtualizar acao={acao} />
+      <MostraSaida saida={acao.saida} />
       {r && (
         <div className="grid gap-3 sm:grid-cols-3">
           <KpiCard id="fontes-ok" titulo="Fontes OK" valor={String(r.ok)} detalhe={r.detalhe_ok} tom="positivo" />
@@ -98,12 +141,13 @@ function Corpo({ dados }: { dados: DadosMercado }) {
         </div>
       )}
       <Explicacao dados={dados} />
+      <PorFonte dados={dados} acao={acao} />
       <Secao titulo="Fontes monitoradas" texto="Uma linha por fonte ativa do registro do pipeline." selo={`${fontes.length} fontes`}>
         {fontes.length ? (
           <Tabela rotulo="Fontes monitoradas" colunas={COLUNAS_FONTES} linhas={fontes}
                   idLinha={(l) => `${l["O que atualiza"]}|${l["Frequência"]}|${fontes.indexOf(l)}`} alturaMax={480} />
         ) : (
-          <p className="text-sm" style={estiloSuave}>Nenhuma fonte registrada ainda.</p>
+          <p className="text-sm" style={estiloSuave}>Nenhuma fonte registrada ainda. Clique em <strong>Atualizar tudo</strong> para inicializar.</p>
         )}
       </Secao>
       <Secao titulo="Execuções recentes" texto="As últimas execuções do pipeline, da mais nova para a mais antiga." selo={`${log.length} execuções`}>
@@ -119,15 +163,17 @@ function Corpo({ dados }: { dados: DadosMercado }) {
 }
 
 export function DadosMercadoApp() {
+  const [versao, setVersao] = useState(0)
+  const acao = useAcao(() => setVersao((v) => v + 1))
   return (
     <>
       <p className="mb-1 text-sm" style={estiloSuave}>
         Acompanhe a atualização de cotações, fundamentos e indicadores macroeconômicos.
       </p>
       <p className="mb-3 text-xs" style={estiloSuave}>
-        Somente leitura. Rodar a atualização (tudo, forçada ou por fonte) continua no app Streamlit.
+        Os botões rodam o pipeline nesta máquina e gravam no banco; uma execução por vez.
       </p>
-      <CarregaDados buscar={buscarDadosMercado}>{(dados) => <Corpo dados={dados} />}</CarregaDados>
+      <Releitura buscar={buscarDadosMercado} versao={versao}>{(dados) => <Corpo dados={dados} acao={acao} />}</Releitura>
     </>
   )
 }
