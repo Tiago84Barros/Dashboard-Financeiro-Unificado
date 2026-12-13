@@ -15,7 +15,9 @@ export function useSecoesOcultas(): ReadonlySet<string> {
   useEffect(() => {
     let vivo = true
     const ler = () => {
-      buscarSecoes()
+      // Promise.resolve().then: até um erro síncrono vira "mostra todas", nunca derruba o menu.
+      Promise.resolve()
+        .then(buscarSecoes)
         .then((s) => {
           if (!vivo) return
           const fixas = new Set(s.fixas.map((f) => f.modulo))

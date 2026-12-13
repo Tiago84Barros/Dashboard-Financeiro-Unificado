@@ -2,7 +2,12 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { dashboardFixture } from "@/test/fixture"
 
-vi.mock("@/lib/api", () => ({ buscarDashboard: vi.fn().mockResolvedValue(dashboardFixture) }))
+// Sem a leitura das seções ocultas (API fora), o menu mostra todas.
+vi.mock("@/lib/api", () => ({
+  buscarDashboard: vi.fn().mockResolvedValue(dashboardFixture),
+  buscarJson: vi.fn().mockRejectedValue(new Error("API fora")),
+  postarJson: vi.fn(),
+}))
 
 import App from "./App"
 
