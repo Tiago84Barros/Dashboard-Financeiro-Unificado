@@ -185,7 +185,7 @@ def cartao_credito_limpar(corpo: FiltrosCartao) -> dict:
 # ── Chat de um ativo (análise da empresa americana ou da B3) ────────────────
 
 # Mercado com chat na web; outro leva 422.
-Mercado = Annotated[Literal["us", "b3"], Path()]
+Mercado = Annotated[Literal["us", "b3", "fii"], Path()]
 # Símbolo da vitrine (BRK.B, BF-B, PETR4): fora do formato leva 422.
 Simbolo = Annotated[str, Path(pattern=r"^[A-Za-z0-9.\-]{1,12}$")]
 

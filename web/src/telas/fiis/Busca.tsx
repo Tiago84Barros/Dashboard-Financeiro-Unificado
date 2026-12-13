@@ -1,5 +1,6 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { Chat } from "@/kit/Chat"
 import { GraficoBarras } from "@/kit/GraficoBarras"
 import { GraficoLinha } from "@/kit/GraficoLinha"
 import { KpiCard } from "@/kit/KpiCard"
@@ -7,7 +8,7 @@ import { Tabela, type Coluna } from "@/kit/Tabela"
 import { dataCompleta, decimal, mesAno, percentualDeFracao } from "@/lib/format"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
-import { buscarBuscaFii } from "./api"
+import { buscarBuscaFii, buscarChatAtivoFii, enviarChatAtivoFii, limparChatAtivoFii } from "./api"
 import type { BuscaFii, ImoveisFii, LinhaImovel, PontoSerie } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -155,10 +156,27 @@ function Painel({ d }: { d: BuscaFii }) {
             <Subtitulo>🧭 Relatório do analista</Subtitulo>
             <p className="text-sm" style={suave}>{d.nota_relatorio}</p>
           </section>
+          {d.ticker && <ChatAtivo ticker={d.ticker} />}
         </>
       )}
       <DetalhesTecnicos detalhes={d.detalhes} />
     </div>
+  )
+}
+
+/** O chat do FII fecha a Busca, como no Streamlit; uma conversa por fundo. */
+function ChatAtivo({ ticker }: { ticker: string }) {
+  return (
+    <CarregaDados buscar={() => buscarChatAtivoFii(ticker)} chave={`chat-ativo-fii-${ticker}`}>
+      {(info) => (
+        <Chat
+          info={info}
+          rotulo={`Chat sobre ${ticker}`}
+          enviar={(pergunta) => enviarChatAtivoFii(ticker, pergunta)}
+          limpar={() => limparChatAtivoFii(ticker)}
+        />
+      )}
+    </CarregaDados>
   )
 }
 

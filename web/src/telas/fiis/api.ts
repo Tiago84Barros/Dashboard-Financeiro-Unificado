@@ -1,4 +1,5 @@
-import { buscarJson } from "@/lib/api"
+import type { ChatInfo, RespostaChat } from "@/kit/Chat"
+import { buscarJson, postarJson } from "@/lib/api"
 import type {
   AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemIntegrada, MontagemLiquidez, RetrospectivaFii,
   SpecIntegrada, ValidacaoFii,
@@ -29,6 +30,13 @@ export function buscarBuscaFii(ticker = "") {
   const q = ticker ? `?${new URLSearchParams({ ticker })}` : ""
   return buscarJson<BuscaFii>(`/api/fiis/busca${q}`)
 }
+
+/** Chat do FII aberto na Busca de ativo; o contexto é montado no servidor. */
+const chatAtivo = (ticker: string) => `/api/chat/ativo/fii/${encodeURIComponent(ticker)}`
+export const buscarChatAtivoFii = (ticker: string) => buscarJson<ChatInfo>(chatAtivo(ticker))
+export const enviarChatAtivoFii = (ticker: string, pergunta: string) =>
+  postarJson<RespostaChat>(`${chatAtivo(ticker)}/mensagem`, { pergunta })
+export const limparChatAtivoFii = (ticker: string) => postarJson<{ ok: boolean }>(`${chatAtivo(ticker)}/limpar`)
 
 /** Aba 💼 Carteira-modelo: textos, padrões e limites dos controles (não lê dado). */
 export const buscarCarteiraSpec = () => buscarJson<CarteiraSpec>("/api/fiis/carteira/liquidez")

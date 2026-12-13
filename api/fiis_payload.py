@@ -11,8 +11,8 @@ A API não grava nada: o que o Streamlit registra como lacuna vai aqui nas
 listas ``avisos`` e ``detalhes``. A Carteira-modelo por liquidez mora em
 ``api.fiis_carteira_payload``, a seleção integrada em
 ``api.fiis_carteira_integrada`` e a Retrospectiva em ``api.fiis_retrospectiva``;
-salvar a carteira, o relatório do analista e o chat de FIIs ficam no Streamlit
-nesta etapa.
+salvar a carteira, o relatório do analista e o chat da Carteira-modelo ficam
+no Streamlit nesta etapa; o chat do FII mora em ``api.chat_ativo``.
 """
 from __future__ import annotations
 
@@ -36,13 +36,14 @@ proteger_logger(_log)
 
 NOTA = ("Na web, esta tela lê as quatro abas: FIIs Disponíveis, Busca de ativo, "
         "Carteira-modelo e Retrospectiva. Salvar a carteira, o mapa de correlação, "
-        "o relatório do analista e o chat seguem no Streamlit.")
-NOTA_RELATORIO = ("O relatório do analista e o chat deste FII seguem no Streamlit, "
+        "o relatório do analista e o chat da Carteira-modelo seguem no Streamlit; "
+        "o chat do FII conversa aqui, na Busca de ativo.")
+NOTA_RELATORIO = ("O relatório do analista deste FII segue no Streamlit, "
                   "na aba 🔎 Busca de ativo.")
 AVISO_TICKER_FORA = "{tk} não está entre os FIIs da vitrine; a busca mostra o primeiro da lista."
 AVISO_FALHA_VALIDACAO = "A validação da metodologia de FIIs não pôde ser lida agora."
 AVISO_FALHA_LEITURA = "O universo de FIIs não pôde ser lido agora."
-AVISO_FALHA_IMOVEIS = "A lista de imóveis deste FII não pôde ser lida agora."
+AVISO_FALHA_IMOVEIS = fii_tela.AVISO_FALHA_IMOVEIS
 
 # Mesmo TTL do ``st.cache_data`` de ``design.componentes._universo_cacheado``:
 # ``universo_fii`` leva cerca de 1,6 s e não muda a cada clique de filtro.
@@ -273,7 +274,7 @@ def _imoveis(out: dict[str, Any], d: pd.Series, tk: str, tipo: str) -> None:
                           "resumo": None, "linhas": [], "por_regiao": []}
         return
     try:
-        imoveis = _mr.load_fii_imoveis(tk)
+        imoveis = fii_tela.exigir_leitura(_mr.load_fii_imoveis(tk))
     except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
         _log.warning("Falha ao ler os imóveis do FII", exc_info=True)
         out["avisos"].append(AVISO_FALHA_IMOVEIS)
@@ -320,10 +321,10 @@ def montar_busca(ticker: str | None = None) -> dict[str, Any]:
     out["ticker"] = tk
 
     try:
-        d = _mr.load_fii_one(tk)
+        d = fii_tela.exigir_leitura(_mr.load_fii_one(tk))
     except Exception as exc:  # noqa: BLE001 - fonte nomeada, nunca some
         _log.warning("Falha ao ler o detalhe do FII", exc_info=True)
-        out["avisos"].append(f"O detalhe de {tk} não pôde ser lido agora.")
+        out["avisos"].append(fii_tela.AVISO_FALHA_DETALHE.format(tk=tk))
         out["detalhes"].append(f"Leitura do detalhe: {type(exc).__name__}.")
         out["vazio"] = fii_tela.TEXTO_INDISPONIVEL
         return _json_seguro(out)

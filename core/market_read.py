@@ -1720,7 +1720,11 @@ def load_fii_one(ticker: str) -> pd.Series:
         FROM market.fiis WHERE ticker = :tk
     """, {"tk": tk})
     if df.empty:
-        return pd.Series(dtype=object)
+        # A marca de falha do `_q` vai junto: sem ela, banco fora vira
+        # "fundo sem dados" e a tela afirma ausência onde houve falha.
+        vazio = pd.Series(dtype=object)
+        vazio.attrs.update(df.attrs)
+        return vazio
     df["Ticker"] = _norm_ticker(df["Ticker"])
     for c in ("Preço", "P/VP", "DY_12m", "Liquidez_Diaria", "Patrimonio", "VPA",
               "Cotistas", "Pct_Imoveis", "Pct_Papel", "Pct_Caixa", "Pct_Fundos",

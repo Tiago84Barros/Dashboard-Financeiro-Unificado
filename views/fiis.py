@@ -1202,6 +1202,11 @@ def _tab_busca(df: pd.DataFrame) -> None:
     tk = labels[sel]
 
     d = _mr.load_fii_one(tk)
+    if fii_tela.leitura_falhou(d):
+        # Banco fora não é "fundo sem dados": a falha é nomeada, sem lacuna.
+        st.info(fii_tela.TEXTO_INDISPONIVEL)
+        st.warning(fii_tela.AVISO_FALHA_DETALHE.format(tk=tk))
+        return
     if d is None or d.empty:
         st.info(fii_tela.TEXTO_INDISPONIVEL)
         lacuna = fii_tela.lacuna_sem_dados(tk)
@@ -1300,6 +1305,9 @@ def _tab_busca(df: pd.DataFrame) -> None:
             if not por_reg.empty:
                 st.caption(fii_tela.ROTULO_IMOVEIS_POR_REGIAO)
                 st.bar_chart(por_reg)
+        elif fii_tela.leitura_falhou(imoveis):
+            # Falha de leitura não é coleta pendente; o chat também sabe disso.
+            st.warning(fii_tela.AVISO_FALHA_IMOVEIS)
         else:
             lacuna = fii_tela.lacuna_imoveis_nao_coletados()
             aviso_lacuna(lacuna["texto"], codigo=lacuna["codigo"], entidade=tk)

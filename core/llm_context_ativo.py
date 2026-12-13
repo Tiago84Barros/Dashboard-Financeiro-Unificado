@@ -438,6 +438,10 @@ def build_fii_ativo_context(
         tipo = ""
     if tipo.lower() in _TIPOS_SEM_IMOVEL:
         blocos.append(f"  Vacância e carteira de imóveis não se aplicam ao tipo {tipo}.")
+    elif imoveis is not None and imoveis.attrs.get("load_error"):
+        # Falha de leitura não é carteira vazia: a LLM não pode dizer "sem imóveis".
+        blocos.append("  Carteira de imóveis: a leitura falhou agora (não consultado); "
+                      "não afirme que o fundo não tem imóveis.")
     elif imoveis is not None and not imoveis.empty:
         blocos.append(f"  Carteira de imóveis: {len(imoveis)} ativos cadastrados.")
         col_reg = next((c for c in ("Região", "Regiao", "regiao") if c in imoveis.columns), None)

@@ -1,4 +1,4 @@
-"""Chat do ativo (empresa americana e da B3) na API web (etapa 8). Dado sintético; LLM e banco simulados.
+"""Chat do ativo (empresa americana, da B3 e FII) na API web (etapa 8). Dado sintético; LLM e banco simulados.
 
 Confere as travas da escrita (token, corpo, símbolo), o contexto montado no
 servidor com os mesmos insumos do Streamlit, o histórico gravado só no sucesso
@@ -132,13 +132,25 @@ def test_simbolo_fora_do_formato_leva_422(chat, banco, simbolo):
 
 
 def test_mercado_sem_chat_na_web_leva_422():
-    assert cliente.get("/api/chat/ativo/fii/USAA").status_code == 422
-    r = cliente.post("/api/chat/ativo/fii/USAA/mensagem", json={"pergunta": "oi"},
+    assert cliente.get("/api/chat/ativo/cripto/USAA").status_code == 422
+    r = cliente.post("/api/chat/ativo/cripto/USAA/mensagem", json={"pergunta": "oi"},
                      headers=COM_TOKEN)
     assert r.status_code == 422
     with pytest.raises(ValueError):
-        cha.responder("fii", "USAA", "oi")
-    assert cha.montar_chat("fii", "USAA")["tem_posicoes"] is False
+        cha.responder("cripto", "USAA", "oi")
+    assert cha.montar_chat("cripto", "USAA")["tem_posicoes"] is False
+
+
+def test_ticker_fii_fora_do_formato_nao_abre_chat(chat, banco):
+    # FF.11 passa no formato da rota (é símbolo americano), mas não é ticker de FII.
+    r = _perguntar(rota="/api/chat/ativo/fii/FF.11")
+    assert r.status_code == 422
+    r = cliente.post("/api/chat/ativo/fii/FF.11/limpar", headers=COM_TOKEN)
+    assert r.status_code == 422
+    assert "pergunta" not in chat and banco["conversas"] == {}
+    with pytest.raises(ValueError):
+        cha.responder("fii", "FF-11", "oi")
+    assert cha.montar_chat("fii", "FF-11")["tem_posicoes"] is False
 
 
 def test_ticker_b3_fora_do_formato_leva_422(chat, banco):
@@ -468,3 +480,179 @@ def test_empresa_b3_nao_diz_mais_que_o_chat_fica_no_streamlit():
     from api import empresas_b3_payload as b3
     assert "chat" not in b3.NOTA_STREAMLIT
     assert "chat" not in b3.NOTA.split("Ficam no Streamlit")[1]
+
+
+# -- FII (aba 🔎 Busca de ativo da Seleção de FIIs) -------------------------------------
+
+CHAVE_FII = fluxo.chave_conversa("fii", "FFFF11")
+VITRINE_FII = pd.DataFrame({"Ticker": ["FFFF11", "GGGG11", "CCCC11"],
+                            "Nome": ["Fundo Teste", "Fundo Dois", "Fundo Papel"],
+                            "Tipo": ["", "", "Papel"], "Score": [0.9, 0.8, 0.7],
+                            "P/VP": [0.95, 1.01, 0.9]})
+IMOVEIS = pd.DataFrame({"Imóvel": ["Galpão Teste"], "Região": ["Sudeste"], "Área_m2": [1000.0]})
+
+
+@pytest.fixture
+def chat_fii(chat, monkeypatch):
+    import core.llm_context_ativo as lca
+
+    dados = pd.Series({"Ticker": "FFFF11", "Nome": "Fundo Teste"})
+    monkeypatch.setattr(cha, "_fii", lambda tk: {"nome": "Fundo Teste", "dados": dados,
+                                                 "universo": VITRINE_FII, "imoveis": IMOVEIS})
+
+    def base(ticker, *, user_question, dados, universo, imoveis, relatorio):
+        chat.update(fii=dict(ticker=ticker, user_question=user_question, dados=dados,
+                             universo=universo, imoveis=imoveis, relatorio=relatorio))
+        return "BASE FII"
+
+    monkeypatch.setattr(lca, "build_fii_ativo_context", base)
+    chat["dados_fii"] = dados
+    return chat
+
+
+def test_fii_get_usa_os_textos_e_a_chave_do_mercado(chat_fii, banco):
+    banco["conversas"][CHAVE_FII] = [{"role": "user", "content": "antes"}]
+    out = cliente.get("/api/chat/ativo/fii/ffff11").json()
+    assert out["titulo"] == fluxo.titulo("FFFF11")
+    assert out["placeholder"] == fluxo.placeholder("fii", "FFFF11")
+    assert out["sugestoes"] == list(fluxo.SUGESTOES_PADRAO["fii"])
+    assert out["lembradas"] == 1 and out["tem_posicoes"] is True
+
+
+def test_fii_pergunta_monta_o_contexto_do_streamlit_e_grava(chat_fii, banco):
+    r = _perguntar("E a vacância?", rota="/api/chat/ativo/fii/FFFF11")
+    assert r.status_code == 200
+    assert r.json()["resposta"] == "resposta a E a vacância?"
+    visto = chat_fii["fii"]
+    # Os mesmos insumos de build_fii_ativo_context que a aba 🔎 Busca de ativo passa;
+    # o relatório do FII vai sem setor, como no Streamlit.
+    assert (visto["ticker"], visto["user_question"]) == ("FFFF11", "E a vacância?")
+    assert visto["dados"] is chat_fii["dados_fii"]
+    assert visto["universo"] is VITRINE_FII and visto["imoveis"] is IMOVEIS
+    assert visto["relatorio"] == "RELATÓRIO ('REL', 'FFFF11', 'Fundo Teste', None, 'fii')"
+    assert (chat_fii["base"], chat_fii["mercado"], chat_fii["tk"], chat_fii["nome"]) == (
+        "BASE FII", "fii", "FFFF11", "Fundo Teste")
+    assert "symbol" not in chat_fii and "b3" not in chat_fii
+    assert banco["conversas"][CHAVE_FII][-1] == {"role": "assistant",
+                                                 "content": "resposta a E a vacância?"}
+
+
+def test_fii_limpar_apaga_so_a_conversa_do_ativo(chat_fii, banco):
+    banco["conversas"][CHAVE_FII] = [{"role": "user", "content": "x"}]
+    banco["conversas"][CHAVE] = [{"role": "user", "content": "y"}]
+    r = cliente.post("/api/chat/ativo/fii/FFFF11/limpar", headers=COM_TOKEN)
+    assert r.status_code == 200
+    assert CHAVE_FII not in banco["conversas"] and CHAVE in banco["conversas"]
+
+
+def _fii(monkeypatch, *, universo=VITRINE_FII, detalhe=None, imoveis=None):
+    import core.market_read as mr
+    from api import fiis_payload as fp
+
+    lidos: list[str] = []
+    monkeypatch.setattr(fp, "_ler_universo", lambda out: (
+        None if universo is None else SimpleNamespace(df=universo)))
+
+    def one(tk):
+        lidos.append(f"detalhe {tk}")
+        if detalhe is not None:
+            return detalhe(tk)
+        tipo = VITRINE_FII.set_index("Ticker").loc[tk, "Tipo"]
+        return pd.Series({"Ticker": tk, "Nome": "Nome do cadastro", "Tipo": tipo,
+                          "P/VP": 2.0})
+
+    def imo(tk):
+        lidos.append(f"imoveis {tk}")
+        return imoveis(tk) if imoveis is not None else IMOVEIS
+
+    monkeypatch.setattr(mr, "load_fii_one", one)
+    monkeypatch.setattr(mr, "load_fii_imoveis", imo)
+    return lidos
+
+
+def test_fii_le_o_que_a_tela_le(monkeypatch):
+    lidos = _fii(monkeypatch)
+    out = cha._fii("FFFF11")
+    assert lidos == ["detalhe FFFF11", "imoveis FFFF11"]
+    assert out["universo"] is VITRINE_FII and out["imoveis"] is IMOVEIS
+    # Os KPIs vêm da linha da vitrine, como em kpis_da_vitrine da tela.
+    assert out["dados"]["P/VP"] == 0.95
+    assert out["nome"] == out["dados"]["Nome"]
+
+    # FII de papel não lê imóveis, como a tela.
+    lidos = _fii(monkeypatch)
+    out = cha._fii("CCCC11")
+    assert lidos == ["detalhe CCCC11"] and out["imoveis"].empty
+
+
+def test_fii_fora_da_vitrine_ou_com_falha_vira_mensagem_da_tela(monkeypatch):
+    from api import fiis_payload as fp
+    from api.comum import TelaIndisponivel
+    from core import fii_tela
+
+    def quebra(*a, **k):
+        raise RuntimeError("detalhe-privado")
+
+    _fii(monkeypatch)
+    with pytest.raises(TelaIndisponivel) as erro:
+        cha._fii("ZZZZ11")
+    assert str(erro.value) == cha.AVISO_FII_FORA.format(tk="ZZZZ11")
+
+    _fii(monkeypatch, universo=None)
+    with pytest.raises(TelaIndisponivel, match=fp.AVISO_FALHA_LEITURA):
+        cha._fii("FFFF11")
+
+    _fii(monkeypatch, detalhe=quebra)
+    with pytest.raises(TelaIndisponivel) as erro:
+        cha._fii("FFFF11")
+    assert str(erro.value) == fii_tela.AVISO_FALHA_DETALHE.format(tk="FFFF11")
+    assert "detalhe-privado" not in str(erro.value)
+
+    _fii(monkeypatch, detalhe=lambda tk: pd.Series(dtype=object))
+    with pytest.raises(TelaIndisponivel) as erro:
+        cha._fii("FFFF11")
+    assert str(erro.value) == fii_tela.lacuna_sem_dados("FFFF11")["texto"]
+
+    # Falha dos imóveis não vira "não cadastrada" no contexto: o chat para.
+    _fii(monkeypatch, imoveis=quebra)
+    with pytest.raises(TelaIndisponivel, match=fp.AVISO_FALHA_IMOVEIS):
+        cha._fii("FFFF11")
+
+
+def _vazio_com_falha(tipo=pd.DataFrame):
+    """O que ``market_read._q`` devolve com o banco fora: vazio e marcado."""
+    vazio = tipo(dtype=object) if tipo is pd.Series else tipo()
+    vazio.attrs["load_error"] = "query_failed"
+    return vazio
+
+
+def test_fii_leitura_vazia_com_marca_de_falha_para_o_chat(monkeypatch):
+    """O banco fora não levanta: volta vazio com ``load_error``. Isso é falha,
+    não "fundo sem dados" nem "carteira não cadastrada"."""
+    from api import fiis_payload as fp
+    from api.comum import TelaIndisponivel
+    from core import fii_tela
+
+    _fii(monkeypatch, imoveis=lambda tk: _vazio_com_falha())
+    with pytest.raises(TelaIndisponivel) as erro:
+        cha._fii("FFFF11")
+    assert str(erro.value) == fp.AVISO_FALHA_IMOVEIS
+
+    _fii(monkeypatch, detalhe=lambda tk: _vazio_com_falha(pd.Series))
+    with pytest.raises(TelaIndisponivel) as erro:
+        cha._fii("FFFF11")
+    assert str(erro.value) == fii_tela.AVISO_FALHA_DETALHE.format(tk="FFFF11")
+    assert str(erro.value) != fii_tela.lacuna_sem_dados("FFFF11")["texto"]
+
+
+def test_fii_falha_marcada_nao_chama_a_llm(chat, banco, monkeypatch):
+    _fii(monkeypatch, imoveis=lambda tk: _vazio_com_falha())
+    r = _perguntar("E os imóveis?", rota="/api/chat/ativo/fii/FFFF11")
+    assert r.status_code == 503
+    assert "pergunta" not in chat
+
+
+def test_fii_nao_diz_mais_que_o_chat_do_fundo_fica_no_streamlit():
+    from api import fiis_payload as fp
+    assert "chat" not in fp.NOTA_RELATORIO
+    assert "o chat do FII conversa aqui" in fp.NOTA

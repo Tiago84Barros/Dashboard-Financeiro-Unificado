@@ -206,3 +206,49 @@ def test_texto_sem_imoveis_igual_na_view_e_na_web():
     assert not fii_tela.detem_imoveis("papel")
     web = fii_tela.texto_sem_imoveis("papel")
     assert fii_tela.texto_sem_imoveis("papel", "**") == web.replace("papel", "**papel**", 1)
+
+
+def _marcado(tipo=pd.DataFrame, erro="query_failed"):
+    vazio = tipo(dtype=object) if tipo is pd.Series else tipo()
+    vazio.attrs["load_error"] = erro
+    return vazio
+
+
+def test_leitura_marcada_pelo_q_e_falha_nao_ausencia():
+    import pytest
+
+    assert fii_tela.leitura_falhou(_marcado())
+    assert fii_tela.leitura_falhou(_marcado(pd.Series))
+    assert not fii_tela.leitura_falhou(pd.DataFrame())
+    assert not fii_tela.leitura_falhou(None)
+    limpo = pd.DataFrame({"a": [1]})
+    assert fii_tela.exigir_leitura(limpo) is limpo
+    with pytest.raises(fii_tela.FalhaDeLeitura, match="database_unavailable"):
+        fii_tela.exigir_leitura(_marcado(erro="database_unavailable"))
+
+
+def test_resumo_dos_imoveis_em_falha_nao_vira_zero():
+    ficha = pd.Series({"Num_Imoveis": None})
+    assert fii_tela.resumo_imoveis(ficha, _marcado()) == {
+        "n": "—", "regioes": "—", "area": "—"}
+    ficha = pd.Series({"Num_Imoveis": 7})
+    assert fii_tela.resumo_imoveis(ficha, _marcado())["n"] == 7
+    # Vazio sem marca segue sendo carteira vazia.
+    assert fii_tela.resumo_imoveis(pd.Series({"Num_Imoveis": None}),
+                                   pd.DataFrame())["n"] == 0
+
+
+def test_detalhe_do_fii_vazio_por_falha_guarda_a_marca(monkeypatch):
+    """`load_fii_one` não pode trocar o vazio marcado do `_q` por um vazio limpo."""
+    import core.market_read as mr
+
+    monkeypatch.setattr(mr, "_q", lambda *a, **k: _marcado())
+    mr.load_fii_one.clear()
+    try:
+        d = mr.load_fii_one("ZZZZ11")
+        assert d.empty and fii_tela.leitura_falhou(d)
+        monkeypatch.setattr(mr, "_q", lambda *a, **k: pd.DataFrame())
+        mr.load_fii_one.clear()
+        assert not fii_tela.leitura_falhou(mr.load_fii_one("ZZZZ11"))
+    finally:
+        mr.load_fii_one.clear()
