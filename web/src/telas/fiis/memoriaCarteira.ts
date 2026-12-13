@@ -1,13 +1,21 @@
 import { useRef, useState } from "react"
-import type { AporteLiquidez, MontagemLiquidez } from "./tipos"
+import type { AporteLiquidez, MontagemIntegrada, MontagemLiquidez } from "./tipos"
 
 export type Campo = number | ""
 export type Valores = Record<string, Campo>
+/** Controles da Seleção integrada: números, caixas de marcar e o modo macro. */
+export type ValoresIntegrada = Record<string, Campo | boolean | string>
 
 export type Execucao =
   | { tipo: "ocioso" }
   | { tipo: "rodando" }
   | { tipo: "pronto"; m: MontagemLiquidez; enviados: string }
+  | { tipo: "erro"; mensagem: string }
+
+export type ExecucaoIntegrada =
+  | { tipo: "ocioso" }
+  | { tipo: "rodando" }
+  | { tipo: "pronto"; m: MontagemIntegrada; enviados: string }
   | { tipo: "erro"; mensagem: string }
 
 export type EstadoAporte =
@@ -27,6 +35,10 @@ export function useMemoriaCarteiraFii() {
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
   const [valorAporte, setValorAporte] = useState<Campo>(0)
   const [aporte, setAporte] = useState<EstadoAporte>({ tipo: "ocioso" })
+  const [modo, setModo] = useState<string | null>(null)
+  const [valoresIntegrada, setValoresIntegrada] = useState<ValoresIntegrada | null>(null)
+  const [execucaoIntegrada, setExecucaoIntegrada] = useState<ExecucaoIntegrada>({ tipo: "ocioso" })
+  const rodadaIntegradaRef = useRef(0)
   const rodadaRef = useRef(0)
   const rodadaAporteRef = useRef(0)
   const novaRodada = () => {
@@ -37,7 +49,12 @@ export function useMemoriaCarteiraFii() {
     const n = ++rodadaAporteRef.current
     return () => n === rodadaAporteRef.current
   }
-  return { valores, setValores, execucao, setExecucao, valorAporte, setValorAporte, aporte, setAporte,
+  const novaRodadaIntegrada = () => {
+    const n = ++rodadaIntegradaRef.current
+    return () => n === rodadaIntegradaRef.current
+  }
+  return { modo, setModo, valoresIntegrada, setValoresIntegrada, execucaoIntegrada, setExecucaoIntegrada,
+           novaRodadaIntegrada, valores, setValores, execucao, setExecucao, valorAporte, setValorAporte, aporte, setAporte,
            novaRodada, novaRodadaAporte }
 }
 export type MemoriaCarteiraFii = ReturnType<typeof useMemoriaCarteiraFii>
