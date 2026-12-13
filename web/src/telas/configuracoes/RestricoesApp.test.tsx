@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ItemRestricao, Restricoes } from "./tipos"
 import { RestricoesApp } from "./RestricoesApp"
@@ -48,7 +48,8 @@ const base: Omit<Restricoes, "itens" | "filtro"> = {
 }
 
 /** Servidor falso: devolve a fila que a API filtraria e guarda cada URL pedida. */
-function servidor(responder: (q: URLSearchParams) => ItemRestricao[], extra: Partial<Restricoes> = {}) {
+function servidor(responder: (q: URLSearchParams) => ItemRestricao[],
+                  extra: Partial<Restricoes> | ((n: number) => Partial<Restricoes>) = {}) {
   const pedidos: URL[] = []
   vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
     const url = new URL(entrada)
@@ -56,7 +57,8 @@ function servidor(responder: (q: URLSearchParams) => ItemRestricao[], extra: Par
     const q = url.searchParams
     const filtro = { natureza: q.get("natureza") ?? "Restrição e Erro", situacao: q.get("situacao") ?? ABERTO,
                      tela: q.get("tela") ?? "Todas", busca: q.get("busca") ?? "" }
-    return new Response(JSON.stringify({ ...base, ...extra, filtro, itens: responder(q) }), { status: 200 })
+    const mais = typeof extra === "function" ? extra(pedidos.length) : extra
+    return new Response(JSON.stringify({ ...base, ...mais, filtro, itens: responder(q) }), { status: 200 })
   }))
   return pedidos
 }
@@ -159,6 +161,41 @@ describe("🧭 Restrições (só leitura)", () => {
     await screen.findByRole("table")
     expect(pedidos.some((u) => u.searchParams.get("recarregar") === "true")).toBe(true)
     expect(pedidos.every((u) => u.pathname === "/api/configuracoes/restricoes")).toBe(true)
+  })
+
+  it("Recarregar mantém o filtro escolhido e relê com ele", async () => {
+    const pedidos = servidor((q) => (q.get("natureza") === "Detalhe técnico" ? [d1] : [r1, e1]))
+    render(<RestricoesApp />)
+    await screen.findByRole("table")
+    fireEvent.change(screen.getByLabelText("Natureza"), { target: { value: "Detalhe técnico" } })
+    await screen.findByText("1 de 3 registros.")
+    fireEvent.click(screen.getByRole("button", { name: "↻ Recarregar" }))
+    const q = pedidos[pedidos.length - 1].searchParams
+    expect(q.get("recarregar")).toBe("true")
+    expect(q.get("natureza")).toBe("Detalhe técnico")
+    await waitFor(() => expect(screen.queryByText("Atualizando…")).toBeNull())
+    expect(screen.getByLabelText("Natureza")).toHaveValue("Detalhe técnico")
+    expect(screen.getByText("1 de 3 registros.")).toBeInTheDocument()
+    // Só o pedido do botão relê; o próximo filtro volta a usar o cache.
+    fireEvent.change(screen.getByLabelText("Tela"), { target: { value: "Tela A" } })
+    await waitFor(() => expect(pedidos[pedidos.length - 1].searchParams.get("tela")).toBe("Tela A"))
+    expect(pedidos[pedidos.length - 1].searchParams.get("recarregar")).toBeNull()
+  })
+
+  it("cards, fontes, opções e total vêm da mesma resposta que a fila", async () => {
+    servidor(() => [r1, e1], (n) => (n === 1 ? {} : {
+      total: 4, lido_em: "13/12/2026 10:06",
+      cards: base.cards.map((c, i) => (i === 1 ? { ...c, valor: 2 } : c)),
+      filtros: { ...base.filtros, telas: [...base.filtros.telas, "Tela C"] },
+    }))
+    render(<RestricoesApp />)
+    await screen.findByText("2 de 3 registros.")
+    fireEvent.change(screen.getByLabelText("Situação"), { target: { value: "Todas" } })
+    expect(await screen.findByText("2 de 4 registros.")).toBeInTheDocument()
+    expect(screen.getByTestId("kpi-restricoes-1")).toHaveTextContent("Erros pendentes2")
+    expect(screen.getByText("4 no log")).toBeInTheDocument()
+    expect(within(screen.getByTestId("restricoes-estado")).getByText("13/12/2026 10:06")).toBeInTheDocument()
+    expect(within(screen.getByLabelText("Tela")).getByRole("option", { name: "Tela C" })).toBeInTheDocument()
   })
 
   it("API fora do ar mostra o erro com nova tentativa", async () => {

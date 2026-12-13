@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react"
-import { CarregaDados } from "@/kit/CarregaDados"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useDados } from "@/hooks/useDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { corDoTom } from "@/lib/tons"
 import type { Tom } from "@/types"
@@ -162,62 +162,110 @@ function Seletor({ rotulo, valor, opcoes, mudar }: { rotulo: string; valor: stri
   )
 }
 
-function Painel({ base, recarregar }: { base: Restricoes; recarregar: () => void }) {
-  const [filtro, setFiltro] = useState<FiltroRestricoes>(base.filtro)
-  const [texto, setTexto] = useState(base.filtro.busca)
-  useEffect(() => {
-    const espera = setTimeout(() => setFiltro((f) => (f.busca === texto ? f : { ...f, busca: texto })), ESPERA_BUSCA_MS)
-    return () => clearTimeout(espera)
-  }, [texto])
-  const mudar = (campo: keyof FiltroRestricoes) => (v: string) => setFiltro((f) => ({ ...f, [campo]: v }))
+interface PropsPainel {
+  dados: Restricoes
+  filtro: FiltroRestricoes
+  texto: string
+  atualizando: boolean
+  mudar: (campo: Exclude<keyof FiltroRestricoes, "busca">) => (v: string) => void
+  digitar: (v: string) => void
+  recarregar: () => void
+}
 
+/** Tudo o que o painel mostra (fontes, cards, opções, total e fila) vem da MESMA resposta. */
+function Painel({ dados, filtro, texto, atualizando, mudar, digitar, recarregar }: PropsPainel) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <dl className="flex flex-wrap gap-2" data-testid="restricoes-estado">
-          {base.fontes.map((f) => <Chip key={f.nome} rotulo={f.nome} valor={f.estado} tom={f.ok ? "positivo" : "negativo"} />)}
-          <Chip rotulo="lido em" valor={base.lido_em} tom="neutro" />
-          <Chip rotulo="cache" valor={`${base.cache_min} min`} tom="neutro" />
+          {dados.fontes.map((f) => <Chip key={f.nome} rotulo={f.nome} valor={f.estado} tom={f.ok ? "positivo" : "negativo"} />)}
+          <Chip rotulo="lido em" valor={dados.lido_em} tom="neutro" />
+          <Chip rotulo="cache" valor={`${dados.cache_min} min`} tom="neutro" />
         </dl>
-        <button type="button" onClick={recarregar} title="Relê o log local e o do Supabase, ignorando o cache."
-                className="rounded-md border px-3 py-1.5 text-sm" style={{ ...cartao, color: "var(--texto)" }}>
-          ↻ Recarregar
-        </button>
+        <div className="flex items-center gap-3">
+          {atualizando && <span role="status" className="text-sm" style={estiloSuave}>Atualizando…</span>}
+          <button type="button" onClick={recarregar} title="Relê o log local e o do Supabase, ignorando o cache."
+                  className="rounded-md border px-3 py-1.5 text-sm" style={{ ...cartao, color: "var(--texto)" }}>
+            ↻ Recarregar
+          </button>
+        </div>
       </div>
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Contagens">
-        {base.cards.map((c, n) => (
+        {dados.cards.map((c, n) => (
           <KpiCard key={c.rotulo} id={`restricoes-${n}`} titulo={c.rotulo} valor={String(c.valor)} detalhe={c.texto} tom={tomDe(c.tom)} />
         ))}
       </section>
 
-      {base.total === 0 ? (
+      {dados.total === 0 ? (
         <p role="note" className="rounded-lg border p-4 text-sm" style={cartao}>✅ Nenhuma restrição registrada até agora.</p>
       ) : (
         <Banda titulo="Fila de itens"
                texto="Natureza, situação e tela filtram a lista; a busca varre a mensagem e o código. A ordem é a do corretor: maior prioridade primeiro."
-               selo={`${base.total} no log`}>
+               selo={`${dados.total} no log`}>
           <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4" style={cartao}>
-            <Seletor rotulo="Natureza" valor={filtro.natureza} opcoes={base.filtros.naturezas.map((o) => o.rotulo)} mudar={mudar("natureza")} />
-            <Seletor rotulo="Situação" valor={filtro.situacao} opcoes={base.filtros.situacoes.map((o) => o.rotulo)} mudar={mudar("situacao")} />
-            <Seletor rotulo="Tela" valor={filtro.tela} opcoes={base.filtros.telas} mudar={mudar("tela")} />
+            <Seletor rotulo="Natureza" valor={filtro.natureza} opcoes={dados.filtros.naturezas.map((o) => o.rotulo)} mudar={mudar("natureza")} />
+            <Seletor rotulo="Situação" valor={filtro.situacao} opcoes={dados.filtros.situacoes.map((o) => o.rotulo)} mudar={mudar("situacao")} />
+            <Seletor rotulo="Tela" valor={filtro.tela} opcoes={dados.filtros.telas} mudar={mudar("tela")} />
             <label className="flex flex-col gap-1 text-sm">
               <span style={estiloSuave}>Buscar no texto ou no código</span>
-              <input type="search" value={texto} maxLength={200} onChange={(e) => setTexto(e.target.value)}
+              <input type="search" value={texto} maxLength={200} onChange={(e) => digitar(e.target.value)}
                      className="rounded-md border px-2 py-1.5" style={{ ...cartao, color: "var(--texto)" }} />
             </label>
           </div>
-          <CarregaDados buscar={() => buscarRestricoes(filtro)} chave={`${base.lido_em}|${JSON.stringify(filtro)}`}>
-            {(dados) => <Fila dados={dados} />}
-          </CarregaDados>
+          <Fila dados={dados} />
         </Banda>
       )}
     </div>
   )
 }
 
+function Carregando() {
+  return <p role="status" style={estiloSuave}>Carregando…</p>
+}
+
+function Falha({ mensagem, tentar }: { mensagem: string; tentar: () => void }) {
+  return (
+    <div role="alert" style={{ color: "var(--cor-negativo)" }}>
+      <p>Não foi possível carregar: {mensagem}</p>
+      <button type="button" onClick={tentar} className="mt-2 rounded-md border px-3 py-1.5 text-sm"
+              style={{ ...cartao, color: "var(--texto)" }}>
+        Tentar de novo
+      </button>
+    </div>
+  )
+}
+
 export function RestricoesApp() {
+  // O filtro mora acima da busca: recarregar ou trocar o filtro nunca o perde.
+  // null = ainda não escolhido; vale o padrão que a API devolve na 1ª leitura.
+  const [escolha, setEscolha] = useState<FiltroRestricoes | null>(null)
+  const [texto, setTexto] = useState("")
   const [recarga, setRecarga] = useState(0)
+  const recargaFeita = useRef(0)
+  // Última resposta boa: fica na tela enquanto a próxima chega (os filtros não somem).
+  const [dados, setDados] = useState<Restricoes | null>(null)
+
+  const { estado, recarregar: tentarDeNovo } = useDados(() => {
+    const reler = recarga > recargaFeita.current
+    recargaFeita.current = recarga
+    return buscarRestricoes(escolha ?? undefined, reler)
+  }, `${recarga}|${JSON.stringify(escolha)}`)
+  if (estado.tipo === "ok" && estado.dados !== dados) setDados(estado.dados)
+
+  const padrao = dados?.filtro ?? null
+  const vigente = escolha ?? padrao
+  useEffect(() => {
+    const espera = setTimeout(() => setEscolha((f) => {
+      const atual = f ?? padrao
+      return !atual || atual.busca === texto ? f : { ...atual, busca: texto }
+    }), ESPERA_BUSCA_MS)
+    return () => clearTimeout(espera)
+  }, [texto, padrao])
+  const mudar = (campo: Exclude<keyof FiltroRestricoes, "busca">) => (v: string) => {
+    if (vigente) setEscolha({ ...vigente, [campo]: v, busca: texto })
+  }
+
   return (
     <div className="space-y-4">
       <header>
@@ -230,9 +278,14 @@ export function RestricoesApp() {
           aceitar, corrigir ou acompanhar.
         </p>
       </header>
-      <CarregaDados buscar={() => buscarRestricoes(undefined, recarga > 0)} chave={String(recarga)}>
-        {(base) => <Painel base={base} recarregar={() => setRecarga((r) => r + 1)} />}
-      </CarregaDados>
+      {estado.tipo === "erro" ? (
+        <Falha mensagem={estado.mensagem} tentar={tentarDeNovo} />
+      ) : dados ? (
+        <Painel dados={dados} filtro={vigente ?? dados.filtro} texto={texto} atualizando={estado.tipo === "carregando"}
+                mudar={mudar} digitar={setTexto} recarregar={() => setRecarga((r) => r + 1)} />
+      ) : (
+        <Carregando />
+      )}
     </div>
   )
 }
