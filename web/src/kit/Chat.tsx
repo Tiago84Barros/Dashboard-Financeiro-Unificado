@@ -1,0 +1,160 @@
+import { useId, useRef, useState, type FormEvent } from "react"
+import { TextoSimples } from "./TextoSimples"
+
+/** Textos da conversa que a API manda (GET); nada aqui é decidido no navegador. */
+export interface ChatInfo {
+  titulo: string
+  tem_posicoes: boolean
+  disponivel: boolean
+  mensagem_indisponivel: string
+  sugestoes: string[]
+  placeholder: string
+  espera: string
+  rotulo_reais: string
+  ajuda_reais: string
+  cartao: Record<"percentual" | "reais", { titulo: string; texto: string }>
+  /** Quantas mensagens a memória guarda; o texto delas não volta à tela. */
+  lembradas: number
+  aviso_memoria: string | null
+}
+
+export interface RespostaChat {
+  resposta: string
+  aviso_ancoragem: string | null
+  aviso_memoria: string | null
+  lembradas: number
+}
+
+interface Mensagem { papel: "user" | "assistant"; texto: string; aviso?: string | null }
+
+interface Props {
+  info: ChatInfo
+  enviar: (pergunta: string, valoresReais: boolean) => Promise<RespostaChat>
+  limpar: () => Promise<unknown>
+}
+
+const suave = { color: "var(--texto-suave)" }
+const botao = "rounded-md border px-3 py-1.5 text-sm disabled:opacity-50"
+const corBotao = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" }
+
+/** Chat da carteira. Como no Streamlit, a tela mostra só as mensagens desta
+ * visita; a memória guardada vai à LLM pela API, nunca ao navegador. */
+export function Chat({ info, enviar, limpar }: Props) {
+  const [mensagens, setMensagens] = useState<Mensagem[]>([])
+  const [reais, setReais] = useState(false)
+  const [texto, setTexto] = useState("")
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [avisoMemoria, setAvisoMemoria] = useState(info.aviso_memoria)
+  const fim = useRef<HTMLDivElement>(null)
+  const idReais = useId()
+
+  if (!info.tem_posicoes) return null
+
+  const titulo = <h3 className="mb-3 text-base font-semibold">{info.titulo}</h3>
+  if (!info.disponivel) {
+    return (
+      <section aria-label="Chat da carteira" className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
+        {titulo}
+        <p role="status" className="text-sm" style={suave}>{info.mensagem_indisponivel}</p>
+      </section>
+    )
+  }
+
+  async function perguntar(pergunta: string) {
+    const limpa = pergunta.trim()
+    if (!limpa || ocupado) return
+    setErro(null)
+    setOcupado(true)
+    setMensagens((m) => [...m, { papel: "user", texto: limpa }])
+    setTexto("")
+    try {
+      const r = await enviar(limpa, reais)
+      setMensagens((m) => [...m, { papel: "assistant", texto: r.resposta, aviso: r.aviso_ancoragem }])
+      setAvisoMemoria(r.aviso_memoria)
+    } catch (e) {
+      // Pergunta sem resposta não fica na conversa (como no Streamlit).
+      setMensagens((m) => m.slice(0, -1))
+      setTexto(limpa)
+      setErro(e instanceof Error ? e.message : String(e))
+    } finally {
+      setOcupado(false)
+      requestAnimationFrame(() => fim.current?.scrollIntoView?.({ block: "nearest" }))
+    }
+  }
+
+  async function apagar() {
+    setErro(null)
+    setOcupado(true)
+    try {
+      await limpar()
+      setMensagens([])
+      setAvisoMemoria(null)
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  function aoEnviar(ev: FormEvent) {
+    ev.preventDefault()
+    void perguntar(texto)
+  }
+
+  const cartao = info.cartao[reais ? "reais" : "percentual"]
+  return (
+    <section aria-label="Chat da carteira" className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
+      {titulo}
+      <label htmlFor={idReais} className="flex items-center gap-2 text-sm" title={info.ajuda_reais}>
+        <input id={idReais} type="checkbox" checked={reais} disabled={ocupado}
+               onChange={(e) => setReais(e.target.checked)} />
+        {info.rotulo_reais}
+      </label>
+      <div data-testid="chat-cartao" className="my-3 rounded-lg border border-l-[3px] px-3.5 py-3"
+           style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderLeftColor: "var(--cor-invest)" }}>
+        <p className="mb-1 text-[0.8rem] font-bold">{cartao.titulo}</p>
+        <p className="text-xs leading-relaxed" style={suave}>{cartao.texto}</p>
+      </div>
+      <div className="flex flex-wrap items-start gap-2">
+        {info.sugestoes.map((s) => (
+          <button key={s} type="button" className={botao} style={corBotao} disabled={ocupado}
+                  onClick={() => void perguntar(s)}>
+            {s}
+          </button>
+        ))}
+        <button type="button" className={`${botao} ml-auto`} style={corBotao} disabled={ocupado}
+                onClick={() => void apagar()}>
+          🗑️ Limpar chat
+        </button>
+      </div>
+
+      <div aria-live="polite" className="mt-4 space-y-3">
+        {mensagens.map((m, i) => (
+          <div key={i} data-papel={m.papel}
+               className={m.papel === "user" ? "ml-auto max-w-[85%] rounded-lg px-3 py-2" : "rounded-lg border px-3 py-2"}
+               style={m.papel === "user" ? { background: "var(--cartao)" } : { borderColor: "var(--borda)" }}>
+            <span className="sr-only">{m.papel === "user" ? "Você:" : "Resposta:"}</span>
+            <TextoSimples texto={m.texto} />
+            {m.aviso && <p className="mt-2 text-xs" style={suave}>{m.aviso}</p>}
+          </div>
+        ))}
+        {ocupado && <p role="status" className="text-sm" style={suave}>{info.espera}</p>}
+        <div ref={fim} />
+      </div>
+      {erro && <p role="alert" className="mt-3 text-sm" style={{ color: "var(--cor-negativo)" }}>{erro}</p>}
+      {avisoMemoria && <p className="mt-3 text-xs" style={suave}>{avisoMemoria}</p>}
+
+      <form onSubmit={aoEnviar} className="mt-4 flex gap-2">
+        <input type="text" aria-label="Sua pergunta" value={texto} maxLength={4000}
+               placeholder={info.placeholder} disabled={ocupado}
+               onChange={(e) => setTexto(e.target.value)}
+               className="min-w-0 flex-1 rounded-md border px-3 py-2 text-sm"
+               style={corBotao} />
+        <button type="submit" className={botao} style={corBotao} disabled={ocupado || !texto.trim()}>
+          Enviar
+        </button>
+      </form>
+    </section>
+  )
+}

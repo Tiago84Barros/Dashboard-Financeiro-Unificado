@@ -1,0 +1,87 @@
+# App4 web — etapa 8: chats de IA (desenho)
+
+Data: 13/12/2026. Continua `2026-12-08-app4-web-migracao-design.md`, que exige
+desenho próprio para qualquer escrita (POST) na API local.
+
+## Decisão do usuário
+
+Os chats da web **gravam o histórico**, como no Streamlit: 30 dias, em
+`user_settings.extra_settings["app4_private_chats_v2"]` (`core/chat_repository.py`).
+É a única escrita da API. Salvar carteira, preço médio, alocação-alvo e
+restaurar versões seguem fora.
+
+## Escrita segura
+
+1. **Token local.** `api/seguranca_escrita.py` gera `TOKEN = secrets.token_urlsafe(32)`
+   a cada partida da API. O front lê em `GET /api/chat/token` e manda no cabeçalho
+   `X-App4-Token`. A comparação usa `secrets.compare_digest`; token errado ou
+   ausente é 403. A rota do token recusa `Origin` fora de `ORIGENS_LOCAIS`
+   (um site de fora não lê o token: o CORS barra a leitura e a rota recusa a
+   origem).
+2. **CORS.** `allow_methods=["GET", "POST"]` e
+   `allow_headers=["Content-Type", "X-App4-Token"]`, só para as origens do Vite.
+   O cabeçalho próprio força o preflight: um formulário de outro site não
+   consegue mandar o POST.
+3. **Só rotas de chat escrevem.** Teste percorre `app.routes`: todo POST mora em
+   `/api/chat/` e depende de `exigir_token`.
+4. **Corpo validado.** Pydantic: `pergunta` de 1 a 4000 caracteres,
+   `valores_reais: bool = False`. Campo a mais é recusado (`extra="forbid"`).
+5. **Identidade do servidor.** O dono vem de `settings.OWNER_USER_ID`, como nas
+   outras rotas; o cliente nunca manda usuário. A assinatura da conversa sai dos
+   tickers que o servidor leu, nunca do cliente.
+6. **Histórico limpo.** Mensagens passam por `core.chat_memory._sanitize`
+   (só `user`/`assistant`, texto, 40 mensagens, 12 mil caracteres cada).
+   Pergunta sem resposta não é gravada. Turno respondido que o banco não
+   guardou (leitura ou gravação falhou) fica em memória do processo, como a
+   sessão do Streamlit, e entra na próxima pergunta até uma gravação dar certo.
+7. **Sem segredo na resposta nem no log.** Falha vira texto fixo em português.
+   O log `api` leva só a classe do erro: a exceção do banco carrega os
+   parâmetros do SQL, que são a própria conversa.
+8. **Mesmo crédito do Streamlit.** O pedido roda marcado por
+   `core.llm_b3.pedido_interativo`: o Claude atende o chat da web como atende
+   quem está na tela do Streamlit. Rotina e job nunca usam a marca.
+
+## Uma regra, dois caminhos
+
+`core/chat_carteira_fluxo.py` passa a ser o ponto único do chat da carteira:
+sugestões, placeholder, título, `com_veredito`, `responder` e o contexto da
+Visão Geral (`contexto_geral`) e o veredito da carteira
+(`vereditos_da_carteira`, com o analisador injetado). O Streamlit
+(`design/chat_carteira.py`, `views/investimentos.py`) e a API chamam as mesmas
+funções. O contexto segue a premissa máxima: `bloco_contexto_mercado` e a
+varredura do armazém (`bloco_detalhe_armazem`) entram iguais nos dois.
+
+## Rotas (primeiro PR: Visão Geral)
+
+- `GET  /api/chat/carteira/geral` — título, sugestões, placeholder, o texto de
+  espera (`ESPERA`, o mesmo do spinner do Streamlit), se há provedor e quantas mensagens a memória guarda (`lembradas`). O texto salvo
+  não volta para a tela: como no Streamlit, a memória alimenta a LLM, e a tela
+  mostra só as mensagens da visita.
+- `POST /api/chat/carteira/geral/mensagem` — pergunta → resposta, aviso de
+  ancoragem, aviso de memória e a nova contagem.
+- `POST /api/chat/carteira/geral/limpar` — apaga a conversa.
+
+As outras classes e os outros chats (controle financeiro, cartão, ativo,
+portfólios B3/EUA/FII/global) entram um PR por tela, pelas mesmas peças.
+
+## Web
+
+`web/src/lib/api.ts` ganha `postarJson`, que busca o token uma vez e o manda no
+cabeçalho. `web/src/kit/Chat.tsx` desenha mensagens com `TextoSimples` (nunca
+HTML), sugestões, campo de pergunta, a caixa "enviar valores em reais" e o botão
+Limpar. Na Visão Geral ele toma o lugar da nota "o chat continua no Streamlit".
+Só é pedido quando a carteira tem posições; a nota saiu do payload da Visão
+Geral (as outras classes mantêm a delas até o PR de cada uma). Uma falha tira a
+pergunta da conversa e devolve o texto à caixa, como o Streamlit, que só grava
+o par pergunta–resposta no sucesso.
+
+## Testes
+
+Sintéticos, com LLM e repositório trocados por dublês: nenhuma chamada paga,
+nenhuma escrita no Supabase. Cobrem token (ausente, errado, certo), origem,
+corpo inválido, histórico gravado só no sucesso, limpar, e a varredura das
+rotas POST.
+
+## Configurações
+
+As três abas não mudam enquanto o Streamlit é o menu oficial.

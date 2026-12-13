@@ -69,7 +69,7 @@ def test_visao_geral_formato_completo(monkeypatch):
     assert set(p) == {"kpis", "info_cotacoes", "classes", "tem_posicoes", "info_sem_posicoes",
                       "destaques", "titulos_destaques", "alertas_concentracao", "distribuicao",
                       "top15", "concentracao_classe", "concentracao_setor", "vazios",
-                      "nota_pendente", "nota_chat", "avisos", "detalhes"}
+                      "nota_pendente", "avisos", "detalhes"}
     assert p["kpis"] == vg.kpis_resumo(c, 1500.0)
     assert p["info_cotacoes"] is None
     assert len(p["classes"]) == 6
@@ -93,7 +93,8 @@ def test_visao_geral_formato_completo(monkeypatch):
     assert p["vazios"] == {"alocacao": "Sem dados de alocação.", "posicoes": "Sem posições.",
                            "setor": "Sem dados de setor."}
     assert p["nota_pendente"] == ip.NOTA_PENDENTE_VG
-    assert p["nota_chat"] == ip.NOTA_CHAT
+    # O chat da Visão Geral mora na web (rota /api/chat); a nota saiu.
+    assert not hasattr(ip, "NOTA_CHAT")
     assert p["avisos"] == [] and p["detalhes"] == []
 
 
@@ -118,7 +119,6 @@ def test_visao_geral_kpis_iguais_aos_literais_e_ao_html_da_view(monkeypatch):
 
 
 def test_visao_geral_textos_fixos():
-    assert ip.NOTA_CHAT == "O chat da carteira continua no Streamlit por enquanto."
     assert ip.NOTA_PENDENTE_VG == "O editor de preço médio ainda está no Streamlit."
     assert ip.NOTA_SUBABA == "Esta subaba ainda está no Streamlit."
 

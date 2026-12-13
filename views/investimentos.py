@@ -2417,25 +2417,15 @@ def _subaba_exterior(posicoes, carteira, renda_por_ticker, total_mkt,
 def _vereditos_da_carteira(carteira: dict | None, posicoes):
     """Callable de ``render_chat_carteira``: o bloco de veredito das
     ``posicoes`` com a DECISÃO que a Inteligência dos Ativos mostra para a
-    carteira do usuário (estratégia e peso) e, sem Estratégia liberada ou sem
-    decisão para o ativo, o limite do ativo. Mesma análise memorizada da aba
-    da Inteligência: nada é recalculado se ela já rodou."""
-    from core.inteligencia_ativos import veredito
+    carteira do usuário. A regra mora em ``core.chat_carteira_fluxo``, que a
+    web também usa; aqui entra a mesma análise memorizada da aba da
+    Inteligência, para nada ser recalculado se ela já rodou."""
+    from core.chat_carteira_fluxo import vereditos_da_carteira
 
-    def _vereditos(pergunta: str) -> tuple[str, dict]:
-        decisoes: dict = {}
-        if carteira:
-            from core.estrategia import portao as _portao
-            from views import inteligencia_ativos as _ia
-            try:
-                lib = _portao.verificar()
-                if lib.disponivel:
-                    decisoes = veredito.vereditos_da_carteira(
-                        _ia._analisar_carteira_memo(lib, carteira))
-            except Exception:  # noqa: BLE001 - cai no limite do ativo
-                logger.exception("Decisão da Inteligência para o chat falhou")
-        return veredito.bloco_da_carteira(posicoes, decisoes, pergunta)
-    return _vereditos
+    def _analisar(lib, cart):
+        from views import inteligencia_ativos as _ia
+        return _ia._analisar_carteira_memo(lib, cart)
+    return vereditos_da_carteira(carteira, posicoes, _analisar)
 
 
 def _bloco_analise_classe(classe, posicoes_classe, fundamentos, *,
@@ -2593,25 +2583,14 @@ def _tab_analise(carteira: dict, proventos: dict) -> None:
         _vg_destaques_e_graficos(posicoes, por_classe, por_setor)
 
         # Por último na sub-aba: st.chat_input puxa o foco para o rodapé.
-        from core.carteira_atribuicao import get_atribuicao_carteira
-        from core.carteira_risco import get_risco_carteira
-        from core.contexto_mercado import ativos_por_classe, bloco_contexto_mercado
-        from core.llm_context_carteira import build_carteira_geral_context
-        from core.llm_context_global_armazem import (
-            bloco_detalhe_armazem,
-            quadro_das_posicoes,
-        )
+        from core.chat_carteira_fluxo import contexto_geral
         from design.chat_carteira import render_chat_carteira
 
         def _contexto_geral(pergunta, *, valores_reais=False):
-            contexto = (build_carteira_geral_context(carteira, proventos,
-                                                     valores_reais=valores_reais,
-                                                     risco=get_risco_carteira(),
-                                                     atribuicao=get_atribuicao_carteira())
-                        + "\n\n" + bloco_contexto_mercado(ativos_por_classe(posicoes),
-                                                       max_itens_por_classe=6))
-            detalhe = bloco_detalhe_armazem(quadro_das_posicoes(posicoes), pergunta)
-            return contexto + ("\n\n" + detalhe if detalhe else "")
+            # Mesmo contexto que a web monta (core.chat_carteira_fluxo):
+            # carteira, risco, atribuição, mercado e a varredura do armazém.
+            return contexto_geral(carteira, proventos, posicoes, pergunta,
+                                  valores_reais=valores_reais)
 
         render_chat_carteira(
             classe="geral", tickers=[p["ticker"] for p in posicoes],

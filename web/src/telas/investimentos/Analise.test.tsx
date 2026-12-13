@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  acoesFixture, alertasFixture, baseInvFixture, exteriorFixture, fiisFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, valuationPortfolioFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
+  acoesFixture, alertasFixture, chatGeralFixture, baseInvFixture, exteriorFixture, fiisFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, valuationPortfolioFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
 } from "@/test/investimentos"
 import { moeda } from "@/lib/format"
 import { Analise } from "./Analise"
@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 const abaAnalise = baseInvFixture.abas.find((a) => a.id === "analise")!
 
 const montar = (corpos: Record<string, unknown> = {}) => {
-  mockarApi({ "visao-geral": visaoGeralFixture, desempenho: desempenhoFixture, posicoes: posicoesFixture, exterior: exteriorFixture, tesouro: tesouroFixture, stress: stressFixture, "valuation-portfolio": valuationPortfolioFixture, ...corpos })
+  mockarApi({ "visao-geral": visaoGeralFixture, geral: chatGeralFixture, desempenho: desempenhoFixture, posicoes: posicoesFixture, exterior: exteriorFixture, tesouro: tesouroFixture, stress: stressFixture, "valuation-portfolio": valuationPortfolioFixture, ...corpos })
   return render(<Analise aba={abaAnalise} />)
 }
 
@@ -116,11 +116,28 @@ describe("Análise › Visão Geral", () => {
   it("notas, avisos e detalhe técnico", async () => {
     montar()
     expect(await screen.findByText(visaoGeralFixture.nota_pendente)).toBeInTheDocument()
-    expect(screen.getByText(visaoGeralFixture.nota_chat)).toBeInTheDocument()
+    expect(screen.queryByText(/chat da carteira continua no Streamlit/)).toBeNull()
     expect(screen.getByText(/Proventos indisponíveis no momento\./).closest("ul")).toHaveAttribute("aria-label", "Avisos")
     const detalhe = screen.getByText("Sem cotações ao vivo: valores pelas cotações do snapshot XP.").closest("details")!
     expect(within(detalhe).getByText("Detalhe técnico")).toBeInTheDocument()
     expect(screen.queryByText("Nenhuma posição encontrada.")).toBeNull()
+  })
+
+  it("o chat da carteira fecha a Visão Geral, pela rota do chat", async () => {
+    montar()
+    const chat = await screen.findByRole("region", { name: "Chat da carteira" })
+    expect(within(chat).getByRole("heading", { name: chatGeralFixture.titulo })).toBeInTheDocument()
+    expect(within(chat).getByRole("button", { name: "Sugestão sintética" })).toBeInTheDocument()
+    const urls = (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0])
+    expect(urls.some((u) => u.endsWith("/api/chat/carteira/geral"))).toBe(true)
+  })
+
+  it("sem posições o chat nem é pedido", async () => {
+    montar({ "visao-geral": visaoGeralSemPosicoesFixture })
+    await screen.findByText(visaoGeralSemPosicoesFixture.info_sem_posicoes!)
+    expect(screen.queryByRole("region", { name: "Chat da carteira" })).toBeNull()
+    const urls = (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0])
+    expect(urls.some((u) => u.includes("/api/chat/"))).toBe(false)
   })
 
   it("sem posições: mostra o recado, os vazios e o título dos destaques, sem alertas", async () => {

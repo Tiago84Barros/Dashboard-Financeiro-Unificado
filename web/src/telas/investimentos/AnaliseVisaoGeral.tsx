@@ -9,6 +9,7 @@ import { moedaCompacta } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { buscarAnaliseVisaoGeral } from "./api"
 import { AnaliseDesempenho } from "./AnaliseDesempenho"
+import { ChatCarteiraGeral } from "./ChatCarteira"
 import { AnalisePosicoes } from "./AnalisePosicoes"
 import { DetalhesTecnicos } from "./Risco"
 import { ValuationPortfolio } from "./ValuationPortfolio"
@@ -134,7 +135,7 @@ function Conteudo({ v }: { v: VisaoGeralInvest }) {
         </div>
       </Secao>
 
-      <p className="mt-6 text-xs" style={suave}>{v.nota_chat}</p>
+      {v.tem_posicoes && <ChatCarteiraGeral />}
       <DetalhesTecnicos detalhes={v.detalhes} />
     </>
   )
