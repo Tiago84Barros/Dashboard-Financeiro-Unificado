@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from api import chat_portfolio_b3 as portfolio_b3
 from api.chat_payload import Classe, limpar, montar_chat, responder
 from api.seguranca_escrita import exigir_token
 
@@ -33,3 +34,26 @@ def carteira_mensagem(classe: Classe, corpo: Pergunta) -> dict:
 @router.post("/carteira/{classe}/limpar", dependencies=[Depends(exigir_token)])
 def carteira_limpar(classe: Classe) -> dict:
     return limpar(classe)
+
+
+class PerguntaPortfolio(BaseModel):
+    """Só a pergunta: o chat do portfólio não mostra valores em reais."""
+    model_config = ConfigDict(extra="forbid")
+
+    pergunta: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
+                                               max_length=4000)]
+
+
+@router.get("/portfolio-b3")
+def portfolio_b3_chat() -> dict:
+    return portfolio_b3.montar_chat()
+
+
+@router.post("/portfolio-b3/mensagem", dependencies=[Depends(exigir_token)])
+def portfolio_b3_mensagem(corpo: PerguntaPortfolio) -> dict:
+    return portfolio_b3.responder(corpo.pergunta)
+
+
+@router.post("/portfolio-b3/limpar", dependencies=[Depends(exigir_token)])
+def portfolio_b3_limpar() -> dict:
+    return portfolio_b3.limpar()

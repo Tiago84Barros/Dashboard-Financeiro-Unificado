@@ -41,6 +41,18 @@ describe("Chat", () => {
     expect(screen.queryByText("Sugestão um")).toBeNull()
   })
 
+  it("sem opção de reais nem cartão mostra a introdução e pergunta só o texto", () => {
+    const enviar = vi.fn().mockResolvedValue(resposta)
+    const semReais = { ...info, intro: "Introdução sintética.", rotulo_reais: undefined,
+                       ajuda_reais: undefined, cartao: undefined }
+    render(<Chat info={semReais} enviar={enviar} limpar={vi.fn()} />)
+    expect(screen.getByText("Introdução sintética.")).toBeInTheDocument()
+    expect(screen.queryByRole("checkbox")).toBeNull()
+    expect(screen.queryByTestId("chat-cartao")).toBeNull()
+    digitarEEnviar("Qual o peso?")
+    expect(enviar).toHaveBeenCalledWith("Qual o peso?", false)
+  })
+
   it("abre vazio, com reais desmarcados e o cartão de percentuais", () => {
     render(<Chat info={info} enviar={vi.fn()} limpar={vi.fn()} />)
     expect(screen.getByRole("checkbox", { name: info.rotulo_reais })).not.toBeChecked()

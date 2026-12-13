@@ -95,6 +95,18 @@ nenhuma escrita no Supabase. Cobrem token (ausente, errado, certo), origem,
 corpo inválido, histórico gravado só no sucesso, limpar, e a varredura das
 rotas POST.
 
+## Chat do Portfólio B3
+
+O chat "Tire Dúvidas sobre o Portfólio" (Empresas B3 → 🧠 Avaliação de Portfólio)
+usa as mesmas peças. A regra mora em `core/chat_portfolio_b3_fluxo.py`: o contexto
+(`contexto`, que junta carteira, fundamentos, documentos da pergunta, bloco de
+mercado, conjuntura e veredito do portão) e a resposta (`responder`) são os mesmos
+para o Streamlit e para a API, e a chave da conversa é `chave_conversa(model)`.
+Rotas em `/api/chat/portfolio-b3` (GET, POST `mensagem`, POST `limpar`); sem
+carteira salva válida o POST dá 503. A web mostra o chat por último na aba, só com
+a carteira em estado `ok`, sem a opção de reais. Os gráficos que a IA pede ficam no
+Streamlit; a web mostra só o texto.
+
 ## Configurações
 
 As três abas não mudam enquanto o Streamlit é o menu oficial.

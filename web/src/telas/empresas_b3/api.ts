@@ -1,4 +1,5 @@
-import { buscarJson } from "@/lib/api"
+import { buscarJson, postarJson } from "@/lib/api"
+import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import type {
   AnaliseEmpresaB3, AvaliacaoB3, BuscaEmpresaB3, Carteira20B3, CriacaoSpecB3, EstadoCriacaoB3, SetoresB3, ValorControleB3,
 } from "./tipos"
@@ -30,3 +31,11 @@ export const buscarAvaliacaoB3 = () => buscarJson<AvaliacaoB3>("/api/empresas-b3
 
 /** Aba 📒 Carteira 20: registro, desempenho e medição publicados (só leitura). */
 export const buscarCarteira20B3 = () => buscarJson<Carteira20B3>("/api/empresas-b3/carteira20")
+
+// Chat "Tire Dúvidas sobre o Portfólio": a carteira é a salva no servidor; a
+// escrita é só o histórico da conversa, com o token de partida.
+const CHAT_PORTFOLIO = "/api/chat/portfolio-b3"
+export const buscarChatPortfolioB3 = () => buscarJson<ChatInfo>(CHAT_PORTFOLIO)
+export const enviarChatPortfolioB3 = (pergunta: string) =>
+  postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta })
+export const limparChatPortfolioB3 = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)

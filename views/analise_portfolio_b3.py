@@ -8,7 +8,6 @@ análise institucional via OpenAI + redistribuição de pesos quanti-quali.
 """
 from __future__ import annotations
 
-import json
 import logging
 
 import numpy as np
@@ -17,7 +16,7 @@ import streamlit as st
 
 import core.avaliacao_portfolio_b3 as _apb3
 import core.b3_data as _db  # facade de leitura B3 — fonte financeira única: market.* (brapi)
-import core.data_reconciliacao as _recon
+import core.chat_portfolio_b3_fluxo as _chat
 from core.b3_methodology import media_scores_comparaveis
 from core.b3_portfolio_model import load_active_b3_portfolio_model
 from core.chat_memory import (
@@ -37,18 +36,14 @@ from core.dossie_b3 import (
 )
 from core.inteligencia_ativos import veredito
 from core.llm_b3 import (
-    chat_coerente,
     llm_disponivel,
-    parse_chart_directives,
     provedores_disponiveis,
     redistribuir_pesos,
 )
 from core.llm_context_b3 import (
-    build_llm_context_for_portfolio_chat,
     get_web_evidence_context,
 )
 from core.llm_falha import motivo_falha_llm
-from core.llm_grounding import aviso_ancoragem
 from core.portfolio_chat_charts import (
     infer_chart_directives,
     render_charts_from_directives,
@@ -759,18 +754,8 @@ def _render_conclusao(port_analise: dict) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _veredito_do_chat(items: list[dict], mencionados) -> tuple[str, dict]:
-    """Bloco 'AVALIAÇÃO POR REGRAS' das ações da carteira e das citadas na
-    pergunta, e as avaliações por ticker (para a conferência pós-resposta):
-    o chat lê o mesmo veredito da Inteligência dos Ativos. Se a avaliação
-    inteira cair, o bloco diz isso em vez de sumir."""
-    alvo = list(items or []) + [{"ticker": t} for t in (mencionados or ()) if t]
-    try:
-        bloco, avs = veredito.bloco_para_llm(alvo)
-    except Exception as exc:
-        return ("\n\n=== AVALIAÇÃO POR REGRAS (Inteligência dos Ativos) ===\n"
-                f"Indisponível agora ({type(exc).__name__}); não recomende "
-                "comprar ou aumentar sem ela."), {}
-    return ("\n\n" + bloco if bloco else ""), avs
+    """Bloco 'AVALIAÇÃO POR REGRAS' do chat: a regra única do core."""
+    return _chat.veredito_do_chat(items, mencionados)
 
 
 def _web_ctx_da_empresa(ticker: str, web_sinal: dict[str, dict] | None) -> str:
@@ -965,312 +950,25 @@ def _executar_analise(
 # Chat contextual sobre o portfólio
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Classificação de formatação dos indicadores
-_IND_PCT   = ("DY", "ROE", "ROA", "ROIC", "Margem_Liquida", "Margem_Operacional",
-              "Payout", "cresc_receita", "cresc_lucro")
-_IND_RATIO = ("P/L", "P/VP", "EV_EBIT", "Liquidez_Corrente", "Endividamento_Total", "P_FCO")
-_IND_LABEL = {
-    "DY": "Dividend Yield", "P/L": "P/L", "P/VP": "P/VP", "ROE": "ROE", "ROA": "ROA",
-    "ROIC": "ROIC", "Margem_Liquida": "Margem líquida", "Margem_Operacional": "Margem op.",
-    "Endividamento_Total": "Dív/Patrim.", "Liquidez_Corrente": "Liquidez corrente",
-    "EV_EBIT": "EV/EBIT", "Payout": "Payout", "P_FCO": "P/FCO",
-    "cresc_receita": "Cresc. receita (a.a.)", "cresc_lucro": "Cresc. lucro (a.a.)",
-}
-
-
-def _fmt_ind(key: str, v) -> str:
-    """Formata um indicador conforme seu tipo (% ou múltiplo)."""
-    if v is None or (isinstance(v, float) and not np.isfinite(v)) or pd.isna(v):
-        return "N/D"
-    v = float(v)
-    if key in _IND_PCT:
-        return f"{v*100:.1f}%" if abs(v) <= 2.0 else f"{v:.1f}%"
-    return f"{v:.2f}x"
-
-
-def _dre_series(dfd: pd.DataFrame, col: str) -> pd.Series:
-    if dfd is None or dfd.empty or col not in dfd.columns:
-        return pd.Series(dtype=float)
-    d = dfd.copy()
-    if "Data" in d.columns:
-        d["Data"] = pd.to_datetime(d["Data"], errors="coerce")
-        d = d.dropna(subset=["Data"]).sort_values("Data")
-    return pd.to_numeric(d[col], errors="coerce")
-
-
-def _growth_log(series: pd.Series) -> float | None:
-    vals = pd.to_numeric(series, errors="coerce").dropna()
-    vals = vals[vals > 0].tail(6)
-    if len(vals) < 3:
-        return None
-    x = np.arange(len(vals), dtype=float)
-    y = np.log(vals.astype(float).to_numpy())
-    slope = float(np.polyfit(x, y, 1)[0])
-    return float(np.exp(slope) - 1.0)
-
+# A regra do chat mora em core.chat_portfolio_b3_fluxo: a web monta o mesmo
+# contexto. Os nomes daqui ficam para a tela e para os testes da tela.
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def _portfolio_fundamentals(tickers_tuple: tuple[str, ...]) -> dict[str, dict]:
     """Fundamentos por ticker: múltiplos atuais (banco) + crescimento (DRE)."""
-    fund: dict[str, dict] = {}
-    mult_cols = ("DY", "P/L", "P/VP", "ROE", "ROA", "ROIC", "Margem_Liquida",
-                 "Margem_Operacional", "Endividamento_Total", "Liquidez_Corrente",
-                 "EV_EBIT", "Payout", "P_FCO")
-    try:
-        df_all = _db.load_multiplos_todos()
-        df_recon, _, _ = _recon.batch_multiplos_reconciliados(
-            tickers_tuple,
-            df_base=df_all,
-            include_status=False,
-        )
-        if not df_recon.empty and "Ticker" in df_recon.columns:
-            df_recon = df_recon.copy()
-            df_recon["_TK"] = df_recon["Ticker"].astype(str).str.upper().str.replace(".SA", "", regex=False)
-            idx = df_recon.set_index("_TK")
-            for tk in tickers_tuple:
-                if tk in idx.index:
-                    row = idx.loc[tk]
-                    if isinstance(row, pd.DataFrame):
-                        row = row.iloc[0]
-                    fund[tk] = {
-                        c: (float(row[c]) if c in idx.columns and pd.notna(row.get(c)) else None)
-                        for c in mult_cols
-                    }
-    except Exception:
-        pass
-    # Crescimento de receita/lucro a partir da DRE
-    try:
-        dre = _db.load_demonstracoes_batch(tickers_tuple)
-        for tk, dfd in (dre or {}).items():
-            tku = str(tk).upper().replace(".SA", "")
-            fund.setdefault(tku, {})
-            fund[tku]["cresc_receita"] = _growth_log(_dre_series(dfd, "Receita_Liquida"))
-            fund[tku]["cresc_lucro"]   = _growth_log(_dre_series(dfd, "Lucro_Liquido"))
-    except Exception:
-        pass
-    return fund
+    return _chat.fundamentos(tickers_tuple)
 
 
-def _weights_from_model(model: dict) -> dict[str, float]:
-    raw = {
-        str(it.get("ticker", "")).upper().replace(".SA", ""): float(it.get("weight") or 0)
-        for it in model.get("items", [])
-    }
-    tot = sum(raw.values()) or 1.0
-    return {k: v / tot for k, v in raw.items()}
-
-
-def _consolidated_metrics(fund: dict[str, dict], weights: dict[str, float]) -> dict[str, dict]:
-    """Médias ponderada (por peso) e simples de cada indicador da carteira."""
-    keys = ("DY", "P/L", "P/VP", "ROE", "ROIC", "Margem_Liquida",
-            "Endividamento_Total", "Payout", "Liquidez_Corrente",
-            "cresc_receita", "cresc_lucro")
-    consol: dict[str, dict] = {}
-    for k in keys:
-        acc = wsum = 0.0
-        vals: list[float] = []
-        for tk, f in fund.items():
-            v = f.get(k)
-            if v is None or (isinstance(v, float) and not np.isfinite(v)):
-                continue
-            vals.append(v)
-            w = weights.get(tk, 0.0)
-            if w > 0:
-                acc += v * w
-                wsum += w
-        if vals:
-            consol[k] = {
-                "ponderada": (acc / wsum) if wsum > 0 else None,
-                "simples": sum(vals) / len(vals),
-                "n": len(vals),
-            }
-    return consol
-
-
-def _parse_motivos(it: dict) -> list[str]:
-    raw = it.get("motivos_json") or it.get("motivos")
-    if not raw:
-        return []
-    if isinstance(raw, list):
-        return [str(x) for x in raw]
-    try:
-        parsed = json.loads(raw)
-        return [str(x) for x in parsed] if isinstance(parsed, list) else [str(parsed)]
-    except Exception:
-        return [str(raw)]
+_weights_from_model = _chat.pesos_do_modelo
+_consolidated_metrics = _chat.metricas_consolidadas
+_build_chat_context = _chat.contexto_base
 
 
 def _rag_for_question(user_input: str, model: dict, cobertura_docs: dict) -> str:
-    """Recupera trechos de documentos CVM/IPE relevantes para a pergunta."""
-    items = model.get("items", [])
-    port_tks = [str(it.get("ticker", "")).upper().replace(".SA", "") for it in items]
-    n_docs = sum(1 for v in cobertura_docs.values() if v > 0)
-    cov = (f"Documentos CVM/IPE indexados: {n_docs}/{len(port_tks)} empresas, "
-           f"{sum(cobertura_docs.values()):,} trechos no total.")
-    if n_docs == 0:
-        return cov + " (Nenhum documento corporativo indexado para esta carteira.)"
-
-    up = (user_input or "").upper()
-    mencionados = [tk for tk in port_tks if tk and tk in up]
-    com_docs = [tk for tk in port_tks if cobertura_docs.get(tk, 0) > 0]
-    alvo = [tk for tk in (mencionados or com_docs) if cobertura_docs.get(tk, 0) > 0][:3]
-
-    cache = st.session_state.setdefault("apb3_rag_cache", {})
-    chunks: list[dict] = []
-    for tk in alvo:
-        if tk not in cache:
-            try:
-                c, _ = retrieve_chunks(tk, top_k_total=12, per_topic_k=3)
-                cache[tk] = c or []
-            except Exception:
-                cache[tk] = []
-        chunks.extend(cache[tk])
-
-    if chunks:
-        return cov + "\n" + format_rag_context(chunks, max_chars=4000)
-    return cov + " (Documentos disponíveis, mas sem trechos recuperados para as empresas consultadas.)"
-
-
-def _build_chat_context(model: dict, state: dict, macro_hist: dict,
-                        fund: dict, consol: dict, weights: dict,
-                        cobertura_docs: dict, rag_ctx: str) -> str:
-    """Compila contexto REAL e completo do portfólio para o chat."""
-    items = model.get("items", [])
-    by_w = sorted(items, key=lambda it: -float(it.get("weight") or 0))
-    lines: list[str] = []
-
-    # 1 — Identificação da carteira
-    lines.append("PORTFÓLIO ATUALMENTE AVALIADO:")
-    nome_mod = model.get("name") or "Carteira modelo B3"
-    ano_compra = model.get("ano_compra")
-    lines.append(f"  Nome: {nome_mod}" + (f" | Ano de compra: {ano_compra}" if ano_compra else ""))
-    lines.append(f"  Nº de empresas: {len(items)}")
-    # Composição setorial
-    metrics = model.get("metrics_json") or {}
-    params = model.get("params_json") or {}
-    for obj_name, obj in (("metrics", metrics), ("params", params)):
-        if isinstance(obj, str):
-            try:
-                parsed = json.loads(obj)
-                if obj_name == "metrics":
-                    metrics = parsed
-                else:
-                    params = parsed
-            except Exception:
-                pass
-    if metrics:
-        met_parts = []
-        for k in ("alpha_selic_medio", "alpha_ew_medio", "score_medio", "score_entrada_medio"):
-            if k in metrics and metrics.get(k) is not None:
-                met_parts.append(f"{k}={metrics.get(k)}")
-        if met_parts:
-            lines.append("  Metricas salvas da Criacao de Portfolio: " + " | ".join(met_parts))
-    if params:
-        par_parts = []
-        for k in ("segmentos_analisados", "segmentos_aprovados", "min_anos_dre", "status_invest_reconciliacao"):
-            if k in params and params.get(k) is not None:
-                par_parts.append(f"{k}={params.get(k)}")
-        if par_parts:
-            lines.append("  Parametros/resultados da Criacao de Portfolio: " + " | ".join(par_parts))
-    lines.append("  Portão da Inteligência dos Ativos na criação (vetos e substituições):")
-    lines.extend(veredito.log_para_texto(veredito.log_do_payload(params)))
-    segs: dict[str, float] = {}
-    for it in items:
-        seg = str(it.get("segmento") or it.get("setor") or "—")
-        segs[seg] = segs.get(seg, 0.0) + weights.get(str(it.get("ticker","")).upper().replace(".SA",""), 0.0)
-    comp = ", ".join(f"{s}={w*100:.0f}%" for s, w in sorted(segs.items(), key=lambda x: -x[1]))
-    lines.append(f"  Composição por segmento: {comp}")
-
-    # 2 — Indicadores consolidados
-    lines.append("\nINDICADORES CONSOLIDADOS DA CARTEIRA (ponderado por peso | média simples | nº empresas com dado):")
-    for k, agg in consol.items():
-        pond = _fmt_ind(k, agg.get("ponderada"))
-        simp = _fmt_ind(k, agg.get("simples"))
-        lines.append(f"  {_IND_LABEL.get(k,k)}: ponderada={pond} | simples={simp} | n={agg.get('n')}")
-    if not consol:
-        lines.append("  (Sem múltiplos suficientes no banco para consolidar.)")
-    lines.append("  Obs.: valor de mercado não consta na base (apenas múltiplos e DRE).")
-
-    # 3 — Dados por empresa (banco + carteira)
-    lines.append("\nEMPRESAS DA CARTEIRA (dados do banco + scores da Criação de Portfólio):")
-    for it in by_w:
-        tk = str(it.get("ticker", "")).upper().replace(".SA", "")
-        w  = weights.get(tk, 0.0) * 100
-        f  = fund.get(tk, {})
-        meta = [f"peso={w:.1f}%"]
-        if it.get("segmento"):
-            meta.append(f"segmento={it['segmento']}")
-        if it.get("score_sem_par"):
-            meta.append("score=sem par comparável")
-        elif it.get("score") is not None:
-            meta.append(f"score={float(it['score']):.1f}")
-        if it.get("alpha_selic") is not None:
-            meta.append(f"alphaSelic={float(it['alpha_selic']):+.1f}%")
-        if it.get("ano_lider"):
-            meta.append(f"líder_em={it['ano_lider']}")
-        lines.append(f"  {tk} ({it.get('nome','')}) | " + " | ".join(meta))
-        inds = " | ".join(
-            f"{_IND_LABEL.get(c,c)}={_fmt_ind(c, f.get(c))}"
-            for c in ("DY", "P/L", "P/VP", "ROE", "ROIC", "Margem_Liquida",
-                      "Endividamento_Total", "Payout", "Liquidez_Corrente",
-                      "cresc_receita", "cresc_lucro")
-            if f.get(c) is not None
-        )
-        if inds:
-            lines.append(f"    Fundamentos: {inds}")
-        motivos = _parse_motivos(it)
-        if motivos:
-            lines.append(f"    Justificativa de aprovação: {'; '.join(motivos[:4])}")
-
-    # 4 — Documentos / relatórios
-    lines.append("\nDOCUMENTOS E RELATÓRIOS (CVM/IPE):")
-    lines.append("  " + (rag_ctx or "Sem documentos.").replace("\n", "\n  "))
-
-    # 5 — Análise qualitativa (se já executada)
-    if state:
-        port_an = state.get("port_analise", {})
-        items_an = state.get("items_analisados", [])
-        pesos_novos = state.get("pesos_novos", {})
-        lines.append("\nANÁLISE QUALITATIVA (LLM) JÁ EXECUTADA:")
-        lines.append(f"  Qualidade: {port_an.get('qualidade_carteira','N/D')} | "
-                     f"Perspectiva 12m: {port_an.get('perspectiva_12m','N/D')} | "
-                     f"Score médio: {port_an.get('score_medio','N/D')}")
-        if port_an.get("resumo_executivo"):
-            lines.append(f"  Resumo: {port_an['resumo_executivo'][:400]}")
-        for it in sorted(items_an, key=lambda x: -pesos_novos.get(x.get("ticker", ""), 0))[:30]:
-            an = it.get("analise", {})
-            tk = it.get("ticker", "")
-            extra = []
-            if an.get("perspectiva"):
-                extra.append(f"perspectiva={an['perspectiva']}")
-            if an.get("acao_sugerida"):
-                extra.append(f"ação={an['acao_sugerida']}")
-            if an.get("resumo"):
-                extra.append(f"tese={an['resumo'][:160]}")
-            if extra:
-                lines.append(f"  {tk}: " + " | ".join(extra))
-    else:
-        lines.append("\nANÁLISE QUALITATIVA (LLM): ainda não executada nesta sessão "
-                     "(o usuário pode rodá-la no botão 'Executar Análise LLM'). "
-                     "Os dados quantitativos acima já permitem responder a maioria das perguntas.")
-
-    # 6 — Macro
-    anos = sorted(macro_hist.keys(), reverse=True)[:2] if macro_hist else []
-    if anos:
-        lines.append("\nMACROECONOMIA:")
-        for ano in sorted(anos):
-            d = macro_hist[ano]
-            parts = []
-            if "selic" in d:
-                parts.append(f"Selic={d['selic']*100:.2f}%")
-            if "ipca" in d:
-                parts.append(f"IPCA={d['ipca']*100:.2f}%")
-            if "cambio" in d:
-                parts.append(f"USD/BRL={d['cambio']:.2f}")
-            if parts:
-                lines.append(f"  {ano}: {', '.join(parts)}")
-
-    return "\n".join(lines)
+    """Trechos CVM/IPE da pergunta, com o cache da sessão."""
+    return _chat.documentos_da_pergunta(
+        user_input, model, cobertura_docs,
+        st.session_state.setdefault("apb3_rag_cache", {}))
 
 
 def _render_chat(model: dict, state: dict, macro_hist: dict,
@@ -1295,7 +993,7 @@ def _render_chat(model: dict, state: dict, macro_hist: dict,
                                session_key="apb3_chat_history")
             st.rerun()
 
-    _memory_key = conversation_key("apb3", ",".join(tickers_tuple))
+    _memory_key = _chat.chave_conversa(model)
     # A conversa mora num container aberto antes do st.chat_input. Dentro de
     # aba ou coluna a barra aparece onde é chamada; a pergunta nova e a
     # resposta escritas aqui ficam acima dela, e a barra fica no fim do chat.
@@ -1317,38 +1015,16 @@ def _render_chat(model: dict, state: dict, macro_hist: dict,
             aviso = ""
             with st.spinner("Consultando carteira, banco, setores e documentos…"):
                 try:
-                    weights = _weights_from_model(model)
-                    fund    = _portfolio_fundamentals(tickers_tuple)
-                    consol  = _consolidated_metrics(fund, weights)
-                    rag_ctx = _rag_for_question(user_input, model, cobertura_docs)
-                    base_context = _build_chat_context(
-                        model, state, macro_hist, fund, consol, weights,
-                        cobertura_docs, rag_ctx,
+                    # Contexto e resposta saem da regra única do core, a mesma
+                    # da web: carteira, universo B3, setores, documentos,
+                    # conjuntura e o veredito da Inteligência dos Ativos.
+                    context, avaliacoes, chart_meta = _chat.contexto(
+                        model, user_input, history[:-1], macro_hist, cobertura_docs,
+                        state=state, fund=_portfolio_fundamentals(tickers_tuple),
+                        rag_cache=st.session_state.setdefault("apb3_rag_cache", {}),
                     )
-                    # Camada ampla: enriquece com universo B3, setores, fundamentos
-                    # externos e Criação de Portfólio conforme a intenção da pergunta.
-                    context, chart_meta = build_llm_context_for_portfolio_chat(
-                        user_question=user_input,
-                        base_context=base_context,
-                        model=model,
-                        weights=weights,
-                        macro_hist=macro_hist,
-                        portfolio_tickers=[it.get("ticker", "") for it in model.get("items", [])],
-                        cobertura_docs=cobertura_docs,
-                        history=history[:-1],
-                    )
-                    from core.contexto_mercado import conjuntura_da_carteira
-
-                    context = context + "\n\n" + conjuntura_da_carteira(
-                        "b3", model.get("items", []))
-                    bloco_veredito, avaliacoes = _veredito_do_chat(
-                        model.get("items", []), chart_meta.get("mentioned_tickers"))
-                    context = context + bloco_veredito
-                    # Conferência pós-resposta: contradição com o veredito
-                    # pede reescrita; se persistir, sai com aviso.
-                    resposta_raw = chat_coerente(
+                    resposta, chart_directives, aviso = _chat.responder(
                         context, history[:-1], user_input, avaliacoes)
-                    resposta, chart_directives = parse_chart_directives(resposta_raw)
                     # Fallback: a LLM às vezes descreve o gráfico sem emitir a
                     # diretiva. Se pediram um gráfico e nenhuma veio, inferimos.
                     if not chart_directives:
@@ -1357,7 +1033,6 @@ def _render_chat(model: dict, state: dict, macro_hist: dict,
                             chart_meta.get("mentioned_tickers"),
                             chart_meta.get("peers"),
                         )
-                    aviso = aviso_ancoragem(resposta, context, user_input)
                 except Exception as exc:
                     from core.llm_falha import mensagem_falha_llm
                     resposta = None
