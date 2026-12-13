@@ -614,9 +614,40 @@ def texto_sem_imoveis(tipo: str, destaque: str = "") -> str:
             "(carteira de papel/cotas). Sem lista de imóveis.")
 
 
+AVISO_FALHA_DETALHE = "O detalhe de {tk} não pôde ser lido agora."
+AVISO_FALHA_IMOVEIS = "A lista de imóveis deste FII não pôde ser lida agora."
+
+
+class FalhaDeLeitura(RuntimeError):
+    """Leitura que voltou vazia com ``attrs["load_error"]``: falha, não ausência."""
+
+
+def leitura_falhou(obj: Any) -> bool:
+    """True se a leitura do banco falhou e voltou vazia com a marca de erro.
+
+    ``market_read._q`` engole o erro do banco e devolve um quadro vazio com
+    ``attrs["load_error"]``. Tratar esse vazio como "sem dados" afirma ausência
+    onde houve falha: o fundo vira "sem dados" e a carteira, "0 imóveis".
+    """
+    return bool(getattr(obj, "attrs", {}).get("load_error"))
+
+
+def exigir_leitura(obj: Any) -> Any:
+    """Devolve ``obj``; levanta ``FalhaDeLeitura`` se a leitura falhou."""
+    if leitura_falhou(obj):
+        raise FalhaDeLeitura(str(obj.attrs.get("load_error")))
+    return obj
+
+
 def resumo_imoveis(d, imoveis: pd.DataFrame) -> dict[str, Any]:
-    """Nº de imóveis, regiões e área total, como os três KPIs da tela."""
+    """Nº de imóveis, regiões e área total, como os três KPIs da tela.
+
+    Com a leitura dos imóveis em falha, só o número da ficha do fundo fica;
+    o resto é "—", nunca zero.
+    """
     n = d.get("Num_Imoveis")
+    if leitura_falhou(imoveis):
+        return {"n": int(n) if pd.notna(n) else "—", "regioes": "—", "area": "—"}
     vazio = imoveis is None or imoveis.empty
     n_val = int(n) if pd.notna(n) else (0 if vazio else len(imoveis))
     regioes = 0 if vazio else int(imoveis["Região"].dropna().nunique())

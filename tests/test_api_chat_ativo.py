@@ -605,7 +605,7 @@ def test_fii_fora_da_vitrine_ou_com_falha_vira_mensagem_da_tela(monkeypatch):
     _fii(monkeypatch, detalhe=quebra)
     with pytest.raises(TelaIndisponivel) as erro:
         cha._fii("FFFF11")
-    assert str(erro.value) == cha.AVISO_FALHA_FII.format(tk="FFFF11")
+    assert str(erro.value) == fii_tela.AVISO_FALHA_DETALHE.format(tk="FFFF11")
     assert "detalhe-privado" not in str(erro.value)
 
     _fii(monkeypatch, detalhe=lambda tk: pd.Series(dtype=object))
@@ -617,6 +617,39 @@ def test_fii_fora_da_vitrine_ou_com_falha_vira_mensagem_da_tela(monkeypatch):
     _fii(monkeypatch, imoveis=quebra)
     with pytest.raises(TelaIndisponivel, match=fp.AVISO_FALHA_IMOVEIS):
         cha._fii("FFFF11")
+
+
+def _vazio_com_falha(tipo=pd.DataFrame):
+    """O que ``market_read._q`` devolve com o banco fora: vazio e marcado."""
+    vazio = tipo(dtype=object) if tipo is pd.Series else tipo()
+    vazio.attrs["load_error"] = "query_failed"
+    return vazio
+
+
+def test_fii_leitura_vazia_com_marca_de_falha_para_o_chat(monkeypatch):
+    """O banco fora não levanta: volta vazio com ``load_error``. Isso é falha,
+    não "fundo sem dados" nem "carteira não cadastrada"."""
+    from api import fiis_payload as fp
+    from api.comum import TelaIndisponivel
+    from core import fii_tela
+
+    _fii(monkeypatch, imoveis=lambda tk: _vazio_com_falha())
+    with pytest.raises(TelaIndisponivel) as erro:
+        cha._fii("FFFF11")
+    assert str(erro.value) == fp.AVISO_FALHA_IMOVEIS
+
+    _fii(monkeypatch, detalhe=lambda tk: _vazio_com_falha(pd.Series))
+    with pytest.raises(TelaIndisponivel) as erro:
+        cha._fii("FFFF11")
+    assert str(erro.value) == fii_tela.AVISO_FALHA_DETALHE.format(tk="FFFF11")
+    assert str(erro.value) != fii_tela.lacuna_sem_dados("FFFF11")["texto"]
+
+
+def test_fii_falha_marcada_nao_chama_a_llm(chat, banco, monkeypatch):
+    _fii(monkeypatch, imoveis=lambda tk: _vazio_com_falha())
+    r = _perguntar("E os imóveis?", rota="/api/chat/ativo/fii/FFFF11")
+    assert r.status_code == 503
+    assert "pergunta" not in chat
 
 
 def test_fii_nao_diz_mais_que_o_chat_do_fundo_fica_no_streamlit():

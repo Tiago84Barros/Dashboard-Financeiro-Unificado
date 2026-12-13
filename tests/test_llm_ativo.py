@@ -207,3 +207,17 @@ def test_cadastro_cvm_sem_linha_da_empresa(monkeypatch):
     monkeypatch.setattr("core.database.get_engine",
                         lambda: _BancoFalso(_COLUNAS_078, []))
     assert "sem linha em market.companies" in ctx._cadastro_cvm_linha("XPTO3")
+
+
+def test_contexto_fii_com_leitura_dos_imoveis_em_falha_nao_afirma_ausencia():
+    """Banco fora não é "carteira não cadastrada": a LLM recebe a falha."""
+    imoveis = pd.DataFrame()
+    imoveis.attrs["load_error"] = "query_failed"
+    texto = ctx.build_fii_ativo_context(
+        "FFFF11", dados=pd.Series({"Tipo": "tijolo"}), imoveis=imoveis)
+    assert "a leitura falhou agora" in texto
+    assert "não cadastrada" not in texto
+
+    vazio_de_verdade = ctx.build_fii_ativo_context(
+        "FFFF11", dados=pd.Series({"Tipo": "tijolo"}), imoveis=pd.DataFrame())
+    assert "não cadastrada no banco" in vazio_de_verdade

@@ -41,7 +41,6 @@ proteger_logger(_log)
 MERCADOS = ("us", "b3", "fii")
 NAO_RESPONDEU = "Chat do ativo não respondeu"
 AVISO_FII_FORA = "{tk} não está entre os FIIs da vitrine; o chat conversa sobre os FIIs da busca."
-AVISO_FALHA_FII = "O detalhe de {tk} não pôde ser lido agora."
 
 
 def _simbolo(mercado: str, ticker: str) -> str:
@@ -169,17 +168,17 @@ def _fii(tk: str) -> dict[str, Any]:
     if tk not in {t for _, t in fii_tela.opcoes_busca(df)}:
         raise TelaIndisponivel(AVISO_FII_FORA.format(tk=tk))
     try:
-        d = _mr.load_fii_one(tk)
+        d = fii_tela.exigir_leitura(_mr.load_fii_one(tk))
     except Exception as exc:  # noqa: BLE001
         cp._avisar("Detalhe do FII indisponível para o chat", exc)
-        raise TelaIndisponivel(AVISO_FALHA_FII.format(tk=tk)) from exc
+        raise TelaIndisponivel(fii_tela.AVISO_FALHA_DETALHE.format(tk=tk)) from exc
     if d is None or d.empty:
         raise TelaIndisponivel(fii_tela.lacuna_sem_dados(tk)["texto"])
     d = fii_tela.kpis_da_vitrine(d, df, tk)
     imoveis = pd.DataFrame()
     if fii_tela.detem_imoveis(fii_tela.tipo_normalizado(d)):
         try:
-            imoveis = _mr.load_fii_imoveis(tk)
+            imoveis = fii_tela.exigir_leitura(_mr.load_fii_imoveis(tk))
         except Exception as exc:  # noqa: BLE001
             cp._avisar("Imóveis do FII indisponíveis para o chat", exc)
             raise TelaIndisponivel(fp.AVISO_FALHA_IMOVEIS) from exc

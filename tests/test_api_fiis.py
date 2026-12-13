@@ -359,3 +359,32 @@ def test_busca_falha_dos_imoveis_mantem_o_numero_da_ficha(busca, monkeypatch):
     monkeypatch.setattr(fp._mr, "load_fii_imoveis", falha)
     out = fp.montar_busca("DDDD11")
     assert out["imoveis"]["resumo"]["n"] == 7
+
+
+def _marcado(tipo=pd.DataFrame):
+    """O que ``market_read._q`` devolve com o banco fora: vazio e marcado."""
+    vazio = tipo(dtype=object) if tipo is pd.Series else tipo()
+    vazio.attrs["load_error"] = "query_failed"
+    return vazio
+
+
+def test_busca_imoveis_vazios_com_marca_de_falha_nao_viram_zero(busca, monkeypatch):
+    def detalhe(tk):
+        d = _detalhe(tk)
+        d["Num_Imoveis"] = None
+        return d
+
+    monkeypatch.setattr(fp._mr, "load_fii_one", detalhe)
+    monkeypatch.setattr(fp._mr, "load_fii_imoveis", lambda _tk: _marcado())
+    out = fp.montar_busca("DDDD11")
+    assert out["imoveis"]["resumo"] == {"n": "—", "regioes": "—", "area": "—"}
+    assert fii_tela.lacuna_imoveis_nao_coletados()["texto"] not in out["avisos"]
+    assert fp.AVISO_FALHA_IMOVEIS in out["avisos"]
+
+
+def test_busca_detalhe_vazio_com_marca_de_falha_nao_vira_sem_dados(busca, monkeypatch):
+    monkeypatch.setattr(fp._mr, "load_fii_one", lambda _tk: _marcado(pd.Series))
+    out = fp.montar_busca("DDDD11")
+    assert out["vazio"] == fii_tela.TEXTO_INDISPONIVEL
+    assert fii_tela.lacuna_sem_dados("DDDD11")["texto"] not in out["avisos"]
+    assert fii_tela.AVISO_FALHA_DETALHE.format(tk="DDDD11") in out["avisos"]
