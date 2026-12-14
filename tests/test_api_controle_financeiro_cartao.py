@@ -73,8 +73,10 @@ def banco(monkeypatch):
         return (True, "ok") if b["ok"] else (False, "falhou")
 
     def regra(palavra, categoria):
+        if b.get("erro_regra"):
+            raise b["erro_regra"]
         b["regras"].append((palavra, categoria))
-        return True, "ok"
+        return (False, "detalhe interno") if b.get("regra_recusa") else (True, "ok")
 
     monkeypatch.setattr(controle, "get_opcoes_formulario", ler(lambda: {
         "categorias": [{"id": "c1", "nome": "Mercado"}, {"id": "c2", "nome": "Compras"}],
@@ -206,7 +208,7 @@ def test_categorizar_com_regra_pelo_estabelecimento_lido(banco):
     r = cliente.post(f"{BASE}/categorizar", headers=COM_TOKEN,
                      json={"itens": [{"id": "2", "categoria": "Compras", "criar_regra": True}]})
     assert r.status_code == 200, r.text
-    assert r.json() == {"ok": True,
+    assert r.json() == {"ok": True, "gravou": True,
                         "mensagem": "1 lançamento(s) categorizado(s) · 1 regra(s) aprendida(s)."}
     assert banco["categorizados"] == [("2", "Compras")]
     assert banco["regras"] == [("LOJA TESTE", "Compras")]
@@ -237,8 +239,41 @@ def test_categorizar_falha_vira_mensagem(banco):
     banco["ok"] = False
     r = cliente.post(f"{BASE}/categorizar", headers=COM_TOKEN,
                      json={"itens": [{"id": "2", "categoria": "Compras"}]})
-    assert r.json() == {"ok": False, "mensagem": cc.MSG_FALHA_CATEGORIZAR}
+    assert r.json() == {"ok": False, "mensagem": cc.MSG_FALHA_CATEGORIZAR, "gravou": False}
     assert banco["regras"] == []
+
+
+@pytest.mark.parametrize("falha", ["recusa", "excecao"])
+def test_categorizar_regra_que_falha_e_dita(banco, falha):
+    """A categoria grava; a regra que falha não some no "sucesso" (achado do Codex no #931)."""
+    if falha == "recusa":
+        banco["regra_recusa"] = True
+    else:
+        banco["erro_regra"] = RuntimeError("detalhe interno")
+    r = cliente.post(f"{BASE}/categorizar", headers=COM_TOKEN,
+                     json={"itens": [{"id": "2", "categoria": "Compras", "criar_regra": True}]})
+    corpo = r.json()
+    assert corpo["ok"] is False and corpo["gravou"] is True
+    assert corpo["mensagem"] == ("1 lançamento(s) categorizado(s). "
+                                 + cc.MSG_FALHA_REGRA.format(n=1))
+    assert banco["categorizados"] == [("2", "Compras")]
+    assert "detalhe interno" not in r.text
+
+
+def test_categorizar_parcial_avisa_que_gravou(banco, monkeypatch):
+    """Um grava, outro falha: `gravou` faz a tela recarregar (achado do Codex no #931)."""
+    banco["txs"] = banco["txs"] + [_tx(4, "LOJA TESTE B", 50, MAI, categoria=REVIEW_SENTINEL)]
+    original = controle.definir_categoria_transacao_cartao
+
+    def definir(tx_id, categoria):
+        return (False, "falhou") if tx_id == "4" else original(tx_id, categoria)
+
+    monkeypatch.setattr(controle, "definir_categoria_transacao_cartao", definir)
+    r = cliente.post(f"{BASE}/categorizar", headers=COM_TOKEN, json={"itens": [
+        {"id": "2", "categoria": "Compras", "criar_regra": False},
+        {"id": "4", "categoria": "Mercado", "criar_regra": False}]})
+    assert r.json() == {"ok": False, "gravou": True, "mensagem":
+                        "1 lançamento(s) categorizado(s). " + cc.MSG_FALHA_CATEGORIZAR}
 
 
 # ── segurança ────────────────────────────────────────────────────────────────

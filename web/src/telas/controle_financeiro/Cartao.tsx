@@ -16,7 +16,7 @@ import { CategorizarCartao, EditarLancamentoCartao } from "./CartaoEdicao"
 import { CartaoSemFatura, CartaoSemResultado } from "./CartaoVazio"
 import { CartaoResumo } from "./CartaoResumo"
 import type { Cartao as Dados } from "./tipos"
-import { type TravaGravacao, useTravaGravacao } from "./useGravacaoLancamento"
+import { type TomGravacao, type TravaGravacao, useTravaGravacao } from "./useGravacaoLancamento"
 
 const mudo = { color: "var(--texto-suave)" } as const
 /** Chat "Analista Financeiro do Cartão": conversa sobre os lançamentos dos filtros da aba.
@@ -34,7 +34,7 @@ function ChatCartao({ p }: { p: ParamsCartao }) {
   )
 }
 
-type AoGravar = (mensagem: string) => void
+type AoGravar = (mensagem: string, tom: TomGravacao) => void
 
 function Corpo({ d, p, aoGravar, trava }: { d: Dados; p: ParamsCartao; aoGravar: AoGravar; trava: TravaGravacao }) {
   const k = d.kpis
@@ -86,9 +86,9 @@ export function Cartao({ ano, mes }: { ano: number; mes: number }) {
   const [ultima, setUltima] = useState<Dados | null>(null)
   // Cada gravação recarrega a aba (a chave muda) e deixa o recado acima dela.
   const [gravacoes, setGravacoes] = useState(0)
-  const [gravado, setGravado] = useState<string | null>(null)
-  const gravou = useCallback((mensagem: string) => {
-    setGravado(mensagem)
+  const [gravado, setGravado] = useState<{ texto: string; tom: TomGravacao } | null>(null)
+  const gravou = useCallback((texto: string, tom: TomGravacao) => {
+    setGravado({ texto, tom })
     setGravacoes((n) => n + 1)
   }, [])
 
@@ -98,7 +98,10 @@ export function Cartao({ ano, mes }: { ano: number; mes: number }) {
         <h2 className="text-lg font-semibold">Cartão de Crédito</h2>
         <p className="text-xs" style={mudo}>Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.</p>
       </header>
-      {gravado && <p role="status" className="mb-3 text-sm" style={{ color: "var(--cor-positivo)" }}>{gravado}</p>}
+      {gravado && (
+        <p role={gravado.tom === "erro" ? "alert" : "status"} className="mb-3 text-sm"
+           style={{ color: gravado.tom === "erro" ? "var(--cor-negativo)" : "var(--cor-positivo)" }}>{gravado.texto}</p>
+      )}
       {ultima && !ultima.vazio && <CartaoFiltros opcoes={ultima.opcoes} padroes={ultima.padroes} />}
       <CarregaDados chave={`${JSON.stringify(p)}#${gravacoes}`} buscar={() => buscarCartao(p)}>
         {(d) => <Resultado d={d} p={p} aoCarregar={setUltima} aoGravar={gravou} />}

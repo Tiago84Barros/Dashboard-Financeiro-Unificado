@@ -7,7 +7,10 @@ import { numeroDoCampo } from "@/telas/investimentos/editoresApi"
 import { buscarOpcoesCartao, categorizarCartao, editarLancamentoCartao } from "./api"
 import { pelaIdentidade } from "./EditarLancamento"
 import type { LancamentoCartao, LinhaARevisarCartao, OpcoesCartao } from "./tipos"
-import { type TravaGravacao, useGravacaoLancamento } from "./useGravacaoLancamento"
+import { type TomGravacao, type TravaGravacao, useGravacaoLancamento } from "./useGravacaoLancamento"
+
+/** Recado depois de gravar; `tom` "erro" quando só parte do pedido foi gravada. */
+type AoGravarCartao = (mensagem: string, tom: TomGravacao) => void
 
 export const MSG_EDICAO_CARTAO =
   "Edite os campos e clique em Salvar alterações. O valor é a magnitude da compra (o sinal original é preservado). " +
@@ -23,7 +26,7 @@ const rotuloLancamento = (l: ComId) => {
   return `${dia ? dataCompleta(dia) : "data N/D"} · ${l.descricao || "sem descrição"} · ${moeda(l.valor_fatura)}`
 }
 
-function Formulario({ l, o, aoGravar, trava }: { l: ComId; o: OpcoesCartao; aoGravar: (m: string) => void; trava?: TravaGravacao }) {
+function Formulario({ l, o, aoGravar, trava }: { l: ComId; o: OpcoesCartao; aoGravar: AoGravarCartao; trava?: TravaGravacao }) {
   const e = l.edicao
   const [descricao, setDescricao] = useState(e.descricao)
   const [valor, setValor] = useState(e.valor === null ? "" : String(e.valor))
@@ -118,7 +121,7 @@ function Formulario({ l, o, aoGravar, trava }: { l: ComId; o: OpcoesCartao; aoGr
   )
 }
 
-function PainelEdicao({ linhas, o, aoGravar, trava }: { linhas: ComId[]; o: OpcoesCartao; aoGravar: (m: string) => void; trava?: TravaGravacao }) {
+function PainelEdicao({ linhas, o, aoGravar, trava }: { linhas: ComId[]; o: OpcoesCartao; aoGravar: AoGravarCartao; trava?: TravaGravacao }) {
   const [id, setId] = useState(String(linhas[0].id))
   const l = linhas.find((m) => String(m.id) === id) ?? linhas[0]
   return (
@@ -138,7 +141,7 @@ function PainelEdicao({ linhas, o, aoGravar, trava }: { linhas: ComId[]; o: Opco
 
 /** Edição de um lançamento da tabela detalhada, com os campos do editor da fatura do Streamlit. */
 export function EditarLancamentoCartao({ linhas, aoGravar, trava }: {
-  linhas: LancamentoCartao[]; aoGravar: (mensagem: string) => void; trava?: TravaGravacao
+  linhas: LancamentoCartao[]; aoGravar: AoGravarCartao; trava?: TravaGravacao
 }) {
   const comId = linhas.filter((l): l is ComId => l.id !== null && l.id !== "")
   return (
@@ -156,7 +159,7 @@ type ARevisar = LinhaARevisarCartao & { id: string | number }
 interface Escolha { categoria: string; criarRegra: boolean }
 
 function PainelCategorizar({ linhas, o, aoGravar, trava }: {
-  linhas: ARevisar[]; o: OpcoesCartao; aoGravar: (m: string) => void; trava?: TravaGravacao
+  linhas: ARevisar[]; o: OpcoesCartao; aoGravar: AoGravarCartao; trava?: TravaGravacao
 }) {
   const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({})
   const { ocupado, gravando, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar, trava)
@@ -228,7 +231,7 @@ function PainelCategorizar({ linhas, o, aoGravar, trava }: {
  * "criar regra", as próximas faturas desse estabelecimento entram nela. Vale para a fatura toda, não só o filtro.
  */
 export function CategorizarCartao({ total, linhas, aoGravar, trava }: {
-  total: number; linhas: LinhaARevisarCartao[]; aoGravar: (mensagem: string) => void; trava?: TravaGravacao
+  total: number; linhas: LinhaARevisarCartao[]; aoGravar: AoGravarCartao; trava?: TravaGravacao
 }) {
   const comId = linhas.filter((l): l is ARevisar => l.id !== null && l.id !== "")
   return (

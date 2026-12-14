@@ -30,12 +30,15 @@ export function useTravaGravacao(): TravaGravacao {
 
 /**
  * Uma gravação por vez. A API responde `ok: false` com a mensagem do banco (lançamento recusado) e
- * levanta erro HTTP para pedido inválido; os dois viram recado de erro e não disparam `aoGravar`.
+ * levanta erro HTTP para pedido inválido; os dois viram recado de erro e não disparam `aoGravar` — salvo
+ * `gravou`, quando parte foi gravada: aí `aoGravar` roda com o tom de erro.
  *
  * `trava`: passe a mesma a formulários que gravam o MESMO registro (editar e confirmar um movimento),
  * para que um não grave enquanto o outro ainda grava. Sem ela, cada formulário tem a sua.
  */
-export function useGravacaoLancamento(aoGravar: (mensagem: string) => void, trava?: TravaGravacao) {
+export type TomGravacao = "ok" | "erro"
+
+export function useGravacaoLancamento(aoGravar: (mensagem: string, tom: TomGravacao) => void, trava?: TravaGravacao) {
   const propria = useTravaGravacao()
   const t = trava ?? propria
   const [recado, setRecado] = useState<RecadoEditor>(null)
@@ -49,7 +52,8 @@ export function useGravacaoLancamento(aoGravar: (mensagem: string) => void, trav
     try {
       const r = await acao()
       setRecado({ tom: r.ok ? "ok" : "erro", texto: r.mensagem })
-      if (r.ok) aoGravar(r.mensagem)
+      // Gravação parcial (`gravou` com `ok` falso) também recarrega: o que gravou não pode voltar no próximo envio.
+      if (r.ok || r.gravou) aoGravar(r.mensagem, r.ok ? "ok" : "erro")
       return r.ok
     } catch (e) {
       setRecado({ tom: "erro", texto: e instanceof Error ? e.message : String(e) })

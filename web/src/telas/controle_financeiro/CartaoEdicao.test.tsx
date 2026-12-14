@@ -209,6 +209,20 @@ describe("categorizar lançamentos A revisar", () => {
     expect(await f.findByRole("alert")).toHaveTextContent("falhou (teste)")
   })
 
+  it("falha parcial com `gravou`: relê a aba (o que gravou não volta no envio) e o erro fica visível no topo", async () => {
+    const msg = "1 lançamento(s) categorizado(s). Não foi possível categorizar alguns lançamentos."
+    const { posts, lidos } = await abrir(dados, { [CATEGORIZAR]: { status: 200, corpo: { ok: false, gravou: true, mensagem: msg } } })
+    const f = await formCategorizar()
+    fireEvent.change(f.getByLabelText("Categoria de LOJA TESTE"), { target: { value: "Casa" } })
+    const antes = buscasDaAba(lidos)
+    fireEvent.click(f.getByRole("button", { name: "Salvar categorizações" }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    await waitFor(() => expect(buscasDaAba(lidos)).toBe(antes + 1))
+    const alerta = await screen.findByText(msg)
+    expect(alerta).toHaveAttribute("role", "alert")
+    expect(alerta.getAttribute("style")).toContain("var(--cor-negativo)")
+  })
+
   it("enquanto categoriza, a edição da fatura fica travada (os dois podem gravar o mesmo lançamento)", async () => {
     let soltar: (v?: unknown) => void = () => {}
     const espera = new Promise((r) => { soltar = r })

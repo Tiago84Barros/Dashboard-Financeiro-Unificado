@@ -364,7 +364,8 @@ export interface EdicaoLancamentoCorpo {
   conta_id: string
 }
 
-export interface RespostaLancamento { ok: boolean; mensagem: string }
+/** `gravou`: com `ok` falso, parte do pedido foi gravada mesmo assim (a tela recarrega e mostra o erro). */
+export interface RespostaLancamento { ok: boolean; mensagem: string; gravou?: boolean }
 
 /** O que a revisão de um movimento de extrato oferece: rótulos únicos das categorias, como no Streamlit. */
 export interface OpcoesExtrato {

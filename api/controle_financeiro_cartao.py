@@ -39,6 +39,9 @@ MSG_NAO_ENCONTRADO = "Lançamento do cartão não encontrado: recarregue a tela.
 MSG_JA_CATEGORIZADO = ("Lançamento já categorizado ou não encontrado: "
                        "recarregue a tela.")
 MSG_FALHA_CATEGORIZAR = "Não foi possível categorizar alguns lançamentos."
+#: A categoria foi gravada, mas a regra pedida não: as próximas faturas não a usam.
+MSG_FALHA_REGRA = ("Não foi possível aprender {n} regra(s): a categoria ficou gravada, mas as "
+                   "próximas faturas desse estabelecimento não entram nela sozinhas.")
 #: Recusas de negócio de ``core.controle.atualizar_transacao_cartao`` que podem ir à
 #: tela. Qualquer outra (o core devolve ``str(exc)`` quando o banco falha) vira
 #: ``MSG_FALHA``.
@@ -184,19 +187,25 @@ def categorizar(itens: list[dict]) -> dict:
         if any(i not in pendentes for i in ids):
             raise PedidoInvalido(MSG_JA_CATEGORIZADO)
         mod = _controle()
-        feitos = regras = erros = 0
+        feitos = regras = erros = regras_falhas = 0
         for item in itens:
             try:
                 ok, _msg = mod.definir_categoria_transacao_cartao(item["id"], item["categoria"])
-                if ok and item["criar_regra"] and pendentes[item["id"]]:
-                    regra_ok, _ = mod.add_card_category_rule(pendentes[item["id"]],
-                                                             item["categoria"])
-                    regras += int(bool(regra_ok))
             except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
                 _log.warning("cartão: categorização falhou (%s)", type(exc).__name__)
                 ok = False
             feitos += int(bool(ok))
             erros += int(not ok)
+            if not (ok and item["criar_regra"] and pendentes[item["id"]]):
+                continue
+            # A regra é um pedido à parte: falhar nela não desfaz a categoria, mas é dito.
+            try:
+                regra_ok, _ = mod.add_card_category_rule(pendentes[item["id"]], item["categoria"])
+            except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
+                _log.warning("cartão: regra não aprendida (%s)", type(exc).__name__)
+                regra_ok = False
+            regras += int(bool(regra_ok))
+            regras_falhas += int(not regra_ok)
         partes = []
         if feitos:
             partes.append(f"{feitos} lançamento(s) categorizado(s)"
@@ -204,5 +213,11 @@ def categorizar(itens: list[dict]) -> dict:
         if erros:
             _log.warning("cartão: %d categorização(ões) recusada(s)", erros)
             partes.append(MSG_FALHA_CATEGORIZAR)
-        return {"ok": erros == 0, "mensagem": " ".join(partes)}
+        if regras_falhas:
+            _log.warning("cartão: %d regra(s) não aprendida(s)", regras_falhas)
+            partes.append(MSG_FALHA_REGRA.format(n=regras_falhas))
+        # `gravou`: parte do pedido foi gravada mesmo com `ok` falso; a tela recarrega
+        # (senão a linha já categorizada volta no próximo envio e o lote inteiro é recusado).
+        return {"ok": erros == 0 and regras_falhas == 0, "mensagem": " ".join(partes),
+                "gravou": feitos > 0}
     return como_dono(gravar)
