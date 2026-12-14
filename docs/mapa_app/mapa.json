@@ -1848,7 +1848,7 @@
                 {
                   "nome": "Gerar portfólio B3",
                   "resumo": "Botão que calcula a carteira",
-                  "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app. Na versão web, o botão roda a mesma seleção no servidor, sem gravar nada, e mostra os avisos da geração e a seção da rota de valor; os preços mensais vêm só do armazém local, sem busca no yfinance. Mudar um controle apaga o resultado da tela. Salvar a carteira e as outras estratégias do seletor seguem no modo legado (Streamlit).",
+                  "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app. Na versão web, o botão roda a mesma seleção no servidor, sem gravar nada, e mostra os avisos da geração, o seletor de estratégia e a seção da rota de valor ou da nota + fatores; os preços mensais vêm só do armazém local, sem busca no yfinance. Mudar um controle apaga o resultado da tela. A líder de cada segmento e salvar a carteira seguem no modo legado (Streamlit).",
                   "so_admin": false
                 }
               ]
@@ -1876,7 +1876,7 @@
             {
               "nome": "Estratégia",
               "resumo": "Rota de valor (padrão), nota + fatores ou líder de cada segmento",
-              "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Rota de valor\", a estratégia padrão desde 26/11/2026. \"Nota + fatores\" foi a padrão de 20/11 a 26/11/2026. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes, o parecer da IA e o botão de salvar.",
+              "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Rota de valor\", a estratégia padrão desde 26/11/2026. \"Nota + fatores\" foi a padrão de 20/11 a 26/11/2026. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes, o parecer da IA e o botão de salvar. Na versão web, o seletor aparece depois de gerar e troca a seção sem rodar de novo; a líder aparece desligada, com o aviso de que só existe no modo antigo.",
               "so_admin": false,
               "filhos": [
                 {
@@ -1888,7 +1888,7 @@
                 {
                   "nome": "Nota + fatores",
                   "resumo": "Tira os 30% piores e divide igual no resto",
-                  "explicacao": "Foi a estratégia padrão de 20/11 a 26/11/2026, quando era a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão.",
+                  "explicacao": "Foi a estratégia padrão de 20/11 a 26/11/2026, quando era a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão. Na versão web, a seção mostra os mesmos avisos, cartões, lista e cobertura dos dados; o desempenho safra a safra ainda fica no modo legado.",
                   "so_admin": false
                 },
                 {

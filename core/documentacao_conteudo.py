@@ -292,6 +292,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "período, não prova, que continua sendo o teste ano a ano. A tela avisa "
             "quando a medição é de outra versão ou de outro perfil.",
             ("core/b3_nota_fatores.py: a regra, a mesma da medição",
+             "core/b3_nota_fatores_tela.py: lista, cards e avisos, os mesmos no Streamlit e na web",
              "data/oos_nota_fatores_b3.json (scripts/medir_nota_fatores_b3.py)",
              "Sem guarda de entrada, piso de qualidade, portão de LLM nem tetos de setor",
              "Nove safras: efeito pequeno, um ano ruim apaga a vantagem"),
@@ -304,7 +305,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
     },
     notes=(
-        "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra a rota de valor; os preços mensais vêm só do armazém local, sem yfinance. Salvar a carteira e as outras estratégias do seletor ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; a web mostra a carteira salva.",
+        "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra o seletor de estratégia com a rota de valor e a nota + fatores (os textos e contas saem de core/b3_rota_valor.py e core/b3_nota_fatores_tela.py, os mesmos do Streamlit); os preços mensais vêm só do armazém local, sem yfinance. A líder de cada segmento, o desempenho safra a safra e salvar a carteira ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; a web mostra a carteira salva.",
     ),
 )
 

@@ -129,6 +129,11 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
     nota_streamlit: string
     nota_demora: string
     sem_execucao: string
+    /** Seletor de estratégia, na ordem do Streamlit; a primeira é a padrão. */
+    estrategias: { chave: string; rotulo: string }[]
+    /** A estratégia que só roda no modo legado (Streamlit). */
+    estrategia_legado: string
+    ajuda_estrategia: string
   }
 }
 
@@ -155,6 +160,21 @@ export interface RotaValorB3 {
   } | null
 }
 
+/** Seção "Carteira nota + fatores" (core/b3_nota_fatores_tela), a mesma do Streamlit. */
+export interface NotaFatoresB3 {
+  titulo: string
+  legenda: string
+  avisos: string[]
+  cartoes: CartaoRotaB3[]
+  leitura: string | null
+  acumulado: { cartoes: CartaoRotaB3[]; legenda: string | null } | null
+  rodape: string | null
+  previa: string | null
+  safra: string | null
+  vazio: string | null
+  tabela: RotaValorB3["tabela"]
+}
+
 /** Contrato de `/api/empresas-b3/criacao/rodar`: nada é gravado. */
 export interface ResultadoCriacaoB3 {
   avisos: string[]
@@ -163,6 +183,7 @@ export interface ResultadoCriacaoB3 {
   vazio: string | null
   n_segmentos: number
   rota_valor: RotaValorB3 | null
+  nota_fatores: NotaFatoresB3 | null
   execucao: string
   gerado_em: string
 }

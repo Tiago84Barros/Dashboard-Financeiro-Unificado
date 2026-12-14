@@ -149,6 +149,7 @@ def test_api_nao_tem_rota_de_escrita():
 import pandas as pd  # noqa: E402
 
 import core.b3_geracao_runner as runner  # noqa: E402
+import core.b3_nota_fatores_tela as nft  # noqa: E402
 import core.b3_rota_valor as rv  # noqa: E402
 from core.b3_value_route import OPORTUNIDADE  # noqa: E402
 
@@ -201,6 +202,19 @@ def geracao_falsa(monkeypatch):
     monkeypatch.setattr(runner, "preparar_universo", _preparar)
     monkeypatch.setattr(runner, "gerar", _gerar)
     monkeypatch.setattr(rv, "formar_hoje", _formar)
+
+    tabela_nf = pd.DataFrame({
+        "sinal": [0.8, 0.2], "nota_pct": [0.9, 0.3], "fatores": [0.7, 0.1],
+        "mom": [0.123, -0.05], "lowvol": [-0.06, -0.12], "roe": [0.18, float("nan")],
+        "fica": [True, False]}, index=["AAAA3", "BBBB4"])
+
+    def _formar_nf(resultados, precos, hist_batch, *, perfil, hoje=None):
+        chamadas["perfil_nf"] = perfil
+        return {"safra": 2026, "previa": False, "perfil": perfil, "tabela": tabela_nf,
+                "inicio": "2026-04-30", "mes_fatores": "2026-03",
+                "cobertura": {"n": 2, "nota": 2, "mom": 2, "lowvol": 2, "roe": 1}}
+
+    monkeypatch.setattr(nft, "formar_hoje", _formar_nf)
     yield chamadas
     ebc._resultado_cache.clear()
 
@@ -336,3 +350,66 @@ def test_rodar_nao_grava_a_rodada(geracao_falsa, monkeypatch):
     monkeypatch.setattr("core.b3_validation.persist_validation_run", _proibido,
                         raising=False)
     assert cliente.get(RODAR).json()["erro"] is None
+
+
+# ── Carteira nota + fatores (a segunda estratégia do seletor) ──
+
+
+def test_rodar_monta_a_nota_fatores(geracao_falsa):
+    out = cliente.get(RODAR).json()
+    s = out["nota_fatores"]
+    assert s["titulo"] == nft.TITULO and s["legenda"] == nft.LEGENDA
+    assert s["avisos"] == ["Ainda não há medição gravada desta carteira."]
+    assert s["cartoes"] == [] and s["acumulado"] is None and s["vazio"] is None
+    assert [c["chave"] for c in s["tabela"]["colunas"]] == ["Ticker", *nft.AJUDA]
+    assert s["tabela"]["colunas"][1]["ajuda"] == nft.AJUDA["Sinal"]
+    linhas = s["tabela"]["linhas"]
+    assert [ln["Ticker"] for ln in linhas] == ["AAAA3"]
+    assert linhas[0]["Sinal"] == pytest.approx(80.0)
+    assert linhas[0]["Volatilidade mensal (%)"] == pytest.approx(6.0)
+    assert s["safra"].startswith("Safra 2026, formada em 30/04/2026")
+    assert s["previa"] is None
+    assert any(d.startswith("Cobertura dos dados: nota em 2") for d in out["detalhes"])
+    # O mesmo perfil da rota de valor: o que o painel reconhece nos controles.
+    assert geracao_falsa["perfil_nf"] == geracao_falsa["perfil"]
+
+
+def test_rodar_nota_fatores_com_medicao(geracao_falsa, monkeypatch):
+    dados = {"perfil": "outro", "safras": [2023, 2024], "janela": "2023–2024",
+             "nota_fatores": {"vs_equal_weight": {"media": 0.012, "ic95": [0.001, 0.02]}},
+             "comparacoes": {}, "fora_da_regra": ["x"], "custos": {"cobrado": "0,1%"},
+             "versao_medicao": "t", "medido_em": "2026-05-01T00:00:00"}
+    monkeypatch.setattr("core.b3_oos_carteira.carregar", lambda *_a, **_k: dados)
+    monkeypatch.setattr("core.b3_oos_carteira.vencida", lambda *_a, **_k: [])
+    s = cliente.get(RODAR).json()["nota_fatores"]
+    assert [c["titulo"] for c in s["cartoes"]] == [
+        "Nota + fatores vs. pesos iguais", "Só a nota, tirando 30%", "Líder de cada segmento"]
+    assert s["cartoes"][0]["valor"] == "+1,2 pp" and s["cartoes"][0]["positivo"] is True
+    assert s["rodape"].startswith("Medido em 2 safras")
+    assert any("perfil “outro”" in a for a in s["avisos"])
+
+
+def test_rodar_nota_fatores_que_quebra_so_some(geracao_falsa, monkeypatch):
+    def _quebra(*_a, **_k):
+        raise KeyError("x")
+    monkeypatch.setattr(nft, "formar_hoje", _quebra)
+    out = cliente.get(RODAR).json()
+    assert out["erro"] is None and out["rota_valor"]["tabela"] is not None
+    assert out["nota_fatores"]["tabela"] is None and out["nota_fatores"]["vazio"]
+    assert "Nota + fatores: KeyError." in out["detalhes"]
+
+
+@pytest.mark.parametrize("estado, esperado", [
+    (None, nft.SEM_LISTA),
+    ({"tabela": pd.DataFrame()}, nft.SEM_UNIVERSO),
+])
+def test_rodar_nota_fatores_vazia(geracao_falsa, monkeypatch, estado, esperado):
+    monkeypatch.setattr(nft, "formar_hoje", lambda *_a, **_k: estado)
+    assert cliente.get(RODAR).json()["nota_fatores"]["vazio"] == esperado
+
+
+def test_textos_trazem_as_estrategias():
+    t = cliente.get(URL).json()["textos"]
+    assert [e["chave"] for e in t["estrategias"]] == list(nft.ESTRATEGIAS)
+    assert t["estrategia_legado"] == nft.ESTRATEGIA_LIDER
+    assert t["ajuda_estrategia"] == nft.AJUDA_ESTRATEGIA

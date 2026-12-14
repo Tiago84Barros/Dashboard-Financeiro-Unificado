@@ -42,6 +42,11 @@ const spec: CriacaoSpecB3 = {
     rotulo_botao: "Gerar portfólio B3", titulo_perfil: "Perfil de configuração", ajuda_perfil: "Ajuda do perfil.",
     rotulo_aplicar: "Aplicar perfil", nota_streamlit: "Salvar continua no Streamlit.",
     nota_demora: "Pode levar alguns minutos.", sem_execucao: "Nenhuma geração ainda.",
+    estrategias: [
+      { chave: "rota_valor", rotulo: "Rota padrão" }, { chave: "nota_fatores", rotulo: "Nota e fatores" },
+      { chave: "lider", rotulo: "Líder" },
+    ],
+    estrategia_legado: "lider", ajuda_estrategia: "Ajuda das estratégias.",
   },
 }
 
@@ -187,9 +192,23 @@ const rotaValor = {
   },
 }
 
+const notaFatores = {
+  titulo: "Carteira nota e fatores de teste", legenda: "Legenda da nota.", avisos: ["Aviso da nota."],
+  cartoes: [{ titulo: "Cartão NF", valor: "+2,0 pp", delta: "IC NF", positivo: false, ajuda: "Ajuda NF." }],
+  leitura: "Leitura NF.", acumulado: { cartoes: [{ titulo: "Acumulado NF", valor: "+10%", delta: null, positivo: null, ajuda: "" }], legenda: "Legenda acumulada." },
+  rodape: "Rodapé NF.", previa: "Prévia **NF**.", safra: "Safra NF.", vazio: null,
+  tabela: {
+    colunas: [
+      { chave: "Ticker", rotulo: "Ticker", casas: null, ajuda: null },
+      { chave: "Sinal", rotulo: "Sinal", casas: 1, ajuda: "Ajuda do sinal." },
+    ],
+    linhas: [{ Ticker: "CCCC11", Sinal: 81.25 }],
+  },
+}
+
 const resultado: ResultadoCriacaoB3 = {
   avisos: ["Aviso da geração."], detalhes: ["Detalhe da geração."], erro: null, vazio: null,
-  n_segmentos: 3, rota_valor: rotaValor, execucao: "abc123", gerado_em: "2026-01-02T03:04:05",
+  n_segmentos: 3, rota_valor: rotaValor, nota_fatores: notaFatores, execucao: "abc123", gerado_em: "2026-01-02T03:04:05",
 }
 
 describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
@@ -213,6 +232,41 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     expect(within(secao).getByText("1.234")).toBeInTheDocument()
     expect(within(secao).getByText("5,3")).toBeInTheDocument()
     expect(screen.queryByText("Nenhuma geração ainda.")).not.toBeInTheDocument()
+  })
+
+  it("troca de estratégia sem nova chamada e deixa a líder desligada", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    const pedidos = chamadas.filter((u) => u.includes("/criacao/rodar")).length
+    expect(within(secao).getByRole("radio", { name: "Rota padrão" })).toBeChecked()
+    expect(within(secao).getByRole("radio", { name: /Líder/ })).toBeDisabled()
+    expect(within(secao).getByText(/só no modo antigo/)).toBeInTheDocument()
+    expect(within(secao).queryByText("Carteira nota e fatores de teste")).not.toBeInTheDocument()
+    fireEvent.click(within(secao).getByRole("radio", { name: "Nota e fatores" }))
+    expect(within(secao).queryByText("Carteira padrão: rota de valor")).not.toBeInTheDocument()
+    expect(within(secao).getByText("Carteira nota e fatores de teste")).toBeInTheDocument()
+    expect(within(secao).getByText(/Aviso da nota/)).toBeInTheDocument()
+    expect(within(secao).getByTestId("kpi-nf-0")).toHaveTextContent("+2,0 pp")
+    expect(within(secao).getByTestId("kpi-nf-acum-0")).toHaveTextContent("+10%")
+    expect(within(secao).getByText("Legenda acumulada.")).toBeInTheDocument()
+    expect(within(secao).getByText("NF").tagName).toBe("STRONG")
+    expect(within(secao).getByText("Safra NF.")).toBeInTheDocument()
+    expect(within(secao).getByText("CCCC11")).toBeInTheDocument()
+    expect(within(secao).getByText("81,3")).toBeInTheDocument()
+    expect(chamadas.filter((u) => u.includes("/criacao/rodar")).length).toBe(pedidos)
+  })
+
+  it("mostra o vazio da nota e fatores que a API devolve", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = {
+      ok: true, corpo: { ...resultado, nota_fatores: { ...notaFatores, tabela: null, vazio: "Sem lista de teste." } },
+    }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    fireEvent.click(within(secao).getByRole("radio", { name: "Nota e fatores" }))
+    expect(within(secao).getByText("Sem lista de teste.")).toBeInTheDocument()
   })
 
   it("mostra o aviso de espera e trava o botão enquanto roda", async () => {
