@@ -12,7 +12,6 @@ quatro coisas que podem quebrar sem erro nenhum na tela:
 """
 from __future__ import annotations
 
-import ast
 import json
 import re
 from pathlib import Path
@@ -32,17 +31,14 @@ def _mapa_versionado() -> dict:
 
 
 def _rotulos_das_abas() -> list[str]:
-    """Os rótulos que ``configuracoes.render`` passa ao primeiro ``st.tabs``.
+    """Os rótulos das abas que ``web/src/telas/configuracoes/Tela.tsx`` abre.
 
-    Por AST, como em ``test_app_rotas_alcancaveis``: contar na fonte crua
-    contaria também o docstring que lista as abas.
+    Desde 14/12/2026 o app oficial é a versão web e o Streamlit está desligado;
+    o mapa descreve as abas dela.
     """
-    arvore = ast.parse((RAIZ / "views/configuracoes.py").read_text(encoding="utf-8"))
-    render = next(n for n in arvore.body
-                  if isinstance(n, ast.FunctionDef) and n.name == "render")
-    chamada = next(n for n in ast.walk(render)
-                   if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "tabs")
-    return [e.value for e in chamada.args[0].elts]
+    from tests.test_configuracoes_sincronizadas import _abas_de_configuracoes
+
+    return _abas_de_configuracoes()
 
 
 def _sem_emoji(rotulo: str) -> str:
@@ -192,12 +188,10 @@ def test_mapa_json_nao_leva_a_referencia_de_codigo_para_a_tela():
 
 
 def test_areas_do_mapa_seguem_o_menu_lateral():
-    """Mesma ordem e mesmos nomes do menu, lidos do ``_ROTAS`` de ``app.py``."""
-    arvore = ast.parse((RAIZ / "app.py").read_text(encoding="utf-8"))
-    rotas = next(n.value for n in ast.walk(arvore)
-                 if isinstance(n, ast.AnnAssign)
-                 and getattr(n.target, "id", "") == "_ROTAS")
-    menu = [_sem_emoji(c.value) for c in rotas.keys]
+    """Mesma ordem e mesmos nomes do menu, lidos do ``TELAS`` de ``registro.ts``."""
+    from tests.test_configuracoes_sincronizadas import _menu
+
+    menu = _menu()
     areas = [a["nome"] for a in _mapa_versionado()["filhos"] if not a["bastidores"]]
     assert areas == menu
 

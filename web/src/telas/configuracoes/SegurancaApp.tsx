@@ -8,7 +8,7 @@ import { Bloco, MostraRecado, type Recado } from "./ui"
 
 const SEM_SESSAO =
   "A web roda só neste computador e não tem tela de login: não há sessão para encerrar aqui. " +
-  "A sessão do app Streamlit continua sendo encerrada nele."
+  "A sessão do modo legado (Streamlit) continua sendo encerrada nele."
 
 function erroDe(e: unknown) {
   return e instanceof Error ? e.message : String(e)

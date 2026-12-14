@@ -22,8 +22,8 @@ function Pares({ c }: { c: Dados }) {
         </p>
         <p className="mt-2 text-xs" style={mudo}>
           Mesma conta, mesmo valor e datas a até {c.tolerancia_dias} dias: um lançamento manual e um do extrato importado.
-          Se forem a mesma movimentação, ela está contada duas vezes no mês. Confira e remova a cópia manual no app
-          Streamlit. Pares que cruzam a virada do mês não aparecem aqui.
+          Se forem a mesma movimentação, ela está contada duas vezes no mês. Confira: o app ainda não tem como apagar um
+          lançamento manual, nem na web nem no modo legado. Pares que cruzam a virada do mês não aparecem aqui.
         </p>
         <ul aria-label="Possíveis lançamentos em dobro" className="mt-2 space-y-1.5">
           {c.pares.map((p, i) => (

@@ -1,7 +1,7 @@
 {
   "nome": "Empresas Americanas",
   "resumo": "Ações dos EUA: pesquisar, comparar e montar carteira",
-  "explicacao": "Área dedicada às ações da bolsa americana (NYSE, Nasdaq e AMEX), com números oficiais das empresas. No topo há quatro botões que funcionam como abas e seguem um caminho: conhecer as empresas, estudar uma delas, montar uma carteira e avaliar essa carteira. É ferramenta de estudo, não recomendação de compra.",
+  "explicacao": "Área dedicada às ações da bolsa americana (NYSE, Nasdaq e AMEX), com números oficiais das empresas. No topo há quatro botões que funcionam como abas e seguem um caminho: conhecer as empresas, estudar uma delas, montar uma carteira e avaliar essa carteira. É ferramenta de estudo, não recomendação de compra. O dossiê e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
   "so_admin": false,
   "fonte": "views/empresas_americanas.py:229 (abas em design/market_companies.py:65 e :87)",
   "filhos": [

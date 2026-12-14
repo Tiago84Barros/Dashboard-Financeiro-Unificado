@@ -209,7 +209,7 @@ function Corpo({ dados }: { dados: Confianca }) {
     return (
       <p role="status" className="rounded-md border p-3 text-sm" style={{ borderColor: "var(--cor-info)", color: "var(--texto)" }}>
         Nenhuma medição gravada ainda. Medir consulta o banco em todas as seções e leva alguns minutos; por isso ela
-        não acontece ao abrir esta aba. Para ter o número, use <b>Medir agora</b> no app Streamlit.
+        não acontece ao abrir esta aba. Para ter o número, use <b>Medir agora</b> no modo legado (Streamlit).
       </p>
     )
   }
@@ -245,7 +245,7 @@ export function ConfiancaApp() {
       </p>
       <p className="mb-3 text-xs" style={estiloSuave}>
         Qualidade do dado que sustenta cada seção. Apoio analítico — não é previsão, recomendação nem substituto de
-        decisão humana. Aqui aparece a última medição gravada; medir de novo continua no app Streamlit.
+        decisão humana. Aqui aparece a última medição gravada; medir de novo continua no modo legado (Streamlit).
       </p>
       <CarregaDados buscar={buscarConfianca}>{(dados) => <Corpo dados={dados} />}</CarregaDados>
     </>

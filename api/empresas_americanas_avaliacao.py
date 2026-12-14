@@ -31,7 +31,7 @@ _log = logging.getLogger("api")
 
 TITULO = "🧠 Avaliação de Portfólio — Estados Unidos"
 NOTA_STREAMLIT = ("A análise qualitativa por LLM e os relatórios por empresa "
-                  "continuam no Streamlit (aba 🧠 Avaliação de Portfólio).")
+                  "continuam no modo legado (Streamlit), na aba 🧠 Avaliação de Portfólio.")
 
 _TTL_S = 60.0
 _CAMBIO_TTL_S = 1800.0

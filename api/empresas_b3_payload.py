@@ -64,7 +64,7 @@ TITULO = "Empresas B3"
 SUBTITULO = "Análise fundamentalista e construção quantitativa de portfólios brasileiros."
 MERCADO = "B3 · Brasil"
 NOTA = ("Na web, as cinco abas desta tela só leem; o chat do ativo e o da carteira salva "
-        "conversam. Ficam no Streamlit: salvar a carteira da Criação de Portfólio e a "
+        "conversam. Ficam no modo legado (Streamlit): gerar e salvar a carteira da Criação de Portfólio e a "
         "análise por LLM da Avaliação.")
 AVISO_FALHA_LEITURA = "A lista de empresas da B3 não pôde ser lida agora."
 
@@ -179,7 +179,7 @@ def montar_setores(limite: int = TAMANHO_PAGINA) -> dict[str, Any]:
 # ── Etapa 6b: aba 🔍 Análise de Empresa ──────────────────────────────────────
 
 NOTA_STREAMLIT = ("Score e critérios de avaliação e relatório do analista continuam no "
-                  "Streamlit.")
+                  "modo legado (Streamlit).")
 AVISO_FALHA_EMPRESA = "Os dados da empresa não puderam ser lidos agora."
 TICKER_VALIDO = re.compile(r"[A-Z0-9]{1,12}")
 

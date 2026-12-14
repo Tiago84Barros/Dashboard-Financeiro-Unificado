@@ -32,7 +32,7 @@ _log = logging.getLogger("api")
 TITULO = f"🧠 {ROTULO_INTELIGENCIA}"
 NOTA = ("A estratégia se configura e se altera aqui mesmo. O confronto com "
         "o modelo, a visão geral, a análise detalhada e o Portfolio Fit "
-        "continuam no Streamlit por enquanto.")
+        "continuam no modo legado (Streamlit).")
 FALHA_ANALISE = "Não foi possível analisar a carteira agora. Tente de novo em instantes."
 
 # Mesmos prazos do Streamlit: a análise e o noticiário geral em 900 s

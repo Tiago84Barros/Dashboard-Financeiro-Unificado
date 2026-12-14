@@ -120,7 +120,7 @@ def test_visao_geral_kpis_iguais_aos_literais_e_ao_html_da_view(monkeypatch):
 
 
 def test_visao_geral_textos_fixos():
-    assert ip.NOTA_SUBABA == "Esta subaba ainda está no Streamlit."
+    assert ip.NOTA_SUBABA == "Esta subaba ainda está no modo legado (Streamlit)."
 
 
 def test_visao_geral_sem_cotacoes(monkeypatch):

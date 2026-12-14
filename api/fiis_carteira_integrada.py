@@ -78,7 +78,7 @@ proteger_logger(_log)
 
 AVISO_FALHA_INESPERADA = "A Seleção integrada não pôde ser montada agora."
 NOTA_FORA_DA_WEB = (
-    "O download da revisão segue no Streamlit, na aba 💼 Carteira-modelo da "
+    "O download da revisão segue no modo legado (Streamlit), na aba 💼 Carteira-modelo da "
     "Seleção de FIIs."
 )
 NOTA_DEMORA = (

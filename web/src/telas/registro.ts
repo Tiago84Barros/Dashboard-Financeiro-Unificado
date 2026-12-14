@@ -15,10 +15,9 @@ export interface TelaDef { id: string; rotulo: string; Componente: ComponentType
 // tests/test_web_rotas_espelham_app.py barra qualquer divergência.
 // Componente nulo = tela ainda não migrada (a casca mostra "em breve").
 // Se o teste acusar diferença só no ⚙️, copie o rótulo de app.py byte a byte (tem U+FE0F).
-// As três abas de ⚙️ Configurações (Mapa do App, Documentação, Grau de Confiança) descrevem o app oficial,
-// que segue sendo o Streamlit enquanto esta casca roda só em 127.0.0.1. Uma tela migrada aqui é um recorte
-// só leitura da tela Streamlit, que continua inteira; as abas passam a descrever o web na etapa que desliga o
-// Streamlit, não a cada tela migrada.
+// Desde 14/12/2026 esta é a versão oficial do app4 e o Streamlit está desligado (app.py só mostra o aviso,
+// salvo com APP4_STREAMLIT_LEGADO=1). As três abas de ⚙️ Configurações (Mapa do App, Documentação, Grau de
+// Confiança) descrevem esta versão: tests/test_configuracoes_sincronizadas.py lê as abas daqui e das Tela.tsx.
 export const TELAS: TelaDef[] = [
   { id: "dashboard_geral", rotulo: "📊 Dashboard Geral", Componente: TelaDashboardGeral },
   { id: "controle_financeiro", rotulo: "💰 Controle Financeiro", Componente: TelaControleFinanceiro },

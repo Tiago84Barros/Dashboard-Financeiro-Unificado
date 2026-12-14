@@ -479,7 +479,7 @@ def test_empresa_americana_nao_diz_mais_que_o_chat_fica_no_streamlit():
 def test_empresa_b3_nao_diz_mais_que_o_chat_fica_no_streamlit():
     from api import empresas_b3_payload as b3
     assert "chat" not in b3.NOTA_STREAMLIT
-    assert "chat" not in b3.NOTA.split("Ficam no Streamlit")[1]
+    assert "chat" not in b3.NOTA.split("Ficam no modo legado (Streamlit)")[1]
 
 
 # -- FII (aba 🔎 Busca de ativo da Seleção de FIIs) -------------------------------------

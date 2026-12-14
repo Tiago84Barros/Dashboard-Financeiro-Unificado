@@ -1144,7 +1144,9 @@ TOLERANCIA_PREVISTO_DIAS = 7
 
 
 def _componente_previstos_em_dia(engine, notas: list[str]) -> list[Componente]:
-    """A aba A pagar e receber afirma o que ainda vai sair e entrar. Previsto
+    """A aba A pagar e receber (no modo legado, o Streamlit aberto por
+    ``scripts/abrir_streamlit_legado.bat``) afirma o que ainda vai sair e
+    entrar. A medida fica porque a aba segue aberta ali. Previsto
     vencido ha mais de uma semana ou nao foi pago, ou foi pago e ninguem deu
     baixa -- nos dois casos a projecao de saldo esta errada. Sem previsto nao
     ha o que medir."""
@@ -1174,8 +1176,10 @@ def _componente_previstos_em_dia(engine, notas: list[str]) -> list[Componente]:
 
 
 def _componente_ipca_grupos(notas: list[str]) -> list[Componente]:
-    """A aba IPCA Pessoal afirma a inflação do usuário com a série do IBGE
-    publicada em ``data/public/ipca_grupos.json.gz``.
+    """A aba IPCA Pessoal (a primeira versão, no modo legado) afirma a
+    inflação do usuário com a série do IBGE publicada em
+    ``data/public/ipca_grupos.json.gz``. A medida fica porque a aba segue
+    aberta no modo legado.
 
     Arquivo ausente ou ilegível é defeito (``pct=0.0``): a aba não calcula.
     O IBGE publica o mês M por volta do dia 10 de M+1, então o último mês tem
