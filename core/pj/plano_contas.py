@@ -45,6 +45,21 @@ GRUPOS_DRE: tuple[tuple[str, str], ...] = (
     ("fora_do_resultado", "Fora do resultado"),
 )
 NOME_GRUPO = dict(GRUPOS_DRE)
+#: O que cada grupo faz com a categoria, para quem escolhe onde ela entra.
+#: Fonte única do texto: a tela do Streamlit e a web leem daqui.
+EFEITO_DO_GRUPO: dict[str, str] = {
+    "receita_bruta": "Soma no faturamento e entra na base do DAS.",
+    "deducoes": "Abate da receita bruta na DRE (como o DAS).",
+    "custos": "Custo do serviço ou da mercadoria: entra antes do lucro bruto.",
+    "despesas_operacionais": "Despesa do dia a dia da empresa.",
+    "pessoal": "Gente: entra em Pessoal na DRE, mas não na folha do Fator R "
+               "(que conta só pró-labore, salários e encargos).",
+    "financeiro": "Juros, rendimentos e tarifas financeiras.",
+    "fora_do_resultado": "Mexe no caixa, mas não no lucro. No Balanço aparece em "
+                         "'Outras movimentações fora do resultado'.",
+}
+#: Grupo que o formulário de nova categoria traz marcado.
+GRUPO_PADRAO_NOVA_CATEGORIA = "despesas_operacionais"
 
 CATEGORIAS: tuple[Categoria, ...] = (
     Categoria("receita_servicos", "Receita de serviços", "receita_bruta"),

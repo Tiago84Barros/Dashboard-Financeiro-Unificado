@@ -38,7 +38,14 @@ from core.pj.painel import (
     previstos_de,
     rotulo_mes,
 )
-from core.pj.plano_contas import GRUPOS_DRE, NOME_GRUPO, PLANO_PADRAO, PlanoDeContas
+from core.pj.plano_contas import (
+    EFEITO_DO_GRUPO,
+    GRUPO_PADRAO_NOVA_CATEGORIA,
+    GRUPOS_DRE,
+    NOME_GRUPO,
+    PLANO_PADRAO,
+    PlanoDeContas,
+)
 from core.pj.simples import ANEXOS_DESCRICAO, TABELAS
 from core.previstos import MAX_REPETICOES, projetar_saldo, resumir, situacao
 from core.utils import escapar_cifrao, fmt_moeda
@@ -191,20 +198,6 @@ def _form_novo_lancamento(prefixo: str, plano: PlanoDeContas = PLANO_PADRAO,
     st.error(msg)
 
 
-# O que cada grupo faz com a categoria, para quem escolhe onde ela entra.
-_EFEITO_DO_GRUPO = {
-    "receita_bruta": "Soma no faturamento e entra na base do DAS.",
-    "deducoes": "Abate da receita bruta na DRE (como o DAS).",
-    "custos": "Custo do serviço ou da mercadoria: entra antes do lucro bruto.",
-    "despesas_operacionais": "Despesa do dia a dia da empresa.",
-    "pessoal": "Gente: entra em Pessoal na DRE, mas não na folha do Fator R "
-               "(que conta só pró-labore, salários e encargos).",
-    "financeiro": "Juros, rendimentos e tarifas financeiras.",
-    "fora_do_resultado": "Mexe no caixa, mas não no lucro. No Balanço aparece em "
-                         "'Outras movimentações fora do resultado'.",
-}
-
-
 def _gerenciar_categorias(plano: PlanoDeContas) -> None:
     with st.expander("🏷️ Categorias da empresa"):
         st.caption("Além das categorias do app, crie as suas. Cada uma entra numa linha da DRE, "
@@ -215,9 +208,10 @@ def _gerenciar_categorias(plano: PlanoDeContas) -> None:
             nome = c1.text_input("Nome da categoria", max_chars=60,
                                  placeholder="ex.: Comissões de vendedores")
             grupo = c2.selectbox("Linha da DRE", [g for g, _ in GRUPOS_DRE],
-                                 index=3, format_func=lambda g: NOME_GRUPO[g])
+                                 index=[g for g, _ in GRUPOS_DRE].index(GRUPO_PADRAO_NOVA_CATEGORIA),
+                                 format_func=lambda g: NOME_GRUPO[g])
             st.caption(" · ".join(f"**{NOME_GRUPO[g]}**: {txt}"
-                                  for g, txt in _EFEITO_DO_GRUPO.items()))
+                                  for g, txt in EFEITO_DO_GRUPO.items()))
             criar = st.form_submit_button("Criar categoria", type="primary")
         if criar:
             ok, msg = repo.criar_categoria(nome, grupo)
