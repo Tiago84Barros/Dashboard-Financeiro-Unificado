@@ -1202,9 +1202,12 @@ def impressao_do_painel(conn, score_version: str) -> dict:
     Uma consulta só, com resposta de uma linha -- o custo de verificar é
     desprezível perto do de montar.
     """
-    tem_desfechos = not _tabelas_ausentes(conn, "delisting_outcomes")
-    sub_desfechos = ("(SELECT COUNT(*) FROM market_us.delisting_outcomes)"
-                     if tem_desfechos else "NULL")
+    # Conta os desfechos na MESMA fonte que `_ler_desfechos` lê. Contar só a
+    # vitrine deixava, no armazém (sem vitrine), um painel montado sem as
+    # saídas passar por atual depois que o leitor passou a lê-las da origem.
+    sql_desfechos = _sql_desfechos(conn)
+    sub_desfechos = (f"(SELECT COUNT(*) FROM ({sql_desfechos}) d)"
+                     if sql_desfechos else "NULL")
     row = conn.execute(text(
         "SELECT (SELECT COUNT(*) FROM market_us.score_vintages "
         "         WHERE track='fundamental' AND score_version=:v), "
@@ -1341,21 +1344,64 @@ def load_score_panel(score_version: str | None = None,
     return painel
 
 
+# Fonte de origem do desfecho: `market_us.assets`, que so existe no armazem
+# local. A vitrine (`delisting_outcomes`) e a copia publicada dela. O mesmo SQL
+# alimenta a publicacao (`scripts/publish_us_score_vintages.publicar_desfechos`),
+# para que medir no armazem e medir na vitrine contem as mesmas saidas.
+SQL_DESFECHOS_ORIGEM = """
+  SELECT DISTINCT ON (a.symbol)
+         a.symbol, a.delisted_date, a.delisting_cause
+  FROM market_us.assets a
+  WHERE a.delisted_date IS NOT NULL AND a.delisting_cause IS NOT NULL
+  ORDER BY a.symbol, a.delisted_date DESC
+"""
+
+
+def _tabela_existe(conn, nome: str) -> bool:
+    """Pergunta ao catalogo, sem provocar erro: no Postgres um SELECT que falha
+    aborta a transacao e derruba as consultas seguintes do mesmo `conn`."""
+    try:
+        if conn.dialect.name == "postgresql":
+            return conn.execute(text("SELECT to_regclass(:n)"),
+                                {"n": nome}).scalar() is not None
+        from sqlalchemy import inspect as _inspect
+        esquema, tabela = nome.split(".", 1)
+        return bool(_inspect(conn).has_table(tabela, schema=esquema))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _sql_desfechos(conn) -> str | None:
+    """De onde vêm os desfechos: a vitrine, senão a origem local, senão nada."""
+    if _tabela_existe(conn, "market_us.delisting_outcomes"):
+        return ("SELECT symbol, delisted_date, cause "
+                "FROM market_us.delisting_outcomes")
+    if _tabela_existe(conn, "market_us.assets"):
+        return SQL_DESFECHOS_ORIGEM
+    return None
+
+
 def _ler_desfechos(conn) -> dict:
     """Desfecho de cada saída, para a convenção de retorno de deslistagem.
 
-    Vazio quando a tabela ainda não foi publicada -- e vazio é o comportamento
-    ANTIGO do painel, não uma falha: a empresa sem cotação volta a sair da conta.
-    Silenciar a exceção aqui é deliberado, porque o painel inteiro não pode cair
-    por causa de uma tabela acessória; o que não pode é a ausência passar por
-    presença, e por isso o número de desfechos carregados vai para `attrs`.
+    Lê a vitrine (`delisting_outcomes`) e, quando ela não existe -- caso do
+    armazém local, onde rodam a medição oficial e a rotina --, a origem
+    (`market_us.assets`). Antes desta queda a medição no armazém voltava `{}`
+    em silêncio e as ~840 saídas sumiam da conta: era o defeito "registrar a
+    saída não é consumir a saída" do lado de quem mede.
+
+    Vazio só quando nenhuma das duas existe: o painel inteiro não pode cair
+    por causa de uma tabela acessória, e o número de desfechos carregados vai
+    para `attrs` para que a ausência não passe por presença.
     """
+    sql = _sql_desfechos(conn)
+    if sql is None:
+        logger.info("sem desfechos de saída: nem vitrine nem market_us.assets")
+        return {}
     try:
-        linhas = conn.execute(text(
-            "SELECT symbol, delisted_date, cause "
-            "FROM market_us.delisting_outcomes")).fetchall()
+        linhas = conn.execute(text(sql)).fetchall()
     except Exception as exc:  # noqa: BLE001
-        logger.info("sem desfechos de saída publicados: %s", exc)
+        logger.info("desfechos de saída ilegíveis: %s", exc)
         return {}
     return {r[0]: {"delisted_date": r[1], "cause": r[2]} for r in linhas}
 
