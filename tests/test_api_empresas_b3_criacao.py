@@ -257,6 +257,27 @@ def test_rodar_guarda_o_resultado(geracao_falsa):
     assert a == b and geracao_falsa["gerar"] == 1
 
 
+def test_rodar_confere_a_volta_do_armazem_antes_do_cache(geracao_falsa, monkeypatch):
+    # A volta do armazém avança a geração; o resultado feito sobre a cópia
+    # congelada não pode ser devolvido depois disso.
+    estado = {"geracao": 7, "voltou": False}
+
+    def _conferir():
+        if estado["voltou"]:
+            estado["geracao"] += 1
+            estado["voltou"] = False
+            return True
+        return False
+    monkeypatch.setattr(ebp, "conferir_volta", _conferir)
+    monkeypatch.setattr(ebc, "geracao", lambda: estado["geracao"])
+    cliente.get(RODAR)
+    cliente.get(RODAR)
+    assert geracao_falsa["gerar"] == 1
+    estado["voltou"] = True
+    cliente.get(RODAR)
+    assert geracao_falsa["gerar"] == 2
+
+
 def test_rodar_falha_e_nomeada_e_nao_guardada(geracao_falsa, monkeypatch):
     def _quebra(**_k):
         raise RuntimeError("segredo interno")

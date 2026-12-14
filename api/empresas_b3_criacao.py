@@ -240,9 +240,14 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
 
     ``ValueError`` (controle fora da especificação) sobe para a rota. O mesmo
     pedido em 15 minutos, com a mesma geração da B3, devolve o resultado
-    guardado; erro nunca é guardado."""
+    guardado; erro nunca é guardado.
+
+    A volta do armazém é conferida **antes** de montar a chave: é a
+    conferência que avança ``geracao()`` quando a B3 sai da cópia congelada,
+    e só assim o resultado gerado sobre a cópia deixa de ser devolvido."""
     valores = cr.normalizar_valores(brutos)
     params = cr.params_de_valores(valores)
+    conferir_volta_do_armazem()
     chave = (json.dumps(params, sort_keys=True, default=str), geracao(),
              date.today().isoformat())
     with _rodando:
@@ -254,7 +259,6 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
 
 def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
                      chave: tuple) -> dict[str, Any]:
-    conferir_volta_do_armazem()
     try:
         out = _gerar(valores, params)
     except Exception as exc:  # noqa: BLE001 - falha nomeada, nunca some
