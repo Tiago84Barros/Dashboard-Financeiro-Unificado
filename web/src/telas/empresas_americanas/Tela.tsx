@@ -88,8 +88,9 @@ function Conteudo({ d: resposta, aoBuscar }: { d: SetoresEua; aoBuscar: (b: stri
 }
 
 /**
- * Tela 🌎 Empresas Americanas (etapas 5a a 5d): só leitura — a lista de empresas por setor, com busca, a
- * análise de uma empresa, a criação de portfólio (sem salvar) e a avaliação da carteira salva. Buscar pede a
+ * Tela 🌎 Empresas Americanas (etapas 5a a 5d): a lista de empresas por setor, com busca, a análise de
+ * uma empresa, a criação de portfólio (a única gravação: 💾 salvar como carteira padrão) e a avaliação
+ * da carteira salva. Buscar pede a
  * lista de novo à API, como o rerun do Streamlit; a análise por LLM e o chat da avaliação seguem lá.
  */
 export function TelaEmpresasAmericanas() {

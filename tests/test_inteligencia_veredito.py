@@ -498,9 +498,13 @@ def test_log_do_portao_no_resumo_salvo():
 def test_as_tres_telas_gravam_o_log_no_resumo():
     import inspect
 
+    from core import criacao_portfolio_eua
     from views import empresas_americanas, fiis, portfolio_b3
-    for mod in (portfolio_b3, empresas_americanas, fiis):
+    # A carteira americana monta o payload em core.criacao_portfolio_eua, regra única da
+    # tela do Streamlit e da rota da API; a view só chama payload_carteira_padrao.
+    for mod in (portfolio_b3, criacao_portfolio_eua, fiis):
         assert "veredito.log_para_payload(" in inspect.getsource(mod), mod
+    assert "payload_carteira_padrao(" in inspect.getsource(empresas_americanas)
 
 
 def test_log_lido_do_resumo_salvo():

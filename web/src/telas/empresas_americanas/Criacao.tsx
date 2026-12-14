@@ -10,7 +10,10 @@ import type { Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { percentualDeFracao } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
+import { salvarCarteiraPadraoUS } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
+import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
+import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarCriacao, buscarPerfil, rodarCriacao } from "./api"
 import type {
@@ -20,8 +23,9 @@ import type {
 import { TrajetoriaMacro } from "./TrajetoriaMacro"
 import { ValidacaoHistoricaEua } from "./ValidacaoHistorica"
 
-// Aba 🚀 Criação de Portfólio (etapa 5c). Só leitura: os controles vão na URL de um
-// GET, a API roda a mesma regra do Streamlit e devolve tudo pronto. Nada é salvo.
+// Aba 🚀 Criação de Portfólio (etapa 5c). Rodar é só leitura: os controles vão na URL de
+// um GET, a API roda a mesma regra do Streamlit e devolve tudo pronto. O botão 💾 manda
+// à API só os controles da execução; ela grava o resultado que guardou do Rodar.
 
 type Valores = Record<string, ValorControle>
 
@@ -47,7 +51,7 @@ export function AbaCriacao() {
 type Execucao =
   | { tipo: "ocioso" }
   | { tipo: "rodando" }
-  | { tipo: "pronto"; r: CriacaoResultado; enviados: string }
+  | { tipo: "pronto"; r: CriacaoResultado; enviados: string; controles: Record<string, string> }
   | { tipo: "erro"; mensagem: string }
 
 function Criacao({ spec }: { spec: CriacaoSpec }) {
@@ -58,6 +62,17 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
   const primeira = useRef(true)
   const rodada = useRef(0)
+  // Salvar troca a versão ativa: o histórico relê e o "carteira salva" vem da resposta.
+  const [salvas, setSalvas] = useState(0)
+  const salvar = useAcaoEditor(() => setSalvas((n) => n + 1))
+
+  const gravar = (controles: Record<string, string>, id: string) => salvar.rodar(async () => {
+    const resposta = await salvarCarteiraPadraoUS(controles, id)
+    setExecucao((atual) => (atual.tipo === "pronto" && atual.r.execucao === id && atual.r.resumo
+      ? { ...atual, r: { ...atual.r, resumo: { ...atual.r.resumo, carteira_salva: resposta.carteira_salva } } }
+      : atual))
+    return resposta
+  })
 
   // O selo do perfil é regra da API: pergunta de novo quando os controles param de mudar.
   useEffect(() => {
@@ -80,9 +95,10 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
   const rodar = () => {
     const n = ++rodada.current
     const enviados = assinatura(spec.parametros, valores)
+    const controles = Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, String(v)]))
     setExecucao({ tipo: "rodando" })
     rodarCriacao(valores).then(
-      (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r, enviados }) },
+      (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r, enviados, controles }) },
       (e: unknown) => {
         if (n === rodada.current) setExecucao({ tipo: "erro", mensagem: e instanceof Error ? e.message : String(e) })
       },
@@ -131,6 +147,20 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
             )}
             {execucao.tipo === "pronto" && <Resultado r={execucao.r} spec={spec} />}
+            {execucao.tipo === "pronto" && execucao.r.resumo && (
+              <div className="mt-6 space-y-2" data-testid="salvar-carteira-us">
+                <button type="button" title={t.salvar_ajuda}
+                        disabled={salvar.ocupado || alterados || !execucao.r.execucao
+                                  || Boolean(execucao.r.resumo.bloqueio_publicacao)}
+                        onClick={() => { if (execucao.r.execucao) void gravar(execucao.controles, execucao.r.execucao) }}
+                        className="rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                        style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
+                  {t.salvar_botao}
+                </button>
+                <p className="text-xs" style={suave}>{t.salvar_ajuda}</p>
+                <RecadoDoEditor recado={salvar.recado} />
+              </div>
+            )}
           </div>
           <details className="mt-8 rounded-lg border p-3" style={caixa}>
             <summary className="cursor-pointer font-semibold">{t.titulos.metodologia}</summary>
@@ -139,7 +169,7 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
         </>
       )}
       {/* O resultado compara a carteira com a ativa ("carteira_salva"): outra versão ativa o deixa velho. */}
-      <HistoricoCarteiraPadrao classe="us" aoRestaurar={() => {
+      <HistoricoCarteiraPadrao key={salvas} classe="us" aoRestaurar={() => {
         rodada.current += 1
         setExecucao({ tipo: "ocioso" })
       }} />

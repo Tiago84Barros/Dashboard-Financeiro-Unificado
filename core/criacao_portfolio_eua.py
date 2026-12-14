@@ -11,7 +11,9 @@ Regra única para ``views/empresas_americanas.py::_tab_criacao_portfolio``
 * os textos e tabelas que a tela mostra a partir do resultado.
 
 Nenhuma conta de carteira mora aqui: seleção, auditoria e pesos vêm de
-``core.us_portfolio_creation.build_portfolio_creation``. Nada aqui grava.
+``core.us_portfolio_creation.build_portfolio_creation``. Nada aqui grava:
+``payload_carteira_padrao`` só monta o que o botão de salvar entrega ao
+``core.us_portfolio_model``.
 """
 from __future__ import annotations
 
@@ -637,6 +639,47 @@ def kpis_resumo(metrics: Mapping[str, Any]) -> list[dict[str, Any]]:
         {"id": "benchmark", "rotulo": "Benchmark", "valor": str(m.get("benchmark", "—")),
          "detalhe": None},
     ]
+
+
+# ------------------------------------------------- salvar carteira padrão ---
+
+SALVAR_BOTAO = "💾 Salvar como carteira padrão"
+SALVAR_AJUDA = ("Grava no banco. É a carteira que o Dashboard Geral, o "
+                "Portfólio Global e a Avaliação de Portfólio usam.")
+SALVAR_SUCESSO = ("Carteira padrão americana salva — aparece no Dashboard "
+                  "Geral, no Portfólio Global e na Avaliação de "
+                  "Portfólio. ID: {id}")
+SALVAR_FALHA = "Não foi possível salvar a carteira padrão."
+
+
+def payload_carteira_padrao(result: Mapping[str, Any], *,
+                            hoje: pd.Timestamp | None = None) -> dict[str, Any]:
+    """O que ``save_us_portfolio_model`` grava a partir do resultado da criação.
+
+    Regra única do botão **💾 Salvar como carteira padrão**, no Streamlit e na
+    API web: os itens são as posições montadas; ``params`` leva os controles,
+    o contexto macro e o log do portão da Inteligência dos Ativos; ``metrics``
+    leva o giro macro. Função pura: quem grava é quem chama."""
+    from core.inteligencia_ativos import veredito
+
+    holdings = result.get("holdings")
+    macro_info = result.get("macro") or {}
+    snapshot = result.get("macro_snapshot")
+    metrics = result.get("metrics") or {}
+    ano = (hoje if hoje is not None else pd.Timestamp.today()).year
+    return {
+        "items": [] if holdings is None else holdings.to_dict("records"),
+        "params": {
+            **(result.get("params") or {}),
+            "macro_mode": macro_info.get("mode"),
+            "macro_snapshot": snapshot.to_payload() if snapshot else None,
+            "macro_as_of": snapshot.as_of.isoformat() if snapshot else None,
+            "macro_coverage": macro_info.get("coverage"),
+            **veredito.log_para_payload(result.get("inteligencia_log")),
+        },
+        "metrics": {**metrics, "macro_turnover": macro_info.get("turnover")},
+        "name": f"Portfolio EUA Modelo {ano}",
+    }
 
 
 def texto_info(n_ativos: int, metrics: Mapping[str, Any]) -> str:

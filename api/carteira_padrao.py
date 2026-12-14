@@ -1,4 +1,4 @@
-"""🕘 Histórico e restauração da carteira-modelo (B3, FII e EUA), na web.
+"""🕘 Histórico, restauração e gravação da carteira-modelo, na web.
 
 Decisão do usuário de 13/12/2026 ("tudo vai para a web"). Espelha o bloco
 "Histórico e restauração" de ``views/portfolio_b3.py``, ``views/fiis.py`` e
@@ -6,6 +6,13 @@ Decisão do usuário de 13/12/2026 ("tudo vai para a web"). Espelha o bloco
 restauração de ``core/<classe>_portfolio_model`` (uma transação que trava as
 versões do dono, valida a integridade da versão escolhida, arquiva a ativa e
 relê a restaurada) e os textos de ``core.carteira_padrao_versoes``.
+
+A gravação da carteira americana (**💾 Salvar como carteira padrão** da aba
+🚀 Criação de Portfólio) grava o MESMO resultado que a tela mostrou: lê só o
+cache do botão Rodar (``api.empresas_americanas_criacao``) e recusa quando ele
+expirou, em vez de recalcular uma carteira que ninguém viu. O que se grava sai
+de ``core.criacao_portfolio_eua.payload_carteira_padrao``, a regra do
+Streamlit.
 
 Tudo roda como o dono deste computador (``api.identidade``); a identidade
 nunca vem do cliente, e o core recusa a versão de outro usuário. Como no
@@ -15,7 +22,7 @@ from __future__ import annotations
 
 import importlib
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -124,3 +131,75 @@ def restaurar(classe: str, model_id: str) -> dict[str, str]:
         raise Indisponivel(textos["recusa"]) from None
     _limpar_caches_da_api(classe)
     return {"id": str(restaurada), "mensagem": versoes.SUCESSO}
+
+
+#: A gravação lê só o resultado que a tela mostrou; sem ele, nada a gravar.
+RODE_DE_NOVO = ("O resultado desta criação não está mais guardado. Rode a criação "
+                "de novo antes de salvar: assim se grava a carteira que está na tela.")
+SEM_CARTEIRA = "Nenhuma carteira montada para salvar."
+FONTE_OFFLINE = "O armazém americano está fora do ar: não há carteira para salvar."
+
+
+def _motivo_para_nao_gravar(result: Mapping[str, Any]) -> str | None:
+    """Por que o botão de salvar não aparece ou fica desligado, como no Streamlit.
+
+    O botão só existe quando a tela chega ao resumo (sem composição de revisão,
+    sem erro bloqueante, com histórico e com carteira) e fica desligado quando
+    ``can_publish`` é falso."""
+    if (result.get("review_portfolio") is not None or result.get("blocking_error")
+            or result.get("history_required_unavailable")):
+        return SEM_CARTEIRA
+    holdings = result.get("holdings")
+    if holdings is None or getattr(holdings, "empty", True):
+        return SEM_CARTEIRA
+    if not result.get("can_publish"):
+        return str(result.get("publication_blocking_error") or SEM_CARTEIRA)
+    return None
+
+
+def salvar_us(brutos: Mapping[str, object], execucao: str) -> dict[str, Any]:
+    """Botão **💾 Salvar como carteira padrão** da Criação de Portfólio americana.
+
+    ``brutos`` são os controles da execução (os mesmos do botão Rodar) e
+    ``execucao`` é o id que o Rodar devolveu. Só grava se o resultado guardado
+    ainda for o daquela execução: outro cálculo com os mesmos controles troca o
+    id e a gravação pede para rodar de novo. A resposta traz o resumo da
+    carteira salva já relido, para a tela trocar o que mostrava.
+    ``ValueError`` (controle fora da especificação) sobe para a rota."""
+    import api.empresas_americanas_criacao as criacao
+    import core.criacao_portfolio_eua as cr
+
+    valores = cr.normalizar_valores(brutos)
+    params = cr.params_de_valores(valores)
+    macro_mode = valores["us_create_macro_mode"]
+    if criacao._offline():
+        raise Indisponivel(FONTE_OFFLINE)
+    achado = criacao._do_cache(criacao._resultado_cache,
+                               criacao.chave_resultado(params, macro_mode),
+                               criacao._CANDIDATOS_TTL_S)
+    if achado is None or len(achado) < 3 or achado[2] != execucao:
+        raise PedidoInvalido(RODE_DE_NOVO)
+    result = achado[0]
+    motivo = _motivo_para_nao_gravar(result)
+    if motivo is not None:
+        raise PedidoInvalido(motivo)
+    gravar = cr.payload_carteira_padrao(result)
+    try:
+        model_id = como_dono(lambda: _us.save_us_portfolio_model(
+            gravar["items"], params=gravar["params"], metrics=gravar["metrics"],
+            name=gravar["name"]))
+    except PermissionError:
+        raise
+    except SQLAlchemyError as exc:
+        _log.warning("gravação da carteira-modelo: falha no banco (%s)", type(exc).__name__)
+        raise Indisponivel(cr.SALVAR_FALHA) from None
+    except (ValueError, RuntimeError) as exc:
+        _log.warning("gravação da carteira-modelo recusada (%s)", type(exc).__name__)
+        raise PedidoInvalido(cr.SALVAR_FALHA) from None
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("gravação da carteira-modelo: falha (%s)", type(exc).__name__)
+        raise Indisponivel(cr.SALVAR_FALHA) from None
+    _limpar_caches_da_api("us")
+    model_id = str(model_id)
+    return {"id": model_id, "mensagem": cr.SALVAR_SUCESSO.format(id=model_id[:8]),
+            "carteira_salva": criacao._carteira_salva(result["holdings"])}

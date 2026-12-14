@@ -153,6 +153,8 @@ export interface CriacaoSpec {
     nota_streamlit: string
     nota_demora: string
     macro_ajuda: string
+    salvar_botao: string
+    salvar_ajuda: string
   }
 }
 
@@ -294,6 +296,8 @@ export interface CriacaoResultado {
   alocacao: DadosAlocacao | null
   dispersao: { x: number; y: number; nome: string; setor: string; peso: number }[] | null
   validacao: { disponivel: boolean; texto: string; aviso: string | null } | null
+  /** Id desta execução: volta no pedido de gravação. */
+  execucao: string | null
 }
 
 // ── Validação histórica (etapa 5c2b): backtest PIT, só leitura ─────────────

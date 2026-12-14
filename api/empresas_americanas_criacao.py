@@ -11,8 +11,11 @@ o bloco do portão da Inteligência dos Ativos, de
 A Travessia de Recessão (ciclo e estilos) sai de
 ``core.criacao_portfolio_eua.dados_travessia``, a mesma que o Streamlit usa.
 
-Fica no Streamlit: salvar como carteira padrão, histórico de versões e
-restauração (escrita). A validação histórica com backtests tem rota própria
+Aqui nada grava. O botão **💾 Salvar como carteira padrão** tem rota própria
+(``POST /api/configuracoes/carteira-padrao/us/salvar``, em
+``api.carteira_padrao.salvar_us``), que grava o resultado guardado por
+``executar``; o histórico e a restauração das versões também
+(``api.telas.configuracoes_carteira_padrao``). A validação histórica com backtests tem rota própria
 (``api.empresas_americanas_validacao``); aqui ``validacao`` só diz se o painel
 PIT permite rodá-la. A sensibilidade dos pesos ao histórico macro também
 (``api.empresas_americanas_trajetoria``). A API não registra lacuna: o
@@ -28,6 +31,7 @@ import json
 import logging
 import threading
 import time
+import uuid
 from typing import Any, Callable, Mapping
 
 import pandas as pd
@@ -47,8 +51,8 @@ from core.us_portfolio_creation import params_to_dict
 _log = logging.getLogger("api")
 
 TITULO = "🚀 Criação de Portfólio"
-NOTA_STREAMLIT = ("Salvar como carteira padrão e o histórico de versões continuam "
-                  "no Streamlit (aba 🚀 Criação de Portfólio).")
+NOTA_STREAMLIT = ("Depois de rodar, o botão 💾 Salvar como carteira padrão grava a "
+                  "carteira que está na tela.")
 NOTA_DEMORA = ("A primeira execução lê o universo inteiro e a Inteligência dos Ativos "
                "de cada líder: pode levar alguns minutos. As seguintes são rápidas.")
 AVISO_SEM_PAINEL = ("Painel histórico PIT indisponível: {motivo}"
@@ -150,6 +154,7 @@ def _textos() -> dict[str, Any]:
         "rank_ic_ajuda": cr.RANK_IC_AJUDA, "rank_ic_legenda": cr.RANK_IC_LEGENDA,
         "metodologia": cr.METODOLOGIA, "nota_streamlit": NOTA_STREAMLIT,
         "nota_demora": NOTA_DEMORA, "macro_ajuda": cr.MACRO_AJUDA,
+        "salvar_botao": cr.SALVAR_BOTAO, "salvar_ajuda": cr.SALVAR_AJUDA,
     }
 
 
@@ -242,7 +247,8 @@ def _base_resultado(valores: dict[str, Any], assinatura: dict) -> dict[str, Any]
             "avisos": [], "detalhes": [], "revisao": None, "macro": None,
             "composicao": None, "filtros": None, "auditoria": None,
             "sem_carteira": None, "selecionadas": None, "piso": None, "portao": None,
-            "travessia": None, "resumo": None, "alocacao": None, "dispersao": None, "validacao": None}
+            "travessia": None, "resumo": None, "alocacao": None, "dispersao": None, "validacao": None,
+            "execucao": None}
 
 
 def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
@@ -336,7 +342,7 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
         out["vazio"] = cr.SEM_DADOS
         return _json_seguro(out)
     try:
-        calculado = executar(params, macro_mode)
+        calculado = executar_identificado(params, macro_mode)
     except Exception as exc:  # noqa: BLE001 - falha nomeada, nunca some
         _log.warning("Falha ao rodar a criação de portfólio americana", exc_info=True)
         out["erro"] = AVISO_FALHA
@@ -345,7 +351,7 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
     if calculado is None:
         out["vazio"] = cr.SEM_SCORE
         return _json_seguro(out)
-    result, painel = calculado
+    result, painel, out["execucao"] = calculado
     return _json_seguro(montar_resultado(result, painel, out))
 
 
@@ -358,6 +364,18 @@ def executar(params: Any, macro_mode: str) -> tuple[Mapping[str, Any], pd.DataFr
     """As duas passadas da criação; ``None`` quando não há universo pontuado.
 
     O resultado fica guardado para a trajetória macro. Exceção sobe."""
+    calculado = executar_identificado(params, macro_mode)
+    return None if calculado is None else calculado[:2]
+
+
+def executar_identificado(params: Any, macro_mode: str
+                          ) -> tuple[Mapping[str, Any], pd.DataFrame | None, str] | None:
+    """:func:`executar` mais o id desta execução.
+
+    O id vai para a tela e volta no pedido de gravação: a API só grava a
+    carteira se o resultado guardado ainda for o desta execução. Um novo
+    cálculo com os mesmos controles (outra aba, ou a trajetória depois que o
+    guardado expirou) troca o id, e a gravação pede para rodar de novo."""
     scored = _universo()
     if scored is None or scored.empty:
         return None
@@ -373,11 +391,13 @@ def executar(params: Any, macro_mode: str) -> tuple[Mapping[str, Any], pd.DataFr
         fonte_macro=get_macro_source, carregar_snapshot=load_portfolio_macro_snapshot,
         descrever_fonte=descrever_fonte_macro,
         erros_snapshot=(SQLAlchemyError, ValueError))
-    _guardar(_resultado_cache, chave, _CANDIDATOS_TTL_S, (result, painel), _RESULTADO_TETO)
-    return result, painel
+    execucao = uuid.uuid4().hex
+    _guardar(_resultado_cache, chave, _CANDIDATOS_TTL_S, (result, painel, execucao),
+             _RESULTADO_TETO)
+    return result, painel, execucao
 
 
 def resultado(params: Any, macro_mode: str) -> tuple[Mapping[str, Any], pd.DataFrame | None] | None:
     """O resultado guardado pelo botão Rodar, ou um novo cálculo se ele expirou."""
     achado = _do_cache(_resultado_cache, chave_resultado(params, macro_mode), _CANDIDATOS_TTL_S)
-    return achado if achado is not None else executar(params, macro_mode)
+    return achado[:2] if achado is not None else executar(params, macro_mode)

@@ -45,8 +45,12 @@ const spec: CriacaoSpec = {
     rotulos_dispersao: { coverage: "Cobertura (%)", entry_score: "Score de entrada" },
     rank_ic_ajuda: "Ajuda do rank-IC.", rank_ic_legenda: "Legenda do rank-IC.", metodologia: "Texto da **metodologia**.",
     nota_streamlit: "Salvar continua no Streamlit.", nota_demora: "Pode levar alguns minutos.", macro_ajuda: "Ajuda macro.",
+    salvar_botao: "💾 Salvar como carteira padrão", salvar_ajuda: "Grava a carteira desta execução.",
   },
 }
+
+const EXECUCAO = "e".repeat(32)
+const SALVA_AGORA = "Esta é a carteira padrão salva (teste)."
 
 const resultado: CriacaoResultado = {
   valores: spec.valores, assinatura: {}, vazio: null, erro: null,
@@ -102,6 +106,7 @@ const resultado: CriacaoResultado = {
   alocacao: { ativos: [{ nome: "USCC", valor: 1 }], setores: [{ nome: "Tecnologia", valor: 1 }] },
   dispersao: [{ x: 90, y: 75, nome: "USCC", setor: "Tecnologia", peso: 1 }],
   validacao: { disponivel: true, texto: "O teste histórico usa o painel PIT sintético.", aviso: null },
+  execucao: EXECUCAO,
 }
 
 type Resposta = { ok: boolean; status?: number; corpo: unknown }
@@ -148,6 +153,82 @@ describe("AbaCriacao", () => {
     fireEvent.click(screen.getByRole("button", { name: textos.botao }))
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Resumo do Portfólio" })).not.toBeInTheDocument())
     expect(chamadas).toContain("/api/configuracoes/carteira-padrao/us/restaurar")
+  })
+
+  describe("💾 Salvar como carteira padrão", () => {
+    const BOTAO = /Salvar como carteira padrão/
+    const NOVA = "33333333-3333-4333-8333-333333333333"
+    const liberado: CriacaoResultado = { ...resultado, resumo: { ...resultado.resumo!, bloqueio_publicacao: null } }
+    let corpos: unknown[]
+    let versoesLidas: number
+
+    beforeEach(() => {
+      corpos = []
+      versoesLidas = 0
+      rotas["/api/empresas-americanas/criacao/rodar"] = { ok: true, corpo: liberado }
+      rotas["/api/chat/token"] = { ok: true, corpo: { cabecalho: "X-Token", token: "t" } }
+      rotas["/api/configuracoes/carteira-padrao/us/salvar"] = { ok: true, corpo: { id: NOVA, mensagem: "Carteira salva (teste).", carteira_salva: SALVA_AGORA } }
+      rotas["/api/configuracoes/carteira-padrao/us/versoes"] = () => {
+        versoesLidas += 1
+        return { ok: true, corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } }
+      }
+      const base = vi.mocked(fetch)
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST" && url.includes("/us/salvar")) corpos.push(JSON.parse(String(init.body)))
+        return base(url, init)
+      }))
+    })
+
+    it("grava os controles e o id da execução, relê o histórico e troca o resumo da carteira salva", async () => {
+      render(<AbaCriacao />)
+      fireEvent.change(await screen.findByLabelText("Número de empresas"), { target: { value: "12" } })
+      fireEvent.click(screen.getByRole("button", { name: /Rodar Criação de Portfólio/ }))
+      const botao = await screen.findByRole("button", { name: BOTAO })
+      expect(botao).toBeEnabled()
+      expect(botao).toHaveAttribute("title", spec.textos.salvar_ajuda)
+      const lidasAntes = versoesLidas
+      fireEvent.click(botao)
+      expect(await within(screen.getByTestId("salvar-carteira-us")).findByRole("status")).toHaveTextContent("Carteira salva (teste).")
+      expect(corpos).toEqual([{ controles: { modo: "a", n: "12", teto: "false", teto_valor: "0.2", historico: "false" },
+                                execucao: EXECUCAO }])
+      await waitFor(() => expect(versoesLidas).toBeGreaterThan(lidasAntes))
+      expect(screen.getByText(SALVA_AGORA)).toBeInTheDocument()
+    })
+
+    it("não aparece antes de rodar e fica travado com a publicação bloqueada", async () => {
+      rotas["/api/empresas-americanas/criacao/rodar"] = { ok: true, corpo: resultado }
+      render(<AbaCriacao />)
+      await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ })
+      expect(screen.queryByRole("button", { name: BOTAO })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole("button", { name: /Rodar Criação de Portfólio/ }))
+      expect(await screen.findByRole("button", { name: BOTAO })).toBeDisabled()
+    })
+
+    it("fica travado sem o id da execução", async () => {
+      rotas["/api/empresas-americanas/criacao/rodar"] = { ok: true, corpo: { ...liberado, execucao: null } }
+      render(<AbaCriacao />)
+      fireEvent.click(await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ }))
+      expect(await screen.findByRole("button", { name: BOTAO })).toBeDisabled()
+    })
+
+    it("trava quando os controles mudam depois de rodar", async () => {
+      render(<AbaCriacao />)
+      fireEvent.click(await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ }))
+      const botao = await screen.findByRole("button", { name: BOTAO })
+      fireEvent.change(screen.getByLabelText("Modo"), { target: { value: "b" } })
+      expect(botao).toBeDisabled()
+      fireEvent.change(screen.getByLabelText("Modo"), { target: { value: "a" } })
+      expect(botao).toBeEnabled()
+    })
+
+    it("mostra o recado da API quando a gravação é recusada", async () => {
+      rotas["/api/configuracoes/carteira-padrao/us/salvar"] = { ok: false, status: 422, corpo: { detail: "Rode de novo (teste)." } }
+      render(<AbaCriacao />)
+      fireEvent.click(await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ }))
+      fireEvent.click(await screen.findByRole("button", { name: BOTAO }))
+      const bloco = screen.getByTestId("salvar-carteira-us")
+      expect(await within(bloco).findByRole("alert")).toHaveTextContent("Rode de novo (teste).")
+    })
   })
 
   it("mostra a especificação, os controles e a orientação antes de rodar", async () => {

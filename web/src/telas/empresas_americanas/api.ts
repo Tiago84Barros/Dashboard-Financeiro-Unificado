@@ -36,7 +36,7 @@ export const buscarCriacao = () => buscarJson<CriacaoSpec>("/api/empresas-americ
 export const buscarPerfil = (valores: Record<string, ValorControle>) =>
   buscarJson<EstadoPerfil>(`/api/empresas-americanas/criacao/perfil?${consultaDosValores(valores)}`)
 
-/** Botão 🚀 Rodar Criação de Portfólio: só leitura, nada é salvo. */
+/** Botão 🚀 Rodar Criação de Portfólio: só leitura (o 💾 Salvar é outra rota, em Configurações). */
 export const rodarCriacao = (valores: Record<string, ValorControle>) =>
   buscarJson<CriacaoResultado>(`/api/empresas-americanas/criacao/rodar?${consultaDosValores(valores)}`)
 

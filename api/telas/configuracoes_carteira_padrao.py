@@ -1,10 +1,16 @@
-"""Rotas do histórico e da restauração da carteira-modelo (B3, FII e EUA).
+"""Rotas do histórico, da restauração e da gravação da carteira-modelo.
 
 As funções moram em ``api.carteira_padrao``; aqui só a forma do pedido e o
 código HTTP de cada recusa: 422 para o que o core recusa (versão de outro
 usuário, integridade que falhou) e 503 quando o banco não respondeu ou não há
 dono configurado. A restauração é irreversível pela tela: o corpo exige
 ``confirmar: true`` e a rota exige o token.
+
+A gravação da carteira americana (``POST /us/salvar``) também exige o token.
+Não pede ``confirmar``: a versão que ela substitui fica no histórico e volta
+pela restauração. O corpo leva os controles da execução que a tela mostrou,
+com os mesmos limites do GET ``/api/empresas-americanas/criacao/rodar``, e o
+id que o Rodar devolveu.
 """
 from __future__ import annotations
 
@@ -12,7 +18,7 @@ from collections.abc import Callable
 from typing import Annotated, Any, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api import carteira_padrao as cp
 from api import configuracoes_importacao as imp
@@ -39,6 +45,19 @@ def _rodar(acao: Callable[[], T]) -> T:
         raise HTTPException(status_code=503, detail=str(exc)) from None
 
 
+#: Mesmos limites dos controles do GET da criação (``api.telas.empresas_americanas``).
+ChaveControle = Annotated[str, StringConstraints(min_length=1, max_length=40)]
+ValorControle = Annotated[str, StringConstraints(max_length=40)]
+#: Id que o Rodar devolveu (``uuid4().hex``).
+IdExecucao = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
+
+
+class CorpoSalvarUS(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    controles: dict[ChaveControle, ValorControle] = Field(max_length=64)
+    execucao: IdExecucao
+
+
 class CorpoRestaurar(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model_id: IdVersao
@@ -53,3 +72,13 @@ def versoes(classe: Classe) -> dict[str, Any]:
 @router.post("/{classe}/restaurar", dependencies=[Depends(exigir_token)])
 def restaurar(classe: Classe, corpo: CorpoRestaurar) -> dict[str, str]:
     return _rodar(lambda: cp.restaurar(classe, corpo.model_id))
+
+
+@router.post("/us/salvar", dependencies=[Depends(exigir_token)])
+def salvar_us(corpo: CorpoSalvarUS) -> dict[str, Any]:
+    def acao() -> dict[str, Any]:
+        try:
+            return cp.salvar_us(corpo.controles, corpo.execucao)
+        except ValueError as exc:
+            raise imp.PedidoInvalido(str(exc)) from None
+    return _rodar(acao)
