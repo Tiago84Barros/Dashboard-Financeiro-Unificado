@@ -23,7 +23,10 @@ router = APIRouter(prefix="/api/configuracoes/investimentos")
 
 T = TypeVar("T")
 
-Ticker = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9.]{1,20}$")]
+# O código vem das opções que a própria tela recebeu (a carteira tem "XXX-B",
+# títulos com espaço e "+"); quem barra é a checagem de pertencer às opções no
+# servidor. Aqui só tamanho e nada de caractere de controle.
+Ticker = Annotated[str, StringConstraints(pattern=r"^[^\x00-\x1f\x7f]{1,60}$")]
 Numero = Annotated[float, Field(allow_inf_nan=False, ge=-1e12, le=1e12)]
 Texto = Annotated[str, StringConstraints(max_length=2000)]
 

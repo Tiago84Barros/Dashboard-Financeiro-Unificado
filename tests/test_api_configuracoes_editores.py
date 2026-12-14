@@ -264,7 +264,34 @@ def test_numero_absurdo_e_recusado(fontes, valor):
     assert fontes["pm"].chamadas == []
 
 
-def test_ticker_com_caractere_estranho_e_recusado(fontes):
+@pytest.mark.parametrize("ticker", ["AAAA3\nX", "", "A" * 61])
+def test_ticker_com_controle_ou_tamanho_absurdo_e_recusado(fontes, ticker):
+    r = cliente.post(f"{BASE}/preco-medio/salvar", headers=COM_TOKEN,
+                     json={"ticker": ticker, "preco_medio": 1})
+    assert r.status_code == 422
+    assert fontes["pm"].chamadas == []
+
+
+def test_ticker_fora_das_opcoes_e_recusado_mesmo_com_forma_valida(fontes):
     r = cliente.post(f"{BASE}/preco-medio/salvar", headers=COM_TOKEN,
                      json={"ticker": "AAAA3; DROP", "preco_medio": 1})
     assert r.status_code == 422
+    assert r.json()["detail"] == ed.ATIVO_FORA
+    assert fontes["pm"].chamadas == []
+
+
+@pytest.mark.parametrize("ticker", ["USAA-B", "TESOURO IPCA+ 2029"])
+def test_ticker_com_hifen_espaco_ou_mais_oferecido_pela_tela_grava(fontes, ticker):
+    """A carteira aceita esses códigos; o editor que os oferece também grava e apaga."""
+    fontes["carteira"]["posicoes"].append({"ticker": ticker, "preco_medio": 5.0})
+    fontes["realizado"]["sem_custo_por_ticker"][ticker] = {"qtd": 1.0}
+    assert ticker in [a["ticker"] for a in cliente.get(f"{BASE}/preco-medio").json()["ativos"]]
+    r = cliente.post(f"{BASE}/preco-medio/salvar", headers=COM_TOKEN,
+                     json={"ticker": ticker, "preco_medio": 6})
+    assert r.status_code == 200, r.text
+    r = cliente.post(f"{BASE}/preco-medio/apagar", headers=COM_TOKEN,
+                     json={"ticker": ticker, "confirmar": True})
+    assert r.status_code == 200, r.text
+    r = cliente.post(f"{BASE}/posicao-anterior/salvar", headers=COM_TOKEN,
+                     json={"ticker": ticker, "quantidade": 1, "custo_total": 10})
+    assert r.status_code == 200, r.text
