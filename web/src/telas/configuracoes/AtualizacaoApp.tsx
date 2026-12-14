@@ -1,10 +1,11 @@
 /**
  * 🔁 Atualização de dados: o que o usuário sobe de arquivo, nas três subabas do
- * Streamlit. Nesta etapa a fatura do cartão já grava pela web; os outros fluxos
- * seguem no app Streamlit até chegarem aqui.
+ * Streamlit. Nesta etapa a fatura do cartão e o extrato bancário já gravam pela
+ * web; os outros fluxos seguem no app Streamlit até chegarem aqui.
  */
 import { Abas } from "@/kit/Abas"
 import { estiloSuave } from "./estilos"
+import { ExtratoBancario } from "./ExtratoBancario"
 import { FaturaCartao } from "./FaturaCartao"
 import { Bloco } from "./ui"
 
@@ -27,8 +28,7 @@ export function AtualizacaoApp() {
           id: "controle", rotulo: "💳 Controle Financeiro", conteudo: (
             <div className="space-y-4">
               <FaturaCartao />
-              <AindaNoStreamlit indice="02 · PDF · Controle · Movimentos" titulo="Extrato bancário"
-                                descricao="Confira direção, valor e categoria de cada movimento antes da importação." />
+              <ExtratoBancario />
             </div>
           ),
         },

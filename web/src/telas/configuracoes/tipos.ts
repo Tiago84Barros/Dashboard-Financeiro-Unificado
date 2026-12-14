@@ -359,3 +359,61 @@ export interface PreviaFatura {
 }
 
 export interface RespostaImportacao extends RespostaGravacao { inseridos?: number; ignorados?: number }
+
+// -- 🔁 Atualização de dados → 🏦 Extrato bancário ----------------------------------
+
+export interface ConferenciaSalva {
+  conta: string; data_saldo: string | null; saldo_extrato: number; saldo_app: number; diferenca: number; fecha: boolean
+}
+
+export interface ExtratoTela {
+  bancos: string[]
+  mock: boolean
+  aviso_mock: string | null
+  tamanho_maximo: number
+  /** `null`: a API não conseguiu ler as conferências agora. */
+  conferencias: ConferenciaSalva[] | null
+}
+
+export type Direcao = "entrada" | "saida"
+
+export interface LinhaExtrato {
+  indice: number; data: string | null; tipo_banco: string; descricao: string
+  direcao: Direcao; categoria: string; valor: number
+}
+
+export interface ResumoExtrato {
+  movimentos: number; entradas: number; saidas: number; total_entradas: number; total_saidas: number
+  classificados: number; pendentes: number; periodo_inicio: string | null; periodo_fim: string | null
+}
+
+export interface PreviaExtrato {
+  arquivo: string
+  linhas: LinhaExtrato[]
+  erros: string[]
+  aviso: string | null
+  resumo: ResumoExtrato
+  categorias: string[]
+  saldo_detectado: { data: string | null; valor: number | null }
+  pode_importar: boolean
+}
+
+/** O que a pessoa pode mudar numa linha da prévia. */
+export interface EdicaoExtrato { descricao: string; direcao: Direcao; valor: number; categoria: string }
+
+export interface VinculoExtrato {
+  indice: number; data_movimento: string | null; descricao_movimento: string; valor_movimento: number
+  previsto: boolean; data: string | null; descricao: string; forca: string; marcado: boolean
+}
+
+export interface ConferenciaPrevia {
+  data_saldo: string | null; saldo_extrato: number; saldo_app: number; a_lancar: number
+  saldo_projetado: number; pendente: number; diferenca: number; fecha: boolean; explicada_por_pendentes: boolean
+}
+
+export type ConciliacaoExtrato =
+  | { ok: false; aviso: string; janela_dias: number }
+  | {
+    ok: true; conta: string; janela_dias: number; ja_importados: number[]
+    vinculos: VinculoExtrato[]; conferencia: ConferenciaPrevia | null
+  }

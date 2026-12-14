@@ -214,13 +214,15 @@ describe("Fatura do cartão", () => {
 })
 
 describe("Atualização de dados", () => {
-  it("tem as três subabas do Streamlit e diz o que ainda está no Streamlit", async () => {
-    mockarGravacao({ fatura: tela }, () => ({ corpo: {} }))
+  it("tem as três subabas do Streamlit, fatura e extrato gravam pela web e o resto diz que está no Streamlit", async () => {
+    mockarGravacao({ fatura: tela, extrato: { bancos: ["Banco Teste"], mock: false, aviso_mock: null,
+      tamanho_maximo: 1024, conferencias: [] } }, () => ({ corpo: {} }))
     render(<AtualizacaoApp />)
     expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["💳 Controle Financeiro", "📈 Investimentos", "🏢 CNPJ"])
     expect(await screen.findByText("Fatura do cartão")).toBeInTheDocument()
     expect(screen.getByText("Extrato bancário")).toBeInTheDocument()
+    expect(await screen.findByLabelText("Arquivo PDF do extrato")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("tab", { name: "🏢 CNPJ" }))
-    expect(screen.getByText("Esta importação continua no app Streamlit por enquanto.")).toBeInTheDocument()
+    expect(await screen.findByText("Esta importação continua no app Streamlit por enquanto.")).toBeInTheDocument()
   })
 })

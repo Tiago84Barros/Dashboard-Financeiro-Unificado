@@ -249,6 +249,38 @@ def impacto_no_saldo(rows: list[dict], data_saldo: date | None) -> tuple[float, 
     return round(a_lancar, 2), round(pendente, 2)
 
 
+#: Como a prévia descreve a força de um par sugerido por :func:`sugerir_vinculos`.
+ROTULO_FORCA = {"forte": "par forte", "possivel": "par possível — confira"}
+
+
+def conferencia_da_previa(
+    rows: list[dict],
+    ctx: dict,
+    escolhidos: dict[int, str],
+    data_saldo: date | None,
+    valor_saldo: float | None,
+) -> dict | None:
+    """Conferência de saldo da prévia, com os vínculos que a pessoa marcou.
+
+    ``ctx`` é o de :func:`preparar_conciliacao`; ``escolhidos`` é
+    ``{índice: transaction_id}``. Sem saldo digitado, sem data ou sem o saldo do
+    app, devolve ``None``: não há o que conferir. Mora em core porque duas telas
+    fazem a mesma conta: a prévia do Streamlit e a da web.
+    """
+    if valor_saldo is None or data_saldo is None or ctx.get("saldo_app") is None:
+        return None
+    ja = ctx.get("ja_importados") or set()
+    vinculos = ctx.get("vinculos") or {}
+    marcadas = [
+        {**r, "ja_importado": i in ja,
+         "vincular_transaction_id": escolhidos.get(i),
+         "vincular_previsto": bool(escolhidos.get(i)) and bool(vinculos.get(i, {}).get("previsto"))}
+        for i, r in enumerate(rows)
+    ]
+    a_lancar, pendente = impacto_no_saldo(marcadas, data_saldo)
+    return conferir_saldo(float(valor_saldo), ctx["saldo_app"], a_lancar, pendente)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Banco
 # ─────────────────────────────────────────────────────────────────────────────
@@ -411,12 +443,16 @@ def saldo_app_na_data(data: date) -> float | None:
         return None
 
 
-def ultimas_conferencias(limit: int = 6) -> list[dict]:
+def ultimas_conferencias(limit: int = 6, *, criar_tabelas: bool = True) -> list[dict]:
     """Saldos de extrato guardados, cada um comparado ao saldo do app AGORA.
 
     O saldo do app muda quando um pendente é classificado ou um lançamento
     manual é corrigido, então a diferença é recalculada a cada leitura, nunca
     gravada.
+
+    ``criar_tabelas=False`` torna a leitura só SELECT, como em
+    ``get_bank_statement_review_rows``: a leitura da web não roda o DDL de
+    ``_ensure_tables``. Sem a tabela criada, devolve ``[]``.
     """
     if settings.MOCK_MODE:
         return []
@@ -426,7 +462,10 @@ def ultimas_conferencias(limit: int = 6) -> list[dict]:
         return []
     try:
         with engine.begin() as conn:
-            _ensure_tables(conn)
+            if criar_tabelas:
+                _ensure_tables(conn)
+            elif conn.execute(text("SELECT to_regclass('bank_statement_balances')")).scalar() is None:
+                return []
             saldos = conn.execute(text(_SQL_ULTIMOS_SALDOS),
                                   {"uid": owner, "limit": int(limit)}).fetchall()
             out = []

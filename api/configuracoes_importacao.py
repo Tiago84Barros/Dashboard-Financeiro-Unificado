@@ -53,15 +53,25 @@ class Indisponivel(RuntimeError):
     """O banco não respondeu."""
 
 
-def decodificar(conteudo: str) -> bytes:
+def decodificar(
+    conteudo: str,
+    *,
+    invalido: str = ARQUIVO_INVALIDO,
+    grande: str = ARQUIVO_GRANDE,
+) -> bytes:
+    """Bytes do arquivo que chegou em base64, com teto de ``TAMANHO_MAXIMO``.
+
+    ``invalido`` e ``grande`` são os recados da tela que chama (CSV da fatura,
+    PDF do extrato).
+    """
     try:
         dados = base64.b64decode(conteudo, validate=True)
     except (binascii.Error, ValueError):
-        raise PedidoInvalido(ARQUIVO_INVALIDO) from None
+        raise PedidoInvalido(invalido) from None
     if not dados:
         raise PedidoInvalido(ARQUIVO_VAZIO)
     if len(dados) > TAMANHO_MAXIMO:
-        raise PedidoInvalido(ARQUIVO_GRANDE)
+        raise PedidoInvalido(grande)
     return dados
 
 
