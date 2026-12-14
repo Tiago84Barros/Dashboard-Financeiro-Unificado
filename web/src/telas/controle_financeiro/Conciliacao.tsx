@@ -42,9 +42,10 @@ function Pares({ c }: { c: Dados }) {
 }
 
 /** Pares manual × extrato que parecem a mesma movimentação, no mês do topo da tela. Sem pares, some. */
-export function Conciliacao({ ano, mes }: { ano: number; mes: number }) {
+/** `revisao` muda a cada gravação na aba: a conciliação relê o mês em vez de mostrar o saldo de antes. */
+export function Conciliacao({ ano, mes, revisao = 0 }: { ano: number; mes: number; revisao?: number }) {
   return (
-    <CarregaDados chave={`${ano}-${mes}`} buscar={() => buscarConciliacao(ano, mes)}>
+    <CarregaDados chave={`${ano}-${mes}#${revisao}`} buscar={() => buscarConciliacao(ano, mes)}>
       {(c) => <Pares c={c} />}
     </CarregaDados>
   )

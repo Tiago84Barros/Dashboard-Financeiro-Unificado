@@ -452,7 +452,9 @@ _SQL_TRANSACOES_FILTRADAS = """
         t.type,
         t.status,
         COALESCE(c.name, 'Sem categoria') AS category_name,
+        t.category_id::text               AS category_id,
         COALESCE(ac.name, 'Sem conta')    AS account_name,
+        t.account_id::text                AS account_id,
         COALESCE(ac.type, '')             AS account_type,
         COALESCE(t.source, '')            AS source,
         EXTRACT(year  FROM t.due_date)::int AS ano,
@@ -2334,7 +2336,11 @@ def _transacoes_real_filtradas(
             "tipo_label": transaction_type_label(tipo_fluxo),
             "status": r.status,
             "categoria": r.category_name,
+            # Ids para o editor: nomes de categoria se repetem (os "Outros" de
+            # receita, despesa e investimento), o id não.
+            "categoria_id": r.category_id,
             "conta": r.account_name,
+            "conta_id": r.account_id,
             "eh_fatura_cartao": (r.account_type == "credit_card" and r.source == "csv"),
             "eh_receita": tipo_fluxo == "income",
             "eh_despesa": tipo_fluxo == "expense",

@@ -219,6 +219,16 @@ def _linha_lancamento(tx: dict) -> dict:
             "valor": _f_ou_none(tx.get("valor")), "conta": tx.get("conta")}
 
 
+def _linha_tabela(tx: dict) -> dict:
+    """Linha da aba Tabelas: a do painel mais os ids que o editor usa.
+
+    Nomes de categoria se repetem (os "Outros" de receita, despesa e
+    investimento) e o de conta pode se repetir: o editor parte do id, não do nome.
+    """
+    return {**_linha_lancamento(tx), "categoria_id": tx.get("categoria_id"),
+            "conta_id": tx.get("conta_id")}
+
+
 def montar_dashboard(ano: int, mes: int) -> dict:
     avisos: list[str] = []
     d = _fonte_base(ano, mes)
@@ -457,7 +467,7 @@ def montar_tabelas(
             "saidas": float(resumo["saidas"]),
             "investimentos": float(resumo["investimentos"]),
         },
-        "linhas": [_linha_lancamento(t) for t in linhas[:LIMITE_TABELA]],
+        "linhas": [_linha_tabela(t) for t in linhas[:LIMITE_TABELA]],
         "total": len(linhas),
         "limite": LIMITE_TABELA,
         "meta": _meta_fonte("mock" if settings.MOCK_MODE else "real"),
