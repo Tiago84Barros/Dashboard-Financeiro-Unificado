@@ -297,9 +297,46 @@ def _contexto() -> str:
 
 # -- formulário de revisão -----------------------------------------------------
 
+def _chave_widget(rid: str, campo: str) -> str:
+    return f"cfg_estrategia_{rid}_{campo}"
+
+
+def _chave_revisao(rid: str) -> str:
+    return f"cfg_estrategia_revisao_{rid}"
+
+
+_TIPOS_POR_CLASSE = ("alocacao", "limites")
+
+
+def _chaves_widgets(rid: str) -> list[str]:
+    """Chaves de sessão de todos os widgets do formulário, uma por número."""
+    chaves = []
+    for campo in pol.CAMPOS:
+        chave = _chave_widget(rid, campo.chave)
+        if campo.tipo in _TIPOS_POR_CLASSE:
+            chaves += [f"{chave}_{classe}" for classe, _ in pol.CLASSES]
+        else:
+            chaves.append(chave)
+    return chaves
+
+
+def _esquecer_formulario(rid: str) -> None:
+    """Os widgets voltam a nascer do rascunho gravado, e a revisão com eles."""
+    for chave in _chaves_widgets(rid):
+        st.session_state.pop(chave, None)
+    st.session_state.pop(_chave_revisao(rid), None)
+
+
 def _render_formulario(rascunho: repo.Registro) -> None:
     politica = rascunho.politica
     brutos: dict[str, object] = {}
+    # Os widgets guardam o que mostraram desde que nasceram; a revisão
+    # anotada aqui é a do rascunho de que nasceram. Outra aba (ou a entrevista)
+    # que grave depois muda a revisão, e o envio deste formulário apagaria o
+    # que foi salvo lá com os valores velhos que ele ainda mostra.
+    chave_rev = _chave_revisao(rascunho.id)
+    if any(c not in st.session_state for c in _chaves_widgets(rascunho.id)):
+        st.session_state[chave_rev] = apr.revisao(rascunho)
     with st.form(key=f"cfg_estrategia_form_{rascunho.id}", border=False):
         grupo = None
         for campo in pol.CAMPOS:
@@ -310,6 +347,10 @@ def _render_formulario(rascunho: repo.Registro) -> None:
         enviado = st.form_submit_button("💾 Salvar respostas", type="primary")
     if not enviado:
         return
+    if st.session_state.get(chave_rev) != apr.revisao(rascunho):
+        _esquecer_formulario(rascunho.id)
+        _flash("warning", apr.RASCUNHO_MUDOU)
+        st.rerun()
 
     mudancas, remocoes = diferencas(politica, brutos)
     nova, erros = pol.aplicar(politica, mudancas, fonte="manual")
@@ -325,11 +366,13 @@ def _render_formulario(rascunho: repo.Registro) -> None:
         repo.salvar_rascunho(rascunho.id, nova, rascunho.entrevista,
                              esperado_em=rascunho.updated_at)
     except repo.RascunhoMudou:
-        st.warning(apr.RASCUNHO_MUDOU)
-        return
+        _esquecer_formulario(rascunho.id)
+        _flash("warning", apr.RASCUNHO_MUDOU)
+        st.rerun()
     except Exception as exc:  # noqa: BLE001
         falha_de_acao("Não foi possível salvar.", exc)
         return
+    _esquecer_formulario(rascunho.id)
     _flash("success", f"{len(mudancas) + len(remocoes)} resposta(s) atualizada(s).")
     st.rerun()
 
@@ -341,7 +384,7 @@ def diferencas(politica: dict, brutos: dict) -> tuple[dict, list[str]]:
 
 def _widget(campo: pol.Campo, politica: dict, rid: str):
     atual = pol.valor(politica, campo.chave)
-    chave = f"cfg_estrategia_{rid}_{campo.chave}"
+    chave = _chave_widget(rid, campo.chave)
     rotulo = campo.rotulo + (" *" if campo.obrigatorio else "")
 
     if campo.tipo == "escolha":

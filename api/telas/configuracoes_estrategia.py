@@ -58,6 +58,8 @@ class CorpoMensagem(CorpoRascunho):
 
 
 class CorpoRespostas(CorpoRascunho):
+    # Sem padrão: o formulário tem de dizer qual rascunho mostrou.
+    revisao: str | None = Field(max_length=64)
     valores: dict[Chave, Valor] = Field(max_length=64)
 
 
@@ -82,7 +84,7 @@ def mensagem(corpo: CorpoMensagem) -> dict[str, Any]:
 
 @router.post("/respostas", dependencies=[Depends(exigir_token)])
 def respostas(corpo: CorpoRespostas) -> dict[str, Any]:
-    return _rodar(lambda: est.salvar_respostas(corpo.rascunho_id, corpo.valores))
+    return _rodar(lambda: est.salvar_respostas(corpo.rascunho_id, corpo.revisao, corpo.valores))
 
 
 @router.post("/concluir", dependencies=[Depends(exigir_token)])

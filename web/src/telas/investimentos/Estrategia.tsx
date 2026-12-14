@@ -180,10 +180,11 @@ function Entrevista({ r, ocupado, enviar }: {
 /**
  * O formulário guarda o que a pessoa digita a partir do rascunho em que nasceu. Se a entrevista grava uma
  * resposta e a tela relê o rascunho, a chave muda e o formulário renasce com os valores gravados; sem isso,
- * salvar mandaria os valores velhos e apagaria a resposta recém-gravada.
+ * salvar mandaria os valores velhos e apagaria a resposta recém-gravada. A revisão entra na chave porque é
+ * ela que o formulário manda ao salvar: a API recusa o envio de um formulário que mostra um rascunho velho.
  */
 function chaveDoFormulario(r: RascunhoEstrategia): string {
-  return `${r.id}:${JSON.stringify(r.campos.map((c) => [c.chave, c.valor]))}`
+  return `${r.id}:${r.revisao}:${JSON.stringify(r.campos.map((c) => [c.chave, c.valor]))}`
 }
 
 function Rascunho({ r, ocupado, modo, setModo, enviar, salvar, concluir, descartar, erros }: {
@@ -192,7 +193,7 @@ function Rascunho({ r, ocupado, modo, setModo, enviar, salvar, concluir, descart
   modo: string
   setModo: (m: string) => void
   enviar: (texto: string) => Promise<boolean>
-  salvar: (valores: Record<string, ValorCampo>) => void
+  salvar: (revisao: string | null, valores: Record<string, ValorCampo>) => void
   concluir: () => void
   descartar: () => void
   erros: { titulo: string; itens: string[] } | null
@@ -211,7 +212,8 @@ function Rascunho({ r, ocupado, modo, setModo, enviar, salvar, concluir, descart
       </div>
       {modo === MODO_CHAT
         ? <Entrevista r={r} ocupado={ocupado} enviar={enviar} />
-        : <EstrategiaFormulario key={chaveDoFormulario(r)} rascunho={r} ocupado={ocupado} salvar={salvar} />}
+        : <EstrategiaFormulario key={chaveDoFormulario(r)} rascunho={r} ocupado={ocupado}
+                                salvar={(valores) => salvar(r.revisao, valores)} />}
       {erros && <Erros titulo={erros.titulo} erros={erros.itens} />}
       <Alertas alertas={r.alertas} />
       {!r.minimos_completos && r.faltantes.length > 0 && (
@@ -246,7 +248,7 @@ function Conteudo({ p, ocupado, modo, setModo, acoes, erros }: {
   acoes: {
     iniciar: () => void
     enviar: (texto: string) => Promise<boolean>
-    salvar: (valores: Record<string, ValorCampo>) => void
+    salvar: (revisao: string | null, valores: Record<string, ValorCampo>) => void
     concluir: (id: string) => void
     descartar: (id: string) => void
   }
@@ -342,9 +344,9 @@ export function Estrategia({ aoConcluir }: { aoConcluir?: (texto: string) => voi
       const id = dados?.rascunho?.id
       return id ? gravar(() => enviarMensagemEstrategia(id, texto), "") : Promise.resolve(false)
     },
-    salvar: (valores: Record<string, ValorCampo>) => {
+    salvar: (revisao: string | null, valores: Record<string, ValorCampo>) => {
       const id = dados?.rascunho?.id
-      if (id) void gravar(() => salvarRespostasEstrategia(id, valores), "Não foi salvo:")
+      if (id) void gravar(() => salvarRespostasEstrategia(id, revisao, valores), "Não foi salvo:")
     },
     concluir: (id: string) => {
       void gravar(() => concluirEstrategia(id), "Não foi possível concluir:",

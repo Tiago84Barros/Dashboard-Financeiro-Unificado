@@ -205,6 +205,7 @@ def _payload(estado: repo.Estado) -> dict:
                                  "entrevista da estratégia.")
         out["rascunho"] = {
             "id": r.id,
+            "revisao": apr.revisao(r),
             "versao": r.version,
             "minimos_completos": prog.minimos_completos,
             "faltantes": [pol.POR_CHAVE[c].rotulo for c in prog.faltantes],
@@ -342,14 +343,22 @@ def _bruto(campo: pol.Campo, valor: Any, atual: Any) -> Any:
     return valor
 
 
-def salvar_respostas(rascunho_id: str, valores: dict[str, Any]) -> dict:
-    """O formulário "Revisar respostas": só o que mudou é regravado."""
+def salvar_respostas(rascunho_id: str, revisao: str | None, valores: dict[str, Any]) -> dict:
+    """O formulário "Revisar respostas": só o que mudou é regravado.
+
+    O formulário manda todos os campos que mostrou, inclusive os que a pessoa
+    não tocou. Se o rascunho mudou depois que a tela o leu (outra aba, ou a
+    entrevista), esses campos velhos apagariam o que foi salvo lá; por isso a
+    gravação só segue quando a ``revisao`` que a tela mostrou é a atual.
+    """
     desconhecidos = [c for c in valores if c not in pol.POR_CHAVE]
     if desconhecidos:
         raise PedidoInvalido(CAMPO_DESCONHECIDO)
 
     def acao() -> dict:
         _estado, rascunho = _rascunho_aberto(rascunho_id)
+        if apr.revisao(rascunho) != revisao:
+            raise PedidoInvalido(RASCUNHO_MUDOU)
         politica = rascunho.politica
         brutos = {c: _bruto(pol.POR_CHAVE[c], v, pol.valor(politica, c))
                   for c, v in valores.items()}

@@ -23,6 +23,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import threading
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -104,8 +105,31 @@ class Estado:
 
 # -- apoio ---------------------------------------------------------------------
 
-def _agora() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
+_RELOGIO = threading.Lock()
+_ULTIMO: list[dt.datetime] = []
+_UM_MICRO = dt.timedelta(microseconds=1)
+
+
+def _agora(depois_de: dt.datetime | None = None) -> dt.datetime:
+    """Hora da gravação, sempre maior que a anterior deste processo.
+
+    ``updated_at`` é a revisão do rascunho: a conferência de concorrência e o
+    formulário que volta da tela comparam por ele. No Windows o relógio anda
+    em saltos de ~15 ms, e duas gravações no mesmo salto teriam a mesma hora,
+    o que faria uma leitura velha passar por atual. ``depois_de`` é a hora que
+    a linha tem agora, quando conhecida (vale entre processos).
+    """
+    with _RELOGIO:
+        agora = dt.datetime.now(dt.timezone.utc)
+        for piso in (*_ULTIMO, depois_de):
+            if piso is not None and agora <= _utc(piso):
+                agora = _utc(piso) + _UM_MICRO
+        _ULTIMO[:] = [agora]
+        return agora
+
+
+def _utc(quando: dt.datetime) -> dt.datetime:
+    return quando if quando.tzinfo else quando.replace(tzinfo=dt.timezone.utc)
 
 
 def _data(valor) -> dt.datetime | None:
@@ -248,7 +272,9 @@ def salvar_rascunho(registro_id: str, politica: dict, entrevista: list, *,
     entrevista = list(entrevista or [])[-MAX_MENSAGENS:]
     params = {"pol": json.dumps(politica or {}), "ent": json.dumps(entrevista),
               "pct": pol.progresso(politica).pct, "sv": pol.SCHEMA_VERSION,
-              "agora": _agora(), "id": registro_id, "uid": owner}
+              "agora": _agora(esperado_em if isinstance(esperado_em, dt.datetime)
+                              else None),
+              "id": registro_id, "uid": owner}
     conferencia = ""
     if esperado_em is not _SEM_CONFERIR:
         if esperado_em is None:

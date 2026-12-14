@@ -97,6 +97,11 @@ def _iniciar() -> str:
     return r.json()["rascunho_id"]
 
 
+def _rev() -> str | None:
+    """A revisão do rascunho que a tela está mostrando agora."""
+    return cliente.get(BASE).json()["rascunho"]["revisao"]
+
+
 # -- leitura -----------------------------------------------------------------------
 
 def test_sem_estrategia_mostra_nao_iniciada(banco, ia):
@@ -198,12 +203,12 @@ def test_mensagem_no_limite_de_turnos_e_recusada(banco, ia, monkeypatch):
 
 def test_respostas_convertem_como_os_widgets_e_concluem(banco, ia):
     rid = _iniciar()
-    r = cliente.post(f"{BASE}/respostas", json={"rascunho_id": rid, "valores": MINIMOS},
+    r = cliente.post(f"{BASE}/respostas", json={"rascunho_id": rid, "revisao": _rev(), "valores": MINIMOS},
                      headers=COM_TOKEN)
     assert r.status_code == 200, r.text
     assert r.json()["recado"] == {"tipo": "success", "texto": "6 resposta(s) atualizada(s)."}
     # O mesmo envio de novo não muda nada.
-    r = cliente.post(f"{BASE}/respostas", json={"rascunho_id": rid, "valores": MINIMOS},
+    r = cliente.post(f"{BASE}/respostas", json={"rascunho_id": rid, "revisao": _rev(), "valores": MINIMOS},
                      headers=COM_TOKEN)
     assert r.json()["recado"] == {"tipo": "info", "texto": "Nenhuma resposta mudou."}
     rascunho = _estado(banco).rascunho
@@ -223,13 +228,13 @@ def test_respostas_convertem_como_os_widgets_e_concluem(banco, ia):
 def test_vazio_remove_e_lista_vazia_so_conta_se_ja_era_nenhum(banco, ia):
     rid = _iniciar()
     cliente.post(f"{BASE}/respostas", headers=COM_TOKEN, json={
-        "rascunho_id": rid,
+        "rascunho_id": rid, "revisao": _rev(),
         "valores": {"objective": "crescimento_patrimonial", "secondary_objectives": []}})
     politica = _estado(banco).rascunho.politica
     assert pol.valor(politica, "objective") == "crescimento_patrimonial"
     assert pol.valor(politica, "secondary_objectives") is None
     r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN, json={
-        "rascunho_id": rid, "valores": {"objective": None}})
+        "rascunho_id": rid, "revisao": _rev(), "valores": {"objective": None}})
     assert r.json()["recado"]["texto"] == "1 resposta(s) atualizada(s)."
     assert pol.valor(_estado(banco).rascunho.politica, "objective") is None
 
@@ -237,7 +242,7 @@ def test_vazio_remove_e_lista_vazia_so_conta_se_ja_era_nenhum(banco, ia):
 def test_alocacao_que_nao_soma_100_nao_grava(banco, ia):
     rid = _iniciar()
     r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN, json={
-        "rascunho_id": rid,
+        "rascunho_id": rid, "revisao": _rev(),
         "valores": {"asset_class_targets": {"renda_fixa": 10, "acoes_br": None}}})
     assert r.status_code == 200
     assert r.json()["ok"] is False
@@ -252,14 +257,14 @@ def test_alocacao_que_nao_soma_100_nao_grava(banco, ia):
 def test_tipo_errado_e_422(banco, ia, campo, valor):
     rid = _iniciar()
     r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
-                     json={"rascunho_id": rid, "valores": {campo: valor}})
+                     json={"rascunho_id": rid, "revisao": _rev(), "valores": {campo: valor}})
     assert r.status_code == 422
 
 
 def test_campo_desconhecido_e_422(banco, ia):
     rid = _iniciar()
     r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
-                     json={"rascunho_id": rid, "valores": {"campo_teste": "x"}})
+                     json={"rascunho_id": rid, "revisao": _rev(), "valores": {"campo_teste": "x"}})
     assert r.status_code == 422
     assert r.json()["detail"] == est.CAMPO_DESCONHECIDO
 
@@ -275,7 +280,7 @@ def test_concluir_incompleto_devolve_o_que_falta(banco, ia):
 def test_aba_velha_nao_grava_conclui_nem_descarta(banco, ia):
     rid = _iniciar()
     velho = "00000000-0000-0000-0000-000000000000"
-    for rota, corpo in [("mensagem", {"texto": "oi"}), ("respostas", {"valores": {}}),
+    for rota, corpo in [("mensagem", {"texto": "oi"}), ("respostas", {"revisao": None, "valores": {}}),
                         ("concluir", {}), ("descartar", {"confirmar": True})]:
         r = cliente.post(f"{BASE}/{rota}", json={"rascunho_id": velho, **corpo},
                          headers=COM_TOKEN)
@@ -291,7 +296,7 @@ def test_entrevista_nao_apaga_o_que_outra_aba_salvou_enquanto_a_ia_pensava(banco
 
     def outra_aba_salva_no_meio(politica, historico, resposta, *, contexto="", chat=None):
         r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
-                         json={"rascunho_id": rid, "valores": {"objective": "aposentadoria"}})
+                         json={"rascunho_id": rid, "revisao": _rev(), "valores": {"objective": "aposentadoria"}})
         assert r.status_code == 200, r.text
         return lenta(politica, historico, resposta, contexto=contexto, chat=chat)
     monkeypatch.setattr(entrevista, "proxima_etapa", outra_aba_salva_no_meio)
@@ -310,10 +315,10 @@ def test_formulario_sobre_leitura_velha_nao_grava(banco, ia, monkeypatch):
     ler = repo.carregar
     velho = ler()
     cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
-                 json={"rascunho_id": rid, "valores": {"objective": "aposentadoria"}})
+                 json={"rascunho_id": rid, "revisao": _rev(), "valores": {"objective": "aposentadoria"}})
     monkeypatch.setattr(repo, "carregar", lambda **_kw: velho)
     r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
-                     json={"rascunho_id": rid, "valores": {"risk_profile": "arrojado"}})
+                     json={"rascunho_id": rid, "revisao": _rev(), "valores": {"risk_profile": "arrojado"}})
     assert r.status_code == 422
     assert r.json()["detail"] == est.RASCUNHO_MUDOU
     monkeypatch.setattr(repo, "carregar", ler)
@@ -322,9 +327,42 @@ def test_formulario_sobre_leitura_velha_nao_grava(banco, ia, monkeypatch):
     assert pol.valor(rascunho.politica, "risk_profile") is None
 
 
+def test_formulario_de_aba_velha_nao_apaga_o_que_outra_aba_salvou(banco, ia):
+    rid = _iniciar()
+    revisao_da_aba_a = _rev()
+    # A aba B salva o objetivo.
+    r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN, json={
+        "rascunho_id": rid, "revisao": _rev(), "valores": {"objective": "aposentadoria"}})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert _rev() != revisao_da_aba_a
+    # A aba A, que ainda mostra o objetivo vazio, muda só o perfil e salva tudo.
+    r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN, json={
+        "rascunho_id": rid, "revisao": revisao_da_aba_a,
+        "valores": {"objective": None, "risk_profile": "arrojado"}})
+    assert r.status_code == 422
+    assert r.json()["detail"] == est.RASCUNHO_MUDOU
+    politica = _estado(banco).rascunho.politica
+    assert pol.valor(politica, "objective") == "aposentadoria"
+    assert pol.valor(politica, "risk_profile") is None
+    # Recarregada, a aba A grava sobre a revisão atual.
+    r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN, json={
+        "rascunho_id": rid, "revisao": _rev(),
+        "valores": {"objective": "aposentadoria", "risk_profile": "arrojado"}})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert pol.valor(_estado(banco).rascunho.politica, "risk_profile") == "arrojado"
+
+
+def test_respostas_sem_revisao_e_422(banco, ia):
+    rid = _iniciar()
+    r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
+                     json={"rascunho_id": rid, "valores": {"objective": "aposentadoria"}})
+    assert r.status_code == 422
+    assert pol.valor(_estado(banco).rascunho.politica, "objective") is None
+
+
 def test_descartar_exige_confirmacao_e_preserva_a_vigente(banco, ia):
     rid = _iniciar()
-    cliente.post(f"{BASE}/respostas", json={"rascunho_id": rid, "valores": MINIMOS},
+    cliente.post(f"{BASE}/respostas", json={"rascunho_id": rid, "revisao": _rev(), "valores": MINIMOS},
                  headers=COM_TOKEN)
     cliente.post(f"{BASE}/concluir", json={"rascunho_id": rid}, headers=COM_TOKEN)
     edicao = _iniciar()

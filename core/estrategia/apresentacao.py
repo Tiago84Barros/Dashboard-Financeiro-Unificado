@@ -29,6 +29,17 @@ FALA_FIM = ("Tenho o que preciso para montar sua estratégia. Revise as resposta
             "se quiser e clique em **Concluir estratégia**.")
 
 
+def revisao(registro: repo.Registro) -> str | None:
+    """Marca opaca do rascunho que a tela mostrou: muda a cada gravação.
+
+    O formulário de revisão manda todos os campos que mostrou. Quem grava
+    confere esta marca antes, para que um formulário aberto sobre um rascunho
+    velho não apague o que outra aba (ou a entrevista) salvou depois.
+    """
+    quando = registro.updated_at
+    return quando.isoformat() if quando is not None else None
+
+
 def motivos_revisao(registro: repo.Registro) -> list[str]:
     """Por que a estratégia concluída caiu para revisão."""
     motivos = pol.erros_de_conclusao(registro.politica)

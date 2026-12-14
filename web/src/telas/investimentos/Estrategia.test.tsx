@@ -13,7 +13,8 @@ const situacao = {
 
 function rascunho(extra: Partial<RascunhoEstrategia> = {}): RascunhoEstrategia {
   return {
-    id: "00000000-0000-4000-8000-000000000001", versao: 1, minimos_completos: false,
+    id: "00000000-0000-4000-8000-000000000001", revisao: "2026-01-01T00:00:00+00:00", versao: 1,
+    minimos_completos: false,
     faltantes: ["Objetivo sintético", "Prazo sintético"], alertas: ["Alerta sintético um."],
     campos: [
       { chave: "obj", rotulo: "Objetivo sintético", tipo: "escolha", grupo: "Grupo Um", obrigatorio: true,
@@ -151,6 +152,7 @@ describe("Estrategia", () => {
       caminho: "/api/configuracoes/estrategia/respostas",
       corpo: {
         rascunho_id: "00000000-0000-4000-8000-000000000001",
+        revisao: "2026-01-01T00:00:00+00:00",
         valores: { obj: "a", prazo: 10, marcas: [], aceita: true, metas: { c1: 60, c2: 40 } },
       },
     })

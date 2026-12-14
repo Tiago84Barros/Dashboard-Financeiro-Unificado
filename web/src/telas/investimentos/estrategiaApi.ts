@@ -36,6 +36,8 @@ export interface EntrevistaEstrategia {
 
 export interface RascunhoEstrategia {
   id: string
+  /** Marca do rascunho que a tela mostra; muda a cada gravação. */
+  revisao: string | null
   versao: number
   minimos_completos: boolean
   faltantes: string[]
@@ -105,8 +107,9 @@ export const buscarEstrategia = () => buscarJson<EstrategiaPayload>(RAIZ)
 export const iniciarEstrategia = () => postarJson<{ ok: boolean; rascunho_id: string | null }>(`${RAIZ}/iniciar`, {})
 export const enviarMensagemEstrategia = (rascunhoId: string, texto: string) =>
   postarJson<RespostaGravacao>(`${RAIZ}/mensagem`, { rascunho_id: rascunhoId, texto })
-export const salvarRespostasEstrategia = (rascunhoId: string, valores: Record<string, ValorCampo>) =>
-  postarJson<RespostaGravacao>(`${RAIZ}/respostas`, { rascunho_id: rascunhoId, valores })
+export const salvarRespostasEstrategia = (rascunhoId: string, revisao: string | null,
+                                          valores: Record<string, ValorCampo>) =>
+  postarJson<RespostaGravacao>(`${RAIZ}/respostas`, { rascunho_id: rascunhoId, revisao, valores })
 export const concluirEstrategia = (rascunhoId: string) =>
   postarJson<RespostaGravacao>(`${RAIZ}/concluir`, { rascunho_id: rascunhoId })
 export const descartarEstrategia = (rascunhoId: string) =>
