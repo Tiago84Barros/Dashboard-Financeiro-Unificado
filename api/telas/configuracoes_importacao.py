@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal, TypeVar
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from api import configuracoes_cnpj as cnpj
 from api import configuracoes_extrato as ext
 from api import configuracoes_importacao as imp
 from api.seguranca_escrita import exigir_token
@@ -134,6 +135,51 @@ def extrato_importar(corpo: ExtratoImportar) -> dict[str, Any]:
     return _rodar(lambda: ext.importar(
         corpo.banco, corpo.nome, corpo.conteudo, _edicoes(corpo),
         corpo.data_saldo, corpo.valor_saldo, corpo.vincular, corpo.assinatura))
+
+
+class CnpjPrevia(Corpo):
+    nome: Nome
+    conteudo: Conteudo
+
+
+class CnpjConciliacao(CnpjPrevia):
+    #: Pares que a pessoa desmarcou (posição do movimento no arquivo).
+    desmarcar: Annotated[list[Annotated[int, Field(ge=0)]], Field(max_length=MAX_LINHAS)] = []
+
+
+class CnpjCategoria(Corpo):
+    indice: Annotated[int, Field(ge=0)]
+    categoria: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+
+
+class CnpjImportar(CnpjPrevia):
+    categorias: Annotated[list[CnpjCategoria], Field(max_length=MAX_LINHAS)]
+    vincular: Annotated[list[Annotated[int, Field(ge=0)]], Field(max_length=MAX_LINHAS)]
+    #: Resumo dos pares que a conciliação mostrou; obrigatório, nulo só se ela
+    #: não pôde rodar.
+    assinatura: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")] | None
+
+
+@router.get("/cnpj")
+def cnpj_contexto() -> dict[str, Any]:
+    return _rodar(cnpj.contexto)
+
+
+@router.post("/cnpj/previa", dependencies=[Depends(exigir_token)])
+def cnpj_previa(corpo: CnpjPrevia) -> dict[str, Any]:
+    return _rodar(lambda: cnpj.montar_previa(corpo.nome, corpo.conteudo))
+
+
+@router.post("/cnpj/conciliacao", dependencies=[Depends(exigir_token)])
+def cnpj_conciliacao(corpo: CnpjConciliacao) -> dict[str, Any]:
+    return _rodar(lambda: cnpj.montar_conciliacao(corpo.nome, corpo.conteudo, corpo.desmarcar))
+
+
+@router.post("/cnpj/importar", dependencies=[Depends(exigir_token)])
+def cnpj_importar(corpo: CnpjImportar) -> dict[str, Any]:
+    return _rodar(lambda: cnpj.importar(
+        corpo.nome, corpo.conteudo, [c.model_dump() for c in corpo.categorias],
+        corpo.vincular, corpo.assinatura))
 
 
 @router.get("/fatura")

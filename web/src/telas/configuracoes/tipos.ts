@@ -419,3 +419,35 @@ export type ConciliacaoExtrato =
     /** Resumo dos pares propostos; a importação só grava se os pares forem os mesmos. */
     assinatura: string
   }
+
+// -- 🔁 Atualização de dados → 🏢 CNPJ ----------------------------------------------
+
+export interface CnpjTela { extensoes: string[]; mock: boolean; aviso_mock: string | null; tamanho_maximo: number }
+
+/** Um movimento novo do arquivo; `indice` é a posição dele no arquivo. */
+export interface LinhaCnpj { indice: number; data: string | null; descricao: string; valor: number; categoria: string }
+
+export interface PreviaCnpj {
+  arquivo: string; formato: string; banco: string | null; conta: string | null; movimentos: number
+  periodo_inicio: string | null; periodo_fim: string | null; avisos: string[]; ja_importados: number
+  linhas: LinhaCnpj[]; categorias: string[]; tem_saldo: boolean; pode_importar: boolean
+}
+
+export interface VinculoCnpj {
+  indice: number; data_movimento: string | null; descricao_movimento: string; valor_movimento: number
+  previsto: boolean; data: string | null; descricao: string; forca: string; marcado: boolean
+}
+
+/** `sem_saldo`: o arquivo não trouxe saldo; `primeiro`: ele define a abertura; `comparada`: banco × app. */
+export interface ConferenciaCnpj {
+  tipo: "sem_saldo" | "primeiro" | "comparada"; data: string | null; saldo_banco: number | null
+  saldo_app: number | null; diferenca: number | null; fecha: boolean | null
+}
+
+export interface ConciliacaoCnpj {
+  ok: boolean
+  /** Resumo dos pares propostos; a importação só grava se os pares forem os mesmos. */
+  assinatura: string
+  vinculos: VinculoCnpj[]
+  conferencia: ConferenciaCnpj
+}
