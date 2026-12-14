@@ -416,4 +416,6 @@ export type ConciliacaoExtrato =
   | {
     ok: true; conta: string; janela_dias: number; ja_importados: number[]
     vinculos: VinculoExtrato[]; conferencia: ConferenciaPrevia | null
+    /** Resumo dos pares propostos; a importação só grava se os pares forem os mesmos. */
+    assinatura: string
   }

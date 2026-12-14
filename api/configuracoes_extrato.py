@@ -20,6 +20,8 @@ os que a própria conciliação propôs. Tudo roda como o dono deste computador
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from datetime import date
 from typing import Any
@@ -49,6 +51,14 @@ FALHA_IMPORTACAO = "Não foi possível importar o extrato agora."
 ARQUIVO_MUDOU = "O arquivo mudou desde a prévia. Gere a prévia de novo."
 CATEGORIA_DESCONHECIDA = "Essa categoria não está entre as oferecidas na prévia."
 VINCULO_DESCONHECIDO = "Esse vínculo não está entre os pares propostos pela conciliação."
+CONCILIACAO_MUDOU = (
+    "Os lançamentos do app mudaram desde a conferência dos pares. "
+    "Confira os pares de novo antes de importar."
+)
+SEM_REVALIDAR = (
+    "Não foi possível conferir de novo os pares marcados. "
+    "Nada foi gravado; tente importar em instantes."
+)
 SEM_MOVIMENTO = "Nenhum movimento foi identificado neste PDF."
 ESCANEADO = "O PDF parece ser escaneado ou uma imagem; não foi possível ler o texto."
 MODO_MOCK = "A gravação está desabilitada neste ambiente; a prévia continua disponível."
@@ -221,6 +231,16 @@ def _escolhidos(ctx: dict, vincular: list[int]) -> dict[int, str]:
     return {i: str(vinculos[i]["transaction_id"]) for i in sorted(set(vincular))}
 
 
+def _assinatura(vinculos: dict) -> str:
+    """Resumo dos pares propostos (índice → lançamento), sem expor os ids.
+
+    A tela devolve a assinatura que viu; a importação recalcula a conciliação
+    e só grava se os pares forem os mesmos que a pessoa conferiu.
+    """
+    pares = sorted((int(i), str(v["transaction_id"])) for i, v in vinculos.items())
+    return hashlib.sha256(json.dumps(pares).encode("utf-8")).hexdigest()[:32]
+
+
 def _conferencia(conf: dict | None, data_saldo: date | None) -> dict | None:
     if conf is None:
         return None
@@ -265,6 +285,7 @@ def montar_conciliacao(
         "conta": str((ctx.get("conta") or {}).get("nome") or ""),
         "janela_dias": conciliacao.JANELA_DIAS,
         "ja_importados": sorted(int(i) for i in (ctx.get("ja_importados") or set())),
+        "assinatura": _assinatura(vinculos),
         "vinculos": [
             {
                 "indice": int(i),
@@ -291,12 +312,25 @@ def importar(
     data_saldo: date | None,
     valor_saldo: float | None,
     vincular: list[int],
+    assinatura: str | None,
 ) -> dict:
-    """Grava o extrato com as edições e os vínculos marcados."""
+    """Grava o extrato com as edições e os vínculos marcados.
+
+    ``assinatura`` é a da conciliação que a tela mostrou (``None`` quando ela
+    não veio). Se a conciliação refeita agora propõe outros pares, nada é
+    gravado: a pessoa confere de novo. Se ela não pode ser refeita, só segue
+    quem não marcou par nenhum, como no Streamlit sem banco; quem marcou
+    pares não importa sem eles, o que duplicaria os lançamentos manuais.
+    """
     rows = _linhas_editadas(banco, nome, conteudo, edicoes)
     ctx = _preparar(rows, data_saldo, valor_saldo)
     saldo_extrato = None
+    if not ctx.get("ok") and vincular:
+        raise Indisponivel(SEM_REVALIDAR)
     if ctx.get("ok"):
+        vista = assinatura if assinatura is not None else _assinatura({})
+        if vista != _assinatura(ctx.get("vinculos") or {}):
+            raise PedidoInvalido(CONCILIACAO_MUDOU)
         escolhidos = _escolhidos(ctx, vincular)
         for i, tx_id in escolhidos.items():
             rows[i]["vincular_transaction_id"] = tx_id

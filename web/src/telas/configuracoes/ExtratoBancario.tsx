@@ -224,6 +224,8 @@ function Fluxo({ tela, acao }: { tela: ExtratoTela; acao: Acao }) {
   const [dataSaldo, setDataSaldo] = useState("")
   const [valorSaldo, setValorSaldo] = useState("")
   const [desmarcados, setDesmarcados] = useState<number[]>([])
+  // Sobe quando a importação é recusada: a conciliação é refeita e a pessoa confere os pares de novo.
+  const [rodada, setRodada] = useState(0)
   const [conc, setConc] = useState<Conciliada | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [lendo, setLendo] = useState(false)
@@ -299,7 +301,7 @@ function Fluxo({ tela, acao }: { tela: ExtratoTela; acao: Acao }) {
     ? montarPedido(arquivo, banco, linhas, dataSaldo, valorSaldo) : null
   const pedidoPronto = montado && "edicoes" in montado ? montado : null
   // A chave junta tudo o que muda a conciliação; o efeito a relê inteira.
-  const chave = pedidoPronto ? JSON.stringify({ pedido: pedidoPronto, desmarcar: desmarcados }) : null
+  const chave = pedidoPronto ? JSON.stringify({ pedido: pedidoPronto, desmarcar: desmarcados, rodada }) : null
 
   useEffect(() => {
     if (!chave) return
@@ -323,8 +325,16 @@ function Fluxo({ tela, acao }: { tela: ExtratoTela; acao: Acao }) {
     if (!pedidoPronto || !concAtual) return
     const r = concAtual.resultado
     const vincular = r?.ok ? r.vinculos.filter((v) => v.marcado).map((v) => v.indice) : []
+    const assinatura = r?.ok ? r.assinatura : null
     void acao.rodar("importar", async () => {
-      const resposta = await importarExtrato(pedidoPronto, vincular)
+      let resposta
+      try {
+        resposta = await importarExtrato(pedidoPronto, vincular, assinatura)
+      } catch (e) {
+        // Recusada (pares mudaram, banco fora): a conciliação é refeita antes de tentar de novo.
+        setRodada((k) => k + 1)
+        throw e
+      }
       if (resposta.ok) {
         // Importado: o arquivo sai da tela, para não ser importado de novo por engano.
         limpar()

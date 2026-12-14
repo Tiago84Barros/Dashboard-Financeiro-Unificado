@@ -45,6 +45,7 @@ const conciliacao = (extra: Partial<Extract<ConciliacaoExtrato, { ok: true }>> =
     previsto: false, data: "2026-05-03", descricao: "Compra LOJA TESTE", forca: "par forte", marcado: true,
   }],
   conferencia,
+  assinatura: "a".repeat(32),
   ...extra,
 })
 
@@ -197,7 +198,7 @@ describe("Extrato bancário", () => {
     expect(await screen.findByText("Extrato importado: 2 movimento(s).")).toBeInTheDocument()
     expect(postsPara(api, "importar")[0].corpo).toMatchObject({
       nome: "extrato_teste.pdf", conteudo: btoa(PDF), banco: "Banco Teste", vincular: [0],
-      data_saldo: "2026-05-06", valor_saldo: 2462.2,
+      assinatura: "a".repeat(32), data_saldo: "2026-05-06", valor_saldo: 2462.2,
     })
     await waitFor(() => expect(api.gets).toEqual([BASE, BASE]))
     expect(screen.queryByTestId("extrato-previa")).not.toBeInTheDocument()
@@ -239,7 +240,34 @@ describe("Extrato bancário", () => {
     expect(await screen.findByText(aviso)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Importar extrato" }))
     await waitFor(() => expect(postsPara(api, "importar")).toHaveLength(1))
-    expect(postsPara(api, "importar")[0].corpo).toMatchObject({ vincular: [] })
+    expect(postsPara(api, "importar")[0].corpo).toMatchObject({ vincular: [], assinatura: null })
+  })
+
+  it("pares que mudaram desde a conferência: a API recusa, a tela refaz a conciliação e importa com a nova", async () => {
+    const recado = "Os lançamentos do app mudaram desde a conferência dos pares. Confira os pares de novo antes de importar."
+    let concs = 0
+    let imports = 0
+    const api = mockarGravacao({ extrato: tela }, (caminho) => {
+      if (caminho.endsWith("/previa")) return { corpo: previa() }
+      if (caminho.endsWith("/conciliacao")) {
+        concs += 1
+        return { corpo: conciliacao({ assinatura: (concs === 1 ? "a" : "b").repeat(32) }) }
+      }
+      imports += 1
+      return imports === 1 ? { status: 422, corpo: { detail: recado } }
+        : { corpo: { ok: true, mensagem: "Extrato importado." } }
+    })
+    await abrirPrevia(api)
+    fireEvent.click(screen.getByRole("button", { name: "Importar extrato" }))
+    expect(await screen.findByText(recado)).toBeInTheDocument()
+    await waitFor(() => expect(postsPara(api, "conciliacao")).toHaveLength(2))
+    // A prévia fica na tela; o botão volta quando a conciliação nova chega.
+    expect(screen.getByTestId("extrato-previa")).toBeInTheDocument()
+    const botao = screen.getByRole("button", { name: "Importar extrato" })
+    await waitFor(() => expect(botao).toBeEnabled())
+    fireEvent.click(botao)
+    expect(await screen.findByText("Extrato importado.")).toBeInTheDocument()
+    expect(postsPara(api, "importar").map((p) => p.corpo.assinatura)).toEqual(["a".repeat(32), "b".repeat(32)])
   })
 
   it("arquivo acima do limite não chega à API", async () => {

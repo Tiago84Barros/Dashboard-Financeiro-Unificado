@@ -109,6 +109,9 @@ export const previaExtrato = (arquivo: ArquivoLido, banco: string) =>
 /** Todo par proposto vem marcado, menos os `desmarcar` (como as caixas do Streamlit). */
 export const conciliarExtrato = (pedido: PedidoExtrato, desmarcar: number[]) =>
   postarJson<ConciliacaoExtrato>(`${EXTRATO}/conciliacao`, { ...pedido, desmarcar })
-/** `vincular`: os pares marcados na última conciliação; a API recusa um par que não propôs. */
-export const importarExtrato = (pedido: PedidoExtrato, vincular: number[]) =>
-  postarJson<RespostaGravacao>(`${EXTRATO}/importar`, { ...pedido, vincular })
+/**
+ * `vincular`: os pares marcados na última conciliação; `assinatura`: a dela (`null` se não veio).
+ * A API refaz a conciliação e recusa a importação se os pares mudaram desde então.
+ */
+export const importarExtrato = (pedido: PedidoExtrato, vincular: number[], assinatura: string | null) =>
+  postarJson<RespostaGravacao>(`${EXTRATO}/importar`, { ...pedido, vincular, assinatura })

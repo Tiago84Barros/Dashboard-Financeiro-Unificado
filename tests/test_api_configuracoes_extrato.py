@@ -130,6 +130,11 @@ def _corpo(**extra) -> dict:
             **extra}
 
 
+def _imp(**extra) -> dict:
+    """Corpo da importação com a assinatura da conciliação do ``banco`` padrão."""
+    return _corpo(**{"assinatura": ext._assinatura({0: {"transaction_id": LANC}}), **extra})
+
+
 # -- contrato com o Streamlit -----------------------------------------------------
 
 def test_view_usa_as_mesmas_funcoes_do_core():
@@ -298,6 +303,8 @@ def test_conciliacao_ignora_desmarcado_que_ficou_sem_par(banco):
     d = cliente.post(f"{BASE}/conciliacao", headers=COM_TOKEN,
                      json=_corpo(desmarcar=[1, 7])).json()
     assert d["ok"] is True and d["vinculos"][0]["marcado"] is True
+    # A assinatura não expõe o id do lançamento e é a que a importação confere.
+    assert LANC not in str(d) and d["assinatura"] == _imp()["assinatura"]
 
 
 def test_conciliacao_sem_banco_segue_sem_travar(banco):
@@ -320,7 +327,7 @@ def test_conciliacao_recusa_o_que_nao_foi_oferecido(banco, extra, recado):
 # -- gravação ---------------------------------------------------------------------
 
 def test_importar_grava_com_vinculo_e_saldo_conferido_como_o_dono(banco):
-    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_corpo(vincular=[0]))
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_imp(vincular=[0]))
     assert r.status_code == 200
     assert r.json() == {"ok": True, "mensagem": "Extrato importado: 2 movimento(s)."}
     rows, nome, banco_nome, saldo = banco["importou"][0]
@@ -335,38 +342,83 @@ def test_importar_grava_com_vinculo_e_saldo_conferido_como_o_dono(banco):
 
 def test_importar_sem_saldo_conferido_nao_guarda_saldo(banco):
     cliente.post(f"{BASE}/importar", headers=COM_TOKEN,
-                 json=_corpo(vincular=[], valor_saldo=None))
+                 json=_imp(vincular=[], valor_saldo=None))
     banco["ctx"] = {"ok": False}
-    cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_corpo(vincular=[0]))
+    cliente.post(f"{BASE}/importar", headers=COM_TOKEN,
+                 json=_imp(vincular=[], assinatura=None))
     (rows1, *_, saldo1), (rows2, *_, saldo2) = banco["importou"]
     assert saldo1 is None and saldo2 is None
     assert all("vincular_transaction_id" not in r for r in rows1 + rows2)
 
 
+def test_conciliacao_que_falha_na_hora_de_gravar_nao_descarta_os_pares_marcados(banco):
+    # Sem refazer a conciliação, importar sem os pares duplicaria os lançamentos
+    # manuais que a pessoa marcou: nada é gravado.
+    banco["ctx"] = {"ok": False}
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_imp(vincular=[0]))
+    assert r.status_code == 503 and r.json()["detail"] == ext.SEM_REVALIDAR
+    assert banco["importou"] == []
+
+
+@pytest.mark.parametrize("ctx_novo, assinatura", [
+    # Outro lançamento tomou o lugar do par que a pessoa conferiu.
+    ({0: {"transaction_id": "00000000-0000-4000-8000-0000000000aa", "previsto": True}}, None),
+    # Apareceu um par novo que a tela não mostrou.
+    ({0: {"transaction_id": LANC}, 1: {"transaction_id": "00000000-0000-4000-8000-0000000000bb"}},
+     None),
+    # A conciliação não veio na prévia, mas agora propõe pares.
+    ({0: {"transaction_id": LANC}}, "sem"),
+])
+def test_importar_recusa_quando_os_pares_mudaram_desde_a_conferencia(banco, ctx_novo, assinatura):
+    banco["ctx"] = {**banco["ctx"], "vinculos": ctx_novo}
+    corpo = _imp(vincular=[0]) if assinatura is None else _imp(vincular=[], assinatura=None)
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=corpo)
+    assert r.status_code == 422 and r.json()["detail"] == ext.CONCILIACAO_MUDOU
+    assert banco["importou"] == []
+
+
+def test_importar_sem_pares_vistos_nem_propostos_segue(banco):
+    banco["ctx"] = {**banco["ctx"], "vinculos": {}}
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN,
+                     json=_imp(vincular=[], assinatura=None))
+    assert r.status_code == 200 and len(banco["importou"]) == 1
+
+
+@pytest.mark.parametrize("assinatura", ["x" * 32, "ABC", 7])
+def test_assinatura_fora_do_formato_e_recusada(banco, assinatura):
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN,
+                     json=_imp(vincular=[0], assinatura=assinatura))
+    assert r.status_code == 422 and banco["importou"] == []
+
+
 def test_importar_exige_a_lista_de_vinculos_e_recusa_vinculo_inventado(banco):
-    corpo = _corpo()
-    assert cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=corpo).status_code == 422
-    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_corpo(vincular=[1]))
+    sem_vinculos = {k: v for k, v in _imp().items() if k != "vincular"}
+    assert cliente.post(f"{BASE}/importar", headers=COM_TOKEN,
+                        json=sem_vinculos).status_code == 422
+    sem_assinatura = {k: v for k, v in _imp(vincular=[0]).items() if k != "assinatura"}
+    assert cliente.post(f"{BASE}/importar", headers=COM_TOKEN,
+                        json=sem_assinatura).status_code == 422
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_imp(vincular=[1]))
     assert r.status_code == 422 and r.json()["detail"] == ext.VINCULO_DESCONHECIDO
     assert banco["importou"] == []
 
 
 def test_recusa_do_arquivo_aparece_como_veio(banco):
     banco["resposta"] = {"ok": False, "message": "Nada para importar."}
-    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_corpo(vincular=[]))
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_imp(vincular=[]))
     assert r.json() == {"ok": False, "mensagem": "Nada para importar."}
 
 
 def test_recusa_do_ambiente_vira_frase_neutra(banco):
     banco["resposta"] = {"ok": False, "message": "Banco nao configurado."}
-    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_corpo(vincular=[]))
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_imp(vincular=[]))
     assert r.json() == {"ok": False, "mensagem": ext.FALHA_IMPORTACAO}
 
 
 def test_erro_do_banco_leva_503_sem_texto_tecnico(banco):
     segredo = "postgresql://usuario:" + "senha_teste_123" + "@exemplo.test:5432/db"
     banco["resposta"] = RuntimeError(f"falhou em {segredo}")
-    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_corpo(vincular=[]))
+    r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=_imp(vincular=[]))
     assert r.status_code == 503
     assert r.json()["detail"] == ext.FALHA_BANCO
     assert "senha_teste_123" not in r.text
@@ -374,7 +426,7 @@ def test_erro_do_banco_leva_503_sem_texto_tecnico(banco):
 
 @pytest.mark.parametrize("valor", ["NaN", "Infinity", 1e13])
 def test_valor_absurdo_e_recusado_antes_do_banco(banco, valor):
-    corpo = _corpo(vincular=[])
+    corpo = _imp(vincular=[])
     corpo["edicoes"][0]["valor"] = valor
     r = cliente.post(f"{BASE}/importar", headers=COM_TOKEN, json=corpo)
     assert r.status_code == 422
@@ -384,7 +436,7 @@ def test_valor_absurdo_e_recusado_antes_do_banco(banco, valor):
 @pytest.mark.parametrize("caminho, corpo", [
     ("previa", {"banco": "C6 Bank", "nome": "e.pdf", "conteudo": "YQ=="}),
     ("conciliacao", _corpo()),
-    ("importar", _corpo(vincular=[])),
+    ("importar", _imp(vincular=[])),
 ])
 def test_toda_rota_exige_token_e_recusa_campo_a_mais(banco, caminho, corpo):
     assert cliente.post(f"{BASE}/{caminho}", json=corpo).status_code == 403

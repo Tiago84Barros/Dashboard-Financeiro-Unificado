@@ -104,6 +104,8 @@ class ExtratoConciliacao(ExtratoEditado):
 
 class ExtratoImportar(ExtratoEditado):
     vincular: Annotated[list[Annotated[int, Field(ge=0)]], Field(max_length=MAX_LINHAS)]
+    #: A assinatura da conciliação que a tela mostrou; ``null`` quando ela não veio.
+    assinatura: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")] | None
 
 
 def _edicoes(corpo: ExtratoEditado) -> list[dict]:
@@ -131,7 +133,7 @@ def extrato_conciliacao(corpo: ExtratoConciliacao) -> dict[str, Any]:
 def extrato_importar(corpo: ExtratoImportar) -> dict[str, Any]:
     return _rodar(lambda: ext.importar(
         corpo.banco, corpo.nome, corpo.conteudo, _edicoes(corpo),
-        corpo.data_saldo, corpo.valor_saldo, corpo.vincular))
+        corpo.data_saldo, corpo.valor_saldo, corpo.vincular, corpo.assinatura))
 
 
 @router.get("/fatura")
