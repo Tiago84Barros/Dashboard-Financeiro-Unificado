@@ -350,7 +350,7 @@ function EstrategiaAqui({ aoConcluir }: { aoConcluir: (texto: string) => void })
 }
 
 /** Portão aberto: a estratégia vigente, recolhida, no fim da página (como _render_minha_estrategia). */
-function MinhaEstrategia() {
+function MinhaEstrategia({ aoConcluir }: { aoConcluir: (texto: string) => void }) {
   // Só busca a estratégia quando a pessoa abre o painel: a análise acima não precisa dela.
   const [aberta, setAberta] = useState(false)
   return (
@@ -362,7 +362,7 @@ function MinhaEstrategia() {
       </p>
       <details className="rounded-lg border" style={borda} onToggle={(e) => setAberta(e.currentTarget.open)}>
         <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">✏️ Ver ou alterar minha estratégia</summary>
-        <div className="px-3 pb-3">{aberta && <Estrategia />}</div>
+        <div className="px-3 pb-3">{aberta && <Estrategia aoConcluir={aoConcluir} />}</div>
       </details>
     </section>
   )
@@ -398,7 +398,7 @@ function Conteudo({ p, aoConcluir }: { p: InteligenciaPayload; aoConcluir: (text
           <div className="px-3 pb-3"><Avisos avisos={p.avisos} /></div>
         </details>
       )}
-      {p.liberada && <MinhaEstrategia />}
+      {p.liberada && <MinhaEstrategia aoConcluir={aoConcluir} />}
       <DetalhesTecnicos detalhes={p.detalhes} />
     </div>
   )

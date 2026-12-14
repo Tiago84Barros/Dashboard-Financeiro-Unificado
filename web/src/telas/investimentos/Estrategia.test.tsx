@@ -159,6 +159,36 @@ describe("Estrategia", () => {
     expect(alerta).toHaveTextContent("Metas sintéticas: a soma precisa dar 100%.")
   })
 
+  it("formulário: aceita percentual e número fracionários; quem valida a regra é a API", async () => {
+    mockar(payload())
+    render(<Estrategia />)
+    fireEvent.click(await screen.findByRole("radio", { name: "📝 Revisar respostas" }))
+    const form = screen.getByRole("form", { name: "Revisar respostas" })
+    const classe = within(form).getByLabelText("Classe Um (%)") as HTMLInputElement
+    fireEvent.change(classe, { target: { value: "37.5" } })
+    expect(classe.validity.valid).toBe(true)
+    const prazo = within(form).getByLabelText("Prazo sintético * (anos)") as HTMLInputElement
+    fireEvent.change(prazo, { target: { value: "2.5" } })
+    expect(prazo.validity.valid).toBe(true)
+  })
+
+  it("formulário aberto durante o envio da entrevista mostra o rascunho relido, não o antigo", async () => {
+    let leituras = 0
+    const relido = () => rascunho({
+      campos: rascunho().campos.map((c) => (c.chave === "prazo" ? { ...c, valor: 7 } : c)),
+    })
+    mockar(() => (leituras++ === 0 ? payload() : payload({ rascunho: relido() })))
+    render(<Estrategia />)
+    const campo = await screen.findByRole("textbox", { name: "Sua resposta" })
+    fireEvent.change(campo, { target: { value: "Prazo sintético de sete anos." } })
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }))
+    fireEvent.click(screen.getByRole("radio", { name: "📝 Revisar respostas" }))
+    // O formulário renasce quando o rascunho relido chega: a busca vai a cada tentativa.
+    await waitFor(() => expect(
+      within(screen.getByRole("form", { name: "Revisar respostas" })).getByLabelText("Prazo sintético * (anos)"),
+    ).toHaveValue(7))
+  })
+
   it("concluir: só com os mínimos completos; avisa a tela de cima com o recado", async () => {
     const aoConcluir = vi.fn()
     const m = mockar(payload({ rascunho: rascunho({ minimos_completos: true, faltantes: [] }) }),

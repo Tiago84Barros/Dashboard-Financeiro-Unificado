@@ -70,6 +70,29 @@ describe("Inteligencia", () => {
     await waitFor(() => expect(chamadas().some((u) => u.pathname === "/api/configuracoes/estrategia")).toBe(true))
   })
 
+  it("portão aberto: concluir a edição em \"Minha estratégia\" relê a análise", async () => {
+    const editando = {
+      ...estrategiaSemInicio,
+      rascunho: {
+        id: "00000000-0000-4000-8000-000000000003", versao: 2, minimos_completos: true, faltantes: [], alertas: [],
+        campos: [], classes: [], max_texto: 200, rotulo_descartar: "Descartar edição",
+        entrevista: { llm_disponivel: false, mensagens: [], turnos: 0, max_turnos: 25, limite_atingido: false,
+                      perfil: "", perfil_legenda: "Legenda sintética." },
+      },
+    }
+    mockarApi({ inteligencia: inteligenciaFixture, estrategia: editando,
+                token: { cabecalho: "X-Token", token: "t" },
+                concluir: { ok: true, recado: { tipo: "success", texto: "Versão sintética concluída." } } })
+    render(<Inteligencia />)
+    const minha = await screen.findByRole("region", { name: "Minha estratégia" })
+    const detalhes = within(minha).getByText("✏️ Ver ou alterar minha estratégia").closest("details") as HTMLDetailsElement
+    detalhes.open = true
+    fireEvent(detalhes, new Event("toggle"))
+    fireEvent.click(await within(minha).findByRole("button", { name: "✅ Concluir estratégia" }))
+    await waitFor(() => expect(
+      chamadas().filter((u) => u.pathname === "/api/investimentos/inteligencia")).toHaveLength(2))
+  })
+
   it("página resumida: cenário, grupos em lista e ativos com os cartões e o técnico recolhido", async () => {
     mockarApi({ inteligencia: inteligenciaFixture })
     render(<Inteligencia />)

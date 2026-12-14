@@ -85,7 +85,7 @@ function Campo({ campo, valor, mudar, maxTexto, classes, desabilitado }: {
       <label htmlFor={id} className="flex flex-col gap-1 text-sm">
         {campo.unidade ? `${rotulo} (${campo.unidade})` : rotulo}
         <input id={id} type="number" className={classeCampo} style={estiloCampo} disabled={desabilitado}
-               min={campo.minimo ?? undefined} max={campo.maximo ?? undefined} step={1}
+               min={campo.minimo ?? undefined} max={campo.maximo ?? undefined} step="any"
                placeholder={NAO_INFORMADO} value={typeof valor === "number" ? valor : ""}
                onChange={(e) => mudar(numeroOuNulo(e.target.value))} />
       </label>
@@ -117,7 +117,7 @@ function Campo({ campo, valor, mudar, maxTexto, classes, desabilitado }: {
           <label key={c.chave} className="flex flex-col gap-1">
             {`${c.nome} (%)`}
             <input type="number" className={classeCampo} style={estiloCampo} disabled={desabilitado}
-                   min={0} max={100} step={5} placeholder="—"
+                   min={0} max={100} step="any" placeholder="—"
                    value={typeof porClasse[c.chave] === "number" ? (porClasse[c.chave] as number) : ""}
                    onChange={(e) => mudar({ ...porClasse, [c.chave]: numeroOuNulo(e.target.value) })} />
           </label>

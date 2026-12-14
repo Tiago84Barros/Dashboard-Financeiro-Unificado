@@ -177,6 +177,15 @@ function Entrevista({ r, ocupado, enviar }: {
   )
 }
 
+/**
+ * O formulário guarda o que a pessoa digita a partir do rascunho em que nasceu. Se a entrevista grava uma
+ * resposta e a tela relê o rascunho, a chave muda e o formulário renasce com os valores gravados; sem isso,
+ * salvar mandaria os valores velhos e apagaria a resposta recém-gravada.
+ */
+function chaveDoFormulario(r: RascunhoEstrategia): string {
+  return `${r.id}:${JSON.stringify(r.campos.map((c) => [c.chave, c.valor]))}`
+}
+
 function Rascunho({ r, ocupado, modo, setModo, enviar, salvar, concluir, descartar, erros }: {
   r: RascunhoEstrategia
   ocupado: boolean
@@ -202,7 +211,7 @@ function Rascunho({ r, ocupado, modo, setModo, enviar, salvar, concluir, descart
       </div>
       {modo === MODO_CHAT
         ? <Entrevista r={r} ocupado={ocupado} enviar={enviar} />
-        : <EstrategiaFormulario key={`${r.id}`} rascunho={r} ocupado={ocupado} salvar={salvar} />}
+        : <EstrategiaFormulario key={chaveDoFormulario(r)} rascunho={r} ocupado={ocupado} salvar={salvar} />}
       {erros && <Erros titulo={erros.titulo} erros={erros.itens} />}
       <Alertas alertas={r.alertas} />
       {!r.minimos_completos && r.faltantes.length > 0 && (
