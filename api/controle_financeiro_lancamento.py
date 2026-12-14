@@ -23,7 +23,7 @@ import math
 from datetime import date
 from typing import Any
 
-from api.comum import proteger_logger
+from api.comum import proteger_logger, resposta_de_gravacao
 from api.identidade import como_dono
 from core import categorias as cat_repo
 from core import controle, lancamento_manual
@@ -34,6 +34,19 @@ proteger_logger(_log)
 ROTULO_TIPO = {"entrada": "Entrada", "saida": "Saída", "investimento": "Investimento"}
 #: Teto de sanidade: valor maior é engano de digitação.
 VALOR_MAXIMO = 1_000_000_000.0
+MSG_FALHA = "Não foi possível gravar o lançamento agora. Tente de novo."
+#: Recusas de negócio de ``core.controle.inserir_transacao``/``atualizar_transacao``
+#: que podem ir à tela. Qualquer outra mensagem (o core devolve ``str(exc)`` quando o
+#: banco falha) vira ``MSG_FALHA``.
+RECUSAS_CONHECIDAS = (
+    "Modo mock ativo",
+    "Banco não configurado",
+    "OWNER_USER_ID não configurado",
+    "Conta não encontrada",
+    "Compras de cartão de crédito",
+    "Conta ou categoria indisponível",
+    "Lançamento, conta ou categoria indisponível",
+)
 MSG_SEM_CATEGORIA_BANCO = ("Estas categorias ainda não existem no banco e não "
                            "podem receber lançamento: crie em Configurações → Geral.")
 
@@ -136,10 +149,9 @@ def criar(*, tipo: str, categoria_id: str, data: date, valor: float,
             categoria_id=categoria["id"],
             conta_id=conta_id,
         )
-        if not ok:
-            _log.warning("lançamento manual recusado pelo banco")
-        return {"ok": bool(ok),
-                "mensagem": "Lançamento salvo." if ok else f"Erro: {msg}"}
+        return resposta_de_gravacao(ok, msg, sucesso="Lançamento salvo.",
+                                    recusas=RECUSAS_CONHECIDAS, falha=MSG_FALHA,
+                                    evento="lançamento manual", log=_log)
     return como_dono(gravar)
 
 
@@ -166,8 +178,7 @@ def atualizar(*, tx_id: str, tipo: str, categoria_id: str | None, data: date,
             conta_id=conta_id,
             tipo=tipo_banco,
         )
-        if not ok:
-            _log.warning("edição de lançamento recusada pelo banco")
-        return {"ok": bool(ok),
-                "mensagem": "Lançamento atualizado." if ok else f"Erro: {msg}"}
+        return resposta_de_gravacao(ok, msg, sucesso="Lançamento atualizado.",
+                                    recusas=RECUSAS_CONHECIDAS, falha=MSG_FALHA,
+                                    evento="edição de lançamento", log=_log)
     return como_dono(gravar)

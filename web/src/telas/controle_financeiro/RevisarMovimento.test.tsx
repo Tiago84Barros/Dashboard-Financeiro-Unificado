@@ -109,6 +109,25 @@ describe("revisão de movimento do extrato", () => {
     expect(c.getByLabelText("Palavra-chave")).toHaveValue("DEPÓSITO EXEMPLO 2")
   })
 
+  it("enquanto a edição grava, a confirmação do mesmo movimento fica travada", async () => {
+    let soltar = () => {}
+    const espera = new Promise<void>((r) => { soltar = r })
+    const { posts } = await abrir({ [EDITAR]: { status: 200, corpo: { ok: true, mensagem: "gravado (teste)" }, espera } })
+    fireEvent.change(await movimento(), { target: { value: "e2" } })
+    const f = await formEditar()
+    const c = within(screen.getByRole("form", { name: "Confirmar lançamento importado" }))
+    fireEvent.change(c.getByLabelText("Categoria real"), { target: { value: "x-out-r" } })
+    fireEvent.click(f.getByRole("button", { name: "Salvar movimento" }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    const botao = c.getByRole("button", { name: "Confirmar lançamento importado" })
+    expect(botao).toBeDisabled()
+    expect(screen.getByLabelText("Movimento")).toBeDisabled()
+    fireEvent.submit(screen.getByRole("form", { name: "Confirmar lançamento importado" }))
+    soltar()
+    await waitFor(() => expect(screen.getByLabelText("Movimento")).not.toBeDisabled())
+    expect(posts.map((p) => p.caminho)).toEqual([EDITAR])
+  })
+
   it("confirmação exige categoria e manda regra e palavra-chave", async () => {
     const { posts } = await abrir()
     fireEvent.change(await movimento(), { target: { value: "e2" } })

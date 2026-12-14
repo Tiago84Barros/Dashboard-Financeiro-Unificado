@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 import math
 
-from api.comum import proteger_logger
+from api.comum import proteger_logger, resposta_de_gravacao
 from api.identidade import como_dono
 
 _log = logging.getLogger("api")
@@ -27,6 +27,17 @@ DIRECOES = ("entrada", "saida")
 STATUS_REVISAVEIS = ("pendente", "sugerida")
 MSG_FALHA = "Não foi possível gravar o movimento agora. Tente de novo."
 MSG_SEM_CATEGORIAS = "A edição não está disponível no momento."
+#: Recusas de negócio que ``core.bank_statement_import`` devolve e que podem ir
+#: à tela. Qualquer outra mensagem (o core devolve ``f"Erro ao editar
+#: movimento: {exc}"`` quando o banco falha, com SQL e parâmetros) vira
+#: ``MSG_FALHA``: a lista é de permissão, não de bloqueio.
+RECUSAS_CONHECIDAS = (
+    "Modo mock ativo",
+    "Banco nao configurado",
+    "Movimento nao encontrado",
+    "Categoria inexistente",
+    "Nenhuma conta tecnica",
+)
 
 
 class PedidoInvalido(ValueError):
@@ -74,9 +85,8 @@ def _categoria_valida(categoria_id: str) -> str:
 
 
 def _resposta(ok: bool, msg: str, sucesso: str, evento: str) -> dict:
-    if not ok:
-        _log.warning("extrato: %s recusada pelo banco", evento)
-    return {"ok": bool(ok), "mensagem": sucesso if ok else f"Erro: {msg}"}
+    return resposta_de_gravacao(ok, msg, sucesso=sucesso, recusas=RECUSAS_CONHECIDAS,
+                                falha=MSG_FALHA, evento=f"extrato: {evento}", log=_log)
 
 
 def editar(*, movimento_id: str, descricao: str, direcao: str, valor: float,

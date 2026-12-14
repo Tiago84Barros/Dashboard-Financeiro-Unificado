@@ -7,6 +7,8 @@ toda gravação exige o token e recusa campo a mais.
 """
 from __future__ import annotations
 
+import inspect
+import re
 from datetime import date
 
 import pytest
@@ -71,12 +73,13 @@ def banco(monkeypatch):
     def inserir(**kw):
         uid()
         b["inseridos"].append(kw)
-        return (True, "") if b["ok"] else (False, "Conta ou categoria indisponível.")
+        return (True, "") if b["ok"] else (False, b.get("recusa", "Conta ou categoria indisponível."))
 
     def atualizar(**kw):
         uid()
         b["atualizados"].append(kw)
-        return (True, "") if b["ok"] else (False, "Lançamento indisponível.")
+        return (True, "") if b["ok"] else (False, b.get(
+            "recusa", "Lançamento, conta ou categoria indisponível para este usuário."))
 
     monkeypatch.setattr(cat_repo, "listar", listar)
     monkeypatch.setattr(controle, "get_opcoes_formulario", opcoes)
@@ -210,6 +213,24 @@ def test_criar_repassa_a_recusa_do_banco(banco):
     r = cliente.post(f"{BASE}/criar", json=_novo(), headers=COM_TOKEN)
     assert r.status_code == 200
     assert r.json() == {"ok": False, "mensagem": "Erro: Conta ou categoria indisponível."}
+
+
+@pytest.mark.parametrize("rota,corpo", [("criar", lambda: _novo()), ("atualizar", lambda: _edicao())])
+def test_falha_devolvida_pelo_core_nao_vaza_o_detalhe(banco, rota, corpo):
+    # O core devolve str(exc) quando o banco falha (SQL, parâmetros): só recusa
+    # conhecida vai à tela. Mesmo achado da revisão do extrato (PR #930).
+    banco["ok"] = False
+    banco["recusa"] = "(psycopg.errors.Foo) detalhe-interno-secreto"
+    r = cliente.post(f"{BASE}/{rota}", json=corpo(), headers=COM_TOKEN)
+    assert r.status_code == 200
+    assert r.json() == {"ok": False, "mensagem": lanc.MSG_FALHA}
+    assert "secreto" not in r.text
+
+
+def test_recusas_conhecidas_cobrem_o_que_o_core_devolve():
+    fonte = inspect.getsource(controle.inserir_transacao) + inspect.getsource(controle.atualizar_transacao)
+    for m in re.findall(r'return False, "([^"]+)"', fonte):
+        assert m.startswith(lanc.RECUSAS_CONHECIDAS), m
 
 
 # -- atualizar -------------------------------------------------------------------
