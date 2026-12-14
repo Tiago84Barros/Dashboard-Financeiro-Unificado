@@ -17,6 +17,11 @@ moeda:
 - ``ACWI_BRL``: o ETF ACWI11 (COTAHIST, desde 2021), que reinveste os
   proventos -- o preço já é retorno total, em reais e com a taxa do fundo.
 
+Taxa livre de risco: ``cdi_mensal`` -- o CDI (BCB/SGS 12) do arquivo publicado
+``data/public/cdi_diario.json.gz`` (``core.rentabilidade.ler_cdi_publicado``),
+composto por mês (``core.global_portfolio.benchmark.cdi_mensal``). Na série
+anual das safras, ``retorno_na_janela(cdi, inicio, fim)`` dá o CDI da safra.
+
 Índice que não cobre a janela fica com ``NaN`` nos meses que faltam; a régua
 alinha pela interseção e diz quantos meses usou. Nunca preencher com zero.
 """
@@ -65,6 +70,19 @@ def retorno_na_janela(r: pd.Series, inicio, fim) -> float | None:
     if s.isna().any() or s.empty:
         return None
     return float((1 + s).prod() - 1)
+
+
+def cdi_mensal(cdi_diario=None) -> pd.Series:
+    """CDI composto por mês, em fração, indexado no fim do mês.
+
+    Sem argumento, lê o arquivo publicado. Reusa as duas funções que o app
+    já usa para o CDI -- não há terceira leitura do arquivo.
+    """
+    from core.global_portfolio.benchmark import cdi_mensal as _compor
+    if cdi_diario is None:
+        from core.rentabilidade import ler_cdi_publicado
+        cdi_diario = ler_cdi_publicado()
+    return _compor(cdi_diario)
 
 
 def carregar_indices(engine) -> dict[str, pd.Series]:

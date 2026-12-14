@@ -256,3 +256,65 @@ def test_serie_anual_nao_anualiza_como_mensal():
     esperado = float((1 + c).prod()) ** (1 / 9) - 1
     assert abs(m["carteira"]["retorno_composto_aa"] - esperado) < 1e-12
     assert any("safra a safra" in x for x in m["limites"])
+
+
+# ── correções do estudo Sortino/CDI ─────────────────────────────────────────
+
+def test_bloco_do_bootstrap_escala_com_a_periodicidade():
+    assert rp.bloco_bootstrap(12) == 3
+    assert rp.bloco_bootstrap(1) == 1
+    assert rp.bloco_bootstrap(4) == 1
+
+
+def test_serie_anual_usa_bootstrap_simples():
+    rng = np.random.default_rng(3)
+    idx = pd.date_range("2010-03-31", periods=9, freq="YE-MAR")
+    c = pd.Series(rng.normal(0.10, 0.3, 9), index=idx)
+    i = pd.Series(rng.normal(0.08, 0.2, 9), index=idx)
+    m = rp.medir(c, i, periodos_por_ano=1)
+    e = (c - i).to_numpy()
+    assert m["excesso"]["ic_bootstrap"] == pytest.approx(rp.ic_bootstrap(e, bloco=1))
+
+
+def test_serie_anual_curta_nao_e_juizo_sobre_a_estrategia():
+    idx = pd.date_range("2010-03-31", periods=9, freq="YE-MAR")
+    c = pd.Series([0.3, -0.1, 0.2, 0.05, 0.4, -0.2, 0.1, 0.25, 0.0], index=idx)
+    i = pd.Series([0.1] * 9, index=idx)
+    m = rp.medir(c, i, periodos_por_ano=1)
+    assert m["excesso"]["testavel"] is False
+    assert m["excesso"]["leitura"].startswith("série curta demais para testar")
+
+
+def test_sortino_bate_com_a_formula_e_ignora_alta():
+    e = np.array([0.02, -0.01, 0.03, -0.02, 0.01])
+    dd = math.sqrt(np.mean(np.minimum(e, 0) ** 2))
+    assert rp.sortino(e, 12) == pytest.approx(e.mean() / dd * math.sqrt(12))
+    # Alta maior não muda o desvio de queda: o Sortino só sobe.
+    e2 = e.copy()
+    e2[2] = 0.10
+    assert rp.sortino(e2, 12) > rp.sortino(e, 12)
+
+
+def test_sortino_sem_queda_e_infinito():
+    assert rp.sortino([0.01, 0.02, 0.03], 12) == math.inf
+
+
+def test_medir_usa_o_cdi_no_sortino_e_no_sharpe():
+    rng = np.random.default_rng(11)
+    c = _serie(rng.normal(0.012, 0.03, 60))
+    i = _serie(rng.normal(0.008, 0.03, 60))
+    cdi = _serie([0.008] * 60)
+    sem = rp.medir(c, i, n_variantes=10)
+    com = rp.medir(c, i, n_variantes=10, livre_de_risco=cdi)
+    assert sem["livre_de_risco"]["taxa"] == "zero"
+    assert com["livre_de_risco"]["taxa"] == "informada"
+    assert com["livre_de_risco"]["excesso_medio_aa"] == pytest.approx((c - 0.008).mean() * 12)
+    assert com["livre_de_risco"]["sortino"] == pytest.approx(rp.sortino(c - 0.008, 12))
+    assert com["sharpe_deflacionado"]["dsr"] < sem["sharpe_deflacionado"]["dsr"]
+    lo, hi = com["livre_de_risco"]["sortino_ic"]["ic"]
+    assert lo < com["livre_de_risco"]["sortino"] < hi
+
+
+def test_ic_do_sortino_e_deterministico():
+    e = np.random.default_rng(5).normal(0.005, 0.02, 48)
+    assert rp.ic_bootstrap_sortino(e) == rp.ic_bootstrap_sortino(e)

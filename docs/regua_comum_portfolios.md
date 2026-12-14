@@ -22,18 +22,28 @@ Sobre os períodos em que carteira e índice têm retorno:
   série do período: mês a mês na série mensal, safra a safra na anual);
 - dividend yield realizado, quando o backtest grava os proventos;
 - excesso médio sobre o índice com IC 95% por t de Student e por bootstrap
-  em blocos; information ratio;
+  em blocos circulares; information ratio. O bloco é de 3 meses na escala da
+  série (`bloco_bootstrap`): 3 na mensal, 1 na anual. Bloco fixo de 3 na
+  série anual seria um bloco de 3 anos, e o IC de 95% cobria só ~81% em
+  simulação;
+- Sortino contra o CDI, com IC por bootstrap (métrica principal de risco e
+  retorno; o Sharpe deflacionado fica de apoio). O CDI vem de
+  `core.regua_series.cdi_mensal` (BCB/SGS 12, arquivo publicado); na série
+  anual, o CDI composto na janela da safra;
 - giro anual, quando o backtest grava os pesos;
 - Sharpe deflacionado (Bailey e López de Prado, 2014). O Sharpe que o acaso
   daria como máximo vem de `core.laboratorio_limites.maximo_esperado_do_acaso`
-  com o número de variantes do registro.
+  com o número de variantes do registro. Calculado sobre o excesso ao CDI,
+  não sobre taxa zero: com taxa zero o DSR sai bem mais alto do que é.
 
 `periodos_por_ano` é 12 para a série mensal e 1 para as safras anuais da B3.
 Toda anualização usa esse número.
 
 **"Não testável"**: |t| do excesso abaixo de 3. Com dezenas de variantes já
 testadas, t abaixo de 3 não separa a estratégia do acaso. Menos de 3 anos de
-série entra em `limites`.
+série entra em `limites`. Na série anual a leitura é **"série curta demais
+para testar"**: com 9 pontos o corte |t| >= 3 tem poder de ~13% com IR 0,5 e
+~54% com IR 1,0, então não passar não é juízo sobre a estratégia.
 
 ## Disponibilidade do dado
 
@@ -81,8 +91,11 @@ cada um descartou.
 
 ## Limites conhecidos
 
-- A série B3 é anual (nove safras). O IC é largo, e a queda máxima não vê os
-  meses dentro da safra.
+- A série B3 é anual (nove safras). O IC é largo -- o de t é o mais honesto
+  ali (~96% de cobertura simulada; bootstrap com bloco 1, ~90%) -- e a queda
+  máxima não vê os meses dentro da safra.
+- Na série mensal dos FIIs, o CDI de cada período é o do mês em que o
+  período termina (o período vai de uma execução à seguinte).
 - O filtro de disponibilidade ainda não está ligado ao carregador de
   fundamentos da B3. Hoje ele mede quanto cada modo descartaria; refazer o
   backtest B3 inteiro nos dois modos é o primeiro item da etapa 2.

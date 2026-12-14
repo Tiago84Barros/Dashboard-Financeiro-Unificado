@@ -20,9 +20,17 @@ mesma moeda) e devolve:
 - **Sharpe deflacionado** (Bailey e López de Prado, 2014) pelo número de
   variantes testadas no mesmo dado (``core.registro_variantes``).
 
+- **Sortino contra a taxa livre de risco** (CDI), com IC por bootstrap: a
+  métrica principal de risco e retorno; o Sharpe deflacionado fica de apoio.
+  Ambos usam o CDI quando ``livre_de_risco`` vem; sem ele, taxa zero, e isso
+  fica em ``limites``.
+
 Corte de Harvey, Liu e Zhu (2016): com ``|t| < 3`` no excesso sobre o
 índice, o resultado é **"não testável"** -- a amostra não separa a estratégia
-da sorte, por maior que seja a média. Não é reprovação.
+da sorte, por maior que seja a média. Não é reprovação. Na série anual (as
+safras da B3, ~9 pontos) o corte quase nunca passa por falta de pontos, não
+por juízo sobre a estratégia: o poder de ``|t| >= 3`` com 9 pontos é ~13% com
+IR 0,5 e ~54% com IR 1,0. Ali a leitura é "série curta demais para testar".
 
 Não lê banco: quem mede monta as séries (``core.regua_series``) e passa aqui.
 """
@@ -38,7 +46,7 @@ from scipy import stats
 
 from core.laboratorio_limites import maximo_esperado_do_acaso
 
-VERSAO = "1.0.0"
+VERSAO = "1.1.0"
 
 #: Corte de Harvey, Liu e Zhu (2016) para a t do excesso.
 T_MINIMO_TESTAVEL = 3.0
@@ -47,9 +55,21 @@ T_MINIMO_TESTAVEL = 3.0
 N_REAMOSTRAS = 10_000
 SEMENTE = 20261214
 
-#: Bloco de 3 meses no bootstrap: preserva a autocorrelação curta do excesso
-#: mensal (carteira de safra anual tem excesso que persiste alguns meses).
+#: Bloco de 3 **meses** no bootstrap: preserva a autocorrelação curta do
+#: excesso mensal (carteira de safra anual tem excesso que persiste alguns
+#: meses). O bloco é em meses, não em períodos: ``bloco_bootstrap`` converte.
 BLOCO_BOOTSTRAP = 3
+
+
+def bloco_bootstrap(periodos_por_ano: int = 12) -> int:
+    """Bloco do bootstrap em períodos: 3 meses na escala da série.
+
+    ``max(1, round(3 * ppa / 12))``: 3 na série mensal, 1 na anual. Bloco
+    fixo de 3 na série anual (9 safras) seria um bloco de 3 anos, e o IC de
+    95% cobria só ~81% em simulação (bloco 1: ~90%; t de Student: ~96%).
+    """
+    return max(1, round(BLOCO_BOOTSTRAP * int(periodos_por_ano) / 12))
+
 
 MESES_POR_ANO = 12
 
@@ -180,6 +200,60 @@ def ic_bootstrap(x, nivel: float = 0.95, *, bloco: int = BLOCO_BOOTSTRAP,
     return (float(np.percentile(medias, cauda)), float(np.percentile(medias, 100 - cauda)))
 
 
+# ── Sortino ─────────────────────────────────────────────────────────────────
+
+def sortino(retornos_excedentes, periodos_por_ano: int = 12) -> float | None:
+    """Sortino anualizado com alvo zero no excesso sobre a taxa livre de risco.
+
+    ``média(e) / sqrt(média(min(e, 0)^2)) * sqrt(ppa)``: o desvio de queda
+    conta todos os períodos (os sem queda entram com zero). Sem nenhum
+    período abaixo do alvo, o Sortino é infinito (``inf``) se a média é
+    positiva -- devolvido assim, não truncado.
+    """
+    e = np.asarray(retornos_excedentes, dtype=float)
+    e = e[np.isfinite(e)]
+    if len(e) < 2:
+        return None
+    dd = math.sqrt(float(np.mean(np.minimum(e, 0.0) ** 2)))
+    if dd == 0:
+        return math.inf if e.mean() > 0 else None
+    return float(e.mean() / dd * math.sqrt(int(periodos_por_ano)))
+
+
+def ic_bootstrap_sortino(retornos_excedentes, nivel: float = 0.95, *,
+                         periodos_por_ano: int = 12, bloco: int | None = None,
+                         n_reamostras: int = N_REAMOSTRAS, semente: int = SEMENTE) -> dict | None:
+    """IC do Sortino por bootstrap de blocos circulares (mesma reamostragem
+    de ``ic_bootstrap``). Reamostra sem queda dá ``+inf`` e é contada; o
+    percentil é ``inverted_cdf`` para o limite sair ``inf``, não ``nan``.
+    """
+    x = np.asarray(retornos_excedentes, dtype=float)
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < 2:
+        return None
+    ppa = int(periodos_por_ano)
+    b = max(1, min(int(bloco if bloco is not None else bloco_bootstrap(ppa)), n))
+    k = math.ceil(n / b)
+    rng = np.random.default_rng(semente)
+    inicios = rng.integers(0, n, size=(n_reamostras, k))
+    idx = (inicios[:, :, None] + np.arange(b)[None, None, :]) % n
+    amostras = x[idx.reshape(n_reamostras, -1)[:, :n]]
+    media = amostras.mean(axis=1)
+    dd = np.sqrt(np.mean(np.minimum(amostras, 0.0) ** 2, axis=1))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        vals = np.where(dd > 0, media / dd * math.sqrt(ppa),
+                        np.where(media > 0, np.inf, np.nan))
+    sem_queda = int(np.isposinf(vals).sum())
+    v = vals[~np.isnan(vals)]
+    if len(v) == 0:
+        return None
+    cauda = (1 - nivel) / 2 * 100
+    return {"ic": (float(np.percentile(v, cauda, method="inverted_cdf")),
+                   float(np.percentile(v, 100 - cauda, method="inverted_cdf"))),
+            "reamostras_sem_queda": sem_queda, "bloco": b}
+
+
 # ── Sharpe deflacionado ─────────────────────────────────────────────────────
 
 def sharpe_deflacionado(retornos_excedentes, n_variantes: int, *,
@@ -233,8 +307,10 @@ def medir(carteira, indice, *, n_variantes: int | None = 1, proventos=None,
     """A régua inteira: carteira contra um índice, nos meses comuns.
 
     ``proventos``: provento do mês em fração do valor do início do mês.
-    ``livre_de_risco``: taxa mensal (Selic/CDI na moeda da carteira). Sem
-    ela o Sharpe usa taxa zero, e isso fica em ``limites``.
+    ``livre_de_risco``: taxa do período (CDI na moeda da carteira; na série
+    anual, o CDI composto na janela da safra -- ``core.regua_series.cdi_na_janela``).
+    Entra no Sharpe deflacionado e no Sortino. Sem ela, os dois usam taxa
+    zero, e isso fica em ``limites``.
     ``periodos_por_ano``: 12 para série mensal (padrão); 1 para as safras
     anuais da B3, que só guardam o retorno de cada janela abr→mar. Com 1, a
     queda máxima é de safra a safra, não de mês a mês, e fica em ``limites``.
@@ -274,13 +350,11 @@ def medir(carteira, indice, *, n_variantes: int | None = 1, proventos=None,
         "media_mensal": media,
         "media_aa": media * ppa,
         "ic_t": ic_t_student(e, nivel),
-        "ic_bootstrap": ic_bootstrap(e, nivel),
+        "ic_bootstrap": ic_bootstrap(e, nivel, bloco=bloco_bootstrap(ppa)),
         "t": t,
         "information_ratio": (media / desvio * math.sqrt(ppa)) if desvio > 0 else None,
         "testavel": testavel,
-        "leitura": ("testável" if testavel else
-                    f"não testável: |t| < {T_MINIMO_TESTAVEL:g}, a amostra não separa "
-                    "a estratégia da sorte"),
+        "leitura": _leitura_teste(testavel, n, ppa),
     }
 
     if livre_de_risco is None:
@@ -294,8 +368,15 @@ def medir(carteira, indice, *, n_variantes: int | None = 1, proventos=None,
     if n_variantes is None:
         limites.append("variantes não contadas nesta classe e janela: Sharpe "
                        "deflacionado com N = 1, sem desconto pela busca")
-    out["sharpe_deflacionado"] = sharpe_deflacionado((c - rf).dropna(), n_variantes or 1,
+    exc_rf = (c - rf).dropna()
+    out["sharpe_deflacionado"] = sharpe_deflacionado(exc_rf, n_variantes or 1,
                                                      periodos_por_ano=ppa)
+    out["livre_de_risco"] = {
+        "taxa": "zero" if livre_de_risco is None else "informada",
+        "excesso_medio_aa": float(exc_rf.mean() * ppa) if len(exc_rf) else None,
+        "sortino": sortino(exc_rf, ppa),
+        "sortino_ic": ic_bootstrap_sortino(exc_rf, nivel, periodos_por_ano=ppa),
+    }
     out["giro"] = giro_aa(pesos_por_data)
     if n < 3 * ppa:
         limites.append(f"{n} períodos: menos de 3 anos, IC largo")
@@ -303,6 +384,16 @@ def medir(carteira, indice, *, n_variantes: int | None = 1, proventos=None,
         limites.append("série anual: queda máxima de safra a safra, não de mês a mês")
     out["status"] = "ok"
     return out
+
+
+def _leitura_teste(testavel: bool, n: int, ppa: int) -> str:
+    if testavel:
+        return "testável"
+    if int(ppa) == 1:
+        return (f"série curta demais para testar: {n} períodos anuais não dão poder "
+                f"ao corte |t| >= {T_MINIMO_TESTAVEL:g}; não é juízo sobre a estratégia")
+    return (f"não testável: |t| < {T_MINIMO_TESTAVEL:g}, a amostra não separa "
+            "a estratégia da sorte")
 
 
 def tabela_contra_indices(carteira, indices: Mapping[str, Iterable], **kw) -> dict:

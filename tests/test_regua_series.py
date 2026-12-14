@@ -2,6 +2,7 @@
 import math
 
 import pandas as pd
+import pytest
 
 import core.regua_series as rs
 
@@ -42,3 +43,13 @@ def test_fim_de_mes_aceita_coluna_de_datas():
     col = pd.Series(pd.to_datetime(["2024-01-15", "2024-02-29"]).date)
     out = _fim_de_mes(col)
     assert list(out.strftime("%Y-%m-%d")) == ["2024-01-31", "2024-02-29"]
+
+
+def test_cdi_mensal_compoe_os_dias_uteis():
+    from datetime import date
+
+    diario = {date(2020, 1, 2): 1.0, date(2020, 1, 3): 1.0, date(2020, 2, 3): 0.5}
+    m = rs.cdi_mensal(diario)
+    assert m.iloc[0] == pytest.approx(1.01 ** 2 - 1)
+    assert m.iloc[1] == pytest.approx(0.005)
+    assert rs.retorno_na_janela(m, "2020-01-01", "2020-02-29") == pytest.approx(1.01 ** 2 * 1.005 - 1)
