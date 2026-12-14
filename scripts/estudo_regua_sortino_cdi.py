@@ -34,7 +34,7 @@ import gzip
 import json
 import math
 import sys
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -143,6 +143,7 @@ def dsr(exc: np.ndarray, n_variantes: int) -> float | None:
 
 def _engine():
     from sqlalchemy import create_engine
+
     from scripts.publish_fii_selection_from_local import _warehouse_url
     return create_engine(_warehouse_url())
 
