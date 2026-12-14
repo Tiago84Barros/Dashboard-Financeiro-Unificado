@@ -104,7 +104,8 @@ def test_o_atalho_do_modo_legado_liga_a_variavel_antes_do_streamlit():
 
 def test_o_atalho_do_modo_legado_usa_porta_propria():
     """Um Streamlit comum na 8501 roda sem o modo legado; reaproveitá-lo
-    deixaria o usuário no aviso de desligado (achado do Codex no #936)."""
+    deixaria o usuário no aviso de desligado, e a 8502 é do atalho do armazém,
+    que troca o banco (achados do Codex no #936)."""
     from pathlib import Path
 
     texto = Path("scripts/abrir_streamlit_legado.bat").read_text(encoding="utf-8")
@@ -112,5 +113,6 @@ def test_o_atalho_do_modo_legado_usa_porta_propria():
         linha for linha in texto.splitlines() if not linha.lstrip().upper().startswith("REM")
     )
     assert "8501" not in comandos
-    assert "--server.port=8502" in texto
-    assert "localhost:8502/_stcore/health" in texto
+    assert "8502" not in comandos
+    assert "--server.port=8520" in texto
+    assert "localhost:8520/_stcore/health" in texto
