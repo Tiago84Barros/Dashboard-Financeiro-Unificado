@@ -237,6 +237,15 @@ def test_lancamentos_previsto_e_sem_categoria(fontes):
     assert por_id["5"]["categoria"] is None
     assert por_id["5"]["categoria_rotulo"] == "Sem categoria"
     assert r["pendentes_n"] == 1
+    assert [p["id"] for p in r["pendentes"]] == ["5"]
+    assert set(r["pendentes"][0]) == {"id", "data", "descricao", "valor"}
+
+
+def test_pendentes_vem_do_periodo_e_ignoram_os_filtros(fontes):
+    """Como a view: a lista "Classificar" usa o período inteiro, não só as linhas filtradas."""
+    r = cp.montar_lancamentos(2026, 3, ["aluguel"], "", HOJE)
+    assert "5" not in {x["id"] for x in r["linhas"]}
+    assert [p["id"] for p in r["pendentes"]] == ["5"]
 
 
 def test_lancamentos_filtro_por_categoria_e_resumo(fontes):
@@ -340,6 +349,22 @@ def test_previstos_sem_previsto_ate_90_dias_o_saldo_final_e_o_de_hoje(monkeypatc
     assert p["tem_projecao"] is False
     assert p["kpis"]["saldo_90d"] == p["kpis"]["saldo_hoje"] == 3550.0
 
+
+
+def test_previstos_dar_baixa_lista_todos_em_aberto_ate_alem_dos_90_dias(monkeypatch):
+    """A tabela para nos 90 dias da projeção; a escolha de "Dar baixa" não pode perder o resto."""
+    longe = _l("9", date(2027, 1, 1), -10.0, status="previsto")
+    _troca(monkeypatch, lancs=[*LANCS, longe])
+    p = cp.montar_previstos(HOJE)
+    assert "9" not in [x["id"] for x in p["linhas"]]
+    assert sorted(x["id"] for x in p["para_baixa"]) == ["6", "7", "9"]
+    assert {"id": "9", "vencimento": "2027-01-01", "descricao": longe["descricao"], "valor": -10.0} in p["para_baixa"]
+    assert p["data_padrao"] == HOJE.isoformat()
+
+
+def test_previstos_vazio_nao_tem_o_que_baixar(monkeypatch):
+    _troca(monkeypatch, lancs=[x for x in LANCS if x["status"] == "pago"])
+    assert cp.montar_previstos(HOJE)["para_baixa"] == []
 
 # ── /dre ─────────────────────────────────────────────────────────────────────
 

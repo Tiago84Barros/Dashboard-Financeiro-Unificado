@@ -30,6 +30,7 @@ from datetime import date
 
 from api.comum import proteger_logger, resposta_de_gravacao
 from api.identidade import como_dono
+from core.pj import relatorios as rel
 from core.pj import repositorio as repo
 from core.pj.plano_contas import (
     EFEITO_DO_GRUPO,
@@ -47,7 +48,7 @@ proteger_logger(_log)
 #: Teto de sanidade: valor maior é engano de digitação.
 VALOR_MAXIMO = 1_000_000_000.0
 #: Mesmo teto da lista "Classificar" do Streamlit.
-MAX_PENDENTES = 40
+MAX_PENDENTES = rel.MAX_PENDENTES
 #: Diferença a partir da qual o valor pago substitui o previsto (como a tela).
 TOLERANCIA_VALOR_PAGO = 0.005
 MSG_FALHA = "Não foi possível gravar agora. Tente de novo."
@@ -189,12 +190,19 @@ def classificar(escolhas: list[tuple[str, str]]) -> dict:
             if codigo not in por_codigo:
                 raise PedidoInvalido("Categoria inválida.")
         primeira_recusa = None
+        gravadas = 0
         for lancamento_id, codigo in escolhas:
             ok, msg = repo.classificar(lancamento_id, codigo)
-            if not ok and primeira_recusa is None:
+            if ok:
+                gravadas += 1
+            elif primeira_recusa is None:
                 primeira_recusa = (ok, msg)
-        return _responder(primeira_recusa or (True, ""), sucesso="Categorias salvas.",
-                          evento="classificação do CNPJ")
+        resposta = _responder(primeira_recusa or (True, ""), sucesso="Categorias salvas.",
+                              evento="classificação do CNPJ")
+        if primeira_recusa and gravadas:
+            # Parte gravou: a tela recarrega a lista, senão reenviaria o que já saiu de "sem categoria".
+            resposta["gravou"] = True
+        return resposta
     return como_dono(gravar)
 
 

@@ -309,7 +309,7 @@ def _tab_lancamentos(lancs: list[dict], plano: PlanoDeContas = PLANO_PADRAO) -> 
         st.markdown(_tabela(linhas, ["Data", "Descrição", "Categoria", "Valor", "Situação", "Origem"],
                             {3}), unsafe_allow_html=True)
 
-    pendentes = [x for x in do_periodo if not x["categoria"]][:40]
+    pendentes = [x for x in do_periodo if not x["categoria"]][:rel.MAX_PENDENTES]
     if pendentes:
         st.markdown(f"#### Classificar ({len(pendentes)} sem categoria)")
         st.caption("A categoria escolhida vale também para os próximos extratos da mesma "

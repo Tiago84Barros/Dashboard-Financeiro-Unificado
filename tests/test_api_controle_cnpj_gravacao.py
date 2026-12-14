@@ -209,6 +209,17 @@ def test_classificar_mostra_a_primeira_recusa(banco):
     assert r.json() == {"ok": False, "mensagem": "Erro: Lançamento não encontrado."}
 
 
+def test_classificar_parcial_avisa_que_gravou(banco, monkeypatch):
+    # A 1ª grava e a 2ª é recusada: a tela tem de recarregar (a 1ª já saiu de "sem categoria").
+    banco["lancs"].append(_lanc("ext-pendente-2"))
+    respostas = iter([(True, ""), (False, "Lançamento não encontrado.")])
+    monkeypatch.setattr(repo, "classificar", lambda *a, **k: next(respostas))
+    r = _post("lancamento/classificar", {"escolhas": [
+        {"id": "ext-pendente", "categoria": "aluguel"},
+        {"id": "ext-pendente-2", "categoria": "aluguel"}]})
+    assert r.json() == {"ok": False, "mensagem": "Erro: Lançamento não encontrado.", "gravou": True}
+
+
 def test_corrigir_aceita_sem_categoria_e_lembrar(banco):
     r = _post("lancamento/corrigir", {"id": "ext-classificado", "categoria": None,
                                       "lembrar": False})

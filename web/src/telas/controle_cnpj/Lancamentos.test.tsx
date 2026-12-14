@@ -4,7 +4,7 @@ import { baseFixture, lancamentosFixture, mockarApi } from "@/test/cnpj"
 import { Lancamentos } from "./Lancamentos"
 
 const n = (s: string | null) => (s ?? "").replace(/ /g, " ")
-const tela = () => render(<Lancamentos periodos={baseFixture.periodos} />)
+const tela = () => render(<Lancamentos periodos={baseFixture.periodos} aoGravar={() => {}} />)
 
 beforeEach(() => { window.location.hash = "#/controle_cnpj" })
 afterEach(() => vi.unstubAllGlobals())

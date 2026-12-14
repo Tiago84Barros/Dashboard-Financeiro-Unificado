@@ -192,6 +192,8 @@ def test_lancamentos_do_mes_batem_com_o_filtro_por_data_da_view():
     api = cp.montar_lancamentos(2026, 6, None, "", HOJE)
     assert {x["id"] for x in api["linhas"]} == {x["id"] for x in do_mes}
     assert api["pendentes_n"] == len([x for x in do_mes if not x["categoria"]])
+    assert [p["id"] for p in api["pendentes"]] == [
+        x["id"] for x in do_mes if not x["categoria"]][:rel.MAX_PENDENTES]
 
 
 def test_base_bate_com_os_periodos_do_painel():

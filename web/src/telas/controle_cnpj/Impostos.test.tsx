@@ -5,7 +5,7 @@ import type { Impostos as Dados } from "./tipos"
 import { Impostos } from "./Impostos"
 
 const n = (s: string | null) => (s ?? "").replace(/ /g, " ")
-const tela = () => render(<Impostos periodos={baseFixture.periodos} />)
+const tela = () => render(<Impostos periodos={baseFixture.periodos} aoGravar={() => {}} />)
 const com = (kpis: Partial<Dados["kpis"]>, resto: Partial<Dados> = {}): Dados =>
   ({ ...impostosFixture, ...resto, kpis: { ...impostosFixture.kpis, ...kpis } })
 
@@ -51,7 +51,7 @@ describe("Impostos", () => {
     mockarApi({ impostos: com({}, { fator_r: null, nota_fator_r: null }) })
     tela()
     await screen.findByTestId("kpi-das")
-    expect(screen.queryByText(/Fator R/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Fator R:/)).not.toBeInTheDocument()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 

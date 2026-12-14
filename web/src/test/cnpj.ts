@@ -1,5 +1,5 @@
 import { vi } from "vitest"
-import type { Balanco, Base, Dre, Impostos, Lancamentos, Previstos, VisaoGeral } from "@/telas/controle_cnpj/tipos"
+import type { Balanco, Base, Dre, Impostos, Lancamentos, OpcoesCnpj, Previstos, VisaoGeral } from "@/telas/controle_cnpj/tipos"
 
 // Dados 100% sintéticos (repositório público): empresa, CNPJ e valores inventados.
 export const baseFixture: Base = {
@@ -35,6 +35,7 @@ export const lancamentosFixture: Lancamentos = {
   resumo_filtro: null,
   mensagem_vazio: null,
   pendentes_n: 1,
+  pendentes: [{ id: 2, data: "2026-12-05", descricao: "Fornecedor Beta", valor: -300.25 }],
   categorias_opcoes: [
     { codigo: "-", nome: "Sem categoria" },
     { codigo: "receita_servicos", nome: "Receita de serviços" },
@@ -51,6 +52,12 @@ export const previstosFixture: Previstos = {
     { id: 10, vencimento: "2026-12-01", descricao: "Aluguel (1/3)", categoria_rotulo: "Aluguel", valor: -900, situacao: "vencido", vencido: true, saldo_apos: 9100 },
     { id: 11, vencimento: "2026-12-20", descricao: "Cliente Gama", categoria_rotulo: "Receita de serviços", valor: 4000, situacao: "a vencer", vencido: false, saldo_apos: 13100 },
   ],
+  para_baixa: [
+    { id: 10, vencimento: "2026-12-01", descricao: "Aluguel", valor: -900 },
+    { id: 11, vencimento: "2026-12-20", descricao: "Cliente Gama", valor: 4000 },
+    { id: 12, vencimento: "2027-06-01", descricao: "Fornecedor Beta", valor: -250.5 },
+  ],
+  data_padrao: "2026-12-14",
   avisos: [],
 }
 
@@ -96,13 +103,37 @@ export const impostosFixture: Impostos = {
   avisos: [],
 }
 
+export const opcoesFixture: OpcoesCnpj = {
+  categorias: [
+    { codigo: "receita_servicos", nome: "Receita de serviços", grupo: "receita" },
+    { codigo: "aluguel", nome: "Aluguel", grupo: "despesa_operacional" },
+    { codigo: "custom_teste", nome: "Comissões Teste", grupo: "despesa_operacional" },
+  ],
+  grupos: [
+    { valor: "receita", rotulo: "Receita", efeito: "soma na receita bruta" },
+    { valor: "despesa_operacional", rotulo: "Despesa operacional", efeito: "reduz o resultado" },
+  ],
+  grupo_padrao: "despesa_operacional",
+  proprias: [{ codigo: "custom_teste", nome: "Comissões Teste", grupo_rotulo: "Despesa operacional", usos: 0 }],
+  manuais: [{ id: 7, data: "2026-12-03", descricao: "LOJA TESTE", valor: -120 }],
+  anexos: [{ valor: "III", rotulo: "Anexo III" }, { valor: "V", rotulo: "Anexo V" }],
+  empresa: { cnpj: "", razao_social: "Empresa Exemplo Ltda", anexo: "III" },
+  max_repeticoes: 60,
+  max_pendentes: 40,
+  valor_maximo: 1e9,
+  data_padrao: "2026-12-14",
+}
+
 /** Troca o `fetch`: cada rota (último trecho do caminho) devolve o corpo dado; devolve as URLs chamadas. */
-export function mockarApi(corpos: Record<string, unknown>) {
+export function mockarApi(dados: Record<string, unknown>) {
   const chamadas: URL[] = []
   vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
     const url = new URL(entrada)
     chamadas.push(url)
     const nome = url.pathname.split("/").pop() ?? ""
+    // As abas do CNPJ que gravam leem também as opções do formulário. O padrão vale só para a
+    // rota do CNPJ: este mock é compartilhado e outra tela tem a sua própria rota "opcoes".
+    const corpos = url.pathname.endsWith("/controle-cnpj/opcoes") ? { opcoes: opcoesFixture, ...dados } : dados
     if (!(nome in corpos)) return new Response(JSON.stringify({ detail: "rota sem corpo no teste" }), { status: 404 })
     return new Response(JSON.stringify(corpos[nome]), { status: 200 })
   }))

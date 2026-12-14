@@ -236,6 +236,10 @@ def montar_lancamentos(ano: int | None, mes: int | None, categorias: list[str] |
         "resumo_filtro": resumo,
         "mensagem_vazio": mensagem,
         "pendentes_n": sum(1 for x in do_periodo if not x["categoria"]),
+        # Como a view: "Classificar" lista os sem categoria do PERÍODO (não só os filtrados), até 40.
+        "pendentes": [{"id": x["id"], "data": _iso(x["data"]), "descricao": x["descricao"],
+                       "valor": x["valor"]}
+                      for x in do_periodo if not x["categoria"]][:rel.MAX_PENDENTES],
         "categorias_opcoes": [{"codigo": SEM_CATEGORIA_CODIGO, "nome": "Sem categoria"},
                               *[{"codigo": c.codigo, "nome": c.nome} for c in plano.todas]],
         "avisos": [],
@@ -274,6 +278,11 @@ def montar_previstos(hoje: date | None = None) -> dict:
         "kpis_tom": {"vencidos": "negativo" if r["n_vencidos"] else None,
                      "saldo_90d": _tom_sinal(final)},
         "linhas": linhas,
+        # "Dar baixa" lista TODOS os previstos em aberto, na ordem da view; a tabela acima para
+        # nos 90 dias da projeção quando há saldo, e o previsto mais distante sumiria da escolha.
+        "para_baixa": [{"id": p["id"], "vencimento": _iso(p["vencimento"]),
+                        "descricao": p["descricao"], "valor": p["valor"]} for p in previstos],
+        "data_padrao": hoje.isoformat(),
         "avisos": [],
     }
 

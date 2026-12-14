@@ -4,17 +4,23 @@ import { Avisos } from "@/kit/Avisos"
 import { buscarBase } from "./api"
 import { Balanco } from "./Balanco"
 import { Dre } from "./Dre"
+import { RecadoDaRecarga } from "./GravacaoComum"
+import { useRecarga } from "./gravacao"
 import { Impostos } from "./Impostos"
 import { Lancamentos } from "./Lancamentos"
 import { Previstos } from "./Previstos"
 import { VisaoGeral } from "./VisaoGeral"
 
-const AVISO_LEITURA =
-  "Somente leitura. Para lançar, classificar ou dar baixa, use o app Streamlit (a escrita vem na etapa seguinte do projeto)."
-
+/**
+ * Depois de qualquer gravação a tela inteira relê os dados, como o `st.rerun()` da view: cabeçalho,
+ * meses e abas. O recado fica fora do CarregaDados, que some durante a releitura.
+ */
 export function TelaControleCnpj() {
+  const { versao, recado, aoGravar } = useRecarga()
   return (
-    <CarregaDados buscar={buscarBase}>
+    <>
+    <RecadoDaRecarga recado={recado} />
+    <CarregaDados chave={String(versao)} buscar={buscarBase}>
       {(base) => (
         <>
           <header className="mb-4">
@@ -23,7 +29,6 @@ export function TelaControleCnpj() {
               <span>{base.empresa?.razao_social ?? "Financeiro da empresa"}</span>
               {base.empresa?.cnpj_formatado && <span> · CNPJ {base.empresa.cnpj_formatado}</span>}
             </p>
-            <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_LEITURA}</p>
           </header>
           {base.n_lancamentos === 0 && (
             <p className="mb-4" style={{ color: "var(--texto-suave)" }}>
@@ -32,15 +37,16 @@ export function TelaControleCnpj() {
           )}
           <Abas rotulo="Controle CNPJ" abas={[
             { id: "visao-geral", rotulo: "📊 Visão geral", conteudo: <VisaoGeral /> },
-            { id: "lancamentos", rotulo: "🧾 Lançamentos", conteudo: <Lancamentos periodos={base.periodos} /> },
-            { id: "previstos", rotulo: "📅 A pagar e receber", conteudo: <Previstos /> },
+            { id: "lancamentos", rotulo: "🧾 Lançamentos", conteudo: <Lancamentos periodos={base.periodos} aoGravar={aoGravar} /> },
+            { id: "previstos", rotulo: "📅 A pagar e receber", conteudo: <Previstos aoGravar={aoGravar} /> },
             { id: "dre", rotulo: "📈 DRE", conteudo: <Dre periodos={base.periodos} /> },
             { id: "balanco", rotulo: "⚖️ Balanço", conteudo: <Balanco /> },
-            { id: "impostos", rotulo: "🧮 Impostos", conteudo: <Impostos periodos={base.periodos} /> },
+            { id: "impostos", rotulo: "🧮 Impostos", conteudo: <Impostos periodos={base.periodos} aoGravar={aoGravar} /> },
           ]} />
           <Avisos avisos={base.avisos} />
         </>
       )}
     </CarregaDados>
+    </>
   )
 }

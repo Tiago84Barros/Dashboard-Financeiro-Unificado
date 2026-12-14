@@ -4,16 +4,19 @@ import { FiltroSelecao, useFiltroUrl } from "@/kit/Filtros"
 import { KpiCard } from "@/kit/KpiCard"
 import { moeda, percentualDeFracao } from "@/lib/format"
 import { buscarImpostos } from "./api"
+import { DadosEmpresa } from "./DadosEmpresa"
+import type { AoGravar } from "./gravacao"
 import type { Periodo } from "./tipos"
 import { lerPeriodo, opcoesPeriodos } from "./util"
 
-export function Impostos({ periodos }: { periodos: Periodo[] }) {
+export function Impostos({ periodos, aoGravar }: { periodos: Periodo[]; aoGravar: AoGravar }) {
   const opcoes = opcoesPeriodos(periodos)
   const padrao = opcoes[0]?.valor ?? ""
   const [mes] = useFiltroUrl("imp_mes", padrao, opcoes.map((o) => o.valor))
 
   return (
     <>
+      <div className="mb-4"><DadosEmpresa aoGravar={aoGravar} /></div>
       {opcoes.length > 0 && (
         <div className="mb-4">
           <FiltroSelecao nome="imp_mes" rotulo="Mês" opcoes={opcoes} padrao={padrao} />

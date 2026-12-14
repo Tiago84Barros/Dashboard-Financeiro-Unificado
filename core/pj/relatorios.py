@@ -14,6 +14,9 @@ from datetime import date
 
 from core.pj.plano_contas import CODIGOS_FOLHA, GRUPOS_DRE, POR_CODIGO, normalizar
 
+#: Teto da lista "Classificar" do Controle CNPJ: a view, o payload da web e a gravação usam este.
+MAX_PENDENTES = 40
+
 _GRUPOS_RESULTADO = ("receita_bruta", "deducoes", "custos", "despesas_operacionais",
                      "pessoal", "financeiro")
 

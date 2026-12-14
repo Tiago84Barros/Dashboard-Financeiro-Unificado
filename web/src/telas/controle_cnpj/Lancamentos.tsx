@@ -5,6 +5,8 @@ import { FiltroBusca, FiltroSelecao, useFiltroUrl } from "@/kit/Filtros"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { moeda } from "@/lib/format"
 import { buscarLancamentos } from "./api"
+import type { AoGravar } from "./gravacao"
+import { GravacoesLancamentos } from "./GravacoesLancamentos"
 import type { Lancamento, Lancamentos as Dados, Periodo } from "./tipos"
 import { celulaData, celulaMoeda, lerPeriodo, opcoesPeriodos } from "./util"
 
@@ -17,7 +19,7 @@ const colunas: Coluna<Lancamento>[] = [
   { chave: "origem", rotulo: "Origem", valor: (l) => l.origem },
 ]
 
-export function Lancamentos({ periodos }: { periodos: Periodo[] }) {
+export function Lancamentos({ periodos, aoGravar }: { periodos: Periodo[]; aoGravar: AoGravar }) {
   const opcoes = [{ valor: "todos", rotulo: "Todos os meses" }, ...opcoesPeriodos(periodos)]
   const padrao = opcoes[1]?.valor ?? "todos"
   const [mes] = useFiltroUrl("mes", padrao, opcoes.map((o) => o.valor))
@@ -73,6 +75,7 @@ export function Lancamentos({ periodos }: { periodos: Periodo[] }) {
               : <Tabela rotulo="Lançamentos" colunas={colunas} linhas={d.linhas} idLinha={(l) => String(l.id)}
                         ordemInicial={{ chave: "data", sentido: "desc" }} />}
             <Avisos avisos={d.avisos} />
+            <GravacoesLancamentos d={d} aoGravar={aoGravar} />
           </>
         )}
       </CarregaDados>
