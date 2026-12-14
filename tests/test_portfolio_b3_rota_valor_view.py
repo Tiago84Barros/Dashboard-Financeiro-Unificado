@@ -187,3 +187,60 @@ def test_grau_de_confianca_mede_a_mesma_medicao_e_a_mesma_regra_de_vencida():
     velha = dict(dados, versao_metodologia="0.0.0")
     assert ce.motivos_vencida(velha, "9.9.9", dados["versao_presets"])
     assert rv.avisos_da_medicao(velha, None, "9.9.9", dados["versao_presets"])
+
+
+# ── Parte sem tela em core/ (a web lê daqui) ───────────────────────────────
+
+def test_view_reexporta_o_core_sem_copia():
+    import core.b3_rota_valor as core_rv
+    for nome in ("selic_da_safra", "formar_hoje", "tabela_para_exibicao",
+                 "renda_ano_a_ano", "avisos_da_medicao", "ressalva_da_regra",
+                 "CAMINHO_MEDICAO", "CHAVE_ESTADO", "BRACO", "COL_MARGEM"):
+        assert getattr(rv, nome) is getattr(core_rv, nome), nome
+
+
+def test_core_nao_importa_streamlit_nem_views():
+    import ast
+    arvore = ast.parse((ROOT / "core" / "b3_rota_valor.py").read_text(encoding="utf-8"))
+    modulos = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Import):
+            modulos |= {a.name for a in no.names}
+        elif isinstance(no, ast.ImportFrom) and no.module:
+            modulos.add(no.module)
+    assert not {m for m in modulos if m.split(".")[0] in {"streamlit", "views", "design"}}
+
+
+def test_texto_sem_oportunidade_da_tela_e_o_do_core():
+    import core.b3_rota_valor as core_rv
+    fonte = (ROOT / "views" / "portfolio_b3_rota_valor.py").read_text(encoding="utf-8")
+    assert f'aviso_lacuna("{core_rv.SEM_OPORTUNIDADE}"' in fonte
+
+
+def test_cartoes_e_textos_da_evidencia_gravada():
+    import core.b3_rota_valor as core_rv
+    dados = _medicao()
+    cartoes = core_rv.cartoes_evidencia(dados)
+    assert [c["titulo"] for c in cartoes] == [
+        "Retorno a mais que pesos iguais", "O mesmo, depois do IR",
+        "Renda crescendo por ano", "Anos com renda menor",
+        "R$ 100 mil viraram (só preço)", "Dividendos recebidos no período"]
+    assert all(c["valor"] and c["ajuda"] for c in cartoes)
+    assert f"{len(dados['safras'])} safras" in core_rv.rodape_evidencia(dados)
+    assert core_rv.leitura_evidencia(dados)
+    assert "Régua da §29" in core_rv.detalhe_medicao(dados)
+    # Medição vazia não quebra.
+    assert len(core_rv.cartoes_evidencia({})) == 6
+
+
+def test_textos_da_lista_de_hoje():
+    import core.b3_rota_valor as core_rv
+    estado = rv.formar_hoje(_RESULTADOS, _quadro(), selic=0.15, perfil="x", hoje="2026-11-26")
+    assert core_rv.texto_previa(estado) is None
+    assert core_rv.texto_safra(estado, 2) == (
+        "Safra 2026: **2** de 5 empresas do universo passam na rota, "
+        "cada uma com 50,0% da carteira.")
+    cob = core_rv.texto_cobertura(estado)
+    assert "2 oportunidade(s), 1 armadilha(s)" in cob and "1 nome(s)" in cob
+    previa = rv.formar_hoje(_RESULTADOS, _quadro(), selic=0.15, perfil="x", hoje="2027-02-10")
+    assert "safra 2027 só começa em abril" in core_rv.texto_previa(previa)
