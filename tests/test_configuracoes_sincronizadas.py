@@ -6,8 +6,10 @@ muda de nome leva junto, no mesmo PR, 🎯 Grau de Confiança, 🗺️ Mapa do A
 📚 Documentação. Informe que descreve um app que não existe mais não quebra
 nada na tela -- só engana quem confia nele --, por isso a guarda mora aqui.
 
-O que este arquivo lê é estrutura: o menu de ``app.py``, as abas de
-Configurações e as subabas de cada tela, sempre da fonte e por AST (contar na
+O que este arquivo lê é estrutura, sempre da fonte. Desde 14/12/2026 o app
+oficial é a versão web (o Streamlit foi desligado), então a fonte é ela: o
+menu de ``web/src/telas/registro.ts``, as abas de cada ``Tela.tsx`` e, nas
+telas cujas abas a API entrega, a lista do payload lida por AST (contar na
 fonte crua contaria também o comentário que explica a aba). O texto das
 explicações ele não lê; esse fica com quem muda a tela.
 
@@ -26,10 +28,9 @@ from pathlib import Path
 import pytest
 
 from core import confianca_secao
+from core import documentacao_conteudo as doc
+from core.investimentos_painel import rotulo_aba_inteligencia
 from design import mapa_app
-from design.market_companies import NAV_ITEMS, NAV_ITEMS_B3
-from views import documentacao as doc
-from views import inteligencia_ativos
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -63,21 +64,40 @@ def _constantes(no: ast.AST) -> list[str]:
             if isinstance(e, ast.Constant) and isinstance(e.value, str)]
 
 
+def _texto(caminho: str) -> str:
+    return (RAIZ / caminho).read_text(encoding="utf-8")
+
+
 def _menu() -> list[str]:
-    """As telas do menu lateral, na ordem de ``app.py::_ROTAS``."""
-    rotas = next(n.value for n in ast.walk(_arvore("app.py"))
-                 if isinstance(n, ast.AnnAssign)
-                 and getattr(n.target, "id", "") == "_ROTAS")
-    return [_sem_emoji(c.value) for c in rotas.keys]
+    """As telas do menu, na ordem de ``registro.ts::TELAS`` (a do app web).
+
+    ``tests/test_web_rotas_espelham_app.py`` mantém ``app.py::_ROTAS`` igual,
+    para o legado que ainda roda com ``APP4_STREAMLIT_LEGADO=1``.
+    """
+    corpo = _texto("web/src/telas/registro.ts").split("export const TELAS", 1)[1]
+    lista = corpo.split("= [", 1)[1].split("\n]", 1)[0]
+    rotulos = re.findall(r'rotulo:\s*"([^"]+)"', lista)
+    assert rotulos, "registro.ts sem TELAS legível; o teste precisa acompanhar"
+    return [_sem_emoji(r) for r in rotulos]
+
+
+_ABA_DA_TELA = re.compile(r'\{\s*id:\s*"[a-z0-9_-]+",\s*rotulo:\s*"([^"]+)"')
+
+
+def _rotulos_da_tela_web(pasta: str) -> list[str]:
+    """Os rótulos, com ícone, das abas que ``web/src/telas/<pasta>/Tela.tsx`` desenha."""
+    rotulos = _ABA_DA_TELA.findall(_texto(f"web/src/telas/{pasta}/Tela.tsx"))
+    assert rotulos, f"{pasta}/Tela.tsx sem abas legíveis; o teste precisa acompanhar"
+    return rotulos
+
+
+def _abas_da_tela_web(pasta: str) -> list[str]:
+    return [_sem_emoji(r) for r in _rotulos_da_tela_web(pasta)]
 
 
 def _abas_de_configuracoes() -> list[str]:
-    """Os rótulos do primeiro ``st.tabs`` de ``configuracoes.render``."""
-    render = next(n for n in _arvore("views/configuracoes.py").body
-                  if isinstance(n, ast.FunctionDef) and n.name == "render")
-    chamada = next(n for n in ast.walk(render)
-                   if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "tabs")
-    return [e.value for e in chamada.args[0].elts]
+    """Com ícone: a Documentação endereça cada aba como "Aba ⚙️ Geral…"."""
+    return _rotulos_da_tela_web("configuracoes")
 
 
 def _atribuicao(caminho: str, nome: str) -> ast.AST:
@@ -88,33 +108,40 @@ def _atribuicao(caminho: str, nome: str) -> ast.AST:
     raise AssertionError(f"{caminho} não define {nome}; o teste precisa acompanhar")
 
 
+def _abas_de_controle_financeiro() -> list[str]:
+    """As seções de ``api/controle_financeiro_payload.py::SECOES`` (id, rótulo, disponível)."""
+    secoes = _atribuicao("api/controle_financeiro_payload.py", "SECOES")
+    return [_sem_emoji(_constantes(tupla)[1]) for tupla in secoes.elts]
+
+
 def _abas_de_investimentos() -> list[str]:
-    """O ``st.tabs`` de topo de Investimentos (o que guarda a aba na sessão).
+    """As abas que ``api/investimentos_payload.py`` entrega em ``"abas"``.
 
     O quarto rótulo é calculado -- 🧠 ou 🔒 conforme a estratégia libera --, e
-    o nome dele vem de ``inteligencia_ativos.ROTULO``.
+    o nome dele vem de ``rotulo_aba_inteligencia``.
     """
-    for no in ast.walk(_arvore("views/investimentos.py")):
-        if (isinstance(no, ast.Call) and getattr(no.func, "attr", "") == "tabs"
-                and any(k.arg == "key" and getattr(k.value, "id", "") == "ABA_INVESTIMENTOS_KEY"
-                        for k in no.keywords)):
-            return [_sem_emoji(e.value) if isinstance(e, ast.Constant) else inteligencia_ativos.ROTULO
-                    for e in no.args[0].elts]
-    raise AssertionError("st.tabs de topo de Investimentos sumiu; o teste precisa acompanhar")
+    for no in ast.walk(_arvore("api/investimentos_payload.py")):
+        if isinstance(no, ast.Dict) and any(
+                isinstance(k, ast.Constant) and k.value == "abas" for k in no.keys):
+            lista = no.values[[getattr(k, "value", None) for k in no.keys].index("abas")]
+            rotulos = []
+            for aba in lista.elts:
+                valor = aba.values[[getattr(k, "value", None) for k in aba.keys].index("rotulo")]
+                rotulos.append(_sem_emoji(valor.value) if isinstance(valor, ast.Constant)
+                               else _sem_emoji(rotulo_aba_inteligencia(True, " ")))
+            return rotulos
+    raise AssertionError("abas de Investimentos sumiram do payload; o teste precisa acompanhar")
 
 
-#: Subabas de cada tela do menu, lidas de onde a tela as desenha.
+#: Subabas de cada tela do menu, lidas de onde a versão web as desenha.
 SUBABAS = {
-    "Controle Financeiro": lambda: [
-        _sem_emoji(r) for r in _constantes(_atribuicao("views/controle_financeiro.py", "_SECOES"))],
-    "Controle CNPJ": lambda: [
-        _sem_emoji(r) for r in _constantes(_atribuicao("views/controle_cnpj.py", "_SECOES"))],
+    "Controle Financeiro": _abas_de_controle_financeiro,
+    "Controle CNPJ": lambda: _abas_da_tela_web("controle_cnpj"),
     "Investimentos": _abas_de_investimentos,
-    "Empresas B3": lambda: [nome for _icone, nome in NAV_ITEMS_B3],
-    "Empresas Americanas": lambda: [nome for _icone, nome in NAV_ITEMS],
-    "Seleção de FIIs": lambda: [
-        _sem_emoji(r) for r in _constantes(_atribuicao("views/fiis.py", "_TABS"))],
-    "Configurações": lambda: [_sem_emoji(r) for r in _abas_de_configuracoes()],
+    "Empresas B3": lambda: _abas_da_tela_web("empresas_b3"),
+    "Empresas Americanas": lambda: _abas_da_tela_web("empresas_americanas"),
+    "Seleção de FIIs": lambda: _abas_da_tela_web("fiis"),
+    "Configurações": lambda: _abas_da_tela_web("configuracoes"),
 }
 
 
@@ -182,12 +209,8 @@ def test_mapa_lista_as_subabas_de_cada_tela(tela):
 
 
 def _abas_da_documentacao() -> list[str]:
-    """Os rótulos de ``tab_labels`` em ``documentacao.render_corpo``."""
-    corpo = next(n for n in _arvore("views/documentacao.py").body
-                 if isinstance(n, ast.FunctionDef) and n.name == "render_corpo")
-    return _constantes(next(n.value for n in ast.walk(corpo)
-                            if isinstance(n, ast.Assign)
-                            and getattr(n.targets[0], "id", "") == "tab_labels"))
+    """Os rótulos de ``core.documentacao_conteudo.ABAS``, que a versão web abre."""
+    return [rotulo for rotulo, _conteudo in doc.ABAS]
 
 
 def test_mapa_da_documentacao_lista_as_abas_dela():
@@ -263,7 +286,7 @@ def test_contagem_e_posicao_das_abas_de_configuracoes_batem_com_a_tela():
     abas = _abas_de_configuracoes()
     fontes = {
         "Documentação": " ".join(_textos_de_configuracoes()),
-        "docstring de configuracoes.py": ast.get_docstring(_arvore("views/configuracoes.py")),
+        "Tela.tsx de Configurações": _texto("web/src/telas/configuracoes/Tela.tsx"),
     }
     for origem, texto in fontes.items():
         for palavra in re.findall(r"\b(\w+) abas\b", texto):

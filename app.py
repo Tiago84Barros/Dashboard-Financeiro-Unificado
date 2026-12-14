@@ -7,6 +7,7 @@ Motivo: isolamento de erros por módulo e compatibilidade futura com autenticaç
 """
 import importlib
 import logging
+import os
 import sys
 import time
 from pathlib import Path
@@ -50,6 +51,21 @@ st.set_page_config(
 )
 
 _APP_TEST_MODE = is_app_test_mode()
+
+# O app4 virou a versão web local (React + FastAPI) em 14/12/2026 e o Streamlit
+# foi desligado: sem ``APP4_STREAMLIT_LEGADO=1`` esta casca só mostra o aviso e
+# para, antes da autenticação, do banco e de qualquer view. As views ficam no
+# repositório (nada foi apagado): o legado volta com a variável, e reverter
+# este bloco religa tudo. O modo de teste segue intacto.
+MSG_STREAMLIT_DESLIGADO = (
+    "O Dashboard Financeiro Unificado mudou para a versão web local. "
+    "Para abrir, rode `scripts/abrir_app_web.bat` no computador do app e "
+    "use http://127.0.0.1:5173 no navegador."
+)
+if not _APP_TEST_MODE and os.environ.get("APP4_STREAMLIT_LEGADO", "").strip() != "1":
+    st.title("📊 Dashboard Financeiro Unificado")
+    st.info(MSG_STREAMLIT_DESLIGADO)
+    st.stop()
 
 # O modo sintético é resolvido antes de importar configuração/autenticação ou
 # qualquer view financeira. Assim a validação visual não lê .env, banco, rede ou

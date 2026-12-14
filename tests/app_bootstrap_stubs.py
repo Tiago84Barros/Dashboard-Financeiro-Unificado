@@ -105,7 +105,14 @@ def stubs_de_bootstrap(**overrides) -> dict[str, SimpleNamespace]:
 
 
 def instalar_stubs_de_bootstrap(monkeypatch, fake_streamlit, **overrides) -> None:
-    """Injeta Streamlit falso e os dubles em `sys.modules`."""
+    """Injeta Streamlit falso e os dubles em `sys.modules`.
+
+    Liga ``APP4_STREAMLIT_LEGADO=1``: desde 14/12/2026 o ``app.py`` sem a
+    variável só mostra o aviso da versão web e para. Os testes de bootstrap
+    medem o app legado, que continua no repositório atrás da variável; o aviso
+    tem teste próprio em ``tests/test_app_streamlit_desligado.py``.
+    """
+    monkeypatch.setenv("APP4_STREAMLIT_LEGADO", "1")
     monkeypatch.setitem(sys.modules, "streamlit", fake_streamlit)
     for nome, duble in stubs_de_bootstrap(**overrides).items():
         monkeypatch.setitem(sys.modules, nome, duble)
