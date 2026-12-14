@@ -242,6 +242,18 @@ const safras = {
     },
     avisos: ["Aviso do gráfico."],
   },
+  expectativa: {
+    titulo: "🎯 O que esperar da safra vigente",
+    cartoes: [
+      { titulo: "Ordena?", valor: "Sim, de teste", delta: "Rank-IC médio +0.050", positivo: true, ajuda: "Ajuda do ordena." },
+      { titulo: "Supera? (excesso A s/ Selic)", valor: "Incerto", delta: null, positivo: null, ajuda: "" },
+      { titulo: "Fragilidade", valor: "Baixa", delta: null, positivo: null, ajuda: "" },
+      { titulo: "Supera o mercado? (A s/ equal-weight)", valor: "Não", delta: null, positivo: false, ajuda: "" },
+    ],
+    legenda: "**Ordena** e **Supera** de teste.", fonte: "Fonte de teste.", leitura: "Leitura do IC de teste.",
+    ic_medio: 0.05, explicacao: "**O que é.** Explicação de teste.",
+    detalhes: [{ codigo: "portfolio_b3.safras_nota_independencia", texto: "Nota de independência de teste." }],
+  },
 }
 
 const resultado: ResultadoCriacaoB3 = {
@@ -364,7 +376,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     expect(secao.getByText("4,3")).toBeInTheDocument()
     expect(secao.getByText(/Aviso do gráfico/)).toBeInTheDocument()
     expect(secao.getByText("Legenda das barras.")).toBeInTheDocument()
-    expect(secao.getByText(/apenas no modo antigo/)).toBeInTheDocument()
+    expect(secao.queryByText(/apenas no modo antigo/)).not.toBeInTheDocument()
     expect(secao.getByRole("radio", { name: "Ano a ano" })).toBeChecked()
     fireEvent.click(secao.getByRole("radio", { name: "Acumulado (R$ 1)" }))
     expect(secao.getByText("Legenda da linha.")).toBeInTheDocument()
@@ -390,13 +402,41 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
 
   it("mostra o vazio e o aviso da base das safras", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = {
-      ok: true, corpo: { ...resultado, safras: { ...safras, vazio: "Sem safra de teste.", aviso_base: "Aviso da base.", topo_lider: null, topo_rota: null, grafico: null } },
+      ok: true, corpo: { ...resultado, safras: { ...safras, vazio: "Sem safra de teste.", aviso_base: "Aviso da base.", topo_lider: null, topo_rota: null, grafico: null, expectativa: null } },
     }
     render(<AbaCriacaoB3 />)
     fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
     const secao = within(await screen.findByTestId("secao-safras"))
     expect(secao.getByText("Sem safra de teste.")).toBeInTheDocument()
     expect(secao.getByText(/Aviso da base/)).toBeInTheDocument()
-    expect(secao.queryByText(/apenas no modo antigo/)).not.toBeInTheDocument()
+    expect(secao.queryByTestId("expectativa-safras")).not.toBeInTheDocument()
+  })
+
+  it("mostra o que esperar da safra vigente como a API manda", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const bloco = within(await screen.findByTestId("expectativa-safras"))
+    expect(bloco.getByText("🎯 O que esperar da safra vigente")).toBeInTheDocument()
+    expect(bloco.getByTestId("kpi-expectativa-0")).toHaveTextContent("Sim, de teste")
+    expect(bloco.getByTestId("kpi-expectativa-0")).toHaveTextContent("Rank-IC médio +0.050")
+    expect(bloco.getByTestId("kpi-expectativa-3")).toHaveTextContent("Supera o mercado? (A s/ equal-weight)")
+    expect(bloco.getByText("Ordena").tagName).toBe("STRONG")
+    expect(bloco.getByText("Fonte de teste.")).toBeInTheDocument()
+    expect(bloco.getByText("🧭 Leitura do IC de teste.")).toBeInTheDocument()
+    expect(bloco.getByText("ℹ️ O que é Rank-IC — e como ler este número")).toBeInTheDocument()
+    expect(bloco.getByText("Explicação de teste.")).toBeInTheDocument()
+    expect(bloco.getByText("Nota de independência de teste.")).toBeInTheDocument()
+  })
+
+  it("sem leitura do IC não mostra a bússola", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = {
+      ok: true, corpo: { ...resultado, safras: { ...safras, expectativa: { ...safras.expectativa, leitura: null, detalhes: [] } } },
+    }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const bloco = within(await screen.findByTestId("expectativa-safras"))
+    expect(bloco.queryByText(/🧭/)).not.toBeInTheDocument()
+    expect(bloco.queryByText("Detalhe técnico")).not.toBeInTheDocument()
   })
 })
