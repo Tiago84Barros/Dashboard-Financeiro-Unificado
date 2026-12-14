@@ -1,5 +1,5 @@
 import type {
-  Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, OpcoesLancamento, Tabelas,
+  Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, OpcoesExtrato, OpcoesLancamento, Tabelas,
 } from "@/telas/controle_financeiro/tipos"
 
 export { mockarApi } from "./cnpj"
@@ -139,8 +139,8 @@ export const extratosSintetica: Extratos = {
   filtros: { status: "Todos", banco: "Todos", direcao: "Todos", categoria: "Todas" },
   opcoes: { bancos: ["Banco A", "Banco B"], direcoes: ["entrada", "saida"], categorias: ["Mercado", "Moradia", "Pendente"] },
   linhas: [
-    { id: "e1", data: "2026-12-02", banco: "Banco A", descricao: "PAGAMENTO EXEMPLO 1", direcao: "saida", categoria: "Moradia", status: "confirmada", valor: -50 },
-    { id: "e2", data: "2026-12-01", banco: "Banco B", descricao: "DEPÓSITO EXEMPLO 2", direcao: "entrada", categoria: "Pendente", status: "pendente", valor: 120.75 },
+    { id: "e1", data: "2026-12-02", banco: "Banco A", descricao: "PAGAMENTO EXEMPLO 1", direcao: "saida", categoria: "Moradia", categoria_id: "x-mor", status: "confirmada", valor: -50 },
+    { id: "e2", data: "2026-12-01", banco: "Banco B", descricao: "DEPÓSITO EXEMPLO 2", direcao: "entrada", categoria: "Pendente", categoria_id: null, status: "pendente", valor: 120.75 },
     { id: "e3", data: null, banco: null, descricao: null, direcao: null, categoria: "Pendente", status: null, valor: null },
   ],
   total: 3,
@@ -286,4 +286,20 @@ export const opcoesLancamentoSintetica: OpcoesLancamento = {
       { id: "k-c", nome: "Cartão Teste", tipo: "credit_card" },
     ],
   },
+}
+
+/** Opções da revisão de extrato: rótulos únicos (as duas "Outros" desambiguadas pelo tipo, como no Streamlit). */
+export const opcoesExtratoSintetica: OpcoesExtrato = {
+  disponivel: true,
+  aviso: null,
+  rotulo_pendente: "Pendente",
+  categorias: [
+    { id: "x-mer", rotulo: "Mercado" },
+    { id: "x-mor", rotulo: "Moradia" },
+    { id: "x-out-d", rotulo: "Outros (despesa)" },
+    { id: "x-out-r", rotulo: "Outros (receita)" },
+  ],
+  direcoes: ["entrada", "saida"],
+  status_revisaveis: ["pendente", "sugerida"],
+  valor_maximo: 1_000_000_000,
 }

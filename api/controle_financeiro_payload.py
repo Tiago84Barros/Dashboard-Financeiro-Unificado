@@ -510,11 +510,21 @@ def _leitor_extratos():
     return functools.partial(get_bank_statement_review_rows, criar_tabelas=False)
 
 
+def _id_categoria_extrato(row: dict) -> str | None:
+    for chave in ("categoria_confirmada_id", "categoria_id"):
+        if row.get(chave):
+            return str(row[chave])
+    return None
+
+
 def _linha_extrato(row: dict) -> dict:
     return {"id": row.get("id"), "data": _iso(row.get("data_movimento")), "banco": row.get("banco"),
             "descricao": row.get("descricao_original"), "direcao": row.get("direcao"),
             "categoria": rotulo_categoria_extrato(row), "status": row.get("status_classificacao"),
-            "valor": _f_ou_none(row.get("valor"))}
+            "valor": _f_ou_none(row.get("valor")),
+            # Categoria do editor, pelo id (a confirmada vale primeiro), como
+            # ``rotulo_da_linha``; o rótulo acima é o da tabela, pelo nome.
+            "categoria_id": _id_categoria_extrato(row)}
 
 
 def montar_extratos(

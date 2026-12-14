@@ -141,6 +141,8 @@ export interface LinhaExtrato {
   descricao: string | null
   direcao: string | null
   categoria: string
+  /** Id da categoria confirmada (ou sugerida) do movimento; `null` = Pendente. */
+  categoria_id?: string | null
   status: string | null
   valor: number | null
 }
@@ -316,3 +318,29 @@ export interface EdicaoLancamentoCorpo {
 }
 
 export interface RespostaLancamento { ok: boolean; mensagem: string }
+
+/** O que a revisão de um movimento de extrato oferece: rótulos únicos das categorias, como no Streamlit. */
+export interface OpcoesExtrato {
+  disponivel: boolean
+  aviso: string | null
+  rotulo_pendente: string
+  categorias: { id: string; rotulo: string }[]
+  direcoes: string[]
+  status_revisaveis: string[]
+  valor_maximo: number
+}
+
+export interface EdicaoMovimentoCorpo {
+  id: string
+  descricao: string
+  direcao: string
+  valor: number
+  categoria_id: string | null
+}
+
+export interface ConfirmacaoMovimentoCorpo {
+  id: string
+  categoria_id: string
+  salvar_regra: boolean
+  palavra_chave: string
+}
