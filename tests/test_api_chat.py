@@ -151,8 +151,8 @@ def test_corpo_invalido_leva_422_sem_chamar_a_llm(chat, banco, corpo):
 def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
     """Toda escrita da API exige o token e está listada aqui: um POST novo falha
     até ser conferido (chats e, desde 13/12/2026, as abas Geral, Segurança, Dados de
-    mercado, Banco de dados e Importação de Configurações e a Estratégia de
-    Investimentos)."""
+    mercado, Banco de dados e Importação de Configurações, a Estratégia de
+    Investimentos e a restauração da carteira-modelo)."""
     escritas = []
     for roteador in main.ROTEADORES:
         for rota in roteador.routes:
@@ -181,6 +181,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/portfolio-global/limpar",
                                 "/api/chat/portfolio-global/mensagem",
                                 "/api/configuracoes/banco/criar-tabelas",
+                                "/api/configuracoes/carteira-padrao/{classe}/restaurar",
                                 "/api/configuracoes/dados-mercado/executar",
                                 "/api/configuracoes/dados-mercado/inicializar",
                                 "/api/configuracoes/estrategia/concluir",

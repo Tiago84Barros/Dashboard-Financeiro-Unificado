@@ -121,6 +121,8 @@ function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
 }
 
 const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
+  // Histórico da carteira-modelo (HistoricoCarteiraPadrao.test.tsx cobre o bloco): sem versão arquivada.
+  if (u.pathname.endsWith("/carteira-padrao/fii/versoes")) return { corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } }
   if (u.pathname === "/api/chat/carteira-fii") return { corpo: chatInfo }
   if (u.pathname.endsWith("/integrada/montar")) return { corpo: m }
   if (u.pathname.endsWith("/carteira/integrada")) return { corpo: spec }

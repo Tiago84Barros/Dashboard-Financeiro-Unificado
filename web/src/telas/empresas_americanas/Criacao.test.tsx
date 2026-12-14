@@ -116,6 +116,8 @@ beforeEach(() => {
     "/api/empresas-americanas/criacao/rodar": { ok: true, corpo: resultado },
     "/api/empresas-americanas/criacao/validacao": { ok: true, corpo: validacaoSintetica() },
     "/api/empresas-americanas/criacao": { ok: true, corpo: spec },
+    // Histórico da carteira-modelo (HistoricoCarteiraPadrao.test.tsx cobre o bloco): sem versão arquivada.
+    "/api/configuracoes/carteira-padrao/us/versoes": { ok: true, corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } },
   }
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const u = new URL(url)

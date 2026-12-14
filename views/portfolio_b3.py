@@ -21,6 +21,7 @@ import core.b3_saidas as _saidas
 import core.b3_selecao as _selecao
 import core.b3_troca_codigo as _troca
 import core.b3_universo_pit as _upit
+import core.carteira_padrao_versoes as _versoes
 import core.criacao_portfolio_b3 as _criacao
 import core.data_reconciliacao as _recon
 import core.market_read as _mr
@@ -55,7 +56,6 @@ from core.inteligencia_ativos import veredito
 from core.macro_data.database import descrever_fonte_macro, get_macro_source
 from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
 from core.proventos_b3 import fotos_velhas
-from data_pipeline.utils.date_utils import fmt_datetime_br
 from design import gravacao_carteira as _gravacao
 from design.componentes import card_metrica, cor_token, explicar_rank_ic
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
@@ -2824,40 +2824,34 @@ def _render_b3_portfolio_version_history(key: str) -> None:
         versions = list_b3_portfolio_model_versions()
     except (RuntimeError, ValueError, SQLAlchemyError):
         return
-    archived = [item for item in versions if item.get("status") == "archived"]
+    archived = _versoes.arquivadas(versions)
     if not archived:
         return
-    with st.expander("🕘 Histórico e restauração do Portfólio B3"):
+    with st.expander(_versoes.CLASSES["b3"]["titulo"]):
         by_id = {str(item["id"]): item for item in archived}
         selected = st.selectbox(
-            "Versão arquivada",
+            _versoes.ROTULO_VERSAO,
             options=list(by_id),
-            format_func=lambda model_id: (
-                f"{fmt_datetime_br(by_id[model_id].get('created_at'))} · "
-                f"{by_id[model_id].get('item_count', 0)} empresas"
-            ),
+            format_func=lambda model_id: _versoes.rotulo(by_id[model_id], "b3"),
             key=f"{key}_restore_version",
         )
         confirmed = st.checkbox(
-            "Confirmo que desejo substituir a versão ativa por esta versão arquivada.",
+            _versoes.CONFIRMAR,
             key=f"{key}_restore_confirm",
         )
         if st.button(
-            "Restaurar versão selecionada",
+            _versoes.BOTAO,
             key=f"{key}_restore_action",
             disabled=not confirmed,
         ):
             try:
                 restore_b3_portfolio_model(selected)
-                st.success("Versão restaurada e verificada transacionalmente.")
+                st.success(_versoes.SUCESSO)
                 st.rerun()
             except (RuntimeError, ValueError) as exc:
-                falha_de_acao("Restauração bloqueada.", exc)
+                falha_de_acao(_versoes.CLASSES["b3"]["recusa"], exc)
             except SQLAlchemyError:
-                st.error(
-                    "Restauração bloqueada por uma falha transacional no banco; "
-                    "a versão ativa anterior foi preservada."
-                )
+                st.error(_versoes.CLASSES["b3"]["falha_banco"])
 
 
 # ══════════════════════════════════════════════════════════════════════════════

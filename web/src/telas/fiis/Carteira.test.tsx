@@ -88,6 +88,8 @@ const specIntegradaMinima = {
 }
 
 const rota = (u: URL, m: MontagemLiquidez = montagem): Resposta => {
+  // Histórico da carteira-modelo (HistoricoCarteiraPadrao.test.tsx cobre o bloco): sem versão arquivada.
+  if (u.pathname.endsWith("/carteira-padrao/fii/versoes")) return { corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } }
   if (u.pathname.endsWith("/carteira/integrada")) return { corpo: specIntegradaMinima }
   if (u.pathname.endsWith("/carteira/liquidez")) return { corpo: spec }
   if (u.pathname.endsWith("/montar")) return { corpo: m }
