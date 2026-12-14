@@ -112,6 +112,48 @@ def test_cartoes_iguais_aos_da_tela_legada(monkeypatch):
         assert tela == api, preparar.__name__
 
 
+def test_expectativa_igual_a_da_tela_legada(monkeypatch):
+    """Gêmeos: o Bloco 3 da API é o mesmo `expectativa_para_tela` que a
+    tela legada desenha, com a mesma tabela e as mesmas fontes."""
+    _sem_medicao(monkeypatch)
+    vistos = []
+    original = saf.expectativa_para_tela
+
+    def espiando(resultados, tabela, fontes):
+        vistos.append((tabela, fontes))
+        return original(resultados, tabela, fontes)
+
+    monkeypatch.setattr(saf, "expectativa_para_tela", espiando)
+    out = _secao()
+    exp = out["expectativa"]
+    assert exp["titulo"] == "🎯 O que esperar da safra vigente"
+    assert [c["titulo"] for c in exp["cartoes"]][0] == "Ordena?"
+    tabela, fontes = vistos[0]
+    aprovados = [_resultado_b3("A", 2025, ["AAAA3", "BBBB3"])]
+    assert exp == original(aprovados, tabela, fontes)
+
+
+def test_expectativa_que_quebra_so_some_e_e_nomeada(monkeypatch):
+    _sem_medicao(monkeypatch)
+
+    def _quebra(*_a, **_k):
+        raise RuntimeError("segredo do banco")
+
+    monkeypatch.setattr(saf, "expectativa_para_tela", _quebra)
+    detalhes: list[str] = []
+    aprovados = [_resultado_b3("A", 2025, ["AAAA3", "BBBB3"])]
+    out = saf.secao(aprovados, _precos_b3(["AAAA3", "BBBB3"]),
+                    selic_por_ano={}, taxa_selic_aa=0.0, detalhes=detalhes)
+    assert out["expectativa"] is None
+    assert out["topo_lider"] is not None, "o topo não cai junto"
+    assert detalhes == ["O que esperar da safra vigente: RuntimeError."]
+
+
+def test_sem_analise_nao_ha_expectativa():
+    out = saf.secao([], None, selic_por_ano={}, taxa_selic_aa=0.0, detalhes=[])
+    assert out["expectativa"] is None
+
+
 def test_base_das_safras_cai_para_todos_sem_aprovado(monkeypatch):
     a, b = _resultado_b3("A", 2025, ["AAAA3"]), _resultado_b3("B", 2025, ["BBBB3"])
     monkeypatch.setattr(aprov, "aprovado_pelos_params",

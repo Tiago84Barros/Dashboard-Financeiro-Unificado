@@ -305,7 +305,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
     },
     notes=(
-        "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra o seletor de estratégia com a rota de valor e a nota + fatores (os textos e contas saem de core/b3_rota_valor.py e core/b3_nota_fatores_tela.py, os mesmos do Streamlit) e, abaixo, o desempenho safra a safra (core/b3_safras_tela.py e core/b3_aprovacao_segmento.py, também os mesmos do Streamlit); os preços mensais vêm só do armazém local, sem yfinance. A líder de cada segmento, salvar a carteira e a expectativa da safra vigente ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; a web mostra a carteira salva.",
+        "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra o seletor de estratégia com a rota de valor e a nota + fatores (os textos e contas saem de core/b3_rota_valor.py e core/b3_nota_fatores_tela.py, os mesmos do Streamlit) e, abaixo, o desempenho safra a safra (core/b3_safras_tela.py e core/b3_aprovacao_segmento.py, também os mesmos do Streamlit), com o bloco \"O que esperar da safra vigente\" (core/b3_safras_expectativa.py, o mesmo do Streamlit); os preços mensais vêm só do armazém local, sem yfinance. A líder de cada segmento e salvar a carteira ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; a web mostra a carteira salva.",
     ),
 )
 

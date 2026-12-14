@@ -13,7 +13,7 @@ import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteira
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarCriacaoB3, buscarEstadoCriacaoB3, rodarCriacaoB3 } from "./api"
 import type {
-  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, GraficoSafrasB3, NotaFatoresB3, ParametroCriacaoB3,
+  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, GraficoSafrasB3, NotaFatoresB3, ParametroCriacaoB3,
   ResultadoCriacaoB3, RotaValorB3, SafrasB3, TopoSafrasB3, ValorControleB3,
 } from "./tipos"
 
@@ -21,8 +21,8 @@ import type {
 // configuração e gera o portfólio no servidor, sem gravar nada. Selo do perfil,
 // quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
 // core/b3_geracao_runner); o desempenho safra a safra vem pronto de
-// api/empresas_b3_safras. A estratégia líder de cada segmento, salvar a
-// carteira-padrão e a expectativa das safras (Bloco 3) seguem no Streamlit.
+// api/empresas_b3_safras, com a expectativa das safras (Bloco 3). A estratégia
+// líder de cada segmento e salvar a carteira-padrão seguem no Streamlit.
 
 type Valores = Record<string, ValorControleB3>
 
@@ -366,10 +366,10 @@ function colunasDaSecao(tabela: RotaValorB3["tabela"]): Coluna<Record<string, Ce
   }))
 }
 
-function Cartoes({ cartoes, prefixo }: { cartoes: CartaoRotaB3[]; prefixo: string }) {
+function Cartoes({ cartoes, prefixo, quatro = false }: { cartoes: CartaoRotaB3[]; prefixo: string; quatro?: boolean }) {
   if (cartoes.length === 0) return null
   return (
-    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className={`mt-3 grid gap-3 sm:grid-cols-2 ${quatro ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
       {cartoes.map((c, i) => (
         <div key={c.titulo} title={c.ajuda}>
           <KpiCard id={`${prefixo}-${i}`} titulo={c.titulo} valor={c.valor} quebraValor detalhe={c.delta ?? ""}
@@ -453,7 +453,6 @@ function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
   )
 }
 
-const NOTA_EXPECTATIVA = "A expectativa das safras (o que esperar daqui para a frente e o Rank-IC por ano) ainda está apenas no modo antigo."
 const formatarPct = (v: number | null) => percentual(v)
 const eixoPct = (v: number) => `${v}%`
 const eixoReais = (v: number) => `R$ ${v.toFixed(2)}`
@@ -535,7 +534,26 @@ function TopoSafras({ topo }: { topo: TopoSafrasB3 }) {
   )
 }
 
-/** Seção "🗂️ Desempenho safra a safra" (Bloco 1). O topo segue a estratégia
+/** Bloco 3, "🎯 O que esperar da safra vigente": Ordena? e Supera? são
+ *  perguntas diferentes; o texto e a conta vêm prontos do core. */
+function ExpectativaSafras({ e }: { e: ExpectativaSafrasB3 }) {
+  return (
+    <section className="mt-5" aria-label={e.titulo} data-testid="expectativa-safras">
+      <h4 className="text-sm font-bold">{e.titulo}</h4>
+      <Cartoes cartoes={e.cartoes} prefixo="expectativa" quatro />
+      <div className="mt-3 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={e.legenda} /></div>
+      <div className="mt-1 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={e.fonte} /></div>
+      {e.leitura && <div className="mt-1 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={`🧭 ${e.leitura}`} /></div>}
+      <details className="mt-3 rounded-md border p-2 text-sm" style={borda}>
+        <summary className="cursor-pointer">ℹ️ O que é Rank-IC — e como ler este número</summary>
+        <div className="mt-2"><TextoSimples texto={e.explicacao} /></div>
+      </details>
+      <DetalhesTecnicos detalhes={e.detalhes.map((d) => d.texto)} />
+    </section>
+  )
+}
+
+/** Seção "🗂️ Desempenho safra a safra" (Blocos 1 e 3). O topo segue a estratégia
  *  escolhida: a rota mede a rota; a nota + fatores, como no Streamlit, mede a líder. */
 function SecaoSafras({ s, estrategia }: { s: SafrasB3; estrategia: string }) {
   const topo = estrategia === "rota_valor" ? s.topo_rota : s.topo_lider
@@ -547,7 +565,7 @@ function SecaoSafras({ s, estrategia }: { s: SafrasB3; estrategia: string }) {
       {s.vazio && <p className="mt-2 text-sm" style={suave}>{s.vazio}</p>}
       {topo && <TopoSafras topo={topo} />}
       {topo?.com_grafico && s.grafico && <GraficoSafras g={s.grafico} />}
-      {topo && <p className="mt-3 text-xs" style={suave}>{NOTA_EXPECTATIVA}</p>}
+      {s.expectativa && <ExpectativaSafras e={s.expectativa} />}
       {topo?.aviso_peso && <Avisos avisos={[topo.aviso_peso]} />}
       <DetalhesTecnicos detalhes={detalhes} />
     </section>

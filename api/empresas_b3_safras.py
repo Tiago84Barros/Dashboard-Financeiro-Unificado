@@ -6,8 +6,11 @@ amostra (gravadas no repositório) e, sem medição, a reconstrução com os
 segmentos que o portão aprova hoje.
 
 A tela legada escolhe o topo pela estratégia do seletor; aqui saem os dois
-(``topo_lider`` e ``topo_rota``) e a web mostra o da estratégia escolhida. O
-Bloco 3 (expectativa e Rank-IC) fica no Streamlit, por ora.
+(``topo_lider`` e ``topo_rota``) e a web mostra o da estratégia escolhida.
+
+O Bloco 3, "🎯 O que esperar da safra vigente" (``expectativa``), sai de
+``core.b3_safras_expectativa.expectativa_para_tela``: os mesmos cartões,
+legendas e explicação do Rank-IC da tela legada.
 
 A API não registra lacuna: o que a tela legada manda para a aba Restrições
 vai em ``detalhes`` do resultado.
@@ -22,6 +25,7 @@ import pandas as pd
 import core.b3_safras_tela as st_
 from api.comum import proteger_logger
 from core.b3_safras import tabela_de_safras
+from core.b3_safras_expectativa import expectativa_para_tela
 
 _log = logging.getLogger("api")
 proteger_logger(_log)
@@ -181,12 +185,24 @@ def _selic_mensal(detalhes: list[str]) -> dict:
         return {}
 
 
+def _expectativa(resultados: list[dict], tabela: pd.DataFrame, fontes: dict,
+                 detalhes: list[str]) -> dict[str, Any] | None:
+    """O Bloco 3. Uma falha aqui não derruba o topo nem o gráfico, que
+    já foram montados: o bloco some e o motivo vai para ``detalhes``."""
+    try:
+        return expectativa_para_tela(resultados, tabela, fontes)
+    except Exception as exc:  # noqa: BLE001 -- o resto da seção segue de pé
+        _log.warning("Expectativa das safras indisponível", exc_info=True)
+        detalhes.append(f"O que esperar da safra vigente: {type(exc).__name__}.")
+        return None
+
+
 def secao(resultados: list[dict], df_precos: pd.DataFrame | None, *,
           selic_por_ano: dict, taxa_selic_aa: float,
           detalhes: list[str]) -> dict[str, Any]:
     """A seção inteira, pronta para a tela. ``detalhes`` é o do resultado."""
     out: dict[str, Any] = {"titulo": TITULO, "vazio": None, "topo_lider": None,
-                           "topo_rota": None, "grafico": None}
+                           "topo_rota": None, "grafico": None, "expectativa": None}
     if not resultados or df_precos is None or df_precos.empty:
         out["vazio"] = st_.VAZIO_SEM_ANALISE
         return out
@@ -203,4 +219,5 @@ def secao(resultados: list[dict], df_precos: pd.DataFrame | None, *,
     out["topo_rota"] = _topo(medidas, resumo, tabela, fontes, st_.ESTRATEGIA_ROTA_VALOR)
     if out["topo_lider"]["com_grafico"] or out["topo_rota"]["com_grafico"]:
         out["grafico"] = _grafico(resumo["completas"], medidas)
+    out["expectativa"] = _expectativa(resultados, tabela, fontes, detalhes)
     return out

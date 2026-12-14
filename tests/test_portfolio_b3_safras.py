@@ -639,21 +639,30 @@ def test_card_de_fragilidade_sai_verde_quando_zero_foi_medido():
     assert out["positivo_fragilidade"] is True
 
 
+def _funcoes_do_bloco_3(*nomes):
+    """AST das funções do Bloco 3 em `core/b3_safras_expectativa.py`: desde a
+    migração para a web, é ali que os cartões e os detalhes são montados."""
+    caminho = RAIZ / "core" / "b3_safras_expectativa.py"
+    arvore = ast.parse(caminho.read_text(encoding="utf-8"))
+    return [no for no in ast.walk(arvore)
+            if isinstance(no, ast.FunctionDef) and no.name in nomes]
+
+
+def _chaves_lidas(nos):
+    return {n.slice.value for no in nos for n in ast.walk(no)
+            if isinstance(n, ast.Subscript)
+            and isinstance(n.slice, ast.Constant)
+            and isinstance(n.slice.value, str)}
+
+
 def test_render_expectativa_le_o_card_de_fragilidade_da_funcao_pura():
     """`texto_fragilidade`/`positivo_fragilidade` testados isolados não
     prendem o cabeamento: `render_expectativa` poderia voltar a montar o
     texto na mão e o piso do F-2 sumiria da tela com a suíte verde.
-    Inspeção por AST (nota de memória `apptest-vaza-atribuicao-de-modulo`)."""
-    caminho = RAIZ / "views" / "portfolio_b3_safras.py"
-    arvore = ast.parse(caminho.read_text(encoding="utf-8"))
-    render = next(
-        no for no in ast.walk(arvore)
-        if isinstance(no, ast.FunctionDef) and no.name == "render_expectativa"
-    )
-    lidas = {no.slice.value for no in ast.walk(render)
-             if isinstance(no, ast.Subscript)
-             and isinstance(no.slice, ast.Constant)
-             and isinstance(no.slice.value, str)}
+    Inspeção por AST (nota de memória `apptest-vaza-atribuicao-de-modulo`).
+    Desde a migração para a web, os cartões são montados em
+    `cartoes_expectativa`, que a tela e a API leem."""
+    lidas = _chaves_lidas(_funcoes_do_bloco_3("cartoes_expectativa"))
     assert {"texto_fragilidade", "positivo_fragilidade"} <= lidas, (
         "render_expectativa nao le o card de fragilidade de _expectativa -- "
         f"leu apenas {sorted(lidas)}"
@@ -800,16 +809,10 @@ def test_render_expectativa_le_a_ajuda_e_a_limitacao_da_funcao_pura():
     `ajuda_ordena` na mão, e a ressalva de independência (que é derivada da
     medição) sumiria da tela com a suíte verde. Inspeção por AST, não
     AppTest (nota de memória `apptest-vaza-atribuicao-de-modulo`)."""
-    caminho = RAIZ / "views" / "portfolio_b3_safras.py"
-    arvore = ast.parse(caminho.read_text(encoding="utf-8"))
-    render = next(
-        no for no in ast.walk(arvore)
-        if isinstance(no, ast.FunctionDef) and no.name == "render_expectativa"
-    )
-    lidas = {no.slice.value for no in ast.walk(render)
-             if isinstance(no, ast.Subscript)
-             and isinstance(no.slice, ast.Constant)
-             and isinstance(no.slice.value, str)}
+    funcoes = _funcoes_do_bloco_3("cartoes_expectativa", "detalhes_expectativa")
+    lidas = _chaves_lidas(funcoes) | {
+        n.value for no in funcoes for n in ast.walk(no)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     assert {"ajuda_ordena", "ajuda_fragilidade",
             "limitacao_evidencia"} <= lidas, (
         "render_expectativa nao le os textos derivados da medicao -- "
@@ -821,56 +824,45 @@ def test_ressalva_e_margem_chegam_a_tela_como_texto_e_nao_como_tooltip():
     """N-4 e a banda: `ajuda=` vira `title=` do `<div>` do card
     (`design/componentes.py`), isto e, tooltip de hover — invisivel no
     toque. A premissa de independencia e a banda de p-valores tem que
-    chegar por `st.caption`, e NAO por `ajuda=`.
+    chegar como detalhe tecnico (log de lacunas desde 05/10/2026), e NAO
+    por `ajuda=`.
 
-    Inspecao por AST, nao AppTest (`apptest-vaza-atribuicao-de-modulo`):
-    procura as chaves lidas dentro do laco cujo corpo chama `st.caption`,
-    e confere que nenhuma delas e passada como `ajuda=` a um card."""
+    Desde a migracao para a web, `detalhes_expectativa` monta a lista e
+    `render_expectativa` a percorre chamando `detalhe_tecnico`. Inspecao por
+    AST, nao AppTest (`apptest-vaza-atribuicao-de-modulo`)."""
+    detalhes = _funcoes_do_bloco_3("detalhes_expectativa")
+    visiveis = {n.value for no in detalhes for n in ast.walk(no)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    assert {"nota_independencia", "nota_fragilidade"} <= visiveis, (
+        "a ressalva de independencia e a banda de p-valores nao sao "
+        f"publicadas como detalhe -- detalhes_expectativa le {sorted(visiveis)}"
+    )
+
+    em_tooltip = set()
+    for no in ast.walk(_funcoes_do_bloco_3("cartoes_expectativa")[0]):
+        if isinstance(no, ast.Call):
+            for kw in no.keywords:
+                if kw.arg == "ajuda":
+                    em_tooltip |= _chaves_lidas([kw.value])
+    assert not ({"nota_independencia", "nota_fragilidade"} & em_tooltip), (
+        f"texto visivel virou tooltip de novo: {sorted(em_tooltip)}"
+    )
+
     caminho = RAIZ / "views" / "portfolio_b3_safras.py"
     arvore = ast.parse(caminho.read_text(encoding="utf-8"))
     render = next(
         no for no in ast.walk(arvore)
         if isinstance(no, ast.FunctionDef) and no.name == "render_expectativa"
     )
-
-    def chaves(no):
-        return {n.slice.value for n in ast.walk(no)
-                if isinstance(n, ast.Subscript)
-                and isinstance(n.slice, ast.Constant)
-                and isinstance(n.slice.value, str)}
-
-    def chama_caption(no):
-        # Desde 05/10/2026 a ressalva sai da tela e vai para o log de lacunas
-        # (`detalhe_tecnico`): o que importa e que ela continue CABEADA, lida
-        # da medicao, e que nao volte para o tooltip.
-        return any(isinstance(c, ast.Call)
-                   and isinstance(c.func, ast.Name)
-                   and c.func.id == "detalhe_tecnico"
-                   for c in ast.walk(no))
-
-    visiveis = set()
-    for no in ast.walk(render):
-        if isinstance(no, ast.For) and chama_caption(no):
-            visiveis |= chaves(no.iter)
-        elif isinstance(no, ast.If) and chama_caption(no):
-            visiveis |= chaves(no.test)
-        elif isinstance(no, ast.Expr) and chama_caption(no):
-            visiveis |= chaves(no.value)
-
-    assert {"nota_independencia", "nota_fragilidade"} <= visiveis, (
-        "a ressalva de independencia e a banda de p-valores nao sao "
-        f"publicadas em texto visivel -- st.caption recebe {sorted(visiveis)}"
-    )
-
-    em_tooltip = set()
-    for no in ast.walk(render):
-        if isinstance(no, ast.Call):
-            for kw in no.keywords:
-                if kw.arg == "ajuda":
-                    em_tooltip |= chaves(kw.value)
-    assert not ({"nota_independencia", "nota_fragilidade"} & em_tooltip), (
-        f"texto visivel virou tooltip de novo: {sorted(em_tooltip)}"
-    )
+    lacos = [no for no in ast.walk(render)
+             if isinstance(no, ast.For)
+             and "detalhes" in _chaves_lidas([no.iter])
+             and any(isinstance(c, ast.Call)
+                     and isinstance(c.func, ast.Name)
+                     and c.func.id == "detalhe_tecnico"
+                     for c in ast.walk(no))]
+    assert lacos, ("render_expectativa nao percorre tela['detalhes'] com "
+                   "detalhe_tecnico -- a ressalva sumiu do log de lacunas")
 
 
 def _pares_exatos(ano, rho, *, n=5):
@@ -1097,7 +1089,7 @@ def test_pares_de_ic_e_percorrido_uma_vez_so_por_expectativa():
     `_ics_por_ano`, que os montava de novo — a lista mais larga do bloco
     (todos os ativos × todos os anos × todos os segmentos) percorrida duas
     vezes por render, sem nenhuma segurança em troca."""
-    import views.portfolio_b3_safras as modulo
+    import core.b3_safras_expectativa as modulo
 
     original = modulo._pares_de_ic
     chamadas = []

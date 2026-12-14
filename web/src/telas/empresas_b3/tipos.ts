@@ -211,7 +211,19 @@ export interface GraficoSafrasB3 {
   avisos: string[]
 }
 
-/** Seção "🗂️ Desempenho safra a safra", o Bloco 1 do Streamlit. */
+/** Bloco 3, "🎯 O que esperar da safra vigente" (core/b3_safras_expectativa). */
+export interface ExpectativaSafrasB3 {
+  titulo: string
+  cartoes: CartaoRotaB3[]
+  legenda: string
+  fonte: string
+  leitura: string | null
+  ic_medio: number | null
+  explicacao: string
+  detalhes: { codigo: string; texto: string }[]
+}
+
+/** Seção "🗂️ Desempenho safra a safra": os Blocos 1 e 3 do Streamlit. */
 export interface SafrasB3 {
   titulo: string
   vazio: string | null
@@ -219,6 +231,7 @@ export interface SafrasB3 {
   topo_lider: TopoSafrasB3 | null
   topo_rota: TopoSafrasB3 | null
   grafico: GraficoSafrasB3 | null
+  expectativa?: ExpectativaSafrasB3 | null
 }
 
 export interface ResultadoCriacaoB3 {
