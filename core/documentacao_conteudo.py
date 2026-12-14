@@ -303,6 +303,9 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "Segue no seletor, na mesma régua da líder.",
         ),
     },
+    notes=(
+        "Gerar e salvar a carteira da Criação de Portfólio fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; a web mostra a carteira salva.",
+    ),
 )
 
 
@@ -511,6 +514,9 @@ FLOW_ANALISE_PORTFOLIO = FlowSpec(
             "Fecha o ciclo educativo: o usuário pode perguntar por que algo foi sugerido.",
         ),
     },
+    notes=(
+        "A análise qualitativa por LLM e o relatório por empresa ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+    ),
 )
 
 
@@ -663,6 +669,9 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "Transforma análise em lista de pontos que merecem atenção.",
         ),
     },
+    notes=(
+        "O botão Gerar dossiê da classe fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+    ),
 )
 
 
@@ -675,8 +684,7 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         "fatura futura do cartão (fluxo a vencer) — naturezas que nunca se misturam."
     ),
     tela="Controle Financeiro",
-    abas=("Dashboard", "Análises", "Tabelas", "A pagar e receber", "Cartão de Crédito",
-          "IPCA Pessoal", "IPCA Pessoal v2"),
+    abas=("Dashboard", "Análises", "Tabelas", "Cartão de Crédito", "IPCA Pessoal v2"),
     rows=(
         ("Entrada", ("lanc_manual", "extrato", "fatura_cc")),
         ("Classificação", ("conta", "categoria")),
@@ -780,7 +788,8 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         ),
         "previstos": _node(
             "previstos", "Previstos (a pagar e receber)", "Natureza do fluxo",
-            "Aba A pagar e receber: contas em aberto por vencimento, vencidas sem baixa, totais "
+            "Aba A pagar e receber, no modo legado (Streamlit): contas em aberto por "
+            "vencimento, vencidas sem baixa, totais "
             "dos próximos 30 dias e o saldo das contas de movimentação projetado em 30, 60 ou "
             "90 dias. Dá para dar baixa (data e valor pago) ou excluir. Ao importar o extrato, "
             "o movimento de mesmo valor até 3 dias do vencimento dá a baixa sozinho.",
@@ -804,9 +813,9 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         ),
         "abas": _node(
             "abas", "Abas e filtros", "Visualização",
-            "Navegação: Dashboard, Análises, Tabelas, A pagar e receber, Cartão de Crédito "
-            "e IPCA Pessoal, "
-            "com filtros e edição.",
+            "Navegação: Dashboard, Análises, Tabelas, Cartão de Crédito e IPCA Pessoal v2, "
+            "com filtros e edição. As abas A pagar e receber e IPCA Pessoal (a primeira "
+            "versão) ficam no modo legado (Streamlit).",
             (
                 "KPIs do mês (renda, despesa, saldo)",
                 "Filtros: categoria / ano / mês / dia",
@@ -826,6 +835,7 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         ),
         "ipca_pessoal": _node(
             "ipca_pessoal", "IPCA Pessoal", "Visualização",
+            "Primeira versão, no modo legado (Streamlit). "
             "A inflação da sua cesta nos últimos 12 meses ao lado do IPCA oficial: o "
             "peso de cada categoria vem do seu gasto; a variação de preço, dos seus "
             "gastos repetidos ou do grupo equivalente do IPCA.",
@@ -860,7 +870,9 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         "Regra de ouro: fluxo de caixa (manual + extrato) e cartão de crédito "
         "(fatura CSV) são independentes e NUNCA se misturam.",
         "Previsto (conta a pagar ou a receber) só entra no caixa depois da baixa; até "
-        "lá vive na aba A pagar e receber.",
+        "lá vive na aba A pagar e receber, no modo legado (Streamlit).",
+        "O Streamlit fica desligado; o modo legado abre com "
+        "scripts/abrir_streamlit_legado.bat para o que ainda não chegou à web.",
     ),
 )
 
@@ -1319,6 +1331,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
+        "O mapa de correlação, os diagnósticos da seleção integrada, o download da revisão e o relatório do analista ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
         "Carteira-Modelo e Lista de Diligência não são sinônimos: a primeira passou no "
         "portão de publicação, a segunda não — e a tela diz qual das duas você está vendo.",
         "A Carteira-modelo tem dois métodos de criação: Seleção integrada (padrão, com "
@@ -1567,6 +1580,7 @@ FLOW_EMPRESAS_EUA = FlowSpec(
         ),
     },
     notes=(
+        "O dossiê e o relatório do analista da Análise de Empresa ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
         "O universo americano do app é de ações operacionais. REIT, fundo, SPAC e "
         "preferencial ficam de fora por regra, não por falta de dado.",
     ),
@@ -2300,6 +2314,7 @@ FLOW_CONFIGURACOES = FlowSpec(
         ),
     },
     notes=(
+        "O Medir agora do Grau de Confiança, o Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
         "A tela é a mesma para todo mundo desde 12/10/2026: as nove abas aparecem para "
         "quem administra e para quem não administra. O que separa os dois é o dado que "
         "cada guarda entrega — a lista de usuários cadastrados, por exemplo, continua só "
@@ -2640,6 +2655,9 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
             "de sugerir conclusão antes da hora.",
         ),
     },
+    notes=(
+        "O score com os critérios avançados e o relatório do analista da Análise de Empresa ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+    ),
 )
 
 
@@ -2840,6 +2858,9 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
             "não tem como divergir dela.",
         ),
     },
+    notes=(
+        "O confronto com o modelo, a visão geral e a análise detalhada com o Portfolio Fit ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+    ),
 )
 
 

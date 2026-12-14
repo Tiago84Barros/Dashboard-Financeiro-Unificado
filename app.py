@@ -60,7 +60,8 @@ _APP_TEST_MODE = is_app_test_mode()
 MSG_STREAMLIT_DESLIGADO = (
     "O Dashboard Financeiro Unificado mudou para a versão web local. "
     "Para abrir, rode `scripts/abrir_app_web.bat` no computador do app e "
-    "use http://127.0.0.1:5173 no navegador."
+    "use http://127.0.0.1:5173 no navegador. O que ainda não chegou à web "
+    "abre no modo legado: `scripts/abrir_streamlit_legado.bat`."
 )
 if not _APP_TEST_MODE and os.environ.get("APP4_STREAMLIT_LEGADO", "").strip() != "1":
     st.title("📊 Dashboard Financeiro Unificado")

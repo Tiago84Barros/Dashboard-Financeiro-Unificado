@@ -28,7 +28,7 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 NOTA_STREAMLIT = ("A análise qualitativa por LLM e os relatórios por empresa "
-                  "continuam no Streamlit (Empresas B3 → 🧠 Avaliação de Portfólio).")
+                  "continuam no modo legado (Streamlit), em Empresas B3 → 🧠 Avaliação de Portfólio.")
 
 _TTL_S = 60.0
 _cache: dict[tuple, tuple[float, Any]] = {}

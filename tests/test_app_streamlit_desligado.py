@@ -46,8 +46,8 @@ def _executar(monkeypatch, valor: str | None):
     fake = _StreamlitDoAviso()
     autenticou: list[bool] = []
     instalar_stubs_de_bootstrap(monkeypatch, fake)
-    from types import SimpleNamespace
     import sys
+    from types import SimpleNamespace
 
     monkeypatch.setitem(
         sys.modules,
@@ -86,3 +86,17 @@ def test_o_lancador_citado_no_aviso_existe():
     texto = lancador.read_text(encoding="utf-8")
     assert "dev_web.py" in texto
     assert "127.0.0.1:5173" in texto
+
+
+def test_o_aviso_aponta_o_atalho_do_modo_legado(monkeypatch):
+    fake, _ = _executar(monkeypatch, None)
+    assert "scripts/abrir_streamlit_legado.bat" in fake.infos[0]
+
+
+def test_o_atalho_do_modo_legado_liga_a_variavel_antes_do_streamlit():
+    from pathlib import Path
+
+    texto = Path("scripts/abrir_streamlit_legado.bat").read_text(encoding="utf-8")
+    liga = texto.index("set APP4_STREAMLIT_LEGADO=1")
+    roda = texto.index("streamlit run app.py")
+    assert liga < roda

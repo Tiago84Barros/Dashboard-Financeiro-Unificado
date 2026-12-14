@@ -25,7 +25,7 @@ export const baseInvFixture: BaseInvest = {
         { id: "alertas", rotulo: "🔔 Alertas", disponivel: true },
         { id: "stress", rotulo: "🌪️ Stress", disponivel: true },
       ],
-      nota_subaba: "Esta subaba ainda está no Streamlit." },
+      nota_subaba: "Esta subaba ainda está no modo legado (Streamlit)." },
     { id: "inteligencia", rotulo: "🧠 Inteligência", disponivel: true },
     { id: "imposto_renda", rotulo: "🧾 Imposto de Renda", disponivel: true },
   ],

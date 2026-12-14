@@ -20,7 +20,7 @@ from api.investimentos_payload import _json_seguro
 
 TITULO = "🚀 Criação de Portfólio"
 NOTA_STREAMLIT = ("Gerar o portfólio e salvar a carteira-padrão continuam no "
-                  "Streamlit (Empresas B3 → 🚀 Criação de Portfólio) por enquanto. "
+                  "modo legado (Streamlit), em Empresas B3 → 🚀 Criação de Portfólio. "
                   "Aqui você monta e confere a configuração.")
 AVISO_GATE_QUALI = ("O parecer qualitativo (LLM) fica desligado na versão web: "
                     "ela não chama IA.")

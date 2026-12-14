@@ -143,7 +143,7 @@ function Fila({ dados }: { dados: Restricoes }) {
         <Ficha item={item} />
         <p role="note" className="text-sm" style={estiloSuave}>
           A decisão sobre o item (aceitar, corrigir ou acompanhar) e o atalho para corrigir com o Claude Code
-          continuam no app Streamlit: eles gravam no log.
+          continuam no modo legado (Streamlit): eles gravam no log.
         </p>
       </Banda>
     </div>

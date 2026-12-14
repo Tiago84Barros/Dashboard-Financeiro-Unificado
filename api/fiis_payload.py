@@ -37,10 +37,10 @@ proteger_logger(_log)
 
 NOTA = ("Na web, esta tela lê as quatro abas: FIIs Disponíveis, Busca de ativo, "
         "Carteira-modelo e Retrospectiva; a carteira-modelo também se salva aqui. "
-        "O mapa de correlação e o relatório do analista seguem no Streamlit; "
+        "O mapa de correlação e o relatório do analista seguem no modo legado (Streamlit); "
         "o chat da Carteira-modelo conversa aqui, na própria aba, e o chat do FII conversa aqui, "
         "na Busca de ativo.")
-NOTA_RELATORIO = ("O relatório do analista deste FII segue no Streamlit, "
+NOTA_RELATORIO = ("O relatório do analista deste FII segue no modo legado (Streamlit), "
                   "na aba 🔎 Busca de ativo.")
 AVISO_TICKER_FORA = "{tk} não está entre os FIIs da vitrine; a busca mostra o primeiro da lista."
 AVISO_FALHA_VALIDACAO = "A validação da metodologia de FIIs não pôde ser lida agora."

@@ -92,7 +92,7 @@ describe("🧭 Restrições (só leitura)", () => {
     expect(ficha).toHaveTextContent("AAAA3")
     expect(ficha).toHaveTextContent("Nota sintética.")
     expect(ficha).toHaveTextContent("reincidente")
-    expect(screen.getByText(/continuam no app Streamlit/)).toBeInTheDocument()
+    expect(screen.getByText(/continuam no modo legado \(Streamlit\)/)).toBeInTheDocument()
   })
 
   it("clicar numa linha troca a ficha; texto com HTML aparece como texto", async () => {

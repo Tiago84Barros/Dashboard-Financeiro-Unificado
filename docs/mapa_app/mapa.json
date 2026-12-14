@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "12/12/2026",
+  "data_mapa": "14/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -291,7 +291,7 @@
     {
       "nome": "Controle Financeiro",
       "resumo": "Lançar, conferir e analisar receitas, despesas e cartão",
-      "explicacao": "Tela do dia a dia do dinheiro: você escolhe o mês, lança entradas e saídas pela barra lateral e navega por sete abas (Dashboard, Análises, Tabelas, A pagar e receber, Cartão de Crédito, IPCA Pessoal e IPCA Pessoal v2). Dá para corrigir lançamentos, conferir extratos importados, categorizar compras do cartão e conversar com um assistente de IA. A importação do extrato do banco e da fatura do cartão não fica aqui: é feita em Configurações → Atualização de dados → Controle Financeiro.",
+      "explicacao": "Tela do dia a dia do dinheiro: você escolhe o mês, lança entradas e saídas pelo botão Novo lançamento e navega por cinco abas (Dashboard, Análises, Tabelas, Cartão de Crédito e IPCA Pessoal v2). As abas A pagar e receber e IPCA Pessoal (a primeira versão) ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat. Dá para corrigir lançamentos, conferir extratos importados, categorizar compras do cartão e conversar com um assistente de IA. A importação do extrato do banco e da fatura do cartão não fica aqui: é feita em Configurações → Atualização de dados → Controle Financeiro.",
       "so_admin": false,
       "filhos": [
         {
@@ -311,7 +311,7 @@
         {
           "nome": "Novo lançamento",
           "resumo": "Formulário na barra lateral para registrar movimentos",
-          "explicacao": "Formulário que aparece na barra lateral esquerda enquanto esta tela está aberta, para registrar uma entrada, saída ou aplicação feita pela conta. Em 'Situação', 'Pago' grava o que já aconteceu e 'Previsto' grava uma conta a pagar ou a receber com a data como vencimento; 'Repetir todo mês' cria a série mensal (só para previsto). Previsto não entra nos totais do mês até receber a baixa. Logo acima, em 'Filtros', aparece só o mês escolhido, como lembrete. Compras no cartão de crédito não são lançadas aqui: entram pela importação da fatura.",
+          "explicacao": "Botão no alto da tela que abre o formulário para registrar uma entrada, saída ou aplicação feita pela conta. Em 'Situação', 'Pago' grava o que já aconteceu e 'Previsto' grava uma conta a pagar ou a receber com a data como vencimento; 'Repetir todo mês' cria a série mensal (só para previsto). Na web o formulário grava só o 'Pago'; o 'Previsto' e a série mensal ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat. Previsto não entra nos totais do mês até receber a baixa. Compras no cartão de crédito não são lançadas aqui: entram pela importação da fatura.",
           "so_admin": false,
           "filhos": [
             {
@@ -537,7 +537,7 @@
         {
           "nome": "A pagar e receber",
           "resumo": "Contas previstas, vencimentos e saldo projetado",
-          "explicacao": "Lista as contas a pagar e a receber em aberto (lançadas como 'Previsto' na barra lateral), por vencimento. No alto, quantos previstos venceram sem baixa e quanto há a pagar e a receber nos próximos 30 dias. A tabela soma cada previsto ao saldo das contas de movimentação e mostra o saldo depois de cada um, no horizonte de 30, 60 ou 90 dias; previsto vencido entra como se fosse pago hoje. Embaixo, escolha um previsto para dar baixa (data e valor pago) ou excluir. Ao importar o extrato, o movimento de mesmo valor perto do vencimento dá a baixa sozinho.",
+          "explicacao": "Fica no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat. Lista as contas a pagar e a receber em aberto (lançadas como 'Previsto' na barra lateral), por vencimento. No alto, quantos previstos venceram sem baixa e quanto há a pagar e a receber nos próximos 30 dias. A tabela soma cada previsto ao saldo das contas de movimentação e mostra o saldo depois de cada um, no horizonte de 30, 60 ou 90 dias; previsto vencido entra como se fosse pago hoje. Embaixo, escolha um previsto para dar baixa (data e valor pago) ou excluir. Ao importar o extrato, o movimento de mesmo valor perto do vencimento dá a baixa sozinho.",
           "so_admin": false
         },
         {
@@ -673,7 +673,7 @@
         {
           "nome": "IPCA Pessoal",
           "resumo": "Sua inflação × IPCA oficial em 12 meses",
-          "explicacao": "Calcula a inflação da sua cesta de consumo nos últimos 12 meses e põe ao lado do IPCA oficial do IBGE. O peso de cada categoria vem do seu gasto; a variação de preço vem dos seus gastos repetidos (como condomínio e conta de luz) ou, na falta deles, do grupo equivalente do IPCA. Mostra a contribuição de cada categoria, a comparação dos seus pesos com os do IBGE e uma explicação da conta.",
+          "explicacao": "Fica no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat. Calcula a inflação da sua cesta de consumo nos últimos 12 meses e põe ao lado do IPCA oficial do IBGE. O peso de cada categoria vem do seu gasto; a variação de preço vem dos seus gastos repetidos (como condomínio e conta de luz) ou, na falta deles, do grupo equivalente do IPCA. Mostra a contribuição de cada categoria, a comparação dos seus pesos com os do IBGE e uma explicação da conta.",
           "so_admin": false
         },
         {
@@ -737,7 +737,7 @@
     {
       "nome": "Investimentos",
       "resumo": "Sua carteira: resumo, histórico, análises, IA e imposto",
-      "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No topo aparecem a data de referência dos números, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas.",
+      "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No topo aparecem a data de referência dos números, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas. O botão Gerar dossiê da classe e, na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada com o Portfolio Fit ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -1610,7 +1610,7 @@
     {
       "nome": "Empresas B3",
       "resumo": "Estudar ações brasileiras e montar carteiras",
-      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis.",
+      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Gerar e salvar a carteira da Criação de Portfólio, a análise por LLM da Avaliação de Portfólio, o score com critérios avançados e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -2161,7 +2161,7 @@
     {
       "nome": "Empresas Americanas",
       "resumo": "Ações dos EUA: pesquisar, comparar e montar carteira",
-      "explicacao": "Área dedicada às ações da bolsa americana (NYSE, Nasdaq e AMEX), com números oficiais das empresas. No topo há quatro botões que funcionam como abas e seguem um caminho: conhecer as empresas, estudar uma delas, montar uma carteira e avaliar essa carteira. É ferramenta de estudo, não recomendação de compra.",
+      "explicacao": "Área dedicada às ações da bolsa americana (NYSE, Nasdaq e AMEX), com números oficiais das empresas. No topo há quatro botões que funcionam como abas e seguem um caminho: conhecer as empresas, estudar uma delas, montar uma carteira e avaliar essa carteira. É ferramenta de estudo, não recomendação de compra. O dossiê e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -2542,7 +2542,7 @@
     {
       "nome": "Seleção de FIIs",
       "resumo": "Fundos imobiliários: explorar, estudar e montar carteira",
-      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026.",
+      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O mapa de correlação, os diagnósticos da seleção integrada, o download da revisão e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -2990,7 +2990,7 @@
     {
       "nome": "Configurações",
       "resumo": "Ajustes, envio de arquivos e saúde do app",
-      "explicacao": "A tela se chama Central de Configurações e tem nove abas. Nela você ajusta sua conta, envia os arquivos do cartão, do banco e das corretoras, acompanha se os dados de mercado estão em dia, cuida da segurança, abre este mapa e consulta o guia do app. Desde 12/10/2026 todas as abas aparecem para todas as pessoas; só três blocos da aba Segurança são exclusivos do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de conta. Criar conta não é daqui: desde 14/11/2026 qualquer pessoa cria a própria conta na tela de login.",
+      "explicacao": "A tela se chama Central de Configurações e tem nove abas. Nela você ajusta sua conta, envia os arquivos do cartão, do banco e das corretoras, acompanha se os dados de mercado estão em dia, cuida da segurança, abre este mapa e consulta o guia do app. Desde 12/10/2026 todas as abas aparecem para todas as pessoas; só três blocos da aba Segurança são exclusivos do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de conta. Criar conta não é daqui: desde 14/11/2026 qualquer pessoa cria a própria conta na tela de login. O Medir agora do Grau de Confiança, o Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {

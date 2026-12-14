@@ -41,12 +41,12 @@ describe("Conciliação manual × extrato", () => {
       .toBe("⚠️ 2 possível(is) lançamento(s) em dobro no mês (R$ 349,90)")
   })
 
-  it("explica a tolerância em dias e manda remover a cópia no Streamlit", async () => {
+  it("explica a tolerância em dias e manda remover a cópia na edição da aba Tabelas", async () => {
     mockarApi({ conciliacao: conciliacaoSintetica })
     render(<Conciliacao ano={2026} mes={12} />)
     const txt = (await screen.findByText(/a até 3 dias/)).textContent ?? ""
-    expect(txt).toContain("remova a cópia manual no app")
-    expect(txt).toContain("Streamlit")
+    expect(txt).toContain("remova a cópia manual na edição de lançamentos da aba Tabelas")
+    expect(txt).not.toContain("Streamlit")
   })
 
   it("lista cada par: valor, conta, e as duas datas com descrição", async () => {

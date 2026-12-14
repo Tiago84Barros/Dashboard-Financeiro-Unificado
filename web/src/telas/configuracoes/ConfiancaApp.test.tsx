@@ -42,10 +42,10 @@ const comMedicao = (m: Partial<MedicaoConfianca> = {}): Confianca => ({ ...base,
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Grau de Confiança", () => {
-  it("sem medição gravada, explica e manda medir no Streamlit, sem botão de medir", async () => {
+  it("sem medição gravada, explica e manda medir no modo legado, sem botão de medir", async () => {
     const api = mockarApi({ confianca: { ...base, medicao: null } })
     render(<ConfiancaApp />)
-    expect(await screen.findByText(/Nenhuma medição gravada ainda/)).toBeInTheDocument()
+    expect((await screen.findByText(/Nenhuma medição gravada ainda/)).textContent).toContain("no modo legado (Streamlit)")
     expect(api.ultima("confianca")?.pathname).toBe("/api/configuracoes/confianca")
     expect(screen.queryByRole("button")).toBeNull()
   })

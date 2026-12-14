@@ -32,7 +32,7 @@ SO_ADMIN_EXCLUIR = "Excluir uma conta é ação de quem administra o aplicativo.
 LOGADOS_FORA_DA_WEB = (
     "Quem está logado agora é contado pelo servidor do Streamlit, em memória. "
     "A API local é outro programa e não enxerga essas sessões: a contagem "
-    "continua no app Streamlit."
+    "continua no modo legado (Streamlit)."
 )
 
 
