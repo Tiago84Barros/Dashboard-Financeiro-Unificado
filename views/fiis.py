@@ -27,6 +27,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import core.market_read as _mr
 from core import carteira_padrao_versoes as _versoes
 from core import chat_carteira_fii_fluxo as fluxo_chat_fii
+from core import fii_carteira_gravacao as _fgr
 from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
 from core import fii_metodo_liquidez as _fml
@@ -46,16 +47,13 @@ from core.fii_exigencia_cedente import (
     nota_de_concentracao,
 )
 from core.fii_integrated_model import (
-    INTEGRATED_MODEL_VERSION,
     ColunasDeElegibilidadeAusentes,
     IntegratedEligibilityPolicy,
     apply_integrated_eligibility,
 )
 from core.fii_methodology import (
-    FORMULA_VERSION,
     METHODOLOGY_VERSION,
     MacroScenario,
-    classify_macro_regime,
     evaluate_publication_gate,
     score_fiis_by_type,
 )
@@ -1561,40 +1559,11 @@ def _mostrar_resultado_liquidez(montagem: dict) -> None:
         return
     _sugestao_de_aporte_liquidez(resultado["pesos"])
     _render_save_portfolio(
-        [{"ticker": item["ticker"], "peso": item["peso"], "tipo": item.get("tipo"),
-          "segmento": item.get("segmento"), "nome": item.get("nome"),
-          "score": None, "dy_12m": item.get("dy_12m"), "pvp": item.get("pvp")}
-         for item in resultado["carteira"]],
-        {"metodo": _fml.METODO_ID, "regra": resultado["regra"],
-         "medida": resultado["medida"], "status_da_regra": status,
-         "controles": [{"chave": c["chave"], "situacao": c["situacao"]}
-                       for c in resultado["controles"]],
-         "snapshot_as_of": montagem["snapshot_as_of"],
-         "data_formacao": montagem["data_formacao"],
-         "proxima_revisao": _fml.proxima_revisao(
-             formacao, resultado["regra"]["revisao_meses"]).isoformat()},
-        {"eligible_count": resultado["n_elegiveis"],
-         "universe_count": resultado["n_universo"],
-         "effective_assets": len(resultado["pesos"])},
+        *_fgr.payload_liquidez(resultado, snapshot_as_of=montagem["snapshot_as_of"],
+                               data_formacao=montagem["data_formacao"]),
         key="fii_save_model_liquidez",
-        motivos=_motivos_da_regra_liquidez(resultado),
+        motivos=_fgr.motivos_liquidez(resultado),
     )
-
-
-def _motivos_da_regra_liquidez(resultado: dict) -> list[str]:
-    """O que a gravação precisa registrar: a regra foi medida contra o IFIX e
-    não passou (hipótese 4, ``docs/metodologia_fii_safras_carteira.md``)."""
-    motivos = ["regra de diversificação reprovada contra o IFIX: nas safras de "
-               "2020 a 2025 rendeu 2,4 p.p. por ano abaixo dele (intervalo de "
-               "95% de −5,3 a +0,5)"]
-    if resultado["status"] == "incompleta":
-        motivos.append(f"carteira com {len(resultado['pesos'])} fundos, abaixo do "
-                       f"alvo de {resultado['regra']['n_alvo']}")
-    sem_dados = [c["rotulo"].lower() for c in resultado["controles"]
-                 if c["situacao"] == "sem dados"]
-    if sem_dados:
-        motivos.append("tetos não aplicados por falta de dado: " + ", ".join(sem_dados))
-    return motivos
 
 
 def _posicoes_fii_do_usuario() -> tuple[dict[str, float] | None, str | None,
@@ -2128,13 +2097,6 @@ def _carteira_integrada(preferences: dict):
         with explanation_cols[index % 2]:
             st.markdown(_selection_card_html(explanation, expanded=index < 2),
                         unsafe_allow_html=True)
-    port = [{"ticker": item["ticker"], "peso": item["weight"], "tipo": item["tipo"],
-             "score": item["type_score"], "dy_12m": item.get("dy_12m"),
-             "pvp": item.get("pvp"), "segmento": item.get("sector"),
-             "macro_impact": item.get("macro_impact"),
-             "macro_score_adjustment": item.get("macro_score_adjustment"),
-             "weight_before_macro": item.get("weight_before_macro")}
-            for item in items]
     st.session_state["fii_port"] = weights
     _render_portfolio_history_diagnostics(weights, returns)
     _render_fii_chat(
@@ -2147,31 +2109,11 @@ def _carteira_integrada(preferences: dict):
         prices=report_prices,
         scenario_provenance=scenario_provenance,
     )
+    # Do log local: no caminho da revisão `result` é substituído.
     _render_save_portfolio(
-        port, {"metodo": "fii_integrated_v6_5", "model_version": INTEGRATED_MODEL_VERSION,
-               "strategy_id": LIVE_PORTFOLIO_STRATEGY_ID,
-               "methodology_version": METHODOLOGY_VERSION,
-               "formula_version": FORMULA_VERSION,
-               "regime": classify_macro_regime(scenario),
-               "macro_mode": result.get("macro_mode"),
-               "macro_snapshot": macro_snapshot.to_payload() if macro_snapshot else None,
-               "macro_as_of": (
-                   macro_snapshot.as_of.isoformat() if macro_snapshot else None
-               ),
-               "macro_coverage": result.get("macro_coverage"),
-               "scenario": scenario.__dict__, "policy": result.get("policy"),
-               "eligibility": eligibility.get("policy"),
-               "correlation_penalty": result.get("correlation_penalty"),
-               # Do log local: no caminho da revisão `result` é substituído.
-               **veredito.log_para_payload(intel_log)},
-        {"trailing_yield_12m": result["trailing_yield_12m"],
-         "expected_yield": result["expected_yield"],
-         "effective_assets": result["effective_assets"],
-         "scenario_returns": result["scenario_returns"],
-         "correlation_risk": result.get("correlation_risk"),
-         "correlation_coverage": corr_coverage,
-         "average_confidence": average_confidence,
-         "eligible_count": eligibility["eligible_count"]}, key="fii_save_model_integrated_v6_5")
+        *_fgr.payload_integrada(result, scenario=scenario, macro_snapshot=macro_snapshot,
+                                eligibility=eligibility, intel_log=intel_log),
+        key="fii_save_model_integrated_v6_5")
     return table_slot, show, specific_metrics
 
 
@@ -2181,15 +2123,10 @@ def motivos_do_bloqueio_de_publicacao() -> list[str]:
     Lista vazia = publicável. Junta os bloqueios do motor (``result``) e do
     portão de investibilidade, na ordem em que a tela os calcula.
     """
-    gate = st.session_state.get("fii_investable_publication_gate")
-    if gate is None:
-        return ["os gates de publicação não foram calculados nesta execução"]
-    motivos = list(st.session_state.get("fii_portfolio_blockers") or [])
-    motivos += list(getattr(gate, "reasons", ()) or ())
-    if not motivos and not (gate.can_publish_recommendation and st.session_state.get(
-            "fii_portfolio_can_publish", False)):
-        motivos.append("carteira não marcada como publicável pelo motor")
-    return list(dict.fromkeys(motivos))
+    return _fgr.motivos_de_publicacao(
+        st.session_state.get("fii_investable_publication_gate"),
+        st.session_state.get("fii_portfolio_blockers"),
+        bool(st.session_state.get("fii_portfolio_can_publish", False)))
 
 
 def _render_save_portfolio(port: list[dict], params: dict, metrics: dict,
@@ -2215,17 +2152,13 @@ def _render_save_portfolio(port: list[dict], params: dict, metrics: dict,
     cs1, cs2 = st.columns([3, 1])
     with cs1:
         st.markdown(_info_card_html(
-            "Publicação da carteira-modelo",
-            "Ao salvar, o Dashboard Geral e o Portfólio Global passam a usar "
-            "exatamente estes ativos e pesos.",
-            accent="#F6C90E",
+            _fgr.TITULO_PUBLICACAO, _fgr.TEXTO_PUBLICACAO, accent="#F6C90E",
         ), unsafe_allow_html=True)
         if motivos:
             st.warning(
-                "**Esta carteira não passou nos gates da metodologia:**\n\n"
+                f"**{_fgr.TITULO_MOTIVOS}**\n\n"
                 + "\n".join(f"- {motivo}" for motivo in motivos)
-                + "\n\nVocê ainda pode salvá-la; ela fica marcada como "
-                "salva **sem aprovação da metodologia**."
+                + f"\n\n{_fgr.RODAPE_MOTIVOS}"
             )
         try:
             from core.fii_portfolio_model import load_active_fii_portfolio_model
@@ -2237,28 +2170,16 @@ def _render_save_portfolio(port: list[dict], params: dict, metrics: dict,
     with cs2:
         ciente = True
         if motivos:
-            ciente = st.checkbox(
-                "Entendo os motivos acima e quero salvar mesmo assim.",
-                key=f"{key}_ciente",
-            )
-        params_gravados = {
-            **params,
-            "publication_status": "diligence_override" if motivos else "publishable",
-            "publication_blockers": motivos,
-        }
+            ciente = st.checkbox(_fgr.ROTULO_CIENTE, key=f"{key}_ciente")
+        params_gravados = _fgr.params_gravados(params, motivos)
         st.button(
-            "💾 Salvar carteira-modelo", width="stretch",
+            _fgr.ROTULO_SALVAR, width="stretch",
             type="primary", key=key, disabled=not port or not ciente,
-            help=("Marque a confirmação ao lado para salvar."
-                  if motivos and not ciente else None),
+            help=(_fgr.AJUDA_CIENTE if motivos and not ciente else None),
             on_click=_gravacao.ao_clicar_gravar(
                 key,
                 lambda: _salvar_carteira_modelo_fii(port, params_gravados, metrics),
-                sucesso=("Carteira-modelo salva, relida e verificada na mesma "
-                         "transação — já aparece no Dashboard Geral e no "
-                         "Portfólio Global. ID: {id}"),
-                falha=("Não foi possível salvar a carteira-modelo. Nenhuma "
-                       "substituição parcial foi mantida."),
+                sucesso=_fgr.SALVAR_SUCESSO, falha=_fgr.SALVAR_FALHA,
             ),
         )
         _gravacao.mostrar_resultado(key)

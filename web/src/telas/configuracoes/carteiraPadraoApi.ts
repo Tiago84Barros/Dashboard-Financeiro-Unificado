@@ -40,5 +40,13 @@ export interface RespostaSalvarUS { id: string; mensagem: string; carteira_salva
 export const salvarCarteiraPadraoUS = (controles: Record<string, string>, execucao: string) =>
   postarJson<RespostaSalvarUS>(`${BASE}/us/salvar`, { controles, execucao })
 
+export type RespostaSalvarFII = RespostaSalvarUS
+
+/** 💾 Salvar carteira-modelo (FIIs, os dois modos): o id que a montagem devolveu em
+ *  `gravacao` e a caixa de ciência dos motivos de publicação. A API grava a carteira que ela
+ *  mesma guardou daquela montagem; nada da carteira sai daqui. */
+export const salvarCarteiraPadraoFII = (execucao: string, ciente: boolean) =>
+  postarJson<RespostaSalvarFII>(`${BASE}/fii/salvar`, { execucao, ciente })
+
 /** Muda quando a releitura traz outra lista: a escolha e a confirmação voltam ao início. */
 export const chaveDoHistorico = (d: HistoricoCarteiraPayload) => d.versoes.map((v) => v.id).join(",")

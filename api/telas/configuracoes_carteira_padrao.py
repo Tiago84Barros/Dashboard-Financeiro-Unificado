@@ -11,6 +11,11 @@ Não pede ``confirmar``: a versão que ela substitui fica no histórico e volta
 pela restauração. O corpo leva os controles da execução que a tela mostrou,
 com os mesmos limites do GET ``/api/empresas-americanas/criacao/rodar``, e o
 id que o Rodar devolveu.
+
+A gravação da carteira-modelo de FIIs (``POST /fii/salvar``) segue a mesma
+regra: exige o token, não pede ``confirmar`` e leva o id que a montagem
+devolveu em ``gravacao``. ``ciente`` é a caixa "Entendo os motivos acima";
+com motivos de publicação, sem ela a gravação é recusada (422).
 """
 from __future__ import annotations
 
@@ -58,6 +63,12 @@ class CorpoSalvarUS(BaseModel):
     execucao: IdExecucao
 
 
+class CorpoSalvarFII(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    execucao: IdExecucao
+    ciente: bool = False
+
+
 class CorpoRestaurar(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model_id: IdVersao
@@ -82,3 +93,8 @@ def salvar_us(corpo: CorpoSalvarUS) -> dict[str, Any]:
         except ValueError as exc:
             raise imp.PedidoInvalido(str(exc)) from None
     return _rodar(acao)
+
+
+@router.post("/fii/salvar", dependencies=[Depends(exigir_token)])
+def salvar_fii(corpo: CorpoSalvarFII) -> dict[str, Any]:
+    return _rodar(lambda: cp.salvar_fii(corpo.execucao, corpo.ciente))

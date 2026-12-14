@@ -4,7 +4,9 @@ Modo "Diversificada por liquidez": a regra é a de
 ``core.fii_metodo_liquidez`` e os textos saem de ``core.fii_carteira_liquidez``,
 as mesmas casas da tela do Streamlit (``views/fiis.py::_carteira_por_liquidez``).
 
-A API não grava nada. Salvar a carteira-modelo segue no Streamlit. O modo
+A montagem não grava nada: guarda a carteira mostrada em ``api.fiis_gravacao``
+e devolve em ``gravacao`` o id que o botão **💾 Salvar carteira-modelo**
+reenvia (``api.carteira_padrao.salvar_fii``). O modo
 "Seleção integrada" mora em ``api.fiis_carteira_integrada`` (etapa 7c2). O que o Streamlit registra como
 lacuna (falha de leitura da vitrine, vitrine fora do prazo) vai aqui em
 ``falha`` e ``detalhes``.
@@ -18,22 +20,23 @@ from datetime import date
 from typing import Any
 
 import core.market_read as _mr
+from api import fiis_gravacao as _gravacao
 from api.comum import proteger_logger
 from api.investimentos_payload import _json_seguro
+from core import fii_carteira_gravacao as _fgr
 from core import fii_carteira_liquidez as _fcl
 from core import fii_metodo_liquidez as _fml
 
 _log = logging.getLogger("api")
 proteger_logger(_log)
 
-NOTA = ("Na web, a Carteira-modelo monta os dois modos: Seleção integrada e "
-        "Diversificada por liquidez. Salvar a carteira-modelo segue no Streamlit.")
-NOTA_INTEGRADA = ("Na Seleção integrada, o mapa de correlação, os diagnósticos do "
-                  "histórico e salvar seguem no Streamlit, na aba "
+NOTA = ("Na web, a Carteira-modelo monta e salva os dois modos: Seleção integrada "
+        "e Diversificada por liquidez.")
+NOTA_INTEGRADA = ("Na Seleção integrada, o mapa de correlação e os diagnósticos do "
+                  "histórico seguem no Streamlit, na aba "
                   "💼 Carteira-modelo da Seleção de FIIs.")
-NOTA_SALVAR = ("Salvar a carteira-modelo segue no Streamlit: lá a lista fica "
-               "guardada até a revisão. Aqui ela fica fixa enquanto a página "
-               "estiver aberta.")
+NOTA_SALVAR = ("A lista fica fixa enquanto a página estiver aberta. Salve a "
+               "carteira-modelo para guardá-la até a revisão.")
 AVISO_FALHA_INESPERADA = "A carteira por liquidez não pôde ser montada agora."
 MODO_INTEGRADO = "Seleção integrada"
 
@@ -123,7 +126,8 @@ def montar_liquidez(*, n_alvo: int, liquidez_mi: float, historico: int,
     """
     regra = _regra(n_alvo, liquidez_mi, historico, tetos)
     out: dict[str, Any] = {"falha": None, "detalhes": [], "avisos": [],
-                           "resultado": None, "textos": None, "nota_salvar": NOTA_SALVAR}
+                           "resultado": None, "textos": None, "nota_salvar": NOTA_SALVAR,
+                           "gravacao": None}
     try:
         inputs = _mr.load_fii_methodology_inputs()
     except Exception as exc:  # noqa: BLE001 - a tela diz que falhou, não some
@@ -157,6 +161,11 @@ def montar_liquidez(*, n_alvo: int, liquidez_mi: float, historico: int,
             "pulados_por_teto", "excluidos", "n_elegiveis", "n_universo", "regra")
     }
     out["textos"] = _textos_resultado(resultado, formacao, snapshot_as_of)
+    # O bloco do botão de salvar, com os mesmos argumentos da tela.
+    out["gravacao"] = _gravacao.bloco(
+        *_fgr.payload_liquidez(resultado, snapshot_as_of=snapshot_as_of,
+                               data_formacao=formacao.isoformat()),
+        _fgr.motivos_liquidez(resultado))
     return _json_seguro(out)
 
 

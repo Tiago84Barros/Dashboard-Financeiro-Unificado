@@ -14,6 +14,13 @@ expirou, em vez de recalcular uma carteira que ninguém viu. O que se grava sai
 de ``core.criacao_portfolio_eua.payload_carteira_padrao``, a regra do
 Streamlit.
 
+A gravação da carteira-modelo de FIIs (**💾 Salvar carteira-modelo** da aba
+💼 Carteira-modelo, nos dois modos) segue o mesmo princípio: a montagem guarda
+a carteira mostrada em ``api.fiis_gravacao`` e o botão reenvia o id. O que se
+grava e os motivos de publicação saem de ``core.fii_carteira_gravacao``, a
+regra que a tela do Streamlit também usa. Com motivos, a gravação exige a
+mesma ciência que a caixa de confirmação da tela.
+
 Tudo roda como o dono deste computador (``api.identidade``); a identidade
 nunca vem do cliente, e o core recusa a versão de outro usuário. Como no
 Streamlit, a tela recebe a recusa sem o texto da exceção.
@@ -27,11 +34,13 @@ from typing import Any, TypeVar
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from api import fiis_gravacao as _fii_gravacao
 from api.comum import proteger_logger
 from api.configuracoes_importacao import Indisponivel, PedidoInvalido
 from api.identidade import como_dono
 from core import b3_portfolio_model as _b3
 from core import carteira_padrao_versoes as versoes
+from core import fii_carteira_gravacao as _fgr
 from core import fii_portfolio_model as _fii
 from core import portao_inteligencia_texto as portao
 from core import us_portfolio_model as _us
@@ -138,6 +147,9 @@ RODE_DE_NOVO = ("O resultado desta criação não está mais guardado. Rode a cr
                 "de novo antes de salvar: assim se grava a carteira que está na tela.")
 SEM_CARTEIRA = "Nenhuma carteira montada para salvar."
 FONTE_OFFLINE = "O armazém americano está fora do ar: não há carteira para salvar."
+MONTE_DE_NOVO_FII = ("A carteira desta montagem não está mais guardada. Monte a "
+                     "carteira de novo antes de salvar: assim se grava a que está "
+                     "na tela.")
 
 
 def _motivo_para_nao_gravar(result: Mapping[str, Any]) -> str | None:
@@ -203,3 +215,42 @@ def salvar_us(brutos: Mapping[str, object], execucao: str) -> dict[str, Any]:
     model_id = str(model_id)
     return {"id": model_id, "mensagem": cr.SALVAR_SUCESSO.format(id=model_id[:8]),
             "carteira_salva": criacao._carteira_salva(result["holdings"])}
+
+
+def salvar_fii(execucao: str, ciente: bool) -> dict[str, Any]:
+    """Botão **💾 Salvar carteira-modelo** da Seleção de FIIs, nos dois modos.
+
+    ``execucao`` é o id que a montagem devolveu em ``gravacao``. Só grava a
+    carteira guardada daquela montagem; expirada, pede para montar de novo.
+    Com motivos de publicação, exige ``ciente`` como a caixa da tela, e o
+    modelo salvo leva ``publication_status`` e ``publication_blockers``. A
+    resposta traz o resumo da carteira salva já relido."""
+    guardado = _fii_gravacao.ler(execucao)
+    if guardado is None:
+        raise PedidoInvalido(MONTE_DE_NOVO_FII)
+    port, params, metrics, motivos = (guardado["port"], guardado["params"],
+                                      guardado["metrics"], guardado["motivos"])
+    if not port:
+        raise PedidoInvalido(SEM_CARTEIRA)
+    if motivos and not ciente:
+        raise PedidoInvalido(_fgr.AJUDA_CIENTE)
+    params_gravados = _fgr.params_gravados(params, motivos)
+    try:
+        model_id = como_dono(lambda: _fii.save_fii_portfolio_model(
+            port, params_gravados, metrics))
+    except PermissionError:
+        raise
+    except SQLAlchemyError as exc:
+        _log.warning("gravação da carteira-modelo FII: falha no banco (%s)",
+                     type(exc).__name__)
+        raise Indisponivel(_fgr.SALVAR_FALHA) from None
+    except (ValueError, RuntimeError) as exc:
+        _log.warning("gravação da carteira-modelo FII recusada (%s)", type(exc).__name__)
+        raise PedidoInvalido(_fgr.SALVAR_FALHA) from None
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("gravação da carteira-modelo FII: falha (%s)", type(exc).__name__)
+        raise Indisponivel(_fgr.SALVAR_FALHA) from None
+    _limpar_caches_da_api("fii")
+    model_id = str(model_id)
+    return {"id": model_id, "mensagem": _fgr.SALVAR_SUCESSO.format(id=model_id[:8]),
+            "carteira_salva": _fii_gravacao.resumo(port)}

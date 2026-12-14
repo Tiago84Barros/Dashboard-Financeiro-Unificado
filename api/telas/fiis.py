@@ -49,7 +49,8 @@ def fiis_carteira_liquidez_montar(
     teto_fundo: _Teto, teto_administrador: _Teto, teto_tipo: _Teto,
     teto_segmento: _Teto, teto_inquilino: _Teto, teto_devedor: _Teto,
 ) -> dict:
-    """Monta a carteira com a vitrine de agora. Só lê; nada é salvo."""
+    """Monta a carteira com a vitrine de agora. Não grava: guarda a carteira
+    mostrada para o botão de salvar (`POST /api/configuracoes/carteira-padrao/fii/salvar`)."""
     tetos = {"teto_fundo": teto_fundo, "teto_administrador": teto_administrador,
              "teto_tipo": teto_tipo, "teto_segmento": teto_segmento,
              "teto_inquilino": teto_inquilino, "teto_devedor": teto_devedor}
@@ -124,7 +125,8 @@ def preferencias_integrada(criterios: CriteriosIntegrada) -> dict:
 def fiis_carteira_integrada_montar(
     criterios: Annotated[CriteriosIntegrada, Query()],
 ) -> dict:
-    """Monta a Seleção integrada com a vitrine de agora. Só lê; nada é salvo."""
+    """Monta a Seleção integrada com a vitrine de agora. Não grava: guarda a
+    carteira mostrada para o botão de salvar (`POST /api/configuracoes/carteira-padrao/fii/salvar`)."""
     return integrada.montar_integrada(preferencias_integrada(criterios))
 
 

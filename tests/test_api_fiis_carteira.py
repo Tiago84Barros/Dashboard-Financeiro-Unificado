@@ -94,10 +94,32 @@ def test_parametros_mudam_a_carteira():
     assert all(p == pytest.approx(.1) for p in out["resultado"]["pesos"].values())
 
 
+def test_montar_guarda_para_o_botao_a_mesma_carteira_da_tela(monkeypatch):
+    """O bloco ``gravacao`` aponta para a carteira mostrada; nada é gravado."""
+    from api import fiis_gravacao
+    from core import fii_carteira_gravacao as fgr
+    fiis_gravacao.limpar()
+    monkeypatch.setattr(fiis_gravacao, "resumo", lambda port: None)
+    gravou: list[int] = []
+    monkeypatch.setattr("core.fii_portfolio_model.save_fii_portfolio_model",
+                        lambda *_a, **_k: gravou.append(1))
+    out = cliente.get("/api/fiis/carteira/liquidez/montar", params=_params()).json()
+    bloco = out["gravacao"]
+    assert bloco is not None and bloco["textos"]["botao"] == fgr.ROTULO_SALVAR
+    guardado = fiis_gravacao.ler(bloco["execucao"])
+    assert [i["ticker"] for i in guardado["port"]] == [
+        c["ticker"] for c in out["resultado"]["carteira"]]
+    assert guardado["params"]["data_formacao"] == out["data_formacao"]
+    assert guardado["motivos"] == bloco["motivos"]
+    assert gravou == []
+    fiis_gravacao.limpar()
+
+
 def test_inviavel_lista_os_motivos_sem_pesos(monkeypatch):
     _vitrine(monkeypatch, "inviavel")
     out = cliente.get("/api/fiis/carteira/liquidez/montar", params=_params()).json()
     assert out["resultado"]["status"] == "inviavel"
+    assert out["gravacao"] is None
     assert out["resultado"]["pesos"] == {}
     assert out["textos"]["texto_status"] == "Nenhum peso foi gerado."
     assert out["textos"]["lista_status"]

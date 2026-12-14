@@ -3,11 +3,13 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas, moeda, valido } from "@/lib/format"
+import { useState } from "react"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarAporteLiquidez, buscarCarteiraSpec, montarCarteiraLiquidez } from "./api"
 import { CarteiraIntegrada } from "./CarteiraIntegrada"
 import { Entrada } from "./Entrada"
+import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
 import type { Campo, MemoriaCarteiraFii, Valores } from "./memoriaCarteira"
 import type {
   AporteLiquidez, CarteiraSpec, CompraAporte, ControleCarteira, ExcluidoCarteira, FundoCarteira,
@@ -15,9 +17,10 @@ import type {
 } from "./tipos"
 
 // Aba 💼 Carteira-modelo: seletor "Método de criação" e o modo "Diversificada por liquidez"
-// (etapa 7c1); o modo "Seleção integrada" (7c2) mora em CarteiraIntegrada.tsx. Só leitura: os
-// critérios vão na URL de um GET, a API monta com a mesma regra do Streamlit e devolve tudo
-// pronto. Nada é salvo; salvar a carteira-modelo segue no Streamlit.
+// (etapa 7c1); o modo "Seleção integrada" (7c2) mora em CarteiraIntegrada.tsx. Os critérios
+// vão na URL de um GET, a API monta com a mesma regra do Streamlit e devolve tudo pronto,
+// inclusive o id da carteira guardada para o 💾 Salvar carteira-modelo (SalvarCarteiraFii.tsx),
+// o único POST desta aba além do histórico de versões.
 // A montagem mora em `useMemoriaCarteiraFii` (memoriaCarteira.ts), chamado pela tela acima
 // das abas: `Abas` desmonta a aba inativa, e a carteira montada tem de sobreviver à troca.
 
@@ -46,7 +49,7 @@ const assinatura = (v: Valores) => JSON.stringify(Object.entries(v).sort(([a], [
 
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-function CarteiraLiquidez({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }) {
+function CarteiraLiquidez({ spec, mem, aoSalvar }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
   const { execucao, setExecucao } = mem
   const valores = mem.valores ?? spec.padrao
   const mudar = (chave: string, v: Campo) => mem.setValores((atual) => ({ ...(atual ?? spec.padrao), [chave]: v }))
@@ -115,7 +118,7 @@ function CarteiraLiquidez({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarte
         )}
         {execucao.tipo === "rodando" && <p role="status" className="text-sm" style={suave}>Montando a carteira…</p>}
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
-        {execucao.tipo === "pronto" && <Resultado m={execucao.m} mem={mem} />}
+        {execucao.tipo === "pronto" && <Resultado m={execucao.m} mem={mem} aoSalvar={aoSalvar} />}
       </div>
     </div>
   )
@@ -156,7 +159,7 @@ const colunasExcluidos: Coluna<ExcluidoCarteira>[] = [
   { chave: "motivo", rotulo: "Motivo", valor: (l) => l.motivo },
 ]
 
-function Resultado({ m, mem }: { m: MontagemLiquidez; mem: MemoriaCarteiraFii }) {
+function Resultado({ m, mem, aoSalvar }: { m: MontagemLiquidez; mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
   const r = m.resultado
   const t = m.textos
   return (
@@ -214,6 +217,8 @@ function Resultado({ m, mem }: { m: MontagemLiquidez; mem: MemoriaCarteiraFii })
             </details>
           )}
           {Object.keys(r.pesos).length > 0 && <Aporte pesos={r.pesos} mem={mem} />}
+          {/* Como no Streamlit, o 💾 Salvar vem depois da sugestão de aporte. */}
+          {m.gravacao && <SalvarCarteiraFii key={m.gravacao.execucao} g={m.gravacao} aoSalvar={aoSalvar} />}
         </>
       )}
       <DetalhesTecnicos detalhes={m.detalhes} />
@@ -289,6 +294,9 @@ function ResultadoAporte({ a }: { a: AporteLiquidez }) {
 function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }) {
   const modo = mem.modo ?? spec.modo_padrao
   const integrada = modo !== spec.metodo_nome
+  // Salvar troca a versão ativa: o histórico abaixo relê a lista.
+  const [salvas, setSalvas] = useState(0)
+  const aoSalvar = () => setSalvas((n) => n + 1)
   return (
     <div className="space-y-4">
       <div>
@@ -306,10 +314,11 @@ function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }
         ))}
       </fieldset>
       {integrada && <p className="text-xs" style={suave}>{spec.nota_integrada}</p>}
-      {integrada ? <CarteiraIntegrada mem={mem} /> : <CarteiraLiquidez spec={spec} mem={mem} />}
+      {integrada ? <CarteiraIntegrada mem={mem} aoSalvar={aoSalvar} />
+        : <CarteiraLiquidez spec={spec} mem={mem} aoSalvar={aoSalvar} />}
       {/* A Seleção integrada parte dos pesos da carteira ativa: restaurar outra versão muda a
           montagem para os mesmos critérios, e o chat dela recusaria a conversa antiga. */}
-      <HistoricoCarteiraPadrao classe="fii" aoRestaurar={() => {
+      <HistoricoCarteiraPadrao key={salvas} classe="fii" aoRestaurar={() => {
         mem.novaRodadaIntegrada()
         mem.setExecucaoIntegrada({ tipo: "ocioso" })
       }} />
