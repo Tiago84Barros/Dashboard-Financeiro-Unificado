@@ -15,6 +15,11 @@ de FIIs. ``data_pipeline.market.fii_pit`` usa as mesmas funções.
 A resposta da B3 traz também o mês corrente, ainda aberto, com o valor do dia.
 Ele sairia datado no fim do mês (no futuro) e passaria por fechamento — por
 isso ``janela_meses_fechados`` corta no último mês encerrado.
+
+O mesmo endpoint serve o Ibovespa e o IDIV (os dois também em retorno total,
+com proventos reinvestidos na carteira teórica). ``baixar_indice_mensal`` e
+``gravar_indice_mensal`` recebem o índice; as funções ``*_ifix_*`` seguem como
+estavam e chamam as genéricas, para não haver duas cópias da conta.
 """
 from __future__ import annotations
 
@@ -26,6 +31,14 @@ from datetime import date, timedelta
 from typing import Any
 
 FONTE = "b3_official_ifix"
+
+# Índices que a régua de portfólios usa (core.regua_portfolio). Todos saem do
+# mesmo GetMonthlyEvolution, em retorno total.
+INDICES_B3 = ("IFIX", "IBOV", "IDIV")
+
+
+def fonte_do_indice(indice: str) -> str:
+    return f"b3_official_{indice.lower()}"
 URL_MENSAL = (
     "https://sistemaswebb3-listados.b3.com.br/"
     "indexStatisticsProxy/IndexCall/GetMonthlyEvolution/"
@@ -68,10 +81,17 @@ def parse_ifix_mensal(payload: Any, *, start: date, end: date) -> list[dict]:
 
 def baixar_ifix_mensal(start: date, end: date) -> tuple[list[dict], str]:
     """Consulta a B3 e devolve as linhas do intervalo e o hash do conteúdo."""
+    return baixar_indice_mensal("IFIX", start, end)
+
+
+def baixar_indice_mensal(indice: str, start: date, end: date) -> tuple[list[dict], str]:
+    """Evolução mensal oficial de ``indice`` (IFIX, IBOV, IDIV) no intervalo."""
     import requests
 
+    if indice not in INDICES_B3:
+        raise ValueError(f"índice fora da lista: {indice!r}")
     query = {
-        "index": "IFIX", "language": "pt-br",
+        "index": indice, "language": "pt-br",
         "dateInitial": start.isoformat(), "dateFinal": end.isoformat(),
     }
     encoded = base64.b64encode(
@@ -85,13 +105,20 @@ def baixar_ifix_mensal(start: date, end: date) -> tuple[list[dict], str]:
 
 def gravar_ifix_mensal(conn, rows: list[dict], content_hash: str) -> int:
     """UPSERT em ``market.historical_prices`` (a linha oficial prevalece no dia)."""
+    return gravar_indice_mensal(conn, "IFIX", rows, content_hash)
+
+
+def gravar_indice_mensal(conn, indice: str, rows: list[dict], content_hash: str) -> int:
+    """UPSERT de ``indice`` em ``market.historical_prices``, com a fonte oficial."""
     from sqlalchemy import text
 
+    if indice not in INDICES_B3:
+        raise ValueError(f"índice fora da lista: {indice!r}")
     if not rows:
         return 0
     conn.execute(text("""
         INSERT INTO market.assets (ticker,asset_type,exchange,currency,is_active)
-        VALUES ('IFIX','other','B3','BRL',true)
+        VALUES (:ticker,'other','B3','BRL',true)
         ON CONFLICT (ticker) DO UPDATE SET is_active=true,updated_at=now()
     """))
     payload = [{"date": r["date"].isoformat(), "value": float(r["value"])} for r in rows]
@@ -99,7 +126,7 @@ def gravar_ifix_mensal(conn, rows: list[dict], content_hash: str) -> int:
         INSERT INTO market.historical_prices (
             ticker,date,close,adjusted_close,source,knowledge_at,
             availability_quality,content_hash
-        ) SELECT 'IFIX',date,value,value,:fonte,
+        ) SELECT :ticker,date,value,value,:fonte,
                  (date::timestamp + interval '23 hours 59 minutes') AT TIME ZONE 'America/Sao_Paulo',
                  'verified_publication',:content_hash
         FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(date date,value numeric)
@@ -109,7 +136,9 @@ def gravar_ifix_mensal(conn, rows: list[dict], content_hash: str) -> int:
             source=EXCLUDED.source,knowledge_at=EXCLUDED.knowledge_at,
             availability_quality=EXCLUDED.availability_quality,
             content_hash=EXCLUDED.content_hash,updated_at=now()
-    """), {"rows": json.dumps(payload), "content_hash": content_hash, "fonte": FONTE})
+    """), {"rows": json.dumps(payload), "content_hash": content_hash,
+          "fonte": FONTE if indice == "IFIX" else fonte_do_indice(indice),
+          "ticker": indice})
     return len(rows)
 
 
