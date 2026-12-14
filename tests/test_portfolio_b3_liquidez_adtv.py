@@ -25,7 +25,7 @@ def _quadro(linhas, **erro):
 
 
 def _run_load_adtv(linhas, **erro):
-    with patch("views.portfolio_b3._mr._q_b3", return_value=_quadro(linhas, **erro)):
+    with patch("core.b3_geracao_carga._mr._q_b3", return_value=_quadro(linhas, **erro)):
         return _load_adtv.__wrapped__()
 
 

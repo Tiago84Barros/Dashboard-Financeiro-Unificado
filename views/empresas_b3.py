@@ -29,7 +29,22 @@ import core.b3_yfinance as _b3yf
 import core.data_quality as _dq
 import core.market_read as _mr  # séries do market.* (preços mensais ajustados) p/ backtest
 from core.b3_methodology import SCORE_VERSION
+from core.b3_precos_mensais import (  # noqa: F401 -- reexportado
+    _batch_yf_precos_mensais,
+    _period_to_years,
+)
 from core.b3_renda_sustentavel import enrich_decision_universe
+from core.b3_score_entrada import (  # noqa: F401 -- reexportado
+    _CAP_DEF,
+    _GAMMA_DEF,
+    _SOFT_DEF,
+    _cash_quality_engine,
+    _compute_score_entrada,
+    _consistency_engine,
+    _explicar_score_entrada,
+    _quality_engine,
+    _risk_engine,
+)
 
 # Score e reconstrução PIT moram em core/ (a web roda a geração sem o Streamlit).
 from core.b3_score_universo import (
@@ -45,16 +60,16 @@ from core.b3_score_universo import (
     _div_mes_sanitizado,  # noqa: F401 -- reexportado
     _get_pesos_setor,
     _mapa_sem_resiliencia,  # noqa: F401 -- reexportado
-    _marcar_degradacao,
+    _marcar_degradacao,  # noqa: F401 -- reexportado
     _norm_pesos,  # noqa: F401 -- reexportado
-    _percentile_score,
+    _percentile_score,  # noqa: F401 -- reexportado
     _prazo_publicacao_cvm,  # noqa: F401 -- reexportado
     _score_historico_ano_com_cobertura,  # noqa: F401 -- reexportado
     _score_universo,
     _score_value_usable,  # noqa: F401 -- reexportado
     _select_n_heuristica,  # noqa: F401 -- reexportado
     _weights_from_scores,  # noqa: F401 -- reexportado
-    _winsorize_series,
+    _winsorize_series,  # noqa: F401 -- reexportado
 )
 from core.b3_slopes import SLOPE_COLS, compute_slope_log, enrich_com_slopes
 from core.busca_empresa import buscar_empresas, normalizar_ticker
@@ -396,88 +411,6 @@ def _yf_precos(ticker: str) -> pd.DataFrame:
     return _b3yf.precos_diarios(ticker, yf)
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def _period_to_years(period: str) -> int | None:
-    """'10y'->10, '5y'->5, '1y'->1; None se não reconhecer (sem corte)."""
-    try:
-        p = str(period).strip().lower()
-        if p.endswith("y"):
-            return int(p[:-1])
-    except Exception:
-        pass
-    return None
-
-
-def _batch_yf_precos_mensais(tickers: tuple[str, ...], period: str = "5y",
-                             trocas: tuple[tuple[str, str], ...] = ()) -> pd.DataFrame:
-    """
-    Preços mensais de fechamento AJUSTADOS (retorno total) p/ múltiplos tickers.
-
-    market-first: lê de market.historical_prices (sem rede) quando o market.*
-    está ativo; senão cai no yfinance (auto_adjust=True). Retorna DataFrame com
-    DatetimeIndex mensal e colunas = tickers sem .SA. ``trocas`` ((antigo,
-    atual), ...) chega só ao banco, que une as duas fitas no diário
-    (``market_read.load_precos_mensais``); do yfinance as colunas vêm separadas.
-
-    Procedência (B3-05): ``attrs["fonte_precos"]`` diz de onde a série veio
-    (``market.historical_prices`` | ``yfinance`` | ``indisponivel``) e
-    ``attrs["fonte_precos_erro"]`` guarda a falha que forçou a troca. Antes a
-    queda para o yfinance era um ``except: pass`` — o backtest, a calibração e
-    o Rank-IC rodavam sobre outra fonte sem que a tela soubesse.
-    """
-    if not tickers:
-        return pd.DataFrame()
-    erro_market: str | None = None
-    # Fonte primária: banco (market.*) — adjusted_close, sem rede.
-    try:
-        kw = {"trocas": tuple(trocas)} if trocas else {}
-        df_db = _mr.load_precos_mensais(tuple(tickers), **kw)
-        if not df_db.empty:
-            anos = _period_to_years(period)
-            if anos and df_db.index.notna().any():
-                corte = df_db.index.max() - pd.DateOffset(years=anos)
-                df_db = df_db[df_db.index >= corte]
-            df_db.attrs["fonte_precos"] = "market.historical_prices"
-            return df_db
-    except Exception as exc:  # noqa: BLE001 - qualquer falha do banco cai no yfinance, rotulada
-        erro_market = type(exc).__name__
-        logger.exception("Preços mensais do market.* falharam para %d ticker(s); "
-                         "caindo no yfinance", len(tickers))
-    tks_sa = [f"{t.strip().upper().replace('.SA', '')}.SA" for t in tickers]
-
-    def _rotulado(df: pd.DataFrame, fonte: str, erro: str | None) -> pd.DataFrame:
-        df.attrs["fonte_precos"] = fonte
-        if erro:
-            df.attrs["fonte_precos_erro"] = erro
-        return df
-
-    try:
-        if len(tks_sa) == 1:
-            raw = yf.download(tks_sa[0], period=period, interval="1mo",
-                              auto_adjust=True, progress=False)
-            if raw is None or raw.empty:
-                return _rotulado(pd.DataFrame(), "indisponivel", erro_market)
-            tk_clean = tks_sa[0].replace(".SA", "").upper()
-            close = pd.DataFrame({tk_clean: raw["Close"]})
-        else:
-            raw = yf.download(tks_sa, period=period, interval="1mo",
-                              auto_adjust=True, progress=False)
-            if raw is None or raw.empty:
-                return _rotulado(pd.DataFrame(), "indisponivel", erro_market)
-            close = (
-                raw["Close"].copy()
-                if isinstance(raw.columns, pd.MultiIndex)
-                else raw.copy()
-            )
-        if hasattr(close.index, "tz") and close.index.tz is not None:
-            close.index = close.index.tz_localize(None)
-        close.columns = [str(c).replace(".SA", "").strip().upper() for c in close.columns]
-        return _rotulado(close.dropna(how="all"), "yfinance", erro_market)
-    except Exception as exc:  # noqa: BLE001 - rede/parse do yfinance; vira estado rotulado
-        logger.exception("Preços mensais do yfinance falharam para %d ticker(s)",
-                         len(tickers))
-        erro = "; ".join(e for e in (erro_market, f"yfinance: {type(exc).__name__}") if e)
-        return _rotulado(pd.DataFrame(), "indisponivel", erro)
 
 
 # _batch_yf_liquidez (liquidez média diária via yfinance) foi removida: o
@@ -945,293 +878,6 @@ SCORE_VERSION_CHANGELOG = {
 }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# CAMADAS AVANÇADAS — Score de Entrada
-# Evolução do score_base (v2) sem substituí-lo.
-# Fórmula:
-#   score_entrada = score_base*0.60 + q_bonus*0.20 + c_bonus*0.10 + cq_bonus*0.10
-#                   − risk_penalty
-#   clamped [0, 100]
-# ══════════════════════════════════════════════════════════════════════════════
-
-def _quality_engine(df: pd.DataFrame) -> pd.Series:
-    """
-    Quality Engine: avalia indicadores complementares ao score_base.
-    Usa P_FCO, ROA e coerência Payout — indicadores ausentes ou pouco ponderados
-    nos perfis setoriais existentes.
-    Retorna série 0-100 (50 = neutro quando sem dados).
-    """
-    idx = df.index
-    parts: list[pd.Series] = []
-    weights: list[float] = []
-
-    # P_FCO — preço / fluxo de caixa operacional; menor = empresa mais barata em caixa
-    if "P_FCO" in df.columns:
-        pfco = pd.to_numeric(df["P_FCO"], errors="coerce")
-        valid = pfco.notna() & (pfco > 0)
-        if valid.sum() >= 2:
-            pfco_w = _winsorize_series(pfco[valid]).reindex(pfco.index)
-            pct = _percentile_score(pfco_w, melhor_alto=False) * 100.0
-            parts.append(pct.fillna(50.0))
-            weights.append(0.45)
-
-    # ROA — retorno sobre ativos; complementa ROE sem confundir alavancagem
-    if "ROA" in df.columns:
-        roa = pd.to_numeric(df["ROA"], errors="coerce")
-        if roa.notna().sum() >= 2:
-            roa_w = _winsorize_series(roa.dropna()).reindex(roa.index)
-            pct = _percentile_score(roa_w, melhor_alto=True) * 100.0
-            parts.append(pct.fillna(50.0))
-            weights.append(0.35)
-
-    # Payout saudável: entre 5% e 100% do lucro distribuído = sinal de maturidade
-    if "Payout" in df.columns:
-        payout = pd.to_numeric(df["Payout"], errors="coerce")
-        ps = pd.Series(50.0, index=idx)
-        ps[payout.between(0.05, 1.00)] = 75.0   # distribuição saudável
-        ps[payout > 1.00]              = 30.0   # distribuindo mais do que lucra
-        ps[payout <= 0.0]              = 40.0   # sem distribuição
-        parts.append(ps)
-        weights.append(0.20)
-
-    if not parts:
-        return pd.Series(50.0, index=idx)
-
-    total_w = sum(weights)
-    result = sum(p * w for p, w in zip(parts, weights)) / total_w
-    return result.clip(0, 100).round(1)
-
-
-def _risk_engine(df: pd.DataFrame) -> pd.Series:
-    """
-    Risk Engine: penalizações por sinais fundamentalistas graves.
-    Impede que red flags sejam mascarados por pontos fortes isolados.
-    Retorna série 0-20 (pontos subtraídos do score_entrada).
-
-    Fix banca C5 (2026-05-26): delega para core/risk_logit.py, que calcula
-    probabilidade de distress via logit calibravel e converte para penalidade
-    suavizada. Os coeficientes default podem ser trocados depois por ajuste
-    em historico rotulado de distress/bankruptcy.
-    """
-    try:
-        from core.risk_logit import distress_risk_score
-        return distress_risk_score(df)["r_penalty"]
-    except Exception:  # noqa: BLE001 - quem chama marca a degradação; aqui só o registro
-        logger.exception("Risk engine B3 (distress_risk_score) falhou; penalidade 0")
-        return pd.Series(0.0, index=df.index)
-
-
-def _consistency_engine(df: pd.DataFrame,
-                         anos_hist: dict[str, int] | None = None) -> pd.Series:
-    """
-    Consistency Engine: bônus baseado em crescimento histórico consistente.
-    Usa slope_log (já calculados no df) e anos de dados — sem duplicar penalidade
-    de CV (já aplicada no score_base).
-    Retorna série 0-100 (50 = neutro).
-    """
-    idx = df.index
-    parts: list[pd.Series] = []
-    weights: list[float] = []
-
-    slope_map = [
-        ("ROE_slope_log",              0.28, True),
-        ("ROIC_slope_log",             0.24, True),
-        ("Margem_Liquida_slope_log",   0.20, True),
-        ("Receita_slope_log",          0.16, True),
-        ("Margem_Operacional_slope_log", 0.12, True),
-    ]
-    for col, w, alta in slope_map:
-        if col not in df.columns:
-            continue
-        sl = pd.to_numeric(df[col], errors="coerce")
-        if sl.notna().sum() < 2:
-            continue
-        pct = _percentile_score(_winsorize_series(sl.dropna()).reindex(sl.index), alta) * 100.0
-        parts.append(pct.fillna(50.0))
-        weights.append(w)
-
-    # Anos de histórico disponível: quanto mais dados, mais confiança
-    if anos_hist and "Ticker" in df.columns:
-        anos_s = df["Ticker"].map(lambda t: anos_hist.get(t, 0)).astype(float)
-        anos_norm = (anos_s.clip(0, 15) / 15.0) * 100.0
-        parts.append(anos_norm)
-        weights.append(0.22)
-
-    if not parts:
-        return pd.Series(50.0, index=idx)
-
-    # Re-normaliza pesos para somar 1
-    total_w = sum(weights)
-    result = sum(p * w for p, w in zip(parts, weights)) / total_w
-    return result.clip(0, 100).round(1)
-
-
-def _cash_quality_engine(df: pd.DataFrame) -> pd.Series:
-    """
-    Cash Quality Engine: diferencia lucro contábil de geração real de caixa.
-    Usa P_FCO como proxy primário; coerência ROIC×MargemOp como secundário.
-    Retorna série 0-100 (50 = neutro quando sem dados).
-    """
-    idx = df.index
-    parts: list[pd.Series] = []
-    weights: list[float] = []
-
-    # P_FCO: empresas baratas em relação ao caixa gerado têm maior qualidade
-    if "P_FCO" in df.columns:
-        pfco = pd.to_numeric(df["P_FCO"], errors="coerce")
-        valid = pfco.notna() & (pfco > 0) & (pfco < 200)
-        if valid.sum() >= 2:
-            pfco_w = _winsorize_series(pfco[valid]).reindex(pfco.index)
-            pct = _percentile_score(pfco_w, melhor_alto=False) * 100.0
-            parts.append(pct.fillna(50.0))
-            weights.append(0.60)
-
-    # Coerência ROIC × Margem Operacional:
-    # quando ambos são positivos e ROIC não é muito > MargemOp, lucro é real
-    if "ROIC" in df.columns and "Margem_Operacional" in df.columns:
-        roic = pd.to_numeric(df["ROIC"], errors="coerce")
-        mop  = pd.to_numeric(df["Margem_Operacional"], errors="coerce")
-        cq   = pd.Series(50.0, index=idx)
-        cq[(roic > 0) & (mop > 0) & (roic < mop * 5)]          = 72.0  # coerente
-        cq[(roic > 0) & (mop > 0) & (roic >= mop * 5)]         = 38.0  # ROIC suspeitamente alto
-        cq[(roic < 0) | (mop < 0)]                              = 25.0  # operação não rentável
-        parts.append(cq)
-        weights.append(0.40)
-
-    if not parts:
-        return pd.Series(50.0, index=idx)
-
-    total_w = sum(weights)
-    result = sum(p * w for p, w in zip(parts, weights)) / total_w
-    return result.clip(0, 100).round(1)
-
-
-def _explicar_score_entrada(row: pd.Series) -> list[tuple[str, str, str]]:
-    """
-    Gera lista de (fator, valor_fmt, sinal) para exibição na UI.
-    sinal ∈ {"positivo", "negativo", "neutro"}
-    """
-    fatores: list[tuple[str, str, str]] = []
-
-    sb = float(row.get("score_base", 0))
-    fatores.append(("Score Base (v2)", f"{sb:.0f}/100", "neutro"))
-
-    # Quality Engine
-    qb = float(row.get("q_bonus", 50))
-    if qb >= 65:
-        fatores.append(("Quality Engine",       f"▲ {qb:.0f}", "positivo"))
-    elif qb <= 35:
-        fatores.append(("Quality Engine",       f"▼ {qb:.0f}", "negativo"))
-
-    # Consistency Engine
-    cb = float(row.get("c_bonus", 50))
-    if cb >= 65:
-        fatores.append(("Crescimento Consistente", f"▲ {cb:.0f}", "positivo"))
-    elif cb <= 35:
-        fatores.append(("Histórico Fraco",          f"▼ {cb:.0f}", "negativo"))
-
-    # Cash Quality
-    cqb = float(row.get("cq_bonus", 50))
-    if cqb >= 65:
-        fatores.append(("Geração de Caixa",       f"▲ {cqb:.0f}", "positivo"))
-    elif cqb <= 35:
-        fatores.append(("Qualidade de Caixa Baixa", f"▼ {cqb:.0f}", "negativo"))
-
-    # Risk penalties
-    rp = float(row.get("r_penalty", 0))
-    if rp > 0:
-        prob = float(row.get("risk_probability", 0) or 0)
-        driver = str(row.get("risk_driver", "none") or "none").replace("_", " ").title()
-        fatores.append((f"Risco Logit ({driver})", f"{prob:.1f}% / -{rp:.1f} pts", "negativo"))
-        if pd.notna(row.get("ROE")) and float(row.get("ROE", 0)) < 0:
-            fatores.append(("ROE Negativo", f"−{rp:.0f} pts", "negativo"))
-        if pd.notna(row.get("Endividamento_Total")) and float(row.get("Endividamento_Total", 0)) > 6:
-            fatores.append(("Endividamento Alto",     f"−{rp:.0f} pts", "negativo"))
-        if pd.notna(row.get("Margem_Liquida")) and float(row.get("Margem_Liquida", 0)) < 0:
-            fatores.append(("Margem Líquida Negativa", f"−{rp:.0f} pts", "negativo"))
-        if pd.notna(row.get("Liquidez_Corrente")) and float(row.get("Liquidez_Corrente", 0)) < 0.5:
-            fatores.append(("Liquidez Baixa",         f"−{rp:.0f} pts", "negativo"))
-        if not any(s == "negativo" for _, _, s in fatores[1:]):
-            fatores.append(("Risco Identificado",     f"−{rp:.0f} pts", "negativo"))
-
-    return fatores
-
-
-def _compute_score_entrada(
-    df_scored: pd.DataFrame,
-    anos_hist: dict[str, int] | None = None,
-) -> pd.DataFrame:
-    """
-    Orquestra as 4 novas camadas sobre o score_base existente.
-
-    score_entrada = score_base * 0.60
-                  + q_bonus   * 0.20
-                  + c_bonus   * 0.10
-                  + cq_bonus  * 0.10
-                  − risk_penalty
-    [0, 100]
-
-    status_entrada:
-      Aprovada   → score_entrada ≥ 60 e risk_penalty < 10
-      Observação → 30 ≤ score_entrada < 60 e risk_penalty < 10
-      Excluída   → score_entrada < 30 ou risk_penalty ≥ 10
-    """
-    if df_scored.empty:
-        return df_scored.copy()
-
-    df = df_scored.copy()
-    df["score_base"] = df["score"]                    # preserva o score original
-
-    df["q_bonus"]    = _quality_engine(df)
-    try:
-        from core.risk_logit import distress_risk_score
-        risk_df = distress_risk_score(df)
-        df["r_penalty"] = risk_df["r_penalty"]
-        df["risk_probability"] = risk_df["risk_probability"]
-        df["risk_driver"] = risk_df["risk_driver"]
-    except Exception as exc:  # noqa: BLE001 - qualquer falha vira degradação nomeada
-        # O "fallback" `_risk_engine` reimporta o mesmo distress_risk_score e,
-        # falhando de novo, devolve 0 — o portão "Excluída por risco" (r ≥ 10)
-        # fica desligado. Antes isso saía com probabilidade 0,0 e driver
-        # "none", que se lê como "sem risco"; agora o risco fica não apurado
-        # (NaN / "indisponivel") e a tela avisa que o portão não rodou.
-        logger.exception("Risco de distress do Score de Entrada falhou (%d empresas)",
-                         len(df))
-        df["r_penalty"] = _risk_engine(df)
-        df["risk_probability"] = np.nan
-        df["risk_driver"] = "indisponivel"
-        _marcar_degradacao(
-            df, "tela.b3.score_entrada_sem_risco",
-            f"Risco de distress não calculado (falha: {type(exc).__name__}): "
-            "o portão que exclui empresas com penalidade de risco ≥ 10 **não "
-            "rodou** — \"Aprovada\" aqui não passou pelo filtro de risco.",
-        )
-    df["c_bonus"]    = _consistency_engine(df, anos_hist)
-    df["cq_bonus"]   = _cash_quality_engine(df)
-
-    df["score_entrada"] = (
-        df["score_base"] * 0.60
-        + df["q_bonus"]  * 0.20
-        + df["c_bonus"]  * 0.10
-        + df["cq_bonus"] * 0.10
-        - df["r_penalty"]
-    ).clip(0, 100).round(1)
-
-    def _status(row: pd.Series) -> str:
-        se, rp = float(row["score_entrada"]), float(row["r_penalty"])
-        if rp >= 10 or se < 30:
-            return "Excluída"
-        if se >= 60:
-            return "Aprovada"
-        return "Observação"
-
-    df["status_entrada"] = df.apply(_status, axis=1)
-    df["explicacao"]     = df.apply(_explicar_score_entrada, axis=1)
-    df["score_version"]  = SCORE_VERSION   # fix banca A7
-    return df
-
-
-_GAMMA_DEF, _CAP_DEF, _SOFT_DEF = 0.90, 0.25, 0.05
 
 
 _PIT_RISCO_RESTATEMENT = (

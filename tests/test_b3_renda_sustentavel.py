@@ -294,8 +294,8 @@ def test_entry_guard_recebe_sustentabilidade_historica_sem_fabricar_zero(
     monkeypatch,
 ):
     """O guard da carteira recebe o quadro enriquecido, não o snapshot cru."""
+    import core.b3_geracao_carga as carga
     import core.dossie_b3 as dossie
-    import views.portfolio_b3 as portfolio_b3
 
     df_mult = pd.DataFrame({
         "Ticker": ["COMHIST3", "SEMHIST3"],
@@ -316,8 +316,8 @@ def test_entry_guard_recebe_sustentabilidade_historica_sem_fabricar_zero(
         received["frame"] = frame
         return {}, pd.DataFrame()
 
-    monkeypatch.setattr(portfolio_b3, "_build_entry_guard", fake_build)
-    portfolio_b3._prepare_entry_guard(
+    monkeypatch.setattr(carga, "_build_entry_guard", fake_build)
+    carga._prepare_entry_guard(
         df_mult, df_set, hist_guard, None, ("COMHIST3", "SEMHIST3")
     )
 

@@ -28,7 +28,7 @@ API mínima:
   compute_shapley_engines(row) → dict com contribuição de cada engine
   explain_score_entrada_shapley(row) → list[(label, phi, sinal)] para UI
 
-Compatível com saída de `_compute_score_entrada` em empresas_b3.py.
+Compatível com saída de `_compute_score_entrada` em core/b3_score_entrada.py.
 """
 from __future__ import annotations
 
