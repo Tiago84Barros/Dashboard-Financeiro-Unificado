@@ -1,7 +1,7 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Banco, Categorias, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
-  RespostaCriacao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, Restricoes, Secoes, Seguranca,
+  Banco, Categorias, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, InvestimentosTela, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
+  RespostaCriacao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, RespostaLote, RespostaNomad, RespostaRecalculo, Restricoes, Secoes, Seguranca,
   TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
 
@@ -132,3 +132,17 @@ export const conciliarCnpj = (arquivo: ArquivoLido, desmarcar: number[]) =>
 export const importarCnpj = (arquivo: ArquivoLido, categorias: { indice: number; categoria: string }[],
                              vincular: number[], assinatura: string | null) =>
   postarJson<RespostaGravacao>(`${CNPJ}/importar`, { ...arquivo, categorias, vincular, assinatura })
+
+// -- 🔁 Atualização de dados → 📈 Investimentos -------------------------------------
+
+const INVESTIMENTOS = "/api/configuracoes/importacao/investimentos"
+
+export const buscarInvestimentos = () => buscarJson<InvestimentosTela>(INVESTIMENTOS)
+/** O tipo de cada arquivo do lote sai do conteúdo, no servidor; a tela manda só nome e bytes. */
+export const importarLoteInvestimentos = (lote: "b3" | "tesouro", arquivos: ArquivoLido[]) =>
+  postarJson<RespostaLote>(`${INVESTIMENTOS}/importar`, { lote, arquivos })
+export const importarNomad = (arquivos: ArquivoLido[]) =>
+  postarJson<RespostaNomad>(`${INVESTIMENTOS}/nomad`, { arquivos })
+/** Refaz as posições a partir de todas as operações; a API exige `confirmar: true`. */
+export const recalcularCarteira = () =>
+  postarJson<RespostaRecalculo>(`${INVESTIMENTOS}/recalcular`, { confirmar: true })

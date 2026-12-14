@@ -11,8 +11,8 @@ import { RestricoesApp } from "./RestricoesApp"
 
 const AVISO_LEITURA =
   "As abas Geral, Atualização de dados, Dados de mercado, Banco de dados e Segurança gravam; as outras são só " +
-  "de leitura. Na Atualização de dados, a fatura do cartão, o extrato bancário e o extrato da empresa (CNPJ) já " +
-  "importam pela web; investimentos continuam no app Streamlit por enquanto."
+  "de leitura. Na Atualização de dados, a fatura do cartão, o extrato bancário, o extrato da empresa (CNPJ) e os " +
+  "arquivos de investimentos já importam pela web."
 
 export function TelaConfiguracoes() {
   return (
