@@ -202,6 +202,19 @@ def test_rodar_passa_os_mesmos_argumentos_da_view(monkeypatch):
         cr.assinatura(c["params"], "fundamental")))
 
 
+def test_rodar_devolve_o_id_da_execucao_guardada(monkeypatch):
+    """O id volta no pedido de gravação; a trajetória lê o mesmo resultado."""
+    _com_resultado(monkeypatch, _resultado())
+    out = eac.rodar({"us_create_macro_mode": "fundamental"})
+    assert len(out["execucao"]) == 32
+    params = cr.params_de_valores(cr.normalizar_valores({"us_create_macro_mode": "fundamental"}))
+    guardado = eac._do_cache(eac._resultado_cache, eac.chave_resultado(params, "fundamental"),
+                             eac._CANDIDATOS_TTL_S)
+    assert guardado[2] == out["execucao"]
+    assert len(eac.resultado(params, "fundamental")) == 2
+    assert eac.rodar({"us_create_macro_mode": "fundamental"})["execucao"] != out["execucao"]
+
+
 def test_resultado_completo_na_ordem_da_tela(monkeypatch):
     _com_resultado(monkeypatch, _resultado(warnings=["Restrições incompatíveis: x",
                                                      "Concentração alta"]))

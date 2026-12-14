@@ -9,7 +9,8 @@ dono configurado. A restauração é irreversível pela tela: o corpo exige
 A gravação da carteira americana (``POST /us/salvar``) também exige o token.
 Não pede ``confirmar``: a versão que ela substitui fica no histórico e volta
 pela restauração. O corpo leva os controles da execução que a tela mostrou,
-com os mesmos limites do GET ``/api/empresas-americanas/criacao/rodar``.
+com os mesmos limites do GET ``/api/empresas-americanas/criacao/rodar``, e o
+id que o Rodar devolveu.
 """
 from __future__ import annotations
 
@@ -47,11 +48,14 @@ def _rodar(acao: Callable[[], T]) -> T:
 #: Mesmos limites dos controles do GET da criação (``api.telas.empresas_americanas``).
 ChaveControle = Annotated[str, StringConstraints(min_length=1, max_length=40)]
 ValorControle = Annotated[str, StringConstraints(max_length=40)]
+#: Id que o Rodar devolveu (``uuid4().hex``).
+IdExecucao = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
 
 
 class CorpoSalvarUS(BaseModel):
     model_config = ConfigDict(extra="forbid")
     controles: dict[ChaveControle, ValorControle] = Field(max_length=64)
+    execucao: IdExecucao
 
 
 class CorpoRestaurar(BaseModel):
@@ -71,10 +75,10 @@ def restaurar(classe: Classe, corpo: CorpoRestaurar) -> dict[str, str]:
 
 
 @router.post("/us/salvar", dependencies=[Depends(exigir_token)])
-def salvar_us(corpo: CorpoSalvarUS) -> dict[str, str]:
-    def acao() -> dict[str, str]:
+def salvar_us(corpo: CorpoSalvarUS) -> dict[str, Any]:
+    def acao() -> dict[str, Any]:
         try:
-            return cp.salvar_us(corpo.controles)
+            return cp.salvar_us(corpo.controles, corpo.execucao)
         except ValueError as exc:
             raise imp.PedidoInvalido(str(exc)) from None
     return _rodar(acao)

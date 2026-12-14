@@ -62,9 +62,17 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
   const primeira = useRef(true)
   const rodada = useRef(0)
-  // Salvar troca a versão ativa: o histórico relê e o "carteira salva" do resultado fica velho.
+  // Salvar troca a versão ativa: o histórico relê e o "carteira salva" vem da resposta.
   const [salvas, setSalvas] = useState(0)
   const salvar = useAcaoEditor(() => setSalvas((n) => n + 1))
+
+  const gravar = (controles: Record<string, string>, id: string) => salvar.rodar(async () => {
+    const resposta = await salvarCarteiraPadraoUS(controles, id)
+    setExecucao((atual) => (atual.tipo === "pronto" && atual.r.execucao === id && atual.r.resumo
+      ? { ...atual, r: { ...atual.r, resumo: { ...atual.r.resumo, carteira_salva: resposta.carteira_salva } } }
+      : atual))
+    return resposta
+  })
 
   // O selo do perfil é regra da API: pergunta de novo quando os controles param de mudar.
   useEffect(() => {
@@ -142,8 +150,9 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
             {execucao.tipo === "pronto" && execucao.r.resumo && (
               <div className="mt-6 space-y-2" data-testid="salvar-carteira-us">
                 <button type="button" title={t.salvar_ajuda}
-                        disabled={salvar.ocupado || alterados || Boolean(execucao.r.resumo.bloqueio_publicacao)}
-                        onClick={() => { void salvar.rodar(() => salvarCarteiraPadraoUS(execucao.controles)) }}
+                        disabled={salvar.ocupado || alterados || !execucao.r.execucao
+                                  || Boolean(execucao.r.resumo.bloqueio_publicacao)}
+                        onClick={() => { if (execucao.r.execucao) void gravar(execucao.controles, execucao.r.execucao) }}
                         className="rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                         style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
                   {t.salvar_botao}

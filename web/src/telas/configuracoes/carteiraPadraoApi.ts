@@ -31,10 +31,14 @@ export const buscarHistoricoCarteira = (classe: ClasseCarteira) =>
 export const restaurarVersaoCarteira = (classe: ClasseCarteira, model_id: string) =>
   postarJson<RespostaRestaurar>(`${BASE}/${classe}/restaurar`, { model_id, confirmar: true })
 
-/** 💾 Salvar como carteira padrão (EUA): os controles da execução, como texto. A API
- *  grava o resultado que ela mesma guardou do Rodar; nada da carteira sai daqui. */
-export const salvarCarteiraPadraoUS = (controles: Record<string, string>) =>
-  postarJson<RespostaRestaurar>(`${BASE}/us/salvar`, { controles })
+/** A gravação devolve também o resumo da carteira salva já relido. */
+export interface RespostaSalvarUS { id: string; mensagem: string; carteira_salva: string | null }
+
+/** 💾 Salvar como carteira padrão (EUA): os controles da execução, como texto, e o id que o
+ *  Rodar devolveu. A API grava o resultado que ela mesma guardou daquela execução e recusa se
+ *  ele foi trocado por outro cálculo; nada da carteira sai daqui. */
+export const salvarCarteiraPadraoUS = (controles: Record<string, string>, execucao: string) =>
+  postarJson<RespostaSalvarUS>(`${BASE}/us/salvar`, { controles, execucao })
 
 /** Muda quando a releitura traz outra lista: a escolha e a confirmação voltam ao início. */
 export const chaveDoHistorico = (d: HistoricoCarteiraPayload) => d.versoes.map((v) => v.id).join(",")

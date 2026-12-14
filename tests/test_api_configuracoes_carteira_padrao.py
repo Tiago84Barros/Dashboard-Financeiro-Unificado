@@ -236,6 +236,8 @@ import core.criacao_portfolio_eua as cr  # noqa: E402
 
 NOVA = "33333333-3333-3333-3333-333333333333"
 CONTROLES = {"us_create_macro_mode": "fundamental"}
+EXECUCAO = "a" * 32
+RESUMO_SALVA = "RESUMO TESTE da carteira salva"
 
 
 def _resultado_eua(**extra) -> dict:
@@ -253,12 +255,13 @@ def _resultado_eua(**extra) -> dict:
     return base
 
 
-def _guardar_resultado(result: dict, controles: dict = CONTROLES) -> None:
+def _guardar_resultado(result: dict, controles: dict = CONTROLES,
+                       execucao: str = EXECUCAO) -> None:
     valores = cr.normalizar_valores(controles)
     params = cr.params_de_valores(valores)
     chave = criacao.chave_resultado(params, valores["us_create_macro_mode"])
     criacao._guardar(criacao._resultado_cache, chave, criacao._CANDIDATOS_TTL_S,
-                     (result, None), criacao._RESULTADO_TETO)
+                     (result, None, execucao), criacao._RESULTADO_TETO)
 
 
 @pytest.fixture
@@ -273,13 +276,15 @@ def gravacoes(monkeypatch):
         return NOVA
 
     monkeypatch.setattr(usm, "save_us_portfolio_model", salvar)
+    monkeypatch.setattr(criacao, "_carteira_salva", lambda holdings: RESUMO_SALVA)
     yield feitas
     criacao._limpar_cache_criacao()
 
 
 def _salvar(corpo=None, cabecalhos=COM_TOKEN):
     return cliente.post(f"{BASE}/us/salvar", headers=cabecalhos,
-                        json={"controles": CONTROLES} if corpo is None else corpo)
+                        json={"controles": CONTROLES, "execucao": EXECUCAO}
+                        if corpo is None else corpo)
 
 
 def test_salva_como_o_dono_o_mesmo_payload_do_streamlit(gravacoes):
@@ -287,7 +292,8 @@ def test_salva_como_o_dono_o_mesmo_payload_do_streamlit(gravacoes):
     _guardar_resultado(result)
     r = _salvar()
     assert r.status_code == 200
-    assert r.json() == {"id": NOVA, "mensagem": cr.SALVAR_SUCESSO.format(id=NOVA[:8])}
+    assert r.json() == {"id": NOVA, "mensagem": cr.SALVAR_SUCESSO.format(id=NOVA[:8]),
+                        "carteira_salva": RESUMO_SALVA}
     esperado = cr.payload_carteira_padrao(result)
     feita = gravacoes[0]
     assert feita["dono"] == DONO
@@ -314,7 +320,35 @@ def test_sem_resultado_guardado_pede_para_rodar_de_novo(gravacoes):
 
 def test_controles_diferentes_da_execucao_nao_acham_o_resultado(gravacoes):
     _guardar_resultado(_resultado_eua())
-    r = _salvar({"controles": {"us_create_macro_mode": "scenario"}})
+    r = _salvar({"controles": {"us_create_macro_mode": "scenario"}, "execucao": EXECUCAO})
+    assert r.status_code == 422
+    assert r.json()["detail"] == cp.RODE_DE_NOVO
+    assert gravacoes == []
+
+
+def test_execucao_diferente_da_guardada_pede_para_rodar_de_novo(gravacoes):
+    """Outra aba ou a trajetória recalculou com os mesmos controles: o
+    resultado guardado já não é o que a tela mostrou."""
+    _guardar_resultado(_resultado_eua(), execucao="b" * 32)
+    r = _salvar()
+    assert r.status_code == 422
+    assert r.json()["detail"] == cp.RODE_DE_NOVO
+    assert gravacoes == []
+
+
+def test_recalculo_com_os_mesmos_controles_troca_a_execucao(monkeypatch, gravacoes):
+    """O recálculo (``executar``, usado pela trajetória quando o guardado
+    expira) gera outro id; a gravação com o id antigo é recusada."""
+    monkeypatch.setattr(criacao, "_universo", lambda: pd.DataFrame({"symbol": ["USAA"]}))
+    monkeypatch.setattr(criacao, "_painel", lambda: None)
+    monkeypatch.setattr(criacao.us, "portfolio_candidates_with_renda_sustentavel",
+                        lambda scored, params: scored)
+    monkeypatch.setattr(criacao.cr, "rodar_criacao", lambda *a, **k: _resultado_eua())
+    valores = cr.normalizar_valores(CONTROLES)
+    params = cr.params_de_valores(valores)
+    _, _, primeira = criacao.executar_identificado(params, valores["us_create_macro_mode"])
+    assert criacao.executar(params, valores["us_create_macro_mode"]) is not None
+    r = _salvar({"controles": CONTROLES, "execucao": primeira})
     assert r.status_code == 422
     assert r.json()["detail"] == cp.RODE_DE_NOVO
     assert gravacoes == []
@@ -354,12 +388,16 @@ def test_salvar_exige_o_token(gravacoes):
 
 @pytest.mark.parametrize("corpo", [
     {},
-    {"controles": CONTROLES, "user_id": DONO},
-    {"controles": {"us_create_macro_mode": "x" * 41}},
-    {"controles": {"x" * 41: "1"}},
-    {"controles": {f"c{i}": "1" for i in range(65)}},
-    {"controles": {"controle_inexistente": "1"}},
-    {"controles": {"us_create_macro_mode": "modo-que-nao-existe"}},
+    {"controles": CONTROLES},
+    {"controles": CONTROLES, "execucao": "A" * 32},
+    {"controles": CONTROLES, "execucao": "a" * 31},
+    {"controles": CONTROLES, "execucao": NOVA},
+    {"controles": CONTROLES, "execucao": EXECUCAO, "user_id": DONO},
+    {"controles": {"us_create_macro_mode": "x" * 41}, "execucao": EXECUCAO},
+    {"controles": {"x" * 41: "1"}, "execucao": EXECUCAO},
+    {"controles": {f"c{i}": "1" for i in range(65)}, "execucao": EXECUCAO},
+    {"controles": {"controle_inexistente": "1"}, "execucao": EXECUCAO},
+    {"controles": {"us_create_macro_mode": "modo-que-nao-existe"}, "execucao": EXECUCAO},
 ])
 def test_salvar_recusa_corpo_fora_da_especificacao(gravacoes, corpo):
     assert _salvar(corpo).status_code == 422

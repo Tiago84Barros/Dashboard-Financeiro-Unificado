@@ -157,10 +157,14 @@ def _motivo_para_nao_gravar(result: Mapping[str, Any]) -> str | None:
     return None
 
 
-def salvar_us(brutos: Mapping[str, object]) -> dict[str, str]:
+def salvar_us(brutos: Mapping[str, object], execucao: str) -> dict[str, Any]:
     """Botão **💾 Salvar como carteira padrão** da Criação de Portfólio americana.
 
-    ``brutos`` são os controles da execução (os mesmos do botão Rodar).
+    ``brutos`` são os controles da execução (os mesmos do botão Rodar) e
+    ``execucao`` é o id que o Rodar devolveu. Só grava se o resultado guardado
+    ainda for o daquela execução: outro cálculo com os mesmos controles troca o
+    id e a gravação pede para rodar de novo. A resposta traz o resumo da
+    carteira salva já relido, para a tela trocar o que mostrava.
     ``ValueError`` (controle fora da especificação) sobe para a rota."""
     import api.empresas_americanas_criacao as criacao
     import core.criacao_portfolio_eua as cr
@@ -173,7 +177,7 @@ def salvar_us(brutos: Mapping[str, object]) -> dict[str, str]:
     achado = criacao._do_cache(criacao._resultado_cache,
                                criacao.chave_resultado(params, macro_mode),
                                criacao._CANDIDATOS_TTL_S)
-    if achado is None:
+    if achado is None or len(achado) < 3 or achado[2] != execucao:
         raise PedidoInvalido(RODE_DE_NOVO)
     result = achado[0]
     motivo = _motivo_para_nao_gravar(result)
@@ -197,4 +201,5 @@ def salvar_us(brutos: Mapping[str, object]) -> dict[str, str]:
         raise Indisponivel(cr.SALVAR_FALHA) from None
     _limpar_caches_da_api("us")
     model_id = str(model_id)
-    return {"id": model_id, "mensagem": cr.SALVAR_SUCESSO.format(id=model_id[:8])}
+    return {"id": model_id, "mensagem": cr.SALVAR_SUCESSO.format(id=model_id[:8]),
+            "carteira_salva": criacao._carteira_salva(result["holdings"])}
