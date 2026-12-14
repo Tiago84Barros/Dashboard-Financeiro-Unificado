@@ -12,6 +12,7 @@ import { Analise, Cartoes } from "./Analise"
 import { buscarChatPortfolioGlobal, buscarPortfolioGlobal, enviarChatPortfolioGlobal, limparChatPortfolioGlobal } from "./api"
 import { Aporte } from "./Aporte"
 import { BlackLitterman } from "./BlackLitterman"
+import { EditorAlocacao } from "./EditorAlocacao"
 import { Recomendacoes } from "./Recomendacoes"
 import type { AlocacaoPg, AlvoMotor, AtivoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
 
@@ -21,7 +22,7 @@ const borda = { borderColor: "var(--borda)" }
 function Alocacao({ a }: { a: AlocacaoPg }) {
   if (a.alvos.length === 0) return null
   return (
-    <Secao titulo="Alocação-alvo salva" subtitulo="Só leitura: para editar, use o Streamlit.">
+    <Secao titulo="Alocação-alvo salva" subtitulo="Para mudar, use o editor no fim da tela.">
       <div data-testid="alocacao" className="flex flex-wrap gap-2 text-sm">
         {a.alvos.map((x) => (
           <span key={x.id} className="rounded-full border px-3 py-1" style={borda}>
@@ -199,6 +200,8 @@ function LembrarChat({ conversa, versao, aoMudar }: {
 export function TelaPortfolioGlobal() {
   const [alvo, setAlvo] = useState<AlvoMotor>("tilt")
   const [aporte, setAporte] = useState(0)
+  // Salvar a alocação-alvo relê a tela inteira: as seções dependem dela.
+  const [versaoAlocacao, setVersaoAlocacao] = useState(0)
   // O chat fica fora do carregamento que depende do alvo do motor: trocar Tilt/Black-Litterman
   // recarrega a tela, mas não apaga a conversa, o rascunho nem a resposta em espera.
   const [chat, setChat] = useState<TelaDoChat | null>(null)
@@ -206,7 +209,7 @@ export function TelaPortfolioGlobal() {
     atual?.conversa === novo?.conversa && atual?.versao === novo?.versao ? atual : novo), [])
   return (
     <div className="space-y-4">
-      <CarregaDados buscar={() => buscarPortfolioGlobal(alvo)} chave={alvo}>
+      <CarregaDados buscar={() => buscarPortfolioGlobal(alvo)} chave={`${alvo}|${versaoAlocacao}`}>
         {(p) => (
           <>
             <LembrarChat conversa={p.conversa} versao={p.versao} aoMudar={lembrar} />
@@ -214,6 +217,7 @@ export function TelaPortfolioGlobal() {
           </>
         )}
       </CarregaDados>
+      <EditorAlocacao aoGravar={() => setVersaoAlocacao((v) => v + 1)} />
       {chat && <ChatPortfolioGlobal conversa={chat.conversa} versao={chat.versao} alvo={alvo} />}
     </div>
   )

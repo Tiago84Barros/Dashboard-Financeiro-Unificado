@@ -254,8 +254,10 @@ def test_sem_leitura_nao_calcula_analise(monkeypatch, _analise_sem_preco):
     assert _analise_sem_preco == []
 
 
-def test_nota_diz_o_que_ficou_no_streamlit():
+def test_nota_diz_onde_se_edita_a_alocacao():
+    # Desde o editor na web, nada desta tela ficou só no Streamlit.
     assert "alocação-alvo" in pgp.NOTA
+    assert "Streamlit" not in pgp.NOTA
     for parte in ("correlação", "fatores", "risco", "papéis", "Black-Litterman",
                   "recomendações", "aporte", "chat"):
         assert parte not in pgp.NOTA

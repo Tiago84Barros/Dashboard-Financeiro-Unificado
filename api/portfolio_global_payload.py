@@ -13,9 +13,10 @@ O plano de aporte tem rota separada (``montar_aporte_payload``) porque muda a
 cada valor digitado: refazer snapshots, Black-Litterman e motor a cada tecla
 seria lento à toa. Ele só lê a alocação salva e a carteira real.
 
-Fica no Streamlit, e a nota da tela diz isso: o editor da alocação-alvo. O
-chat tem rotas próprias (``api.chat_portfolio_global``); este payload só
-entrega a ``conversa`` (a chave das posições mostradas) e a ``versao`` (a
+O editor da alocação-alvo tem rotas próprias, com token
+(``api.telas.configuracoes_alocacao``, que grava pela mesma função do
+Streamlit); este payload só lê a alocação salva. O chat também tem rotas
+próprias (``api.chat_portfolio_global``); este payload só entrega a ``conversa`` (a chave das posições mostradas) e a ``versao`` (a
 impressão digital de pesos, valores e alocação). A API não grava nada:
 nem alocação, nem lacuna. Avisos e detalhes técnicos vão nas listas do payload.
 """
@@ -41,8 +42,8 @@ _log = logging.getLogger("api")
 
 TITULO = "🌐 Portfólio Global"
 SUBTITULO = "As três carteiras lidas como um único patrimônio."
-NOTA = ("Na web, esta tela só lê. O editor da alocação-alvo continua no "
-        "Streamlit por enquanto.")
+NOTA = (f"A alocação-alvo se edita no fim da tela, em “{tela.TITULO_EDITOR_ALOCACAO}”; "
+        "o resto da tela só lê.")
 AVISO_ANALISE_FALHOU = ("A correlação, os fatores, o risco e os papéis não puderam "
                         "ser calculados agora.")
 AVISO_BL_FALHOU = "O Black-Litterman não pôde ser calculado agora."
@@ -63,7 +64,7 @@ def _base() -> dict[str, Any]:
 
 
 def _alocacao(alvos: dict, total_brl: float | None, renda_fixa: float | None) -> dict:
-    """A alocação salva, só para mostrar (o editor fica no Streamlit)."""
+    """A alocação salva, só para mostrar (o editor tem rota própria)."""
     return {
         "alvos": [{"id": c, "titulo": tela.rotulo_maior("asset_class", c),
                    "valor": tela.fmt(float(a) * 100, "%", casas=1)}
