@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { GraficoLinha } from "@/kit/GraficoLinha"
@@ -7,6 +8,7 @@ import { SeloFonte } from "@/kit/SeloFonte"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { mesAno, percentualDeFracao, pontosPercentuais } from "@/lib/format"
 import { buscarIpcaPessoalV2 } from "./api"
+import { CriarCestaIpca } from "./CriarCestaIpca"
 import type { IpcaPessoalV2 as Dados } from "./tipos"
 
 const mudo = { color: "var(--texto-suave)" } as const
@@ -68,16 +70,18 @@ function Corpo({ d }: { d: Dados }) {
   )
 }
 
-/** Aba IPCA Pessoal v2: a cesta mais recente contra o IPCA oficial. Só leitura. */
+/** Aba IPCA Pessoal v2: a cesta mais recente contra o IPCA oficial, e o formulário de uma cesta nova. */
 export function IpcaPessoalV2() {
+  // Cesta gravada: a leitura busca de novo (o formulário fica fora dela, para o recado não sumir).
+  const [versao, setVersao] = useState(0)
   return (
     <>
       <header className="mb-3">
         <h2 className="text-lg font-semibold">IPCA Pessoal v2</h2>
         <p className="text-xs" style={mudo}>A inflação da sua cesta declarada de subitens, medida pelo método Laspeyres puro com variações oficiais do IBGE.</p>
-        <p className="mt-1 text-xs" style={mudo}>Criar ou atualizar a cesta continua no Streamlit.</p>
       </header>
-      <CarregaDados buscar={buscarIpcaPessoalV2}>{(d) => <Corpo d={d} />}</CarregaDados>
+      <CarregaDados chave={String(versao)} buscar={buscarIpcaPessoalV2}>{(d) => <Corpo d={d} />}</CarregaDados>
+      <CriarCestaIpca aoGravar={() => setVersao((v) => v + 1)} />
     </>
   )
 }

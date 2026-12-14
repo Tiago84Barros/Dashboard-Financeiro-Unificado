@@ -901,7 +901,7 @@ def montar_cartao(
 
 IPCA_V2_INDISPONIVEL = "Não foi possível carregar o IPCA Pessoal v2."
 MSG_IPCA_SEM_CESTA = (
-    "Nenhuma cesta criada ainda. Crie a sua na aba 'Criar/Atualizar cesta' do IPCA Pessoal v2, no Streamlit."
+    "Nenhuma cesta criada ainda. Crie a sua no formulário abaixo."
 )
 MSG_IPCA_CESTA_INDISPONIVEL = "Não foi possível consultar a sua cesta salva agora. Tente de novo em instantes."
 MSG_IPCA_CATALOGO_DIFERENTE = "Snapshot refere catálogo diferente. Crie uma nova cesta."

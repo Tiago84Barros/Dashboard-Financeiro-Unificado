@@ -255,7 +255,7 @@ export const ipcaOkSintetica: IpcaPessoalV2 = {
 
 export const ipcaSemCestaSintetica: IpcaPessoalV2 = {
   ...ipcaOkSintetica, estado: "sem_cesta", cesta: null, janela: null, kpis: null, serie: [],
-  mensagem: { texto: "Nenhuma cesta criada ainda. Crie a sua na aba 'Criar/Atualizar cesta' do IPCA Pessoal v2, no Streamlit.", tom: "info" },
+  mensagem: { texto: "Nenhuma cesta criada ainda. Crie a sua no formulário abaixo.", tom: "info" },
 }
 
 /** Opções do lançamento manual e da edição (contas, categorias e textos sintéticos). */

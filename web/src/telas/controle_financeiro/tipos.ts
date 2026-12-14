@@ -392,3 +392,16 @@ export interface ConfirmacaoMovimentoCorpo {
   salvar_regra: boolean
   palavra_chave: string
 }
+
+/** O que o formulário da cesta do IPCA Pessoal v2 oferece: os subitens folha da competência-base, por grupo. */
+export interface OpcoesCestaIpca {
+  grupos: { nome: string; subitens: { codigo: string; nome: string }[] }[]
+  n_subitens: number
+  /** Catálogo sem subitens folha: a mensagem toma o lugar do formulário. */
+  mensagem_vazia: string | null
+  tolerancia_soma: number
+  /** Modo mock: o formulário aparece, mas não grava. */
+  gravacao_desligada: string | null
+}
+
+export interface NovaCestaIpcaCorpo { pesos: Record<string, number> }

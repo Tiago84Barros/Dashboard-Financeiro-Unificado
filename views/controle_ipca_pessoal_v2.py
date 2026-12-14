@@ -5,14 +5,12 @@ Aberta para todos desde 06/12/2026 (sem feature flag); lê o catálogo publicado
 """
 from __future__ import annotations
 
-from datetime import date
-
 import plotly.graph_objects as go
 import streamlit as st
 
-from core.database import get_engine
 from core.ipca_pessoal_v2 import (
     PREREGISTRO_IDENTIDADE,
+    criacao,
 )
 from core.ipca_pessoal_v2.catalogo import CatalogoIpca
 from core.ipca_pessoal_v2.motor import ResultadoLaspeyres, calcular_laspeyres
@@ -29,14 +27,7 @@ from core.ipca_pessoal_v2.painel import (
     resumo_do_resultado,
     serie_variacoes,
 )
-from core.ipca_pessoal_v2.repositorio import (
-    ArmazemLocalCriptografado,
-    RepositorioSnapshotsIpca,
-    RepositorioSnapshotsSqlAlchemy,
-)
-from core.ipca_pessoal_v2.snapshot import (
-    criar_snapshot,
-)
+from core.ipca_pessoal_v2.repositorio import RepositorioSnapshotsIpca
 from core.user_context import require_user
 from design.componentes import card_metrica
 
@@ -65,22 +56,8 @@ def _carregar_catalogo_publicado() -> CatalogoIpca | None:
 
 
 def _obter_repositorio() -> RepositorioSnapshotsIpca | None:
-    """Instancia o repositório com engine e contingência local (se chave disponível)."""
-    try:
-        engine = get_engine()
-        remoto = RepositorioSnapshotsSqlAlchemy(engine)
-    except Exception:
-        return None
-
-    try:
-        local = ArmazemLocalCriptografado()
-    except RuntimeError:
-        # Chave Fernet não configurada — só remoto
-        local = None
-
-    if local:
-        return RepositorioSnapshotsIpca(remoto, local)
-    return RepositorioSnapshotsIpca(remoto, None)
+    """Repositório com engine e contingência local (regra em ``core.ipca_pessoal_v2.criacao``)."""
+    return criacao.repositorio_de_gravacao()
 
 
 def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> None:
@@ -92,37 +69,18 @@ def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> 
         st.error("Catálogo sem competências disponíveis.")
         return
 
-    competencia_base = competencias[-1]
-    folhas = [it for it in catalogo.folhas(competencia_base) if it.is_folha]
-
-    if not folhas:
-        st.error("Nenhum subitem folha encontrado na competência base.")
+    # Árvore hierárquica simplificada: folhas agrupadas pelo grupo do IPCA (regra em core/)
+    grupos = criacao.folhas_por_grupo(catalogo, criacao.competencia_base(catalogo))
+    if not grupos:
+        st.error(criacao.MSG_SEM_FOLHAS)
         return
-
-    # Árvore hierárquica simplificada: agrupar por grupo/subgrupo
-    from collections import defaultdict
-
-    grupos = defaultdict(list)
-    for folha in folhas:
-        # Encontrar grupo ancestral
-        item = folha
-        while item.pai and item.nivel not in ("grupo", "indice_geral"):
-            pai = catalogo.item(competencia_base, item.pai)
-            if pai:
-                item = pai
-            else:
-                break
-        if item.nivel == "grupo":
-            grupos[item.nome].append(folha)
-        else:
-            grupos["Outros"].append(folha)
 
     # Seleção de folhas
     with st.form("form_snapshot"):
         st.caption("Selecione os subitens e informe a participação de cada um no seu orçamento mapeado.")
 
         pesos_selecionados = {}
-        for grupo, folhas_grupo in grupos.items():
+        for grupo, folhas_grupo in grupos:
             with st.expander(f"{grupo} ({len(folhas_grupo)} subitens)", expanded=True):
                 for folha in folhas_grupo:
                     cols = st.columns([3, 1])
@@ -145,36 +103,18 @@ def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> 
         soma = sum(pesos_selecionados.values())
         if soma > 0:
             st.caption(f"Soma dos pesos informados: {soma:.4f}")
-            if abs(soma - 1.0) > 0.001:
+            if abs(soma - 1.0) > criacao.TOLERANCIA_SOMA:
                 st.warning(f"Os pesos devem somar 1.0 (atual: {soma:.4f}). Serão normalizados ao confirmar.")
 
         confirmado = st.form_submit_button("Criar cesta e calcular", type="primary")
 
     if confirmado:
-        if not pesos_selecionados:
-            st.error("Selecione pelo menos um subitem com peso > 0.")
-            return
-
-        # Normalizar pesos
-        soma = sum(pesos_selecionados.values())
-        pesos_normalizados = {k: v / soma for k, v in pesos_selecionados.items()}
-
-        # Criar snapshot
+        # Normaliza os pesos e monta o snapshot (regra em core/, a mesma da web)
         from datetime import datetime, timezone
-        base = max(catalogo.competencias())
-        created_at = datetime.now(timezone.utc)
-        valid_from = _inicio_vigencia(base, created_at)
-
         try:
-            snapshot = criar_snapshot(
-                base=base,
-                created_at=created_at,
-                valid_from=valid_from,
-                pesos_entrada=pesos_normalizados,
-                catalogo_sha256=catalogo.sha256,
-            )
-        except Exception as exc:
-            st.error(f"Erro ao criar snapshot: {exc}")
+            snapshot = criacao.montar_cesta(catalogo, pesos_selecionados, datetime.now(timezone.utc))
+        except criacao.CestaInvalida as exc:
+            st.error(str(exc))
             return
 
         # Salvar no repositório
@@ -198,6 +138,11 @@ def _render_formulario_snapshot(catalogo: CatalogoIpca, competencias: tuple) -> 
         # Armazenar no session_state para cálculo imediato
         st.session_state["ipca_v2_ultimo_snapshot"] = snapshot
         st.rerun()
+
+
+# Nomes antigos, mantidos para quem importa da tela: a regra mora em core/.
+_somar_meses = criacao.somar_meses
+_inicio_vigencia = criacao.inicio_vigencia
 
 
 def _render_resultados(
@@ -287,21 +232,6 @@ def _cesta_salva(user_id) -> object | None:
         st.warning("Não foi possível consultar suas cestas salvas agora. Tente de novo em instantes.")
         return None
     return cesta_mais_recente(cestas)
-
-
-def _somar_meses(d: date, n: int) -> date:
-    total = d.year * 12 + (d.month - 1) + n
-    return date(total // 12, total % 12 + 1, 1)
-
-
-def _inicio_vigencia(base: date, criada_em) -> date:
-    """Primeiro mês de vigência da cesta: depois da base e depois do dia da criação.
-
-    O snapshot exige ``created_at < valid_from``; então a cesta criada em dezembro
-    sobre um catálogo de outubro vale a partir de janeiro, não de novembro.
-    """
-    proximo_mes = _somar_meses(criada_em.date().replace(day=1), 1)
-    return max(_somar_meses(base, 1), proximo_mes)
 
 
 def render_ipca_pessoal_v2() -> None:

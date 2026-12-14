@@ -843,7 +843,9 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             "ipca_pessoal_v2", "IPCA Pessoal v2", "Visualização",
             "Versão em teste (β) aberta para todos: você monta a cesta com subitens "
             "oficiais do IBGE e o peso de cada um, e a aba calcula a inflação dela "
-            "pelo método Laspeyres com as variações oficiais de cada subitem.",
+            "pelo método Laspeyres com as variações oficiais de cada subitem. Na web, "
+            "o botão 'Criar nova cesta pessoal', abaixo do resultado, abre o mesmo "
+            "formulário, com as mesmas regras.",
             (
                 "Cesta de subitens do IBGE (SIDRA 7060) com pesos que você define",
                 "Resultado em três degraus: cesta, grupo e IPCA geral",
