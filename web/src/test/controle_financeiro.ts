@@ -1,4 +1,6 @@
-import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, Tabelas } from "@/telas/controle_financeiro/tipos"
+import type {
+  Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, OpcoesLancamento, Tabelas,
+} from "@/telas/controle_financeiro/tipos"
 
 export { mockarApi } from "./cnpj"
 
@@ -250,4 +252,38 @@ export const ipcaOkSintetica: IpcaPessoalV2 = {
 export const ipcaSemCestaSintetica: IpcaPessoalV2 = {
   ...ipcaOkSintetica, estado: "sem_cesta", cesta: null, janela: null, kpis: null, serie: [],
   mensagem: { texto: "Nenhuma cesta criada ainda. Crie a sua na aba 'Criar/Atualizar cesta' do IPCA Pessoal v2, no Streamlit.", tom: "info" },
+}
+
+/** Opções do lançamento manual e da edição (contas, categorias e textos sintéticos). */
+export const opcoesLancamentoSintetica: OpcoesLancamento = {
+  tipos: [
+    { valor: "entrada", rotulo: "Entrada" },
+    { valor: "saida", rotulo: "Saída" },
+    { valor: "investimento", rotulo: "Investimento" },
+  ],
+  categorias: {
+    entrada: { opcoes: [{ id: "c-sal", nome: "Salário" }], sem_banco: [] },
+    saida: { opcoes: [{ id: "c-alu", nome: "Aluguel" }, { id: "c-mer", nome: "Mercado" }], sem_banco: ["Lazer"] },
+    investimento: { opcoes: [{ id: "c-apo", nome: "Aporte" }], sem_banco: [] },
+  },
+  aviso_sem_banco: "Categorias sem cadastro no banco não aparecem na lista.",
+  conta_padrao: { id: "k-a", nome: "Conta A", tipo: "checking" },
+  aviso_sem_conta: null,
+  aviso_cartao: "Compra no cartão de crédito entra pela fatura importada, não por aqui.",
+  data_padrao: "2026-12-10",
+  valor_maximo: 1e9,
+  edicao: {
+    tipos: ["entrada", "saída", "investimento", "transferência"],
+    categorias: [
+      { id: "c-sal", nome: "Salário", tipo: "income" },
+      { id: "c-alu", nome: "Aluguel", tipo: "expense" },
+      { id: "c-apo", nome: "Aporte", tipo: "investment" },
+      { id: "c-tra", nome: "Transferência", tipo: "transfer" },
+    ],
+    contas: [
+      { id: "k-a", nome: "Conta A", tipo: "checking" },
+      { id: "k-b", nome: "Conta B", tipo: "savings" },
+      { id: "k-c", nome: "Cartão Teste", tipo: "credit_card" },
+    ],
+  },
 }

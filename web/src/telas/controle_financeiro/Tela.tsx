@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -7,11 +8,12 @@ import { Analises } from "./Analises"
 import { Cartao } from "./Cartao"
 import { Dashboard } from "./Dashboard"
 import { IpcaPessoalV2 } from "./IpcaPessoalV2"
+import { NovoLancamento } from "./NovoLancamento"
 import { Tabelas } from "./Tabelas"
 import type { Base, Secao } from "./tipos"
 
-const AVISO_LEITURA =
-  "Somente leitura. Para lançar, editar ou dar baixa, use o app Streamlit (a escrita vem em etapa posterior do projeto)."
+const AVISO_ESCRITA =
+  "Lançamentos manuais: crie no botão abaixo e edite na aba Tabelas. A revisão dos extratos e a edição da fatura do cartão ainda seguem no Streamlit."
 
 /** Mês na URL: "AAAA-MM". */
 const valorMes = (ano: number, mes: number): string => `${ano}-${String(mes).padStart(2, "0")}`
@@ -21,10 +23,11 @@ function lerMes(valor: string): { ano: number; mes: number } {
   return { ano, mes }
 }
 
-function conteudoSecao(secao: Secao, ano: number, mes: number) {
-  if (secao.disponivel && secao.id === "dashboard") return <Dashboard ano={ano} mes={mes} />
-  if (secao.disponivel && secao.id === "analises") return <Analises ano={ano} mes={mes} />
-  if (secao.disponivel && secao.id === "tabelas") return <Tabelas ano={ano} mes={mes} />
+/** `versao` muda a cada lançamento novo: Dashboard e Análises remontam (relendo), Tabelas relê sem perder os filtros. */
+function conteudoSecao(secao: Secao, ano: number, mes: number, versao: number) {
+  if (secao.disponivel && secao.id === "dashboard") return <Dashboard key={versao} ano={ano} mes={mes} />
+  if (secao.disponivel && secao.id === "analises") return <Analises key={versao} ano={ano} mes={mes} />
+  if (secao.disponivel && secao.id === "tabelas") return <Tabelas ano={ano} mes={mes} versao={versao} />
   if (secao.disponivel && secao.id === "cartao_credito") return <Cartao ano={ano} mes={mes} />
   if (secao.disponivel && secao.id === "ipca_pessoal_v2") return <IpcaPessoalV2 />
   return <p style={{ color: "var(--texto-suave)" }}>Esta seção ainda está no Streamlit.</p>
@@ -37,16 +40,18 @@ function Corpo({ base }: { base: Base }) {
   const padraoValido = valores.includes(padrao) ? padrao : (valores[0] ?? padrao)
   const [valor] = useFiltroUrl("mes", padraoValido, valores)
   const { ano, mes } = lerMes(valor)
+  const [versao, setVersao] = useState(0)
 
   return (
     <>
       <div className="mb-4">
         <FiltroSelecao nome="mes" rotulo="Mês" opcoes={opcoes} padrao={padraoValido} />
       </div>
+      <NovoLancamento ano={ano} mes={mes} aoGravar={() => setVersao((v) => v + 1)} />
       <Abas rotulo="Controle Financeiro" abas={base.secoes.map((s) => ({
         id: s.id,
         rotulo: s.rotulo,
-        conteudo: conteudoSecao(s, ano, mes),
+        conteudo: conteudoSecao(s, ano, mes, versao),
       }))} />
       <Avisos avisos={base.avisos} />
     </>
@@ -58,7 +63,7 @@ export function TelaControleFinanceiro() {
     <>
       <header className="mb-4">
         <h2 className="text-xl font-semibold">Controle Financeiro</h2>
-        <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_LEITURA}</p>
+        <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_ESCRITA}</p>
       </header>
       <CarregaDados buscar={buscarBase}>{(base) => <Corpo base={base} />}</CarregaDados>
     </>

@@ -145,9 +145,10 @@ describe("Dashboard do Controle Financeiro", () => {
     expect(screen.getByText("Nenhum lançamento manual cadastrado ainda.")).toBeInTheDocument()
   })
 
-  it("avisa que a edição de lançamentos segue no Streamlit", async () => {
+  it("aponta a edição de lançamentos para a aba Tabelas", async () => {
     await abrir(dashboardFixture)
-    expect(screen.getByText(/edição de lançamentos segue no app Streamlit/i)).toBeInTheDocument()
+    expect(screen.getByText(/use o Editar da aba Tabelas/i)).toBeInTheDocument()
+    expect(screen.queryByText(/segue no app Streamlit/i)).not.toBeInTheDocument()
   })
 
   it("selo de fonte, aviso do período e avisos aparecem", async () => {

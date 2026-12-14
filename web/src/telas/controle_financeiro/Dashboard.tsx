@@ -126,7 +126,7 @@ export function Dashboard({ ano, mes }: { ano: number; mes: number }) {
             <Secao titulo="Últimos 6 meses">
               <Cartao><Historico historico={d.historico_6m} /></Cartao>
             </Secao>
-            <Secao titulo="Últimos lançamentos" subtitulo="A edição de lançamentos segue no app Streamlit.">
+            <Secao titulo="Últimos lançamentos" subtitulo="Para editar um lançamento, use o Editar da aba Tabelas.">
               <Cartao><Lancamentos lancamentos={d.lancamentos} /></Cartao>
             </Secao>
             <Avisos avisos={d.avisos} />

@@ -57,11 +57,11 @@ describe("aba Tabelas: consulta de lançamentos", () => {
     expect(screen.getByTestId("kpi-total-filtrado").textContent).toContain("530 lançamento(s) selecionado(s)")
   })
 
-  it("tabela com as seis colunas, na ordem", async () => {
+  it("tabela com as seis colunas de dado e a de ações, na ordem", async () => {
     await abrir()
     const tabela = screen.getByRole("table", { name: "Lançamentos" })
     expect(within(tabela).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(
-      ["Data", "Descrição", "Categoria", "Tipo", "Valor", "Conta"])
+      ["Data", "Descrição", "Categoria", "Tipo", "Valor", "Conta", "Ações"])
     expect(within(tabela).getAllByTestId(/^linha-l/)).toHaveLength(4)
   })
 
@@ -69,7 +69,7 @@ describe("aba Tabelas: consulta de lançamentos", () => {
     await abrir()
     const entrada = within(screen.getByTestId("linha-l1")).getAllByRole("cell")
     expect(entrada.map((c) => n(c.textContent))).toEqual(
-      ["05/12/2026", "Salário exemplo", "Salário", "entrada", "+R$ 10.000,00", "Conta A"])
+      ["05/12/2026", "Salário exemplo", "Salário", "entrada", "+R$ 10.000,00", "Conta A", "Editar"])
     expect(entrada[4].getAttribute("style")).toContain("var(--cor-positivo)")
     const saida = within(screen.getByTestId("linha-l2")).getAllByRole("cell")
     expect(n(saida[4].textContent)).toBe("-R$ 3.200,50")
@@ -113,10 +113,10 @@ describe("aba Tabelas: consulta de lançamentos", () => {
     expect(await screen.findByLabelText("Tipo")).toBeInTheDocument()
   })
 
-  it("mostra os avisos da API e o aviso de que a edição segue no Streamlit", async () => {
+  it("mostra os avisos da API e o aviso do que ainda segue no Streamlit", async () => {
     await abrir(com({ avisos: ["Fonte parcial."] }))
     expect(screen.getByText(/Fonte parcial\./)).toBeInTheDocument()
-    expect(screen.getByText("A edição e a revisão dos lançamentos e dos extratos seguem no Streamlit.")).toBeInTheDocument()
+    expect(screen.getByText('Lançamentos: crie no botão "Novo lançamento" do topo e edite pelo "Editar" de cada linha. A revisão dos extratos e a edição da fatura do cartão ainda seguem no Streamlit.')).toBeInTheDocument()
   })
 })
 

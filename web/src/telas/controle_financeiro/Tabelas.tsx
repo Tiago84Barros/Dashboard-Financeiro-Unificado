@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { Fragment, useCallback, useEffect, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Cartao } from "@/kit/Cartao"
@@ -11,6 +11,7 @@ import { useRota } from "@/lib/rota"
 import { buscarTabelas, type ParamsTabelas } from "./api"
 import { Conciliacao } from "./Conciliacao"
 import { Extratos } from "./Extratos"
+import { EditarLancamento } from "./EditarLancamento"
 import { corLancamento, valorLancamento } from "./lancamento"
 import type { Tabelas as Dados } from "./tipos"
 
@@ -71,7 +72,10 @@ function Filtros({ d }: { d: Dados }) {
   )
 }
 
-function TabelaLancamentos({ d }: { d: Dados }) {
+interface Edicao { ano: number; mes: number; aoGravar: (mensagem: string) => void }
+
+function TabelaLancamentos({ d, edicao }: { d: Dados; edicao: Edicao }) {
+  const [editando, setEditando] = useState<string | null>(null)
   if (d.linhas.length === 0) return <p style={mudo}>Nenhum lançamento com os filtros aplicados.</p>
   return (
     <>
@@ -79,21 +83,37 @@ function TabelaLancamentos({ d }: { d: Dados }) {
         <table aria-label="Lançamentos" className="w-full text-sm">
           <thead>
             <tr>
-              {["Data", "Descrição", "Categoria", "Tipo", "Valor", "Conta"].map((r) => (
+              {["Data", "Descrição", "Categoria", "Tipo", "Valor", "Conta", "Ações"].map((r) => (
                 <th key={r} scope="col" className={`px-2 py-1 ${r === "Valor" ? "text-right" : "text-left"} font-semibold`}>{r}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {d.linhas.map((l) => (
-              <tr key={l.id} data-testid={`linha-${l.id}`} className="border-t" style={{ borderColor: "var(--borda)" }}>
+              <Fragment key={l.id}>
+              <tr data-testid={`linha-${l.id}`} className="border-t" style={{ borderColor: "var(--borda)" }}>
                 <td className="whitespace-nowrap px-2 py-1">{l.data ? dataCompleta(l.data) : "N/D"}</td>
                 <td className="max-w-[18rem] truncate px-2 py-1" title={l.descricao}>{l.descricao || "N/D"}</td>
                 <td className="px-2 py-1">{l.categoria || "N/D"}</td>
                 <td className="px-2 py-1 text-xs font-semibold" style={{ color: corLancamento(l.tom) }}>{l.tipo}</td>
                 <td className="whitespace-nowrap px-2 py-1 text-right font-semibold" style={{ color: corLancamento(l.tom) }}>{valorLancamento(l)}</td>
                 <td className="px-2 py-1">{l.conta || "N/D"}</td>
+                <td className="px-2 py-1">
+                  <button type="button" className="text-xs underline" aria-expanded={editando === String(l.id)}
+                          aria-label={`Editar o lançamento de ${l.data ? dataCompleta(l.data) : "data N/D"}: ${l.descricao || "sem descrição"}`}
+                          onClick={() => setEditando(editando === String(l.id) ? null : String(l.id))}>
+                    {editando === String(l.id) ? "Fechar" : "Editar"}
+                  </button>
+                </td>
               </tr>
+              {editando === String(l.id) && (
+                <tr>
+                  <td colSpan={7} className="px-2 py-3">
+                    <EditarLancamento l={l} ano={edicao.ano} mes={edicao.mes} aoGravar={edicao.aoGravar} aoFechar={() => setEditando(null)} />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -105,7 +125,7 @@ function TabelaLancamentos({ d }: { d: Dados }) {
   )
 }
 
-function Resultado({ d, aoCarregar }: { d: Dados; aoCarregar: (d: Dados) => void }) {
+function Resultado({ d, aoCarregar, edicao }: { d: Dados; aoCarregar: (d: Dados) => void; edicao: Edicao }) {
   useEffect(() => { aoCarregar(d) }, [d, aoCarregar])
   const k = d.kpis
   return (
@@ -124,32 +144,44 @@ function Resultado({ d, aoCarregar }: { d: Dados; aoCarregar: (d: Dados) => void
                  detalhe="Aportes no período, qualquer que seja o tipo marcado" tom="info" />
       </div>
       <div className="mt-4">
-        <Cartao><TabelaLancamentos d={d} /></Cartao>
+        <Cartao><TabelaLancamentos d={d} edicao={edicao} /></Cartao>
       </div>
       <Avisos avisos={d.avisos} />
     </>
   )
 }
 
-/** Aba Tabelas: conciliação do mês do topo, consulta de lançamentos (filtros, KPIs, tabela) e extratos. Só leitura. */
-export function Tabelas({ ano, mes }: { ano: number; mes: number }) {
+/**
+ * Aba Tabelas: conciliação do mês do topo, consulta de lançamentos (filtros, KPIs, tabela, edição por linha) e extratos.
+ * `versao` muda a cada gravação (aqui ou no "Novo lançamento" do topo) e relê a consulta.
+ */
+export function Tabelas({ ano, mes, versao = 0 }: { ano: number; mes: number; versao?: number }) {
   const { params } = useRota()
   const p = paramsDaUrl(params)
   // Última resposta: os filtros ficam montados enquanto uma nova busca roda (senão o campo de busca perde o foco).
   const [ultima, setUltima] = useState<Dados | null>(null)
+  const [gravacoes, setGravacoes] = useState(0)
+  const [gravado, setGravado] = useState<string | null>(null)
+  const aoGravar = useCallback((mensagem: string) => {
+    setGravado(mensagem)
+    setGravacoes((n) => n + 1)
+  }, [])
   return (
     <>
       <Conciliacao ano={ano} mes={mes} />
       <Secao titulo="Consulta de lançamentos">
         {ultima && <Filtros d={ultima} />}
-        <CarregaDados chave={JSON.stringify(p)} buscar={() => buscarTabelas(p)}>
-          {(d) => <Resultado d={d} aoCarregar={setUltima} />}
+        {gravado && <p role="status" className="mb-3 text-sm" style={{ color: "var(--cor-positivo)" }}>{gravado}</p>}
+        <CarregaDados chave={`${JSON.stringify(p)}#${versao}#${gravacoes}`} buscar={() => buscarTabelas(p)}>
+          {(d) => <Resultado d={d} aoCarregar={setUltima} edicao={{ ano, mes, aoGravar }} />}
         </CarregaDados>
       </Secao>
       {/* Fora do bloco da consulta: só recarregam quando ano ou mês mudam e seguem na tela se a consulta falhar.
           Seguem o ano e o mês aplicados à consulta, não o mês do topo da tela. */}
       {ultima && <Extratos ano={ultima.filtros.ano ?? undefined} mes={ultima.filtros.mes ?? undefined} />}
-      <p className="mt-8 text-sm" style={mudo}>A edição e a revisão dos lançamentos e dos extratos seguem no Streamlit.</p>
+      <p className="mt-8 text-sm" style={mudo}>
+        Lançamentos: crie no botão "Novo lançamento" do topo e edite pelo "Editar" de cada linha. A revisão dos extratos e a edição da fatura do cartão ainda seguem no Streamlit.
+      </p>
     </>
   )
 }

@@ -70,7 +70,7 @@ describe("Tela Controle Financeiro", () => {
     expect(await screen.findByRole("table", { name: "Extratos bancários importados" })).toBeInTheDocument()
     expect(api.ultima("conciliacao")?.searchParams.get("ano")).toBe("2026")
     expect(api.ultima("conciliacao")?.searchParams.get("mes")).toBe("12")
-    expect(screen.getByText("A edição e a revisão dos lançamentos e dos extratos seguem no Streamlit.")).toBeInTheDocument()
+    expect(screen.getByText('Lançamentos: crie no botão "Novo lançamento" do topo e edite pelo "Editar" de cada linha. A revisão dos extratos e a edição da fatura do cartão ainda seguem no Streamlit.')).toBeInTheDocument()
   })
 
   it("a aba Cartão de Crédito mostra o resumo da fatura, busca com o mês do topo e não diz 'ainda está no Streamlit'", async () => {
@@ -120,11 +120,12 @@ describe("Tela Controle Financeiro", () => {
     expect(window.location.hash).toContain("mes=2026-10")
   })
 
-  it("mostra avisos da base e o aviso de que a tela é só de leitura", async () => {
+  it("mostra avisos da base e o aviso do que já se grava na web", async () => {
     mockarApi({ ...corpos, base: { ...baseFixture, avisos: ["Histórico indisponível."] } })
     render(<TelaControleFinanceiro />)
     expect(await screen.findByText(/Histórico indisponível\./)).toBeInTheDocument()
-    expect(screen.getByText(/Somente leitura/)).toBeInTheDocument()
+    expect(screen.getByText(/crie no botão abaixo e edite na aba Tabelas/)).toBeInTheDocument()
+    expect(screen.queryByText(/Somente leitura/)).not.toBeInTheDocument()
   })
 
   it("API fora do ar mostra o erro com 'Tentar de novo'", async () => {

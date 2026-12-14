@@ -184,6 +184,8 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/configuracoes/carteira-padrao/fii/salvar",
                                 "/api/configuracoes/carteira-padrao/us/salvar",
                                 "/api/configuracoes/carteira-padrao/{classe}/restaurar",
+                                "/api/configuracoes/controle-financeiro/lancamento/atualizar",
+                                "/api/configuracoes/controle-financeiro/lancamento/criar",
                                 "/api/configuracoes/dados-mercado/executar",
                                 "/api/configuracoes/dados-mercado/inicializar",
                                 "/api/configuracoes/estrategia/concluir",
