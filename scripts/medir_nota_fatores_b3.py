@@ -189,6 +189,8 @@ def preparar(cache_dir: Path | None) -> dict:
     if _llm._provider_chain():
         raise SystemExit("LLM continua ligado: a medição travaria na rede")
 
+    import core.b3_geracao_runner as executor
+    import core.b3_geracao_segmento as laco
     import core.b3_nota_fatores as nf
     import core.b3_oos_carteira as oos
     import views.portfolio_b3 as view
@@ -196,7 +198,9 @@ def preparar(cache_dir: Path | None) -> dict:
     from core.market_read import load_precos_mensais
     from core.transaction_costs import CostConfig
 
-    M._instrumentar_view(view)
+    # O embrulho vai no módulo que CHAMA `_processar_segmento`: desde que a
+    # geração saiu da tela, é o executor do núcleo.
+    M._instrumentar_view(executor)
     cost_cfg = CostConfig.brasil_pf_default()
     hoje = pd.Timestamp.now().normalize()
     ibov_df = load_precos_mensais(("BOVA11",))
@@ -204,8 +208,8 @@ def preparar(cache_dir: Path | None) -> dict:
 
     nome = RECOMENDADO
     resultados, precos, params, decisao = rodada_da_aba(
-        M, view, nome, dict(PRESETS[nome].valores), cache_dir)
-    return {"M": M, "oos": oos, "nf": nf, "view": view,
+        M, laco, nome, dict(PRESETS[nome].valores), cache_dir)
+    return {"M": M, "oos": oos, "nf": nf, "view": view, "laco": laco,
             "rodada": (resultados, precos, params, decisao),
             "ibov": ibov, "cost_cfg": cost_cfg, "hoje": hoje, "perfil": nome}
 
@@ -224,7 +228,7 @@ def caminho_do_cache(cache_dir: Path | None, nome: str, *,
     return cache_dir / f"oos_{hashlib.md5(nome.encode()).hexdigest()[:10]}{sufixo}.pkl"
 
 
-def rodada_da_aba(M, view, nome: str, valores: dict, cache_dir: Path | None, *,
+def rodada_da_aba(M, laco, nome: str, valores: dict, cache_dir: Path | None, *,
                   sem_decaimento: bool = False, chave_cache: str | None = None):
     """A rodada da aba no perfil ``nome``, lida do pickle ou refeita.
 
@@ -232,7 +236,11 @@ def rodada_da_aba(M, view, nome: str, valores: dict, cache_dir: Path | None, *,
     rodada -- um perfil Personalizado (valores mudados) tem de ter o seu, ou
     leria a rodada de outro conjunto de valores.
 
-    ``sem_decaimento``: a aba roda com `views.portfolio_b3._apply_decay_penalty`
+    ``laco``: o módulo onde mora o laço por segmento
+    (``core.b3_geracao_segmento``). O laço lê ``_apply_decay_penalty`` pelo
+    nome global DELE; trocar o nome na tela não alcança a chamada.
+
+    ``sem_decaimento``: a aba roda com ``laco._apply_decay_penalty``
     trocado pela identidade (o desconto de 7% a.a. por ano consecutivo de
     liderança desligado, nas duas chamadas: o laço anual e a carteira atual).
     A troca vale só durante a rodada.
@@ -247,13 +255,13 @@ def rodada_da_aba(M, view, nome: str, valores: dict, cache_dir: Path | None, *,
     if rodada is None:
         rotulo = " sem desconto de liderança" if sem_decaimento else ""
         print(f"== perfil {nome}{rotulo}: aba ==", flush=True)
-        original = view._apply_decay_penalty
+        original = laco._apply_decay_penalty
         if sem_decaimento:
-            view._apply_decay_penalty = _sem_desconto
+            laco._apply_decay_penalty = _sem_desconto
         try:
             rodada = M._rodar_perfil(nome, valores)
         finally:
-            view._apply_decay_penalty = original
+            laco._apply_decay_penalty = original
         M.gravar_rodada_em_cache(cache, rodada, selo)
     return rodada
 

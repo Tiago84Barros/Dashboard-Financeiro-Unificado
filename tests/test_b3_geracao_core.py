@@ -14,6 +14,7 @@ import sys
 import pytest
 
 import core.b3_geracao_carga as carga
+import core.b3_geracao_runner as executor
 import core.b3_geracao_segmento as geracao
 import core.b3_precos_mensais as precos
 import core.b3_score_entrada as entrada
@@ -132,6 +133,7 @@ def test_carga_e_precos_carregam_sem_views_nem_design():
     codigo = (
         "import sys\n"
         "import core.b3_geracao_carga, core.b3_precos_mensais, core.b3_score_entrada\n"
+        "import core.b3_geracao_runner\n"
         "proibidos = [m for m in sys.modules if m.startswith(('views', 'design'))]\n"
         "print(','.join(sorted(proibidos)))\n"
     )
@@ -141,7 +143,7 @@ def test_carga_e_precos_carregam_sem_views_nem_design():
     assert saida == ""
 
 
-@pytest.mark.parametrize("modulo", (carga, precos, entrada))
+@pytest.mark.parametrize("modulo", (carga, precos, entrada, executor))
 def test_modulo_novo_nao_chama_o_streamlit(modulo):
     import inspect
     import re
@@ -149,3 +151,10 @@ def test_modulo_novo_nao_chama_o_streamlit(modulo):
     fonte = inspect.getsource(modulo)
     assert "streamlit" not in fonte
     assert not re.search(r"\bst\.", fonte)
+
+
+def test_executor_chama_o_segmento_e_o_desconto_pelos_nomes_de_core():
+    """A tela e as medições trocam nomes nos módulos de core/; o executor tem
+    de chamar o laço pelo nome global dele, não por uma cópia local."""
+    assert executor._processar_segmento is geracao._processar_segmento
+    assert executor.gerar.__globals__ is vars(executor)

@@ -170,6 +170,10 @@ def _instrumentar_view(view) -> None:
     refazê-lo cortado em cada março -- e para isso precisa do universo de
     entrada, do ROIC por exercício e da Selic que a tela usou. Embrulhar a
     função (e não reimplementá-la) mantém um só caminho de cálculo.
+
+    `view` é o módulo que CHAMA `_processar_segmento`: desde que a geração
+    saiu da tela, é `core.b3_geracao_runner` (a tela chama o executor). Trocar
+    o nome em `views.portfolio_b3` não alcançaria a chamada.
     """
     original = getattr(view._processar_segmento, "__wrapped_oos__", None) \
         or view._processar_segmento
@@ -771,15 +775,15 @@ def main() -> int:
     if _llm._provider_chain():
         raise SystemExit("LLM continua ligado: a medição travaria na rede")
 
+    import core.b3_geracao_runner as _executor
     import core.b3_oos_carteira as oos
-    import views.portfolio_b3 as view
     from core.b3_methodology import SCORE_VERSION
     from core.b3_portfolio_presets import AMPLO, CONSERVADOR, PRESETS, RECOMENDADO
     from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
     from core.market_read import load_precos_mensais
     from core.transaction_costs import CostConfig
 
-    _instrumentar_view(view)
+    _instrumentar_view(_executor)
     cost_cfg = CostConfig.brasil_pf_default()
     hoje = pd.Timestamp.now().normalize()
     ibov_df = load_precos_mensais(("BOVA11",))
