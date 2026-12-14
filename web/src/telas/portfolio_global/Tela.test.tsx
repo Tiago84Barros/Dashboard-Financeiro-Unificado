@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { mockarApi } from "@/test/investimentos"
+import { mockarApi as mockarApiBase } from "@/test/investimentos"
+import { editorAlocacaoVazio } from "@/test/portfolio_global"
 import { TelaPortfolioGlobal } from "./Tela"
 import type { AnalisePg, PortfolioGlobal, RecomendacoesPg } from "./tipos"
+
+// O editor da alocação-alvo lê a rota própria (".../alocacao") ao lado da tela.
+const mockarApi = (corpos: Record<string, unknown>, status: Record<string, number> = {}) =>
+  mockarApiBase({ alocacao: editorAlocacaoVazio, ...corpos }, status)
 
 beforeEach(() => { window.location.hash = "#/portfolio_global" })
 afterEach(() => vi.unstubAllGlobals())
@@ -264,6 +269,7 @@ describe("TelaPortfolioGlobal", () => {
     vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
       const url = new URL(entrada)
       urls.push(url)
+      if (url.pathname.endsWith("/portfolio-global/alocacao")) return new Response(JSON.stringify(editorAlocacaoVazio))
       if (url.pathname.endsWith("/aporte")) return new Response(JSON.stringify({ detail: "sem aporte no teste" }), { status: 404 })
       const alvo = url.searchParams.get("alvo_motor") === "bl" ? "bl" : "tilt"
       const corpo = { ...cheio, black_litterman: bl, recomendacoes: rec(alvo, alvo === "bl" ? "BBBB4" : "AAAA3") }
@@ -299,6 +305,7 @@ describe("TelaPortfolioGlobal", () => {
     }
     vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
       const url = new URL(entrada)
+      if (url.pathname.endsWith("/portfolio-global/alocacao")) return new Response(JSON.stringify(editorAlocacaoVazio))
       const corpo = url.pathname.endsWith("/aporte") ? { ...plano, campo: { ...plano.campo, valor: Number(url.searchParams.get("aporte")) } } : cheio
       return new Response(JSON.stringify(corpo), { status: 200 })
     }))
@@ -351,6 +358,7 @@ describe("Chat do Portfólio Global", () => {
           : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
       }
       if (u.pathname === "/api/chat/portfolio-global") return new Response(JSON.stringify(info))
+      if (u.pathname.endsWith("/portfolio-global/alocacao")) return new Response(JSON.stringify(editorAlocacaoVazio))
       if (u.pathname.endsWith("/aporte")) return new Response(JSON.stringify({ detail: "sem aporte no teste" }), { status: 404 })
       const alvo = u.searchParams.get("alvo_motor") === "bl" ? "bl" : "tilt"
       return new Response(JSON.stringify({ ...cheio, recomendacoes: rec(alvo), conversa,
@@ -431,5 +439,34 @@ describe("Chat do Portfólio Global", () => {
     await screen.findByRole("heading", { name: "Recomendações do motor de movimentação" })
     expect(urls.some((u) => u.pathname.startsWith("/api/chat/"))).toBe(false)
     expect(screen.queryByText(chatInfo.titulo)).toBeNull()
+  })
+})
+
+describe("TelaPortfolioGlobal com o editor da alocação-alvo", () => {
+  it("mostra o editor mesmo sem alocação salva", async () => {
+    mockarApi({ "portfolio-global": { ...base, info: "Defina a alocação-alvo.", avisos: [], detalhes: [],
+                                      alocacao: { alvos: [], total: null, renda_fixa: null }, leitura: null, analise: null,
+                                      black_litterman: null, recomendacoes: null } })
+    render(<TelaPortfolioGlobal />)
+    expect(await screen.findByTestId("editor-alocacao")).toHaveAttribute("open")
+    expect(screen.queryByTestId("alocacao")).not.toBeInTheDocument()
+  })
+
+  it("salvar no editor relê a tela inteira", async () => {
+    const lidas: string[] = []
+    vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
+      const caminho = new URL(u, "http://localhost").pathname
+      if (caminho === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
+      if (init?.method === "POST") return new Response(JSON.stringify({ mensagem: "Alocação-alvo salva." }))
+      lidas.push(caminho)
+      if (caminho === "/api/portfolio-global") return new Response(JSON.stringify(cheio))
+      if (caminho === "/api/configuracoes/portfolio-global/alocacao") return new Response(JSON.stringify(editorAlocacaoVazio))
+      return new Response(JSON.stringify({ detail: "rota sem corpo no teste" }), { status: 404 })
+    }))
+    render(<TelaPortfolioGlobal />)
+    fireEvent.change(await screen.findByLabelText("Empresas B3 (%)"), { target: { value: "100" } })
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alocação" }))
+    await waitFor(() => expect(lidas.filter((c) => c === "/api/portfolio-global")).toHaveLength(2))
+    expect(await screen.findByTestId("alocacao")).toBeInTheDocument()
   })
 })

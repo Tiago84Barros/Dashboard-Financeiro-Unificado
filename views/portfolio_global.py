@@ -135,25 +135,13 @@ def _registrar_cobertura(rotulo: str, metrica) -> None:
 
 
 def _valor_inicial_total(total_brl: float | None) -> float:
-    """Valor inicial do campo de patrimonio total: o total salvo, ou 0.0.
-
-    Funcao pura para nao deixar essa decisao so alcancavel via st.* — o bug
-    original (total salvo sumindo a cada reabertura do formulario) veio
-    justamente de o widget nunca receber o total ja persistido.
-    """
-    return float(total_brl) if total_brl is not None else 0.0
+    """Valor inicial do campo de patrimonio total (regra em ``core.portfolio_global_tela``)."""
+    return tela.valor_inicial_total(total_brl)
 
 
 def _renda_fixa_do_formulario(percentual: float | None) -> float | None:
-    """% digitado -> fracao salva. Zero (ou vazio) = renda fixa fora do plano.
-
-    Zero nao vira "alvo 0%": isso mandaria todo aporte para longe da renda
-    fixa sem o usuario ter pedido. Funcao pura para o teste nao precisar do
-    Streamlit.
-    """
-    if not percentual or float(percentual) <= 0:
-        return None
-    return float(percentual) / 100.0
+    """% digitado -> fracao salva (regra em ``core.portfolio_global_tela``)."""
+    return tela.renda_fixa_do_formulario(percentual)
 
 
 def _editor_de_alocacao(alvos: dict, total_brl: float | None = None,
@@ -164,8 +152,8 @@ def _editor_de_alocacao(alvos: dict, total_brl: float | None = None,
     # `alvos`, o que recolhe o expander (expanded=not alvos) no rerun
     # seguinte, e uma mensagem dentro dele ficaria escondida.
     if st.session_state.pop(_FLAG_ALOCACAO_SALVA, False):
-        st.success("Alocação-alvo salva.")
-    with st.expander("⚖️ Alocação-alvo por classe", expanded=not alvos):
+        st.success(tela.MSG_ALOCACAO_SALVA)
+    with st.expander(tela.TITULO_EDITOR_ALOCACAO, expanded=not alvos):
         with st.form("form_alocacao_global"):
             entradas: dict[str, float] = {}
             colunas = st.columns(len(asset_classes()))
@@ -173,29 +161,27 @@ def _editor_de_alocacao(alvos: dict, total_brl: float | None = None,
                 with coluna:
                     entradas[classe] = st.number_input(
                         get_spec(classe).label,
-                        min_value=0.0, max_value=100.0, step=1.0,
+                        min_value=0.0, max_value=tela.PESO_MAX_PCT, step=1.0,
                         value=float(alvos.get(classe, 0.0) * 100.0),
                         key=f"alvo_{classe}",
                     )
             rf_pct = st.number_input(
-                "Renda fixa (% do patrimônio)",
-                min_value=0.0, max_value=99.0, step=1.0,
+                tela.ROTULO_RENDA_FIXA,
+                min_value=0.0, max_value=tela.RENDA_FIXA_MAX_PCT, step=1.0,
                 value=float((renda_fixa or 0.0) * 100.0),
                 key="alvo_renda_fixa",
-                help="Fatia do patrimônio inteiro em renda fixa, Tesouro e fundos RF. "
-                     "Os pesos acima dividem o restante. Zero deixa a renda fixa fora "
-                     "do plano de aporte.",
+                help=tela.AJUDA_RENDA_FIXA,
             )
             total = st.number_input(
-                "Patrimônio total em R$ (opcional)",
+                tela.ROTULO_TOTAL,
                 min_value=0.0, step=1000.0,
                 value=_valor_inicial_total(total_brl),
-                help="Se informado, a tabela mostra o valor por ativo. Não é usado nos percentuais.",
+                help=tela.AJUDA_TOTAL,
             )
-            if st.form_submit_button("Salvar alocação"):
+            if st.form_submit_button(tela.BOTAO_SALVAR_ALOCACAO):
                 try:
                     save_allocation_targets(
-                        entradas, total_brl=total or None,
+                        entradas, total_brl=tela.total_do_formulario(total),
                         renda_fixa=_renda_fixa_do_formulario(rf_pct),
                     )
                     st.session_state[_FLAG_ALOCACAO_SALVA] = True

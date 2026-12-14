@@ -499,3 +499,65 @@ def montar_leitura(snapshots: dict, alvos: dict, *,
             "paises": _linhas_tabela(tabela_por_pais(df)),
         },
     }
+
+
+# ---------------------------------------------------------------------------
+# Editor da alocação-alvo: os textos e as conversões do formulário.
+# O Streamlit (``views/portfolio_global.py::_editor_de_alocacao``) e a web
+# (``api/editor_alocacao.py``) usam estes mesmos; a gravação é a de
+# ``core.portfolio.repository.save_allocation_targets``, que normaliza os
+# pesos e recusa soma zero, peso negativo e classe desconhecida.
+# ---------------------------------------------------------------------------
+
+TITULO_EDITOR_ALOCACAO = "⚖️ Alocação-alvo por classe"
+ROTULO_RENDA_FIXA = "Renda fixa (% do patrimônio)"
+AJUDA_RENDA_FIXA = (
+    "Fatia do patrimônio inteiro em renda fixa, Tesouro e fundos RF. "
+    "Os pesos acima dividem o restante. Zero deixa a renda fixa fora "
+    "do plano de aporte."
+)
+ROTULO_TOTAL = "Patrimônio total em R$ (opcional)"
+AJUDA_TOTAL = "Se informado, a tabela mostra o valor por ativo. Não é usado nos percentuais."
+BOTAO_SALVAR_ALOCACAO = "Salvar alocação"
+MSG_ALOCACAO_SALVA = "Alocação-alvo salva."
+PESO_MAX_PCT = 100.0
+RENDA_FIXA_MAX_PCT = 99.0
+
+
+def valor_inicial_total(total_brl: float | None) -> float:
+    """Valor inicial do campo de patrimônio total: o total salvo, ou 0.0.
+
+    O bug original (total salvo sumindo a cada reabertura do formulário) veio
+    de o campo nunca receber o total já persistido.
+    """
+    return float(total_brl) if total_brl is not None else 0.0
+
+
+def renda_fixa_do_formulario(percentual: float | None) -> float | None:
+    """% digitado -> fração salva. Zero (ou vazio) = renda fixa fora do plano.
+
+    Zero não vira "alvo 0%": isso mandaria todo aporte para longe da renda
+    fixa sem o usuário ter pedido.
+    """
+    if not percentual or float(percentual) <= 0:
+        return None
+    return float(percentual) / 100.0
+
+
+def total_do_formulario(total: float | None) -> float | None:
+    """Total digitado -> total salvo. Zero (ou vazio) = sem total de referência."""
+    return float(total) if total else None
+
+
+def campos_da_alocacao(alvos: dict, renda_fixa: float | None,
+                       total_brl: float | None) -> dict:
+    """Valores iniciais do formulário, em %, na ordem das classes registradas."""
+    return {
+        "classes": [
+            {"id": classe, "rotulo": get_spec(classe).label,
+             "valor": round(float(alvos.get(classe, 0.0)) * 100.0, 4)}
+            for classe in asset_classes()
+        ],
+        "renda_fixa": round(float(renda_fixa or 0.0) * 100.0, 4),
+        "total": valor_inicial_total(total_brl),
+    }
