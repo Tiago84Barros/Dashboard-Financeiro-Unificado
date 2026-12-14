@@ -711,6 +711,7 @@
     "t_excesso_cdi": 0.6705582245221952
   },
   "h4_walk_forward": {
+    "natureza": "costura idealizada: custo e IR de cada variante, não do seletor; Sortino fora da amostra é teto (troca de variante gira mais)",
     "por_sortino": {
       "escolhas": [
         {
@@ -819,6 +820,7 @@
     "dsr_rf_zero_n40": 0.18033361879017318,
     "dsr_cdi_n40": 0.0003196828524899637,
     "giro_medio_mensal": 0.252337073327928,
+    "meses_fora_por_cdi_incompleto": [],
     "meses": [
       "2017-03-31",
       "2026-11-30"

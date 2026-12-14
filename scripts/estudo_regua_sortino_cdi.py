@@ -58,10 +58,25 @@ def carregar_cdi(caminho: Path = RAIZ / "data/public/cdi_diario.json.gz") -> pd.
     return s
 
 
+FOLGA_CDI = pd.Timedelta(days=7)  # maior vão de dias úteis: Carnaval/feriadão ≤ 5 dias
+
+
 def fator_cdi(cdi: pd.Series, inicio: date, fim_inclusivo: date) -> float | None:
-    """Fator do CDI de ``inicio`` até ``fim_inclusivo`` (dias úteis com taxa)."""
-    janela = cdi[(cdi.index >= pd.Timestamp(inicio)) & (cdi.index <= pd.Timestamp(fim_inclusivo))]
-    if janela.empty or janela.index.max() < pd.Timestamp(fim_inclusivo) - pd.Timedelta(days=7):
+    """Fator do CDI de ``inicio`` até ``fim_inclusivo`` (dias úteis com taxa).
+
+    Devolve ``None`` -- nunca um fator parcial -- se a série não cobre a janela
+    inteira: começa mais de 7 dias depois de ``inicio``, termina mais de 7 dias
+    antes de ``fim_inclusivo`` ou tem um buraco de mais de 7 dias no meio. Um
+    fator parcial subestimaria o CDI e inflaria o excesso (achado do Codex no
+    PR #937).
+    """
+    ini, fim = pd.Timestamp(inicio), pd.Timestamp(fim_inclusivo)
+    janela = cdi[(cdi.index >= ini) & (cdi.index <= fim)]
+    if janela.empty:
+        return None
+    if janela.index.min() > ini + FOLGA_CDI or janela.index.max() < fim - FOLGA_CDI:
+        return None
+    if len(janela) > 1 and pd.Series(janela.index).diff().max() > FOLGA_CDI:
         return None
     return float((1.0 + janela / 100.0).prod())
 
@@ -167,6 +182,10 @@ def excesso_cdi_b3(b3: pd.DataFrame, cdi: pd.Series) -> pd.DataFrame:
     fatores = {}
     for ini, fim in b3[["data_inicio", "data_fim"]].drop_duplicates().itertuples(index=False):
         fatores[ini] = fator_cdi(cdi, ini, fim)
+    faltam = sorted(str(k) for k, v in fatores.items() if v is None)
+    if faltam:
+        # safra anual sem CDI completo: o estudo para em vez de medir contra CDI parcial
+        raise ValueError(f"CDI não cobre as safras {faltam}")
     b3 = b3.copy()
     b3["cdi"] = b3["data_inicio"].map(lambda d: fatores[d] - 1.0)
     b3["exc"] = b3["retorno"] - b3["cdi"]
@@ -184,7 +203,9 @@ def excesso_cdi_fii(fii: pd.DataFrame, cdi: pd.Series) -> pd.DataFrame:
     fii["cdi"] = fii["execution_date"].map(lambda d: (_mes(d) or np.nan) - 1.0)
     fii["exc"] = fii["retorno"] - fii["cdi"]
     fii["exc_ifix"] = fii["ifix"] - fii["cdi"]
-    return fii.dropna(subset=["cdi"])
+    fora = fii["cdi"].isna()
+    fii.attrs["meses_sem_cdi_completo"] = [str(d) for d in fii.loc[fora, "execution_date"]]
+    return fii[~fora]
 
 
 # ── H2: cobertura do bootstrap na série anual ───────────────────────────────
@@ -236,7 +257,17 @@ def poder_corte_t(n: int = 9, irs=(0.25, 0.5, 1.0, 1.5), sims: int = 20000) -> d
 # ── H4: walk-forward da escolha da variante ─────────────────────────────────
 
 def walk_forward(exc: pd.DataFrame, ppa: int, minimo: int, criterio: str = "sortino") -> dict:
-    """Em cada período t escolhe a estratégia com maior métrica em [0, t) e guarda o excesso em t."""
+    """Em cada período t escolhe a estratégia com maior métrica em [0, t) e guarda o excesso em t.
+
+    É uma COSTURA IDEALIZADA, não um backtest executável: o retorno de cada
+    safra é o líquido da variante escolhida calculado com o giro e o IR da
+    PRÓPRIA variante (``core.backtest_liquido.liquido_safras_b3``), não com a
+    carteira que o seletor de fato carregava. A troca de variante gira mais
+    que a variante sozinha, então o custo real é maior: o Sortino fora da
+    amostra daqui é um teto, não uma estimativa (achado do Codex no PR #937).
+    O efeito do IR (prejuízo acumulado de outra trilha) pode ir nos dois
+    sentidos e não é medido.
+    """
     fn = sortino if criterio == "sortino" else lambda x, p: float(np.mean(x))
     escolhas, oos = [], []
     for t in range(minimo, len(exc)):
@@ -288,6 +319,8 @@ def main() -> int:
     wf_m = walk_forward(exc_b3, 1, minimo=3, criterio="media")
     jan = exc_b3.iloc[3:]
     res["h4_walk_forward"] = {
+        "natureza": ("costura idealizada: custo e IR de cada variante, não do seletor; "
+                     "Sortino fora da amostra é teto (troca de variante gira mais)"),
         "por_sortino": wf | {"sortino_oos": sortino(np.array(wf["excesso_oos"]), 1)},
         "por_media": wf_m | {"sortino_oos": sortino(np.array(wf_m["excesso_oos"]), 1)},
         "mesma_janela_rota_valor": sortino(jan["rota_valor"].to_numpy(), 1),
@@ -304,6 +337,7 @@ def main() -> int:
         "dsr_rf_zero_n40": dsr(fii["retorno"].to_numpy(), 40),
         "dsr_cdi_n40": dsr(e, 40),
         "giro_medio_mensal": float(fii["giro"].mean()),
+        "meses_fora_por_cdi_incompleto": fii.attrs.get("meses_sem_cdi_completo", []),
         "meses": [str(fii["execution_date"].min()), str(fii["execution_date"].max())]}
     res["ifix_contra_cdi"] = medir(fii["exc_ifix"].to_numpy(), 12, bloco=3)
     # walk-forward simples em FII: metade 1 x metade 2

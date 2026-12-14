@@ -65,6 +65,13 @@ Sortino até ali e medir na safra seguinte. Sortino fora da amostra 0,98, contra
 acertou (2,03), porque caiu em `rota_valor`. Só 6 safras fora da amostra: o
 estudo não separa as duas regras.
 
+**Limite (achado do Codex no PR #937):** é uma costura idealizada, não um
+backtest executável. Cada safra usa o retorno líquido da variante escolhida,
+com o giro e o IR calculados para a própria variante, não para a carteira que
+o seletor carregava. Trocar de variante gira mais, então o custo real é maior:
+os 0,98 e os 2,03 são tetos. Isso só reforça H4. O efeito do IR (prejuízo
+acumulado de outra trilha) pode ir para os dois lados e não foi medido.
+
 ### H5 — O corte |t| ≥ 3 é inalcançável com 9 safras. **Confirmada.**
 
 Probabilidade de |t| ≥ 3 com 9 pontos, por IR anual verdadeiro: 0,5 → 13%;

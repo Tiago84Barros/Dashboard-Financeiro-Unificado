@@ -33,6 +33,26 @@ def test_fator_cdi_recusa_janela_alem_do_fim_da_serie():
     assert est.fator_cdi(cdi, date(2021, 1, 4), date(2021, 3, 1)) is None
 
 
+def test_fator_cdi_recusa_serie_que_comeca_depois_do_inicio():
+    # só o último mês de uma janela anual: fator parcial seria CDI subestimado
+    dias = pd.bdate_range("2022-03-01", "2022-03-31")
+    cdi = pd.Series(0.05, index=dias)
+    assert est.fator_cdi(cdi, date(2021, 4, 1), date(2022, 3, 31)) is None
+
+
+def test_fator_cdi_recusa_buraco_no_meio():
+    dias = pd.bdate_range("2021-01-04", "2021-01-29").drop(pd.bdate_range("2021-01-11", "2021-01-22"))
+    cdi = pd.Series(0.05, index=dias)
+    assert est.fator_cdi(cdi, date(2021, 1, 4), date(2021, 1, 29)) is None
+
+
+def test_fator_cdi_aceita_feriadao():
+    # Carnaval: sexta -> quarta (5 dias) não é buraco
+    dias = pd.bdate_range("2021-02-01", "2021-02-26").drop(pd.to_datetime(["2021-02-15", "2021-02-16"]))
+    cdi = pd.Series(0.05, index=dias)
+    assert est.fator_cdi(cdi, date(2021, 2, 1), date(2021, 2, 28)) == pytest.approx(1.0005 ** len(dias))
+
+
 def test_ic_com_reamostra_sem_queda_nao_vira_nan():
     exc = np.array([0.3, 0.2, -0.05, 0.4, 0.1])
     ic = est.ic_bootstrap_metrica(exc, est.sortino, 1, bloco=1)["ic95"]
