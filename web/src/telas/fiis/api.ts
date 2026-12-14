@@ -41,7 +41,7 @@ export const limparChatAtivoFii = (ticker: string) => postarJson<{ ok: boolean }
 /** Aba 💼 Carteira-modelo: textos, padrões e limites dos controles (não lê dado). */
 export const buscarCarteiraSpec = () => buscarJson<CarteiraSpec>("/api/fiis/carteira/liquidez")
 
-/** Monta a carteira por liquidez com a vitrine de agora. Só lê; nada é salvo. */
+/** Monta a carteira por liquidez com a vitrine de agora. Não grava: devolve em `gravacao` o id do botão de salvar. */
 export function montarCarteiraLiquidez(valores: Record<string, number>) {
   const p = new URLSearchParams()
   for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
@@ -62,7 +62,7 @@ export function buscarAporteLiquidez(pesos: Record<string, number>, valor: numbe
 /** Modo "Seleção integrada": controles, padrões e textos do formulário (não monta nada). */
 export const buscarSpecIntegrada = () => buscarJson<SpecIntegrada>("/api/fiis/carteira/integrada")
 
-/** Monta a carteira da Seleção integrada com a vitrine de agora. Só lê; nada é salvo. */
+/** Monta a carteira da Seleção integrada com a vitrine de agora. Não grava: devolve em `gravacao` o id do botão de salvar. */
 export function montarCarteiraIntegrada(valores: Criterios) {
   return buscarJson<MontagemIntegrada>(`/api/fiis/carteira/integrada/montar?${consultaDe(valores)}`)
 }

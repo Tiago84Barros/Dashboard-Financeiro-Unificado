@@ -7,8 +7,10 @@ e o mesmo portão da Inteligência dos Ativos. As regras moram em ``core``; aqui
 só a ordem das chamadas, que é a mesma da tela -- quem mudar uma muda a outra
 (``tests/test_api_fiis_carteira_integrada.py`` confere os dois caminhos).
 
-A montagem não grava nada e não chama LLM: salvar a carteira-modelo e o
-download da revisão seguem no Streamlit. O chat da carteira (``api/chat_carteira_fii``)
+A montagem não grava nada e não chama LLM. Ela guarda a carteira mostrada em
+``api.fiis_gravacao`` e devolve em ``gravacao`` o id que o botão
+**💾 Salvar carteira-modelo** reenvia (``api.carteira_padrao.salvar_fii``);
+o download da revisão segue no Streamlit. O chat da carteira (``api/chat_carteira_fii``)
 pede a esta montagem os mesmos insumos que a tela passa a ``_render_fii_chat``,
 por ``insumos_do_chat``. O que a tela registra como lacuna
 (``aviso_lacuna``) ou detalhe técnico (``detalhe_tecnico``) vai aqui em
@@ -30,9 +32,11 @@ import core.b3_data as db
 import core.market_read as _mr
 import core.portao_inteligencia_texto as portao
 import core.revisao_carteira as revisao
+from api import fiis_gravacao as _gravacao
 from api.comum import proteger_logger
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
 from core import chat_carteira_fii_fluxo as _fluxo_chat
+from core import fii_carteira_gravacao as _fgr
 from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
 from core.fii_carteira_protegida import montar_carteira_com_concessao
@@ -74,8 +78,8 @@ proteger_logger(_log)
 
 AVISO_FALHA_INESPERADA = "A Seleção integrada não pôde ser montada agora."
 NOTA_FORA_DA_WEB = (
-    "Salvar a carteira-modelo e o download da revisão seguem no Streamlit, "
-    "na aba 💼 Carteira-modelo da Seleção de FIIs."
+    "O download da revisão segue no Streamlit, na aba 💼 Carteira-modelo da "
+    "Seleção de FIIs."
 )
 NOTA_DEMORA = (
     "A montagem testa centenas de combinações e pode levar até um minuto. "
@@ -506,7 +510,7 @@ def _saida_vazia() -> dict:
         "publicavel": None, "macro": None, "tabela": None, "kpis": None,
         "nota_parcial": None, "cenarios": None, "composicao": None, "criterio": None,
         "explicacoes": None, "nota_fora_da_web": NOTA_FORA_DA_WEB, "selecao": None,
-        "conversa": None,
+        "conversa": None, "gravacao": None,
     }
 
 
@@ -785,6 +789,14 @@ def _montar_integrada(preferences: dict, out: dict,
                                         pode_publicar=bool(result.get("can_publish"))),
     }
     out["explicacoes"] = [_explicacao(e, i) for i, e in enumerate(explicacoes)]
+    if insumos_chat is None and items:
+        # O bloco do botão de salvar, com os mesmos argumentos da tela
+        # (``_render_save_portfolio``). O ``intel_log`` é o local: no caminho
+        # da revisão ``result`` é substituído e não o carrega.
+        out["gravacao"] = _gravacao.bloco(
+            *_fgr.payload_integrada(result, scenario=scenario, macro_snapshot=macro_snapshot,
+                                    eligibility=eligibility, intel_log=intel_log),
+            _fgr.motivos_de_publicacao(gate, result.get("blockers"), pode_publicar))
     if insumos_chat is not None:
         # Os mesmos argumentos de ``_render_fii_chat`` na tela.
         insumos_chat.update(

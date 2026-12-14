@@ -175,6 +175,18 @@ export interface TextosLiquidez {
   sem_dados: string | null
 }
 
+/** O bloco `gravacao` da montagem: o id da carteira guardada para o botão 💾 Salvar
+ *  carteira-modelo, os motivos de publicação e o resumo da carteira hoje salva. */
+export interface GravacaoFii {
+  execucao: string
+  motivos: string[]
+  resumo: string | null
+  textos: {
+    titulo: string; texto: string; titulo_motivos: string; rodape_motivos: string
+    ciente: string; botao: string; ajuda_ciente: string
+  }
+}
+
 export interface MontagemLiquidez {
   falha: { titulo: string; texto: string } | null
   detalhes: string[]
@@ -182,6 +194,7 @@ export interface MontagemLiquidez {
   resultado: ResultadoLiquidez | null
   textos: TextosLiquidez | null
   nota_salvar: string
+  gravacao: GravacaoFii | null
   data_formacao?: string
   snapshot_as_of?: string
 }
@@ -331,6 +344,7 @@ export interface MontagemIntegrada {
   selecao: { ticker: string; peso: number }[] | null
   /** Chave da conversa do chat sobre a seleção mostrada; o chat a reenvia ao servidor. */
   conversa: string | null
+  gravacao: GravacaoFii | null
 }
 
 /** Texto de detalhe técnico com o código da lacuna que o Streamlit registra ao mostrá-lo. */

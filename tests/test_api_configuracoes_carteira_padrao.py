@@ -435,3 +435,163 @@ def test_falha_ao_gravar_sai_em_frase_neutra_e_nao_mexe_no_cache(monkeypatch, gr
         assert ("modelo",) in avaliacao._cache
     finally:
         avaliacao._cache.pop(("modelo",), None)
+
+
+# -- gravação da carteira-modelo de FIIs -----------------------------------------
+
+from api import fiis_gravacao  # noqa: E402
+from core import fii_carteira_gravacao as fgr  # noqa: E402
+
+PORT_FII = [{"ticker": "CCCC11", "peso": 0.6}, {"ticker": "DDDD11", "peso": 0.4}]
+PARAMS_FII = {"method": "fii_integrated_v6_5", "n": 2}
+METRICS_FII = {"n_ativos": 2}
+
+
+@pytest.fixture
+def gravacoes_fii(monkeypatch):
+    fiis_gravacao.limpar()
+    feitas: list[dict] = []
+
+    def salvar(items, params, metrics=None, name=""):
+        feitas.append({"items": items, "params": params, "metrics": metrics,
+                       "dono": principal().get("id", "")})
+        return NOVA
+
+    monkeypatch.setattr(fiim, "save_fii_portfolio_model", salvar)
+    monkeypatch.setattr(fiis_gravacao, "resumo", lambda port: RESUMO_SALVA)
+    yield feitas
+    fiis_gravacao.limpar()
+
+
+def _salvar_fii(corpo, cabecalhos=COM_TOKEN):
+    return cliente.post(f"{BASE}/fii/salvar", headers=cabecalhos, json=corpo)
+
+
+def test_fii_salva_como_o_dono_o_que_a_montagem_guardou(gravacoes_fii):
+    execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, [])
+    r = _salvar_fii({"execucao": execucao})
+    assert r.status_code == 200
+    assert r.json() == {"id": NOVA, "mensagem": fgr.SALVAR_SUCESSO.format(id=NOVA[:8]),
+                        "carteira_salva": RESUMO_SALVA}
+    feita = gravacoes_fii[0]
+    assert feita["dono"] == DONO
+    assert feita["items"] == PORT_FII
+    assert feita["metrics"] == METRICS_FII
+    assert feita["params"] == fgr.params_gravados(PARAMS_FII, [])
+    assert feita["params"]["publication_status"] == "publishable"
+
+
+def test_fii_com_motivos_exige_ciencia_e_grava_a_marca(gravacoes_fii):
+    motivos = ["motivo sintético"]
+    execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, motivos)
+    r = _salvar_fii({"execucao": execucao})
+    assert r.status_code == 422
+    assert r.json()["detail"] == fgr.AJUDA_CIENTE
+    assert gravacoes_fii == []
+    r = _salvar_fii({"execucao": execucao, "ciente": True})
+    assert r.status_code == 200
+    params = gravacoes_fii[0]["params"]
+    assert params["publication_status"] == "diligence_override"
+    assert params["publication_blockers"] == motivos
+
+
+def test_fii_sem_montagem_guardada_pede_para_montar_de_novo(gravacoes_fii):
+    r = _salvar_fii({"execucao": EXECUCAO})
+    assert r.status_code == 422
+    assert r.json()["detail"] == cp.MONTE_DE_NOVO_FII
+    assert gravacoes_fii == []
+
+
+def test_fii_montagem_expirada_nao_grava(monkeypatch, gravacoes_fii):
+    execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, [])
+    agora = fiis_gravacao.time.monotonic()
+    monkeypatch.setattr(fiis_gravacao.time, "monotonic",
+                        lambda: agora + fiis_gravacao.TTL_S + 1)
+    r = _salvar_fii({"execucao": execucao})
+    assert r.status_code == 422
+    assert r.json()["detail"] == cp.MONTE_DE_NOVO_FII
+    assert gravacoes_fii == []
+
+
+def test_fii_guardado_e_copia_que_o_chamador_nao_altera(gravacoes_fii):
+    port = [dict(item) for item in PORT_FII]
+    execucao = fiis_gravacao.guardar(port, PARAMS_FII, METRICS_FII, [])
+    port[0]["peso"] = 0.99
+    assert fiis_gravacao.ler(execucao)["port"] == PORT_FII
+
+
+def test_fii_salvar_esvazia_o_cache_da_selecao_integrada(gravacoes_fii):
+    import api.fiis_carteira_integrada as integrada
+    integrada._resultado_cache[("modelo",)] = (0.0, {"items": []})
+    execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, [])
+    try:
+        assert _salvar_fii({"execucao": execucao}).status_code == 200
+        assert ("modelo",) not in integrada._resultado_cache
+    finally:
+        integrada._resultado_cache.pop(("modelo",), None)
+
+
+def test_fii_salvar_exige_o_token(gravacoes_fii):
+    execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, [])
+    assert _salvar_fii({"execucao": execucao}, cabecalhos={}).status_code == 403
+    assert gravacoes_fii == []
+
+
+@pytest.mark.parametrize("corpo", [
+    {},
+    {"execucao": "A" * 32},
+    {"execucao": "a" * 31},
+    {"execucao": NOVA},
+    {"execucao": EXECUCAO, "user_id": DONO},
+    {"execucao": EXECUCAO, "ciente": "talvez"},
+])
+def test_fii_salvar_recusa_corpo_fora_da_especificacao(gravacoes_fii, corpo):
+    assert _salvar_fii(corpo).status_code == 422
+    assert gravacoes_fii == []
+
+
+def test_fii_sem_dono_a_gravacao_recusa(monkeypatch, gravacoes_fii):
+    execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, [])
+    monkeypatch.setattr(settings, "OWNER_USER_ID", "")
+    r = _salvar_fii({"execucao": execucao})
+    assert r.status_code == 503
+    assert r.json()["detail"] == SEM_DONO
+    assert gravacoes_fii == []
+
+
+@pytest.mark.parametrize(("erro", "status"), [
+    (OperationalError("INSERT", {}, Exception("host-secreto")), 503),
+    (ValueError("detalhe-interno"), 422),
+    (RuntimeError("detalhe-interno"), 422),
+    (KeyError("detalhe-interno"), 503),
+])
+def test_fii_falha_ao_gravar_sai_em_frase_neutra(monkeypatch, gravacoes_fii, erro, status):
+    def quebra(*_a, **_k):
+        raise erro
+    monkeypatch.setattr(fiim, "save_fii_portfolio_model", quebra)
+    execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, [])
+    r = _salvar_fii({"execucao": execucao})
+    assert r.status_code == status
+    assert r.json()["detail"] == fgr.SALVAR_FALHA
+    assert "detalhe-interno" not in r.text and "host-secreto" not in r.text
+
+
+def test_fii_bloco_sem_carteira_e_none_e_com_carteira_traz_id_e_textos(monkeypatch):
+    fiis_gravacao.limpar()
+    monkeypatch.setattr(fiis_gravacao, "resumo", lambda port: RESUMO_SALVA)
+    assert fiis_gravacao.bloco([], PARAMS_FII, METRICS_FII, []) is None
+    bloco = fiis_gravacao.bloco(PORT_FII, PARAMS_FII, METRICS_FII, ["m"])
+    assert set(bloco) == {"execucao", "motivos", "resumo", "textos"}
+    assert bloco["motivos"] == ["m"] and bloco["resumo"] == RESUMO_SALVA
+    assert bloco["textos"]["botao"] == fgr.ROTULO_SALVAR
+    assert fiis_gravacao.ler(bloco["execucao"])["port"] == PORT_FII
+    fiis_gravacao.limpar()
+
+
+def test_fii_resumo_ilegivel_vira_none(monkeypatch):
+    import core.fii_portfolio_model as modelo
+
+    def quebra():
+        raise RuntimeError("detalhe-interno")
+    monkeypatch.setattr(modelo, "load_active_fii_portfolio_model", quebra)
+    assert fiis_gravacao.resumo(PORT_FII) is None

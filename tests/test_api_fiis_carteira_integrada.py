@@ -220,6 +220,26 @@ def test_montagem_completa_com_universo_sintetico(monkeypatch):
     assert gravou == []
 
 
+def test_montagem_guarda_para_o_botao_a_mesma_carteira_da_tela(monkeypatch):
+    """O bloco ``gravacao`` leva o id da carteira mostrada e os motivos que a
+    tela do Streamlit pediria para confirmar; nada é gravado na montagem."""
+    from api import fiis_gravacao
+    from core import fii_carteira_gravacao as fgr
+    fiis_gravacao.limpar()
+    _, gravou = _universo(monkeypatch, "full")
+    out = integrada.montar_integrada(_prefs())
+    bloco = out["gravacao"]
+    assert bloco is not None and "PIT pendente" in bloco["motivos"]
+    assert bloco["textos"]["botao"] == fgr.ROTULO_SALVAR
+    guardado = fiis_gravacao.ler(bloco["execucao"])
+    assert sorted(i["ticker"] for i in guardado["port"]) == sorted(
+        linha["Ticker"] for linha in out["tabela"]["linhas"])
+    assert guardado["params"]["metodo"] == fgr.METODO_INTEGRADO
+    assert guardado["motivos"] == bloco["motivos"]
+    assert gravou == []
+    fiis_gravacao.limpar()
+
+
 def test_montagem_parcial_mostra_a_tentativa_e_o_nao_alocado(monkeypatch):
     _, gravou = _universo(monkeypatch, "partial", parcial=True)
     out = integrada.montar_integrada(_prefs())

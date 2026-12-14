@@ -36,7 +36,7 @@ const fundo = (posicao: number, ticker: string, liquidez: number) => ({
 })
 
 const montagem: MontagemLiquidez = {
-  falha: null, detalhes: ["Vitrine de 2 dias."], avisos: [], nota_salvar: "Salvar segue no Streamlit.",
+  falha: null, detalhes: ["Vitrine de 2 dias."], avisos: [], nota_salvar: "A lista fica fixa (teste).", gravacao: null,
   data_formacao: "2026-12-12", snapshot_as_of: "2026-12-10",
   resultado: {
     status: "completa", medida: "liq_12m", medida_rotulo: "liquidez média de 12 meses",
@@ -140,7 +140,26 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     expect(screen.getByText("Sem dados: Gestora.")).toBeTruthy()
     expect(screen.getByText("Pulados por teto (1)")).toBeTruthy()
     expect(screen.getByText("Fora dos critérios operacionais (1)")).toBeTruthy()
-    expect(screen.getByText("Salvar segue no Streamlit.")).toBeTruthy()
+    expect(screen.getByText("A lista fica fixa (teste).")).toBeTruthy()
+    expect(screen.queryByTestId("salvar-carteira-fii")).toBeNull()  // sem `gravacao`, sem botão
+  })
+
+  it("carteira sem motivos de publicação salva sem a caixa de ciência", async () => {
+    const comGravacao: MontagemLiquidez = { ...montagem, gravacao: {
+      execucao: "44444444-4444-4444-8444-444444444444", motivos: [], resumo: null,
+      textos: { titulo: "Publicação (teste)", texto: "Texto da publicação.", titulo_motivos: "Motivos:",
+                rodape_motivos: "Rodapé.", ciente: "Entendo e salvo mesmo assim.",
+                botao: "💾 Salvar carteira-modelo", ajuda_ciente: "Marque a confirmação." } } }
+    const chamadas = mockar((u) => rota(u, comGravacao))
+    await renderLiquidez()
+    fireEvent.click(await botaoMontar())
+    const bloco = await screen.findByTestId("salvar-carteira-fii")
+    expect(within(bloco).getByText("Publicação (teste)")).toBeTruthy()
+    expect(within(bloco).queryByRole("checkbox")).toBeNull()
+    expect(within(bloco).queryByText("Marque a confirmação.")).toBeNull()
+    const botao = within(bloco).getByRole("button", { name: "💾 Salvar carteira-modelo" }) as HTMLButtonElement
+    expect(botao.disabled).toBe(false)
+    expect(chamadas().some((u) => u.pathname.endsWith("/salvar"))).toBe(false)  // só grava no clique
   })
 
   it("critério alterado depois de montar avisa que a carteira ainda é a anterior", async () => {

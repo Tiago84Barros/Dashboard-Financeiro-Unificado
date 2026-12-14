@@ -15,6 +15,7 @@ import {
 } from "./api"
 import { CardsFii as Cards } from "./CardsFii"
 import { Entrada } from "./Entrada"
+import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
 import { formatarCelula, impactoCenario } from "./formatoIntegrada"
 import type { Campo, MemoriaCarteiraFii, ValoresIntegrada } from "./memoriaCarteira"
 import type {
@@ -67,7 +68,7 @@ function Marcar({ rotulo, marcado, mudar }: { rotulo: string; marcado: boolean; 
   )
 }
 
-function Formulario({ spec, mem }: { spec: SpecIntegrada; mem: MemoriaCarteiraFii }) {
+function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
   const { execucaoIntegrada: execucao, setExecucaoIntegrada: setExecucao } = mem
   const valores = mem.valoresIntegrada ?? padroes(spec)
   const mudar = (chave: string, v: Campo | boolean | string) =>
@@ -158,6 +159,12 @@ function Formulario({ spec, mem }: { spec: SpecIntegrada; mem: MemoriaCarteiraFi
         {execucao.tipo === "pronto" && <Resultado m={execucao.m} />}
         {execucao.tipo === "pronto" && execucao.m.selecao?.length && execucao.m.conversa
           ? <ChatCarteiraFii enviados={execucao.enviados} conversa={execucao.m.conversa} /> : null}
+        {/* Como no Streamlit, o 💾 Salvar vem depois do chat, ao fim do resultado. */}
+        {execucao.tipo === "pronto" && execucao.m.gravacao && (
+          <div className="mt-6">
+            <SalvarCarteiraFii key={execucao.m.gravacao.execucao} g={execucao.m.gravacao} aoSalvar={aoSalvar} />
+          </div>
+        )}
       </div>
       <p className="text-xs" style={suave}>{spec.nota_fora_da_web}</p>
     </div>
@@ -396,8 +403,10 @@ function Resultado({ m }: { m: MontagemIntegrada }) {
   )
 }
 
-export function CarteiraIntegrada({ mem }: { mem: MemoriaCarteiraFii }) {
+export function CarteiraIntegrada({ mem, aoSalvar }: { mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
   return (
-    <CarregaDados buscar={buscarSpecIntegrada}>{(spec) => <Formulario spec={spec} mem={mem} />}</CarregaDados>
+    <CarregaDados buscar={buscarSpecIntegrada}>
+      {(spec) => <Formulario spec={spec} mem={mem} aoSalvar={aoSalvar} />}
+    </CarregaDados>
   )
 }

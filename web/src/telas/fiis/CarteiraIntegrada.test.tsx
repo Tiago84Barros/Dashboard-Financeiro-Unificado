@@ -40,7 +40,7 @@ const spec: SpecIntegrada = {
   macro_modo_rotulo: "Postura macro",
   macro_modos: [{ valor: "moderate", rotulo: "Moderada" }, { valor: "strong", rotulo: "Forte" }],
   macro_modo_padrao: "moderate", macro_modo_ajuda: "Ajuda da postura.",
-  nota_fora_da_web: "Salvar segue no Streamlit.", nota_demora: "A montagem leva alguns segundos.",
+  nota_fora_da_web: "O download segue no Streamlit.", nota_demora: "A montagem leva alguns segundos.",
 }
 
 const card = (label: string, value: string, accent = "#00C896") => ({ label, value, sub: null, sub_color: "#999", accent })
@@ -79,9 +79,10 @@ const montagem: MontagemIntegrada = {
       papel: "Âncora de renda.", ressalvas: ["Ressalva sintética."], evidencia: "Evidência sintética.",
     },
   ],
-  nota_fora_da_web: "Salvar segue no Streamlit.",
+  nota_fora_da_web: "O download segue no Streamlit.",
   selecao: [{ ticker: "SINT0011", peso: 0.125 }, { ticker: "SINT0111", peso: 0.1 }],
   conversa: CONVERSA,
+  gravacao: null,
 }
 
 const validacaoMinima = {
@@ -117,6 +118,9 @@ function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
     if (u.pathname === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
     if (init?.method === "POST") {
       posts.push({ caminho: u.pathname, corpo: init.body ? JSON.parse(String(init.body)) : null })
+      if (u.pathname.endsWith("/carteira-padrao/fii/salvar")) {
+        return new Response(JSON.stringify({ id: VERSAO, mensagem: "Carteira salva (teste).", carteira_salva: "**No banco hoje:** 2 FIIs (teste)." }))
+      }
       if (u.pathname.endsWith("/carteira-padrao/fii/restaurar")) {
         return new Response(JSON.stringify({ id: VERSAO, mensagem: "Versão restaurada (teste)." }))
       }
@@ -155,6 +159,38 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     await waitFor(() => expect(screen.queryByRole("table", { name: "Carteira integrada" })).toBeNull())
     expect(posts.map((p) => p.caminho)).toContain("/api/configuracoes/carteira-padrao/fii/restaurar")
     expect(screen.getByText(/Ajuste os critérios acima e clique/)).toBeTruthy()
+  })
+
+  it("salvar a carteira montada manda só o id e a ciência, e relê o histórico", async () => {
+    const EXECUCAO = "33333333-3333-4333-8333-333333333333"
+    const comGravacao: MontagemIntegrada = { ...montagem, gravacao: {
+      execucao: EXECUCAO, motivos: ["Gate sintético reprovado."], resumo: "Nada salvo ainda (teste).",
+      textos: { titulo: "Publicação (teste)", texto: "Texto da publicação.", titulo_motivos: "Motivos:",
+                rodape_motivos: "Rodapé dos motivos.", ciente: "Entendo e salvo mesmo assim.",
+                botao: "💾 Salvar carteira-modelo", ajuda_ciente: "Marque a confirmação." } } }
+    const chamadas = mockar((u) => rota(u, comGravacao))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    const bloco = await screen.findByTestId("salvar-carteira-fii")
+    const botao = within(bloco).getByRole("button", { name: "💾 Salvar carteira-modelo" }) as HTMLButtonElement
+    expect(botao.disabled).toBe(true)  // com motivos, só salva com a ciência
+    expect(within(bloco).getByText("Gate sintético reprovado.")).toBeTruthy()
+    expect(within(bloco).getByText("Marque a confirmação.")).toBeTruthy()
+    expect(within(bloco).getByText("Nada salvo ainda (teste).")).toBeTruthy()
+    const versoesAntes = chamadas().filter((u) => u.pathname.endsWith("/carteira-padrao/fii/versoes")).length
+    fireEvent.click(within(bloco).getByLabelText("Entendo e salvo mesmo assim."))
+    expect(botao.disabled).toBe(false)
+    fireEvent.click(botao)
+    expect(await within(bloco).findByRole("status")).toBeTruthy()
+    expect(within(bloco).getByText("Carteira salva (teste).")).toBeTruthy()
+    expect(posts).toEqual([{ caminho: "/api/configuracoes/carteira-padrao/fii/salvar",
+                             corpo: { execucao: EXECUCAO, ciente: true } }])
+    // O resumo passa a ser o da carteira que acabou de ser salva.
+    expect(within(bloco).queryByText("Nada salvo ainda (teste).")).toBeNull()
+    await waitFor(() => expect(chamadas().filter((u) => u.pathname.endsWith("/carteira-padrao/fii/versoes")).length)
+      .toBeGreaterThan(versoesAntes))
+    // A carteira montada continua na tela: salvar não desmonta.
+    expect(screen.getByRole("table", { name: "Carteira integrada" })).toBeTruthy()
   })
 
   it("abre no modo integrado com os critérios padrão e nada montado", async () => {
