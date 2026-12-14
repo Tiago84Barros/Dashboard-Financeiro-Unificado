@@ -147,6 +147,8 @@ def bootstrap_estacionario(
         raise ValueError("bootstrap_estacionario precisa de ao menos uma série")
     arrays = [np.asarray(s, dtype=float) for s in series]
     n = arrays[0].size
+    if n == 0:
+        raise ValueError("bootstrap_estacionario recebeu série vazia: nada a medir")
     if any(a.size != n for a in arrays):
         raise ValueError("séries do bootstrap pareado com tamanhos diferentes")
     if any(not np.all(np.isfinite(a)) for a in arrays):

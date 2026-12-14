@@ -1,0 +1,193 @@
+"""Por que a carteira de FIIs perde para o IFIX? Três hipóteses, cada uma com teste.
+
+Só lê o armazém local (``market.fii_backtest_*`` e os retornos mensais que o
+próprio backtest monta, ``data_pipeline.market.fii_pit``). Não grava nada.
+
+Hipóteses (cada uma tenta ser refutada pelo teste que a acompanha):
+
+H1. A escolha dos fundos não ganha do IFIX nem antes de custo e IR.
+    Teste: retorno BRUTO das posições gravadas (peso x retorno do mês de
+    execução) menos o IFIX, com IC por bootstrap estacionário pareado.
+H2. Os pesos do otimizador não acrescentam nada aos fundos escolhidos.
+    Teste: os MESMOS fundos de cada decisão com peso igual, contra os pesos
+    gravados e contra o IFIX.
+H3. A perda líquida é só giro: girar menos fecharia a distância.
+    Teste: seguir as decisões gravadas, mas rebalancear só a cada k meses,
+    deixando os pesos derivarem entre um rebalanceamento e outro; custo
+    (corretagem + slippage do run) cobrado sobre o giro de fato.
+    O IR não entra neste teste (o rastreador de IR do backtest precisa da
+    separação preço/provento por lote): o resultado é "após custos", não
+    líquido de IR, e por isso favorece o rebalanceamento menos frequente.
+
+Uso:
+    python scripts/estudo_fii_contra_ifix.py [--run 71] [--reamostras 3000]
+
+O IFIX do backtest é o índice bruto (``b3_official_ifix``): ninguém o compra
+sem custo. A comparação favorece o índice, o que vale para as três hipóteses.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core.risco_ajustado_cdi import (  # noqa: E402
+    IntervaloBootstrap,
+    bootstrap_estacionario,
+)
+
+
+def retorno_das_posicoes(pesos: pd.Series, retornos_do_mes: pd.Series, *,
+                         peso_igual: bool = False) -> float:
+    """Retorno do mês de uma carteira. Fundo sem retorno no mês rende zero.
+
+    Rende zero, e não sai da conta: tirar o fundo e renormalizar os outros
+    daria a ele o retorno médio dos que sobraram.
+    """
+    w = pesos[pesos > 0].astype(float)
+    if w.empty:
+        return float("nan")
+    w = pd.Series(1.0, index=w.index) if peso_igual else w
+    w = w / w.sum()
+    r = retornos_do_mes.reindex(w.index).astype(float).fillna(0.0)
+    return float((w * r).sum())
+
+
+def giro(anterior: pd.Series, alvo: pd.Series) -> float:
+    """Giro de mão única: metade da soma das diferenças absolutas de peso."""
+    idx = anterior.index.union(alvo.index)
+    return float((alvo.reindex(idx, fill_value=0.0)
+                  - anterior.reindex(idx, fill_value=0.0)).abs().sum() / 2.0)
+
+
+def simular_rebalanceamento(decisoes: list[tuple[pd.Timestamp, pd.Series]],
+                            retornos: pd.DataFrame, *, a_cada: int,
+                            custo: float) -> pd.DataFrame:
+    """Segue as decisões, mas só rebalanceia a cada ``a_cada`` períodos.
+
+    ``decisoes``: lista ordenada de (data de execução, pesos-alvo). Pesos-alvo
+    vazios (período em caixa no backtest) mantêm a carteira atual. Entre
+    rebalanceamentos os pesos derivam com o retorno de cada fundo. O custo é
+    ``custo`` x giro de mão única, aplicado à compra e à venda (x2).
+    """
+    if a_cada < 1:
+        raise ValueError("a_cada precisa ser >= 1")
+    atual = pd.Series(dtype=float)
+    linhas = []
+    for i, (data, alvo) in enumerate(decisoes):
+        g = 0.0
+        alvo = alvo[alvo > 0]
+        if (i % a_cada == 0 or atual.empty) and not alvo.empty:
+            novo = alvo / alvo.sum()
+            g = giro(atual, novo)
+            atual = novo
+        if atual.empty:
+            continue
+        r = (retornos.loc[data].reindex(atual.index) if data in retornos.index
+             else pd.Series(0.0, index=atual.index)).astype(float).fillna(0.0)
+        bruto = float((atual * r).sum())
+        linhas.append((data, bruto, bruto - 2.0 * g * custo, g))
+        cresceu = atual * (1.0 + r)
+        atual = cresceu / cresceu.sum() if cresceu.sum() > 0 else atual
+    return pd.DataFrame(linhas, columns=["data", "bruto", "apos_custos", "giro"]
+                        ).set_index("data")
+
+
+def diferenca_media(a: pd.Series, b: pd.Series, *, reamostras: int) -> IntervaloBootstrap:
+    par = pd.concat({"a": a, "b": b}, axis=1).dropna()
+    return bootstrap_estacionario(lambda x: float(np.mean(x)),
+                                  (par["a"] - par["b"]).values, reamostras=reamostras)
+
+
+def _linha(nome: str, iv: IntervaloBootstrap) -> str:
+    return (f"{nome:<38} {100 * iv.estimativa:+.3f} p.p./mês  IC95 "
+            f"[{100 * iv.inferior:+.3f}; {100 * iv.superior:+.3f}]  "
+            f"P(<=0) {iv.prob_menor_ou_igual_zero:.2f}")
+
+
+def _carregar(run: int | None):
+    import sqlalchemy as sa
+
+    from data_pipeline.market import fii_pit as fp
+    from scripts.publish_fii_selection_from_local import _warehouse_url
+    eng = sa.create_engine(_warehouse_url())
+    try:
+        with eng.connect() as c:
+            run = run or c.execute(sa.text(
+                "SELECT max(backtest_run_id) FROM market.fii_backtest_periods")).scalar()
+            meta = c.execute(sa.text(
+                "SELECT transaction_cost, slippage FROM market.fii_backtest_runs "
+                "WHERE id = :r"), {"r": run}).one()
+            per = pd.read_sql(sa.text(
+                "SELECT decision_date, execution_date, portfolio_return, benchmark_return, "
+                "turnover FROM market.fii_backtest_periods WHERE backtest_run_id = :r "
+                "ORDER BY execution_date"), c, params={"r": run})
+            pos = pd.read_sql(sa.text(
+                "SELECT decision_date, ticker, weight FROM market.fii_backtest_positions "
+                "WHERE backtest_run_id = :r"), c, params={"r": run})
+            prices, dividends, observations, _exp, _funds = fp._load_frames(c)
+            fita = fp._load_fita_mensal(c)
+            rets = fp._monthly_returns(prices, dividends, fita=fita,
+                                       vpa=fp._vpa_mensal(observations))
+            c.rollback()
+    finally:
+        eng.dispose()
+    rets["date"] = pd.to_datetime(rets["date"])
+    m = rets.pivot_table(index="date", columns="ticker", values="total_return", aggfunc="last")
+    for col in ("decision_date", "execution_date"):
+        per[col] = pd.to_datetime(per[col])
+    pos["decision_date"] = pd.to_datetime(pos["decision_date"])
+    return run, float(meta[0]) + float(meta[1]), per, pos, m
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--run", type=int)
+    ap.add_argument("--reamostras", type=int, default=3000)
+    args = ap.parse_args(argv)
+    run, custo, per, pos, m = _carregar(args.run)
+    pesos = pos.pivot_table(index="decision_date", columns="ticker", values="weight",
+                            aggfunc="sum").fillna(0.0)
+    vazio = pd.Series(dtype=float)
+    linhas = []
+    for p in per.itertuples():
+        w = pesos.loc[p.decision_date] if p.decision_date in pesos.index else vazio
+        r = m.loc[p.execution_date] if p.execution_date in m.index else vazio
+        linhas.append((p.execution_date, retorno_das_posicoes(w, r),
+                       retorno_das_posicoes(w, r, peso_igual=True),
+                       p.portfolio_return, p.benchmark_return, p.turnover))
+    t = pd.DataFrame(linhas, columns=["data", "bruto", "peso_igual", "liquido", "ifix",
+                                      "giro"]).set_index("data").astype(float)
+    print(f"rodada {run}: {len(t)} períodos, {t['bruto'].notna().sum()} com carteira; "
+          f"custo+slippage {custo:.2%} por lado")
+    print(f"médias p.p./mês: bruto {100 * t.bruto.mean():.3f} | líquido "
+          f"{100 * t.liquido.mean():.3f} | IFIX {100 * t.ifix.mean():.3f}")
+    print(f"custo médio de giro (giro x custo x 2): "
+          f"{100 * (t.giro * custo * 2).mean():.3f} p.p./mês")
+    R = args.reamostras
+    print("\nH1 escolha dos fundos, antes de custo e IR")
+    print(_linha("  bruto - IFIX", diferenca_media(t.bruto, t.ifix, reamostras=R)))
+    print(_linha("  líquido - IFIX", diferenca_media(t.liquido, t.ifix, reamostras=R)))
+    print("H2 pesos do otimizador (mesmos fundos, peso igual)")
+    print(_linha("  peso igual - pesos gravados", diferenca_media(t.peso_igual, t.bruto,
+                                                                  reamostras=R)))
+    print(_linha("  peso igual - IFIX", diferenca_media(t.peso_igual, t.ifix, reamostras=R)))
+    print("H3 girar menos (após custos, sem IR)")
+    decisoes = [(p.execution_date,
+                 pesos.loc[p.decision_date] if p.decision_date in pesos.index else vazio)
+                for p in per.itertuples()]
+    ifix = per.set_index("execution_date")["benchmark_return"].astype(float)
+    for k in (1, 2, 3, 6, 12):
+        s = simular_rebalanceamento(decisoes, m, a_cada=k, custo=custo)
+        print(_linha(f"  a cada {k:>2} meses (giro {12 * s.giro.mean():.1f}x/ano) - IFIX",
+                     diferenca_media(s.apos_custos, ifix, reamostras=R)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
