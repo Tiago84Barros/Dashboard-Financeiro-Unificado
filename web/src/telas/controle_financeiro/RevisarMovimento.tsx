@@ -6,7 +6,7 @@ import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { numeroDoCampo } from "@/telas/investimentos/editoresApi"
 import { buscarOpcoesExtrato, confirmarMovimento, editarMovimento } from "./api"
 import type { LinhaExtrato, OpcoesExtrato } from "./tipos"
-import { useGravacaoLancamento } from "./useGravacaoLancamento"
+import { type TravaGravacao, useGravacaoLancamento, useTravaGravacao } from "./useGravacaoLancamento"
 
 const PENDENTE = ""
 export const MSG_CATEGORIA_PUBLICA =
@@ -22,12 +22,14 @@ const rotuloMovimento = (l: Movimento) =>
 const categoriaInicial = (l: Movimento, o: OpcoesExtrato) =>
   o.categorias.some((c) => c.id === l.categoria_id) ? String(l.categoria_id) : PENDENTE
 
-function Editar({ l, o, aoGravar }: { l: Movimento; o: OpcoesExtrato; aoGravar: (m: string) => void }) {
+interface PropsForm { l: Movimento; o: OpcoesExtrato; aoGravar: (m: string) => void; trava: TravaGravacao }
+
+function Editar({ l, o, aoGravar, trava }: PropsForm) {
   const [descricao, setDescricao] = useState(l.descricao ?? "")
   const [direcao, setDirecao] = useState(o.direcoes.includes(l.direcao ?? "") ? String(l.direcao) : "saida")
   const [categoria, setCategoria] = useState(categoriaInicial(l, o))
   const [valor, setValor] = useState(l.valor === null ? "" : String(Math.abs(l.valor)))
-  const { ocupado, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar)
+  const { ocupado, gravando, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar, trava)
 
   function salvar() {
     const n = numeroDoCampo(valor)
@@ -68,7 +70,7 @@ function Editar({ l, o, aoGravar }: { l: Movimento; o: OpcoesExtrato; aoGravar: 
       <p className="text-xs" style={estiloSuave}>{MSG_CATEGORIA_PUBLICA}</p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={ocupado} className={classeBotao} style={estiloPrimario}>
-          {ocupado ? "Salvando…" : "Salvar movimento"}
+          {gravando ? "Salvando…" : "Salvar movimento"}
         </button>
       </div>
       <RecadoDoEditor recado={recado} />
@@ -76,11 +78,11 @@ function Editar({ l, o, aoGravar }: { l: Movimento; o: OpcoesExtrato; aoGravar: 
   )
 }
 
-function Confirmar({ l, o, aoGravar }: { l: Movimento; o: OpcoesExtrato; aoGravar: (m: string) => void }) {
+function Confirmar({ l, o, aoGravar, trava }: PropsForm) {
   const [categoria, setCategoria] = useState(categoriaInicial(l, o))
   const [salvarRegra, setSalvarRegra] = useState(true)
   const [palavra, setPalavra] = useState((l.descricao ?? "").slice(0, 80))
-  const { ocupado, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar)
+  const { ocupado, gravando, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar, trava)
 
   function confirmar() {
     if (!categoria) return setRecado({ tom: "erro", texto: "Escolha a categoria real." })
@@ -110,7 +112,7 @@ function Confirmar({ l, o, aoGravar }: { l: Movimento; o: OpcoesExtrato; aoGrava
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={ocupado} className={classeBotao} style={estiloBotao}>
-          {ocupado ? "Confirmando…" : "Confirmar lançamento importado"}
+          {gravando ? "Confirmando…" : "Confirmar lançamento importado"}
         </button>
       </div>
       <RecadoDoEditor recado={recado} />
@@ -122,19 +124,23 @@ function Painel({ linhas, o, aoGravar }: { linhas: Movimento[]; o: OpcoesExtrato
   const [id, setId] = useState(String(linhas[0].id))
   const l = linhas.find((m) => String(m.id) === id) ?? linhas[0]
   const revisavel = o.status_revisaveis.includes(l.status ?? "")
+  // Uma trava para o painel: editar e confirmar gravam o mesmo movimento, e as duas gravações
+  // juntas poderiam criar dois lançamentos no Controle Financeiro.
+  const trava = useTravaGravacao()
   return (
     <div className="grid gap-4">
       <label className="grid gap-1 text-sm">
         Movimento
-        <select className={classeCampo} style={estiloCampo} value={String(l.id)} onChange={(e) => setId(e.target.value)}>
+        <select className={classeCampo} style={estiloCampo} value={String(l.id)} disabled={trava.ocupado}
+                onChange={(e) => setId(e.target.value)}>
           {linhas.map((m) => <option key={String(m.id)} value={String(m.id)}>{rotuloMovimento(m)}</option>)}
         </select>
       </label>
       {/* `key`: trocar de movimento recomeça os campos com os dados dele. */}
       <div key={String(l.id)} className="grid gap-6 lg:grid-cols-2">
-        <Editar l={l} o={o} aoGravar={aoGravar} />
+        <Editar l={l} o={o} aoGravar={aoGravar} trava={trava} />
         {revisavel
-          ? <Confirmar l={l} o={o} aoGravar={aoGravar} />
+          ? <Confirmar l={l} o={o} aoGravar={aoGravar} trava={trava} />
           : <p className="text-sm" style={estiloSuave}>Este movimento já está confirmado: a confirmação só vale para os pendentes e sugeridos.</p>}
       </div>
     </div>

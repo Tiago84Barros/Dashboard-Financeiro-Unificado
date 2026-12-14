@@ -7,6 +7,9 @@ que toda gravação exige o token e recusa campo a mais.
 """
 from __future__ import annotations
 
+import inspect
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -50,7 +53,7 @@ def banco(monkeypatch):
         if b["erro"]:
             raise b["erro"]
         b["editados"].append(kw)
-        return (True, "ok") if b["ok"] else (False, "Movimento nao encontrado.")
+        return (True, "ok") if b["ok"] else (False, b.get("recusa", "Movimento nao encontrado."))
 
     def confirmar(movement_id, category_id, account_id=None, save_rule=False, palavra_chave=None):
         b["uids"].append(require_user())
@@ -58,7 +61,7 @@ def banco(monkeypatch):
             raise b["erro"]
         b["confirmados"].append({"movement_id": movement_id, "category_id": category_id,
                                  "save_rule": save_rule, "palavra_chave": palavra_chave})
-        return (True, "ok") if b["ok"] else (False, "Movimento nao encontrado.")
+        return (True, "ok") if b["ok"] else (False, b.get("recusa", "Movimento nao encontrado."))
 
     monkeypatch.setattr(bsi, "get_bank_statement_categories", categorias)
     monkeypatch.setattr(bsi, "update_bank_statement_movement", editar)
@@ -142,6 +145,25 @@ def test_editar_devolve_a_recusa_do_banco(banco):
     r = cliente.post(f"{BASE}/editar", json=_edicao(), headers=COM_TOKEN)
     assert r.status_code == 200
     assert r.json() == {"ok": False, "mensagem": "Erro: Movimento nao encontrado."}
+
+
+def test_recusas_conhecidas_cobrem_o_que_o_core_devolve():
+    fonte = (inspect.getsource(bsi.update_bank_statement_movement)
+             + inspect.getsource(bsi.confirm_bank_statement_movement))
+    for m in re.findall(r'return False, "([^"]+)"', fonte):
+        assert m.startswith(ext.RECUSAS_CONHECIDAS), m
+
+
+@pytest.mark.parametrize("rota,corpo", [("editar", _edicao), ("confirmar", _confirmacao)])
+def test_falha_devolvida_pelo_core_nao_vaza_o_detalhe(banco, rota, corpo):
+    # O core captura a exceção do banco e devolve (False, "Erro ao editar movimento: <exc>"),
+    # com SQL e parâmetros: isso nunca vai à tela (achado do Codex no PR #930).
+    banco["ok"] = False
+    banco["recusa"] = "Erro ao editar movimento: (psycopg) detalhe-interno-secreto"
+    r = cliente.post(f"{BASE}/{rota}", json=corpo(), headers=COM_TOKEN)
+    assert r.status_code == 200
+    assert r.json() == {"ok": False, "mensagem": ext.MSG_FALHA}
+    assert "secreto" not in r.text
 
 
 def test_editar_nao_vaza_o_detalhe_da_excecao(banco):
