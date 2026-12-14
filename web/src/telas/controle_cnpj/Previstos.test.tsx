@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe("A pagar e receber", () => {
   it("mostra os KPIs, as linhas e a coluna 'Saldo após' quando há projeção", async () => {
     mockarApi({ previstos: previstosFixture })
-    render(<Previstos />)
+    render(<Previstos aoGravar={() => {}} />)
     const vencidos = await screen.findByTestId("kpi-vencidos")
     expect(vencidos.textContent).toContain("1")
     expect(n(vencidos.textContent)).toContain("R$ 900,00")
@@ -33,7 +33,7 @@ describe("A pagar e receber", () => {
       linhas: previstosFixture.linhas.map((l) => ({ ...l, saldo_apos: null })),
     }
     mockarApi({ previstos: sem })
-    render(<Previstos />)
+    render(<Previstos aoGravar={() => {}} />)
     const kpi = await screen.findByTestId("kpi-saldo-90d")
     expect(kpi.textContent).toContain("N/D")
     expect(kpi.textContent).not.toContain("0,00")
@@ -42,7 +42,7 @@ describe("A pagar e receber", () => {
 
   it("sem previstos, mostra a mensagem da API e nenhuma tabela", async () => {
     mockarApi({ previstos: { ...previstosFixture, vazio: true, linhas: [], mensagem_vazio: "Nenhuma conta a pagar ou a receber em aberto." } })
-    render(<Previstos />)
+    render(<Previstos aoGravar={() => {}} />)
     expect(await screen.findByText("Nenhuma conta a pagar ou a receber em aberto.")).toBeInTheDocument()
     expect(screen.queryByRole("table")).not.toBeInTheDocument()
     expect(screen.queryByTestId("kpi-vencidos")).not.toBeInTheDocument()
@@ -50,7 +50,7 @@ describe("A pagar e receber", () => {
 
   it("o tom do saldo em 90 dias vem da API", async () => {
     mockarApi({ previstos: { ...previstosFixture, kpis_tom: { vencidos: null, saldo_90d: "negativo" } } })
-    render(<Previstos />)
+    render(<Previstos aoGravar={() => {}} />)
     await screen.findByTestId("kpi-saldo-90d")
     expect(screen.getByText(/R\$\s12\.600,00/).getAttribute("style")).toContain("var(--cor-negativo)")
   })

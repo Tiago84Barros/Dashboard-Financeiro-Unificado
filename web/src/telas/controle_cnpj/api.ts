@@ -1,5 +1,6 @@
-import { buscarJson } from "@/lib/api"
-import type { Balanco, Base, Dre, Impostos, Lancamentos, Previstos, VisaoGeral } from "./tipos"
+import { buscarJson, postarJson } from "@/lib/api"
+import type { RespostaLancamento } from "@/telas/controle_financeiro/tipos"
+import type { Balanco, Base, Dre, Impostos, Lancamentos, NovoLancamentoCnpj, OpcoesCnpj, Previstos, VisaoGeral } from "./tipos"
 
 const RAIZ = "/api/controle-cnpj"
 
@@ -30,3 +31,23 @@ export const buscarBalanco = (data: string) => buscarJson<Balanco>(rota("balanco
 
 export const buscarImpostos = (periodo: MesAno | null) =>
   buscarJson<Impostos>(rota("impostos", { ano: periodo?.ano, mes: periodo?.mes }))
+
+// ── Gravação (token de escrita; a identidade vem do servidor) ────────────────────────────────────────────
+const RAIZ_GRAVACAO = "/api/configuracoes/controle-cnpj"
+const gravar = (caminho: string, corpo: unknown) => postarJson<RespostaLancamento>(`${RAIZ_GRAVACAO}/${caminho}`, corpo)
+
+export const buscarOpcoesCnpj = () => buscarJson<OpcoesCnpj>(`${RAIZ_GRAVACAO}/opcoes`)
+export const criarLancamentoCnpj = (corpo: NovoLancamentoCnpj) => gravar("lancamento/criar", corpo)
+export const classificarLancamentos = (escolhas: { id: string; categoria: string }[]) =>
+  gravar("lancamento/classificar", { escolhas })
+export const corrigirCategoria = (id: string, categoria: string | null, lembrar: boolean) =>
+  gravar("lancamento/corrigir", { id, categoria, lembrar })
+export const excluirLancamento = (id: string) => gravar("lancamento/excluir", { id, confirmar: true })
+export const darBaixa = (id: string, data_pagamento: string, valor_pago: number) =>
+  gravar("previsto/baixa", { id, data_pagamento, valor_pago })
+export const excluirPrevisto = (id: string) => gravar("previsto/excluir", { id, confirmar: true })
+export const criarCategoria = (nome: string, grupo: string) => gravar("categoria/criar", { nome, grupo })
+export const renomearCategoria = (codigo: string, novo_nome: string) => gravar("categoria/renomear", { codigo, novo_nome })
+export const excluirCategoria = (codigo: string) => gravar("categoria/excluir", { codigo, confirmar: true })
+export const salvarEmpresa = (cnpj: string, razao_social: string, anexo: string) =>
+  gravar("empresa/salvar", { cnpj, razao_social, anexo })

@@ -32,10 +32,11 @@ describe("Tela Controle CNPJ", () => {
     ])
   })
 
-  it("avisa que a tela é só de leitura e não tem formulário", async () => {
+  it("não manda mais lançar no Streamlit: as gravações moram nas abas", async () => {
     mockarApi(corpos)
     const { container } = render(<TelaControleCnpj />)
-    expect(await screen.findByText(/Somente leitura\. Para lançar, classificar ou dar baixa, use o app Streamlit/)).toBeInTheDocument()
+    await screen.findByTestId("kpi-receita")
+    expect(screen.queryByText(/Somente leitura/)).toBeNull()
     expect(container.querySelector("form")).toBeNull()
   })
 

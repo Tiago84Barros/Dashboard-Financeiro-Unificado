@@ -4,6 +4,8 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { moeda } from "@/lib/format"
 import { buscarPrevistos } from "./api"
+import type { AoGravar } from "./gravacao"
+import { DarBaixa, NovaConta } from "./GravacoesPrevistos"
 import type { Previsto } from "./tipos"
 import { celulaData, celulaMoeda } from "./util"
 
@@ -16,14 +18,16 @@ const base: Coluna<Previsto>[] = [
 ]
 const saldoApos: Coluna<Previsto> = { chave: "saldo_apos", rotulo: "Saldo após", valor: (l) => l.saldo_apos, formatar: celulaMoeda }
 
-export function Previstos() {
+export function Previstos({ aoGravar }: { aoGravar: AoGravar }) {
   return (
     <CarregaDados buscar={buscarPrevistos}>
       {(d) => {
+        const nova = <NovaConta aberta={d.vazio} aoGravar={aoGravar} />
         if (d.vazio) {
           return (
             <>
-              <p style={{ color: "var(--texto-suave)" }}>{d.mensagem_vazio ?? "Nenhuma conta a pagar ou a receber em aberto."}</p>
+              {nova}
+              <p className="mt-4" style={{ color: "var(--texto-suave)" }}>{d.mensagem_vazio ?? "Nenhuma conta a pagar ou a receber em aberto."}</p>
               <Avisos avisos={d.avisos} />
             </>
           )
@@ -31,7 +35,8 @@ export function Previstos() {
         const k = d.kpis
         return (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {nova}
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard id="vencidos" titulo="Vencidos sem baixa" valor={String(k.vencidos_n)} tom={d.kpis_tom.vencidos ?? "info"}
                        detalhe={k.vencidos_n ? moeda(k.vencidos_total) : "nenhum"} />
               <KpiCard id="a-pagar" titulo="A pagar em 30 dias" valor={moeda(k.a_pagar_30d)} tom="info" detalhe="" />
@@ -48,6 +53,7 @@ export function Previstos() {
                 Saldo da conta somado a cada previsto até 90 dias; vencido entra como pago hoje.
               </p>
             )}
+            <DarBaixa d={d} aoGravar={aoGravar} />
             <Avisos avisos={d.avisos} />
           </>
         )

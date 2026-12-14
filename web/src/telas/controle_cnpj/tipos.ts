@@ -67,6 +67,8 @@ export interface Lancamentos {
   resumo_filtro: { mostrados: number; total: number; entradas: number; saidas: number } | null
   mensagem_vazio: string | null
   pendentes_n: number
+  /** Sem categoria no PERÍODO (não só os filtrados), até 40: a lista "Classificar". */
+  pendentes: Pendente[]
   categorias_opcoes: { codigo: string; nome: string }[]
   avisos: string[]
 }
@@ -96,6 +98,9 @@ export interface Previstos {
   }
   kpis_tom: { vencidos: Tom | null; saldo_90d: Tom | null }
   linhas: Previsto[]
+  /** Todos os previstos em aberto, para "Dar baixa" (a tabela para nos 90 dias da projeção). */
+  para_baixa: { id: string | number; vencimento: string; descricao: string; valor: number }[]
+  data_padrao: string
   avisos: string[]
 }
 
@@ -155,4 +160,31 @@ export interface Impostos {
   nota_das_pago: string | null
   nota_estimativa: string
   avisos: string[]
+}
+
+export interface Pendente { id: string | number; data: string; descricao: string; valor: number }
+
+/** Listas dos formulários de gravação (GET /api/configuracoes/controle-cnpj/opcoes). */
+export interface OpcoesCnpj {
+  categorias: { codigo: string; nome: string; grupo: string }[]
+  grupos: { valor: string; rotulo: string; efeito: string }[]
+  grupo_padrao: string
+  proprias: { codigo: string; nome: string; grupo_rotulo: string; usos: number }[]
+  manuais: { id: string | number; data: string; descricao: string; valor: number }[]
+  anexos: { valor: string; rotulo: string }[]
+  empresa: { cnpj: string; razao_social: string; anexo: string }
+  max_repeticoes: number
+  max_pendentes: number
+  valor_maximo: number
+  data_padrao: string
+}
+
+export interface NovoLancamentoCnpj {
+  tipo: "entrada" | "saida"
+  data: string
+  valor: number
+  descricao: string
+  categoria: string | null
+  situacao: "pago" | "previsto"
+  repeticoes: number
 }

@@ -4,7 +4,7 @@ import { baseFixture, lancamentosFixture, mockarApi } from "@/test/cnpj"
 import { Lancamentos } from "./Lancamentos"
 
 const n = (s: string | null) => (s ?? "").replace(/ /g, " ")
-const tela = () => render(<Lancamentos periodos={baseFixture.periodos} />)
+const tela = () => render(<Lancamentos periodos={baseFixture.periodos} aoGravar={() => {}} />)
 
 beforeEach(() => { window.location.hash = "#/controle_cnpj" })
 afterEach(() => vi.unstubAllGlobals())
@@ -93,11 +93,14 @@ describe("Lançamentos", () => {
     expect(await screen.findByText(/1 lançamento\(s\) sem categoria neste período/)).toBeInTheDocument()
   })
 
-  it("não tem botão nem formulário que escreve", async () => {
-    mockarApi({ lancamentos: lancamentosFixture })
+  it("a tabela do mês só lê: o que grava fica nos painéis, que esperam as opções", async () => {
+    // As opções do formulário chegam por outra rota; esperar por elas tira a corrida entre as duas.
+    const api = mockarApi({ lancamentos: lancamentosFixture })
     const { container } = tela()
-    await screen.findByTestId("linha-1")
-    expect(container.querySelector("form")).toBeNull()
-    expect(screen.queryByRole("button", { name: /salvar|excluir|classificar|lançar/i })).not.toBeInTheDocument()
+    const tabela = (await screen.findByTestId("linha-1")).closest("table")!
+    expect(tabela.querySelector("form, input, select, textarea")).toBeNull()
+    await waitFor(() => expect(container.querySelector("form")).not.toBeNull())
+    expect(api.ultima("opcoes")).toBeDefined()
+    expect(tabela.querySelector("form, input, select, textarea")).toBeNull()
   })
 })
