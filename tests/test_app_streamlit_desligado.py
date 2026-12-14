@@ -108,6 +108,9 @@ def test_o_atalho_do_modo_legado_usa_porta_propria():
     from pathlib import Path
 
     texto = Path("scripts/abrir_streamlit_legado.bat").read_text(encoding="utf-8")
-    assert "8501" not in texto
+    comandos = "\n".join(
+        linha for linha in texto.splitlines() if not linha.lstrip().upper().startswith("REM")
+    )
+    assert "8501" not in comandos
     assert "--server.port=8502" in texto
     assert "localhost:8502/_stcore/health" in texto
