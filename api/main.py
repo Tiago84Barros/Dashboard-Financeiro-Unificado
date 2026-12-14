@@ -18,6 +18,7 @@ from api.telas import (
     chat,
     configuracoes,
     configuracoes_acoes,
+    configuracoes_estrategia,
     configuracoes_geral,
     configuracoes_importacao,
     configuracoes_seguranca,
@@ -39,6 +40,7 @@ ROTEADORES: list[APIRouter] = [
     portfolio_global.router, empresas_americanas.router, empresas_b3.router, fiis.router,
     configuracoes.router, configuracoes_geral.router, configuracoes_seguranca.router,
     configuracoes_acoes.router, configuracoes_importacao.router,
+    configuracoes_estrategia.router,
     seguranca_escrita.router, chat.router,
 ]
 

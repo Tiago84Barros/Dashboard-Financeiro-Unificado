@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { inteligenciaFixture, inteligenciaOnboardingFixture, mockarApi } from "@/test/investimentos"
 import { Inteligencia } from "./Inteligencia"
@@ -7,21 +7,67 @@ import type { InteligenciaPayload } from "./tipos"
 beforeEach(() => { window.location.hash = "#/investimentos?aba=inteligencia" })
 afterEach(() => vi.unstubAllGlobals())
 
+// Estratégia ainda não iniciada (sintética): o bastante para a tela de baixo aparecer.
+const estrategiaSemInicio = {
+  titulo: "🎯 Estratégia de Investimentos", tabela_ausente: false, rascunho: null, vigente: null, texto_ia: null,
+  avisos: [], detalhes: [],
+  situacao: { status: "not_started", rotulo: "Não iniciada", icone: "⚪", versao: null, concluida_em: null,
+              editando_versao: null, pct: 0, rotulo_progresso: "0 de 5 respostas mínimas", contagem: null },
+}
+
 const chamadas = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map(([u]) => new URL(u))
 
 describe("Inteligencia", () => {
   it("portão fechado: mostra o cartão de configurar a estratégia com checklist e progresso", async () => {
-    mockarApi({ inteligencia: inteligenciaOnboardingFixture })
+    mockarApi({ inteligencia: inteligenciaOnboardingFixture, estrategia: estrategiaSemInicio })
     render(<Inteligencia />)
     expect(await screen.findByRole("heading", { name: "Configure sua estratégia" })).toBeInTheDocument()
     expect(chamadas()[0].pathname).toBe("/api/investimentos/inteligencia")
-    expect(screen.getByText("Na web, esta aba só lê.")).toBeInTheDocument()
+    expect(screen.getByText("A estratégia se configura aqui mesmo.")).toBeInTheDocument()
+    // A configuração mora logo abaixo do cartão, sem trocar de página.
+    const aqui = screen.getByRole("region", { name: "Estratégia de Investimentos" })
+    expect(await within(aqui).findByRole("button", { name: "▶️ Iniciar configuração" })).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Minha estratégia" })).not.toBeInTheDocument()
     expect(screen.getByText("(feito)", { exact: false }).closest("li")).toHaveTextContent("Objetivo definido")
     expect(screen.getByText("(falta)", { exact: false }).closest("li")).toHaveTextContent("Metas por classe")
-    const barra = screen.getByRole("progressbar")
+    const barra = screen.getByRole("progressbar", { name: "1 de 2 passos" })
     expect(barra).toHaveAttribute("aria-valuenow", "50")
     expect(screen.getByText("1 de 2 passos")).toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "Ações" })).not.toBeInTheDocument()
+  })
+
+  it("concluir a estratégia aqui avisa e relê a análise, que reavalia o portão", async () => {
+    const pronta = {
+      ...estrategiaSemInicio,
+      rascunho: {
+        id: "00000000-0000-4000-8000-000000000002", versao: 1, minimos_completos: true, faltantes: [], alertas: [],
+        campos: [], classes: [], max_texto: 200, rotulo_descartar: "Descartar rascunho",
+        entrevista: { llm_disponivel: false, mensagens: [], turnos: 0, max_turnos: 25, limite_atingido: false,
+                      perfil: "", perfil_legenda: "Legenda sintética." },
+      },
+    }
+    mockarApi({ inteligencia: inteligenciaOnboardingFixture, estrategia: pronta,
+                token: { cabecalho: "X-Token", token: "t" },
+                concluir: { ok: true, recado: { tipo: "success", texto: "Estratégia sintética concluída." } } })
+    render(<Inteligencia />)
+    fireEvent.click(await screen.findByRole("button", { name: "✅ Concluir estratégia" }))
+    expect(await screen.findAllByText("Estratégia sintética concluída.")).not.toHaveLength(0)
+    await waitFor(() => expect(
+      chamadas().filter((u) => u.pathname === "/api/investimentos/inteligencia")).toHaveLength(2))
+  })
+
+  it("portão aberto: \"Minha estratégia\" só busca a estratégia quando o usuário abre", async () => {
+    mockarApi({ inteligencia: inteligenciaFixture, estrategia: estrategiaSemInicio })
+    render(<Inteligencia />)
+    const minha = await screen.findByRole("region", { name: "Minha estratégia" })
+    expect(screen.queryByRole("region", { name: "Estratégia de Investimentos" })).not.toBeInTheDocument()
+    expect(chamadas().some((u) => u.pathname === "/api/configuracoes/estrategia")).toBe(false)
+    const resumo = within(minha).getByText("✏️ Ver ou alterar minha estratégia")
+    const detalhes = resumo.closest("details") as HTMLDetailsElement
+    detalhes.open = true
+    fireEvent(detalhes, new Event("toggle"))
+    expect(await within(minha).findByRole("button", { name: "▶️ Iniciar configuração" })).toBeInTheDocument()
+    await waitFor(() => expect(chamadas().some((u) => u.pathname === "/api/configuracoes/estrategia")).toBe(true))
   })
 
   it("página resumida: cenário, grupos em lista e ativos com os cartões e o técnico recolhido", async () => {

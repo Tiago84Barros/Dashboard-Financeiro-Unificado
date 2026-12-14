@@ -1,0 +1,95 @@
+"""Rotas da 🎯 Estratégia de Investimentos. Toda rota POST exige o token.
+
+As funções moram em ``api.configuracoes_estrategia``; aqui só a forma do
+pedido e o código HTTP de cada recusa: 422 para pedido que a tela não ofereceu
+(rascunho que já não está aberto, campo desconhecido, IA indisponível) e 503
+quando o banco não respondeu ou não há dono configurado.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Annotated, Any, Literal, TypeVar, Union
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from api import configuracoes_estrategia as est
+from api import configuracoes_importacao as imp
+from api.seguranca_escrita import exigir_token
+from api.telas.configuracoes_geral import SEM_DONO
+
+router = APIRouter(prefix="/api/configuracoes/estrategia")
+
+T = TypeVar("T")
+
+RascunhoId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
+#: A resposta da entrevista é conversa; o teto só barra abuso.
+Resposta = Annotated[str, StringConstraints(min_length=1, max_length=4000)]
+Chave = Annotated[str, StringConstraints(pattern=r"^[a-z_]{1,64}$")]
+Numero = Annotated[float, Field(allow_inf_nan=False, ge=-1e12, le=1e12)]
+Texto = Annotated[str, StringConstraints(max_length=2000)]
+Opcao = Annotated[str, StringConstraints(max_length=64)]
+#: Um valor do formulário, como o widget do Streamlit o devolve: escolha ou
+#: texto, número, sim/não, várias opções ou um número por classe.
+Valor = Union[bool, Numero, Texto, list[Opcao], dict[Opcao, Union[Numero, None]], None]
+
+
+def _rodar(acao: Callable[[], T]) -> T:
+    try:
+        return acao()
+    except PermissionError:
+        raise HTTPException(status_code=503, detail=SEM_DONO) from None
+    except imp.PedidoInvalido as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except imp.Indisponivel as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+
+
+class CorpoVazio(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CorpoRascunho(CorpoVazio):
+    rascunho_id: RascunhoId
+
+
+class CorpoMensagem(CorpoRascunho):
+    texto: Resposta
+
+
+class CorpoRespostas(CorpoRascunho):
+    valores: dict[Chave, Valor] = Field(max_length=64)
+
+
+class CorpoDescarte(CorpoRascunho):
+    confirmar: Literal[True]
+
+
+@router.get("")
+def estrategia() -> dict[str, Any]:
+    return _rodar(est.carregar)
+
+
+@router.post("/iniciar", dependencies=[Depends(exigir_token)])
+def iniciar(_corpo: CorpoVazio) -> dict[str, Any]:
+    return _rodar(est.iniciar)
+
+
+@router.post("/mensagem", dependencies=[Depends(exigir_token)])
+def mensagem(corpo: CorpoMensagem) -> dict[str, Any]:
+    return _rodar(lambda: est.responder(corpo.rascunho_id, corpo.texto))
+
+
+@router.post("/respostas", dependencies=[Depends(exigir_token)])
+def respostas(corpo: CorpoRespostas) -> dict[str, Any]:
+    return _rodar(lambda: est.salvar_respostas(corpo.rascunho_id, corpo.valores))
+
+
+@router.post("/concluir", dependencies=[Depends(exigir_token)])
+def concluir(corpo: CorpoRascunho) -> dict[str, Any]:
+    return _rodar(lambda: est.concluir(corpo.rascunho_id))
+
+
+@router.post("/descartar", dependencies=[Depends(exigir_token)])
+def descartar(corpo: CorpoDescarte) -> dict[str, Any]:
+    return _rodar(lambda: est.descartar(corpo.rascunho_id))

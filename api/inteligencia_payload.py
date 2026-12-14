@@ -30,9 +30,9 @@ from core.investimentos_painel import ROTULO_INTELIGENCIA
 _log = logging.getLogger("api")
 
 TITULO = f"🧠 {ROTULO_INTELIGENCIA}"
-NOTA = ("Na web, esta aba só lê. Configurar ou alterar a estratégia, o "
-        "confronto com o modelo, a visão geral, a análise detalhada e o "
-        "Portfolio Fit continuam no Streamlit por enquanto.")
+NOTA = ("A estratégia se configura e se altera aqui mesmo. O confronto com "
+        "o modelo, a visão geral, a análise detalhada e o Portfolio Fit "
+        "continuam no Streamlit por enquanto.")
 FALHA_ANALISE = "Não foi possível analisar a carteira agora. Tente de novo em instantes."
 
 # Mesmos prazos do Streamlit: a análise e o noticiário geral em 900 s

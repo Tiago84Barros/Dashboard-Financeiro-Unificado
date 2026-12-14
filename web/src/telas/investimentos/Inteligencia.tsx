@@ -1,7 +1,8 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { buscarInteligencia } from "./api"
+import { Estrategia } from "./Estrategia"
 import { DetalhesTecnicos } from "./Risco"
 import type { AtivoIA, BlocoIA, CartaoIA, GrupoIA, InteligenciaPayload, ManchetIA, MetricaIA, OnboardingIA, TomIA } from "./tipos"
 
@@ -338,7 +339,36 @@ function Onboarding({ o }: { o: OnboardingIA }) {
   )
 }
 
-function Conteudo({ p }: { p: InteligenciaPayload }) {
+/** Portão fechado: a configuração mora logo abaixo do cartão, como no Streamlit ("aqui mesmo"). */
+function EstrategiaAqui({ aoConcluir }: { aoConcluir: (texto: string) => void }) {
+  return (
+    <section className="space-y-3 rounded-lg border p-4" style={borda} aria-label="Estratégia de Investimentos">
+      <h4 className="text-base font-semibold">🎯 Estratégia de Investimentos</h4>
+      <Estrategia aoConcluir={aoConcluir} />
+    </section>
+  )
+}
+
+/** Portão aberto: a estratégia vigente, recolhida, no fim da página (como _render_minha_estrategia). */
+function MinhaEstrategia() {
+  // Só busca a estratégia quando a pessoa abre o painel: a análise acima não precisa dela.
+  const [aberta, setAberta] = useState(false)
+  return (
+    <section className="space-y-2" aria-label="Minha estratégia">
+      <h4 className="text-base font-semibold">Minha estratégia</h4>
+      <p className="text-xs" style={suave}>
+        A premissa de toda a análise acima. Alterar abre uma nova versão; a atual continua valendo até você concluir a
+        edição.
+      </p>
+      <details className="rounded-lg border" style={borda} onToggle={(e) => setAberta(e.currentTarget.open)}>
+        <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">✏️ Ver ou alterar minha estratégia</summary>
+        <div className="px-3 pb-3">{aberta && <Estrategia />}</div>
+      </details>
+    </section>
+  )
+}
+
+function Conteudo({ p, aoConcluir }: { p: InteligenciaPayload; aoConcluir: (texto: string) => void }) {
   return (
     <div className="space-y-4">
       <header>
@@ -347,6 +377,7 @@ function Conteudo({ p }: { p: InteligenciaPayload }) {
       </header>
       {p.info && <Info texto={p.info} />}
       {p.onboarding && <Onboarding o={p.onboarding} />}
+      {p.onboarding && <EstrategiaAqui aoConcluir={aoConcluir} />}
       {p.resumida && (
         <>
           <details className="rounded-lg border" style={borda}>
@@ -367,12 +398,29 @@ function Conteudo({ p }: { p: InteligenciaPayload }) {
           <div className="px-3 pb-3"><Avisos avisos={p.avisos} /></div>
         </details>
       )}
+      {p.liberada && <MinhaEstrategia />}
       <DetalhesTecnicos detalhes={p.detalhes} />
     </div>
   )
 }
 
-/** Aba 🧠 Inteligência dos Ativos: só leitura. Portão fechado → o cartão de configurar a estratégia. */
+/**
+ * Aba 🧠 Inteligência dos Ativos. Portão fechado → o cartão e a configuração da estratégia logo abaixo;
+ * concluir a estratégia relê a aba, que abre a análise (como o st.rerun do Streamlit).
+ */
 export function Inteligencia() {
-  return <CarregaDados buscar={buscarInteligencia}>{(p) => <Conteudo p={p} />}</CarregaDados>
+  const [rodada, setRodada] = useState(0)
+  const [concluida, setConcluida] = useState<string | null>(null)
+  function aoConcluir(texto: string) {
+    setConcluida(texto)
+    setRodada((r) => r + 1)
+  }
+  return (
+    <div className="space-y-3">
+      {concluida && <p role="status" className="text-sm" style={{ color: "var(--cor-positivo)" }}>{concluida}</p>}
+      <CarregaDados buscar={buscarInteligencia} chave={String(rodada)}>
+        {(p) => <Conteudo p={p} aoConcluir={aoConcluir} />}
+      </CarregaDados>
+    </div>
+  )
 }
