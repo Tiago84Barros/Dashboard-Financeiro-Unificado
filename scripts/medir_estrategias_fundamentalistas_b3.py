@@ -264,7 +264,7 @@ def recorte_sem_piso(rc: dict, cache_dir: Path | None) -> dict:
     prep, M, fe = rc["prep"], rc["M"], rc["fe"]
     valores = {**dict(PRESETS[prep["perfil"]].valores), **VALORES_SEM_PISO}
     resultados, precos, params, decisao = rodada_da_aba(
-        M, prep["view"], PERSONALIZADO, valores, cache_dir,
+        M, prep["laco"], PERSONALIZADO, valores, cache_dir,
         chave_cache=CHAVE_CACHE_SEM_PISO)
     contexto, por_safra = M._segmentos_por_safra(resultados, precos, params, decisao,
                                                  prep["cost_cfg"], prep["hoje"])

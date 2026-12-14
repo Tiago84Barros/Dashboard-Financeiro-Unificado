@@ -15,7 +15,7 @@ Este módulo refaz essas quatro decisões safra a safra, point-in-time:
 - **Aprovação PIT.** Para a safra N (vigência abril/N a março/N+1) o
   backtest do segmento é recortado em março/N e a validação de seleção usa os
   `janela_val_anos` anos que terminam ali -- a mesma conta de
-  `views/portfolio_b3._processar_segmento`, só que parada no tempo. Aprovar
+  `core.b3_geracao_segmento._processar_segmento`, só que parada no tempo. Aprovar
   com o backtest inteiro (até hoje) seria escolher o segmento sabendo como
   ele foi.
 - **Carteira PIT.** Líder e pesos vêm de `lids_por_ano[N]`/`pesos_por_ano[N]`

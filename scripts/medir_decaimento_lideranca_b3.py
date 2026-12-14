@@ -97,7 +97,7 @@ def main() -> int:
     from scripts.medir_nota_fatores_b3 import preparar, rodada_da_aba
 
     prep = preparar(args.cache_dir)
-    M, oos, view = prep["M"], prep["oos"], prep["view"]
+    M, oos, laco = prep["M"], prep["oos"], prep["laco"]
     resultados, precos, params, decisao = prep["rodada"]
     ibov, cost_cfg, hoje, nome = prep["ibov"], prep["cost_cfg"], prep["hoje"], prep["perfil"]
 
@@ -106,7 +106,7 @@ def main() -> int:
     from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
 
     controle, _ = M._medir_perfil(resultados, precos, params, decisao, ibov, cost_cfg, hoje)
-    r2, p2, par2, d2 = rodada_da_aba(M, view, nome, dict(PRESETS[nome].valores),
+    r2, p2, par2, d2 = rodada_da_aba(M, laco, nome, dict(PRESETS[nome].valores),
                                      args.cache_dir, sem_decaimento=True)
     # Mesmo fim de aquecimento: safra que uma das duas esvazia conta como caixa.
     sem, _ = M._medir_perfil(r2, p2, par2, d2, ibov, cost_cfg, hoje,

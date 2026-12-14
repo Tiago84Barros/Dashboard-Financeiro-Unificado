@@ -265,7 +265,7 @@ def historico_do_segmento(scores_por_ano: Mapping[int, Mapping[str, float]], *,
     """Líderes e pesos por ano de um segmento, como a B3 faz.
 
     ``scores_por_ano``: {ano N: {ticker: type_score}} dos fundos do segmento
-    elegíveis em 31/03/N. O laço é o de ``views.portfolio_b3._processar_segmento``:
+    elegíveis em 31/03/N. O laço é o de ``core.b3_geracao_segmento._processar_segmento``:
     decaimento pelos anos consecutivos de liderança, ranking total (score
     desc, ticker asc), n pela heurística dos três primeiros, no mínimo os
     nomes que o cap exige, pesos por score com cap suave.

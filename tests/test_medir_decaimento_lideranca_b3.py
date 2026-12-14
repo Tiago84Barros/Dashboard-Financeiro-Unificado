@@ -109,8 +109,28 @@ def test_a_aba_chama_o_desconto_pelo_nome_que_a_medicao_troca():
     # ler o nome global do módulo.
     import inspect
 
-    import views.portfolio_b3 as view
-    fonte = inspect.getsource(view._processar_segmento)
+    import core.b3_geracao_segmento as geracao
+    import scripts.medir_nota_fatores_b3 as medir
+    fonte = inspect.getsource(geracao._processar_segmento)
     assert fonte.count("_apply_decay_penalty(") == 2
     assert "apply_decay_penalty(" not in fonte.replace("_apply_decay_penalty(", "")
-    assert hasattr(view, "_apply_decay_penalty")
+    # A medição troca o nome no módulo onde o laço mora (o da tela não
+    # alcança a chamada desde que a geração saiu para core/).
+    assert geracao._processar_segmento.__globals__ is vars(geracao)
+    assert "laco._apply_decay_penalty = _sem_desconto" in inspect.getsource(medir)
+    fonte_prep = inspect.getsource(medir.preparar)
+    assert "import core.b3_geracao_segmento as laco" in fonte_prep
+    assert "rodada_da_aba(\n        M, laco," in fonte_prep
+
+
+def test_medicao_embrulha_o_modulo_que_chama_o_laco():
+    # A medição PIT embrulha `_processar_segmento` no módulo que o chama.
+    # Desde que a geração saiu da tela, quem chama é o executor do núcleo.
+    import inspect
+
+    import core.b3_geracao_runner as executor
+    import scripts.medir_nota_fatores_b3 as medir
+
+    assert "_processar_segmento(" in inspect.getsource(executor.gerar)
+    assert "_instrumentar_view(_executor)" in inspect.getsource(oos_b3)
+    assert "_instrumentar_view(executor)" in inspect.getsource(medir)

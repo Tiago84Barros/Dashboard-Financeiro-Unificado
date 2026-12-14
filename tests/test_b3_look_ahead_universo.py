@@ -114,14 +114,23 @@ def test_selic_vazia_continua_vazia():
 
 # ── a view não volta a filtrar o passado com a foto de hoje ─────────────────
 
+# A geração saiu da tela para o executor do núcleo (a web gera a mesma
+# carteira); a tela segue dona das safras. Os dois arquivos formam o caminho.
+_CAMINHO = (ROOT / "views" / "portfolio_b3.py", ROOT / "core" / "b3_geracao_runner.py")
+
+
 def _render_src() -> str:
-    return (ROOT / "views" / "portfolio_b3.py").read_text(encoding="utf-8")
+    return "\n".join(p.read_text(encoding="utf-8") for p in _CAMINHO)
+
+
+def _arvores() -> list[ast.AST]:
+    return [ast.parse(p.read_text(encoding="utf-8")) for p in _CAMINHO]
 
 
 def test_reconstrucao_le_o_universo_historico_e_carteira_le_o_de_hoje():
     src = _render_src()
     assert 'all_tickers = tuple(sorted(df_set_hist["ticker"].unique()))' in src
-    assert "df_set_vivas = df_set\n        df_set = df_set_hist" in src
+    assert "df_set_vivas = df_set\n    df_set = df_set_hist" in src
     assert "fora_hoje={_ticker_key(t) for t in _fora_hoje}" in src
     # O volume da época e o tamanho da época leem o universo inteiro.
     assert 'for t in df_set_hist["ticker"].unique()}\n        )]' in src
@@ -130,9 +139,8 @@ def test_reconstrucao_le_o_universo_historico_e_carteira_le_o_de_hoje():
 
 
 def test_backtest_e_safras_recebem_a_selic_sem_futuro():
-    arvore = ast.parse(_render_src())
     chamadas = {}
-    for no in ast.walk(arvore):
+    for no in (n for arvore in _arvores() for n in ast.walk(arvore)):
         if isinstance(no, ast.Call) and isinstance(no.func, ast.Name) \
                 and no.func.id in {"_processar_segmento", "render_safras"}:
             chamadas[no.func.id] = no
