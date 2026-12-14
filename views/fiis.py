@@ -25,6 +25,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 import core.market_read as _mr
+from core import carteira_padrao_versoes as _versoes
 from core import chat_carteira_fii_fluxo as fluxo_chat_fii
 from core import fii_carteira_integrada as _fci
 from core import fii_carteira_liquidez as _fcl
@@ -77,7 +78,6 @@ from core.macro_data.database import descrever_fonte_macro, get_macro_source
 from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
 from core.utils import escapar_cifrao
 from data_pipeline.market import fii as _fz
-from data_pipeline.utils.date_utils import fmt_datetime_br
 from design import gravacao_carteira as _gravacao
 from design import portao_inteligencia as _portao_ui
 from design.chat_ativo import render_chat_ativo
@@ -2295,42 +2295,37 @@ def _render_portfolio_version_history(key: str) -> None:
         versions = list_fii_portfolio_model_versions()
     except (RuntimeError, ValueError, SQLAlchemyError):
         return
-    archived = [item for item in versions if item.get("status") == "archived"]
+    archived = _versoes.arquivadas(versions)
     if not archived:
         return
-    with st.expander("🕘 Histórico e restauração da Carteira-modelo"):
+    with st.expander(_versoes.CLASSES["fii"]["titulo"]):
         by_id = {str(item["id"]): item for item in archived}
         selected = st.selectbox(
-            "Versão arquivada",
+            _versoes.ROTULO_VERSAO,
             options=list(by_id),
-            format_func=lambda model_id: (
-                f"{fmt_datetime_br(by_id[model_id].get('created_at'))} · "
-                f"{by_id[model_id].get('item_count', 0)} FIIs"
-            ),
+            format_func=lambda model_id: _versoes.rotulo(by_id[model_id], "fii"),
             key=f"{key}_restore_version",
         )
         _portao_ui.render_conteudo_salvo(
             veredito.log_do_payload(by_id[selected].get("params_json")),
             tela="fii")
         confirmed = st.checkbox(
-            "Confirmo que desejo substituir a versão ativa por esta versão arquivada.",
+            _versoes.CONFIRMAR,
             key=f"{key}_restore_confirm",
         )
         if st.button(
-            "Restaurar versão selecionada",
+            _versoes.BOTAO,
             key=f"{key}_restore_action",
             disabled=not confirmed,
         ):
             try:
                 restore_fii_portfolio_model(selected)
-                st.success("Versão restaurada e verificada transacionalmente.")
+                st.success(_versoes.SUCESSO)
                 st.rerun()
             except (RuntimeError, ValueError) as exc:
-                falha_de_acao("Restauração bloqueada.", exc)
+                falha_de_acao(_versoes.CLASSES["fii"]["recusa"], exc)
             except SQLAlchemyError as exc:
-                falha_de_acao(
-                    "Restauração bloqueada; a versão ativa anterior foi preservada.",
-                    exc)
+                falha_de_acao(_versoes.CLASSES["fii"]["falha_banco"], exc)
 
 
 # ── Tab 4: Backtest ───────────────────────────────────────────────────────────

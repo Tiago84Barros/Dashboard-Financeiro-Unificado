@@ -53,6 +53,8 @@ beforeEach(() => {
   rotas = {
     "/api/empresas-b3/criacao/perfil": { ok: true, corpo: estadoPadrao },
     "/api/empresas-b3/criacao": { ok: true, corpo: spec },
+    // Histórico da carteira-modelo (HistoricoCarteiraPadrao.test.tsx cobre o bloco): sem versão arquivada.
+    "/api/configuracoes/carteira-padrao/b3/versoes": { ok: true, corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } },
   }
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const u = new URL(url)

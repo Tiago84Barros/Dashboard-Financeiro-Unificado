@@ -3,6 +3,7 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas, moeda, valido } from "@/lib/format"
+import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarAporteLiquidez, buscarCarteiraSpec, montarCarteiraLiquidez } from "./api"
 import { CarteiraIntegrada } from "./CarteiraIntegrada"
@@ -306,6 +307,12 @@ function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }
       </fieldset>
       {integrada && <p className="text-xs" style={suave}>{spec.nota_integrada}</p>}
       {integrada ? <CarteiraIntegrada mem={mem} /> : <CarteiraLiquidez spec={spec} mem={mem} />}
+      {/* A Seleção integrada parte dos pesos da carteira ativa: restaurar outra versão muda a
+          montagem para os mesmos critérios, e o chat dela recusaria a conversa antiga. */}
+      <HistoricoCarteiraPadrao classe="fii" aoRestaurar={() => {
+        mem.novaRodadaIntegrada()
+        mem.setExecucaoIntegrada({ tipo: "ocioso" })
+      }} />
     </div>
   )
 }

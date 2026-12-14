@@ -19,6 +19,7 @@ from api.telas import (
     configuracoes,
     configuracoes_acoes,
     configuracoes_alocacao,
+    configuracoes_carteira_padrao,
     configuracoes_editores,
     configuracoes_estrategia,
     configuracoes_geral,
@@ -43,7 +44,7 @@ ROTEADORES: list[APIRouter] = [
     configuracoes.router, configuracoes_geral.router, configuracoes_seguranca.router,
     configuracoes_acoes.router, configuracoes_importacao.router,
     configuracoes_estrategia.router, configuracoes_editores.router,
-    configuracoes_alocacao.router,
+    configuracoes_alocacao.router, configuracoes_carteira_padrao.router,
     seguranca_escrita.router, chat.router,
 ]
 

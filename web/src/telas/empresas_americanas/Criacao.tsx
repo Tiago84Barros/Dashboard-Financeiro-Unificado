@@ -10,6 +10,7 @@ import type { Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { percentualDeFracao } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
+import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarCriacao, buscarPerfil, rodarCriacao } from "./api"
 import type {
@@ -137,6 +138,11 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
           </details>
         </>
       )}
+      {/* O resultado compara a carteira com a ativa ("carteira_salva"): outra versão ativa o deixa velho. */}
+      <HistoricoCarteiraPadrao classe="us" aoRestaurar={() => {
+        rodada.current += 1
+        setExecucao({ tipo: "ocioso" })
+      }} />
     </div>
   )
 }

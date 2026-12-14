@@ -22,6 +22,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
+import core.carteira_padrao_versoes as _versoes
 import core.criacao_portfolio_eua as _criacao
 import core.us_data as us
 import core.validacao_historica_eua as _validacao
@@ -71,7 +72,6 @@ from core.severidade_flags import (
 )
 from core.us_methodology import US_FUNDAMENTAL_SCORE_VERSION
 from core.validacao_motor import validacao_us
-from data_pipeline.utils.date_utils import fmt_datetime_br
 from design import gravacao_carteira as _gravacao
 from design import portao_inteligencia as _portao_ui
 from design.chat_ativo import render_chat_ativo
@@ -1122,39 +1122,34 @@ def _render_us_portfolio_version_history(key: str) -> None:
         versions = list_us_portfolio_model_versions()
     except (RuntimeError, ValueError, SQLAlchemyError):
         return
-    archived = [item for item in versions if item.get("status") == "archived"]
+    archived = _versoes.arquivadas(versions)
     if not archived:
         return
-    with st.expander("🕘 Histórico e restauração do Portfólio EUA"):
+    with st.expander(_versoes.CLASSES["us"]["titulo"]):
         by_id = {str(item["id"]): item for item in archived}
         selected = st.selectbox(
-            "Versão arquivada",
+            _versoes.ROTULO_VERSAO,
             options=list(by_id),
-            format_func=lambda model_id: (
-                f"{fmt_datetime_br(by_id[model_id].get('created_at'))} · "
-                f"{by_id[model_id].get('item_count', 0)} ativos"
-            ),
+            format_func=lambda model_id: _versoes.rotulo(by_id[model_id], "us"),
             key=f"{key}_restore_version",
         )
         confirmed = st.checkbox(
-            "Confirmo que desejo substituir a versão ativa por esta versão arquivada.",
+            _versoes.CONFIRMAR,
             key=f"{key}_restore_confirm",
         )
         if st.button(
-            "Restaurar versão selecionada",
+            _versoes.BOTAO,
             key=f"{key}_restore_action",
             disabled=not confirmed,
         ):
             try:
                 restore_us_portfolio_model(selected)
-                st.success("Versão restaurada e verificada transacionalmente.")
+                st.success(_versoes.SUCESSO)
                 st.rerun()
             except (RuntimeError, ValueError) as exc:
-                falha_de_acao("Restauração bloqueada: não foi possível restaurar "
-                              "a versão selecionada.", exc)
+                falha_de_acao(_versoes.CLASSES["us"]["recusa"], exc)
             except SQLAlchemyError as exc:
-                falha_de_acao("Restauração bloqueada; a versão ativa anterior "
-                              "foi preservada.", exc)
+                falha_de_acao(_versoes.CLASSES["us"]["falha_banco"], exc)
 
 
 def _salvar_carteira_padrao_us(holdings: pd.DataFrame, result: dict,

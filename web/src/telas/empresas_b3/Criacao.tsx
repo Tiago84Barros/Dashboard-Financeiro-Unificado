@@ -3,6 +3,7 @@ import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { corDoTom } from "@/lib/tons"
+import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarCriacaoB3, buscarEstadoCriacaoB3 } from "./api"
 import type { CriacaoSpecB3, EstadoCriacaoB3, ParametroCriacaoB3, ValorControleB3 } from "./tipos"
@@ -83,6 +84,7 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
         </>
       )}
       <DetalhesTecnicos detalhes={[...spec.detalhes, ...estado.aprovacao.detalhes]} />
+      <HistoricoCarteiraPadrao classe="b3" />
     </div>
   )
 }

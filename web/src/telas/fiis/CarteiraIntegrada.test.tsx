@@ -96,6 +96,13 @@ const retroVazia = {
 
 type Resposta = { corpo: unknown; status?: number }
 
+const VERSAO = "22222222-2222-4222-8222-222222222222"
+const TEXTOS_HISTORICO = { versao: "Versão arquivada", confirmar: "Confirmo a restauração.", botao: "Restaurar versão selecionada" }
+const historicoComVersao = {
+  titulo: "Histórico (teste)", textos: TEXTOS_HISTORICO,
+  versoes: [{ id: VERSAO, rotulo: "01/11/2026 10:30 · 8 ativos", portao: null }],
+}
+
 const chatInfo = {
   titulo: "💬 Tire dúvidas sintéticas", intro: "Introdução sintética do chat.",
   tem_posicoes: true, disponivel: true, mensagem_indisponivel: "Indisponível.", sugestoes: ["Por que este peso?"],
@@ -110,6 +117,9 @@ function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
     if (u.pathname === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
     if (init?.method === "POST") {
       posts.push({ caminho: u.pathname, corpo: init.body ? JSON.parse(String(init.body)) : null })
+      if (u.pathname.endsWith("/carteira-padrao/fii/restaurar")) {
+        return new Response(JSON.stringify({ id: VERSAO, mensagem: "Versão restaurada (teste)." }))
+      }
       return new Response(JSON.stringify(u.pathname.endsWith("/limpar") ? { ok: true }
         : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
     }
@@ -121,6 +131,8 @@ function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
 }
 
 const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
+  // Histórico da carteira-modelo (HistoricoCarteiraPadrao.test.tsx cobre o bloco): sem versão arquivada.
+  if (u.pathname.endsWith("/carteira-padrao/fii/versoes")) return { corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } }
   if (u.pathname === "/api/chat/carteira-fii") return { corpo: chatInfo }
   if (u.pathname.endsWith("/integrada/montar")) return { corpo: m }
   if (u.pathname.endsWith("/carteira/integrada")) return { corpo: spec }
@@ -133,6 +145,18 @@ const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
 const botaoMontar = () => screen.findByRole("button", { name: "🚀 Montar carteira integrada" })
 
 describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
+  it("restaurar outra versão da carteira-modelo desmonta a seleção integrada", async () => {
+    mockar((u) => u.pathname.endsWith("/carteira-padrao/fii/versoes") ? { corpo: historicoComVersao } : rota(u))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    await screen.findByRole("table", { name: "Carteira integrada" })
+    fireEvent.click(await screen.findByLabelText(TEXTOS_HISTORICO.confirmar))
+    fireEvent.click(screen.getByRole("button", { name: TEXTOS_HISTORICO.botao }))
+    await waitFor(() => expect(screen.queryByRole("table", { name: "Carteira integrada" })).toBeNull())
+    expect(posts.map((p) => p.caminho)).toContain("/api/configuracoes/carteira-padrao/fii/restaurar")
+    expect(screen.getByText(/Ajuste os critérios acima e clique/)).toBeTruthy()
+  })
+
   it("abre no modo integrado com os critérios padrão e nada montado", async () => {
     const chamadas = mockar((u) => rota(u))
     render(<TelaFiis />)

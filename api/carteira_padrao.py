@@ -1,0 +1,126 @@
+"""🕘 Histórico e restauração da carteira-modelo (B3, FII e EUA), na web.
+
+Decisão do usuário de 13/12/2026 ("tudo vai para a web"). Espelha o bloco
+"Histórico e restauração" de ``views/portfolio_b3.py``, ``views/fiis.py`` e
+``views/empresas_americanas.py`` com as MESMAS peças: a listagem e a
+restauração de ``core/<classe>_portfolio_model`` (uma transação que trava as
+versões do dono, valida a integridade da versão escolhida, arquiva a ativa e
+relê a restaurada) e os textos de ``core.carteira_padrao_versoes``.
+
+Tudo roda como o dono deste computador (``api.identidade``); a identidade
+nunca vem do cliente, e o core recusa a versão de outro usuário. Como no
+Streamlit, a tela recebe a recusa sem o texto da exceção.
+"""
+from __future__ import annotations
+
+import importlib
+import logging
+from collections.abc import Callable
+from typing import Any, TypeVar
+
+from sqlalchemy.exc import SQLAlchemyError
+
+from api.comum import proteger_logger
+from api.configuracoes_importacao import Indisponivel, PedidoInvalido
+from api.identidade import como_dono
+from core import b3_portfolio_model as _b3
+from core import carteira_padrao_versoes as versoes
+from core import fii_portfolio_model as _fii
+from core import portao_inteligencia_texto as portao
+from core import us_portfolio_model as _us
+from core.inteligencia_ativos import veredito
+
+_log = logging.getLogger("api")
+proteger_logger(_log)
+
+T = TypeVar("T")
+
+FALHA_LER = "Não foi possível ler as versões salvas da carteira-modelo."
+
+#: Classe -> módulo do core. As funções são lidas na chamada
+#: (``list_<classe>_portfolio_model_versions`` e ``restore_<classe>_portfolio_model``).
+_MODULOS = {"b3": _b3, "fii": _fii, "us": _us}
+
+
+def _funcao(classe: str, nome: str) -> Callable[..., Any]:
+    return getattr(_MODULOS[classe], nome.format(classe=classe))
+
+
+CLASSES = tuple(_MODULOS)
+
+#: Caches da própria API que guardam a carteira ATIVA da classe. O core limpa os
+#: dele ao restaurar; estes (TTL de 60 s ou mais) continuariam servindo a versão
+#: anterior à Avaliação de Portfólio e ao chat dela (B3, EUA) e à montagem da
+#: Seleção integrada, que parte dos pesos da carteira ativa (FII).
+_CACHES_DA_API = {
+    "b3": ("api.empresas_b3_avaliacao", "_limpar_cache_avaliacao"),
+    "us": ("api.empresas_americanas_avaliacao", "_limpar_cache_avaliacao"),
+    "fii": ("api.fiis_carteira_integrada", "_limpar_cache_integrada"),
+}
+
+
+def _limpar_caches_da_api(classe: str) -> None:
+    modulo, funcao = _CACHES_DA_API[classe]
+    getattr(importlib.import_module(modulo), funcao)()
+
+
+def _classe(classe: str) -> dict[str, str]:
+    if classe not in _MODULOS:
+        raise PedidoInvalido("Classe de carteira desconhecida.")
+    return versoes.CLASSES[classe]
+
+
+def _portao_da_versao(item: dict, classe: str) -> dict | None:
+    """O portão gravado na versão, só para FII (como o Streamlit mostra)."""
+    if classe != "fii":
+        return None
+    try:
+        return portao.salvo(veredito.log_do_payload(item.get("params_json")), "fii")
+    except Exception as exc:  # noqa: BLE001 - o portão é contexto; a versão continua listada
+        _log.warning("histórico da carteira-modelo: portão ilegível (%s)", type(exc).__name__)
+        return None
+
+
+def listar(classe: str) -> dict[str, Any]:
+    """As versões arquivadas da classe, mais novas primeiro, com os textos do bloco."""
+    textos = _classe(classe)
+    listar_versoes = _funcao(classe, "list_{classe}_portfolio_model_versions")
+    try:
+        todas = como_dono(listar_versoes)
+    except PermissionError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("histórico da carteira-modelo: falha ao listar (%s)", type(exc).__name__)
+        raise Indisponivel(FALHA_LER) from None
+    itens = [
+        {"id": str(item.get("id")), "rotulo": versoes.rotulo(item, classe),
+         "portao": _portao_da_versao(dict(item), classe)}
+        for item in versoes.arquivadas(todas or [])
+    ]
+    return {
+        "titulo": textos["titulo"],
+        "versoes": itens,
+        "textos": {"versao": versoes.ROTULO_VERSAO, "confirmar": versoes.CONFIRMAR,
+                   "botao": versoes.BOTAO},
+    }
+
+
+def restaurar(classe: str, model_id: str) -> dict[str, str]:
+    """Restaura a versão arquivada como a ativa, pela mesma transação do Streamlit."""
+    textos = _classe(classe)
+    restaurar_versao = _funcao(classe, "restore_{classe}_portfolio_model")
+    try:
+        restaurada = como_dono(lambda: restaurar_versao(model_id))
+    except PermissionError:
+        raise
+    except (ValueError, RuntimeError) as exc:
+        _log.warning("restauração da carteira-modelo recusada (%s)", type(exc).__name__)
+        raise PedidoInvalido(textos["recusa"]) from None
+    except SQLAlchemyError as exc:
+        _log.warning("restauração da carteira-modelo: falha no banco (%s)", type(exc).__name__)
+        raise Indisponivel(textos["falha_banco"]) from None
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("restauração da carteira-modelo: falha (%s)", type(exc).__name__)
+        raise Indisponivel(textos["recusa"]) from None
+    _limpar_caches_da_api(classe)
+    return {"id": str(restaurada), "mensagem": versoes.SUCESSO}
