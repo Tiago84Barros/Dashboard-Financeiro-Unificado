@@ -70,7 +70,7 @@ describe("Tela Controle Financeiro", () => {
     expect(await screen.findByRole("table", { name: "Extratos bancários importados" })).toBeInTheDocument()
     expect(api.ultima("conciliacao")?.searchParams.get("ano")).toBe("2026")
     expect(api.ultima("conciliacao")?.searchParams.get("mes")).toBe("12")
-    expect(screen.getByText('Lançamentos: crie no botão "Novo lançamento" do topo e edite pelo "Editar" de cada linha. Os extratos importados se revisam no "Revisar um movimento" logo acima. A edição da fatura do cartão ainda segue no Streamlit.')).toBeInTheDocument()
+    expect(screen.getByText('Lançamentos: crie no botão "Novo lançamento" do topo e edite pelo "Editar" de cada linha. Os extratos importados se revisam no "Revisar um movimento" logo acima. A fatura do cartão se categoriza e edita na aba Cartão de Crédito.')).toBeInTheDocument()
   })
 
   it("a aba Cartão de Crédito mostra o resumo da fatura, busca com o mês do topo e não diz 'ainda está no Streamlit'", async () => {

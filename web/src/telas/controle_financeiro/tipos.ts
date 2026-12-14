@@ -216,7 +216,49 @@ export interface LancamentoCartao {
   recorrencia: string
   valor_fatura: number | null
   origem: string
+  /** Campos gravados que o editor da fatura mostra; `valor` é a magnitude (o servidor preserva o sinal). */
+  edicao: EdicaoCartaoLinha
 }
+
+export interface EdicaoCartaoLinha {
+  descricao: string
+  categoria_id: string | null
+  conta_id: string | null
+  conta: string
+  valor: number | null
+  parcela_atual: number
+  parcela_total: number
+  status: string
+}
+
+/** Lançamento "A revisar" (o importador não reconheceu o estabelecimento): maior valor primeiro. */
+export interface LinhaARevisarCartao { id: number | string | null; compra: string | null; descricao: string; valor: number | null }
+
+/** O que o editor da fatura oferece: categorias e cartões de crédito ativos, com id. */
+export interface OpcoesCartao {
+  categorias: { id: string; nome: string }[]
+  cartoes: { id: string; nome: string }[]
+  aviso_sem_cartao: string | null
+  status: string[]
+  rotulo_revisao: string
+  categorias_revisao: string[]
+  valor_maximo: number
+}
+
+export interface EdicaoCartaoCorpo {
+  id: string
+  descricao: string
+  valor: number
+  vencimento: string
+  compra: string | null
+  categoria_id: string | null
+  conta_id: string
+  parcela_atual: number
+  parcela_total: number
+  status: string
+}
+
+export interface CategorizacaoCartaoCorpo { itens: { id: string; categoria: string; criar_regra: boolean }[] }
 
 export interface InsightCartao { tom: Tom; texto: string }
 
@@ -224,8 +266,10 @@ export interface Cartao {
   meta: { fonte_rotulo: string; fonte_tom: Tom }
   /** Nenhum lançamento de fatura importado: a tela pede a importação (as demais seções vêm vazias). */
   vazio: boolean
-  /** Lançamentos que o importador não soube categorizar (a categorização segue no Streamlit). */
+  /** Lançamentos que o importador não soube categorizar ("A revisar"). */
   a_revisar: number
+  /** Os "A revisar" para o painel de categorização (no máximo `lancamentos.limite`). */
+  a_revisar_linhas: LinhaARevisarCartao[]
   filtros: FiltrosCartao
   /** Ano e mês com que os filtros abrem (`null` = "Todos"); não mudam com o que o usuário filtra. */
   padroes: { ano: number | null; mes: number | null }

@@ -31,7 +31,7 @@ export function CartaoEvolucao({ evolucao }: { evolucao: Cartao["evolucao"] }) {
   )
 }
 
-/** Tabela detalhada (com a legenda de corte). Só leitura: a edição segue no Streamlit. */
+/** Tabela detalhada (com a legenda de corte). Só leitura: a edição fica no painel "Editar lançamento da fatura" logo abaixo. */
 export function CartaoTabelaLancamentos({ lancamentos }: { lancamentos: Cartao["lancamentos"] }) {
   const linhas = lancamentos.linhas.map((l, i) => ({ ...l, chave: String(i) }))
   return (

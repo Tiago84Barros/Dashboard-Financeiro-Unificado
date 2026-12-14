@@ -728,11 +728,16 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             "fatura_cc", "Upload da fatura (cartão)", "Entrada",
             "Configurações > Atualização de dados > Controle Financeiro > Fatura do cartão: "
             "sobe o CSV, revisa vencimento, conta e lançamentos, e só então publica a fatura. "
-            "A aba Cartão de Crédito passou a ser só leitura do que foi publicado.",
+            "A importação não acontece na aba Cartão de Crédito; lá, depois de publicada, a "
+            "fatura se corrige: 'Lançamentos a categorizar' dá categoria às compras que o "
+            "importador não reconheceu (e, com 'Criar regra', ensina a loja para as próximas "
+            "faturas), e 'Editar lançamento da fatura' corrige um lançamento por vez, com o "
+            "valor em magnitude e o sinal original preservado.",
             (
                 "Compras da fatura, parcelas, estornos",
                 "Conta do tipo credit_card",
                 "Revisão de vencimento e conta antes de publicar",
+                "Depois de publicar: categorizar e editar na aba Cartão de Crédito",
                 "Grava source='csv'",
             ),
             "É dinheiro que ainda NÃO saiu (fatura a vencer) — fluxo futuro, não do mês corrente.",
