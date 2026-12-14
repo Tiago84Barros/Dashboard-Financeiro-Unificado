@@ -1,23 +1,14 @@
 /**
  * 🔁 Atualização de dados: o que o usuário sobe de arquivo, nas três subabas do
- * Streamlit. Nesta etapa a fatura do cartão, o extrato bancário e o extrato da
- * empresa já gravam pela web; a importação de investimentos segue no app
- * Streamlit até chegar aqui.
+ * Streamlit. A fatura do cartão, o extrato bancário, o extrato da empresa e
+ * os arquivos de investimentos (B3, Tesouro Direto e Nomad) gravam pela web.
  */
 import { Abas } from "@/kit/Abas"
 import { estiloSuave } from "./estilos"
 import { ExtratoBancario } from "./ExtratoBancario"
 import { ExtratoCnpj } from "./ExtratoCnpj"
 import { FaturaCartao } from "./FaturaCartao"
-import { Bloco } from "./ui"
-
-function AindaNoStreamlit({ indice, titulo, descricao }: { indice: string; titulo: string; descricao: string }) {
-  return (
-    <Bloco indice={indice} titulo={titulo} descricao={descricao}>
-      <p className="text-sm" style={estiloSuave}>Esta importação continua no app Streamlit por enquanto.</p>
-    </Bloco>
-  )
-}
+import { Investimentos } from "./Investimentos"
 
 export function AtualizacaoApp() {
   return (
@@ -35,10 +26,7 @@ export function AtualizacaoApp() {
           ),
         },
         {
-          id: "investimentos", rotulo: "📈 Investimentos", conteudo: (
-            <AindaNoStreamlit indice="01 · Excel/CSV · Investimentos" titulo="Importar investimentos"
-                              descricao="Posições e movimentações da B3, XP e Nomad." />
-          ),
+          id: "investimentos", rotulo: "📈 Investimentos", conteudo: <Investimentos />,
         },
         {
           id: "cnpj", rotulo: "🏢 CNPJ", conteudo: <ExtratoCnpj />,

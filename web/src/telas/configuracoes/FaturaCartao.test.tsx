@@ -214,10 +214,14 @@ describe("Fatura do cartão", () => {
 })
 
 describe("Atualização de dados", () => {
-  it("tem as três subabas do Streamlit; fatura, extrato e CNPJ gravam pela web e investimentos diz que está no Streamlit", async () => {
+  it("tem as três subabas do Streamlit e todas gravam pela web", async () => {
     mockarGravacao({ fatura: tela, extrato: { bancos: ["Banco Teste"], mock: false, aviso_mock: null,
       tamanho_maximo: 1024, conferencias: [] }, cnpj: { extensoes: ["ofx"], mock: false, aviso_mock: null,
-      tamanho_maximo: 1024 } }, () => ({ corpo: {} }))
+      tamanho_maximo: 1024 }, investimentos: {
+      lotes: { b3: { titulo: "📊 B3", explicacao: "B3.", extensoes: ["xlsx"], tipos: [] },
+               tesouro: { titulo: "🏦 Tesouro", explicacao: "Tesouro.", extensoes: ["xlsx"], tipos: [] } },
+      nomad: { titulo: "🌎 Nomad", explicacao: "Nomad.", extensoes: ["pdf"] }, tem_dono: true,
+      tamanho_maximo: 1024, total_maximo: 4096, max_arquivos_lote: 60, max_arquivos_nomad: 300 } }, () => ({ corpo: {} }))
     render(<AtualizacaoApp />)
     expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["💳 Controle Financeiro", "📈 Investimentos", "🏢 CNPJ"])
     expect(await screen.findByText("Fatura do cartão")).toBeInTheDocument()
@@ -226,6 +230,8 @@ describe("Atualização de dados", () => {
     fireEvent.click(screen.getByRole("tab", { name: "🏢 CNPJ" }))
     expect(await screen.findByLabelText("Extrato da conta da empresa (OFX)")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("tab", { name: "📈 Investimentos" }))
-    expect(await screen.findByText("Esta importação continua no app Streamlit por enquanto.")).toBeInTheDocument()
+    expect(await screen.findByLabelText("Arquivos — 📊 B3")).toBeInTheDocument()
+    expect(screen.getByText("Arquivos da carteira")).toBeInTheDocument()
+    expect(screen.queryByText(/continua no app Streamlit/)).not.toBeInTheDocument()
   })
 })

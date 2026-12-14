@@ -129,11 +129,11 @@ describe("Tela de Configurações", () => {
     mockarApi({ mapa, confianca: { faixas: { alta: 75, media: 55 }, validade_dias: 7, sem_afirmacao: [], medicao: null } })
     render(<TelaConfiguracoes />)
     expect(screen.getByRole("heading", { name: "Central de Configurações" })).toBeInTheDocument()
-    const aviso = screen.getByText(/continuam no app Streamlit/).textContent ?? ""
+    const aviso = screen.getByText(/já importam pela web/).textContent ?? ""
     expect(aviso).toContain("As abas Geral, Atualização de dados, Dados de mercado, Banco de dados e Segurança gravam")
-    // A fatura do cartão já importa pela web; só as outras importações seguem no Streamlit.
-    expect(aviso).toContain("a fatura do cartão, o extrato bancário e o extrato da empresa")
-    expect(aviso).toContain("extrato da empresa (CNPJ) já importam pela web; investimentos continuam no app Streamlit")
+    // Todas as importações da Atualização de dados já gravam pela web.
+    expect(aviso).toContain("a fatura do cartão, o extrato bancário, o extrato da empresa (CNPJ) e os arquivos de investimentos já importam pela web")
+    expect(aviso).not.toContain("Streamlit")
     for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "atualizam", "criam tabelas"]) expect(aviso).not.toContain(migrada)
     expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔁 Atualização de dados", "🔄 Dados de mercado", "🗄️ Banco de dados", "🔒 Segurança", "🗺️ Mapa do App", "📚 Documentação"])
     fireEvent.click(screen.getByRole("tab", { name: "🗺️ Mapa do App" }))

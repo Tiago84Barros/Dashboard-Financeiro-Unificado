@@ -451,3 +451,41 @@ export interface ConciliacaoCnpj {
   vinculos: VinculoCnpj[]
   conferencia: ConferenciaCnpj
 }
+
+// -- 🔁 Atualização de dados → 📈 Investimentos -------------------------------------
+
+/** Um lote de extratos (B3 ou Tesouro): o tipo de cada arquivo sai do conteúdo, no servidor. */
+export interface LoteInvestimento { titulo: string; explicacao: string; extensoes: string[]; tipos: string[] }
+
+export interface InvestimentosTela {
+  lotes: { b3: LoteInvestimento; tesouro: LoteInvestimento }
+  nomad: { titulo: string; explicacao: string; extensoes: string[] }
+  /** Sem dono configurado no servidor, nada grava (o Recalcular fica desligado, como no Streamlit). */
+  tem_dono: boolean
+  tamanho_maximo: number
+  total_maximo: number
+  max_arquivos_lote: number
+  max_arquivos_nomad: number
+}
+
+export type StatusImportacao = "success" | "partial_success" | "skipped" | "failed"
+
+export interface RecalculoCarteira { ok: boolean; posicoes: number; operacoes: number; alertas: number }
+
+/** O que o `_render_import_result` do Streamlit mostra, já mascarado pela API. */
+export interface ResumoInvestimento {
+  status: StatusImportacao | string
+  records_imported: number; transactions_imported: number; incomes_imported: number
+  positions_imported: number; duplicates_skipped: number; rows_skipped: number; events_recorded: number
+  avisos: string[]; avisos_total: number; erros: number
+  data_snapshot: string | null; instituicao: string | null; executado_em: string | null
+  arquivos_ignorados: number; notas_ignorados: string[]; notas_total: number
+  recalculo: RecalculoCarteira | null
+}
+
+export interface ArquivoDoLote { arquivo: string; tipo: string; status: string; novos: number; duplicados: number; ignorados: number }
+export interface ArquivoRecusado { arquivo: string; abas: string[] }
+
+export interface RespostaLote { resumo: ResumoInvestimento | null; por_arquivo: ArquivoDoLote[]; recusados: ArquivoRecusado[] }
+export interface RespostaNomad { resumo: ResumoInvestimento }
+export interface RespostaRecalculo { ok: boolean; mensagem: string; recalculo: RecalculoCarteira | null }

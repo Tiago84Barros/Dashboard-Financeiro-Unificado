@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from api import configuracoes_cnpj as cnpj
 from api import configuracoes_extrato as ext
 from api import configuracoes_importacao as imp
+from api import configuracoes_investimentos as inv
 from api.seguranca_escrita import exigir_token
 from api.telas.configuracoes_geral import SEM_DONO
 
@@ -205,3 +206,47 @@ def corrigir(corpo: Corrigir) -> dict[str, Any]:
 @router.post("/fatura/limpar", dependencies=[Depends(exigir_token)])
 def limpar(corpo: Limpar) -> dict[str, Any]:
     return _rodar(lambda: imp.limpar(corpo.conta, corpo.vencimento))
+
+
+class Arquivo(Corpo):
+    nome: Nome
+    conteudo: Conteudo
+
+
+class InvestimentosLote(Corpo):
+    #: Qual lote: extratos da B3 (com XP e Rico) ou do Tesouro Direto.
+    lote: Literal["b3", "tesouro"]
+    arquivos: Annotated[list[Arquivo], Field(min_length=1, max_length=inv.MAX_ARQUIVOS_LOTE)]
+
+
+class InvestimentosNomad(Corpo):
+    arquivos: Annotated[list[Arquivo], Field(min_length=1, max_length=inv.MAX_ARQUIVOS_NOMAD)]
+
+
+class Recalcular(Corpo):
+    #: Refaz todas as posições da carteira: a tela pede confirmação explícita.
+    confirmar: Literal[True]
+
+
+def _pares(arquivos: list[Arquivo]) -> list[tuple[str, str]]:
+    return [(a.nome, a.conteudo) for a in arquivos]
+
+
+@router.get("/investimentos")
+def investimentos() -> dict[str, Any]:
+    return _rodar(inv.contexto)
+
+
+@router.post("/investimentos/importar", dependencies=[Depends(exigir_token)])
+def investimentos_importar(corpo: InvestimentosLote) -> dict[str, Any]:
+    return _rodar(lambda: inv.importar_lote(corpo.lote, _pares(corpo.arquivos)))
+
+
+@router.post("/investimentos/nomad", dependencies=[Depends(exigir_token)])
+def investimentos_nomad(corpo: InvestimentosNomad) -> dict[str, Any]:
+    return _rodar(lambda: inv.importar_nomad(_pares(corpo.arquivos)))
+
+
+@router.post("/investimentos/recalcular", dependencies=[Depends(exigir_token)])
+def investimentos_recalcular(corpo: Recalcular) -> dict[str, Any]:
+    return _rodar(inv.recalcular)
