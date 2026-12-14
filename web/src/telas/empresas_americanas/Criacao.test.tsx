@@ -134,6 +134,22 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 const consulta = (url: string) => Object.fromEntries(new URLSearchParams(url.split("?")[1] ?? ""))
 
 describe("AbaCriacao", () => {
+  it("restaurar outra versão da carteira-modelo apaga o resultado, que comparava com a versão antiga", async () => {
+    const VERSAO = "22222222-2222-4222-8222-222222222222"
+    const textos = { versao: "Versão arquivada", confirmar: "Confirmo a restauração.", botao: "Restaurar versão selecionada" }
+    rotas["/api/configuracoes/carteira-padrao/us/versoes"] = { ok: true, corpo: {
+      titulo: "Histórico (teste)", textos, versoes: [{ id: VERSAO, rotulo: "01/11/2026 10:30 · 8 ativos", portao: null }] } }
+    rotas["/api/chat/token"] = { ok: true, corpo: { cabecalho: "X-Token", token: "t" } }
+    rotas["/api/configuracoes/carteira-padrao/us/restaurar"] = { ok: true, corpo: { id: VERSAO, mensagem: "Versão restaurada (teste)." } }
+    render(<AbaCriacao />)
+    fireEvent.click(await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ }))
+    expect(await screen.findByRole("heading", { name: "Resumo do Portfólio" })).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText(textos.confirmar))
+    fireEvent.click(screen.getByRole("button", { name: textos.botao }))
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Resumo do Portfólio" })).not.toBeInTheDocument())
+    expect(chamadas).toContain("/api/configuracoes/carteira-padrao/us/restaurar")
+  })
+
   it("mostra a especificação, os controles e a orientação antes de rodar", async () => {
     render(<AbaCriacao />)
     expect(await screen.findByText(spec.titulo)).toBeInTheDocument()

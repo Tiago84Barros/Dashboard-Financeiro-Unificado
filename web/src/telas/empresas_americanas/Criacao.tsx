@@ -138,7 +138,11 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
           </details>
         </>
       )}
-      <HistoricoCarteiraPadrao classe="us" />
+      {/* O resultado compara a carteira com a ativa ("carteira_salva"): outra versão ativa o deixa velho. */}
+      <HistoricoCarteiraPadrao classe="us" aoRestaurar={() => {
+        rodada.current += 1
+        setExecucao({ tipo: "ocioso" })
+      }} />
     </div>
   )
 }

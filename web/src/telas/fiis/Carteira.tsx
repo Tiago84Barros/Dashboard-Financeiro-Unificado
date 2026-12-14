@@ -307,7 +307,12 @@ function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }
       </fieldset>
       {integrada && <p className="text-xs" style={suave}>{spec.nota_integrada}</p>}
       {integrada ? <CarteiraIntegrada mem={mem} /> : <CarteiraLiquidez spec={spec} mem={mem} />}
-      <HistoricoCarteiraPadrao classe="fii" />
+      {/* A Seleção integrada parte dos pesos da carteira ativa: restaurar outra versão muda a
+          montagem para os mesmos critérios, e o chat dela recusaria a conversa antiga. */}
+      <HistoricoCarteiraPadrao classe="fii" aoRestaurar={() => {
+        mem.novaRodadaIntegrada()
+        mem.setExecucaoIntegrada({ tipo: "ocioso" })
+      }} />
     </div>
   )
 }
