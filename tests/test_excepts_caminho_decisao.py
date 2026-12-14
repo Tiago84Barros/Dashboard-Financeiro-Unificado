@@ -125,7 +125,7 @@ def test_preco_do_yfinance_sai_rotulado_com_a_causa(monkeypatch, caplog):
     monkeypatch.setattr(b3._mr, "load_precos_mensais", _explode)
     monkeypatch.setattr(b3.yf, "download", _yf_falso)
 
-    with caplog.at_level(logging.ERROR, logger="views.empresas_b3"):
+    with caplog.at_level(logging.ERROR, logger="core.b3_precos_mensais"):
         df = b3._batch_yf_precos_mensais(("AAA3", "BBB3"), "1y")
 
     assert list(df.columns) == ["AAA3", "BBB3"]

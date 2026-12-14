@@ -2095,7 +2095,7 @@ def load_precos_mensais(tickers: tuple[str, ...],
     Preços MENSAIS (último pregão do mês) AJUSTADOS por proventos+splits
     (adjusted_close = retorno total), a partir de market.historical_prices.
 
-    Espelha a saída de views._batch_yf_precos_mensais: DataFrame com
+    Espelha a saída de core.b3_precos_mensais._batch_yf_precos_mensais: DataFrame com
     DatetimeIndex mensal × colunas = tickers (sem .SA). Substitui o download
     do yfinance no backtest do portfólio B3.
 
