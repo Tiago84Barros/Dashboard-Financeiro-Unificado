@@ -55,6 +55,8 @@ if str(ROOT) not in sys.path:
 
 from sqlalchemy import text  # noqa: E402
 
+from core.us_read import SQL_DESFECHOS_ORIGEM  # noqa: E402
+
 TRACK = "fundamental"
 
 # Espelha supabase_unificado/schema/057_market_us_score_vintages_vitrine.sql.
@@ -213,13 +215,8 @@ CREATE TABLE IF NOT EXISTS market_us.delisting_outcomes (
 # horizonte de uma safra do painel. A antiga pertence a uma empresa que ja nao e
 # esta, e nunca foi ingerida sob este simbolo -- ver a guarda em
 # scripts/ingest_us_delisted.py.
-_SQL_DESFECHOS = """
-  SELECT DISTINCT ON (a.symbol)
-         a.symbol, a.delisted_date, a.delisting_cause
-  FROM market_us.assets a
-  WHERE a.delisted_date IS NOT NULL AND a.delisting_cause IS NOT NULL
-  ORDER BY a.symbol, a.delisted_date DESC
-"""
+# Um so SQL para medir e publicar: ver core.us_read.SQL_DESFECHOS_ORIGEM.
+_SQL_DESFECHOS = SQL_DESFECHOS_ORIGEM
 
 
 def publicar_desfechos(*, local, remoto) -> dict:
