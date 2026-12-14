@@ -153,6 +153,8 @@ export interface CriacaoSpec {
     nota_streamlit: string
     nota_demora: string
     macro_ajuda: string
+    salvar_botao: string
+    salvar_ajuda: string
   }
 }
 

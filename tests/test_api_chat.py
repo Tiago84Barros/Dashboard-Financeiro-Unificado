@@ -181,6 +181,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/portfolio-global/limpar",
                                 "/api/chat/portfolio-global/mensagem",
                                 "/api/configuracoes/banco/criar-tabelas",
+                                "/api/configuracoes/carteira-padrao/us/salvar",
                                 "/api/configuracoes/carteira-padrao/{classe}/restaurar",
                                 "/api/configuracoes/dados-mercado/executar",
                                 "/api/configuracoes/dados-mercado/inicializar",

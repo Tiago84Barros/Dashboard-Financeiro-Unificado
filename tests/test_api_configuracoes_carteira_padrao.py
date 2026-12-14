@@ -225,3 +225,175 @@ def test_os_textos_sao_os_do_streamlit():
         fonte = inspect.getsource(tela)
         assert f'_versoes.CLASSES["{classe}"]["titulo"]' in fonte
         assert "_versoes.rotulo(" in fonte and "_versoes.arquivadas(" in fonte
+
+
+# -- gravação da carteira americana ---------------------------------------------
+
+import pandas as pd  # noqa: E402
+
+import api.empresas_americanas_criacao as criacao  # noqa: E402
+import core.criacao_portfolio_eua as cr  # noqa: E402
+
+NOVA = "33333333-3333-3333-3333-333333333333"
+CONTROLES = {"us_create_macro_mode": "fundamental"}
+
+
+def _resultado_eua(**extra) -> dict:
+    base = {
+        "review_portfolio": None, "blocking_error": None,
+        "history_required_unavailable": False, "macro_snapshot": None,
+        "holdings": pd.DataFrame([
+            {"symbol": "USAA", "weight": 0.6, "allocation_usd": 6000.0},
+            {"symbol": "USBB", "weight": 0.4, "allocation_usd": 4000.0}]),
+        "inteligencia_log": {}, "params": {"amount_usd": 10000.0},
+        "metrics": {"assets": 2}, "macro": {"mode": "fundamental", "turnover": 0.1},
+        "can_publish": True, "publication_blocking_error": None,
+    }
+    base.update(extra)
+    return base
+
+
+def _guardar_resultado(result: dict, controles: dict = CONTROLES) -> None:
+    valores = cr.normalizar_valores(controles)
+    params = cr.params_de_valores(valores)
+    chave = criacao.chave_resultado(params, valores["us_create_macro_mode"])
+    criacao._guardar(criacao._resultado_cache, chave, criacao._CANDIDATOS_TTL_S,
+                     (result, None), criacao._RESULTADO_TETO)
+
+
+@pytest.fixture
+def gravacoes(monkeypatch):
+    criacao._limpar_cache_criacao()
+    monkeypatch.setattr(criacao.us, "data_status", lambda: {"offline": False})
+    feitas: list[dict] = []
+
+    def salvar(items, params=None, metrics=None, name=""):
+        feitas.append({"items": items, "params": params, "metrics": metrics,
+                       "name": name, "dono": principal().get("id", "")})
+        return NOVA
+
+    monkeypatch.setattr(usm, "save_us_portfolio_model", salvar)
+    yield feitas
+    criacao._limpar_cache_criacao()
+
+
+def _salvar(corpo=None, cabecalhos=COM_TOKEN):
+    return cliente.post(f"{BASE}/us/salvar", headers=cabecalhos,
+                        json={"controles": CONTROLES} if corpo is None else corpo)
+
+
+def test_salva_como_o_dono_o_mesmo_payload_do_streamlit(gravacoes):
+    result = _resultado_eua()
+    _guardar_resultado(result)
+    r = _salvar()
+    assert r.status_code == 200
+    assert r.json() == {"id": NOVA, "mensagem": cr.SALVAR_SUCESSO.format(id=NOVA[:8])}
+    esperado = cr.payload_carteira_padrao(result)
+    feita = gravacoes[0]
+    assert feita["dono"] == DONO
+    assert feita["items"] == esperado["items"]
+    assert feita["params"] == esperado["params"]
+    assert feita["metrics"] == esperado["metrics"]
+    assert feita["name"] == esperado["name"]
+
+
+def test_salvar_esvazia_o_cache_da_avaliacao_americana(gravacoes):
+    from api import empresas_americanas_avaliacao as avaliacao
+    _guardar_resultado(_resultado_eua())
+    avaliacao._cache[("modelo",)] = (0.0, {"items": [{"ticker": "VELHA"}]})
+    assert _salvar().status_code == 200
+    assert ("modelo",) not in avaliacao._cache
+
+
+def test_sem_resultado_guardado_pede_para_rodar_de_novo(gravacoes):
+    r = _salvar()
+    assert r.status_code == 422
+    assert r.json()["detail"] == cp.RODE_DE_NOVO
+    assert gravacoes == []
+
+
+def test_controles_diferentes_da_execucao_nao_acham_o_resultado(gravacoes):
+    _guardar_resultado(_resultado_eua())
+    r = _salvar({"controles": {"us_create_macro_mode": "scenario"}})
+    assert r.status_code == 422
+    assert r.json()["detail"] == cp.RODE_DE_NOVO
+    assert gravacoes == []
+
+
+@pytest.mark.parametrize(("extra", "motivo"), [
+    ({"can_publish": False, "publication_blocking_error": "Sem liquidez."}, "Sem liquidez."),
+    ({"can_publish": False}, cp.SEM_CARTEIRA),
+    ({"holdings": pd.DataFrame()}, cp.SEM_CARTEIRA),
+    ({"blocking_error": "Restrições incompatíveis."}, cp.SEM_CARTEIRA),
+    ({"history_required_unavailable": True}, cp.SEM_CARTEIRA),
+    ({"review_portfolio": {"holdings": []}}, cp.SEM_CARTEIRA),
+])
+def test_carteira_que_o_streamlit_nao_deixa_salvar_e_recusada(gravacoes, extra, motivo):
+    _guardar_resultado(_resultado_eua(**extra))
+    r = _salvar()
+    assert r.status_code == 422
+    assert r.json()["detail"] == motivo
+    assert gravacoes == []
+
+
+def test_armazem_fora_do_ar_recusa_sem_gravar(monkeypatch, gravacoes):
+    _guardar_resultado(_resultado_eua())
+    monkeypatch.setattr(criacao.us, "data_status", lambda: {"offline": True})
+    r = _salvar()
+    assert r.status_code == 503
+    assert r.json()["detail"] == cp.FONTE_OFFLINE
+    assert gravacoes == []
+
+
+def test_salvar_exige_o_token(gravacoes):
+    _guardar_resultado(_resultado_eua())
+    assert _salvar(cabecalhos={}).status_code == 403
+    assert _salvar(cabecalhos={CABECALHO: "errado"}).status_code == 403
+    assert gravacoes == []
+
+
+@pytest.mark.parametrize("corpo", [
+    {},
+    {"controles": CONTROLES, "user_id": DONO},
+    {"controles": {"us_create_macro_mode": "x" * 41}},
+    {"controles": {"x" * 41: "1"}},
+    {"controles": {f"c{i}": "1" for i in range(65)}},
+    {"controles": {"controle_inexistente": "1"}},
+    {"controles": {"us_create_macro_mode": "modo-que-nao-existe"}},
+])
+def test_salvar_recusa_corpo_fora_da_especificacao(gravacoes, corpo):
+    assert _salvar(corpo).status_code == 422
+    assert gravacoes == []
+
+
+def test_sem_dono_a_gravacao_recusa(monkeypatch, gravacoes):
+    _guardar_resultado(_resultado_eua())
+    monkeypatch.setattr(settings, "OWNER_USER_ID", "")
+    r = _salvar()
+    assert r.status_code == 503
+    assert r.json()["detail"] == SEM_DONO
+    assert gravacoes == []
+
+
+@pytest.mark.parametrize(("erro", "status"), [
+    (OperationalError("INSERT", {}, Exception("host-secreto")), 503),
+    (ValueError("Nenhuma empresa selecionada para salvar."), 422),
+    (RuntimeError("detalhe-interno"), 422),
+    (KeyError("detalhe-interno"), 503),
+])
+def test_falha_ao_gravar_sai_em_frase_neutra_e_nao_mexe_no_cache(monkeypatch, gravacoes, erro, status):
+    from api import empresas_americanas_avaliacao as avaliacao
+
+    def quebra(*_a, **_k):
+        raise erro
+    monkeypatch.setattr(usm, "save_us_portfolio_model", quebra)
+    _guardar_resultado(_resultado_eua())
+    avaliacao._cache[("modelo",)] = (0.0, {"items": []})
+    try:
+        r = _salvar()
+        assert r.status_code == status
+        assert r.json()["detail"] == cr.SALVAR_FALHA
+        assert "detalhe-interno" not in r.text and "host-secreto" not in r.text
+        assert ("modelo",) in avaliacao._cache
+    finally:
+        avaliacao._cache.pop(("modelo",), None)

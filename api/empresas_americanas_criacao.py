@@ -11,8 +11,11 @@ o bloco do portão da Inteligência dos Ativos, de
 A Travessia de Recessão (ciclo e estilos) sai de
 ``core.criacao_portfolio_eua.dados_travessia``, a mesma que o Streamlit usa.
 
-Fica no Streamlit: salvar como carteira padrão, histórico de versões e
-restauração (escrita). A validação histórica com backtests tem rota própria
+Aqui nada grava. O botão **💾 Salvar como carteira padrão** tem rota própria
+(``POST /api/configuracoes/carteira-padrao/us/salvar``, em
+``api.carteira_padrao.salvar_us``), que grava o resultado guardado por
+``executar``; o histórico e a restauração das versões também
+(``api.telas.configuracoes_carteira_padrao``). A validação histórica com backtests tem rota própria
 (``api.empresas_americanas_validacao``); aqui ``validacao`` só diz se o painel
 PIT permite rodá-la. A sensibilidade dos pesos ao histórico macro também
 (``api.empresas_americanas_trajetoria``). A API não registra lacuna: o
@@ -47,8 +50,8 @@ from core.us_portfolio_creation import params_to_dict
 _log = logging.getLogger("api")
 
 TITULO = "🚀 Criação de Portfólio"
-NOTA_STREAMLIT = ("Salvar como carteira padrão e o histórico de versões continuam "
-                  "no Streamlit (aba 🚀 Criação de Portfólio).")
+NOTA_STREAMLIT = ("Depois de rodar, o botão 💾 Salvar como carteira padrão grava a "
+                  "carteira que está na tela.")
 NOTA_DEMORA = ("A primeira execução lê o universo inteiro e a Inteligência dos Ativos "
                "de cada líder: pode levar alguns minutos. As seguintes são rápidas.")
 AVISO_SEM_PAINEL = ("Painel histórico PIT indisponível: {motivo}"
@@ -150,6 +153,7 @@ def _textos() -> dict[str, Any]:
         "rank_ic_ajuda": cr.RANK_IC_AJUDA, "rank_ic_legenda": cr.RANK_IC_LEGENDA,
         "metodologia": cr.METODOLOGIA, "nota_streamlit": NOTA_STREAMLIT,
         "nota_demora": NOTA_DEMORA, "macro_ajuda": cr.MACRO_AJUDA,
+        "salvar_botao": cr.SALVAR_BOTAO, "salvar_ajuda": cr.SALVAR_AJUDA,
     }
 
 

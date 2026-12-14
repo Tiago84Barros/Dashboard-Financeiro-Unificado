@@ -312,3 +312,51 @@ def test_titulos_das_secoes_estao_na_view():
     for titulo in cr.TITULOS.values():
         sem_icone = titulo.split(" ", 1)[1] if not titulo[0].isalnum() else titulo
         assert sem_icone in src, titulo
+
+
+# ------------------------------------------------- salvar carteira padrão ---
+
+def _formula_antiga_da_view(result: dict, hoje: pd.Timestamp) -> dict:
+    """O que ``views.empresas_americanas`` gravava antes de a regra subir ao core."""
+    from core.inteligencia_ativos import veredito
+    holdings = result.get("holdings", pd.DataFrame())
+    metrics = result.get("metrics", {})
+    macro_info = result.get("macro") or {}
+    snapshot = result.get("macro_snapshot")
+    return {
+        "items": holdings.to_dict("records"),
+        "params": {
+            **(result.get("params") or {}),
+            "macro_mode": macro_info.get("mode"),
+            "macro_snapshot": snapshot.to_payload() if snapshot else None,
+            "macro_as_of": snapshot.as_of.isoformat() if snapshot else None,
+            "macro_coverage": macro_info.get("coverage"),
+            **veredito.log_para_payload(result.get("inteligencia_log")),
+        },
+        "metrics": {**metrics, "macro_turnover": macro_info.get("turnover")},
+        "name": f"Portfolio EUA Modelo {hoje.year}",
+    }
+
+
+@pytest.mark.parametrize("com_macro", [True, False])
+def test_payload_da_carteira_padrao_igual_ao_da_view(com_macro):
+    hoje = pd.Timestamp("2026-12-14")
+    snap = SimpleNamespace(as_of=datetime(2026, 12, 1, 10, 0),
+                           to_payload=lambda: {"impacts": {"USAA": 0.1}})
+    result = {
+        "holdings": pd.DataFrame([{"symbol": "USAA", "weight": 0.6},
+                                  {"symbol": "USBB", "weight": 0.4}]),
+        "params": {"amount_usd": 10000.0, "max_assets": 2},
+        "metrics": {"assets": 2},
+        "macro": {"mode": "fundamental", "coverage": 0.8, "turnover": 0.05} if com_macro else None,
+        "macro_snapshot": snap if com_macro else None,
+        "inteligencia_log": {"vetados": ["USCC"]} if com_macro else None,
+    }
+    assert cr.payload_carteira_padrao(result, hoje=hoje) == _formula_antiga_da_view(result, hoje)
+
+
+def test_view_e_api_gravam_pela_mesma_regra():
+    import api.carteira_padrao as cp
+    import views.empresas_americanas as view
+    assert "payload_carteira_padrao" in inspect.getsource(view._salvar_carteira_padrao_us)
+    assert "payload_carteira_padrao" in inspect.getsource(cp.salvar_us)

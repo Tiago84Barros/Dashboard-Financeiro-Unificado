@@ -1152,23 +1152,15 @@ def _render_us_portfolio_version_history(key: str) -> None:
                 falha_de_acao(_versoes.CLASSES["us"]["falha_banco"], exc)
 
 
-def _salvar_carteira_padrao_us(holdings: pd.DataFrame, result: dict,
-                               macro_info: dict, snapshot, metrics: dict) -> str:
-    """Grava a carteira montada como padrão americana; devolve o id."""
+def _salvar_carteira_padrao_us(result: dict) -> str:
+    """Grava a carteira montada como padrão americana; devolve o id.
+
+    O que se grava sai de ``core.criacao_portfolio_eua.payload_carteira_padrao``,
+    o mesmo que a rota web ``/api/configuracoes/carteira-padrao/us/salvar`` usa."""
     from core.us_portfolio_model import save_us_portfolio_model
-    return save_us_portfolio_model(
-        holdings.to_dict("records"),
-        params={
-            **(result.get("params") or {}),
-            "macro_mode": macro_info.get("mode"),
-            "macro_snapshot": snapshot.to_payload() if snapshot else None,
-            "macro_as_of": snapshot.as_of.isoformat() if snapshot else None,
-            "macro_coverage": macro_info.get("coverage"),
-            **veredito.log_para_payload(result.get("inteligencia_log")),
-        },
-        metrics={**metrics, "macro_turnover": macro_info.get("turnover")},
-        name=f"Portfolio EUA Modelo {pd.Timestamp.today().year}",
-    )
+    gravar = _criacao.payload_carteira_padrao(result)
+    return save_us_portfolio_model(gravar["items"], params=gravar["params"],
+                                   metrics=gravar["metrics"], name=gravar["name"])
 
 
 def _render_graficos_alocacao_us(holdings: pd.DataFrame) -> None:
@@ -1713,18 +1705,14 @@ def _tab_criacao_portfolio(status: dict) -> None:
     save_col, info_col = st.columns([1, 2])
     with save_col:
         st.button(
-            "💾 Salvar como carteira padrão", type="primary",
+            _criacao.SALVAR_BOTAO, type="primary",
             key="us_create_persist_model", disabled=not can_publish,
-            help="Grava no banco. É a carteira que o Dashboard Geral, o "
-                 "Portfólio Global e a Avaliação de Portfólio usam.",
+            help=_criacao.SALVAR_AJUDA,
             on_click=_gravacao.ao_clicar_gravar(
                 "us_create_persist_model",
-                lambda: _salvar_carteira_padrao_us(
-                    holdings, result, macro_info, snapshot, metrics),
-                sucesso=("Carteira padrão americana salva — aparece no Dashboard "
-                         "Geral, no Portfólio Global e na Avaliação de "
-                         "Portfólio. ID: {id}"),
-                falha="Não foi possível salvar a carteira padrão.",
+                lambda: _salvar_carteira_padrao_us(result),
+                sucesso=_criacao.SALVAR_SUCESSO,
+                falha=_criacao.SALVAR_FALHA,
             ),
         )
         _gravacao.mostrar_resultado("us_create_persist_model")

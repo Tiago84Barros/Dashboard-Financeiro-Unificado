@@ -328,12 +328,15 @@ def test_interface_expoe_paridade_e_equivalentes_americanos():
         "Treasury 3 meses",
         "S&P 500 (SPY)",
         "Peso máximo por indústria",
-        "Salvar como carteira padrão",
+        "_criacao.SALVAR_BOTAO",
         "Metodologia e equivalências B3 × Estados Unidos",
         "can_publish",
         "disabled=not can_publish",
     ):
         assert token in source
+    # O texto do botão mora em core.criacao_portfolio_eua, lido também pela web.
+    from core import criacao_portfolio_eua as cr
+    assert "Salvar como carteira padrão" in cr.SALVAR_BOTAO
     # O fluxo em etapas saiu com a Análise Avançada em 30/10/2026.
     assert "Etapa 2 de 3" not in source
     assert "Análise Avançada" not in source
