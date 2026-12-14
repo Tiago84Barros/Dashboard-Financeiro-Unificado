@@ -151,7 +151,13 @@ def _realizado() -> dict:
     except Exception as exc:  # noqa: BLE001
         _log.warning("editores: resultado realizado indisponível (%s)", type(exc).__name__)
         raise Indisponivel(REALIZADO_INDISPONIVEL) from None
-    return realizado if isinstance(realizado, dict) else {}
+    if not isinstance(realizado, dict):
+        raise Indisponivel(REALIZADO_INDISPONIVEL)
+    # O core não levanta: devolve {"ganho": None, "motivo": ...} quando não lê o
+    # extrato. Lido como vazio, viraria "nada pendente" e esconderia o editor.
+    if realizado.get("ganho") is None and realizado.get("motivo"):
+        raise Indisponivel(REALIZADO_INDISPONIVEL)
+    return realizado
 
 
 def _pendentes(realizado: dict) -> dict[str, dict]:

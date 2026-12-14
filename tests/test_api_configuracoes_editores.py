@@ -190,6 +190,24 @@ def test_posicao_anterior_lista_pendentes_e_declarados(fontes):
     ]
 
 
+@pytest.mark.parametrize("rota,corpo", [
+    ("GET", None),
+    ("POST", {"ticker": "CCCC11", "quantidade": 1, "custo_total": 10}),
+])
+def test_extrato_ilegivel_sai_como_indisponivel_e_nao_como_vazio(fontes, monkeypatch, rota, corpo):
+    """O core devolve {"ganho": None, "motivo": ...} em vez de levantar."""
+    monkeypatch.setattr(ed, "get_resultado_realizado", lambda: {
+        "ganho": None, "motivo": "não foi possível ler o extrato de negociação da B3"})
+    if rota == "GET":
+        r = cliente.get(f"{BASE}/posicao-anterior")
+    else:
+        r = cliente.post(f"{BASE}/posicao-anterior/salvar", headers=COM_TOKEN, json=corpo)
+    assert r.status_code == 503
+    assert r.json()["detail"] == ed.REALIZADO_INDISPONIVEL
+    assert "extrato" not in r.text
+    assert fontes["pos"].chamadas == []
+
+
 def test_salvar_posicao_anterior(fontes):
     r = cliente.post(f"{BASE}/posicao-anterior/salvar", headers=COM_TOKEN,
                      json={"ticker": "CCCC11", "quantidade": 100, "custo_total": 900,
