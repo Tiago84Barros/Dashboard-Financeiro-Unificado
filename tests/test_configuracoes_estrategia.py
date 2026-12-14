@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from core import llm_estrategia as ent
+from core.estrategia import apresentacao as apr
 from core.estrategia import politica as pol
 from core.estrategia import repositorio as repo
 from views import configuracoes_estrategia as tela
@@ -127,6 +128,24 @@ def test_entrevista_grava_resposta_pergunta_e_valor(monkeypatch):
     assert [m["role"] for m in conversa] == ["assistant", "user", "assistant"]
     assert conversa[-1]["content"] == "Em quanto tempo?"
     assert any("Registrado: Objetivo principal" in s.value for s in app.success)
+
+
+def test_entrevista_sobre_rascunho_mudado_em_outra_aba_avisa_e_nao_grava(monkeypatch):
+    falso = _RepoFalso(monkeypatch, repo.Estado(rascunho=_registro()))
+    esperados = []
+
+    def recusa(rid, politica, entrevista, **kw):
+        esperados.append(kw.get("esperado_em", "ausente"))
+        raise repo.RascunhoMudou("mudou")
+    monkeypatch.setattr(repo, "salvar_rascunho", recusa)
+    monkeypatch.setattr(ent, "proxima_etapa", lambda p, h, r, **_k: ent.Etapa(
+        politica=p, aplicados=(), pergunta="Em quanto tempo?"))
+    app = _rodar()
+    app.chat_input[0].set_value("Quero viver de renda").run(timeout=30)
+    assert not app.exception
+    assert esperados == [falso.estado.rascunho.updated_at]
+    assert any(apr.RASCUNHO_MUDOU in w.value for w in app.warning)
+    assert not falso.salvos
 
 
 def test_rascunho_completo_habilita_concluir(monkeypatch):

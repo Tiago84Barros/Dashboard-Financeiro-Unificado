@@ -285,6 +285,43 @@ def test_aba_velha_nao_grava_conclui_nem_descarta(banco, ia):
     assert not ia
 
 
+def test_entrevista_nao_apaga_o_que_outra_aba_salvou_enquanto_a_ia_pensava(banco, ia, monkeypatch):
+    rid = _iniciar()
+    lenta = entrevista.proxima_etapa
+
+    def outra_aba_salva_no_meio(politica, historico, resposta, *, contexto="", chat=None):
+        r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
+                         json={"rascunho_id": rid, "valores": {"objective": "aposentadoria"}})
+        assert r.status_code == 200, r.text
+        return lenta(politica, historico, resposta, contexto=contexto, chat=chat)
+    monkeypatch.setattr(entrevista, "proxima_etapa", outra_aba_salva_no_meio)
+
+    r = cliente.post(f"{BASE}/mensagem", json={"rascunho_id": rid, "texto": "sou arrojado"},
+                     headers=COM_TOKEN)
+    assert r.status_code == 422
+    assert r.json()["detail"] == est.RASCUNHO_MUDOU
+    rascunho = _estado(banco).rascunho
+    assert pol.valor(rascunho.politica, "objective") == "aposentadoria"
+    assert pol.valor(rascunho.politica, "risk_profile") is None
+
+
+def test_formulario_sobre_leitura_velha_nao_grava(banco, ia, monkeypatch):
+    rid = _iniciar()
+    ler = repo.carregar
+    velho = ler()
+    cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
+                 json={"rascunho_id": rid, "valores": {"objective": "aposentadoria"}})
+    monkeypatch.setattr(repo, "carregar", lambda **_kw: velho)
+    r = cliente.post(f"{BASE}/respostas", headers=COM_TOKEN,
+                     json={"rascunho_id": rid, "valores": {"risk_profile": "arrojado"}})
+    assert r.status_code == 422
+    assert r.json()["detail"] == est.RASCUNHO_MUDOU
+    monkeypatch.setattr(repo, "carregar", ler)
+    rascunho = _estado(banco).rascunho
+    assert pol.valor(rascunho.politica, "objective") == "aposentadoria"
+    assert pol.valor(rascunho.politica, "risk_profile") is None
+
+
 def test_descartar_exige_confirmacao_e_preserva_a_vigente(banco, ia):
     rid = _iniciar()
     cliente.post(f"{BASE}/respostas", json={"rascunho_id": rid, "valores": MINIMOS},

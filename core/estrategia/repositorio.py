@@ -25,6 +25,7 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass, field
+from typing import Any
 
 from sqlalchemy import text
 
@@ -44,6 +45,13 @@ MIGRATION = "supabase_unificado/schema/076_investment_policies.sql"
 
 _COLUNAS = ("id, version, status, schema_version, policy_json, interview_json, "
             "completion_pct, completed_at, created_at, updated_at")
+
+
+class RascunhoMudou(LookupError):
+    """O rascunho foi gravado por outra aba depois que esta o leu."""
+
+
+_SEM_CONFERIR = object()
 
 
 class TabelaAusente(RuntimeError):
@@ -224,23 +232,42 @@ def iniciar(*, engine=None, owner_id=None) -> Registro:
 
 
 def salvar_rascunho(registro_id: str, politica: dict, entrevista: list, *,
+                    esperado_em: Any = _SEM_CONFERIR,
                     engine=None, owner_id=None) -> Registro:
-    """Grava o rascunho. Só toca linha IN_PROGRESS do próprio usuário."""
+    """Grava o rascunho. Só toca linha IN_PROGRESS do próprio usuário.
+
+    ``esperado_em`` é o ``updated_at`` do rascunho que a tela leu. Com ele, a
+    gravação só acontece se ninguém gravou depois dessa leitura: uma resposta
+    da entrevista (que espera a IA) não apaga o que outra aba salvou nesse
+    meio-tempo. Se outra aba gravou, levanta ``RascunhoMudou`` e nada muda.
+    """
     eng = _resolve_engine(engine)
     owner = _resolve_owner(owner_id)
     ph_pol = _json_placeholder(eng).replace(":payload", ":pol")
     ph_ent = _json_placeholder(eng).replace(":payload", ":ent")
     entrevista = list(entrevista or [])[-MAX_MENSAGENS:]
+    params = {"pol": json.dumps(politica or {}), "ent": json.dumps(entrevista),
+              "pct": pol.progresso(politica).pct, "sv": pol.SCHEMA_VERSION,
+              "agora": _agora(), "id": registro_id, "uid": owner}
+    conferencia = ""
+    if esperado_em is not _SEM_CONFERIR:
+        if esperado_em is None:
+            conferencia = " AND updated_at IS NULL"
+        else:
+            conferencia = " AND updated_at = :esperado"
+            params["esperado"] = esperado_em
     with eng.begin() as conn:
         n = conn.execute(text(
             f"UPDATE {TABELA} SET policy_json = {ph_pol}, "
             f"interview_json = {ph_ent}, completion_pct = :pct, "
             "schema_version = :sv, updated_at = :agora "
-            "WHERE id = :id AND user_id = :uid AND status = 'IN_PROGRESS'"),
-            {"pol": json.dumps(politica or {}), "ent": json.dumps(entrevista),
-             "pct": pol.progresso(politica).pct, "sv": pol.SCHEMA_VERSION,
-             "agora": _agora(), "id": registro_id, "uid": owner}).rowcount
+            "WHERE id = :id AND user_id = :uid AND status = 'IN_PROGRESS'"
+            + conferencia), params).rowcount
         if n != 1:
+            atual = _ler(conn, registro_id, owner)
+            if (conferencia and atual is not None
+                    and atual.status_gravado == pol.IN_PROGRESS):
+                raise RascunhoMudou("O rascunho mudou depois desta leitura.")
             raise LookupError("Rascunho não encontrado ou já concluído.")
         return _ler(conn, registro_id, owner)
 

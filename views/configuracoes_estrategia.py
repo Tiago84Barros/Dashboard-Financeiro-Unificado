@@ -243,7 +243,12 @@ def _render_entrevista(rascunho: repo.Registro) -> None:
     fala = apr.fala_da_etapa(etapa)
     historico += [_msg("user", resposta), _msg("assistant", fala)]
     try:
-        repo.salvar_rascunho(rascunho.id, etapa.politica, historico)
+        repo.salvar_rascunho(rascunho.id, etapa.politica, historico,
+                             esperado_em=rascunho.updated_at)
+    except repo.RascunhoMudou:
+        with conversa:
+            st.warning(apr.RASCUNHO_MUDOU)
+        return
     except Exception as exc:  # noqa: BLE001
         with conversa:
             falha_de_acao("A resposta não foi gravada.", exc)
@@ -317,7 +322,11 @@ def _render_formulario(rascunho: repo.Registro) -> None:
         st.info("Nenhuma resposta mudou.")
         return
     try:
-        repo.salvar_rascunho(rascunho.id, nova, rascunho.entrevista)
+        repo.salvar_rascunho(rascunho.id, nova, rascunho.entrevista,
+                             esperado_em=rascunho.updated_at)
+    except repo.RascunhoMudou:
+        st.warning(apr.RASCUNHO_MUDOU)
+        return
     except Exception as exc:  # noqa: BLE001
         falha_de_acao("Não foi possível salvar.", exc)
         return

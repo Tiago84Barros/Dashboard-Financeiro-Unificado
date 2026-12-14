@@ -45,6 +45,7 @@ FALHA_CONCLUIR = "Não foi possível concluir."
 FALHA_DESCARTAR = "Não foi possível descartar."
 RASCUNHO_VELHO = ("Esta edição não está mais aberta (talvez tenha sido "
                   "concluída ou descartada em outra aba). Recarregue a página.")
+RASCUNHO_MUDOU = apr.RASCUNHO_MUDOU
 MODO_FORM = "📝 Revisar respostas"
 SEM_IA = ("A entrevista com a IA não está disponível no momento. Você ainda "
           f"pode preencher tudo em {MODO_FORM}.")
@@ -295,7 +296,10 @@ def responder(rascunho_id: str, texto: str) -> dict:
         historico += [apr.mensagem("user", resposta),
                       apr.mensagem("assistant", apr.fala_da_etapa(etapa))]
         try:
-            repo.salvar_rascunho(rascunho.id, etapa.politica, historico)
+            repo.salvar_rascunho(rascunho.id, etapa.politica, historico,
+                                 esperado_em=rascunho.updated_at)
+        except repo.RascunhoMudou:
+            raise PedidoInvalido(RASCUNHO_MUDOU) from None
         except Exception as exc:  # noqa: BLE001
             _log.warning("estrategia: resposta não gravada (%s)",
                          type(exc).__name__)
@@ -358,7 +362,10 @@ def salvar_respostas(rascunho_id: str, valores: dict[str, Any]) -> dict:
         if not mudancas and not remocoes:
             return {"ok": True, "recado": _recado("info", "Nenhuma resposta mudou.")}
         try:
-            repo.salvar_rascunho(rascunho.id, nova, rascunho.entrevista)
+            repo.salvar_rascunho(rascunho.id, nova, rascunho.entrevista,
+                                 esperado_em=rascunho.updated_at)
+        except repo.RascunhoMudou:
+            raise PedidoInvalido(RASCUNHO_MUDOU) from None
         except Exception as exc:  # noqa: BLE001
             _log.warning("estrategia: salvar falhou (%s)", type(exc).__name__)
             raise Indisponivel(FALHA_SALVAR) from None

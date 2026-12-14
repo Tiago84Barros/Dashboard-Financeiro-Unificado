@@ -22,6 +22,9 @@ ICONE_STATUS = {
     pol.NEEDS_REVIEW: "🟠",
 }
 
+RASCUNHO_MUDOU = ("Suas respostas mudaram em outra aba enquanto esta trabalhava, "
+                  "e nada foi gravado aqui para não apagar o que foi salvo lá. "
+                  "Recarregue a página e tente de novo.")
 FALA_FIM = ("Tenho o que preciso para montar sua estratégia. Revise as respostas "
             "se quiser e clique em **Concluir estratégia**.")
 

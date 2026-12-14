@@ -66,6 +66,22 @@ def test_iniciar_e_idempotente_e_rascunho_vazio_nao_conclui(engine):
     assert repo.carregar(**_kw(engine)).vigente is None
 
 
+def test_gravacao_sobre_leitura_velha_e_recusada_e_nao_apaga_a_outra(engine):
+    """Duas abas no mesmo rascunho: quem leu antes da outra gravar não sobrescreve."""
+    r1 = repo.iniciar(**_kw(engine))
+    salvo = repo.salvar_rascunho(r1.id, {"marca": "aba_um"}, [],
+                                 esperado_em=r1.updated_at, **_kw(engine))
+    with pytest.raises(repo.RascunhoMudou):
+        repo.salvar_rascunho(r1.id, {"marca": "aba_dois"}, [],
+                             esperado_em=r1.updated_at, **_kw(engine))
+    assert repo.carregar(**_kw(engine)).rascunho.politica == {"marca": "aba_um"}
+    # Quem releu grava normalmente; sem esperado_em não há conferência.
+    repo.salvar_rascunho(r1.id, {"marca": "aba_dois"}, [],
+                         esperado_em=salvo.updated_at, **_kw(engine))
+    repo.salvar_rascunho(r1.id, {"marca": "livre"}, [], **_kw(engine))
+    assert repo.carregar(**_kw(engine)).rascunho.politica == {"marca": "livre"}
+
+
 def test_ciclo_completo_com_versao_e_arquivamento(engine):
     r1 = repo.iniciar(**_kw(engine))
     politica, _ = pol.aplicar({}, MINIMOS, fonte="entrevista")

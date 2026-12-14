@@ -781,7 +781,7 @@
               "resumo": "Formulário com todas as perguntas",
               "explicacao": "Formulário organizado em grupos (Objetivos, Risco, Liquidez, Estratégia, Alocação, Renda, Aportes, Reservas e Limites) com o botão 'Salvar respostas'. Liquidez é a facilidade de transformar o investimento em dinheiro.",
               "so_admin": false,
-              "fonte": "views/configuracoes_estrategia.py:295",
+              "fonte": "views/configuracoes_estrategia.py:300",
               "filhos": []
             },
             {
