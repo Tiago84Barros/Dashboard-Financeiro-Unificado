@@ -120,7 +120,7 @@ def linha_de_resumo(medida: Mapping, *, classe: str, estrategia: str, rodada: st
 
 
 def _upsert(engine, tabela: str, colunas: tuple, chave: tuple, linhas: Iterable[dict]) -> dict:
-    linhas = [l for l in linhas if l]
+    linhas = [lin for lin in linhas if lin]
     if not linhas:
         return {"gravadas": 0, "motivo": "nada a gravar"}
     with engine.begin() as con:
@@ -132,7 +132,7 @@ def _upsert(engine, tabela: str, colunas: tuple, chave: tuple, linhas: Iterable[
         sql = (f"INSERT INTO {tabela} ({', '.join(colunas)}, medido_em) "
                f"VALUES ({valores}, NOW()) ON CONFLICT ({', '.join(chave)}) "
                f"DO UPDATE SET {sets}, medido_em = NOW()")
-        con.execute(text(sql), [{c: l.get(c) for c in colunas} for l in linhas])
+        con.execute(text(sql), [{c: lin.get(c) for c in colunas} for lin in linhas])
     return {"gravadas": len(linhas), "motivo": None}
 
 

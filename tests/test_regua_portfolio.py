@@ -245,6 +245,7 @@ def test_registro_do_repositorio_tem_o_n_do_guia():
 
 def test_serie_anual_nao_anualiza_como_mensal():
     import pandas as pd
+
     import core.regua_portfolio as rp
     idx = pd.to_datetime([f"{a}-03-31" for a in range(2017, 2026)])
     c = pd.Series([0.20, -0.10, 0.15, 0.05, 0.30, -0.05, 0.10, 0.12, 0.08], index=idx)

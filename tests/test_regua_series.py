@@ -37,6 +37,7 @@ def test_retorno_na_janela_de_safra_e_janela_incompleta():
 
 def test_fim_de_mes_aceita_coluna_de_datas():
     import pandas as pd
+
     from core.regua_series import _fim_de_mes
     col = pd.Series(pd.to_datetime(["2024-01-15", "2024-02-29"]).date)
     out = _fim_de_mes(col)

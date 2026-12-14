@@ -11,11 +11,11 @@ from core.regua_portfolio import medir
 
 
 def test_nan_vira_null_e_nao_zero():
-    l = rg.linha_de_periodo(classe="b3", estrategia="x", rodada="r1", inicio="2020-04-01",
+    lin = rg.linha_de_periodo(classe="b3", estrategia="x", rodada="r1", inicio="2020-04-01",
                             fim="2021-03-31", retorno=float("nan"), pesos={"AAA": 0.5, "BBB": 0.5},
                             periodicidade="anual")
-    assert l["retorno"] is None
-    assert json.loads(l["pesos"]) == {"AAA": 0.5, "BBB": 0.5}
+    assert lin["retorno"] is None
+    assert json.loads(lin["pesos"]) == {"AAA": 0.5, "BBB": 0.5}
 
 
 def test_periodo_invertido_e_periodicidade_invalida_falham():
@@ -31,9 +31,9 @@ def test_linhas_de_comparacao_b3_leem_o_json_do_script():
     payload = {"series": {"valor": [
         {"safra": 2020, "inicio": "2020-04-01", "fim": "2021-03-31", "pesos": {"AAA": 1.0},
          "caixa": 0.0, "liquido": 0.12, "renda_caixa": 0.01, "equal_weight": 0.08}]}}
-    (l,) = rg.linhas_de_comparacao_b3(payload, rodada="sint")
-    assert (l["classe"], l["estrategia"], l["periodicidade"]) == ("b3", "valor", "anual")
-    assert l["retorno"] == 0.12 and l["proventos"] == 0.01 and l["benchmark_retorno"] == 0.08
+    (lin,) = rg.linhas_de_comparacao_b3(payload, rodada="sint")
+    assert (lin["classe"], lin["estrategia"], lin["periodicidade"]) == ("b3", "valor", "anual")
+    assert lin["retorno"] == 0.12 and lin["proventos"] == 0.01 and lin["benchmark_retorno"] == 0.08
 
 
 def test_resumo_anualiza_o_ic_pela_periodicidade():
