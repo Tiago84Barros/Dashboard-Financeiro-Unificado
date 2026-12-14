@@ -127,7 +127,44 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
     ajuda_perfil: string
     rotulo_aplicar: string
     nota_streamlit: string
+    nota_demora: string
+    sem_execucao: string
   }
+}
+
+/** Cartão da evidência gravada da rota de valor (core/b3_rota_valor.cartoes_evidencia). */
+export interface CartaoRotaB3 { titulo: string; valor: string; delta: string | null; positivo: boolean | null; ajuda: string }
+export type CelulaB3 = string | number | null
+
+/** Seção "Carteira padrão: rota de valor", a mesma do Streamlit. */
+export interface RotaValorB3 {
+  titulo: string
+  legenda: string
+  avisos: string[]
+  cartoes: CartaoRotaB3[]
+  leitura: string | null
+  ressalva: string | null
+  renda: Record<string, CelulaB3>[]
+  rodape: string | null
+  previa: string | null
+  safra: string | null
+  vazio: string | null
+  tabela: {
+    colunas: { chave: string; rotulo: string; casas: number | null; ajuda: string | null }[]
+    linhas: Record<string, CelulaB3>[]
+  } | null
+}
+
+/** Contrato de `/api/empresas-b3/criacao/rodar`: nada é gravado. */
+export interface ResultadoCriacaoB3 {
+  avisos: string[]
+  detalhes: string[]
+  erro: string | null
+  vazio: string | null
+  n_segmentos: number
+  rota_valor: RotaValorB3 | null
+  execucao: string
+  gerado_em: string
 }
 
 // ── Avaliação de Portfólio (etapa 6d1): carteira salva, portão e macro, só leitura ──

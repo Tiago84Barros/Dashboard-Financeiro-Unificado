@@ -1610,7 +1610,7 @@
     {
       "nome": "Empresas B3",
       "resumo": "Estudar ações brasileiras e montar carteiras",
-      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Gerar e salvar a carteira da Criação de Portfólio, a análise por LLM da Avaliação de Portfólio, o score com critérios avançados e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra a rota de valor, com preços só do armazém local. Salvar a carteira, o seletor das outras estratégias, a análise por LLM da Avaliação de Portfólio, o score com critérios avançados e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -1848,7 +1848,7 @@
                 {
                   "nome": "Gerar portfólio B3",
                   "resumo": "Botão que calcula a carteira",
-                  "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app.",
+                  "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app. Na versão web, o botão roda a mesma seleção no servidor, sem gravar nada, e mostra os avisos da geração e a seção da rota de valor; os preços mensais vêm só do armazém local, sem busca no yfinance. Mudar um controle apaga o resultado da tela. Salvar a carteira e as outras estratégias do seletor seguem no modo legado (Streamlit).",
                   "so_admin": false
                 }
               ]

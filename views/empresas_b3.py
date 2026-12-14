@@ -32,6 +32,7 @@ from core.b3_methodology import SCORE_VERSION
 from core.b3_precos_mensais import (  # noqa: F401 -- reexportado
     _batch_yf_precos_mensais,
     _period_to_years,
+    texto_fonte_precos,
 )
 from core.b3_renda_sustentavel import enrich_decision_universe
 from core.b3_score_entrada import (  # noqa: F401 -- reexportado
@@ -141,22 +142,12 @@ def _avisar_degradacoes(obj, *, entidade: str | None = None,
 def _avisar_fonte_precos(df: pd.DataFrame, uso: str) -> None:
     """Procedência dos preços mensais (B3-05): o ranking e os fundamentos
     vêm do ``market.*``; quando o preço veio do yfinance, a tela precisa
-    dizer, porque é outra fonte, outro ajuste e outra cobertura."""
-    attrs = getattr(df, "attrs", None) or {}
-    fonte, erro = attrs.get("fonte_precos"), attrs.get("fonte_precos_erro")
-    if fonte == "yfinance":
-        causa = (f"a leitura do market.historical_prices falhou ({erro})"
-                 if erro else "o market.historical_prices não cobre estes tickers")
+    dizer, porque é outra fonte, outro ajuste e outra cobertura. O texto mora
+    em ``core.b3_precos_mensais.texto_fonte_precos``, o mesmo da web."""
+    aviso = texto_fonte_precos(df, uso)
+    if aviso:
         aviso_lacuna(
-            f"Preços de {uso} vieram do **yfinance ao vivo**: {causa}. "
-            "É outra fonte e outro ajuste de proventos que os do ranking; "
-            "leia o resultado como estimativa.",
-            codigo="tela.b3.precos_fallback_yfinance", nivel="warning")
-    elif fonte == "indisponivel":
-        aviso_lacuna(
-            f"Preços de {uso} indisponíveis: market.historical_prices e "
-            f"yfinance falharam ({erro or 'sem dado'}).",
-            codigo="tela.b3.precos_indisponiveis", nivel="warning")
+            aviso[1], codigo=aviso[0], nivel="warning")
 
 
 # ── Constantes ────────────────────────────────────────────────────────────────

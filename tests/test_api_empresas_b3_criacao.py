@@ -142,3 +142,197 @@ def test_api_nao_tem_rota_de_escrita():
     for metodo in ("post", "put", "delete", "patch"):
         r = getattr(cliente, metodo)(URL)
         assert r.status_code == 405
+
+
+# ── Gerar portfólio B3 (etapa 3b) ────────────────────────────────────────────
+
+import pandas as pd  # noqa: E402
+
+import core.b3_geracao_runner as runner  # noqa: E402
+import core.b3_rota_valor as rv  # noqa: E402
+from core.b3_value_route import OPORTUNIDADE  # noqa: E402
+
+RODAR = f"{URL}/rodar"
+
+
+@pytest.fixture
+def geracao_falsa(monkeypatch):
+    """Universo, seleção e rota de valor sintéticos; registra o que a API pediu."""
+    ebc._resultado_cache.clear()
+    chamadas: dict = {"preparar": 0, "gerar": 0, "precos": None}
+    monkeypatch.setattr(ebc, "geracao", lambda: 7)
+    monkeypatch.setattr("core.b3_oos_carteira.carregar", lambda *_a, **_k: None)
+
+    def _preparar(**k):
+        chamadas["preparar"] += 1
+        chamadas["preparar_k"] = k
+        k["aviso_lacuna"]("Aviso do universo.", codigo="x")
+        k["detalhe_tecnico"]("Detalhe do universo.", codigo="y")
+        return runner.UniversoB3(df_mult_todos=pd.DataFrame({"Ticker": ["AAAA3"]}),
+                                 taxa_selic_aa=0.1)
+
+    def _gerar(universo, **k):
+        chamadas["gerar"] += 1
+        chamadas["precos"] = k["carregar_precos"]
+        chamadas["gerar_k"] = k
+        sem_preco = pd.DataFrame()
+        sem_preco.attrs.update(fonte_precos="indisponivel", fonte_precos_erro="vazio",
+                               fonte_precos_so_armazem=True)
+        k["avisar_fonte_precos"](sem_preco, "a seleção histórica")
+        return runner.GeracaoB3(
+            resultados=[{"score_proximo": {"AAAA3": 1.0, "BBBB4": 0.5}}],
+            df_set_atual=pd.DataFrame(), df_precos_all=pd.DataFrame(), hist_batch={},
+            df_mult_todos=universo.df_mult_todos, quality_summary={}, audit_recon=None,
+            hist_audit=None, entry_guard=None, df_entry_guard=None,
+            classificacao_hist=pd.DataFrame(), anos_hist_rec={})
+
+    tabela = pd.DataFrame({
+        "Ticker": ["AAAA3", "BBBB4"], "classificacao": [OPORTUNIDADE, "sem_margem"],
+        "valor_score": [71.234, 50.0], "margem_valor": [0.4, 0.05],
+        "forca_solvencia": [80.0, float("nan")], "explicacao": ["Barata.", "Cara."]})
+
+    def _formar(resultados, df, *, selic, perfil, hoje=None):
+        chamadas["perfil"] = perfil
+        return {"safra": 2026, "previa": False, "perfil": perfil, "selic": selic,
+                "n_universo": 2, "n_com_dado": 2,
+                "contagem": {OPORTUNIDADE: 1, "sem_margem": 1}, "pesos": {"AAAA3": 1.0},
+                "tabela": tabela, "versao": "t"}
+
+    monkeypatch.setattr(runner, "preparar_universo", _preparar)
+    monkeypatch.setattr(runner, "gerar", _gerar)
+    monkeypatch.setattr(rv, "formar_hoje", _formar)
+    yield chamadas
+    ebc._resultado_cache.clear()
+
+
+def test_rodar_monta_a_rota_de_valor(geracao_falsa):
+    r = cliente.get(RODAR)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["erro"] is None and out["vazio"] is None and out["execucao"]
+    assert out["n_segmentos"] == 1
+    rota = out["rota_valor"]
+    assert rota["titulo"] == rv.TITULO and rota["legenda"] == rv.LEGENDA
+    assert rota["avisos"] == ["Ainda não há medição gravada desta carteira."]
+    assert rota["cartoes"] == [] and rota["vazio"] is None
+    linhas = rota["tabela"]["linhas"]
+    assert [ln["Ticker"] for ln in linhas] == ["AAAA3"]
+    assert linhas[0][rv.COL_MARGEM] == pytest.approx(40.0)
+    assert [c["chave"] for c in rota["tabela"]["colunas"]] == [
+        "Ticker", "Nota da rota", rv.COL_MARGEM, "Folga de solvência", "Por quê"]
+    assert rota["tabela"]["colunas"][1]["ajuda"] == rv.AJUDA["Nota da rota"]
+    assert rota["safra"].startswith("Safra 2026: **1** de 2")
+    assert "Aviso do universo." in out["avisos"]
+    assert "Detalhe do universo." in out["detalhes"]
+    assert ebc.NOTA_PRECOS in out["detalhes"]
+    assert any(d.startswith("Classificação do universo de hoje") for d in out["detalhes"])
+
+
+def test_rodar_le_precos_so_do_armazem(geracao_falsa):
+    from core.b3_precos_mensais import precos_mensais_do_armazem
+    out = cliente.get(RODAR).json()
+    assert geracao_falsa["precos"] is precos_mensais_do_armazem
+    # Sem preço no armazém, a tela diz isso e não cita o yfinance.
+    aviso = [a for a in out["avisos"] if a.startswith("Preços de a seleção histórica")]
+    assert aviso and "yfinance" not in aviso[0]
+
+
+def test_rodar_passa_os_controles_ao_runner(geracao_falsa):
+    valores = cr.valores_iniciais()
+    p = cr.params_de_valores(valores)
+    cliente.get(RODAR)
+    k = geracao_falsa["preparar_k"]
+    assert (k["min_mcap"], k["min_adtv"], k["ano_inicio"]) == (
+        p["min_mcap"], p["min_adtv"], p["ano_inicio"])
+    assert k["liq_label"] == valores["pb3_min_mcap"]
+    g = geracao_falsa["gerar_k"]
+    assert g["aporte"] == p["aporte_mensal"]
+    assert g["walk_forward"] == p["walk_forward"] and g["cap_adaptativo"] == p["cap_adaptativo"]
+    assert geracao_falsa["perfil"] == cr.estado_perfil(valores)["ativo"]
+
+
+def test_rodar_guarda_o_resultado(geracao_falsa):
+    a = cliente.get(RODAR).json()
+    b = cliente.get(RODAR).json()
+    assert a == b and geracao_falsa["gerar"] == 1
+
+
+def test_rodar_confere_a_volta_do_armazem_antes_do_cache(geracao_falsa, monkeypatch):
+    # A volta do armazém avança a geração; o resultado feito sobre a cópia
+    # congelada não pode ser devolvido depois disso.
+    estado = {"geracao": 7, "voltou": False}
+
+    def _conferir():
+        if estado["voltou"]:
+            estado["geracao"] += 1
+            estado["voltou"] = False
+            return True
+        return False
+    monkeypatch.setattr(ebp, "conferir_volta", _conferir)
+    monkeypatch.setattr(ebc, "geracao", lambda: estado["geracao"])
+    cliente.get(RODAR)
+    cliente.get(RODAR)
+    assert geracao_falsa["gerar"] == 1
+    estado["voltou"] = True
+    cliente.get(RODAR)
+    assert geracao_falsa["gerar"] == 2
+
+
+def test_rodar_falha_e_nomeada_e_nao_guardada(geracao_falsa, monkeypatch):
+    def _quebra(**_k):
+        raise RuntimeError("segredo interno")
+    monkeypatch.setattr(runner, "preparar_universo", _quebra)
+    out = cliente.get(RODAR).json()
+    assert out["erro"] == ebc.AVISO_FALHA
+    assert "Geração do portfólio: RuntimeError." in out["detalhes"]
+    assert "segredo" not in json.dumps(out)
+    assert ebc._resultado_cache == {}
+
+
+@pytest.mark.parametrize("tipo, campo", [("erro", "erro"), ("falha", "erro"),
+                                         ("aviso", "vazio")])
+def test_rodar_interrupcao_do_universo(geracao_falsa, monkeypatch, tipo, campo):
+    motivo = runner.Interrupcao(tipo=tipo, mensagem="Mensagem fixa.",
+                                exc=ValueError("x") if tipo == "falha" else None)
+
+    def _preparar(**_k):
+        return runner.UniversoB3(interrupcao=motivo)
+    monkeypatch.setattr(runner, "preparar_universo", _preparar)
+    out = cliente.get(RODAR).json()
+    assert out[campo] == "Mensagem fixa." and out["rota_valor"] is None
+    assert geracao_falsa["gerar"] == 0
+    if tipo == "falha":
+        assert "Universo B3: ValueError." in out["detalhes"]
+
+
+def test_rodar_rota_de_valor_que_quebra_so_some(geracao_falsa, monkeypatch):
+    def _quebra(*_a, **_k):
+        raise KeyError("x")
+    monkeypatch.setattr(rv, "formar_hoje", _quebra)
+    out = cliente.get(RODAR).json()
+    assert out["erro"] is None
+    assert out["rota_valor"]["tabela"] is None and out["rota_valor"]["vazio"]
+    assert "Rota de valor: KeyError." in out["detalhes"]
+
+
+def test_rodar_sem_oportunidade(geracao_falsa, monkeypatch):
+    def _sem(resultados, df, *, selic, perfil, hoje=None):
+        return {"safra": 2026, "previa": False, "n_universo": 1, "n_com_dado": 1,
+                "contagem": {}, "tabela": pd.DataFrame({"Ticker": ["AAAA3"],
+                                                        "classificacao": ["sem_margem"]})}
+    monkeypatch.setattr(rv, "formar_hoje", _sem)
+    out = cliente.get(RODAR).json()
+    assert out["rota_valor"]["vazio"] == rv.SEM_OPORTUNIDADE
+
+
+def test_rodar_recusa_controle_invalido(geracao_falsa):
+    r = cliente.get(RODAR, params={"pb3_aporte": "abc"})
+    assert r.status_code == 422 and geracao_falsa["preparar"] == 0
+
+
+def test_rodar_nao_grava_a_rodada(geracao_falsa, monkeypatch):
+    def _proibido(*_a, **_k):
+        raise AssertionError("a web não grava a rodada")
+    monkeypatch.setattr("core.b3_validation.persist_validation_run", _proibido,
+                        raising=False)
+    assert cliente.get(RODAR).json()["erro"] is None

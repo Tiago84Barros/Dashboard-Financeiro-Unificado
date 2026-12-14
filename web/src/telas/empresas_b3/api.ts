@@ -1,7 +1,8 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import type {
-  AnaliseEmpresaB3, AvaliacaoB3, BuscaEmpresaB3, Carteira20B3, CriacaoSpecB3, EstadoCriacaoB3, SetoresB3, ValorControleB3,
+  AnaliseEmpresaB3, AvaliacaoB3, BuscaEmpresaB3, Carteira20B3, CriacaoSpecB3, EstadoCriacaoB3, ResultadoCriacaoB3,
+  SetoresB3, ValorControleB3,
 } from "./tipos"
 
 /** Empresas B3 por setor; `limite` só vai na URL quando não é o padrão, como na API. */
@@ -19,12 +20,19 @@ export const buscarEmpresaB3 = (ticker: string) =>
 /** Aba 🚀 Criação de Portfólio: controles, perfis medidos e textos (só leitura). */
 export const buscarCriacaoB3 = () => buscarJson<CriacaoSpecB3>("/api/empresas-b3/criacao")
 
-/** Selo do perfil e quadro de aprovação para os controles atuais (a regra fica na API). */
-export function buscarEstadoCriacaoB3(valores: Record<string, ValorControleB3>) {
+const consulta = (valores: Record<string, ValorControleB3>) => {
   const p = new URLSearchParams()
   for (const [chave, v] of Object.entries(valores)) p.set(chave, String(v))
-  return buscarJson<EstadoCriacaoB3>(`/api/empresas-b3/criacao/perfil?${p.toString()}`)
+  return p.toString()
 }
+
+/** Selo do perfil e quadro de aprovação para os controles atuais (a regra fica na API). */
+export const buscarEstadoCriacaoB3 = (valores: Record<string, ValorControleB3>) =>
+  buscarJson<EstadoCriacaoB3>(`/api/empresas-b3/criacao/perfil?${consulta(valores)}`)
+
+/** Botão Gerar portfólio B3: roda a seleção no servidor com os controles atuais (só leitura). */
+export const rodarCriacaoB3 = (valores: Record<string, ValorControleB3>) =>
+  buscarJson<ResultadoCriacaoB3>(`/api/empresas-b3/criacao/rodar?${consulta(valores)}`)
 
 /** Aba 🧠 Avaliação de Portfólio: carteira salva, portão gravado e cenário macro (só leitura). */
 export const buscarAvaliacaoB3 = () => buscarJson<AvaliacaoB3>("/api/empresas-b3/avaliacao")

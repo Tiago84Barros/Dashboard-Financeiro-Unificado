@@ -304,7 +304,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
     },
     notes=(
-        "Gerar e salvar a carteira da Criação de Portfólio fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; a web mostra a carteira salva.",
+        "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra a rota de valor; os preços mensais vêm só do armazém local, sem yfinance. Salvar a carteira e as outras estratégias do seletor ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; a web mostra a carteira salva.",
     ),
 )
 
