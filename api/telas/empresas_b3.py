@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 
 from api.empresas_b3_avaliacao import montar_avaliacao
 from api.empresas_b3_carteira20 import montar_carteira20
-from api.empresas_b3_criacao import montar_perfil, montar_spec
+from api.empresas_b3_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_b3_payload import buscar_empresa, montar_empresa, montar_setores
 from api.telas.empresas_americanas import _controles
 from core.empresas_por_setor import TAMANHO_PAGINA
@@ -44,6 +44,15 @@ def empresas_b3_criacao_perfil(request: Request) -> dict:
     """Selo do perfil e quadro de aprovação para os valores atuais dos controles."""
     try:
         return montar_perfil(_controles(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/empresas-b3/criacao/rodar")
+def empresas_b3_criacao_rodar(request: Request) -> dict:
+    """Gerar portfólio B3 com os controles da query (só leitura: nada é gravado)."""
+    try:
+        return rodar(_controles(request))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

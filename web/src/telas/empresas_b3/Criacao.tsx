@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { KpiCard } from "@/kit/KpiCard"
+import { Tabela } from "@/kit/Tabela"
+import type { Coluna, Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { corDoTom } from "@/lib/tons"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
-import { buscarCriacaoB3, buscarEstadoCriacaoB3 } from "./api"
-import type { CriacaoSpecB3, EstadoCriacaoB3, ParametroCriacaoB3, ValorControleB3 } from "./tipos"
+import { buscarCriacaoB3, buscarEstadoCriacaoB3, rodarCriacaoB3 } from "./api"
+import type {
+  CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, ValorControleB3,
+} from "./tipos"
 
-// Aba 🚀 Criação de Portfólio de Empresas B3 (etapa 6c1). Só leitura: monta e
-// confere a configuração. Selo do perfil e quadro de aprovação são regra da
-// API (core/criacao_portfolio_b3); gerar e salvar seguem no Streamlit.
+// Aba 🚀 Criação de Portfólio de Empresas B3 (etapas 6c1 e 3b). Monta a
+// configuração e gera o portfólio no servidor, sem gravar nada. Selo do perfil,
+// quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
+// core/b3_geracao_runner); salvar a carteira-padrão segue no Streamlit.
 
 type Valores = Record<string, ValorControleB3>
 
@@ -20,6 +26,12 @@ const caixa = { ...borda, background: "var(--cartao)" }
 const campo = { ...borda, background: "var(--cartao)", color: "var(--texto)" } as const
 const ESPERA_ESTADO_MS = 300
 const NUMERO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 })
+
+type Execucao =
+  | { tipo: "ocioso" }
+  | { tipo: "rodando" }
+  | { tipo: "pronto"; r: ResultadoCriacaoB3 }
+  | { tipo: "erro"; mensagem: string }
 
 export function AbaCriacaoB3() {
   return (
@@ -34,7 +46,10 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   const [valores, setValores] = useState<Valores>(spec.valores)
   const [estado, setEstado] = useState<EstadoCriacaoB3>({ perfil: spec.perfil, aprovacao: spec.aprovacao })
   const [erro, setErro] = useState<string | null>(null)
+  const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
   const primeira = useRef(true)
+  // Só a resposta do último clique vale: uma resposta atrasada não cobre a mais nova.
+  const rodada = useRef(0)
 
   // O selo e o quadro de aprovação são regra da API: pergunta de novo quando os controles param de mudar.
   useEffect(() => {
@@ -52,7 +67,24 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
     return () => { vivo = false; clearTimeout(id) }
   }, [valores])
 
-  const mudar = (chave: string, v: ValorControleB3) => setValores((atual) => ({ ...atual, [chave]: v }))
+  // Mexeu nos controles: o resultado deixa de valer e a resposta em curso é descartada.
+  const trocar = (novos: Valores) => {
+    rodada.current += 1
+    setExecucao({ tipo: "ocioso" })
+    setValores((atual) => ({ ...atual, ...novos }))
+  }
+  const mudar = (chave: string, v: ValorControleB3) => trocar({ [chave]: v })
+
+  const rodar = () => {
+    const n = ++rodada.current
+    setExecucao({ tipo: "rodando" })
+    rodarCriacaoB3(valores).then(
+      (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r }) },
+      (e: unknown) => {
+        if (n === rodada.current) setExecucao({ tipo: "erro", mensagem: e instanceof Error ? e.message : String(e) })
+      },
+    )
+  }
 
   return (
     <div className="pt-4">
@@ -71,15 +103,26 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
       ) : (
         <>
           <PainelPerfil spec={spec} estado={estado} erro={erro}
-                        aplicar={(v) => setValores((atual) => ({ ...atual, ...v }))} />
+                        aplicar={trocar} />
           <Parametros spec={spec} valores={valores} estado={estado} mudar={mudar} />
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button type="button" disabled aria-describedby="nota-streamlit-b3"
-                    className="rounded-md px-4 py-2 text-sm font-semibold opacity-60"
+            <button type="button" onClick={rodar} disabled={execucao.tipo === "rodando"}
+                    aria-describedby="nota-streamlit-b3"
+                    className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60"
                     style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
               {t.rotulo_botao}
             </button>
             <span id="nota-streamlit-b3" className="text-xs" style={suave}>{t.nota_streamlit}</span>
+          </div>
+          <div className="mt-4">
+            {execucao.tipo === "ocioso" && <p className="text-sm" style={suave}>{t.sem_execucao}</p>}
+            {execucao.tipo === "rodando" && (
+              <p role="status" className="text-sm" style={suave}>Gerando… {t.nota_demora}</p>
+            )}
+            {execucao.tipo === "erro" && (
+              <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
+            )}
+            {execucao.tipo === "pronto" && <Resultado r={execucao.r} />}
           </div>
         </>
       )}
@@ -230,5 +273,96 @@ function Controle({ p, valor, mudar }: {
              onChange={(e) => mudar(p.chave, e.target.value === "" ? "" : Number(e.target.value))}
              className="rounded-md border px-2 py-1.5 text-sm" style={campo} />
     </label>
+  )
+}
+
+function Resultado({ r }: { r: ResultadoCriacaoB3 }) {
+  return (
+    <section aria-label="Resultado da geração" data-testid="resultado-b3">
+      <Avisos avisos={r.avisos} />
+      {r.erro && <p role="alert" className="mt-3" style={{ color: "var(--cor-negativo)" }}>{r.erro}</p>}
+      {r.vazio && <p className="mt-3" style={suave}>{r.vazio}</p>}
+      {!r.erro && !r.vazio && (
+        <p className="mt-3 text-xs" style={suave}>Segmentos avaliados: {r.n_segmentos} · gerado em {r.gerado_em}</p>
+      )}
+      {r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
+      <DetalhesTecnicos detalhes={r.detalhes} />
+    </section>
+  )
+}
+
+const formatoCasas = (n: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: n, maximumFractionDigits: n })
+const SEM_DADO = "N/D"
+
+/** Número com as casas pedidas pela API ("%.1f" no Streamlit); texto passa como veio. */
+function formatarCelula(casas: number | null) {
+  const fmt = casas === null ? null : formatoCasas(casas)
+  return (v: Valor) => {
+    if (v === null || (typeof v === "number" && Number.isNaN(v))) return SEM_DADO
+    if (typeof v === "number" && fmt) return fmt.format(v)
+    return String(v)
+  }
+}
+
+/** Colunas da renda safra a safra, com o formato do Streamlit: Safra inteira,
+ *  "(R$)" sem casas, "(%)" com uma. */
+function casasDaRenda(coluna: string): number | null {
+  if (coluna === "Safra") return null
+  if (coluna.endsWith("(R$)")) return 0
+  if (coluna.endsWith("(%)")) return 1
+  return null
+}
+
+function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
+  const linhasRenda = s.renda
+  const colunasRenda: Coluna<Record<string, CelulaB3>>[] = linhasRenda.length === 0 ? [] : Object.keys(linhasRenda[0]).map((c) => ({
+    chave: c, rotulo: c, valor: (l) => l[c] ?? null, formatar: formatarCelula(casasDaRenda(c)),
+  }))
+  const tabela = s.tabela
+  const colunasRota: Coluna<Record<string, CelulaB3>>[] = (tabela?.colunas ?? []).map((c) => ({
+    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCelula(c.casas),
+    ...(c.ajuda ? { ajuda: c.ajuda } : {}),
+  }))
+  return (
+    <section className="mt-6" aria-label={s.titulo}>
+      <h3 className="text-sm font-bold">{s.titulo}</h3>
+      <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
+      <Avisos avisos={s.avisos} />
+      {s.cartoes.length > 0 && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {s.cartoes.map((c, i) => (
+            <div key={c.titulo} title={c.ajuda}>
+              <KpiCard id={`rota-${i}`} titulo={c.titulo} valor={c.valor} quebraValor detalhe={c.delta ?? ""}
+                       tom={c.positivo === true ? "positivo" : c.positivo === false ? "negativo" : "info"} />
+            </div>
+          ))}
+        </div>
+      )}
+      {s.leitura && <p className="mt-3 text-xs" style={suave}>{s.leitura}</p>}
+      {s.ressalva && (
+        <div className="mt-2 rounded-md border p-2 text-sm" style={caixa}>ℹ️ <TextoSimples texto={s.ressalva} /></div>
+      )}
+      {linhasRenda.length > 0 && (
+        <details className="mt-3 rounded-md border p-2 text-sm" style={borda}>
+          <summary className="cursor-pointer">Renda e retorno safra a safra</summary>
+          <div className="mt-2">
+            <Tabela rotulo="Renda e retorno safra a safra" colunas={colunasRenda} linhas={linhasRenda}
+                    idLinha={(l) => String(Object.values(l)[0])} />
+          </div>
+        </details>
+      )}
+      {s.rodape && <p className="mt-2 text-xs" style={suave}>{s.rodape}</p>}
+      {s.vazio && <p className="mt-3 text-sm" style={suave}>{s.vazio}</p>}
+      {s.previa && (
+        <div className="mt-3 rounded-md border p-2 text-sm" style={caixa}>🕒 <TextoSimples texto={s.previa} /></div>
+      )}
+      {s.safra && <p className="mt-3 text-xs" style={suave}>{s.safra}</p>}
+      {tabela && tabela.linhas.length > 0 && (
+        <div className="mt-2">
+          <Tabela rotulo={s.titulo} colunas={colunasRota} linhas={tabela.linhas}
+                  idLinha={(l) => String(l["Ticker"] ?? Object.values(l)[0])} />
+        </div>
+      )}
+    </section>
   )
 }
