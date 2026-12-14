@@ -16,6 +16,7 @@ import { CategorizarCartao, EditarLancamentoCartao } from "./CartaoEdicao"
 import { CartaoSemFatura, CartaoSemResultado } from "./CartaoVazio"
 import { CartaoResumo } from "./CartaoResumo"
 import type { Cartao as Dados } from "./tipos"
+import { type TravaGravacao, useTravaGravacao } from "./useGravacaoLancamento"
 
 const mudo = { color: "var(--texto-suave)" } as const
 /** Chat "Analista Financeiro do Cartão": conversa sobre os lançamentos dos filtros da aba.
@@ -35,7 +36,7 @@ function ChatCartao({ p }: { p: ParamsCartao }) {
 
 type AoGravar = (mensagem: string) => void
 
-function Corpo({ d, p, aoGravar }: { d: Dados; p: ParamsCartao; aoGravar: AoGravar }) {
+function Corpo({ d, p, aoGravar, trava }: { d: Dados; p: ParamsCartao; aoGravar: AoGravar; trava: TravaGravacao }) {
   const k = d.kpis
   if (d.sem_resultado || k === null) {
     return <CartaoSemResultado />
@@ -52,7 +53,7 @@ function Corpo({ d, p, aoGravar }: { d: Dados; p: ParamsCartao; aoGravar: AoGrav
       <Secao titulo="Evolução mensal dos gastos no cartão"><CartaoEvolucao evolucao={d.evolucao} /></Secao>
       <Secao titulo="Tabela detalhada de lançamentos"><CartaoTabelaLancamentos lancamentos={d.lancamentos} /></Secao>
       <Secao titulo="Editar lançamento da fatura">
-        <EditarLancamentoCartao linhas={d.lancamentos.linhas} aoGravar={aoGravar} />
+        <EditarLancamentoCartao linhas={d.lancamentos.linhas} aoGravar={aoGravar} trava={trava} />
       </Secao>
       <ChatCartao p={p} />
     </>
@@ -63,13 +64,15 @@ function Resultado({ d, p, aoCarregar, aoGravar }: {
   d: Dados; p: ParamsCartao; aoCarregar: (d: Dados) => void; aoGravar: AoGravar
 }) {
   useEffect(() => { aoCarregar(d) }, [d, aoCarregar])
+  // Categorizar e editar podem gravar o mesmo lançamento "A revisar": uma trava só para os dois painéis.
+  const trava = useTravaGravacao()
   return (
     <>
       <p className="mb-3 flex flex-wrap items-center gap-2 text-sm"><SeloFonte rotulo={d.meta.fonte_rotulo} tom={d.meta.fonte_tom} /></p>
-      {d.a_revisar > 0 && <CategorizarCartao total={d.a_revisar} linhas={d.a_revisar_linhas} aoGravar={aoGravar} />}
+      {d.a_revisar > 0 && <CategorizarCartao total={d.a_revisar} linhas={d.a_revisar_linhas} aoGravar={aoGravar} trava={trava} />}
       {d.vazio
         ? <CartaoSemFatura />
-        : <Corpo d={d} p={p} aoGravar={aoGravar} />}
+        : <Corpo d={d} p={p} aoGravar={aoGravar} trava={trava} />}
       <Avisos avisos={d.avisos} />
     </>
   )

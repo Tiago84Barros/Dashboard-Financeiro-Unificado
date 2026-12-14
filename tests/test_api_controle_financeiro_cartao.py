@@ -7,6 +7,8 @@ que toda gravação exige o token e recusa campo a mais.
 """
 from __future__ import annotations
 
+import inspect
+import re
 from datetime import date
 
 import pytest
@@ -60,7 +62,8 @@ def banco(monkeypatch):
         if b["erro"]:
             raise b["erro"]
         b["editados"].append(kw)
-        return (True, "ok") if b["ok"] else (False, "Lançamento não encontrado.")
+        return (True, "ok") if b["ok"] else (False, b.get(
+            "recusa", "Transação, conta ou categoria indisponível para este usuário."))
 
     def definir(tx_id, categoria):
         b["uids"].append(require_user())
@@ -169,7 +172,25 @@ def test_editar_aceita_o_status_atual_fora_do_padrao(banco):
 def test_editar_recusa_do_banco_vira_mensagem(banco):
     banco["ok"] = False
     r = cliente.post(f"{BASE}/editar", json=_edicao(), headers=COM_TOKEN)
-    assert r.json() == {"ok": False, "mensagem": "Erro: Lançamento não encontrado."}
+    assert r.json() == {"ok": False, "mensagem":
+                        "Erro: Transação, conta ou categoria indisponível para este usuário."}
+
+
+def test_editar_falha_devolvida_pelo_core_nao_vaza_o_detalhe(banco):
+    # O core devolve str(exc) no mesmo canal das recusas de negócio.
+    banco["ok"] = False
+    banco["recusa"] = "relation secreto does not exist"
+    r = cliente.post(f"{BASE}/editar", json=_edicao(), headers=COM_TOKEN)
+    assert r.json() == {"ok": False, "mensagem": cc.MSG_FALHA}
+    assert "secreto" not in r.text
+
+
+def test_recusas_conhecidas_cobrem_o_que_o_core_devolve():
+    fonte = inspect.getsource(controle.atualizar_transacao_cartao)
+    achadas = re.findall(r'return False, "([^"]+)"', fonte)
+    assert achadas
+    for m in achadas:
+        assert m.startswith(cc.RECUSAS_CONHECIDAS), m
 
 
 def test_editar_excecao_nao_vaza_detalhe(banco):

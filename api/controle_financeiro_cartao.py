@@ -24,7 +24,7 @@ import logging
 import math
 from datetime import date
 
-from api.comum import proteger_logger
+from api.comum import proteger_logger, resposta_de_gravacao
 from api.identidade import como_dono
 
 _log = logging.getLogger("api")
@@ -39,6 +39,15 @@ MSG_NAO_ENCONTRADO = "Lançamento do cartão não encontrado: recarregue a tela.
 MSG_JA_CATEGORIZADO = ("Lançamento já categorizado ou não encontrado: "
                        "recarregue a tela.")
 MSG_FALHA_CATEGORIZAR = "Não foi possível categorizar alguns lançamentos."
+#: Recusas de negócio de ``core.controle.atualizar_transacao_cartao`` que podem ir à
+#: tela. Qualquer outra (o core devolve ``str(exc)`` quando o banco falha) vira
+#: ``MSG_FALHA``.
+RECUSAS_CONHECIDAS = (
+    "Modo mock ativo",
+    "Banco não configurado",
+    "OWNER_USER_ID não configurado",
+    "Transação, conta ou categoria indisponível",
+)
 
 
 class PedidoInvalido(ValueError):
@@ -137,10 +146,9 @@ def editar(*, tx_id: str, descricao: str, valor: float, vencimento: date,
         except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
             _log.warning("cartão: edição falhou (%s)", type(exc).__name__)
             return {"ok": False, "mensagem": MSG_FALHA}
-        if not ok:
-            _log.warning("cartão: edição recusada pelo banco")
-        return {"ok": bool(ok),
-                "mensagem": "Lançamento atualizado." if ok else f"Erro: {msg}"}
+        return resposta_de_gravacao(ok, msg, sucesso="Lançamento atualizado.",
+                                    recusas=RECUSAS_CONHECIDAS, falha=MSG_FALHA,
+                                    evento="cartão: edição", log=_log)
     return como_dono(gravar)
 
 

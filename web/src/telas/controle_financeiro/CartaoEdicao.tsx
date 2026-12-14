@@ -7,7 +7,7 @@ import { numeroDoCampo } from "@/telas/investimentos/editoresApi"
 import { buscarOpcoesCartao, categorizarCartao, editarLancamentoCartao } from "./api"
 import { pelaIdentidade } from "./EditarLancamento"
 import type { LancamentoCartao, LinhaARevisarCartao, OpcoesCartao } from "./tipos"
-import { useGravacaoLancamento } from "./useGravacaoLancamento"
+import { type TravaGravacao, useGravacaoLancamento } from "./useGravacaoLancamento"
 
 export const MSG_EDICAO_CARTAO =
   "Edite os campos e clique em Salvar alterações. O valor é a magnitude da compra (o sinal original é preservado). " +
@@ -23,7 +23,7 @@ const rotuloLancamento = (l: ComId) => {
   return `${dia ? dataCompleta(dia) : "data N/D"} · ${l.descricao || "sem descrição"} · ${moeda(l.valor_fatura)}`
 }
 
-function Formulario({ l, o, aoGravar }: { l: ComId; o: OpcoesCartao; aoGravar: (m: string) => void }) {
+function Formulario({ l, o, aoGravar, trava }: { l: ComId; o: OpcoesCartao; aoGravar: (m: string) => void; trava?: TravaGravacao }) {
   const e = l.edicao
   const [descricao, setDescricao] = useState(e.descricao)
   const [valor, setValor] = useState(e.valor === null ? "" : String(e.valor))
@@ -34,7 +34,7 @@ function Formulario({ l, o, aoGravar }: { l: ComId; o: OpcoesCartao; aoGravar: (
   const [parcelaAtual, setParcelaAtual] = useState(String(e.parcela_atual))
   const [parcelaTotal, setParcelaTotal] = useState(String(e.parcela_total))
   const [status, setStatus] = useState(e.status)
-  const { ocupado, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar)
+  const { ocupado, gravando, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar, trava)
   const statusOpcoes = o.status.includes(e.status) ? o.status : [...o.status, e.status]
 
   function salvar() {
@@ -110,7 +110,7 @@ function Formulario({ l, o, aoGravar }: { l: ComId; o: OpcoesCartao; aoGravar: (
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={ocupado} className={classeBotao} style={estiloPrimario}>
-          {ocupado ? "Salvando…" : "Salvar alterações"}
+          {gravando ? "Salvando…" : "Salvar alterações"}
         </button>
       </div>
       <RecadoDoEditor recado={recado} />
@@ -118,7 +118,7 @@ function Formulario({ l, o, aoGravar }: { l: ComId; o: OpcoesCartao; aoGravar: (
   )
 }
 
-function PainelEdicao({ linhas, o, aoGravar }: { linhas: ComId[]; o: OpcoesCartao; aoGravar: (m: string) => void }) {
+function PainelEdicao({ linhas, o, aoGravar, trava }: { linhas: ComId[]; o: OpcoesCartao; aoGravar: (m: string) => void; trava?: TravaGravacao }) {
   const [id, setId] = useState(String(linhas[0].id))
   const l = linhas.find((m) => String(m.id) === id) ?? linhas[0]
   return (
@@ -126,25 +126,27 @@ function PainelEdicao({ linhas, o, aoGravar }: { linhas: ComId[]; o: OpcoesCarta
       <p className="text-xs" style={estiloSuave}>{MSG_EDICAO_CARTAO}</p>
       <label className="grid gap-1 text-sm">
         Lançamento
-        <select className={classeCampo} style={estiloCampo} value={String(l.id)} onChange={(ev) => setId(ev.target.value)}>
+        <select className={classeCampo} style={estiloCampo} value={String(l.id)} disabled={trava?.ocupado} onChange={(ev) => setId(ev.target.value)}>
           {linhas.map((m) => <option key={String(m.id)} value={String(m.id)}>{rotuloLancamento(m)}</option>)}
         </select>
       </label>
       {/* `key`: trocar de lançamento recomeça os campos com os dados dele. */}
-      <Formulario key={String(l.id)} l={l} o={o} aoGravar={aoGravar} />
+      <Formulario key={String(l.id)} l={l} o={o} aoGravar={aoGravar} trava={trava} />
     </div>
   )
 }
 
 /** Edição de um lançamento da tabela detalhada, com os campos do editor da fatura do Streamlit. */
-export function EditarLancamentoCartao({ linhas, aoGravar }: { linhas: LancamentoCartao[]; aoGravar: (mensagem: string) => void }) {
+export function EditarLancamentoCartao({ linhas, aoGravar, trava }: {
+  linhas: LancamentoCartao[]; aoGravar: (mensagem: string) => void; trava?: TravaGravacao
+}) {
   const comId = linhas.filter((l): l is ComId => l.id !== null && l.id !== "")
   return (
     <CarregaDados chave="opcoes-cartao" buscar={buscarOpcoesCartao}>
       {(o) => {
         if (o.aviso_sem_cartao) return <p className="text-sm" style={estiloSuave}>{o.aviso_sem_cartao}</p>
         if (comId.length === 0) return <p className="text-sm" style={estiloSuave}>{MSG_SEM_LANCAMENTO_CARTAO}</p>
-        return <PainelEdicao linhas={comId} o={o} aoGravar={aoGravar} />
+        return <PainelEdicao linhas={comId} o={o} aoGravar={aoGravar} trava={trava} />
       }}
     </CarregaDados>
   )
@@ -153,9 +155,11 @@ export function EditarLancamentoCartao({ linhas, aoGravar }: { linhas: Lancament
 type ARevisar = LinhaARevisarCartao & { id: string | number }
 interface Escolha { categoria: string; criarRegra: boolean }
 
-function PainelCategorizar({ linhas, o, aoGravar }: { linhas: ARevisar[]; o: OpcoesCartao; aoGravar: (m: string) => void }) {
+function PainelCategorizar({ linhas, o, aoGravar, trava }: {
+  linhas: ARevisar[]; o: OpcoesCartao; aoGravar: (m: string) => void; trava?: TravaGravacao
+}) {
   const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({})
-  const { ocupado, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar)
+  const { ocupado, gravando, recado, setRecado, rodar } = useGravacaoLancamento(aoGravar, trava)
   const escolha = (id: string): Escolha => escolhas[id] ?? { categoria: SEM, criarRegra: true }
   const mudar = (id: string, parte: Partial<Escolha>) => setEscolhas((atual) => ({ ...atual, [id]: { ...escolha(id), ...parte } }))
 
@@ -211,7 +215,7 @@ function PainelCategorizar({ linhas, o, aoGravar }: { linhas: ARevisar[]; o: Opc
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={ocupado} className={classeBotao} style={estiloPrimario}>
-          {ocupado ? "Salvando…" : "Salvar categorizações"}
+          {gravando ? "Salvando…" : "Salvar categorizações"}
         </button>
       </div>
       <RecadoDoEditor recado={recado} />
@@ -223,8 +227,8 @@ function PainelCategorizar({ linhas, o, aoGravar }: { linhas: ARevisar[]; o: Opc
  * Lançamentos "A revisar" (o importador não reconheceu o estabelecimento): o usuário escolhe a categoria e, com
  * "criar regra", as próximas faturas desse estabelecimento entram nela. Vale para a fatura toda, não só o filtro.
  */
-export function CategorizarCartao({ total, linhas, aoGravar }: {
-  total: number; linhas: LinhaARevisarCartao[]; aoGravar: (mensagem: string) => void
+export function CategorizarCartao({ total, linhas, aoGravar, trava }: {
+  total: number; linhas: LinhaARevisarCartao[]; aoGravar: (mensagem: string) => void; trava?: TravaGravacao
 }) {
   const comId = linhas.filter((l): l is ARevisar => l.id !== null && l.id !== "")
   return (
@@ -236,7 +240,7 @@ export function CategorizarCartao({ total, linhas, aoGravar }: {
       </p>
       {comId.length > 0 && (
         <CarregaDados chave="opcoes-cartao" buscar={buscarOpcoesCartao}>
-          {(o) => <PainelCategorizar linhas={comId} o={o} aoGravar={aoGravar} />}
+          {(o) => <PainelCategorizar linhas={comId} o={o} aoGravar={aoGravar} trava={trava} />}
         </CarregaDados>
       )}
     </section>

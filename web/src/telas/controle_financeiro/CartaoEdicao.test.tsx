@@ -209,6 +209,24 @@ describe("categorizar lançamentos A revisar", () => {
     expect(await f.findByRole("alert")).toHaveTextContent("falhou (teste)")
   })
 
+  it("enquanto categoriza, a edição da fatura fica travada (os dois podem gravar o mesmo lançamento)", async () => {
+    let soltar: (v?: unknown) => void = () => {}
+    const espera = new Promise((r) => { soltar = r })
+    const { posts } = await abrir(dados, { [CATEGORIZAR]: { status: 200, corpo: { ok: true, mensagem: "gravado (teste)" }, espera } })
+    const c = await formCategorizar()
+    const e = await formEditar()
+    fireEvent.change(c.getByLabelText("Categoria de LOJA TESTE"), { target: { value: "Casa" } })
+    fireEvent.click(c.getByRole("button", { name: "Salvar categorizações" }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(c.getByRole("button", { name: "Salvando…" })).toBeDisabled()
+    expect(e.getByRole("button", { name: "Salvar alterações" })).toBeDisabled()
+    expect(screen.getByLabelText("Lançamento")).toBeDisabled()
+    fireEvent.submit(screen.getByRole("form", { name: "Editar lançamento do cartão" }))
+    soltar()
+    expect(await screen.findByText("gravado (teste)")).toBeInTheDocument()
+    expect(posts.map((p) => p.caminho)).toEqual([CATEGORIZAR])
+  })
+
   it("sem pendência: nem faixa nem painel", async () => {
     await abrir()
     expect(screen.queryByText(/a categorizar/)).not.toBeInTheDocument()
