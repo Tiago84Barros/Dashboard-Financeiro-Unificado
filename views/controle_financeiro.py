@@ -25,13 +25,13 @@ Novas funcionalidades implementadas na Fase 5.1:
 Dados: core/controle + core/investimentos.get_cashflow_mensal()
 """
 import html
-import unicodedata
 from datetime import date as _date
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from core import lancamento_manual
 from core import orcamento as orc
 from core.card_categorization import (
     REVIEW_SENTINEL,
@@ -172,10 +172,6 @@ _MESES_NOMES = {v: k for k, v in _MESES_PT.items()}
 
 _FORMAS_PGTO_SAIDA = ["Conta"]
 _FORMAS_PGTO_TODOS = ["Conta"]
-_MANUAL_CARD_TERMS = ("cartao", "credito", "fatura")
-# Categoria de transferência permitida no lançamento manual (pagamento mensal da
-# fatura a partir da conta) — não é consumo de cartão, então é isenta do bloqueio.
-_MANUAL_CARD_ALLOWED = {"pagamento de cartao"}
 _CORES_CAT = [
     "#FC5C7D", "#F6C90E", "#4A9EFF", "#00C896", "#9B59B6",
     "#FF6B35", "#1ABC9C", "#E67E22", "#3498DB", "#E91E63",
@@ -219,21 +215,12 @@ def _cor_tx(tx: dict) -> str:
     return _COR_POR_TOM_TX[tom_lancamento(tx)]
 
 
-def _norm_ascii(value: object) -> str:
-    text = unicodedata.normalize("NFKD", str(value or ""))
-    return text.encode("ascii", "ignore").decode("ascii").casefold()
-
-
 def _is_manual_card_related_text(value: object) -> bool:
     """True para texto relacionado a cartao/fatura no lancamento manual.
 
-    A categoria de pagamento mensal da fatura ("Pagamento de Cartão") é permitida:
-    representa a transferência da conta que quita a fatura, não o consumo do cartão.
+    A regra mora em ``core.lancamento_manual`` (a web usa a mesma).
     """
-    text = _norm_ascii(value)
-    if text in _MANUAL_CARD_ALLOWED:
-        return False
-    return any(term in text for term in _MANUAL_CARD_TERMS)
+    return lancamento_manual.texto_de_cartao(value)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -552,23 +539,17 @@ def _sidebar_render(ano: int, mes: int) -> None:
             st.sidebar.error("Informe a categoria.")
             return
         if _is_manual_card_related_text(categoria_final) or _is_manual_card_related_text(descricao):
-            st.sidebar.error("Cartão de crédito deve ser lançado somente por upload da fatura CSV.")
+            st.sidebar.error(lancamento_manual.MSG_CARTAO)
             return
 
         # Resolve conta de movimentação (fluxo de caixa). Exclui cartão e prioriza
         # a conta corrente (checking): sem isso, cai na 1ª conta em ordem alfabética
         # — que pode ser uma conta de investimento (ex.: "B3 - Carteira Consolidada")
         # e não tem nada a ver com o fluxo de caixa manual.
-        opcoes  = get_opcoes_formulario()
-        def _tipo_conta(c: dict) -> str:
-            return (c.get("tipo") or c.get("type") or "").strip().lower()
-        contas   = [c for c in opcoes.get("contas", []) if _tipo_conta(c) != "credit_card"]
-        conta_id = next(
-            (c["id"] for c in contas if _tipo_conta(c) == "checking"),
-            contas[0]["id"] if contas else None,
-        )
+        conta_id = lancamento_manual.conta_de_movimentacao(
+            get_opcoes_formulario().get("contas", []))
         if not conta_id:
-            st.sidebar.warning("Nenhuma conta de movimentação configurada.")
+            st.sidebar.warning(lancamento_manual.MSG_SEM_CONTA)
             return
 
         # O id vem do próprio item escolhido: buscar de novo pelo NOME, na
@@ -577,8 +558,7 @@ def _sidebar_render(ano: int, mes: int) -> None:
         cat_id = cat_escolhida_dict["id"]
 
         # Tipo para o banco (investimento preservado como tipo próprio)
-        _MAP_TIPO = {"entrada": "income", "saida": "expense", "investimento": "investment"}
-        tipo_insert = _MAP_TIPO.get(t_type, "expense")
+        tipo_insert = lancamento_manual.TIPO_LANCAMENTO.get(t_type, "expense")
 
         desc_final = descricao.strip() or categoria_final
 
@@ -974,17 +954,11 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
                     if not conta_m:
                         erros.append(f"ID {row['ID']}: conta inválida ou não encontrada.")
                         continue
-                    tipo_tx = {
-                        "entrada": "income",
-                        "saída": "expense",
-                        "investimento": "investment",
-                        "transferência": "transfer",
-                    }.get(row["Tipo"], "expense")
-                    sinal = 1.0 if tipo_tx in ("income", "transfer") else -1.0
+                    tipo_tx = lancamento_manual.TIPO_EDICAO.get(row["Tipo"], "expense")
                     ok, msg = atualizar_transacao(
                         tx_id=str(row["ID"]),
                         descricao=str(row["Descrição"]),
-                        valor=sinal * abs(float(row["Valor"])),
+                        valor=lancamento_manual.valor_com_sinal(row["Valor"], tipo_tx),
                         data=row_data,
                         categoria_id=cat_id,
                         conta_id=conta_m["id"],
@@ -1495,15 +1469,11 @@ def _editor_lancamentos(txs: list, form_key: str, editor_key: str, limit: int = 
         if not conta_m:
             erros.append(f"ID {row['ID']}: conta inválida ou não encontrada.")
             continue
-        tipo_tx = {
-            "entrada": "income", "saída": "expense",
-            "investimento": "investment", "transferência": "transfer",
-        }.get(row["Tipo"], "expense")
-        sinal = 1.0 if tipo_tx in ("income", "transfer") else -1.0
+        tipo_tx = lancamento_manual.TIPO_EDICAO.get(row["Tipo"], "expense")
         ok, msg = atualizar_transacao(
             tx_id=str(row["ID"]),
             descricao=str(row["Descrição"]),
-            valor=sinal * abs(float(row["Valor"])),
+            valor=lancamento_manual.valor_com_sinal(row["Valor"], tipo_tx),
             data=row_data,
             categoria_id=cat_id,
             conta_id=conta_m["id"],

@@ -689,11 +689,14 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             "lanc_manual", "Lançamento manual", "Entrada",
             "Barra lateral: você registra entradas, saídas e investimentos. Situação 'Pago' "
             "grava o que já aconteceu; 'Previsto' grava uma conta a pagar ou a receber, com a "
-            "data como vencimento, e 'Repetir todo mês' cria a série mensal.",
+            "data como vencimento, e 'Repetir todo mês' cria a série mensal. Na web, o botão "
+            "'Novo lançamento' do topo da tela grava só o 'Pago', e o 'Editar' de cada linha da "
+            "aba Tabelas corrige um lançamento por vez, com as mesmas regras.",
             (
                 "Tipo: entrada / saída / investimento",
                 "Valor, data, categoria e descrição",
                 "Situação: Pago ou Previsto",
+                "Web: Novo lançamento (só Pago) e Editar por linha",
                 "Grava source='manual'",
             ),
             "Pago é dinheiro que entrou ou saiu no ato — fluxo de caixa do presente. Previsto "

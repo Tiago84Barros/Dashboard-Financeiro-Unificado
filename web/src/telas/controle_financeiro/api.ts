@@ -1,6 +1,9 @@
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import { buscarJson, postarJson } from "@/lib/api"
-import type { Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, Tabelas } from "./tipos"
+import type {
+  Analises, Base, Cartao, Conciliacao, Dashboard, EdicaoLancamentoCorpo, Extratos, IpcaPessoalV2, NovoLancamentoCorpo,
+  OpcoesLancamento, RespostaLancamento, Tabelas,
+} from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
 
@@ -108,3 +111,14 @@ export const enviarChatCartao = (pergunta: string, p: ParamsCartao) =>
   postarJson<RespostaChat>(`${CHAT_CARTAO}/mensagem`, { ...filtrosNoCorpo(p), pergunta })
 export const limparChatCartao = (p: ParamsCartao) =>
   postarJson<{ ok: boolean }>(`${CHAT_CARTAO}/limpar`, filtrosNoCorpo(p))
+
+// Lançamento manual e edição: gravam como o dono deste computador, com o token de escrita.
+const RAIZ_LANC = "/api/configuracoes/controle-financeiro/lancamento"
+
+/** O que o formulário oferece; `ano`/`mes` (o mês do topo) só dão a data sugerida. */
+export const buscarOpcoesLancamento = (ano: number, mes: number) =>
+  buscarJson<OpcoesLancamento>(`${RAIZ_LANC}/opcoes?ano=${ano}&mes=${mes}`)
+export const criarLancamento = (corpo: NovoLancamentoCorpo) =>
+  postarJson<RespostaLancamento>(`${RAIZ_LANC}/criar`, corpo)
+export const atualizarLancamento = (corpo: EdicaoLancamentoCorpo) =>
+  postarJson<RespostaLancamento>(`${RAIZ_LANC}/atualizar`, corpo)

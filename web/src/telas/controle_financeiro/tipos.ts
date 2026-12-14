@@ -24,6 +24,9 @@ export interface Lancamento {
   tom: TomLancamento
   valor: number | null
   conta: string
+  /** Só na aba Tabelas: o editor parte do id, porque nomes de categoria se repetem. */
+  categoria_id?: string | null
+  conta_id?: string | null
 }
 
 export interface Dashboard {
@@ -274,3 +277,45 @@ export interface IpcaPessoalV2 {
   serie: { competencia: string; pessoal: number | null; oficial: number | null }[]
   avisos: string[]
 }
+
+// Lançamento manual e edição (rotas em /api/configuracoes/controle-financeiro/lancamento).
+export interface OpcaoIdNome { id: string; nome: string }
+export interface ContaLancamento { id: string; nome: string; tipo: string }
+export type TipoNovoLancamento = "entrada" | "saida" | "investimento"
+export type TipoEdicaoLancamento = "entrada" | "saída" | "investimento" | "transferência"
+
+export interface OpcoesLancamento {
+  tipos: { valor: TipoNovoLancamento; rotulo: string }[]
+  categorias: Record<TipoNovoLancamento, { opcoes: OpcaoIdNome[]; sem_banco: string[] }>
+  aviso_sem_banco: string
+  conta_padrao: ContaLancamento | null
+  aviso_sem_conta: string | null
+  aviso_cartao: string
+  data_padrao: string
+  valor_maximo: number
+  edicao: {
+    tipos: TipoEdicaoLancamento[]
+    categorias: (OpcaoIdNome & { tipo: string })[]
+    contas: ContaLancamento[]
+  }
+}
+
+export interface NovoLancamentoCorpo {
+  tipo: TipoNovoLancamento
+  categoria_id: string
+  data: string
+  valor: number
+  descricao: string
+}
+
+export interface EdicaoLancamentoCorpo {
+  id: string
+  tipo: TipoEdicaoLancamento
+  categoria_id: string | null
+  data: string
+  valor: number
+  descricao: string
+  conta_id: string
+}
+
+export interface RespostaLancamento { ok: boolean; mensagem: string }

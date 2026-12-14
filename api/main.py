@@ -1,7 +1,7 @@
-"""API local do app web. Só `127.0.0.1`; só lê, salvo o histórico dos chats.
+"""API local do app web. Só `127.0.0.1`.
 
-A única escrita (histórico dos chats, decisão do usuário) mora em
-`/api/chat/` e exige o token de partida de `api/seguranca_escrita.py`.
+Toda escrita mora em `/api/chat/` ou `/api/configuracoes/` e exige o token de
+partida de `api/seguranca_escrita.py`; o resto só lê.
 
 Rodar:  py -3.12 -m api.main   (ou scripts/dev_web.py, que sobe também o front)
 """
@@ -27,6 +27,7 @@ from api.telas import (
     configuracoes_seguranca,
     controle_cnpj,
     controle_financeiro,
+    controle_financeiro_lancamento,
     dashboard_geral,
     empresas_americanas,
     empresas_b3,
@@ -45,6 +46,7 @@ ROTEADORES: list[APIRouter] = [
     configuracoes_acoes.router, configuracoes_importacao.router,
     configuracoes_estrategia.router, configuracoes_editores.router,
     configuracoes_alocacao.router, configuracoes_carteira_padrao.router,
+    controle_financeiro_lancamento.router,
     seguranca_escrita.router, chat.router,
 ]
 

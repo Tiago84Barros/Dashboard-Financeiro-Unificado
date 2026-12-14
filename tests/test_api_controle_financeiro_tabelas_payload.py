@@ -90,11 +90,23 @@ def test_total_filtrado_e_a_quantidade_acompanham_as_linhas(lancamentos):
     assert r["total"] == len(r["linhas"]) == 4
 
 
-def test_linha_tem_o_formato_do_dashboard(lancamentos):
+def test_linha_tem_o_formato_do_dashboard_mais_os_ids(lancamentos):
     linha = cf.montar_tabelas(ano=2026, mes=12, dia=5)["linhas"][0]
     assert linha == {"id": "l1", "data": "2026-12-05", "descricao": "Salário dezembro",
                      "categoria": "Salário", "tipo": "entrada", "tom": "positivo",
-                     "valor": 5000.0, "conta": "Conta Corrente"}
+                     "valor": 5000.0, "conta": "Conta Corrente",
+                     "categoria_id": None, "conta_id": None}
+
+
+def test_linha_leva_os_ids_de_categoria_e_conta():
+    """Nomes de categoria se repetem ("Outros"): o editor parte do id que a linha traz."""
+    tx = {"id": "l9", "data": "2026-12-05", "descricao": "Compra teste", "valor": -10.0,
+          "tipo": "despesa", "categoria": "Outros", "categoria_id": "c-o2",
+          "conta": "Conta Teste", "conta_id": "k-1"}
+    linha = cf._linha_tabela(tx)
+    assert linha["categoria_id"] == "c-o2" and linha["conta_id"] == "k-1"
+    assert {k: v for k, v in linha.items() if k not in ("categoria_id", "conta_id")} \
+        == cf._linha_lancamento(tx)
 
 
 def test_ano_omitido_e_o_mais_recente_e_todos_nao_filtra(lancamentos):
