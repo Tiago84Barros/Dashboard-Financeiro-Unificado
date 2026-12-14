@@ -192,7 +192,18 @@ def classificar(escolhas: list[tuple[str, str]]) -> dict:
         primeira_recusa = None
         gravadas = 0
         for lancamento_id, codigo in escolhas:
-            ok, msg = repo.classificar(lancamento_id, codigo)
+            try:
+                ok, msg = repo.classificar(lancamento_id, codigo)
+            except Exception as exc:
+                # Cada classificação fecha a sua transação: o que veio antes já ficou gravado.
+                # Sem nada gravado, a falha segue como erro da rota; com parte gravada, a tela
+                # precisa saber, para reler a lista em vez de reenviar o que já saiu dela.
+                if not gravadas:
+                    raise
+                _log.warning("classificação do CNPJ parou no meio do lote (%s)",
+                             type(exc).__name__)
+                primeira_recusa = primeira_recusa or (False, "")
+                break
             if ok:
                 gravadas += 1
             elif primeira_recusa is None:

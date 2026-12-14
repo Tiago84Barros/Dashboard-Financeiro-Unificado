@@ -220,6 +220,41 @@ def test_classificar_parcial_avisa_que_gravou(banco, monkeypatch):
     assert r.json() == {"ok": False, "mensagem": "Erro: Lançamento não encontrado.", "gravou": True}
 
 
+def _classificar_que_falha_na(n_chamada, monkeypatch):
+    chamadas = []
+
+    def classificar(*a, **k):
+        chamadas.append(a)
+        if len(chamadas) == n_chamada:
+            raise RuntimeError("banco caiu")
+        return True, ""
+    monkeypatch.setattr(repo, "classificar", classificar)
+    return chamadas
+
+
+def test_classificar_banco_cai_no_meio_avisa_que_gravou_e_para(banco, monkeypatch):
+    # A 1ª fechou a sua transação; a 2ª derruba o banco. A tela tem de reler a lista.
+    banco["lancs"] += [_lanc("ext-pendente-2"), _lanc("ext-pendente-3")]
+    chamadas = _classificar_que_falha_na(2, monkeypatch)
+    r = _post("lancamento/classificar", {"escolhas": [
+        {"id": "ext-pendente", "categoria": "aluguel"},
+        {"id": "ext-pendente-2", "categoria": "aluguel"},
+        {"id": "ext-pendente-3", "categoria": "aluguel"}]})
+    assert r.status_code == 200
+    assert r.json() == {"ok": False, "mensagem": grav.MSG_FALHA, "gravou": True}
+    assert len(chamadas) == 2  # parou na falha
+    assert "banco caiu" not in r.text
+
+
+def test_classificar_banco_cai_na_primeira_continua_erro(banco, monkeypatch):
+    # Nada gravado: segue o tratador geral da API (erro 500, sem o texto da exceção).
+    _classificar_que_falha_na(1, monkeypatch)
+    r = _post("lancamento/classificar",
+              {"escolhas": [{"id": "ext-pendente", "categoria": "aluguel"}]})
+    assert r.status_code == 500
+    assert "banco caiu" not in r.text
+
+
 def test_corrigir_aceita_sem_categoria_e_lembrar(banco):
     r = _post("lancamento/corrigir", {"id": "ext-classificado", "categoria": None,
                                       "lembrar": False})
