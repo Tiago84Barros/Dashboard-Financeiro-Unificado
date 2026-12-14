@@ -148,25 +148,42 @@ class PluggyClient:
 
     # ── autenticação ────────────────────────────────────────────────────
     def _autenticar(self) -> None:
+        """Pede a apiKey, repetindo falha passageira como o ``_get``.
+
+        A Pluggy limita a taxa de ``/auth`` também: rede, 429 e 5xx repetem com
+        espera; client id/secret recusado (401/403) falha na hora.
+        """
         corpo = {"clientId": self._credenciais.client_id, "clientSecret": self._credenciais.client_secret}
-        try:
-            resp = self._session.post(f"{self._base}/auth", json=corpo, timeout=self._timeout)
-        except requests.RequestException as exc:
-            raise PluggyError(f"Falha de rede ao autenticar na Pluggy ({type(exc).__name__})") from None
-        if resp.status_code in (401, 403):
-            raise PluggyAuthError(
-                "Pluggy recusou o client id/secret", status=resp.status_code, codigo=_codigo_do_erro(resp)
-            )
-        if resp.status_code >= 400:
-            raise PluggyError(
-                f"Pluggy respondeu {resp.status_code} ao autenticar",
-                status=resp.status_code,
-                codigo=_codigo_do_erro(resp),
-            )
-        api_key = (resp.json() or {}).get("apiKey")
-        if not api_key:
-            raise PluggyAuthError("Pluggy não devolveu apiKey")
-        self._api_key = str(api_key)
+        tentativa = 0
+        while True:
+            tentativa += 1
+            try:
+                resp = self._session.post(f"{self._base}/auth", json=corpo, timeout=self._timeout)
+            except requests.RequestException as exc:
+                if tentativa >= self._max_tentativas:
+                    raise PluggyError(
+                        f"Falha de rede ao autenticar na Pluggy ({type(exc).__name__})"
+                    ) from None
+                self._dormir(min(2.0 ** tentativa, 30.0))
+                continue
+            if resp.status_code in (401, 403):
+                raise PluggyAuthError(
+                    "Pluggy recusou o client id/secret", status=resp.status_code, codigo=_codigo_do_erro(resp)
+                )
+            if resp.status_code in STATUS_REPETIVEIS and tentativa < self._max_tentativas:
+                self._dormir(_espera_sugerida(resp, tentativa))
+                continue
+            if resp.status_code >= 400:
+                raise PluggyError(
+                    f"Pluggy respondeu {resp.status_code} ao autenticar",
+                    status=resp.status_code,
+                    codigo=_codigo_do_erro(resp),
+                )
+            api_key = (resp.json() or {}).get("apiKey")
+            if not api_key:
+                raise PluggyAuthError("Pluggy não devolveu apiKey")
+            self._api_key = str(api_key)
+            return
 
     # ── requisição com repetição ────────────────────────────────────────
     def _get(self, caminho: str, params: Mapping[str, Any] | None = None) -> Any:

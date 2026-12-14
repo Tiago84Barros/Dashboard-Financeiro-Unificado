@@ -50,7 +50,10 @@ class SessaoFalsa:
 
     def post(self, url, json=None, timeout=None):
         self.chamadas.append(("POST", url, json))
-        return self.posts.pop(0)
+        item = self.posts.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
 
     def get(self, url, params=None, headers=None, timeout=None):
         self.chamadas.append(("GET", url, params, (headers or {}).get("X-API-KEY")))
@@ -133,6 +136,46 @@ def test_secret_recusado_no_auth():
     with pytest.raises(PluggyAuthError) as erro:
         cliente.item(ITEM)
     assert SEGREDO not in str(erro.value)
+
+
+def test_secret_recusado_no_auth_nao_repete():
+    sessao = SessaoFalsa(posts=[Resp(401), Resp(200, {"apiKey": "nao-devia-chegar"})])
+    cliente, esperas = _cliente(sessao)
+    with pytest.raises(PluggyAuthError):
+        cliente.item(ITEM)
+    assert esperas == [] and len(sessao.posts) == 1
+
+
+def test_auth_com_limite_de_taxa_espera_e_repete():
+    sessao = SessaoFalsa(
+        posts=[Resp(429, headers={"Retry-After": "2"}), Resp(503), Resp(200, {"apiKey": "chave-1"})],
+        gets=[Resp(200, {"id": ITEM})],
+    )
+    cliente, esperas = _cliente(sessao)
+    assert cliente.item(ITEM) == {"id": ITEM}
+    assert esperas == [2.0, 4.0]
+
+
+def test_auth_com_rede_instavel_repete_e_depois_desiste_sem_vazar():
+    exc = requests.Timeout(f"lento {SEGREDO}")
+    sessao = SessaoFalsa(posts=[exc, Resp(200, {"apiKey": "chave-1"})], gets=[Resp(200, {"id": ITEM})])
+    cliente, esperas = _cliente(sessao)
+    assert cliente.item(ITEM) == {"id": ITEM}
+    assert esperas == [2.0]
+
+    sessao = SessaoFalsa(posts=[exc, exc])
+    cliente, _ = _cliente(sessao, max_tentativas=2)
+    with pytest.raises(PluggyError, match="Timeout") as erro:
+        cliente.item(ITEM)
+    assert SEGREDO not in str(erro.value)
+
+
+def test_auth_desiste_no_teto_de_tentativas():
+    sessao = SessaoFalsa(posts=[Resp(500), Resp(500)])
+    cliente, esperas = _cliente(sessao, max_tentativas=2)
+    with pytest.raises(PluggyError) as erro:
+        cliente.item(ITEM)
+    assert erro.value.status == 500 and len(esperas) == 1
 
 
 def test_429_espera_o_retry_after_e_repete():
