@@ -1,11 +1,13 @@
 /**
  * 🔁 Atualização de dados: o que o usuário sobe de arquivo, nas três subabas do
- * Streamlit. Nesta etapa a fatura do cartão e o extrato bancário já gravam pela
- * web; os outros fluxos seguem no app Streamlit até chegarem aqui.
+ * Streamlit. Nesta etapa a fatura do cartão, o extrato bancário e o extrato da
+ * empresa já gravam pela web; a importação de investimentos segue no app
+ * Streamlit até chegar aqui.
  */
 import { Abas } from "@/kit/Abas"
 import { estiloSuave } from "./estilos"
 import { ExtratoBancario } from "./ExtratoBancario"
+import { ExtratoCnpj } from "./ExtratoCnpj"
 import { FaturaCartao } from "./FaturaCartao"
 import { Bloco } from "./ui"
 
@@ -39,10 +41,7 @@ export function AtualizacaoApp() {
           ),
         },
         {
-          id: "cnpj", rotulo: "🏢 CNPJ", conteudo: (
-            <AindaNoStreamlit indice="01 · OFX · Controle CNPJ" titulo="Extrato da empresa"
-                              descricao="Confira a prévia, a categoria de cada movimento e o saldo antes de gravar." />
-          ),
+          id: "cnpj", rotulo: "🏢 CNPJ", conteudo: <ExtratoCnpj />,
         },
       ]} />
     </>

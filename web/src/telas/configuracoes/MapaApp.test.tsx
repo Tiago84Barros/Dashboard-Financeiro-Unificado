@@ -132,8 +132,8 @@ describe("Tela de Configurações", () => {
     const aviso = screen.getByText(/continuam no app Streamlit/).textContent ?? ""
     expect(aviso).toContain("As abas Geral, Atualização de dados, Dados de mercado, Banco de dados e Segurança gravam")
     // A fatura do cartão já importa pela web; só as outras importações seguem no Streamlit.
-    expect(aviso).toContain("a fatura do cartão já importa pela web")
-    expect(aviso).toContain("extrato bancário, investimentos e CNPJ continuam no app Streamlit")
+    expect(aviso).toContain("a fatura do cartão, o extrato bancário e o extrato da empresa")
+    expect(aviso).toContain("extrato da empresa (CNPJ) já importam pela web; investimentos continuam no app Streamlit")
     for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "atualizam", "criam tabelas"]) expect(aviso).not.toContain(migrada)
     expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔁 Atualização de dados", "🔄 Dados de mercado", "🗄️ Banco de dados", "🔒 Segurança", "🗺️ Mapa do App", "📚 Documentação"])
     fireEvent.click(screen.getByRole("tab", { name: "🗺️ Mapa do App" }))

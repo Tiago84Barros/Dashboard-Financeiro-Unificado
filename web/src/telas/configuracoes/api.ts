@@ -1,6 +1,6 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Banco, Categorias, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, Mapa, PreviaExtrato, PreviaFatura,
+  Banco, Categorias, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
   RespostaCriacao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, Restricoes, Secoes, Seguranca,
   TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
@@ -115,3 +115,20 @@ export const conciliarExtrato = (pedido: PedidoExtrato, desmarcar: number[]) =>
  */
 export const importarExtrato = (pedido: PedidoExtrato, vincular: number[], assinatura: string | null) =>
   postarJson<RespostaGravacao>(`${EXTRATO}/importar`, { ...pedido, vincular, assinatura })
+
+// -- 🔁 Atualização de dados → 🏢 CNPJ ----------------------------------------------
+
+const CNPJ = "/api/configuracoes/importacao/cnpj"
+
+export const buscarCnpj = () => buscarJson<CnpjTela>(CNPJ)
+export const previaCnpj = (arquivo: ArquivoLido) => postarJson<PreviaCnpj>(`${CNPJ}/previa`, arquivo)
+/** Todo par proposto vem marcado, menos os `desmarcar` (como as caixas do Streamlit). */
+export const conciliarCnpj = (arquivo: ArquivoLido, desmarcar: number[]) =>
+  postarJson<ConciliacaoCnpj>(`${CNPJ}/conciliacao`, { ...arquivo, desmarcar })
+/**
+ * `categorias`: a escolhida para cada movimento novo; `vincular` e `assinatura`: os da última
+ * conciliação. A API relê o arquivo e recusa se os movimentos novos ou os pares mudaram.
+ */
+export const importarCnpj = (arquivo: ArquivoLido, categorias: { indice: number; categoria: string }[],
+                             vincular: number[], assinatura: string | null) =>
+  postarJson<RespostaGravacao>(`${CNPJ}/importar`, { ...arquivo, categorias, vincular, assinatura })
