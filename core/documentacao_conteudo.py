@@ -707,13 +707,17 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             "Configurações > Atualização de dados > Controle Financeiro > Extrato bancário: "
             "sobe o PDF do banco, confere direção, valor e categoria de cada movimento e grava. "
             "Movimento que já foi lançado à mão (mesma conta, mesmo valor, até 3 dias) se "
-            "vincula ao lançamento existente em vez de criar outro.",
+            "vincula ao lançamento existente em vez de criar outro. Depois de gravado, o "
+            "movimento se revisa na aba Tabelas do Controle Financeiro: corrige descrição, "
+            "direção, categoria e valor, ou confirma o pendente e guarda a regra para as "
+            "próximas importações.",
             (
                 "Extrato do banco em PDF",
                 "Prévia revisável antes de gravar",
                 "Classificação automática por regras",
                 "Vínculo com lançamento manual",
                 "Conferência do saldo do banco",
+                "Revisão e confirmação depois de gravar",
                 "Grava source='import'",
             ),
             "Dinheiro que JÁ saiu da conta também é fluxo de caixa, ainda que não digitado a mão. "

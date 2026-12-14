@@ -178,9 +178,9 @@ export function Tabelas({ ano, mes, versao = 0 }: { ano: number; mes: number; ve
       </Secao>
       {/* Fora do bloco da consulta: só recarregam quando ano ou mês mudam e seguem na tela se a consulta falhar.
           Seguem o ano e o mês aplicados à consulta, não o mês do topo da tela. */}
-      {ultima && <Extratos ano={ultima.filtros.ano ?? undefined} mes={ultima.filtros.mes ?? undefined} />}
+      {ultima && <Extratos ano={ultima.filtros.ano ?? undefined} mes={ultima.filtros.mes ?? undefined} aoGravar={aoGravar} />}
       <p className="mt-8 text-sm" style={mudo}>
-        Lançamentos: crie no botão "Novo lançamento" do topo e edite pelo "Editar" de cada linha. A revisão dos extratos e a edição da fatura do cartão ainda seguem no Streamlit.
+        Lançamentos: crie no botão "Novo lançamento" do topo e edite pelo "Editar" de cada linha. Os extratos importados se revisam no "Revisar um movimento" logo acima. A edição da fatura do cartão ainda segue no Streamlit.
       </p>
     </>
   )

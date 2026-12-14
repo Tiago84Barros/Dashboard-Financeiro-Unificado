@@ -13,7 +13,7 @@ import { Tabelas } from "./Tabelas"
 import type { Base, Secao } from "./tipos"
 
 const AVISO_ESCRITA =
-  "Lançamentos manuais: crie no botão abaixo e edite na aba Tabelas. A revisão dos extratos e a edição da fatura do cartão ainda seguem no Streamlit."
+  "Lançamentos manuais: crie no botão abaixo e edite na aba Tabelas, onde também se revisam os extratos importados. A edição da fatura do cartão ainda segue no Streamlit."
 
 /** Mês na URL: "AAAA-MM". */
 const valorMes = (ano: number, mes: number): string => `${ano}-${String(mes).padStart(2, "0")}`

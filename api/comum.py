@@ -29,6 +29,25 @@ def proteger_logger(log: logging.Logger) -> None:
 proteger_logger(_log)
 
 
+def resposta_de_gravacao(ok: bool, msg: object, *, sucesso: str, recusas: tuple[str, ...],
+                         falha: str, evento: str, log: logging.Logger = _log) -> dict:
+    """Converte o ``(ok, msg)`` de uma gravação do core na resposta da rota.
+
+    O core devolve no mesmo canal as recusas de negócio ("Conta não encontrada.") e
+    ``str(exc)`` quando o banco falha, que traz SQL, parâmetros e nomes internos. Só
+    vai à tela a mensagem que começa por um dos prefixos de ``recusas`` (lista de
+    permissão, não de bloqueio); o resto vira ``falha``. O log leva só o evento.
+    """
+    if ok:
+        return {"ok": True, "mensagem": sucesso}
+    texto = str(msg or "")
+    if texto.startswith(recusas):
+        log.warning("%s recusada pelo banco", evento)
+        return {"ok": False, "mensagem": f"Erro: {texto}"}
+    log.warning("%s falhou no core", evento)
+    return {"ok": False, "mensagem": falha}
+
+
 class TelaIndisponivel(Exception):
     """A fonte base da tela está fora do ar. A mensagem vai ao usuário, em português."""
 

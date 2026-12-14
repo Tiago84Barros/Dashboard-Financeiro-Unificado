@@ -1,8 +1,8 @@
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Analises, Base, Cartao, Conciliacao, Dashboard, EdicaoLancamentoCorpo, Extratos, IpcaPessoalV2, NovoLancamentoCorpo,
-  OpcoesLancamento, RespostaLancamento, Tabelas,
+  Analises, Base, Cartao, Conciliacao, ConfirmacaoMovimentoCorpo, Dashboard, EdicaoLancamentoCorpo, EdicaoMovimentoCorpo,
+  Extratos, IpcaPessoalV2, NovoLancamentoCorpo, OpcoesExtrato, OpcoesLancamento, RespostaLancamento, Tabelas,
 } from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
@@ -122,3 +122,12 @@ export const criarLancamento = (corpo: NovoLancamentoCorpo) =>
   postarJson<RespostaLancamento>(`${RAIZ_LANC}/criar`, corpo)
 export const atualizarLancamento = (corpo: EdicaoLancamentoCorpo) =>
   postarJson<RespostaLancamento>(`${RAIZ_LANC}/atualizar`, corpo)
+
+// Revisão dos extratos importados: edita ou confirma um movimento, como o dono, com o token de escrita.
+const RAIZ_EXT = "/api/configuracoes/controle-financeiro/extrato"
+
+export const buscarOpcoesExtrato = () => buscarJson<OpcoesExtrato>(`${RAIZ_EXT}/opcoes`)
+export const editarMovimento = (corpo: EdicaoMovimentoCorpo) =>
+  postarJson<RespostaLancamento>(`${RAIZ_EXT}/editar`, corpo)
+export const confirmarMovimento = (corpo: ConfirmacaoMovimentoCorpo) =>
+  postarJson<RespostaLancamento>(`${RAIZ_EXT}/confirmar`, corpo)

@@ -352,9 +352,18 @@ def test_extratos_caminho_feliz_com_linhas_e_opcoes(extratos):
     assert r["total"] == 3 and r["limite"] == 400
     assert r["linhas"][0] == {"id": "e1", "data": "2026-12-02", "banco": "Banco B",
                               "descricao": "PAGAMENTO 1", "direcao": "entrada",
-                              "categoria": "Salário", "status": "confirmada", "valor": 1200.0}
+                              "categoria": "Salário", "status": "confirmada", "valor": 1200.0,
+                              "categoria_id": None}
     assert r["linhas"][1]["categoria"] == "Mercado"
     json.dumps(r)
+
+
+def test_linha_extrato_categoria_id_confirmada_vale_primeiro():
+    base = {"id": "e9", "descricao_original": "X", "valor": 1.0}
+    assert cf._linha_extrato({**base, "categoria_id": "c-sug"})["categoria_id"] == "c-sug"
+    assert cf._linha_extrato({**base, "categoria_id": "c-sug",
+                              "categoria_confirmada_id": "c-conf"})["categoria_id"] == "c-conf"
+    assert cf._linha_extrato(base)["categoria_id"] is None
 
 
 def test_extratos_repassa_status_ano_mes_e_limite_400(extratos):

@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react"
 import { Cartao } from "@/kit/Cartao"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { FiltroSelecao } from "@/kit/Filtros"
@@ -6,6 +7,7 @@ import { Tabela, type Coluna, type Valor } from "@/kit/Tabela"
 import { dataCompleta, moeda } from "@/lib/format"
 import { useRota } from "@/lib/rota"
 import { buscarExtratos } from "./api"
+import { RevisarMovimento } from "./RevisarMovimento"
 import type { Extratos as Dados, LinhaExtrato } from "./tipos"
 
 const mudo = { color: "var(--texto-suave)" } as const
@@ -30,7 +32,7 @@ const colunas: Coluna<Linha>[] = [
   { chave: "valor", rotulo: "Valor (R$)", valor: (l) => l.valor, formatar: celulaMoeda },
 ]
 
-function Conteudo({ d }: { d: Dados }) {
+function Conteudo({ d, aoGravar }: { d: Dados; aoGravar: (mensagem: string) => void }) {
   if (!d.disponivel) return <p style={mudo}>{d.aviso ?? "Os extratos bancários não estão disponíveis no momento."}</p>
   return (
     <>
@@ -48,15 +50,29 @@ function Conteudo({ d }: { d: Dados }) {
                   idLinha={(l) => `extrato-${l.chave}`} />
           {/* `total` da API é o tamanho da leitura limitada, não o de movimentos: só se conta o que veio. */}
           <p className="mt-2 text-xs" style={mudo}>{d.linhas.length} movimentação(ões) listada(s).</p>
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-semibold">Revisar um movimento</summary>
+            <div className="mt-3"><RevisarMovimento linhas={d.linhas} aoGravar={aoGravar} /></div>
+          </details>
         </>
       )}
     </>
   )
 }
 
-/** Extratos importados, para o ano/mês da consulta de lançamentos (`undefined` = sem filtro). Só leitura. */
-export function Extratos({ ano, mes }: { ano?: number; mes?: number }) {
+/**
+ * Extratos importados, para o ano/mês da consulta de lançamentos (`undefined` = sem filtro), com a revisão de um
+ * movimento (editar ou confirmar). Cada gravação relê a lista e avisa `aoGravar` (a consulta de lançamentos muda junto).
+ */
+export function Extratos({ ano, mes, aoGravar }: { ano?: number; mes?: number; aoGravar?: (mensagem: string) => void }) {
   const { params } = useRota()
+  const [gravacoes, setGravacoes] = useState(0)
+  const [gravado, setGravado] = useState<string | null>(null)
+  const gravou = useCallback((mensagem: string) => {
+    setGravado(mensagem)
+    setGravacoes((n) => n + 1)
+    aoGravar?.(mensagem)
+  }, [aoGravar])
   const p = {
     status: statusValido(params.get("x_status")),
     banco: params.get("x_banco")?.slice(0, 200) ?? undefined,
@@ -67,9 +83,10 @@ export function Extratos({ ano, mes }: { ano?: number; mes?: number }) {
   }
   return (
     <Secao titulo="Extratos bancários importados"
-           subtitulo="O upload, a edição e a confirmação seguem no app Streamlit. Aqui entram conferência e filtros.">
-      <CarregaDados chave={JSON.stringify(p)} buscar={() => buscarExtratos(p)}>
-        {(d) => <Cartao><Conteudo d={d} /></Cartao>}
+           subtitulo="Conferência, filtros e revisão. O upload do extrato fica em Configurações > Atualização de dados.">
+      {gravado && <p role="status" className="mb-3 text-sm" style={{ color: "var(--cor-positivo)" }}>{gravado}</p>}
+      <CarregaDados chave={`${JSON.stringify(p)}#${gravacoes}`} buscar={() => buscarExtratos(p)}>
+        {(d) => <Cartao><Conteudo d={d} aoGravar={gravou} /></Cartao>}
       </CarregaDados>
     </Secao>
   )
