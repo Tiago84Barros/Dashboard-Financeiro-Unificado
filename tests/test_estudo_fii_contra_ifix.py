@@ -10,6 +10,7 @@ from scripts.estudo_fii_contra_ifix import (
     diferenca_media,
     giro,
     retorno_das_posicoes,
+    retorno_por_periodo,
     simular_rebalanceamento,
 )
 
@@ -64,8 +65,8 @@ def test_rebalanceamento_espacado_deixa_os_pesos_derivarem_e_cobra_menos():
     assert mensal["giro"].iloc[1:].sum() > 0.0
     # sem rebalancear, A cresce na carteira e o retorno do mês sobe
     assert espaco["bruto"].iloc[3] > espaco["bruto"].iloc[0]
-    # custo = 2 x giro x custo
-    assert espaco["apos_custos"].iloc[0] == pytest.approx(espaco["bruto"].iloc[0] - 2 * 0.5 * 0.01)
+    # custo = giro de mão única x custo, a convenção do backtest de FIIs
+    assert espaco["apos_custos"].iloc[0] == pytest.approx(espaco["bruto"].iloc[0] - 0.5 * 0.01)
 
 
 def test_periodo_em_caixa_mantem_a_carteira():
@@ -90,3 +91,24 @@ def test_diferenca_media_alinha_pelas_datas():
 def test_bootstrap_recusa_serie_vazia():
     with pytest.raises(ValueError, match="vazia"):
         bootstrap_estacionario(np.mean, np.array([]))
+
+
+def test_retorno_por_periodo_usa_ultimo_pregao_ate_o_corte():
+    precos = pd.Series([10.0, 11.0, 12.0, 13.2],
+                       index=pd.to_datetime(["2024-01-30", "2024-02-28", "2024-02-29",
+                                             "2024-03-28"]))
+    r = retorno_por_periodo(precos, ["2024-01-31", "2024-02-29", "2024-03-31"])
+    assert np.isnan(r.iloc[0])
+    assert r.iloc[1] == pytest.approx(0.2)        # 10 -> 12
+    assert r.iloc[2] == pytest.approx(0.1)        # 12 -> 13,2
+
+
+def test_retorno_por_periodo_nao_usa_preco_velho():
+    # fundo listado só em março: fevereiro não pode herdar preço algum, e um
+    # buraco maior que a tolerância vira NaN em vez de repetir o último preço
+    precos = pd.Series([10.0, 11.0], index=pd.to_datetime(["2024-03-29", "2024-04-30"]))
+    r = retorno_por_periodo(precos, ["2024-02-29", "2024-03-31", "2024-04-30",
+                                        "2024-05-31"])
+    assert np.isnan(r.iloc[1])                    # fevereiro sem preço
+    assert r.iloc[2] == pytest.approx(0.1)
+    assert np.isnan(r.iloc[3])                    # 31 dias sem pregão
