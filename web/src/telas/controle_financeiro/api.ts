@@ -2,7 +2,7 @@ import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
   Analises, Base, Cartao, CategorizacaoCartaoCorpo, Conciliacao, ConfirmacaoMovimentoCorpo, Dashboard, EdicaoCartaoCorpo, EdicaoLancamentoCorpo, EdicaoMovimentoCorpo,
-  Extratos, IpcaPessoalV2, NovoLancamentoCorpo, OpcoesCartao, OpcoesExtrato, OpcoesLancamento, RespostaLancamento, Tabelas,
+  Extratos, IpcaPessoalV2, NovaCestaIpcaCorpo, NovoLancamentoCorpo, OpcoesCartao, OpcoesCestaIpca, OpcoesExtrato, OpcoesLancamento, RespostaLancamento, Tabelas,
 } from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
@@ -140,3 +140,10 @@ export const editarLancamentoCartao = (corpo: EdicaoCartaoCorpo) =>
   postarJson<RespostaLancamento>(`${RAIZ_CARTAO}/editar`, corpo)
 export const categorizarCartao = (corpo: CategorizacaoCartaoCorpo) =>
   postarJson<RespostaLancamento>(`${RAIZ_CARTAO}/categorizar`, corpo)
+
+// Cesta do IPCA Pessoal v2: grava uma cesta nova (só acréscimo), como o dono, com o token de escrita.
+const RAIZ_IPCA = "/api/configuracoes/controle-financeiro/ipca-v2"
+
+export const buscarOpcoesCestaIpca = () => buscarJson<OpcoesCestaIpca>(`${RAIZ_IPCA}/opcoes`)
+export const criarCestaIpca = (corpo: NovaCestaIpcaCorpo) =>
+  postarJson<RespostaLancamento>(`${RAIZ_IPCA}/cesta`, corpo)

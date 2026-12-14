@@ -80,9 +80,10 @@ describe("aba IPCA Pessoal v2", () => {
     expect(pre.textContent).toContain('"mes_base": "2021-12"')
   })
 
-  it("avisa que criar ou atualizar a cesta continua no Streamlit", async () => {
+  it("oferece o formulário da cesta, fechado, e não fala mais em Streamlit", async () => {
     await abrir()
-    expect(screen.getByText("Criar ou atualizar a cesta continua no Streamlit.")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "🧺 Criar nova cesta pessoal" })).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByText(/Streamlit/)).toBeNull()
   })
 
   it("erro da API mostra a falha e o botão para tentar de novo", async () => {
