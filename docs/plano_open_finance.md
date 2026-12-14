@@ -88,10 +88,24 @@ do dono.
    `PLUGGY_ITEM_IDS` no `.env`; transações saem de `GET /v2/transactions`
    (cursor `next`), porque o `GET /transactions` antigo dá 410 em aplicação nova
    e sai do ar em 31/12/2026.
-2. **Migration + gravação** — `supabase_unificado/schema/092_open_finance.sql`
-   (`open_finance_items`, índice único em `transactions`), bruto no armazém,
-   gravação idempotente, categorização reaproveitando `card_categorization.classify`
-   e as regras do extrato. `--dry-run` por padrão.
+2. **Gravação da conta corrente, sem migration** — mudou em 14/12/2026 depois
+   de olhar o banco: `transactions` não tem `external_id`, e toda a lógica do
+   cartão (fatura, orçamento, IPCA pessoal) reconhece o cartão importado só por
+   `source='csv'`. Então:
+   - A conta corrente entra pelo **mesmo caminho do extrato em PDF**
+     (`bank_statement_movements` → `transactions` com `source='import'`), com
+     `origem_arquivo='open_finance:pluggy'`. Mesma classificação por regras,
+     mesma conciliação com lançamento manual, mesma trava de importação.
+   - Identidade: o hash da linha sai do id da Pluggy (`pluggy:<id>`), não do
+     texto. Se o banco reescrever a descrição, não duplica.
+   - Regras que evitam contar duas vezes: só `POSTED`; data de corte obrigatória
+     e depois do último extrato em PDF gravado; par provável com lançamento
+     manual fica esperando conferência (não grava); falha na conciliação não
+     grava nada.
+   - Dia da transação no horário de Brasília (UTC-3); meia-noite UTC é "só o dia".
+   - Script: `--a-partir-de AAAA-MM-DD` simula; com `--gravar`, grava.
+   - Fica para depois: **cartão** (precisa decidir como entra ao lado do CSV),
+     tabela `open_finance_items` e **bruto no armazém local**.
 3. **Sincronização diária local** — tarefa agendada no PC (como as rotinas de
    vitrine), data de corte e trava na importação PDF/CSV.
 4. **Tela na web** — Configurações > Atualização de dados > Open Finance: estado da
@@ -103,4 +117,4 @@ do dono.
 - Criar a conta no Meu Pluggy e conectar os bancos (consentimento é dele).
 - Pôr as credenciais no `.env`.
 - Decidir a data de corte e se a conta PJ fica fora.
-- Aplicar a migration no Supabase e liberar espaço, se faltar.
+- Escolher a data de corte da conta corrente (dia seguinte ao último extrato em PDF).

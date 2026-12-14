@@ -718,9 +718,12 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             "vincula ao lançamento existente em vez de criar outro. Depois de gravado, o "
             "movimento se revisa na aba Tabelas do Controle Financeiro: corrige descrição, "
             "direção, categoria e valor, ou confirma o pendente e guarda a regra para as "
-            "próximas importações.",
+            "próximas importações. A conta corrente também pode chegar pelo Open Finance "
+            "(Meu Pluggy), por um script local que passa pelo mesmo caminho e pelas mesmas "
+            "regras, só a partir de uma data de corte posterior ao último PDF.",
             (
                 "Extrato do banco em PDF",
+                "Ou Open Finance (script local, depois da data de corte)",
                 "Prévia revisável antes de gravar",
                 "Classificação automática por regras",
                 "Vínculo com lançamento manual",
