@@ -1,6 +1,6 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Banco, Categorias, Confianca, DadosMercado, Documentacao, FaturaTela, FiltroRestricoes, Geral, Mapa, PreviaFatura,
+  Banco, Categorias, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, Mapa, PreviaExtrato, PreviaFatura,
   RespostaCriacao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, Restricoes, Secoes, Seguranca,
   TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
@@ -90,3 +90,28 @@ export const corrigirPagamentosFatura = (conta: string) =>
 /** Apaga os lançamentos CSV da fatura: a API só aceita com `confirmar: true`. */
 export const limparFatura = (conta: string, vencimento: string) =>
   postarJson<RespostaGravacao & { apagados: number }>(`${FATURA}/limpar`, { conta, vencimento, confirmar: true })
+
+// -- 🔁 Atualização de dados → 🏦 Extrato bancário ----------------------------------
+
+const EXTRATO = "/api/configuracoes/importacao/extrato"
+
+/** O PDF, o banco e o que a pessoa editou: a API relê o arquivo a cada pedido. */
+export interface PedidoExtrato extends ArquivoLido {
+  banco: string
+  edicoes: EdicaoExtrato[]
+  data_saldo: string | null
+  valor_saldo: number | null
+}
+
+export const buscarExtrato = () => buscarJson<ExtratoTela>(EXTRATO)
+export const previaExtrato = (arquivo: ArquivoLido, banco: string) =>
+  postarJson<PreviaExtrato>(`${EXTRATO}/previa`, { ...arquivo, banco })
+/** Todo par proposto vem marcado, menos os `desmarcar` (como as caixas do Streamlit). */
+export const conciliarExtrato = (pedido: PedidoExtrato, desmarcar: number[]) =>
+  postarJson<ConciliacaoExtrato>(`${EXTRATO}/conciliacao`, { ...pedido, desmarcar })
+/**
+ * `vincular`: os pares marcados na última conciliação; `assinatura`: a dela (`null` se não veio).
+ * A API refaz a conciliação e recusa a importação se os pares mudaram desde então.
+ */
+export const importarExtrato = (pedido: PedidoExtrato, vincular: number[], assinatura: string | null) =>
+  postarJson<RespostaGravacao>(`${EXTRATO}/importar`, { ...pedido, vincular, assinatura })

@@ -769,6 +769,11 @@ def _category_type(category: dict) -> str:
 #: Rótulo da opção "sem categoria" nos seletores das telas de extrato.
 ROTULO_PENDENTE = "Pendente"
 
+#: Recusas de :func:`import_bank_statement_rows` que a pessoa resolve sozinha e
+#: por isso aparecem na tela como vieram; as demais (modo mock, banco ou conta
+#: de movimentação faltando) viram frase neutra.
+MENSAGENS_DO_USUARIO = frozenset({"Extrato sem linhas validas.", "Nada para importar."})
+
 _TIPO_NA_TELA = {
     "income": "receita",
     "expense": "despesa",
@@ -832,6 +837,37 @@ def rotulo_da_linha(row: dict, rotulo_por_id: dict[str, str]) -> str:
         if cid and str(cid) in rotulo_por_id:
             return rotulo_por_id[str(cid)]
     return ROTULO_PENDENTE
+
+
+def aplicar_edicoes(rows: list[dict], edicoes: list[dict], cat_por_rotulo: dict[str, dict]) -> list[dict]:
+    """Linhas do extrato com o que a pessoa editou na prévia.
+
+    ``edicoes[i]`` traz ``descricao``, ``direcao``, ``valor`` e ``categoria`` (o
+    rótulo de :func:`rotulos_de_categoria`) da linha ``rows[i]``. Mora em core
+    porque duas telas fazem a mesma conta: a prévia do Streamlit e a da web.
+    Categoria que não está entre os rótulos vira pendente; ela nunca é
+    resolvida pelo nome.
+    """
+    final_rows: list[dict] = []
+    for base, e in zip(rows, edicoes):
+        row = {**base}
+        row["descricao_original"] = str(e.get("descricao") or "")[:500]
+        row["direcao"] = str(e.get("direcao") or base.get("direcao") or "saida")
+        row["valor"] = round(float(e.get("valor") or 0.0), 2)
+        cat = cat_por_rotulo.get(str(e.get("categoria") or ROTULO_PENDENTE))
+        if cat:
+            row["categoria_id"] = cat["id"]
+            row["categoria_nome"] = cat["nome"]
+            row["categoria_sugerida_texto"] = cat["nome"]
+            row["status_classificacao"] = "confirmada"
+            row["confianca_classificacao"] = 1.0
+        else:
+            row["categoria_id"] = None
+            row["categoria_sugerida_texto"] = None
+            row["status_classificacao"] = "pendente"
+            row["confianca_classificacao"] = 0.0
+        final_rows.append(row)
+    return final_rows
 
 
 def _find_category(

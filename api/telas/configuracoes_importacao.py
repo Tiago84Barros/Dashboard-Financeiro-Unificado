@@ -12,8 +12,9 @@ from datetime import date
 from typing import Annotated, Any, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from api import configuracoes_extrato as ext
 from api import configuracoes_importacao as imp
 from api.seguranca_escrita import exigir_token
 from api.telas.configuracoes_geral import SEM_DONO
@@ -26,6 +27,11 @@ T = TypeVar("T")
 Conteudo = Annotated[str, StringConstraints(min_length=1, max_length=7_000_000)]
 Nome = Annotated[str, StringConstraints(min_length=1, max_length=255)]
 Conta = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
+Banco = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+#: Valor em reais: finito e com teto, para nenhum número absurdo chegar ao banco.
+Reais = Annotated[float, Field(allow_inf_nan=False, ge=-1e12, le=1e12)]
+#: Um extrato de um mês tem centenas de linhas; o teto só barra abuso.
+MAX_LINHAS = 5000
 
 
 def _rodar(acao: Callable[[], T]) -> T:
@@ -66,6 +72,68 @@ class Limpar(Corpo):
     vencimento: date
     #: Apaga os lançamentos CSV da fatura: a tela pede confirmação explícita.
     confirmar: Literal[True]
+
+
+class Edicao(Corpo):
+    """O que a pessoa pode mudar numa linha da prévia, como no Streamlit."""
+
+    descricao: Annotated[str, StringConstraints(max_length=1000)]
+    direcao: Literal["entrada", "saida"]
+    valor: Reais
+    categoria: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+
+
+class ExtratoPrevia(Corpo):
+    banco: Banco
+    nome: Nome
+    conteudo: Conteudo
+
+
+class ExtratoEditado(ExtratoPrevia):
+    edicoes: Annotated[list[Edicao], Field(min_length=1, max_length=MAX_LINHAS)]
+    data_saldo: date | None = None
+    valor_saldo: Reais | None = None
+
+
+class ExtratoConciliacao(ExtratoEditado):
+    #: Índices que a pessoa desmarcou. Como as caixas do Streamlit, todo par
+    #: proposto nasce marcado; um índice que deixou de ter par (a edição mudou
+    #: o valor) não faz mal e é ignorado.
+    desmarcar: Annotated[list[Annotated[int, Field(ge=0)]], Field(max_length=MAX_LINHAS)] = []
+
+
+class ExtratoImportar(ExtratoEditado):
+    vincular: Annotated[list[Annotated[int, Field(ge=0)]], Field(max_length=MAX_LINHAS)]
+    #: A assinatura da conciliação que a tela mostrou; ``null`` quando ela não veio.
+    assinatura: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")] | None
+
+
+def _edicoes(corpo: ExtratoEditado) -> list[dict]:
+    return [e.model_dump() for e in corpo.edicoes]
+
+
+@router.get("/extrato")
+def extrato() -> dict[str, Any]:
+    return _rodar(ext.contexto)
+
+
+@router.post("/extrato/previa", dependencies=[Depends(exigir_token)])
+def extrato_previa(corpo: ExtratoPrevia) -> dict[str, Any]:
+    return _rodar(lambda: ext.montar_previa(corpo.banco, corpo.nome, corpo.conteudo))
+
+
+@router.post("/extrato/conciliacao", dependencies=[Depends(exigir_token)])
+def extrato_conciliacao(corpo: ExtratoConciliacao) -> dict[str, Any]:
+    return _rodar(lambda: ext.montar_conciliacao(
+        corpo.banco, corpo.nome, corpo.conteudo, _edicoes(corpo),
+        corpo.data_saldo, corpo.valor_saldo, corpo.desmarcar))
+
+
+@router.post("/extrato/importar", dependencies=[Depends(exigir_token)])
+def extrato_importar(corpo: ExtratoImportar) -> dict[str, Any]:
+    return _rodar(lambda: ext.importar(
+        corpo.banco, corpo.nome, corpo.conteudo, _edicoes(corpo),
+        corpo.data_saldo, corpo.valor_saldo, corpo.vincular, corpo.assinatura))
 
 
 @router.get("/fatura")

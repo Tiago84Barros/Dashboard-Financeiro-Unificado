@@ -12,8 +12,10 @@ import pandas as pd
 import streamlit as st
 
 from core.bank_statement_import import (
+    MENSAGENS_DO_USUARIO,
     ROTULO_PENDENTE,
     SUPPORTED_BANKS,
+    aplicar_edicoes,
     get_bank_statement_categories,
     import_bank_statement_rows,
     preview_bank_statement_pdf,
@@ -22,8 +24,8 @@ from core.bank_statement_import import (
 )
 from core.conciliacao_bancaria import (
     JANELA_DIAS,
-    conferir_saldo,
-    impacto_no_saldo,
+    ROTULO_FORCA,
+    conferencia_da_previa,
     preparar_conciliacao,
     ultimas_conferencias,
 )
@@ -169,15 +171,11 @@ def _render_diagnostics(parsed: dict) -> None:
         st.warning("O PDF parece ser escaneado ou uma imagem; não foi possível ler o texto.")
 
 
-# Mensagens que descrevem o arquivo do usuário (e que ele consegue corrigir).
-_MENSAGENS_DO_USUARIO = {"Extrato sem linhas validas.", "Nada para importar."}
-
-
 def _mostrar_falha(result: dict) -> None:
     """Falha de importação: problema do arquivo fica na tela; configuração,
     conta técnica e banco viram frase neutra e registro para o administrador."""
     msg = result.get("message") or "Falha ao importar extrato."
-    if result.get("errors") or msg in _MENSAGENS_DO_USUARIO:
+    if result.get("errors") or msg in MENSAGENS_DO_USUARIO:
         st.error(msg)
         return
     st.error("Não foi possível importar o extrato agora.")
@@ -188,31 +186,13 @@ def _mostrar_falha(result: dict) -> None:
 
 
 def _linhas_finais(rows: list[dict], edited: pd.DataFrame, cat_por_rotulo: dict) -> list[dict]:
-    """Linhas do extrato com o que o usuário editou na prévia."""
-    final_rows: list[dict] = []
-    for idx, base in enumerate(rows):
-        e = edited.iloc[idx]
-        row = {**base}
-        row["descricao_original"] = str(e["Descrição"] or "")[:500]
-        row["direcao"] = str(e["Direção"] or base.get("direcao") or "saida")
-        row["valor"] = round(float(e["Valor (R$)"] or 0.0), 2)
-        cat = cat_por_rotulo.get(str(e["Categoria"] or ROTULO_PENDENTE))
-        if cat:
-            row["categoria_id"] = cat["id"]
-            row["categoria_nome"] = cat["nome"]
-            row["categoria_sugerida_texto"] = cat["nome"]
-            row["status_classificacao"] = "confirmada"
-            row["confianca_classificacao"] = 1.0
-        else:
-            row["categoria_id"] = None
-            row["categoria_sugerida_texto"] = None
-            row["status_classificacao"] = "pendente"
-            row["confianca_classificacao"] = 0.0
-        final_rows.append(row)
-    return final_rows
-
-
-_FORCA = {"forte": "par forte", "possivel": "par possível — confira"}
+    """Linhas do extrato com o que o usuário editou na prévia (regra em core)."""
+    edicoes = [
+        {"descricao": e["Descrição"], "direcao": e["Direção"],
+         "valor": e["Valor (R$)"], "categoria": e["Categoria"]}
+        for _, e in edited.iloc[:len(rows)].iterrows()
+    ]
+    return aplicar_edicoes(rows, edicoes, cat_por_rotulo)
 
 
 def _md(texto: str) -> str:
@@ -275,7 +255,7 @@ def _render_conciliacao(final_rows: list[dict], parsed: dict) -> tuple[dict[int,
                 f"{_fmt_date(r.get('data_movimento'))} · {r.get('descricao_original') or '-'} · "
                 f"{fmt_moeda(r.get('valor'))}  ↔  "
                 f"{'previsto, vence' if v.get('previsto') else 'manual'} {_fmt_date(v['data'])} · "
-                f"{v['descricao'] or '(sem descrição)'} ({_FORCA[v['forca']]})"
+                f"{v['descricao'] or '(sem descrição)'} ({ROTULO_FORCA[v['forca']]})"
             )
             if st.checkbox(_md(rotulo), value=True, key=f"conciliacao_vinc_{idx}_{v['transaction_id']}"):
                 escolhidos[idx] = v["transaction_id"]
@@ -283,17 +263,9 @@ def _render_conciliacao(final_rows: list[dict], parsed: dict) -> tuple[dict[int,
         st.caption("Nenhum movimento deste extrato tem par entre os lançamentos manuais "
                    f"da conta (mesmo valor, até {JANELA_DIAS} dias de diferença).")
 
-    if valor_saldo is None or data_saldo is None or ctx.get("saldo_app") is None:
+    conf = conferencia_da_previa(final_rows, ctx, escolhidos, data_saldo, valor_saldo)
+    if conf is None:
         return escolhidos, None
-
-    marcadas = [
-        {**r, "ja_importado": i in ja,
-         "vincular_transaction_id": escolhidos.get(i),
-         "vincular_previsto": bool(escolhidos.get(i)) and bool(vinculos.get(i, {}).get("previsto"))}
-        for i, r in enumerate(final_rows)
-    ]
-    a_lancar, pendente = impacto_no_saldo(marcadas, data_saldo)
-    conf = conferir_saldo(float(valor_saldo), ctx["saldo_app"], a_lancar, pendente)
 
     k1, k2, k3 = st.columns(3, gap="small")
     with k1:
