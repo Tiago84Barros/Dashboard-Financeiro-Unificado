@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
-  acoesFixture, alertasFixture, chatGeralFixture, chatsDeClasse, baseInvFixture, exteriorFixture, fiisFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, valuationPortfolioFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
+  acoesFixture, alertasFixture, chatGeralFixture, chatsDeClasse, baseInvFixture, editorPrecoMedioFixture, exteriorFixture, fiisFixture, tesouroFixture, desempenhoFixture, posicoesFixture, desempenhoVazioFixture, mockarApi, stressFixture, stressIndisponivelFixture, valuationPortfolioFixture, visaoGeralFixture, visaoGeralSemPosicoesFixture,
 } from "@/test/investimentos"
 import { moeda } from "@/lib/format"
 import { Analise } from "./Analise"
@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 const abaAnalise = baseInvFixture.abas.find((a) => a.id === "analise")!
 
 const montar = (corpos: Record<string, unknown> = {}) => {
-  mockarApi({ "visao-geral": visaoGeralFixture, "chat-geral": chatGeralFixture, ...chatsDeClasse, desempenho: desempenhoFixture, posicoes: posicoesFixture, exterior: exteriorFixture, tesouro: tesouroFixture, stress: stressFixture, "valuation-portfolio": valuationPortfolioFixture, ...corpos })
+  mockarApi({ "visao-geral": visaoGeralFixture, "chat-geral": chatGeralFixture, ...chatsDeClasse, desempenho: desempenhoFixture, posicoes: posicoesFixture, exterior: exteriorFixture, tesouro: tesouroFixture, stress: stressFixture, "valuation-portfolio": valuationPortfolioFixture, "preco-medio": editorPrecoMedioFixture, ...corpos })
   return render(<Analise aba={abaAnalise} />)
 }
 
@@ -115,7 +115,8 @@ describe("Análise › Visão Geral", () => {
 
   it("notas, avisos e detalhe técnico", async () => {
     montar()
-    expect(await screen.findByText(visaoGeralFixture.nota_pendente)).toBeInTheDocument()
+    expect(await screen.findByText(/Proventos indisponíveis no momento\./)).toBeInTheDocument()
+    expect(screen.queryByText(/ainda está no Streamlit/)).toBeNull()
     expect(screen.queryByText(/chat da carteira continua no Streamlit/)).toBeNull()
     expect(screen.getByText(/Proventos indisponíveis no momento\./).closest("ul")).toHaveAttribute("aria-label", "Avisos")
     const detalhe = screen.getByText("Sem cotações ao vivo: valores pelas cotações do snapshot XP.").closest("details")!
@@ -163,7 +164,9 @@ describe("Análise › Visão Geral", () => {
     const destaques = screen.getByRole("heading", { name: "🏆 Destaques da Carteira" })
     expect(posicoes.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(titulo.compareDocumentPosition(destaques) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByText("O editor de preço médio ainda está no Streamlit.")).toBeInTheDocument()
+    const editor = await screen.findByText(/Preço médio informado por você · 1 ativo/)
+    expect(titulo.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText(/editor de preço médio ainda está no Streamlit/)).toBeNull()
   })
 })
 

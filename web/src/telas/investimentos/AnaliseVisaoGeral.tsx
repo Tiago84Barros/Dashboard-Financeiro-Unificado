@@ -10,6 +10,7 @@ import { corDoTom } from "@/lib/tons"
 import { buscarAnaliseVisaoGeral } from "./api"
 import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { ChatCarteiraGeral } from "./ChatCarteira"
+import { EditorPrecoMedio } from "./EditorPrecoMedio"
 import { AnalisePosicoes } from "./AnalisePosicoes"
 import { DetalhesTecnicos } from "./Risco"
 import { ValuationPortfolio } from "./ValuationPortfolio"
@@ -86,9 +87,7 @@ function Conteudo({ v }: { v: VisaoGeralInvest }) {
           </div>
         )}
       </Secao>
-      <p className="mt-3 text-xs" style={suave}>{v.nota_pendente}</p>
-
-      {v.tem_posicoes && <><AnaliseDesempenho /><AnalisePosicoes /><ValuationPortfolio /></>}
+      {v.tem_posicoes && <><AnaliseDesempenho /><AnalisePosicoes /><ValuationPortfolio /><EditorPrecoMedio /></>}
 
       {v.info_sem_posicoes && <p className="mt-4 text-sm" style={{ color: "var(--cor-info)" }}>{v.info_sem_posicoes}</p>}
 

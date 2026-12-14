@@ -175,7 +175,6 @@ export interface VisaoGeralInvest {
   concentracao_classe: BarraClasse[]
   concentracao_setor: BarraClasse[]
   vazios: { alocacao: string; posicoes: string; setor: string }
-  nota_pendente: string
   avisos: string[]; detalhes: string[]
 }
 
