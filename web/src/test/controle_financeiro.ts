@@ -1,5 +1,5 @@
 import type {
-  Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, OpcoesExtrato, OpcoesLancamento, Tabelas,
+  Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, OpcoesCartao, OpcoesExtrato, OpcoesLancamento, Tabelas,
 } from "@/telas/controle_financeiro/tipos"
 
 export { mockarApi } from "./cnpj"
@@ -153,6 +153,7 @@ export const cartaoSintetica: Cartao = {
   meta: { fonte_rotulo: "Modo mock", fonte_tom: "alerta" },
   vazio: false,
   a_revisar: 0,
+  a_revisar_linhas: [],
   filtros: { ano: 2026, mes: 12, final: "Todos", categoria: "Todas", tipo: "Todos", texto: "", parceladas: false, valor_minimo: 0 },
   padroes: { ano: 2026, mes: 12 },
   opcoes: {
@@ -209,9 +210,12 @@ export const cartaoSintetica: Cartao = {
   ],
   lancamentos: {
     linhas: [
-      { id: 11, vencimento: "2026-12-10", compra: "2026-11-28", final: "1111", tipo: "Compra", descricao: "MERCADO EXEMPLO", categoria: "Mercado", parcela: "", recorrencia: "Recorrente", valor_fatura: 200, origem: "fatura" },
-      { id: 12, vencimento: "2026-12-10", compra: "2026-12-02", final: "2222", tipo: "Estorno", descricao: "ESTORNO EXEMPLO", categoria: "Casa", parcela: "", recorrencia: "—", valor_fatura: -80, origem: "fatura" },
-      { id: 13, vencimento: null, compra: null, final: "1111", tipo: "Compra", descricao: "LOJA EXEMPLO ELETRO", categoria: "Casa", parcela: "3/10", recorrencia: "—", valor_fatura: null, origem: "manual" },
+      { id: 11, vencimento: "2026-12-10", compra: "2026-11-28", final: "1111", tipo: "Compra", descricao: "MERCADO EXEMPLO", categoria: "Mercado", parcela: "", recorrencia: "Recorrente", valor_fatura: 200, origem: "fatura",
+        edicao: { descricao: "MERCADO EXEMPLO", categoria_id: "c1", conta_id: "k1", conta: "Cartão Teste", valor: 200, parcela_atual: 1, parcela_total: 1, status: "settled" } },
+      { id: 12, vencimento: "2026-12-10", compra: "2026-12-02", final: "2222", tipo: "Estorno", descricao: "ESTORNO EXEMPLO", categoria: "Casa", parcela: "", recorrencia: "—", valor_fatura: -80, origem: "fatura",
+        edicao: { descricao: "ESTORNO EXEMPLO", categoria_id: "c2", conta_id: "k1", conta: "Cartão Teste", valor: 80, parcela_atual: 1, parcela_total: 1, status: "settled" } },
+      { id: 13, vencimento: null, compra: null, final: "1111", tipo: "Compra", descricao: "LOJA EXEMPLO ELETRO", categoria: "Casa", parcela: "3/10", recorrencia: "—", valor_fatura: null, origem: "manual",
+        edicao: { descricao: "LOJA EXEMPLO ELETRO", categoria_id: null, conta_id: null, conta: "Sem cartão", valor: null, parcela_atual: 3, parcela_total: 10, status: "pending" } },
     ],
     total: 3,
     limite: 500,
@@ -302,4 +306,15 @@ export const opcoesExtratoSintetica: OpcoesExtrato = {
   direcoes: ["entrada", "saida"],
   status_revisaveis: ["pendente", "sugerida"],
   valor_maximo: 1_000_000_000,
+}
+
+/** Opções sintéticas do editor da fatura: ids e nomes inventados. */
+export const opcoesCartaoSintetica: OpcoesCartao = {
+  categorias: [{ id: "c1", nome: "Mercado" }, { id: "c2", nome: "Casa" }],
+  cartoes: [{ id: "k1", nome: "Cartão Teste" }, { id: "k2", nome: "Cartão Teste 2" }],
+  aviso_sem_cartao: null,
+  status: ["pending", "settled"],
+  rotulo_revisao: "A revisar",
+  categorias_revisao: ["Casa", "Mercado"],
+  valor_maximo: 1e9,
 }

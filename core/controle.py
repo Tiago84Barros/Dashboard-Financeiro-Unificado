@@ -392,7 +392,9 @@ _SQL_TRANSACOES_CARTAO = """
         t.installment_group::text          AS installment_group,
         COALESCE(c.name, 'Sem categoria')  AS category_name,
         COALESCE(ac.name, 'Sem conta')     AS account_name,
-        COALESCE(ac.type, '')              AS account_type
+        COALESCE(ac.type, '')              AS account_type,
+        t.category_id::text                AS category_id,
+        t.account_id::text                 AS account_id
     FROM   transactions t
     LEFT JOIN accounts   ac ON ac.id = t.account_id
     LEFT JOIN categories c  ON c.id  = t.category_id
@@ -1863,7 +1865,9 @@ def get_transacoes_cartao_credito_estrito() -> list:
             "status": r.status,
             "source": getattr(r, "source", None) or "manual",
             "categoria": r.category_name,
+            "categoria_id": getattr(r, "category_id", None),
             "conta": r.account_name,
+            "conta_id": getattr(r, "account_id", None),
             "account_type": getattr(r, "account_type", ""),
             "payment_date": getattr(r, "payment_date", None),
             "data_compra": compra,

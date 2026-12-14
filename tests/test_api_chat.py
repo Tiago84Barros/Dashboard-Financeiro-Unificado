@@ -194,6 +194,8 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/configuracoes/controle-cnpj/lancamento/excluir",
                                 "/api/configuracoes/controle-cnpj/previsto/baixa",
                                 "/api/configuracoes/controle-cnpj/previsto/excluir",
+                                "/api/configuracoes/controle-financeiro/cartao/categorizar",
+                                "/api/configuracoes/controle-financeiro/cartao/editar",
                                 "/api/configuracoes/controle-financeiro/extrato/confirmar",
                                 "/api/configuracoes/controle-financeiro/extrato/editar",
                                 "/api/configuracoes/controle-financeiro/lancamento/atualizar",

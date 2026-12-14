@@ -1,8 +1,8 @@
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Analises, Base, Cartao, Conciliacao, ConfirmacaoMovimentoCorpo, Dashboard, EdicaoLancamentoCorpo, EdicaoMovimentoCorpo,
-  Extratos, IpcaPessoalV2, NovoLancamentoCorpo, OpcoesExtrato, OpcoesLancamento, RespostaLancamento, Tabelas,
+  Analises, Base, Cartao, CategorizacaoCartaoCorpo, Conciliacao, ConfirmacaoMovimentoCorpo, Dashboard, EdicaoCartaoCorpo, EdicaoLancamentoCorpo, EdicaoMovimentoCorpo,
+  Extratos, IpcaPessoalV2, NovoLancamentoCorpo, OpcoesCartao, OpcoesExtrato, OpcoesLancamento, RespostaLancamento, Tabelas,
 } from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
@@ -131,3 +131,12 @@ export const editarMovimento = (corpo: EdicaoMovimentoCorpo) =>
   postarJson<RespostaLancamento>(`${RAIZ_EXT}/editar`, corpo)
 export const confirmarMovimento = (corpo: ConfirmacaoMovimentoCorpo) =>
   postarJson<RespostaLancamento>(`${RAIZ_EXT}/confirmar`, corpo)
+
+// Edição da fatura do cartão: edita um lançamento ou categoriza os "A revisar", como o dono, com o token de escrita.
+const RAIZ_CARTAO = "/api/configuracoes/controle-financeiro/cartao"
+
+export const buscarOpcoesCartao = () => buscarJson<OpcoesCartao>(`${RAIZ_CARTAO}/opcoes`)
+export const editarLancamentoCartao = (corpo: EdicaoCartaoCorpo) =>
+  postarJson<RespostaLancamento>(`${RAIZ_CARTAO}/editar`, corpo)
+export const categorizarCartao = (corpo: CategorizacaoCartaoCorpo) =>
+  postarJson<RespostaLancamento>(`${RAIZ_CARTAO}/categorizar`, corpo)

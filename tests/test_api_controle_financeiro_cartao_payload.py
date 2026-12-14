@@ -51,7 +51,7 @@ def leitor(monkeypatch):
     return estado
 
 
-CHAVES = {"meta", "vazio", "a_revisar", "filtros", "padroes", "opcoes", "sem_resultado", "kpis", "categorias",
+CHAVES = {"meta", "vazio", "a_revisar", "a_revisar_linhas", "filtros", "padroes", "opcoes", "sem_resultado", "kpis", "categorias",
           "estabelecimentos", "parcelas", "fora_do_consumo", "evolucao", "lancamentos",
           "insights", "avisos"}
 
@@ -330,7 +330,7 @@ def test_lancamentos_ordem_colunas_e_rotulos(leitor):
                               _tx(11, "ASSINATURA TESTE", 30, date(2026, 6, 10))]
     linhas = cf.montar_cartao(2026, 5, mes="todos")["lancamentos"]["linhas"]
     assert set(linhas[0]) == {"id", "vencimento", "compra", "final", "tipo", "descricao", "categoria",
-                              "parcela", "recorrencia", "valor_fatura", "origem"}
+                              "parcela", "recorrencia", "valor_fatura", "origem", "edicao"}
     venc = [x["vencimento"] for x in linhas]
     assert venc == sorted(venc, reverse=True)
     assert linhas[0]["vencimento"] == "2026-06-10" and linhas[0]["compra"] == "2026-06-05"
@@ -421,3 +421,42 @@ def test_decimal_date_timestamp_e_nan_nao_quebram_o_json(leitor):
     assert "7" in ids or 7 in ids
     linha = next(x for x in r["lancamentos"]["linhas"] if x["descricao"] == "LOJA DECIMAL")
     assert linha["compra"] == "2026-05-02" and linha["vencimento"] == "2026-05-10"
+
+
+# ── edição da fatura e categorização (campos que os editores da web leem) ────
+
+def test_edicao_traz_campos_gravados_com_magnitude_e_ids(leitor):
+    txs = _txs()
+    txs[2] = {**txs[2], "categoria_id": "cat-compras", "conta_id": "conta-cc"}
+    leitor["txs"] = txs
+    linhas = cf.montar_cartao(2026, 5, mes="todos")["lancamentos"]["linhas"]
+    nb = next(x for x in linhas if x["descricao"] == "NOTEBOOK TESTE")
+    assert nb["edicao"] == {
+        "descricao": txs[2]["descricao"], "categoria_id": "cat-compras", "conta_id": "conta-cc",
+        "conta": "Cartao Teste", "valor": 500.0, "parcela_atual": 3, "parcela_total": 10,
+        "status": "settled",
+    }
+    pg = next(x for x in linhas if x["descricao"] == "PAGAMENTO FATURA")
+    # Sem id no leitor (categoria ausente no banco), o campo sai None, nunca "nan".
+    assert pg["edicao"]["categoria_id"] is None and pg["edicao"]["conta_id"] is None
+    assert pg["edicao"]["valor"] == 300.0
+    json.dumps(linhas)
+
+
+def test_a_revisar_linhas_maior_valor_primeiro_e_ignora_filtro(leitor):
+    leitor["txs"] = _txs() + [
+        _tx(20, "LOJA TESTE PEQUENA", 15, ABR, categoria=REVIEW_SENTINEL),
+        _tx(21, "LOJA TESTE GRANDE", 80, ABR, categoria=REVIEW_SENTINEL),
+    ]
+    # O filtro de maio não esconde os pendentes de abril: a lista é de toda a base.
+    r = cf.montar_cartao(2026, 5, mes=5)
+    assert r["a_revisar"] == 2
+    assert r["a_revisar_linhas"] == [
+        {"id": "21", "compra": "2026-04-05", "descricao": "LOJA TESTE GRANDE", "valor": 80.0},
+        {"id": "20", "compra": "2026-04-05", "descricao": "LOJA TESTE PEQUENA", "valor": 15.0},
+    ]
+
+
+def test_a_revisar_linhas_vazia_sem_lancamento(leitor):
+    leitor["txs"] = []
+    assert cf.montar_cartao(2026, 5)["a_revisar_linhas"] == []

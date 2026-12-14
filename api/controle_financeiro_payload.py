@@ -747,6 +747,47 @@ def _evolucao_cartao(df: pd.DataFrame) -> list[dict]:
             for _, r in mensal.iterrows()]
 
 
+def _id_ou_none(valor: Any) -> str | None:
+    return None if valor is None or pd.isna(valor) else str(valor)
+
+
+def _magnitude(valor: Any) -> float | None:
+    """Módulo do valor com 2 casas; ausente ou NaN vira ``None`` (o editor pede o valor)."""
+    numero = _num(valor)
+    return None if numero is None else round(abs(numero), 2)
+
+
+def _edicao_cartao(bruto: pd.Series) -> dict:
+    """Os campos gravados que o editor da fatura mostra, como ``_editor_cartao_detalhado``.
+
+    ``valor`` é a magnitude: o sinal original fica no banco e o servidor o preserva.
+    """
+    return {
+        "descricao": str(bruto.get("descricao") or ""),
+        "categoria_id": _id_ou_none(bruto.get("categoria_id")),
+        "conta_id": _id_ou_none(bruto.get("conta_id")),
+        "conta": str(bruto.get("conta") or "Sem cartão"),
+        "valor": _magnitude(bruto.get("valor_original")),
+        "parcela_atual": int(bruto.get("installment_current") or 1),
+        "parcela_total": int(bruto.get("installment_total") or 1),
+        "status": str(bruto.get("status") or "settled"),
+    }
+
+
+def _a_revisar_cartao(df_all: pd.DataFrame) -> list[dict]:
+    """Lançamentos "A revisar", como o painel de categorização da view: maior valor primeiro."""
+    if df_all.empty:
+        return []
+    pend = (df_all[df_all["categoria"] == REVIEW_SENTINEL]
+            .sort_values("valor_abs", ascending=False)
+            .head(LIMITE_LANCAMENTOS_CARTAO))
+    return [{
+        "id": _id_json(r["id"]), "compra": _dia_iso(r["data_compra"]),
+        "descricao": str(r.get("estabelecimento") or r.get("descricao") or ""),
+        "valor": _num(r["valor_abs"]),
+    } for _, r in pend.iterrows()]
+
+
 def _lancamentos_cartao(df: pd.DataFrame) -> dict:
     """Tabela detalhada: o quadro da view (modo leitura), mais ``id`` e as datas em ISO."""
     detalhe = ordenar_lancamentos_cartao(df)
@@ -758,7 +799,7 @@ def _lancamentos_cartao(df: pd.DataFrame) -> dict:
             "tipo": linha["Tipo"], "descricao": linha["Descrição"],
             "categoria": linha["Categoria"], "parcela": linha["Parcela"],
             "recorrencia": linha["Recorrência"], "valor_fatura": _num(linha["Valor fatura"]),
-            "origem": linha["Origem"],
+            "origem": linha["Origem"], "edicao": _edicao_cartao(bruto),
         } for (_, bruto), (_, linha) in zip(
             detalhe.head(LIMITE_LANCAMENTOS_CARTAO).iterrows(),
             tabela.head(LIMITE_LANCAMENTOS_CARTAO).iterrows(), strict=True)],
@@ -812,6 +853,7 @@ def montar_cartao(
         "meta": _meta_fonte("mock" if settings.MOCK_MODE else "real"),
         "vazio": df_all.empty,
         "a_revisar": 0 if df_all.empty else int((df_all["categoria"] == REVIEW_SENTINEL).sum()),
+        "a_revisar_linhas": _a_revisar_cartao(df_all),
         "filtros": f,
         "padroes": dict(zip(("ano", "mes"), _padroes_cartao(df_all, ref_ano, ref_mes))),
         "opcoes": opcoes,
