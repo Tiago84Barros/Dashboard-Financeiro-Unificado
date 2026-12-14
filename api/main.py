@@ -27,6 +27,7 @@ from api.telas import (
     configuracoes_seguranca,
     controle_cnpj,
     controle_financeiro,
+    controle_financeiro_cartao,
     controle_financeiro_extrato,
     controle_financeiro_lancamento,
     dashboard_geral,
@@ -48,6 +49,7 @@ ROTEADORES: list[APIRouter] = [
     configuracoes_estrategia.router, configuracoes_editores.router,
     configuracoes_alocacao.router, configuracoes_carteira_padrao.router,
     controle_financeiro_lancamento.router, controle_financeiro_extrato.router,
+    controle_financeiro_cartao.router,
     seguranca_escrita.router, chat.router,
 ]
 

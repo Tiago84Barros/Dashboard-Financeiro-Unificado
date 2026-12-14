@@ -1,7 +1,7 @@
 import { StrictMode } from "react"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cartaoSintetica, mockarApi } from "@/test/controle_financeiro"
+import { cartaoSintetica, mockarApi, opcoesCartaoSintetica } from "@/test/controle_financeiro"
 import { Cartao } from "./Cartao"
 import type { Cartao as Dados } from "./tipos"
 
@@ -15,10 +15,10 @@ const n = (s: string | null) => (s ?? "").replace(/ /g, " ")
 const com = (resto: Partial<Dados>): Dados => ({ ...cartaoSintetica, ...resto })
 
 async function abrir(dados: Dados = cartaoSintetica) {
-  const api = mockarApi({ cartao: dados })
+  const api = mockarApi({ cartao: dados, opcoes: opcoesCartaoSintetica })
   render(<Cartao ano={2026} mes={12} />)
   await screen.findByText("Cartão de Crédito")
-  await screen.findByText(/continuam no Streamlit/)
+  await screen.findByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")
   // Os filtros entram um instante depois do corpo (a aba guarda a última resposta num efeito).
   if (!dados.vazio) await screen.findByLabelText("Ano")
   return api
@@ -27,6 +27,8 @@ async function abrir(dados: Dados = cartaoSintetica) {
 const ultima = (api: ReturnType<typeof mockarApi>) => api.ultima("cartao")!.searchParams
 /** Só as buscas da aba (o chat do cartão tem rota própria). */
 const daAba = (api: ReturnType<typeof mockarApi>) => api.chamadas.filter((u) => u.pathname.endsWith("/cartao"))
+/** O editor da fatura também tem um campo Categoria: os filtros se leem pelo grupo deles. */
+const filtros = () => within(screen.getByRole("group", { name: "Filtros do cartão" }))
 
 beforeEach(() => { window.location.hash = "#/controle_financeiro?aba=cartao_credito" })
 afterEach(() => vi.unstubAllGlobals())
@@ -37,13 +39,20 @@ describe("aba Cartão de Crédito: estados", () => {
     expect(screen.getByRole("heading", { name: "Cartão de Crédito" })).toBeTruthy()
     expect(screen.getByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")).toBeTruthy()
     expect(screen.getByText("Modo mock")).toBeTruthy()
-    expect(screen.getByText(/^Categorizar e editar lançamentos continuam no Streamlit\.$/)).toBeTruthy()
+    expect(screen.queryByText(/Streamlit/)).toBeNull()
     expect(screen.queryByText(/a categorizar/)).toBeNull()
   })
 
-  it("avisa quantos lançamentos esperam categoria (feito no Streamlit)", async () => {
-    await abrir(com({ a_revisar: 4 }))
-    expect(screen.getByText(/4 lançamento\(s\) a categorizar \(feito no Streamlit\)\./)).toBeTruthy()
+  it("avisa quantos lançamentos esperam categoria e abre o painel para categorizar", async () => {
+    await abrir(com({ a_revisar: 4, a_revisar_linhas: [{ id: 21, compra: "2026-12-01", descricao: "LOJA TESTE", valor: 50 }] }))
+    expect(screen.getByText("🏷️ 4 lançamento(s) a categorizar")).toBeTruthy()
+    expect(await screen.findByRole("button", { name: "Salvar categorizações" })).toBeTruthy()
+  })
+
+  it("a tabela detalhada ganha o editor da fatura logo abaixo", async () => {
+    await abrir()
+    expect(screen.getByText("Editar lançamento da fatura")).toBeTruthy()
+    expect(await screen.findByRole("button", { name: "Salvar alterações" })).toBeTruthy()
   })
 
   it("sem fatura importada: pede a importação e não mostra filtros nem seções", async () => {
@@ -86,7 +95,7 @@ describe("aba Cartão de Crédito: estados", () => {
     // Os insights ficam logo abaixo do resumo (o que o usuário precisa ver primeiro), antes dos gráficos.
     expect(titulos).toEqual(["Cartão de Crédito", "Resumo executivo da fatura", "Insights automáticos",
       "Gráficos principais", "Compras parceladas", "Tarifas, estornos e pagamentos",
-      "Evolução mensal dos gastos no cartão", "Tabela detalhada de lançamentos"])
+      "Evolução mensal dos gastos no cartão", "Tabela detalhada de lançamentos", "Editar lançamento da fatura"])
     const insights = screen.getByRole("heading", { level: 2, name: "Insights automáticos" }).closest("section")!
     expect(within(insights).getByRole("list", { name: "Insights automáticos" })).toBeTruthy()
   })
@@ -100,7 +109,7 @@ describe("aba Cartão de Crédito: estados", () => {
     expect(screen.queryByText(/Nenhuma fatura importada/)).toBeNull()
     expect(screen.queryByText(/Nada com estes filtros/)).toBeNull()
     // O cabeçalho e o aviso fixo não dependem da resposta.
-    expect(screen.getByText(/continuam no Streamlit/)).toBeTruthy()
+    expect(screen.getByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")).toBeTruthy()
   })
 
   it("sem totais, sem 'vazio' e sem 'sem_resultado' (resposta incoerente): trata como filtro sem resultado", async () => {
@@ -124,7 +133,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     expect((screen.getByLabelText("Ano") as HTMLSelectElement).value).toBe("2026")
     expect((screen.getByLabelText("Mês de referência") as HTMLSelectElement).value).toBe("12")
     expect((screen.getByLabelText("Final do cartão") as HTMLSelectElement).value).toBe("Todos")
-    expect((screen.getByLabelText("Categoria") as HTMLSelectElement).value).toBe("Todas")
+    expect((filtros().getByLabelText("Categoria") as HTMLSelectElement).value).toBe("Todas")
     expect((screen.getByLabelText("Tipo de lançamento") as HTMLSelectElement).value).toBe("Todos")
     expect(screen.getByLabelText("Buscar por descrição")).toBeTruthy()
     expect(screen.getByLabelText("Apenas parceladas")).toBeTruthy()
@@ -135,7 +144,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     const api = await abrir()
     fireEvent.change(await screen.findByLabelText("Final do cartão"), { target: { value: "2222" } })
     await waitFor(() => expect(ultima(api).get("final")).toBe("2222"))
-    fireEvent.change(await screen.findByLabelText("Categoria"), { target: { value: "Mercado" } })
+    fireEvent.change(await filtros().findByLabelText("Categoria"), { target: { value: "Mercado" } })
     await waitFor(() => expect(ultima(api).get("categoria")).toBe("Mercado"))
     fireEvent.change(await screen.findByLabelText("Tipo de lançamento"), { target: { value: "estorno" } })
     await waitFor(() => expect(ultima(api).get("tipo")).toBe("estorno"))
@@ -188,7 +197,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_ano=2025"
     const api = mockarApi({ cartao: cartaoSintetica })
     render(<Cartao ano={2026} mes={12} />)
-    await screen.findByText(/continuam no Streamlit/)
+    await screen.findByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")
     const ano = (await screen.findByLabelText("Ano")) as HTMLSelectElement
     expect(ano.value).toBe("2025")
     expect(daAba(api)).toHaveLength(1)
@@ -205,7 +214,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     // Link com ano e mês na URL: o filtro mostra o da URL; ao limpar a URL, volta ao padrão da resposta.
     expect((await screen.findByLabelText("Ano") as HTMLSelectElement).value).toBe("2026")
     expect((screen.getByLabelText("Mês de referência") as HTMLSelectElement).value).toBe("3")
-    expect(api.chamadas.every((u) => u.searchParams.get("ano") === "2026" && u.searchParams.get("mes") === "3")).toBe(true)
+    expect(daAba(api).every((u) => u.searchParams.get("ano") === "2026" && u.searchParams.get("mes") === "3")).toBe(true)
     window.location.hash = "#/controle_financeiro?aba=cartao_credito"
     await waitFor(() => expect((screen.getByLabelText("Ano") as HTMLSelectElement).value).toBe("2025"))
     expect((screen.getByLabelText("Mês de referência") as HTMLSelectElement).value).toBe("8")
@@ -215,7 +224,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_tipo=lixo"
     const api = mockarApi({ cartao: cartaoSintetica })
     render(<Cartao ano={2026} mes={12} />)
-    await screen.findByText(/continuam no Streamlit/)
+    await screen.findByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")
     expect(ultima(api).get("tipo")).toBe("lixo")
   })
 
@@ -223,7 +232,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_ano=abc&c_mes=13&c_min=-5&c_parc=0"
     const api = mockarApi({ cartao: cartaoSintetica })
     render(<Cartao ano={2026} mes={12} />)
-    await screen.findByText(/continuam no Streamlit/)
+    await screen.findByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")
     expect([...ultima(api).keys()].sort()).toEqual(["ref_ano", "ref_mes"])
     expect(daAba(api)).toHaveLength(1)
   })
@@ -232,17 +241,17 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     window.location.hash = `#/controle_financeiro?aba=cartao_credito&c_busca=${"a".repeat(300)}`
     const api = mockarApi({ cartao: cartaoSintetica })
     render(<Cartao ano={2026} mes={12} />)
-    await screen.findByText(/continuam no Streamlit/)
+    await screen.findByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")
     expect(ultima(api).get("texto")).toBe("a".repeat(200))
   })
 
   it("trocar o mês do topo busca de novo com o novo mês", async () => {
     const api = mockarApi({ cartao: cartaoSintetica })
     const { rerender } = render(<Cartao ano={2026} mes={12} />)
-    await screen.findByText(/continuam no Streamlit/)
+    await screen.findByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")
     rerender(<Cartao ano={2026} mes={11} />)
     await waitFor(() => expect(ultima(api).get("ref_mes")).toBe("11"))
-    await within(document.body).findByText(/continuam no Streamlit/)
+    await within(document.body).findByText("Controle mensal da fatura, categorias de consumo, parcelas, estornos e tarifas.")
   })
 })
 
