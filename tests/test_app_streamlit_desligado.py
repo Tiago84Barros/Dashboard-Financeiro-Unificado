@@ -100,3 +100,14 @@ def test_o_atalho_do_modo_legado_liga_a_variavel_antes_do_streamlit():
     liga = texto.index("set APP4_STREAMLIT_LEGADO=1")
     roda = texto.index("streamlit run app.py")
     assert liga < roda
+
+
+def test_o_atalho_do_modo_legado_usa_porta_propria():
+    """Um Streamlit comum na 8501 roda sem o modo legado; reaproveitá-lo
+    deixaria o usuário no aviso de desligado (achado do Codex no #936)."""
+    from pathlib import Path
+
+    texto = Path("scripts/abrir_streamlit_legado.bat").read_text(encoding="utf-8")
+    assert "8501" not in texto
+    assert "--server.port=8502" in texto
+    assert "localhost:8502/_stcore/health" in texto

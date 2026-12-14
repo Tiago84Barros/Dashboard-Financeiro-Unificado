@@ -6,18 +6,20 @@ REM carteira de acoes da B3, as analises por IA e os relatorios do analista,
 REM o mapa de correlacao dos FIIs, "Medir agora" e "Registrar decisao".
 REM Usa o mesmo banco de sempre (.env).
 REM
-REM Se o legado ja estiver no ar, so abre o navegador; senao sobe o servidor e
-REM o Streamlit abre o navegador sozinho. Fechar esta janela encerra o legado.
+REM Usa a porta 8502, so dele: um Streamlit comum na 8501 roda sem o modo
+REM legado e mostraria apenas o aviso de desligado. Se o legado ja estiver no
+REM ar, so abre o navegador; senao sobe o servidor e o Streamlit abre o
+REM navegador sozinho. Fechar esta janela encerra o legado.
 
 set APP4_STREAMLIT_LEGADO=1
 
 title Dashboard Financeiro (Streamlit legado)
 cd /d "%~dp0.."
 
-curl -s -o nul -m 2 http://localhost:8501/_stcore/health
+curl -s -o nul -m 2 http://localhost:8502/_stcore/health
 if not errorlevel 1 (
-    echo O app ja esta rodando. Abrindo o navegador...
-    start "" http://localhost:8501
+    echo O modo legado ja esta rodando. Abrindo o navegador...
+    start "" http://localhost:8502
     exit /b 0
 )
 
@@ -29,9 +31,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo Iniciando o Streamlit legado em http://localhost:8501 ...
+echo Iniciando o Streamlit legado em http://localhost:8502 ...
 echo O app oficial e a versao web: scripts\abrir_app_web.bat
 echo Para encerrar, feche esta janela.
 echo.
-py -3.12 -m streamlit run app.py --server.port=8501 --server.headless=false
+py -3.12 -m streamlit run app.py --server.port=8502 --server.headless=false
 pause
