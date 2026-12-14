@@ -1086,16 +1086,29 @@ def test_o_portao_de_aprovacao_da_b3_usa_a_regra_compartilhada_do_sinal():
     comparação antiga (`p >= alpha` reprova) APROVAVA silenciosamente
     tanto `None` quanto `nan`, que não são p-valores."""
     import ast
+    from pathlib import Path
 
+    # A regra saiu da tela para core/b3_aprovacao_segmento.py, que a web
+    # também usa; a tela só delega.
+    caminho = Path(__file__).parents[1] / "core" / "b3_aprovacao_segmento.py"
+    arvore = ast.parse(caminho.read_text(encoding="utf-8"))
     aprovado = next(
-        no for no in ast.walk(_arvore_da_tela_b3())
-        if isinstance(no, ast.FunctionDef) and no.name == "_aprovado")
+        no for no in ast.walk(arvore)
+        if isinstance(no, ast.FunctionDef) and no.name == "aprovado")
     chamadas = {no.func.id for no in ast.walk(aprovado)
                 if isinstance(no, ast.Call) and isinstance(no.func, ast.Name)}
     assert "sinal_significante" in chamadas, (
         "o portao voltou a decidir sobre o p-valor do sinal por conta "
         f"propria -- chamadas encontradas: {sorted(chamadas)}"
     )
+
+    tela = next(
+        no for no in ast.walk(_arvore_da_tela_b3())
+        if isinstance(no, ast.FunctionDef) and no.name == "_aprovado")
+    atributos = {no.func.attr for no in ast.walk(tela)
+                 if isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute)}
+    assert "aprovado" in atributos, (
+        "a tela voltou a ter uma copia propria da regra de aprovacao")
 
 
 # ── Rodada 5 da Task 6 (N-6): a legenda tem que cobrir os TRES desfechos ──

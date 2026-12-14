@@ -69,6 +69,7 @@ import numpy as np
 import pandas as pd
 
 from core import b3_selecao as _selecao
+from core.b3_aprovacao_segmento import margem_pct
 from core.b3_holdings_health import classify_cycle
 from core.b3_precos_saneamento import limites_winsor
 from core.b3_quality_floor import apply_with_substitution
@@ -226,14 +227,13 @@ FORA_DO_PIT = (
 # ── aprovação PIT ───────────────────────────────────────────────────────────
 
 def _margem_pct(valor: float, referencia: float) -> float:
-    """Espelho de `views/portfolio_b3._margem_pct`: 0 quando não há base."""
+    """A margem da tela (`core.b3_aprovacao_segmento.margem_pct`), que esta
+    conta espelha; aqui o valor que não vira número também dá 0."""
     try:
         v, r = float(valor), float(referencia)
     except (TypeError, ValueError):
         return 0.0
-    if not (np.isfinite(v) and np.isfinite(r)) or r <= 0:
-        return 0.0
-    return (v / r - 1.0) * 100.0
+    return margem_pct(v, r)
 
 
 def _corte_ate_safra(df: pd.DataFrame, ano_inicio: int, safra: int) -> pd.DataFrame:

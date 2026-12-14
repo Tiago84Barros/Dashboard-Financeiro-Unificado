@@ -2745,9 +2745,15 @@ def test_series_medidas_nao_usa_a_tabela_de_hoje():
     chamadas = {no.func.id for no in ast.walk(grafico)
                 if isinstance(no, ast.Call) and isinstance(no.func, ast.Name)}
     assert {"_grafico_barras", "_grafico_acumulado", "_render_acumulado",
-            "acumulado_das_safras"} <= chamadas
+            "acumulado_medido"} <= chamadas
     fonte = ast.get_source_segment(caminho.read_text(encoding="utf-8"), grafico)
-    assert "completas" not in fonte.split("acumulado_das_safras(", 1)[1].split(")", 1)[0]
+    assert "completas" not in fonte.split("acumulado_medido(", 1)[1].split(")", 1)[0]
+    # O núcleo (lido também pela web) encadeia só as séries medidas.
+    import inspect
+
+    from core.b3_safras_tela import acumulado_medido
+    assert 'acumulado_das_safras(medidas.get("series")' in inspect.getsource(
+        acumulado_medido)
 
 
 def test_medicoes_gravadas_reproduzem_o_acumulado_medido():
@@ -2931,7 +2937,11 @@ def test_legenda_do_acumulado_nomeia_a_selic_pela_meta():
     m = v.series_medidas(_medicao_com_selic_pela_meta(), None)
     acum = acumulado_das_safras(m["series"])
     assert "safra 2025, 2026-02 e 2026-03" in v.legenda_medidas(acum, m)
-    assert "frase_selic_pela_meta(" in inspect.getsource(v._render_acumulado)
+    assert "cartoes_acumulado(" in inspect.getsource(v._render_acumulado)
+    from core.b3_safras_tela import cartoes_acumulado
+    assert "frase_selic_pela_meta(" in inspect.getsource(cartoes_acumulado)
+    selic = [c for c in cartoes_acumulado(acum, m) if "meta do ano" in c["ajuda"]]
+    assert selic and "safra 2025, 2026-02 e 2026-03" in selic[0]["ajuda"]
     assert "meta do ano" in v._AJUDA_ACUMULADO["selic"]
 
 
@@ -3016,7 +3026,11 @@ def test_render_safras_usa_a_tabela_medida_e_so_cai_para_a_reconstrucao_sem_ela(
     topo quando não há medição da líder, e segue alimentando o Bloco 3."""
     fonte = (RAIZ / "views" / "portfolio_b3_safras.py").read_text(encoding="utf-8")
     trecho = ast.get_source_segment(fonte, _funcao_da_view("render_safras"))
-    assert "tabela_m = tabela_medida(medidas)" in trecho
+    assert "topo_da_estrategia(medidas, estrategia)" in trecho
+    import inspect
+
+    from core.b3_safras_tela import topo_da_estrategia
+    assert "tabela_m = tabela_medida(medidas)" in inspect.getsource(topo_da_estrategia)
     assert trecho.index("_render_topo_medido(medidas, tabela_m,") < trecho.index(
         "_render_topo_reconstruido(resumo, tabela)")
     assert "fontes = _carregar_fontes_expectativa(medidas)" in trecho

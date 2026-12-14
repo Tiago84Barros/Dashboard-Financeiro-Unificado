@@ -135,7 +135,7 @@ def test_barras_e_acumulado_tem_a_rota_de_valor():
     nomes = [tr.name for tr in saf._grafico_barras_medidas(m).data]
     assert nomes[0] == "Rota de valor"
     assert {"Líder de cada segmento", "Nota + fatores", "Pesos iguais"} <= set(nomes)
-    acum = saf.acumulado_das_safras(m["series"])
+    acum = saf.acumulado_medido(m)
     assert "rota_valor" in acum["series"]
 
 

@@ -176,6 +176,51 @@ export interface NotaFatoresB3 {
 }
 
 /** Contrato de `/api/empresas-b3/criacao/rodar`: nada é gravado. */
+/** Topo da seção safra a safra para uma estratégia (api/empresas_b3_safras). */
+export interface TopoSafrasB3 {
+  medido: boolean
+  aviso: string | null
+  legenda: string
+  cartoes: CartaoRotaB3[]
+  tabela: RotaValorB3["tabela"]
+  rodape: string[]
+  detalhe: string | null
+  com_grafico: boolean
+  detalhe_peso: string | null
+  aviso_peso: string | null
+}
+
+export interface GraficoSafrasB3 {
+  rotulo_ano: string
+  rotulo_acumulado: string
+  barras: {
+    medidas: boolean
+    pontos: { safra: number; serie: string; valor: number }[]
+    ordem: string[]
+    cores: Record<string, string>
+    legenda: string
+  }
+  acumulado: {
+    pontos: { data: string; serie: string; valor: number }[]
+    ordem: string[]
+    cores: Record<string, string>
+    legenda_linha: string
+    cartoes: CartaoRotaB3[]
+    legenda: string
+  } | null
+  avisos: string[]
+}
+
+/** Seção "🗂️ Desempenho safra a safra", o Bloco 1 do Streamlit. */
+export interface SafrasB3 {
+  titulo: string
+  vazio: string | null
+  aviso_base?: string | null
+  topo_lider: TopoSafrasB3 | null
+  topo_rota: TopoSafrasB3 | null
+  grafico: GraficoSafrasB3 | null
+}
+
 export interface ResultadoCriacaoB3 {
   avisos: string[]
   detalhes: string[]
@@ -184,6 +229,7 @@ export interface ResultadoCriacaoB3 {
   n_segmentos: number
   rota_valor: RotaValorB3 | null
   nota_fatores: NotaFatoresB3 | null
+  safras?: SafrasB3 | null
   execucao: string
   gerado_em: string
 }
