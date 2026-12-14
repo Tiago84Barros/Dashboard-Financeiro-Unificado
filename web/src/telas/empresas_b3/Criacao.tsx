@@ -1,24 +1,28 @@
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
+import { GraficoBarras } from "@/kit/GraficoBarras"
+import { GraficoLinha } from "@/kit/GraficoLinha"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna, Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
+import { percentual } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarCriacaoB3, buscarEstadoCriacaoB3, rodarCriacaoB3 } from "./api"
 import type {
-  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, NotaFatoresB3, ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3,
-  ValorControleB3,
+  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, GraficoSafrasB3, NotaFatoresB3, ParametroCriacaoB3,
+  ResultadoCriacaoB3, RotaValorB3, SafrasB3, TopoSafrasB3, ValorControleB3,
 } from "./tipos"
 
 // Aba 🚀 Criação de Portfólio de Empresas B3 (etapas 6c1 e 3b). Monta a
 // configuração e gera o portfólio no servidor, sem gravar nada. Selo do perfil,
 // quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
-// core/b3_geracao_runner); a estratégia líder de cada segmento e salvar a
-// carteira-padrão seguem no Streamlit.
+// core/b3_geracao_runner); o desempenho safra a safra vem pronto de
+// api/empresas_b3_safras. A estratégia líder de cada segmento, salvar a
+// carteira-padrão e a expectativa das safras (Bloco 3) seguem no Streamlit.
 
 type Valores = Record<string, ValorControleB3>
 
@@ -300,6 +304,7 @@ function Resultado({ r, textos, estrategia, escolher }: {
       )}
       {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
       {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
+      {r.safras && <SecaoSafras s={r.safras} estrategia={estrategia} />}
       <DetalhesTecnicos detalhes={r.detalhes} />
     </section>
   )
@@ -444,6 +449,107 @@ function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
                   idLinha={(l) => String(l["Ticker"] ?? Object.values(l)[0])} />
         </div>
       )}
+    </section>
+  )
+}
+
+const NOTA_EXPECTATIVA = "A expectativa das safras (o que esperar daqui para a frente e o Rank-IC por ano) ainda está apenas no modo antigo."
+const formatarPct = (v: number | null) => percentual(v)
+const eixoPct = (v: number) => `${v}%`
+const eixoReais = (v: number) => `R$ ${v.toFixed(2)}`
+const formatarReais = (v: number | null) => (v === null || Number.isNaN(v) ? SEM_DADO : `R$ ${formatoCasas(2).format(v)}`)
+
+/** Pontos longos (categoria, série, valor) viram uma linha por categoria. */
+function pivotar<K extends string>(pontos: ({ serie: string; valor: number } & Record<K, string | number>)[], chave: K) {
+  const linhas = new Map<string | number, Record<string, number | string | null>>()
+  for (const p of pontos) {
+    const cat = p[chave]
+    const linha = linhas.get(cat) ?? { [chave]: cat }
+    linha[p.serie] = p.valor
+    linhas.set(cat, linha)
+  }
+  return [...linhas.values()]
+}
+
+function seriesDe(ordem: string[], cores: Record<string, string>, pontos: { serie: string }[]) {
+  const presentes = new Set(pontos.map((p) => p.serie))
+  return ordem.filter((s) => presentes.has(s)).map((s) => ({ chave: s, nome: s, cor: cores[s] }))
+}
+
+/** O gráfico do Streamlit: ano a ano (barras) ou o R$ 1 encadeado (linha). */
+function GraficoSafras({ g }: { g: GraficoSafrasB3 }) {
+  const [visao, setVisao] = useState<"ano" | "acumulado">("ano")
+  const acumulado = visao === "acumulado" ? g.acumulado : null
+  const opcoes: ["ano" | "acumulado", string][] = [["ano", g.rotulo_ano], ...(g.acumulado ? [["acumulado", g.rotulo_acumulado] as ["acumulado", string]] : [])]
+  return (
+    <div className="mt-4">
+      <div role="radiogroup" aria-label="Ver o desempenho" className="flex flex-wrap gap-2 text-sm">
+        {opcoes.map(([chave, rotulo]) => (
+          <button key={chave} type="button" role="radio" aria-checked={visao === chave} onClick={() => setVisao(chave)}
+                  className="rounded-md border px-3 py-1" style={visao === chave ? { ...caixa, fontWeight: 600 } : { ...borda, ...suave }}>
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {(g.barras.medidas || acumulado) && <Avisos avisos={g.avisos} />}
+      {acumulado ? (
+        <>
+          <div className="mt-3">
+            <GraficoLinha rotulo={g.rotulo_acumulado} dados={pivotar(acumulado.pontos, "data")} categoria="data"
+                          series={seriesDe(acumulado.ordem, acumulado.cores, acumulado.pontos)}
+                          formatar={formatarReais} formatarEixo={eixoReais} altura={380} />
+          </div>
+          <p className="mt-2 text-xs" style={suave}>{acumulado.legenda_linha}</p>
+          <Cartoes cartoes={acumulado.cartoes} prefixo="safras-acum" />
+          <p className="mt-2 text-xs" style={suave}><TextoSimples texto={acumulado.legenda} /></p>
+        </>
+      ) : (
+        <>
+          <div className="mt-3">
+            <GraficoBarras rotulo={g.rotulo_ano} dados={pivotar(g.barras.pontos, "safra")} categoria="safra"
+                           series={seriesDe(g.barras.ordem, g.barras.cores, g.barras.pontos)}
+                           formatar={formatarPct} formatarEixo={eixoPct} altura={380} />
+          </div>
+          <p className="mt-2 text-xs" style={suave}><TextoSimples texto={g.barras.legenda} /></p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function TopoSafras({ topo }: { topo: TopoSafrasB3 }) {
+  const tabela = topo.tabela
+  return (
+    <>
+      {topo.aviso && <Avisos avisos={[topo.aviso]} />}
+      <p className="mt-1 text-xs" style={suave}><TextoSimples texto={topo.legenda} /></p>
+      <Cartoes cartoes={topo.cartoes} prefixo="safras" />
+      {tabela && tabela.linhas.length > 0 && (
+        <div className="mt-3">
+          <Tabela rotulo="Desempenho safra a safra" colunas={colunasDaSecao(tabela)} linhas={tabela.linhas}
+                  idLinha={(l) => String(l["Safra"] ?? Object.values(l)[0])} />
+        </div>
+      )}
+      {topo.rodape.map((r, i) => <p key={i} className="mt-2 text-xs" style={suave}><TextoSimples texto={r} /></p>)}
+    </>
+  )
+}
+
+/** Seção "🗂️ Desempenho safra a safra" (Bloco 1). O topo segue a estratégia
+ *  escolhida: a rota mede a rota; a nota + fatores, como no Streamlit, mede a líder. */
+function SecaoSafras({ s, estrategia }: { s: SafrasB3; estrategia: string }) {
+  const topo = estrategia === "rota_valor" ? s.topo_rota : s.topo_lider
+  const detalhes = [topo?.detalhe, topo?.detalhe_peso].filter((d): d is string => !!d)
+  return (
+    <section className="mt-6 border-t pt-4" style={borda} aria-label={s.titulo} data-testid="secao-safras">
+      <h3 className="text-sm font-bold">{s.titulo}</h3>
+      {s.aviso_base && <Avisos avisos={[s.aviso_base]} />}
+      {s.vazio && <p className="mt-2 text-sm" style={suave}>{s.vazio}</p>}
+      {topo && <TopoSafras topo={topo} />}
+      {topo?.com_grafico && s.grafico && <GraficoSafras g={s.grafico} />}
+      {topo && <p className="mt-3 text-xs" style={suave}>{NOTA_EXPECTATIVA}</p>}
+      {topo?.aviso_peso && <Avisos avisos={[topo.aviso_peso]} />}
+      <DetalhesTecnicos detalhes={detalhes} />
     </section>
   )
 }

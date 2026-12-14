@@ -8,15 +8,16 @@ O botão **Gerar portfólio B3** (:func:`rodar`) roda a mesma sequência da tela
 antiga, ``core.b3_geracao_runner`` (universo e seleção), e monta as duas
 carteiras do seletor de estratégia: a padrão "rota de valor"
 (``core.b3_rota_valor``) e a ampla "nota + fatores"
-(``core.b3_nota_fatores_tela``). Diferenças, de propósito:
+(``core.b3_nota_fatores_tela``). Monta também o "Desempenho safra a safra"
+(``api.empresas_b3_safras``). Diferenças, de propósito:
 
 - os preços mensais vêm só do armazém (``precos_mensais_do_armazem``): a web
   não busca no yfinance; sem preço, o aviso diz que faltou;
 - a web não grava a rodada (``persist_validation_run``): é leitura;
 - o parecer qualitativo por IA fica desligado: a API nunca chama LLM.
 
-Fica no Streamlit, por ora: a estratégia "Líder de cada segmento" e salvar a
-carteira-padrão (escrita). A API não
+Fica no Streamlit, por ora: a estratégia "Líder de cada segmento", salvar a
+carteira-padrão (escrita) e a expectativa das safras (Bloco 3). A API não
 registra lacuna: o que o Streamlit manda para a aba Restrições vai aqui em
 ``detalhes``.
 """
@@ -248,7 +249,8 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, A
     interrupcao: list[runner.Interrupcao] = []
     out: dict[str, Any] = {"avisos": avisos, "detalhes": detalhes, "erro": None,
                            "vazio": None, "n_segmentos": 0, "rota_valor": None,
-                           "nota_fatores": None, "execucao": uuid.uuid4().hex,
+                           "nota_fatores": None, "safras": None,
+                           "execucao": uuid.uuid4().hex,
                            "gerado_em": date.today().isoformat()}
     detalhes.append(NOTA_PRECOS)
     universo = runner.preparar_universo(
@@ -295,7 +297,30 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, A
     out["rota_valor"] = _rota_valor(geracao_b3.resultados or [], universo, perfil, out)
     out["nota_fatores"] = _nota_fatores(geracao_b3.resultados or [], geracao_b3.df_precos_all,
                                         geracao_b3.hist_batch, perfil, out)
+    out["safras"] = _safras(geracao_b3.resultados or [], geracao_b3.df_precos_all,
+                            universo, params, out)
     return out
+
+
+def _safras(resultados: list[dict], precos: pd.DataFrame | None, universo: Any,
+            params: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any]:
+    """A seção "Desempenho safra a safra", com a mesma base da tela antiga:
+    os segmentos aprovados ou, sem nenhum, todos os analisados."""
+    import api.empresas_b3_safras as saf
+    import core.b3_aprovacao_segmento as aprov
+    try:
+        base, sem_aprovados = aprov.base_das_safras(
+            list(resultados), params, int(pd.Timestamp.now().year))
+        secao = saf.secao(base, precos, selic_por_ano=universo.selic_hist,
+                          taxa_selic_aa=universo.taxa_selic_aa,
+                          detalhes=out["detalhes"])
+        secao["aviso_base"] = aprov.AVISO_SAFRAS_SEM_APROVADOS if sem_aprovados else None
+        return secao
+    except Exception as exc:  # noqa: BLE001 -- seção opcional, nomeada na tela
+        _log.warning("Desempenho safra a safra indisponível", exc_info=True)
+        out["detalhes"].append(f"Safras: {type(exc).__name__}.")
+        return {"titulo": saf.TITULO, "vazio": saf.FALHA, "aviso_base": None,
+                "topo_lider": None, "topo_rota": None, "grafico": None}
 
 
 def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
@@ -328,7 +353,8 @@ def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
         _log.warning("Falha ao gerar o portfólio B3", exc_info=True)
         out = {"avisos": [], "detalhes": [f"Geração do portfólio: {type(exc).__name__}."],
                "erro": AVISO_FALHA, "vazio": None, "n_segmentos": 0,
-               "rota_valor": None, "nota_fatores": None, "execucao": None,
+               "rota_valor": None, "nota_fatores": None, "safras": None,
+               "execucao": None,
                "gerado_em": date.today().isoformat()}
     _reserva(out)
     pronto = _json_seguro(out)

@@ -16,17 +16,21 @@ import plotly.express as px
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
+import core.b3_aprovacao_segmento as _aprovacao
 import core.b3_data as _db  # facade c/ feature flag MARKET_READ_SOURCE (default: legacy)
 import core.b3_geracao_carga as _carga
 import core.b3_geracao_runner as _runner
-import core.b3_selecao as _selecao
 import core.b3_troca_codigo as _troca
 import core.carteira_padrao_versoes as _versoes
 import core.criacao_portfolio_b3 as _criacao
 import core.pesos_por_score as _pps
 import views.portfolio_b3_nota_fatores as _nota_fatores
 import views.portfolio_b3_rota_valor as _rota_valor
-from core.b3_evidence import sinal_significante
+from core.b3_aprovacao_segmento import AVISO_SAFRAS_SEM_APROVADOS
+from core.b3_aprovacao_segmento import (  # noqa: F401 -- testes leem daqui
+    benjamini_hochberg as _benjamini_hochberg,
+)
+from core.b3_aprovacao_segmento import margem_pct as _margem_pct
 from core.b3_geracao_carga import (  # noqa: F401 -- reexportado
     _MIN_ADTV_COVERAGE,
     _MIN_MARKET_CAP_COVERAGE,
@@ -605,35 +609,10 @@ _pode_incluir_maior_participacao = _pps.pode_incluir_maior_participacao
 # Componentes UI
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _margem_pct(val: float, ref: float) -> float:
-    # NaN/inf em val/ref (NaN não satisfaz ref<=0) propagaria p/ alpha_selic_medio
-    if not (np.isfinite(val) and np.isfinite(ref)) or ref <= 0:
-        return 0.0
-    return (val / ref - 1) * 100
-
-
 def _rotulo_validacao_pit(res: dict) -> str:
     """Rótulo de aprovação: nunca valida PIT com cobertura medida parcial."""
     cobertura = res.get("pit_coverage_validacao") or PITCoverage()
     return _pit_rotulo_resultado(cobertura, "Validação")["titulo"]
-
-
-def _benjamini_hochberg(p_values: list[float]) -> list[float]:
-    """Q-values BH para controlar falsos positivos entre segmentos."""
-    if not p_values:
-        return []
-    clean = np.asarray([
-        min(max(float(value), 0.0), 1.0) if np.isfinite(value) else 1.0
-        for value in p_values
-    ])
-    order = np.argsort(clean)
-    ranked = clean[order]
-    m = len(clean)
-    adjusted = ranked * m / np.arange(1, m + 1)
-    adjusted = np.minimum.accumulate(adjusted[::-1])[::-1].clip(0.0, 1.0)
-    out = np.empty(m, dtype=float)
-    out[order] = adjusted
-    return out.tolist()
 
 
 def _status_seg(val_est: float, val_selic: float, val_ew: float,
@@ -2495,91 +2474,18 @@ def render(show_header: bool = True) -> None:
     # ── FILTROS DE APROVAÇÃO ──────────────────────────────────────────────────
     ano_atual = pd.Timestamp.now().year
 
-    _q_values = _benjamini_hochberg([
-        float(result.get("p_value_oos", 1.0)) for result in resultados
-    ])
-    for result, q_value in zip(resultados, _q_values):
-        result["q_value_oos"] = q_value
-        result["fdr_pass"] = q_value <= 0.10
+    _aprovacao.marcar_fdr(resultados)
 
     def _aprovado(res: dict) -> bool:
-        ultimo_lid_seg = max(res["ultimo_lid"].values()) if res["ultimo_lid"] else 0
-        recente = (ano_atual - 1 - ultimo_lid_seg) <= max_anos_lid
-
-        if criterio_modo == "economico":
-            # ── MODO BRASIL: critério ECONÔMICO primário, estatística como
-            # guarda-corpo. Calibrado para mercado instável e pobre em dados,
-            # onde exigir significância estatística reprova quase tudo (amplitude
-            # escassa) e o quant perde a vantagem de "tempos normais" (Abis).
-            if res.get("val_est", 0.0) <= 0:
-                return False
-            # Primário: bater a Selic no HISTÓRICO cheio pela margem (thr_selic).
-            m_selic_full = _margem_pct(res.get("val_est", 0.0), res.get("val_selic", 0.0))
-            if m_selic_full < thr_selic:
-                return False
-            # Segundo portão: bater também o ingênuo 1/N (Pesos Iguais). O
-            # Livro do Sistema Quant (cap. 9) define a aprovação como DOIS
-            # exames — "se a estratégia não bate a renda fixa por uma margem,
-            # não vale o risco; se toda a inteligência não supera dividir
-            # igualmente, a inteligência é decorativa" — e só aprova quem passa
-            # nos dois. O modo econômico lia apenas o primeiro: o controle
-            # "Margem mín. vs Pesos Iguais" ficava INERTE na tela, dando ao
-            # usuário a impressão de um piso que nunca era testado. Usa a janela
-            # cheia para casar com o teste vs Selic acima (mesma janela).
-            if usar_ew_como_criterio and res.get("val_ew", 0.0) > 0:
-                if _margem_pct(res.get("val_est", 0.0), res.get("val_ew", 0.0)) < thr_ew:
-                    return False
-            # Guarda-corpo estatístico: reprova só EVIDÊNCIA CONTRA — sinal
-            # claramente anti-preditivo. NÃO exige prova positiva de significância.
-            _ic = float(res.get("rank_ic_mean", float("nan")))
-            if np.isfinite(_ic) and _ic < -0.05:
-                return False
-        else:
-            # ── MODOS ESTATÍSTICOS: exigem poder preditivo POSITIVO + significância.
-            if res.get("val_est_oos", 0.0) <= 0:
-                return False
-            if int(res.get("rank_ic_years", 0)) < 2:
-                return False
-            if not np.isfinite(float(res.get("rank_ic_mean", float("nan")))):
-                return False
-            if float(res.get("rank_ic_mean")) <= 0:
-                return False
-            if usar_gate_sinal:
-                # Significância do SINAL (Rank-IC) — Grinold-Kahn, macro-neutra.
-                # Regra compartilhada: ausência de p-valor (sem dispersão entre
-                # os Rank-ICs anuais) NÃO aprova — num modo que exige prova
-                # positiva, "não deu para testar" não é prova — e também não é
-                # evidência contra: o segmento fica "🟡 Inconclusivo",
-                # nunca "❌ Reprovado (evidência contra)".
-                if not sinal_significante(res.get("p_value_ic")):
-                    return False
-            else:
-                # Significância do RETORNO de 24m + correção FDR.
-                if not res.get("fdr_pass", False):
-                    return False
-            # Consistência vs pares (Equal-Weight), piso opcional thr_ew.
-            m_ew = _margem_pct(res["val_est_oos"], res["val_ew_oos"])
-            if usar_ew_como_criterio and res["val_ew_oos"] > 0 and m_ew < thr_ew:
-                return False
-
-        # Teste de seleção (todos os modos): o excesso mensal sobre Pesos
-        # Iguais na validação, com intervalo. Antes o modo econômico podia
-        # aprovar segmento cuja escolha de líderes perdia do 1/N fora da
-        # amostra, porque só olhava a margem acumulada no histórico cheio.
-        if _selecao.reprova(res.get("selecao_excesso"), exigir_vantagem_selecao):
-            return False
-        if not recente:
-            return False
-        # Trilha de resiliência estrutural (Damodaran, opcional em qualquer modo):
-        # ROIC acima do risco-livre na média E na maioria dos anos.
-        if exigir_resiliencia:
-            _rs = float(res.get("roic_spread_mean", float("nan")))
-            _hr = float(res.get("roic_hit_rate", float("nan")))
-            if not np.isfinite(_rs) or _rs < thr_roic_spread:
-                return False
-            if np.isfinite(_hr) and _hr < 0.5:
-                return False
-        return True
+        # A regra mora em core/b3_aprovacao_segmento.py, que a web também
+        # usa para escolher a base das safras.
+        return _aprovacao.aprovado(
+            res, ano_atual=ano_atual, criterio_modo=criterio_modo,
+            usar_gate_sinal=usar_gate_sinal, thr_selic=thr_selic, thr_ew=thr_ew,
+            usar_ew_como_criterio=usar_ew_como_criterio,
+            exigir_vantagem_selecao=exigir_vantagem_selecao,
+            max_anos_lid=max_anos_lid, exigir_resiliencia=exigir_resiliencia,
+            thr_roic_spread=thr_roic_spread)
 
     aprovados  = [r for r in resultados if _aprovado(r)]
     reprovados = [r for r in resultados if not _aprovado(r)]
@@ -4202,9 +4108,7 @@ def _rota_revisao(
     if not aprovados:
         safras_base = resultados
         aviso_lacuna(
-            "Nenhum segmento foi aprovado nesta execução. As safras ano a ano "
-            "abaixo reconstroem os líderes de todos os segmentos analisados, o "
-            "mesmo conjunto de onde sai a composição para revisão.",
+            AVISO_SAFRAS_SEM_APROVADOS,
             codigo="tela.portfolio_b3.revisao_safras_sem_aprovados")
     _render_analises_da_carteira(
         resultados, aprovados, itens, df_precos_all,

@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AbaCriacaoB3 } from "./Criacao"
 import type { CriacaoSpecB3, EstadoCriacaoB3, ResultadoCriacaoB3 } from "./tipos"
 
+vi.mock("recharts", async (original) => {
+  const { comContainerFixo } = await import("@/test/recharts")
+  return comContainerFixo(await original<typeof import("recharts")>())
+})
+
 // Dados 100% sintéticos (repositório público): nada aqui é ticker, carteira ou número real.
 const estadoPadrao: EstadoCriacaoB3 = {
   perfil: { ativo: "Perfil Alfa", selo: "Perfil Alfa", tom: "positivo", alertas: [], personalizado: null },
@@ -206,9 +211,42 @@ const notaFatores = {
   },
 }
 
+const topo = (nome: string, com_grafico = true) => ({
+  medido: true, aviso: null, legenda: `Legenda do topo ${nome}.`,
+  cartoes: [{ titulo: `Cartão ${nome}`, valor: "+3,0 p.p.", delta: null, positivo: true, ajuda: "" }],
+  tabela: {
+    colunas: [
+      { chave: "Safra", rotulo: "Safra", casas: 0, ajuda: null },
+      { chave: "Retorno (%)", rotulo: "Retorno (%)", casas: 1, ajuda: "Ajuda do retorno." },
+    ],
+    linhas: [{ Safra: 2021, "Retorno (%)": 4.25 }],
+  },
+  rodape: [`Rodapé ${nome}.`], detalhe: `Detalhe ${nome}.`, com_grafico,
+  detalhe_peso: null, aviso_peso: null,
+})
+
+const safras = {
+  titulo: "🗂️ Desempenho safra a safra", vazio: null, aviso_base: null,
+  topo_lider: topo("líder"), topo_rota: topo("rota"),
+  grafico: {
+    rotulo_ano: "Ano a ano", rotulo_acumulado: "Acumulado (R$ 1)",
+    barras: {
+      medidas: true, legenda: "Legenda das barras.", ordem: ["Série A", "Série B"],
+      cores: { "Série A": "#111111", "Série B": "#222222" },
+      pontos: [{ safra: 2021, serie: "Série A", valor: 4.2 }, { safra: 2021, serie: "Série B", valor: 1.5 }],
+    },
+    acumulado: {
+      pontos: [{ data: "2022-04", serie: "Série A", valor: 1.04 }], ordem: ["Série A"], cores: { "Série A": "#111111" },
+      legenda_linha: "Legenda da linha.", legenda: "Legenda do acumulado.",
+      cartoes: [{ titulo: "Acumulado A", valor: "R$ 1,04", delta: null, positivo: null, ajuda: "" }],
+    },
+    avisos: ["Aviso do gráfico."],
+  },
+}
+
 const resultado: ResultadoCriacaoB3 = {
   avisos: ["Aviso da geração."], detalhes: ["Detalhe da geração."], erro: null, vazio: null,
-  n_segmentos: 3, rota_valor: rotaValor, nota_fatores: notaFatores, execucao: "abc123", gerado_em: "2026-01-02T03:04:05",
+  n_segmentos: 3, rota_valor: rotaValor, nota_fatores: notaFatores, safras, execucao: "abc123", gerado_em: "2026-01-02T03:04:05",
 }
 
 describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
@@ -313,5 +351,52 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     fireEvent.change(screen.getByLabelText("Aporte"), { target: { value: "2000" } })
     expect(screen.queryByTestId("resultado-b3")).not.toBeInTheDocument()
     expect(screen.getByText("Nenhuma geração ainda.")).toBeInTheDocument()
+  })
+
+  it("mostra as safras da estratégia escolhida e alterna o gráfico", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = within(await screen.findByTestId("secao-safras"))
+    expect(secao.getByText("🗂️ Desempenho safra a safra")).toBeInTheDocument()
+    expect(secao.getByText("Legenda do topo rota.")).toBeInTheDocument()
+    expect(secao.getByText("Rodapé rota.")).toBeInTheDocument()
+    expect(secao.getByText("4,3")).toBeInTheDocument()
+    expect(secao.getByText(/Aviso do gráfico/)).toBeInTheDocument()
+    expect(secao.getByText("Legenda das barras.")).toBeInTheDocument()
+    expect(secao.getByText(/apenas no modo antigo/)).toBeInTheDocument()
+    expect(secao.getByRole("radio", { name: "Ano a ano" })).toBeChecked()
+    fireEvent.click(secao.getByRole("radio", { name: "Acumulado (R$ 1)" }))
+    expect(secao.getByText("Legenda da linha.")).toBeInTheDocument()
+    expect(secao.getByTestId("kpi-safras-acum-0")).toHaveTextContent("R$ 1,04")
+    expect(secao.queryByText("Legenda das barras.")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("radio", { name: "Nota e fatores" }))
+    expect(within(screen.getByTestId("secao-safras")).getByText("Legenda do topo líder.")).toBeInTheDocument()
+  })
+
+  it("sem acumulado mostra só o ano a ano; sem gráfico no topo, nenhum seletor", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = {
+      ok: true, corpo: { ...resultado, safras: { ...safras, topo_rota: topo("rota", false), grafico: { ...safras.grafico, acumulado: null } } },
+    }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = within(await screen.findByTestId("secao-safras"))
+    expect(secao.queryByRole("radio", { name: "Ano a ano" })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("radio", { name: "Nota e fatores" }))
+    const outra = within(screen.getByTestId("secao-safras"))
+    expect(outra.getByRole("radio", { name: "Ano a ano" })).toBeChecked()
+    expect(outra.queryByRole("radio", { name: "Acumulado (R$ 1)" })).not.toBeInTheDocument()
+  })
+
+  it("mostra o vazio e o aviso da base das safras", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = {
+      ok: true, corpo: { ...resultado, safras: { ...safras, vazio: "Sem safra de teste.", aviso_base: "Aviso da base.", topo_lider: null, topo_rota: null, grafico: null } },
+    }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = within(await screen.findByTestId("secao-safras"))
+    expect(secao.getByText("Sem safra de teste.")).toBeInTheDocument()
+    expect(secao.getByText(/Aviso da base/)).toBeInTheDocument()
+    expect(secao.queryByText(/apenas no modo antigo/)).not.toBeInTheDocument()
   })
 })
