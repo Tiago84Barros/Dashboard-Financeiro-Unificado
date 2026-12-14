@@ -646,9 +646,10 @@ def resumida(analises, ctx: m.ContextoInvestidor, politica: dict | None,
 # -- portão fechado: o onboarding ---------------------------------------------
 
 ONBOARDING_KICKER = "Falta uma etapa para personalizar suas análises"
-ONBOARDING_ONDE = ("Na web, esta análise só lê. A estratégia se configura "
-                   "na aba 🧠 Inteligência dos Ativos do Streamlit; ao "
-                   "concluir, recarregue esta página.")
+# O mesmo "Onde resolver" do cartão do Streamlit (``cartao_onboarding``):
+# a web também configura a estratégia logo abaixo do cartão.
+ONBOARDING_ONDE = ("📍 Onde resolver: aqui mesmo, na configuração logo abaixo. "
+                   "Nada muda de página.")
 ONBOARDING_PARA_LIBERAR = "Para liberar a análise:"
 ONBOARDING_LIBERADO = ("O que será liberado: a leitura de cada ativo da "
                        "carteira à luz do seu objetivo, horizonte, risco e "

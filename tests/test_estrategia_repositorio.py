@@ -66,6 +66,22 @@ def test_iniciar_e_idempotente_e_rascunho_vazio_nao_conclui(engine):
     assert repo.carregar(**_kw(engine)).vigente is None
 
 
+def test_gravacao_sobre_leitura_velha_e_recusada_e_nao_apaga_a_outra(engine):
+    """Duas abas no mesmo rascunho: quem leu antes da outra gravar não sobrescreve."""
+    r1 = repo.iniciar(**_kw(engine))
+    salvo = repo.salvar_rascunho(r1.id, {"marca": "aba_um"}, [],
+                                 esperado_em=r1.updated_at, **_kw(engine))
+    with pytest.raises(repo.RascunhoMudou):
+        repo.salvar_rascunho(r1.id, {"marca": "aba_dois"}, [],
+                             esperado_em=r1.updated_at, **_kw(engine))
+    assert repo.carregar(**_kw(engine)).rascunho.politica == {"marca": "aba_um"}
+    # Quem releu grava normalmente; sem esperado_em não há conferência.
+    repo.salvar_rascunho(r1.id, {"marca": "aba_dois"}, [],
+                         esperado_em=salvo.updated_at, **_kw(engine))
+    repo.salvar_rascunho(r1.id, {"marca": "livre"}, [], **_kw(engine))
+    assert repo.carregar(**_kw(engine)).rascunho.politica == {"marca": "livre"}
+
+
 def test_ciclo_completo_com_versao_e_arquivamento(engine):
     r1 = repo.iniciar(**_kw(engine))
     politica, _ = pol.aplicar({}, MINIMOS, fonte="entrevista")
@@ -141,3 +157,22 @@ def test_concluida_vencida_aparece_como_revisao(engine):
     estado = repo.carregar(**_kw(engine))
     assert estado.status == pol.NEEDS_REVIEW
     assert repo.politica_para_analise(**_kw(engine)) is None
+
+
+def test_hora_da_gravacao_sempre_anda_mesmo_no_mesmo_salto_do_relogio(monkeypatch):
+    """updated_at é a revisão do rascunho: duas gravações nunca têm a mesma."""
+    import datetime as dt
+    parado = dt.datetime(2026, 1, 1, 12, tzinfo=dt.timezone.utc)
+
+    class _Relogio(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return parado
+    monkeypatch.setattr(repo.dt, "datetime", _Relogio)
+    monkeypatch.setattr(repo, "_ULTIMO", [])
+    a, b = repo._agora(), repo._agora()
+    assert a < b
+    # A hora que a linha já tem (outro processo) também é piso.
+    depois = parado + dt.timedelta(seconds=3)
+    assert repo._agora(depois) > depois
+    assert repo._agora(depois.replace(tzinfo=None)) > depois

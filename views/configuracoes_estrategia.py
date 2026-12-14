@@ -19,6 +19,7 @@ import pandas as pd
 import streamlit as st
 
 from core import llm_estrategia as entrevista
+from core.estrategia import apresentacao as apr
 from core.estrategia import perfil_financeiro
 from core.estrategia import politica as pol
 from core.estrategia import repositorio as repo
@@ -32,12 +33,7 @@ _CONFIRMA_DESCARTE = "cfg_estrategia_confirma_descarte"
 _MODO_CHAT = "💬 Entrevista"
 _MODO_FORM = "📝 Revisar respostas"
 
-_ICONE_STATUS = {
-    pol.NOT_STARTED: "⚪",
-    pol.IN_PROGRESS: "🟡",
-    pol.COMPLETED: "🟢",
-    pol.NEEDS_REVIEW: "🟠",
-}
+_ICONE_STATUS = apr.ICONE_STATUS
 _NAO_INFORMADO = "— não informado —"
 
 
@@ -112,13 +108,7 @@ def _render_situacao(estado: repo.Estado) -> None:
 
 
 def _motivos_revisao(registro: repo.Registro) -> list[str]:
-    motivos = pol.erros_de_conclusao(registro.politica)
-    if registro.schema_version != pol.SCHEMA_VERSION:
-        motivos.append("O conjunto de perguntas mudou desde a conclusão.")
-    if not motivos:
-        motivos.append(f"Concluída há mais de {pol.REVISAO_DIAS} dias: "
-                       "confirme se ainda vale.")
-    return motivos
+    return apr.motivos_revisao(registro)
 
 
 # -- política vigente, sem edição aberta ---------------------------------------
@@ -137,21 +127,7 @@ def _render_vigente(vigente: repo.Registro) -> None:
 
 
 def tabela_respostas(politica: dict) -> pd.DataFrame:
-    linhas = []
-    for campo in pol.CAMPOS:
-        if not pol.aplicavel(politica, campo.chave):
-            continue
-        ok = pol.preenchido(politica, campo.chave)
-        item = politica.get(campo.chave) or {}
-        linhas.append({
-            "Grupo": campo.grupo,
-            "Campo": campo.rotulo + (" *" if campo.obrigatorio else ""),
-            "Resposta": (pol.formatar(campo.chave, item.get("value"))
-                         if ok else "não informado"),
-            "Origem": ({"entrevista": "Entrevista", "manual": "Formulário"}
-                       .get(item.get("source"), "—") if ok else "—"),
-        })
-    return pd.DataFrame(linhas)
+    return pd.DataFrame(apr.linhas_respostas(politica))
 
 
 def _render_alertas(politica: dict) -> None:
@@ -264,30 +240,27 @@ def _render_entrevista(rascunho: repo.Registro) -> None:
     with conversa, st.spinner("Lendo sua resposta..."):
         etapa = entrevista.proxima_etapa(
             rascunho.politica, historico, resposta, contexto=_contexto())
-    fala = etapa.pergunta or (
-        "Tenho o que preciso para montar sua estratégia. Revise as respostas "
-        "se quiser e clique em **Concluir estratégia**.")
-    if etapa.proposta:
-        fala += "\n\nSugestão de divisão: " + pol.formatar(
-            "asset_class_targets", etapa.proposta) + ". Confirma?"
+    fala = apr.fala_da_etapa(etapa)
     historico += [_msg("user", resposta), _msg("assistant", fala)]
     try:
-        repo.salvar_rascunho(rascunho.id, etapa.politica, historico)
+        repo.salvar_rascunho(rascunho.id, etapa.politica, historico,
+                             esperado_em=rascunho.updated_at)
+    except repo.RascunhoMudou:
+        with conversa:
+            st.warning(apr.RASCUNHO_MUDOU)
+        return
     except Exception as exc:  # noqa: BLE001
         with conversa:
             falha_de_acao("A resposta não foi gravada.", exc)
         return
-    if etapa.aviso:
-        _flash("warning", etapa.aviso)
-    elif etapa.aplicados:
-        _flash("success", "Registrado: " + ", ".join(
-            pol.POR_CHAVE[c].rotulo for c in etapa.aplicados) + ".")
+    recado = apr.aviso_da_etapa(etapa)
+    if recado:
+        _flash(*recado)
     st.rerun()
 
 
 def _msg(papel: str, conteudo: str) -> dict:
-    return {"role": papel, "content": conteudo,
-            "at": repo._agora().isoformat()}
+    return apr.mensagem(papel, conteudo)
 
 
 @user_cache_data(ttl=600)
@@ -314,52 +287,56 @@ def _contexto_mercado() -> str:
 
 
 def _contexto() -> str:
-    """O que o app já sabe, para a IA perguntar melhor. Nunca vira resposta.
+    """O que o app já sabe, para a IA perguntar melhor (``apr.montar_contexto``).
 
-    Carteira só em percentuais, nunca valores em reais. O perfil do Controle
-    Financeiro vai em reais de propósito (pedido em 28/09/2026): a IA avalia
-    renda, gasto, sobra e recorrências para sugerir aporte e reserva viáveis.
-    Dado de demonstração (MOCK_MODE) fica de fora: pergunta guiada por dado
-    inventado é pergunta errada.
+    As fontes são lidas aqui, na hora da chamada: os testes trocam
+    ``_perfil_financeiro`` e ``_contexto_mercado`` deste módulo.
     """
-    partes = []
-    try:
-        perfil = _perfil_financeiro()
-        if perfil:
-            partes.append("PERFIL FINANCEIRO do usuário (Controle Financeiro, "
-                          "últimos 12 meses fechados):\n" + perfil)
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        from core.investimentos import get_carteira
-        carteira = get_carteira()
-        if carteira.get("data_source") == "real" and carteira.get("por_classe"):
-            partes.append("Composição atual da carteira (% do valor de mercado): "
-                          + "; ".join(f"{c['nome']} {c['pct_carteira']:.0f}%"
-                                      for c in carteira["por_classe"]))
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        from core.metas import get_metas
-        metas = get_metas()
-        if metas.get("data_source") == "real" and metas.get("metas"):
-            partes.append("Metas financeiras cadastradas: " + "; ".join(
-                f"{m['nome']} ({m['tipo_label']}, prazo {m['prazo_fmt']})"
-                for m in metas["metas"]))
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        partes.append("\n" + _contexto_mercado())
-    except Exception as exc:  # noqa: BLE001
-        partes.append(f"CONTEXTO DE MERCADO: falha ao montar ({str(exc)[:160]}).")
-    return "\n".join(partes)
+    return apr.montar_contexto(_perfil_financeiro, _contexto_mercado)
 
 
 # -- formulário de revisão -----------------------------------------------------
 
+def _chave_widget(rid: str, campo: str) -> str:
+    return f"cfg_estrategia_{rid}_{campo}"
+
+
+def _chave_revisao(rid: str) -> str:
+    return f"cfg_estrategia_revisao_{rid}"
+
+
+_TIPOS_POR_CLASSE = ("alocacao", "limites")
+
+
+def _chaves_widgets(rid: str) -> list[str]:
+    """Chaves de sessão de todos os widgets do formulário, uma por número."""
+    chaves = []
+    for campo in pol.CAMPOS:
+        chave = _chave_widget(rid, campo.chave)
+        if campo.tipo in _TIPOS_POR_CLASSE:
+            chaves += [f"{chave}_{classe}" for classe, _ in pol.CLASSES]
+        else:
+            chaves.append(chave)
+    return chaves
+
+
+def _esquecer_formulario(rid: str) -> None:
+    """Os widgets voltam a nascer do rascunho gravado, e a revisão com eles."""
+    for chave in _chaves_widgets(rid):
+        st.session_state.pop(chave, None)
+    st.session_state.pop(_chave_revisao(rid), None)
+
+
 def _render_formulario(rascunho: repo.Registro) -> None:
     politica = rascunho.politica
     brutos: dict[str, object] = {}
+    # Os widgets guardam o que mostraram desde que nasceram; a revisão
+    # anotada aqui é a do rascunho de que nasceram. Outra aba (ou a entrevista)
+    # que grave depois muda a revisão, e o envio deste formulário apagaria o
+    # que foi salvo lá com os valores velhos que ele ainda mostra.
+    chave_rev = _chave_revisao(rascunho.id)
+    if any(c not in st.session_state for c in _chaves_widgets(rascunho.id)):
+        st.session_state[chave_rev] = apr.revisao(rascunho)
     with st.form(key=f"cfg_estrategia_form_{rascunho.id}", border=False):
         grupo = None
         for campo in pol.CAMPOS:
@@ -370,6 +347,10 @@ def _render_formulario(rascunho: repo.Registro) -> None:
         enviado = st.form_submit_button("💾 Salvar respostas", type="primary")
     if not enviado:
         return
+    if st.session_state.get(chave_rev) != apr.revisao(rascunho):
+        _esquecer_formulario(rascunho.id)
+        _flash("warning", apr.RASCUNHO_MUDOU)
+        st.rerun()
 
     mudancas, remocoes = diferencas(politica, brutos)
     nova, erros = pol.aplicar(politica, mudancas, fonte="manual")
@@ -382,37 +363,28 @@ def _render_formulario(rascunho: repo.Registro) -> None:
         st.info("Nenhuma resposta mudou.")
         return
     try:
-        repo.salvar_rascunho(rascunho.id, nova, rascunho.entrevista)
+        repo.salvar_rascunho(rascunho.id, nova, rascunho.entrevista,
+                             esperado_em=rascunho.updated_at)
+    except repo.RascunhoMudou:
+        _esquecer_formulario(rascunho.id)
+        _flash("warning", apr.RASCUNHO_MUDOU)
+        st.rerun()
     except Exception as exc:  # noqa: BLE001
         falha_de_acao("Não foi possível salvar.", exc)
         return
+    _esquecer_formulario(rascunho.id)
     _flash("success", f"{len(mudancas) + len(remocoes)} resposta(s) atualizada(s).")
     st.rerun()
 
 
 def diferencas(politica: dict, brutos: dict) -> tuple[dict, list[str]]:
-    """(campos que mudaram, campos esvaziados). Pura.
-
-    Só o que MUDOU é regravado. Salvar o formulário sem tocar num campo não
-    troca a procedência dele de "entrevista" para "formulário", e um widget
-    vazio nunca grava um valor que ninguém escolheu.
-    """
-    mudancas, remocoes = {}, []
-    for chave, bruto in brutos.items():
-        atual = pol.valor(politica, chave)
-        if bruto is None:
-            if atual is not None:
-                remocoes.append(chave)
-            continue
-        normal, erro = pol.normalizar(chave, bruto)
-        if erro or normal != atual:
-            mudancas[chave] = bruto
-    return mudancas, remocoes
+    """(campos que mudaram, campos esvaziados). Ver ``apr.diferencas``."""
+    return apr.diferencas(politica, brutos)
 
 
 def _widget(campo: pol.Campo, politica: dict, rid: str):
     atual = pol.valor(politica, campo.chave)
-    chave = f"cfg_estrategia_{rid}_{campo.chave}"
+    chave = _chave_widget(rid, campo.chave)
     rotulo = campo.rotulo + (" *" if campo.obrigatorio else "")
 
     if campo.tipo == "escolha":

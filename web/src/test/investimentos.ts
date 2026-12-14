@@ -824,7 +824,7 @@ export const impostoRendaFixture: ImpostoRendaPayload = {
 // ── 4g1: Inteligência dos Ativos (sintético) ──
 const baseIA = {
   titulo: "🧠 Inteligência dos Ativos",
-  nota: "Na web, esta aba só lê.",
+  nota: "A estratégia se configura aqui mesmo.",
   avisos: [] as string[], detalhes: [] as string[],
 }
 
@@ -833,7 +833,7 @@ export const inteligenciaOnboardingFixture: InteligenciaPayload = {
   onboarding: {
     kicker: "Primeiro passo", titulo: "Configure sua estratégia",
     paragrafos: ["A análise compara cada ativo com a sua estratégia."],
-    onde: "Configure no Streamlit, na aba Estratégia.",
+    onde: "Configure aqui mesmo, logo abaixo.",
     para_liberar: "Para liberar:",
     checklist: [{ rotulo: "Objetivo definido", feito: true }, { rotulo: "Metas por classe", feito: false }],
     liberado: "Depois disso a análise abre sozinha.", pct: 50, progresso: "1 de 2 passos",

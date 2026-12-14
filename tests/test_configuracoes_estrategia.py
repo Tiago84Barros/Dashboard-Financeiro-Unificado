@@ -1,10 +1,12 @@
 """Tela da estratégia (aba Inteligência dos Ativos): fluxo com repositório em memória."""
 import ast
+import dataclasses
 from pathlib import Path
 
 import pytest
 
 from core import llm_estrategia as ent
+from core.estrategia import apresentacao as apr
 from core.estrategia import politica as pol
 from core.estrategia import repositorio as repo
 from views import configuracoes_estrategia as tela
@@ -129,6 +131,24 @@ def test_entrevista_grava_resposta_pergunta_e_valor(monkeypatch):
     assert any("Registrado: Objetivo principal" in s.value for s in app.success)
 
 
+def test_entrevista_sobre_rascunho_mudado_em_outra_aba_avisa_e_nao_grava(monkeypatch):
+    falso = _RepoFalso(monkeypatch, repo.Estado(rascunho=_registro()))
+    esperados = []
+
+    def recusa(rid, politica, entrevista, **kw):
+        esperados.append(kw.get("esperado_em", "ausente"))
+        raise repo.RascunhoMudou("mudou")
+    monkeypatch.setattr(repo, "salvar_rascunho", recusa)
+    monkeypatch.setattr(ent, "proxima_etapa", lambda p, h, r, **_k: ent.Etapa(
+        politica=p, aplicados=(), pergunta="Em quanto tempo?"))
+    app = _rodar()
+    app.chat_input[0].set_value("Quero viver de renda").run(timeout=30)
+    assert not app.exception
+    assert esperados == [falso.estado.rascunho.updated_at]
+    assert any(apr.RASCUNHO_MUDOU in w.value for w in app.warning)
+    assert not falso.salvos
+
+
 def test_rascunho_completo_habilita_concluir(monkeypatch):
     completa, _ = pol.aplicar({}, MINIMOS, fonte="manual")
     falso = _RepoFalso(monkeypatch, repo.Estado(
@@ -205,6 +225,39 @@ def test_formulario_renderiza_todos_os_tipos_e_salva_so_a_mudanca(monkeypatch):
     _, politica, _ = falso.salvos[-1]
     assert politica["risk_profile"]["source"] == "manual"
     assert politica["objective"]["source"] == "entrevista"  # intocado
+
+
+def test_formulario_de_aba_velha_avisa_nao_apaga_e_volta_ao_gravado(monkeypatch):
+    import datetime as dt
+    t0 = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+    vazio = dataclasses.replace(_registro(), updated_at=t0)
+    falso = _RepoFalso(monkeypatch, repo.Estado(rascunho=vazio))
+    app = _rodar()
+    app.radio[0].set_value(tela._MODO_FORM).run(timeout=30)
+    assert not app.exception
+
+    # Outra aba grava o objetivo depois que este formulário nasceu.
+    com_objetivo, _ = pol.aplicar({}, {"objective": "aposentadoria"}, fonte="manual")
+    falso.estado = repo.Estado(rascunho=dataclasses.replace(
+        _registro(politica=com_objetivo), updated_at=t0 + dt.timedelta(seconds=5)))
+
+    risco = next(s for s in app.selectbox if s.label.startswith("Perfil de risco"))
+    risco.set_value("arrojado")
+    next(b for b in app.button if "Salvar" in b.label).click().run(timeout=30)
+    assert not app.exception
+    assert falso.salvos == []
+    assert any(apr.RASCUNHO_MUDOU in w.value for w in app.warning)
+    objetivo = next(s for s in app.selectbox if s.label.startswith("Objetivo principal"))
+    assert objetivo.value == "aposentadoria"
+
+    # Recarregado, o formulário grava sobre o que a outra aba salvou.
+    risco = next(s for s in app.selectbox if s.label.startswith("Perfil de risco"))
+    risco.set_value("arrojado")
+    next(b for b in app.button if "Salvar" in b.label).click().run(timeout=30)
+    assert not app.exception
+    _, politica, _ = falso.salvos[-1]
+    assert pol.valor(politica, "objective") == "aposentadoria"
+    assert pol.valor(politica, "risk_profile") == "arrojado"
 
 
 def test_entrevista_mostra_o_que_a_ia_ve_e_manda_o_perfil(monkeypatch):

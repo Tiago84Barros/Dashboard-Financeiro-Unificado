@@ -758,14 +758,14 @@
           "resumo": "Entrevista ou formulário para montar a estratégia",
           "explicacao": "Onde você define a sua estratégia. Com a aba bloqueada, abre logo abaixo do aviso depois de clicar no botão; com a aba liberada, fica dentro de 'Minha estratégia'. Mostra a situação, a versão e a porcentagem concluída.",
           "so_admin": false,
-          "fonte": "views/configuracoes_estrategia.py:44 (chamado em views/inteligencia_ativos.py:179 e :189)",
+          "fonte": "views/configuracoes_estrategia.py:40 (chamado em views/inteligencia_ativos.py:179 e :189)",
           "filhos": [
             {
               "nome": "Iniciar configuração",
               "resumo": "Começa a estratégia do zero",
               "explicacao": "Botão que aparece quando ainda não existe nenhuma estratégia. Abre um rascunho que você pode parar e continuar depois.",
               "so_admin": false,
-              "fonte": "views/configuracoes_estrategia.py:69",
+              "fonte": "views/configuracoes_estrategia.py:65",
               "filhos": []
             },
             {
@@ -773,7 +773,7 @@
               "resumo": "A IA faz uma pergunta por vez",
               "explicacao": "Conversa em que a IA pergunta sobre objetivos, prazo, risco e divisão desejada e registra só o que você responder. A caixa 'O que a IA vê das suas finanças' mostra o resumo de gastos do Controle Financeiro que ela usa como contexto.",
               "so_admin": false,
-              "fonte": "views/configuracoes_estrategia.py:212",
+              "fonte": "views/configuracoes_estrategia.py:188",
               "filhos": []
             },
             {
@@ -781,7 +781,7 @@
               "resumo": "Formulário com todas as perguntas",
               "explicacao": "Formulário organizado em grupos (Objetivos, Risco, Liquidez, Estratégia, Alocação, Renda, Aportes, Reservas e Limites) com o botão 'Salvar respostas'. Liquidez é a facilidade de transformar o investimento em dinheiro.",
               "so_admin": false,
-              "fonte": "views/configuracoes_estrategia.py:353",
+              "fonte": "views/configuracoes_estrategia.py:330",
               "filhos": []
             },
             {
@@ -789,7 +789,7 @@
               "resumo": "Finaliza ou joga fora a edição",
               "explicacao": "'Concluir estratégia' só fica ativo quando as perguntas mínimas estão respondidas e é ele que libera a análise. Descartar pede que você marque uma confirmação antes, porque não dá para desfazer.",
               "so_admin": false,
-              "fonte": "views/configuracoes_estrategia.py:183, :200",
+              "fonte": "views/configuracoes_estrategia.py:159, :176",
               "filhos": []
             },
             {
@@ -797,7 +797,7 @@
               "resumo": "Abre nova versão da estratégia concluída",
               "explicacao": "Com a estratégia concluída, aparece uma tabela com as respostas e este botão. A versão atual continua valendo até a nova edição ser concluída.",
               "so_admin": false,
-              "fonte": "views/configuracoes_estrategia.py:126-136",
+              "fonte": "views/configuracoes_estrategia.py:116-126",
               "filhos": []
             },
             {
@@ -805,7 +805,7 @@
               "resumo": "O texto final que orienta a análise",
               "explicacao": "Caixa recolhida com o resumo, em texto, da estratégia que a inteligência usa como base.",
               "so_admin": false,
-              "fonte": "views/configuracoes_estrategia.py:75",
+              "fonte": "views/configuracoes_estrategia.py:71",
               "filhos": []
             }
           ]
