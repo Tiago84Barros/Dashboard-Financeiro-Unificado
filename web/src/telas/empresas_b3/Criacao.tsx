@@ -10,13 +10,15 @@ import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteira
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarCriacaoB3, buscarEstadoCriacaoB3, rodarCriacaoB3 } from "./api"
 import type {
-  CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, ValorControleB3,
+  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, NotaFatoresB3, ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3,
+  ValorControleB3,
 } from "./tipos"
 
 // Aba 🚀 Criação de Portfólio de Empresas B3 (etapas 6c1 e 3b). Monta a
 // configuração e gera o portfólio no servidor, sem gravar nada. Selo do perfil,
 // quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
-// core/b3_geracao_runner); salvar a carteira-padrão segue no Streamlit.
+// core/b3_geracao_runner); a estratégia líder de cada segmento e salvar a
+// carteira-padrão seguem no Streamlit.
 
 type Valores = Record<string, ValorControleB3>
 
@@ -47,6 +49,7 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   const [estado, setEstado] = useState<EstadoCriacaoB3>({ perfil: spec.perfil, aprovacao: spec.aprovacao })
   const [erro, setErro] = useState<string | null>(null)
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
+  const [estrategia, setEstrategia] = useState<string>(t.estrategias[0]?.chave ?? "")
   const primeira = useRef(true)
   // Só a resposta do último clique vale: uma resposta atrasada não cobre a mais nova.
   const rodada = useRef(0)
@@ -122,7 +125,9 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
             {execucao.tipo === "erro" && (
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
             )}
-            {execucao.tipo === "pronto" && <Resultado r={execucao.r} />}
+            {execucao.tipo === "pronto" && (
+              <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia} />
+            )}
           </div>
         </>
       )}
@@ -276,7 +281,12 @@ function Controle({ p, valor, mudar }: {
   )
 }
 
-function Resultado({ r }: { r: ResultadoCriacaoB3 }) {
+function Resultado({ r, textos, estrategia, escolher }: {
+  r: ResultadoCriacaoB3
+  textos: CriacaoSpecB3["textos"]
+  estrategia: string
+  escolher: (chave: string) => void
+}) {
   return (
     <section aria-label="Resultado da geração" data-testid="resultado-b3">
       <Avisos avisos={r.avisos} />
@@ -285,7 +295,11 @@ function Resultado({ r }: { r: ResultadoCriacaoB3 }) {
       {!r.erro && !r.vazio && (
         <p className="mt-3 text-xs" style={suave}>Segmentos avaliados: {r.n_segmentos} · gerado em {r.gerado_em}</p>
       )}
-      {r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
+      {(r.rota_valor || r.nota_fatores) && (
+        <SeletorEstrategia textos={textos} estrategia={estrategia} escolher={escolher} />
+      )}
+      {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
+      {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
       <DetalhesTecnicos detalhes={r.detalhes} />
     </section>
   )
@@ -313,31 +327,98 @@ function casasDaRenda(coluna: string): number | null {
   return null
 }
 
+/** O seletor do Streamlit (st.radio horizontal). A estratégia do modo legado
+ *  aparece desligada, com o motivo, para a lista não esconder que ela existe. */
+function SeletorEstrategia({ textos, estrategia, escolher }: {
+  textos: CriacaoSpecB3["textos"]
+  estrategia: string
+  escolher: (chave: string) => void
+}) {
+  return (
+    <fieldset className="mt-6 border-t pt-4" style={borda}>
+      <legend className="text-sm font-semibold" title={textos.ajuda_estrategia}>Estratégia</legend>
+      <p className="mt-1 text-xs" style={suave}>{textos.ajuda_estrategia}</p>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        {textos.estrategias.map((e) => {
+          const legado = e.chave === textos.estrategia_legado
+          return (
+            <label key={e.chave} className="flex items-center gap-2" style={legado ? suave : undefined}>
+              <input type="radio" name="estrategia-b3" value={e.chave} checked={estrategia === e.chave}
+                     disabled={legado} onChange={() => escolher(e.chave)} />
+              {e.rotulo}{legado && <span className="text-xs"> (só no modo antigo)</span>}
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+function colunasDaSecao(tabela: RotaValorB3["tabela"]): Coluna<Record<string, CelulaB3>>[] {
+  return (tabela?.colunas ?? []).map((c) => ({
+    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCelula(c.casas),
+    ...(c.ajuda ? { ajuda: c.ajuda } : {}),
+  }))
+}
+
+function Cartoes({ cartoes, prefixo }: { cartoes: CartaoRotaB3[]; prefixo: string }) {
+  if (cartoes.length === 0) return null
+  return (
+    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {cartoes.map((c, i) => (
+        <div key={c.titulo} title={c.ajuda}>
+          <KpiCard id={`${prefixo}-${i}`} titulo={c.titulo} valor={c.valor} quebraValor detalhe={c.delta ?? ""}
+                   tom={c.positivo === true ? "positivo" : c.positivo === false ? "negativo" : "info"} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SecaoNotaFatores({ s }: { s: NotaFatoresB3 }) {
+  const tabela = s.tabela
+  return (
+    <section className="mt-6" aria-label={s.titulo}>
+      <h3 className="text-sm font-bold">{s.titulo}</h3>
+      <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
+      <Avisos avisos={s.avisos} />
+      <Cartoes cartoes={s.cartoes} prefixo="nf" />
+      {s.leitura && <p className="mt-3 text-xs" style={suave}>{s.leitura}</p>}
+      {s.acumulado && (
+        <>
+          <Cartoes cartoes={s.acumulado.cartoes} prefixo="nf-acum" />
+          {s.acumulado.legenda && <p className="mt-2 text-xs" style={suave}>{s.acumulado.legenda}</p>}
+        </>
+      )}
+      {s.rodape && <p className="mt-2 text-xs" style={suave}>{s.rodape}</p>}
+      {s.vazio && <p className="mt-3 text-sm" style={suave}><TextoSimples texto={s.vazio} /></p>}
+      {s.previa && (
+        <div className="mt-3 rounded-md border p-2 text-sm" style={caixa}>🕒 <TextoSimples texto={s.previa} /></div>
+      )}
+      {s.safra && <p className="mt-3 text-xs" style={suave}><TextoSimples texto={s.safra} /></p>}
+      {tabela && tabela.linhas.length > 0 && (
+        <div className="mt-2">
+          <Tabela rotulo={s.titulo} colunas={colunasDaSecao(tabela)} linhas={tabela.linhas}
+                  idLinha={(l) => String(l["Ticker"] ?? Object.values(l)[0])} />
+        </div>
+      )}
+    </section>
+  )
+}
+
 function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
   const linhasRenda = s.renda
   const colunasRenda: Coluna<Record<string, CelulaB3>>[] = linhasRenda.length === 0 ? [] : Object.keys(linhasRenda[0]).map((c) => ({
     chave: c, rotulo: c, valor: (l) => l[c] ?? null, formatar: formatarCelula(casasDaRenda(c)),
   }))
   const tabela = s.tabela
-  const colunasRota: Coluna<Record<string, CelulaB3>>[] = (tabela?.colunas ?? []).map((c) => ({
-    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCelula(c.casas),
-    ...(c.ajuda ? { ajuda: c.ajuda } : {}),
-  }))
+  const colunasRota = colunasDaSecao(tabela)
   return (
     <section className="mt-6" aria-label={s.titulo}>
       <h3 className="text-sm font-bold">{s.titulo}</h3>
       <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
       <Avisos avisos={s.avisos} />
-      {s.cartoes.length > 0 && (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {s.cartoes.map((c, i) => (
-            <div key={c.titulo} title={c.ajuda}>
-              <KpiCard id={`rota-${i}`} titulo={c.titulo} valor={c.valor} quebraValor detalhe={c.delta ?? ""}
-                       tom={c.positivo === true ? "positivo" : c.positivo === false ? "negativo" : "info"} />
-            </div>
-          ))}
-        </div>
-      )}
+      <Cartoes cartoes={s.cartoes} prefixo="rota" />
       {s.leitura && <p className="mt-3 text-xs" style={suave}>{s.leitura}</p>}
       {s.ressalva && (
         <div className="mt-2 rounded-md border p-2 text-sm" style={caixa}>ℹ️ <TextoSimples texto={s.ressalva} /></div>

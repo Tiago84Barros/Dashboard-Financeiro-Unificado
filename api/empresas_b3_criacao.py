@@ -5,15 +5,18 @@ A regra mora em ``core.criacao_portfolio_b3``, a mesma que o ``render`` de
 perfil em uso e o quadro "Como os segmentos são aprovados".
 
 O botão **Gerar portfólio B3** (:func:`rodar`) roda a mesma sequência da tela
-antiga, ``core.b3_geracao_runner`` (universo e seleção), e monta a carteira
-padrão "rota de valor" com ``core.b3_rota_valor``. Diferenças, de propósito:
+antiga, ``core.b3_geracao_runner`` (universo e seleção), e monta as duas
+carteiras do seletor de estratégia: a padrão "rota de valor"
+(``core.b3_rota_valor``) e a ampla "nota + fatores"
+(``core.b3_nota_fatores_tela``). Diferenças, de propósito:
 
 - os preços mensais vêm só do armazém (``precos_mensais_do_armazem``): a web
   não busca no yfinance; sem preço, o aviso diz que faltou;
 - a web não grava a rodada (``persist_validation_run``): é leitura;
 - o parecer qualitativo por IA fica desligado: a API nunca chama LLM.
 
-Fica no Streamlit, por ora: salvar a carteira-padrão (escrita). A API não
+Fica no Streamlit, por ora: a estratégia "Líder de cada segmento" e salvar a
+carteira-padrão (escrita). A API não
 registra lacuna: o que o Streamlit manda para a aba Restrições vai aqui em
 ``detalhes``.
 """
@@ -30,6 +33,7 @@ import pandas as pd
 
 import core.b3_geracao_carga as carga
 import core.b3_geracao_runner as runner
+import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
 import core.criacao_portfolio_b3 as cr
 from api.comum import proteger_logger
@@ -43,9 +47,9 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 TITULO = "🚀 Criação de Portfólio"
-NOTA_STREAMLIT = ("Salvar a carteira-padrão continua no modo legado (Streamlit), "
-                  "em Empresas B3 → 🚀 Criação de Portfólio. Aqui você monta a "
-                  "configuração e gera o portfólio.")
+NOTA_STREAMLIT = ("A estratégia \"Líder de cada segmento\" e salvar a carteira-padrão "
+                  "continuam no modo legado (Streamlit), em Empresas B3 → 🚀 Criação "
+                  "de Portfólio. Aqui você monta a configuração e gera o portfólio.")
 AVISO_GATE_QUALI = ("O parecer qualitativo (LLM) fica desligado na versão web: "
                     "ela não chama IA.")
 NOTA_DEMORA = ("A geração lê o histórico de todas as empresas e pode levar "
@@ -64,6 +68,9 @@ _rodando = threading.Lock()
 #: do Streamlit; ``None`` é texto.
 _COLUNAS_ROTA = (("Ticker", None), ("Nota da rota", 1), (rv.COL_MARGEM, 1),
                  ("Folga de solvência", 1), ("Por quê", None))
+#: Colunas da carteira nota + fatores: as de ``tabela_para_exibicao``, com o
+#: ``format="%.1f"`` do ``_column_config`` da tela antiga.
+_COLUNAS_NF = (("Ticker", None),) + tuple((c, 1) for c in nft.AJUDA)
 
 
 def _textos() -> dict[str, Any]:
@@ -74,6 +81,9 @@ def _textos() -> dict[str, Any]:
         "titulo_perfil": cr.TITULO_PERFIL, "ajuda_perfil": cr.AJUDA_PERFIL,
         "rotulo_aplicar": cr.ROTULO_APLICAR, "nota_streamlit": NOTA_STREAMLIT,
         "nota_demora": NOTA_DEMORA, "sem_execucao": rv.SEM_LISTA,
+        "estrategias": [{"chave": k, "rotulo": v} for k, v in nft.ESTRATEGIAS.items()],
+        "estrategia_legado": nft.ESTRATEGIA_LIDER,
+        "ajuda_estrategia": nft.AJUDA_ESTRATEGIA,
     }
 
 
@@ -165,20 +175,71 @@ def _rota_valor(resultados: list[dict], universo: runner.UniversoB3,
         return secao
     secao["previa"] = rv.texto_previa(estado)
     secao["safra"] = rv.texto_safra(estado, len(exibir))
-    linhas = exibir.astype(object).where(exibir.notna(), None).to_dict("records")
-    secao["tabela"] = {
-        "colunas": [{"chave": c, "rotulo": c, "casas": casas, "ajuda": rv.AJUDA.get(c)}
-                    for c, casas in _COLUNAS_ROTA],
-        "linhas": [{c: (round(float(v), 4) if casas is not None and v is not None else v)
-                    for (c, casas), v in zip(_COLUNAS_ROTA, (ln[c] for c, _ in _COLUNAS_ROTA))}
-                   for ln in linhas],
-    }
+    secao["tabela"] = _tabela(exibir, _COLUNAS_ROTA, rv.AJUDA)
     out["detalhes"].append(rv.texto_cobertura(estado))
     return secao
 
 
+def _tabela(exibir: pd.DataFrame, colunas: tuple, ajuda: Mapping[str, str]) -> dict:
+    linhas = exibir.astype(object).where(exibir.notna(), None).to_dict("records")
+    return {
+        "colunas": [{"chave": c, "rotulo": c, "casas": casas, "ajuda": ajuda.get(c)}
+                    for c, casas in colunas],
+        "linhas": [{c: (round(float(ln[c]), 4) if casas is not None and ln[c] is not None
+                        else ln[c])
+                    for c, casas in colunas}
+                   for ln in linhas],
+    }
+
+
+def _nota_fatores(resultados: list[dict], precos: pd.DataFrame, hist_batch: dict | None,
+                  perfil: str, out: dict[str, Any]) -> dict[str, Any]:
+    """A seção "Carteira nota + fatores", como ``render_nota_fatores``."""
+    import core.b3_oos_carteira as oos
+    from core.b3_methodology import SCORE_VERSION
+    from core.b3_nota_fatores import VERSAO
+    from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
+
+    secao: dict[str, Any] = {
+        "titulo": nft.TITULO, "legenda": nft.LEGENDA, "avisos": [],
+        "cartoes": [], "leitura": None, "acumulado": None, "rodape": None,
+        "previa": None, "safra": None, "tabela": None, "vazio": None,
+    }
+    dados = oos.carregar(nft.CAMINHO_MEDICAO)
+    motivos = oos.vencida(dados, SCORE_VERSION, PRESETS_VERSION,
+                          versao_medicao=VERSAO) if dados else []
+    secao["avisos"] = nft.avisos_da_medicao(dados, motivos, perfil or None)
+    if dados:
+        secao["cartoes"] = nft.cartoes_evidencia(dados)
+        secao["leitura"] = nft.leitura_evidencia(dados)
+        acum = nft.acumulado(dados)
+        secao["acumulado"] = acum if acum["cartoes"] else None
+        secao["rodape"] = nft.rodape_evidencia(dados)
+        out["detalhes"].append(nft.detalhe_medicao(dados))
+
+    try:
+        estado = nft.formar_hoje(resultados, precos, hist_batch, perfil=perfil or "")
+    except Exception as exc:  # noqa: BLE001 -- seção opcional, nomeada na tela
+        _log.warning("Carteira nota + fatores indisponível", exc_info=True)
+        secao["vazio"] = "A carteira nota + fatores não pôde ser montada agora."
+        out["detalhes"].append(f"Nota + fatores: {type(exc).__name__}.")
+        return secao
+    if not estado:
+        secao["vazio"] = nft.SEM_LISTA
+        return secao
+    exibir = nft.tabela_para_exibicao(estado.get("tabela"))
+    if exibir.empty:
+        secao["vazio"] = nft.SEM_UNIVERSO
+        return secao
+    secao["previa"] = nft.texto_previa(estado)
+    secao["safra"] = nft.texto_safra(estado, len(exibir))
+    secao["tabela"] = _tabela(exibir, _COLUNAS_NF, nft.AJUDA)
+    out["detalhes"].append(nft.texto_cobertura(estado))
+    return secao
+
+
 def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, Any]:
-    """Universo, seleção e rota de valor; o resultado vai pronto para a tela.
+    """Universo, seleção e as duas carteiras; o resultado vai pronto para a tela.
 
     Exceção sobe (a rota nomeia). Interrupção do universo vira ``erro`` ou
     ``vazio``, como o ``_interromper_tela`` do Streamlit."""
@@ -187,7 +248,7 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, A
     interrupcao: list[runner.Interrupcao] = []
     out: dict[str, Any] = {"avisos": avisos, "detalhes": detalhes, "erro": None,
                            "vazio": None, "n_segmentos": 0, "rota_valor": None,
-                           "execucao": uuid.uuid4().hex,
+                           "nota_fatores": None, "execucao": uuid.uuid4().hex,
                            "gerado_em": date.today().isoformat()}
     detalhes.append(NOTA_PRECOS)
     universo = runner.preparar_universo(
@@ -232,6 +293,8 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, A
     out["n_segmentos"] = len(geracao_b3.resultados or [])
     perfil = cr.estado_perfil(valores)["ativo"]
     out["rota_valor"] = _rota_valor(geracao_b3.resultados or [], universo, perfil, out)
+    out["nota_fatores"] = _nota_fatores(geracao_b3.resultados or [], geracao_b3.df_precos_all,
+                                        geracao_b3.hist_batch, perfil, out)
     return out
 
 
@@ -265,7 +328,7 @@ def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
         _log.warning("Falha ao gerar o portfólio B3", exc_info=True)
         out = {"avisos": [], "detalhes": [f"Geração do portfólio: {type(exc).__name__}."],
                "erro": AVISO_FALHA, "vazio": None, "n_segmentos": 0,
-               "rota_valor": None, "execucao": None,
+               "rota_valor": None, "nota_fatores": None, "execucao": None,
                "gerado_em": date.today().isoformat()}
     _reserva(out)
     pronto = _json_seguro(out)
