@@ -13,6 +13,7 @@ Streamlit, a tela recebe a recusa sem o texto da exceção.
 """
 from __future__ import annotations
 
+import importlib
 import logging
 from collections.abc import Callable
 from typing import Any, TypeVar
@@ -46,6 +47,21 @@ def _funcao(classe: str, nome: str) -> Callable[..., Any]:
 
 
 CLASSES = tuple(_MODULOS)
+
+#: Caches da própria API que guardam a carteira ATIVA da classe. O core limpa os
+#: dele ao restaurar; estes (TTL de 60 s ou mais) continuariam servindo a versão
+#: anterior à Avaliação de Portfólio e ao chat dela (B3, EUA) e à montagem da
+#: Seleção integrada, que parte dos pesos da carteira ativa (FII).
+_CACHES_DA_API = {
+    "b3": ("api.empresas_b3_avaliacao", "_limpar_cache_avaliacao"),
+    "us": ("api.empresas_americanas_avaliacao", "_limpar_cache_avaliacao"),
+    "fii": ("api.fiis_carteira_integrada", "_limpar_cache_integrada"),
+}
+
+
+def _limpar_caches_da_api(classe: str) -> None:
+    modulo, funcao = _CACHES_DA_API[classe]
+    getattr(importlib.import_module(modulo), funcao)()
 
 
 def _classe(classe: str) -> dict[str, str]:
@@ -106,4 +122,5 @@ def restaurar(classe: str, model_id: str) -> dict[str, str]:
     except Exception as exc:  # noqa: BLE001
         _log.warning("restauração da carteira-modelo: falha (%s)", type(exc).__name__)
         raise Indisponivel(textos["recusa"]) from None
+    _limpar_caches_da_api(classe)
     return {"id": str(restaurada), "mensagem": versoes.SUCESSO}

@@ -133,6 +133,35 @@ def test_restaura_como_o_dono_e_devolve_a_frase_do_streamlit(dubles, classe):
     assert dubles == [(classe, ARQUIVADA, DONO)]
 
 
+@pytest.mark.parametrize(("classe", "modulo", "cache"), [
+    ("b3", "api.empresas_b3_avaliacao", "_cache"),
+    ("us", "api.empresas_americanas_avaliacao", "_cache"),
+    ("fii", "api.fiis_carteira_integrada", "_resultado_cache"),
+])
+def test_restaurar_esvazia_o_cache_da_api_que_guarda_a_carteira_ativa(dubles, classe, modulo, cache):
+    """A Avaliação (e o chat dela) e a Seleção integrada não servem a versão anterior."""
+    import importlib
+    guardado = getattr(importlib.import_module(modulo), cache)
+    guardado[("modelo",)] = (0.0, {"items": [{"ticker": "VELHA"}]})
+    assert _restaurar(classe).status_code == 200
+    assert ("modelo",) not in guardado
+
+
+def test_restauracao_recusada_nao_mexe_no_cache(monkeypatch, dubles):
+    from api import empresas_b3_avaliacao as avaliacao
+
+    def recusa(model_id):
+        raise ValueError("versão de outro dono")
+
+    monkeypatch.setattr(MODULOS["b3"], "restore_b3_portfolio_model", recusa)
+    avaliacao._cache[("modelo",)] = (0.0, {"items": []})
+    try:
+        assert _restaurar("b3").status_code == 422
+        assert ("modelo",) in avaliacao._cache
+    finally:
+        avaliacao._cache.pop(("modelo",), None)
+
+
 def test_restaurar_exige_o_token(dubles):
     assert _restaurar(cabecalhos={}).status_code == 403
     assert _restaurar(cabecalhos={CABECALHO: "errado"}).status_code == 403
