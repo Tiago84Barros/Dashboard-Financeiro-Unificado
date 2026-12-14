@@ -85,21 +85,21 @@ def alinhar(carteira, indice) -> pd.DataFrame:
 
 # ── métricas de uma série ───────────────────────────────────────────────────
 
-def retorno_composto_aa(retornos) -> float | None:
+def retorno_composto_aa(retornos, periodos_por_ano: int = MESES_POR_ANO) -> float | None:
     r = _serie(retornos)
     if r.empty:
         return None
     if (r <= -1).any():
         return -1.0
     fator = float(np.prod(1.0 + r.to_numpy()))
-    return fator ** (MESES_POR_ANO / len(r)) - 1.0
+    return fator ** (periodos_por_ano / len(r)) - 1.0
 
 
-def volatilidade_aa(retornos) -> float | None:
+def volatilidade_aa(retornos, periodos_por_ano: int = MESES_POR_ANO) -> float | None:
     r = _serie(retornos)
     if len(r) < 2:
         return None
-    return float(r.std(ddof=1)) * math.sqrt(MESES_POR_ANO)
+    return float(r.std(ddof=1)) * math.sqrt(periodos_por_ano)
 
 
 def queda_maxima(retornos) -> float | None:
@@ -112,12 +112,12 @@ def queda_maxima(retornos) -> float | None:
     return float((valor / pico - 1.0).min())
 
 
-def dy_realizado_aa(proventos) -> float | None:
-    """Provento ao ano em fração do valor: média mensal * 12."""
+def dy_realizado_aa(proventos, periodos_por_ano: int = MESES_POR_ANO) -> float | None:
+    """Provento ao ano em fração do valor: média por período * períodos no ano."""
     p = _serie(proventos)
     if p.empty:
         return None
-    return float(p.mean()) * MESES_POR_ANO
+    return float(p.mean()) * periodos_por_ano
 
 
 def giro_aa(pesos_por_data: Mapping | None) -> dict | None:
@@ -182,7 +182,8 @@ def ic_bootstrap(x, nivel: float = 0.95, *, bloco: int = BLOCO_BOOTSTRAP,
 
 # ── Sharpe deflacionado ─────────────────────────────────────────────────────
 
-def sharpe_deflacionado(retornos_excedentes, n_variantes: int) -> dict | None:
+def sharpe_deflacionado(retornos_excedentes, n_variantes: int, *,
+                        periodos_por_ano: int = MESES_POR_ANO) -> dict | None:
     """Probabilidade de o Sharpe verdadeiro passar da barra do acaso.
 
     Bailey e López de Prado (2014). ``SR`` é o Sharpe por período (mensal,
@@ -215,7 +216,7 @@ def sharpe_deflacionado(retornos_excedentes, n_variantes: int) -> dict | None:
     z = (sr - sr0) * math.sqrt(t_obs - 1) / math.sqrt(var_fator)
     return {
         "sharpe_mensal": sr,
-        "sharpe_aa": sr * math.sqrt(MESES_POR_ANO),
+        "sharpe_aa": sr * math.sqrt(periodos_por_ano),
         "barra_mensal": sr0,
         "n_variantes": int(n_variantes),
         "assimetria": g3,
@@ -228,36 +229,40 @@ def sharpe_deflacionado(retornos_excedentes, n_variantes: int) -> dict | None:
 
 def medir(carteira, indice, *, n_variantes: int | None = 1, proventos=None,
           livre_de_risco=None, pesos_por_data: Mapping | None = None,
-          nivel: float = 0.95) -> dict:
+          nivel: float = 0.95, periodos_por_ano: int = MESES_POR_ANO) -> dict:
     """A régua inteira: carteira contra um índice, nos meses comuns.
 
     ``proventos``: provento do mês em fração do valor do início do mês.
     ``livre_de_risco``: taxa mensal (Selic/CDI na moeda da carteira). Sem
     ela o Sharpe usa taxa zero, e isso fica em ``limites``.
+    ``periodos_por_ano``: 12 para série mensal (padrão); 1 para as safras
+    anuais da B3, que só guardam o retorno de cada janela abr→mar. Com 1, a
+    queda máxima é de safra a safra, não de mês a mês, e fica em ``limites``.
     ``n_variantes``: variantes testadas na mesma classe e janela
     (``core.registro_variantes.contagem``), para deflacionar o Sharpe.
     """
     df = alinhar(carteira, indice)
     n = len(df)
     limites: list[str] = []
-    out: dict = {"versao": VERSAO, "meses": n, "limites": limites,
+    out: dict = {"versao": VERSAO, "meses": n, "periodos_por_ano": int(periodos_por_ano), "limites": limites,
                  "inicio": df.index.min().date().isoformat() if n else None,
                  "fim": df.index.max().date().isoformat() if n else None}
     if n < 2:
         out["status"] = "sem_amostra"
         return out
 
+    ppa = int(periodos_por_ano)
     c, i = df["carteira"], df["indice"]
-    out["carteira"] = {"retorno_composto_aa": retorno_composto_aa(c),
-                       "volatilidade_aa": volatilidade_aa(c),
+    out["carteira"] = {"retorno_composto_aa": retorno_composto_aa(c, ppa),
+                       "volatilidade_aa": volatilidade_aa(c, ppa),
                        "queda_maxima": queda_maxima(c),
                        "dy_realizado_aa": None}
-    out["indice"] = {"retorno_composto_aa": retorno_composto_aa(i),
-                     "volatilidade_aa": volatilidade_aa(i),
+    out["indice"] = {"retorno_composto_aa": retorno_composto_aa(i, ppa),
+                     "volatilidade_aa": volatilidade_aa(i, ppa),
                      "queda_maxima": queda_maxima(i)}
     if proventos is not None:
         p = _serie(proventos).reindex(df.index)
-        out["carteira"]["dy_realizado_aa"] = dy_realizado_aa(p.dropna())
+        out["carteira"]["dy_realizado_aa"] = dy_realizado_aa(p.dropna(), ppa)
         if p.isna().any():
             limites.append(f"proventos ausentes em {int(p.isna().sum())} de {n} meses")
 
@@ -267,11 +272,11 @@ def medir(carteira, indice, *, n_variantes: int | None = 1, proventos=None,
     testavel = t is not None and abs(t) >= T_MINIMO_TESTAVEL
     out["excesso"] = {
         "media_mensal": media,
-        "media_aa": media * MESES_POR_ANO,
+        "media_aa": media * ppa,
         "ic_t": ic_t_student(e, nivel),
         "ic_bootstrap": ic_bootstrap(e, nivel),
         "t": t,
-        "information_ratio": (media / desvio * math.sqrt(MESES_POR_ANO)) if desvio > 0 else None,
+        "information_ratio": (media / desvio * math.sqrt(ppa)) if desvio > 0 else None,
         "testavel": testavel,
         "leitura": ("testável" if testavel else
                     f"não testável: |t| < {T_MINIMO_TESTAVEL:g}, a amostra não separa "
@@ -289,10 +294,13 @@ def medir(carteira, indice, *, n_variantes: int | None = 1, proventos=None,
     if n_variantes is None:
         limites.append("variantes não contadas nesta classe e janela: Sharpe "
                        "deflacionado com N = 1, sem desconto pela busca")
-    out["sharpe_deflacionado"] = sharpe_deflacionado((c - rf).dropna(), n_variantes or 1)
+    out["sharpe_deflacionado"] = sharpe_deflacionado((c - rf).dropna(), n_variantes or 1,
+                                                     periodos_por_ano=ppa)
     out["giro"] = giro_aa(pesos_por_data)
-    if n < 36:
-        limites.append(f"{n} meses: menos de 3 anos, IC largo")
+    if n < 3 * ppa:
+        limites.append(f"{n} períodos: menos de 3 anos, IC largo")
+    if ppa == 1:
+        limites.append("série anual: queda máxima de safra a safra, não de mês a mês")
     out["status"] = "ok"
     return out
 

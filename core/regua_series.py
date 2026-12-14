@@ -1,0 +1,105 @@
+"""Séries dos índices da régua comum, lidas do armazém local.
+
+Ponto único de onde a régua (``core.regua_portfolio``) tira os índices. Tudo
+em **retorno total mensal** (fim de mês sobre fim de mês), cada um na sua
+moeda:
+
+- ``IBOV``, ``IDIV``, ``IFIX``: índices oficiais da B3 em retorno total
+  (``market.historical_prices``, fontes ``b3_official_ibov|idiv|ifix``,
+  gravadas por ``data_pipeline.market.ifix_oficial``);
+- ``SP500_USD``: SPY em retorno total (``market_us.prices_monthly``), em dólar.
+  O SPY desconta a taxa do fundo (~0,09% ao ano): fica um pouco abaixo do
+  índice;
+- ``SP500_BRL``: o mesmo convertido pelo dólar de fim de mês,
+  ``(1 + r_usd) × câmbio_t / câmbio_{t-1} - 1``. Câmbio de
+  ``public.info_economica_mensal.Cambio_Final`` e, depois do último mês dela,
+  do último fechamento do mês de ``USDBRL`` em ``public.asset_quotes``;
+- ``ACWI_BRL``: o ETF ACWI11 (COTAHIST, desde 2021), que reinveste os
+  proventos -- o preço já é retorno total, em reais e com a taxa do fundo.
+
+Índice que não cobre a janela fica com ``NaN`` nos meses que faltam; a régua
+alinha pela interseção e diz quantos meses usou. Nunca preencher com zero.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+FONTES_B3 = {"IBOV": "b3_official_ibov", "IDIV": "b3_official_idiv",
+             "IFIX": "b3_official_ifix"}
+
+
+def _fim_de_mes(idx) -> pd.DatetimeIndex:
+    d = pd.DatetimeIndex(pd.to_datetime(pd.Index(idx), utc=True)).tz_convert(None)
+    return pd.DatetimeIndex(d).to_period("M").to_timestamp("M")
+
+
+def retornos_de_niveis(niveis: pd.Series) -> pd.Series:
+    """Retorno mensal de uma série de níveis (último valor de cada mês)."""
+    s = pd.Series(niveis.values, index=_fim_de_mes(niveis.index)).astype(float)
+    s = s.groupby(level=0).last().sort_index()
+    s = s.asfreq("ME")
+    return s.pct_change(fill_method=None).iloc[1:]
+
+
+def converter_para_reais(r_usd: pd.Series, cambio: pd.Series) -> pd.Series:
+    """Retorno em reais de uma série em dólar, pelo câmbio de fim de mês."""
+    fx = pd.Series(cambio.values, index=_fim_de_mes(cambio.index)).astype(float)
+    fx = fx.groupby(level=0).last().sort_index()
+    var_fx = fx / fx.shift(1)
+    r = pd.Series(r_usd.values, index=_fim_de_mes(r_usd.index)).astype(float)
+    return ((1 + r) * var_fx.reindex(r.index) - 1).dropna()
+
+
+def retorno_na_janela(r: pd.Series, inicio, fim) -> float | None:
+    """Retorno composto dos meses em ``(inicio, fim]`` -- a janela de uma safra.
+
+    ``None`` se faltar algum mês: janela incompleta não vira número.
+    """
+    ini = pd.Timestamp(inicio).to_period("M")
+    fi = pd.Timestamp(fim).to_period("M")
+    meses = pd.period_range(ini, fi, freq="M")
+    s = r.copy()
+    s.index = pd.DatetimeIndex(s.index).to_period("M")
+    s = s.reindex(meses)
+    if s.isna().any() or s.empty:
+        return None
+    return float((1 + s).prod() - 1)
+
+
+def carregar_indices(engine) -> dict[str, pd.Series]:
+    """Os índices da régua, do armazém. Leitura só."""
+    from sqlalchemy import text
+
+    out: dict[str, pd.Series] = {}
+    with engine.connect() as c:
+        for nome, fonte in FONTES_B3.items():
+            df = pd.read_sql(text(
+                "SELECT date, close FROM market.historical_prices "
+                "WHERE ticker = :t AND source = :f ORDER BY date"),
+                c, params={"t": nome, "f": fonte})
+            out[nome] = retornos_de_niveis(df.set_index("date")["close"])
+        spy = pd.read_sql(text(
+            "SELECT month_end, total_return FROM market_us.prices_monthly "
+            "WHERE symbol = 'SPY' ORDER BY month_end"), c)
+        r_usd = pd.Series(spy["total_return"].astype(float).values,
+                          index=_fim_de_mes(spy["month_end"]))
+        r_usd = r_usd.groupby(level=0).last()
+        out["SP500_USD"] = r_usd
+        mensal = pd.read_sql(text(
+            'SELECT data, "Cambio_Final" AS fx FROM public.info_economica_mensal '
+            'WHERE "Cambio_Final" IS NOT NULL ORDER BY data'), c)
+        diario = pd.read_sql(text(
+            "SELECT aq.timestamp AS data, aq.close AS fx FROM public.asset_quotes aq "
+            "JOIN public.assets a ON a.id = aq.asset_id WHERE a.ticker = 'USDBRL' "
+            "ORDER BY aq.timestamp"), c)
+        fx_m = pd.Series(mensal["fx"].astype(float).values, index=_fim_de_mes(mensal["data"]))
+        fx_d = pd.Series(diario["fx"].astype(float).values, index=_fim_de_mes(diario["data"]))
+        fx_d = fx_d.groupby(level=0).last()
+        fx = pd.concat([fx_m, fx_d[fx_d.index > fx_m.index.max()]]).sort_index()
+        out["SP500_BRL"] = converter_para_reais(r_usd, fx)
+        acwi = pd.read_sql(text(
+            "SELECT date, close FROM market.historical_prices "
+            "WHERE ticker = 'ACWI11' AND source = 'b3_cotahist' ORDER BY date"), c)
+        out["ACWI_BRL"] = retornos_de_niveis(acwi.set_index("date")["close"])
+    return out

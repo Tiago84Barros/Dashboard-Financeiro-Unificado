@@ -241,3 +241,17 @@ def test_registro_do_repositorio_tem_o_n_do_guia():
     # O guia (§31) manda o ciclo seguinte da rota de valor usar N >= 77.
     assert rv.contagem("b3_acoes", "safras_anuais_2017_2025") >= 77
     assert rv.contagem("fii", "safras_anuais_2019_2025") >= 34
+
+
+def test_serie_anual_nao_anualiza_como_mensal():
+    import pandas as pd
+    import core.regua_portfolio as rp
+    idx = pd.to_datetime([f"{a}-03-31" for a in range(2017, 2026)])
+    c = pd.Series([0.20, -0.10, 0.15, 0.05, 0.30, -0.05, 0.10, 0.12, 0.08], index=idx)
+    i = c - 0.02
+    m = rp.medir(c, i, periodos_por_ano=1)
+    assert m["periodos_por_ano"] == 1
+    assert abs(m["excesso"]["media_aa"] - 0.02) < 1e-12
+    esperado = float((1 + c).prod()) ** (1 / 9) - 1
+    assert abs(m["carteira"]["retorno_composto_aa"] - esperado) < 1e-12
+    assert any("safra a safra" in x for x in m["limites"])
