@@ -207,6 +207,10 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/configuracoes/importacao/investimentos/importar",
                                 "/api/configuracoes/importacao/investimentos/nomad",
                                 "/api/configuracoes/importacao/investimentos/recalcular",
+                                "/api/configuracoes/investimentos/posicao-anterior/apagar",
+                                "/api/configuracoes/investimentos/posicao-anterior/salvar",
+                                "/api/configuracoes/investimentos/preco-medio/apagar",
+                                "/api/configuracoes/investimentos/preco-medio/salvar",
                                 "/api/configuracoes/seguranca/excluir-conta",
                                 "/api/configuracoes/seguranca/senha"]
 

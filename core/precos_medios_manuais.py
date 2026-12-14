@@ -35,6 +35,20 @@ logger = logging.getLogger(__name__)
 
 CUSTO_FONTE = "informado_pelo_usuario"
 
+# De onde veio o preço médio de cada posição (`custo_fonte`), em português.
+# O editor do Streamlit e o da web dizem a mesma frase.
+ROTULO_CUSTO_FONTE = {
+    "b3_posicao_detalhada":     "o extrato Posição Detalhada da B3",
+    "b3_preco_medio_escalado":  "o preço médio do extrato da B3, esticado",
+    "b3_negociacao":            "as notas de negociação importadas",
+    "preco_medio_estimado":     "uma amostra das notas, esticada",
+    "snapshot":                 "o consolidado da corretora",
+    "nomad_scaled":             "o consolidado Nomad, escalado",
+    "cambio_historico_compras": "o câmbio histórico das compras",
+    "mercado_fallback":         "o valor de mercado (custo desconhecido)",
+    CUSTO_FONTE:                "o preço médio informado por você",
+}
+
 
 def normalizar_ticker(ticker: str) -> str:
     """Ticker-base: maiúsculas, sem espaços e sem o sufixo F do fracionário.

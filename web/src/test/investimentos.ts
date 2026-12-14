@@ -1,6 +1,7 @@
 import { vi } from "vitest"
 import type { ChatInfo } from "@/kit/Chat"
 import type { Tom } from "@/types"
+import type { EditorPosicaoAnteriorPayload, EditorPrecoMedioPayload } from "@/telas/investimentos/editoresApi"
 import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, CardFundamentos, AnaliseTesouroPayload, AtribuicaoDisponivel, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, CardAtivo, GradeMedias, ClasseCards, DesempenhoInvest, GrupoPosicoes, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, LinhaPosicao, MacroInvest, MetricaCard, PosicoesInvest, ProventosAtivo, RiscoDisponivel, RiscoInvest, StressDisponivel, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "@/telas/investimentos/tipos"
 
 // Dados 100% sintéticos (repositório público): tickers AAA/BBB e valores redondos.
@@ -364,7 +365,6 @@ export const visaoGeralFixture: VisaoGeralInvest = {
     { nome: "Setor Beta", pct_texto: "10.0%", tom: "info", largura: 10, rodape: "R$ 1.000,00" },
   ],
   vazios: { alocacao: "Sem dados de alocação.", posicoes: "Sem posições.", setor: "Sem dados de setor." },
-  nota_pendente: "O editor de preço médio ainda está no Streamlit.",
   avisos: ["Proventos indisponíveis no momento."],
   detalhes: ["Sem cotações ao vivo: valores pelas cotações do snapshot XP."],
 }
@@ -894,4 +894,24 @@ export const inteligenciaFixture: InteligenciaPayload = {
         }] },
     ],
   },
+}
+
+/** Editor de preço médio: um ativo pela fonte da B3, outro já declarado. */
+export const editorPrecoMedioFixture: EditorPrecoMedioPayload = {
+  titulo: "✏️ Preço médio informado por você · 1 ativo(s)",
+  explicacao: "Use quando nem as notas nem o extrato souberem o preço médio.",
+  ativos: [
+    { ticker: "AAAA3", preco_medio: 12.5, fonte: "as notas de negociação importadas", declarado: null },
+    { ticker: "BBBB4", preco_medio: 20, fonte: null, declarado: { preco_medio: 20, nota: "nota sintética" } },
+  ],
+  declarados: [{ ticker: "BBBB4", preco_medio: 20, nota: "nota sintética" }],
+}
+
+/** Editor da posição anterior: o bloco do Histórico e os ativos do formulário. */
+export const editorPosicaoAnteriorFixture: EditorPosicaoAnteriorPayload = {
+  bloco: histInvFixture.evolucao.posicao_anterior,
+  ativos: [
+    { ticker: "AAAA3", quantidade_sugerida: 100, declarado: null },
+    { ticker: "BBBB4", quantidade_sugerida: null, declarado: { quantidade: 200, custo_total: 3000, nota: "" } },
+  ],
 }

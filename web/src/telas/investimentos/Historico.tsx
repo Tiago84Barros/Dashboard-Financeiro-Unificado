@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { useFiltroUrl } from "@/kit/Filtros"
@@ -9,6 +10,7 @@ import { Tabela, type Coluna } from "@/kit/Tabela"
 import { casasFixas, moeda } from "@/lib/format"
 import { buscarHistorico, buscarProventosAtivo } from "./api"
 import { Atribuicao } from "./Atribuicao"
+import { EditorPosicaoAnterior } from "./EditorPosicaoAnterior"
 import { Risco } from "./Risco"
 import type { BasePorAtivo, EvolucaoHist, HistoricoInvest, PontoSnapshot, PosicaoAnterior, ProventosAtivo, ResumoProventos } from "./tipos"
 import { valorKpi } from "./valorKpi"
@@ -51,7 +53,7 @@ const COLUNAS_PERIODO: Coluna<PontoSnapshot>[] = [
   { chave: "mercado", rotulo: "Valor de mercado", valor: (l) => l.mercado, alinhar: "dir", formatar: (v) => moeda(v as number) },
 ]
 
-function PosicaoAnteriorBloco({ p }: { p: PosicaoAnterior }) {
+function PosicaoAnteriorBloco({ p, children }: { p: PosicaoAnterior; children?: ReactNode }) {
   const colunas: Coluna<PosicaoAnterior["pendentes"][number]>[] = [
     { chave: "ativo", rotulo: "Ativo", valor: (l) => l.ativo },
     { chave: "quantidade", rotulo: "Quantidade vendida", valor: (l) => l.quantidade, alinhar: "dir", formatar: (v) => casasFixas(v as number, 0) },
@@ -77,7 +79,7 @@ function PosicaoAnteriorBloco({ p }: { p: PosicaoAnterior }) {
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs" style={suave}>Para declarar ou apagar, use o Streamlit.</p>
+      {children}
     </details>
   )
 }
@@ -128,7 +130,7 @@ function Evolucao({ e }: { e: EvolucaoHist }) {
           {a.legenda && <p className="mt-1 text-xs" style={suave}>{a.legenda}</p>}
         </div>
       ))}
-      {e.posicao_anterior && <PosicaoAnteriorBloco p={e.posicao_anterior} />}
+      {e.posicao_anterior && <EditorPosicaoAnterior inicial={e.posicao_anterior} Bloco={PosicaoAnteriorBloco} />}
     </Secao>
   )
 }

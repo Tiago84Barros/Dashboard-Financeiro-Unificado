@@ -99,6 +99,6 @@ def test_excecao_na_carga_vira_aviso_sem_derrubar(monkeypatch):
     assert any(a.startswith("Fonte indisponível") for a in out["avisos"])
 
 
-def test_nota_pendente_so_fala_do_editor():
-    assert "valuation" not in ip.NOTA_PENDENTE_VG.lower()
-    assert "editor de preço médio" in ip.NOTA_PENDENTE_VG
+def test_visao_geral_sem_nota_de_pendencia():
+    # O editor de preço médio foi para a web; nada na Visão Geral manda ao Streamlit.
+    assert not hasattr(ip, "NOTA_PENDENTE_VG")

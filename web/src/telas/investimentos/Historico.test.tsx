@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { atribuicaoFixture, histInvFixture, mockarApi, provAtivoFixture, riscoFixture } from "@/test/investimentos"
+import { atribuicaoFixture, editorPosicaoAnteriorFixture, histInvFixture, mockarApi, provAtivoFixture, riscoFixture } from "@/test/investimentos"
 import { Historico } from "./Historico"
 
 vi.mock("recharts", async (original) => {
@@ -12,7 +12,7 @@ beforeEach(() => { window.location.hash = "#/investimentos" })
 afterEach(() => vi.unstubAllGlobals())
 
 const montar = (hist = histInvFixture, prov = provAtivoFixture) => {
-  mockarApi({ historico: hist, "proventos-ativo": prov, risco: riscoFixture, atribuicao: atribuicaoFixture })
+  mockarApi({ historico: hist, "proventos-ativo": prov, risco: riscoFixture, atribuicao: atribuicaoFixture, "posicao-anterior": editorPosicaoAnteriorFixture })
   return render(<Historico />)
 }
 const urlsProventos = () =>
@@ -45,10 +45,11 @@ describe("Histórico: evolução patrimonial", () => {
     expect(within(screen.getByRole("table", { name: "Valor de mercado por período" })).getAllByRole("row")[1]).toHaveTextContent("Dez/2026")
   })
 
-  it("posição anterior com a frase do Streamlit", async () => {
+  it("posição anterior com o editor no lugar da frase do Streamlit", async () => {
     montar()
     expect(await screen.findByText(/Posição anterior ao extrato da B3 · 1 ativo sem custo/)).toBeInTheDocument()
-    expect(screen.getByText("Para declarar ou apagar, use o Streamlit.")).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Salvar posição" })).toBeInTheDocument()
+    expect(screen.queryByText(/use o Streamlit/)).toBeNull()
     expect(screen.getByText(/BBBB4: 200 un\., custo total R\$ 3\.000,00/)).toBeInTheDocument()
     expect(screen.getByText("A quantidade vendida está nas unidades da data da venda.")).toBeInTheDocument()
   })
@@ -141,6 +142,7 @@ describe("Histórico: proventos por ativo", () => {
       }
       if (u.pathname.endsWith("/risco")) return new Response(JSON.stringify(riscoFixture), { status: 200 })
       if (u.pathname.endsWith("/atribuicao")) return new Response(JSON.stringify(atribuicaoFixture), { status: 200 })
+      if (u.pathname.endsWith("/posicao-anterior")) return new Response(JSON.stringify(editorPosicaoAnteriorFixture), { status: 200 })
       return new Response(JSON.stringify({ ...histInvFixture, por_ativo_base: base }), { status: 200 })
     }))
     render(<Historico />)

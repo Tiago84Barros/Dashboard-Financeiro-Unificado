@@ -1961,17 +1961,9 @@ def _card_html(c: dict, logo_url: str = "") -> str:
     )
 
 
-_ROTULO_CUSTO_FONTE = {
-    "b3_posicao_detalhada":     "o extrato Posição Detalhada da B3",
-    "b3_preco_medio_escalado":  "o preço médio do extrato da B3, esticado",
-    "b3_negociacao":            "as notas de negociação importadas",
-    "preco_medio_estimado":     "uma amostra das notas, esticada",
-    "snapshot":                 "o consolidado da corretora",
-    "nomad_scaled":             "o consolidado Nomad, escalado",
-    "cambio_historico_compras": "o câmbio histórico das compras",
-    "mercado_fallback":         "o valor de mercado (custo desconhecido)",
-    "informado_pelo_usuario":   "o preço médio informado por você",
-}
+from core.precos_medios_manuais import (  # noqa: E402
+    ROTULO_CUSTO_FONTE as _ROTULO_CUSTO_FONTE,
+)
 
 
 def _editor_preco_medio_manual(posicoes: list[dict]) -> None:
