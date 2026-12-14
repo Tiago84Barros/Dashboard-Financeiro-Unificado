@@ -168,7 +168,7 @@ export function Tabelas({ ano, mes, versao = 0 }: { ano: number; mes: number; ve
   }, [])
   return (
     <>
-      <Conciliacao ano={ano} mes={mes} />
+      <Conciliacao ano={ano} mes={mes} revisao={gravacoes} />
       <Secao titulo="Consulta de lançamentos">
         {ultima && <Filtros d={ultima} />}
         {gravado && <p role="status" className="mb-3 text-sm" style={{ color: "var(--cor-positivo)" }}>{gravado}</p>}

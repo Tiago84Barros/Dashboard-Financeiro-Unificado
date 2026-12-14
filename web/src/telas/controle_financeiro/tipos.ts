@@ -24,6 +24,9 @@ export interface Lancamento {
   tom: TomLancamento
   valor: number | null
   conta: string
+  /** Só na aba Tabelas: o editor parte do id, porque nomes de categoria se repetem. */
+  categoria_id?: string | null
+  conta_id?: string | null
 }
 
 export interface Dashboard {
