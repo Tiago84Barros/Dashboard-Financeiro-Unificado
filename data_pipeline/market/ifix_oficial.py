@@ -120,7 +120,7 @@ def gravar_indice_mensal(conn, indice: str, rows: list[dict], content_hash: str)
         INSERT INTO market.assets (ticker,asset_type,exchange,currency,is_active)
         VALUES (:ticker,'other','B3','BRL',true)
         ON CONFLICT (ticker) DO UPDATE SET is_active=true,updated_at=now()
-    """))
+    """), {"ticker": indice})
     payload = [{"date": r["date"].isoformat(), "value": float(r["value"])} for r in rows]
     conn.execute(text("""
         INSERT INTO market.historical_prices (
