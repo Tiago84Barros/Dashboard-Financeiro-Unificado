@@ -77,6 +77,30 @@ describe("Editor de preço médio", () => {
     expect(posts).toEqual([{ caminho: `${PM}/apagar`, corpo: { ticker: "BBBB4", confirmar: true } }])
   })
 
+  it("depois de apagar, o campo mostra o preço da fonte e não o valor apagado", async () => {
+    let n = 0
+    const depois = {
+      ...editorPrecoMedioFixture,
+      ativos: [editorPrecoMedioFixture.ativos[0], { ticker: "BBBB4", preco_medio: 18, fonte: "o extrato", declarado: null }],
+      declarados: [],
+    }
+    vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
+      const caminho = new URL(u, "http://localhost").pathname
+      if (caminho === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
+      if (init?.method === "POST") return new Response(JSON.stringify({ mensagem: "BBBB4: declaração apagada." }))
+      n += 1
+      return new Response(JSON.stringify(n === 1 ? editorPrecoMedioFixture : depois))
+    }))
+    render(<EditorPrecoMedio />)
+    fireEvent.change(await screen.findByLabelText("Ativo"), { target: { value: "BBBB4" } })
+    fireEvent.click(screen.getByLabelText("Confirmo: apagar a declaração de BBBB4"))
+    fireEvent.click(screen.getByRole("button", { name: "Apagar declaração" }))
+    await waitFor(() => expect(screen.getByLabelText("Preço médio (R$)")).toHaveValue(18))
+    expect(screen.getByLabelText("Ativo")).toHaveValue("BBBB4")
+    expect(screen.getByLabelText("De onde veio esse número (opcional)")).toHaveValue("")
+    expect(screen.queryByRole("button", { name: "Apagar declaração" })).toBeNull()
+  })
+
   it("erro da API aparece como alerta, sem o botão de recarregar", async () => {
     mockar({ [PM]: editorPrecoMedioFixture }, { [`${PM}/salvar`]: { status: 422, corpo: { detail: "Preço médio inválido." } } })
     render(<EditorPrecoMedio />)
@@ -117,6 +141,29 @@ describe("Editor da posição anterior", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apagar declaração" }))
     await screen.findByText("gravado (teste)")
     expect(posts).toEqual([{ caminho: `${PA}/apagar`, corpo: { ticker: "BBBB4", confirmar: true } }])
+  })
+
+  it("depois de apagar, ativo ainda pendente volta à sugestão, sem o custo apagado", async () => {
+    let n = 0
+    const depois = {
+      ...editorPosicaoAnteriorFixture,
+      ativos: [editorPosicaoAnteriorFixture.ativos[0], { ticker: "BBBB4", quantidade_sugerida: 50, declarado: null }],
+    }
+    vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
+      const caminho = new URL(u, "http://localhost").pathname
+      if (caminho === "/api/chat/token") return new Response(JSON.stringify({ cabecalho: "X-Token", token: "t" }))
+      if (init?.method === "POST") return new Response(JSON.stringify({ mensagem: "BBBB4: declaração apagada." }))
+      n += 1
+      return new Response(JSON.stringify(n === 1 ? editorPosicaoAnteriorFixture : depois))
+    }))
+    render(<EditorPosicaoAnterior inicial={inicial} Bloco={Bloco} />)
+    fireEvent.change(await screen.findByLabelText("Ativo"), { target: { value: "BBBB4" } })
+    fireEvent.click(screen.getByLabelText("Confirmo: apagar a declaração de BBBB4"))
+    fireEvent.click(screen.getByRole("button", { name: "Apagar declaração" }))
+    await waitFor(() => expect(screen.getByLabelText("Quantidade")).toHaveValue(50))
+    expect(screen.getByLabelText("Ativo")).toHaveValue("BBBB4")
+    expect(screen.getByLabelText("Custo total (R$)")).toHaveValue(null)
+    expect(screen.getByRole("button", { name: "Salvar posição" })).toBeDisabled()
   })
 
   it("sem bloco depois de apagar, o recado continua na tela", async () => {

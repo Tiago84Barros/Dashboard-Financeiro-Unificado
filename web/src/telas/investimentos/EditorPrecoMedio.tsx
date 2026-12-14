@@ -5,11 +5,13 @@ import { Releitura } from "@/telas/configuracoes/Releitura"
 import {
   apagarPrecoMedio, buscarEditorPrecoMedio, numeroDoCampo, salvarPrecoMedio,
   type AtivoPrecoMedio, type EditorPrecoMedioPayload,
+  chaveDoFormulario,
 } from "./editoresApi"
 import { ApagarDeclaracao, RecadoDoEditor } from "./EditoresComum"
 import { type AcaoEditor, useAcaoEditor } from "./useAcaoEditor"
 
-/** Campos de um ativo; a `key` do ticker reinicia os valores ao trocar de ativo. */
+/** Campos de um ativo; a `key` (ticker + declaração) reinicia os valores ao trocar de ativo e quando a
+ * releitura traz outra declaração: depois de apagar, o campo não guarda o valor apagado. */
 function FormAtivo({ ativo, acao }: { ativo: AtivoPrecoMedio; acao: AcaoEditor }) {
   const inicial = ativo.declarado?.preco_medio ?? ativo.preco_medio
   const [valor, setValor] = useState(inicial == null ? "" : String(inicial))
@@ -64,7 +66,7 @@ function Corpo({ dados, acao }: { dados: EditorPrecoMedioPayload; acao: AcaoEdit
               {dados.ativos.map((a) => <option key={a.ticker} value={a.ticker}>{a.ticker}</option>)}
             </select>
           </label>
-          <FormAtivo key={ativo.ticker} ativo={ativo} acao={acao} />
+          <FormAtivo key={chaveDoFormulario(ativo)} ativo={ativo} acao={acao} />
         </>
       )}
       <div className="mt-3"><RecadoDoEditor recado={acao.recado} /></div>

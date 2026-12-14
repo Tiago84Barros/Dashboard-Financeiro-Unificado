@@ -53,3 +53,8 @@ export function numeroDoCampo(texto: string): number | null {
   const n = Number(limpo)
   return Number.isFinite(n) ? n : null
 }
+
+/** Chave do formulário de um ativo: muda com o ticker e com a declaração gravada. */
+export function chaveDoFormulario(ativo: { ticker: string; declarado: unknown }): string {
+  return `${ativo.ticker}|${JSON.stringify(ativo.declarado ?? null)}`
+}

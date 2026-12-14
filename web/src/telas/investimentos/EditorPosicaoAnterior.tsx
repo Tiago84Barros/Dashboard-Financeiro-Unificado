@@ -4,6 +4,7 @@ import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario } fr
 import {
   apagarPosicaoAnterior, buscarEditorPosicaoAnterior, numeroDoCampo, salvarPosicaoAnterior,
   type AtivoPosicaoAnterior, type EditorPosicaoAnteriorPayload,
+  chaveDoFormulario,
 } from "./editoresApi"
 import { ApagarDeclaracao, RecadoDoEditor } from "./EditoresComum"
 import type { PosicaoAnterior } from "./tipos"
@@ -13,7 +14,8 @@ function texto(v: number | null | undefined): string {
   return v == null ? "" : String(v)
 }
 
-/** Campos de um ativo; a `key` do ticker reinicia os valores ao trocar de ativo. */
+/** Campos de um ativo; a `key` (ticker + declaração) reinicia os valores ao trocar de ativo e quando a
+ * releitura traz outra declaração: depois de apagar, o campo não guarda o valor apagado. */
 function FormAtivo({ ativo, acao }: { ativo: AtivoPosicaoAnterior; acao: AcaoEditor }) {
   const [qtd, setQtd] = useState(texto(ativo.declarado?.quantidade ?? ativo.quantidade_sugerida))
   const [custo, setCusto] = useState(texto(ativo.declarado?.custo_total))
@@ -66,7 +68,7 @@ function Formulario({ ativos, acao }: { ativos: AtivoPosicaoAnterior[]; acao: Ac
           {ativos.map((a) => <option key={a.ticker} value={a.ticker}>{a.ticker}</option>)}
         </select>
       </label>
-      <FormAtivo key={ativo.ticker} ativo={ativo} acao={acao} />
+      <FormAtivo key={chaveDoFormulario(ativo)} ativo={ativo} acao={acao} />
     </div>
   )
 }
