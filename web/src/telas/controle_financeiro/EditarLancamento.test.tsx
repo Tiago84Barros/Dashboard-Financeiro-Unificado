@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { corposTabelas, opcoesLancamentoSintetica as opcoes, tabelasSintetica } from "@/test/controle_financeiro"
 import { mockarGravacao } from "@/test/lancamento"
-import { tipoDaLinha } from "./EditarLancamento"
+import { pelaIdentidade, tipoDaLinha } from "./EditarLancamento"
 import { Tabelas } from "./Tabelas"
 
 beforeEach(() => { window.location.hash = "#/controle_financeiro?aba=tabelas" })
@@ -93,6 +93,43 @@ describe("edição de lançamento na aba Tabelas", () => {
     expect(await screen.findByText(/a edição dele fica na aba Cartão de Crédito/)).toBeInTheDocument()
     expect(screen.queryByRole("form", { name: "Editar lançamento" })).toBeNull()
     expect(posts).toEqual([])
+  })
+
+  it("categoria pelo id da linha; nome repetido sem id não escolhe ninguém", () => {
+    const cats = [{ id: "c-o1", nome: "Outros" }, { id: "c-o2", nome: "Outros" }, { id: "c-alu", nome: "Aluguel" }]
+    expect(pelaIdentidade(cats, "c-o2", "Outros")?.id).toBe("c-o2")
+    expect(pelaIdentidade(cats, null, "Outros")).toBeUndefined()
+    expect(pelaIdentidade(cats, undefined, "Aluguel")?.id).toBe("c-alu")
+    expect(pelaIdentidade(cats, "c-sumiu", "Aluguel")).toBeUndefined()
+  })
+
+  it("abre com a categoria do id mesmo quando outra categoria tem o mesmo nome", async () => {
+    const outros = { ...opcoes, edicao: { ...opcoes.edicao, categorias: [
+      ...opcoes.edicao.categorias,
+      { id: "c-o1", nome: "Outros", tipo: "income" },
+      { id: "c-o2", nome: "Outros", tipo: "expense" },
+    ] } }
+    const linhas = tabelasSintetica.linhas.map((l) => l.id === "l2"
+      ? { ...l, categoria: "Outros", categoria_id: "c-o2", conta_id: "k-b" } : l)
+    const api = mockarGravacao({ ...corposTabelas, tabelas: { ...tabelasSintetica, linhas }, opcoes: outros })
+    render(<Tabelas ano={2026} mes={12} />)
+    await screen.findByTestId("kpi-total-filtrado")
+    editar("l2")
+    const f = within(await screen.findByRole("form", { name: "Editar lançamento" }))
+    expect(f.getByLabelText("Categoria")).toHaveValue("c-o2")
+    expect(f.getByLabelText("Conta")).toHaveValue("k-b")
+    fireEvent.click(f.getByRole("button", { name: "Salvar alterações" }))
+    await waitFor(() => expect(api.posts).toHaveLength(1))
+    expect(api.posts[0].corpo).toMatchObject({ categoria_id: "c-o2", conta_id: "k-b" })
+  })
+
+  it("depois de gravar, a conciliação do mês também relê", async () => {
+    const { lidos } = await abrir()
+    expect(lidos.filter((c) => c.endsWith("/conciliacao"))).toHaveLength(1)
+    editar("l1")
+    const f = within(await screen.findByRole("form", { name: "Editar lançamento" }))
+    fireEvent.click(f.getByRole("button", { name: "Salvar alterações" }))
+    await waitFor(() => expect(lidos.filter((c) => c.endsWith("/conciliacao"))).toHaveLength(2))
   })
 
   it("Fechar recolhe o formulário", async () => {

@@ -20,13 +20,26 @@ export function tipoDaLinha(rotulo: string, tipos: TipoEdicaoLancamento[]): Tipo
   return tipos.includes(t) ? t : "saída"
 }
 
+/**
+ * Item da linha: pelo id quando a linha o traz; sem id, pelo nome só se ele for único.
+ * Nome repetido (os "Outros" de receita, despesa e investimento) não escolhe ninguém:
+ * escolher o primeiro trocaria a categoria do lançamento ao salvar outro campo.
+ */
+export function pelaIdentidade<T extends { id: string; nome: string }>(
+  itens: T[], id: string | null | undefined, nome: string,
+): T | undefined {
+  if (id) return itens.find((i) => i.id === id)
+  const mesmos = itens.filter((i) => i.nome === nome)
+  return mesmos.length === 1 ? mesmos[0] : undefined
+}
+
 function Formulario({ l, o, aoGravar, aoFechar }: {
   l: Lancamento; o: OpcoesLancamento; aoGravar: (mensagem: string) => void; aoFechar: () => void
 }) {
-  const conta = o.edicao.contas.find((c) => c.nome === l.conta)
+  const conta = pelaIdentidade(o.edicao.contas, l.conta_id, l.conta)
   const nomesRepetidos = new Set(o.edicao.categorias.map((c) => c.nome).filter((n, i, todos) => todos.indexOf(n) !== i))
   const [tipo, setTipo] = useState<TipoEdicaoLancamento>(tipoDaLinha(l.tipo, o.edicao.tipos))
-  const [categoria, setCategoria] = useState(o.edicao.categorias.find((c) => c.nome === l.categoria)?.id ?? SEM_CATEGORIA)
+  const [categoria, setCategoria] = useState(pelaIdentidade(o.edicao.categorias, l.categoria_id, l.categoria)?.id ?? SEM_CATEGORIA)
   const [data, setData] = useState(l.data ? l.data.slice(0, 10) : "")
   const [valor, setValor] = useState(l.valor === null ? "" : String(Math.abs(l.valor)))
   const [descricao, setDescricao] = useState(l.descricao ?? "")
