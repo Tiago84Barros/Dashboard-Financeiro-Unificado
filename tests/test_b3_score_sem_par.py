@@ -78,9 +78,10 @@ def test_regua_da_decisao_continua_sendo_a_das_compraveis(monkeypatch):
     # de um grupo que só tivesse as duas. Medida ANTES do decaimento por anos
     # de liderança: esse vem do histórico (com três elegíveis a BBBB3 lidera
     # um ano e a sequência da CCCC3 recomeça), não da régua de hoje.
-    from views import portfolio_b3 as portfolio
+    import core.b3_geracao_segmento as geracao
 
-    monkeypatch.setattr(portfolio, "_apply_decay_penalty", lambda s, _anos: dict(s))
+    # A geração mora em core/; a tela só reexporta o nome.
+    monkeypatch.setattr(geracao, "_apply_decay_penalty", lambda s, _anos: dict(s))
     duas = _segmento(TKS, fora_hoje={"BBBB3"})
     so_elas = _segmento(["AAAA3", "CCCC3"])
     assert duas["score_sem_par"] is False

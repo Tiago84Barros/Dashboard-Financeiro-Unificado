@@ -217,7 +217,8 @@ def test_modulo_e_puro():
 
 
 def test_portfolio_b3_entrega_pares_com_ticker_sem_quebrar_os_de_tres():
-    src = (RAIZ / "views" / "portfolio_b3.py").read_text(encoding="utf-8")
+    # O processamento do segmento saiu da tela para o núcleo (Criação B3 na web).
+    src = (RAIZ / "core" / "b3_geracao_segmento.py").read_text(encoding="utf-8")
     assert '"ic_pairs_tk": ic_pairs_tk' in src
     assert "ic_pairs: list[tuple[int, float, float]]" in src
 

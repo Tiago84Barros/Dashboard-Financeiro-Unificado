@@ -192,10 +192,12 @@ def test_fora_hoje_tira_da_carteira_atual_sem_tirar_do_passado():
 
 
 def test_segmento_sem_compravel_hoje_nem_reconstroi(monkeypatch):
+    import core.b3_geracao_segmento as geracao
     import views.portfolio_b3 as portfolio
 
     chamado = []
-    monkeypatch.setattr(portfolio, "_score_historico_ano_com_cobertura",
+    # A geração mora em core/; a tela só reexporta o nome.
+    monkeypatch.setattr(geracao, "_score_historico_ano_com_cobertura",
                         lambda *a, **k: chamado.append(1) or ({}, None))
     res = portfolio._processar_segmento(
         ["AAAA3"], {}, pd.DataFrame(), "S", "SS", "SEG",
@@ -220,7 +222,9 @@ def test_score_de_hoje_tem_o_mesmo_decaimento_da_reconstrucao(monkeypatch):
         chamadas.append((dict(score_map), dict(anos_lideranca), saida))
         return saida
 
-    monkeypatch.setattr(portfolio, "_apply_decay_penalty", espiao)
+    import core.b3_geracao_segmento as geracao
+
+    monkeypatch.setattr(geracao, "_apply_decay_penalty", espiao)
     hoje = pd.Timestamp.now()
     tks = ["AAAA3", "BBBB3", "CCCC3", "DDDD3"]
     idx = pd.date_range("2016-01-31", periods=(hoje.year - 2016) * 12, freq="ME")
