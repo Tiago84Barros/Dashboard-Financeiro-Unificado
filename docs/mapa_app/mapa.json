@@ -2994,7 +2994,7 @@
     {
       "nome": "Configurações",
       "resumo": "Ajustes, envio de arquivos e saúde do app",
-      "explicacao": "A tela se chama Central de Configurações e tem nove abas. Nela você ajusta sua conta, envia os arquivos do cartão, do banco e das corretoras, acompanha se os dados de mercado estão em dia, cuida da segurança, abre este mapa e consulta o guia do app. Desde 12/10/2026 todas as abas aparecem para todas as pessoas; só três blocos da aba Segurança são exclusivos do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de conta. Criar conta não é daqui: desde 14/11/2026 qualquer pessoa cria a própria conta na tela de login. O Medir agora do Grau de Confiança, o Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "A tela se chama Central de Configurações e tem nove abas. Nela você ajusta sua conta, envia os arquivos do cartão, do banco e das corretoras, acompanha se os dados de mercado estão em dia, cuida da segurança, abre este mapa e consulta o guia do app. Desde 12/10/2026 todas as abas aparecem para todas as pessoas; só três blocos da aba Segurança são exclusivos do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de conta. Criar conta não é daqui: desde 14/11/2026 qualquer pessoa cria a própria conta na tela de login. O Medir agora do Grau de Confiança, o atalho para o Claude Code das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -3106,13 +3106,13 @@
             {
               "nome": "Decisão",
               "resumo": "Marcar o que fazer com cada item",
-              "explicacao": "Escolha um item e veja a ficha dele. Na caixa 'Decisão', escolha Pendente, Em análise, Aceita ou Resolvida, escreva uma observação se quiser e clique em 'Registrar decisão'. A rotina de correção lê essa marcação: 'Aceita' tira o item da fila dela, e 'Resolvida' volta a abrir sozinha se o problema reaparecer.",
+              "explicacao": "Escolha um item e veja a ficha dele. Na caixa 'Decisão', escolha Pendente, Em análise, Aceita ou Resolvida, escreva uma observação se quiser e clique em 'Registrar decisão'. A rotina de correção lê essa marcação: 'Aceita' tira o item da fila dela, e 'Resolvida' volta a abrir sozinha se o problema reaparecer. A versão web tem o mesmo formulário e grava pela mesma função; depois de gravar, a lista é lida de novo.",
               "so_admin": false
             },
             {
               "nome": "Corrigir com o Claude Code",
               "resumo": "Mandar o item escolhido para correção",
-              "explicacao": "No fim da tela, dois botões levam o item escolhido ao Claude Code: 'Nova sessão com este item' abre o Claude Code com o pedido de correção já escrito e o repositório do app anexado; 'Abrir a sessão do Claude Code' abre a conversa fixa, onde se cola o pedido mostrado logo abaixo. Nada é enviado sem o seu clique, e o Claude Code corrige em PR, sem fazer merge.",
+              "explicacao": "No fim da tela, dois botões levam o item escolhido ao Claude Code: 'Nova sessão com este item' abre o Claude Code com o pedido de correção já escrito e o repositório do app anexado; 'Abrir a sessão do Claude Code' abre a conversa fixa, onde se cola o pedido mostrado logo abaixo. Nada é enviado sem o seu clique, e o Claude Code corrige em PR, sem fazer merge. Este atalho só existe no modo legado (Streamlit).",
               "so_admin": false
             }
           ]

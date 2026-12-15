@@ -2129,8 +2129,11 @@ FLOW_CONFIGURACOES = FlowSpec(
                 "Decisão por item: Pendente, Em análise, Aceita ou Resolvida",
                 "Aceita tira o item da fila do corretor diário; Resolvida reabre sozinha se o "
                 "item voltar a aparecer",
+                "Na versão web a decisão grava pela mesma função (painel.decidir), por uma "
+                "rota com token, e a lista é lida de novo depois de gravar",
                 "No fim, 'Corrigir com o Claude Code': sessão nova com o pedido já escrito "
-                "(claude.ai/code) ou a sessão fixa, com o pedido para colar",
+                "(claude.ai/code) ou a sessão fixa, com o pedido para colar; só no modo "
+                "legado (Streamlit)",
             ),
             "Aviso técnico espalhado pelas telas atrapalha quem só quer ler o número. "
             "Reunido numa fila com decisão, ele vira trabalho rastreável em vez de ruído.",
@@ -2330,7 +2333,7 @@ FLOW_CONFIGURACOES = FlowSpec(
         ),
     },
     notes=(
-        "O Medir agora do Grau de Confiança, o Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O Medir agora do Grau de Confiança, o atalho para o Claude Code das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
         "A tela é a mesma para todo mundo desde 12/10/2026: as nove abas aparecem para "
         "quem administra e para quem não administra. O que separa os dois é o dado que "
         "cada guarda entrega — a lista de usuários cadastrados, por exemplo, continua só "

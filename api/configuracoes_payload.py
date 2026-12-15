@@ -14,8 +14,9 @@ Duas abas por ora:
 * 🧭 Restrições: a fila de lacunas que ``core.lacunas.painel.carregar``
   funde (log local + ``app_lacunas``), a mesma que
   ``views/configuracoes_restricoes.py`` lê, com as contagens, os filtros e
-  os rótulos das mesmas funções de ``core``. Nunca decide: a "Decisão"
-  (``painel.decidir``) e o atalho do Claude Code seguem no Streamlit.
+  os rótulos das mesmas funções de ``core``, e as opções da "Decisão".
+  Nunca decide: quem grava é ``api.restricoes_acoes``; o atalho do Claude
+  Code segue no Streamlit.
 * 📚 Documentação: os fluxogramas, o dicionário de indicadores e a ordem das
   abas de ``core.documentacao_conteudo``, os mesmos que ``views/documentacao.py``
   desenha, com o detalhe de cada etapa saído da mesma
@@ -214,6 +215,10 @@ def _item_restricao(i: dict[str, Any]) -> dict[str, Any]:
         "natureza": str(i["natureza"]),
         "tom": lacunas_painel.tom_da_natureza(i["natureza"]),
         "status": str(i["status"]),
+        # O que o seletor "Decisão" mostra marcado: ``em_pr`` (do corretor)
+        # aparece como Pendente, como no Streamlit.
+        "decisao": (str(i["status"]) if i["status"] in lacunas_painel.DECISAO_EXPLICACAO
+                    else "aberta"),
         "status_rotulo": lacunas_painel.STATUS_ROTULO.get(i["status"], str(i["status"])),
         "situacao": lacunas_painel.rotulo_situacao(i["status"]),
         "mensagem": msg,
@@ -278,8 +283,9 @@ def montar_restricoes(natureza: str = NATUREZA_PADRAO, situacao: str = SITUACAO_
     """A fila de 🧭 Restrições, só leitura, lida no máximo a cada 5 minutos.
 
     Lê com ``painel.carregar`` -- que funde sem gravar -- e nunca chama
-    ``painel.decidir``. Os filtros são os rótulos que a tela oferece e passam
-    por ``painel.filtrar``, a mesma função do Streamlit. A falha de uma fonte
+    ``painel.decidir`` (quem grava é ``api.restricoes_acoes``, pela rota com
+    token). Os filtros são os rótulos que a tela oferece e passam por
+    ``painel.filtrar``, a mesma função do Streamlit. A falha de uma fonte
     (log local ou nuvem) volta nomeada em ``fontes``; a da leitura inteira
     vira 503.
     """
@@ -298,6 +304,8 @@ def montar_restricoes(natureza: str = NATUREZA_PADRAO, situacao: str = SITUACAO_
                                     lacunas_painel.FILTRO_STATUS[situacao], tela, busca)
     return {**base,
             "filtro": {"natureza": natureza, "situacao": situacao, "tela": tela, "busca": busca},
+            "decisoes": [{"status": st, "texto": texto}
+                         for st, texto in lacunas_painel.DECISAO_EXPLICACAO.items()],
             "itens": [_item_restricao(i) for i in vistos]}
 
 
