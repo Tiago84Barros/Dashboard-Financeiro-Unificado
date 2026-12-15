@@ -60,7 +60,7 @@ def res_sem_indice():
 # ── Controles ─────────────────────────────────────────────────────────────────
 def test_controles_sao_os_da_tela():
     assert (vh.TOP_N_MIN, vh.TOP_N_MAX, vh.TOP_N_PADRAO) == (5, 40, 20)
-    assert vh.PONDERACOES == ("score", "equal")
+    assert vh.PONDERACOES == ("equal", "score")
 
 
 # ── Rank-IC ───────────────────────────────────────────────────────────────────
