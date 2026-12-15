@@ -101,7 +101,7 @@ function Conteudo({ dash }: { dash: DashboardInvest }) {
             <Cartao><GraficoPizza rotulo="Por tipo de investimento" dados={distribuicao} /></Cartao>
             <Cartao>
               <GraficoBarras rotulo="Valores de mercado por tipo" dados={distribuicao.map((d) => ({ ...d }))} categoria="nome"
-                             series={[{ chave: "valor", nome: "Valor de mercado" }]} />
+                             series={[{ chave: "valor", nome: "Valor de mercado" }]} coresPorCategoria />
             </Cartao>
           </div>
         )}

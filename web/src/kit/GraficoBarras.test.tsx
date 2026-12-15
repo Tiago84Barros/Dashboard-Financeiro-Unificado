@@ -24,3 +24,22 @@ describe("GraficoBarras com referência", () => {
     expect(container.querySelector(".recharts-reference-line")).toBeNull()
   })
 })
+
+describe("GraficoBarras com cores por categoria", () => {
+  const fatias = [{ nome: "Ações", valor: 10, cor: "#123456" }, { nome: "FII", valor: 30, cor: null }]
+  it("cada barra leva a cor da sua linha, e a legenda some", () => {
+    const { container } = render(<GraficoBarras rotulo="Barras" dados={fatias} categoria="nome"
+                                                series={[{ chave: "valor", nome: "Valor" }]} coresPorCategoria />)
+    const cores = [...container.querySelectorAll(".recharts-bar-rectangle path")].map((p) => p.getAttribute("fill"))
+    expect(cores[0]).toBe("#123456")
+    expect(cores[1]).not.toBe("#123456")
+    expect(container.querySelector(".recharts-legend-wrapper")).toBeNull()
+  })
+  it("sem a opção, todas as barras têm a cor da série e a legenda aparece", () => {
+    const { container } = render(<GraficoBarras rotulo="Barras" dados={fatias} categoria="nome"
+                                                series={[{ chave: "valor", nome: "Valor" }]} />)
+    const cores = new Set([...container.querySelectorAll(".recharts-bar-rectangle path")].map((p) => p.getAttribute("fill")))
+    expect(cores.size).toBe(1)
+    expect(container.querySelector(".recharts-legend-wrapper")).not.toBeNull()
+  })
+})
