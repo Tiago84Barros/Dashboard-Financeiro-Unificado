@@ -45,6 +45,8 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 FUNDO_DO_IFIX = "XFIX11"
+# Série mensal: corte a mais que isto do anterior vem depois de um mês faltando.
+INTERVALO_MAX_DIAS = 45
 
 from core.risco_ajustado_cdi import (  # noqa: E402
     IntervaloBootstrap,
@@ -112,12 +114,16 @@ def simular_rebalanceamento(decisoes: list[tuple[pd.Timestamp, pd.Series]],
 
 
 def retorno_por_periodo(precos: pd.Series, cortes, *,
-                        tolerancia_dias: int = 7) -> pd.Series:
+                        tolerancia_dias: int = 7,
+                        intervalo_max_dias: int | None = None) -> pd.Series:
     """Retorno do preço entre cortes consecutivos: (corte anterior, corte].
 
     Usa o último fechamento até cada corte. Corte sem pregão nos
     ``tolerancia_dias`` anteriores (fundo ainda não listado, buraco na série)
-    vira NaN, nunca preço velho; o primeiro corte também é NaN.
+    vira NaN, nunca preço velho; o primeiro corte também é NaN. Com
+    ``intervalo_max_dias``, o corte que vem depois de um período faltando
+    (intervalo maior que isso) também vira NaN: não acumula dois meses do
+    fundo contra um mês da carteira.
     """
     precos = precos.dropna().sort_index()
     cortes = [pd.Timestamp(c) for c in cortes]
@@ -127,7 +133,26 @@ def retorno_por_periodo(precos: pd.Series, cortes, *,
         ok = not ate.empty and (c - ate.index[-1]).days <= tolerancia_dias
         nivel.append(float(ate.iloc[-1]) if ok else np.nan)
     serie = pd.Series(nivel, index=pd.DatetimeIndex(cortes), dtype=float)
-    return serie / serie.shift(1) - 1.0
+    ret = serie / serie.shift(1) - 1.0
+    if intervalo_max_dias is not None and len(cortes) > 1:
+        idx = pd.DatetimeIndex(cortes)
+        longo = np.r_[False, (idx[1:] - idx[:-1]).days > intervalo_max_dias]
+        ret[longo] = np.nan
+    return ret
+
+
+BENCHMARK_OFICIAL = "IFIX_official"
+
+
+def exigir_ifix_oficial(run: int, benchmark: str) -> None:
+    """O estudo compara contra o IFIX: rodada com benchmark substituto é recusada.
+
+    ``carregar_benchmark_fii`` cai para XFIX11 ou mediana do universo quando
+    falta o IFIX oficial, e a rodada guarda o nome real em ``benchmark_name``.
+    """
+    if benchmark != BENCHMARK_OFICIAL:
+        raise SystemExit(f"rodada {run} usa benchmark {benchmark!r}, não o IFIX "
+                         f"oficial; este estudo só compara contra o IFIX.")
 
 
 def diferenca_media(a: pd.Series, b: pd.Series, *, reamostras: int) -> IntervaloBootstrap:
@@ -153,7 +178,8 @@ def _carregar(run: int | None):
             run = run or c.execute(sa.text(
                 "SELECT max(backtest_run_id) FROM market.fii_backtest_periods")).scalar()
             meta = c.execute(sa.text(
-                "SELECT transaction_cost, slippage FROM market.fii_backtest_runs "
+                "SELECT transaction_cost, slippage, benchmark_name "
+                "FROM market.fii_backtest_runs "
                 "WHERE id = :r"), {"r": run}).one()
             per = pd.read_sql(sa.text(
                 "SELECT decision_date, execution_date, portfolio_return, benchmark_return, "
@@ -179,6 +205,7 @@ def _carregar(run: int | None):
         per[col] = pd.to_datetime(per[col])
     pos["decision_date"] = pd.to_datetime(pos["decision_date"])
     fundo = fundo.assign(date=pd.to_datetime(fundo["date"])).set_index("date")["close"]
+    exigir_ifix_oficial(run, meta[2])
     return run, float(meta[0]) + float(meta[1]), per, pos, m, fundo.astype(float)
 
 
@@ -224,7 +251,7 @@ def main(argv=None) -> int:
         print(_linha(f"  a cada {k:>2} meses (giro {12 * s.giro.mean():.1f}x/ano) - IFIX",
                      diferenca_media(s.apos_custos, ifix, reamostras=R)))
     print(f"H4 contra o fundo que replica o IFIX ({FUNDO_DO_IFIX}, preço COTAHIST)")
-    xf = retorno_por_periodo(fundo, t.index)
+    xf = retorno_por_periodo(fundo, t.index, intervalo_max_dias=INTERVALO_MAX_DIAS)
     comum = pd.concat({"x": xf, "i": t.ifix}, axis=1).dropna()
     if len(comum) < 12:
         print(f"  {FUNDO_DO_IFIX}: só {len(comum)} períodos com preço; nada medido.")

@@ -97,6 +97,17 @@ def medir(retorno: pd.Series, referencia: pd.Series | None, *, reamostras: int,
           ", ".join(f"{a}: {v:+.2%}" for a, v in por_ano.items()))
 
 
+def rotulo_do_benchmark(nome: str | None) -> str:
+    """Rótulo da referência pelo benchmark gravado na rodada.
+
+    Só ``IFIX_official`` vira "IFIX"; um substituto (XFIX11, mediana do
+    universo) aparece com o próprio nome, nunca como IFIX.
+    """
+    if nome == "IFIX_official":
+        return "IFIX"
+    return f"{nome or 'benchmark desconhecido'} (não é o IFIX oficial)"
+
+
 def _fii(args) -> None:
     import sqlalchemy as sa
 
@@ -106,6 +117,9 @@ def _fii(args) -> None:
         with eng.connect() as c:
             run = args.run or c.execute(sa.text(
                 "SELECT max(backtest_run_id) FROM market.fii_backtest_periods")).scalar()
+            bench = c.execute(sa.text(
+                "SELECT benchmark_name FROM market.fii_backtest_runs WHERE id = :r"),
+                {"r": run}).scalar()
             linhas = c.execute(sa.text(
                 "SELECT execution_date, portfolio_return, benchmark_return "
                 "FROM market.fii_backtest_periods WHERE backtest_run_id = :r "
@@ -119,8 +133,9 @@ def _fii(args) -> None:
     p = p.set_index("data").astype(float)
     if args.desde:
         p = p[p.index >= pd.Timestamp(args.desde)]
-    print(f"backtest de FIIs, rodada {run}")
-    medir(p["ret"], p["ref"], reamostras=args.reamostras, rotulo_ref="IFIX")
+    rotulo = rotulo_do_benchmark(bench)
+    print(f"backtest de FIIs, rodada {run}; referência: {rotulo}")
+    medir(p["ret"], p["ref"], reamostras=args.reamostras, rotulo_ref=rotulo)
 
 
 def _csv(args) -> None:

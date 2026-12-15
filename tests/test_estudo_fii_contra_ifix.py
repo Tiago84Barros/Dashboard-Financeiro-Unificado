@@ -1,6 +1,8 @@
 """Testes sintéticos do estudo FII x IFIX (nenhum dado real)."""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -8,6 +10,7 @@ import pytest
 from core.risco_ajustado_cdi import bootstrap_estacionario
 from scripts.estudo_fii_contra_ifix import (
     diferenca_media,
+    exigir_ifix_oficial,
     giro,
     retorno_das_posicoes,
     retorno_por_periodo,
@@ -93,6 +96,33 @@ def test_diferenca_media_alinha_pelas_datas():
 def test_bootstrap_recusa_serie_vazia():
     with pytest.raises(ValueError, match="vazia"):
         bootstrap_estacionario(np.mean, np.array([]))
+
+
+def test_retorno_por_periodo_nao_acumula_mes_faltando():
+    precos = pd.Series([100.0, 110.0, 121.0, 133.1],
+                       index=pd.to_datetime(["2024-01-31", "2024-02-29",
+                                             "2024-03-28", "2024-04-30"]))
+    cortes = ["2024-01-31", "2024-03-31", "2024-04-30"]  # fevereiro faltando
+    livre = retorno_por_periodo(precos, cortes)
+    assert livre.iloc[1] == pytest.approx(0.21)
+    r = retorno_por_periodo(precos, cortes, intervalo_max_dias=45)
+    assert math.isnan(r.iloc[1])
+    assert r.iloc[2] == pytest.approx(0.10)
+
+
+def test_estudo_recusa_rodada_sem_ifix_oficial():
+    exigir_ifix_oficial(1, "IFIX_official")
+    for nome in ("XFIX11_proxy", "universe_median_proxy", None):
+        with pytest.raises(SystemExit, match="IFIX oficial"):
+            exigir_ifix_oficial(1, nome)
+
+
+def test_rotulo_do_benchmark_nao_chama_substituto_de_ifix():
+    from scripts.medir_risco_ajustado_cdi import rotulo_do_benchmark
+
+    assert rotulo_do_benchmark("IFIX_official") == "IFIX"
+    for nome in ("XFIX11_proxy", "universe_median_proxy", None):
+        assert "não é o IFIX oficial" in rotulo_do_benchmark(nome)
 
 
 def test_retorno_por_periodo_usa_ultimo_pregao_ate_o_corte():
