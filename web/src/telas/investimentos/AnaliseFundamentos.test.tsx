@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { acoesFixture, acoesSemPosicoesFixture, chatClasseFixture, chatsDeClasse, fiisFixture, mockarApi } from "@/test/investimentos"
 import { AnaliseAcoes, AnaliseFiis } from "./AnaliseFundamentos"
@@ -33,6 +33,14 @@ describe("Análise › Ações", () => {
     expect(within(card).getByTestId("fund-variacao").getAttribute("style")).toContain("var(--cor-positivo)")
     expect(within(card).getAllByTestId("fund-chip").map((c) => c.textContent)).toEqual(["Revisar", "Setor X"])
     expect(within(card).getAllByTestId("fund-chip")[0].getAttribute("style")).toContain("var(--cor-alerta)")
+    // recolhido: só a seção Posição; o botão abre o resto
+    expect(within(card).getAllByTestId("fund-linha")).toHaveLength(2)
+    expect(within(card).queryByText("Valuation")).toBeNull()
+    const botao = within(card).getByTestId("fund-expandir")
+    expect(botao).toHaveAttribute("aria-expanded", "false")
+    expect(botao).toHaveTextContent("Ver detalhes (1 seção)")
+    fireEvent.click(botao)
+    expect(botao).toHaveAttribute("aria-expanded", "true")
     const linhas = within(card).getAllByTestId("fund-linha")
     expect(linhas).toHaveLength(4)
     expect(linhas[2]).toHaveTextContent("P/L25.0x")
@@ -40,6 +48,25 @@ describe("Análise › Ações", () => {
     expect(within(linhas[3]).getByText("0.80x").getAttribute("style")).toContain("var(--cor-negativo)")
     expect(within(card).queryByText("Demonstrativos LTM")).toBeNull()
     expect(card.querySelector("img")).toHaveAttribute("src", "https://cdn.exemplo/AAAA3.png")
+  })
+
+  it("cards começam recolhidos; abrir um não abre os outros; Expandir todos abre e recolhe todos", async () => {
+    mockarApi({ acoes: acoesFixture })
+    render(<AnaliseAcoes />)
+    const a = await screen.findByTestId("fund-AAAA3")
+    const b = screen.getByTestId("fund-BBBB4")
+    const aberto = (card: HTMLElement) => within(card).getByTestId("fund-expandir").getAttribute("aria-expanded")
+    expect([aberto(a), aberto(b)]).toEqual(["false", "false"])
+    fireEvent.click(within(a).getByTestId("fund-expandir"))
+    expect([aberto(a), aberto(b)]).toEqual(["true", "false"])
+    const todos = screen.getByTestId("expandir-todos")
+    expect(todos).toHaveTextContent("Expandir todos")
+    fireEvent.click(todos)
+    expect([aberto(a), aberto(b)]).toEqual(["true", "true"])
+    expect(todos).toHaveTextContent("Recolher todos")
+    fireEvent.click(todos)
+    expect([aberto(a), aberto(b)]).toEqual(["false", "false"])
+    expect(todos).toHaveTextContent("Expandir todos")
   })
 
   it("logo vazio não vira imagem; variação negativa sai em vermelho", async () => {
