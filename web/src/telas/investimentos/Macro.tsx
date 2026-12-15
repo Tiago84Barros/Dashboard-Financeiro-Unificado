@@ -129,14 +129,10 @@ function AtivosExpostos({ a }: { a: AtivosMacro }) {
   )
 }
 
-/** Seções macro da aba Dashboard: cenário (indicadores) e dependências macro da carteira. */
-export function Macro({ mostrarDependencias = true }: { mostrarDependencias?: boolean }) {
-  return (
-    <>
-      <CarregaDados buscar={buscarMacro}>{(m) => <CenarioMacro m={m} />}</CarregaDados>
-      {mostrarDependencias && (
-        <CarregaDados buscar={buscarDependencias}>{(d) => <Dependencias d={d} />}</CarregaDados>
-      )}
-    </>
-  )
+export function Macro() {
+  return <CarregaDados buscar={buscarMacro}>{(m) => <CenarioMacro m={m} />}</CarregaDados>
+}
+
+export function DependenciasMacro() {
+  return <CarregaDados buscar={buscarDependencias}>{(d) => <Dependencias d={d} />}</CarregaDados>
 }

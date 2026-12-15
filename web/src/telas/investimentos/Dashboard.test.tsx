@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { dashInvFixture, corrInvFixture, depsInvFixture, macroInvFixture, mockarApi } from "@/test/investimentos"
 import { Dashboard } from "./Dashboard"
@@ -97,9 +97,25 @@ describe("Dashboard de Investimentos", () => {
     expect(distrib.compareDocumentPosition(macro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByText(/Dependências Macro do Portfólio/)).toBeNull()
     expect(screen.queryByText(/Ativos expostos aos fatores macro/)).toBeNull()
-    expect(screen.queryByText(/Correlação entre ativos/)).toBeNull()
+    expect(screen.queryByRole("table", { name: "Mapa de correlação entre ativos" })).toBeNull()
     expect(screen.queryByText(/Relações entre os pares/)).toBeNull()
     const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url))
     expect(urls).not.toContainEqual(expect.stringMatching(/\/(dependencias|correlacao)(\?|$)/))
+  })
+
+  it("abre e recolhe as análises de forma independente", async () => {
+    await abrir(dashInvFixture)
+    const macro = screen.getByText("Dependências macro e ativos expostos")
+    const corr = screen.getByText("Correlação entre ativos e relações entre os pares")
+    fireEvent.click(macro)
+    expect(await screen.findByText(/Ativos expostos aos fatores macro/)).toBeVisible()
+    expect(corr.closest("details")).not.toHaveAttribute("open")
+    fireEvent.click(corr)
+    expect(await screen.findByText("Relações entre os pares")).toBeVisible()
+    fireEvent.click(macro)
+    expect(screen.getByText(/Ativos expostos aos fatores macro/)).not.toBeVisible()
+    expect(screen.getByText("Relações entre os pares")).toBeVisible()
+    fireEvent.click(corr)
+    expect(screen.getByText("Relações entre os pares")).not.toBeVisible()
   })
 })
