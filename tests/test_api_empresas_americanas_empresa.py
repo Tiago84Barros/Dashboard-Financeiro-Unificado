@@ -99,7 +99,7 @@ def test_empresa_encontrada_tem_todas_as_secoes():
     periodos = {p["rotulo"]: p["inicio"] for p in out["periodos"]}
     assert list(periodos) == ["1A", "3A", "5A", "Máx"] and periodos["Máx"] is None
     assert periodos["1A"] > periodos["3A"]
-    assert out["nota_streamlit"] == eap.NOTA_STREAMLIT
+    assert "nota_streamlit" not in out  # o relatório do analista também está na web
     assert out["aviso_escala"].startswith("Nota relativa ao universo comparável")
 
 

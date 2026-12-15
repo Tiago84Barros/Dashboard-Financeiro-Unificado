@@ -9,7 +9,10 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
-import { buscarCandidatosB3, buscarChatAtivoB3, buscarEmpresaB3, enviarChatAtivoB3, limparChatAtivoB3 } from "./api"
+import { SecaoRelatorioAnalista } from "@/kit/RelatorioAnalista"
+import {
+  buscarCandidatosB3, buscarChatAtivoB3, buscarEmpresaB3, buscarRelatorioB3, enviarChatAtivoB3, limparChatAtivoB3,
+} from "./api"
 import type { AnaliseEmpresaB3, BuscaEmpresaB3, CardB3, SerieB3 } from "./tipos"
 import { ScoreEmpresaB3 } from "./Score"
 
@@ -261,9 +264,10 @@ function Analise({ d, aoAbrir }: { d: AnaliseEmpresaB3; aoAbrir: (ticker: string
 
       <ScoreEmpresaB3 ticker={d.ticker} />
 
+      <SecaoRelatorioAnalista buscar={() => buscarRelatorioB3(d.ticker)} chave={`relatorio-b3-${d.ticker}`} />
+
       <ChatAtivo ticker={d.ticker} />
 
-      <p className="mt-6 rounded-lg border px-3 py-2 text-xs" style={{ ...borda, ...suave }}>{d.nota_streamlit}</p>
       <DetalhesTecnicos detalhes={d.detalhes} />
     </div>
   )
@@ -347,8 +351,8 @@ function Escolha({ r, aoAbrir }: { r: BuscaEmpresaB3; aoAbrir: (ticker: string) 
 
 /**
  * Aba 🔍 Análise de Empresa da B3 (etapa 6b): só leitura. O ticker escolhido fica no endereço (`ticker=`), então
- * o card de um setor abre a análise direto. A seção do score carrega à parte; o chat do ativo fecha a análise;
- * o relatório do analista segue no Streamlit.
+ * o card de um setor abre a análise direto. A seção do score e a do relatório do analista carregam à parte; o chat
+ * do ativo fecha a análise.
  */
 export function AbaEmpresaB3() {
   const { params, mudarParams } = useRota()

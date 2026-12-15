@@ -517,7 +517,7 @@ FLOW_ANALISE_PORTFOLIO = FlowSpec(
     },
     notes=(
         "Na web, o botão Executar Análise LLM roda a mesma análise qualitativa (core/analise_portfolio_b3_llm.py, a mesma função do Streamlit): relatório consolidado, alocação do modelo, relatório por empresa e conclusão. A LLM só é chamada no clique, uma análise por vez, por uma rota de escrita da API com o token de escrita.",
-        "O relatório do analista continua no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O relatório do analista da Análise de Empresa também está na tela web: GET /api/empresas-b3/empresa/{ticker}/relatorio, entre o score e o chat, montado pelas mesmas regras e sem IA.",
     ),
 )
 
@@ -1350,7 +1350,7 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "O relatório do analista fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. "
+        "O relatório do analista da Busca de ativo também está na tela web: GET /api/fiis/relatorio/{ticker}, antes do chat do FII, montado pelas mesmas regras e sem IA. "
         "O botão Baixar composição para revisão já está na tela web e baixa o mesmo arquivo da tela legada. "
         "O mapa de correlação entre os FIIs selecionados já está na tela web, com a mesma conta e a mesma ordem.",
         "A Retrospectiva da seleção vs. mercado e o gráfico Risco × número de fundos também estão na tela web, com a mesma conta da tela legada.",
@@ -1605,7 +1605,7 @@ FLOW_EMPRESAS_EUA = FlowSpec(
     },
     notes=(
         "Na web, o botão Executar Análise LLM da Avaliação de Portfólio roda a mesma análise qualitativa (core/analise_portfolio_us_llm.py, a mesma função do Streamlit), no cenário macro escolhido na tela: relatório consolidado, alocação do modelo, relatório por empresa e conclusão. A LLM só é chamada no clique, uma análise por vez, por uma rota de escrita da API com o token de escrita.",
-        "O relatório do analista da Análise de Empresa fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O relatório do analista da Análise de Empresa também está na tela web: GET /api/empresas-americanas/empresa/{symbol}/relatorio, entre o score e o chat, montado pelas mesmas regras e sem IA.",
         "O universo americano do app é de ações operacionais. REIT, fundo, SPAC e "
         "preferencial ficam de fora por regra, não por falta de dado.",
     ),
@@ -2687,7 +2687,7 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
     notes=(
         "O score com o dossiê e os critérios avançados da Análise de Empresa já está na tela nova: "
         "carrega à parte, por GET /api/empresas-b3/empresa/{ticker}/score, depois dos indicadores e antes do chat.",
-        "O relatório do analista da Análise de Empresa fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O relatório do analista vem logo depois do score, por GET /api/empresas-b3/empresa/{ticker}/relatorio: o mesmo relatório por regras da tela legada, sem IA.",
     ),
 )
 

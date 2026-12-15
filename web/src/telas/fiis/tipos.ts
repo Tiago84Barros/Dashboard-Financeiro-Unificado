@@ -101,7 +101,6 @@ export interface BuscaFii {
   proventos: PontoSerie[]
   composicao: { classe: string; valor: number }[]
   imoveis: ImoveisFii | null
-  nota_relatorio: string
   rotulos: { pvp: string; vpa: string; proventos: string; composicao: string; por_regiao: string }
 }
 

@@ -37,11 +37,9 @@ proteger_logger(_log)
 
 NOTA = ("Na web, esta tela lê as quatro abas: FIIs Disponíveis, Busca de ativo, "
         "Carteira-modelo e Retrospectiva; a carteira-modelo também se salva aqui. "
-        "O mapa de correlação e o relatório do analista seguem no modo legado (Streamlit); "
+        "O relatório do analista também está aqui, na Busca de ativo; "
         "o chat da Carteira-modelo conversa aqui, na própria aba, e o chat do FII conversa aqui, "
         "na Busca de ativo.")
-NOTA_RELATORIO = ("O relatório do analista deste FII segue no modo legado (Streamlit), "
-                  "na aba 🔎 Busca de ativo.")
 AVISO_TICKER_FORA = "{tk} não está entre os FIIs da vitrine; a busca mostra o primeiro da lista."
 AVISO_FALHA_VALIDACAO = "A validação da metodologia de FIIs não pôde ser lida agora."
 AVISO_FALHA_LEITURA = "O universo de FIIs não pôde ser lido agora."
@@ -220,7 +218,7 @@ def _base_busca() -> dict[str, Any]:
         "legenda": fii_tela.TEXTO_BUSCA_LEGENDA, "avisos": [], "detalhes": [],
         "vazio": None, "opcoes": [], "ticker": None, "cabecalho": None, "tags": None,
         "kpis": [], "historico": None, "proventos": [], "composicao": [],
-        "imoveis": None, "nota_relatorio": NOTA_RELATORIO,
+        "imoveis": None,
         "rotulos": {
             "pvp": fii_tela.ROTULO_PVP_MENSAL, "vpa": fii_tela.ROTULO_VPA_MENSAL,
             "proventos": fii_tela.ROTULO_PROVENTOS,

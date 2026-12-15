@@ -19,9 +19,7 @@ import time
 
 import streamlit as st
 
-from core.inteligencia_ativos import avaliacao as av_
 from core.inteligencia_ativos import relatorio_analista as ra
-from core.inteligencia_ativos import veredito as vd
 from core.lacunas import registrar_limitacoes
 from design.componentes import _linha, cor_token
 from design.lacunas import falha_de_acao
@@ -46,17 +44,16 @@ ALERTA = cor_token("#F6C90E")
 INFO = cor_token("#4A9EFF")
 NEUTRO = cor_token("#9CA3AF")
 
-#: Símbolo, cor e frase de cada limite: a cor nunca é o único canal.
-APARENCIA_LIMITE: dict[str, tuple[str, str, str]] = {
-    vd.TROCAR: ("⊘", NEGATIVO, "as regras da avaliação pedem rever a posição"),
-    vd.REDUZIR: ("▼", ALERTA, "as regras da avaliação pedem reduzir a posição"),
-    vd.NAO_APORTAR: ("■", ALERTA, "as regras da avaliação não sustentam novo "
-                                  "aporte"),
-    vd.LIVRE: ("✓", POSITIVO, "nenhuma regra eliminatória disparou"),
-}
+#: Tom (de ``ra``, que a web também lê) → cor do tema.
+_COR_DO_TOM = {ra.POSITIVO_TOM: POSITIVO, ra.NEGATIVO_TOM: NEGATIVO,
+               ra.ALERTA_TOM: ALERTA, ra.NEUTRO_TOM: NEUTRO, ra.INFO_TOM: INFO}
 
-_BOA = {av_.ROTULO_LEITURA[k] for k in (av_.FORTE, av_.BARATO, av_.POSITIVO)}
-_RUIM = {av_.ROTULO_LEITURA[k] for k in (av_.FRAGIL, av_.CARO, av_.NEGATIVO)}
+#: Símbolo, cor e frase de cada limite: a cor nunca é o único canal. A
+#: tabela mora em ``ra.APARENCIA_LIMITE``; aqui só o tom vira cor.
+APARENCIA_LIMITE: dict[str, tuple[str, str, str]] = {
+    k: (icone, _COR_DO_TOM[tom], frase)
+    for k, (icone, tom, frase) in ra.APARENCIA_LIMITE.items()
+}
 
 
 def _t(texto: object) -> str:
@@ -85,22 +82,19 @@ def _selo(icone: str, rotulo: str, cor: str) -> str:
 
 
 def _cor_leitura(rotulo: str) -> tuple[str, str]:
-    if rotulo in _BOA:
-        return "▲", POSITIVO
-    if rotulo in _RUIM:
-        return "▼", NEGATIVO
-    return "●", NEUTRO
+    icone, tom = ra.aparencia_leitura(rotulo)
+    return icone, _COR_DO_TOM[tom]
 
 
 def _sinal(p: float) -> str:
-    return ra._sinal(p).replace("-", "−")
+    return ra.sinal_na_tela(p)
 
 
 # -- cards ---------------------------------------------------------------------------
 
 def card_cabecalho(rel: ra.RelatorioAnalista) -> str:
-    icone, cor, frase = APARENCIA_LIMITE.get(
-        rel.limite, ("·", NEUTRO, ""))
+    icone, tom, frase = ra.aparencia_limite(rel.limite)
+    cor = _COR_DO_TOM[tom]
     motivo = (f'<div style="font-size:0.85rem;margin-top:8px;">'
               f'<strong>Por quê:</strong> {_t(rel.para_tela(rel.motivo_limite))}'
               '</div>'
@@ -177,15 +171,12 @@ def card_faixas(rel: ra.RelatorioAnalista) -> str:
 def aparencia_gatilho(g: ra.Gatilho) -> tuple[str, str, str]:
     """(símbolo, cor, estado). Só para gatilho conferido: o sem dado é
     limitação e vai para Restrições."""
-    if g.disparado:
-        return (("⊘", NEGATIVO, "disparado") if g.elimina
-                else ("⚠", ALERTA, "pede revisão"))
-    return "✓", POSITIVO, "não disparado"
+    icone, tom, estado = ra.aparencia_gatilho(g)
+    return icone, _COR_DO_TOM[tom], estado
 
 
 def card_gatilhos(rel: ra.RelatorioAnalista) -> str:
-    conferidos = sorted((g for g in rel.gatilhos if g.disparado is not None),
-                        key=lambda g: not g.disparado)
+    conferidos = ra.gatilhos_conferidos(rel)
     if not conferidos:
         corpo = (f'<div style="font-size:0.85rem;color:{_MUDO};">'
                  'Nenhum gatilho conferido com os dados de hoje.</div>')
@@ -202,8 +193,7 @@ def card_gatilhos(rel: ra.RelatorioAnalista) -> str:
                 f'<div>{_selo(icone, estado, cor)}</div></div>'
                 f'<div style="font-size:0.75rem;color:{_MUDO};margin-top:2px;">'
                 f'Regra: {_t(g.regra)}</div></div>')
-    cor = (NEGATIVO if any(g.disparado and g.elimina for g in rel.gatilhos)
-           else ALERTA if rel.disparados else POSITIVO)
+    cor = _COR_DO_TOM[ra.tom_dos_gatilhos(rel)]
     return _card(_titulo("O que mudaria a leitura (gatilhos)") + corpo, cor)
 
 

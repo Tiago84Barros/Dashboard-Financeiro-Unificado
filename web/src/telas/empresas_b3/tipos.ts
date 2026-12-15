@@ -69,7 +69,6 @@ export interface AnaliseEmpresaB3 {
   fora: { erro: string; sugestoes: string[]; varredura: string } | null
   avisos: string[]
   detalhes: string[]
-  nota_streamlit: string
   nome?: string
   setor?: string
   subsetor?: string
