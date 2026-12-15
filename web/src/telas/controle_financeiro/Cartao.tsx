@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
+import { Cartao as Bloco } from "@/kit/Cartao"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
@@ -7,6 +8,7 @@ import { SeloFonte } from "@/kit/SeloFonte"
 import { useRota } from "@/lib/rota"
 import { buscarCartao, buscarChatCartao, enviarChatCartao, limparChatCartao, type ParamsCartao } from "./api"
 import { paramsCartaoDaUrl } from "./cartaoParams"
+import { CartaoCabecalho, CartaoCategorias, CartaoComprometido } from "./CartaoFatura"
 import { CartaoFiltros } from "./CartaoFiltros"
 import { CartaoForaConsumo } from "./CartaoForaConsumo"
 import { CartaoGraficos } from "./CartaoGraficos"
@@ -36,6 +38,18 @@ function ChatCartao({ p }: { p: ParamsCartao }) {
 
 type AoGravar = (mensagem: string, tom: TomGravacao) => void
 
+/** Gaveta fechada: o detalhe fica a um clique, sem pesar na leitura da fatura. */
+function Gaveta({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <details className="rounded-lg border px-4 py-3" style={{ borderColor: "var(--borda)" }}>
+      <summary className="cursor-pointer text-sm font-semibold">{titulo}</summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  )
+}
+
+/** Fatura em foco: o total e como ele se compara, para onde foi o dinheiro, o que já está comprometido
+ *  e os pontos de atenção; o resto (lançamentos, lojas, parcelas, tarifas, evolução, chat) fica em gavetas. */
 function Corpo({ d, p, aoGravar, trava }: { d: Dados; p: ParamsCartao; aoGravar: AoGravar; trava: TravaGravacao }) {
   const k = d.kpis
   if (d.sem_resultado || k === null) {
@@ -43,19 +57,36 @@ function Corpo({ d, p, aoGravar, trava }: { d: Dados; p: ParamsCartao; aoGravar:
   }
   return (
     <>
-      <Secao titulo="Resumo executivo da fatura">
-        <CartaoResumo kpis={k} />
+      <CartaoCabecalho kpis={k} comparativo={d.comparativo} />
+      <Secao titulo="Para onde foi o dinheiro">
+        <CartaoCategorias categorias={d.categorias} />
       </Secao>
-      <Secao titulo="Insights automáticos"><CartaoInsights insights={d.insights} /></Secao>
-      <Secao titulo="Gráficos principais"><CartaoGraficos categorias={d.categorias} estabelecimentos={d.estabelecimentos} /></Secao>
-      <Secao titulo="Compras parceladas"><CartaoParcelas parcelas={d.parcelas} /></Secao>
-      <Secao titulo="Tarifas, estornos e pagamentos"><CartaoForaConsumo fora={d.fora_do_consumo} /></Secao>
-      <Secao titulo="Evolução mensal dos gastos no cartão"><CartaoEvolucao evolucao={d.evolucao} /></Secao>
-      <Secao titulo="Tabela detalhada de lançamentos"><CartaoTabelaLancamentos lancamentos={d.lancamentos} /></Secao>
-      <Secao titulo="Editar lançamento da fatura">
-        <EditarLancamentoCartao linhas={d.lancamentos.linhas} aoGravar={aoGravar} trava={trava} />
+      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+        <CartaoComprometido projecao={d.parcelas.projecao} compromisso={d.compromisso} />
+        <Bloco titulo="Pontos de atenção"><CartaoInsights insights={d.insights} /></Bloco>
+      </div>
+      <Secao titulo="Detalhes da fatura">
+        <div className="grid gap-3">
+          <Gaveta titulo={`Lançamentos da fatura (${d.lancamentos.total})`}>
+            <CartaoTabelaLancamentos lancamentos={d.lancamentos} />
+            <div className="mt-4">
+              <Bloco titulo="Editar lançamento da fatura">
+                <EditarLancamentoCartao linhas={d.lancamentos.linhas} aoGravar={aoGravar} trava={trava} />
+              </Bloco>
+            </div>
+          </Gaveta>
+          <Gaveta titulo="Categorias e lojas em gráfico">
+            <CartaoGraficos categorias={d.categorias} estabelecimentos={d.estabelecimentos} />
+          </Gaveta>
+          <Gaveta titulo={`Compras parceladas (${d.parcelas.linhas.length})`}>
+            <CartaoParcelas parcelas={d.parcelas} />
+          </Gaveta>
+          <Gaveta titulo="Tarifas, estornos e pagamentos"><CartaoForaConsumo fora={d.fora_do_consumo} /></Gaveta>
+          <Gaveta titulo="Evolução mensal dos gastos no cartão"><CartaoEvolucao evolucao={d.evolucao} /></Gaveta>
+          <Gaveta titulo="Resumo completo da fatura"><CartaoResumo kpis={k} /></Gaveta>
+          <Gaveta titulo="💬 Chat do cartão"><ChatCartao p={p} /></Gaveta>
+        </div>
       </Secao>
-      <ChatCartao p={p} />
     </>
   )
 }
@@ -78,7 +109,8 @@ function Resultado({ d, p, aoCarregar, aoGravar }: {
   )
 }
 
-/** Aba Cartão de Crédito: resumo da fatura, categorias, parcelas, estornos e lançamentos; categorizar e editar a fatura. */
+/** Aba Cartão de Crédito: a fatura em foco (total, comparação, categorias, parcelas a vencer, pontos de atenção)
+ *  e, em gavetas, lançamentos, lojas, parcelas, estornos e evolução; categorizar e editar a fatura. */
 export function Cartao({ ano, mes }: { ano: number; mes: number }) {
   const { params } = useRota()
   const p = paramsCartaoDaUrl(params, ano, mes)

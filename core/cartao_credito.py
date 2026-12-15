@@ -401,6 +401,108 @@ def prepare_future_invoice_projection(df: pd.DataFrame, months: int = 6) -> pd.D
     )
 
 
+def _mes_anterior(ano: int, mes: int, passos: int = 1) -> str:
+    """``ano_mes`` ISO de ``passos`` meses antes de ``ano``/``mes``."""
+    indice = ano * 12 + (mes - 1) - passos
+    return f"{indice // 12:04d}-{indice % 12 + 1:02d}"
+
+
+def _pct_sobre(atual: float, base: float | None) -> float | None:
+    """Variação percentual de ``atual`` sobre ``base``; sem base positiva não há variação."""
+    if base is None or base <= 0:
+        return None
+    return round((atual / base - 1.0) * 100.0, 1)
+
+
+def comparativo_fatura(
+    df_all: pd.DataFrame, filters: dict, ano: int | None, mes: int | None, janela: int = 12,
+) -> dict | None:
+    """Compras da fatura de ``ano``/``mes`` contra o mês anterior e a média dos meses anteriores.
+
+    Só vale para um mês escolhido: sem ``ano`` e ``mes`` devolve ``None``. O histórico
+    respeita os demais filtros da tela (final, categoria, tipo, busca, parceladas, valor
+    mínimo); só o ano e o mês saem do filtro. A conta é a mesma de
+    ``evolucao_mensal_compras``: soma de ``valor_fatura`` das compras por mês de vencimento.
+
+    A média divide pelo número de **faturas importadas** na janela (meses com qualquer
+    lançamento em ``df_all``), não por ``janela``: mês sem fatura não vira zero, e mês com
+    fatura mas sem compra no filtro entra como zero. ``meses_media`` diz quantos meses
+    entraram. Sem fatura no mês anterior, ``anterior`` e ``variacao_anterior_pct`` são
+    ``None``; sem fatura na janela, ``media`` e ``dif_media_pct`` são ``None``.
+
+    ``por_categoria`` traz, para cada categoria, a média na janela e a diferença do mês.
+    ``compras_novas`` e ``parcelas_antigas`` repartem o total: parcela atual 1 (ou compra
+    à vista) contra parcela 2 em diante de compras feitas antes.
+    """
+    if df_all is None or df_all.empty or ano is None or not mes:
+        return None
+    ano, mes = int(ano), int(mes)
+    alvo = f"{ano:04d}-{mes:02d}"
+    anterior = _mes_anterior(ano, mes)
+    janela_meses = {_mes_anterior(ano, mes, k) for k in range(1, int(janela) + 1)}
+    faturas = set(df_all["ano_mes"].dropna().astype(str))
+
+    hist = apply_card_filters(df_all, {**filters, "year": "Todos", "month": None})
+    compras = hist[hist["tipo_lancamento"] == "compra"]
+    por_mes = compras.groupby("ano_mes")["valor_fatura"].sum()
+
+    def total_do_mes(chave: str) -> float:
+        return round(float(por_mes.get(chave, 0.0)), 2)
+
+    atual = total_do_mes(alvo)
+    meses_media = sorted(janela_meses & faturas)
+    media = (round(sum(total_do_mes(m) for m in meses_media) / len(meses_media), 2)
+             if meses_media else None)
+    total_anterior = total_do_mes(anterior) if anterior in faturas else None
+
+    do_mes = compras[compras["ano_mes"] == alvo]
+    parcelas_antigas = round(float(
+        do_mes.loc[do_mes["is_parcelada"] & (do_mes["installment_current"] > 1), "valor_fatura"].sum()), 2)
+
+    por_categoria: dict[str, dict] = {}
+    if meses_media:
+        na_janela = compras[compras["ano_mes"].isin(meses_media)]
+        somas = na_janela.groupby("categoria")["valor_fatura"].sum()
+        atuais = do_mes.groupby("categoria")["valor_fatura"].sum()
+        for categoria in atuais.index:
+            media_cat = round(float(somas.get(categoria, 0.0)) / len(meses_media), 2)
+            por_categoria[str(categoria)] = {
+                "media": media_cat,
+                "dif_pct": _pct_sobre(float(atuais[categoria]), media_cat),
+            }
+
+    return {
+        "ano_mes": alvo,
+        "rotulo": f"{MESES_PT[mes]}/{ano}",
+        "total": atual,
+        "compras_novas": round(atual - parcelas_antigas, 2),
+        "parcelas_antigas": parcelas_antigas,
+        "anterior_ano_mes": anterior,
+        "anterior_rotulo": f"{MESES_PT[int(anterior[5:])]}/{int(anterior[:4])}",
+        "anterior": total_anterior,
+        "variacao_anterior_pct": _pct_sobre(atual, total_anterior),
+        "media": media,
+        "meses_media": len(meses_media),
+        "janela": int(janela),
+        "dif_media_pct": _pct_sobre(atual, media),
+        "por_categoria": por_categoria,
+    }
+
+
+def compromisso_parcelas(df: pd.DataFrame) -> dict:
+    """Quanto das compras parceladas ainda vai cair nas próximas faturas.
+
+    Soma de ``Pendente estimado`` de ``prepare_installment_analysis`` (parcela da fatura x
+    parcelas restantes) e o número de compras com parcela por vir.
+    """
+    analise = prepare_installment_analysis(df)
+    if analise.empty:
+        return {"pendente": 0.0, "compras": 0}
+    abertas = analise[analise["Restantes"] > 0]
+    return {"pendente": round(float(abertas["Pendente estimado"].sum()), 2),
+            "compras": int(len(abertas))}
+
+
 def prepare_installment_analysis(df: pd.DataFrame) -> pd.DataFrame:
     parcelas = df[(df["tipo_lancamento"] == "compra") & (df["is_parcelada"])].copy()
     if parcelas.empty:

@@ -176,6 +176,7 @@ export const cartaoSintetica: Cartao = {
   },
   categorias: CATEGORIAS_CARTAO.map((categoria, i) => ({
     categoria, total: 1000 - i * 100, transacoes: 9 - i, ticket_medio: 100 + i, pct: 30 - i * 3,
+    media_12m: [800, 1000, 0][i] ?? null, dif_pct: [25, -10][i] ?? null,
   })),
   estabelecimentos: [
     { estabelecimento: "LOJA EXEMPLO ELETRO", categoria: "Casa", total: 900, transacoes: 1, maior: 900, pct: 28.1, recorrencia: "—", meses_recorrentes: 0 },
@@ -225,6 +226,12 @@ export const cartaoSintetica: Cartao = {
     { tom: "positivo", texto: "Insight positivo exemplo." },
     { tom: "info", texto: "Insight informativo exemplo." },
   ],
+  comparativo: {
+    ano_mes: "2026-12", rotulo: "Dez/2026", total: 3200.5, compras_novas: 2500.5, parcelas_antigas: 700,
+    anterior_ano_mes: "2026-11", anterior_rotulo: "Nov/2026", anterior: 2800, variacao_anterior_pct: 14.3,
+    media: 2900, meses_media: 11, janela: 12, dif_media_pct: 10.4,
+  },
+  compromisso: { pendente: 1081.5, compras: 2 },
   avisos: [],
 }
 

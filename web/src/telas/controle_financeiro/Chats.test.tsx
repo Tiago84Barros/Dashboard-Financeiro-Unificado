@@ -91,12 +91,12 @@ describe("chat Analista Financeiro Pessoal (aba Análises)", () => {
 describe("chat Analista Financeiro do Cartão (aba Cartão)", () => {
   beforeEach(() => { window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_busca=LOJA%20TESTE&c_parc=1" })
 
-  it("vem depois da tabela de lançamentos e manda os filtros da aba", async () => {
+  it("fica na última gaveta, depois dos lançamentos, e manda os filtros da aba", async () => {
     const chamadas = mockar()
     render(<Cartao ano={2026} mes={12} />)
     const secao = await perguntar(chatCartao.titulo, "Pergunta sintética")
     expect(secao.getAttribute("aria-label")).toBe("Chat do cartão")
-    const tabela = screen.getByText("Tabela detalhada de lançamentos")
+    const tabela = screen.getByText(/^Lançamentos da fatura \(/)
     expect(tabela.compareDocumentPosition(secao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const get = chamadas().find((u) => u.pathname === "/api/chat/cartao-credito")!
     expect(get.searchParams.get("texto")).toBe("LOJA TESTE")

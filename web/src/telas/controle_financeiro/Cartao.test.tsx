@@ -49,7 +49,7 @@ describe("aba Cartão de Crédito: estados", () => {
     expect(await screen.findByRole("button", { name: "Salvar categorizações" })).toBeTruthy()
   })
 
-  it("a tabela detalhada ganha o editor da fatura logo abaixo", async () => {
+  it("a gaveta dos lançamentos traz a tabela e o editor da fatura logo abaixo", async () => {
     await abrir()
     expect(screen.getByText("Editar lançamento da fatura")).toBeTruthy()
     expect(await screen.findByRole("button", { name: "Salvar alterações" })).toBeTruthy()
@@ -59,14 +59,14 @@ describe("aba Cartão de Crédito: estados", () => {
     await abrir(com({ vazio: true, kpis: null }))
     expect(screen.getByText("Importe uma fatura em Configurações > Fatura do Cartão para visualizar os indicadores e gráficos do cartão.")).toBeTruthy()
     expect(screen.queryByLabelText("Ano")).toBeNull()
-    expect(screen.queryByText("Resumo executivo da fatura")).toBeNull()
+    expect(screen.queryByText("Para onde foi o dinheiro")).toBeNull()
   })
 
   it("filtro sem resultado: mensagem própria e os filtros continuam na tela", async () => {
     await abrir(com({ sem_resultado: true, kpis: null }))
     expect(screen.getByText("Nenhum lançamento encontrado para os filtros selecionados.")).toBeTruthy()
     expect(screen.getByLabelText("Ano")).toBeTruthy()
-    expect(screen.queryByText("Resumo executivo da fatura")).toBeNull()
+    expect(screen.queryByText("Para onde foi o dinheiro")).toBeNull()
   })
 
   it("filtros sem resultado: o botão limpa só os filtros do cartão e guarda o resto da URL", async () => {
@@ -89,15 +89,22 @@ describe("aba Cartão de Crédito: estados", () => {
     expect(screen.getByText(/Aviso de exemplo do cartão\./)).toBeTruthy()
   })
 
-  it("mostra as seções, na ordem", async () => {
+  it("fatura em foco: total, comparação, categorias, comprometido e pontos de atenção; o resto em gavetas", async () => {
     await abrir()
     const titulos = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
-    // Os insights ficam logo abaixo do resumo (o que o usuário precisa ver primeiro), antes dos gráficos.
-    expect(titulos).toEqual(["Cartão de Crédito", "Resumo executivo da fatura", "Insights automáticos",
-      "Gráficos principais", "Compras parceladas", "Tarifas, estornos e pagamentos",
-      "Evolução mensal dos gastos no cartão", "Tabela detalhada de lançamentos", "Editar lançamento da fatura"])
-    const insights = screen.getByRole("heading", { level: 2, name: "Insights automáticos" }).closest("section")!
-    expect(within(insights).getByRole("list", { name: "Insights automáticos" })).toBeTruthy()
+    expect(titulos).toEqual(["Cartão de Crédito", "Para onde foi o dinheiro", "Detalhes da fatura"])
+    const foco = screen.getByRole("region", { name: "Fatura em foco" })
+    expect(within(foco).getByText("Compras reais da fatura de Dez/2026")).toBeTruthy()
+    expect(within(foco).getByText(/14,3% sobre Nov\/2026/)).toBeTruthy()
+    expect(screen.getByRole("heading", { level: 3, name: "O que já está comprometido" })).toBeTruthy()
+    const atencao = screen.getByRole("heading", { level: 3, name: "Pontos de atenção" }).parentElement!
+    expect(within(atencao).getByRole("list", { name: "Insights automáticos" })).toBeTruthy()
+    const gavetas = [...document.querySelectorAll("details > summary")].map((s) => s.textContent)
+    expect(gavetas).toEqual(expect.arrayContaining([`Lançamentos da fatura (${cartaoSintetica.lancamentos.total})`,
+      "Categorias e lojas em gráfico", `Compras parceladas (${cartaoSintetica.parcelas.linhas.length})`, "Tarifas, estornos e pagamentos",
+      "Evolução mensal dos gastos no cartão", "Resumo completo da fatura", "💬 Chat do cartão"]))
+    // Nada da fatura detalhada aparece aberto: as gavetas começam fechadas.
+    for (const g of document.querySelectorAll("section details")) expect((g as HTMLDetailsElement).open).toBe(false)
   })
 
   it("API fora do ar: mostra a mensagem da API e o botão de tentar de novo, nunca 'Nenhuma fatura importada'", async () => {
@@ -115,7 +122,7 @@ describe("aba Cartão de Crédito: estados", () => {
   it("sem totais, sem 'vazio' e sem 'sem_resultado' (resposta incoerente): trata como filtro sem resultado", async () => {
     await abrir(com({ kpis: null, vazio: false, sem_resultado: false }))
     expect(screen.getByText("Nenhum lançamento encontrado para os filtros selecionados.")).toBeTruthy()
-    expect(screen.queryByText("Resumo executivo da fatura")).toBeNull()
+    expect(screen.queryByText("Para onde foi o dinheiro")).toBeNull()
     expect(screen.queryByText(/Nenhuma fatura importada/)).toBeNull()
   })
 })
@@ -210,7 +217,7 @@ describe("aba Cartão de Crédito: filtros na URL", () => {
     window.location.hash = "#/controle_financeiro?aba=cartao_credito&c_ano=2026&c_mes=3"
     const api = mockarApi({ cartao: com({ padroes: { ano: 2025, mes: 8 } }) })
     render(<StrictMode><Cartao ano={2026} mes={12} /></StrictMode>)
-    expect(await screen.findByText("Resumo executivo da fatura")).toBeTruthy()
+    expect(await screen.findByText("Para onde foi o dinheiro")).toBeTruthy()
     // Link com ano e mês na URL: o filtro mostra o da URL; ao limpar a URL, volta ao padrão da resposta.
     expect((await screen.findByLabelText("Ano") as HTMLSelectElement).value).toBe("2026")
     expect((screen.getByLabelText("Mês de referência") as HTMLSelectElement).value).toBe("3")

@@ -176,7 +176,41 @@ export interface FiltrosCartao {
   valor_minimo: number
 }
 
-export interface CategoriaCartao { categoria: string; total: number | null; transacoes: number; ticket_medio: number | null; pct: number | null }
+export interface CategoriaCartao {
+  categoria: string
+  total: number | null
+  transacoes: number
+  ticket_medio: number | null
+  pct: number | null
+  /** Média da categoria nas faturas dos 12 meses anteriores; `null` sem mês escolhido ou sem fatura anterior. */
+  media_12m: number | null
+  /** Diferença do mês sobre essa média, em %; `null` quando a média é zero ou não existe. */
+  dif_pct: number | null
+}
+
+/** Compras do mês escolhido contra o mês anterior e a média dos 12 meses anteriores (só com um mês escolhido). */
+export interface ComparativoCartao {
+  ano_mes: string
+  rotulo: string
+  total: number
+  /** Compras à vista e primeiras parcelas do mês. */
+  compras_novas: number
+  /** Parcela 2 em diante de compras feitas antes. */
+  parcelas_antigas: number
+  anterior_ano_mes: string
+  anterior_rotulo: string
+  /** `null` quando o mês anterior não tem fatura importada. */
+  anterior: number | null
+  variacao_anterior_pct: number | null
+  /** Média pelas faturas importadas na janela; `null` sem nenhuma. */
+  media: number | null
+  meses_media: number
+  janela: number
+  dif_media_pct: number | null
+}
+
+/** Parcelas que ainda vão cair nas próximas faturas. */
+export interface CompromissoCartao { pendente: number; compras: number }
 
 export interface EstabelecimentoCartao {
   estabelecimento: string
@@ -302,6 +336,9 @@ export interface Cartao {
   /** No máximo `limite` linhas; `total` é a contagem antes do corte. */
   lancamentos: { linhas: LancamentoCartao[]; total: number; limite: number }
   insights: InsightCartao[]
+  /** `null` sem mês escolhido, sem resultado ou quando a fonte falha (o aviso diz). */
+  comparativo: ComparativoCartao | null
+  compromisso: CompromissoCartao | null
   avisos: string[]
 }
 

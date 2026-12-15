@@ -28,6 +28,8 @@ from core.cartao_credito import (
     TIPOS_LANCAMENTO,
     apply_card_filters,
     card_rows_dataframe,
+    comparativo_fatura,
+    compromisso_parcelas,
     evolucao_mensal_compras,
     insights_cartao,
     opcoes_filtros_cartao,
@@ -819,8 +821,18 @@ def _cartao_sem_secoes() -> dict:
         "parcelas": {"linhas": [], "grafico": [], "projecao": []},
         "fora_do_consumo": {"por_tipo": [], "linhas": []}, "evolucao": [],
         "lancamentos": {"linhas": [], "total": 0, "limite": LIMITE_LANCAMENTOS_CARTAO},
-        "insights": [],
+        "insights": [], "comparativo": None, "compromisso": None,
     }
+
+
+def _comparativo_json(df_all: pd.DataFrame, f: dict, avisos: list[str]) -> dict | None:
+    """Fatura do mês contra o mês anterior e a média de 12 meses (``core.comparativo_fatura``).
+
+    ``None`` sem um mês escolhido. A média por categoria vai para a lista ``categorias``.
+    """
+    return ler_fonte("comparação com meses anteriores",
+                     lambda: comparativo_fatura(df_all, filtros_da_tela(f), f["ano"], f["mes"]),
+                     None, avisos)
 
 
 def montar_cartao(
@@ -873,11 +885,16 @@ def montar_cartao(
     parcelas, proj = _parcelas_cartao(df, avisos)
     categorias = prepare_category_analysis(df)
     estabelecimentos = prepare_merchant_analysis(df).head(10)
+    comparativo = _comparativo_json(df_all, f, avisos)
+    por_categoria = comparativo.pop("por_categoria") if comparativo else {}
     resposta.update({
         "kpis": _kpis_cartao(df),
         "categorias": [{"categoria": r["Categoria"], "total": _num(r["Total (R$)"]),
                         "transacoes": int(r["Transações"]), "ticket_medio": _num(r["Ticket médio"]),
-                        "pct": _num(r["% compras"])} for _, r in categorias.iterrows()],
+                        "pct": _num(r["% compras"]),
+                        "media_12m": por_categoria.get(r["Categoria"], {}).get("media"),
+                        "dif_pct": por_categoria.get(r["Categoria"], {}).get("dif_pct")}
+                       for _, r in categorias.iterrows()],
         "estabelecimentos": [{
             "estabelecimento": r["Estabelecimento"], "categoria": r["Categoria principal"],
             "total": _num(r["Total (R$)"]), "transacoes": int(r["Transações"]),
@@ -890,6 +907,8 @@ def montar_cartao(
         "evolucao": _evolucao_cartao(df),
         "lancamentos": _lancamentos_cartao(df),
         "insights": _insights_json(df, proj, avisos),
+        "comparativo": comparativo,
+        "compromisso": ler_fonte("parcelas a vencer", lambda: compromisso_parcelas(df), None, avisos),
         "avisos": avisos,
     })
     return resposta
