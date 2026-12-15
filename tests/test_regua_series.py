@@ -61,3 +61,11 @@ def test_cdi_mensal_compoe_os_dias_uteis():
     assert m.iloc[0] == pytest.approx(1.01 ** 2 - 1)
     assert m.iloc[1] == pytest.approx(0.005)
     assert rs.retorno_na_janela(m, "2020-01-01", "2020-02-29") == pytest.approx(1.01 ** 2 * 1.005 - 1)
+
+
+def test_so_meses_fechados_tira_o_mes_corrente():
+    idx = pd.to_datetime(["2020-01-31", "2020-02-29", "2020-03-31"])
+    r = pd.Series([0.01, 0.02, 0.03], index=idx)
+    f = rs.so_meses_fechados(r, hoje="2020-03-10")
+    assert list(f.index) == list(idx[:2])
+    assert len(rs.so_meses_fechados(r, hoje="2020-04-01")) == 3

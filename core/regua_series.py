@@ -91,6 +91,20 @@ def cdi_mensal(cdi_diario=None) -> pd.Series:
     return _compor(cdi_diario)
 
 
+def so_meses_fechados(r: pd.Series, hoje=None) -> pd.Series:
+    """Só os meses já encerrados: o mês corrente sai.
+
+    O armazém guarda o último pregão disponível também no mês em curso
+    (``market_us.prices_monthly`` e os níveis diários). Sem este corte, um
+    retorno parcial entraria como mês completo na janela da safra e na
+    anualização.
+    """
+    corrente = pd.Timestamp(hoje if hoje is not None else pd.Timestamp.today())
+    corrente = corrente.to_period("M")
+    meses = pd.DatetimeIndex(r.index).to_period("M")
+    return r[meses < corrente]
+
+
 def carregar_indices(engine) -> dict[str, pd.Series]:
     """Os índices da régua, do armazém. Leitura só."""
     from sqlalchemy import text
@@ -126,4 +140,4 @@ def carregar_indices(engine) -> dict[str, pd.Series]:
             "SELECT date, close FROM market.historical_prices "
             "WHERE ticker = 'ACWI11' AND source = 'b3_cotahist' ORDER BY date"), c)
         out["ACWI_BRL"] = retornos_de_niveis(acwi.set_index("date")["close"])
-    return out
+    return {k: so_meses_fechados(v) for k, v in out.items()}

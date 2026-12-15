@@ -95,3 +95,12 @@ def test_linha_sem_data_do_evento_e_contada_a_parte():
     for modo in rd.MODOS:
         ok, c = rd.filtrar(df, f, "2020-06-01", modo)
         assert c["sem_data_do_evento"] == 1 and c["linhas"] == 1 and len(ok) == 1
+
+
+def test_fim_do_periodo_preserva_o_indice_do_ano():
+    anos = pd.Series([2019, 2020], index=[10, 11])
+    fim = rd.fim_do_periodo(anos)
+    assert list(fim.index) == [10, 11]
+    assert list(fim.dt.strftime("%Y-%m-%d")) == ["2019-12-31", "2020-12-31"]
+    tri = rd.fim_do_periodo(anos, pd.Series([1, 2], index=[10, 11]))
+    assert list(tri.dt.strftime("%Y-%m-%d")) == ["2019-03-31", "2020-06-30"]

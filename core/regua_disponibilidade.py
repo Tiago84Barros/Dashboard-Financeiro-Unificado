@@ -128,8 +128,10 @@ def _datas(s) -> pd.Series:
 def fim_do_periodo(year, quarter=None) -> pd.Series:
     """Fim do exercício (31/12) ou do trimestre, para fundamentos sem data."""
     y = pd.to_numeric(pd.Series(year), errors="coerce")
-    q = (pd.to_numeric(pd.Series(quarter), errors="coerce")
-         if quarter is not None else pd.Series([None] * len(y), dtype="float"))
+    # Ano e trimestre no mesmo índice: `pd.to_datetime` alinha as partes por
+    # rótulo, e um DataFrame filtrado sem reset_index viraria datas vazias.
+    q = (pd.to_numeric(pd.Series(list(quarter), index=y.index), errors="coerce")
+         if quarter is not None else pd.Series(float("nan"), index=y.index, dtype="float"))
     mes = (q.where(q.between(1, 4)) * 3).fillna(12)
     base = pd.to_datetime({"year": y.fillna(1900).astype(int), "month": mes.astype(int),
                            "day": 1}, errors="coerce")
