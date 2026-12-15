@@ -8,6 +8,7 @@ passar a delegar ao módulo comum. Dados sintéticos apenas.
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
 from core import fii_carteira_integrada as fci
 from views import fiis
@@ -196,3 +197,63 @@ def test_mapa_de_correlacao_sem_janela_comum_nao_tem_legenda():
     mapa = fci.mapa_de_correlacao(precos, weights, None)
     assert mapa["sem_janela"] is True
     assert mapa["media"] is None and mapa["legenda"] is None
+
+
+def _retornos_sinteticos(n: int = 24) -> pd.DataFrame:
+    datas = pd.date_range("2023-01-31", periods=n, freq="ME")
+    return pd.DataFrame({
+        "AAAA11": [0.01 + 0.004 * ((j % 3) - 1) for j in range(n)],
+        "BBBB11": [0.008 - 0.006 * ((j % 4) - 1.5) / 1.5 for j in range(n)],
+        "CCCC11": [0.012 + 0.005 * ((j % 5) - 2) / 2 for j in range(n)],
+    }, index=datas)
+
+
+def _mercado_sintetico(n: int = 24) -> pd.DataFrame:
+    datas = pd.date_range("2023-01-31", periods=n, freq="ME")
+    return pd.DataFrame({"IFIX": [0.007 + 0.01 * ((j % 2) - .5) for j in range(n)],
+                         "Universo": [0.006 + 0.002 * ((j % 3) - 1) for j in range(n)]},
+                        index=datas)
+
+
+def test_retrospectiva_vs_mercado_tem_os_quatro_cartoes_da_tela():
+    weights = {"AAAA11": .5, "BBBB11": .3, "CCCC11": .2}
+    retro = fci.retrospectiva_vs_mercado(weights, _retornos_sinteticos(), _mercado_sintetico())
+    assert [c["label"] for c in retro["cards"]] == [
+        "Seleção atual", "IFIX", "Mercado (mediana)", "vs. IFIX"]
+    assert retro["meses"] == 24
+    assert retro["cards"][0]["sub"] == "a.a. · 24 meses"
+    carteira = sum(_retornos_sinteticos()[t] * w for t, w in weights.items())
+    anos = 24 / 12
+    esperado = (1 + float((1 + carteira).prod() - 1)) ** (1 / anos) - 1
+    assert retro["cards"][0]["value"] == f"{esperado:.1%}"
+    ifix = _mercado_sintetico()["IFIX"]
+    assert retro["ifix_volatilidade"] == pytest.approx(float(ifix.std(ddof=0) * 12 ** .5))
+
+
+def test_retrospectiva_vs_mercado_some_com_menos_de_seis_meses():
+    weights = {"AAAA11": .5, "BBBB11": .5}
+    assert fci.retrospectiva_vs_mercado(weights, _retornos_sinteticos(5),
+                                        _mercado_sintetico(5)) is None
+
+
+def test_retrospectiva_sem_mercado_mostra_traco():
+    weights = {"AAAA11": .5, "BBBB11": .5}
+    retro = fci.retrospectiva_vs_mercado(weights, _retornos_sinteticos(), pd.DataFrame())
+    assert [c["value"] for c in retro["cards"][1:]] == ["—", "—", "—"]
+    assert retro["ifix_volatilidade"] is None
+
+
+def test_curva_de_risco_tem_legenda_e_referencia_do_ifix():
+    weights = {"AAAA11": .5, "BBBB11": .3, "CCCC11": .2}
+    curva = fci.curva_de_risco(_retornos_sinteticos(), weights, 0.05)
+    assert curva["sem_historico"] is False
+    assert [p["n"] for p in curva["pontos"]] == [1, 2, 3]
+    assert curva["referencia"] == {"valor": pytest.approx(5.0), "rotulo": "Vol. IFIX 5.0%"}
+    assert curva["legenda"].startswith(
+        "Efeito incremental da diversificação na mesma janela comum de 24 meses.")
+    assert "Número efetivo:" in curva["legenda"] and curva["legenda"].endswith("de 3.")
+
+
+def test_curva_de_risco_sem_historico():
+    curva = fci.curva_de_risco(pd.DataFrame(), {"AAAA11": 1.0}, None)
+    assert curva == {"sem_historico": True, "pontos": [], "referencia": None, "legenda": None}

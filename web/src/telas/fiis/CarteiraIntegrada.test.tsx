@@ -90,6 +90,25 @@ const montagem: MontagemIntegrada = {
     legenda: "Correlação dos retornos totais mensais. Média entre os pares: **0.42**. Azul indica menor correlação; rosa indica maior correlação.",
     detalhe: "Detalhe sintético da correlação.",
   },
+  diagnosticos: {
+    retrospectiva: {
+      titulo: "Retrospectiva da seleção vs. mercado",
+      cards: [
+        { label: "Seleção atual", value: "9,9% a.a.", sub: "Vol. 4,2% · 24 meses", sub_color: "#4A5568", accent: "#00C896" },
+        { label: "IFIX", value: "7,7% a.a.", sub: "Vol. 3,1%", sub_color: "#4A5568", accent: "#9CA3AF" },
+        { label: "Mercado (mediana)", value: "6,6% a.a.", sub: "Universo FII", sub_color: "#4A5568", accent: "#9CA3AF" },
+        { label: "vs. IFIX", value: "+2,2 p.p.", sub: "Retrospectivo, não preditivo", sub_color: "#4A5568", accent: "#00C896" },
+      ],
+      detalhe: "Detalhe sintético da retrospectiva.",
+    },
+    curva: {
+      titulo: "Risco × número de fundos", vazio: null,
+      eixo_x: "Nº de fundos na carteira", eixo_y: "Volatilidade anual (%)",
+      pontos: [{ n: 1, vol: 6.4 }, { n: 2, vol: 4.9 }],
+      referencia: { valor: 3.1, rotulo: "Vol. IFIX 3.1%" },
+      legenda: "Legenda sintética da curva de risco.",
+    },
+  },
 }
 
 const validacaoMinima = {
@@ -273,6 +292,39 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     const correlacao = await screen.findByTestId("fii-correlacao")
     expect(within(correlacao).getByText("Sem janela comum sintética.", { exact: false })).toBeTruthy()
     expect(within(correlacao).queryByRole("table")).toBeNull()
+  })
+
+  it("diagnósticos mostram a retrospectiva vs. mercado e a curva de risco", async () => {
+    mockar((u) => rota(u))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    const diag = await screen.findByTestId("fii-diagnosticos")
+    expect(within(diag).getByText("Retrospectiva da seleção vs. mercado")).toBeTruthy()
+    const cards = within(diag).getByTestId("cards-retrospectiva-mercado")
+    expect(within(cards).getByText("+2,2 p.p.")).toBeTruthy()
+    expect(within(cards).getByText("Mercado (mediana)")).toBeTruthy()
+    expect(within(diag).getByText("Detalhe sintético da retrospectiva.")).toBeTruthy()
+    const curva = within(diag).getByTestId("fii-curva-risco")
+    expect(within(curva).getByText("Risco × número de fundos")).toBeTruthy()
+    expect(within(curva).getByText("Legenda sintética da curva de risco.")).toBeTruthy()
+    expect(within(curva).getByRole("img", { name: "Risco × número de fundos" })).toBeTruthy()
+  })
+
+  it("curva de risco sem histórico mostra só a lacuna, sem gráfico", async () => {
+    const semHistorico: MontagemIntegrada = {
+      ...montagem,
+      diagnosticos: {
+        retrospectiva: null,
+        curva: { ...montagem.diagnosticos!.curva, vazio: "Sem histórico sintético.", pontos: [], referencia: null, legenda: null },
+      },
+    }
+    mockar((u) => rota(u, semHistorico))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    const curva = await screen.findByTestId("fii-curva-risco")
+    expect(within(curva).getByText("Sem histórico sintético.", { exact: false })).toBeTruthy()
+    expect(within(curva).queryByRole("img")).toBeNull()
+    expect(screen.queryByText("Retrospectiva da seleção vs. mercado")).toBeNull()
   })
 
   it("critério alterado depois de montar avisa que a carteira ainda é a anterior", async () => {
