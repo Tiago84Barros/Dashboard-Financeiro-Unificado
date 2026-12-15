@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { acoesFixture, chatsDeClasse, desempenhoFixture, exteriorFixture, fiisFixture, mockarApi, tesouroFixture } from "@/test/investimentos"
 import { AnaliseExterior } from "./AnaliseExterior"
@@ -26,8 +26,9 @@ describe("Análise › oscilação por tipo de ativo", () => {
     mockarApi({ ...corpos, ...chatsDeClasse, desempenho: desempenhoFixture })
     render(tela())
     expect(await screen.findByRole("heading", { name: "📈 Oscilação no período" })).toBeInTheDocument()
-    const pedidos = urls().filter((u) => u.includes("/analise/desempenho"))
-    expect(pedidos).toHaveLength(1)
+    const pedidosDeDesempenho = () => urls().filter((u) => u.includes("/analise/desempenho"))
+    await waitFor(() => expect(pedidosDeDesempenho()).toHaveLength(1))
+    const pedidos = pedidosDeDesempenho()
     const consulta = new URL(pedidos[0]).searchParams
     expect(consulta.get("subaba")).toBe(subaba)
     expect(consulta.get("periodo")).toBe("12M")

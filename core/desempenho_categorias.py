@@ -165,7 +165,7 @@ def recortar_pela_posse(precos: pd.DataFrame,
 
 
 def amostrar_para_grafico(serie: pd.Series, freq: str) -> pd.Series:
-    """Um ponto por semana (``"W"``) ou por mês (``"M"``), sem inventar valor.
+    """Um ponto por pregão (``"D"``), semana (``"W"``), mês (``"M"``) ou trimestre, sem inventar valor.
 
     Fica o primeiro ponto (o 0% de partida), o último de cada período com a
     data real dele e o último da série -- é um recorte do retorno acumulado, não

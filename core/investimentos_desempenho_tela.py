@@ -40,10 +40,14 @@ ROTULO_PERIODO_CURTO = {"6M": "6M", "12M": "12M", "24M": "24M", "5Y": "5A", "YTD
 # que escondia a tendência (pedido do usuário, 01/11/2026).
 # Quanto maior o período, mais espaçados os pontos: dia a dia em 5 anos
 # desenhava centenas de altos e baixos sem informação (pedido do usuário,
-# 01/11/2026). Cada período fica com ~13 a 45 pontos.
-AMOSTRA_GRAFICO = {"6M": "W", "YTD": "W", "12M": "M", "24M": "M", "5Y": "Q"}
-ROTULO_AMOSTRA = {"W": "um ponto por semana", "M": "um ponto por mês",
-                  "Q": "um ponto por trimestre"}
+# 01/11/2026). Em 15/12/2026 o usuário achou o gráfico suavizado demais: a
+# amostra desceu um degrau (pregão em 6 meses, semana em 12 e 24 meses e no
+# ano, mês em 5 anos) e as linhas passaram a ligar os pontos em reta, sem a
+# curva que inventava formato entre eles. Cada período fica com ~50 a 125
+# pontos, longe das centenas de altos e baixos do dia a dia em 5 anos.
+AMOSTRA_GRAFICO = {"6M": "D", "YTD": "W", "12M": "W", "24M": "W", "5Y": "M"}
+ROTULO_AMOSTRA = {"D": "um ponto por pregão", "W": "um ponto por semana",
+                  "M": "um ponto por mês", "Q": "um ponto por trimestre"}
 
 INDICES_EVENTO = (("Ibovespa", "^BVSP"), ("S&P 500", "^GSPC"))
 ROTULO_CURTO_INDICE = {"Ibovespa": "Ibov", "S&P 500": "S&P"}

@@ -642,7 +642,9 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "Empresas Americanas, ETFs Americanos, Tesouro Direto e Renda Fixa, com as "
             "posições de hoje, cada ativo a partir do seu primeiro aporte; abre "
             "com Ações, ETFs Americanos e Tesouro Direto, e a legenda liga e desliga as "
-            "outras; linhas pontilhadas marcam pregões de ±5% no Ibovespa ou no S&P 500, "
+            "outras; as linhas ligam os pontos em reta, um por pregão em 6 meses, um por "
+            "semana em 12 e 24 meses e no ano, um por mês em 5 anos; linhas pontilhadas "
+            "marcam pregões de ±5% no Ibovespa ou no S&P 500, "
             "com o nome do cenário do Stress quando há (core.desempenho_categorias). "
             "📈 Ações, 🏢 FIIs, 🏦 Tesouro e 🌎 Exterior trazem a Oscilação no período: "
             "o mesmo gráfico recortado para a classe (Exterior junta Empresas "
@@ -660,7 +662,11 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "compra, taxa contratada, taxa de hoje na curva e marcação a mercado, além de "
             "quanto da posição atual esses lotes cobrem. Os chats de Visão Geral, Ações e "
             "FIIs recebem os proventos de cada ano dos ativos da B3 do arquivo publicado, "
-            "que não depende do armazém local nem do túnel.",
+            "que não depende do armazém local nem do túnel. Na tela web, o cartão de "
+            "cada ativo (Posições da Carteira e 🌎 Exterior) abre enxuto, com as três "
+            "linhas marcadas resumo por core.investimentos_cards_tela (Peso na carteira, "
+            "Valor de mercado atual e Retorno mercado/custo); 'Ver tudo' abre as demais "
+            "só naquele ativo.",
             ("_tab_analise()", "Desempenho por Categoria", "Posições da Carteira",
              "Uma subaba por classe", "Oscilação no período por classe",
              "tesouro_lots no chat do Tesouro",

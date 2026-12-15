@@ -1,9 +1,15 @@
+import { useState } from "react"
 import type { CardAtivo } from "./tipos"
 import { corDoTomCard } from "./tomCard"
 
 const suave = { color: "var(--texto-suave)" }
 
+/** Cartão enxuto: só as linhas marcadas ``resumo`` pela API, até o usuário pedir o cartão inteiro. */
 export function CardDoAtivo({ c }: { c: CardAtivo }) {
+  const [aberto, abrir] = useState(false)
+  const resumo = c.metricas.filter((m) => m.resumo)
+  const enxuto = resumo.length > 0 && resumo.length < c.metricas.length
+  const visiveis = enxuto && !aberto ? resumo : c.metricas
   return (
     <div data-testid={`card-${c.ticker}`} className="rounded-md border border-t-4 p-3"
          style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderTopColor: c.cor }}>
@@ -24,7 +30,7 @@ export function CardDoAtivo({ c }: { c: CardAtivo }) {
       <span data-testid="card-classe" className="mb-2 inline-block rounded px-1.5 py-0.5 text-[0.58rem] font-bold uppercase tracking-widest"
             style={{ background: `${c.cor}33`, color: "var(--texto)" }}>{c.classe}</span>
       <dl className="space-y-1 text-sm">
-        {c.metricas.map((m, i) => (
+        {visiveis.map((m, i) => (
           <div key={`${m.rotulo}-${i}`} data-testid="card-metrica" className="flex items-baseline justify-between gap-2">
             <dt className="text-xs" style={suave}>
               {m.rotulo}
@@ -37,6 +43,12 @@ export function CardDoAtivo({ c }: { c: CardAtivo }) {
           </div>
         ))}
       </dl>
+      {enxuto && (
+        <button type="button" data-testid="card-expandir" aria-expanded={aberto} onClick={() => abrir(!aberto)}
+                className="mt-2 text-xs font-semibold underline-offset-2 hover:underline" style={{ color: "var(--cor-info)" }}>
+          {aberto ? "Ver menos" : `Ver tudo (${c.metricas.length})`}
+        </button>
+      )}
     </div>
   )
 }

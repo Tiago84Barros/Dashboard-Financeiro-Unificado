@@ -247,7 +247,7 @@ export interface TabelaPosicoes {
   aviso_ausentes_texto: [string, string] | null
 }
 export type TomCard = "positivo" | "negativo" | "neutro" | "alerta" | "invest" | "suave" | "sem_base" | "muted"
-export interface MetricaCard { rotulo: string; valor: string; tom: TomCard; eh_cotacao: boolean }
+export interface MetricaCard { rotulo: string; valor: string; tom: TomCard; eh_cotacao: boolean; resumo: boolean }
 export interface CardAtivo {
   ticker: string; nome_curto: string; iniciais: string; classe: string; cor: string
   metricas: MetricaCard[]; cotacao: { icone: string; rotulo: string; ponto_tom: TomCard }; logo: string
