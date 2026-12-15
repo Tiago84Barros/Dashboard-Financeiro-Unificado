@@ -9,6 +9,7 @@ import type { RaioX as RaioXDados, Tom } from "@/types"
 import { Cartao } from "@/kit/Cartao"
 import { Secao } from "@/kit/Secao"
 import { TooltipMoeda } from "@/kit/TooltipMoeda"
+import { rotuloPercentual } from "@/kit/rotuloPizza"
 
 const CURSOR = { fill: "var(--borda)", fillOpacity: 0.4 }
 const MAX_ROTULO = 14
@@ -73,13 +74,15 @@ export function RaioX({ dados }: { dados: RaioXDados }) {
             <p className="text-sm">Sem classes de ativos para mostrar.</p>
           ) : (
             <>
+              <div className="flex flex-wrap items-center gap-4">
               {fatias.length > 0 && (
-              <div style={{ width: "100%", height: 240 }} role="img" aria-label="Rosca da alocação da carteira por classe de ativo">
+              <div style={{ height: 240, flex: "1 1 200px", minWidth: 180 }} role="img" aria-label="Rosca da alocação da carteira por classe de ativo">
                 <ResponsiveContainer>
                   <PieChart>
                     <Pie data={fatias} dataKey="valor" nameKey="nome" innerRadius="58%" outerRadius="90%"
                          paddingAngle={fatias.length > 1 ? 2 : 0} stroke="var(--cartao)"
-                         isAnimationActive={!semAnimacao} animationDuration={800}>
+                         isAnimationActive={!semAnimacao} animationDuration={800}
+                         label={rotuloPercentual("pct")} labelLine={false}>
                       {fatias.map((c) => <Cell key={c.nome} fill={c.cor} />)}
                     </Pie>
                     <Tooltip content={<TooltipMoeda />} />
@@ -87,7 +90,8 @@ export function RaioX({ dados }: { dados: RaioXDados }) {
                 </ResponsiveContainer>
               </div>
               )}
-              <ul className="mt-2">
+              <div style={{ flex: "1 1 200px", minWidth: 180 }}>
+              <ul>
                 {classes.map((c) => (
                   <li key={c.nome} data-testid={`classe-${c.nome}`}
                       className="flex justify-between gap-2 border-b py-1 text-sm" style={{ borderColor: "var(--borda)" }}>
@@ -106,6 +110,8 @@ export function RaioX({ dados }: { dados: RaioXDados }) {
                     : `${foraDaRosca} classes com saldo negativo ou zero não aparecem na rosca.`}
                 </p>
               )}
+              </div>
+              </div>
             </>
           )}
         </Cartao>

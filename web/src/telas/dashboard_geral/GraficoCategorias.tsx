@@ -4,6 +4,7 @@ import { moeda, percentual } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
 import type { Categoria } from "@/types"
 import { TooltipMoeda } from "@/kit/TooltipMoeda"
+import { rotuloPercentual } from "@/kit/rotuloPizza"
 
 export function GraficoCategorias({ ano, itens }: { ano: number; itens: Categoria[] }) {
   const semAnimacao = useMenosMovimento()
@@ -11,19 +12,21 @@ export function GraficoCategorias({ ano, itens }: { ano: number; itens: Categori
   const rosca = itens.slice(0, 8)
   const restante = itens.slice(5).reduce((soma, c) => soma + c.gasto, 0)
   return (
-    <div>
-      <div style={{ width: "100%", height: 240 }} role="img" aria-label={`Rosca das maiores categorias de despesa em ${ano}`}>
+    <div className="flex flex-wrap items-center gap-4">
+      <div style={{ height: 240, flex: "1 1 220px", minWidth: 200 }} role="img" aria-label={`Rosca das maiores categorias de despesa em ${ano}`}>
         <ResponsiveContainer>
           <PieChart>
             <Pie data={rosca} dataKey="gasto" nameKey="nome" innerRadius="58%" outerRadius="90%"
-                 paddingAngle={2} stroke="var(--cartao)" isAnimationActive={!semAnimacao} animationDuration={800}>
+                 paddingAngle={2} stroke="var(--cartao)" isAnimationActive={!semAnimacao} animationDuration={800}
+                 label={rotuloPercentual("pct")} labelLine={false}>
               {rosca.map((c, i) => <Cell key={c.nome} fill={corCategoria(i)} />)}
             </Pie>
             <Tooltip content={<TooltipMoeda />} />
           </PieChart>
         </ResponsiveContainer>
       </div>
-      <ul className="mt-2">
+      <div style={{ flex: "1 1 200px", minWidth: 180 }}>
+      <ul>
         {itens.slice(0, 5).map((c, i) => (
           <li key={c.nome} data-testid={`categoria-${c.nome}`}
               className="flex justify-between gap-2 border-b py-1 text-sm" style={{ borderColor: "var(--borda)" }}>
@@ -40,6 +43,7 @@ export function GraficoCategorias({ ano, itens }: { ano: number; itens: Categori
           + {itens.length - 5} outras categorias · {moeda(restante)}
         </p>
       )}
+      </div>
     </div>
   )
 }

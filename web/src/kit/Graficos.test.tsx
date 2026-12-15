@@ -87,6 +87,22 @@ describe("gráficos genéricos do kit", () => {
     )
     expect(container.querySelectorAll(".recharts-pie-sector").length).toBe(2)
   })
+  it("pizza: percentual dentro da fatia e legenda ao lado com o mesmo número", () => {
+    semAnimacao()
+    const { container } = render(
+      <GraficoPizza rotulo="Classes" dados={[{ nome: "A", valor: 60 }, { nome: "B", valor: 37 }, { nome: "C", valor: 3 }]} />,
+    )
+    const rotulos = [...container.querySelectorAll(".rotulo-pizza")].map((t) => t.textContent)
+    expect(rotulos).toHaveLength(2)
+    expect(rotulos[0]).toMatch(/^60[,.]0%$/)
+    expect(rotulos[1]).toMatch(/^37[,.]0%$/)
+    const legenda = screen.getByRole("list", { name: "Legenda: Classes" })
+    expect(legenda.querySelector(".recharts-legend-wrapper")).toBeNull()
+    expect(container.querySelector(".recharts-legend-wrapper")).toBeNull()
+    expect(screen.getByTestId("fatia-A").textContent).toContain(rotulos[0])
+    // Fatia de 3%: sem número dentro (não cabe), mas continua na legenda.
+    expect(screen.getByTestId("fatia-C").textContent).toMatch(/3[,.]0%/)
+  })
   it("dispersão: um ponto por par", () => {
     semAnimacao()
     const { container } = render(
