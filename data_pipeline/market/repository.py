@@ -12,6 +12,8 @@ from datetime import date as _date
 
 from sqlalchemy import text
 
+from data_pipeline.market.normalize import inicio_do_periodo
+
 logger = logging.getLogger(__name__)
 
 _QUALITY_SEVERITIES = frozenset({"info", "warn", "critical"})
@@ -237,13 +239,9 @@ _CHAVE_BARRA_AGREGADA = "_barra_agregada"  # = normalize.CHAVE_BARRA_AGREGADA
 _PERIODOS_DA_VELA = ("week", "month", "quarter")
 
 
-def _inicio_do_periodo(d: _date, periodo: str) -> _date:
-    """Mesmo corte que o ``date_trunc`` do Postgres (semana começa na segunda)."""
-    if periodo == "week":
-        return _date.fromordinal(d.toordinal() - d.weekday())
-    if periodo == "quarter":
-        return d.replace(month=3 * ((d.month - 1) // 3) + 1, day=1)
-    return d.replace(day=1)
+# Mesmo corte que o ``date_trunc`` do Postgres; mora no normalize, que o usa
+# para reconhecer a vela cortada.
+_inicio_do_periodo = inicio_do_periodo
 
 
 def _sem_barra_que_pisa_no_diario(conn, rows: list[dict]) -> list[dict]:

@@ -85,6 +85,74 @@ def test_sem_intervalo_com_poucas_velas_segue_como_pregao():
     assert not any(nz.CHAVE_BARRA_AGREGADA in r for r in nz.price_rows(q))
 
 
+# ── Janela móvel: a primeira vela agregada é a cortada ───────────────────────
+# Coleta de 13/12 com range 1y e vela mensal: a 1ª vela vem datada 13/12 do ano
+# anterior (o começo da janela), com o fechamento do fim de dezembro.
+
+def _janela(rng, *velas, intervalo="1mo"):
+    return {**_mensal(*velas, intervalo=intervalo), "usedRange": rng}
+
+
+@pytest.mark.parametrize("rng", ["1y", "1mo", "5y", "1Y"])
+def test_janela_movel_tira_a_vela_cortada(rng):
+    q = _janela(rng, _vela(2025, 12, 13, 99.0), _vela(2026, 1, 2, 50.0),
+                _vela(2026, 2, 2, 51.0))
+    rows = nz.price_rows(q)
+    assert [r["date"] for r in rows] == [date(2026, 1, 2), date(2026, 2, 2)]
+    assert all(r[nz.CHAVE_BARRA_AGREGADA] == "month" for r in rows)
+
+
+def test_janela_movel_tira_a_cortada_mesmo_fora_de_ordem():
+    q = _janela("1y", _vela(2026, 1, 2, 50.0), _vela(2025, 12, 13, 99.0))
+    assert [r["date"] for r in nz.price_rows(q)] == [date(2026, 1, 2)]
+
+
+def test_vela_cortada_sem_preco_nao_leva_a_seguinte():
+    # mês sem negócio: a cortada vem sem close; a de janeiro é inteira e fica
+    vazia = {"date": _ts(2025, 12, 13), "close": None}
+    q = _janela("1y", vazia, _vela(2026, 1, 2, 50.0), _vela(2026, 2, 2, 51.0))
+    assert [r["date"] for r in nz.price_rows(q)] == [date(2026, 1, 2), date(2026, 2, 2)]
+
+
+@pytest.mark.parametrize("rng", ["max", "ytd", None, ""])
+def test_janela_que_nao_corta_mantem_a_primeira_vela(rng):
+    q = _mensal(_vela(2025, 12, 1, 49.0), _vela(2026, 1, 2, 50.0))
+    if rng is not None:
+        q["usedRange"] = rng
+    assert len(nz.price_rows(q)) == 2
+
+
+def test_janela_movel_diaria_mantem_a_primeira_vela():
+    # range 1mo com vela diária (a rota `daily`): a 1ª vela é um pregão inteiro
+    q = _janela("1mo", _vela(2026, 11, 16, 49.0), _vela(2026, 11, 17, 50.0),
+                intervalo="1d")
+    assert len(nz.price_rows(q)) == 2
+
+
+@pytest.mark.parametrize("inicio, periodo, intervalo", [
+    ((2025, 12, 1), "month", "1mo"),     # 1y coletado em 01/12: dezembro inteiro
+    ((2025, 11, 3), "month", "1mo"),     # dia 1 no sábado: 1º dia útil é 03/11
+    ((2025, 10, 1), "quarter", "3mo"),
+    ((2026, 8, 10), "week", "1wk")])     # segunda-feira
+def test_janela_que_comeca_no_inicio_do_periodo_mantem_a_primeira_vela(
+        inicio, periodo, intervalo):
+    q = _janela("1y", _vela(*inicio, 99.0), _vela(2027, 1, 4, 50.0), intervalo=intervalo)
+    rows = nz.price_rows(q)
+    assert [r["date"] for r in rows] == [date(*inicio), date(2027, 1, 4)]
+    assert all(r[nz.CHAVE_BARRA_AGREGADA] == periodo for r in rows)
+
+
+@pytest.mark.parametrize("inicio, intervalo", [
+    ((2025, 11, 4), "1mo"), ((2025, 10, 2), "3mo"), ((2026, 8, 12), "1wk")])
+def test_janela_que_comeca_no_meio_do_periodo_tira_a_primeira_vela(inicio, intervalo):
+    q = _janela("1y", _vela(*inicio, 99.0), _vela(2027, 1, 4, 50.0), intervalo=intervalo)
+    assert [r["date"] for r in nz.price_rows(q)] == [date(2027, 1, 4)]
+
+
+def test_janela_movel_com_uma_vela_so_sai_vazia():
+    assert nz.price_rows(_janela("1mo", _vela(2026, 11, 13, 49.0))) == []
+
+
 def test_normalize_all_carrega_a_marca():
     q = {**_mensal(_vela(2026, 8, 3, 50.0)), "currency": "BRL"}
     assert nz.normalize_all(q)["historical_prices"][0][nz.CHAVE_BARRA_AGREGADA]
@@ -244,3 +312,18 @@ def test_vela_trimestral_respeita_o_trimestre(banco):
     assert n == 1                                        # 2º tri vazio; 3º tem pregão
     s = _serie(banco)
     assert s[date(2026, 4, 1)] == (90.0, 900) and date(2026, 7, 1) not in s
+
+
+def test_coleta_anual_nao_grava_a_vela_cortada(banco):
+    """Rota ``annual`` (range 1y, vela mensal) coletada em 13/12: a 1ª vela
+    vem datada 13/12 do ano anterior com o fechamento do fim de dezembro.
+    Num mês sem outra linha, a guarda do #808 deixava ela entrar e o preço do
+    fim do mês ficava gravado no dia 13. Agora o mês fica vazio até chegar a
+    vela inteira (coleta ``max``) ou o pregão diário."""
+    q = {**_mensal(_vela(2025, 12, 13, 99.0, 900), _vela(2026, 1, 2, 50.0, 800)),
+         "usedRange": "1y"}
+    assert _gravar(banco, q) == 1
+    assert _serie(banco) == {date(2026, 1, 2): (50.0, 800)}
+    inteira = {**_mensal(_vela(2025, 12, 1, 99.0, 1500)), "usedRange": "max"}
+    assert _gravar(banco, inteira) == 1
+    assert date(2025, 12, 13) not in _serie(banco)
