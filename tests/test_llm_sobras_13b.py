@@ -44,7 +44,9 @@ def test_motivo_falha_registra_o_detalhe_no_log(caplog):
     with caplog.at_level(logging.ERROR, logger="core.llm_falha"):
         motivo = motivo_falha_llm(RuntimeError(SEGREDO), "teste")
     assert "org-segredo" not in motivo
-    assert any(r.exc_info and "org-segredo" in str(r.exc_info[1])
+    # O filtro de segredos achata o rastreio na mensagem: o detalhe continua
+    # no log do operador, só fora da tela.
+    assert any("RuntimeError: " in r.getMessage() and "org-segredo" in r.getMessage()
                for r in caplog.records)
 
 
