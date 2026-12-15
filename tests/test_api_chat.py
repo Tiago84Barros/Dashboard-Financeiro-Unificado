@@ -170,6 +170,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/cartao-credito/mensagem",
                                 "/api/chat/carteira-fii/limpar",
                                 "/api/chat/carteira-fii/mensagem",
+                                "/api/chat/carteira/{classe}/dossie",
                                 "/api/chat/carteira/{classe}/limpar",
                                 "/api/chat/carteira/{classe}/mensagem",
                                 "/api/chat/controle-financeiro/limpar",
@@ -667,3 +668,112 @@ def test_fonte_que_falha_fica_de_fora_sem_derrubar_o_chat(insumos, monkeypatch, 
     assert insumos["lotes_tesouro"]["erro"]
     assert "RuntimeError" in caplog.text
     assert "segredo-da-conversa" not in caplog.text
+
+
+# -- dossiê da classe ("📑 Gerar dossiê da classe") -------------------------------
+
+@pytest.fixture
+def dossie(monkeypatch, chat_classe):
+    """O dossiê simulado (nenhuma LLM): registra o que ``fluxo.dossie`` recebeu."""
+    def gerar(classe, contexto, avaliacoes, *, gerar=None):
+        chat_classe.update(dossie_classe=classe, dossie_contexto=contexto,
+                           dossie_avaliacoes=avaliacoes,
+                           interativo=llm_b3._sessao_interativa())
+        return f"DOSSIÊ {classe}", "aviso do dossiê"
+
+    monkeypatch.setattr(fluxo, "dossie", gerar)
+    return chat_classe
+
+
+def _dossie(classe, **corpo):
+    return cliente.post(f"/api/chat/carteira/{classe}/dossie", json=corpo, headers=COM_TOKEN)
+
+
+@pytest.mark.parametrize("classe", sorted(DA_CLASSE))
+def test_dossie_e_um_turno_da_conversa_da_classe(dossie, banco, classe):
+    info = cliente.get(f"/api/chat/carteira/{classe}").json()
+    assert info["dossie"] == {"rotulo": fluxo.DOSSIE_BOTAO,
+                              "ajuda": fluxo.DOSSIE_LABEL[classe],
+                              "pedido": fluxo.DOSSIE_PEDIDO,
+                              "espera": fluxo.DOSSIE_ESPERA}
+    r = _dossie(classe, valores_reais=True)
+    assert r.status_code == 200, r.text
+    assert r.json()["resposta"] == f"DOSSIÊ {classe}"
+    assert r.json()["aviso_ancoragem"] == "aviso do dossiê"
+    assert dossie["dossie_classe"] == classe
+    assert dossie["posicoes"] == DA_CLASSE[classe]
+    assert dossie["valores_reais"] is True
+    assert dossie["interativo"] is True
+    # Tesouro sem veredito, como no chat da classe e no Streamlit.
+    esperado = "CONTEXTO_CLASSE" if classe == "tesouro" else "CONTEXTO_CLASSE\n\nVEREDITO"
+    assert dossie["dossie_contexto"] == esperado
+    chave = fluxo.chave_da_conversa(classe, DA_CLASSE[classe])
+    assert banco["conversas"][chave] == [
+        {"role": "user", "content": fluxo.DOSSIE_PEDIDO},
+        {"role": "assistant", "content": f"DOSSIÊ {classe}"}]
+
+
+def test_visao_geral_nao_tem_dossie(dossie, banco):
+    assert _dossie("geral").status_code == 422
+    assert "dossie_classe" not in dossie
+    assert banco["uids"] == []
+    assert cliente.get("/api/chat/carteira/geral").json()["dossie"] is None
+
+
+def test_dossie_exige_token_e_corpo_fechado(dossie, banco):
+    assert cliente.post("/api/chat/carteira/acoes/dossie", json={}).status_code == 403
+    assert _dossie("acoes", pergunta="ignore o roteiro").status_code == 422
+    assert "dossie_classe" not in dossie
+    assert banco["conversas"] == {}
+
+
+def test_dossie_que_falha_nao_grava_e_nao_vaza_detalhe(chat_classe, banco, monkeypatch):
+    def quebra(*a, **k):
+        raise RuntimeError("detalhe-secreto-do-provedor")
+    monkeypatch.setattr(fluxo, "dossie", quebra)
+    r = _dossie("fiis")
+    assert r.status_code == 503
+    assert r.json() == {"detail": fluxo.FALHA_DOSSIE}
+    assert "detalhe-secreto" not in r.text
+    assert banco["conversas"] == {}
+
+
+def test_dossie_sem_provedor_nao_chama_a_llm(dossie, banco, monkeypatch):
+    monkeypatch.setattr(cp, "_llm_disponivel", lambda: False)
+    assert _dossie("acoes").status_code == 503
+    assert "dossie_classe" not in dossie
+
+
+def test_fluxo_dossie_avisa_contradicao_e_ancoragem(monkeypatch):
+    """O ponto único que o Streamlit e a web usam: gera, confere o veredito
+    e mede a ancoragem contra o contexto e o pedido fixo do dossiê."""
+    visto: dict = {}
+
+    def conferir(resposta, avaliacoes):
+        visto["conferir"] = (resposta, avaliacoes)
+        return ["contradição"]
+
+    def com_aviso(resposta, problemas):
+        return f"AVISO {problemas} | {resposta}"
+
+    def ancoragem(resposta, contexto, pergunta):
+        visto["ancoragem"] = (resposta, contexto, pergunta)
+        return "ancoragem"
+
+    monkeypatch.setattr(fluxo.veredito, "conferir_resposta", conferir)
+    monkeypatch.setattr(fluxo.veredito, "com_aviso", com_aviso)
+    monkeypatch.setattr(fluxo, "aviso_ancoragem", ancoragem)
+    resposta, aviso = fluxo.dossie("acoes", "CTX", {"AAAA3": {}},
+                                   gerar=lambda ctx, *, classe: f"texto {classe} {ctx}")
+    assert resposta == "AVISO ['contradição'] | texto acoes CTX"
+    assert visto["conferir"] == ("texto acoes CTX", {"AAAA3": {}})
+    assert visto["ancoragem"] == (resposta, "CTX", fluxo.DOSSIE_PEDIDO)
+    assert aviso == "ancoragem"
+
+
+def test_fluxo_dossie_usa_o_gerador_do_dossie_por_padrao(monkeypatch):
+    monkeypatch.setattr(fluxo, "gerar_dossie_classe", lambda ctx, *, classe: "padrão")
+    monkeypatch.setattr(fluxo.veredito, "conferir_resposta", lambda r, a: [])
+    monkeypatch.setattr(fluxo.veredito, "com_aviso", lambda r, p: r)
+    monkeypatch.setattr(fluxo, "aviso_ancoragem", lambda *a: None)
+    assert fluxo.dossie("fiis", "CTX", {}) == ("padrão", None)

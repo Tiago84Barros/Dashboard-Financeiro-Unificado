@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { Chat, type ChatInfo } from "./Chat"
+import { Chat, type ChatInfo, type RespostaChat } from "./Chat"
 
 const caixa = () => screen.getByRole("textbox", { name: "Sua pergunta" })
 function digitarEEnviar(texto: string) {
@@ -146,5 +146,60 @@ describe("Chat", () => {
   it("Enviar fica travado com caixa vazia", () => {
     render(<Chat info={info} enviar={vi.fn()} limpar={vi.fn()} />)
     expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled()
+  })
+
+  describe("dossiê da classe", () => {
+    const comDossie: ChatInfo = { ...info, dossie: {
+      rotulo: "📑 Gerar dossiê da classe", ajuda: "Doze seções da classe",
+      pedido: "Gerar o dossiê completo desta classe.", espera: "Montando o dossiê…" } }
+    const botaoDossie = () => screen.getByRole("button", { name: "📑 Gerar dossiê da classe" })
+
+    it("sem gerador ou sem dossiê na API não mostra o botão", () => {
+      const { unmount } = render(<Chat info={comDossie} enviar={vi.fn()} limpar={vi.fn()} />)
+      expect(screen.queryByRole("button", { name: /dossiê/ })).toBeNull()
+      unmount()
+      render(<Chat info={info} enviar={vi.fn()} limpar={vi.fn()} gerarDossie={vi.fn()} />)
+      expect(screen.queryByRole("button", { name: /dossiê/ })).toBeNull()
+    })
+
+    it("pede o dossiê com a escolha dos reais e mostra pedido e resposta", async () => {
+      let soltar: (r: RespostaChat) => void = () => {}
+      const gerar = vi.fn(() => new Promise<RespostaChat>((ok) => { soltar = ok }))
+      const enviar = vi.fn()
+      render(<Chat info={comDossie} enviar={enviar} limpar={vi.fn()} gerarDossie={gerar} />)
+      expect(botaoDossie()).toHaveAttribute("title", "Doze seções da classe")
+      fireEvent.click(screen.getByRole("checkbox", { name: info.rotulo_reais }))
+      fireEvent.change(caixa(), { target: { value: "rascunho" } })
+      fireEvent.click(botaoDossie())
+      expect(gerar).toHaveBeenCalledWith(true)
+      expect(enviar).not.toHaveBeenCalled()
+      expect(screen.getByRole("status")).toHaveTextContent("Montando o dossiê…")
+      expect(screen.getByText("Gerar o dossiê completo desta classe.")).toBeInTheDocument()
+      expect(botaoDossie()).toBeDisabled()
+      soltar({ ...resposta, resposta: "Dossiê sintético", aviso_ancoragem: "aviso do dossiê" })
+      expect(await screen.findByText("Dossiê sintético")).toBeInTheDocument()
+      expect(screen.getByText("aviso do dossiê")).toBeInTheDocument()
+      expect(screen.queryByRole("status")).toBeNull()
+    })
+
+    it("falha tira o pedido da conversa, mostra o erro e devolve o rascunho", async () => {
+      const gerar = vi.fn().mockRejectedValue(new Error("Não foi possível gerar o dossiê agora."))
+      render(<Chat info={comDossie} enviar={vi.fn()} limpar={vi.fn()} gerarDossie={gerar} />)
+      fireEvent.change(caixa(), { target: { value: "rascunho" } })
+      fireEvent.click(botaoDossie())
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível gerar o dossiê agora.")
+      expect(screen.queryByText("Gerar o dossiê completo desta classe.")).toBeNull()
+      await waitFor(() => expect(caixa()).toHaveValue("rascunho"))
+    })
+
+    it("a pergunta seguinte volta ao texto de espera do chat", async () => {
+      const gerar = vi.fn().mockResolvedValue(resposta)
+      const enviar = vi.fn(() => new Promise<typeof resposta>(() => {}))
+      render(<Chat info={comDossie} enviar={enviar} limpar={vi.fn()} gerarDossie={gerar} />)
+      fireEvent.click(botaoDossie())
+      await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
+      digitarEEnviar("E agora?")
+      expect(screen.getByRole("status")).toHaveTextContent("Consultando…")
+    })
   })
 })

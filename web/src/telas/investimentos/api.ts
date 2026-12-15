@@ -45,4 +45,7 @@ const chatDa = (classe: ClasseChat) => `/api/chat/carteira/${classe}`
 export const buscarChat = (classe: ClasseChat) => buscarJson<ChatInfo>(chatDa(classe))
 export const enviarChat = (classe: ClasseChat, pergunta: string, valoresReais: boolean) =>
   postarJson<RespostaChat>(`${chatDa(classe)}/mensagem`, { pergunta, valores_reais: valoresReais })
+/** Dossiê de doze seções da classe (não existe para a Visão Geral). */
+export const gerarDossie = (classe: Exclude<ClasseChat, "geral">, valoresReais: boolean) =>
+  postarJson<RespostaChat>(`${chatDa(classe)}/dossie`, { valores_reais: valoresReais })
 export const limparChat = (classe: ClasseChat) => postarJson<{ ok: boolean }>(`${chatDa(classe)}/limpar`)
