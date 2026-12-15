@@ -564,13 +564,13 @@
    "delta_com_todos": 0.04687,
    "sem_ele": {
     "linhas": 97,
-    "delta_medio_observado": -0.00878,
-    "placebo_media": 0.00035,
+    "delta_medio_observado": -0.00276,
+    "placebo_media": 0.00015,
     "placebo_p2_5_p97_5": [
-     -0.01192,
-     0.01442
+     -0.01047,
+     0.01266
     ],
-    "p_bilateral": 0.189,
+    "p_bilateral": 0.653,
     "sorteios": 2000
    }
   }

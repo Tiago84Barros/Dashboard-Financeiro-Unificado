@@ -108,3 +108,18 @@ def test_painel_saneado_neutraliza_retroajuste_corrompido():
     r = painel["Z"].pct_change().dropna()
     assert np.allclose(r.values, 0.0)
     assert rel["saltos_neutralizados"] == 1
+
+
+def test_concentracao_tira_o_nome_das_duas_pontas():
+    """Caso da revisão do Codex: 3 nomes iguais, 100%/0%/0%, os dois primeiros
+    atrasados. Sem o primeiro nome, o delta do outro atrasado é zero."""
+    linhas = [{"estrategia": "x", "safra": 2020, "inicio": pd.Timestamp(2020, 4, 1),
+               "fim": pd.Timestamp(2021, 3, 31), "ticker": t, "peso": 1 / 3,
+               "classe": c} for t, c in (("A", m.SO_REVISAO_DEPOIS),
+                                         ("B", m.SO_REVISAO_DEPOIS), ("C", m.PUBLICA))]
+    esc = pd.DataFrame(linhas)
+    rets = {(t, i, f): (1.0 if t == "A" else 0.0)
+            for t, i, f in zip(esc["ticker"], esc["inicio"], esc["fim"])}
+    out = m.nome_mais_influente(esc, rets, (m.SO_REVISAO_DEPOIS,))
+    assert out["nome"] == "A"
+    assert out["sem_ele"]["delta_medio_observado"] == pytest.approx(0.0)

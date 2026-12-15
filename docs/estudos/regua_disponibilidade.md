@@ -45,11 +45,15 @@ casos tinham a primeira versão pública, mas a versão guardada só saiu depois
 |---|---|---|---|
 | Tirar os 12 não públicos | −0,73 pp | [−1,03; +1,99] pp | 0,35 |
 | Tirar qualquer atraso (79 casos) | +4,69 pp | [−1,78; +2,01] pp | 0,00 |
-| Idem, sem PRIO3 | −0,88 pp | [−1,19; +1,44] pp | 0,19 |
+| Idem, com PRIO3 fora das carteiras | −0,28 pp | [−1,05; +1,27] pp | 0,65 |
 
 O placebo tira, na mesma carteira, o mesmo número de nomes sorteados. O
 efeito de "qualquer atraso" parecia forte, mas é um nome só: PRIO3 (2018 e
-2020, em 9 a 12 estratégias, com alta muito grande em 2020). Sem ele, some.
+2020, em 9 a 12 estratégias, com alta muito grande em 2020). Tirado das
+carteiras (das duas pontas da conta e do sorteio, com os pesos dos demais
+renormalizados), o efeito some. Uma versão anterior só reclassificava PRIO3
+como público, o que o deixava nas duas pontas; a revisão do Codex no PR #950
+apontou o erro, e o teste com o caso dela está na suíte.
 No universo inteiro, empresas com versão revisada depois têm mediana de
 retorno acima da safra de +0,8 pp, contra +0,1 pp das públicas: sem
 diferença real. Empresas cuja primeira entrega atrasou têm mediana de −18 pp

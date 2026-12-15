@@ -325,24 +325,25 @@ def placebo(esc: pd.DataFrame, rets: dict, classes: tuple[str, ...],
 def nome_mais_influente(esc: pd.DataFrame, rets: dict, classes: tuple[str, ...]) -> dict:
     """Refutação por concentração: o efeito some quando sai um único nome?
 
-    Para cada nome atrasado, trata-o como público e refaz o delta médio; o nome
-    cuja saída mais move o delta é reportado, com o placebo refeito sem ele.
+    Para cada nome atrasado, tira-o das carteiras por inteiro (das duas pontas
+    da comparação e do sorteio do placebo; os pesos dos demais se
+    renormalizam) e refaz o delta médio. Reclassificar o nome como público não
+    serve: ele continuaria nas duas pontas e no sorteio (revisão do Codex no
+    PR #950). Reporta o nome cuja saída mais move o delta, com o placebo
+    refeito sem ele.
     """
     base = placebo(esc, rets, classes, n=1).get("delta_medio_observado")
     nomes = esc.loc[esc["classe"].isin(classes), "ticker"].unique()
     movimento = {}
     for t in nomes:
-        e2 = esc.copy()
-        e2.loc[e2["ticker"] == t, "classe"] = PUBLICA
         # sem nenhum atrasado restante, o delta é zero por definição
-        movimento[t] = placebo(e2, rets, classes, n=1).get("delta_medio_observado", 0.0)
+        movimento[t] = placebo(esc[esc["ticker"] != t], rets, classes, n=1).get(
+            "delta_medio_observado", 0.0)
     if not movimento or base is None:
         return {}
     alvo = max(movimento, key=lambda t: abs(movimento[t] - base))
-    e2 = esc.copy()
-    e2.loc[e2["ticker"] == alvo, "classe"] = PUBLICA
     return {"nome": alvo, "delta_com_todos": base,
-            "sem_ele": placebo(e2, rets, classes)}
+            "sem_ele": placebo(esc[esc["ticker"] != alvo], rets, classes)}
 
 
 def main() -> int:
