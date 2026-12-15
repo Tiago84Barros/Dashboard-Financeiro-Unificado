@@ -19,6 +19,7 @@ _RAIZ = pathlib.Path(__file__).resolve().parents[1]
 CHAMADORES = (
     _RAIZ / "data_pipeline/market/fii_pit.py",
     _RAIZ / "scripts/medir_safras_fii.py",
+    _RAIZ / "scripts/estudo_fii_corte_score.py",
 )
 #: Mede o número velho de propósito (compara com o motor novo).
 DE_PROPOSITO_SEM_O_QUADRO = (_RAIZ / "scripts/medir_h6_idade_observacao.py",)
