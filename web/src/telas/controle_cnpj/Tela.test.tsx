@@ -27,7 +27,7 @@ describe("Tela Controle CNPJ", () => {
     mockarApi(corpos)
     render(<TelaControleCnpj />)
     await screen.findByRole("tablist")
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+    expect(screen.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual([
       "📊 Visão geral", "🧾 Lançamentos", "📅 A pagar e receber", "📈 DRE", "⚖️ Balanço", "🧮 Impostos",
     ])
   })
