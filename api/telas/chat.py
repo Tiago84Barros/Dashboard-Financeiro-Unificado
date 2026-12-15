@@ -10,7 +10,14 @@ from api import chat_controle_financeiro as controle_financeiro
 from api import chat_portfolio_b3 as portfolio_b3
 from api import chat_portfolio_eua as portfolio_eua
 from api import chat_portfolio_global as portfolio_global
-from api.chat_payload import Classe, limpar, montar_chat, responder
+from api.chat_payload import (
+    Classe,
+    ClasseDossie,
+    gerar_dossie,
+    limpar,
+    montar_chat,
+    responder,
+)
 from api.seguranca_escrita import exigir_token
 from api.telas.controle_financeiro import _inteiro_ou_padrao
 from api.telas.fiis import CriteriosIntegrada, preferencias_integrada
@@ -41,6 +48,19 @@ def carteira_mensagem(classe: Classe, corpo: Pergunta) -> dict:
 @router.post("/carteira/{classe}/limpar", dependencies=[Depends(exigir_token)])
 def carteira_limpar(classe: Classe) -> dict:
     return limpar(classe)
+
+
+class PedidoDossie(BaseModel):
+    """Só a escolha dos reais: o pedido do dossiê é fixo, dito pelo servidor."""
+    model_config = ConfigDict(extra="forbid")
+
+    valores_reais: bool = False
+
+
+# A Visão Geral ("geral") fica fora da lista: 422 antes de qualquer leitura.
+@router.post("/carteira/{classe}/dossie", dependencies=[Depends(exigir_token)])
+def carteira_dossie(classe: ClasseDossie, corpo: PedidoDossie) -> dict:
+    return gerar_dossie(classe, corpo.valores_reais)
 
 
 class PerguntaPortfolio(BaseModel):

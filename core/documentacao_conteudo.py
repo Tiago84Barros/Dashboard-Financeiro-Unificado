@@ -659,7 +659,11 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "cada ativo (Posições da Carteira e 🌎 Exterior) abre enxuto, com as três "
             "linhas marcadas resumo por core.investimentos_cards_tela (Peso na carteira, "
             "Valor de mercado atual e Retorno mercado/custo); 'Ver tudo' abre as demais "
-            "só naquele ativo.",
+            "só naquele ativo. O chat de cada classe (não o da Visão Geral) tem o "
+            "botão 📑 Gerar dossiê da classe, na tela web e no legado: o pedido fixo "
+            "e a resposta entram como um turno da conversa da classe, com a mesma "
+            "conferência do veredito e o mesmo aviso de ancoragem "
+            "(core.chat_carteira_fluxo.dossie).",
             ("_tab_analise()", "Desempenho por Categoria", "Posições da Carteira",
              "Uma subaba por classe", "Oscilação no período por classe",
              "tesouro_lots no chat do Tesouro",
@@ -677,7 +681,7 @@ FLOW_INVESTIMENTOS = FlowSpec(
         ),
     },
     notes=(
-        "O botão Gerar dossiê da classe fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O botão Gerar dossiê da classe também está na tela web, no chat de Ações, FIIs, Tesouro e Exterior.",
     ),
 )
 

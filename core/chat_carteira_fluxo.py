@@ -13,6 +13,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 from core.chat_memory import conversation_key
 from core.inteligencia_ativos import veredito
 from core.llm_carteira import chat_com_carteira
+from core.llm_dossie_carteira import gerar_dossie_classe
 from core.llm_grounding import aviso_ancoragem
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,13 @@ DOSSIE_LABEL = {
     "exterior": "Concentração setorial e cambial, comparação com pares do "
                 "universo americano e plano de aporte.",
 }
+
+# O dossiê é um roteiro de doze seções para UMA classe: a Visão Geral não o tem.
+DOSSIE_BOTAO = "📑 Gerar dossiê da classe"
+DOSSIE_PEDIDO = "Gerar o dossiê completo desta classe."
+DOSSIE_ESPERA = ("Montando o dossiê — concentração, pares, substituições, "
+                 "tributação e plano de aporte…")
+FALHA_DOSSIE = "Não foi possível gerar o dossiê agora. Tente de novo em instantes."
 
 SEM_PROVEDOR = "Esta conversa não está disponível no momento."
 ESPERA = "Consultando carteira, macro, curva e noticiário…"
@@ -162,6 +170,20 @@ def responder(classe: str, contexto: str, anterior: list, pergunta: str,
         lambda h, msg: fn(contexto, h, msg, classe=classe),
         anterior, pergunta, avaliacoes)
     return resposta, aviso_ancoragem(resposta, contexto, pergunta)
+
+
+def dossie(classe: str, contexto: str, avaliacoes: dict, *,
+           gerar: Callable[..., str] | None = None) -> tuple[str, str]:
+    """Dossiê da classe com o aviso de contradição e o de ancoragem.
+
+    Dossiê é longo e caro: não há reescrita, mas a contradição com o veredito
+    sai avisada no topo, nunca em silêncio. ``gerar`` existe para a tela do
+    Streamlit passar o nome que ela importou (os testes dela o trocam).
+    """
+    fn = gerar or gerar_dossie_classe
+    resposta = fn(contexto, classe=classe)
+    resposta = veredito.com_aviso(resposta, veredito.conferir_resposta(resposta, avaliacoes))
+    return resposta, aviso_ancoragem(resposta, contexto, DOSSIE_PEDIDO)
 
 
 def contexto_geral(carteira: Mapping | None, proventos: Mapping | None,

@@ -20,11 +20,9 @@ from core.chat_memory import (
     save_chat_history,
     visible_chat_history,
 )
-from core.inteligencia_ativos import veredito
 from core.llm_b3 import llm_disponivel, provedores_disponiveis
 from core.llm_carteira import chat_com_carteira
 from core.llm_dossie_carteira import gerar_dossie_classe
-from core.llm_grounding import aviso_ancoragem
 from core.utils import escapar_cifrao
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 
@@ -126,7 +124,7 @@ def render_chat_carteira(
     gerar = False
     if not geral:
         with col_dossie:
-            gerar = st.button("📑 Gerar dossiê da classe",
+            gerar = st.button(fluxo.DOSSIE_BOTAO,
                               key=f"chat_carteira_{classe}_dossie", width="stretch",
                               help=_DOSSIE_LABEL.get(classe, ""))
     with col_limpar:
@@ -161,27 +159,22 @@ def render_chat_carteira(
     )
 
     if gerar:
-        pedido = "Gerar o dossiê completo desta classe."
+        pedido = fluxo.DOSSIE_PEDIDO
         historico.append({"role": "user", "content": pedido})
         with conversa.chat_message("user"):
             st.markdown(pedido)
         with conversa.chat_message("assistant"):
             aviso = ""
-            with st.spinner("Montando o dossiê — concentração, pares, "
-                            "substituições, tributação e plano de aporte…"):
+            with st.spinner(fluxo.DOSSIE_ESPERA):
                 try:
                     contexto = build_context(pedido, valores_reais=valores_reais)
                     contexto, avaliacoes = _com_veredito(contexto, vereditos, pedido)
-                    resposta = gerar_dossie_classe(contexto, classe=classe)
-                    # Dossiê é longo e caro: sem reescrita, mas a contradição
-                    # com o veredito sai avisada no topo, nunca em silêncio.
-                    resposta = veredito.com_aviso(
-                        resposta, veredito.conferir_resposta(resposta, avaliacoes))
-                    aviso = aviso_ancoragem(resposta, contexto, pedido)
+                    # Ponto único em core.chat_carteira_fluxo: a web gera igual.
+                    resposta, aviso = fluxo.dossie(classe, contexto, avaliacoes,
+                                                   gerar=gerar_dossie_classe)
                 except Exception as exc:  # provedor fora do ar, timeout, dado ausente
                     resposta = None
-                    falha_de_acao("Não foi possível gerar o dossiê agora. "
-                                  "Tente de novo em instantes.", exc)
+                    falha_de_acao(fluxo.FALHA_DOSSIE, exc)
             if resposta is None:
                 historico.pop()  # pedido sem resposta não vai ao histórico
                 return

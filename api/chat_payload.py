@@ -23,6 +23,8 @@ histórico e o tratamento de falha. Desenho:
   web como atende o do Streamlit.
 - Falha vira texto fixo. O log ``api`` leva só a classe do erro: a exceção do
   banco carrega os parâmetros do SQL, que são a própria conversa.
+- O dossiê de uma classe (``gerar_dossie``) é um turno da mesma conversa, como
+  no Streamlit: pedido e dossiê entram no histórico da classe.
 """
 from __future__ import annotations
 
@@ -44,6 +46,8 @@ SEM_DONO = "A API local não sabe de quem é a conversa (OWNER_USER_ID vazio)."
 SEM_POSICOES = "Sem posições na carteira para conversar."
 Classe = Literal["geral", "acoes", "fiis", "tesouro", "exterior"]
 classeS: tuple[str, ...] = get_args(Classe)
+# A Visão Geral não tem dossiê: o roteiro de doze seções é de UMA classe.
+ClasseDossie = Literal["acoes", "fiis", "tesouro", "exterior"]
 # Uma escrita de conversa por vez: duas perguntas simultâneas não se apagam.
 _trava_escrita = threading.Lock()
 # (dono, conversa) -> turnos respondidos que o banco ainda não guardou.
@@ -209,6 +213,12 @@ def montar_chat(classe: str) -> dict[str, Any]:
         },
         "lembradas": 0,
         "aviso_memoria": None,
+        "dossie": None if classe == "geral" else {
+            "rotulo": fluxo.DOSSIE_BOTAO,
+            "ajuda": fluxo.DOSSIE_LABEL.get(classe, ""),
+            "pedido": fluxo.DOSSIE_PEDIDO,
+            "espera": fluxo.DOSSIE_ESPERA,
+        },
     }
     if not tickers:
         return base
@@ -219,8 +229,8 @@ def montar_chat(classe: str) -> dict[str, Any]:
     return base
 
 
-def responder(classe: str, pergunta: str, valores_reais: bool) -> dict[str, Any]:
-    """Pergunta → resposta conferida; grava a conversa só no sucesso."""
+def _turno(classe: str) -> tuple[str, dict, list[dict], str]:
+    """(dono, carteira, posições da classe, chave da conversa) de um turno."""
     uid = _dono()
     if not _llm_disponivel():
         raise TelaIndisponivel(fluxo.SEM_PROVEDOR)
@@ -229,32 +239,64 @@ def responder(classe: str, pergunta: str, valores_reais: bool) -> dict[str, Any]
     tickers = _tickers(posicoes)
     if not tickers:
         raise TelaIndisponivel(SEM_POSICOES)
-    chave = fluxo.chave_da_conversa(classe, tickers)
+    return uid, carteira, posicoes, fluxo.chave_da_conversa(classe, tickers)
+
+
+def _contexto_com_veredito(classe: str, carteira: dict, posicoes: list[dict],
+                           pergunta: str, valores_reais: bool) -> tuple[str, dict]:
+    """Contexto da classe (ou da carteira) e o veredito, para o chat e o dossiê."""
+    from api.inteligencia_payload import _analisar
+    if classe == "geral":
+        contexto = fluxo.contexto_geral(carteira, _proventos(), posicoes, pergunta,
+                                        valores_reais=valores_reais)
+    else:
+        contexto = _contexto_da_classe(classe, posicoes, pergunta, valores_reais)
+    # Como no Streamlit: o Tesouro não tem decisão da Inteligência.
+    vereditos = (None if classe == "tesouro" else
+                 fluxo.vereditos_da_carteira(carteira, posicoes, _analisar))
+    return fluxo.com_veredito(contexto, vereditos, pergunta)
+
+
+def responder(classe: str, pergunta: str, valores_reais: bool) -> dict[str, Any]:
+    """Pergunta → resposta conferida; grava a conversa só no sucesso."""
+    uid, carteira, posicoes, chave = _turno(classe)
 
     def gerar(historico: list[dict[str, str]]) -> tuple[str, str | None]:
-        from api.inteligencia_payload import _analisar
-        if classe == "geral":
-            contexto = fluxo.contexto_geral(carteira, _proventos(), posicoes, pergunta,
-                                            valores_reais=valores_reais)
-        else:
-            contexto = _contexto_da_classe(classe, posicoes, pergunta, valores_reais)
-        # Como no Streamlit: o Tesouro não tem decisão da Inteligência.
-        vereditos = (None if classe == "tesouro" else
-                     fluxo.vereditos_da_carteira(carteira, posicoes, _analisar))
-        contexto, avaliacoes = fluxo.com_veredito(contexto, vereditos, pergunta)
+        contexto, avaliacoes = _contexto_com_veredito(classe, carteira, posicoes,
+                                                      pergunta, valores_reais)
         return fluxo.responder(classe, contexto, historico, pergunta, avaliacoes)
 
     return conversar(chave, uid, pergunta, gerar, "Chat da carteira não respondeu")
 
 
+def gerar_dossie(classe: str, valores_reais: bool) -> dict[str, Any]:
+    """Dossiê de doze seções da classe, gravado como um turno da conversa.
+
+    Mesmos insumos do chat da classe e a mesma conferência do Streamlit
+    (``fluxo.dossie``): aviso de contradição com o veredito e de ancoragem.
+    """
+    if classe not in get_args(ClasseDossie):
+        raise TelaIndisponivel("A Visão Geral não tem dossiê de classe.")
+    uid, carteira, posicoes, chave = _turno(classe)
+    pedido = fluxo.DOSSIE_PEDIDO
+
+    def gerar(_historico: list[dict[str, str]]) -> tuple[str, str | None]:
+        contexto, avaliacoes = _contexto_com_veredito(classe, carteira, posicoes,
+                                                      pedido, valores_reais)
+        return fluxo.dossie(classe, contexto, avaliacoes)
+
+    return conversar(chave, uid, pedido, gerar, "Dossiê da carteira não respondeu",
+                     texto_falha=fluxo.FALHA_DOSSIE)
+
+
 def conversar(chave: str, uid: str, pergunta: str,
               gerar: Callable[[list[dict[str, str]]], tuple[str, str | None]],
-              falha: str) -> dict[str, Any]:
+              falha: str, *, texto_falha: str = fluxo.FALHA_RESPOSTA) -> dict[str, Any]:
     """Um turno de qualquer chat da web: memória, resposta e gravação.
 
     ``gerar`` recebe a conversa anterior e devolve (resposta, aviso de
     ancoragem); roda marcado por ``pedido_interativo``. Falha vira texto fixo
-    e o log leva só a classe do erro.
+    (``texto_falha``) e o log leva só a classe do erro.
     """
     with _trava_escrita:
         historico, pendentes, lido = _historico(chave, uid)
@@ -263,7 +305,7 @@ def conversar(chave: str, uid: str, pergunta: str,
                 resposta, aviso = gerar(historico)
         except Exception as exc:  # noqa: BLE001 - provedor fora do ar, timeout
             _avisar(falha, exc)
-            raise TelaIndisponivel(fluxo.FALHA_RESPOSTA) from exc
+            raise TelaIndisponivel(texto_falha) from exc
         turnos = [{"role": "user", "content": pergunta},
                   {"role": "assistant", "content": resposta}]
         novo = _sanitize(historico + turnos)

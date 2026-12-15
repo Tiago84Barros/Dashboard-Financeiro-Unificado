@@ -19,6 +19,8 @@ export interface ChatInfo {
   /** Quantas mensagens a memória guarda; o texto delas não volta à tela. */
   lembradas: number
   aviso_memoria: string | null
+  /** Botão do dossiê da classe (só nas sub-abas de classe da carteira). */
+  dossie?: { rotulo: string; ajuda: string; pedido: string; espera: string } | null
 }
 
 export interface RespostaChat {
@@ -34,6 +36,8 @@ interface Props {
   info: ChatInfo
   enviar: (pergunta: string, valoresReais: boolean) => Promise<RespostaChat>
   limpar: () => Promise<unknown>
+  /** Gera o dossiê da classe; o botão só aparece com ele e com ``info.dossie``. */
+  gerarDossie?: (valoresReais: boolean) => Promise<RespostaChat>
   /** Nome da seção para leitores de tela (padrão: "Chat da carteira"). */
   rotulo?: string
 }
@@ -44,11 +48,12 @@ const corBotao = { borderColor: "var(--borda)", background: "var(--cartao)", col
 
 /** Chat da carteira. Como no Streamlit, a tela mostra só as mensagens desta
  * visita; a memória guardada vai à LLM pela API, nunca ao navegador. */
-export function Chat({ info, enviar, limpar, rotulo = "Chat da carteira" }: Props) {
+export function Chat({ info, enviar, limpar, gerarDossie, rotulo = "Chat da carteira" }: Props) {
   const [mensagens, setMensagens] = useState<Mensagem[]>([])
   const [reais, setReais] = useState(false)
   const [texto, setTexto] = useState("")
   const [ocupado, setOcupado] = useState(false)
+  const [espera, setEspera] = useState(info.espera)
   const [erro, setErro] = useState<string | null>(null)
   const [avisoMemoria, setAvisoMemoria] = useState(info.aviso_memoria)
   const fim = useRef<HTMLDivElement>(null)
@@ -71,26 +76,40 @@ export function Chat({ info, enviar, limpar, rotulo = "Chat da carteira" }: Prop
     )
   }
 
-  async function perguntar(pergunta: string) {
-    const limpa = pergunta.trim()
-    if (!limpa || ocupado) return
+  /** Um turno: o texto do usuário entra, a resposta da API vem depois. */
+  async function turno(textoUsuario: string, chamar: () => Promise<RespostaChat>,
+                       textoEspera: string, devolver: string) {
     setErro(null)
     setOcupado(true)
-    setMensagens((m) => [...m, { papel: "user", texto: limpa }])
+    setEspera(textoEspera)
+    setMensagens((m) => [...m, { papel: "user", texto: textoUsuario }])
     setTexto("")
     try {
-      const r = await enviar(limpa, reais)
+      const r = await chamar()
       setMensagens((m) => [...m, { papel: "assistant", texto: r.resposta, aviso: r.aviso_ancoragem }])
       setAvisoMemoria(r.aviso_memoria)
     } catch (e) {
-      // Pergunta sem resposta não fica na conversa (como no Streamlit).
+      // Pedido sem resposta não fica na conversa (como no Streamlit).
       setMensagens((m) => m.slice(0, -1))
-      setTexto(limpa)
+      setTexto(devolver)
       setErro(e instanceof Error ? e.message : String(e))
     } finally {
       setOcupado(false)
       requestAnimationFrame(() => fim.current?.scrollIntoView?.({ block: "nearest" }))
     }
+  }
+
+  async function perguntar(pergunta: string) {
+    const limpa = pergunta.trim()
+    if (!limpa || ocupado) return
+    await turno(limpa, () => enviar(limpa, reais), info.espera, limpa)
+  }
+
+  async function dossie() {
+    if (!info.dossie || !gerarDossie || ocupado) return
+    // O pedido é fixo e vem da API; nada do campo de texto vai junto.
+    const rascunho = texto
+    await turno(info.dossie.pedido, () => gerarDossie(reais), info.dossie.espera, rascunho)
   }
 
   async function apagar() {
@@ -137,8 +156,14 @@ export function Chat({ info, enviar, limpar, rotulo = "Chat da carteira" }: Prop
             {s}
           </button>
         ))}
-        <button type="button" className={`${botao} ml-auto`} style={corBotao} disabled={ocupado}
-                onClick={() => void apagar()}>
+        {info.dossie && gerarDossie && (
+          <button type="button" className={`${botao} ml-auto font-semibold`} style={corBotao}
+                  disabled={ocupado} title={info.dossie.ajuda} onClick={() => void dossie()}>
+            {info.dossie.rotulo}
+          </button>
+        )}
+        <button type="button" className={`${botao} ${info.dossie && gerarDossie ? "" : "ml-auto"}`}
+                style={corBotao} disabled={ocupado} onClick={() => void apagar()}>
           🗑️ Limpar chat
         </button>
       </div>
@@ -153,7 +178,7 @@ export function Chat({ info, enviar, limpar, rotulo = "Chat da carteira" }: Prop
             {m.aviso && <p className="mt-2 text-xs" style={suave}>{m.aviso}</p>}
           </div>
         ))}
-        {ocupado && <p role="status" className="text-sm" style={suave}>{info.espera}</p>}
+        {ocupado && <p role="status" className="text-sm" style={suave}>{espera}</p>}
         <div ref={fim} />
       </div>
       {erro && <p role="alert" className="mt-3 text-sm" style={{ color: "var(--cor-negativo)" }}>{erro}</p>}
