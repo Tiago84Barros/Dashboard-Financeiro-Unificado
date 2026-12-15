@@ -378,3 +378,160 @@ def test_leitor_comum_do_cartao_devolve_o_mesmo_que_o_estrito_quando_funciona(mo
     assert estrito[0]["data_compra"] == date(2026, 5, 5)
     assert controle.get_transacoes_cartao_credito() == estrito
     _sem_cache_do_leitor()
+
+
+# ── comparativo da fatura (tela "Fatura em foco") ─────────────────────────────
+
+_SEM_FILTRO = {"year": "Todos", "month": None, "card": "Todos", "category": "Todas",
+               "movement": "Todos", "search": "", "only_installments": False, "min_value": 0.0}
+
+
+def _historico() -> pd.DataFrame:
+    """Jan a abr de 2026; fevereiro só tem pagamento (fatura sem compra no filtro)."""
+    return _df(
+        _tx(1, "MERCADO TESTE", 100, date(2026, 1, 10), categoria="Mercado"),
+        _tx(2, "LOJA TESTE", 50, date(2026, 1, 10), categoria="Compras", final="2222"),
+        _tx(3, "PAGAMENTO FATURA", 150, date(2026, 2, 10), categoria="Pagamento de Cartão",
+            tipo_fluxo="transfer"),
+        _tx(4, "MERCADO TESTE", 200, date(2026, 3, 10), categoria="Mercado"),
+        _tx(5, "MERCADO TESTE", 300, date(2026, 4, 10), categoria="Mercado"),
+        _tx(6, "NOTEBOOK TESTE", 60, date(2026, 4, 10), categoria="Compras",
+            parcela_atual=3, total_parcelas=10),
+    )
+
+
+def test_comparativo_sem_mes_escolhido_devolve_none():
+    df = _historico()
+    assert cc.comparativo_fatura(df, _SEM_FILTRO, None, None) is None
+    assert cc.comparativo_fatura(df, _SEM_FILTRO, 2026, None) is None
+    assert cc.comparativo_fatura(cc.card_rows_dataframe([]), _SEM_FILTRO, 2026, 4) is None
+
+
+def test_comparativo_contra_o_mes_anterior_e_a_media_das_faturas_importadas():
+    c = cc.comparativo_fatura(_historico(), _SEM_FILTRO, 2026, 4)
+    assert c["ano_mes"] == "2026-04"
+    assert c["total"] == 360.0
+    assert c["anterior_ano_mes"] == "2026-03"
+    assert c["anterior"] == 200.0
+    assert c["variacao_anterior_pct"] == 80.0
+    # Jan (150), fev (0: fatura sem compra) e mar (200): a média divide por 3, não por 12.
+    assert c["meses_media"] == 3
+    assert c["media"] == round(350 / 3, 2)
+    assert c["dif_media_pct"] == round((360 / round(350 / 3, 2) - 1) * 100, 1)
+
+
+def test_comparativo_separa_parcelas_de_compras_antigas():
+    c = cc.comparativo_fatura(_historico(), _SEM_FILTRO, 2026, 4)
+    assert c["parcelas_antigas"] == 60.0
+    assert c["compras_novas"] == 300.0
+
+
+def test_comparativo_por_categoria_usa_a_media_da_janela():
+    cats = cc.comparativo_fatura(_historico(), _SEM_FILTRO, 2026, 4)["por_categoria"]
+    assert cats["Mercado"]["media"] == 100.0  # (100 + 0 + 200) / 3
+    assert cats["Mercado"]["dif_pct"] == 200.0
+    assert cats["Compras"]["media"] == round(50 / 3, 2)
+
+
+def test_comparativo_respeita_os_outros_filtros():
+    so_1111 = {**_SEM_FILTRO, "card": "1111", "year": 2026, "month": 4}
+    c = cc.comparativo_fatura(_historico(), so_1111, 2026, 4)
+    assert c["total"] == 360.0  # o notebook é do 1111 (final padrão)
+    so_2222 = {**_SEM_FILTRO, "card": "2222"}
+    c2 = cc.comparativo_fatura(_historico(), so_2222, 2026, 4)
+    assert c2["total"] == 0.0
+    # O 2222 só tem fatura em janeiro: fevereiro e março são do 1111 e não viram zero.
+    assert c2["meses_media"] == 1
+    assert c2["media"] == 50.0
+    assert c2["anterior"] is None
+
+
+def test_comparativo_nao_conta_fatura_de_outro_cartao_como_zero():
+    df = _df(_tx(1, "MERCADO TESTE", 100, date(2026, 1, 10), final="1111"),
+             _tx(2, "LOJA TESTE", 70, date(2026, 2, 10), final="2222"),
+             _tx(3, "MERCADO TESTE", 100, date(2026, 3, 10), final="1111"))
+    c = cc.comparativo_fatura(df, {**_SEM_FILTRO, "card": "1111"}, 2026, 3)
+    assert c["anterior"] is None and c["variacao_anterior_pct"] is None
+    assert c["meses_media"] == 1
+    assert c["media"] == 100.0
+    assert c["dif_media_pct"] == 0.0
+    assert c["por_categoria"]["Compras"]["media"] == 100.0
+    # Sem final escolhido, fevereiro é fatura importada e entra com os 70 do 2222.
+    todos = cc.comparativo_fatura(df, _SEM_FILTRO, 2026, 3)
+    assert todos["meses_media"] == 2 and todos["anterior"] == 70.0
+
+
+def test_comparativo_sem_fatura_anterior_nem_historico():
+    c = cc.comparativo_fatura(_historico(), _SEM_FILTRO, 2026, 1)
+    assert c["anterior"] is None and c["variacao_anterior_pct"] is None
+    assert c["media"] is None and c["dif_media_pct"] is None and c["meses_media"] == 0
+    assert c["por_categoria"] == {}
+
+
+def test_comparativo_vira_o_ano_no_mes_anterior():
+    df = _df(_tx(1, "MERCADO TESTE", 100, date(2025, 12, 10), categoria="Mercado"),
+             _tx(2, "MERCADO TESTE", 50, date(2026, 1, 10), categoria="Mercado"))
+    c = cc.comparativo_fatura(df, _SEM_FILTRO, 2026, 1)
+    assert c["anterior_ano_mes"] == "2025-12"
+    assert c["anterior"] == 100.0
+    assert c["variacao_anterior_pct"] == -50.0
+
+
+def test_compromisso_soma_o_pendente_das_parcelas_abertas():
+    df = _historico()
+    abr = df[df["ano_mes"] == "2026-04"]
+    comp = cc.compromisso_parcelas(abr)
+    esperado = round(float(cc.prepare_installment_analysis(abr)["Pendente estimado"].sum()), 2)
+    assert comp == {"pendente": esperado, "compras": 1}
+    assert esperado > 0
+    assert cc.compromisso_parcelas(abr[abr["is_parcelada"] == False]) == {"pendente": 0.0, "compras": 0}  # noqa: E712
+
+
+def _mesma_compra_em_tres_faturas() -> pd.DataFrame:
+    """Uma compra de 3 x R$ 100: as parcelas 1/3, 2/3 e 3/3, cada uma na sua fatura."""
+    linhas = [_tx(10 + k, "NOTEBOOK TESTE", 100, date(2026, k, 10),
+                  parcela_atual=k, total_parcelas=3) for k in (1, 2, 3)]
+    for linha in linhas:
+        linha["installment_group"] = "grupo-notebook"
+    return _df(*linhas)
+
+
+def test_compromisso_com_varias_faturas_le_so_a_parcela_mais_recente():
+    """Achado do Codex no #964: com o mês "Todos", 1/3 e 2/3 somavam pendente já pago."""
+    df = _mesma_compra_em_tres_faturas()
+    assert cc.compromisso_parcelas(df) == {"pendente": 0.0, "compras": 0}
+    ate_fev = df[df["ano_mes"] <= "2026-02"]
+    assert cc.compromisso_parcelas(ate_fev) == {"pendente": 100.0, "compras": 1}
+    # Equivalência: ver só a última fatura dá o mesmo que ver o histórico inteiro.
+    assert cc.compromisso_parcelas(ate_fev) == cc.compromisso_parcelas(
+        ate_fev[ate_fev["ano_mes"] == "2026-02"])
+
+
+def test_tabela_de_parcelas_e_projecao_tambem_leem_a_parcela_mais_recente():
+    df = _mesma_compra_em_tres_faturas()
+    ate_fev = df[df["ano_mes"] <= "2026-02"]
+    analise = cc.prepare_installment_analysis(ate_fev)
+    assert len(analise) == 1
+    assert analise.iloc[0]["Restantes"] == 1
+    assert analise.iloc[0]["Pendente estimado"] == 100.0
+    projecao = cc.prepare_future_invoice_projection(ate_fev)
+    assert projecao["Parcelas futuras"].sum() == 1
+    assert projecao["Valor projetado"].sum() == 100.0
+    assert projecao.equals(cc.prepare_future_invoice_projection(
+        ate_fev[ate_fev["ano_mes"] == "2026-02"]))
+    assert cc.prepare_future_invoice_projection(df)["Parcelas futuras"].sum() == 0
+
+
+def test_duas_compras_iguais_no_mesmo_grupo_continuam_duas():
+    """Achado do Codex no #964: mesma loja, dia, final e parcelas dão o mesmo grupo."""
+    linhas = [_tx(30, "LOJA TESTE", 100, date(2026, 1, 10), parcela_atual=1, total_parcelas=3),
+              _tx(31, "LOJA TESTE", 200, date(2026, 1, 10), parcela_atual=1, total_parcelas=3)]
+    for linha in linhas:
+        linha["installment_group"] = "grupo-gemeo"
+    df = _df(*linhas)
+    assert cc.compromisso_parcelas(df) == {"pendente": 600.0, "compras": 2}
+    analise = cc.prepare_installment_analysis(df)
+    assert analise["Pendente estimado"].sum() == 600.0
+    projecao = cc.prepare_future_invoice_projection(df)
+    assert projecao["Valor projetado"].sum() == 600.0
+    assert projecao["Parcelas futuras"].sum() == 4

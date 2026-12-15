@@ -53,7 +53,7 @@ def leitor(monkeypatch):
 
 CHAVES = {"meta", "vazio", "a_revisar", "a_revisar_linhas", "filtros", "padroes", "opcoes", "sem_resultado", "kpis", "categorias",
           "estabelecimentos", "parcelas", "fora_do_consumo", "evolucao", "lancamentos",
-          "insights", "avisos"}
+          "insights", "comparativo", "compromisso", "avisos"}
 
 
 # ── caminho feliz ────────────────────────────────────────────────────────────
@@ -192,6 +192,7 @@ def test_sem_fatura_importada_e_vazio_e_nao_e_falha(leitor):
     assert r["fora_do_consumo"] == {"por_tipo": [], "linhas": []}
     assert r["evolucao"] == [] and r["insights"] == [] and r["a_revisar"] == 0
     assert r["lancamentos"] == {"linhas": [], "total": 0, "limite": 500}
+    assert r["comparativo"] is None and r["compromisso"] is None
     assert r["opcoes"]["anos"] == [] and len(r["opcoes"]["meses"]) == 12
     json.dumps(r, allow_nan=False)
 
@@ -275,8 +276,10 @@ def test_sem_compras_o_kpi_e_zero_com_traco(leitor):
 def test_categorias_estabelecimentos_e_parcelas(leitor):
     r = cf.montar_cartao(2026, 5)
     assert r["categorias"] == [
-        {"categoria": "Compras", "total": 500.0, "transacoes": 1, "ticket_medio": 500.0, "pct": pytest.approx(83.3333, abs=1e-3)},
-        {"categoria": "Mercado", "total": 100.0, "transacoes": 1, "ticket_medio": 100.0, "pct": pytest.approx(16.6667, abs=1e-3)},
+        {"categoria": "Compras", "total": 500.0, "transacoes": 1, "ticket_medio": 500.0, "pct": pytest.approx(83.3333, abs=1e-3),
+         "media_12m": 0.0, "dif_pct": None},
+        {"categoria": "Mercado", "total": 100.0, "transacoes": 1, "ticket_medio": 100.0, "pct": pytest.approx(16.6667, abs=1e-3),
+         "media_12m": 200.0, "dif_pct": -50.0},
     ]
     assert [e["estabelecimento"] for e in r["estabelecimentos"]] == ["NOTEBOOK TESTE", "MERCADO TESTE"]
     assert set(r["estabelecimentos"][0]) == {"estabelecimento", "categoria", "total", "transacoes",
@@ -460,3 +463,34 @@ def test_a_revisar_linhas_maior_valor_primeiro_e_ignora_filtro(leitor):
 def test_a_revisar_linhas_vazia_sem_lancamento(leitor):
     leitor["txs"] = []
     assert cf.montar_cartao(2026, 5)["a_revisar_linhas"] == []
+
+
+# ── fatura em foco: comparação e compromisso ─────────────────────────────────
+
+def test_comparativo_do_mes_contra_o_anterior_e_a_media(leitor):
+    r = cf.montar_cartao(2026, 5)
+    c = r["comparativo"]
+    assert "por_categoria" not in c
+    assert (c["ano_mes"], c["rotulo"], c["total"]) == ("2026-05", "Mai/2026", 600.0)
+    assert (c["anterior_ano_mes"], c["anterior_rotulo"], c["anterior"]) == ("2026-04", "Abr/2026", 200.0)
+    assert c["variacao_anterior_pct"] == 200.0
+    assert (c["media"], c["meses_media"], c["janela"], c["dif_media_pct"]) == (200.0, 1, 12, 200.0)
+    assert (c["compras_novas"], c["parcelas_antigas"]) == (100.0, 500.0)
+    assert r["compromisso"] == {"pendente": 3500.0, "compras": 1}
+    json.dumps(r, allow_nan=False)
+
+
+def test_comparativo_some_sem_mes_escolhido(leitor):
+    r = cf.montar_cartao(2026, 5, mes="todos")
+    assert r["comparativo"] is None
+    assert all(c["media_12m"] is None and c["dif_pct"] is None for c in r["categorias"])
+    assert r["compromisso"] == {"pendente": 3500.0, "compras": 1}
+
+
+def test_falha_no_comparativo_vira_aviso_e_nao_derruba_a_tela(leitor, monkeypatch):
+    def quebra(*_a, **_k):
+        raise RuntimeError("detalhe interno")
+    monkeypatch.setattr(cf, "comparativo_fatura", quebra)
+    r = cf.montar_cartao(2026, 5)
+    assert r["comparativo"] is None and r["kpis"] is not None
+    assert r["avisos"] == ["Fonte indisponível: comparação com meses anteriores (RuntimeError)."]
