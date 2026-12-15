@@ -32,9 +32,8 @@ proteger_logger(_log)
 
 NOTA = ("Na web, a Carteira-modelo monta e salva os dois modos: Seleção integrada "
         "e Diversificada por liquidez.")
-NOTA_INTEGRADA = ("Na Seleção integrada, o mapa de correlação e os diagnósticos do "
-                  "histórico seguem no modo legado (Streamlit), na aba "
-                  "💼 Carteira-modelo da Seleção de FIIs.")
+NOTA_INTEGRADA = ("Na Seleção integrada, os diagnósticos do histórico seguem no modo "
+                  "legado (Streamlit), na aba 💼 Carteira-modelo da Seleção de FIIs.")
 NOTA_SALVAR = ("A lista fica fixa enquanto a página estiver aberta. Salve a "
                "carteira-modelo para guardá-la até a revisão.")
 AVISO_FALHA_INESPERADA = "A carteira por liquidez não pôde ser montada agora."

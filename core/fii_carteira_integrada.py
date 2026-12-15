@@ -176,6 +176,46 @@ def portfolio_return_correlation(prices: pd.DataFrame, order: list[str],
     return returns, corr
 
 
+TITULO_CORRELACAO = "Correlação entre os FIIs selecionados"
+CORRELACAO_SEM_JANELA = ("Não há pelo menos dois FIIs com 12 meses coincidentes para "
+                         "calcular a correlação.")
+CODIGO_CORRELACAO_SEM_JANELA = "tela.fii.correlacao_sem_janela_comum"
+DETALHE_CORRELACAO = ("Correlação dos retornos totais mensais, com mínimo de 12 "
+                      "observações por par.")
+CODIGO_DETALHE_CORRELACAO = "fii.correlacao_amostra_minima"
+# A escala do mapa: azul (menor correlação), cinza no zero, rosa (maior).
+ESCALA_CORRELACAO = ((0.0, "#4A9EFF"), (0.5, "#E2E8F0"), (1.0, "#FC5C7D"))
+
+
+def ordem_da_correlacao(weights: Mapping[str, float],
+                        fii_types: Mapping[str, str] | None) -> list[str]:
+    """Ordem dos fundos no mapa: por tipo, depois do maior para o menor peso."""
+    tipos = fii_types or {}
+    return sorted(weights, key=lambda ticker: (str(tipos.get(ticker) or ""),
+                                               -float(weights[ticker]), ticker))
+
+
+def mapa_de_correlacao(prices: pd.DataFrame, weights: Mapping[str, float],
+                       fii_types: Mapping[str, str] | None) -> dict[str, Any]:
+    """O mapa de correlação da seleção, como a tela e a web o mostram.
+
+    ``prices`` são os preços mensais só dos fundos da seleção
+    (``load_precos_mensais(tuple(sorted(weights)))``). Devolve os retornos
+    (a retrospectiva da tela os reusa), a matriz, ``sem_janela`` quando não há
+    dois fundos com 12 meses coincidentes, a média entre os pares e a legenda.
+    """
+    from data_pipeline.market.fii import mean_correlation
+
+    returns, corr = portfolio_return_correlation(prices, ordem_da_correlacao(weights, fii_types))
+    sem_janela = bool(corr.empty or corr.notna().to_numpy().sum() <= len(corr))
+    media = None if sem_janela else mean_correlation(corr)
+    legenda = ("Correlação dos retornos totais mensais. "
+               + (f"Média entre os pares: **{media:.2f}**. " if media is not None else "")
+               + "Azul indica menor correlação; rosa indica maior correlação.")
+    return {"returns": returns, "corr": corr, "sem_janela": sem_janela,
+            "media": media, "legenda": None if sem_janela else legenda}
+
+
 def candidatos_da_correlacao(pontuadas: list[dict], max_assets: int) -> list[str]:
     """Pool de correlação: o pool máximo do otimizador, tipo a tipo.
 

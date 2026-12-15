@@ -812,29 +812,19 @@ _portfolio_return_correlation = _fci.portfolio_return_correlation
 
 def _render_portfolio_correlation(weights: dict[str, float],
                                   fii_types: dict[str, str] | None = None) -> pd.DataFrame:
-    order = sorted(
-        weights,
-        key=lambda ticker: (
-            str((fii_types or {}).get(ticker) or ""), -float(weights[ticker]), ticker),
-    )
     prices = _mr.load_precos_mensais(tuple(sorted(weights)))
-    returns, corr = _portfolio_return_correlation(prices, order)
-    st.markdown("#### Correlação entre os FIIs selecionados")
-    if corr.empty or corr.notna().to_numpy().sum() <= len(corr):
-        aviso_lacuna("Não há pelo menos dois FIIs com 12 meses coincidentes para calcular a correlação.",
+    mapa = _fci.mapa_de_correlacao(prices, weights, fii_types)
+    returns, corr = mapa["returns"], mapa["corr"]
+    st.markdown(f"#### {_fci.TITULO_CORRELACAO}")
+    if mapa["sem_janela"]:
+        aviso_lacuna(_fci.CORRELACAO_SEM_JANELA,
                      codigo="tela.fii.correlacao_sem_janela_comum")
         return returns
-    avg_correlation = _fz.mean_correlation(corr)
-    detalhe_tecnico("Correlação dos retornos totais mensais, com mínimo de 12 observações por par.",
+    detalhe_tecnico(_fci.DETALHE_CORRELACAO,
                     codigo="fii.correlacao_amostra_minima")
-    st.caption(
-        "Correlação dos retornos totais mensais. "
-        + (f"Média entre os pares: **{avg_correlation:.2f}**. "
-           if avg_correlation is not None else "")
-        + "Azul indica menor correlação; rosa indica maior correlação."
-    )
+    st.caption(mapa["legenda"])
     import plotly.express as px
-    color_scale = [[0.0, "#4A9EFF"], [0.5, "#E2E8F0"], [1.0, "#FC5C7D"]]
+    color_scale = [list(ponto) for ponto in _fci.ESCALA_CORRELACAO]
     fig = px.imshow(
         corr, text_auto=".2f", zmin=-1, zmax=1, aspect="auto",
         color_continuous_scale=color_scale,

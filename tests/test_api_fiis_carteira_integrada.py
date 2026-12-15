@@ -296,3 +296,45 @@ def test_api_nao_grava_nem_registra_lacuna():
                  "persist_validation_run"):
         assert f"{nome}(" not in fonte, nome
     assert "import streamlit" not in fonte and "from streamlit" not in fonte
+
+
+def test_montagem_traz_o_mesmo_mapa_de_correlacao_da_tela(monkeypatch):
+    """O mapa da web sai da mesma conta e dos mesmos preços da tela."""
+    _universo(monkeypatch, "full")
+    out = integrada.montar_integrada(_prefs())
+    corr = out["correlacao"]
+    assert corr["titulo"] == "Correlação entre os FIIs selecionados"
+    pesos = {linha["Ticker"]: linha["Peso"] for linha in out["tabela"]["linhas"]}
+    assert set(corr["ativos"]) == set(pesos)
+    assert len(corr["valores"]) == len(corr["ativos"])
+    assert corr["vazio"] is None
+    assert corr["legenda"].startswith("Correlação dos retornos totais mensais.")
+    assert corr["detalhe"] and all(linha[i] == 1.0 for i, linha in enumerate(corr["valores"]))
+
+
+def test_correlacao_sem_janela_vira_texto_da_lacuna(monkeypatch):
+    monkeypatch.setattr(integrada._mr, "load_precos_mensais",
+                        lambda tickers: pd.DataFrame(
+                            {t: [100.0 + j for j in range(5)] for t in tickers},
+                            index=pd.date_range("2024-01-31", periods=5, freq="ME")))
+    corr = integrada._correlacao([{"ticker": "AAAA11", "weight": .5, "tipo": "tijolo"},
+                                  {"ticker": "BBBB11", "weight": .5, "tipo": "papel"}])
+    assert corr["vazio"] == integrada._fci.CORRELACAO_SEM_JANELA
+    assert corr["ativos"] == [] and corr["valores"] == [] and corr["legenda"] is None
+
+
+def test_correlacao_da_api_igual_a_conta_do_core(monkeypatch):
+    datas = pd.date_range("2023-01-31", periods=18, freq="ME")
+    precos = pd.DataFrame({"AAAA11": [100 + j + (j % 3) for j in range(18)],
+                           "BBBB11": [100 + 2 * j - (j % 2) for j in range(18)]}, index=datas)
+    monkeypatch.setattr(integrada._mr, "load_precos_mensais",
+                        lambda tickers: precos.reindex(columns=list(tickers)))
+    items = [{"ticker": "AAAA11", "weight": .4, "tipo": "tijolo"},
+             {"ticker": "BBBB11", "weight": .6, "tipo": "tijolo"}]
+    corr = integrada._correlacao(items)
+    mapa = integrada._fci.mapa_de_correlacao(precos, {"AAAA11": .4, "BBBB11": .6},
+                                             {"AAAA11": "tijolo", "BBBB11": "tijolo"})
+    assert corr["ativos"] == ["BBBB11", "AAAA11"] == list(mapa["corr"].index)
+    assert corr["valores"] == [[round(float(v), 4) for v in linha]
+                               for linha in mapa["corr"].to_numpy()]
+    assert corr["legenda"] == mapa["legenda"]

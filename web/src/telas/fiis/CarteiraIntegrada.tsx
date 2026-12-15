@@ -3,6 +3,7 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { Chat } from "@/kit/Chat"
 import { GraficoPizza } from "@/kit/GraficoPizza"
 import { KpiCard } from "@/kit/KpiCard"
+import { MapaCalor } from "@/kit/MapaCalor"
 import { Secao } from "@/kit/Secao"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
@@ -19,7 +20,7 @@ import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
 import { formatarCelula, impactoCenario } from "./formatoIntegrada"
 import type { Campo, MemoriaCarteiraFii, ValoresIntegrada } from "./memoriaCarteira"
 import type {
-  ColunaIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
+  ColunaIntegrada, CorrelacaoIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
   RevisaoIntegrada, SpecIntegrada,
 } from "./tipos"
 
@@ -27,8 +28,9 @@ import type {
 // na URL de um GET, a API monta com a mesma orquestração do Streamlit (`core.fii_carteira_integrada`)
 // e devolve cards, tabela, cenários e explicações prontos. A carteira não é salva; o chat
 // "Tire dúvidas sobre os FIIs e a seleção" conversa sobre a seleção montada com os mesmos
-// critérios e grava só a conversa. Salvar a carteira-modelo e o download da revisão seguem
-// no Streamlit.
+// critérios e grava só a conversa. O mapa "Correlação entre os FIIs selecionados" vem pronto
+// da API (mesma conta da tela). O download da revisão e os diagnósticos da retrospectiva
+// ("vs. mercado" e "Risco × número de fundos") seguem no Streamlit.
 // A montagem mora em `useMemoriaCarteiraFii`, para sobreviver à troca de aba.
 
 const suave = { color: "var(--texto-suave)" }
@@ -357,6 +359,7 @@ function Resultado({ m }: { m: MontagemIntegrada }) {
       )}
       {m.kpis && <Cards id="kpis" cards={m.kpis} />}
       {m.nota_parcial && <p className="text-xs" style={suave}>{m.nota_parcial}</p>}
+      {m.correlacao && <Correlacao c={m.correlacao} />}
 
       {(m.cenarios || m.composicao) && (
         <div className="grid gap-4 lg:grid-cols-3">
@@ -399,6 +402,24 @@ function Resultado({ m }: { m: MontagemIntegrada }) {
         </div>
       )}
       <DetalhesTecnicos detalhes={m.detalhes} />
+    </div>
+  )
+}
+
+// "Correlação entre os FIIs selecionados": a matriz, a média entre os pares e o detalhe
+// técnico chegam prontos; sem dois fundos com 12 meses em comum, só a lacuna.
+function Correlacao({ c }: { c: CorrelacaoIntegrada }) {
+  return (
+    <div className="space-y-2" data-testid="fii-correlacao">
+      <h4 className="text-base font-semibold">{c.titulo}</h4>
+      {c.vazio ? <Avisos avisos={[c.vazio]} /> : (
+        <>
+          {c.detalhe && <DetalhesTecnicos detalhes={[c.detalhe]} />}
+          {c.legenda && <div className="text-xs" style={suave}><TextoSimples texto={c.legenda} /></div>}
+          <MapaCalor rotulo={c.titulo} ativos={c.ativos} valores={c.valores}
+                     escalas={c.escala} formatar={(v) => casasFixas(v, 2)} />
+        </>
+      )}
     </div>
   )
 }
