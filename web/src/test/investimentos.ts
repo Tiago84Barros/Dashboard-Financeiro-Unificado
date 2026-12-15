@@ -560,7 +560,7 @@ const grupoPos = (grupo: string, cor: string, icone: string, linhas: LinhaPosica
   grupo, cor, icone, rotulo_n: "1 ativo", total_investido: 1000, dividendos_12m: null, valor_mercado: 1200, pct_patrimonio: 25, linhas,
 })
 const metricasCard = (n: number): MetricaCard[] => Array.from({ length: n }, (_, i) => ({
-  rotulo: `Métrica ${i + 1}`, valor: `valor ${i + 1}`, tom: (["muted", "positivo", "sem_base", "suave"] as const)[i % 4], eh_cotacao: i === n - 1,
+  rotulo: `Métrica ${i + 1}`, valor: `valor ${i + 1}`, tom: (["muted", "positivo", "sem_base", "suave"] as const)[i % 4], eh_cotacao: i === n - 1, resumo: [0, 5, 7].includes(i),
 }))
 const cardPos = (ticker: string, cor: string): CardAtivo => ({
   ticker, nome_curto: `Empresa ${ticker}`, iniciais: ticker, classe: "x", cor, metricas: metricasCard(11),

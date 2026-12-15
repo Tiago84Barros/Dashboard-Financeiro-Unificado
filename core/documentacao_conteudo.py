@@ -658,7 +658,11 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "compra, taxa contratada, taxa de hoje na curva e marcação a mercado, além de "
             "quanto da posição atual esses lotes cobrem. Os chats de Visão Geral, Ações e "
             "FIIs recebem os proventos de cada ano dos ativos da B3 do arquivo publicado, "
-            "que não depende do armazém local nem do túnel.",
+            "que não depende do armazém local nem do túnel. Na tela web, o cartão de "
+            "cada ativo (Posições da Carteira e 🌎 Exterior) abre enxuto, com as três "
+            "linhas marcadas resumo por core.investimentos_cards_tela (Peso na carteira, "
+            "Valor de mercado atual e Retorno mercado/custo); 'Ver tudo' abre as demais "
+            "só naquele ativo.",
             ("_tab_analise()", "Desempenho por Categoria", "Posições da Carteira",
              "Uma subaba por classe",
              "tesouro_lots no chat do Tesouro",

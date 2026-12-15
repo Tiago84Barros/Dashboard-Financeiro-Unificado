@@ -1055,7 +1055,7 @@
                     {
                       "nome": "Ver posições em cards, por classe",
                       "resumo": "Liga cartões individuais com logo e retorno",
-                      "explicacao": "Botão de ligar e desligar que mostra, abaixo da tabela, um cartão por ativo agrupado por classe, com logo e retorno incluindo proventos. A linha 'Cotação' diz de onde veio o preço: mercado atual, mercado desatualizado, curva do Tesouro, curva do Tesouro desatualizada (curva oficial com mais de 5 dias) ou snapshot (o extrato importado).",
+                      "explicacao": "Botão de ligar e desligar que mostra, abaixo da tabela, um cartão por ativo agrupado por classe, com logo e retorno incluindo proventos. Cada cartão abre enxuto, só com peso na carteira, valor de mercado e retorno sobre o custo; o botão 'Ver tudo' daquele cartão mostra as demais linhas, e 'Ver menos' fecha de novo. A linha 'Cotação', entre as demais, diz de onde veio o preço: mercado atual, mercado desatualizado, curva do Tesouro, curva do Tesouro desatualizada (curva oficial com mais de 5 dias) ou snapshot (o extrato importado).",
                       "so_admin": false
                     }
                   ]
@@ -1247,7 +1247,7 @@
                 {
                   "nome": "Posições",
                   "resumo": "Um cartão para cada ativo no exterior",
-                  "explicacao": "Cartões por ativo, três por linha, com valor, resultado e renda.",
+                  "explicacao": "Cartões por ativo, três por linha. Cada um abre enxuto, com peso, valor de mercado e retorno sobre o custo; 'Ver tudo' mostra também resultado, renda e as demais linhas daquele ativo.",
                   "so_admin": false
                 },
                 {
