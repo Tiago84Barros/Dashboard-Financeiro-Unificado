@@ -208,7 +208,7 @@ function Fila({ dados, recarregar }: { dados: Restricoes; recarregar: () => void
             {gravado.mensagem}
           </p>
         )}
-        <Decisao key={`${item.impressao}|${rodada}`} item={item} opcoes={dados.decisoes} gravando={gravando} enviar={enviar} />
+        <Decisao key={`${item.impressao}|${item.decisao}|${rodada}`} item={item} opcoes={dados.decisoes} gravando={gravando} enviar={enviar} />
         <p role="note" className="text-sm" style={estiloSuave}>
           O atalho para corrigir o item com o Claude Code continua no modo legado (Streamlit).
         </p>

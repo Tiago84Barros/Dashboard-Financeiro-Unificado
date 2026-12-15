@@ -292,6 +292,20 @@ describe("🧭 Restrições → Registrar decisão", () => {
     await waitFor(() => expect(screen.getByLabelText("Observação (opcional)")).toHaveValue(""))
   })
 
+  it("depois de gravar, o formulário abre na decisão relida, não na antiga", async () => {
+    // A fila antiga segue na tela durante a releitura; quando a nova chega com a decisão
+    // gravada, o formulário tem de mostrá-la -- senão outra gravação desfaria a decisão.
+    let gravou = false
+    servidorComDecisao(() => [gravou ? { ...r1, decisao: "incerta" } : r1, e1],
+      () => { gravou = true; return resposta({ ok: true, mensagem: "Decisão registrada — local: ok", destinos: { local: "ok" } }) })
+    render(<RestricoesApp />)
+    await screen.findByRole("table")
+    fireEvent.change(screen.getByLabelText("Decisão"), { target: { value: "incerta" } })
+    fireEvent.click(screen.getByRole("button", { name: "Registrar decisão" }))
+    expect(await screen.findByText("Decisão registrada — local: ok")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText("Decisão")).toHaveValue("incerta"))
+  })
+
   it("sem observação, o campo nem vai no corpo", async () => {
     const { corpos } = servidorComDecisao(() => [r1],
       () => resposta({ ok: true, mensagem: "Decisão registrada — local: ok", destinos: { local: "ok" } }))
