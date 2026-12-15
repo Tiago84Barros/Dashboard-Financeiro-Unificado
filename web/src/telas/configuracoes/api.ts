@@ -1,7 +1,7 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
   Banco, Categorias, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, CorpoDecisao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, InvestimentosTela, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
-  RespostaCriacao, RespostaDecisao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, RespostaLote, RespostaNomad, RespostaRecalculo, Restricoes, Secoes, Seguranca,
+  RespostaCriacao, RespostaDecisao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, RespostaLote, RespostaMedicao, RespostaNomad, RespostaRecalculo, Restricoes, Secoes, Seguranca,
   TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
 
@@ -19,6 +19,9 @@ export const criarTabelas = () =>
 
 export const buscarMapa = () => buscarJson<Mapa>("/api/configuracoes/mapa")
 export const buscarConfianca = () => buscarJson<Confianca>("/api/configuracoes/confianca")
+/** "Medir agora" / "Recalcular": mede todas as seções e grava um snapshot novo; exige `confirmar: true`. */
+export const medirConfianca = () =>
+  postarJson<RespostaMedicao>("/api/configuracoes/confianca/medir", { confirmar: true })
 
 /** Sem filtro, a API aplica o padrão do Streamlit (fila em aberto de Restrição e Erro). */
 export function buscarRestricoes(filtro?: FiltroRestricoes, recarregar = false) {

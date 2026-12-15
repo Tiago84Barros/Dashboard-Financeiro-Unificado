@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { mockarApi } from "@/test/cnpj"
+import { mockarGravacao } from "@/test/gravacao"
 import type { Confianca, MedicaoConfianca } from "./tipos"
 import { ConfiancaApp } from "./ConfiancaApp"
 
@@ -42,12 +43,40 @@ const comMedicao = (m: Partial<MedicaoConfianca> = {}): Confianca => ({ ...base,
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Grau de Confiança", () => {
-  it("sem medição gravada, explica e manda medir no modo legado, sem botão de medir", async () => {
-    const api = mockarApi({ confianca: { ...base, medicao: null } })
+  it("sem medição gravada, explica e oferece Medir agora; abrir a aba não mede", async () => {
+    const api = mockarGravacao({ confianca: { ...base, medicao: null } }, () => ({ corpo: {} }))
     render(<ConfiancaApp />)
-    expect((await screen.findByText(/Nenhuma medição gravada ainda/)).textContent).toContain("no modo legado (Streamlit)")
-    expect(api.ultima("confianca")?.pathname).toBe("/api/configuracoes/confianca")
-    expect(screen.queryByRole("button")).toBeNull()
+    expect((await screen.findByText(/Nenhuma medição gravada ainda/)).textContent).not.toContain("Streamlit")
+    expect(screen.getByRole("button", { name: "🔄 Medir agora" })).toBeInTheDocument()
+    expect(api.gets).toEqual(["/api/configuracoes/confianca"])
+    expect(api.posts).toHaveLength(0)
+  })
+
+  it("Recalcular pede confirmação, mede pela API e relê a aba", async () => {
+    const api = mockarGravacao({ confianca: comMedicao() },
+                               () => ({ corpo: { ok: true, medido_em: "2026-12-02T09:00:00+00:00",
+                                                 mensagem: "Medição gravada em 02/12/2026 06:00." } }))
+    render(<ConfiancaApp />)
+    fireEvent.click(await screen.findByRole("button", { name: "🔄 Recalcular" }))
+    expect(screen.getByRole("group", { name: /Medir de novo todas as seções\?/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+    expect(api.posts).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole("button", { name: "🔄 Recalcular" }))
+    fireEvent.click(screen.getByRole("button", { name: "Sim, medir" }))
+    expect(await screen.findByText("Medição gravada em 02/12/2026 06:00.")).toBeInTheDocument()
+    expect(api.posts).toEqual([{ caminho: "/api/configuracoes/confianca/medir", corpo: { confirmar: true } }])
+    await waitFor(() => expect(api.gets.filter((g) => g.endsWith("/confianca"))).toHaveLength(2))
+  })
+
+  it("medição recusada pela API aparece como alerta, sem esconder a medição anterior", async () => {
+    mockarGravacao({ confianca: comMedicao() },
+                   () => ({ status: 409, corpo: { detail: "Já existe uma medição rodando (teste)." } }))
+    render(<ConfiancaApp />)
+    fireEvent.click(await screen.findByRole("button", { name: "🔄 Recalcular" }))
+    fireEvent.click(screen.getByRole("button", { name: "Sim, medir" }))
+    expect((await screen.findByRole("alert")).textContent).toContain("Já existe uma medição rodando (teste).")
+    expect(screen.getByTestId("confianca-geral")).toBeInTheDocument()
   })
 
   it("mostra carimbo, número geral e contagem por faixa", async () => {
@@ -64,7 +93,8 @@ describe("Grau de Confiança", () => {
     expect(screen.getByText("Não medido · 1 seção")).toBeInTheDocument()
     expect(screen.queryByText(/Confiança Média ·/)).toBeNull()
     expect(screen.queryByRole("note")).toBeNull()
-    expect(screen.queryByRole("button")).toBeNull()
+    // Com medição gravada, o único botão é o Recalcular (o mesmo rótulo do Streamlit).
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["🔄 Recalcular"])
   })
 
   it("não medido aparece nomeado, nunca como zero", async () => {

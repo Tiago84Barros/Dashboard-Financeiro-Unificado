@@ -9,8 +9,9 @@ Duas abas por ora:
   como na aba do Streamlit.
 * 🎯 Grau de Confiança: a ÚLTIMA medição gravada em ``confianca_snapshots``
   (``core.confianca_snapshot.carregar_ultimo``), a mesma que
-  ``views/confianca.py`` lê. Nunca remede e nunca grava: "Medir agora" e
-  "Recalcular" seguem no Streamlit até a decisão de segurança do usuário.
+  ``views/confianca.py`` lê. A leitura nunca remede nem grava: "Medir agora"
+  e "Recalcular" são o POST de ``api/telas/configuracoes_acoes.py``, atrás
+  do token.
 * 🧭 Restrições: a fila de lacunas que ``core.lacunas.painel.carregar``
   funde (log local + ``app_lacunas``), a mesma que
   ``views/configuracoes_restricoes.py`` lê, com as contagens, os filtros e
