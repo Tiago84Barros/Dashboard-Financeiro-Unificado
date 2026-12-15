@@ -73,12 +73,24 @@ def linha_de_periodo(*, classe: str, estrategia: str, rodada: str, inicio, fim,
     }
 
 
+def _renda_coberta(it: Mapping):
+    cob = it.get("cobertura_renda")
+    if cob is not None and float(cob) < 1.0 - 1e-9:
+        return None
+    return it.get("renda_caixa")
+
+
 def linhas_de_comparacao_b3(payload: Mapping, *, rodada: str) -> list[dict]:
     """Linhas a partir do JSON de ``comparar_estrategias_b3.py --series-saida``.
 
     ``payload["series"]``: ``{estrategia: [{safra, inicio, fim, pesos, caixa,
     liquido, renda_caixa, equal_weight, ...}]}``. O retorno gravado é o líquido;
     a renda vai em ``proventos`` e o equal-weight em ``benchmark_retorno``.
+
+    ``cobertura_renda`` < 1 (algum papel sem provento ou preço) deixa
+    ``proventos`` vazio: a renda renormalizada sobre quem tem dado não passa
+    por renda da carteira inteira, e `regua_portfolio.medir` nomeia o período
+    sem provento nos limites. JSON antigo, sem o campo, mantém a renda.
     """
     linhas = []
     for estrategia, itens in (payload.get("series") or {}).items():
@@ -86,7 +98,7 @@ def linhas_de_comparacao_b3(payload: Mapping, *, rodada: str) -> list[dict]:
             linhas.append(linha_de_periodo(
                 classe="b3", estrategia=estrategia, rodada=rodada,
                 inicio=it["inicio"], fim=it["fim"], periodicidade="anual",
-                retorno=it.get("liquido"), proventos=it.get("renda_caixa"),
+                retorno=it.get("liquido"), proventos=_renda_coberta(it),
                 pesos=it.get("pesos"), caixa=it.get("caixa"),
                 benchmark_nome="equal_weight", benchmark_retorno=it.get("equal_weight")))
     return linhas

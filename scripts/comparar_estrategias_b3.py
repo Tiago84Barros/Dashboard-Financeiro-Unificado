@@ -445,10 +445,11 @@ def main() -> int:
             # (simular_aportes), a renda também sai deles. A tabela da §29
             # acima segue com os pesos-alvo, como já publicada.
             ps_serie = pesos_da_serie(t, ps)
-            linha_serie = linha
+            linha_serie, cob_serie = linha, cob[str(s)]
             if ps_serie != ps:
                 linha_serie = ce.linha_de_renda(s, ps_serie, rend_por_safra.get(s, {}),
                                                 liquido=t["liquido"], bruto=t.get("bruto"))
+                cob_serie = linha_serie.get("cobertura")
             series.setdefault(rotulo, []).append({
                 "safra": s, "inicio": str(janela_de_vigencia(s)[0].date()),
                 "fim": str(janela_de_vigencia(s)[1].date()),
@@ -456,7 +457,8 @@ def main() -> int:
                 "liquido": t.get("liquido"), "bruto": t.get("bruto"),
                 "equal_weight": t.get("equal_weight"),
                 "renda_caixa": linha_serie.get("renda_caixa"),
-                "valorizacao": linha_serie.get("valorizacao")})
+                "valorizacao": linha_serie.get("valorizacao"),
+                "cobertura_renda": cob_serie})
         renda = ce.trajetoria_de_renda(lin)
         vs = m["vs_equal_weight"]
         tabela[rotulo] = {

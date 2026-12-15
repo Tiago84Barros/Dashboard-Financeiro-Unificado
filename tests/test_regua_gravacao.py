@@ -52,3 +52,15 @@ def test_resumo_de_amostra_curta_nao_gera_linha():
     m = medir(pd.Series([0.01], index=pd.to_datetime(["2020-01-31"])),
               pd.Series([0.0], index=pd.to_datetime(["2020-01-31"])))
     assert rg.linha_de_resumo(m, classe="b3", estrategia="s", rodada="1", indice="IBOV") is None
+
+
+def test_renda_com_cobertura_parcial_fica_vazia():
+    base = {"safra": 2020, "inicio": "2020-04-01", "fim": "2021-03-31",
+            "pesos": {"AAA": 0.5, "BBB": 0.5}, "caixa": False, "liquido": 0.12,
+            "renda_caixa": 0.10, "equal_weight": 0.08}
+    (parcial,) = rg.linhas_de_comparacao_b3(
+        {"series": {"v": [{**base, "cobertura_renda": 0.5}]}}, rodada="sint")
+    assert parcial["proventos"] is None and parcial["retorno"] == 0.12
+    (cheia,) = rg.linhas_de_comparacao_b3(
+        {"series": {"v": [{**base, "cobertura_renda": 1.0}]}}, rodada="sint")
+    assert cheia["proventos"] == 0.10
