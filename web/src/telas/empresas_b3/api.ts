@@ -1,6 +1,7 @@
 import type { RelatorioAnalista } from "@/kit/RelatorioAnalista"
 import { buscarJson, postarJson } from "@/lib/api"
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
+import type { TrajetoriaMacro } from "@/telas/empresas_americanas/tipos"
 import type {
   AnaliseEmpresaB3, AnaliseLlmB3, AvaliacaoB3, BuscaEmpresaB3, Carteira20B3, CriacaoSpecB3, EstadoCriacaoB3, ResultadoCriacaoB3,
   ScoreB3, SetoresB3, ValorControleB3,
@@ -34,6 +35,10 @@ export const buscarEstadoCriacaoB3 = (valores: Record<string, ValorControleB3>) 
 /** Botão Gerar portfólio B3: roda a seleção no servidor com os controles atuais (só leitura). */
 export const rodarCriacaoB3 = (valores: Record<string, ValorControleB3>) =>
   buscarJson<ResultadoCriacaoB3>(`/api/empresas-b3/criacao/rodar?${consulta(valores)}`)
+
+/** Trajetória macro da Líder desde 2010, a partir da carteira guardada sob `execucao`. */
+export const buscarTrajetoriaLiderB3 = (execucao: string) =>
+  buscarJson<TrajetoriaMacro>(`/api/empresas-b3/criacao/trajetoria?execucao=${encodeURIComponent(execucao)}`)
 
 /** Aba 🧠 Avaliação de Portfólio: carteira salva, portão gravado e cenário macro (só leitura). */
 export const buscarAvaliacaoB3 = () => buscarJson<AvaliacaoB3>("/api/empresas-b3/avaliacao")

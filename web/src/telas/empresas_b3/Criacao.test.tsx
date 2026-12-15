@@ -267,7 +267,7 @@ const lider: LiderB3 = {
     { ticker: "BBBB4", nome: "EMPRESA TESTE B", setor: null, segmento: null, peso: null,
       peso_fundamental: null, impacto_macro: null, motivos: ["Líder do segmento"] },
   ],
-  macro: { contexto: "O ajuste macro não é previsão.", modo: "moderate" },
+  macro: { contexto: "O ajuste macro não é previsão.", modo: "moderate", trajetoria: null },
   filtro_nf: null,
   liquidez: {
     titulo: "💧 Negociabilidade de teste", legenda: "Legenda da liquidez.", rodape: "Rodapé da liquidez.",
@@ -449,6 +449,30 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     expect(within(secao).getByTestId("lider-filtro-nf")).toHaveTextContent("Nenhuma líder entre os piores.")
+  })
+
+  it("a trajetória macro da líder pede a carteira mostrada pelo id da geração", async () => {
+    const execucao = "0123456789abcdef0123456789abcdef"
+    const macro = { contexto: "O ajuste macro não é previsão.", modo: "moderate",
+                    trajetoria: { titulo: "🕰️ Trajetória de teste", legenda: "Legenda.", botao: "Calcular trajetória", execucao } }
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: { ...resultado, lider: { ...lider, macro } } }
+    rotas["/api/empresas-b3/criacao/trajetoria"] = { ok: true, corpo: {
+      titulo: "🕰️ Trajetória de teste", legenda: "Legenda.", detalhes: [], botao: "Calcular trajetória",
+      rotulo_ano: "Data de corte", colunas: [{ chave: "ativo", rotulo: "Ativo" }, { chave: "peso_contextual", rotulo: "Peso contextual" }],
+      anos: [2026], por_ano: { 2026: [{ ativo: "AAAA3", peso_fundamental: 0.5, peso_contextual: 0.55, delta_peso: 0.05,
+                                        impacto_macro: 1, cobertura: 1 }] },
+      avisos: [], erro: null,
+    } }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    const bloco = within(secao).getByTestId("trajetoria-macro")
+    expect(within(bloco).getByText("🕰️ Trajetória de teste")).toBeInTheDocument()
+    expect(chamadas.filter((u) => u.includes("/criacao/trajetoria"))).toEqual([])
+    fireEvent.click(within(bloco).getByRole("button", { name: "Calcular trajetória" }))
+    expect(await within(bloco).findByText("AAAA3")).toBeInTheDocument()
+    expect(chamadas.filter((u) => u.includes("/criacao/trajetoria"))).toEqual([`/api/empresas-b3/criacao/trajetoria?execucao=${execucao}`])
   })
 
   it("sem a camada macro, a líder não mostra o peso antes do ajuste", async () => {

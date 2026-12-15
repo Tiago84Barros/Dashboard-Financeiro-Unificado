@@ -283,7 +283,11 @@ export interface LiderB3 {
     motivos: string[]
   }[]
   /** A camada macro aplicada aos pesos (a mesma regra da tela antiga); null quando não rodou. */
-  macro: { contexto: string; modo: string } | null
+  macro: {
+    contexto: string; modo: string
+    /** O expander da trajetória macro: textos e o id da carteira mostrada (rota /criacao/trajetoria). */
+    trajetoria: { titulo: string; legenda: string; botao: string; execucao: string } | null
+  } | null
   /** O filtro nota + fatores; null quando a caixa está desligada ou não havia a carteira nota + fatores. */
   filtro_nf: {
     medicao: string

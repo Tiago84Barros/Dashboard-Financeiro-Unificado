@@ -14,7 +14,8 @@ import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteira
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
-import { buscarCriacaoB3, buscarEstadoCriacaoB3, rodarCriacaoB3 } from "./api"
+import { TrajetoriaMacro } from "@/telas/empresas_americanas/TrajetoriaMacro"
+import { buscarCriacaoB3, buscarEstadoCriacaoB3, buscarTrajetoriaLiderB3, rodarCriacaoB3 } from "./api"
 import type {
   CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, GraficoSafrasB3, LiderB3, NotaFatoresB3,
   ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SafrasB3, SalvarLiderB3, TopoSafrasB3, ValorControleB3,
@@ -409,6 +410,12 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
       <Avisos avisos={s.avisos} />
       {s.vazio && <p className="mt-3 text-sm" style={suave}><TextoSimples texto={s.vazio} /></p>}
       {s.macro && <p className="mt-3 text-xs" style={suave} data-testid="lider-macro">{s.macro.contexto}</p>}
+      {s.macro?.trajetoria && (
+        // Logo abaixo do aviso da camada macro, como o expander do Streamlit; a
+        // chave reinicia o expander quando a carteira mostrada muda.
+        <TrajetoriaMacro key={s.macro.trajetoria.execucao} textos={s.macro.trajetoria}
+                         buscar={() => buscarTrajetoriaLiderB3(s.macro!.trajetoria!.execucao)} />
+      )}
       {s.filtro_nf && <TrocasFiltroNf f={s.filtro_nf} />}
       {s.cartoes.length > 0 && (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

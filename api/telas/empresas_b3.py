@@ -8,6 +8,7 @@ from api.empresas_b3_carteira20 import montar_carteira20
 from api.empresas_b3_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_b3_payload import buscar_empresa, montar_empresa, montar_setores
 from api.empresas_b3_score import montar_score
+from api.empresas_b3_trajetoria import montar_trajetoria
 from api.relatorio_analista import montar as montar_relatorio
 from api.telas.empresas_americanas import _controles
 from core.empresas_por_setor import TAMANHO_PAGINA
@@ -70,6 +71,17 @@ def empresas_b3_criacao_rodar(request: Request) -> dict:
     """Gerar portfólio B3 com os controles da query (só leitura: nada é gravado)."""
     try:
         return rodar(_controles(request))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/empresas-b3/criacao/trajetoria")
+def empresas_b3_criacao_trajetoria(
+    execucao: Annotated[str, Query(min_length=32, max_length=32)],
+) -> dict:
+    """Sensibilidade dos pesos da Líder ao histórico macro (só leitura)."""
+    try:
+        return montar_trajetoria(execucao)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

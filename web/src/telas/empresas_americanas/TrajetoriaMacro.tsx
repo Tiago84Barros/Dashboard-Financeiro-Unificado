@@ -10,6 +10,7 @@ import type { LinhaTrajetoria, TrajetoriaMacro as Trajetoria, ValorControle } fr
 // Sensibilidade dos pesos ao histórico macro (etapa 5c2c): o expander do Streamlit
 // (`render_historical_macro_path`). Como lá, o cálculo só roda no botão e reaproveita
 // a carteira rodada; a API devolve as linhas por ano prontas. Nada é gravado.
+// A Líder da B3 usa o mesmo expander com outra rota: passa `buscar`.
 
 const suave = { color: "var(--texto-suave)" }
 const caixa = { borderColor: "var(--borda)", background: "var(--cartao)" } as const
@@ -31,9 +32,11 @@ function formatar(chave: keyof LinhaTrajetoria, v: number | string | null): stri
   return percentualDeFracao(v, 2)
 }
 
-export function TrajetoriaMacro({ textos, valores }: {
+export function TrajetoriaMacro({ textos, valores, buscar }: {
   textos: { titulo: string; legenda: string; botao: string }
-  valores: Record<string, ValorControle>
+  valores?: Record<string, ValorControle>
+  /** Outra origem da trajetória (Líder da B3); sem ela, a rota dos EUA com `valores`. */
+  buscar?: () => Promise<Trajetoria>
 }) {
   const [estado, setEstado] = useState<Estado>({ tipo: "ocioso" })
   const [ano, setAno] = useState<number | null>(null)
@@ -42,7 +45,7 @@ export function TrajetoriaMacro({ textos, valores }: {
   const calcular = () => {
     const n = ++pedido.current
     setEstado({ tipo: "calculando" })
-    buscarTrajetoria(valores).then(
+    ;(buscar ? buscar() : buscarTrajetoria(valores ?? {})).then(
       (t) => {
         if (n !== pedido.current) return
         setEstado({ tipo: "pronto", t })

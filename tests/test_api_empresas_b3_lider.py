@@ -228,7 +228,18 @@ def test_lider_aplica_a_camada_macro(cenario, monkeypatch):
                                  "CCCC3": "Saúde", "DDDD3": "Comunicações",
                                  "EEEE3": "Varejo"}}
     assert lider.MACRO_INDISPONIVEL not in secao["avisos"]
+    trajetoria = secao["macro"].pop("trajetoria")
     assert secao["macro"] == {"contexto": lider.MACRO_NAO_PREVISAO, "modo": "moderate"}
+    # O expander da trajetória abre só com a camada macro, como no Streamlit, e
+    # parte da carteira que a tela mostrou (guardada sob o id).
+    import api.empresas_b3_trajetoria as ebt
+    import core.trajetoria_macro as tm
+    assert {k: trajetoria[k] for k in ("titulo", "legenda", "botao")} == {
+        "titulo": tm.TITULO, "legenda": tm.LEGENDA, "botao": tm.BOTAO}
+    guardada = ebt._ler(trajetoria["execucao"])
+    assert [r["symbol"] for r in guardada["linhas"]] == [c["ticker"] for c in secao["cartoes"]]
+    assert [r["weight"] for r in guardada["linhas"]] == [c["peso"] for c in secao["cartoes"]]
+    assert guardada["modo"] == "moderate" and guardada["teto_setor"] == SEM_TETOS["teto_setor"]
     a, b = secao["cartoes"][:2]
     assert a["peso"] > a["peso_fundamental"] and b["peso"] < b["peso_fundamental"]
     assert a["impacto_macro"] is not None
