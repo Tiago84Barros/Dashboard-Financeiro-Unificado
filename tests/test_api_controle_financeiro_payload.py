@@ -120,9 +120,11 @@ def test_sem_renda_nao_mostra_pct_e_nao_inventa_zero(fontes):
     assert c["descricao"] == "Sem renda positiva para calcular a porcentagem."
 
 
-def test_historico_6m_so_os_ultimos_seis_com_o_campo_investimentos(fontes):
-    h = cf.montar_dashboard(2026, 12)["historico_6m"]
-    assert len(h) == 6
+def test_historico_12m_so_os_ultimos_doze_com_o_campo_investimentos(fontes):
+    fontes["hist"] = _hist(14)
+    h = cf.montar_dashboard(2026, 12)["historico_12m"]
+    assert len(h) == 12
+    assert (h[0]["ano"], h[0]["mes"]) == (2026, 1)
     assert [(x["ano"], x["mes"]) for x in h][-1] == (2026, 12)
     assert set(h[0]) == {"ano", "mes", "rotulo", "receitas", "despesas", "investimentos"}
     assert h[-1]["investimentos"] == 1000.0
@@ -145,9 +147,12 @@ def test_lancamentos_so_manuais_com_tom_e_data_iso(fontes):
     assert [x["id"] for x in lanc["linhas"]] == ["t1", "t2", "t3", "t4"]  # o csv saiu
     assert [x["tom"] for x in lanc["linhas"]] == ["positivo", "negativo", "info", "neutro"]
     primeira = lanc["linhas"][0]
-    assert primeira == {"id": "t1", "data": "2026-12-03", "descricao": "Lançamento 1",
-                        "categoria": "Moradia", "tipo": "entrada", "tom": "positivo",
-                        "valor": 5000.0, "conta": "Conta Corrente"}
+    assert {k: v for k, v in primeira.items() if k not in ("categoria_id", "conta_id")} == {
+        "id": "t1", "data": "2026-12-03", "descricao": "Lançamento 1",
+        "categoria": "Moradia", "tipo": "entrada", "tom": "positivo",
+        "valor": 5000.0, "conta": "Conta Corrente"}
+    # Os ids levam o editor do Dashboard ao lançamento: mesma linha da aba Tabelas.
+    assert set(primeira) == set(cf._linha_tabela(_tx(1)))
 
 
 def test_quarenta_manuais_e_cinco_csv_dao_trinta_linhas_e_total_quarenta(fontes):
@@ -177,7 +182,7 @@ def test_historico_falhando_vira_aviso_e_nao_inventa_zero(fontes):
     fontes["hist"] = RuntimeError("falha")
     r = cf.montar_dashboard(2026, 12)
     assert any("fluxo de caixa mensal" in a for a in r["avisos"])
-    assert r["historico_6m"] == []
+    assert r["historico_12m"] == []
     # Aportes não lidos e sem déficit: sem status, sem texto de aporte.
     s = r["kpis"]["saldo"]
     assert s["status"] is None and s["tom"] == "info"

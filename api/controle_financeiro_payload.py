@@ -56,9 +56,11 @@ from core.controle import (
 )
 from core.controle_financeiro_painel import (
     ANO_TODOS,
+    DESCRICAO_DESPESA_DIA_12M,
     DESCRICAO_SALDO_ANALISES,
     LIMITE_TABELA,
     LIMITE_ULTIMOS,
+    MESES_HISTORICO_CONTROLE,
     TIPOS_CONSULTA,
     agrupar_categorias_pequenas,
     aporte_do_mes,
@@ -71,6 +73,7 @@ from core.controle_financeiro_painel import (
     indice_periodo_com_dados,
     lancamentos_manuais,
     maior_categoria,
+    media_simples,
     normalizar_consulta,
     opcoes_consulta,
     opcoes_extratos,
@@ -82,11 +85,12 @@ from core.controle_financeiro_painel import (
     rotulo_fonte,
     rotulo_tipo,
     serie_cartao_mensal,
+    serie_despesa_dia,
     texto_periodo_sem_lancamentos,
     tom_comprometido,
     tom_lancamento,
     tom_poupanca,
-    ultimos_seis,
+    ultimos_meses,
 )
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import MESES_PT, tom_saldo
@@ -277,14 +281,15 @@ def montar_dashboard(ano: int, mes: int) -> dict:
             "itens": [{"nome": str(c["nome"]), "gasto": float(c["gasto"]),
                        "pct_renda": pct_da_renda(float(c["gasto"]), receitas)} for c in cats],
         },
-        "historico_6m": [
+        "historico_12m": [
             {"ano": h["ano"], "mes": h["mes"],
              "rotulo": h.get("label") or f"{_MESES_PT[h['mes']]}/{str(h['ano'])[-2:]}",
              "receitas": _f_ou_none(h.get("receitas")), "despesas": _f_ou_none(h.get("despesas")),
              "investimentos": _f_ou_none(h.get("investimentos"))}
-            for h in ultimos_seis(historico or [])
+            for h in ultimos_meses(historico or [], MESES_HISTORICO_CONTROLE)
         ],
-        "lancamentos": {"linhas": [_linha_lancamento(t) for t in manuais[:LIMITE_ULTIMOS]],
+        # Com os ids de categoria e conta: o Dashboard abre o mesmo editor da aba Tabelas.
+        "lancamentos": {"linhas": [_linha_tabela(t) for t in manuais[:LIMITE_ULTIMOS]],
                         "total": len(manuais), "limite": LIMITE_ULTIMOS},
         "avisos": avisos,
     }
@@ -389,9 +394,19 @@ def _cartao_do_ano(ano: int | None, anos: list[int], hoje: date, avisos: list[st
                    or sorted(anos, reverse=True))
     escolhido = ano if ano is not None else (disponiveis[0] if disponiveis else hoje.year)
     lidos = ler(escolhido)
+    meses = serie_cartao_mensal(lidos or [], escolhido, hoje)
     return {"ano": escolhido, "anos_disponiveis": disponiveis,
             "indisponivel": lidos is None,  # a leitura do ano EXIBIDO falhou
-            "meses": serie_cartao_mensal(lidos or [], escolhido, hoje)}
+            "meses": meses,
+            # Média dos meses mostrados, os de zero inclusive: é a linha do gráfico.
+            "media": media_simples([m["total"] for m in meses])}
+
+
+def _despesa_dia_12m(historico: list[dict] | None) -> dict:
+    """Despesa média por dia de cada mês; histórico que falhou fica ``indisponivel``."""
+    serie = serie_despesa_dia(historico or [])
+    return {**serie, "indisponivel": historico is None,
+            "descricao": DESCRICAO_DESPESA_DIA_12M}
 
 
 def montar_analises(
@@ -418,6 +433,7 @@ def montar_analises(
         "categorias_ano": _categorias_do_ano(ano_categorias, anos, avisos),
         "comparativo": _comparativo(hist, anos),
         "cartao": _cartao_do_ano(ano_cartao, anos, hoje, avisos),
+        "despesa_dia_12m": _despesa_dia_12m(historico),
         "patrimonio": [{"ano": i["ano"], "investido": float(i["investido"]),
                         "acumulado": float(i["acumulado"])}
                        for i in patrimonio_investido(por_ano, anos)],

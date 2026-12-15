@@ -48,6 +48,12 @@ function paramsDaUrl(p: URLSearchParams): ParamsTabelas {
   }
 }
 
+/** Sem filtro nenhum na URL, a tabela abre só com as linhas mais recentes; o resto aparece no botão ou ao filtrar. */
+const LINHAS_SEM_FILTRO = 10
+
+/** Algum filtro da consulta saiu do padrão (a URL guarda só o que o usuário mudou). */
+const temFiltro = (p: URLSearchParams) => [...p.keys()].some((k) => k.startsWith("t_"))
+
 const listaOpcoes = (itens: (string | number)[]) => itens.map((v) => ({ valor: String(v), rotulo: String(v) }))
 
 function Filtros({ d }: { d: Dados }) {
@@ -73,10 +79,13 @@ function Filtros({ d }: { d: Dados }) {
 }
 
 interface Edicao { ano: number; mes: number; aoGravar: (mensagem: string) => void }
+interface Corte { tudo: boolean; verTudo: () => void }
 
-function TabelaLancamentos({ d, edicao }: { d: Dados; edicao: Edicao }) {
+function TabelaLancamentos({ d, edicao, corte }: { d: Dados; edicao: Edicao; corte: Corte }) {
   const [editando, setEditando] = useState<string | null>(null)
   if (d.linhas.length === 0) return <p style={mudo}>Nenhum lançamento com os filtros aplicados.</p>
+  const linhas = corte.tudo ? d.linhas : d.linhas.slice(0, LINHAS_SEM_FILTRO)
+  const escondidas = d.linhas.length - linhas.length
   return (
     <>
       <div className="overflow-x-auto">
@@ -89,7 +98,7 @@ function TabelaLancamentos({ d, edicao }: { d: Dados; edicao: Edicao }) {
             </tr>
           </thead>
           <tbody>
-            {d.linhas.map((l) => (
+            {linhas.map((l) => (
               <Fragment key={l.id}>
               <tr data-testid={`linha-${l.id}`} className="border-t" style={{ borderColor: "var(--borda)" }}>
                 <td className="whitespace-nowrap px-2 py-1">{l.data ? dataCompleta(l.data) : "N/D"}</td>
@@ -118,6 +127,12 @@ function TabelaLancamentos({ d, edicao }: { d: Dados; edicao: Edicao }) {
           </tbody>
         </table>
       </div>
+      {escondidas > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs" style={mudo}>
+          <span>Mostrando os {linhas.length} lançamentos mais recentes. Use os filtros acima para achar outros.</span>
+          <button type="button" className="underline" onClick={corte.verTudo}>Mostrar todos ({d.linhas.length})</button>
+        </p>
+      )}
       <p className="mt-2 text-xs" style={mudo}>
         {d.total >= d.limite ? `Exibindo ${d.limite} de ${d.total} registros.` : `${d.total} lançamento(s) encontrado(s).`}
       </p>
@@ -125,7 +140,7 @@ function TabelaLancamentos({ d, edicao }: { d: Dados; edicao: Edicao }) {
   )
 }
 
-function Resultado({ d, aoCarregar, edicao }: { d: Dados; aoCarregar: (d: Dados) => void; edicao: Edicao }) {
+function Resultado({ d, aoCarregar, edicao, corte }: { d: Dados; aoCarregar: (d: Dados) => void; edicao: Edicao; corte: Corte }) {
   useEffect(() => { aoCarregar(d) }, [d, aoCarregar])
   const k = d.kpis
   return (
@@ -144,7 +159,7 @@ function Resultado({ d, aoCarregar, edicao }: { d: Dados; aoCarregar: (d: Dados)
                  detalhe="Aportes no período, qualquer que seja o tipo marcado" tom="info" />
       </div>
       <div className="mt-4">
-        <Cartao><TabelaLancamentos d={d} edicao={edicao} /></Cartao>
+        <Cartao><TabelaLancamentos d={d} edicao={edicao} corte={corte} /></Cartao>
       </div>
       <Avisos avisos={d.avisos} />
     </>
@@ -162,6 +177,9 @@ export function Tabelas({ ano, mes, versao = 0 }: { ano: number; mes: number; ve
   const [ultima, setUltima] = useState<Dados | null>(null)
   const [gravacoes, setGravacoes] = useState(0)
   const [gravado, setGravado] = useState<string | null>(null)
+  // "Mostrar todos" vale até a tela sair: sobrevive à releitura depois de uma gravação.
+  const [verTudo, setVerTudo] = useState(false)
+  const corte: Corte = { tudo: verTudo || temFiltro(params), verTudo: () => setVerTudo(true) }
   const aoGravar = useCallback((mensagem: string) => {
     setGravado(mensagem)
     setGravacoes((n) => n + 1)
@@ -173,7 +191,7 @@ export function Tabelas({ ano, mes, versao = 0 }: { ano: number; mes: number; ve
         {ultima && <Filtros d={ultima} />}
         {gravado && <p role="status" className="mb-3 text-sm" style={{ color: "var(--cor-positivo)" }}>{gravado}</p>}
         <CarregaDados chave={`${JSON.stringify(p)}#${versao}#${gravacoes}`} buscar={() => buscarTabelas(p)}>
-          {(d) => <Resultado d={d} aoCarregar={setUltima} edicao={{ ano, mes, aoGravar }} />}
+          {(d) => <Resultado d={d} aoCarregar={setUltima} edicao={{ ano, mes, aoGravar }} corte={corte} />}
         </CarregaDados>
       </Secao>
       {/* Fora do bloco da consulta: só recarregam quando ano ou mês mudam e seguem na tela se a consulta falhar.

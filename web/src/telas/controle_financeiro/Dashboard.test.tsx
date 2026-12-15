@@ -1,7 +1,8 @@
 import { cloneElement, isValidElement, type ReactElement } from "react"
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { dashboardFixture, mockarApi } from "@/test/controle_financeiro"
+import { dashboardFixture, mockarApi, opcoesLancamentoSintetica } from "@/test/controle_financeiro"
+import { mockarGravacao } from "@/test/lancamento"
 import { Dashboard } from "./Dashboard"
 import type { Dashboard as Dados } from "./tipos"
 
@@ -22,6 +23,11 @@ async function abrir(dados: Dados) {
   mockarApi({ dashboard: dados })
   render(<Dashboard ano={2026} mes={12} />)
   await screen.findByTestId("kpi-renda")
+}
+
+/** Os lançamentos começam escondidos: abre a lista. */
+function abrirLancamentos() {
+  fireEvent.click(screen.getByRole("button", { name: /^Mostrar lançamentos/ }))
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -79,31 +85,48 @@ describe("Dashboard do Controle Financeiro", () => {
     expect(screen.getByText("Sem despesas registradas neste mês.")).toBeInTheDocument()
   })
 
-  it("histórico de 6 meses: gráfico com as séries e tabela", async () => {
+  it("histórico de 12 meses: gráfico à vista, tabela de valores escondida até o clique", async () => {
     await abrir(dashboardFixture)
-    expect(screen.getByRole("img", { name: "Últimos 6 meses" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Últimos 12 meses" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Últimos 12 meses" })).toBeInTheDocument()
     for (const nome of ["Receitas", "Despesas", "Investimentos"]) {
       expect(screen.getAllByText(nome).length).toBeGreaterThan(0)
     }
-    const tabela = screen.getByRole("table", { name: "Últimos 6 meses" })
+    expect(screen.queryByRole("table", { name: "Últimos 12 meses" })).not.toBeInTheDocument()
+    const botao = screen.getByRole("button", { name: "Mostrar valores" })
+    expect(botao).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(botao)
+    const tabela = screen.getByRole("table", { name: "Últimos 12 meses" })
     expect(n(within(tabela).getByTestId("linha-2026-12").textContent)).toContain("R$ 6.000,50")
   })
 
   it("as séries do histórico usam as cores do tema", async () => {
     await abrir(dashboardFixture)
-    const html = screen.getByRole("img", { name: "Últimos 6 meses" }).innerHTML
+    const html = screen.getByRole("img", { name: "Últimos 12 meses" }).innerHTML
     expect(html).toContain("var(--cor-positivo)")
     expect(html).toContain("var(--cor-negativo)")
     expect(html).toContain("var(--cor-info)")
   })
 
   it("sem histórico, diz que não está disponível", async () => {
-    await abrir(com({ historico_6m: [] }))
+    await abrir(com({ historico_12m: [] }))
     expect(screen.getByText("Histórico não disponível.")).toBeInTheDocument()
+  })
+
+  it("lançamentos começam escondidos e abrem no botão com a contagem", async () => {
+    await abrir(dashboardFixture)
+    expect(screen.queryByRole("table", { name: "Últimos lançamentos" })).not.toBeInTheDocument()
+    const botao = screen.getByRole("button", { name: "Mostrar lançamentos (4)" })
+    expect(botao).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(botao)
+    expect(screen.getByRole("table", { name: "Últimos lançamentos" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Esconder lançamentos" }))
+    expect(screen.queryByRole("table", { name: "Últimos lançamentos" })).not.toBeInTheDocument()
   })
 
   it("lançamentos: data dd/mm, sinal e cor pelo tom", async () => {
     await abrir(dashboardFixture)
+    abrirLancamentos()
     const entrada = screen.getByTestId("linha-1")
     expect(entrada.textContent).toContain("05/12")
     expect(n(entrada.textContent)).toContain("+R$ 10.000,00")
@@ -121,22 +144,26 @@ describe("Dashboard do Controle Financeiro", () => {
   it("descrição de lançamento é cortada em 38 caracteres", async () => {
     const longa = "A".repeat(50)
     await abrir(com({ lancamentos: { ...dashboardFixture.lancamentos, linhas: [{ ...dashboardFixture.lancamentos.linhas[0], descricao: longa }] } }))
+    abrirLancamentos()
     expect(screen.getByText("A".repeat(38))).toBeInTheDocument()
     expect(screen.queryByText(longa)).not.toBeInTheDocument()
   })
 
   it("lançamento sem data mostra N/D", async () => {
     await abrir(com({ lancamentos: { ...dashboardFixture.lancamentos, linhas: [{ ...dashboardFixture.lancamentos.linhas[0], data: null }] } }))
+    abrirLancamentos()
     expect(within(screen.getByTestId("linha-1")).getAllByText("N/D").length).toBeGreaterThan(0)
   })
 
   it("total maior que o limite avisa quantos são exibidos", async () => {
     await abrir(com({ lancamentos: { ...dashboardFixture.lancamentos, total: 40, limite: 30 } }))
+    abrirLancamentos()
     expect(screen.getByText("Exibindo 30 de 40 lançamentos.")).toBeInTheDocument()
   })
 
   it("total dentro do limite não mostra o aviso de corte", async () => {
     await abrir(dashboardFixture)
+    abrirLancamentos()
     expect(screen.queryByText(/Exibindo/)).not.toBeInTheDocument()
   })
 
@@ -145,10 +172,28 @@ describe("Dashboard do Controle Financeiro", () => {
     expect(screen.getByText("Nenhum lançamento manual cadastrado ainda.")).toBeInTheDocument()
   })
 
-  it("aponta a edição de lançamentos para a aba Tabelas", async () => {
-    await abrir(dashboardFixture)
-    expect(screen.getByText(/use o Editar da aba Tabelas/i)).toBeInTheDocument()
-    expect(screen.queryByText(/segue no app Streamlit/i)).not.toBeInTheDocument()
+  it("edita o lançamento na própria lista, com o mesmo editor da aba Tabelas", async () => {
+    const api = mockarGravacao({ dashboard: dashboardFixture, opcoes: opcoesLancamentoSintetica })
+    render(<Dashboard ano={2026} mes={12} />)
+    await screen.findByTestId("kpi-renda")
+    expect(screen.queryByText(/use o Editar da aba Tabelas/i)).not.toBeInTheDocument()
+    abrirLancamentos()
+    const editar = within(screen.getByTestId("linha-2")).getByRole("button", { name: /^Editar o lançamento/ })
+    expect(editar).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(editar)
+    const f = within(await screen.findByRole("form", { name: "Editar lançamento" }))
+    expect(f.getByLabelText("Categoria")).toHaveValue("c-alu")
+    expect(f.getByLabelText("Conta")).toHaveValue("k-a")
+    expect(api.posts).toHaveLength(0)
+    fireEvent.change(f.getByLabelText("Valor (R$)"), { target: { value: "3100" } })
+    fireEvent.click(f.getByRole("button", { name: "Salvar alterações" }))
+    await waitFor(() => expect(api.posts).toHaveLength(1))
+    expect(api.posts[0].caminho).toBe("/api/configuracoes/controle-financeiro/lancamento/atualizar")
+    expect(api.posts[0].corpo).toMatchObject({ id: "2", valor: 3100, categoria_id: "c-alu", conta_id: "k-a" })
+    // Depois de gravar, o painel relê e a lista volta aberta, com a mensagem.
+    expect(await screen.findByRole("status")).toHaveTextContent("gravado (teste)")
+    await waitFor(() => expect(api.lidos.filter((c) => c.endsWith("/dashboard"))).toHaveLength(2))
+    expect(await screen.findByRole("table", { name: "Últimos lançamentos" })).toBeInTheDocument()
   })
 
   it("selo de fonte, aviso do período e avisos aparecem", async () => {

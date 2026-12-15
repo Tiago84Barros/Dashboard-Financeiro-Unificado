@@ -35,14 +35,14 @@ export const dashboardFixture: Dashboard = {
       { nome: "Mercado", gasto: 1500.25, pct_renda: 15.0025 },
     ],
   },
-  historico_6m: [
+  historico_12m: [
     { ano: 2026, mes: 11, rotulo: "Nov/26", receitas: 9000, despesas: 5000, investimentos: 1000 },
     { ano: 2026, mes: 12, rotulo: "Dez/26", receitas: 10000, despesas: 6000.5, investimentos: 1200 },
   ],
   lancamentos: {
     linhas: [
-      { id: 1, data: "2026-12-05", descricao: "Salário exemplo", categoria: "Renda", tipo: "entrada", tom: "positivo", valor: 10000, conta: "Conta A" },
-      { id: 2, data: "2026-12-04", descricao: "Aluguel exemplo", categoria: "Moradia", tipo: "saída", tom: "negativo", valor: -3000, conta: "Conta A" },
+      { id: 1, data: "2026-12-05", descricao: "Salário exemplo", categoria: "Renda", tipo: "entrada", tom: "positivo", valor: 10000, conta: "Conta A", categoria_id: "c-sal", conta_id: "k-a" },
+      { id: 2, data: "2026-12-04", descricao: "Aluguel exemplo", categoria: "Moradia", tipo: "saída", tom: "negativo", valor: -3000, conta: "Conta A", categoria_id: "c-alu", conta_id: "k-a" },
       { id: 3, data: "2026-12-03", descricao: "Aporte exemplo", categoria: "Investimentos", tipo: "investimento", tom: "info", valor: 1200, conta: "Conta A" },
       { id: 4, data: "2026-12-02", descricao: "Transferência exemplo", categoria: "Transferência", tipo: "Transferência", tom: "neutro", valor: 500, conta: "Conta B" },
     ],
@@ -94,6 +94,17 @@ export const analisesSintetica: Analises = {
       { mes: 2, rotulo: "02/2026", total: 0 },
       { mes: 3, rotulo: "03/2026", total: 2300.75 },
     ],
+    media: 1266.92,
+  },
+  despesa_dia_12m: {
+    meses: [
+      { ano: 2026, mes: 10, rotulo: "Out/26", valor: 150 },
+      { ano: 2026, mes: 11, rotulo: "Nov/26", valor: null },
+      { ano: 2026, mes: 12, rotulo: "Dez/26", valor: 250.5 },
+    ],
+    media: 200.25,
+    indisponivel: false,
+    descricao: "Despesa liquidada do mês dividida por 30 dias. A linha tracejada é a média dos meses mostrados.",
   },
   patrimonio: [
     { ano: 2025, investido: 10000, acumulado: 10000 },

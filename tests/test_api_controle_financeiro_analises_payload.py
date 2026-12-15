@@ -86,7 +86,8 @@ def _montar(**kw):
 
 def test_caminho_feliz_devolve_as_cinco_partes(fontes):
     r = _montar()
-    assert set(r) == {"meta", "kpis", "categorias_ano", "comparativo", "cartao", "patrimonio", "avisos"}
+    assert set(r) == {"meta", "kpis", "categorias_ano", "comparativo", "cartao",
+                      "despesa_dia_12m", "patrimonio", "avisos"}
     assert r["avisos"] == []
     json.dumps(r)  # serializa sem Decimal nem date
 
@@ -298,6 +299,37 @@ def test_cartao_padrao_e_o_ano_mais_recente_com_lancamento_serie_densa(fontes):
     assert len(c["meses"]) == 12  # jan -> mês de hoje (dez)
     assert c["meses"][2] == {"mes": 3, "rotulo": "03/2026", "total": 400.0}
     assert c["meses"][0]["total"] == 0.0  # zero aqui é "sem lançamento", não "sem dado"
+    # Média dos 12 meses mostrados, zeros inclusive: (400 + 650,5) / 12.
+    assert c["media"] == round(1050.5 / 12, 2)
+
+
+def test_cartao_sem_mes_nao_tem_media(fontes):
+    assert _montar(ano_cartao=2024)["cartao"]["media"] is None
+
+
+def test_despesa_dia_12m_e_a_despesa_do_mes_sobre_30_dias(fontes):
+    fontes["hist"] = _hist(14)
+    d = _montar()["despesa_dia_12m"]
+    assert len(d["meses"]) == 12 and d["indisponivel"] is False
+    assert d["meses"][-1] == {"ano": 2026, "mes": 12, "rotulo": "M2026-12", "valor": 100.0}
+    assert d["media"] == 100.0
+    assert "30 dias" in d["descricao"]
+
+
+def test_despesa_dia_12m_mes_sem_despesa_fica_fora_da_media(fontes):
+    hist = _hist(3)
+    hist[0]["despesas"] = None
+    hist[1]["despesas"] = 6000.0
+    fontes["hist"] = hist
+    d = _montar()["despesa_dia_12m"]
+    assert [m["valor"] for m in d["meses"]] == [None, 200.0, 100.0]
+    assert d["media"] == 150.0
+
+
+def test_despesa_dia_12m_historico_falhando_fica_indisponivel(fontes):
+    fontes["hist"] = RuntimeError("falha")
+    d = _montar()["despesa_dia_12m"]
+    assert d["meses"] == [] and d["media"] is None and d["indisponivel"] is True
 
 
 def test_cartao_do_ano_pedido(fontes):

@@ -18,10 +18,12 @@ vi.mock("recharts", async (original) => {
 const n = (s: string | null) => (s ?? "").replace(/ /g, " ")
 const com = (resto: Partial<Dados>): Dados => ({ ...analisesSintetica, ...resto })
 
-async function abrir(dados: Dados) {
+/** Abre a tela; por padrão também abre as tabelas de valores, que começam escondidas. */
+async function abrir(dados: Dados, { valores = true } = {}) {
   const api = mockarApi({ analises: dados })
   render(<Analises ano={2026} mes={12} />)
   await screen.findByTestId("kpi-poupanca")
+  if (valores) for (const b of screen.queryAllByRole("button", { name: "Mostrar valores" })) fireEvent.click(b)
   return api
 }
 
@@ -127,9 +129,8 @@ describe("aba Análises do Controle Financeiro", () => {
     await abrir(analisesSintetica)
     expect(screen.getByRole("img", { name: "Comparativo ano a ano" })).toBeInTheDocument()
     const tabela = screen.getByRole("table", { name: "Comparativo ano a ano" })
-    for (const cab of ["Ano", "Receitas", "Investimentos", "Despesas"]) {
-      expect(within(tabela).getByRole("button", { name: cab })).toBeInTheDocument()
-    }
+    const cabecalhos = within(tabela).getAllByRole("columnheader").map((c) => c.textContent?.trim())
+    expect(cabecalhos.slice(0, 4)).toEqual(["Ano", "Receitas", "Despesas", "Investimentos"])
     const l = within(tabela).getByTestId("linha-2026")
     expect(l.textContent).toContain("2026")
     expect(n(l.textContent)).toContain("R$ 120.000,00")
@@ -170,6 +171,55 @@ describe("aba Análises do Controle Financeiro", () => {
     expect(n(within(tabela).getByTestId("linha-3").textContent)).toContain("R$ 2.300,75")
     expect(within(tabela).getByTestId("linha-3").textContent).toContain("03/2026")
     expect(n(within(tabela).getByTestId("linha-2").textContent)).toContain("R$ 0,00")
+  })
+
+  it("cartão por mês: linha tracejada da média dos meses", async () => {
+    await abrir(analisesSintetica)
+    const grafico = screen.getByRole("img", { name: "Gastos com pagamento de cartão (mensal)" })
+    expect(grafico.querySelector(".recharts-reference-line")).not.toBeNull()
+    expect(within(grafico).getByText("Média")).toBeInTheDocument()
+  })
+
+  it("cartão sem média não desenha a linha", async () => {
+    await abrir(com({ cartao: { ...analisesSintetica.cartao, media: null } }))
+    const grafico = screen.getByRole("img", { name: "Gastos com pagamento de cartão (mensal)" })
+    expect(grafico.querySelector(".recharts-reference-line")).toBeNull()
+  })
+
+  it("tabelas de valores começam escondidas e abrem no botão", async () => {
+    await abrir(analisesSintetica, { valores: false })
+    for (const nome of ["Despesas por categoria no ano", "Comparativo ano a ano", "Pagamento de cartão por mês",
+                        "Despesa média por dia por mês", "Evolução do patrimônio investido"]) {
+      expect(screen.queryByRole("table", { name: nome })).not.toBeInTheDocument()
+    }
+    const botoes = screen.getAllByRole("button", { name: "Mostrar valores" })
+    expect(botoes).toHaveLength(5)
+    for (const b of botoes) expect(b).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(botoes[1])
+    expect(screen.getByRole("table", { name: "Comparativo ano a ano" })).toBeInTheDocument()
+    expect(screen.queryByRole("table", { name: "Pagamento de cartão por mês" })).not.toBeInTheDocument()
+  })
+
+  it("despesa por dia: barras dos 12 meses, linha da média, texto da API e mês sem dado em N/D", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByRole("heading", { name: "Despesa média por dia (últimos 12 meses)" })).toBeInTheDocument()
+    const grafico = screen.getByRole("img", { name: "Despesa média por dia (últimos 12 meses)" })
+    expect(grafico.querySelector(".recharts-reference-line")).not.toBeNull()
+    expect(screen.getByText(analisesSintetica.despesa_dia_12m.descricao)).toBeInTheDocument()
+    const tabela = screen.getByRole("table", { name: "Despesa média por dia por mês" })
+    expect(n(within(tabela).getByTestId("linha-2026-12").textContent)).toContain("R$ 250,50")
+    expect(within(tabela).getByTestId("linha-2026-11").textContent).toContain("N/D")
+  })
+
+  it("despesa por dia indisponível: não conclui 'sem despesas'", async () => {
+    await abrir(com({ despesa_dia_12m: { ...analisesSintetica.despesa_dia_12m, meses: [], media: null, indisponivel: true } }))
+    expect(screen.getByText(/despesas dos últimos 12 meses: a fonte está indisponível/)).toBeInTheDocument()
+    expect(screen.queryByText("Sem despesas registradas nos últimos 12 meses.")).not.toBeInTheDocument()
+  })
+
+  it("despesa por dia sem meses e fonte ok: 'Sem despesas registradas nos últimos 12 meses.'", async () => {
+    await abrir(com({ despesa_dia_12m: { ...analisesSintetica.despesa_dia_12m, meses: [], media: null } }))
+    expect(screen.getByText("Sem despesas registradas nos últimos 12 meses.")).toBeInTheDocument()
   })
 
   it("cartão sem meses e sem aviso: 'Sem lançamentos de Pagamento de Cartão para AAAA.'", async () => {
