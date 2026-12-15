@@ -46,7 +46,8 @@ type MesCartao = Dados["cartao"]["meses"][number]
 type AnoPat = Dados["patrimonio"][number]
 type MesDia = Dados["despesa_dia_12m"]["meses"][number]
 
-const linhaMedia = (media: number | null) => (media == null ? undefined : { valor: media, rotulo: "Média" })
+const linhaMedia = (media: number | null) =>
+  media == null ? undefined : { valor: media, rotulo: `Média: ${moeda(media)}` }
 
 function CategoriasAno({ cat }: { cat: Dados["categorias_ano"] }) {
   if (cat.itens.length === 0) {
