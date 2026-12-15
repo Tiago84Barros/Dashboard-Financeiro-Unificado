@@ -10,7 +10,6 @@ import { Secao } from "@/kit/Secao"
 import { moeda } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { buscarDashboard } from "./api"
-import { Correlacao } from "./Correlacao"
 import { Macro } from "./Macro"
 import { valorKpi } from "./valorKpi"
 import type { DashboardInvest, Evolucao } from "./tipos"
@@ -107,8 +106,7 @@ function Conteudo({ dash }: { dash: DashboardInvest }) {
         )}
       </Secao>
 
-      <Macro />
-      <Correlacao />
+      <Macro mostrarDependencias={false} />
 
       <Avisos avisos={dash.avisos} />
     </>

@@ -89,12 +89,17 @@ describe("Dashboard de Investimentos", () => {
     expect(screen.getByText(/Fonte X atrasada\./)).toBeInTheDocument()
   })
 
-  it("as seções macro aparecem depois da Distribuição", async () => {
+  it("mantém o cenário macro após a Distribuição sem carregar dependências ou correlação", async () => {
     await abrir(dashInvFixture)
     await screen.findByTestId("kpi-macro-selic")
     const distrib = screen.getByText("🟠 Distribuição do Portfólio")
     const macro = screen.getByText("🌐 Cenário Macroeconômico")
     expect(distrib.compareDocumentPosition(macro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(await screen.findByText("📐 Dependências Macro do Portfólio")).toBeInTheDocument()
+    expect(screen.queryByText(/Dependências Macro do Portfólio/)).toBeNull()
+    expect(screen.queryByText(/Ativos expostos aos fatores macro/)).toBeNull()
+    expect(screen.queryByText(/Correlação entre ativos/)).toBeNull()
+    expect(screen.queryByText(/Relações entre os pares/)).toBeNull()
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url))
+    expect(urls).not.toContainEqual(expect.stringMatching(/\/(dependencias|correlacao)(\?|$)/))
   })
 })
