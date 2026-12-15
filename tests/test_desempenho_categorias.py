@@ -198,11 +198,16 @@ def test_grafico_desenha_a_serie_amostrada_mas_o_rotulo_e_o_retorno_final():
 def test_pontos_ficam_mais_espacados_quanto_maior_o_periodo():
     import views.investimentos as inv
 
-    assert inv._AMOSTRA_GRAFICO == {"6M": "W", "YTD": "W", "12M": "M", "24M": "M",
-                                    "5Y": "Q"}
+    # Menos suavizado desde 15/12/2026: um degrau mais denso por período.
+    assert inv._AMOSTRA_GRAFICO == {"6M": "D", "YTD": "W", "12M": "W", "24M": "W",
+                                    "5Y": "M"}
+    seis_meses = pd.Series(range(126), index=pd.bdate_range("2026-06-01", periods=126),
+                           dtype=float)
+    assert len(dc.amostrar_para_grafico(seis_meses, "D")) == 126   # todo pregão
     cinco_anos = pd.Series(range(1300), index=pd.bdate_range("2021-11-01", periods=1300),
                            dtype=float)
     assert len(dc.amostrar_para_grafico(cinco_anos, "Q")) <= 22   # e não 1.300 dias
+    assert len(dc.amostrar_para_grafico(cinco_anos, "M")) <= 62   # 5 anos, um por mês
     idx = pd.bdate_range("2025-11-03", "2026-10-30")
     s = pd.Series([i * 0.05 for i in range(len(idx))], index=idx)
     a = dc.amostrar_para_grafico(s, "M")
