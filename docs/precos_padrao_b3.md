@@ -36,13 +36,13 @@ Só o que sobra depois disso é divergência de fato.
 
 ## O que o coletor garante
 
-- **Vela diária pela rota `daily`** (`interval=1d`, desde 25/08/2026).
+- **Vela diária pela coleta `daily`** (`interval=1d`, desde 25/08/2026).
 - **Vela agregada não pisa no pregão** (`repository._sem_barra_que_pisa_no_diario`,
   #808).
 - **Vela cortada não entra.** `normalize.price_rows` descarta a primeira vela
   agregada quando a janela é móvel (`_JANELAS_MOVEIS`: `1mo`, `1y`, `5y`...).
   Ela vinha datada no começo da janela (meio do mês) com o fechamento do fim do
-  mês. O caso mais frequente era a rota `annual` (`range=1y` sem `interval`).
+  mês. O caso mais frequente era a coleta `annual` (`range=1y` sem `interval`).
   `max` e `ytd` não cortam: a primeira vela deles é inteira. Como a regra mora
   em `price_rows`, vale para todo caminho que grava vela — `ingest_ticker`,
   `renormalize` (a partir do bruto arquivado), `ingest_benchmark`,
@@ -54,7 +54,7 @@ Só o que sobra depois disso é divergência de fato.
   correção acima) continuam na tabela, no armazém e no Supabase. Regravá-las
   ou apagá-las é limpeza de dado e depende de decisão do dono do projeto.
 - **Vela mensal no 1º pregão do mês** segue sendo a forma das séries só
-  mensais (FII pela rota `quote_fii_full`, XFIX11). Mover essas velas para o
+  mensais (FII pela coleta `quote_fii_full`, XFIX11). Mover essas velas para o
   último pregão do período exige limpar antes as linhas antigas: senão a guarda
   do #808 vê a linha velha do dia 1 e trava a série.
 - **Linhas do COTAHIST em `historical_prices`** foram gravadas por carga
