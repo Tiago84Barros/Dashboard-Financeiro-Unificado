@@ -485,3 +485,38 @@ def test_compromisso_soma_o_pendente_das_parcelas_abertas():
     assert comp == {"pendente": esperado, "compras": 1}
     assert esperado > 0
     assert cc.compromisso_parcelas(abr[abr["is_parcelada"] == False]) == {"pendente": 0.0, "compras": 0}  # noqa: E712
+
+
+def _mesma_compra_em_tres_faturas() -> pd.DataFrame:
+    """Uma compra de 3 x R$ 100: as parcelas 1/3, 2/3 e 3/3, cada uma na sua fatura."""
+    linhas = [_tx(10 + k, "NOTEBOOK TESTE", 100, date(2026, k, 10),
+                  parcela_atual=k, total_parcelas=3) for k in (1, 2, 3)]
+    for linha in linhas:
+        linha["installment_group"] = "grupo-notebook"
+    return _df(*linhas)
+
+
+def test_compromisso_com_varias_faturas_le_so_a_parcela_mais_recente():
+    """Achado do Codex no #964: com o mês "Todos", 1/3 e 2/3 somavam pendente já pago."""
+    df = _mesma_compra_em_tres_faturas()
+    assert cc.compromisso_parcelas(df) == {"pendente": 0.0, "compras": 0}
+    ate_fev = df[df["ano_mes"] <= "2026-02"]
+    assert cc.compromisso_parcelas(ate_fev) == {"pendente": 100.0, "compras": 1}
+    # Equivalência: ver só a última fatura dá o mesmo que ver o histórico inteiro.
+    assert cc.compromisso_parcelas(ate_fev) == cc.compromisso_parcelas(
+        ate_fev[ate_fev["ano_mes"] == "2026-02"])
+
+
+def test_tabela_de_parcelas_e_projecao_tambem_leem_a_parcela_mais_recente():
+    df = _mesma_compra_em_tres_faturas()
+    ate_fev = df[df["ano_mes"] <= "2026-02"]
+    analise = cc.prepare_installment_analysis(ate_fev)
+    assert len(analise) == 1
+    assert analise.iloc[0]["Restantes"] == 1
+    assert analise.iloc[0]["Pendente estimado"] == 100.0
+    projecao = cc.prepare_future_invoice_projection(ate_fev)
+    assert projecao["Parcelas futuras"].sum() == 1
+    assert projecao["Valor projetado"].sum() == 100.0
+    assert projecao.equals(cc.prepare_future_invoice_projection(
+        ate_fev[ate_fev["ano_mes"] == "2026-02"]))
+    assert cc.prepare_future_invoice_projection(df)["Parcelas futuras"].sum() == 0

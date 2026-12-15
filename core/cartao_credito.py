@@ -367,12 +367,27 @@ def prepare_recurring_analysis(df: pd.DataFrame) -> pd.DataFrame:
     ]]
 
 
+def _ultima_parcela_de_cada_compra(parcelas: pd.DataFrame) -> pd.DataFrame:
+    """Só a parcela mais recente de cada compra parcelada (``installment_group``).
+
+    Com várias faturas na tela (mês "Todos"), a mesma compra aparece uma vez por
+    fatura: 1/3, 2/3 e 3/3. Cada linha carrega as parcelas que faltavam NAQUELA
+    fatura; somar ou projetar todas conta de novo o que já foi pago. Quem diz o
+    que ainda falta é a parcela mais recente. Linha sem grupo fica como está.
+    """
+    if parcelas.empty:
+        return parcelas
+    sem_grupo = parcelas[parcelas["installment_group"].isna()]
+    com_grupo = (parcelas[parcelas["installment_group"].notna()]
+                 .sort_values(["installment_current", "data_vencimento"], kind="stable")
+                 .drop_duplicates(subset="installment_group", keep="last"))
+    return pd.concat([com_grupo, sem_grupo]).sort_index()
+
+
 def prepare_future_invoice_projection(df: pd.DataFrame, months: int = 6) -> pd.DataFrame:
-    parcelas = df[
-        (df["tipo_lancamento"] == "compra")
-        & (df["is_parcelada"])
-        & (df["parcelas_restantes"] > 0)
-    ].copy()
+    parceladas = _ultima_parcela_de_cada_compra(
+        df[(df["tipo_lancamento"] == "compra") & (df["is_parcelada"])])
+    parcelas = parceladas[parceladas["parcelas_restantes"] > 0].copy()
     if parcelas.empty:
         return pd.DataFrame(columns=["Mês", "Valor projetado", "Parcelas futuras"])
 
@@ -499,7 +514,8 @@ def compromisso_parcelas(df: pd.DataFrame) -> dict:
     """Quanto das compras parceladas ainda vai cair nas próximas faturas.
 
     Soma de ``Pendente estimado`` de ``prepare_installment_analysis`` (parcela da fatura x
-    parcelas restantes) e o número de compras com parcela por vir.
+    parcelas restantes, lida na parcela mais recente de cada compra) e o número de
+    compras com parcela por vir.
     """
     analise = prepare_installment_analysis(df)
     if analise.empty:
@@ -510,6 +526,12 @@ def compromisso_parcelas(df: pd.DataFrame) -> dict:
 
 
 def prepare_installment_analysis(df: pd.DataFrame) -> pd.DataFrame:
+    """Uma linha por compra parcelada.
+
+    ``Restantes`` e ``Pendente estimado`` saem da parcela mais recente da compra
+    (``_ultima_parcela_de_cada_compra``): com várias faturas na tela, somar o
+    pendente de cada uma contaria de novo as parcelas já pagas.
+    """
     parcelas = df[(df["tipo_lancamento"] == "compra") & (df["is_parcelada"])].copy()
     if parcelas.empty:
         return pd.DataFrame(columns=[
@@ -525,11 +547,12 @@ def prepare_installment_analysis(df: pd.DataFrame) -> pd.DataFrame:
             parcela_atual=("installment_current", "max"),
             total_parcelas=("installment_total", "max"),
             valor_mes=("valor_fatura", "sum"),
-            restantes=("parcelas_restantes", "max"),
-            pendente=("valor_pendente_estimado", "sum"),
         )
-        .sort_values("pendente", ascending=False)
     )
+    ultimas = _ultima_parcela_de_cada_compra(parcelas).set_index("installment_group")
+    out["restantes"] = out["installment_group"].map(ultimas["parcelas_restantes"])
+    out["pendente"] = out["installment_group"].map(ultimas["valor_pendente_estimado"])
+    out = out.sort_values("pendente", ascending=False)
     return out.rename(columns={
         "estabelecimento": "Estabelecimento",
         "categoria": "Categoria",
