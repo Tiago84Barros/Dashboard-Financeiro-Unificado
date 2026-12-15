@@ -1,7 +1,7 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Banco, Categorias, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, InvestimentosTela, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
-  RespostaCriacao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, RespostaLote, RespostaMedicao, RespostaNomad, RespostaRecalculo, Restricoes, Secoes, Seguranca,
+  Banco, Categorias, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, CorpoDecisao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, InvestimentosTela, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
+  RespostaCriacao, RespostaDecisao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, RespostaLote, RespostaMedicao, RespostaNomad, RespostaRecalculo, Restricoes, Secoes, Seguranca,
   TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
 
@@ -30,6 +30,10 @@ export function buscarRestricoes(filtro?: FiltroRestricoes, recarregar = false) 
   const s = q.toString()
   return buscarJson<Restricoes>(`/api/configuracoes/restricoes${s ? `?${s}` : ""}`)
 }
+
+/** Grava a decisão sobre um item (`painel.decidir`, a mesma função do Streamlit). */
+export const decidirRestricao = (corpo: CorpoDecisao) =>
+  postarJson<RespostaDecisao>("/api/configuracoes/restricoes/decidir", corpo)
 
 export const buscarDocumentacao = () => buscarJson<Documentacao>("/api/configuracoes/documentacao")
 

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { atribuicaoFixture, editorPosicaoAnteriorFixture, histInvFixture, mockarApi, provAtivoFixture, riscoFixture } from "@/test/investimentos"
+import { editorPosicaoAnteriorFixture, histInvFixture, mockarApi, provAtivoFixture } from "@/test/investimentos"
 import { Historico } from "./Historico"
 
 vi.mock("recharts", async (original) => {
@@ -12,7 +12,7 @@ beforeEach(() => { window.location.hash = "#/investimentos" })
 afterEach(() => vi.unstubAllGlobals())
 
 const montar = (hist = histInvFixture, prov = provAtivoFixture) => {
-  mockarApi({ historico: hist, "proventos-ativo": prov, risco: riscoFixture, atribuicao: atribuicaoFixture, "posicao-anterior": editorPosicaoAnteriorFixture })
+  mockarApi({ historico: hist, "proventos-ativo": prov, "posicao-anterior": editorPosicaoAnteriorFixture })
   return render(<Historico />)
 }
 const urlsProventos = () =>
@@ -184,8 +184,6 @@ describe("Histórico: proventos por ativo", () => {
           ? { codigo: "c", texto: "Carteira atual indisponível: não dá para separar quem está e quem saiu.", legenda: "Mostrando todos os ativos." } : null
         return new Response(JSON.stringify({ ...provAtivoFixture, aviso }), { status: 200 })
       }
-      if (u.pathname.endsWith("/risco")) return new Response(JSON.stringify(riscoFixture), { status: 200 })
-      if (u.pathname.endsWith("/atribuicao")) return new Response(JSON.stringify(atribuicaoFixture), { status: 200 })
       if (u.pathname.endsWith("/posicao-anterior")) return new Response(JSON.stringify(editorPosicaoAnteriorFixture), { status: 200 })
       return new Response(JSON.stringify({ ...histInvFixture, por_ativo_base: base }), { status: 200 })
     }))
@@ -218,15 +216,13 @@ describe("Histórico: proventos por ativo", () => {
   })
 })
 
-describe("Histórico: risco e atribuição no fim da aba", () => {
-  it("a nota pendente sumiu e os dois blocos vêm depois de Proventos por ativo", async () => {
+describe("Histórico: sem risco e sem atribuição contra a meta", () => {
+  it("a aba termina em Proventos por ativo e não pede risco nem atribuição à API", async () => {
     montar()
-    const risco = await screen.findByRole("heading", { name: "Risco da carteira" })
-    const atribuicao = await screen.findByRole("heading", { name: "Atribuição contra a meta" })
-    const porAtivo = screen.getByRole("heading", { name: "🏦 Proventos por ativo" })
-    expect(porAtivo.compareDocumentPosition(risco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(risco.compareDocumentPosition(atribuicao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.queryByText(/ainda estão no Streamlit/)).toBeNull()
-    expect(await screen.findByTestId("kpi-risco-twr")).toBeInTheDocument()
+    await screen.findByRole("heading", { name: "🏦 Proventos por ativo" })
+    const pedidos = vi.mocked(fetch).mock.calls.map((c) => String(c[0]))
+    expect(screen.queryByRole("heading", { name: "Risco da carteira" })).toBeNull()
+    expect(screen.queryByRole("heading", { name: "Atribuição contra a meta" })).toBeNull()
+    expect(pedidos.some((u) => u.endsWith("/risco") || u.endsWith("/atribuicao"))).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ import { Tabela, type Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas, valido } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
-import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import {
   buscarChatCarteiraFii, buscarSpecIntegrada, enviarChatCarteiraFii, limparChatCarteiraFii,
   montarCarteiraIntegrada,

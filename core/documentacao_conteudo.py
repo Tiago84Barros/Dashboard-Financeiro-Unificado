@@ -618,20 +618,13 @@ FLOW_INVESTIMENTOS = FlowSpec(
         ),
         "historico_ai": _node(
             "historico_ai", "Subaba 📈 Histórico", "Saída",
-            "Mostra Evolução Patrimonial, Proventos e Proventos por ativo; abaixo, o Risco "
-            "da carteira (render_risco_carteira) e a Atribuição contra a meta "
-            "(render_atribuicao_carteira).",
-            ("_tab_historico()", "Risco: TWR vs CDI, volatilidade, queda máxima vs tolerância, "
-             "VaR, Sharpe e beta, com cobertura declarada",
-             "Cada card com o nome simples antes da sigla e o painel 📖 Como ler estes "
-             "números, que explica cada medida com o valor da carteira",
-             "Atribuição Brinson-Fachler por mês fechado: alocação, seleção e interação; "
-             "legenda e efeitos no painel 📖 Como ler a atribuição, recolhido",
+            "Mostra Evolução Patrimonial, Proventos e Proventos por ativo. O risco da "
+            "carteira e a atribuição contra a meta saíram da aba.",
+            ("_tab_historico()", "Evolução Patrimonial com o ganho separado em três partes",
+             "Proventos mês a mês ou por ano",
              "Proventos por ativo abre no ano mais recente com pagamento, com todos os "
-             "pagadores no gráfico (FIIs inclusive) e a lista de ativos fechada",
-             "core.carteira_risco", "core.carteira_atribuicao"),
-            "O risco diz quanto a carteira oscila; a atribuição diz de onde veio a diferença "
-            "para a meta de alocação da política.",
+             "pagadores no gráfico (FIIs inclusive) e a lista de ativos fechada"),
+            "Mostra o caminho do patrimônio e da renda; não mede risco nem compara com a meta.",
         ),
         "analise_ai": _node(
             "analise_ai", "Subaba 🔍 Análise", "Saída",
@@ -2136,8 +2129,11 @@ FLOW_CONFIGURACOES = FlowSpec(
                 "Decisão por item: Pendente, Em análise, Aceita ou Resolvida",
                 "Aceita tira o item da fila do corretor diário; Resolvida reabre sozinha se o "
                 "item voltar a aparecer",
+                "Na versão web a decisão grava pela mesma função (painel.decidir), por uma "
+                "rota com token, e a lista é lida de novo depois de gravar",
                 "No fim, 'Corrigir com o Claude Code': sessão nova com o pedido já escrito "
-                "(claude.ai/code) ou a sessão fixa, com o pedido para colar",
+                "(claude.ai/code) ou a sessão fixa, com o pedido para colar; só no modo "
+                "legado (Streamlit)",
             ),
             "Aviso técnico espalhado pelas telas atrapalha quem só quer ler o número. "
             "Reunido numa fila com decisão, ele vira trabalho rastreável em vez de ruído.",
@@ -2337,7 +2333,7 @@ FLOW_CONFIGURACOES = FlowSpec(
         ),
     },
     notes=(
-        "O Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. O Medir agora do Grau de Confiança já roda na tela nova, com confirmação.",
+        "O atalho para o Claude Code das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. O Medir agora do Grau de Confiança já roda na tela nova, com confirmação.",
         "A tela é a mesma para todo mundo desde 12/10/2026: as nove abas aparecem para "
         "quem administra e para quem não administra. O que separa os dois é o dado que "
         "cada guarda entrega — a lista de usuários cadastrados, por exemplo, continua só "

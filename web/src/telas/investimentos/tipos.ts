@@ -110,47 +110,8 @@ export interface ProventosAtivo {
   rotulo_media: string; legenda: string; avisos: string[]
 }
 
-// ── Etapa 4d2 (api/investimentos_payload.py::montar_risco e montar_atribuicao) ──
 /** Bloco fora do ar: a API manda o texto do Streamlit e os avisos da causa. */
 export interface BlocoIndisponivel { disponivel: false; texto: string; avisos: string[] }
-
-export interface CartaoRisco { id: string; titulo: string; valor: string; detalhe: string; tom: Tom }
-/** Frações: TWR acumulado e queda desde o pico (≤ 0). `data` em ISO (AAAA-MM-DD). */
-export interface PontoRisco { data: string; twr: number; queda: number }
-export interface RiscoDisponivel {
-  disponivel: true
-  cartoes: CartaoRisco[]; legenda: string
-  alerta: { texto: string; tom: Tom }
-  explicacoes: { titulo: string; texto: string }[]
-  serie: PontoRisco[]
-  avisos: string[]; detalhes: string[]
-}
-export type RiscoInvest = RiscoDisponivel | BlocoIndisponivel
-
-/** Linha da tabela por classe, já formatada. O acumulado só traz classe e os efeitos; o mês traz as dez colunas. */
-export interface LinhaAtribuicao {
-  classe: string
-  peso_real?: string; meta?: string; retorno?: string; referencia?: string; medido?: string
-  alocacao: string; selecao: string; interacao: string; total: string
-}
-export type MesAtribuicao =
-  | { rotulo: string; completo: true; titulo: string; linhas: LinhaAtribuicao[]; notas: string[] }
-  | { rotulo: string; completo: false; texto: string }
-/** Efeitos do mês em fração. */
-export interface BarraAtribuicao { mes: string; alocacao: number; selecao: number; interacao: number; excesso: number }
-export interface AtribuicaoDisponivel {
-  disponivel: true
-  legenda: string
-  efeitos: { nome: string; texto: string }[]
-  /** null sem mês completo; aí `info` traz o texto e `grafico`/`acumulado` vêm vazios. */
-  resumo: string | null
-  info: string | null
-  grafico: BarraAtribuicao[]
-  acumulado: LinhaAtribuicao[]
-  meses: MesAtribuicao[]
-  avisos: string[]; detalhes: string[]
-}
-export type AtribuicaoInvest = AtribuicaoDisponivel | BlocoIndisponivel
 
 // ── Etapa 4e1 (api/investimentos_payload.py::montar_analise_visao_geral e montar_analise_stress) ──
 /** KPI com o valor já formatado pela API. */

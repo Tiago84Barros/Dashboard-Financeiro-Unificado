@@ -99,14 +99,12 @@ def test_ativos_vazio_chega_como_texto_vazio_e_ausente_como_none(monkeypatch):
     assert visto == ["", None]
 
 
-def test_risco_e_atribuicao_devolvem_o_montador_e_nao_aceitam_escrita(monkeypatch):
-    monkeypatch.setattr(investimentos, "montar_risco", lambda: {"disponivel": False, "avisos": []})
-    monkeypatch.setattr(investimentos, "montar_atribuicao", lambda: {"disponivel": False, "avisos": ["a"]})
-    assert cliente.get("/api/investimentos/risco").json() == {"disponivel": False, "avisos": []}
-    r = cliente.get("/api/investimentos/atribuicao")
-    assert r.status_code == 200 and r.json() == {"disponivel": False, "avisos": ["a"]}
-    assert cliente.post("/api/investimentos/risco", json={}).status_code == 405
-    assert cliente.post("/api/investimentos/atribuicao", json={}).status_code == 405
+def test_risco_e_atribuicao_sairam_da_api():
+    """O Histórico da web não mostra mais risco nem atribuição contra a meta."""
+    assert cliente.get("/api/investimentos/risco").status_code == 404
+    assert cliente.get("/api/investimentos/atribuicao").status_code == 404
+    assert not hasattr(investimentos, "montar_risco")
+    assert not hasattr(investimentos, "montar_atribuicao")
 
 
 def test_analise_devolve_o_montador_e_nao_aceita_escrita(monkeypatch):

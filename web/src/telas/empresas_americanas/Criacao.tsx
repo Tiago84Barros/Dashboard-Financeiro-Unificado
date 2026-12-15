@@ -14,7 +14,7 @@ import { salvarCarteiraPadraoUS } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
-import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarCriacao, buscarPerfil, rodarCriacao } from "./api"
 import type {
   CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, LinhaAuditoria,

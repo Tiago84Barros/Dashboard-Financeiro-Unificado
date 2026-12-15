@@ -3,7 +3,7 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { buscarValuationPortfolio } from "./api"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { ValuationPortfolioPayload } from "./tipos"
 
 function Conteudo({ p }: { p: ValuationPortfolioPayload }) {

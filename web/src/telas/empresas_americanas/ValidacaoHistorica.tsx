@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { GraficoCurvaCapital } from "@/kit/GraficoCurvaCapital"
 import { TextoSimples } from "@/kit/TextoSimples"
-import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarValidacao } from "./api"
 import type { CartaoValidacao, ValidacaoHistorica } from "./tipos"
 

@@ -3,14 +3,16 @@ import { useDados } from "@/hooks/useDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { corDoTom } from "@/lib/tons"
 import type { Tom } from "@/types"
-import { buscarRestricoes } from "./api"
+import { buscarRestricoes, decidirRestricao } from "./api"
+import { classeBotao, estiloPrimario } from "./estilos"
 import type { FiltroRestricoes, ItemRestricao, Restricoes } from "./tipos"
 
 /**
- * 🧭 Restrições, só leitura: a fila de lacunas que `core.lacunas.painel`
- * funde (log local + nuvem), a mesma de `views/configuracoes_restricoes.py`.
- * Contagens, filtro, rótulos e datas vêm prontos da API; aqui só se desenha.
- * A "Decisão" (grava no log) e o atalho do Claude Code seguem no Streamlit.
+ * 🧭 Restrições: a fila de lacunas que `core.lacunas.painel` funde (log local
+ * + nuvem), a mesma de `views/configuracoes_restricoes.py`. Contagens, filtro,
+ * rótulos, datas e as opções da "Decisão" vêm prontos da API; aqui só se
+ * desenha. A "Decisão" grava pela rota com token, com `painel.decidir` -- a
+ * mesma função do Streamlit. O atalho do Claude Code segue no Streamlit.
  */
 
 const estiloSuave = { color: "var(--texto-suave)" }
@@ -18,6 +20,7 @@ const cartao = { borderColor: "var(--borda)", background: "var(--cartao)" }
 const TOM: Record<string, Tom> = { danger: "negativo", warning: "alerta", info: "info", ok: "positivo" }
 const tomDe = (t: string): Tom => TOM[t] ?? "neutro"
 const ESPERA_BUSCA_MS = 300
+const MAX_OBSERVACAO = 400
 
 function Banda({ titulo, texto, selo, children }: { titulo: string; texto: string; selo: string; children: ReactNode }) {
   return (
@@ -90,9 +93,46 @@ function Ficha({ item }: { item: ItemRestricao }) {
   )
 }
 
-function Fila({ dados }: { dados: Restricoes }) {
+interface Gravado { tom: Tom; mensagem: string }
+
+/** Formulário da decisão. Nasce de novo a cada item (e depois de gravar), com a decisão vigente. */
+function Decisao({ item, opcoes, gravando, enviar }: {
+  item: ItemRestricao
+  opcoes: Restricoes["decisoes"]
+  gravando: boolean
+  enviar: (status: string, observacao: string) => void
+}) {
+  const [status, setStatus] = useState(item.decisao)
+  const [observacao, setObservacao] = useState("")
+  return (
+    <form className="space-y-3 rounded-lg border p-4" style={cartao} aria-label="Decisão sobre o item"
+          onSubmit={(e) => { e.preventDefault(); enviar(status, observacao) }}>
+      <label className="flex flex-col gap-1 text-sm">
+        <span style={estiloSuave}>Decisão</span>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} disabled={gravando}
+                className="rounded-md border px-2 py-1.5" style={{ ...cartao, color: "var(--texto)" }}>
+          {opcoes.map((o) => <option key={o.status} value={o.status}>{o.texto}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span style={estiloSuave}>Observação (opcional)</span>
+        <textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={MAX_OBSERVACAO} rows={3}
+                  disabled={gravando} placeholder="Por que esta decisão? Fica gravada no log, junto da data."
+                  className="rounded-md border px-2 py-1.5" style={{ ...cartao, color: "var(--texto)" }} />
+      </label>
+      <button type="submit" disabled={gravando} className={classeBotao} style={estiloPrimario}>
+        {gravando ? "Gravando…" : "Registrar decisão"}
+      </button>
+    </form>
+  )
+}
+
+function Fila({ dados, recarregar }: { dados: Restricoes; recarregar: () => void }) {
   const { itens, total } = dados
   const [escolhido, setEscolhido] = useState<string | null>(null)
+  const [gravando, setGravando] = useState(false)
+  const [gravado, setGravado] = useState<Gravado | null>(null)
+  const [rodada, setRodada] = useState(0)
   if (!itens.length) {
     return (
       <div className="space-y-1">
@@ -102,6 +142,26 @@ function Fila({ dados }: { dados: Restricoes }) {
     )
   }
   const item = itens.find((i) => i.impressao === escolhido) ?? itens[0]
+  const escolher = (impressao: string) => { setEscolhido(impressao); setGravado(null) }
+  const enviar = async (status: string, observacao: string) => {
+    if (gravando) return
+    setGravando(true)
+    setGravado(null)
+    try {
+      const obs = observacao.trim()
+      const r = await decidirRestricao({ impressao: item.impressao, status, ...(obs ? { observacao: obs } : {}) })
+      setGravado({ tom: r.ok ? "positivo" : "negativo", mensagem: r.mensagem })
+      if (r.ok) {
+        setEscolhido(item.impressao)
+        setRodada((n) => n + 1)
+        recarregar()
+      }
+    } catch (e) {
+      setGravado({ tom: "negativo", mensagem: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setGravando(false)
+    }
+  }
   return (
     <div className="space-y-4">
       <div className="max-h-[28rem] overflow-auto rounded-lg border" style={cartao} data-testid="restricoes-fila">
@@ -117,7 +177,7 @@ function Fila({ dados }: { dados: Restricoes }) {
             {itens.map((i) => {
               const ativo = i.impressao === item.impressao
               return (
-                <tr key={i.impressao} aria-selected={ativo} onClick={() => setEscolhido(i.impressao)}
+                <tr key={i.impressao} aria-selected={ativo} onClick={() => escolher(i.impressao)}
                     className="cursor-pointer border-t align-top"
                     style={{ borderColor: "var(--borda)", background: ativo ? "var(--fundo)" : undefined }}>
                   <td className="px-3 py-2">{i.reincidente ? "⚠" : ""}</td>
@@ -125,7 +185,7 @@ function Fila({ dados }: { dados: Restricoes }) {
                   <td className="px-3 py-2 whitespace-nowrap" style={{ color: corDoTom(tomDe(i.tom)) }}>{i.natureza}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{i.situacao}</td>
                   <td className="px-3 py-2">
-                    <button type="button" className="text-left hover:underline" onClick={() => setEscolhido(i.impressao)}>
+                    <button type="button" className="text-left hover:underline" onClick={() => escolher(i.impressao)}>
                       {i.mensagem || "—"}
                     </button>
                   </td>
@@ -139,11 +199,18 @@ function Fila({ dados }: { dados: Restricoes }) {
         </table>
       </div>
       <p className="text-sm" style={estiloSuave}>{itens.length} de {total} registros.</p>
-      <Banda titulo="Detalhe" texto="Clique numa linha da fila para ver a ficha do item." selo="Só leitura">
+      <Banda titulo="Detalhe" texto="Clique numa linha da fila para ver a ficha do item e decidir o que fazer com ele."
+             selo="A decisão grava no log">
         <Ficha item={item} />
+        {gravado && (
+          <p role={gravado.tom === "positivo" ? "status" : "alert"} className="rounded-md border px-3 py-2 text-sm"
+             style={{ borderColor: corDoTom(gravado.tom), color: corDoTom(gravado.tom) }}>
+            {gravado.mensagem}
+          </p>
+        )}
+        <Decisao key={`${item.impressao}|${item.decisao}|${rodada}`} item={item} opcoes={dados.decisoes} gravando={gravando} enviar={enviar} />
         <p role="note" className="text-sm" style={estiloSuave}>
-          A decisão sobre o item (aceitar, corrigir ou acompanhar) e o atalho para corrigir com o Claude Code
-          continuam no modo legado (Streamlit): eles gravam no log.
+          O atalho para corrigir o item com o Claude Code continua no modo legado (Streamlit).
         </p>
       </Banda>
     </div>
@@ -213,7 +280,7 @@ function Painel({ dados, filtro, texto, atualizando, mudar, digitar, recarregar 
                      className="rounded-md border px-2 py-1.5" style={{ ...cartao, color: "var(--texto)" }} />
             </label>
           </div>
-          <Fila dados={dados} />
+          <Fila dados={dados} recarregar={recarregar} />
         </Banda>
       )}
     </div>

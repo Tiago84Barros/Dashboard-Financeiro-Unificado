@@ -9,7 +9,7 @@ import { corDoTom } from "@/lib/tons"
 import { buscarAnalisePosicoes } from "./api"
 import { cardTemMais } from "./cardAtivo"
 import { CardDoAtivo } from "./CardDoAtivo"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { corDoTomCard } from "./tomCard"
 import type { ClasseCards, GrupoPosicoes, LinhaPosicao, PosicoesInvest, TabelaPosicoes } from "./tipos"
 

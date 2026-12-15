@@ -8,7 +8,7 @@ import { buscarAnaliseAcoes, buscarAnaliseFiis } from "./api"
 import { Confronto, Info, Medias } from "./BlocosClasse"
 import { ChatCarteira } from "./ChatCarteira"
 import { caixa, suave } from "./estilosClasse"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { AnaliseClassePayload, CardFundamentos, CorChip, TomFundamento } from "./tipos"
 
 const COR_TOM: Record<TomFundamento, string> = {
