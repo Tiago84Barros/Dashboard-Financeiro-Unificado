@@ -105,9 +105,20 @@ def test_lider_correlacao(cenario):
     _p, secao, _out = _rodar(cenario)
     c = secao["correlacao"]
     assert c["trocas"] == ["🔁 AAAA3 herda a vaga de CCCC3 (Geração) — correlação 0.91"]
-    assert c["avisos"] == [ebc.AVISO_MARKOWITZ]
-    assert c["metricas"][0]["depois"] == pytest.approx(0.4)
+    assert c["detalhes"] == [ebc.AVISO_MARKOWITZ]
+    corr, div = c["cartoes"]
+    assert (corr["valor"], corr["delta"], corr["positivo"]) == ("0.40", "-0.20 vs 0.60 antes", True)
+    assert (div["valor"], div["delta"], div["positivo"]) == ("0.55", "+0.05 vs 0.50 antes", True)
     assert c["pares"]["linhas"] == ["• AAAA3 × BBBB4: ρ = 0.82"]
+
+
+def test_cartao_antes_depois_neutro_e_sem_dado():
+    neutro = ebc._cartao_antes_depois("X", 0.5, 0.502, menor_melhor=True, ajuda="a")
+    assert neutro["positivo"] is None
+    pior = ebc._cartao_antes_depois("X", 0.3, 0.5, menor_melhor=True, ajuda="a")
+    assert pior["positivo"] is False
+    sem = ebc._cartao_antes_depois("X", None, float("nan"), menor_melhor=False, ajuda="a")
+    assert (sem["valor"], sem["delta"], sem["positivo"]) == ("N/D", None, None)
 
 
 def test_lider_correlacao_desligada(cenario):
@@ -118,9 +129,11 @@ def test_lider_correlacao_desligada(cenario):
 def test_lider_liquidez_troca_formatada():
     secao = ebc._secao_liquidez([{"sai": "AAAA3", "entra": "AAAA4",
                                   "giro_sai": 50_000.0, "giro_entra": 1_000_000.0}])
-    t = secao["trocas"][0]
-    assert t["multiplo"] == "20× mais negociável"
-    assert t["giro_sai"].endswith("mil/dia")
+    sai, entra = secao["cartoes"]
+    assert (sai["titulo"], sai["positivo"], sai["delta"]) == ("Saiu · AAAA3", False, None)
+    assert sai["valor"].endswith("mil/dia")
+    assert (entra["titulo"], entra["positivo"]) == ("Entrou · AAAA4", True)
+    assert entra["delta"] == "20× mais negociável"
 
 
 def test_lider_falha_vira_tipo_do_erro(cenario, monkeypatch):

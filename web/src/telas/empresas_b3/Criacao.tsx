@@ -7,22 +7,23 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna, Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
-import { percentual } from "@/lib/format"
+import { percentual, percentualDeFracao } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
 import { buscarCriacaoB3, buscarEstadoCriacaoB3, rodarCriacaoB3 } from "./api"
 import type {
-  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, GraficoSafrasB3, NotaFatoresB3, ParametroCriacaoB3,
-  ResultadoCriacaoB3, RotaValorB3, SafrasB3, TopoSafrasB3, ValorControleB3,
+  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, GraficoSafrasB3, LiderB3, NotaFatoresB3,
+  ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SafrasB3, TopoSafrasB3, ValorControleB3,
 } from "./tipos"
 
 // Aba 🚀 Criação de Portfólio de Empresas B3 (etapas 6c1 e 3b). Monta a
 // configuração e gera o portfólio no servidor, sem gravar nada. Selo do perfil,
 // quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
 // core/b3_geracao_runner); o desempenho safra a safra vem pronto de
-// api/empresas_b3_safras, com a expectativa das safras (Bloco 3). A estratégia
-// líder de cada segmento e salvar a carteira-padrão seguem no Streamlit.
+// api/empresas_b3_safras, com a expectativa das safras (Bloco 3). A líder de
+// cada segmento vem de core/b3_lider_selecao, sem o parecer da IA. Salvar a
+// carteira-padrão segue no Streamlit.
 
 type Valores = Record<string, ValorControleB3>
 
@@ -299,11 +300,12 @@ function Resultado({ r, textos, estrategia, escolher }: {
       {!r.erro && !r.vazio && (
         <p className="mt-3 text-xs" style={suave}>Segmentos avaliados: {r.n_segmentos} · gerado em {r.gerado_em}</p>
       )}
-      {(r.rota_valor || r.nota_fatores) && (
+      {(r.rota_valor || r.nota_fatores || r.lider) && (
         <SeletorEstrategia textos={textos} estrategia={estrategia} escolher={escolher} />
       )}
       {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
       {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
+      {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} />}
       {r.safras && <SecaoSafras s={r.safras} estrategia={estrategia} />}
       <DetalhesTecnicos detalhes={r.detalhes} />
     </section>
@@ -332,8 +334,7 @@ function casasDaRenda(coluna: string): number | null {
   return null
 }
 
-/** O seletor do Streamlit (st.radio horizontal). A estratégia do modo legado
- *  aparece desligada, com o motivo, para a lista não esconder que ela existe. */
+/** O seletor do Streamlit (st.radio horizontal): troca a seção sem nova chamada. */
 function SeletorEstrategia({ textos, estrategia, escolher }: {
   textos: CriacaoSpecB3["textos"]
   estrategia: string
@@ -344,16 +345,13 @@ function SeletorEstrategia({ textos, estrategia, escolher }: {
       <legend className="text-sm font-semibold" title={textos.ajuda_estrategia}>Estratégia</legend>
       <p className="mt-1 text-xs" style={suave}>{textos.ajuda_estrategia}</p>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-        {textos.estrategias.map((e) => {
-          const legado = e.chave === textos.estrategia_legado
-          return (
-            <label key={e.chave} className="flex items-center gap-2" style={legado ? suave : undefined}>
-              <input type="radio" name="estrategia-b3" value={e.chave} checked={estrategia === e.chave}
-                     disabled={legado} onChange={() => escolher(e.chave)} />
-              {e.rotulo}{legado && <span className="text-xs"> (só no modo antigo)</span>}
-            </label>
-          )
-        })}
+        {textos.estrategias.map((e) => (
+          <label key={e.chave} className="flex items-center gap-2">
+            <input type="radio" name="estrategia-b3" value={e.chave} checked={estrategia === e.chave}
+                   onChange={() => escolher(e.chave)} />
+            {e.rotulo}
+          </label>
+        ))}
       </div>
     </fieldset>
   )
@@ -377,6 +375,68 @@ function Cartoes({ cartoes, prefixo, quatro = false }: { cartoes: CartaoRotaB3[]
         </div>
       ))}
     </div>
+  )
+}
+
+/** "Empresas líderes para o próximo ano", com a negociabilidade e a
+ *  diversificação por correlação logo abaixo, na ordem do Streamlit. */
+function SecaoLider({ s }: { s: LiderB3 }) {
+  const corr = s.correlacao
+  return (
+    <section className="mt-6" aria-label={s.titulo}>
+      <h3 className="text-sm font-bold">{s.titulo}</h3>
+      <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
+      <Avisos avisos={s.avisos} />
+      {s.vazio && <p className="mt-3 text-sm" style={suave}><TextoSimples texto={s.vazio} /></p>}
+      {s.cartoes.length > 0 && (
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {s.cartoes.map((c) => (
+            <li key={c.ticker} data-testid={`lider-${c.ticker}`} className="rounded-md border p-3" style={caixa}>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-bold">{c.ticker}</span>
+                {c.peso !== null && <span className="text-xs" style={suave}>{percentualDeFracao(c.peso)}</span>}
+              </div>
+              <div className="text-sm">{c.nome}</div>
+              {(c.setor || c.segmento) && (
+                <div className="text-xs" style={suave}>{[c.setor, c.segmento].filter(Boolean).join(" · ")}</div>
+              )}
+              <ul className="mt-2 text-xs">
+                {c.motivos.map((m, i) => <li key={i}>• {m}</li>)}
+              </ul>
+              <div className="mt-2 text-xs" style={suave}>Para compra em {s.ano}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {s.liquidez && (
+        <div className="mt-6 border-t pt-4" style={borda} aria-label={s.liquidez.titulo} role="group">
+          <h4 className="text-sm font-bold">{s.liquidez.titulo}</h4>
+          <p className="mt-1 text-xs" style={suave}>{s.liquidez.legenda}</p>
+          <Cartoes cartoes={s.liquidez.cartoes} prefixo="liq" />
+          <p className="mt-2 text-xs" style={suave}>{s.liquidez.rodape}</p>
+        </div>
+      )}
+      {corr && (
+        <div className="mt-6 border-t pt-4" style={borda} aria-label={corr.titulo} role="group">
+          <h4 className="text-sm font-bold">{corr.titulo}</h4>
+          {corr.aviso && <Avisos avisos={[corr.aviso]} />}
+          {corr.legenda && <p className="mt-1 text-xs" style={suave}>{corr.legenda}</p>}
+          <Cartoes cartoes={corr.cartoes} prefixo="corr" />
+          {corr.trocas.length > 0 && (
+            <ul className="mt-3 text-sm">{corr.trocas.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          )}
+          {corr.sem_trocas && <p className="mt-3 text-sm">{corr.sem_trocas}</p>}
+          {corr.pares && (
+            <details className="mt-3 rounded-md border p-2 text-sm" style={caixa}>
+              <summary className="cursor-pointer">{corr.pares.titulo}</summary>
+              <p className="mt-2 text-xs" style={suave}>{corr.pares.legenda}</p>
+              <ul className="mt-2">{corr.pares.linhas.map((l, i) => <li key={i}>{l}</li>)}</ul>
+            </details>
+          )}
+          <DetalhesTecnicos detalhes={corr.detalhes} />
+        </div>
+      )}
+    </section>
   )
 }
 

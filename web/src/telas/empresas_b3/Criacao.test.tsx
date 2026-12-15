@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AbaCriacaoB3 } from "./Criacao"
-import type { CriacaoSpecB3, EstadoCriacaoB3, ResultadoCriacaoB3 } from "./tipos"
+import type { CriacaoSpecB3, EstadoCriacaoB3, LiderB3, ResultadoCriacaoB3 } from "./tipos"
 
 vi.mock("recharts", async (original) => {
   const { comContainerFixo } = await import("@/test/recharts")
@@ -51,7 +51,7 @@ const spec: CriacaoSpecB3 = {
       { chave: "rota_valor", rotulo: "Rota padrão" }, { chave: "nota_fatores", rotulo: "Nota e fatores" },
       { chave: "lider", rotulo: "Líder" },
     ],
-    estrategia_legado: "lider", ajuda_estrategia: "Ajuda das estratégias.",
+    ajuda_estrategia: "Ajuda das estratégias.",
   },
 }
 
@@ -256,9 +256,32 @@ const safras = {
   },
 }
 
+const lider: LiderB3 = {
+  titulo: "📋 Empresas líderes para o próximo ano (2027)", legenda: "Legenda da líder.", ano: 2027,
+  avisos: ["Aviso da líder."],
+  cartoes: [
+    { ticker: "AAAA3", nome: "EMPRESA TESTE", setor: "Setor A", segmento: "Segmento A", peso: 0.25, motivos: ["Motivo um.", "Motivo dois."] },
+    { ticker: "BBBB4", nome: "EMPRESA TESTE B", setor: null, segmento: null, peso: null, motivos: ["Líder do segmento"] },
+  ],
+  liquidez: {
+    titulo: "💧 Negociabilidade de teste", legenda: "Legenda da liquidez.", rodape: "Rodapé da liquidez.",
+    cartoes: [
+      { titulo: "Saiu · CCCC3", valor: "R$ 50 mil/dia", delta: null, positivo: false, ajuda: "" },
+      { titulo: "Entrou · CCCC4", valor: "R$ 1.000 mil/dia", delta: "20× mais negociável", positivo: true, ajuda: "" },
+    ],
+  },
+  correlacao: {
+    titulo: "🔗 Correlação de teste", legenda: "Legenda da correlação.", aviso: null,
+    cartoes: [{ titulo: "Correlação média da seleção", valor: "0.40", delta: "-0.20 vs 0.60 antes", positivo: true, ajuda: "Ajuda." }],
+    detalhes: ["Detalhe da correlação."], trocas: ["🔁 AAAA3 herda a vaga de CCCC3 (Segmento A) — correlação 0.91"],
+    sem_trocas: null, pares: { titulo: "⚠️ Pares de teste (1)", legenda: "Legenda dos pares.", linhas: ["• AAAA3 × BBBB4: ρ = 0.82"] },
+  },
+  vazio: null,
+}
+
 const resultado: ResultadoCriacaoB3 = {
   avisos: ["Aviso da geração."], detalhes: ["Detalhe da geração."], erro: null, vazio: null,
-  n_segmentos: 3, rota_valor: rotaValor, nota_fatores: notaFatores, safras, execucao: "abc123", gerado_em: "2026-01-02T03:04:05",
+  n_segmentos: 3, rota_valor: rotaValor, nota_fatores: notaFatores, lider, safras, execucao: "abc123", gerado_em: "2026-01-02T03:04:05",
 }
 
 describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
@@ -284,15 +307,15 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     expect(screen.queryByText("Nenhuma geração ainda.")).not.toBeInTheDocument()
   })
 
-  it("troca de estratégia sem nova chamada e deixa a líder desligada", async () => {
+  it("troca de estratégia sem nova chamada", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
     fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
     const secao = await screen.findByTestId("resultado-b3")
     const pedidos = chamadas.filter((u) => u.includes("/criacao/rodar")).length
     expect(within(secao).getByRole("radio", { name: "Rota padrão" })).toBeChecked()
-    expect(within(secao).getByRole("radio", { name: /Líder/ })).toBeDisabled()
-    expect(within(secao).getByText(/só no modo antigo/)).toBeInTheDocument()
+    expect(within(secao).getByRole("radio", { name: "Líder" })).toBeEnabled()
+    expect(within(secao).queryByText(/só no modo antigo/)).not.toBeInTheDocument()
     expect(within(secao).queryByText("Carteira nota e fatores de teste")).not.toBeInTheDocument()
     fireEvent.click(within(secao).getByRole("radio", { name: "Nota e fatores" }))
     expect(within(secao).queryByText("Carteira padrão: rota de valor")).not.toBeInTheDocument()
@@ -306,6 +329,54 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     expect(within(secao).getByText("CCCC11")).toBeInTheDocument()
     expect(within(secao).getByText("81,3")).toBeInTheDocument()
     expect(chamadas.filter((u) => u.includes("/criacao/rodar")).length).toBe(pedidos)
+  })
+
+  it("mostra a líder: cartões, negociabilidade e correlação", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    const pedidos = chamadas.filter((u) => u.includes("/criacao/rodar")).length
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    expect(within(secao).queryByText("Carteira padrão: rota de valor")).not.toBeInTheDocument()
+    expect(within(secao).getByText(lider.titulo)).toBeInTheDocument()
+    expect(within(secao).getByText(/Aviso da líder/)).toBeInTheDocument()
+    const a = within(secao).getByTestId("lider-AAAA3")
+    expect(a).toHaveTextContent("EMPRESA TESTE")
+    expect(a).toHaveTextContent("25,0%")
+    expect(a).toHaveTextContent("Setor A · Segmento A")
+    expect(a).toHaveTextContent("• Motivo dois.")
+    expect(a).toHaveTextContent("Para compra em 2027")
+    expect(within(secao).getByTestId("lider-BBBB4")).toHaveTextContent("• Líder do segmento")
+    expect(within(secao).getByTestId("kpi-liq-1")).toHaveTextContent("20× mais negociável")
+    expect(within(secao).getByText("Rodapé da liquidez.")).toBeInTheDocument()
+    expect(within(secao).getByTestId("kpi-corr-0")).toHaveTextContent("-0.20 vs 0.60 antes")
+    expect(within(secao).getByText(/herda a vaga de CCCC3/)).toBeInTheDocument()
+    expect(within(secao).getByText("⚠️ Pares de teste (1)")).toBeInTheDocument()
+    expect(within(secao).getByText("Detalhe da correlação.")).toBeInTheDocument()
+    expect(chamadas.filter((u) => u.includes("/criacao/rodar")).length).toBe(pedidos)
+  })
+
+  it("mostra o vazio da líder e a correlação não aplicada", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = {
+      ok: true,
+      corpo: {
+        ...resultado,
+        lider: {
+          ...lider, cartoes: [], liquidez: null, vazio: "Nenhuma líder de teste.",
+          correlacao: { titulo: "🔗 Correlação de teste", legenda: null, aviso: "Não aplicada de teste.", cartoes: [],
+                        detalhes: [], trocas: [], sem_trocas: null, pares: null },
+        },
+      },
+    }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    expect(within(secao).getByText("Nenhuma líder de teste.")).toBeInTheDocument()
+    expect(within(secao).getByText(/Não aplicada de teste/)).toBeInTheDocument()
+    expect(within(secao).queryByText("💧 Negociabilidade de teste")).not.toBeInTheDocument()
+    expect(within(secao).queryByTestId("lider-AAAA3")).not.toBeInTheDocument()
   })
 
   it("mostra o vazio da nota e fatores que a API devolve", async () => {

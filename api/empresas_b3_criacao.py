@@ -364,6 +364,12 @@ LEGENDA_PARES = (
     "correlação média. O peso desses ativos já foi reduzido pelo ajuste de "
     "mínima variância, mas o risco continua. Considere não comprar os dois "
     "juntos.")
+AJUDA_CORRELACAO_MEDIA = (
+    "Média dos pares de correlação (Pearson, retornos mensais) entre os ativos "
+    "finais. Quanto menor, menos os ativos repetem o mesmo risco.")
+AJUDA_DIVERSIFICACAO = (
+    "0 = tudo num único ativo; perto de 1 = peso bem espalhado entre os ativos "
+    "da carteira.")
 
 
 def _avaliar_b3(tk: str, setor: str | None = None) -> Any:
@@ -392,25 +398,43 @@ def _secao_liquidez(trocas: list[dict]) -> dict[str, Any] | None:
 
     if not trocas:
         return None
-    itens = []
+    # Um par de cartões por troca, como as duas colunas da tela antiga:
+    # quem saiu (vermelho) e quem entrou (verde, com o múltiplo de giro).
+    cartoes: list[dict[str, Any]] = []
     for t in trocas:
         sai = float(t.get("giro_sai") or 0.0)
         entra = float(t.get("giro_entra") or 0.0)
-        itens.append({
-            "sai": str(t["sai"]), "entra": str(t["entra"]),
-            "giro_sai": f"R$ {formata_reais(sai / 1000)} mil/dia",
-            "giro_entra": f"R$ {formata_reais(entra / 1000)} mil/dia",
-            "multiplo": f"{entra / max(sai, 1):.0f}× mais negociável",
-        })
+        cartoes.append({"titulo": f"Saiu · {t['sai']}",
+                        "valor": f"R$ {formata_reais(sai / 1000)} mil/dia",
+                        "delta": None, "positivo": False, "ajuda": ""})
+        cartoes.append({"titulo": f"Entrou · {t['entra']}",
+                        "valor": f"R$ {formata_reais(entra / 1000)} mil/dia",
+                        "delta": f"{entra / max(sai, 1.0):.0f}× mais negociável",
+                        "positivo": True, "ajuda": ""})
     return {"titulo": TITULO_LIQUIDEZ, "legenda": LEGENDA_LIQUIDEZ,
-            "trocas": itens, "rodape": RODAPE_LIQUIDEZ}
+            "cartoes": cartoes, "rodape": RODAPE_LIQUIDEZ}
+
+
+def _cartao_antes_depois(titulo: str, antes: Any, depois: Any, *,
+                         menor_melhor: bool, ajuda: str) -> dict[str, Any]:
+    """O ``card_metrica`` da tela antiga: valor de depois, delta contra o de
+    antes e a cor pelo sentido bom (variação abaixo de 0,005 fica neutra)."""
+    a, d = _num(antes), _num(depois)
+    if a is None or d is None:
+        return {"titulo": titulo, "valor": "N/D" if d is None else f"{d:.2f}",
+                "delta": None, "positivo": None, "ajuda": ajuda}
+    var = d - a
+    positivo = None if abs(var) < 5e-3 else (var < 0 if menor_melhor else var > 0)
+    return {"titulo": titulo, "valor": f"{d:.2f}",
+            "delta": f"{var:+.2f} vs {a:.2f} antes", "positivo": positivo,
+            "ajuda": ajuda}
 
 
 def _secao_correlacao(corr_log: list[dict], diag: Mapping[str, Any],
                       threshold: float) -> dict[str, Any]:
     secao: dict[str, Any] = {
         "titulo": TITULO_CORRELACAO, "legenda": None, "aviso": None,
-        "metricas": [], "avisos": [], "trocas": [], "sem_trocas": None,
+        "cartoes": [], "detalhes": [], "trocas": [], "sem_trocas": None,
         "pares": None,
     }
     motivo = diag.get("motivo_pulado")
@@ -424,20 +448,20 @@ def _secao_correlacao(corr_log: list[dict], diag: Mapping[str, Any],
     if not diag.get("aplicado"):
         return secao
     secao["legenda"] = LEGENDA_CORRELACAO
-    secao["metricas"] = [
-        {"rotulo": "Correlação média da seleção",
-         "antes": _num(diag.get("avg_corr_antes")),
-         "depois": _num(diag.get("avg_corr_apos_substituicao")),
-         "menor_melhor": True},
-        {"rotulo": "Índice de diversificação (1−HHI)",
-         "antes": _num(diag.get("div_index_antes")),
-         "depois": _num(diag.get("div_index_depois")),
-         "menor_melhor": False},
+    secao["cartoes"] = [
+        _cartao_antes_depois(
+            "Correlação média da seleção", diag.get("avg_corr_antes"),
+            diag.get("avg_corr_apos_substituicao"), menor_melhor=True,
+            ajuda=AJUDA_CORRELACAO_MEDIA),
+        _cartao_antes_depois(
+            "Índice de diversificação (1−HHI)", diag.get("div_index_antes"),
+            diag.get("div_index_depois"), menor_melhor=False,
+            ajuda=AJUDA_DIVERSIFICACAO),
     ]
     if diag.get("markowitz_convergiu") is False:
-        secao["avisos"].append(AVISO_MARKOWITZ)
+        secao["detalhes"].append(AVISO_MARKOWITZ)
     if diag.get("reponderacao_pulada"):
-        secao["avisos"].append(f"{diag['reponderacao_pulada']} — os pesos vieram só "
+        secao["detalhes"].append(f"{diag['reponderacao_pulada']} — os pesos vieram só "
                                "da substituição de ativos, sem ajuste fino.")
     secao["trocas"] = [
         f"🔁 {s['entra']} herda a vaga de {s['sai']} ({s['segmento']}) — "
