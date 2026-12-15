@@ -54,7 +54,23 @@ def pct_da_renda(gasto: float, receitas: float) -> float | None:
 
 def ultimos_seis(historico: list[dict]) -> list[dict]:
     """Os seis meses mais recentes do histórico (todos, se houver menos de seis)."""
-    return list(historico[-6:])
+    return ultimos_meses(historico, 6)
+
+
+def ultimos_meses(historico: list[dict], n: int) -> list[dict]:
+    """Os ``n`` meses mais recentes do histórico (todos, se houver menos de ``n``)."""
+    return list(historico[-n:]) if n > 0 else []
+
+
+#: Quantos meses o gráfico do Dashboard do Controle Financeiro e o da despesa
+#: média por dia (aba Análises) mostram.
+MESES_HISTORICO_CONTROLE = 12
+
+
+def media_simples(valores: list[float | None]) -> float | None:
+    """Média dos valores presentes; ``None`` quando não há nenhum."""
+    presentes = [float(v) for v in valores if v is not None]
+    return round(sum(presentes) / len(presentes), 2) if presentes else None
 
 
 def lancamentos_manuais(transacoes: list[dict]) -> list[dict]:
@@ -192,6 +208,31 @@ def descricao_despesa_dia(n_lancamentos: int | None) -> str:
 def despesa_media_dia(despesas: float) -> float:
     """Despesa média por dia, sobre a base fixa de 30 dias que a tela declara."""
     return despesas / DIAS_BASE_DESPESA_MEDIA
+
+
+#: Texto sob o gráfico da despesa média por dia de cada mês (aba Análises).
+DESCRICAO_DESPESA_DIA_12M = (
+    f"Despesa liquidada do mês dividida por {DIAS_BASE_DESPESA_MEDIA} dias, a mesma base "
+    "do cartão Despesa Média / Dia. Compras no cartão de crédito e aportes não entram. "
+    "A linha tracejada é a média dos meses mostrados."
+)
+
+
+def serie_despesa_dia(historico: list[dict]) -> dict:
+    """Despesa média por dia de cada um dos últimos 12 meses do histórico, e a média.
+
+    ``{"meses": [{ano, mes, rotulo, valor}], "media"}``. Mês sem despesa
+    informada fica ``None`` e não entra na média.
+    """
+    meses = []
+    for h in ultimos_meses(historico, MESES_HISTORICO_CONTROLE):
+        despesas = h.get("despesas")
+        meses.append({
+            "ano": h["ano"], "mes": h["mes"],
+            "rotulo": h.get("label") or f"{_MESES_PT[h['mes']]}/{str(h['ano'])[-2:]}",
+            "valor": None if despesas is None else round(despesa_media_dia(float(despesas)), 2),
+        })
+    return {"meses": meses, "media": media_simples([m["valor"] for m in meses])}
 
 
 def agrupar_categorias_pequenas(

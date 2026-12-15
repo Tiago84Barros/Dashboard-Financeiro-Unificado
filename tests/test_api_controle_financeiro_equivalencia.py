@@ -16,7 +16,7 @@ from core.controle_financeiro_painel import (
     lancamentos_manuais,
     pct_da_renda,
     tom_comprometido,
-    ultimos_seis,
+    ultimos_meses,
 )
 from core.controle_indicadores import indicadores_caixa
 from tests.test_api_controle_financeiro_payload import (  # dados sintéticos compartilhados
@@ -70,5 +70,5 @@ def test_categorias_e_historico_da_api_batem_com_as_regras_da_tela(fontes):
     ctl = fontes["controle"]
     assert [i["pct_renda"] for i in r["categorias"]["itens"]] == [
         pct_da_renda(c["gasto"], ctl["receitas"]) for c in ctl["categorias"]]
-    assert [(h["ano"], h["mes"]) for h in r["historico_6m"]] == [
-        (h["ano"], h["mes"]) for h in ultimos_seis(fontes["hist"])]
+    assert [(h["ano"], h["mes"]) for h in r["historico_12m"]] == [
+        (h["ano"], h["mes"]) for h in ultimos_meses(fontes["hist"], 12)]

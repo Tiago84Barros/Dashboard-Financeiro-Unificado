@@ -92,6 +92,16 @@ def test_ultimos_seis():
     assert ultimos_seis([]) == []
 
 
+def test_ultimos_meses_e_media_simples():
+    from core.controle_financeiro_painel import media_simples, ultimos_meses
+    historico = [{"mes": m} for m in range(1, 15)]
+    assert ultimos_meses(historico, 12) == historico[-12:]
+    assert ultimos_meses(historico[:3], 12) == historico[:3]
+    assert ultimos_meses(historico, 0) == []
+    assert media_simples([1.0, None, 3.0]) == 2.0
+    assert media_simples([None]) is None and media_simples([]) is None
+
+
 def test_lancamentos_manuais():
     txs = [
         {"id": 1, "source": "manual"},

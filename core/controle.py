@@ -207,7 +207,9 @@ _SQL_TRANSACOES = """
         t.installment_group::text          AS installment_group,
         COALESCE(c.name, 'Sem categoria')  AS category_name,
         COALESCE(ac.name, 'Sem conta')     AS account_name,
-        COALESCE(ac.type, '')              AS account_type
+        COALESCE(ac.type, '')              AS account_type,
+        t.category_id::text                AS category_id,
+        t.account_id::text                 AS account_id
     FROM   transactions t
     LEFT JOIN categories c  ON c.id  = t.category_id
     LEFT JOIN accounts   ac ON ac.id = t.account_id
@@ -1964,7 +1966,10 @@ def _controle_mock(ano: int, mes: int) -> dict:
     # Categorias
     cats = [orcamento.linha_categoria(nome, gasto, orc) for nome, gasto, orc in _MOCK_CATS]
 
-    # Transações
+    # Transações (com os ids das opções do mock, como o lançamento real)
+    opcoes = _opcoes_mock()
+    id_cat = {c["nome"]: c["id"] for c in opcoes["categorias"]}
+    id_conta = {c["nome"]: c["id"] for c in opcoes["contas"]}
     trans = []
     for i, (desc, val, tipo, data_str, cat, conta) in enumerate(_MOCK_TRANS):
         data = _date.fromisoformat(data_str)
@@ -1982,6 +1987,8 @@ def _controle_mock(ano: int, mes: int) -> dict:
             "status":      "settled",
             "categoria":   cat,
             "conta":       conta,
+            "categoria_id": id_cat.get(cat),
+            "conta_id":    id_conta.get(conta),
             "eh_receita":  tipo_fluxo == "income",
             "eh_despesa":  tipo_fluxo == "expense",
             "eh_investimento": tipo_fluxo == "investment",
@@ -2100,6 +2107,9 @@ def _controle_real(ano: int, mes: int) -> dict:
             "source":       getattr(r, "source", None) or "manual",
             "categoria":    r.category_name,
             "conta":        r.account_name,
+            # Os ids levam o editor do Dashboard ao lançamento certo: nomes se repetem.
+            "categoria_id": getattr(r, "category_id", None),
+            "conta_id":     getattr(r, "account_id", None),
             "account_type": getattr(r, "account_type", ""),
             "payment_date": getattr(r, "payment_date", None),
             "data_compra":  getattr(r, "payment_date", None) or data,

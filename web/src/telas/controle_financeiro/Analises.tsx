@@ -7,6 +7,7 @@ import { GraficoBarras } from "@/kit/GraficoBarras"
 import { GraficoLinha } from "@/kit/GraficoLinha"
 import { GraficoPizza } from "@/kit/GraficoPizza"
 import { KpiCard } from "@/kit/KpiCard"
+import { Recolhivel } from "@/kit/Recolhivel"
 import { Secao } from "@/kit/Secao"
 import { SeloFonte } from "@/kit/SeloFonte"
 import { Tabela, type Coluna, type Valor } from "@/kit/Tabela"
@@ -43,6 +44,9 @@ type Item = Dados["categorias_ano"]["itens"][number]
 type AnoComp = Dados["comparativo"]["anos"][number]
 type MesCartao = Dados["cartao"]["meses"][number]
 type AnoPat = Dados["patrimonio"][number]
+type MesDia = Dados["despesa_dia_12m"]["meses"][number]
+
+const linhaMedia = (media: number | null) => (media == null ? undefined : { valor: media, rotulo: "Média" })
 
 function CategoriasAno({ cat }: { cat: Dados["categorias_ano"] }) {
   if (cat.itens.length === 0) {
@@ -66,7 +70,9 @@ function CategoriasAno({ cat }: { cat: Dados["categorias_ano"] }) {
         <GraficoBarras rotulo="Despesas por categoria (anual)" dados={cat.grafico} categoria="nome"
                        series={[{ chave: "gasto", nome: "Gasto", cor: "var(--cor-negativo)" }]} />
       </div>
-      <Tabela rotulo="Despesas por categoria no ano" colunas={colunas} linhas={cat.itens} idLinha={(c) => c.nome} />
+      <Recolhivel>
+        <Tabela rotulo="Despesas por categoria no ano" colunas={colunas} linhas={cat.itens} idLinha={(c) => c.nome} />
+      </Recolhivel>
     </div>
   )
 }
@@ -76,16 +82,18 @@ function Comparativo({ comparativo }: { comparativo: Dados["comparativo"] }) {
   const colunas: Coluna<AnoComp>[] = [
     { chave: "ano", rotulo: "Ano", valor: (a) => String(a.ano) },
     { chave: "receitas", rotulo: "Receitas", valor: (a) => a.receitas, formatar: celulaMoeda },
-    { chave: "investimentos", rotulo: "Investimentos", valor: (a) => a.investimentos, formatar: celulaMoeda },
     { chave: "despesas", rotulo: "Despesas", valor: (a) => a.despesas, formatar: celulaMoeda },
+    { chave: "investimentos", rotulo: "Investimentos", valor: (a) => a.investimentos, formatar: celulaMoeda },
   ]
   return (
     <div className="grid gap-4">
       <GraficoBarras rotulo="Comparativo ano a ano" dados={comparativo.anos.map((a) => ({ ...a, ano: String(a.ano) }))} categoria="ano"
                      series={[{ chave: "receitas", nome: "Receitas", cor: "var(--cor-positivo)" },
-                              { chave: "investimentos", nome: "Investimentos", cor: "var(--cor-info)" },
-                              { chave: "despesas", nome: "Despesas", cor: "var(--cor-negativo)" }]} />
-      <Tabela rotulo="Comparativo ano a ano" colunas={colunas} linhas={comparativo.anos} idLinha={(a) => String(a.ano)} />
+                              { chave: "despesas", nome: "Despesas", cor: "var(--cor-negativo)" },
+                              { chave: "investimentos", nome: "Investimentos", cor: "var(--cor-info)" }]} />
+      <Recolhivel>
+        <Tabela rotulo="Comparativo ano a ano" colunas={colunas} linhas={comparativo.anos} idLinha={(a) => String(a.ano)} />
+      </Recolhivel>
     </div>
   )
 }
@@ -107,8 +115,11 @@ function CartaoMensal({ cartao }: { cartao: Dados["cartao"] }) {
   return (
     <div className="grid gap-4">
       <GraficoBarras rotulo="Gastos com pagamento de cartão (mensal)" dados={cartao.meses.map((m) => ({ ...m }))} categoria="rotulo"
-                     series={[{ chave: "total", nome: "Total relacionado a cartão", cor: "var(--cor-info)" }]} />
-      <Tabela rotulo="Pagamento de cartão por mês" colunas={colunas} linhas={cartao.meses} idLinha={(m) => String(m.mes)} />
+                     series={[{ chave: "total", nome: "Total relacionado a cartão", cor: "var(--cor-info)" }]}
+                     referencia={linhaMedia(cartao.media)} />
+      <Recolhivel>
+        <Tabela rotulo="Pagamento de cartão por mês" colunas={colunas} linhas={cartao.meses} idLinha={(m) => String(m.mes)} />
+      </Recolhivel>
     </div>
   )
 }
@@ -130,7 +141,38 @@ function Patrimonio({ patrimonio, aviso }: { patrimonio: Dados["patrimonio"]; av
         <GraficoLinha rotulo="Acumulado investido" dados={dados} categoria="ano"
                       series={[{ chave: "acumulado", nome: "Acumulado investido", cor: "var(--cor-positivo)" }]} />
       </div>
-      <Tabela rotulo="Evolução do patrimônio investido" colunas={colunas} linhas={patrimonio} idLinha={(p) => String(p.ano)} />
+      <Recolhivel>
+        <Tabela rotulo="Evolução do patrimônio investido" colunas={colunas} linhas={patrimonio} idLinha={(p) => String(p.ano)} />
+      </Recolhivel>
+    </div>
+  )
+}
+
+/** Despesa média por dia nos últimos 12 meses, com a linha da média dos meses mostrados. */
+function DespesaDia({ serie }: { serie: Dados["despesa_dia_12m"] }) {
+  if (serie.meses.length === 0) {
+    return (
+      <p style={mudo}>
+        {serie.indisponivel
+          ? "Não foi possível confirmar as despesas dos últimos 12 meses: a fonte está indisponível (veja os avisos)."
+          : "Sem despesas registradas nos últimos 12 meses."}
+      </p>
+    )
+  }
+  const colunas: Coluna<MesDia>[] = [
+    { chave: "rotulo", rotulo: "Mês", valor: (m) => m.rotulo },
+    { chave: "valor", rotulo: "Despesa por dia (R$)", valor: (m) => m.valor, formatar: celulaMoeda },
+  ]
+  return (
+    <div className="grid gap-2">
+      <GraficoBarras rotulo="Despesa média por dia (últimos 12 meses)" dados={serie.meses.map((m) => ({ ...m }))} categoria="rotulo"
+                     series={[{ chave: "valor", nome: "Despesa por dia", cor: "var(--cor-negativo)" }]}
+                     referencia={linhaMedia(serie.media)} />
+      <p className="text-sm" style={mudo}>{serie.descricao}</p>
+      <Recolhivel>
+        <Tabela rotulo="Despesa média por dia por mês" colunas={colunas} linhas={serie.meses}
+                idLinha={(m) => `${m.ano}-${m.mes}`} />
+      </Recolhivel>
     </div>
   )
 }
@@ -170,6 +212,9 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
             <Secao titulo="Gastos com pagamento de cartão (mensal)">
               <SeletorAno nome="ano_cartao" rotulo="Ano do cartão" disponiveis={d.cartao.anos_disponiveis} atual={d.cartao.ano} />
               <Cartao><CartaoMensal cartao={d.cartao} /></Cartao>
+            </Secao>
+            <Secao titulo="Despesa média por dia (últimos 12 meses)">
+              <Cartao><DespesaDia serie={d.despesa_dia_12m} /></Cartao>
             </Secao>
             <Secao titulo="Evolução do patrimônio investido (ano a ano)">
               <Cartao><Patrimonio patrimonio={d.patrimonio} aviso={d.comparativo.aviso} /></Cartao>
