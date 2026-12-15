@@ -1,14 +1,34 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { ExpandirTodos } from "@/kit/Expansao"
+import { useExpansao } from "@/kit/useExpansao"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { buscarAnaliseExterior } from "./api"
 import { Confronto, Info, Medias } from "./BlocosClasse"
+import { cardTemMais } from "./cardAtivo"
 import { CardDoAtivo } from "./CardDoAtivo"
 import { ChatCarteira } from "./ChatCarteira"
 import { DetalhesTecnicos } from "./Risco"
-import type { AnaliseExteriorPayload } from "./tipos"
+import type { AnaliseExteriorPayload, CardAtivo } from "./tipos"
+
+/** Cartões enxutos de início; abre um a um ou todos de uma vez. */
+function GradeCards({ cards, titulo }: { cards: CardAtivo[]; titulo: string }) {
+  const exp = useExpansao(cards.filter(cardTemMais).map((c) => c.ticker))
+  return (
+    <>
+      {cards.some(cardTemMais) && (
+        <div className="mb-3 flex justify-end">
+          <ExpandirTodos todosAbertos={exp.todosAbertos} definirTodos={exp.definirTodos} rotulo={titulo} />
+        </div>
+      )}
+      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {cards.map((c) => <CardDoAtivo key={c.ticker} c={c} aberto={exp.aberto(c.ticker)} alternar={() => exp.alternar(c.ticker)} />)}
+      </div>
+    </>
+  )
+}
 
 function Conteudo({ p }: { p: AnaliseExteriorPayload }) {
   if (!p.tem_posicoes) {
@@ -28,9 +48,7 @@ function Conteudo({ p }: { p: AnaliseExteriorPayload }) {
         </div>
       </Secao>
       <Secao titulo={p.titulo_posicoes}>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {p.cards.map((c) => <CardDoAtivo key={c.ticker} c={c} />)}
-        </div>
+        <GradeCards cards={p.cards} titulo={p.titulo_posicoes} />
       </Secao>
       <AnaliseDesempenho subaba="exterior" />
       {p.valuations && <Medias v={p.valuations} />}

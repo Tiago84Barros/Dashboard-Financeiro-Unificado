@@ -191,7 +191,8 @@ describe("Dashboard do Controle Financeiro", () => {
     expect(api.posts[0].caminho).toBe("/api/configuracoes/controle-financeiro/lancamento/atualizar")
     expect(api.posts[0].corpo).toMatchObject({ id: "2", valor: 3100, categoria_id: "c-alu", conta_id: "k-a" })
     // Depois de gravar, o painel relê e a lista volta aberta, com a mensagem.
-    expect(await screen.findByRole("status")).toHaveTextContent("gravado (teste)")
+    // Pelo texto: enquanto o painel relê, o "Carregando…" também é um status.
+    expect((await screen.findByText(/gravado \(teste\)/)).closest('[role="status"]')).not.toBeNull()
     await waitFor(() => expect(api.lidos.filter((c) => c.endsWith("/dashboard"))).toHaveLength(2))
     expect(await screen.findByRole("table", { name: "Últimos lançamentos" })).toBeInTheDocument()
   })

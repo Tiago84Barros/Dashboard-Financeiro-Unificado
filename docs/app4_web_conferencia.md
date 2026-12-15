@@ -452,7 +452,7 @@ cada versão; sem valores reais neste arquivo.
 | Proventos | Anual: total no período, resumo e média | | | |
 | Proventos | Legenda da média (meses zerados, mês em curso fora) | | | |
 | Por ativo | Situação: Todos, Na carteira, Saíram da carteira (mesmos ativos em cada) | | | |
-| Por ativo | Ativos marcados por padrão: os cinco maiores pagadores | | | |
+| Por ativo | Ativos marcados por padrão: todos os pagadores, FIIs inclusive | | | |
 | Por ativo | Período (Todo o histórico e os anos) e Agrupar (com ano, só Mensal) | | | |
 | Por ativo | Ranking: Ativo, Total, % do selecionado, Média, Períodos com pagamento | | | |
 | Por ativo | Legenda abaixo do ranking e cores de cada ativo | | | |

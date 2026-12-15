@@ -1,10 +1,13 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { ExpandirTodos } from "@/kit/Expansao"
+import { useExpansao } from "@/kit/useExpansao"
 import { useFiltroUrl } from "@/kit/Filtros"
 import { Secao } from "@/kit/Secao"
 import { casasFixas, moeda, valido } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { buscarAnalisePosicoes } from "./api"
+import { cardTemMais } from "./cardAtivo"
 import { CardDoAtivo } from "./CardDoAtivo"
 import { DetalhesTecnicos } from "./Risco"
 import { corDoTomCard } from "./tomCard"
@@ -155,8 +158,15 @@ function Tabela({ t }: { t: TabelaPosicoes }) {
 }
 
 function Cards({ classes }: { classes: ClasseCards[] }) {
+  const comMais = classes.flatMap((k) => k.cards.filter(cardTemMais).map((c) => c.ticker))
+  const exp = useExpansao(comMais)
   return (
     <div className="mt-4 space-y-6">
+      {comMais.length > 0 && (
+        <div className="flex justify-end">
+          <ExpandirTodos todosAbertos={exp.todosAbertos} definirTodos={exp.definirTodos} rotulo="cards das posições" />
+        </div>
+      )}
       {classes.map((k) => {
         const h = k.cabecalho
         return (
@@ -168,8 +178,8 @@ function Cards({ classes }: { classes: ClasseCards[] }) {
                 <span style={{ color: corDoTomCard(h.tom) }}>Ret. s/ custo {h.seta} {h.retorno_texto}</span>
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {k.cards.map((c) => <CardDoAtivo key={c.ticker} c={c} />)}
+            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {k.cards.map((c) => <CardDoAtivo key={c.ticker} c={c} aberto={exp.aberto(c.ticker)} alternar={() => exp.alternar(c.ticker)} />)}
             </div>
           </div>
         )

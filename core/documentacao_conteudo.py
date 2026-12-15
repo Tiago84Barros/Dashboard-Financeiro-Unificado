@@ -627,8 +627,8 @@ FLOW_INVESTIMENTOS = FlowSpec(
              "números, que explica cada medida com o valor da carteira",
              "Atribuição Brinson-Fachler por mês fechado: alocação, seleção e interação; "
              "legenda e efeitos no painel 📖 Como ler a atribuição, recolhido",
-             "Proventos por ativo abre no ano mais recente com pagamento, com a lista "
-             "de ativos fechada",
+             "Proventos por ativo abre no ano mais recente com pagamento, com todos os "
+             "pagadores no gráfico (FIIs inclusive) e a lista de ativos fechada",
              "core.carteira_risco", "core.carteira_atribuicao"),
             "O risco diz quanto a carteira oscila; a atribuição diz de onde veio a diferença "
             "para a meta de alocação da política.",
