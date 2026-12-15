@@ -18,7 +18,7 @@ export function GraficoAnoAno({ dados }: { dados: AnoAno[] }) {
             <XAxis dataKey="rotulo" stroke="var(--texto-suave)" fontSize={12} />
             <YAxis stroke="var(--texto-suave)" fontSize={12} tickFormatter={moedaCompacta} width={70} />
             <Tooltip content={<TooltipMoeda />} cursor={{ fill: "rgba(128,128,128,0.08)" }} />
-            <Legend itemSorter={null} />
+            <Legend itemSorter={({ dataKey }) => ["receitas", "despesas", "investimentos"].indexOf(String(dataKey))} />
             <Bar dataKey="receitas" name="Receitas" fill="var(--cor-positivo)" radius={[4, 4, 0, 0]}
                  isAnimationActive={!semAnimacao} animationDuration={700} />
             <Bar dataKey="despesas" name="Despesas" fill="var(--cor-negativo)" radius={[4, 4, 0, 0]}

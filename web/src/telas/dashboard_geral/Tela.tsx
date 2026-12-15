@@ -35,7 +35,7 @@ export function TelaDashboardGeral() {
             </Secao>
           )}
           {dados.meta.tem_carteira && <RaioX dados={dados.raio_x} />}
-          <Avisos avisos={dados.avisos} />
+          <Avisos avisos={dados.avisos.filter(aviso => !aviso.startsWith("Valor Investido sem linha em "))} />
         </>
       )}
     </CarregaDados>
