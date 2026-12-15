@@ -53,12 +53,24 @@ const base: Omit<Restricoes, "itens" | "filtro"> = {
   ],
 }
 
-/** Servidor falso: devolve a fila que a API filtraria e guarda cada URL pedida. */
+const CLAUDE_CODE = "/api/configuracoes/restricoes/claude-code"
+/** O pedido do atalho do Claude Code, sintético, para a impressão pedida. */
+const claudeCode = (impressao: string) => ({
+  impressao, pedido: `Pedido sintético do item ${impressao}.\n<<<\n<b>dado do log</b>\n>>>`,
+  link_nova_sessao: `https://claude.example.test/code?prompt=${impressao}`,
+  link_sessao_fixa: "https://claude.example.test/code/session_teste",
+})
+
+/** Servidor falso: devolve a fila que a API filtraria e guarda cada URL pedida da fila.
+ *  O pedido do Claude Code tem rota própria e não entra em `pedidos`. */
 function servidor(responder: (q: URLSearchParams) => ItemRestricao[],
                   extra: Partial<Restricoes> | ((n: number) => Partial<Restricoes>) = {}) {
   const pedidos: URL[] = []
   vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
     const url = new URL(entrada)
+    if (url.pathname === CLAUDE_CODE) {
+      return new Response(JSON.stringify(claudeCode(url.searchParams.get("impressao") ?? "")), { status: 200 })
+    }
     pedidos.push(url)
     const q = url.searchParams
     const filtro = { natureza: q.get("natureza") ?? "Restrição e Erro", situacao: q.get("situacao") ?? ABERTO,
@@ -98,7 +110,75 @@ describe("🧭 Restrições", () => {
     expect(ficha).toHaveTextContent("AAAA3")
     expect(ficha).toHaveTextContent("Nota sintética.")
     expect(ficha).toHaveTextContent("reincidente")
-    expect(screen.getByText(/Claude Code continua no modo legado \(Streamlit\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/Claude Code continua no modo legado/)).not.toBeInTheDocument()
+  })
+
+  it("Corrigir com o Claude Code: links em nova aba e o pedido do item escolhido, como texto", async () => {
+    servidor(() => [r1, e1])
+    const { container } = render(<RestricoesApp />)
+    const pedido = await screen.findByTestId("restricoes-pedido-claude")
+    expect(pedido).toHaveTextContent("Pedido sintético do item r1.")
+    expect(pedido).toHaveTextContent("<b>dado do log</b>")
+    expect(container.querySelector("pre b")).toBeNull()
+    const nova = screen.getByRole("link", { name: "Nova sessão com este item" })
+    expect(nova).toHaveAttribute("href", "https://claude.example.test/code?prompt=r1")
+    expect(nova).toHaveAttribute("target", "_blank")
+    expect(nova).toHaveAttribute("rel", "noopener noreferrer")
+    const fixa = screen.getByRole("link", { name: "Abrir a sessão do Claude Code" })
+    expect(fixa).toHaveAttribute("href", "https://claude.example.test/code/session_teste")
+    expect(fixa).toHaveAttribute("rel", "noopener noreferrer")
+
+    fireEvent.click(screen.getByRole("button", { name: "<b>não é HTML</b>" }))
+    await waitFor(() => expect(screen.getByTestId("restricoes-pedido-claude")).toHaveTextContent("Pedido sintético do item e1."))
+    expect(screen.getByRole("link", { name: "Nova sessão com este item" })).toHaveAttribute("href", "https://claude.example.test/code?prompt=e1")
+  })
+
+  it("Recarregar remonta o pedido ao Claude Code: falha anterior é tentada de novo e o texto acompanha a fila", async () => {
+    let chamadas = 0
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const url = new URL(entrada)
+      if (url.pathname === CLAUDE_CODE) {
+        chamadas += 1
+        if (chamadas === 1) return new Response("{}", { status: 500 })
+        return new Response(JSON.stringify({ ...claudeCode("r1"), pedido: `Pedido sintético, leitura ${chamadas}.` }), { status: 200 })
+      }
+      const filtro = { natureza: "Restrição e Erro", situacao: ABERTO, tela: "Todas", busca: "" }
+      return new Response(JSON.stringify({ ...base, filtro, itens: [r1] }), { status: 200 })
+    }))
+    render(<RestricoesApp />)
+    expect(await screen.findByText(/Não deu para montar o pedido/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "↻ Recarregar" }))
+    await waitFor(() => expect(screen.getByTestId("restricoes-pedido-claude")).toHaveTextContent("Pedido sintético, leitura 2."))
+    fireEvent.click(screen.getByRole("button", { name: "↻ Recarregar" }))
+    await waitFor(() => expect(screen.getByTestId("restricoes-pedido-claude")).toHaveTextContent("Pedido sintético, leitura 3."))
+  })
+
+  it("Copiar o pedido põe o texto na área de transferência; recusa vira aviso", async () => {
+    servidor(() => [r1])
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("negado"))
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } })
+    render(<RestricoesApp />)
+    await screen.findByTestId("restricoes-pedido-claude")
+    fireEvent.click(screen.getByRole("button", { name: "Copiar o pedido" }))
+    expect(await screen.findByText("Pedido copiado. Cole na sessão do Claude Code.")).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith(claudeCode("r1").pedido)
+    fireEvent.click(screen.getByRole("button", { name: "Copiar o pedido" }))
+    expect(await screen.findByText(/O navegador não deixou copiar/)).toBeInTheDocument()
+  })
+
+  it("item fora da fila lida: o atalho mostra o erro da API e a ficha segue", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const url = new URL(entrada)
+      if (url.pathname === CLAUDE_CODE) {
+        return new Response(JSON.stringify({ detail: "Item fora da fila lida. Recarregue a fila." }), { status: 404 })
+      }
+      const filtro = { natureza: "Restrição e Erro", situacao: ABERTO, tela: "Todas", busca: "" }
+      return new Response(JSON.stringify({ ...base, filtro, itens: [r1] }), { status: 200 })
+    }))
+    render(<RestricoesApp />)
+    expect(await screen.findByText(/Não deu para montar o pedido/)).toBeInTheDocument()
+    expect(screen.getByTestId("restricoes-ficha")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Nova sessão com este item" })).not.toBeInTheDocument()
   })
 
   it("clicar numa linha troca a ficha; texto com HTML aparece como texto", async () => {

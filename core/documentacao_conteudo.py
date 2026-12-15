@@ -2133,8 +2133,9 @@ FLOW_CONFIGURACOES = FlowSpec(
                 "Na versão web a decisão grava pela mesma função (painel.decidir), por uma "
                 "rota com token, e a lista é lida de novo depois de gravar",
                 "No fim, 'Corrigir com o Claude Code': sessão nova com o pedido já escrito "
-                "(claude.ai/code) ou a sessão fixa, com o pedido para colar; só no modo "
-                "legado (Streamlit)",
+                "(claude.ai/code) ou a sessão fixa, com o pedido para colar. O pedido sai de "
+                "core/lacunas/claude_code.py, o mesmo no Streamlit e na versão web, que o lê "
+                "por uma rota só de leitura e abre os links em nova aba",
             ),
             "Aviso técnico espalhado pelas telas atrapalha quem só quer ler o número. "
             "Reunido numa fila com decisão, ele vira trabalho rastreável em vez de ruído.",
@@ -2334,7 +2335,7 @@ FLOW_CONFIGURACOES = FlowSpec(
         ),
     },
     notes=(
-        "O atalho para o Claude Code das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. O Medir agora do Grau de Confiança já roda na tela nova, com confirmação.",
+        "A contagem de usuários logados fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. O Medir agora do Grau de Confiança e o atalho para o Claude Code das Restrições já rodam na tela nova.",
         "A tela é a mesma para todo mundo desde 12/10/2026: as nove abas aparecem para "
         "quem administra e para quem não administra. O que separa os dois é o dado que "
         "cada guarda entrega — a lista de usuários cadastrados, por exemplo, continua só "

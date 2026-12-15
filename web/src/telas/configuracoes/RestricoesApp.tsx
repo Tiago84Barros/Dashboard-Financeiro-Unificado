@@ -3,7 +3,7 @@ import { useDados } from "@/hooks/useDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { corDoTom } from "@/lib/tons"
 import type { Tom } from "@/types"
-import { buscarRestricoes, decidirRestricao } from "./api"
+import { buscarClaudeCode, buscarRestricoes, decidirRestricao } from "./api"
 import { classeBotao, estiloPrimario } from "./estilos"
 import type { FiltroRestricoes, ItemRestricao, Restricoes } from "./tipos"
 
@@ -12,7 +12,9 @@ import type { FiltroRestricoes, ItemRestricao, Restricoes } from "./tipos"
  * + nuvem), a mesma de `views/configuracoes_restricoes.py`. Contagens, filtro,
  * rótulos, datas e as opções da "Decisão" vêm prontos da API; aqui só se
  * desenha. A "Decisão" grava pela rota com token, com `painel.decidir` -- a
- * mesma função do Streamlit. O atalho do Claude Code segue no Streamlit.
+ * mesma função do Streamlit. "Corrigir com o Claude Code" mostra o pedido e
+ * os links que `core.lacunas.claude_code` monta (os mesmos do Streamlit):
+ * nada é enviado sem o clique do usuário.
  */
 
 const estiloSuave = { color: "var(--texto-suave)" }
@@ -127,7 +129,7 @@ function Decisao({ item, opcoes, gravando, enviar }: {
   )
 }
 
-function Fila({ dados, recarregar }: { dados: Restricoes; recarregar: () => void }) {
+function Fila({ dados, versao, recarregar }: { dados: Restricoes; versao: number; recarregar: () => void }) {
   const { itens, total } = dados
   const [escolhido, setEscolhido] = useState<string | null>(null)
   const [gravando, setGravando] = useState(false)
@@ -209,11 +211,57 @@ function Fila({ dados, recarregar }: { dados: Restricoes; recarregar: () => void
           </p>
         )}
         <Decisao key={`${item.impressao}|${item.decisao}|${rodada}`} item={item} opcoes={dados.decisoes} gravando={gravando} enviar={enviar} />
-        <p role="note" className="text-sm" style={estiloSuave}>
-          O atalho para corrigir o item com o Claude Code continua no modo legado (Streamlit).
-        </p>
       </Banda>
+      {/* A versão da fila entra na chave: depois de uma decisão ou de um Recarregar, o pedido
+          é remontado com a situação e a observação novas (e um pedido que falhou é tentado de novo). */}
+      <ClaudeCode key={`${item.impressao}|${versao}`} impressao={item.impressao} />
     </div>
+  )
+}
+
+function ClaudeCode({ impressao }: { impressao: string }) {
+  const { estado } = useDados(() => buscarClaudeCode(impressao), impressao)
+  const [copiado, setCopiado] = useState<"ok" | "falhou" | null>(null)
+  const copiar = async (texto: string) => {
+    try {
+      await navigator.clipboard.writeText(texto)
+      setCopiado("ok")
+    } catch {
+      setCopiado("falhou")
+    }
+  }
+  return (
+    <Banda titulo="Corrigir com o Claude Code"
+           texto="Leva o item escolhido acima ao Claude Code, que faz a triagem e abre o PR de correção. Nada é enviado sem o seu clique."
+           selo="Abre em nova aba">
+      {estado.tipo === "carregando" && <p className="text-sm" style={estiloSuave}>Montando o pedido…</p>}
+      {estado.tipo === "erro" && (
+        <p role="alert" className="text-sm" style={{ color: corDoTom("negativo") }}>
+          Não deu para montar o pedido: {estado.mensagem}
+        </p>
+      )}
+      {estado.tipo === "ok" && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <a href={estado.dados.link_nova_sessao} target="_blank" rel="noopener noreferrer"
+               className={classeBotao} style={estiloPrimario}>Nova sessão com este item</a>
+            <a href={estado.dados.link_sessao_fixa} target="_blank" rel="noopener noreferrer"
+               className={classeBotao} style={{ borderColor: "var(--borda)" }}>Abrir a sessão do Claude Code</a>
+            <button type="button" className={classeBotao} style={{ borderColor: "var(--borda)" }}
+                    onClick={() => void copiar(estado.dados.pedido)}>Copiar o pedido</button>
+          </div>
+          {copiado && (
+            <p role="status" className="text-sm" style={{ color: corDoTom(copiado === "ok" ? "positivo" : "negativo") }}>
+              {copiado === "ok" ? "Pedido copiado. Cole na sessão do Claude Code."
+                : "O navegador não deixou copiar. Selecione o texto abaixo e copie à mão."}
+            </p>
+          )}
+          <p className="text-sm" style={estiloSuave}>Pedido enviado ao Claude Code — copie para colar na sessão fixa.</p>
+          <pre data-testid="restricoes-pedido-claude" className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border p-3 text-xs"
+               style={cartao}>{estado.dados.pedido}</pre>
+        </div>
+      )}
+    </Banda>
   )
 }
 
@@ -231,6 +279,7 @@ function Seletor({ rotulo, valor, opcoes, mudar }: { rotulo: string; valor: stri
 
 interface PropsPainel {
   dados: Restricoes
+  versao: number
   filtro: FiltroRestricoes
   texto: string
   atualizando: boolean
@@ -240,7 +289,7 @@ interface PropsPainel {
 }
 
 /** Tudo o que o painel mostra (fontes, cards, opções, total e fila) vem da MESMA resposta. */
-function Painel({ dados, filtro, texto, atualizando, mudar, digitar, recarregar }: PropsPainel) {
+function Painel({ dados, versao, filtro, texto, atualizando, mudar, digitar, recarregar }: PropsPainel) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -280,7 +329,7 @@ function Painel({ dados, filtro, texto, atualizando, mudar, digitar, recarregar 
                      className="rounded-md border px-2 py-1.5" style={{ ...cartao, color: "var(--texto)" }} />
             </label>
           </div>
-          <Fila dados={dados} recarregar={recarregar} />
+          <Fila dados={dados} versao={versao} recarregar={recarregar} />
         </Banda>
       )}
     </div>
@@ -312,13 +361,18 @@ export function RestricoesApp() {
   const recargaFeita = useRef(0)
   // Última resposta boa: fica na tela enquanto a próxima chega (os filtros não somem).
   const [dados, setDados] = useState<Restricoes | null>(null)
+  // Sobe a cada leitura nova da fila; o pedido ao Claude Code é remontado junto.
+  const [versao, setVersao] = useState(0)
 
   const { estado, recarregar: tentarDeNovo } = useDados(() => {
     const reler = recarga > recargaFeita.current
     recargaFeita.current = recarga
     return buscarRestricoes(escolha ?? undefined, reler)
   }, `${recarga}|${JSON.stringify(escolha)}`)
-  if (estado.tipo === "ok" && estado.dados !== dados) setDados(estado.dados)
+  if (estado.tipo === "ok" && estado.dados !== dados) {
+    setDados(estado.dados)
+    setVersao((v) => v + 1)
+  }
 
   const padrao = dados?.filtro ?? null
   const vigente = escolha ?? padrao
@@ -348,7 +402,7 @@ export function RestricoesApp() {
       {/* A falha não esconde o painel já lido: fontes e filtros seguem à mão para mudar o pedido. */}
       {estado.tipo === "erro" && <Falha mensagem={estado.mensagem} tentar={tentarDeNovo} />}
       {dados ? (
-        <Painel dados={dados} filtro={vigente ?? dados.filtro} texto={texto} atualizando={estado.tipo === "carregando"}
+        <Painel dados={dados} versao={versao} filtro={vigente ?? dados.filtro} texto={texto} atualizando={estado.tipo === "carregando"}
                 mudar={mudar} digitar={setTexto} recarregar={() => setRecarga((r) => r + 1)} />
       ) : (
         estado.tipo !== "erro" && <Carregando />

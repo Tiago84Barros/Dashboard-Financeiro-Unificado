@@ -130,6 +130,9 @@ export interface CorpoDecisao { impressao: string; status: string; observacao?: 
 /** Resposta da decisão: `destinos` diz, por destino (log local, nuvem), o que houve. */
 export interface RespostaDecisao { ok: boolean; mensagem: string; destinos: Record<string, string> }
 
+/** "Corrigir com o Claude Code": o pedido de um item e os links (`core.lacunas.claude_code`). */
+export interface ClaudeCodeItem { impressao: string; pedido: string; link_nova_sessao: string; link_sessao_fixa: string }
+
 export interface FiltroRestricoes {
   natureza: string
   situacao: string

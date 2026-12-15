@@ -16,8 +16,10 @@ Duas abas por ora:
   funde (log local + ``app_lacunas``), a mesma que
   ``views/configuracoes_restricoes.py`` lê, com as contagens, os filtros e
   os rótulos das mesmas funções de ``core``, e as opções da "Decisão".
-  Nunca decide: quem grava é ``api.restricoes_acoes``; o atalho do Claude
-  Code segue no Streamlit.
+  Nunca decide: quem grava é ``api.restricoes_acoes``. O atalho do Claude
+  Code (``montar_claude_code``) devolve o pedido e os links de um item, de
+  ``core.lacunas.claude_code``, os mesmos do Streamlit: só texto, nada é
+  enviado.
 * 📚 Documentação: os fluxogramas, o dicionário de indicadores e a ordem das
   abas de ``core.documentacao_conteudo``, os mesmos que ``views/documentacao.py``
   desenha, com o detalhe de cada etapa saído da mesma
@@ -46,6 +48,7 @@ from core.confianca_secao import (
     fora_da_nota,
     resumo_detalhe,
 )
+from core.lacunas import claude_code
 from core.lacunas import painel as lacunas_painel
 from design.mapa_app import dados_mapa
 from design.visao_geral_app import TEMAS as TEMAS_VISAO_GERAL
@@ -197,6 +200,10 @@ SITUACAO_PADRAO = lacunas_painel.STATUS_EM_ABERTO
 
 class FiltroInvalido(ValueError):
     """Rótulo de filtro que a tela não oferece (vira 422)."""
+
+
+class ItemAusente(LookupError):
+    """Impressão que a fila lida não tem (vira 404)."""
 _restricoes_trava = threading.Lock()
 
 
@@ -308,6 +315,28 @@ def montar_restricoes(natureza: str = NATUREZA_PADRAO, situacao: str = SITUACAO_
             "decisoes": [{"status": st, "texto": texto}
                          for st, texto in lacunas_painel.DECISAO_EXPLICACAO.items()],
             "itens": [_item_restricao(i) for i in vistos]}
+
+
+def montar_claude_code(impressao: str) -> dict[str, Any]:
+    """"Corrigir com o Claude Code": o pedido de UM item e os dois links.
+
+    Procura o item na fila inteira já lida (o mesmo cache de 5 minutos), não
+    só na filtrada: o filtro é da tela, o item é da fila. O pedido e os links
+    saem de ``core.lacunas.claude_code``, os mesmos do Streamlit. Só texto:
+    abrir o link não envia nada; o Claude Code só vê o item quando o usuário
+    envia a mensagem.
+    """
+    itens, _ = _painel_em_cache()
+    item = next((i for i in itens if i.get("impressao") == impressao), None)
+    if item is None:
+        raise ItemAusente("Item fora da fila lida. Recarregue a fila.")
+    texto = claude_code.pedido(item)
+    return {
+        "impressao": impressao,
+        "pedido": texto,
+        "link_nova_sessao": claude_code.link_nova_sessao(texto),
+        "link_sessao_fixa": claude_code.sessao_fixa(),
+    }
 
 
 # ── 📚 Documentação ────────────────────────────────────────────────────────
