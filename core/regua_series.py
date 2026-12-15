@@ -48,9 +48,15 @@ def retornos_de_niveis(niveis: pd.Series) -> pd.Series:
 
 
 def converter_para_reais(r_usd: pd.Series, cambio: pd.Series) -> pd.Series:
-    """Retorno em reais de uma série em dólar, pelo câmbio de fim de mês."""
+    """Retorno em reais de uma série em dólar, pelo câmbio de fim de mês.
+
+    O câmbio vai para o calendário mensal completo antes da variação: mês sem
+    câmbio deixa sem retorno o próprio mês e o seguinte, em vez de a variação
+    de dois meses entrar como se fosse de um (mesma regra de
+    `retornos_de_niveis`).
+    """
     fx = pd.Series(cambio.values, index=_fim_de_mes(cambio.index)).astype(float)
-    fx = fx.groupby(level=0).last().sort_index()
+    fx = fx.groupby(level=0).last().sort_index().asfreq("ME")
     var_fx = fx / fx.shift(1)
     r = pd.Series(r_usd.values, index=_fim_de_mes(r_usd.index)).astype(float)
     return ((1 + r) * var_fx.reindex(r.index) - 1).dropna()

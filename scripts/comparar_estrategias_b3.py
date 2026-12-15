@@ -195,6 +195,20 @@ def pontas_de_preco(tickers, safras, info=None):
     return saida
 
 
+def pesos_da_serie(t: dict, pesos_alvo: dict) -> dict:
+    """Pesos gravados na série da régua para uma safra.
+
+    Quando a cadeia devolve ``fracoes`` (as variantes ``dividendo_segurado``
+    usam `simular_aportes`, que só rebalanceia pelos aportes), os pesos que
+    rendem o retorno gravado são essas frações, e não os pesos-alvo iguais.
+    Ano em caixa não tem pesos.
+    """
+    if t.get("caixa"):
+        return {}
+    fr = t.get("fracoes")
+    return dict(fr) if fr else dict(pesos_alvo)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true", help="mede e imprime sem gravar")
@@ -430,7 +444,7 @@ def main() -> int:
             series.setdefault(rotulo, []).append({
                 "safra": s, "inicio": str(janela_de_vigencia(s)[0].date()),
                 "fim": str(janela_de_vigencia(s)[1].date()),
-                "pesos": ps, "caixa": bool(t.get("caixa")),
+                "pesos": pesos_da_serie(t, ps), "caixa": bool(t.get("caixa")),
                 "liquido": t.get("liquido"), "bruto": t.get("bruto"),
                 "equal_weight": t.get("equal_weight"),
                 "renda_caixa": linha.get("renda_caixa"),

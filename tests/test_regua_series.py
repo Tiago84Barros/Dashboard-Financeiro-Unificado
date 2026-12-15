@@ -29,6 +29,14 @@ def test_converter_para_reais_compoe_dolar_e_cambio():
     assert len(r) == 1 and abs(r.iloc[0] - (1.10 * 1.25 - 1)) < 1e-12
 
 
+def test_cambio_faltando_nao_vira_variacao_de_dois_meses():
+    idx = pd.to_datetime(["2020-01-31", "2020-02-29", "2020-03-31"])
+    r_usd = pd.Series([0.0, 0.10, 0.10], index=idx)
+    fx = pd.Series([4.0, 5.0], index=pd.to_datetime(["2020-01-31", "2020-03-31"]))
+    r = rs.converter_para_reais(r_usd, fx)
+    assert r.empty
+
+
 def test_retorno_na_janela_de_safra_e_janela_incompleta():
     meses = pd.date_range("2020-04-30", "2021-03-31", freq="ME")
     r = pd.Series(0.01, index=meses)
