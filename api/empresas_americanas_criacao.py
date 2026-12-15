@@ -231,6 +231,7 @@ def _revisao(review: Mapping[str, Any]) -> dict[str, Any]:
         "sem_ativo": None if itens else revisao.TEXTO_SEM_ATIVO,
         "metas": revisao.linhas_metas(review.get("category_targets") or {}),
         "alocacao": cr.dados_alocacao(pd.DataFrame(review.get("items") or [])),
+        "exportacao": revisao.exportacao(dict(review), chave="us_review"),
     }
 
 

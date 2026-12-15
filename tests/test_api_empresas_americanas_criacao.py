@@ -367,6 +367,9 @@ def test_carteira_de_revisao(monkeypatch):
     assert rv["kpis"] == revisao.kpis(review)
     assert rv["metas"] == revisao.linhas_metas(review["category_targets"])
     assert rv["sem_ativo"] is None and rv["livre"] == 0.5
+    # O botão de baixar da web recebe o mesmo arquivo que o Streamlit baixa.
+    assert rv["exportacao"] == revisao.exportacao(review, chave="us_review")
+    assert rv["exportacao"]["conteudo"]["can_publish"] is False
     assert "Tetos não fecham." in out["detalhes"]
     assert out["composicao"] is None and out["selecionadas"] is None
 

@@ -137,3 +137,27 @@ def linhas_metas(targets: dict) -> list[dict]:
              "Meta máxima": f"{values['maximum']:.0%}",
              "Alocação obtida": f"{values['actual']:.1%}"}
             for kind, values in (targets or {}).items()]
+
+
+ROTULO_EXPORTACAO = "Baixar composição para revisão"
+
+
+def exportacao(result: dict, *, chave: str) -> dict:
+    """O arquivo de "Baixar composição para revisão": nome e conteúdo.
+
+    Só a composição visível e as ressalvas, nenhum dado bruto. ``can_publish``
+    é sempre False: o arquivo é proposta para revisão, não carteira publicada.
+    A mesma regra serve ao Streamlit e à API web.
+    """
+    targets = {str(tipo): {campo: numero(valor) for campo, valor in dict(faixa).items()}
+               for tipo, faixa in (result.get("category_targets") or {}).items()}
+    # Números viram float comum (ou None, se NaN): o mesmo arquivo serve ao
+    # json.dumps do Streamlit e à resposta JSON da API, que recusa NaN e numpy.
+    conteudo = {"status": "proposta_para_revisao", "can_publish": False,
+                "items": [{"ticker": str(row["ticker"]), "weight": numero(row["weight"])}
+                          for row in result.get("items") or []],
+                "unallocated_weight": numero(result.get("unallocated_weight")),
+                "reasons": [str(m) for m in result.get("reasons") or []],
+                "category_targets": targets}
+    return {"rotulo": ROTULO_EXPORTACAO, "arquivo": f"{chave}_composicao.json",
+            "conteudo": conteudo}

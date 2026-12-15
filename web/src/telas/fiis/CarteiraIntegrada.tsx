@@ -1,4 +1,5 @@
 import { Avisos } from "@/kit/Avisos"
+import { BaixarJson } from "@/kit/BaixarJson"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Chat } from "@/kit/Chat"
 import { GraficoLinha } from "@/kit/GraficoLinha"
@@ -30,8 +31,9 @@ import type {
 // e devolve cards, tabela, cenários e explicações prontos. A carteira não é salva; o chat
 // "Tire dúvidas sobre os FIIs e a seleção" conversa sobre a seleção montada com os mesmos
 // critérios e grava só a conversa. O mapa "Correlação entre os FIIs selecionados" vem pronto
-// da API (mesma conta da tela). O download da revisão e os diagnósticos da retrospectiva
-// ("vs. mercado" e "Risco × número de fundos") seguem no Streamlit.
+// da API (mesma conta da tela). O "Baixar composição para revisão" baixa o JSON que a API
+// monta com a regra do Streamlit (`core.revisao_carteira.exportacao`). Os diagnósticos da
+// retrospectiva ("vs. mercado" e "Risco × número de fundos") também vêm prontos da API.
 // A montagem mora em `useMemoriaCarteiraFii`, para sobreviver à troca de aba.
 
 const suave = { color: "var(--texto-suave)" }
@@ -169,7 +171,7 @@ function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: Memoria
           </div>
         )}
       </div>
-      <p className="text-xs" style={suave}>{spec.nota_fora_da_web}</p>
+      {spec.nota_fora_da_web && <p className="text-xs" style={suave}>{spec.nota_fora_da_web}</p>}
     </div>
   )
 }
@@ -245,6 +247,7 @@ function Revisao({ r }: { r: RevisaoIntegrada }) {
           {r.motivos.map((m, i) => <li key={i}><TextoSimples texto={m} /></li>)}
         </ul>
       )}
+      <div className="mt-4"><BaixarJson dados={r.exportacao} /></div>
     </Secao>
   )
 }

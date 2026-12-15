@@ -250,6 +250,9 @@ def test_montagem_parcial_mostra_a_tentativa_e_o_nao_alocado(monkeypatch):
         assert "Não alocado" in tipos or out["alocacao"][1]["value"] == "0.0%"
     else:
         assert out["revisao"] is not None
+        exp = out["revisao"]["exportacao"]
+        assert exp["arquivo"] == "fii_review_composicao.json"
+        assert exp["conteudo"]["can_publish"] is False
     assert gravou == []
 
 
@@ -391,3 +394,18 @@ def test_diagnosticos_sem_historico_viram_texto_da_lacuna(monkeypatch):
     assert diag["retrospectiva"] is None
     assert diag["curva"]["vazio"] == integrada._fci.CURVA_RISCO_SEM_HISTORICO
     assert diag["curva"]["pontos"] == [] and diag["curva"]["legenda"] is None
+
+
+def test_revisao_traz_o_arquivo_do_botao_de_baixar():
+    """O "Baixar composição para revisão" da web baixa o mesmo arquivo do Streamlit."""
+    import json
+
+    import core.revisao_carteira as rc
+    review = {"items": [{"ticker": "CCCC11", "weight": 0.3, "tipo": "Tijolo"}],
+              "allocated_weight": 0.3, "unallocated_weight": 0.7,
+              "category_targets": {"Tijolo": {"minimum": 0.2, "maximum": 0.6, "actual": 0.3}},
+              "reasons": ["Bandas não fecham."]}
+    out = integrada._revisao(review)
+    json.dumps(out, allow_nan=False)
+    assert out["exportacao"] == rc.exportacao(review, chave="fii_review")
+    assert out["exportacao"]["conteudo"]["items"] == [{"ticker": "CCCC11", "weight": 0.3}]

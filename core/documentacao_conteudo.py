@@ -1345,7 +1345,8 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "O download da revisão e o relatório do analista ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. "
+        "O relatório do analista fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. "
+        "O botão Baixar composição para revisão já está na tela web e baixa o mesmo arquivo da tela legada. "
         "O mapa de correlação entre os FIIs selecionados já está na tela web, com a mesma conta e a mesma ordem.",
         "A Retrospectiva da seleção vs. mercado e o gráfico Risco × número de fundos também estão na tela web, com a mesma conta da tela legada.",
         "Carteira-Modelo e Lista de Diligência não são sinônimos: a primeira passou no "
