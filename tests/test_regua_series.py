@@ -69,3 +69,11 @@ def test_so_meses_fechados_tira_o_mes_corrente():
     f = rs.so_meses_fechados(r, hoje="2020-03-10")
     assert list(f.index) == list(idx[:2])
     assert len(rs.so_meses_fechados(r, hoje="2020-04-01")) == 3
+
+
+def test_juntar_cambio_sem_mensal_usa_o_diario():
+    d = pd.Series([4.0, 5.0], index=pd.to_datetime(["2020-01-31", "2020-02-29"]))
+    vazio = pd.Series([], dtype=float, index=pd.DatetimeIndex([]))
+    assert list(rs.juntar_cambio(vazio, d)) == [4.0, 5.0]
+    m = pd.Series([3.9], index=pd.to_datetime(["2020-01-31"]))
+    assert list(rs.juntar_cambio(m, d)) == [3.9, 5.0]

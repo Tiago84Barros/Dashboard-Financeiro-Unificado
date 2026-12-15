@@ -91,6 +91,17 @@ def cdi_mensal(cdi_diario=None) -> pd.Series:
     return _compor(cdi_diario)
 
 
+def juntar_cambio(fx_mensal: pd.Series, fx_diario: pd.Series) -> pd.Series:
+    """Câmbio de fim de mês: o mensal e, depois do último mês dele, o diário.
+
+    Sem mensal vale o diário inteiro (comparar com ``NaT`` descartaria tudo).
+    """
+    if fx_mensal.empty:
+        return fx_diario.sort_index()
+    resto = fx_diario[fx_diario.index > fx_mensal.index.max()]
+    return pd.concat([fx_mensal, resto]).sort_index()
+
+
 def so_meses_fechados(r: pd.Series, hoje=None) -> pd.Series:
     """Só os meses já encerrados: o mês corrente sai.
 
@@ -136,7 +147,7 @@ def carregar_indices(engine) -> dict[str, pd.Series]:
         fx_m = pd.Series(mensal["fx"].astype(float).values, index=_fim_de_mes(mensal["data"]))
         fx_d = pd.Series(diario["fx"].astype(float).values, index=_fim_de_mes(diario["data"]))
         fx_d = fx_d.groupby(level=0).last()
-        fx = pd.concat([fx_m, fx_d[fx_d.index > fx_m.index.max()]]).sort_index()
+        fx = juntar_cambio(fx_m, fx_d)
         out["SP500_BRL"] = converter_para_reais(r_usd, fx)
         acwi = pd.read_sql(text(
             "SELECT date, close FROM market.historical_prices "

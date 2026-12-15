@@ -318,3 +318,11 @@ def test_medir_usa_o_cdi_no_sortino_e_no_sharpe():
 def test_ic_do_sortino_e_deterministico():
     e = np.random.default_rng(5).normal(0.005, 0.02, 48)
     assert rp.ic_bootstrap_sortino(e) == rp.ic_bootstrap_sortino(e)
+
+
+def test_giro_conta_a_perna_do_caixa():
+    pesos = {"2020-04-30": {"A": 1.0}, "2021-04-30": {}, "2022-04-30": {"A": 1.0}}
+    g = rp.giro_aa(pesos)
+    assert g["por_rebalanceamento"] == pytest.approx(1.0)
+    parcial = rp.giro_aa({"2020-04-30": {"A": 1.0}, "2021-04-30": {"A": 0.5}})
+    assert parcial["por_rebalanceamento"] == pytest.approx(0.5)

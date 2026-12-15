@@ -140,6 +140,18 @@ def dy_realizado_aa(proventos, periodos_por_ano: int = MESES_POR_ANO) -> float |
     return float(p.mean()) * periodos_por_ano
 
 
+CAIXA_RESIDUAL = "__caixa__"
+
+
+def _com_caixa(pesos: Mapping | None) -> dict[str, float]:
+    """Pesos com o caixa residual (``1 - soma``) como uma perna a mais."""
+    w = {str(k): float(v) for k, v in (pesos or {}).items()}
+    resto = 1.0 - sum(w.values())
+    if resto > 1e-12:
+        w[CAIXA_RESIDUAL] = w.get(CAIXA_RESIDUAL, 0.0) + resto
+    return w
+
+
 def giro_aa(pesos_por_data: Mapping | None) -> dict | None:
     """Giro de mão única por rebalanceamento e somado ao ano.
 
@@ -147,6 +159,10 @@ def giro_aa(pesos_por_data: Mapping | None) -> dict | None:
     é ``0,5 * soma |w_novo - w_anterior|`` contra os pesos-alvo do anterior. O
     desvio dos pesos pelo mercado entre os dois fica fora, o que subestima um
     pouco o giro. A primeira compra não conta.
+
+    O caixa entra como uma perna: o que falta para 1 nos pesos de uma data
+    vira ``CAIXA_RESIDUAL`` (ano em caixa, gravado como ``{}``, é caixa 1).
+    Sem isso, vender tudo para o caixa contaria giro 0,5 em vez de 1.
     """
     if not pesos_por_data:
         return None
@@ -155,8 +171,8 @@ def giro_aa(pesos_por_data: Mapping | None) -> dict | None:
         return None
     giros = []
     for a, b in zip(datas, datas[1:]):
-        wa = {str(k): float(v) for k, v in (pesos_por_data[a] or {}).items()}
-        wb = {str(k): float(v) for k, v in (pesos_por_data[b] or {}).items()}
+        wa = _com_caixa(pesos_por_data[a])
+        wb = _com_caixa(pesos_por_data[b])
         giros.append(0.5 * sum(abs(wb.get(n, 0.0) - wa.get(n, 0.0)) for n in set(wa) | set(wb)))
     anos = (pd.Timestamp(datas[-1]) - pd.Timestamp(datas[0])).days / 365.25
     return {
