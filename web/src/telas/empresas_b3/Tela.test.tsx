@@ -110,7 +110,7 @@ describe("TelaEmpresasB3", () => {
     mockar(() => ({ corpo: base }))
     render(<TelaEmpresasB3 />)
     await screen.findByRole("heading", { name: "Empresas B3" })
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+    expect(screen.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual([
       "🏢 Empresas por Setor", "🔍 Análise de Empresa", "🚀 Criação de Portfólio", "🧠 Avaliação de Portfólio", "📒 Carteira 20",
     ])
   })

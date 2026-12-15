@@ -13,7 +13,7 @@ describe("Tela Controle Financeiro", () => {
     mockarApi(corpos)
     render(<TelaControleFinanceiro />)
     await screen.findByRole("tablist")
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(baseFixture.secoes.map((s) => s.rotulo))
+    expect(screen.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual(baseFixture.secoes.map((s) => s.rotulo))
     expect(screen.getAllByRole("tab")).toHaveLength(5)
   })
 

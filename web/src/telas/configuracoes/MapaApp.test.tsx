@@ -135,7 +135,7 @@ describe("Tela de Configurações", () => {
     expect(aviso).toContain("a fatura do cartão, o extrato bancário, o extrato da empresa (CNPJ) e os arquivos de investimentos já importam pela web")
     expect(aviso).not.toContain("Streamlit")
     for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "atualizam", "criam tabelas"]) expect(aviso).not.toContain(migrada)
-    expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔁 Atualização de dados", "🔄 Dados de mercado", "🗄️ Banco de dados", "🔒 Segurança", "🗺️ Mapa do App", "📚 Documentação"])
+    expect(screen.getAllByRole("tab").map((a) => a.getAttribute("aria-label"))).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔁 Atualização de dados", "🔄 Dados de mercado", "🗄️ Banco de dados", "🔒 Segurança", "🗺️ Mapa do App", "📚 Documentação"])
     fireEvent.click(screen.getByRole("tab", { name: "🗺️ Mapa do App" }))
     expect(await screen.findByTestId("mapa-telas")).toBeInTheDocument()
   })

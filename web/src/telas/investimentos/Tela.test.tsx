@@ -22,7 +22,7 @@ describe("Tela Investimentos", () => {
     for (const s of ["Dados reais", "Fechamento gravado", "4 proventos"]) {
       expect(screen.getAllByText(s).length).toBeGreaterThan(0)
     }
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(baseInvFixture.abas.map((a) => a.rotulo))
+    expect(screen.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual(baseInvFixture.abas.map((a) => a.rotulo))
     expect(screen.getByText("Para importar arquivos de investimentos, use ⚙️ Configurações → Atualização de dados.")).toBeInTheDocument()
   })
 

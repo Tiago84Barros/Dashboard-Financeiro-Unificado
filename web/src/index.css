@@ -167,3 +167,35 @@ body { background: var(--fundo); color: var(--texto); font-family: Inter, system
 @keyframes entrada { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .entrada { animation: entrada 0.45s ease both; }
 @media (prefers-reduced-motion: reduce) { .entrada { animation: none; } }
+/* Abas (kit/Abas). Primeiro nível: botão segmentado, fundo só na escolhida.
+   Demais níveis: etiquetas pequenas, contorno e tom de info na escolhida. */
+.abas-segmentadas {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%;
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 4px;
+}
+.abas-segmentadas > [role="tab"] {
+  padding: 7px 16px; border-radius: 9px; font-size: 0.875rem; font-weight: 500;
+  color: var(--texto-suave); transition: background-color .15s, color .15s;
+}
+.abas-segmentadas > [role="tab"]:hover { color: var(--texto); }
+.abas-segmentadas > [role="tab"][aria-selected="true"] {
+  background: color-mix(in srgb, var(--texto) 9%, var(--cartao)); color: var(--texto); font-weight: 600;
+  box-shadow: 0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset, 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.abas-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+.abas-etiquetas > [role="tab"] {
+  padding: 5px 12px; border-radius: 999px; font-size: 0.8125rem; color: var(--texto-suave);
+  border: 1px solid transparent; transition: border-color .15s, color .15s, background-color .15s;
+}
+.abas-etiquetas > [role="tab"]:hover { border-color: var(--borda); color: var(--texto); }
+.abas-etiquetas > [role="tab"][aria-selected="true"] {
+  color: var(--cor-info); font-weight: 600;
+  background: color-mix(in srgb, var(--cor-info) 8%, transparent);
+  border-color: color-mix(in srgb, var(--cor-info) 35%, transparent);
+}
+.abas-segmentadas > [role="tab"]:focus-visible, .abas-etiquetas > [role="tab"]:focus-visible {
+  outline: 2px solid var(--cor-info); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .abas-segmentadas > [role="tab"], .abas-etiquetas > [role="tab"] { transition: none; }
+}

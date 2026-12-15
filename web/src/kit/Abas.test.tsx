@@ -16,6 +16,16 @@ describe("Abas", () => {
     expect(screen.getByText("conteúdo um")).toBeInTheDocument()
     expect(screen.queryByText("conteúdo dois")).not.toBeInTheDocument()
   })
+  it("primeiro nível é segmentado; subaba vira etiqueta", () => {
+    render(<><Abas rotulo="Seções" abas={abas} /><Abas rotulo="Detalhe" abas={abas} nome="subaba" /></>)
+    expect(screen.getByRole("tablist", { name: "Seções" }).className).toBe("abas-segmentadas")
+    expect(screen.getByRole("tablist", { name: "Detalhe" }).className).toBe("abas-etiquetas")
+  })
+  it("ícone do rótulo sai da vista, mas o nome acessível continua inteiro", () => {
+    render(<Abas rotulo="Seções" abas={[{ id: "x", rotulo: "📊 Painel", conteudo: <p>x</p> }]} />)
+    const aba = screen.getByRole("tab", { name: "📊 Painel" })
+    expect(aba.textContent).toBe("Painel")
+  })
   it("lista vazia não quebra e não renderiza nada", () => {
     const { container } = render(<Abas rotulo="Seções" abas={[]} />)
     expect(container).toBeEmptyDOMElement()

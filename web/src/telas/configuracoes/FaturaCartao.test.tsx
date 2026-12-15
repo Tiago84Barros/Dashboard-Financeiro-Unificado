@@ -223,7 +223,7 @@ describe("Atualização de dados", () => {
       nomad: { titulo: "🌎 Nomad", explicacao: "Nomad.", extensoes: ["pdf"] }, tem_dono: true,
       tamanho_maximo: 1024, total_maximo: 4096, max_arquivos_lote: 60, max_arquivos_nomad: 300 } }, () => ({ corpo: {} }))
     render(<AtualizacaoApp />)
-    expect(screen.getAllByRole("tab").map((a) => a.textContent)).toEqual(["💳 Controle Financeiro", "📈 Investimentos", "🏢 CNPJ"])
+    expect(screen.getAllByRole("tab").map((a) => a.getAttribute("aria-label"))).toEqual(["💳 Controle Financeiro", "📈 Investimentos", "🏢 CNPJ"])
     expect(await screen.findByText("Fatura do cartão")).toBeInTheDocument()
     expect(screen.getByText("Extrato bancário")).toBeInTheDocument()
     expect(await screen.findByLabelText("Arquivo PDF do extrato")).toBeInTheDocument()
