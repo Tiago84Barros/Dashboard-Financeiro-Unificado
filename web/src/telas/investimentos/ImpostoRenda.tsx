@@ -9,7 +9,7 @@ import type { Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { moeda } from "@/lib/format"
 import { buscarImpostoRenda } from "./api"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { ApuracaoIR, BlocoFichaIR, CardIR, DeclaracaoIR, ImpostoRendaPayload, TabelaValoresIR } from "./tipos"
 
 const estiloCampo = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" } as const

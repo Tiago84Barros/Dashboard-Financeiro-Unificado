@@ -7,7 +7,7 @@ import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { buscarAnaliseTesouro } from "./api"
 import { ChatCarteira } from "./ChatCarteira"
 import { PainelVendaTesouro } from "./PainelVendaTesouro"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { AnaliseTesouroPayload, AnoConjuntura, CardTitulo, ConjunturaTesouro, TesouroSemMarcacao } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }

@@ -12,7 +12,7 @@ import { corDoTom } from "@/lib/tons"
 import { salvarCarteiraPadraoB3 } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
-import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import { buscarCriacaoB3, buscarEstadoCriacaoB3, rodarCriacaoB3 } from "./api"
 import type {

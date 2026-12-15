@@ -9,9 +9,7 @@ import { Secao } from "@/kit/Secao"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { casasFixas, moeda } from "@/lib/format"
 import { buscarHistorico, buscarProventosAtivo } from "./api"
-import { Atribuicao } from "./Atribuicao"
 import { EditorPosicaoAnterior } from "./EditorPosicaoAnterior"
-import { Risco } from "./Risco"
 import type { BasePorAtivo, EvolucaoHist, HistoricoInvest, PontoSnapshot, PosicaoAnterior, ProventosAtivo, ResumoProventos } from "./tipos"
 import { valorKpi } from "./valorKpi"
 
@@ -316,8 +314,6 @@ function Conteudo({ h }: { h: HistoricoInvest }) {
       <Proventos h={h.proventos} />
       <ProventosPorAtivo base={h.por_ativo_base} avisosAba={h.avisos} />
       <Avisos avisos={h.avisos} />
-      <Risco />
-      <Atribuicao />
     </>
   )
 }

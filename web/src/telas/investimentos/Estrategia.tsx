@@ -5,7 +5,7 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, estiloSuave } from "@/telas/configuracoes/estilos"
 import { MostraRecado, type Recado } from "@/telas/configuracoes/ui"
 import type { Tom } from "@/types"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { EstrategiaFormulario } from "./EstrategiaFormulario"
 import {
   buscarEstrategia, concluirEstrategia, descartarEstrategia, enviarMensagemEstrategia, iniciarEstrategia,

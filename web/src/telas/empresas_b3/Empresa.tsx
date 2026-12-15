@@ -8,7 +8,7 @@ import { GraficoLinha } from "@/kit/GraficoLinha"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { useRota } from "@/lib/rota"
-import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarCandidatosB3, buscarChatAtivoB3, buscarEmpresaB3, enviarChatAtivoB3, limparChatAtivoB3 } from "./api"
 import type { AnaliseEmpresaB3, BuscaEmpresaB3, CardB3, SerieB3 } from "./tipos"
 

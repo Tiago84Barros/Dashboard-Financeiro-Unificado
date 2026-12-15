@@ -9,7 +9,7 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas, decimal, moeda, percentual, valido } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { buscarAnaliseStress } from "./api"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { LinhaStress, StressDisponivel } from "./tipos"
 
 // Iguais a core/investimentos_stress_tela.py::TITULO e SUBTITULO (o Streamlit os desenha antes de ler os dados).

@@ -13,7 +13,6 @@ from api.investimentos_payload import (
     montar_analise_tesouro,
     montar_analise_valuation_portfolio,
     montar_analise_visao_geral,
-    montar_atribuicao,
     montar_base,
     montar_correlacao,
     montar_dashboard,
@@ -21,7 +20,6 @@ from api.investimentos_payload import (
     montar_historico,
     montar_macro,
     montar_proventos_ativo,
-    montar_risco,
 )
 from api.ir_payload import montar_ir
 
@@ -62,16 +60,6 @@ def historico() -> dict:
 def proventos_ativo(situacao: str | None = None, periodo: str | None = None,
                     agrup: str | None = None, ativos: str | None = None) -> dict:
     return montar_proventos_ativo(situacao, periodo, agrup, ativos)
-
-
-@router.get("/investimentos/risco")
-def risco() -> dict:
-    return montar_risco()
-
-
-@router.get("/investimentos/atribuicao")
-def atribuicao() -> dict:
-    return montar_atribuicao()
 
 
 @router.get("/investimentos/analise/visao-geral")

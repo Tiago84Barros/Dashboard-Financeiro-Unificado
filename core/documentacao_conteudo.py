@@ -618,20 +618,13 @@ FLOW_INVESTIMENTOS = FlowSpec(
         ),
         "historico_ai": _node(
             "historico_ai", "Subaba 📈 Histórico", "Saída",
-            "Mostra Evolução Patrimonial, Proventos e Proventos por ativo; abaixo, o Risco "
-            "da carteira (render_risco_carteira) e a Atribuição contra a meta "
-            "(render_atribuicao_carteira).",
-            ("_tab_historico()", "Risco: TWR vs CDI, volatilidade, queda máxima vs tolerância, "
-             "VaR, Sharpe e beta, com cobertura declarada",
-             "Cada card com o nome simples antes da sigla e o painel 📖 Como ler estes "
-             "números, que explica cada medida com o valor da carteira",
-             "Atribuição Brinson-Fachler por mês fechado: alocação, seleção e interação; "
-             "legenda e efeitos no painel 📖 Como ler a atribuição, recolhido",
+            "Mostra Evolução Patrimonial, Proventos e Proventos por ativo. O risco da "
+            "carteira e a atribuição contra a meta saíram da aba.",
+            ("_tab_historico()", "Evolução Patrimonial com o ganho separado em três partes",
+             "Proventos mês a mês ou por ano",
              "Proventos por ativo abre no ano mais recente com pagamento, com a lista "
-             "de ativos fechada",
-             "core.carteira_risco", "core.carteira_atribuicao"),
-            "O risco diz quanto a carteira oscila; a atribuição diz de onde veio a diferença "
-            "para a meta de alocação da política.",
+             "de ativos fechada"),
+            "Mostra o caminho do patrimônio e da renda; não mede risco nem compara com a meta.",
         ),
         "analise_ai": _node(
             "analise_ai", "Subaba 🔍 Análise", "Saída",

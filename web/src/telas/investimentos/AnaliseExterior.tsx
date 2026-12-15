@@ -7,7 +7,7 @@ import { buscarAnaliseExterior } from "./api"
 import { Confronto, Info, Medias } from "./BlocosClasse"
 import { CardDoAtivo } from "./CardDoAtivo"
 import { ChatCarteira } from "./ChatCarteira"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { AnaliseExteriorPayload } from "./tipos"
 
 function Conteudo({ p }: { p: AnaliseExteriorPayload }) {
