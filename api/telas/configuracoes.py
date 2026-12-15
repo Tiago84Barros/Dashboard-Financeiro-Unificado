@@ -1,7 +1,8 @@
 """Roteador da ⚙️ Configurações (`views/configuracoes.py`): as abas que só leem.
 
 Por ora, as abas 🗺️ Mapa do App, 🎯 Grau de Confiança (a última medição
-gravada, sem remedir), 🧭 Restrições (a fila de lacunas, sem decidir),
+gravada, sem remedir), 🧭 Restrições (a fila de lacunas, sem decidir, e o pedido do atalho do
+Claude Code de um item),
 🔄 Dados de mercado (as fontes do pipeline e o log),
 🗄️ Banco de dados (conexão, capacidade e schema) e
 📚 Documentação (o texto dos fluxogramas e a Visão geral). O que grava mora
@@ -21,7 +22,9 @@ from api.configuracoes_payload import (
     NATUREZA_PADRAO,
     SITUACAO_PADRAO,
     FiltroInvalido,
+    ItemAusente,
     limpar_cache_restricoes,
+    montar_claude_code,
     montar_confianca,
     montar_documentacao,
     montar_mapa,
@@ -59,6 +62,17 @@ def restricoes(
         return montar_restricoes(natureza, situacao, tela, busca)
     except FiltroInvalido as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/configuracoes/restricoes/claude-code")
+def restricoes_claude_code(
+    impressao: str = Query(..., pattern=r"^[0-9a-f]{40}$"),
+) -> dict:
+    """O pedido de correção de um item e os links para o Claude Code. Só lê."""
+    try:
+        return montar_claude_code(impressao)
+    except ItemAusente as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
 
 
 @router.get("/configuracoes/documentacao")

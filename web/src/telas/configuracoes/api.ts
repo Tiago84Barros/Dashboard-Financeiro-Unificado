@@ -1,6 +1,6 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Banco, Categorias, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, CorpoDecisao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, InvestimentosTela, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
+  Banco, Categorias, ClaudeCodeItem, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, CorpoDecisao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, InvestimentosTela, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
   RespostaCriacao, RespostaDecisao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, RespostaLote, RespostaNomad, RespostaRecalculo, Restricoes, Secoes, Seguranca,
   TipoCategoria, VisaoGeralDoc,
 } from "./tipos"
@@ -27,6 +27,10 @@ export function buscarRestricoes(filtro?: FiltroRestricoes, recarregar = false) 
   const s = q.toString()
   return buscarJson<Restricoes>(`/api/configuracoes/restricoes${s ? `?${s}` : ""}`)
 }
+
+/** O pedido de correção de um item e os links para o Claude Code. Só lê. */
+export const buscarClaudeCode = (impressao: string) =>
+  buscarJson<ClaudeCodeItem>(`/api/configuracoes/restricoes/claude-code?${new URLSearchParams({ impressao })}`)
 
 /** Grava a decisão sobre um item (`painel.decidir`, a mesma função do Streamlit). */
 export const decidirRestricao = (corpo: CorpoDecisao) =>
