@@ -1055,7 +1055,7 @@ def _fig_desempenho_categorias(series: dict, freq: str | None = None,
         grupo = {"legendgroup": nome, "visible": visivel}
         fig.add_trace(go.Scatter(
             x=s.index, y=s.values, name=nome, **grupo, mode="lines",
-            line={"color": cor, "width": 2, "shape": "spline", "smoothing": 0.8},
+            line={"color": cor, "width": 2, "shape": "linear"},
             # Texto pronto em pt-BR, duas casas: no hover unificado o Plotly
             # ignorava o formato d3 e mostrava "19.525809911220506%".
             customdata=[_fmt_retorno(float(v), 2) for v in s.values],
