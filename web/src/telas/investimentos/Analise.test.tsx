@@ -28,7 +28,7 @@ describe("Análise do Portfólio", () => {
     montar()
     expect(screen.getByRole("heading", { name: "🔍 Análise do Portfólio" })).toBeInTheDocument()
     const trilho = screen.getByRole("tablist", { name: "Análise do Portfólio" })
-    expect(within(trilho).getAllByRole("tab").map((t) => t.textContent)).toEqual(
+    expect(within(trilho).getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual(
       ["📋 Visão Geral", "📈 Ações", "🏢 FIIs", "🏦 Tesouro", "🌎 Exterior", "🔔 Alertas", "🌪️ Stress"])
     await screen.findByTestId("kpi-analise-investido")
   })

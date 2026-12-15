@@ -4,7 +4,15 @@ import { useRota } from "@/lib/rota"
 
 export interface Aba { id: string; rotulo: string; conteudo: ReactNode }
 
-/** Abas com a escolha na URL (`?aba=<id>`). Subabas: outro `Abas` com `nome="subaba"`. */
+/** Ícone no começo do rótulo ("📊 Dashboard"): sai da vista; o nome acessível (aria-label) segue inteiro. */
+const ICONE_INICIAL = /^\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictographic}]*\s+/u
+const semIcone = (texto: string) => texto.replace(ICONE_INICIAL, "")
+
+/**
+ * Abas com a escolha na URL (`?aba=<id>`). Subabas: outro `Abas` com `nome="subaba"`.
+ * O primeiro nível (`nome="aba"`) é um botão segmentado, com fundo só na aba
+ * escolhida; os demais níveis são etiquetas pequenas. Sem linha embaixo.
+ */
 export function Abas({ rotulo, abas, nome = "aba" }: { rotulo: string; abas: Aba[]; nome?: string }) {
   const { params, mudarParams } = useRota()
   const botoes = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -28,21 +36,21 @@ export function Abas({ rotulo, abas, nome = "aba" }: { rotulo: string; abas: Aba
 
   if (!ativa) return null
 
+  const principal = nome === "aba"
   return (
     <div>
-      <div role="tablist" aria-label={rotulo} className="flex flex-wrap gap-1 border-b" style={{ borderColor: "var(--borda)" }}>
+      <div role="tablist" aria-label={rotulo} data-nivel={principal ? "principal" : "secundario"}
+           className={principal ? "abas-segmentadas" : "abas-etiquetas"}>
         {abas.map((a) => (
           <button key={a.id} type="button" role="tab" id={`${nome}-${a.id}`} aria-selected={a.id === ativa.id}
                   aria-controls={`${nome}-painel`} tabIndex={a.id === ativa.id ? 0 : -1}
                   onClick={() => mudarParams({ [nome]: a.id })}
-                  onKeyDown={teclado} ref={(el) => { botoes.current[a.id] = el }}
-                  className="px-3 py-2 text-sm"
-                  style={a.id === ativa.id ? { fontWeight: 600, borderBottom: "2px solid var(--cor-info)" } : { color: "var(--texto-suave)" }}>
-            {a.rotulo}
+                  aria-label={a.rotulo} onKeyDown={teclado} ref={(el) => { botoes.current[a.id] = el }}>
+            {semIcone(a.rotulo)}
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`${nome}-painel`} aria-labelledby={`${nome}-${ativa.id}`} className="pt-4">
+      <div role="tabpanel" id={`${nome}-painel`} aria-labelledby={`${nome}-${ativa.id}`} className={principal ? "pt-5" : "pt-4"}>
         {ativa.conteudo}
       </div>
     </div>

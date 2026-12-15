@@ -1,5 +1,7 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { ExpandirTodos } from "@/kit/Expansao"
+import { useExpansao } from "@/kit/useExpansao"
 import { Secao } from "@/kit/Secao"
 import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { buscarAnaliseAcoes, buscarAnaliseFiis } from "./api"
@@ -29,8 +31,16 @@ function Logo({ c }: { c: CardFundamentos }) {
   )
 }
 
-/** Card de fundamentos montado em `core.investimentos_fundamentos_tela` (o front só desenha). */
-export function CardFundamentosAtivo({ c }: { c: CardFundamentos }) {
+/**
+ * Card de fundamentos montado em `core.investimentos_fundamentos_tela` (o front só desenha).
+ * Recolhido, mostra o básico: cabeçalho, etiquetas e a primeira seção (Posição).
+ * O botão do rodapé abre as demais seções.
+ */
+export function CardFundamentosAtivo({ c, aberto, alternar }: { c: CardFundamentos; aberto: boolean; alternar: () => void }) {
+  const secoes = c.secoes.filter((s) => s.linhas.length > 0)
+  const visiveis = aberto ? secoes : secoes.slice(0, 1)
+  const ocultas = secoes.length - 1
+  const idDetalhes = `fund-detalhes-${c.ticker}`
   return (
     <article data-testid={`fund-${c.ticker}`} className="rounded-md border p-3" style={caixa}>
       <header className="mb-2 flex items-start justify-between gap-2">
@@ -54,7 +64,8 @@ export function CardFundamentosAtivo({ c }: { c: CardFundamentos }) {
           </span>
         ))}
       </div>
-      {c.secoes.filter((s) => s.linhas.length > 0).map((s) => (
+      <div id={idDetalhes}>
+      {visiveis.map((s) => (
         <section key={s.titulo} className="mt-2">
           <h4 className="mb-1 border-b pb-0.5 text-[0.65rem] font-bold uppercase tracking-wide" style={{ ...suave, borderColor: "var(--borda)" }}>
             {s.titulo}
@@ -69,7 +80,29 @@ export function CardFundamentosAtivo({ c }: { c: CardFundamentos }) {
           </dl>
         </section>
       ))}
+      </div>
+      {ocultas > 0 && (
+        <button type="button" data-testid="fund-expandir" aria-expanded={aberto} aria-controls={idDetalhes} onClick={alternar}
+                className="mt-2 text-xs font-semibold underline-offset-2 hover:underline" style={{ color: "var(--cor-info)" }}>
+          {aberto ? "Recolher" : `Ver detalhes (${ocultas} ${ocultas === 1 ? "seção" : "seções"})`}
+        </button>
+      )}
     </article>
+  )
+}
+
+/** Grade de cards, todos recolhidos de início; abre um a um ou todos de uma vez. */
+function GradeCards({ cards, titulo }: { cards: CardFundamentos[]; titulo: string }) {
+  const exp = useExpansao(cards.map((c) => c.ticker))
+  return (
+    <>
+      <div className="mb-3 flex justify-end">
+        <ExpandirTodos todosAbertos={exp.todosAbertos} definirTodos={exp.definirTodos} rotulo={titulo} />
+      </div>
+      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {cards.map((c) => <CardFundamentosAtivo key={c.ticker} c={c} aberto={exp.aberto(c.ticker)} alternar={() => exp.alternar(c.ticker)} />)}
+      </div>
+    </>
   )
 }
 
@@ -86,9 +119,7 @@ function Conteudo({ p, titulo, classe }: { p: AnaliseClassePayload; titulo: stri
   return (
     <>
       <Secao titulo={titulo}>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {p.cards.map((c) => <CardFundamentosAtivo key={c.ticker} c={c} />)}
-        </div>
+        <GradeCards cards={p.cards} titulo={titulo} />
       </Secao>
       <AnaliseDesempenho subaba={classe} />
       {p.valuations && <Medias v={p.valuations} />}
