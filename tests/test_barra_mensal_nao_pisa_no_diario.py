@@ -129,6 +129,26 @@ def test_janela_movel_diaria_mantem_a_primeira_vela():
     assert len(nz.price_rows(q)) == 2
 
 
+@pytest.mark.parametrize("inicio, periodo, intervalo", [
+    ((2025, 12, 1), "month", "1mo"),     # 1y coletado em 01/12: dezembro inteiro
+    ((2025, 11, 3), "month", "1mo"),     # dia 1 no sábado: 1º dia útil é 03/11
+    ((2025, 10, 1), "quarter", "3mo"),
+    ((2026, 8, 10), "week", "1wk")])     # segunda-feira
+def test_janela_que_comeca_no_inicio_do_periodo_mantem_a_primeira_vela(
+        inicio, periodo, intervalo):
+    q = _janela("1y", _vela(*inicio, 99.0), _vela(2027, 1, 4, 50.0), intervalo=intervalo)
+    rows = nz.price_rows(q)
+    assert [r["date"] for r in rows] == [date(*inicio), date(2027, 1, 4)]
+    assert all(r[nz.CHAVE_BARRA_AGREGADA] == periodo for r in rows)
+
+
+@pytest.mark.parametrize("inicio, intervalo", [
+    ((2025, 11, 4), "1mo"), ((2025, 10, 2), "3mo"), ((2026, 8, 12), "1wk")])
+def test_janela_que_comeca_no_meio_do_periodo_tira_a_primeira_vela(inicio, intervalo):
+    q = _janela("1y", _vela(*inicio, 99.0), _vela(2027, 1, 4, 50.0), intervalo=intervalo)
+    assert [r["date"] for r in nz.price_rows(q)] == [date(2027, 1, 4)]
+
+
 def test_janela_movel_com_uma_vela_so_sai_vazia():
     assert nz.price_rows(_janela("1mo", _vela(2026, 11, 13, 49.0))) == []
 

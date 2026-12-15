@@ -43,7 +43,9 @@ Só o que sobra depois disso é divergência de fato.
   agregada quando a janela é móvel (`_JANELAS_MOVEIS`: `1mo`, `1y`, `5y`...).
   Ela vinha datada no começo da janela (meio do mês) com o fechamento do fim do
   mês. O caso mais frequente era a coleta `annual` (`range=1y` sem `interval`).
-  `max` e `ytd` não cortam: a primeira vela deles é inteira. Como a regra mora
+  `max` e `ytd` não cortam: a primeira vela deles é inteira. Janela móvel que
+  começa no 1º dia útil do período (coleta `1y` feita em 01/12) também traz a
+  primeira vela inteira, e ela fica (`normalize._vela_cortada`). Como a regra mora
   em `price_rows`, vale para todo caminho que grava vela — `ingest_ticker`,
   `renormalize` (a partir do bruto arquivado), `ingest_benchmark`,
   `backfill_series`.

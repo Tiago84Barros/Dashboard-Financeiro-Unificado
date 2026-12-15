@@ -10,7 +10,7 @@ ausente (nunca quebra, nunca inventa).
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 
 def _f(v):
@@ -186,6 +186,29 @@ _JANELAS_MOVEIS = {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y"}
 CHAVE_BARRA_AGREGADA = "_barra_agregada"
 
 
+def inicio_do_periodo(d: date, periodo: str) -> date:
+    """Mesmo corte que o ``date_trunc`` do Postgres (semana começa na segunda)."""
+    if periodo == "week":
+        return date.fromordinal(d.toordinal() - d.weekday())
+    if periodo == "quarter":
+        return d.replace(month=3 * ((d.month - 1) // 3) + 1, day=1)
+    return d.replace(day=1)
+
+
+def _vela_cortada(d: date, periodo: str) -> bool:
+    """A vela começa DEPOIS do 1º dia útil do período dela?
+
+    A vela inteira vem datada no 1º dia útil do período (segunda, 1º dia útil
+    do mês ou do trimestre). A janela móvel que começa nesse dia traz a 1ª
+    vela inteira, e ela fica. Feriado no começo do período (1º de janeiro)
+    não é conhecido aqui: a vela de 02/01 sai como cortada, o lado seguro —
+    o período segue coberto pelos pregões diários ou pela coleta ``max``."""
+    primeiro_util = inicio_do_periodo(d, periodo)
+    while primeiro_util.weekday() >= 5:
+        primeiro_util += timedelta(days=1)
+    return d > primeiro_util
+
+
 def _vela_agregada(quote: dict, datas: list) -> str | None:
     """Período que a vela do payload resume, ou ``None`` se é pregão diário.
 
@@ -212,8 +235,9 @@ def price_rows(quote: dict) -> list[dict]:
     para não pisar no preço diário.
 
     A primeira vela agregada de uma janela móvel (``_JANELAS_MOVEIS``) sai do
-    lote: é a vela cortada, com a data do começo da janela e o preço do fim
-    do período. O período dela segue coberto pelos pregões diários ou pela
+    lote quando começa depois do 1º dia útil do período (``_vela_cortada``):
+    é a vela cortada, com a data do começo da janela e o preço do fim do
+    período. O período dela segue coberto pelos pregões diários ou pela
     vela inteira de uma coleta ``max``."""
     tk = _ticker(quote)
     out: list[dict] = []
@@ -241,9 +265,11 @@ def price_rows(quote: dict) -> list[dict]:
         janela = str((quote or {}).get("usedRange") or "").strip().lower()
         if janela in _JANELAS_MOVEIS:
             # a primeira do PAYLOAD, com ou sem preço: se a cortada veio vazia,
-            # a seguinte é inteira e fica
+            # a seguinte é inteira e fica. Janela que começa no 1º dia útil do
+            # período traz a 1ª vela inteira: fica.
             primeira = min(datas_do_payload)
-            out = [r for r in out if r["date"] != primeira]
+            if _vela_cortada(primeira, periodo):
+                out = [r for r in out if r["date"] != primeira]
         for r in out:
             r[CHAVE_BARRA_AGREGADA] = periodo
     return out
