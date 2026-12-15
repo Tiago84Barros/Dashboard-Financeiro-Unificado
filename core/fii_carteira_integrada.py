@@ -216,6 +216,112 @@ def mapa_de_correlacao(prices: pd.DataFrame, weights: Mapping[str, float],
             "media": media, "legenda": None if sem_janela else legenda}
 
 
+TITULO_RETROSPECTIVA_MERCADO = "Retrospectiva da seleção vs. mercado"
+DETALHE_RETROSPECTIVA_MERCADO = (
+    "Diagnóstico in-sample das posições atuais na mesma janela. Como estabilidade "
+    "histórica participa da seleção, este resultado não é evidência preditiva nem "
+    "substitui o backtest point-in-time.")
+CODIGO_RETROSPECTIVA_MERCADO = "fii.retrospectiva_in_sample"
+TITULO_CURVA_RISCO = "Risco × número de fundos"
+CURVA_RISCO_SEM_HISTORICO = ("Sem histórico suficiente entre os fundos selecionados "
+                             "para traçar a curva de risco.")
+CODIGO_CURVA_RISCO_SEM_HISTORICO = "tela.fii.curva_risco_sem_historico"
+EIXO_X_CURVA_RISCO = "Nº de fundos na carteira"
+EIXO_Y_CURVA_RISCO = "Volatilidade anual (%)"
+_CINZA_MERCADO = "#9CA3AF"
+_SUB_MERCADO = "#4A5568"
+
+
+def _retorno_anualizado(serie: pd.Series) -> float | None:
+    """Retorno composto anualizado; None com menos de 6 meses."""
+    limpa = serie.dropna()
+    if len(limpa) < 6:
+        return None
+    anos = len(limpa) / 12.0
+    acumulado = float((1 + limpa).prod() - 1)
+    return (1 + acumulado) ** (1 / anos) - 1 if anos > .5 else None
+
+
+def _volatilidade_anual(serie: pd.Series) -> float | None:
+    """Desvio-padrão mensal × √12; None com menos de 6 meses."""
+    limpa = serie.dropna()
+    return float(limpa.std(ddof=0) * (12 ** .5)) if len(limpa) >= 6 else None
+
+
+def retrospectiva_vs_mercado(weights: Mapping[str, float], returns: pd.DataFrame,
+                             market: pd.DataFrame) -> dict[str, Any] | None:
+    """"Retrospectiva da seleção vs. mercado": a seleção atual, o IFIX e a mediana.
+
+    ``returns`` são os retornos mensais da seleção (os de ``mapa_de_correlacao``)
+    e ``market`` os de ``load_mercado_retorno_mensal`` (colunas IFIX e Universo).
+    Devolve None com menos de 6 meses comuns a todos os fundos. A volatilidade do
+    IFIX sai junto porque a curva de risco a usa como referência.
+    """
+    port_cols = [ticker for ticker in weights if ticker in getattr(returns, "columns", [])]
+    common = returns[port_cols].dropna() if port_cols else pd.DataFrame()
+    if len(common) < 6:
+        return None
+    total = sum(weights[ticker] for ticker in port_cols) or 1.0
+    portfolio_return = sum(
+        common[ticker] * (weights[ticker] / total) for ticker in port_cols)
+    comparison = portfolio_return.rename("Carteira").to_frame()
+    if not market.empty:
+        comparison = comparison.join(market[["IFIX", "Universo"]], how="inner")
+    comparison = comparison.dropna(how="any")
+    portfolio_annual = (_retorno_anualizado(comparison["Carteira"])
+                        if not comparison.empty else None)
+    ifix_annual = _retorno_anualizado(comparison["IFIX"]) if "IFIX" in comparison else None
+    universe_annual = (_retorno_anualizado(comparison["Universo"])
+                       if "Universo" in comparison else None)
+    ifix_volatility = _volatilidade_anual(comparison["IFIX"]) if "IFIX" in comparison else None
+    alpha = (portfolio_annual - ifix_annual
+             if portfolio_annual is not None and ifix_annual is not None else None)
+    cards = [
+        _card("Seleção atual",
+              f"{portfolio_annual:.1%}" if portfolio_annual is not None else "—",
+              accent="#00C896", sub=f"a.a. · {len(comparison)} meses",
+              sub_color=_SUB_MERCADO),
+        _card("IFIX", f"{ifix_annual:.1%}" if ifix_annual is not None else "—",
+              accent=_CINZA_MERCADO, sub="índice de FIIs", sub_color=_SUB_MERCADO),
+        _card("Mercado (mediana)",
+              f"{universe_annual:.1%}" if universe_annual is not None else "—",
+              accent=_CINZA_MERCADO, sub="universo de FIIs", sub_color=_SUB_MERCADO),
+        _card("vs. IFIX", f"{alpha:+.1%}" if alpha is not None else "—",
+              accent="#00C896" if (alpha or 0) >= 0 else "#FC5C7D",
+              sub="retorno anualizado relativo", sub_color=_SUB_MERCADO),
+    ]
+    return {"cards": cards, "meses": len(comparison), "ifix_volatilidade": ifix_volatility}
+
+
+def curva_de_risco(returns: pd.DataFrame, weights: Mapping[str, float],
+                   ifix_volatilidade: float | None) -> dict[str, Any]:
+    """"Risco × número de fundos": a volatilidade da carteira parcial por nº de fundos.
+
+    ``sem_historico`` quando não há dois pontos na janela comum (a tela mostra
+    a lacuna). ``referencia`` é a volatilidade do IFIX, em %, para a linha
+    tracejada; a legenda traz a janela e o número efetivo de fundos.
+    """
+    from data_pipeline.market import fii as _fz
+
+    curve = _fz.risk_curve(returns, dict(weights)) if not returns.empty else []
+    if len(curve) < 2:
+        return {"sem_historico": True, "pontos": [], "referencia": None, "legenda": None}
+    months = int(curve[0].get("meses", 0))
+    invested = sum(weights.values())
+    effective = (_fz.effective_n({ticker: weight / invested for ticker, weight in weights.items()})
+                 if invested > 0 else None)
+    legenda = (
+        f"Efeito incremental da diversificação na mesma janela comum de {months} meses. "
+        f"Número efetivo: {effective:.1f} de {len(weights)}." if effective else
+        f"Efeito incremental da diversificação na mesma janela comum de {months} meses.")
+    referencia = (None if ifix_volatilidade is None else
+                  {"valor": ifix_volatilidade * 100,
+                   "rotulo": f"Vol. IFIX {ifix_volatilidade:.1%}"})
+    pontos = [{"n": int(ponto["n"]), "vol": float(ponto["vol"]) * 100} for ponto in curve]
+    return {"sem_historico": False, "pontos": pontos, "referencia": referencia,
+            "legenda": legenda}
+
+
 def candidatos_da_correlacao(pontuadas: list[dict], max_assets: int) -> list[str]:
     """Pool de correlação: o pool máximo do otimizador, tipo a tipo.
 

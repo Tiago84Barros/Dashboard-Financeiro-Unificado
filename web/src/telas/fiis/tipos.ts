@@ -348,6 +348,25 @@ export interface MontagemIntegrada {
   gravacao: GravacaoFii | null
   /** "Correlação entre os FIIs selecionados" (`_render_portfolio_correlation`). */
   correlacao: CorrelacaoIntegrada | null
+  /** "Retrospectiva da seleção vs. mercado" e "Risco × número de fundos". */
+  diagnosticos: DiagnosticosIntegrada | null
+}
+
+/** Diagnósticos do histórico da seleção (`_render_portfolio_history_diagnostics`). */
+export interface DiagnosticosIntegrada {
+  /** Null quando a seleção não tem 6 meses em comum: a tela não mostra os cartões. */
+  retrospectiva: { titulo: string; cards: CardIntegrada[]; detalhe: string } | null
+  curva: {
+    titulo: string
+    /** Lacuna quando não há dois pontos na janela comum. */
+    vazio: string | null
+    eixo_x: string
+    eixo_y: string
+    /** Volatilidade anual em %, por número de fundos. */
+    pontos: { n: number; vol: number }[]
+    referencia: { valor: number; rotulo: string } | null
+    legenda: string | null
+  }
 }
 
 /** O mapa de correlação da seleção. `vazio` traz a lacuna quando não há dois fundos com 12 meses. */

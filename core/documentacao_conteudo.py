@@ -1332,8 +1332,9 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "Os diagnósticos da seleção integrada, o download da revisão e o relatório do analista ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. "
+        "O download da revisão e o relatório do analista ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. "
         "O mapa de correlação entre os FIIs selecionados já está na tela web, com a mesma conta e a mesma ordem.",
+        "A Retrospectiva da seleção vs. mercado e o gráfico Risco × número de fundos também estão na tela web, com a mesma conta da tela legada.",
         "Carteira-Modelo e Lista de Diligência não são sinônimos: a primeira passou no "
         "portão de publicação, a segunda não — e a tela diz qual das duas você está vendo.",
         "A Carteira-modelo tem dois métodos de criação: Seleção integrada (padrão, com "

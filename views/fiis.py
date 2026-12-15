@@ -842,93 +842,43 @@ def _render_portfolio_correlation(weights: dict[str, float],
 def _render_portfolio_history_diagnostics(weights: dict[str, float],
                                           returns: pd.DataFrame) -> None:
     """Preserva comparação com o mercado e curva de diversificação histórica."""
-    port_cols = [ticker for ticker in weights if ticker in getattr(returns, "columns", [])]
-    common = returns[port_cols].dropna() if port_cols else pd.DataFrame()
-    market = _mr.load_mercado_retorno_mensal()
-
-    def annualized(series):
-        clean = series.dropna()
-        if len(clean) < 6:
-            return None
-        years = len(clean) / 12.0
-        cumulative = float((1 + clean).prod() - 1)
-        return (1 + cumulative) ** (1 / years) - 1 if years > .5 else None
-
-    def volatility(series):
-        clean = series.dropna()
-        return float(clean.std(ddof=0) * (12 ** .5)) if len(clean) >= 6 else None
-
-    ifix_volatility = None
-    if len(common) >= 6:
-        total = sum(weights[ticker] for ticker in port_cols) or 1.0
-        portfolio_return = sum(
-            common[ticker] * (weights[ticker] / total) for ticker in port_cols)
-        comparison = portfolio_return.rename("Carteira").to_frame()
-        if not market.empty:
-            comparison = comparison.join(market[["IFIX", "Universo"]], how="inner")
-        comparison = comparison.dropna(how="any")
-        portfolio_annual = annualized(comparison["Carteira"]) if not comparison.empty else None
-        ifix_annual = annualized(comparison["IFIX"]) if "IFIX" in comparison else None
-        universe_annual = annualized(comparison["Universo"]) if "Universo" in comparison else None
-        ifix_volatility = volatility(comparison["IFIX"]) if "IFIX" in comparison else None
-        alpha = (portfolio_annual - ifix_annual
-                 if portfolio_annual is not None and ifix_annual is not None else None)
-        st.markdown("#### Retrospectiva da seleção vs. mercado")
+    retro = _fci.retrospectiva_vs_mercado(weights, returns, _mr.load_mercado_retorno_mensal())
+    ifix_volatility = retro["ifix_volatilidade"] if retro else None
+    if retro:
+        st.markdown(f"#### {_fci.TITULO_RETROSPECTIVA_MERCADO}")
         cards = st.columns(4)
-        cards[0].markdown(_kpi_html(
-            "Seleção atual", f"{portfolio_annual:.1%}" if portfolio_annual is not None else "—",
-            accent="#00C896", sub=f"a.a. · {len(comparison)} meses", sub_color="#4A5568"),
-            unsafe_allow_html=True)
-        cards[1].markdown(_kpi_html(
-            "IFIX", f"{ifix_annual:.1%}" if ifix_annual is not None else "—",
-            accent="#9CA3AF", sub="índice de FIIs", sub_color="#4A5568"),
-            unsafe_allow_html=True)
-        cards[2].markdown(_kpi_html(
-            "Mercado (mediana)", f"{universe_annual:.1%}" if universe_annual is not None else "—",
-            accent="#9CA3AF", sub="universo de FIIs", sub_color="#4A5568"),
-            unsafe_allow_html=True)
-        cards[3].markdown(_kpi_html(
-            "vs. IFIX", f"{alpha:+.1%}" if alpha is not None else "—",
-            accent="#00C896" if (alpha or 0) >= 0 else "#FC5C7D",
-            sub="retorno anualizado relativo", sub_color="#4A5568"),
-            unsafe_allow_html=True)
+        for coluna, card in zip(cards, retro["cards"]):
+            coluna.markdown(_kpi_html(card["label"], card["value"], accent=card["accent"],
+                                      sub=card["sub"], sub_color=card["sub_color"]),
+                            unsafe_allow_html=True)
         detalhe_tecnico(
-            "Diagnóstico in-sample das posições atuais na mesma janela. Como estabilidade "
-            "histórica participa da seleção, este resultado não é evidência preditiva nem "
-            "substitui o backtest point-in-time.",
+            _fci.DETALHE_RETROSPECTIVA_MERCADO,
             codigo="fii.retrospectiva_in_sample")
 
-    st.markdown("#### Risco × número de fundos")
-    curve = _fz.risk_curve(returns, weights) if not returns.empty else []
-    if len(curve) < 2:
-        aviso_lacuna("Sem histórico suficiente entre os fundos selecionados para traçar a curva de risco.",
+    st.markdown(f"#### {_fci.TITULO_CURVA_RISCO}")
+    curva = _fci.curva_de_risco(returns, weights, ifix_volatility)
+    if curva["sem_historico"]:
+        aviso_lacuna(_fci.CURVA_RISCO_SEM_HISTORICO,
                      codigo="tela.fii.curva_risco_sem_historico")
         return
-    curve_frame = pd.DataFrame(curve)
-    curve_frame["Volatilidade anual (%)"] = curve_frame["vol"] * 100
+    curve_frame = pd.DataFrame(curva["pontos"]).rename(
+        columns={"vol": _fci.EIXO_Y_CURVA_RISCO})
     import plotly.express as px
-    figure = px.line(curve_frame, x="n", y="Volatilidade anual (%)", markers=True)
+    figure = px.line(curve_frame, x="n", y=_fci.EIXO_Y_CURVA_RISCO, markers=True)
     figure.update_traces(line_color="#00C896", marker_color="#00C896")
-    if ifix_volatility is not None:
+    if curva["referencia"] is not None:
         figure.add_hline(
-            y=ifix_volatility * 100, line_dash="dash", line_color="#FC5C7D",
-            annotation_text=f"Vol. IFIX {ifix_volatility:.1%}",
+            y=curva["referencia"]["valor"], line_dash="dash", line_color="#FC5C7D",
+            annotation_text=curva["referencia"]["rotulo"],
             annotation_position="top right", annotation_font_color="#FC5C7D")
     figure.update_layout(
         height=300, margin=dict(l=0, r=10, t=6, b=0),
-        xaxis=dict(title="Nº de fundos na carteira", dtick=1, tickmode="linear",
+        xaxis=dict(title=_fci.EIXO_X_CURVA_RISCO, dtick=1, tickmode="linear",
                    gridcolor="#1E2533"),
-        yaxis=dict(title="Volatilidade anual (%)", gridcolor="#1E2533"),
+        yaxis=dict(title=_fci.EIXO_Y_CURVA_RISCO, gridcolor="#1E2533"),
         plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
         font_color="#CBD5E0")
-    months = int(curve_frame["meses"].iloc[0]) if "meses" in curve_frame else 0
-    invested = sum(weights.values())
-    effective = (_fz.effective_n({ticker: weight / invested for ticker, weight in weights.items()})
-                 if invested > 0 else None)
-    st.caption(
-        f"Efeito incremental da diversificação na mesma janela comum de {months} meses. "
-        f"Número efetivo: {effective:.1f} de {len(weights)}." if effective else
-        f"Efeito incremental da diversificação na mesma janela comum de {months} meses.")
+    st.caption(curva["legenda"])
     st.plotly_chart(figure, width="stretch", key="fii_integrated_risk_curve")
 
 
