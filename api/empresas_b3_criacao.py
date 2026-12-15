@@ -18,7 +18,9 @@ carteiras do seletor de estratégia: a padrão "rota de valor"
 - o parecer qualitativo por IA fica desligado: a API nunca chama LLM; na
   Líder, o portão da Inteligência dos Ativos roda só pelas regras
   (``veredito.avaliar_acao_b3``);
-- a Líder sai sem a camada macro e sem o filtro nota + fatores, e diz isso.
+- a Líder sai sem o filtro nota + fatores, e diz isso; a camada macro nos
+  pesos é a da tela (``core.b3_lider_selecao.aplicar_macro``), com o modo
+  escolhido no controle "Influência da economia nos pesos da carteira".
 
 O botão **Salvar portfólio padrão** grava a carteira Líder que a tela
 mostrou: :func:`_bloco_salvar` guarda o que se grava em ``api.b3_gravacao``
@@ -338,13 +340,9 @@ def _safras(resultados: list[dict], precos: pd.DataFrame | None, universo: Any,
 
 # ── Estratégia "Líder de cada segmento" ─────────────────────────────────────
 
-AVISO_LIDER_MACRO = ("A camada macro não é aplicada na versão web; os pesos "
-                     "permanecem fundamentalistas.")
 FALHA_LIDER = "A carteira Líder não pôde ser montada agora."
 SEM_LIDER = "Nenhum líder identificado com os parâmetros atuais."
 MOTIVO_PADRAO_LIDER = "Líder do segmento"
-#: A web não aplica a camada macro: a carteira salva registra pesos fundamentalistas.
-MACRO_WEB = "fundamental"
 TITULO_LIQUIDEZ = "💧 Negociabilidade — troca de classe da mesma empresa"
 LEGENDA_LIQUIDEZ = (
     "O filtro de porte olha o valor de mercado da EMPRESA, que é o mesmo para "
@@ -494,9 +492,9 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
     ``core.b3_lider_selecao``.
 
     Diferenças de propósito: sem parecer qualitativo (``gate_quali=None``, a
-    web não chama IA), sem a camada macro e sem o filtro nota + fatores (que
-    na tela antiga vem desligado). O portão da Inteligência dos Ativos é o
-    mesmo, por regras."""
+    web não chama IA) e sem o filtro nota + fatores (que na tela antiga vem
+    desligado). O portão da Inteligência dos Ativos é o mesmo, por regras, e
+    a camada macro nos pesos também (``lider.aplicar_macro``)."""
     import core.b3_aprovacao_segmento as aprov
     import core.b3_lider_selecao as lider
     from core.b3_score_entrada import _CAP_DEF
@@ -507,7 +505,7 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         "titulo": f"📋 Empresas líderes para o próximo ano ({ano})",
         "legenda": f"Apenas segmentos aprovados · Para compra em {ano}",
         "ano": ano, "avisos": [], "cartoes": [], "liquidez": None,
-        "correlacao": None, "vazio": None, "salvar": None,
+        "correlacao": None, "vazio": None, "salvar": None, "macro": None,
     }
     try:
         resultados = list(geracao_b3.resultados or [])
@@ -562,6 +560,10 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         out["detalhes"].append(f"Líder: {type(exc).__name__}.")
         return secao
 
+    macro = None
+    if itens and limites.portfolio_viavel and not limites.relaxada:
+        macro = _macro_lider(itens, params, out)
+
     avisos = secao["avisos"]
     avisos.extend(limites.avisos_tetos)
     if itens and limites.relaxada:
@@ -585,7 +587,11 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
     if itens:
         avisos.append(AVISO_GATE_QUALI)
         if not limites.relaxada:
-            avisos.append(AVISO_LIDER_MACRO)
+            if macro is None or macro.snapshot is None:
+                avisos.append(lider.MACRO_INDISPONIVEL)
+            else:
+                secao["macro"] = {"contexto": lider.MACRO_NAO_PREVISAO,
+                                  "modo": str(params["macro_mode"])}
 
     if not itens:
         secao["vazio"] = SEM_LIDER
@@ -595,30 +601,67 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         "nome": str(it.get("nome") or it["tk"]),
         "setor": it.get("setor"), "segmento": it.get("segmento"),
         "peso": _num(it.get("peso")),
+        "peso_fundamental": _num(it.get("peso_fundamental")),
+        "impacto_macro": _num(it.get("macro_impact")),
         "motivos": [str(m) for m in (it.get("motivos") or [])] or [MOTIVO_PADRAO_LIDER],
     } for it in itens]
     secao["liquidez"] = _secao_liquidez(liq_trocas)
     if diversificar:
         secao["correlacao"] = _secao_correlacao(corr_log, corr_diag, threshold)
     secao["salvar"] = _bloco_salvar(geracao_b3, params, ano, resultados, aprovados,
-                                    itens, logs, corr_log, corr_diag, limites, out)
+                                    itens, logs, corr_log, corr_diag, limites, out,
+                                    macro=macro)
     return secao
+
+
+def _macro_lider(itens: list, params: Mapping[str, Any],
+                 out: dict[str, Any]) -> Any:
+    """A camada macro nos pesos da Líder, a mesma regra da tela.
+
+    Lê o contexto do Docker local ou do arquivo publicado
+    (``get_macro_source``), nunca do Supabase. Falha vira "sem camada
+    macro", nomeada em ``detalhes``; os avisos da projeção e a linha de
+    origem (fonte, corte, cobertura, giro) também vão para ``detalhes``, como
+    o Streamlit os manda para a aba Restrições."""
+    import core.b3_lider_selecao as lider
+    from core.b3_score_entrada import _CAP_DEF
+    from core.macro_data.database import descrever_fonte_macro, get_macro_source
+    from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
+    try:
+        macro = lider.aplicar_macro(
+            itens, modo=str(params["macro_mode"]), cap=_CAP_DEF,
+            teto_setor=float(params["teto_setor"]),
+            teto_ciclico=float(params["teto_ciclico"]),
+            fonte_macro=get_macro_source,
+            carregar_snapshot=load_portfolio_macro_snapshot)
+    except Exception as exc:  # noqa: BLE001 -- sem a camada, os pesos ficam os de antes
+        _log.warning("Camada macro da Líder indisponível", exc_info=True)
+        out["detalhes"].append(f"Camada macro da Líder: {type(exc).__name__}.")
+        return None
+    for aviso in macro.avisos:
+        out["detalhes"].append(lider.PREFIXO_PROJECAO + aviso)
+    if macro.snapshot is not None:
+        out["detalhes"].append(lider.texto_macro_fonte(
+            macro, descrever_fonte_macro(macro.fonte)))
+    return macro
 
 
 def _bloco_salvar(geracao_b3: Any, params: Mapping[str, Any], ano: int,
                   resultados: list, aprovados: list, itens: list, logs: Any,
                   corr_log: list, corr_diag: Mapping[str, Any], limites: Any,
-                  out: dict[str, Any]) -> dict[str, Any] | None:
+                  out: dict[str, Any], *, macro: Any = None) -> dict[str, Any] | None:
     """O bloco do botão **Salvar portfólio padrão**, com o que se grava.
 
     Os parâmetros e as métricas saem de ``core.b3_carteira_gravacao``, a regra
     da tela antiga. Diferenças de propósito, gravadas como foram: sem parecer
-    qualitativo (``qualitative_gate`` falso), sem o filtro nota + fatores e
-    sem a camada macro -- os pesos são os fundamentalistas, então o modo macro
-    gravado é ``fundamental``."""
+    qualitativo (``qualitative_gate`` falso) e sem o filtro nota + fatores.
+    A camada macro grava como a tela: o modo escolhido e, quando ela rodou, o
+    contexto, a cobertura e o giro."""
     from core.b3_score_entrada import _CAP_DEF
     if not itens:
         return None
+    snapshot = macro.snapshot if macro is not None else None
+    turnover = macro.turnover if macro is not None else 0.0
     try:
         params_modelo = _bgr.params_modelo(
             cap=_CAP_DEF, ano=ano, thr_selic=params["thr_selic_pct"],
@@ -633,8 +676,11 @@ def _bloco_salvar(geracao_b3: Any, params: Mapping[str, Any], ano: int,
             filtro_nf_log=[], quali_log=logs.quali, intel_log=logs.intel,
             diversificar_corr=bool(params["diversificar_corr"]),
             corr_threshold=params["corr_threshold"], corr_alpha=params["corr_alpha"],
-            corr_log=corr_log, macro_mode=MACRO_WEB)
-        metrics_modelo = _bgr.metrics_modelo(itens, aprovados, corr_diag)
+            corr_log=corr_log, macro_mode=str(params["macro_mode"]),
+            macro_snapshot=snapshot, macro_turnover=turnover)
+        metrics_modelo = _bgr.metrics_modelo(itens, aprovados, corr_diag,
+                                             macro_snapshot=snapshot,
+                                             macro_turnover=turnover)
         return _b3_gravacao.bloco(
             itens, aprovados, params_modelo, metrics_modelo,
             nome=_bgr.nome_modelo(ano), viavel=limites.portfolio_viavel,

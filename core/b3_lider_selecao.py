@@ -17,7 +17,9 @@ A ordem dos passos é a de sempre:
 3. piso de negociabilidade por classe (``aplicar_liquidez``);
 4. diversificação por correlação e reponderação min-variance
    (``aplicar_correlacao``);
-5. limite por ativo e tetos de setor e de ciclo (``aplicar_limites``).
+5. limite por ativo e tetos de setor e de ciclo (``aplicar_limites``);
+6. a camada macro nos pesos, de novo projetada nos mesmos tetos
+   (``aplicar_macro``), só na carteira viável e dentro dos limites.
 
 O parecer de LLM fica de fora daqui: é pago, e a web não o chama. Quem
 quiser o portão passa ``gate_quali``; sem ele, o passo não roda.
@@ -919,6 +921,99 @@ def aplicar_limites(
     if relaxados and proximos_uniq:
         normalizar_pesos_relaxados(proximos_uniq)
     return ResultadoLimites(viavel, required, relaxados, avisos)
+
+
+@dataclass
+class ResultadoMacro:
+    """O que a camada macro fez nos pesos da Líder.
+
+    ``snapshot`` ``None`` quer dizer que ela não rodou (sem fonte ou erro de
+    leitura): os pesos ficaram os fundamentalistas e ``turnover`` é zero."""
+    snapshot: object | None = None
+    fonte: object | None = None
+    turnover: float = 0.0
+    #: Avisos da projeção nos tetos, como ``apply_b3_macro`` os dá; a tela e
+    #: a web os mostram com o prefixo ``PREFIXO_PROJECAO``.
+    avisos: list[str] = field(default_factory=list)
+
+
+PREFIXO_PROJECAO = "Projeção macro: "
+MACRO_INDISPONIVEL = ("Camada macro indisponível (sem Docker local e sem arquivo "
+                      "publicado recente); os pesos permanecem fundamentalistas.")
+MACRO_NAO_PREVISAO = "O ajuste macro não é previsão."
+
+
+def texto_macro_fonte(resultado: ResultadoMacro, rotulo_fonte: str) -> str:
+    """A linha de origem da camada macro: fonte, corte, cobertura e giro."""
+    snap = resultado.snapshot
+    return (f"{rotulo_fonte} · corte {snap.as_of:%d/%m/%Y %H:%M UTC} · "
+            f"cobertura {snap.coverage:.0%} · "
+            f"turnover macro {resultado.turnover:.1%}.")
+
+
+def aplicar_macro(
+    proximos_uniq: list[dict],
+    *,
+    modo: str,
+    cap: float,
+    teto_setor: float,
+    teto_ciclico: float,
+    fonte_macro: Callable[[], object | None],
+    carregar_snapshot: Callable[..., object],
+) -> ResultadoMacro:
+    """Camada macro nos pesos da Líder, igual na tela e na web.
+
+    Roda depois da correlação e dos limites e projeta de novo nos mesmos
+    tetos: o contexto não escolhe empresas nem enfraquece restrições. Quem
+    chama decide se a carteira é elegível (viável e fora da rota relaxada).
+
+    ``fonte_macro`` e ``carregar_snapshot`` chegam de fora porque a tela os
+    importa no próprio módulo (e os testes os trocam lá). Erro de banco ou de
+    dado (``SQLAlchemyError``/``ValueError``) vira "sem camada macro"; os
+    itens ganham ``peso_fundamental``, ``macro_impact``,
+    ``macro_score_adjustment`` e ``score_contextual``, que a carteira salva
+    grava."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    resultado = ResultadoMacro()
+    if not proximos_uniq:
+        return resultado
+    fonte = fonte_macro()
+    resultado.fonte = fonte
+    if fonte is None:
+        return resultado
+    try:
+        snapshot = carregar_snapshot(
+            fonte, asset_class="b3",
+            assets={item["tk"]: item["setor"] for item in proximos_uniq})
+    except (SQLAlchemyError, ValueError):
+        _log.warning("Contexto macro da Líder indisponível", exc_info=True)
+        return resultado
+    if snapshot is None:
+        return resultado
+    from core.macro_data.b3_weights import apply_b3_macro
+
+    base = {item["tk"]: float(item.get("peso") or 0.0) for item in proximos_uniq}
+    frame = apply_b3_macro(
+        pd.DataFrame([{
+            "symbol": item["tk"], "sector": item["setor"], "weight": item["peso"],
+            "score": item.get("score", 0.0),
+        } for item in proximos_uniq]),
+        snapshot.impacts, mode=modo,
+        cap=cap, sector_cap=float(teto_setor), cyclical_cap=float(teto_ciclico),
+    )
+    proposto = dict(zip(frame["symbol"], frame["weight"]))
+    resultado.avisos = [str(w) for w in frame.attrs.get("macro_warnings", [])]
+    resultado.turnover = 0.5 * sum(abs(float(proposto[tk]) - base[tk]) for tk in base)
+    meta = frame.set_index("symbol").to_dict("index")
+    for item in proximos_uniq:
+        item["peso_fundamental"] = base[item["tk"]]
+        item["peso"] = float(proposto[item["tk"]])
+        item["macro_impact"] = meta[item["tk"]].get("macro_impact")
+        item["macro_score_adjustment"] = meta[item["tk"]].get("macro_score_adjustment")
+        item["score_contextual"] = meta[item["tk"]].get("contextual_score")
+    resultado.snapshot = snapshot
+    return resultado
 
 
 def texto_relaxada(proximos_uniq: list[dict], limites_relaxados: list[str]) -> str:

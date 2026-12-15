@@ -396,6 +396,7 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
       <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
       <Avisos avisos={s.avisos} />
       {s.vazio && <p className="mt-3 text-sm" style={suave}><TextoSimples texto={s.vazio} /></p>}
+      {s.macro && <p className="mt-3 text-xs" style={suave} data-testid="lider-macro">{s.macro.contexto}</p>}
       {s.cartoes.length > 0 && (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {s.cartoes.map((c) => (
@@ -411,6 +412,11 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
               <ul className="mt-2 text-xs">
                 {c.motivos.map((m, i) => <li key={i}>• {m}</li>)}
               </ul>
+              {s.macro && c.peso_fundamental !== null && (
+                <div className="mt-2 text-xs" style={suave} data-testid={`lider-fundamental-${c.ticker}`}>
+                  Sem o ajuste da economia: {percentualDeFracao(c.peso_fundamental)}
+                </div>
+              )}
               <div className="mt-2 text-xs" style={suave}>Para compra em {s.ano}</div>
             </li>
           ))}

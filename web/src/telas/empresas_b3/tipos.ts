@@ -273,7 +273,16 @@ export interface LiderB3 {
   legenda: string
   ano: number
   avisos: string[]
-  cartoes: { ticker: string; nome: string; setor: string | null; segmento: string | null; peso: number | null; motivos: string[] }[]
+  cartoes: {
+    ticker: string; nome: string; setor: string | null; segmento: string | null; peso: number | null
+    /** O peso antes do ajuste pela economia; igual a `peso` sem a camada macro. */
+    peso_fundamental: number | null
+    /** null quando a camada macro não rodou. */
+    impacto_macro: number | null
+    motivos: string[]
+  }[]
+  /** A camada macro aplicada aos pesos (a mesma regra da tela antiga); null quando não rodou. */
+  macro: { contexto: string; modo: string } | null
   /** Troca de classe da mesma empresa: um par de cartões (saiu, entrou) por troca. */
   liquidez: { titulo: string; legenda: string; cartoes: CartaoRotaB3[]; rodape: string } | null
   /** null quando a diversificação por correlação está desligada. */
