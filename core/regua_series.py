@@ -117,12 +117,14 @@ def carregar_indices(engine) -> dict[str, pd.Series]:
                 "WHERE ticker = :t AND source = :f ORDER BY date"),
                 c, params={"t": nome, "f": fonte})
             out[nome] = retornos_de_niveis(df.set_index("date")["close"])
+        # Níveis ajustados, e não o ``total_return`` gravado: este vem de um
+        # LAG sobre as observações disponíveis, e um mês faltando viraria a
+        # variação de dois meses gravada como um. `retornos_de_niveis` põe o
+        # calendário mensal antes de variar.
         spy = pd.read_sql(text(
-            "SELECT month_end, total_return FROM market_us.prices_monthly "
-            "WHERE symbol = 'SPY' ORDER BY month_end"), c)
-        r_usd = pd.Series(spy["total_return"].astype(float).values,
-                          index=_fim_de_mes(spy["month_end"]))
-        r_usd = r_usd.groupby(level=0).last()
+            "SELECT month_end, adjusted_close FROM market_us.prices_monthly "
+            "WHERE symbol = 'SPY' AND adjusted_close > 0 ORDER BY month_end"), c)
+        r_usd = retornos_de_niveis(spy.set_index("month_end")["adjusted_close"])
         out["SP500_USD"] = r_usd
         mensal = pd.read_sql(text(
             'SELECT data, "Cambio_Final" AS fx FROM public.info_economica_mensal '
