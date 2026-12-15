@@ -1,4 +1,4 @@
-import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
@@ -15,9 +15,11 @@ interface Props {
   altura?: number
   /** Valores da linha de dados mostrados só na dica, sem virar série. */
   extrasTooltip?: ExtraTooltip[]
+  /** Linha horizontal tracejada de referência (ex.: a volatilidade do IFIX), com rótulo. */
+  referencia?: { valor: number; rotulo: string; cor?: string }
 }
 
-export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, altura = 300, extrasTooltip }: Props) {
+export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, altura = 300, extrasTooltip, referencia }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -29,6 +31,10 @@ export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moed
           <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
           <Legend />
+          {referencia && (
+            <ReferenceLine y={referencia.valor} ifOverflow="extendDomain" strokeDasharray="6 4" stroke={referencia.cor ?? "var(--texto-suave)"}
+                           label={{ value: referencia.rotulo, fill: referencia.cor ?? "var(--texto-suave)", position: "insideTopRight" }} />
+          )}
           {series.map((s, i) => {
             const cor = s.cor ?? corCategoria(i)
             return s.area ? (

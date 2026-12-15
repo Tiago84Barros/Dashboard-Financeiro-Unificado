@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { useFiltroUrl } from "@/kit/Filtros"
@@ -37,14 +37,20 @@ function Botoes({ rotulo, opcoes, valor, aoEscolher }: { rotulo: string; opcoes:
   )
 }
 
-function Detalhe({ texto }: { texto: string }) {
+function Detalhe({ texto }: { texto: string | string[] }) {
+  const textos = (Array.isArray(texto) ? texto : [texto]).filter(Boolean)
+  if (textos.length === 0) return null
   return (
     <details className="mt-2 text-xs" style={suave}>
       <summary className="cursor-pointer">Detalhe técnico</summary>
-      <p className="mt-1">{texto}</p>
+      {textos.map((t) => <p key={t} className="mt-1">{t}</p>)}
     </details>
   )
 }
+
+/** Cartões centralizados na tela: largura fixa e a sobra dividida dos dois lados. */
+const GRADE_CENTRADA = "flex flex-wrap justify-center gap-3"
+const CELULA_CENTRADA = "w-full sm:w-[15rem]"
 
 // ── Evolução Patrimonial ──
 
@@ -95,17 +101,21 @@ function Evolucao({ e }: { e: EvolucaoHist }) {
   const linhas = [...pontos].reverse()
   return (
     <Secao titulo={titulo} subtitulo={subtitulo}>
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
+      <div className={GRADE_CENTRADA}>
         {e.cartoes.map((k, i) => (
-          <KpiCard key={k.id} id={`hist-${k.id}`} titulo={k.titulo} valor={valorKpi(k)} detalhe={k.detalhe} tom={k.tom} atrasoMs={i * 40} />
+          <div key={k.id} className={CELULA_CENTRADA}>
+            <KpiCard id={`hist-${k.id}`} titulo={k.titulo} valor={valorKpi(k)} detalhe={k.detalhe} tom={k.tom} atrasoMs={i * 40} />
+          </div>
         ))}
       </div>
       {e.parcelas && (
         <>
-          <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
+          <div className={`mt-3 ${GRADE_CENTRADA}`}>
             {e.parcelas.parcelas.map((p, i) => (
-              <KpiCard key={p.id} id={`hist-${p.id}`} titulo={p.titulo} valor={p.valor === null ? "—" : moeda(p.valor)}
-                       detalhe={p.detalhe} tom={p.tom} atrasoMs={i * 40} />
+              <div key={p.id} className={CELULA_CENTRADA}>
+                <KpiCard id={`hist-${p.id}`} titulo={p.titulo} valor={p.valor === null ? "—" : moeda(p.valor)}
+                         detalhe={p.detalhe} tom={p.tom} atrasoMs={i * 40} />
+              </div>
             ))}
           </div>
           <p className="mt-2 text-xs" style={suave}>{e.parcelas.legenda}</p>
@@ -122,8 +132,9 @@ function Evolucao({ e }: { e: EvolucaoHist }) {
                       extrasTooltip={[{ chave: "proventos", nome: "Proventos acumulados" }]} />
         <Tabela rotulo="Valor de mercado por período" colunas={COLUNAS_PERIODO} linhas={linhas} idLinha={(l) => l.rotulo} alturaMax={300} />
       </div>
-      {e.procedencia && <Detalhe texto={e.procedencia.texto} />}
-      <p className="mt-3 text-xs" style={suave}>{e.legenda_crescimento}</p>
+      {/* Sob o gráfico não fica letra miúda solta: a legenda do crescimento e a
+          procedência dividem o mesmo "Detalhe técnico", fechado. */}
+      <Detalhe texto={[e.legenda_crescimento, e.procedencia?.texto ?? ""]} />
       {e.avisos.map((a) => (
         <div key={a.codigo + a.texto}>
           <Avisos avisos={[a.texto]} />
@@ -171,9 +182,22 @@ function Proventos({ h }: { h: HistoricoInvest["proventos"] }) {
 const PADRAO_PERIODO = "Todo o histórico"
 const LIMPO = "-"
 
+/** A lista de ativos fica fechada: a tela mostra os que estão no gráfico e o
+ *  usuário abre a lista só para escolher outros. */
 function ListaAtivos({ opcoes, marcados, aoMudar }: { opcoes: string[]; marcados: string[]; aoMudar: (n: string[]) => void }) {
+  const [aberta, setAberta] = useState(false)
   return (
-    <fieldset className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-xs" style={suave}>No gráfico:</span>
+        <span>{marcados.length > 0 ? marcados.join(", ") : "nenhum ativo"}</span>
+        <button type="button" aria-expanded={aberta} aria-controls="lista-ativos-prov" onClick={() => setAberta(!aberta)}
+                className="rounded-md border px-2.5 py-1 text-sm" style={estiloCampo}>
+          {aberta ? "Fechar a lista" : `Escolher ativos (${marcados.length} de ${opcoes.length})`}
+        </button>
+      </div>
+      {aberta && (
+    <fieldset id="lista-ativos-prov" className="mt-2 min-w-0">
       <legend className="text-xs" style={suave}>Ativos</legend>
       <div className="flex max-h-28 flex-wrap gap-x-3 gap-y-1 overflow-auto text-sm">
         {opcoes.map((t) => (
@@ -185,6 +209,8 @@ function ListaAtivos({ opcoes, marcados, aoMudar }: { opcoes: string[]; marcados
         ))}
       </div>
     </fieldset>
+      )}
+    </div>
   )
 }
 
@@ -221,7 +247,10 @@ function Resultado({ d, tipoGrafico }: { d: ProventosAtivo; tipoGrafico: string 
 function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba: string[] }) {
   const [situacao, gravarSituacao] = useFiltroUrl("situacao_prov", "Todos", base.situacoes)
   const periodos = [PADRAO_PERIODO, ...base.anos.map(String)]
-  const [periodo, gravarPeriodo] = useFiltroUrl("periodo_prov", PADRAO_PERIODO, periodos)
+  // Abre no ano mais recente com provento (o ano corrente, quando já pagou algo);
+  // "Todo o histórico" segue na lista.
+  const anoPadrao = base.anos.length > 0 ? String(Math.max(...base.anos)) : PADRAO_PERIODO
+  const [periodo, gravarPeriodo] = useFiltroUrl("periodo_prov", anoPadrao, periodos)
   const [agrupUrl, gravarAgrup] = useFiltroUrl("agrup_prov", "Anual", ["Anual", "Mensal"])
   const [grafico, gravarGrafico] = useFiltroUrl("grafico_prov", "lado", ["lado", "empilhado", "linhas"])
   // "" = nunca mexeu (a API usa os 5 maiores); "-" = o usuário limpou tudo; senão, a lista.

@@ -54,7 +54,7 @@ describe("Análise › Posições da Carteira", () => {
     expect(await screen.findByTestId("pos-rodape")).not.toHaveTextContent("Indisponível agora")
   })
 
-  it("botão de cards começa desligado; ao clicar mostra classe, 11 métricas e grava cards=1", async () => {
+  it("botão de cards começa desligado; ao clicar mostra classe, cartão enxuto e grava cards=1", async () => {
     montar()
     const botao = await screen.findByRole("button", { name: "Ver posições em cards, por classe" })
     expect(botao).toHaveAttribute("aria-pressed", "false")
@@ -63,7 +63,17 @@ describe("Análise › Posições da Carteira", () => {
     await vi.waitFor(() => expect(botao).toHaveAttribute("aria-pressed", "true"))
     const classe = await screen.findByTestId("classe-Ações")
     expect(classe).toHaveTextContent("1 ativo · R$ 1.200,00 · 25.0% da carteira · Ret. s/ custo ▲ 20.00%")
-    expect(within(screen.getByTestId("card-AAAA3")).getAllByTestId("card-metrica")).toHaveLength(11)
+    const card = screen.getByTestId("card-AAAA3")
+    expect(within(card).getAllByTestId("card-metrica").map((m) => m.textContent)).toEqual(
+      ["Métrica 1valor 1", "Métrica 6valor 6", "Métrica 8valor 8"])
+    const expandir = within(card).getByTestId("card-expandir")
+    expect(expandir).toHaveTextContent("Ver tudo (11)")
+    expect(expandir).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(expandir)
+    expect(within(card).getAllByTestId("card-metrica")).toHaveLength(11)
+    expect(expandir).toHaveTextContent("Ver menos")
+    fireEvent.click(expandir)
+    expect(within(card).getAllByTestId("card-metrica")).toHaveLength(3)
     expect(window.location.hash).toContain("cards=1")
     fireEvent.click(botao)
     await vi.waitFor(() => expect(screen.queryByTestId("classe-Ações")).toBeNull())
@@ -77,6 +87,8 @@ describe("Análise › Posições da Carteira", () => {
     expect(card.textContent!.indexOf("Empresa AAAA3")).toBeLessThan(card.textContent!.indexOf("Métrica 1"))
     expect(within(card).getByTestId("card-classe")).toHaveTextContent("x")
     expect(within(card).getByTestId("card-classe").className).toContain("uppercase")
+    expect(within(card).queryByTestId("card-ponto")).toBeNull()
+    fireEvent.click(within(card).getByTestId("card-expandir"))
     const pontos = within(card).getAllByTestId("card-ponto")
     expect(pontos).toHaveLength(1)
     expect(pontos[0].style.background).toContain("var(--cor-positivo)")

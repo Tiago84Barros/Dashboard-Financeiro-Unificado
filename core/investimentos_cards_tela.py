@@ -70,6 +70,11 @@ def _quantidade_texto(q: float) -> str:
             else f"{q:,.0f}".replace(",", "."))
 
 
+# Posições, na lista ``metricas`` de ``card_ativo``, de "Peso na carteira",
+# "Valor de mercado atual" e "Retorno mercado/custo".
+_METRICAS_RESUMO = frozenset({0, 5, 7})
+
+
 def card_ativo(pos: dict, renda: float, renda_disponivel: bool = True) -> dict[str, Any]:
     """Card de uma posição. ``renda_disponivel=False`` (proventos falharam) mostra
     renda "Indisponível" e "—" no yield e no resultado com renda, nunca zero."""
@@ -153,8 +158,12 @@ def card_ativo(pos: dict, renda: float, renda_disponivel: bool = True) -> dict[s
         "iniciais": pos["ticker"][:5],
         "classe": pos["classe"],
         "cor": pos["cor"],
-        "metricas": [{"rotulo": r, "valor": v, "tom": t, "eh_cotacao": r == cotacao["rotulo"]}
-                     for r, v, t in metricas],
+        # ``resumo`` marca as três linhas que o cartão enxuto da tela web mostra
+        # antes de o usuário pedir o cartão inteiro (anotação de 15/12/2026):
+        # quanto pesa, quanto vale e quanto rendeu sobre o custo.
+        "metricas": [{"rotulo": r, "valor": v, "tom": t, "eh_cotacao": r == cotacao["rotulo"],
+                      "resumo": i in _METRICAS_RESUMO}
+                     for i, (r, v, t) in enumerate(metricas)],
         "cotacao": cotacao,
     }
 

@@ -35,7 +35,6 @@ function Conteudo({ r }: { r: RiscoDisponivel }) {
           <KpiCard key={c.id} id={`risco-${c.id}`} titulo={c.titulo} valor={c.valor} detalhe={c.detalhe} tom={c.tom} atrasoMs={i * 40} />
         ))}
       </div>
-      <p className="mt-3 text-xs" style={suave}>{r.legenda}</p>
       <div role="note" aria-label="Alerta de queda" data-tom={r.alerta.tom} className="mt-2 rounded-r-md border-l-4 px-3 py-2 text-sm"
            style={{ borderColor: corDoTom(r.alerta.tom), background: "var(--cartao)" }}>
         {r.alerta.texto}
@@ -43,6 +42,8 @@ function Conteudo({ r }: { r: RiscoDisponivel }) {
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer font-semibold">📖 Como ler estes números, com os valores da sua carteira</summary>
         <div className="mt-2 space-y-3">
+          {/* A legenda dos cartões mora aqui, recolhida com as explicações. */}
+          <p className="text-xs" style={suave}>{r.legenda}</p>
           {r.explicacoes.map((e) => (
             <div key={e.titulo}>
               <h4 className="font-semibold">{e.titulo}</h4>

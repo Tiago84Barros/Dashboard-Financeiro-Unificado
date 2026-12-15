@@ -317,8 +317,8 @@ def test_correlacao_sem_janela_vira_texto_da_lacuna(monkeypatch):
                         lambda tickers: pd.DataFrame(
                             {t: [100.0 + j for j in range(5)] for t in tickers},
                             index=pd.date_range("2024-01-31", periods=5, freq="ME")))
-    corr = integrada._correlacao([{"ticker": "AAAA11", "weight": .5, "tipo": "tijolo"},
-                                  {"ticker": "BBBB11", "weight": .5, "tipo": "papel"}])
+    corr = integrada._correlacao(integrada._mapa([{"ticker": "AAAA11", "weight": .5, "tipo": "tijolo"},
+                                  {"ticker": "BBBB11", "weight": .5, "tipo": "papel"}]))
     assert corr["vazio"] == integrada._fci.CORRELACAO_SEM_JANELA
     assert corr["ativos"] == [] and corr["valores"] == [] and corr["legenda"] is None
 
@@ -331,10 +331,63 @@ def test_correlacao_da_api_igual_a_conta_do_core(monkeypatch):
                         lambda tickers: precos.reindex(columns=list(tickers)))
     items = [{"ticker": "AAAA11", "weight": .4, "tipo": "tijolo"},
              {"ticker": "BBBB11", "weight": .6, "tipo": "tijolo"}]
-    corr = integrada._correlacao(items)
+    corr = integrada._correlacao(integrada._mapa(items))
     mapa = integrada._fci.mapa_de_correlacao(precos, {"AAAA11": .4, "BBBB11": .6},
                                              {"AAAA11": "tijolo", "BBBB11": "tijolo"})
     assert corr["ativos"] == ["BBBB11", "AAAA11"] == list(mapa["corr"].index)
     assert corr["valores"] == [[round(float(v), 4) for v in linha]
                                for linha in mapa["corr"].to_numpy()]
     assert corr["legenda"] == mapa["legenda"]
+
+
+def test_montagem_traz_os_diagnosticos_da_tela(monkeypatch):
+    """Retrospectiva vs. mercado e curva de risco saem da mesma conta da tela."""
+    _universo(monkeypatch, "full")
+    datas = pd.date_range("2022-01-31", periods=36, freq="ME")
+    mercado = pd.DataFrame({"IFIX": [0.006 + 0.004 * ((j % 3) - 1) for j in range(36)],
+                            "Universo": [0.005 + 0.002 * ((j % 2) - .5) for j in range(36)]},
+                           index=datas)
+    monkeypatch.setattr(integrada._mr, "load_mercado_retorno_mensal", lambda: mercado)
+    out = integrada.montar_integrada(_prefs())
+    diag = out["diagnosticos"]
+    retro, curva = diag["retrospectiva"], diag["curva"]
+    assert retro["titulo"] == "Retrospectiva da seleção vs. mercado"
+    assert [c["label"] for c in retro["cards"]] == [
+        "Seleção atual", "IFIX", "Mercado (mediana)", "vs. IFIX"]
+    assert retro["detalhe"] == integrada._fci.DETALHE_RETROSPECTIVA_MERCADO
+    assert curva["titulo"] == "Risco × número de fundos" and curva["vazio"] is None
+    assert curva["referencia"]["rotulo"].startswith("Vol. IFIX ")
+    assert curva["legenda"].startswith("Efeito incremental da diversificação")
+    pesos = {linha["Ticker"]: linha["Peso"] for linha in out["tabela"]["linhas"]}
+    assert [p["n"] for p in curva["pontos"]] == list(range(1, len(curva["pontos"]) + 1))
+    assert len(curva["pontos"]) <= len(pesos)
+
+
+def test_diagnosticos_da_api_iguais_a_conta_do_core(monkeypatch):
+    datas = pd.date_range("2023-01-31", periods=18, freq="ME")
+    retornos = pd.DataFrame({"AAAA11": [0.01 + 0.003 * ((j % 3) - 1) for j in range(18)],
+                             "BBBB11": [0.008 - 0.004 * ((j % 2) - .5) for j in range(18)]},
+                            index=datas)
+    mercado = pd.DataFrame({"IFIX": [0.007 + 0.005 * ((j % 2) - .5) for j in range(18)],
+                            "Universo": [0.006] * 18}, index=datas)
+    monkeypatch.setattr(integrada._mr, "load_mercado_retorno_mensal", lambda: mercado)
+    items = [{"ticker": "AAAA11", "weight": .4, "tipo": "tijolo"},
+             {"ticker": "BBBB11", "weight": .6, "tipo": "tijolo"}]
+    diag = integrada._diagnosticos(items, retornos)
+    pesos = {"AAAA11": .4, "BBBB11": .6}
+    retro = integrada._fci.retrospectiva_vs_mercado(pesos, retornos, mercado)
+    curva = integrada._fci.curva_de_risco(retornos, pesos, retro["ifix_volatilidade"])
+    assert diag["retrospectiva"]["cards"] == retro["cards"]
+    assert diag["curva"]["pontos"] == [{"n": p["n"], "vol": round(p["vol"], 4)}
+                                       for p in curva["pontos"]]
+    assert diag["curva"]["referencia"] == curva["referencia"]
+    assert diag["curva"]["legenda"] == curva["legenda"]
+
+
+def test_diagnosticos_sem_historico_viram_texto_da_lacuna(monkeypatch):
+    monkeypatch.setattr(integrada._mr, "load_mercado_retorno_mensal", lambda: pd.DataFrame())
+    diag = integrada._diagnosticos([{"ticker": "AAAA11", "weight": 1.0, "tipo": "tijolo"}],
+                                   pd.DataFrame())
+    assert diag["retrospectiva"] is None
+    assert diag["curva"]["vazio"] == integrada._fci.CURVA_RISCO_SEM_HISTORICO
+    assert diag["curva"]["pontos"] == [] and diag["curva"]["legenda"] is None

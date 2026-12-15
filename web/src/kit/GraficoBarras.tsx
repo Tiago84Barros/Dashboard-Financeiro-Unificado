@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
@@ -23,9 +23,13 @@ interface Props {
   sinal?: boolean
   /** Valores da linha de dados mostrados só na dica, sem virar série. */
   extrasTooltip?: ExtraTooltip[]
+  /** Uma série só: cada barra com a cor da sua linha (`cor` do dado ou a da
+   *  posição), a mesma regra da GraficoPizza, para os dois gráficos lado a
+   *  lado falarem a mesma língua. A legenda some: a cor já nomeia a barra. */
+  coresPorCategoria?: boolean
 }
 
-export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip }: Props) {
+export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip, coresPorCategoria = false }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -46,14 +50,18 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
             </>
           )}
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
-          <Legend />
+          {!coresPorCategoria && <Legend />}
           {referencia && !horizontal && (
-            <ReferenceLine y={referencia.valor} strokeDasharray="6 4" stroke="var(--texto-suave)"
+            <ReferenceLine y={referencia.valor} ifOverflow="extendDomain" strokeDasharray="6 4" stroke="var(--texto-suave)"
                            label={{ value: referencia.rotulo, fill: "var(--texto-suave)", position: "insideTopRight" }} />
           )}
           {series.map((s, i) => (
             <Bar key={s.chave} dataKey={s.chave} name={s.nome} fill={s.cor ?? corCategoria(i)}
-                 stackId={empilhado ? "pilha" : undefined} isAnimationActive={!menosMovimento} />
+                 stackId={empilhado ? "pilha" : undefined} isAnimationActive={!menosMovimento}>
+              {coresPorCategoria && i === 0 && dados.map((d, j) => (
+                <Cell key={String(d[categoria] ?? j)} fill={typeof d.cor === "string" && d.cor ? d.cor : corCategoria(j)} />
+              ))}
+            </Bar>
           ))}
         </BarChart>
       </ResponsiveContainer>

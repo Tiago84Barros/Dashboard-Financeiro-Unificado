@@ -79,8 +79,7 @@ proteger_logger(_log)
 
 AVISO_FALHA_INESPERADA = "A Seleção integrada não pôde ser montada agora."
 NOTA_FORA_DA_WEB = (
-    "O download da revisão e os diagnósticos \"Retrospectiva da seleção vs. mercado\" e "
-    "\"Risco × número de fundos\" seguem no modo legado (Streamlit), na aba 💼 "
+    "O download da revisão segue no modo legado (Streamlit), na aba 💼 "
     "Carteira-modelo da Seleção de FIIs."
 )
 NOTA_DEMORA = (
@@ -512,21 +511,25 @@ def _saida_vazia() -> dict:
         "publicavel": None, "macro": None, "tabela": None, "kpis": None,
         "nota_parcial": None, "cenarios": None, "composicao": None, "criterio": None,
         "explicacoes": None, "nota_fora_da_web": NOTA_FORA_DA_WEB, "selecao": None,
-        "conversa": None, "gravacao": None, "correlacao": None,
+        "conversa": None, "gravacao": None, "correlacao": None, "diagnosticos": None,
     }
 
 
-def _correlacao(items: list[dict]) -> dict[str, Any]:
+def _mapa(items: list[dict]) -> dict[str, Any]:
+    """Os retornos e a matriz da seleção, com os mesmos preços da tela."""
+    weights = {item["ticker"]: item["weight"] for item in items}
+    tipos = {item["ticker"]: item["tipo"] for item in items}
+    return _fci.mapa_de_correlacao(_mr.load_precos_mensais(tuple(sorted(weights))),
+                                   weights, tipos)
+
+
+def _correlacao(mapa: dict[str, Any]) -> dict[str, Any]:
     """O mapa "Correlação entre os FIIs selecionados" (``_render_portfolio_correlation``).
 
     Os mesmos preços da tela (só os fundos da seleção) e a mesma conta
     (``core.fii_carteira_integrada.mapa_de_correlacao``). A lacuna e o detalhe
     técnico vão como texto, sem registro.
     """
-    weights = {item["ticker"]: item["weight"] for item in items}
-    tipos = {item["ticker"]: item["tipo"] for item in items}
-    mapa = _fci.mapa_de_correlacao(_mr.load_precos_mensais(tuple(sorted(weights))),
-                                   weights, tipos)
     saida: dict[str, Any] = {
         "titulo": _fci.TITULO_CORRELACAO,
         # A tela usa a mesma escala nos dois temas (``px.imshow`` sem tema).
@@ -546,6 +549,36 @@ def _correlacao(items: list[dict]) -> dict[str, Any]:
         detalhe=_fci.DETALHE_CORRELACAO,
     )
     return saida
+
+
+def _diagnosticos(items: list[dict], returns: pd.DataFrame) -> dict[str, Any]:
+    """"Retrospectiva da seleção vs. mercado" e "Risco × número de fundos".
+
+    A mesma ordem e a mesma conta de ``_render_portfolio_history_diagnostics``:
+    os retornos são os do mapa de correlação, o mercado é o de
+    ``load_mercado_retorno_mensal`` e a curva usa a volatilidade do IFIX da
+    retrospectiva. A lacuna e o detalhe técnico vão como texto, sem registro.
+    """
+    weights = {item["ticker"]: item["weight"] for item in items}
+    retro = _fci.retrospectiva_vs_mercado(weights, returns, _mr.load_mercado_retorno_mensal())
+    curva = _fci.curva_de_risco(returns, weights,
+                                retro["ifix_volatilidade"] if retro else None)
+    return {
+        "retrospectiva": None if retro is None else {
+            "titulo": _fci.TITULO_RETROSPECTIVA_MERCADO,
+            "cards": retro["cards"],
+            "detalhe": _fci.DETALHE_RETROSPECTIVA_MERCADO,
+        },
+        "curva": {
+            "titulo": _fci.TITULO_CURVA_RISCO,
+            "vazio": _fci.CURVA_RISCO_SEM_HISTORICO if curva["sem_historico"] else None,
+            "eixo_x": _fci.EIXO_X_CURVA_RISCO,
+            "eixo_y": _fci.EIXO_Y_CURVA_RISCO,
+            "pontos": [{"n": p["n"], "vol": round(p["vol"], 4)} for p in curva["pontos"]],
+            "referencia": curva["referencia"],
+            "legenda": curva["legenda"],
+        },
+    }
 
 
 def montar_integrada(preferences: dict) -> dict:
@@ -805,7 +838,9 @@ def _montar_integrada(preferences: dict, out: dict,
     out["composicao"] = {"titulo": "Composição por tipo (%)",
                          "linhas": _composicao(items, result, parcial)}
     if insumos_chat is None:
-        out["correlacao"] = _correlacao(items)
+        mapa = _mapa(items)
+        out["correlacao"] = _correlacao(mapa)
+        out["diagnosticos"] = _diagnosticos(items, mapa["returns"])
 
     weights = {item["ticker"]: item["weight"] for item in items}
     # O ``st.session_state["fii_port"]`` da tela: a seleção que a aba

@@ -86,7 +86,7 @@ export function GraficoLinhasTempo({ series, pontos, marcos = [], altura = 320, 
               )
             })}
             {ativas.map((s) => (
-              <Line key={s.nome} type="monotone" dataKey={s.nome} name={s.nome} stroke={s.cor} strokeWidth={2}
+              <Line key={s.nome} type="linear" dataKey={s.nome} name={s.nome} stroke={s.cor} strokeWidth={2}
                     dot={false} connectNulls isAnimationActive={false} />
             ))}
           </LineChart>

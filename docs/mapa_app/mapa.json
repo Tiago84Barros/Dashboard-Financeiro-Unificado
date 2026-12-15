@@ -801,7 +801,7 @@
             {
               "nome": "Distribuição do Portfólio",
               "resumo": "Quanto há em cada tipo de investimento",
-              "explicacao": "Dois gráficos com a divisão da carteira por tipo de investimento (ações, FIIs, Tesouro, exterior etc.), pelos valores de mercado de hoje.",
+              "explicacao": "Dois gráficos com a divisão da carteira por tipo de investimento (ações, FIIs, Tesouro, exterior etc.), pelos valores de mercado de hoje. As barras usam as mesmas cores das fatias da rosca, por isso dispensam legenda.",
               "so_admin": false,
               "filhos": [
                 {
@@ -907,7 +907,7 @@
             {
               "nome": "Evolução Patrimonial",
               "resumo": "Crescimento do patrimônio e ganhos separados",
-              "explicacao": "Valor de mercado, custo e ganhos ao longo do tempo. Só aparece se houver histórico de posições importado; sem ele, surge 'Sem dados históricos de transações para exibir'.",
+              "explicacao": "Valor de mercado, custo e ganhos ao longo do tempo. Os cartões ficam centralizados na tela. Sob o gráfico não há texto miúdo: a nota sobre o crescimento anual e a origem dos dados ficam no 'Detalhe técnico', fechado. Só aparece se houver histórico de posições importado; sem ele, surge 'Sem dados históricos de transações para exibir'.",
               "so_admin": false,
               "filhos": [
                 {
@@ -945,7 +945,7 @@
             {
               "nome": "Proventos por ativo",
               "resumo": "Compare quanto cada ativo pagou",
-              "explicacao": "Compara os pagadores de proventos ao longo do histórico ou dentro de um ano. Se nenhum ativo tiver pago proventos, aparece 'Sem proventos por ativo para comparar'.",
+              "explicacao": "Compara os pagadores de proventos dentro de um ano ou ao longo do histórico. Abre no ano mais recente com pagamento (o ano atual, quando já houve provento). Se nenhum ativo tiver pago proventos, aparece 'Sem proventos por ativo para comparar'.",
               "so_admin": false,
               "filhos": [
                 {
@@ -957,7 +957,7 @@
                 {
                   "nome": "Ativos · Período · Agrupar por · Gráfico",
                   "resumo": "Escolha ativos, ano e tipo de gráfico",
-                  "explicacao": "Filtros para marcar os ativos (os 5 maiores pagadores já vêm marcados), escolher todo o histórico ou um ano, agrupar por ano ou mês e trocar entre barras lado a lado, barras empilhadas ou linhas.",
+                  "explicacao": "Filtros para escolher os ativos, o ano ou todo o histórico, agrupar por ano ou mês e trocar entre barras lado a lado, barras empilhadas ou linhas. A lista de ativos fica fechada: a tela mostra quais estão no gráfico (no começo, os 5 maiores pagadores) e o botão 'Escolher ativos' abre a lista para marcar outros. Com um ano escolhido, o agrupamento é sempre por mês.",
                   "so_admin": false
                 },
                 {
@@ -983,7 +983,7 @@
                 {
                   "nome": "📖 Como ler estes números",
                   "resumo": "Cada medida explicada para quem não é do mercado",
-                  "explicacao": "Painel recolhido abaixo dos cards. Explica em linguagem simples cada uma das seis medidas e o gráfico, sempre com o valor da sua carteira: quanto R$ 100 viraram, e quanto teriam virado no CDI; o pior tombo, com as datas; quanto se perde num dia ruim a cada R$ 100; e quanto a carteira tende a mexer se o Ibovespa variar 10%.",
+                  "explicacao": "Painel recolhido abaixo dos cards, que guarda também a legenda deles. Explica em linguagem simples cada uma das seis medidas e o gráfico, sempre com o valor da sua carteira: quanto R$ 100 viraram, e quanto teriam virado no CDI; o pior tombo, com as datas; quanto se perde num dia ruim a cada R$ 100; e quanto a carteira tende a mexer se o Ibovespa variar 10%.",
                   "so_admin": false
                 },
                 {
@@ -1000,6 +1000,12 @@
               "explicacao": "Compara, mês a mês, o rendimento da carteira com o de uma carteira montada exatamente na sua meta de alocação, e explica a diferença em três partes: Alocação (pesar mais ou menos uma classe), Seleção (escolher ativos melhores ou piores que a referência da classe) e Interação (a mistura das duas). Só aparece com meta de alocação definida e meses com dados completos.",
               "so_admin": false,
               "filhos": [
+                {
+                  "nome": "📖 Como ler a atribuição",
+                  "resumo": "Legenda e os três efeitos, recolhidos",
+                  "explicacao": "Painel fechado no topo do bloco com a legenda da atribuição e o que significa cada um dos três efeitos. A tela abre direto no resumo.",
+                  "so_admin": false
+                },
                 {
                   "nome": "Resumo e gráfico mês a mês",
                   "resumo": "Frase-resumo e barras dos três efeitos",
@@ -1043,7 +1049,7 @@
                 {
                   "nome": "Desempenho por Categoria",
                   "resumo": "Linhas de retorno de cada tipo de investimento, lado a lado",
-                  "explicacao": "Compara o retorno de Ações, FIIs, Empresas Americanas, ETFs Americanos, Tesouro Direto e Renda Fixa no período escolhido (6M, 12M, 24M, 5A ou no ano). Um placar mostra um cartão por categoria, da melhor para a pior, com o retorno, a data de início e um minigráfico; abaixo, o gráfico de linhas, com pontos mais espaçados quanto maior o período (um por semana em 6 meses e no ano, um por mês em 12 e 24 meses, um por trimestre em 5 anos), para a tendência não sumir no sobe e desce diário, traz o retorno final na ponta de cada linha. O gráfico abre só com Ações, ETFs Americanos e Tesouro Direto; tocando no nome de uma categoria na legenda, abaixo do gráfico, você mostra ou esconde a linha dela. Cada linha usa os ativos que você tem hoje, na quantidade de hoje, e cada ativo só entra a partir do seu primeiro aporte (o mesmo da coluna 'Primeiro aporte' da tabela de posições, tirado dos extratos de Negociação e Movimentação ou, na falta deles, da primeira foto de posição) — por isso as linhas não começam todas na mesma data, e o histórico de antes da compra não aparece. Ativo sem data de aporte fica fora da linha. Linhas pontilhadas marcam os pregões em que o Ibovespa ou o S&P 500 andou 5% ou mais no dia, com o nome da crise quando ela está entre os cenários do Stress (por exemplo, 'Choque Eleitoral 2026 · Ibov -14,5%' em 26/10/2026); a lista dos eventos marcados aparece abaixo do gráfico. Não é a rentabilidade da sua conta: aportes e vendas ficam de fora. Ações e FIIs vêm do fechamento diário, as americanas são convertidas para reais pelo dólar do dia, o Tesouro pelo preço de recompra da curva oficial e a renda fixa pelo valor unitário dos extratos importados. Em 'Fontes e metodologia', uma tabela mostra o retorno, a data de início, quantos ativos têm preço e a fonte de cada linha.",
+                  "explicacao": "Compara o retorno de Ações, FIIs, Empresas Americanas, ETFs Americanos, Tesouro Direto e Renda Fixa no período escolhido (6M, 12M, 24M, 5A ou no ano). Um placar mostra um cartão por categoria, da melhor para a pior, com o retorno, a data de início e um minigráfico; abaixo, o gráfico de linhas, com pontos mais espaçados quanto maior o período (um por pregão em 6 meses, um por semana em 12 e 24 meses e no ano, um por mês em 5 anos) ligados por retas, sem curva que suavize o sobe e desce entre eles, traz o retorno final na ponta de cada linha. O gráfico abre só com Ações, ETFs Americanos e Tesouro Direto; tocando no nome de uma categoria na legenda, abaixo do gráfico, você mostra ou esconde a linha dela. Cada linha usa os ativos que você tem hoje, na quantidade de hoje, e cada ativo só entra a partir do seu primeiro aporte (o mesmo da coluna 'Primeiro aporte' da tabela de posições, tirado dos extratos de Negociação e Movimentação ou, na falta deles, da primeira foto de posição) — por isso as linhas não começam todas na mesma data, e o histórico de antes da compra não aparece. Ativo sem data de aporte fica fora da linha. Linhas pontilhadas marcam os pregões em que o Ibovespa ou o S&P 500 andou 5% ou mais no dia, com o nome da crise quando ela está entre os cenários do Stress (por exemplo, 'Choque Eleitoral 2026 · Ibov -14,5%' em 26/10/2026); a lista dos eventos marcados aparece abaixo do gráfico. Não é a rentabilidade da sua conta: aportes e vendas ficam de fora. Ações e FIIs vêm do fechamento diário, as americanas são convertidas para reais pelo dólar do dia, o Tesouro pelo preço de recompra da curva oficial e a renda fixa pelo valor unitário dos extratos importados. Em 'Fontes e metodologia', uma tabela mostra o retorno, a data de início, quantos ativos têm preço e a fonte de cada linha.",
                   "so_admin": false
                 },
                 {
@@ -1055,7 +1061,7 @@
                     {
                       "nome": "Ver posições em cards, por classe",
                       "resumo": "Liga cartões individuais com logo e retorno",
-                      "explicacao": "Botão de ligar e desligar que mostra, abaixo da tabela, um cartão por ativo agrupado por classe, com logo e retorno incluindo proventos. A linha 'Cotação' diz de onde veio o preço: mercado atual, mercado desatualizado, curva do Tesouro, curva do Tesouro desatualizada (curva oficial com mais de 5 dias) ou snapshot (o extrato importado).",
+                      "explicacao": "Botão de ligar e desligar que mostra, abaixo da tabela, um cartão por ativo agrupado por classe, com logo e retorno incluindo proventos. Cada cartão abre enxuto, só com peso na carteira, valor de mercado e retorno sobre o custo; o botão 'Ver tudo' daquele cartão mostra as demais linhas, e 'Ver menos' fecha de novo. A linha 'Cotação', entre as demais, diz de onde veio o preço: mercado atual, mercado desatualizado, curva do Tesouro, curva do Tesouro desatualizada (curva oficial com mais de 5 dias) ou snapshot (o extrato importado).",
                       "so_admin": false
                     }
                   ]
@@ -1247,7 +1253,7 @@
                 {
                   "nome": "Posições",
                   "resumo": "Um cartão para cada ativo no exterior",
-                  "explicacao": "Cartões por ativo, três por linha, com valor, resultado e renda.",
+                  "explicacao": "Cartões por ativo, três por linha. Cada um abre enxuto, com peso, valor de mercado e retorno sobre o custo; 'Ver tudo' mostra também resultado, renda e as demais linhas daquele ativo.",
                   "so_admin": false
                 },
                 {
@@ -2548,7 +2554,7 @@
     {
       "nome": "Seleção de FIIs",
       "resumo": "Fundos imobiliários: explorar, estudar e montar carteira",
-      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. Os diagnósticos da seleção integrada, o download da revisão e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O download da revisão e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -2742,7 +2748,7 @@
             {
               "nome": "Retrospectiva da seleção vs. mercado",
               "resumo": "Como a seleção teria rendido contra o IFIX",
-              "explicacao": "Cartões comparando o retorno anual da seleção com o IFIX e com o conjunto dos fundos, e o gráfico Risco × número de fundos, que mostra como o risco cai ao adicionar fundos. Depende de haver histórico suficiente.",
+              "explicacao": "Cartões comparando o retorno anual da seleção com o IFIX e com o conjunto dos fundos, e o gráfico Risco × número de fundos, que mostra como o risco cai ao adicionar fundos, com a volatilidade do IFIX tracejada. Os cartões só aparecem com 6 meses em comum; sem histórico para a curva, a tela mostra só o aviso. Aparece também na tela web.",
               "so_admin": false
             },
             {

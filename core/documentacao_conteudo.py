@@ -625,7 +625,10 @@ FLOW_INVESTIMENTOS = FlowSpec(
              "VaR, Sharpe e beta, com cobertura declarada",
              "Cada card com o nome simples antes da sigla e o painel 📖 Como ler estes "
              "números, que explica cada medida com o valor da carteira",
-             "Atribuição Brinson-Fachler por mês fechado: alocação, seleção e interação",
+             "Atribuição Brinson-Fachler por mês fechado: alocação, seleção e interação; "
+             "legenda e efeitos no painel 📖 Como ler a atribuição, recolhido",
+             "Proventos por ativo abre no ano mais recente com pagamento, com a lista "
+             "de ativos fechada",
              "core.carteira_risco", "core.carteira_atribuicao"),
             "O risco diz quanto a carteira oscila; a atribuição diz de onde veio a diferença "
             "para a meta de alocação da política.",
@@ -639,7 +642,9 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "Empresas Americanas, ETFs Americanos, Tesouro Direto e Renda Fixa, com as "
             "posições de hoje, cada ativo a partir do seu primeiro aporte; abre "
             "com Ações, ETFs Americanos e Tesouro Direto, e a legenda liga e desliga as "
-            "outras; linhas pontilhadas marcam pregões de ±5% no Ibovespa ou no S&P 500, "
+            "outras; as linhas ligam os pontos em reta, um por pregão em 6 meses, um por "
+            "semana em 12 e 24 meses e no ano, um por mês em 5 anos; linhas pontilhadas "
+            "marcam pregões de ±5% no Ibovespa ou no S&P 500, "
             "com o nome do cenário do Stress quando há (core.desempenho_categorias). Em "
             "📈 Ações, 🏢 FIIs e 🌎 Exterior, as Médias da classe saem em duas grades: "
             "ponderadas pelo valor de mercado de hoje e pelo custo de aquisição "
@@ -653,7 +658,11 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "compra, taxa contratada, taxa de hoje na curva e marcação a mercado, além de "
             "quanto da posição atual esses lotes cobrem. Os chats de Visão Geral, Ações e "
             "FIIs recebem os proventos de cada ano dos ativos da B3 do arquivo publicado, "
-            "que não depende do armazém local nem do túnel.",
+            "que não depende do armazém local nem do túnel. Na tela web, o cartão de "
+            "cada ativo (Posições da Carteira e 🌎 Exterior) abre enxuto, com as três "
+            "linhas marcadas resumo por core.investimentos_cards_tela (Peso na carteira, "
+            "Valor de mercado atual e Retorno mercado/custo); 'Ver tudo' abre as demais "
+            "só naquele ativo.",
             ("_tab_analise()", "Desempenho por Categoria", "Posições da Carteira",
              "Uma subaba por classe",
              "tesouro_lots no chat do Tesouro",
@@ -1335,8 +1344,9 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
-        "Os diagnósticos da seleção integrada, o download da revisão e o relatório do analista ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. "
+        "O download da revisão e o relatório do analista ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. "
         "O mapa de correlação entre os FIIs selecionados já está na tela web, com a mesma conta e a mesma ordem.",
+        "A Retrospectiva da seleção vs. mercado e o gráfico Risco × número de fundos também estão na tela web, com a mesma conta da tela legada.",
         "Carteira-Modelo e Lista de Diligência não são sinônimos: a primeira passou no "
         "portão de publicação, a segunda não — e a tela diz qual das duas você está vendo.",
         "A Carteira-modelo tem dois métodos de criação: Seleção integrada (padrão, com "

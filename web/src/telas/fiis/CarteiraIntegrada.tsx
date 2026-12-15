@@ -1,6 +1,7 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Chat } from "@/kit/Chat"
+import { GraficoLinha } from "@/kit/GraficoLinha"
 import { GraficoPizza } from "@/kit/GraficoPizza"
 import { KpiCard } from "@/kit/KpiCard"
 import { MapaCalor } from "@/kit/MapaCalor"
@@ -20,7 +21,7 @@ import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
 import { formatarCelula, impactoCenario } from "./formatoIntegrada"
 import type { Campo, MemoriaCarteiraFii, ValoresIntegrada } from "./memoriaCarteira"
 import type {
-  ColunaIntegrada, CorrelacaoIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
+  ColunaIntegrada, CorrelacaoIntegrada, DiagnosticosIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
   RevisaoIntegrada, SpecIntegrada,
 } from "./tipos"
 
@@ -360,6 +361,7 @@ function Resultado({ m }: { m: MontagemIntegrada }) {
       {m.kpis && <Cards id="kpis" cards={m.kpis} />}
       {m.nota_parcial && <p className="text-xs" style={suave}>{m.nota_parcial}</p>}
       {m.correlacao && <Correlacao c={m.correlacao} />}
+      {m.diagnosticos && <Diagnosticos d={m.diagnosticos} />}
 
       {(m.cenarios || m.composicao) && (
         <div className="grid gap-4 lg:grid-cols-3">
@@ -420,6 +422,36 @@ function Correlacao({ c }: { c: CorrelacaoIntegrada }) {
                      escalas={c.escala} formatar={(v) => casasFixas(v, 2)} />
         </>
       )}
+    </div>
+  )
+}
+
+// "Retrospectiva da seleção vs. mercado" (quatro cartões prontos) e "Risco × número de
+// fundos" (a volatilidade anual em % da carteira parcial, com a do IFIX tracejada).
+function Diagnosticos({ d }: { d: DiagnosticosIntegrada }) {
+  const { retrospectiva: r, curva: c } = d
+  const pct = (v: number | null) => (valido(v) ? `${casasFixas(v, 1)}%` : "—")
+  return (
+    <div className="space-y-4" data-testid="fii-diagnosticos">
+      {r && (
+        <div className="space-y-2">
+          <h4 className="text-base font-semibold">{r.titulo}</h4>
+          <Cards id="retrospectiva-mercado" cards={r.cards} colunas="sm:grid-cols-2 lg:grid-cols-4" />
+          <DetalhesTecnicos detalhes={[r.detalhe]} />
+        </div>
+      )}
+      <div className="space-y-2" data-testid="fii-curva-risco">
+        <h4 className="text-base font-semibold">{c.titulo}</h4>
+        {c.vazio ? <Avisos avisos={[c.vazio]} /> : (
+          <>
+            {c.legenda && <p className="text-xs" style={suave}>{c.legenda}</p>}
+            <GraficoLinha rotulo={c.titulo} dados={c.pontos.map((p) => ({ [c.eixo_x]: p.n, [c.eixo_y]: p.vol }))}
+                          categoria={c.eixo_x} series={[{ chave: c.eixo_y, nome: c.eixo_y, cor: "#00C896", pontos: true }]}
+                          formatar={pct} formatarEixo={(v) => casasFixas(v, 1)}
+                          referencia={c.referencia ? { ...c.referencia, cor: "#FC5C7D" } : undefined} />
+          </>
+        )}
+      </div>
     </div>
   )
 }
