@@ -84,7 +84,8 @@ def simular_rebalanceamento(decisoes: list[tuple[pd.Timestamp, pd.Series]],
     vazios (período em caixa no backtest) mantêm a carteira atual. Entre
     rebalanceamentos os pesos derivam com o retorno de cada fundo. O custo é
     ``custo`` x giro de mão única, a mesma conta do backtest de FIIs
-    (``core.fii_validation``: ``gross - turn * (transaction_cost + slippage)``).
+    (``core.fii_validation``: ``gross - turn * (transaction_cost + slippage)``,
+    com giro 1,0 na entrada inicial).
     """
     if a_cada < 1:
         raise ValueError("a_cada precisa ser >= 1")
@@ -95,7 +96,8 @@ def simular_rebalanceamento(decisoes: list[tuple[pd.Timestamp, pd.Series]],
         alvo = alvo[alvo > 0]
         if (i % a_cada == 0 or atual.empty) and not alvo.empty:
             novo = alvo / alvo.sum()
-            g = giro(atual, novo)
+            # entrada inicial: giro 1,0, como o backtest (fii_validation)
+            g = giro(atual, novo) if not atual.empty else 1.0
             atual = novo
         if atual.empty:
             continue

@@ -39,17 +39,39 @@ from core.risco_ajustado_cdi import (  # noqa: E402
     sortino,
 )
 
+# Série mensal: intervalo entre datas maior que isto é um mês faltando.
+INTERVALO_MAX_DIAS = 45
+
 
 def _anual(r: pd.Series) -> float:
-    return float((1 + r).prod() ** (12 / len(r)) - 1) if len(r) else float("nan")
+    """Retorno composto anualizado; mês sem dado devolve NaN, nunca vira zero."""
+    if not len(r) or r.isna().any():
+        return float("nan")
+    return float((1 + r).prod() ** (12 / len(r)) - 1)
 
 
 def medir(retorno: pd.Series, referencia: pd.Series | None, *, reamostras: int,
           rotulo_ref: str = "referência") -> None:
+    """Mede carteira (e referência) contra o CDI numa amostra comum declarada.
+
+    Entram só as datas com retorno, CDI do intervalo inteiro e, havendo
+    referência, retorno da referência. Data recusada é contada e impressa.
+    """
     retorno = retorno.sort_index()
-    cdi = cdi_por_periodo(ler_cdi_publicado(), retorno.index)
+    cdi = cdi_por_periodo(ler_cdi_publicado(), retorno.index,
+                          intervalo_max_dias=INTERVALO_MAX_DIAS)
     if cdi.isna().all():
         raise SystemExit("CDI publicado vazio ou sem cobertura: nada medido.")
+    validas = retorno.notna() & cdi.reindex(retorno.index).notna()
+    if referencia is not None:
+        validas &= referencia.reindex(retorno.index).notna()
+    fora = int((~validas).sum())
+    if fora:
+        print(f"datas fora da amostra comum (sem retorno, CDI do intervalo inteiro"
+              f"{' ou referência' if referencia is not None else ''}, ou depois de um mês faltando): {fora}")
+    retorno = retorno[validas]
+    if len(retorno) < 2:
+        raise SystemExit("menos de 2 períodos com dado completo: nada medido.")
     ex = excesso_sobre_cdi(retorno, cdi)
     print(f"períodos: {len(ex)} ({ex.index.min().date()} a {ex.index.max().date()})")
     print(f"ao ano: carteira {_anual(retorno.loc[ex.index]):.2%} | CDI {_anual(cdi.loc[ex.index]):.2%}"

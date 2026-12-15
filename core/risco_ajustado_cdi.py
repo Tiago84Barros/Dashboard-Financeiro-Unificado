@@ -36,14 +36,23 @@ __all__ = [
 ]
 
 
-def cdi_por_periodo(cdi_diario: Mapping[date, float], datas_corte: Sequence) -> pd.Series:
+def cdi_por_periodo(cdi_diario: Mapping[date, float], datas_corte: Sequence, *,
+                    lacuna_max_dias: int = 7,
+                    intervalo_max_dias: int | None = None) -> pd.Series:
     """CDI composto em cada intervalo (corte anterior, corte].
 
     ``cdi_diario`` está em % ao dia. O primeiro corte usa o mês-calendário que
     termina nele quando não há corte anterior (série mensal); para séries de
     outra periodicidade, passe também a data inicial como primeiro corte e
     descarte o primeiro valor.
-    Intervalo sem nenhum dia de CDI publicado vira NaN, nunca zero.
+
+    Intervalo que o CDI publicado não cobre por inteiro vira NaN, nunca zero
+    nem composto parcial: sem nenhum dia, ou com mais de ``lacuna_max_dias``
+    corridos sem CDI (contando do início e até o fim do intervalo; feriado
+    prolongado com fim de semana cabe em 7). ``intervalo_max_dias`` recusa
+    intervalo mais longo que um período (ex.: 45 numa série mensal), para que
+    um mês faltando na série de retornos não faça o mês seguinte descontar
+    dois meses de CDI.
     """
     serie = pd.Series([float(v) for v in cdi_diario.values()],
                       index=pd.DatetimeIndex([pd.Timestamp(k) for k in cdi_diario]),
@@ -53,7 +62,12 @@ def cdi_por_periodo(cdi_diario: Mapping[date, float], datas_corte: Sequence) -> 
     for i, fim in enumerate(cortes):
         inicio = cortes[i - 1] if i > 0 else (fim - pd.offsets.MonthEnd(1))
         janela = serie[(serie.index > inicio) & (serie.index <= fim)]
-        if janela.empty:
+        if janela.empty or (intervalo_max_dias is not None
+                            and (fim - inicio).days > intervalo_max_dias):
+            saida[fim] = float("nan")
+            continue
+        pontos = pd.DatetimeIndex([inicio]).append(janela.index).append(pd.DatetimeIndex([fim]))
+        if (pontos[1:] - pontos[:-1]).days.max() > lacuna_max_dias:
             saida[fim] = float("nan")
             continue
         saida[fim] = float(np.expm1(np.log(1.0 + janela / 100.0).sum()))

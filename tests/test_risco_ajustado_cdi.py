@@ -43,6 +43,33 @@ def test_cdi_por_periodo_intervalo_sem_dado_vira_nan_e_nao_zero():
     assert math.isnan(s[pd.Timestamp("2021-02-28")])
 
 
+
+def test_cdi_por_periodo_cobertura_parcial_vira_nan():
+    # CDI publicado começa no último dia de janeiro e acaba no meio de março
+    cdi = _cdi_constante(date(2021, 1, 29), date(2021, 3, 15), 0.05)
+    cortes = [pd.Timestamp("2021-01-31"), pd.Timestamp("2021-02-28"), pd.Timestamp("2021-03-31")]
+    s = cdi_por_periodo(cdi, cortes)
+    assert math.isnan(s[pd.Timestamp("2021-01-31")])
+    assert math.isnan(s[pd.Timestamp("2021-03-31")])
+    assert np.isfinite(s[pd.Timestamp("2021-02-28")])
+
+
+def test_cdi_por_periodo_buraco_no_meio_vira_nan():
+    cdi = _cdi_constante(date(2021, 1, 1), date(2021, 1, 31), 0.05)
+    for d in [date(2021, 1, 11) + timedelta(days=k) for k in range(10)]:
+        cdi.pop(d, None)
+    assert math.isnan(cdi_por_periodo(cdi, [pd.Timestamp("2021-01-31")]).iloc[0])
+
+
+def test_cdi_por_periodo_recusa_intervalo_de_dois_meses():
+    cdi = _cdi_constante(date(2021, 1, 1), date(2021, 3, 31), 0.05)
+    cortes = [pd.Timestamp("2021-01-31"), pd.Timestamp("2021-03-31")]
+    livre = cdi_por_periodo(cdi, cortes)
+    assert np.isfinite(livre[pd.Timestamp("2021-03-31")])
+    s = cdi_por_periodo(cdi, cortes, intervalo_max_dias=45)
+    assert math.isnan(s[pd.Timestamp("2021-03-31")])
+    assert np.isfinite(s[pd.Timestamp("2021-01-31")])
+
 def test_excesso_alinha_pela_data_e_descarta_sem_cdi():
     r = pd.Series([0.02, 0.01, 0.03], index=pd.to_datetime(["2021-01-31", "2021-02-28", "2021-03-31"]))
     c = pd.Series([0.005, float("nan")], index=pd.to_datetime(["2021-01-31", "2021-02-28"]))
@@ -131,3 +158,46 @@ def test_script_recusa_cdi_vazio(tmp_path, monkeypatch):
         tmp_path / "s.csv", index=False)
     with pytest.raises(SystemExit):
         script.main(["csv", str(tmp_path / "s.csv")])
+
+
+def _csv_sintetico(tmp_path, datas, ref=None):
+    rng = np.random.default_rng(5)
+    df = pd.DataFrame({"data": pd.DatetimeIndex(datas).strftime("%Y-%m-%d"),
+                       "retorno": rng.normal(0.01, 0.03, len(datas))})
+    if ref is not None:
+        df["referencia"] = ref
+    df.to_csv(tmp_path / "s.csv", index=False)
+    return tmp_path / "s.csv"
+
+
+def test_script_referencia_incompleta_sai_da_amostra_comum(tmp_path, monkeypatch, capsys):
+    import scripts.medir_risco_ajustado_cdi as script
+
+    monkeypatch.setattr(script, "ler_cdi_publicado",
+                        lambda: _cdi_constante(date(2020, 1, 1), date(2021, 12, 31), 0.03))
+    datas = pd.date_range("2020-01-31", periods=24, freq="ME")
+    ref = np.random.default_rng(6).normal(0.008, 0.03, 24)
+    ref[[3, 10, 17]] = np.nan
+    assert script.main(["csv", str(_csv_sintetico(tmp_path, datas, ref)),
+                        "--reamostras", "200"]) == 0
+    saida = capsys.readouterr().out
+    assert "fora da amostra comum" in saida and ": 3" in saida
+    assert "períodos: 21" in saida and "nan%" not in saida
+
+
+def test_script_mes_faltando_nao_desconta_dois_meses_de_cdi(tmp_path, monkeypatch, capsys):
+    import scripts.medir_risco_ajustado_cdi as script
+
+    monkeypatch.setattr(script, "ler_cdi_publicado",
+                        lambda: _cdi_constante(date(2020, 1, 1), date(2021, 12, 31), 0.03))
+    datas = pd.date_range("2020-01-31", periods=24, freq="ME").delete(5)
+    assert script.main(["csv", str(_csv_sintetico(tmp_path, datas)), "--reamostras", "200"]) == 0
+    saida = capsys.readouterr().out
+    assert "períodos: 22" in saida and ": 1" in saida
+
+
+def test_anual_com_mes_sem_dado_e_nan():
+    from scripts.medir_risco_ajustado_cdi import _anual
+
+    assert math.isnan(_anual(pd.Series([0.01, float("nan"), 0.02])))
+    assert _anual(pd.Series([0.01] * 12)) == pytest.approx(1.01 ** 12 - 1)

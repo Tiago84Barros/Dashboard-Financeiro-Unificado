@@ -65,8 +65,10 @@ def test_rebalanceamento_espacado_deixa_os_pesos_derivarem_e_cobra_menos():
     assert mensal["giro"].iloc[1:].sum() > 0.0
     # sem rebalancear, A cresce na carteira e o retorno do mês sobe
     assert espaco["bruto"].iloc[3] > espaco["bruto"].iloc[0]
-    # custo = giro de mão única x custo, a convenção do backtest de FIIs
-    assert espaco["apos_custos"].iloc[0] == pytest.approx(espaco["bruto"].iloc[0] - 0.5 * 0.01)
+    # custo = giro de mão única x custo, a convenção do backtest de FIIs:
+    # a entrada inicial cobra giro 1,0 (carteira anterior vazia)
+    assert espaco["giro"].iloc[0] == pytest.approx(1.0)
+    assert espaco["apos_custos"].iloc[0] == pytest.approx(espaco["bruto"].iloc[0] - 1.0 * 0.01)
 
 
 def test_periodo_em_caixa_mantem_a_carteira():
