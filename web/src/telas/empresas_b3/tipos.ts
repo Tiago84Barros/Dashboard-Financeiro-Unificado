@@ -38,6 +38,29 @@ export interface BuscaEmpresaB3 {
   detalhes: string[]
 }
 
+/** Contrato de `/api/empresas-b3/empresa/{ticker}/score` (api/empresas_b3_score.py::montar_score). */
+export interface ScoreB3 {
+  ticker: string
+  vazio: string | null
+  avisos: string[]
+  detalhes: string[]
+  aviso_escala: string
+  selo?: { rotulo: string; tipo: string; tom: Tom }
+  cards?: { rotulo: string; valor: string }[]
+  radar?: { rotulo: string; nota: number }[]
+  referencia?: string
+  dossie?: {
+    classificacao: string
+    erro: string | null
+    flags: { risco: string[]; contexto: string[]; cobertura: string[] }
+    pontos_fortes: string[]
+    invalidacao: string[]
+    criterios: { trilha: string; pontuacao: number | null; cobertura: number; indicadores: string }[]
+    juros: string | null
+    eventos: { data: string; categoria: string; titulo: string }[]
+  }
+}
+
 /** Contrato de `/api/empresas-b3/empresa/{ticker}` (api/empresas_b3_payload.py::montar_empresa). */
 export interface AnaliseEmpresaB3 {
   ticker: string

@@ -28,13 +28,23 @@ import core.b3_data as _db  # facade de leitura B3 — fonte financeira única: 
 import core.b3_yfinance as _b3yf
 import core.data_quality as _dq
 import core.market_read as _mr  # séries do market.* (preços mensais ajustados) p/ backtest
-from core.b3_methodology import SCORE_VERSION
 from core.b3_precos_mensais import (  # noqa: F401 -- reexportado
     _batch_yf_precos_mensais,
     _period_to_years,
     texto_fonte_precos,
 )
 from core.b3_renda_sustentavel import enrich_decision_universe
+from core.b3_score_empresa import (
+    fmt_pontuacao,
+    leitura_trilhas,
+    metric_decimal_pct,
+    pontuar_contra_pares,
+    retorno_fco,
+    tabela_criterios,
+    texto_cobertura_da_nota,
+    texto_metodologia,
+    trilhas_observadas,
+)
 from core.b3_score_entrada import (  # noqa: F401 -- reexportado
     _CAP_DEF,
     _GAMMA_DEF,
@@ -59,7 +69,7 @@ from core.b3_score_universo import (
     _classificar_disponibilidade_pit,  # noqa: F401 -- reexportado
     _degradacoes,
     _div_mes_sanitizado,  # noqa: F401 -- reexportado
-    _get_pesos_setor,
+    _get_pesos_setor,  # noqa: F401 -- reexportado
     _mapa_sem_resiliencia,  # noqa: F401 -- reexportado
     _marcar_degradacao,  # noqa: F401 -- reexportado
     _norm_pesos,  # noqa: F401 -- reexportado
@@ -1026,154 +1036,25 @@ def _b3_peer_scores(
     mult: pd.Series,
     df_set: pd.DataFrame,
 ) -> tuple[pd.Series, str]:
-    """Monta o grupo comparável e calcula as seis trilhas do painel individual."""
-    from core.b3_company_score import score_cross_section
+    """Monta o grupo comparável e calcula as seis trilhas do painel individual.
 
-    universo = _db.load_multiplos_todos()
-    if universo is None:
-        universo = pd.DataFrame()
-    universo = universo.copy()
-    if universo.empty:
-        universo = pd.DataFrame([mult.to_dict()]) if not mult.empty else pd.DataFrame()
-    if "Ticker" not in universo.columns:
-        universo["Ticker"] = ""
-    universo["Ticker"] = (
-        universo["Ticker"].astype(str).str.replace(".SA", "", regex=False)
-        .str.strip().str.upper()
+    A conta mora em ``core.b3_score_empresa`` (a web chama a mesma). Os
+    nomes de módulo desta view seguem como pontos de troca dos testes.
+    """
+    return pontuar_contra_pares(
+        ticker, mult, df_set,
+        score_universo=_score_universo,
+        enriquecer_slopes=_enrich_com_slopes,
+        enriquecer_evidencia=_enrich_com_evidencia_historica,
     )
 
-    # O snapshot individual é o mais recente e prevalece sobre a linha do universo.
-    atual = mult.to_dict() if not mult.empty else {}
-    atual["Ticker"] = ticker
-    if ticker in set(universo["Ticker"]):
-        idx = universo.index[universo["Ticker"] == ticker][0]
-        for campo, valor in atual.items():
-            universo.loc[idx, campo] = valor
-    else:
-        universo = pd.concat([universo, pd.DataFrame([atual])], ignore_index=True)
 
-    meta_cols = [c for c in ("ticker", "SETOR", "SUBSETOR", "SEGMENTO") if c in df_set]
-    if "ticker" in meta_cols:
-        meta = df_set[meta_cols].copy().rename(columns={"ticker": "Ticker"})
-        meta["Ticker"] = meta["Ticker"].astype(str).str.replace(".SA", "", regex=False).str.upper()
-        meta = meta.drop_duplicates("Ticker")
-        universo = universo.drop(columns=[c for c in ("SETOR", "SUBSETOR", "SEGMENTO")
-                                           if c in universo.columns], errors="ignore")
-        universo = universo.merge(meta, on="Ticker", how="left")
-
-    alvo = universo[universo["Ticker"] == ticker]
-    pares = universo
-    referencia = "universo B3"
-    if not alvo.empty:
-        for coluna, rotulo in (
-            ("SEGMENTO", "segmento"), ("SUBSETOR", "subsetor"), ("SETOR", "setor")
-        ):
-            if coluna not in universo.columns:
-                continue
-            valor = alvo.iloc[0].get(coluna)
-            if pd.isna(valor) or not str(valor).strip() or str(valor) == "—":
-                continue
-            candidatos = universo[universo[coluna] == valor]
-            if candidatos["Ticker"].nunique() >= 4:
-                pares = candidatos.copy()
-                referencia = f"{rotulo} {valor}"
-                break
-
-    pares = pares.drop_duplicates("Ticker").reset_index(drop=True)
-    tickers = tuple(pares["Ticker"].dropna().astype(str).tolist())
-    historicos: dict[str, pd.DataFrame] = {}
-    # Degradações do dossiê (INF-M4): viajam em ``attrs`` da linha devolvida
-    # e a tela as nomeia ao lado da nota, que traz "Metodologia B3 <versão>".
-    degradacoes: list[dict] = []
-    try:
-        historicos = _db.load_multiplos_historico_batch(tickers)
-        pares = _enrich_com_slopes(pares, historicos)
-        pares = _enrich_com_evidencia_historica(pares, historicos, tickers)
-    except Exception as exc:  # noqa: BLE001 - segue com crescimento neutro, mas nomeado
-        # O score continua calculável com crescimento neutro e cobertura
-        # reduzida — só não pode parecer que usou o histórico.
-        logger.exception("Histórico dos pares de %s falhou no dossiê B3", ticker)
-        degradacoes.append({
-            "codigo": "tela.b3.dossie_sem_historico",
-            "mensagem": (f"Histórico dos pares indisponível ({type(exc).__name__}): "
-                         "crescimento e evidência histórica entraram neutros na nota."),
-        })
-
-    scored = score_cross_section(pares)
-    linha = scored[scored["Ticker"] == ticker].copy()
-    if linha.empty:
-        # NaN, não 50: 50 é a mediana do corte, e classification(50) devolve
-        # "Neutra" — um veredito de que a empresa é mediana. Sem nenhum par
-        # apurado não há veredito nenhum, e é isso que a tela precisa dizer
-        # (achado A-103).
-        return (pd.Series({"Ticker": ticker, "score": float("nan"), "coverage": 0.0}),
-                referencia)
-
-    # A nota principal continua sendo calculada pelo motor oficial da B3. As
-    # seis trilhas são uma decomposição diagnóstica para o radar, não um score
-    # concorrente com o ranking já utilizado na Criação de Portfólio.
-    try:
-        setor_alvo = str(alvo.iloc[0].get("SETOR") or "") if not alvo.empty else ""
-        pesos = _get_pesos_setor(setor_alvo)
-        oficial = _score_universo(
-            pares, list(tickers), pesos, historicos,
-            group_col_prefer="SEGMENTO",
-        )
-        nota = pd.to_numeric(
-            oficial.loc[oficial["Ticker"] == ticker, "score"], errors="coerce"
-        )
-        if not nota.empty and np.isfinite(float(nota.iloc[0])):
-            linha.loc[:, "score"] = float(nota.iloc[0])
-        else:
-            # O motor rodou mas não deu nota finita a este ticker: a tela fica
-            # com a média das trilhas — a mesma troca de nota que a exceção
-            # abaixo já nomeia. Cair calado nela rotularia como "Metodologia
-            # B3 <versão>" uma nota que não é a do ranking.
-            logger.warning("Motor oficial do score B3 sem nota finita para %s", ticker)
-            degradacoes.append({
-                "codigo": "tela.b3.dossie_nota_das_trilhas",
-                "mensagem": (f"Motor oficial do score não produziu nota finita para "
-                             f"{ticker}: a nota exibida é a média das seis trilhas, "
-                             "não a nota do ranking."),
-            })
-        degradacoes.extend(_degradacoes(oficial))
-    except Exception as exc:  # noqa: BLE001 - troca de nota precisa ser nomeada
-        # Em indisponibilidade pontual do motor completo, a média das trilhas
-        # mantém o painel utilizável — mas é OUTRA nota, não a do ranking da
-        # Criação de Portfólio, e a tela dizia "Metodologia B3 <versão>" do mesmo jeito.
-        logger.exception("Motor oficial do score B3 falhou no dossiê de %s", ticker)
-        degradacoes.append({
-            "codigo": "tela.b3.dossie_nota_das_trilhas",
-            "mensagem": (f"Motor oficial do score indisponível ({type(exc).__name__}): "
-                         f"a nota de {ticker} é a média das seis trilhas, não a "
-                         "nota do ranking."),
-        })
-    out = linha.iloc[0].copy()
-    out.attrs["degradacoes"] = degradacoes
-    return out, f"{referencia} · {len(pares)} empresa(s)"
-
-
-def _metric_decimal_pct(mult: pd.Series, key: str) -> str:
-    try:
-        value = float(mult.get(key))
-        if not np.isfinite(value):
-            return "—"
-        return f"{value * 100.0:.1f}%"
-    except (TypeError, ValueError):
-        return "—"
-
-
-def _fmt_pontuacao(valor: object) -> str:
-    """Nota em `x/100`, ou travessão quando não há nota — nunca "nan/100"."""
-    try:
-        numero = float(valor)
-    except (TypeError, ValueError):
-        return "—"
-    return f"{numero:.1f}/100" if np.isfinite(numero) else "—"
+_metric_decimal_pct = metric_decimal_pct
+_fmt_pontuacao = fmt_pontuacao
 
 
 def _render_b3_dossie(ticker: str, score_row: pd.Series, referencia: str) -> None:
-    from core.b3_company_score import FACTOR_TRACKS, TRACK_LABELS, classification
+    from core.b3_company_score import classification
     from core.dossie_b3 import (
         SEVERIDADE_COBERTURA,
         SEVERIDADE_CONTEXTO,
@@ -1186,11 +1067,8 @@ def _render_b3_dossie(ticker: str, score_row: pd.Series, referencia: str) -> Non
     label, tipo = classification(score_row.get("score"))
     badge_status(label, tipo)
     st.caption(f"Classificação quantitativa relativa a {referencia}.")
-    detalhe_tecnico(
-        f"Classificação relativa a {referencia}, com "
-        f"{float(score_row.get('coverage', 0)):.0f}% de cobertura. "
-        "Ausências ficam neutras e reduzem a cobertura.",
-        codigo="b3.dossie_cobertura", entidade=ticker)
+    detalhe_tecnico(texto_cobertura_da_nota(referencia, score_row),
+                    codigo="b3.dossie_cobertura", entidade=ticker)
     # B3-02: o aviso de atualidade sai ao lado do score, e não só na lista de
     # limitações, porque é o score que fica velho. Em 04/10/2026, 344 dos 358
     # scores mensuráveis usavam o TTM até o 2026T1 com o 2026T2 já no banco.
@@ -1217,20 +1095,7 @@ def _render_b3_dossie(ticker: str, score_row: pd.Series, referencia: str) -> Non
             aviso_lacuna(flag, codigo="tela.b3.dossie_cobertura_limitada",
                          entidade=ticker)
 
-    fortes: list[str] = []
-    invalidacoes: list[str] = []
-    trilhas = _trilhas_observadas(score_row, TRACK_LABELS)
-    for trilha, valor in trilhas:
-        if valor >= 65:
-            fortes.append(f"{trilha}: {valor:.1f}/100 entre os pares.")
-        elif valor < 40:
-            invalidacoes.append(f"{trilha}: {valor:.1f}/100; exige acompanhamento.")
-    if not trilhas:
-        fortes.append("Sem nota por trilha para este ativo.")
-    elif not fortes:
-        fortes.append("Nenhuma trilha superou 65 pontos; a leitura permanece equilibrada.")
-    if not invalidacoes:
-        invalidacoes.append("Reavaliar se fundamentos, preço ou cobertura se deteriorarem.")
+    fortes, invalidacoes = leitura_trilhas(score_row)
 
     c1, c2 = st.columns(2)
     with c1:
@@ -1242,15 +1107,7 @@ def _render_b3_dossie(ticker: str, score_row: pd.Series, referencia: str) -> Non
         for item in invalidacoes:
             st.markdown(f"- {item}")
 
-    criterios = []
-    for coluna, trilha in TRACK_LABELS.items():
-        key = coluna.removeprefix("score_")
-        criterios.append({
-            "Trilha": trilha,
-            "Pontuação": _dq.to_float(score_row.get(coluna)),
-            "Cobertura (%)": float(score_row.get(f"coverage_{key}", 0) or 0),
-            "Indicadores B3": ", ".join(nome for nome, _ in FACTOR_TRACKS[key]),
-        })
+    criterios = tabela_criterios(score_row)
     st.markdown("**Critérios avançados da classificação**")
     st.dataframe(pd.DataFrame(criterios), hide_index=True, width="stretch")
 
@@ -1265,19 +1122,7 @@ def _render_b3_dossie(ticker: str, score_row: pd.Series, referencia: str) -> Non
             st.dataframe(pd.DataFrame(eventos[:6]), hide_index=True, width="stretch")
 
 
-def _trilhas_observadas(score_row, labels: dict[str, str]) -> list[tuple[str, float]]:
-    """(rótulo, nota) das trilhas com nota; ausência fica de fora.
-
-    0,0 é a pior posição entre os pares (percentil mínimo com cobertura
-    cheia), não ausência — ``float(x or 50)`` a exibia como nota neutra no
-    radar, na tese e na tabela de critérios.
-    """
-    out = []
-    for coluna, rotulo in labels.items():
-        valor = _dq.to_float(score_row.get(coluna))
-        if valor is not None:
-            out.append((rotulo, valor))
-    return out
+_trilhas_observadas = trilhas_observadas
 
 
 def _render_radar_trilhas(ticker: str, tracks: list[tuple[str, float]]) -> None:
@@ -1320,18 +1165,13 @@ def _render_b3_score_dashboard(
     with c3:
         card_metrica("ROIC", _metric_decimal_pct(mult, "ROIC"))
     with c4:
-        try:
-            p_fco = float(mult.get("P_FCO"))
-            caixa_yield = f"{100 / p_fco:.1f}%" if np.isfinite(p_fco) and p_fco > 0 else "—"
-        except (TypeError, ValueError):
-            caixa_yield = "—"
-        card_metrica("Retorno do fluxo de caixa operacional", caixa_yield)
+        card_metrica("Retorno do fluxo de caixa operacional", retorno_fco(mult))
 
     tracks = _trilhas_observadas(score_row, TRACK_LABELS)
     if tracks:
         _render_radar_trilhas(ticker, tracks)
     st.caption(f"Referência da comparação: {referencia}.")
-    detalhe_tecnico(f"Metodologia B3 {SCORE_VERSION}.", codigo="b3.metodologia",
+    detalhe_tecnico(texto_metodologia(), codigo="b3.metodologia",
                     entidade=ticker)
     aviso_escala_do_score()
     # A-152: `validation_readiness` ja apurava o estado e NOMEAVA os

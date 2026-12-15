@@ -178,8 +178,7 @@ def montar_setores(limite: int = TAMANHO_PAGINA) -> dict[str, Any]:
 
 # ── Etapa 6b: aba 🔍 Análise de Empresa ──────────────────────────────────────
 
-NOTA_STREAMLIT = ("Score e critérios de avaliação e relatório do analista continuam no "
-                  "modo legado (Streamlit).")
+NOTA_STREAMLIT = "O relatório do analista continua no modo legado (Streamlit)."
 AVISO_FALHA_EMPRESA = "Os dados da empresa não puderam ser lidos agora."
 TICKER_VALIDO = re.compile(r"[A-Z0-9]{1,12}")
 

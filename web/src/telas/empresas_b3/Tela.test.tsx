@@ -39,7 +39,11 @@ const completo: SetoresB3 = {
 
 function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }) {
   const fn = vi.fn(async (entrada: string) => {
-    const r = resposta(new URL(entrada))
+    const u = new URL(entrada)
+    // A seção do score da empresa tem rota própria e não é o assunto destes testes.
+    const r = u.pathname.endsWith("/score")
+      ? { corpo: { ticker: "AAAA3", vazio: "Score sintético indisponível.", avisos: [], detalhes: [], aviso_escala: "" } }
+      : resposta(u)
     return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
   })
   vi.stubGlobal("fetch", fn)
