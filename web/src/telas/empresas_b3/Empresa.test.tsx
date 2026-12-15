@@ -139,7 +139,9 @@ describe("AbaEmpresaB3", () => {
     expect(screen.getByTestId("preco-atual").textContent).toBe("R$ 10,00")
     expect(screen.getByText("Cotação do dia (yfinance)")).toBeTruthy()
     expect(screen.getByText("Indicadores de referência: último exercício.")).toBeTruthy()
-    const titulos = screen.getAllByRole("heading").map((h) => h.textContent).slice(1)
+    // Só os títulos das seções: os subtítulos (h4) do relatório aparecem quando ele chega.
+    const titulos = screen.getAllByRole("heading").filter((h) => h.tagName !== "H4")
+      .map((h) => h.textContent).slice(1)
     expect(titulos).toEqual(["📉 Preço da Ação", "📊 Retorno Anual do Preço", "📈 Crescimento Médio Anual (CAGR)",
       "📋 Último Exercício Disponível", "📊 Demonstrações Financeiras — Histórico", "💰 Dividendos por ação",
       "📊 Gráfico de Múltiplos — Histórico", "💰 Fluxo de Caixa", "🏛️ Estrutura de Capital e Dívida",
