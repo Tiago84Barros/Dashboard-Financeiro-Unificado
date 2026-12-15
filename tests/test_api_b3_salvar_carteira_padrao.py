@@ -157,7 +157,7 @@ def test_bloco_salvar_da_criacao_grava_sem_ia_e_sem_macro_disponivel(gravacoes):
     out = {"detalhes": []}
     b = criacao._bloco_salvar(
         SimpleNamespace(quality_summary=None), params, 2026, [{}, {}, {}], APROVADOS,
-        ITENS, SimpleNamespace(quali=QUALI, intel=None), [], {},
+        ITENS, SimpleNamespace(quali=QUALI, intel=None, filtro_nf=[]), [], {},
         SimpleNamespace(portfolio_viavel=True, relaxada=False), out)
     assert out["detalhes"] == []
     g = b3_gravacao.ler(b["execucao"])
@@ -166,6 +166,25 @@ def test_bloco_salvar_da_criacao_grava_sem_ia_e_sem_macro_disponivel(gravacoes):
     assert g["params"]["macro_mode"] == "moderate"
     assert g["params"]["macro_snapshot"] is None and g["params"]["macro_turnover"] == 0.0
     assert g["params"]["segmentos_analisados"] == 3
+    assert g["params"]["filtro_nota_fatores"] is False
+    assert g["params"]["filtro_nota_fatores_versao"] is None
+
+
+def test_bloco_salvar_grava_o_filtro_nota_fatores_quando_rodou(gravacoes):
+    """Filtro ligado: a carteira salva registra a versão e as trocas, como a tela."""
+    import core.b3_nota_fatores as nf
+    trocas = [{"sai": "CCCC3", "entra": "DDDD3", "segmento": "Geração"}]
+    out = {"detalhes": []}
+    b = criacao._bloco_salvar(
+        SimpleNamespace(quality_summary=None), dict(PARAMS_WEB), 2026, [{}, {}, {}],
+        APROVADOS, ITENS, SimpleNamespace(quali=QUALI, intel=None, filtro_nf=trocas),
+        [], {}, SimpleNamespace(portfolio_viavel=True, relaxada=False), out,
+        filtro_nf_ligado=True)
+    assert out["detalhes"] == []
+    g = b3_gravacao.ler(b["execucao"])
+    assert g["params"]["filtro_nota_fatores"] is True
+    assert g["params"]["filtro_nota_fatores_versao"] == nf.VERSAO_FILTRO_LIDER
+    assert g["params"]["filtro_nota_fatores_trocas"] == trocas
 
 
 def test_bloco_salvar_grava_a_camada_macro(gravacoes):
@@ -178,7 +197,7 @@ def test_bloco_salvar_grava_a_camada_macro(gravacoes):
     out = {"detalhes": []}
     b = criacao._bloco_salvar(
         SimpleNamespace(quality_summary=None), dict(PARAMS_WEB), 2026, [{}, {}, {}],
-        APROVADOS, ITENS, SimpleNamespace(quali=QUALI, intel=None), [], {},
+        APROVADOS, ITENS, SimpleNamespace(quali=QUALI, intel=None, filtro_nf=[]), [], {},
         SimpleNamespace(portfolio_viavel=True, relaxada=False), out,
         macro=SimpleNamespace(snapshot=snap, turnover=0.05))
     assert out["detalhes"] == []

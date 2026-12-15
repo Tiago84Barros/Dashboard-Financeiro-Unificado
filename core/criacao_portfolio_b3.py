@@ -430,6 +430,31 @@ def valores_iniciais() -> dict[str, Any]:
     return valores
 
 
+#: Filtro nota + fatores na rota líder. Fica fora de ``PARAMETROS`` como o
+#: parecer qualitativo: no Streamlit a caixa mora em
+#: ``views/portfolio_b3_nota_fatores.py`` e não entra no perfil. Rótulo e ajuda
+#: vêm de ``core.b3_nota_fatores_tela``, os mesmos da tela antiga.
+def _parametro_filtro_nf() -> dict:
+    from core.b3_nota_fatores_tela import AJUDA_FILTRO_LIDER, ROTULO_FILTRO_LIDER
+    return {"chave": "pb3_filtro_nf", "rotulo": ROTULO_FILTRO_LIDER,
+            "tipo": "booleano", "grupo": GRUPO_ELEGIBILIDADE,
+            "ajuda": AJUDA_FILTRO_LIDER, "padrao": False}
+
+
+PARAMETRO_FILTRO_NF: dict = _parametro_filtro_nf()
+
+
+def separar_filtro_nf(brutos: Mapping[str, object] | None
+                      ) -> tuple[dict[str, object], bool]:
+    """Tira a caixa do filtro dos controles e devolve ``(resto, ligado)``.
+
+    ``normalizar_valores`` recusa chave fora de ``PARAMETROS``; o filtro é
+    lido aqui, com a mesma regra de valor lógico."""
+    resto = dict(brutos or {})
+    bruto = resto.pop(PARAMETRO_FILTRO_NF["chave"], None)
+    return resto, (False if bruto is None else _como_bool(bruto))
+
+
 def _como_bool(bruto: object) -> bool:
     if isinstance(bruto, bool):
         return bruto

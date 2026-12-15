@@ -214,3 +214,21 @@ def test_perfis_listam_todos_os_presets():
     assert all(isinstance(p["evidencias"], list) for p in lista)
     assert set(cr.chaves_de_perfil()) == {
         c for p in PRESETS.values() for c in p.valores}
+
+
+@pytest.mark.parametrize("brutos, ligado", [
+    (None, False), ({}, False), ({"pb3_filtro_nf": "true"}, True),
+    ({"pb3_filtro_nf": True}, True), ({"pb3_filtro_nf": "0"}, False)])
+def test_separar_filtro_nf(brutos, ligado):
+    resto, filtro = cr.separar_filtro_nf(brutos)
+    assert filtro is ligado and "pb3_filtro_nf" not in resto
+
+
+def test_separar_filtro_nf_recusa_valor_invalido():
+    with pytest.raises(ValueError, match="valor lógico inválido"):
+        cr.separar_filtro_nf({"pb3_filtro_nf": "talvez"})
+
+
+def test_filtro_nf_fica_fora_dos_parametros():
+    assert cr.PARAMETRO_FILTRO_NF["chave"] not in cr._POR_CHAVE
+    assert cr.PARAMETRO_FILTRO_NF["padrao"] is False

@@ -18,7 +18,8 @@ carteiras do seletor de estratégia: a padrão "rota de valor"
 - o parecer qualitativo por IA fica desligado: a API nunca chama LLM; na
   Líder, o portão da Inteligência dos Ativos roda só pelas regras
   (``veredito.avaliar_acao_b3``);
-- a Líder sai sem o filtro nota + fatores, e diz isso; a camada macro nos
+- o filtro nota + fatores da Líder é a mesma caixa da tela (``pb3_filtro_nf``,
+  desligada por padrão), com a frase da medição gravada; a camada macro nos
   pesos é a da tela (``core.b3_lider_selecao.aplicar_macro``), com o modo
   escolhido no controle "Influência da economia nos pesos da carteira".
 
@@ -42,6 +43,7 @@ import pandas as pd
 
 import core.b3_geracao_carga as carga
 import core.b3_geracao_runner as runner
+import core.b3_nota_fatores as nf
 import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
 import core.criacao_portfolio_b3 as cr
@@ -120,6 +122,8 @@ def montar_spec() -> dict[str, Any]:
         "grupos": list(cr.GRUPOS), "parametros": list(cr.PARAMETROS),
         "gate_quali": {**cr.PARAMETRO_GATE_QUALI, "disponivel": False,
                        "aviso": AVISO_GATE_QUALI},
+        "filtro_nf": {**cr.PARAMETRO_FILTRO_NF,
+                      "medicao": nft.medicao_filtro()},
         "perfis": cr.perfis(), "valores": valores, **_estado(valores),
         "textos": _textos(),
     }
@@ -131,8 +135,12 @@ def montar_spec() -> dict[str, Any]:
 def montar_perfil(brutos: Mapping[str, object]) -> dict[str, Any]:
     """Selo, alertas e quadro de aprovação para os valores atuais dos controles.
 
+    A caixa do filtro nota + fatores não entra no perfil: é lida e
+    conferida, e o resto segue para ``normalizar_valores``.
+
     ``ValueError`` sobe para a rota, que responde 422."""
-    return _json_seguro(_estado(cr.normalizar_valores(brutos)))
+    resto, _filtro = cr.separar_filtro_nf(brutos)
+    return _json_seguro(_estado(cr.normalizar_valores(resto)))
 
 
 # ── Gerar portfólio B3 ───────────────────────────────────────────────────────
@@ -208,8 +216,9 @@ def _tabela(exibir: pd.DataFrame, colunas: tuple, ajuda: Mapping[str, str]) -> d
 
 
 def _nota_fatores(resultados: list[dict], precos: pd.DataFrame, hist_batch: dict | None,
-                  perfil: str, out: dict[str, Any]) -> dict[str, Any]:
-    """A seção "Carteira nota + fatores", como ``render_nota_fatores``."""
+                  perfil: str, out: dict[str, Any]) -> tuple[dict[str, Any], dict | None]:
+    """A seção "Carteira nota + fatores", como ``render_nota_fatores``, e a
+    carteira de hoje (``None`` quando não se formou), que o filtro da Líder usa."""
     import core.b3_oos_carteira as oos
     from core.b3_methodology import SCORE_VERSION
     from core.b3_nota_fatores import VERSAO
@@ -238,22 +247,23 @@ def _nota_fatores(resultados: list[dict], precos: pd.DataFrame, hist_batch: dict
         _log.warning("Carteira nota + fatores indisponível", exc_info=True)
         secao["vazio"] = "A carteira nota + fatores não pôde ser montada agora."
         out["detalhes"].append(f"Nota + fatores: {type(exc).__name__}.")
-        return secao
+        return secao, None
     if not estado:
         secao["vazio"] = nft.SEM_LISTA
-        return secao
+        return secao, None
     exibir = nft.tabela_para_exibicao(estado.get("tabela"))
     if exibir.empty:
         secao["vazio"] = nft.SEM_UNIVERSO
-        return secao
+        return secao, estado
     secao["previa"] = nft.texto_previa(estado)
     secao["safra"] = nft.texto_safra(estado, len(exibir))
     secao["tabela"] = _tabela(exibir, _COLUNAS_NF, nft.AJUDA)
     out["detalhes"].append(nft.texto_cobertura(estado))
-    return secao
+    return secao, estado
 
 
-def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, Any]:
+def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any],
+           filtro_nf: bool = False) -> dict[str, Any]:
     """Universo, seleção e as duas carteiras; o resultado vai pronto para a tela.
 
     Exceção sobe (a rota nomeia). Interrupção do universo vira ``erro`` ou
@@ -309,11 +319,13 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, A
     out["n_segmentos"] = len(geracao_b3.resultados or [])
     perfil = cr.estado_perfil(valores)["ativo"]
     out["rota_valor"] = _rota_valor(geracao_b3.resultados or [], universo, perfil, out)
-    out["nota_fatores"] = _nota_fatores(geracao_b3.resultados or [], geracao_b3.df_precos_all,
-                                        geracao_b3.hist_batch, perfil, out)
+    out["nota_fatores"], estado_nf = _nota_fatores(
+        geracao_b3.resultados or [], geracao_b3.df_precos_all,
+        geracao_b3.hist_batch, perfil, out)
     out["safras"] = _safras(geracao_b3.resultados or [], geracao_b3.df_precos_all,
                             universo, params, out)
-    out["lider"] = _lider(geracao_b3, universo, params, out)
+    out["lider"] = _lider(geracao_b3, universo, params, out,
+                          filtro_nf=filtro_nf, estado_nf=estado_nf)
     return out
 
 
@@ -486,14 +498,17 @@ def _secao_correlacao(corr_log: list[dict], diag: Mapping[str, Any],
 
 
 def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
-           out: dict[str, Any]) -> dict[str, Any]:
+           out: dict[str, Any], *, filtro_nf: bool = False,
+           estado_nf: dict | None = None) -> dict[str, Any]:
     """A seção "Empresas líderes para o próximo ano", como o corpo da líder
     em ``views/portfolio_b3.py``, sobre o módulo comum
     ``core.b3_lider_selecao``.
 
-    Diferenças de propósito: sem parecer qualitativo (``gate_quali=None``, a
-    web não chama IA) e sem o filtro nota + fatores (que na tela antiga vem
-    desligado). O portão da Inteligência dos Ativos é o mesmo, por regras, e
+    Diferença de propósito: sem parecer qualitativo (``gate_quali=None``, a
+    web não chama IA). O filtro nota + fatores é o da tela: com a caixa
+    ligada, tira quem está entre os piores da carteira nota + fatores desta
+    mesma rodada (``estado_nf``); sem essa carteira, a Líder sai sem o filtro
+    e o aviso diz isso. O portão da Inteligência dos Ativos é o mesmo, por regras, e
     a camada macro nos pesos também (``lider.aplicar_macro``)."""
     import core.b3_aprovacao_segmento as aprov
     import core.b3_lider_selecao as lider
@@ -506,7 +521,10 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         "legenda": f"Apenas segmentos aprovados · Para compra em {ano}",
         "ano": ano, "avisos": [], "cartoes": [], "liquidez": None,
         "correlacao": None, "vazio": None, "salvar": None, "macro": None,
+        "filtro_nf": None,
     }
+    piores = nft.piores_de_hoje(estado_nf) if filtro_nf else None
+    barra_nf = piores.__contains__ if piores else None
     try:
         resultados = list(geracao_b3.resultados or [])
         aprov.marcar_fdr(resultados)
@@ -523,7 +541,7 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
             aprovados, entry_guard=guarda, df_mult_todos=df_mult, df_set=df_set,
             taxa_selic_aa=float(universo.taxa_selic_aa), ano_atual=ano,
             max_anos_lid=int(params["max_anos_lideranca"]), piso_ativo=piso_ativo,
-            piores_nf=None, avaliador_intel=_avaliar_b3, logs=logs,
+            piores_nf=piores, avaliador_intel=_avaliar_b3, logs=logs,
             gate_quali=None, parecer_quali=None)
         itens = lider.orcamento_e_dedup(proximos)
 
@@ -542,14 +560,14 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
                 giro, irmas = {}, {}
         itens, liq_trocas, liq_avisos = lider.aplicar_liquidez(
             itens, giro, irmas, df_mult_todos=df_mult, df_set=df_set,
-            taxa_selic_aa=float(universo.taxa_selic_aa), barra_nf=None)
+            taxa_selic_aa=float(universo.taxa_selic_aa), barra_nf=barra_nf)
 
         diversificar = bool(params["diversificar_corr"])
         threshold = float(params["corr_threshold"])
         itens, corr_log, corr_diag = lider.aplicar_correlacao(
             itens, aprovados, geracao_b3.df_precos_all, guarda,
             ativo=diversificar, threshold=threshold,
-            alpha=float(params["corr_alpha"]), cap=_CAP_DEF, barra_nf=None)
+            alpha=float(params["corr_alpha"]), cap=_CAP_DEF, barra_nf=barra_nf)
         limites = lider.aplicar_limites(
             itens, cap=_CAP_DEF, teto_setor=float(params["teto_setor"]),
             teto_ciclico=float(params["teto_ciclico"]), df_set=df_set,
@@ -565,6 +583,20 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         macro = _macro_lider(itens, params, out)
 
     avisos = secao["avisos"]
+    if filtro_nf and piores is None:
+        avisos.append(nft.AVISO_FILTRO_SEM_CARTEIRA)
+    if piores:
+        trocas = [{"sai": str(t["sai"]),
+                   "entra": str(t["entra"]) if t.get("entra") else None,
+                   "segmento": str(t["segmento"]) if t.get("segmento") else None}
+                  for t in logs.filtro_nf]
+        secao["filtro_nf"] = {
+            "medicao": nft.medicao_filtro(perfil_ativo=(estado_nf or {}).get("perfil")),
+            "titulo": nft.titulo_trocas(trocas) if trocas else None,
+            "sem_trocas": None if trocas else nft.texto_sem_trocas(len(piores)),
+            "trocas": trocas}
+        avisos.extend(nft.aviso_vaga_perdida(t) for t in logs.filtro_nf
+                      if not t.get("entra"))
     avisos.extend(limites.avisos_tetos)
     if itens and limites.relaxada:
         avisos.append(lider.texto_relaxada(itens, limites.limites_relaxados))
@@ -610,7 +642,7 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         secao["correlacao"] = _secao_correlacao(corr_log, corr_diag, threshold)
     secao["salvar"] = _bloco_salvar(geracao_b3, params, ano, resultados, aprovados,
                                     itens, logs, corr_log, corr_diag, limites, out,
-                                    macro=macro)
+                                    macro=macro, filtro_nf_ligado=bool(piores))
     return secao
 
 
@@ -649,12 +681,14 @@ def _macro_lider(itens: list, params: Mapping[str, Any],
 def _bloco_salvar(geracao_b3: Any, params: Mapping[str, Any], ano: int,
                   resultados: list, aprovados: list, itens: list, logs: Any,
                   corr_log: list, corr_diag: Mapping[str, Any], limites: Any,
-                  out: dict[str, Any], *, macro: Any = None) -> dict[str, Any] | None:
+                  out: dict[str, Any], *, macro: Any = None,
+                  filtro_nf_ligado: bool = False) -> dict[str, Any] | None:
     """O bloco do botão **Salvar portfólio padrão**, com o que se grava.
 
     Os parâmetros e as métricas saem de ``core.b3_carteira_gravacao``, a regra
     da tela antiga. Diferenças de propósito, gravadas como foram: sem parecer
-    qualitativo (``qualitative_gate`` falso) e sem o filtro nota + fatores.
+    qualitativo (``qualitative_gate`` falso). O filtro nota + fatores grava
+    como a tela: ligado só quando rodou, com a versão e as trocas.
     A camada macro grava como a tela: o modo escolhido e, quando ela rodou, o
     contexto, a cobertura e o giro."""
     from core.b3_score_entrada import _CAP_DEF
@@ -672,8 +706,9 @@ def _bloco_salvar(geracao_b3: Any, params: Mapping[str, Any], ano: int,
             min_anos_dre=params["min_anos_dre"], n_resultados=len(resultados),
             n_aprovados=len(aprovados),
             quality_summary=getattr(geracao_b3, "quality_summary", None),
-            gate_ativo=False, filtro_nf_ligado=False, filtro_nf_versao=None,
-            filtro_nf_log=[], quali_log=logs.quali, intel_log=logs.intel,
+            gate_ativo=False, filtro_nf_ligado=filtro_nf_ligado,
+            filtro_nf_versao=nf.VERSAO_FILTRO_LIDER,
+            filtro_nf_log=logs.filtro_nf, quali_log=logs.quali, intel_log=logs.intel,
             diversificar_corr=bool(params["diversificar_corr"]),
             corr_threshold=params["corr_threshold"], corr_alpha=params["corr_alpha"],
             corr_log=corr_log, macro_mode=str(params["macro_mode"]),
@@ -700,23 +735,27 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
 
     A volta do armazém é conferida **antes** de montar a chave: é a
     conferência que avança ``geracao()`` quando a B3 sai da cópia congelada,
-    e só assim o resultado gerado sobre a cópia deixa de ser devolvido."""
-    valores = cr.normalizar_valores(brutos)
+    e só assim o resultado gerado sobre a cópia deixa de ser devolvido.
+
+    A caixa do filtro nota + fatores fica fora do perfil
+    (``cr.separar_filtro_nf``) e entra na chave: ligar ou desligar gera de novo."""
+    resto, filtro_nf = cr.separar_filtro_nf(brutos)
+    valores = cr.normalizar_valores(resto)
     params = cr.params_de_valores(valores)
     conferir_volta_do_armazem()
-    chave = (json.dumps(params, sort_keys=True, default=str), geracao(),
+    chave = (json.dumps(params, sort_keys=True, default=str), filtro_nf, geracao(),
              date.today().isoformat())
     with _rodando:
         achado = _do_cache(_resultado_cache, chave, _RESULTADO_TTL_S)
         if achado is not None:
             return achado
-        return _rodar_e_guardar(valores, params, chave)
+        return _rodar_e_guardar(valores, params, chave, filtro_nf=filtro_nf)
 
 
 def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
-                     chave: tuple) -> dict[str, Any]:
+                     chave: tuple, *, filtro_nf: bool = False) -> dict[str, Any]:
     try:
-        out = _gerar(valores, params)
+        out = _gerar(valores, params, filtro_nf)
     except Exception as exc:  # noqa: BLE001 - falha nomeada, nunca some
         _log.warning("Falha ao gerar o portfólio B3", exc_info=True)
         out = {"avisos": [], "detalhes": [f"Geração do portfólio: {type(exc).__name__}."],

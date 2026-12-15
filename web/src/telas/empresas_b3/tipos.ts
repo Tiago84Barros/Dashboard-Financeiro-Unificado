@@ -137,6 +137,8 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
   grupos: string[]
   parametros: ParametroCriacaoB3[]
   gate_quali: { chave: string; rotulo: string; ajuda: string; grupo: string; disponivel: boolean; aviso: string }
+  /** A caixa do filtro nota + fatores da Líder (desligada por padrão) e a frase da medição gravada. */
+  filtro_nf: { chave: string; rotulo: string; ajuda: string; grupo: string; medicao: string }
   perfis: PerfilMedidoB3[]
   valores: Record<string, ValorControleB3>
   textos: {
@@ -282,6 +284,14 @@ export interface LiderB3 {
   }[]
   /** A camada macro aplicada aos pesos (a mesma regra da tela antiga); null quando não rodou. */
   macro: { contexto: string; modo: string } | null
+  /** O filtro nota + fatores; null quando a caixa está desligada ou não havia a carteira nota + fatores. */
+  filtro_nf: {
+    medicao: string
+    titulo: string | null
+    sem_trocas: string | null
+    /** `entra` null: o segmento ficou sem representante. */
+    trocas: { sai: string; entra: string | null; segmento: string | null }[]
+  } | null
   /** Troca de classe da mesma empresa: um par de cartões (saiu, entrou) por troca. */
   liquidez: { titulo: string; legenda: string; cartoes: CartaoRotaB3[]; rodape: string } | null
   /** null quando a diversificação por correlação está desligada. */
