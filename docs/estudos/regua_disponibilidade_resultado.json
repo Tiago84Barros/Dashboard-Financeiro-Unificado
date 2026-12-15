@@ -1,0 +1,578 @@
+{
+ "estudo": "regua_disponibilidade",
+ "rodada_b3": "regua_b3_20261214",
+ "defasagem_testada_dias": 90,
+ "D1_defasagens_dfp": {
+  "n_dfp": 10829,
+  "exercicios": [
+   2010,
+   2025
+  ],
+  "primeira_entrega": {
+   "p50": 82.0,
+   "p75": 88.0,
+   "p90": 93.0,
+   "p95": 157.60000000000036,
+   "p99": 368.15999999999804
+  },
+  "versao_guardada": {
+   "p50": 84.0,
+   "p75": 90.0,
+   "p90": 138.20000000000073,
+   "p95": 269.0,
+   "p99": 591.0
+  },
+  "parcela_primeira_depois_do_dia_90": 0.12438821682519162,
+  "parcela_versao_depois_do_dia_90": 0.21248499399759904,
+  "parcela_reapresentada": 0.22559793148028442,
+  "entregas_antes_do_fim_do_exercicio": 156,
+  "por_exercicio": {
+   "2010": {
+    "n": 663.0,
+    "tarde_primeira": 0.2308,
+    "tarde_versao": 0.4012,
+    "mediana_primeira": 88.0
+   },
+   "2011": {
+    "n": 679.0,
+    "tarde_primeira": 0.1649,
+    "tarde_versao": 0.299,
+    "mediana_primeira": 86.0
+   },
+   "2012": {
+    "n": 662.0,
+    "tarde_primeira": 0.142,
+    "tarde_versao": 0.2674,
+    "mediana_primeira": 85.0
+   },
+   "2013": {
+    "n": 650.0,
+    "tarde_primeira": 0.0938,
+    "tarde_versao": 0.1846,
+    "mediana_primeira": 81.5
+   },
+   "2014": {
+    "n": 652.0,
+    "tarde_primeira": 0.1104,
+    "tarde_versao": 0.1856,
+    "mediana_primeira": 83.0
+   },
+   "2015": {
+    "n": 633.0,
+    "tarde_primeira": 0.1722,
+    "tarde_versao": 0.2559,
+    "mediana_primeira": 83.0
+   },
+   "2016": {
+    "n": 625.0,
+    "tarde_primeira": 0.0944,
+    "tarde_versao": 0.1648,
+    "mediana_primeira": 82.0
+   },
+   "2017": {
+    "n": 632.0,
+    "tarde_primeira": 0.1139,
+    "tarde_versao": 0.1915,
+    "mediana_primeira": 81.0
+   },
+   "2018": {
+    "n": 630.0,
+    "tarde_primeira": 0.1048,
+    "tarde_versao": 0.2159,
+    "mediana_primeira": 85.0
+   },
+   "2019": {
+    "n": 670.0,
+    "tarde_primeira": 0.2612,
+    "tarde_versao": 0.3119,
+    "mediana_primeira": 83.0
+   },
+   "2020": {
+    "n": 731.0,
+    "tarde_primeira": 0.1231,
+    "tarde_versao": 0.1943,
+    "mediana_primeira": 81.0
+   },
+   "2021": {
+    "n": 766.0,
+    "tarde_primeira": 0.0757,
+    "tarde_versao": 0.1358,
+    "mediana_primeira": 80.0
+   },
+   "2022": {
+    "n": 729.0,
+    "tarde_primeira": 0.0604,
+    "tarde_versao": 0.1578,
+    "mediana_primeira": 76.0
+   },
+   "2023": {
+    "n": 732.0,
+    "tarde_primeira": 0.1161,
+    "tarde_versao": 0.1954,
+    "mediana_primeira": 79.0
+   },
+   "2024": {
+    "n": 709.0,
+    "tarde_primeira": 0.0677,
+    "tarde_versao": 0.1509,
+    "mediana_primeira": 78.0
+   },
+   "2025": {
+    "n": 666.0,
+    "tarde_primeira": 0.0736,
+    "tarde_versao": 0.1081,
+    "mediana_primeira": 76.0
+   }
+  }
+ },
+ "D2_exposicao_das_carteiras": {
+  "peso_medio_por_classe": {
+   "dividendo_6": {
+    "nao_publica": 0.0,
+    "publica": 0.9133,
+    "revisao_depois": 0.0,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0867
+   },
+   "dividendo_6_top10": {
+    "nao_publica": 0.0,
+    "publica": 0.9444,
+    "revisao_depois": 0.0,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0556
+   },
+   "dividendo_6_top15": {
+    "nao_publica": 0.0,
+    "publica": 0.9227,
+    "revisao_depois": 0.0,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0773
+   },
+   "dividendo_6_top20": {
+    "nao_publica": 0.0,
+    "publica": 0.9153,
+    "revisao_depois": 0.0,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0847
+   },
+   "dividendo_6_top5": {
+    "nao_publica": 0.0,
+    "publica": 0.9333,
+    "revisao_depois": 0.0,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0667
+   },
+   "dividendo_segurado": {
+    "nao_publica": 0.0,
+    "publica": 0.864,
+    "revisao_depois": 0.0288,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.1072
+   },
+   "dividendo_segurado_dois_anos": {
+    "nao_publica": 0.0,
+    "publica": 0.8639,
+    "revisao_depois": 0.0349,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.1012
+   },
+   "dividendo_segurado_so_solvencia": {
+    "nao_publica": 0.0,
+    "publica": 0.8617,
+    "revisao_depois": 0.0314,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.1069
+   },
+   "formula_magica": {
+    "nao_publica": 0.0165,
+    "publica": 0.8696,
+    "revisao_depois": 0.0468,
+    "sem_exercicio": 0.0032,
+    "sem_ticker_cvm": 0.0639
+   },
+   "lider_filtro_nota_fatores": {
+    "nao_publica": 0.0,
+    "publica": 0.833,
+    "revisao_depois": 0.0787,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0883
+   },
+   "lider_segmento": {
+    "nao_publica": 0.0,
+    "publica": 0.8358,
+    "revisao_depois": 0.0827,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0815
+   },
+   "lider_segurado": {
+    "nao_publica": 0.0,
+    "publica": 0.8464,
+    "revisao_depois": 0.0465,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.1071
+   },
+   "nota_fatores": {
+    "nao_publica": 0.007,
+    "publica": 0.8655,
+    "revisao_depois": 0.0499,
+    "sem_exercicio": 0.001,
+    "sem_ticker_cvm": 0.0766
+   },
+   "qualidade_3_anos": {
+    "nao_publica": 0.0,
+    "publica": 0.9277,
+    "revisao_depois": 0.0548,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0175
+   },
+   "qualidade_constante": {
+    "nao_publica": 0.0,
+    "publica": 0.9446,
+    "revisao_depois": 0.0407,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0147
+   },
+   "rota_mais_dividendo": {
+    "nao_publica": 0.0,
+    "publica": 0.8883,
+    "revisao_depois": 0.04,
+    "sem_exercicio": 0.0014,
+    "sem_ticker_cvm": 0.0703
+   },
+   "rota_valor": {
+    "nao_publica": 0.0,
+    "publica": 0.8633,
+    "revisao_depois": 0.08,
+    "sem_exercicio": 0.0028,
+    "sem_ticker_cvm": 0.054
+   },
+   "rota_valor_segurada": {
+    "nao_publica": 0.0,
+    "publica": 0.8779,
+    "revisao_depois": 0.0605,
+    "sem_exercicio": 0.0023,
+    "sem_ticker_cvm": 0.0593
+   },
+   "rota_valor_top10": {
+    "nao_publica": 0.0,
+    "publica": 0.884,
+    "revisao_depois": 0.0704,
+    "sem_exercicio": 0.0,
+    "sem_ticker_cvm": 0.0457
+   },
+   "rota_valor_top15": {
+    "nao_publica": 0.0,
+    "publica": 0.8675,
+    "revisao_depois": 0.0795,
+    "sem_exercicio": 0.0074,
+    "sem_ticker_cvm": 0.0457
+   },
+   "rota_valor_top20": {
+    "nao_publica": 0.0,
+    "publica": 0.8664,
+    "revisao_depois": 0.0804,
+    "sem_exercicio": 0.0056,
+    "sem_ticker_cvm": 0.0476
+   },
+   "tirar_30_pela_nota": {
+    "nao_publica": 0.0097,
+    "publica": 0.8593,
+    "revisao_depois": 0.0525,
+    "sem_exercicio": 0.001,
+    "sem_ticker_cvm": 0.0774
+   }
+  },
+  "casos_nao_publica": [
+   {
+    "safra": 2017,
+    "ticker": "BRKM5",
+    "estrategias": 2,
+    "primeira_entrega": "2017-08-15",
+    "dias_depois_da_decisao": 137
+   },
+   {
+    "safra": 2017,
+    "ticker": "CMIG3",
+    "estrategias": 3,
+    "primeira_entrega": "2017-04-11",
+    "dias_depois_da_decisao": 11
+   },
+   {
+    "safra": 2017,
+    "ticker": "CMIG4",
+    "estrategias": 3,
+    "primeira_entrega": "2017-04-11",
+    "dias_depois_da_decisao": 11
+   },
+   {
+    "safra": 2018,
+    "ticker": "CPLE3",
+    "estrategias": 2,
+    "primeira_entrega": "2018-04-12",
+    "dias_depois_da_decisao": 12
+   },
+   {
+    "safra": 2018,
+    "ticker": "MDNE3",
+    "estrategias": 2,
+    "primeira_entrega": "2018-04-04",
+    "dias_depois_da_decisao": 4
+   },
+   {
+    "safra": 2020,
+    "ticker": "BRKM5",
+    "estrategias": 3,
+    "primeira_entrega": "2020-04-03",
+    "dias_depois_da_decisao": 3
+   },
+   {
+    "safra": 2020,
+    "ticker": "EQTL3",
+    "estrategias": 1,
+    "primeira_entrega": "2020-05-23",
+    "dias_depois_da_decisao": 53
+   },
+   {
+    "safra": 2021,
+    "ticker": "ENAT3",
+    "estrategias": 1,
+    "primeira_entrega": "2021-04-01",
+    "dias_depois_da_decisao": 1
+   },
+   {
+    "safra": 2023,
+    "ticker": "AMER3",
+    "estrategias": 1,
+    "primeira_entrega": "2023-11-16",
+    "dias_depois_da_decisao": 230
+   },
+   {
+    "safra": 2023,
+    "ticker": "OIBR3",
+    "estrategias": 1,
+    "primeira_entrega": "2023-05-22",
+    "dias_depois_da_decisao": 52
+   },
+   {
+    "safra": 2023,
+    "ticker": "OIBR4",
+    "estrategias": 1,
+    "primeira_entrega": "2023-05-22",
+    "dias_depois_da_decisao": 52
+   },
+   {
+    "safra": 2024,
+    "ticker": "AMER3",
+    "estrategias": 1,
+    "primeira_entrega": "2024-08-14",
+    "dias_depois_da_decisao": 136
+   }
+  ]
+ },
+ "D3_efeito_no_retorno": {
+  "natureza": "sensibilidade: o nome afetado sai e os pesos dos outros são renormalizados; não é o backtest refeito, que trocaria o nome pelo próximo da fila. Retorno de preço ajustado mensal (fonte brapi_legacy_quote, saltos neutralizados pela regra da aba), bruto de custo; nome sem preço nas duas pontas fica fora dos dois lados.",
+  "delta_positivo_significa": "a estratégia rendeu MAIS com o nome que ainda não era público",
+  "por_estrategia": {
+   "dividendo_6": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0,
+    "delta_max_abs_qualquer_atraso": 0.0,
+    "peso_medio_sem_preco": 0.11802
+   },
+   "dividendo_6_top10": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0,
+    "delta_max_abs_qualquer_atraso": 0.0,
+    "peso_medio_sem_preco": 0.08889
+   },
+   "dividendo_6_top15": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0,
+    "delta_max_abs_qualquer_atraso": 0.0,
+    "peso_medio_sem_preco": 0.10749
+   },
+   "dividendo_6_top20": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0,
+    "delta_max_abs_qualquer_atraso": 0.0,
+    "peso_medio_sem_preco": 0.10564
+   },
+   "dividendo_6_top5": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0,
+    "delta_max_abs_qualquer_atraso": 0.0,
+    "peso_medio_sem_preco": 0.13333
+   },
+   "dividendo_segurado": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.00107,
+    "delta_max_abs_qualquer_atraso": 0.0134,
+    "peso_medio_sem_preco": 0.13223
+   },
+   "dividendo_segurado_dois_anos": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0013,
+    "delta_max_abs_qualquer_atraso": 0.01208,
+    "peso_medio_sem_preco": 0.13394
+   },
+   "dividendo_segurado_so_solvencia": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.00022,
+    "delta_max_abs_qualquer_atraso": 0.01302,
+    "peso_medio_sem_preco": 0.13184
+   },
+   "formula_magica": {
+    "delta_medio_nao_publica": -0.0036,
+    "delta_max_abs_nao_publica": 0.05305,
+    "delta_medio_qualquer_atraso": 0.04081,
+    "delta_max_abs_qualquer_atraso": 0.15383,
+    "peso_medio_sem_preco": 0.13065
+   },
+   "lider_filtro_nota_fatores": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0647,
+    "delta_max_abs_qualquer_atraso": 0.61286,
+    "peso_medio_sem_preco": 0.15414
+   },
+   "lider_segmento": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.06807,
+    "delta_max_abs_qualquer_atraso": 0.61286,
+    "peso_medio_sem_preco": 0.15408
+   },
+   "lider_segurado": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.02545,
+    "delta_max_abs_qualquer_atraso": 0.27569,
+    "peso_medio_sem_preco": 0.13748
+   },
+   "nota_fatores": {
+    "delta_medio_nao_publica": -0.00075,
+    "delta_max_abs_nao_publica": 0.01405,
+    "delta_medio_qualquer_atraso": 0.01304,
+    "delta_max_abs_qualquer_atraso": 0.05447,
+    "peso_medio_sem_preco": 0.16801
+   },
+   "qualidade_3_anos": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.02077,
+    "delta_max_abs_qualquer_atraso": 0.09891,
+    "peso_medio_sem_preco": 0.04949
+   },
+   "qualidade_constante": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.01623,
+    "delta_max_abs_qualquer_atraso": 0.06495,
+    "peso_medio_sem_preco": 0.05823
+   },
+   "rota_mais_dividendo": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0362,
+    "delta_max_abs_qualquer_atraso": 0.20212,
+    "peso_medio_sem_preco": 0.11372
+   },
+   "rota_valor": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.04806,
+    "delta_max_abs_qualquer_atraso": 0.23014,
+    "peso_medio_sem_preco": 0.10942
+   },
+   "rota_valor_segurada": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.03973,
+    "delta_max_abs_qualquer_atraso": 0.2172,
+    "peso_medio_sem_preco": 0.13204
+   },
+   "rota_valor_top10": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0552,
+    "delta_max_abs_qualquer_atraso": 0.26538,
+    "peso_medio_sem_preco": 0.09012
+   },
+   "rota_valor_top15": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.04506,
+    "delta_max_abs_qualquer_atraso": 0.23014,
+    "peso_medio_sem_preco": 0.11403
+   },
+   "rota_valor_top20": {
+    "delta_medio_nao_publica": 0.0,
+    "delta_max_abs_nao_publica": 0.0,
+    "delta_medio_qualquer_atraso": 0.0458,
+    "delta_max_abs_qualquer_atraso": 0.23014,
+    "peso_medio_sem_preco": 0.11327
+   },
+   "tirar_30_pela_nota": {
+    "delta_medio_nao_publica": -0.00378,
+    "delta_max_abs_nao_publica": 0.0187,
+    "delta_medio_qualquer_atraso": 0.00858,
+    "delta_max_abs_qualquer_atraso": 0.04588,
+    "peso_medio_sem_preco": 0.19813
+   }
+  },
+  "maior_delta_medio_nao_publica": 0.00378,
+  "maior_delta_medio_qualquer_atraso": 0.06807,
+  "media_geral_delta_qualquer_atraso": 0.02367,
+  "safras_com_delta_nao_nulo_qualquer_atraso": 99,
+  "safras_total": 196,
+  "saneamento_dos_precos": {
+   "saltos_neutralizados": 42,
+   "tickers_com_salto": 21
+  },
+  "placebo_nao_publica": {
+   "linhas": 10,
+   "delta_medio_observado": -0.00731,
+   "placebo_media": 0.00015,
+   "placebo_p2_5_p97_5": [
+    -0.01027,
+    0.01988
+   ],
+   "p_bilateral": 0.351,
+   "sorteios": 2000
+  },
+  "placebo_qualquer_atraso": {
+   "linhas": 99,
+   "delta_medio_observado": 0.04687,
+   "placebo_media": 0.00033,
+   "placebo_p2_5_p97_5": [
+    -0.01781,
+    0.02009
+   ],
+   "p_bilateral": 0.0,
+   "sorteios": 2000
+  },
+  "concentracao_qualquer_atraso": {
+   "nome": "PRIO3",
+   "delta_com_todos": 0.04687,
+   "sem_ele": {
+    "linhas": 97,
+    "delta_medio_observado": -0.00878,
+    "placebo_media": 0.00035,
+    "placebo_p2_5_p97_5": [
+     -0.01192,
+     0.01442
+    ],
+    "p_bilateral": 0.189,
+    "sorteios": 2000
+   }
+  }
+ }
+}
