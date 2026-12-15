@@ -86,7 +86,8 @@ def test_normalizacao_ignora_peso_invalido_e_preserva_soma():
 
 def test_tela_relaxada_avisa_desliga_macro_e_salvar():
     fonte = _FONTE.read_text(encoding="utf-8")
-    assert "not _rota_relaxada:\n        macro_fonte = get_macro_source()" in fonte
+    assert ("if proximos_uniq and _portfolio_viavel and not _rota_relaxada:\n"
+            "        _macro = _lider.aplicar_macro(") in fonte
     # A regra do botão mora em core.b3_carteira_gravacao (a mesma da web).
     assert "disabled=not _b3_grav.pode_salvar(_portfolio_viavel, _rota_relaxada)" in fonte
     from core.b3_carteira_gravacao import pode_salvar

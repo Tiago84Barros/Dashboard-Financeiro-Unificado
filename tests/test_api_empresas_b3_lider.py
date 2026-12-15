@@ -2,8 +2,9 @@
 
 A regra da líder mora em ``core.b3_lider_selecao`` e é conferida contra a
 tela em ``tests/test_b3_lider_selecao.py``. Aqui se confere o caminho: a API
-monta a seção sem parecer qualitativo (não chama IA), sem a camada macro e
-sem o filtro nota + fatores; falha vira só o nome do tipo do erro.
+monta a seção sem parecer qualitativo (não chama IA) e sem o filtro nota +
+fatores, com a camada macro da tela (``lider.aplicar_macro``); falha vira só o
+nome do tipo do erro.
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ cliente = TestClient(app, base_url="http://127.0.0.1")
 
 PARAMS = {"max_anos_lideranca": 3, "piso_qualidade": True, "diversificar_corr": True,
           "corr_threshold": 0.7, "corr_alpha": 0.5, "teto_setor": 0.4,
-          "teto_ciclico": 0.6}
+          "teto_ciclico": 0.6, "macro_mode": "moderate"}
 
 
 def _item(tk: str, setor: str, seg: str, score: float) -> dict:
@@ -75,7 +76,7 @@ def _rodar(cenario, params=PARAMS):
     return pedido, ebc._lider(geracao, universo, dict(params), out), out
 
 
-def test_lider_sem_ia_sem_macro_sem_nota_fatores(cenario):
+def test_lider_sem_ia_sem_nota_fatores_e_macro_indisponivel(cenario):
     pedido, secao, _out = _rodar(cenario)
     k = pedido["selecionar"]
     assert k["gate_quali"] is None and k["parecer_quali"] is None
@@ -83,7 +84,80 @@ def test_lider_sem_ia_sem_macro_sem_nota_fatores(cenario):
     assert k["avaliador_intel"] is ebc._avaliar_b3
     assert pedido["correlacao"]["barra_nf"] is None
     assert ebc.AVISO_GATE_QUALI in secao["avisos"]
-    assert any("macro" in a for a in secao["avisos"])
+    # Dois ativos não fecham nos limites: a rota relaxada não roda a macro.
+    assert secao["macro"] is None
+    assert lider.MACRO_INDISPONIVEL not in secao["avisos"]
+
+
+#: Sem tetos de setor e de ciclo: o cenário não traz a tabela de setores.
+SEM_TETOS = {**PARAMS, "teto_setor": 1.0, "teto_ciclico": 1.0}
+
+
+def _viavel(monkeypatch):
+    """Cinco líderes: a carteira fecha no limite de 25% e ainda deixa folga."""
+    monkeypatch.setattr(lider, "selecionar_por_segmento", lambda _a, **_k: [
+        _item("AAAA3", "Energia", "Geração", 2.0),
+        _item("BBBB4", "Bancos", "Bancos", 1.0),
+        _item("CCCC3", "Saúde", "Hospitais", 1.5),
+        _item("DDDD3", "Comunicações", "Telecom", 1.2),
+        _item("EEEE3", "Varejo", "Lojas", 1.1)])
+
+
+def test_lider_viavel_sem_fonte_macro_avisa(cenario, monkeypatch):
+    _viavel(monkeypatch)
+    _p, secao, _out = _rodar(cenario, SEM_TETOS)
+    # Sem Docker e sem arquivo publicado (o conftest desliga os dois).
+    assert lider.MACRO_INDISPONIVEL in secao["avisos"]
+    assert secao["macro"] is None
+    assert all(c["impacto_macro"] is None for c in secao["cartoes"])
+
+
+def _com_macro(monkeypatch):
+    _viavel(monkeypatch)
+    from datetime import datetime, timezone
+
+    import core.macro_data.database as mdb
+    import core.macro_data.portfolio_context as mpc
+    pedido: dict = {}
+
+    def _carregar(fonte, **k):
+        pedido.update(k)
+        return mpc.PortfolioMacroSnapshot(
+            {"AAAA3": 100, "BBBB4": -100}, (),
+            datetime(2026, 1, 2, tzinfo=timezone.utc), 5, 2, 1)
+    monkeypatch.setattr(mdb, "get_macro_source", lambda: object())
+    monkeypatch.setattr(mpc, "load_portfolio_macro_snapshot", _carregar)
+    return pedido
+
+
+def test_lider_aplica_a_camada_macro(cenario, monkeypatch):
+    pedido = _com_macro(monkeypatch)
+    _p, secao, out = _rodar(cenario, SEM_TETOS)
+    assert pedido == {"asset_class": "b3",
+                      "assets": {"AAAA3": "Energia", "BBBB4": "Bancos",
+                                 "CCCC3": "Saúde", "DDDD3": "Comunicações",
+                                 "EEEE3": "Varejo"}}
+    assert lider.MACRO_INDISPONIVEL not in secao["avisos"]
+    assert secao["macro"] == {"contexto": lider.MACRO_NAO_PREVISAO, "modo": "moderate"}
+    a, b = secao["cartoes"][:2]
+    assert a["peso"] > a["peso_fundamental"] and b["peso"] < b["peso_fundamental"]
+    assert a["impacto_macro"] is not None
+    assert sum(c["peso"] for c in secao["cartoes"]) == pytest.approx(1.0)
+    assert any(d.startswith("Macro Docker local · corte 02/01/2026")
+               for d in out["detalhes"])
+
+
+def test_lider_macro_que_quebra_vira_detalhe(cenario, monkeypatch):
+    import core.macro_data.database as mdb
+    _viavel(monkeypatch)
+
+    def _quebra():
+        raise RuntimeError("x")
+    monkeypatch.setattr(mdb, "get_macro_source", _quebra)
+    _p, secao, out = _rodar(cenario, SEM_TETOS)
+    assert "Camada macro da Líder: RuntimeError." in out["detalhes"]
+    assert lider.MACRO_INDISPONIVEL in secao["avisos"]
+    assert sum(c["peso"] for c in secao["cartoes"]) == pytest.approx(1.0)
 
 
 def test_lider_monta_os_cartoes(cenario):

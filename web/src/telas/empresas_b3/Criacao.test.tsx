@@ -260,9 +260,12 @@ const lider: LiderB3 = {
   titulo: "📋 Empresas líderes para o próximo ano (2027)", legenda: "Legenda da líder.", ano: 2027,
   avisos: ["Aviso da líder."],
   cartoes: [
-    { ticker: "AAAA3", nome: "EMPRESA TESTE", setor: "Setor A", segmento: "Segmento A", peso: 0.25, motivos: ["Motivo um.", "Motivo dois."] },
-    { ticker: "BBBB4", nome: "EMPRESA TESTE B", setor: null, segmento: null, peso: null, motivos: ["Líder do segmento"] },
+    { ticker: "AAAA3", nome: "EMPRESA TESTE", setor: "Setor A", segmento: "Segmento A", peso: 0.25,
+      peso_fundamental: 0.2, impacto_macro: 100, motivos: ["Motivo um.", "Motivo dois."] },
+    { ticker: "BBBB4", nome: "EMPRESA TESTE B", setor: null, segmento: null, peso: null,
+      peso_fundamental: null, impacto_macro: null, motivos: ["Líder do segmento"] },
   ],
+  macro: { contexto: "O ajuste macro não é previsão.", modo: "moderate" },
   liquidez: {
     titulo: "💧 Negociabilidade de teste", legenda: "Legenda da liquidez.", rodape: "Rodapé da liquidez.",
     cartoes: [
@@ -372,7 +375,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       corpo: {
         ...resultado,
         lider: {
-          ...lider, cartoes: [], liquidez: null, vazio: "Nenhuma líder de teste.", salvar: null,
+          ...lider, cartoes: [], liquidez: null, vazio: "Nenhuma líder de teste.", salvar: null, macro: null,
           correlacao: { titulo: "🔗 Correlação de teste", legenda: null, aviso: "Não aplicada de teste.", cartoes: [],
                         detalhes: [], trocas: [], sem_trocas: null, pares: null },
         },
@@ -387,6 +390,29 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     expect(within(secao).queryByText("💧 Negociabilidade de teste")).not.toBeInTheDocument()
     expect(within(secao).queryByTestId("lider-AAAA3")).not.toBeInTheDocument()
     expect(within(secao).queryByTestId("salvar-carteira-b3")).not.toBeInTheDocument()
+    expect(within(secao).queryByTestId("lider-macro")).not.toBeInTheDocument()
+  })
+
+  it("mostra o ajuste da economia na líder e o peso antes dele", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    expect(within(secao).getByTestId("lider-macro")).toHaveTextContent("O ajuste macro não é previsão.")
+    expect(within(secao).getByTestId("lider-fundamental-AAAA3")).toHaveTextContent("Sem o ajuste da economia: 20")
+    expect(within(secao).queryByTestId("lider-fundamental-BBBB4")).not.toBeInTheDocument()
+  })
+
+  it("sem a camada macro, a líder não mostra o peso antes do ajuste", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: { ...resultado, lider: { ...lider, macro: null } } }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    expect(within(secao).getByTestId("lider-AAAA3")).toBeInTheDocument()
+    expect(within(secao).queryByTestId("lider-macro")).not.toBeInTheDocument()
+    expect(within(secao).queryByTestId("lider-fundamental-AAAA3")).not.toBeInTheDocument()
   })
 
   it("salva a líder com o id da geração e relê o histórico", async () => {

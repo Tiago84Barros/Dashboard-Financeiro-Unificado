@@ -2581,69 +2581,32 @@ def render(show_header: bool = True) -> None:
     # ── CAMADA MACRO LOCAL ────────────────────────────────────────────────
     # É aplicada depois da correlação e novamente projetada nos mesmos tetos.
     # Assim, o contexto não escolhe empresas nem enfraquece restrições.
+    # A regra mora em core.b3_lider_selecao.aplicar_macro, a mesma da web.
     macro_snapshot = None
     macro_turnover = 0.0
     macro_fonte = None
     if proximos_uniq and _portfolio_viavel and not _rota_relaxada:
-        macro_fonte = get_macro_source()
-        if macro_fonte is not None:
-            try:
-                macro_snapshot = load_portfolio_macro_snapshot(
-                    macro_fonte,
-                    asset_class="b3",
-                    assets={item["tk"]: item["setor"] for item in proximos_uniq},
-                )
-            except (SQLAlchemyError, ValueError):
-                macro_snapshot = None
-        if macro_snapshot is not None:
-            from core.macro_data.b3_weights import apply_b3_macro
-
-            base_weights = {
-                item["tk"]: float(item.get("peso") or 0.0)
-                for item in proximos_uniq
-            }
-            macro_frame = apply_b3_macro(
-                pd.DataFrame([{
-                    "symbol": item["tk"], "sector": item["setor"], "weight": item["peso"],
-                    "score": item.get("score", 0.0),
-                } for item in proximos_uniq]),
-                macro_snapshot.impacts,
-                mode=macro_mode,
-                cap=cap, sector_cap=float(teto_setor), cyclical_cap=float(teto_ciclico),
-            )
-            proposed = dict(zip(macro_frame["symbol"], macro_frame["weight"]))
-            for warning in macro_frame.attrs.get("macro_warnings", []):
-                aviso_lacuna("Projeção macro: " + str(warning),
-                             codigo="tela.portfolio_b3.projecao_macro_aviso")
-            macro_turnover = 0.5 * sum(
-                abs(float(proposed[ticker]) - base_weights[ticker])
-                for ticker in base_weights
-            )
-            metadata = macro_frame.set_index("symbol").to_dict("index")
-            for item in proximos_uniq:
-                item["peso_fundamental"] = base_weights[item["tk"]]
-                item["peso"] = float(proposed[item["tk"]])
-                item["macro_impact"] = metadata[item["tk"]].get("macro_impact")
-                item["macro_score_adjustment"] = metadata[item["tk"]].get(
-                    "macro_score_adjustment"
-                )
-                item["score_contextual"] = metadata[item["tk"]].get(
-                    "contextual_score"
-                )
+        _macro = _lider.aplicar_macro(
+            proximos_uniq, modo=macro_mode, cap=cap, teto_setor=float(teto_setor),
+            teto_ciclico=float(teto_ciclico), fonte_macro=get_macro_source,
+            carregar_snapshot=load_portfolio_macro_snapshot)
+        macro_snapshot = _macro.snapshot
+        macro_turnover = _macro.turnover
+        macro_fonte = _macro.fonte
+        for warning in _macro.avisos:
+            aviso_lacuna("Projeção macro: " + str(warning),
+                         codigo="tela.portfolio_b3.projecao_macro_aviso")
         st.session_state["pb3_macro_snapshot"] = macro_snapshot
 
     if proximos_uniq and not _rota_relaxada:
         if macro_snapshot is None:
             aviso_lacuna(
-                "Camada macro indisponível (sem Docker local e sem arquivo publicado recente); os pesos permanecem "
-                "fundamentalistas.",
+                _lider.MACRO_INDISPONIVEL,
                 codigo="tela.portfolio_b3.camada_macro_indisponivel")
         else:
-            st.info("O ajuste macro não é previsão.")
+            st.info(_lider.MACRO_NAO_PREVISAO)
             detalhe_tecnico(
-                f"{descrever_fonte_macro(macro_fonte)} · corte {macro_snapshot.as_of:%d/%m/%Y %H:%M UTC} · "
-                f"cobertura {macro_snapshot.coverage:.0%} · "
-                f"turnover macro {macro_turnover:.1%}.",
+                _lider.texto_macro_fonte(_macro, descrever_fonte_macro(macro_fonte)),
                 codigo="portfolio_b3.macro_fonte_corte")
             from functools import partial
 
