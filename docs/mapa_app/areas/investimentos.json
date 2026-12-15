@@ -490,6 +490,14 @@
               "filhos": []
             },
             {
+              "nome": "Oscilação no período",
+              "resumo": "Linha de retorno das ações, no mesmo período da Visão Geral",
+              "explicacao": "O mesmo gráfico do Desempenho por Categoria da Visão Geral, recortado para das ações: mesma conta, mesmos períodos (6M, 12M, 24M, 5A ou no ano), mesmos pontos espaçados, placar e eventos de ±5% no Ibovespa ou no S&P 500 dentro do período. Mostra o retorno de preço das posições de hoje, cada ativo a partir do seu primeiro aporte; aportes e vendas ficam de fora. Se a classe não tem série de preço no período, aparece 'Esta classe não tem série de preço neste período.'",
+              "so_admin": false,
+              "fonte": "core/investimentos_desempenho_tela.py (recorte_da_subaba); api/investimentos_payload.py (montar_analise_desempenho)",
+              "filhos": []
+            },
+            {
               "nome": "Estas ações contra o universo da B3",
               "resumo": "Suas ações comparadas às demais da bolsa",
               "explicacao": "Tabela que dá nota a cada ação comparando com as outras empresas da B3. Se a comparação falhar, aparece um aviso e os cartões acima continuam valendo.",
@@ -528,6 +536,14 @@
               "explicacao": "Duas grades de cartões com a média dos indicadores dos seus FIIs: uma ponderada pelo valor de mercado de hoje e outra pelo custo de aquisição. DY, P/VP e vacância física vêm do Fundamentus; a vacância financeira vem da vitrine da Seleção de FIIs (relatórios gerenciais), e um detalhe técnico mostra de quando é a referência de cada fundo. Ativo cujo custo em reais não é conhecido (sem registro de compra, ou em dólar sem o câmbio do dia da compra) fica fora da segunda grade, e a tela diz qual.",
               "so_admin": false,
               "fonte": "views/investimentos.py:3528 (design/portfolio_valuations.py:140)",
+              "filhos": []
+            },
+            {
+              "nome": "Oscilação no período",
+              "resumo": "Linha de retorno dos FIIs, no mesmo período da Visão Geral",
+              "explicacao": "O mesmo gráfico do Desempenho por Categoria da Visão Geral, recortado para dos FIIs: mesma conta, mesmos períodos (6M, 12M, 24M, 5A ou no ano), mesmos pontos espaçados, placar e eventos de ±5% no Ibovespa ou no S&P 500 dentro do período. Mostra o retorno de preço das posições de hoje, cada ativo a partir do seu primeiro aporte; aportes e vendas ficam de fora. Se a classe não tem série de preço no período, aparece 'Esta classe não tem série de preço neste período.'",
+              "so_admin": false,
+              "fonte": "core/investimentos_desempenho_tela.py (recorte_da_subaba); api/investimentos_payload.py (montar_analise_desempenho)",
               "filhos": []
             },
             {
@@ -613,6 +629,14 @@
               "filhos": []
             },
             {
+              "nome": "Oscilação no período",
+              "resumo": "Linha de retorno do Tesouro Direto, no mesmo período da Visão Geral",
+              "explicacao": "O mesmo gráfico do Desempenho por Categoria da Visão Geral, recortado para do Tesouro Direto: mesma conta, mesmos períodos (6M, 12M, 24M, 5A ou no ano), mesmos pontos espaçados, placar e eventos de ±5% no Ibovespa ou no S&P 500 dentro do período. Mostra o retorno de preço das posições de hoje, cada ativo a partir do seu primeiro aporte; aportes e vendas ficam de fora. Se a classe não tem série de preço no período, aparece 'Esta classe não tem série de preço neste período.'",
+              "so_admin": false,
+              "fonte": "core/investimentos_desempenho_tela.py (recorte_da_subaba); api/investimentos_payload.py (montar_analise_desempenho)",
+              "filhos": []
+            },
+            {
               "nome": "Conjuntura no banco",
               "resumo": "Selic, inflação, juro real e câmbio",
               "explicacao": "Cartões com Selic, IPCA, juro real e câmbio, os números da economia que mais mexem no preço dos títulos, e uma caixa 'Série recente' com os valores dos últimos anos.",
@@ -659,6 +683,14 @@
               "explicacao": "Duas grades de cartões com a média dos indicadores disponíveis para os ativos no exterior: uma ponderada pelo valor de mercado de hoje e outra pelo custo de aquisição em reais. Ativo cujo custo em reais não é conhecido (sem registro de compra, ou em dólar sem o câmbio do dia da compra) fica fora da segunda grade, e a tela diz qual.",
               "so_admin": false,
               "fonte": "views/investimentos.py:3528 (design/portfolio_valuations.py:140)",
+              "filhos": []
+            },
+            {
+              "nome": "Oscilação no período",
+              "resumo": "Linha de retorno das empresas e ETFs americanos (as duas linhas juntas), no mesmo período da Visão Geral",
+              "explicacao": "O mesmo gráfico do Desempenho por Categoria da Visão Geral, recortado para das empresas e ETFs americanos (as duas linhas juntas): mesma conta, mesmos períodos (6M, 12M, 24M, 5A ou no ano), mesmos pontos espaçados, placar e eventos de ±5% no Ibovespa ou no S&P 500 dentro do período. Mostra o retorno de preço das posições de hoje, cada ativo a partir do seu primeiro aporte; aportes e vendas ficam de fora. Se a classe não tem série de preço no período, aparece 'Esta classe não tem série de preço neste período.'",
+              "so_admin": false,
+              "fonte": "core/investimentos_desempenho_tela.py (recorte_da_subaba); api/investimentos_payload.py (montar_analise_desempenho)",
               "filhos": []
             },
             {

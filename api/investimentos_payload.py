@@ -732,8 +732,20 @@ def _desempenho_calculado(posicoes: list, periodo: str) -> dict[str, Any]:
     })
 
 
-def montar_analise_desempenho(periodo: str | None = None) -> dict[str, Any]:
-    """Desempenho por Categoria da Visão Geral: retorno de preço das posições atuais."""
+def montar_analise_desempenho(periodo: str | None = None,
+                              subaba: str | None = None) -> dict[str, Any]:
+    """Desempenho por Categoria da Visão Geral: retorno de preço das posições atuais.
+
+    Com ``subaba`` (acoes, fiis, tesouro, exterior), o mesmo payload recortado
+    às categorias da classe, para o gráfico de oscilação de cada subaba.
+    """
+    payload = _desempenho_completo(periodo)
+    if subaba in dt.CATEGORIAS_DA_SUBABA:
+        return dt.recorte_da_subaba(payload, subaba)
+    return payload
+
+
+def _desempenho_completo(periodo: str | None) -> dict[str, Any]:
     if periodo not in dt.PERIODOS_CATEGORIAS:
         periodo = "12M"
     posicoes = _carteira().get("posicoes", []) or []

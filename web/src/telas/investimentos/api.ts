@@ -1,6 +1,6 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
-import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, AtribuicaoInvest, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, MacroInvest, ProventosAtivo, RiscoInvest, PosicoesInvest, StressInvest, SubabaClasse, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
 
 const RAIZ = "/api/investimentos"
 
@@ -13,8 +13,8 @@ export const buscarHistorico = () => buscarJson<HistoricoInvest>(`${RAIZ}/histor
 export const buscarRisco = () => buscarJson<RiscoInvest>(`${RAIZ}/risco`)
 export const buscarAtribuicao = () => buscarJson<AtribuicaoInvest>(`${RAIZ}/atribuicao`)
 export const buscarAnaliseVisaoGeral = () => buscarJson<VisaoGeralInvest>(`${RAIZ}/analise/visao-geral`)
-export const buscarAnaliseDesempenho = (periodo: string) =>
-  buscarJson<DesempenhoInvest>(`${RAIZ}/analise/desempenho?${new URLSearchParams({ periodo })}`)
+export const buscarAnaliseDesempenho = (periodo: string, subaba?: SubabaClasse) =>
+  buscarJson<DesempenhoInvest>(`${RAIZ}/analise/desempenho?${new URLSearchParams(subaba ? { periodo, subaba } : { periodo })}`)
 export const buscarAnalisePosicoes = () => buscarJson<PosicoesInvest>(`${RAIZ}/analise/posicoes`)
 export const buscarAnaliseExterior = () => buscarJson<AnaliseExteriorPayload>(`${RAIZ}/analise/exterior`)
 export const buscarAnaliseAcoes = () => buscarJson<AnaliseClassePayload>(`${RAIZ}/analise/acoes`)

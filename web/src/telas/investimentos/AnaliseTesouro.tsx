@@ -3,6 +3,7 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { corDoTom } from "@/lib/tons"
+import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { buscarAnaliseTesouro } from "./api"
 import { ChatCarteira } from "./ChatCarteira"
 import { PainelVendaTesouro } from "./PainelVendaTesouro"
@@ -142,6 +143,7 @@ function Conteudo({ p }: { p: AnaliseTesouroPayload }) {
         </div>
         {p.medias.composicao && <p data-testid="composicao" className="mt-2 text-xs" style={suave}>{p.medias.composicao}</p>}
       </Secao>
+      <AnaliseDesempenho subaba="tesouro" />
       {p.conjuntura && <Conjuntura c={p.conjuntura} />}
       <Avisos avisos={p.avisos} />
       <DetalhesTecnicos detalhes={p.detalhes} />

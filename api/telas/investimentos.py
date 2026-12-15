@@ -85,8 +85,8 @@ def analise_stress() -> dict:
 
 
 @router.get("/investimentos/analise/desempenho")
-def analise_desempenho(periodo: str | None = None) -> dict:
-    return montar_analise_desempenho(periodo)
+def analise_desempenho(periodo: str | None = None, subaba: str | None = None) -> dict:
+    return montar_analise_desempenho(periodo, subaba)
 
 
 @router.get("/investimentos/analise/posicoes")

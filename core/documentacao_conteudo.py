@@ -645,7 +645,11 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "outras; as linhas ligam os pontos em reta, um por pregão em 6 meses, um por "
             "semana em 12 e 24 meses e no ano, um por mês em 5 anos; linhas pontilhadas "
             "marcam pregões de ±5% no Ibovespa ou no S&P 500, "
-            "com o nome do cenário do Stress quando há (core.desempenho_categorias). Em "
+            "com o nome do cenário do Stress quando há (core.desempenho_categorias). "
+            "📈 Ações, 🏢 FIIs, 🏦 Tesouro e 🌎 Exterior trazem a Oscilação no período: "
+            "o mesmo gráfico recortado para a classe (Exterior junta Empresas "
+            "Americanas e ETFs Americanos), com a mesma conta e o mesmo cache "
+            "(recorte_da_subaba, no core; a tela só passa o id da subaba). Em "
             "📈 Ações, 🏢 FIIs e 🌎 Exterior, as Médias da classe saem em duas grades: "
             "ponderadas pelo valor de mercado de hoje e pelo custo de aquisição "
             "(total_investido); os indicadores são os mesmos, só o peso muda; custo "
@@ -664,7 +668,7 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "Valor de mercado atual e Retorno mercado/custo); 'Ver tudo' abre as demais "
             "só naquele ativo.",
             ("_tab_analise()", "Desempenho por Categoria", "Posições da Carteira",
-             "Uma subaba por classe",
+             "Uma subaba por classe", "Oscilação no período por classe",
              "tesouro_lots no chat do Tesouro",
              "bloco_detalhe_armazem(): armazém pelo túnel, varredura do armazém por "
              "classe e proventos publicados",

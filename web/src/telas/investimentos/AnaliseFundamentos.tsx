@@ -1,6 +1,7 @@
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Secao } from "@/kit/Secao"
+import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { buscarAnaliseAcoes, buscarAnaliseFiis } from "./api"
 import { Confronto, Info, Medias } from "./BlocosClasse"
 import { ChatCarteira } from "./ChatCarteira"
@@ -89,6 +90,7 @@ function Conteudo({ p, titulo, classe }: { p: AnaliseClassePayload; titulo: stri
           {p.cards.map((c) => <CardFundamentosAtivo key={c.ticker} c={c} />)}
         </div>
       </Secao>
+      <AnaliseDesempenho subaba={classe} />
       {p.valuations && <Medias v={p.valuations} />}
       {p.confronto && <Confronto c={p.confronto} />}
       <Avisos avisos={p.avisos} />
