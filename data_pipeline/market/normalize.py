@@ -169,6 +169,17 @@ def asset_row(quote: dict) -> dict | None:
 _INTERVALOS_AGREGADOS = {"5d": "week", "1wk": "week", "1mo": "month",
                          "3mo": "quarter"}
 
+# Janelas da brapi que andam com a data da coleta ("hoje menos N"). Com elas,
+# a primeira vela agregada é a vela CORTADA: vem datada no dia em que a janela
+# começa (meio do mês, de uma semana, de um trimestre), mas traz o fechamento
+# do FIM daquele período e não o pregão da data. A rota `annual` (range 1y,
+# vela mensal) mandava assim uma vela por ticker a cada coleta; conferida com
+# o COTAHIST, ela traz quase sempre o fechamento do fim do mês. A diária
+# antiga (range 1mo, vela mensal, até o f8d96adc de 25/08/2026) fazia o mesmo
+# todo dia. `ytd` e `max` começam no início do período ou na estreia do
+# ativo: a primeira vela deles não é cortada.
+_JANELAS_MOVEIS = {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y"}
+
 # Marca que `price_rows` põe na linha de vela agregada; o valor é o período
 # ("week", "month" ou "quarter"). Não é coluna: o `repository._upsert` a
 # retira e decide, com ela, se a linha entra.
@@ -198,13 +209,20 @@ def price_rows(quote: dict) -> list[dict]:
     Vela de intervalo agregado (mensal etc., ver ``_vela_agregada``) sai com
     ``CHAVE_BARRA_AGREGADA`` = período da vela: o upsert só a grava no
     período (semana, mês, trimestre) que ainda não tem pregão de outra data,
-    para não pisar no preço diário."""
+    para não pisar no preço diário.
+
+    A primeira vela agregada de uma janela móvel (``_JANELAS_MOVEIS``) sai do
+    lote: é a vela cortada, com a data do começo da janela e o preço do fim
+    do período. O período dela segue coberto pelos pregões diários ou pela
+    vela inteira de uma coleta ``max``."""
     tk = _ticker(quote)
     out: list[dict] = []
+    datas_do_payload: list = []
     for it in (quote or {}).get("historicalDataPrice") or []:
         d = _as_date(it.get("date"))
         if d is None:
             continue
+        datas_do_payload.append(d)
         close = _f(it.get("close"))
         # Candle vazio (mês sem negociação de ativo ilíquido): a brapi devolve
         # a data sem OHLC. Sem close não há informação de preço — não gravar
@@ -220,6 +238,12 @@ def price_rows(quote: dict) -> list[dict]:
         })
     periodo = _vela_agregada(quote, [r["date"] for r in out]) if out else None
     if periodo:
+        janela = str((quote or {}).get("usedRange") or "").strip().lower()
+        if janela in _JANELAS_MOVEIS:
+            # a primeira do PAYLOAD, com ou sem preço: se a cortada veio vazia,
+            # a seguinte é inteira e fica
+            primeira = min(datas_do_payload)
+            out = [r for r in out if r["date"] != primeira]
         for r in out:
             r[CHAVE_BARRA_AGREGADA] = periodo
     return out
