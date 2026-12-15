@@ -2779,6 +2779,10 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "considerar",
                 "O cenário entra só como premissa; contradição vira aviso, e nada ali altera o "
                 "cenário",
+                "Na versão web (etapa 4g3), a 🔎 Análise detalhada vem recolhida depois da "
+                "visão geral, montada por core/inteligencia_ativos_detalhe.py com as mesmas "
+                "etapas da tela; o resumo dos relatórios com IA e o Portfolio Fit ainda não "
+                "rodam na web e aparecem como aviso, sem chamar LLM",
             ),
             "LLM chamada na renderização trava a tela. No botão, ela só roda quando alguém "
             "pede, e a pré-leitura pelas regras já está na tela antes disso.",

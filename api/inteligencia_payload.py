@@ -4,12 +4,15 @@ Portão fechado: o cartão do onboarding. Portão aberto: a página resumida
 (cenário, reserva, renda fixa e uma caixa por ativo), o confronto com a
 carteira recomendada do Portfólio Global e a visão geral da carteira
 (etapa 4g2), montados pelo mesmo
-núcleo do Streamlit (``core.inteligencia_ativos_tela``).
+núcleo do Streamlit (``core.inteligencia_ativos_tela``), e a análise
+detalhada por ativo (etapa 4g3, ``core.inteligencia_ativos_detalhe``).
 
-Fica no Streamlit, e a nota da tela diz isso: a análise detalhada e o
-Portfolio Fit (LLM). A API não grava nada: nem lacuna, nem histórico do
-painel, nem leitura de LLM. Avisos e detalhes técnicos vão nas listas do
-payload.
+Fica no Streamlit, e a nota da tela diz isso: o que chama a LLM, o
+Portfolio Fit e o resumo dos relatórios por IA. A API não grava nada: nem
+lacuna, nem histórico do painel, nem leitura de LLM. Avisos e detalhes
+técnicos vão nas listas do payload; os de cada ativo da análise detalhada,
+nas listas do próprio ativo, porque a tela só os registra quando o ativo é
+escolhido.
 """
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ import threading
 import time
 from typing import Any
 
+import core.inteligencia_ativos_detalhe as detalhe
 import core.inteligencia_ativos_tela as web
 from api.comum import TelaIndisponivel, proteger_logger
 from api.investimentos_payload import _carteira, _guardar_no_cache, _json_seguro
@@ -36,8 +40,9 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 TITULO = f"🧠 {ROTULO_INTELIGENCIA}"
-NOTA = ("A estratégia se configura e se altera aqui mesmo. A análise "
-        "detalhada e o Portfolio Fit continuam no modo legado (Streamlit).")
+NOTA = ("A estratégia se configura e se altera aqui mesmo. O Portfolio Fit "
+        "e o resumo dos relatórios por IA continuam no modo legado "
+        "(Streamlit).")
 FALHA_ANALISE = "Não foi possível analisar a carteira agora. Tente de novo em instantes."
 
 # Mesmos prazos do Streamlit: a análise e o noticiário geral em 900 s
@@ -224,10 +229,25 @@ def _visao_geral(resultado: dict, carteira: dict, col: web.Coletor
         return None
 
 
+def _analise_detalhada(resultado: dict, carteira: dict,
+                       confronto: conf_.Confronto, col: web.Coletor
+                       ) -> dict | None:
+    """O "🔎 Análise detalhada" do Streamlit, um ativo por vez, sem o que
+    chama a LLM (Portfolio Fit e resumo dos relatórios por IA)."""
+    try:
+        return detalhe.analise_detalhada(
+            resultado["analises"], _referencia(carteira), confronto)
+    except Exception as exc:  # noqa: BLE001 - a análise detalhada não derruba a página
+        _log.warning("Análise detalhada falhou", exc_info=True)
+        col.aviso(f"Análise detalhada: leitura falhou ({type(exc).__name__})")
+        return None
+
+
 def _base() -> dict[str, Any]:
     return {"titulo": TITULO, "nota": NOTA, "liberada": False, "info": None,
             "onboarding": None, "resumida": None, "visao_geral": None,
-            "confronto": None, "avisos": [], "detalhes": []}
+            "confronto": None, "detalhada": None, "avisos": [],
+            "detalhes": []}
 
 
 def montar_inteligencia() -> dict[str, Any]:
@@ -258,8 +278,10 @@ def montar_inteligencia() -> dict[str, Any]:
                     resultado["analises"], resultado["contexto"], politica, col,
                     gerais=_gerais, destaques=_destaques)
                 out["visao_geral"] = _visao_geral(resultado, carteira, col)
-                out["confronto"] = web.confronto(
-                    _confronto(resultado, carteira), col)
+                confronto = _confronto(resultado, carteira)
+                out["confronto"] = web.confronto(confronto, col)
+                out["detalhada"] = _analise_detalhada(
+                    resultado, carteira, confronto, col)
     out["avisos"] = list(col.avisos)
     out["detalhes"] = list(col.detalhes)
     return _json_seguro(out)

@@ -747,7 +747,7 @@ const baseIA = {
 }
 
 export const inteligenciaOnboardingFixture: InteligenciaPayload = {
-  ...baseIA, liberada: false, info: null, resumida: null, visao_geral: null, confronto: null,
+  ...baseIA, liberada: false, info: null, resumida: null, visao_geral: null, confronto: null, detalhada: null,
   onboarding: {
     kicker: "Primeiro passo", titulo: "Configure sua estratégia",
     paragrafos: ["A análise compara cada ativo com a sua estratégia."],
@@ -837,8 +837,66 @@ export const visaoGeralIAFixture: InteligenciaPayload["visao_geral"] = {
   ],
 }
 
+/** 4g3: 🔎 Análise detalhada de dois ativos; o primeiro tem relatórios (nota da IA entre as etapas). */
+export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
+  titulo: "🔎 Análise detalhada (13 etapas e Portfolio Fit)",
+  nota_relatorios_ia: "O resumo dos relatórios por IA continua no modo legado e ainda não chegou à web.",
+  nota_portfolio_fit: "A leitura de Portfolio Fit usa IA e continua no modo legado; ainda não chegou à web.",
+  ativos: [
+    {
+      ticker: "AAAA3", rotulo: "AAAA3 · Empresa A",
+      questoes: [
+        { pergunta: "O que mudou?", resposta: "Margem caiu no trimestre.", disponivel: true },
+        { pergunta: "O preço está justo?", resposta: "Sem dado de preço.", disponivel: false },
+      ],
+      etapas: [
+        { numero: 1, titulo: "Fundamentos", pendente: false, tom: null, blocos: [
+          { tipo: "grade", itens: [{ rotulo: "ROE", valor: "12,0%" }, { rotulo: "Margem", valor: "8,0%" }] },
+          { tipo: "subtitulo", texto: "Histórico" },
+          { tipo: "tabela", cabecalho: ["Ano", "Lucro"], linhas: [[
+            { texto: "2025", tom: "normal", forte: true, url: null, sub: null, sub_url: null, span: 1 },
+            { texto: "R$ 10,00", tom: "ruim", forte: false, url: "javascript:alert(1)", sub: "fonte", sub_url: "https://exemplo.test/f", span: 1 },
+          ]] },
+        ] },
+        { numero: 2, titulo: "Relatórios", pendente: false, tom: null, blocos: [
+          { tipo: "citacoes", itens: [{ texto: "Receita cresceu.", fonte: "Release 3T" }] },
+        ] },
+        { numero: 3, titulo: "Pares", pendente: true, tom: null, blocos: [
+          { tipo: "pares", itens: [{ ticker: "CCCC3", nome: "Empresa C", motivo: "mesmo segmento" }] },
+          { tipo: "gatilhos", itens: [{ marca: "⚠", tom: "ruim", texto: "Dívida — acima do limite" }] },
+          { tipo: "frases", itens: ["Tese em revisão."] },
+        ] },
+        { numero: 13, titulo: "Ação a considerar", pendente: false, tom: "atencao", blocos: [
+          { tipo: "destaque", texto: "Reavaliar tese", tom: "atencao" },
+          { tipo: "lista", itens: ["Margem em queda"] },
+        ] },
+      ],
+      corte: 2, relatorios_ia: true,
+      referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
+        { tipo: "frases", itens: ["AAAA3 está no modelo."] },
+        { tipo: "grade", itens: [{ rotulo: "Peso no modelo", valor: "5,0%" }] },
+      ] },
+      divergencia: null,
+      substituicao: { titulo: "Substituição sugerida · AAAA3", item: {
+        ticker: "AAAA3", entra: "CCCC3", nome: "Empresa C", chip: { rotulo: "Troca gradual", tom: "info" },
+        pesos: "Sai AAAA3: 9,0% da base", texto: "CCCC3 é melhor na qualidade.", motivos: ["Margem maior"] } },
+      avisos: ["Preço: sem cotação recente"], detalhes: ["Base dos pesos: carteira inteira"],
+    },
+    {
+      ticker: "BBBB4", rotulo: "BBBB4 · Empresa B", questoes: [],
+      etapas: [{ numero: 1, titulo: "Fundamentos", pendente: false, tom: null, blocos: [{ tipo: "vazio", texto: "Não disponível." }] }],
+      corte: 1, relatorios_ia: false,
+      referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
+        { tipo: "paragrafos", itens: ["BBBB4 não foi identificado na carteira nem no modelo."], lead: false },
+      ] },
+      divergencia: null, substituicao: null, avisos: [], detalhes: [],
+    },
+  ],
+}
+
 export const inteligenciaFixture: InteligenciaPayload = {
   ...baseIA, liberada: true, info: null, onboarding: null, confronto: confrontoFixture, visao_geral: visaoGeralIAFixture,
+  detalhada: detalhadaIAFixture,
   resumida: {
     cenario: { aviso: false, blocos: [
       { tipo: "titulo", texto: "Cenário de agora" },

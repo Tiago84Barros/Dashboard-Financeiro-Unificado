@@ -1,14 +1,12 @@
-import type { ChipIA, ConfrontoIA, ItemConfrontoIA, KpiConfrontoIA, QualidadeIA, SecaoConfrontoIA, TomConfrontoIA } from "./tipos"
+import type { ChipIA, ConfrontoIA, ItemConfrontoIA, KpiConfrontoIA, QualidadeIA, SecaoConfrontoIA } from "./tipos"
+import { COR_TOM_IA } from "./coresIA"
 
 // Sua carteira × Portfólio Global (etapa 4g2). Só desenha o que a API manda
 // (core.inteligencia_ativos_tela.confronto): nenhuma conta de peso, nota ou troca mora aqui.
 
 const suave = { color: "var(--texto-suave)" } as const
 const borda = { borderColor: "var(--borda)" } as const
-const COR: Record<TomConfrontoIA, string> = {
-  bom: "var(--cor-positivo)", normal: "var(--texto)", atencao: "var(--cor-alerta)",
-  ruim: "var(--cor-negativo)", mudo: "var(--texto-suave)", info: "var(--cor-info)",
-}
+const COR = COR_TOM_IA
 
 function Chip({ c }: { c: ChipIA }) {
   return (
@@ -37,7 +35,7 @@ function Kpi({ k }: { k: KpiConfrontoIA }) {
   )
 }
 
-function Item({ x }: { x: ItemConfrontoIA }) {
+export function Item({ x }: { x: ItemConfrontoIA }) {
   return (
     <li className="rounded-md border p-2.5 text-sm" style={borda}>
       <div className="flex flex-wrap items-center gap-2">
