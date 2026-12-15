@@ -48,9 +48,9 @@ function Detalhe({ texto }: { texto: string | string[] }) {
   )
 }
 
-/** Cartões centralizados na tela: largura fixa e a sobra dividida dos dois lados. */
-const GRADE_CENTRADA = "flex flex-wrap justify-center gap-3"
-const CELULA_CENTRADA = "w-full sm:w-[15rem]"
+/** Cartões repartindo a largura toda da seção: cada coluna tem no mínimo 13rem e
+ * as colunas de uma linha crescem por igual até ocupar a tela de ponta a ponta. */
+const GRADE_CARTOES = "grid gap-3 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]"
 
 // ── Evolução Patrimonial ──
 
@@ -101,21 +101,17 @@ function Evolucao({ e }: { e: EvolucaoHist }) {
   const linhas = [...pontos].reverse()
   return (
     <Secao titulo={titulo} subtitulo={subtitulo}>
-      <div className={GRADE_CENTRADA}>
+      <div className={GRADE_CARTOES} data-testid="evolucao-cartoes">
         {e.cartoes.map((k, i) => (
-          <div key={k.id} className={CELULA_CENTRADA}>
-            <KpiCard id={`hist-${k.id}`} titulo={k.titulo} valor={valorKpi(k)} detalhe={k.detalhe} tom={k.tom} atrasoMs={i * 40} />
-          </div>
+          <KpiCard key={k.id} id={`hist-${k.id}`} titulo={k.titulo} valor={valorKpi(k)} detalhe={k.detalhe} tom={k.tom} atrasoMs={i * 40} />
         ))}
       </div>
       {e.parcelas && (
         <>
-          <div className={`mt-3 ${GRADE_CENTRADA}`}>
+          <div className={`mt-3 ${GRADE_CARTOES}`} data-testid="evolucao-parcelas">
             {e.parcelas.parcelas.map((p, i) => (
-              <div key={p.id} className={CELULA_CENTRADA}>
-                <KpiCard id={`hist-${p.id}`} titulo={p.titulo} valor={p.valor === null ? "—" : moeda(p.valor)}
-                         detalhe={p.detalhe} tom={p.tom} atrasoMs={i * 40} />
-              </div>
+              <KpiCard key={p.id} id={`hist-${p.id}`} titulo={p.titulo} valor={p.valor === null ? "—" : moeda(p.valor)}
+                       detalhe={p.detalhe} tom={p.tom} atrasoMs={i * 40} />
             ))}
           </div>
           <p className="mt-2 text-xs" style={suave}>{e.parcelas.legenda}</p>
