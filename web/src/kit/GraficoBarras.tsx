@@ -48,7 +48,7 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
           <Legend />
           {referencia && !horizontal && (
-            <ReferenceLine y={referencia.valor} strokeDasharray="6 4" stroke="var(--texto-suave)"
+            <ReferenceLine y={referencia.valor} ifOverflow="extendDomain" strokeDasharray="6 4" stroke="var(--texto-suave)"
                            label={{ value: referencia.rotulo, fill: "var(--texto-suave)", position: "insideTopRight" }} />
           )}
           {series.map((s, i) => (

@@ -32,7 +32,7 @@ export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moed
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
           <Legend />
           {referencia && (
-            <ReferenceLine y={referencia.valor} strokeDasharray="6 4" stroke={referencia.cor ?? "var(--texto-suave)"}
+            <ReferenceLine y={referencia.valor} ifOverflow="extendDomain" strokeDasharray="6 4" stroke={referencia.cor ?? "var(--texto-suave)"}
                            label={{ value: referencia.rotulo, fill: referencia.cor ?? "var(--texto-suave)", position: "insideTopRight" }} />
           )}
           {series.map((s, i) => {
