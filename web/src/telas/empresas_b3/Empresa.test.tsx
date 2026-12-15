@@ -28,7 +28,7 @@ const card = (rotulo: string, valor: string, tom: "positivo" | "negativo" | "neu
 const analise: AnaliseEmpresaB3 = {
   ticker: "AAAA3", encontrada: true, vazio: null, fora: null,
   avisos: ["Preço com lacuna recente."], detalhes: ["Leitura: ok."],
-  nota_streamlit: "Score e relatório do analista continuam no Streamlit.",
+  nota_streamlit: "O relatório do analista continua no modo legado (Streamlit).",
   nome: "Alfa Energia SA", setor: "Energia", subsetor: "Geração", logo: "",
   cotacao: { texto: "R$ 10,00", legenda: "Cotação do dia (yfinance)" },
   legenda_indicadores: "Indicadores de referência: último exercício.",
@@ -56,12 +56,16 @@ const analise: AnaliseEmpresaB3 = {
   ],
 }
 
+const scoreVazio = { ticker: "AAAA3", vazio: "Score sintético indisponível.", avisos: [], detalhes: [], aviso_escala: "" }
+
 const busca = (extra: Partial<BuscaEmpresaB3>): BuscaEmpresaB3 =>
   ({ busca: "", candidatos: [], legenda: null, abrir: null, aviso: null, detalhes: [], ...extra })
 
 function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }) {
   const fn = vi.fn(async (entrada: string) => {
-    const r = resposta(new URL(entrada, "http://127.0.0.1"))
+    const u = new URL(entrada, "http://127.0.0.1")
+    // A seção do score tem rota própria: sem resposta específica, ela vem vazia.
+    const r = u.pathname.endsWith("/score") ? { corpo: scoreVazio } : resposta(u)
     return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
   })
   vi.stubGlobal("fetch", fn)
@@ -124,7 +128,7 @@ describe("AbaEmpresaB3", () => {
     expect(ticker()).toBe("AAAA3")
   })
 
-  it("monta a análise na ordem do Streamlit, sem o Score", async () => {
+  it("monta a análise na ordem do Streamlit, com o Score antes do chat", async () => {
     window.location.hash = "#/empresas_b3?aba=empresa&ticker=aaaa3"
     const chamadas = mockar(() => ({ corpo: analise }))
     render(<AbaEmpresaB3 />)
@@ -138,16 +142,17 @@ describe("AbaEmpresaB3", () => {
     expect(titulos).toEqual(["📉 Preço da Ação", "📊 Retorno Anual do Preço", "📈 Crescimento Médio Anual (CAGR)",
       "📋 Último Exercício Disponível", "📊 Demonstrações Financeiras — Histórico", "💰 Dividendos por ação",
       "📊 Gráfico de Múltiplos — Histórico", "💰 Fluxo de Caixa", "🏛️ Estrutura de Capital e Dívida",
-      "📐 Rentabilidade", "💹 Valuation", "🏗️ Estrutura de Capital"])
+      "📐 Rentabilidade", "💹 Valuation", "🏗️ Estrutura de Capital", "🏆 Score e critérios de avaliação"])
     expect(within(screen.getByTestId("kpi-cagr-0")).getByText("+10.00%")).toBeTruthy()
     expect(within(screen.getByTestId("kpi-fluxo-1")).getByText("R$ 50,00 mi")).toBeTruthy()
     expect(within(screen.getByTestId("kpi-capital-0")).getByText("R$ 300,00 mi")).toBeTruthy()
     expect(within(screen.getByTestId("kpi-rentabilidade-0")).getByText("12,50%")).toBeTruthy()
     expect(screen.getByText("Dados de valuation não disponíveis.")).toBeTruthy()
     expect(screen.queryByTestId("kpi-valuation-0")).toBeNull()
-    expect(screen.queryByText(/Score e critérios/)).toBeNull()
+    expect(await screen.findByText("Score sintético indisponível.")).toBeTruthy()
+    expect(chamadas().map((u) => u.pathname)).toContain("/api/empresas-b3/empresa/AAAA3/score")
     expect(screen.getByText(/Preço com lacuna recente/)).toBeTruthy()
-    expect(screen.getByText(/continuam no Streamlit/)).toBeTruthy()
+    expect(screen.getByText(/continua no modo legado/)).toBeTruthy()
     expect(screen.getByText(/Leitura: ok/)).toBeTruthy()
   })
 
@@ -243,6 +248,7 @@ describe("Chat do ativo na análise", () => {
           : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
       }
       if (caminho.startsWith("/api/chat/")) return new Response(JSON.stringify(info))
+      if (caminho.endsWith("/score")) return new Response(JSON.stringify(scoreVazio))
       return new Response(JSON.stringify(analise))
     })
     vi.stubGlobal("fetch", fn)

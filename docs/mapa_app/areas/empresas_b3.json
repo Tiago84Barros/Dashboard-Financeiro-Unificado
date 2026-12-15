@@ -1,7 +1,7 @@
 {
   "nome": "Empresas B3",
   "resumo": "Estudar ações brasileiras e montar carteiras",
-  "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra as três estratégias do seletor, com preços só do armazém local; a líder sai sem o parecer da IA e pode ser salva como portfólio padrão. A análise por LLM da Avaliação de Portfólio, o score com critérios avançados e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+  "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra as três estratégias do seletor, com preços só do armazém local; a líder sai sem o parecer da IA e pode ser salva como portfólio padrão. Na Análise de Empresa, o score com o dossiê e os critérios avançados também está na versão web. A análise por LLM da Avaliação de Portfólio e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
   "so_admin": false,
   "fonte": "app.py:74; views/empresas_b3.py:2847 (abas: design/market_companies.py:72 e :87; despacho em views/empresas_b3.py:2896-2915); fonte dos dados: core/fonte_b3.py (aviso em views/empresas_b3.py::render)",
   "filhos": [
@@ -188,7 +188,7 @@
         {
           "nome": "Score e critérios de avaliação",
           "resumo": "Nota de qualidade comparada às concorrentes",
-          "explicacao": "Dá à empresa uma nota de 0 a 100, comparando-a com empresas parecidas, e diz em que faixa ela fica. Ajuda a saber rapidamente se a empresa está entre as melhores ou as piores do seu grupo.",
+          "explicacao": "Dá à empresa uma nota de 0 a 100, comparando-a com empresas parecidas, e diz em que faixa ela fica. Ajuda a saber rapidamente se a empresa está entre as melhores ou as piores do seu grupo. Na versão web, a seção carrega à parte, depois dos indicadores e antes do chat, para a análise da empresa não esperar o cálculo das concorrentes. O dossiê começa fechado.",
           "so_admin": false,
           "fonte": "views/empresas_b3.py:2825 -> :2447",
           "filhos": [

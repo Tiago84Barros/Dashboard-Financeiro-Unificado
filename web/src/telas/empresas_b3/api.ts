@@ -2,7 +2,7 @@ import { buscarJson, postarJson } from "@/lib/api"
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import type {
   AnaliseEmpresaB3, AvaliacaoB3, BuscaEmpresaB3, Carteira20B3, CriacaoSpecB3, EstadoCriacaoB3, ResultadoCriacaoB3,
-  SetoresB3, ValorControleB3,
+  ScoreB3, SetoresB3, ValorControleB3,
 } from "./tipos"
 
 /** Empresas B3 por setor; `limite` só vai na URL quando não é o padrão, como na API. */
@@ -47,6 +47,10 @@ export const buscarChatPortfolioB3 = () => buscarJson<ChatInfo>(CHAT_PORTFOLIO)
 export const enviarChatPortfolioB3 = (pergunta: string) =>
   postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta })
 export const limparChatPortfolioB3 = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
+
+/** Seção 🏆 Score e critérios de avaliação: rota própria, a análise abre sem esperar a pontuação. */
+export const buscarScoreB3 = (ticker: string) =>
+  buscarJson<ScoreB3>(`/api/empresas-b3/empresa/${encodeURIComponent(ticker)}/score`)
 
 // Chat do ativo da aba 🔍 Análise de Empresa: uma conversa por ticker, montada no servidor.
 const chatAtivo = (ticker: string) => `/api/chat/ativo/b3/${encodeURIComponent(ticker)}`

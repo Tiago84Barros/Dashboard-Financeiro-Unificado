@@ -2676,7 +2676,9 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
         ),
     },
     notes=(
-        "O score com os critérios avançados e o relatório do analista da Análise de Empresa ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O score com o dossiê e os critérios avançados da Análise de Empresa já está na tela nova: "
+        "carrega à parte, por GET /api/empresas-b3/empresa/{ticker}/score, depois dos indicadores e antes do chat.",
+        "O relatório do analista da Análise de Empresa fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
     ),
 )
 

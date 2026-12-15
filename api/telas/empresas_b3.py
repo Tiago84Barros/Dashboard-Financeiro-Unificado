@@ -7,6 +7,7 @@ from api.empresas_b3_avaliacao import montar_avaliacao
 from api.empresas_b3_carteira20 import montar_carteira20
 from api.empresas_b3_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_b3_payload import buscar_empresa, montar_empresa, montar_setores
+from api.empresas_b3_score import montar_score
 from api.telas.empresas_americanas import _controles
 from core.empresas_por_setor import TAMANHO_PAGINA
 
@@ -31,6 +32,12 @@ def empresas_b3_busca(busca: Annotated[str, Query(max_length=120)] = "") -> dict
 def empresas_b3_empresa(ticker: Annotated[str, Path(max_length=12)]) -> dict:
     """Análise da empresa: cotação, preço, fundamentos e indicadores."""
     return montar_empresa(ticker)
+
+
+@router.get("/empresas-b3/empresa/{ticker}/score")
+def empresas_b3_empresa_score(ticker: Annotated[str, Path(max_length=12)]) -> dict:
+    """Score e critérios de avaliação: pontuação contra os pares, selo, radar e dossiê."""
+    return montar_score(ticker)
 
 
 @router.get("/empresas-b3/criacao")
