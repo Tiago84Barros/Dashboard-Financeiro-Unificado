@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
+import { BaixarJson } from "@/kit/BaixarJson"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { GraficoDispersao } from "@/kit/GraficoDispersao"
 import { GraficoPizza } from "@/kit/GraficoPizza"
@@ -425,6 +426,7 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
             </details>
           )}
           {r.revisao.alocacao && <div className="mt-4"><Alocacao dados={r.revisao.alocacao} prefixo="Revisão" /></div>}
+          <div className="mt-4"><BaixarJson dados={r.revisao.exportacao} /></div>
         </Secao>
       )}
 

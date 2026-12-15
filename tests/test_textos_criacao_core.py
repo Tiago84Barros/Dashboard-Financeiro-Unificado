@@ -21,6 +21,29 @@ def test_revisao_kpis_e_ordem():
     assert rc.kpis({"items": []})[0]["detalhe"] == "nenhum ativo comporta os limites"
 
 
+def test_exportacao_da_revisao_e_proposta_sem_dado_bruto_e_vira_json():
+    """O "Baixar composição para revisão" sai da mesma função no Streamlit e na API:
+    só composição e ressalvas, ``can_publish`` sempre False e números que o JSON aceita."""
+    import json
+
+    import numpy as np
+    result = {"unallocated_weight": np.float64(0.4), "reasons": ["Revisar o teto."],
+              "items": [{"ticker": "AAAA3", "weight": np.float64(0.6), "entry_score": 70.0,
+                         "segredo_interno": "não sai"}],
+              "category_targets": {"Tijolo": {"minimum": 0.2, "maximum": 0.5,
+                                              "actual": float("nan")}}}
+    arquivo = rc.exportacao(result, chave="fii_review")
+    assert arquivo["rotulo"] == "Baixar composição para revisão"
+    assert arquivo["arquivo"] == "fii_review_composicao.json"
+    c = arquivo["conteudo"]
+    assert c["status"] == "proposta_para_revisao" and c["can_publish"] is False
+    assert c["items"] == [{"ticker": "AAAA3", "weight": 0.6}]
+    assert c["unallocated_weight"] == 0.4 and c["reasons"] == ["Revisar o teto."]
+    assert c["category_targets"] == {"Tijolo": {"minimum": 0.2, "maximum": 0.5, "actual": None}}
+    json.dumps(c, allow_nan=False)  # nem NaN nem numpy chegam ao arquivo
+    assert rc.exportacao({}, chave="us_review")["conteudo"]["items"] == []
+
+
 def test_revisao_linha_eua_usa_situacao_da_industria():
     linha = rc.linha_tabela({"ticker": "USAA", "weight": 0.05, "sector_group": "Tecnologia",
                              "entry_score": 70.0, "industry_group": "Software",
