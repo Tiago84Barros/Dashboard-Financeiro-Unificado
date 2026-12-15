@@ -28,8 +28,12 @@ from core.portfolio_report_us import (
     compute_industry_peers,
     format_us_macro,
 )
+from core.seguranca.segredos import proteger_logger
 
 logger = logging.getLogger(__name__)
+# Roda dentro da API web, fora do filtro do logger ``api``: o texto da
+# exceção pode carregar a URL do banco e sai mascarado.
+proteger_logger(logger)
 
 # Ticker americano: 1 a 5 letras, sem dígitos (difere do padrão XXXX3 da B3).
 _TICKER_RE = re.compile(r"\b([A-Z]{1,5})\b")

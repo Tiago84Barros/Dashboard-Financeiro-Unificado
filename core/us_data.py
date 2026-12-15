@@ -12,8 +12,12 @@ import logging
 import time as _time
 
 import core.us_read as _read
+from core.seguranca.segredos import proteger_logger
 
 logger = logging.getLogger(__name__)
+# Roda dentro da API web, fora do filtro do logger ``api``: o texto da
+# exceção pode carregar a URL do banco e sai mascarado.
+proteger_logger(logger)
 
 try:
     import streamlit as st

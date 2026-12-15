@@ -40,8 +40,12 @@ from typing import Iterable, Mapping
 import streamlit as st
 
 from core.seguranca.procedencia import cercar_linhas, linha_externa
+from core.seguranca.segredos import proteger_logger
 
 logger = logging.getLogger(__name__)
+# Roda dentro da API web, fora do filtro do logger ``api``: o texto da
+# exceção pode carregar a URL do banco e sai mascarado.
+proteger_logger(logger)
 
 #: Leituras do Supabase: 15 min. Curva, dólar e macro mudam por dia, e a
 #: vitrine é republicada algumas vezes por dia.

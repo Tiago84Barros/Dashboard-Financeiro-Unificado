@@ -77,8 +77,10 @@ def test_a_tela_americana_reusa_o_css_e_os_cards_da_b3():
 
 
 def test_redistribuicao_de_pesos_e_o_mesmo_modelo_unico():
-    assert "redistribuir_pesos(items_analisados)" in _FONTE_US
-    # A B3 roda a regra única do core (a mesma da web).
+    # As duas telas rodam a regra única do core (a mesma da web).
+    regra_us = (_RAIZ / "core" / "analise_portfolio_us_llm.py").read_text(encoding="utf-8")
+    assert "redistribuir_pesos(items_analisados)" in regra_us
+    assert "_analise_llm.executar(" in _FONTE_US
     regra_b3 = (_RAIZ / "core" / "analise_portfolio_b3_llm.py").read_text(encoding="utf-8")
     assert "redistribuir_pesos" in regra_b3
     assert "_analise_llm.executar(" in _FONTE_B3

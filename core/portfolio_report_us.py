@@ -44,9 +44,13 @@ from core.portfolio_report_common import (
     sanitize_portfolio_report,
     weights_contract,
 )
+from core.seguranca.segredos import proteger_logger
 from core.us_dossie import build_dossie, dossie_to_text
 
 logger = logging.getLogger(__name__)
+# Roda dentro da API web, fora do filtro do logger ``api``: o texto da
+# exceção pode carregar a URL do banco e sai mascarado.
+proteger_logger(logger)
 
 # Métricas do cross-section usadas na comparação por pares. Nomes vêm de
 # core.us_metrics.compute_company_metrics.

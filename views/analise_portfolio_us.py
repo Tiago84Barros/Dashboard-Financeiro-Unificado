@@ -20,6 +20,7 @@ import logging
 import pandas as pd
 import streamlit as st
 
+import core.analise_portfolio_us_llm as _analise_llm
 import core.avaliacao_portfolio_eua as apf
 import core.chat_portfolio_eua_fluxo as _chat
 import core.us_data as us
@@ -29,21 +30,15 @@ from core.chat_memory import (
     save_chat_history,
     visible_chat_history,
 )
-from core.data_quality import to_float
 from core.inteligencia_ativos import veredito
 from core.llm_b3 import (
     llm_disponivel,
     provedores_disponiveis,
-    redistribuir_pesos,
 )
-from core.llm_falha import motivo_falha_llm
 from core.market_companies import us_logo_url
 from core.portfolio_report_us import (
     GRAU_LABEL,
     MARCA_LABEL,
-    analyze_us_portfolio_report,
-    generate_company_us_report,
-    grau_de_confianca,
     motivo_do_grau,
 )
 from core.portfolio_staleness import texto_defasagem
@@ -67,10 +62,8 @@ from views.analise_portfolio_b3 import (
     _delta_str,
     _kpi_card,
     _macro_card,
-    _media_das_notas,
     _persp_badge,
     _score_mod,
-    _texto_nota,
 )
 
 logger = logging.getLogger(__name__)
@@ -641,14 +634,6 @@ def _render_conclusao(port_analise: dict) -> None:
 # Runner da análise
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _linha_do_score(scored: pd.DataFrame, ticker: str):
-    """Linha do cross-section para um ticker; None quando não pontuou."""
-    if scored is None or scored.empty or "symbol" not in scored.columns:
-        return None
-    linha = scored[scored["symbol"].astype(str).str.upper() == ticker.upper()]
-    return None if linha.empty else linha.iloc[0]
-
-
 @st.cache_data(ttl=1800, show_spinner=False)
 def _usd_brl_da_base() -> tuple[float | None, object]:
     """Última cotação USD/BRL do banco unificado (asset_quotes) e a data dela.
@@ -667,151 +652,35 @@ def _referencia_cambio(taxa: float | None, data) -> str:
 def _executar_analise(items: list[dict], macro: dict, scored: pd.DataFrame,
                       avaliacao_quant: dict | None = None,
                       status: dict | None = None) -> dict:
-    """Relatório por empresa + consolidado + redistribuição de pesos."""
-    contexto_carteira = (
-        f"Portfólio americano com {len(items)} empresas. "
-        + _texto_nota("Score de entrada médio:", _media_das_notas(items, "entry_score"))
-        + ". Benchmark de referência: S&P 500. Custo de oportunidade: Treasury."
-    )
+    """Roda a análise LLM da carteira com a barra de progresso da tela.
 
-    items_analisados: list[dict] = []
-    erros: list[str] = []
-    financials: dict[str, pd.DataFrame] = {}
-    progresso = st.progress(0, text="Analisando empresas via LLM…")
-    from datetime import datetime, timezone
+    A regra (empresa a empresa, consolidado e redistribuição) mora em
+    ``core.analise_portfolio_us_llm.executar``, a mesma que a web usa; a tela
+    entra com a barra, o ``falha_de_acao`` e o câmbio do próprio cache.
+    """
+    prog = st.progress(0, text=_analise_llm.TEXTO_INICIO)
+    espera: list = []
 
-    from core.contexto_mercado import conjuntura_da_carteira, conjuntura_da_empresa
-    from core.llm_context_us import (
-        get_warehouse_detail_context as get_us_warehouse_detail,
-    )
-    from core.portfolio_report_common import detalhe_do_consolidado
-
-    # Um corte para o relatório inteiro: todas as empresas e o consolidado
-    # leem o noticiário do mesmo instante, e o túnel serve cada ativo uma vez.
-    corte_conjuntura = datetime.now(timezone.utc)
-    # O detalhe de cada nota é guardado para o consolidado: ele recebe o dos
-    # ativos de maior peso sem uma segunda leitura no armazém ou no túnel.
-    detalhes: dict[str, str] = {}
-
-    for idx, it in enumerate(items):
-        tk = str(it.get("ticker") or it.get("symbol") or "").upper()
-        nome = it.get("nome") or tk
-        setor = it.get("setor") or "N/D"
-        industria = it.get("industria") or "N/D"
-        peso_pct = float(it.get("weight") or 0) * 100.0
-        entrada = to_float(it.get("entry_score"))
-
-        progresso.progress((idx + 1) / len(items), text=f"Carregando dados de {tk}…")
-        try:
-            df_fin = us.company_financials(tk)
-        except Exception:
-            df_fin = None
-        try:
-            avancado = us.advanced_snapshot(tk) or {}
-        except Exception:
-            avancado = {}
-        linha_score = _linha_do_score(scored, tk)
-        if df_fin is not None and not getattr(df_fin, "empty", True):
-            financials[tk] = df_fin
-
-        progresso.progress((idx + 1) / len(items), text=f"LLM: {tk}…")
-        dossie: dict = {}
-        try:
-            contexto_empresa = (
-                f"{contexto_carteira} Empresa avaliada: {nome} | setor {setor} / "
-                f"indústria {industria}. Peso atual na carteira: {peso_pct:.1f}% | "
-                + _texto_nota("score de entrada", entrada) + "."
-            )
-            analise, dossie = generate_company_us_report(
-                tk,
-                df_fin=df_fin,
-                advanced=avancado,
-                macro=macro,
-                scored=scored,
-                portfolio_tickers=[str(i.get("ticker") or "") for i in items],
-                portfolio_context=contexto_empresa,
-                status=status,
-                conjuntura=conjuntura_da_empresa("us", tk, it.get("setor"),
-                                                 as_of=corte_conjuntura),
-                detalhe_armazem=detalhes.setdefault(tk, get_us_warehouse_detail([tk])),
-            )
-        except Exception as exc:  # noqa: BLE001 - fronteira de isolamento por empresa
-            # Motivo em categoria na tela, na lista de erros e no fallback;
-            # o texto da exceção fica só no log (LLM-A11).
-            _motivo = motivo_falha_llm(exc, f"relatório da carteira EUA ({tk})")
-            falha_de_acao(f"{tk}: o relatório não pôde ser gerado.", exc)
-            erros.append(f"{tk}: relatório não gerado — {_motivo}.")
-            from core.portfolio_report_common import fallback_company
-            analise = fallback_company(tk, _motivo)
-        else:
-            if int(analise.get("confianca") or 0) == 0:
-                erros.append(
-                    f"{tk}: relatório institucional não gerado — exibindo fallback neutro."
-                )
-
-        grau, _rotulo, confianca_score = grau_de_confianca(linha_score)
-        faltando, marcas, mudas = [], [], []
-        if linha_score is not None:
-            bruto = linha_score.get("critical_missing") if hasattr(linha_score, "get") else None
-            faltando = list(bruto) if bruto is not None else []
-            bruto_m = linha_score.get("impairment_flags") if hasattr(linha_score, "get") else None
-            marcas = list(bruto_m) if bruto_m is not None else []
-            # Vitrine antiga não tem a coluna; ausência vira lista vazia e o
-            # item continua sendo montado -- drift de schema já esvaziou esta
-            # tela uma vez, e não pode voltar a esvaziar por uma coluna nova.
-            bruto_u = linha_score.get("unanswerable_tracks") if hasattr(linha_score, "get") else None
-            mudas = list(bruto_u) if bruto_u is not None else []
-        items_analisados.append({
-            "ticker": tk,
-            "nome": nome,
-            "setor": setor,
-            "industria": industria,
-            "peso_pct": peso_pct,
-            "score": entrada,
-            "analise": analise,
-            "dossie": dossie,
-            "avancado": avancado,
-            # Grau de cobertura viaja com o item: o expander sinaliza e o
-            # relatório consolidado sabe qual fatia da carteira não sustenta
-            # leitura fundamentalista.
-            "score_status": grau,
-            "score_confidence": confianca_score,
-            "critical_missing": faltando,
-            "impairment_flags": marcas,
-            "unanswerable_tracks": mudas,
-        })
-        progresso.progress((idx + 1) / len(items), text=f"Analisado: {tk}")
-
-    progresso.empty()
+    def _progresso(fracao: float, texto: str) -> None:
+        if texto == _analise_llm.TEXTO_CONSOLIDADO:
+            prog.empty()
+            espera.append(st.spinner(texto))
+            espera[-1].__enter__()
+            return
+        prog.progress(min(max(float(fracao), 0.0), 1.0), text=texto)
 
     usd_brl, usd_brl_data = _usd_brl_da_base()
-    with st.spinner("Gerando relatório consolidado do portfólio…"):
-        try:
-            port_analise = analyze_us_portfolio_report(
-                items_analisados, macro,
-                avaliacao_quant=avaliacao_quant,
-                status=status,
-                financials=financials,
-                usd_brl=usd_brl, usd_brl_data=usd_brl_data,
-                conjuntura=conjuntura_da_carteira("us", items, as_of=corte_conjuntura),
-                detalhe_armazem=detalhe_do_consolidado(detalhes, items_analisados),
-            )
-            if int(port_analise.get("confianca_media") or 0) == 0:
-                erros.append("Relatório consolidado: resposta da LLM não pôde ser "
-                             "interpretada (JSON inválido).")
-        except Exception as exc:  # noqa: BLE001
-            _motivo = motivo_falha_llm(exc, "relatório consolidado da carteira EUA")
-            falha_de_acao("A análise consolidada do portfólio não pôde ser gerada.", exc)
-            erros.append(f"Relatório consolidado: não gerado — {_motivo}.")
-            from core.portfolio_report_common import fallback_portfolio
-            port_analise = fallback_portfolio(_motivo)
-
-    return {
-        "items_analisados": items_analisados,
-        "port_analise": port_analise,
-        "pesos_novos": redistribuir_pesos(items_analisados),
-        "erros": erros,
-    }
+    try:
+        return _analise_llm.executar(
+            items, macro, scored,
+            avaliacao_quant=avaliacao_quant, status=status,
+            usd_brl=usd_brl, usd_brl_data=usd_brl_data,
+            progresso=_progresso, ao_falhar=falha_de_acao,
+        )
+    finally:
+        prog.empty()
+        for ctx in espera:
+            ctx.__exit__(None, None, None)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
