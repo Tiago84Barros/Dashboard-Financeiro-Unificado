@@ -3,7 +3,7 @@ import { Avisos } from "@/kit/Avisos"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
 import { casasFixas, percentualDeFracao } from "@/lib/format"
-import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarTrajetoria } from "./api"
 import type { LinhaTrajetoria, TrajetoriaMacro as Trajetoria, ValorControle } from "./tipos"
 

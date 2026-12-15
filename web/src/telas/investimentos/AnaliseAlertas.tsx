@@ -2,7 +2,7 @@ import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { buscarAnaliseAlertas } from "./api"
 import { caixa, suave } from "./estilosClasse"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { AnaliseAlertasPayload, NivelAlerta } from "./tipos"
 
 const COR_NIVEL: Record<NivelAlerta, string> = {

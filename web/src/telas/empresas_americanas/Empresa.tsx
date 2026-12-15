@@ -10,7 +10,7 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { useRota } from "@/lib/rota"
 import { corDoTom } from "@/lib/tons"
-import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarCandidatos, buscarChatAtivoEua, buscarEmpresa, enviarChatAtivoEua, limparChatAtivoEua } from "./api"
 import type { AnaliseEmpresa, BuscaEmpresa, CardAnalise, SerieAnual } from "./tipos"
 

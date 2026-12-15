@@ -7,7 +7,7 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { dataCompleta, decimal, mesAno, percentualDeFracao } from "@/lib/format"
 import { useRota } from "@/lib/rota"
-import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarBuscaFii, buscarChatAtivoFii, enviarChatAtivoFii, limparChatAtivoFii } from "./api"
 import type { BuscaFii, ImoveisFii, LinhaImovel, PontoSerie } from "./tipos"
 

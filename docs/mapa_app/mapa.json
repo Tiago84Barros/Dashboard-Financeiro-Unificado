@@ -926,8 +926,8 @@
         },
         {
           "nome": "Histórico",
-          "resumo": "Evolução, ganhos, proventos, risco e comparação com a meta",
-          "explicacao": "Mostra o passado da carteira: como o patrimônio cresceu, quanto você ganhou, os proventos recebidos mês a mês e por ativo, o risco medido no período e de onde veio a diferença entre a carteira e a sua meta de alocação.",
+          "resumo": "Evolução, ganhos e proventos, no total e por ativo",
+          "explicacao": "Mostra o passado da carteira: como o patrimônio cresceu, quanto você ganhou e os proventos recebidos mês a mês e por ativo.",
           "so_admin": false,
           "filhos": [
             {
@@ -990,64 +990,6 @@
                   "nome": "Gráfico e ranking por ativo",
                   "resumo": "Proventos de cada ativo e quanto pesam no total",
                   "explicacao": "O gráfico com os ativos escolhidos e, abaixo, uma tabela com o total de cada um, a fatia no conjunto, a média por período e em quantos períodos houve pagamento.",
-                  "so_admin": false
-                }
-              ]
-            },
-            {
-              "nome": "Risco da carteira",
-              "resumo": "Oscilação, quedas e rendimento contra o CDI",
-              "explicacao": "Mede o risco pela variação diária da carteira, sem contar aportes e resgates como ganho. Começa com uma faixa de alerta que compara a maior queda com a tolerância que você declarou na estratégia. Se faltar histórico diário, aparece 'Esta análise não está disponível no momento'.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Rendimento · Oscilação · Queda máxima · Perda em dia ruim · Retorno por risco · Sensibilidade à bolsa",
-                  "resumo": "Seis medidas de risco e retorno, cada uma com o nome simples antes da sigla",
-                  "explicacao": "Rendimento (TWR) é quanto a carteira rendeu sem contar aportes, comparado ao CDI; Oscilação (volatilidade) é o quanto ela sobe e desce, ao lado da do BOVA11 nos mesmos dias; Queda máxima (drawdown) é o maior tombo desde um pico; Perda em dia ruim (VaR 95%) é a perda que só é superada em 1 de cada 20 dias; Retorno por risco (Sharpe) compara quanto cada dia rendeu, em média, acima do CDI com o sobe e desce da carteira; Sensibilidade à bolsa (beta) diz quanto a carteira tende a se mover quando o Ibovespa varia 10%.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "📖 Como ler estes números",
-                  "resumo": "Cada medida explicada para quem não é do mercado",
-                  "explicacao": "Painel recolhido abaixo dos cards, que guarda também a legenda deles. Explica em linguagem simples cada uma das seis medidas e o gráfico, sempre com o valor da sua carteira: quanto R$ 100 viraram, e quanto teriam virado no CDI; o pior tombo, com as datas; quanto se perde num dia ruim a cada R$ 100; e quanto a carteira tende a mexer se o Ibovespa variar 10%.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "TWR acumulado · Queda desde o pico",
-                  "resumo": "Linha do rendimento e área das quedas",
-                  "explicacao": "Gráfico com o rendimento acumulado da carteira e, em vermelho, o quanto ela estava abaixo do último pico em cada dia.",
-                  "so_admin": false
-                }
-              ]
-            },
-            {
-              "nome": "Atribuição contra a meta",
-              "resumo": "De onde veio a diferença para sua meta",
-              "explicacao": "Compara, mês a mês, o rendimento da carteira com o de uma carteira montada exatamente na sua meta de alocação, e explica a diferença em três partes: Alocação (pesar mais ou menos uma classe), Seleção (escolher ativos melhores ou piores que a referência da classe) e Interação (a mistura das duas). Só aparece com meta de alocação definida e meses com dados completos.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "📖 Como ler a atribuição",
-                  "resumo": "Legenda e os três efeitos, recolhidos",
-                  "explicacao": "Painel fechado no topo do bloco com a legenda da atribuição e o que significa cada um dos três efeitos. A tela abre direto no resumo.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Resumo e gráfico mês a mês",
-                  "resumo": "Frase-resumo e barras dos três efeitos",
-                  "explicacao": "Uma frase com o resultado acumulado da carteira contra a meta e um gráfico de barras com os três efeitos em cada mês, mais um losango com a diferença total.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Acumulado por classe",
-                  "resumo": "Os efeitos somados para cada classe",
-                  "explicacao": "Tabela com alocação, seleção, interação e total para cada classe de ativo no período todo.",
-                  "so_admin": false
-                },
-                {
-                  "nome": "Mês a mês",
-                  "resumo": "Uma caixa por mês com o detalhe",
-                  "explicacao": "Cada mês abre uma caixa com peso real, meta, retorno e referência de cada classe. Meses sem dados aparecem marcados como fora do acumulado.",
                   "so_admin": false
                 }
               ]

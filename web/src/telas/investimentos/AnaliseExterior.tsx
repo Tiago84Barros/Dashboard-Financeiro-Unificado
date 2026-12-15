@@ -10,7 +10,7 @@ import { Confronto, Info, Medias } from "./BlocosClasse"
 import { cardTemMais } from "./cardAtivo"
 import { CardDoAtivo } from "./CardDoAtivo"
 import { ChatCarteira } from "./ChatCarteira"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { AnaliseExteriorPayload, CardAtivo } from "./tipos"
 
 /** Cartões enxutos de início; abre um a um ou todos de uma vez. */

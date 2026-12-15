@@ -12,7 +12,7 @@ import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { ChatCarteiraGeral } from "./ChatCarteira"
 import { EditorPrecoMedio } from "./EditorPrecoMedio"
 import { AnalisePosicoes } from "./AnalisePosicoes"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { ValuationPortfolio } from "./ValuationPortfolio"
 import type { BarraClasse, ChaveDestaque, LinhaDestaque, VisaoGeralInvest } from "./tipos"
 

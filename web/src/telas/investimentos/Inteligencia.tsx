@@ -3,7 +3,7 @@ import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { buscarInteligencia } from "./api"
 import { Estrategia } from "./Estrategia"
-import { DetalhesTecnicos } from "./Risco"
+import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { AtivoIA, BlocoIA, CartaoIA, GrupoIA, InteligenciaPayload, ManchetIA, MetricaIA, OnboardingIA, TomIA } from "./tipos"
 
 // A tela só desenha os blocos que a API manda (core.inteligencia_ativos_tela): nenhuma regra de
