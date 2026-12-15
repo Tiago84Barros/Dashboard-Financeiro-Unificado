@@ -190,7 +190,9 @@ function ListaAtivos({ opcoes, marcados, aoMudar }: { opcoes: string[]; marcados
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-xs" style={suave}>No gráfico:</span>
-        <span>{marcados.length > 0 ? marcados.join(", ") : "nenhum ativo"}</span>
+        <span>{marcados.length === 0 ? "nenhum ativo"
+          : marcados.length === opcoes.length ? `todos os pagadores (${opcoes.length})`
+          : marcados.join(", ")}</span>
         <button type="button" aria-expanded={aberta} aria-controls="lista-ativos-prov" onClick={() => setAberta(!aberta)}
                 className="rounded-md border px-2.5 py-1 text-sm" style={estiloCampo}>
           {aberta ? "Fechar a lista" : `Escolher ativos (${marcados.length} de ${opcoes.length})`}
@@ -199,6 +201,12 @@ function ListaAtivos({ opcoes, marcados, aoMudar }: { opcoes: string[]; marcados
       {aberta && (
     <fieldset id="lista-ativos-prov" className="mt-2 min-w-0">
       <legend className="text-xs" style={suave}>Ativos</legend>
+      <div className="mb-1 flex gap-2 text-xs">
+        <button type="button" className="rounded-md border px-2 py-0.5" style={estiloCampo}
+                disabled={marcados.length === opcoes.length} onClick={() => aoMudar([...opcoes])}>Marcar todos</button>
+        <button type="button" className="rounded-md border px-2 py-0.5" style={estiloCampo}
+                disabled={marcados.length === 0} onClick={() => aoMudar([])}>Desmarcar todos</button>
+      </div>
       <div className="flex max-h-28 flex-wrap gap-x-3 gap-y-1 overflow-auto text-sm">
         {opcoes.map((t) => (
           <label key={t} className="flex items-center gap-1">
@@ -253,7 +261,7 @@ function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba:
   const [periodo, gravarPeriodo] = useFiltroUrl("periodo_prov", anoPadrao, periodos)
   const [agrupUrl, gravarAgrup] = useFiltroUrl("agrup_prov", "Anual", ["Anual", "Mensal"])
   const [grafico, gravarGrafico] = useFiltroUrl("grafico_prov", "lado", ["lado", "empilhado", "linhas"])
-  // "" = nunca mexeu (a API usa os 5 maiores); "-" = o usuário limpou tudo; senão, a lista.
+  // "" = nunca mexeu (a API usa todos os pagadores); "-" = o usuário limpou tudo; senão, a lista.
   const [ativosUrl, gravarAtivos] = useFiltroUrl("ativos_prov", "")
 
   // A API recebe a situação da URL como está: ela nomeia a falha e cai em Todos sozinha.
@@ -263,7 +271,7 @@ function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba:
   const anoEscolhido = periodo !== PADRAO_PERIODO
   const agrup = anoEscolhido ? "Mensal" : agrupUrl
   const ativos: string[] | null = ativosUrl === "" ? null : ativosUrl === LIMPO ? [] : ativosUrl.split(",")
-  const marcados = (ativos ?? opcoes.slice(0, 5)).filter((t) => opcoes.includes(t))
+  const marcados = (ativos ?? opcoes).filter((t) => opcoes.includes(t))
   const mudarAtivos = (n: string[]) => gravarAtivos(n.length === 0 ? LIMPO : n.join(","))
 
   const titulo = "🏦 Proventos por ativo"

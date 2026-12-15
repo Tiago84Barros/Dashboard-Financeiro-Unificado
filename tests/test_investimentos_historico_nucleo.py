@@ -457,11 +457,22 @@ def test_por_ativo_padrao_e_ranking():
         "Períodos sem pagamento aparecem zerados.")
 
 
-def test_por_ativo_cinco_maiores_por_padrao():
+def test_por_ativo_todos_os_pagadores_por_padrao():
     eventos = [_ev(f"AAA{i}", 2022, 1, 100.0 + i) for i in range(1, 8)]
     r = h.proventos_por_ativo(eventos, CART, "Todos", "Todo o histórico", "Anual", None)
-    assert len(r["ativos"]) == 5
-    assert r["ativos"] == h.base_por_ativo(eventos, CART)["ordem"][:5]
+    assert len(r["ativos"]) == 7
+    assert r["ativos"] == h.base_por_ativo(eventos, CART)["ordem"]
+    assert len(r["series"]) == 7
+
+
+def test_por_ativo_padrao_inclui_fii_e_ativo_que_saiu():
+    # Rendimento de FII (reit_income) entra como renda; quem saiu da carteira
+    # também aparece no padrão de "Todos".
+    eventos = [_ev("AAAA3", 2022, 1, 900.0), _ev("CCCC11", 2022, 2, 5.0),
+               _ev("DDDD11", 2022, 3, 3.0, tipo="reit_income")]
+    r = h.proventos_por_ativo(eventos, CART, "Todos", "Todo o histórico", "Anual", None)
+    assert set(r["ativos"]) == {"AAAA3", "CCCC11", "DDDD11"}
+    assert {s["ticker"] for s in r["series"]} == {"AAAA3", "CCCC11", "DDDD11"}
 
 
 def test_por_ativo_parametros_invalidos_caem_no_padrao():

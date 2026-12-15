@@ -270,7 +270,7 @@
             {
               "nome": "Ativos · Período · Agrupar por · Gráfico",
               "resumo": "Escolha ativos, ano e tipo de gráfico",
-              "explicacao": "Filtros para escolher os ativos, o ano ou todo o histórico, agrupar por ano ou mês e trocar entre barras lado a lado, barras empilhadas ou linhas. A lista de ativos fica fechada: a tela mostra quais estão no gráfico (no começo, os 5 maiores pagadores) e o botão 'Escolher ativos' abre a lista para marcar outros. Com um ano escolhido, o agrupamento é sempre por mês.",
+              "explicacao": "Filtros para escolher os ativos, o ano ou todo o histórico, agrupar por ano ou mês e trocar entre barras lado a lado, barras empilhadas ou linhas. A lista de ativos fica fechada: a tela mostra quais estão no gráfico (no começo, todos os que pagaram, FIIs inclusive) e o botão 'Escolher ativos' abre a lista, com 'Marcar todos' e 'Desmarcar todos', para escolher outros. Com um ano escolhido, o agrupamento é sempre por mês.",
               "so_admin": false,
               "fonte": "views/investimentos.py:2555-2585",
               "filhos": []
