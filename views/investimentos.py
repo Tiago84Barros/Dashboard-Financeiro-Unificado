@@ -1784,9 +1784,9 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
         ativos = st.multiselect(
             "Ativos",
             opcoes,
-            default=opcoes[:5],
+            default=opcoes,
             key=f"inv_hist_prov_ativos_{SITUACOES_ATIVO.index(situacao)}",
-            help="Ordenados pelo total recebido no histórico. Os 5 maiores vêm marcados.",
+            help="Ordenados pelo total recebido no histórico. Todos vêm marcados.",
         )
     with c_periodo:
         periodo = st.selectbox(

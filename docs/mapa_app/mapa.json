@@ -933,7 +933,7 @@
             {
               "nome": "Evolução Patrimonial",
               "resumo": "Crescimento do patrimônio e ganhos separados",
-              "explicacao": "Valor de mercado, custo e ganhos ao longo do tempo. Os cartões ficam centralizados na tela. Sob o gráfico não há texto miúdo: a nota sobre o crescimento anual e a origem dos dados ficam no 'Detalhe técnico', fechado. Só aparece se houver histórico de posições importado; sem ele, surge 'Sem dados históricos de transações para exibir'.",
+              "explicacao": "Valor de mercado, custo e ganhos ao longo do tempo. Os cartões repartem a largura toda da tela, de ponta a ponta. Sob o gráfico não há texto miúdo: a nota sobre o crescimento anual e a origem dos dados ficam no 'Detalhe técnico', fechado. Só aparece se houver histórico de posições importado; sem ele, surge 'Sem dados históricos de transações para exibir'.",
               "so_admin": false,
               "filhos": [
                 {
@@ -983,7 +983,7 @@
                 {
                   "nome": "Ativos · Período · Agrupar por · Gráfico",
                   "resumo": "Escolha ativos, ano e tipo de gráfico",
-                  "explicacao": "Filtros para escolher os ativos, o ano ou todo o histórico, agrupar por ano ou mês e trocar entre barras lado a lado, barras empilhadas ou linhas. A lista de ativos fica fechada: a tela mostra quais estão no gráfico (no começo, os 5 maiores pagadores) e o botão 'Escolher ativos' abre a lista para marcar outros. Com um ano escolhido, o agrupamento é sempre por mês.",
+                  "explicacao": "Filtros para escolher os ativos, o ano ou todo o histórico, agrupar por ano ou mês e trocar entre barras lado a lado, barras empilhadas ou linhas. A lista de ativos fica fechada: a tela mostra quais estão no gráfico (no começo, todos os que pagaram, FIIs inclusive) e o botão 'Escolher ativos' abre a lista, com 'Marcar todos' e 'Desmarcar todos', para escolher outros. Com um ano escolhido, o agrupamento é sempre por mês.",
                   "so_admin": false
                 },
                 {
