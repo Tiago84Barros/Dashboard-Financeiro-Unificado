@@ -225,6 +225,10 @@ def _coletar() -> dict:
     s = preparar_snapshots(snaps)
     decisao_por_execucao: dict[pd.Timestamp, dict[str, float]] = {}
     tipo_por_execucao: dict[pd.Timestamp, dict[str, str]] = {}
+    # Universo inteiro do snapshot (não só os elegíveis) e a data da decisão
+    # de cada execução: base dos estudos de macro e relatórios (H10/H11 FII).
+    universo_por_execucao: dict[pd.Timestamp, dict[str, dict]] = {}
+    decisao_da_execucao: dict[pd.Timestamp, pd.Timestamp] = {}
     falhas: dict[str, str] = {}
     for d in decisoes:
         d = pd.Timestamp(d)
@@ -232,6 +236,12 @@ def _coletar() -> dict:
         if not posteriores:
             continue
         linhas = linhas_pit_na_data(ultimo_snapshot_na_data(s, d))
+        execucao = pd.Timestamp(posteriores[0])
+        decisao_da_execucao[execucao] = d
+        universo_por_execucao[execucao] = {
+            str(row["ticker"]): {"tipo": str(row.get("tipo") or ""),
+                                 "liquidez_diaria": _finito(row.get("liquidez_diaria"))}
+            for row in linhas}
         selic = (cen.get(d.date().isoformat()) or {}).get("selic")
         try:
             eleg, _info = apply_integrated_eligibility(
@@ -249,6 +259,7 @@ def _coletar() -> dict:
                              aggfunc="last")
     fundo = fundo.assign(date=pd.to_datetime(fundo["date"])).set_index("date")["close"]
     return {"elegiveis": decisao_por_execucao, "tipos": tipo_por_execucao,
+            "universo": universo_por_execucao, "decisao": decisao_da_execucao,
             "total": total, "preco": preco,
             "xfix": fundo.astype(float), "falhas": falhas}
 
