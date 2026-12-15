@@ -12,6 +12,7 @@ from scripts.estudo_fii_macro_relatorios import (
     diferenca_entre_grupos,
     informes_conhecidos,
     regime_selic,
+    regimes_sem_meses,
     sinal_do_informe,
     universo_tijolo,
 )
@@ -109,3 +110,21 @@ def test_diferenca_entre_grupos_recusa_grupo_vazio_ou_com_nan():
         diferenca_entre_grupos([], [0.1])
     with pytest.raises(ValueError):
         diferenca_entre_grupos([0.1, float("nan")], [0.1])
+
+
+def test_corte_para_no_numero_de_fundos_com_sinal():
+    # 10 fundos, só um com sinal: 20% pediria 2 cortes, mas só o que tem sinal sai.
+    sinais = {f"F{i:02d}": None for i in range(9)} | {"Z99": 0.05}
+    fica = corte_pelo_maior(sinais, 0.20)
+    assert "Z99" not in fica
+    assert fica == sorted(f"F{i:02d}" for i in range(9))
+
+
+def test_corte_sem_nenhum_sinal_nao_tira_ninguem():
+    sinais = {"A": None, "B": float("nan"), "C": None}
+    assert corte_pelo_maior(sinais, 0.40) == ["A", "B", "C"]
+
+
+def test_regime_sem_meses_e_apontado():
+    assert regimes_sem_meses({ALTA: [1, 2], QUEDA: []}) == [QUEDA]
+    assert regimes_sem_meses({ALTA: [1], QUEDA: [2]}) == []

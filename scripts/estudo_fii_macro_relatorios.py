@@ -71,6 +71,7 @@ from scripts.estudo_fii_corte_score import (  # noqa: E402
     corte_sorteado,
     metades,
     percentil_no_sorteio,
+    quantos_cortar,
     simular,
 )
 
@@ -144,17 +145,23 @@ def universo_tijolo(universo: Mapping[str, Mapping], *,
     return sorted(dentro)
 
 
+def regimes_sem_meses(idx: Mapping[str, Sequence]) -> list[str]:
+    """Regimes sem nenhum mês: comparar dentro deles não é possível."""
+    return [r for r, meses in idx.items() if len(meses) == 0]
+
+
 def corte_pelo_maior(sinais: Mapping[str, float | None], fracao: float) -> list[str]:
     """Tira os ``floor(fracao × n)`` de maior sinal; devolve o resto.
 
-    Fundo sem sinal fica (nunca é cortado por falta de dado). Empate pelo
-    ticker, como em ``corte_pelo_score``.
+    Fundo sem sinal fica (nunca é cortado por falta de dado): o corte para no
+    número de fundos com sinal, mesmo que ``floor(fracao × n)`` peça mais.
+    Empate pelo ticker, como em ``corte_pelo_score``.
     """
-    # ``corte_pelo_score`` trata score não finito como o pior; o maior finito
-    # põe o fundo sem sinal no fim da fila do corte.
-    fica = float(np.finfo(float).max)
-    invertido = {t: (-float(v) if _finito(v) is not None else fica) for t, v in sinais.items()}
-    return corte_pelo_score(invertido, fracao)
+    k = quantos_cortar(len(sinais), fracao)
+    com_sinal = sorted(((-float(v), str(t)) for t, v in sinais.items()
+                        if _finito(v) is not None))
+    cortados = {t for _, t in com_sinal[:k]}
+    return sorted(str(t) for t in sinais if str(t) not in cortados)
 
 
 def diferenca_entre_grupos(a: Sequence[float], b: Sequence[float], *,
@@ -188,6 +195,7 @@ def _carregar_externos() -> dict:
     """Selic meta diária e informes trimestrais (vacância e inadimplência)."""
     import sqlalchemy as sa
 
+    from core.macro_data.database import get_local_macro_engine
     from scripts.publish_fii_selection_from_local import _warehouse_url
 
     url = sa.engine.make_url(_warehouse_url())
@@ -204,16 +212,23 @@ def _carregar_externos() -> dict:
             c.rollback()
     finally:
         eng.dispose()
-    eng = sa.create_engine(url.set(database="macro_staging"))
-    try:
-        with eng.connect() as c:
-            selic = pd.read_sql(sa.text("""
-                SELECT reference_period AS data, value AS selic FROM macro_observations
-                WHERE provider = 'bcb_sgs' AND provider_code = '432' ORDER BY reference_period
-            """), c)
-            c.rollback()
-    finally:
-        eng.dispose()
+    # A mesma conexão que a ingestão macro usa (MACRO_LOCAL_DB_URL); sem ela, o
+    # H10 sai como "sem Selic" e o H11 roda do mesmo jeito.
+    eng = get_local_macro_engine()
+    if eng is None:
+        print("MACRO_LOCAL_DB_URL não configurada: H10 sem Selic")
+        selic = pd.DataFrame({"data": [], "selic": []})
+    else:
+        try:
+            with eng.connect() as c:
+                selic = pd.read_sql(sa.text("""
+                    SELECT reference_period AS data, value AS selic FROM macro_observations
+                    WHERE provider = 'bcb_sgs' AND provider_code = '432'
+                    ORDER BY reference_period
+                """), c)
+                c.rollback()
+        finally:
+            eng.dispose()
     obs["reference_date"] = pd.to_datetime(obs["reference_date"])
     obs["knowledge_at"] = (pd.to_datetime(obs["knowledge_at"], utc=True)
                            .dt.tz_convert(None).dt.normalize())
@@ -243,6 +258,10 @@ def _h10(dado: dict, selic: pd.Series, sorteios: int, reamostras: int) -> None:
     c20 = simular([(d, corte_pelo_score(eleg[d], CORTE_PRINCIPAL)) for d in meses], total, preco)
     exc, _ = _sortino_contra_cdi({"EW": ew["liquido"], "C20": c20["liquido"]})
     idx = {r: exc["EW"].index[[regime.get(d) == r for d in exc["EW"].index]] for r in (ALTA, QUEDA)}
+    faltando = regimes_sem_meses(idx)
+    if faltando:
+        print(f"  sem meses no regime {', '.join(faltando)}: H10 INSUFICIENTE, nada medido\n")
+        return
     res = {}
     for r in (ALTA, QUEDA):
         i = idx[r]
