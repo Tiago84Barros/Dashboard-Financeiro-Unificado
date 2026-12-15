@@ -11,6 +11,7 @@ from scripts.estudo_fii_macro_relatorios import (
     corte_pelo_maior,
     diferenca_entre_grupos,
     informes_conhecidos,
+    periodos_suficientes,
     regime_selic,
     regimes_sem_meses,
     sinal_do_informe,
@@ -128,3 +129,9 @@ def test_corte_sem_nenhum_sinal_nao_tira_ninguem():
 def test_regime_sem_meses_e_apontado():
     assert regimes_sem_meses({ALTA: [1, 2], QUEDA: []}) == [QUEDA]
     assert regimes_sem_meses({ALTA: [1], QUEDA: [2]}) == []
+
+
+def test_periodos_suficientes_exige_o_minimo():
+    assert not periodos_suficientes(1)
+    assert not periodos_suficientes(11)
+    assert periodos_suficientes(12)

@@ -76,6 +76,7 @@ from scripts.estudo_fii_corte_score import (  # noqa: E402
 )
 
 MESES_REGIME = 6
+MIN_PERIODOS = 12                  # cada metade com ao menos 6 meses
 LIQUIDEZ_MINIMA = 1_000_000.0      # o piso da elegibilidade de produção
 IDADE_MAXIMA_INFORME_DIAS = 200
 FONTE_TRIMESTRAL = "cvm_informe_trimestral"
@@ -143,6 +144,11 @@ def universo_tijolo(universo: Mapping[str, Mapping], *,
         if linha.get("tipo") == "tijolo" and liq is not None and liq >= liquidez_minima:
             dentro.append(str(ticker))
     return sorted(dentro)
+
+
+def periodos_suficientes(n: int, minimo: int = MIN_PERIODOS) -> bool:
+    """Há meses para o bootstrap e para as duas metades?"""
+    return int(n) >= int(minimo)
 
 
 def regimes_sem_meses(idx: Mapping[str, Sequence]) -> list[str]:
@@ -248,8 +254,11 @@ def _sortino_ic(a: pd.Series, b: pd.Series, reamostras: int) -> IntervaloBootstr
 def _h10(dado: dict, selic: pd.Series, sorteios: int, reamostras: int) -> None:
     eleg, total, preco = dado["elegiveis"], dado["total"], dado["preco"]
     meses = [d for d in sorted(eleg) if len(eleg[d]) >= MIN_ELEGIVEIS]
-    regime = {d: regime_selic(selic, dado["decisao"][d]) for d in meses}
     print("=== H10 FII: corte pelo score por regime da Selic ===")
+    if not meses:
+        print(f"  nenhum mês com {MIN_ELEGIVEIS} elegíveis: H10 INSUFICIENTE, nada medido\n")
+        return
+    regime = {d: regime_selic(selic, dado["decisao"][d]) for d in meses}
     print(f"meses: {len(meses)} ({meses[0].date()} a {meses[-1].date()}); "
           f"alta {sum(r == ALTA for r in regime.values())}, "
           f"queda ou estável {sum(r == QUEDA for r in regime.values())}, "
@@ -331,6 +340,10 @@ def _h11(dado: dict, obs: pd.DataFrame, sorteios: int, reamostras: int) -> None:
     }
     exc, _ = _sortino_contra_cdi({"EW": ew["liquido"],
                                   **{k: v["liquido"] for k, v in bracos.items()}})
+    if not periodos_suficientes(len(exc["EW"])):
+        print(f"  períodos com CDI: {len(exc['EW'])}, menos de {MIN_PERIODOS}: "
+              "H11 INSUFICIENTE, nada medido\n")
+        return
     print(f"  períodos com CDI: {len(exc['EW'])}; Sortino EW {sortino(exc['EW'].values):+.3f}")
     res = {}
     for nome in bracos:
