@@ -1544,7 +1544,9 @@ FLOW_EMPRESAS_EUA = FlowSpec(
             (
                 "_tab_empresa()",
                 "core.us_data.scored_universe()",
-                "Dossiê, classificação e critérios avançados (expander)",
+                "Dossiê, classificação e critérios avançados (expander); na web, seção fechada "
+                "sob o score, por rota própria (/empresa/{symbol}/dossie) e a mesma regra de selo "
+                "(core.eua_dossie_empresa)",
                 "Chat do ativo: render_chat_ativo() com build_us_ativo_context()",
                 "O chat recebe o detalhe do armazém (preço diário, trimestres e proventos, "
                 "get_warehouse_detail_context) e a VARREDURA DO ARMAZÉM LOCAL do símbolo, "
@@ -1597,7 +1599,7 @@ FLOW_EMPRESAS_EUA = FlowSpec(
         ),
     },
     notes=(
-        "O dossiê e o relatório do analista da Análise de Empresa ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O relatório do analista da Análise de Empresa fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
         "O universo americano do app é de ações operacionais. REIT, fundo, SPAC e "
         "preferencial ficam de fora por regra, não por falta de dado.",
     ),

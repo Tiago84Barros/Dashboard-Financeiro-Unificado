@@ -91,6 +91,20 @@ export interface AnaliseEmpresa {
 
 // Espelha api/empresas_americanas_criacao.py (aba Criação de Portfólio). Os
 // textos e números chegam prontos; o front só exibe.
+/** Contrato de `/api/empresas-americanas/empresa/{symbol}/dossie` (api/empresas_americanas_dossie.py). */
+export interface DossieEua {
+  symbol: string
+  disponivel: boolean
+  vazio: string | null
+  avisos: string[]
+  detalhes: string[]
+  selo: { rotulo: string; tom: Tom } | null
+  classificacao: string
+  flags: { risco: string[]; contexto: string[] }
+  tese: string[]
+  invalidacao: string[]
+}
+
 export type ValorControle = string | number | boolean
 
 export interface ParametroCriacao {
