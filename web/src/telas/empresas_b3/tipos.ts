@@ -131,8 +131,6 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
     sem_execucao: string
     /** Seletor de estratégia, na ordem do Streamlit; a primeira é a padrão. */
     estrategias: { chave: string; rotulo: string }[]
-    /** A estratégia que só roda no modo legado (Streamlit). */
-    estrategia_legado: string
     ajuda_estrategia: string
   }
 }
@@ -234,6 +232,30 @@ export interface SafrasB3 {
   expectativa?: ExpectativaSafrasB3 | null
 }
 
+/** Seção "Empresas líderes para o próximo ano" (api/empresas_b3_criacao._lider). */
+export interface LiderB3 {
+  titulo: string
+  legenda: string
+  ano: number
+  avisos: string[]
+  cartoes: { ticker: string; nome: string; setor: string | null; segmento: string | null; peso: number | null; motivos: string[] }[]
+  /** Troca de classe da mesma empresa: um par de cartões (saiu, entrou) por troca. */
+  liquidez: { titulo: string; legenda: string; cartoes: CartaoRotaB3[]; rodape: string } | null
+  /** null quando a diversificação por correlação está desligada. */
+  correlacao: {
+    titulo: string
+    legenda: string | null
+    /** Por que a diversificação não foi aplicada (então o resto vem vazio). */
+    aviso: string | null
+    cartoes: CartaoRotaB3[]
+    detalhes: string[]
+    trocas: string[]
+    sem_trocas: string | null
+    pares: { titulo: string; legenda: string; linhas: string[] } | null
+  } | null
+  vazio: string | null
+}
+
 export interface ResultadoCriacaoB3 {
   avisos: string[]
   detalhes: string[]
@@ -242,6 +264,7 @@ export interface ResultadoCriacaoB3 {
   n_segmentos: number
   rota_valor: RotaValorB3 | null
   nota_fatores: NotaFatoresB3 | null
+  lider?: LiderB3 | null
   safras?: SafrasB3 | null
   execucao: string
   gerado_em: string

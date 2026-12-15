@@ -279,12 +279,19 @@ def test_piso_de_negociabilidade_ausente_vira_aviso_na_carteira():
     era indistinguível de "nenhuma troca necessária"."""
     import inspect
 
-    import views.portfolio_b3 as pb3
-    corpo = inspect.getsource(pb3)
-    i = corpo.index("if not (_giro and _irmas):")
+    # O piso mora em core.b3_lider_selecao desde a migração da Líder para a
+    # web; a tela só lê o giro e as classes irmãs e entrega ao núcleo.
+    import core.b3_lider_selecao as lider
+    corpo = inspect.getsource(lider.aplicar_liquidez)
+    i = corpo.index("if not (giro and irmas):")
     trecho = corpo[i:i + 600]
-    assert "liq_avisos.append(" in trecho
+    assert "return proximos_uniq, [], [" in trecho
     assert "não aplicado" in trecho
+    assert lider.aplicar_liquidez(
+        [{"tk": "AAAA3"}], {}, {"AAAA3": ("AAAA3", "AAAA4")},
+        df_mult_todos=pd.DataFrame(), df_set=pd.DataFrame(),
+        taxa_selic_aa=0.1, barra_nf=None)[2][0].startswith(
+        "Piso de negociabilidade **não aplicado**: giro diário")
 
 
 # ── Continuação INF-M4: a marca chega à tela, não só ao log ────────────────

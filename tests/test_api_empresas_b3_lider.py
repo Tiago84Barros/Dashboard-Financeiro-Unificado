@@ -1,0 +1,192 @@
+"""Estratégia "Líder de cada segmento" na API web. Sem dado real.
+
+A regra da líder mora em ``core.b3_lider_selecao`` e é conferida contra a
+tela em ``tests/test_b3_lider_selecao.py``. Aqui se confere o caminho: a API
+monta a seção sem parecer qualitativo (não chama IA), sem a camada macro e
+sem o filtro nota + fatores; falha vira só o nome do tipo do erro.
+"""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+import api.empresas_b3_criacao as ebc
+import core.b3_aprovacao_segmento as aprov
+import core.b3_data as db
+import core.b3_lider_selecao as lider
+from api.main import app
+from tests.test_api_empresas_b3_criacao import (  # noqa: F401
+    RODAR,
+    _isolado,
+    geracao_falsa,
+)
+
+cliente = TestClient(app, base_url="http://127.0.0.1")
+
+PARAMS = {"max_anos_lideranca": 3, "piso_qualidade": True, "diversificar_corr": True,
+          "corr_threshold": 0.7, "corr_alpha": 0.5, "teto_setor": 0.4,
+          "teto_ciclico": 0.6}
+
+
+def _item(tk: str, setor: str, seg: str, score: float) -> dict:
+    return {"tk": tk, "nome": f"EMPRESA TESTE {tk}", "score": score, "peso": 1.0,
+            "setor": setor, "subsetor": "Sub", "segmento": seg, "motivos": []}
+
+
+@pytest.fixture
+def cenario(monkeypatch):
+    """Dois líderes sintéticos; registra o que a API pediu ao core."""
+    pedido: dict = {}
+    monkeypatch.setattr(aprov, "marcar_fdr", lambda _r: None)
+    monkeypatch.setattr(aprov, "aprovado_pelos_params", lambda *_a: True)
+
+    def _selecionar(aprovados, **k):
+        pedido["selecionar"] = k
+        return [_item("AAAA3", "Energia", "Geração", 2.0),
+                _item("BBBB4", "Bancos", "Bancos", 1.0)]
+    monkeypatch.setattr(lider, "selecionar_por_segmento", _selecionar)
+    monkeypatch.setattr(db, "load_giro_diario", lambda **_k: {})
+    monkeypatch.setattr(db, "load_classes_irmas", lambda: {})
+
+    def _correlacao(itens, aprovados, precos, guarda, **k):
+        pedido["correlacao"] = k
+        return itens, [{"entra": "AAAA3", "sai": "CCCC3", "segmento": "Geração",
+                        "rho": 0.91}], {
+            "aplicado": True, "motivo_pulado": None, "avg_corr_antes": 0.6,
+            "avg_corr_apos_substituicao": 0.4, "div_index_antes": 0.5,
+            "div_index_depois": 0.55, "markowitz_convergiu": False,
+            "reponderacao_pulada": None,
+            "pares_alta_correlacao_restantes": [("AAAA3", "BBBB4", 0.82)]}
+    monkeypatch.setattr(lider, "aplicar_correlacao", _correlacao)
+    geracao = SimpleNamespace(resultados=[{}, {}], entry_guard={},
+                              df_mult_todos=pd.DataFrame({"Ticker": []}),
+                              df_set_atual=pd.DataFrame(),
+                              df_precos_all=pd.DataFrame())
+    universo = SimpleNamespace(taxa_selic_aa=0.1, trocas={}, mapa_troca={})
+    return pedido, geracao, universo
+
+
+def _rodar(cenario, params=PARAMS):
+    pedido, geracao, universo = cenario
+    out = {"detalhes": []}
+    return pedido, ebc._lider(geracao, universo, dict(params), out), out
+
+
+def test_lider_sem_ia_sem_macro_sem_nota_fatores(cenario):
+    pedido, secao, _out = _rodar(cenario)
+    k = pedido["selecionar"]
+    assert k["gate_quali"] is None and k["parecer_quali"] is None
+    assert k["piores_nf"] is None
+    assert k["avaliador_intel"] is ebc._avaliar_b3
+    assert pedido["correlacao"]["barra_nf"] is None
+    assert ebc.AVISO_GATE_QUALI in secao["avisos"]
+    assert any("macro" in a for a in secao["avisos"])
+
+
+def test_lider_monta_os_cartoes(cenario):
+    _p, secao, _out = _rodar(cenario)
+    assert [c["ticker"] for c in secao["cartoes"]] == ["AAAA3", "BBBB4"]
+    assert secao["cartoes"][0]["motivos"] == [ebc.MOTIVO_PADRAO_LIDER]
+    assert sum(c["peso"] for c in secao["cartoes"]) == pytest.approx(1.0)
+    assert secao["vazio"] is None
+    assert str(secao["ano"]) in secao["titulo"]
+
+
+def test_lider_liquidez_sem_dado_e_nomeada(cenario):
+    _p, secao, _out = _rodar(cenario)
+    assert secao["liquidez"] is None
+    assert any("negociabilidade" in a.lower() for a in secao["avisos"])
+
+
+def test_lider_correlacao(cenario):
+    _p, secao, _out = _rodar(cenario)
+    c = secao["correlacao"]
+    assert c["trocas"] == ["🔁 AAAA3 herda a vaga de CCCC3 (Geração) — correlação 0.91"]
+    assert c["detalhes"] == [ebc.AVISO_MARKOWITZ]
+    corr, div = c["cartoes"]
+    assert (corr["valor"], corr["delta"], corr["positivo"]) == ("0.40", "-0.20 vs 0.60 antes", True)
+    assert (div["valor"], div["delta"], div["positivo"]) == ("0.55", "+0.05 vs 0.50 antes", True)
+    assert c["pares"]["linhas"] == ["• AAAA3 × BBBB4: ρ = 0.82"]
+
+
+def test_cartao_antes_depois_neutro_e_sem_dado():
+    neutro = ebc._cartao_antes_depois("X", 0.5, 0.502, menor_melhor=True, ajuda="a")
+    assert neutro["positivo"] is None
+    pior = ebc._cartao_antes_depois("X", 0.3, 0.5, menor_melhor=True, ajuda="a")
+    assert pior["positivo"] is False
+    sem = ebc._cartao_antes_depois("X", None, float("nan"), menor_melhor=False, ajuda="a")
+    assert (sem["valor"], sem["delta"], sem["positivo"]) == ("N/D", None, None)
+
+
+def test_lider_correlacao_desligada(cenario):
+    _p, secao, _out = _rodar(cenario, {**PARAMS, "diversificar_corr": False})
+    assert secao["correlacao"] is None
+
+
+def test_lider_liquidez_troca_formatada():
+    secao = ebc._secao_liquidez([{"sai": "AAAA3", "entra": "AAAA4",
+                                  "giro_sai": 50_000.0, "giro_entra": 1_000_000.0}])
+    sai, entra = secao["cartoes"]
+    assert (sai["titulo"], sai["positivo"], sai["delta"]) == ("Saiu · AAAA3", False, None)
+    assert sai["valor"].endswith("mil/dia")
+    assert (entra["titulo"], entra["positivo"]) == ("Entrou · AAAA4", True)
+    assert entra["delta"] == "20× mais negociável"
+
+
+def test_lider_falha_vira_tipo_do_erro(cenario, monkeypatch):
+    def _quebra(*_a, **_k):
+        raise RuntimeError("segredo do banco")
+    monkeypatch.setattr(lider, "selecionar_por_segmento", _quebra)
+    _p, secao, out = _rodar(cenario)
+    assert secao["vazio"] == ebc.FALHA_LIDER
+    assert out["detalhes"] == ["Líder: RuntimeError."]
+    assert "segredo" not in str(secao)
+
+
+def test_lider_liquidez_que_quebra_e_nomeada(cenario, monkeypatch):
+    def _quebra(**_k):
+        raise OSError("segredo")
+    monkeypatch.setattr(db, "load_giro_diario", _quebra)
+    _p, secao, out = _rodar(cenario)
+    assert "Liquidez da Líder: OSError." in out["detalhes"]
+    assert secao["cartoes"]
+
+
+def test_lider_sem_lider(cenario, monkeypatch):
+    monkeypatch.setattr(lider, "selecionar_por_segmento", lambda *_a, **_k: [])
+    _p, secao, _out = _rodar(cenario)
+    assert secao["vazio"] == ebc.SEM_LIDER
+    assert secao["cartoes"] == []
+
+
+def test_avaliador_usa_regras_e_cache(monkeypatch):
+    from core.inteligencia_ativos import veredito
+    ebc._avaliacao_cache.clear()
+    chamadas = []
+
+    def _avaliar(tk, nome=None, setor=None):
+        chamadas.append((tk, setor))
+        return object()
+    monkeypatch.setattr(veredito, "avaliar_acao_b3", _avaliar)
+    a = ebc._avaliar_b3("aaaa3.SA", "Energia")
+    assert ebc._avaliar_b3("AAAA3", "Energia") is a
+    assert chamadas == [("AAAA3", "Energia")]
+    ebc._avaliacao_cache.clear()
+
+
+def test_rodar_entrega_a_secao_lider(geracao_falsa, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(ebc, "_lider", lambda *_a: {"titulo": "Líder"})
+    corpo = cliente.get(RODAR).json()
+    assert corpo["lider"] == {"titulo": "Líder"}
+
+
+def test_rodar_com_falha_traz_lider_vazio(geracao_falsa, monkeypatch):  # noqa: F811
+    import core.b3_geracao_runner as runner
+
+    def _quebra(**_k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(runner, "preparar_universo", _quebra)
+    assert cliente.get(RODAR).json()["lider"] is None

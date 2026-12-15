@@ -176,11 +176,13 @@ def test_troca_on_pn_respeita_o_filtro():
     """A classe irmã entre os piores não volta pela troca de liquidez."""
     import inspect
 
-    import views.portfolio_b3 as pb3
-    fonte = inspect.getsource(pb3)
+    # O piso de liquidez mora em core.b3_lider_selecao desde a migração da
+    # estratégia Líder para a web: tela e web usam a mesma função.
+    import core.b3_lider_selecao as lider
+    fonte = inspect.getsource(lider.aplicar_liquidez)
     corpo = fonte[fonte.index("def _veto_liquidez"):]
     corpo = corpo[:corpo.index("return None")]
-    assert "_barra_nf" in corpo
+    assert "barra_nf" in corpo
 
 
 def test_barreira_extra_vale_no_gate_e_na_inteligencia():

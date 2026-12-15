@@ -88,4 +88,7 @@ def test_tela_relaxada_avisa_desliga_macro_e_salvar():
     fonte = _FONTE.read_text(encoding="utf-8")
     assert "not _rota_relaxada:\n        macro_fonte = get_macro_source()" in fonte
     assert "disabled=(not _portfolio_viavel) or _rota_relaxada" in fonte
-    assert "A carteira segue a regra normal, mas não fecha nos limites" in fonte
+    # O texto do aviso mora em core.b3_lider_selecao (o mesmo da web).
+    assert "_lider.texto_relaxada(proximos_uniq, _limites_relaxados)" in fonte
+    nucleo = (RAIZ / "core" / "b3_lider_selecao.py").read_text(encoding="utf-8")
+    assert "A carteira segue a regra normal, mas não fecha nos limites" in nucleo

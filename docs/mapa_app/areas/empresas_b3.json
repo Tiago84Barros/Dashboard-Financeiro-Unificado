@@ -1,7 +1,7 @@
 {
   "nome": "Empresas B3",
   "resumo": "Estudar ações brasileiras e montar carteiras",
-  "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra a rota de valor, com preços só do armazém local. Salvar a carteira, o seletor das outras estratégias, a análise por LLM da Avaliação de Portfólio, o score com critérios avançados e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+  "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra as três estratégias do seletor, com preços só do armazém local; a líder sai sem o parecer da IA. Salvar a carteira, a análise por LLM da Avaliação de Portfólio, o score com critérios avançados e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
   "so_admin": false,
   "fonte": "app.py:74; views/empresas_b3.py:2847 (abas: design/market_companies.py:72 e :87; despacho em views/empresas_b3.py:2896-2915); fonte dos dados: core/fonte_b3.py (aviso em views/empresas_b3.py::render)",
   "filhos": [
@@ -302,7 +302,7 @@
             {
               "nome": "Gerar portfólio B3",
               "resumo": "Botão que calcula a carteira",
-              "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app. Na versão web, o botão roda a mesma seleção no servidor, sem gravar nada, e mostra os avisos da geração, o seletor de estratégia, a seção da rota de valor ou da nota + fatores e o desempenho safra a safra, com o bloco \"O que esperar da safra vigente\"; os preços mensais vêm só do armazém local, sem busca no yfinance. Mudar um controle apaga o resultado da tela. A líder de cada segmento e salvar a carteira seguem no modo legado (Streamlit).",
+              "explicacao": "Botão principal da aba. Antes do primeiro clique nada aparece abaixo dele; depois, o resultado fica guardado enquanto você navega pelo app. Na versão web, o botão roda a mesma seleção no servidor, sem gravar nada, e mostra os avisos da geração, o seletor de estratégia, a seção da rota de valor, da nota + fatores ou da líder de cada segmento e o desempenho safra a safra, com o bloco \"O que esperar da safra vigente\"; os preços mensais vêm só do armazém local, sem busca no yfinance. Mudar um controle apaga o resultado da tela. Salvar a carteira segue no modo legado (Streamlit).",
               "so_admin": false,
               "fonte": "views/portfolio_b3.py:3225 (resultado só após :3490)",
               "filhos": []
@@ -337,7 +337,7 @@
         {
           "nome": "Estratégia",
           "resumo": "Rota de valor (padrão), nota + fatores ou líder de cada segmento",
-          "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Rota de valor\", a estratégia padrão desde 26/11/2026. \"Nota + fatores\" foi a padrão de 20/11 a 26/11/2026. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes, o parecer da IA e o botão de salvar. Na versão web, o seletor aparece depois de gerar e troca a seção sem rodar de novo; a líder aparece desligada, com o aviso de que só existe no modo antigo.",
+          "explicacao": "Um seletor logo depois dos testes complementares escolhe qual carteira a tela mostra. Abre em \"Rota de valor\", a estratégia padrão desde 26/11/2026. \"Nota + fatores\" foi a padrão de 20/11 a 26/11/2026. \"Líder de cada segmento\" mostra a carteira concentrada e tudo o que vem com ela: as empresas líderes, o parecer da IA e o botão de salvar. Na versão web, o seletor aparece depois de gerar e troca a seção sem rodar de novo, nas três estratégias.",
           "so_admin": false,
           "fonte": "views/portfolio_b3.py:2725 -> views/portfolio_b3_nota_fatores.py:71; web: web/src/telas/empresas_b3/Criacao.tsx (SeletorEstrategia)",
           "filhos": [
@@ -360,9 +360,9 @@
             {
               "nome": "Líder de cada segmento",
               "resumo": "A carteira concentrada, uma empresa por segmento aprovado",
-              "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão.",
+              "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão. Na versão web, ela mostra as líderes, a troca de negociabilidade e a diversificação por correlação, sem o parecer da IA, sem a camada macro e com o filtro nota + fatores desligado (o padrão); salvar fica no modo legado.",
               "so_admin": false,
-              "fonte": "views/portfolio_b3.py:3993 -> :4007",
+              "fonte": "views/portfolio_b3.py:3993 -> :4007; web: api/empresas_b3_criacao.py::_lider -> core/b3_lider_selecao.py",
               "filhos": [
                 {
                   "nome": "Filtro nota + fatores (em teste)",
@@ -386,7 +386,7 @@
             {
               "nome": "Cartões das líderes",
               "resumo": "Cada empresa escolhida, motivo e peso",
-              "explicacao": "Logotipo, código, nome, motivos da escolha e peso sugerido de cada empresa na carteira. Quem entrou no lugar de outra pelo piso de qualidade, pelo filtro nota + fatores ou pela Inteligência dos Ativos vem marcado nos motivos.",
+              "explicacao": "Logotipo, código, nome, motivos da escolha e peso sugerido de cada empresa na carteira. Quem entrou no lugar de outra pelo piso de qualidade, pelo filtro nota + fatores ou pela Inteligência dos Ativos vem marcado nos motivos. Na versão web, os cartões trazem os mesmos dados: ticker, nome, setor e segmento, peso e motivos.",
               "so_admin": false,
               "fonte": "views/portfolio_b3.py:4473",
               "filhos": []
@@ -435,7 +435,7 @@
             {
               "nome": "Negociabilidade — troca de classe da mesma empresa",
               "resumo": "Troca por ação mais negociada da empresa",
-              "explicacao": "Mostra quando a carteira trocou uma ação por outra classe da mesma empresa que é mais negociada. Só aparece se houver trocas.",
+              "explicacao": "Mostra quando a carteira trocou uma ação por outra classe da mesma empresa que é mais negociada. Só aparece se houver trocas. Na versão web, cada troca vira um par de cartões: a que saiu e a que entrou, com quantas vezes ela é mais negociada.",
               "so_admin": false,
               "fonte": "views/portfolio_b3.py:4582",
               "filhos": []
@@ -443,7 +443,7 @@
             {
               "nome": "Diversificação por correlação",
               "resumo": "Ajustes para evitar ações que andam juntas",
-              "explicacao": "Só aparece se a diversificação por correlação estiver ligada: mostra pesos reduzidos e empresas trocadas por andarem demais junto com outras.",
+              "explicacao": "Só aparece se a diversificação por correlação estiver ligada: mostra pesos reduzidos e empresas trocadas por andarem demais junto com outras. Na versão web, aparece com os mesmos cartões de antes e depois, as trocas, os pares muito parecidos e o detalhe técnico do ajuste de pesos.",
               "so_admin": false,
               "fonte": "views/portfolio_b3.py:4612",
               "filhos": []

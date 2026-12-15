@@ -411,5 +411,6 @@ def test_rodar_nota_fatores_vazia(geracao_falsa, monkeypatch, estado, esperado):
 def test_textos_trazem_as_estrategias():
     t = cliente.get(URL).json()["textos"]
     assert [e["chave"] for e in t["estrategias"]] == list(nft.ESTRATEGIAS)
-    assert t["estrategia_legado"] == nft.ESTRATEGIA_LIDER
+    assert "estrategia_legado" not in t  # a Líder também roda na web
+    assert "Líder" not in t["nota_streamlit"]
     assert t["ajuda_estrategia"] == nft.AJUDA_ESTRATEGIA
