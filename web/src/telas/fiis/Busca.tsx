@@ -8,7 +8,8 @@ import { Tabela, type Coluna } from "@/kit/Tabela"
 import { dataCompleta, decimal, mesAno, percentualDeFracao } from "@/lib/format"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
-import { buscarBuscaFii, buscarChatAtivoFii, enviarChatAtivoFii, limparChatAtivoFii } from "./api"
+import { SecaoRelatorioAnalista } from "@/kit/RelatorioAnalista"
+import { buscarBuscaFii, buscarChatAtivoFii, buscarRelatorioFii, enviarChatAtivoFii, limparChatAtivoFii } from "./api"
 import type { BuscaFii, ImoveisFii, LinhaImovel, PontoSerie } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -152,11 +153,12 @@ function Painel({ d }: { d: BuscaFii }) {
           <Historico d={d} />
           <Composicao d={d} />
           {d.imoveis && <Imoveis im={d.imoveis} rotuloRegiao={d.rotulos.por_regiao} />}
-          <section aria-label="Relatório do analista" className="space-y-2">
-            <Subtitulo>🧭 Relatório do analista</Subtitulo>
-            <p className="text-sm" style={suave}>{d.nota_relatorio}</p>
-          </section>
-          {d.ticker && <ChatAtivo ticker={d.ticker} />}
+          {d.ticker && (
+            <>
+              <SecaoRelatorioAnalista buscar={() => buscarRelatorioFii(d.ticker!)} chave={`relatorio-fii-${d.ticker}`} />
+              <ChatAtivo ticker={d.ticker} />
+            </>
+          )}
         </>
       )}
       <DetalhesTecnicos detalhes={d.detalhes} />

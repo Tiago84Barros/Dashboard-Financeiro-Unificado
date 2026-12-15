@@ -12,7 +12,10 @@ import { useRota } from "@/lib/rota"
 import { corDoTom } from "@/lib/tons"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { DossieEmpresaEua } from "./Dossie"
-import { buscarCandidatos, buscarChatAtivoEua, buscarEmpresa, enviarChatAtivoEua, limparChatAtivoEua } from "./api"
+import { SecaoRelatorioAnalista } from "@/kit/RelatorioAnalista"
+import {
+  buscarCandidatos, buscarChatAtivoEua, buscarEmpresa, buscarRelatorioEua, enviarChatAtivoEua, limparChatAtivoEua,
+} from "./api"
 import type { AnaliseEmpresa, BuscaEmpresa, CardAnalise, SerieAnual } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
@@ -244,9 +247,10 @@ function Analise({ d }: { d: AnaliseEmpresa }) {
         <div className="mt-4"><DossieEmpresaEua symbol={d.symbol} /></div>
       </Secao>
 
+      <SecaoRelatorioAnalista buscar={() => buscarRelatorioEua(d.symbol)} chave={`relatorio-us-${d.symbol}`} />
+
       <ChatAtivo symbol={d.symbol} />
 
-      <p className="mt-6 rounded-lg border px-3 py-2 text-xs" style={{ ...borda, ...suave }}>{d.nota_streamlit}</p>
       <DetalhesTecnicos detalhes={d.detalhes} />
     </div>
   )
@@ -332,7 +336,7 @@ function Escolha({ r, aoAbrir }: { r: BuscaEmpresa; aoAbrir: (ticker: string) =>
 /**
  * Aba 🔍 Análise de Empresa (etapa 5b): só leitura. O ticker escolhido fica no endereço (`ticker=`), então o
  * card de um setor e a busca exata da outra aba abrem a análise direto. O dossiê abre sob o score, por rota
- * própria; o relatório do analista segue no Streamlit.
+ * própria; o relatório do analista também carrega à parte.
  */
 export function AbaEmpresa() {
   const { params, mudarParams } = useRota()

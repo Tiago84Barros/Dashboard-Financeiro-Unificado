@@ -8,6 +8,7 @@ from api.empresas_b3_carteira20 import montar_carteira20
 from api.empresas_b3_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_b3_payload import buscar_empresa, montar_empresa, montar_setores
 from api.empresas_b3_score import montar_score
+from api.relatorio_analista import montar as montar_relatorio
 from api.telas.empresas_americanas import _controles
 from core.empresas_por_setor import TAMANHO_PAGINA
 
@@ -38,6 +39,15 @@ def empresas_b3_empresa(ticker: Annotated[str, Path(max_length=12)]) -> dict:
 def empresas_b3_empresa_score(ticker: Annotated[str, Path(max_length=12)]) -> dict:
     """Score e critérios de avaliação: pontuação contra os pares, selo, radar e dossiê."""
     return montar_score(ticker)
+
+
+@router.get("/empresas-b3/empresa/{ticker}/relatorio")
+def empresas_b3_empresa_relatorio(ticker: Annotated[str, Path(max_length=12)]) -> dict:
+    """🧭 Relatório do analista: limite, leituras, tese, riscos, faixas e gatilhos."""
+    try:
+        return montar_relatorio("b3", ticker)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 @router.get("/empresas-b3/criacao")

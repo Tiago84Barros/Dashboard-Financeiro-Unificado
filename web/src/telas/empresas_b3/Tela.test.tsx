@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TelaEmpresasB3 } from "./Tela"
+import { relatorioFixture } from "@/test/relatorio"
 import type { SetoresB3 } from "./tipos"
 
 // Dados 100% sintéticos (repositório público): tickers e nomes inventados.
@@ -43,7 +44,7 @@ function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }) {
     // A seção do score da empresa tem rota própria e não é o assunto destes testes.
     const r = u.pathname.endsWith("/score")
       ? { corpo: { ticker: "AAAA3", vazio: "Score sintético indisponível.", avisos: [], detalhes: [], aviso_escala: "" } }
-      : resposta(u)
+      : u.pathname.endsWith("/relatorio") ? { corpo: relatorioFixture } : resposta(u)
     return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
   })
   vi.stubGlobal("fetch", fn)
@@ -100,7 +101,7 @@ describe("TelaEmpresasB3", () => {
   it("card abre a aba Análise de Empresa com o ticker do card", async () => {
     mockar((u) => ({ corpo: u.pathname.endsWith("/empresa/AAAA3")
       ? { ticker: "AAAA3", encontrada: true, vazio: null, fora: null, avisos: [], detalhes: [],
-          nota_streamlit: "Score no Streamlit.", nome: "Alfa Energia SA", setor: "Energia", subsetor: "Geração",
+          nome: "Alfa Energia SA", setor: "Energia", subsetor: "Geração",
           cotacao: { texto: "R$ 10,00", legenda: "Cotação do dia" }, indicadores: [] }
       : base }))
     render(<TelaEmpresasB3 />)

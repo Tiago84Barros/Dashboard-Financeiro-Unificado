@@ -1,4 +1,5 @@
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
+import type { RelatorioAnalista } from "@/kit/RelatorioAnalista"
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
   TrajetoriaMacro, ValidacaoHistorica,
@@ -26,6 +27,10 @@ export const buscarEmpresa = (symbol: string) =>
 /** Dossiê da empresa (rota própria: não atrasa a análise). */
 export const buscarDossie = (symbol: string) =>
   buscarJson<DossieEua>(`/api/empresas-americanas/empresa/${encodeURIComponent(symbol)}/dossie`)
+
+/** 🧭 Relatório do analista (regras, sem LLM): o mesmo do Streamlit. */
+export const buscarRelatorioEua = (symbol: string) =>
+  buscarJson<RelatorioAnalista>(`/api/empresas-americanas/empresa/${encodeURIComponent(symbol)}/relatorio`)
 
 /** Os controles viram query string: booleano como true/false, número como texto. */
 export function consultaDosValores(valores: Record<string, ValorControle>): string {

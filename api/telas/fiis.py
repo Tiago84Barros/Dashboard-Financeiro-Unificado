@@ -1,13 +1,14 @@
 """Rotas da tela Seleção de FIIs (só leitura)."""
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from api import fiis_carteira_integrada as integrada
 from api import fiis_carteira_payload as carteira
 from api import fiis_retrospectiva as retrospectiva
 from api.fiis_payload import montar_busca, montar_disponiveis
+from api.relatorio_analista import montar as montar_relatorio
 from core.fii_tela import TAMANHO_PAGINA_DISPONIVEIS
 
 router = APIRouter(prefix="/api")
@@ -30,6 +31,15 @@ def fiis_disponiveis(
 def fiis_busca(ticker: Annotated[str, Query(max_length=16)] = "") -> dict:
     """Aba Busca de ativo; sem ticker (ou fora da vitrine), o FII de maior Score."""
     return montar_busca(ticker or None)
+
+
+@router.get("/fiis/relatorio/{ticker}")
+def fiis_relatorio(ticker: Annotated[str, Path(max_length=16)]) -> dict:
+    """🧭 Relatório do analista do FII: limite, leituras, tese, riscos e gatilhos."""
+    try:
+        return montar_relatorio("fii", ticker)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 @router.get("/fiis/carteira/liquidez")

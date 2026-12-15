@@ -115,7 +115,7 @@ describe("TelaEmpresasAmericanas", () => {
   it("ticker exato na busca abre a aba de análise com o ticker no endereço", async () => {
     mockar((u) => (u.pathname.endsWith("/empresa/USBB")
       ? { corpo: { symbol: "USBB", encontrada: false, vazio: "Ticker não encontrado no universo americano publicado.",
-                   avisos: [], detalhes: [], nota_streamlit: "", aviso_escala: "" } }
+                   avisos: [], detalhes: [], aviso_escala: "" } }
       : { corpo: u.searchParams.get("busca") === "usbb"
         ? { ...base, busca: "usbb", abrir: "USBB", nota_abrir: "Abrindo a análise de USBB." } : base }))
     render(<TelaEmpresasAmericanas />)

@@ -1,3 +1,4 @@
+import type { RelatorioAnalista } from "@/kit/RelatorioAnalista"
 import { buscarJson, postarJson } from "@/lib/api"
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import type {
@@ -56,6 +57,10 @@ export const buscarScoreB3 = (ticker: string) =>
 
 // Chat do ativo da aba 🔍 Análise de Empresa: uma conversa por ticker, montada no servidor.
 const chatAtivo = (ticker: string) => `/api/chat/ativo/b3/${encodeURIComponent(ticker)}`
+/** 🧭 Relatório do analista (regras, sem LLM): o mesmo do Streamlit. */
+export const buscarRelatorioB3 = (ticker: string) =>
+  buscarJson<RelatorioAnalista>(`/api/empresas-b3/empresa/${encodeURIComponent(ticker)}/relatorio`)
+
 export const buscarChatAtivoB3 = (ticker: string) => buscarJson<ChatInfo>(chatAtivo(ticker))
 export const enviarChatAtivoB3 = (ticker: string, pergunta: string) =>
   postarJson<RespostaChat>(`${chatAtivo(ticker)}/mensagem`, { pergunta })

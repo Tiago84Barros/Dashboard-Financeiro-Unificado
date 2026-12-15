@@ -595,6 +595,68 @@ def _sinal(p: float) -> str:
     return f"{'+' if p > 0 else ''}{av_._br(p)}%"
 
 
+# -- aparência (tom, símbolo, frase), sem cor: a tela Streamlit e a web
+# traduzem o tom para a cor do próprio tema. Mora aqui para as duas telas
+# lerem a mesma tabela (regra dos gêmeos).
+
+POSITIVO_TOM, NEGATIVO_TOM, ALERTA_TOM, NEUTRO_TOM, INFO_TOM = (
+    "positivo", "negativo", "alerta", "neutro", "info")
+
+#: Símbolo, tom e frase de cada limite: a cor nunca é o único canal.
+APARENCIA_LIMITE: dict[str, tuple[str, str, str]] = {
+    vd.TROCAR: ("⊘", NEGATIVO_TOM,
+                "as regras da avaliação pedem rever a posição"),
+    vd.REDUZIR: ("▼", ALERTA_TOM,
+                 "as regras da avaliação pedem reduzir a posição"),
+    vd.NAO_APORTAR: ("■", ALERTA_TOM,
+                     "as regras da avaliação não sustentam novo aporte"),
+    vd.LIVRE: ("✓", POSITIVO_TOM, "nenhuma regra eliminatória disparou"),
+}
+_LEITURA_BOA = {av_.ROTULO_LEITURA[k]
+                for k in (av_.FORTE, av_.BARATO, av_.POSITIVO)}
+_LEITURA_RUIM = {av_.ROTULO_LEITURA[k]
+                 for k in (av_.FRAGIL, av_.CARO, av_.NEGATIVO)}
+
+
+def aparencia_limite(limite: str) -> tuple[str, str, str]:
+    return APARENCIA_LIMITE.get(limite, ("·", NEUTRO_TOM, ""))
+
+
+def aparencia_leitura(rotulo: str) -> tuple[str, str]:
+    """(símbolo, tom) da leitura de uma dimensão."""
+    if rotulo in _LEITURA_BOA:
+        return "▲", POSITIVO_TOM
+    if rotulo in _LEITURA_RUIM:
+        return "▼", NEGATIVO_TOM
+    return "●", NEUTRO_TOM
+
+
+def aparencia_gatilho(g: Gatilho) -> tuple[str, str, str]:
+    """(símbolo, tom, estado). Só para gatilho conferido: o sem dado é
+    limitação e vai para Restrições."""
+    if g.disparado:
+        return (("⊘", NEGATIVO_TOM, "disparado") if g.elimina
+                else ("⚠", ALERTA_TOM, "pede revisão"))
+    return "✓", POSITIVO_TOM, "não disparado"
+
+
+def gatilhos_conferidos(r: RelatorioAnalista) -> list[Gatilho]:
+    """Os gatilhos com dado, os disparados primeiro."""
+    return sorted((g for g in r.gatilhos if g.disparado is not None),
+                  key=lambda g: not g.disparado)
+
+
+def tom_dos_gatilhos(r: RelatorioAnalista) -> str:
+    if any(g.disparado and g.elimina for g in r.gatilhos):
+        return NEGATIVO_TOM
+    return ALERTA_TOM if r.disparados else POSITIVO_TOM
+
+
+def sinal_na_tela(p: float) -> str:
+    """Variação com sinal e o menos tipográfico (U+2212)."""
+    return _sinal(p).replace("-", "\u2212")
+
+
 def texto_de_falha(ticker: str, exc: BaseException) -> str:
     """O lugar do relatório no contexto do chat quando ele não pôde ser
     montado: a falha é nomeada, nunca some (Streamlit e web)."""

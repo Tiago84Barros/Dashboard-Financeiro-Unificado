@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AbaEmpresa } from "./Empresa"
+import { relatorioFixture } from "@/test/relatorio"
 import type { AnaliseEmpresa, BuscaEmpresa } from "./tipos"
 
 vi.mock("recharts", async (original) => {
@@ -27,7 +28,6 @@ const card = (rotulo: string, valor: string, tom: "positivo" | "negativo" | "neu
 
 const analise: AnaliseEmpresa = {
   symbol: "USAA", encontrada: true, vazio: null, avisos: ["Preço com lacuna recente."], detalhes: ["Leitura: ok."],
-  nota_streamlit: "O relatório do analista continua no Streamlit (aba 🔍 Empresa).",
   aviso_escala: "Nota relativa ao universo comparável desta aba.",
   nome: "Alpha Corp", setor: "Tecnologia", industria: "Software", logo: "", preco_texto: "US$ 20.00",
   precos: [{ data: "2020-01-02", preco: 10 }, { data: "2023-06-01", preco: 15 }, { data: "2023-12-29", preco: 20 }],
@@ -63,7 +63,9 @@ const busca = (extra: Partial<BuscaEmpresa>): BuscaEmpresa =>
 
 function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }) {
   const fn = vi.fn(async (entrada: string) => {
-    const r = resposta(new URL(entrada))
+    const u = new URL(entrada)
+    // O relatório do analista tem rota própria e não é o assunto destes testes.
+    const r = u.pathname.endsWith("/relatorio") ? { corpo: relatorioFixture } : resposta(u)
     return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
   })
   vi.stubGlobal("fetch", fn)
@@ -142,7 +144,8 @@ describe("AbaEmpresa", () => {
     expect(screen.getByText("Nota relativa ao universo comparável desta aba.")).toBeTruthy()
     expect(screen.getByText(/Diluição: a emissão/)).toBeTruthy()
     expect(screen.getByText(/Preço com lacuna recente/)).toBeTruthy()
-    expect(screen.getByText(/continua no Streamlit/)).toBeTruthy()
+    expect(await screen.findByTestId("relatorio-cabecalho")).toBeTruthy()
+    expect(chamadas().map((u) => u.pathname)).toContain("/api/empresas-americanas/empresa/USAA/relatorio")
     // Dossiê fica fechado sob o score e só é pedido ao abrir.
     expect((screen.getByTestId("dossie-eua") as HTMLDetailsElement).open).toBe(false)
     expect(screen.getByText(/Leitura: ok/)).toBeTruthy()
@@ -176,7 +179,7 @@ describe("AbaEmpresa", () => {
   it("empresa fora da vitrine mostra o vazio da API", async () => {
     window.location.hash = "#/empresas_americanas?aba=empresa&ticker=USCC"
     mockar(() => ({ corpo: { symbol: "USCC", encontrada: false, vazio: "Ticker não encontrado no universo americano publicado.",
-                             avisos: ["Varredura: não consultado."], detalhes: [], nota_streamlit: "", aviso_escala: "" } }))
+                             avisos: ["Varredura: não consultado."], detalhes: [], aviso_escala: "" } }))
     render(<AbaEmpresa />)
     expect(await screen.findByText("Ticker não encontrado no universo americano publicado.")).toBeTruthy()
     expect(screen.getByText("Varredura: não consultado.")).toBeTruthy()
@@ -211,6 +214,7 @@ describe("Chat do ativo na análise", () => {
           : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
       }
       if (caminho.startsWith("/api/chat/")) return new Response(JSON.stringify(info))
+      if (caminho.endsWith("/relatorio")) return new Response(JSON.stringify(relatorioFixture))
       return new Response(JSON.stringify(analise))
     })
     vi.stubGlobal("fetch", fn)
