@@ -79,6 +79,20 @@ describe("Análise › Posições da Carteira", () => {
     await vi.waitFor(() => expect(screen.queryByTestId("classe-Ações")).toBeNull())
   })
 
+  it("Expandir todos abre todos os cartões enxutos e Recolher todos os fecha", async () => {
+    montar()
+    fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
+    const card = await screen.findByTestId("card-AAAA3")
+    const todos = screen.getByTestId("expandir-todos")
+    expect(todos).toHaveTextContent("Expandir todos")
+    fireEvent.click(todos)
+    expect(within(card).getAllByTestId("card-metrica")).toHaveLength(11)
+    expect(within(card).getByTestId("card-expandir")).toHaveAttribute("aria-expanded", "true")
+    expect(todos).toHaveTextContent("Recolher todos")
+    fireEvent.click(todos)
+    expect(within(card).getAllByTestId("card-metrica")).toHaveLength(3)
+  })
+
   it("card: nome em cima do ticker, selo da classe e ponto de cotação só na métrica de cotação", async () => {
     montar()
     fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))

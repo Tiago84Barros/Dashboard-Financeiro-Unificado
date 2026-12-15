@@ -1,15 +1,19 @@
 import { useState } from "react"
+import { cardTemMais } from "./cardAtivo"
 import type { CardAtivo } from "./tipos"
 import { corDoTomCard } from "./tomCard"
 
 const suave = { color: "var(--texto-suave)" }
 
-/** Cartão enxuto: só as linhas marcadas ``resumo`` pela API, até o usuário pedir o cartão inteiro. */
-export function CardDoAtivo({ c }: { c: CardAtivo }) {
-  const [aberto, abrir] = useState(false)
-  const resumo = c.metricas.filter((m) => m.resumo)
-  const enxuto = resumo.length > 0 && resumo.length < c.metricas.length
-  const visiveis = enxuto && !aberto ? resumo : c.metricas
+/**
+ * Cartão enxuto: só as linhas marcadas ``resumo`` pela API, até o usuário pedir o cartão inteiro.
+ * Com `aberto`/`alternar`, quem desenha a lista controla a abertura (para o "Expandir todos").
+ */
+export function CardDoAtivo({ c, aberto: abertoFora, alternar }: { c: CardAtivo; aberto?: boolean; alternar?: () => void }) {
+  const [abertoAqui, abrir] = useState(false)
+  const aberto = abertoFora ?? abertoAqui
+  const enxuto = cardTemMais(c)
+  const visiveis = enxuto && !aberto ? c.metricas.filter((m) => m.resumo) : c.metricas
   return (
     <div data-testid={`card-${c.ticker}`} className="rounded-md border border-t-4 p-3"
          style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderTopColor: c.cor }}>
@@ -44,7 +48,7 @@ export function CardDoAtivo({ c }: { c: CardAtivo }) {
         ))}
       </dl>
       {enxuto && (
-        <button type="button" data-testid="card-expandir" aria-expanded={aberto} onClick={() => abrir(!aberto)}
+        <button type="button" data-testid="card-expandir" aria-expanded={aberto} onClick={alternar ?? (() => abrir(!aberto))}
                 className="mt-2 text-xs font-semibold underline-offset-2 hover:underline" style={{ color: "var(--cor-info)" }}>
           {aberto ? "Ver menos" : `Ver tudo (${c.metricas.length})`}
         </button>
