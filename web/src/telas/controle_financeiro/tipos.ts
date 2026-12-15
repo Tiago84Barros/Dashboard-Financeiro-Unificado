@@ -24,7 +24,7 @@ export interface Lancamento {
   tom: TomLancamento
   valor: number | null
   conta: string
-  /** Só na aba Tabelas: o editor parte do id, porque nomes de categoria se repetem. */
+  /** O editor parte do id, porque nomes de categoria se repetem. */
   categoria_id?: string | null
   conta_id?: string | null
 }
@@ -41,7 +41,7 @@ export interface Dashboard {
     mostrar_pct_renda: boolean
     itens: { nome: string; gasto: number; pct_renda: number | null }[]
   }
-  historico_6m: { ano: number; mes: number; rotulo: string; receitas: number | null; despesas: number | null; investimentos: number | null }[]
+  historico_12m: { ano: number; mes: number; rotulo: string; receitas: number | null; despesas: number | null; investimentos: number | null }[]
   lancamentos: { linhas: Lancamento[]; total: number; limite: number }
   avisos: string[]
 }
@@ -84,6 +84,17 @@ export interface Analises {
     /** true só quando a leitura do ano exibido falhou. */
     indisponivel: boolean
     meses: MesCartao[]
+    /** Média simples dos meses mostrados (meses zerados entram); `null` sem mês. */
+    media: number | null
+  }
+  /** Despesa do mês dividida pela base de dias do KPI, nos últimos 12 meses. */
+  despesa_dia_12m: {
+    meses: { ano: number; mes: number; rotulo: string; valor: number | null }[]
+    /** Média dos meses com valor (mês sem despesa fica fora). */
+    media: number | null
+    /** true quando a leitura do histórico falhou. */
+    indisponivel: boolean
+    descricao: string
   }
   patrimonio: AnoPatrimonio[]
   avisos: string[]

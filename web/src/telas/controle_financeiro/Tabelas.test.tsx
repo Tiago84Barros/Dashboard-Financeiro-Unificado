@@ -57,6 +57,37 @@ describe("aba Tabelas: consulta de lançamentos", () => {
     expect(screen.getByTestId("kpi-total-filtrado").textContent).toContain("530 lançamento(s) selecionado(s)")
   })
 
+  const doze = com({
+    linhas: Array.from({ length: 12 }, (_, i) => ({ ...tabelasSintetica.linhas[0], id: `m${i + 1}`, descricao: `Lançamento ${i + 1}` })),
+    total: 12,
+  })
+  const linhasNaTela = () => within(screen.getByRole("table", { name: "Lançamentos" })).getAllByTestId(/^linha-m/)
+
+  it("sem filtro, mostra só os 10 mais recentes e o botão abre todos", async () => {
+    await abrir(doze)
+    expect(linhasNaTela()).toHaveLength(10)
+    expect(screen.queryByTestId("linha-m11")).not.toBeInTheDocument()
+    expect(screen.getByText(/Mostrando os 10 lançamentos mais recentes/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar todos (12)" }))
+    expect(linhasNaTela()).toHaveLength(12)
+    expect(screen.queryByRole("button", { name: /Mostrar todos/ })).not.toBeInTheDocument()
+    // A legenda da API continua dizendo quantos vieram.
+    expect(screen.getByText("12 lançamento(s) encontrado(s).")).toBeInTheDocument()
+  })
+
+  it("com qualquer filtro na URL, mostra todas as linhas que a API devolveu", async () => {
+    window.location.hash = "#/controle_financeiro?aba=tabelas&t_tipo=Despesas"
+    await abrir(doze)
+    expect(linhasNaTela()).toHaveLength(12)
+    expect(screen.queryByRole("button", { name: /Mostrar todos/ })).not.toBeInTheDocument()
+  })
+
+  it("até 10 linhas, não há corte nem botão", async () => {
+    await abrir()
+    expect(screen.queryByRole("button", { name: /Mostrar todos/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Mostrando os/)).not.toBeInTheDocument()
+  })
+
   it("tabela com as seis colunas de dado e a de ações, na ordem", async () => {
     await abrir()
     const tabela = screen.getByRole("table", { name: "Lançamentos" })

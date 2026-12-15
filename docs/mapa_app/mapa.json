@@ -359,21 +359,21 @@
               "so_admin": false
             },
             {
-              "nome": "Histórico de 6 meses (Receitas × Despesas × Investimentos)",
-              "resumo": "Gráfico e tabela dos últimos seis meses",
-              "explicacao": "Gráfico de linhas com receitas, despesas e aplicações dos últimos seis meses e uma tabela com os mesmos valores, mês a mês.",
+              "nome": "Histórico de 12 meses (Receitas × Despesas × Investimentos)",
+              "resumo": "Gráfico dos últimos doze meses; a tabela abre no botão",
+              "explicacao": "Gráfico de linhas com receitas, despesas e aplicações dos últimos doze meses. A tabela com os mesmos valores, mês a mês, fica fechada até você clicar em 'Mostrar valores'. No modo legado (Streamlit), o histórico segue com seis meses.",
               "so_admin": false
             },
             {
               "nome": "Últimos Lançamentos",
-              "resumo": "Lista dos lançamentos feitos à mão",
-              "explicacao": "Lista dos lançamentos feitos à mão (até 30), com data, descrição, categoria, tipo, valor e conta. Movimentos do extrato e compras do cartão não aparecem aqui; ficam nas abas Tabelas e Cartão de Crédito.",
+              "resumo": "Lista dos lançamentos feitos à mão; abre no botão",
+              "explicacao": "Lista dos lançamentos feitos à mão (até 30), com data, descrição, categoria, tipo, valor e conta. Ela fica fechada até você clicar em 'Mostrar lançamentos', que já diz quantos são. Movimentos do extrato e compras do cartão não aparecem aqui; ficam nas abas Tabelas e Cartão de Crédito.",
               "so_admin": false,
               "filhos": [
                 {
-                  "nome": "Habilitar edição dos lançamentos",
-                  "resumo": "Liga a correção da lista",
-                  "explicacao": "Caixa de marcar que transforma a lista em campos editáveis (data, descrição, valor, tipo, categoria e conta). Depois de corrigir, clique em 'Salvar alterações'; só as linhas mudadas são gravadas.",
+                  "nome": "Editar um lançamento",
+                  "resumo": "Corrige uma linha da lista",
+                  "explicacao": "O botão 'Editar' de cada linha abre, logo abaixo dela, os campos do lançamento (data, descrição, valor, tipo, categoria e conta). Ao salvar, só aquele lançamento é gravado, a lista é lida de novo e continua aberta. No modo legado (Streamlit), a caixa 'Habilitar edição dos lançamentos' faz o mesmo para a lista inteira.",
                   "so_admin": false
                 }
               ]
@@ -395,25 +395,31 @@
             {
               "nome": "Distribuição de despesas por categoria (anual)",
               "resumo": "Gastos do ano por categoria",
-              "explicacao": "Escolha o 'Ano de referência' e veja um gráfico de pizza, um de barras e uma tabela com quanto cada categoria somou no ano e sua parte do total.",
+              "explicacao": "Escolha o 'Ano de referência' e veja um gráfico de pizza e um de barras com quanto cada categoria somou no ano. A tabela com o valor e a parte do total de cada categoria abre em 'Mostrar valores'.",
               "so_admin": false
             },
             {
               "nome": "Comparativo Ano a Ano",
-              "resumo": "Receitas, aplicações e despesas por ano",
-              "explicacao": "Gráfico e tabela com receitas, investimentos e despesas de cada ano. Só aparece quando há pelo menos dois anos de lançamentos; com um ano só, o título fica sem nada abaixo.",
+              "resumo": "Receitas, despesas e aplicações por ano",
+              "explicacao": "Gráfico com receitas, despesas e investimentos de cada ano, nessa ordem; a tabela abre em 'Mostrar valores'. Só aparece quando há pelo menos dois anos de lançamentos; com um ano só, a tela diz isso no lugar do gráfico.",
               "so_admin": false
             },
             {
               "nome": "Gastos com pagamento de cartão (mensal)",
               "resumo": "Quanto foi pago de fatura a cada mês",
-              "explicacao": "Escolha o ano e veja, mês a mês, quanto saiu da conta para pagar a fatura do cartão (lançamentos na categoria 'Pagamento de Cartão'), em gráfico e tabela. Meses sem pagamento aparecem com zero.",
+              "explicacao": "Escolha o ano e veja, mês a mês, quanto saiu da conta para pagar a fatura do cartão (lançamentos na categoria 'Pagamento de Cartão'). A linha tracejada é a média dos meses do ano. Meses sem pagamento aparecem com zero. A tabela abre em 'Mostrar valores'.",
+              "so_admin": false
+            },
+            {
+              "nome": "Despesa média por dia (últimos 12 meses)",
+              "resumo": "Gasto diário médio de cada um dos últimos doze meses",
+              "explicacao": "Barras com a despesa de cada mês dividida por 30 dias, a mesma conta do indicador 'Despesa Média / Dia', para os doze meses até o mês escolhido. A linha tracejada é a média dos meses mostrados. Mês sem dado aparece como N/D. A tabela abre em 'Mostrar valores'. Só existe na versão web.",
               "so_admin": false
             },
             {
               "nome": "Evolução do patrimônio investido (ano a ano)",
               "resumo": "Quanto foi aplicado por ano e acumulado",
-              "explicacao": "Gráfico e tabela com quanto você aplicou em cada ano e o total acumulado desde o início.",
+              "explicacao": "Gráficos com quanto você aplicou em cada ano e o total acumulado desde o início. A tabela abre em 'Mostrar valores'.",
               "so_admin": false
             },
             {
@@ -459,7 +465,7 @@
             {
               "nome": "Consulta de lançamentos",
               "resumo": "Busca com filtros em todos os lançamentos",
-              "explicacao": "Busca com filtros sobre todos os seus lançamentos, de qualquer mês. Não depende do mês escolhido no topo da tela.",
+              "explicacao": "Busca com filtros sobre todos os seus lançamentos, de qualquer mês. Não depende do mês escolhido no topo da tela. Sem nenhum filtro, a tabela mostra só os 10 lançamentos mais recentes e o botão 'Mostrar todos' abre o resto; com qualquer filtro, ela mostra tudo o que a busca achar.",
               "so_admin": false,
               "filhos": [
                 {
