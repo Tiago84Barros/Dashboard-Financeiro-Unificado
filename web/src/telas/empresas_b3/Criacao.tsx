@@ -229,6 +229,18 @@ function Parametros({ spec, valores, estado, mudar }: {
                   <p className="mt-1 pl-6 text-xs" style={{ color: "var(--cor-alerta)" }}>{spec.gate_quali.aviso}</p>
                 </div>
               )}
+              {spec.filtro_nf.grupo === g && (
+                <div className="sm:col-span-2">
+                  <label className="flex items-start gap-2 text-sm" title={spec.filtro_nf.ajuda}>
+                    <input type="checkbox" checked={valores[spec.filtro_nf.chave] === true}
+                           onChange={(e) => mudar(spec.filtro_nf.chave, e.target.checked)} className="mt-1" />
+                    <span>{spec.filtro_nf.rotulo}</span>
+                  </label>
+                  <p className="mt-1 pl-6 text-xs" style={suave} data-testid="filtro-nf-medicao">
+                    <TextoSimples texto={spec.filtro_nf.medicao} />
+                  </p>
+                </div>
+              )}
             </div>
             {g === grupoAprovacao && (
               <details className="mt-3 rounded-md border p-2 text-sm" style={borda}>
@@ -397,6 +409,7 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
       <Avisos avisos={s.avisos} />
       {s.vazio && <p className="mt-3 text-sm" style={suave}><TextoSimples texto={s.vazio} /></p>}
       {s.macro && <p className="mt-3 text-xs" style={suave} data-testid="lider-macro">{s.macro.contexto}</p>}
+      {s.filtro_nf && <TrocasFiltroNf f={s.filtro_nf} />}
       {s.cartoes.length > 0 && (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {s.cartoes.map((c) => (
@@ -452,6 +465,30 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
       )}
       {s.salvar && <SalvarLider s={s.salvar} aoSalvar={aoSalvar} />}
     </section>
+  )
+}
+
+/** O que o filtro nota + fatores tirou da Líder e quem entrou no lugar, como o expansor
+ *  do Streamlit; sem trocas, a frase de que ninguém estava entre os piores. */
+function TrocasFiltroNf({ f }: { f: NonNullable<LiderB3["filtro_nf"]> }) {
+  return (
+    <div className="mt-3 text-sm" data-testid="lider-filtro-nf">
+      {f.sem_trocas && <p>{f.sem_trocas}</p>}
+      {f.titulo && (
+        <details className="rounded-md border p-2" style={caixa}>
+          <summary className="cursor-pointer">{f.titulo}</summary>
+          <ul className="mt-2">
+            {f.trocas.map((t, i) => (
+              <li key={i}>
+                {t.sai} → {t.entra ?? "ninguém (o segmento perde a vaga)"}
+                {t.segmento ? ` · ${t.segmento}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="mt-1 text-xs" style={suave}><TextoSimples texto={f.medicao} /></p>
+    </div>
   )
 }
 

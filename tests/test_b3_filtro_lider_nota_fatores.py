@@ -232,3 +232,48 @@ def test_medicao_do_filtro_passa_o_comeco_do_controle():
     import scripts.medir_oos_carteira_b3 as M
     assert "comeca_em" in inspect.signature(M._medir_perfil).parameters
     assert 'comeca_em=controle["comeca_em"]' in inspect.getsource(mf.main)
+
+
+# ── Textos e medição compartilhados pela tela e pela API ────────────────────
+
+def test_medicao_filtro_sem_arquivo_diz_que_falta_medir(tmp_path):
+    import core.b3_nota_fatores_tela as nft
+    texto = nft.medicao_filtro(caminho=tmp_path / "ausente.json")
+    assert texto.startswith("Ainda não medido")
+
+
+def test_medicao_filtro_avisa_perfil_diferente():
+    import core.b3_nota_fatores_tela as nft
+    dados = {"medido_em": "2026-01-02T00:00", "perfil": "Perfil A", "decisao": "manter",
+             "diferenca_pareada": {"liquido": {"media": 0.012, "ic95": [-0.01, 0.03],
+                                               "n_safras": 5}}}
+    texto = nft.texto_medicao_filtro(dados, [], perfil_ativo="Perfil B")
+    assert "+1.2 pp" in texto and "5 safras" in texto and "Perfil A" in texto
+    assert "Atenção" not in nft.texto_medicao_filtro(dados, [], perfil_ativo="Perfil A")
+
+
+def test_piores_de_hoje_do_core():
+    import core.b3_nota_fatores_tela as nft
+    assert nft.piores_de_hoje(None) is None
+    assert nft.piores_de_hoje({"tabela": pd.DataFrame()}) is None
+    tab = pd.DataFrame({"fica": [True, False]}, index=["AAAA3", "CCCC3"])
+    assert nft.piores_de_hoje({"tabela": tab}) == frozenset({"CCCC3"})
+
+
+def test_titulo_e_aviso_das_trocas():
+    import core.b3_nota_fatores_tela as nft
+    trocas = [{"sai": "CCCC3", "entra": "DDDD3", "segmento": "S1"},
+              {"sai": "EEEE3", "entra": None, "segmento": "S2"}]
+    assert nft.titulo_trocas(trocas).endswith("2 troca(s), 1 vaga(s) perdida(s)")
+    assert nft.titulo_trocas(trocas[:1]).endswith("1 troca(s)")
+    assert "S2" in nft.aviso_vaga_perdida(trocas[1])
+    assert "EEEE3" in nft.aviso_vaga_perdida(trocas[1])
+    assert "3 piores" in nft.texto_sem_trocas(3)
+
+
+def test_tela_reexporta_os_textos_do_core():
+    import core.b3_nota_fatores_tela as nft
+    for nome in ("ROTULO_FILTRO_LIDER", "AJUDA_FILTRO_LIDER", "AVISO_FILTRO_SEM_CARTEIRA",
+                 "piores_de_hoje", "medicao_filtro", "titulo_trocas",
+                 "aviso_vaga_perdida", "texto_sem_trocas"):
+        assert getattr(v, nome) is getattr(nft, nome)

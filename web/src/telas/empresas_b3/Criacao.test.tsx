@@ -33,6 +33,8 @@ const spec: CriacaoSpecB3 = {
   ],
   gate_quali: { chave: "gate", rotulo: "Parecer da IA", ajuda: "Ajuda do parecer", grupo: "Grupo Dois",
                 disponivel: false, aviso: "Parecer da IA fica desligado na web." },
+  filtro_nf: { chave: "pb3_filtro_nf", rotulo: "🧪 Filtro de teste", ajuda: "Ajuda do filtro", grupo: "Grupo Dois",
+               medicao: "Medição **gravada** de teste." },
   perfis: [
     { nome: "Perfil Alfa", resumo: "Resumo alfa.", valores: { aporte: 1000, pb3_criterio_aprov2: "Opção A" },
       evidencias: ["Evidência **alfa**."], ressalva: null },
@@ -266,6 +268,7 @@ const lider: LiderB3 = {
       peso_fundamental: null, impacto_macro: null, motivos: ["Líder do segmento"] },
   ],
   macro: { contexto: "O ajuste macro não é previsão.", modo: "moderate" },
+  filtro_nf: null,
   liquidez: {
     titulo: "💧 Negociabilidade de teste", legenda: "Legenda da liquidez.", rodape: "Rodapé da liquidez.",
     cartoes: [
@@ -402,6 +405,50 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     expect(within(secao).getByTestId("lider-macro")).toHaveTextContent("O ajuste macro não é previsão.")
     expect(within(secao).getByTestId("lider-fundamental-AAAA3")).toHaveTextContent("Sem o ajuste da economia: 20")
     expect(within(secao).queryByTestId("lider-fundamental-BBBB4")).not.toBeInTheDocument()
+  })
+
+  it("a caixa do filtro nota + fatores vai na consulta e começa desligada", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    render(<AbaCriacaoB3 />)
+    const caixa = await screen.findByRole("checkbox", { name: "🧪 Filtro de teste" })
+    expect(caixa).not.toBeChecked()
+    expect(screen.getByTestId("filtro-nf-medicao")).toHaveTextContent("Medição gravada de teste.")
+    fireEvent.click(caixa)
+    expect(caixa).toBeChecked()
+    fireEvent.click(screen.getByRole("button", { name: "Gerar portfólio B3" }))
+    await screen.findByTestId("resultado-b3")
+    const pedido = chamadas.filter((u) => u.includes("/criacao/rodar")).at(-1) ?? ""
+    expect(consulta(pedido).pb3_filtro_nf).toBe("true")
+  })
+
+  it("mostra quem o filtro tirou da líder e quem entrou", async () => {
+    const filtro = {
+      medicao: "Medição da rodada.", titulo: "🧪 Filtro trocou 2", sem_trocas: null,
+      trocas: [
+        { sai: "CCCC3", entra: "DDDD3", segmento: "Segmento A" },
+        { sai: "EEEE3", entra: null, segmento: null },
+      ],
+    }
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: { ...resultado, lider: { ...lider, filtro_nf: filtro } } }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    const bloco = within(secao).getByTestId("lider-filtro-nf")
+    expect(within(bloco).getByText("🧪 Filtro trocou 2")).toBeInTheDocument()
+    expect(within(bloco).getByText("CCCC3 → DDDD3 · Segmento A")).toBeInTheDocument()
+    expect(within(bloco).getByText("EEEE3 → ninguém (o segmento perde a vaga)")).toBeInTheDocument()
+    expect(within(bloco).getByText("Medição da rodada.")).toBeInTheDocument()
+  })
+
+  it("sem trocas, a líder diz que ninguém estava entre os piores", async () => {
+    const filtro = { medicao: "Medição.", titulo: null, sem_trocas: "Nenhuma líder entre os piores.", trocas: [] }
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: { ...resultado, lider: { ...lider, filtro_nf: filtro } } }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    expect(within(secao).getByTestId("lider-filtro-nf")).toHaveTextContent("Nenhuma líder entre os piores.")
   })
 
   it("sem a camada macro, a líder não mostra o peso antes do ajuste", async () => {

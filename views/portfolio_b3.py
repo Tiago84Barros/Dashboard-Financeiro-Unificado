@@ -2651,9 +2651,7 @@ def render(show_header: bool = True) -> None:
         for _t in filtro_nf_log:
             if not _t.get("entra"):
                 aviso_lacuna(
-                    f"Segmento {_t['segmento']} ficou sem representante: "
-                    f"{_t['sai']} está entre os piores do filtro nota + fatores e "
-                    "nenhum candidato do mesmo segmento passou.",
+                    _nota_fatores.aviso_vaga_perdida(_t),
                     codigo="tela.portfolio_b3.filtro_nf_vaga_sem_substituto",
                     entidade=_t["segmento"], nivel="warning")
 

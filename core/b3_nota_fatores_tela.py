@@ -272,3 +272,97 @@ def texto_cobertura(estado: dict) -> str:
         "não exclui o nome: ele fica no meio (50) naquela parte. Esta lista não "
         "passa pela guarda de entrada, pelo piso de qualidade nem pelos tetos de "
         "setor do perfil -- a medição também não passou.")
+
+
+# ── Filtro nota + fatores na rota líder (22/11/2026) ─────────────────────────
+# Caixa desligada por padrão até a medição de
+# `scripts/medir_lider_filtro_nota_fatores_b3.py` mostrar ganho (regra de
+# decisão no próprio JSON). O Streamlit e a web usam os mesmos textos daqui.
+
+CAMINHO_MEDICAO_FILTRO = (Path(__file__).resolve().parents[1] / "data"
+                          / "oos_lider_filtro_nota_fatores_b3.json")
+ROTULO_FILTRO_LIDER = "🧪 Filtro nota + fatores (em teste)"
+AJUDA_FILTRO_LIDER = (
+    "Tira da carteira da líder quem está entre os 30% piores do sinal "
+    "nota + fatores do universo. Quem sai é trocado pelo próximo do "
+    "ranking do mesmo segmento que passe na guarda de entrada e no "
+    "piso de qualidade. Sem substituto, o segmento perde a vaga.")
+AVISO_FILTRO_SEM_CARTEIRA = (
+    "O filtro nota + fatores está ligado, mas a carteira nota + fatores "
+    "de hoje não se formou nesta rodada. A carteira abaixo saiu SEM o "
+    "filtro. Rode a análise de novo para tentar formar.")
+
+
+def piores_de_hoje(estado: dict | None) -> frozenset[str] | None:
+    """Os piores 30% da carteira nota + fatores formada no Rodar.
+
+    ``None`` quando a carteira de hoje não se formou: o filtro não tem com o
+    que filtrar e a tela tem de dizer isso, nunca filtrar com lista vazia.
+    """
+    tabela = (estado or {}).get("tabela")
+    if tabela is None or len(tabela) == 0:
+        return None
+    return frozenset(nf.piores_da_tabela(tabela))
+
+
+def texto_medicao_filtro(dados: dict | None, motivos_vencida: list[str],
+                         perfil_ativo: str | None = None) -> str:
+    """Uma frase sobre o que a medição do filtro mostrou, ou que falta medir.
+
+    A medição é de um perfil só; com ``perfil_ativo`` diferente, o texto diz
+    que o número não é do perfil da tela.
+    """
+    if not dados:
+        return ("Ainda não medido fora da amostra. Fica desligado até a medição "
+                "mostrar ganho sobre a líder sem o filtro.")
+    dif = ((dados.get("diferenca_pareada") or {}).get("liquido") or {})
+    media, ic = dif.get("media"), dif.get("ic95") or [None, None]
+    if media is None:
+        return "A medição gravada não tem safras comparáveis."
+    texto = (f"Medido em {dados.get('medido_em', '?')[:10]}: com o filtro, a carteira "
+             f"rendeu {media * 100:+.1f} pp por ano a mais que sem ele (líquido de "
+             f"custos), em {dif.get('n_safras', 0)} safras.")
+    if ic[0] is not None and ic[1] is not None:
+        texto += f" IC 95%: {ic[0] * 100:+.1f} a {ic[1] * 100:+.1f} pp."
+    texto += f" Decisão pela regra registrada antes: {dados.get('decisao', '?')}."
+    perfil_medido = dados.get("perfil")
+    if perfil_ativo and perfil_medido and perfil_ativo != perfil_medido:
+        texto += (f" Atenção: a medição usou o perfil “{perfil_medido}”; a aba "
+                  f"rodou com “{perfil_ativo}”. O número não vale para este perfil.")
+    if motivos_vencida:
+        texto += (" A medição é de uma versão anterior ("
+                  + "; ".join(motivos_vencida) + ").")
+    return texto
+
+
+def medicao_filtro(perfil_ativo: str | None = None,
+                   caminho: Path | None = None) -> str:
+    """A frase da medição gravada do filtro, conferida contra as versões de hoje."""
+    import core.b3_oos_carteira as oos
+    from core.b3_methodology import SCORE_VERSION
+    from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
+
+    dados = oos.carregar(caminho or CAMINHO_MEDICAO_FILTRO)
+    motivos = (oos.vencida(dados, SCORE_VERSION, PRESETS_VERSION,
+                           versao_medicao=nf.VERSAO_FILTRO_LIDER) if dados else [])
+    return texto_medicao_filtro(dados, motivos, perfil_ativo=perfil_ativo)
+
+
+def texto_sem_trocas(n_piores: int) -> str:
+    """O filtro rodou e não tirou ninguém."""
+    return (f"Filtro nota + fatores: nenhuma líder estava entre os "
+            f"{n_piores} piores do universo.")
+
+
+def titulo_trocas(trocas: list[dict]) -> str:
+    """Quantas trocas o filtro fez e quantas vagas ficaram sem substituto."""
+    perdidas = [t for t in trocas if not t.get("entra")]
+    return (f"🧪 Filtro nota + fatores: {len(trocas)} troca(s)"
+            + (f", {len(perdidas)} vaga(s) perdida(s)" if perdidas else ""))
+
+
+def aviso_vaga_perdida(troca: dict) -> str:
+    """O segmento que perdeu a vaga porque ninguém do mesmo segmento passou."""
+    return (f"Segmento {troca['segmento']} ficou sem representante: "
+            f"{troca['sai']} está entre os piores do filtro nota + fatores e "
+            "nenhum candidato do mesmo segmento passou.")

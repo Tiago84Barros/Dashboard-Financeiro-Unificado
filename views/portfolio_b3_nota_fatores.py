@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import html
 import logging
-from pathlib import Path
 
 import streamlit as st
 
@@ -27,28 +26,38 @@ import core.b3_nota_fatores as nf
 from core.b3_nota_fatores_tela import (  # noqa: F401 -- reexporta a parte sem tela
     AJUDA,
     AJUDA_ESTRATEGIA,
+    AJUDA_FILTRO_LIDER,
+    AVISO_FILTRO_SEM_CARTEIRA,
     CAMINHO_MEDICAO,
+    CAMINHO_MEDICAO_FILTRO,
     ESTRATEGIA_LIDER,
     ESTRATEGIA_NOTA_FATORES,
     ESTRATEGIA_ROTA_VALOR,
     ESTRATEGIAS,
     LEGENDA,
+    ROTULO_FILTRO_LIDER,
     SEM_LISTA,
     SEM_UNIVERSO,
     TITULO,
     acumulado,
+    aviso_vaga_perdida,
     avisos_da_medicao,
     cartoes_evidencia,
     detalhe_medicao,
     fmt_pp,
     formar_hoje,
     leitura_evidencia,
+    medicao_filtro,
+    piores_de_hoje,
     rodape_evidencia,
     series_do_acumulado,
     tabela_para_exibicao,
     texto_cobertura,
+    texto_medicao_filtro,
     texto_previa,
     texto_safra,
+    texto_sem_trocas,
+    titulo_trocas,
 )
 from design.componentes import card_metrica
 from design.lacunas import aviso_lacuna, detalhe_tecnico
@@ -60,10 +69,9 @@ CHAVE_ESTADO = "pb3_nota_fatores"
 
 #: Filtro nota + fatores na rota líder (22/11/2026): caixa desligada por
 #: padrão até a medição de `scripts/medir_lider_filtro_nota_fatores_b3.py`
-#: mostrar ganho (regra de decisão no próprio JSON).
+#: mostrar ganho (regra de decisão no próprio JSON). Textos e regra em
+#: `core/b3_nota_fatores_tela.py`, que a web também usa.
 CHAVE_FILTRO_LIDER = "pb3_filtro_nf"
-CAMINHO_MEDICAO_FILTRO = (Path(__file__).resolve().parents[1] / "data"
-                          / "oos_lider_filtro_nota_fatores_b3.json")
 
 CHAVE_ESTRATEGIA = "pb3_estrategia"
 
@@ -162,80 +170,25 @@ def render_nota_fatores(perfil_ativo: str | None = None) -> None:
         codigo="portfolio_b3.nota_fatores_cobertura")
 
 
-def piores_de_hoje(estado: dict | None) -> frozenset[str] | None:
-    """Os piores 30% da carteira nota + fatores formada no Rodar.
-
-    ``None`` quando a carteira de hoje não se formou: o filtro não tem com o
-    que filtrar e a tela tem de dizer isso, nunca filtrar com lista vazia.
-    """
-    tabela = (estado or {}).get("tabela")
-    if tabela is None or len(tabela) == 0:
-        return None
-    return frozenset(nf.piores_da_tabela(tabela))
-
-
-def texto_medicao_filtro(dados: dict | None, motivos_vencida: list[str],
-                         perfil_ativo: str | None = None) -> str:
-    """Uma frase sobre o que a medição do filtro mostrou, ou que falta medir.
-
-    A medição é de um perfil só; com ``perfil_ativo`` diferente, o texto diz
-    que o número não é do perfil da tela.
-    """
-    if not dados:
-        return ("Ainda não medido fora da amostra. Fica desligado até a medição "
-                "mostrar ganho sobre a líder sem o filtro.")
-    dif = ((dados.get("diferenca_pareada") or {}).get("liquido") or {})
-    media, ic = dif.get("media"), dif.get("ic95") or [None, None]
-    if media is None:
-        return "A medição gravada não tem safras comparáveis."
-    texto = (f"Medido em {dados.get('medido_em', '?')[:10]}: com o filtro, a carteira "
-             f"rendeu {media * 100:+.1f} pp por ano a mais que sem ele (líquido de "
-             f"custos), em {dif.get('n_safras', 0)} safras.")
-    if ic[0] is not None and ic[1] is not None:
-        texto += f" IC 95%: {ic[0] * 100:+.1f} a {ic[1] * 100:+.1f} pp."
-    texto += f" Decisão pela regra registrada antes: {dados.get('decisao', '?')}."
-    perfil_medido = dados.get("perfil")
-    if perfil_ativo and perfil_medido and perfil_ativo != perfil_medido:
-        texto += (f" Atenção: a medição usou o perfil “{perfil_medido}”; a aba "
-                  f"rodou com “{perfil_ativo}”. O número não vale para este perfil.")
-    if motivos_vencida:
-        texto += (" A medição é de uma versão anterior ("
-                  + "; ".join(motivos_vencida) + ").")
-    return texto
-
-
 def escolher_filtro_lider() -> tuple[bool, frozenset[str] | None]:
     """Caixa do filtro na rota líder e os piores que ele tira.
 
     Devolve ``(ligado, piores)``. Ligado sem a carteira de hoje devolve
     ``piores=None`` e avisa na tela: o filtro não roda.
     """
-    import core.b3_oos_carteira as oos
-    from core.b3_methodology import SCORE_VERSION
-    from core.b3_portfolio_presets import VERSION as PRESETS_VERSION
-
-    dados = oos.carregar(CAMINHO_MEDICAO_FILTRO)
-    motivos = (oos.vencida(dados, SCORE_VERSION, PRESETS_VERSION,
-                           versao_medicao=nf.VERSAO_FILTRO_LIDER) if dados else [])
     ligado = bool(st.checkbox(
-        "🧪 Filtro nota + fatores (em teste)",
+        ROTULO_FILTRO_LIDER,
         value=False,
         key=CHAVE_FILTRO_LIDER,
-        help="Tira da carteira da líder quem está entre os 30% piores do sinal "
-             "nota + fatores do universo. Quem sai é trocado pelo próximo do "
-             "ranking do mesmo segmento que passe na guarda de entrada e no "
-             "piso de qualidade. Sem substituto, o segmento perde a vaga.",
+        help=AJUDA_FILTRO_LIDER,
     ))
     estado = st.session_state.get(CHAVE_ESTADO)
-    st.caption(texto_medicao_filtro(dados, motivos,
-                                    perfil_ativo=(estado or {}).get("perfil")))
+    st.caption(medicao_filtro(perfil_ativo=(estado or {}).get("perfil")))
     if not ligado:
         return False, None
     piores = piores_de_hoje(estado)
     if piores is None:
-        msg = ("O filtro nota + fatores está ligado, mas a carteira nota + fatores "
-               "de hoje não se formou nesta rodada. A carteira abaixo saiu SEM o "
-               "filtro. Rode a análise de novo para tentar formar.")
+        msg = AVISO_FILTRO_SEM_CARTEIRA
         st.warning(msg, icon="⚠️")
         aviso_lacuna(msg, codigo="portfolio_b3.filtro_nf_sem_carteira")
     return True, piores
@@ -244,13 +197,9 @@ def escolher_filtro_lider() -> tuple[bool, frozenset[str] | None]:
 def render_trocas_filtro(trocas: list[dict], n_piores: int) -> None:
     """Quem o filtro tirou e quem entrou no lugar."""
     if not trocas:
-        st.caption(f"Filtro nota + fatores: nenhuma líder estava entre os "
-                   f"{n_piores} piores do universo.")
+        st.caption(texto_sem_trocas(n_piores))
         return
-    perdidas = [t for t in trocas if not t.get("entra")]
-    with st.expander(f"🧪 Filtro nota + fatores: {len(trocas)} troca(s)"
-                     + (f", {len(perdidas)} vaga(s) perdida(s)" if perdidas else ""),
-                     expanded=False):
+    with st.expander(titulo_trocas(trocas), expanded=False):
         linhas = [f"- **{html.escape(str(t['sai']))}** → "
                   + (f"**{html.escape(str(t['entra']))}**" if t.get("entra")
                      else "ninguém (segmento perde a vaga)")
