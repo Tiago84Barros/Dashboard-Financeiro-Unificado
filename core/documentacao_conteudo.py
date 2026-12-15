@@ -2337,7 +2337,7 @@ FLOW_CONFIGURACOES = FlowSpec(
         ),
     },
     notes=(
-        "O Medir agora do Grau de Confiança, o Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat. O Medir agora do Grau de Confiança já roda na tela nova, com confirmação.",
         "A tela é a mesma para todo mundo desde 12/10/2026: as nove abas aparecem para "
         "quem administra e para quem não administra. O que separa os dois é o dado que "
         "cada guarda entrega — a lista de usuários cadastrados, por exemplo, continua só "

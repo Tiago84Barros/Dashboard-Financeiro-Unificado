@@ -185,6 +185,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/configuracoes/carteira-padrao/fii/salvar",
                                 "/api/configuracoes/carteira-padrao/us/salvar",
                                 "/api/configuracoes/carteira-padrao/{classe}/restaurar",
+                                "/api/configuracoes/confianca/medir",
                                 "/api/configuracoes/controle-cnpj/categoria/criar",
                                 "/api/configuracoes/controle-cnpj/categoria/excluir",
                                 "/api/configuracoes/controle-cnpj/categoria/renomear",

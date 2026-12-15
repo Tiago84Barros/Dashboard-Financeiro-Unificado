@@ -1,13 +1,16 @@
-import type { ReactNode } from "react"
-import { CarregaDados } from "@/kit/CarregaDados"
-import { buscarConfianca } from "./api"
+import { type ReactNode, useState } from "react"
+import { type Acao, useAcao } from "./acoes"
+import { buscarConfianca, medirConfianca } from "./api"
+import { Releitura } from "./Releitura"
 import type { CelulaRigor, Confianca, Faixa, MedicaoConfianca, SecaoConfianca } from "./tipos"
+import { ComConfirmacao, MostraSaida } from "./ui"
 
 /**
- * 🎯 Grau de Confiança, só leitura: desenha a ÚLTIMA medição gravada, a mesma
- * que `views/confianca.py` lê. Não remede nem grava — "Medir agora" e
- * "Recalcular" seguem no Streamlit. Toda conta (geral, faixa, idade, vencida,
- * corte do detalhe) vem pronta da API; aqui só se desenha.
+ * 🎯 Grau de Confiança: desenha a ÚLTIMA medição gravada, a mesma que
+ * `views/confianca.py` lê. Abrir a aba não mede; "Medir agora" / "Recalcular"
+ * pede confirmação e chama o POST da API (atrás do token), que mede tudo e grava
+ * um snapshot novo. Toda conta (geral, faixa, idade, vencida, corte do detalhe)
+ * vem pronta da API; aqui só se desenha.
  */
 
 const ORDEM: Faixa[] = ["Alta", "Media", "Baixa", "Nao medido"]
@@ -203,19 +206,42 @@ function Legenda({ faixas }: { faixas: Confianca["faixas"] }) {
   )
 }
 
-function Corpo({ dados }: { dados: Confianca }) {
+function Medir({ acao, primeira }: { acao: Acao; primeira: boolean }) {
+  const rotulo = primeira ? "🔄 Medir agora" : "🔄 Recalcular"
+  return (
+    <div className="space-y-2" data-testid="confianca-medir">
+      <ComConfirmacao rotulo={rotulo} sim="Sim, medir"
+                      pergunta="Medir de novo todas as seções? Isto consulta o banco e leva alguns minutos."
+                      desabilitado={acao.rodando !== null}
+                      aoConfirmar={() => acao.rodar("medir", async () => {
+                        const r = await medirConfianca()
+                        return { tom: r.ok ? "positivo" : "negativo", mensagem: r.mensagem }
+                      })} />
+      {acao.rodando === "medir" && (
+        <p role="status" className="text-sm" style={estiloSuave}>Medindo cada seção — isto consulta o banco e demora.</p>
+      )}
+      <MostraSaida saida={acao.saida} />
+    </div>
+  )
+}
+
+function Corpo({ dados, acao }: { dados: Confianca; acao: Acao }) {
   const m = dados.medicao
   if (!m) {
     return (
-      <p role="status" className="rounded-md border p-3 text-sm" style={{ borderColor: "var(--cor-info)", color: "var(--texto)" }}>
-        Nenhuma medição gravada ainda. Medir consulta o banco em todas as seções e leva alguns minutos; por isso ela
-        não acontece ao abrir esta aba. Para ter o número, use <b>Medir agora</b> no modo legado (Streamlit).
-      </p>
+      <div className="space-y-3">
+        <p role="status" className="rounded-md border p-3 text-sm" style={{ borderColor: "var(--cor-info)", color: "var(--texto)" }}>
+          Nenhuma medição gravada ainda. Medir consulta o banco em todas as seções e leva alguns minutos; por isso ela
+          não acontece ao abrir esta aba. Para ter o número, use <b>Medir agora</b>.
+        </p>
+        <Medir acao={acao} primeira />
+      </div>
     )
   }
   return (
     <div className="space-y-6">
       <Carimbo m={m} validade={dados.validade_dias} />
+      <Medir acao={acao} primeira={false} />
       <Geral m={m} />
       <Banda titulo="Confiança por seção"
              texto={"Cada card abre os componentes que formam a nota e a evidência de cada um. O que não pôde ser medido " +
@@ -238,6 +264,8 @@ function Corpo({ dados }: { dados: Confianca }) {
 }
 
 export function ConfiancaApp() {
+  const [versao, setVersao] = useState(0)
+  const acao = useAcao(() => setVersao((v) => v + 1))
   return (
     <>
       <p className="mb-1 text-sm" style={estiloSuave}>
@@ -245,9 +273,9 @@ export function ConfiancaApp() {
       </p>
       <p className="mb-3 text-xs" style={estiloSuave}>
         Qualidade do dado que sustenta cada seção. Apoio analítico — não é previsão, recomendação nem substituto de
-        decisão humana. Aqui aparece a última medição gravada; medir de novo continua no modo legado (Streamlit).
+        decisão humana. Aqui aparece a última medição gravada; medir de novo pede confirmação e leva alguns minutos.
       </p>
-      <CarregaDados buscar={buscarConfianca}>{(dados) => <Corpo dados={dados} />}</CarregaDados>
+      <Releitura buscar={buscarConfianca} versao={versao}>{(dados) => <Corpo dados={dados} acao={acao} />}</Releitura>
     </>
   )
 }

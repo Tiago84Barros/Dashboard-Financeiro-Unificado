@@ -1,7 +1,7 @@
 {
   "nome": "Configurações",
   "resumo": "Ajustes, envio de arquivos e saúde do app",
-  "explicacao": "A tela se chama Central de Configurações e tem nove abas. Nela você ajusta sua conta, envia os arquivos do cartão, do banco e das corretoras, acompanha se os dados de mercado estão em dia, cuida da segurança, abre este mapa e consulta o guia do app. Desde 12/10/2026 todas as abas aparecem para todas as pessoas; só três blocos da aba Segurança são exclusivos do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de conta. Criar conta não é daqui: desde 14/11/2026 qualquer pessoa cria a própria conta na tela de login. O Medir agora do Grau de Confiança, o Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+  "explicacao": "A tela se chama Central de Configurações e tem nove abas. Nela você ajusta sua conta, envia os arquivos do cartão, do banco e das corretoras, acompanha se os dados de mercado estão em dia, cuida da segurança, abre este mapa e consulta o guia do app. Desde 12/10/2026 todas as abas aparecem para todas as pessoas; só três blocos da aba Segurança são exclusivos do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de conta. Criar conta não é daqui: desde 14/11/2026 qualquer pessoa cria a própria conta na tela de login. O Registrar decisão das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat. O Medir agora do Grau de Confiança já roda na tela nova.",
   "so_admin": false,
   "fonte": "views/configuracoes.py:60",
   "filhos": [
@@ -72,7 +72,7 @@
         {
           "nome": "Medir agora / Recalcular",
           "resumo": "Botão que refaz a medição",
-          "explicacao": "Se ainda não existe medição, aparece 'Medir agora'; depois, 'Recalcular'. Leva alguns minutos. Ao lado aparecem a data da última medição, a idade dela, a validade em dias e quantas seções foram medidas; se a medição estiver velha, surge um aviso para refazer antes de decidir.",
+          "explicacao": "Se ainda não existe medição, aparece 'Medir agora'; depois, 'Recalcular'. Antes de medir, o app pede confirmação, porque a medição consulta o banco em todas as seções e leva alguns minutos. Ao lado aparecem a data da última medição, a idade dela, a validade em dias e quantas seções foram medidas; se a medição estiver velha, surge um aviso para refazer antes de decidir.",
           "so_admin": false,
           "fonte": "views/confianca.py:641",
           "filhos": []

@@ -123,7 +123,7 @@ def _secao_de_json(d: dict) -> ConfiancaSecao:
 
 
 def serializar(secoes, rigor: dict | None) -> dict:
-    """Payload gravavel. ``rigor`` e a tabela de ``views/confianca.py::_rigor``.
+    """Payload gravavel. ``rigor`` e a tabela de ``core.confianca_medicao.rigor_dos_motores``.
 
     O rigor entra no MESMO snapshot porque ele tambem consulta os tres motores
     e tambem custa. Guardar so metade da tela deixaria a outra metade medindo a
