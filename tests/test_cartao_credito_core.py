@@ -520,3 +520,18 @@ def test_tabela_de_parcelas_e_projecao_tambem_leem_a_parcela_mais_recente():
     assert projecao.equals(cc.prepare_future_invoice_projection(
         ate_fev[ate_fev["ano_mes"] == "2026-02"]))
     assert cc.prepare_future_invoice_projection(df)["Parcelas futuras"].sum() == 0
+
+
+def test_duas_compras_iguais_no_mesmo_grupo_continuam_duas():
+    """Achado do Codex no #964: mesma loja, dia, final e parcelas dão o mesmo grupo."""
+    linhas = [_tx(30, "LOJA TESTE", 100, date(2026, 1, 10), parcela_atual=1, total_parcelas=3),
+              _tx(31, "LOJA TESTE", 200, date(2026, 1, 10), parcela_atual=1, total_parcelas=3)]
+    for linha in linhas:
+        linha["installment_group"] = "grupo-gemeo"
+    df = _df(*linhas)
+    assert cc.compromisso_parcelas(df) == {"pendente": 600.0, "compras": 2}
+    analise = cc.prepare_installment_analysis(df)
+    assert analise["Pendente estimado"].sum() == 600.0
+    projecao = cc.prepare_future_invoice_projection(df)
+    assert projecao["Valor projetado"].sum() == 600.0
+    assert projecao["Parcelas futuras"].sum() == 4

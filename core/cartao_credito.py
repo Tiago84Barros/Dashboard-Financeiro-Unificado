@@ -368,20 +368,28 @@ def prepare_recurring_analysis(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _ultima_parcela_de_cada_compra(parcelas: pd.DataFrame) -> pd.DataFrame:
-    """Só a parcela mais recente de cada compra parcelada (``installment_group``).
+    """As linhas da fatura mais recente de cada compra parcelada (``installment_group``).
 
     Com várias faturas na tela (mês "Todos"), a mesma compra aparece uma vez por
     fatura: 1/3, 2/3 e 3/3. Cada linha carrega as parcelas que faltavam NAQUELA
     fatura; somar ou projetar todas conta de novo o que já foi pago. Quem diz o
-    que ainda falta é a parcela mais recente. Linha sem grupo fica como está.
+    que ainda falta é a foto mais recente: a fatura (vencimento) e a parcela mais
+    novas do grupo. Todas as linhas dessa foto ficam, porque duas compras iguais
+    no mesmo dia (mesmo final, loja e número de parcelas) dividem o grupo e
+    continuam sendo duas compras. Linha sem grupo fica como está.
     """
     if parcelas.empty:
         return parcelas
     sem_grupo = parcelas[parcelas["installment_group"].isna()]
-    com_grupo = (parcelas[parcelas["installment_group"].notna()]
-                 .sort_values(["installment_current", "data_vencimento"], kind="stable")
-                 .drop_duplicates(subset="installment_group", keep="last"))
-    return pd.concat([com_grupo, sem_grupo]).sort_index()
+    com_grupo = parcelas[parcelas["installment_group"].notna()]
+    chave = (com_grupo["data_vencimento"].astype(str) + "|"
+             + com_grupo["installment_current"].astype(str))
+    ultima = (com_grupo.assign(_chave=chave)
+              .sort_values(["data_vencimento", "installment_current"],
+                           kind="stable", na_position="first")
+              .groupby("installment_group")["_chave"].last())
+    na_foto = chave == com_grupo["installment_group"].map(ultima)
+    return pd.concat([com_grupo[na_foto], sem_grupo]).sort_index()
 
 
 def prepare_future_invoice_projection(df: pd.DataFrame, months: int = 6) -> pd.DataFrame:
@@ -513,24 +521,27 @@ def comparativo_fatura(
 def compromisso_parcelas(df: pd.DataFrame) -> dict:
     """Quanto das compras parceladas ainda vai cair nas próximas faturas.
 
-    Soma de ``Pendente estimado`` de ``prepare_installment_analysis`` (parcela da fatura x
-    parcelas restantes, lida na parcela mais recente de cada compra) e o número de
-    compras com parcela por vir.
+    Soma do pendente estimado (parcela da fatura x parcelas restantes), lido na
+    fatura mais recente de cada compra (``_ultima_parcela_de_cada_compra``), e o
+    número de compras com parcela por vir. Dá o mesmo total que a coluna
+    ``Pendente estimado`` de ``prepare_installment_analysis``.
     """
-    analise = prepare_installment_analysis(df)
-    if analise.empty:
+    parceladas = df[(df["tipo_lancamento"] == "compra") & (df["is_parcelada"])]
+    foto = _ultima_parcela_de_cada_compra(parceladas)
+    if foto.empty:
         return {"pendente": 0.0, "compras": 0}
-    abertas = analise[analise["Restantes"] > 0]
-    return {"pendente": round(float(abertas["Pendente estimado"].sum()), 2),
+    abertas = foto[foto["parcelas_restantes"] > 0]
+    return {"pendente": round(float(abertas["valor_pendente_estimado"].sum()), 2),
             "compras": int(len(abertas))}
 
 
 def prepare_installment_analysis(df: pd.DataFrame) -> pd.DataFrame:
     """Uma linha por compra parcelada.
 
-    ``Restantes`` e ``Pendente estimado`` saem da parcela mais recente da compra
+    ``Restantes`` e ``Pendente estimado`` saem da fatura mais recente da compra
     (``_ultima_parcela_de_cada_compra``): com várias faturas na tela, somar o
-    pendente de cada uma contaria de novo as parcelas já pagas.
+    pendente de cada uma contaria de novo as parcelas já pagas. Duas compras que
+    dividem o grupo somam o pendente das duas.
     """
     parcelas = df[(df["tipo_lancamento"] == "compra") & (df["is_parcelada"])].copy()
     if parcelas.empty:
@@ -549,9 +560,9 @@ def prepare_installment_analysis(df: pd.DataFrame) -> pd.DataFrame:
             valor_mes=("valor_fatura", "sum"),
         )
     )
-    ultimas = _ultima_parcela_de_cada_compra(parcelas).set_index("installment_group")
-    out["restantes"] = out["installment_group"].map(ultimas["parcelas_restantes"])
-    out["pendente"] = out["installment_group"].map(ultimas["valor_pendente_estimado"])
+    foto = _ultima_parcela_de_cada_compra(parcelas).groupby("installment_group")
+    out["restantes"] = out["installment_group"].map(foto["parcelas_restantes"].max())
+    out["pendente"] = out["installment_group"].map(foto["valor_pendente_estimado"].sum())
     out = out.sort_values("pendente", ascending=False)
     return out.rename(columns={
         "estabelecimento": "Estabelecimento",
