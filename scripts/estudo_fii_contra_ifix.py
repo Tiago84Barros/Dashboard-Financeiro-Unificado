@@ -77,23 +77,43 @@ def giro(anterior: pd.Series, alvo: pd.Series) -> float:
                   - anterior.reindex(idx, fill_value=0.0)).abs().sum() / 2.0)
 
 
+def completar_meses(decisoes: list[tuple[pd.Timestamp, pd.Series]]
+                    ) -> list[tuple[pd.Timestamp, pd.Series]]:
+    """Insere os fins de mês que a rodada omitiu, com alvo vazio (manter).
+
+    ``robust_optimizer_point_in_time_backtest`` pula decisão sem insumo. Sem
+    a grade completa, o simulador não deriva os pesos no mês pulado e
+    ``a_cada`` contaria observações gravadas, não meses.
+    """
+    saida: list[tuple[pd.Timestamp, pd.Series]] = []
+    for data, alvo in decisoes:
+        data = pd.Timestamp(data)
+        if saida:
+            for faltando in pd.date_range(saida[-1][0], data, freq="ME")[1:]:
+                if faltando < data:
+                    saida.append((faltando, pd.Series(dtype=float)))
+        saida.append((data, alvo))
+    return saida
+
+
 def simular_rebalanceamento(decisoes: list[tuple[pd.Timestamp, pd.Series]],
                             retornos: pd.DataFrame, *, a_cada: int,
                             custo: float) -> pd.DataFrame:
-    """Segue as decisões, mas só rebalanceia a cada ``a_cada`` períodos.
+    """Segue as decisões, mas só rebalanceia a cada ``a_cada`` meses.
 
     ``decisoes``: lista ordenada de (data de execução, pesos-alvo). Pesos-alvo
     vazios (período em caixa no backtest) mantêm a carteira atual. Entre
     rebalanceamentos os pesos derivam com o retorno de cada fundo. O custo é
     ``custo`` x giro de mão única, a mesma conta do backtest de FIIs
     (``core.fii_validation``: ``gross - turn * (transaction_cost + slippage)``,
-    com giro 1,0 na entrada inicial).
+    com giro 1,0 na entrada inicial). Mês que a rodada omitiu entra na grade
+    com alvo vazio (``completar_meses``): os pesos derivam com o retorno dele.
     """
     if a_cada < 1:
         raise ValueError("a_cada precisa ser >= 1")
     atual = pd.Series(dtype=float)
     linhas = []
-    for i, (data, alvo) in enumerate(decisoes):
+    for i, (data, alvo) in enumerate(completar_meses(decisoes)):
         g = 0.0
         alvo = alvo[alvo > 0]
         if (i % a_cada == 0 or atual.empty) and not alvo.empty:

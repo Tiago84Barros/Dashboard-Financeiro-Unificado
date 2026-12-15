@@ -9,6 +9,7 @@ import pytest
 
 from core.risco_ajustado_cdi import bootstrap_estacionario
 from scripts.estudo_fii_contra_ifix import (
+    completar_meses,
     diferenca_media,
     exigir_ifix_oficial,
     giro,
@@ -84,6 +85,25 @@ def test_periodo_em_caixa_mantem_a_carteira():
 def test_a_cada_invalido():
     with pytest.raises(ValueError):
         simular_rebalanceamento([], _retornos(), a_cada=0, custo=0.0)
+
+
+def test_simulacao_deriva_pelo_mes_que_a_rodada_omitiu():
+    alvo = pd.Series({"A": 0.5, "B": 0.5})
+    ret = _retornos()
+    completo = simular_rebalanceamento([(D[0], alvo), (D[1], pd.Series(dtype=float)),
+                                        (D[2], alvo)], ret, a_cada=12, custo=0.0)
+    pulado = simular_rebalanceamento([(D[0], alvo), (D[2], alvo)], ret,
+                                     a_cada=12, custo=0.0)
+    # fevereiro omitido entra como manter: mesma deriva e mesmo retorno
+    assert list(pulado.index) == list(completo.index) == list(D[:3])
+    assert pulado["bruto"].tolist() == pytest.approx(completo["bruto"].tolist())
+
+
+def test_completar_meses_conta_meses_nao_observacoes():
+    alvo = pd.Series({"A": 1.0})
+    g = completar_meses([(D[0], alvo), (D[3], alvo)])
+    assert [d for d, _ in g] == list(D)
+    assert g[1][1].empty and g[2][1].empty
 
 
 def test_diferenca_media_alinha_pelas_datas():
