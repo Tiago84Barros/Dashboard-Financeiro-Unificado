@@ -161,6 +161,16 @@ def retorno_por_periodo(precos: pd.Series, cortes, *,
     return ret
 
 
+def periodos_com_fundo_sumido(cobertura: pd.Series) -> pd.Series:
+    """Períodos em que um fundo escolhido ficou sem retorno (``coverage`` < 1).
+
+    O backtest (A-118) faz a fatia dele render zero, mas grava os pesos já
+    renormalizados entre os sobreviventes e não grava ``peso_ausente``. Nesses
+    períodos o bruto não se reconstrói pelas posições gravadas.
+    """
+    return cobertura.astype(float) < 1.0 - 1e-9
+
+
 BENCHMARK_OFICIAL = "IFIX_official"
 
 
@@ -203,7 +213,8 @@ def _carregar(run: int | None):
                 "WHERE id = :r"), {"r": run}).one()
             per = pd.read_sql(sa.text(
                 "SELECT decision_date, execution_date, portfolio_return, benchmark_return, "
-                "turnover FROM market.fii_backtest_periods WHERE backtest_run_id = :r "
+                "turnover, coverage FROM market.fii_backtest_periods "
+                "WHERE backtest_run_id = :r "
                 "ORDER BY execution_date"), c, params={"r": run})
             pos = pd.read_sql(sa.text(
                 "SELECT decision_date, ticker, weight FROM market.fii_backtest_positions "
@@ -247,6 +258,11 @@ def main(argv=None) -> int:
                        p.portfolio_return, p.benchmark_return, p.turnover))
     t = pd.DataFrame(linhas, columns=["data", "bruto", "peso_igual", "liquido", "ifix",
                                       "giro"]).set_index("data").astype(float)
+    sumido = periodos_com_fundo_sumido(per.set_index("execution_date")["coverage"])
+    t.loc[sumido[sumido].index, ["bruto", "peso_igual"]] = np.nan
+    if sumido.any():
+        print(f"{int(sumido.sum())} períodos com fundo escolhido sem retorno: fora do "
+              f"bruto reconstruído (o peso original dele não foi gravado)")
     print(f"rodada {run}: {len(t)} períodos, {t['bruto'].notna().sum()} com carteira; "
           f"custo+slippage {custo:.2%} sobre o giro")
     print(f"médias p.p./mês: bruto {100 * t.bruto.mean():.3f} | líquido "
@@ -262,14 +278,17 @@ def main(argv=None) -> int:
                                                                   reamostras=R)))
     print(_linha("  peso igual - IFIX", diferenca_media(t.peso_igual, t.ifix, reamostras=R)))
     print("H3 girar menos (após custos, sem IR)")
-    decisoes = [(p.execution_date,
-                 pesos.loc[p.decision_date] if p.decision_date in pesos.index else vazio)
-                for p in per.itertuples()]
-    ifix = per.set_index("execution_date")["benchmark_return"].astype(float)
-    for k in (1, 2, 3, 6, 12):
-        s = simular_rebalanceamento(decisoes, m, a_cada=k, custo=custo)
-        print(_linha(f"  a cada {k:>2} meses (giro {12 * s.giro.mean():.1f}x/ano) - IFIX",
-                     diferenca_media(s.apos_custos, ifix, reamostras=R)))
+    if sumido.any():
+        print("  não medido: a simulação partiria de pesos sem a fatia do fundo sumido.")
+    else:
+        decisoes = [(p.execution_date,
+                     pesos.loc[p.decision_date] if p.decision_date in pesos.index else vazio)
+                    for p in per.itertuples()]
+        ifix = per.set_index("execution_date")["benchmark_return"].astype(float)
+        for k in (1, 2, 3, 6, 12):
+            s = simular_rebalanceamento(decisoes, m, a_cada=k, custo=custo)
+            print(_linha(f"  a cada {k:>2} meses (giro {12 * s.giro.mean():.1f}x/ano) - IFIX",
+                         diferenca_media(s.apos_custos, ifix, reamostras=R)))
     print(f"H4 contra o fundo que replica o IFIX ({FUNDO_DO_IFIX}, preço COTAHIST)")
     xf = retorno_por_periodo(fundo, t.index, intervalo_max_dias=INTERVALO_MAX_DIAS)
     comum = pd.concat({"x": xf, "i": t.ifix}, axis=1).dropna()

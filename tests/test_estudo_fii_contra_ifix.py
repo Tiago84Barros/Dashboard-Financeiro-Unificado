@@ -13,6 +13,7 @@ from scripts.estudo_fii_contra_ifix import (
     diferenca_media,
     exigir_ifix_oficial,
     giro,
+    periodos_com_fundo_sumido,
     retorno_das_posicoes,
     retorno_por_periodo,
     simular_rebalanceamento,
@@ -164,3 +165,8 @@ def test_retorno_por_periodo_nao_usa_preco_velho():
     assert np.isnan(r.iloc[1])                    # fevereiro sem preço
     assert r.iloc[2] == pytest.approx(0.1)
     assert np.isnan(r.iloc[3])                    # 31 dias sem pregão
+
+
+def test_periodo_com_fundo_sumido_sai_do_bruto_reconstruido():
+    cob = pd.Series([1.0, 0.5, 0.9999999999, 2 / 3])
+    assert periodos_com_fundo_sumido(cob).tolist() == [False, True, False, True]
