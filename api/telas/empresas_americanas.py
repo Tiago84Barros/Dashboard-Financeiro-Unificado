@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 
 from api.empresas_americanas_avaliacao import montar_avaliacao
 from api.empresas_americanas_criacao import montar_perfil, montar_spec, rodar
+from api.empresas_americanas_dossie import montar_dossie
 from api.empresas_americanas_payload import (
     buscar_empresa,
     montar_empresa,
@@ -36,6 +37,12 @@ def empresas_americanas_busca(busca: Annotated[str, Query(max_length=120)] = "")
 def empresas_americanas_empresa(symbol: Annotated[str, Path(max_length=12)]) -> dict:
     """Análise de uma empresa americana do universo pontuado."""
     return montar_empresa(symbol)
+
+
+@router.get("/empresas-americanas/empresa/{symbol}/dossie")
+def empresas_americanas_dossie(symbol: Annotated[str, Path(max_length=12)]) -> dict:
+    """Dossiê da empresa: classificação, bandeiras, tese e condições de invalidação."""
+    return montar_dossie(symbol)
 
 
 # Valor de controle: opção, número ou lógico; nada maior que isto é válido.

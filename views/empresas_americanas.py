@@ -48,6 +48,7 @@ from core.analise_empresa_eua import (
 )
 from core.busca_empresa import buscar_empresas
 from core.empresas_por_setor import NOTA_PARECIDOS, resolver_busca
+from core.eua_dossie_empresa import SELO_DA_CLASSE
 from core.glossario import (
     RANK_IC_CURTO,
     RANK_IC_ESCALA,
@@ -859,11 +860,8 @@ def _tab_comparacao_industria(status: dict) -> None:
 
 
 # ── Dossiê determinístico ─────────────────────────────────────────────────────
-_CLASS_BADGE = {
-    "consolidada": ("Consolidada", "sucesso"), "crescimento": ("Crescimento", "info"),
-    "assimetrica": ("Assimétrica", "alerta"), "turnaround": ("Recuperação", "alerta"),
-    "ciclica": ("Cíclica", "neutro"), "inadequada": ("Inadequada", "erro"),
-}
+# Regra única com a web (api.empresas_americanas_dossie).
+_CLASS_BADGE = SELO_DA_CLASSE
 
 
 def _tab_dossie(status: dict) -> None:
