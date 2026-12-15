@@ -6,12 +6,14 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { corDoTom } from "@/lib/tons"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { Tom } from "@/types"
+import { PainelAnaliseLlm } from "./AnaliseLlm"
 import { buscarAvaliacaoB3, buscarChatPortfolioB3, enviarChatPortfolioB3, limparChatPortfolioB3 } from "./api"
 import type { AvaliacaoB3, CardCarteiraB3, CardMacroB3, ItemAvaliacaoB3 } from "./tipos"
 
 // Aba 🧠 Avaliação de Portfólio da B3 (etapa 6d1). Só leitura: a carteira salva, o portão
-// gravado nela e o cenário macro saem prontos da API. A análise por LLM e os relatórios
-// por empresa continuam no Streamlit; o chat da carteira salva vem por último.
+// gravado nela e o cenário macro saem prontos da API. A 🤖 Análise Qualitativa via LLM
+// (relatórios por empresa, alocação e conclusão) roda num botão (AnaliseLlm.tsx); o chat
+// da carteira salva vem por último.
 
 const suave = { color: "var(--texto-suave)" }
 const caixa = { borderColor: "var(--borda)", background: "var(--cartao)" }
@@ -56,6 +58,7 @@ function Avaliacao({ d }: { d: AvaliacaoB3 }) {
       )}
       {d.macro && <Macro m={d.macro} />}
       <DetalhesTecnicos detalhes={d.detalhes} />
+      {d.estado === "ok" && <PainelAnaliseLlm />}
       {d.estado === "ok" && <ChatPortfolioB3 />}
     </div>
   )

@@ -11,7 +11,7 @@ const ok: AvaliacaoB3 = {
   intro: "Julga a carteira da aba **Criação de Portfólio**. Responde: *é coerente?*",
   estado: "ok",
   mensagem: null,
-  nota: "A análise por LLM continua no Streamlit.",
+  nota: "Nota sintética da avaliação.",
   avisos: ["Aviso sintético."],
   detalhes: ["Detalhe sintético."],
   carteira: {
@@ -91,6 +91,9 @@ describe("AbaAvaliacaoB3", () => {
     expect(screen.getByText(/Detalhe sintético/)).toBeTruthy()
     expect(await screen.findByText(chat.titulo)).toBeTruthy()
     expect(screen.queryByRole("status")).toBeNull()
+    // A análise por LLM é paga: aparece o botão, mas nada é chamado sem o clique.
+    expect(screen.getByRole("button", { name: "🚀 Executar Análise LLM" })).toBeTruthy()
+    expect(caminhos(fn)).not.toContain("/api/chat/portfolio-b3/analise")
   })
 
   it("o chat da carteira salva vem por último e pergunta só o texto", async () => {
@@ -116,6 +119,7 @@ describe("AbaAvaliacaoB3", () => {
     expect((await screen.findByText("Nenhuma carteira salva ainda.")).closest("[role=status]")).toBeTruthy()
     expect(screen.queryByRole("list", { name: "Empresas da carteira" })).toBeNull()
     expect(screen.queryByText("Portão de inteligência")).toBeNull()
+    expect(screen.queryByRole("button", { name: "🚀 Executar Análise LLM" })).toBeNull()
     expect(caminhos(fn).filter((c) => c.startsWith("/api/chat/"))).toEqual([])
   })
 

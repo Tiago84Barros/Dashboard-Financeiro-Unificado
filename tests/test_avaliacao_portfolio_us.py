@@ -78,7 +78,10 @@ def test_a_tela_americana_reusa_o_css_e_os_cards_da_b3():
 
 def test_redistribuicao_de_pesos_e_o_mesmo_modelo_unico():
     assert "redistribuir_pesos(items_analisados)" in _FONTE_US
-    assert "redistribuir_pesos" in _FONTE_B3
+    # A B3 roda a regra única do core (a mesma da web).
+    regra_b3 = (_RAIZ / "core" / "analise_portfolio_b3_llm.py").read_text(encoding="utf-8")
+    assert "redistribuir_pesos" in regra_b3
+    assert "_analise_llm.executar(" in _FONTE_B3
 
 
 # ── O que tem de ser DIFERENTE (mercado americano) ───────────────────────────

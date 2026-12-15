@@ -516,7 +516,8 @@ FLOW_ANALISE_PORTFOLIO = FlowSpec(
         ),
     },
     notes=(
-        "A análise qualitativa por LLM e o relatório por empresa ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "Na web, o botão Executar Análise LLM roda a mesma análise qualitativa (core/analise_portfolio_b3_llm.py, a mesma função do Streamlit): relatório consolidado, alocação do modelo, relatório por empresa e conclusão. A LLM só é chamada no clique, uma análise por vez, por uma rota de escrita da API com o token de escrita.",
+        "O relatório do analista continua no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
     ),
 )
 

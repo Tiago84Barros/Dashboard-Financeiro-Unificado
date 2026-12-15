@@ -69,7 +69,7 @@ def test_relatorios_nao_interpolam_a_excecao_da_llm():
     # leitura da carteira salva) -- ficam relatados fora do escopo.
     for rel in ("views/analise_portfolio_b3.py", "views/analise_portfolio_us.py",
                 "core/portfolio_report_b3.py", "core/portfolio_report_us.py",
-                "core/dossie_b3.py"):
+                "core/dossie_b3.py", "core/analise_portfolio_b3_llm.py"):
         fonte = (_RAIZ / rel).read_text(encoding="utf-8")
         assert "erro LLM" not in fonte and "str(exc)[:200]" not in fonte, rel
         assert "LLM indisponível: {exc}" not in fonte, rel

@@ -139,7 +139,10 @@ def test_view_remove_o_seletor_de_modo_e_liga_a_evidencia_web():
     assert "Modo de redistribuição" not in fonte
     assert '"Rígida"' not in fonte and '"Flexível"' not in fonte
     assert "get_web_evidence_context" in fonte
-    assert "sinal_web=web_sinal" in fonte
+    # A redistribuição mora na regra única, que a tela e a web chamam.
+    regra = (_RAIZ / "core" / "analise_portfolio_b3_llm.py").read_text(encoding="utf-8")
+    assert "sinal_web=web_sinal" in regra
+    assert "_analise_llm.executar(" in fonte
 
 
 # ── Cards do relatório consolidado ───────────────────────────────────────────

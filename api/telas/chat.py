@@ -81,6 +81,18 @@ def portfolio_b3_mensagem(corpo: PerguntaPortfolio) -> dict:
     return portfolio_b3.responder(corpo.pergunta)
 
 
+class PedidoAnaliseB3(BaseModel):
+    """Sem campos: a análise roda sobre a carteira B3 salva."""
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.post("/portfolio-b3/analise", dependencies=[Depends(exigir_token)])
+def portfolio_b3_analise(corpo: PedidoAnaliseB3) -> dict:
+    """Análise qualitativa da carteira salva: chama a LLM paga, uma de cada vez."""
+    from api.empresas_b3_analise_llm import executar_analise
+    return executar_analise()
+
+
 @router.post("/portfolio-b3/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_b3_limpar() -> dict:
     return portfolio_b3.limpar()
