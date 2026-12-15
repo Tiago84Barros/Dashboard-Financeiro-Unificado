@@ -440,7 +440,25 @@ def test_comparativo_respeita_os_outros_filtros():
     so_2222 = {**_SEM_FILTRO, "card": "2222"}
     c2 = cc.comparativo_fatura(_historico(), so_2222, 2026, 4)
     assert c2["total"] == 0.0
-    assert c2["media"] == round(50 / 3, 2)
+    # O 2222 só tem fatura em janeiro: fevereiro e março são do 1111 e não viram zero.
+    assert c2["meses_media"] == 1
+    assert c2["media"] == 50.0
+    assert c2["anterior"] is None
+
+
+def test_comparativo_nao_conta_fatura_de_outro_cartao_como_zero():
+    df = _df(_tx(1, "MERCADO TESTE", 100, date(2026, 1, 10), final="1111"),
+             _tx(2, "LOJA TESTE", 70, date(2026, 2, 10), final="2222"),
+             _tx(3, "MERCADO TESTE", 100, date(2026, 3, 10), final="1111"))
+    c = cc.comparativo_fatura(df, {**_SEM_FILTRO, "card": "1111"}, 2026, 3)
+    assert c["anterior"] is None and c["variacao_anterior_pct"] is None
+    assert c["meses_media"] == 1
+    assert c["media"] == 100.0
+    assert c["dif_media_pct"] == 0.0
+    assert c["por_categoria"]["Compras"]["media"] == 100.0
+    # Sem final escolhido, fevereiro é fatura importada e entra com os 70 do 2222.
+    todos = cc.comparativo_fatura(df, _SEM_FILTRO, 2026, 3)
+    assert todos["meses_media"] == 2 and todos["anterior"] == 70.0
 
 
 def test_comparativo_sem_fatura_anterior_nem_historico():

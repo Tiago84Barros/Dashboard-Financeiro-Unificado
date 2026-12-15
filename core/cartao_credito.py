@@ -425,7 +425,8 @@ def comparativo_fatura(
     ``evolucao_mensal_compras``: soma de ``valor_fatura`` das compras por mês de vencimento.
 
     A média divide pelo número de **faturas importadas** na janela (meses com qualquer
-    lançamento em ``df_all``), não por ``janela``: mês sem fatura não vira zero, e mês com
+    lançamento em ``df_all`` do cartão escolhido, ou de qualquer cartão sem final no
+    filtro), não por ``janela``: mês sem fatura não vira zero, e mês com
     fatura mas sem compra no filtro entra como zero. ``meses_media`` diz quantos meses
     entraram. Sem fatura no mês anterior, ``anterior`` e ``variacao_anterior_pct`` são
     ``None``; sem fatura na janela, ``media`` e ``dif_media_pct`` são ``None``.
@@ -440,7 +441,12 @@ def comparativo_fatura(
     alvo = f"{ano:04d}-{mes:02d}"
     anterior = _mes_anterior(ano, mes)
     janela_meses = {_mes_anterior(ano, mes, k) for k in range(1, int(janela) + 1)}
-    faturas = set(df_all["ano_mes"].dropna().astype(str))
+    # Fatura importada é medida no escopo do cartão escolhido: o mês importado só para outro
+    # final não pode virar zero no histórico deste cartão.
+    escopo = df_all
+    if filters.get("card", "Todos") != "Todos":
+        escopo = df_all[df_all["final_cartao"] == filters["card"]]
+    faturas = set(escopo["ano_mes"].dropna().astype(str))
 
     hist = apply_card_filters(df_all, {**filters, "year": "Todos", "month": None})
     compras = hist[hist["tipo_lancamento"] == "compra"]
