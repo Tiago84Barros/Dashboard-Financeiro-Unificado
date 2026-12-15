@@ -1,3 +1,4 @@
+import type { EscalasMapa } from "@/lib/escala"
 import type { Tom } from "@/types"
 
 /** Payload de GET /api/fiis/disponiveis (api/fiis_payload.py::montar_disponiveis). */
@@ -345,6 +346,19 @@ export interface MontagemIntegrada {
   /** Chave da conversa do chat sobre a seleção mostrada; o chat a reenvia ao servidor. */
   conversa: string | null
   gravacao: GravacaoFii | null
+  /** "Correlação entre os FIIs selecionados" (`_render_portfolio_correlation`). */
+  correlacao: CorrelacaoIntegrada | null
+}
+
+/** O mapa de correlação da seleção. `vazio` traz a lacuna quando não há dois fundos com 12 meses. */
+export interface CorrelacaoIntegrada {
+  titulo: string
+  escala: EscalasMapa
+  vazio: string | null
+  ativos: string[]
+  valores: (number | null)[][]
+  legenda: string | null
+  detalhe: string | null
 }
 
 /** Texto de detalhe técnico com o código da lacuna que o Streamlit registra ao mostrá-lo. */

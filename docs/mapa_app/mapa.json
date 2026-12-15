@@ -2542,7 +2542,7 @@
     {
       "nome": "Seleção de FIIs",
       "resumo": "Fundos imobiliários: explorar, estudar e montar carteira",
-      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O mapa de correlação, os diagnósticos da seleção integrada, o download da revisão e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. Os diagnósticos da seleção integrada, o download da revisão e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -2718,7 +2718,7 @@
             {
               "nome": "Correlação entre os FIIs selecionados",
               "resumo": "Quais fundos oscilam juntos",
-              "explicacao": "Mapa de cores que mostra quais fundos da carteira costumam subir e cair ao mesmo tempo, o que reduz a diversificação.",
+              "explicacao": "Mapa de cores que mostra quais fundos da carteira costumam subir e cair ao mesmo tempo, o que reduz a diversificação. Azul indica menor correlação e rosa, maior; a legenda traz a média entre os pares. Sem dois fundos com 12 meses em comum, a tela mostra só o aviso, sem o mapa. Aparece também na tela web.",
               "so_admin": false
             },
             {

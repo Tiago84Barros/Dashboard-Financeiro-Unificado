@@ -83,6 +83,13 @@ const montagem: MontagemIntegrada = {
   selecao: [{ ticker: "SINT0011", peso: 0.125 }, { ticker: "SINT0111", peso: 0.1 }],
   conversa: CONVERSA,
   gravacao: null,
+  correlacao: {
+    titulo: "Correlação entre os FIIs selecionados",
+    escala: { claro: [[0, "#4A9EFF"], [0.5, "#E2E8F0"], [1, "#FC5C7D"]], escuro: [[0, "#4A9EFF"], [0.5, "#E2E8F0"], [1, "#FC5C7D"]] },
+    vazio: null, ativos: ["SINT0011", "SINT0111"], valores: [[1, 0.4237], [0.4237, 1]],
+    legenda: "Correlação dos retornos totais mensais. Média entre os pares: **0.42**. Azul indica menor correlação; rosa indica maior correlação.",
+    detalhe: "Detalhe sintético da correlação.",
+  },
 }
 
 const validacaoMinima = {
@@ -248,6 +255,24 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     expect(screen.getByText("SINT0211: avaliação indisponível.")).toBeTruthy()
     expect(screen.getByText("Como os pesos saem")).toBeTruthy()
     expect(screen.getByText("Detalhe técnico sintético.")).toBeTruthy()
+    const correlacao = screen.getByTestId("fii-correlacao")
+    expect(within(correlacao).getByText("Correlação entre os FIIs selecionados")).toBeTruthy()
+    expect(within(correlacao).getAllByText("0,42")).toHaveLength(2)
+    expect(within(correlacao).getByText("0.42")).toBeTruthy()
+    expect(within(correlacao).getByText("Detalhe sintético da correlação.")).toBeTruthy()
+  })
+
+  it("correlação sem janela comum mostra só a lacuna, sem mapa", async () => {
+    const semJanela: MontagemIntegrada = {
+      ...montagem,
+      correlacao: { ...montagem.correlacao!, vazio: "Sem janela comum sintética.", ativos: [], valores: [], legenda: null, detalhe: null },
+    }
+    mockar((u) => rota(u, semJanela))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    const correlacao = await screen.findByTestId("fii-correlacao")
+    expect(within(correlacao).getByText("Sem janela comum sintética.", { exact: false })).toBeTruthy()
+    expect(within(correlacao).queryByRole("table")).toBeNull()
   })
 
   it("critério alterado depois de montar avisa que a carteira ainda é a anterior", async () => {

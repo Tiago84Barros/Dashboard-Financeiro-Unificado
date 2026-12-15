@@ -164,3 +164,35 @@ def test_chave_da_montagem_ignora_procedencia_e_muda_com_o_dado():
     outra_linha = dict(base, eligible_rows=[{"ticker": "CCCC11", "dy": 0.2}])
     assert fci.chave_da_montagem(**outra_linha) != chave
     assert fiis._chave_da_montagem is fci.chave_da_montagem
+
+
+def _precos_sinteticos(colunas: dict[str, list[float]]) -> pd.DataFrame:
+    n = len(next(iter(colunas.values())))
+    return pd.DataFrame(colunas, index=pd.date_range("2023-01-31", periods=n, freq="ME"))
+
+
+def test_mapa_de_correlacao_ordena_por_tipo_e_peso():
+    """A ordem do mapa é a da tela: tipo, depois o maior peso."""
+    weights = {"AAAA11": 0.2, "BBBB11": 0.5, "CCCC11": 0.3}
+    tipos = {"AAAA11": "tijolo", "BBBB11": "tijolo", "CCCC11": "papel"}
+    assert fci.ordem_da_correlacao(weights, tipos) == ["CCCC11", "BBBB11", "AAAA11"]
+    precos = _precos_sinteticos({
+        "AAAA11": [100 + j + (j % 3) for j in range(20)],
+        "BBBB11": [100 + 2 * j - (j % 2) for j in range(20)],
+        "CCCC11": [100 - j / 2 + (j % 4) for j in range(20)],
+    })
+    mapa = fci.mapa_de_correlacao(precos, weights, tipos)
+    assert not mapa["sem_janela"]
+    assert list(mapa["corr"].index) == ["CCCC11", "BBBB11", "AAAA11"]
+    assert f"**{mapa['media']:.2f}**" in mapa["legenda"]
+    assert mapa["legenda"].endswith("rosa indica maior correlação.")
+
+
+def test_mapa_de_correlacao_sem_janela_comum_nao_tem_legenda():
+    """Menos de 12 meses coincidentes: lacuna, sem média nem legenda."""
+    weights = {"AAAA11": 0.5, "BBBB11": 0.5}
+    precos = _precos_sinteticos({"AAAA11": [100 + j for j in range(6)],
+                                 "BBBB11": [100 + 2 * j for j in range(6)]})
+    mapa = fci.mapa_de_correlacao(precos, weights, None)
+    assert mapa["sem_janela"] is True
+    assert mapa["media"] is None and mapa["legenda"] is None

@@ -10,7 +10,8 @@ só a ordem das chamadas, que é a mesma da tela -- quem mudar uma muda a outra
 A montagem não grava nada e não chama LLM. Ela guarda a carteira mostrada em
 ``api.fiis_gravacao`` e devolve em ``gravacao`` o id que o botão
 **💾 Salvar carteira-modelo** reenvia (``api.carteira_padrao.salvar_fii``);
-o download da revisão segue no Streamlit. O chat da carteira (``api/chat_carteira_fii``)
+o download da revisão e os diagnósticos da retrospectiva seguem no Streamlit.
+O mapa de correlação usa a mesma conta da tela (``_correlacao``). O chat da carteira (``api/chat_carteira_fii``)
 pede a esta montagem os mesmos insumos que a tela passa a ``_render_fii_chat``,
 por ``insumos_do_chat``. O que a tela registra como lacuna
 (``aviso_lacuna``) ou detalhe técnico (``detalhe_tecnico``) vai aqui em
@@ -78,8 +79,9 @@ proteger_logger(_log)
 
 AVISO_FALHA_INESPERADA = "A Seleção integrada não pôde ser montada agora."
 NOTA_FORA_DA_WEB = (
-    "O download da revisão segue no modo legado (Streamlit), na aba 💼 Carteira-modelo da "
-    "Seleção de FIIs."
+    "O download da revisão e os diagnósticos \"Retrospectiva da seleção vs. mercado\" e "
+    "\"Risco × número de fundos\" seguem no modo legado (Streamlit), na aba 💼 "
+    "Carteira-modelo da Seleção de FIIs."
 )
 NOTA_DEMORA = (
     "A montagem testa centenas de combinações e pode levar até um minuto. "
@@ -510,8 +512,40 @@ def _saida_vazia() -> dict:
         "publicavel": None, "macro": None, "tabela": None, "kpis": None,
         "nota_parcial": None, "cenarios": None, "composicao": None, "criterio": None,
         "explicacoes": None, "nota_fora_da_web": NOTA_FORA_DA_WEB, "selecao": None,
-        "conversa": None, "gravacao": None,
+        "conversa": None, "gravacao": None, "correlacao": None,
     }
+
+
+def _correlacao(items: list[dict]) -> dict[str, Any]:
+    """O mapa "Correlação entre os FIIs selecionados" (``_render_portfolio_correlation``).
+
+    Os mesmos preços da tela (só os fundos da seleção) e a mesma conta
+    (``core.fii_carteira_integrada.mapa_de_correlacao``). A lacuna e o detalhe
+    técnico vão como texto, sem registro.
+    """
+    weights = {item["ticker"]: item["weight"] for item in items}
+    tipos = {item["ticker"]: item["tipo"] for item in items}
+    mapa = _fci.mapa_de_correlacao(_mr.load_precos_mensais(tuple(sorted(weights))),
+                                   weights, tipos)
+    saida: dict[str, Any] = {
+        "titulo": _fci.TITULO_CORRELACAO,
+        # A tela usa a mesma escala nos dois temas (``px.imshow`` sem tema).
+        "escala": {tema: [list(ponto) for ponto in _fci.ESCALA_CORRELACAO]
+                   for tema in ("claro", "escuro")},
+        "vazio": None, "ativos": [], "valores": [], "legenda": None, "detalhe": None,
+    }
+    if mapa["sem_janela"]:
+        saida["vazio"] = _fci.CORRELACAO_SEM_JANELA
+        return saida
+    corr = mapa["corr"]
+    saida.update(
+        ativos=[str(ticker) for ticker in corr.index],
+        valores=[[None if pd.isna(v) else round(float(v), 4) for v in linha]
+                 for linha in corr.to_numpy()],
+        legenda=mapa["legenda"],
+        detalhe=_fci.DETALHE_CORRELACAO,
+    )
+    return saida
 
 
 def montar_integrada(preferences: dict) -> dict:
@@ -770,6 +804,8 @@ def _montar_integrada(preferences: dict, out: dict,
                        "itens": _fci.cenarios(result["scenario_returns"])}
     out["composicao"] = {"titulo": "Composição por tipo (%)",
                          "linhas": _composicao(items, result, parcial)}
+    if insumos_chat is None:
+        out["correlacao"] = _correlacao(items)
 
     weights = {item["ticker"]: item["weight"] for item in items}
     # O ``st.session_state["fii_port"]`` da tela: a seleção que a aba
