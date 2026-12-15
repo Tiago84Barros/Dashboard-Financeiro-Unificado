@@ -21,6 +21,12 @@ grava e os motivos de publicação saem de ``core.fii_carteira_gravacao``, a
 regra que a tela do Streamlit também usa. Com motivos, a gravação exige a
 mesma ciência que a caixa de confirmação da tela.
 
+A gravação da carteira B3 (**Salvar portfólio padrão** da aba 🚀 Criação de
+Portfólio, estratégia Líder de cada segmento) segue o mesmo princípio: a seção
+Líder guarda a carteira mostrada em ``api.b3_gravacao`` e o botão reenvia o
+id. Os parâmetros, as métricas e a regra do botão saem de
+``core.b3_carteira_gravacao``, a mesma da tela do Streamlit.
+
 Tudo roda como o dono deste computador (``api.identidade``); a identidade
 nunca vem do cliente, e o core recusa a versão de outro usuário. Como no
 Streamlit, a tela recebe a recusa sem o texto da exceção.
@@ -34,10 +40,12 @@ from typing import Any, TypeVar
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from api import b3_gravacao as _b3_gravacao
 from api import fiis_gravacao as _fii_gravacao
 from api.comum import proteger_logger
 from api.configuracoes_importacao import Indisponivel, PedidoInvalido
 from api.identidade import como_dono
+from core import b3_carteira_gravacao as _bgr
 from core import b3_portfolio_model as _b3
 from core import carteira_padrao_versoes as versoes
 from core import fii_carteira_gravacao as _fgr
@@ -254,3 +262,45 @@ def salvar_fii(execucao: str, ciente: bool) -> dict[str, Any]:
     model_id = str(model_id)
     return {"id": model_id, "mensagem": _fgr.SALVAR_SUCESSO.format(id=model_id[:8]),
             "carteira_salva": _fii_gravacao.resumo(port)}
+
+
+#: A seção Líder guardou a carteira por um prazo; depois dele, gera-se de novo.
+GERE_DE_NOVO_B3 = ("A carteira desta geração não está mais guardada. Gere o "
+                   "portfólio de novo antes de salvar: assim se grava a carteira "
+                   "que está na tela.")
+
+
+def salvar_b3(execucao: str) -> dict[str, Any]:
+    """Botão **Salvar portfólio padrão** da Criação de Portfólio B3.
+
+    ``execucao`` é o id que a seção Líder devolveu em ``salvar``. Só grava a
+    carteira guardada daquela geração; expirada, pede para gerar de novo. Com
+    a carteira inviável ou com limites relaxados, recusa como o botão
+    desabilitado da tela antiga."""
+    guardado = _b3_gravacao.ler(execucao)
+    if guardado is None:
+        raise PedidoInvalido(GERE_DE_NOVO_B3)
+    itens = guardado["itens"]
+    if not itens:
+        raise PedidoInvalido(SEM_CARTEIRA)
+    if not guardado["pode"]:
+        raise PedidoInvalido(guardado["motivo"] or SEM_CARTEIRA)
+    try:
+        model_id = como_dono(lambda: _b3.save_b3_portfolio_model(
+            itens, params=guardado["params"], metrics=guardado["metrics"],
+            name=guardado["nome"]))
+    except PermissionError:
+        raise
+    except SQLAlchemyError as exc:
+        _log.warning("gravação da carteira-modelo B3: falha no banco (%s)",
+                     type(exc).__name__)
+        raise Indisponivel(_bgr.SALVAR_FALHA) from None
+    except (ValueError, RuntimeError) as exc:
+        _log.warning("gravação da carteira-modelo B3 recusada (%s)", type(exc).__name__)
+        raise PedidoInvalido(_bgr.SALVAR_FALHA) from None
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("gravação da carteira-modelo B3: falha (%s)", type(exc).__name__)
+        raise Indisponivel(_bgr.SALVAR_FALHA) from None
+    _limpar_caches_da_api("b3")
+    model_id = str(model_id)
+    return {"id": model_id, "mensagem": _bgr.SALVAR_SUCESSO.format(id=model_id[:8])}

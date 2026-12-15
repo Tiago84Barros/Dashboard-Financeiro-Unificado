@@ -17,6 +17,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 import core.b3_aprovacao_segmento as _aprovacao
+import core.b3_carteira_gravacao as _b3_grav
 import core.b3_data as _db  # facade c/ feature flag MARKET_READ_SOURCE (default: legacy)
 import core.b3_geracao_carga as _carga
 import core.b3_geracao_runner as _runner
@@ -51,7 +52,6 @@ from core.b3_geracao_segmento import (  # noqa: F401 -- reexportados: scripts e 
 from core.b3_methodology import (
     MODEL_SCHEMA_VERSION,
     SCORE_VERSION,
-    media_scores_comparaveis,
 )
 from core.b3_portfolio_model import (
     list_b3_portfolio_model_versions,
@@ -2907,95 +2907,45 @@ def render(show_header: bool = True) -> None:
     if proximos_uniq:
         st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
                     unsafe_allow_html=True)
-        _sec_hdr("💾 Salvar como portfólio padrão")
-        st.caption(
-            "Ao salvar, esta carteira vira o seu modelo B3 ativo e aparece "
-            "resumida no Dashboard Geral. Divisão do dinheiro: o mesmo valor "
-            "para cada segmento aprovado; dentro de cada segmento, os pesos "
-            "vêm do score."
+        _sec_hdr(_b3_grav.TITULO)
+        st.caption(_b3_grav.LEGENDA)
+        params_modelo = _b3_grav.params_modelo(
+            cap=cap, ano=ano_atual, thr_selic=thr_selic, thr_ew=thr_ew,
+            uso_ew=uso_ew, max_anos_lideranca=max_anos_lid, aporte=aporte,
+            ano_inicio=ano_inicio, min_anos_dre=min_anos_dre,
+            n_resultados=len(resultados), n_aprovados=len(aprovados),
+            quality_summary=quality_summary, gate_ativo=_gate_ativo,
+            filtro_nf_ligado=bool(_piores_nf),
+            filtro_nf_versao=_nota_fatores.nf.VERSAO_FILTRO_LIDER,
+            filtro_nf_log=filtro_nf_log, quali_log=quali_log, intel_log=intel_log,
+            diversificar_corr=diversificar_corr, corr_threshold=corr_threshold,
+            corr_alpha=corr_alpha, corr_log=corr_log, macro_mode=macro_mode,
+            macro_snapshot=macro_snapshot, macro_turnover=macro_turnover,
         )
-        params_modelo = {
-            "score_version": SCORE_VERSION,
-            "model_schema_version": MODEL_SCHEMA_VERSION,
-            "allocation_policy": "equal_approved_segment_budget",
-            "global_cap": float(cap),
-            "segment_selection_fdr": 0.10,
-            "validation_policy": "holdout_24m_bh_fdr",
-            "ano_compra": ano_atual,
-            "thr_selic": float(thr_selic),
-            "thr_ew": float(thr_ew),
-            "uso_equal_weight": uso_ew,
-            "max_anos_lideranca": int(max_anos_lid),
-            "aporte_mensal_simulado": float(aporte),
-            "ano_inicio_backtest": int(ano_inicio),
-            "min_anos_dre": int(min_anos_dre),
-            "segmentos_analisados": len(resultados),
-            "segmentos_aprovados": len(aprovados),
-            "fundamentos_corrigidos_web": int(quality_summary.get("correcoes_web", 0) or 0),
-            "fundamentos_invalidos": int(quality_summary.get("celulas_invalidas", 0) or 0),
-            "status_invest_reconciliacao": bool(quality_summary.get("usa_status_invest", False)),
-            "qualitative_gate": bool(_gate_ativo),
-            # Filtro em teste: a carteira salva diz se ele rodou e o que trocou.
-            "filtro_nota_fatores": bool(_piores_nf),
-            "filtro_nota_fatores_versao": (_nota_fatores.nf.VERSAO_FILTRO_LIDER
-                                           if _piores_nf else None),
-            "filtro_nota_fatores_trocas": filtro_nf_log,
-            "quali_vetados": quali_log["vetados"],
-            "quali_substituicoes": quali_log["substituicoes"],
-            "quali_nao_avaliados": quali_log["nao_avaliados"],
-            **veredito.log_para_payload(intel_log),
-            "correlation_diversification": bool(diversificar_corr),
-            "correlation_threshold": float(corr_threshold),
-            "correlation_score_alpha": float(corr_alpha),
-            "correlation_substituicoes": corr_log,
-            "macro_mode": macro_mode,
-            "macro_snapshot": macro_snapshot.to_payload() if macro_snapshot else None,
-            "macro_as_of": (
-                macro_snapshot.as_of.isoformat() if macro_snapshot else None
-            ),
-            "macro_coverage": (
-                macro_snapshot.coverage if macro_snapshot else 0.0
-            ),
-            "macro_turnover": macro_turnover,
-        }
-        metrics_modelo = {
-            "num_empresas": len(proximos_uniq),
-            "alpha_selic_medio": float(np.mean([p.get("alpha_selic", 0.0) for p in proximos_uniq])),
-            "alpha_ew_medio": float(np.mean([p.get("alpha_ew", 0.0) for p in proximos_uniq])),
-            # Sem as notas "sem par comparável"; None quando nenhuma compara.
-            "score_medio": media_scores_comparaveis(proximos_uniq),
-            "score_entrada_medio": float(np.mean([p.get("score_entrada", 0.0) for p in proximos_uniq])),
-            "q_value_max_aprovados": float(max(
-                (r.get("q_value_oos", 1.0) for r in aprovados),
-                default=1.0,
-            )),
-            "correlacao_media_final": corr_diag.get("avg_corr_apos_substituicao"),
-            "indice_diversificacao_final": corr_diag.get("div_index_depois"),
-            "macro_turnover": macro_turnover,
-            "macro_coverage": (
-                macro_snapshot.coverage if macro_snapshot else 0.0
-            ),
-        }
+        metrics_modelo = _b3_grav.metrics_modelo(
+            proximos_uniq, aprovados, corr_diag,
+            macro_snapshot=macro_snapshot, macro_turnover=macro_turnover,
+        )
         c_save, c_info = st.columns([1, 3], gap="medium")
         with c_save:
             # Grava no on_click, antes do rerun: com ``if st.button`` o clique
             # só valia quando o script chegava a esta linha, e trocar de tela
             # antes disso perdia a gravação sem erro (design/gravacao_carteira.py).
             st.button(
-                "Salvar portfólio padrão",
+                _b3_grav.ROTULO_SALVAR,
                 type="primary",
                 key="pb3_save_model",
-                disabled=(not _portfolio_viavel) or _rota_relaxada,
+                disabled=not _b3_grav.pode_salvar(_portfolio_viavel, _rota_relaxada),
                 on_click=_gravacao.ao_clicar_gravar(
                     "pb3_save_model",
                     lambda: save_b3_portfolio_model(
                         proximos_uniq,
                         params=params_modelo,
                         metrics=metrics_modelo,
-                        name=f"Portfolio B3 Modelo {ano_atual}",
+                        name=_b3_grav.nome_modelo(ano_atual),
                     ),
-                    sucesso="Portfólio padrão salvo no banco. ID: {id}",
-                    falha="Não foi possível salvar o portfólio padrão.",
+                    sucesso=_b3_grav.SALVAR_SUCESSO,
+                    falha=_b3_grav.SALVAR_FALHA,
                 ),
             )
             _gravacao.mostrar_resultado("pb3_save_model")
@@ -3008,9 +2958,8 @@ def render(show_header: bool = True) -> None:
                 card_metrica("Segmentos aprovados", str(len(aprovados)),
                              accent="#4A9EFF")
             with _r3:
-                _sm = metrics_modelo["score_medio"]
                 card_metrica("Score médio",
-                             f"{_sm:.2f}" if _sm is not None else "—",
+                             _b3_grav.texto_score_medio(metrics_modelo["score_medio"]),
                              accent="#4A9EFF")
         _render_b3_portfolio_version_history("pb3_save_model")
 

@@ -68,7 +68,7 @@ def test_textos_sao_os_do_core():
     assert t["titulo_perfil"] == cr.TITULO_PERFIL and t["ajuda_perfil"] == cr.AJUDA_PERFIL
     assert t["rotulo_aplicar"] == cr.ROTULO_APLICAR
     assert t["titulo_aprovacao"] == cr.TITULO_APROVACAO
-    assert "Streamlit" in t["nota_streamlit"]
+    assert t["nota_streamlit"] == ebc.NOTA_STREAMLIT and "Salvar" in t["nota_streamlit"]
 
 
 def test_gate_quali_vai_desligado_e_avisado():
@@ -412,5 +412,5 @@ def test_textos_trazem_as_estrategias():
     t = cliente.get(URL).json()["textos"]
     assert [e["chave"] for e in t["estrategias"]] == list(nft.ESTRATEGIAS)
     assert "estrategia_legado" not in t  # a Líder também roda na web
-    assert "Líder" not in t["nota_streamlit"]
+    assert "legado" not in t["nota_streamlit"] and "Streamlit" not in t["nota_streamlit"]
     assert t["ajuda_estrategia"] == nft.AJUDA_ESTRATEGIA

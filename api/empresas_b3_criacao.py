@@ -20,9 +20,12 @@ carteiras do seletor de estratégia: a padrão "rota de valor"
   (``veredito.avaliar_acao_b3``);
 - a Líder sai sem a camada macro e sem o filtro nota + fatores, e diz isso.
 
-Fica no Streamlit, por ora: salvar a carteira-padrão (escrita). A API não
-registra lacuna: o que o Streamlit manda para a aba Restrições vai aqui em
-``detalhes``.
+O botão **Salvar portfólio padrão** grava a carteira Líder que a tela
+mostrou: :func:`_bloco_salvar` guarda o que se grava em ``api.b3_gravacao``
+e a rota protegida por token (``api.carteira_padrao.salvar_b3``) lê de lá.
+Os parâmetros e as métricas saem de ``core.b3_carteira_gravacao``, a regra
+da tela antiga. A API não registra lacuna: o que o Streamlit manda para a
+aba Restrições vai aqui em ``detalhes``.
 """
 from __future__ import annotations
 
@@ -40,10 +43,12 @@ import core.b3_geracao_runner as runner
 import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
 import core.criacao_portfolio_b3 as cr
+from api import b3_gravacao as _b3_gravacao
 from api.comum import proteger_logger
 from api.empresas_americanas_criacao import _com_cache, _do_cache, _guardar
 from api.empresas_b3_payload import MERCADO, _reserva, _selo, conferir_volta_do_armazem
 from api.investimentos_payload import _json_seguro
+from core import b3_carteira_gravacao as _bgr
 from core.b3_precos_mensais import precos_mensais_do_armazem, texto_fonte_precos
 from core.fonte_b3 import geracao
 
@@ -51,9 +56,9 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 TITULO = "🚀 Criação de Portfólio"
-NOTA_STREAMLIT = ("Salvar a carteira-padrão continua no modo legado (Streamlit), em "
-                  "Empresas B3 → 🚀 Criação de Portfólio. Aqui você monta a "
-                  "configuração e gera o portfólio.")
+NOTA_STREAMLIT = ("Aqui você monta a configuração e gera o portfólio. Na estratégia "
+                  "Líder de cada segmento, o botão Salvar portfólio padrão grava a "
+                  "carteira que está na tela.")
 AVISO_GATE_QUALI = ("O parecer qualitativo (LLM) fica desligado na versão web: "
                     "ela não chama IA.")
 NOTA_DEMORA = ("A geração lê o histórico de todas as empresas e pode levar "
@@ -338,6 +343,8 @@ AVISO_LIDER_MACRO = ("A camada macro não é aplicada na versão web; os pesos "
 FALHA_LIDER = "A carteira Líder não pôde ser montada agora."
 SEM_LIDER = "Nenhum líder identificado com os parâmetros atuais."
 MOTIVO_PADRAO_LIDER = "Líder do segmento"
+#: A web não aplica a camada macro: a carteira salva registra pesos fundamentalistas.
+MACRO_WEB = "fundamental"
 TITULO_LIQUIDEZ = "💧 Negociabilidade — troca de classe da mesma empresa"
 LEGENDA_LIQUIDEZ = (
     "O filtro de porte olha o valor de mercado da EMPRESA, que é o mesmo para "
@@ -500,7 +507,7 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         "titulo": f"📋 Empresas líderes para o próximo ano ({ano})",
         "legenda": f"Apenas segmentos aprovados · Para compra em {ano}",
         "ano": ano, "avisos": [], "cartoes": [], "liquidez": None,
-        "correlacao": None, "vazio": None,
+        "correlacao": None, "vazio": None, "salvar": None,
     }
     try:
         resultados = list(geracao_b3.resultados or [])
@@ -593,7 +600,49 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
     secao["liquidez"] = _secao_liquidez(liq_trocas)
     if diversificar:
         secao["correlacao"] = _secao_correlacao(corr_log, corr_diag, threshold)
+    secao["salvar"] = _bloco_salvar(geracao_b3, params, ano, resultados, aprovados,
+                                    itens, logs, corr_log, corr_diag, limites, out)
     return secao
+
+
+def _bloco_salvar(geracao_b3: Any, params: Mapping[str, Any], ano: int,
+                  resultados: list, aprovados: list, itens: list, logs: Any,
+                  corr_log: list, corr_diag: Mapping[str, Any], limites: Any,
+                  out: dict[str, Any]) -> dict[str, Any] | None:
+    """O bloco do botão **Salvar portfólio padrão**, com o que se grava.
+
+    Os parâmetros e as métricas saem de ``core.b3_carteira_gravacao``, a regra
+    da tela antiga. Diferenças de propósito, gravadas como foram: sem parecer
+    qualitativo (``qualitative_gate`` falso), sem o filtro nota + fatores e
+    sem a camada macro -- os pesos são os fundamentalistas, então o modo macro
+    gravado é ``fundamental``."""
+    from core.b3_score_entrada import _CAP_DEF
+    if not itens:
+        return None
+    try:
+        params_modelo = _bgr.params_modelo(
+            cap=_CAP_DEF, ano=ano, thr_selic=params["thr_selic_pct"],
+            thr_ew=params["thr_ew_pct"],
+            uso_ew=cr.PISOS_EW[1] if params["usar_ew_como_criterio"] else cr.PISOS_EW[0],
+            max_anos_lideranca=params["max_anos_lideranca"],
+            aporte=params["aporte_mensal"], ano_inicio=params["ano_inicio"],
+            min_anos_dre=params["min_anos_dre"], n_resultados=len(resultados),
+            n_aprovados=len(aprovados),
+            quality_summary=getattr(geracao_b3, "quality_summary", None),
+            gate_ativo=False, filtro_nf_ligado=False, filtro_nf_versao=None,
+            filtro_nf_log=[], quali_log=logs.quali, intel_log=logs.intel,
+            diversificar_corr=bool(params["diversificar_corr"]),
+            corr_threshold=params["corr_threshold"], corr_alpha=params["corr_alpha"],
+            corr_log=corr_log, macro_mode=MACRO_WEB)
+        metrics_modelo = _bgr.metrics_modelo(itens, aprovados, corr_diag)
+        return _b3_gravacao.bloco(
+            itens, aprovados, params_modelo, metrics_modelo,
+            nome=_bgr.nome_modelo(ano), viavel=limites.portfolio_viavel,
+            relaxada=bool(limites.relaxada))
+    except Exception as exc:  # noqa: BLE001 -- sem o bloco, a tela não oferece salvar
+        _log.warning("Gravação da Líder indisponível", exc_info=True)
+        out["detalhes"].append(f"Salvar portfólio padrão: {type(exc).__name__}.")
+        return None
 
 
 def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:

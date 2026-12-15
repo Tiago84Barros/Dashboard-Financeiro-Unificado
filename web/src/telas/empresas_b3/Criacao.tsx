@@ -9,21 +9,25 @@ import type { Coluna, Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { percentual, percentualDeFracao } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
+import { salvarCarteiraPadraoB3 } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
+import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { DetalhesTecnicos } from "@/telas/investimentos/Risco"
+import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import { buscarCriacaoB3, buscarEstadoCriacaoB3, rodarCriacaoB3 } from "./api"
 import type {
   CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, GraficoSafrasB3, LiderB3, NotaFatoresB3,
-  ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SafrasB3, TopoSafrasB3, ValorControleB3,
+  ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SafrasB3, SalvarLiderB3, TopoSafrasB3, ValorControleB3,
 } from "./tipos"
 
 // Aba 🚀 Criação de Portfólio de Empresas B3 (etapas 6c1 e 3b). Monta a
-// configuração e gera o portfólio no servidor, sem gravar nada. Selo do perfil,
+// configuração e gera o portfólio no servidor. Selo do perfil,
 // quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
 // core/b3_geracao_runner); o desempenho safra a safra vem pronto de
 // api/empresas_b3_safras, com a expectativa das safras (Bloco 3). A líder de
-// cada segmento vem de core/b3_lider_selecao, sem o parecer da IA. Salvar a
-// carteira-padrão segue no Streamlit.
+// cada segmento vem de core/b3_lider_selecao, sem o parecer da IA. O botão
+// 💾 Salvar portfólio padrão da Líder reenvia só o id da geração: a API grava a
+// carteira que ela guardou (api/b3_gravacao, core/b3_carteira_gravacao).
 
 type Valores = Record<string, ValorControleB3>
 
@@ -55,6 +59,8 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   const [erro, setErro] = useState<string | null>(null)
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
   const [estrategia, setEstrategia] = useState<string>(t.estrategias[0]?.chave ?? "")
+  // Salvar troca a versão ativa: o histórico da carteira-modelo relê.
+  const [salvas, setSalvas] = useState(0)
   const primeira = useRef(true)
   // Só a resposta do último clique vale: uma resposta atrasada não cobre a mais nova.
   const rodada = useRef(0)
@@ -131,13 +137,14 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
             )}
             {execucao.tipo === "pronto" && (
-              <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia} />
+              <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia}
+                         aoSalvar={() => setSalvas((n) => n + 1)} />
             )}
           </div>
         </>
       )}
       <DetalhesTecnicos detalhes={[...spec.detalhes, ...estado.aprovacao.detalhes]} />
-      <HistoricoCarteiraPadrao classe="b3" />
+      <HistoricoCarteiraPadrao key={salvas} classe="b3" />
     </div>
   )
 }
@@ -286,11 +293,12 @@ function Controle({ p, valor, mudar }: {
   )
 }
 
-function Resultado({ r, textos, estrategia, escolher }: {
+function Resultado({ r, textos, estrategia, escolher, aoSalvar }: {
   r: ResultadoCriacaoB3
   textos: CriacaoSpecB3["textos"]
   estrategia: string
   escolher: (chave: string) => void
+  aoSalvar: () => void
 }) {
   return (
     <section aria-label="Resultado da geração" data-testid="resultado-b3">
@@ -305,7 +313,7 @@ function Resultado({ r, textos, estrategia, escolher }: {
       )}
       {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
       {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
-      {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} />}
+      {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} aoSalvar={aoSalvar} />}
       {r.safras && <SecaoSafras s={r.safras} estrategia={estrategia} />}
       <DetalhesTecnicos detalhes={r.detalhes} />
     </section>
@@ -380,7 +388,7 @@ function Cartoes({ cartoes, prefixo, quatro = false }: { cartoes: CartaoRotaB3[]
 
 /** "Empresas líderes para o próximo ano", com a negociabilidade e a
  *  diversificação por correlação logo abaixo, na ordem do Streamlit. */
-function SecaoLider({ s }: { s: LiderB3 }) {
+function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
   const corr = s.correlacao
   return (
     <section className="mt-6" aria-label={s.titulo}>
@@ -436,7 +444,33 @@ function SecaoLider({ s }: { s: LiderB3 }) {
           <DetalhesTecnicos detalhes={corr.detalhes} />
         </div>
       )}
+      {s.salvar && <SalvarLider s={s.salvar} aoSalvar={aoSalvar} />}
     </section>
+  )
+}
+
+/** 💾 Salvar como portfólio padrão: os cartões e a regra do botão vêm da API; o clique só
+ *  reenvia o id da geração. Desligado com o motivo quando a carteira é inviável ou relaxada. */
+function SalvarLider({ s, aoSalvar }: { s: SalvarLiderB3; aoSalvar: () => void }) {
+  const salvar = useAcaoEditor(aoSalvar)
+  return (
+    <div className="mt-6 border-t pt-4" style={borda} aria-label={s.titulo} role="group"
+         data-testid="salvar-carteira-b3">
+      <h4 className="text-sm font-bold">{s.titulo}</h4>
+      <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
+      <Cartoes cartoes={s.cartoes} prefixo="salvar" />
+      <div className="mt-3 space-y-2">
+        <button type="button" disabled={salvar.ocupado || !s.pode_salvar}
+                title={s.motivo ?? undefined}
+                onClick={() => { void salvar.rodar(() => salvarCarteiraPadraoB3(s.execucao)) }}
+                className="rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
+          {s.rotulo}
+        </button>
+        {!s.pode_salvar && s.motivo && <p className="text-xs" style={suave}>{s.motivo}</p>}
+        <RecadoDoEditor recado={salvar.recado} />
+      </div>
+    </div>
   )
 }
 

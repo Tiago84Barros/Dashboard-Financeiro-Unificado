@@ -16,6 +16,11 @@ A gravação da carteira-modelo de FIIs (``POST /fii/salvar``) segue a mesma
 regra: exige o token, não pede ``confirmar`` e leva o id que a montagem
 devolveu em ``gravacao``. ``ciente`` é a caixa "Entendo os motivos acima";
 com motivos de publicação, sem ela a gravação é recusada (422).
+
+A gravação do portfólio padrão B3 (``POST /b3/salvar``) também: exige o
+token, não pede ``confirmar`` e leva o id que a seção Líder da Criação
+devolveu em ``salvar``. Carteira inviável ou com limites relaxados é recusada
+(422), como o botão desabilitado da tela antiga.
 """
 from __future__ import annotations
 
@@ -69,6 +74,11 @@ class CorpoSalvarFII(BaseModel):
     ciente: bool = False
 
 
+class CorpoSalvarB3(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    execucao: IdExecucao
+
+
 class CorpoRestaurar(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model_id: IdVersao
@@ -98,3 +108,8 @@ def salvar_us(corpo: CorpoSalvarUS) -> dict[str, Any]:
 @router.post("/fii/salvar", dependencies=[Depends(exigir_token)])
 def salvar_fii(corpo: CorpoSalvarFII) -> dict[str, Any]:
     return _rodar(lambda: cp.salvar_fii(corpo.execucao, corpo.ciente))
+
+
+@router.post("/b3/salvar", dependencies=[Depends(exigir_token)])
+def salvar_b3(corpo: CorpoSalvarB3) -> dict[str, Any]:
+    return _rodar(lambda: cp.salvar_b3(corpo.execucao))
