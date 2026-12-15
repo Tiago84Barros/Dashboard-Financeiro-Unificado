@@ -130,6 +130,16 @@ def _fonte_render() -> str:
     return inspect.getsource(pb3.render)
 
 
+def _fonte_motivos() -> str:
+    # Os motivos do card da líder moram em core.b3_lider_selecao desde a
+    # migração da estratégia Líder para a web: tela e web usam a mesma função.
+    import inspect
+
+    import core.b3_lider_selecao as lider
+
+    return inspect.getsource(lider.motivos_do_ticker)
+
+
 def _indentacao(fonte: str, padrao: str) -> int:
     import re
 
@@ -141,12 +151,12 @@ def _indentacao(fonte: str, padrao: str) -> int:
 def test_render_liga_dy_sustentavel_aos_motivos_do_card():
     import re
 
-    fonte = _fonte_render()
+    fonte = _fonte_motivos()
     assert re.search(
-        r"motivos\.extend\(\s*_motivos_dy_sustentavel\(\s*tk,\s*"
+        r"motivos\.extend\(\s*motivos_dy_sustentavel\(\s*tk,\s*"
         r"df_mult_todos\s*\)\s*\)",
         fonte,
-    ), ("render() não liga mais _motivos_dy_sustentavel aos motivos do card "
+    ), ("motivos_do_ticker() não liga mais _motivos_dy_sustentavel aos motivos do card "
         "do líder — a linha de DY sustentável some da tela em silêncio")
 
 
@@ -155,9 +165,9 @@ def test_render_chama_dy_sustentavel_fora_do_if_piso_ativo():
     # sobre a empresa, não consequência do piso estar ligado. Se voltar para
     # dentro de `if _piso_ativo:`, ela fica um nível mais indentada que a
     # chamada do afrouxamento (essa sim condicionada ao piso).
-    fonte = _fonte_render()
-    dy = _indentacao(fonte, r"motivos\.extend\(_motivos_dy_sustentavel")
-    afr = _indentacao(fonte, r"_motivo_afr = _motivo_afrouxamento_lider")
+    fonte = _fonte_motivos()
+    dy = _indentacao(fonte, r"motivos\.extend\(motivos_dy_sustentavel")
+    afr = _indentacao(fonte, r"_motivo_afr = motivo_afrouxamento_lider")
     assert dy < afr, (
         "a chamada de _motivos_dy_sustentavel voltou para dentro de um bloco "
         "condicional: o DY sustentável passaria a depender do piso estar ativo"
@@ -167,9 +177,9 @@ def test_render_chama_dy_sustentavel_fora_do_if_piso_ativo():
 def test_render_etiqueta_o_lider_admitido_por_viabilidade():
     import re
 
-    fonte = _fonte_render()
+    fonte = _fonte_motivos()
     assert re.search(
-        r"_motivo_afr\s*=\s*_motivo_afrouxamento_lider\(\s*tk,\s*piso_log\s*\)"
+        r"_motivo_afr\s*=\s*motivo_afrouxamento_lider\(\s*tk,\s*piso_log\s*\)"
         r"\s*\n\s*if\s+_motivo_afr:\s*\n\s*motivos\.append\(\s*_motivo_afr\s*\)",
         fonte,
     ), ("render() não etiqueta mais o líder readmitido pela guarda de "
@@ -219,7 +229,7 @@ def test_secoes_de_transparencia_sairam_da_tela():
 
 
 def test_card_da_lider_marca_quem_entrou_sem_a_inteligencia():
-    fonte = _fonte_render()
+    fonte = _fonte_motivos()
     assert ('motivos.append("Não avaliado pela Inteligência dos Ativos '
             '(avaliação indisponível)")') in fonte
 
