@@ -233,6 +233,18 @@ export interface SafrasB3 {
 }
 
 /** Seção "Empresas líderes para o próximo ano" (api/empresas_b3_criacao._lider). */
+export interface SalvarLiderB3 {
+  /** O id da carteira que a API guardou desta geração; o botão só reenvia este id. */
+  execucao: string
+  pode_salvar: boolean
+  /** Por que o botão está desligado (carteira inviável ou limites relaxados). */
+  motivo: string | null
+  titulo: string
+  legenda: string
+  rotulo: string
+  cartoes: CartaoRotaB3[]
+}
+
 export interface LiderB3 {
   titulo: string
   legenda: string
@@ -254,6 +266,8 @@ export interface LiderB3 {
     pares: { titulo: string; legenda: string; linhas: string[] } | null
   } | null
   vazio: string | null
+  /** O botão 💾 Salvar portfólio padrão; null sem carteira. */
+  salvar: SalvarLiderB3 | null
 }
 
 export interface ResultadoCriacaoB3 {

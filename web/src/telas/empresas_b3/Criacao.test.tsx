@@ -277,6 +277,15 @@ const lider: LiderB3 = {
     sem_trocas: null, pares: { titulo: "⚠️ Pares de teste (1)", legenda: "Legenda dos pares.", linhas: ["• AAAA3 × BBBB4: ρ = 0.82"] },
   },
   vazio: null,
+  salvar: {
+    execucao: "f".repeat(32), pode_salvar: true, motivo: null, titulo: "💾 Salvar como portfólio padrão",
+    legenda: "Legenda do salvar.", rotulo: "Salvar portfólio padrão",
+    cartoes: [
+      { titulo: "Empresas selecionadas", valor: "2", delta: null, positivo: null, ajuda: "" },
+      { titulo: "Segmentos aprovados", valor: "3", delta: null, positivo: null, ajuda: "" },
+      { titulo: "Score médio", valor: "1.23", delta: null, positivo: null, ajuda: "" },
+    ],
+  },
 }
 
 const resultado: ResultadoCriacaoB3 = {
@@ -363,7 +372,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       corpo: {
         ...resultado,
         lider: {
-          ...lider, cartoes: [], liquidez: null, vazio: "Nenhuma líder de teste.",
+          ...lider, cartoes: [], liquidez: null, vazio: "Nenhuma líder de teste.", salvar: null,
           correlacao: { titulo: "🔗 Correlação de teste", legenda: null, aviso: "Não aplicada de teste.", cartoes: [],
                         detalhes: [], trocas: [], sem_trocas: null, pares: null },
         },
@@ -377,6 +386,52 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     expect(within(secao).getByText(/Não aplicada de teste/)).toBeInTheDocument()
     expect(within(secao).queryByText("💧 Negociabilidade de teste")).not.toBeInTheDocument()
     expect(within(secao).queryByTestId("lider-AAAA3")).not.toBeInTheDocument()
+    expect(within(secao).queryByTestId("salvar-carteira-b3")).not.toBeInTheDocument()
+  })
+
+  it("salva a líder com o id da geração e relê o histórico", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    rotas["/api/chat/token"] = { ok: true, corpo: { cabecalho: "X-Teste", token: "t" } }
+    const corpos: unknown[] = []
+    const fetchBase = vi.mocked(fetch).getMockImplementation()!
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (new URL(url).pathname === "/api/configuracoes/carteira-padrao/b3/salvar") {
+        corpos.push(JSON.parse(String(init?.body)))
+        chamadas.push("/api/configuracoes/carteira-padrao/b3/salvar")
+        return { ok: true, status: 200, json: async () => ({ id: "x", mensagem: "Salvo (teste)." }) }
+      }
+      return fetchBase(url, init)
+    }))
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    expect(within(secao).queryByTestId("salvar-carteira-b3")).not.toBeInTheDocument()
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    const bloco = within(secao).getByTestId("salvar-carteira-b3")
+    expect(within(bloco).getByText("💾 Salvar como portfólio padrão")).toBeInTheDocument()
+    expect(within(bloco).getByTestId("kpi-salvar-2")).toHaveTextContent("1.23")
+    const lidas = () => chamadas.filter((u) => u.includes("/b3/versoes")).length
+    const lidasAntes = lidas()
+    fireEvent.click(within(bloco).getByRole("button", { name: "Salvar portfólio padrão" }))
+    expect(await within(bloco).findByRole("status")).toHaveTextContent("Salvo (teste).")
+    expect(corpos).toEqual([{ execucao: "f".repeat(32) }])
+    await waitFor(() => expect(lidas()).toBeGreaterThan(lidasAntes))
+    expect(chamadas.filter((u) => u.includes("/criacao/rodar")).length).toBe(1)
+  })
+
+  it("desliga o salvar com o motivo da API", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = {
+      ok: true,
+      corpo: { ...resultado, lider: { ...lider, salvar: { ...lider.salvar!, pode_salvar: false, motivo: "Motivo de teste." } } },
+    }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    const bloco = within(secao).getByTestId("salvar-carteira-b3")
+    expect(within(bloco).getByRole("button", { name: "Salvar portfólio padrão" })).toBeDisabled()
+    expect(within(bloco).getByText("Motivo de teste.")).toBeInTheDocument()
+    expect(chamadas.filter((u) => u.includes("/b3/salvar"))).toEqual([])
   })
 
   it("mostra o vazio da nota e fatores que a API devolve", async () => {
