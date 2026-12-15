@@ -795,7 +795,7 @@
             {
               "nome": "Distribuição do Portfólio",
               "resumo": "Quanto há em cada tipo de investimento",
-              "explicacao": "Dois gráficos com a divisão da carteira por tipo de investimento (ações, FIIs, Tesouro, exterior etc.), pelos valores de mercado de hoje.",
+              "explicacao": "Dois gráficos com a divisão da carteira por tipo de investimento (ações, FIIs, Tesouro, exterior etc.), pelos valores de mercado de hoje. As barras usam as mesmas cores das fatias da rosca, por isso dispensam legenda.",
               "so_admin": false,
               "filhos": [
                 {
@@ -901,7 +901,7 @@
             {
               "nome": "Evolução Patrimonial",
               "resumo": "Crescimento do patrimônio e ganhos separados",
-              "explicacao": "Valor de mercado, custo e ganhos ao longo do tempo. Só aparece se houver histórico de posições importado; sem ele, surge 'Sem dados históricos de transações para exibir'.",
+              "explicacao": "Valor de mercado, custo e ganhos ao longo do tempo. Os cartões ficam centralizados na tela. Sob o gráfico não há texto miúdo: a nota sobre o crescimento anual e a origem dos dados ficam no 'Detalhe técnico', fechado. Só aparece se houver histórico de posições importado; sem ele, surge 'Sem dados históricos de transações para exibir'.",
               "so_admin": false,
               "filhos": [
                 {
@@ -939,7 +939,7 @@
             {
               "nome": "Proventos por ativo",
               "resumo": "Compare quanto cada ativo pagou",
-              "explicacao": "Compara os pagadores de proventos ao longo do histórico ou dentro de um ano. Se nenhum ativo tiver pago proventos, aparece 'Sem proventos por ativo para comparar'.",
+              "explicacao": "Compara os pagadores de proventos dentro de um ano ou ao longo do histórico. Abre no ano mais recente com pagamento (o ano atual, quando já houve provento). Se nenhum ativo tiver pago proventos, aparece 'Sem proventos por ativo para comparar'.",
               "so_admin": false,
               "filhos": [
                 {
@@ -951,7 +951,7 @@
                 {
                   "nome": "Ativos · Período · Agrupar por · Gráfico",
                   "resumo": "Escolha ativos, ano e tipo de gráfico",
-                  "explicacao": "Filtros para marcar os ativos (os 5 maiores pagadores já vêm marcados), escolher todo o histórico ou um ano, agrupar por ano ou mês e trocar entre barras lado a lado, barras empilhadas ou linhas.",
+                  "explicacao": "Filtros para escolher os ativos, o ano ou todo o histórico, agrupar por ano ou mês e trocar entre barras lado a lado, barras empilhadas ou linhas. A lista de ativos fica fechada: a tela mostra quais estão no gráfico (no começo, os 5 maiores pagadores) e o botão 'Escolher ativos' abre a lista para marcar outros. Com um ano escolhido, o agrupamento é sempre por mês.",
                   "so_admin": false
                 },
                 {
@@ -977,7 +977,7 @@
                 {
                   "nome": "📖 Como ler estes números",
                   "resumo": "Cada medida explicada para quem não é do mercado",
-                  "explicacao": "Painel recolhido abaixo dos cards. Explica em linguagem simples cada uma das seis medidas e o gráfico, sempre com o valor da sua carteira: quanto R$ 100 viraram, e quanto teriam virado no CDI; o pior tombo, com as datas; quanto se perde num dia ruim a cada R$ 100; e quanto a carteira tende a mexer se o Ibovespa variar 10%.",
+                  "explicacao": "Painel recolhido abaixo dos cards, que guarda também a legenda deles. Explica em linguagem simples cada uma das seis medidas e o gráfico, sempre com o valor da sua carteira: quanto R$ 100 viraram, e quanto teriam virado no CDI; o pior tombo, com as datas; quanto se perde num dia ruim a cada R$ 100; e quanto a carteira tende a mexer se o Ibovespa variar 10%.",
                   "so_admin": false
                 },
                 {
@@ -994,6 +994,12 @@
               "explicacao": "Compara, mês a mês, o rendimento da carteira com o de uma carteira montada exatamente na sua meta de alocação, e explica a diferença em três partes: Alocação (pesar mais ou menos uma classe), Seleção (escolher ativos melhores ou piores que a referência da classe) e Interação (a mistura das duas). Só aparece com meta de alocação definida e meses com dados completos.",
               "so_admin": false,
               "filhos": [
+                {
+                  "nome": "📖 Como ler a atribuição",
+                  "resumo": "Legenda e os três efeitos, recolhidos",
+                  "explicacao": "Painel fechado no topo do bloco com a legenda da atribuição e o que significa cada um dos três efeitos. A tela abre direto no resumo.",
+                  "so_admin": false
+                },
                 {
                   "nome": "Resumo e gráfico mês a mês",
                   "resumo": "Frase-resumo e barras dos três efeitos",

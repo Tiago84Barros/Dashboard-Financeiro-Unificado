@@ -82,7 +82,7 @@ describe("Histórico: proventos", () => {
 })
 
 describe("Histórico: proventos por ativo", () => {
-  it("pede a rota sem ativos no começo e mostra o ranking", async () => {
+  it("abre no ano mais recente, pede a rota sem ativos e mostra o ranking", async () => {
     montar()
     const t = await screen.findByRole("table", { name: "Ranking dos pagadores" })
     expect(within(t).getByText("60,0%")).toBeInTheDocument()
@@ -91,14 +91,37 @@ describe("Histórico: proventos por ativo", () => {
     expect(screen.getByText(provAtivoFixture.legenda)).toBeInTheDocument()
     const u = urlsProventos()[0]
     expect(u.searchParams.get("situacao")).toBe("Todos")
-    expect(u.searchParams.get("periodo")).toBe("Todo o histórico")
-    expect(u.searchParams.get("agrup")).toBe("Anual")
+    expect(u.searchParams.get("periodo")).toBe("2026")
+    expect(u.searchParams.get("agrup")).toBe("Mensal")
     expect(u.searchParams.has("ativos")).toBe(false)
+    expect(within(screen.getByRole("combobox", { name: "Período" })).getByRole("option", { name: "Todo o histórico" })).toBeInTheDocument()
+  })
+
+  it("todo o histórico segue escolhível e volta ao agrupamento anual", async () => {
+    montar()
+    await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.change(screen.getByRole("combobox", { name: "Período" }), { target: { value: "Todo o histórico" } })
+    await waitFor(() => expect(urlsProventos().at(-1)!.searchParams.get("periodo")).toBe("Todo o histórico"))
+    expect(urlsProventos().at(-1)!.searchParams.get("agrup")).toBe("Anual")
+  })
+
+  it("a lista de ativos começa fechada e mostra quem está no gráfico", async () => {
+    montar()
+    await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    expect(screen.queryByRole("checkbox", { name: "AAAA3" })).toBeNull()
+    expect(screen.getByText("AAAA3, BBBB4, CCCC11")).toBeInTheDocument()
+    const botao = screen.getByRole("button", { name: "Escolher ativos (3 de 3)" })
+    expect(botao).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(botao)
+    expect(screen.getByRole("checkbox", { name: "AAAA3" })).toBeChecked()
+    fireEvent.click(screen.getByRole("button", { name: "Fechar a lista" }))
+    expect(screen.queryByRole("checkbox", { name: "AAAA3" })).toBeNull()
   })
 
   it("desmarcar tudo manda ativos vazio; desmarcar um manda a lista", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByRole("button", { name: /Escolher ativos/ }))
     fireEvent.click(screen.getByRole("checkbox", { name: "CCCC11" }))
     await waitFor(() => expect(urlsProventos().some((u) => u.searchParams.get("ativos") === "AAAA3,BBBB4")).toBe(true))
     fireEvent.click(screen.getByRole("checkbox", { name: "AAAA3" }))

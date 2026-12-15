@@ -40,10 +40,14 @@ function Mes({ m }: { m: MesAtribuicao }) {
 function Conteudo({ a }: { a: AtribuicaoDisponivel }) {
   return (
     <>
-      <p className="text-xs" style={suave}>{a.legenda}</p>
-      <ul aria-label="Os três efeitos" className="mt-2 list-disc space-y-1 pl-5 text-sm">
-        {a.efeitos.map((e) => <li key={e.nome}><strong>{e.nome}</strong> — {e.texto}</li>)}
-      </ul>
+      {/* A legenda e os três efeitos ficam recolhidos: a tela abre no resumo. */}
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold">📖 Como ler a atribuição</summary>
+        <p className="mt-2 text-xs" style={suave}>{a.legenda}</p>
+        <ul aria-label="Os três efeitos" className="mt-2 list-disc space-y-1 pl-5 text-sm">
+          {a.efeitos.map((e) => <li key={e.nome}><strong>{e.nome}</strong> — {e.texto}</li>)}
+        </ul>
+      </details>
       {a.resumo && (
         <div role="note" aria-label="Resumo da atribuição" className="mt-3 rounded-r-md border-l-4 px-3 py-2 text-sm"
              style={{ borderColor: corDoTom("positivo"), background: "var(--cartao)" }}>
