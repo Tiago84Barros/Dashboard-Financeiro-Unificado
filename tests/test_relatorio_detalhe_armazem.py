@@ -75,13 +75,15 @@ def test_detalhe_vem_depois_da_conjuntura_e_antes_do_suplementar(monkeypatch):
 
 
 def test_telas_pedem_o_detalhe_do_ativo_avaliado():
-    from views import analise_portfolio_b3, analise_portfolio_us
+    # A regra mora no core: a tela e a web rodam a mesma função.
+    import core.analise_portfolio_b3_llm as analise_b3
+    import core.analise_portfolio_us_llm as analise_us
 
-    fonte_b3 = inspect.getsource(analise_portfolio_b3._executar_analise)
+    fonte_b3 = inspect.getsource(analise_b3.executar)
     assert "get_b3_warehouse_detail([tk])" in fonte_b3
     assert "from core.llm_context_b3 import" in fonte_b3
 
-    fonte_us = inspect.getsource(analise_portfolio_us._executar_analise)
+    fonte_us = inspect.getsource(analise_us.executar)
     assert "get_us_warehouse_detail([tk])" in fonte_us
     assert "from core.llm_context_us import" in fonte_us
 
@@ -129,10 +131,11 @@ def test_consolidado_leva_o_detalhe_com_a_regra(monkeypatch, modulo, funcao):
 
 def test_telas_passam_ao_consolidado_o_detalhe_ja_lido():
     """Nenhuma leitura nova: o consolidado reaproveita o texto de cada nota."""
-    from views import analise_portfolio_b3, analise_portfolio_us
+    import core.analise_portfolio_b3_llm as analise_b3
+    import core.analise_portfolio_us_llm as analise_us
 
-    for tela in (analise_portfolio_b3, analise_portfolio_us):
-        fonte = inspect.getsource(tela._executar_analise)
+    for fonte in (inspect.getsource(analise_b3.executar),
+                  inspect.getsource(analise_us.executar)):
         assert "detalhes.setdefault(" in fonte
         assert "detalhe_armazem=detalhe_do_consolidado(detalhes, items_analisados)" in fonte
         assert fonte.count("warehouse_detail([") == 1

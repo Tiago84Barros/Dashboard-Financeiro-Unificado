@@ -190,6 +190,18 @@ class FiltroDeSegredos(logging.Filter):
         return True
 
 
+def proteger_logger(log: logging.Logger) -> None:
+    """Põe o filtro num logger: URL com senha e token saem mascarados.
+
+    O filtro de logger vale só para o que esse logger emite (não para os
+    filhos), então cada módulo cujo log pode carregar a exceção de uma conexão
+    se protege. Troca também o traceback (``exc_info``) pelo texto mascarado,
+    porque a URL com senha costuma vir na mensagem da exceção. Idempotente.
+    """
+    if not any(isinstance(f, FiltroDeSegredos) for f in log.filters):
+        log.addFilter(FiltroDeSegredos())
+
+
 def instalar_no_logger_raiz(*, pessoais: bool = True) -> FiltroDeSegredos:
     """Instala o filtro em todos os handlers da raiz. Idempotente."""
     filtro = FiltroDeSegredos(pessoais=pessoais)

@@ -8,14 +8,16 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { Tom } from "@/types"
-import { buscarAvaliacao, buscarChatPortfolioEua, enviarChatPortfolioEua, limparChatPortfolioEua } from "./api"
+import { PainelAnaliseLlm } from "@/telas/empresas_b3/AnaliseLlm"
+import {
+  buscarAvaliacao, buscarChatPortfolioEua, enviarChatPortfolioEua, executarAnaliseLlmEua, limparChatPortfolioEua,
+} from "./api"
 import type { AvaliacaoEua, CampoMacro, CardFaixa, CardMacro, ItemAvaliacao } from "./tipos"
 
 // Aba 🧠 Avaliação de Portfólio (etapa 5d). Só leitura: a carteira salva, o portão
 // gravado nela, o câmbio, o cenário macro e a avaliação quantitativa saem prontos da
 // API. Os controles macro vão no endereço, como os widgets do Streamlit no rerun;
-// a análise por LLM e os relatórios continuam no Streamlit. O chat conversa no
-// mesmo cenário macro da aba.
+// o 🚀 Executar Análise LLM e o chat usam o mesmo cenário macro da aba.
 
 /** As seis chaves do cenário macro que a API aceita na query. */
 const CHAVES_MACRO = [
@@ -23,6 +25,8 @@ const CHAVES_MACRO = [
 ] as const
 
 const suave = { color: "var(--texto-suave)" }
+const TEXTO_CONVITE = "Clique **🚀 Executar Análise LLM** para o relatório qualitativo completo. O chat abaixo já " +
+  "responde com os dados quantitativos reais da carteira e do universo americano."
 const borda = { borderColor: "var(--borda)" }
 const caixa = { ...borda, background: "var(--cartao)" }
 const campo = { ...borda, background: "var(--cartao)", color: "var(--texto)" } as const
@@ -90,6 +94,11 @@ function Avaliacao({ d, consulta }: { d: AvaliacaoEua; consulta: string }) {
         </section>
       )}
       <DetalhesTecnicos detalhes={d.detalhes} />
+      {d.estado === "ok" && (
+        <PainelAnaliseLlm executar={() => executarAnaliseLlmEua(cenarioDaConsulta(consulta))}
+                          textoFontes={null} textoConvite={TEXTO_CONVITE}
+                          tituloAlocacao="🎯 Alocação do Modelo (Quanti + Quali)" />
+      )}
       {d.estado === "ok" && <ChatPortfolioEua consulta={consulta} />}
     </div>
   )

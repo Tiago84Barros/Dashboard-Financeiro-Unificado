@@ -1,7 +1,7 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import type {
-  AnaliseEmpresaB3, AvaliacaoB3, BuscaEmpresaB3, Carteira20B3, CriacaoSpecB3, EstadoCriacaoB3, ResultadoCriacaoB3,
+  AnaliseEmpresaB3, AnaliseLlmB3, AvaliacaoB3, BuscaEmpresaB3, Carteira20B3, CriacaoSpecB3, EstadoCriacaoB3, ResultadoCriacaoB3,
   ScoreB3, SetoresB3, ValorControleB3,
 } from "./tipos"
 
@@ -47,6 +47,8 @@ export const buscarChatPortfolioB3 = () => buscarJson<ChatInfo>(CHAT_PORTFOLIO)
 export const enviarChatPortfolioB3 = (pergunta: string) =>
   postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta })
 export const limparChatPortfolioB3 = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
+/** 🚀 Executar Análise LLM: chama a LLM paga uma vez por empresa e mais uma no consolidado. */
+export const executarAnaliseLlmB3 = () => postarJson<AnaliseLlmB3>(`${CHAT_PORTFOLIO}/analise`)
 
 /** Seção 🏆 Score e critérios de avaliação: rota própria, a análise abre sem esperar a pontuação. */
 export const buscarScoreB3 = (ticker: string) =>

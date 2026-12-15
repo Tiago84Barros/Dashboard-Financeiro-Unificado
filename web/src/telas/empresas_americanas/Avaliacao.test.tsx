@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AbaAvaliacao } from "./Avaliacao"
-import type { AvaliacaoEua } from "./tipos"
+import type { AnaliseLlmEua, AvaliacaoEua } from "./tipos"
 
 // Dados 100% sintéticos (repositório público): tickers e números inventados.
 beforeEach(() => { window.location.hash = "#/empresas_americanas?aba=avaliacao" })
@@ -17,7 +17,7 @@ const ok: AvaliacaoEua = {
   intro: "Intro sintética.",
   estado: "ok",
   mensagem: null,
-  nota: "A análise por LLM continua no Streamlit.",
+  nota: "Nota sintética da análise por LLM.",
   avisos: ["Aviso sintético."],
   detalhes: ["Detalhe sintético."],
   carteira: {
@@ -59,6 +59,21 @@ const chat = {
   placeholder: "Pergunte sobre o portfólio…", espera: "Consultando…", lembradas: 0, aviso_memoria: null,
 }
 
+const analise: AnaliseLlmEua = {
+  avisos: [], detalhes: ["Fontes sintéticas da análise."], falha: null, consolidado: null,
+  alocacao: { nota: "Nota sintética.", cards: [
+    { ticker: "USBB", nome: "Bravo Inc", peso: "60.0%", delta: "▲ 20.0pp", delta_tom: "pos", forca: "FRACA",
+      perspectiva: "fraca", logo: null },
+  ] },
+  empresas: [{
+    ticker: "USBB", cabecalho: "🔴 USBB  —  INDETERMINADA", veto: null, ressalva: null,
+    balanco_quebrado: "Balanço quebrado: patrimônio líquido negativo.", sintese: null, kpis_dossie: [], secoes: [],
+    flags: [], riscos: [], sensibilidade: [], catalisadores: [], monitoramento: null, cenarios: [], score_detalhado: [],
+    adequacao: null, alerta: null, conclusao: null, metricas: [],
+  }],
+  conclusao: null,
+}
+
 let posts: { caminho: string; corpo: unknown; cabecalhos: Record<string, string> }[] = []
 
 /** Devolve as chamadas da avaliação; o chat e o token têm respostas próprias. */
@@ -71,6 +86,10 @@ function mockar(corpo: unknown, status = 200) {
       posts.push({ caminho, corpo: JSON.parse(String(init!.body)), cabecalhos: init!.headers as Record<string, string> })
       return new Response(JSON.stringify({ resposta: "Resposta sintética.", aviso_ancoragem: null,
                                            aviso_memoria: null, lembradas: 2 }))
+    }
+    if (caminho === "/api/chat/portfolio-eua/analise") {
+      posts.push({ caminho, corpo: JSON.parse(String(init!.body)), cabecalhos: init!.headers as Record<string, string> })
+      return new Response(JSON.stringify(analise))
     }
     if (caminho.startsWith("/api/chat/")) return new Response(JSON.stringify(chat))
     return new Response(JSON.stringify(corpo), { status })
@@ -196,5 +215,32 @@ describe("AbaAvaliacao", () => {
     mockar({ detail: "Fed funds fora da faixa." }, 422)
     render(<AbaAvaliacao />)
     expect(await screen.findByRole("alert")).toBeTruthy()
+  })
+})
+
+describe("AbaAvaliacao — 🚀 Executar Análise LLM", () => {
+  it("só chama a LLM no clique, no cenário do endereço, e desenha o balanço quebrado", async () => {
+    window.location.hash = "#/empresas_americanas?aba=avaliacao&fed_funds=6.5"
+    const chamadas = mockar(ok)
+    render(<AbaAvaliacao />)
+    expect(await screen.findByRole("heading", { name: "🤖 Análise Qualitativa via LLM" })).toBeTruthy()
+    expect(screen.getByText(/universo americano/)).toBeTruthy()
+    expect(chamadas().some((u) => u.pathname.endsWith("/analise"))).toBe(false)
+
+    fireEvent.click(screen.getByRole("button", { name: "🚀 Executar Análise LLM" }))
+    expect(await screen.findByRole("heading", { name: "🎯 Alocação do Modelo (Quanti + Quali)" })).toBeTruthy()
+    expect(posts).toHaveLength(1)
+    expect(posts[0].caminho).toBe("/api/chat/portfolio-eua/analise")
+    expect(posts[0].corpo).toEqual({ cenario: { fed_funds: 6.5 } })
+    expect(posts[0].cabecalhos["X-Token"]).toBe("t")
+    expect(screen.getByTestId("balanco-USBB").textContent).toContain("patrimônio líquido negativo")
+  })
+
+  it("carteira defasada não mostra o botão", async () => {
+    mockar({ ...ok, estado: "defasada", mensagem: "Carteira salva com a versão X.", avisos: [], detalhes: [],
+             carteira: null, portao: null, cambio: null, macro: null, quantitativa: null })
+    render(<AbaAvaliacao />)
+    expect(await screen.findByText("Carteira salva com a versão X.")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "🚀 Executar Análise LLM" })).toBeNull()
   })
 })

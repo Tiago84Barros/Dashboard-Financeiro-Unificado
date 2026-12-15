@@ -329,6 +329,57 @@ export interface AvaliacaoB3 {
   macro: { ano: number; titulo: string; cards: CardMacroB3[] } | null
 }
 
+// ── Avaliação de Portfólio: 🚀 Executar Análise LLM (api/empresas_b3_analise_llm.py) ──
+
+/** Bloco de texto do relatório; `titulo` nulo quando o texto vem sem rótulo. */
+export interface SecaoAnaliseB3 { titulo: string | null; texto: string }
+export interface CardAlocacaoB3 {
+  ticker: string; nome: string; peso: string; delta: string; delta_tom: "pos" | "neg" | "neu"
+  forca: string; perspectiva: string; logo: string | null
+}
+export interface ConsolidadoAnaliseB3 {
+  kpis: CardCarteiraB3[]
+  resumo: SecaoAnaliseB3[]
+  fortes: string[]
+  fracos: string[]
+  estrategico: SecaoAnaliseB3[]
+  riscos: { titulo: string; texto: string; expostos: string; monitorar: string }[]
+  catalisadores: { titulo: string; texto: string; expostos: string }[]
+  adequacao: string | null
+}
+export interface EmpresaAnaliseB3 {
+  ticker: string
+  cabecalho: string
+  veto: string | null
+  ressalva: string | null
+  /** Só a análise americana: patrimônio ou EBITDA que travam os múltiplos. */
+  balanco_quebrado?: string | null
+  sintese: string | null
+  kpis_dossie: CardCarteiraB3[]
+  secoes: SecaoAnaliseB3[]
+  flags: { titulo: string; icone: string; itens: string[] }[]
+  riscos: { titulo: string; texto: string; monitorar: string }[]
+  sensibilidade: string[]
+  catalisadores: { titulo: string; texto: string; gatilho: string }[]
+  monitoramento: string | null
+  cenarios: { cenario: string; probabilidade: string; impacto: string; fundamentacao: string }[]
+  score_detalhado: { criterio: string; nota: string; peso: string; justificativa: string; evidencia: string }[]
+  adequacao: string | null
+  alerta: string | null
+  conclusao: { linhas: { rotulo: string; texto: string }[]; tese: string | null } | null
+  metricas: CardCarteiraB3[]
+}
+/** Contrato de POST `/api/chat/portfolio-b3/analise`. */
+export interface AnaliseLlmB3 {
+  avisos: string[]
+  detalhes: string[]
+  falha: string | null
+  consolidado: ConsolidadoAnaliseB3 | null
+  alocacao: { nota: string; cards: CardAlocacaoB3[] } | null
+  empresas: EmpresaAnaliseB3[]
+  conclusao: string | null
+}
+
 /** Aba 📒 Carteira 20: tudo pronto na API, a tela só exibe. Títulos de seção são (título, ícone, subtítulo). */
 export type TituloSecaoC20 = [string, string, string]
 export interface CardTopoC20 { rotulo: string; valor: string; delta: string | null; ajuda: string | null }

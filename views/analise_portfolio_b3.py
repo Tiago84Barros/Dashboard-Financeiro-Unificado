@@ -10,14 +10,13 @@ from __future__ import annotations
 
 import logging
 
-import numpy as np
 import pandas as pd
 import streamlit as st
 
+import core.analise_portfolio_b3_llm as _analise_llm
 import core.avaliacao_portfolio_b3 as _apb3
 import core.b3_data as _db  # facade de leitura B3 — fonte financeira única: market.* (brapi)
 import core.chat_portfolio_b3_fluxo as _chat
-from core.b3_methodology import media_scores_comparaveis
 from core.b3_portfolio_model import load_active_b3_portfolio_model
 from core.chat_memory import (
     clear_chat_history,
@@ -26,7 +25,6 @@ from core.chat_memory import (
     save_chat_history,
     visible_chat_history,
 )
-from core.data_quality import to_float
 from core.dossie_b3 import (
     SEVERIDADE_COBERTURA,
     SEVERIDADE_CONTEXTO,
@@ -38,25 +36,17 @@ from core.inteligencia_ativos import veredito
 from core.llm_b3 import (
     llm_disponivel,
     provedores_disponiveis,
-    redistribuir_pesos,
 )
 from core.llm_context_b3 import (
     get_web_evidence_context,
 )
-from core.llm_falha import motivo_falha_llm
 from core.portfolio_chat_charts import (
     infer_chart_directives,
     render_charts_from_directives,
 )
-from core.portfolio_report_b3 import (
-    analyze_portfolio_report,
-    generate_company_portfolio_report,
-)
 from core.portfolio_staleness import texto_defasagem
 from core.rag_b3 import (
-    format_rag_context,
     get_cobertura_docs,
-    retrieve_chunks,
 )
 from core.utils import escapar_cifrao
 from design import portao_inteligencia as _portao_ui
@@ -215,18 +205,12 @@ def _score_mod(v, hi: float, lo: float) -> str:
 
 
 def _media_das_notas(items: list[dict], chave: str = "score") -> float | None:
-    """Média das notas que existem; None quando nenhuma existe.
-
-    ``float(x or 0)`` contava a nota ausente como zero e puxava a média para
-    baixo; zero observado continua entrando. Nota ``score_sem_par`` (grupo de
-    uma empresa só) não compara ninguém e fica de fora — a regra mora em
-    ``core.b3_methodology.media_scores_comparaveis``.
-    """
-    return media_scores_comparaveis(items, chave)
+    """Média das notas que existem; a regra mora em ``core.analise_portfolio_b3_llm``."""
+    return _analise_llm.media_das_notas(items, chave)
 
 
 def _texto_nota(rotulo: str, nota: float | None) -> str:
-    return f"{rotulo} {nota:.1f}" if nota is not None else f"{rotulo} indisponível"
+    return _analise_llm.texto_nota(rotulo, nota)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -759,26 +743,9 @@ def _veredito_do_chat(items: list[dict], mencionados) -> tuple[str, dict]:
 
 
 def _web_ctx_da_empresa(ticker: str, web_sinal: dict[str, dict] | None) -> str:
-    """Frase sobre a segunda fonte desta empresa, para o prompt individual.
+    """Frase sobre a segunda fonte desta empresa; regra em ``core.analise_portfolio_b3_llm``."""
+    return _analise_llm.web_ctx_da_empresa(ticker, web_sinal)
 
-    Só o recorte do ticker: o confronto completo da carteira vai no relatório
-    consolidado, e repeti-lo em cada empresa gastaria prompt sem acrescentar
-    informação sobre a empresa analisada.
-    """
-    registro = (web_sinal or {}).get(str(ticker).upper()) or {}
-    detalhes = registro.get("detalhes") or []
-    if not detalhes:
-        if not web_sinal:
-            return ""
-        return (" Segunda fonte (Fundamentus/Status Invest): sem divergência "
-                "com o banco nos indicadores comparáveis.")
-    return (
-        f" Segunda fonte (Fundamentus/Status Invest) diverge do banco em "
-        f"{registro.get('divergentes', 0)} indicador(es) e preencheu "
-        f"{registro.get('preenchidos', 0)} lacuna(s): "
-        + "; ".join(detalhes[:6])
-        + ". Trate esses números como incertos e diga isso na leitura."
-    )
 
 def _executar_analise(
     items: list[dict],
@@ -789,161 +756,32 @@ def _executar_analise(
     web_context: str = "",
     web_sinal: dict[str, dict] | None = None,
 ) -> dict:
-    """Roda análise individual de cada empresa + análise consolidada + redistribuição."""
+    """Roda a análise LLM da carteira com a barra de progresso da tela.
 
-    # Fix auditoria 2026-07: alpha_selic já é gravado em PONTOS PERCENTUAIS
-    # pela Criação de Portfólio (_margem_pct multiplica por 100); o ×100
-    # extra aqui mandava "1.250%" para a LLM e distorcia a análise.
-    portfolio_ctx = (
-        f"Portfólio com {len(items)} empresas. "
-        f"Alpha médio vs Selic: {float(np.mean([it.get('alpha_selic',0) for it in items])):.1f}%. "
-        + _texto_nota("Score quantitativo médio", _media_das_notas(items)) + "."
-    )
-    sum(1 for it in items if (cobertura_docs or {}).get(it["ticker"], 0) > 0)
+    A regra (empresa a empresa, consolidado e redistribuição) mora em
+    ``core.analise_portfolio_b3_llm.executar``, a mesma que a web usa.
+    """
+    prog = st.progress(0, text=_analise_llm.TEXTO_INICIO)
+    espera: list = []
 
-    items_analisados: list[dict] = []
-    erros: list[str] = []          # erros de LLM capturados — exibidos após o rerun
-    prog = st.progress(0, text="Analisando empresas via LLM…")
-    from datetime import datetime, timezone
+    def _progresso(fracao: float, texto: str) -> None:
+        if texto == _analise_llm.TEXTO_CONSOLIDADO:
+            prog.empty()
+            espera.append(st.spinner(texto))
+            espera[-1].__enter__()
+            return
+        prog.progress(min(max(float(fracao), 0.0), 1.0), text=texto)
 
-    from core.contexto_mercado import conjuntura_da_carteira, conjuntura_da_empresa
-    from core.llm_context_b3 import (
-        get_warehouse_detail_context as get_b3_warehouse_detail,
-    )
-    from core.portfolio_report_common import detalhe_do_consolidado
-
-    # Um corte para o relatório inteiro: todas as empresas e o consolidado
-    # leem o noticiário do mesmo instante, e o túnel serve cada ativo uma vez.
-    corte_conjuntura = datetime.now(timezone.utc)
-    # O detalhe de cada nota é guardado para o consolidado: ele recebe o dos
-    # ativos de maior peso sem uma segunda leitura no armazém ou no túnel.
-    detalhes: dict[str, str] = {}
-
-    for idx, it in enumerate(items):
-        tk        = it["ticker"]
-        nome_     = it.get("nome") or tk
-        setor_    = it.get("setor") or "N/D"
-        seg_      = it.get("segmento") or "N/D"
-        peso_pct_ = float(it.get("weight") or 0) * 100.0
-        # Sem nota, a LLM lia "score quantitativo 50.0" — um número inventado.
-        # Grupo de uma empresa só: o 0,0 não compara ninguém (caso WEGE3).
-        score_    = None if it.get("score_sem_par") else to_float(it.get("score"))
-        # alpha_selic já vem em pontos percentuais (fix auditoria 2026-07)
-        alpha_    = float(it.get("alpha_selic") or 0)
-        n_docs    = (cobertura_docs or {}).get(tk, 0)
-
-        # Fundamentos por empresa agora vêm do dossiê determinístico
-        # O dossiê, os múltiplos e as demonstrações alimentam a leitura histórica,
-        # a qualidade dos resultados e a síntese consolidada do portfólio.
-
-        # ── RAG: recupera chunks CVM para este ticker ─────────────────────────
-        rag_ctx = ""
-        rag_stats: dict = {}
-        if n_docs > 0:
-            prog.progress((idx + 1) / len(items),
-                          text=f"Buscando docs CVM para {tk}…")
-            try:
-                # Janela maior (48m) e mais candidatos: a priorização por sinal em
-                # format_rag_context garante Fato Relevante/Resultados no contexto.
-                chunks, rag_stats = retrieve_chunks(tk, top_k_total=90, months_back=48)
-                rag_ctx = format_rag_context(chunks, max_chars=12000)
-            except Exception as exc_rag:
-                rag_ctx = ""
-                rag_stats = {"mode": "error", "error": str(exc_rag)}
-
-        prog.progress((idx + 1) / len(items), text=f"LLM: {tk}…")
-        # Relatório institucional EXCLUSIVO desta aba. Reusa o dossiê, RAG,
-        # loaders e provedores existentes sem tocar nos prompts do gate, Score,
-        # análise individual B3 ou Empresas Americanas.
-        dossie: dict = {}
-        # Mesmo veredito da Inteligência dos Ativos (caso DIRR3, 10/2026).
-        try:
-            av_regras = veredito.avaliar_acao_b3(tk, it.get("nome"), it.get("setor"))
-        except Exception as exc_av:
-            av_regras = None
-            erros.append(f"{tk}: avaliação por regras indisponível ({type(exc_av).__name__}).")
-        try:
-            _ctx_emp = (
-                f"{portfolio_ctx} Empresa avaliada: {nome_} | setor {setor_} / "
-                f"segmento {seg_}. Peso atual na carteira: {peso_pct_:.1f}% | "
-                + (_texto_nota("score quantitativo", score_)
-                   if not it.get("score_sem_par")
-                   else "score quantitativo sem par comparável (única empresa do segmento)")
-                + f" | alpha vs Selic {alpha_:+.1f}%."
-                + _web_ctx_da_empresa(tk, web_sinal)
-                + veredito.regra_relatorio(av_regras, tk)
-            )
-            analise, dossie = generate_company_portfolio_report(
-                tk,
-                df_fin=(dre_batch or {}).get(tk),
-                df_mult=(mult_batch or {}).get(tk),
-                macro_hist=macro_hist,
-                portfolio_tickers=[item.get("ticker", "") for item in items],
-                rag_context=rag_ctx,
-                portfolio_context=_ctx_emp,
-                conjuntura=conjuntura_da_empresa("b3", tk, it.get("setor"),
-                                                 as_of=corte_conjuntura),
-                detalhe_armazem=detalhes.setdefault(
-                    str(tk).upper(), get_b3_warehouse_detail([tk])),
-            )
-        except Exception as exc:
-            # Tela e lista de erros recebem o motivo em categoria; o texto da
-            # exceção (HTTP, id de requisição, organização) fica só no log.
-            _motivo = motivo_falha_llm(exc, f"relatório da carteira B3 ({tk})")
-            falha_de_acao(f"{tk}: relatório não gerado.", exc)
-            erros.append(f"{tk}: relatório não gerado — {_motivo}.")
-            from core.llm_b3 import _fallback_empresa
-            analise = _fallback_empresa(tk, peso_pct_)
-        else:
-            if int(analise.get("confianca") or 0) == 0:
-                erros.append(f"{tk}: relatório institucional não gerado — exibindo fallback neutro.")
-        # O fallback neutro também respeita o teto.
-        analise = veredito.coerente(analise, av_regras)
-
-        items_analisados.append({
-            "ticker":     tk,
-            "nome":       nome_,
-            "peso_pct":   peso_pct_,
-            "score":      score_,
-            "alpha_selic": alpha_,
-            "analise":    analise,
-            "dossie":     dossie,
-            "n_docs":     n_docs,
-            "rag_stats":  rag_stats,
-        })
-        prog.progress((idx + 1) / len(items), text=f"Analisado: {tk}")
-
-    prog.empty()
-
-    # Análise consolidada do portfólio
-    with st.spinner("Gerando relatório consolidado do portfólio…"):
-        try:
-            port_analise = analyze_portfolio_report(
-                items_analisados, macro_hist, web_context=web_context,
-                conjuntura=conjuntura_da_carteira("b3", items, as_of=corte_conjuntura),
-                detalhe_armazem=detalhe_do_consolidado(detalhes, items_analisados),
-            )
-            if int(port_analise.get("confianca_media") or 0) == 0:
-                # _parse_json caiu no fallback (resposta da LLM não era JSON válido).
-                erros.append("Relatório consolidado: resposta da LLM não pôde ser "
-                             "interpretada (JSON inválido).")
-        except Exception as exc:
-            _motivo = motivo_falha_llm(exc, "relatório consolidado da carteira B3")
-            falha_de_acao("Análise de portfólio não gerada.", exc)
-            erros.append(f"Relatório consolidado: não gerado — {_motivo}.")
-            from core.llm_b3 import _fallback_portfolio
-            port_analise = _fallback_portfolio()
-
-    # Redistribuição de pesos — modelo único (quanti + quali + evidência web)
-    pesos_novos = redistribuir_pesos(items_analisados, sinal_web=web_sinal)
-
-    return {
-        "items_analisados": items_analisados,
-        "port_analise":     port_analise,
-        "pesos_novos":      pesos_novos,
-        "web_sinal":        web_sinal or {},
-        "erros":            erros,
-    }
+    try:
+        return _analise_llm.executar(
+            items, macro_hist, mult_batch, dre_batch,
+            cobertura_docs=cobertura_docs, web_context=web_context,
+            web_sinal=web_sinal, progresso=_progresso, ao_falhar=falha_de_acao,
+        )
+    finally:
+        prog.empty()
+        for ctx in espera:
+            ctx.__exit__(None, None, None)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

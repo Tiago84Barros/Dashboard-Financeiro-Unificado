@@ -36,7 +36,10 @@ def test_falha_do_provedor_nao_vaza_a_excecao_e_fica_no_log(caplog):
     assert "log do app" in texto
     registro = [r for r in caplog.records if r.name == "core.llm_falha"]
     assert registro and "chat do ativo PETR4" in registro[0].getMessage()
-    assert registro[0].exc_info is not None
+    # O filtro de segredos (o logger roda dentro da API web) achata o
+    # rastreio na própria mensagem: o tipo e o texto ficam no log, com a
+    # credencial mascarada.
+    assert "RuntimeError: Todos os provedores LLM falharam" in registro[0].getMessage()
 
 
 def test_falha_classifica_o_motivo_sem_repetir_o_texto():

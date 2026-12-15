@@ -44,7 +44,9 @@ def test_motivo_falha_registra_o_detalhe_no_log(caplog):
     with caplog.at_level(logging.ERROR, logger="core.llm_falha"):
         motivo = motivo_falha_llm(RuntimeError(SEGREDO), "teste")
     assert "org-segredo" not in motivo
-    assert any(r.exc_info and "org-segredo" in str(r.exc_info[1])
+    # O filtro de segredos achata o rastreio na mensagem: o detalhe continua
+    # no log do operador, só fora da tela.
+    assert any("RuntimeError: " in r.getMessage() and "org-segredo" in r.getMessage()
                for r in caplog.records)
 
 
@@ -69,7 +71,8 @@ def test_relatorios_nao_interpolam_a_excecao_da_llm():
     # leitura da carteira salva) -- ficam relatados fora do escopo.
     for rel in ("views/analise_portfolio_b3.py", "views/analise_portfolio_us.py",
                 "core/portfolio_report_b3.py", "core/portfolio_report_us.py",
-                "core/dossie_b3.py"):
+                "core/dossie_b3.py", "core/analise_portfolio_b3_llm.py",
+                "core/analise_portfolio_us_llm.py"):
         fonte = (_RAIZ / rel).read_text(encoding="utf-8")
         assert "erro LLM" not in fonte and "str(exc)[:200]" not in fonte, rel
         assert "LLM indisponível: {exc}" not in fonte, rel
