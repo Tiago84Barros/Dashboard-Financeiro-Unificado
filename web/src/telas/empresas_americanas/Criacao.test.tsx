@@ -355,7 +355,8 @@ describe("AbaCriacao", () => {
     rotas["/api/empresas-americanas/criacao/rodar"] = () => new Promise<Resposta>((ok) => { soltar = ok })
     render(<AbaCriacao />)
     fireEvent.click(await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ }))
-    expect(screen.getByRole("status")).toHaveTextContent("Pode levar alguns minutos.")
+    // Pelo texto: sob carga, outro status ("Carregando…") pode estar na tela junto.
+    expect((await screen.findByText(/Pode levar alguns minutos\./)).closest('[role="status"]')).not.toBeNull()
     expect(screen.getByRole("button", { name: /Rodar Criação de Portfólio/ })).toBeDisabled()
     await act(async () => soltar({ ok: false, status: 422, corpo: { detail: "Parâmetro inválido: n." } }))
     expect(await screen.findByRole("alert")).toHaveTextContent("Parâmetro inválido: n.")
