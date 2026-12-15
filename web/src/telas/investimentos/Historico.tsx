@@ -14,6 +14,10 @@ import type { BasePorAtivo, EvolucaoHist, HistoricoInvest, PontoSnapshot, Posica
 import { valorKpi } from "./valorKpi"
 
 const suave = { color: "var(--texto-suave)" }
+const avisosSemDestaque = new Set([
+  "tela.investimentos.vendas_sem_custo_pre_extrato",
+  "tela.investimentos.valor_investido_sem_custo_em_fotos",
+])
 const estiloCampo = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" } as const
 
 interface Opcao { valor: string; rotulo: string; desabilitada?: boolean }
@@ -66,7 +70,7 @@ function PosicaoAnteriorBloco({ p, children }: { p: PosicaoAnterior; children?: 
   ]
   return (
     <details className="mt-4 text-sm">
-      <summary className="cursor-pointer font-semibold">{p.titulo}</summary>
+      <summary className="cursor-pointer font-semibold">Informar custos de compra</summary>
       <p className="mt-2">{p.explicacao}</p>
       {p.pendentes.length > 0 && (
         <div className="mt-2">
@@ -129,12 +133,16 @@ function Evolucao({ e }: { e: EvolucaoHist }) {
       {/* Sob o gráfico não fica letra miúda solta: a legenda do crescimento e a
           procedência dividem o mesmo "Detalhe técnico", fechado. */}
       <Detalhe texto={[e.legenda_crescimento, e.procedencia?.texto ?? ""]} />
-      {e.avisos.map((a) => (
-        <div key={a.codigo + a.texto}>
-          <Avisos avisos={[a.texto]} />
-          {a.legenda && <p className="mt-1 text-xs" style={suave}>{a.legenda}</p>}
-        </div>
-      ))}
+      {e.avisos.map((a) => {
+        const destacar = !avisosSemDestaque.has(a.codigo)
+        if (!destacar && !a.legenda) return null
+        return (
+          <div key={a.codigo + a.texto}>
+            {destacar && <Avisos avisos={[a.texto]} />}
+            {a.legenda && <p className="mt-1 text-xs" style={suave}>{a.legenda}</p>}
+          </div>
+        )
+      })}
       {e.posicao_anterior && <EditorPosicaoAnterior inicial={e.posicao_anterior} Bloco={PosicaoAnteriorBloco} />}
     </Secao>
   )
