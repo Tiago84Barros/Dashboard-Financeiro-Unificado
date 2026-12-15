@@ -1,0 +1,218 @@
+import type { CalculosIA, PremissaIA, ResumoCarteiraIA, TextoTomIA, TomConfrontoIA, VisaoGeralIA } from "./tipos"
+
+// 📊 Visão geral da carteira (etapa 4g2). Só desenha o que a API manda
+// (core.inteligencia_ativos_tela.visao_geral): nenhuma conta de peso, faixa ou alerta mora aqui.
+
+const suave = { color: "var(--texto-suave)" } as const
+const borda = { borderColor: "var(--borda)" } as const
+const COR: Record<TomConfrontoIA, string> = {
+  bom: "var(--cor-positivo)", normal: "var(--texto)", atencao: "var(--cor-alerta)",
+  ruim: "var(--cor-negativo)", mudo: "var(--texto-suave)", info: "var(--cor-info)",
+}
+const th = "px-2 py-1 text-left text-xs font-semibold"
+const td = "px-2 py-1 tabular-nums"
+
+function Cartao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3 rounded-lg border p-3" style={{ ...borda, background: "var(--cartao)" }}>
+      <h5 className="text-sm font-semibold">{titulo}</h5>
+      {children}
+    </div>
+  )
+}
+
+function Vazio({ texto }: { texto: string | null }) {
+  return texto ? <p className="text-sm italic" style={suave}>{texto}</p> : null
+}
+
+function Alertas({ alertas, vazio }: { alertas: TextoTomIA[]; vazio: string | null }) {
+  return (
+    <>
+      {alertas.length > 0 && (
+        <ul className="space-y-1">
+          {alertas.map((a, i) => (
+            <li key={i} className="border-l-4 pl-2 text-sm" style={{ borderColor: COR[a.tom] }}>{a.texto}</li>
+          ))}
+        </ul>
+      )}
+      <Vazio texto={vazio} />
+    </>
+  )
+}
+
+function Subtitulo({ children }: { children: React.ReactNode }) {
+  return <h6 className="pt-1 text-xs font-semibold uppercase tracking-wide" style={suave}>{children}</h6>
+}
+
+function Resumo({ r }: { r: ResumoCarteiraIA }) {
+  return (
+    <Cartao titulo={r.titulo}>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {r.kpis.map((k) => (
+          <div key={k.rotulo} className="rounded-md border p-2.5" style={borda}>
+            <div className="text-xs" style={suave}>{k.rotulo}</div>
+            <div className="text-base font-semibold tabular-nums">{k.valor}</div>
+            {k.detalhe && <div className="text-xs" style={suave}>{k.detalhe}</div>}
+          </div>
+        ))}
+      </div>
+      {r.comparacao.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-5 text-sm">{r.comparacao.map((c, i) => <li key={i}>{c}</li>)}</ul>
+      )}
+
+      <Subtitulo>Alocação atual vs alvo</Subtitulo>
+      {r.alocacao.linhas.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="text-sm">
+            <caption className="sr-only">Alocação vs alvo</caption>
+            <thead><tr style={suave}><th className={th}>Classe</th><th className={th}>Atual</th><th className={th}>Alvo</th><th className={th}>Desvio</th></tr></thead>
+            <tbody>
+              {r.alocacao.linhas.map((l) => (
+                <tr key={l.rotulo} className="border-t" style={borda}>
+                  <td className="px-2 py-1">{l.rotulo}</td>
+                  <td className={td}>{l.atual}</td><td className={td}>{l.alvo}</td>
+                  <td className={td} style={{ color: COR[l.tom] }}>{l.desvio}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {r.alocacao.fora && <p className="text-xs" style={suave}>{r.alocacao.fora}</p>}
+      <Vazio texto={r.alocacao.vazio} />
+
+      <Subtitulo>Concentrações</Subtitulo>
+      {r.concentracoes.length > 0 && (
+        <ul className="space-y-0.5 text-sm">
+          {r.concentracoes.map((c, i) => (
+            <li key={i}><span style={suave}>{c.dimensao}:</span> <b>{c.chave}</b> <span className="tabular-nums">{c.peso}</span> <span className="text-xs" style={suave}>({c.base})</span></li>
+          ))}
+        </ul>
+      )}
+      <Vazio texto={r.concentracoes_vazio} />
+
+      <Subtitulo>Objetivo e estratégia</Subtitulo>
+      <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+        {([["Objetivo", r.objetivo], ["Estratégia", r.estrategia], ["Horizonte", r.horizonte], ["Perfil", r.perfil]] as const).map(([k, v]) => (
+          <div key={k} className="flex gap-2"><dt style={suave}>{k}</dt><dd>{v}</dd></div>
+        ))}
+      </dl>
+
+      <Subtitulo>Cenário</Subtitulo>
+      <p className="text-sm" style={{ color: COR[r.cenario.tom] }}>{r.cenario.texto}</p>
+      {r.cenario.revisao && <p role="note" className="text-sm" style={{ color: "var(--cor-alerta)" }}>⚠️ {r.cenario.revisao}</p>}
+
+      <Subtitulo>Alertas relevantes</Subtitulo>
+      <Alertas alertas={r.alertas} vazio={r.alertas_vazio} />
+
+      <Subtitulo>Próximos eventos</Subtitulo>
+      {r.eventos.length > 0 && (
+        <ul className="space-y-0.5 text-sm">
+          {r.eventos.map((e, i) => <li key={i}><span className="tabular-nums">{e.data}</span> · <b>{e.ticker}</b> · {e.rotulo}</li>)}
+        </ul>
+      )}
+      <Vazio texto={r.eventos_vazio} />
+
+      <Subtitulo>Ativos que merecem revisão</Subtitulo>
+      {r.revisao.length > 0 && (
+        <ul className="space-y-0.5 text-sm">
+          {r.revisao.map((a, i) => (
+            <li key={i}><b>{a.ticker}</b> · <span style={{ color: COR[a.tom] }}>{a.rotulo}</span>{a.motivo && <span style={suave}> — {a.motivo}</span>}</li>
+          ))}
+        </ul>
+      )}
+      <Vazio texto={r.revisao_vazio} />
+    </Cartao>
+  )
+}
+
+function Premissa({ p }: { p: PremissaIA }) {
+  return (
+    <Cartao titulo={p.titulo}>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        {p.grade.map((g) => (
+          <div key={g.rotulo}><dt className="text-xs" style={suave}>{g.rotulo}</dt><dd className="font-semibold">{g.valor}</dd></div>
+        ))}
+      </dl>
+      <ul className="grid gap-1 text-sm sm:grid-cols-2">
+        {p.classes.map((c) => (
+          <li key={c.rotulo}>{c.rotulo}: <span className="tabular-nums">{c.atual}</span> <span className="text-xs" style={suave}>({c.alvo})</span></li>
+        ))}
+      </ul>
+      {p.fora && <p className="text-xs" style={suave}>{p.fora}</p>}
+    </Cartao>
+  )
+}
+
+function Calculos({ c }: { c: CalculosIA }) {
+  return (
+    <Cartao titulo={c.titulo}>
+      <Alertas alertas={c.alertas} vazio={c.alertas_vazio} />
+      <div className="overflow-x-auto">
+        <table className="text-sm">
+          <caption className="sr-only">Alocação por classe</caption>
+          <thead>
+            <tr style={suave}>
+              <th className={th}>Classe</th><th className={th}>Atual</th><th className={th}>Alvo</th><th className={th}>Faixa</th>
+              <th className={th}>Diferença</th><th className={th}>Acima</th><th className={th}>Abaixo</th><th className={th}>Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {c.alocacao.map((a) => (
+              <tr key={a.rotulo} className="border-t" style={borda}>
+                <td className="px-2 py-1">{a.rotulo}</td>
+                <td className={td}>{a.atual}</td><td className={td}>{a.alvo}</td><td className={td}>{a.faixa}</td>
+                <td className={td}>{a.diferenca}</td><td className={td}>{a.overweight}</td><td className={td}>{a.underweight}</td>
+                <td className="px-2 py-1 font-semibold" style={{ color: COR[a.tom] }}>{a.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {c.concentracao.map((k) => (
+          <div key={k.rotulo} className="rounded-md border p-2.5" style={borda}>
+            <div className="text-xs" style={suave}>{k.rotulo}</div>
+            <div className="text-sm font-semibold tabular-nums">{k.valor}</div>
+            <div className="text-xs" style={suave}>{k.detalhe}</div>
+          </div>
+        ))}
+      </div>
+    </Cartao>
+  )
+}
+
+export function VisaoGeral({ v }: { v: VisaoGeralIA }) {
+  return (
+    <details className="rounded-lg border" style={borda}>
+      <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">{v.titulo}</summary>
+      <div className="space-y-3 px-3 pb-3">
+        <Resumo r={v.resumo} />
+        <Premissa p={v.premissa} />
+        {v.calculos && <Calculos c={v.calculos} />}
+        {v.tabela.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="text-sm">
+              <caption className="sr-only">Ativos da carteira</caption>
+              <thead>
+                <tr style={suave}>
+                  <th className={th}>Ativo</th><th className={th}>Papel principal</th><th className={th}>Peso</th>
+                  <th className={th}>Classe vs alvo</th><th className={th}>Ação a considerar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {v.tabela.map((t) => (
+                  <tr key={t.ativo} className="border-t" style={borda}>
+                    <td className="px-2 py-1 font-semibold">{t.ativo}</td><td className="px-2 py-1">{t.papel}</td>
+                    <td className={td}>{t.peso}</td><td className={td}>{t.classe_vs_alvo}</td>
+                    <td className="px-2 py-1" style={{ color: COR[t.tom] }}>{t.acao}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </details>
+  )
+}

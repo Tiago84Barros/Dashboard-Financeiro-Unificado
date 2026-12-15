@@ -2758,6 +2758,10 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "da economia mexe com este ativo' e 'Se vender, por qual trocar?', que mostra "
                 "o que o substituto tem de melhor e de pior, com os números dos dois lados "
                 "(recomendacao.diferencas, a mesma conta do confronto)",
+                "Na versão web (etapa 4g2), a 📊 Visão geral da carteira vem recolhida logo "
+                "depois do confronto, com o resumo, a premissa, os cálculos e a tabela dos "
+                "ativos montados por core/inteligencia_ativos_tela.py::visao_geral; ela não "
+                "grava a foto no histórico, e por isso não mostra o 'Desde a última análise'",
             ),
             "A primeira pergunta é 'como está a minha carteira?'. O resumo responde isso de "
             "cara; o detalhe fica fechado até ser pedido.",
@@ -2791,7 +2795,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
             "com a conclusão e os motivos.",
             (
                 "core/inteligencia_ativos/confronto_modelo.py (puro); a tela é "
-                "views/inteligencia_ativos.py::_render_confronto",
+                "views/inteligencia_ativos.py::_render_confronto e, na versão web, os mesmos "
+                "textos saem de core/inteligencia_ativos_tela.py::confronto",
                 "A qualidade dos dois lados usa a mesma régua: a avaliação por regras da "
                 "Inteligência (veredito.avaliar_ativo); os 25 maiores pesos do modelo fora da "
                 "carteira são avaliados",
@@ -2890,7 +2895,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
         ),
     },
     notes=(
-        "O confronto com o modelo, a visão geral e a análise detalhada com o Portfolio Fit ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "A análise detalhada com o Portfolio Fit fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; o confronto com o modelo e a visão geral já estão na versão web.",
     ),
 )
 
