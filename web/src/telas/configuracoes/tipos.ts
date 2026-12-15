@@ -98,6 +98,8 @@ export interface ItemRestricao {
   contexto: string
   pr_url: string
   nota_triagem: string
+  /** Decisão vigente para o formulário: `em_pr` e status fora da lista aparecem como "aberta". */
+  decisao: string
 }
 
 /** Opção de filtro: `valores` vazio não filtra. */
@@ -106,7 +108,7 @@ export interface OpcaoFiltro {
   valores: string[]
 }
 
-/** Fila da 🧭 Restrições (`/api/configuracoes/restricoes`), só leitura. */
+/** Fila da 🧭 Restrições (`/api/configuracoes/restricoes`). A leitura não grava; a decisão vai por `decidirRestricao`. */
 export interface Restricoes {
   fontes: { nome: string; estado: string; ok: boolean }[]
   lido_em: string
@@ -118,7 +120,15 @@ export interface Restricoes {
   filtro: FiltroRestricoes
   /** Já filtrados pela API (`painel.filtrar`, a mesma função do Streamlit). */
   itens: ItemRestricao[]
+  /** Opções da "Decisão", com a explicação de `painel.DECISAO_EXPLICACAO`. */
+  decisoes: { status: string; texto: string }[]
 }
+
+/** Corpo de `POST /api/configuracoes/restricoes/decidir`. */
+export interface CorpoDecisao { impressao: string; status: string; observacao?: string }
+
+/** Resposta da decisão: `destinos` diz, por destino (log local, nuvem), o que houve. */
+export interface RespostaDecisao { ok: boolean; mensagem: string; destinos: Record<string, string> }
 
 export interface FiltroRestricoes {
   natureza: string

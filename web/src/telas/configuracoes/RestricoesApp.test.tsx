@@ -9,7 +9,7 @@ const item = (p: Partial<ItemRestricao>): ItemRestricao => ({
   situacao: "🔴 Pendente", mensagem: "Sem dado de teste.", mensagem_partes: [{ texto: "Sem dado de teste.", negrito: false }],
   entidade: "", modulo: "views.tela_a", codigo: "tela.a.sem_dado", ocorrencias: 3, ocorrencias_14d: 2,
   primeira_vez: "01/12/2026 09:00", ultima_vez: "10/12/2026 09:00", reincidente: false, contexto: "",
-  pr_url: "", nota_triagem: "", ...p,
+  pr_url: "", nota_triagem: "", decisao: "aberta", ...p,
 })
 
 const r1 = item({
@@ -24,7 +24,7 @@ const e1 = item({
   codigo: "", modulo: "", pr_url: "https://example.test/pr/1",
 })
 const d1 = item({ impressao: "d1", natureza: "Detalhe técnico", tom: "info", status: "legitima", status_rotulo: "Aceita",
-                  situacao: "🟢 Aceita", codigo: "tela.a.detalhe" })
+                  situacao: "🟢 Aceita", codigo: "tela.a.detalhe", decisao: "legitima" })
 
 const ABERTO = "Em aberto (Pendente, Em análise, Correção em PR)"
 const base: Omit<Restricoes, "itens" | "filtro"> = {
@@ -45,6 +45,12 @@ const base: Omit<Restricoes, "itens" | "filtro"> = {
     telas: ["Todas", "Tela A", "Tela B"],
   },
   total: 3,
+  decisoes: [
+    { status: "aberta", texto: "Pendente — texto de teste." },
+    { status: "incerta", texto: "Em análise — texto de teste." },
+    { status: "legitima", texto: "Aceita — texto de teste." },
+    { status: "resolvida", texto: "Resolvida — texto de teste." },
+  ],
 }
 
 /** Servidor falso: devolve a fila que a API filtraria e guarda cada URL pedida. */
@@ -65,7 +71,7 @@ function servidor(responder: (q: URLSearchParams) => ItemRestricao[],
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
-describe("🧭 Restrições (só leitura)", () => {
+describe("🧭 Restrições", () => {
   it("mostra fontes, contagens e a fila padrão com a ficha do primeiro item", async () => {
     const pedidos = servidor(() => [r1, e1])
     render(<RestricoesApp />)
@@ -92,7 +98,7 @@ describe("🧭 Restrições (só leitura)", () => {
     expect(ficha).toHaveTextContent("AAAA3")
     expect(ficha).toHaveTextContent("Nota sintética.")
     expect(ficha).toHaveTextContent("reincidente")
-    expect(screen.getByText(/continuam no modo legado \(Streamlit\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Claude Code continua no modo legado \(Streamlit\)/)).toBeInTheDocument()
   })
 
   it("clicar numa linha troca a ficha; texto com HTML aparece como texto", async () => {
@@ -221,5 +227,102 @@ describe("🧭 Restrições (só leitura)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "Restrições indisponíveis (OperationalError)." }), { status: 503 })))
     render(<RestricoesApp />)
     expect(await screen.findByRole("alert")).toHaveTextContent("Restrições indisponíveis (OperationalError).")
+  })
+})
+
+/** A fila do `servidor` mais o token e a rota da decisão; guarda cada corpo enviado. */
+function servidorComDecisao(fila: () => ItemRestricao[], responder: (corpo: Record<string, unknown>) => Response) {
+  const pedidos = servidor(fila)
+  const leitura = globalThis.fetch as typeof fetch
+  const corpos: Record<string, unknown>[] = []
+  const cabecalhos: Record<string, string>[] = []
+  vi.stubGlobal("fetch", vi.fn(async (entrada: string, init?: RequestInit) => {
+    const url = new URL(entrada)
+    if (url.pathname === "/api/chat/token") {
+      return new Response(JSON.stringify({ cabecalho: "X-App4-Token", token: "token-de-teste" }), { status: 200 })
+    }
+    if (url.pathname === "/api/configuracoes/restricoes/decidir") {
+      expect(init?.method).toBe("POST")
+      cabecalhos.push(init?.headers as Record<string, string>)
+      const corpo = JSON.parse(String(init?.body))
+      corpos.push(corpo)
+      return responder(corpo)
+    }
+    return leitura(entrada)
+  }))
+  return { pedidos, corpos, cabecalhos }
+}
+
+const resposta = (corpo: object) => new Response(JSON.stringify(corpo), { status: 200 })
+
+describe("🧭 Restrições → Registrar decisão", () => {
+  it("o formulário abre na decisão vigente, com as opções e a explicação da API", async () => {
+    servidor(() => [r1, e1, d1])
+    render(<RestricoesApp />)
+    await screen.findByRole("table")
+    const form = screen.getByRole("form", { name: "Decisão sobre o item" })
+    const decisao = within(form).getByLabelText("Decisão")
+    expect(decisao).toHaveValue("aberta")
+    expect(within(decisao).getAllByRole("option").map((o) => o.textContent)).toEqual(base.decisoes.map((d) => d.texto))
+    expect(within(form).getByLabelText("Observação (opcional)")).toHaveAttribute("maxLength", "400")
+    // "Correção em PR" não é decisão: o item aparece como Pendente, igual ao Streamlit.
+    fireEvent.click(screen.getByText("<b>não é HTML</b>"))
+    expect(within(screen.getByRole("form", { name: "Decisão sobre o item" })).getByLabelText("Decisão")).toHaveValue("aberta")
+    fireEvent.click(screen.getAllByText("Sem dado de teste.")[0])
+    expect(within(screen.getByRole("form", { name: "Decisão sobre o item" })).getByLabelText("Decisão")).toHaveValue("legitima")
+  })
+
+  it("grava com token, mostra o resultado e relê a fila sem o cache", async () => {
+    const { pedidos, corpos, cabecalhos } = servidorComDecisao(() => [r1, e1],
+      () => resposta({ ok: true, mensagem: "Decisão registrada — local: ok; nuvem: ok", destinos: { local: "ok", nuvem: "ok" } }))
+    render(<RestricoesApp />)
+    await screen.findByRole("table")
+    const form = screen.getByRole("form", { name: "Decisão sobre o item" })
+    fireEvent.change(within(form).getByLabelText("Decisão"), { target: { value: "legitima" } })
+    fireEvent.change(within(form).getByLabelText("Observação (opcional)"), { target: { value: "  Limitação conhecida.  " } })
+    const lidos = pedidos.length
+    fireEvent.click(within(form).getByRole("button", { name: "Registrar decisão" }))
+
+    expect(await screen.findByText("Decisão registrada — local: ok; nuvem: ok")).toBeInTheDocument()
+    expect(corpos).toEqual([{ impressao: "r1", status: "legitima", observacao: "Limitação conhecida." }])
+    expect(cabecalhos[0]["X-App4-Token"]).toBe("token-de-teste")
+    await waitFor(() => expect(pedidos.length).toBeGreaterThan(lidos))
+    expect(pedidos[pedidos.length - 1].searchParams.get("recarregar")).toBe("true")
+    // O formulário volta limpo depois de gravar.
+    await waitFor(() => expect(screen.getByLabelText("Observação (opcional)")).toHaveValue(""))
+  })
+
+  it("sem observação, o campo nem vai no corpo", async () => {
+    const { corpos } = servidorComDecisao(() => [r1],
+      () => resposta({ ok: true, mensagem: "Decisão registrada — local: ok", destinos: { local: "ok" } }))
+    render(<RestricoesApp />)
+    await screen.findByRole("table")
+    fireEvent.change(screen.getByLabelText("Observação (opcional)"), { target: { value: "   " } })
+    fireEvent.click(screen.getByRole("button", { name: "Registrar decisão" }))
+    await screen.findByText("Decisão registrada — local: ok")
+    expect(corpos).toEqual([{ impressao: "r1", status: "aberta" }])
+  })
+
+  it("nada gravado vira alerta, sem reler a fila, e o texto digitado fica", async () => {
+    const { pedidos } = servidorComDecisao(() => [r1],
+      () => resposta({ ok: false, mensagem: "A decisão não foi gravada: local: erro de teste", destinos: { local: "erro de teste" } }))
+    render(<RestricoesApp />)
+    await screen.findByRole("table")
+    fireEvent.change(screen.getByLabelText("Observação (opcional)"), { target: { value: "Motivo." } })
+    const lidos = pedidos.length
+    fireEvent.click(screen.getByRole("button", { name: "Registrar decisão" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("A decisão não foi gravada: local: erro de teste")
+    expect(pedidos.length).toBe(lidos)
+    expect(screen.getByLabelText("Observação (opcional)")).toHaveValue("Motivo.")
+  })
+
+  it("API recusando o pedido mostra o erro; trocar de item limpa o recado", async () => {
+    servidorComDecisao(() => [r1, e1], () => new Response(JSON.stringify({ detail: [] }), { status: 422 }))
+    render(<RestricoesApp />)
+    await screen.findByRole("table")
+    fireEvent.click(screen.getByRole("button", { name: "Registrar decisão" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("A API respondeu 422.")
+    fireEvent.click(screen.getByText("<b>não é HTML</b>"))
+    expect(screen.queryByRole("alert")).toBeNull()
   })
 })

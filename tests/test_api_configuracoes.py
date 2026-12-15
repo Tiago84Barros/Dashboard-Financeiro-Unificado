@@ -411,7 +411,9 @@ def test_restricoes_nao_aceitam_escrita(restricoes):
 
 
 def test_api_das_restricoes_nunca_decide_nem_grava():
-    """A decisão (``painel.decidir``) e a gravação do log seguem no Streamlit."""
+    """A leitura da fila não decide nem grava: a decisão só passa pela rota
+    com token (``api.restricoes_acoes``), e a gravação do log fica no
+    sincronizador."""
     proibidos = {"decidir", "nota_admin", "gravar_json", "gravar_cloud", "marcar",
                  "STATUS_DECIDIVEIS", "prompt_claude_code"}
     raiz = Path(__file__).parents[1]
@@ -421,3 +423,13 @@ def test_api_das_restricoes_nunca_decide_nem_grava():
         nomes |= {n.attr for n in ast.walk(arvore) if isinstance(n, ast.Attribute)}
         nomes |= {a.name for n in ast.walk(arvore) if isinstance(n, ast.ImportFrom) for a in n.names}
         assert not (nomes & proibidos), (arquivo, nomes & proibidos)
+    # Quem chama ``decidir`` na API é só o módulo da ação.
+    chamam = []
+    for arquivo in sorted((raiz / "api").rglob("*.py")):
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+               and n.func.attr == "decidir" and isinstance(n.func.value, ast.Name)
+               and n.func.value.id in ("painel", "lacunas_painel")
+               for n in ast.walk(arvore)):
+            chamam.append(arquivo.relative_to(raiz).as_posix())
+    assert chamam == ["api/restricoes_acoes.py"], chamam

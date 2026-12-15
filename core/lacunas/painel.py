@@ -46,6 +46,15 @@ STATUS_ROTULO = {
 }
 STATUS_DECIDIVEIS = ("aberta", "incerta", "legitima", "resolvida")
 
+#: O que cada decisao faz com o item, no seletor "Decisao" das duas telas
+#: (Streamlit e web). A ordem e a de ``STATUS_DECIDIVEIS``.
+DECISAO_EXPLICACAO = {
+    "aberta": "Pendente — precisa de correção; fica na fila do corretor diário.",
+    "incerta": "Em análise — volta à fila com prioridade reduzida.",
+    "legitima": "Aceita — limitação conhecida, nada a corrigir; sai da fila.",
+    "resolvida": "Resolvida — corrigida; reabre sozinha se voltar a aparecer.",
+}
+
 #: Arquivo de view -> nome da tela como aparece na barra lateral.
 _TELAS = {
     "views/dashboard_geral.py": "Dashboard Geral",

@@ -490,12 +490,7 @@ def _render_decisao(item: dict) -> None:
     chave = item["impressao"][:12]
     opcoes = list(painel.STATUS_DECIDIVEIS)
     atual = item["status"] if item["status"] in opcoes else "aberta"
-    explicacao = {
-        "aberta": "Pendente — precisa de correção; fica na fila do corretor diário.",
-        "incerta": "Em análise — volta à fila com prioridade reduzida.",
-        "legitima": "Aceita — limitação conhecida, nada a corrigir; sai da fila.",
-        "resolvida": "Resolvida — corrigida; reabre sozinha se voltar a aparecer.",
-    }
+    explicacao = painel.DECISAO_EXPLICACAO
     with st.container(border=True):
         with st.form(f"cfg_restr_form_{chave}"):
             novo = st.selectbox("Decisão", opcoes, index=opcoes.index(atual),

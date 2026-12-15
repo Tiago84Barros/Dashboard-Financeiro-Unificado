@@ -24,6 +24,7 @@ from api.telas import (
     configuracoes_estrategia,
     configuracoes_geral,
     configuracoes_importacao,
+    configuracoes_restricoes,
     configuracoes_seguranca,
     controle_cnpj,
     controle_cnpj_gravacao,
@@ -54,6 +55,7 @@ ROTEADORES: list[APIRouter] = [
     controle_financeiro_ipca.router,
     controle_cnpj_gravacao.router,
     controle_financeiro_cartao.router,
+    configuracoes_restricoes.router,
     seguranca_escrita.router, chat.router,
 ]
 

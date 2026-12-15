@@ -233,6 +233,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/configuracoes/investimentos/preco-medio/apagar",
                                 "/api/configuracoes/investimentos/preco-medio/salvar",
                                 "/api/configuracoes/portfolio-global/alocacao/salvar",
+                                "/api/configuracoes/restricoes/decidir",
                                 "/api/configuracoes/seguranca/excluir-conta",
                                 "/api/configuracoes/seguranca/senha"]
 
