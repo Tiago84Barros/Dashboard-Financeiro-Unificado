@@ -7,7 +7,7 @@ import { Secao } from "@/kit/Secao"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { corDoTom } from "@/lib/tons"
 import { buscarAnaliseDesempenho } from "./api"
-import type { CartaoCategoria, DesempenhoInvest, LinhaMetodologia, PeriodoCategoria } from "./tipos"
+import type { CartaoCategoria, DesempenhoInvest, LinhaMetodologia, PeriodoCategoria, SubabaClasse } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const estiloCampo = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" } as const
@@ -85,13 +85,18 @@ function Conteudo({ d }: { d: DesempenhoInvest }) {
   )
 }
 
-/** Análise › Visão Geral: Desempenho por Categoria (`views/investimentos.py`, retorno de preço das posições atuais). */
-export function AnaliseDesempenho() {
+/**
+ * Análise › Visão Geral: Desempenho por Categoria (`views/investimentos.py`, retorno de preço das posições atuais).
+ *
+ * Com `subaba`, a mesma seção nas subabas de classe: a API devolve o payload
+ * recortado às categorias da classe (anotação do usuário, 15/12/2026).
+ */
+export function AnaliseDesempenho({ subaba }: { subaba?: SubabaClasse } = {}) {
   const [periodo, gravar] = useFiltroUrl("periodo_cat", "12M", CHAVES)
   const [periodos, setPeriodos] = useState<PeriodoCategoria[]>(PERIODOS_FIXOS)
-  const buscar = () => buscarAnaliseDesempenho(periodo).then((d) => { if (d.periodos.length) setPeriodos(d.periodos); return d })
+  const buscar = () => buscarAnaliseDesempenho(periodo, subaba).then((d) => { if (d.periodos.length) setPeriodos(d.periodos); return d })
   return (
-    <Secao titulo="📈 Desempenho por Categoria">
+    <Secao titulo={subaba ? "📈 Oscilação no período" : "📈 Desempenho por Categoria"}>
       <div role="group" aria-label="Período" className="mb-3 flex flex-wrap items-center gap-1">
         <span className="mr-1 text-xs" style={suave}>Período</span>
         {periodos.map((p) => (

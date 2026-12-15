@@ -719,3 +719,29 @@ def test_exterior_erro_da_fonte_vira_confronto_em_erro(monkeypatch):
 
 def test_subaba_exterior_disponivel():
     assert next(s for s in ip.SUBABAS_ANALISE if s["id"] == "exterior")["disponivel"] is True
+
+
+# ── Oscilação por subaba de classe (anotação do usuário, 15/12/2026) ─────────
+
+def test_desempenho_por_subaba_recorta_o_mesmo_calculo(monkeypatch):
+    chamadas = []
+    _desempenho_falsos(monkeypatch, chamadas)
+    cheio = ip.montar_analise_desempenho("12M")
+    nomes_cheio = {s["nome"] for s in cheio["series"]}
+    for subaba, nomes in ip.dt.CATEGORIAS_DA_SUBABA.items():
+        p = ip.montar_analise_desempenho("12M", subaba)
+        assert set(p) == set(cheio)
+        assert {s["nome"] for s in p["series"]} == nomes_cheio & set(nomes)
+        # mesma conta: o número de cada categoria é o do payload cheio
+        for s in p["series"]:
+            original = next(x for x in cheio["series"] if x["nome"] == s["nome"])
+            assert s["final_texto"] == original["final_texto"] and s["visivel"] is True
+    assert len(chamadas) == 1  # as subabas saem do cache do payload cheio
+    assert ip.montar_analise_desempenho("12M", "inexistente") == cheio
+
+
+def test_desempenho_por_subaba_nao_suja_o_cache(monkeypatch):
+    _desempenho_falsos(monkeypatch)
+    antes = ip.montar_analise_desempenho("12M")
+    ip.montar_analise_desempenho("12M", "acoes")
+    assert ip.montar_analise_desempenho("12M") == antes

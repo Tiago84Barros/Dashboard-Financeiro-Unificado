@@ -138,14 +138,15 @@ def test_analise_503_pelo_montador_de_verdade(monkeypatch, rota):
 def test_desempenho_repassa_o_periodo_e_nao_aceita_escrita(monkeypatch):
     visto = []
 
-    def monta(periodo=None):
-        visto.append(periodo)
+    def monta(periodo=None, subaba=None):
+        visto.append((periodo, subaba))
         return {"tem_series": False, "avisos": []}
     monkeypatch.setattr(investimentos, "montar_analise_desempenho", monta)
     r = cliente.get("/api/investimentos/analise/desempenho", params={"periodo": "24M"})
     assert r.status_code == 200 and r.json() == {"tem_series": False, "avisos": []}
     cliente.get("/api/investimentos/analise/desempenho")
-    assert visto == ["24M", None]
+    cliente.get("/api/investimentos/analise/desempenho", params={"periodo": "6M", "subaba": "fiis"})
+    assert visto == [("24M", None), (None, None), ("6M", "fiis")]
     assert cliente.post("/api/investimentos/analise/desempenho", json={}).status_code == 405
 
 

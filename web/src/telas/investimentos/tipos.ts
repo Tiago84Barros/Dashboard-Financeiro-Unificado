@@ -210,6 +210,8 @@ export interface CartaoCategoria {
   sparkline: { pontos: [number, number][]; zero_y: number | null }
 }
 export interface LinhaMetodologia { categoria: string; retorno: string; inicio: string; cobertos: string; moeda: string; fonte: string }
+/** Subabas de classe da Análise que mostram a oscilação recortada (`CATEGORIAS_DA_SUBABA`). */
+export type SubabaClasse = "acoes" | "fiis" | "tesouro" | "exterior"
 export interface DesempenhoInvest {
   periodos: PeriodoCategoria[]; periodo: string; titulo: string; subtitulo: string
   tem_series: boolean; vazio: string

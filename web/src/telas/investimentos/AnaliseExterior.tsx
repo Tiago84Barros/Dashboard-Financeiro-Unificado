@@ -2,6 +2,7 @@ import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
+import { AnaliseDesempenho } from "./AnaliseDesempenho"
 import { buscarAnaliseExterior } from "./api"
 import { Confronto, Info, Medias } from "./BlocosClasse"
 import { CardDoAtivo } from "./CardDoAtivo"
@@ -31,6 +32,7 @@ function Conteudo({ p }: { p: AnaliseExteriorPayload }) {
           {p.cards.map((c) => <CardDoAtivo key={c.ticker} c={c} />)}
         </div>
       </Secao>
+      <AnaliseDesempenho subaba="exterior" />
       {p.valuations && <Medias v={p.valuations} />}
       {p.confronto && <Confronto c={p.confronto} />}
       <Avisos avisos={p.avisos} />

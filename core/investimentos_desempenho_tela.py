@@ -482,3 +482,68 @@ def rodape(period_key: str, freq: str) -> str:
     return (f'Período: {PERIODOS[period_key]["label"]}, '
             f'{ROTULO_AMOSTRA[freq]} · toque no nome de uma categoria na legenda para mostrar '
             'ou esconder a linha · cada ativo entra na linha a partir do seu primeiro aporte')
+
+
+# ── recorte por subaba ───────────────────────────────────────────────────────
+
+# Cada subaba de classe da Análise (Ações, FIIs, Tesouro, Exterior) mostra a
+# oscilação só das suas categorias, com a mesma conta da Visão Geral
+# (anotação do usuário, 15/12/2026). Sem Renda Fixa: ela não tem subaba.
+CATEGORIAS_DA_SUBABA: dict[str, tuple[str, ...]] = {
+    "acoes": ("Ações",),
+    "fiis": ("FIIs",),
+    "tesouro": ("Tesouro Direto",),
+    "exterior": ("Empresas Americanas", "ETFs Americanos"),
+}
+TITULO_SUBABA = {
+    "acoes": "Oscilação das ações da carteira",
+    "fiis": "Oscilação dos FIIs da carteira",
+    "tesouro": "Oscilação do Tesouro Direto da carteira",
+    "exterior": "Oscilação do exterior da carteira",
+}
+VAZIO_SUBABA = "Esta classe não tem série de preço neste período."
+
+
+def recorte_da_subaba(payload: dict, subaba: str) -> dict:
+    """O payload do Desempenho por Categoria só com as categorias da ``subaba``.
+
+    Recorta o JSON já montado (o mesmo do cache), sem refazer conta: as
+    linhas, os pontos, o placar (renumerado), a metodologia e os eventos que
+    caem dentro das datas que sobraram. Todas as linhas do recorte abrem
+    visíveis. Subaba desconhecida devolve o payload como veio.
+    """
+    nomes = CATEGORIAS_DA_SUBABA.get(subaba)
+    if nomes is None:
+        return payload
+    saida = dict(payload)
+    series = [dict(s, visivel=True) for s in payload.get("series", []) if s["nome"] in nomes]
+    pontos = []
+    for p in payload.get("pontos", []):
+        valores = {n: v for n, v in p["valores"].items() if n in nomes}
+        if any(v is not None for v in valores.values()):
+            pontos.append({"data": p["data"], "valores": valores,
+                           "textos": {n: t for n, t in p["textos"].items() if n in nomes}})
+    cartoes = [dict(c) for c in payload.get("cartoes", []) if c["nome"] in nomes]
+    for pos, c in enumerate(cartoes, start=1):
+        c["pos"] = pos
+    eventos = []
+    if pontos:
+        inicio, fim = pontos[0]["data"], pontos[-1]["data"]
+        eventos = [e for e in payload.get("eventos", []) if inicio <= e["data"] <= fim]
+    metodologia = dict(payload.get("metodologia", {}))
+    metodologia["linhas"] = [linha for linha in metodologia.get("linhas", [])
+                            if linha["categoria"] in nomes]
+    tem = bool(series) and bool(pontos)
+    saida.update({
+        "titulo": f"{ICONE} {TITULO_SUBABA[subaba]}",
+        "subtitulo": (f"{TITULO_SUBABA[subaba]}: retorno de preço das posições atuais, "
+                      "com a mesma conta do Desempenho por Categoria da Visão Geral"),
+        "tem_series": tem,
+        "vazio": VAZIO_SUBABA if payload.get("tem_series") else payload.get("vazio", VAZIO),
+        "series": series if tem else [],
+        "pontos": pontos if tem else [],
+        "cartoes": cartoes if tem else [],
+        "eventos": eventos if tem else [],
+        "metodologia": metodologia,
+    })
+    return saida
