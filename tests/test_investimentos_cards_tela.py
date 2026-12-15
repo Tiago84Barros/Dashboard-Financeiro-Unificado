@@ -169,3 +169,13 @@ def test_renda_indisponivel_nao_vira_zero():
     blocos = ct.classes_com_cards([pos], [CLASSE | {"nome": "Ações"}], {}, renda_disponivel=False)
     assert blocos[0]["cabecalho"]["retorno_texto"] == "indisponível"
     assert blocos[0]["cards"][0]["metricas"] == ct.card_ativo(pos, 0.0, False)["metricas"]
+
+
+def test_resumo_marca_peso_valor_e_retorno_em_todos_os_casos():
+    """O cartão enxuto da web mostra só essas três linhas (anotação de 15/12/2026)."""
+    for pos, renda in CASOS.values():
+        resumo = [m["rotulo"] for m in ct.card_ativo(pos, renda)["metricas"] if m["resumo"]]
+        assert resumo[0] == "Peso na carteira"
+        assert resumo[1] == "Valor de mercado atual"
+        assert resumo[2].startswith("Retorno mercado/custo")
+        assert len(resumo) == 3
