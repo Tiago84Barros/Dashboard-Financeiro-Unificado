@@ -129,7 +129,7 @@ function Decisao({ item, opcoes, gravando, enviar }: {
   )
 }
 
-function Fila({ dados, recarregar }: { dados: Restricoes; recarregar: () => void }) {
+function Fila({ dados, versao, recarregar }: { dados: Restricoes; versao: number; recarregar: () => void }) {
   const { itens, total } = dados
   const [escolhido, setEscolhido] = useState<string | null>(null)
   const [gravando, setGravando] = useState(false)
@@ -212,7 +212,9 @@ function Fila({ dados, recarregar }: { dados: Restricoes; recarregar: () => void
         )}
         <Decisao key={`${item.impressao}|${item.decisao}|${rodada}`} item={item} opcoes={dados.decisoes} gravando={gravando} enviar={enviar} />
       </Banda>
-      <ClaudeCode key={item.impressao} impressao={item.impressao} />
+      {/* A versão da fila entra na chave: depois de uma decisão ou de um Recarregar, o pedido
+          é remontado com a situação e a observação novas (e um pedido que falhou é tentado de novo). */}
+      <ClaudeCode key={`${item.impressao}|${versao}`} impressao={item.impressao} />
     </div>
   )
 }
@@ -277,6 +279,7 @@ function Seletor({ rotulo, valor, opcoes, mudar }: { rotulo: string; valor: stri
 
 interface PropsPainel {
   dados: Restricoes
+  versao: number
   filtro: FiltroRestricoes
   texto: string
   atualizando: boolean
@@ -286,7 +289,7 @@ interface PropsPainel {
 }
 
 /** Tudo o que o painel mostra (fontes, cards, opções, total e fila) vem da MESMA resposta. */
-function Painel({ dados, filtro, texto, atualizando, mudar, digitar, recarregar }: PropsPainel) {
+function Painel({ dados, versao, filtro, texto, atualizando, mudar, digitar, recarregar }: PropsPainel) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -326,7 +329,7 @@ function Painel({ dados, filtro, texto, atualizando, mudar, digitar, recarregar 
                      className="rounded-md border px-2 py-1.5" style={{ ...cartao, color: "var(--texto)" }} />
             </label>
           </div>
-          <Fila dados={dados} recarregar={recarregar} />
+          <Fila dados={dados} versao={versao} recarregar={recarregar} />
         </Banda>
       )}
     </div>
@@ -358,13 +361,18 @@ export function RestricoesApp() {
   const recargaFeita = useRef(0)
   // Última resposta boa: fica na tela enquanto a próxima chega (os filtros não somem).
   const [dados, setDados] = useState<Restricoes | null>(null)
+  // Sobe a cada leitura nova da fila; o pedido ao Claude Code é remontado junto.
+  const [versao, setVersao] = useState(0)
 
   const { estado, recarregar: tentarDeNovo } = useDados(() => {
     const reler = recarga > recargaFeita.current
     recargaFeita.current = recarga
     return buscarRestricoes(escolha ?? undefined, reler)
   }, `${recarga}|${JSON.stringify(escolha)}`)
-  if (estado.tipo === "ok" && estado.dados !== dados) setDados(estado.dados)
+  if (estado.tipo === "ok" && estado.dados !== dados) {
+    setDados(estado.dados)
+    setVersao((v) => v + 1)
+  }
 
   const padrao = dados?.filtro ?? null
   const vigente = escolha ?? padrao
@@ -394,7 +402,7 @@ export function RestricoesApp() {
       {/* A falha não esconde o painel já lido: fontes e filtros seguem à mão para mudar o pedido. */}
       {estado.tipo === "erro" && <Falha mensagem={estado.mensagem} tentar={tentarDeNovo} />}
       {dados ? (
-        <Painel dados={dados} filtro={vigente ?? dados.filtro} texto={texto} atualizando={estado.tipo === "carregando"}
+        <Painel dados={dados} versao={versao} filtro={vigente ?? dados.filtro} texto={texto} atualizando={estado.tipo === "carregando"}
                 mudar={mudar} digitar={setTexto} recarregar={() => setRecarga((r) => r + 1)} />
       ) : (
         estado.tipo !== "erro" && <Carregando />

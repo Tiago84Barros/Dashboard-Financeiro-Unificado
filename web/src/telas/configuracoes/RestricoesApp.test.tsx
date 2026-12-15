@@ -133,6 +133,26 @@ describe("🧭 Restrições", () => {
     expect(screen.getByRole("link", { name: "Nova sessão com este item" })).toHaveAttribute("href", "https://claude.example.test/code?prompt=e1")
   })
 
+  it("Recarregar remonta o pedido ao Claude Code: falha anterior é tentada de novo e o texto acompanha a fila", async () => {
+    let chamadas = 0
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const url = new URL(entrada)
+      if (url.pathname === CLAUDE_CODE) {
+        chamadas += 1
+        if (chamadas === 1) return new Response("{}", { status: 500 })
+        return new Response(JSON.stringify({ ...claudeCode("r1"), pedido: `Pedido sintético, leitura ${chamadas}.` }), { status: 200 })
+      }
+      const filtro = { natureza: "Restrição e Erro", situacao: ABERTO, tela: "Todas", busca: "" }
+      return new Response(JSON.stringify({ ...base, filtro, itens: [r1] }), { status: 200 })
+    }))
+    render(<RestricoesApp />)
+    expect(await screen.findByText(/Não deu para montar o pedido/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "↻ Recarregar" }))
+    await waitFor(() => expect(screen.getByTestId("restricoes-pedido-claude")).toHaveTextContent("Pedido sintético, leitura 2."))
+    fireEvent.click(screen.getByRole("button", { name: "↻ Recarregar" }))
+    await waitFor(() => expect(screen.getByTestId("restricoes-pedido-claude")).toHaveTextContent("Pedido sintético, leitura 3."))
+  })
+
   it("Copiar o pedido põe o texto na área de transferência; recusa vira aviso", async () => {
     servidor(() => [r1])
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("negado"))
