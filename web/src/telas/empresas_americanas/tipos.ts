@@ -1,3 +1,4 @@
+import type { ArquivoJson } from "@/kit/BaixarJson"
 import type { GrupoSetor } from "@/kit/GradeSetores"
 import type { PontoCurva, SerieCurva } from "@/kit/GraficoCurvaCapital"
 import type { Tom } from "@/types"
@@ -191,6 +192,8 @@ export interface RevisaoCriacao {
   sem_ativo: string | null
   metas: Record<string, string>[]
   alocacao: DadosAlocacao | null
+  /** "Baixar composição para revisão": nome e conteúdo montados pela API. */
+  exportacao: ArquivoJson
 }
 
 export interface DadosAlocacao {

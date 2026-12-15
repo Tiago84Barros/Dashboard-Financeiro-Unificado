@@ -1,8 +1,9 @@
-"""Rotas que gravam em 🔄 Dados de mercado e 🗄️ Banco de dados. Toda rota exige o token.
+"""Rotas que gravam em 🔄 Dados de mercado, 🗄️ Banco de dados e 🎯 Grau de Confiança.
 
-As funções moram em ``api.diagnosticos_acoes``; aqui só a forma do pedido e o
-código HTTP de cada recusa: 409 quando outra execução está rodando, 422 para
-pedido que a tela não ofereceu, 503 quando o banco não respondeu.
+Toda rota exige o token. As funções moram em ``api.diagnosticos_acoes`` e
+``api.confianca_acoes``; aqui só a forma do pedido e o código HTTP de cada
+recusa: 409 quando outra execução está rodando, 422 para pedido que a tela não
+ofereceu, 503 quando o banco não respondeu.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from typing import Annotated, Any, Literal, TypeVar
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from api import confianca_acoes
 from api import diagnosticos_acoes as acoes
 from api.seguranca_escrita import exigir_token
 
@@ -29,6 +31,10 @@ def _rodar(acao: Callable[[], T]) -> T:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except acoes.Indisponivel as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
+    except confianca_acoes.Ocupado as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except confianca_acoes.Indisponivel as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
 
 
 class Corpo(BaseModel):
@@ -37,6 +43,12 @@ class Corpo(BaseModel):
 
 class Criar(Corpo):
     #: Criar tabela muda o schema do banco: a tela pede confirmação explícita.
+    confirmar: Literal[True]
+
+
+class Medir(Corpo):
+    #: Medir consulta o banco em todas as seções e leva minutos; a tela
+    #: pede confirmação antes de disparar.
     confirmar: Literal[True]
 
 
@@ -59,3 +71,9 @@ def executar(corpo: Executar) -> dict[str, Any]:
 @router.post("/banco/criar-tabelas", dependencies=[Depends(exigir_token)])
 def criar_tabelas(_corpo: Criar) -> dict[str, Any]:
     return _rodar(acoes.criar_tabelas)
+
+
+@router.post("/confianca/medir", dependencies=[Depends(exigir_token)])
+def medir_confianca(_corpo: Medir) -> dict[str, Any]:
+    """"🔄 Medir agora" / "🔄 Recalcular": mede tudo e grava um snapshot novo."""
+    return _rodar(confianca_acoes.medir)

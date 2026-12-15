@@ -78,10 +78,9 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 AVISO_FALHA_INESPERADA = "A Seleção integrada não pôde ser montada agora."
-NOTA_FORA_DA_WEB = (
-    "O download da revisão segue no modo legado (Streamlit), na aba 💼 "
-    "Carteira-modelo da Seleção de FIIs."
-)
+# Nada desta aba fica mais só no Streamlit: o "Baixar composição para revisão" veio para a
+# web no bloco `revisao.exportacao`. Vazia, a nota some da tela.
+NOTA_FORA_DA_WEB = ""
 NOTA_DEMORA = (
     "A montagem testa centenas de combinações e pode levar até um minuto. "
     "O resultado fica guardado por 15 minutos para os mesmos controles."
@@ -381,6 +380,7 @@ def _revisao(review: dict) -> dict:
         "metas_titulo": "Metas por categoria e composição obtida",
         "metas": revisao.linhas_metas(review.get("category_targets") or {}),
         "motivos": [str(m) for m in review.get("reasons") or []],
+        "exportacao": revisao.exportacao(dict(review), chave="fii_review"),
     }
 
 

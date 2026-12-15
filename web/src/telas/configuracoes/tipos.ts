@@ -246,6 +246,9 @@ export interface DetalheJob { icone: string; nome: string; inseridos: number; fa
 export interface RespostaExecucao { tom: "ok" | "alerta" | "erro"; mensagem: string; detalhes: DetalheJob[] }
 
 /** Resposta de "Inicializar pipeline" e de "Criar N tabela(s)"; os erros já vêm mascarados. */
+/** Resposta do "Medir agora" do Grau de Confiança. */
+export interface RespostaMedicao { ok: boolean; medido_em: string; mensagem: string }
+
 export interface RespostaCriacao { ok: boolean; mensagem: string; criadas: string[]; erros: string[] }
 
 export interface CartaoDiag { valor: string; detalhe: string; tom: TomDiag }

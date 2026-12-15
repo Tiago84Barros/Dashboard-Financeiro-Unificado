@@ -1,18 +1,18 @@
 """Roteador da ⚙️ Configurações (`views/configuracoes.py`): as abas que só leem.
 
 Por ora, as abas 🗺️ Mapa do App, 🎯 Grau de Confiança (a última medição
-gravada, sem remedir), 🧭 Restrições (a fila de lacunas, sem decidir, e o pedido do atalho do
-Claude Code de um item),
+gravada; o "Medir agora" é um POST à parte), 🧭 Restrições (a fila de lacunas, sem decidir, e o
+pedido do atalho do Claude Code de um item),
 🔄 Dados de mercado (as fontes do pipeline e o log),
 🗄️ Banco de dados (conexão, capacidade e schema) e
 📚 Documentação (o texto dos fluxogramas e a Visão geral). O que grava mora
 em outros roteadores, atrás do token: a aba Geral em
 ``api/telas/configuracoes_geral.py``, a Segurança em
 ``api/telas/configuracoes_seguranca.py`` e os botões de Dados de mercado
-(inicializar, rodar o pipeline) e de Banco (criar tabelas) em
-``api/telas/configuracoes_acoes.py``. As importações, as decisões de
-Restrições e o "Medir agora" seguem no Streamlit por ora; a decisão de
-13/12/2026 é levá-los à web, um por vez.
+(inicializar, rodar o pipeline), de Banco (criar tabelas) e o "Medir agora"
+do Grau de Confiança em ``api/telas/configuracoes_acoes.py``, e as importações
+em ``api/telas/configuracoes_importacao.py``. As decisões de Restrições seguem
+no Streamlit por ora; a decisão de 13/12/2026 é levá-las à web.
 """
 from __future__ import annotations
 

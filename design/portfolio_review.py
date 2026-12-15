@@ -167,10 +167,6 @@ def render_portfolio_review(result, *, key):
             st.dataframe(pd.DataFrame(_rc.linhas_metas(targets)),
                          hide_index=True, width="stretch")
     # Exportação só da composição visível e das ressalvas: nenhum dado bruto.
-    payload = {"status": "proposta_para_revisao", "can_publish": False,
-               "items": [{"ticker": row["ticker"], "weight": row["weight"]}
-                         for row in result["items"]],
-               "unallocated_weight": result["unallocated_weight"],
-               "reasons": result.get("reasons", []), "category_targets": targets}
-    st.download_button("Baixar composição para revisão", json.dumps(payload, ensure_ascii=False, indent=2),
-                       file_name=f"{key}_composicao.json", mime="application/json", key=f"{key}_download")
+    arquivo = _rc.exportacao(result, chave=key)
+    st.download_button(arquivo["rotulo"], json.dumps(arquivo["conteudo"], ensure_ascii=False, indent=2),
+                       file_name=arquivo["arquivo"], mime="application/json", key=f"{key}_download")

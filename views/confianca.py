@@ -34,7 +34,7 @@ import html
 
 import streamlit as st
 
-from core import confianca_snapshot
+from core import confianca_medicao, confianca_snapshot
 from core.confianca_secao import (
     FAIXA_ALTA,
     FAIXA_MEDIA,
@@ -43,10 +43,8 @@ from core.confianca_secao import (
     confianca_global,
     faixa_do_pct,
     fora_da_nota,
-    relatorio,
     resumo_detalhe,
 )
-from core.user_context import user_cache_data
 
 # Alta/Media/Baixa vinham de uma quarta paleta (#16a34a, #d97706, #dc2626),
 # so desta tela. Sobre a pagina clara o verde e o ambar ficavam escuros
@@ -471,21 +469,6 @@ _SIMBOLO = {True: ("✓", "var(--app-primary)"),
             None: ("—", "var(--app-subtle)")}
 
 
-@user_cache_data(ttl=900, show_spinner=False)
-def _rigor() -> dict:
-    """As três notas na mesma lista de perguntas (A-162).
-
-    Cacheado porque cada motor consulta o banco; o dado muda quando uma safra
-    ou um certificado é republicado, não a cada clique.
-    """
-    from core.validacao_motor import DIMENSOES, comparacao_de_rigor
-    comp = comparacao_de_rigor()
-    return {"dimensoes": list(DIMENSOES),
-            "motores": {classe: {d: (None if p is None else (p.ok, p.detalhe))
-                                 for d, p in dims.items()}
-                        for classe, dims in comp.items()}}
-
-
 def _tabela_rigor_html(dados: dict | None) -> str:
     """Por que as três notas não são comparáveis entre si.
 
@@ -532,24 +515,19 @@ def _tabela_rigor_html(dados: dict | None) -> str:
 
 
 def _medir_e_gravar() -> None:
-    """A medição cara, e o único caminho que a dispara.
+    """A medição cara, e o único caminho que a dispara nesta tela.
 
     Fica atrás do botão porque ``st.tabs`` não adia nada: o Streamlit executa o
     corpo de todas as abas em toda execução do script. Enquanto esta função era
     chamada direto do corpo da tela, abrir Configurações para mexer em qualquer
     outra coisa pagava todas as seções e os três motores.
+
+    A conta mora em ``core.confianca_medicao.medir_e_gravar``, a mesma que o
+    botão da web chama: o rigor é medido de novo a cada clique, nunca servido
+    de cache, nos dois caminhos.
     """
     with st.spinner("Medindo cada seção — isto consulta o banco e demora."):
-        secoes = relatorio()
-        # O rigor é cacheado por 15 min, mas um recálculo pedido à mão quer o
-        # número de agora: servir o cache aqui gravaria no snapshot novo uma
-        # metade velha, e o carimbo diria que as duas são da mesma hora.
-        _rigor.clear()
-        try:
-            rigor = _rigor()
-        except Exception:  # noqa: BLE001
-            rigor = None
-        confianca_snapshot.gravar(secoes, rigor)
+        confianca_medicao.medir_e_gravar()
 
 
 def _carimbo_html(medido_em, secoes) -> str:

@@ -239,7 +239,11 @@ def test_abrir_a_aba_nao_dispara_a_medicao():
         "render_corpo voltou a medir ao ser aberta; a medicao so pode sair "
         "de _medir_e_gravar, atras do botao"
     )
-    assert "relatorio" in _chamadas(funcoes["_medir_e_gravar"])
+    # O botão chama a função única, a mesma da web; é ela que mede.
+    assert "medir_e_gravar" in _chamadas(funcoes["_medir_e_gravar"])
+    unica = {n.name: n for n in ast.walk(ast.parse(Path("core/confianca_medicao.py").read_text(encoding="utf-8")))
+             if isinstance(n, ast.FunctionDef)}
+    assert "relatorio" in _chamadas(unica["medir_e_gravar"])
     assert "carregar_ultimo" in _chamadas(funcoes["render_corpo"])
 
 

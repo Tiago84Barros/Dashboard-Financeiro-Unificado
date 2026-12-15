@@ -1,3 +1,4 @@
+import type { ArquivoJson } from "@/kit/BaixarJson"
 import type { EscalasMapa } from "@/lib/escala"
 import type { Tom } from "@/types"
 
@@ -291,6 +292,8 @@ export interface RevisaoIntegrada {
   metas_titulo: string
   metas: RegistroIntegrada[]
   motivos: string[]
+  /** "Baixar composição para revisão": nome e conteúdo montados pela API. */
+  exportacao: ArquivoJson
 }
 
 export interface ExplicacaoIntegrada {

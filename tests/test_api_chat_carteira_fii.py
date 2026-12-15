@@ -387,3 +387,5 @@ def test_payload_da_carteira_nao_diz_mais_que_o_chat_fica_no_streamlit():
     import api.fiis_carteira_payload as payload
     assert "chat" not in payload.NOTA_INTEGRADA.lower()
     assert "chat" not in integrada.NOTA_FORA_DA_WEB.lower()
+    # O download da revisão também veio para a web: a nota não pode mais mandá-lo ao Streamlit.
+    assert "download" not in integrada.NOTA_FORA_DA_WEB.lower()

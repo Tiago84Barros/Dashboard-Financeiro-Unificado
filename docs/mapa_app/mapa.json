@@ -2546,7 +2546,7 @@
     {
       "nome": "Seleção de FIIs",
       "resumo": "Fundos imobiliários: explorar, estudar e montar carteira",
-      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O download da revisão e o relatório do analista ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O relatório do analista fica no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -2994,7 +2994,7 @@
     {
       "nome": "Configurações",
       "resumo": "Ajustes, envio de arquivos e saúde do app",
-      "explicacao": "A tela se chama Central de Configurações e tem nove abas. Nela você ajusta sua conta, envia os arquivos do cartão, do banco e das corretoras, acompanha se os dados de mercado estão em dia, cuida da segurança, abre este mapa e consulta o guia do app. Desde 12/10/2026 todas as abas aparecem para todas as pessoas; só três blocos da aba Segurança são exclusivos do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de conta. Criar conta não é daqui: desde 14/11/2026 qualquer pessoa cria a própria conta na tela de login. O Medir agora do Grau de Confiança, o atalho para o Claude Code das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "A tela se chama Central de Configurações e tem nove abas. Nela você ajusta sua conta, envia os arquivos do cartão, do banco e das corretoras, acompanha se os dados de mercado estão em dia, cuida da segurança, abre este mapa e consulta o guia do app. Desde 12/10/2026 todas as abas aparecem para todas as pessoas; só três blocos da aba Segurança são exclusivos do administrador: a lista de usuários cadastrados, quem está logado agora e a exclusão de conta. Criar conta não é daqui: desde 14/11/2026 qualquer pessoa cria a própria conta na tela de login. O atalho para o Claude Code das Restrições e a contagem de usuários logados ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat. O Medir agora do Grau de Confiança já roda na tela nova.",
       "so_admin": false,
       "filhos": [
         {
@@ -3050,7 +3050,7 @@
             {
               "nome": "Medir agora / Recalcular",
               "resumo": "Botão que refaz a medição",
-              "explicacao": "Se ainda não existe medição, aparece 'Medir agora'; depois, 'Recalcular'. Leva alguns minutos. Ao lado aparecem a data da última medição, a idade dela, a validade em dias e quantas seções foram medidas; se a medição estiver velha, surge um aviso para refazer antes de decidir.",
+              "explicacao": "Se ainda não existe medição, aparece 'Medir agora'; depois, 'Recalcular'. Antes de medir, o app pede confirmação, porque a medição consulta o banco em todas as seções e leva alguns minutos. Ao lado aparecem a data da última medição, a idade dela, a validade em dias e quantas seções foram medidas; se a medição estiver velha, surge um aviso para refazer antes de decidir.",
               "so_admin": false
             },
             {

@@ -67,6 +67,8 @@ const resultado: CriacaoResultado = {
     sem_ativo: null,
     metas: [{ Categoria: "Tecnologia", "Meta mínima": "10%", "Meta máxima": "60%", "Alocação obtida": "60%" }],
     alocacao: { ativos: [{ nome: "USAA", valor: 0.6 }, { nome: "USBB", valor: 0.4 }], setores: [{ nome: "Tecnologia", valor: 1 }] },
+    exportacao: { rotulo: "Baixar composição para revisão", arquivo: "us_review_composicao.json",
+                  conteudo: { status: "proposta_para_revisao", can_publish: false, items: [{ ticker: "USAA", weight: 0.6 }] } },
   },
   macro: { contexto: "Impactos macro são contexto histórico.",
            trajetoria: { titulo: "🕰️ Trajetória sintética", legenda: "Legenda da trajetória.", botao: "Calcular trajetória" } },
@@ -283,6 +285,7 @@ describe("AbaCriacao", () => {
     expect(screen.getByRole("table", { name: "Composição em tabela" })).toBeInTheDocument()
     expect(screen.getByRole("table", { name: "Metas por categoria" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Revisão: alocação por ativo" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Baixar composição para revisão/ })).toBeInTheDocument()
     expect(screen.getByText("Impactos macro são contexto histórico.")).toBeInTheDocument()
     expect(screen.getByTestId("kpi-composicao-verificadas")).toHaveTextContent("Ajuda da composição")
     expect(within(screen.getByRole("table", { name: "Filtros do universo" })).getByText("1.200")).toBeInTheDocument()
