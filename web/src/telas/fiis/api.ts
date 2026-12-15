@@ -1,4 +1,5 @@
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
+import type { RelatorioAnalista } from "@/kit/RelatorioAnalista"
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
   AporteLiquidez, BuscaFii, CarteiraSpec, DisponiveisFii, MontagemIntegrada, MontagemLiquidez, RetrospectivaFii,
@@ -33,6 +34,10 @@ export function buscarBuscaFii(ticker = "") {
 
 /** Chat do FII aberto na Busca de ativo; o contexto é montado no servidor. */
 const chatAtivo = (ticker: string) => `/api/chat/ativo/fii/${encodeURIComponent(ticker)}`
+/** 🧭 Relatório do analista (regras, sem LLM): o mesmo do Streamlit. */
+export const buscarRelatorioFii = (ticker: string) =>
+  buscarJson<RelatorioAnalista>(`/api/fiis/relatorio/${encodeURIComponent(ticker)}`)
+
 export const buscarChatAtivoFii = (ticker: string) => buscarJson<ChatInfo>(chatAtivo(ticker))
 export const enviarChatAtivoFii = (ticker: string, pergunta: string) =>
   postarJson<RespostaChat>(`${chatAtivo(ticker)}/mensagem`, { pergunta })

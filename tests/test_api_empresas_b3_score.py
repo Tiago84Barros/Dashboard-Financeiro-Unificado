@@ -168,6 +168,6 @@ def test_rota_score(_isolado):
     assert cliente.get("/api/empresas-b3/empresa/" + "A" * 13 + "/score").status_code == 422
 
 
-def test_nota_legada_so_fala_do_relatorio():
-    assert "Score" not in ebp.NOTA_STREAMLIT
-    assert "relatório do analista" in ebp.NOTA_STREAMLIT
+def test_nao_resta_nota_legada_na_analise_da_empresa():
+    # Score e relatório do analista estão na web: a análise não diz mais que algo fica no Streamlit.
+    assert not hasattr(ebp, "NOTA_STREAMLIT")

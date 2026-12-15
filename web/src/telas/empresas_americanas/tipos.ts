@@ -63,7 +63,6 @@ export interface AnaliseEmpresa {
   vazio: string | null
   avisos: string[]
   detalhes: string[]
-  nota_streamlit: string
   aviso_escala: string
   nome?: string
   setor?: string

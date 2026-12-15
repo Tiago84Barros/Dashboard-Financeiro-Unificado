@@ -65,8 +65,8 @@ TITULO = "Empresas Americanas"
 SUBTITULO = "Análise fundamentalista e portfólios com dados corporativos SEC/GAAP."
 MERCADO = "NYSE · Nasdaq · AMEX"
 NOTA = ("Na web, esta tela lista as empresas por setor, mostra a análise da "
-        "empresa com o chat do ativo, cria o portfólio e avalia a carteira salva. "
-        "O relatório do analista continua no modo legado (Streamlit).")
+        "empresa com o relatório do analista e o chat do ativo, cria o portfólio "
+        "e avalia a carteira salva.")
 VAZIO_OFFLINE = "Sem dados locais para listar as empresas."
 AVISO_OFFLINE = ("Sem dados locais: a listagem de empresas depende da "
                  "sincronização do armazém americano.")
@@ -75,8 +75,6 @@ AVISO_FALHA_LEITURA = "A lista de empresas americanas não pôde ser lida agora.
 NOTA_ABRIR = "Abrindo a análise de {ticker}."
 VAZIO_OFFLINE_EMPRESA = "Sem dados locais para analisar empresas."
 AVISO_FALHA_EMPRESA = "Os dados da empresa não puderam ser lidos agora."
-NOTA_STREAMLIT = ("O relatório do analista continua no modo legado "
-                  "(Streamlit), na aba 🔍 Empresa.")
 # Símbolo da vitrine americana: letras, dígitos, ponto e hífen (BRK.B, BF-B).
 SIMBOLO_VALIDO = re.compile(r"[A-Z0-9.\-]{1,12}")
 # O mesmo teto da tela do Streamlit (``us.companies(limit=5000)``).
@@ -248,7 +246,7 @@ def _score(bloco: dict) -> dict[str, Any]:
 
 def _base_empresa(symbol: str) -> dict[str, Any]:
     return {"symbol": symbol, "encontrada": False, "vazio": None, "avisos": [],
-            "detalhes": [], "nota_streamlit": NOTA_STREAMLIT,
+            "detalhes": [],
             "aviso_escala": AVISO_ESCALA_NAO_COMPARAVEL}
 
 

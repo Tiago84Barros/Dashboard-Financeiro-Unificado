@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AbaEmpresaB3 } from "./Empresa"
+import { relatorioFixture } from "@/test/relatorio"
 import type { AnaliseEmpresaB3, BuscaEmpresaB3 } from "./tipos"
 
 vi.mock("recharts", async (original) => {
@@ -28,7 +29,6 @@ const card = (rotulo: string, valor: string, tom: "positivo" | "negativo" | "neu
 const analise: AnaliseEmpresaB3 = {
   ticker: "AAAA3", encontrada: true, vazio: null, fora: null,
   avisos: ["Preço com lacuna recente."], detalhes: ["Leitura: ok."],
-  nota_streamlit: "O relatório do analista continua no modo legado (Streamlit).",
   nome: "Alfa Energia SA", setor: "Energia", subsetor: "Geração", logo: "",
   cotacao: { texto: "R$ 10,00", legenda: "Cotação do dia (yfinance)" },
   legenda_indicadores: "Indicadores de referência: último exercício.",
@@ -65,7 +65,8 @@ function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }) {
   const fn = vi.fn(async (entrada: string) => {
     const u = new URL(entrada, "http://127.0.0.1")
     // A seção do score tem rota própria: sem resposta específica, ela vem vazia.
-    const r = u.pathname.endsWith("/score") ? { corpo: scoreVazio } : resposta(u)
+    const r = u.pathname.endsWith("/score") ? { corpo: scoreVazio }
+      : u.pathname.endsWith("/relatorio") ? { corpo: relatorioFixture } : resposta(u)
     return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
   })
   vi.stubGlobal("fetch", fn)
@@ -128,7 +129,7 @@ describe("AbaEmpresaB3", () => {
     expect(ticker()).toBe("AAAA3")
   })
 
-  it("monta a análise na ordem do Streamlit, com o Score antes do chat", async () => {
+  it("monta a análise na ordem do Streamlit, com o Score e o relatório antes do chat", async () => {
     window.location.hash = "#/empresas_b3?aba=empresa&ticker=aaaa3"
     const chamadas = mockar(() => ({ corpo: analise }))
     render(<AbaEmpresaB3 />)
@@ -138,11 +139,14 @@ describe("AbaEmpresaB3", () => {
     expect(screen.getByTestId("preco-atual").textContent).toBe("R$ 10,00")
     expect(screen.getByText("Cotação do dia (yfinance)")).toBeTruthy()
     expect(screen.getByText("Indicadores de referência: último exercício.")).toBeTruthy()
-    const titulos = screen.getAllByRole("heading").map((h) => h.textContent).slice(1)
+    // Só os títulos das seções: os subtítulos (h4) do relatório aparecem quando ele chega.
+    const titulos = screen.getAllByRole("heading").filter((h) => h.tagName !== "H4")
+      .map((h) => h.textContent).slice(1)
     expect(titulos).toEqual(["📉 Preço da Ação", "📊 Retorno Anual do Preço", "📈 Crescimento Médio Anual (CAGR)",
       "📋 Último Exercício Disponível", "📊 Demonstrações Financeiras — Histórico", "💰 Dividendos por ação",
       "📊 Gráfico de Múltiplos — Histórico", "💰 Fluxo de Caixa", "🏛️ Estrutura de Capital e Dívida",
-      "📐 Rentabilidade", "💹 Valuation", "🏗️ Estrutura de Capital", "🏆 Score e critérios de avaliação"])
+      "📐 Rentabilidade", "💹 Valuation", "🏗️ Estrutura de Capital", "🏆 Score e critérios de avaliação",
+      "🧭 Relatório do analista"])
     expect(within(screen.getByTestId("kpi-cagr-0")).getByText("+10.00%")).toBeTruthy()
     expect(within(screen.getByTestId("kpi-fluxo-1")).getByText("R$ 50,00 mi")).toBeTruthy()
     expect(within(screen.getByTestId("kpi-capital-0")).getByText("R$ 300,00 mi")).toBeTruthy()
@@ -152,7 +156,8 @@ describe("AbaEmpresaB3", () => {
     expect(await screen.findByText("Score sintético indisponível.")).toBeTruthy()
     expect(chamadas().map((u) => u.pathname)).toContain("/api/empresas-b3/empresa/AAAA3/score")
     expect(screen.getByText(/Preço com lacuna recente/)).toBeTruthy()
-    expect(screen.getByText(/continua no modo legado/)).toBeTruthy()
+    expect(await screen.findByTestId("relatorio-cabecalho")).toBeTruthy()
+    expect(chamadas().map((u) => u.pathname)).toContain("/api/empresas-b3/empresa/AAAA3/relatorio")
     expect(screen.getByText(/Leitura: ok/)).toBeTruthy()
   })
 
@@ -200,7 +205,7 @@ describe("AbaEmpresaB3", () => {
     window.location.hash = "#/empresas_b3?aba=empresa&ticker=ZZZZ9"
     mockar((u) => (u.pathname.endsWith("/empresa/AAAA3") ? { corpo: analise } : { corpo: {
       ticker: "ZZZZ9", encontrada: false, vazio: null, avisos: ["Ticker fora do universo B3."], detalhes: [],
-      nota_streamlit: "", fora: { erro: "ZZZZ9 não está no universo de ações da B3.", sugestoes: ["AAAA3"],
+      fora: { erro: "ZZZZ9 não está no universo de ações da B3.", sugestoes: ["AAAA3"],
         varredura: "Varredura do armazém: não consultado." } } }))
     render(<AbaEmpresaB3 />)
     expect(await screen.findByText(/ZZZZ9 não está no universo/)).toBeTruthy()
@@ -214,7 +219,7 @@ describe("AbaEmpresaB3", () => {
   it("vazio da API (falha de leitura) aparece no lugar da análise", async () => {
     window.location.hash = "#/empresas_b3?aba=empresa&ticker=AAAA3"
     mockar(() => ({ corpo: { ticker: "AAAA3", encontrada: false, vazio: "A análise desta empresa não pôde ser montada agora.",
-      fora: null, avisos: [], detalhes: ["Leitura: RuntimeError."], nota_streamlit: "" } }))
+      fora: null, avisos: [], detalhes: ["Leitura: RuntimeError."] } }))
     render(<AbaEmpresaB3 />)
     expect(await screen.findByText("A análise desta empresa não pôde ser montada agora.")).toBeTruthy()
     expect(screen.queryByRole("heading", { name: /AAAA3 —/ })).toBeNull()
@@ -249,6 +254,7 @@ describe("Chat do ativo na análise", () => {
       }
       if (caminho.startsWith("/api/chat/")) return new Response(JSON.stringify(info))
       if (caminho.endsWith("/score")) return new Response(JSON.stringify(scoreVazio))
+      if (caminho.endsWith("/relatorio")) return new Response(JSON.stringify(relatorioFixture))
       return new Response(JSON.stringify(analise))
     })
     vi.stubGlobal("fetch", fn)

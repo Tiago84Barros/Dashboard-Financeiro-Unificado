@@ -473,13 +473,18 @@ def test_responder_confere_contra_o_veredito_e_ancora(monkeypatch):
 
 def test_empresa_americana_nao_diz_mais_que_o_chat_fica_no_streamlit():
     from api import empresas_americanas_payload as eua
-    assert "chat" not in eua.NOTA_STREAMLIT
+    # O relatório do analista também veio para a web: não resta nota de "fica no Streamlit".
+    assert not hasattr(eua, "NOTA_STREAMLIT")
+    assert "Streamlit" not in eua.NOTA
+    assert "o relatório do analista e o chat do ativo" in eua.NOTA
 
 
 def test_empresa_b3_nao_diz_mais_que_o_chat_fica_no_streamlit():
     from api import empresas_b3_payload as b3
-    assert "chat" not in b3.NOTA_STREAMLIT
-    assert "chat" not in b3.NOTA.split("Ficam no modo legado (Streamlit)")[1]
+    assert not hasattr(b3, "NOTA_STREAMLIT")
+    legado = b3.NOTA.split("Ficam no modo legado (Streamlit)")[1]
+    assert "chat" not in legado
+    assert "relatório" not in legado
 
 
 # -- FII (aba 🔎 Busca de ativo da Seleção de FIIs) -------------------------------------
@@ -654,5 +659,6 @@ def test_fii_falha_marcada_nao_chama_a_llm(chat, banco, monkeypatch):
 
 def test_fii_nao_diz_mais_que_o_chat_do_fundo_fica_no_streamlit():
     from api import fiis_payload as fp
-    assert "chat" not in fp.NOTA_RELATORIO
+    assert not hasattr(fp, "NOTA_RELATORIO")
     assert "o chat do FII conversa aqui" in fp.NOTA
+    assert "O relatório do analista também está aqui" in fp.NOTA

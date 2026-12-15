@@ -13,6 +13,7 @@ from api.empresas_americanas_payload import (
 )
 from api.empresas_americanas_trajetoria import montar_trajetoria
 from api.empresas_americanas_validacao import montar_validacao
+from api.relatorio_analista import montar as montar_relatorio
 from core.empresas_por_setor import TAMANHO_PAGINA
 
 router = APIRouter(prefix="/api")
@@ -43,6 +44,15 @@ def empresas_americanas_empresa(symbol: Annotated[str, Path(max_length=12)]) -> 
 def empresas_americanas_dossie(symbol: Annotated[str, Path(max_length=12)]) -> dict:
     """Dossiê da empresa: classificação, bandeiras, tese e condições de invalidação."""
     return montar_dossie(symbol)
+
+
+@router.get("/empresas-americanas/empresa/{symbol}/relatorio")
+def empresas_americanas_relatorio(symbol: Annotated[str, Path(max_length=12)]) -> dict:
+    """🧭 Relatório do analista: limite, leituras, tese, riscos, faixas e gatilhos."""
+    try:
+        return montar_relatorio("us", symbol)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 # Valor de controle: opção, número ou lógico; nada maior que isto é válido.

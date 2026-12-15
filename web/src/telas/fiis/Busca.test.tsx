@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TelaFiis } from "./Tela"
+import { relatorioFixture } from "@/test/relatorio"
 import type { BuscaFii, DisponiveisFii } from "./tipos"
 
 // Dados 100% sintéticos (repositório público): códigos, nomes e números inventados.
@@ -54,7 +55,6 @@ const busca: BuscaFii = {
     ],
     por_regiao: [{ regiao: "Sudeste", n: 2 }],
   },
-  nota_relatorio: "O relatório do analista fica no Streamlit.",
   rotulos,
 }
 
@@ -76,7 +76,7 @@ function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }, infoC
         : { resposta: "Resposta sintética.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 }))
     }
     if (u.pathname.startsWith("/api/chat/")) return new Response(JSON.stringify(infoChat))
-    const r = resposta(u)
+    const r = u.pathname.includes("/relatorio/") ? { corpo: { ...relatorioFixture, ticker: "CCCC11" } } : resposta(u)
     return new Response(JSON.stringify(r.corpo), { status: r.status ?? 200 })
   })
   vi.stubGlobal("fetch", fn)
@@ -107,7 +107,8 @@ describe("Busca de ativo (FIIs)", () => {
     expect(screen.getByRole("img", { name: "Imóveis por região" })).toBeTruthy()
     expect(within(screen.getByTestId("kpi-imoveis-area")).getByText("30.000")).toBeTruthy()
     expect(screen.getByText("Galpão B")).toBeTruthy()
-    expect(screen.getByText("O relatório do analista fica no Streamlit.")).toBeTruthy()
+    expect((await screen.findByTestId("relatorio-cabecalho")).textContent).toContain("CCCC11")
+    expect(chamadas().map((u) => u.pathname)).toContain("/api/fiis/relatorio/CCCC11")
     expect(screen.getByText("Vacância: dado de 2026-11.")).toBeTruthy()
     const pedida = chamadas().find((u) => u.pathname.endsWith("/busca"))
     expect(pedida?.searchParams.get("ticker")).toBeNull()  // sem ticker na URL, a API escolhe

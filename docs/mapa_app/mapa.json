@@ -1614,7 +1614,7 @@
     {
       "nome": "Empresas B3",
       "resumo": "Estudar ações brasileiras e montar carteiras",
-      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra as três estratégias do seletor, com preços só do armazém local; a líder sai sem o parecer da IA e pode ser salva como portfólio padrão. Na Análise de Empresa, o score com o dossiê e os critérios avançados também está na versão web. Na Avaliação de Portfólio, a análise por LLM também está na versão web, num botão que só chama a IA quando clicado. O relatório do analista fica no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra as três estratégias do seletor, com preços só do armazém local; a líder sai sem o parecer da IA e pode ser salva como portfólio padrão. Na Análise de Empresa, o score com o dossiê e os critérios avançados também está na versão web. Na Avaliação de Portfólio, a análise por LLM também está na versão web, num botão que só chama a IA quando clicado. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
       "so_admin": false,
       "filhos": [
         {
@@ -2165,7 +2165,7 @@
     {
       "nome": "Empresas Americanas",
       "resumo": "Ações dos EUA: pesquisar, comparar e montar carteira",
-      "explicacao": "Área dedicada às ações da bolsa americana (NYSE, Nasdaq e AMEX), com números oficiais das empresas. No topo há quatro botões que funcionam como abas e seguem um caminho: conhecer as empresas, estudar uma delas, montar uma carteira e avaliar essa carteira. É ferramenta de estudo, não recomendação de compra. O relatório do analista fica no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "Área dedicada às ações da bolsa americana (NYSE, Nasdaq e AMEX), com números oficiais das empresas. No topo há quatro botões que funcionam como abas e seguem um caminho: conhecer as empresas, estudar uma delas, montar uma carteira e avaliar essa carteira. É ferramenta de estudo, não recomendação de compra. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
       "so_admin": false,
       "filhos": [
         {
@@ -2546,7 +2546,7 @@
     {
       "nome": "Seleção de FIIs",
       "resumo": "Fundos imobiliários: explorar, estudar e montar carteira",
-      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O relatório do analista fica no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "Área dos fundos imobiliários (FIIs), fundos que investem em imóveis ou em títulos ligados a imóveis e repassam renda mensal. O cabeçalho mostra se o método já foi validado e quanto ele rendeu acima do IFIX (o índice dos FIIs). Quatro botões no topo funcionam como abas: ver os fundos, estudar um fundo, montar a carteira e ver o desempenho passado. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
       "so_admin": false,
       "filhos": [
         {

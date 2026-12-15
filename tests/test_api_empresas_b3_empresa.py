@@ -142,7 +142,7 @@ def test_analise_completa_tem_a_forma_da_tela():
     assert out["capital"]["cards"]
     assert [i["grupo"] for i in out["indicadores"]] == [g for g, _, _ in ae.GRUPOS]
     assert ae.FONTE_PRECO in out["detalhes"]
-    assert out["nota_streamlit"] == ebp.NOTA_STREAMLIT
+    assert "nota_streamlit" not in out  # o relatório do analista também está na web
 
 
 def test_cagr_de_dividendos_cai_no_yfinance(monkeypatch):
