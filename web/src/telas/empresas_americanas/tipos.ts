@@ -373,3 +373,7 @@ export interface AvaliacaoEua {
   } | null
   quantitativa: { titulo: string; cards: CardFaixa[]; sem_pontuacao: string | null } | null
 }
+
+// 🚀 Executar Análise LLM (api/empresas_americanas_analise_llm.py): o mesmo contrato
+// da B3, com `balanco_quebrado` preenchido por empresa.
+export type { AnaliseLlmB3 as AnaliseLlmEua } from "@/telas/empresas_b3/tipos"

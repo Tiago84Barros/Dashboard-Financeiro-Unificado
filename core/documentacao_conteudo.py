@@ -1604,6 +1604,7 @@ FLOW_EMPRESAS_EUA = FlowSpec(
         ),
     },
     notes=(
+        "Na web, o botão Executar Análise LLM da Avaliação de Portfólio roda a mesma análise qualitativa (core/analise_portfolio_us_llm.py, a mesma função do Streamlit), no cenário macro escolhido na tela: relatório consolidado, alocação do modelo, relatório por empresa e conclusão. A LLM só é chamada no clique, uma análise por vez, por uma rota de escrita da API com o token de escrita.",
         "O relatório do analista da Análise de Empresa fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
         "O universo americano do app é de ações operacionais. REIT, fundo, SPAC e "
         "preferencial ficam de fora por regra, não por falta de dado.",

@@ -2503,7 +2503,7 @@
             {
               "nome": "Análise Qualitativa via LLM",
               "resumo": "Botão que pede o relatório à IA",
-              "explicacao": "Botões Executar Análise LLM (a IA escreve a análise da carteira) e Limpar. Se a IA não estiver configurada, aparece apenas um aviso e o restante da tela, inclusive o chat, não é exibido.",
+              "explicacao": "Botões Executar Análise LLM (a IA escreve a análise da carteira) e Limpar. Se a IA não estiver configurada, aparece apenas um aviso e o restante da tela, inclusive o chat, não é exibido. Na versão web, o mesmo botão fica antes do chat, usa o cenário econômico escolhido na tela e mostra, depois do clique, o relatório consolidado, a alocação do modelo, o relatório de cada empresa (fechado, abre com um clique; o balanço quebrado aparece em destaque) e a conclusão; só uma análise roda por vez, e a carteira ausente ou defasada barra o botão com o mesmo aviso do Streamlit.",
               "so_admin": false
             },
             {

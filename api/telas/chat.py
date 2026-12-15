@@ -117,6 +117,23 @@ def portfolio_eua_mensagem(corpo: PerguntaPortfolioEua) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
+class PedidoAnaliseEua(BaseModel):
+    """Os controles macro mexidos na aba (vazio = cenário observado)."""
+    model_config = ConfigDict(extra="forbid")
+
+    cenario: dict[str, float] = {}
+
+
+@router.post("/portfolio-eua/analise", dependencies=[Depends(exigir_token)])
+def portfolio_eua_analise(corpo: PedidoAnaliseEua) -> dict:
+    """Análise qualitativa da carteira americana salva: LLM paga, uma de cada vez."""
+    from api.empresas_americanas_analise_llm import executar_analise
+    try:
+        return executar_analise(corpo.cenario)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
 @router.post("/portfolio-eua/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_eua_limpar() -> dict:
     return portfolio_eua.limpar()

@@ -7,7 +7,8 @@ ou ajustado nos controles) e a avaliação quantitativa determinística. O bloco
 do portão da Inteligência dos Ativos na criação sai de
 ``core.portao_inteligencia_texto.salvo``.
 
-Fica no Streamlit: a análise qualitativa por LLM e o relatório por empresa. O
+A análise qualitativa por LLM e o relatório por empresa vêm de
+``api.empresas_americanas_analise_llm``, pelo botão 🚀 Executar Análise LLM. O
 chat mora em ``api.chat_portfolio_eua``. A API não registra lacuna: o que o Streamlit manda para a aba Restrições
 vai aqui em ``avisos`` e ``detalhes``.
 """
@@ -22,16 +23,19 @@ import pandas as pd
 import core.avaliacao_portfolio_eua as apf
 import core.portao_inteligencia_texto as portao
 import core.us_data as us
+from api.comum import proteger_logger
 from api.empresas_americanas_criacao import _com_cache, _universo
 from api.investimentos_payload import _json_seguro
 from core.market_companies import us_logo_url
 from core.portfolio_staleness import texto_defasagem
 
 _log = logging.getLogger("api")
+proteger_logger(_log)
 
 TITULO = "🧠 Avaliação de Portfólio — Estados Unidos"
-NOTA_STREAMLIT = ("A análise qualitativa por LLM e os relatórios por empresa "
-                  "continuam no modo legado (Streamlit), na aba 🧠 Avaliação de Portfólio.")
+NOTA_STREAMLIT = ("A análise qualitativa por LLM e os relatórios por empresa saem do "
+                  "botão 🚀 Executar Análise LLM, abaixo. Cada execução consulta a LLM "
+                  "uma vez por empresa e mais uma para o relatório consolidado.")
 
 _TTL_S = 60.0
 _CAMBIO_TTL_S = 1800.0

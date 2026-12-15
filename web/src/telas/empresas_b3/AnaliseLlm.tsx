@@ -7,9 +7,11 @@ import type { Tom } from "@/types"
 import { executarAnaliseLlmB3 } from "./api"
 import type { AnaliseLlmB3, CardAlocacaoB3, CardCarteiraB3, ConsolidadoAnaliseB3, EmpresaAnaliseB3, SecaoAnaliseB3 } from "./tipos"
 
-// 🤖 Análise Qualitativa via LLM da carteira salva, como em views/analise_portfolio_b3.py.
-// A API monta todos os textos; a tela só desenha. O resultado vive só nesta tela (o
-// Streamlit guardava na sessão): 🗑️ Limpar apaga o que está à vista, nada no servidor.
+// 🤖 Análise Qualitativa via LLM da carteira salva, como em views/analise_portfolio_b3.py
+// e views/analise_portfolio_us.py: o mesmo painel serve às duas abas, cada uma com a
+// sua rota e os seus textos. A API monta todos os textos; a tela só desenha. O
+// resultado vive só nesta tela (o Streamlit guardava na sessão): 🗑️ Limpar apaga o
+// que está à vista, nada no servidor.
 
 const suave = { color: "var(--texto-suave)" }
 const caixa = { borderColor: "var(--borda)", background: "var(--cartao)" }
@@ -22,7 +24,21 @@ const TEXTO_FONTES = "A análise combina **duas fontes**: os fundamentos do banc
   "como incerto — a redistribuição de pesos usa esse mesmo sinal."
 const TEXTO_ESPERA = "Analisando cada empresa e depois a carteira inteira. Pode levar alguns minutos."
 
-export function PainelAnaliseLlm() {
+interface PropsPainel {
+  /** A rota da aba; a B3 é o padrão. */
+  executar?: () => Promise<AnaliseLlmB3>
+  /** Texto sobre as fontes, acima do botão; nulo quando a API o manda em `detalhes`. */
+  textoFontes?: string | null
+  textoConvite?: string
+  tituloAlocacao?: string
+}
+
+export function PainelAnaliseLlm({
+  executar: chamar = executarAnaliseLlmB3,
+  textoFontes = TEXTO_FONTES,
+  textoConvite = TEXTO_CONVITE,
+  tituloAlocacao = "🎯 Alocação do Modelo (Quanti + Quali + Web)",
+}: PropsPainel = {}) {
   const [rodando, setRodando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [res, setRes] = useState<AnaliseLlmB3 | null>(null)
@@ -31,7 +47,7 @@ export function PainelAnaliseLlm() {
     setRodando(true)
     setErro(null)
     try {
-      setRes(await executarAnaliseLlmB3())
+      setRes(await chamar())
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e))
     } finally {
@@ -42,7 +58,7 @@ export function PainelAnaliseLlm() {
   return (
     <section aria-label="Análise Qualitativa via LLM" className="space-y-4">
       <h3 className="text-lg font-semibold">🤖 Análise Qualitativa via LLM</h3>
-      <p className="text-sm" style={suave}><TextoSimples texto={TEXTO_FONTES} /></p>
+      {textoFontes && <p className="text-sm" style={suave}><TextoSimples texto={textoFontes} /></p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={rodando} onClick={executar}
                 className="rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
@@ -59,20 +75,20 @@ export function PainelAnaliseLlm() {
       {rodando && <p role="status" className="text-sm" style={suave}>⏳ {TEXTO_ESPERA}</p>}
       {erro && <p role="alert" className="text-sm" style={{ color: "var(--cor-alerta)" }}>{erro}</p>}
       {!res && !rodando && !erro && (
-        <div className="rounded-lg border p-3 text-sm" style={caixa}><TextoSimples texto={TEXTO_CONVITE} /></div>
+        <div className="rounded-lg border p-3 text-sm" style={caixa}><TextoSimples texto={textoConvite} /></div>
       )}
-      {res && <Resultado r={res} />}
+      {res && <Resultado r={res} tituloAlocacao={tituloAlocacao} />}
     </section>
   )
 }
 
-function Resultado({ r }: { r: AnaliseLlmB3 }) {
+function Resultado({ r, tituloAlocacao }: { r: AnaliseLlmB3; tituloAlocacao: string }) {
   return (
     <div className="space-y-6">
       {r.falha && <p role="alert" className="text-sm" style={{ color: "var(--cor-alerta)" }}>{r.falha}</p>}
       <Avisos avisos={r.avisos} />
       {r.consolidado && <Consolidado c={r.consolidado} />}
-      {r.alocacao && r.alocacao.cards.length > 0 && <Alocacao a={r.alocacao} />}
+      {r.alocacao && r.alocacao.cards.length > 0 && <Alocacao a={r.alocacao} titulo={tituloAlocacao} />}
       {r.empresas.length > 0 && (
         <section aria-label="Relatórios por empresa" className="space-y-2">
           <h3 className="text-lg font-semibold">🏢 Relatórios por Empresa</h3>
@@ -187,10 +203,10 @@ const COR_DELTA: Record<CardAlocacaoB3["delta_tom"], string> = {
   pos: "var(--cor-positivo, #16a34a)", neg: "var(--cor-negativo, #dc2626)", neu: "var(--texto-suave)",
 }
 
-function Alocacao({ a }: { a: NonNullable<AnaliseLlmB3["alocacao"]> }) {
+function Alocacao({ a, titulo }: { a: NonNullable<AnaliseLlmB3["alocacao"]>; titulo: string }) {
   return (
     <section aria-label="Alocação do Modelo" className="space-y-3">
-      <h3 className="text-lg font-semibold">🎯 Alocação do Modelo (Quanti + Quali + Web)</h3>
+      <h3 className="text-lg font-semibold">{titulo}</h3>
       <p className="text-xs" style={suave}>{a.nota}</p>
       <ul aria-label="Pesos sugeridos" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
         {a.cards.map((c) => (
@@ -224,6 +240,11 @@ function Empresa({ e }: { e: EmpresaAnaliseB3 }) {
       <div className="mt-3 space-y-3 text-sm">
         {e.veto && <p role="alert" style={{ color: "var(--cor-alerta)" }}><TextoSimples texto={e.veto} /></p>}
         {e.ressalva && <p style={{ color: "var(--cor-alerta)" }}><TextoSimples texto={e.ressalva} /></p>}
+        {e.balanco_quebrado && (
+          <p data-testid={`balanco-${e.ticker}`} style={{ color: "var(--cor-alerta)" }}>
+            🩹 <TextoSimples texto={e.balanco_quebrado} />
+          </p>
+        )}
         {e.sintese && <Secoes secoes={[{ titulo: "Síntese", texto: e.sintese }]} />}
         <Cards cards={e.kpis_dossie} prefixo={`dossie-${e.ticker}`} />
         <Secoes secoes={e.secoes} />

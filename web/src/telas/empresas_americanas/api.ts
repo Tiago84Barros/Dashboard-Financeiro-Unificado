@@ -3,7 +3,7 @@ import { buscarJson, postarJson } from "@/lib/api"
 import type {
   TrajetoriaMacro, ValidacaoHistorica,
   AnaliseEmpresa, AvaliacaoEua, BuscaEmpresa, CriacaoResultado, CriacaoSpec, DossieEua, EstadoPerfil, SetoresEua,
-  ValorControle,
+  ValorControle, AnaliseLlmEua,
 } from "./tipos"
 
 /** Empresas por setor; `busca` e `limite` só vão na URL quando não são o padrão, como na API. */
@@ -65,6 +65,9 @@ export const buscarChatPortfolioEua = () => buscarJson<ChatInfo>(CHAT_PORTFOLIO)
 export const enviarChatPortfolioEua = (pergunta: string, cenario: Record<string, number> = {}) =>
   postarJson<RespostaChat>(`${CHAT_PORTFOLIO}/mensagem`, { pergunta, cenario })
 export const limparChatPortfolioEua = () => postarJson<{ ok: boolean }>(`${CHAT_PORTFOLIO}/limpar`)
+/** 🚀 Executar Análise LLM: chama a LLM paga uma vez por empresa e mais uma no consolidado. */
+export const executarAnaliseLlmEua = (cenario: Record<string, number>) =>
+  postarJson<AnaliseLlmEua>(`${CHAT_PORTFOLIO}/analise`, { cenario })
 
 // Chat "💬 Converse sobre {ticker}" da análise da empresa: uma conversa por
 // ativo, guardada no servidor; a escrita é só o histórico, com o token.

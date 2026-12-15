@@ -178,6 +178,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/portfolio-b3/analise",
                                 "/api/chat/portfolio-b3/limpar",
                                 "/api/chat/portfolio-b3/mensagem",
+                                "/api/chat/portfolio-eua/analise",
                                 "/api/chat/portfolio-eua/limpar",
                                 "/api/chat/portfolio-eua/mensagem",
                                 "/api/chat/portfolio-global/limpar",

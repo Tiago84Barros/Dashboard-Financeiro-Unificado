@@ -352,6 +352,8 @@ export interface EmpresaAnaliseB3 {
   cabecalho: string
   veto: string | null
   ressalva: string | null
+  /** Só a análise americana: patrimônio ou EBITDA que travam os múltiplos. */
+  balanco_quebrado?: string | null
   sintese: string | null
   kpis_dossie: CardCarteiraB3[]
   secoes: SecaoAnaliseB3[]
