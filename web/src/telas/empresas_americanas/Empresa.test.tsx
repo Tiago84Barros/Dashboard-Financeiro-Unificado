@@ -27,7 +27,7 @@ const card = (rotulo: string, valor: string, tom: "positivo" | "negativo" | "neu
 
 const analise: AnaliseEmpresa = {
   symbol: "USAA", encontrada: true, vazio: null, avisos: ["Preço com lacuna recente."], detalhes: ["Leitura: ok."],
-  nota_streamlit: "Dossiê e relatório do analista continuam no Streamlit (aba 🔍 Empresa).",
+  nota_streamlit: "O relatório do analista continua no Streamlit (aba 🔍 Empresa).",
   aviso_escala: "Nota relativa ao universo comparável desta aba.",
   nome: "Alpha Corp", setor: "Tecnologia", industria: "Software", logo: "", preco_texto: "US$ 20.00",
   precos: [{ data: "2020-01-02", preco: 10 }, { data: "2023-06-01", preco: 15 }, { data: "2023-12-29", preco: 20 }],
@@ -142,7 +142,9 @@ describe("AbaEmpresa", () => {
     expect(screen.getByText("Nota relativa ao universo comparável desta aba.")).toBeTruthy()
     expect(screen.getByText(/Diluição: a emissão/)).toBeTruthy()
     expect(screen.getByText(/Preço com lacuna recente/)).toBeTruthy()
-    expect(screen.getByText(/continuam no Streamlit/)).toBeTruthy()
+    expect(screen.getByText(/continua no Streamlit/)).toBeTruthy()
+    // Dossiê fica fechado sob o score e só é pedido ao abrir.
+    expect((screen.getByTestId("dossie-eua") as HTMLDetailsElement).open).toBe(false)
     expect(screen.getByText(/Leitura: ok/)).toBeTruthy()
   })
 

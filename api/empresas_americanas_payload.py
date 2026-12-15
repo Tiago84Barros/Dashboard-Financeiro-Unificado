@@ -10,8 +10,9 @@ A API não grava nada: nem lacuna, nem empresa escolhida. O que o Streamlit
 registra como lacuna vai aqui nas listas ``avisos`` e ``detalhes``.
 
 A aba 🔍 Análise de Empresa (5b) sai de ``core.analise_empresa_eua``, a mesma
-regra do ``_tab_empresa`` do Streamlit. Dossiê e relatório do analista
-continuam no Streamlit; o chat do ativo sai de ``api.chat_ativo`` (rotas em
+regra do ``_tab_empresa`` do Streamlit. O dossiê sai de
+``api.empresas_americanas_dossie`` (rota própria); o relatório do analista
+continua no Streamlit; o chat do ativo sai de ``api.chat_ativo`` (rotas em
 ``/api/chat/ativo/us``). A aba Criação de
 Portfólio (5c) sai de ``api.empresas_americanas_criacao`` e a Avaliação de
 Portfólio (5d), de ``api.empresas_americanas_avaliacao``.
@@ -65,7 +66,7 @@ SUBTITULO = "Análise fundamentalista e portfólios com dados corporativos SEC/G
 MERCADO = "NYSE · Nasdaq · AMEX"
 NOTA = ("Na web, esta tela lista as empresas por setor, mostra a análise da "
         "empresa com o chat do ativo, cria o portfólio e avalia a carteira salva. "
-        "O dossiê e o relatório do analista continuam no modo legado (Streamlit).")
+        "O relatório do analista continua no modo legado (Streamlit).")
 VAZIO_OFFLINE = "Sem dados locais para listar as empresas."
 AVISO_OFFLINE = ("Sem dados locais: a listagem de empresas depende da "
                  "sincronização do armazém americano.")
@@ -74,7 +75,7 @@ AVISO_FALHA_LEITURA = "A lista de empresas americanas não pôde ser lida agora.
 NOTA_ABRIR = "Abrindo a análise de {ticker}."
 VAZIO_OFFLINE_EMPRESA = "Sem dados locais para analisar empresas."
 AVISO_FALHA_EMPRESA = "Os dados da empresa não puderam ser lidos agora."
-NOTA_STREAMLIT = ("Dossiê e relatório do analista continuam no modo legado "
+NOTA_STREAMLIT = ("O relatório do analista continua no modo legado "
                   "(Streamlit), na aba 🔍 Empresa.")
 # Símbolo da vitrine americana: letras, dígitos, ponto e hífen (BRK.B, BF-B).
 SIMBOLO_VALIDO = re.compile(r"[A-Z0-9.\-]{1,12}")

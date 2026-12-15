@@ -2,7 +2,8 @@ import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
   TrajetoriaMacro, ValidacaoHistorica,
-  AnaliseEmpresa, AvaliacaoEua, BuscaEmpresa, CriacaoResultado, CriacaoSpec, EstadoPerfil, SetoresEua, ValorControle,
+  AnaliseEmpresa, AvaliacaoEua, BuscaEmpresa, CriacaoResultado, CriacaoSpec, DossieEua, EstadoPerfil, SetoresEua,
+  ValorControle,
 } from "./tipos"
 
 /** Empresas por setor; `busca` e `limite` só vão na URL quando não são o padrão, como na API. */
@@ -21,6 +22,10 @@ export const buscarCandidatos = (busca: string) =>
 /** Análise de uma empresa: os mesmos números da aba 🔍 Empresa do Streamlit. */
 export const buscarEmpresa = (symbol: string) =>
   buscarJson<AnaliseEmpresa>(`/api/empresas-americanas/empresa/${encodeURIComponent(symbol)}`)
+
+/** Dossiê da empresa (rota própria: não atrasa a análise). */
+export const buscarDossie = (symbol: string) =>
+  buscarJson<DossieEua>(`/api/empresas-americanas/empresa/${encodeURIComponent(symbol)}/dossie`)
 
 /** Os controles viram query string: booleano como true/false, número como texto. */
 export function consultaDosValores(valores: Record<string, ValorControle>): string {
