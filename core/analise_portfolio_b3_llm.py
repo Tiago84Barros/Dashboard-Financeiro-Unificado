@@ -29,8 +29,13 @@ from core.portfolio_report_b3 import (
     generate_company_portfolio_report,
 )
 from core.rag_b3 import format_rag_context, retrieve_chunks
+from core.seguranca.segredos import proteger_logger
 
 _log = logging.getLogger(__name__)
+# Este módulo roda dentro da API web, cujo filtro mora só no logger ``api``:
+# sem o filtro aqui, a exceção de uma empresa (que pode carregar a URL do
+# banco) sairia inteira no traceback.
+proteger_logger(_log)
 
 TEXTO_INICIO = "Analisando empresas via LLM…"
 TEXTO_CONSOLIDADO = "Gerando relatório consolidado do portfólio…"

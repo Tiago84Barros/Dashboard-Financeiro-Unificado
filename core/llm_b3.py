@@ -32,8 +32,11 @@ from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
 from core.escrita_simples import anexar_ao_system, com_regra_escrita
 from core.inteligencia_ativos import veredito as _veredito
 from core.inteligencia_ativos.veredito import REGRA_VEREDITO
+from core.seguranca.segredos import proteger_logger
 
 logger = logging.getLogger(__name__)
+# Os avisos com traceback deste módulo saem com URL e token mascarados.
+proteger_logger(logger)
 
 _MODEL_DEFAULT = "gpt-4o-mini"
 _REPORT_MODEL_DEFAULT = "gpt-4o"

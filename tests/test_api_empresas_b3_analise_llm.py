@@ -311,3 +311,30 @@ def test_executar_segue_com_fallback_e_nomeia_erros(llm_falsa):
     assert len(out["erros"]) == 1 and out["erros"][0].startswith("BBBB4: relatório não gerado — ")
     assert "segredo" not in out["erros"][0]
     assert progresso[0] == analise.TEXTO_INICIO and analise.TEXTO_CONSOLIDADO in progresso
+
+
+def test_log_da_falha_mascara_url_com_senha(llm_falsa, monkeypatch, caplog):
+    """A exceção de uma empresa pode trazer a URL do banco: o log sai mascarado.
+
+    Vale para o ``ao_falhar`` padrão (o da API) e para o aviso do RAG, que usam
+    o mesmo logger deste módulo -- o filtro do logger ``api`` não o alcança.
+    """
+    import logging
+
+    senha = "s3nh4" + "Sint"
+    url = "postgresql" + "://usuario:" + senha + "@host.exemplo.test:5432/db"
+
+    def _empresa(tk, **kw):
+        raise RuntimeError(f"conexão recusada em {url}")
+
+    def _rag(tk, **kw):
+        raise OSError(f"rag fora em {url}")
+    monkeypatch.setattr(analise, "generate_company_portfolio_report", _empresa)
+    monkeypatch.setattr(analise, "retrieve_chunks", _rag)
+    itens = [{"ticker": "AAAA3", "weight": 1.0, "score": 70, "alpha_selic": 1.0}]
+    with caplog.at_level(logging.WARNING, logger=analise.__name__):
+        analise.executar(itens, {}, {}, {}, cobertura_docs={"AAAA3": 5})
+    texto = "\n".join(r.getMessage() + (caplog.text or "") for r in caplog.records)
+    assert caplog.records, "a falha precisa ser registrada"
+    assert senha not in texto
+    assert all(r.exc_info is None for r in caplog.records)

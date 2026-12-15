@@ -22,7 +22,12 @@ from __future__ import annotations
 import logging
 import re
 
+from core.seguranca.segredos import proteger_logger
+
 logger = logging.getLogger(__name__)
+# O traceback vai para o log; a exceção de provedor ou de banco pode trazer
+# URL com senha ou token, que sai mascarado.
+proteger_logger(logger)
 
 #: Mensagens do próprio app (core/llm_b3._chat_complete) que dizem ao usuário
 #: o que configurar: não têm dado de terceiro, então vão à tela inteiras.
