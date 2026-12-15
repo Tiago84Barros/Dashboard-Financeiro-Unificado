@@ -360,7 +360,7 @@
             {
               "nome": "Líder de cada segmento",
               "resumo": "A carteira concentrada, uma empresa por segmento aprovado",
-              "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão. Na versão web, ela mostra as líderes, a troca de negociabilidade e a diversificação por correlação, com a camada macro aplicada pela mesma regra da tela antiga (cada cartão mostra também o peso sem o ajuste da economia; sem Docker nem arquivo macro recente, um aviso diz que os pesos ficaram fundamentalistas), sem o parecer da IA e com a caixa do filtro nota + fatores, desmarcada por padrão; o botão de salvar grava essa carteira, como ela está na tela. O gráfico da trajetória macro ainda é só da tela antiga.",
+              "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão. Na versão web, ela mostra as líderes, a troca de negociabilidade e a diversificação por correlação, com a camada macro aplicada pela mesma regra da tela antiga (cada cartão mostra também o peso sem o ajuste da economia; sem Docker nem arquivo macro recente, um aviso diz que os pesos ficaram fundamentalistas), sem o parecer da IA e com a caixa do filtro nota + fatores, desmarcada por padrão; o botão de salvar grava essa carteira, como ela está na tela. Logo abaixo do aviso da camada macro fica o quadro da trajetória macro desde 2010, como na tela antiga.",
               "so_admin": false,
               "fonte": "views/portfolio_b3.py:3993 -> :4007; web: api/empresas_b3_criacao.py::_lider -> core/b3_lider_selecao.py",
               "filhos": [
@@ -402,7 +402,7 @@
             {
               "nome": "Sensibilidade dos pesos ao histórico macro",
               "resumo": "Como os pesos mudariam em outros cenários",
-              "explicacao": "Quadro que abre ao clicar e, com o botão \"Calcular trajetória desde 2010\", reaplica a carteira ao cenário econômico de cada ano para ver o quanto os pesos mudariam. Só aparece quando os dados de cenário econômico estão disponíveis.",
+              "explicacao": "Quadro que abre ao clicar e, com o botão \"Calcular trajetória desde 2010\", reaplica a carteira ao cenário econômico de cada ano para ver o quanto os pesos mudariam. Só aparece quando os dados de cenário econômico estão disponíveis. Na versão web, o quadro calcula a carteira líder que está na tela, guardada pela API por 15 minutos; depois disso, ele pede para gerar de novo. Nada é gravado.",
               "so_admin": false,
               "fonte": "views/portfolio_b3.py:4432 -> design/macro_portfolio.py:16",
               "filhos": []

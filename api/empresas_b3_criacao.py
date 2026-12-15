@@ -623,7 +623,8 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
                 avisos.append(lider.MACRO_INDISPONIVEL)
             else:
                 secao["macro"] = {"contexto": lider.MACRO_NAO_PREVISAO,
-                                  "modo": str(params["macro_mode"])}
+                                  "modo": str(params["macro_mode"]),
+                                  "trajetoria": _bloco_trajetoria(itens, params, macro)}
 
     if not itens:
         secao["vazio"] = SEM_LIDER
@@ -644,6 +645,23 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
                                     itens, logs, corr_log, corr_diag, limites, out,
                                     macro=macro, filtro_nf_ligado=bool(piores))
     return secao
+
+
+def _bloco_trajetoria(itens: list, params: Mapping[str, Any],
+                      macro: Any) -> dict[str, Any]:
+    """Os textos do expander da trajetória macro e o id da carteira mostrada.
+
+    Como no Streamlit, o expander só abre quando a camada macro rodou; o
+    cálculo fica para o botão (rota ``/criacao/trajetoria``), que parte
+    desta mesma carteira (``api.empresas_b3_trajetoria``)."""
+    from api import empresas_b3_trajetoria as trajetoria
+    from core.b3_score_entrada import _CAP_DEF
+    execucao = trajetoria.guardar(
+        itens, modo=str(params["macro_mode"]), cap=_CAP_DEF,
+        teto_setor=float(params["teto_setor"]),
+        teto_ciclico=float(params["teto_ciclico"]),
+        snapshot_id=macro.snapshot.snapshot_id)
+    return {**trajetoria.textos(), "execucao": execucao}
 
 
 def _macro_lider(itens: list, params: Mapping[str, Any],
