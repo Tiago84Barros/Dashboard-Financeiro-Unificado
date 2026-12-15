@@ -419,7 +419,8 @@ def proventos_por_ativo(eventos: list, carteira: dict | None, situacao: str,
 
     opcoes = base["opcoes"][situacao]
     if ativos is None:
-        ativos = opcoes[:5]
+        # Sem escolha do usuário, entram todos os que pagaram (FIIs inclusive).
+        ativos = list(opcoes)
     else:
         ativos = [a for a in ativos if a in opcoes]
 

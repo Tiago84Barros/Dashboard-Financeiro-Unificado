@@ -448,7 +448,7 @@ def montar_proventos_ativo(situacao: str | None, periodo: str | None, agrup: str
                            ativos: str | None) -> dict[str, Any]:
     """Comparação por ativo. Valor inválido cai no padrão (o core normaliza).
 
-    Contrato de ``ativos``: ausente (None) = os 5 maiores pagadores; presente e
+    Contrato de ``ativos``: ausente (None) = todos os pagadores da situação; presente e
     vazio ("", isto é, ``?ativos=``) = seleção limpa, e o core devolve o texto
     "escolha ao menos um ativo". O front envia ``ativos=`` ao limpar a seleção.
     """
