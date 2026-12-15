@@ -224,6 +224,7 @@ def _coletar() -> dict:
     datas_ret = sorted(rets["date"].unique())
     s = preparar_snapshots(snaps)
     decisao_por_execucao: dict[pd.Timestamp, dict[str, float]] = {}
+    tipo_por_execucao: dict[pd.Timestamp, dict[str, str]] = {}
     falhas: dict[str, str] = {}
     for d in decisoes:
         d = pd.Timestamp(d)
@@ -240,12 +241,15 @@ def _coletar() -> dict:
             continue
         decisao_por_execucao[pd.Timestamp(posteriores[0])] = {
             str(row["ticker"]): row.get("type_score") for row in eleg}
+        tipo_por_execucao[pd.Timestamp(posteriores[0])] = {
+            str(row["ticker"]): str(row.get("tipo") or "") for row in eleg}
     total = rets.pivot_table(index="date", columns="ticker", values="total_return",
                              aggfunc="last")
     preco = rets.pivot_table(index="date", columns="ticker", values="price_return",
                              aggfunc="last")
     fundo = fundo.assign(date=pd.to_datetime(fundo["date"])).set_index("date")["close"]
-    return {"elegiveis": decisao_por_execucao, "total": total, "preco": preco,
+    return {"elegiveis": decisao_por_execucao, "tipos": tipo_por_execucao,
+            "total": total, "preco": preco,
             "xfix": fundo.astype(float), "falhas": falhas}
 
 
