@@ -29,6 +29,12 @@ describe("Histórico: evolução patrimonial", () => {
     expect(screen.getByTestId("kpi-hist-nao_realizado")).toHaveTextContent("R$ 200,00")
     expect(screen.getByTestId("kpi-hist-realizado")).toHaveTextContent("—")
     expect(screen.getByTestId("kpi-hist-proventos")).toHaveTextContent("R$ 50,00")
+    // Os cartões repartem a largura da seção (grade que estica), sem largura fixa.
+    const grade = screen.getByTestId("evolucao-cartoes")
+    expect(grade.className).toContain("grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]")
+    expect(grade.className).not.toContain("justify-center")
+    expect(grade.children.length).toBeGreaterThan(0)
+    for (const filho of Array.from(grade.children)) expect(filho.getAttribute("data-testid")).toMatch(/^kpi-hist-/)
     expect(screen.getByText("Três parcelas, sem soma.")).toBeInTheDocument()
     expect(screen.getByText("Crescimento anual é a taxa por ano.")).toBeInTheDocument()
     expect(screen.getByText(/Exterior sem cotação na data\./)).toBeInTheDocument()
