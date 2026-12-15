@@ -49,6 +49,12 @@ describe("CartaoCabecalho", () => {
     expect(screen.getByText("Sem compras em Nov/2026 para comparar")).toBeTruthy()
   })
 
+  it("faturas na janela mas sem compras no filtro: média zero não vira 'sem faturas'", () => {
+    render(<CartaoCabecalho kpis={c.kpis!} comparativo={comp({ media: 0, meses_media: 3, dif_media_pct: null })} />)
+    expect(screen.getByText("Sem compras nos 12 meses anteriores para comparar com a média")).toBeTruthy()
+    expect(screen.queryByText("Sem faturas nos 12 meses anteriores para a média")).toBeNull()
+  })
+
   it("sem mês escolhido (comparativo nulo): total do filtro, sem selos, e os cartões da fatura", () => {
     render(<CartaoCabecalho kpis={c.kpis!} comparativo={null} />)
     expect(screen.getByText("Compras reais no filtro")).toBeTruthy()

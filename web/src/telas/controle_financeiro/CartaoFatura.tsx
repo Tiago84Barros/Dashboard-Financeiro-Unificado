@@ -36,7 +36,7 @@ function Comparacoes({ c }: { c: ComparativoCartao }) {
         : <SeloAusente texto={c.anterior === null ? `Sem fatura de ${c.anterior_rotulo} para comparar` : `Sem compras em ${c.anterior_rotulo} para comparar`} />}
       {valido(media)
         ? <Selo pct={media} texto={media >= 0 ? `acima da média de ${c.janela} meses` : `abaixo da média de ${c.janela} meses`} />
-        : <SeloAusente texto={`Sem faturas nos ${c.janela} meses anteriores para a média`} />}
+        : <SeloAusente texto={c.media === null ? `Sem faturas nos ${c.janela} meses anteriores para a média` : `Sem compras nos ${c.janela} meses anteriores para comparar com a média`} />}
     </div>
   )
 }
