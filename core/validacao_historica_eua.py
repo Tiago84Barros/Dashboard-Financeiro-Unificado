@@ -24,7 +24,14 @@ from core.glossario import (
 )
 
 TOP_N_MIN, TOP_N_MAX, TOP_N_PADRAO = 5, 40, 20
-PONDERACOES = ("score", "equal")
+# O primeiro item é o padrão da tela e da API. Pesos iguais vêm primeiro desde
+# 14/12/2026: no painel PIT 2010–2025 (BRL, líquido, excesso sobre o CDI), o
+# top 20 pesado pela nota teve Sortino 0,48 (percentil 8,5 de carteiras
+# sorteadas e peso máximo de 23%, acima da política de 10%), contra 0,98 do
+# mesmo top 20 com pesos iguais (IC90 da diferença +0,22 a +2,14). Carteiras
+# de 25 sorteadas entre as 80% de melhor nota superaram o top 20 pesado pela
+# nota em 99% dos sorteios. A nota segue disponível como opção.
+PONDERACOES = ("equal", "score")
 
 TITULO = "Teste histórico com janela móvel — ponto no tempo"
 LEGENDA = ("Pontuações recalculadas em cada data usando apenas informações já "

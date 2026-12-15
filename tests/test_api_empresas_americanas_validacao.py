@@ -66,13 +66,13 @@ def test_padroes_sao_os_da_tela(monkeypatch, res_ok):
     _com_backtest(monkeypatch, res_ok, chamadas)
     r = cliente.get(ROTA)
     assert r.status_code == 200
-    assert chamadas == [{"top_n": 20, "weighting": "score",
+    assert chamadas == [{"top_n": 20, "weighting": "equal",
                          "benchmark": "S&P 500 (SPY)"}]
     c = r.json()["controles"]
     assert (c["top_n"]["min"], c["top_n"]["max"], c["top_n"]["padrao"]) == (5, 40, 20)
     assert c["ponderacao"]["opcoes"] == [
-        {"valor": "score", "rotulo": "Pontuação fundamentalista"},
-        {"valor": "equal", "rotulo": "Pesos iguais"}]
+        {"valor": "equal", "rotulo": "Pesos iguais"},
+        {"valor": "score", "rotulo": "Pontuação fundamentalista"}]
     assert c["benchmark"]["opcoes"] == list(OPCOES_BM)
 
 
@@ -91,7 +91,7 @@ def test_controles_da_query_chegam_ao_backtest(monkeypatch, res_ok):
     ("top_n=abc", "top_n: número inválido"),
     ("top_n=4", "top_n: entre 5 e 40"),
     ("top_n=41", "top_n: entre 5 e 40"),
-    ("ponderacao=xyz", "ponderacao: uma de score, equal"),
+    ("ponderacao=xyz", "ponderacao: uma de equal, score"),
     ("benchmark=NADA", "benchmark: opção desconhecida"),
     ("xyz=1", "controle desconhecido: xyz"),
     ("top_n=10&top_n=20", "controle repetido: top_n"),
