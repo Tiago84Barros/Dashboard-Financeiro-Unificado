@@ -7,17 +7,20 @@ perfil em uso e o quadro "Como os segmentos são aprovados".
 O botão **Gerar portfólio B3** (:func:`rodar`) roda a mesma sequência da tela
 antiga, ``core.b3_geracao_runner`` (universo e seleção), e monta as duas
 carteiras do seletor de estratégia: a padrão "rota de valor"
-(``core.b3_rota_valor``) e a ampla "nota + fatores"
-(``core.b3_nota_fatores_tela``). Monta também o "Desempenho safra a safra"
+(``core.b3_rota_valor``), a ampla "nota + fatores"
+(``core.b3_nota_fatores_tela``) e a "Líder de cada segmento"
+(``core.b3_lider_selecao``, em :func:`_lider`). Monta também o "Desempenho safra a safra"
 (``api.empresas_b3_safras``). Diferenças, de propósito:
 
 - os preços mensais vêm só do armazém (``precos_mensais_do_armazem``): a web
   não busca no yfinance; sem preço, o aviso diz que faltou;
 - a web não grava a rodada (``persist_validation_run``): é leitura;
-- o parecer qualitativo por IA fica desligado: a API nunca chama LLM.
+- o parecer qualitativo por IA fica desligado: a API nunca chama LLM; na
+  Líder, o portão da Inteligência dos Ativos roda só pelas regras
+  (``veredito.avaliar_acao_b3``);
+- a Líder sai sem a camada macro e sem o filtro nota + fatores, e diz isso.
 
-Fica no Streamlit, por ora: a estratégia "Líder de cada segmento", salvar a
-carteira-padrão (escrita) e a expectativa das safras (Bloco 3). A API não
+Fica no Streamlit, por ora: salvar a carteira-padrão (escrita). A API não
 registra lacuna: o que o Streamlit manda para a aba Restrições vai aqui em
 ``detalhes``.
 """
@@ -38,7 +41,7 @@ import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
 import core.criacao_portfolio_b3 as cr
 from api.comum import proteger_logger
-from api.empresas_americanas_criacao import _do_cache, _guardar
+from api.empresas_americanas_criacao import _com_cache, _do_cache, _guardar
 from api.empresas_b3_payload import MERCADO, _reserva, _selo, conferir_volta_do_armazem
 from api.investimentos_payload import _json_seguro
 from core.b3_precos_mensais import precos_mensais_do_armazem, texto_fonte_precos
@@ -48,9 +51,9 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 TITULO = "🚀 Criação de Portfólio"
-NOTA_STREAMLIT = ("A estratégia \"Líder de cada segmento\" e salvar a carteira-padrão "
-                  "continuam no modo legado (Streamlit), em Empresas B3 → 🚀 Criação "
-                  "de Portfólio. Aqui você monta a configuração e gera o portfólio.")
+NOTA_STREAMLIT = ("Salvar a carteira-padrão continua no modo legado (Streamlit), em "
+                  "Empresas B3 → 🚀 Criação de Portfólio. Aqui você monta a "
+                  "configuração e gera o portfólio.")
 AVISO_GATE_QUALI = ("O parecer qualitativo (LLM) fica desligado na versão web: "
                     "ela não chama IA.")
 NOTA_DEMORA = ("A geração lê o histórico de todas as empresas e pode levar "
@@ -60,6 +63,11 @@ NOTA_PRECOS = ("Na versão web, os preços mensais vêm só do armazém local; e
                "busca preço no yfinance.")
 
 _RESULTADO_TTL_S = 900.0
+#: Avaliação por regras da Inteligência dos Ativos, como o
+#: ``_intel_avaliar_cached`` da tela antiga (cache por ticker).
+_AVALIACAO_TTL_S = 3600.0
+_AVALIACAO_TETO = 4096
+_avaliacao_cache: dict[tuple, tuple[float, Any]] = {}
 _RESULTADO_TETO = 8
 _resultado_cache: dict[tuple, tuple[float, Any]] = {}
 #: Uma geração por vez: o segundo clique espera e lê o resultado guardado.
@@ -83,7 +91,6 @@ def _textos() -> dict[str, Any]:
         "rotulo_aplicar": cr.ROTULO_APLICAR, "nota_streamlit": NOTA_STREAMLIT,
         "nota_demora": NOTA_DEMORA, "sem_execucao": rv.SEM_LISTA,
         "estrategias": [{"chave": k, "rotulo": v} for k, v in nft.ESTRATEGIAS.items()],
-        "estrategia_legado": nft.ESTRATEGIA_LIDER,
         "ajuda_estrategia": nft.AJUDA_ESTRATEGIA,
     }
 
@@ -249,7 +256,7 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, A
     interrupcao: list[runner.Interrupcao] = []
     out: dict[str, Any] = {"avisos": avisos, "detalhes": detalhes, "erro": None,
                            "vazio": None, "n_segmentos": 0, "rota_valor": None,
-                           "nota_fatores": None, "safras": None,
+                           "nota_fatores": None, "safras": None, "lider": None,
                            "execucao": uuid.uuid4().hex,
                            "gerado_em": date.today().isoformat()}
     detalhes.append(NOTA_PRECOS)
@@ -299,6 +306,7 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, A
                                         geracao_b3.hist_batch, perfil, out)
     out["safras"] = _safras(geracao_b3.resultados or [], geracao_b3.df_precos_all,
                             universo, params, out)
+    out["lider"] = _lider(geracao_b3, universo, params, out)
     return out
 
 
@@ -321,6 +329,247 @@ def _safras(resultados: list[dict], precos: pd.DataFrame | None, universo: Any,
         out["detalhes"].append(f"Safras: {type(exc).__name__}.")
         return {"titulo": saf.TITULO, "vazio": saf.FALHA, "aviso_base": None,
                 "topo_lider": None, "topo_rota": None, "grafico": None}
+
+
+# ── Estratégia "Líder de cada segmento" ─────────────────────────────────────
+
+AVISO_LIDER_MACRO = ("A camada macro não é aplicada na versão web; os pesos "
+                     "permanecem fundamentalistas.")
+FALHA_LIDER = "A carteira Líder não pôde ser montada agora."
+SEM_LIDER = "Nenhum líder identificado com os parâmetros atuais."
+MOTIVO_PADRAO_LIDER = "Líder do segmento"
+TITULO_LIQUIDEZ = "💧 Negociabilidade — troca de classe da mesma empresa"
+LEGENDA_LIQUIDEZ = (
+    "O filtro de porte olha o valor de mercado da EMPRESA, que é o mesmo para "
+    "todas as classes de ação. Por isso uma ordinária que quase não negocia "
+    "passava junto com a companhia. Aqui a carteira troca para a classe irmã "
+    "mais negociada da mesma empresa. A tese não muda, só a facilidade de "
+    "entrar e sair. Nenhum ativo é excluído por falta de liquidez (facilidade "
+    "de negociar).")
+RODAPE_LIQUIDEZ = (
+    "A troca NÃO resolve tudo: ordinária e preferencial diferem no direito a "
+    "voto e no tag-along (a venda do controle com a mesma oferta aos "
+    "minoritários). Aqui a escolha é pela facilidade de negociar, não pelos "
+    "direitos de sócio.")
+TITULO_CORRELACAO = "🔗 Diversificação por correlação"
+LEGENDA_CORRELACAO = (
+    "Vem DEPOIS da estatística e do parecer qualitativo, sobre a lista final. "
+    "Nunca troca ativos entre segmentos diferentes: só desempata dentro do "
+    "ranking do próprio segmento, como o filtro qualitativo já faz.")
+AVISO_MARKOWITZ = (
+    "O ajuste fino de pesos não convergiu — a carteira usa uma aproximação. "
+    "Os ativos escolhidos não mudam; só a divisão entre eles fica menos precisa.")
+LEGENDA_PARES = (
+    "Não havia substituto no próprio segmento, ou a troca não baixava a "
+    "correlação média. O peso desses ativos já foi reduzido pelo ajuste de "
+    "mínima variância, mas o risco continua. Considere não comprar os dois "
+    "juntos.")
+
+
+def _avaliar_b3(tk: str, setor: str | None = None) -> Any:
+    """Inteligência dos Ativos (B3) por regras, como ``_intel_avaliar_cached``.
+
+    Não chama IA. Falha não é guardada: o portão é aberto (o ticker entra em
+    ``indisponiveis``) e tenta de novo na próxima geração."""
+    from core.inteligencia_ativos import veredito
+
+    chave = str(tk).upper().replace(".SA", "")
+    return _com_cache(_avaliacao_cache, (chave,), _AVALIACAO_TTL_S,
+                      lambda: veredito.avaliar_acao_b3(chave, None, setor),
+                      teto=_AVALIACAO_TETO)
+
+
+def _num(valor: Any) -> float | None:
+    try:
+        x = float(valor)
+    except (TypeError, ValueError):
+        return None
+    return x if x == x else None
+
+
+def _secao_liquidez(trocas: list[dict]) -> dict[str, Any] | None:
+    from core.b3_liquidity import formata_reais
+
+    if not trocas:
+        return None
+    itens = []
+    for t in trocas:
+        sai = float(t.get("giro_sai") or 0.0)
+        entra = float(t.get("giro_entra") or 0.0)
+        itens.append({
+            "sai": str(t["sai"]), "entra": str(t["entra"]),
+            "giro_sai": f"R$ {formata_reais(sai / 1000)} mil/dia",
+            "giro_entra": f"R$ {formata_reais(entra / 1000)} mil/dia",
+            "multiplo": f"{entra / max(sai, 1):.0f}× mais negociável",
+        })
+    return {"titulo": TITULO_LIQUIDEZ, "legenda": LEGENDA_LIQUIDEZ,
+            "trocas": itens, "rodape": RODAPE_LIQUIDEZ}
+
+
+def _secao_correlacao(corr_log: list[dict], diag: Mapping[str, Any],
+                      threshold: float) -> dict[str, Any]:
+    secao: dict[str, Any] = {
+        "titulo": TITULO_CORRELACAO, "legenda": None, "aviso": None,
+        "metricas": [], "avisos": [], "trocas": [], "sem_trocas": None,
+        "pares": None,
+    }
+    motivo = diag.get("motivo_pulado")
+    if motivo:
+        secao["aviso"] = (
+            f"Diversificação por correlação não aplicada: {motivo}. A carteira "
+            "segue com os pesos de orçamento por segmento, sem ajuste de "
+            "correlação — trate como não verificada quanto a risco redundante "
+            "entre segmentos.")
+        return secao
+    if not diag.get("aplicado"):
+        return secao
+    secao["legenda"] = LEGENDA_CORRELACAO
+    secao["metricas"] = [
+        {"rotulo": "Correlação média da seleção",
+         "antes": _num(diag.get("avg_corr_antes")),
+         "depois": _num(diag.get("avg_corr_apos_substituicao")),
+         "menor_melhor": True},
+        {"rotulo": "Índice de diversificação (1−HHI)",
+         "antes": _num(diag.get("div_index_antes")),
+         "depois": _num(diag.get("div_index_depois")),
+         "menor_melhor": False},
+    ]
+    if diag.get("markowitz_convergiu") is False:
+        secao["avisos"].append(AVISO_MARKOWITZ)
+    if diag.get("reponderacao_pulada"):
+        secao["avisos"].append(f"{diag['reponderacao_pulada']} — os pesos vieram só "
+                               "da substituição de ativos, sem ajuste fino.")
+    secao["trocas"] = [
+        f"🔁 {s['entra']} herda a vaga de {s['sai']} ({s['segmento']}) — "
+        f"correlação {float(s['rho']):.2f}"
+        for s in corr_log]
+    if not corr_log:
+        secao["sem_trocas"] = ("✅ Nenhuma substituição necessária — nenhum par "
+                               f"da seleção passou de ρ={float(threshold):.2f}.")
+    pares = list(diag.get("pares_alta_correlacao_restantes") or [])
+    if pares:
+        secao["pares"] = {
+            "titulo": f"⚠️ Pares ainda correlacionados após o ajuste ({len(pares)})",
+            "legenda": LEGENDA_PARES,
+            "linhas": [f"• {a} × {b}: ρ = {float(rho):.2f}" for a, b, rho in pares],
+        }
+    return secao
+
+
+def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
+           out: dict[str, Any]) -> dict[str, Any]:
+    """A seção "Empresas líderes para o próximo ano", como o corpo da líder
+    em ``views/portfolio_b3.py``, sobre o módulo comum
+    ``core.b3_lider_selecao``.
+
+    Diferenças de propósito: sem parecer qualitativo (``gate_quali=None``, a
+    web não chama IA), sem a camada macro e sem o filtro nota + fatores (que
+    na tela antiga vem desligado). O portão da Inteligência dos Ativos é o
+    mesmo, por regras."""
+    import core.b3_aprovacao_segmento as aprov
+    import core.b3_lider_selecao as lider
+    from core.b3_score_entrada import _CAP_DEF
+    from core.inteligencia_ativos import veredito
+
+    ano = int(pd.Timestamp.now().year)
+    secao: dict[str, Any] = {
+        "titulo": f"📋 Empresas líderes para o próximo ano ({ano})",
+        "legenda": f"Apenas segmentos aprovados · Para compra em {ano}",
+        "ano": ano, "avisos": [], "cartoes": [], "liquidez": None,
+        "correlacao": None, "vazio": None,
+    }
+    try:
+        resultados = list(geracao_b3.resultados or [])
+        aprov.marcar_fdr(resultados)
+        aprovados = [r for r in resultados
+                     if aprov.aprovado_pelos_params(r, params, ano)]
+        df_set = geracao_b3.df_set_atual
+        df_mult = geracao_b3.df_mult_todos
+        guarda = geracao_b3.entry_guard
+        piso_ativo = bool(params["piso_qualidade"])
+        logs = lider.LogsLider(piso=lider.novo_piso_log(),
+                               intel=veredito.novo_log_selecao(),
+                               filtro_nf=[], quali=lider.novo_quali_log())
+        proximos = lider.selecionar_por_segmento(
+            aprovados, entry_guard=guarda, df_mult_todos=df_mult, df_set=df_set,
+            taxa_selic_aa=float(universo.taxa_selic_aa), ano_atual=ano,
+            max_anos_lid=int(params["max_anos_lideranca"]), piso_ativo=piso_ativo,
+            piores_nf=None, avaliador_intel=_avaliar_b3, logs=logs,
+            gate_quali=None, parecer_quali=None)
+        itens = lider.orcamento_e_dedup(proximos)
+
+        giro: dict = {}
+        irmas: dict = {}
+        if itens:
+            try:
+                import core.b3_data as db
+                import core.b3_troca_codigo as troca
+                giro = db.load_giro_diario(trocas=universo.trocas)
+                irmas = troca.dobrar_irmas(db.load_classes_irmas(),
+                                           universo.mapa_troca)
+            except Exception as exc:  # noqa: BLE001 - dado ausente é nomeado
+                _log.warning("Giro diário/classes irmãs indisponíveis", exc_info=True)
+                out["detalhes"].append(f"Liquidez da Líder: {type(exc).__name__}.")
+                giro, irmas = {}, {}
+        itens, liq_trocas, liq_avisos = lider.aplicar_liquidez(
+            itens, giro, irmas, df_mult_todos=df_mult, df_set=df_set,
+            taxa_selic_aa=float(universo.taxa_selic_aa), barra_nf=None)
+
+        diversificar = bool(params["diversificar_corr"])
+        threshold = float(params["corr_threshold"])
+        itens, corr_log, corr_diag = lider.aplicar_correlacao(
+            itens, aprovados, geracao_b3.df_precos_all, guarda,
+            ativo=diversificar, threshold=threshold,
+            alpha=float(params["corr_alpha"]), cap=_CAP_DEF, barra_nf=None)
+        limites = lider.aplicar_limites(
+            itens, cap=_CAP_DEF, teto_setor=float(params["teto_setor"]),
+            teto_ciclico=float(params["teto_ciclico"]), df_set=df_set,
+            corr_aplicado=bool(corr_diag.get("aplicado")))
+    except Exception as exc:  # noqa: BLE001 -- seção opcional, nomeada na tela
+        _log.warning("Carteira Líder indisponível", exc_info=True)
+        secao["vazio"] = FALHA_LIDER
+        out["detalhes"].append(f"Líder: {type(exc).__name__}.")
+        return secao
+
+    avisos = secao["avisos"]
+    avisos.extend(limites.avisos_tetos)
+    if itens and limites.relaxada:
+        avisos.append(lider.texto_relaxada(itens, limites.limites_relaxados))
+    avisos.extend(liq_avisos)
+    if piso_ativo:
+        avisos.extend(lider.avisos_afrouxamento_piso(logs.piso))
+        for s in logs.piso.get("sem_substituto", []):
+            avisos.append(
+                f"Segmento {s['segmento']} ficou sem representante: {s['tk']} foi "
+                "reprovado pelo piso de qualidade e nenhum candidato do mesmo "
+                "segmento passou.")
+    for v in logs.intel.get("vagas_vazias", []):
+        avisos.append(
+            f"Segmento {v['segmento']} ficou sem representante: {v['sai']} foi "
+            "barrado pela Inteligência dos Ativos e nenhum candidato do mesmo "
+            "segmento passou.")
+    for ind in logs.intel.get("indisponiveis", []):
+        out["detalhes"].append(f"Inteligência indisponível para {ind['tk']}: "
+                               f"{ind['erro']}.")
+    if itens:
+        avisos.append(AVISO_GATE_QUALI)
+        if not limites.relaxada:
+            avisos.append(AVISO_LIDER_MACRO)
+
+    if not itens:
+        secao["vazio"] = SEM_LIDER
+        return secao
+    secao["cartoes"] = [{
+        "ticker": str(it["tk"]),
+        "nome": str(it.get("nome") or it["tk"]),
+        "setor": it.get("setor"), "segmento": it.get("segmento"),
+        "peso": _num(it.get("peso")),
+        "motivos": [str(m) for m in (it.get("motivos") or [])] or [MOTIVO_PADRAO_LIDER],
+    } for it in itens]
+    secao["liquidez"] = _secao_liquidez(liq_trocas)
+    if diversificar:
+        secao["correlacao"] = _secao_correlacao(corr_log, corr_diag, threshold)
+    return secao
 
 
 def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
@@ -354,7 +603,7 @@ def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
         out = {"avisos": [], "detalhes": [f"Geração do portfólio: {type(exc).__name__}."],
                "erro": AVISO_FALHA, "vazio": None, "n_segmentos": 0,
                "rota_valor": None, "nota_fatores": None, "safras": None,
-               "execucao": None,
+               "lider": None, "execucao": None,
                "gerado_em": date.today().isoformat()}
     _reserva(out)
     pronto = _json_seguro(out)
