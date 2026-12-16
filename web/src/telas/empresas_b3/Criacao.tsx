@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { Paineis } from "./Paineis"
-import { ProgressoB3 } from "./ProgressoB3"
+import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Tabela } from "@/kit/Tabela"
@@ -131,7 +131,7 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
           <div className="mt-4">
             {execucao.tipo === "ocioso" && <p className="text-sm" style={suave}>{t.sem_execucao}</p>}
             {execucao.tipo === "rodando" && (
-              <ProgressoB3 key={execucao.chave} chave={execucao.chave} nota={t.nota_demora} />
+              <ProgressoPortfolio modo="b3" key={execucao.chave} chave={execucao.chave} nota={t.nota_demora} />
             )}
             {execucao.tipo === "erro" && (
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>

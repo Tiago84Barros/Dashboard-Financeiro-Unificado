@@ -8,13 +8,13 @@ export type ValoresIntegrada = Record<string, Campo | boolean | string>
 
 export type Execucao =
   | { tipo: "ocioso" }
-  | { tipo: "rodando" }
+  | { tipo: "rodando"; chave: string }
   | { tipo: "pronto"; m: MontagemLiquidez; enviados: string }
   | { tipo: "erro"; mensagem: string }
 
 export type ExecucaoIntegrada =
   | { tipo: "ocioso" }
-  | { tipo: "rodando" }
+  | { tipo: "rodando"; chave: string }
   | { tipo: "pronto"; m: MontagemIntegrada; enviados: string }
   | { tipo: "erro"; mensagem: string }
 

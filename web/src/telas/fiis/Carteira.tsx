@@ -1,3 +1,4 @@
+import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Tabela, type Coluna } from "@/kit/Tabela"
@@ -59,12 +60,13 @@ function CarteiraLiquidez({ spec, mem, aoSalvar }: { spec: CarteiraSpec; mem: Me
     if (incompletos) return
     const vale = mem.novaRodada()
     const enviados = assinatura(valores)
-    setExecucao({ tipo: "rodando" })
+    const chave = crypto.randomUUID()
+    setExecucao({ tipo: "rodando", chave })
     // Montagem nova, lista-alvo nova: a sugestão de aporte anterior deixa de valer.
     mem.novaRodadaAporte()
     mem.setAporte({ tipo: "ocioso" })
     mem.setValorAporte(0)
-    montarCarteiraLiquidez(valores as Record<string, number>).then(
+    montarCarteiraLiquidez(valores as Record<string, number>, chave).then(
       (m) => { if (vale()) setExecucao({ tipo: "pronto", m, enviados }) },
       (e: unknown) => { if (vale()) setExecucao({ tipo: "erro", mensagem: mensagemDe(e) }) },
     )
@@ -116,7 +118,7 @@ function CarteiraLiquidez({ spec, mem, aoSalvar }: { spec: CarteiraSpec; mem: Me
         {execucao.tipo === "ocioso" && (
           <div style={suave}><TextoSimples texto="Ajuste os critérios acima e clique **🚀 Montar carteira por liquidez**." /></div>
         )}
-        {execucao.tipo === "rodando" && <p role="status" className="text-sm" style={suave}>Montando a carteira…</p>}
+        {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
         {execucao.tipo === "pronto" && <Resultado m={execucao.m} mem={mem} aoSalvar={aoSalvar} />}
       </div>
@@ -186,6 +188,7 @@ function Resultado({ m, mem, aoSalvar }: { m: MontagemLiquidez; mem: MemoriaCart
             {t.rodape_status && <p className="mt-2">{t.rodape_status}</p>}
           </div>
           <Avisos avisos={t.outros_avisos} />
+          {m.gravacao && <SalvarCarteiraFii key={m.gravacao.execucao} g={m.gravacao} aoSalvar={aoSalvar} />}
           {r.carteira.length > 0 && (
             <>
               <Tabela rotulo="Carteira por liquidez" colunas={colunasCarteira} linhas={r.carteira}
@@ -217,8 +220,6 @@ function Resultado({ m, mem, aoSalvar }: { m: MontagemLiquidez; mem: MemoriaCart
             </details>
           )}
           {Object.keys(r.pesos).length > 0 && <Aporte pesos={r.pesos} mem={mem} />}
-          {/* Como no Streamlit, o 💾 Salvar vem depois da sugestão de aporte. */}
-          {m.gravacao && <SalvarCarteiraFii key={m.gravacao.execucao} g={m.gravacao} aoSalvar={aoSalvar} />}
         </>
       )}
       <DetalhesTecnicos detalhes={m.detalhes} />

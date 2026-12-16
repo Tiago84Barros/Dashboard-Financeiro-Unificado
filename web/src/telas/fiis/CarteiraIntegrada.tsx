@@ -1,3 +1,4 @@
+import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Avisos } from "@/kit/Avisos"
 import { BaixarJson } from "@/kit/BaixarJson"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -85,8 +86,9 @@ function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: Memoria
     if (incompletos) return
     const vale = mem.novaRodadaIntegrada()
     const enviados = assinatura(valores)
-    setExecucao({ tipo: "rodando" })
-    montarCarteiraIntegrada(valores).then(
+    const chave = crypto.randomUUID()
+    setExecucao({ tipo: "rodando", chave })
+    montarCarteiraIntegrada(valores, chave).then(
       (m) => { if (vale()) setExecucao({ tipo: "pronto", m, enviados }) },
       (e: unknown) => { if (vale()) setExecucao({ tipo: "erro", mensagem: mensagemDe(e) }) },
     )
@@ -148,7 +150,7 @@ function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: Memoria
               className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60" style={botao}>
         🚀 Montar carteira integrada
       </button>
-      <p className="text-xs" style={suave}>{spec.nota_demora}</p>
+      {execucao.tipo === "ocioso" && <p className="text-xs" style={suave}>{spec.nota_demora}</p>}
       {incompletos && <p className="text-sm" style={alerta}>Preencha todos os critérios para montar.</p>}
       {alterados && (
         <p className="text-sm" style={alerta}>
@@ -159,17 +161,16 @@ function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: Memoria
         {execucao.tipo === "ocioso" && (
           <div style={suave}><TextoSimples texto="Ajuste os critérios acima e clique **🚀 Montar carteira integrada**." /></div>
         )}
-        {execucao.tipo === "rodando" && <p role="status" className="text-sm" style={suave}>Montando a carteira…</p>}
+        {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
-        {execucao.tipo === "pronto" && <Resultado m={execucao.m} />}
-        {execucao.tipo === "pronto" && execucao.m.selecao?.length && execucao.m.conversa
-          ? <ChatCarteiraFii enviados={execucao.enviados} conversa={execucao.m.conversa} /> : null}
-        {/* Como no Streamlit, o 💾 Salvar vem depois do chat, ao fim do resultado. */}
         {execucao.tipo === "pronto" && execucao.m.gravacao && (
           <div className="mt-6">
             <SalvarCarteiraFii key={execucao.m.gravacao.execucao} g={execucao.m.gravacao} aoSalvar={aoSalvar} />
           </div>
         )}
+        {execucao.tipo === "pronto" && <Resultado m={execucao.m} />}
+        {execucao.tipo === "pronto" && execucao.m.selecao?.length && execucao.m.conversa
+          ? <ChatCarteiraFii enviados={execucao.enviados} conversa={execucao.m.conversa} /> : null}
       </div>
       {spec.nota_fora_da_web && <p className="text-xs" style={suave}>{spec.nota_fora_da_web}</p>}
     </div>

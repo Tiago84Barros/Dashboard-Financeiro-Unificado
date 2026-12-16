@@ -1,5 +1,6 @@
 """Rotas da tela Seleção de FIIs (só leitura)."""
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,6 +9,7 @@ from api import fiis_carteira_integrada as integrada
 from api import fiis_carteira_payload as carteira
 from api import fiis_retrospectiva as retrospectiva
 from api.fiis_payload import montar_busca, montar_disponiveis
+from api.progresso_portfolio import acompanhar, consultar
 from api.relatorio_analista import montar as montar_relatorio
 from core.fii_tela import TAMANHO_PAGINA_DISPONIVEIS
 
@@ -51,6 +53,11 @@ def fiis_carteira_liquidez_spec() -> dict:
 _Teto = Annotated[int, Query(ge=1, le=100)]
 
 
+@router.get("/fiis/carteira/progresso/{chave}")
+def progresso_carteira(chave: UUID) -> dict:
+    return consultar(str(chave))
+
+
 @router.get("/fiis/carteira/liquidez/montar")
 def fiis_carteira_liquidez_montar(
     n_alvo: Annotated[int, Query(ge=1, le=60)],
@@ -58,6 +65,7 @@ def fiis_carteira_liquidez_montar(
     historico: Annotated[int, Query(ge=0, le=240)],
     teto_fundo: _Teto, teto_administrador: _Teto, teto_tipo: _Teto,
     teto_segmento: _Teto, teto_inquilino: _Teto, teto_devedor: _Teto,
+    acompanhamento: UUID | None = None,
 ) -> dict:
     """Monta a carteira com a vitrine de agora. Não grava: guarda a carteira
     mostrada para o botão de salvar (`POST /api/configuracoes/carteira-padrao/fii/salvar`)."""
@@ -65,8 +73,12 @@ def fiis_carteira_liquidez_montar(
              "teto_tipo": teto_tipo, "teto_segmento": teto_segmento,
              "teto_inquilino": teto_inquilino, "teto_devedor": teto_devedor}
     try:
-        return carteira.montar_liquidez(n_alvo=n_alvo, liquidez_mi=liquidez_mi,
-                                        historico=historico, tetos=tetos)
+        with acompanhar(acompanhamento, "liquidez", "Carregando os dados dos FIIs") as progresso:
+            resultado = carteira.montar_liquidez(n_alvo=n_alvo, liquidez_mi=liquidez_mi,
+                                                 historico=historico, tetos=tetos)
+            if resultado.get("gravacao"):
+                progresso.concluir()
+            return resultado
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
@@ -131,13 +143,22 @@ def preferencias_integrada(criterios: CriteriosIntegrada) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
+class MontagemIntegrada(CriteriosIntegrada):
+    acompanhamento: UUID | None = None
+
+
 @router.get("/fiis/carteira/integrada/montar")
 def fiis_carteira_integrada_montar(
-    criterios: Annotated[CriteriosIntegrada, Query()],
+    criterios: Annotated[MontagemIntegrada, Query()],
 ) -> dict:
     """Monta a Seleção integrada com a vitrine de agora. Não grava: guarda a
     carteira mostrada para o botão de salvar (`POST /api/configuracoes/carteira-padrao/fii/salvar`)."""
-    return integrada.montar_integrada(preferencias_integrada(criterios))
+    with acompanhar(criterios.acompanhamento, "integrada", "Carregando o cenário econômico") as progresso:
+        filtros = CriteriosIntegrada(**criterios.model_dump(exclude={"acompanhamento"}))
+        resultado = integrada.montar_integrada(preferencias_integrada(filtros))
+        if resultado.get("gravacao"):
+            progresso.concluir()
+        return resultado
 
 
 @router.get("/fiis/retrospectiva")

@@ -243,6 +243,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     await screen.findByRole("table", { name: "Carteira integrada" })
     const pedido = chamadas().find((u) => u.pathname.endsWith("/integrada/montar"))!
     expect(pedido.searchParams.get("n_ativos")).toBe("10")
+    expect(pedido.searchParams.get("acompanhamento")).toMatch(/^[a-f0-9-]{36}$/)
     expect(pedido.searchParams.get("selic")).toBe("11.5")
     expect(pedido.searchParams.get("imoveis")).toBe("true")
     expect(pedido.searchParams.get("regioes")).toBe("false")

@@ -43,7 +43,7 @@ import pandas as pd
 
 import core.b3_geracao_carga as carga
 import core.b3_geracao_runner as runner
-from api.b3_progresso import Progresso
+from api.progresso_portfolio import Progresso
 import core.b3_nota_fatores as nf
 import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv

@@ -126,6 +126,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     expect(await screen.findByText("Resultado")).toBeTruthy()
     const pedido = chamadas().find((u) => u.pathname.endsWith("/montar"))!
     expect(pedido.searchParams.get("liquidez_mi")).toBe("2.5")
+    expect(pedido.searchParams.get("acompanhamento")).toMatch(/^[a-f0-9-]{36}$/)
     expect(pedido.searchParams.get("n_alvo")).toBe("3")
     expect(pedido.searchParams.get("teto_devedor")).toBe("20")
     const status = screen.getByTestId("status-carteira")

@@ -278,7 +278,7 @@ describe("AbaCriacao", () => {
     fireEvent.click(screen.getByRole("button", { name: /Rodar Criação de Portfólio/ }))
     expect(await screen.findByText("Revisão da carteira")).toBeInTheDocument()
     const pedido = chamadas.find((u) => u.includes("/criacao/rodar"))
-    expect(consulta(pedido ?? "")).toEqual({ modo: "a", n: "12", teto: "false", teto_valor: "0.2", historico: "false" })
+    expect(consulta(pedido ?? "")).toEqual({ acompanhamento: expect.stringMatching(/^[a-f0-9-]{36}$/), modo: "a", n: "12", teto: "false", teto_valor: "0.2", historico: "false" })
 
     expect(screen.getByTestId("revisao-USAA")).toHaveTextContent("60,0%")
     expect(screen.getByTestId("kpi-revisao-alocado")).toHaveTextContent("100,0%")
@@ -360,9 +360,11 @@ describe("AbaCriacao", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Rodar Criação de Portfólio/ }))
     // Pelo texto: sob carga, outro status ("Carregando…") pode estar na tela junto.
     expect((await screen.findByText(/Pode levar alguns minutos\./)).closest('[role="status"]')).not.toBeNull()
+    expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow")
     expect(screen.getByRole("button", { name: /Rodar Criação de Portfólio/ })).toBeDisabled()
     await act(async () => soltar({ ok: false, status: 422, corpo: { detail: "Parâmetro inválido: n." } }))
     expect(await screen.findByRole("alert")).toHaveTextContent("Parâmetro inválido: n.")
+    expect(screen.queryByRole("progressbar")).toBeNull()
   })
 
   it("mostra só o aviso de vazio quando a vitrine não tem dados", async () => {

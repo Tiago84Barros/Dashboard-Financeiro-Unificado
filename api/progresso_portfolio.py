@@ -1,18 +1,23 @@
-"""Andamento efêmero da geração B3 no processo da API local."""
+"""Andamento por pedido e duração por modalidade no processo da API local."""
 from collections import deque
 from contextlib import contextmanager
+from contextvars import ContextVar
 from statistics import median
 from threading import Lock
 from time import monotonic
+from uuid import UUID
 
 _lock = Lock()
 _ativos: dict[str, dict] = {}
-_duracoes: deque[float] = deque(maxlen=5)
+_duracoes: dict[str, deque[float]] = {}
+_atual: ContextVar["Progresso | None"] = ContextVar("progresso_portfolio", default=None)
 
 
 class Progresso:
-    def __init__(self, chave: str | None):
+    def __init__(self, chave: str | None, modo: str = "b3"):
         self.chave = chave
+        self.modo = modo
+        self.cache = False
         self.inicio = self.inicio_segmentos = monotonic()
         self.previsao = None
 
@@ -26,11 +31,12 @@ class Progresso:
                 "fim_etapa": monotonic() + tempo_etapa if tempo_etapa is not None else None,
             }
 
-    def iniciar(self):
+    def iniciar(self, etapa="Carregando empresas da B3"):
         self.inicio = monotonic()
         with _lock:
-            self.previsao = median(_duracoes) if _duracoes else None
-        self.atualizar("Carregando empresas da B3")
+            amostras = _duracoes.get(self.modo)
+            self.previsao = median(amostras) if amostras else None
+        self.atualizar(etapa)
 
     @contextmanager
     def etapa(self, texto: str):
@@ -46,12 +52,33 @@ class Progresso:
         self.atualizar(texto.split(":")[0], fracao, restante)
 
     def concluir(self):
+        if self.cache:
+            return
         with _lock:
-            _duracoes.append(monotonic() - self.inicio)
+            _duracoes.setdefault(self.modo, deque(maxlen=5)).append(monotonic() - self.inicio)
 
     def remover(self):
         with _lock:
             _ativos.pop(self.chave, None)
+
+
+@contextmanager
+def acompanhar(chave: UUID | str | None, modo: str, inicio: str):
+    progresso = Progresso(str(chave) if chave else None, modo)
+    token = _atual.set(progresso)
+    try:
+        progresso.iniciar(inicio)
+        yield progresso
+    finally:
+        _atual.reset(token)
+        progresso.remover()
+
+
+def etapa(texto: str, *, cache=False):
+    progresso = _atual.get()
+    if progresso is not None:
+        progresso.cache |= cache
+        progresso.atualizar(texto)
 
 
 def consultar(chave: str) -> dict:

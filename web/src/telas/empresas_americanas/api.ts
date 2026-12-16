@@ -47,8 +47,8 @@ export const buscarPerfil = (valores: Record<string, ValorControle>) =>
   buscarJson<EstadoPerfil>(`/api/empresas-americanas/criacao/perfil?${consultaDosValores(valores)}`)
 
 /** Botão 🚀 Rodar Criação de Portfólio: só leitura (o 💾 Salvar é outra rota, em Configurações). */
-export const rodarCriacao = (valores: Record<string, ValorControle>) =>
-  buscarJson<CriacaoResultado>(`/api/empresas-americanas/criacao/rodar?${consultaDosValores(valores)}`)
+export const rodarCriacao = (valores: Record<string, ValorControle>, acompanhamento: string) =>
+  buscarJson<CriacaoResultado>(`/api/empresas-americanas/criacao/rodar?${consultaDosValores({ ...valores, acompanhamento })}`)
 
 /** Sensibilidade dos pesos ao histórico macro, para os mesmos controles da carteira rodada. */
 export const buscarTrajetoria = (valores: Record<string, ValorControle>) =>

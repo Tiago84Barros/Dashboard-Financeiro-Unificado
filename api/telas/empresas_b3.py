@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
-from api.b3_progresso import consultar
+from api.progresso_portfolio import consultar
 from api.empresas_b3_avaliacao import montar_avaliacao
 from api.empresas_b3_carteira20 import montar_carteira20
 from api.empresas_b3_criacao import montar_perfil, montar_spec, rodar

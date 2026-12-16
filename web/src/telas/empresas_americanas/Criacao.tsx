@@ -1,3 +1,4 @@
+import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { BaixarJson } from "@/kit/BaixarJson"
@@ -51,7 +52,7 @@ export function AbaCriacao() {
 
 type Execucao =
   | { tipo: "ocioso" }
-  | { tipo: "rodando" }
+  | { tipo: "rodando"; chave: string }
   | { tipo: "pronto"; r: CriacaoResultado; enviados: string; controles: Record<string, string> }
   | { tipo: "erro"; mensagem: string }
 
@@ -97,8 +98,9 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
     const n = ++rodada.current
     const enviados = assinatura(spec.parametros, valores)
     const controles = Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, String(v)]))
-    setExecucao({ tipo: "rodando" })
-    rodarCriacao(valores).then(
+    const chave = crypto.randomUUID()
+    setExecucao({ tipo: "rodando", chave })
+    rodarCriacao(valores, chave).then(
       (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r, enviados, controles }) },
       (e: unknown) => {
         if (n === rodada.current) setExecucao({ tipo: "erro", mensagem: e instanceof Error ? e.message : String(e) })
@@ -142,12 +144,11 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
           <div className="mt-4">
             {execucao.tipo === "ocioso" && <TextoSimples texto={t.sem_execucao} />}
             {execucao.tipo === "rodando" && (
-              <p role="status" className="text-sm" style={suave}>Rodando… {t.nota_demora}</p>
+              <ProgressoPortfolio modo="us" chave={execucao.chave} nota={t.nota_demora} />
             )}
             {execucao.tipo === "erro" && (
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
             )}
-            {execucao.tipo === "pronto" && <Resultado r={execucao.r} spec={spec} />}
             {execucao.tipo === "pronto" && execucao.r.resumo && (
               <div className="mt-6 space-y-2" data-testid="salvar-carteira-us">
                 <button type="button" title={t.salvar_ajuda}
@@ -156,12 +157,13 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
                         onClick={() => { if (execucao.r.execucao) void gravar(execucao.controles, execucao.r.execucao) }}
                         className="rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                         style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-                  {t.salvar_botao}
+                  {salvar.ocupado ? "Salvando…" : t.salvar_botao}
                 </button>
                 <p className="text-xs" style={suave}>{t.salvar_ajuda}</p>
                 <RecadoDoEditor recado={salvar.recado} />
               </div>
             )}
+            {execucao.tipo === "pronto" && <Resultado r={execucao.r} spec={spec} />}
           </div>
           <details className="mt-8 rounded-lg border p-3" style={caixa}>
             <summary className="cursor-pointer font-semibold">{t.titulos.metodologia}</summary>
