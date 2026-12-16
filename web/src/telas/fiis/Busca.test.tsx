@@ -93,7 +93,8 @@ describe("Busca de ativo (FIIs)", () => {
     expect(await screen.findByRole("heading", { name: "CCCC11 · Fundo Gama" })).toBeTruthy()
     expect(screen.getByRole("tab", { name: "🔎 Busca de ativo" }).getAttribute("aria-selected")).toBe("true")
     // Cabeçalho comum da tela vem da leitura dos FIIs Disponíveis.
-    expect(await screen.findByText("Selo X")).toBeTruthy()
+    expect(await screen.findByRole("heading", { name: "Seleção de FIIs" })).toBeTruthy()
+    expect(screen.queryByText("Selo X")).toBeNull()
     expect(screen.getByText("Legenda da busca.")).toBeTruthy()
     expect(screen.getByText("Logística · tijolo")).toBeTruthy()
     expect(within(screen.getByTestId("kpi-pvp")).getByText("0.95")).toBeTruthy()

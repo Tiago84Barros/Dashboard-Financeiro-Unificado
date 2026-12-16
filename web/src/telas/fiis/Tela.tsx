@@ -155,16 +155,6 @@ function Cabecalho({ d }: { d: DisponiveisFii }) {
   return (
     <header>
       <h2 className="text-xl font-semibold">{d.titulo}</h2>
-      <p className="text-sm" style={suave}>{d.subtitulo}</p>
-      <div className="mt-2 flex flex-wrap gap-2 text-xs">
-        {d.metadados.filter((m) => m.valor).map((m) => (
-          <span key={m.rotulo} className="rounded-full border px-3 py-1" style={borda}>
-            {m.rotulo}: <strong>{m.valor}</strong>
-          </span>
-        ))}
-      </div>
-      <p className="mt-2 text-xs" style={suave}>{d.legenda}</p>
-      <p className="mt-1 text-xs" style={suave}>{d.nota}</p>
       {d.aprovado && (
         <p role="status" className="mt-3 rounded-md border px-3 py-2 text-sm"
            style={{ borderColor: "var(--cor-positivo)", color: "var(--cor-positivo)" }}>
@@ -230,7 +220,7 @@ export function TelaFiis() {
   const { params } = useRota()
   const aba = params.get("aba")
   const foraDaLista = aba === "busca" || aba === "retrospectiva"
-  // Quem abre direto na Busca ou na Retrospectiva também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
+  // Quem abre direto na Busca ou na Retrospectiva também vê o cabeçalho e eventual aprovação: uma leitura com os filtros padrão.
   useEffect(() => {
     if (!foraDaLista || base) return
     let viva = true
