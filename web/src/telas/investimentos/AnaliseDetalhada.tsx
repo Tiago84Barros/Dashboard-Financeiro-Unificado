@@ -3,11 +3,14 @@ import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { COR_TOM_IA as COR } from "./coresIA"
 import { Item } from "./Confronto"
 import { Bloco } from "./Inteligencia"
-import type { AnaliseDetalhadaIA, AtivoDetalhadoIA, BlocoDetalheIA, CelulaIA, ConfrontoAtivoIA, EtapaIA } from "./tipos"
+import type {
+  AnaliseDetalhadaIA, AtivoDetalhadoIA, AvisoCenarioIA, BlocoDetalheIA, CelulaIA, ConfrontoAtivoIA, EtapaIA, FitRegrasIA,
+} from "./tipos"
 
 // 🔎 Análise detalhada por ativo (etapa 4g3). Só desenha o que a API manda
 // (core.inteligencia_ativos_detalhe): nenhuma regra de decisão mora aqui. O resumo dos
-// relatórios por IA e o Portfolio Fit usam LLM e ficam no modo legado: aqui, só a nota.
+// relatórios por IA e a leitura de Portfolio Fit por LLM ficam no modo legado: aqui, só a nota.
+// O Portfolio Fit pelas regras da política (4g4) vem pronto da API, com o tom de cada nível.
 
 const suave = { color: "var(--texto-suave)" } as const
 const borda = { borderColor: "var(--borda)" } as const
@@ -120,6 +123,42 @@ function NotaLegado({ texto }: { texto: string }) {
   return <p role="note" className="rounded-md border border-dashed p-2 text-sm" style={{ ...borda, ...suave }}>{texto}</p>
 }
 
+function ListaFit({ titulo, itens, cor, vazio }: { titulo: string; itens: string[]; cor: string; vazio: string }) {
+  return (
+    <div className="mt-2">
+      <div className="text-xs font-bold" style={{ color: cor }}>{titulo}</div>
+      {itens.length > 0
+        ? <ul className="list-disc space-y-0.5 pl-5 text-sm">{itens.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        : <p className="text-sm" style={suave}>{vazio}</p>}
+    </div>
+  )
+}
+
+/** "Portfolio Fit pelas regras da sua política": o mesmo cartão do Streamlit, sem LLM. */
+function FitRegras({ f }: { f: FitRegrasIA }) {
+  return (
+    <section aria-label={f.titulo} className="rounded-lg border p-3" style={{ ...borda, background: "var(--cartao)" }}>
+      <h5 className="text-sm font-bold">{f.titulo}</h5>
+      <p className="text-xs" style={suave}>{f.sub}</p>
+      <div className="mt-1 text-base font-bold" style={{ color: COR[f.tom] }}>{f.rotulo}</div>
+      {f.bloqueios.length > 0 && <ListaFit titulo="Limites da política violados" itens={f.bloqueios} cor={COR.ruim} vazio={f.vazio} />}
+      <ListaFit titulo="A favor" itens={f.a_favor} cor={COR.bom} vazio={f.vazio} />
+      <ListaFit titulo="Contra" itens={f.contra} cor={COR.atencao} vazio={f.vazio} />
+    </section>
+  )
+}
+
+/** Aviso de revisão do cenário (só os sinais dos dados). Só avisa: nada muda. */
+function AvisoCenario({ c }: { c: AvisoCenarioIA }) {
+  return (
+    <section role="status" className="rounded-lg border p-3" style={{ borderColor: COR.atencao, background: "var(--cartao)" }}>
+      <div className="text-sm font-bold" style={{ color: COR.atencao }}>{c.frase}</div>
+      <ListaFit titulo="Por quê" itens={c.motivos} cor="var(--texto)" vazio="" />
+      <p className="mt-1.5 text-xs" style={suave}>{c.nota}</p>
+    </section>
+  )
+}
+
 function ConfrontoAtivo({ c }: { c: ConfrontoAtivoIA }) {
   return (
     <div className="space-y-1">
@@ -150,6 +189,8 @@ function Ativo({ a, d }: { a: AtivoDetalhadoIA; d: AnaliseDetalhadaIA }) {
       {a.divergencia && <ConfrontoAtivo c={a.divergencia} />}
       {a.substituicao && <ConfrontoAtivo c={a.substituicao} />}
       <h5 className="text-sm font-semibold">Portfolio Fit</h5>
+      {a.fit_regras && <FitRegras f={a.fit_regras} />}
+      {d.aviso_cenario && <AvisoCenario c={d.aviso_cenario} />}
       <NotaLegado texto={d.nota_portfolio_fit} />
       {a.avisos.length > 0 && (
         <ul className="space-y-1 text-sm" aria-label="Dados que faltaram neste ativo" style={{ color: "var(--cor-alerta)" }}>

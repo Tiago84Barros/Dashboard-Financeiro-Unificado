@@ -842,6 +842,11 @@ export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
   titulo: "🔎 Análise detalhada (13 etapas e Portfolio Fit)",
   nota_relatorios_ia: "O resumo dos relatórios por IA continua no modo legado e ainda não chegou à web.",
   nota_portfolio_fit: "A leitura de Portfolio Fit usa IA e continua no modo legado; ainda não chegou à web.",
+  aviso_cenario: {
+    frase: "Existem mudanças relevantes que podem justificar revisão do cenário.",
+    motivos: ["Selic publicada acima da premissa"],
+    nota: "O cenário é lido dos dados e se atualiza sozinho quando as séries mudam; nada foi alterado.",
+  },
   ativos: [
     {
       ticker: "AAAA3", rotulo: "AAAA3 · Empresa A",
@@ -880,6 +885,12 @@ export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
       substituicao: { titulo: "Substituição sugerida · AAAA3", item: {
         ticker: "AAAA3", entra: "CCCC3", nome: "Empresa C", chip: { rotulo: "Troca gradual", tom: "info" },
         pesos: "Sai AAAA3: 9,0% da base", texto: "CCCC3 é melhor na qualidade.", motivos: ["Margem maior"] } },
+      fit_regras: {
+        titulo: "Portfolio Fit pelas regras da sua política",
+        sub: "Leitura determinística: limites, alvo da classe e papel do ativo. Não olha fundamentos nem preço.",
+        rotulo: "Baixo", tom: "ruim", bloqueios: ["Peso do ativo acima do limite"],
+        a_favor: [], contra: ["Classe acima do alvo"], vazio: "Dado não disponível.",
+      },
       avisos: ["Preço: sem cotação recente"], detalhes: ["Base dos pesos: carteira inteira"],
     },
     {
@@ -889,7 +900,7 @@ export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
       referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
         { tipo: "paragrafos", itens: ["BBBB4 não foi identificado na carteira nem no modelo."], lead: false },
       ] },
-      divergencia: null, substituicao: null, avisos: [], detalhes: [],
+      divergencia: null, substituicao: null, fit_regras: null, avisos: [], detalhes: [],
     },
   ],
 }

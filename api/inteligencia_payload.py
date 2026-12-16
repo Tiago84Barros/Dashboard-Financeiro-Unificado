@@ -232,11 +232,13 @@ def _visao_geral(resultado: dict, carteira: dict, col: web.Coletor
 def _analise_detalhada(resultado: dict, carteira: dict,
                        confronto: conf_.Confronto, col: web.Coletor
                        ) -> dict | None:
-    """O "🔎 Análise detalhada" do Streamlit, um ativo por vez, sem o que
-    chama a LLM (Portfolio Fit e resumo dos relatórios por IA)."""
+    """O "🔎 Análise detalhada" do Streamlit, um ativo por vez, com o
+    Portfolio Fit pelas regras e sem o que chama a LLM (leitura de Portfolio
+    Fit e resumo dos relatórios por IA)."""
     try:
         return detalhe.analise_detalhada(
-            resultado["analises"], _referencia(carteira), confronto)
+            resultado["analises"], _referencia(carteira), confronto,
+            resultado.get("contexto"))
     except Exception as exc:  # noqa: BLE001 - a análise detalhada não derruba a página
         _log.warning("Análise detalhada falhou", exc_info=True)
         col.aviso(f"Análise detalhada: leitura falhou ({type(exc).__name__})")
