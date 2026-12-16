@@ -20,7 +20,9 @@ from api.main import app
 from core import inteligencia_ativos_tela as web
 from core.estrategia import politica as pol
 from core.estrategia import portao
+from core.inteligencia_ativos import confronto_modelo as conf_
 from core.inteligencia_ativos import destaques_relatorios as dr
+from core.inteligencia_ativos import painel as pn
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 from tests.test_inteligencia_ativos_adequacao import _analise, _ctx
 from tests.test_inteligencia_ativos_tela_web import CARTEIRA
@@ -54,6 +56,13 @@ def _analisado():
     return ctx, [_analise(p["ticker"], ctx) for p in CARTEIRA["posicoes"]]
 
 
+# O confronto tem os próprios testes; aqui ele só entra no fim da página.
+CONFRONTO = conf_.indisponivel("sem modelo no teste")
+
+
+PROVENTOS = {"data_source": "teste", "total_12m": 120.0, "total_historico": 480.0}
+
+
 def _cenario(monkeypatch, lib=None, carteira=None, disponivel=True, falha=None):
     """Portão, carteira e serviço falsos; devolve as chamadas ao serviço."""
     lib = lib or _liberada()
@@ -73,6 +82,8 @@ def _cenario(monkeypatch, lib=None, carteira=None, disponivel=True, falha=None):
     monkeypatch.setattr(ip.servico, "analisar_carteira", analisar)
     monkeypatch.setattr(ip, "_gerais", lambda: ([], "acervo"))
     monkeypatch.setattr(ip, "_destaques", lambda tk: ())
+    monkeypatch.setattr(ip, "_confronto", lambda res, cart: CONFRONTO)
+    monkeypatch.setattr(ip, "_proventos_ia", lambda: PROVENTOS)
     return chamadas, ctx, analises
 
 
@@ -114,8 +125,14 @@ def test_liberada_monta_a_pagina_resumida_do_nucleo(monkeypatch):
     col.detalhe("Premissa: estratégia versão 3")
     esperado = web.resumida(analises, ctx, POLITICA, col,
                             gerais=lambda: ([], "acervo"), destaques=lambda tk: ())
+    visao = web.visao_geral(pn.resumo(ctx, analises, CARTEIRA, PROVENTOS), ctx,
+                            analises, col)
+    confronto = web.confronto(CONFRONTO, col)
     assert out["liberada"] is True and out["info"] is None and out["onboarding"] is None
     assert out["resumida"] == invp._json_seguro(esperado)
+    assert out["visao_geral"] == invp._json_seguro(visao)
+    assert visao["titulo"] == "📊 Visão geral da carteira"
+    assert out["confronto"] == confronto and confronto["disponivel"] is False
     assert out["avisos"] == col.avisos and out["detalhes"] == col.detalhes
     assert out["detalhes"][0] == "Premissa: estratégia versão 3"
     assert chamadas == [(CARTEIRA, _liberada())]
@@ -247,3 +264,26 @@ def test_base_abre_a_aba_nos_dois_estados(monkeypatch, disponivel):
     aba = {a["id"]: a for a in invp.montar_base()["abas"]}["inteligencia"]
     assert aba == {"id": "inteligencia", "disponivel": True,
                    "rotulo": invp.painel.rotulo_aba_inteligencia(disponivel, " ")}
+
+
+def test_visao_geral_que_falha_vira_aviso_e_a_pagina_segue(monkeypatch):
+    _cenario(monkeypatch)
+
+    def _quebra(*a, **k):
+        raise RuntimeError("falha de teste")
+    monkeypatch.setattr(ip.pn, "resumo", _quebra)
+    out = ip.montar_inteligencia()
+    assert out["visao_geral"] is None and out["resumida"] is not None
+    assert "Visão geral da carteira: leitura falhou (RuntimeError)" in out["avisos"]
+
+
+def test_visao_geral_nao_grava_o_historico(monkeypatch):
+    from core.inteligencia_ativos import historico_repo
+    _cenario(monkeypatch)
+
+    def _nao_grava(*a, **k):
+        raise AssertionError("a web não grava o histórico")
+    monkeypatch.setattr(historico_repo, "registrar", _nao_grava)
+    monkeypatch.setattr(historico_repo, "carregar", _nao_grava)
+    out = ip.montar_inteligencia()
+    assert out["visao_geral"]["resumo"]["comparacao"] == []

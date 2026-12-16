@@ -1,7 +1,7 @@
 {
   "nome": "Investimentos",
   "resumo": "Sua carteira: resumo, histórico, análises, IA e imposto",
-  "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No topo aparecem a data de referência dos números, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada com o Portfolio Fit ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+  "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No topo aparecem a data de referência dos números, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, a análise detalhada com o Portfolio Fit fica no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat; o confronto com o modelo e a visão geral já estão na versão web.",
   "so_admin": false,
   "fonte": "app.py:73; views/investimentos.py:4479 (cabeçalho :4508, abas :4560)",
   "filhos": [
@@ -860,7 +860,7 @@
         {
           "nome": "Sua carteira × Portfólio Global",
           "resumo": "Sua carteira confrontada com a carteira sugerida",
-          "explicacao": "Logo abaixo das caixas dos ativos, compara sempre a sua carteira com a carteira recomendada do Portfólio Global: a qualidade média dos dois lados (de 1, frágil, a 3, forte), o peso em ativos com alerta grave, quanto da carteira já coincide com o modelo e a divisão por classe (a sua, a do modelo e a da sua estratégia). Quando uma classe diverge 5 pontos ou mais, explica se vale manter ou rebalancear pelos aportes, com a sua estratégia como premissa.",
+          "explicacao": "Logo abaixo das caixas dos ativos, compara sempre a sua carteira com a carteira recomendada do Portfólio Global: a qualidade média dos dois lados (de 1, frágil, a 3, forte), o peso em ativos com alerta grave, quanto da carteira já coincide com o modelo e a divisão por classe (a sua, a do modelo e a da sua estratégia). Quando uma classe diverge 5 pontos ou mais, explica se vale manter ou rebalancear pelos aportes, com a sua estratégia como premissa. Na versão web, o confronto aparece no mesmo lugar, com os mesmos indicadores, tabelas por classe, leituras e as três seções recolhíveis.",
           "so_admin": false,
           "fonte": "views/inteligencia_ativos.py:1281 (_render_confronto; core/inteligencia_ativos/confronto_modelo.py)",
           "filhos": [
@@ -893,7 +893,7 @@
         {
           "nome": "Visão geral da carteira",
           "resumo": "Resumo da carteira frente à estratégia",
-          "explicacao": "Caixa recolhida com o resumo da carteira (Patrimônio total, Rentabilidade, Renda gerada (12 meses), Ativos que merecem revisão, alocação atual contra o alvo, concentrações, alertas e próximos eventos), a estratégia usada como base e uma tabela com papel, peso e ação a considerar para cada ativo. A comparação com a carteira recomendada do Portfólio Global saiu daqui e fica no confronto logo acima.",
+          "explicacao": "Caixa recolhida com o resumo da carteira (Patrimônio total, Rentabilidade, Renda gerada (12 meses), Ativos que merecem revisão, alocação atual contra o alvo, concentrações, alertas e próximos eventos), a estratégia usada como base e uma tabela com papel, peso e ação a considerar para cada ativo. A comparação com a carteira recomendada do Portfólio Global saiu daqui e fica no confronto logo acima. Na versão web, a caixa vem recolhida logo depois do confronto, com o mesmo resumo, a premissa, os cálculos e a tabela; ela não guarda a foto da análise, por isso não mostra o bloco \"Desde a última análise\".",
           "so_admin": false,
           "fonte": "views/inteligencia_ativos.py:1324",
           "filhos": []

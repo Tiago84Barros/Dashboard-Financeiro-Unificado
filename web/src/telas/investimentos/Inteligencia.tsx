@@ -2,6 +2,8 @@ import { type ReactNode, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { buscarInteligencia } from "./api"
+import { Confronto } from "./Confronto"
+import { VisaoGeral } from "./VisaoGeral"
 import { Estrategia } from "./Estrategia"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { AtivoIA, BlocoIA, CartaoIA, GrupoIA, InteligenciaPayload, ManchetIA, MetricaIA, OnboardingIA, TomIA } from "./tipos"
@@ -389,6 +391,8 @@ function Conteudo({ p, aoConcluir }: { p: InteligenciaPayload; aoConcluir: (text
           {p.resumida.grupos.map((g) => <Grupo key={g.chave} g={g} />)}
         </>
       )}
+      {p.confronto && <Confronto c={p.confronto} />}
+      {p.visao_geral && <VisaoGeral v={p.visao_geral} />}
       {p.avisos.length > 0 && (
         // Cada cartão já diz, no lugar, o dado que faltou; a lista junta tudo, recolhida (no Streamlit ela nem aparece).
         <details className="rounded-lg border" style={borda}>
