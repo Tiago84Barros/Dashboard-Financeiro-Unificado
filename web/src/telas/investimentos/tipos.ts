@@ -389,6 +389,7 @@ export interface InteligenciaPayload {
   resumida: { cenario: CartaoIA; grupos: GrupoIA[] } | null
   visao_geral: VisaoGeralIA | null
   confronto: ConfrontoIA | null
+  detalhada: AnaliseDetalhadaIA | null
   avisos: string[]; detalhes: string[]
 }
 
@@ -455,4 +456,34 @@ export interface LinhaCarteiraIA {
 export interface VisaoGeralIA {
   titulo: string; resumo: ResumoCarteiraIA; premissa: PremissaIA
   calculos: CalculosIA | null; tabela: LinhaCarteiraIA[]
+}
+
+// ── Etapa 4g3: 🔎 Análise detalhada por ativo (`core.inteligencia_ativos_detalhe`) ──
+export interface CelulaIA {
+  texto: string; tom: TomConfrontoIA; forte: boolean; url: string | null
+  sub: string | null; sub_url: string | null; span: number
+}
+export type BlocoDetalheIA =
+  | BlocoIA
+  | { tipo: "grade"; itens: { rotulo: string; valor: string }[] }
+  | { tipo: "subtitulo"; texto: string }
+  | { tipo: "frases"; itens: string[] }
+  | { tipo: "tabela"; cabecalho: string[]; linhas: CelulaIA[][] }
+  | { tipo: "pares"; itens: { ticker: string; nome: string | null; motivo: string }[] }
+  | { tipo: "citacoes"; itens: { texto: string; fonte: string }[] }
+  | { tipo: "gatilhos"; itens: { marca: string; tom: TomConfrontoIA; texto: string }[] }
+  | { tipo: "destaque"; texto: string; tom: TomConfrontoIA }
+export interface EtapaIA {
+  numero: number; titulo: string; pendente: boolean; tom: TomConfrontoIA | null; blocos: BlocoDetalheIA[]
+}
+export interface QuestaoIA { pergunta: string; resposta: string; disponivel: boolean }
+export interface ConfrontoAtivoIA { titulo: string; item: ItemConfrontoIA }
+export interface AtivoDetalhadoIA {
+  ticker: string; rotulo: string; questoes: QuestaoIA[]; etapas: EtapaIA[]; corte: number
+  relatorios_ia: boolean; referencia: { titulo: string; blocos: BlocoDetalheIA[] }
+  divergencia: ConfrontoAtivoIA | null; substituicao: ConfrontoAtivoIA | null
+  avisos: string[]; detalhes: string[]
+}
+export interface AnaliseDetalhadaIA {
+  titulo: string; nota_relatorios_ia: string; nota_portfolio_fit: string; ativos: AtivoDetalhadoIA[]
 }

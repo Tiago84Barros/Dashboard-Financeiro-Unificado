@@ -4,6 +4,7 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { buscarInteligencia } from "./api"
 import { Confronto } from "./Confronto"
 import { VisaoGeral } from "./VisaoGeral"
+import { AnaliseDetalhada } from "./AnaliseDetalhada"
 import { Estrategia } from "./Estrategia"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { AtivoIA, BlocoIA, CartaoIA, GrupoIA, InteligenciaPayload, ManchetIA, MetricaIA, OnboardingIA, TomIA } from "./tipos"
@@ -85,7 +86,7 @@ function Metrica({ mt, comparar }: { mt: MetricaIA; comparar: boolean }) {
   )
 }
 
-function Bloco({ b }: { b: BlocoIA }): ReactNode {
+export function Bloco({ b }: { b: BlocoIA }): ReactNode {
   switch (b.tipo) {
     case "titulo": return <h5 className="pt-1 text-sm font-semibold">{b.texto}</h5>
     case "nota": return <p className="text-xs" style={suave}>{b.texto}</p>
@@ -393,6 +394,7 @@ function Conteudo({ p, aoConcluir }: { p: InteligenciaPayload; aoConcluir: (text
       )}
       {p.confronto && <Confronto c={p.confronto} />}
       {p.visao_geral && <VisaoGeral v={p.visao_geral} />}
+      {p.detalhada && <AnaliseDetalhada d={p.detalhada} />}
       {p.avisos.length > 0 && (
         // Cada cartão já diz, no lugar, o dado que faltou; a lista junta tudo, recolhida (no Streamlit ela nem aparece).
         <details className="rounded-lg border" style={borda}>

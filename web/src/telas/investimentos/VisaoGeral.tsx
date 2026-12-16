@@ -1,14 +1,12 @@
-import type { CalculosIA, PremissaIA, ResumoCarteiraIA, TextoTomIA, TomConfrontoIA, VisaoGeralIA } from "./tipos"
+import type { CalculosIA, PremissaIA, ResumoCarteiraIA, TextoTomIA, VisaoGeralIA } from "./tipos"
+import { COR_TOM_IA } from "./coresIA"
 
 // 📊 Visão geral da carteira (etapa 4g2). Só desenha o que a API manda
 // (core.inteligencia_ativos_tela.visao_geral): nenhuma conta de peso, faixa ou alerta mora aqui.
 
 const suave = { color: "var(--texto-suave)" } as const
 const borda = { borderColor: "var(--borda)" } as const
-const COR: Record<TomConfrontoIA, string> = {
-  bom: "var(--cor-positivo)", normal: "var(--texto)", atencao: "var(--cor-alerta)",
-  ruim: "var(--cor-negativo)", mudo: "var(--texto-suave)", info: "var(--cor-info)",
-}
+const COR = COR_TOM_IA
 const th = "px-2 py-1 text-left text-xs font-semibold"
 const td = "px-2 py-1 tabular-nums"
 

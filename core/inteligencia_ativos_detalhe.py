@@ -1,0 +1,528 @@
+"""Análise detalhada de um ativo (13 etapas) em dados simples, para a web.
+
+A tela do Streamlit (``views/inteligencia_ativos.py``) monta um cartão HTML
+por etapa: ``cartoes_analise``, ``cartao_questoes`` e
+``cartao_referencia_ativo``. A web recebe o mesmo conteúdo em dicts, com os
+mesmos textos e na mesma ordem, em blocos tipados (grade, tabela, gatilhos,
+citações...). A tela da web só desenha os blocos.
+
+Tudo aqui é puro e só lê: nada grava, nada chama LLM, nenhuma função de
+lacuna é chamada. Ficam de fora o resumo dos relatórios por IA e o
+Portfolio Fit, que chamam LLM e gravam a leitura; a web mostra no lugar
+deles uma nota de que continuam no modo legado.
+
+O que a tela do Streamlit levaria a ``aviso_lacuna`` ou ``detalhe_tecnico``
+entra no ``Coletor`` de cada ativo. O teste de ouro
+(``tests/test_inteligencia_ativos_detalhe_web.py``) confere cada texto contra
+o HTML da tela do Streamlit.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from core import inteligencia_ativos_tela as web
+from core.estrategia import politica as pol
+from core.inteligencia_ativos import confronto_modelo as conf_
+from core.inteligencia_ativos import destaques_relatorios as dr
+from core.inteligencia_ativos import fundamentos as fund
+from core.inteligencia_ativos import informacoes as inf
+from core.inteligencia_ativos import leitura_relatorios as lr
+from core.inteligencia_ativos import modelos as m
+from core.inteligencia_ativos import papeis
+from core.inteligencia_ativos import pares as prs
+from core.inteligencia_ativos import referencia_modelo as refm
+from core.inteligencia_ativos import valuation as val
+from core.utils import fmt_moeda
+
+TITULO_REFERENCIA = "Referência · carteira recomendada do Portfólio Global"
+NOTA_RELATORIOS_IA = ("O resumo dos relatórios por IA continua no modo "
+                      "legado e ainda não chegou à web.")
+NOTA_PORTFOLIO_FIT = ("A leitura de Portfolio Fit usa IA e continua no modo "
+                      "legado; ainda não chegou à web.")
+
+_ROTULO_CLASSE = dict(pol.CLASSES)
+_TOM_NIVEL = {inf.HIGH: "ruim", inf.MEDIUM: "atencao", inf.LOW: "mudo"}
+
+_VALIDADE = {
+    True: "Sim.",
+    False: "Há sinal de que não: veja os gatilhos abaixo.",
+    None: "Ainda sem veredito: depende das etapas de fundamentos e "
+          "relatórios.",
+}
+
+
+# -- formatação (a mesma da tela do Streamlit) --------------------------------
+
+def _pct(x: float | None, casas: int = 1) -> str:
+    return "—" if x is None else f"{x:.{casas}f}%".replace(".", ",")
+
+
+def _moeda(x: float | None, moeda: str = "BRL") -> str:
+    if x is None:
+        return "—"
+    return fmt_moeda(x, "US$" if moeda == "USD" else "R$")
+
+
+# -- blocos -------------------------------------------------------------------
+
+def _grade(pares: Iterable[tuple[str, str]]) -> dict:
+    return {"tipo": "grade",
+            "itens": [{"rotulo": r, "valor": v} for r, v in pares]}
+
+
+def _subtitulo(texto: str) -> dict:
+    return {"tipo": "subtitulo", "texto": texto}
+
+
+def _frases(itens: Iterable[str]) -> dict:
+    """Frases em destaque (negrito), uma por linha."""
+    return {"tipo": "frases", "itens": [x for x in itens if x]}
+
+
+def _cel(texto: str, *, tom: str = "normal", forte: bool = False,
+         url: str | None = None, sub: str | None = None,
+         sub_url: str | None = None, span: int = 1) -> dict:
+    return {"texto": texto, "tom": tom, "forte": forte,
+            "url": web.url_segura(url), "sub": sub or None,
+            "sub_url": web.url_segura(sub_url), "span": span}
+
+
+def _tabela(cabecalho: list[str], linhas: list[list[dict]]) -> dict:
+    return {"tipo": "tabela", "cabecalho": cabecalho, "linhas": linhas}
+
+
+def _indisponivel(secao: str, motivo: str | None, padrao: str,
+                  col: web.Coletor) -> list[dict]:
+    """Registra a falta de dado e devolve a mensagem a exibir."""
+    col.aviso(f"{secao}: {motivo or padrao}", secao)
+    return [web._vazio(padrao)]
+
+
+def _data(iso: str | None) -> str:
+    return inf._data_br(iso)
+
+
+# -- as seções externas (etapas 5 a 11) ---------------------------------------
+
+def blocos_fundamentos(f: fund.Fundamentos, col: web.Coletor) -> list[dict]:
+    """DADO (tabela do sistema) separado de INTERPRETAÇÃO (da LLM)."""
+    if f.tipo is None:
+        return _indisponivel("Fundamentos", f.motivo, fund.NAO_DISPONIVEL,
+                             col)
+    linhas = []
+    for i in f.indicadores:
+        origem = " · ".join(x for x in (i.referencia, i.nota) if x)
+        if origem:
+            col.detalhe(f"{i.rotulo}: {origem}")
+        linhas.append([
+            _cel(i.rotulo, tom="mudo"),
+            _cel(i.texto(f.moeda), tom="normal" if i.disponivel else "mudo",
+                 forte=True)])
+    col.detalhe("Fontes: " + ("; ".join(f.fontes)
+                              or "nenhuma fonte com dado para este ativo"))
+    return [
+        web._paragrafos([
+            f"{fund.ROTULO_TIPO[f.tipo]}: indicadores próprios da classe "
+            f"({len(f.disponiveis)} de {len(f.indicadores)} com dado)."]),
+        _subtitulo("Dado · fornecido pelo sistema"),
+        _tabela([], linhas),
+        _subtitulo("Interpretação"),
+        web._nota("Cabe à análise por LLM, usando só o bloco de dados acima; "
+                  f'o que estiver como "{fund.NAO_DISPONIVEL}" não é '
+                  "estimado."),
+    ]
+
+
+def blocos_valuation(v: val.Valuation, col: web.Coletor) -> list[dict]:
+    """Valor atual, histórico, pares, faixas e premissas (DADO) separados das
+    frases de comparação (INTERPRETAÇÃO). Nunca "barato"/"caro"."""
+    if v.tipo is None or not v.linhas:
+        return _indisponivel("Valuation", v.motivo, fund.NAO_DISPONIVEL, col)
+
+    def fmt(x, ln):
+        return fund.formatar(x, ln.unidade, v.moeda)
+
+    linhas: list[list[dict]] = []
+    faixas: list[str] = []
+    leituras: list[str] = []
+    for ln in v.linhas:
+        if not ln.aplicavel:
+            linhas.append([_cel(ln.rotulo, tom="mudo"),
+                           _cel("Não se aplica a esta classe.", tom="mudo",
+                                span=3)])
+            col.detalhe(f"{ln.rotulo}: não se aplica ({ln.motivo or ''})")
+            continue
+        h, p = ln.historico, ln.pares
+        hist = (f"{fmt(h.media, ln)} / {fmt(h.mediana, ln)}"
+                if h else fund.NAO_DISPONIVEL)
+        par = fmt(p.mediana, ln) if p else fund.NAO_DISPONIVEL
+        if h:
+            col.detalhe(f"{ln.rotulo}: histórico com {h.n} obs., "
+                        f"{h.inicio}–{h.fim}")
+        if p:
+            col.detalhe(f"{ln.rotulo}: mediana dos pares com n={p.n}")
+        origem = " · ".join(x for x in (ln.referencia, ln.fonte) if x)
+        if origem:
+            col.detalhe(f"{ln.rotulo}: {origem}")
+        linhas.append([
+            _cel(ln.rotulo, tom="mudo"),
+            _cel(ln.texto_atual(v.moeda),
+                 tom="normal" if ln.atual is not None else "mudo",
+                 forte=True),
+            _cel(hist), _cel(par)])
+        for fx in ln.faixas:
+            faixas.append(f"{ln.rotulo} — {fx.rotulo}: "
+                          f"{fmt(fx.minimo, ln)} a {fmt(fx.maximo, ln)}")
+        if ln.atual is not None:
+            leituras += [ln.comparacao_historica, ln.comparacao_pares]
+    for x in v.premissas:
+        col.detalhe(f"Premissa de valuation: {x}")
+    blocos = [
+        web._paragrafos([
+            f"{fund.ROTULO_TIPO[v.tipo]}: métricas de valuation que fazem "
+            f"sentido para a classe ({len(v.com_dado)} de {len(v.linhas)} "
+            "com dado)."]),
+        _subtitulo("Dado · fornecido pelo sistema"),
+        _tabela(["Métrica", "Atual", "Histórico: média / mediana",
+                 "Mediana dos pares"], linhas),
+    ]
+    if faixas:
+        blocos += [_subtitulo("Faixas de referência (observadas, não alvo)"),
+                   web._lista(faixas)]
+    blocos.append(_subtitulo("Interpretação · comparação, não veredito"))
+    blocos.append(web._lista(leituras) if leituras
+                  else web._nota("Sem valor atual para comparar."))
+    blocos.append(web._nota(val.AVISO))
+    return blocos
+
+
+def blocos_pares(c: prs.ComparacaoPares, col: web.Coletor) -> list[dict]:
+    """Grupo escolhido por regra e a tabela Ativo | Métrica | Valor | Mediana
+    dos pares | Diferença | Interpretação."""
+    g = c.grupo
+    if not g.pares:
+        motivo = c.motivo or g.motivo
+        mensagem = fund.NAO_DISPONIVEL
+        if c.tipo == fund.ACAO and c.moeda == "BRL" and motivo:
+            mensagem = motivo
+        return _indisponivel("Pares", motivo, mensagem, col)
+    linhas = []
+    for ln in c.linhas:
+        referencia = (ln.referencia if ln.chave == "retorno_12m"
+                      and ln.referencia else None)
+        mediana = ln.texto_mediana(c.moeda)
+        if ln.n_pares:
+            mediana += f" ({ln.n_pares})"
+        linhas.append([
+            _cel(c.ativo, tom="mudo"), _cel(ln.metrica, tom="mudo"),
+            _cel(ln.texto_valor(c.moeda),
+                 tom="normal" if ln.valor is not None else "mudo",
+                 forte=True, sub=referencia),
+            _cel(mediana), _cel(ln.texto_diferenca(c.moeda)),
+            _cel(ln.interpretacao, tom="mudo")])
+    for x in g.criterios + g.relaxamentos:
+        col.detalhe(f"Critério do grupo de pares: {x}")
+    return [
+        web._paragrafos([f"{g.descricao or ''}."]),
+        _subtitulo("Pares"),
+        {"tipo": "pares", "itens": [
+            {"ticker": p.ticker, "nome": p.nome or None, "motivo": p.motivo}
+            for p in g.pares]},
+        _subtitulo("Dado · comparação"),
+        _tabela(["Ativo", "Métrica", "Valor", "Mediana dos pares (n)",
+                 "Diferença", "Interpretação"], linhas),
+        web._nota(prs.RODAPE),
+    ]
+
+
+def _nivel(nivel: str) -> dict:
+    return _cel(inf.ROTULO_NIVEL.get(nivel, nivel),
+                tom=_TOM_NIVEL.get(nivel, "mudo"), forte=True)
+
+
+def blocos_noticias(n: inf.Noticias, col: web.Coletor) -> list[dict]:
+    """Tabela Data | Impacto | Dimensões | Manchete | Fonte."""
+    if not n.itens:
+        return _indisponivel("Notícias", n.motivo, inf.NAO_DISPONIVEL, col)
+    linhas = []
+    for i in n.itens:
+        dims = ", ".join(inf.ROTULO_DIMENSAO.get(d, d)
+                         for d in i.affected_dimension)
+        if i.motivo:
+            col.detalhe(f"Notícia classificada: {i.motivo}")
+        linhas.append([
+            _cel(_data(i.date), tom="mudo"), _nivel(i.impact_level),
+            _cel(dims, tom="mudo"),
+            _cel(i.headline, url=i.url, sub=i.summary),
+            _cel(i.source or "—", tom="mudo")])
+    for k, v in n.descartadas.items():
+        col.detalhe(f"Filtro de relevância descartou {v}: {k}")
+    col.detalhe(f"Acervo até {_data(n.base_ate)}; janela de "
+                f"{n.janela_dias} dias; fonte: {n.fonte or '—'}")
+    return [
+        web._paragrafos([inf.resumo_noticias(n)]),
+        _subtitulo("Dado · manchetes da fonte"),
+        _tabela(["Data", "Impacto", "Dimensões", "Manchete", "Fonte"],
+                linhas),
+        web._nota("Impacto e dimensões saem de regras sobre a manchete, não "
+                  "da leitura da matéria."),
+    ]
+
+
+def blocos_relatorios(r: inf.Relatorios, col: web.Coletor) -> list[dict]:
+    """Frases literais dos documentos oficiais, por tema do investidor."""
+    if not r.trechos:
+        if not r.documentos:
+            return _indisponivel("Relatórios", r.motivo, inf.NAO_DISPONIVEL,
+                                 col)
+        col.aviso("Relatórios: o texto dos documentos ainda não está no "
+                  f"acervo (base até {_data(r.base_ate)})")
+        return [web._paragrafos([inf.resumo_relatorios(r)]),
+                web._nota("Os fatos principais aparecem aqui, por tema, "
+                          "quando o texto dos documentos estiver "
+                          "disponível.")]
+    blocos = [web._paragrafos([inf.resumo_relatorios(r)])]
+    atual, itens = None, None
+    for t in r.trechos:
+        if t.tema != atual:
+            atual = t.tema
+            itens = []
+            blocos += [_subtitulo(dr.ROTULO_TEMA[t.tema]),
+                       {"tipo": "citacoes", "itens": itens}]
+        itens.append({"texto": t.frase, "fonte": (
+            f"{_data(t.data)} · {dr.titulo_curto(t.titulo, t.tipo)}")})
+    col.detalhe("Frases literais dos documentos oficiais (CVM), escolhidas "
+                "por regra e agrupadas por tema; base até "
+                f"{_data(r.base_ate)}")
+    blocos.append(web._nota("Frases literais dos documentos oficiais (CVM). "
+                            "O que isso muda na tese fica para a análise."))
+    return blocos
+
+
+def blocos_eventos(e: inf.Eventos, col: web.Coletor) -> list[dict]:
+    """Linha do tempo Evento | Data | Relevância | Possível impacto."""
+    sem = ", ".join(inf.TIPOS_EVENTO[t][0] for t in e.sem_dado)
+    if sem:
+        col.aviso(f"Eventos sem fonte de data: {sem}")
+    if not e.itens:
+        return _indisponivel("Eventos", e.motivo, inf.NAO_DISPONIVEL, col)
+    linhas = [[
+        _cel(x.rotulo, forte=True, sub=x.descricao),
+        _cel(_data(x.data), tom="mudo", sub=x.natureza),
+        _nivel(x.relevancia),
+        _cel(x.impacto, tom="mudo", sub=x.source or "—",
+             sub_url=x.source_url),
+    ] for x in e.itens]
+    return [web._paragrafos([inf.resumo_eventos(e)]),
+            _tabela(["Evento", "Data", "Relevância", "Possível impacto"],
+                    linhas)]
+
+
+_SECAO = {
+    "fundamentos": (fund.Fundamentos, blocos_fundamentos),
+    "valuation": (val.Valuation, blocos_valuation),
+    "pares": (prs.ComparacaoPares, blocos_pares),
+    "noticias": (inf.Noticias, blocos_noticias),
+    "relatorios": (inf.Relatorios, blocos_relatorios),
+    "eventos": (inf.Eventos, blocos_eventos),
+}
+
+
+# -- as 13 etapas -------------------------------------------------------------
+
+def _etapa(numero: int, titulo: str, blocos: list[dict], *,
+           pendente: bool = False, tom: str | None = None) -> dict:
+    return {"numero": numero, "titulo": titulo, "pendente": pendente,
+            "tom": tom, "blocos": blocos}
+
+
+def _gatilhos(tese: m.Tese) -> dict:
+    itens = []
+    for g in tese.gatilhos:
+        if g.disparado:
+            marca, tom = "⚠", "ruim"
+        elif g.disparado is None:
+            marca, tom = "○", "mudo"
+        else:
+            marca, tom = "✓", "bom"
+        itens.append({"marca": marca, "tom": tom,
+                      "texto": f"{g.descricao} — {g.detalhe}"})
+    return {"tipo": "gatilhos", "itens": itens}
+
+
+def etapas(a: m.AnaliseAtivo, col: web.Coletor) -> list[dict]:
+    """Uma etapa por cartão, na ordem ATIVO → ... → AÇÃO."""
+    i, fx = a.ativo, a.faixa
+    saida = [_etapa(1, "Ativo", [_grade([
+        ("Nome", i.nome), ("Ticker", i.ticker), ("Classe", i.classe),
+        ("Subclasse", i.subclasse or "—"), ("Setor", i.setor or "—"),
+        ("Valor investido", _moeda(i.valor_investido, i.moeda)),
+        ("Valor de mercado", _moeda(i.valor_mercado, i.moeda)),
+    ])])]
+
+    if a.papeis:
+        col.detalhe("Como o papel foi identificado: "
+                    + "; ".join(p.motivo for p in a.papeis), i.ticker)
+    saida.append(_etapa(2, "Papel na carteira", [
+        _frases(papeis.em_linguagem_natural(a.papeis)),
+        _subtitulo("Tese do ativo"),
+        web._paragrafos([
+            f"Por que está na carteira? {a.tese.por_que_esta_na_carteira}",
+            a.tese.alinhamento,
+            f"O motivo continua válido? {_VALIDADE[a.tese.valida]}"]),
+        _gatilhos(a.tese),
+    ]))
+
+    peso_itens = [
+        ("Na carteira", _pct(i.peso_atual)),
+        ("Da classe na carteira", _pct(fx.peso_classe)),
+        ("Do setor na carteira", _pct(fx.peso_setor)),
+        ("Emissor", fx.emissor or "—"),
+    ]
+    if fx.indexador is not None:
+        peso_itens.append(("Indexador", fx.indexador))
+    saida.append(_etapa(3, "Peso atual", [_grade(peso_itens)]))
+
+    classe = (_ROTULO_CLASSE.get(i.classe_politica, "—")
+              if i.classe_politica else "fora da política")
+    faixa_itens = [
+        (f"Alvo da classe ({classe})", _pct(fx.alvo_classe, 0)),
+        ("Diferença da classe para o alvo", web.pp(fx.desvio_classe)),
+        ("Limite por ativo", _pct(fx.teto_ativo, 0)),
+        ("Folga até o limite", web.pp(fx.folga_ativo)),
+    ]
+    if fx.piso_ativo is not None or fx.alvo_ativo is not None:
+        faixa_itens += [
+            ("Faixa do ativo",
+             f"{_pct(fx.piso_ativo)} a {_pct(fx.teto_ativo)}"),
+            ("Overweight", web.pp(fx.overweight_ativo)),
+            ("Underweight", web.pp(fx.underweight_ativo)),
+        ]
+        nota = "Faixa do ativo definida por você."
+    else:
+        nota = ("Sua estratégia define alvo por classe, não por ativo. A "
+                "% sugerida para o ativo (alvo da classe dividido pelo "
+                "risco) está no resumo, em \"% devida\".")
+    saida.append(_etapa(4, "Peso desejado / faixa desejada",
+                        [_grade(faixa_itens), web._nota(nota)]))
+
+    for n, s in enumerate(a.secoes_externas, start=5):
+        tipo = _SECAO.get(s.chave)
+        if tipo is not None and s.dados:
+            classe_dado, montar = tipo
+            blocos = montar(classe_dado.de_dict(s.dados), col)
+        else:
+            blocos = [web._paragrafos([s.resumo])]
+        saida.append(_etapa(n, s.titulo, blocos,
+                            pendente=s.estado == m.PENDENTE))
+
+    saida.append(_etapa(12, "Impacto na carteira",
+                        [web._lista(a.impacto.observacoes)]))
+    tom = web._TOM_ACAO[a.acao.estado]
+    saida.append(_etapa(13, "Ação a considerar", [
+        {"tipo": "destaque", "texto": a.acao.rotulo, "tom": tom},
+        web._lista(a.acao.justificativas),
+    ], tom=tom))
+    return saida
+
+
+def corte(a: m.AnaliseAtivo, n_etapas: int) -> int:
+    """Quantas etapas vêm antes do lugar do resumo dos relatórios por IA:
+    logo depois da etapa de relatórios; sem ela, depois de todas."""
+    chaves = [s.chave for s in a.secoes_externas]
+    if "relatorios" not in chaves:
+        return n_etapas
+    # Depois das seções externas vêm só as etapas 12 e 13.
+    return n_etapas - 2 - len(chaves) + chaves.index("relatorios") + 1
+
+
+def questoes(a: m.AnaliseAtivo) -> list[dict]:
+    """As quatro perguntas, cada uma com a sua resposta."""
+    return [{"pergunta": r.pergunta, "resposta": r.resposta,
+             "disponivel": r.estado == m.DISPONIVEL}
+            for r in a.questoes.values()]
+
+
+def referencia(ref: refm.ReferenciaModelo, ticker: str,
+               col: web.Coletor) -> dict:
+    """O ativo contra a carteira recomendada do Portfólio Global. Fora das
+    13 etapas: é comparação, não etapa da decisão."""
+    col.detalhe(refm.AVISO)
+    if not ref.disponivel:
+        return {"titulo": TITULO_REFERENCIA, "blocos": _indisponivel(
+            "Referência do modelo", ref.motivo, "Não disponível.", col)}
+    linha = ref.linha(ticker)
+    if linha is None:
+        return {"titulo": TITULO_REFERENCIA, "blocos": [web._paragrafos([
+            f"{ticker} não foi identificado na carteira nem no modelo."])]}
+    col.detalhe(f"Base dos pesos: {refm.ROTULO_BASE[ref.base]}")
+    return {"titulo": TITULO_REFERENCIA, "blocos": [
+        _frases([f"{linha.ticker} {refm.ROTULO_SITUACAO[linha.situacao]}."]),
+        _grade([("Peso no modelo", _pct(linha.peso_modelo)),
+                ("Peso real", _pct(linha.peso_real)),
+                ("Real − modelo", web.pp(linha.diferenca))]),
+    ]}
+
+
+def _confronto_do_ativo(c: conf_.Confronto | None, ticker: str,
+                        col: web.Coletor) -> tuple[dict | None, dict | None]:
+    if c is None:
+        return None, None
+    divergencia = substituicao = None
+    d = c.da_carteira(ticker)
+    if d is not None:
+        col.detalhe(refm.AVISO)
+        divergencia = {
+            "titulo": "Confronto com o modelo · " + d.ticker,
+            "item": web._item_divergencia(
+                d, f"Real {_pct(d.peso_real)} · modelo "
+                   f"{_pct(d.peso_modelo)}")}
+    x = c.substituicao_de(ticker)
+    if x is not None:
+        col.detalhe(refm.AVISO)
+        substituicao = {"titulo": "Substituição sugerida · " + x.sai,
+                        "item": web._item_substituicao(x)}
+    return divergencia, substituicao
+
+
+def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
+          confronto: conf_.Confronto | None) -> dict:
+    """Tudo o que a análise detalhada mostra de um ativo, com os avisos e
+    detalhes que a tela do Streamlit registraria ao escolhê-lo."""
+    col = web.Coletor()
+    t = a.ativo.ticker
+    lista = etapas(a, col)
+    rel = lr.relatorios_da_analise(a)
+    ref_ = referencia(ref, t, col)
+    divergencia, substituicao = _confronto_do_ativo(confronto, t, col)
+    return {
+        "ticker": t,
+        "rotulo": f"{t} · {a.ativo.nome}",
+        "questoes": questoes(a),
+        "etapas": lista,
+        "corte": corte(a, len(lista)),
+        "relatorios_ia": bool(rel is not None and rel.trechos),
+        "referencia": ref_,
+        "divergencia": divergencia,
+        "substituicao": substituicao,
+        "avisos": list(col.avisos),
+        "detalhes": list(col.detalhes),
+        "_col": col,
+    }
+
+
+def analise_detalhada(analises: Iterable[m.AnaliseAtivo],
+                      ref: refm.ReferenciaModelo,
+                      confronto: conf_.Confronto | None) -> dict | None:
+    """A análise detalhada de cada ativo da carteira, na ordem da tela."""
+    ativos = []
+    for a in analises:
+        x = ativo(a, ref, confronto)
+        x.pop("_col")
+        ativos.append(x)
+    if not ativos:
+        return None
+    return {"titulo": "🔎 Análise detalhada (13 etapas e Portfolio Fit)",
+            "nota_relatorios_ia": NOTA_RELATORIOS_IA,
+            "nota_portfolio_fit": NOTA_PORTFOLIO_FIT,
+            "ativos": ativos}

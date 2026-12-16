@@ -1473,7 +1473,7 @@
             {
               "nome": "Análise detalhada (13 etapas e Portfolio Fit)",
               "resumo": "Estudo completo de um ativo escolhido",
-              "explicacao": "Botão de ligar e desligar. Ligado, mostra o estudo passo a passo de um ativo e o quanto ele combina com a sua carteira.",
+              "explicacao": "Botão de ligar e desligar. Ligado, mostra o estudo passo a passo de um ativo e o quanto ele combina com a sua carteira. Na versão web, vem como uma caixa recolhida logo depois da visão geral, com o seletor do ativo, as perguntas, as 13 etapas, a referência do Portfólio Global e a lista do que faltou para aquele ativo; o resumo dos relatórios com IA e a leitura de Portfolio Fit ainda não estão na web e aparecem como aviso no lugar dos botões.",
               "so_admin": false,
               "filhos": [
                 {
