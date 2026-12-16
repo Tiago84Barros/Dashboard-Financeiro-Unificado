@@ -93,7 +93,7 @@ def _cenario(monkeypatch, lib=None, carteira=None, disponivel=True, falha=None):
     # A análise detalhada tem o próprio teste de ouro; aqui só o caminho.
     detalhadas = []
 
-    def detalhada(analises_, ref, confronto, ctx=None):
+    def detalhada(analises_, ref, confronto, ctx=None, *, llm=False):
         detalhadas.append((analises_, ref, confronto, ctx))
         return DETALHADA
     monkeypatch.setattr(ip.detalhe, "analise_detalhada", detalhada)

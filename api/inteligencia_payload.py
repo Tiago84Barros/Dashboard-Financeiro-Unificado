@@ -7,9 +7,11 @@ carteira recomendada do Portfólio Global e a visão geral da carteira
 núcleo do Streamlit (``core.inteligencia_ativos_tela``), e a análise
 detalhada por ativo (etapa 4g3, ``core.inteligencia_ativos_detalhe``).
 
-Fica no Streamlit, e a nota da tela diz isso: o que chama a LLM, o
-Portfolio Fit e o resumo dos relatórios por IA. A API não grava nada: nem
-lacuna, nem histórico do painel, nem leitura de LLM. Avisos e detalhes
+Fica no Streamlit, e a nota da tela diz isso: a leitura de Portfolio Fit
+por LLM. O resumo dos relatórios por IA (etapa 4g5) vem sob demanda pela rota
+``/api/chat/inteligencia/relatorios/{ticker}/resumo``; aqui só vai se há
+provedor de LLM para o botão. A API não grava nada: nem lacuna, nem
+histórico do painel, nem leitura de LLM. Avisos e detalhes
 técnicos vão nas listas do payload; os de cada ativo da análise detalhada,
 nas listas do próprio ativo, porque a tela só os registra quando o ativo é
 escolhido.
@@ -40,9 +42,8 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 TITULO = f"🧠 {ROTULO_INTELIGENCIA}"
-NOTA = ("A estratégia se configura e se altera aqui mesmo. O Portfolio Fit "
-        "e o resumo dos relatórios por IA continuam no modo legado "
-        "(Streamlit).")
+NOTA = ("A estratégia se configura e se altera aqui mesmo. A leitura de "
+        "Portfolio Fit por IA continua no modo legado (Streamlit).")
 FALHA_ANALISE = "Não foi possível analisar a carteira agora. Tente de novo em instantes."
 
 # Mesmos prazos do Streamlit: a análise e o noticiário geral em 900 s
@@ -233,12 +234,15 @@ def _analise_detalhada(resultado: dict, carteira: dict,
                        confronto: conf_.Confronto, col: web.Coletor
                        ) -> dict | None:
     """O "🔎 Análise detalhada" do Streamlit, um ativo por vez, com o
-    Portfolio Fit pelas regras e sem o que chama a LLM (leitura de Portfolio
-    Fit e resumo dos relatórios por IA)."""
+    Portfolio Fit pelas regras e sem a leitura de Portfolio Fit por LLM. O
+    resumo dos relatórios por IA só ganha o botão: ele roda pela rota de
+    escrita, quando o usuário pede."""
+    from api.chat_payload import _llm_disponivel
+
     try:
         return detalhe.analise_detalhada(
             resultado["analises"], _referencia(carteira), confronto,
-            resultado.get("contexto"))
+            resultado.get("contexto"), llm=_llm_disponivel())
     except Exception as exc:  # noqa: BLE001 - a análise detalhada não derruba a página
         _log.warning("Análise detalhada falhou", exc_info=True)
         col.aviso(f"Análise detalhada: leitura falhou ({type(exc).__name__})")
