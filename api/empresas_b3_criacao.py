@@ -48,11 +48,13 @@ import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
 import core.criacao_portfolio_b3 as cr
 from api import b3_gravacao as _b3_gravacao
+from api import empresas_b3_paineis as paineis
 from api.comum import proteger_logger
 from api.empresas_americanas_criacao import _com_cache, _do_cache, _guardar
 from api.empresas_b3_payload import MERCADO, _reserva, _selo, conferir_volta_do_armazem
 from api.investimentos_payload import _json_seguro
 from core import b3_carteira_gravacao as _bgr
+from core import b3_paineis
 from core.b3_precos_mensais import precos_mensais_do_armazem, texto_fonte_precos
 from core.fonte_b3 import geracao
 
@@ -154,7 +156,7 @@ def _coletor(destino: list[str]):
 
 
 def _rota_valor(resultados: list[dict], universo: runner.UniversoB3,
-                perfil: str, out: dict[str, Any]) -> dict[str, Any]:
+                perfil: str, out: dict[str, Any], df_set=None) -> dict[str, Any]:
     """A seção "Carteira padrão: rota de valor", como ``render_rota_valor``."""
     import core.b3_oos_carteira as oos
     from core.b3_methodology import SCORE_VERSION
@@ -199,6 +201,8 @@ def _rota_valor(resultados: list[dict], universo: runner.UniversoB3,
     secao["previa"] = rv.texto_previa(estado)
     secao["safra"] = rv.texto_safra(estado, len(exibir))
     secao["tabela"] = _tabela(exibir, _COLUNAS_ROTA, rv.AJUDA)
+    itens = b3_paineis.itens_rota_valor(estado, resultados, df_set)
+    secao["painel"] = paineis.painel(itens, resultados, estado.get("safra"), rota=True)
     out["detalhes"].append(rv.texto_cobertura(estado))
     return secao
 
@@ -318,7 +322,8 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any],
     )
     out["n_segmentos"] = len(geracao_b3.resultados or [])
     perfil = cr.estado_perfil(valores)["ativo"]
-    out["rota_valor"] = _rota_valor(geracao_b3.resultados or [], universo, perfil, out)
+    out["rota_valor"] = _rota_valor(geracao_b3.resultados or [], universo, perfil, out,
+                                    geracao_b3.df_set_atual)
     out["nota_fatores"], estado_nf = _nota_fatores(
         geracao_b3.resultados or [], geracao_b3.df_precos_all,
         geracao_b3.hist_batch, perfil, out)
@@ -326,6 +331,7 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any],
                             universo, params, out)
     out["lider"] = _lider(geracao_b3, universo, params, out,
                           filtro_nf=filtro_nf, estado_nf=estado_nf)
+    paineis.incluir_qualidade(out, geracao_b3)
     return out
 
 
@@ -639,6 +645,7 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         "motivos": [str(m) for m in (it.get("motivos") or [])] or [MOTIVO_PADRAO_LIDER],
     } for it in itens]
     secao["liquidez"] = _secao_liquidez(liq_trocas)
+    secao["painel"] = paineis.painel(itens, resultados, ano)
     if diversificar:
         secao["correlacao"] = _secao_correlacao(corr_log, corr_diag, threshold)
     secao["salvar"] = _bloco_salvar(geracao_b3, params, ano, resultados, aprovados,

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
-import { GraficoBarras } from "@/kit/GraficoBarras"
-import { GraficoLinha } from "@/kit/GraficoLinha"
+import { Paineis } from "./Paineis"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna, Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
-import { percentual, percentualDeFracao } from "@/lib/format"
+import { percentualDeFracao } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { salvarCarteiraPadraoB3 } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
@@ -17,15 +16,15 @@ import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import { TrajetoriaMacro } from "@/telas/empresas_americanas/TrajetoriaMacro"
 import { buscarCriacaoB3, buscarEstadoCriacaoB3, buscarTrajetoriaLiderB3, rodarCriacaoB3 } from "./api"
 import type {
-  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, GraficoSafrasB3, LiderB3, NotaFatoresB3,
-  ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SafrasB3, SalvarLiderB3, TopoSafrasB3, ValorControleB3,
+  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, LiderB3, NotaFatoresB3,
+  ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SalvarLiderB3, ValorControleB3,
 } from "./tipos"
 
 // Aba 🚀 Criação de Portfólio de Empresas B3 (etapas 6c1 e 3b). Monta a
 // configuração e gera o portfólio no servidor. Selo do perfil,
 // quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
-// core/b3_geracao_runner); o desempenho safra a safra vem pronto de
-// api/empresas_b3_safras, com a expectativa das safras (Bloco 3). A líder de
+// core/b3_geracao_runner); a expectativa vem de
+// api/empresas_b3_safras. A líder de
 // cada segmento vem de core/b3_lider_selecao, sem o parecer da IA. O botão
 // 💾 Salvar portfólio padrão da Líder reenvia só o id da geração: a API grava a
 // carteira que ela guardou (api/b3_gravacao, core/b3_carteira_gravacao).
@@ -321,7 +320,9 @@ function Resultado({ r, textos, estrategia, escolher, aoSalvar }: {
       {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
       {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
       {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} aoSalvar={aoSalvar} />}
-      {r.safras && <SecaoSafras s={r.safras} estrategia={estrategia} />}
+      {estrategia === "rota_valor" && r.rota_valor?.painel && <Paineis p={r.rota_valor.painel} rota />}
+      {estrategia === "lider" && r.lider?.painel && <Paineis p={r.lider.painel} rota={false} />}
+      {r.safras?.expectativa && <ExpectativaSafras e={r.safras.expectativa} />}
       <DetalhesTecnicos detalhes={r.detalhes} />
     </section>
   )
@@ -369,13 +370,6 @@ function SeletorEstrategia({ textos, estrategia, escolher }: {
       </div>
     </fieldset>
   )
-}
-
-function colunasDaSecao(tabela: RotaValorB3["tabela"]): Coluna<Record<string, CelulaB3>>[] {
-  return (tabela?.colunas ?? []).map((c) => ({
-    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCelula(c.casas),
-    ...(c.ajuda ? { ajuda: c.ajuda } : {}),
-  }))
 }
 
 function Cartoes({ cartoes, prefixo, quatro = false }: { cartoes: CartaoRotaB3[]; prefixo: string; quatro?: boolean }) {
@@ -571,86 +565,6 @@ function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
   )
 }
 
-const formatarPct = (v: number | null) => percentual(v)
-const eixoPct = (v: number) => `${v}%`
-const eixoReais = (v: number) => `R$ ${v.toFixed(2)}`
-const formatarReais = (v: number | null) => (v === null || Number.isNaN(v) ? SEM_DADO : `R$ ${formatoCasas(2).format(v)}`)
-
-/** Pontos longos (categoria, série, valor) viram uma linha por categoria. */
-function pivotar<K extends string>(pontos: ({ serie: string; valor: number } & Record<K, string | number>)[], chave: K) {
-  const linhas = new Map<string | number, Record<string, number | string | null>>()
-  for (const p of pontos) {
-    const cat = p[chave]
-    const linha = linhas.get(cat) ?? { [chave]: cat }
-    linha[p.serie] = p.valor
-    linhas.set(cat, linha)
-  }
-  return [...linhas.values()]
-}
-
-function seriesDe(ordem: string[], cores: Record<string, string>, pontos: { serie: string }[]) {
-  const presentes = new Set(pontos.map((p) => p.serie))
-  return ordem.filter((s) => presentes.has(s)).map((s) => ({ chave: s, nome: s, cor: cores[s] }))
-}
-
-/** O gráfico do Streamlit: ano a ano (barras) ou o R$ 1 encadeado (linha). */
-function GraficoSafras({ g }: { g: GraficoSafrasB3 }) {
-  const [visao, setVisao] = useState<"ano" | "acumulado">("ano")
-  const acumulado = visao === "acumulado" ? g.acumulado : null
-  const opcoes: ["ano" | "acumulado", string][] = [["ano", g.rotulo_ano], ...(g.acumulado ? [["acumulado", g.rotulo_acumulado] as ["acumulado", string]] : [])]
-  return (
-    <div className="mt-4">
-      <div role="radiogroup" aria-label="Ver o desempenho" className="flex flex-wrap gap-2 text-sm">
-        {opcoes.map(([chave, rotulo]) => (
-          <button key={chave} type="button" role="radio" aria-checked={visao === chave} onClick={() => setVisao(chave)}
-                  className="rounded-md border px-3 py-1" style={visao === chave ? { ...caixa, fontWeight: 600 } : { ...borda, ...suave }}>
-            {rotulo}
-          </button>
-        ))}
-      </div>
-      {(g.barras.medidas || acumulado) && <Avisos avisos={g.avisos} />}
-      {acumulado ? (
-        <>
-          <div className="mt-3">
-            <GraficoLinha rotulo={g.rotulo_acumulado} dados={pivotar(acumulado.pontos, "data")} categoria="data"
-                          series={seriesDe(acumulado.ordem, acumulado.cores, acumulado.pontos)}
-                          formatar={formatarReais} formatarEixo={eixoReais} altura={380} />
-          </div>
-          <p className="mt-2 text-xs" style={suave}>{acumulado.legenda_linha}</p>
-          <Cartoes cartoes={acumulado.cartoes} prefixo="safras-acum" />
-          <p className="mt-2 text-xs" style={suave}><TextoSimples texto={acumulado.legenda} /></p>
-        </>
-      ) : (
-        <>
-          <div className="mt-3">
-            <GraficoBarras rotulo={g.rotulo_ano} dados={pivotar(g.barras.pontos, "safra")} categoria="safra"
-                           series={seriesDe(g.barras.ordem, g.barras.cores, g.barras.pontos)}
-                           formatar={formatarPct} formatarEixo={eixoPct} altura={380} />
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-function TopoSafras({ topo }: { topo: TopoSafrasB3 }) {
-  const tabela = topo.tabela
-  return (
-    <>
-      {topo.aviso && <Avisos avisos={[topo.aviso]} />}
-      <p className="mt-1 text-xs" style={suave}><TextoSimples texto={topo.legenda} /></p>
-      <Cartoes cartoes={topo.cartoes} prefixo="safras" />
-      {tabela && tabela.linhas.length > 0 && (
-        <div className="mt-3">
-          <Tabela rotulo="Desempenho safra a safra" colunas={colunasDaSecao(tabela)} linhas={tabela.linhas}
-                  idLinha={(l) => String(l["Safra"] ?? Object.values(l)[0])} />
-        </div>
-      )}
-      {topo.rodape.map((r, i) => <p key={i} className="mt-2 text-xs" style={suave}><TextoSimples texto={r} /></p>)}
-    </>
-  )
-}
-
 /** Bloco 3, "🎯 O que esperar da safra vigente": Ordena? e Supera? são
  *  perguntas diferentes; o texto e a conta vêm prontos do core. */
 function ExpectativaSafras({ e }: { e: ExpectativaSafrasB3 }) {
@@ -663,25 +577,6 @@ function ExpectativaSafras({ e }: { e: ExpectativaSafrasB3 }) {
         <div className="mt-2"><TextoSimples texto={e.explicacao} /></div>
       </details>
       <DetalhesTecnicos detalhes={e.detalhes.map((d) => d.texto)} />
-    </section>
-  )
-}
-
-/** Seção "🗂️ Desempenho safra a safra" (Blocos 1 e 3). O topo segue a estratégia
- *  escolhida: a rota mede a rota; a nota + fatores, como no Streamlit, mede a líder. */
-function SecaoSafras({ s, estrategia }: { s: SafrasB3; estrategia: string }) {
-  const topo = estrategia === "rota_valor" ? s.topo_rota : s.topo_lider
-  const detalhes = [topo?.detalhe, topo?.detalhe_peso].filter((d): d is string => !!d)
-  return (
-    <section className="mt-6 border-t pt-4" style={borda} aria-label={s.titulo} data-testid="secao-safras">
-      <h3 className="text-sm font-bold">{s.titulo}</h3>
-      {s.aviso_base && <Avisos avisos={[s.aviso_base]} />}
-      {s.vazio && <p className="mt-2 text-sm" style={suave}>{s.vazio}</p>}
-      {topo && <TopoSafras topo={topo} />}
-      {topo?.com_grafico && s.grafico && <GraficoSafras g={s.grafico} />}
-      {s.expectativa && <ExpectativaSafras e={s.expectativa} />}
-      {topo?.aviso_peso && <Avisos avisos={[topo.aviso_peso]} />}
-      <DetalhesTecnicos detalhes={detalhes} />
     </section>
   )
 }

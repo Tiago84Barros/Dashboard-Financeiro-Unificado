@@ -162,6 +162,7 @@ def geracao_falsa(monkeypatch):
     ebc._resultado_cache.clear()
     chamadas: dict = {"preparar": 0, "gerar": 0, "precos": None}
     monkeypatch.setattr(ebc, "geracao", lambda: 7)
+    monkeypatch.setattr("core.b3_data.load_demonstracoes_batch", lambda tickers: {})
     monkeypatch.setattr("core.b3_oos_carteira.carregar", lambda *_a, **_k: None)
 
     def _preparar(**k):
@@ -229,6 +230,13 @@ def test_rodar_monta_a_rota_de_valor(geracao_falsa):
     assert rota["titulo"] == rv.TITULO and rota["legenda"] == rv.LEGENDA
     assert rota["avisos"] == ["Ainda não há medição gravada desta carteira."]
     assert rota["cartoes"] == [] and rota["vazio"] is None
+    painel = rota["painel"]
+    assert painel["empresas"][0]["motivos"] == ["Barata."]
+    assert painel["empresas"][0]["peso"] == 1.0
+    assert painel["pizza"] == [{"nome": "Não classificado", "valor": 100.0}]
+    assert painel["conviccao"] == [{"nome": "AAAA3", "valor": 71.234}]
+    assert painel["benchmark"][0]["selic"] is None
+    assert painel["qualidade"][0]["roic"] is None
     linhas = rota["tabela"]["linhas"]
     assert [ln["Ticker"] for ln in linhas] == ["AAAA3"]
     assert linhas[0][rv.COL_MARGEM] == pytest.approx(40.0)

@@ -234,7 +234,7 @@ function ChatPessoal({ ano, mes }: { ano: number; mes: number }) {
   return (
     <CarregaDados chave={`chat-pessoal-${ano}-${mes}`} buscar={() => buscarChatPessoal(ano, mes)}>
       {(info) => (
-        <Chat key={`${ano}-${mes}`} info={info} rotulo="Chat financeiro"
+        <Chat key={`${ano}-${mes}`} info={{ ...info, intro: "", sugestoes: [] }} rotulo="Chat financeiro"
               enviar={(pergunta) => enviarChatPessoal(pergunta, ano, mes)}
               limpar={() => limparChatPessoal(ano, mes)} />
       )}

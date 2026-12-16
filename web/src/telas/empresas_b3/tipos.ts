@@ -165,6 +165,7 @@ export type CelulaB3 = string | number | null
 
 /** Seção "Carteira padrão: rota de valor", a mesma do Streamlit. */
 export interface RotaValorB3 {
+  painel?: import("./Paineis").PainelB3 | null
   titulo: string
   legenda: string
   avisos: string[]
@@ -270,6 +271,7 @@ export interface SalvarLiderB3 {
 }
 
 export interface LiderB3 {
+  painel?: import("./Paineis").PainelB3 | null
   titulo: string
   legenda: string
   ano: number
