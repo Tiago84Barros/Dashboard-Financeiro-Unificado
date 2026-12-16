@@ -66,7 +66,7 @@ describe("TelaEmpresasB3", () => {
     const chamadas = mockar(() => ({ corpo: base }))
     render(<TelaEmpresasB3 />)
     expect(await screen.findByRole("heading", { name: "Empresas B3" })).toBeTruthy()
-    expect(screen.getByText("B3 · Brasil")).toBeTruthy()
+    expect(screen.queryByText("B3 · Brasil")).toBeNull()
     const setor = screen.getByRole("region", { name: "Financeiro" })
     expect(within(setor).getByText("1 empresa")).toBeTruthy()
     const card = screen.getByTestId("card-BBBB4")

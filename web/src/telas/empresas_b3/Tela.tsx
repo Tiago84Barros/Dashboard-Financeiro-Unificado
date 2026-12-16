@@ -17,18 +17,19 @@ const borda = { borderColor: "var(--borda)" }
 function Conteudo({ d: inicial }: { d: SetoresB3 }) {
   // Cabeçalho, avisos, detalhes e cards vêm da mesma resposta, também depois do "Mostrar mais".
   const [d, trocar] = useRespostaAtual(inicial)
+  const metadados = d.metadados.filter(m => m.valor && m.rotulo !== "Mercado")
   return (
     <div className="space-y-4">
       <header>
         <h2 className="text-xl font-semibold">{d.titulo}</h2>
         <p className="text-sm" style={suave}>{d.subtitulo}</p>
-        <div className="mt-2 flex flex-wrap gap-2 text-xs">
-          {d.metadados.filter((m) => m.valor).map((m) => (
+        {metadados.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">
+          {metadados.map((m) => (
             <span key={m.rotulo} className="rounded-full border px-3 py-1" style={borda}>
               {m.rotulo}: <strong>{m.valor}</strong>
             </span>
           ))}
-        </div>
+        </div>}
       </header>
       <Avisos avisos={d.avisos.filter(aviso => !aviso.startsWith("Fundamentos com trimestre defasado:"))} />
       <Abas rotulo="Empresas B3" abas={[

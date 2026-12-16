@@ -55,6 +55,7 @@ export function AbaCriacaoB3() {
 
 function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   const t = spec.textos
+  const metadados = spec.metadados.filter(m => m.rotulo !== "Mercado")
   const [valores, setValores] = useState<Valores>(spec.valores)
   const [estado, setEstado] = useState<EstadoCriacaoB3>({ perfil: spec.perfil, aprovacao: spec.aprovacao })
   const [erro, setErro] = useState<string | null>(null)
@@ -104,10 +105,9 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   return (
     <div className="pt-4">
       <h2 className="text-xl font-semibold">{spec.titulo}</h2>
-      <div className="mt-1 text-sm" style={suave}><TextoSimples texto={t.intro} /></div>
-      {spec.metadados.length > 0 && (
+      {metadados.length > 0 && (
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs" style={suave}>
-          {spec.metadados.map((m) => (
+          {metadados.map((m) => (
             <div key={m.rotulo} className="flex gap-1"><dt>{m.rotulo}:</dt><dd>{m.valor}</dd></div>
           ))}
         </dl>
@@ -122,12 +122,10 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
           <Parametros spec={spec} valores={valores} estado={estado} mudar={mudar} />
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button type="button" onClick={rodar} disabled={execucao.tipo === "rodando"}
-                    aria-describedby="nota-streamlit-b3"
                     className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60"
                     style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
               {t.rotulo_botao}
             </button>
-            <span id="nota-streamlit-b3" className="text-xs" style={suave}>{t.nota_streamlit}</span>
           </div>
           <div className="mt-4">
             {execucao.tipo === "ocioso" && <p className="text-sm" style={suave}>{t.sem_execucao}</p>}
@@ -167,7 +165,6 @@ function PainelPerfil({ spec, estado, erro, aplicar }: {
           Em uso · {perfil.selo}
         </span>
       </div>
-      <p className="mt-1 text-xs" style={suave}>{t.ajuda_perfil}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {/* O título visível é o h3 acima; o nome do controle fica para o leitor de tela. */}
         <select aria-label={t.titulo_perfil} value={escolhido} onChange={(e) => setEscolhido(e.target.value)}
@@ -318,9 +315,6 @@ function Resultado({ r, textos, estrategia, escolher, aoSalvar }: {
       <Avisos avisos={r.avisos} />
       {r.erro && <p role="alert" className="mt-3" style={{ color: "var(--cor-negativo)" }}>{r.erro}</p>}
       {r.vazio && <p className="mt-3" style={suave}>{r.vazio}</p>}
-      {!r.erro && !r.vazio && (
-        <p className="mt-3 text-xs" style={suave}>Segmentos avaliados: {r.n_segmentos} · gerado em {r.gerado_em}</p>
-      )}
       {(r.rota_valor || r.nota_fatores || r.lider) && (
         <SeletorEstrategia textos={textos} estrategia={estrategia} escolher={escolher} />
       )}
@@ -363,8 +357,7 @@ function SeletorEstrategia({ textos, estrategia, escolher }: {
 }) {
   return (
     <fieldset className="mt-6 border-t pt-4" style={borda}>
-      <legend className="text-sm font-semibold" title={textos.ajuda_estrategia}>Estratégia</legend>
-      <p className="mt-1 text-xs" style={suave}>{textos.ajuda_estrategia}</p>
+      <legend className="text-sm font-semibold">Estratégia</legend>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {textos.estrategias.map((e) => (
           <label key={e.chave} className="flex items-center gap-2">
@@ -525,7 +518,6 @@ function SalvarLider({ s, aoSalvar }: { s: SalvarLiderB3; aoSalvar: () => void }
 }
 
 function SecaoNotaFatores({ s }: { s: NotaFatoresB3 }) {
-  const tabela = s.tabela
   return (
     <section className="mt-6" aria-label={s.titulo}>
       <h3 className="text-sm font-bold">{s.titulo}</h3>
@@ -545,12 +537,6 @@ function SecaoNotaFatores({ s }: { s: NotaFatoresB3 }) {
         <div className="mt-3 rounded-md border p-2 text-sm" style={caixa}>🕒 <TextoSimples texto={s.previa} /></div>
       )}
       {s.safra && <p className="mt-3 text-xs" style={suave}><TextoSimples texto={s.safra} /></p>}
-      {tabela && tabela.linhas.length > 0 && (
-        <div className="mt-2">
-          <Tabela rotulo={s.titulo} colunas={colunasDaSecao(tabela)} linhas={tabela.linhas}
-                  idLinha={(l) => String(l["Ticker"] ?? Object.values(l)[0])} />
-        </div>
-      )}
     </section>
   )
 }
@@ -560,15 +546,11 @@ function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
   const colunasRenda: Coluna<Record<string, CelulaB3>>[] = linhasRenda.length === 0 ? [] : Object.keys(linhasRenda[0]).map((c) => ({
     chave: c, rotulo: c, valor: (l) => l[c] ?? null, formatar: formatarCelula(casasDaRenda(c)),
   }))
-  const tabela = s.tabela
-  const colunasRota = colunasDaSecao(tabela)
   return (
     <section className="mt-6" aria-label={s.titulo}>
       <h3 className="text-sm font-bold">{s.titulo}</h3>
-      <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
       <Avisos avisos={s.avisos} />
       <Cartoes cartoes={s.cartoes} prefixo="rota" />
-      {s.leitura && <p className="mt-3 text-xs" style={suave}>{s.leitura}</p>}
       {s.ressalva && (
         <div className="mt-2 rounded-md border p-2 text-sm" style={caixa}>ℹ️ <TextoSimples texto={s.ressalva} /></div>
       )}
@@ -581,17 +563,9 @@ function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
           </div>
         </details>
       )}
-      {s.rodape && <p className="mt-2 text-xs" style={suave}>{s.rodape}</p>}
       {s.vazio && <p className="mt-3 text-sm" style={suave}>{s.vazio}</p>}
       {s.previa && (
         <div className="mt-3 rounded-md border p-2 text-sm" style={caixa}>🕒 <TextoSimples texto={s.previa} /></div>
-      )}
-      {s.safra && <p className="mt-3 text-xs" style={suave}>{s.safra}</p>}
-      {tabela && tabela.linhas.length > 0 && (
-        <div className="mt-2">
-          <Tabela rotulo={s.titulo} colunas={colunasRota} linhas={tabela.linhas}
-                  idLinha={(l) => String(l["Ticker"] ?? Object.values(l)[0])} />
-        </div>
       )}
     </section>
   )
@@ -653,7 +627,6 @@ function GraficoSafras({ g }: { g: GraficoSafrasB3 }) {
                            series={seriesDe(g.barras.ordem, g.barras.cores, g.barras.pontos)}
                            formatar={formatarPct} formatarEixo={eixoPct} altura={380} />
           </div>
-          <p className="mt-2 text-xs" style={suave}><TextoSimples texto={g.barras.legenda} /></p>
         </>
       )}
     </div>
@@ -685,9 +658,6 @@ function ExpectativaSafras({ e }: { e: ExpectativaSafrasB3 }) {
     <section className="mt-5" aria-label={e.titulo} data-testid="expectativa-safras">
       <h4 className="text-sm font-bold">{e.titulo}</h4>
       <Cartoes cartoes={e.cartoes} prefixo="expectativa" quatro />
-      <div className="mt-3 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={e.legenda} /></div>
-      <div className="mt-1 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={e.fonte} /></div>
-      {e.leitura && <div className="mt-1 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={`🧭 ${e.leitura}`} /></div>}
       <details className="mt-3 rounded-md border p-2 text-sm" style={borda}>
         <summary className="cursor-pointer">ℹ️ O que é Rank-IC — e como ler este número</summary>
         <div className="mt-2"><TextoSimples texto={e.explicacao} /></div>
