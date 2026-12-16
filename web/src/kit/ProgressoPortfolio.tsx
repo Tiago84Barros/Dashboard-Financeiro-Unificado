@@ -14,6 +14,7 @@ const rotas = {
   b3: "/api/empresas-b3/criacao",
   us: "/api/empresas-americanas/criacao",
   fiis: "/api/fiis/carteira",
+  global: "/api/portfolio-global",
 }
 
 function tempo(segundos: number) {

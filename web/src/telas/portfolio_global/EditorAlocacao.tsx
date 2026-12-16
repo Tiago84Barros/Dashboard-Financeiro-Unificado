@@ -57,14 +57,14 @@ function Formulario({ dados, acao }: { dados: EditorAlocacaoPayload; acao: AcaoE
                   if (!valido) return
                   void acao.rodar(() => salvarAlocacao(numeros as Record<string, number>, rfNum, totalNum))
                 }}>
-          {dados.textos.botao}
+          {acao.ocupado ? "Salvando…" : "Salvar Portfólio Global"}
         </button>
       </div>
     </>
   )
 }
 
-/** Editor da alocação-alvo por classe. Aberto quando ainda não há alocação salva, como no Streamlit. */
+/** A alocação fica visível também ao revisar um portfólio já salvo. */
 export function EditorAlocacao({ aoGravar }: { aoGravar: () => void }) {
   const [versao, setVersao] = useState(0)
   const acao = useAcaoEditor(() => { setVersao((v) => v + 1); aoGravar() })
@@ -72,9 +72,8 @@ export function EditorAlocacao({ aoGravar }: { aoGravar: () => void }) {
     <Releitura buscar={buscarEditorAlocacao} versao={versao}>
       {(dados) => (
         <div className="space-y-2">
-          {/* O recado fica fora do bloco: salvar a primeira alocação fecha o bloco, como no Streamlit. */}
           <RecadoDoEditor recado={acao.recado} />
-          <details className="rounded-md border p-3 text-sm" style={{ borderColor: "var(--borda)" }} open={!dados.salva}
+          <details className="rounded-md border p-3 text-sm" style={{ borderColor: "var(--borda)" }} open
                    data-testid="editor-alocacao">
             <summary className="cursor-pointer font-semibold">{dados.titulo}</summary>
             <Formulario key={chaveDoFormularioAlocacao(dados)} dados={dados} acao={acao} />

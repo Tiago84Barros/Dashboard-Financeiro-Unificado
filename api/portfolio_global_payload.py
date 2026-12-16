@@ -27,6 +27,7 @@ from typing import Any
 
 from api.comum import TelaIndisponivel
 from api.investimentos_payload import _json_seguro
+from api.progresso_portfolio import etapa
 from core import chat_portfolio_global_fluxo as fluxo_chat
 from core import portfolio_global_aporte as aporte_core
 from core import portfolio_global_recomendacoes as rec
@@ -42,8 +43,8 @@ _log = logging.getLogger("api")
 
 TITULO = "🌐 Portfólio Global"
 SUBTITULO = "As três carteiras lidas como um único patrimônio."
-NOTA = (f"A alocação-alvo se edita no fim da tela, em “{tela.TITULO_EDITOR_ALOCACAO}”; "
-        "o resto da tela só lê.")
+NOTA = ("Salve a alocação-alvo por classe, a renda fixa e o patrimônio de referência. "
+        "Os ativos acompanham as carteiras-modelo vigentes de B3, FIIs e EUA.")
 AVISO_ANALISE_FALHOU = ("A correlação, os fatores, o risco e os papéis não puderam "
                         "ser calculados agora.")
 AVISO_BL_FALHOU = "O Black-Litterman não pôde ser calculado agora."
@@ -94,6 +95,7 @@ def montar_portfolio_global(alvo_motor: str = "tilt") -> dict[str, Any]:
     alvos = alocacao.get("targets") or {}
     total_brl = alocacao.get("total_brl")
     out["alocacao"] = _alocacao(alvos, total_brl, alocacao.get("renda_fixa"))
+    etapa("Consolidando a composição do portfólio")
     leitura = tela.montar_leitura(snapshots, alvos, total_brl=total_brl)
     out["info"] = leitura.pop("info")
     out["avisos"] = leitura.pop("avisos")
@@ -148,7 +150,9 @@ def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
         if not df.empty:
             out["conversa"] = fluxo_chat.chave_conversa(df)
             out["versao"] = fluxo_chat.versao_tela(df, alvos, total_brl, renda_fixa)
+        etapa("Carregando os retornos mensais")
         ret, cob = retornos_mensais(df)
+        etapa("Calculando correlações, fatores e risco")
         analise = montar_analise(df, retornos=lambda _d: (ret, cob))
     except Exception:  # noqa: BLE001 - a composição continua de pé
         _log.warning("Falha ao calcular a análise do portfólio global", exc_info=True)
@@ -163,6 +167,7 @@ def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
         guardado["res"] = _calcular_bl(df_, ret_, restricoes=restricoes)
         return guardado["res"]
     try:
+        etapa("Calculando a alocação Black-Litterman")
         painel = montar_black_litterman(df, ret, alvos, renda_fixa,
                                         carregar_carteira=_carregar_carteira,
                                         calcular=calcular)
@@ -174,6 +179,7 @@ def _analise(out: dict, snapshots: dict, alvos: dict, total_brl: float | None,
         out["avisos"].extend(painel.pop("avisos"))
         out["detalhes"].extend(painel.pop("detalhes"))
         out["black_litterman"] = painel
+    etapa("Preparando as recomendações")
     _recomendacoes(out, df, ret, alvos, total_brl, guardado.get("res"), alvo_motor)
 
 

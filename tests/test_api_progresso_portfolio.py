@@ -12,6 +12,7 @@ from api.main import app
     ("us", "empresas-americanas/criacao"),
     ("liquidez", "fiis/carteira"),
     ("integrada", "fiis/carteira"),
+    ("global", "portfolio-global"),
 ])
 def test_acompanhamento_por_modalidade(monkeypatch, modo, rota):
     monkeypatch.setattr(andamento, "_duracoes", {})
