@@ -1,0 +1,11 @@
+.barra-geracao-b3 {
+  background: linear-gradient(90deg, var(--cor-info), var(--cor-positivo));
+  width: 35%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [aria-valuenow] > .barra-geracao-b3 { transition: width 0.8s linear; }
+  :not([aria-valuenow]) > .barra-geracao-b3 { animation: percurso-b3 1.6s ease-in-out infinite alternate; }
+}
+@keyframes percurso-b3 {
+  to { transform: translateX(185%); }
+}

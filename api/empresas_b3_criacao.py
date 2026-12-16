@@ -43,6 +43,7 @@ import pandas as pd
 
 import core.b3_geracao_carga as carga
 import core.b3_geracao_runner as runner
+from api.b3_progresso import Progresso
 import core.b3_nota_fatores as nf
 import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
@@ -203,6 +204,7 @@ def _rota_valor(resultados: list[dict], universo: runner.UniversoB3,
     secao["tabela"] = _tabela(exibir, _COLUNAS_ROTA, rv.AJUDA)
     itens = b3_paineis.itens_rota_valor(estado, resultados, df_set)
     secao["painel"] = paineis.painel(itens, resultados, estado.get("safra"), rota=True)
+    secao["salvar"] = _b3_gravacao.bloco_pesos_iguais(itens, estado, "rota_valor")
     out["detalhes"].append(rv.texto_cobertura(estado))
     return secao
 
@@ -220,7 +222,7 @@ def _tabela(exibir: pd.DataFrame, colunas: tuple, ajuda: Mapping[str, str]) -> d
 
 
 def _nota_fatores(resultados: list[dict], precos: pd.DataFrame, hist_batch: dict | None,
-                  perfil: str, out: dict[str, Any]) -> tuple[dict[str, Any], dict | None]:
+                  perfil: str, out: dict[str, Any], df_set=None) -> tuple[dict[str, Any], dict | None]:
     """A seção "Carteira nota + fatores", como ``render_nota_fatores``, e a
     carteira de hoje (``None`` quando não se formou), que o filtro da Líder usa."""
     import core.b3_oos_carteira as oos
@@ -262,12 +264,17 @@ def _nota_fatores(resultados: list[dict], precos: pd.DataFrame, hist_batch: dict
     secao["previa"] = nft.texto_previa(estado)
     secao["safra"] = nft.texto_safra(estado, len(exibir))
     secao["tabela"] = _tabela(exibir, _COLUNAS_NF, nft.AJUDA)
+    pesos = estado.get("pesos") or {}
+    itens = b3_paineis.itens_da_revisao(
+        {"items": [{"ticker": tk, "weight": peso} for tk, peso in pesos.items()]},
+        [], resultados, df_set)
+    secao["salvar"] = _b3_gravacao.bloco_pesos_iguais(itens, estado, "nota_fatores")
     out["detalhes"].append(nft.texto_cobertura(estado))
     return secao, estado
 
 
 def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any],
-           filtro_nf: bool = False) -> dict[str, Any]:
+           filtro_nf: bool = False, *, progresso: Progresso) -> dict[str, Any]:
     """Universo, seleção e as duas carteiras; o resultado vai pronto para a tela.
 
     Exceção sobe (a rota nomeia). Interrupção do universo vira ``erro`` ou
@@ -319,16 +326,20 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any],
         walk_forward=params["walk_forward"], cap_adaptativo=params["cap_adaptativo"],
         carregar_precos=precos_mensais_do_armazem,
         avisar_fonte_precos=_avisar_precos,
+        etapa=progresso.etapa, progresso=progresso.segmentos,
     )
+    progresso.atualizar("Montando as carteiras")
     out["n_segmentos"] = len(geracao_b3.resultados or [])
     perfil = cr.estado_perfil(valores)["ativo"]
     out["rota_valor"] = _rota_valor(geracao_b3.resultados or [], universo, perfil, out,
                                     geracao_b3.df_set_atual)
     out["nota_fatores"], estado_nf = _nota_fatores(
         geracao_b3.resultados or [], geracao_b3.df_precos_all,
-        geracao_b3.hist_batch, perfil, out)
+        geracao_b3.hist_batch, perfil, out, geracao_b3.df_set_atual)
+    progresso.atualizar("Calculando o desempenho histórico")
     out["safras"] = _safras(geracao_b3.resultados or [], geracao_b3.df_precos_all,
                             universo, params, out)
+    progresso.atualizar("Finalizando a seleção de ativos")
     out["lider"] = _lider(geracao_b3, universo, params, out,
                           filtro_nf=filtro_nf, estado_nf=estado_nf)
     paineis.incluir_qualidade(out, geracao_b3)
@@ -751,7 +762,7 @@ def _bloco_salvar(geracao_b3: Any, params: Mapping[str, Any], ano: int,
         return None
 
 
-def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
+def rodar(brutos: Mapping[str, object], acompanhamento: str | None = None) -> dict[str, Any]:
     """Botão **Gerar portfólio B3**.
 
     ``ValueError`` (controle fora da especificação) sobe para a rota. O mesmo
@@ -774,13 +785,21 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
         achado = _do_cache(_resultado_cache, chave, _RESULTADO_TTL_S)
         if achado is not None:
             return achado
-        return _rodar_e_guardar(valores, params, chave, filtro_nf=filtro_nf)
+        progresso = Progresso(acompanhamento)
+        try:
+            progresso.iniciar()
+            pronto = _rodar_e_guardar(valores, params, chave, filtro_nf=filtro_nf, progresso=progresso)
+            if not pronto.get("erro") and not pronto.get("vazio"):
+                progresso.concluir()
+            return pronto
+        finally:
+            progresso.remover()
 
 
 def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
-                     chave: tuple, *, filtro_nf: bool = False) -> dict[str, Any]:
+                     chave: tuple, *, filtro_nf: bool = False, progresso: Progresso) -> dict[str, Any]:
     try:
-        out = _gerar(valores, params, filtro_nf)
+        out = _gerar(valores, params, filtro_nf, progresso=progresso)
     except Exception as exc:  # noqa: BLE001 - falha nomeada, nunca some
         _log.warning("Falha ao gerar o portfólio B3", exc_info=True)
         out = {"avisos": [], "detalhes": [f"Geração do portfólio: {type(exc).__name__}."],

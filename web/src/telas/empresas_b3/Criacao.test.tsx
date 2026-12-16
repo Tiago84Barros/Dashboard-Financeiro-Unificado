@@ -330,13 +330,27 @@ const resultado: ResultadoCriacaoB3 = {
 }
 
 describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
+  it("oferece salvar a carteira da estratégia exibida", async () => {
+    const bloco = (id: string) => ({ ...lider.salvar!, execucao: id.repeat(32), titulo: id, cartoes: [] })
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: {
+      ...resultado, rota_valor: { ...rotaValor, salvar: bloco("a") },
+      nota_fatores: { ...notaFatores, salvar: bloco("b") },
+    } }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    expect(await screen.findByRole("group", { name: "a" })).toBeVisible()
+    fireEvent.click(screen.getByRole("radio", { name: "Nota e fatores" }))
+    expect(screen.getByRole("group", { name: "b" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "Salvar portfólio padrão" })).toBeEnabled()
+  })
+
   it("roda com os controles atuais e mostra o resultado e a rota de valor", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
     fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
     const secao = await screen.findByTestId("resultado-b3")
     const pedido = chamadas.find((u) => u.includes("/criacao/rodar")) ?? ""
-    expect(consulta(pedido)).toEqual({ aporte: "1000", pb3_criterio_aprov2: "Opção A", diversificar: "false", limite: "0.5", auditoria: "true" })
+    expect(consulta(pedido)).toEqual({ acompanhamento: expect.stringMatching(/^[a-f0-9-]{36}$/), aporte: "1000", pb3_criterio_aprov2: "Opção A", diversificar: "false", limite: "0.5", auditoria: "true" })
     expect(within(secao).getByText(/Aviso da geração/)).toBeInTheDocument()
     expect(within(secao).queryByText(/Segmentos avaliados/)).toBeNull()
     expect(within(secao).queryByText(spec.textos.ajuda_estrategia)).toBeNull()
@@ -590,9 +604,11 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     const botao = await screen.findByRole("button", { name: "Gerar portfólio B3" })
     fireEvent.click(botao)
     expect(await screen.findByRole("status")).toHaveTextContent("Pode levar alguns minutos.")
+    expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow")
     expect(botao).toBeDisabled()
     soltar({ ok: true, corpo: { ...resultado, rota_valor: null } })
     expect(await screen.findByTestId("resultado-b3")).toBeInTheDocument()
+    expect(screen.queryByRole("progressbar")).toBeNull()
     expect(botao).toBeEnabled()
   })
 

@@ -33,8 +33,19 @@ export const buscarEstadoCriacaoB3 = (valores: Record<string, ValorControleB3>) 
   buscarJson<EstadoCriacaoB3>(`/api/empresas-b3/criacao/perfil?${consulta(valores)}`)
 
 /** Botão Gerar portfólio B3: roda a seleção no servidor com os controles atuais (só leitura). */
-export const rodarCriacaoB3 = (valores: Record<string, ValorControleB3>) =>
-  buscarJson<ResultadoCriacaoB3>(`/api/empresas-b3/criacao/rodar?${consulta(valores)}`)
+export const rodarCriacaoB3 = (valores: Record<string, ValorControleB3>, acompanhamento: string) =>
+  buscarJson<ResultadoCriacaoB3>(`/api/empresas-b3/criacao/rodar?${consulta({ ...valores, acompanhamento })}`)
+
+export interface AndamentoB3 {
+  etapa?: string
+  fracao: number | null
+  duracao_estimada: number | null
+  decorrido: number
+  restante_etapa: number | null
+}
+
+export const buscarProgressoB3 = (chave: string) =>
+  buscarJson<AndamentoB3>(`/api/empresas-b3/criacao/progresso/${chave}`)
 
 /** Trajetória macro da Líder desde 2010, a partir da carteira guardada sob `execucao`. */
 export const buscarTrajetoriaLiderB3 = (execucao: string) =>

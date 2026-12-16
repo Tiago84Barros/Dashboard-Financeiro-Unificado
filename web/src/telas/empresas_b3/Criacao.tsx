@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { Paineis } from "./Paineis"
+import { ProgressoB3 } from "./ProgressoB3"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Tabela } from "@/kit/Tabela"
@@ -26,7 +27,7 @@ import type {
 // core/b3_geracao_runner); a expectativa vem de
 // api/empresas_b3_safras. A líder de
 // cada segmento vem de core/b3_lider_selecao, sem o parecer da IA. O botão
-// 💾 Salvar portfólio padrão da Líder reenvia só o id da geração: a API grava a
+// 💾 Salvar portfólio padrão reenvia só o id da estratégia: a API grava a
 // carteira que ela guardou (api/b3_gravacao, core/b3_carteira_gravacao).
 
 type Valores = Record<string, ValorControleB3>
@@ -40,7 +41,7 @@ const NUMERO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 })
 
 type Execucao =
   | { tipo: "ocioso" }
-  | { tipo: "rodando" }
+  | { tipo: "rodando"; chave: string }
   | { tipo: "pronto"; r: ResultadoCriacaoB3 }
   | { tipo: "erro"; mensagem: string }
 
@@ -92,8 +93,9 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
 
   const rodar = () => {
     const n = ++rodada.current
-    setExecucao({ tipo: "rodando" })
-    rodarCriacaoB3(valores).then(
+    const chave = crypto.randomUUID()
+    setExecucao({ tipo: "rodando", chave })
+    rodarCriacaoB3(valores, chave).then(
       (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r }) },
       (e: unknown) => {
         if (n === rodada.current) setExecucao({ tipo: "erro", mensagem: e instanceof Error ? e.message : String(e) })
@@ -129,7 +131,7 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
           <div className="mt-4">
             {execucao.tipo === "ocioso" && <p className="text-sm" style={suave}>{t.sem_execucao}</p>}
             {execucao.tipo === "rodando" && (
-              <p role="status" className="text-sm" style={suave}>Gerando… {t.nota_demora}</p>
+              <ProgressoB3 key={execucao.chave} chave={execucao.chave} nota={t.nota_demora} />
             )}
             {execucao.tipo === "erro" && (
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
@@ -309,6 +311,9 @@ function Resultado({ r, textos, estrategia, escolher, aoSalvar }: {
   escolher: (chave: string) => void
   aoSalvar: () => void
 }) {
+  const salvar = estrategia === "rota_valor" ? r.rota_valor?.salvar
+    : estrategia === "nota_fatores" ? r.nota_fatores?.salvar
+    : estrategia === "lider" ? r.lider?.salvar : null
   return (
     <section aria-label="Resultado da geração" data-testid="resultado-b3">
       <Avisos avisos={r.avisos} />
@@ -317,9 +322,10 @@ function Resultado({ r, textos, estrategia, escolher, aoSalvar }: {
       {(r.rota_valor || r.nota_fatores || r.lider) && (
         <SeletorEstrategia textos={textos} estrategia={estrategia} escolher={escolher} />
       )}
+      {salvar && !r.erro && !r.vazio && <SalvarCarteira key={salvar.execucao} s={salvar} aoSalvar={aoSalvar} />}
       {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
       {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
-      {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} aoSalvar={aoSalvar} />}
+      {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} />}
       {estrategia === "rota_valor" && r.rota_valor?.painel && <Paineis p={r.rota_valor.painel} rota />}
       {estrategia === "lider" && r.lider?.painel && <Paineis p={r.lider.painel} rota={false} />}
       {r.safras?.expectativa && <ExpectativaSafras e={r.safras.expectativa} />}
@@ -388,7 +394,7 @@ function Cartoes({ cartoes, prefixo, quatro = false }: { cartoes: CartaoRotaB3[]
 
 /** "Empresas líderes para o próximo ano", com a negociabilidade e a
  *  diversificação por correlação logo abaixo, na ordem do Streamlit. */
-function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
+function SecaoLider({ s }: { s: LiderB3 }) {
   const corr = s.correlacao
   return (
     <section className="mt-6" aria-label={s.titulo}>
@@ -457,7 +463,6 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
           <DetalhesTecnicos detalhes={corr.detalhes} />
         </div>
       )}
-      {s.salvar && <SalvarLider s={s.salvar} aoSalvar={aoSalvar} />}
     </section>
   )
 }
@@ -488,21 +493,21 @@ function TrocasFiltroNf({ f }: { f: NonNullable<LiderB3["filtro_nf"]> }) {
 
 /** 💾 Salvar como portfólio padrão: os cartões e a regra do botão vêm da API; o clique só
  *  reenvia o id da geração. Desligado com o motivo quando a carteira é inviável ou relaxada. */
-function SalvarLider({ s, aoSalvar }: { s: SalvarLiderB3; aoSalvar: () => void }) {
+function SalvarCarteira({ s, aoSalvar }: { s: SalvarLiderB3; aoSalvar: () => void }) {
   const salvar = useAcaoEditor(aoSalvar)
   return (
     <div className="mt-6 border-t pt-4" style={borda} aria-label={s.titulo} role="group"
          data-testid="salvar-carteira-b3">
       <h4 className="text-sm font-bold">{s.titulo}</h4>
       <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
-      <Cartoes cartoes={s.cartoes} prefixo="salvar" />
+      {s.cartoes.length > 0 && <Cartoes cartoes={s.cartoes} prefixo="salvar" />}
       <div className="mt-3 space-y-2">
         <button type="button" disabled={salvar.ocupado || !s.pode_salvar}
                 title={s.motivo ?? undefined}
                 onClick={() => { void salvar.rodar(() => salvarCarteiraPadraoB3(s.execucao)) }}
                 className="rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-          {s.rotulo}
+          {salvar.ocupado ? "Salvando…" : s.rotulo}
         </button>
         {!s.pode_salvar && s.motivo && <p className="text-xs" style={suave}>{s.motivo}</p>}
         <RecadoDoEditor recado={salvar.recado} />
