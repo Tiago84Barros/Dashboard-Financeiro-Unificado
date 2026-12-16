@@ -99,10 +99,15 @@ const rota = (u: URL, m: MontagemLiquidez = montagem): Resposta => {
 
 async function renderLiquidez() {
   render(<TelaFiis />)
+  await abrirOpcoes()
   fireEvent.click(await screen.findByRole("radio", { name: "Diversificada por liquidez" }))
 }
 
-const botaoMontar = () => screen.findByRole("button", { name: "🚀 Montar carteira por liquidez" })
+const botaoMontar = () => screen.findByRole("button", { name: "Gerar portfólio" })
+
+async function abrirOpcoes() {
+  fireEvent.click(await screen.findByRole("button", { name: "Opções", expanded: false }))
+}
 
 describe("Carteira-modelo por liquidez (FIIs)", () => {
   it("abre na aba da URL com o método, os critérios padrão e nada montado", async () => {
@@ -110,11 +115,11 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     await renderLiquidez()
     expect(await screen.findByRole("heading", { name: "Diversificada por liquidez" })).toBeTruthy()
     expect(screen.getByRole("tab", { name: "💼 Carteira-modelo" }).getAttribute("aria-selected")).toBe("true")
-    expect(await screen.findByText("Selo X")).toBeTruthy()  // cabeçalho comum da tela
+    expect(screen.queryByText("Selo X")).toBeNull()
     expect(screen.getByText("A regra não prevê retorno.")).toBeTruthy()
     expect((screen.getByLabelText("Quantidade-alvo de fundos") as HTMLInputElement).value).toBe("3")
     expect((screen.getByLabelText("Segmento") as HTMLInputElement).value).toBe("35")
-    expect(screen.getByText(/Ajuste os critérios acima e clique/)).toBeTruthy()
+    expect(screen.queryByText(/Ajuste os critérios acima e clique/)).toBeNull()
     expect(chamadas().some((u) => u.pathname.endsWith("/montar"))).toBe(false)  // só monta no clique
   })
 
@@ -169,6 +174,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     fireEvent.click(await botaoMontar())
     await screen.findByText("Resultado")
     expect(screen.queryByText(/Os critérios mudaram/)).toBeNull()
+    await abrirOpcoes()
     fireEvent.change(screen.getByLabelText("Por fundo"), { target: { value: "15" } })
     expect(screen.getByText(/Os critérios mudaram/)).toBeTruthy()
   })
@@ -194,6 +200,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     await renderLiquidez()
     const botao = await botaoMontar()
     fireEvent.click(botao)
+    await abrirOpcoes()
     fireEvent.change(screen.getByLabelText("Por fundo"), { target: { value: "15" } })
     expect((botao as HTMLButtonElement).disabled).toBe(true)
     liberarVelha({ corpo: velha })
@@ -269,6 +276,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
 
     expect(await screen.findByRole("table", { name: "Carteira por liquidez" })).toBeTruthy()
     expect(screen.getByRole("table", { name: "Sugestão de aporte" })).toBeTruthy()
+    await abrirOpcoes()
     expect((screen.getByLabelText("Histórico mínimo (meses)") as HTMLInputElement).value).toBe("24")
     expect((screen.getByLabelText("Valor do aporte (R$)") as HTMLInputElement).value).toBe("1000")
     expect(screen.queryByText(/critérios mudaram/)).toBeNull()

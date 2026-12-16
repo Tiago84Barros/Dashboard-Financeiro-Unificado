@@ -1,3 +1,4 @@
+import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -8,7 +9,7 @@ import { useState } from "react"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarAporteLiquidez, buscarCarteiraSpec, montarCarteiraLiquidez } from "./api"
-import { CarteiraIntegrada } from "./CarteiraIntegrada"
+import { CarteiraIntegrada, type PainelFii } from "./CarteiraIntegrada"
 import { Entrada } from "./Entrada"
 import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
 import type { Campo, MemoriaCarteiraFii, Valores } from "./memoriaCarteira"
@@ -50,7 +51,7 @@ const assinatura = (v: Valores) => JSON.stringify(Object.entries(v).sort(([a], [
 
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-function CarteiraLiquidez({ spec, mem, aoSalvar }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
+function CarteiraLiquidez({ spec, mem, aoSalvar, opcoes, setOpcoes, metodo }: PainelFii & { spec: CarteiraSpec }) {
   const { execucao, setExecucao } = mem
   const valores = mem.valores ?? spec.padrao
   const mudar = (chave: string, v: Campo) => mem.setValores((atual) => ({ ...(atual ?? spec.padrao), [chave]: v }))
@@ -76,38 +77,40 @@ function CarteiraLiquidez({ spec, mem, aoSalvar }: { spec: CarteiraSpec; mem: Me
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border p-4" style={{ ...caixa, borderLeft: "4px solid #00C896" }}>
-        <h3 className="mb-2 font-semibold">{spec.metodo_nome}</h3>
-        <TextoSimples texto={spec.texto_metodo} />
-      </div>
-      <div className="rounded-lg border p-3" style={{ ...caixa, color: "var(--cor-info)" }}>
-        <TextoSimples texto={spec.o_que_nao_faz} />
-      </div>
+      <AcoesPortfolio gerar={montar} bloqueado={incompletos || execucao.tipo === "rodando"}
+                      opcoes={opcoes} setOpcoes={setOpcoes} />
+      {opcoes && (
+        <div className="space-y-4">
+          {metodo}
+          <div className="rounded-lg border p-4" style={{ ...caixa, borderLeft: "4px solid #00C896" }}>
+            <h3 className="mb-2 font-semibold">{spec.metodo_nome}</h3>
+            <TextoSimples texto={spec.texto_metodo} />
+          </div>
+          <div className="rounded-lg border p-3" style={{ ...caixa, color: "var(--cor-info)" }}>
+            <TextoSimples texto={spec.o_que_nao_faz} />
+          </div>
 
-      <fieldset className="rounded-lg border p-4" style={caixa}>
-        <legend className="px-1 text-sm">
-          <strong>Critérios operacionais</strong> <span style={suave}>(decidem quem pode entrar, não o retorno)</span>
-        </legend>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {CRITERIOS.map((c) => {
-            const [min, max] = spec.limites[c.chave]
-            return <Entrada key={c.chave} rotulo={c.rotulo} valor={valores[c.chave]} min={min} max={max}
-                            passo={c.passo} ajuda={c.ajuda} mudar={(v) => mudar(c.chave, v)} />
-          })}
+          <fieldset className="rounded-lg border p-4" style={caixa}>
+            <legend className="px-1 text-sm">
+              <strong>Critérios operacionais</strong> <span style={suave}>(decidem quem pode entrar, não o retorno)</span>
+            </legend>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {CRITERIOS.map((c) => {
+                const [min, max] = spec.limites[c.chave]
+                return <Entrada key={c.chave} rotulo={c.rotulo} valor={valores[c.chave]} min={min} max={max}
+                                passo={c.passo} ajuda={c.ajuda} mudar={(v) => mudar(c.chave, v)} />
+              })}
+            </div>
+            <p className="mt-4 text-sm"><strong>Tetos de concentração</strong> <span style={suave}>(% da carteira)</span></p>
+            <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {spec.tetos.map((t) => (
+                <Entrada key={t.campo} rotulo={t.rotulo} valor={valores[t.campo]} min={tetoMin} max={tetoMax}
+                         passo={1} mudar={(v) => mudar(t.campo, v)} />
+              ))}
+            </div>
+          </fieldset>
         </div>
-        <p className="mt-4 text-sm"><strong>Tetos de concentração</strong> <span style={suave}>(% da carteira)</span></p>
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {spec.tetos.map((t) => (
-            <Entrada key={t.campo} rotulo={t.rotulo} valor={valores[t.campo]} min={tetoMin} max={tetoMax}
-                     passo={1} mudar={(v) => mudar(t.campo, v)} />
-          ))}
-        </div>
-      </fieldset>
-
-      <button type="button" onClick={montar} disabled={incompletos || execucao.tipo === "rodando"}
-              className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60" style={botao}>
-        🚀 Montar carteira por liquidez
-      </button>
+      )}
       {incompletos && <p className="text-sm" style={{ color: "var(--cor-alerta)" }}>Preencha todos os critérios para montar.</p>}
       {alterados && (
         <p className="text-sm" style={{ color: "var(--cor-alerta)" }}>
@@ -115,9 +118,6 @@ function CarteiraLiquidez({ spec, mem, aoSalvar }: { spec: CarteiraSpec; mem: Me
         </p>
       )}
       <div>
-        {execucao.tipo === "ocioso" && (
-          <div style={suave}><TextoSimples texto="Ajuste os critérios acima e clique **🚀 Montar carteira por liquidez**." /></div>
-        )}
         {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
         {execucao.tipo === "pronto" && <Resultado m={execucao.m} mem={mem} aoSalvar={aoSalvar} />}
@@ -298,12 +298,9 @@ function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }
   // Salvar troca a versão ativa: o histórico abaixo relê a lista.
   const [salvas, setSalvas] = useState(0)
   const aoSalvar = () => setSalvas((n) => n + 1)
-  return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold">Carteira-modelo</h2>
-        <p className="mt-1 text-sm" style={suave}>{spec.nota}</p>
-      </div>
+  const [opcoes, setOpcoes] = useState(false)
+  const metodo = (
+    <>
       <fieldset className="flex flex-wrap gap-4 text-sm">
         <legend className="mb-1 font-semibold">Método de criação</legend>
         {spec.modos.map((m) => (
@@ -315,14 +312,19 @@ function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }
         ))}
       </fieldset>
       {integrada && <p className="text-xs" style={suave}>{spec.nota_integrada}</p>}
-      {integrada ? <CarteiraIntegrada mem={mem} aoSalvar={aoSalvar} />
-        : <CarteiraLiquidez spec={spec} mem={mem} aoSalvar={aoSalvar} />}
+    </>
+  )
+  const painel = { mem, aoSalvar, opcoes, setOpcoes, metodo }
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">🚀 Criação de Portfólio</h2>
+      {integrada ? <CarteiraIntegrada {...painel} /> : <CarteiraLiquidez spec={spec} {...painel} />}
       {/* A Seleção integrada parte dos pesos da carteira ativa: restaurar outra versão muda a
           montagem para os mesmos critérios, e o chat dela recusaria a conversa antiga. */}
-      <HistoricoCarteiraPadrao key={salvas} classe="fii" aoRestaurar={() => {
+      {opcoes && <HistoricoCarteiraPadrao key={salvas} classe="fii" aoRestaurar={() => {
         mem.novaRodadaIntegrada()
         mem.setExecucaoIntegrada({ tipo: "ocioso" })
-      }} />
+      }} />}
     </div>
   )
 }

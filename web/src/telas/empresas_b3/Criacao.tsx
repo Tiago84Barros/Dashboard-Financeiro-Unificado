@@ -1,3 +1,4 @@
+import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { Paineis } from "./Paineis"
@@ -55,7 +56,7 @@ export function AbaCriacaoB3() {
 
 function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   const t = spec.textos
-  const metadados = spec.metadados.filter(m => m.rotulo !== "Mercado")
+  const [opcoes, setOpcoes] = useState(false)
   const [valores, setValores] = useState<Valores>(spec.valores)
   const [estado, setEstado] = useState<EstadoCriacaoB3>({ perfil: spec.perfil, aprovacao: spec.aprovacao })
   const [erro, setErro] = useState<string | null>(null)
@@ -104,47 +105,36 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   }
 
   return (
-    <div className="pt-4">
+    <div>
       <h2 className="text-xl font-semibold">{spec.titulo}</h2>
-      {metadados.length > 0 && (
-        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs" style={suave}>
-          {metadados.map((m) => (
-            <div key={m.rotulo} className="flex gap-1"><dt>{m.rotulo}:</dt><dd>{m.valor}</dd></div>
-          ))}
-        </dl>
-      )}
       <Avisos avisos={spec.avisos} />
-      {spec.vazio ? (
-        <p className="mt-4" style={suave}>{spec.vazio}</p>
-      ) : (
-        <>
-          <PainelPerfil spec={spec} estado={estado} erro={erro}
-                        aplicar={trocar} />
-          <Parametros spec={spec} valores={valores} estado={estado} mudar={mudar} />
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={rodar} disabled={execucao.tipo === "rodando"}
-                    className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60"
-                    style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-              {t.rotulo_botao}
-            </button>
-          </div>
-          <div className="mt-4">
-            {execucao.tipo === "ocioso" && <p className="text-sm" style={suave}>{t.sem_execucao}</p>}
-            {execucao.tipo === "rodando" && (
-              <ProgressoPortfolio modo="b3" key={execucao.chave} chave={execucao.chave} nota={t.nota_demora} />
-            )}
-            {execucao.tipo === "erro" && (
-              <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
-            )}
-            {execucao.tipo === "pronto" && (
-              <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia}
-                         aoSalvar={() => setSalvas((n) => n + 1)} />
-            )}
-          </div>
-        </>
+      <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
+                      opcoes={opcoes} setOpcoes={setOpcoes} />
+      {opcoes && (
+        <div className="space-y-4">
+          {!spec.vazio && (
+            <>
+              <PainelPerfil spec={spec} estado={estado} erro={erro} aplicar={trocar} />
+              <Parametros spec={spec} valores={valores} estado={estado} mudar={mudar} />
+            </>
+          )}
+          <DetalhesTecnicos detalhes={[...spec.detalhes, ...estado.aprovacao.detalhes]} />
+          <HistoricoCarteiraPadrao key={salvas} classe="b3" />
+        </div>
       )}
-      <DetalhesTecnicos detalhes={[...spec.detalhes, ...estado.aprovacao.detalhes]} />
-      <HistoricoCarteiraPadrao key={salvas} classe="b3" />
+      {spec.vazio && <p className="mt-4" style={suave}>{spec.vazio}</p>}
+      <div className="mt-4">
+        {execucao.tipo === "rodando" && (
+          <ProgressoPortfolio modo="b3" key={execucao.chave} chave={execucao.chave} nota={t.nota_demora} />
+        )}
+        {execucao.tipo === "erro" && (
+          <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
+        )}
+        {execucao.tipo === "pronto" && (
+          <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia}
+                     aoSalvar={() => setSalvas((n) => n + 1)} />
+        )}
+      </div>
     </div>
   )
 }

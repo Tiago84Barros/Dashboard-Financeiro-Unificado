@@ -46,7 +46,7 @@ const spec: CriacaoSpecB3 = {
   textos: {
     intro: "Introdução **B3** de teste.", titulo_parametros: "⚙️ Parâmetros avançados",
     legenda_parametros: "Legenda dos parâmetros.", titulo_aprovacao: "Como os segmentos são aprovados",
-    rotulo_botao: "Gerar portfólio B3", titulo_perfil: "Perfil de configuração", ajuda_perfil: "Ajuda do perfil.",
+    rotulo_botao: "Gerar portfólio", titulo_perfil: "Perfil de configuração", ajuda_perfil: "Ajuda do perfil.",
     rotulo_aplicar: "Aplicar perfil", nota_streamlit: "Salvar continua no Streamlit.",
     nota_demora: "Pode levar alguns minutos.", sem_execucao: "Nenhuma geração ainda.",
     estrategias: [
@@ -82,9 +82,17 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const consulta = (url: string) => Object.fromEntries(new URLSearchParams(url.split("?")[1] ?? ""))
 
+async function abrirOpcoes() {
+  fireEvent.click(await screen.findByRole("button", { name: "Opções", expanded: false }))
+}
+
 describe("AbaCriacaoB3", () => {
   it("mostra os textos, o perfil e os controles agrupados, sem pedir o selo de novo", async () => {
     render(<AbaCriacaoB3 />)
+    expect(await screen.findByRole("button", { name: "Gerar portfólio" })).toBeEnabled()
+    expect(screen.queryByTestId("selo-perfil")).toBeNull()
+    expect(chamadas.some(u => u.includes("/b3/versoes"))).toBe(false)
+    await abrirOpcoes()
     expect(await screen.findByRole("heading", { name: spec.titulo })).toBeInTheDocument()
     expect(screen.queryByText(/Introdução/)).toBeNull()
     expect(screen.queryByText("B3 · Brasil")).toBeNull()
@@ -102,10 +110,11 @@ describe("AbaCriacaoB3", () => {
 
   it("começa recolhido e mantém os ajustes ao reabrir os parâmetros avançados", async () => {
     render(<AbaCriacaoB3 />)
+    await abrirOpcoes()
     const resumo = await screen.findByText(spec.textos.titulo_parametros)
     expect(screen.getByLabelText("Aporte")).not.toBeVisible()
     expect(screen.getByLabelText("Mostrar auditoria")).not.toBeVisible()
-    expect(screen.getByRole("button", { name: "Gerar portfólio B3" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "Gerar portfólio" })).toBeVisible()
     fireEvent.click(resumo)
     expect(screen.getByLabelText("Aporte")).toBeVisible()
     fireEvent.change(screen.getByLabelText("Aporte"), { target: { value: "2500" } })
@@ -117,6 +126,7 @@ describe("AbaCriacaoB3", () => {
 
   it("deixa o parecer da IA desligado e diz por quê", async () => {
     render(<AbaCriacaoB3 />)
+    await abrirOpcoes()
     const caixa = await screen.findByLabelText("Parecer da IA")
     expect(caixa).toBeDisabled()
     expect(caixa).not.toBeChecked()
@@ -125,6 +135,7 @@ describe("AbaCriacaoB3", () => {
 
   it("mostra o controle dependente só com o pai ligado", async () => {
     render(<AbaCriacaoB3 />)
+    await abrirOpcoes()
     expect(screen.queryByLabelText(/Limite/)).not.toBeInTheDocument()
     fireEvent.click(await screen.findByLabelText("Diversificar"))
     const limite = screen.getByLabelText(/Limite/)
@@ -142,6 +153,7 @@ describe("AbaCriacaoB3", () => {
       },
     })
     render(<AbaCriacaoB3 />)
+    await abrirOpcoes()
     fireEvent.change(await screen.findByLabelText("Perfil de configuração"), { target: { value: "Perfil Beta" } })
     expect(screen.getByText("Ressalva beta.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Aplicar perfil" }))
@@ -161,6 +173,7 @@ describe("AbaCriacaoB3", () => {
                aprovacao: estadoPadrao.aprovacao },
     }
     render(<AbaCriacaoB3 />)
+    await abrirOpcoes()
     fireEvent.change(await screen.findByLabelText("Aporte"), { target: { value: "3000" } })
     await waitFor(() => expect(screen.getByTestId("selo-perfil")).toHaveTextContent("Personalizada"))
     expect(screen.getByText("Nenhum perfil medido corresponde.")).toBeInTheDocument()
@@ -170,6 +183,7 @@ describe("AbaCriacaoB3", () => {
   it("mostra o erro da API sem perder os controles", async () => {
     rotas["/api/empresas-b3/criacao/perfil"] = { ok: false, status: 422, corpo: { detail: "valor fora da faixa" } }
     render(<AbaCriacaoB3 />)
+    await abrirOpcoes()
     fireEvent.change(await screen.findByLabelText("Aporte"), { target: { value: "99999" } })
     expect(await screen.findByRole("alert")).toHaveTextContent("valor fora da faixa")
     expect(screen.getByLabelText("Aporte")).toHaveValue(99999)
@@ -178,10 +192,11 @@ describe("AbaCriacaoB3", () => {
   it("mostra o quadro de aprovação, o botão de gerar ligado e nenhum botão de salvar", async () => {
     render(<AbaCriacaoB3 />)
     await screen.findByRole("heading", { name: spec.titulo })
+    await abrirOpcoes()
     expect(screen.getByText("econômica").tagName).toBe("STRONG")
-    expect(screen.getByRole("button", { name: "Gerar portfólio B3" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Gerar portfólio" })).toBeEnabled()
     expect(screen.queryByText(spec.textos.nota_streamlit)).toBeNull()
-    expect(screen.getByText("Nenhuma geração ainda.")).toBeInTheDocument()
+    expect(screen.queryByText("Nenhuma geração ainda.")).toBeNull()
     expect(screen.queryByRole("button", { name: /salvar/i })).not.toBeInTheDocument()
     expect(chamadas.filter((u) => u.includes("/criacao/rodar"))).toEqual([])
   })
@@ -329,7 +344,7 @@ const resultado: ResultadoCriacaoB3 = {
   n_segmentos: 3, rota_valor: rotaValor, nota_fatores: notaFatores, lider, safras, execucao: "abc123", gerado_em: "2026-01-02T03:04:05",
 }
 
-describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
+describe("AbaCriacaoB3 — Gerar portfólio", () => {
   it("oferece salvar a carteira da estratégia exibida", async () => {
     const bloco = (id: string) => ({ ...lider.salvar!, execucao: id.repeat(32), titulo: id, cartoes: [] })
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: {
@@ -337,7 +352,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       nota_fatores: { ...notaFatores, salvar: bloco("b") },
     } }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     expect(await screen.findByRole("group", { name: "a" })).toBeVisible()
     fireEvent.click(screen.getByRole("radio", { name: "Nota e fatores" }))
     expect(screen.getByRole("group", { name: "b" })).toBeVisible()
@@ -347,7 +362,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("roda com os controles atuais e mostra o resultado e a rota de valor", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     const pedido = chamadas.find((u) => u.includes("/criacao/rodar")) ?? ""
     expect(consulta(pedido)).toEqual({ acompanhamento: expect.stringMatching(/^[a-f0-9-]{36}$/), aporte: "1000", pb3_criterio_aprov2: "Opção A", diversificar: "false", limite: "0.5", auditoria: "true" })
@@ -373,7 +388,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("troca de estratégia sem nova chamada", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     const pedidos = chamadas.filter((u) => u.includes("/criacao/rodar")).length
     expect(within(secao).getByRole("radio", { name: "Rota padrão" })).toBeChecked()
@@ -397,7 +412,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("mostra a líder: cartões, negociabilidade e correlação", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     const pedidos = chamadas.filter((u) => u.includes("/criacao/rodar")).length
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
@@ -433,7 +448,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       },
     }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     expect(within(secao).getByText("Nenhuma líder de teste.")).toBeInTheDocument()
@@ -447,7 +462,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("mostra o ajuste da economia na líder e o peso antes dele", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     expect(within(secao).getByTestId("lider-macro")).toHaveTextContent("O ajuste macro não é previsão.")
@@ -458,13 +473,14 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("a caixa do filtro nota + fatores vai na consulta e começa desligada", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
+    await abrirOpcoes()
     fireEvent.click(await screen.findByText(spec.textos.titulo_parametros))
     const caixa = await screen.findByRole("checkbox", { name: "🧪 Filtro de teste" })
     expect(caixa).not.toBeChecked()
     expect(screen.getByTestId("filtro-nf-medicao")).toHaveTextContent("Medição gravada de teste.")
     fireEvent.click(caixa)
     expect(caixa).toBeChecked()
-    fireEvent.click(screen.getByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(screen.getByRole("button", { name: "Gerar portfólio" }))
     await screen.findByTestId("resultado-b3")
     const pedido = chamadas.filter((u) => u.includes("/criacao/rodar")).at(-1) ?? ""
     expect(consulta(pedido).pb3_filtro_nf).toBe("true")
@@ -480,7 +496,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     }
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: { ...resultado, lider: { ...lider, filtro_nf: filtro } } }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     const bloco = within(secao).getByTestId("lider-filtro-nf")
@@ -494,7 +510,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     const filtro = { medicao: "Medição.", titulo: null, sem_trocas: "Nenhuma líder entre os piores.", trocas: [] }
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: { ...resultado, lider: { ...lider, filtro_nf: filtro } } }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     expect(within(secao).getByTestId("lider-filtro-nf")).toHaveTextContent("Nenhuma líder entre os piores.")
@@ -513,7 +529,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       avisos: [], erro: null,
     } }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     const bloco = within(secao).getByTestId("trajetoria-macro")
@@ -527,7 +543,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("sem a camada macro, a líder não mostra o peso antes do ajuste", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: { ...resultado, lider: { ...lider, macro: null } } }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     expect(within(secao).getByTestId("lider-AAAA3")).toBeInTheDocument()
@@ -549,7 +565,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       return fetchBase(url, init)
     }))
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     expect(within(secao).queryByTestId("salvar-carteira-b3")).not.toBeInTheDocument()
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
@@ -557,6 +573,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     expect(within(bloco).getByText("💾 Salvar como portfólio padrão")).toBeInTheDocument()
     expect(within(bloco).getByTestId("kpi-salvar-2")).toHaveTextContent("1.23")
     const lidas = () => chamadas.filter((u) => u.includes("/b3/versoes")).length
+    await abrirOpcoes()
     const lidasAntes = lidas()
     fireEvent.click(within(bloco).getByRole("button", { name: "Salvar portfólio padrão" }))
     expect(await within(bloco).findByRole("status")).toHaveTextContent("Salvo (teste).")
@@ -571,7 +588,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       corpo: { ...resultado, lider: { ...lider, salvar: { ...lider.salvar!, pode_salvar: false, motivo: "Motivo de teste." } } },
     }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     const bloco = within(secao).getByTestId("salvar-carteira-b3")
@@ -585,7 +602,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       ok: true, corpo: { ...resultado, nota_fatores: { ...notaFatores, tabela: null, vazio: "Sem lista de teste." } },
     }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const secao = await screen.findByTestId("resultado-b3")
     fireEvent.click(within(secao).getByRole("radio", { name: "Nota e fatores" }))
     expect(within(secao).getByText("Sem lista de teste.")).toBeInTheDocument()
@@ -601,7 +618,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       return { ok: r.ok, status: r.status ?? 200, json: async () => r.corpo }
     }))
     render(<AbaCriacaoB3 />)
-    const botao = await screen.findByRole("button", { name: "Gerar portfólio B3" })
+    const botao = await screen.findByRole("button", { name: "Gerar portfólio" })
     fireEvent.click(botao)
     expect(await screen.findByRole("status")).toHaveTextContent("Pode levar alguns minutos.")
     expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow")
@@ -617,7 +634,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       ok: true, corpo: { ...resultado, erro: "Falhou de teste.", vazio: null, rota_valor: null, avisos: [] },
     }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     expect(await screen.findByRole("alert")).toHaveTextContent("Falhou de teste.")
     expect(screen.queryByText(/Segmentos avaliados/)).not.toBeInTheDocument()
   })
@@ -625,24 +642,25 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("mostra a falha da chamada como alerta", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: false, status: 422, corpo: { detail: "parâmetro inválido" } }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     expect(await screen.findByRole("alert")).toHaveTextContent("parâmetro inválido")
   })
 
   it("descarta o resultado quando os controles mudam", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     await screen.findByTestId("resultado-b3")
+    await abrirOpcoes()
     fireEvent.change(screen.getByLabelText("Aporte"), { target: { value: "2000" } })
     expect(screen.queryByTestId("resultado-b3")).not.toBeInTheDocument()
-    expect(screen.getByText("Nenhuma geração ainda.")).toBeInTheDocument()
+    expect(screen.queryByText("Nenhuma geração ainda.")).toBeNull()
   })
 
   it("mostra a composição da rota e os cinco patches recolhidos no lugar do desempenho", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const bloco = within(await screen.findByTestId("resultado-b3"))
     expect(bloco.queryByTestId("secao-safras")).toBeNull()
     expect(bloco.getByTestId("fatia-Energia")).toHaveTextContent("100,0%")
@@ -665,7 +683,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("mostra o que esperar da safra vigente como a API manda", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const bloco = within(await screen.findByTestId("expectativa-safras"))
     expect(bloco.getByText("🎯 O que esperar da safra vigente")).toBeInTheDocument()
     expect(bloco.getByTestId("kpi-expectativa-0")).toHaveTextContent("Sim, de teste")
@@ -684,7 +702,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
       ok: true, corpo: { ...resultado, safras: { ...safras, expectativa: { ...safras.expectativa, leitura: null, detalhes: [] } } },
     }
     render(<AbaCriacaoB3 />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
     const bloco = within(await screen.findByTestId("expectativa-safras"))
     expect(bloco.queryByText(/🧭/)).not.toBeInTheDocument()
     expect(bloco.queryByText("Detalhe técnico")).not.toBeInTheDocument()

@@ -1,3 +1,4 @@
+import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
@@ -99,7 +100,6 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
     const enviados = assinatura(spec.parametros, valores)
     const controles = Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, String(v)]))
     const chave = crypto.randomUUID()
-    setOpcoes(false)
     setExecucao({ tipo: "rodando", chave })
     rodarCriacao(valores, chave).then(
       (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r, enviados, controles }) },
@@ -115,19 +115,8 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
     <div>
       <h2 className="text-xl font-semibold">{spec.titulo}</h2>
       <Avisos avisos={spec.avisos} />
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {!spec.vazio && (
-          <button type="button" onClick={rodar} disabled={execucao.tipo === "rodando"}
-                  className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60"
-                  style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-            Gerar portfólio
-          </button>
-        )}
-        <button type="button" aria-expanded={opcoes} onClick={() => setOpcoes(!opcoes)}
-                className="rounded-md border px-4 py-2 text-sm" style={campo}>
-          Opções
-        </button>
-      </div>
+      <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
+                      opcoes={opcoes} setOpcoes={setOpcoes} />
       {opcoes && (
         <div className="space-y-4">
           {!spec.vazio && (

@@ -229,8 +229,8 @@ export function TelaFiis() {
   const carteira = useMemoriaCarteiraFii()
   const { params } = useRota()
   const aba = params.get("aba")
-  const foraDaLista = aba === "busca" || aba === "carteira" || aba === "retrospectiva"
-  // Quem abre direto na Busca, na Carteira ou na Retrospectiva também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
+  const foraDaLista = aba === "busca" || aba === "retrospectiva"
+  // Quem abre direto na Busca ou na Retrospectiva também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
   useEffect(() => {
     if (!foraDaLista || base) return
     let viva = true
@@ -242,7 +242,7 @@ export function TelaFiis() {
 
   return (
     <div className="space-y-4">
-      {base && <Cabecalho d={base} />}
+      {aba === "carteira" ? <h2 className="text-xl font-semibold">Seleção de FIIs</h2> : base && <Cabecalho d={base} />}
       <Abas rotulo="Seleção de FIIs" abas={[
         { id: "disponiveis", rotulo: "📋 FIIs Disponíveis", conteudo: <Disponiveis base={base} aoResponder={setBase} /> },
         { id: "busca", rotulo: "🔎 Busca de ativo", conteudo: <BuscaAtivoFii /> },
