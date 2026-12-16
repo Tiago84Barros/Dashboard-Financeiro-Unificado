@@ -478,12 +478,20 @@ export interface EtapaIA {
 }
 export interface QuestaoIA { pergunta: string; resposta: string; disponivel: boolean }
 export interface ConfrontoAtivoIA { titulo: string; item: ItemConfrontoIA }
+/** 4g4: Portfolio Fit pelas regras da política (sem LLM). */
+export interface FitRegrasIA {
+  titulo: string; sub: string; rotulo: string; tom: TomConfrontoIA
+  bloqueios: string[]; a_favor: string[]; contra: string[]; vazio: string
+}
+export interface AvisoCenarioIA { frase: string; motivos: string[]; nota: string }
 export interface AtivoDetalhadoIA {
   ticker: string; rotulo: string; questoes: QuestaoIA[]; etapas: EtapaIA[]; corte: number
   relatorios_ia: boolean; referencia: { titulo: string; blocos: BlocoDetalheIA[] }
   divergencia: ConfrontoAtivoIA | null; substituicao: ConfrontoAtivoIA | null
+  fit_regras: FitRegrasIA | null
   avisos: string[]; detalhes: string[]
 }
 export interface AnaliseDetalhadaIA {
-  titulo: string; nota_relatorios_ia: string; nota_portfolio_fit: string; ativos: AtivoDetalhadoIA[]
+  titulo: string; nota_relatorios_ia: string; nota_portfolio_fit: string
+  aviso_cenario: AvisoCenarioIA | null; ativos: AtivoDetalhadoIA[]
 }

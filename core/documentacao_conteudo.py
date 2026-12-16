@@ -2781,8 +2781,11 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "cenário",
                 "Na versão web (etapa 4g3), a 🔎 Análise detalhada vem recolhida depois da "
                 "visão geral, montada por core/inteligencia_ativos_detalhe.py com as mesmas "
-                "etapas da tela; o resumo dos relatórios com IA e o Portfolio Fit ainda não "
-                "rodam na web e aparecem como aviso, sem chamar LLM",
+                "etapas da tela; o resumo dos relatórios com IA e a leitura de Portfolio Fit "
+                "por LLM ainda não rodam na web e aparecem como aviso, sem chamar LLM",
+                "Na etapa 4g4, o Portfolio Fit pelas regras da política e o aviso de revisão "
+                "do cenário (só os sinais dos dados) chegam à web, pela mesma "
+                "portfolio_fit.fit_por_regras da tela, sem LLM e sem gravar nada",
             ),
             "LLM chamada na renderização trava a tela. No botão, ela só roda quando alguém "
             "pede, e a pré-leitura pelas regras já está na tela antes disso.",
@@ -2899,7 +2902,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
         ),
     },
     notes=(
-        "A análise detalhada com o Portfolio Fit fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat; o confronto com o modelo e a visão geral já estão na versão web.",
+        "O confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, já estão na versão web; o resumo dos relatórios com IA e a leitura de Portfolio Fit por LLM ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
     ),
 )
 

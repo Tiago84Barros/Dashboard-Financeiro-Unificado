@@ -25,7 +25,10 @@ describe("Análise detalhada por ativo (4g3)", () => {
     abrir()
     expect(screen.getByText("O que mudou?")).toBeInTheDocument()
     const etapas = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))
-    expect(etapas).toEqual(["Etapa 1", "Etapa 2", "Etapa 3", "Etapa 13", "Referência · carteira recomendada do Portfólio Global"])
+    expect(etapas).toEqual([
+      "Etapa 1", "Etapa 2", "Etapa 3", "Etapa 13", "Referência · carteira recomendada do Portfólio Global",
+      "Portfolio Fit pelas regras da sua política",
+    ])
     const nota = screen.getByText(d.nota_relatorios_ia)
     const e2 = screen.getByRole("region", { name: "Etapa 2" })
     const e3 = screen.getByRole("region", { name: "Etapa 3" })
@@ -61,6 +64,32 @@ describe("Análise detalhada por ativo (4g3)", () => {
     expect(screen.getByText(d.nota_portfolio_fit)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Gerar|Resumir/ })).toBeNull()
     expect(screen.getByRole("list", { name: "Dados que faltaram neste ativo" })).toHaveTextContent("Preço: sem cotação recente")
+  })
+
+  it("Portfolio Fit pelas regras (4g4): nível na cor do tom, bloqueios, listas e vazio", () => {
+    abrir()
+    const fit = screen.getByRole("region", { name: "Portfolio Fit pelas regras da sua política" })
+    expect(within(fit).getByText("Baixo")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-negativo)"))
+    expect(within(fit).getByText("Limites da política violados")).toBeInTheDocument()
+    expect(within(fit).getByText("Peso do ativo acima do limite")).toBeInTheDocument()
+    expect(within(fit).getByText("Classe acima do alvo")).toBeInTheDocument()
+    // "A favor" vazio mostra o texto de dado ausente, como no Streamlit.
+    expect(within(fit).getByText("Dado não disponível.")).toBeInTheDocument()
+    const cen = screen.getByRole("status")
+    expect(within(cen).getByText(d.aviso_cenario!.frase)).toBeInTheDocument()
+    expect(within(cen).getByText("Selic publicada acima da premissa")).toBeInTheDocument()
+    expect(within(cen).getByText(d.aviso_cenario!.nota)).toBeInTheDocument()
+    // O cartão vem antes da nota da leitura por LLM, que continua inerte.
+    const nota = screen.getByText(d.nota_portfolio_fit)
+    expect(fit.compareDocumentPosition(nota) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("sem fit nem aviso de cenário, nada aparece no lugar", () => {
+    render(<AnaliseDetalhada d={{ ...d, aviso_cenario: null }} />)
+    fireEvent.click(screen.getByText(d.titulo))
+    fireEvent.change(screen.getByRole("combobox", { name: "Ativo" }), { target: { value: "1" } })
+    expect(screen.queryByRole("region", { name: "Portfolio Fit pelas regras da sua política" })).toBeNull()
+    expect(screen.queryByRole("status")).toBeNull()
   })
 
   it("trocar de ativo troca o conteúdo; sem relatórios, sem a nota da IA", () => {

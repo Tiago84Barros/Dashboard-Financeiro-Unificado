@@ -1,7 +1,7 @@
 {
   "nome": "Investimentos",
   "resumo": "Sua carteira: resumo, histórico, análises, IA e imposto",
-  "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No topo aparecem a data de referência dos números, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, a análise detalhada com o Portfolio Fit fica no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat; o confronto com o modelo e a visão geral já estão na versão web.",
+  "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No topo aparecem a data de referência dos números, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, já estão na versão web; o resumo dos relatórios com IA e a leitura de Portfolio Fit por IA ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
   "so_admin": false,
   "fonte": "app.py:73; views/investimentos.py:4479 (cabeçalho :4508, abas :4560)",
   "filhos": [
@@ -901,7 +901,7 @@
         {
           "nome": "Análise detalhada (13 etapas e Portfolio Fit)",
           "resumo": "Estudo completo de um ativo escolhido",
-          "explicacao": "Botão de ligar e desligar. Ligado, mostra o estudo passo a passo de um ativo e o quanto ele combina com a sua carteira. Na versão web, vem como uma caixa recolhida logo depois da visão geral, com o seletor do ativo, as perguntas, as 13 etapas, a referência do Portfólio Global e a lista do que faltou para aquele ativo; o resumo dos relatórios com IA e a leitura de Portfolio Fit ainda não estão na web e aparecem como aviso no lugar dos botões.",
+          "explicacao": "Botão de ligar e desligar. Ligado, mostra o estudo passo a passo de um ativo e o quanto ele combina com a sua carteira. Na versão web, vem como uma caixa recolhida logo depois da visão geral, com o seletor do ativo, as perguntas, as 13 etapas, a referência do Portfólio Global, o Portfolio Fit pelas regras da sua política e a lista do que faltou para aquele ativo; o resumo dos relatórios com IA e a leitura de Portfolio Fit por IA ainda não estão na web e aparecem como aviso no lugar dos botões.",
           "so_admin": false,
           "fonte": "views/inteligencia_ativos.py:1336",
           "filhos": [
@@ -932,7 +932,7 @@
             {
               "nome": "Portfolio Fit",
               "resumo": "Quanto o ativo combina com sua carteira",
-              "explicacao": "Mostra uma leitura por regras (limites, alvo da classe e papel do ativo) e o botão 'Gerar leitura de Portfolio Fit', em que a IA escreve uma avaliação mais completa. Sem IA configurada, aparece um aviso de indisponibilidade.",
+              "explicacao": "Mostra uma leitura por regras (limites, alvo da classe e papel do ativo) e o botão 'Gerar leitura de Portfolio Fit', em que a IA escreve uma avaliação mais completa. Sem IA configurada, aparece um aviso de indisponibilidade. Na versão web aparece a leitura por regras e o aviso de revisão do cenário; no lugar do botão da IA fica um aviso.",
               "so_admin": false,
               "fonte": "views/inteligencia_ativos.py:1366 (views/inteligencia_ativos_fit.py:226)",
               "filhos": []

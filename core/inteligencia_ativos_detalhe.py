@@ -7,9 +7,14 @@ mesmos textos e na mesma ordem, em blocos tipados (grade, tabela, gatilhos,
 citações...). A tela da web só desenha os blocos.
 
 Tudo aqui é puro e só lê: nada grava, nada chama LLM, nenhuma função de
-lacuna é chamada. Ficam de fora o resumo dos relatórios por IA e o
-Portfolio Fit, que chamam LLM e gravam a leitura; a web mostra no lugar
-deles uma nota de que continuam no modo legado.
+lacuna é chamada. Ficam de fora o resumo dos relatórios por IA e a
+leitura de Portfolio Fit por LLM, que chamam LLM e gravam a leitura; a web
+mostra no lugar deles uma nota de que continuam no modo legado.
+
+O Portfolio Fit pelas regras da política entra (etapa 4g4): é o mesmo
+``portfolio_fit.fit_por_regras`` que a tela do Streamlit desenha sempre,
+puro e sem LLM, com o aviso de revisão do cenário que o acompanha
+(``aviso_cenario``, só pelos sinais lidos dos dados).
 
 O que a tela do Streamlit levaria a ``aviso_lacuna`` ou ``detalhe_tecnico``
 entra no ``Coletor`` de cada ativo. O teste de ouro
@@ -30,6 +35,7 @@ from core.inteligencia_ativos import leitura_relatorios as lr
 from core.inteligencia_ativos import modelos as m
 from core.inteligencia_ativos import papeis
 from core.inteligencia_ativos import pares as prs
+from core.inteligencia_ativos import portfolio_fit as pf
 from core.inteligencia_ativos import referencia_modelo as refm
 from core.inteligencia_ativos import valuation as val
 from core.utils import fmt_moeda
@@ -39,6 +45,19 @@ NOTA_RELATORIOS_IA = ("O resumo dos relatórios por IA continua no modo "
                       "legado e ainda não chegou à web.")
 NOTA_PORTFOLIO_FIT = ("A leitura de Portfolio Fit usa IA e continua no modo "
                       "legado; ainda não chegou à web.")
+TITULO_FIT = "Portfolio Fit pelas regras da sua política"
+SUB_FIT = ("Leitura determinística: limites, alvo da classe e papel do ativo. "
+           "Não olha fundamentos nem preço.")
+NOTA_CENARIO = ("O cenário é lido dos dados e se atualiza sozinho quando as "
+                "séries mudam; nada foi alterado.")
+
+# As cores de ``views/inteligencia_ativos_fit._COR_NIVEL`` no tom da web.
+_TOM_FIT = {
+    "forte": "bom", "atrativo": "bom", "alto": "bom",
+    "adequada": "info", "neutro": "info", "medio": "info",
+    "fraca": "ruim", "esticado": "atencao", "baixo": "ruim",
+    pf.INSUFICIENTE: "mudo",
+}
 
 _ROTULO_CLASSE = dict(pol.CLASSES)
 _TOM_NIVEL = {inf.HIGH: "ruim", inf.MEDIUM: "atencao", inf.LOW: "mudo"}
@@ -485,8 +504,44 @@ def _confronto_do_ativo(c: conf_.Confronto | None, ticker: str,
     return divergencia, substituicao
 
 
+def fit_regras(a: m.AnaliseAtivo, ctx: m.ContextoInvestidor) -> dict:
+    """O cartão "Portfolio Fit pelas regras da sua política"
+    (``cartao_fit_regras``): nível, limites violados, a favor e contra."""
+    fit = pf.fit_por_regras(a, ctx)
+    return {"titulo": TITULO_FIT, "sub": SUB_FIT,
+            "rotulo": pf.ROTULO_NIVEL[fit.nivel],
+            "tom": _TOM_FIT.get(fit.nivel, "normal"),
+            "bloqueios": list(fit.bloqueios),
+            "a_favor": list(fit.a_favor), "contra": list(fit.contra),
+            "vazio": pf.NAO_DISPONIVEL}
+
+
+def aviso_cenario(ctx: m.ContextoInvestidor | None) -> dict | None:
+    """O ``aviso_cenario`` da tela sem leitura por LLM: só os sinais que os
+    dados publicados levantaram contra o cenário. Só avisa."""
+    from core.cenario.modelo import FRASE_REVISAO
+
+    motivos = [s.texto for s in ctx.sinais_cenario] if ctx is not None else []
+    if not motivos:
+        return None
+    return {"frase": FRASE_REVISAO, "motivos": motivos, "nota": NOTA_CENARIO}
+
+
+def _fit_do_ativo(a: m.AnaliseAtivo, ctx: m.ContextoInvestidor | None,
+                  col: web.Coletor) -> dict | None:
+    if ctx is None:
+        return None
+    try:
+        return fit_regras(a, ctx)
+    except Exception as exc:  # noqa: BLE001 - o fit não derruba a análise
+        col.aviso(f"Portfolio Fit pelas regras: leitura falhou "
+                  f"({type(exc).__name__})")
+        return None
+
+
 def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
-          confronto: conf_.Confronto | None) -> dict:
+          confronto: conf_.Confronto | None,
+          ctx: m.ContextoInvestidor | None = None) -> dict:
     """Tudo o que a análise detalhada mostra de um ativo, com os avisos e
     detalhes que a tela do Streamlit registraria ao escolhê-lo."""
     col = web.Coletor()
@@ -505,6 +560,7 @@ def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
         "referencia": ref_,
         "divergencia": divergencia,
         "substituicao": substituicao,
+        "fit_regras": _fit_do_ativo(a, ctx, col),
         "avisos": list(col.avisos),
         "detalhes": list(col.detalhes),
         "_col": col,
@@ -513,11 +569,12 @@ def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
 
 def analise_detalhada(analises: Iterable[m.AnaliseAtivo],
                       ref: refm.ReferenciaModelo,
-                      confronto: conf_.Confronto | None) -> dict | None:
+                      confronto: conf_.Confronto | None,
+                      ctx: m.ContextoInvestidor | None = None) -> dict | None:
     """A análise detalhada de cada ativo da carteira, na ordem da tela."""
     ativos = []
     for a in analises:
-        x = ativo(a, ref, confronto)
+        x = ativo(a, ref, confronto, ctx)
         x.pop("_col")
         ativos.append(x)
     if not ativos:
@@ -525,4 +582,5 @@ def analise_detalhada(analises: Iterable[m.AnaliseAtivo],
     return {"titulo": "🔎 Análise detalhada (13 etapas e Portfolio Fit)",
             "nota_relatorios_ia": NOTA_RELATORIOS_IA,
             "nota_portfolio_fit": NOTA_PORTFOLIO_FIT,
+            "aviso_cenario": aviso_cenario(ctx),
             "ativos": ativos}

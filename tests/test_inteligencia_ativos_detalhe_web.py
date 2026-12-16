@@ -224,3 +224,88 @@ def test_sem_ativos_nao_ha_analise_detalhada():
 
 def test_payload_da_api_traz_a_analise_detalhada():
     assert "detalhada" in ip._base()
+
+
+# -- Portfolio Fit pelas regras (4g4) -------------------------------------------
+
+from dataclasses import replace  # noqa: E402
+
+from core.cenario import divergencia as divg  # noqa: E402
+from core.inteligencia_ativos import portfolio_fit as pf  # noqa: E402
+from views import inteligencia_ativos_fit as tela_fit  # noqa: E402
+
+
+def _confere_fit(x, html):
+    assert escape(x["titulo"]) in html and escape(x["sub"]) in html
+    assert escape(x["rotulo"]) in html
+    for item in x["bloqueios"] + x["a_favor"] + x["contra"]:
+        assert escape(item) in html
+    if x["bloqueios"]:
+        assert "Limites da política violados" in html
+    else:
+        assert "Limites da política violados" not in html
+    vazio = not x["a_favor"] or not x["contra"]
+    assert (escape(x["vazio"]) in html) is vazio
+
+
+def test_fit_pelas_regras_e_o_cartao_da_tela():
+    """Cada texto do cartão da web está no cartão do Streamlit, e a cor
+    segue a da tela (``_COR_NIVEL``)."""
+    ctx = _ctx(CARTEIRA)
+    for a in _analises():
+        x = det.ativo(a, _ref(), None, ctx)["fit_regras"]
+        fit = pf.fit_por_regras(a, ctx)
+        _confere_fit(x, tela_fit.cartao_fit_regras(fit))
+        assert x["rotulo"] == pf.ROTULO_NIVEL[fit.nivel]
+
+
+@pytest.mark.parametrize("nivel,tom", [
+    ("alto", "bom"), ("medio", "info"), ("baixo", "ruim"),
+    (pf.INSUFICIENTE, "mudo")])
+def test_fit_com_bloqueio_e_listas_vazias(monkeypatch, nivel, tom):
+    fit = pf.FitRegras(nivel=nivel, a_favor=(),
+                       contra=("Classe acima do alvo",),
+                       bloqueios=("Peso do ativo acima do limite",))
+    monkeypatch.setattr(det.pf, "fit_por_regras", lambda a, c: fit)
+    ctx = _ctx(CARTEIRA)
+    x = det.fit_regras(_analises()[0], ctx)
+    assert x["tom"] == tom
+    assert x["bloqueios"] == ["Peso do ativo acima do limite"]
+    _confere_fit(x, tela_fit.cartao_fit_regras(fit))
+    # A cor da web é a cor da tela, traduzida.
+    cor_tela = tela_fit._COR_NIVEL[nivel]
+    assert {"primary": "bom", "info": "info", "danger": "ruim",
+            "subtle": "mudo"}[cor_tela] == tom
+
+
+def test_fit_sem_contexto_fica_de_fora_e_falha_vira_aviso(monkeypatch):
+    a = _analises()[0]
+    assert det.ativo(a, _ref(), None)["fit_regras"] is None
+
+    def _quebra(*_a, **_k):
+        raise RuntimeError("falha de teste")
+    monkeypatch.setattr(det.pf, "fit_por_regras", _quebra)
+    x = det.ativo(a, _ref(), None, _ctx(CARTEIRA))
+    assert x["fit_regras"] is None
+    assert ("Portfolio Fit pelas regras: leitura falhou (RuntimeError)"
+            in x["avisos"])
+
+
+def _sinal(texto):
+    return divg.Sinal(chave="selic", premissa=10.0, referencia=None,
+                      texto=texto)
+
+
+def test_aviso_de_cenario_igual_ao_da_tela_sem_llm():
+    ctx = _ctx(CARTEIRA)
+    assert det.aviso_cenario(ctx) is None and det.aviso_cenario(None) is None
+    assert tela_fit.aviso_cenario(ctx) is None
+    ctx = replace(ctx, sinais_cenario=(_sinal("Selic publicada acima da premissa"),))
+    x = det.aviso_cenario(ctx)
+    html = tela_fit.aviso_cenario(ctx)
+    assert x["motivos"] == ["Selic publicada acima da premissa"]
+    for t in (x["frase"], x["nota"], *x["motivos"]):
+        assert escape(t) in html
+    d = det.analise_detalhada(_analises(), _ref(), None, ctx)
+    assert d["aviso_cenario"] == x
+    assert all(a["fit_regras"] is not None for a in d["ativos"])

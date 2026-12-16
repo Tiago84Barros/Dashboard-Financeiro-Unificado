@@ -93,8 +93,8 @@ def _cenario(monkeypatch, lib=None, carteira=None, disponivel=True, falha=None):
     # A análise detalhada tem o próprio teste de ouro; aqui só o caminho.
     detalhadas = []
 
-    def detalhada(analises_, ref, confronto):
-        detalhadas.append((analises_, ref, confronto))
+    def detalhada(analises_, ref, confronto, ctx=None):
+        detalhadas.append((analises_, ref, confronto, ctx))
         return DETALHADA
     monkeypatch.setattr(ip.detalhe, "analise_detalhada", detalhada)
     _cenario.detalhadas = detalhadas
@@ -148,7 +148,9 @@ def test_liberada_monta_a_pagina_resumida_do_nucleo(monkeypatch):
     assert visao["titulo"] == "📊 Visão geral da carteira"
     assert out["confronto"] == confronto and confronto["disponivel"] is False
     assert out["detalhada"] == DETALHADA
-    assert _cenario.detalhadas == [(analises, REFERENCIA, CONFRONTO)]
+    # O contexto do investidor segue junto: é dele que sai o Portfolio Fit
+    # pelas regras da política.
+    assert _cenario.detalhadas == [(analises, REFERENCIA, CONFRONTO, ctx)]
     assert out["avisos"] == col.avisos and out["detalhes"] == col.detalhes
     assert out["detalhes"][0] == "Premissa: estratégia versão 3"
     assert chamadas == [(CARTEIRA, _liberada())]
@@ -323,7 +325,8 @@ def test_analise_detalhada_e_a_do_nucleo_sem_llm(monkeypatch, cheia):  # noqa: F
     monkeypatch.setattr(ip.detalhe, "analise_detalhada", real)
     out = ip.montar_inteligencia()
     assert out["detalhada"] == invp._json_seguro(
-        real(analises, REFERENCIA, CONFRONTO))
+        real(analises, REFERENCIA, CONFRONTO, ctx))
+    assert all(x["fit_regras"] for x in out["detalhada"]["ativos"])
     assert [x["ticker"] for x in out["detalhada"]["ativos"]] == [
         p["ticker"] for p in CARTEIRA["posicoes"]]
     assert out["detalhada"]["nota_portfolio_fit"] == det.NOTA_PORTFOLIO_FIT
