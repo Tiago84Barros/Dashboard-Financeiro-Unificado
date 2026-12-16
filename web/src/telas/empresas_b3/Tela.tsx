@@ -29,9 +29,8 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
             </span>
           ))}
         </div>
-        <p className="mt-2 text-xs" style={suave}>{d.nota}</p>
       </header>
-      <Avisos avisos={d.avisos} />
+      <Avisos avisos={d.avisos.filter(aviso => !aviso.startsWith("Fundamentos com trimestre defasado:"))} />
       <Abas rotulo="Empresas B3" abas={[
         { id: "setores", rotulo: "🏢 Empresas por Setor",
           conteudo: <div className="pt-4"><GradeSetores dados={d} aoCarregar={trocar} maisCards={buscarSetoresB3} /></div> },

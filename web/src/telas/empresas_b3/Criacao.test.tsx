@@ -90,12 +90,28 @@ describe("AbaCriacaoB3", () => {
     expect(screen.getByText("B3 · Brasil")).toBeInTheDocument()
     expect(screen.getByText(/Aviso de teste/)).toBeInTheDocument()
     expect(screen.getByTestId("selo-perfil")).toHaveTextContent("Em uso · Perfil Alfa")
+    fireEvent.click(screen.getByText(spec.textos.titulo_parametros))
     const um = screen.getByRole("group", { name: "Grupo Um" })
     expect(within(um).getByLabelText("Aporte")).toHaveValue(1000)
     expect(within(um).getByLabelText("Critério")).toHaveValue("Opção A")
     expect(within(screen.getByRole("group", { name: "Grupo Dois" })).getByLabelText("Diversificar")).not.toBeChecked()
     expect(screen.getByLabelText("Mostrar auditoria")).toBeChecked()
     expect(chamadas.filter((u) => u.includes("/criacao/perfil"))).toEqual([])
+  })
+
+  it("começa recolhido e mantém os ajustes ao reabrir os parâmetros avançados", async () => {
+    render(<AbaCriacaoB3 />)
+    const resumo = await screen.findByText(spec.textos.titulo_parametros)
+    expect(screen.getByLabelText("Aporte")).not.toBeVisible()
+    expect(screen.getByLabelText("Mostrar auditoria")).not.toBeVisible()
+    expect(screen.getByRole("button", { name: "Gerar portfólio B3" })).toBeVisible()
+    fireEvent.click(resumo)
+    expect(screen.getByLabelText("Aporte")).toBeVisible()
+    fireEvent.change(screen.getByLabelText("Aporte"), { target: { value: "2500" } })
+    fireEvent.click(resumo)
+    expect(screen.getByLabelText("Aporte")).not.toBeVisible()
+    fireEvent.click(resumo)
+    expect(screen.getByLabelText("Aporte")).toHaveValue(2500)
   })
 
   it("deixa o parecer da IA desligado e diz por quê", async () => {
@@ -410,6 +426,7 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
   it("a caixa do filtro nota + fatores vai na consulta e começa desligada", async () => {
     rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
     render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByText(spec.textos.titulo_parametros))
     const caixa = await screen.findByRole("checkbox", { name: "🧪 Filtro de teste" })
     expect(caixa).not.toBeChecked()
     expect(screen.getByTestId("filtro-nf-medicao")).toHaveTextContent("Medição gravada de teste.")

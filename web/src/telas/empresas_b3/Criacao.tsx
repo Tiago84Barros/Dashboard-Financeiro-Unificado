@@ -210,8 +210,8 @@ function Parametros({ spec, valores, estado, mudar }: {
   // O quadro de aprovação fecha o grupo que tem o critério de aprovação, como no Streamlit.
   const grupoAprovacao = spec.parametros.find((p) => p.chave === "pb3_criterio_aprov2")?.grupo
   return (
-    <section className="mt-6" aria-label={t.titulo_parametros}>
-      <h3 className="font-semibold">{t.titulo_parametros}</h3>
+    <details className="mt-6 rounded-lg border px-4 py-3" style={borda}>
+      <summary className="cursor-pointer font-semibold">{t.titulo_parametros}</summary>
       <p className="mt-1 text-xs" style={suave}>{t.legenda_parametros}</p>
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         {spec.grupos.map((g) => (
@@ -259,7 +259,7 @@ function Parametros({ spec, valores, estado, mudar }: {
           {soltos.map((p) => <Controle key={p.chave} p={p} valor={valores[p.chave]} mudar={mudar} />)}
         </div>
       )}
-    </section>
+    </details>
   )
 }
 
