@@ -69,7 +69,7 @@ function CategoriasAno({ cat }: { cat: Dados["categorias_ano"] }) {
       <div className="grid gap-4 md:grid-cols-2">
         <GraficoPizza rotulo="Distribuição de despesas por categoria" dados={cat.grafico.map((c) => ({ nome: c.nome, valor: c.gasto }))} />
         <GraficoBarras rotulo="Despesas por categoria (anual)" dados={cat.grafico} categoria="nome"
-                       series={[{ chave: "gasto", nome: "Gasto", cor: "var(--cor-negativo)" }]} />
+                       series={[{ chave: "gasto", nome: "Gasto" }]} coresPorCategoria />
       </div>
       <Recolhivel>
         <Tabela rotulo="Despesas por categoria no ano" colunas={colunas} linhas={cat.itens} idLinha={(c) => c.nome} />
