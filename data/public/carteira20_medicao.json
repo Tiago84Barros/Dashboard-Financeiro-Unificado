@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "gerado_em": "2026-12-15T11:54:30-03:00",
+ "gerado_em": "2026-12-18T22:12:14-03:00",
  "protocolo": {
   "seq": 0,
   "hash": "6230d78028503324f9c2402a48540452ae9a76f29efb82fdc0d1958b0bfc6080"
@@ -28,7 +28,7 @@
  "fontes": {
   "acoes": "pesquisa: dados/b3_retornos_diarios.parquet (fechamento, fator e proventos) até o fim dela; depois, COTAHIST da B3 + market.dividends do armazém com as regras da pesquisa",
   "bova11": "COTAHIST da B3: fechamento oficial (BDI 14)",
-  "cdi": "BCB/SGS 12 (arquivo publicado até 14/12/2026)",
+  "cdi": "BCB/SGS 12 (arquivo publicado até 17/12/2026)",
   "ipca": "BCB/SGS 433 (medição publicada; data/public/macro_brasil.json.gz; BCB/SGS 433 (SOAP))",
   "spread": "o da curva diária, medido no COTAHIST na execução de cada revisão"
  },
@@ -113,121 +113,121 @@
   }
  ],
  "avisos": [],
- "dados_ate": "2026-12-14",
+ "dados_ate": "2026-12-17",
  "posicoes_aportes": [
   {
    "id": "ABEV3_20131111",
    "ticker": "ABEV3",
    "quantidade": 5.0,
-   "valor": 77.7
+   "valor": 76.65
   },
   {
    "id": "SSBR3_20110203",
    "ticker": "ALOS3",
    "quantidade": 3.0,
-   "valor": 80.01
+   "valor": 81.48
   },
   {
    "id": "ALUP11_20130424",
    "ticker": "ALUP11",
    "quantidade": 2.0,
-   "valor": 66.38
+   "valor": 66.52
   },
   {
    "id": "BBSE3_20130429",
    "ticker": "BBSE3",
    "quantidade": 2.0,
-   "valor": 70.04
+   "valor": 71.08
   },
   {
    "id": "BMGB4_20191129",
    "ticker": "BMGB4",
    "quantidade": 14.0,
-   "valor": 63.84
+   "valor": 67.48
   },
   {
    "id": "CBAV3_20210715",
    "ticker": "CBAV3",
    "quantidade": 7.0,
-   "valor": 79.59
+   "valor": 80.15
   },
   {
    "id": "CPFE3_20100104",
    "ticker": "CPFE3",
    "quantidade": 2.0,
-   "valor": 84.0
+   "valor": 85.08
   },
   {
    "id": "CPLE3_20100104",
    "ticker": "CPLE3",
    "quantidade": 5.0,
-   "valor": 74.7
+   "valor": 74.75
   },
   {
    "id": "CXSE3_20210429",
    "ticker": "CXSE3",
    "quantidade": 4.0,
-   "valor": 73.56
+   "valor": 74.84
   },
   {
    "id": "FLRY3_20100104",
    "ticker": "FLRY3",
    "quantidade": 3.0,
-   "valor": 64.89
+   "valor": 64.8
   },
   {
    "id": "GGBR4_20100104",
    "ticker": "GGBR4",
    "quantidade": 3.0,
-   "valor": 70.8
+   "valor": 72.06
   },
   {
    "id": "GOAU4_20100104",
    "ticker": "GOAU4",
    "quantidade": 6.0,
-   "valor": 63.78
+   "valor": 65.04
   },
   {
    "id": "ITSA4_20100104",
    "ticker": "ITSA4",
    "quantidade": 5.0,
-   "valor": 63.15
+   "valor": 63.35
   },
   {
    "id": "JHSF3_20100104",
    "ticker": "JHSF3",
    "quantidade": 7.0,
-   "valor": 67.34
+   "valor": 68.18
   },
   {
    "id": "LEVE3_20110112",
    "ticker": "LEVE3",
    "quantidade": 2.0,
-   "valor": 63.12
+   "valor": 62.08
   },
   {
    "id": "MILS3_20100416",
    "ticker": "MILS3",
    "quantidade": 5.0,
-   "valor": 82.85
+   "valor": 83.25
   },
   {
    "id": "PETR4_20100104",
    "ticker": "PETR4",
    "quantidade": 2.0,
-   "valor": 79.1
+   "valor": 80.18
   },
   {
    "id": "UGPA3_20110805",
    "ticker": "UGPA3",
    "quantidade": 2.0,
-   "valor": 61.0
+   "valor": 64.26
   },
   {
    "id": "BRDT3_20171215",
    "ticker": "VBBR3",
    "quantidade": 2.0,
-   "valor": 62.8
+   "valor": 66.0
   }
  ],
  "proximo_fechamento": "2026-12-30"
