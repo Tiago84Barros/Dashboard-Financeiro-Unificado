@@ -106,10 +106,10 @@ function Conteudo({ v }: { v: VisaoGeralInvest }) {
             ? <p className="text-sm" style={suave}>{v.vazios.alocacao}</p>
             : <GraficoPizza rotulo="Distribuição por classe de ativo" dados={v.distribuicao} />}
         </Secao>
-        <Secao titulo="🏆 Top 15 Posições por Custo">
+        <Secao titulo="🏆 Top 10 Posições por Custo">
           {v.top15.length === 0
             ? <p className="text-sm" style={suave}>{v.vazios.posicoes}</p>
-            : <GraficoBarrasFaixa rotulo="Top 15 posições por custo" dados={v.top15} formatarEixo={moedaCompacta} />}
+            : <GraficoBarrasFaixa rotulo="Top 10 posições por custo" dados={v.top15.slice(0, 10)} formatarEixo={moedaCompacta} />}
         </Secao>
       </div>
 

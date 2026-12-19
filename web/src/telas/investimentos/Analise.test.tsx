@@ -94,14 +94,14 @@ describe("Análise › Visão Geral", () => {
     expect(screen.getByRole("list", { name: "⚖️ Maior Peso" })).toHaveTextContent("BBBB4")
   })
 
-  it("rosca, Top 15 e as duas listas de concentração", async () => {
+  it("rosca, Top 10 e as duas listas de concentração", async () => {
     montar()
     await screen.findByRole("heading", { name: "🥧 Distribuição por Classe de Ativo" })
     expect(screen.queryByRole("heading", { name: "⚠️ Alertas de Concentração" })).toBeNull()
     expect(screen.getByRole("heading", { name: "🥧 Distribuição por Classe de Ativo" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Distribuição por classe de ativo" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "🏆 Top 15 Posições por Custo" })).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "Top 15 posições por custo" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "🏆 Top 10 Posições por Custo" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Top 10 posições por custo" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "📊 Concentração" })).toBeInTheDocument()
     const cls = screen.getByRole("list", { name: "Por Classe de Ativo" })
     expect(within(cls).getAllByRole("listitem")[0]).toHaveTextContent("Ações")
@@ -127,7 +127,9 @@ describe("Análise › Visão Geral", () => {
     montar()
     const chat = await screen.findByRole("region", { name: "Chat da carteira" })
     expect(within(chat).getByRole("heading", { name: chatGeralFixture.titulo })).toBeInTheDocument()
-    expect(within(chat).getByRole("button", { name: "Sugestão sintética" })).toBeInTheDocument()
+    expect(within(chat).queryByRole("button", { name: "Sugestão sintética" })).toBeNull()
+    expect(within(chat).getByRole("textbox", { name: "Sua pergunta" })).toBeInTheDocument()
+    expect(within(chat).getByText("Opções de privacidade").closest("details")).not.toHaveAttribute("open")
     const urls = (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0])
     expect(urls.some((u) => u.endsWith("/api/chat/carteira/geral"))).toBe(true)
   })
