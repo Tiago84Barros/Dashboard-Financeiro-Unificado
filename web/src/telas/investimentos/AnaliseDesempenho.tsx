@@ -66,18 +66,10 @@ function Conteudo({ d }: { d: DesempenhoInvest }) {
             {d.cartoes.map((c) => <Cartao key={c.pos} c={c} />)}
           </div>
           <div className="mt-4">
-            <GraficoLinhasTempo key={d.periodo} series={d.series} pontos={d.pontos} marcos={d.eventos}
+            <GraficoLinhasTempo key={d.periodo} series={d.series} pontos={d.pontos}
                                 rotulo="Retorno acumulado por categoria" />
           </div>
           <p className="mt-2 text-xs" style={suave}>{d.rodape}</p>
-          {d.eventos.length > 0 && (
-            <div className="mt-3 text-sm">
-              <b>{d.eventos_titulo}</b> {d.eventos_nota}
-              <ul aria-label={d.eventos_titulo} className="mt-1 list-disc pl-5">
-                {d.eventos.map((e, i) => <li key={`${e.data}-${i}`}>{e.descricao}</li>)}
-              </ul>
-            </div>
-          )}
           <Metodologia m={d.metodologia} />
         </>
       )}

@@ -275,7 +275,7 @@ describe("Análise › Stress", () => {
   })
 
   describe("Desempenho por Categoria", () => {
-    it("mostra a seção com cartões na ordem do payload, botões de período e eventos", async () => {
+    it("mostra a seção com cartões na ordem do payload e botões de período", async () => {
       montar()
       const c1 = await screen.findByTestId("dcat-1")
       expect(c1).toHaveTextContent("1º Ações Brasil")
@@ -285,8 +285,8 @@ describe("Análise › Stress", () => {
       const grupo = screen.getByRole("group", { name: "Período" })
       expect(within(grupo).getByRole("button", { name: "12M" })).toHaveAttribute("aria-pressed", "true")
       expect(within(grupo).getByRole("button", { name: "24M" })).toHaveAttribute("aria-pressed", "false")
-      const lista = screen.getByRole("list", { name: desempenhoFixture.eventos_titulo })
-      expect(within(lista).getAllByRole("listitem").map((l) => l.textContent)).toEqual(desempenhoFixture.eventos.map((e) => e.descricao))
+      expect(screen.queryByRole("list", { name: desempenhoFixture.eventos_titulo })).toBeNull()
+      expect(screen.queryByText(desempenhoFixture.eventos[0].descricao)).toBeNull()
       expect(screen.getByText(desempenhoFixture.rodape)).toBeInTheDocument()
     })
 
