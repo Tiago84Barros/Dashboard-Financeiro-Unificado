@@ -206,3 +206,112 @@ def test_rota_solta_a_trava_quando_a_geracao_quebra(geracao_falsa, ia_falsa,  # 
     r = cliente.post(ROTA, json={"controles": {}}, headers=COM_TOKEN)
     assert r.status_code == 200 and r.json()["lider"] is None
     assert not ebc._rodando_portao.locked()
+
+
+# ── O veto do parecer sobrevive às trocas posteriores ───────────────────────
+
+def _carteira_correlacionada():
+    """AAAA3 e BBBB3 andam juntos; CCCC3 e DDDD3 são independentes.
+
+    BBBB3 é o mais fraco do par, e CCCC3 vem antes de DDDD3 no ranking do
+    segmento dele: sem veto, a troca por correlação traz CCCC3."""
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(7)
+    n = 60
+    base = rng.normal(0, 0.05, n)
+    rets = pd.DataFrame({
+        "AAAA3": base + rng.normal(0, 0.005, n),
+        "BBBB3": base + rng.normal(0, 0.005, n),
+        "CCCC3": rng.normal(0, 0.05, n),
+        "DDDD3": rng.normal(0, 0.05, n),
+    })
+    precos = (1 + rets).cumprod() * 10
+    precos.index = pd.date_range("2020-01-31", periods=n, freq="ME")
+
+    def item(tk, seg, score):
+        return {"tk": tk, "setor": "SETOR TESTE", "subsetor": "SUB TESTE",
+                "segmento": seg, "score": score, "peso": 0.5, "motivos": []}
+
+    itens = [item("AAAA3", "SEG X", 2.0), item("BBBB3", "SEG Y", 1.0)]
+    aprovados = [
+        {"setor": "SETOR TESTE", "subsetor": "SUB TESTE", "segmento": "SEG X",
+         "score_proximo": {"AAAA3": 2.0}},
+        {"setor": "SETOR TESTE", "subsetor": "SUB TESTE", "segmento": "SEG Y",
+         "score_proximo": {"BBBB3": 1.0, "CCCC3": 0.9, "DDDD3": 0.8}},
+    ]
+    return itens, aprovados, precos
+
+
+def _correlacao(vetados):
+    from core import b3_lider_selecao as lider
+
+    itens, aprovados, precos = _carteira_correlacionada()
+    novos, trocas, _diag = lider.aplicar_correlacao(
+        itens, aprovados, precos, {}, ativo=True, threshold=0.8, alpha=0.5,
+        cap=1.0, barra_nf=None, vetados_quali=vetados)
+    return [it["tk"] for it in novos], trocas
+
+
+def test_correlacao_sem_veto_traz_o_primeiro_do_ranking():
+    tks, trocas = _correlacao(None)
+    assert "CCCC3" in tks and "BBBB3" not in tks
+    assert [t["entra"] for t in trocas] == ["CCCC3"]
+
+
+def test_correlacao_nunca_traz_de_volta_quem_a_ia_vetou():
+    tks, trocas = _correlacao(frozenset({"CCCC3"}))
+    assert "CCCC3" not in tks
+    assert [t["entra"] for t in trocas] == ["DDDD3"]
+
+
+def test_vetados_do_gate_le_o_log_do_portao():
+    from core import b3_lider_selecao as lider
+
+    log = lider.novo_quali_log()
+    log["vetados"] += [{"tk": "cccc3", "segmento": "SEG Y", "motivo": "m"},
+                       {"tk": "", "segmento": "SEG Y", "motivo": "m"}]
+    assert lider.vetados_do_gate(log) == frozenset({"CCCC3"})
+    assert lider.vetados_do_gate(None) == frozenset()
+
+
+def test_troca_de_classe_nunca_traz_quem_a_ia_vetou(monkeypatch):
+    import pandas as pd
+
+    import core.b3_holdings_health as hh
+    import core.b3_liquidity as liq
+    from core import b3_lider_selecao as lider
+
+    vistos = {}
+
+    def piso_falso(itens, irmas, giro, *, policy, veto):
+        vistos["BBBB4"] = veto("BBBB4")
+        vistos["AAAA4"] = veto("AAAA4")
+        return itens, [], []
+
+    class Saude:
+        def __init__(self, tk):
+            self.ticker, self.nivel, self.resumo = tk, "ok", ""
+
+    monkeypatch.setattr(liq, "aplicar_piso_de_liquidez", piso_falso)
+    monkeypatch.setattr(hh, "check_holdings",
+                        lambda _df, tks, selic: [Saude(t) for t in tks])
+    itens = [{"tk": "AAAA3"}, {"tk": "BBBB3"}]
+    irmas = {"AAAA3": ("AAAA3", "AAAA4"), "BBBB3": ("BBBB3", "BBBB4")}
+    lider.aplicar_liquidez(
+        itens, {"AAAA3": 1.0}, irmas, df_mult_todos=pd.DataFrame(),
+        df_set=pd.DataFrame(), taxa_selic_aa=0.1, barra_nf=None,
+        vetados_quali=frozenset({"BBBB4"}))
+    assert vistos == {"BBBB4": "vetada pelo parecer da IA", "AAAA4": None}
+
+
+def test_web_e_tela_antiga_passam_os_vetos_as_trocas():
+    """Gêmeos: os dois caminhos que montam a líder levam os vetos adiante."""
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[1]
+    for arquivo in ("api/empresas_b3_criacao.py", "views/portfolio_b3.py"):
+        corpo = (raiz / arquivo).read_text(encoding="utf-8")
+        assert corpo.count("vetados_quali=") == 2, arquivo
+        assert "vetados_do_gate(" in corpo, arquivo

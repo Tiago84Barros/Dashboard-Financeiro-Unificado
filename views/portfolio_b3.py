@@ -2460,9 +2460,11 @@ def render(show_header: bool = True) -> None:
             logger.exception("Giro diário/classes irmãs indisponíveis; piso de "
                              "negociabilidade não aplicado")
             _giro, _irmas = {}, {}
+    _vetados_quali = _lider.vetados_do_gate(quali_log)
     proximos_uniq, liq_trocas, liq_avisos = _lider.aplicar_liquidez(
         proximos_uniq, _giro, _irmas, df_mult_todos=df_mult_todos,
         df_set=df_set, taxa_selic_aa=float(taxa_selic_aa), barra_nf=_barra_nf,
+        vetados_quali=_vetados_quali,
     )
 
     # ── DIVERSIFICAÇÃO POR CORRELAÇÃO ────────────────────────────────────────
@@ -2477,6 +2479,7 @@ def render(show_header: bool = True) -> None:
         proximos_uniq, aprovados, df_precos_all, entry_guard,
         ativo=bool(diversificar_corr), threshold=corr_threshold,
         alpha=corr_alpha, cap=cap, barra_nf=_barra_nf,
+        vetados_quali=_vetados_quali,
     )
 
     # Limites que não fecham NÃO trocam mais a carteira pela composição para

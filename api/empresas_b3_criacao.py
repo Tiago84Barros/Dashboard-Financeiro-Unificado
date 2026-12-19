@@ -666,16 +666,19 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
                 _log.warning("Giro diário/classes irmãs indisponíveis", exc_info=True)
                 out["detalhes"].append(f"Liquidez da Líder: {type(exc).__name__}.")
                 giro, irmas = {}, {}
+        vetados_quali = lider.vetados_do_gate(logs.quali)
         itens, liq_trocas, liq_avisos = lider.aplicar_liquidez(
             itens, giro, irmas, df_mult_todos=df_mult, df_set=df_set,
-            taxa_selic_aa=float(universo.taxa_selic_aa), barra_nf=barra_nf)
+            taxa_selic_aa=float(universo.taxa_selic_aa), barra_nf=barra_nf,
+            vetados_quali=vetados_quali)
 
         diversificar = bool(params["diversificar_corr"])
         threshold = float(params["corr_threshold"])
         itens, corr_log, corr_diag = lider.aplicar_correlacao(
             itens, aprovados, geracao_b3.df_precos_all, guarda,
             ativo=diversificar, threshold=threshold,
-            alpha=float(params["corr_alpha"]), cap=_CAP_DEF, barra_nf=barra_nf)
+            alpha=float(params["corr_alpha"]), cap=_CAP_DEF, barra_nf=barra_nf,
+            vetados_quali=vetados_quali)
         limites = lider.aplicar_limites(
             itens, cap=_CAP_DEF, teto_setor=float(params["teto_setor"]),
             teto_ciclico=float(params["teto_ciclico"]), df_set=df_set,

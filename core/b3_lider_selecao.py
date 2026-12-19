@@ -52,6 +52,15 @@ def novo_quali_log() -> dict:
             "nao_avaliados": {}, "avisos_ancoragem": {}}
 
 
+def vetados_do_gate(log: dict | None) -> frozenset[str]:
+    """Tickers que o parecer da IA vetou, para as trocas posteriores.
+
+    As trocas de liquidez e de correlação recebem este conjunto e nunca
+    trazem de volta uma empresa que o portão qualitativo rejeitou."""
+    return frozenset(str(v.get("tk", "")).upper()
+                     for v in (log or {}).get("vetados", []) if v.get("tk"))
+
+
 def novo_piso_log() -> dict:
     return {"reprovados": [], "substituicoes": [], "sem_substituto": [],
             "afrouxado_por_viabilidade": []}
@@ -554,8 +563,12 @@ def aplicar_liquidez(
     df_set: pd.DataFrame,
     taxa_selic_aa: float,
     barra_nf: Callable[[str], bool] | None,
+    vetados_quali: set[str] | frozenset[str] | None = None,
 ) -> tuple[list[dict], list[dict], list[str]]:
     """Troca ON por PN da MESMA empresa quando a irmã negocia muito mais.
+
+    ``vetados_quali`` são os tickers que o parecer da IA vetou na seleção:
+    a troca de classe nunca traz de volta um deles.
 
     Roda ANTES da correlação, porque dali em diante o ticker é usado para
     buscar série de preços. Sem toggle, de propósito: nunca exclui ativo, só
@@ -590,6 +603,8 @@ def aplicar_liquidez(
         # não volta pela troca ON/PN (a barreira das outras trocas).
         if barra_nf and barra_nf(str(candidata).upper()):
             return "entre os 30% piores da nota + fatores"
+        if vetados_quali and str(candidata).upper() in vetados_quali:
+            return "vetada pelo parecer da IA"
         h = _saude_liq.get(str(candidata).upper())
         if h is None:
             return "sem dados de saúde para a classe irmã"
@@ -759,6 +774,7 @@ def aplicar_correlacao(
     alpha: float,
     cap: float,
     barra_nf: Callable[[str], bool] | None,
+    vetados_quali: set[str] | frozenset[str] | None = None,
 ) -> tuple[list[dict], list[dict], dict]:
     """A seleção por segmento é decidida sem olhar para os OUTROS segmentos —
     produz diversificação nominal (segmentos distintos, mesmo fator de risco
@@ -766,7 +782,11 @@ def aplicar_correlacao(
     par muito correlacionado pelo próximo do ranking do MESMO segmento, se
     isso reduzir a correlação média; (2) repondera por min-variance
     (Ledoit-Wolf), encolhendo quem carrega risco redundante mesmo sem sair
-    da carteira. Devolve ``(itens, trocas, diagnóstico)``."""
+    da carteira. Devolve ``(itens, trocas, diagnóstico)``.
+
+    ``vetados_quali`` são os tickers que o parecer da IA vetou na seleção: a
+    troca por correlação nunca traz de volta um deles (o portão pago não pode
+    ser desfeito por uma etapa posterior)."""
     from core.b3_correlation_diversification import (
         MIN_OBS_CORRELACAO,
         average_pairwise_correlation,
@@ -819,9 +839,14 @@ def aplicar_correlacao(
         {it["tk"]: float(it.get("peso") or 0.0) for it in proximos_uniq}
     )
 
+    exclui = barra_nf
+    if vetados_quali:
+        def exclui(tk: str) -> bool:
+            return (str(tk).upper() in vetados_quali
+                    or bool(barra_nf and barra_nf(tk)))
     proximos_uniq, corr_log = aplicar_diversificacao_correlacao(
         proximos_uniq, aprovados, _returns_universo, entry_guard,
-        threshold=threshold, exclui_extra=barra_nf,
+        threshold=threshold, exclui_extra=exclui,
     )
 
     _cols_dep = [it["tk"] for it in proximos_uniq]
