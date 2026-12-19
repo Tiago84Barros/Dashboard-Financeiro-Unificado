@@ -47,7 +47,7 @@ de 500 ativos.
 | `saltos` | Há salto impossível sem evento? | Alta acima de 100% ou queda abaixo de −60% num pregão, fora da janela de um desdobramento conhecido. Cada salto ganha um tipo: "vai e volta" (cotação errada), "escala 10^n", "possível desdobramento", "salto grosseiro" ou "movimento extremo". Sai só o dia com erro, nunca o ativo (ver abaixo). |
 | `desdobramentos` | O evento aparece no preço? | B3: o COTAHIST bruto muda de nível no fator do evento. EUA: a série do Yahoo, já ajustada, não muda. |
 | `proventos` | O provento é plausível? | Valor contra o preço da véspera (teto de 50%). |
-| `sobrevivencia` | Os ativos que saíram da bolsa estão na base? | B3: as saídas curadas em `data/b3_saidas.json` têm preço até a saída. EUA: os ativos com `is_delisted` em `market_us.assets`. Base só com sobreviventes reprova. |
+| `sobrevivencia` | Os ativos que saíram da bolsa estão na base? | B3: as saídas curadas em `data/b3_saidas.json` têm preço até a saída. EUA: os ativos com `is_delisted` em `market_us.assets`, com preço do Yahoo ou da busca lenta (abaixo). A data de saída dos EUA é 31/12 do primeiro ano sem relatório anual na SEC, por isso a janela é até 2 anos antes e até 92 dias depois. Base só com sobreviventes reprova. |
 | `eventos` | Eventos conhecidos aparecem? | Queda de março de 2020 e de outubro de 2008 no índice e no ETF, dentro de faixas fixadas antes. |
 | `horizonte` | O painel anual dos EUA mede 12 meses? | Mede só. A correção é de outra frente. |
 
@@ -143,3 +143,22 @@ nuvem:
    todo Postgres 11 ou mais novo, o Supabase incluído.
 3. As checagens são as mesmas nos dois lados: rodar `validar_base.py` contra
    o destino deve dar o mesmo relatório.
+
+## Preço das saídas EUA: busca lenta
+
+O Yahoo não serve código de empresa que saiu da bolsa. A Alpha Vantage serve
+(série mensal ajustada), mas a chave gratuita aceita 25 consultas por dia. São
+1.606 saídas: cerca de 65 dias de rotina.
+
+- Script: `scripts/buscar_precos_saidas_eua.py` (`--limite`, `--dry-run`).
+  Rotina do Windows "DFU - Precos saidas EUA", uma vez por dia.
+- Grava em tabelas à parte, sem tocar no que já existe:
+  `market_us.saidas_av_precos_mensais` (preço) e `market_us.saidas_av_busca`
+  (desfecho de cada código).
+- Desfechos: `ok`; `termina_cedo` (gravado, mas a série acaba mais de 2 anos
+  antes da saída); `ticker_reusado` (a série segue mais de 92 dias depois da
+  saída: o código passou a outra empresa, nada é gravado); `sem_dado`.
+- Resposta de limite esgotado para a rotina e deixa o código na fila. Erro de
+  rede também. Só desfecho real sai da fila.
+- A checagem `sobrevivencia` usa a maior data entre o diário do Yahoo e o
+  mensal da Alpha Vantage.

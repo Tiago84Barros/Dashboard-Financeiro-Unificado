@@ -409,19 +409,27 @@ def ck_sobrevivencia(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
     # market_us.delistings quase não tem símbolo (vem da SEC por CIK); quem
     # liga a saída ao preço é market_us.assets. Último preço por índice,
     # ativo a ativo, sem GROUP BY nas 20 milhões de linhas.
-    sai = db.df("""
+    # O Yahoo não serve ticker morto; o preço das saídas vem da busca lenta na
+    # Alpha Vantage (scripts/buscar_precos_saidas_eua.py), em tabela à parte.
+    av = db.df("select to_regclass('market_us.saidas_av_precos_mensais') is not null as t")
+    tem_av = bool(av["t"].iloc[0])
+    ult_av = ("(select max(m.month_date) from market_us.saidas_av_precos_mensais m "
+              "where m.symbol = a.symbol)") if tem_av else "null::date"
+    sai = db.df(f"""
         select a.symbol as ticker, a.delisted_date as data_saida,
-               (select max(p.date) from market_us.prices_daily p
-                 where p.symbol = a.symbol) as ultima_data
+               greatest((select max(p.date) from market_us.prices_daily p
+                          where p.symbol = a.symbol), {ult_av}) as ultima_data
         from market_us.assets a
         where a.is_delisted and a.delisted_date is not null and a.delisted_date <= :c""",
                 c=corte)
     out.append(C.checar_sobrevivencia(sai[["ticker", "data_saida"]],
                                       sai[["ticker", "ultima_data"]].drop_duplicates("ticker"),
-                                      nome="Sobrevivência EUA: saídas com preço até a saída"))
-    ult_us = db.df("""
-        select a.symbol as ticker, (select max(p.date) from market_us.prices_daily p
-                                    where p.symbol = a.symbol) as ultima_data
+                                      nome="Sobrevivência EUA: saídas com preço até a saída",
+                                      antes_dias=L.SAIDAS_EUA_ANTES_DIAS,
+                                      depois_dias=L.SAIDAS_EUA_DEPOIS_DIAS))
+    ult_us = db.df(f"""
+        select a.symbol as ticker, greatest((select max(p.date) from market_us.prices_daily p
+                                             where p.symbol = a.symbol), {ult_av}) as ultima_data
         from (select distinct symbol from market_us.assets) a""").dropna()
     out.append(C.checar_mortos_presentes(ult_us, corte, nome="Sobrevivência EUA: ativos mortos na base"))
     ult_b3 = db.df("""

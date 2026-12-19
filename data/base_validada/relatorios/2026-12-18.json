@@ -1,6 +1,6 @@
 {
  "corte": "2026-12-18",
- "gerado_em": "2026-12-19T19:12:06",
+ "gerado_em": "2026-12-19T20:52:06",
  "grupos": {
   "cruzamento_b3": [
    {
@@ -180,9 +180,21 @@
    },
    {
     "nome": "XFIX11 × IFIX",
-    "status": "inconclusivo",
-    "resumo": "XFIX11 distribui rendimentos e a base não tem nenhum provento dele: o retorno total não pode ser montado",
-    "detalhes": {},
+    "status": "passou",
+    "resumo": "rastreio -0,48% a.a., correlação 0.958 em 72 meses",
+    "detalhes": {
+     "meses": 72,
+     "de": "2020-12",
+     "ate": "2026-11",
+     "retorno_etf_aa": 0.038842,
+     "retorno_indice_aa": 0.046595,
+     "taxa_aa": 0.003,
+     "rastreio_aa": -0.004753,
+     "folga_aa": 0.02,
+     "correlacao": 0.957538,
+     "correlacao_min": 0.9,
+     "pior_mes": "2021-12"
+    },
     "excluidos": [],
     "dias": []
    },
@@ -211,9 +223,9 @@
    {
     "nome": "Datas: b3_security_history (datas distintas)",
     "status": "passou",
-    "resumo": "4207 datas sem hora, sem fuso, em dia útil",
+    "resumo": "4208 datas sem hora, sem fuso, em dia útil",
     "detalhes": {
-     "linhas": 4207,
+     "linhas": 4208,
      "invalidas": 0,
      "com_hora": 0,
      "antes_de_1960": 0,
@@ -245,9 +257,9 @@
    {
     "nome": "Datas: fii_b3_security_history (datas distintas)",
     "status": "passou",
-    "resumo": "5523 datas sem hora, sem fuso, em dia útil",
+    "resumo": "5524 datas sem hora, sem fuso, em dia útil",
     "detalhes": {
-     "linhas": 5523,
+     "linhas": 5524,
      "invalidas": 0,
      "com_hora": 0,
      "antes_de_1960": 0,
@@ -375,9 +387,9 @@
    {
     "nome": "Saltos: ações B3 (COTAHIST)",
     "status": "aviso",
-    "resumo": "186 de 2065 ativos com defeito de preço: 40 dia(s) tirado(s) e 188 quebra(s) marcada(s); 158 com movimento extremo plausível ficam como estão",
+    "resumo": "186 de 2067 ativos com defeito de preço: 40 dia(s) tirado(s) e 188 quebra(s) marcada(s); 158 com movimento extremo plausível ficam como estão",
     "detalhes": {
-     "ativos": 2065,
+     "ativos": 2067,
      "saltos": 413,
      "por_tipo": {
       "movimento extremo": 185,
@@ -1784,9 +1796,9 @@
    {
     "nome": "Saltos: FIIs B3 (COTAHIST)",
     "status": "aviso",
-    "resumo": "49 de 666 ativos com defeito de preço: 8 dia(s) tirado(s) e 49 quebra(s) marcada(s); 21 com movimento extremo plausível ficam como estão",
+    "resumo": "49 de 667 ativos com defeito de preço: 8 dia(s) tirado(s) e 49 quebra(s) marcada(s); 21 com movimento extremo plausível ficam como estão",
     "detalhes": {
-     "ativos": 666,
+     "ativos": 667,
      "saltos": 85,
      "por_tipo": {
       "escala 10^n": 29,
@@ -14012,9 +14024,9 @@
    {
     "nome": "Sobrevivência B3: ativos mortos na base",
     "status": "passou",
-    "resumo": "4959 de 5375 ativos pararam de negociar e seguem na base",
+    "resumo": "4959 de 5377 ativos pararam de negociar e seguem na base",
     "detalhes": {
-     "ativos": 5375,
+     "ativos": 5377,
      "pararam_de_negociar": 4959
     },
     "excluidos": [],
@@ -14120,16 +14132,16 @@
   ]
  },
  "tempos_s": {
-  "cruzamento_b3": 6.621011734008789,
-  "cruzamento_eua": 1.2406895160675049,
-  "etf_indice": 0.21972227096557617,
-  "datas": 7.157335042953491,
-  "lacunas": 0.15432405471801758,
-  "saltos": 96.21500945091248,
-  "desdobramentos": 12.916113138198853,
-  "proventos": 26.792174816131592,
-  "sobrevivencia": 2.4576311111450195,
-  "eventos": 0.11957812309265137,
-  "horizonte": 9.363848686218262
+  "cruzamento_b3": 3.536930799484253,
+  "cruzamento_eua": 0.6737644672393799,
+  "etf_indice": 0.36779022216796875,
+  "datas": 43.55395865440369,
+  "lacunas": 0.10725927352905273,
+  "saltos": 168.66870188713074,
+  "desdobramentos": 23.257829904556274,
+  "proventos": 174.32300567626953,
+  "sobrevivencia": 10.511078357696533,
+  "eventos": 0.2109677791595459,
+  "horizonte": 22.824119806289673
  }
 }

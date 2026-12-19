@@ -298,3 +298,16 @@ def test_tipo_do_salto():
         "vai e volta", "escala 10^n", "movimento extremo", "possível desdobramento",
         "movimento extremo"]
     assert C.tipo_salto(r, None).tolist()[1] == "escala 10^n"
+
+
+def test_sobrevivencia_com_data_de_ano_usa_janela_assimetrica():
+    # Saída dos EUA = 31/12 do ano sem relatório: quem parou em junho do ano
+    # anterior tem preço até a saída; quem segue meses depois não é o mesmo.
+    saidas = pd.DataFrame({"ticker": ["A", "B", "C"],
+                           "data_saida": [date(2020, 12, 31)] * 3})
+    ult = pd.DataFrame({"ticker": ["A", "B", "C"],
+                        "ultima_data": [date(2019, 6, 28), date(2021, 9, 30), None]})
+    exata = C.checar_sobrevivencia(saidas, ult, nome="x")
+    assert exata.detalhes["com_preco_ate_a_saida"] == 0
+    ano = C.checar_sobrevivencia(saidas, ult, nome="x", antes_dias=730, depois_dias=92)
+    assert ano.detalhes["com_preco_ate_a_saida"] == 1

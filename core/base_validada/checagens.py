@@ -430,21 +430,27 @@ def checar_proventos(proventos: pd.DataFrame, precos: pd.DataFrame, *, nome: str
 # --- 6. Sobrevivência ----------------------------------------------------------
 
 def checar_sobrevivencia(saidas: pd.DataFrame, ultimo_preco: pd.DataFrame, *,
-                         nome: str) -> Resultado:
+                         nome: str, antes_dias: int | None = None,
+                         depois_dias: int | None = None) -> Resultado:
     """Ativo que saiu da bolsa continua na base até perto da saída.
 
     ``saidas``: ``ticker``, ``data_saida``. ``ultimo_preco``: ``ticker``,
     ``ultima_data`` (último pregão com preço na base). Base que perdeu os
     mortos mede só vencedores: viés de sobrevivência.
+
+    A janela é ``antes_dias`` antes da saída e ``depois_dias`` depois; por
+    padrão ``L.SAIDAS_JANELA_DIAS`` dos dois lados (saída com data exata).
     """
+    antes = L.SAIDAS_JANELA_DIAS if antes_dias is None else antes_dias
+    depois = L.SAIDAS_JANELA_DIAS if depois_dias is None else depois_dias
     if saidas.empty:
         return Resultado(nome, REPROVOU, "nenhuma saída de bolsa registrada: sem como "
                          "provar que a base tem os mortos")
     j = saidas.merge(ultimo_preco, on="ticker", how="left")
     j["data_saida"] = pd.to_datetime(j["data_saida"])
     j["ultima_data"] = pd.to_datetime(j["ultima_data"])
-    ok = (j["ultima_data"].notna()
-          & ((j["data_saida"] - j["ultima_data"]).dt.days.abs() <= L.SAIDAS_JANELA_DIAS))
+    gap = (j["data_saida"] - j["ultima_data"]).dt.days
+    ok = j["ultima_data"].notna() & (gap <= antes) & (-gap <= depois)
     frac = float(ok.mean())
     sem = j[j["ultima_data"].isna()]
     det = {"saidas": len(j), "com_preco_ate_a_saida": int(ok.sum()),

@@ -100,6 +100,13 @@ EVENTOS_CONHECIDOS: tuple[EventoConhecido, ...] = (
 # até perto da saída. Base só com sobreviventes reprova.
 SAIDAS_MIN_FRACAO_COM_PRECO = 0.80
 SAIDAS_JANELA_DIAS = 45  # último preço a até 45 dias da data de saída
+# EUA: a data de saída vem da SEC com precisão de ANO -- é 31/12 do primeiro
+# ano sem relatório anual (core/us_delistings.py::Saida.data_saida). A saída
+# real cai entre o último relatório (no ano anterior) e essa data. Por isso a
+# janela é assimétrica: até 2 anos antes, até 92 dias depois. A fração mínima
+# de 80% é a mesma das saídas com data exata.
+SAIDAS_EUA_ANTES_DIAS = 730
+SAIDAS_EUA_DEPOIS_DIAS = 92
 
 # --- Horizonte do painel EUA --------------------------------------------------
 # O retorno "de 12 meses" tem de medir 12 meses. Um mês a mais em 27% das

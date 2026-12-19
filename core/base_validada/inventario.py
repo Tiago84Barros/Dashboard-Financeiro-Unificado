@@ -64,6 +64,15 @@ TABELAS: tuple[TabelaEstudo, ...] = (
                  "Yahoo Finance", "desdobramentos EUA", True, False),
     TabelaEstudo("market_us.dividends", "ex_date", "symbol",
                  "Yahoo Finance", "proventos EUA", True, False),
+    # Preço mensal das saídas: o Yahoo não serve ticker morto. Busca lenta (25
+    # por dia, chave gratuita) por scripts/buscar_precos_saidas_eua.py. Copiada:
+    # cada dia entra ativo novo com meses antigos, e o corte por data não a fixa.
+    TabelaEstudo("market_us.saidas_av_precos_mensais", "month_date", "symbol",
+                 "Alpha Vantage (TIME_SERIES_MONTHLY_ADJUSTED)",
+                 "preço mensal dos ativos EUA que saíram da bolsa", True, False),
+    TabelaEstudo("market_us.saidas_av_busca", "delisted_date", "symbol",
+                 "desfecho da busca na Alpha Vantage (ok, ticker reusado...)",
+                 "quais saídas têm preço e por que as outras não", True, False),
     TabelaEstudo("market_us.delistings", "delisted_date", "symbol",
                  "SEC EDGAR (ausência de relatório anual)",
                  "saídas de bolsa (viés de sobrevivência)", True, False),
