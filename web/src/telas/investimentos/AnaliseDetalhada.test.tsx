@@ -8,6 +8,42 @@ const d = detalhadaIAFixture!
 afterEach(() => vi.unstubAllGlobals())
 
 /** O resumo que a API devolve (core.inteligencia_ativos_detalhe.resumo_relatorios). Sintético. */
+/** A leitura que a API devolve (core.inteligencia_ativos_detalhe.leitura_fit). Sintética. */
+const leitura = {
+  titulo: "Leitura de Portfolio Fit por LLM", rejeitado: false,
+  aviso_cenario: {
+    frase: "Existem mudanças relevantes que podem justificar revisão do cenário.",
+    motivos: ["Selic publicada acima da premissa", "A leitura aponta juro sintético mais alto"],
+    nota: "Nada foi alterado.",
+  },
+  detalhes: ["Modelo da leitura de Portfolio Fit: modelo-teste"],
+  dimensoes: {
+    titulo: "Três dimensões independentes", sub: "Não existe nota geral nem ranking.",
+    itens: [
+      { rotulo: "Fundamentos", nivel: "Bom", tom: "bom", fato: "Margem sintética estável.", interpretacao: "Negócio sólido." },
+      { rotulo: "Valuation", nivel: "Caro", tom: "ruim", fato: "Múltiplo sintético alto.", interpretacao: "Pouca margem de segurança." },
+    ],
+  },
+  conclusoes: {
+    titulo: "Conclusões", sub: "Cada linha separa o dado da leitura.",
+    colunas: ["Fato", "Interpretação", "Impacto na carteira", "Ação a considerar"],
+    linhas: [["Peso sintético alto", "Concentração", "Mais risco", "Não aumentar"]], vazio: "Não conclusivo.",
+  },
+  leitura: {
+    titulo: "Leitura completa", tese: "Renda", acao: "Manter", papeis: ["Gerador de renda"],
+    textos: [{ titulo: "Resumo", texto: "Texto sintético da leitura.", mudo: false },
+             { titulo: "Valuation", texto: "Dado não disponível.", mudo: true }],
+    listas: [{ titulo: "Riscos", tom: "atencao", itens: ["Risco sintético"] },
+             { titulo: "Oportunidades", tom: "bom", itens: [] }],
+    lacunas: ["Sem dado sintético de dívida."], vazio: "Dado não disponível.",
+  },
+  validacao: {
+    titulo: "Validação da resposta", rotulo: "Aprovada com ressalvas", tom: "atencao", destaque: true,
+    divergencia: { titulo: "Divergência com as regras", texto: "A regra sintética diz outra coisa.", mudo: false },
+    numeros_sem_ancora: { titulo: "Números sem âncora nos dados", itens: ["42%"] },
+  },
+}
+
 const resumo = {
   titulo: "10 · O que os relatórios mostram (IA)", tom: "atencao", rejeitado: false,
   sintese: "Síntese sintética do trimestre.",
@@ -84,8 +120,7 @@ describe("Análise detalhada por ativo (4g3)", () => {
     expect(screen.getByText("Substituição sugerida · AAAA3")).toBeInTheDocument()
     expect(screen.getByText("CCCC3 é melhor na qualidade.")).toBeInTheDocument()
     expect(screen.getByText("Portfolio Fit")).toBeInTheDocument()
-    expect(screen.getByText(d.nota_portfolio_fit)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /Gerar/ })).toBeNull()
+    expect(screen.getByRole("button", { name: d.fit_ia.botao })).toBeInTheDocument()
     expect(screen.getByRole("list", { name: "Dados que faltaram neste ativo" })).toHaveTextContent("Preço: sem cotação recente")
   })
 
@@ -102,9 +137,9 @@ describe("Análise detalhada por ativo (4g3)", () => {
     expect(within(cen).getByText(d.aviso_cenario!.frase)).toBeInTheDocument()
     expect(within(cen).getByText("Selic publicada acima da premissa")).toBeInTheDocument()
     expect(within(cen).getByText(d.aviso_cenario!.nota)).toBeInTheDocument()
-    // O cartão vem antes da nota da leitura por LLM, que continua inerte.
-    const nota = screen.getByText(d.nota_portfolio_fit)
-    expect(fit.compareDocumentPosition(nota) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // O cartão vem antes do botão da leitura por LLM (4g6), como no Streamlit.
+    const botao = screen.getByRole("button", { name: d.fit_ia.botao })
+    expect(fit.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("sem fit nem aviso de cenário, nada aparece no lugar", () => {
@@ -121,7 +156,8 @@ describe("Análise detalhada por ativo (4g3)", () => {
     expect(screen.getByText("BBBB4 não foi identificado na carteira nem no modelo.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: d.relatorios_ia.botao })).toBeNull()
     expect(screen.queryByText("O que mudou?")).toBeNull()
-    expect(screen.getByText(d.nota_portfolio_fit)).toBeInTheDocument()
+    // Sem contexto do investidor (fit_versao nulo), sem o botão da leitura por LLM.
+    expect(screen.queryByRole("button", { name: d.fit_ia.botao })).toBeNull()
   })
 })
 
@@ -188,5 +224,89 @@ describe("Resumo dos relatórios por IA (4g5)", () => {
     fireEvent.click(screen.getByText(d.titulo))
     expect(screen.getByText(d.relatorios_ia.indisponivel)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: d.relatorios_ia.botao })).toBeNull()
+  })
+})
+
+describe("Leitura de Portfolio Fit por IA (4g6)", () => {
+  it("nada chama a API antes do clique", () => {
+    const fn = mockar(leitura)
+    abrir()
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it("o clique pede a leitura com o token e desenha os quatro cartões", async () => {
+    const fn = mockar(leitura)
+    abrir()
+    fireEvent.click(screen.getByRole("button", { name: d.fit_ia.botao }))
+    expect(screen.getByText(`⏳ ${d.fit_ia.espera}`)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: d.fit_ia.botao })).toBeDisabled()
+    expect(await screen.findByText("Texto sintético da leitura.")).toBeInTheDocument()
+    const post = fn.mock.calls.find((c) => new URL(c[0]).pathname === "/api/chat/inteligencia/fit/AAAA3/leitura")!
+    expect(post[1]!.method).toBe("POST")
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ versao: "fedcba9876543210" })
+    expect((post[1]!.headers as Record<string, string>)["X-Token"]).toBe("t")
+    const dim = screen.getByRole("region", { name: "Três dimensões independentes" })
+    expect(within(dim).getByText("Caro")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-negativo)"))
+    const conc = screen.getByRole("region", { name: "Conclusões" })
+    expect(within(conc).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(leitura.conclusoes.colunas)
+    expect(within(conc).getByText("Não aumentar")).toBeInTheDocument()
+    const lc = screen.getByRole("region", { name: "Leitura completa" })
+    expect(within(lc).getByText("Gerador de renda")).toBeInTheDocument()
+    expect(within(lc).getByText("Dado não disponível.", { selector: "p.leading-relaxed" }))
+      .toHaveAttribute("style", expect.stringContaining("color: var(--texto-suave)"))
+    expect(within(lc).getByText("Riscos")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-alerta)"))
+    expect(within(lc).getByRole("list", { name: "Lacunas de dado apontadas pela leitura" })).toHaveTextContent("Sem dado sintético de dívida.")
+    const val = screen.getByRole("region", { name: "Validação da resposta" })
+    expect(val).toHaveAttribute("style", expect.stringContaining("border-color: var(--cor-alerta)"))
+    expect(within(val).getByText("Aprovada com ressalvas")).toBeInTheDocument()
+    expect(within(val).getByText("A regra sintética diz outra coisa.")).toBeInTheDocument()
+    expect(within(val).getByText("42%")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: d.fit_ia.botao_de_novo })).toBeInTheDocument()
+  })
+
+  it("o aviso de cenário da leitura substitui o dos dados", async () => {
+    mockar(leitura)
+    abrir()
+    expect(screen.queryByText("A leitura aponta juro sintético mais alto")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: d.fit_ia.botao }))
+    expect(await screen.findByText("A leitura aponta juro sintético mais alto")).toBeInTheDocument()
+    expect(screen.getAllByText(leitura.aviso_cenario.frase)).toHaveLength(1)
+  })
+
+  it("rejeitada mostra só a validação", async () => {
+    mockar({ ...leitura, rejeitado: true, dimensoes: null, conclusoes: null, leitura: null,
+             validacao: { ...leitura.validacao, rotulo: "Rejeitada", tom: "ruim", divergencia: null, numeros_sem_ancora: null } })
+    abrir()
+    fireEvent.click(screen.getByRole("button", { name: d.fit_ia.botao }))
+    expect(await screen.findByText("Rejeitada")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-negativo)"))
+    expect(screen.queryByRole("region", { name: "Conclusões" })).toBeNull()
+    expect(screen.queryByRole("region", { name: "Leitura completa" })).toBeNull()
+  })
+
+  it("erro da API aparece como alerta e o botão volta", async () => {
+    mockar({ detail: "Outra leitura está em andamento. Tente de novo em instantes." }, 503)
+    abrir()
+    fireEvent.click(screen.getByRole("button", { name: d.fit_ia.botao }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("Outra leitura está em andamento")
+    expect(screen.getByRole("button", { name: d.fit_ia.botao })).not.toBeDisabled()
+  })
+
+  it("sem provedor, só a legenda; nenhum botão", () => {
+    render(<AnaliseDetalhada d={{ ...d, fit_ia: { ...d.fit_ia, disponivel: false } }} />)
+    fireEvent.click(screen.getByText(d.titulo))
+    expect(screen.getByText(d.fit_ia.indisponivel)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: d.fit_ia.botao })).toBeNull()
+  })
+
+  it("a leitura fica guardada ao trocar de ativo e voltar", async () => {
+    mockar(leitura)
+    abrir()
+    fireEvent.click(screen.getByRole("button", { name: d.fit_ia.botao }))
+    expect(await screen.findByText("Texto sintético da leitura.")).toBeInTheDocument()
+    const sel = screen.getByRole("combobox", { name: "Ativo" })
+    fireEvent.change(sel, { target: { value: "1" } })
+    expect(screen.queryByText("Texto sintético da leitura.")).toBeNull()
+    fireEvent.change(sel, { target: { value: "0" } })
+    expect(screen.getByText("Texto sintético da leitura.")).toBeInTheDocument()
   })
 })

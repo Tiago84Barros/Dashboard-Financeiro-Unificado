@@ -77,6 +77,8 @@ def test_falhas_viram_resumo_rejeitado():
         raise TimeoutError("lento")
     r = lr.gerar(_analise(), REL, chamar=quebra, mercado=MERCADO)
     assert r.status == lr.REJEITADA and "TimeoutError" in r.problemas[0]
+    # Só a classe: o texto do provedor pode trazer credencial.
+    assert "lento" not in " ".join(r.problemas)
     # Sem trechos, a LLM nem é chamada.
     guarda: list = []
     vazio = inf.Relatorios()

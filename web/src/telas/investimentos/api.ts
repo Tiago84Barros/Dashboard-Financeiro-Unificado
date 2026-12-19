@@ -1,6 +1,6 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
-import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, MacroInvest, ProventosAtivo, PosicoesInvest, ResumoRelatoriosIA, StressInvest, SubabaClasse, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, LeituraFitIA, MacroInvest, ProventosAtivo, PosicoesInvest, ResumoRelatoriosIA, StressInvest, SubabaClasse, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
 
 const RAIZ = "/api/investimentos"
 
@@ -54,3 +54,8 @@ export const limparChat = (classe: ClasseChat) => postarJson<{ ok: boolean }>(`$
  *  `versao` é a dos trechos na tela: a API recusa se eles mudaram desde então. */
 export const resumirRelatoriosIA = (ticker: string, versao: string) =>
   postarJson<ResumoRelatoriosIA>(`/api/chat/inteligencia/relatorios/${encodeURIComponent(ticker)}/resumo`, { versao })
+
+/** 4g6: leitura de Portfolio Fit por LLM de um ativo. Chama a LLM paga; um pedido por vez.
+ *  `versao` é a do contexto na tela: a API recusa se a carteira ou a política mudaram. */
+export const gerarLeituraFitIA = (ticker: string, versao: string) =>
+  postarJson<LeituraFitIA>(`/api/chat/inteligencia/fit/${encodeURIComponent(ticker)}/leitura`, { versao })

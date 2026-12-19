@@ -845,7 +845,11 @@ export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
     botao_de_novo: "Tentar de novo", espera: "Lendo os relatórios…", disponivel: true,
     indisponivel: "O resumo dos relatórios por IA não está disponível no momento.",
   },
-  nota_portfolio_fit: "A leitura de Portfolio Fit usa IA e continua no modo legado; ainda não chegou à web.",
+  fit_ia: {
+    titulo: "Leitura de Portfolio Fit por LLM", botao: "Gerar leitura de Portfolio Fit",
+    botao_de_novo: "Gerar de novo", espera: "Lendo o ativo dentro da sua carteira…", disponivel: true,
+    indisponivel: "A leitura por LLM não está disponível no momento.",
+  },
   aviso_cenario: {
     frase: "Existem mudanças relevantes que podem justificar revisão do cenário.",
     motivos: ["Selic publicada acima da premissa"],
@@ -880,7 +884,7 @@ export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
           { tipo: "lista", itens: ["Margem em queda"] },
         ] },
       ],
-      corte: 2, relatorios_ia: true, relatorios_versao: "0123456789abcdef",
+      corte: 2, relatorios_ia: true, relatorios_versao: "0123456789abcdef", fit_versao: "fedcba9876543210",
       referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
         { tipo: "frases", itens: ["AAAA3 está no modelo."] },
         { tipo: "grade", itens: [{ rotulo: "Peso no modelo", valor: "5,0%" }] },
@@ -900,7 +904,7 @@ export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
     {
       ticker: "BBBB4", rotulo: "BBBB4 · Empresa B", questoes: [],
       etapas: [{ numero: 1, titulo: "Fundamentos", pendente: false, tom: null, blocos: [{ tipo: "vazio", texto: "Não disponível." }] }],
-      corte: 1, relatorios_ia: false, relatorios_versao: null,
+      corte: 1, relatorios_ia: false, relatorios_versao: null, fit_versao: null,
       referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
         { tipo: "paragrafos", itens: ["BBBB4 não foi identificado na carteira nem no modelo."], lead: false },
       ] },

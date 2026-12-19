@@ -42,8 +42,7 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 TITULO = f"🧠 {ROTULO_INTELIGENCIA}"
-NOTA = ("A estratégia se configura e se altera aqui mesmo. A leitura de "
-        "Portfolio Fit por IA continua no modo legado (Streamlit).")
+NOTA = "A estratégia se configura e se altera aqui mesmo."
 FALHA_ANALISE = "Não foi possível analisar a carteira agora. Tente de novo em instantes."
 
 # Mesmos prazos do Streamlit: a análise e o noticiário geral em 900 s
@@ -234,8 +233,8 @@ def _analise_detalhada(resultado: dict, carteira: dict,
                        confronto: conf_.Confronto, col: web.Coletor
                        ) -> dict | None:
     """O "🔎 Análise detalhada" do Streamlit, um ativo por vez, com o
-    Portfolio Fit pelas regras e sem a leitura de Portfolio Fit por LLM. O
-    resumo dos relatórios por IA só ganha o botão: ele roda pela rota de
+    Portfolio Fit pelas regras. O resumo dos relatórios por IA e a leitura
+    de Portfolio Fit por LLM só ganham o botão: rodam pelas rotas de
     escrita, quando o usuário pede."""
     from api.chat_payload import _llm_disponivel
 

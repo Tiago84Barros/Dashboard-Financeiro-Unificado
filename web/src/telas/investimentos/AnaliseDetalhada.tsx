@@ -3,16 +3,17 @@ import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { COR_TOM_IA as COR } from "./coresIA"
 import { Item } from "./Confronto"
 import { Bloco } from "./Inteligencia"
+import { LeituraFitIA, ListaFit } from "./LeituraFitIA"
 import { ResumoRelatoriosIA } from "./ResumoRelatoriosIA"
 import type {
-  AnaliseDetalhadaIA, AtivoDetalhadoIA, AvisoCenarioIA, BlocoDetalheIA, CelulaIA, ConfrontoAtivoIA, EtapaIA, FitRegrasIA,
-  ResumoRelatoriosIA as ResumoIA,
+  AnaliseDetalhadaIA, AtivoDetalhadoIA, BlocoDetalheIA, CelulaIA, ConfrontoAtivoIA, EtapaIA, FitRegrasIA,
+  LeituraFitIA as LeituraFit, ResumoRelatoriosIA as ResumoIA,
 } from "./tipos"
 
 // 🔎 Análise detalhada por ativo (etapa 4g3). Só desenha o que a API manda
 // (core.inteligencia_ativos_detalhe): nenhuma regra de decisão mora aqui. O resumo dos
-// relatórios por IA (4g5) roda pelo botão; a leitura de Portfolio Fit por LLM fica no modo
-// legado: aqui, só a nota.
+// relatórios por IA (4g5) e a leitura de Portfolio Fit por LLM (4g6) rodam pelo botão,
+// um ativo por vez; o resultado fica na tela, por ativo, e nada é gravado no servidor.
 // O Portfolio Fit pelas regras da política (4g4) vem pronto da API, com o tom de cada nível.
 
 const suave = { color: "var(--texto-suave)" } as const
@@ -122,21 +123,6 @@ function Etapa({ e }: { e: EtapaIA }) {
   )
 }
 
-function NotaLegado({ texto }: { texto: string }) {
-  return <p role="note" className="rounded-md border border-dashed p-2 text-sm" style={{ ...borda, ...suave }}>{texto}</p>
-}
-
-function ListaFit({ titulo, itens, cor, vazio }: { titulo: string; itens: string[]; cor: string; vazio: string }) {
-  return (
-    <div className="mt-2">
-      <div className="text-xs font-bold" style={{ color: cor }}>{titulo}</div>
-      {itens.length > 0
-        ? <ul className="list-disc space-y-0.5 pl-5 text-sm">{itens.map((x, i) => <li key={i}>{x}</li>)}</ul>
-        : <p className="text-sm" style={suave}>{vazio}</p>}
-    </div>
-  )
-}
-
 /** "Portfolio Fit pelas regras da sua política": o mesmo cartão do Streamlit, sem LLM. */
 function FitRegras({ f }: { f: FitRegrasIA }) {
   return (
@@ -147,17 +133,6 @@ function FitRegras({ f }: { f: FitRegrasIA }) {
       {f.bloqueios.length > 0 && <ListaFit titulo="Limites da política violados" itens={f.bloqueios} cor={COR.ruim} vazio={f.vazio} />}
       <ListaFit titulo="A favor" itens={f.a_favor} cor={COR.bom} vazio={f.vazio} />
       <ListaFit titulo="Contra" itens={f.contra} cor={COR.atencao} vazio={f.vazio} />
-    </section>
-  )
-}
-
-/** Aviso de revisão do cenário (só os sinais dos dados). Só avisa: nada muda. */
-function AvisoCenario({ c }: { c: AvisoCenarioIA }) {
-  return (
-    <section role="status" className="rounded-lg border p-3" style={{ borderColor: COR.atencao, background: "var(--cartao)" }}>
-      <div className="text-sm font-bold" style={{ color: COR.atencao }}>{c.frase}</div>
-      <ListaFit titulo="Por quê" itens={c.motivos} cor="var(--texto)" vazio="" />
-      <p className="mt-1.5 text-xs" style={suave}>{c.nota}</p>
     </section>
   )
 }
@@ -173,9 +148,10 @@ function ConfrontoAtivo({ c }: { c: ConfrontoAtivoIA }) {
 
 interface PropsAtivo {
   a: AtivoDetalhadoIA; d: AnaliseDetalhadaIA; resumo: ResumoIA | undefined; aoResumir: (r: ResumoIA) => void
+  leitura: LeituraFit | undefined; aoLer: (l: LeituraFit) => void
 }
 
-function Ativo({ a, d, resumo, aoResumir }: PropsAtivo) {
+function Ativo({ a, d, resumo, aoResumir, leitura, aoLer }: PropsAtivo) {
   return (
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
@@ -199,8 +175,8 @@ function Ativo({ a, d, resumo, aoResumir }: PropsAtivo) {
       {a.substituicao && <ConfrontoAtivo c={a.substituicao} />}
       <h5 className="text-sm font-semibold">Portfolio Fit</h5>
       {a.fit_regras && <FitRegras f={a.fit_regras} />}
-      {d.aviso_cenario && <AvisoCenario c={d.aviso_cenario} />}
-      <NotaLegado texto={d.nota_portfolio_fit} />
+      <LeituraFitIA ticker={a.ticker} versao={a.fit_versao} b={d.fit_ia} aviso={d.aviso_cenario}
+                    leitura={leitura} aoLer={aoLer} />
       {a.avisos.length > 0 && (
         <ul className="space-y-1 text-sm" aria-label="Dados que faltaram neste ativo" style={{ color: "var(--cor-alerta)" }}>
           {a.avisos.map((x, i) => <li key={i}>⚠️ {x}</li>)}
@@ -216,6 +192,7 @@ export function AnaliseDetalhada({ d }: { d: AnaliseDetalhadaIA }) {
   const [i, setI] = useState(0)
   // O resumo por IA de cada ativo fica guardado ao trocar de ativo, como na sessão do Streamlit.
   const [resumos, setResumos] = useState<Record<string, ResumoIA>>({})
+  const [leituras, setLeituras] = useState<Record<string, LeituraFit>>({})
   const a = d.ativos[Math.min(i, d.ativos.length - 1)]
   return (
     <details className="rounded-lg border" style={borda}>
@@ -230,7 +207,8 @@ export function AnaliseDetalhada({ d }: { d: AnaliseDetalhadaIA }) {
         </label>
         {a && (
           <Ativo key={a.ticker} a={a} d={d} resumo={resumos[a.ticker]}
-                 aoResumir={(r) => setResumos((x) => ({ ...x, [a.ticker]: r }))} />
+                 aoResumir={(r) => setResumos((x) => ({ ...x, [a.ticker]: r }))}
+                 leitura={leituras[a.ticker]} aoLer={(l) => setLeituras((x) => ({ ...x, [a.ticker]: l }))} />
         )}
       </div>
     </details>

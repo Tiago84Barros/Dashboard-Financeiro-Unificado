@@ -2790,6 +2790,11 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "o mesmo leitura_relatorios da tela, um pedido por vez e só no clique, e "
                 "devolve o cartão pronto; sem provedor de IA aparece o mesmo aviso de "
                 "indisponível, e nada é gravado",
+                "Na etapa 4g6, o botão Gerar leitura de Portfolio Fit chega à web: a API "
+                "roda a mesma leitura_llm.gerar da tela, um pedido por vez e só no "
+                "clique, e devolve os cartões prontos (três dimensões, conclusões, leitura "
+                "completa e validação); a web não grava a foto da leitura no histórico nem "
+                "registra lacuna, e as lacunas apontadas pela LLM aparecem como texto",
             ),
             "LLM chamada na renderização trava a tela. No botão, ela só roda quando alguém "
             "pede, e a pré-leitura pelas regras já está na tela antes disso.",
@@ -2906,7 +2911,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
         ),
     },
     notes=(
-        "O confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, e o resumo dos relatórios com IA já estão na versão web; a leitura de Portfolio Fit por LLM fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, o resumo dos relatórios com IA e a leitura de Portfolio Fit por LLM já estão na versão web; o modo legado (Streamlit) abre por scripts/abrir_streamlit_legado.bat.",
     ),
 )
 
