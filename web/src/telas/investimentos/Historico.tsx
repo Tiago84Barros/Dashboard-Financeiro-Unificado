@@ -284,7 +284,9 @@ function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba:
   const filtros = { situacao, periodo, agrup, ativos: ativos === null ? null : marcados }
   return (
     <Secao titulo={titulo} subtitulo={subtitulo}>
-      <div className="mt-4 space-y-4 rounded-xl border p-4" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
+      <details className="mt-4 rounded-xl border p-4" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
+        <summary className="cursor-pointer text-sm font-semibold">Opções de exibição</summary>
+        <div className="mt-4 space-y-4">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(11rem,1fr)_minmax(0,1fr)]">
         <div className="[&_[role=group]>span]:w-full [&_[role=group]>span]:mb-1">
         <Botoes rotulo="Situação" valor={situacaoExibida} aoEscolher={gravarSituacao}
@@ -309,6 +311,7 @@ function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba:
         <ListaAtivos opcoes={opcoes} marcados={marcados} aoMudar={mudarAtivos} />
         </div>
       </div>
+      </details>
       <CarregaDados buscar={() => buscarProventosAtivo(filtros)} chave={JSON.stringify(filtros)}>
         {(d) => (
           <>

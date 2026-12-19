@@ -105,6 +105,8 @@ describe("Histórico: proventos por ativo", () => {
   it("abre no ano mais recente, pede a rota sem ativos e mostra o ranking", async () => {
     montar()
     const t = await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    expect(screen.getByText("Opções de exibição").closest("details")).not.toHaveAttribute("open")
+    fireEvent.click(screen.getByText("Opções de exibição"))
     expect(within(t).getByText("60,0%")).toBeInTheDocument()
     expect(within(t).getByText("1/2")).toBeInTheDocument()
     expect(within(t).getByText("Média por ano")).toBeInTheDocument()
@@ -120,6 +122,7 @@ describe("Histórico: proventos por ativo", () => {
   it("todo o histórico segue escolhível e volta ao agrupamento anual", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     fireEvent.change(screen.getByRole("combobox", { name: "Período" }), { target: { value: "Todo o histórico" } })
     await waitFor(() => expect(urlsProventos().at(-1)!.searchParams.get("periodo")).toBe("Todo o histórico"))
     expect(urlsProventos().at(-1)!.searchParams.get("agrup")).toBe("Anual")
@@ -128,6 +131,7 @@ describe("Histórico: proventos por ativo", () => {
   it("a lista de ativos começa fechada e mostra quem está no gráfico", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     expect(screen.queryByRole("checkbox", { name: "AAAA3" })).toBeNull()
     expect(screen.getByText("todos os pagadores (3)")).toBeInTheDocument()
     const botao = screen.getByRole("button", { name: "Escolher ativos (3 de 3)" })
@@ -141,6 +145,7 @@ describe("Histórico: proventos por ativo", () => {
   it("todos os pagadores vêm marcados; desmarcar e marcar todos de uma vez", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     expect(urlsProventos().at(-1)!.searchParams.has("ativos")).toBe(false)
     fireEvent.click(screen.getByRole("button", { name: /Escolher ativos/ }))
     for (const t of ["AAAA3", "BBBB4", "CCCC11"]) expect(screen.getByRole("checkbox", { name: t })).toBeChecked()
@@ -156,6 +161,7 @@ describe("Histórico: proventos por ativo", () => {
   it("desmarcar tudo manda ativos vazio; desmarcar um manda a lista", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     fireEvent.click(screen.getByRole("button", { name: /Escolher ativos/ }))
     fireEvent.click(screen.getByRole("checkbox", { name: "CCCC11" }))
     await waitFor(() => expect(urlsProventos().some((u) => u.searchParams.get("ativos") === "AAAA3,BBBB4")).toBe(true))
@@ -172,6 +178,7 @@ describe("Histórico: proventos por ativo", () => {
   it("escolher um ano trava o agrupamento em Mensal e pede o ano", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     fireEvent.change(screen.getByRole("combobox", { name: "Período" }), { target: { value: "2026" } })
     await waitFor(() => expect(urlsProventos().at(-1)!.searchParams.get("periodo")).toBe("2026"))
     expect(urlsProventos().at(-1)!.searchParams.get("agrup")).toBe("Mensal")
@@ -181,6 +188,7 @@ describe("Histórico: proventos por ativo", () => {
   it("trocar o tipo de gráfico não refaz o pedido", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     const antes = urlsProventos().length
     fireEvent.click(screen.getByRole("button", { name: "Linhas" }))
     await waitFor(() => expect(screen.getByRole("button", { name: "Linhas", pressed: true })).toBeInTheDocument())
@@ -213,6 +221,7 @@ describe("Histórico: proventos por ativo", () => {
   it("aviso da fonte de proventos não repete o do fim da aba", async () => {
     montar({ ...histInvFixture, avisos: ["Proventos indisponíveis."] }, { ...provAtivoFixture, avisos: ["Proventos indisponíveis."] })
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     expect(screen.getAllByText(/Proventos indisponíveis\./)).toHaveLength(1)
   })
 
@@ -240,3 +249,4 @@ describe("Histórico: sem risco e sem atribuição contra a meta", () => {
     expect(pedidos.some((u) => u.endsWith("/risco") || u.endsWith("/atribuicao"))).toBe(false)
   })
 })
+
