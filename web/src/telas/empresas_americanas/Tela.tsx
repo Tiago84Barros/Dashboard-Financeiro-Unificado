@@ -67,19 +67,6 @@ function Conteudo({ d: resposta, aoBuscar }: { d: SetoresEua; aoBuscar: (b: stri
     <div className="space-y-4">
       <header>
         <h2 className="text-2xl font-semibold">{d.titulo}</h2>
-        {!criacao && (
-          <>
-            <p className="text-sm" style={suave}>{d.subtitulo}</p>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              {d.metadados.filter((m) => m.valor).map((m) => (
-                <span key={m.rotulo} className="rounded-full border px-3 py-1" style={borda}>
-                  {m.rotulo}: <strong>{m.valor}</strong>
-                </span>
-              ))}
-            </div>
-            <p className="mt-2 text-xs" style={suave}>{d.nota}</p>
-          </>
-        )}
       </header>
       <Avisos avisos={d.avisos} />
       <Abas rotulo="Empresas Americanas" abas={[
