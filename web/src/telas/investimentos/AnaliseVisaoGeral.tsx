@@ -100,20 +100,6 @@ function Conteudo({ v }: { v: VisaoGeralInvest }) {
         )}
       </Secao>
 
-      {v.alertas_concentracao.length > 0 && (
-        <Secao titulo="⚠️ Alertas de Concentração">
-          <div className="space-y-2">
-            {v.alertas_concentracao.map((a, i) => (
-              <div key={i} role="note" aria-label={a.rotulo} className="rounded-r-md border-l-4 px-3 py-2 text-sm"
-                   style={{ borderColor: corDoTom("alerta"), background: "var(--cartao)" }}>
-                <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: corDoTom("alerta") }}>{a.rotulo}</div>
-                <div className="mt-0.5">{a.texto}</div>
-              </div>
-            ))}
-          </div>
-        </Secao>
-      )}
-
       <div className="grid gap-6 md:grid-cols-2">
         <Secao titulo="🥧 Distribuição por Classe de Ativo">
           {v.distribuicao.length === 0

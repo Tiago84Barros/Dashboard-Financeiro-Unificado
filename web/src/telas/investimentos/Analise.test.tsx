@@ -94,11 +94,10 @@ describe("Análise › Visão Geral", () => {
     expect(screen.getByRole("list", { name: "⚖️ Maior Peso" })).toHaveTextContent("BBBB4")
   })
 
-  it("alerta de concentração, rosca, Top 15 e as duas listas de concentração", async () => {
+  it("rosca, Top 15 e as duas listas de concentração", async () => {
     montar()
-    expect(await screen.findByRole("heading", { name: "⚠️ Alertas de Concentração" })).toBeInTheDocument()
-    const alerta = screen.getByRole("note", { name: "CONCENTRAÇÃO ELEVADA" })
-    expect(alerta).toHaveTextContent(/AAAA3 \(Ações\) representa 50\.0% da carteira/)
+    await screen.findByRole("heading", { name: "🥧 Distribuição por Classe de Ativo" })
+    expect(screen.queryByRole("heading", { name: "⚠️ Alertas de Concentração" })).toBeNull()
     expect(screen.getByRole("heading", { name: "🥧 Distribuição por Classe de Ativo" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Distribuição por classe de ativo" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "🏆 Top 15 Posições por Custo" })).toBeInTheDocument()
