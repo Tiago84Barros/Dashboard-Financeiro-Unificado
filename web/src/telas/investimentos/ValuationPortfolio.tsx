@@ -3,7 +3,6 @@ import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { buscarValuationPortfolio } from "./api"
-import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import type { ValuationPortfolioPayload } from "./tipos"
 
 function Conteudo({ p }: { p: ValuationPortfolioPayload }) {
@@ -19,8 +18,6 @@ function Conteudo({ p }: { p: ValuationPortfolioPayload }) {
         </div>
       )}
       <Avisos avisos={p.avisos} />
-      {p.legenda && <p className="mt-2 text-xs" style={{ color: "var(--texto-suave)" }}>{p.legenda}</p>}
-      <DetalhesTecnicos detalhes={p.detalhes} />
     </Secao>
   )
 }

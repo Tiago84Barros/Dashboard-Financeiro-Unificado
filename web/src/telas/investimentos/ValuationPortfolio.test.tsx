@@ -6,7 +6,7 @@ import { ValuationPortfolio } from "./ValuationPortfolio"
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Visão Geral › Valuation médio do portfólio", () => {
-  it("mostra os cards na ordem da API, a legenda, os avisos e os detalhes, sem interpretar HTML", async () => {
+  it("mostra os cards na ordem da API e os avisos, sem interpretar HTML", async () => {
     mockarApi({ "valuation-portfolio": valuationPortfolioFixture })
     render(<ValuationPortfolio />)
     expect(await screen.findByRole("heading", { name: "Valuation médio do portfólio" })).toBeInTheDocument()
@@ -20,9 +20,9 @@ describe("Visão Geral › Valuation médio do portfólio", () => {
     expect(pvp).toHaveTextContent("<b>1.00x</b>")
     expect(pvp.querySelector("b")).toBeNull()
     expect(within(screen.getByTestId("kpi-valuation-p_ebit")).getByText("não se aplica aos ativos da carteira")).toBeInTheDocument()
-    expect(screen.getByText(/Médias aritméticas ponderadas/)).toBeInTheDocument()
+    expect(screen.queryByText(/Médias aritméticas ponderadas/)).toBeNull()
     expect(screen.getByText(/Fonte de valuation indisponível: FIIs\./)).toBeInTheDocument()
-    expect(screen.getByText(/Consulta: 11\/12\/2026/)).toBeInTheDocument()
+    expect(screen.queryByText(/Consulta: 11\/12\/2026/)).toBeNull()
   })
 
   it("sem ações nem FIIs mostra só o aviso informativo", async () => {
