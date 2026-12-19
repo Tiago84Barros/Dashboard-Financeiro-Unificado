@@ -281,6 +281,8 @@ export interface LiderB3 {
     /** null quando a camada macro não rodou. */
     impacto_macro: number | null
     motivos: string[]
+    /** O parecer da IA sobre o cartão; null quando o filtro por IA não rodou. */
+    quali?: { classificacao: string; motivo: string } | null
   }[]
   /** A camada macro aplicada aos pesos (a mesma regra da tela antiga); null quando não rodou. */
   macro: {
@@ -295,6 +297,18 @@ export interface LiderB3 {
     sem_trocas: string | null
     /** `entra` null: o segmento ficou sem representante. */
     trocas: { sai: string; entra: string | null; segmento: string | null }[]
+  } | null
+  /** O filtro por IA (parecer qualitativo); null quando a geração rodou sem ele. */
+  quali?: {
+    titulo: string
+    legenda: string
+    aviso_nao_avaliados: string | null
+    sem_veto: string | null
+    vetados: { ticker: string; segmento: string | null; motivo: string }[]
+    substituicoes: { sai: string; entra: string; segmento: string | null }[]
+    titulo_ressalvas: string | null
+    ressalvas: { ticker: string; motivo: string }[]
+    nao_avaliados: string[]
   } | null
   /** Troca de classe da mesma empresa: um par de cartões (saiu, entrou) por troca. */
   liquidez: { titulo: string; legenda: string; cartoes: CartaoRotaB3[]; rodape: string } | null

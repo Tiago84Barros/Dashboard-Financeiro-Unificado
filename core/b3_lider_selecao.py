@@ -10,8 +10,8 @@ A ordem dos passos é a de sempre:
 
 1. por segmento aprovado (``selecionar_por_segmento``): o líder do Score, a
    maior participação quando cabe, o piso absoluto de qualidade, o filtro
-   nota + fatores (opcional), o portão da Inteligência dos Ativos e, só na
-   tela e só quando ligado, o parecer de LLM;
+   nota + fatores (opcional), o portão da Inteligência dos Ativos e, só
+   quando ligado, o parecer de LLM (``aplicar_gate_qualitativo``);
 2. orçamento igual por segmento e soma das duplicatas
    (``orcamento_e_dedup``);
 3. piso de negociabilidade por classe (``aplicar_liquidez``);
@@ -21,8 +21,12 @@ A ordem dos passos é a de sempre:
 6. a camada macro nos pesos, de novo projetada nos mesmos tetos
    (``aplicar_macro``), só na carteira viável e dentro dos limites.
 
-O parecer de LLM fica de fora daqui: é pago, e a web não o chama. Quem
-quiser o portão passa ``gate_quali``; sem ele, o passo não roda.
+O parecer de LLM é pago e só roda quando quem chama liga o portão: a tela
+pela caixa "Parecer qualitativo (LLM) na seleção" e a web pela rota de
+escrita ``/api/chat/empresas-b3/criacao/rodar-com-portao``. Os dois passam
+``gate_quali`` montado sobre ``aplicar_gate_qualitativo``, cada um com o seu
+avaliador (cache de sessão na tela, cache do pedido na web); sem ele, o passo
+não roda.
 """
 from __future__ import annotations
 
@@ -116,6 +120,95 @@ def aplicar_portao_inteligencia(
         avaliador=avaliador,
         pesos=pesos_p, seg_label=seg_label, log=log,
         exclui=lambda tk: barrado(entry_guard, tk, exclui_extra))
+
+
+#: Classificação do parecer que não é veredito (falha de LLM ou de dado).
+#: Repete ``core.dossie_b3.NAO_AVALIADO`` para não carregar o dossiê aqui.
+NAO_AVALIADO = "nao_avaliado"
+
+
+def registrar_aviso_ancoragem(log: dict, tk: str, aval: dict) -> None:
+    """Guarda no log do portão o aviso de número sem lastro do parecer de ``tk``.
+
+    O parecer já saía com ``aviso_ancoragem`` desde o PR #506 (LLM-A9), mas a
+    Criação de Portfólio -- a única tela que mostra o parecer, pelo motivo do
+    veto/ressalva -- não o exibia: o aviso morria no cache de sessão.
+    """
+    aviso = str((aval or {}).get("aviso_ancoragem") or "").strip()
+    if aviso:
+        log.setdefault("avisos_ancoragem", {})[tk] = aviso
+
+
+def _marcar_mantido(log: dict, tk: str, aval: dict) -> None:
+    """Ticker que fica: não avaliado ou aprovado com ressalva vão ao log."""
+    if aval["classificacao"] == NAO_AVALIADO:
+        log.setdefault("nao_avaliados", {})[tk] = str(
+            aval.get("motivo") or "parecer indisponível")
+    elif aval["classificacao"] == "aprovar_com_ressalvas" and aval.get("motivo"):
+        log["ressalvas"][tk] = str(aval["motivo"])
+
+
+def aplicar_gate_qualitativo(
+    selecionados: list[str],
+    ranked_prox: list[tuple[str, float]],
+    entry_guard: dict,
+    pesos_p: dict[str, float],
+    seg_label: str,
+    log: dict,
+    *,
+    avaliador: Callable[[str], dict],
+    max_substitutos_avaliados: int = 2,
+    exclui_extra: Callable[[str], bool] | None = None,
+) -> list[str]:
+    """
+    Veto qualitativo com substituição pelo próximo do ranking do segmento.
+
+    Roda DEPOIS do ranking estatístico e não altera score algum: um nome
+    vetado sai com motivo registrado e o próximo elegível do MESMO segmento
+    (na ordem do score) herda a vaga e o orçamento de peso. Veto é exceção
+    grave e documentada no parecer; falha de LLM nunca veta, mas o ativo fica
+    em ``log["nao_avaliados"]`` -- mantido, não aprovado.
+
+    ``avaliador(ticker)`` devolve o parecer ``{"classificacao", "motivo",
+    "aviso_ancoragem"}`` e nunca levanta: quem chama transforma a falha em
+    ``NAO_AVALIADO``.
+    """
+    finais: list[str] = []
+    log.setdefault("nao_avaliados", {})
+    for tk in selecionados:
+        aval = avaliador(tk)
+        registrar_aviso_ancoragem(log, tk, aval)
+        if aval["classificacao"] != "vetar":
+            _marcar_mantido(log, tk, aval)
+            finais.append(tk)
+            continue
+        log["vetados"].append({"tk": tk, "segmento": seg_label,
+                               "motivo": str(aval.get("motivo", ""))})
+        substituto = None
+        avaliacoes = 0
+        for cand, _sc in ranked_prox:
+            cand = str(cand)
+            if cand in finais or cand in selecionados:
+                continue
+            if barrado(entry_guard, cand, exclui_extra):
+                continue
+            aval_c = avaliador(cand)
+            registrar_aviso_ancoragem(log, cand, aval_c)
+            avaliacoes += 1
+            if aval_c["classificacao"] != "vetar":
+                substituto = cand
+                _marcar_mantido(log, cand, aval_c)
+                break
+            log["vetados"].append({"tk": cand, "segmento": seg_label,
+                                   "motivo": str(aval_c.get("motivo", ""))})
+            if avaliacoes >= max_substitutos_avaliados:
+                break
+        if substituto:
+            finais.append(substituto)
+            pesos_p[substituto] = pesos_p.get(substituto) or pesos_p.get(tk, 0.0)
+            log["substituicoes"].append({"entra": substituto, "sai": tk,
+                                         "segmento": seg_label})
+    return finais
 
 
 def motivo_afrouxamento_lider(tk: str, piso_log: dict) -> str | None:

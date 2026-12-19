@@ -36,6 +36,13 @@ export const buscarEstadoCriacaoB3 = (valores: Record<string, ValorControleB3>) 
 export const rodarCriacaoB3 = (valores: Record<string, ValorControleB3>) =>
   buscarJson<ResultadoCriacaoB3>(`/api/empresas-b3/criacao/rodar?${consulta(valores)}`)
 
+/** Gerar com a caixa do filtro por IA ligada: usa IA paga, por isso é POST com o token
+ *  de escrita e nunca sai do cache. Os controles vão no corpo, os mesmos da consulta. */
+export const rodarCriacaoB3ComPortao = (valores: Record<string, ValorControleB3>) =>
+  postarJson<ResultadoCriacaoB3>("/api/chat/empresas-b3/criacao/rodar-com-portao", {
+    controles: Object.fromEntries(Object.entries(valores).map(([chave, v]) => [chave, String(v)])),
+  })
+
 /** Trajetória macro da Líder desde 2010, a partir da carteira guardada sob `execucao`. */
 export const buscarTrajetoriaLiderB3 = (execucao: string) =>
   buscarJson<TrajetoriaMacro>(`/api/empresas-b3/criacao/trajetoria?execucao=${encodeURIComponent(execucao)}`)

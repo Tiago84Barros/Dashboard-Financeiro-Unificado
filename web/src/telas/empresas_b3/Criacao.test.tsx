@@ -60,18 +60,21 @@ const spec: CriacaoSpecB3 = {
 type Resposta = { ok: boolean; status?: number; corpo: unknown }
 let rotas: Record<string, Resposta | ((url: string) => Resposta)>
 let chamadas: string[]
+let corpos: { caminho: string; corpo: unknown }[]
 
 beforeEach(() => {
   chamadas = []
+  corpos = []
   rotas = {
     "/api/empresas-b3/criacao/perfil": { ok: true, corpo: estadoPadrao },
     "/api/empresas-b3/criacao": { ok: true, corpo: spec },
     // Histórico da carteira-modelo (HistoricoCarteiraPadrao.test.tsx cobre o bloco): sem versão arquivada.
     "/api/configuracoes/carteira-padrao/b3/versoes": { ok: true, corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } },
   }
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url)
     chamadas.push(`${u.pathname}${u.search}`)
+    if (init?.method === "POST") corpos.push({ caminho: u.pathname, corpo: JSON.parse(String(init.body)) })
     const rota = rotas[u.pathname]
     const r = typeof rota === "function" ? rota(`${u.pathname}${u.search}`) : rota
     if (!r) return { ok: false, status: 404, json: async () => ({ detail: "não encontrado" }) }
@@ -419,6 +422,62 @@ describe("AbaCriacaoB3 — Gerar portfólio B3", () => {
     await screen.findByTestId("resultado-b3")
     const pedido = chamadas.filter((u) => u.includes("/criacao/rodar")).at(-1) ?? ""
     expect(consulta(pedido).pb3_filtro_nf).toBe("true")
+  })
+
+  it("com o filtro por IA ligado, Gerar vai pelo POST com token e mostra vetos e o parecer de cada cartão", async () => {
+    rotas["/api/empresas-b3/criacao"] = { ok: true, corpo: { ...spec, gate_quali: { ...spec.gate_quali, disponivel: true } } }
+    rotas["/api/chat/token"] = { ok: true, corpo: { cabecalho: "X-Token", token: "t" } }
+    const quali: NonNullable<LiderB3["quali"]> = {
+      titulo: "🧠 Filtro de teste", legenda: "Legenda do filtro por IA.",
+      aviso_nao_avaliados: "1 ativo ficou sem parecer.", sem_veto: null,
+      vetados: [{ ticker: "CCCC3", segmento: "Segmento A", motivo: "Motivo do veto." }],
+      substituicoes: [{ sai: "CCCC3", entra: "AAAA3", segmento: "Segmento A" }],
+      titulo_ressalvas: "⚠️ Aprovadas com ressalva (1)", ressalvas: [{ ticker: "BBBB4", motivo: "Ressalva de teste." }],
+      nao_avaliados: ["DDDD3"],
+    }
+    const comQuali: ResultadoCriacaoB3 = {
+      ...resultado,
+      lider: { ...lider, quali, cartoes: [
+        { ...lider.cartoes[0], quali: { classificacao: "aprovar", motivo: "Ok." } },
+        { ...lider.cartoes[1], quali: { classificacao: "aprovar_com_ressalvas", motivo: "Ressalva de teste." } },
+      ] },
+    }
+    rotas["/api/chat/empresas-b3/criacao/rodar-com-portao"] = { ok: true, corpo: comQuali }
+    render(<AbaCriacaoB3 />)
+    const caixa = await screen.findByLabelText("Parecer da IA")
+    expect(caixa).toBeEnabled()
+    expect(caixa).not.toBeChecked()
+    fireEvent.click(caixa)
+    expect(caixa).toBeChecked()
+    fireEvent.click(screen.getByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    expect(chamadas.some((u) => u.startsWith("/api/empresas-b3/criacao/rodar"))).toBe(false)
+    expect(corpos).toEqual([{
+      caminho: "/api/chat/empresas-b3/criacao/rodar-com-portao",
+      corpo: { controles: { aporte: "1000", pb3_criterio_aprov2: "Opção A", diversificar: "false", limite: "0.5", auditoria: "true" } },
+    }])
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    const q = within(secao).getByTestId("lider-quali")
+    expect(q).toHaveTextContent("Legenda do filtro por IA.")
+    expect(q).toHaveTextContent("1 ativo ficou sem parecer.")
+    expect(q).toHaveTextContent("❌ CCCC3 (Segmento A) — vetada: Motivo do veto.")
+    expect(q).toHaveTextContent("🔁 AAAA3 herda a vaga de CCCC3 (Segmento A)")
+    expect(within(q).getByText("⚠️ Aprovadas com ressalva (1)")).toBeInTheDocument()
+    expect(q).toHaveTextContent("BBBB4: Ressalva de teste.")
+    expect(within(secao).getByTestId("lider-quali-AAAA3")).toHaveTextContent("Parecer da IA: aprovada")
+    expect(within(secao).getByTestId("lider-quali-BBBB4")).toHaveTextContent("Parecer da IA: aprovada com ressalva")
+  })
+
+  it("sem o filtro por IA, a líder não mostra a seção nem o parecer por cartão", async () => {
+    rotas["/api/empresas-b3/criacao"] = { ok: true, corpo: { ...spec, gate_quali: { ...spec.gate_quali, disponivel: true } } }
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio B3" }))
+    const secao = await screen.findByTestId("resultado-b3")
+    expect(corpos).toEqual([])
+    fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
+    expect(within(secao).queryByTestId("lider-quali")).not.toBeInTheDocument()
+    expect(within(secao).queryByTestId("lider-quali-AAAA3")).not.toBeInTheDocument()
   })
 
   it("mostra quem o filtro tirou da líder e quem entrou", async () => {
