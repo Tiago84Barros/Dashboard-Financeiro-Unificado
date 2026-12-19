@@ -39,13 +39,16 @@ class MargemIndice:
 
 
 # Taxas: regulamento dos fundos (BOVA11 0,10%; DIVO11 0,50%; XFIX11 0,30%;
-# SPY 0,0945%). Folgas: convenção nossa, largas o bastante para empréstimo de
+# SPY 0,0945%). Nenhum dos quatro distribui: o regulamento do XFIX11 (2020)
+# veda pagar rendimentos aos cotistas e reinveste os dos FIIs -- a premissa
+# antiga de somar proventos deixava a checagem inconclusiva por falta de um
+# provento que não existe. Folgas: convenção nossa, largas o bastante para empréstimo de
 # ativos, caixa e diferença de calendário, estreitas o bastante para pegar um
 # fator de escala errado ou um mês faltando (que custam pontos inteiros).
 MARGENS_INDICE: tuple[MargemIndice, ...] = (
     MargemIndice("BOVA11", "IBOV", 0.0010, 0.010, 0.98, False),
     MargemIndice("DIVO11", "IDIV", 0.0050, 0.015, 0.97, False),
-    MargemIndice("XFIX11", "IFIX", 0.0030, 0.020, 0.90, True),
+    MargemIndice("XFIX11", "IFIX", 0.0030, 0.020, 0.90, False),
     MargemIndice("SPY", "SP500", 0.000945, 0.005, 0.995, False),
 )
 MARGEM_POR_ETF = {m.etf: m for m in MARGENS_INDICE}
