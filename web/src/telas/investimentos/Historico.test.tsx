@@ -249,4 +249,3 @@ describe("Histórico: sem risco e sem atribuição contra a meta", () => {
     expect(pedidos.some((u) => u.endsWith("/risco") || u.endsWith("/atribuicao"))).toBe(false)
   })
 })
-
