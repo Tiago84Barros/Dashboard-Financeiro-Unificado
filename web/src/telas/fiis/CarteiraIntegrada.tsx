@@ -1,3 +1,7 @@
+import type { ReactNode } from "react"
+import { useDados } from "@/hooks/useDados"
+import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
+import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Avisos } from "@/kit/Avisos"
 import { BaixarJson } from "@/kit/BaixarJson"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -39,7 +43,6 @@ import type {
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
 const caixa = { ...borda, background: "var(--cartao)" }
-const botao = { background: "var(--cor-info)", color: "var(--cartao)" }
 const alerta = { color: "var(--cor-alerta)" }
 
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -73,7 +76,7 @@ function Marcar({ rotulo, marcado, mudar }: { rotulo: string; marcado: boolean; 
   )
 }
 
-function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
+function Formulario({ spec, mem, aoSalvar, opcoes, setOpcoes, metodo }: PainelFii & { spec: SpecIntegrada }) {
   const { execucaoIntegrada: execucao, setExecucaoIntegrada: setExecucao } = mem
   const valores = mem.valoresIntegrada ?? padroes(spec)
   const mudar = (chave: string, v: Campo | boolean | string) =>
@@ -85,8 +88,9 @@ function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: Memoria
     if (incompletos) return
     const vale = mem.novaRodadaIntegrada()
     const enviados = assinatura(valores)
-    setExecucao({ tipo: "rodando" })
-    montarCarteiraIntegrada(valores).then(
+    const chave = crypto.randomUUID()
+    setExecucao({ tipo: "rodando", chave })
+    montarCarteiraIntegrada(valores, chave).then(
       (m) => { if (vale()) setExecucao({ tipo: "pronto", m, enviados }) },
       (e: unknown) => { if (vale()) setExecucao({ tipo: "erro", mensagem: mensagemDe(e) }) },
     )
@@ -96,59 +100,60 @@ function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: Memoria
 
   return (
     <div className="space-y-4">
-      <fieldset className="rounded-lg border p-4" style={caixa}>
-        <legend className="px-1 text-sm font-semibold">{spec.titulo_carteira}</legend>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {spec.carteira.map((c) => (
-            <Entrada key={c.chave} rotulo={c.rotulo} valor={numero(c.chave)} min={c.min} max={c.max}
-                     passo={c.passo} ajuda={c.ajuda} mudar={(v) => mudar(c.chave, v)} />
-          ))}
-        </div>
-        <div className="mt-3">
-          <Marcar rotulo={spec.pvp.rotulo} marcado={valores[spec.pvp.chave] === true}
-                  mudar={(v) => mudar(spec.pvp.chave, v)} />
-        </div>
-        <p className="mt-4 text-sm font-semibold">{spec.patrimoniais_titulo}</p>
-        <div className="mt-2 flex flex-wrap gap-4">
-          {spec.patrimoniais.map((o) => (
-            <Marcar key={o.chave} rotulo={o.rotulo} marcado={valores[o.chave] === true}
-                    mudar={(v) => mudar(o.chave, v)} />
-          ))}
-        </div>
-        <p className="mt-2 text-xs" style={suave}>{spec.patrimoniais_legenda}</p>
-        <div className="mt-3 max-w-xs">
-          <Entrada rotulo={spec.incerteza.rotulo} valor={numero(spec.incerteza.chave)} min={spec.incerteza.min}
-                   max={spec.incerteza.max} passo={spec.incerteza.passo} ajuda={spec.incerteza.ajuda}
-                   mudar={(v) => mudar(spec.incerteza.chave, v)} />
-        </div>
-      </fieldset>
+      <AcoesPortfolio gerar={montar} bloqueado={incompletos || execucao.tipo === "rodando"}
+                      opcoes={opcoes} setOpcoes={setOpcoes} />
+      {opcoes && (
+        <div className="space-y-4">
+          {metodo}
+          <fieldset className="rounded-lg border p-4" style={caixa}>
+            <legend className="px-1 text-sm font-semibold">{spec.titulo_carteira}</legend>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {spec.carteira.map((c) => (
+                <Entrada key={c.chave} rotulo={c.rotulo} valor={numero(c.chave)} min={c.min} max={c.max}
+                         passo={c.passo} ajuda={c.ajuda} mudar={(v) => mudar(c.chave, v)} />
+              ))}
+            </div>
+            <div className="mt-3">
+              <Marcar rotulo={spec.pvp.rotulo} marcado={valores[spec.pvp.chave] === true}
+                      mudar={(v) => mudar(spec.pvp.chave, v)} />
+            </div>
+            <p className="mt-4 text-sm font-semibold">{spec.patrimoniais_titulo}</p>
+            <div className="mt-2 flex flex-wrap gap-4">
+              {spec.patrimoniais.map((o) => (
+                <Marcar key={o.chave} rotulo={o.rotulo} marcado={valores[o.chave] === true}
+                        mudar={(v) => mudar(o.chave, v)} />
+              ))}
+            </div>
+            <p className="mt-2 text-xs" style={suave}>{spec.patrimoniais_legenda}</p>
+            <div className="mt-3 max-w-xs">
+              <Entrada rotulo={spec.incerteza.rotulo} valor={numero(spec.incerteza.chave)} min={spec.incerteza.min}
+                       max={spec.incerteza.max} passo={spec.incerteza.passo} ajuda={spec.incerteza.ajuda}
+                       mudar={(v) => mudar(spec.incerteza.chave, v)} />
+            </div>
+          </fieldset>
 
-      <fieldset className="rounded-lg border p-4" style={caixa}>
-        <legend className="px-1 text-sm font-semibold">{spec.titulo_macro}</legend>
-        {spec.macro_texto.aviso && <p className="mb-2 text-sm" style={alerta}>{spec.macro_texto.aviso}</p>}
-        <p className="text-xs" style={suave}>{spec.macro_texto.legenda}</p>
-        <p className="mb-3 text-xs" style={suave}>{spec.macro_texto.detalhe}</p>
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {spec.macro.map((c) => (
-            <Entrada key={c.chave} rotulo={c.rotulo} valor={numero(c.chave)} min={c.min} max={c.max}
-                     passo={c.passo} ajuda={c.ajuda} mudar={(v) => mudar(c.chave, v)} />
-          ))}
+          <fieldset className="rounded-lg border p-4" style={caixa}>
+            <legend className="px-1 text-sm font-semibold">{spec.titulo_macro}</legend>
+            {spec.macro_texto.aviso && <p className="mb-2 text-sm" style={alerta}>{spec.macro_texto.aviso}</p>}
+            <p className="text-xs" style={suave}>{spec.macro_texto.legenda}</p>
+            <p className="mb-3 text-xs" style={suave}>{spec.macro_texto.detalhe}</p>
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {spec.macro.map((c) => (
+                <Entrada key={c.chave} rotulo={c.rotulo} valor={numero(c.chave)} min={c.min} max={c.max}
+                         passo={c.passo} ajuda={c.ajuda} mudar={(v) => mudar(c.chave, v)} />
+              ))}
+            </div>
+            <label className="mt-3 flex max-w-md flex-col gap-1 text-sm" title={spec.macro_modo_ajuda}>
+              <span style={suave}>{spec.macro_modo_rotulo}</span>
+              <select value={modoAtual} onChange={(e) => mudar("macro_mode", e.target.value)}
+                      className="rounded-md border px-2 py-1.5 text-sm"
+                      style={{ ...caixa, color: "var(--texto)" }}>
+                {spec.macro_modos.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
+              </select>
+            </label>
+          </fieldset>
         </div>
-        <label className="mt-3 flex max-w-md flex-col gap-1 text-sm" title={spec.macro_modo_ajuda}>
-          <span style={suave}>{spec.macro_modo_rotulo}</span>
-          <select value={modoAtual} onChange={(e) => mudar("macro_mode", e.target.value)}
-                  className="rounded-md border px-2 py-1.5 text-sm"
-                  style={{ ...caixa, color: "var(--texto)" }}>
-            {spec.macro_modos.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
-          </select>
-        </label>
-      </fieldset>
-
-      <button type="button" onClick={montar} disabled={incompletos || execucao.tipo === "rodando"}
-              className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60" style={botao}>
-        🚀 Montar carteira integrada
-      </button>
-      <p className="text-xs" style={suave}>{spec.nota_demora}</p>
+      )}
       {incompletos && <p className="text-sm" style={alerta}>Preencha todos os critérios para montar.</p>}
       {alterados && (
         <p className="text-sm" style={alerta}>
@@ -156,22 +161,17 @@ function Formulario({ spec, mem, aoSalvar }: { spec: SpecIntegrada; mem: Memoria
         </p>
       )}
       <div>
-        {execucao.tipo === "ocioso" && (
-          <div style={suave}><TextoSimples texto="Ajuste os critérios acima e clique **🚀 Montar carteira integrada**." /></div>
-        )}
-        {execucao.tipo === "rodando" && <p role="status" className="text-sm" style={suave}>Montando a carteira…</p>}
+        {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
-        {execucao.tipo === "pronto" && <Resultado m={execucao.m} />}
-        {execucao.tipo === "pronto" && execucao.m.selecao?.length && execucao.m.conversa
-          ? <ChatCarteiraFii enviados={execucao.enviados} conversa={execucao.m.conversa} /> : null}
-        {/* Como no Streamlit, o 💾 Salvar vem depois do chat, ao fim do resultado. */}
         {execucao.tipo === "pronto" && execucao.m.gravacao && (
           <div className="mt-6">
             <SalvarCarteiraFii key={execucao.m.gravacao.execucao} g={execucao.m.gravacao} aoSalvar={aoSalvar} />
           </div>
         )}
+        {execucao.tipo === "pronto" && <Resultado m={execucao.m} />}
+        {execucao.tipo === "pronto" && execucao.m.selecao?.length && execucao.m.conversa
+          ? <ChatCarteiraFii enviados={execucao.enviados} conversa={execucao.m.conversa} /> : null}
       </div>
-      {spec.nota_fora_da_web && <p className="text-xs" style={suave}>{spec.nota_fora_da_web}</p>}
     </div>
   )
 }
@@ -459,10 +459,25 @@ function Diagnosticos({ d }: { d: DiagnosticosIntegrada }) {
   )
 }
 
-export function CarteiraIntegrada({ mem, aoSalvar }: { mem: MemoriaCarteiraFii; aoSalvar: () => void }) {
+export interface PainelFii {
+  mem: MemoriaCarteiraFii
+  aoSalvar: () => void
+  opcoes: boolean
+  setOpcoes: (aberto: boolean) => void
+  metodo: ReactNode
+}
+
+export function CarteiraIntegrada(props: PainelFii) {
+  const { estado, recarregar } = useDados(buscarSpecIntegrada)
+  if (estado.tipo === "ok") return <Formulario spec={estado.dados} {...props} />
+  if (estado.tipo === "carregando") return <p role="status" style={suave}>Carregando…</p>
+  // Mesmo sem os critérios integrados, o usuário pode escolher o método por liquidez.
   return (
-    <CarregaDados buscar={buscarSpecIntegrada}>
-      {(spec) => <Formulario spec={spec} mem={mem} aoSalvar={aoSalvar} />}
-    </CarregaDados>
+    <>
+      <AcoesPortfolio gerar={recarregar} vazio bloqueado opcoes={props.opcoes} setOpcoes={props.setOpcoes} />
+      {props.opcoes && props.metodo}
+      <p role="alert">Não foi possível carregar: {estado.mensagem}</p>
+      <button type="button" onClick={recarregar}>Tentar de novo</button>
+    </>
   )
 }

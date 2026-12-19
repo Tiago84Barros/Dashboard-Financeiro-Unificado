@@ -43,6 +43,7 @@ import core.revisao_carteira as revisao
 import core.trajetoria_macro as tm
 import core.us_data as us
 from api.empresas_americanas_payload import MERCADO, _selo
+from api.progresso_portfolio import etapa
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
 from core.carteira_salva_resumo import resumo_da_carteira_salva
 from core.market_companies import translate_us_industry
@@ -353,6 +354,7 @@ def rodar(brutos: Mapping[str, object]) -> dict[str, Any]:
         out["vazio"] = cr.SEM_SCORE
         return _json_seguro(out)
     result, painel, out["execucao"] = calculado
+    etapa("Preparando o resultado da carteira")
     return _json_seguro(montar_resultado(result, painel, out))
 
 
@@ -380,13 +382,16 @@ def executar_identificado(params: Any, macro_mode: str
     scored = _universo()
     if scored is None or scored.empty:
         return None
+    etapa("Carregando o histórico das empresas")
     painel = _painel()
     chave = chave_resultado(params, macro_mode)
+    etapa("Avaliando as empresas candidatas")
     candidatos = _com_cache(
         _candidatos_cache, chave[:1], _CANDIDATOS_TTL_S,
         lambda: us.portfolio_candidates_with_renda_sustentavel(scored, params))
     from core.macro_data.database import descrever_fonte_macro, get_macro_source
     from core.macro_data.portfolio_context import load_portfolio_macro_snapshot
+    etapa("Selecionando empresas e calculando os pesos")
     result = cr.rodar_criacao(
         candidatos, params, painel, macro_mode=macro_mode, avaliador=_avaliar,
         fonte_macro=get_macro_source, carregar_snapshot=load_portfolio_macro_snapshot,

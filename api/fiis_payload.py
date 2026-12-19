@@ -40,7 +40,7 @@ NOTA = ("Na web, esta tela lê as quatro abas: FIIs Disponíveis, Busca de ativo
         "O relatório do analista também está aqui, na Busca de ativo; "
         "o chat da Carteira-modelo conversa aqui, na própria aba, e o chat do FII conversa aqui, "
         "na Busca de ativo.")
-AVISO_TICKER_FORA = "{tk} não está entre os FIIs da vitrine; a busca mostra o primeiro da lista."
+AVISO_TICKER_FORA = "{tk} não está entre os FIIs da vitrine. Selecione outro fundo."
 AVISO_FALHA_VALIDACAO = "A validação da metodologia de FIIs não pôde ser lida agora."
 AVISO_FALHA_LEITURA = "O universo de FIIs não pôde ser lido agora."
 AVISO_FALHA_IMOVEIS = fii_tela.AVISO_FALHA_IMOVEIS
@@ -302,7 +302,7 @@ def _imoveis(out: dict[str, Any], d: pd.Series, tk: str, tipo: str) -> None:
 
 
 def montar_busca(ticker: str | None = None) -> dict[str, Any]:
-    """Aba 🔎 Busca de ativo de um FII da vitrine (o de maior Score, sem ``ticker``)."""
+    """Aba 🔎 Busca de ativo de um FII da vitrine selecionado pelo usuário."""
     out = _base_busca()
     universo = _ler_universo(out)
     df = universo.df if universo is not None else None
@@ -313,11 +313,12 @@ def montar_busca(ticker: str | None = None) -> dict[str, Any]:
         out["vazio"] = fii_tela.TEXTO_INDISPONIVEL
         return _json_seguro(out)
     out["opcoes"] = [{"valor": tk, "rotulo": rotulo} for rotulo, tk in opcoes]
-    pedido = (ticker or "").strip().upper()
-    validos = [tk for _, tk in opcoes]
-    tk = pedido if pedido in validos else validos[0]
-    if pedido and pedido not in validos:
-        out["avisos"].append(AVISO_TICKER_FORA.format(tk=pedido))
+    tk = (ticker or "").strip().upper()
+    if not tk:
+        return _json_seguro(out)
+    if not any(valor == tk for _, valor in opcoes):
+        out["avisos"].append(AVISO_TICKER_FORA.format(tk=tk))
+        return _json_seguro(out)
     out["ticker"] = tk
 
     try:

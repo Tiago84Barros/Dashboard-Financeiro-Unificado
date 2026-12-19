@@ -66,7 +66,11 @@ function mockar(dados: Geral | (() => Geral) = geral(), resposta: Record<string,
   return { posts, gets }
 }
 
-const bloco = async (titulo: string) => (await screen.findByRole("heading", { name: titulo })).closest("section")!
+const bloco = async (titulo: string) => {
+  const botao = await screen.findByRole("button", { name: titulo })
+  if (botao.getAttribute("aria-expanded") === "false") fireEvent.click(botao)
+  return botao.closest("section")!
+}
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -75,12 +79,20 @@ describe("Configurações → Geral", () => {
     mockar()
     render(<GeralApp />)
     await screen.findByText(/Sempre no menu/)
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "🎨 Tema do aplicativo", "🧭 Seções do aplicativo", "🏷️ Categorias do Controle Financeiro",
+    const titulos = screen.getAllByRole("button", { expanded: false })
+    expect(titulos).toHaveLength(5)
+    expect(screen.queryByRole("button", { name: /Tema do aplicativo/ })).toBeNull()
+    for (const titulo of [
+      "🧭 Seções do aplicativo", "🏷️ Categorias do Controle Financeiro",
       "🎯 Limites de orçamento", "👤 Trocar de usuário", "🧹 Limpar histórico da LLM",
-    ])
+    ]) expect(screen.getByRole("button", { name: titulo, expanded: false })).toBeVisible()
+    expect(screen.getByText(/não há sessão a encerrar/)).not.toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "👤 Trocar de usuário" }))
+    expect(screen.getAllByRole("button", { expanded: true })).toHaveLength(1)
     expect(screen.getByText(/Investimentos → Inteligência dos Ativos/)).toBeInTheDocument()
-    expect(screen.getByText(/não há sessão a encerrar/)).toBeInTheDocument()
+    expect(screen.getByText(/não há sessão a encerrar/)).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "👤 Trocar de usuário" }))
+    expect(screen.getByText(/não há sessão a encerrar/)).not.toBeVisible()
   })
 
   it("seções: resume o que muda, grava só as ocultas e avisa o menu", async () => {

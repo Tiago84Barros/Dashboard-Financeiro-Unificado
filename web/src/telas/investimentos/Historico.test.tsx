@@ -20,6 +20,19 @@ const urlsProventos = () =>
     .map((c) => new URL(c[0])).filter((u) => u.pathname.endsWith("proventos-ativo"))
 
 describe("Histórico: evolução patrimonial", () => {
+  it("omite os dois avisos de custo sem ocultar o resumo de vendas ou outros alertas", async () => {
+    const evolucao = histInvFixture.evolucao
+    montar({ ...histInvFixture, evolucao: { ...evolucao, avisos: [
+      ...evolucao.avisos,
+      { codigo: "tela.investimentos.vendas_sem_custo_pre_extrato", texto: "Vendas anteriores ao extrato.", legenda: "Resumo de vendas sem custo." },
+      { codigo: "tela.investimentos.valor_investido_sem_custo_em_fotos", texto: "Valor Investido sem linha.", legenda: null },
+    ] } })
+    expect(await screen.findByText("Resumo de vendas sem custo.")).toBeVisible()
+    expect(screen.queryByText(/Vendas anteriores ao extrato/)).toBeNull()
+    expect(screen.queryByText(/Valor Investido sem linha/)).toBeNull()
+    expect(screen.getByText(/Exterior sem cotação na data/)).toBeVisible()
+  })
+
   it("cartões, parcelas, legendas e avisos com legenda", async () => {
     montar()
     expect(await screen.findByText("📈 Evolução Patrimonial")).toBeInTheDocument()
@@ -53,7 +66,8 @@ describe("Histórico: evolução patrimonial", () => {
 
   it("posição anterior com o editor no lugar da frase do Streamlit", async () => {
     montar()
-    expect(await screen.findByText(/Posição anterior ao extrato da B3 · 1 ativo sem custo/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByText("Informar custos de compra"))
+    expect(screen.queryByText(/Posição anterior ao extrato da B3/)).toBeNull()
     expect(await screen.findByRole("button", { name: "Salvar posição" })).toBeInTheDocument()
     expect(screen.queryByText(/use o Streamlit/)).toBeNull()
     expect(screen.getByText(/BBBB4: 200 un\., custo total R\$ 3\.000,00/)).toBeInTheDocument()

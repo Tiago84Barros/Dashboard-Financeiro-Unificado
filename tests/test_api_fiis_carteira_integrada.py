@@ -179,6 +179,10 @@ def test_rota_sem_cenario_usa_o_padrao_observado(monkeypatch):
     r = cliente.get("/api/fiis/carteira/integrada/montar")
     assert r.status_code == 200
     assert recebido[0] == _prefs()
+    r = cliente.get("/api/fiis/carteira/integrada/montar",
+                    params={"acompanhamento": "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"})
+    assert r.status_code == 200
+    assert recebido[1] == _prefs()
 
 
 # ----------------------------------------------------------------- composição

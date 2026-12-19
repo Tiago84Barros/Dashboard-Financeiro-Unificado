@@ -81,9 +81,13 @@ describe("aba Análises do Controle Financeiro", () => {
   })
 
   it("categorias do ano: rosca, barras e tabela com todas as categorias e % do total", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     await abrir(analisesSintetica)
-    expect(screen.getByRole("img", { name: "Distribuição de despesas por categoria" })).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "Despesas por categoria (anual)" })).toBeInTheDocument()
+    const pizza = screen.getByRole("img", { name: "Distribuição de despesas por categoria" })
+    const barras = screen.getByRole("img", { name: "Despesas por categoria (anual)" })
+    const cores = Array.from(pizza.querySelectorAll(".recharts-sector"), el => el.getAttribute("fill"))
+    expect(cores).toHaveLength(analisesSintetica.categorias_ano.grafico.length)
+    expect(Array.from(barras.querySelectorAll(".recharts-bar-rectangle path"), el => el.getAttribute("fill"))).toEqual(cores)
     const tabela = screen.getByRole("table", { name: "Despesas por categoria no ano" })
     for (const cab of ["Categoria", "Gasto (R$)", "% do total"]) {
       expect(within(tabela).getByRole("button", { name: cab })).toBeInTheDocument()
@@ -177,7 +181,12 @@ describe("aba Análises do Controle Financeiro", () => {
     await abrir(analisesSintetica)
     const grafico = screen.getByRole("img", { name: "Gastos com pagamento de cartão (mensal)" })
     expect(grafico.querySelector(".recharts-reference-line")).not.toBeNull()
-    expect(within(grafico).getByText("Média")).toBeInTheDocument()
+    expect(within(grafico).getByText("Média: R$ 1.266,92")).toBeInTheDocument()
+  })
+
+  it("exibe a média zero em reais", async () => {
+    await abrir(com({ cartao: { ...analisesSintetica.cartao, media: 0 } }))
+    expect(screen.getByText("Média: R$ 0,00")).toBeInTheDocument()
   })
 
   it("cartão sem média não desenha a linha", async () => {
@@ -204,6 +213,7 @@ describe("aba Análises do Controle Financeiro", () => {
     await abrir(analisesSintetica)
     expect(screen.getByRole("heading", { name: "Despesa média por dia (últimos 12 meses)" })).toBeInTheDocument()
     const grafico = screen.getByRole("img", { name: "Despesa média por dia (últimos 12 meses)" })
+    expect(within(grafico).getByText("Média: R$ 200,25")).toBeInTheDocument()
     expect(grafico.querySelector(".recharts-reference-line")).not.toBeNull()
     expect(screen.getByText(analisesSintetica.despesa_dia_12m.descricao)).toBeInTheDocument()
     const tabela = screen.getByRole("table", { name: "Despesa média por dia por mês" })

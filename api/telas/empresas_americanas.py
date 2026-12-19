@@ -1,8 +1,10 @@
 """Rotas da tela Empresas Americanas (só leitura)."""
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
+from api.progresso_portfolio import acompanhar, consultar
 from api.empresas_americanas_avaliacao import montar_avaliacao
 from api.empresas_americanas_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_americanas_dossie import montar_dossie
@@ -87,12 +89,23 @@ def empresas_americanas_criacao_perfil(request: Request) -> dict:
 
 
 @router.get("/empresas-americanas/criacao/rodar")
-def empresas_americanas_criacao_rodar(request: Request) -> dict:
+def empresas_americanas_criacao_rodar(request: Request, acompanhamento: UUID | None = None) -> dict:
     """Roda a criação com os controles da query (só leitura: nada é gravado)."""
     try:
-        return rodar(_controles(request))
+        controles = _controles(request)
+        controles.pop("acompanhamento", None)
+        with acompanhar(acompanhamento, "us", "Carregando empresas americanas") as progresso:
+            resultado = rodar(controles)
+            if resultado.get("resumo") and resultado.get("execucao"):
+                progresso.concluir()
+            return resultado
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/empresas-americanas/criacao/progresso/{chave}")
+def progresso_criacao(chave: UUID) -> dict:
+    return consultar(str(chave))
 
 
 @router.get("/empresas-americanas/criacao/validacao")

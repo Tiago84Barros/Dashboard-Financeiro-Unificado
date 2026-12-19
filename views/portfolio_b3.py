@@ -53,10 +53,23 @@ from core.b3_methodology import (
     MODEL_SCHEMA_VERSION,
     SCORE_VERSION,
 )
+from core.b3_paineis import itens_da_revisao as _itens_da_revisao
+from core.b3_paineis import itens_rota_valor as _itens_rota_valor
 from core.b3_portfolio_model import (
     list_b3_portfolio_model_versions,
     restore_b3_portfolio_model,
     save_b3_portfolio_model,
+)
+from core.b3_qualidade_painel import (
+    _annual_series,
+    _first_annual_series,
+    _growth_from_annual,
+    _latest_debt_ratio,
+    _mean_last_years,
+    _price_metrics,
+    _ratio_to_fraction,
+    _valid_dy,
+    ordenar_qualidade,
 )
 from core.b3_renda_sustentavel import (  # noqa: F401 -- reexportado
     enrich_decision_universe as _enrich_decision_universe,
@@ -609,8 +622,8 @@ def _render_paineis_analiticos(
                 "Setor": p.get("setor"),
                 "Segmento": p.get("segmento"),
                 "Rank score": p.get("rank_score"),
-                "Alfa vs Selic (%)": round(float(p.get("alpha_selic", 0.0)), 1),
-                "Alfa vs Pesos Iguais (%)": round(float(p.get("alpha_ew", 0.0)), 1),
+                "Alfa vs Selic (%)": round(p["alpha_selic"], 1) if _finite(p.get("alpha_selic")) else None,
+                "Alfa vs Pesos Iguais (%)": round(p["alpha_ew"], 1) if _finite(p.get("alpha_ew")) else None,
             })
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
@@ -644,63 +657,6 @@ def _fmt_ratio(v: object) -> str:
     return f"{float(v):.2f}x"
 
 
-def _ratio_to_fraction(s: pd.Series, col: str) -> pd.Series:
-    vals = pd.to_numeric(s, errors="coerce").dropna()
-    if vals.empty:
-        return vals
-    if col.upper() in {"ROIC", "ROE", "ROA", "DY", "PAYOUT"}:
-        med = float(vals.abs().median())
-        if np.isfinite(med) and med > 1.0:
-            vals = vals / 100.0
-    return vals
-
-
-def _valid_dy(v: object) -> bool:
-    try:
-        x = float(v)
-        return np.isfinite(x) and 0 < x <= 0.50
-    except Exception:
-        return False
-
-
-def _mean_last_years(df: pd.DataFrame, col: str, years: int = 5) -> float:
-    if df is None or df.empty or col not in df.columns:
-        return np.nan
-    d = df.copy()
-    if "Data" in d.columns:
-        d["Data"] = pd.to_datetime(d["Data"], errors="coerce")
-        d = d.dropna(subset=["Data"]).sort_values("Data")
-        d["Ano"] = d["Data"].dt.year
-        vals = _ratio_to_fraction(d[col], col)
-        d = d.loc[vals.index].copy()
-        d[col] = vals
-        by_year = d.groupby("Ano")[col].mean().dropna().tail(years)
-        return float(by_year.mean()) if not by_year.empty else np.nan
-    vals = _ratio_to_fraction(d[col], col).tail(years)
-    return float(vals.mean()) if not vals.empty else np.nan
-
-
-def _annual_series(df: pd.DataFrame, col: str) -> pd.Series:
-    if df is None or df.empty or "Data" not in df.columns or col not in df.columns:
-        return pd.Series(dtype=float)
-    d = df[["Data", col]].copy()
-    d["Data"] = pd.to_datetime(d["Data"], errors="coerce")
-    d[col] = pd.to_numeric(d[col], errors="coerce")
-    d = d.dropna(subset=["Data", col])
-    if d.empty:
-        return pd.Series(dtype=float)
-    d["Ano"] = d["Data"].dt.year
-    return d.groupby("Ano")[col].sum().dropna().sort_index()
-
-
-def _first_annual_series(df: pd.DataFrame, cols: tuple[str, ...]) -> pd.Series:
-    for col in cols:
-        s = _annual_series(df, col)
-        if not s.empty:
-            return s
-    return pd.Series(dtype=float)
-
-
 def _avisar_proventos_velhos(dre_batch: dict) -> None:
     """A resposta da brapi que parou de renovar entra na fila de Restrições.
 
@@ -710,93 +666,6 @@ def _avisar_proventos_velhos(dre_batch: dict) -> None:
     """
     for tk, msg in fotos_velhas(dre_batch):
         aviso_lacuna(msg, codigo="tela.portfolio_b3.proventos_foto_velha", entidade=tk)
-
-
-def _growth_from_annual(s: pd.Series) -> float:
-    vals = pd.to_numeric(s, errors="coerce").dropna()
-    vals = vals[vals > 0].tail(6)
-    if len(vals) < 3:
-        return np.nan
-    x = np.arange(len(vals), dtype=float)
-    y = np.log(vals.astype(float).to_numpy())
-    slope = float(np.polyfit(x, y, 1)[0])
-    return float(np.exp(slope) - 1.0)
-
-
-def _latest_debt_ratio(df: pd.DataFrame) -> tuple[float, str]:
-    if df is None or df.empty or "Data" not in df.columns or "Divida_Liquida" not in df.columns:
-        return np.nan, "Dívida Líq./EBITDA"
-    denom = "EBITDA" if "EBITDA" in df.columns else ("EBIT" if "EBIT" in df.columns else "")
-    if not denom:
-        return np.nan, "Dívida Líq./EBITDA"
-    d = df[["Data", "Divida_Liquida", denom]].copy()
-    d["Data"] = pd.to_datetime(d["Data"], errors="coerce")
-    d["Divida_Liquida"] = pd.to_numeric(d["Divida_Liquida"], errors="coerce")
-    d[denom] = pd.to_numeric(d[denom], errors="coerce")
-    d = d.dropna().sort_values("Data")
-    if d.empty or float(d[denom].iloc[-1]) == 0:
-        return np.nan, "Dívida Líq./EBITDA"
-    label = "Dívida Líq./EBITDA" if denom == "EBITDA" else "Dívida Líq./EBIT"
-    return float(d["Divida_Liquida"].iloc[-1] / d[denom].iloc[-1]), label
-
-
-def _price_metrics(precos: pd.DataFrame, ticker: str) -> dict[str, float]:
-    if precos is None or precos.empty or ticker not in precos.columns:
-        return {"ret_12m": np.nan, "price_growth_5y": np.nan, "vol_12m": np.nan, "max_drop_5y": np.nan}
-    # A-122: preço <= 0 não é preço. O loader já filtra na origem; aqui a
-    # guarda cobre o caminho de fallback (yfinance ao vivo) e impede queda
-    # máxima de -2.638% ou volatilidade de 361% chegarem à tela.
-    s = pd.to_numeric(precos[ticker], errors="coerce")
-    s = s[s > 0].dropna()
-    if s.empty:
-        return {"ret_12m": np.nan, "price_growth_5y": np.nan, "vol_12m": np.nan, "max_drop_5y": np.nan}
-    s.index = pd.to_datetime(s.index, errors="coerce")
-    s = s[~s.index.isna()].sort_index()
-    if len(s) < 2:
-        return {"ret_12m": np.nan, "price_growth_5y": np.nan, "vol_12m": np.nan, "max_drop_5y": np.nan}
-
-    ret_12m = np.nan
-    # A-120: `tail(12)` pega as 12 ultimas OBSERVACOES, nao os 12 ultimos MESES.
-    # Com buraco na serie a janela estica e o numero continua rotulado "12m".
-    # Medido em 24/08/2026 no painel real da B3: 7 de 1.087 tickers (0,6%),
-    # mas FSTU11 exibia 76 MESES como "retorno 12m" (-56%) e PSVM11, 33 meses.
-    # Recortar por DATA resolve; a exigencia de 2 pontos continua valendo.
-    # O corte por data resolve a janela esticada; falta o lado oposto: uma
-    # serie que so tem 2 pontos cobrindo 1 mes daria um retorno MENSAL rotulado
-    # "12m" (PSVM11, +10%). Exigimos que a janela cubra ao menos 10 meses --
-    # abaixo disso o numero nao existe, e "nao ha 12 meses de historico" e uma
-    # resposta melhor do que um retorno curto com rotulo errado.
-    janela_12 = s[s.index >= s.index[-1] - pd.DateOffset(months=12)]
-    if len(janela_12) >= 2 and float(janela_12.iloc[0]) > 0:
-        _span = (janela_12.index[-1].to_period("M")
-                 - janela_12.index[0].to_period("M")).n
-        if _span >= 10:
-            ret_12m = float(janela_12.iloc[-1] / janela_12.iloc[0] - 1.0)
-
-    rets = s.pct_change().dropna().tail(12)
-    vol_12m = float(rets.std() * np.sqrt(12)) if len(rets) >= 3 else np.nan
-
-    janela_5 = s.tail(60)
-    price_growth_5y = np.nan
-    if len(janela_5) >= 24:
-        vals = janela_5[janela_5 > 0]
-        x = np.arange(len(vals), dtype=float)
-        if len(vals) >= 24:
-            slope = float(np.polyfit(x, np.log(vals.astype(float).to_numpy()), 1)[0])
-            price_growth_5y = float(np.exp(slope * 12.0) - 1.0)
-
-    max_drop_5y = np.nan
-    if len(janela_5) >= 2:
-        peak = janela_5.cummax()
-        dd = janela_5 / peak - 1.0
-        max_drop_5y = float(dd.min())
-
-    return {
-        "ret_12m": ret_12m,
-        "price_growth_5y": price_growth_5y,
-        "vol_12m": vol_12m,
-        "max_drop_5y": max_drop_5y,
-    }
 
 
 def _quality_card(label: str, value: str, note: str, cls: str) -> str:
@@ -999,23 +868,7 @@ def _render_patch5_qualidade(proximos_uniq: list[dict], df_precos_all: pd.DataFr
                      codigo="tela.b3.patch5_sem_dados")
         return
 
-    def _pct_rank(col: str, invert: bool = False) -> pd.Series:
-        pct = pd.to_numeric(dfm[col], errors="coerce").rank(pct=True)
-        return 1.0 - pct if invert else pct
-
-    dfm["_ord"] = (
-        _pct_rank("roic") * .18
-        + _pct_rank("dy") * .14
-        + _pct_rank("div_growth") * .10
-        + _pct_rank("rec_growth") * .12
-        + _pct_rank("lucro_growth") * .12
-        + _pct_rank("ret_12m") * .10
-        + _pct_rank("price_growth_5y") * .08
-        + _pct_rank("debt_ratio", invert=True) * .10
-        + _pct_rank("vol_12m", invert=True) * .08
-        + _pct_rank("max_drop_5y") * .08
-    ).fillna(-1.0)
-    dfm = dfm.sort_values(["_ord", "ticker"], ascending=[False, True]).reset_index(drop=True)
+    dfm = ordenar_qualidade(dfm)
 
     for idx, row in dfm.iterrows():
         rank = idx + 1
@@ -2969,40 +2822,6 @@ def _render_cards_empresas(itens: list[dict], ano_atual: int,
                 )
 
 
-def _itens_rota_valor(estado: dict | None, resultados: list[dict],
-                      df_set: pd.DataFrame) -> list[dict]:
-    """A carteira rota de valor de hoje no formato de `proximos_uniq`.
-
-    Setor, segmento, alfa e rank vêm de `_itens_da_revisao` (o segmento em
-    que o ticker tem o maior score do próximo ano); o peso é o da rota
-    (partes iguais). Cada item ganha o motivo da rota, a nota da rota e a
-    margem, e a lista sai na ordem da tabela (`tabela_para_exibicao`).
-    """
-    estado = estado or {}
-    pesos = estado.get("pesos") or {}
-    exibir = _rota_valor.tabela_para_exibicao(estado.get("tabela"))
-    if not pesos or exibir.empty:
-        return []
-    def _norm(t) -> str:
-        return str(t).upper().replace(".SA", "")
-
-    pesos = {_norm(t): p for t, p in pesos.items()}
-    exibir = exibir.assign(Ticker=exibir["Ticker"].map(_norm)).drop_duplicates("Ticker")
-    ordem = [t for t in exibir["Ticker"] if t in pesos]
-    ordem += sorted(t for t in pesos if t not in set(ordem))
-    itens = _itens_da_revisao(
-        {"items": [{"ticker": t, "weight": pesos[t]} for t in ordem]},
-        [], resultados, df_set)
-    por_tk = exibir.set_index("Ticker")
-    for item in itens:
-        tk = item["tk"]
-        if tk in por_tk.index:
-            linha = por_tk.loc[tk]
-            item["nota_rota"] = float(linha["Nota da rota"])
-            item["motivos"] = [str(linha["Por quê"])]
-    return itens
-
-
 def _render_distribuicao_setorial(proximos_uniq: list[dict]) -> None:
     """Pizza do peso de cada setor na carteira em tela.
 
@@ -3272,75 +3091,6 @@ def _rota_nota_fatores(
         selic_mensal=selic_mensal,
     )
     _render_metodologia_portfolio()
-
-
-def _itens_da_revisao(
-    proposal: dict,
-    proximos_uniq: list[dict],
-    resultados: list[dict],
-    df_set: pd.DataFrame,
-) -> list[dict]:
-    """Converte a composição de `b3_review` no formato de `proximos_uniq`.
-
-    Os painéis analíticos leem setor, segmento, alfa e rank de cada ativo. O
-    ticker que já era líder aproveita a ficha montada pela rota normal; os
-    demais recebem a ficha do segmento em que têm o maior score do próximo
-    ano. O peso é sempre o da composição para revisão.
-    """
-    fichas = {str(p["tk"]).upper().replace(".SA", ""): p for p in proximos_uniq or []}
-    por_chave = {(r.get("setor") or "Não classificado", r.get("subsetor"),
-                  r.get("segmento")): r for r in resultados or []}
-    melhor_seg: dict[str, tuple[float, dict]] = {}
-    for res in resultados or []:
-        for tk, score in (res.get("score_proximo") or {}).items():
-            chave = str(tk).upper().replace(".SA", "")
-            try:
-                valor = float(score)
-            except (TypeError, ValueError):
-                continue
-            if not np.isfinite(valor):
-                continue
-            if chave not in melhor_seg or valor > melhor_seg[chave][0]:
-                melhor_seg[chave] = (valor, res)
-
-    _ctk = "ticker" if df_set is not None and "ticker" in df_set.columns else None
-    itens: list[dict] = []
-    for row in proposal.get("items") or []:
-        tk = str(row.get("ticker") or "").upper().replace(".SA", "")
-        peso = float(row.get("weight") or 0.0)
-        if not tk or peso <= 0:
-            continue
-        if tk in fichas:
-            item = dict(fichas[tk])
-        else:
-            # O segmento de onde a composição tirou o ticker manda; o de maior
-            # score só vale para proposta montada sem essa informação.
-            res = por_chave.get((row.get("setor"), row.get("subsetor"), row.get("segmento")))
-            if res is not None and row.get("score_segmento") is not None:
-                score = float(row["score_segmento"])
-            else:
-                score, res = melhor_seg.get(
-                    tk, (float(row.get("score_segmento") or 0.0), {}))
-            nome = tk
-            if _ctk and "nome_empresa" in df_set.columns:
-                _n = df_set.loc[df_set[_ctk] == tk, "nome_empresa"]
-                if not _n.empty and isinstance(_n.iloc[0], str):
-                    nome = _n.iloc[0][:24]
-            item = {
-                "tk": tk, "nome": nome, "score": score,
-                "score_sem_par": bool(res.get("score_sem_par")) if res else False,
-                "setor": res.get("setor") or row.get("setor"),
-                "subsetor": res.get("subsetor"),
-                "segmento": res.get("segmento"),
-                "alpha_selic": _margem_pct(res.get("val_est_oos", 0.0),
-                                           res.get("val_selic_oos", 0.0)) if res else 0.0,
-                "alpha_ew": _margem_pct(res.get("val_est_oos", 0.0),
-                                        res.get("val_ew_oos", 0.0)) if res else 0.0,
-                "rank_score": _rank_ticker(res.get("score_proximo") or {}, tk) if res else None,
-            }
-        item["peso"] = peso
-        itens.append(item)
-    return itens
 
 
 def _barrado_inteligencia(tk: str, setor: str | None) -> bool:

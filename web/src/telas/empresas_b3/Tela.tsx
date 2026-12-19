@@ -1,3 +1,4 @@
+import { useRota } from "@/lib/rota"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -17,21 +18,22 @@ const borda = { borderColor: "var(--borda)" }
 function Conteudo({ d: inicial }: { d: SetoresB3 }) {
   // Cabeçalho, avisos, detalhes e cards vêm da mesma resposta, também depois do "Mostrar mais".
   const [d, trocar] = useRespostaAtual(inicial)
+  const criacao = useRota().params.get("aba") === "criacao"
+  const metadados = d.metadados.filter(m => m.valor && m.rotulo !== "Mercado")
   return (
     <div className="space-y-4">
       <header>
         <h2 className="text-xl font-semibold">{d.titulo}</h2>
-        <p className="text-sm" style={suave}>{d.subtitulo}</p>
-        <div className="mt-2 flex flex-wrap gap-2 text-xs">
-          {d.metadados.filter((m) => m.valor).map((m) => (
+        {!criacao && <p className="text-sm" style={suave}>{d.subtitulo}</p>}
+        {!criacao && metadados.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">
+          {metadados.map((m) => (
             <span key={m.rotulo} className="rounded-full border px-3 py-1" style={borda}>
               {m.rotulo}: <strong>{m.valor}</strong>
             </span>
           ))}
-        </div>
-        <p className="mt-2 text-xs" style={suave}>{d.nota}</p>
+        </div>}
       </header>
-      <Avisos avisos={d.avisos} />
+      <Avisos avisos={d.avisos.filter(aviso => !aviso.startsWith("Fundamentos com trimestre defasado:"))} />
       <Abas rotulo="Empresas B3" abas={[
         { id: "setores", rotulo: "🏢 Empresas por Setor",
           conteudo: <div className="pt-4"><GradeSetores dados={d} aoCarregar={trocar} maisCards={buscarSetoresB3} /></div> },
@@ -40,7 +42,7 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
         { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <AbaAvaliacaoB3 /> },
         { id: "carteira20", rotulo: "📒 Carteira 20", conteudo: <AbaCarteira20B3 /> },
       ]} />
-      <DetalhesTecnicos detalhes={d.detalhes} />
+      {!criacao && <DetalhesTecnicos detalhes={d.detalhes} />}
     </div>
   )
 }

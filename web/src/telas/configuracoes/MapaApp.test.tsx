@@ -125,16 +125,13 @@ describe("Mapa do App", () => {
 })
 
 describe("Tela de Configurações", () => {
-  it("abre com o cabeçalho, as abas na ordem do Streamlit e o aviso do que falta migrar", async () => {
+  it("abre com o cabeçalho, as abas na ordem do Streamlit sem os textos introdutórios", async () => {
     mockarApi({ mapa, confianca: { faixas: { alta: 75, media: 55 }, validade_dias: 7, sem_afirmacao: [], medicao: null } })
     render(<TelaConfiguracoes />)
     expect(screen.getByRole("heading", { name: "Central de Configurações" })).toBeInTheDocument()
-    const aviso = screen.getByText(/já importam pela web/).textContent ?? ""
-    expect(aviso).toContain("As abas Geral, Atualização de dados, Dados de mercado, Banco de dados e Segurança gravam")
-    // Todas as importações da Atualização de dados já gravam pela web.
-    expect(aviso).toContain("a fatura do cartão, o extrato bancário, o extrato da empresa (CNPJ) e os arquivos de investimentos já importam pela web")
-    expect(aviso).not.toContain("Streamlit")
-    for (const migrada of ["Grau de Confiança", "Restrições", "Documentação", "atualizam", "criam tabelas"]) expect(aviso).not.toContain(migrada)
+    expect(screen.queryByText(/Importações, atualização de dados e integridade/)).toBeNull()
+    expect(screen.queryByText(/já importam pela web/)).toBeNull()
+    expect(screen.queryByText(/As abas Geral, Atualização de dados/)).toBeNull()
     expect(screen.getAllByRole("tab").map((a) => a.getAttribute("aria-label"))).toEqual(["⚙️ Geral", "🎯 Grau de Confiança", "🧭 Restrições", "🔁 Atualização de dados", "🔄 Dados de mercado", "🗄️ Banco de dados", "🔒 Segurança", "🗺️ Mapa do App", "📚 Documentação"])
     fireEvent.click(screen.getByRole("tab", { name: "🗺️ Mapa do App" }))
     expect(await screen.findByTestId("mapa-telas")).toBeInTheDocument()

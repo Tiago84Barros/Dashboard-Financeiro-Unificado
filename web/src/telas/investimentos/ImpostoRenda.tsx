@@ -153,6 +153,16 @@ function Apuracao({ a }: { a: ApuracaoIR }) {
 
 function Conteudo({ p, gravar }: { p: ImpostoRendaPayload; gravar: (v: string) => void }) {
   const t = p.tela
+  const avisos: string[] = []
+  const detalhes = [...p.detalhes]
+  for (const aviso of p.avisos) {
+    if (/^Venda de .+ sem custo de aquisição conhecido\.$/.test(aviso) ||
+        aviso.startsWith("Evento da Movimentação não aplicado:")) {
+      detalhes.push(aviso)
+    } else {
+      avisos.push(aviso)
+    }
+  }
   return (
     <div className="space-y-4">
       <header>
@@ -170,8 +180,8 @@ function Conteudo({ p, gravar }: { p: ImpostoRendaPayload; gravar: (v: string) =
           {t.apuracao && <Apuracao a={t.apuracao} />}
         </>
       )}
-      <Avisos avisos={p.avisos} />
-      <DetalhesTecnicos detalhes={p.detalhes} />
+      <Avisos avisos={avisos} />
+      <DetalhesTecnicos detalhes={detalhes} />
     </div>
   )
 }

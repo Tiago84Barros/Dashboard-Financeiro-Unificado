@@ -9,7 +9,6 @@
  */
 import { useState } from "react"
 import { KpiCard } from "@/kit/KpiCard"
-import { TextoSimples } from "@/kit/TextoSimples"
 import type { Tom } from "@/types"
 import {
   type ArquivoLido, buscarInvestimentos, importarLoteInvestimentos, importarNomad, recalcularCarteira,
@@ -135,8 +134,8 @@ type Enviar = (arquivos: ArquivoLido[]) => Promise<Resultado>
 /** Ocupação compartilhada: uma gravação por vez em toda a aba, como o rerun do Streamlit. */
 interface Ocupacao { ocupado: string | null; ocupar: (id: string | null) => void }
 
-function BlocoArquivos({ id, titulo, explicacao, extensoes, maxArquivos, tela, assunto, enviar, oc }: {
-  id: string; titulo: string; explicacao: string; extensoes: string[]; maxArquivos: number
+function BlocoArquivos({ id, titulo, extensoes, maxArquivos, tela, assunto, enviar, oc }: {
+  id: string; titulo: string; extensoes: string[]; maxArquivos: number
   tela: InvestimentosTela; assunto: (n: number) => string; enviar: Enviar; oc: Ocupacao
 }) {
   const [arquivos, setArquivos] = useState<File[]>([])
@@ -185,7 +184,6 @@ function BlocoArquivos({ id, titulo, explicacao, extensoes, maxArquivos, tela, a
   return (
     <section className="space-y-2 rounded-lg border p-3" style={{ borderColor: "var(--borda)" }}>
       <p className="text-sm font-semibold">{titulo}</p>
-      <div style={estiloSuave}><TextoSimples texto={explicacao} /></div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block text-sm">
           <span className="sr-only">{rotulo}</span>
@@ -253,15 +251,15 @@ function Fluxo({ tela }: { tela: InvestimentosTela }) {
       {!tela.tem_dono && (
         <MostraRecado recado={{ tom: "alerta", texto: "O servidor não tem dono configurado; a importação e o recálculo ficam desligados." }} />
       )}
-      <BlocoArquivos id="b3" titulo={b3.titulo} explicacao={b3.explicacao} extensoes={b3.extensoes}
+      <BlocoArquivos id="b3" titulo={b3.titulo} extensoes={b3.extensoes}
                      maxArquivos={tela.max_arquivos_lote} tela={tela} oc={oc}
                      assunto={(n) => plural(n, "Importando arquivo da B3…", `Importando ${n} arquivos da B3…`)}
                      enviar={lote("b3")} />
-      <BlocoArquivos id="tesouro" titulo={tesouro.titulo} explicacao={tesouro.explicacao} extensoes={tesouro.extensoes}
+      <BlocoArquivos id="tesouro" titulo={tesouro.titulo} extensoes={tesouro.extensoes}
                      maxArquivos={tela.max_arquivos_lote} tela={tela} oc={oc}
                      assunto={(n) => plural(n, "Importando arquivo do Tesouro Direto…", `Importando ${n} arquivos do Tesouro Direto…`)}
                      enviar={lote("tesouro")} />
-      <BlocoArquivos id="nomad" titulo={tela.nomad.titulo} explicacao={tela.nomad.explicacao} extensoes={tela.nomad.extensoes}
+      <BlocoArquivos id="nomad" titulo={tela.nomad.titulo} extensoes={tela.nomad.extensoes}
                      maxArquivos={tela.max_arquivos_nomad} tela={tela} oc={oc}
                      assunto={(n) => plural(n, `Importando ${tela.nomad.titulo}…`, `Importando ${n} arquivos — ${tela.nomad.titulo}…`)}
                      enviar={nomad} />

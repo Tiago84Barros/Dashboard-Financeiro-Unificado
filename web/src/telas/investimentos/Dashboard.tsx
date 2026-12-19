@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from "react"
 import { Cartao } from "@/kit/Cartao"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -11,11 +12,24 @@ import { moeda } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { buscarDashboard } from "./api"
 import { Correlacao } from "./Correlacao"
-import { Macro } from "./Macro"
+import { DependenciasMacro, Macro } from "./Macro"
 import { valorKpi } from "./valorKpi"
 import type { DashboardInvest, Evolucao } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
+
+function AnaliseExpansivel({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const [carregada, setCarregada] = useState(false)
+  return (
+    <details className="rounded-xl border" style={{ borderColor: "var(--borda)" }}
+             onToggle={e => { if (e.currentTarget.open) setCarregada(true) }}>
+      <summary className="cursor-pointer rounded-xl px-4 py-3 font-semibold" style={{ background: "var(--cartao)" }}>
+        {titulo}
+      </summary>
+      {carregada && <div className="px-4 pb-4">{children}</div>}
+    </details>
+  )
+}
 
 function EvolucaoGrafico({ evolucao }: { evolucao: Evolucao }) {
   if (evolucao.tipo === "snapshots") {
@@ -108,7 +122,14 @@ function Conteudo({ dash }: { dash: DashboardInvest }) {
       </Secao>
 
       <Macro />
-      <Correlacao />
+      <div className="mt-4 space-y-3">
+        <AnaliseExpansivel titulo="Dependências macro e ativos expostos">
+          <DependenciasMacro />
+        </AnaliseExpansivel>
+        <AnaliseExpansivel titulo="Correlação entre ativos e relações entre os pares">
+          <Correlacao />
+        </AnaliseExpansivel>
+      </div>
 
       <Avisos avisos={dash.avisos} />
     </>
