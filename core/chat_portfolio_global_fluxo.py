@@ -37,14 +37,9 @@ from core.portfolio_global_bl import alvo_do_motor_bl, ler_restricoes_da_politic
 _log = logging.getLogger(__name__)
 
 TITULO = "💬 Converse com a IA sobre este patrimônio"
-INTRO = (
-    "A IA responde só com os dados do app. Os da tela: composição, alvo x "
-    "real, concentração, múltiplos, risco, correlação, papel estratégico, "
-    "as recomendações do motor e o ajuste macro que as mudou. Os lidos na "
-    "hora da pergunta: macro, noticiário e o detalhe do armazém (liquidez, "
-    "trimestres, proventos) dos ativos. A IA não busca nada na web. Onde o "
-    "dado falta, ela diz que falta."
-)
+# Sem texto de abertura: a explicação do escopo permanece no contexto e nas
+# travas da resposta, mas não ocupa a interface do chat.
+INTRO = ""
 PLACEHOLDER = "Pergunte sobre a alocação, o risco ou as recomendações…"
 ESPERA = "Consultando os dados do patrimônio consolidado…"
 CONTEXTO_FALHA = "chat do Portfólio Global"

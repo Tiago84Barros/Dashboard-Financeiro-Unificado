@@ -2,7 +2,6 @@ import { useState } from "react"
 import { useDados } from "@/hooks/useDados"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Abas } from "@/kit/Abas"
-import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
@@ -15,7 +14,7 @@ import { Aporte } from "./Aporte"
 import { BlackLitterman } from "./BlackLitterman"
 import { EditorAlocacao } from "./EditorAlocacao"
 import { Recomendacoes } from "./Recomendacoes"
-import type { AlocacaoPg, AlvoMotor, AtivoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
+import type { AlocacaoPg, AlvoMotor, AtivoPg, CartaoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
@@ -101,13 +100,29 @@ function Composicao({ c }: { c: LeituraPg["composicao"] }) {
   )
 }
 
+/** Os Top N são apenas percentuais-resumo; não precisam da altura dos KPIs analíticos. */
+function CartoesTop({ cartoes }: { cartoes: CartaoPg[] }) {
+  return (
+    <div data-testid="top" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {cartoes.map((c) => (
+        <div key={c.id} data-testid={`kpi-top-${c.id}`} title={c.ajuda}
+             className="rounded-lg border px-3 py-2"
+             style={{ background: "var(--cartao)", ...borda, borderLeft: `4px solid ${c.cor}` }}>
+          <div className="text-[0.68rem] uppercase tracking-wide" style={suave}>{c.titulo}</div>
+          <div className="mt-0.5 text-xl font-bold">{c.valor}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Leitura({ l }: { l: LeituraPg }) {
   return (
     <>
       <Secao titulo="Concentração">
         <Cartoes id="concentracao" cartoes={l.concentracao} colunas="sm:grid-cols-3 lg:grid-cols-5" />
         {l.top_n.length > 0 && (
-          <div className="mt-3"><Cartoes id="top" cartoes={l.top_n} colunas="sm:grid-cols-3" /></div>
+          <div className="mt-3"><CartoesTop cartoes={l.top_n} /></div>
         )}
       </Secao>
       <Secao titulo="Métricas do patrimônio">
@@ -143,36 +158,47 @@ function ChatPortfolioGlobal({ conversa, versao, alvo }: TelaDoChat & { alvo: Al
   )
 }
 
-interface PropsConteudo { p: PortfolioGlobal; aoTrocarAlvo: (a: AlvoMotor) => void; aporte: number; aoMudarAporte: (v: number) => void }
+interface PropsConteudo {
+  p: PortfolioGlobal
+  aoTrocarAlvo: (a: AlvoMotor) => void
+  aporte: number
+  aoMudarAporte: (v: number) => void
+}
 
 function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
   return (
-    <div className="space-y-4">
-      {p.info && <p role="status" className="rounded-lg border px-3 py-2 text-sm" style={borda}>{p.info}</p>}
-      {p.alocacao && <Alocacao a={p.alocacao} />}
-      {p.leitura && <Leitura l={p.leitura} />}
-      {p.analise && (
-        <>
-          <h3 className="pt-2 text-lg font-semibold">Correlação, fatores e risco</h3>
-          <Analise a={p.analise} />
-        </>
-      )}
-      {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
-      {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} />}
-      {/* Como no Streamlit: o plano de aporte só aparece quando há carteiras-modelo para ler. */}
-      {p.leitura && <Aporte aporte={aporte} aoMudarAporte={aoMudarAporte} />}
-      {/* Como no Streamlit, o chat fecha a análise. */}
-      {p.avisos.length > 0 && (
-        // Lista recolhida, como na Inteligência: cada seção já mostra "—" no lugar do dado que faltou.
-        <details className="rounded-lg border" style={borda}>
-          <summary className="cursor-pointer px-3 py-2 text-sm" style={{ color: "var(--cor-alerta)" }}>
-            ⚠️ Dados que faltaram nesta análise ({p.avisos.length})
-          </summary>
-          <div className="px-3 pb-3"><Avisos avisos={p.avisos} /></div>
-        </details>
-      )}
-      <DetalhesTecnicos detalhes={p.detalhes} />
-    </div>
+    <>
+      <Abas rotulo="Seções do Portfólio Global" nome="secao_portfolio" abas={[
+      {
+        id: "visao",
+        rotulo: "📊 Visão geral",
+        conteudo: <div className="space-y-4">
+          {p.info && <p role="status" className="rounded-lg border px-3 py-2 text-sm" style={borda}>{p.info}</p>}
+          {p.alocacao && <Alocacao a={p.alocacao} />}
+          {p.leitura && <Leitura l={p.leitura} />}
+        </div>,
+      },
+      {
+        id: "estrategia",
+        rotulo: "⚖️ Risco e estratégia",
+        conteudo: <div className="space-y-4">
+          {p.analise && <><h3 className="text-lg font-semibold">Correlação, fatores e risco</h3><Analise a={p.analise} /></>}
+          {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
+          {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} />}
+        </div>,
+      },
+      {
+        id: "aporte",
+        rotulo: "💰 Aportes",
+        conteudo: p.leitura ? <Aporte aporte={aporte} aoMudarAporte={aoMudarAporte} /> : null,
+      },
+      {
+        id: "detalhes",
+        rotulo: "🔎 Detalhes",
+        conteudo: <DetalhesTecnicos detalhes={p.detalhes} />,
+      },
+      ]} />
+    </>
   )
 }
 
@@ -211,7 +237,8 @@ export function TelaPortfolioGlobal() {
         </div>
       )}
       <EditorAlocacao aoGravar={reler} />
-      {p && <Conteudo p={p} aoTrocarAlvo={(a) => { setAlvo(a); reler() }} aporte={aporte} aoMudarAporte={setAporte} />}
+      {p && <Conteudo p={p} aoTrocarAlvo={(a) => { setAlvo(a); reler() }}
+                        aporte={aporte} aoMudarAporte={setAporte} />}
       {chat && <ChatPortfolioGlobal conversa={chat.conversa} versao={chat.versao} alvo={alvo} />}
     </div>
   )

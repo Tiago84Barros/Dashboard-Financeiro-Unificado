@@ -57,10 +57,10 @@ const bl: BlackLittermanPg = {
 }
 
 describe("BlackLitterman", () => {
-  it("mostra cabeçalho, parâmetros e confiança com o texto e a ajuda da API", () => {
+  it("mostra cabeçalho, parâmetros e confiança com a ajuda da API", () => {
     render(<BlackLitterman bl={bl} />)
     expect(screen.getByRole("heading", { name: "Alocação Black-Litterman" })).toBeInTheDocument()
-    expect(screen.getByText("equilíbrio").tagName).toBe("STRONG")
+    expect(screen.queryByText("equilíbrio")).not.toBeInTheDocument()
     expect(screen.getByText("Resultado teórico.")).toBeInTheDocument()
     const delta = screen.getByTestId("kpi-bl-parametros-delta")
     expect(delta).toHaveTextContent("2,50")
