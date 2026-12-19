@@ -54,6 +54,9 @@ function Metodologia({ m }: { m: DesempenhoInvest["metodologia"] }) {
 }
 
 function Conteudo({ d }: { d: DesempenhoInvest }) {
+  const [categoria, setCategoria] = useState<string | null>(null)
+  const cartoes = categoria ? d.cartoes.filter((c) => c.nome === categoria) : d.cartoes
+  const series = categoria ? d.series.filter((s) => s.nome === categoria) : d.series
   return (
     <>
       {d.subtitulo && <p className="mb-3 text-sm" style={suave}>{d.subtitulo}</p>}
@@ -62,11 +65,28 @@ function Conteudo({ d }: { d: DesempenhoInvest }) {
         <p className="mt-2 text-sm" style={{ color: "var(--cor-info)" }}>{d.vazio}</p>
       ) : (
         <>
+          {d.series.length > 1 && (
+            <div role="group" aria-label="Categoria do desempenho" className="mb-3 flex flex-wrap items-center gap-1">
+              <span className="mr-1 text-xs" style={suave}>Categoria</span>
+              <button type="button" aria-pressed={categoria === null} onClick={() => setCategoria(null)}
+                      className="rounded-md border px-2.5 py-1 text-sm"
+                      style={{ ...estiloCampo, ...(categoria === null ? { borderColor: "var(--cor-info)", fontWeight: 600 } : {}) }}>
+                Todas
+              </button>
+              {d.series.map((s) => (
+                <button key={s.nome} type="button" aria-pressed={categoria === s.nome} onClick={() => setCategoria(s.nome)}
+                        className="rounded-md border px-2.5 py-1 text-sm"
+                        style={{ ...estiloCampo, ...(categoria === s.nome ? { borderColor: "var(--cor-info)", fontWeight: 600 } : {}) }}>
+                  {s.nome}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {d.cartoes.map((c) => <Cartao key={c.pos} c={c} />)}
+            {cartoes.map((c) => <Cartao key={c.pos} c={c} />)}
           </div>
           <div className="mt-4">
-            <GraficoLinhasTempo key={d.periodo} series={d.series} pontos={d.pontos}
+            <GraficoLinhasTempo key={`${d.periodo}-${categoria ?? "todas"}`} series={series} pontos={d.pontos}
                                 rotulo="Retorno acumulado por categoria" />
           </div>
           <p className="mt-2 text-xs" style={suave}>{d.rodape}</p>

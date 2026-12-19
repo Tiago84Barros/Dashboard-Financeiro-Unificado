@@ -434,15 +434,18 @@ export const desempenhoFixture: DesempenhoInvest = {
       sparkline: { pontos: [[0, 28], [50, 15], [100, 2]], zero_y: null } },
     { pos: 2, nome: "FIIs", cor: "#00C896", retorno: -5, retorno_texto: "-5,0%", tom: "negativo", meta: "desde 01/01/26 · 1/1 ativos",
       sparkline: { pontos: [[0, 2], [50, 20], [100, 28]], zero_y: 10 } },
+    { pos: 3, nome: "Empresas Americanas", cor: "#F5B700", retorno: 8, retorno_texto: "+8,0%", tom: "positivo", meta: "desde 01/01/26 · 1/1 ativos",
+      sparkline: { pontos: [[0, 20], [50, 16], [100, 8]], zero_y: 10 } },
   ],
   series: [
     { nome: "Ações Brasil", cor: "#4A9EFF", visivel: true, final_texto: "+20,0%" },
     { nome: "FIIs", cor: "#00C896", visivel: true, final_texto: "-5,0%" },
+    { nome: "Empresas Americanas", cor: "#F5B700", visivel: true, final_texto: "+8,0%" },
   ],
   pontos: [
-    { data: "2026-01-02", valores: { "Ações Brasil": 0, FIIs: 0 }, textos: { "Ações Brasil": "+0,00%", FIIs: "+0,00%" } },
-    { data: "2026-06-01", valores: { "Ações Brasil": 10, FIIs: -2 }, textos: { "Ações Brasil": "+10,00%", FIIs: "-2,00%" } },
-    { data: "2026-12-01", valores: { "Ações Brasil": 20, FIIs: -5 }, textos: { "Ações Brasil": "+20,00%", FIIs: "-5,00%" } },
+    { data: "2026-01-02", valores: { "Ações Brasil": 0, FIIs: 0, "Empresas Americanas": 0 }, textos: { "Ações Brasil": "+0,00%", FIIs: "+0,00%", "Empresas Americanas": "+0,00%" } },
+    { data: "2026-06-01", valores: { "Ações Brasil": 10, FIIs: -2, "Empresas Americanas": 4 }, textos: { "Ações Brasil": "+10,00%", FIIs: "-2,00%", "Empresas Americanas": "+4,00%" } },
+    { data: "2026-12-01", valores: { "Ações Brasil": 20, FIIs: -5, "Empresas Americanas": 8 }, textos: { "Ações Brasil": "+20,00%", FIIs: "-5,00%", "Empresas Americanas": "+8,00%" } },
   ],
   eventos: [
     { data: "2026-03-01", rotulo: "Evento A", descricao: "Evento A — descrição sintética A", tom: "alerta" },
