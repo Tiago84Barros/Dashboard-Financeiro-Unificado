@@ -284,22 +284,30 @@ function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba:
   const filtros = { situacao, periodo, agrup, ativos: ativos === null ? null : marcados }
   return (
     <Secao titulo={titulo} subtitulo={subtitulo}>
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+      <div className="mt-4 space-y-4 rounded-xl border p-4" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(11rem,1fr)_minmax(0,1fr)]">
+        <div className="[&_[role=group]>span]:w-full [&_[role=group]>span]:mb-1">
         <Botoes rotulo="Situação" valor={situacaoExibida} aoEscolher={gravarSituacao}
                 opcoes={base.situacoes.map((s) => ({ valor: s, rotulo: s, desabilitada: base.carteira_indisponivel && s !== "Todos" }))} />
+        </div>
         <label className="flex flex-col gap-1 text-xs" style={suave}>
           Período
           <select value={periodo} onChange={(ev) => gravarPeriodo(ev.target.value)} className="rounded-md border px-2 py-1.5 text-sm" style={estiloCampo}>
             {periodos.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </label>
+        <div className="[&_[role=group]>span]:w-full [&_[role=group]>span]:mb-1">
         <Botoes rotulo="Agrupar" valor={agrup} aoEscolher={gravarAgrup}
                 opcoes={[{ valor: "Anual", rotulo: "Anual", desabilitada: anoEscolhido }, { valor: "Mensal", rotulo: "Mensal" }]} />
+        </div>
+        </div>
+        <div className="border-t pt-3" style={{ borderColor: "var(--borda)" }}>
         <Botoes rotulo="Gráfico" valor={grafico} aoEscolher={gravarGrafico}
                 opcoes={[{ valor: "lado", rotulo: "Barras lado a lado" }, { valor: "empilhado", rotulo: "Barras empilhadas" }, { valor: "linhas", rotulo: "Linhas" }]} />
-      </div>
-      <div className="mt-3 flex">
+        </div>
+        <div className="border-t pt-3" style={{ borderColor: "var(--borda)" }}>
         <ListaAtivos opcoes={opcoes} marcados={marcados} aoMudar={mudarAtivos} />
+        </div>
       </div>
       <CarregaDados buscar={() => buscarProventosAtivo(filtros)} chave={JSON.stringify(filtros)}>
         {(d) => (
