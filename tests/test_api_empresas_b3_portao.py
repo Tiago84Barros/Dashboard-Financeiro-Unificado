@@ -361,3 +361,42 @@ def test_web_e_tela_antiga_marcam_quem_entra_sem_parecer():
     for arquivo in ("api/empresas_b3_criacao.py", "views/portfolio_b3.py"):
         corpo = (raiz / arquivo).read_text(encoding="utf-8")
         assert corpo.count("marcar_entradas_sem_parecer(") == 1, arquivo
+
+
+def test_ranking_sem_vetados_tira_so_os_vetados():
+    ranked = [("AAAA3", 3.0), ("bbbb3", 2.0), ("CCCC3", 1.0)]
+    assert lider.ranking_sem_vetados(ranked, frozenset()) == ranked
+    assert lider.ranking_sem_vetados(ranked, frozenset({"BBBB3"})) == [
+        ("AAAA3", 3.0), ("CCCC3", 1.0)]
+
+
+def test_troca_da_ia_nunca_traz_quem_a_inteligencia_barrou(monkeypatch):
+    """Codex no #993: a Inteligência troca AAAA3 por BBBB3; se a IA vetar
+    BBBB3, o ranking da troca da IA já não tem AAAA3."""
+    import pandas as pd
+
+    def _intel(selecionados, ranked, guarda, pesos, seg, log, **_k):
+        log["vetados"].append({"tk": "AAAA3", "segmento": seg,
+                               "limite": "Não aportar", "motivo": "teste"})
+        log["substituicoes"].append({"entra": "BBBB3", "sai": "AAAA3",
+                                     "segmento": seg})
+        return ["BBBB3"]
+
+    vistos: list = []
+
+    def _gate(sel, rk, pp, lbl):
+        vistos.append((list(sel), [t for t, _ in rk]))
+        return []
+
+    monkeypatch.setattr(lider, "aplicar_portao_inteligencia", _intel)
+    aprovados = [{"score_proximo": {"AAAA3": 3.0, "BBBB3": 2.0, "CCCC3": 1.0},
+                  "pesos_prox": {"AAAA3": 1.0}, "setor": "Energia",
+                  "segmento": "Geração"}]
+    itens = lider.selecionar_por_segmento(
+        aprovados, entry_guard={}, df_mult_todos=pd.DataFrame(),
+        df_set=pd.DataFrame(), taxa_selic_aa=0.1, ano_atual=2026,
+        max_anos_lid=3, piso_ativo=False, piores_nf=None,
+        avaliador_intel=lambda tk, setor: None, logs=lider.LogsLider(),
+        gate_quali=_gate)
+    assert itens == []
+    assert vistos == [(["BBBB3"], ["BBBB3", "CCCC3"])]

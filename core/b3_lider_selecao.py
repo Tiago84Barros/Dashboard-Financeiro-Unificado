@@ -61,6 +61,18 @@ def vetados_do_gate(log: dict | None) -> frozenset[str]:
                      for v in (log or {}).get("vetados", []) if v.get("tk"))
 
 
+def ranking_sem_vetados(ranked: list[tuple[str, float]],
+                        vetados: frozenset[str]) -> list[tuple[str, float]]:
+    """O ranking do segmento sem os tickers de ``vetados``.
+
+    O portão de LLM troca o vetado pelo próximo do ranking que recebe. Se
+    esse ranking ainda tiver quem a Inteligência dos Ativos barrou, a troca
+    da IA desfaz o portão da Inteligência (Codex no #993)."""
+    if not vetados:
+        return list(ranked)
+    return [(t, s) for t, s in ranked if str(t).upper() not in vetados]
+
+
 MOTIVO_ENTROU_POR_CORRELACAO = "entrou pela troca por correlação, sem parecer da IA"
 
 
@@ -492,8 +504,13 @@ def selecionar_por_segmento(
             exclui_extra=barra_nf,
         )
 
+        # O ranking que o portão de LLM usa para trocar não tem quem a
+        # Inteligência barrou: a troca da IA não desfaz o portão anterior.
         if gate_quali is not None:
-            selecionados = gate_quali(selecionados, ranked_prox, pesos_p, seg_label)
+            selecionados = gate_quali(
+                selecionados,
+                ranking_sem_vetados(ranked_prox, vetados_do_gate(intel_log)),
+                pesos_p, seg_label)
 
         for tk in selecionados:
             score = score_prox.get(tk, 0.0)
