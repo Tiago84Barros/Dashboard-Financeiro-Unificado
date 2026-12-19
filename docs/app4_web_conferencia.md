@@ -7,10 +7,21 @@ medir se ela responde mais rápido.
 tabelas em branco. Preencha uma cópia fora do repositório (planilha ou nota
 pessoal) e não cole o resultado no PR.
 
+**Situação atual (19/12/2026).** A migração terminou. Desde 14/12/2026 a web
+é a versão principal e o Streamlit só abre como modo legado. As gravações
+também passaram para a web. Ficaram de fora, por decisão: A pagar e receber,
+IPCA Pessoal v1 e a importação de planilha da aba Banco de dados, que gravava
+em tabelas antigas que nenhuma tela lê. Cada seção abaixo diz o que a web
+fazia **na etapa em que foi conferida**. Frases como "continua só no
+Streamlit" e os avisos citados nessas seções valem para aquela etapa, não
+para hoje.
+
 ## Preparo
 
 1. Use o mesmo usuário e o mesmo `.env` nas duas versões.
-2. Abra o Streamlit: `streamlit run app.py`.
+2. Abra o Streamlit no modo legado: defina `APP4_STREAMLIT_LEGADO=1` e rode
+   `streamlit run app.py`. Sem essa variável ele só mostra o aviso de que
+   foi desligado.
 3. Abra o web: `py -3.12 scripts/dev_web.py` e acesse
    http://127.0.0.1:5173.
 4. Deixe as duas janelas lado a lado, na mesma tela (Dashboard Geral) e no
