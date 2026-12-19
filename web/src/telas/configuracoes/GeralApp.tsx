@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from "react"
+import { Fragment, useId, useState, type ReactNode } from "react"
 import { useDados, type Estado } from "@/hooks/useDados"
 import { CarregaDados } from "@/kit/CarregaDados"
 import {
@@ -7,8 +7,34 @@ import {
 } from "./api"
 import { EVENTO_SECOES } from "./eventos"
 import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
-import { Bloco, type Recado } from "./ui"
+import { MostraRecado, type Recado } from "./ui"
 import type { Categorias, Geral, Memoria, Orcamento, RespostaGravacao, Secoes, TipoCategoria } from "./tipos"
+
+function Bloco({ indice, titulo, descricao, recado, children }: {
+  indice: string; titulo: string; descricao: string; recado?: Recado; children: ReactNode
+}) {
+  const [aberto, setAberto] = useState(false)
+  const painel = useId()
+  return (
+    <section className="rounded-xl border p-4" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
+      <h3 className="text-lg font-semibold">
+        <button type="button" aria-expanded={aberto} aria-controls={painel}
+                onClick={() => setAberto(!aberto)} className="flex w-full items-center justify-between text-left">
+          <span>
+            <span aria-hidden="true" className="block text-xs font-semibold" style={estiloSuave}>{indice}</span>
+            {titulo}
+          </span>
+          <span aria-hidden="true" style={estiloSuave}>{aberto ? "▾" : "▸"}</span>
+        </button>
+      </h3>
+      <div id={painel} hidden={!aberto} className="mt-3 space-y-3">
+        <p className="text-sm" style={estiloSuave}>{descricao}</p>
+        <MostraRecado recado={recado ?? null} />
+        {children}
+      </div>
+    </section>
+  )
+}
 
 /** O recado mora na aba, não no bloco: depois de gravar, o bloco relê e renasce. */
 interface Gravador { aoGravar: () => void; recado: Recado; setRecado: (r: Recado) => void }
