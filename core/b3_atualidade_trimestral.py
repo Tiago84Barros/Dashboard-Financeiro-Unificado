@@ -22,7 +22,8 @@ aviso.
 
 **De quando é o score.** A métrica TTM não carrega o trimestre em que foi
 calculada (``year=0, quarter=0`` na chave). Mas ``Margem_Liquida`` pelo método
-``net_income/revenue`` é a razão entre as somas de quatro trimestres
+``net_income/revenue`` (com ou sem o sufixo de procedência
+``|balanco=...|versao=...``, gravado desde 29/11/2026) é a razão entre as somas de quatro trimestres
 consecutivos, e só uma janela reproduz o valor gravado. Validado no armazém
 local em 04/10/2026, onde métrica e demonstração vêm da mesma base: 363 de 368
 tickers casaram na janela que termina no último trimestre do próprio ticker. Os
@@ -298,7 +299,11 @@ def ler_series_e_margens(conn, desde: int, ticker: str | None = None
     margens = {str(tk): float(v) for tk, v in conn.execute(text(
         "SELECT ticker, metric_value FROM market.calculated_metrics "
         "WHERE period = 'ttm' AND metric_name = 'Margem_Liquida' "
-        "AND calculation_method = 'net_income/revenue' "
+        # Desde 29/11/2026 o reprocess grava a procedência no método:
+        # ``net_income/revenue|balanco=AAAA-MM-DD|versao=...``. A igualdade
+        # exata só casava 14 ETFs fósseis, e o aviso media 5 scores.
+        "AND (calculation_method = 'net_income/revenue' "
+        "     OR calculation_method LIKE 'net_income/revenue|%') "
         "AND metric_value IS NOT NULL" + filtro), params).fetchall()}
     return series, margens
 
