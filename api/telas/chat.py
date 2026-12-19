@@ -363,3 +363,18 @@ def inteligencia_relatorios_resumo(ticker: Simbolo,
     """Resumo por IA dos relatórios de um ativo: chama a LLM paga, um por vez."""
     from api.inteligencia_relatorios_ia import resumir
     return resumir(ticker, corpo.versao)
+
+
+class PedidoLeituraFit(BaseModel):
+    """A versão do contexto do ativo que a tela mostra (``fit_versao``)."""
+    model_config = ConfigDict(extra="forbid")
+    versao: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+
+
+@router.post("/inteligencia/fit/{ticker}/leitura",
+             dependencies=[Depends(exigir_token)])
+def inteligencia_fit_leitura(ticker: Simbolo, corpo: PedidoLeituraFit) -> dict:
+    """Leitura de Portfolio Fit por LLM de um ativo (etapa 4g6). Não grava
+    a foto no histórico da Inteligência, como o Streamlit faz."""
+    from api.inteligencia_fit_ia import ler
+    return ler(ticker, corpo.versao)

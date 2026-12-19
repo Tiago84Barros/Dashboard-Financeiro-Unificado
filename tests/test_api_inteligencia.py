@@ -329,7 +329,8 @@ def test_analise_detalhada_e_a_do_nucleo_sem_llm(monkeypatch, cheia):  # noqa: F
     assert all(x["fit_regras"] for x in out["detalhada"]["ativos"])
     assert [x["ticker"] for x in out["detalhada"]["ativos"]] == [
         p["ticker"] for p in CARTEIRA["posicoes"]]
-    assert out["detalhada"]["nota_portfolio_fit"] == det.NOTA_PORTFOLIO_FIT
+    assert out["detalhada"]["fit_ia"]["titulo"] == det.TITULO_FIT_IA
+    assert "nota_portfolio_fit" not in out["detalhada"]
     json.dumps(out)
 
 

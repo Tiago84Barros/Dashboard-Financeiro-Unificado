@@ -489,6 +489,8 @@ export interface AtivoDetalhadoIA {
   relatorios_ia: boolean; relatorios_versao: string | null; referencia: { titulo: string; blocos: BlocoDetalheIA[] }
   divergencia: ConfrontoAtivoIA | null; substituicao: ConfrontoAtivoIA | null
   fit_regras: FitRegrasIA | null
+  /** 4g6: versão do contexto do Portfolio Fit; null quando não há leitura por LLM a pedir. */
+  fit_versao: string | null
   avisos: string[]; detalhes: string[]
 }
 /** 4g5: botão do resumo dos relatórios por IA (a LLM roda só quando o usuário pede). */
@@ -501,7 +503,27 @@ export interface ResumoRelatoriosIA {
   grupos: { tema: string; rotulo: string; itens: string[] }[]
   atencao: string[]; lacunas: string[]; validacao: string | null; rodape: string | null; detalhes: string[]
 }
+/** 4g6: a leitura de Portfolio Fit por LLM, pronta da API (core.inteligencia_ativos_detalhe.leitura_fit). */
+export interface LeituraFitIA {
+  titulo: string; rejeitado: boolean; aviso_cenario: AvisoCenarioIA | null; detalhes: string[]
+  dimensoes: {
+    titulo: string; sub: string
+    itens: { rotulo: string; nivel: string; tom: TomConfrontoIA; fato: string; interpretacao: string }[]
+  } | null
+  conclusoes: { titulo: string; sub: string; colunas: string[]; linhas: string[][]; vazio: string } | null
+  leitura: {
+    titulo: string; tese: string; acao: string; papeis: string[]
+    textos: { titulo: string; texto: string; mudo: boolean }[]
+    listas: { titulo: string; tom: TomConfrontoIA; itens: string[] }[]
+    lacunas: string[]; vazio: string
+  } | null
+  validacao: {
+    titulo: string; rotulo: string; tom: TomConfrontoIA; destaque: boolean
+    divergencia: { titulo: string; texto: string; mudo: boolean } | null
+    numeros_sem_ancora: { titulo: string; itens: string[] } | null
+  }
+}
 export interface AnaliseDetalhadaIA {
-  titulo: string; relatorios_ia: BotaoRelatoriosIA; nota_portfolio_fit: string
+  titulo: string; relatorios_ia: BotaoRelatoriosIA; fit_ia: BotaoRelatoriosIA
   aviso_cenario: AvisoCenarioIA | null; ativos: AtivoDetalhadoIA[]
 }

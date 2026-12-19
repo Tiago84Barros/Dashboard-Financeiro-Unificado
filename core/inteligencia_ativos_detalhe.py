@@ -7,9 +7,7 @@ mesmos textos e na mesma ordem, em blocos tipados (grade, tabela, gatilhos,
 citações...). A tela da web só desenha os blocos.
 
 Tudo aqui é puro e só lê: nada grava, nada chama LLM, nenhuma função de
-lacuna é chamada. Fica de fora a leitura de Portfolio Fit por LLM, que chama
-LLM e grava a leitura; a web mostra no lugar dela uma nota de que continua
-no modo legado.
+lacuna é chamada.
 
 O resumo dos relatórios por IA (etapa 4g5) chega à web sob demanda: o
 payload diz se o botão aparece (``relatorios_ia``) e a rota de escrita
@@ -20,7 +18,14 @@ e devolve o cartão em ``resumo_relatorios``, os mesmos textos de
 O Portfolio Fit pelas regras da política entra (etapa 4g4): é o mesmo
 ``portfolio_fit.fit_por_regras`` que a tela do Streamlit desenha sempre,
 puro e sem LLM, com o aviso de revisão do cenário que o acompanha
-(``aviso_cenario``, só pelos sinais lidos dos dados).
+(``aviso_cenario``, pelos sinais lidos dos dados).
+
+A leitura de Portfolio Fit por LLM (etapa 4g6) também chega sob demanda: o
+payload diz se o botão aparece (``fit_ia``), a rota de escrita
+(``api/inteligencia_fit_ia.py``) chama ``leitura_llm.gerar`` e devolve os
+cartões em ``leitura_fit``, os mesmos textos de
+``views/inteligencia_ativos_fit``. Diferente do Streamlit, a web não grava
+a foto da leitura no histórico da Inteligência dos Ativos.
 
 O que a tela do Streamlit levaria a ``aviso_lacuna`` ou ``detalhe_tecnico``
 entra no ``Coletor`` de cada ativo. O teste de ouro
@@ -29,6 +34,7 @@ o HTML da tela do Streamlit.
 """
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterable
 
 from core import inteligencia_ativos_tela as web
@@ -60,8 +66,36 @@ RODAPE_RELATORIOS_IA = ("Leitura da IA sobre os trechos acima e o contexto "
 # As cores de ``views/inteligencia_ativos_relatorios._COR_STATUS``.
 _TOM_RESUMO = {lr.APROVADA: "info", lr.COM_RESSALVAS: "atencao",
                lr.REJEITADA: "ruim"}
-NOTA_PORTFOLIO_FIT = ("A leitura de Portfolio Fit usa IA e continua no modo "
-                      "legado; ainda não chegou à web.")
+TITULO_FIT_IA = "Leitura de Portfolio Fit por LLM"
+BOTAO_FIT_IA = "Gerar leitura de Portfolio Fit"
+BOTAO_DE_NOVO_FIT_IA = "Gerar de novo"
+ESPERA_FIT_IA = "Lendo o ativo dentro da sua carteira…"
+INDISPONIVEL_FIT_IA = "A leitura por LLM não está disponível no momento."
+AVISO_SEM_PROVEDOR_FIT = ("Leitura de Portfolio Fit por LLM indisponível: "
+                          "nenhum provedor configurado")
+FRASE_CENARIO_LLM = ("A leitura por LLM apontou fatos que contradizem o "
+                     "cenário lido dos dados.")
+TITULO_NUMEROS_SEM_ANCORA = ("Números que não estão no contexto (possível "
+                             "invenção; confira antes de usar)")
+# Os títulos e a ordem de ``views/inteligencia_ativos_fit.cartao_detalhes``.
+TEXTOS_FIT_IA = (
+    ("portfolio_impact", "Impacto na carteira"),
+    ("scenario_impact", "Impacto do cenário"),
+    ("fundamental_analysis", "Fundamentos"),
+    ("valuation_analysis", "Valuation"),
+    ("peer_analysis", "Comparação com pares"),
+    ("market_behavior", "Liquidez, retorno e volatilidade"),
+    ("reasoning_summary", "Resumo do raciocínio"))
+LISTAS_FIT_IA = (("risks", "Riscos", "atencao"),
+                 ("opportunities", "Oportunidades", "bom"),
+                 ("events_to_watch", "Eventos a acompanhar", "normal"))
+# As cores e rótulos de ``views/inteligencia_ativos_fit._COR_STATUS`` e
+# ``_ROTULO_STATUS``.
+_TOM_STATUS_FIT = {pf.APROVADA: "bom", pf.COM_RESSALVAS: "atencao",
+                   pf.REJEITADA: "ruim"}
+_ROTULO_STATUS_FIT = {pf.APROVADA: "Resposta validada",
+                      pf.COM_RESSALVAS: "Resposta validada com ressalvas",
+                      pf.REJEITADA: "Resposta rejeitada"}
 TITULO_FIT = "Portfolio Fit pelas regras da sua política"
 SUB_FIT = ("Leitura determinística: limites, alvo da classe e papel do ativo. "
            "Não olha fundamentos nem preço.")
@@ -533,12 +567,16 @@ def fit_regras(a: m.AnaliseAtivo, ctx: m.ContextoInvestidor) -> dict:
             "vazio": pf.NAO_DISPONIVEL}
 
 
-def aviso_cenario(ctx: m.ContextoInvestidor | None) -> dict | None:
-    """O ``aviso_cenario`` da tela sem leitura por LLM: só os sinais que os
-    dados publicados levantaram contra o cenário. Só avisa."""
+def aviso_cenario(ctx: m.ContextoInvestidor | None,
+                  leitura: pf.Leitura | None = None) -> dict | None:
+    """O ``aviso_cenario`` da tela: os sinais que os dados publicados
+    levantaram contra o cenário e, com a leitura por LLM, a contradição que
+    ela apontou. Só avisa."""
     from core.cenario.modelo import FRASE_REVISAO
 
     motivos = [s.texto for s in ctx.sinais_cenario] if ctx is not None else []
+    if leitura is not None and leitura.revisao_cenario:
+        motivos.append(FRASE_CENARIO_LLM)
     if not motivos:
         return None
     return {"frase": FRASE_REVISAO, "motivos": motivos, "nota": NOTA_CENARIO}
@@ -593,14 +631,125 @@ def resumo_relatorios(resumo: lr.Resumo) -> dict:
     return out
 
 
+def _texto_fit(texto: str) -> dict:
+    return {"texto": texto,
+            "mudo": texto in (pf.NAO_DISPONIVEL, pf.NAO_CONCLUSIVO)}
+
+
+def leitura_fit(leitura: pf.Leitura,
+                ctx: m.ContextoInvestidor | None = None) -> dict:
+    """Os cartões da leitura de Portfolio Fit por LLM em dados
+    (``views/inteligencia_ativos_fit``: ``cartao_dimensoes``,
+    ``cartao_conclusoes``, ``cartao_detalhes`` e ``cartao_validacao``), com o
+    ``aviso_cenario`` que a leitura atualiza. Puro: o que a tela leva a
+    ``detalhe_tecnico`` vai em ``detalhes``; as lacunas que a tela leva a
+    ``aviso_lacuna`` vão em ``lacunas``, para a tela mostrar."""
+    rejeitado = leitura.status == pf.REJEITADA
+    tom = _TOM_STATUS_FIT.get(leitura.status, "normal")
+    out: dict = {
+        "titulo": TITULO_FIT_IA, "rejeitado": rejeitado,
+        "dimensoes": None, "conclusoes": None, "leitura": None,
+        "aviso_cenario": aviso_cenario(ctx, leitura),
+        "detalhes": [],
+    }
+    if not rejeitado:
+        out["dimensoes"] = {
+            "titulo": "Três dimensões independentes",
+            "sub": ("Não existe nota geral nem ranking: fundamentos, "
+                    "valuation e adequação à carteira podem apontar para "
+                    "lados diferentes."),
+            "itens": [{"rotulo": d.rotulo, "nivel": d.rotulo_nivel,
+                       "tom": _TOM_FIT.get(d.nivel, "normal"),
+                       "fato": d.fato, "interpretacao": d.interpretacao}
+                      for d in leitura.dimensoes]}
+        out["conclusoes"] = {
+            "titulo": "Conclusões",
+            "sub": ("Cada linha separa o dado, a leitura dele, o que muda "
+                    "para a sua carteira e o que considerar."),
+            "colunas": ["Fato", "Interpretação", "Impacto na carteira",
+                        "Ação a considerar"],
+            "linhas": [[c.fato, c.interpretacao, c.impacto, c.acao]
+                       for c in leitura.conclusoes],
+            "vazio": pf.NAO_CONCLUSIVO}
+        out["leitura"] = {
+            "titulo": "Leitura completa",
+            "tese": pf.TESE.get(leitura.tese, leitura.tese),
+            "acao": leitura.rotulo_acao,
+            "papeis": [m.PAPEIS.get(p, p) for p in leitura.papeis],
+            "textos": [{"titulo": t, **_texto_fit(
+                leitura.textos.get(c, pf.NAO_DISPONIVEL))}
+                for c, t in TEXTOS_FIT_IA],
+            "listas": [{"titulo": t, "tom": tl,
+                        "itens": list(leitura.listas.get(c, ()))}
+                       for c, t, tl in LISTAS_FIT_IA],
+            "lacunas": list(leitura.listas.get("data_gaps", ())),
+            "vazio": pf.NAO_DISPONIVEL}
+    out["validacao"] = {
+        "titulo": "Validação da resposta",
+        "rotulo": _ROTULO_STATUS_FIT.get(leitura.status, leitura.status),
+        "tom": tom, "destaque": leitura.status != pf.APROVADA,
+        "divergencia": ({"titulo": "Divergência com as regras",
+                         **_texto_fit(leitura.divergencia_regras)}
+                        if leitura.divergencia_regras else None),
+        "numeros_sem_ancora": ({"titulo": TITULO_NUMEROS_SEM_ANCORA,
+                                "itens": list(leitura.numeros_sem_ancora)}
+                               if leitura.numeros_sem_ancora else None)}
+    out["detalhes"] = (
+        [f"Corrigido pelo validador: {x}" for x in leitura.correcoes]
+        + [f"Problema na resposta da LLM: {x}" for x in leitura.problemas])
+    if leitura.modelo:
+        out["detalhes"].append(
+            f"Modelo da leitura de Portfolio Fit: {leitura.modelo}")
+    return out
+
+
+def referencia_fit(ref: refm.ReferenciaModelo,
+                   confronto: conf_.Confronto | None, ticker: str) -> dict:
+    """O ``app_model_reference`` que a tela do Streamlit passa à leitura de
+    Portfolio Fit: a referência do modelo e o confronto do ativo."""
+    saida = dict(ref.para_llm(ticker))
+    if confronto is not None:
+        saida["confronto"] = confronto.para_llm(ticker)
+    return saida
+
+
+def versao_fit(a: m.AnaliseAtivo, ctx: m.ContextoInvestidor,
+               referencia_modelo: dict) -> str:
+    """A versão do contexto que a leitura de Portfolio Fit leria: o mesmo
+    hash que a chave de sessão do Streamlit usa. A rota confere que a tela
+    pediu a leitura do contexto que ainda vale."""
+    texto = pf.contexto_json(
+        pf.contexto(a, ctx, referencia_modelo=referencia_modelo))
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
+
+
+def _versao_fit_do_ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
+                         confronto: conf_.Confronto | None,
+                         ctx: m.ContextoInvestidor | None,
+                         col: web.Coletor) -> str | None:
+    """``versao_fit`` do ativo; sem contexto do investidor, ``None`` (a
+    leitura por LLM não roda sem ele). Falha vira ``None`` e aviso: o botão
+    some, a análise segue."""
+    if ctx is None:
+        return None
+    try:
+        return versao_fit(a, ctx,
+                          referencia_fit(ref, confronto, a.ativo.ticker))
+    except Exception as exc:  # noqa: BLE001 - a versão não derruba a análise
+        col.aviso(f"Leitura de Portfolio Fit por LLM: contexto indisponível "
+                  f"({type(exc).__name__})")
+        return None
+
+
 def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
           confronto: conf_.Confronto | None,
           ctx: m.ContextoInvestidor | None = None, *,
           llm: bool = False) -> dict:
     """Tudo o que a análise detalhada mostra de um ativo, com os avisos e
     detalhes que a tela do Streamlit registraria ao escolhê-lo. ``llm`` diz
-    se há provedor de LLM: sem ele, o botão do resumo dos relatórios some e
-    o aviso da tela entra na lista do ativo."""
+    se há provedor de LLM: sem ele, os botões do resumo dos relatórios e da
+    leitura de Portfolio Fit somem e os avisos da tela entram na lista do
+    ativo."""
     col = web.Coletor()
     t = a.ativo.ticker
     lista = etapas(a, col)
@@ -608,6 +757,8 @@ def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
     tem_trechos = bool(rel is not None and rel.trechos)
     if tem_trechos and not llm:
         col.aviso(AVISO_SEM_PROVEDOR)
+    if ctx is not None and not llm:
+        col.aviso(AVISO_SEM_PROVEDOR_FIT)
     ref_ = referencia(ref, t, col)
     divergencia, substituicao = _confronto_do_ativo(confronto, t, col)
     return {
@@ -622,6 +773,7 @@ def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
         "divergencia": divergencia,
         "substituicao": substituicao,
         "fit_regras": _fit_do_ativo(a, ctx, col),
+        "fit_versao": _versao_fit_do_ativo(a, ref, confronto, ctx, col),
         "avisos": list(col.avisos),
         "detalhes": list(col.detalhes),
         "_col": col,
@@ -647,6 +799,11 @@ def analise_detalhada(analises: Iterable[m.AnaliseAtivo],
                 "botao_de_novo": BOTAO_DE_NOVO_RELATORIOS_IA,
                 "espera": ESPERA_RELATORIOS_IA, "disponivel": bool(llm),
                 "indisponivel": INDISPONIVEL_RELATORIOS_IA},
-            "nota_portfolio_fit": NOTA_PORTFOLIO_FIT,
+            "fit_ia": {
+                "titulo": TITULO_FIT_IA, "botao": BOTAO_FIT_IA,
+                "botao_de_novo": BOTAO_DE_NOVO_FIT_IA,
+                "espera": ESPERA_FIT_IA,
+                "disponivel": bool(llm) and ctx is not None,
+                "indisponivel": INDISPONIVEL_FIT_IA},
             "aviso_cenario": aviso_cenario(ctx),
             "ativos": ativos}

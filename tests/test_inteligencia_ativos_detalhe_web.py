@@ -222,7 +222,16 @@ def test_sem_ativos_nao_ha_analise_detalhada():
     assert [x["ticker"] for x in d["ativos"]] == [
         p["ticker"] for p in CARTEIRA["posicoes"]]
     assert all("_col" not in x for x in d["ativos"])
-    assert d["nota_portfolio_fit"]
+    assert "nota_portfolio_fit" not in d
+    fit = d["fit_ia"]
+    assert fit["titulo"] == det.TITULO_FIT_IA and fit["botao"] == det.BOTAO_FIT_IA
+    # Sem LLM ou sem contexto do investidor, o botão não aparece.
+    assert fit["disponivel"] is False
+    assert det.analise_detalhada(_analises(), _ref(), None,
+                                 llm=True)["fit_ia"]["disponivel"] is False
+    ctx = _ctx(CARTEIRA)
+    assert det.analise_detalhada(_analises(), _ref(), None, ctx,
+                                 llm=True)["fit_ia"]["disponivel"] is True
     ia = d["relatorios_ia"]
     assert ia["titulo"] == det.TITULO_RELATORIOS_IA
     assert ia["botao"] == det.BOTAO_RELATORIOS_IA and ia["disponivel"] is False

@@ -241,6 +241,6 @@ def gerar(analise: m.AnaliseAtivo, r: inf.Relatorios, *,
     except Exception as exc:  # noqa: BLE001 — provedor fora vira resumo rejeitado
         # Só a classe: o texto do provedor pode trazer credencial.
         log.warning("resumo dos relatórios falhou: %s", type(exc).__name__)
-        return falha(f"A LLM não respondeu ({type(exc).__name__}: {exc}).")
+        return falha(f"A LLM não respondeu ({type(exc).__name__}).")
     resumo = validar(ler_json(bruto), texto_entrada(r, ticker, mercado))
     return replace(resumo, modelo=_modelo_que_respondeu(chamar))
