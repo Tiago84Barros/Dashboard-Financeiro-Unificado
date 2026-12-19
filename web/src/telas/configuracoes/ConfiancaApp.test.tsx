@@ -114,16 +114,22 @@ describe("Grau de Confiança", () => {
     expect(screen.getByText("Configurações")).toBeInTheDocument()
   })
 
-  it("medição vencida ganha o aviso para recalcular", async () => {
+  it("medição vencida conserva idade e validade no carimbo", async () => {
     mockarApi({ confianca: comMedicao({ vencida: true, idade: "ha 10 dias" }) })
     render(<ConfiancaApp />)
-    expect(await screen.findByRole("note")).toHaveTextContent("Medição de mais de 7 dias")
+    const carimbo = await screen.findByTestId("confianca-carimbo")
+    expect(carimbo).toHaveTextContent("ha 10 dias")
+    expect(carimbo).toHaveTextContent("7 dias")
+    expect(screen.queryByText(/Medição de mais de/)).toBeNull()
+    expect(screen.getByRole("button", { name: /Recalcular/ })).toBeEnabled()
   })
 
   it("tabela de rigor com ✓, ✗ e —; some quando não há rigor", async () => {
     mockarApi({ confianca: comMedicao() })
     const { unmount } = render(<ConfiancaApp />)
     const tabela = await screen.findByTestId("confianca-rigor")
+    expect(screen.queryByText(/As notas de FII, Empresas B3/)).toBeNull()
+    expect(screen.queryByText(/medir menos rendia nota maior/)).toBeNull()
     const linhas = within(tabela).getAllByRole("row")
     expect(linhas[1].textContent).toContain("✓passou")
     expect(linhas[1].textContent).toContain("—não declarada")
@@ -136,6 +142,9 @@ describe("Grau de Confiança", () => {
     expect(screen.queryByTestId("confianca-rigor")).toBeNull()
     expect(screen.getByText("Como ler")).toBeInTheDocument()
     expect(screen.getByText("≥ 75%")).toBeInTheDocument()
+    expect(screen.queryByText(/Quanto o app confia/)).toBeNull()
+    expect(screen.queryByText(/Qualidade do dado que sustenta/)).toBeNull()
+    expect(screen.queryByText(/pesa pouco de propósito/)).toBeNull()
   })
 
   it("erro da API mostra o alerta com nova tentativa", async () => {

@@ -32,13 +32,13 @@ function SeloFaixa({ faixa, n }: { faixa: Faixa; n?: number }) {
   )
 }
 
-function Banda({ titulo, texto, selo, children }: { titulo: string; texto: string; selo: string; children: ReactNode }) {
+function Banda({ titulo, texto, selo, children }: { titulo: string; texto?: string; selo: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h3 className="text-lg font-semibold">{titulo}</h3>
-          <p className="text-sm" style={estiloSuave}>{texto}</p>
+          {texto && <p className="text-sm" style={estiloSuave}>{texto}</p>}
         </div>
         <span className="rounded-full border px-2 py-0.5 text-xs" style={{ borderColor: "var(--borda)", ...estiloSuave }}>{selo}</span>
       </header>
@@ -65,12 +65,6 @@ function Carimbo({ m, validade }: { m: MedicaoConfianca; validade: number }) {
           </div>
         ))}
       </dl>
-      {m.vencida && (
-        <p role="note" className="text-sm" style={{ color: "var(--cor-alerta)" }}>
-          Medição de mais de {validade} dias. Vitrines, safras e ingestões mudaram desde então; recalcule antes de usar
-          estes números para decidir.
-        </p>
-      )}
     </div>
   )
 }
@@ -141,8 +135,6 @@ function TabelaRigor({ rigor }: { rigor: NonNullable<MedicaoConfianca["rigor"]> 
   const classes = Object.keys(rigor.motores)
   return (
     <Banda titulo="Rigor dos três motores"
-           texto={"As notas de FII, Empresas B3 e Empresas Americanas saem de motores independentes e não são comparáveis " +
-                  "entre si: 80 num não é o 80 do outro. Abaixo, as mesmas perguntas feitas aos três."}
            selo="✓ vencida · ✗ reprovada · — não apurada">
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="confianca-rigor">
@@ -170,11 +162,6 @@ function TabelaRigor({ rigor }: { rigor: NonNullable<MedicaoConfianca["rigor"]> 
           </tbody>
         </table>
       </div>
-      <p className="text-xs" style={estiloSuave}>
-        Uma pergunta <b>não apurada</b> não conta como vencida nem como reprovada — ela sai da média e continua escrita.
-        Foi o contrário disso que inflou a nota do motor de FIIs: enquanto ele declarava uma pergunta e os outros dois
-        declaravam duas, medir menos rendia nota maior.
-      </p>
     </Banda>
   )
 }
@@ -197,11 +184,6 @@ function Legenda({ faixas }: { faixas: Confianca["faixas"] }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs" style={estiloSuave}>
-        <b>Abrangência</b> pesa pouco de propósito: uma seção pode ser muito confiável sobre uma fatia menor do mercado, e
-        punir isso empurraria o app a inflar o universo com ativo ruim — o contrário do que se quer. Ativos sem dado
-        suficiente são descartados do universo de decisão, não corrigidos no escuro.
-      </p>
     </Banda>
   )
 }
@@ -268,13 +250,6 @@ export function ConfiancaApp() {
   const acao = useAcao(() => setVersao((v) => v + 1))
   return (
     <>
-      <p className="mb-1 text-sm" style={estiloSuave}>
-        Quanto o app confia em cada seção, e a evidência por trás de cada nota.
-      </p>
-      <p className="mb-3 text-xs" style={estiloSuave}>
-        Qualidade do dado que sustenta cada seção. Apoio analítico — não é previsão, recomendação nem substituto de
-        decisão humana. Aqui aparece a última medição gravada; medir de novo pede confirmação e leva alguns minutos.
-      </p>
       <Releitura buscar={buscarConfianca} versao={versao}>{(dados) => <Corpo dados={dados} acao={acao} />}</Releitura>
     </>
   )
