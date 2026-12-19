@@ -161,3 +161,24 @@ def test_run_segue_quando_garantir_referencias_falha(monkeypatch, tmp_path):
     res, chamadas = _rodar(monkeypatch, eng, {"PETR4.SA": _hist(30.0)})
     assert res["status"] == "success" and "sem permissao" in res["referencias_erro"]
     assert chamadas == [("PETR4.SA", "5d")]
+
+
+def test_gravar_indice_mensal_passa_o_ticker_nas_duas_instrucoes():
+    """IBOV e IDIV usam a mesma gravação do IFIX: as duas instruções SQL
+    recebem o ticker, e a fonte segue o índice."""
+    chamadas = []
+
+    class Conn:
+        def execute(self, stmt, params=None):
+            chamadas.append(params or {})
+
+    rows = [{"date": date(2024, 1, 31), "value": 100.0}]
+    assert ifix.gravar_indice_mensal(Conn(), "IDIV", rows, "h") == 1
+    assert [c.get("ticker") for c in chamadas] == ["IDIV", "IDIV"]
+    assert chamadas[1]["fonte"] == "b3_official_idiv"
+    chamadas.clear()
+    ifix.gravar_ifix_mensal(Conn(), rows, "h")
+    assert chamadas[1]["fonte"] == ifix.FONTE
+    import pytest
+    with pytest.raises(ValueError):
+        ifix.gravar_indice_mensal(Conn(), "SPX", rows, "h")

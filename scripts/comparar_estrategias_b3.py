@@ -195,6 +195,20 @@ def pontas_de_preco(tickers, safras, info=None):
     return saida
 
 
+def pesos_da_serie(t: dict, pesos_alvo: dict) -> dict:
+    """Pesos gravados na série da régua para uma safra.
+
+    Quando a cadeia devolve ``fracoes`` (as variantes ``dividendo_segurado``
+    usam `simular_aportes`, que só rebalanceia pelos aportes), os pesos que
+    rendem o retorno gravado são essas frações, e não os pesos-alvo iguais.
+    Ano em caixa não tem pesos.
+    """
+    if t.get("caixa"):
+        return {}
+    fr = t.get("fracoes")
+    return dict(fr) if fr else dict(pesos_alvo)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true", help="mede e imprime sem gravar")
@@ -203,6 +217,10 @@ def main() -> int:
     ap.add_argument("--precos-da-rodada", action="store_true",
                     help=("mede na rodada congelada mesmo que o armazém de hoje "
                           "difira dela; grava a diferença medida"))
+    ap.add_argument("--series-saida", type=Path, default=None,
+                    help=("grava, por estratégia e safra, nomes, pesos, retorno "
+                          "líquido e bruto, renda e valorização (JSON local, fora "
+                          "do repositório; insumo da régua comum)"))
     args = ap.parse_args()
     if args.precos_da_rodada and args.cache_dir is None:
         ap.error("--precos-da-rodada exige --cache-dir")
@@ -404,6 +422,7 @@ def main() -> int:
         return {**oos.resumir(par, "dif"), "safras": par}
 
     tabela = {}
+    series: dict[str, list] = {}
     for rotulo, m in bracos.items():
         lin, cob, nomes = [], {}, {}
         for t in m["safras"]:
@@ -422,6 +441,24 @@ def main() -> int:
             cob[str(s)] = linha.pop("cobertura")
             nomes[str(s)] = len(ps)
             lin.append(linha)
+            # A série da régua rende pelos pesos simulados: com `fracoes`
+            # (simular_aportes), a renda também sai deles. A tabela da §29
+            # acima segue com os pesos-alvo, como já publicada.
+            ps_serie = pesos_da_serie(t, ps)
+            linha_serie, cob_serie = linha, cob[str(s)]
+            if ps_serie != ps:
+                linha_serie = ce.linha_de_renda(s, ps_serie, rend_por_safra.get(s, {}),
+                                                liquido=t["liquido"], bruto=t.get("bruto"))
+                cob_serie = linha_serie.get("cobertura")
+            series.setdefault(rotulo, []).append({
+                "safra": s, "inicio": str(janela_de_vigencia(s)[0].date()),
+                "fim": str(janela_de_vigencia(s)[1].date()),
+                "pesos": ps_serie, "caixa": bool(t.get("caixa")),
+                "liquido": t.get("liquido"), "bruto": t.get("bruto"),
+                "equal_weight": t.get("equal_weight"),
+                "renda_caixa": linha_serie.get("renda_caixa"),
+                "valorizacao": linha_serie.get("valorizacao"),
+                "cobertura_renda": cob_serie})
         renda = ce.trajetoria_de_renda(lin)
         vs = m["vs_equal_weight"]
         tabela[rotulo] = {
@@ -528,6 +565,13 @@ def main() -> int:
             "pequenas baratas e os perfis Conservador e Amplo não foram refeitos",
         ],
     }
+    if args.series_saida is not None:
+        args.series_saida.parent.mkdir(parents=True, exist_ok=True)
+        args.series_saida.write_text(json.dumps(
+            {"medido_em": saida["medido_em"], "versao_regua": ce.VERSAO,
+             "perfil": rc["nome"], "series": series},
+            ensure_ascii=False, default=str), encoding="utf-8")
+        print(f"séries gravadas em {args.series_saida}", flush=True)
     texto = json.dumps(saida, indent=2, ensure_ascii=False, default=str)
     if args.dry_run:
         print(texto[:4000])

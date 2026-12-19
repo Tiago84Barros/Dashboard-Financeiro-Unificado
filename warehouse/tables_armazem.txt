@@ -25,3 +25,4 @@ market.fii_cri_archive_loads         # checkpoints por hash/versão dos arquivos
 market.fii_parser_versions           # registro dos parsers e hashes do código
 market.fii_registry_observations     #   4 MB — cadastro CVM (fundos cancelados)
 public.multiplos_TRI                 #   5 MB — legado (múltiplos trimestrais yfinance)
+market.regua_series                # série por período dos backtests de portfólio (régua comum, 092)
