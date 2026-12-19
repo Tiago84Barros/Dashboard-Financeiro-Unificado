@@ -2481,6 +2481,8 @@ def render(show_header: bool = True) -> None:
         alpha=corr_alpha, cap=cap, barra_nf=_barra_nf,
         vetados_quali=_vetados_quali,
     )
+    if _gate_ativo:
+        _lider.marcar_entradas_sem_parecer(quali_log, corr_log, proximos_uniq)
 
     # Limites que não fecham NÃO trocam mais a carteira pela composição para
     # revisão (decisão do usuário de 16/11/2026): a tela fica na rota normal,

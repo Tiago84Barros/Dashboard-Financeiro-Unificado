@@ -679,6 +679,8 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
             ativo=diversificar, threshold=threshold,
             alpha=float(params["corr_alpha"]), cap=_CAP_DEF, barra_nf=barra_nf,
             vetados_quali=vetados_quali)
+        if portao:
+            lider.marcar_entradas_sem_parecer(logs.quali, corr_log, itens)
         limites = lider.aplicar_limites(
             itens, cap=_CAP_DEF, teto_setor=float(params["teto_setor"]),
             teto_ciclico=float(params["teto_ciclico"]), df_set=df_set,

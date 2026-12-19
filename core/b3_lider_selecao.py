@@ -61,6 +61,32 @@ def vetados_do_gate(log: dict | None) -> frozenset[str]:
                      for v in (log or {}).get("vetados", []) if v.get("tk"))
 
 
+MOTIVO_ENTROU_POR_CORRELACAO = "entrou pela troca por correlação, sem parecer da IA"
+
+
+def marcar_entradas_sem_parecer(log: dict | None, corr_log: list[dict] | None,
+                                itens: list[dict]) -> list[str]:
+    """Põe em ``log["nao_avaliados"]`` quem entrou pela troca por correlação.
+
+    A troca por correlação escolhe pelo ranking e pela correlação, depois do
+    portão; o substituto chega sem parecer (``quali`` zerado). Sem esta marca
+    a seção do portão diria "nenhum veto" para uma carteira com empresa que a
+    IA nunca leu. Só marca quem ficou na carteira final. A troca de liquidez
+    fica de fora: ela troca a classe da MESMA empresa, que o parecer cobre.
+    Devolve os tickers marcados."""
+    if log is None:
+        return []
+    finais = {str(i.get("tk", "")).upper() for i in itens or []}
+    nao_avaliados = log.setdefault("nao_avaliados", {})
+    marcados: list[str] = []
+    for troca in corr_log or []:
+        tk = str(troca.get("entra") or "")
+        if tk and tk.upper() in finais and tk not in nao_avaliados:
+            nao_avaliados[tk] = MOTIVO_ENTROU_POR_CORRELACAO
+            marcados.append(tk)
+    return marcados
+
+
 def novo_piso_log() -> dict:
     return {"reprovados": [], "substituicoes": [], "sem_substituto": [],
             "afrouxado_por_viabilidade": []}

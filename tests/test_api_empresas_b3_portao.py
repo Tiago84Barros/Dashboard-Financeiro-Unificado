@@ -315,3 +315,49 @@ def test_web_e_tela_antiga_passam_os_vetos_as_trocas():
         corpo = (raiz / arquivo).read_text(encoding="utf-8")
         assert corpo.count("vetados_quali=") == 2, arquivo
         assert "vetados_do_gate(" in corpo, arquivo
+
+
+def test_quem_entra_pela_correlacao_fica_como_nao_avaliado():
+    log = lider.novo_quali_log()
+    log["nao_avaliados"]["EEEE3"] = "parecer indisponível"
+    trocas = [{"sai": "AAAA3", "entra": "DDDD3"},
+              {"sai": "BBBB3", "entra": "EEEE3"},
+              {"sai": "CCCC3", "entra": "AAAA4"}]
+    itens = [{"tk": "DDDD3"}, {"tk": "EEEE3"}]
+    assert lider.marcar_entradas_sem_parecer(log, trocas, itens) == ["DDDD3"]
+    assert log["nao_avaliados"] == {
+        "EEEE3": "parecer indisponível",
+        "DDDD3": lider.MOTIVO_ENTROU_POR_CORRELACAO}
+    assert lider.marcar_entradas_sem_parecer(None, trocas, itens) == []
+
+
+def test_troca_por_correlacao_tira_o_sem_veto(cenario, ia_falsa, monkeypatch):  # noqa: F811
+    """Codex no #993: o substituto da correlação nunca passou pela IA, então a
+    seção não pode dizer que todas passaram."""
+    def _selecionar(aprovados, **k):
+        k["gate_quali"](["CCCC3"], [], {}, "Geração")
+        return [_item("CCCC3", "Energia", "Geração", 1.0)]
+
+    def _correlacao(itens, *_a, **_k):
+        novo = dict(itens[0], tk="EEEE3", quali=None)
+        return [novo], [{"sai": "CCCC3", "entra": "EEEE3", "rho": 0.9,
+                         "segmento": "Geração"}], {"aplicado": True}
+
+    monkeypatch.setattr(lider, "selecionar_por_segmento", _selecionar)
+    monkeypatch.setattr(lider, "aplicar_correlacao", _correlacao)
+    _p, secao, out = _rodar(cenario, portao=True)
+    q = secao["quali"]
+    assert q["sem_veto"] is None
+    assert q["nao_avaliados"] == ["EEEE3"] and "EEEE3" in q["aviso_nao_avaliados"]
+    assert any("EEEE3" in d and lider.MOTIVO_ENTROU_POR_CORRELACAO in d
+               for d in out["detalhes"])
+
+
+def test_web_e_tela_antiga_marcam_quem_entra_sem_parecer():
+    """Gêmeos: os dois caminhos marcam o substituto da correlação."""
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[1]
+    for arquivo in ("api/empresas_b3_criacao.py", "views/portfolio_b3.py"):
+        corpo = (raiz / arquivo).read_text(encoding="utf-8")
+        assert corpo.count("marcar_entradas_sem_parecer(") == 1, arquivo
