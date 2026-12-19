@@ -837,10 +837,14 @@ export const visaoGeralIAFixture: InteligenciaPayload["visao_geral"] = {
   ],
 }
 
-/** 4g3: 🔎 Análise detalhada de dois ativos; o primeiro tem relatórios (nota da IA entre as etapas). */
+/** 4g3: 🔎 Análise detalhada de dois ativos; o primeiro tem relatórios (botão da IA entre as etapas, 4g5). */
 export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
   titulo: "🔎 Análise detalhada (13 etapas e Portfolio Fit)",
-  nota_relatorios_ia: "O resumo dos relatórios por IA continua no modo legado e ainda não chegou à web.",
+  relatorios_ia: {
+    titulo: "10 · O que os relatórios mostram (IA)", botao: "Resumir os relatórios com IA",
+    botao_de_novo: "Tentar de novo", espera: "Lendo os relatórios…", disponivel: true,
+    indisponivel: "O resumo dos relatórios por IA não está disponível no momento.",
+  },
   nota_portfolio_fit: "A leitura de Portfolio Fit usa IA e continua no modo legado; ainda não chegou à web.",
   aviso_cenario: {
     frase: "Existem mudanças relevantes que podem justificar revisão do cenário.",

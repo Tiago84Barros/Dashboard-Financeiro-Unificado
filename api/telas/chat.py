@@ -348,3 +348,17 @@ def ativo_mensagem(mercado: Mercado, ticker: Simbolo, corpo: PerguntaPortfolio) 
 @router.post("/ativo/{mercado}/{ticker}/limpar", dependencies=[Depends(exigir_token)])
 def ativo_limpar(mercado: Mercado, ticker: Simbolo) -> dict:
     return _ativo(ativo.limpar, mercado, ticker)
+
+
+class PedidoResumoRelatorios(BaseModel):
+    """Sem campos: o resumo roda sobre a análise do ativo na carteira."""
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.post("/inteligencia/relatorios/{ticker}/resumo",
+             dependencies=[Depends(exigir_token)])
+def inteligencia_relatorios_resumo(ticker: Simbolo,
+                                   corpo: PedidoResumoRelatorios) -> dict:
+    """Resumo por IA dos relatórios de um ativo: chama a LLM paga, um por vez."""
+    from api.inteligencia_relatorios_ia import resumir
+    return resumir(ticker)

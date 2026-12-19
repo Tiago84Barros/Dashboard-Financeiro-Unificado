@@ -3,13 +3,16 @@ import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { COR_TOM_IA as COR } from "./coresIA"
 import { Item } from "./Confronto"
 import { Bloco } from "./Inteligencia"
+import { ResumoRelatoriosIA } from "./ResumoRelatoriosIA"
 import type {
   AnaliseDetalhadaIA, AtivoDetalhadoIA, AvisoCenarioIA, BlocoDetalheIA, CelulaIA, ConfrontoAtivoIA, EtapaIA, FitRegrasIA,
+  ResumoRelatoriosIA as ResumoIA,
 } from "./tipos"
 
 // 🔎 Análise detalhada por ativo (etapa 4g3). Só desenha o que a API manda
 // (core.inteligencia_ativos_detalhe): nenhuma regra de decisão mora aqui. O resumo dos
-// relatórios por IA e a leitura de Portfolio Fit por LLM ficam no modo legado: aqui, só a nota.
+// relatórios por IA (4g5) roda pelo botão; a leitura de Portfolio Fit por LLM fica no modo
+// legado: aqui, só a nota.
 // O Portfolio Fit pelas regras da política (4g4) vem pronto da API, com o tom de cada nível.
 
 const suave = { color: "var(--texto-suave)" } as const
@@ -168,7 +171,11 @@ function ConfrontoAtivo({ c }: { c: ConfrontoAtivoIA }) {
   )
 }
 
-function Ativo({ a, d }: { a: AtivoDetalhadoIA; d: AnaliseDetalhadaIA }) {
+interface PropsAtivo {
+  a: AtivoDetalhadoIA; d: AnaliseDetalhadaIA; resumo: ResumoIA | undefined; aoResumir: (r: ResumoIA) => void
+}
+
+function Ativo({ a, d, resumo, aoResumir }: PropsAtivo) {
   return (
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
@@ -180,7 +187,7 @@ function Ativo({ a, d }: { a: AtivoDetalhadoIA; d: AnaliseDetalhadaIA }) {
         ))}
       </div>
       {a.etapas.slice(0, a.corte).map((e) => <Etapa key={e.numero} e={e} />)}
-      {a.relatorios_ia && <NotaLegado texto={d.nota_relatorios_ia} />}
+      {a.relatorios_ia && <ResumoRelatoriosIA ticker={a.ticker} b={d.relatorios_ia} resumo={resumo} aoResumir={aoResumir} />}
       {a.etapas.slice(a.corte).map((e) => <Etapa key={e.numero} e={e} />)}
       <section aria-label={a.referencia.titulo} className="rounded-lg border border-dashed p-3" style={borda}>
         <h5 className="mb-2 text-sm font-semibold">{a.referencia.titulo}</h5>
@@ -205,6 +212,8 @@ function Ativo({ a, d }: { a: AtivoDetalhadoIA; d: AnaliseDetalhadaIA }) {
 /** Como o toggle do Streamlit: fechada por padrão; aberta, escolhe-se o ativo. */
 export function AnaliseDetalhada({ d }: { d: AnaliseDetalhadaIA }) {
   const [i, setI] = useState(0)
+  // O resumo por IA de cada ativo fica guardado ao trocar de ativo, como na sessão do Streamlit.
+  const [resumos, setResumos] = useState<Record<string, ResumoIA>>({})
   const a = d.ativos[Math.min(i, d.ativos.length - 1)]
   return (
     <details className="rounded-lg border" style={borda}>
@@ -217,7 +226,10 @@ export function AnaliseDetalhada({ d }: { d: AnaliseDetalhadaIA }) {
             {d.ativos.map((x, j) => <option key={x.ticker} value={j}>{x.rotulo}</option>)}
           </select>
         </label>
-        {a && <Ativo key={a.ticker} a={a} d={d} />}
+        {a && (
+          <Ativo key={a.ticker} a={a} d={d} resumo={resumos[a.ticker]}
+                 aoResumir={(r) => setResumos((x) => ({ ...x, [a.ticker]: r }))} />
+        )}
       </div>
     </details>
   )

@@ -491,7 +491,17 @@ export interface AtivoDetalhadoIA {
   fit_regras: FitRegrasIA | null
   avisos: string[]; detalhes: string[]
 }
+/** 4g5: botão do resumo dos relatórios por IA (a LLM roda só quando o usuário pede). */
+export interface BotaoRelatoriosIA {
+  titulo: string; botao: string; botao_de_novo: string; espera: string; disponivel: boolean; indisponivel: string
+}
+/** 4g5: o cartão do resumo, pronto da API (core.inteligencia_ativos_detalhe.resumo_relatorios). */
+export interface ResumoRelatoriosIA {
+  titulo: string; tom: TomConfrontoIA; rejeitado: boolean; sintese: string | null
+  grupos: { tema: string; rotulo: string; itens: string[] }[]
+  atencao: string[]; lacunas: string[]; validacao: string | null; rodape: string | null; detalhes: string[]
+}
 export interface AnaliseDetalhadaIA {
-  titulo: string; nota_relatorios_ia: string; nota_portfolio_fit: string
+  titulo: string; relatorios_ia: BotaoRelatoriosIA; nota_portfolio_fit: string
   aviso_cenario: AvisoCenarioIA | null; ativos: AtivoDetalhadoIA[]
 }

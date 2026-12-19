@@ -7,9 +7,15 @@ mesmos textos e na mesma ordem, em blocos tipados (grade, tabela, gatilhos,
 citações...). A tela da web só desenha os blocos.
 
 Tudo aqui é puro e só lê: nada grava, nada chama LLM, nenhuma função de
-lacuna é chamada. Ficam de fora o resumo dos relatórios por IA e a
-leitura de Portfolio Fit por LLM, que chamam LLM e gravam a leitura; a web
-mostra no lugar deles uma nota de que continuam no modo legado.
+lacuna é chamada. Fica de fora a leitura de Portfolio Fit por LLM, que chama
+LLM e grava a leitura; a web mostra no lugar dela uma nota de que continua
+no modo legado.
+
+O resumo dos relatórios por IA (etapa 4g5) chega à web sob demanda: o
+payload diz se o botão aparece (``relatorios_ia``) e a rota de escrita
+(``api/inteligencia_relatorios_ia.py``) chama ``leitura_relatorios.gerar``
+e devolve o cartão em ``resumo_relatorios``, os mesmos textos de
+``views/inteligencia_ativos_relatorios.cartao``.
 
 O Portfolio Fit pelas regras da política entra (etapa 4g4): é o mesmo
 ``portfolio_fit.fit_por_regras`` que a tela do Streamlit desenha sempre,
@@ -41,8 +47,19 @@ from core.inteligencia_ativos import valuation as val
 from core.utils import fmt_moeda
 
 TITULO_REFERENCIA = "Referência · carteira recomendada do Portfólio Global"
-NOTA_RELATORIOS_IA = ("O resumo dos relatórios por IA continua no modo "
-                      "legado e ainda não chegou à web.")
+TITULO_RELATORIOS_IA = "10 · O que os relatórios mostram (IA)"
+BOTAO_RELATORIOS_IA = "Resumir os relatórios com IA"
+BOTAO_DE_NOVO_RELATORIOS_IA = "Tentar de novo"
+ESPERA_RELATORIOS_IA = "Lendo os relatórios…"
+INDISPONIVEL_RELATORIOS_IA = ("O resumo dos relatórios por IA não está "
+                              "disponível no momento.")
+AVISO_SEM_PROVEDOR = ("Resumo dos relatórios por IA indisponível: nenhum "
+                      "provedor configurado")
+RODAPE_RELATORIOS_IA = ("Leitura da IA sobre os trechos acima e o contexto "
+                        "de mercado.")
+# As cores de ``views/inteligencia_ativos_relatorios._COR_STATUS``.
+_TOM_RESUMO = {lr.APROVADA: "info", lr.COM_RESSALVAS: "atencao",
+               lr.REJEITADA: "ruim"}
 NOTA_PORTFOLIO_FIT = ("A leitura de Portfolio Fit usa IA e continua no modo "
                       "legado; ainda não chegou à web.")
 TITULO_FIT = "Portfolio Fit pelas regras da sua política"
@@ -539,15 +556,58 @@ def _fit_do_ativo(a: m.AnaliseAtivo, ctx: m.ContextoInvestidor | None,
         return None
 
 
+def resumo_relatorios(resumo: lr.Resumo) -> dict:
+    """O cartão "10 · O que os relatórios mostram (IA)" em dados
+    (``views/inteligencia_ativos_relatorios.cartao``). Puro: o que a tela
+    leva a ``detalhe_tecnico`` vai em ``detalhes``."""
+    tom = _TOM_RESUMO.get(resumo.status, "normal")
+    out = {"titulo": TITULO_RELATORIOS_IA, "tom": tom,
+           "rejeitado": resumo.status == lr.REJEITADA, "sintese": None,
+           "grupos": [], "atencao": [], "lacunas": [], "validacao": None,
+           "rodape": None, "detalhes": []}
+    if out["rejeitado"]:
+        out["sintese"] = "Resumo não gerado"
+        out["detalhes"] = [f"Resumo dos relatórios rejeitado: {x}"
+                           for x in resumo.problemas]
+        return out
+    out["sintese"] = resumo.sintese
+    for p in resumo.pontos:
+        if not out["grupos"] or out["grupos"][-1]["tema"] != p.tema:
+            out["grupos"].append({"tema": p.tema, "rotulo": p.rotulo,
+                                  "itens": []})
+        out["grupos"][-1]["itens"].append(p.texto)
+    out["atencao"] = list(resumo.atencao)
+    out["lacunas"] = list(resumo.lacunas)
+    validacao = ("Números conferidos com os trechos e o contexto enviado."
+                 if resumo.status == lr.APROVADA else "Aceito com ressalvas.")
+    if resumo.numeros_sem_ancora:
+        validacao += (" Números que não estão no contexto: "
+                      + ", ".join(resumo.numeros_sem_ancora) + ".")
+    out["validacao"] = validacao
+    out["rodape"] = RODAPE_RELATORIOS_IA
+    out["detalhes"] = [f"Problema no resumo dos relatórios: {x}"
+                       for x in resumo.problemas]
+    if resumo.modelo:
+        out["detalhes"].append(
+            f"Modelo do resumo dos relatórios: {resumo.modelo}")
+    return out
+
+
 def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
           confronto: conf_.Confronto | None,
-          ctx: m.ContextoInvestidor | None = None) -> dict:
+          ctx: m.ContextoInvestidor | None = None, *,
+          llm: bool = False) -> dict:
     """Tudo o que a análise detalhada mostra de um ativo, com os avisos e
-    detalhes que a tela do Streamlit registraria ao escolhê-lo."""
+    detalhes que a tela do Streamlit registraria ao escolhê-lo. ``llm`` diz
+    se há provedor de LLM: sem ele, o botão do resumo dos relatórios some e
+    o aviso da tela entra na lista do ativo."""
     col = web.Coletor()
     t = a.ativo.ticker
     lista = etapas(a, col)
     rel = lr.relatorios_da_analise(a)
+    tem_trechos = bool(rel is not None and rel.trechos)
+    if tem_trechos and not llm:
+        col.aviso(AVISO_SEM_PROVEDOR)
     ref_ = referencia(ref, t, col)
     divergencia, substituicao = _confronto_do_ativo(confronto, t, col)
     return {
@@ -556,7 +616,7 @@ def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
         "questoes": questoes(a),
         "etapas": lista,
         "corte": corte(a, len(lista)),
-        "relatorios_ia": bool(rel is not None and rel.trechos),
+        "relatorios_ia": tem_trechos,
         "referencia": ref_,
         "divergencia": divergencia,
         "substituicao": substituicao,
@@ -570,17 +630,22 @@ def ativo(a: m.AnaliseAtivo, ref: refm.ReferenciaModelo,
 def analise_detalhada(analises: Iterable[m.AnaliseAtivo],
                       ref: refm.ReferenciaModelo,
                       confronto: conf_.Confronto | None,
-                      ctx: m.ContextoInvestidor | None = None) -> dict | None:
+                      ctx: m.ContextoInvestidor | None = None, *,
+                      llm: bool = False) -> dict | None:
     """A análise detalhada de cada ativo da carteira, na ordem da tela."""
     ativos = []
     for a in analises:
-        x = ativo(a, ref, confronto, ctx)
+        x = ativo(a, ref, confronto, ctx, llm=llm)
         x.pop("_col")
         ativos.append(x)
     if not ativos:
         return None
     return {"titulo": "🔎 Análise detalhada (13 etapas e Portfolio Fit)",
-            "nota_relatorios_ia": NOTA_RELATORIOS_IA,
+            "relatorios_ia": {
+                "titulo": TITULO_RELATORIOS_IA, "botao": BOTAO_RELATORIOS_IA,
+                "botao_de_novo": BOTAO_DE_NOVO_RELATORIOS_IA,
+                "espera": ESPERA_RELATORIOS_IA, "disponivel": bool(llm),
+                "indisponivel": INDISPONIVEL_RELATORIOS_IA},
             "nota_portfolio_fit": NOTA_PORTFOLIO_FIT,
             "aviso_cenario": aviso_cenario(ctx),
             "ativos": ativos}

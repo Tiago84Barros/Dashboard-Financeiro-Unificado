@@ -144,7 +144,9 @@ def test_cada_ativo_tem_os_textos_e_as_lacunas_da_tela(request, monkeypatch,
         monkeypatch.setattr(tela, "detalhe_tecnico",
                             lambda msg, _r=reg, **kw: _r["detalhes"].append(msg))
         html = _html_da_tela(a, ref, conf)
-        x = det.ativo(a, ref, conf)
+        # Com provedor: o aviso de "sem provedor" sai de ``render`` do resumo,
+        # não dos cartões; ele tem teste próprio no 4g5.
+        x = det.ativo(a, ref, conf, llm=True)
         _confere(x, html)
         col = x["_col"]
         assert set(col.avisos_crus) == set(reg["avisos"]), a.ativo.ticker
@@ -219,7 +221,12 @@ def test_sem_ativos_nao_ha_analise_detalhada():
     assert [x["ticker"] for x in d["ativos"]] == [
         p["ticker"] for p in CARTEIRA["posicoes"]]
     assert all("_col" not in x for x in d["ativos"])
-    assert d["nota_portfolio_fit"] and d["nota_relatorios_ia"]
+    assert d["nota_portfolio_fit"]
+    ia = d["relatorios_ia"]
+    assert ia["titulo"] == det.TITULO_RELATORIOS_IA
+    assert ia["botao"] == det.BOTAO_RELATORIOS_IA and ia["disponivel"] is False
+    assert det.analise_detalhada(_analises(), _ref(), None,
+                                 llm=True)["relatorios_ia"]["disponivel"]
 
 
 def test_payload_da_api_traz_a_analise_detalhada():

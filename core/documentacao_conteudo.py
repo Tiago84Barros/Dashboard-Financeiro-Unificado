@@ -2786,6 +2786,10 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Na etapa 4g4, o Portfolio Fit pelas regras da política e o aviso de revisão "
                 "do cenário (só os sinais dos dados) chegam à web, pela mesma "
                 "portfolio_fit.fit_por_regras da tela, sem LLM e sem gravar nada",
+                "Na etapa 4g5, o botão Resumir os relatórios com IA chega à web: a API roda "
+                "o mesmo leitura_relatorios da tela, um pedido por vez e só no clique, e "
+                "devolve o cartão pronto; sem provedor de IA aparece o mesmo aviso de "
+                "indisponível, e nada é gravado",
             ),
             "LLM chamada na renderização trava a tela. No botão, ela só roda quando alguém "
             "pede, e a pré-leitura pelas regras já está na tela antes disso.",
@@ -2902,7 +2906,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
         ),
     },
     notes=(
-        "O confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, já estão na versão web; o resumo dos relatórios com IA e a leitura de Portfolio Fit por LLM ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, e o resumo dos relatórios com IA já estão na versão web; a leitura de Portfolio Fit por LLM fica no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
     ),
 )
 
