@@ -267,7 +267,16 @@ def _fmt_hash_amount(value: float) -> str:
 
 
 def build_bank_statement_hash(row: dict) -> str:
-    """Hash idempotente conforme banco, data, valor, tipo e descricao normalizada."""
+    """Hash idempotente conforme banco, data, valor, tipo e descricao normalizada.
+
+    Movimento que chega com ``id_externo`` (Open Finance) tem identidade própria
+    dada pelo banco: o hash sai dela, não do texto. Pelo texto, dois Pix iguais
+    no mesmo dia virariam um só; e a descrição pode mudar entre uma leitura e
+    outra sem que o movimento mude.
+    """
+    externo = str(row.get("id_externo") or "").strip()
+    if externo:
+        return hashlib.sha256(f"externo|{externo}".encode("utf-8")).hexdigest()
     raw = "|".join(
         [
             _norm(row.get("banco") or "C6 Bank"),
@@ -1359,30 +1368,33 @@ def get_bank_statement_categories() -> list[dict]:
         return _fetch_categories(conn, owner)
 
 
+def classificar_com_regras_do_banco(rows: list[dict], banco: str = "C6 Bank") -> list[dict]:
+    """Classifica movimentos com as categorias e as regras guardadas do dono.
+
+    Ponto único para quem traz movimento de conta corrente: o PDF do extrato
+    e o Open Finance. Sem banco ou sem dono, classifica só pelas regras
+    internas (sem categorias, tudo sai pendente).
+    """
+    categories: list[dict] = []
+    rules: list[dict] = []
+    if not settings.MOCK_MODE:
+        engine = get_engine()
+        owner = _maybe_owner_id() if engine is not None else None
+        if owner:
+            with engine.begin() as conn:
+                _ensure_tables(conn)
+                categories = _fetch_categories(conn, owner)
+                rules = _fetch_rules(conn, owner, banco)
+    return classify_bank_movements(rows, categories, rules)
+
+
 def preview_bank_statement_pdf(file_bytes: bytes, file_name: str | None = None, banco: str = "C6 Bank") -> dict:
     parsed = parse_c6_bank_pdf(file_bytes, file_name=file_name)
     rows = parsed.get("rows", [])
     if not rows:
         return parsed
 
-    if settings.MOCK_MODE:
-        categories: list[dict] = []
-        rules: list[dict] = []
-    else:
-        engine = get_engine()
-        if engine is None:
-            categories, rules = [], []
-        else:
-            owner = _maybe_owner_id()
-            if not owner:
-                categories, rules = [], []
-            else:
-                with engine.begin() as conn:
-                    _ensure_tables(conn)
-                    categories = _fetch_categories(conn, owner)
-                    rules = _fetch_rules(conn, owner, banco)
-
-    classified = classify_bank_movements(rows, categories, rules)
+    classified = classificar_com_regras_do_banco(rows, banco)
     parsed["rows"] = classified
     parsed["summary"] = summarize_bank_movements(classified, banco)
     return parsed
