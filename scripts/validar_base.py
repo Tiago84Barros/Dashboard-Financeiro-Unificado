@@ -1,0 +1,551 @@
+"""Roda todas as checagens da base validada no armazém local (só leitura).
+
+Uso::
+
+    python scripts/validar_base.py [--corte AAAA-MM-DD] [--so nome1,nome2]
+
+Lê o armazém local (Docker ``dfu_warehouse``) numa sessão SÓ LEITURA e grava
+o relatório em ``data/base_validada/relatorios/<corte>.json`` e ``.md``: o que
+passou, o que reprovou, o que ficou inconclusivo e o que sai da versão, com o
+motivo. Não apaga nem reescreve nada. Congelar a versão é outro passo, que
+pede o OK do dono da base depois de ver as contagens.
+
+As regras e as margens moram em ``core/base_validada`` (testadas no CI com
+dado sintético); aqui só se busca o dado real e se chama cada checagem.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import sys
+import time
+import traceback
+import urllib.error
+import urllib.request
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import pandas as pd
+from sqlalchemy import create_engine, text
+
+RAIZ = Path(__file__).resolve().parents[1]
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+from core.base_validada import checagens as C  # noqa: E402
+from core.base_validada import limites as L  # noqa: E402
+
+DIR_RELATORIOS = RAIZ / "data" / "base_validada" / "relatorios"
+CALENDARIO = RAIZ / "data" / "public" / "calendario_pregao.json"
+SAIDAS_B3 = RAIZ / "data" / "b3_saidas.json"
+FRED_SP500 = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"
+
+# fator acumulado da brapi que muda mais que isto entre duas datas = evento
+# societário (desdobramento, grupamento, bonificação); provento mexe pouco
+FATOR_SALTO = 1.3
+
+# teto de arquivo temporário por consulta no Postgres
+TEMP_MAX = "400MB"
+
+
+# --- acesso ---------------------------------------------------------------------
+
+def _engine():
+    from scripts.publish_fii_selection_from_local import _warehouse_url
+    return create_engine(_warehouse_url(), pool_pre_ping=True)
+
+
+class Leitor:
+    """Sessão só leitura: o Postgres recusa qualquer escrita nesta conexão."""
+
+    def __init__(self, engine):
+        self.con = engine.connect()
+        self.con.execute(text("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"))
+        # disco C apertado: consulta pesada falha em vez de lotar o disco com
+        # arquivo temporário (em 19/12 um GROUP BY em prices_daily derrubou o
+        # servidor com 2,4 GB livres)
+        try:
+            self.con.execute(text(f"SET temp_file_limit = '{TEMP_MAX}'"))
+        except Exception:  # noqa: BLE001 — sem superusuário, segue sem a trava
+            self.con.rollback()
+        self.con.commit()
+
+    def df(self, sql: str, **params) -> pd.DataFrame:
+        r = self.con.execute(text(sql), params)
+        return pd.DataFrame(r.fetchall(), columns=list(r.keys()))
+
+    def fechar(self):
+        self.con.close()
+
+
+def _num(df: pd.DataFrame, *cols: str) -> pd.DataFrame:
+    for c in cols:
+        df[c] = pd.to_numeric(df[c], errors="coerce").astype(float)
+    return df
+
+
+# --- insumos de fora do banco ------------------------------------------------------
+
+def dias_uteis(praca: str) -> tuple[pd.Series, set[date]]:
+    """Dias de semana do calendário menos os feriados conhecidos da praça."""
+    d = json.loads(CALENDARIO.read_text(encoding="utf-8"))["pracas"][praca]
+    feriados = {date.fromisoformat(x) for x in d["feriados"]}
+    dias = pd.bdate_range(d["inicio"], d["fim"])
+    dias = [x.date() for x in dias if x.date() not in feriados]
+    return pd.Series(dias), feriados
+
+
+def eventos_b3_saidas() -> pd.DataFrame:
+    e = json.loads(SAIDAS_B3.read_text(encoding="utf-8"))["empresas"]
+    linhas = [{"ticker": s["ticker"], "date": pd.Timestamp(x["data"]), "fator": float(x["fator"])}
+              for s in e for x in s.get("desdobramentos", [])]
+    return pd.DataFrame(linhas, columns=["ticker", "date", "fator"])
+
+
+def saidas_b3() -> pd.DataFrame:
+    e = json.loads(SAIDAS_B3.read_text(encoding="utf-8"))["empresas"]
+    return pd.DataFrame([{"ticker": s["ticker"], "data_saida": s["ultimo_pregao"]} for s in e
+                         if s.get("ultimo_pregao")])
+
+
+_FRED: pd.DataFrame | None = None
+
+
+def fred_sp500() -> pd.DataFrame:
+    """S&P 500 diário do FRED (fonte independente do yfinance)."""
+    global _FRED
+    if _FRED is None:
+        req = urllib.request.Request(FRED_SP500, headers={"User-Agent": "validar-base/1.0"})
+        for tentativa in range(4):  # o FRED devolve 403 de vez em quando
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    bruto = r.read().decode("utf-8")
+                break
+            except urllib.error.HTTPError:
+                if tentativa == 3:
+                    raise
+                time.sleep(15 * (tentativa + 1))
+        f = pd.read_csv(io.StringIO(bruto))
+        f.columns = ["date", "close"]
+        f["close"] = pd.to_numeric(f["close"], errors="coerce")
+        f["date"] = pd.to_datetime(f["date"])
+        _FRED = f.dropna().assign(ticker="SPY")
+    return _FRED
+
+
+# --- eventos societários B3 ------------------------------------------------------
+
+def eventos_b3(db: Leitor) -> pd.DataFrame:
+    """Dias perto de desdobramento/grupamento/bonificação na B3.
+
+    Duas fontes: o fator acumulado da brapi (``price_adjustment_factor``), que
+    salta no evento — como as datas dele são esparsas, todo dia entre a data
+    anterior e a do salto vira "perto do evento" — e as datas da curadoria de
+    saídas (``b3_saidas.json``).
+    """
+    f = _num(db.df("select ticker, date, fator from market.price_adjustment_factor "
+                   "where fator > 0 order by ticker, date"), "fator")
+    f["date"] = pd.to_datetime(f["date"])
+    f["ant"] = f.groupby("ticker")["fator"].shift(1)
+    f["data_ant"] = f.groupby("ticker")["date"].shift(1)
+    r = f["fator"] / f["ant"]
+    ev = f[(r > FATOR_SALTO) | (r < 1 / FATOR_SALTO)]
+    linhas = []
+    for e in ev.itertuples():
+        # a vela da brapi carimbada no dia 1 traz o FECHAMENTO daquele mês:
+        # o evento pode ter sido até o último dia dele (HAPV3 desdobrou em
+        # 25/11/2020 e o fator mudou na data 01/11/2020)
+        fim = e.date + pd.offsets.MonthEnd(0) if e.date.day == 1 else e.date
+        for d in pd.date_range(e.data_ant, fim):
+            linhas.append((e.ticker, d))
+    s = eventos_b3_saidas()
+    linhas += [(t, d) for t, d in zip(s["ticker"], s["date"])]
+    return pd.DataFrame(linhas, columns=["ticker", "date"]).drop_duplicates()
+
+
+# --- checagens ----------------------------------------------------------------------
+
+def ck_cruzamento_b3(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    a = _num(db.df("""
+        select ticker, date, close from market.historical_price_observations
+        where source = 'brapi_legacy_quote' and extract(day from date) <> 1
+          and close > 0 and date <= :corte""", corte=corte), "close")
+    b = _num(db.df("""
+        select h.ticker, h.trade_date as date, h.close_unitario as close
+        from market.b3_security_history h
+        join (select distinct ticker, date from market.historical_price_observations
+              where source = 'brapi_legacy_quote' and extract(day from date) <> 1) o
+          on o.ticker = h.ticker and o.date = h.trade_date"""), "close")
+    for x in (a, b):
+        x["date"] = pd.to_datetime(x["date"])
+    return [C.cruzar_fontes(a, b, nome="Cruzamento B3: brapi × COTAHIST", eventos=ctx["ev_b3"])]
+
+
+def ck_cruzamento_eua(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    spy = _num(db.df("select symbol as ticker, date, close from market_us.prices_daily "
+                     "where symbol = 'SPY' and date <= :corte", corte=corte), "close")
+    spy["date"] = pd.to_datetime(spy["date"])
+    fr = fred_sp500()
+    return [C.cruzar_fontes(spy, fr[fr["date"] <= pd.Timestamp(corte)],
+                            nome="Cruzamento EUA: SPY (yfinance) × S&P 500 (FRED)")]
+
+
+def _diario_b3(db: Leitor, ticker: str, corte: date) -> pd.DataFrame:
+    """Fechamento bruto diário da B3 (COTAHIST em ``historical_prices``).
+
+    ``b3_security_history`` só tem os ETFs de ago–dez/2019; a série longa
+    deles mora na fonte ``b3_cotahist`` de ``historical_prices``.
+    """
+    return _num(db.df("select date, close from market.historical_prices where ticker = :t "
+                      "and source = 'b3_cotahist' and close > 0 and date <= :c order by date",
+                      t=ticker, c=corte), "close")
+
+
+def _indice_oficial(db: Leitor, ticker: str, corte: date) -> pd.Series:
+    d = _num(db.df("select date, close from market.historical_prices where ticker = :t "
+                   "and source like 'b3_official_%%' and date <= :c order by date",
+                   t=ticker, c=corte), "close")
+    return C.retorno_total_mensal(d)
+
+
+def ck_etf_indice(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    out = []
+    for m in L.MARGENS_INDICE:
+        nome = f"{m.etf} × {m.indice}"
+        if m.etf == "SPY":
+            p = _num(db.df("select date, close from market_us.prices_daily where symbol='SPY' "
+                           "and date <= :c", c=corte), "close")
+            etf = C.retorno_total_mensal(p)
+            fr = fred_sp500()
+            idx = C.retorno_total_mensal(fr[fr["date"] <= pd.Timestamp(corte)][["date", "close"]])
+            # o mês corrente pode estar incompleto numa das fontes
+            out.append(C.comparar_etf_indice(etf, idx, m))
+            continue
+        prov = None
+        if m.soma_proventos:
+            prov = _num(db.df("select ex_date as date, amount as valor from market.dividends "
+                              "where ticker = :t and ex_date <= :c", t=m.etf, c=corte), "valor")
+            if prov.empty:
+                out.append(C.Resultado(nome, C.INCONCLUSIVO,
+                                       f"{m.etf} distribui rendimentos e a base não tem nenhum "
+                                       "provento dele: o retorno total não pode ser montado"))
+                continue
+        etf = C.retorno_total_mensal(_diario_b3(db, m.etf, corte), prov)
+        out.append(C.comparar_etf_indice(etf, _indice_oficial(db, m.indice, corte), m))
+    return out
+
+
+def _datas(db: Leitor, sql: str, **p) -> pd.DataFrame:
+    d = db.df(sql, **p)
+    d["date"] = pd.to_datetime(d["date"])
+    return d
+
+
+def ck_datas(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    _, fer_b3 = ctx["cal_b3"]
+    _, fer_us = ctx["cal_us"]
+    alvos = [
+        ("Datas: b3_security_history", "select distinct trade_date as date from market.b3_security_history", fer_b3),
+        ("Datas: b3_security_history_pre2010",
+         "select distinct trade_date as date from market.b3_security_history_pre2010", fer_b3),
+        ("Datas: fii_b3_security_history",
+         "select distinct trade_date as date from market.fii_b3_security_history", fer_b3),
+        ("Datas: historical_prices (COTAHIST)",
+         "select distinct date from market.historical_prices where source = 'b3_cotahist'", fer_b3),
+        ("Datas: historical_prices (brapi, fora do dia 1)",
+         "select distinct date from market.historical_prices where source like 'brapi%%' "
+         "and extract(day from date) <> 1", fer_b3),
+        ("Datas: market_us.prices_daily", "select distinct date from market_us.prices_daily", fer_us),
+    ]
+    out = []
+    for nome, sql, fer in alvos:
+        out.append(C.checar_datas(_datas(db, sql), nome=nome + " (datas distintas)",
+                                  data_corte=corte, feriados=fer))
+    # a brapi grava a vela MENSAL com a data do dia 1 (que pode cair em
+    # fim de semana): não é pregão; sai da série diária da versão
+    v = db.df("""select source, count(*) n from market.historical_prices
+                 where source like 'brapi%%' and extract(day from date) = 1 group by 1""")
+    tot = int(v["n"].sum()) if not v.empty else 0
+    out.append(C.Resultado(
+        "Datas: velas mensais da brapi carimbadas no dia 1", C.AVISO if tot else C.PASSOU,
+        f"{tot} linhas são vela mensal com data do dia 1, não pregão; ficam fora da série "
+        "diária da versão", {r.source: int(r.n) for r in v.itertuples()},
+        [(f"historical_prices/{r.source}/dia 1", f"{int(r.n)} velas mensais com data do "
+          "dia 1: não são pregão") for r in v.itertuples()]))
+    # proventos anunciados com data ex futura são legítimos: ficam de fora do corte
+    fut = db.df("select count(*) n from market.dividends where ex_date > :c", c=corte)["n"][0]
+    fut_us = db.df("select count(*) n from market_us.dividends where ex_date > :c", c=corte)["n"][0]
+    out.append(C.Resultado("Datas: proventos com data ex depois do corte", C.AVISO
+                           if (fut or fut_us) else C.PASSOU,
+                           f"B3 {fut} e EUA {fut_us} proventos anunciados com data ex futura; "
+                           "o filtro da versão corta pela data", {"b3": int(fut), "eua": int(fut_us)}))
+    return out
+
+
+def ck_lacunas(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    dias_b3, _ = ctx["cal_b3"]
+    dias_us, _ = ctx["cal_us"]
+    b = db.df("select date from market.historical_prices where ticker='BOVA11' "
+              "and source='b3_cotahist'")
+    s = db.df("select date from market_us.prices_daily where symbol='SPY'")
+    # o calendário vai até onde foi gerado; a série do ativo é cortada no mesmo ponto
+    fim_b3, fim_us = dias_b3.max(), dias_us.max()
+    ini_b3, ini_us = dias_b3.min(), dias_us.min()
+    b = b[(pd.to_datetime(b["date"]).dt.date >= ini_b3) & (pd.to_datetime(b["date"]).dt.date <= fim_b3)]
+    s = s[(pd.to_datetime(s["date"]).dt.date >= ini_us) & (pd.to_datetime(s["date"]).dt.date <= fim_us)]
+    return [C.checar_lacunas(b["date"], dias_b3, nome="Lacunas: BOVA11 × calendário B3"),
+            C.checar_lacunas(s["date"], dias_us, nome="Lacunas: SPY × calendário NYSE")]
+
+
+_SQL_SALTO = """
+select ticker, date, r, r_seguinte from (
+  select {k} as ticker, {d} as date,
+         {c} / nullif(lag({c}) over (partition by {k} order by {d}), 0) - 1 as r,
+         lead({c}) over (partition by {k} order by {d}) / nullif({c}, 0) - 1 as r_seguinte
+  from {t} where {c} > 0 and {d} <= :corte {extra} {filtro}
+) x where r > :alta or r < :baixa"""
+
+LOTE_SALTOS = 500  # ativos por consulta em tabela grande (cabe no temp_file_limit)
+
+
+def _saltos(db: Leitor, tabela, k, d, c, corte, lotes: bool = False, extra: str = ""):
+    """Saltos achados no banco (LAG); só os saltos vêm para o Python.
+
+    ``lotes``: em ``market_us.prices_daily`` (20 milhões de linhas) a janela
+    sobre a tabela inteira passa do teto de arquivo temporário; vai de 500 em
+    500 ativos.
+    """
+    ativos = db.df(f"select distinct {k} as a from {tabela} where true {extra}")["a"].tolist()
+    p = dict(corte=corte, alta=L.SALTO_ALTA_MAX, baixa=L.SALTO_BAIXA_MAX)
+    if not lotes:
+        s = db.df(_SQL_SALTO.format(t=tabela, k=k, d=d, c=c, extra=extra, filtro=""), **p)
+    else:
+        partes = [db.df(_SQL_SALTO.format(t=tabela, k=k, d=d, c=c, extra=extra,
+                                          filtro=f"and {k} = any(:lote)"),
+                        lote=ativos[i:i + LOTE_SALTOS], **p)
+                  for i in range(0, len(ativos), LOTE_SALTOS)]
+        s = pd.concat(partes, ignore_index=True)
+    return _num(_num(s, "r"), "r_seguinte"), len(ativos)
+
+
+def ck_saltos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    alvos = [
+        ("Saltos: ações B3 (COTAHIST)", "market.b3_security_history", "ticker",
+         "trade_date", "close_unitario", False, ""),
+        # final 12/13/14/15 é recibo ou direito de subscrição, não cota: o preço
+        # dele salta por natureza e ele não entra em estudo de FII
+        ("Saltos: FIIs B3 (COTAHIST)", "market.fii_b3_security_history", "ticker",
+         "trade_date", "close", False, r"and ticker !~ '1[2-5][A-Z]?$'"),
+        ("Saltos: EUA (yfinance)", "market_us.prices_daily", "symbol", "date", "close", True, ""),
+    ]
+    ev_us = db.df("select symbol as ticker, split_date as date from market_us.splits")
+    ev_us["date"] = pd.to_datetime(ev_us["date"])
+    out = []
+    for nome, t, k, d, c, lotes, extra in alvos:
+        try:
+            s, n = _saltos(db, t, k, d, c, corte, lotes, extra)
+            s["date"] = pd.to_datetime(s["date"])
+            out.append(C.julgar_saltos(s, ev_us if t.startswith("market_us") else ctx["ev_b3"],
+                                       n, nome=nome))
+        except Exception as e:  # noqa: BLE001 — uma tabela que falha não apaga as outras
+            db.con.rollback()
+            out.append(C.Resultado(nome, C.INCONCLUSIVO,
+                                   f"não rodou: {type(e).__name__}: {str(e)[:200]}"))
+    return out
+
+
+def ck_desdobramentos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    out = []
+    ev = eventos_b3_saidas()
+    ev = ev[ev["date"] <= pd.Timestamp(corte)]
+    if not ev.empty:
+        p = _num(db.df("select ticker, trade_date as date, close_unitario as close "
+                       "from market.b3_security_history where ticker = any(:t)",
+                       t=list(ev["ticker"].unique())), "close")
+        out.append(C.checar_desdobramentos(p, ev, nome="Desdobramentos B3 × COTAHIST bruto",
+                                           serie_ajustada=False))
+    ev_us = _num(db.df("select symbol as ticker, split_date as date, "
+                       "numerator::float / nullif(denominator, 0) as fator "
+                       "from market_us.splits where split_date <= :c", c=corte), "fator")
+    ev_us["date"] = pd.to_datetime(ev_us["date"])
+    p = _num(db.df("""
+        select p.symbol as ticker, p.date, p.close from market_us.prices_daily p
+        join market_us.splits s on s.symbol = p.symbol
+         and p.date between s.split_date - 12 and s.split_date + 12
+        where s.split_date <= :c""", c=corte), "close").drop_duplicates(["ticker", "date"])
+    out.append(C.checar_desdobramentos(p, ev_us, nome="Desdobramentos EUA × yfinance ajustado",
+                                       serie_ajustada=True))
+    return out
+
+
+def ck_proventos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    pv = _num(db.df("select ticker, ex_date as date, amount as valor from market.dividends "
+                    "where ex_date <= :c and ex_date is not null", c=corte), "valor")
+    pr = _num(db.df("""
+        select ticker, trade_date as date, close_unitario as close from market.b3_security_history
+        union all
+        select ticker, trade_date, close from market.fii_b3_security_history"""), "close")
+    out = [C.checar_proventos(pv, pr, nome="Proventos B3 × preço da véspera")]
+    us = _num(db.df("""
+        select d.symbol as ticker, d.ex_date as date,
+               coalesce(d.adjusted_amount, d.amount) as valor, p.date as pdate, p.close
+        from market_us.dividends d
+        left join lateral (select date, close from market_us.prices_daily q
+                           where q.symbol = d.symbol and q.date < d.ex_date
+                           order by q.date desc limit 1) p on true
+        where d.ex_date <= :c""", c=corte), "valor", "close")
+    precos = us.dropna(subset=["pdate"])[["ticker", "pdate", "close"]].rename(columns={"pdate": "date"})
+    out.append(C.checar_proventos(us[["ticker", "date", "valor"]], precos.drop_duplicates(),
+                                  nome="Proventos EUA × preço da véspera"))
+    return out
+
+
+def ck_sobrevivencia(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    out = []
+    # market_us.delistings quase não tem símbolo (vem da SEC por CIK); quem
+    # liga a saída ao preço é market_us.assets. Último preço por índice,
+    # ativo a ativo, sem GROUP BY nas 20 milhões de linhas.
+    sai = db.df("""
+        select a.symbol as ticker, a.delisted_date as data_saida,
+               (select max(p.date) from market_us.prices_daily p
+                 where p.symbol = a.symbol) as ultima_data
+        from market_us.assets a
+        where a.is_delisted and a.delisted_date is not null and a.delisted_date <= :c""",
+                c=corte)
+    out.append(C.checar_sobrevivencia(sai[["ticker", "data_saida"]],
+                                      sai[["ticker", "ultima_data"]].drop_duplicates("ticker"),
+                                      nome="Sobrevivência EUA: saídas com preço até a saída"))
+    ult_us = db.df("""
+        select a.symbol as ticker, (select max(p.date) from market_us.prices_daily p
+                                    where p.symbol = a.symbol) as ultima_data
+        from (select distinct symbol from market_us.assets) a""").dropna()
+    out.append(C.checar_mortos_presentes(ult_us, corte, nome="Sobrevivência EUA: ativos mortos na base"))
+    ult_b3 = db.df("""
+        select ticker, max(d) as ultima_data from (
+          select ticker, trade_date d from market.b3_security_history
+          union all select ticker, trade_date from market.b3_security_history_pre2010) x
+        group by 1""")
+    out.append(C.checar_sobrevivencia(saidas_b3(), ult_b3,
+                                      nome="Sobrevivência B3: saídas curadas com preço até a saída"))
+    out.append(C.checar_mortos_presentes(ult_b3, corte, nome="Sobrevivência B3: ativos mortos na base"))
+    return out
+
+
+def ck_eventos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    series: dict[str, pd.Series] = {}
+    series["IBOV"] = _indice_oficial(db, "IBOV", corte)
+    series["BOVA11"] = C.retorno_total_mensal(_diario_b3(db, "BOVA11", corte))
+    p = _num(db.df("select date, close from market_us.prices_daily where symbol='SPY' "
+                   "and date <= :c", c=corte), "close")
+    series["SPY"] = C.retorno_total_mensal(p)
+    try:
+        series["SP500"] = C.retorno_total_mensal(fred_sp500()[["date", "close"]])
+    except Exception:  # noqa: BLE001 — FRED fora do ar vira INCONCLUSIVO abaixo
+        series["SP500"] = pd.Series(dtype=float)
+    return [C.checar_evento(series.get(ev.serie, pd.Series(dtype=float)), ev)
+            for ev in L.EVENTOS_CONHECIDOS]
+
+
+def ck_horizonte(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    v = db.df("select distinct symbol, as_of_date from market_us.score_vintages")
+    m = db.df("select symbol, month_end from market_us.prices_monthly where close > 0")
+    pontas = C.pontas_do_painel(v, m)
+    return [C.checar_horizonte(pontas, nome="Horizonte EUA: retorno de 12 meses do painel anual "
+                               "(só medição; a correção é de outra sessão)")]
+
+
+CHECAGENS = {
+    "cruzamento_b3": ck_cruzamento_b3,
+    "cruzamento_eua": ck_cruzamento_eua,
+    "etf_indice": ck_etf_indice,
+    "datas": ck_datas,
+    "lacunas": ck_lacunas,
+    "saltos": ck_saltos,
+    "desdobramentos": ck_desdobramentos,
+    "proventos": ck_proventos,
+    "sobrevivencia": ck_sobrevivencia,
+    "eventos": ck_eventos,
+    "horizonte": ck_horizonte,
+}
+
+
+# --- relatório ------------------------------------------------------------------------
+
+_ICONE = {C.PASSOU: "✅", C.AVISO: "⚠️", C.REPROVOU: "❌", C.INCONCLUSIVO: "❔"}
+
+
+def relatorio_md(corte: date, grupos: dict[str, list[C.Resultado]], tempos: dict) -> str:
+    todos = [r for rs in grupos.values() for r in rs]
+    cont = {s: sum(r.status == s for r in todos) for s in _ICONE}
+    bloq = [r for r in todos if r.bloqueia]
+    li = [f"# Validação da base — corte {corte}", "",
+          f"Gerado em {datetime.now():%Y-%m-%d %H:%M}. Só leitura; nada foi alterado.", "",
+          "**Resultado:** " + ("a base NÃO pode ser congelada ainda: "
+                               f"{len(bloq)} checagem(ns) bloqueiam." if bloq else
+                               "nenhuma checagem bloqueia; a base pode ser congelada."), "",
+          " · ".join(f"{_ICONE[s]} {s}: {n}" for s, n in cont.items()), ""]
+    for g, rs in grupos.items():
+        li.append(f"## {g} ({tempos.get(g, 0):.0f}s)")
+        li.append("")
+        for r in rs:
+            li.append(f"- {_ICONE[r.status]} **{r.nome}** — {r.resumo}")
+        li.append("")
+    excl = [(r.nome, k, m) for r in todos for k, m in r.excluidos]
+    li.append(f"## Fica fora da versão ({len(excl)})")
+    li.append("")
+    for nome, k, m in excl[:400]:
+        li.append(f"- `{k}` ({nome}): {m}")
+    if len(excl) > 400:
+        li.append(f"- … e mais {len(excl) - 400}; lista completa no JSON")
+    return "\n".join(li) + "\n"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--corte", type=date.fromisoformat,
+                    default=date.today() - timedelta(days=1))
+    ap.add_argument("--so", default="", help="nomes de checagens separados por vírgula")
+    a = ap.parse_args(argv)
+
+    escolhidas = [x for x in a.so.split(",") if x] or list(CHECAGENS)
+    db = Leitor(_engine())
+    ctx = {"cal_b3": dias_uteis("B3"), "cal_us": dias_uteis("NYSE")}
+    grupos: dict[str, list[C.Resultado]] = {}
+    tempos: dict[str, float] = {}
+    try:
+        if {"cruzamento_b3", "saltos"} & set(escolhidas):
+            ctx["ev_b3"] = eventos_b3(db)
+        for nome in escolhidas:
+            t0 = time.time()
+            print(f"[{datetime.now():%H:%M:%S}] {nome}…", flush=True)
+            try:
+                grupos[nome] = CHECAGENS[nome](db, a.corte, ctx)
+            except Exception as e:  # noqa: BLE001 — checagem que quebra não some
+                db.con.rollback()
+                grupos[nome] = [C.Resultado(nome, C.INCONCLUSIVO,
+                                            f"a checagem não rodou: {type(e).__name__}: {e}",
+                                            {"traceback": traceback.format_exc()[-2000:]})]
+            tempos[nome] = time.time() - t0
+            for r in grupos[nome]:
+                print(f"    {r.status:<12} {r.nome}: {r.resumo}", flush=True)
+    finally:
+        db.fechar()
+
+    DIR_RELATORIOS.mkdir(parents=True, exist_ok=True)
+    # rodada parcial (--so) não sobrescreve o relatório completo do corte: o
+    # relatório que vale para congelar é o de uma rodada inteira, num código só
+    base = DIR_RELATORIOS / (f"{a.corte}" if not a.so else f"{a.corte}.parcial")
+    js = {"corte": str(a.corte), "gerado_em": datetime.now().isoformat(timespec="seconds"),
+          "grupos": {g: [r.como_dict() for r in rs] for g, rs in grupos.items()},
+          "tempos_s": tempos}
+    Path(f"{base}.json").write_text(json.dumps(js, ensure_ascii=False, indent=1, default=str),
+                                         encoding="utf-8")
+    Path(f"{base}.md").write_text(relatorio_md(a.corte, grupos, tempos), encoding="utf-8")
+    print(f"relatório: {base}.md")
+    return 1 if any(r.bloqueia for rs in grupos.values() for r in rs) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

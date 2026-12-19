@@ -1,0 +1,113 @@
+# Base validada dos estudos
+
+Pedido de 15/12/2026: nenhum estudo roda antes de a base passar por uma
+validação automática e ser congelada numa versão com nome e data. O estudo lê
+só dessa versão e grava qual versão usou. Estudo que lê dado fora dela falha.
+
+O objetivo é não chegar ao fim de um estudo e descobrir que o dado não batia.
+
+## Peças
+
+| Peça | Onde | O que faz |
+|---|---|---|
+| Inventário | `core/base_validada/inventario.py` | Lista fechada das tabelas dos estudos, com a fonte de cada uma, se muda depois de gravada e se existe também no Supabase. |
+| Margens | `core/base_validada/limites.py` | Toda tolerância, fixada **antes** de olhar o resultado. Mudar uma margem é mudança de código, com PR e motivo. |
+| Checagens | `core/base_validada/checagens.py` | Funções puras: DataFrame entra, `Resultado` sai (`passou`, `reprovou`, `inconclusivo`, `aviso`), com a lista do que fica fora e o motivo. Testadas no CI com dado sintético. |
+| Roteiro | `scripts/validar_base.py` | Roda as checagens contra o armazém local e grava o relatório em `data/base_validada/relatorios/<corte>.md` e `.json`. Sai com código 1 se algo bloqueia. |
+| Versão | `core/base_validada/versao.py` | Manifesto da versão congelada, cópia das tabelas que mudam, soma de conferência das que não mudam e o leitor único `LeitorBase`. |
+| Trava | `tests/test_estudos_leem_base_validada.py` | Falha o CI se um estudo novo ler o banco por outro caminho. |
+
+## Como rodar
+
+```bash
+# tudo, com corte em ontem
+python scripts/validar_base.py
+# um grupo só
+python scripts/validar_base.py --so saltos
+python scripts/validar_base.py --corte 2026-12-18
+```
+
+No Windows, use `PYTHONIOENCODING=utf-8` para os acentos saírem certos.
+
+O roteiro só lê: a sessão abre em modo somente-leitura e com
+`temp_file_limit` de 400 MB. Uma consulta grande demais para o disco para com
+erro e vira `inconclusivo`, em vez de encher o disco C:. Por isso a checagem de
+saltos dos EUA (`market_us.prices_daily`, 20 milhões de linhas) roda em lotes
+de 500 ativos.
+
+## O que é checado
+
+| Grupo | Pergunta | Como |
+|---|---|---|
+| `cruzamento_b3` | Duas fontes independentes dão o mesmo preço? | Retorno diário da brapi × COTAHIST, no mesmo ativo e dia. Retorno, não nível: a brapi é retroajustada e o COTAHIST é bruto. Só entra par cujo pregão anterior em comum está a até 5 dias; com intervalo longo, o retroajuste de provento separa as fontes sem haver erro. |
+| `cruzamento_eua` | Idem, EUA | SPY do Yahoo × S&P 500 do FRED. |
+| `etf_indice` | O ETF anda com o índice oficial? | BOVA11 × Ibovespa, DIVO11 × IDIV, XFIX11 × IFIX, SPY × S&P 500. Retorno total mensal do ETF contra o índice menos a taxa, com diferença anual e correlação mínimas. |
+| `datas` | Data sem hora, sem fuso, em dia de pregão? | Cada tabela de preço contra o calendário. A vela mensal da brapi carimbada no dia 1 é contada à parte: não é pregão. Provento com data ex depois do corte vira aviso. |
+| `lacunas` | Falta pregão? | BOVA11 e SPY contra o calendário de pregão. |
+| `saltos` | Há salto impossível sem evento? | Alta acima de 100% ou queda abaixo de −60% num pregão, fora da janela de um desdobramento conhecido. Cada salto ganha um tipo: "vai e volta" (cotação errada), "escala 10^n", "possível desdobramento" ou "movimento extremo". |
+| `desdobramentos` | O evento aparece no preço? | B3: o COTAHIST bruto muda de nível no fator do evento. EUA: a série do Yahoo, já ajustada, não muda. |
+| `proventos` | O provento é plausível? | Valor contra o preço da véspera (teto de 50%). |
+| `sobrevivencia` | Os ativos que saíram da bolsa estão na base? | B3: as saídas curadas em `data/b3_saidas.json` têm preço até a saída. EUA: os ativos com `is_delisted` em `market_us.assets`. Base só com sobreviventes reprova. |
+| `eventos` | Eventos conhecidos aparecem? | Queda de março de 2020 e de outubro de 2008 no índice e no ETF, dentro de faixas fixadas antes. |
+| `horizonte` | O painel anual dos EUA mede 12 meses? | Mede só. A correção é de outra frente. |
+
+### Eventos societários da B3
+
+A janela de evento junta duas fontes: o salto do fator acumulado de
+`market.price_adjustment_factor` e as datas curadas de `b3_saidas.json`. O
+fator é uma série **mensal** carimbada no dia 1 que traz o fechamento daquele
+mês, então a janela vai até o fim do mês (HAPV3 desdobrou em 25/11/2020; o
+fator mudou na data 01/11/2020).
+
+## Versão congelada
+
+Só uma base aprovada vira versão. A versão é um manifesto em
+`data/base_validada/versoes/<nome>.json`, e `data/base_validada/VIGENTE`
+aponta a vigente. Para cada tabela o manifesto guarda:
+
+- `fisica`: onde ler (a tabela original ou a cópia no esquema `base_validada`);
+- `filtro`: o corte por data e as exclusões com motivo;
+- `linhas` e `soma`: a contagem e a soma de conferência
+  (`hashtextextended` das linhas, em ordem).
+
+Tabela que muda depois de gravada (retroajuste da brapi e do Yahoo, mensal
+rederivado) é copiada. Tabela que só recebe linhas novas (COTAHIST) não é
+copiada: o corte por data e a soma bastam. `prices_daily` não é copiada por
+tamanho; se a rotina a reescrever, o leitor falha, e a saída é congelar
+outra versão.
+
+Congelar escreve no armazém (o esquema `base_validada`). Por isso só se faz
+com o OK do Tiago, depois de ele ver as contagens.
+
+### Leitor único
+
+```python
+from core.base_validada.versao import LeitorBase
+
+base = LeitorBase()                    # versão vigente
+df = base.ler("market.historical_prices", ["ticker", "date", "close"],
+              onde="source = :s", params={"s": "b3_cotahist"})
+resultado["base"] = base.carimbo()     # versão, corte, tabelas lidas
+```
+
+O leitor confere a soma antes da primeira leitura de cada tabela. Se a
+tabela mudou, ou se ela não está na versão, ele lança `BaseNaoValidada`.
+
+## Armazém local e Supabase
+
+Os estudos leem do armazém local (`dfu_warehouse`). O Supabase guarda só a
+vitrine do app. O inventário marca, em `no_supabase`, as tabelas que existem
+nos dois lugares.
+
+## Migração para a nuvem
+
+A versão congelada também serve de régua para a migração da base para a
+nuvem:
+
+1. A lista de tabelas, a fonte e o corte de cada uma já estão no manifesto.
+2. Depois de copiar uma versão para outro Postgres, rode a mesma conferência
+   (`versao.conferir_versao`) no destino. Mesma contagem e mesma soma provam
+   que a cópia é igual à aprovada, linha a linha. `hashtextextended` existe em
+   todo Postgres 11 ou mais novo, o Supabase incluído.
+3. As checagens são as mesmas nos dois lados: rodar `validar_base.py` contra
+   o destino deve dar o mesmo relatório.
