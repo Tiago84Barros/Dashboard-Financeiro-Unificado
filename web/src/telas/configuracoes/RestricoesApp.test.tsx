@@ -83,10 +83,18 @@ function servidor(responder: (q: URLSearchParams) => ItemRestricao[],
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
+async function expandirFila() {
+  fireEvent.click(await screen.findByRole("button", { name: /Fila de itens/, expanded: false }))
+}
+
 describe("🧭 Restrições", () => {
   it("mostra fontes, contagens e a fila padrão com a ficha do primeiro item", async () => {
     const pedidos = servidor(() => [r1, e1])
     render(<RestricoesApp />)
+    const botao = await screen.findByRole("button", { name: /Fila de itens.*3 no log/, expanded: false })
+    expect(screen.queryByRole("table")).toBeNull()
+    expect(screen.queryByRole("searchbox")).toBeNull()
+    await expandirFila()
     const tabela = await screen.findByRole("table")
     expect(pedidos[0].pathname).toBe("/api/configuracoes/restricoes")
     expect(pedidos[0].search).toBe("")
@@ -110,12 +118,17 @@ describe("🧭 Restrições", () => {
     expect(ficha).toHaveTextContent("AAAA3")
     expect(ficha).toHaveTextContent("Nota sintética.")
     expect(ficha).toHaveTextContent("reincidente")
+    fireEvent.click(botao)
+    expect(screen.queryByRole("table")).toBeNull()
+    await expandirFila()
+    expect(screen.getByRole("table")).toBe(tabela)
     expect(screen.queryByText(/Claude Code continua no modo legado/)).not.toBeInTheDocument()
   })
 
   it("Corrigir com o Claude Code: links em nova aba e o pedido do item escolhido, como texto", async () => {
     servidor(() => [r1, e1])
     const { container } = render(<RestricoesApp />)
+    await expandirFila()
     const pedido = await screen.findByTestId("restricoes-pedido-claude")
     expect(pedido).toHaveTextContent("Pedido sintético do item r1.")
     expect(pedido).toHaveTextContent("<b>dado do log</b>")
@@ -146,6 +159,7 @@ describe("🧭 Restrições", () => {
       return new Response(JSON.stringify({ ...base, filtro, itens: [r1] }), { status: 200 })
     }))
     render(<RestricoesApp />)
+    await expandirFila()
     expect(await screen.findByText(/Não deu para montar o pedido/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "↻ Recarregar" }))
     await waitFor(() => expect(screen.getByTestId("restricoes-pedido-claude")).toHaveTextContent("Pedido sintético, leitura 2."))
@@ -158,6 +172,7 @@ describe("🧭 Restrições", () => {
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("negado"))
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } })
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByTestId("restricoes-pedido-claude")
     fireEvent.click(screen.getByRole("button", { name: "Copiar o pedido" }))
     expect(await screen.findByText("Pedido copiado. Cole na sessão do Claude Code.")).toBeInTheDocument()
@@ -176,6 +191,7 @@ describe("🧭 Restrições", () => {
       return new Response(JSON.stringify({ ...base, filtro, itens: [r1] }), { status: 200 })
     }))
     render(<RestricoesApp />)
+    await expandirFila()
     expect(await screen.findByText(/Não deu para montar o pedido/)).toBeInTheDocument()
     expect(screen.getByTestId("restricoes-ficha")).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Nova sessão com este item" })).not.toBeInTheDocument()
@@ -184,6 +200,7 @@ describe("🧭 Restrições", () => {
   it("clicar numa linha troca a ficha; texto com HTML aparece como texto", async () => {
     servidor(() => [r1, e1])
     const { container } = render(<RestricoesApp />)
+    await expandirFila()
     fireEvent.click(await screen.findByRole("button", { name: "<b>não é HTML</b>" }))
     const ficha = screen.getByTestId("restricoes-ficha")
     expect(ficha).toHaveTextContent("https://example.test/pr/1")
@@ -195,6 +212,7 @@ describe("🧭 Restrições", () => {
   it("cada filtro vai para a API, que filtra com a função do Streamlit", async () => {
     const pedidos = servidor((q) => (q.get("natureza") === "Detalhe técnico" ? [d1] : [r1, e1]))
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     fireEvent.change(screen.getByLabelText("Natureza"), { target: { value: "Detalhe técnico" } })
     expect(await screen.findByText("1 de 3 registros.")).toBeInTheDocument()
@@ -210,6 +228,7 @@ describe("🧭 Restrições", () => {
   it("a busca espera a digitação parar antes de pedir", async () => {
     const pedidos = servidor(() => [r1])
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     vi.useFakeTimers()
     const n = pedidos.length
@@ -226,6 +245,7 @@ describe("🧭 Restrições", () => {
   it("filtro sem resultado avisa que filtro estreito parece ausência de problema", async () => {
     servidor((q) => (q.get("tela") === "Tela B" ? [] : [r1]))
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     fireEvent.change(screen.getByLabelText("Tela"), { target: { value: "Tela B" } })
     expect(await screen.findByText(/filtro estreito parece ausência de problema/)).toBeInTheDocument()
@@ -242,6 +262,7 @@ describe("🧭 Restrições", () => {
   it("Recarregar pede a releitura, que só lê de novo", async () => {
     const pedidos = servidor(() => [r1])
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     fireEvent.click(screen.getByRole("button", { name: "↻ Recarregar" }))
     await screen.findByRole("table")
@@ -252,6 +273,7 @@ describe("🧭 Restrições", () => {
   it("Recarregar mantém o filtro escolhido e relê com ele", async () => {
     const pedidos = servidor((q) => (q.get("natureza") === "Detalhe técnico" ? [d1] : [r1, e1]))
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     fireEvent.change(screen.getByLabelText("Natureza"), { target: { value: "Detalhe técnico" } })
     await screen.findByText("1 de 3 registros.")
@@ -275,6 +297,7 @@ describe("🧭 Restrições", () => {
       filtros: { ...base.filtros, telas: [...base.filtros.telas, "Tela C"] },
     }))
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByText("2 de 3 registros.")
     fireEvent.change(screen.getByLabelText("Situação"), { target: { value: "Todas" } })
     expect(await screen.findByText("2 de 4 registros.")).toBeInTheDocument()
@@ -287,6 +310,7 @@ describe("🧭 Restrições", () => {
   it("falha depois da 1ª leitura mantém o painel e os filtros à mão", async () => {
     const pedidos = servidor(() => [r1, e1])
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     const ok = globalThis.fetch
     vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
@@ -339,6 +363,7 @@ describe("🧭 Restrições → Registrar decisão", () => {
   it("o formulário abre na decisão vigente, com as opções e a explicação da API", async () => {
     servidor(() => [r1, e1, d1])
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     const form = screen.getByRole("form", { name: "Decisão sobre o item" })
     const decisao = within(form).getByLabelText("Decisão")
@@ -356,6 +381,7 @@ describe("🧭 Restrições → Registrar decisão", () => {
     const { pedidos, corpos, cabecalhos } = servidorComDecisao(() => [r1, e1],
       () => resposta({ ok: true, mensagem: "Decisão registrada — local: ok; nuvem: ok", destinos: { local: "ok", nuvem: "ok" } }))
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     const form = screen.getByRole("form", { name: "Decisão sobre o item" })
     fireEvent.change(within(form).getByLabelText("Decisão"), { target: { value: "legitima" } })
@@ -379,6 +405,7 @@ describe("🧭 Restrições → Registrar decisão", () => {
     servidorComDecisao(() => [gravou ? { ...r1, decisao: "incerta" } : r1, e1],
       () => { gravou = true; return resposta({ ok: true, mensagem: "Decisão registrada — local: ok", destinos: { local: "ok" } }) })
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     fireEvent.change(screen.getByLabelText("Decisão"), { target: { value: "incerta" } })
     fireEvent.click(screen.getByRole("button", { name: "Registrar decisão" }))
@@ -390,6 +417,7 @@ describe("🧭 Restrições → Registrar decisão", () => {
     const { corpos } = servidorComDecisao(() => [r1],
       () => resposta({ ok: true, mensagem: "Decisão registrada — local: ok", destinos: { local: "ok" } }))
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     fireEvent.change(screen.getByLabelText("Observação (opcional)"), { target: { value: "   " } })
     fireEvent.click(screen.getByRole("button", { name: "Registrar decisão" }))
@@ -401,6 +429,7 @@ describe("🧭 Restrições → Registrar decisão", () => {
     const { pedidos } = servidorComDecisao(() => [r1],
       () => resposta({ ok: false, mensagem: "A decisão não foi gravada: local: erro de teste", destinos: { local: "erro de teste" } }))
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     fireEvent.change(screen.getByLabelText("Observação (opcional)"), { target: { value: "Motivo." } })
     const lidos = pedidos.length
@@ -413,6 +442,7 @@ describe("🧭 Restrições → Registrar decisão", () => {
   it("API recusando o pedido mostra o erro; trocar de item limpa o recado", async () => {
     servidorComDecisao(() => [r1, e1], () => new Response(JSON.stringify({ detail: [] }), { status: 422 }))
     render(<RestricoesApp />)
+    await expandirFila()
     await screen.findByRole("table")
     fireEvent.click(screen.getByRole("button", { name: "Registrar decisão" }))
     expect(await screen.findByRole("alert")).toHaveTextContent("A API respondeu 422.")

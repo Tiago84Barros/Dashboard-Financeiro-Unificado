@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { useDados } from "@/hooks/useDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { corDoTom } from "@/lib/tons"
@@ -35,6 +35,28 @@ function Banda({ titulo, texto, selo, children }: { titulo: string; texto: strin
         <span className="rounded-full border px-2 py-0.5 text-xs" style={{ borderColor: "var(--borda)", ...estiloSuave }}>{selo}</span>
       </header>
       {children}
+    </section>
+  )
+}
+
+function CardFila({ total, children }: { total: number; children: ReactNode }) {
+  const [estado, setEstado] = useState<"inicial" | "aberto" | "recolhido">("inicial")
+  const painel = useId()
+  const aberto = estado === "aberto"
+  return (
+    <section className="rounded-xl border p-4" style={cartao}>
+      <h3>
+        <button type="button" aria-expanded={aberto} aria-controls={painel}
+                onClick={() => setEstado(aberto ? "recolhido" : "aberto")}
+                className="flex w-full flex-wrap items-center gap-2 text-left">
+          <span className="mr-auto text-lg font-semibold">Fila de itens</span>
+          <span className="rounded-full border px-2 py-0.5 text-xs" style={{ borderColor: "var(--borda)", ...estiloSuave }}>{total} no log</span>
+          <span aria-hidden="true" style={estiloSuave}>{aberto ? "▾" : "▸"}</span>
+        </button>
+      </h3>
+      <div id={painel} hidden={!aberto} className="mt-3 space-y-3">
+        {estado !== "inicial" && children}
+      </div>
     </section>
   )
 }
@@ -316,9 +338,10 @@ function Painel({ dados, versao, filtro, texto, atualizando, mudar, digitar, rec
       {dados.total === 0 ? (
         <p role="note" className="rounded-lg border p-4 text-sm" style={cartao}>✅ Nenhuma restrição registrada até agora.</p>
       ) : (
-        <Banda titulo="Fila de itens"
-               texto="Natureza, situação e tela filtram a lista; a busca varre a mensagem e o código. A ordem é a do corretor: maior prioridade primeiro."
-               selo={`${dados.total} no log`}>
+        <CardFila total={dados.total}>
+          <p className="text-sm" style={estiloSuave}>
+            Natureza, situação e tela filtram a lista. A busca percorre a mensagem e o código. Os itens de maior prioridade aparecem primeiro.
+          </p>
           <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4" style={cartao}>
             <Seletor rotulo="Natureza" valor={filtro.natureza} opcoes={dados.filtros.naturezas.map((o) => o.rotulo)} mudar={mudar("natureza")} />
             <Seletor rotulo="Situação" valor={filtro.situacao} opcoes={dados.filtros.situacoes.map((o) => o.rotulo)} mudar={mudar("situacao")} />
@@ -330,7 +353,7 @@ function Painel({ dados, versao, filtro, texto, atualizando, mudar, digitar, rec
             </label>
           </div>
           <Fila dados={dados} versao={versao} recarregar={recarregar} />
-        </Banda>
+        </CardFila>
       )}
     </div>
   )
