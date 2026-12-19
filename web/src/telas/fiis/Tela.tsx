@@ -154,7 +154,7 @@ function Lista({ d: inicial, filtros, aoResponder }: {
 function Cabecalho({ d }: { d: DisponiveisFii }) {
   return (
     <header>
-      <h2 className="text-xl font-semibold">{d.titulo}</h2>
+      <h2 className="text-2xl font-semibold">{d.titulo}</h2>
       {d.aprovado && (
         <p role="status" className="mt-3 rounded-md border px-3 py-2 text-sm"
            style={{ borderColor: "var(--cor-positivo)", color: "var(--cor-positivo)" }}>
@@ -232,7 +232,7 @@ export function TelaFiis() {
 
   return (
     <div className="space-y-4">
-      {aba === "carteira" ? <h2 className="text-xl font-semibold">Seleção de FIIs</h2> : base && <Cabecalho d={base} />}
+      {aba === "carteira" ? <h2 className="text-2xl font-semibold">Seleção de FIIs</h2> : base && <Cabecalho d={base} />}
       <Abas rotulo="Seleção de FIIs" abas={[
         { id: "disponiveis", rotulo: "📋 FIIs Disponíveis", conteudo: <Disponiveis base={base} aoResponder={setBase} /> },
         { id: "busca", rotulo: "🔎 Busca de ativo", conteudo: <BuscaAtivoFii /> },

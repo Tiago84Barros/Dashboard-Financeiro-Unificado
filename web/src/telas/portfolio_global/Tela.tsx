@@ -194,7 +194,7 @@ export function TelaPortfolioGlobal() {
     <div className="space-y-4">
       {p && (
         <header>
-          <h2 className="text-xl font-semibold">{p.titulo}</h2>
+          <h2 className="text-2xl font-semibold">{p.titulo}</h2>
           <p className="text-sm" style={suave}>{p.subtitulo}</p>
           <p className="mt-1 text-xs" style={suave}>{p.nota}</p>
         </header>

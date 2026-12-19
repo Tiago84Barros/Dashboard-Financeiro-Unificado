@@ -66,7 +66,7 @@ function Conteudo({ d: resposta, aoBuscar }: { d: SetoresEua; aoBuscar: (b: stri
   return (
     <div className="space-y-4">
       <header>
-        <h2 className="text-xl font-semibold">{d.titulo}</h2>
+        <h2 className="text-2xl font-semibold">{d.titulo}</h2>
         {!criacao && (
           <>
             <p className="text-sm" style={suave}>{d.subtitulo}</p>

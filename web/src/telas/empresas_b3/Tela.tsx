@@ -23,7 +23,7 @@ function Conteudo({ d: inicial }: { d: SetoresB3 }) {
   return (
     <div className="space-y-4">
       <header>
-        <h2 className="text-xl font-semibold">{d.titulo}</h2>
+        <h2 className="text-2xl font-semibold">{d.titulo}</h2>
         {!criacao && <p className="text-sm" style={suave}>{d.subtitulo}</p>}
         {!criacao && metadados.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">
           {metadados.map((m) => (

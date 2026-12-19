@@ -31,7 +31,7 @@ export function TelaInvestimentos() {
   return (
     <>
       <header className="mb-3">
-        <h2 className="text-xl font-semibold">📈 Investimentos</h2>
+        <h2 className="text-2xl font-semibold">📈 Investimentos</h2>
       </header>
       <CarregaDados buscar={buscarBase}>{(base) => <Corpo base={base} />}</CarregaDados>
     </>

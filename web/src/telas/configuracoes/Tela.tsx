@@ -14,7 +14,7 @@ export function TelaConfiguracoes() {
     <>
       <header className="mb-4">
         <p className="text-xs uppercase tracking-wide" style={{ color: "var(--texto-suave)" }}>Administração do app</p>
-        <h2 className="text-xl font-semibold">Central de Configurações</h2>
+        <h2 className="text-2xl font-semibold">Central de Configurações</h2>
       </header>
       <Abas rotulo="Configurações" abas={[
         { id: "geral", rotulo: "⚙️ Geral", conteudo: <GeralApp /> },
