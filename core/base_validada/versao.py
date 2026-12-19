@@ -5,7 +5,14 @@ Uma versão é um manifesto JSON em ``data/base_validada/versoes/<nome>.json``:
 * ``data_corte``: nenhuma linha depois dela entra;
 * por tabela: o filtro, de onde ler (a tabela viva ou a cópia), a contagem
   de linhas e a soma de conferência;
-* as exclusões (ativo + motivo) que as checagens decidiram;
+* as exclusões que as checagens decidiram, por tabela. Cada uma é:
+
+  - ``{"chave", "motivo"}``: o ativo inteiro sai;
+  - ``{"chave", "data", "acao": "tirar", "motivo"}``: só aquele dia sai (o
+    preço dele está errado e o resto da série está certo);
+  - ``{"chave", "data", "acao": "quebra", "motivo"}``: a linha fica, mas o
+    nível do preço muda ali sem evento registrado; o retorno daquele dia é
+    falso e não entra (``LeitorBase.quebras`` e ``retorno_sem_quebra``);
 * o resumo das checagens que aprovaram a versão.
 
 ``data/base_validada/VIGENTE`` diz qual versão os estudos usam.
@@ -63,15 +70,55 @@ def medir(con, fisica: str, filtro: str) -> tuple[int, str]:
     return int(r[0]), str(r[1])
 
 
+def _lit(v: str) -> str:
+    return "'" + str(v).replace("'", "''") + "'"
+
+
 def filtro_de(tabela_spec, data_corte: date, exclusoes: list[dict]) -> str:
-    """Corte por data + ativos excluídos. Literal SQL montado de valores próprios."""
+    """Corte por data + ativos e dias excluídos. Literal SQL de valores próprios.
+
+    A "quebra" não entra no filtro: a linha dela é válida; só o retorno que a
+    atravessa é falso.
+    """
     col = tabela_spec.coluna_data
     partes = [f'"{col}" <= DATE \'{data_corte.isoformat()}\'']
-    chaves = sorted({e["chave"] for e in exclusoes})
-    if chaves and tabela_spec.chave_ativo != tabela_spec.coluna_data:
-        lista = ", ".join("'" + c.replace("'", "''") + "'" for c in chaves)
-        partes.append(f'"{tabela_spec.chave_ativo}" NOT IN ({lista})')
+    if tabela_spec.chave_ativo == tabela_spec.coluna_data:
+        return " AND ".join(partes)
+    k = tabela_spec.chave_ativo
+    chaves = sorted({e["chave"] for e in exclusoes if not e.get("data")})
+    if chaves:
+        partes.append(f'"{k}" NOT IN ({", ".join(_lit(c) for c in chaves)})')
+    dias = sorted({(e["chave"], date.fromisoformat(str(e["data"])[:10]))
+                   for e in exclusoes if e.get("data") and e.get("acao") == "tirar"
+                   and e["chave"] not in chaves})
+    if dias:
+        valores = ", ".join(f"({_lit(c)}, DATE '{d.isoformat()}')" for c, d in dias)
+        partes.append(f'NOT (("{k}", "{col}"::date) IN (VALUES {valores}))')
     return " AND ".join(partes)
+
+
+def quebras_de(exclusoes: list[dict]) -> pd.DataFrame:
+    """(chave, data) das quebras de nível: o retorno que chega nelas é falso."""
+    q = [(e["chave"], pd.Timestamp(str(e["data"])[:10])) for e in exclusoes
+         if e.get("data") and e.get("acao") == "quebra"]
+    return pd.DataFrame(q, columns=["chave", "data"]).drop_duplicates()
+
+
+def retorno_sem_quebra(df: pd.DataFrame, quebras: pd.DataFrame, *, chave: str,
+                       data: str, preco: str) -> pd.Series:
+    """Retorno de um pregão ao seguinte, NaN no dia de quebra de nível.
+
+    Tirado o dia errado, o retorno pula dele: vai da véspera ao dia seguinte,
+    que é o certo. Na quebra o nível muda e fica; o retorno do dia é falso e
+    vira NaN, e o resto da série segue.
+    """
+    d = df.sort_values([chave, data])
+    r = d.groupby(chave)[preco].pct_change()
+    if not quebras.empty:
+        ch = pd.MultiIndex.from_arrays([d[chave], pd.to_datetime(d[data])])
+        alvo = pd.MultiIndex.from_arrays([quebras["chave"], quebras["data"]])
+        r[ch.isin(alvo)] = float("nan")
+    return r.reindex(df.index)
 
 
 def nome_copia(nome_versao: str, tabela: str) -> str:
@@ -226,6 +273,11 @@ class LeitorBase:
             df = pd.read_sql(text(sql), con, params=params or {})
         self._lidas[tabela] = self._lidas.get(tabela, 0) + len(df)
         return df
+
+    def quebras(self, tabela: str) -> pd.DataFrame:
+        """Quebras de nível da tabela, para ``retorno_sem_quebra``."""
+        self._tabela(tabela)
+        return quebras_de(self._manifesto.get("exclusoes", {}).get(tabela, []))
 
     def carimbo(self) -> dict:
         """O que o estudo grava junto do resultado."""

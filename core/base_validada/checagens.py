@@ -12,7 +12,14 @@ Status possíveis:
   Também bloqueia: "não deu para olhar" não é "está certo".
 * ``aviso``        -- passou, mas com exclusões que o relatório lista.
 
-``excluidos`` lista (chave, motivo) do que fica fora da versão congelada.
+``excluidos`` lista (chave, motivo) dos ativos que ficam fora da versão.
+``dias`` lista (chave, data, ação, motivo) do que sai dia a dia, sem tirar o
+ativo (decisão do Tiago de 19/12/2026 para os saltos):
+
+* ``tirar``  -- o preço daquele dia está errado; a linha sai da versão;
+* ``quebra`` -- o nível do preço muda e fica (desdobramento não registrado,
+  fator de cotação); nenhum dia está errado, mas o retorno do dia é falso.
+  A linha fica e o leitor a marca, para o retorno daquele dia não entrar.
 """
 from __future__ import annotations
 
@@ -36,6 +43,7 @@ class Resultado:
     resumo: str
     detalhes: dict = field(default_factory=dict)
     excluidos: list[tuple[str, str]] = field(default_factory=list)
+    dias: list[tuple[str, date, str, str]] = field(default_factory=list)
 
     @property
     def bloqueia(self) -> bool:
@@ -46,6 +54,8 @@ class Resultado:
             "nome": self.nome, "status": self.status, "resumo": self.resumo,
             "detalhes": _json_seguro(self.detalhes),
             "excluidos": [{"chave": c, "motivo": m} for c, m in self.excluidos],
+            "dias": [{"chave": c, "data": str(d)[:10], "acao": a, "motivo": m}
+                     for c, d, a, m in self.dias],
         }
 
 
@@ -313,31 +323,37 @@ def julgar_saltos(saltos: pd.DataFrame, eventos: pd.DataFrame | None, n_ativos: 
         s = s.merge(explicados.assign(_x=1), on=["ticker", "date"], how="left")
         s = s[s["_x"].isna()].drop(columns="_x")
     s["tipo"] = tipo_salto(s["r"], s["r_seguinte"] if "r_seguinte" in s else None)
+    s = s.sort_values(["ticker", "date"]).reset_index(drop=True)
+    # a volta de um "vai e volta" também é salto; tirado o dia errado, o
+    # retorno da véspera ao dia seguinte é normal, e a volta não é quebra
+    ant = s.groupby("ticker").shift(1)
+    volta = (ant["tipo"] == "vai e volta") & ((ant["r_seguinte"] - s["r"]).abs() < 1e-9) \
+        if "r_seguinte" in s else pd.Series(False, index=s.index)
+    s = s[~volta.fillna(False)]
     det = {"ativos": n_ativos, "saltos": int(len(s)),
            "por_tipo": {k: int(v) for k, v in s["tipo"].value_counts().items()}}
-    # movimento extremo pode ser real (empresa em crise): tirar o ativo da
-    # versão criaria viés de sobrevivência. Fica, e vai listado como aviso.
-    # Só o defeito de dado sai da versão e conta para reprovar.
+    # Movimento extremo pode ser real (empresa em crise): mexer nele criaria
+    # viés de sobrevivência. Fica, e vai listado. Só o defeito de dado é
+    # tratado, e só no dia dele: o resto da série do ativo fica na versão.
     defeito = s[s["tipo"] != "movimento extremo"]
-    real = s[(s["tipo"] == "movimento extremo") & ~s["ticker"].isin(defeito["ticker"])]
-    por = defeito.sort_values("r", key=abs, ascending=False).groupby("ticker").head(1)
-    excl = [(r.ticker, f"salto de {_pct(r.r)} em {r.date.date()} sem evento societário "
-                       f"a até {L.SALTO_JANELA_EVENTO_DIAS} pregões ({r.tipo})")
-            for r in por.itertuples()]
+    dias = [(r.ticker, r.date.date(), "tirar" if r.tipo == "vai e volta" else "quebra",
+             f"salto de {_pct(r.r)} sem evento societário a até "
+             f"{L.SALTO_JANELA_EVENTO_DIAS} pregões ({r.tipo})")
+            for r in defeito.itertuples()]
+    real = s[s["tipo"] == "movimento extremo"]
     mantidos = real.sort_values("r", key=abs, ascending=False).groupby("ticker").head(1)
-    det.update({"ativos_com_defeito": len(excl),
+    n_tirar = sum(a == "tirar" for _, _, a, _ in dias)
+    det.update({"ativos_com_defeito": int(defeito["ticker"].nunique()),
+                "dias_tirados": n_tirar, "quebras": len(dias) - n_tirar,
                 "ativos_com_movimento_extremo_mantidos": int(len(mantidos)),
                 "exemplos_mantidos": {r.ticker: f"{_pct(r.r)} em {r.date.date()}"
                                       for r in mantidos.head(15).itertuples()}})
-    frac = len(excl) / max(n_ativos, 1)
-    extra = (f"; {len(mantidos)} com movimento extremo plausível ficam na base"
-             if len(mantidos) else "")
-    if frac > L.SALTO_MAX_FRACAO_ATIVOS:
-        return Resultado(nome, REPROVOU, f"{len(excl)} de {n_ativos} ativos ({_pct(frac)}) "
-                         f"com defeito de preço sem evento{extra}", det, excl)
-    st = AVISO if (excl or len(mantidos)) else PASSOU
-    return Resultado(nome, st, f"{len(excl)} de {n_ativos} ativos com defeito de preço "
-                     f"(ficam fora da versão){extra}", det, excl)
+    st = AVISO if (dias or len(mantidos)) else PASSOU
+    return Resultado(nome, st,
+                     f"{det['ativos_com_defeito']} de {n_ativos} ativos com defeito de preço: "
+                     f"{n_tirar} dia(s) tirado(s) e {len(dias) - n_tirar} quebra(s) marcada(s); "
+                     f"{len(mantidos)} com movimento extremo plausível ficam como estão",
+                     det, dias=dias)
 
 
 # --- 5. Desdobramentos e proventos -------------------------------------------

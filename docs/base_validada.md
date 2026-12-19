@@ -44,7 +44,7 @@ de 500 ativos.
 | `etf_indice` | O ETF anda com o índice oficial? | BOVA11 × Ibovespa, DIVO11 × IDIV, XFIX11 × IFIX, SPY × S&P 500. Retorno total mensal do ETF contra o índice menos a taxa, com diferença anual e correlação mínimas. |
 | `datas` | Data sem hora, sem fuso, em dia de pregão? | Cada tabela de preço contra o calendário. A vela mensal da brapi carimbada no dia 1 é contada à parte: não é pregão. Provento com data ex depois do corte vira aviso. |
 | `lacunas` | Falta pregão? | BOVA11 e SPY contra o calendário de pregão. |
-| `saltos` | Há salto impossível sem evento? | Alta acima de 100% ou queda abaixo de −60% num pregão, fora da janela de um desdobramento conhecido. Cada salto ganha um tipo: "vai e volta" (cotação errada), "escala 10^n", "possível desdobramento" ou "movimento extremo". |
+| `saltos` | Há salto impossível sem evento? | Alta acima de 100% ou queda abaixo de −60% num pregão, fora da janela de um desdobramento conhecido. Cada salto ganha um tipo: "vai e volta" (cotação errada), "escala 10^n", "possível desdobramento", "salto grosseiro" ou "movimento extremo". Sai só o dia com erro, nunca o ativo (ver abaixo). |
 | `desdobramentos` | O evento aparece no preço? | B3: o COTAHIST bruto muda de nível no fator do evento. EUA: a série do Yahoo, já ajustada, não muda. |
 | `proventos` | O provento é plausível? | Valor contra o preço da véspera (teto de 50%). |
 | `sobrevivencia` | Os ativos que saíram da bolsa estão na base? | B3: as saídas curadas em `data/b3_saidas.json` têm preço até a saída. EUA: os ativos com `is_delisted` em `market_us.assets`. Base só com sobreviventes reprova. |
@@ -59,6 +59,38 @@ fator é uma série **mensal** carimbada no dia 1 que traz o fechamento daquele
 mês, então a janela vai até o fim do mês (HAPV3 desdobrou em 25/11/2020; o
 fator mudou na data 01/11/2020).
 
+## Saltos: sai o dia com erro, não o ativo
+
+Decisão do Tiago de 19/12/2026. Tirar o ativo inteiro por um pregão errado
+jogaria fora anos de série boa e criaria viés de sobrevivência. Por isso a
+checagem de saltos não reprova a base: ela marca cada dia com defeito, e a
+versão trata o dia.
+
+| Tipo do salto | O que a versão faz |
+|---|---|
+| vai e volta | **tirar**: a linha do dia sai. O retorno passa a ir da véspera ao dia seguinte, que é o certo. A volta, no pregão seguinte, não é marcada. |
+| escala 10^n, salto grosseiro, possível desdobramento | **quebra**: o nível muda e fica. Nenhum dia está errado, mas o retorno daquele dia é falso. A linha fica; o retorno daquele dia vira vazio (NaN). |
+| movimento extremo | nada: pode ser real (crise, falta de liquidez). Fica na base e no relatório. |
+
+A marca vale para a tabela em que o salto foi achado (o detalhe `tabela` do
+resultado). Uma série mensal derivada dela herda o dia errado só se ele cair
+no fim do mês; esse cruzamento ainda não é feito.
+
+Ressalva: queda real de cerca de 67% num pregão fica perto do fator 3 e é
+marcada como "possível desdobramento". Vira quebra, e aquele retorno sai do
+estudo. É um erro pequeno e conhecido; o relatório lista cada caso.
+
+Para calcular retorno diário respeitando as quebras:
+
+```python
+from core.base_validada.versao import LeitorBase, retorno_sem_quebra
+
+base = LeitorBase()
+df = base.ler("market_us.prices_daily", ["symbol", "date", "close"])
+df["r"] = retorno_sem_quebra(df, base.quebras("market_us.prices_daily"),
+                             chave="symbol", data="date", preco="close")
+```
+
 ## Versão congelada
 
 Só uma base aprovada vira versão. A versão é um manifesto em
@@ -66,7 +98,7 @@ Só uma base aprovada vira versão. A versão é um manifesto em
 aponta a vigente. Para cada tabela o manifesto guarda:
 
 - `fisica`: onde ler (a tabela original ou a cópia no esquema `base_validada`);
-- `filtro`: o corte por data e as exclusões com motivo;
+- `filtro`: o corte por data, os ativos excluídos e os dias tirados;
 - `linhas` e `soma`: a contagem e a soma de conferência
   (`hashtextextended` das linhas, em ordem).
 

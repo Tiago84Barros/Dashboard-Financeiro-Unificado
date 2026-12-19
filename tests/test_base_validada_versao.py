@@ -36,6 +36,67 @@ def test_filtro_com_corte_e_exclusoes_escapadas():
     assert f == "\"date\" <= DATE '2026-12-01' AND \"ticker\" NOT IN ('AB''C3', 'XPTO3')"
 
 
+def test_filtro_tira_so_o_dia_e_ignora_a_quebra():
+    spec = inventario.POR_NOME["market_us.prices_daily"]
+    excl = [{"chave": "AAA", "data": "2020-03-02", "acao": "tirar", "motivo": "x"},
+            {"chave": "B'B", "data": "2021-01-04", "acao": "tirar", "motivo": "x"},
+            {"chave": "CCC", "data": "2022-05-05", "acao": "quebra", "motivo": "x"}]
+    f = V.filtro_de(spec, date(2026, 12, 1), excl)
+    assert f == ("\"date\" <= DATE '2026-12-01' AND NOT ((\"symbol\", \"date\"::date) IN "
+                 "(VALUES ('AAA', DATE '2020-03-02'), ('B''B', DATE '2021-01-04')))")
+    assert "CCC" not in f
+
+
+def test_dia_de_ativo_inteiro_excluido_nao_se_repete():
+    spec = inventario.POR_NOME["market_us.prices_daily"]
+    f = V.filtro_de(spec, date(2026, 12, 1), [
+        {"chave": "AAA", "motivo": "x"},
+        {"chave": "AAA", "data": "2020-03-02", "acao": "tirar", "motivo": "x"}])
+    assert "VALUES" not in f and "NOT IN ('AAA')" in f
+
+
+def test_filtro_em_memoria_igual_ao_sql():
+    """O que o filtro SQL deixa é o que o mesmo critério deixa em memória."""
+    import sqlite3
+    spec = inventario.POR_NOME["market_us.prices_daily"]
+    df = pd.DataFrame({"symbol": ["AAA"] * 3 + ["BBB"] * 3,
+                       "date": ["2020-03-02", "2020-03-03", "2020-03-04"] * 2,
+                       "close": [1.0, 50.0, 1.1, 2.0, 2.1, 2.2]})
+    excl = [{"chave": "AAA", "data": "2020-03-03", "acao": "tirar", "motivo": "x"}]
+    f = V.filtro_de(spec, date(2026, 12, 1), excl)
+    # sqlite não tem DATE 'x' nem ::date; o resto da sintaxe é o mesmo
+    f_sqlite = f.replace("DATE ", "").replace('::date', "")
+    con = sqlite3.connect(":memory:")
+    df.to_sql("t", con, index=False)
+    lido = pd.read_sql(f"select * from t where {f_sqlite}", con)
+    assert list(zip(lido["symbol"], lido["date"])) == [
+        ("AAA", "2020-03-02"), ("AAA", "2020-03-04"),
+        ("BBB", "2020-03-02"), ("BBB", "2020-03-03"), ("BBB", "2020-03-04")]
+
+
+def test_retorno_sem_quebra():
+    df = pd.DataFrame({"t": ["A"] * 4 + ["B"] * 2,
+                       "d": pd.to_datetime(["2020-01-01", "2020-01-02", "2020-01-03",
+                                            "2020-01-06", "2020-01-01", "2020-01-02"]),
+                       "p": [10.0, 11.0, 1.1, 1.2, 5.0, 5.5]})
+    q = V.quebras_de([{"chave": "A", "data": "2020-01-03", "acao": "quebra", "motivo": "x"},
+                      {"chave": "A", "data": "2020-01-02", "acao": "tirar", "motivo": "x"}])
+    r = V.retorno_sem_quebra(df, q, chave="t", data="d", preco="p")
+    assert r.isna().tolist() == [True, False, True, False, True, False]
+    assert round(r.iloc[3], 6) == round(1.2 / 1.1 - 1, 6)
+
+
+def test_leitor_expoe_as_quebras(pasta, monkeypatch):
+    m = V.montar_manifesto("base_2026-12-01", date(2026, 12, 1), TABELAS, CHECK_OK,
+                           {"market.historical_prices": [
+                               {"chave": "X", "data": "2020-01-03", "acao": "quebra",
+                                "motivo": "m"}]})
+    V.gravar(m)
+    base, _ = _leitor(monkeypatch, (10, "123"))
+    q = base.quebras("market.historical_prices")
+    assert q.to_dict("records") == [{"chave": "X", "data": pd.Timestamp("2020-01-03")}]
+
+
 def test_filtro_sem_chave_de_ativo_ignora_exclusoes():
     spec = inventario.POR_NOME["public.info_economica_mensal"]
     assert "NOT IN" not in V.filtro_de(spec, date(2026, 12, 1), [{"chave": "x"}])

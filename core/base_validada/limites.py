@@ -60,7 +60,6 @@ SALTO_BAIXA_MAX = -0.60
 SALTO_JANELA_EVENTO_DIAS = 5
 FATORES_DESDOBRAMENTO = (2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 50, 100)
 SALTO_GROSSEIRO_FATOR = 20  # x20 ou /20 num pregão: erro de dado, não mercado
-SALTO_MAX_FRACAO_ATIVOS = 0.02  # mais de 2% dos ativos com salto: reprova
 
 # --- Datas -------------------------------------------------------------------
 DATA_MINIMA_PLAUSIVEL = date(1960, 1, 1)

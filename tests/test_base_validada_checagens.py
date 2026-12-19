@@ -157,35 +157,45 @@ def test_lacunas():
 
 # --- saltos ------------------------------------------------------------------------------
 
-def test_salto_sem_evento_exclui_o_ativo_e_com_evento_nao():
+def test_salto_sem_evento_vira_quebra_e_com_evento_nao():
     ativos = [_serie(f"T{i:03d}3", seed=i) for i in range(100)]
     df = pd.concat(ativos)
     m = (df["ticker"] == "T000" + "3") & (df["date"] >= df["date"].iloc[100])
     df.loc[m, "close"] *= 3
     r = C.checar_saltos(df, None, nome="t")
-    assert r.status == C.AVISO and r.excluidos[0][0] == "T0003"
+    assert r.status == C.AVISO and not r.excluidos  # o ativo fica
+    assert [(k, a) for k, _, a, _ in r.dias] == [("T0003", "quebra")]
+    assert r.dias[0][1] == df["date"].iloc[100].date()
     ev = pd.DataFrame({"ticker": ["T0003"], "date": [df["date"].iloc[101]]})
     assert C.checar_saltos(df, ev, nome="t").status == C.PASSOU
 
 
-def test_muitos_saltos_reprovam():
+def test_muitos_saltos_nao_reprovam_viram_dias():
+    """Decisão de 19/12/2026: sai o dia com erro, não o ativo nem a base."""
     df = pd.concat([_serie(f"T{i:03d}3", seed=i) for i in range(20)])
     df.loc[df["ticker"].isin(["T0003", "T0013"]) & (df["date"] >= "2020-06-01"), "close"] /= 5
-    assert C.checar_saltos(df, None, nome="t").status == C.REPROVOU
+    r = C.checar_saltos(df, None, nome="t")
+    assert r.status == C.AVISO
+    assert sorted(k for k, _, _, _ in r.dias) == ["T0003", "T0013"]
 
 
-def test_queda_real_fica_e_cotacao_errada_sai():
+def test_queda_real_fica_e_cotacao_errada_sai_so_no_dia():
     """Tirar da versão o ativo que caiu de verdade seria viés de sobrevivência."""
     df = pd.concat([_serie(f"T{i:03d}3", seed=i) for i in range(100)])
     crise = (df["ticker"] == "T0003") & (df["date"] >= df["date"].iloc[100])
     df.loc[crise, "close"] *= 0.27  # -73%, e fica: crise, não erro
-    errado = (df["ticker"] == "T0013") & (df["date"] == df["date"].iloc[150])
+    dia = df["date"].iloc[150]
+    errado = (df["ticker"] == "T0013") & (df["date"] == dia)
     df.loc[errado, "close"] *= 50  # um pregão x50 e volta: cotação errada
     r = C.checar_saltos(df, None, nome="t")
-    assert [t for t, _ in r.excluidos] == ["T0013"]
-    assert "vai e volta" in r.excluidos[0][1]
+    assert not r.excluidos
+    # só o dia errado sai; a volta dele no pregão seguinte não vira quebra
+    assert [(k, d, a) for k, d, a, _ in r.dias] == [("T0013", dia.date(), "tirar")]
+    assert "vai e volta" in r.dias[0][3]
     assert r.detalhes["ativos_com_movimento_extremo_mantidos"] == 1
     assert "T0003" in r.detalhes["exemplos_mantidos"]
+    assert r.como_dict()["dias"][0] == {"chave": "T0013", "data": str(dia.date()),
+                                        "acao": "tirar", "motivo": r.dias[0][3]}
 
 
 # --- desdobramentos e proventos -----------------------------------------------------

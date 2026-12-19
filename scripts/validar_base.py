@@ -347,8 +347,10 @@ def ck_saltos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
         try:
             s, n = _saltos(db, t, k, d, c, corte, lotes, extra)
             s["date"] = pd.to_datetime(s["date"])
-            out.append(C.julgar_saltos(s, ev_us if t.startswith("market_us") else ctx["ev_b3"],
-                                       n, nome=nome))
+            r = C.julgar_saltos(s, ev_us if t.startswith("market_us") else ctx["ev_b3"],
+                                n, nome=nome)
+            r.detalhes["tabela"] = t  # onde os dias tirados e as quebras valem
+            out.append(r)
         except Exception as e:  # noqa: BLE001 — uma tabela que falha não apaga as outras
             db.con.rollback()
             out.append(C.Resultado(nome, C.INCONCLUSIVO,
@@ -499,6 +501,22 @@ def relatorio_md(corte: date, grupos: dict[str, list[C.Resultado]], tempos: dict
         li.append(f"- `{k}` ({nome}): {m}")
     if len(excl) > 400:
         li.append(f"- … e mais {len(excl) - 400}; lista completa no JSON")
+    li += ["", "## Dias tratados sem tirar o ativo", "",
+           "Decisão de 19/12/2026: sai só o dia com erro, não o ativo. "
+           "**Tirar**: o preço do dia está errado e a linha sai. **Quebra**: o "
+           "nível muda e fica (desdobramento sem registro, fator de cotação); a "
+           "linha fica e o retorno daquele dia não entra.", ""]
+    for r in todos:
+        if not r.dias:
+            continue
+        n_t = sum(a == "tirar" for _, _, a, _ in r.dias)
+        li.append(f"### {r.nome} — {n_t} dia(s) tirado(s), {len(r.dias) - n_t} quebra(s)")
+        li.append("")
+        for k, d, acao, m in r.dias[:30]:
+            li.append(f"- `{k}` {d} — {acao}: {m}")
+        if len(r.dias) > 30:
+            li.append(f"- … e mais {len(r.dias) - 30}; lista completa no JSON")
+        li.append("")
     return "\n".join(li) + "\n"
 
 
