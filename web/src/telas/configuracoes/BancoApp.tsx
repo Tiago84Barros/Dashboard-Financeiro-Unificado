@@ -51,8 +51,7 @@ function Conexao({ c }: { c: Banco["conexao"] }) {
       )}
       {!c.configurado && (
         <Aviso tom="info">
-          Adicione <code>SUPABASE_UNIFICADO_URL</code> no arquivo <strong>.env</strong> local ou em{" "}
-          <strong>Settings &gt; Secrets</strong> no Streamlit Cloud.
+          Adicione <code>SUPABASE_UNIFICADO_URL</code> no arquivo <strong>.env</strong> local.
         </Aviso>
       )}
     </Secao>

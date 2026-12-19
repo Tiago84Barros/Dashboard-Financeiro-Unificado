@@ -50,7 +50,7 @@ from design.tema_canvas import escalas_correlacao
 _log = logging.getLogger("api")
 CARTEIRA_INDISPONIVEL = "Não foi possível carregar a carteira de investimentos."
 CORRELACAO_INDISPONIVEL = "Não foi possível montar a correlação entre ativos."
-NOTA_SUBABA = "Esta subaba ainda está no modo legado (Streamlit)."
+NOTA_SUBABA = "Esta subaba não está disponível nesta versão."
 # Mesmos rótulos e ordem do ``st.tabs`` da aba Análise em ``views/investimentos.py``.
 SUBABAS_ANALISE = [
     {"id": "visao_geral", "rotulo": "📋 Visão Geral", "disponivel": True},
