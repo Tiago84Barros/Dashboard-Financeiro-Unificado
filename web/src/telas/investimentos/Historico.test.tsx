@@ -88,7 +88,7 @@ describe("Histórico: proventos", () => {
     montar()
     expect(await screen.findByText("Total no período: R$ 40,00")).toBeInTheDocument()
     expect(screen.getByText("Média R$ 20/mês")).toBeInTheDocument()
-    expect(screen.getByText("Linha tracejada: média mensal.")).toBeInTheDocument()
+    expect(screen.queryByText("Linha tracejada: média mensal.")).toBeNull()
     fireEvent.click(within(screen.getByRole("group", { name: "Visão" })).getByRole("button", { name: "Anual" }))
     expect(await screen.findByText("Total no período: R$ 300,00")).toBeInTheDocument()
     expect(screen.getByText("Histórico completo · 2025–2026 (2 anos).")).toBeInTheDocument()

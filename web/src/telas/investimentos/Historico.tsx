@@ -172,7 +172,6 @@ function Proventos({ h }: { h: HistoricoInvest["proventos"] }) {
           ) : (
             <p className="mt-2 text-sm"><span className="font-semibold">Total no período: {moeda(r.total)}</span> · <span style={suave}>{r.resumo}</span></p>
           )}
-          {r.legenda_media && <p className="mt-1 text-xs" style={suave}>{r.legenda_media}</p>}
         </div>
       )}
     </Secao>
