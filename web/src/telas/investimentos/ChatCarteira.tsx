@@ -7,7 +7,7 @@ export function ChatCarteira({ classe }: { classe: ClasseChat }) {
   return (
     <CarregaDados key={classe} chave={classe} buscar={() => buscarChat(classe)}>
       {(info) => (
-        <Chat info={info}
+        <Chat info={info} compacto={classe === "geral"}
           enviar={(pergunta, valoresReais) => enviarChat(classe, pergunta, valoresReais)}
           limpar={() => limparChat(classe)}
           gerarDossie={classe === "geral" ? undefined

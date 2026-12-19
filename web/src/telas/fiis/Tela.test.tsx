@@ -14,7 +14,7 @@ const base: DisponiveisFii = {
   titulo: "Seleção de FIIs",
   subtitulo: "Subtítulo sintético.",
   nota: "Na web, esta tela só lê a aba FIIs Disponíveis.",
-  metadados: [{ rotulo: "Validação", valor: "Selo X" }, { rotulo: "Excesso vs IFIX", valor: "" }],
+  metadados: [{ rotulo: "Validação", valor: "Selo X" }, { rotulo: "Excesso vs IFIX", valor: "Intervalo sintético" }],
   legenda: "Legenda do intervalo.",
   avisos: [],
   detalhes: ["Versão da metodologia sintética."],
@@ -62,9 +62,12 @@ describe("TelaFiis", () => {
     const chamadas = mockar(() => ({ corpo: base }))
     render(<TelaFiis />)
     expect(await screen.findByRole("heading", { name: "Seleção de FIIs" })).toBeTruthy()
-    expect(screen.getByText("Selo X")).toBeTruthy()
-    expect(screen.queryByText(/Excesso vs IFIX/)).toBeNull()  // metadado sem valor não aparece
-    expect(screen.getByText("Legenda do intervalo.")).toBeTruthy()
+    expect(screen.queryByText(base.subtitulo)).toBeNull()
+    expect(screen.queryByText("Selo X")).toBeNull()
+    expect(screen.queryByText("Intervalo sintético")).toBeNull()
+    expect(screen.queryByText(/Excesso vs IFIX/)).toBeNull()
+    expect(screen.queryByText(base.legenda)).toBeNull()
+    expect(screen.queryByText(base.nota)).toBeNull()
     expect(screen.getByText("3 FIIs no universo com os filtros atuais.")).toBeTruthy()
     const grupo = screen.getByRole("region", { name: "Recebíveis" })
     expect(within(grupo).getByText("2 fundos")).toBeTruthy()

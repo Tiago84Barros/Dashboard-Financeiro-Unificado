@@ -100,30 +100,16 @@ function Conteudo({ v }: { v: VisaoGeralInvest }) {
         )}
       </Secao>
 
-      {v.alertas_concentracao.length > 0 && (
-        <Secao titulo="⚠️ Alertas de Concentração">
-          <div className="space-y-2">
-            {v.alertas_concentracao.map((a, i) => (
-              <div key={i} role="note" aria-label={a.rotulo} className="rounded-r-md border-l-4 px-3 py-2 text-sm"
-                   style={{ borderColor: corDoTom("alerta"), background: "var(--cartao)" }}>
-                <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: corDoTom("alerta") }}>{a.rotulo}</div>
-                <div className="mt-0.5">{a.texto}</div>
-              </div>
-            ))}
-          </div>
-        </Secao>
-      )}
-
       <div className="grid gap-6 md:grid-cols-2">
         <Secao titulo="🥧 Distribuição por Classe de Ativo">
           {v.distribuicao.length === 0
             ? <p className="text-sm" style={suave}>{v.vazios.alocacao}</p>
             : <GraficoPizza rotulo="Distribuição por classe de ativo" dados={v.distribuicao} />}
         </Secao>
-        <Secao titulo="🏆 Top 15 Posições por Custo">
+        <Secao titulo="🏆 Top 10 Posições por Custo">
           {v.top15.length === 0
             ? <p className="text-sm" style={suave}>{v.vazios.posicoes}</p>
-            : <GraficoBarrasFaixa rotulo="Top 15 posições por custo" dados={v.top15} formatarEixo={moedaCompacta} />}
+            : <GraficoBarrasFaixa rotulo="Top 10 posições por custo" dados={v.top15.slice(0, 10)} formatarEixo={moedaCompacta} />}
         </Secao>
       </div>
 

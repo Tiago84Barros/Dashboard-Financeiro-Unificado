@@ -162,6 +162,7 @@ def geracao_falsa(monkeypatch):
     ebc._resultado_cache.clear()
     chamadas: dict = {"preparar": 0, "gerar": 0, "precos": None}
     monkeypatch.setattr(ebc, "geracao", lambda: 7)
+    monkeypatch.setattr("core.b3_data.load_demonstracoes_batch", lambda tickers: {})
     monkeypatch.setattr("core.b3_oos_carteira.carregar", lambda *_a, **_k: None)
 
     def _preparar(**k):
@@ -211,12 +212,49 @@ def geracao_falsa(monkeypatch):
     def _formar_nf(resultados, precos, hist_batch, *, perfil, hoje=None):
         chamadas["perfil_nf"] = perfil
         return {"safra": 2026, "previa": False, "perfil": perfil, "tabela": tabela_nf,
+                "pesos": {"AAAA3": 1.0},
                 "inicio": "2026-04-30", "mes_fatores": "2026-03",
                 "cobertura": {"n": 2, "nota": 2, "mom": 2, "lowvol": 2, "roe": 1}}
 
     monkeypatch.setattr(nft, "formar_hoje", _formar_nf)
     yield chamadas
     ebc._resultado_cache.clear()
+
+
+def test_progresso_isolado_e_removido_apos_geracao(geracao_falsa, monkeypatch):
+    from uuid import uuid4
+
+    chave = str(uuid4())
+    caminho = f"{URL}/progresso/{chave}"
+    original = ebc.runner.gerar
+
+    def acompanhar(*args, **kwargs):
+        kwargs["progresso"](0, "Processando segmentos")
+        kwargs["progresso"](0.5, "Segmento 1/2: exemplo")
+        atual = cliente.get(caminho).json()
+        assert atual["etapa"] == "Segmento 1/2"
+        assert atual["fracao"] == 0.5
+        assert atual["restante_etapa"] >= 0
+        assert cliente.get(f"{URL}/progresso/{uuid4()}").json() == {}
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(ebc.runner, "gerar", acompanhar)
+    assert cliente.get(RODAR, params={"acompanhamento": chave}).json()["erro"] is None
+    assert cliente.get(caminho).json() == {}
+
+
+def test_carteiras_de_pesos_iguais_guardam_selecoes_independentes(geracao_falsa):
+    from api import b3_gravacao
+
+    out = cliente.get(RODAR).json()
+    ids = set()
+    for estrategia in ("rota_valor", "nota_fatores"):
+        chave = out[estrategia]["salvar"]["execucao"]
+        ids.add(chave)
+        modelo = b3_gravacao.ler(chave)
+        assert modelo["params"]["estrategia"] == estrategia
+        assert [(i["tk"], i["peso"]) for i in modelo["itens"]] == [("AAAA3", 1.0)]
+    assert len(ids) == 2
 
 
 def test_rodar_monta_a_rota_de_valor(geracao_falsa):
@@ -229,6 +267,13 @@ def test_rodar_monta_a_rota_de_valor(geracao_falsa):
     assert rota["titulo"] == rv.TITULO and rota["legenda"] == rv.LEGENDA
     assert rota["avisos"] == ["Ainda não há medição gravada desta carteira."]
     assert rota["cartoes"] == [] and rota["vazio"] is None
+    painel = rota["painel"]
+    assert painel["empresas"][0]["motivos"] == ["Barata."]
+    assert painel["empresas"][0]["peso"] == 1.0
+    assert painel["pizza"] == [{"nome": "Não classificado", "valor": 100.0}]
+    assert painel["conviccao"] == [{"nome": "AAAA3", "valor": 71.234}]
+    assert painel["benchmark"][0]["selic"] is None
+    assert painel["qualidade"][0]["roic"] is None
     linhas = rota["tabela"]["linhas"]
     assert [ln["Ticker"] for ln in linhas] == ["AAAA3"]
     assert linhas[0][rv.COL_MARGEM] == pytest.approx(40.0)

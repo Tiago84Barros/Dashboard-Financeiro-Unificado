@@ -3,8 +3,11 @@ import { buscarJson, postarJson } from "@/lib/api"
 import type { AlvoMotor, PlanoAportePg, PortfolioGlobal } from "./tipos"
 
 /** `alvo_motor` só vai na URL quando não é o padrão (tilt), como na API. */
-export const buscarPortfolioGlobal = (alvo: AlvoMotor = "tilt") =>
-  buscarJson<PortfolioGlobal>(alvo === "tilt" ? "/api/portfolio-global" : `/api/portfolio-global?alvo_motor=${alvo}`)
+export function buscarPortfolioGlobal(alvo: AlvoMotor, acompanhamento: string) {
+  const params = new URLSearchParams({ acompanhamento })
+  if (alvo !== "tilt") params.set("alvo_motor", alvo)
+  return buscarJson<PortfolioGlobal>(`/api/portfolio-global?${params}`)
+}
 
 /** Plano de aporte para `aporte` reais; a API valida o valor (0 a um trilhão). */
 export const buscarAporte = (aporte: number) =>

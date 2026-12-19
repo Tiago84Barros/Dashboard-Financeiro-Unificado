@@ -14,6 +14,10 @@ import type { BasePorAtivo, EvolucaoHist, HistoricoInvest, PontoSnapshot, Posica
 import { valorKpi } from "./valorKpi"
 
 const suave = { color: "var(--texto-suave)" }
+const avisosSemDestaque = new Set([
+  "tela.investimentos.vendas_sem_custo_pre_extrato",
+  "tela.investimentos.valor_investido_sem_custo_em_fotos",
+])
 const estiloCampo = { borderColor: "var(--borda)", background: "var(--cartao)", color: "var(--texto)" } as const
 
 interface Opcao { valor: string; rotulo: string; desabilitada?: boolean }
@@ -66,7 +70,7 @@ function PosicaoAnteriorBloco({ p, children }: { p: PosicaoAnterior; children?: 
   ]
   return (
     <details className="mt-4 text-sm">
-      <summary className="cursor-pointer font-semibold">{p.titulo}</summary>
+      <summary className="cursor-pointer font-semibold">Informar custos de compra</summary>
       <p className="mt-2">{p.explicacao}</p>
       {p.pendentes.length > 0 && (
         <div className="mt-2">
@@ -129,12 +133,16 @@ function Evolucao({ e }: { e: EvolucaoHist }) {
       {/* Sob o gráfico não fica letra miúda solta: a legenda do crescimento e a
           procedência dividem o mesmo "Detalhe técnico", fechado. */}
       <Detalhe texto={[e.legenda_crescimento, e.procedencia?.texto ?? ""]} />
-      {e.avisos.map((a) => (
-        <div key={a.codigo + a.texto}>
-          <Avisos avisos={[a.texto]} />
-          {a.legenda && <p className="mt-1 text-xs" style={suave}>{a.legenda}</p>}
-        </div>
-      ))}
+      {e.avisos.map((a) => {
+        const destacar = !avisosSemDestaque.has(a.codigo)
+        if (!destacar && !a.legenda) return null
+        return (
+          <div key={a.codigo + a.texto}>
+            {destacar && <Avisos avisos={[a.texto]} />}
+            {a.legenda && <p className="mt-1 text-xs" style={suave}>{a.legenda}</p>}
+          </div>
+        )
+      })}
       {e.posicao_anterior && <EditorPosicaoAnterior inicial={e.posicao_anterior} Bloco={PosicaoAnteriorBloco} />}
     </Secao>
   )
@@ -164,7 +172,6 @@ function Proventos({ h }: { h: HistoricoInvest["proventos"] }) {
           ) : (
             <p className="mt-2 text-sm"><span className="font-semibold">Total no período: {moeda(r.total)}</span> · <span style={suave}>{r.resumo}</span></p>
           )}
-          {r.legenda_media && <p className="mt-1 text-xs" style={suave}>{r.legenda_media}</p>}
         </div>
       )}
     </Secao>
@@ -276,23 +283,34 @@ function ProventosPorAtivo({ base, avisosAba }: { base: BasePorAtivo; avisosAba:
   const filtros = { situacao, periodo, agrup, ativos: ativos === null ? null : marcados }
   return (
     <Secao titulo={titulo} subtitulo={subtitulo}>
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+      <details className="mt-4 rounded-xl border p-4" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
+        <summary className="cursor-pointer text-sm font-semibold">Opções de exibição</summary>
+        <div className="mt-4 space-y-4">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(11rem,1fr)_minmax(0,1fr)]">
+        <div className="[&_[role=group]>span]:w-full [&_[role=group]>span]:mb-1">
         <Botoes rotulo="Situação" valor={situacaoExibida} aoEscolher={gravarSituacao}
                 opcoes={base.situacoes.map((s) => ({ valor: s, rotulo: s, desabilitada: base.carteira_indisponivel && s !== "Todos" }))} />
+        </div>
         <label className="flex flex-col gap-1 text-xs" style={suave}>
           Período
           <select value={periodo} onChange={(ev) => gravarPeriodo(ev.target.value)} className="rounded-md border px-2 py-1.5 text-sm" style={estiloCampo}>
             {periodos.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </label>
+        <div className="[&_[role=group]>span]:w-full [&_[role=group]>span]:mb-1">
         <Botoes rotulo="Agrupar" valor={agrup} aoEscolher={gravarAgrup}
                 opcoes={[{ valor: "Anual", rotulo: "Anual", desabilitada: anoEscolhido }, { valor: "Mensal", rotulo: "Mensal" }]} />
+        </div>
+        </div>
+        <div className="border-t pt-3" style={{ borderColor: "var(--borda)" }}>
         <Botoes rotulo="Gráfico" valor={grafico} aoEscolher={gravarGrafico}
                 opcoes={[{ valor: "lado", rotulo: "Barras lado a lado" }, { valor: "empilhado", rotulo: "Barras empilhadas" }, { valor: "linhas", rotulo: "Linhas" }]} />
-      </div>
-      <div className="mt-3 flex">
+        </div>
+        <div className="border-t pt-3" style={{ borderColor: "var(--borda)" }}>
         <ListaAtivos opcoes={opcoes} marcados={marcados} aoMudar={mudarAtivos} />
+        </div>
       </div>
+      </details>
       <CarregaDados buscar={() => buscarProventosAtivo(filtros)} chave={JSON.stringify(filtros)}>
         {(d) => (
           <>

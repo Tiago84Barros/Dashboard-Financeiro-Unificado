@@ -36,6 +36,7 @@ import core.revisao_carteira as revisao
 from api import fiis_gravacao as _gravacao
 from api.comum import proteger_logger
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
+from api.progresso_portfolio import etapa
 from core import chat_carteira_fii_fluxo as _fluxo_chat
 from core import fii_carteira_gravacao as _fgr
 from core import fii_carteira_integrada as _fci
@@ -610,6 +611,7 @@ def _montar_integrada(preferences: dict, out: dict,
     portfolio_policy = preferences["portfolio_policy"]
     eligibility_policy = preferences["eligibility_policy"]
 
+    etapa("Carregando os dados dos FIIs")
     inputs = _mr.load_fii_methodology_inputs()
     falha = _fcl.falha_de_leitura(inputs.attrs, inputs.empty)
     if falha is not None:
@@ -618,6 +620,7 @@ def _montar_integrada(preferences: dict, out: dict,
                                f"{falha['detalhe']} {falha['saida_tecnica']}")
         return
     try:
+        etapa("Verificando os critérios de seleção")
         universo = ceder_exigencia_ate_diversificar(
             inputs.to_dict("records") if not inputs.empty else [],
             eligibility_policy, elegibilidade=apply_integrated_eligibility)
@@ -659,6 +662,7 @@ def _montar_integrada(preferences: dict, out: dict,
     else:
         out["exclusao"] = _exclusao(eligibility, False)
 
+    etapa("Avaliando os fundos por categoria")
     validation = _mr.load_fii_validation_status(METHODOLOGY_VERSION)
     validation_status = (
         "passed" if validation_supports_strategy(validation, LIVE_PORTFOLIO_STRATEGY_ID)
@@ -728,9 +732,11 @@ def _montar_integrada(preferences: dict, out: dict,
         validation_status, previous_weights, macro_snapshot, inputs),)
     guardada = _do_cache(_resultado_cache, chave, _RESULTADO_TTL_S)
     if guardada is not None:
+        etapa("Recuperando a seleção anterior", cache=True)
         result, intel_excluidos, intel_log, correlacao = copy.deepcopy(guardada)
         ultima_correlacao[:] = [correlacao]
     else:
+        etapa("Selecionando FIIs e calculando os pesos")
         intel_log = veredito.novo_log_selecao()
         result, intel_excluidos = veredito.reotimizar_sem_vetados(
             _montar, avaliador=_avaliar, log=intel_log,
@@ -742,6 +748,7 @@ def _montar_integrada(preferences: dict, out: dict,
         _guardar(_resultado_cache, chave, _RESULTADO_TTL_S,
                  copy.deepcopy((result, intel_excluidos, intel_log, correlacao)),
                  teto=_RESULTADO_TETO)
+    etapa("Conferindo a carteira integrada")
     out["portao"] = _portao(intel_log)
     candidate_correlation = ultima_correlacao[0] if ultima_correlacao else pd.DataFrame()
 

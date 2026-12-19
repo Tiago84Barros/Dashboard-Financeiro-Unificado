@@ -249,13 +249,20 @@ def test_busca_usa_as_mesmas_regras_da_tela(busca):
     assert out["avisos"] == []
 
 
-def test_busca_sem_ticker_abre_o_maior_score_e_ticker_fora_avisa(busca):
-    universo = fii_tela.montar_universo(_inputs(), False)
-    primeiro = fii_tela.opcoes_busca(universo.df)[0][1]
-    assert fp.montar_busca()["ticker"] == primeiro
-    out = fp.montar_busca("ZZZZ11")
-    assert out["ticker"] == primeiro
-    assert fp.AVISO_TICKER_FORA.format(tk="ZZZZ11") in out["avisos"]
+def test_busca_sem_escolha_valida_nao_carrega_fundo(busca, monkeypatch):
+    def inesperado(tk):
+        raise AssertionError(f"Leitura sem escolha: {tk}")
+
+    monkeypatch.setattr(fp._mr, "load_fii_one", inesperado)
+    for ticker in (None, " ", "ZZZZ11"):
+        out = fp.montar_busca(ticker)
+        assert out["opcoes"] and out["ticker"] is None
+        assert out["kpis"] == [] and out["cabecalho"] is None
+        assert out["vazio"] is None
+        if ticker == "ZZZZ11":
+            assert fp.AVISO_TICKER_FORA.format(tk=ticker) in out["avisos"]
+        else:
+            assert not out["avisos"]
 
 
 def test_busca_fii_de_papel_nao_le_imoveis(busca, monkeypatch):

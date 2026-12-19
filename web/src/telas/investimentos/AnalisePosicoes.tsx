@@ -193,6 +193,9 @@ function Conteudo({ p }: { p: PosicoesInvest }) {
   if (!p.tem_posicoes || !p.tabela) return null
   return (
     <Secao titulo="🗂️ Posições da Carteira">
+      <details className="rounded-xl border p-4" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
+      <summary className="cursor-pointer text-sm font-semibold">Mostrar posições</summary>
+      <div className="mt-4">
       <Avisos avisos={p.avisos} />
       <Tabela t={p.tabela} />
       <button type="button" aria-pressed={cards === "1"} onClick={() => gravar(cards === "1" ? "" : "1")}
@@ -202,6 +205,8 @@ function Conteudo({ p }: { p: PosicoesInvest }) {
       </button>
       {cards === "1" && <Cards classes={p.classes} />}
       <DetalhesTecnicos detalhes={p.detalhes} />
+      </div>
+      </details>
     </Secao>
   )
 }

@@ -64,7 +64,10 @@ describe("gráficos do caixa", () => {
 
   it("ano a ano traz a tabela com os valores formatados", () => {
     render(<GraficoAnoAno dados={d.ano_a_ano} />)
-    expect(n(screen.getByTestId("ano-2026").textContent)).toContain("R$ 100.000,00")
+    expect(screen.getAllByRole("columnheader").map(el => el.textContent))
+      .toEqual(["Ano", "Receitas", "Despesas", "Investimentos"])
+    expect(Array.from(screen.getByTestId("ano-2026").children, el => n(el.textContent)))
+      .toEqual(["2026", "R$ 100.000,00", "R$ 60.000,00", "R$ 12.000,00"])
   })
 
   it("ano a ano vazio diz que não há histórico anual", () => {
@@ -95,9 +98,8 @@ describe("desenho dos gráficos (com tamanho fixo)", () => {
 
   it("ano a ano mostra a legenda e os anos no eixo", () => {
     render(<GraficoAnoAno dados={d.ano_a_ano} />)
-    for (const nome of ["Receitas", "Investimentos", "Despesas"]) {
-      expect(screen.getAllByText(nome).length).toBeGreaterThan(0)
-    }
+    expect(screen.getAllByRole("listitem", { hidden: true }).map(el => el.textContent))
+      .toEqual(["Receitas", "Despesas", "Investimentos"])
     expect(screen.getAllByText("2025").length).toBeGreaterThan(0)
   })
 

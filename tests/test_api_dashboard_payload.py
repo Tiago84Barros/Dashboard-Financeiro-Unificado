@@ -179,13 +179,32 @@ def test_visao_geral_fora_do_ar_levanta_dashboard_indisponivel(monkeypatch):
         dp.montar_dashboard(HOJE, AREAS)
 
 
+def test_falha_temporaria_nao_guarda_demonstracao(monkeypatch):
+    from unittest.mock import Mock
+
+    from core import financeiro
+
+    monkeypatch.setattr(financeiro.settings, "MOCK_MODE", False)
+    monkeypatch.setattr(financeiro.settings, "OWNER_USER_ID", "teste-reconexao")
+    leitura = Mock(side_effect=[ConnectionError("sem rede"), dict(VISAO)])
+    monkeypatch.setattr(financeiro, "_visao_geral_real", leitura)
+    dp.get_visao_geral.clear()
+    try:
+        with pytest.raises(dp.DashboardIndisponivel):
+            dp.montar_dashboard(HOJE, AREAS)
+        assert dp.get_visao_geral()["data_source"] == "real"
+        assert leitura.call_count == 2
+    finally:
+        dp.get_visao_geral.clear()
+
+
 def test_mock_mode_monta_sem_erro(monkeypatch):
     """Com MOCK_MODE as funções reais do core devolvem dado sintético."""
     from core.config import settings
     monkeypatch.setattr(settings, "MOCK_MODE", True, raising=False)
     out = dp.montar_dashboard(HOJE, AREAS)
     json.dumps(out)
-    assert out["meta"]["data_source"] in {"mock", "mock_fallback", "real"}
+    assert out["meta"]["data_source"] == "mock"
 
 
 def test_leitor_que_devolve_erro_sem_levantar_vira_aviso_e_nao_zero(fontes, monkeypatch):

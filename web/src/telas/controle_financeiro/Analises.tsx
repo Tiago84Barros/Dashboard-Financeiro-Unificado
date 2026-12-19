@@ -46,7 +46,8 @@ type MesCartao = Dados["cartao"]["meses"][number]
 type AnoPat = Dados["patrimonio"][number]
 type MesDia = Dados["despesa_dia_12m"]["meses"][number]
 
-const linhaMedia = (media: number | null) => (media == null ? undefined : { valor: media, rotulo: "Média" })
+const linhaMedia = (media: number | null) =>
+  media == null ? undefined : { valor: media, rotulo: `Média: ${moeda(media)}` }
 
 function CategoriasAno({ cat }: { cat: Dados["categorias_ano"] }) {
   if (cat.itens.length === 0) {
@@ -68,7 +69,7 @@ function CategoriasAno({ cat }: { cat: Dados["categorias_ano"] }) {
       <div className="grid gap-4 md:grid-cols-2">
         <GraficoPizza rotulo="Distribuição de despesas por categoria" dados={cat.grafico.map((c) => ({ nome: c.nome, valor: c.gasto }))} />
         <GraficoBarras rotulo="Despesas por categoria (anual)" dados={cat.grafico} categoria="nome"
-                       series={[{ chave: "gasto", nome: "Gasto", cor: "var(--cor-negativo)" }]} />
+                       series={[{ chave: "gasto", nome: "Gasto" }]} coresPorCategoria />
       </div>
       <Recolhivel>
         <Tabela rotulo="Despesas por categoria no ano" colunas={colunas} linhas={cat.itens} idLinha={(c) => c.nome} />
@@ -233,7 +234,7 @@ function ChatPessoal({ ano, mes }: { ano: number; mes: number }) {
   return (
     <CarregaDados chave={`chat-pessoal-${ano}-${mes}`} buscar={() => buscarChatPessoal(ano, mes)}>
       {(info) => (
-        <Chat key={`${ano}-${mes}`} info={info} rotulo="Chat financeiro"
+        <Chat key={`${ano}-${mes}`} info={{ ...info, intro: "", sugestoes: [] }} rotulo="Chat financeiro"
               enviar={(pergunta) => enviarChatPessoal(pergunta, ano, mes)}
               limpar={() => limparChatPessoal(ano, mes)} />
       )}

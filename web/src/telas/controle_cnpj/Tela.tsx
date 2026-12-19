@@ -24,7 +24,7 @@ export function TelaControleCnpj() {
       {(base) => (
         <>
           <header className="mb-4">
-            <h2 className="text-xl font-semibold">Controle CNPJ</h2>
+            <h2 className="text-2xl font-semibold">Controle CNPJ</h2>
             <p className="text-sm" style={{ color: "var(--texto-suave)" }}>
               <span>{base.empresa?.razao_social ?? "Financeiro da empresa"}</span>
               {base.empresa?.cnpj_formatado && <span> · CNPJ {base.empresa.cnpj_formatado}</span>}

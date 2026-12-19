@@ -14,6 +14,10 @@ const montar = (corpo: unknown = posicoesFixture) => {
 describe("Análise › Posições da Carteira", () => {
   it("título, legenda com um chip por grupo e linha de total", async () => {
     montar()
+    const resumo = await screen.findByText("Mostrar posições")
+    expect(resumo.closest("details")).not.toHaveAttribute("open")
+    fireEvent.click(resumo)
+    expect(resumo.closest("details")).toHaveAttribute("open")
     expect(await screen.findByRole("heading", { name: "🗂️ Posições da Carteira" })).toBeInTheDocument()
     const legenda = screen.getByRole("list", { name: "Legenda por tipo" })
     expect(within(legenda).getAllByRole("listitem")).toHaveLength(4)
@@ -24,6 +28,7 @@ describe("Análise › Posições da Carteira", () => {
 
   it("mostra — para dividendos e preço médio ausentes", async () => {
     montar()
+    fireEvent.click(await screen.findByText("Mostrar posições"))
     const linha = await screen.findByTestId("pos-AAAA3")
     const celulas = within(linha).getAllByRole("cell")
     expect(celulas[2]).toHaveTextContent("—")
@@ -33,6 +38,7 @@ describe("Análise › Posições da Carteira", () => {
 
   it("preço médio em US$ e tag USD no ativo do exterior; seta pelo sinal", async () => {
     montar()
+    fireEvent.click(await screen.findByText("Mostrar posições"))
     const zz = await screen.findByTestId("pos-ZZZZ34")
     expect(zz.textContent).toContain("US$\u00a0480,00")
     expect(zz).toHaveTextContent("USD")
@@ -43,6 +49,7 @@ describe("Análise › Posições da Carteira", () => {
 
   it("rodapé com os pares em negrito e o aviso de fontes ausentes", async () => {
     montar()
+    fireEvent.click(await screen.findByText("Mostrar posições"))
     const rodape = await screen.findByTestId("pos-rodape")
     expect(rodape).toHaveTextContent("Valores em R$; ativo em dólar convertido")
     expect(within(rodape).getByText("Valores em R$").tagName).toBe("B")
@@ -56,6 +63,7 @@ describe("Análise › Posições da Carteira", () => {
 
   it("botão de cards começa desligado; ao clicar mostra classe, cartão enxuto e grava cards=1", async () => {
     montar()
+    fireEvent.click(await screen.findByText("Mostrar posições"))
     const botao = await screen.findByRole("button", { name: "Ver posições em cards, por classe" })
     expect(botao).toHaveAttribute("aria-pressed", "false")
     expect(screen.queryByTestId("classe-Ações")).toBeNull()
@@ -81,6 +89,7 @@ describe("Análise › Posições da Carteira", () => {
 
   it("Expandir todos abre todos os cartões enxutos e Recolher todos os fecha", async () => {
     montar()
+    fireEvent.click(await screen.findByText("Mostrar posições"))
     fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
     const card = await screen.findByTestId("card-AAAA3")
     const todos = screen.getByTestId("expandir-todos")
@@ -95,6 +104,7 @@ describe("Análise › Posições da Carteira", () => {
 
   it("card: nome em cima do ticker, selo da classe e ponto de cotação só na métrica de cotação", async () => {
     montar()
+    fireEvent.click(await screen.findByText("Mostrar posições"))
     fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
     const card = await screen.findByTestId("card-AAAA3")
     expect(card.querySelector(".truncate")).toHaveTextContent("Empresa AAAA3")
@@ -111,6 +121,7 @@ describe("Análise › Posições da Carteira", () => {
 
   it("texto legível: iniciais e selo não usam a cor crua da classe", async () => {
     montar()
+    fireEvent.click(await screen.findByText("Mostrar posições"))
     fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
     const card = await screen.findByTestId("card-AAAA3")
     const iniciais = within(card).getByTestId("card-iniciais")
@@ -149,6 +160,7 @@ describe("Análise › Posições da Carteira", () => {
 
   it("logo some se a imagem falhar; iniciais ficam", async () => {
     montar()
+    fireEvent.click(await screen.findByText("Mostrar posições"))
     fireEvent.click(await screen.findByRole("button", { name: "Ver posições em cards, por classe" }))
     const card = await screen.findByTestId("card-AAAA3")
     const img = card.querySelector("img")!

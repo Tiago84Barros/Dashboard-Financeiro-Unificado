@@ -56,14 +56,16 @@ const postsPara = (api: { posts: Post[] }, nome: string) => api.posts.filter((p)
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Importação de investimentos", () => {
-  it("mostra os três blocos, o recado de senha e o Recalcular, com o texto do servidor", async () => {
+  it("mostra os três blocos, o recado de senha e o Recalcular, sem as explicações dos arquivos", async () => {
     mockar()
     render(<Investimentos />)
     await screen.findByLabelText(B3)
     expect(screen.getByLabelText(TESOURO)).toBeInTheDocument()
     expect(screen.getByLabelText(NOMAD)).toBeInTheDocument()
     expect(screen.getByText(/não solicita senha da B3, XP, Nomad ou banco/)).toBeInTheDocument()
-    expect(screen.getByText("quantos").tagName).toBe("STRONG")
+    expect(screen.queryByText(/quantos/)).toBeNull()
+    expect(screen.queryByText("Consolidado ou Analítico.")).toBeNull()
+    expect(screen.queryByText("Notas em PDF.")).toBeNull()
     expect(screen.getByRole("button", { name: "Recalcular" })).toBeEnabled()
     for (const b of screen.getAllByRole("button", { name: "Importar" })) expect(b).toBeDisabled()
   })

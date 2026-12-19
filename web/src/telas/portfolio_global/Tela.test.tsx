@@ -101,7 +101,7 @@ describe("TelaPortfolioGlobal", () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByRole("heading", { name: "🌐 Portfólio Global" })).toBeInTheDocument()
-    expect(chamadas()[0].pathname).toBe("/api/portfolio-global")
+    expect(chamadas().filter(u => u.pathname === "/api/portfolio-global")).toHaveLength(1)
     expect(screen.getByText("Na web, esta tela só lê.")).toBeInTheDocument()
 
     const aloc = screen.getByTestId("alocacao")
@@ -115,7 +115,8 @@ describe("TelaPortfolioGlobal", () => {
     expect(conc.parentElement).toHaveAttribute("title", "1/HHI")
     expect(screen.getByTestId("kpi-top-top1")).toHaveTextContent("30,0%")
     expect(screen.getByTestId("kpi-metricas-pl")).toHaveTextContent("—")
-    expect(screen.getByText("earnings yield ponderado").tagName).toBe("STRONG")
+    expect(screen.queryByText(/earnings yield ponderado/)).toBeNull()
+    expect(screen.queryByText("Escalas diferentes.")).toBeNull()
     expect(screen.getByTestId("kpi-qualidade-b3")).toHaveTextContent("62,0")
   })
 
@@ -280,13 +281,40 @@ describe("TelaPortfolioGlobal", () => {
     const tituloBl = screen.getByRole("heading", { name: "Alocação Black-Litterman" })
     expect(tituloBl.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByTestId("rec-AAAA3")).toBeInTheDocument()
-    expect(urls.find((u) => u.pathname === "/api/portfolio-global")!.search).toBe("")
+    const inicial = urls.find((u) => u.pathname === "/api/portfolio-global")!
+    expect(inicial.searchParams.has("alvo_motor")).toBe(false)
+    expect(inicial.searchParams.get("acompanhamento")).toMatch(/^[a-f0-9-]{36}$/)
 
     fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
     expect(await screen.findByTestId("rec-BBBB4")).toBeInTheDocument()
     const telas = urls.filter((u) => u.pathname === "/api/portfolio-global")
     expect(telas.at(-1)!.searchParams.get("alvo_motor")).toBe("bl")
+    expect(telas.at(-1)!.searchParams.get("acompanhamento")).not.toBe(inicial.searchParams.get("acompanhamento"))
     expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked()
+  })
+
+  it("acompanha o cálculo até aparecer a carteira e mantém o botão antes do resultado", async () => {
+    let concluir!: (r: Response) => void
+    const pendente = new Promise<Response>(resolve => { concluir = resolve })
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const { pathname } = new URL(entrada)
+      if (pathname.endsWith("/alocacao")) return Response.json(editorAlocacaoVazio)
+      if (pathname.includes("/progresso/")) return Response.json({
+        etapa: "Calculando correlações", decorrido: 10, duracao_estimada: 40,
+      })
+      if (pathname.endsWith("/portfolio-global")) return pendente
+      return Response.json({}, { status: 404 })
+    }))
+    render(<TelaPortfolioGlobal />)
+    expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow")
+    await screen.findByText("Calculando correlações", {}, { timeout: 3500 })
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25")
+    expect(screen.getByText(/Tempo restante estimado/)).toHaveTextContent("00:30")
+    concluir(Response.json(cheio))
+    const alocacao = await screen.findByTestId("alocacao")
+    expect(screen.queryByRole("progressbar")).toBeNull()
+    const botao = screen.getByRole("button", { name: "Salvar Portfólio Global" })
+    expect(botao.compareDocumentPosition(alocacao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("API fora do ar: mostra o erro e o botão de tentar de novo", async () => {
@@ -465,7 +493,7 @@ describe("TelaPortfolioGlobal com o editor da alocação-alvo", () => {
     }))
     render(<TelaPortfolioGlobal />)
     fireEvent.change(await screen.findByLabelText("Empresas B3 (%)"), { target: { value: "100" } })
-    fireEvent.click(screen.getByRole("button", { name: "Salvar alocação" }))
+    fireEvent.click(screen.getByRole("button", { name: "Salvar Portfólio Global" }))
     await waitFor(() => expect(lidas.filter((c) => c === "/api/portfolio-global")).toHaveLength(2))
     expect(await screen.findByTestId("alocacao")).toBeInTheDocument()
   })

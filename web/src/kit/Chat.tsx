@@ -40,6 +40,7 @@ interface Props {
   gerarDossie?: (valoresReais: boolean) => Promise<RespostaChat>
   /** Nome da seção para leitores de tela (padrão: "Chat da carteira"). */
   rotulo?: string
+  compacto?: boolean
 }
 
 const suave = { color: "var(--texto-suave)" }
@@ -48,7 +49,7 @@ const corBotao = { borderColor: "var(--borda)", background: "var(--cartao)", col
 
 /** Chat da carteira. Como no Streamlit, a tela mostra só as mensagens desta
  * visita; a memória guardada vai à LLM pela API, nunca ao navegador. */
-export function Chat({ info, enviar, limpar, gerarDossie, rotulo = "Chat da carteira" }: Props) {
+export function Chat({ info, enviar, limpar, gerarDossie, rotulo = "Chat da carteira", compacto = false }: Props) {
   const [mensagens, setMensagens] = useState<Mensagem[]>([])
   const [reais, setReais] = useState(false)
   const [texto, setTexto] = useState("")
@@ -135,14 +136,25 @@ export function Chat({ info, enviar, limpar, gerarDossie, rotulo = "Chat da cart
   return (
     <section aria-label={rotulo} className="mt-8 border-t pt-6" style={{ borderColor: "var(--borda)" }}>
       {titulo}
-      {info.rotulo_reais && (
+      {compacto && info.rotulo_reais && (
+        <details className="mb-3 text-sm">
+          <summary className="cursor-pointer" style={suave}>Opções de privacidade</summary>
+          <label htmlFor={idReais} className="mt-2 flex items-center gap-2" title={info.ajuda_reais}>
+            <input id={idReais} type="checkbox" checked={reais} disabled={ocupado}
+                   onChange={(e) => setReais(e.target.checked)} />
+            {info.rotulo_reais}
+          </label>
+          {cartao && <p className="mt-2 text-xs" style={suave}>{cartao.texto}</p>}
+        </details>
+      )}
+      {!compacto && info.rotulo_reais && (
         <label htmlFor={idReais} className="flex items-center gap-2 text-sm" title={info.ajuda_reais}>
           <input id={idReais} type="checkbox" checked={reais} disabled={ocupado}
                  onChange={(e) => setReais(e.target.checked)} />
           {info.rotulo_reais}
         </label>
       )}
-      {cartao && (
+      {!compacto && cartao && (
         <div data-testid="chat-cartao" className="my-3 rounded-lg border border-l-[3px] px-3.5 py-3"
              style={{ background: "var(--cartao)", borderColor: "var(--borda)", borderLeftColor: "var(--cor-invest)" }}>
           <p className="mb-1 text-[0.8rem] font-bold">{cartao.titulo}</p>
@@ -150,7 +162,7 @@ export function Chat({ info, enviar, limpar, gerarDossie, rotulo = "Chat da cart
         </div>
       )}
       <div className="flex flex-wrap items-start gap-2">
-        {info.sugestoes.map((s) => (
+        {!compacto && info.sugestoes.map((s) => (
           <button key={s} type="button" className={botao} style={corBotao} disabled={ocupado}
                   onClick={() => void perguntar(s)}>
             {s}

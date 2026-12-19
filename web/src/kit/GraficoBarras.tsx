@@ -33,9 +33,10 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
-    <div role="img" aria-label={rotulo} style={{ height: altura }}>
+    <div role="img" aria-label={rotulo} aria-description={!horizontal ? referencia?.rotulo : undefined} style={{ height: altura }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={dados} layout={horizontal ? "vertical" : "horizontal"}
+                  margin={referencia && !horizontal ? { top: 22, right: 5, bottom: 5, left: 5 } : undefined}
                   stackOffset={empilhado && sinal ? "sign" : undefined}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--borda)" />
           {horizontal ? (
@@ -53,7 +54,8 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
           {!coresPorCategoria && <Legend />}
           {referencia && !horizontal && (
             <ReferenceLine y={referencia.valor} ifOverflow="extendDomain" strokeDasharray="6 4" stroke="var(--texto-suave)"
-                           label={{ value: referencia.rotulo, fill: "var(--texto-suave)", position: "insideTopRight" }} />
+                           label={{ value: referencia.rotulo, position: "insideBottomRight", fontSize: 12, fontWeight: 600,
+                                    fill: "var(--texto)", stroke: "var(--cartao)", strokeWidth: 4, paintOrder: "stroke" }} />
           )}
           {series.map((s, i) => (
             <Bar key={s.chave} dataKey={s.chave} name={s.nome} fill={s.cor ?? corCategoria(i)}

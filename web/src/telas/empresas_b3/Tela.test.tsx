@@ -52,11 +52,21 @@ function mockar(resposta: (u: URL) => { corpo: unknown; status?: number }) {
 }
 
 describe("TelaEmpresasB3", () => {
+  it("omite a nota do modo legado e o aviso de trimestre defasado, preservando os demais avisos", async () => {
+    const nota = "Na web, as cinco abas desta tela só leem."
+    const defasagem = "Fundamentos com trimestre defasado: dados de teste."
+    mockar(() => ({ corpo: { ...base, nota, avisos: [defasagem, "Fonte de reserva em uso."] } }))
+    render(<TelaEmpresasB3 />)
+    expect(await screen.findByText(/Fonte de reserva em uso/)).toBeVisible()
+    expect(screen.queryByText(nota)).toBeNull()
+    expect(screen.queryByText(/Fundamentos com trimestre defasado/)).toBeNull()
+  })
+
   it("mostra cabeçalho, setores e cards, e pede a lista sem limite na URL", async () => {
     const chamadas = mockar(() => ({ corpo: base }))
     render(<TelaEmpresasB3 />)
     expect(await screen.findByRole("heading", { name: "Empresas B3" })).toBeTruthy()
-    expect(screen.getByText("B3 · Brasil")).toBeTruthy()
+    expect(screen.queryByText("B3 · Brasil")).toBeNull()
     const setor = screen.getByRole("region", { name: "Financeiro" })
     expect(within(setor).getByText("1 empresa")).toBeTruthy()
     const card = screen.getByTestId("card-BBBB4")

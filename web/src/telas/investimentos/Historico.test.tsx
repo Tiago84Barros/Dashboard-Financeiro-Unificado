@@ -20,6 +20,19 @@ const urlsProventos = () =>
     .map((c) => new URL(c[0])).filter((u) => u.pathname.endsWith("proventos-ativo"))
 
 describe("Histórico: evolução patrimonial", () => {
+  it("omite os dois avisos de custo sem ocultar o resumo de vendas ou outros alertas", async () => {
+    const evolucao = histInvFixture.evolucao
+    montar({ ...histInvFixture, evolucao: { ...evolucao, avisos: [
+      ...evolucao.avisos,
+      { codigo: "tela.investimentos.vendas_sem_custo_pre_extrato", texto: "Vendas anteriores ao extrato.", legenda: "Resumo de vendas sem custo." },
+      { codigo: "tela.investimentos.valor_investido_sem_custo_em_fotos", texto: "Valor Investido sem linha.", legenda: null },
+    ] } })
+    expect(await screen.findByText("Resumo de vendas sem custo.")).toBeVisible()
+    expect(screen.queryByText(/Vendas anteriores ao extrato/)).toBeNull()
+    expect(screen.queryByText(/Valor Investido sem linha/)).toBeNull()
+    expect(screen.getByText(/Exterior sem cotação na data/)).toBeVisible()
+  })
+
   it("cartões, parcelas, legendas e avisos com legenda", async () => {
     montar()
     expect(await screen.findByText("📈 Evolução Patrimonial")).toBeInTheDocument()
@@ -53,7 +66,8 @@ describe("Histórico: evolução patrimonial", () => {
 
   it("posição anterior com o editor no lugar da frase do Streamlit", async () => {
     montar()
-    expect(await screen.findByText(/Posição anterior ao extrato da B3 · 1 ativo sem custo/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByText("Informar custos de compra"))
+    expect(screen.queryByText(/Posição anterior ao extrato da B3/)).toBeNull()
     expect(await screen.findByRole("button", { name: "Salvar posição" })).toBeInTheDocument()
     expect(screen.queryByText(/use o Streamlit/)).toBeNull()
     expect(screen.getByText(/BBBB4: 200 un\., custo total R\$ 3\.000,00/)).toBeInTheDocument()
@@ -74,7 +88,7 @@ describe("Histórico: proventos", () => {
     montar()
     expect(await screen.findByText("Total no período: R$ 40,00")).toBeInTheDocument()
     expect(screen.getByText("Média R$ 20/mês")).toBeInTheDocument()
-    expect(screen.getByText("Linha tracejada: média mensal.")).toBeInTheDocument()
+    expect(screen.queryByText("Linha tracejada: média mensal.")).toBeNull()
     fireEvent.click(within(screen.getByRole("group", { name: "Visão" })).getByRole("button", { name: "Anual" }))
     expect(await screen.findByText("Total no período: R$ 300,00")).toBeInTheDocument()
     expect(screen.getByText("Histórico completo · 2025–2026 (2 anos).")).toBeInTheDocument()
@@ -91,6 +105,8 @@ describe("Histórico: proventos por ativo", () => {
   it("abre no ano mais recente, pede a rota sem ativos e mostra o ranking", async () => {
     montar()
     const t = await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    expect(screen.getByText("Opções de exibição").closest("details")).not.toHaveAttribute("open")
+    fireEvent.click(screen.getByText("Opções de exibição"))
     expect(within(t).getByText("60,0%")).toBeInTheDocument()
     expect(within(t).getByText("1/2")).toBeInTheDocument()
     expect(within(t).getByText("Média por ano")).toBeInTheDocument()
@@ -106,6 +122,7 @@ describe("Histórico: proventos por ativo", () => {
   it("todo o histórico segue escolhível e volta ao agrupamento anual", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     fireEvent.change(screen.getByRole("combobox", { name: "Período" }), { target: { value: "Todo o histórico" } })
     await waitFor(() => expect(urlsProventos().at(-1)!.searchParams.get("periodo")).toBe("Todo o histórico"))
     expect(urlsProventos().at(-1)!.searchParams.get("agrup")).toBe("Anual")
@@ -114,6 +131,7 @@ describe("Histórico: proventos por ativo", () => {
   it("a lista de ativos começa fechada e mostra quem está no gráfico", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     expect(screen.queryByRole("checkbox", { name: "AAAA3" })).toBeNull()
     expect(screen.getByText("todos os pagadores (3)")).toBeInTheDocument()
     const botao = screen.getByRole("button", { name: "Escolher ativos (3 de 3)" })
@@ -127,6 +145,7 @@ describe("Histórico: proventos por ativo", () => {
   it("todos os pagadores vêm marcados; desmarcar e marcar todos de uma vez", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     expect(urlsProventos().at(-1)!.searchParams.has("ativos")).toBe(false)
     fireEvent.click(screen.getByRole("button", { name: /Escolher ativos/ }))
     for (const t of ["AAAA3", "BBBB4", "CCCC11"]) expect(screen.getByRole("checkbox", { name: t })).toBeChecked()
@@ -142,6 +161,7 @@ describe("Histórico: proventos por ativo", () => {
   it("desmarcar tudo manda ativos vazio; desmarcar um manda a lista", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     fireEvent.click(screen.getByRole("button", { name: /Escolher ativos/ }))
     fireEvent.click(screen.getByRole("checkbox", { name: "CCCC11" }))
     await waitFor(() => expect(urlsProventos().some((u) => u.searchParams.get("ativos") === "AAAA3,BBBB4")).toBe(true))
@@ -158,6 +178,7 @@ describe("Histórico: proventos por ativo", () => {
   it("escolher um ano trava o agrupamento em Mensal e pede o ano", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     fireEvent.change(screen.getByRole("combobox", { name: "Período" }), { target: { value: "2026" } })
     await waitFor(() => expect(urlsProventos().at(-1)!.searchParams.get("periodo")).toBe("2026"))
     expect(urlsProventos().at(-1)!.searchParams.get("agrup")).toBe("Mensal")
@@ -167,6 +188,7 @@ describe("Histórico: proventos por ativo", () => {
   it("trocar o tipo de gráfico não refaz o pedido", async () => {
     montar()
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     const antes = urlsProventos().length
     fireEvent.click(screen.getByRole("button", { name: "Linhas" }))
     await waitFor(() => expect(screen.getByRole("button", { name: "Linhas", pressed: true })).toBeInTheDocument())
@@ -199,6 +221,7 @@ describe("Histórico: proventos por ativo", () => {
   it("aviso da fonte de proventos não repete o do fim da aba", async () => {
     montar({ ...histInvFixture, avisos: ["Proventos indisponíveis."] }, { ...provAtivoFixture, avisos: ["Proventos indisponíveis."] })
     await screen.findByRole("table", { name: "Ranking dos pagadores" })
+    fireEvent.click(screen.getByText("Opções de exibição"))
     expect(screen.getAllByText(/Proventos indisponíveis\./)).toHaveLength(1)
   })
 

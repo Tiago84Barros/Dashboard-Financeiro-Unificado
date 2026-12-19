@@ -21,7 +21,8 @@ describe("Correlação entre ativos", () => {
     expect(within(t).getByText("24")).toBeInTheDocument()
     expect(screen.getByText(corrInvFixture.legenda_intervalo)).toBeInTheDocument()
     expect(screen.getByText("Janela comum de 24 meses.")).toBeInTheDocument()
-    expect(screen.getByText(/Ativo fora da matriz/)).toBeInTheDocument()
+    expect(screen.queryByText(/Fora da matriz de correlação: DDDD3/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Sem câmbio histórico e fora da matriz de correlação/)).toBeInTheDocument()
     expect(screen.getAllByText("Detalhe técnico")).toHaveLength(2)
   })
 

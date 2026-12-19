@@ -1,3 +1,5 @@
+import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
+import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { BaixarJson } from "@/kit/BaixarJson"
@@ -15,7 +17,6 @@ import { salvarCarteiraPadraoUS } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
-import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarCriacao, buscarPerfil, rodarCriacao } from "./api"
 import type {
   CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, LinhaAuditoria,
@@ -51,13 +52,14 @@ export function AbaCriacao() {
 
 type Execucao =
   | { tipo: "ocioso" }
-  | { tipo: "rodando" }
+  | { tipo: "rodando"; chave: string }
   | { tipo: "pronto"; r: CriacaoResultado; enviados: string; controles: Record<string, string> }
   | { tipo: "erro"; mensagem: string }
 
 function Criacao({ spec }: { spec: CriacaoSpec }) {
   const t = spec.textos
   const [valores, setValores] = useState<Valores>(spec.valores)
+  const [opcoes, setOpcoes] = useState(false)
   const [perfil, setPerfil] = useState<EstadoPerfil>(spec.perfil)
   const [erroPerfil, setErroPerfil] = useState<string | null>(null)
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
@@ -97,8 +99,9 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
     const n = ++rodada.current
     const enviados = assinatura(spec.parametros, valores)
     const controles = Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, String(v)]))
-    setExecucao({ tipo: "rodando" })
-    rodarCriacao(valores).then(
+    const chave = crypto.randomUUID()
+    setExecucao({ tipo: "rodando", chave })
+    rodarCriacao(valores, chave).then(
       (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r, enviados, controles }) },
       (e: unknown) => {
         if (n === rodada.current) setExecucao({ tipo: "erro", mensagem: e instanceof Error ? e.message : String(e) })
@@ -111,43 +114,36 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
   return (
     <div>
       <h2 className="text-xl font-semibold">{spec.titulo}</h2>
-      <p className="mt-1 text-sm" style={suave}>{t.intro}</p>
-      <p className="mt-1 text-sm" style={suave}>{t.duas_etapas}</p>
-      <div className="mt-2" style={suave}><TextoSimples texto={t.universo_acoes} /></div>
-      {spec.metadados.length > 0 && (
-        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs" style={suave}>
-          {spec.metadados.map((m) => (
-            <div key={m.rotulo} className="flex gap-1"><dt>{m.rotulo}:</dt><dd>{m.valor}</dd></div>
-          ))}
-        </dl>
-      )}
       <Avisos avisos={spec.avisos} />
-      <DetalhesTecnicos detalhes={spec.detalhes} />
+      <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
+                      opcoes={opcoes} setOpcoes={setOpcoes} />
+      {opcoes && (
+        <div className="space-y-4">
+          {!spec.vazio && (
+            <>
+              <PainelPerfil spec={spec} perfil={perfil} erro={erroPerfil}
+                            aplicar={(v) => setValores((atual) => ({ ...atual, ...v }))} />
+              <Controles spec={spec} valores={valores} mudar={mudar} />
+            </>
+          )}
+          <HistoricoCarteiraPadrao key={salvas} classe="us" aoRestaurar={() => {
+            rodada.current += 1
+            setExecucao({ tipo: "ocioso" })
+          }} />
+        </div>
+      )}
       {spec.vazio ? (
         <p className="mt-4" style={suave}>{spec.vazio}</p>
       ) : (
         <>
-          <PainelPerfil spec={spec} perfil={perfil} erro={erroPerfil}
-                        aplicar={(v) => setValores((atual) => ({ ...atual, ...v }))} />
-          <Controles spec={spec} valores={valores} mudar={mudar} />
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={rodar} disabled={execucao.tipo === "rodando"}
-                    className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60"
-                    style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-              🚀 Rodar Criação de Portfólio
-            </button>
-            <span className="text-xs" style={suave}>{t.nota_streamlit}</span>
-          </div>
           {alterados && <p className="mt-3 text-sm" style={{ color: "var(--cor-alerta)" }}>{t.parametros_alterados}</p>}
           <div className="mt-4">
-            {execucao.tipo === "ocioso" && <TextoSimples texto={t.sem_execucao} />}
             {execucao.tipo === "rodando" && (
-              <p role="status" className="text-sm" style={suave}>Rodando… {t.nota_demora}</p>
+              <ProgressoPortfolio modo="us" chave={execucao.chave} nota={t.nota_demora} />
             )}
             {execucao.tipo === "erro" && (
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
             )}
-            {execucao.tipo === "pronto" && <Resultado r={execucao.r} spec={spec} />}
             {execucao.tipo === "pronto" && execucao.r.resumo && (
               <div className="mt-6 space-y-2" data-testid="salvar-carteira-us">
                 <button type="button" title={t.salvar_ajuda}
@@ -156,24 +152,16 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
                         onClick={() => { if (execucao.r.execucao) void gravar(execucao.controles, execucao.r.execucao) }}
                         className="rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                         style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-                  {t.salvar_botao}
+                  {salvar.ocupado ? "Salvando…" : t.salvar_botao}
                 </button>
                 <p className="text-xs" style={suave}>{t.salvar_ajuda}</p>
                 <RecadoDoEditor recado={salvar.recado} />
               </div>
             )}
+            {execucao.tipo === "pronto" && <Resultado r={execucao.r} spec={spec} />}
           </div>
-          <details className="mt-8 rounded-lg border p-3" style={caixa}>
-            <summary className="cursor-pointer font-semibold">{t.titulos.metodologia}</summary>
-            <div className="mt-2"><TextoSimples texto={t.metodologia} /></div>
-          </details>
         </>
       )}
-      {/* O resultado compara a carteira com a ativa ("carteira_salva"): outra versão ativa o deixa velho. */}
-      <HistoricoCarteiraPadrao key={salvas} classe="us" aoRestaurar={() => {
-        rodada.current += 1
-        setExecucao({ tipo: "ocioso" })
-      }} />
     </div>
   )
 }
@@ -194,7 +182,6 @@ function PainelPerfil({ spec, perfil, erro, aplicar }: {
           {perfil.selo}
         </span>
       </div>
-      <p className="mt-1 text-xs" style={suave}>{t.ajuda_perfil}</p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-sm">
           <span style={suave}>Perfil</span>
@@ -208,20 +195,7 @@ function PainelPerfil({ spec, perfil, erro, aplicar }: {
           Aplicar perfil
         </button>
       </div>
-      {medido && (
-        <>
-          <p className="mt-2 text-sm">{medido.resumo}</p>
-          {medido.ressalva && <p className="mt-1 text-xs" style={{ color: "var(--cor-alerta)" }}>{medido.ressalva}</p>}
-          {medido.evidencias.length > 0 && (
-            <details className="mt-2 text-sm">
-              <summary className="cursor-pointer">{t.titulo_evidencias}</summary>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {medido.evidencias.map((ev, i) => <li key={i}><TextoSimples texto={ev} /></li>)}
-              </ul>
-            </details>
-          )}
-        </>
-      )}
+      {medido?.ressalva && <p className="mt-1 text-xs" style={{ color: "var(--cor-alerta)" }}>{medido.ressalva}</p>}
       {perfil.personalizado && <p className="mt-2 text-sm" style={suave}>{perfil.personalizado}</p>}
       {perfil.alertas.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm" aria-label="Alertas do perfil" style={{ color: "var(--cor-alerta)" }}>
@@ -238,7 +212,6 @@ function Controles({ spec, valores, mudar }: {
 }) {
   return (
     <section className="mt-6" aria-label="Parâmetros">
-      <p className="text-xs" style={suave}>{spec.textos.legenda_parametros}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {spec.parametros.map((p) => {
           if (p.depende_de && valores[p.depende_de] !== true) return null
@@ -246,7 +219,6 @@ function Controles({ spec, valores, mudar }: {
           return <Controle key={p.chave} p={p} valor={valores[p.chave]} bloqueado={bloqueado} mudar={mudar} />
         })}
       </div>
-      <p className="mt-2 text-xs" style={suave}>{spec.textos.legenda_tetos}</p>
     </section>
   )
 }
@@ -562,7 +534,6 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
         </Secao>
       )}
 
-      <DetalhesTecnicos detalhes={r.detalhes} />
     </div>
   )
 }

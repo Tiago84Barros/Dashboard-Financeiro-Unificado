@@ -172,7 +172,11 @@ const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
   return { corpo: disponiveis }
 }
 
-const botaoMontar = () => screen.findByRole("button", { name: "🚀 Montar carteira integrada" })
+const botaoMontar = () => screen.findByRole("button", { name: "Gerar portfólio" })
+
+async function abrirOpcoes() {
+  fireEvent.click(await screen.findByRole("button", { name: "Opções", expanded: false }))
+}
 
 describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
   it("restaurar outra versão da carteira-modelo desmonta a seleção integrada", async () => {
@@ -180,11 +184,12 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     render(<TelaFiis />)
     fireEvent.click(await botaoMontar())
     await screen.findByRole("table", { name: "Carteira integrada" })
+    await abrirOpcoes()
     fireEvent.click(await screen.findByLabelText(TEXTOS_HISTORICO.confirmar))
     fireEvent.click(screen.getByRole("button", { name: TEXTOS_HISTORICO.botao }))
     await waitFor(() => expect(screen.queryByRole("table", { name: "Carteira integrada" })).toBeNull())
     expect(posts.map((p) => p.caminho)).toContain("/api/configuracoes/carteira-padrao/fii/restaurar")
-    expect(screen.getByText(/Ajuste os critérios acima e clique/)).toBeTruthy()
+    expect(screen.queryByText(/Ajuste os critérios acima e clique/)).toBeNull()
   })
 
   it("salvar a carteira montada manda só o id e a ciência, e relê o histórico", async () => {
@@ -203,6 +208,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     expect(within(bloco).getByText("Gate sintético reprovado.")).toBeTruthy()
     expect(within(bloco).getByText("Marque a confirmação.")).toBeTruthy()
     expect(within(bloco).getByText("Nada salvo ainda (teste).")).toBeTruthy()
+    await abrirOpcoes()
     const versoesAntes = chamadas().filter((u) => u.pathname.endsWith("/carteira-padrao/fii/versoes")).length
     fireEvent.click(within(bloco).getByLabelText("Entendo e salvo mesmo assim."))
     expect(botao.disabled).toBe(false)
@@ -223,19 +229,23 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     const chamadas = mockar((u) => rota(u))
     render(<TelaFiis />)
     await botaoMontar()
+    expect(screen.queryByRole("radio")).toBeNull()
+    expect(screen.queryByLabelText("Número de FIIs")).toBeNull()
+    await abrirOpcoes()
     expect((screen.getByRole("radio", { name: "Seleção integrada" }) as HTMLInputElement).checked).toBe(true)
     expect(screen.getByText("Mapa de correlação segue no Streamlit.")).toBeTruthy()
     expect((screen.getByLabelText("Número de FIIs") as HTMLInputElement).value).toBe("8")
     expect((screen.getByLabelText("Selic (%)") as HTMLInputElement).value).toBe("11.5")
     expect((screen.getByLabelText("Só P/VP abaixo de 1") as HTMLInputElement).checked).toBe(false)
     expect((screen.getByLabelText("Postura macro") as HTMLSelectElement).value).toBe("moderate")
-    expect(screen.getByText(/Ajuste os critérios acima e clique/)).toBeTruthy()
+    expect(screen.queryByText(/Ajuste os critérios acima e clique/)).toBeNull()
     expect(chamadas().some((u) => u.pathname.endsWith("/montar"))).toBe(false)  // só monta no clique
   })
 
   it("montar envia números, caixas marcadas e a postura macro", async () => {
     const chamadas = mockar((u) => rota(u))
     render(<TelaFiis />)
+    await abrirOpcoes()
     fireEvent.change(await screen.findByLabelText("Número de FIIs"), { target: { value: "10" } })
     fireEvent.click(screen.getByLabelText("Mais de um imóvel"))
     fireEvent.change(screen.getByLabelText("Postura macro"), { target: { value: "strong" } })
@@ -243,6 +253,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     await screen.findByRole("table", { name: "Carteira integrada" })
     const pedido = chamadas().find((u) => u.pathname.endsWith("/integrada/montar"))!
     expect(pedido.searchParams.get("n_ativos")).toBe("10")
+    expect(pedido.searchParams.get("acompanhamento")).toMatch(/^[a-f0-9-]{36}$/)
     expect(pedido.searchParams.get("selic")).toBe("11.5")
     expect(pedido.searchParams.get("imoveis")).toBe("true")
     expect(pedido.searchParams.get("regioes")).toBe("false")
@@ -333,6 +344,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     fireEvent.click(await botaoMontar())
     await screen.findByRole("table", { name: "Carteira integrada" })
     expect(screen.queryByText(/Os critérios mudaram/)).toBeNull()
+    await abrirOpcoes()
     fireEvent.click(screen.getByLabelText("Mais de uma região"))
     expect(screen.getByText(/Os critérios mudaram/)).toBeTruthy()
   })
@@ -341,6 +353,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     mockar((u) => rota(u))
     render(<TelaFiis />)
     const botao = await botaoMontar()
+    await abrirOpcoes()
     fireEvent.change(screen.getByLabelText("Peso máximo por FII (%)"), { target: { value: "" } })
     expect((botao as HTMLButtonElement).disabled).toBe(true)
   })
@@ -369,6 +382,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
   it("modo escolhido e carteira montada sobrevivem à troca de aba", async () => {
     mockar((u) => rota(u))
     render(<TelaFiis />)
+    await abrirOpcoes()
     fireEvent.change(await screen.findByLabelText("Número de FIIs"), { target: { value: "12" } })
     fireEvent.click(await botaoMontar())
     await screen.findByRole("table", { name: "Carteira integrada" })
@@ -378,6 +392,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     fireEvent.click(screen.getByRole("tab", { name: "💼 Carteira-modelo" }))
 
     expect(await screen.findByRole("table", { name: "Carteira integrada" })).toBeTruthy()
+    await abrirOpcoes()
     expect((screen.getByLabelText("Número de FIIs") as HTMLInputElement).value).toBe("12")
     expect(screen.queryByText(/critérios mudaram/)).toBeNull()
   })
@@ -398,6 +413,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     const chamadas = mockar((u) => rota(u))
     render(<TelaFiis />)
     expect(screen.queryByText(chatInfo.titulo)).toBeNull()  // sem carteira, sem chat
+    await abrirOpcoes()
     fireEvent.change(await screen.findByLabelText("Número de FIIs"), { target: { value: "10" } })
     fireEvent.click(await botaoMontar())
     const secao = (await screen.findByText(chatInfo.titulo)).closest("section")!
@@ -407,6 +423,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     expect(leitura.searchParams.get("conversa")).toBe(CONVERSA)
 
     // Critério mexido depois da montagem não muda a conversa: ela é sobre a carteira mostrada.
+    await abrirOpcoes()
     fireEvent.change(screen.getByLabelText("Número de FIIs"), { target: { value: "12" } })
     const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
     fireEvent.change(caixa, { target: { value: "Por que SINT0011?" } })
@@ -451,8 +468,9 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     render(<TelaFiis />)
     fireEvent.click(await botaoMontar())
     await screen.findByRole("table", { name: "Carteira integrada" })
+    await abrirOpcoes()
     fireEvent.click(screen.getByRole("radio", { name: "Diversificada por liquidez" }))
-    expect(await screen.findByRole("button", { name: "🚀 Montar carteira por liquidez" })).toBeTruthy()
+    expect(await screen.findByRole("button", { name: "Gerar portfólio" })).toBeTruthy()
     expect(screen.queryByRole("table", { name: "Carteira integrada" })).toBeNull()
     fireEvent.click(screen.getByRole("radio", { name: "Seleção integrada" }))
     expect(await screen.findByRole("table", { name: "Carteira integrada" })).toBeTruthy()

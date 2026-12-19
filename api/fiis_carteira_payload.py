@@ -23,6 +23,7 @@ import core.market_read as _mr
 from api import fiis_gravacao as _gravacao
 from api.comum import proteger_logger
 from api.investimentos_payload import _json_seguro
+from api.progresso_portfolio import etapa
 from core import fii_carteira_gravacao as _fgr
 from core import fii_carteira_liquidez as _fcl
 from core import fii_metodo_liquidez as _fml
@@ -146,12 +147,14 @@ def montar_liquidez(*, n_alvo: int, liquidez_mi: float, historico: int,
     formacao = hoje or date.today()
     snapshot_as_of = str(inputs.attrs.get("snapshot_as_of") or "")
     try:
+        etapa("Selecionando FIIs por liquidez e aplicando os limites")
         resultado = _fml.montar_carteira(inputs.to_dict("records"), regra)
     except Exception as exc:  # noqa: BLE001
         _log.warning("Falha ao montar a carteira por liquidez", exc_info=True)
         out["avisos"].append(AVISO_FALHA_INESPERADA)
         out["detalhes"].append(f"Montagem da carteira: {type(exc).__name__}.")
         return out
+    etapa("Preparando a carteira por liquidez")
     out["data_formacao"] = formacao.isoformat()
     out["snapshot_as_of"] = snapshot_as_of
     out["resultado"] = {
