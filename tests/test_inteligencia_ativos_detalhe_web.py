@@ -29,6 +29,7 @@ from views import inteligencia_ativos as tela
 
 # Chaves que levam código para a web pintar, não texto da tela.
 _SEM_TEXTO = {"tipo", "tom", "url", "sub_url", "marca", "ticker",
+              "relatorios_versao",
               "avisos", "detalhes", "rotulo"}
 
 TRECHOS = (

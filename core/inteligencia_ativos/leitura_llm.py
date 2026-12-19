@@ -136,7 +136,9 @@ def gerar(analise: m.AnaliseAtivo, ctx: m.ContextoInvestidor, *,
     try:
         bruto = (chamar or _chamar_padrao)(pf.mensagens(contexto, mercado))
     except Exception as exc:  # noqa: BLE001 — provedor fora vira leitura rejeitada
-        log.warning("leitura de portfolio fit falhou: %s", exc)
+        # Só a classe: o texto do provedor pode trazer credencial.
+        log.warning("leitura de portfolio fit falhou: %s",
+                    type(exc).__name__)
         return pf.falha(f"A LLM não respondeu ({type(exc).__name__}: {exc}).",
                         regras)
     dado = pf.ler_json(bruto)

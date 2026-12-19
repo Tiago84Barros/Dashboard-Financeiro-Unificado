@@ -486,7 +486,7 @@ export interface FitRegrasIA {
 export interface AvisoCenarioIA { frase: string; motivos: string[]; nota: string }
 export interface AtivoDetalhadoIA {
   ticker: string; rotulo: string; questoes: QuestaoIA[]; etapas: EtapaIA[]; corte: number
-  relatorios_ia: boolean; referencia: { titulo: string; blocos: BlocoDetalheIA[] }
+  relatorios_ia: boolean; relatorios_versao: string | null; referencia: { titulo: string; blocos: BlocoDetalheIA[] }
   divergencia: ConfrontoAtivoIA | null; substituicao: ConfrontoAtivoIA | null
   fit_regras: FitRegrasIA | null
   avisos: string[]; detalhes: string[]

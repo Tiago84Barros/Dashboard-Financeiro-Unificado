@@ -50,6 +50,7 @@ export const gerarDossie = (classe: Exclude<ClasseChat, "geral">, valoresReais: 
   postarJson<RespostaChat>(`${chatDa(classe)}/dossie`, { valores_reais: valoresReais })
 export const limparChat = (classe: ClasseChat) => postarJson<{ ok: boolean }>(`${chatDa(classe)}/limpar`)
 
-/** 4g5: resumo dos relatórios por IA de um ativo. Chama a LLM paga; um pedido por vez. */
-export const resumirRelatoriosIA = (ticker: string) =>
-  postarJson<ResumoRelatoriosIA>(`/api/chat/inteligencia/relatorios/${encodeURIComponent(ticker)}/resumo`)
+/** 4g5: resumo dos relatórios por IA de um ativo. Chama a LLM paga; um pedido por vez.
+ *  `versao` é a dos trechos na tela: a API recusa se eles mudaram desde então. */
+export const resumirRelatoriosIA = (ticker: string, versao: string) =>
+  postarJson<ResumoRelatoriosIA>(`/api/chat/inteligencia/relatorios/${encodeURIComponent(ticker)}/resumo`, { versao })

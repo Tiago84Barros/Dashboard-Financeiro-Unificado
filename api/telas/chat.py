@@ -351,8 +351,9 @@ def ativo_limpar(mercado: Mercado, ticker: Simbolo) -> dict:
 
 
 class PedidoResumoRelatorios(BaseModel):
-    """Sem campos: o resumo roda sobre a análise do ativo na carteira."""
+    """A versão dos trechos que a tela mostra (``relatorios_versao``)."""
     model_config = ConfigDict(extra="forbid")
+    versao: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
 
 
 @router.post("/inteligencia/relatorios/{ticker}/resumo",
@@ -361,4 +362,4 @@ def inteligencia_relatorios_resumo(ticker: Simbolo,
                                    corpo: PedidoResumoRelatorios) -> dict:
     """Resumo por IA dos relatórios de um ativo: chama a LLM paga, um por vez."""
     from api.inteligencia_relatorios_ia import resumir
-    return resumir(ticker)
+    return resumir(ticker, corpo.versao)

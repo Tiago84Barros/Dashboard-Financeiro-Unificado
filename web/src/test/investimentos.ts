@@ -880,7 +880,7 @@ export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
           { tipo: "lista", itens: ["Margem em queda"] },
         ] },
       ],
-      corte: 2, relatorios_ia: true,
+      corte: 2, relatorios_ia: true, relatorios_versao: "0123456789abcdef",
       referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
         { tipo: "frases", itens: ["AAAA3 está no modelo."] },
         { tipo: "grade", itens: [{ rotulo: "Peso no modelo", valor: "5,0%" }] },
@@ -900,7 +900,7 @@ export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
     {
       ticker: "BBBB4", rotulo: "BBBB4 · Empresa B", questoes: [],
       etapas: [{ numero: 1, titulo: "Fundamentos", pendente: false, tom: null, blocos: [{ tipo: "vazio", texto: "Não disponível." }] }],
-      corte: 1, relatorios_ia: false,
+      corte: 1, relatorios_ia: false, relatorios_versao: null,
       referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
         { tipo: "paragrafos", itens: ["BBBB4 não foi identificado na carteira nem no modelo."], lead: false },
       ] },

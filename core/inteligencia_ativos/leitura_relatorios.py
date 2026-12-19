@@ -13,9 +13,10 @@ para teste. Coberto por tests/test_leitura_relatorios.py (LLM simulada).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from typing import Callable
 
 from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
@@ -67,6 +68,14 @@ def relatorios_da_analise(analise: m.AnaliseAtivo) -> inf.Relatorios | None:
         if s.chave == "relatorios" and s.dados:
             return inf.Relatorios.de_dict(s.dados)
     return None
+
+
+def versao(r: inf.Relatorios) -> str:
+    """Impressão digital dos trechos que a tela mostra. O pedido de resumo
+    a devolve, e quem resume confere que lê os mesmos trechos da tela."""
+    corpo = json.dumps([asdict(t) for t in r.trechos], sort_keys=True,
+                       ensure_ascii=False, default=str)
+    return hashlib.sha256(corpo.encode("utf-8")).hexdigest()[:16]
 
 
 def falha(motivo: str) -> Resumo:
@@ -230,7 +239,8 @@ def gerar(analise: m.AnaliseAtivo, r: inf.Relatorios, *,
     try:
         bruto = (chamar or _chamar_padrao)(mensagens(r, ticker, mercado))
     except Exception as exc:  # noqa: BLE001 — provedor fora vira resumo rejeitado
-        log.warning("resumo dos relatórios falhou: %s", exc)
+        # Só a classe: o texto do provedor pode trazer credencial.
+        log.warning("resumo dos relatórios falhou: %s", type(exc).__name__)
         return falha(f"A LLM não respondeu ({type(exc).__name__}: {exc}).")
     resumo = validar(ler_json(bruto), texto_entrada(r, ticker, mercado))
     return replace(resumo, modelo=_modelo_que_respondeu(chamar))

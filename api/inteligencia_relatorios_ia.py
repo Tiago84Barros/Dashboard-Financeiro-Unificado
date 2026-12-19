@@ -12,7 +12,8 @@ aceita um resumo por vez. O resumo não é guardado no servidor; a tela guarda
 a cópia do navegador, como o ``st.session_state`` guardava.
 
 A API não registra lacuna. O que o Streamlit manda para ``detalhe_tecnico``
-vai em ``detalhes``; erro da LLM sai só com a classe, nunca com o texto.
+vai em ``detalhes``; erro da LLM sai só com a classe, nunca com o texto,
+nem na resposta nem no log.
 """
 from __future__ import annotations
 
@@ -37,8 +38,16 @@ ATIVO_FORA = "Este ativo não está na análise da carteira."
 SEM_TRECHOS = "Este ativo não tem trechos de relatório para resumir."
 FALHA_ANALISE = ("Não foi possível analisar a carteira agora. Tente de novo "
                  "em instantes.")
+TRECHOS_MUDARAM = ("Os trechos dos relatórios deste ativo mudaram desde que a "
+                   "página abriu. Recarregue a análise para resumir o que "
+                   "está na tela.")
 
 _rodando = threading.Lock()
+
+
+class FalhaDoProvedor(RuntimeError):
+    """O erro da LLM só com a classe: o texto do provedor pode trazer
+    credencial, e ``lr.gerar`` registra a exceção que recebe no log."""
 
 
 def _analise_do_ativo(ticker: str):
@@ -74,7 +83,7 @@ def _gerar(analise, rel) -> lr.Resumo:
             bruto = lr._chamar_padrao(msgs)
         except Exception as exc:
             erro["tipo"] = type(exc).__name__
-            raise
+            raise FalhaDoProvedor(erro["tipo"]) from None
         chamar.modelo = ultimo_modelo()  # type: ignore[attr-defined]
         return bruto
 
@@ -85,8 +94,10 @@ def _gerar(analise, rel) -> lr.Resumo:
     return resumo
 
 
-def resumir(ticker: str) -> dict[str, Any]:
-    """Pede o resumo de um ativo da carteira e devolve o cartão da tela."""
+def resumir(ticker: str, versao: str) -> dict[str, Any]:
+    """Pede o resumo de um ativo da carteira e devolve o cartão da tela.
+    ``versao`` é a de ``lr.versao`` que a tela recebeu: se os trechos
+    mudaram depois disso, a rota recusa em vez de resumir outros textos."""
     from api.chat_payload import _llm_disponivel
 
     if not _rodando.acquire(blocking=False):
@@ -96,6 +107,8 @@ def resumir(ticker: str) -> dict[str, Any]:
         rel = lr.relatorios_da_analise(analise)
         if rel is None or not rel.trechos:
             raise TelaIndisponivel(SEM_TRECHOS)
+        if lr.versao(rel) != versao:
+            raise TelaIndisponivel(TRECHOS_MUDARAM)
         if not _llm_disponivel():
             raise TelaIndisponivel(detalhe.INDISPONIVEL_RELATORIOS_IA)
         try:

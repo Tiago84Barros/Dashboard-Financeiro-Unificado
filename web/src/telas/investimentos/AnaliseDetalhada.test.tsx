@@ -142,7 +142,7 @@ describe("Resumo dos relatórios por IA (4g5)", () => {
     expect(await screen.findByText(resumo.sintese)).toBeInTheDocument()
     const post = fn.mock.calls.find((c) => new URL(c[0]).pathname === "/api/chat/inteligencia/relatorios/AAAA3/resumo")!
     expect(post[1]!.method).toBe("POST")
-    expect(JSON.parse(String(post[1]!.body))).toEqual({})
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ versao: "0123456789abcdef" })
     expect((post[1]!.headers as Record<string, string>)["X-Token"]).toBe("t")
     expect(within(sec).getByText("Resultado")).toBeInTheDocument()
     expect(within(sec).getByText("Provento sintético.")).toBeInTheDocument()

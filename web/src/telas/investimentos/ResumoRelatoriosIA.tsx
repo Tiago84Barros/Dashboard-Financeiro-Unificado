@@ -15,12 +15,13 @@ const borda = { borderColor: "var(--borda)" } as const
 
 interface Props {
   ticker: string
+  versao: string
   b: BotaoRelatoriosIA
   resumo: Resumo | undefined
   aoResumir: (r: Resumo) => void
 }
 
-export function ResumoRelatoriosIA({ ticker, b, resumo, aoResumir }: Props) {
+export function ResumoRelatoriosIA({ ticker, versao, b, resumo, aoResumir }: Props) {
   const [rodando, setRodando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -28,7 +29,7 @@ export function ResumoRelatoriosIA({ ticker, b, resumo, aoResumir }: Props) {
     setRodando(true)
     setErro(null)
     try {
-      aoResumir(await resumirRelatoriosIA(ticker))
+      aoResumir(await resumirRelatoriosIA(ticker, versao))
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e))
     } finally {

@@ -187,7 +187,9 @@ function Ativo({ a, d, resumo, aoResumir }: PropsAtivo) {
         ))}
       </div>
       {a.etapas.slice(0, a.corte).map((e) => <Etapa key={e.numero} e={e} />)}
-      {a.relatorios_ia && <ResumoRelatoriosIA ticker={a.ticker} b={d.relatorios_ia} resumo={resumo} aoResumir={aoResumir} />}
+      {a.relatorios_ia && a.relatorios_versao && (
+        <ResumoRelatoriosIA ticker={a.ticker} versao={a.relatorios_versao} b={d.relatorios_ia} resumo={resumo} aoResumir={aoResumir} />
+      )}
       {a.etapas.slice(a.corte).map((e) => <Etapa key={e.numero} e={e} />)}
       <section aria-label={a.referencia.titulo} className="rounded-lg border border-dashed p-3" style={borda}>
         <h5 className="mb-2 text-sm font-semibold">{a.referencia.titulo}</h5>
