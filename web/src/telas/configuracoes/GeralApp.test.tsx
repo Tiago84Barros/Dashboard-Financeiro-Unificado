@@ -80,17 +80,18 @@ describe("Configurações → Geral", () => {
     render(<GeralApp />)
     await screen.findByText(/Sempre no menu/)
     const titulos = screen.getAllByRole("button", { expanded: false })
-    expect(titulos).toHaveLength(6)
+    expect(titulos).toHaveLength(5)
+    expect(screen.queryByRole("button", { name: /Tema do aplicativo/ })).toBeNull()
     for (const titulo of [
-      "🎨 Tema do aplicativo", "🧭 Seções do aplicativo", "🏷️ Categorias do Controle Financeiro",
+      "🧭 Seções do aplicativo", "🏷️ Categorias do Controle Financeiro",
       "🎯 Limites de orçamento", "👤 Trocar de usuário", "🧹 Limpar histórico da LLM",
     ]) expect(screen.getByRole("button", { name: titulo, expanded: false })).toBeVisible()
     expect(screen.getByText(/não há sessão a encerrar/)).not.toBeVisible()
-    fireEvent.click(titulos[4])
+    fireEvent.click(screen.getByRole("button", { name: "👤 Trocar de usuário" }))
     expect(screen.getAllByRole("button", { expanded: true })).toHaveLength(1)
     expect(screen.getByText(/Investimentos → Inteligência dos Ativos/)).toBeInTheDocument()
     expect(screen.getByText(/não há sessão a encerrar/)).toBeVisible()
-    fireEvent.click(titulos[4])
+    fireEvent.click(screen.getByRole("button", { name: "👤 Trocar de usuário" }))
     expect(screen.getByText(/não há sessão a encerrar/)).not.toBeVisible()
   })
 
