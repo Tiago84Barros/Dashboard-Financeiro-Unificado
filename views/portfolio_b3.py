@@ -241,16 +241,7 @@ def _quali_avaliar_cached(tk: str) -> dict:
     return cache[tk]
 
 
-def _registrar_aviso_ancoragem(log: dict, tk: str, aval: dict) -> None:
-    """Guarda no log do portão o aviso de número sem lastro do parecer de ``tk``.
-
-    O parecer já saía com ``aviso_ancoragem`` desde o PR #506 (LLM-A9), mas a
-    Criação de Portfólio -- a única tela que mostra o parecer, pelo motivo do
-    veto/ressalva -- não o exibia: o aviso morria no cache de sessão.
-    """
-    aviso = str((aval or {}).get("aviso_ancoragem") or "").strip()
-    if aviso:
-        log.setdefault("avisos_ancoragem", {})[tk] = aviso
+_registrar_aviso_ancoragem = _lider.registrar_aviso_ancoragem
 
 
 def _intel_avaliar_cached(tk: str, setor: str | None = None):
@@ -300,58 +291,14 @@ def _aplicar_gate_qualitativo(
     max_substitutos_avaliados: int = 2,
     exclui_extra: Callable[[str], bool] | None = None,
 ) -> list[str]:
-    """
-    Veto qualitativo com substituição pelo próximo do ranking do segmento.
-
-    Roda DEPOIS do ranking estatístico e não altera score algum: um nome
-    vetado sai com motivo registrado e o próximo elegível do MESMO segmento
-    (na ordem do score) herda a vaga e o orçamento de peso. Veto é exceção
-    grave e documentada no parecer; falha de LLM nunca veta, mas o ativo fica
-    em ``log["nao_avaliados"]`` -- mantido, não aprovado.
-    """
-    finais: list[str] = []
-    nao_avaliados = log.setdefault("nao_avaliados", {})
-    for tk in selecionados:
-        aval = _quali_avaliar_cached(tk)
-        _registrar_aviso_ancoragem(log, tk, aval)
-        if aval["classificacao"] != "vetar":
-            if aval["classificacao"] == NAO_AVALIADO:
-                nao_avaliados[tk] = str(aval.get("motivo") or "parecer indisponível")
-            elif aval["classificacao"] == "aprovar_com_ressalvas" and aval.get("motivo"):
-                log["ressalvas"][tk] = str(aval["motivo"])
-            finais.append(tk)
-            continue
-        log["vetados"].append({"tk": tk, "segmento": seg_label,
-                               "motivo": str(aval.get("motivo", ""))})
-        substituto = None
-        avaliacoes = 0
-        for cand, _sc in ranked_prox:
-            cand = str(cand)
-            if cand in finais or cand in selecionados:
-                continue
-            if _barrado(entry_guard, cand, exclui_extra):
-                continue
-            aval_c = _quali_avaliar_cached(cand)
-            _registrar_aviso_ancoragem(log, cand, aval_c)
-            avaliacoes += 1
-            if aval_c["classificacao"] != "vetar":
-                substituto = cand
-                if aval_c["classificacao"] == NAO_AVALIADO:
-                    nao_avaliados[cand] = str(aval_c.get("motivo") or "parecer indisponível")
-                elif (aval_c["classificacao"] == "aprovar_com_ressalvas"
-                        and aval_c.get("motivo")):
-                    log["ressalvas"][cand] = str(aval_c["motivo"])
-                break
-            log["vetados"].append({"tk": cand, "segmento": seg_label,
-                                   "motivo": str(aval_c.get("motivo", ""))})
-            if avaliacoes >= max_substitutos_avaliados:
-                break
-        if substituto:
-            finais.append(substituto)
-            pesos_p[substituto] = pesos_p.get(substituto) or pesos_p.get(tk, 0.0)
-            log["substituicoes"].append({"entra": substituto, "sai": tk,
-                                         "segmento": seg_label})
-    return finais
+    """Veto qualitativo com substituição (regra em
+    ``core.b3_lider_selecao.aplicar_gate_qualitativo``, a mesma da web),
+    com o parecer guardado na sessão."""
+    return _lider.aplicar_gate_qualitativo(
+        selecionados, ranked_prox, entry_guard, pesos_p, seg_label, log,
+        avaliador=_quali_avaliar_cached,
+        max_substitutos_avaliados=max_substitutos_avaliados,
+        exclui_extra=exclui_extra)
 
 
 _aplicar_piso_qualidade = _lider.aplicar_piso_qualidade
@@ -2513,9 +2460,11 @@ def render(show_header: bool = True) -> None:
             logger.exception("Giro diário/classes irmãs indisponíveis; piso de "
                              "negociabilidade não aplicado")
             _giro, _irmas = {}, {}
+    _vetados_quali = _lider.vetados_do_gate(quali_log)
     proximos_uniq, liq_trocas, liq_avisos = _lider.aplicar_liquidez(
         proximos_uniq, _giro, _irmas, df_mult_todos=df_mult_todos,
         df_set=df_set, taxa_selic_aa=float(taxa_selic_aa), barra_nf=_barra_nf,
+        vetados_quali=_vetados_quali,
     )
 
     # ── DIVERSIFICAÇÃO POR CORRELAÇÃO ────────────────────────────────────────
@@ -2530,7 +2479,10 @@ def render(show_header: bool = True) -> None:
         proximos_uniq, aprovados, df_precos_all, entry_guard,
         ativo=bool(diversificar_corr), threshold=corr_threshold,
         alpha=corr_alpha, cap=cap, barra_nf=_barra_nf,
+        vetados_quali=_vetados_quali,
     )
+    if _gate_ativo:
+        _lider.marcar_entradas_sem_parecer(quali_log, corr_log, proximos_uniq)
 
     # Limites que não fecham NÃO trocam mais a carteira pela composição para
     # revisão (decisão do usuário de 16/11/2026): a tela fica na rota normal,

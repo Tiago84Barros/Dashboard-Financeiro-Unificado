@@ -10,8 +10,8 @@ A ordem dos passos é a de sempre:
 
 1. por segmento aprovado (``selecionar_por_segmento``): o líder do Score, a
    maior participação quando cabe, o piso absoluto de qualidade, o filtro
-   nota + fatores (opcional), o portão da Inteligência dos Ativos e, só na
-   tela e só quando ligado, o parecer de LLM;
+   nota + fatores (opcional), o portão da Inteligência dos Ativos e, só
+   quando ligado, o parecer de LLM (``aplicar_gate_qualitativo``);
 2. orçamento igual por segmento e soma das duplicatas
    (``orcamento_e_dedup``);
 3. piso de negociabilidade por classe (``aplicar_liquidez``);
@@ -21,8 +21,12 @@ A ordem dos passos é a de sempre:
 6. a camada macro nos pesos, de novo projetada nos mesmos tetos
    (``aplicar_macro``), só na carteira viável e dentro dos limites.
 
-O parecer de LLM fica de fora daqui: é pago, e a web não o chama. Quem
-quiser o portão passa ``gate_quali``; sem ele, o passo não roda.
+O parecer de LLM é pago e só roda quando quem chama liga o portão: a tela
+pela caixa "Parecer qualitativo (LLM) na seleção" e a web pela rota de
+escrita ``/api/chat/empresas-b3/criacao/rodar-com-portao``. Os dois passam
+``gate_quali`` montado sobre ``aplicar_gate_qualitativo``, cada um com o seu
+avaliador (cache de sessão na tela, cache do pedido na web); sem ele, o passo
+não roda.
 """
 from __future__ import annotations
 
@@ -46,6 +50,53 @@ MIN_CORR_PAIR_COVERAGE = 0.60
 def novo_quali_log() -> dict:
     return {"vetados": [], "substituicoes": [], "ressalvas": {},
             "nao_avaliados": {}, "avisos_ancoragem": {}}
+
+
+def vetados_do_gate(log: dict | None) -> frozenset[str]:
+    """Tickers que o parecer da IA vetou, para as trocas posteriores.
+
+    As trocas de liquidez e de correlação recebem este conjunto e nunca
+    trazem de volta uma empresa que o portão qualitativo rejeitou."""
+    return frozenset(str(v.get("tk", "")).upper()
+                     for v in (log or {}).get("vetados", []) if v.get("tk"))
+
+
+def ranking_sem_vetados(ranked: list[tuple[str, float]],
+                        vetados: frozenset[str]) -> list[tuple[str, float]]:
+    """O ranking do segmento sem os tickers de ``vetados``.
+
+    O portão de LLM troca o vetado pelo próximo do ranking que recebe. Se
+    esse ranking ainda tiver quem a Inteligência dos Ativos barrou, a troca
+    da IA desfaz o portão da Inteligência (Codex no #993)."""
+    if not vetados:
+        return list(ranked)
+    return [(t, s) for t, s in ranked if str(t).upper() not in vetados]
+
+
+MOTIVO_ENTROU_POR_CORRELACAO = "entrou pela troca por correlação, sem parecer da IA"
+
+
+def marcar_entradas_sem_parecer(log: dict | None, corr_log: list[dict] | None,
+                                itens: list[dict]) -> list[str]:
+    """Põe em ``log["nao_avaliados"]`` quem entrou pela troca por correlação.
+
+    A troca por correlação escolhe pelo ranking e pela correlação, depois do
+    portão; o substituto chega sem parecer (``quali`` zerado). Sem esta marca
+    a seção do portão diria "nenhum veto" para uma carteira com empresa que a
+    IA nunca leu. Só marca quem ficou na carteira final. A troca de liquidez
+    fica de fora: ela troca a classe da MESMA empresa, que o parecer cobre.
+    Devolve os tickers marcados."""
+    if log is None:
+        return []
+    finais = {str(i.get("tk", "")).upper() for i in itens or []}
+    nao_avaliados = log.setdefault("nao_avaliados", {})
+    marcados: list[str] = []
+    for troca in corr_log or []:
+        tk = str(troca.get("entra") or "")
+        if tk and tk.upper() in finais and tk not in nao_avaliados:
+            nao_avaliados[tk] = MOTIVO_ENTROU_POR_CORRELACAO
+            marcados.append(tk)
+    return marcados
 
 
 def novo_piso_log() -> dict:
@@ -116,6 +167,95 @@ def aplicar_portao_inteligencia(
         avaliador=avaliador,
         pesos=pesos_p, seg_label=seg_label, log=log,
         exclui=lambda tk: barrado(entry_guard, tk, exclui_extra))
+
+
+#: Classificação do parecer que não é veredito (falha de LLM ou de dado).
+#: Repete ``core.dossie_b3.NAO_AVALIADO`` para não carregar o dossiê aqui.
+NAO_AVALIADO = "nao_avaliado"
+
+
+def registrar_aviso_ancoragem(log: dict, tk: str, aval: dict) -> None:
+    """Guarda no log do portão o aviso de número sem lastro do parecer de ``tk``.
+
+    O parecer já saía com ``aviso_ancoragem`` desde o PR #506 (LLM-A9), mas a
+    Criação de Portfólio -- a única tela que mostra o parecer, pelo motivo do
+    veto/ressalva -- não o exibia: o aviso morria no cache de sessão.
+    """
+    aviso = str((aval or {}).get("aviso_ancoragem") or "").strip()
+    if aviso:
+        log.setdefault("avisos_ancoragem", {})[tk] = aviso
+
+
+def _marcar_mantido(log: dict, tk: str, aval: dict) -> None:
+    """Ticker que fica: não avaliado ou aprovado com ressalva vão ao log."""
+    if aval["classificacao"] == NAO_AVALIADO:
+        log.setdefault("nao_avaliados", {})[tk] = str(
+            aval.get("motivo") or "parecer indisponível")
+    elif aval["classificacao"] == "aprovar_com_ressalvas" and aval.get("motivo"):
+        log["ressalvas"][tk] = str(aval["motivo"])
+
+
+def aplicar_gate_qualitativo(
+    selecionados: list[str],
+    ranked_prox: list[tuple[str, float]],
+    entry_guard: dict,
+    pesos_p: dict[str, float],
+    seg_label: str,
+    log: dict,
+    *,
+    avaliador: Callable[[str], dict],
+    max_substitutos_avaliados: int = 2,
+    exclui_extra: Callable[[str], bool] | None = None,
+) -> list[str]:
+    """
+    Veto qualitativo com substituição pelo próximo do ranking do segmento.
+
+    Roda DEPOIS do ranking estatístico e não altera score algum: um nome
+    vetado sai com motivo registrado e o próximo elegível do MESMO segmento
+    (na ordem do score) herda a vaga e o orçamento de peso. Veto é exceção
+    grave e documentada no parecer; falha de LLM nunca veta, mas o ativo fica
+    em ``log["nao_avaliados"]`` -- mantido, não aprovado.
+
+    ``avaliador(ticker)`` devolve o parecer ``{"classificacao", "motivo",
+    "aviso_ancoragem"}`` e nunca levanta: quem chama transforma a falha em
+    ``NAO_AVALIADO``.
+    """
+    finais: list[str] = []
+    log.setdefault("nao_avaliados", {})
+    for tk in selecionados:
+        aval = avaliador(tk)
+        registrar_aviso_ancoragem(log, tk, aval)
+        if aval["classificacao"] != "vetar":
+            _marcar_mantido(log, tk, aval)
+            finais.append(tk)
+            continue
+        log["vetados"].append({"tk": tk, "segmento": seg_label,
+                               "motivo": str(aval.get("motivo", ""))})
+        substituto = None
+        avaliacoes = 0
+        for cand, _sc in ranked_prox:
+            cand = str(cand)
+            if cand in finais or cand in selecionados:
+                continue
+            if barrado(entry_guard, cand, exclui_extra):
+                continue
+            aval_c = avaliador(cand)
+            registrar_aviso_ancoragem(log, cand, aval_c)
+            avaliacoes += 1
+            if aval_c["classificacao"] != "vetar":
+                substituto = cand
+                _marcar_mantido(log, cand, aval_c)
+                break
+            log["vetados"].append({"tk": cand, "segmento": seg_label,
+                                   "motivo": str(aval_c.get("motivo", ""))})
+            if avaliacoes >= max_substitutos_avaliados:
+                break
+        if substituto:
+            finais.append(substituto)
+            pesos_p[substituto] = pesos_p.get(substituto) or pesos_p.get(tk, 0.0)
+            log["substituicoes"].append({"entra": substituto, "sai": tk,
+                                         "segmento": seg_label})
+    return finais
 
 
 def motivo_afrouxamento_lider(tk: str, piso_log: dict) -> str | None:
@@ -364,8 +504,13 @@ def selecionar_por_segmento(
             exclui_extra=barra_nf,
         )
 
+        # O ranking que o portão de LLM usa para trocar não tem quem a
+        # Inteligência barrou: a troca da IA não desfaz o portão anterior.
         if gate_quali is not None:
-            selecionados = gate_quali(selecionados, ranked_prox, pesos_p, seg_label)
+            selecionados = gate_quali(
+                selecionados,
+                ranking_sem_vetados(ranked_prox, vetados_do_gate(intel_log)),
+                pesos_p, seg_label)
 
         for tk in selecionados:
             score = score_prox.get(tk, 0.0)
@@ -461,8 +606,12 @@ def aplicar_liquidez(
     df_set: pd.DataFrame,
     taxa_selic_aa: float,
     barra_nf: Callable[[str], bool] | None,
+    vetados_quali: set[str] | frozenset[str] | None = None,
 ) -> tuple[list[dict], list[dict], list[str]]:
     """Troca ON por PN da MESMA empresa quando a irmã negocia muito mais.
+
+    ``vetados_quali`` são os tickers que o parecer da IA vetou na seleção:
+    a troca de classe nunca traz de volta um deles.
 
     Roda ANTES da correlação, porque dali em diante o ticker é usado para
     buscar série de preços. Sem toggle, de propósito: nunca exclui ativo, só
@@ -497,6 +646,8 @@ def aplicar_liquidez(
         # não volta pela troca ON/PN (a barreira das outras trocas).
         if barra_nf and barra_nf(str(candidata).upper()):
             return "entre os 30% piores da nota + fatores"
+        if vetados_quali and str(candidata).upper() in vetados_quali:
+            return "vetada pelo parecer da IA"
         h = _saude_liq.get(str(candidata).upper())
         if h is None:
             return "sem dados de saúde para a classe irmã"
@@ -666,6 +817,7 @@ def aplicar_correlacao(
     alpha: float,
     cap: float,
     barra_nf: Callable[[str], bool] | None,
+    vetados_quali: set[str] | frozenset[str] | None = None,
 ) -> tuple[list[dict], list[dict], dict]:
     """A seleção por segmento é decidida sem olhar para os OUTROS segmentos —
     produz diversificação nominal (segmentos distintos, mesmo fator de risco
@@ -673,7 +825,11 @@ def aplicar_correlacao(
     par muito correlacionado pelo próximo do ranking do MESMO segmento, se
     isso reduzir a correlação média; (2) repondera por min-variance
     (Ledoit-Wolf), encolhendo quem carrega risco redundante mesmo sem sair
-    da carteira. Devolve ``(itens, trocas, diagnóstico)``."""
+    da carteira. Devolve ``(itens, trocas, diagnóstico)``.
+
+    ``vetados_quali`` são os tickers que o parecer da IA vetou na seleção: a
+    troca por correlação nunca traz de volta um deles (o portão pago não pode
+    ser desfeito por uma etapa posterior)."""
     from core.b3_correlation_diversification import (
         MIN_OBS_CORRELACAO,
         average_pairwise_correlation,
@@ -726,9 +882,14 @@ def aplicar_correlacao(
         {it["tk"]: float(it.get("peso") or 0.0) for it in proximos_uniq}
     )
 
+    exclui = barra_nf
+    if vetados_quali:
+        def exclui(tk: str) -> bool:
+            return (str(tk).upper() in vetados_quali
+                    or bool(barra_nf and barra_nf(tk)))
     proximos_uniq, corr_log = aplicar_diversificacao_correlacao(
         proximos_uniq, aprovados, _returns_universo, entry_guard,
-        threshold=threshold, exclui_extra=barra_nf,
+        threshold=threshold, exclui_extra=exclui,
     )
 
     _cols_dep = [it["tk"] for it in proximos_uniq]

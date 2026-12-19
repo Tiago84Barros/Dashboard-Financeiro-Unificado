@@ -182,8 +182,12 @@ def test_registrar_aviso_ancoragem_so_guarda_quando_ha():
 
 
 def test_tela_mostra_os_avisos_do_portao():
+    # A regra do portão mora no core desde a migração para a web: o aviso é
+    # guardado para o titular e para o substituto, e a tela o mostra.
+    regra = (_RAIZ / "core" / "b3_lider_selecao.py").read_text(encoding="utf-8")
+    assert regra.count("registrar_aviso_ancoragem(log,") == 2
     fonte = (_RAIZ / "views" / "portfolio_b3.py").read_text(encoding="utf-8")
-    assert fonte.count("_registrar_aviso_ancoragem(log,") == 2
+    assert "avaliador=_quali_avaliar_cached" in fonte
     assert 'quali_log.get("avisos_ancoragem")' in fonte
 
 

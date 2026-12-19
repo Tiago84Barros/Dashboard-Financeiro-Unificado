@@ -15,7 +15,9 @@ import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import { TrajetoriaMacro } from "@/telas/empresas_americanas/TrajetoriaMacro"
-import { buscarCriacaoB3, buscarEstadoCriacaoB3, buscarTrajetoriaLiderB3, rodarCriacaoB3 } from "./api"
+import {
+  buscarCriacaoB3, buscarEstadoCriacaoB3, buscarTrajetoriaLiderB3, rodarCriacaoB3, rodarCriacaoB3ComPortao,
+} from "./api"
 import type {
   CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, GraficoSafrasB3, LiderB3, NotaFatoresB3,
   ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SafrasB3, SalvarLiderB3, TopoSafrasB3, ValorControleB3,
@@ -26,7 +28,8 @@ import type {
 // quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
 // core/b3_geracao_runner); o desempenho safra a safra vem pronto de
 // api/empresas_b3_safras, com a expectativa das safras (Bloco 3). A líder de
-// cada segmento vem de core/b3_lider_selecao, sem o parecer da IA. O botão
+// cada segmento vem de core/b3_lider_selecao; com a caixa do parecer da IA
+// marcada, Gerar vai pela rota de escrita rodar-com-portao, com token. O botão
 // 💾 Salvar portfólio padrão da Líder reenvia só o id da geração: a API grava a
 // carteira que ela guardou (api/b3_gravacao, core/b3_carteira_gravacao).
 
@@ -60,6 +63,8 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   const [erro, setErro] = useState<string | null>(null)
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
   const [estrategia, setEstrategia] = useState<string>(t.estrategias[0]?.chave ?? "")
+  // Filtro por IA: fora dos controles da consulta, porque liga a IA paga e muda a rota (POST com token).
+  const [portao, setPortao] = useState(false)
   // Salvar troca a versão ativa: o histórico da carteira-modelo relê.
   const [salvas, setSalvas] = useState(0)
   const primeira = useRef(true)
@@ -89,11 +94,17 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
     setValores((atual) => ({ ...atual, ...novos }))
   }
   const mudar = (chave: string, v: ValorControleB3) => trocar({ [chave]: v })
+  const mudarPortao = (ligado: boolean) => {
+    rodada.current += 1
+    setExecucao({ tipo: "ocioso" })
+    setPortao(ligado)
+  }
 
   const rodar = () => {
     const n = ++rodada.current
     setExecucao({ tipo: "rodando" })
-    rodarCriacaoB3(valores).then(
+    const gerar = portao && spec.gate_quali.disponivel ? rodarCriacaoB3ComPortao : rodarCriacaoB3
+    gerar(valores).then(
       (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r }) },
       (e: unknown) => {
         if (n === rodada.current) setExecucao({ tipo: "erro", mensagem: e instanceof Error ? e.message : String(e) })
@@ -119,7 +130,8 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
         <>
           <PainelPerfil spec={spec} estado={estado} erro={erro}
                         aplicar={trocar} />
-          <Parametros spec={spec} valores={valores} estado={estado} mudar={mudar} />
+          <Parametros spec={spec} valores={valores} estado={estado} mudar={mudar}
+                      portao={portao} mudarPortao={mudarPortao} />
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button type="button" onClick={rodar} disabled={execucao.tipo === "rodando"}
                     aria-describedby="nota-streamlit-b3"
@@ -201,8 +213,9 @@ function PainelPerfil({ spec, estado, erro, aplicar }: {
   )
 }
 
-function Parametros({ spec, valores, estado, mudar }: {
+function Parametros({ spec, valores, estado, mudar, portao, mudarPortao }: {
   spec: CriacaoSpecB3; valores: Valores; estado: EstadoCriacaoB3; mudar: (chave: string, v: ValorControleB3) => void
+  portao: boolean; mudarPortao: (ligado: boolean) => void
 }) {
   const t = spec.textos
   const visivel = (p: ParametroCriacaoB3) => !p.depende_de || valores[p.depende_de] === true
@@ -224,8 +237,10 @@ function Parametros({ spec, valores, estado, mudar }: {
               {spec.gate_quali.grupo === g && (
                 <div className="sm:col-span-2">
                   <label className="flex items-start gap-2 text-sm" title={spec.gate_quali.ajuda}>
-                    <input type="checkbox" checked={false} disabled readOnly className="mt-1" />
-                    <span style={suave}>{spec.gate_quali.rotulo}</span>
+                    <input type="checkbox" checked={portao && spec.gate_quali.disponivel}
+                           disabled={!spec.gate_quali.disponivel}
+                           onChange={(e) => mudarPortao(e.target.checked)} className="mt-1" />
+                    <span style={spec.gate_quali.disponivel ? undefined : suave}>{spec.gate_quali.rotulo}</span>
                   </label>
                   <p className="mt-1 pl-6 text-xs" style={{ color: "var(--cor-alerta)" }}>{spec.gate_quali.aviso}</p>
                 </div>
@@ -416,6 +431,7 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
         <TrajetoriaMacro key={s.macro.trajetoria.execucao} textos={s.macro.trajetoria}
                          buscar={() => buscarTrajetoriaLiderB3(s.macro!.trajetoria!.execucao)} />
       )}
+      {s.quali && <PortaoQuali q={s.quali} />}
       {s.filtro_nf && <TrocasFiltroNf f={s.filtro_nf} />}
       {s.cartoes.length > 0 && (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -428,6 +444,12 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
               <div className="text-sm">{c.nome}</div>
               {(c.setor || c.segmento) && (
                 <div className="text-xs" style={suave}>{[c.setor, c.segmento].filter(Boolean).join(" · ")}</div>
+              )}
+              {c.quali && (
+                <div className="mt-1 text-xs font-semibold" data-testid={`lider-quali-${c.ticker}`}
+                     style={{ color: c.quali.classificacao === "aprovar" ? "var(--cor-positivo)" : "var(--cor-alerta)" }}>
+                  Parecer da IA: {ROTULO_PARECER[c.quali.classificacao] ?? c.quali.classificacao}
+                </div>
               )}
               <ul className="mt-2 text-xs">
                 {c.motivos.map((m, i) => <li key={i}>• {m}</li>)}
@@ -472,6 +494,51 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
       )}
       {s.salvar && <SalvarLider s={s.salvar} aoSalvar={aoSalvar} />}
     </section>
+  )
+}
+
+const ROTULO_PARECER: Record<string, string> = {
+  aprovar: "aprovada",
+  aprovar_com_ressalvas: "aprovada com ressalva",
+  vetar: "vetada",
+  nao_avaliado: "não avaliada",
+}
+
+/** O filtro por IA: vetos, quem entrou no lugar, ressalvas e quem ficou sem parecer,
+ *  na ordem da tela antiga. Os textos vêm prontos da API. */
+function PortaoQuali({ q }: { q: NonNullable<LiderB3["quali"]> }) {
+  return (
+    <div className="mt-4 rounded-md border p-3 text-sm" style={caixa} role="group" aria-label={q.titulo}
+         data-testid="lider-quali">
+      <h4 className="font-bold">{q.titulo}</h4>
+      <p className="mt-1 text-xs" style={suave}>{q.legenda}</p>
+      {q.aviso_nao_avaliados && (
+        <p className="mt-2 text-xs" style={{ color: "var(--cor-alerta)" }}>{q.aviso_nao_avaliados}</p>
+      )}
+      {q.sem_veto && <p className="mt-2">{q.sem_veto}</p>}
+      {q.vetados.length > 0 && (
+        <ul className="mt-2">
+          {q.vetados.map((v) => (
+            <li key={v.ticker}>❌ <b>{v.ticker}</b>{v.segmento ? ` (${v.segmento})` : ""} — vetada: {v.motivo}</li>
+          ))}
+        </ul>
+      )}
+      {q.substituicoes.length > 0 && (
+        <ul className="mt-2">
+          {q.substituicoes.map((s) => (
+            <li key={`${s.sai}-${s.entra}`}>🔁 <b>{s.entra}</b> herda a vaga de <b>{s.sai}</b>{s.segmento ? ` (${s.segmento})` : ""}</li>
+          ))}
+        </ul>
+      )}
+      {q.titulo_ressalvas && (
+        <details className="mt-2 rounded-md border p-2" style={caixa}>
+          <summary className="cursor-pointer">{q.titulo_ressalvas}</summary>
+          <ul className="mt-2">
+            {q.ressalvas.map((r) => <li key={r.ticker}>• <b>{r.ticker}</b>: {r.motivo}</li>)}
+          </ul>
+        </details>
+      )}
+    </div>
   )
 }
 
