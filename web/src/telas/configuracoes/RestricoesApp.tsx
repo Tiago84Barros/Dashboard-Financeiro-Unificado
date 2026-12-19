@@ -417,10 +417,6 @@ export function RestricoesApp() {
           <h3 className="text-lg font-semibold">Restrições</h3>
           <span className="rounded-full border px-2 py-0.5 text-xs" style={{ borderColor: "var(--borda)", ...estiloSuave }}>Diagnóstico do app</span>
         </div>
-        <p className="text-sm" style={estiloSuave}>
-          Limitações de dado, erros e detalhes técnicos que as telas de uso não mostram mais ao usuário. Decida cada item:
-          aceitar, corrigir ou acompanhar.
-        </p>
       </header>
       {/* A falha não esconde o painel já lido: fontes e filtros seguem à mão para mudar o pedido. */}
       {estado.tipo === "erro" && <Falha mensagem={estado.mensagem} tentar={tentarDeNovo} />}

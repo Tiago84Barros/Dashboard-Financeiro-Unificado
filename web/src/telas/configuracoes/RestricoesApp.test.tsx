@@ -91,6 +91,7 @@ describe("🧭 Restrições", () => {
   it("mostra fontes, contagens e a fila padrão com a ficha do primeiro item", async () => {
     const pedidos = servidor(() => [r1, e1])
     render(<RestricoesApp />)
+    expect(screen.queryByText(/Limitações de dado, erros e detalhes técnicos/)).toBeNull()
     const botao = await screen.findByRole("button", { name: /Fila de itens.*3 no log/, expanded: false })
     expect(screen.queryByRole("table")).toBeNull()
     expect(screen.queryByRole("searchbox")).toBeNull()
