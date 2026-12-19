@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { classeBotao, classeCampo, estiloCampo, estiloPrimario, estiloSuave } from "@/telas/configuracoes/estilos"
+import { classeBotao, classeCampo, estiloCampo, estiloPrimario } from "@/telas/configuracoes/estilos"
 import { Releitura } from "@/telas/configuracoes/Releitura"
 import { numeroDoCampo } from "@/telas/investimentos/editoresApi"
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
@@ -49,8 +49,6 @@ function Formulario({ dados, acao }: { dados: EditorAlocacaoPayload; acao: AcaoE
                  disabled={acao.ocupado} onChange={(ev) => setTotal(ev.target.value)} className={`${classeCampo} w-44`} style={estiloCampo} />
         </label>
       </div>
-      <p className="mt-2 text-xs" style={estiloSuave}>{dados.textos.ajuda_renda_fixa}</p>
-      <p className="mt-1 text-xs" style={estiloSuave}>{dados.textos.ajuda_total}</p>
       <div className="mt-3">
         <button type="button" className={classeBotao} style={estiloPrimario} disabled={acao.ocupado || !valido}
                 onClick={() => {

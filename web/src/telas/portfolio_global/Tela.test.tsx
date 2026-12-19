@@ -115,7 +115,8 @@ describe("TelaPortfolioGlobal", () => {
     expect(conc.parentElement).toHaveAttribute("title", "1/HHI")
     expect(screen.getByTestId("kpi-top-top1")).toHaveTextContent("30,0%")
     expect(screen.getByTestId("kpi-metricas-pl")).toHaveTextContent("—")
-    expect(screen.getByText("earnings yield ponderado").tagName).toBe("STRONG")
+    expect(screen.queryByText(/earnings yield ponderado/)).toBeNull()
+    expect(screen.queryByText("Escalas diferentes.")).toBeNull()
     expect(screen.getByTestId("kpi-qualidade-b3")).toHaveTextContent("62,0")
   })
 

@@ -38,7 +38,8 @@ describe("Editor de alocação-alvo", () => {
     expect(screen.getByLabelText("FIIs (%)")).toHaveValue(0)
     expect(screen.getByLabelText("Empresas EUA (%)")).toHaveValue(0)
     expect(screen.getByLabelText("Renda fixa (% do patrimônio)")).toHaveValue(0)
-    expect(screen.getByText("Ajuda da renda fixa (teste).")).toBeInTheDocument()
+    expect(screen.queryByText("Ajuda da renda fixa (teste).")).toBeNull()
+    expect(screen.queryByText("Ajuda do total (teste).")).toBeNull()
   })
 
   it("com alocação salva: botão visível e campos com os valores gravados", async () => {

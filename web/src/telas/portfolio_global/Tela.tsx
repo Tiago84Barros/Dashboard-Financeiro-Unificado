@@ -8,7 +8,6 @@ import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
-import { TextoSimples } from "@/kit/TextoSimples"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { Analise, Cartoes } from "./Analise"
 import { buscarChatPortfolioGlobal, buscarPortfolioGlobal, enviarChatPortfolioGlobal, limparChatPortfolioGlobal } from "./api"
@@ -113,10 +112,8 @@ function Leitura({ l }: { l: LeituraPg }) {
       </Secao>
       <Secao titulo="Métricas do patrimônio">
         <Cartoes id="metricas" cartoes={l.metricas.cartoes} colunas="sm:grid-cols-3" />
-        <div className="mt-2 text-xs" style={suave}><TextoSimples texto={l.metricas.nota} /></div>
       </Secao>
       <Secao titulo="Qualidade por classe">
-        <div className="mb-2 text-xs" style={suave}><TextoSimples texto={l.qualidade.nota} /></div>
         {l.qualidade.vazio
           ? <p style={suave}>{l.qualidade.vazio}</p>
           : <Cartoes id="qualidade" cartoes={l.qualidade.itens} colunas="sm:grid-cols-3" />}

@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { waitFor, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TelaFiis } from "./Tela"
 import { relatorioFixture } from "@/test/relatorio"
 import type { BuscaFii, DisponiveisFii } from "./tipos"
 
 // Dados 100% sintéticos (repositório público): códigos, nomes e números inventados.
-beforeEach(() => { window.location.hash = "#/fiis?aba=busca" })
+beforeEach(() => { window.location.hash = "#/fiis?aba=busca&ticker=CCCC11" })
 afterEach(() => { vi.unstubAllGlobals() })
 
 const disponiveis: DisponiveisFii = {
@@ -87,6 +87,24 @@ const rota = (u: URL, b: BuscaFii = busca) =>
   ({ corpo: u.pathname.endsWith("/busca") ? b : disponiveis })
 
 describe("Busca de ativo (FIIs)", () => {
+  it("aguarda a escolha do FII e permite limpar o seletor sem perder os filtros", async () => {
+    window.location.hash = "#/fiis?aba=busca&dy_min=4"
+    const chamadas = mockar((u) => rota(u))
+    render(<TelaFiis />)
+    const seletor = await screen.findByRole("combobox", { name: "FII" })
+    expect(seletor).toHaveValue("")
+    expect(screen.getByText("Selecione um FII")).toBeTruthy()
+    expect(screen.queryByTestId("kpi-pvp")).toBeNull()
+    expect(chamadas().some(u => /relatorio|chat/.test(u.pathname))).toBe(false)
+    fireEvent.change(seletor, { target: { value: "CCCC11" } })
+    expect(await screen.findByTestId("kpi-pvp")).toBeTruthy()
+    fireEvent.change(screen.getByRole("combobox", { name: "FII" }), { target: { value: "" } })
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "FII" })).toHaveValue(""))
+    expect(window.location.hash).not.toContain("ticker=")
+    expect(window.location.hash).toContain("dy_min=4")
+    expect(screen.queryByTestId("kpi-pvp")).toBeNull()
+  })
+
   it("abre na aba da URL com cabeçalho, KPIs, gráficos, imóveis e detalhes", async () => {
     const chamadas = mockar((u) => rota(u))
     render(<TelaFiis />)
@@ -112,18 +130,19 @@ describe("Busca de ativo (FIIs)", () => {
     expect(chamadas().map((u) => u.pathname)).toContain("/api/fiis/relatorio/CCCC11")
     expect(screen.getByText("Vacância: dado de 2026-11.")).toBeTruthy()
     const pedida = chamadas().find((u) => u.pathname.endsWith("/busca"))
-    expect(pedida?.searchParams.get("ticker")).toBeNull()  // sem ticker na URL, a API escolhe
+    expect(pedida?.searchParams.get("ticker")).toBe("CCCC11")
   })
 
   it("ticker da URL vai para a API; trocar o FII grava na URL e busca de novo", async () => {
     window.location.hash = "#/fiis?aba=busca&ticker=cccc11"
-    const chamadas = mockar((u) => rota(u))
+    const chamadas = mockar((u) => rota(u, u.searchParams.get("ticker") === "DDDD11"
+      ? { ...busca, ticker: "DDDD11", cabecalho: "DDDD11 · Fundo Delta" } : busca))
     render(<TelaFiis />)
     const seletor = await screen.findByRole("combobox", { name: "FII" })
     expect(chamadas().find((u) => u.pathname.endsWith("/busca"))?.searchParams.get("ticker")).toBe("CCCC11")
     fireEvent.change(seletor, { target: { value: "DDDD11" } })
     expect(window.location.hash).toContain("ticker=DDDD11")
-    await screen.findByRole("heading", { name: "CCCC11 · Fundo Gama" })
+    await screen.findByRole("heading", { name: "DDDD11 · Fundo Delta" })
     expect(chamadas().filter((u) => u.pathname.endsWith("/busca")).map((u) => u.searchParams.get("ticker")))
       .toContain("DDDD11")
   })

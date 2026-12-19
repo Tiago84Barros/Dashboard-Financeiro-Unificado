@@ -122,7 +122,8 @@ function Imoveis({ im, rotuloRegiao }: { im: ImoveisFii; rotuloRegiao: string })
   )
 }
 
-function Painel({ d }: { d: BuscaFii }) {
+function Painel({ d, ticker }: { d: BuscaFii; ticker: string }) {
+  const selecionado = ticker !== "" && ticker === d.ticker
   const { mudarParams } = useRota()
   return (
     <div className="space-y-5">
@@ -130,15 +131,17 @@ function Painel({ d }: { d: BuscaFii }) {
       {d.opcoes.length > 0 && (
         <label className="flex max-w-xl flex-col gap-1 text-xs" style={suave}>
           FII
-          <select value={d.ticker ?? ""} onChange={(e) => mudarParams({ ticker: e.target.value })}
+          <select value={selecionado ? ticker : ""} onChange={(e) => mudarParams({ ticker: e.target.value })}
                   className="rounded-md border px-2 py-1.5 text-sm"
                   style={{ ...borda, background: "var(--cartao)", color: "var(--texto)" }}>
+            <option value="">Selecione um FII</option>
             {d.opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
           </select>
         </label>
       )}
       <Avisos avisos={d.avisos} />
-      {d.vazio ? <p style={suave}>{d.vazio}</p> : (
+      {d.vazio && <p style={suave}>{d.vazio}</p>}
+      {selecionado && !d.vazio && (
         <>
           <header>
             <h3 className="text-lg font-semibold">{d.cabecalho}</h3>
@@ -153,15 +156,11 @@ function Painel({ d }: { d: BuscaFii }) {
           <Historico d={d} />
           <Composicao d={d} />
           {d.imoveis && <Imoveis im={d.imoveis} rotuloRegiao={d.rotulos.por_regiao} />}
-          {d.ticker && (
-            <>
-              <SecaoRelatorioAnalista buscar={() => buscarRelatorioFii(d.ticker!)} chave={`relatorio-fii-${d.ticker}`} />
-              <ChatAtivo ticker={d.ticker} />
-            </>
-          )}
+          <SecaoRelatorioAnalista buscar={() => buscarRelatorioFii(ticker)} chave={`relatorio-fii-${ticker}`} />
+          <ChatAtivo ticker={ticker} />
         </>
       )}
-      <DetalhesTecnicos detalhes={d.detalhes} />
+      {selecionado && <DetalhesTecnicos detalhes={d.detalhes} />}
     </div>
   )
 }
@@ -189,7 +188,7 @@ export function BuscaAtivoFii() {
   return (
     <div className="space-y-4">
       <CarregaDados buscar={() => buscarBuscaFii(ticker)} chave={ticker}>
-        {(d) => <Painel d={d} />}
+        {(d) => <Painel d={d} ticker={ticker} />}
       </CarregaDados>
     </div>
   )

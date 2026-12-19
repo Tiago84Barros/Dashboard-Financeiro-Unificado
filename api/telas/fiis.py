@@ -31,7 +31,7 @@ def fiis_disponiveis(
 
 @router.get("/fiis/busca")
 def fiis_busca(ticker: Annotated[str, Query(max_length=16)] = "") -> dict:
-    """Aba Busca de ativo; sem ticker (ou fora da vitrine), o FII de maior Score."""
+    """Aba Busca de ativo; sem ticker válido, retorna apenas as opções de fundos."""
     return montar_busca(ticker or None)
 
 
