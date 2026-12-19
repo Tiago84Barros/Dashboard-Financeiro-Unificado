@@ -348,3 +348,18 @@ def ativo_mensagem(mercado: Mercado, ticker: Simbolo, corpo: PerguntaPortfolio) 
 @router.post("/ativo/{mercado}/{ticker}/limpar", dependencies=[Depends(exigir_token)])
 def ativo_limpar(mercado: Mercado, ticker: Simbolo) -> dict:
     return _ativo(ativo.limpar, mercado, ticker)
+
+
+class PedidoResumoRelatorios(BaseModel):
+    """A versão dos trechos que a tela mostra (``relatorios_versao``)."""
+    model_config = ConfigDict(extra="forbid")
+    versao: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+
+
+@router.post("/inteligencia/relatorios/{ticker}/resumo",
+             dependencies=[Depends(exigir_token)])
+def inteligencia_relatorios_resumo(ticker: Simbolo,
+                                   corpo: PedidoResumoRelatorios) -> dict:
+    """Resumo por IA dos relatórios de um ativo: chama a LLM paga, um por vez."""
+    from api.inteligencia_relatorios_ia import resumir
+    return resumir(ticker, corpo.versao)
