@@ -72,3 +72,28 @@ def test_novos_pares_b3_encadeiam_parc3_ate_wizc3():
         assert mapa[a] == n
     # incorporação e conversão de classe não são troca de código
     assert not {"FIBR3", "SUZB5", "ALSC3"} & set(mapa)
+
+
+class _LeitorQuebras(_Leitor):
+    def __init__(self, tabelas, quebras):
+        super().__init__(tabelas)
+        self.q = quebras
+
+    def quebras(self, tabela):
+        return pd.DataFrame(self.q.get(tabela, []), columns=["chave", "data"])
+
+
+def test_quebras_seguem_a_fonte_do_preco_e_o_codigo_atual():
+    """Fiagro lido da tabela de fundos leva as quebras dela; código antigo passa ao atual."""
+    fii = _linhas("HGLG11", ["2024-01-02"], [160.0])
+    fundos = pd.concat([_linhas("RZAG11", ["2024-01-02"], [9.5]),
+                        _linhas("HGLG11", ["2024-01-02"], [1.0])])
+    d = pd.Timestamp
+    q = {"market.fii_b3_security_history": [("MALL11", d("2024-03-01"))],
+         E.FUNDOS_B3: [("RZAG11", d("2024-02-01")), ("HGLG11", d("2024-02-05"))]}
+    b = _LeitorQuebras({"market.fii_b3_security_history": fii, E.FUNDOS_B3: fundos}, q)
+    px = E.precos_fii(b, ["HGLG11", "RZAG11"], "2024-01-01")
+    qb = E.quebras_fii(b, px.attrs["de_fundos"])
+    assert qb == {"RZAG11": [d("2024-02-01")], "PMLL11": [d("2024-03-01")]}
+    # HGLG11 veio da tabela de FII: a quebra da tabela de fundos não vale para ele
+    assert "HGLG11" not in qb
