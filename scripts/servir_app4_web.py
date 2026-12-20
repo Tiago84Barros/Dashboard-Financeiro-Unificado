@@ -1,0 +1,148 @@
+"""Mantém o app4 web de pé no PC do dono, para a tarefa de logon ``DFU - App4 web``.
+
+A API (FastAPI) serve a tela já gerada (``web/dist``) e a própria API na mesma
+porta, 127.0.0.1:8000; o ``cloudflared`` do dono leva o nome público até ela.
+Guia completo: ``docs/app4_web_publicacao.md``. A tarefa é registrada por
+``scripts/registrar_app4_web.ps1``, que o dono roda.
+
+O que este supervisor faz, nesta ordem:
+
+1. ``--atualizar`` leva a pasta do serviço para ``origin/main`` (só worktree
+   destacado e limpo; mesma regra do serviço do armazém).
+2. Põe no ambiente o ``.env`` da árvore principal, sem sobrescrever o que já
+   está lá. É de lá que vêm o banco e ``APP4_WEB_HOST_PUBLICO``.
+3. Gera a tela (``npm run build``) quando o código do front é mais novo que o
+   ``web/dist/index.html``, e instala as dependências (``npm ci``) se faltarem.
+   Build que falha não impede a API de subir: com build antigo, a tela antiga
+   continua no ar; sem build nenhum, a API responde 503 com o aviso.
+4. Sobe a API e a levanta de novo se cair.
+
+Nunca imprime valores do ``.env``.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import iniciar_armazem_leitura as base  # noqa: E402
+
+WEB = ROOT / "web"
+LOG_PADRAO = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "DFU" / "app4_web.log"
+PORTA_PADRAO = 8000
+#: O que entra na tela gerada. Mudou algo daqui depois do último build: gera de novo.
+FONTES_DO_FRONT = (
+    "src", "public", "index.html", "package.json", "package-lock.json",
+    "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json",
+)
+#: Sem janela de console para o npm quando o supervisor roda pelo pythonw.
+_SEM_JANELA = 0x08000000 if os.name == "nt" else 0
+
+
+def _mais_recente(web: Path) -> float:
+    maior = 0.0
+    for nome in FONTES_DO_FRONT:
+        caminho = web / nome
+        if caminho.is_file():
+            maior = max(maior, caminho.stat().st_mtime)
+        elif caminho.is_dir():
+            for arquivo in caminho.rglob("*"):
+                if arquivo.is_file():
+                    maior = max(maior, arquivo.stat().st_mtime)
+    return maior
+
+
+def precisa_build(web: Path = WEB) -> bool:
+    """Verdadeiro sem build ou quando alguma fonte do front é mais nova que ele."""
+    indice = web / "dist" / "index.html"
+    if not indice.is_file():
+        return True
+    return _mais_recente(web) > indice.stat().st_mtime
+
+
+def _npm() -> str:
+    return "npm.cmd" if os.name == "nt" else "npm"
+
+
+def _rodar(comando: list[str], pasta: Path, log: Path) -> int:
+    with log.open("a", encoding="utf-8") as saida:
+        return subprocess.run(comando, cwd=pasta, stdout=saida, stderr=subprocess.STDOUT,
+                              creationflags=_SEM_JANELA, check=False).returncode
+
+
+def gerar_tela(log: Path, *, web: Path = WEB, rodar=_rodar) -> str:
+    """Gera ``web/dist`` se preciso. Devolve uma frase para o log; nunca levanta."""
+    if not precisa_build(web):
+        return "tela já gerada e em dia"
+    try:
+        if not (web / "node_modules").is_dir():
+            instalar = ["ci"] if (web / "package-lock.json").is_file() else ["install"]
+            if rodar([_npm(), *instalar], web, log) != 0:
+                return _sem_tela_nova(web, f"npm {instalar[0]} falhou")
+        if rodar([_npm(), "run", "build"], web, log) != 0:
+            return _sem_tela_nova(web, "npm run build falhou")
+    except OSError as exc:  # npm ausente no PATH da tarefa
+        return _sem_tela_nova(web, f"npm não rodou ({type(exc).__name__})")
+    return "tela gerada de novo"
+
+
+def _sem_tela_nova(web: Path, motivo: str) -> str:
+    if (web / "dist" / "index.html").is_file():
+        return f"{motivo}; segue no ar a tela gerada antes"
+    return f"{motivo}; sem tela gerada, a API responde 503 até o próximo build"
+
+
+def comando_api(porta: int = PORTA_PADRAO, python: str | None = None) -> list[str]:
+    """API só no 127.0.0.1; o túnel é o único caminho de fora.
+
+    ``--proxy-headers`` só para 127.0.0.1: é o ``cloudflared`` quem diz que o
+    pedido chegou por HTTPS, e daí saem o cookie ``Secure`` e o HSTS.
+    """
+    return [python or sys.executable, "-u", "-m", "uvicorn", "api.main:app",
+            "--host", "127.0.0.1", "--port", str(porta),
+            "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1"]
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--env", type=Path, default=ROOT / ".env",
+                   help="Arquivo .env com o banco e APP4_WEB_HOST_PUBLICO.")
+    p.add_argument("--porta", type=int, default=PORTA_PADRAO)
+    p.add_argument("--log", type=Path, default=LOG_PADRAO)
+    p.add_argument("--atualizar", action="store_true",
+                   help="Levar a pasta para origin/main antes de subir.")
+    args = p.parse_args(argv)
+
+    args.log.parent.mkdir(parents=True, exist_ok=True)
+    base._girar(args.log)
+    base._log(args.log, f"app4 web: iniciando em {ROOT}")
+    if args.atualizar:
+        try:
+            base._log(args.log, base.atualizar_para_main(ROOT))
+        except Exception as exc:  # noqa: BLE001 - sobe com o código do disco
+            base._log(args.log, f"atualização falhou ({type(exc).__name__}); "
+                                "sobe com o código do disco")
+    if not args.env.is_file():
+        base._log(args.log, f"arquivo de ambiente não encontrado: {args.env}")
+        return base.SAIDA_CONFIGURACAO
+    base._log(args.log, f"{base.carregar_env(args.env)} chave(s) lidas de {args.env}")
+    base._log(args.log, gerar_tela(args.log))
+
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+    os.chdir(ROOT)
+    job = base._job_que_mata_ao_fechar()
+    if job is None and os.name == "nt":
+        base._log(args.log, "job do Windows indisponível: parar a tarefa pode deixar a API órfã")
+    return base.supervisionar(comando_api(args.porta), args.log,
+                              executar=base._executar_no_job(job))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

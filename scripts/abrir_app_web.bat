@@ -4,6 +4,7 @@ REM Desde 14/12/2026 esta e a versao oficial do app; o Streamlit foi desligado.
 REM So roda nesta maquina: a API fica em 127.0.0.1:8000 e a tela em
 REM 127.0.0.1:5173. Usa o mesmo banco de sempre (.env).
 REM
+REM Se o servico "DFU - App4 web" estiver no ar, abre 127.0.0.1:8000.
 REM Se o app ja estiver no ar, so abre o navegador. Senao sobe a API e a tela
 REM (scripts\dev_web.py) e abre o navegador quando a tela responder. Fechar
 REM esta janela encerra o app.
@@ -12,6 +13,15 @@ if "%~1"==":esperar" goto esperar
 
 title Dashboard Financeiro (web)
 cd /d "%~dp0.."
+
+REM Com a tarefa "DFU - App4 web" no ar, a API serve a tela pronta na 8000.
+REM -f: sem tela gerada a API responde 503, e ai segue o modo de desenvolvimento.
+curl -s -f -o nul -m 2 http://127.0.0.1:8000/
+if not errorlevel 1 (
+    echo O app esta no ar pelo servico. Abrindo o navegador...
+    start "" http://127.0.0.1:8000
+    exit /b 0
+)
 
 curl -s -o nul -m 2 http://127.0.0.1:5173/
 if not errorlevel 1 (
