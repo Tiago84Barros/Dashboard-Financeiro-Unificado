@@ -15,7 +15,7 @@ navegador ──HTTPS──▶ Cloudflare ──túnel──▶ cloudflared (PC)
 
 - **Uma porta, uma origem.** A API (`api/main.py`) serve a tela gerada
   (`web/dist`) e as rotas `/api` na 127.0.0.1:8000. Não há CORS.
-- **Login.** Toda rota `/api` exige a sessão, menos `/api/saude` e
+- **Login.** Todo endereço sob `/api` exige a sessão, menos `/api/saude` e
   `/api/sessao/*`. O cookie `app4_sessao` é `HttpOnly`, `SameSite=Strict` e
   `Secure` quando o pedido chega por HTTPS. Vinte senhas erradas em um minuto
   travam novas tentativas por um minuto.
