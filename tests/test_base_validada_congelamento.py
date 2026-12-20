@@ -114,7 +114,8 @@ def test_plano_cobre_o_inventario_com_nomes_validos():
 def _relatorio(tmp_path, monkeypatch, grupos, corte=CORTE):
     monkeypatch.setattr(VB, "DIR_RELATORIOS", tmp_path)
     (tmp_path / f"{corte}.json").write_text(
-        json.dumps({"corte": str(corte), "grupos": grupos}), encoding="utf-8")
+        json.dumps({"corte": str(corte), "grupos": grupos,
+                    "regras": VB.impressao_das_regras()}), encoding="utf-8")
 
 
 def test_congelar_exige_relatorio_completo(tmp_path, monkeypatch):
@@ -315,3 +316,26 @@ def test_ajustado_eua_e_checado_alem_do_bruto():
     assert any("lag(coalesce(adjusted_close, close))" in s for s in db.sqls)
     inval = [s for s in db.sqls if "is null" in s and "prices_" in s]
     assert len(inval) == 2 and all("coalesce(adjusted_close, close) <= 0" in s for s in inval)
+
+
+def test_relatorio_de_outras_regras_nao_congela(tmp_path, monkeypatch):
+    grupos = {g: [_chk(g, "passou")] for g in VB.CHECAGENS}
+    _relatorio(tmp_path, monkeypatch, grupos)
+    j = json.loads((tmp_path / f"{CORTE}.json").read_text(encoding="utf-8"))
+    j["regras"] = "0" * 64  # gerado antes de uma checagem nova entrar
+    (tmp_path / f"{CORTE}.json").write_text(json.dumps(j), encoding="utf-8")
+    monkeypatch.setattr(VB, "_engine", lambda: pytest.fail("não devia abrir o banco"))
+    with pytest.raises(V.BaseNaoValidada, match="outra versão das regras"):
+        VB.congelar("base_2026-12-01", CORTE, [], False)
+
+
+def test_impressao_das_regras_ignora_fim_de_linha(tmp_path):
+    for i, nome in enumerate(VB.ARQUIVOS_DAS_REGRAS):
+        (tmp_path / nome).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / nome).write_bytes(f"x = {i}\n".encode())
+    a = VB.impressao_das_regras(tmp_path)
+    for nome in VB.ARQUIVOS_DAS_REGRAS:
+        (tmp_path / nome).write_bytes((tmp_path / nome).read_bytes().replace(b"\n", b"\r\n"))
+    assert VB.impressao_das_regras(tmp_path) == a
+    (tmp_path / VB.ARQUIVOS_DAS_REGRAS[1]).write_bytes(b"x = 99\n")
+    assert VB.impressao_das_regras(tmp_path) != a

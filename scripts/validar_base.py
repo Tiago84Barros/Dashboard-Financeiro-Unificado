@@ -630,6 +630,25 @@ def _impressao(corte: date) -> dict[str, list]:
     return imp
 
 
+ARQUIVOS_DAS_REGRAS = ("scripts/validar_base.py", "core/base_validada/checagens.py",
+                       "core/base_validada/limites.py", "core/base_validada/inventario.py",
+                       "core/base_validada/congelamento.py")
+
+
+def impressao_das_regras(raiz: Path | None = None) -> str:
+    """Hash do código que valida: relatório de outra versão das regras não congela.
+
+    Fim de linha normalizado (o checkout do Windows grava CRLF).
+    """
+    import hashlib
+    raiz = raiz or Path(__file__).resolve().parents[1]
+    h = hashlib.sha256()
+    for nome in ARQUIVOS_DAS_REGRAS:
+        h.update(nome.encode())
+        h.update((raiz / nome).read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
 def _ler_relatorio(corte: date) -> tuple[dict, list[dict]]:
     """Checagens do relatório COMPLETO do corte (rodada parcial não serve)."""
     arq = DIR_RELATORIOS / f"{corte}.json"
@@ -639,6 +658,10 @@ def _ler_relatorio(corte: date) -> tuple[dict, list[dict]]:
     j = json.loads(arq.read_text(encoding="utf-8"))
     if j.get("corte") != str(corte):
         raise V.BaseNaoValidada(f"{arq.name} é do corte {j.get('corte')}, não de {corte}")
+    if j.get("regras") != impressao_das_regras():
+        raise V.BaseNaoValidada(f"{arq.name} foi gerado por outra versão das regras de "
+                                f"validação: rode `python scripts/validar_base.py --corte "
+                                f"{corte}` de novo antes de congelar")
     faltam = set(CHECAGENS) - set(j.get("grupos", {}))
     if faltam:
         raise V.BaseNaoValidada("o relatório não tem as checagens: " + ", ".join(sorted(faltam)))
@@ -774,7 +797,7 @@ def main(argv=None) -> int:
     base = DIR_RELATORIOS / (f"{a.corte}" if not a.so else f"{a.corte}.parcial")
     js = {"corte": str(a.corte), "gerado_em": datetime.now().isoformat(timespec="seconds"),
           "grupos": {g: [r.como_dict() for r in rs] for g, rs in grupos.items()},
-          "tempos_s": tempos, "impressoes": impressoes}
+          "tempos_s": tempos, "impressoes": impressoes, "regras": impressao_das_regras()}
     Path(f"{base}.json").write_text(json.dumps(js, ensure_ascii=False, indent=1, default=str),
                                          encoding="utf-8")
     Path(f"{base}.md").write_text(relatorio_md(a.corte, grupos, tempos), encoding="utf-8")

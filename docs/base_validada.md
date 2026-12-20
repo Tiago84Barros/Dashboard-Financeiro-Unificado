@@ -138,6 +138,9 @@ mês do diário. Dia tirado do diário que é fim de mês tira também esse mês
 mês seguinte vira quebra; quebra de nível no diário marca o mês que a contém.
 O `total_return` gravado numa linha de quebra não vale: use `retorno_sem_quebra`.
 
+O relatório guarda o hash do código das regras (`regras`). Se as regras
+mudarem depois dele, o congelamento recusa o relatório e pede uma validação nova.
+
 O manifesto é gravado antes do commit: se a escrita falhar, as cópias são
 desfeitas e o congelamento pode ser repetido; a versão só vira vigente no fim.
 Com `--confirmo`, tudo corre numa transação: cria as cópias, confere que cada
