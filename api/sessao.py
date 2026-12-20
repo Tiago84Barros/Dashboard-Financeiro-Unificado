@@ -39,6 +39,8 @@ proteger_logger(_log)
 
 COOKIE = "app4_sessao"
 REVALIDAR_A_CADA = 300.0
+#: Banco fora na conferência: a próxima tentativa espera isto, e não o pedido seguinte.
+REPETIR_APOS_FALHA = 60.0
 MAX_SESSOES = 20
 JANELA_FALHAS = 60.0
 MAX_FALHAS_NA_JANELA = 20
@@ -71,7 +73,8 @@ def _criar(usuario: dict[str, Any]) -> str:
         while len(_sessoes) >= MAX_SESSOES:
             mais_velha = min(_sessoes, key=lambda k: _sessoes[k]["criada_em"])
             del _sessoes[mais_velha]
-        _sessoes[chave] = {"usuario": usuario, "criada_em": agora, "conferida_em": agora}
+        _sessoes[chave] = {"usuario": usuario, "criada_em": agora,
+                           "conferir_em": agora + REVALIDAR_A_CADA}
     return chave
 
 
@@ -98,19 +101,25 @@ def sessao_atual(request: Request) -> dict[str, Any] | None:
     agora = _agora()
     with _trava:
         sessao = _sessoes.get(chave)
-    if sessao is None:
-        return None
-    usuario = sessao["usuario"]
+        if sessao is None:
+            return None
+        usuario = sessao["usuario"]
+        conferir = agora >= sessao["conferir_em"]
+        if conferir:
+            # Reserva a vez antes de ir ao banco: pedidos em paralelo não repetem a
+            # consulta, e banco fora não vira uma consulta (e uma espera) por pedido.
+            sessao["conferir_em"] = agora + REPETIR_APOS_FALHA
     if usuario.get("expires_at", 0) <= agora:
         _encerrar(chave)
         return None
-    if agora - sessao["conferida_em"] >= REVALIDAR_A_CADA:
+    if conferir:
         valida = _conferir_no_banco(usuario)
         if valida is False:
             _encerrar(chave)
             return None
         if valida is True:
-            sessao["conferida_em"] = agora
+            with _trava:
+                sessao["conferir_em"] = agora + REVALIDAR_A_CADA
     return usuario
 
 

@@ -59,6 +59,28 @@ describe("App", () => {
     expect(api.sair).toHaveBeenCalledTimes(1)
   })
 
+  it("Sair sem resposta da API não finge que saiu e deixa tentar de novo", async () => {
+    api.buscarSessao.mockResolvedValueOnce(DENTRO).mockRejectedValueOnce(new Error("API fora do ar"))
+    api.sair.mockRejectedValueOnce(new Error("API fora do ar")).mockResolvedValueOnce(FORA)
+    render(<App />)
+    fireEvent.click(await screen.findByTestId("sair"))
+    const alerta = await screen.findByRole("alert")
+    expect(alerta.textContent).toContain("A sessão continua aberta")
+    expect(screen.queryByLabelText("Senha de acesso")).not.toBeInTheDocument()
+    expect(screen.queryAllByRole("link")).toHaveLength(0) // o conteúdo some mesmo assim
+    fireEvent.click(screen.getByRole("button", { name: "Tentar sair de novo" }))
+    expect(await screen.findByLabelText("Senha de acesso")).toBeInTheDocument()
+    expect(api.sair).toHaveBeenCalledTimes(2)
+  })
+
+  it("Sair com a sessão já vencida (401) volta para a entrada", async () => {
+    api.buscarSessao.mockResolvedValueOnce(DENTRO).mockResolvedValueOnce(FORA)
+    api.sair.mockRejectedValueOnce(new Error("Entre de novo."))
+    render(<App />)
+    fireEvent.click(await screen.findByTestId("sair"))
+    expect(await screen.findByLabelText("Senha de acesso")).toBeInTheDocument()
+  })
+
   it("um 401 de qualquer tela devolve à entrada", async () => {
     api.buscarSessao.mockResolvedValue(DENTRO)
     render(<App />)

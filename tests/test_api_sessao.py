@@ -225,13 +225,47 @@ def test_banco_fora_na_conferencia_mantem_a_sessao_ate_vencer(contas, monkeypatc
     c = _cliente()
     _entrar(c)
 
+    tentativas = []
+
     def quebra(u):
+        tentativas.append(agora[0])
         raise RuntimeError("fora")
     monkeypatch.setattr(user_accounts, "session_valid", quebra)
     agora[0] += sessao.REVALIDAR_A_CADA + 1
     assert c.get("/api/sessao").json()["logado"] is True
+    # Banco fora não vira uma consulta por pedido: a próxima espera o intervalo curto.
+    assert c.get("/api/sessao").json()["logado"] is True
+    assert c.get("/api/dashboard").status_code != 401
+    assert len(tentativas) == 1
+    agora[0] += sessao.REPETIR_APOS_FALHA
+    assert c.get("/api/sessao").json()["logado"] is True
+    assert len(tentativas) == 2
     agora[0] += 12 * 3600
     assert c.get("/api/sessao").json()["logado"] is False
+
+
+def test_banco_de_volta_retoma_o_intervalo_normal(contas, monkeypatch):
+    agora = [sessao._agora()]
+    monkeypatch.setattr(sessao, "_agora", lambda: agora[0])
+    c = _cliente()
+    _entrar(c)
+    respostas = [None, True]
+    conferidas = []
+
+    def responde(u):
+        conferidas.append(agora[0])
+        r = respostas.pop(0)
+        if r is None:
+            raise RuntimeError("fora")
+        return r
+    monkeypatch.setattr(user_accounts, "session_valid", responde)
+    agora[0] += sessao.REVALIDAR_A_CADA
+    assert c.get("/api/sessao").json()["logado"] is True
+    agora[0] += sessao.REPETIR_APOS_FALHA
+    assert c.get("/api/sessao").json()["logado"] is True
+    agora[0] += sessao.REVALIDAR_A_CADA - 1
+    assert c.get("/api/sessao").json()["logado"] is True
+    assert len(conferidas) == 2
 
 
 def test_cookie_inventado_nao_entra():

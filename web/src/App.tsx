@@ -4,8 +4,24 @@ import { useSessao } from "@/casca/useSessao"
 
 export default function App() {
   const { estado, ler, entrou, sair } = useSessao()
-  if (estado.fase === "carregando") {
-    return <p role="status" className="p-6 text-sm" style={{ color: "var(--texto-suave)" }}>Carregando…</p>
+  if (estado.fase === "carregando" || estado.fase === "saindo") {
+    return (
+      <p role="status" className="p-6 text-sm" style={{ color: "var(--texto-suave)" }}>
+        {estado.fase === "saindo" ? "Saindo…" : "Carregando…"}
+      </p>
+    )
+  }
+  if (estado.fase === "saidaFalhou") {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3 p-6 text-sm">
+        <p>Não foi possível sair. A sessão continua aberta neste navegador.</p>
+        <p style={{ color: "var(--texto-suave)" }}>{estado.erro}</p>
+        <button type="button" onClick={() => { void sair() }} className="rounded-md border px-3 py-1.5"
+                style={{ borderColor: "var(--borda)" }}>
+          Tentar sair de novo
+        </button>
+      </div>
+    )
   }
   if (estado.fase === "falhou") {
     return (
