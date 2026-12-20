@@ -5,7 +5,9 @@ Em produção, o uvicorn da 127.0.0.1:8000 entrega o ``web/dist`` (gerado por
 desenvolvimento nada muda: o Vite da 5173 serve a tela e repassa ``/api``.
 
 - ``/assets/*``: arquivos com hash no nome, guardados por um ano.
-- arquivo da raiz do ``dist`` (ícone etc.): entregue como está.
+- arquivo da raiz do ``dist`` (ícone etc.): entregue como está, sem cache.
+  O nome não muda quando o conteúdo muda; sem o cabeçalho, a Cloudflare
+  guardava o ícone velho por 4 h depois de cada publicação.
 - qualquer outro caminho fora de ``/api``: ``index.html``, sem cache; a tela
   decide o que mostrar (e mostra a entrada para quem não entrou).
 - caminho desconhecido de ``/api``: 404 em JSON, como antes.
@@ -114,5 +116,5 @@ def montar_tela(app: FastAPI, pasta: Path = PASTA_DIST) -> None:
             return PlainTextResponse(SEM_BUILD, status_code=503)
         arquivo = _arquivo_da_raiz(pasta, caminho)
         if arquivo is not None and arquivo.name != "index.html":
-            return FileResponse(arquivo)
+            return FileResponse(arquivo, headers={"Cache-Control": "no-cache"})
         return FileResponse(indice, headers={"Cache-Control": "no-cache"})
