@@ -60,6 +60,14 @@ TABELAS: tuple[TabelaEstudo, ...] = (
     TabelaEstudo("market.fii_b3_security_history", "trade_date", "ticker",
                  "COTAHIST da B3, recorte de FIIs", "preço diário de FII",
                  False, False),
+    # Incluída na base_2026-12-19_lacunas: Fiagros (BDI 13 até 2024, BDI 14
+    # de 2025) ficavam sem preço na rodada FII. Tabela própria, só de
+    # acréscimo, para não mexer na soma de fii_b3_security_history que as
+    # versões anteriores conferem.
+    TabelaEstudo("market.fundos_b3_security_history", "trade_date", "ticker",
+                 "COTAHIST da B3, BDIs 13 e 14 (Fiagros, ETFs, FIDCs), 2016→",
+                 "preço diário de Fiagro e de fundo listado fora do BDI 12",
+                 False, False),
     # --- EUA
     TabelaEstudo("market_us.prices_monthly", "month_end", "symbol",
                  "derivada de prices_daily (Yahoo)", "painel anual EUA", True, False),

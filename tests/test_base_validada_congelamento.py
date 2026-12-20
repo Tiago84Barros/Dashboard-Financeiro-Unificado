@@ -351,3 +351,76 @@ def test_impressao_das_regras_ignora_fim_de_linha(tmp_path):
     assert VB.impressao_das_regras(tmp_path) == a
     (tmp_path / VB.ARQUIVOS_DAS_REGRAS[1]).write_bytes(b"x = 99\n")
     assert VB.impressao_das_regras(tmp_path) != a
+
+
+def test_copias_anteriores_mais_nova_primeiro_sem_repetir_fisica():
+    t = "market.dividends"
+    ms = [{"nome": "base_2026-12-18", "aprovada": True,
+           "tabelas": {t: {"copia": True, "fisica": "base_validada.v2026_12_18__market__dividends"}}},
+          {"nome": "base_2026-12-19", "aprovada": True,
+           "tabelas": {t: {"copia": True, "fisica": "base_validada.v2026_12_18__market__dividends"}}},
+          {"nome": "base_2026-12-20", "aprovada": True,
+           "tabelas": {t: {"copia": True, "fisica": "base_validada.v2026_12_20__market__dividends"}}},
+          {"nome": "base_2026-12-21", "aprovada": True,
+           "tabelas": {t: {"copia": False, "fisica": t}}}]
+    assert K.copias_anteriores(t, ms) == [
+        ("base_2026-12-20", "base_validada.v2026_12_20__market__dividends"),
+        ("base_2026-12-19", "base_validada.v2026_12_18__market__dividends")]
+
+
+class _ConReuso(_ConCongelar):
+    """Registra o SQL; só a cópia antiga de market.dividends existe."""
+
+    def __init__(self):
+        super().__init__()
+        self.sqls: list[str] = []
+        self._ult = ""
+
+    def execute(self, sql, params=None, **k):
+        self.sqls.append(str(sql))
+        self._ult = (params or {}).get("t", "")
+        return self
+
+    def scalar(self):
+        return self._ult == "base_validada.vantiga__market__dividends"
+
+
+def test_congelar_reaproveita_copia_igual_e_nao_copia_de_novo(tmp_path, monkeypatch):
+    grupos = {g: [_chk(g, "passou")] for g in VB.CHECAGENS}
+    _relatorio(tmp_path, monkeypatch, grupos)
+    con = _ConReuso()
+    monkeypatch.setattr(VB, "_engine", lambda: type("E", (), {"connect": lambda s: con})())
+    monkeypatch.setattr(K, "impressoes", lambda c, corte: {})
+    monkeypatch.setattr(K, "conferir_impressoes", lambda rel, agora: None)
+    monkeypatch.setattr(V, "medir", lambda c, t, f: (1, "0"))
+    monkeypatch.setattr(V, "caminho", lambda nome: tmp_path / "v" / f"{nome}.json")
+    monkeypatch.setattr(K, "copias_anteriores", lambda tab: (
+        [("base_antiga", "base_validada.vantiga__market__dividends")]
+        if tab == "market.dividends" else []))
+    gravados = {}
+    monkeypatch.setattr(V, "gravar", lambda m, tornar_vigente=False: gravados.setdefault(
+        "m", m) and tmp_path / "m.json")
+    monkeypatch.setattr(V, "marcar_vigente", lambda n: None)
+    assert VB.congelar("base_2026-12-01", CORTE, [], True) == 0
+    t = gravados["m"]["tabelas"]["market.dividends"]
+    assert t["fisica"] == "base_validada.vantiga__market__dividends"
+    assert t["reaproveitada_de"] == "base_antiga"
+    criadas = [s for s in con.sqls if s.startswith("CREATE TABLE")]
+    assert criadas and not any("market__dividends" in s for s in criadas)
+    # tabela sem cópia anterior continua copiada
+    hp = gravados["m"]["tabelas"]["market.historical_prices"]
+    assert "reaproveitada_de" not in hp and any(hp["fisica"] in s for s in criadas)
+
+
+def test_copia_anterior_diferente_nao_e_reaproveitada(monkeypatch):
+    class Con:
+        def execute(self, *a, **k):
+            return self
+
+        def scalar(self):
+            return True
+    medidas = {"base_validada.va": (10, "1"), "base_validada.vb": (9, "1")}
+    monkeypatch.setattr(V, "medir", lambda c, f, filtro: medidas[f])
+    ant = [("base_a", "base_validada.va"), ("base_b", "base_validada.vb")]
+    assert K.copia_reaproveitavel(Con(), "true", (9, "1"), ant) == ("base_b", "base_validada.vb")
+    assert K.copia_reaproveitavel(Con(), "true", (9, "2"), ant) is None

@@ -341,6 +341,10 @@ class LeitorBase:
         self._lidas[tabela] = self._lidas.get(tabela, 0) + len(df)
         return df
 
+    def tem(self, tabela: str) -> bool:
+        """A versão leva ``tabela``? (tabela incluída numa versão mais nova)"""
+        return tabela in self._manifesto["tabelas"]
+
     def quebras(self, tabela: str) -> pd.DataFrame:
         """Quebras de nível da tabela, para ``retorno_sem_quebra``."""
         self._tabela(tabela)

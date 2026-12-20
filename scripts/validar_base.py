@@ -327,6 +327,8 @@ def ck_datas(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
          "trade_date", "", fer_b3),
         ("Datas: fii_b3_security_history", "market.fii_b3_security_history", "trade_date",
          "", fer_b3),
+        ("Datas: fundos_b3_security_history", "market.fundos_b3_security_history",
+         "trade_date", "", fer_b3),
         ("Datas: historical_prices (COTAHIST)", "market.historical_prices", "date",
          "and source = 'b3_cotahist'", fer_b3),
         ("Datas: historical_prices (brapi, fora do dia 1)", "market.historical_prices", "date",
@@ -430,6 +432,9 @@ def ck_saltos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
         # dele salta por natureza e ele não entra em estudo de FII
         ("Saltos: FIIs B3 (COTAHIST)", "market.fii_b3_security_history", "ticker",
          "trade_date", "close", False, r"and ticker !~ '1[2-5][A-Z]?$'"),
+        # Fiagros e demais fundos dos BDIs 13/14, mesma regra dos FIIs
+        ("Saltos: fundos B3 BDI 13/14 (COTAHIST)", "market.fundos_b3_security_history",
+         "ticker", "trade_date", "close", False, r"and ticker !~ '1[2-5][A-Z]?$'"),
         ("Saltos: EUA (yfinance)", "market_us.prices_daily", "symbol", "date", "close", True, ""),
         # o mensal e o painel anual usam o ajustado (COALESCE como na derivação
         # do mensal): defeito só no ajustado passaria pelo bruto
@@ -457,6 +462,8 @@ def ck_saltos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
          "trade_date", "close_unitario"),
         ("Preço inválido: FIIs B3 (COTAHIST)", "market.fii_b3_security_history", "ticker",
          "trade_date", "close"),
+        ("Preço inválido: fundos B3 BDI 13/14 (COTAHIST)",
+         "market.fundos_b3_security_history", "ticker", "trade_date", "close"),
         ("Preço inválido: EUA diário (yfinance)", "market_us.prices_daily", "symbol", "date",
          "close", AJUSTADO_EUA),
         ("Preço inválido: EUA mensal", "market_us.prices_monthly", "symbol", "month_end",
@@ -807,31 +814,46 @@ def congelar(nome: str, corte: date, aceites_txt: list[str], confirmo: bool) -> 
         # dia com defeito no diário EUA vai também ao mensal derivado dele
         exclusoes = K.com_mensal_propagado(con, exclusoes)
         plano = K.plano(nome, corte, exclusoes)
-        medidas = {}
+        medidas, reuso, mb_novo = {}, {}, 0.0
         for tab, t in plano.items():
             linhas, soma = V.medir(con, tab, t["filtro"])
             medidas[tab] = (linhas, soma)
             tam = ""
             if t["copia"]:
-                mb = con.execute(text("select pg_total_relation_size(cast(:t as regclass))"),
-                                 {"t": tab}).scalar() / 2**20
-                tam = f"; cópia em {t['fisica']} (tabela viva ocupa {mb:,.0f} MB)"
+                # tabela que não mudou desde uma versão anterior: lê a cópia
+                # dela em vez de copiar de novo (ver K.copia_reaproveitavel)
+                achou = K.copia_reaproveitavel(con, t["filtro"], medidas[tab],
+                                               K.copias_anteriores(tab))
+                if achou:
+                    reuso[tab] = achou
+                    tam = f"; reaproveita a cópia de {achou[0]} ({achou[1]})"
+                else:
+                    mb = con.execute(text("select pg_total_relation_size(cast(:t as regclass))"),
+                                     {"t": tab}).scalar() / 2**20
+                    mb_novo += mb
+                    tam = f"; cópia NOVA em {t['fisica']} (tabela viva ocupa {mb:,.0f} MB)"
             n_ex = len(exclusoes.get(tab, []))
             print(f"  {tab}: {linhas:,} linhas, {n_ex} exclusão(ões){tam}", flush=True)
+        print(f"cópias novas: {sum(t['copia'] for t in plano.values()) - len(reuso)}, "
+              f"até ~{mb_novo:,.0f} MB; reaproveitadas: {len(reuso)}")
         if not confirmo:
             print("Nada foi gravado. Para congelar, repita com --confirmo.")
             return 0
         con.execute(text(f"CREATE SCHEMA IF NOT EXISTS {V.ESQUEMA_COPIAS}"))
         tabelas = {}
         for tab, t in plano.items():
-            if t["copia"]:
+            extra = {}
+            if tab in reuso:
+                extra = {"reaproveitada_de": reuso[tab][0]}
+                t = {**t, "fisica": reuso[tab][1]}
+            elif t["copia"]:
                 con.execute(text(f"CREATE TABLE {t['fisica']} AS "
                                  f"SELECT * FROM {tab} WHERE {t['filtro']}"))
                 if V.medir(con, t["fisica"], t["filtro"]) != medidas[tab]:
                     raise V.BaseNaoValidada(f"a cópia de {tab} não bate com a tabela viva")
             linhas, soma = medidas[tab]
             tabelas[tab] = {"fisica": t["fisica"], "filtro": t["filtro"], "linhas": linhas,
-                            "soma": soma, "copia": t["copia"], "fonte": t["fonte"]}
+                            "soma": soma, "copia": t["copia"], "fonte": t["fonte"], **extra}
         manifesto = V.montar_manifesto(nome, corte, tabelas, checagens, exclusoes, aceites)
         # o manifesto é gravado ANTES do commit: se a escrita falhar, a
         # transação desfaz as cópias e o congelamento pode ser repetido; se o
