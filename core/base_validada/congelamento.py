@@ -35,6 +35,7 @@ DESTINO_EXCLUSOES: dict[str, tuple[str, ...]] = {
     "Saltos: ações B3 (COTAHIST)": ("market.b3_security_history",),
     "Saltos: FIIs B3 (COTAHIST)": ("market.fii_b3_security_history",),
     "Saltos: EUA (yfinance)": ("market_us.prices_daily",),
+    "Saltos: EUA ajustado (yfinance)": ("market_us.prices_daily",),
     "Preço inválido: ações B3 (COTAHIST)": ("market.b3_security_history",),
     "Preço inválido: FIIs B3 (COTAHIST)": ("market.fii_b3_security_history",),
     "Preço inválido: EUA diário (yfinance)": ("market_us.prices_daily",),

@@ -357,6 +357,7 @@ select ticker, date, r, r_seguinte from (
   from {t} where {c} > 0 and {d} <= :corte {extra} {filtro}
 ) x where r > :alta or r < :baixa"""
 
+AJUSTADO_EUA = "coalesce(adjusted_close, close)"  # o que o mensal e o painel usam
 LOTE_SALTOS = 500  # ativos por consulta em tabela grande (cabe no temp_file_limit)
 
 
@@ -389,6 +390,10 @@ def ck_saltos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
         ("Saltos: FIIs B3 (COTAHIST)", "market.fii_b3_security_history", "ticker",
          "trade_date", "close", False, r"and ticker !~ '1[2-5][A-Z]?$'"),
         ("Saltos: EUA (yfinance)", "market_us.prices_daily", "symbol", "date", "close", True, ""),
+        # o mensal e o painel anual usam o ajustado (COALESCE como na derivação
+        # do mensal): defeito só no ajustado passaria pelo bruto
+        ("Saltos: EUA ajustado (yfinance)", "market_us.prices_daily", "symbol", "date",
+         AJUSTADO_EUA, True, ""),
     ]
     ev_us = db.df("select symbol as ticker, split_date as date from market_us.splits")
     ev_us["date"] = pd.to_datetime(ev_us["date"])
@@ -412,14 +417,17 @@ def ck_saltos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
         ("Preço inválido: FIIs B3 (COTAHIST)", "market.fii_b3_security_history", "ticker",
          "trade_date", "close"),
         ("Preço inválido: EUA diário (yfinance)", "market_us.prices_daily", "symbol", "date",
-         "close"),
+         "close", AJUSTADO_EUA),
         ("Preço inválido: EUA mensal", "market_us.prices_monthly", "symbol", "month_end",
-         "close"),
+         "close", AJUSTADO_EUA),
     ]
-    for nome, t, k, d, c in invalidos:
+    for nome, t, k, d, c, *ajust in invalidos:
+        cond = " or ".join(f"{x} <= 0 or {x} is null" for x in [c, *ajust])
+        # o valor relatado é o ruim: o bruto, se ele falha; senão o ajustado
+        valor = c if not ajust else f"case when {c} > 0 then {ajust[0]} else {c} end"
         try:
-            ruins = db.df(f"select {k} as ticker, {d} as date, {c} as close from {t} "
-                          f"where ({c} <= 0 or {c} is null) and {d} <= :c", c=corte)
+            ruins = db.df(f"select {k} as ticker, {d} as date, {valor} as close from {t} "
+                          f"where ({cond}) and {d} <= :c", c=corte)
             n = db.df(f"select count(distinct {k}) as n from {t} where {d} <= :c",
                       c=corte)["n"].iloc[0]
             r = C.checar_precos_invalidos(_num(ruins, "close"), int(n), nome=nome)

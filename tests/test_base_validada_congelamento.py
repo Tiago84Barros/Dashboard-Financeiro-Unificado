@@ -287,3 +287,31 @@ def test_leitor_fica_so_leitura_mesmo_sem_temp_file_limit():
     VB.Leitor(type("E", (), {"connect": lambda s: con})())
     assert con.ro == "on"
     assert con.sqls.index(next(s for s in con.sqls if "READ ONLY" in s)) > 0
+
+
+def test_ajustado_eua_e_checado_alem_do_bruto():
+    """Defeito só no ajustado (o que o mensal e o painel usam) não passa calado."""
+    class Db:
+        def __init__(self):
+            self.sqls = []
+            self.con = type("C", (), {"rollback": lambda s: None})()
+
+        def df(self, sql, **kw):
+            self.sqls.append(sql)
+            if "count(distinct" in sql:
+                return pd.DataFrame({"n": [1]})
+            if "select distinct" in sql:
+                return pd.DataFrame({"a": ["X"]})
+            if "split_date" in sql:
+                return pd.DataFrame({"ticker": [], "date": []})
+            return pd.DataFrame({"ticker": [], "date": [], "close": [],
+                                 "r": [], "r_seguinte": []})
+
+    db = Db()
+    out = VB.ck_saltos(db, date(2026, 12, 1), {"ev_b3": pd.DataFrame({"ticker": [], "date": []})})
+    nomes = {r.nome for r in out}
+    assert "Saltos: EUA ajustado (yfinance)" in nomes
+    assert "Saltos: EUA ajustado (yfinance)" in K.DESTINO_EXCLUSOES
+    assert any("lag(coalesce(adjusted_close, close))" in s for s in db.sqls)
+    inval = [s for s in db.sqls if "is null" in s and "prices_" in s]
+    assert len(inval) == 2 and all("coalesce(adjusted_close, close) <= 0" in s for s in inval)
