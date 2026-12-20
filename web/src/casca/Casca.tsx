@@ -5,7 +5,9 @@ import { EmBreve } from "./EmBreve"
 import { Menu } from "./Menu"
 import { useSecoesOcultas } from "./useSecoesOcultas"
 
-export function Casca() {
+interface Props { nome?: string | null; sair?: () => void }
+
+export function Casca({ nome, sair }: Props = {}) {
   const { tema, alternar } = useTema()
   const { tela } = useRota()
   const ocultas = useSecoesOcultas()
@@ -15,7 +17,7 @@ export function Casca() {
   const Conteudo = atual.Componente
   return (
     <div className="flex min-h-screen">
-      <Menu telas={telas} atual={atual.id} tema={tema} alternar={alternar} />
+      <Menu telas={telas} atual={atual.id} tema={tema} alternar={alternar} nome={nome} sair={sair} />
       <main className="min-w-0 flex-1 p-6">
         <div className="mx-auto max-w-6xl">{Conteudo ? <Conteudo /> : <EmBreve rotulo={atual.rotulo} />}</div>
       </main>
