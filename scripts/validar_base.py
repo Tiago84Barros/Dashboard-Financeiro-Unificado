@@ -480,11 +480,13 @@ def ck_proventos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
     # provento contra ela sairia inflado sem erro algum.
     pr = _num(db.df("""
         select ticker, trade_date as date, close_unitario as close from market.b3_security_history
+         where trade_date <= :c
         union all
         select ticker, trade_date, close from market.fii_b3_security_history
+         where trade_date <= :c
         union all
         select ticker, date, close from market.historical_prices
-         where source in ('b3_cotahist', 'brapi_fii_v2')"""), "close")
+         where source in ('b3_cotahist', 'brapi_fii_v2') and date <= :c""", c=corte), "close")
     # Troca de código: o provento antigo mora no código novo (a brapi o
     # regrava) e o preço antigo fica no código velho do COTAHIST. Mesmo mapa
     # dos estudos (scripts/comparar_estrategias_b3.py).
@@ -505,12 +507,15 @@ def ck_proventos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
         where d.ex_date <= :c""", c=corte), "valor", "close")
     precos = us.dropna(subset=["pdate"])[["ticker", "pdate", "close"]].rename(columns={"pdate": "date"})
     # pelo índice (symbol, date), um ativo por vez: GROUP BY na tabela inteira
-    # pede disco temporário que o C: não tem
+    # pede disco temporário que o C: não tem. Preço depois do corte não está
+    # na versão: não pode mudar o alcance de um corte antigo.
     alcance = db.df("""
         select s.symbol as ticker,
-               (select min(q.date) from market_us.prices_daily q where q.symbol = s.symbol) as primeiro,
-               (select max(q.date) from market_us.prices_daily q where q.symbol = s.symbol) as ultimo
-        from (select distinct symbol from market_us.dividends) s""").dropna()
+               (select min(q.date) from market_us.prices_daily q
+                 where q.symbol = s.symbol and q.date <= :c) as primeiro,
+               (select max(q.date) from market_us.prices_daily q
+                 where q.symbol = s.symbol and q.date <= :c) as ultimo
+        from (select distinct symbol from market_us.dividends) s""", c=corte).dropna()
     out.append(C.checar_proventos(us[["ticker", "date", "valor"]], precos.drop_duplicates(),
                                   nome="Proventos EUA × preço da véspera", alcance=alcance))
     return out
