@@ -29,22 +29,28 @@ navegador ──HTTPS──▶ Cloudflare ──túnel──▶ cloudflared (PC)
 ## O que o dono faz, uma vez
 
 1. **Pasta do serviço.** Um worktree destacado na `main`, separado da árvore de
-   trabalho:
+   trabalho e **fora do OneDrive**: a pasta ganha um `node_modules` com
+   dezenas de milhares de arquivos, que o OneDrive tentaria sincronizar.
+   Rode na árvore principal:
 
    ```powershell
-   git worktree add --detach ..\dfu-app4-web-servico origin/main
+   git fetch origin
+   git worktree add --detach C:\dev\dfu-app4-web-servico origin/main
    ```
 
 2. **Nome público no `.env`** da árvore principal:
 
    ```
-   APP4_WEB_HOST_PUBLICO=app4.<seu-dominio>
+   APP4_WEB_HOST_PUBLICO=dashboardfinanceiro.<seu-dominio>
    ```
 
-3. **Tarefa de logon.** Num PowerShell comum:
+   Maiúsculas não fazem diferença: o app compara o nome em minúsculas.
+
+3. **Tarefa de logon.** Feche antes o modo de desenvolvimento (a janela do
+   `dev_web.py` ou do atalho), que ocupa a porta 8000. Num PowerShell comum:
 
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\registrar_app4_web.ps1
+   powershell -NoProfile -ExecutionPolicy Bypass -File C:\dev\dfu-app4-web-servico\scripts\registrar_app4_web.ps1 -Pasta C:\dev\dfu-app4-web-servico
    Start-ScheduledTask -TaskName "DFU - App4 web"
    ```
 
@@ -53,11 +59,11 @@ navegador ──HTTPS──▶ Cloudflare ──túnel──▶ cloudflared (PC)
 
 4. **Nome no túnel.** No painel da Cloudflare (Zero Trust → Networks →
    Tunnels → o túnel do armazém → **Public Hostname**), cadastre
-   `app4.<seu-dominio>` → `HTTP` → `127.0.0.1:8000`. O `cloudflared` já roda
+   `dashboardfinanceiro.<seu-dominio>` → `HTTP` → `127.0.0.1:8000`. O `cloudflared` já roda
    como serviço do Windows (veja `docs/armazem_tunel.md`); não precisa
    reinstalar.
 
-5. **Conferir.** Abra `https://app4.<seu-dominio>`: deve aparecer a tela de
+5. **Conferir.** Abra `https://dashboardfinanceiro.<seu-dominio>`: deve aparecer a tela de
    entrada. Entre com o seu login.
 
 ## Conflito com o modo de desenvolvimento

@@ -39,7 +39,7 @@ _NOME_DE_HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?
 
 
 def host_publico() -> str | None:
-    """Nome público do túnel (``app4.<seu-dominio>``), lido do ``.env``. Valor torto é ignorado."""
+    """Nome público do túnel (``dashboardfinanceiro.<seu-dominio>``), lido do ``.env``. Valor torto é ignorado."""
     valor = os.environ.get(VARIAVEL_HOST_PUBLICO, "").strip().lower()
     return valor if _NOME_DE_HOST.fullmatch(valor) else None
 
