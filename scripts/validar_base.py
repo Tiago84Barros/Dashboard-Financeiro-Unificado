@@ -26,6 +26,7 @@ dado sintético); aqui só se busca o dado real e se chama cada checagem.
 from __future__ import annotations
 
 import argparse
+import http.client
 import io
 import json
 import sys
@@ -135,12 +136,15 @@ def fred_sp500() -> pd.DataFrame:
     global _FRED
     if _FRED is None:
         req = urllib.request.Request(FRED_SP500, headers={"User-Agent": "validar-base/1.0"})
-        for tentativa in range(4):  # o FRED devolve 403 de vez em quando
+        # o FRED devolve 403, estoura o tempo ou fecha a conexão de vez em
+        # quando: só a rodada completa congela, e uma falha passageira dele
+        # obriga a refazer tudo
+        for tentativa in range(4):
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
                     bruto = r.read().decode("utf-8")
                 break
-            except urllib.error.HTTPError:
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException):
                 if tentativa == 3:
                     raise
                 time.sleep(15 * (tentativa + 1))
