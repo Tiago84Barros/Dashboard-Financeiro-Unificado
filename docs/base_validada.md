@@ -131,6 +131,8 @@ A rodada completa grava no relatório a impressão (linhas e soma até o corte)
 de cada tabela no início e no fim. O congelamento mede de novo, no mesmo
 retrato em que copia, e recusa se a base mudou durante ou depois da
 validação: dado que não foi checado não entra na versão.
+O manifesto é gravado antes do commit: se a escrita falhar, as cópias são
+desfeitas e o congelamento pode ser repetido; a versão só vira vigente no fim.
 Com `--confirmo`, tudo corre numa transação: cria as cópias, confere que cada
 uma bate com a tabela viva no mesmo retrato e só então grava o manifesto e o
 `VIGENTE`. Versão já gravada não se regrava.

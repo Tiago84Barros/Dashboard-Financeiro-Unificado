@@ -503,8 +503,12 @@ def ck_eventos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
 
 
 def ck_horizonte(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
-    v = db.df("select distinct symbol, as_of_date from market_us.score_vintages")
-    m = db.df("select symbol, month_end from market_us.prices_monthly where close > 0")
+    # só o que a versão do corte terá: fotos e preços até o corte; par sem a
+    # ponta final até lá fica fora (pontas_do_painel só devolve pares completos)
+    v = db.df("select distinct symbol, as_of_date from market_us.score_vintages "
+              "where as_of_date <= :c", c=corte)
+    m = db.df("select symbol, month_end from market_us.prices_monthly "
+              "where close > 0 and month_end <= :c", c=corte)
     pontas = C.pontas_do_painel(v, m)
     return [C.checar_horizonte(pontas, nome="Horizonte EUA: retorno de 12 meses do painel anual "
                                "(só medição; a correção é de outra sessão)")]
@@ -656,8 +660,17 @@ def congelar(nome: str, corte: date, aceites_txt: list[str], confirmo: bool) -> 
             tabelas[tab] = {"fisica": t["fisica"], "filtro": t["filtro"], "linhas": linhas,
                             "soma": soma, "copia": t["copia"], "fonte": t["fonte"]}
         manifesto = V.montar_manifesto(nome, corte, tabelas, checagens, exclusoes, aceites)
-        con.commit()
-    print(f"manifesto: {V.gravar(manifesto)}")
+        # o manifesto é gravado ANTES do commit: se a escrita falhar, a
+        # transação desfaz as cópias e o congelamento pode ser repetido; se o
+        # commit falhar, o manifesto sai. Vigente só depois dos dois.
+        arq = V.gravar(manifesto, tornar_vigente=False)
+        try:
+            con.commit()
+        except BaseException:
+            arq.unlink(missing_ok=True)
+            raise
+    V.marcar_vigente(nome)
+    print(f"manifesto: {arq}")
     return 0
 
 

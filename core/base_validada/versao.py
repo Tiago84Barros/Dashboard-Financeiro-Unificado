@@ -129,7 +129,9 @@ def retorno_sem_quebra(df: pd.DataFrame, quebras: pd.DataFrame, *, chave: str,
     vira NaN, e o resto da série segue.
     """
     d = df.sort_values([chave, data])
-    r = d.groupby(chave)[preco].pct_change()
+    # fill_method=None: preço faltante não vira retorno zero seguido de um
+    # retorno de dois pregões apresentado como diário
+    r = d.groupby(chave)[preco].pct_change(fill_method=None)
     if not quebras.empty:
         ch = pd.MultiIndex.from_arrays([d[chave], pd.to_datetime(d[data])])
         alvo = pd.MultiIndex.from_arrays([quebras["chave"], quebras["data"]])
@@ -193,6 +195,10 @@ def montar_manifesto(nome: str, data_corte: date, tabelas: dict[str, dict],
     }
 
 
+def marcar_vigente(nome: str) -> None:
+    ARQ_VIGENTE.write_text(nome + "\n", encoding="utf-8")
+
+
 def gravar(manifesto: dict, tornar_vigente: bool = True) -> Path:
     p = caminho(manifesto["nome"])
     if p.exists():
@@ -201,7 +207,7 @@ def gravar(manifesto: dict, tornar_vigente: bool = True) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(manifesto, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if tornar_vigente:
-        ARQ_VIGENTE.write_text(manifesto["nome"] + "\n", encoding="utf-8")
+        marcar_vigente(manifesto["nome"])
     return p
 
 

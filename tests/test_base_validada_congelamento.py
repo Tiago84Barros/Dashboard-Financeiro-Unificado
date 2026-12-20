@@ -174,3 +174,46 @@ def test_etf_e_indice_comparados_no_mesmo_ultimo_pregao():
     b = pd.DataFrame({"date": pd.bdate_range("2026-11-02", "2026-12-18"), "close": 1.0})
     a2, b2 = VB._ate_fim_comum(a, b)
     assert a2["date"].max() == b2["date"].max() == pd.Timestamp("2026-12-15")
+
+
+class _ConCongelar:
+    def __init__(self):
+        self.commits = 0
+
+    def execution_options(self, **k):
+        return self
+
+    def execute(self, *a, **k):
+        return self
+
+    def scalar(self):
+        return 0
+
+    def commit(self):
+        self.commits += 1
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_manifesto_que_nao_grava_desfaz_as_copias(tmp_path, monkeypatch):
+    """Escrita do manifesto falhou: nada é commitado, e o congelamento pode ser repetido."""
+    grupos = {g: [_chk(g, "passou")] for g in VB.CHECAGENS}
+    _relatorio(tmp_path, monkeypatch, grupos)
+    con = _ConCongelar()
+    monkeypatch.setattr(VB, "_engine", lambda: type("E", (), {"connect": lambda s: con})())
+    monkeypatch.setattr(K, "impressoes", lambda c, corte: {})
+    monkeypatch.setattr(K, "conferir_impressoes", lambda rel, agora: None)
+    monkeypatch.setattr(V, "medir", lambda c, t, f: (1, "0"))
+    monkeypatch.setattr(V, "caminho", lambda nome: tmp_path / "v" / f"{nome}.json")
+
+    def falha(*a, **k):
+        raise OSError("disco cheio")
+    monkeypatch.setattr(V, "gravar", falha)
+    monkeypatch.setattr(V, "marcar_vigente", lambda n: pytest.fail("não devia virar vigente"))
+    with pytest.raises(OSError):
+        VB.congelar("base_2026-12-01", CORTE, [], True)
+    assert con.commits == 0

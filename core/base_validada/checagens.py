@@ -98,8 +98,8 @@ def cruzar_fontes(a: pd.DataFrame, b: pd.DataFrame, *, nome: str,
     if m.empty:
         return Resultado(nome, INCONCLUSIVO, "nenhum par ativo-dia em comum")
     g = m.groupby("ticker", sort=False)
-    m["ra"] = g["close_a"].pct_change()
-    m["rb"] = g["close_b"].pct_change()
+    m["ra"] = g["close_a"].pct_change(fill_method=None)
+    m["rb"] = g["close_b"].pct_change(fill_method=None)
     # retorno DIÁRIO: só par cuja data anterior em comum está a até
     # CRUZAMENTO_MAX_INTERVALO_DIAS (fim de semana + feriado). Com fonte
     # esparsa, o par seguinte pode estar meses adiante, e aí a fonte que
@@ -292,7 +292,7 @@ def checar_saltos(precos: pd.DataFrame, eventos: pd.DataFrame | None, *,
     p["date"] = pd.to_datetime(p["date"])
     p = p.sort_values(["ticker", "date"])
     g = p.groupby("ticker")["close"]
-    p["r"] = g.pct_change()
+    p["r"] = g.pct_change(fill_method=None)
     p["r_seguinte"] = g.shift(-1) / p["close"] - 1  # o mesmo LEAD do roteiro
     s = p[(p["r"] > L.SALTO_ALTA_MAX) | (p["r"] < L.SALTO_BAIXA_MAX)][
         ["ticker", "date", "r", "r_seguinte"]]

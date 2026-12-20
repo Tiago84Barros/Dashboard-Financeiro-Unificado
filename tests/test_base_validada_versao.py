@@ -253,3 +253,12 @@ def test_medida_fixa_a_serializacao_da_sessao():
     assert "TimeZone', 'UTC', true" in con.sqls[0]
     assert "DateStyle', 'ISO, MDY', true" in con.sqls[0]
     assert "hashtextextended" in con.sqls[1]
+
+
+def test_preco_faltante_nao_vira_retorno_zero():
+    df = pd.DataFrame({"t": ["A"] * 3, "d": pd.to_datetime(["2020-01-01", "2020-01-02",
+                                                             "2020-01-03"]),
+                       "p": [100.0, float("nan"), 110.0]})
+    r = V.retorno_sem_quebra(df, pd.DataFrame(columns=["chave", "data"]),
+                             chave="t", data="d", preco="p")
+    assert r.isna().all()
