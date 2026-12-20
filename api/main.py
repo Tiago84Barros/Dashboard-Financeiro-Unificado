@@ -4,6 +4,9 @@ Toda rota de `/api/` exige a sessão do login (`api/sessao.py`), menos
 `/api/saude` e as rotas da própria sessão. Toda escrita mora em `/api/chat/` ou
 `/api/configuracoes/` e exige também o token de `api/seguranca_escrita.py`.
 
+Também serve a tela gerada em ``web/dist`` (``api/estaticos.py``): em produção,
+uma porta só.
+
 Rodar:  py -3.12 -m api.main   (ou scripts/dev_web.py, que sobe também o front)
 """
 from __future__ import annotations
@@ -11,7 +14,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from api import seguranca_escrita, sessao
+from api import estaticos, seguranca_escrita, sessao
 from api.comum import registrar_captura_de_erros, registrar_erros
 from api.seguranca_escrita import HOST, PORT, hosts_permitidos
 from api.telas import (
@@ -63,6 +66,7 @@ app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)
 # Ordem importa: o último registrado é o mais externo.
 registrar_captura_de_erros(app)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts_permitidos())
+estaticos.registrar_cabecalhos(app)
 registrar_erros(app)
 # Sem CORS: a tela e a API têm a mesma origem (em desenvolvimento, o Vite
 # repassa /api para cá). Navegador de outra origem não lê nem escreve.
@@ -76,7 +80,13 @@ def saude() -> dict:
     return {"ok": True}
 
 
+# Por último: a rota coringa da tela fica atrás de todas as da API.
+estaticos.montar_tela(app)
+
+
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host=HOST, port=PORT)
+    # O túnel do dono fala com a 127.0.0.1 e diz, em X-Forwarded-Proto, que o
+    # pedido veio por HTTPS; só ele (endereço local) é ouvido.
+    uvicorn.run(app, host=HOST, port=PORT, proxy_headers=True, forwarded_allow_ips="127.0.0.1")
