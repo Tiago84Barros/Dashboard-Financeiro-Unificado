@@ -480,6 +480,12 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
                 params={"r": RODADA_FII}).sort_values("decision_date").reset_index(drop=True)
     per["decision_date"] = pd.to_datetime(per["decision_date"])
     per["execution_date"] = pd.to_datetime(per["execution_date"])
+    # Período com fundo sumido (coverage < 1): o backtest gravou os pesos já
+    # renormalizados entre os sobreviventes e não gravou o peso ausente, então
+    # a carteira escolhida não se reconstrói. Fica fora das estatísticas
+    # comparáveis (mesma regra de scripts/estudo_fii_contra_ifix.py).
+    from scripts.estudo_fii_contra_ifix import periodos_com_fundo_sumido
+    per["pesos_incompletos"] = periodos_com_fundo_sumido(per["coverage"].fillna(1.0))
     tickers = sorted({t for h in per["holdings_json"] for t in (h or {})})
     px = b.ler("market.fii_b3_security_history",
                colunas=["ticker", "trade_date", "close", "financial_volume"],
@@ -534,7 +540,8 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
                            "antigo": float(row["portfolio_return"]),
                            "novo": novo, "bruto": None, "ir": imposto,
                            "novo_renormalizado": novo,
-                           "cobertura": None, "sem_preco": []})
+                           "cobertura": None, "sem_preco_ou_rendimento": [],
+                           "pesos_incompletos": bool(row["pesos_incompletos"])})
             continue
         tot, renda, pr = {}, {}, {}
         for t in h:
@@ -586,23 +593,25 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
         linhas.append({"decisao": ini, "execucao": fim, "caixa": False,
                        "antigo": float(row["portfolio_return"]), "novo": liq, "bruto": bruto,
                        "novo_renormalizado": renorm, "ir": imposto, "cobertura": cob,
-                       "sem_preco_ou_rendimento": sorted(t for t in h if t not in tot)})
+                       "sem_preco_ou_rendimento": sorted(t for t in h if t not in tot),
+                       "pesos_incompletos": bool(row["pesos_incompletos"])})
     df = pd.DataFrame(linhas)
     df["cdi"] = [fator_cdi(cdi, a, z) for a, z in zip(df["decisao"], df["execucao"])]
     df["ifix_menos_taxa"] = [ret_serie(ifix, a, z, TAXA_XFIX11) for a, z in zip(df["decisao"], df["execucao"])]
     df["xfix11"] = [ret_serie(xfix, a, z) for a, z in zip(df["decisao"], df["execucao"])]
-    ok = df.dropna(subset=["cdi", "ifix_menos_taxa"])
+    ok = df[~df["pesos_incompletos"]].dropna(subset=["cdi", "ifix_menos_taxa"])
     exc = pd.DataFrame({"novo_vs_cdi": ok["novo"] - ok["cdi"],
                         "novo_vs_ifix": ok["novo"] - ok["ifix_menos_taxa"],
                         "antigo_vs_cdi": ok["antigo"] - ok["cdi"],
                         "renorm_vs_cdi": ok["novo_renormalizado"] - ok["cdi"],
                         "renorm_vs_ifix": ok["novo_renormalizado"] - ok["ifix_menos_taxa"]})
     fam = familia(exc, 12, 6)
-    xf = df.dropna(subset=["xfix11", "cdi"])
+    xf = df[~df["pesos_incompletos"]].dropna(subset=["xfix11", "cdi"])
     fam_x = familia(pd.DataFrame({"novo_vs_xfix11": xf["novo"] - xf["xfix11"]}), 12, 6)
     anual = lambda x: float(np.prod(1 + np.asarray(x, float)) ** (12 / len(x)) - 1)  # noqa: E731
     return {
         "periodos": int(len(df)), "periodos_comparaveis": int(len(ok)),
+        "periodos_pesos_incompletos": int(df["pesos_incompletos"].sum()),
         "eventos_de_cota": eventos, "posicoes_sem_preco": sem_preco,
         "posicoes_em_quebra_de_nivel": cruzou_quebra,
         "posicoes_sem_rendimento_cvm": sem_rend,
