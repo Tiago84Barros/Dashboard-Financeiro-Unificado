@@ -22,6 +22,10 @@ describe("Entrar", () => {
     expect(senha.getAttribute("placeholder")).toBe("Digite sua senha")
   })
 
+  it("mostra a logo do app acima do título", () => {
+    render(<Entrar aoEntrar={() => {}} />)
+    expect(screen.getByTestId("logo-entrar").getAttribute("src")).toMatch(/svg/)
+  })
   it("sem senha avisa e não chama a API", () => {
     render(<Entrar aoEntrar={() => {}} />)
     preencher("titular@exemplo.test", "")

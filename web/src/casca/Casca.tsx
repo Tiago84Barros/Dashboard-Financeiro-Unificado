@@ -4,6 +4,7 @@ import { useRota } from "@/lib/rota"
 import { TELAS, TELA_PADRAO } from "@/telas/registro"
 import { EmBreve } from "./EmBreve"
 import { Menu } from "./Menu"
+import logo from "./logo.svg"
 import { useSecoesOcultas } from "./useSecoesOcultas"
 
 interface Props { nome?: string | null; sair?: () => void }
@@ -54,6 +55,7 @@ export function Casca({ nome, sair }: Props = {}) {
           {menuAberto ? "✕ Fechar" : "☰ Menu"}
         </button>
         <span className="truncate text-sm font-semibold">{atual.rotulo}</span>
+        <img src={logo} alt="" width={28} height={28} className="ml-auto shrink-0" />
       </header>
       {menuAberto && (
         <div data-testid="fundo-menu" aria-hidden="true" onClick={fechar}

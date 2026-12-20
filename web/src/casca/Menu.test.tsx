@@ -14,6 +14,12 @@ describe("Menu", () => {
     expect(screen.getByRole("link", { name: "💰 Beta" }).getAttribute("aria-current")).toBe("page")
     expect(screen.getByRole("link", { name: "📊 Alfa" }).getAttribute("aria-current")).toBeNull()
   })
+  it("mostra a marca do app no topo: a logo e o nome", () => {
+    render(<Menu telas={telas} atual="a" tema="claro" alternar={() => {}} />)
+    const marca = screen.getByTestId("marca")
+    expect(marca.querySelector("img")?.getAttribute("src")).toMatch(/svg/)
+    expect(marca.textContent).toContain("Dashboard Financeiro")
+  })
   it("o botão chama alternar e o rótulo acompanha o tema", () => {
     const alternar = vi.fn()
     const { rerender } = render(<Menu telas={telas} atual="a" tema="claro" alternar={alternar} />)
