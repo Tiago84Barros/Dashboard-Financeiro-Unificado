@@ -407,8 +407,9 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(within(secao).getByText("Legenda acumulada.")).toBeInTheDocument()
     expect(within(secao).getByText("NF").tagName).toBe("STRONG")
     expect(within(secao).getByText("Safra NF.")).toBeInTheDocument()
-    expect(within(secao).queryByText("Ticker")).toBeNull()
-    expect(within(secao).queryByText("CCCC11")).toBeNull()
+    const tabelaNf = within(secao).getByRole("table", { name: "Carteira nota e fatores de teste" })
+    expect(within(tabelaNf).getByText("CCCC11")).toBeInTheDocument()
+    expect(within(tabelaNf).getByText("81,3")).toBeInTheDocument()
     expect(chamadas.filter((u) => u.includes("/criacao/rodar")).length).toBe(pedidos)
   })
 

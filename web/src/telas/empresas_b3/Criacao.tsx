@@ -575,7 +575,17 @@ function SalvarCarteira({ s, aoSalvar }: { s: SalvarLiderB3; aoSalvar: () => voi
   )
 }
 
+function colunasDaSecao(tabela: NotaFatoresB3["tabela"]): Coluna<Record<string, CelulaB3>>[] {
+  return (tabela?.colunas ?? []).map((c) => ({
+    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCelula(c.casas),
+    ...(c.ajuda ? { ajuda: c.ajuda } : {}),
+  }))
+}
+
+/** Nota + fatores não tem painel de composição próprio: a tabela da API é
+ *  como o usuário vê quais empresas entram antes de salvar a carteira. */
 function SecaoNotaFatores({ s }: { s: NotaFatoresB3 }) {
+  const tabela = s.tabela
   return (
     <section className="mt-6" aria-label={s.titulo}>
       <h3 className="text-sm font-bold">{s.titulo}</h3>
@@ -595,6 +605,12 @@ function SecaoNotaFatores({ s }: { s: NotaFatoresB3 }) {
         <div className="mt-3 rounded-md border p-2 text-sm" style={caixa}>🕒 <TextoSimples texto={s.previa} /></div>
       )}
       {s.safra && <p className="mt-3 text-xs" style={suave}><TextoSimples texto={s.safra} /></p>}
+      {tabela && tabela.linhas.length > 0 && (
+        <div className="mt-2">
+          <Tabela rotulo={s.titulo} colunas={colunasDaSecao(tabela)} linhas={tabela.linhas}
+                  idLinha={(l) => String(l["Ticker"] ?? Object.values(l)[0])} />
+        </div>
+      )}
     </section>
   )
 }

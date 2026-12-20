@@ -3,7 +3,7 @@ import logging
 
 import pandas as pd
 
-from core import b3_data, b3_paineis, b3_qualidade_painel
+from core import b3_data, b3_paineis, b3_qualidade_painel, proventos_b3
 from core.empresas_b3_setores import logo_url
 
 _log = logging.getLogger(__name__)
@@ -36,6 +36,11 @@ def incluir_qualidade(out, geracao):
         _log.warning("Demonstrações indisponíveis para o Patch 5 B3")
         dre = {}
         out["avisos"].append("Patch 5: demonstrações financeiras indisponíveis.")
+    # O crescimento dos dividendos sai da coluna Dividendos do lote; o ticker que
+    # a brapi deixou de renovar segue nela com o valor antigo. Mesmo aviso do
+    # Streamlit (views/portfolio_b3.py::_avisar_proventos_velhos).
+    for _tk, aviso in proventos_b3.fotos_velhas(dre):
+        out["avisos"].append(f"Patch 5: {aviso}")
     indicadores = {}
     for tk in tickers:
         try:
