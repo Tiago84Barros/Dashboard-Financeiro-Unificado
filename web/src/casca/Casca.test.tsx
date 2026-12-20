@@ -91,6 +91,22 @@ describe("Casca", () => {
     expect(nav.getAttribute("data-aberto")).toBe("nao")
     expect(screen.queryByTestId("fundo-menu")).toBeNull()
   })
+  it("celular: com a gaveta aberta o foco fica nela e a página de trás sai do Tab; ao fechar, volta ao botão", () => {
+    window.location.hash = "#/b"
+    render(<Casca />)
+    const botao = screen.getByTestId("abrir-menu")
+    const main = screen.getByRole("main")
+    expect(main.hasAttribute("inert")).toBe(false)
+
+    fireEvent.click(botao)
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "💰 Beta" }))
+    expect(main.hasAttribute("inert")).toBe(true)
+    expect(botao.closest("header")?.hasAttribute("inert")).toBe(true)
+
+    fireEvent.keyDown(window, { key: "Escape" })
+    expect(main.hasAttribute("inert")).toBe(false)
+    expect(document.activeElement).toBe(botao)
+  })
   it("a barra do topo mostra o nome da tela atual", () => {
     window.location.hash = "#/b"
     render(<Casca />)
