@@ -84,5 +84,9 @@ def test_erro_interno_vira_500_em_json_e_nao_derruba_o_503(monkeypatch):
 
 
 def test_openapi_e_docs_desligados():
-    assert cliente.get("/openapi.json").status_code == 404
-    assert cliente.get("/docs").status_code == 404
+    # Fora de /api, todo caminho cai na tela (api/estaticos.py): o que importa é
+    # que nem o esquema nem o Swagger saiam.
+    for caminho in ("/openapi.json", "/docs", "/redoc"):
+        r = cliente.get(caminho)
+        assert "openapi" not in r.text.lower(), caminho
+        assert "swagger" not in r.text.lower(), caminho
