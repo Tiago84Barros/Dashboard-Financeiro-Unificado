@@ -23,4 +23,13 @@ describe("Menu", () => {
     rerender(<Menu telas={telas} atual="a" tema="escuro" alternar={alternar} />)
     expect(screen.getByTestId("alternar-tema").textContent).toContain("Claro")
   })
+  it("sem sair não há botão Sair; com ele, mostra quem entrou e sai", () => {
+    const { rerender } = render(<Menu telas={telas} atual="a" tema="claro" alternar={() => {}} />)
+    expect(screen.queryByTestId("sair")).toBeNull()
+    const sair = vi.fn()
+    rerender(<Menu telas={telas} atual="a" tema="claro" alternar={() => {}} nome="TITULAR TESTE" sair={sair} />)
+    expect(screen.getByText("TITULAR TESTE")).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId("sair"))
+    expect(sair).toHaveBeenCalledTimes(1)
+  })
 })

@@ -637,3 +637,30 @@ def cenario_falso(monkeypatch):
     monkeypatch.setattr(referencias, "referencias", lambda **_: {})
     monkeypatch.setattr(referencias, "sugestoes", lambda **_: {})
     yield falso
+
+
+# ── Login da web (19/12/2026) ─────────────────────────────────────────────────
+# Toda rota de /api/ passou a exigir a sessão do login (api/sessao.py). Os
+# testes das telas conferem o que cada rota devolve, não o login: aqui a sessão
+# vira um dono sintético. Os testes do próprio login marcam `sessao_real`.
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "sessao_real: não troca a sessão da API web por um dono sintético")
+
+
+@pytest.fixture(autouse=True)
+def _sessao_web_sintetica(request):
+    import sys
+
+    main = sys.modules.get("api.main")
+    if main is None or request.node.get_closest_marker("sessao_real"):
+        yield
+        return
+    from api.sessao import exigir_sessao
+
+    main.app.dependency_overrides[exigir_sessao] = lambda: {
+        "id": "00000000-0000-4000-8000-000000000001", "name": "TITULAR TESTE"}
+    try:
+        yield
+    finally:
+        main.app.dependency_overrides.pop(exigir_sessao, None)

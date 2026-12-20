@@ -27,7 +27,7 @@ describe("buscarDashboard", () => {
   })
   it("API desligada vira mensagem legível em português", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")))
-    await expect(buscarDashboard()).rejects.toThrow(/Não foi possível falar com a API local \(127\.0\.0\.1:8000\)\. Ela está rodando\?/)
+    await expect(buscarDashboard()).rejects.toThrow(`Não foi possível falar com a API do app4 (${window.location.host}). Ela está rodando?`)
   })
   it("detail que não é texto (422 do FastAPI) cai na mensagem padrão", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
@@ -104,7 +104,59 @@ describe("postarJson", () => {
       .mockResolvedValueOnce(ok(TOKEN)).mockResolvedValueOnce(ok({ a: 1 }))
     vi.stubGlobal("fetch", fetchMock)
     const { postarJson } = await carregar()
-    await expect(postarJson("/api/chat/x")).rejects.toThrow(/API local/)
+    await expect(postarJson("/api/chat/x")).rejects.toThrow(/API do app4/)
     expect(await postarJson("/api/chat/x")).toEqual({ a: 1 })
+  })
+})
+
+describe("sessão", () => {
+  const resposta = (status: number, corpo: unknown) => ({ ok: status < 400, status, json: async () => corpo })
+  const carregar = async () => { vi.resetModules(); return import("./api") }
+
+  it("entrar manda e-mail e senha em JSON, sem token, para a mesma origem", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(resposta(200, { logado: true, nome: "TITULAR TESTE" }))
+    vi.stubGlobal("fetch", fetchMock)
+    const { entrar } = await carregar()
+    expect(await entrar("titular@exemplo.test", "senha-sintetica")).toEqual({ logado: true, nome: "TITULAR TESTE" })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe(`${window.location.origin}/api/sessao/entrar`)
+    expect(init.headers).toEqual({ "Content-Type": "application/json" })
+    expect(JSON.parse(init.body)).toEqual({ email: "titular@exemplo.test", senha: "senha-sintetica" })
+  })
+
+  it("senha errada (401 do entrar) vira a mensagem e não avisa sessão expirada", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(resposta(401, { detail: "Credenciais inválidas ou acesso temporariamente bloqueado." })))
+    const aviso = vi.fn()
+    window.addEventListener("app4:sessao-expirou", aviso)
+    const { entrar } = await carregar()
+    await expect(entrar("x@exemplo.test", "y")).rejects.toThrow("Credenciais inválidas ou acesso temporariamente bloqueado.")
+    window.removeEventListener("app4:sessao-expirou", aviso)
+    expect(aviso).not.toHaveBeenCalled()
+  })
+
+  it("401 de outra rota avisa que a sessão expirou", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(resposta(401, { detail: "Entre de novo para continuar." })))
+    const aviso = vi.fn()
+    window.addEventListener("app4:sessao-expirou", aviso)
+    const { buscarDashboard } = await carregar()
+    await expect(buscarDashboard()).rejects.toThrow("Entre de novo para continuar.")
+    window.removeEventListener("app4:sessao-expirou", aviso)
+    expect(aviso).toHaveBeenCalledTimes(1)
+  })
+
+  it("sair usa o token e esquece o token guardado", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(resposta(200, { cabecalho: "X-App4-Token", token: "t1" }))
+      .mockResolvedValueOnce(resposta(200, { logado: false, nome: null }))
+      .mockResolvedValueOnce(resposta(200, { cabecalho: "X-App4-Token", token: "t2" }))
+      .mockResolvedValueOnce(resposta(200, { ok: true }))
+    vi.stubGlobal("fetch", fetchMock)
+    const { sair, postarJson } = await carregar()
+    expect(await sair()).toEqual({ logado: false, nome: null })
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/api\/sessao\/sair$/)
+    expect(fetchMock.mock.calls[1][1].headers["X-App4-Token"]).toBe("t1")
+    await postarJson("/api/chat/x")
+    expect(fetchMock.mock.calls[2][0]).toMatch(/\/api\/chat\/token$/)
+    expect(fetchMock.mock.calls[3][1].headers["X-App4-Token"]).toBe("t2")
   })
 })

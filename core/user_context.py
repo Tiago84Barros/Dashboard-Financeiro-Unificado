@@ -21,9 +21,9 @@ _PRINCIPAL_DO_SERVIDOR: ContextVar[dict | None] = ContextVar(
 def como_dono_do_servidor() -> Iterator[str]:
     """Age como o dono deste computador dentro do bloco, numa chamada da API web.
 
-    A web roda só no computador do dono e não tem tela de login: quem grava é
-    sempre ``settings.OWNER_USER_ID``, o mesmo dono que os chats da web já
-    usam. A identidade nunca vem do cliente. Sem o dono configurado, recusa
+    A web roda no computador do dono e o login dela só aceita o dono
+    (``api/sessao.py``): quem grava é sempre ``settings.OWNER_USER_ID``, o
+    mesmo dono que os chats da web já usam. A identidade nunca vem do cliente. Sem o dono configurado, recusa
     antes de chegar ao banco.
 
     As funções de ``core/`` que perguntam ``require_user()`` passam a
