@@ -473,6 +473,57 @@ def medir_b3(b: LeitorBase, cdi: pd.Series, proventos: str = "desajustar") -> di
 
 # ── FII ──────────────────────────────────────────────────────────────────────
 
+FUNDOS_B3 = "market.fundos_b3_security_history"
+
+
+def precos_fii(b: LeitorBase, tickers: list[str], desde) -> pd.DataFrame:
+    """Pregões dos fundos da rodada: ticker, trade_date, close.
+
+    * O código antigo de uma troca (``core.fii_troca_codigo``) empresta o
+      passado ao atual; no dia que os dois têm, vale o atual.
+    * Fundo sem pregão no BDI 12 (Fiagro: BDI 13 até 2024, 14 depois) vem de
+      ``market.fundos_b3_security_history``, quando a versão a tem.
+    * Mesmo ticker e dia em mais de uma linha: vale a de maior volume.
+    """
+    from core.fii_troca_codigo import antigos_de, unir_codigo_antigo
+
+    pedidos = sorted(set(tickers) | set(antigos_de(tickers)))
+    colunas = ["ticker", "trade_date", "close", "financial_volume"]
+    onde = "ticker = ANY(:t) AND trade_date >= :i AND close > 0"
+    px = b.ler("market.fii_b3_security_history", colunas=colunas, onde=onde,
+               params={"t": pedidos, "i": desde})
+    faltam = sorted(set(pedidos) - set(px["ticker"]))
+    if faltam and b.tem(FUNDOS_B3):
+        px = pd.concat([px, b.ler(FUNDOS_B3, colunas=colunas, onde=onde,
+                                  params={"t": faltam, "i": desde})], ignore_index=True)
+    px["trade_date"] = pd.to_datetime(px["trade_date"])
+    px = (px.sort_values("financial_volume").drop_duplicates(["ticker", "trade_date"], keep="last")
+          .sort_values(["ticker", "trade_date"]))
+    unidos = unir_codigo_antigo(px.rename(columns={"trade_date": "date"}))
+    out = (unidos.rename(columns={"date": "trade_date"})
+                 .sort_values(["ticker", "trade_date"]).reset_index(drop=True))
+    out.attrs["de_fundos"] = sorted(set(faltam) & set(px["ticker"])) if faltam else []
+    return out
+
+
+def quebras_fii(b: LeitorBase, de_fundos: list[str]) -> dict[str, list]:
+    """Quebras de nível por fundo, na mesma fonte de onde veio o preço.
+
+    As de ``fii_b3_security_history`` valem para todos; as da tabela de
+    fundos, só para os tickers lidos dela (``precos_fii``). Quebra marcada no
+    código antigo de uma troca passa ao código atual, que herdou a série.
+    """
+    from core.fii_troca_codigo import PARES_FII_CONHECIDOS
+
+    partes = [b.quebras("market.fii_b3_security_history")]
+    if de_fundos and b.tem(FUNDOS_B3):
+        q = b.quebras(FUNDOS_B3)
+        partes.append(q[q["chave"].isin(de_fundos)])
+    qb = pd.concat(partes, ignore_index=True)
+    qb["chave"] = qb["chave"].replace(PARES_FII_CONHECIDOS)
+    return {t: sorted(set(g["data"])) for t, g in qb.groupby("chave")}
+
+
 def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
     from core.backtest_liquido import IR_FII_GANHO, RastreadorIR
 
@@ -487,13 +538,7 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
     from scripts.estudo_fii_contra_ifix import periodos_com_fundo_sumido
     per["pesos_incompletos"] = periodos_com_fundo_sumido(per["coverage"].fillna(1.0))
     tickers = sorted({t for h in per["holdings_json"] for t in (h or {})})
-    px = b.ler("market.fii_b3_security_history",
-               colunas=["ticker", "trade_date", "close", "financial_volume"],
-               onde="ticker = ANY(:t) AND trade_date >= :i AND close > 0",
-               params={"t": tickers, "i": (per["decision_date"].min() - pd.Timedelta(days=40)).date()})
-    px["trade_date"] = pd.to_datetime(px["trade_date"])
-    px = (px.sort_values("financial_volume").drop_duplicates(["ticker", "trade_date"], keep="last")
-          .sort_values(["ticker", "trade_date"]))
+    px = precos_fii(b, tickers, (per["decision_date"].min() - pd.Timedelta(days=40)).date())
     precos = {t: pd.Series(g["close"].astype(float).to_numpy(), index=g["trade_date"])
               for t, g in px.groupby("ticker")}
     ob = b.ler("market.fii_metric_observations",
@@ -505,8 +550,7 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
     ob = ob.sort_values("available_at").drop_duplicates(["ticker", "metric_name", "mes"], keep="last")
     cvm = ob.pivot_table(index=["ticker", "mes"], columns="metric_name", values="value_numeric",
                          aggfunc="last")
-    qb = b.quebras("market.fii_b3_security_history")
-    quebras = {t: sorted(g["data"]) for t, g in qb.groupby("chave")}
+    quebras = quebras_fii(b, px.attrs.get("de_fundos", []))
     ifix = indice_oficial(b, "IFIX")
     xfix = diario_b3(b, "XFIX11")
 

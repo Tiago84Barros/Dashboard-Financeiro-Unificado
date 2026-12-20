@@ -34,10 +34,12 @@ DESTINO_EXCLUSOES: dict[str, tuple[str, ...]] = {
                                         "market.price_adjustment_factor"),
     "Saltos: ações B3 (COTAHIST)": ("market.b3_security_history",),
     "Saltos: FIIs B3 (COTAHIST)": ("market.fii_b3_security_history",),
+    "Saltos: fundos B3 BDI 13/14 (COTAHIST)": ("market.fundos_b3_security_history",),
     "Saltos: EUA (yfinance)": ("market_us.prices_daily",),
     "Saltos: EUA ajustado (yfinance)": ("market_us.prices_daily",),
     "Preço inválido: ações B3 (COTAHIST)": ("market.b3_security_history",),
     "Preço inválido: FIIs B3 (COTAHIST)": ("market.fii_b3_security_history",),
+    "Preço inválido: fundos B3 BDI 13/14 (COTAHIST)": ("market.fundos_b3_security_history",),
     "Preço inválido: EUA diário (yfinance)": ("market_us.prices_daily",),
     "Preço inválido: EUA mensal": ("market_us.prices_monthly",),
     "Desdobramentos B3 × COTAHIST bruto": ("market.b3_security_history",),
@@ -196,3 +198,44 @@ def plano(nome: str, data_corte: date, exclusoes: dict[str, list[dict]]) -> dict
             "fonte": t.fonte,
         }
     return out
+
+
+# --- Reaproveitar a cópia de uma versão anterior ---------------------------------
+#
+# Copiar de novo uma tabela que não mudou dobra o disco sem ganho: a
+# fii_metric_observations sozinha ocupa ~500 MB e o C: tem pouca folga. A
+# versão nova lê a cópia da versão anterior quando ela, sob o filtro NOVO,
+# tem as mesmas linhas e a mesma soma que a tabela viva. A conferência do
+# leitor (linhas e soma) continua valendo: se alguém apagar a cópia antiga,
+# as duas versões falham, nunca leem outro dado.
+
+def copias_anteriores(tabela: str, versoes: list[dict] | None = None) -> list[tuple[str, str]]:
+    """[(versão, tabela física)] das cópias de ``tabela``, versão mais nova primeiro.
+
+    ``versoes``: manifestos (padrão: os gravados em ``data/base_validada``).
+    Uma física repetida (versão que já reaproveitava) entra uma vez só.
+    """
+    if versoes is None:
+        import json
+        versoes = [json.loads(p.read_text(encoding="utf-8"))
+                   for p in sorted(V.DIR_VERSOES.glob("base_*.json"))]
+    out, vistas = [], set()
+    for m in sorted(versoes, key=lambda m: m.get("nome", ""), reverse=True):
+        t = (m.get("tabelas") or {}).get(tabela)
+        if not m.get("aprovada") or not t or not t.get("copia"):
+            continue
+        if t["fisica"] not in vistas:
+            vistas.add(t["fisica"])
+            out.append((m["nome"], t["fisica"]))
+    return out
+
+
+def copia_reaproveitavel(con, filtro: str, medida: tuple[int, str],
+                         anteriores: list[tuple[str, str]]) -> tuple[str, str] | None:
+    """A primeira cópia anterior igual à tabela viva sob ``filtro``, ou None."""
+    for versao, fisica in anteriores:
+        if not _existe(con, fisica):
+            continue
+        if V.medir(con, fisica, filtro) == tuple(medida):
+            return versao, fisica
+    return None

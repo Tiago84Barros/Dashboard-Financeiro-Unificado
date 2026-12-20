@@ -72,6 +72,22 @@ PARES_CONHECIDOS: dict[str, str] = {
     # passado de ISA Energia, Dexco e Yduqs. IGTA3 → IGTI3 fica de fora: foi
     # incorporação pela Jereissati (JPSA3), não troca de nome.
     "TRPL3": "ISAE3", "TRPL4": "ISAE4", "DTEX3": "DXCO3", "ESTC3": "YDUQ3",
+    # Conferidas em 20/12/2026 no COTAHIST, mesmo critério (o antigo para
+    # num pregão, o novo abre no seguinte, mesma classe, preço contínuo):
+    # BVMF3 25,43 (23/03/2018) → B3SA3 25,66 (26/03/2018); KROT3 10,38
+    # (10/10/2019) → COGN3 10,65; BRDT3 22,03 (21/10/2021) → VBBR3 21,51;
+    # PARC3 19,30 (02/05/2017) → WIZS3 19,50, que encadeia em WIZC3. Sem
+    # elas a régua B3 dava "sem preço" a B3SA3, COGN3, VBBR3 e WIZC3 nos
+    # anos antes da troca. MRFG3 21,12 (22/09/2025) → MBRF3 19,70 (−6,7%):
+    # a Marfrig incorporou a BRF e mudou de nome, a mesma companhia segue
+    # listada. A queda do dia da troca é de mercado (o provento de R$ 3,06
+    # veio depois, em 29–30/09/2025); o estudo que a usar herda esse dia
+    # como retorno, não como quebra. Ficam de fora,
+    # por não serem troca de código: FIBR3 → SUZB3 (incorporação da Fibria
+    # pela Suzano), SUZB5 → SUZB3 (conversão de classe) e ALSC3 → ALSO3
+    # (27,75 → 35,00, salto de 26% na fusão Aliansce Sonae).
+    "BVMF3": "B3SA3", "KROT3": "COGN3", "BRDT3": "VBBR3", "PARC3": "WIZS3",
+    "MRFG3": "MBRF3",
 }
 
 # Razão de base do adjusted_close abaixo disto é arredondamento, não base. A
