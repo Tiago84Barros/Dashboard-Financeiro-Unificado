@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from sqlalchemy import text
+
 from core.base_validada import inventario
 from core.base_validada import versao as V
 
@@ -77,9 +79,18 @@ def exclusoes_por_tabela(checagens: list[dict]) -> dict[str, list[dict]]:
     return out
 
 
-def impressoes(con, data_corte: date) -> dict[str, list]:
-    """{tabela: [linhas, soma]} de cada tabela do inventário até o corte, sem exclusões."""
-    return {t.nome: list(V.medir(con, t.nome, V.filtro_de(t, data_corte, [])))
+def _existe(con, tabela: str) -> bool:
+    return con.execute(text("select to_regclass(:t) is not null"), {"t": tabela}).scalar()
+
+
+def impressoes(con, data_corte: date) -> dict[str, list | None]:
+    """{tabela: [linhas, soma]} de cada tabela do inventário até o corte, sem exclusões.
+
+    Tabela que ainda não existe (a busca lenta das saídas EUA cria as dela)
+    fica ``None``: a validação segue e aponta a lacuna; o congelamento recusa.
+    """
+    return {t.nome: (list(V.medir(con, t.nome, V.filtro_de(t, data_corte, [])))
+                     if _existe(con, t.nome) else None)
             for t in inventario.TABELAS}
 
 
@@ -93,6 +104,10 @@ def conferir_impressoes(relatorio: dict, agora: dict[str, list]) -> None:
     if durante:
         raise V.BaseNaoValidada("a base mudou durante a validação (" + ", ".join(durante)
                                 + "): rode a validação de novo com a rotina parada")
+    faltam = sorted(t for t in agora if agora[t] is None)
+    if faltam:
+        raise V.BaseNaoValidada("tabela(s) do inventário inexistente(s) no banco: "
+                                + ", ".join(faltam))
     depois = sorted(t for t in agora if [*agora[t]] != imp["fim"].get(t))
     if depois:
         raise V.BaseNaoValidada("a base mudou desde a validação (" + ", ".join(depois)

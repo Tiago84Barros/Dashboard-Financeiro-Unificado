@@ -347,10 +347,18 @@ def julgar_saltos(saltos: pd.DataFrame, eventos: pd.DataFrame | None, n_ativos: 
     s = s.sort_values(["ticker", "date"]).reset_index(drop=True)
     # a volta de um "vai e volta" também é salto; tirado o dia errado, o
     # retorno da véspera ao dia seguinte é normal, e a volta não é quebra
-    ant = s.groupby("ticker").shift(1)
-    volta = (ant["tipo"] == "vai e volta") & ((ant["r_seguinte"] - s["r"]).abs() < 1e-9) \
-        if "r_seguinte" in s else pd.Series(False, index=s.index)
-    s = s[~volta.fillna(False)]
+    # Em sequência: só a volta de um salto que ficou é suprimida. Em
+    # [10, 100, 10, 100, 10] a primeira volta sai; o segundo 100 é outro
+    # dia errado e fica, porque a volta que o "explicaria" já saiu.
+    if "r_seguinte" in s:
+        manter, ant = [], None
+        for row in s.itertuples():
+            volta = (ant is not None and ant.ticker == row.ticker
+                     and ant.tipo == "vai e volta" and pd.notna(ant.r_seguinte)
+                     and abs(ant.r_seguinte - row.r) < 1e-9)
+            manter.append(not volta)
+            ant = None if volta else row
+        s = s[pd.Series(manter, index=s.index, dtype=bool)]
     det = {"ativos": n_ativos, "saltos": int(len(s)),
            "por_tipo": {k: int(v) for k, v in s["tipo"].value_counts().items()}}
     # Movimento extremo pode ser real (empresa em crise): mexer nele criaria

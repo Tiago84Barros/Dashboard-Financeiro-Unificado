@@ -84,9 +84,19 @@ def test_impressao_ausente_ou_mudada_recusa():
 def test_impressoes_medem_todo_o_inventario_ate_o_corte(monkeypatch):
     vistos = []
     monkeypatch.setattr(V, "medir", lambda con, f, filtro: (vistos.append((f, filtro)), (1, "0"))[1])
+    monkeypatch.setattr(K, "_existe", lambda con, t: True)
     imp = K.impressoes(None, CORTE)
     assert set(imp) == set(inventario.POR_NOME)
     assert all("2026-12-01" in filtro and "NOT" not in filtro for _, filtro in vistos)
+
+
+def test_tabela_ausente_nao_derruba_a_validacao_mas_barra_o_congelamento(monkeypatch):
+    monkeypatch.setattr(V, "medir", lambda con, f, filtro: (1, "0"))
+    monkeypatch.setattr(K, "_existe", lambda con, t: "saidas_av" not in t)
+    imp = K.impressoes(None, CORTE)
+    assert imp["market_us.saidas_av_busca"] is None
+    with pytest.raises(V.BaseNaoValidada, match="inexistente.*saidas_av_busca"):
+        K.conferir_impressoes({"impressoes": {"inicio": imp, "fim": imp}}, imp)
 
 
 def test_plano_cobre_o_inventario_com_nomes_validos():
@@ -156,3 +166,11 @@ def test_datas_olham_so_ate_o_corte_e_o_futuro_e_depois_de_hoje():
     assert len(futuras) == len(distintas)
     assert any(r.nome == "Datas: preço com data depois de hoje" and r.status == "passou"
                for r in out)
+
+
+def test_etf_e_indice_comparados_no_mesmo_ultimo_pregao():
+    import pandas as pd
+    a = pd.DataFrame({"date": pd.bdate_range("2026-11-02", "2026-12-15"), "close": 1.0})
+    b = pd.DataFrame({"date": pd.bdate_range("2026-11-02", "2026-12-18"), "close": 1.0})
+    a2, b2 = VB._ate_fim_comum(a, b)
+    assert a2["date"].max() == b2["date"].max() == pd.Timestamp("2026-12-15")

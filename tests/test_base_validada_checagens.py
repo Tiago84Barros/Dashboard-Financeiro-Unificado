@@ -339,6 +339,18 @@ def test_resultado_serializa():
     assert d["detalhes"] == {"x": 0.1, "d": "2020-01-01", "n": 3, "nan": None}
 
 
+def test_dois_vai_e_volta_seguidos_tiram_os_dois_dias_errados():
+    """[.., 100, 10, 100, 10, ..]: a volta suprimida não pode esconder o 2º erro."""
+    df = _serie("SINT3", seed=1)
+    i = df.index[100]
+    df["close"] = 10.0
+    df.loc[[i, i + 2], "close"] = 100.0
+    r = C.checar_saltos(df, None, nome="t")
+    d = df["date"]
+    assert [(k, x, a) for k, x, a, _ in r.dias] == [
+        ("SINT3", d[i].date(), "tirar"), ("SINT3", d[i + 2].date(), "tirar")]
+
+
 def test_tipo_do_salto():
     r = pd.Series([9.0, 99.0, 2.5, -0.8, -0.7])
     seguinte = pd.Series([-0.9, 0.01, 0.02, 0.0, 0.0])

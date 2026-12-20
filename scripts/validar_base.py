@@ -179,10 +179,13 @@ def eventos_b3(db: Leitor) -> pd.DataFrame:
 # --- checagens ----------------------------------------------------------------------
 
 def ck_cruzamento_b3(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    # a tabela guarda cada revisão do mesmo dia; vale a última conhecida
     a = _num(db.df("""
-        select ticker, date, close from market.historical_price_observations
+        select distinct on (ticker, date) ticker, date, close
+        from market.historical_price_observations
         where source = 'brapi_legacy_quote' and extract(day from date) <> 1
-          and close > 0 and date <= :corte""", corte=corte), "close")
+          and close > 0 and date <= :corte
+        order by ticker, date, knowledge_at desc, id desc""", corte=corte), "close")
     b = _num(db.df("""
         select h.ticker, h.trade_date as date, h.close_unitario as close
         from market.b3_security_history h
@@ -214,11 +217,22 @@ def _diario_b3(db: Leitor, ticker: str, corte: date) -> pd.DataFrame:
                       t=ticker, c=corte), "close")
 
 
-def _indice_oficial(db: Leitor, ticker: str, corte: date) -> pd.Series:
-    d = _num(db.df("select date, close from market.historical_prices where ticker = :t "
-                   "and source like 'b3_official_%%' and date <= :c order by date",
-                   t=ticker, c=corte), "close")
-    return C.retorno_total_mensal(d)
+def _indice_oficial(db: Leitor, ticker: str, corte: date) -> pd.DataFrame:
+    return _num(db.df("select date, close from market.historical_prices where ticker = :t "
+                      "and source like 'b3_official_%%' and date <= :c order by date",
+                      t=ticker, c=corte), "close")
+
+
+def _ate_fim_comum(a: pd.DataFrame, b: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Corta as duas séries na última data que ambas têm.
+
+    Sem isso, SPY até dia 15 e o índice até dia 18 dariam dois "retornos de
+    dezembro" de períodos diferentes, e o pregão a mais vira erro de rastreio.
+    """
+    if a.empty or b.empty:
+        return a, b
+    fim = min(pd.to_datetime(a["date"]).max(), pd.to_datetime(b["date"]).max())
+    return (a[pd.to_datetime(a["date"]) <= fim], b[pd.to_datetime(b["date"]) <= fim])
 
 
 def ck_etf_indice(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
@@ -228,11 +242,10 @@ def ck_etf_indice(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
         if m.etf == "SPY":
             p = _num(db.df("select date, close from market_us.prices_daily where symbol='SPY' "
                            "and date <= :c", c=corte), "close")
-            etf = C.retorno_total_mensal(p)
             fr = fred_sp500()
-            idx = C.retorno_total_mensal(fr[fr["date"] <= pd.Timestamp(corte)][["date", "close"]])
-            # o mês corrente pode estar incompleto numa das fontes
-            out.append(C.comparar_etf_indice(etf, idx, m))
+            p, fr = _ate_fim_comum(p, fr[fr["date"] <= pd.Timestamp(corte)][["date", "close"]])
+            out.append(C.comparar_etf_indice(C.retorno_total_mensal(p),
+                                             C.retorno_total_mensal(fr), m))
             continue
         prov = None
         if m.soma_proventos:
@@ -243,8 +256,11 @@ def ck_etf_indice(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
                                        f"{m.etf} distribui rendimentos e a base não tem nenhum "
                                        "provento dele: o retorno total não pode ser montado"))
                 continue
-        etf = C.retorno_total_mensal(_diario_b3(db, m.etf, corte), prov)
-        out.append(C.comparar_etf_indice(etf, _indice_oficial(db, m.indice, corte), m))
+        p, idx = _ate_fim_comum(_diario_b3(db, m.etf, corte), _indice_oficial(db, m.indice, corte))
+        if prov is not None and not p.empty:
+            prov = prov[pd.to_datetime(prov["date"]) <= pd.to_datetime(p["date"]).max()]
+        out.append(C.comparar_etf_indice(C.retorno_total_mensal(p, prov),
+                                         C.retorno_total_mensal(idx), m))
     return out
 
 
@@ -473,7 +489,7 @@ def ck_sobrevivencia(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
 
 def ck_eventos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
     series: dict[str, pd.Series] = {}
-    series["IBOV"] = _indice_oficial(db, "IBOV", corte)
+    series["IBOV"] = C.retorno_total_mensal(_indice_oficial(db, "IBOV", corte))
     series["BOVA11"] = C.retorno_total_mensal(_diario_b3(db, "BOVA11", corte))
     p = _num(db.df("select date, close from market_us.prices_daily where symbol='SPY' "
                    "and date <= :c", c=corte), "close")
