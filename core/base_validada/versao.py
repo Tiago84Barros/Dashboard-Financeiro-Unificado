@@ -66,9 +66,22 @@ def _sql_conferencia(fisica: str, filtro: str) -> str:
             f"FROM {fisica} t WHERE {filtro}")
 
 
+# ``linha::text`` depende da sessão (fuso de timestamptz, estilo de data,
+# dígitos de float). Fixados na transação da medida, a mesma linha dá a mesma
+# soma em qualquer conexão, inclusive no destino de uma migração.
+_SQL_SESSAO_CANONICA = ("SELECT set_config('TimeZone', 'UTC', true), "
+                        "set_config('DateStyle', 'ISO, MDY', true), "
+                        "set_config('IntervalStyle', 'postgres', true), "
+                        "set_config('extra_float_digits', '1', true)")
+
+
 def medir(con, fisica: str, filtro: str) -> tuple[int, str]:
-    """(linhas, soma) da tabela física sob o filtro. Só Postgres."""
+    """(linhas, soma) da tabela física sob o filtro. Só Postgres.
+
+    Fixa a serialização da sessão (só na transação corrente) antes de medir.
+    """
     from sqlalchemy import text
+    con.execute(text(_SQL_SESSAO_CANONICA))
     r = con.execute(text(_sql_conferencia(fisica, filtro))).one()
     return int(r[0]), str(r[1])
 

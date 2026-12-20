@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -45,13 +46,47 @@ def test_destinos_estao_no_inventario():
         assert set(destinos) <= set(inventario.POR_NOME)
 
 
-def test_relatorio_real_do_corte_tem_destino_para_toda_exclusao():
-    """O relatório versionado (dado público de mercado) passa pelo mapa."""
-    arq = VB.DIR_RELATORIOS / "2026-12-18.json"
-    if not arq.exists():
-        pytest.skip("relatório do corte não versionado")
-    j = json.loads(arq.read_text(encoding="utf-8"))
-    K.exclusoes_por_tabela([r for rs in j["grupos"].values() for r in rs])
+def test_toda_checagem_do_mapa_existe_no_roteiro():
+    """Nome renomeado no roteiro deixaria a exclusão sem destino: o mapa segue o código."""
+    fonte = Path(VB.__file__).read_text(encoding="utf-8")
+    for nome in [*K.DESTINO_EXCLUSOES, *K.SO_REGISTRO]:
+        assert f'"{nome}"' in fonte, nome
+
+
+def test_relatorio_sintetico_com_todos_os_destinos():
+    rel = [_chk(n, excluidos=["SINT1"]) for n in K.DESTINO_EXCLUSOES]
+    rel += [_chk(n, excluidos=["grupo"]) for n in K.SO_REGISTRO]
+    ex = K.exclusoes_por_tabela(rel)
+    esperadas = {t for ds in K.DESTINO_EXCLUSOES.values() for t in ds}
+    assert set(ex) == esperadas
+
+
+def _imp(**mudou):
+    base = {"market.dividends": [10, "1"], "market_us.prices_daily": [20, "2"]}
+    return {**base, **mudou}
+
+
+def test_impressao_igual_libera():
+    K.conferir_impressoes({"impressoes": {"inicio": _imp(), "fim": _imp()}}, _imp())
+
+
+def test_impressao_ausente_ou_mudada_recusa():
+    with pytest.raises(V.BaseNaoValidada, match="não guarda a impressão"):
+        K.conferir_impressoes({}, _imp())
+    mudou = _imp(**{"market.dividends": [11, "9"]})
+    with pytest.raises(V.BaseNaoValidada, match="durante a validação"):
+        K.conferir_impressoes({"impressoes": {"inicio": _imp(), "fim": mudou}}, mudou)
+    with pytest.raises(V.BaseNaoValidada, match="desde a validação.*market.dividends"):
+        K.conferir_impressoes({"impressoes": {"inicio": _imp(), "fim": _imp()}},
+                              {**_imp(), "market.dividends": (11, "9")})
+
+
+def test_impressoes_medem_todo_o_inventario_ate_o_corte(monkeypatch):
+    vistos = []
+    monkeypatch.setattr(V, "medir", lambda con, f, filtro: (vistos.append((f, filtro)), (1, "0"))[1])
+    imp = K.impressoes(None, CORTE)
+    assert set(imp) == set(inventario.POR_NOME)
+    assert all("2026-12-01" in filtro and "NOT" not in filtro for _, filtro in vistos)
 
 
 def test_plano_cobre_o_inventario_com_nomes_validos():

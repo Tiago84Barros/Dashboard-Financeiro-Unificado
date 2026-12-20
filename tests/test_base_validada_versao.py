@@ -232,3 +232,24 @@ def test_inventario_coerente():
         assert V._IDENT_OK.match(t.nome), t.nome
         assert t.fonte and t.uso
     assert len(inventario.POR_NOME) == len(inventario.TABELAS)
+
+
+class _ConMedida:
+    def __init__(self):
+        self.sqls = []
+
+    def execute(self, sql, *a):
+        self.sqls.append(str(sql))
+        return self
+
+    def one(self):
+        return (3, 42)
+
+
+def test_medida_fixa_a_serializacao_da_sessao():
+    """Fuso e estilo de data mudam linha::text; a medida os fixa antes de somar."""
+    con = _ConMedida()
+    assert V.medir(con, "market.dividends", "true") == (3, "42")
+    assert "TimeZone', 'UTC', true" in con.sqls[0]
+    assert "DateStyle', 'ISO, MDY', true" in con.sqls[0]
+    assert "hashtextextended" in con.sqls[1]

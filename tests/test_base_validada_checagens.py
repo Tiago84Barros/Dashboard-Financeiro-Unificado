@@ -182,6 +182,14 @@ def test_lacunas():
     assert C.checar_lacunas(cal.drop(range(100, 120)), cal, nome="t").status == C.REPROVOU
 
 
+def test_lacunas_contam_ate_o_corte_quando_a_ingestao_para_cedo():
+    cal = pd.Series(pd.bdate_range("2020-01-01", periods=1000))
+    parou = cal.iloc[:500]
+    assert C.checar_lacunas(parou, cal, nome="t").status == C.PASSOU  # sem fim: não vê
+    r = C.checar_lacunas(parou, cal, nome="t", fim=cal.iloc[-1].date())
+    assert r.status == C.REPROVOU and r.detalhes["faltam"] == 500
+
+
 # --- saltos ------------------------------------------------------------------------------
 
 def test_salto_sem_evento_vira_quebra_e_com_evento_nao():
@@ -246,6 +254,19 @@ def test_serie_dita_ajustada_mas_bruta_reprova():
     df, ev = _com_desdobramento(ajustada=False)
     r = C.checar_desdobramentos(df, ev, nome="t", serie_ajustada=True)
     assert r.status == C.REPROVOU and r.excluidos
+
+
+def test_provento_sem_preco_na_vespera_nao_passa():
+    pv = pd.DataFrame({"ticker": ["SINT3"] * 3, "date": ["2024-02-01", "2024-03-01",
+                                                         "2024-04-01"], "valor": [1.0] * 3})
+    pr = pd.DataFrame({"ticker": ["OUTR3"], "date": ["2024-01-02"], "close": [10.0]})
+    r = C.checar_proventos(pv, pr, nome="t")
+    assert r.status == C.INCONCLUSIVO and r.detalhes["sem_preco_na_vespera"] == 3
+    pr = pd.DataFrame({"ticker": ["SINT3"], "date": ["2024-03-15"], "close": [10.0]})
+    pv = pd.concat([pv] * 10, ignore_index=True)
+    pv.loc[0, "date"] = "2024-01-01"  # 1 de 30 sem preço: abaixo do teto vira aviso
+    pv.loc[1:, "date"] = "2024-04-01"
+    assert C.checar_proventos(pv, pr, nome="t").status == C.AVISO
 
 
 def test_provento_em_centavos_e_pego():

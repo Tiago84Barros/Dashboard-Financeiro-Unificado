@@ -9,7 +9,12 @@ só a regra, testada no CI com dado sintético:
 * ``SO_REGISTRO``: exclusões cuja chave não é um ativo (ficam só no
   relatório, com o motivo);
 * ``plano``: para cada tabela do inventário, de onde a versão lê (a tabela
-  viva ou a cópia no esquema ``base_validada``) e o filtro (corte + exclusões).
+  viva ou a cópia no esquema ``base_validada``) e o filtro (corte + exclusões);
+* ``impressoes`` / ``conferir_impressoes``: a validação grava a impressão
+  (linhas, soma) de cada tabela até o corte, no início e no fim da rodada; o
+  congelamento mede de novo, no mesmo retrato em que copia, e recusa se algo
+  mudou. Sem isso, um preço gravado entre a validação e o congelamento
+  entraria na versão aprovada sem ter sido checado.
 """
 from __future__ import annotations
 
@@ -70,6 +75,28 @@ def exclusoes_por_tabela(checagens: list[dict]) -> dict[str, list[dict]]:
             "(core/base_validada/congelamento.py::DESTINO_EXCLUSOES): "
             + "; ".join(sem_destino))
     return out
+
+
+def impressoes(con, data_corte: date) -> dict[str, list]:
+    """{tabela: [linhas, soma]} de cada tabela do inventário até o corte, sem exclusões."""
+    return {t.nome: list(V.medir(con, t.nome, V.filtro_de(t, data_corte, [])))
+            for t in inventario.TABELAS}
+
+
+def conferir_impressoes(relatorio: dict, agora: dict[str, list]) -> None:
+    """Recusa se a base de agora não é a que a validação viu."""
+    imp = relatorio.get("impressoes") or {}
+    if not imp.get("inicio") or not imp.get("fim"):
+        raise V.BaseNaoValidada("o relatório não guarda a impressão da base validada: "
+                                "rode a validação completa do corte de novo")
+    durante = sorted(t for t in imp["inicio"] if imp["inicio"][t] != imp["fim"].get(t))
+    if durante:
+        raise V.BaseNaoValidada("a base mudou durante a validação (" + ", ".join(durante)
+                                + "): rode a validação de novo com a rotina parada")
+    depois = sorted(t for t in agora if [*agora[t]] != imp["fim"].get(t))
+    if depois:
+        raise V.BaseNaoValidada("a base mudou desde a validação (" + ", ".join(depois)
+                                + "): valide de novo antes de congelar")
 
 
 def plano(nome: str, data_corte: date, exclusoes: dict[str, list[dict]]) -> dict[str, dict]:

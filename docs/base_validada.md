@@ -43,10 +43,10 @@ de 500 ativos.
 | `cruzamento_eua` | Idem, EUA | SPY do Yahoo × S&P 500 do FRED. |
 | `etf_indice` | O ETF anda com o índice oficial? | BOVA11 × Ibovespa, DIVO11 × IDIV, XFIX11 × IFIX, SPY × S&P 500. Retorno total mensal do ETF contra o índice menos a taxa, com diferença anual e correlação mínimas. Mês sem preço não vira um passo: o retorno sobre ele e o do mês seguinte ficam de fora. Série parada (correlação indefinida) dá `inconclusivo`, nunca `passou`. |
 | `datas` | Data sem hora, sem fuso, em dia de pregão? | Cada tabela de preço contra o calendário. A vela mensal da brapi carimbada no dia 1 é contada à parte: não é pregão. Só entra data até o corte: dado legítimo gravado depois do corte não reprova a validação. Preço com data depois de hoje reprova à parte. Provento com data ex depois do corte vira aviso. |
-| `lacunas` | Falta pregão? | BOVA11 e SPY contra o calendário de pregão, até o corte. |
+| `lacunas` | Falta pregão? | BOVA11 e SPY contra o calendário de pregão, até o corte: uma ingestão que parou cedo conta como pregão faltante. |
 | `saltos` | Há salto impossível sem evento? | Alta acima de 100% ou queda abaixo de −60% num pregão, fora da janela de um desdobramento conhecido. Cada salto ganha um tipo: "vai e volta" (cotação errada), "escala 10^n", "possível desdobramento", "salto grosseiro" ou "movimento extremo". Sai só o dia com erro, nunca o ativo (ver abaixo). |
 | `desdobramentos` | O evento aparece no preço? | B3: o COTAHIST bruto muda de nível no fator do evento. EUA: a série do Yahoo, já ajustada, não muda. |
-| `proventos` | O provento é plausível? | Valor contra o preço da véspera (teto de 50%). |
+| `proventos` | O provento é plausível? | Valor contra o preço da véspera (teto de 50%). Provento sem preço na véspera não foi checado: acima de 5% deles, a checagem é inconclusiva. |
 | `sobrevivencia` | Os ativos que saíram da bolsa estão na base? | B3: as saídas curadas em `data/b3_saidas.json` têm preço até a saída. EUA: os ativos com `is_delisted` em `market_us.assets`, com preço do Yahoo ou da busca lenta (abaixo). A data de saída dos EUA é 31/12 do primeiro ano sem relatório anual na SEC, por isso a janela é até 2 anos antes e até 92 dias depois. Base só com sobreviventes reprova. |
 | `eventos` | Eventos conhecidos aparecem? | Queda de março de 2020 e de outubro de 2008 no índice e no ETF, dentro de faixas fixadas antes. |
 | `horizonte` | O painel anual dos EUA mede 12 meses? | Mede só. A correção é de outra frente. |
@@ -100,7 +100,9 @@ aponta a vigente. Para cada tabela o manifesto guarda:
 - `fisica`: onde ler (a tabela original ou a cópia no esquema `base_validada`);
 - `filtro`: o corte por data, os ativos excluídos e os dias tirados;
 - `linhas` e `soma`: a contagem e a soma de conferência
-  (`hashtextextended` das linhas, em ordem).
+  (`hashtextextended` das linhas). A medida fixa fuso (UTC), estilo de data e
+  dígitos de float na transação, para a mesma linha dar a mesma soma em
+  qualquer conexão, inclusive no destino da migração.
 
 Tabela que muda depois de gravada (retroajuste da brapi e do Yahoo, mensal
 rederivado) é copiada. Tabela que só recebe linhas novas (COTAHIST) não é
@@ -125,6 +127,10 @@ a rodada parcial não serve). Checagem que bloqueia só passa com `--aceite`,
 cuja justificativa fica no manifesto. Cada checagem que tira ativo ou dia diz
 em que tabela a decisão vale (`core/base_validada/congelamento.py`); uma
 checagem nova que exclui algo sem esse destino faz o congelamento falhar.
+A rodada completa grava no relatório a impressão (linhas e soma até o corte)
+de cada tabela no início e no fim. O congelamento mede de novo, no mesmo
+retrato em que copia, e recusa se a base mudou durante ou depois da
+validação: dado que não foi checado não entra na versão.
 Com `--confirmo`, tudo corre numa transação: cria as cópias, confere que cada
 uma bate com a tabela viva no mesmo retrato e só então grava o manifesto e o
 `VIGENTE`. Versão já gravada não se regrava.

@@ -255,11 +255,17 @@ def checar_datas(df: pd.DataFrame, *, nome: str, data_corte: date,
     return Resultado(nome, PASSOU, f"{len(df)} datas sem hora, sem fuso, em dia útil", det)
 
 
-def checar_lacunas(datas_ativo: pd.Series, dias_uteis: pd.Series, *, nome: str) -> Resultado:
-    """Pregões do calendário que o ativo de referência não tem."""
+def checar_lacunas(datas_ativo: pd.Series, dias_uteis: pd.Series, *, nome: str,
+                   fim: date | None = None) -> Resultado:
+    """Pregões do calendário que o ativo de referência não tem.
+
+    ``fim``: até onde a série deveria ir (o corte). Sem ele, o calendário para
+    no último dia que o ativo tem, e uma ingestão que parou cedo some da conta.
+    """
     tem = set(pd.to_datetime(datas_ativo).dt.date)
     cal = pd.to_datetime(dias_uteis).dt.date
-    cal = cal[(cal >= min(tem)) & (cal <= max(tem))] if tem else cal.iloc[:0]
+    ate = fim if fim is not None else (max(tem) if tem else None)
+    cal = cal[(cal >= min(tem)) & (cal <= ate)] if tem else cal.iloc[:0]
     faltam = sorted(set(cal) - tem)
     frac = len(faltam) / max(len(cal), 1)
     det = {"pregoes_calendario": len(cal), "faltam": len(faltam),
@@ -426,6 +432,7 @@ def checar_proventos(proventos: pd.DataFrame, precos: pd.DataFrame, *, nome: str
     j = pd.merge_asof(pv[pv["valor"] > 0], pr[["ticker", "date", "close"]],
                       on="date", by="ticker", allow_exact_matches=False)
     sem_preco = int(j["close"].isna().sum())
+    frac_sem = sem_preco / max(len(j), 1)
     alto = j[j["valor"] > L.PROVENTO_MAX_FRACAO_PRECO * j["close"]]
     excl = [(r.ticker, f"provento de {r.valor:g} em {r.date.date()} é "
                        f"{r.valor / r.close:.0%} do preço da véspera ({r.close:g})")
@@ -438,8 +445,14 @@ def checar_proventos(proventos: pd.DataFrame, precos: pd.DataFrame, *, nome: str
     if frac > 0.01:
         return Resultado(nome, REPROVOU, f"{len(excl)} proventos implausíveis ({_pct(frac)})",
                          det, excl)
-    st = AVISO if excl else PASSOU
-    return Resultado(nome, st, f"{len(excl)} de {len(pv)} proventos implausíveis", det, excl)
+    # provento sem preço na véspera não foi checado: não conta como aprovado
+    if frac_sem > L.PROVENTO_SEM_PRECO_MAX_FRACAO:
+        return Resultado(nome, INCONCLUSIVO, f"{sem_preco} de {len(j)} proventos sem preço "
+                         f"na véspera ({_pct(frac_sem)}): plausibilidade não checada; "
+                         f"{len(excl)} implausíveis entre os demais", det, excl)
+    st = AVISO if excl or sem_preco else PASSOU
+    return Resultado(nome, st, f"{len(excl)} de {len(pv)} proventos implausíveis; "
+                     f"{sem_preco} sem preço na véspera", det, excl)
 
 
 # --- 6. Sobrevivência ----------------------------------------------------------

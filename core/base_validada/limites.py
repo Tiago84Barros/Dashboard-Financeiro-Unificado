@@ -118,3 +118,6 @@ HORIZONTE_MAX_FRACAO_FORA = 0.0
 MORTO_SEM_PRECO_DIAS = 365  # ativo sem preço há mais de 1 ano conta como morto
 
 PROVENTO_MAX_FRACAO_PRECO = 0.50  # provento acima de 50% do preço: suspeito
+# provento sem preço na véspera não foi checado; acima desta fração, a
+# checagem é inconclusiva (não deu para olhar não é estar certo)
+PROVENTO_SEM_PRECO_MAX_FRACAO = 0.05

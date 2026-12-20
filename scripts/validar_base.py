@@ -320,8 +320,11 @@ def ck_lacunas(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
     ini_b3, ini_us = dias_b3.min(), dias_us.min()
     b = b[(pd.to_datetime(b["date"]).dt.date >= ini_b3) & (pd.to_datetime(b["date"]).dt.date <= fim_b3)]
     s = s[(pd.to_datetime(s["date"]).dt.date >= ini_us) & (pd.to_datetime(s["date"]).dt.date <= fim_us)]
-    return [C.checar_lacunas(b["date"], dias_b3, nome="Lacunas: BOVA11 × calendário B3"),
-            C.checar_lacunas(s["date"], dias_us, nome="Lacunas: SPY × calendário NYSE")]
+    # a série tem de chegar ao corte (ou ao fim do calendário, se ele acaba antes)
+    return [C.checar_lacunas(b["date"], dias_b3, nome="Lacunas: BOVA11 × calendário B3",
+                             fim=min(corte, fim_b3)),
+            C.checar_lacunas(s["date"], dias_us, nome="Lacunas: SPY × calendário NYSE",
+                             fim=min(corte, fim_us))]
 
 
 _SQL_SALTO = """
@@ -555,7 +558,17 @@ def relatorio_md(corte: date, grupos: dict[str, list[C.Resultado]], tempos: dict
 
 # --- congelamento -------------------------------------------------------------------
 
-def _ler_relatorio(corte: date) -> list[dict]:
+def _impressao(corte: date) -> dict[str, list]:
+    """Impressão das tabelas do inventário até o corte, num retrato só."""
+    with _engine().connect() as con:
+        con = con.execution_options(isolation_level="REPEATABLE READ")
+        con.execute(text("SET TRANSACTION READ ONLY"))
+        imp = K.impressoes(con, corte)
+        con.rollback()
+    return imp
+
+
+def _ler_relatorio(corte: date) -> tuple[dict, list[dict]]:
     """Checagens do relatório COMPLETO do corte (rodada parcial não serve)."""
     arq = DIR_RELATORIOS / f"{corte}.json"
     if not arq.exists():
@@ -567,7 +580,7 @@ def _ler_relatorio(corte: date) -> list[dict]:
     faltam = set(CHECAGENS) - set(j.get("grupos", {}))
     if faltam:
         raise V.BaseNaoValidada("o relatório não tem as checagens: " + ", ".join(sorted(faltam)))
-    return [r for rs in j["grupos"].values() for r in rs]
+    return j, [r for rs in j["grupos"].values() for r in rs]
 
 
 def _aceites(itens: list[str]) -> dict[str, str]:
@@ -581,7 +594,7 @@ def _aceites(itens: list[str]) -> dict[str, str]:
 
 
 def congelar(nome: str, corte: date, aceites_txt: list[str], confirmo: bool) -> int:
-    checagens = _ler_relatorio(corte)
+    relatorio, checagens = _ler_relatorio(corte)
     aceites = _aceites(aceites_txt)
     desconhecidos = set(aceites) - {c["nome"] for c in checagens}
     if desconhecidos:
@@ -599,6 +612,8 @@ def congelar(nome: str, corte: date, aceites_txt: list[str], confirmo: bool) -> 
         if not confirmo:
             con.execute(text("SET TRANSACTION READ ONLY"))
         print(f"versão {nome}, corte {corte}" + ("" if confirmo else " — SÓ CONTAGEM, nada é gravado"))
+        # a base de agora (no retrato em que se copia) tem de ser a que foi validada
+        K.conferir_impressoes(relatorio, K.impressoes(con, corte))
         medidas = {}
         for tab, t in plano.items():
             linhas, soma = V.medir(con, tab, t["filtro"])
@@ -646,6 +661,10 @@ def main(argv=None) -> int:
         return congelar(a.congelar, a.corte, a.aceite, a.confirmo)
 
     escolhidas = [x for x in a.so.split(",") if x] or list(CHECAGENS)
+    impressoes = {}
+    if not a.so:  # só a rodada completa serve para congelar
+        print(f"[{datetime.now():%H:%M:%S}] impressão da base (início)…", flush=True)
+        impressoes["inicio"] = _impressao(a.corte)
     db = Leitor(_engine())
     ctx = {"cal_b3": dias_uteis("B3"), "cal_us": dias_uteis("NYSE")}
     grupos: dict[str, list[C.Resultado]] = {}
@@ -668,6 +687,12 @@ def main(argv=None) -> int:
                 print(f"    {r.status:<12} {r.nome}: {r.resumo}", flush=True)
     finally:
         db.fechar()
+    if not a.so:
+        print(f"[{datetime.now():%H:%M:%S}] impressão da base (fim)…", flush=True)
+        impressoes["fim"] = _impressao(a.corte)
+        if impressoes["fim"] != impressoes["inicio"]:
+            print("ATENÇÃO: a base mudou durante a validação; este relatório não serve "
+                  "para congelar", flush=True)
 
     DIR_RELATORIOS.mkdir(parents=True, exist_ok=True)
     # rodada parcial (--so) não sobrescreve o relatório completo do corte: o
@@ -675,7 +700,7 @@ def main(argv=None) -> int:
     base = DIR_RELATORIOS / (f"{a.corte}" if not a.so else f"{a.corte}.parcial")
     js = {"corte": str(a.corte), "gerado_em": datetime.now().isoformat(timespec="seconds"),
           "grupos": {g: [r.como_dict() for r in rs] for g, rs in grupos.items()},
-          "tempos_s": tempos}
+          "tempos_s": tempos, "impressoes": impressoes}
     Path(f"{base}.json").write_text(json.dumps(js, ensure_ascii=False, indent=1, default=str),
                                          encoding="utf-8")
     Path(f"{base}.md").write_text(relatorio_md(a.corte, grupos, tempos), encoding="utf-8")
