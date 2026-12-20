@@ -1,6 +1,8 @@
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
+import { SeloFonte } from "@/kit/SeloFonte"
+import { dataCompleta } from "@/lib/format"
 import { Analise } from "./Analise"
 import { buscarBase } from "./api"
 import { Dashboard } from "./Dashboard"
@@ -18,11 +20,29 @@ function conteudoAba(aba: AbaInvest) {
   return <p style={{ color: "var(--texto-suave)" }}>Esta aba não está disponível nesta versão.</p>
 }
 
+/** Origem e frescor do dado: fora do cabeçalho, mas sempre à vista no rodapé. */
+function FonteDados({ base }: { base: BaseInvest }) {
+  const { meta } = base
+  const referencia = meta.referencia ? dataCompleta(meta.referencia) : "Não informada"
+  return (
+    <details data-testid="fonte-dados" className="mt-3 rounded-lg border text-xs" style={{ borderColor: "var(--borda)" }}>
+      <summary className="cursor-pointer px-3 py-2" style={{ color: "var(--texto-suave)" }}>
+        ℹ️ Fonte dos dados: {meta.fonte_rotulo}
+      </summary>
+      <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+        <span style={{ color: "var(--texto-suave)" }}>Referência: {referencia} · Cotações: {meta.cotacoes}</span>
+        {base.selos.map((s) => <SeloFonte key={s.rotulo} rotulo={s.rotulo} tom={s.tom ?? undefined} />)}
+      </div>
+    </details>
+  )
+}
+
 function Corpo({ base }: { base: BaseInvest }) {
   return (
     <>
       <Abas rotulo="Investimentos" abas={base.abas.map((a) => ({ id: a.id, rotulo: a.rotulo, conteudo: conteudoAba(a) }))} />
       <Avisos avisos={base.avisos} />
+      <FonteDados base={base} />
     </>
   )
 }

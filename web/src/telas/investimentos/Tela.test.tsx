@@ -17,10 +17,19 @@ describe("Tela Investimentos", () => {
     render(<TelaInvestimentos />)
     await screen.findByRole("tablist")
     expect(screen.getByText("📈 Investimentos")).toBeInTheDocument()
-    expect(screen.queryByText(/Referência:/)).toBeNull()
+    expect(screen.getByRole("banner")).not.toHaveTextContent(/Referência:/)
     expect(screen.queryByText(/Carteira consolidada, proventos/)).toBeNull()
     expect(screen.queryByText(/Para importar arquivos de investimentos/)).toBeNull()
     expect(screen.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual(baseInvFixture.abas.map((a) => a.rotulo))
+  })
+
+  it("fonte, referência e selos ficam no rodapé recolhido", async () => {
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
+    render(<TelaInvestimentos />)
+    const fonte = await screen.findByTestId("fonte-dados")
+    expect(fonte).toHaveTextContent("Fonte dos dados: Dados reais")
+    expect(fonte).toHaveTextContent("Referência: ")
+    expect(fonte).toHaveTextContent(baseInvFixture.selos[0].rotulo)
   })
 
   it("aviso de proventos aparece uma vez só", async () => {

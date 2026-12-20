@@ -148,13 +148,15 @@ describe("TelaPortfolioGlobal", () => {
     expect(within(await screen.findByRole("table", { name: "Por país" })).getByText("BR")).toBeInTheDocument()
   })
 
-  it("mantém o detalhe técnico sem exibir o bloco de avisos da análise", async () => {
+  it("avisos da análise ficam fora da visão geral e aparecem em Risco e em Detalhes", async () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
     await screen.findByRole("heading", { name: "🌐 Portfólio Global" })
     expect(screen.queryByText("⚠️ Dados que faltaram nesta análise (1)")).not.toBeInTheDocument()
-    expect(screen.queryByRole("list", { name: "Avisos" })).toBeNull()
+    await abrirSecao(/Risco e estratégia/)
+    expect(screen.getByText("⚠️ Dados que faltaram nesta análise (1)")).toBeInTheDocument()
     await abrirSecao(/Detalhes/)
+    expect(screen.getByText("⚠️ Dados que faltaram nesta análise (1)")).toBeInTheDocument()
     expect(screen.getByText("Detalhe técnico")).toBeInTheDocument()
     expect(screen.getByText("Qualidade Empresas B3: cobertura 100% · 2 ativos")).toBeInTheDocument()
   })
