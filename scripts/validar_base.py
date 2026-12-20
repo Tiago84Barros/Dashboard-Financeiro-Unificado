@@ -73,15 +73,21 @@ class Leitor:
 
     def __init__(self, engine):
         self.con = engine.connect()
-        self.con.execute(text("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"))
         # disco C apertado: consulta pesada falha em vez de lotar o disco com
         # arquivo temporário (em 19/12 um GROUP BY em prices_daily derrubou o
-        # servidor com 2,4 GB livres)
+        # servidor com 2,4 GB livres). Vem antes da trava de leitura: o
+        # rollback da falha desfaria também o SET SESSION CHARACTERISTICS.
         try:
             self.con.execute(text(f"SET temp_file_limit = '{TEMP_MAX}'"))
+            self.con.commit()
         except Exception:  # noqa: BLE001 — sem superusuário, segue sem a trava
             self.con.rollback()
+        self.con.execute(text("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"))
         self.con.commit()
+        so_leitura = self.con.execute(text("show default_transaction_read_only")).scalar()
+        self.con.commit()
+        if str(so_leitura).lower() != "on":
+            raise RuntimeError("a sessão da validação não ficou só leitura")
 
     def df(self, sql: str, **params) -> pd.DataFrame:
         r = self.con.execute(text(sql), params)
@@ -653,7 +659,7 @@ def congelar(nome: str, corte: date, aceites_txt: list[str], confirmo: bool) -> 
     V.montar_manifesto(nome, corte, {}, checagens, exclusoes, aceites)
     if V.caminho(nome).exists():
         raise V.BaseNaoValidada(f"a versão {nome} já existe: versão congelada não se regrava")
-    plano = K.plano(nome, corte, exclusoes)
+    K.plano(nome, corte, exclusoes)  # recusa cedo também plano inválido
 
     with _engine().connect() as con:
         con = con.execution_options(isolation_level="REPEATABLE READ")
@@ -662,6 +668,9 @@ def congelar(nome: str, corte: date, aceites_txt: list[str], confirmo: bool) -> 
         print(f"versão {nome}, corte {corte}" + ("" if confirmo else " — SÓ CONTAGEM, nada é gravado"))
         # a base de agora (no retrato em que se copia) tem de ser a que foi validada
         K.conferir_impressoes(relatorio, K.impressoes(con, corte))
+        # dia com defeito no diário EUA vai também ao mensal derivado dele
+        exclusoes = K.com_mensal_propagado(con, exclusoes)
+        plano = K.plano(nome, corte, exclusoes)
         medidas = {}
         for tab, t in plano.items():
             linhas, soma = V.medir(con, tab, t["filtro"])

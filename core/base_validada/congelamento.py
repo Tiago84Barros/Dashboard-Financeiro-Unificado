@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import pandas as pd
 from sqlalchemy import text
 
 from core.base_validada import inventario
@@ -116,6 +117,70 @@ def conferir_impressoes(relatorio: dict, agora: dict[str, list]) -> None:
     if depois:
         raise V.BaseNaoValidada("a base mudou desde a validação (" + ", ".join(depois)
                                 + "): valide de novo antes de congelar")
+
+
+DIARIO_EUA, MENSAL_EUA = "market_us.prices_daily", "market_us.prices_monthly"
+
+
+def propagar_ao_mensal(dias_diarios: list[dict], mensal: pd.DataFrame) -> list[dict]:
+    """Leva ao mensal EUA os dias com defeito do diário.
+
+    ``prices_monthly`` é derivada do último pregão de cada mês do diário e
+    guarda ``total_return`` calculado dele; a cópia congelada não é
+    recalculada. Em quarentena, por isso:
+
+    * dia tirado que é o fim de mês do mensal: o mês sai ("tirar") e o mês
+      seguinte vira "quebra" (o retorno dele partia do preço errado);
+    * quebra de nível no diário: o primeiro mês que a contém vira "quebra".
+
+    ``mensal``: ``symbol``, ``month_end`` dos ativos afetados.
+    """
+    if not dias_diarios or mensal.empty:
+        return []
+    m = mensal.assign(month_end=pd.to_datetime(mensal["month_end"]))
+    por = {s: g["month_end"].sort_values().reset_index(drop=True) for s, g in m.groupby("symbol")}
+    out, vistos = [], set()
+
+    def add(chave, data, acao, motivo):
+        k = (chave, data, acao)
+        if k not in vistos:
+            vistos.add(k)
+            out.append({"chave": chave, "data": str(data.date()), "acao": acao,
+                        "motivo": f"do diário: {motivo}"})
+    for d in dias_diarios:
+        datas = por.get(d["chave"])
+        if datas is None or not d.get("data"):
+            continue
+        dia = pd.Timestamp(d["data"])
+        if d["acao"] == "tirar":
+            i = datas[datas == dia].index
+            if len(i):
+                add(d["chave"], dia, "tirar", d["motivo"])
+                if i[0] + 1 < len(datas):
+                    add(d["chave"], datas[i[0] + 1], "quebra",
+                        f"retorno a partir de mês tirado ({d['motivo']})")
+        elif d["acao"] == "quebra":
+            depois = datas[datas >= dia]
+            if len(depois):
+                add(d["chave"], depois.iloc[0], "quebra", d["motivo"])
+    return out
+
+
+def com_mensal_propagado(con, exclusoes: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """``exclusoes`` com os dias do diário EUA levados ao mensal (consulta o banco)."""
+    dias = [e for e in exclusoes.get(DIARIO_EUA, []) if e.get("data")]
+    if not dias:
+        return exclusoes
+    simbolos = sorted({e["chave"] for e in dias})
+    r = con.execute(text(f"select symbol, month_end from {MENSAL_EUA} "
+                         "where symbol = any(:s)"), {"s": simbolos})
+    mensal = pd.DataFrame(r.fetchall(), columns=["symbol", "month_end"])
+    extra = propagar_ao_mensal(dias, mensal)
+    if not extra:
+        return exclusoes
+    out = dict(exclusoes)
+    out[MENSAL_EUA] = list(exclusoes.get(MENSAL_EUA, [])) + extra
+    return out
 
 
 def plano(nome: str, data_corte: date, exclusoes: dict[str, list[dict]]) -> dict[str, dict]:

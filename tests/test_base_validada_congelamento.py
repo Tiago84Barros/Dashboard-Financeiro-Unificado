@@ -246,3 +246,44 @@ def test_preco_invalido_esta_no_mapa_de_destino():
     for t in ("market.b3_security_history", "market.fii_b3_security_history",
               "market_us.prices_daily", "market_us.prices_monthly"):
         assert any(t in v for k, v in K.DESTINO_EXCLUSOES.items() if k.startswith("Preço inválido"))
+
+
+def test_defeito_do_diario_eua_vai_ao_mensal():
+    mensal = pd.DataFrame({"symbol": ["X"] * 3 + ["Y"] * 2,
+                           "month_end": ["2020-01-31", "2020-02-28", "2020-03-31",
+                                         "2020-01-31", "2020-02-28"]})
+    dias = [{"chave": "X", "data": "2020-01-31", "acao": "tirar", "motivo": "vai e volta"},
+            {"chave": "X", "data": "2020-01-15", "acao": "tirar", "motivo": "meio do mês"},
+            {"chave": "Y", "data": "2020-02-10", "acao": "quebra", "motivo": "escala"}]
+    out = {(e["chave"], e["data"], e["acao"]) for e in K.propagar_ao_mensal(dias, mensal)}
+    assert out == {("X", "2020-01-31", "tirar"), ("X", "2020-02-28", "quebra"),
+                   ("Y", "2020-02-28", "quebra")}
+
+
+def test_leitor_fica_so_leitura_mesmo_sem_temp_file_limit():
+    class Con:
+        def __init__(self):
+            self.sqls, self.ro = [], "off"
+
+        def execute(self, sql):
+            s = str(sql)
+            self.sqls.append(s)
+            if "temp_file_limit" in s:
+                raise PermissionError("sem permissão")
+            if "READ ONLY" in s:
+                self.ro = "on"
+            return self
+
+        def scalar(self):
+            return self.ro
+
+        def rollback(self):
+            self.ro = "off"  # o rollback desfaz o que a transação mudou
+
+        def commit(self):
+            pass
+
+    con = Con()
+    VB.Leitor(type("E", (), {"connect": lambda s: con})())
+    assert con.ro == "on"
+    assert con.sqls.index(next(s for s in con.sqls if "READ ONLY" in s)) > 0
