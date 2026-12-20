@@ -272,7 +272,9 @@ def retornos_b3(b: LeitorBase, safras: list[int], info: dict,
     elif proventos == "bruto":
         prov = banco
     eventos: dict = {}
-    sel = (d1["k"] - 1.0).abs() > 1e-9
+    # O dia de salto sem evento (ret vazio) também tem k ≠ 1, mas é sintético:
+    # só para a posição ficar parada. Não é evento de ações e não desajusta.
+    sel = ((d1["k"] - 1.0).abs() > 1e-9) & d1["ret"].notna()
     for i, dia, k in zip(d1.loc[sel, "id"], d1.loc[sel, "data"], d1.loc[sel, "k"]):
         eventos.setdefault(i, []).append((pd.Timestamp(dia).date(), float(k)))
     ex = pd.to_datetime(banco["ex_date"], errors="coerce").fillna(
@@ -286,7 +288,28 @@ def retornos_b3(b: LeitorBase, safras: list[int], info: dict,
     # 2ª passada com os proventos de base conhecida.
     diario = cr.calcular(pregoes, prov, ids, depois, componentes=True)
     diario["data"] = pd.to_datetime(diario["data"])
-    diario = diario.sort_values(["id", "data"])
+    diario = diario.sort_values(["id", "data"]).reset_index(drop=True)
+    # Gêmeo da quebra do FII: quebra de nível da base congelada que o motor
+    # não explicou como evento (k = 1, ret cheio) tem retorno falso. O
+    # primeiro pregão na data da quebra ou depois fica parado (ret vazio e k
+    # que mantém a posição), como o motor faz no salto sem evento.
+    qb = b.quebras("market.b3_security_history")
+    neutras = []
+    for t, dq in zip(qb["chave"], qb["data"]):
+        idt = ids.get(str(t).strip().upper())
+        if idt is None:
+            continue
+        g = diario[(diario["id"] == idt) & (diario["data"] >= dq)]
+        if g.empty:
+            continue
+        i = g.index[0]
+        if i == 0 or diario.at[i - 1, "id"] != idt:
+            continue
+        if abs(diario.at[i, "k"] - 1.0) <= 1e-9 and pd.notna(diario.at[i, "ret"]):
+            diario.at[i, "k"] = diario.at[i - 1, "preco"] / diario.at[i, "preco"]
+            diario.at[i, "ret"] = np.nan
+            neutras.append({"ticker": str(t), "data": str(pd.Timestamp(dq).date())})
+    info["quebras_neutralizadas"] = neutras
     por_id = {i: g for i, g in diario.groupby("id")}
     tol = pd.Timedelta(days=ce.TOLERANCIA_PONTA_DIAS)
 
@@ -454,6 +477,8 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
     ob = ob.sort_values("available_at").drop_duplicates(["ticker", "metric_name", "mes"], keep="last")
     cvm = ob.pivot_table(index=["ticker", "mes"], columns="metric_name", values="value_numeric",
                          aggfunc="last")
+    qb = b.quebras("market.fii_b3_security_history")
+    quebras = {t: sorted(g["data"]) for t, g in qb.groupby("chave")}
     ifix = indice_oficial(b, "IFIX")
     xfix = diario_b3(b, "XFIX11")
 
@@ -470,18 +495,23 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
         except KeyError:
             return None
 
-    eventos, sem_rend, sem_preco = [], 0, 0
+    eventos, sem_rend, sem_preco, cruzou_quebra = [], 0, 0, []
     ir = RastreadorIR(IR_FII_GANHO)
     linhas = []
     for _, row in per.iterrows():
         ini, fim = row["decision_date"], row["execution_date"]
         h = dict(row["holdings_json"] or {})
         if not h:
-            ir.rebalancear({})
+            # Zerar a carteira realiza o ganho da trajetória NOVA: o IR é o do
+            # rastreador daqui, não o da rodada (que não está gravado à parte).
+            # Caixa ao CDI do período (a rodada usou a Selic do cenário).
+            imposto = ir.rebalancear({})
+            cx = fator_cdi(cdi, ini, fim)
+            novo = (np.nan if cx is None else cx) - float(row["turnover"]) * CUSTO_FII - imposto
             linhas.append({"decisao": ini, "execucao": fim, "caixa": True,
                            "antigo": float(row["portfolio_return"]),
-                           "novo": float(row["portfolio_return"]), "bruto": None,
-                           "novo_renormalizado": float(row["portfolio_return"]),
+                           "novo": novo, "bruto": None, "ir": imposto,
+                           "novo_renormalizado": novo,
                            "cobertura": None, "sem_preco": []})
             continue
         tot, renda, pr = {}, {}, {}
@@ -497,6 +527,13 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
                 if n0 and n1 and abs(math.log((n1 / n0) / razao)) < math.log(1 + FOLGA_NAV):
                     k = n0 / n1
                     eventos.append({"ticker": t, "mes": str(fim.to_period("M")), "fator": k})
+            # Quebra de nível da base congelada no intervalo e o PL não explicou:
+            # o retorno de preço que a atravessa é falso (docs/base_validada.md).
+            # A posição fica parada no preço, como o motor B3 faz no salto sem
+            # evento; o rendimento da CVM continua.
+            if k == 1.0 and any(ini < q <= fim for q in quebras.get(t, [])):
+                k = p0 / p1
+                cruzou_quebra.append({"ticker": t, "mes": str(fim.to_period("M"))})
             mes = fim.to_period("M")
             try:
                 rend = float(cvm.loc[(t, mes), "dy_patrimonial_mes"]) * float(cvm.loc[(t, mes), "nav_per_share"])
@@ -536,6 +573,7 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
     return {
         "periodos": int(len(df)), "periodos_comparaveis": int(len(ok)),
         "eventos_de_cota": eventos, "posicoes_sem_preco": sem_preco,
+        "posicoes_em_quebra_de_nivel": cruzou_quebra,
         "posicoes_sem_rendimento_cvm": sem_rend,
         "cobertura_media": float(df["cobertura"].dropna().mean()),
         "aa": {"antigo": anual(ok["antigo"]), "novo": anual(ok["novo"]),
