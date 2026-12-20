@@ -77,3 +77,9 @@ def test_buscar_monta_a_consulta_sem_rede():
     df = B.buscar("ABC", "chave-falsa", abrir=abrir)
     assert isinstance(df, pd.DataFrame) and len(df) == 1
     assert "TIME_SERIES_MONTHLY_ADJUSTED" in pedidos[0] and "symbol=ABC" in pedidos[0]
+
+
+def test_resposta_nao_reconhecida_nao_vira_sem_dado():
+    with pytest.raises(ValueError, match="não reconhecida"):
+        B.ler_resposta({})
+    assert B.ler_resposta({"Monthly Adjusted Time Series": {}}).empty

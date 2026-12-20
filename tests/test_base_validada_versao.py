@@ -262,3 +262,15 @@ def test_preco_faltante_nao_vira_retorno_zero():
     r = V.retorno_sem_quebra(df, pd.DataFrame(columns=["chave", "data"]),
                              chave="t", data="d", preco="p")
     assert r.isna().all()
+
+
+def test_quebra_em_dia_tirado_passa_ao_pregao_seguinte():
+    # bruto [10, 100, 100] dá quebra no dia 2; ajustado [10, 100, 10] dá
+    # tirar no mesmo dia. Tirado o dia 2, o retorno do dia 3 cruza a quebra.
+    df = pd.DataFrame({"t": ["X", "X"], "d": pd.to_datetime(["2020-01-01", "2020-01-03"]),
+                       "p": [10.0, 100.0]})
+    q = V.quebras_de([{"chave": "X", "data": "2020-01-02", "acao": "quebra", "motivo": "m"}])
+    r = V.retorno_sem_quebra(df, q, chave="t", data="d", preco="p")
+    assert r.isna().all()
+    # sem a quebra, o mesmo par daria +900%
+    assert V.retorno_sem_quebra(df, q.iloc[0:0], chave="t", data="d", preco="p").iloc[1] == 9.0

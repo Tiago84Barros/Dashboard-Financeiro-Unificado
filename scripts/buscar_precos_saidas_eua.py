@@ -104,7 +104,13 @@ def ler_resposta(js: dict) -> pd.DataFrame:
     """
     if "Information" in js or "Note" in js:
         raise CotaEsgotada(str(js.get("Information") or js.get("Note"))[:200])
-    serie = js.get("Monthly Adjusted Time Series")
+    if "Error Message" in js:  # código que a fonte não conhece: desfecho definitivo
+        return pd.DataFrame()
+    if "Monthly Adjusted Time Series" not in js:
+        # resposta que não se reconhece não é "sem dado": levanta, e o ativo
+        # fica na fila para a rodada seguinte em vez de gravar sem_dado
+        raise ValueError(f"resposta não reconhecida: chaves {sorted(js)[:5]}")
+    serie = js["Monthly Adjusted Time Series"]
     if not serie:
         return pd.DataFrame()
     linhas = []

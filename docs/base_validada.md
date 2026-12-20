@@ -72,6 +72,7 @@ versão trata o dia.
 |---|---|
 | vai e volta | **tirar**: a linha do dia sai. O retorno passa a ir da véspera ao dia seguinte, que é o certo. A volta, no pregão seguinte, não é marcada. |
 | escala 10^n, salto grosseiro, possível desdobramento | **quebra**: o nível muda e fica. Nenhum dia está errado, mas o retorno daquele dia é falso. A linha fica; o retorno daquele dia vira vazio (NaN). |
+| quebra num dia que outra checagem tirou | a quebra passa ao primeiro pregão que ficou: o retorno que atravessa a mudança de nível vira vazio (NaN). |
 | movimento extremo | nada: pode ser real (crise, falta de liquidez). Fica na base e no relatório. |
 
 A marca vale para a tabela em que o salto foi achado (o detalhe `tabela` do

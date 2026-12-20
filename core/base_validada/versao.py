@@ -127,15 +127,24 @@ def retorno_sem_quebra(df: pd.DataFrame, quebras: pd.DataFrame, *, chave: str,
     Tirado o dia errado, o retorno pula dele: vai da véspera ao dia seguinte,
     que é o certo. Na quebra o nível muda e fica; o retorno do dia é falso e
     vira NaN, e o resto da série segue.
+
+    A quebra vale para o retorno que a atravessa, não só para o da data
+    exata: se outra checagem tirou o dia da quebra, o retorno do pregão
+    seguinte que ficou (que cruza a mudança de nível) é que vira NaN.
     """
     d = df.sort_values([chave, data])
     # fill_method=None: preço faltante não vira retorno zero seguido de um
     # retorno de dois pregões apresentado como diário
     r = d.groupby(chave)[preco].pct_change(fill_method=None)
-    if not quebras.empty:
-        ch = pd.MultiIndex.from_arrays([d[chave], pd.to_datetime(d[data])])
-        alvo = pd.MultiIndex.from_arrays([quebras["chave"], quebras["data"]])
-        r[ch.isin(alvo)] = float("nan")
+    if not quebras.empty and not d.empty:
+        dt = pd.to_datetime(d[data])
+        lado = pd.DataFrame({"chave": d[chave].to_numpy(), "ate": dt.to_numpy(),
+                             "de": dt.groupby(d[chave]).shift(1).to_numpy(),
+                             "i": d.index})
+        q = quebras.rename(columns={"data": "dq"})
+        m = lado.merge(q, on="chave")
+        cruza = m[(m["dq"] <= m["ate"]) & (m["de"].isna() | (m["de"] < m["dq"]))]
+        r[r.index.isin(cruza["i"])] = float("nan")
     return r.reindex(df.index)
 
 
