@@ -256,27 +256,88 @@ def test_serie_dita_ajustada_mas_bruta_reprova():
     assert r.status == C.REPROVOU and r.excluidos
 
 
-def test_provento_sem_preco_na_vespera_nao_passa():
-    pv = pd.DataFrame({"ticker": ["SINT3"] * 3, "date": ["2024-02-01", "2024-03-01",
-                                                         "2024-04-01"], "valor": [1.0] * 3})
-    pr = pd.DataFrame({"ticker": ["OUTR3"], "date": ["2024-01-02"], "close": [10.0]})
+def test_provento_com_buraco_na_serie_nao_passa():
+    """Dentro do período do ativo, provento sem véspera recente não foi checado."""
+    pr = pd.DataFrame({"ticker": ["SINT3"] * 2, "date": ["2020-01-02", "2024-03-15"],
+                       "close": [10.0, 10.0]})
+    pv = pd.DataFrame({"ticker": ["SINT3"] * 3, "date": ["2023-02-01", "2023-03-01",
+                                                         "2023-04-01"], "valor": [1.0] * 3})
     r = C.checar_proventos(pv, pr, nome="t")
     assert r.status == C.INCONCLUSIVO and r.detalhes["sem_preco_na_vespera"] == 3
-    pr = pd.DataFrame({"ticker": ["SINT3"], "date": ["2024-03-15"], "close": [10.0]})
-    pv = pd.concat([pv] * 10, ignore_index=True)
-    pv.loc[0, "date"] = "2024-01-01"  # 1 de 30 sem preço: abaixo do teto vira aviso
-    pv.loc[1:, "date"] = "2024-04-01"
-    assert C.checar_proventos(pv, pr, nome="t").status == C.AVISO
+    pv = pd.concat([pv] + [pv.assign(date="2024-04-01")] * 20, ignore_index=True)
+    r = C.checar_proventos(pv, pr, nome="t")  # 3 de 63 sem véspera: abaixo do teto
+    assert r.status == C.AVISO and r.detalhes["checados"] == 60
 
 
-def test_provento_em_centavos_e_pego():
+def test_provento_fora_do_alcance_e_contado_a_parte():
+    """Sem preço algum, antes do primeiro ou depois da saída: não entra em
+    retorno nenhum; fica contado, não vira aprovado nem sem preço."""
+    pr = pd.DataFrame({"ticker": ["SINT3"] * 2, "date": ["2020-01-02", "2021-01-04"],
+                       "close": [10.0, 10.0]})
+    pv = pd.DataFrame({"ticker": ["SINT3", "SINT3", "SINT3", "OUTR3", "SINT3"],
+                       "date": ["2019-06-03", "2020-01-02", "2023-05-02", "2022-01-03",
+                                "2021-02-01"],
+                       "valor": [1.0, 1.0, 1.0, 1.0, 1.0]})
+    r = C.checar_proventos(pv, pr, nome="t")
+    fora = r.detalhes["fora_do_alcance"]
+    assert fora == {"ativo_sem_preco": 1, "ativos_sem_preco": 1,
+                    "antes_do_primeiro_preco": 2, "depois_do_ultimo_preco": 1}
+    # o de 2021-02-01 é logo depois do último preço: checado contra ele
+    assert r.detalhes["checados"] == 1 and r.detalhes["sem_preco_na_vespera"] == 0
+    assert r.status == C.AVISO and "fora do alcance" in r.resumo
+
+
+def test_alcance_informado_separa_saida_de_buraco():
+    """EUA passa só as vésperas; o período do ativo vem à parte."""
+    vesp = pd.DataFrame({"ticker": ["SINT"], "date": ["2020-01-02"], "close": [10.0]})
+    pv = pd.DataFrame({"ticker": ["SINT"], "date": ["2022-06-01"], "valor": [1.0]})
+    viva = pd.DataFrame({"ticker": ["SINT"], "primeiro": ["2019-01-02"],
+                         "ultimo": ["2024-12-31"]})
+    assert C.checar_proventos(pv, vesp, nome="t", alcance=viva).detalhes[
+        "sem_preco_na_vespera"] == 1
+    morta = viva.assign(ultimo="2020-01-02")
+    r = C.checar_proventos(pv, vesp, nome="t", alcance=morta)
+    assert r.detalhes["fora_do_alcance"]["depois_do_ultimo_preco"] == 1
+
+
+def test_provento_em_centavos_sai_pelo_dia_nao_pelo_ativo():
     precos = _serie("AAAA3", preco=10)
-    pv = pd.DataFrame({"ticker": ["AAAA3"] * 3,
-                       "date": [precos["date"].iloc[50], precos["date"].iloc[100],
-                                precos["date"].iloc[150]],
-                       "valor": [0.2, 25.0, 0.2]})
+    d = [precos["date"].iloc[k] for k in (50, 100, 150)]
+    pv = pd.DataFrame({"ticker": ["AAAA3"] * 3, "date": d, "valor": [0.2, 25.0, 0.2]})
     r = C.checar_proventos(pv, precos, nome="t")
-    assert r.status == C.REPROVOU and len(r.excluidos) == 1
+    assert r.status == C.REPROVOU and not r.excluidos
+    assert [(c, pd.Timestamp(x), a) for c, x, a, _ in r.dias] == [("AAAA3", d[1], "tirar")]
+
+
+def test_provento_implausivel_raro_vira_aviso_e_dia_tirado():
+    precos = _serie("AAAA3", preco=10)
+    pv = pd.DataFrame({"ticker": ["AAAA3"] * 200, "date": precos["date"].iloc[60:260].values,
+                       "valor": [0.1] * 200})
+    pv.loc[[10, 11], "valor"] = 0.0  # mesmo cálculo para não positivo
+    pv.loc[50, "valor"] = 90.0
+    r = C.checar_proventos(pv, precos, nome="t")
+    assert r.status == C.REPROVOU  # 3 de 200 > 1%
+    pv.loc[[10, 11], "valor"] = 0.1
+    r = C.checar_proventos(pv, precos, nome="t")
+    assert r.status == C.AVISO and len(r.dias) == 1 and r.dias[0][2] == "tirar"
+
+
+def test_preco_do_codigo_antigo_serve_ao_provento_do_novo():
+    """Troca de código: o provento regravado no código novo acha a véspera
+    no pregão do código velho, e o velho guarda os pregões dele."""
+    pr = pd.DataFrame({"ticker": ["VELH4", "VELH4", "NOVO4"],
+                       "date": ["2020-01-02", "2021-01-04", "2021-01-04"],
+                       "close": [10.0, 11.0, 11.5]})
+    pv = pd.DataFrame({"ticker": ["NOVO4", "VELH4"], "date": ["2020-06-01", "2020-06-01"],
+                       "valor": [1.0, 1.0]})
+    sem = C.checar_proventos(pv, pr, nome="t")
+    assert sem.detalhes["fora_do_alcance"]["antes_do_primeiro_preco"] == 1
+    junto = C.precos_com_codigo_antigo(pr, {"VELH4": "NOVO4"})
+    r = C.checar_proventos(pv, junto, nome="t")
+    assert r.detalhes["checados"] == 2 and r.status == C.PASSOU
+    # no dia que os dois têm, vale o código atual; o antigo segue inteiro
+    assert junto[junto["ticker"] == "NOVO4"].sort_values("date")["close"].tolist() == [10.0, 11.5]
+    assert (junto["ticker"] == "VELH4").sum() == 2
 
 
 # --- sobrevivência -------------------------------------------------------------------------
