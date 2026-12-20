@@ -444,3 +444,13 @@ def test_preco_invalido_sai_da_versao_e_nao_some_calado():
     r = C2.checar_precos_invalidos(ruins, 3, nome="x")
     assert r.status == C2.AVISO and [d[2] for d in r.dias] == ["tirar", "tirar"]
     assert r.detalhes["vazios"] == 1
+
+
+def test_fred_api_oficial_le_observacoes_e_descarta_ponto():
+    from scripts import validar_base as vb
+
+    bruto = ('{"observations": [{"date": "2020-03-02", "value": "3090.23"},'
+             ' {"date": "2020-03-03", "value": "."}]}')
+    f = vb.fred_sp500_de_json(bruto)
+    assert list(f.columns) == ["date", "close"] and len(f) == 2
+    assert pd.to_numeric(f["close"], errors="coerce").notna().sum() == 1
