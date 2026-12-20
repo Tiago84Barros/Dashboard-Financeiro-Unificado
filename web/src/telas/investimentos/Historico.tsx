@@ -241,14 +241,21 @@ function Resultado({ d, tipoGrafico }: { d: ProventosAtivo; tipoGrafico: string 
   return (
     <div className="mt-3">
       {tipoGrafico === "linhas" ? (
-        <GraficoLinha rotulo="Proventos por ativo" dados={dados} categoria="periodo" series={series} />
+        <GraficoLinha rotulo="Proventos por ativo" dados={dados} categoria="periodo" series={series} legendaCompacta />
       ) : (
-        <GraficoBarras rotulo="Proventos por ativo" dados={dados} categoria="periodo" series={series} empilhado={tipoGrafico === "empilhado"} />
+        <GraficoBarras rotulo="Proventos por ativo" dados={dados} categoria="periodo" series={series} empilhado={tipoGrafico === "empilhado"} legendaCompacta />
       )}
-      <div className="mt-3">
-        <Tabela rotulo="Ranking dos pagadores" colunas={colunas} linhas={d.ranking} idLinha={(l) => l.ativo} />
-      </div>
       <p className="mt-2 text-xs" style={suave}>{d.legenda}</p>
+      {/* A tabela por ativo fica fechada: o gráfico já mostra a comparação e a
+          tabela abre só quando o usuário quer ver os números. */}
+      {d.ranking.length > 0 && (
+        <details className="mt-3 rounded-xl border p-3" style={{ borderColor: "var(--borda)" }}>
+          <summary className="cursor-pointer text-sm font-semibold">Ver tabela por ativo ({d.ranking.length})</summary>
+          <div className="mt-3">
+            <Tabela rotulo="Ranking dos pagadores" colunas={colunas} linhas={d.ranking} idLinha={(l) => l.ativo} />
+          </div>
+        </details>
+      )}
     </div>
   )
 }

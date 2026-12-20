@@ -3,6 +3,7 @@ import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
 import type { Serie } from "./GraficoBarras"
+import { LEGENDA_COMPACTA } from "./legenda"
 import { type ExtraTooltip, TooltipMoeda } from "./TooltipMoeda"
 
 interface Props {
@@ -17,9 +18,11 @@ interface Props {
   extrasTooltip?: ExtraTooltip[]
   /** Linha horizontal tracejada de referência (ex.: a volatilidade do IFIX), com rótulo. */
   referencia?: { valor: number; rotulo: string; cor?: string }
+  /** Legenda menor (letra e quadradinho), para gráficos com muitas séries. */
+  legendaCompacta?: boolean
 }
 
-export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, altura = 300, extrasTooltip, referencia }: Props) {
+export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, altura = 300, extrasTooltip, referencia, legendaCompacta = false }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -30,7 +33,7 @@ export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moed
           <XAxis dataKey={categoria} stroke="var(--texto-suave)" />
           <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
-          <Legend />
+          <Legend {...(legendaCompacta ? LEGENDA_COMPACTA : {})} />
           {referencia && (
             <ReferenceLine y={referencia.valor} ifOverflow="extendDomain" strokeDasharray="6 4" stroke={referencia.cor ?? "var(--texto-suave)"}
                            label={{ value: referencia.rotulo, fill: referencia.cor ?? "var(--texto-suave)", position: "insideTopRight" }} />
