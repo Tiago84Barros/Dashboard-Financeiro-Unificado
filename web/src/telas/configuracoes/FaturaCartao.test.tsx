@@ -44,11 +44,12 @@ function escolherArquivo(nome = "fatura_2026-12-10.csv", conteudo = "a;b\n1;2\n"
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Fatura do cartão", () => {
-  it("antes do arquivo mostra contas, vencimento padrão e o recado; não grava nada", async () => {
+  it("antes do arquivo mostra contas e vencimento padrão, com o botão de anexar destacado; não grava nada", async () => {
     const api = mockarGravacao({ fatura: tela }, () => ({ corpo: {} }))
     render(<FaturaCartao />)
-    expect(await screen.findByText("Selecione uma fatura CSV para visualizar a prévia e importar.")).toBeInTheDocument()
-    expect(screen.getByLabelText("Vencimento da fatura")).toHaveValue("2026-12-10")
+    expect(await screen.findByLabelText("Vencimento da fatura")).toHaveValue("2026-12-10")
+    expect(screen.queryByText("Selecione uma fatura CSV para visualizar a prévia e importar.")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Arquivo CSV da fatura").className).toContain("file:bg-[var(--cor-info)]")
     expect(within(screen.getByLabelText("Conta do cartão")).getAllByRole("option").map((o) => o.textContent))
       .toEqual(["Cartão Teste Um", "Cartão Teste Dois"])
     expect(screen.queryByRole("button", { name: "Importar fatura" })).not.toBeInTheDocument()

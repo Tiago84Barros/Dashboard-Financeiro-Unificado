@@ -4,7 +4,6 @@
  * os arquivos de investimentos (B3, Tesouro Direto e Nomad) gravam pela web.
  */
 import { Abas } from "@/kit/Abas"
-import { estiloSuave } from "./estilos"
 import { ExtratoBancario } from "./ExtratoBancario"
 import { ExtratoCnpj } from "./ExtratoCnpj"
 import { FaturaCartao } from "./FaturaCartao"
@@ -13,9 +12,6 @@ import { Investimentos } from "./Investimentos"
 export function AtualizacaoApp() {
   return (
     <>
-      <p className="mb-3 text-sm" style={estiloSuave}>
-        Suba o arquivo, confira a prévia e só então grave. Nada é gravado antes do botão de importar.
-      </p>
       <Abas rotulo="Atualização de dados" nome="subaba" abas={[
         {
           id: "controle", rotulo: "💳 Controle Financeiro", conteudo: (
