@@ -35,7 +35,8 @@ from core.dashboard_geral_calc import (
     tom_taxa,
     top5_pct,
 )
-from core.financeiro import get_visao_geral_estrita as get_visao_geral, patrimonio_investido_confiavel
+from core.financeiro import get_visao_geral_estrita as get_visao_geral
+from core.financeiro import patrimonio_investido_confiavel
 from core.investimentos import (
     get_carteira,
     get_cashflow_mensal_estrito,

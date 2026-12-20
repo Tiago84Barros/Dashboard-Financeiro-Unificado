@@ -46,7 +46,6 @@ import pandas as pd
 
 import core.b3_geracao_carga as carga
 import core.b3_geracao_runner as runner
-from api.progresso_portfolio import Progresso
 import core.b3_nota_fatores as nf
 import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
@@ -57,6 +56,7 @@ from api.comum import TelaIndisponivel, proteger_logger
 from api.empresas_americanas_criacao import _com_cache, _do_cache, _guardar
 from api.empresas_b3_payload import MERCADO, _reserva, _selo, conferir_volta_do_armazem
 from api.investimentos_payload import _json_seguro
+from api.progresso_portfolio import Progresso
 from core import b3_carteira_gravacao as _bgr
 from core import b3_paineis
 from core.b3_precos_mensais import precos_mensais_do_armazem, texto_fonte_precos

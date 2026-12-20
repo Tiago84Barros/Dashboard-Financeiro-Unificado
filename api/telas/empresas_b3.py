@@ -4,13 +4,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
-from api.progresso_portfolio import consultar
 from api.empresas_b3_avaliacao import montar_avaliacao
 from api.empresas_b3_carteira20 import montar_carteira20
 from api.empresas_b3_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_b3_payload import buscar_empresa, montar_empresa, montar_setores
 from api.empresas_b3_score import montar_score
 from api.empresas_b3_trajetoria import montar_trajetoria
+from api.progresso_portfolio import consultar
 from api.relatorio_analista import montar as montar_relatorio
 from api.telas.empresas_americanas import _controles
 from core.empresas_por_setor import TAMANHO_PAGINA

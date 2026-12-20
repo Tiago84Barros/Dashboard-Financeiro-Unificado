@@ -4,7 +4,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
-from api.progresso_portfolio import acompanhar, consultar
 from api.empresas_americanas_avaliacao import montar_avaliacao
 from api.empresas_americanas_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_americanas_dossie import montar_dossie
@@ -15,6 +14,7 @@ from api.empresas_americanas_payload import (
 )
 from api.empresas_americanas_trajetoria import montar_trajetoria
 from api.empresas_americanas_validacao import montar_validacao
+from api.progresso_portfolio import acompanhar, consultar
 from api.relatorio_analista import montar as montar_relatorio
 from core.empresas_por_setor import TAMANHO_PAGINA
 

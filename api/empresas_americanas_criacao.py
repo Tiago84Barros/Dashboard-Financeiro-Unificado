@@ -43,8 +43,8 @@ import core.revisao_carteira as revisao
 import core.trajetoria_macro as tm
 import core.us_data as us
 from api.empresas_americanas_payload import MERCADO, _selo
-from api.progresso_portfolio import etapa
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
+from api.progresso_portfolio import etapa
 from core.carteira_salva_resumo import resumo_da_carteira_salva
 from core.market_companies import translate_us_industry
 from core.us_portfolio_creation import params_to_dict
