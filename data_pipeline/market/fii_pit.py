@@ -177,7 +177,7 @@ def _load_fita_mensal(conn) -> pd.DataFrame:
     """), conn)
     fita["date"] = pd.to_datetime(fita["trade_date"]) + pd.offsets.MonthEnd(0)
     fita["close"] = pd.to_numeric(fita["close"], errors="coerce")
-    return fita[["ticker", "date", "close"]]
+    return _fita_no_codigo_atual(fita[["ticker", "date", "close"]])
 
 
 def _load_fita_diaria(conn) -> pd.DataFrame:
@@ -196,7 +196,23 @@ def _load_fita_diaria(conn) -> pd.DataFrame:
     """), conn)
     fita["trade_date"] = pd.to_datetime(fita["trade_date"]).dt.normalize()
     fita["financial_volume"] = pd.to_numeric(fita["financial_volume"], errors="coerce")
-    return fita
+    return (_fita_no_codigo_atual(fita.rename(columns={"trade_date": "date"}))
+            .rename(columns={"date": "trade_date"}))
+
+
+def _fita_no_codigo_atual(fita: pd.DataFrame) -> pd.DataFrame:
+    """Fita com o passado do codigo antigo de um FII copiado para o atual.
+
+    Na troca de codigo (``core.fii_troca_codigo``) a fita da B3 deixa o
+    passado no codigo velho, mas ``market.historical_prices``, os proventos e
+    os informes ja estao todos no codigo atual. Sem a copia, o fundo ficava
+    sem fita antes da troca: k sem confirmacao e sem liquidez PIT naqueles
+    meses. No mes (ou pregao) dos dois codigos vale o atual. Mesma uniao da
+    remedicao (``scripts/estudo_remedicao_cotahist_b3_fii.precos_fii``).
+    """
+    from core.fii_troca_codigo import unir_codigo_antigo
+    return (unir_codigo_antigo(fita).sort_values(["ticker", "date"], kind="stable")
+                                   .reset_index(drop=True))
 
 
 def _vpa_mensal(observations: pd.DataFrame | None) -> pd.DataFrame:
