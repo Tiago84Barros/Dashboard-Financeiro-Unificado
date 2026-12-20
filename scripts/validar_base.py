@@ -26,6 +26,7 @@ dado sintético); aqui só se busca o dado real e se chama cada checagem.
 from __future__ import annotations
 
 import argparse
+import http.client
 import io
 import json
 import sys
@@ -135,12 +136,15 @@ def fred_sp500() -> pd.DataFrame:
     global _FRED
     if _FRED is None:
         req = urllib.request.Request(FRED_SP500, headers={"User-Agent": "validar-base/1.0"})
-        for tentativa in range(4):  # o FRED devolve 403 de vez em quando
+        # o FRED devolve 403, estoura o tempo ou fecha a conexão de vez em
+        # quando: só a rodada completa congela, e uma falha passageira dele
+        # obriga a refazer tudo
+        for tentativa in range(4):
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
                     bruto = r.read().decode("utf-8")
                 break
-            except urllib.error.HTTPError:
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException):
                 if tentativa == 3:
                     raise
                 time.sleep(15 * (tentativa + 1))
@@ -465,12 +469,33 @@ def ck_desdobramentos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
 
 
 def ck_proventos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    from core.b3_troca_codigo import mapa_de_trocas
+
     pv = _num(db.df("select ticker, ex_date as date, amount as valor from market.dividends "
                     "where ex_date <= :c and ex_date is not null", c=corte), "valor")
+    # A série de preço dos estudos B3: COTAHIST diário (ações e FIIs) e o
+    # mensal de market.historical_prices nas fontes brutas (o COTAHIST e a
+    # brapi de FII, que traz os Fiagros que o recorte diário não tem). A
+    # brapi_legacy_quote fica de fora: é retroajustada por provento, e o
+    # provento contra ela sairia inflado sem erro algum.
     pr = _num(db.df("""
         select ticker, trade_date as date, close_unitario as close from market.b3_security_history
+         where trade_date <= :c
         union all
-        select ticker, trade_date, close from market.fii_b3_security_history"""), "close")
+        select ticker, trade_date, close from market.fii_b3_security_history
+         where trade_date <= :c
+        union all
+        select ticker, date, close from market.historical_prices
+         where source in ('b3_cotahist', 'brapi_fii_v2') and date <= :c""", c=corte), "close")
+    # Troca de código: o provento antigo mora no código novo (a brapi o
+    # regrava) e o preço antigo fica no código velho do COTAHIST. Mesmo mapa
+    # dos estudos (scripts/comparar_estrategias_b3.py).
+    # base sem a tabela: vale só PARES_CONHECIDOS (consultar e falhar abortaria
+    # a transação da sessão inteira)
+    aliases = (db.df("select brapi_symbol, b3_ticker, motivo from market.ticker_alias")
+               if db.df("select to_regclass('market.ticker_alias') is not null as ok")["ok"].iloc[0]
+               else None)
+    pr = C.precos_com_codigo_antigo(pr, mapa_de_trocas(None, aliases))
     out = [C.checar_proventos(pv, pr, nome="Proventos B3 × preço da véspera")]
     us = _num(db.df("""
         select d.symbol as ticker, d.ex_date as date,
@@ -481,8 +506,18 @@ def ck_proventos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
                            order by q.date desc limit 1) p on true
         where d.ex_date <= :c""", c=corte), "valor", "close")
     precos = us.dropna(subset=["pdate"])[["ticker", "pdate", "close"]].rename(columns={"pdate": "date"})
+    # pelo índice (symbol, date), um ativo por vez: GROUP BY na tabela inteira
+    # pede disco temporário que o C: não tem. Preço depois do corte não está
+    # na versão: não pode mudar o alcance de um corte antigo.
+    alcance = db.df("""
+        select s.symbol as ticker,
+               (select min(q.date) from market_us.prices_daily q
+                 where q.symbol = s.symbol and q.date <= :c) as primeiro,
+               (select max(q.date) from market_us.prices_daily q
+                 where q.symbol = s.symbol and q.date <= :c) as ultimo
+        from (select distinct symbol from market_us.dividends) s""", c=corte).dropna()
     out.append(C.checar_proventos(us[["ticker", "date", "valor"]], precos.drop_duplicates(),
-                                  nome="Proventos EUA × preço da véspera"))
+                                  nome="Proventos EUA × preço da véspera", alcance=alcance))
     return out
 
 
@@ -632,7 +667,9 @@ def _impressao(corte: date) -> dict[str, list]:
 
 ARQUIVOS_DAS_REGRAS = ("scripts/validar_base.py", "core/base_validada/checagens.py",
                        "core/base_validada/limites.py", "core/base_validada/inventario.py",
-                       "core/base_validada/congelamento.py")
+                       "core/base_validada/congelamento.py",
+                       # o mapa de trocas de código decide a véspera dos proventos B3
+                       "core/b3_troca_codigo.py")
 
 
 def impressao_das_regras(raiz: Path | None = None) -> str:

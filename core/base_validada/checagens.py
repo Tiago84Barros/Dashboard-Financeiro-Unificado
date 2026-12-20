@@ -446,40 +446,111 @@ def checar_desdobramentos(precos: pd.DataFrame, eventos: pd.DataFrame, *, nome: 
     return Resultado(nome, st, f"{len(ruins)} de {olhados} eventos incoerentes", det, ruins)
 
 
-def checar_proventos(proventos: pd.DataFrame, precos: pd.DataFrame, *, nome: str) -> Resultado:
+def precos_com_codigo_antigo(precos: pd.DataFrame, mapa: dict[str, str]) -> pd.DataFrame:
+    """Série de preço com o pregão do código antigo copiado para o atual.
+
+    ``mapa``: {código antigo: código atual} (``core.b3_troca_codigo``). Na
+    troca de código o COTAHIST deixa o passado no código velho, e a brapi
+    regrava os proventos antigos no novo: sem a cópia, o provento de antes
+    da troca não acha véspera. O código antigo continua com os pregões dele
+    (os proventos gravados nele também precisam). No dia que os dois têm,
+    vale o do código atual.
+    """
+    if not mapa or precos.empty:
+        return precos
+    velhos = precos[precos["ticker"].isin(set(mapa))]
+    copia = velhos.assign(ticker=velhos["ticker"].map(mapa))
+    return (pd.concat([precos, copia], ignore_index=True)
+              .assign(date=lambda d: pd.to_datetime(d["date"]))
+              .drop_duplicates(["ticker", "date"], keep="first")
+              .reset_index(drop=True))
+
+
+def checar_proventos(proventos: pd.DataFrame, precos: pd.DataFrame, *, nome: str,
+                     alcance: pd.DataFrame | None = None) -> Resultado:
     """Provento positivo e menor que metade do preço da véspera.
 
-    ``proventos``: ``ticker``, ``date`` (ex), ``valor``. Valor acima de metade
-    do preço quase sempre é escala trocada (centavos × reais) ou provento não
-    ajustado por desdobramento posterior.
+    ``proventos``: ``ticker``, ``date`` (ex), ``valor``. ``precos``:
+    ``ticker``, ``date``, ``close``. Valor acima de metade do preço quase
+    sempre é escala trocada (centavos × reais), valor total em vez de por
+    ação ou provento não ajustado por desdobramento posterior.
+
+    ``alcance``: ``ticker``, ``primeiro``, ``ultimo`` — o período em que o
+    ativo tem preço na série dos estudos. Sem ele, sai de ``precos``.
+
+    Só se checa o provento que um estudo consegue juntar a um preço. Fica
+    FORA DO ALCANCE, contado à parte e nunca como aprovado:
+
+    * ativo sem preço algum na série;
+    * provento na data do primeiro preço ou antes (não há véspera);
+    * provento depois do último preço, a mais de ``L.MORTO_SEM_PRECO_DIAS``
+      dele (ativo que saiu da bolsa).
+
+    Dentro do alcance, provento sem preço nos ``L.MORTO_SEM_PRECO_DIAS``
+    anteriores (buraco na série) não foi checado: conta contra a margem de
+    ``L.PROVENTO_SEM_PRECO_MAX_FRACAO``.
+
+    O provento implausível sai da versão pelo dia (ticker, data ex), não
+    pelo ativo: tirar todos os proventos de um papel por causa de um zeraria
+    o retorno total dele.
     """
     pv = proventos.assign(date=pd.to_datetime(proventos["date"])).sort_values("date")
     pr = precos.assign(date=pd.to_datetime(precos["date"])).sort_values("date")
+    if alcance is None:
+        alcance = pr.groupby("ticker")["date"].agg(primeiro="min", ultimo="max").reset_index()
+    alc = alcance.assign(primeiro=pd.to_datetime(alcance["primeiro"]),
+                         ultimo=pd.to_datetime(alcance["ultimo"])).set_index("ticker")
     neg = pv[pv["valor"] <= 0]
-    j = pd.merge_asof(pv[pv["valor"] > 0], pr[["ticker", "date", "close"]],
-                      on="date", by="ticker", allow_exact_matches=False)
-    sem_preco = int(j["close"].isna().sum())
-    frac_sem = sem_preco / max(len(j), 1)
-    alto = j[j["valor"] > L.PROVENTO_MAX_FRACAO_PRECO * j["close"]]
-    excl = [(r.ticker, f"provento de {r.valor:g} em {r.date.date()} é "
-                       f"{r.valor / r.close:.0%} do preço da véspera ({r.close:g})")
-            for r in alto.itertuples()]
-    excl += [(r.ticker, f"provento não positivo ({r.valor:g}) em {r.date.date()}")
+    vesp = pr[["ticker", "date", "close"]].assign(vespera=pr["date"])
+    j = pd.merge_asof(pv[pv["valor"] > 0], vesp, on="date", by="ticker",
+                      allow_exact_matches=False)
+    j = j.join(alc[["primeiro", "ultimo"]], on="ticker")
+    gap = (j["date"] - j["vespera"]).dt.days
+    sem_serie = j["primeiro"].isna()
+    antes = ~sem_serie & (j["date"] <= j["primeiro"])
+    depois = (~sem_serie & ~antes & (j["date"] > j["ultimo"])
+              & ~(gap <= L.MORTO_SEM_PRECO_DIAS))
+    fora = sem_serie | antes | depois
+    sem = ~fora & (j["close"].isna() | (gap > L.MORTO_SEM_PRECO_DIAS))
+    ok = ~fora & ~sem
+    alto = j[ok & (j["valor"] > L.PROVENTO_MAX_FRACAO_PRECO * j["close"])]
+    dias = [(r.ticker, r.date, "tirar",
+             f"provento de {r.valor:g} em {r.date.date()} é {r.valor / r.close:.0%} "
+             f"do preço da véspera ({r.close:g})") for r in alto.itertuples()]
+    dias += [(r.ticker, pd.Timestamp(r.date), "tirar",
+              f"provento não positivo ({r.valor:g}) em {pd.Timestamp(r.date).date()}")
              for r in neg.itertuples()]
-    det = {"proventos": len(pv), "sem_preco_na_vespera": sem_preco,
-           "acima_de_metade_do_preco": len(alto), "nao_positivos": len(neg)}
-    frac = len(excl) / max(len(pv), 1)
+    vistos, unicos = set(), []
+    for d in dias:  # dois proventos no mesmo dia: o dia sai uma vez
+        if (d[0], d[1]) not in vistos:
+            vistos.add((d[0], d[1]))
+            unicos.append(d)
+    checados, sem_preco = int(ok.sum()), int(sem.sum())
+    det = {"proventos": len(pv), "checados": checados, "sem_preco_na_vespera": sem_preco,
+           "fora_do_alcance": {"ativo_sem_preco": int(sem_serie.sum()),
+                               "ativos_sem_preco": int(j.loc[sem_serie, "ticker"].nunique()),
+                               "antes_do_primeiro_preco": int(antes.sum()),
+                               "depois_do_ultimo_preco": int(depois.sum())},
+           "acima_de_metade_do_preco": len(alto), "nao_positivos": len(neg),
+           "dias_tirados": len(unicos)}
+    n_fora = int(fora.sum())
+    no_alcance = checados + sem_preco + len(neg)
+    implaus = len(alto) + len(neg)
+    frac = implaus / max(no_alcance, 1)
+    txt_fora = f"; {n_fora} fora do alcance da série de preço" if n_fora else ""
     if frac > 0.01:
-        return Resultado(nome, REPROVOU, f"{len(excl)} proventos implausíveis ({_pct(frac)})",
-                         det, excl)
+        return Resultado(nome, REPROVOU, f"{implaus} de {no_alcance} proventos implausíveis "
+                         f"({_pct(frac)}){txt_fora}", det, dias=unicos)
     # provento sem preço na véspera não foi checado: não conta como aprovado
+    frac_sem = sem_preco / max(checados + sem_preco, 1)
     if frac_sem > L.PROVENTO_SEM_PRECO_MAX_FRACAO:
-        return Resultado(nome, INCONCLUSIVO, f"{sem_preco} de {len(j)} proventos sem preço "
-                         f"na véspera ({_pct(frac_sem)}): plausibilidade não checada; "
-                         f"{len(excl)} implausíveis entre os demais", det, excl)
-    st = AVISO if excl or sem_preco else PASSOU
-    return Resultado(nome, st, f"{len(excl)} de {len(pv)} proventos implausíveis; "
-                     f"{sem_preco} sem preço na véspera", det, excl)
+        return Resultado(nome, INCONCLUSIVO, f"{sem_preco} de {checados + sem_preco} "
+                         f"proventos sem preço na véspera ({_pct(frac_sem)}): plausibilidade "
+                         f"não checada; {implaus} implausíveis entre os demais{txt_fora}",
+                         det, dias=unicos)
+    st = AVISO if unicos or sem_preco or n_fora else PASSOU
+    return Resultado(nome, st, f"{implaus} de {no_alcance} proventos implausíveis (dia "
+                     f"tirado); {sem_preco} sem preço na véspera{txt_fora}", det, dias=unicos)
 
 
 # --- 6. Sobrevivência ----------------------------------------------------------

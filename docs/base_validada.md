@@ -48,7 +48,7 @@ de 500 ativos.
 | `saltos` (preço inválido) | Há preço vazio, zero ou negativo até o corte? | A busca de saltos só vê preço positivo; o dia inválido é listado e sai da versão, em cada tabela de preço (B3 ações, FIIs, EUA diário e mensal). Nos EUA vale também para o ajustado (`coalesce(adjusted_close, close)`), que é o que o mensal e o painel anual usam. |
 | `saltos` (EUA ajustado) | O ajustado dos EUA salta sem explicação? | Mesma regra dos saltos do bruto, sobre `coalesce(adjusted_close, close)` do diário: defeito só no ajustado passaria pela checagem do bruto e chegaria ao mensal. |
 | `desdobramentos` | O evento aparece no preço? | B3: o COTAHIST bruto muda de nível no fator do evento. EUA: a série do Yahoo, já ajustada, não muda. |
-| `proventos` | O provento é plausível? | Valor contra o preço da véspera (teto de 50%). Provento sem preço na véspera não foi checado: acima de 5% deles, a checagem é inconclusiva. |
+| `proventos` | O provento é plausível? | Valor contra o preço da véspera (teto de 50%). Na B3 a véspera vem da série dos estudos: COTAHIST diário (ações e FIIs) e o mensal de `historical_prices` nas fontes brutas (`b3_cotahist` e `brapi_fii_v2`, que traz os Fiagros). A `brapi_legacy_quote` fica de fora: é retroajustada por provento, e o provento contra ela sai inflado sem erro. Troca de código: o pregão do código antigo é copiado para o atual com o mesmo mapa dos estudos (`core.b3_troca_codigo.mapa_de_trocas`), porque a brapi regrava o provento antigo no código novo. Fica **fora do alcance**, contado à parte e nunca como aprovado, o provento que nenhum retorno consegue usar: ativo sem preço na série, provento no primeiro pregão ou antes, e provento a mais de 365 dias depois do último preço. Isso inclui os proventos de antes de 2010: **a janela longa (antes de 2010) não tem provento validado**, e estudo que somar provento nela precisa de checagem própria. Dentro do alcance, provento sem preço nos 365 dias anteriores não foi checado: acima de 5% deles, a checagem é inconclusiva. O provento implausível sai pelo dia (ticker, data ex), não pelo ativo: tirar todos os proventos de um papel por causa de um zeraria o retorno total dele. A mesma regra vale para os EUA, com o período do ativo lido de `prices_daily`. |
 | `sobrevivencia` | Os ativos que saíram da bolsa estão na base? | B3: as saídas curadas em `data/b3_saidas.json` têm preço até a saída. EUA: os ativos com `is_delisted` em `market_us.assets`, com preço do Yahoo ou da busca lenta (abaixo). A data de saída dos EUA é 31/12 do primeiro ano sem relatório anual na SEC, por isso a janela é até 2 anos antes e até 92 dias depois. Base só com sobreviventes reprova. |
 | `eventos` | Eventos conhecidos aparecem? | Queda de março de 2020 e de outubro de 2008 no índice e no ETF, dentro de faixas fixadas antes. |
 | `horizonte` | O painel anual dos EUA mede 12 meses? | Mede só. A correção é de outra frente. |
@@ -133,7 +133,10 @@ checagem nova que exclui algo sem esse destino faz o congelamento falhar.
 A rodada completa grava no relatório a impressão (linhas e soma até o corte)
 de cada tabela no início e no fim. O congelamento mede de novo, no mesmo
 retrato em que copia, e recusa se a base mudou durante ou depois da
-validação: dado que não foi checado não entra na versão.
+validação: dado que não foi checado não entra na versão. O mapa de trocas de
+código (`market.ticker_alias`), que a checagem de proventos usa, está no
+inventário sem coluna de data: entra inteiro, é impresso e copiado, e uma troca
+gravada depois da validação barra o congelamento.
 O mensal EUA (`market_us.prices_monthly`) é derivado do último pregão de cada
 mês do diário. Dia tirado do diário que é fim de mês tira também esse mês, e o
 mês seguinte vira quebra; quebra de nível no diário marca o mês que a contém.
