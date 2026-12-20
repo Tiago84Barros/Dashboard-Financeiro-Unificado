@@ -1,6 +1,6 @@
 {
  "corte": "2026-12-19",
- "gerado_em": "2026-12-20T11:17:33",
+ "gerado_em": "2026-12-20T15:19:18",
  "grupos": {
   "cruzamento_b3": [
    {
@@ -272,6 +272,23 @@
     "dias": []
    },
    {
+    "nome": "Datas: fundos_b3_security_history (datas distintas)",
+    "status": "passou",
+    "resumo": "2724 datas sem hora, sem fuso, em dia útil",
+    "detalhes": {
+     "linhas": 2724,
+     "invalidas": 0,
+     "com_hora": 0,
+     "antes_de_1960": 0,
+     "depois_do_corte": 0,
+     "fim_de_semana": 0,
+     "feriado": 0,
+     "exemplos_fim_de_semana": []
+    },
+    "excluidos": [],
+    "dias": []
+   },
+   {
     "nome": "Datas: historical_prices (COTAHIST) (datas distintas)",
     "status": "passou",
     "resumo": "4184 datas sem hora, sem fuso, em dia útil",
@@ -338,6 +355,7 @@
      "market.b3_security_history": 0,
      "market.b3_security_history_pre2010": 0,
      "market.fii_b3_security_history": 0,
+     "market.fundos_b3_security_history": 0,
      "market.historical_prices and source = 'b3_cotahist'": 0,
      "market.historical_prices and source like 'brapi%%' and extract(day from date) <> 1": 0,
      "market_us.prices_daily": 0
@@ -2194,6 +2212,183 @@
       "data": "2025-12-18",
       "acao": "quebra",
       "motivo": "salto de -74,79% sem evento societário a até 5 pregões (possível desdobramento)"
+     }
+    ]
+   },
+   {
+    "nome": "Saltos: fundos B3 BDI 13/14 (COTAHIST)",
+    "status": "aviso",
+    "resumo": "21 de 328 ativos com defeito de preço: 4 dia(s) tirado(s) e 19 quebra(s) marcada(s); 13 com movimento extremo plausível ficam como estão",
+    "detalhes": {
+     "ativos": 328,
+     "saltos": 38,
+     "por_tipo": {
+      "movimento extremo": 15,
+      "possível desdobramento": 9,
+      "escala 10^n": 7,
+      "vai e volta": 4,
+      "salto grosseiro": 3
+     },
+     "ativos_com_defeito": 21,
+     "dias_tirados": 4,
+     "quebras": 19,
+     "ativos_com_movimento_extremo_mantidos": 13,
+     "exemplos_mantidos": {
+      "FSPE11": "285,00% em 2018-10-22",
+      "FPOR11": "280,00% em 2019-06-03",
+      "RZNE11": "278,95% em 2026-12-03",
+      "TECB11": "237,40% em 2023-02-15",
+      "FCCQ11": "234,76% em 2020-06-22",
+      "MMXM11": "222,73% em 2019-10-30",
+      "FSTU11": "185,71% em 2016-07-07",
+      "RZEO11": "169,42% em 2024-04-19",
+      "FSRF11": "142,86% em 2018-10-23",
+      "ESUT11": "-94,00% em 2023-04-18",
+      "BRZP11": "-88,00% em 2020-07-08",
+      "HGAG11": "-74,15% em 2023-01-06",
+      "PRIF11": "-60,27% em 2026-12-01"
+     },
+     "tabela": "market.fundos_b3_security_history"
+    },
+    "excluidos": [],
+    "dias": [
+     {
+      "chave": "BBVH11",
+      "data": "2025-07-03",
+      "acao": "quebra",
+      "motivo": "salto de -67,02% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "BDIV11",
+      "data": "2024-10-28",
+      "acao": "quebra",
+      "motivo": "salto de -66,16% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "BITI11",
+      "data": "2026-01-22",
+      "acao": "quebra",
+      "motivo": "salto de -67,15% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "CHIP11",
+      "data": "2025-12-23",
+      "acao": "quebra",
+      "motivo": "salto de -83,36% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "CPTR11",
+      "data": "2023-09-26",
+      "acao": "quebra",
+      "motivo": "salto de -90,04% sem evento societário a até 5 pregões (escala 10^n)"
+     },
+     {
+      "chave": "FPOR11",
+      "data": "2025-09-29",
+      "acao": "tirar",
+      "motivo": "salto de 113,64% sem evento societário a até 5 pregões (vai e volta)"
+     },
+     {
+      "chave": "FPOR11",
+      "data": "2026-10-01",
+      "acao": "quebra",
+      "motivo": "salto de 483,80% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "FSPE11",
+      "data": "2016-07-08",
+      "acao": "quebra",
+      "motivo": "salto de 300,00% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "FSPM11",
+      "data": "2024-02-26",
+      "acao": "quebra",
+      "motivo": "salto de -89,11% sem evento societário a até 5 pregões (escala 10^n)"
+     },
+     {
+      "chave": "FSTU11",
+      "data": "2016-07-08",
+      "acao": "tirar",
+      "motivo": "salto de 110,00% sem evento societário a até 5 pregões (vai e volta)"
+     },
+     {
+      "chave": "HCRA11",
+      "data": "2025-02-12",
+      "acao": "quebra",
+      "motivo": "salto de -75,18% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "IAGR11",
+      "data": "2023-10-23",
+      "acao": "quebra",
+      "motivo": "salto de -88,82% sem evento societário a até 5 pregões (escala 10^n)"
+     },
+     {
+      "chave": "MMXM11",
+      "data": "2016-11-03",
+      "acao": "tirar",
+      "motivo": "salto de 113,30% sem evento societário a até 5 pregões (vai e volta)"
+     },
+     {
+      "chave": "NCRA11",
+      "data": "2023-03-10",
+      "acao": "quebra",
+      "motivo": "salto de -88,85% sem evento societário a até 5 pregões (escala 10^n)"
+     },
+     {
+      "chave": "NVRP11",
+      "data": "2020-10-13",
+      "acao": "quebra",
+      "motivo": "salto de 721981,82% sem evento societário a até 5 pregões (salto grosseiro)"
+     },
+     {
+      "chave": "PSVM11",
+      "data": "2019-10-29",
+      "acao": "quebra",
+      "motivo": "salto de 208,33% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "PSVM11",
+      "data": "2019-10-30",
+      "acao": "tirar",
+      "motivo": "salto de 118,24% sem evento societário a até 5 pregões (vai e volta)"
+     },
+     {
+      "chave": "RZDL11",
+      "data": "2026-04-10",
+      "acao": "quebra",
+      "motivo": "salto de -99,00% sem evento societário a até 5 pregões (escala 10^n)"
+     },
+     {
+      "chave": "RZNE11",
+      "data": "2026-12-02",
+      "acao": "quebra",
+      "motivo": "salto de -97,71% sem evento societário a até 5 pregões (salto grosseiro)"
+     },
+     {
+      "chave": "SNAG11",
+      "data": "2023-08-02",
+      "acao": "quebra",
+      "motivo": "salto de -89,97% sem evento societário a até 5 pregões (escala 10^n)"
+     },
+     {
+      "chave": "SNID11",
+      "data": "2024-08-28",
+      "acao": "quebra",
+      "motivo": "salto de -89,91% sem evento societário a até 5 pregões (escala 10^n)"
+     },
+     {
+      "chave": "SPXI11",
+      "data": "2026-01-22",
+      "acao": "quebra",
+      "motivo": "salto de -87,57% sem evento societário a até 5 pregões (possível desdobramento)"
+     },
+     {
+      "chave": "XPOM11",
+      "data": "2020-11-17",
+      "acao": "quebra",
+      "motivo": "salto de -99,38% sem evento societário a até 5 pregões (salto grosseiro)"
      }
     ]
    },
@@ -22550,6 +22745,16 @@
     "dias": []
    },
    {
+    "nome": "Preço inválido: fundos B3 BDI 13/14 (COTAHIST)",
+    "status": "passou",
+    "resumo": "nenhum preço vazio, zero ou negativo em 349 ativos",
+    "detalhes": {
+     "tabela": "market.fundos_b3_security_history"
+    },
+    "excluidos": [],
+    "dias": []
+   },
+   {
     "nome": "Preço inválido: EUA diário (yfinance)",
     "status": "aviso",
     "resumo": "9278 dia(s) com preço vazio, zero ou negativo em 15 ativo(s): tirados da versão",
@@ -22562,6 +22767,42 @@
     },
     "excluidos": [],
     "dias": [
+     {
+      "chave": "APLE",
+      "data": "2026-07-31",
+      "acao": "tirar",
+      "motivo": "preço vazio"
+     },
+     {
+      "chave": "VHI",
+      "data": "1982-12-17",
+      "acao": "tirar",
+      "motivo": "preço não positivo (-92.835365)"
+     },
+     {
+      "chave": "VHI",
+      "data": "1985-06-06",
+      "acao": "tirar",
+      "motivo": "preço não positivo (-71.736382)"
+     },
+     {
+      "chave": "VHI",
+      "data": "1991-04-08",
+      "acao": "tirar",
+      "motivo": "preço não positivo (-307.227905)"
+     },
+     {
+      "chave": "VHI",
+      "data": "1992-03-04",
+      "acao": "tirar",
+      "motivo": "preço não positivo (-227.375732)"
+     },
+     {
+      "chave": "VHI",
+      "data": "1992-10-27",
+      "acao": "tirar",
+      "motivo": "preço não positivo (-182.20372)"
+     },
      {
       "chave": "SBEV",
       "data": "2026-07-27",
@@ -78193,42 +78434,6 @@
       "data": "2026-01-30",
       "acao": "tirar",
       "motivo": "preço vazio"
-     },
-     {
-      "chave": "APLE",
-      "data": "2026-07-31",
-      "acao": "tirar",
-      "motivo": "preço vazio"
-     },
-     {
-      "chave": "VHI",
-      "data": "1982-12-17",
-      "acao": "tirar",
-      "motivo": "preço não positivo (-92.835365)"
-     },
-     {
-      "chave": "VHI",
-      "data": "1985-06-06",
-      "acao": "tirar",
-      "motivo": "preço não positivo (-71.736382)"
-     },
-     {
-      "chave": "VHI",
-      "data": "1991-04-08",
-      "acao": "tirar",
-      "motivo": "preço não positivo (-307.227905)"
-     },
-     {
-      "chave": "VHI",
-      "data": "1992-03-04",
-      "acao": "tirar",
-      "motivo": "preço não positivo (-227.375732)"
-     },
-     {
-      "chave": "VHI",
-      "data": "1992-10-27",
-      "acao": "tirar",
-      "motivo": "preço não positivo (-182.20372)"
      }
     ]
    },
@@ -81741,15 +81946,15 @@
    {
     "nome": "Proventos B3 × preço da véspera",
     "status": "aviso",
-    "resumo": "108 de 39056 proventos implausíveis (dia tirado); 724 sem preço na véspera; 15544 fora do alcance da série de preço",
+    "resumo": "108 de 39245 proventos implausíveis (dia tirado); 724 sem preço na véspera; 15355 fora do alcance da série de preço",
     "detalhes": {
      "proventos": 54600,
-     "checados": 38332,
+     "checados": 38521,
      "sem_preco_na_vespera": 724,
      "fora_do_alcance": {
       "ativo_sem_preco": 484,
       "ativos_sem_preco": 17,
-      "antes_do_primeiro_preco": 14822,
+      "antes_do_primeiro_preco": 14633,
       "depois_do_ultimo_preco": 238
      },
      "acima_de_metade_do_preco": 108,
@@ -82676,18 +82881,18 @@
   ]
  },
  "tempos_s": {
-  "cruzamento_b3": 6.698700189590454,
-  "cruzamento_eua": 3.938086748123169,
-  "etf_indice": 0.3406500816345215,
-  "datas": 37.33847951889038,
-  "lacunas": 0.19431328773498535,
-  "saltos": 326.40525007247925,
-  "desdobramentos": 34.20036697387695,
-  "proventos": 58.049466133117676,
-  "sobrevivencia": 6.765093803405762,
-  "eventos": 0.1366558074951172,
-  "horizonte": 23.20475745201111,
-  "fundamentos": 11.768128395080566
+  "cruzamento_b3": 26.165298223495483,
+  "cruzamento_eua": 11.260371446609497,
+  "etf_indice": 0.934838056564331,
+  "datas": 42.74595546722412,
+  "lacunas": 0.2686135768890381,
+  "saltos": 292.0244219303131,
+  "desdobramentos": 19.594253301620483,
+  "proventos": 39.51935267448425,
+  "sobrevivencia": 4.00471568107605,
+  "eventos": 0.30530261993408203,
+  "horizonte": 15.644006252288818,
+  "fundamentos": 4.464442014694214
  },
  "impressoes": {
   "inicio": {
@@ -82718,6 +82923,10 @@
    "market.fii_b3_security_history": [
     645277,
     "4159149836397546611842"
+   ],
+   "market.fundos_b3_security_history": [
+    241019,
+    "4133425399869142757560"
    ],
    "market_us.prices_monthly": [
     999918,
@@ -82869,6 +83078,10 @@
     645277,
     "4159149836397546611842"
    ],
+   "market.fundos_b3_security_history": [
+    241019,
+    "4133425399869142757560"
+   ],
    "market_us.prices_monthly": [
     999918,
     "4658029669973038446953"
@@ -82991,5 +83204,5 @@
    ]
   }
  },
- "regras": "4c435629449a4d45595be74d4946ef166b135e06d8bba4f0c02c57385410b47e"
+ "regras": "ecb1aa794a21f8195c69269dc7411b4b3abd7153ee3a6cdc9cae94b1867c3987"
 }
