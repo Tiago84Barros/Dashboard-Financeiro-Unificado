@@ -21,9 +21,12 @@ O estudo lê só pelo ``LeitorBase``. Ele:
 
 1. recusa tabela que não está no manifesto;
 2. aplica o corte e as exclusões;
-3. confere, uma vez por processo e tabela, que a contagem e a soma batem com
+3. confere, uma vez por leitor e tabela, que a contagem e a soma batem com
    o manifesto -- se a rotina reescreveu uma linha antiga, o estudo FALHA em
-   vez de rodar em cima de dado diferente do aprovado;
+   vez de rodar em cima de dado diferente do aprovado. A conferência e todas
+   as leituras do leitor correm numa só transação REPEATABLE READ, só
+   leitura: o mesmo retrato do banco. Uma gravação da rotina no meio do
+   estudo não entra na leitura depois de a soma ter batido;
 4. devolve um carimbo (versão + tabelas lidas) que o estudo grava junto do
    resultado.
 
@@ -139,7 +142,8 @@ def carregar(nome: str | None = None) -> dict:
         if not ARQ_VIGENTE.exists():
             raise BaseNaoValidada(
                 "nenhuma versão da base foi aprovada ainda: rode "
-                "`python scripts/validar_base.py --congelar` antes do estudo")
+                "`python scripts/validar_base.py --corte AAAA-MM-DD --congelar "
+                "base_AAAA-MM-DD` antes do estudo")
         nome = ARQ_VIGENTE.read_text(encoding="utf-8").strip()
     p = caminho(nome)
     if not p.exists():
@@ -215,12 +219,18 @@ class LeitorBase:
     >>> df = base.ler("market.historical_prices", ["ticker", "date", "close"],
     ...               onde="source = :s", params={"s": "b3_cotahist"})
     >>> resultado["base"] = base.carimbo()
+    >>> base.fechar()                              # ou ``with LeitorBase() as base``
+
+    Uma conexão por leitor, aberta na primeira leitura, numa transação
+    REPEATABLE READ só leitura que dura até ``fechar``: a soma conferida e as
+    linhas devolvidas vêm do mesmo retrato.
     """
     versao: str | None = None
     engine: object = None
     _manifesto: dict = field(default=None, repr=False)
     _conferidas: set = field(default_factory=set, repr=False)
     _lidas: dict = field(default_factory=dict, repr=False)
+    _con: object = field(default=None, repr=False)
 
     def __post_init__(self):
         self._manifesto = carregar(self.versao)
@@ -230,6 +240,30 @@ class LeitorBase:
 
             from scripts.publish_fii_selection_from_local import _warehouse_url
             self.engine = create_engine(_warehouse_url())
+
+    def _conexao(self):
+        if self._con is None:
+            from sqlalchemy import text
+            con = self.engine.connect().execution_options(isolation_level="REPEATABLE READ")
+            # primeiro comando da transação; o retrato é tirado na 1ª consulta
+            con.execute(text("SET TRANSACTION READ ONLY"))
+            self._con = con
+        return self._con
+
+    def fechar(self) -> None:
+        if self._con is not None:
+            try:
+                self._con.rollback()
+            finally:
+                self._con.close()
+                self._con = None
+                self._conferidas.clear()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.fechar()
 
     @property
     def data_corte(self) -> date:
@@ -268,9 +302,9 @@ class LeitorBase:
         sql = f"SELECT {cols} FROM {t['fisica']} WHERE ({t['filtro']})"
         if onde:
             sql += f" AND ({onde})"
-        with self.engine.connect() as con:
-            self._conferir(con, tabela, t)
-            df = pd.read_sql(text(sql), con, params=params or {})
+        con = self._conexao()
+        self._conferir(con, tabela, t)
+        df = pd.read_sql(text(sql), con, params=params or {})
         self._lidas[tabela] = self._lidas.get(tabela, 0) + len(df)
         return df
 

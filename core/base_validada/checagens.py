@@ -150,16 +150,24 @@ def retorno_total_mensal(precos: pd.DataFrame,
     ``precos``: ``date``, ``close`` (diário ou mensal). ``proventos``:
     ``date`` (data ex), ``valor`` por cota. O provento entra no mês da data ex,
     sem reinvestimento intramês (diferença de segunda ordem perto da folga).
+
+    Mês sem nenhum preço não vira passo: a série é reindexada mês a mês, e o
+    retorno que atravessa o buraco (o do mês vazio e o do mês seguinte) fica
+    de fora. Sem isso, janeiro a 100 e março a 121 dariam um "retorno de
+    março" de 21% que é de dois meses.
     """
     p = precos.assign(date=pd.to_datetime(precos["date"])).sort_values("date")
     p["mes"] = p["date"].dt.to_period("M")
     fim = p.groupby("mes")["close"].last()
-    ret = fim.pct_change()
+    if fim.empty:
+        return fim.astype(float)
+    fim = fim.reindex(pd.period_range(fim.index.min(), fim.index.max(), freq="M"))
+    ret = fim.pct_change(fill_method=None)
     if proventos is not None and not proventos.empty:
         pv = proventos.assign(mes=pd.to_datetime(proventos["date"]).dt.to_period("M"))
         soma = pv.groupby("mes")["valor"].sum()
-        ret = ret.add(soma.reindex(fim.index).fillna(0.0) / fim.shift(1), fill_value=0.0)
-        ret.iloc[0] = np.nan
+        # sem fill_value: mês sem preço (ou sem a véspera) continua NaN
+        ret = ret + soma.reindex(fim.index).fillna(0.0) / fim.shift(1)
     return ret.dropna()
 
 
@@ -185,6 +193,13 @@ def comparar_etf_indice(etf_mensal: pd.Series, indice_mensal: pd.Series,
     cagr_idx = float((1 + j["idx"]).prod() ** (1 / anos) - 1)
     rastreio = cagr_etf - (cagr_idx - margem.taxa_aa)
     corr = float(j["etf"].corr(j["idx"]))
+    if not all(np.isfinite(x) for x in (cagr_etf, cagr_idx, corr)):
+        # série parada (variância zero) dá correlação indefinida: não é
+        # evidência de rastreio, e NaN < limite seria falso -- passaria
+        return Resultado(nome, INCONCLUSIVO,
+                         f"estatística indefinida em {n} meses (correlação {corr}, "
+                         f"retornos {cagr_etf} e {cagr_idx}): série parada ou vazia",
+                         {"meses": n, "correlacao": corr})
     det = {"meses": n, "de": str(j.index.min()), "ate": str(j.index.max()),
            "retorno_etf_aa": cagr_etf, "retorno_indice_aa": cagr_idx,
            "taxa_aa": margem.taxa_aa, "rastreio_aa": rastreio,

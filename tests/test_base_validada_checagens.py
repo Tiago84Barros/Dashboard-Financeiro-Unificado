@@ -113,6 +113,33 @@ def test_retorno_total_soma_provento_no_mes_da_data_ex():
     assert r.loc[pd.Period("2024-03", "M")] == pytest.approx(0.0)
 
 
+def test_mes_sem_preco_nao_vira_passo_mensal():
+    # janeiro a 100, fevereiro vazio, março a 121: 21% é de dois meses
+    precos = pd.DataFrame({"date": pd.to_datetime(["2024-01-31", "2024-03-29", "2024-04-30"]),
+                           "close": [100.0, 121.0, 133.1]})
+    r = C.retorno_total_mensal(precos)
+    assert pd.Period("2024-03", "M") not in r.index
+    assert pd.Period("2024-02", "M") not in r.index
+    assert r.loc[pd.Period("2024-04", "M")] == pytest.approx(0.10)
+
+
+def test_provento_em_mes_sem_preco_nao_vira_retorno():
+    precos = pd.DataFrame({"date": pd.to_datetime(["2024-01-31", "2024-03-29", "2024-04-30"]),
+                           "close": [100.0, 100.0, 100.0]})
+    pv = pd.DataFrame({"date": ["2024-02-15", "2024-04-10"], "valor": [5.0, 1.0]})
+    r = C.retorno_total_mensal(precos, pv)
+    assert list(r.index) == [pd.Period("2024-04", "M")]
+    assert r.iloc[0] == pytest.approx(0.01)
+
+
+def test_series_paradas_nao_passam_no_rastreio():
+    m = L.MARGEM_POR_ETF["BOVA11"]
+    idx = pd.period_range("2019-01", periods=36, freq="M")
+    zero = pd.Series(0.0, index=idx)
+    r = C.comparar_etf_indice(zero, zero, m)
+    assert r.status == C.INCONCLUSIVO, r.resumo
+
+
 # --- datas -------------------------------------------------------------------------
 
 def test_datas_limpas_passam():

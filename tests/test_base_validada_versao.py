@@ -1,7 +1,6 @@
 """Versão congelada e leitor único, sem banco (engine falso)."""
 from __future__ import annotations
 
-from contextlib import contextmanager
 from datetime import date
 
 import pandas as pd
@@ -134,18 +133,57 @@ def test_versao_nao_se_regrava(pasta):
         V.gravar(m)
 
 
+class _Con:
+    def __init__(self, log):
+        self.log = log
+
+    def execution_options(self, **kw):
+        self.log.append(("opcoes", kw))
+        return self
+
+    def execute(self, sql, *a):
+        self.log.append(("sql", str(sql)))
+
+    def rollback(self):
+        self.log.append(("rollback",))
+
+    def close(self):
+        self.log.append(("close",))
+
+
 class _Engine:
-    @contextmanager
+    def __init__(self):
+        self.log = []
+        self.conexoes = 0
+
     def connect(self):
-        yield object()
+        self.conexoes += 1
+        return _Con(self.log)
 
 
-def _leitor(monkeypatch, medida):
+def _leitor(monkeypatch, medida, engine=None):
     monkeypatch.setattr(V, "medir", lambda con, f, filtro: medida)
     lidos = []
     monkeypatch.setattr(pd, "read_sql", lambda sql, con, params=None: (
         lidos.append(str(sql)), pd.DataFrame({"x": [1, 2]}))[1])
-    return V.LeitorBase(engine=_Engine()), lidos
+    return V.LeitorBase(engine=engine or _Engine()), lidos
+
+
+def test_conferencia_e_leituras_no_mesmo_retrato(pasta, monkeypatch):
+    """A soma conferida e as linhas lidas vêm da mesma transação."""
+    _gravar()
+    eng = _Engine()
+    base, lidos = _leitor(monkeypatch, (10, "123"), eng)
+    base.ler("market.historical_prices")
+    base.ler("market.historical_prices", ["close"])
+    assert eng.conexoes == 1
+    assert eng.log[0] == ("opcoes", {"isolation_level": "REPEATABLE READ"})
+    assert eng.log[1] == ("sql", "SET TRANSACTION READ ONLY")
+    base.fechar()
+    assert eng.log[-2:] == [("rollback",), ("close",)]
+    with V.LeitorBase(engine=eng) as b2:
+        b2.ler("market.historical_prices")
+    assert eng.conexoes == 2 and eng.log[-1] == ("close",)
 
 
 def test_leitor_le_com_o_filtro_da_versao_e_carimba(pasta, monkeypatch):

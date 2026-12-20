@@ -1,0 +1,123 @@
+"""Congelamento da versão: do relatório ao plano, sem banco (dado sintético)."""
+from __future__ import annotations
+
+import json
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from core.base_validada import congelamento as K
+from core.base_validada import inventario
+from core.base_validada import versao as V
+from scripts import validar_base as VB
+
+CORTE = date(2026, 12, 1)
+
+
+def _chk(nome, status="aviso", excluidos=(), dias=()):
+    return {"nome": nome, "status": status, "resumo": "x",
+            "excluidos": [{"chave": c, "motivo": "m"} for c in excluidos],
+            "dias": [{"chave": c, "data": d, "acao": a, "motivo": "m"} for c, d, a in dias]}
+
+
+def test_exclusoes_vao_para_as_tabelas_de_destino():
+    ex = K.exclusoes_por_tabela([
+        _chk("Cruzamento B3: brapi × COTAHIST", excluidos=["AAAA3"]),
+        _chk("Saltos: EUA (yfinance)", dias=[("ZZZ", "2020-01-02", "tirar"),
+                                             ("YYY", "2021-03-04", "quebra")]),
+        _chk("Datas: velas mensais da brapi carimbadas no dia 1", excluidos=["grupo/dia 1"]),
+        _chk("BOVA11 × IBOV", status="passou"),
+    ])
+    assert set(ex) == {"market.historical_prices", "market.price_adjustment_factor",
+                       "market_us.prices_daily"}
+    assert ex["market.historical_prices"][0]["chave"] == "AAAA3"
+    assert {e["acao"] for e in ex["market_us.prices_daily"]} == {"tirar", "quebra"}
+
+
+def test_exclusao_sem_destino_faz_o_congelamento_falhar():
+    with pytest.raises(V.BaseNaoValidada, match="Checagem nova"):
+        K.exclusoes_por_tabela([_chk("Checagem nova", excluidos=["X"])])
+
+
+def test_destinos_estao_no_inventario():
+    for destinos in K.DESTINO_EXCLUSOES.values():
+        assert set(destinos) <= set(inventario.POR_NOME)
+
+
+def test_relatorio_real_do_corte_tem_destino_para_toda_exclusao():
+    """O relatório versionado (dado público de mercado) passa pelo mapa."""
+    arq = VB.DIR_RELATORIOS / "2026-12-18.json"
+    if not arq.exists():
+        pytest.skip("relatório do corte não versionado")
+    j = json.loads(arq.read_text(encoding="utf-8"))
+    K.exclusoes_por_tabela([r for rs in j["grupos"].values() for r in rs])
+
+
+def test_plano_cobre_o_inventario_com_nomes_validos():
+    ex = {"market.dividends": [{"chave": "AAAA3", "motivo": "m"}]}
+    p = K.plano("base_2026-12-01", CORTE, ex)
+    assert set(p) == set(inventario.POR_NOME)
+    for nome, t in p.items():
+        assert V._IDENT_OK.match(t["fisica"])
+        assert len(t["fisica"].split(".")[1]) <= 63  # limite de identificador do Postgres
+        assert t["copia"] == inventario.POR_NOME[nome].copiar
+        assert ("base_validada." in t["fisica"]) == t["copia"]
+    assert "AAAA3" in p["market.dividends"]["filtro"]
+
+
+def _relatorio(tmp_path, monkeypatch, grupos, corte=CORTE):
+    monkeypatch.setattr(VB, "DIR_RELATORIOS", tmp_path)
+    (tmp_path / f"{corte}.json").write_text(
+        json.dumps({"corte": str(corte), "grupos": grupos}), encoding="utf-8")
+
+
+def test_congelar_exige_relatorio_completo(tmp_path, monkeypatch):
+    monkeypatch.setattr(VB, "DIR_RELATORIOS", tmp_path)
+    with pytest.raises(V.BaseNaoValidada, match="relatório completo"):
+        VB.congelar("base_2026-12-01", CORTE, [], False)
+    _relatorio(tmp_path, monkeypatch, {"datas": [_chk("a", "passou")]})
+    with pytest.raises(V.BaseNaoValidada, match="não tem as checagens"):
+        VB.congelar("base_2026-12-01", CORTE, [], False)
+
+
+def test_congelar_recusa_bloqueio_sem_aceite_antes_do_banco(tmp_path, monkeypatch):
+    grupos = {g: [_chk(g, "passou")] for g in VB.CHECAGENS}
+    grupos["horizonte"] = [_chk("Horizonte", "reprovou")]
+    _relatorio(tmp_path, monkeypatch, grupos)
+    monkeypatch.setattr(VB, "_engine", lambda: pytest.fail("não devia abrir o banco"))
+    with pytest.raises(V.BaseNaoValidada, match="Horizonte"):
+        VB.congelar("base_2026-12-01", CORTE, [], False)
+    with pytest.raises(V.BaseNaoValidada, match="não está no relatório"):
+        VB.congelar("base_2026-12-01", CORTE, ["Outra=ok"], False)
+
+
+def test_aceite_precisa_de_justificativa():
+    assert VB._aceites(["Horizonte=avaliado"]) == {"Horizonte": "avaliado"}
+    with pytest.raises(V.BaseNaoValidada):
+        VB._aceites(["Horizonte="])
+
+
+class _DbFalso:
+    def __init__(self):
+        self.sqls = []
+
+    def df(self, sql, **p):
+        self.sqls.append((sql, p))
+        if "source, count" in sql:
+            return pd.DataFrame({"source": [], "n": []})
+        if "count(" in sql:
+            return pd.DataFrame({"n": [0]})
+        return pd.DataFrame({"date": pd.to_datetime(["2026-11-30"])})
+
+
+def test_datas_olham_so_ate_o_corte_e_o_futuro_e_depois_de_hoje():
+    db = _DbFalso()
+    ctx = {"cal_b3": (None, set()), "cal_us": (None, set())}
+    out = VB.ck_datas(db, CORTE, ctx)
+    distintas = [s for s, _ in db.sqls if "select distinct" in s]
+    assert distintas and all("<= :c" in s for s in distintas)
+    futuras = [s for s, _ in db.sqls if "current_date" in s]
+    assert len(futuras) == len(distintas)
+    assert any(r.nome == "Datas: preço com data depois de hoje" and r.status == "passou"
+               for r in out)

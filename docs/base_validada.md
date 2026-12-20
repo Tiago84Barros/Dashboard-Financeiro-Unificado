@@ -41,9 +41,9 @@ de 500 ativos.
 |---|---|---|
 | `cruzamento_b3` | Duas fontes independentes dão o mesmo preço? | Retorno diário da brapi × COTAHIST, no mesmo ativo e dia. Retorno, não nível: a brapi é retroajustada e o COTAHIST é bruto. Só entra par cujo pregão anterior em comum está a até 5 dias; com intervalo longo, o retroajuste de provento separa as fontes sem haver erro. |
 | `cruzamento_eua` | Idem, EUA | SPY do Yahoo × S&P 500 do FRED. |
-| `etf_indice` | O ETF anda com o índice oficial? | BOVA11 × Ibovespa, DIVO11 × IDIV, XFIX11 × IFIX, SPY × S&P 500. Retorno total mensal do ETF contra o índice menos a taxa, com diferença anual e correlação mínimas. |
-| `datas` | Data sem hora, sem fuso, em dia de pregão? | Cada tabela de preço contra o calendário. A vela mensal da brapi carimbada no dia 1 é contada à parte: não é pregão. Provento com data ex depois do corte vira aviso. |
-| `lacunas` | Falta pregão? | BOVA11 e SPY contra o calendário de pregão. |
+| `etf_indice` | O ETF anda com o índice oficial? | BOVA11 × Ibovespa, DIVO11 × IDIV, XFIX11 × IFIX, SPY × S&P 500. Retorno total mensal do ETF contra o índice menos a taxa, com diferença anual e correlação mínimas. Mês sem preço não vira um passo: o retorno sobre ele e o do mês seguinte ficam de fora. Série parada (correlação indefinida) dá `inconclusivo`, nunca `passou`. |
+| `datas` | Data sem hora, sem fuso, em dia de pregão? | Cada tabela de preço contra o calendário. A vela mensal da brapi carimbada no dia 1 é contada à parte: não é pregão. Só entra data até o corte: dado legítimo gravado depois do corte não reprova a validação. Preço com data depois de hoje reprova à parte. Provento com data ex depois do corte vira aviso. |
+| `lacunas` | Falta pregão? | BOVA11 e SPY contra o calendário de pregão, até o corte. |
 | `saltos` | Há salto impossível sem evento? | Alta acima de 100% ou queda abaixo de −60% num pregão, fora da janela de um desdobramento conhecido. Cada salto ganha um tipo: "vai e volta" (cotação errada), "escala 10^n", "possível desdobramento", "salto grosseiro" ou "movimento extremo". Sai só o dia com erro, nunca o ativo (ver abaixo). |
 | `desdobramentos` | O evento aparece no preço? | B3: o COTAHIST bruto muda de nível no fator do evento. EUA: a série do Yahoo, já ajustada, não muda. |
 | `proventos` | O provento é plausível? | Valor contra o preço da véspera (teto de 50%). |
@@ -109,7 +109,25 @@ tamanho; se a rotina a reescrever, o leitor falha, e a saída é congelar
 outra versão.
 
 Congelar escreve no armazém (o esquema `base_validada`). Por isso só se faz
-com o OK do Tiago, depois de ele ver as contagens.
+com o OK do Tiago, depois de ele ver as contagens:
+
+```bash
+# 1. só mostra as contagens (linhas, exclusões, tamanho das cópias); não grava
+python scripts/validar_base.py --corte 2026-12-18 --congelar base_2026-12-18 \
+    --aceite "Horizonte EUA=medido; correção em outra frente"
+# 2. com o OK, grava
+python scripts/validar_base.py --corte 2026-12-18 --congelar base_2026-12-18 \
+    --aceite "..." --confirmo
+```
+
+O congelamento parte do relatório completo do corte (`relatorios/<corte>.json`;
+a rodada parcial não serve). Checagem que bloqueia só passa com `--aceite`,
+cuja justificativa fica no manifesto. Cada checagem que tira ativo ou dia diz
+em que tabela a decisão vale (`core/base_validada/congelamento.py`); uma
+checagem nova que exclui algo sem esse destino faz o congelamento falhar.
+Com `--confirmo`, tudo corre numa transação: cria as cópias, confere que cada
+uma bate com a tabela viva no mesmo retrato e só então grava o manifesto e o
+`VIGENTE`. Versão já gravada não se regrava.
 
 ### Leitor único
 
@@ -124,6 +142,9 @@ resultado["base"] = base.carimbo()     # versão, corte, tabelas lidas
 
 O leitor confere a soma antes da primeira leitura de cada tabela. Se a
 tabela mudou, ou se ela não está na versão, ele lança `BaseNaoValidada`.
+Conferência e leituras correm numa só transação `REPEATABLE READ` somente
+leitura: a rotina que grava no meio não separa o que foi conferido do que foi
+lido. Feche com `base.fechar()` ou use `with LeitorBase() as base:`.
 
 ## Armazém local e Supabase
 

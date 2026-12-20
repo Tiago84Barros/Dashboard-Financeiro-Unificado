@@ -3,12 +3,21 @@
 Uso::
 
     python scripts/validar_base.py [--corte AAAA-MM-DD] [--so nome1,nome2]
+    python scripts/validar_base.py --corte AAAA-MM-DD --congelar base_AAAA-MM-DD \
+        [--aceite "checagem=justificativa" ...] [--confirmo]
 
 Lê o armazém local (Docker ``dfu_warehouse``) numa sessão SÓ LEITURA e grava
 o relatório em ``data/base_validada/relatorios/<corte>.json`` e ``.md``: o que
 passou, o que reprovou, o que ficou inconclusivo e o que sai da versão, com o
-motivo. Não apaga nem reescreve nada. Congelar a versão é outro passo, que
-pede o OK do dono da base depois de ver as contagens.
+motivo. Não apaga nem reescreve nada.
+
+``--congelar`` é o passo seguinte e pede o OK do dono da base. Sem
+``--confirmo`` ele só MOSTRA as contagens (linhas, soma, tamanho da cópia) e
+não grava nada. Com ``--confirmo``, numa transação só: cria as cópias no
+esquema ``base_validada``, confere que cada cópia bate com a tabela viva no
+mesmo retrato, e grava o manifesto e o ``VIGENTE``. Recusa se o relatório
+completo do corte não existe, se uma checagem bloqueia sem ``--aceite`` ou
+se o nome da versão já existe.
 
 As regras e as margens moram em ``core/base_validada`` (testadas no CI com
 dado sintético); aqui só se busca o dado real e se chama cada checagem.
@@ -35,7 +44,9 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 from core.base_validada import checagens as C  # noqa: E402
+from core.base_validada import congelamento as K  # noqa: E402
 from core.base_validada import limites as L  # noqa: E402
+from core.base_validada import versao as V  # noqa: E402
 
 DIR_RELATORIOS = RAIZ / "data" / "base_validada" / "relatorios"
 CALENDARIO = RAIZ / "data" / "public" / "calendario_pregao.json"
@@ -246,23 +257,36 @@ def _datas(db: Leitor, sql: str, **p) -> pd.DataFrame:
 def ck_datas(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
     _, fer_b3 = ctx["cal_b3"]
     _, fer_us = ctx["cal_us"]
+    # (nome, tabela, coluna de data, filtro extra, feriados)
     alvos = [
-        ("Datas: b3_security_history", "select distinct trade_date as date from market.b3_security_history", fer_b3),
-        ("Datas: b3_security_history_pre2010",
-         "select distinct trade_date as date from market.b3_security_history_pre2010", fer_b3),
-        ("Datas: fii_b3_security_history",
-         "select distinct trade_date as date from market.fii_b3_security_history", fer_b3),
-        ("Datas: historical_prices (COTAHIST)",
-         "select distinct date from market.historical_prices where source = 'b3_cotahist'", fer_b3),
-        ("Datas: historical_prices (brapi, fora do dia 1)",
-         "select distinct date from market.historical_prices where source like 'brapi%%' "
-         "and extract(day from date) <> 1", fer_b3),
-        ("Datas: market_us.prices_daily", "select distinct date from market_us.prices_daily", fer_us),
+        ("Datas: b3_security_history", "market.b3_security_history", "trade_date", "", fer_b3),
+        ("Datas: b3_security_history_pre2010", "market.b3_security_history_pre2010",
+         "trade_date", "", fer_b3),
+        ("Datas: fii_b3_security_history", "market.fii_b3_security_history", "trade_date",
+         "", fer_b3),
+        ("Datas: historical_prices (COTAHIST)", "market.historical_prices", "date",
+         "and source = 'b3_cotahist'", fer_b3),
+        ("Datas: historical_prices (brapi, fora do dia 1)", "market.historical_prices", "date",
+         "and source like 'brapi%%' and extract(day from date) <> 1", fer_b3),
+        ("Datas: market_us.prices_daily", "market_us.prices_daily", "date", "", fer_us),
     ]
     out = []
-    for nome, sql, fer in alvos:
-        out.append(C.checar_datas(_datas(db, sql), nome=nome + " (datas distintas)",
+    futuro: dict[str, int] = {}
+    for nome, tab, col, extra, fer in alvos:
+        # só o que a versão do corte leva: preço legítimo depois do corte é de
+        # uma versão seguinte, não erro desta
+        sql = f"select distinct {col} as date from {tab} where {col} <= :c {extra}"
+        out.append(C.checar_datas(_datas(db, sql, c=corte), nome=nome + " (datas distintas)",
                                   data_corte=corte, feriados=fer))
+        # erro de verdade é a data que ainda não chegou
+        futuro[tab + (f" {extra}" if extra else "")] = int(db.df(
+            f"select count(distinct {col}) n from {tab} where {col} > current_date {extra}"
+        )["n"][0])
+    n_fut = sum(futuro.values())
+    out.append(C.Resultado(
+        "Datas: preço com data depois de hoje", C.REPROVOU if n_fut else C.PASSOU,
+        f"{n_fut} data(s) de preço no futuro" if n_fut else
+        "nenhuma data de preço depois de hoje", futuro))
     # a brapi grava a vela MENSAL com a data do dia 1 (que pode cair em
     # fim de semana): não é pregão; sai da série diária da versão
     v = db.df("""select source, count(*) n from market.historical_prices
@@ -288,8 +312,9 @@ def ck_lacunas(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
     dias_b3, _ = ctx["cal_b3"]
     dias_us, _ = ctx["cal_us"]
     b = db.df("select date from market.historical_prices where ticker='BOVA11' "
-              "and source='b3_cotahist'")
-    s = db.df("select date from market_us.prices_daily where symbol='SPY'")
+              "and source='b3_cotahist' and date <= :c", c=corte)
+    s = db.df("select date from market_us.prices_daily where symbol='SPY' and date <= :c",
+              c=corte)
     # o calendário vai até onde foi gerado; a série do ativo é cortada no mesmo ponto
     fim_b3, fim_us = dias_b3.max(), dias_us.max()
     ini_b3, ini_us = dias_b3.min(), dias_us.min()
@@ -528,12 +553,97 @@ def relatorio_md(corte: date, grupos: dict[str, list[C.Resultado]], tempos: dict
     return "\n".join(li) + "\n"
 
 
+# --- congelamento -------------------------------------------------------------------
+
+def _ler_relatorio(corte: date) -> list[dict]:
+    """Checagens do relatório COMPLETO do corte (rodada parcial não serve)."""
+    arq = DIR_RELATORIOS / f"{corte}.json"
+    if not arq.exists():
+        raise V.BaseNaoValidada(f"não há relatório completo do corte {corte}: rode "
+                                f"`python scripts/validar_base.py --corte {corte}` antes")
+    j = json.loads(arq.read_text(encoding="utf-8"))
+    if j.get("corte") != str(corte):
+        raise V.BaseNaoValidada(f"{arq.name} é do corte {j.get('corte')}, não de {corte}")
+    faltam = set(CHECAGENS) - set(j.get("grupos", {}))
+    if faltam:
+        raise V.BaseNaoValidada("o relatório não tem as checagens: " + ", ".join(sorted(faltam)))
+    return [r for rs in j["grupos"].values() for r in rs]
+
+
+def _aceites(itens: list[str]) -> dict[str, str]:
+    out = {}
+    for x in itens:
+        nome, sep, just = x.partition("=")
+        if not sep or not just.strip():
+            raise V.BaseNaoValidada(f"aceite sem justificativa: {x!r} (use checagem=motivo)")
+        out[nome.strip()] = just.strip()
+    return out
+
+
+def congelar(nome: str, corte: date, aceites_txt: list[str], confirmo: bool) -> int:
+    checagens = _ler_relatorio(corte)
+    aceites = _aceites(aceites_txt)
+    desconhecidos = set(aceites) - {c["nome"] for c in checagens}
+    if desconhecidos:
+        raise V.BaseNaoValidada("aceite de checagem que não está no relatório: "
+                                + "; ".join(sorted(desconhecidos)))
+    exclusoes = K.exclusoes_por_tabela(checagens)
+    # recusa cedo (checagem que bloqueia, nome inválido), antes de tocar no banco
+    V.montar_manifesto(nome, corte, {}, checagens, exclusoes, aceites)
+    if V.caminho(nome).exists():
+        raise V.BaseNaoValidada(f"a versão {nome} já existe: versão congelada não se regrava")
+    plano = K.plano(nome, corte, exclusoes)
+
+    with _engine().connect() as con:
+        con = con.execution_options(isolation_level="REPEATABLE READ")
+        if not confirmo:
+            con.execute(text("SET TRANSACTION READ ONLY"))
+        print(f"versão {nome}, corte {corte}" + ("" if confirmo else " — SÓ CONTAGEM, nada é gravado"))
+        medidas = {}
+        for tab, t in plano.items():
+            linhas, soma = V.medir(con, tab, t["filtro"])
+            medidas[tab] = (linhas, soma)
+            tam = ""
+            if t["copia"]:
+                mb = con.execute(text("select pg_total_relation_size(cast(:t as regclass))"),
+                                 {"t": tab}).scalar() / 2**20
+                tam = f"; cópia em {t['fisica']} (tabela viva ocupa {mb:,.0f} MB)"
+            n_ex = len(exclusoes.get(tab, []))
+            print(f"  {tab}: {linhas:,} linhas, {n_ex} exclusão(ões){tam}", flush=True)
+        if not confirmo:
+            print("Nada foi gravado. Para congelar, repita com --confirmo.")
+            return 0
+        con.execute(text(f"CREATE SCHEMA IF NOT EXISTS {V.ESQUEMA_COPIAS}"))
+        tabelas = {}
+        for tab, t in plano.items():
+            if t["copia"]:
+                con.execute(text(f"CREATE TABLE {t['fisica']} AS "
+                                 f"SELECT * FROM {tab} WHERE {t['filtro']}"))
+                if V.medir(con, t["fisica"], t["filtro"]) != medidas[tab]:
+                    raise V.BaseNaoValidada(f"a cópia de {tab} não bate com a tabela viva")
+            linhas, soma = medidas[tab]
+            tabelas[tab] = {"fisica": t["fisica"], "filtro": t["filtro"], "linhas": linhas,
+                            "soma": soma, "copia": t["copia"], "fonte": t["fonte"]}
+        manifesto = V.montar_manifesto(nome, corte, tabelas, checagens, exclusoes, aceites)
+        con.commit()
+    print(f"manifesto: {V.gravar(manifesto)}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--corte", type=date.fromisoformat,
                     default=date.today() - timedelta(days=1))
     ap.add_argument("--so", default="", help="nomes de checagens separados por vírgula")
+    ap.add_argument("--congelar", metavar="NOME",
+                    help="congela a versão NOME (base_AAAA-MM-DD) a partir do relatório do corte")
+    ap.add_argument("--aceite", action="append", default=[], metavar="CHECAGEM=JUSTIFICATIVA",
+                    help="aceita, com a justificativa gravada, uma checagem que bloqueia")
+    ap.add_argument("--confirmo", action="store_true",
+                    help="com --congelar: grava de fato (sem ele, só mostra as contagens)")
     a = ap.parse_args(argv)
+    if a.congelar:
+        return congelar(a.congelar, a.corte, a.aceite, a.confirmo)
 
     escolhidas = [x for x in a.so.split(",") if x] or list(CHECAGENS)
     db = Leitor(_engine())
