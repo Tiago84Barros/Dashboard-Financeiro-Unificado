@@ -399,6 +399,30 @@ def ck_saltos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
             db.con.rollback()
             out.append(C.Resultado(nome, C.INCONCLUSIVO,
                                    f"não rodou: {type(e).__name__}: {str(e)[:200]}"))
+    # a busca de saltos só vê preço positivo: o inválido é checado à parte
+    invalidos = [
+        ("Preço inválido: ações B3 (COTAHIST)", "market.b3_security_history", "ticker",
+         "trade_date", "close_unitario"),
+        ("Preço inválido: FIIs B3 (COTAHIST)", "market.fii_b3_security_history", "ticker",
+         "trade_date", "close"),
+        ("Preço inválido: EUA diário (yfinance)", "market_us.prices_daily", "symbol", "date",
+         "close"),
+        ("Preço inválido: EUA mensal", "market_us.prices_monthly", "symbol", "month_end",
+         "close"),
+    ]
+    for nome, t, k, d, c in invalidos:
+        try:
+            ruins = db.df(f"select {k} as ticker, {d} as date, {c} as close from {t} "
+                          f"where ({c} <= 0 or {c} is null) and {d} <= :c", c=corte)
+            n = db.df(f"select count(distinct {k}) as n from {t} where {d} <= :c",
+                      c=corte)["n"].iloc[0]
+            r = C.checar_precos_invalidos(_num(ruins, "close"), int(n), nome=nome)
+            r.detalhes["tabela"] = t
+            out.append(r)
+        except Exception as e:  # noqa: BLE001
+            db.con.rollback()
+            out.append(C.Resultado(nome, C.INCONCLUSIVO,
+                                   f"não rodou: {type(e).__name__}: {str(e)[:200]}"))
     return out
 
 
@@ -457,12 +481,13 @@ def ck_sobrevivencia(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
     # Alpha Vantage (scripts/buscar_precos_saidas_eua.py), em tabela à parte.
     av = db.df("select to_regclass('market_us.saidas_av_precos_mensais') is not null as t")
     tem_av = bool(av["t"].iloc[0])
+    # só o preço que a versão do corte terá: nada depois do corte conta
     ult_av = ("(select max(m.month_date) from market_us.saidas_av_precos_mensais m "
-              "where m.symbol = a.symbol)") if tem_av else "null::date"
+              "where m.symbol = a.symbol and m.month_date <= :c)") if tem_av else "null::date"
     sai = db.df(f"""
         select a.symbol as ticker, a.delisted_date as data_saida,
                greatest((select max(p.date) from market_us.prices_daily p
-                          where p.symbol = a.symbol), {ult_av}) as ultima_data
+                          where p.symbol = a.symbol and p.date <= :c), {ult_av}) as ultima_data
         from market_us.assets a
         where a.is_delisted and a.delisted_date is not null and a.delisted_date <= :c""",
                 c=corte)
@@ -473,15 +498,18 @@ def ck_sobrevivencia(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
                                       depois_dias=L.SAIDAS_EUA_DEPOIS_DIAS))
     ult_us = db.df(f"""
         select a.symbol as ticker, greatest((select max(p.date) from market_us.prices_daily p
-                                             where p.symbol = a.symbol), {ult_av}) as ultima_data
-        from (select distinct symbol from market_us.assets) a""").dropna()
+                                             where p.symbol = a.symbol and p.date <= :c),
+                                            {ult_av}) as ultima_data
+        from (select distinct symbol from market_us.assets) a""", c=corte).dropna()
     out.append(C.checar_mortos_presentes(ult_us, corte, nome="Sobrevivência EUA: ativos mortos na base"))
     ult_b3 = db.df("""
         select ticker, max(d) as ultima_data from (
           select ticker, trade_date d from market.b3_security_history
           union all select ticker, trade_date from market.b3_security_history_pre2010) x
-        group by 1""")
-    out.append(C.checar_sobrevivencia(saidas_b3(), ult_b3,
+        where d <= :c group by 1""", c=corte)
+    sb3 = saidas_b3()
+    sb3 = sb3[pd.to_datetime(sb3["data_saida"]).dt.date <= corte] if not sb3.empty else sb3
+    out.append(C.checar_sobrevivencia(sb3, ult_b3,
                                       nome="Sobrevivência B3: saídas curadas com preço até a saída"))
     out.append(C.checar_mortos_presentes(ult_b3, corte, nome="Sobrevivência B3: ativos mortos na base"))
     return out

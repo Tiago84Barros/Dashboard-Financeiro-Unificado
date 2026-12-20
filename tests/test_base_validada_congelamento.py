@@ -217,3 +217,32 @@ def test_manifesto_que_nao_grava_desfaz_as_copias(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         VB.congelar("base_2026-12-01", CORTE, [], True)
     assert con.commits == 0
+
+
+def test_sobrevivencia_so_ve_preco_ate_o_corte(monkeypatch):
+    class Db(_DbFalso):
+        def df(self, sql, **p):
+            self.sqls.append((sql, p))
+            if "to_regclass" in sql:
+                return pd.DataFrame({"t": [True]})
+            if "delisted_date" in sql:
+                return pd.DataFrame(columns=["ticker", "data_saida", "ultima_data"])
+            return pd.DataFrame(columns=["ticker", "ultima_data"])
+    monkeypatch.setattr(VB, "saidas_b3", lambda: pd.DataFrame(
+        {"ticker": ["VELHA3", "NOVA3"], "data_saida": ["2020-01-02", "2026-12-20"]}))
+    vistas = []
+    real = VB.C.checar_sobrevivencia
+    monkeypatch.setattr(VB.C, "checar_sobrevivencia",
+                        lambda s, u, **k: vistas.append(s) or real(s, u, **k))
+    db = Db()
+    VB.ck_sobrevivencia(db, CORTE, {})
+    precos = [s for s, _ in db.sqls if "prices_daily" in s or "b3_security_history" in s]
+    assert precos and all(":c" in s for s in precos)
+    assert all("month_date <= :c" in s for s, _ in db.sqls if "saidas_av" in s and "max(" in s)
+    assert list(vistas[-1]["ticker"]) == ["VELHA3"]  # saída depois do corte fica fora
+
+
+def test_preco_invalido_esta_no_mapa_de_destino():
+    for t in ("market.b3_security_history", "market.fii_b3_security_history",
+              "market_us.prices_daily", "market_us.prices_monthly"):
+        assert any(t in v for k, v in K.DESTINO_EXCLUSOES.items() if k.startswith("Preço inválido"))

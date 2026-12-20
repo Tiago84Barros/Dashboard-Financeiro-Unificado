@@ -385,6 +385,25 @@ def julgar_saltos(saltos: pd.DataFrame, eventos: pd.DataFrame | None, n_ativos: 
                      det, dias=dias)
 
 
+def checar_precos_invalidos(ruins: pd.DataFrame, n_ativos: int, *, nome: str) -> Resultado:
+    """Preço vazio, zero ou negativo até o corte (``ticker``, ``date``, ``close``).
+
+    A busca de saltos só olha preço positivo; sem esta checagem, o dia
+    inválido sumiria dela calado e entraria na versão (retorno de -100% e
+    depois infinito). O dia sai da versão, como o dia errado de um salto.
+    """
+    if ruins.empty:
+        return Resultado(nome, PASSOU, f"nenhum preço vazio, zero ou negativo em {n_ativos} ativos")
+    r = ruins.assign(date=pd.to_datetime(ruins["date"]))
+    dias = [(x.ticker, x.date.date(), "tirar",
+             "preço vazio" if pd.isna(x.close) else f"preço não positivo ({x.close})")
+            for x in r.itertuples()]
+    det = {"ativos": n_ativos, "dias": len(dias), "ativos_afetados": int(r["ticker"].nunique()),
+           "vazios": int(r["close"].isna().sum())}
+    return Resultado(nome, AVISO, f"{len(dias)} dia(s) com preço vazio, zero ou negativo em "
+                     f"{det['ativos_afetados']} ativo(s): tirados da versão", det, dias=dias)
+
+
 # --- 5. Desdobramentos e proventos -------------------------------------------
 
 def checar_desdobramentos(precos: pd.DataFrame, eventos: pd.DataFrame, *, nome: str,

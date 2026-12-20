@@ -371,3 +371,15 @@ def test_sobrevivencia_com_data_de_ano_usa_janela_assimetrica():
     assert exata.detalhes["com_preco_ate_a_saida"] == 0
     ano = C.checar_sobrevivencia(saidas, ult, nome="x", antes_dias=730, depois_dias=92)
     assert ano.detalhes["com_preco_ate_a_saida"] == 1
+
+
+def test_preco_invalido_sai_da_versao_e_nao_some_calado():
+    from core.base_validada import checagens as C2
+    ok = C2.checar_precos_invalidos(pd.DataFrame(columns=["ticker", "date", "close"]), 3,
+                                    nome="x")
+    assert ok.status == C2.PASSOU
+    ruins = pd.DataFrame({"ticker": ["A", "B"], "date": ["2020-01-02", "2020-01-03"],
+                          "close": [0.0, float("nan")]})
+    r = C2.checar_precos_invalidos(ruins, 3, nome="x")
+    assert r.status == C2.AVISO and [d[2] for d in r.dias] == ["tirar", "tirar"]
+    assert r.detalhes["vazios"] == 1
