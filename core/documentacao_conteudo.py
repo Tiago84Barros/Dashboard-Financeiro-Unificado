@@ -635,11 +635,9 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "traz também o Desempenho por Categoria: linhas de retorno de Ações, FIIs, "
             "Empresas Americanas, ETFs Americanos, Tesouro Direto e Renda Fixa, com as "
             "posições de hoje, cada ativo a partir do seu primeiro aporte; abre "
-            "com Ações, ETFs Americanos e Tesouro Direto, e a legenda liga e desliga as "
+            "com Ações, FIIs, Empresas Americanas, ETFs Americanos e Tesouro Direto, e a legenda liga e desliga as "
             "outras; as linhas ligam os pontos em reta, um por pregão em 6 meses, um por "
-            "semana em 12 e 24 meses e no ano, um por mês em 5 anos; linhas pontilhadas "
-            "marcam pregões de ±5% no Ibovespa ou no S&P 500, "
-            "com o nome do cenário do Stress quando há (core.desempenho_categorias). "
+            "semana em 12 e 24 meses e no ano, um por mês em 5 anos. "
             "📈 Ações, 🏢 FIIs, 🏦 Tesouro e 🌎 Exterior trazem a Oscilação no período: "
             "o mesmo gráfico recortado para a classe (Exterior junta Empresas "
             "Americanas e ETFs Americanos), com a mesma conta e o mesmo cache "
@@ -660,11 +658,8 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "cada ativo (Posições da Carteira e 🌎 Exterior) abre enxuto, com as três "
             "linhas marcadas resumo por core.investimentos_cards_tela (Peso na carteira, "
             "Valor de mercado atual e Retorno mercado/custo); 'Ver tudo' abre as demais "
-            "só naquele ativo. O chat de cada classe (não o da Visão Geral) tem o "
-            "botão 📑 Gerar dossiê da classe, na tela web e no legado: o pedido fixo "
-            "e a resposta entram como um turno da conversa da classe, com a mesma "
-            "conferência do veredito e o mesmo aviso de ancoragem "
-            "(core.chat_carteira_fluxo.dossie).",
+            "só naquele ativo. Na tela web, o chat de cada classe fica enxuto: a pergunta "
+            "livre continua disponível, sem o cartão de escopo, sugestões nem dossiê.",
             ("_tab_analise()", "Desempenho por Categoria", "Posições da Carteira",
              "Uma subaba por classe", "Oscilação no período por classe",
              "tesouro_lots no chat do Tesouro",
@@ -682,7 +677,7 @@ FLOW_INVESTIMENTOS = FlowSpec(
         ),
     },
     notes=(
-        "O botão Gerar dossiê da classe também está na tela web, no chat de Ações, FIIs, Tesouro e Exterior.",
+        "Na tela web, o chat de Ações, FIIs, Tesouro e Exterior mantém apenas a pergunta livre.",
     ),
 )
 

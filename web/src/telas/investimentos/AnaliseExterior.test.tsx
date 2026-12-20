@@ -18,7 +18,8 @@ describe("Análise › Exterior", () => {
     montar()
     const chat = await screen.findByRole("region", { name: "Chat da carteira" })
     expect(within(chat).getByRole("heading", { name: chatClasseFixture.titulo })).toBeInTheDocument()
-    expect(within(chat).getByRole("button", { name: "Sugestão da classe" })).toBeInTheDocument()
+    expect(within(chat).queryByRole("button", { name: "Sugestão da classe" })).toBeNull()
+    expect(within(chat).queryByTestId("chat-cartao")).toBeNull()
     expect(urls().filter((u) => u.includes("/api/chat/")).map((u) => new URL(u).pathname)).toEqual(["/api/chat/carteira/exterior"])
     // por último: nada da sub-aba depois do chat
     expect(chat.nextElementSibling).toBeNull()
@@ -42,12 +43,12 @@ describe("Análise › Exterior", () => {
     expect(screen.getByTestId("card-USBB")).toBeInTheDocument()
   })
 
-  it("duas grades de médias com — e a legenda", async () => {
+  it("duas grades de médias com —, sem a legenda metodológica", async () => {
     montar()
     expect(await screen.findByTestId("media-0-pe")).toHaveTextContent("20.0")
     expect(screen.getByTestId("media-1-pe")).toBeInTheDocument()
     expect(screen.getByTestId("media-0-pb")).toHaveTextContent("—")
-    expect(screen.getByTestId("medias-legenda")).toHaveTextContent("Médias sobre os ativos com dado.")
+    expect(screen.queryByTestId("medias-legenda")).toBeNull()
   })
 
   it("confronto: nota, /100, cor do tom, texto literal e rodapé", async () => {

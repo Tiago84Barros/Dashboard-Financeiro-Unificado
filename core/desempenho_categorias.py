@@ -64,9 +64,9 @@ CATEGORIAS: tuple[Categoria, ...] = (
 
 POR_NOME = {c.nome: c for c in CATEGORIAS}
 
-# O gráfico abre só com estas; as outras ficam na legenda, a um clique.
-# Seis linhas de saída poluíam a leitura (pedido do usuário, 31/10/2026).
-INICIAIS = frozenset({"Ações", "ETFs Americanos", "Tesouro Direto"})
+# O gráfico abre com as categorias de mercado que o usuário pediu acompanhar
+# juntas. Renda fixa continua opcional na legenda.
+INICIAIS = frozenset({"Ações", "FIIs", "Empresas Americanas", "ETFs Americanos", "Tesouro Direto"})
 
 
 def posicoes_por_categoria(posicoes: list[dict]) -> dict[str, list[dict]]:
