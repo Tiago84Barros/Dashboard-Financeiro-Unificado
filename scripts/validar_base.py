@@ -53,6 +53,7 @@ DIR_RELATORIOS = RAIZ / "data" / "base_validada" / "relatorios"
 CALENDARIO = RAIZ / "data" / "public" / "calendario_pregao.json"
 SAIDAS_B3 = RAIZ / "data" / "b3_saidas.json"
 FRED_SP500 = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"
+FRED_API = "https://api.stlouisfed.org/fred/series/observations"
 
 # fator acumulado da brapi que muda mais que isto entre duas datas = evento
 # societário (desdobramento, grupamento, bonificação); provento mexe pouco
@@ -131,25 +132,61 @@ def saidas_b3() -> pd.DataFrame:
 _FRED: pd.DataFrame | None = None
 
 
+def _fred_chave() -> str:
+    import os
+    if os.environ.get("FRED_API_KEY"):
+        return os.environ["FRED_API_KEY"].strip()
+    try:
+        from core.config import settings
+        return (settings.FRED_API_KEY or "").strip()
+    except Exception:  # noqa: BLE001 — sem configuração, cai no CSV público
+        return ""
+
+
+def _fred_ler(url: str, chave: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "validar-base/1.0"})
+    # o FRED devolve 403, estoura o tempo ou fecha a conexão de vez em
+    # quando: só a rodada completa congela, e uma falha passageira dele
+    # obriga a refazer tudo
+    for tentativa in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read().decode("utf-8")
+        except (urllib.error.URLError, TimeoutError, ConnectionError,
+                http.client.HTTPException) as e:
+            if tentativa == 3:
+                msg = str(e).replace(chave, "***") if chave else str(e)
+                # a chave não vai para o relatório
+                raise RuntimeError(f"{type(e).__name__}: {msg}") from None
+            time.sleep(15 * (tentativa + 1))
+    raise RuntimeError("inalcançável")
+
+
+def fred_sp500_de_json(bruto: str) -> pd.DataFrame:
+    """Observações da API oficial do FRED ("." é dia sem valor)."""
+    obs = json.loads(bruto).get("observations") or []
+    return pd.DataFrame([(o.get("date"), o.get("value")) for o in obs],
+                        columns=["date", "close"])
+
+
 def fred_sp500() -> pd.DataFrame:
-    """S&P 500 diário do FRED (fonte independente do yfinance)."""
+    """S&P 500 diário do FRED (fonte independente do yfinance).
+
+    Com ``FRED_API_KEY`` usa a API oficial (``api.stlouisfed.org``); o CSV
+    público do gráfico devolve 403 a cliente automatizado com frequência, e
+    três checagens ficavam inconclusivas por isso. Sem chave, tenta o CSV.
+    """
     global _FRED
     if _FRED is None:
-        req = urllib.request.Request(FRED_SP500, headers={"User-Agent": "validar-base/1.0"})
-        # o FRED devolve 403, estoura o tempo ou fecha a conexão de vez em
-        # quando: só a rodada completa congela, e uma falha passageira dele
-        # obriga a refazer tudo
-        for tentativa in range(4):
-            try:
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    bruto = r.read().decode("utf-8")
-                break
-            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException):
-                if tentativa == 3:
-                    raise
-                time.sleep(15 * (tentativa + 1))
-        f = pd.read_csv(io.StringIO(bruto))
-        f.columns = ["date", "close"]
+        chave = _fred_chave()
+        if chave:
+            import urllib.parse
+            url = FRED_API + "?" + urllib.parse.urlencode(
+                {"series_id": "SP500", "api_key": chave, "file_type": "json"})
+            f = fred_sp500_de_json(_fred_ler(url, chave))
+        else:
+            f = pd.read_csv(io.StringIO(_fred_ler(FRED_SP500, "")))
+            f.columns = ["date", "close"]
         f["close"] = pd.to_numeric(f["close"], errors="coerce")
         f["date"] = pd.to_datetime(f["date"])
         _FRED = f.dropna().assign(ticker="SPY")
