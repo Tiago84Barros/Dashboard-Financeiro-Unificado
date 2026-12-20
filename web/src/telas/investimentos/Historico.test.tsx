@@ -106,6 +106,10 @@ describe("Histórico: proventos por ativo", () => {
     montar()
     const t = await screen.findByRole("table", { name: "Ranking dos pagadores" })
     expect(screen.getByText("Opções de exibição").closest("details")).not.toHaveAttribute("open")
+    // A tabela por ativo nasce fechada, atrás de um resumo com a contagem.
+    const resumoTabela = screen.getByText(`Ver tabela por ativo (${provAtivoFixture.ranking.length})`)
+    expect(resumoTabela.closest("details")).not.toHaveAttribute("open")
+    expect(resumoTabela.closest("details")).toContainElement(t)
     fireEvent.click(screen.getByText("Opções de exibição"))
     expect(within(t).getByText("60,0%")).toBeInTheDocument()
     expect(within(t).getByText("1/2")).toBeInTheDocument()

@@ -624,7 +624,8 @@ FLOW_INVESTIMENTOS = FlowSpec(
             ("_tab_historico()", "Evolução Patrimonial com o ganho separado em três partes",
              "Proventos mês a mês ou por ano",
              "Proventos por ativo abre no ano mais recente com pagamento, com todos os "
-             "pagadores no gráfico (FIIs inclusive) e a lista de ativos fechada"),
+             "pagadores no gráfico (FIIs inclusive) e a lista de ativos fechada",
+             "A tabela por ativo fica fechada em 'Ver tabela por ativo'"),
             "Mostra o caminho do patrimônio e da renda; não mede risco nem compara com a meta.",
         ),
         "analise_ai": _node(

@@ -2,6 +2,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveCo
 import { useMenosMovimento } from "@/hooks/useMenosMovimento"
 import { moeda, moedaCompacta } from "@/lib/format"
 import { corCategoria } from "@/lib/tons"
+import { LEGENDA_COMPACTA } from "./legenda"
 import { type ExtraTooltip, TooltipMoeda } from "./TooltipMoeda"
 
 export interface Serie { chave: string; nome: string; cor?: string; pontos?: boolean; area?: boolean }
@@ -27,9 +28,11 @@ interface Props {
    *  posição), a mesma regra da GraficoPizza, para os dois gráficos lado a
    *  lado falarem a mesma língua. A legenda some: a cor já nomeia a barra. */
   coresPorCategoria?: boolean
+  /** Legenda menor (letra e quadradinho), para gráficos com muitas séries. */
+  legendaCompacta?: boolean
 }
 
-export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip, coresPorCategoria = false }: Props) {
+export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip, coresPorCategoria = false, legendaCompacta = false }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -51,7 +54,7 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
             </>
           )}
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
-          {!coresPorCategoria && <Legend />}
+          {!coresPorCategoria && <Legend {...(legendaCompacta ? LEGENDA_COMPACTA : {})} />}
           {referencia && !horizontal && (
             <ReferenceLine y={referencia.valor} ifOverflow="extendDomain" strokeDasharray="6 4" stroke="var(--texto-suave)"
                            label={{ value: referencia.rotulo, position: "insideBottomRight", fontSize: 12, fontWeight: 600,

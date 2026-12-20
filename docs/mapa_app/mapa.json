@@ -989,7 +989,7 @@
                 {
                   "nome": "Gráfico e ranking por ativo",
                   "resumo": "Proventos de cada ativo e quanto pesam no total",
-                  "explicacao": "O gráfico com os ativos escolhidos e, abaixo, uma tabela com o total de cada um, a fatia no conjunto, a média por período e em quantos períodos houve pagamento.",
+                  "explicacao": "O gráfico com os ativos escolhidos, com a legenda de cores em letra menor. A tabela com o total de cada um, a fatia no conjunto, a média por período e em quantos períodos houve pagamento fica fechada em 'Ver tabela por ativo' e abre só quando você clica.",
                   "so_admin": false
                 }
               ]
