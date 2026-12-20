@@ -30,11 +30,16 @@ SEM_BUILD = "A tela ainda não foi gerada. Rode `npm run build` na pasta web/."
 # style-src aceita 'unsafe-inline': a Documentação mostra o HTML do Streamlit
 # num iframe srcdoc (sem script, sandbox="") que traz <style> próprio, e há
 # bibliotecas que gravam o atributo style. Script só sai do próprio endereço.
+#
+# Imagem: além do próprio endereço, só os dois provedores de logotipo que o
+# ``core/`` já usa (ícones da B3 no GitHub e logotipos dos EUA). Provedor novo
+# entra aqui; ``tests/test_api_estaticos.py`` confere cada função de logotipo.
+HOSTS_DE_LOGOTIPO = ("https://raw.githubusercontent.com", "https://companiesmarketcap.com")
 CSP = "; ".join([
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    "img-src 'self' data: blob: " + " ".join(HOSTS_DE_LOGOTIPO),
     "font-src 'self' data:",
     "connect-src 'self'",
     "frame-src 'self'",

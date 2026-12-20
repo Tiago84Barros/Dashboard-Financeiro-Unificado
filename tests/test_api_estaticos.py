@@ -113,3 +113,24 @@ def test_app_real_tem_a_rota_da_tela_por_ultimo_e_cabecalhos():
     nada = c.get("/api/rota-que-nao-existe")
     assert nada.status_code in (401, 404)
     assert nada.headers["content-type"].startswith("application/json")
+
+
+def test_csp_libera_cada_provedor_de_logotipo_que_o_core_usa():
+    # A tela publicada mostra logotipos de fora; CSP que os barra deixa só a inicial.
+    from urllib.parse import urlsplit
+
+    from core import carteira20_tela, investimentos_cards_tela
+    from core.empresas_b3_setores import logo_url
+    from core.fii_tela import fii_logo_url
+    from core.market_companies import us_logo_url
+    from core.portfolio_global_tela import logo_url_ativo
+
+    urls = [
+        logo_url("AAAA3"), fii_logo_url("CCCC11"), us_logo_url("USAA"),
+        logo_url_ativo("us", "USBB"), logo_url_ativo("stock", "BBBB4"),
+        f"{carteira20_tela.LOGOS}/AAAA3.png", f"{investimentos_cards_tela.ICONES_B3_CDN}/DDDD11.png",
+    ]
+    diretiva = next(d for d in estaticos.CSP.split("; ") if d.startswith("img-src"))
+    for url in urls:
+        partes = urlsplit(url)
+        assert f"{partes.scheme}://{partes.netloc}" in diretiva.split(), url

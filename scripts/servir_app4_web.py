@@ -12,7 +12,8 @@ O que este supervisor faz, nesta ordem:
 2. Põe no ambiente o ``.env`` da árvore principal, sem sobrescrever o que já
    está lá. É de lá que vêm o banco e ``APP4_WEB_HOST_PUBLICO``.
 3. Gera a tela (``npm run build``) quando o código do front é mais novo que o
-   ``web/dist/index.html``, e instala as dependências (``npm ci``) se faltarem.
+   ``web/dist/index.html``, e instala as dependências (``npm ci``) se faltarem
+   ou se o ``package-lock.json`` mudou desde a última instalação.
    Build que falha não impede a API de subir: com build antigo, a tela antiga
    continua no ar; sem build nenhum, a API responde 503 com o aviso.
 4. Sobe a API e a levanta de novo se cair.
@@ -22,6 +23,7 @@ Nunca imprime valores do ``.env``.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import subprocess
 import sys
@@ -41,6 +43,9 @@ FONTES_DO_FRONT = (
     "src", "public", "index.html", "package.json", "package-lock.json",
     "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json",
 )
+#: Marca, dentro de ``node_modules``, o hash do ``package-lock.json`` instalado.
+#: ``npm ci`` apaga a pasta inteira, e a marca some junto: instalação nova, marca nova.
+MARCA_DEPENDENCIAS = ".app4_package_lock.sha256"
 #: Sem janela de console para o npm quando o supervisor roda pelo pythonw.
 _SEM_JANELA = 0x08000000 if os.name == "nt" else 0
 
@@ -66,6 +71,29 @@ def precisa_build(web: Path = WEB) -> bool:
     return _mais_recente(web) > indice.stat().st_mtime
 
 
+def _hash_lockfile(web: Path) -> str:
+    lock = web / "package-lock.json"
+    return hashlib.sha256(lock.read_bytes()).hexdigest() if lock.is_file() else ""
+
+
+def dependencias_em_dia(web: Path = WEB) -> bool:
+    """``node_modules`` existe e veio do ``package-lock.json`` de agora.
+
+    Sem a marca (instalação antiga, ou feita à mão) conta como desatualizada:
+    o custo é um ``npm ci`` a mais, e o ganho é nunca gerar a tela com pacote velho.
+    """
+    marca = web / "node_modules" / MARCA_DEPENDENCIAS
+    if not marca.is_file():
+        return False
+    return marca.read_text(encoding="utf-8").strip() == _hash_lockfile(web)
+
+
+def _marcar_dependencias(web: Path) -> None:
+    pasta = web / "node_modules"
+    if pasta.is_dir():
+        (pasta / MARCA_DEPENDENCIAS).write_text(_hash_lockfile(web), encoding="utf-8")
+
+
 def _npm() -> str:
     return "npm.cmd" if os.name == "nt" else "npm"
 
@@ -81,10 +109,11 @@ def gerar_tela(log: Path, *, web: Path = WEB, rodar=_rodar) -> str:
     if not precisa_build(web):
         return "tela já gerada e em dia"
     try:
-        if not (web / "node_modules").is_dir():
+        if not dependencias_em_dia(web):
             instalar = ["ci"] if (web / "package-lock.json").is_file() else ["install"]
             if rodar([_npm(), *instalar], web, log) != 0:
                 return _sem_tela_nova(web, f"npm {instalar[0]} falhou")
+            _marcar_dependencias(web)
         if rodar([_npm(), "run", "build"], web, log) != 0:
             return _sem_tela_nova(web, "npm run build falhou")
     except OSError as exc:  # npm ausente no PATH da tarefa

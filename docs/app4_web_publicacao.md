@@ -21,7 +21,8 @@ navegador ──HTTPS──▶ Cloudflare ──túnel──▶ cloudflared (PC)
   travam novas tentativas por um minuto.
 - **Host.** A API só responde a `127.0.0.1`, `localhost` e ao nome público
   em `APP4_WEB_HOST_PUBLICO`. Outro nome recebe 400.
-- **Cabeçalhos.** CSP só do próprio endereço, `nosniff`, `DENY` para molduras,
+- **Cabeçalhos.** CSP só do próprio endereço (imagens também dos dois
+  provedores de logotipo que o app já usa), `nosniff`, `DENY` para molduras,
   `Referrer-Policy: same-origin`, HSTS por HTTPS e `no-store` nas respostas
   da API.
 

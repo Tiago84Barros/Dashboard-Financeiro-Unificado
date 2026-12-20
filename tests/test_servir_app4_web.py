@@ -20,6 +20,7 @@ def _front(tmp_path: Path, *, com_build: bool, com_modulos: bool = True) -> Path
     (web / "package-lock.json").write_text("{}", encoding="utf-8")
     if com_modulos:
         (web / "node_modules").mkdir()
+        srv._marcar_dependencias(web)
     if com_build:
         (web / "dist").mkdir()
         indice = web / "dist" / "index.html"
@@ -77,6 +78,36 @@ def test_sem_dependencias_instala_com_ci_e_gera(tmp_path):
     rodar, chamadas = _rodar_que_registra()
     assert srv.gerar_tela(tmp_path / "log", web=web, rodar=rodar) == "tela gerada de novo"
     assert chamadas == [["ci"], ["run", "build"]]
+
+
+def test_lockfile_novo_reinstala_antes_do_build(tmp_path):
+    # Atualização trouxe pacote novo: node_modules existe, mas é do lockfile antigo.
+    web = _front(tmp_path, com_build=True)
+    (web / "package-lock.json").write_text('{"novo": 1}', encoding="utf-8")
+    _tocar_depois_do_build(web / "package-lock.json", web)
+    assert not srv.dependencias_em_dia(web)
+    rodar, chamadas = _rodar_que_registra()
+    assert srv.gerar_tela(tmp_path / "log", web=web, rodar=rodar) == "tela gerada de novo"
+    assert chamadas == [["ci"], ["run", "build"]]
+    assert srv.dependencias_em_dia(web)  # a marca acompanha o lockfile novo
+
+
+def test_node_modules_sem_marca_reinstala(tmp_path):
+    web = _front(tmp_path, com_build=False)
+    (web / "node_modules" / srv.MARCA_DEPENDENCIAS).unlink()
+    rodar, chamadas = _rodar_que_registra()
+    srv.gerar_tela(tmp_path / "log", web=web, rodar=rodar)
+    assert chamadas[0] == ["ci"]
+
+
+def test_ci_que_falha_nao_marca_dependencias(tmp_path):
+    web = _front(tmp_path, com_build=True)
+    (web / "package-lock.json").write_text('{"novo": 1}', encoding="utf-8")
+    _tocar_depois_do_build(web / "package-lock.json", web)
+    rodar, chamadas = _rodar_que_registra({"ci": 1})
+    frase = srv.gerar_tela(tmp_path / "log", web=web, rodar=rodar)
+    assert "npm ci falhou" in frase and chamadas == [["ci"]]
+    assert not srv.dependencias_em_dia(web)  # tenta de novo na próxima partida
 
 
 def test_build_que_falha_mantem_a_tela_antiga(tmp_path):
