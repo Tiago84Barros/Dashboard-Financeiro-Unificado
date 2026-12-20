@@ -454,3 +454,26 @@ def test_fred_api_oficial_le_observacoes_e_descarta_ponto():
     f = vb.fred_sp500_de_json(bruto)
     assert list(f.columns) == ["date", "close"] and len(f) == 2
     assert pd.to_numeric(f["close"], errors="coerce").notna().sum() == 1
+
+
+# --- fundamentos e FII (tabelas incluídas em 20/12) ----------------------------------------
+
+def _contagens(*linhas):
+    return pd.DataFrame(linhas, columns=["tabela", "total", "ruins"])
+
+
+def test_contagens_zero_passa_sem_linha_ruim():
+    r = C.checar_contagens_zero(_contagens(("a.x", 10, 0), ("a.y", 5, 0)), nome="t", o_que="dup")
+    assert r.status == C.PASSOU and r.detalhes["tabelas"]["a.x"]["total"] == 10
+
+
+def test_contagens_zero_reprova_uma_linha_ruim_e_nomeia_a_tabela():
+    r = C.checar_contagens_zero(_contagens(("a.x", 10, 0), ("a.y", 5, 1)), nome="t", o_que="dup")
+    assert r.status == C.REPROVOU and "a.y" in r.resumo and "a.x" not in r.resumo
+    assert not r.excluidos and not r.dias  # não exclui nada: bloqueia
+
+
+def test_contagens_zero_tabela_vazia_nao_aprova():
+    assert C.checar_contagens_zero(_contagens(("a.x", 0, 0)), nome="t",
+                                   o_que="dup").status == C.INCONCLUSIVO
+    assert C.checar_contagens_zero(_contagens(), nome="t", o_que="dup").status == C.INCONCLUSIVO

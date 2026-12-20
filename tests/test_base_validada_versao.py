@@ -32,7 +32,7 @@ def _gravar(nome="base_2026-12-01"):
 def test_filtro_com_corte_e_exclusoes_escapadas():
     spec = inventario.POR_NOME["market.historical_prices"]
     f = V.filtro_de(spec, date(2026, 12, 1), [{"chave": "AB'C3"}, {"chave": "XPTO3"}])
-    assert f == "\"date\" <= DATE '2026-12-01' AND \"ticker\" NOT IN ('AB''C3', 'XPTO3')"
+    assert f == "\"date\" < DATE '2026-12-01' + 1 AND \"ticker\" NOT IN ('AB''C3', 'XPTO3')"
 
 
 def test_filtro_tira_so_o_dia_e_ignora_a_quebra():
@@ -41,7 +41,7 @@ def test_filtro_tira_so_o_dia_e_ignora_a_quebra():
             {"chave": "B'B", "data": "2021-01-04", "acao": "tirar", "motivo": "x"},
             {"chave": "CCC", "data": "2022-05-05", "acao": "quebra", "motivo": "x"}]
     f = V.filtro_de(spec, date(2026, 12, 1), excl)
-    assert f == ("\"date\" <= DATE '2026-12-01' AND NOT ((\"symbol\", \"date\"::date) IN "
+    assert f == ("\"date\" < DATE '2026-12-01' + 1 AND NOT ((\"symbol\", \"date\"::date) IN "
                  "(VALUES ('AAA', DATE '2020-03-02'), ('B''B', DATE '2021-01-04')))")
     assert "CCC" not in f
 
@@ -282,3 +282,27 @@ def test_quebra_em_dia_tirado_passa_ao_pregao_seguinte():
     assert r.isna().all()
     # sem a quebra, o mesmo par daria +900%
     assert V.retorno_sem_quebra(df, q.iloc[0:0], chave="t", data="d", preco="p").iloc[1] == 9.0
+
+
+def test_inventario_tem_o_que_a_regua_b3_e_a_rodada_fii_leem():
+    # pedido de 20/12: os estudos B3 e FII leem estas tabelas; sem elas na
+    # versão, o LeitorBase recusa e o estudo não roda sobre a base congelada
+    for nome in ("market.calculated_metrics", "market.calculated_metric_vintages",
+                 "market.income_statements", "market.balance_sheets",
+                 "market.cash_flow_statements", "market.assets", "market.companies",
+                 "public.setores", "public.macro", "market.cvm_filing_publications",
+                 "market.fii_metric_observations", "market.fii_exposures", "market.fiis",
+                 "market.fii_backtest_periods"):
+        assert inventario.POR_NOME[nome].copiar, nome
+    # fora de propósito: payload bruto (~2 GB) e cotação ao vivo
+    assert "market.brapi_raw_payloads" not in inventario.POR_NOME
+    assert "market.b3_cotacao_atual" not in inventario.POR_NOME
+
+
+def test_corte_inclui_o_dia_inteiro_em_coluna_com_hora():
+    # achado do Codex no #1004: "<= DATE" pára à meia-noite numa coluna
+    # timestamptz e perde o que ficou disponível no dia do corte
+    spec = inventario.POR_NOME["market.calculated_metric_vintages"]
+    f = V.filtro_de(spec, date(2026, 12, 19), [])
+    assert f.startswith("\"available_at\" < DATE '2026-12-19' + 1")
+    assert "<=" not in f

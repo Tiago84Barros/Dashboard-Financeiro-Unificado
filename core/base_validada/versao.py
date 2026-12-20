@@ -97,8 +97,12 @@ def filtro_de(tabela_spec, data_corte: date, exclusoes: list[dict]) -> str:
     atravessa é falso.
     """
     col = tabela_spec.coluna_data
-    # tabela sem data (um mapa, como o de trocas de código) entra inteira
-    partes = [f'"{col}" <= DATE \'{data_corte.isoformat()}\''] if col else []
+    # tabela sem data (um mapa, como o de trocas de código) entra inteira.
+    # "< corte + 1" e não "<= corte": numa coluna timestamptz, "<= DATE" pára
+    # à meia-noite e perde o que chegou no dia do corte. A data vira instante
+    # no fuso da sessão, que a medida e o leitor fixam em UTC; numa coluna
+    # date as duas formas são iguais.
+    partes = [f'"{col}" < DATE \'{data_corte.isoformat()}\' + 1'] if col else []
     if tabela_spec.chave_ativo == tabela_spec.coluna_data:
         return " AND ".join(partes)
     k = tabela_spec.chave_ativo

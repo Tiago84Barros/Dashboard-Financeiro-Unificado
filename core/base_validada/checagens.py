@@ -688,3 +688,30 @@ def pontas_do_painel(vintages: pd.DataFrame, mensal: pd.DataFrame,
             linhas.append({"symbol": v.symbol, "as_of": as_of,
                            "inicio": pd.Timestamp(i0[-1]), "fim": pd.Timestamp(i1[0])})
     return pd.DataFrame(linhas, columns=["symbol", "as_of", "inicio", "fim"])
+
+
+# --- tabelas de fundamentos e de FII (incluídas na base de 20/12) -------------------
+
+def checar_contagens_zero(contagens: pd.DataFrame, *, nome: str, o_que: str) -> Resultado:
+    """Cada linha de ``contagens`` (tabela, total, ruins) tem de ter zero ``ruins``.
+
+    Serve às regras sem margem: linha publicada antes da data a que se refere
+    (impossível; sinal de data trocada) e chave natural duplicada (o estudo
+    escolheria uma das duas ao acaso). Tabela vazia ou ausente é inconclusiva:
+    regra que não viu dado não aprova nada.
+    """
+    if contagens.empty:
+        return Resultado(nome, INCONCLUSIVO, "nenhuma tabela medida")
+    por_tabela = {str(r.tabela): {"total": int(r.total), "ruins": int(r.ruins)}
+                  for r in contagens.itertuples()}
+    vazias = sorted(t for t, v in por_tabela.items() if v["total"] == 0)
+    ruins = {t: v["ruins"] for t, v in por_tabela.items() if v["ruins"] > 0}
+    if ruins:
+        lista = "; ".join(f"{t}: {n:,}" for t, n in sorted(ruins.items()))
+        return Resultado(nome, REPROVOU, f"{o_que} em {lista}", {"tabelas": por_tabela})
+    if vazias:
+        return Resultado(nome, INCONCLUSIVO, "tabela(s) vazia(s): " + ", ".join(vazias),
+                         {"tabelas": por_tabela})
+    total = sum(v["total"] for v in por_tabela.values())
+    return Resultado(nome, PASSOU, f"nenhuma linha com {o_que} em {len(por_tabela)} "
+                     f"tabela(s), {total:,} linhas", {"tabelas": por_tabela})

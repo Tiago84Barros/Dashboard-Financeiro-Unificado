@@ -52,6 +52,7 @@ de 500 ativos.
 | `sobrevivencia` | Os ativos que saíram da bolsa estão na base? | B3: as saídas curadas em `data/b3_saidas.json` têm preço até a saída. EUA: os ativos com `is_delisted` em `market_us.assets`, com preço do Yahoo ou da busca lenta (abaixo). A data de saída dos EUA é 31/12 do primeiro ano sem relatório anual na SEC, por isso a janela é até 2 anos antes e até 92 dias depois. Base só com sobreviventes reprova. |
 | `eventos` | Eventos conhecidos aparecem? | Queda de março de 2020 e de outubro de 2008 no índice e no ETF, dentro de faixas fixadas antes. |
 | `horizonte` | O painel anual dos EUA mede 12 meses? | Mede só. A correção é de outra frente. |
+| `fundamentos` | Os fundamentos e as observações de FII são coerentes? | Zero tolerância, sem exclusão (reprova e bloqueia): linha de `fii_metric_observations` e `fii_exposures` disponível antes da data a que se refere, ou sem data de disponibilidade; chave natural repetida nos demonstrativos, em `calculated_metrics`, `fii_metrics_monthly`, `fiis` e `setores`. |
 
 ### Eventos societários da B3
 
@@ -101,7 +102,8 @@ Só uma base aprovada vira versão. A versão é um manifesto em
 aponta a vigente. Para cada tabela o manifesto guarda:
 
 - `fisica`: onde ler (a tabela original ou a cópia no esquema `base_validada`);
-- `filtro`: o corte por data, os ativos excluídos e os dias tirados;
+- `filtro`: o corte por data (`< corte + 1`, para incluir o dia do corte inteiro
+  em coluna com hora; o fuso é UTC), os ativos excluídos e os dias tirados;
 - `linhas` e `soma`: a contagem e a soma de conferência
   (`hashtextextended` das linhas). A medida fixa fuso (UTC), estilo de data e
   dígitos de float na transação, para a mesma linha dar a mesma soma em
@@ -167,6 +169,27 @@ tabela mudou, ou se ela não está na versão, ele lança `BaseNaoValidada`.
 Conferência e leituras correm numa só transação `REPEATABLE READ` somente
 leitura: a rotina que grava no meio não separa o que foi conferido do que foi
 lido. Feche com `base.fechar()` ou use `with LeitorBase() as base:`.
+
+### Tabelas incluídas em 20/12
+
+A `base_2026-12-18` tinha só preços, proventos e macro mensal. A régua B3
+(aba Portfólio B3 refeita pelo AppTest) e a rodada FII (`fii_pit`) leem mais,
+e o `LeitorBase` recusa tabela fora da versão. Entraram, todas copiadas:
+
+- B3: `calculated_metrics`, `calculated_metric_vintages`, os três
+  demonstrativos, `assets`, `companies`, `public.setores`, `ticker_cvm`,
+  `cvm_filing_publications`, `regua_series`, `public.assets`,
+  `public.asset_quotes` e `public.macro`;
+- FII: `fii_metric_observations`, `fii_exposures`, `fii_metrics_monthly`,
+  `fiis` e as três tabelas do backtest (para reler a rodada 71).
+
+Os demonstrativos entram inteiros: `period_end_date` tem nulos, e o corte
+por ela os tiraria sem aviso. O estudo filtra por `first_seen_at`.
+
+Ficam fora, de propósito: `market.brapi_raw_payloads` (~2 GB, o payload
+bruto que as tabelas acima normalizam; copiá-lo lotaria o disco C:) e
+`market.b3_cotacao_atual` (cotação ao vivo). Tabela sem data de negócio muda
+com a rotina noturna: valide e congele entre as rotinas (das 10h30 às 22h).
 
 ## Armazém local e Supabase
 

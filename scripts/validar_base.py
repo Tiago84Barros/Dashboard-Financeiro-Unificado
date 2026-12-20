@@ -628,6 +628,36 @@ def ck_horizonte(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
                                "(só medição; a correção é de outra sessão)")]
 
 
+# (tabela, coluna da data de referência, coluna de quando ficou disponível)
+_PONTO_NO_TEMPO = (("market.fii_metric_observations", "reference_date", "available_at"),
+                   ("market.fii_exposures", "reference_date", "available_at"))
+# chave natural: uma linha por chave
+_CHAVES = (("market.income_statements", "ticker, period, year, quarter"),
+           ("market.balance_sheets", "ticker, period, year, quarter"),
+           ("market.cash_flow_statements", "ticker, period, year, quarter"),
+           ("market.calculated_metrics", "ticker, period, year, quarter, metric_name"),
+           ("market.fii_metrics_monthly", "ticker, ref_month"),
+           ("market.fiis", "ticker"),
+           ("public.setores", "ticker"))
+
+
+def ck_fundamentos(db: Leitor, corte: date, ctx: dict) -> list[C.Resultado]:
+    pit = []
+    for tab, ref, disp in _PONTO_NO_TEMPO:
+        r = db.df(f"select count(*) total, count(*) filter (where {disp}::date < {ref} "
+                  f"or {disp} is null) ruins from {tab} where {ref} <= :c", c=corte)
+        pit.append({"tabela": tab, "total": r.total[0], "ruins": r.ruins[0]})
+    dup = []
+    for tab, chave in _CHAVES:
+        r = db.df(f"select (select count(*) from {tab}) total, count(*) ruins from "
+                  f"(select 1 from {tab} group by {chave} having count(*) > 1) x")
+        dup.append({"tabela": tab, "total": r.total[0], "ruins": r.ruins[0]})
+    return [C.checar_contagens_zero(pd.DataFrame(pit), nome="Fundamentos: ponto no tempo",
+                                    o_que="disponível antes da data a que se refere"),
+            C.checar_contagens_zero(pd.DataFrame(dup), nome="Fundamentos: chave única",
+                                    o_que="chave natural repetida")]
+
+
 CHECAGENS = {
     "cruzamento_b3": ck_cruzamento_b3,
     "cruzamento_eua": ck_cruzamento_eua,
@@ -640,6 +670,7 @@ CHECAGENS = {
     "sobrevivencia": ck_sobrevivencia,
     "eventos": ck_eventos,
     "horizonte": ck_horizonte,
+    "fundamentos": ck_fundamentos,
 }
 
 
