@@ -52,6 +52,8 @@ def test_assets_com_hash_ficam_guardados_por_um_ano(tmp_path):
 def test_arquivo_da_raiz_sai_como_esta_e_oculto_nao(tmp_path):
     c = TestClient(_app(_dist(tmp_path)))
     assert c.get("/favicon.svg").text == "<svg/>"
+    # Nome fixo, conteúdo que muda: sem cache, senão a Cloudflare guarda o ícone velho.
+    assert c.get("/favicon.svg").headers["cache-control"] == "no-cache"
     oculto = c.get("/.env")
     assert "SEGREDO" not in oculto.text
     assert "TELA TESTE" in oculto.text
