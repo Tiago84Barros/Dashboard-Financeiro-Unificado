@@ -96,7 +96,7 @@ function Corpo({ dados, acao }: { dados: DadosMercado; acao: Acao }) {
     return (
       <div className="space-y-4">
         <Aviso tom="info">
-          Configure <code>SUPABASE_UNIFICADO_URL</code> em <strong>.env</strong> ou em <strong>Streamlit Secrets</strong> para
+          Configure <code>SUPABASE_UNIFICADO_URL</code> no arquivo <strong>.env</strong> para
           habilitar o pipeline de dados.
         </Aviso>
         <Explicacao dados={dados} />

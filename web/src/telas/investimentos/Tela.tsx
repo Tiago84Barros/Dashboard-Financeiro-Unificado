@@ -19,7 +19,7 @@ function conteudoAba(aba: AbaInvest) {
   if (aba.disponivel && aba.id === "analise") return <Analise aba={aba} />
   if (aba.disponivel && aba.id === "imposto_renda") return <ImpostoRenda />
   if (aba.disponivel && aba.id === "inteligencia") return <Inteligencia />
-  return <p style={{ color: "var(--texto-suave)" }}>Esta aba ainda está no modo legado (Streamlit).</p>
+  return <p style={{ color: "var(--texto-suave)" }}>Esta aba não está disponível nesta versão.</p>
 }
 
 function Corpo({ base }: { base: BaseInvest }) {
