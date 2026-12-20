@@ -156,6 +156,22 @@ def carregar_cdi() -> pd.Series:
     return pd.Series({pd.Timestamp(a): float(t) for a, t in d["serie"]}).sort_index()
 
 
+FATORES_REDONDOS = sorted({float(n) for n in (2, 3, 4, 5, 8, 10, 20, 25, 50, 100, 1000)}
+                          | {1.0 / n for n in (2, 3, 4, 5, 8, 10, 20, 25, 50, 100, 1000)})
+
+
+def fator_redondo(razao: float) -> float | None:
+    """Razão de desdobramento/grupamento redonda mais perto de ``razao``.
+
+    None quando nenhuma fica a até ``FOLGA_NAV`` (log): aí não há evento
+    confirmado e o salto não vira fator.
+    """
+    if not (razao and math.isfinite(razao) and razao > 0):
+        return None
+    c = min(FATORES_REDONDOS, key=lambda f: abs(math.log(razao / f)))
+    return c if abs(math.log(razao / c)) < math.log(1 + FOLGA_NAV) else None
+
+
 def fator_cdi(cdi: pd.Series, ini, fim) -> float | None:
     """CDI de ``ini`` (exclusivo) a ``fim`` (inclusivo); None se a série não cobre."""
     j = cdi[(cdi.index > pd.Timestamp(ini)) & (cdi.index <= pd.Timestamp(fim))]
@@ -398,7 +414,13 @@ def medir_b3(b: LeitorBase, cdi: pd.Series, proventos: str = "desajustar") -> di
         for (_, row), br, lq in zip(g.iterrows(), brutos, liq):
             s = int(row["safra"])
             if br is None:
-                novo, novo_ir, cob, bruto = float(row["retorno"]), None, None, None
+                # Ano em caixa: rende o CDI da janela, menos o custo e o IR de
+                # zerar a carteira da trajetória NOVA (não os da rodada antiga).
+                cx = ref[s]["cdi"]
+                cx = np.nan if cx is None else cx
+                novo = cx - (lq["custo"] if lq else 0.0)
+                novo_ir = novo - (lq["ir"] if lq else 0.0)
+                cob, bruto = None, None
                 renorm = novo
             else:
                 bruto, sem = br
@@ -525,8 +547,15 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
             if razao > SALTO_COTA or razao < 1 / SALTO_COTA:
                 n0, n1 = nav(t, ini.to_period("M")), nav(t, fim.to_period("M"))
                 if n0 and n1 and abs(math.log((n1 / n0) / razao)) < math.log(1 + FOLGA_NAV):
-                    k = n0 / n1
-                    eventos.append({"ticker": t, "mes": str(fim.to_period("M")), "fator": k})
+                    # O PL do mês confirma que houve evento de cotas, mas n0/n1
+                    # carrega também o desempenho do mês: o fator é a razão
+                    # redonda mais perto dele (10:1, 1:10...), não n0/n1 cru.
+                    k = fator_redondo(n0 / n1)
+                    if k is not None:
+                        eventos.append({"ticker": t, "mes": str(fim.to_period("M")), "fator": k,
+                                        "razao_pl": n0 / n1})
+                    else:
+                        k = 1.0
             # Quebra de nível da base congelada no intervalo e o PL não explicou:
             # o retorno de preço que a atravessa é falso (docs/base_validada.md).
             # A posição fica parada no preço, como o motor B3 faz no salto sem
@@ -540,8 +569,10 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
                 if not np.isfinite(rend):
                     raise KeyError
             except KeyError:
-                rend = 0.0
+                # Rendimento não observado não é rendimento zero: a posição
+                # fica de fora, como a sem preço (cobertura e renormalizado).
                 sem_rend += 1
+                continue
             pr[t] = p1 * k / p0 - 1.0
             renda[t] = rend * k / p0
             tot[t] = pr[t] + renda[t]
@@ -555,7 +586,7 @@ def medir_fii(b: LeitorBase, cdi: pd.Series) -> dict:
         linhas.append({"decisao": ini, "execucao": fim, "caixa": False,
                        "antigo": float(row["portfolio_return"]), "novo": liq, "bruto": bruto,
                        "novo_renormalizado": renorm, "ir": imposto, "cobertura": cob,
-                       "sem_preco": sorted(t for t in h if t not in tot)})
+                       "sem_preco_ou_rendimento": sorted(t for t in h if t not in tot)})
     df = pd.DataFrame(linhas)
     df["cdi"] = [fator_cdi(cdi, a, z) for a, z in zip(df["decisao"], df["execucao"])]
     df["ifix_menos_taxa"] = [ret_serie(ifix, a, z, TAXA_XFIX11) for a, z in zip(df["decisao"], df["execucao"])]
