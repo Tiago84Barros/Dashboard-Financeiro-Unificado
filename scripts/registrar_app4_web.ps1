@@ -8,7 +8,8 @@
         powershell -NoProfile -ExecutionPolicy Bypass -File scripts\registrar_app4_web.ps1
 
     A tarefa roda `scripts\servir_app4_web.py` a partir da PASTA DO SERVICO, um
-    worktree destacado em origin/main (padrao: ..\dfu-app4-web-servico). Nao
+    worktree destacado em origin/main (padrao: ..\dfu-app4-web-servico; com a
+    arvore principal no OneDrive, passe -Pasta com uma pasta fora dele). Nao
     roda da arvore de trabalho: la a branch muda conforme o trabalho do dia. O
     supervisor leva a pasta para origin/main a cada logon, gera a tela de novo
     quando o front mudou e sobe a API em 127.0.0.1:8000.
