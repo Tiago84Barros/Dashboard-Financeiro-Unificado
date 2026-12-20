@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useTema } from "@/hooks/useTema"
 import { entrar, type Sessao } from "@/lib/api"
 import { classeCampo, estiloCampo } from "@/telas/configuracoes/estilos"
+import logo from "./logo.svg"
 
 interface Props { aoEntrar: (sessao: Sessao) => void }
 
@@ -38,6 +39,7 @@ export function Entrar({ aoEntrar }: Props) {
     <main className="flex min-h-screen items-start justify-center px-4 pt-16">
       <form onSubmit={enviar} aria-label="Entrar" className="flex w-full max-w-sm flex-col gap-4">
         <div className="text-center">
+          <img src={logo} alt="" width={84} height={84} className="mx-auto mb-2" data-testid="logo-entrar" />
           <h1 className="text-2xl font-semibold">Dashboard Financeiro</h1>
           <p className="text-sm" style={{ color: "var(--texto-suave)" }}>Entre na sua conta</p>
         </div>
