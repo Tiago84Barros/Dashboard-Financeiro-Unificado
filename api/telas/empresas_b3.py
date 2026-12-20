@@ -1,5 +1,6 @@
 """Rotas da tela Empresas B3 (só leitura)."""
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 
@@ -9,6 +10,7 @@ from api.empresas_b3_criacao import montar_perfil, montar_spec, rodar
 from api.empresas_b3_payload import buscar_empresa, montar_empresa, montar_setores
 from api.empresas_b3_score import montar_score
 from api.empresas_b3_trajetoria import montar_trajetoria
+from api.progresso_portfolio import consultar
 from api.relatorio_analista import montar as montar_relatorio
 from api.telas.empresas_americanas import _controles
 from core.empresas_por_setor import TAMANHO_PAGINA
@@ -67,12 +69,19 @@ def empresas_b3_criacao_perfil(request: Request) -> dict:
 
 
 @router.get("/empresas-b3/criacao/rodar")
-def empresas_b3_criacao_rodar(request: Request) -> dict:
+def empresas_b3_criacao_rodar(request: Request, acompanhamento: UUID | None = None) -> dict:
     """Gerar portfólio B3 com os controles da query (só leitura: nada é gravado)."""
     try:
-        return rodar(_controles(request))
+        controles = _controles(request)
+        controles.pop("acompanhamento", None)
+        return rodar(controles, str(acompanhamento) if acompanhamento else None)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/empresas-b3/criacao/progresso/{chave}")
+def progresso_criacao(chave: UUID) -> dict:
+    return consultar(str(chave))
 
 
 @router.get("/empresas-b3/criacao/trajetoria")

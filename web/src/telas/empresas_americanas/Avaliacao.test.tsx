@@ -113,6 +113,8 @@ describe("AbaAvaliacao", () => {
     const chamadas = mockar(ok)
     render(<AbaAvaliacao />)
     expect(await screen.findByRole("heading", { name: ok.titulo })).toBeTruthy()
+    expect(screen.queryByText(ok.intro)).toBeNull()
+    expect(screen.queryByText(ok.nota)).toBeNull()
     expect(chamadas()[0].search).toBe("")
 
     const carteira = screen.getByRole("region", { name: "Carteira SYNTH" })

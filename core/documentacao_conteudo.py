@@ -635,11 +635,9 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "traz também o Desempenho por Categoria: linhas de retorno de Ações, FIIs, "
             "Empresas Americanas, ETFs Americanos, Tesouro Direto e Renda Fixa, com as "
             "posições de hoje, cada ativo a partir do seu primeiro aporte; abre "
-            "com Ações, ETFs Americanos e Tesouro Direto, e a legenda liga e desliga as "
+            "com Ações, FIIs, Empresas Americanas, ETFs Americanos e Tesouro Direto, e a legenda liga e desliga as "
             "outras; as linhas ligam os pontos em reta, um por pregão em 6 meses, um por "
-            "semana em 12 e 24 meses e no ano, um por mês em 5 anos; linhas pontilhadas "
-            "marcam pregões de ±5% no Ibovespa ou no S&P 500, "
-            "com o nome do cenário do Stress quando há (core.desempenho_categorias). "
+            "semana em 12 e 24 meses e no ano, um por mês em 5 anos. "
             "📈 Ações, 🏢 FIIs, 🏦 Tesouro e 🌎 Exterior trazem a Oscilação no período: "
             "o mesmo gráfico recortado para a classe (Exterior junta Empresas "
             "Americanas e ETFs Americanos), com a mesma conta e o mesmo cache "
@@ -660,11 +658,8 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "cada ativo (Posições da Carteira e 🌎 Exterior) abre enxuto, com as três "
             "linhas marcadas resumo por core.investimentos_cards_tela (Peso na carteira, "
             "Valor de mercado atual e Retorno mercado/custo); 'Ver tudo' abre as demais "
-            "só naquele ativo. O chat de cada classe (não o da Visão Geral) tem o "
-            "botão 📑 Gerar dossiê da classe, na tela web e no legado: o pedido fixo "
-            "e a resposta entram como um turno da conversa da classe, com a mesma "
-            "conferência do veredito e o mesmo aviso de ancoragem "
-            "(core.chat_carteira_fluxo.dossie).",
+            "só naquele ativo. Na tela web, o chat de cada classe fica enxuto: a pergunta "
+            "livre continua disponível, sem o cartão de escopo, sugestões nem dossiê.",
             ("_tab_analise()", "Desempenho por Categoria", "Posições da Carteira",
              "Uma subaba por classe", "Oscilação no período por classe",
              "tesouro_lots no chat do Tesouro",
@@ -682,7 +677,7 @@ FLOW_INVESTIMENTOS = FlowSpec(
         ),
     },
     notes=(
-        "O botão Gerar dossiê da classe também está na tela web, no chat de Ações, FIIs, Tesouro e Exterior.",
+        "Na tela web, o chat de Ações, FIIs, Tesouro e Exterior mantém apenas a pergunta livre.",
     ),
 )
 
@@ -1614,18 +1609,17 @@ FLOW_EMPRESAS_EUA = FlowSpec(
 
 FLOW_PORTFOLIO_GLOBAL = FlowSpec(
     key="portfolio_global",
-    title="Portfólio Global — tudo o que você tem, numa visão só",
+    title="Portfólio Global — o patrimônio organizado por assunto",
     subtitle=(
-        "Junta B3, FIIs, renda fixa e exterior num único retrato: concentração, fatores, "
-        "risco, papel de cada ativo e o que fazer com o próximo aporte."
+        "Junta B3, FIIs, renda fixa e exterior. Na tela web, as abas separam a visão geral, "
+        "o risco e a estratégia, os aportes e os detalhes técnicos."
     ),
     tela="Portfólio Global",
     rows=(
-        ("Consolidação", ("snapshots_pg", "alvos_pg", "cambio_pg")),
-        ("Estrutura", ("concentracao_pg", "correlacao_pg", "fatores_pg")),
-        ("Risco", ("risco_pg", "papeis_pg", "qualidade_pg")),
-        ("Alocação", ("black_litterman_pg",)),
-        ("Ação", ("recomendacoes_pg", "aporte_pg", "chat_pg")),
+        ("Visão geral", ("snapshots_pg", "alvos_pg", "cambio_pg", "concentracao_pg", "qualidade_pg")),
+        ("Risco e estratégia", ("correlacao_pg", "fatores_pg", "risco_pg", "papeis_pg", "black_litterman_pg", "recomendacoes_pg")),
+        ("Aportes", ("aporte_pg",)),
+        ("Conversa", ("chat_pg",)),
     ),
     default="snapshots_pg",
     nodes={

@@ -34,6 +34,16 @@ describe("Tela: seção do caixa", () => {
 describe("Tela: raio-x da carteira", () => {
   beforeEach(() => buscar.mockReset())
 
+  it("omite só o informe de custo incompleto e preserva os demais avisos", async () => {
+    buscar.mockResolvedValue({
+      ...dashboardFixture,
+      avisos: ["Valor Investido sem linha em 2 foto(s) (Jan/26 a Fev/26)", "Exterior sem cotação na data."],
+    })
+    render(<TelaDashboardGeral />)
+    expect(await screen.findByText(/Exterior sem cotação/)).toBeInTheDocument()
+    expect(screen.queryByText(/Valor Investido sem linha/)).not.toBeInTheDocument()
+  })
+
   it("com carteira, mostra o raio-x", async () => {
     buscar.mockResolvedValue(dashboardFixture)
     render(<TelaDashboardGeral />)

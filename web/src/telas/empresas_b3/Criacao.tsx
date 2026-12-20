@@ -1,13 +1,14 @@
+import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
-import { GraficoBarras } from "@/kit/GraficoBarras"
-import { GraficoLinha } from "@/kit/GraficoLinha"
+import { Paineis } from "./Paineis"
+import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna, Valor } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
-import { percentual, percentualDeFracao } from "@/lib/format"
+import { percentualDeFracao } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { salvarCarteiraPadraoB3 } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
@@ -19,15 +20,15 @@ import {
   buscarCriacaoB3, buscarEstadoCriacaoB3, buscarTrajetoriaLiderB3, rodarCriacaoB3, rodarCriacaoB3ComPortao,
 } from "./api"
 import type {
-  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, GraficoSafrasB3, LiderB3, NotaFatoresB3,
-  ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SafrasB3, SalvarLiderB3, TopoSafrasB3, ValorControleB3,
+  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, LiderB3, NotaFatoresB3,
+  ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SalvarLiderB3, ValorControleB3,
 } from "./tipos"
 
 // Aba 🚀 Criação de Portfólio de Empresas B3 (etapas 6c1 e 3b). Monta a
 // configuração e gera o portfólio no servidor. Selo do perfil,
 // quadro de aprovação e a seleção são regra da API (core/criacao_portfolio_b3,
-// core/b3_geracao_runner); o desempenho safra a safra vem pronto de
-// api/empresas_b3_safras, com a expectativa das safras (Bloco 3). A líder de
+// core/b3_geracao_runner); a expectativa vem de
+// api/empresas_b3_safras. A líder de
 // cada segmento vem de core/b3_lider_selecao; com a caixa do parecer da IA
 // marcada, Gerar vai pela rota de escrita rodar-com-portao, com token. O botão
 // 💾 Salvar portfólio padrão da Líder reenvia só o id da geração: a API grava a
@@ -44,7 +45,7 @@ const NUMERO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 })
 
 type Execucao =
   | { tipo: "ocioso" }
-  | { tipo: "rodando" }
+  | { tipo: "rodando"; chave: string }
   | { tipo: "pronto"; r: ResultadoCriacaoB3 }
   | { tipo: "erro"; mensagem: string }
 
@@ -58,6 +59,7 @@ export function AbaCriacaoB3() {
 
 function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   const t = spec.textos
+  const [opcoes, setOpcoes] = useState(false)
   const [valores, setValores] = useState<Valores>(spec.valores)
   const [estado, setEstado] = useState<EstadoCriacaoB3>({ perfil: spec.perfil, aprovacao: spec.aprovacao })
   const [erro, setErro] = useState<string | null>(null)
@@ -102,9 +104,12 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
 
   const rodar = () => {
     const n = ++rodada.current
-    setExecucao({ tipo: "rodando" })
-    const gerar = portao && spec.gate_quali.disponivel ? rodarCriacaoB3ComPortao : rodarCriacaoB3
-    gerar(valores).then(
+    const chave = crypto.randomUUID()
+    setExecucao({ tipo: "rodando", chave })
+    // Com o portão (IA paga, POST com token) a API não publica o andamento: a barra mostra só o tempo.
+    const pedido = portao && spec.gate_quali.disponivel
+      ? rodarCriacaoB3ComPortao(valores) : rodarCriacaoB3(valores, chave)
+    pedido.then(
       (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r }) },
       (e: unknown) => {
         if (n === rodada.current) setExecucao({ tipo: "erro", mensagem: e instanceof Error ? e.message : String(e) })
@@ -113,51 +118,37 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
   }
 
   return (
-    <div className="pt-4">
+    <div>
       <h2 className="text-xl font-semibold">{spec.titulo}</h2>
-      <div className="mt-1 text-sm" style={suave}><TextoSimples texto={t.intro} /></div>
-      {spec.metadados.length > 0 && (
-        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs" style={suave}>
-          {spec.metadados.map((m) => (
-            <div key={m.rotulo} className="flex gap-1"><dt>{m.rotulo}:</dt><dd>{m.valor}</dd></div>
-          ))}
-        </dl>
-      )}
       <Avisos avisos={spec.avisos} />
-      {spec.vazio ? (
-        <p className="mt-4" style={suave}>{spec.vazio}</p>
-      ) : (
-        <>
-          <PainelPerfil spec={spec} estado={estado} erro={erro}
-                        aplicar={trocar} />
-          <Parametros spec={spec} valores={valores} estado={estado} mudar={mudar}
-                      portao={portao} mudarPortao={mudarPortao} />
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={rodar} disabled={execucao.tipo === "rodando"}
-                    aria-describedby="nota-streamlit-b3"
-                    className="rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-60"
-                    style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-              {t.rotulo_botao}
-            </button>
-            <span id="nota-streamlit-b3" className="text-xs" style={suave}>{t.nota_streamlit}</span>
-          </div>
-          <div className="mt-4">
-            {execucao.tipo === "ocioso" && <p className="text-sm" style={suave}>{t.sem_execucao}</p>}
-            {execucao.tipo === "rodando" && (
-              <p role="status" className="text-sm" style={suave}>Gerando… {t.nota_demora}</p>
-            )}
-            {execucao.tipo === "erro" && (
-              <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
-            )}
-            {execucao.tipo === "pronto" && (
-              <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia}
-                         aoSalvar={() => setSalvas((n) => n + 1)} />
-            )}
-          </div>
-        </>
+      <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
+                      opcoes={opcoes} setOpcoes={setOpcoes} />
+      {opcoes && (
+        <div className="space-y-4">
+          {!spec.vazio && (
+            <>
+              <PainelPerfil spec={spec} estado={estado} erro={erro} aplicar={trocar} />
+              <Parametros spec={spec} valores={valores} estado={estado} mudar={mudar}
+                          portao={portao} mudarPortao={mudarPortao} />
+            </>
+          )}
+          <DetalhesTecnicos detalhes={[...spec.detalhes, ...estado.aprovacao.detalhes]} />
+          <HistoricoCarteiraPadrao key={salvas} classe="b3" />
+        </div>
       )}
-      <DetalhesTecnicos detalhes={[...spec.detalhes, ...estado.aprovacao.detalhes]} />
-      <HistoricoCarteiraPadrao key={salvas} classe="b3" />
+      {spec.vazio && <p className="mt-4" style={suave}>{spec.vazio}</p>}
+      <div className="mt-4">
+        {execucao.tipo === "rodando" && (
+          <ProgressoPortfolio modo="b3" key={execucao.chave} chave={execucao.chave} nota={t.nota_demora} />
+        )}
+        {execucao.tipo === "erro" && (
+          <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
+        )}
+        {execucao.tipo === "pronto" && (
+          <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia}
+                     aoSalvar={() => setSalvas((n) => n + 1)} />
+        )}
+      </div>
     </div>
   )
 }
@@ -179,7 +170,6 @@ function PainelPerfil({ spec, estado, erro, aplicar }: {
           Em uso · {perfil.selo}
         </span>
       </div>
-      <p className="mt-1 text-xs" style={suave}>{t.ajuda_perfil}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {/* O título visível é o h3 acima; o nome do controle fica para o leitor de tela. */}
         <select aria-label={t.titulo_perfil} value={escolhido} onChange={(e) => setEscolhido(e.target.value)}
@@ -223,8 +213,8 @@ function Parametros({ spec, valores, estado, mudar, portao, mudarPortao }: {
   // O quadro de aprovação fecha o grupo que tem o critério de aprovação, como no Streamlit.
   const grupoAprovacao = spec.parametros.find((p) => p.chave === "pb3_criterio_aprov2")?.grupo
   return (
-    <section className="mt-6" aria-label={t.titulo_parametros}>
-      <h3 className="font-semibold">{t.titulo_parametros}</h3>
+    <details className="mt-6 rounded-lg border px-4 py-3" style={borda}>
+      <summary className="cursor-pointer font-semibold">{t.titulo_parametros}</summary>
       <p className="mt-1 text-xs" style={suave}>{t.legenda_parametros}</p>
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         {spec.grupos.map((g) => (
@@ -274,7 +264,7 @@ function Parametros({ spec, valores, estado, mudar, portao, mudarPortao }: {
           {soltos.map((p) => <Controle key={p.chave} p={p} valor={valores[p.chave]} mudar={mudar} />)}
         </div>
       )}
-    </section>
+    </details>
   )
 }
 
@@ -328,21 +318,24 @@ function Resultado({ r, textos, estrategia, escolher, aoSalvar }: {
   escolher: (chave: string) => void
   aoSalvar: () => void
 }) {
+  const salvar = estrategia === "rota_valor" ? r.rota_valor?.salvar
+    : estrategia === "nota_fatores" ? r.nota_fatores?.salvar
+    : estrategia === "lider" ? r.lider?.salvar : null
   return (
     <section aria-label="Resultado da geração" data-testid="resultado-b3">
       <Avisos avisos={r.avisos} />
       {r.erro && <p role="alert" className="mt-3" style={{ color: "var(--cor-negativo)" }}>{r.erro}</p>}
       {r.vazio && <p className="mt-3" style={suave}>{r.vazio}</p>}
-      {!r.erro && !r.vazio && (
-        <p className="mt-3 text-xs" style={suave}>Segmentos avaliados: {r.n_segmentos} · gerado em {r.gerado_em}</p>
-      )}
       {(r.rota_valor || r.nota_fatores || r.lider) && (
         <SeletorEstrategia textos={textos} estrategia={estrategia} escolher={escolher} />
       )}
+      {salvar && !r.erro && !r.vazio && <SalvarCarteira key={salvar.execucao} s={salvar} aoSalvar={aoSalvar} />}
       {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
       {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
-      {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} aoSalvar={aoSalvar} />}
-      {r.safras && <SecaoSafras s={r.safras} estrategia={estrategia} />}
+      {estrategia === "lider" && r.lider && <SecaoLider s={r.lider} />}
+      {estrategia === "rota_valor" && r.rota_valor?.painel && <Paineis p={r.rota_valor.painel} rota />}
+      {estrategia === "lider" && r.lider?.painel && <Paineis p={r.lider.painel} rota={false} />}
+      {r.safras?.expectativa && <ExpectativaSafras e={r.safras.expectativa} />}
       <DetalhesTecnicos detalhes={r.detalhes} />
     </section>
   )
@@ -378,8 +371,7 @@ function SeletorEstrategia({ textos, estrategia, escolher }: {
 }) {
   return (
     <fieldset className="mt-6 border-t pt-4" style={borda}>
-      <legend className="text-sm font-semibold" title={textos.ajuda_estrategia}>Estratégia</legend>
-      <p className="mt-1 text-xs" style={suave}>{textos.ajuda_estrategia}</p>
+      <legend className="text-sm font-semibold">Estratégia</legend>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {textos.estrategias.map((e) => (
           <label key={e.chave} className="flex items-center gap-2">
@@ -391,13 +383,6 @@ function SeletorEstrategia({ textos, estrategia, escolher }: {
       </div>
     </fieldset>
   )
-}
-
-function colunasDaSecao(tabela: RotaValorB3["tabela"]): Coluna<Record<string, CelulaB3>>[] {
-  return (tabela?.colunas ?? []).map((c) => ({
-    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCelula(c.casas),
-    ...(c.ajuda ? { ajuda: c.ajuda } : {}),
-  }))
 }
 
 function Cartoes({ cartoes, prefixo, quatro = false }: { cartoes: CartaoRotaB3[]; prefixo: string; quatro?: boolean }) {
@@ -416,7 +401,7 @@ function Cartoes({ cartoes, prefixo, quatro = false }: { cartoes: CartaoRotaB3[]
 
 /** "Empresas líderes para o próximo ano", com a negociabilidade e a
  *  diversificação por correlação logo abaixo, na ordem do Streamlit. */
-function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
+function SecaoLider({ s }: { s: LiderB3 }) {
   const corr = s.correlacao
   return (
     <section className="mt-6" aria-label={s.titulo}>
@@ -492,7 +477,6 @@ function SecaoLider({ s, aoSalvar }: { s: LiderB3; aoSalvar: () => void }) {
           <DetalhesTecnicos detalhes={corr.detalhes} />
         </div>
       )}
-      {s.salvar && <SalvarLider s={s.salvar} aoSalvar={aoSalvar} />}
     </section>
   )
 }
@@ -568,21 +552,21 @@ function TrocasFiltroNf({ f }: { f: NonNullable<LiderB3["filtro_nf"]> }) {
 
 /** 💾 Salvar como portfólio padrão: os cartões e a regra do botão vêm da API; o clique só
  *  reenvia o id da geração. Desligado com o motivo quando a carteira é inviável ou relaxada. */
-function SalvarLider({ s, aoSalvar }: { s: SalvarLiderB3; aoSalvar: () => void }) {
+function SalvarCarteira({ s, aoSalvar }: { s: SalvarLiderB3; aoSalvar: () => void }) {
   const salvar = useAcaoEditor(aoSalvar)
   return (
     <div className="mt-6 border-t pt-4" style={borda} aria-label={s.titulo} role="group"
          data-testid="salvar-carteira-b3">
       <h4 className="text-sm font-bold">{s.titulo}</h4>
       <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
-      <Cartoes cartoes={s.cartoes} prefixo="salvar" />
+      {s.cartoes.length > 0 && <Cartoes cartoes={s.cartoes} prefixo="salvar" />}
       <div className="mt-3 space-y-2">
         <button type="button" disabled={salvar.ocupado || !s.pode_salvar}
                 title={s.motivo ?? undefined}
                 onClick={() => { void salvar.rodar(() => salvarCarteiraPadraoB3(s.execucao)) }}
                 className="rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-          {s.rotulo}
+          {salvar.ocupado ? "Salvando…" : s.rotulo}
         </button>
         {!s.pode_salvar && s.motivo && <p className="text-xs" style={suave}>{s.motivo}</p>}
         <RecadoDoEditor recado={salvar.recado} />
@@ -591,6 +575,15 @@ function SalvarLider({ s, aoSalvar }: { s: SalvarLiderB3; aoSalvar: () => void }
   )
 }
 
+function colunasDaSecao(tabela: NotaFatoresB3["tabela"]): Coluna<Record<string, CelulaB3>>[] {
+  return (tabela?.colunas ?? []).map((c) => ({
+    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCelula(c.casas),
+    ...(c.ajuda ? { ajuda: c.ajuda } : {}),
+  }))
+}
+
+/** Nota + fatores não tem painel de composição próprio: a tabela da API é
+ *  como o usuário vê quais empresas entram antes de salvar a carteira. */
 function SecaoNotaFatores({ s }: { s: NotaFatoresB3 }) {
   const tabela = s.tabela
   return (
@@ -627,15 +620,11 @@ function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
   const colunasRenda: Coluna<Record<string, CelulaB3>>[] = linhasRenda.length === 0 ? [] : Object.keys(linhasRenda[0]).map((c) => ({
     chave: c, rotulo: c, valor: (l) => l[c] ?? null, formatar: formatarCelula(casasDaRenda(c)),
   }))
-  const tabela = s.tabela
-  const colunasRota = colunasDaSecao(tabela)
   return (
     <section className="mt-6" aria-label={s.titulo}>
       <h3 className="text-sm font-bold">{s.titulo}</h3>
-      <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
       <Avisos avisos={s.avisos} />
       <Cartoes cartoes={s.cartoes} prefixo="rota" />
-      {s.leitura && <p className="mt-3 text-xs" style={suave}>{s.leitura}</p>}
       {s.ressalva && (
         <div className="mt-2 rounded-md border p-2 text-sm" style={caixa}>ℹ️ <TextoSimples texto={s.ressalva} /></div>
       )}
@@ -648,100 +637,11 @@ function SecaoRotaValor({ s }: { s: RotaValorB3 }) {
           </div>
         </details>
       )}
-      {s.rodape && <p className="mt-2 text-xs" style={suave}>{s.rodape}</p>}
       {s.vazio && <p className="mt-3 text-sm" style={suave}>{s.vazio}</p>}
       {s.previa && (
         <div className="mt-3 rounded-md border p-2 text-sm" style={caixa}>🕒 <TextoSimples texto={s.previa} /></div>
       )}
-      {s.safra && <p className="mt-3 text-xs" style={suave}>{s.safra}</p>}
-      {tabela && tabela.linhas.length > 0 && (
-        <div className="mt-2">
-          <Tabela rotulo={s.titulo} colunas={colunasRota} linhas={tabela.linhas}
-                  idLinha={(l) => String(l["Ticker"] ?? Object.values(l)[0])} />
-        </div>
-      )}
     </section>
-  )
-}
-
-const formatarPct = (v: number | null) => percentual(v)
-const eixoPct = (v: number) => `${v}%`
-const eixoReais = (v: number) => `R$ ${v.toFixed(2)}`
-const formatarReais = (v: number | null) => (v === null || Number.isNaN(v) ? SEM_DADO : `R$ ${formatoCasas(2).format(v)}`)
-
-/** Pontos longos (categoria, série, valor) viram uma linha por categoria. */
-function pivotar<K extends string>(pontos: ({ serie: string; valor: number } & Record<K, string | number>)[], chave: K) {
-  const linhas = new Map<string | number, Record<string, number | string | null>>()
-  for (const p of pontos) {
-    const cat = p[chave]
-    const linha = linhas.get(cat) ?? { [chave]: cat }
-    linha[p.serie] = p.valor
-    linhas.set(cat, linha)
-  }
-  return [...linhas.values()]
-}
-
-function seriesDe(ordem: string[], cores: Record<string, string>, pontos: { serie: string }[]) {
-  const presentes = new Set(pontos.map((p) => p.serie))
-  return ordem.filter((s) => presentes.has(s)).map((s) => ({ chave: s, nome: s, cor: cores[s] }))
-}
-
-/** O gráfico do Streamlit: ano a ano (barras) ou o R$ 1 encadeado (linha). */
-function GraficoSafras({ g }: { g: GraficoSafrasB3 }) {
-  const [visao, setVisao] = useState<"ano" | "acumulado">("ano")
-  const acumulado = visao === "acumulado" ? g.acumulado : null
-  const opcoes: ["ano" | "acumulado", string][] = [["ano", g.rotulo_ano], ...(g.acumulado ? [["acumulado", g.rotulo_acumulado] as ["acumulado", string]] : [])]
-  return (
-    <div className="mt-4">
-      <div role="radiogroup" aria-label="Ver o desempenho" className="flex flex-wrap gap-2 text-sm">
-        {opcoes.map(([chave, rotulo]) => (
-          <button key={chave} type="button" role="radio" aria-checked={visao === chave} onClick={() => setVisao(chave)}
-                  className="rounded-md border px-3 py-1" style={visao === chave ? { ...caixa, fontWeight: 600 } : { ...borda, ...suave }}>
-            {rotulo}
-          </button>
-        ))}
-      </div>
-      {(g.barras.medidas || acumulado) && <Avisos avisos={g.avisos} />}
-      {acumulado ? (
-        <>
-          <div className="mt-3">
-            <GraficoLinha rotulo={g.rotulo_acumulado} dados={pivotar(acumulado.pontos, "data")} categoria="data"
-                          series={seriesDe(acumulado.ordem, acumulado.cores, acumulado.pontos)}
-                          formatar={formatarReais} formatarEixo={eixoReais} altura={380} />
-          </div>
-          <p className="mt-2 text-xs" style={suave}>{acumulado.legenda_linha}</p>
-          <Cartoes cartoes={acumulado.cartoes} prefixo="safras-acum" />
-          <p className="mt-2 text-xs" style={suave}><TextoSimples texto={acumulado.legenda} /></p>
-        </>
-      ) : (
-        <>
-          <div className="mt-3">
-            <GraficoBarras rotulo={g.rotulo_ano} dados={pivotar(g.barras.pontos, "safra")} categoria="safra"
-                           series={seriesDe(g.barras.ordem, g.barras.cores, g.barras.pontos)}
-                           formatar={formatarPct} formatarEixo={eixoPct} altura={380} />
-          </div>
-          <p className="mt-2 text-xs" style={suave}><TextoSimples texto={g.barras.legenda} /></p>
-        </>
-      )}
-    </div>
-  )
-}
-
-function TopoSafras({ topo }: { topo: TopoSafrasB3 }) {
-  const tabela = topo.tabela
-  return (
-    <>
-      {topo.aviso && <Avisos avisos={[topo.aviso]} />}
-      <p className="mt-1 text-xs" style={suave}><TextoSimples texto={topo.legenda} /></p>
-      <Cartoes cartoes={topo.cartoes} prefixo="safras" />
-      {tabela && tabela.linhas.length > 0 && (
-        <div className="mt-3">
-          <Tabela rotulo="Desempenho safra a safra" colunas={colunasDaSecao(tabela)} linhas={tabela.linhas}
-                  idLinha={(l) => String(l["Safra"] ?? Object.values(l)[0])} />
-        </div>
-      )}
-      {topo.rodape.map((r, i) => <p key={i} className="mt-2 text-xs" style={suave}><TextoSimples texto={r} /></p>)}
-    </>
   )
 }
 
@@ -752,33 +652,11 @@ function ExpectativaSafras({ e }: { e: ExpectativaSafrasB3 }) {
     <section className="mt-5" aria-label={e.titulo} data-testid="expectativa-safras">
       <h4 className="text-sm font-bold">{e.titulo}</h4>
       <Cartoes cartoes={e.cartoes} prefixo="expectativa" quatro />
-      <div className="mt-3 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={e.legenda} /></div>
-      <div className="mt-1 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={e.fonte} /></div>
-      {e.leitura && <div className="mt-1 text-xs [&_div]:text-xs" style={suave}><TextoSimples texto={`🧭 ${e.leitura}`} /></div>}
       <details className="mt-3 rounded-md border p-2 text-sm" style={borda}>
         <summary className="cursor-pointer">ℹ️ O que é Rank-IC — e como ler este número</summary>
         <div className="mt-2"><TextoSimples texto={e.explicacao} /></div>
       </details>
       <DetalhesTecnicos detalhes={e.detalhes.map((d) => d.texto)} />
-    </section>
-  )
-}
-
-/** Seção "🗂️ Desempenho safra a safra" (Blocos 1 e 3). O topo segue a estratégia
- *  escolhida: a rota mede a rota; a nota + fatores, como no Streamlit, mede a líder. */
-function SecaoSafras({ s, estrategia }: { s: SafrasB3; estrategia: string }) {
-  const topo = estrategia === "rota_valor" ? s.topo_rota : s.topo_lider
-  const detalhes = [topo?.detalhe, topo?.detalhe_peso].filter((d): d is string => !!d)
-  return (
-    <section className="mt-6 border-t pt-4" style={borda} aria-label={s.titulo} data-testid="secao-safras">
-      <h3 className="text-sm font-bold">{s.titulo}</h3>
-      {s.aviso_base && <Avisos avisos={[s.aviso_base]} />}
-      {s.vazio && <p className="mt-2 text-sm" style={suave}>{s.vazio}</p>}
-      {topo && <TopoSafras topo={topo} />}
-      {topo?.com_grafico && s.grafico && <GraficoSafras g={s.grafico} />}
-      {s.expectativa && <ExpectativaSafras e={s.expectativa} />}
-      {topo?.aviso_peso && <Avisos avisos={[topo.aviso_peso]} />}
-      <DetalhesTecnicos detalhes={detalhes} />
     </section>
   )
 }

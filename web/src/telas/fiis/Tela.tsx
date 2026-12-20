@@ -154,17 +154,7 @@ function Lista({ d: inicial, filtros, aoResponder }: {
 function Cabecalho({ d }: { d: DisponiveisFii }) {
   return (
     <header>
-      <h2 className="text-xl font-semibold">{d.titulo}</h2>
-      <p className="text-sm" style={suave}>{d.subtitulo}</p>
-      <div className="mt-2 flex flex-wrap gap-2 text-xs">
-        {d.metadados.filter((m) => m.valor).map((m) => (
-          <span key={m.rotulo} className="rounded-full border px-3 py-1" style={borda}>
-            {m.rotulo}: <strong>{m.valor}</strong>
-          </span>
-        ))}
-      </div>
-      <p className="mt-2 text-xs" style={suave}>{d.legenda}</p>
-      <p className="mt-1 text-xs" style={suave}>{d.nota}</p>
+      <h2 className="text-2xl font-semibold">{d.titulo}</h2>
       {d.aprovado && (
         <p role="status" className="mt-3 rounded-md border px-3 py-2 text-sm"
            style={{ borderColor: "var(--cor-positivo)", color: "var(--cor-positivo)" }}>
@@ -229,8 +219,8 @@ export function TelaFiis() {
   const carteira = useMemoriaCarteiraFii()
   const { params } = useRota()
   const aba = params.get("aba")
-  const foraDaLista = aba === "busca" || aba === "carteira" || aba === "retrospectiva"
-  // Quem abre direto na Busca, na Carteira ou na Retrospectiva também vê o cabeçalho (data-base, universo): uma leitura com os filtros padrão.
+  const foraDaLista = aba === "busca" || aba === "retrospectiva"
+  // Quem abre direto na Busca ou na Retrospectiva também vê o cabeçalho e eventual aprovação: uma leitura com os filtros padrão.
   useEffect(() => {
     if (!foraDaLista || base) return
     let viva = true
@@ -242,7 +232,7 @@ export function TelaFiis() {
 
   return (
     <div className="space-y-4">
-      {base && <Cabecalho d={base} />}
+      {aba === "carteira" ? <h2 className="text-2xl font-semibold">Seleção de FIIs</h2> : base && <Cabecalho d={base} />}
       <Abas rotulo="Seleção de FIIs" abas={[
         { id: "disponiveis", rotulo: "📋 FIIs Disponíveis", conteudo: <Disponiveis base={base} aoResponder={setBase} /> },
         { id: "busca", rotulo: "🔎 Busca de ativo", conteudo: <BuscaAtivoFii /> },

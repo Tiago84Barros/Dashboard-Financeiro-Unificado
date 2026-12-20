@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { depsInvFixture, macroInvFixture, mockarApi } from "@/test/investimentos"
-import { Macro } from "./Macro"
+import { DependenciasMacro, Macro } from "./Macro"
 import type { DependenciasInvest } from "./tipos"
 
 vi.mock("recharts", async (original) => {
@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 async function abrir(deps: DependenciasInvest = depsInvFixture, macro = macroInvFixture) {
   mockarApi({ macro, dependencias: deps })
-  render(<Macro />)
+  render(<><Macro /><DependenciasMacro /></>)
   await screen.findByTestId("kpi-macro-selic")
 }
 
@@ -35,7 +35,7 @@ describe("Cenário macro", () => {
 
   it("macro fora do ar não derruba as dependências", async () => {
     mockarApi({ dependencias: depsInvFixture }, { macro: 503 })
-    render(<Macro />)
+    render(<><Macro /><DependenciasMacro /></>)
     expect(await screen.findByText("📐 Dependências Macro do Portfólio")).toBeInTheDocument()
   })
 })

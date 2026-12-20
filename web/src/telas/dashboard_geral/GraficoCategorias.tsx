@@ -25,16 +25,19 @@ export function GraficoCategorias({ ano, itens }: { ano: number; itens: Categori
           </PieChart>
         </ResponsiveContainer>
       </div>
-      <div style={{ flex: "1 1 200px", minWidth: 180 }}>
+      <div style={{ flex: "1 1 250px", minWidth: 0 }}>
       <ul>
         {itens.slice(0, 5).map((c, i) => (
           <li key={c.nome} data-testid={`categoria-${c.nome}`}
-              className="flex justify-between gap-2 border-b py-1 text-sm" style={{ borderColor: "var(--borda)" }}>
-            <span className="flex items-center gap-2" style={{ color: "var(--texto-suave)" }}>
-              <span aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: corCategoria(i) }} />
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b py-1.5 text-sm" style={{ borderColor: "var(--borda)" }}>
+            <span className="flex items-center gap-2 [overflow-wrap:anywhere]" style={{ color: "var(--texto-suave)" }}>
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: corCategoria(i) }} />
               {c.nome}
             </span>
-            <span className="font-semibold">{moeda(c.gasto)} <span className="text-xs" style={{ color: "var(--texto-suave)" }}>{percentual(c.pct)}</span></span>
+            <span className="text-right whitespace-nowrap tabular-nums">
+              <span className="block font-semibold">{moeda(c.gasto)}</span>
+              <span className="block text-xs" style={{ color: "var(--texto-suave)" }}>{percentual(c.pct)}</span>
+            </span>
           </li>
         ))}
       </ul>

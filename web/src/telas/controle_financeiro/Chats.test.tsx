@@ -64,6 +64,8 @@ describe("chat Analista Financeiro Pessoal (aba Análises)", () => {
     render(<Analises ano={2026} mes={11} />)
     const secao = await perguntar(chatPessoal.titulo, "Pergunta sintética")
     expect(secao.getAttribute("aria-label")).toBe("Chat financeiro")
+    expect(within(secao).queryByText("Introdução sintética.")).toBeNull()
+    expect(within(secao).queryByText("Sugestão sintética")).toBeNull()
     const get = chamadas().find((u) => u.pathname === "/api/chat/controle-financeiro")!
     expect(get.searchParams.get("ano")).toBe("2026")
     expect(get.searchParams.get("mes")).toBe("11")

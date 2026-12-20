@@ -103,22 +103,29 @@ function Papel({ c }: { c: CardPapel }) {
   return (
     <article data-testid={`papel-${c.symbol}`} aria-label={`Papel de ${c.symbol}`} className="rounded-md border p-3"
              style={{ background: "var(--cartao)", ...borda, borderLeft: `3px solid ${destaque}` }}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-extrabold">{c.symbol}</span>
-        <span className="text-[0.62rem] font-extrabold uppercase tracking-wider" style={{ color: destaque }}>{c.rotulo}</span>
-      </div>
-      {c.procedencia && <div className="mb-2 text-[0.63rem]" style={suave}>{c.procedencia}</div>}
-      <ul className="space-y-1">
-        {c.linhas.map((l) => (
-          <li key={l.titulo}>
-            <div className="text-xs font-semibold" style={{ color: COR_DO_TOM[l.tom] }}>{l.icone} {l.titulo}</div>
-            {l.detalhe && <div className="ml-4 text-[0.68rem]" style={suave}>{l.detalhe}</div>}
-          </li>
-        ))}
-      </ul>
-      {c.justificativa && (
-        <p className="mt-2 border-t pt-2 text-[0.66rem]" style={{ ...suave, ...borda }}>{c.justificativa}</p>
-      )}
+      <details>
+        <summary className="cursor-pointer list-none">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="font-extrabold">{c.symbol}</span>
+            <span className="text-[0.62rem] font-extrabold uppercase tracking-wider" style={{ color: destaque }}>{c.rotulo}</span>
+          </div>
+          {c.procedencia && <div className="mt-1 text-[0.63rem]" style={suave}>{c.procedencia}</div>}
+          <span className="mt-1 block text-[0.65rem]" style={suave}>Ver detalhes</span>
+        </summary>
+        <div className="mt-3">
+          <ul className="space-y-1">
+            {c.linhas.map((l) => (
+              <li key={l.titulo}>
+                <div className="text-xs font-semibold" style={{ color: COR_DO_TOM[l.tom] }}>{l.icone} {l.titulo}</div>
+                {l.detalhe && <div className="ml-4 text-[0.68rem]" style={suave}>{l.detalhe}</div>}
+              </li>
+            ))}
+          </ul>
+          {c.justificativa && (
+            <p className="mt-2 border-t pt-2 text-[0.66rem]" style={{ ...suave, ...borda }}>{c.justificativa}</p>
+          )}
+        </div>
+      </details>
     </article>
   )
 }
@@ -130,11 +137,6 @@ function Papeis({ p }: { p: AnalisePg["papeis"] }) {
         <div className="space-y-4">
           <Cartoes id="papeis" cartoes={[...(p.sem_papel ? [p.sem_papel] : []), ...p.por_papel]}
                    colunas="sm:grid-cols-3 lg:grid-cols-4" />
-          {p.aviso_sem_papel && (
-            <p className="rounded-lg border px-3 py-2 text-sm" style={{ ...borda, color: "var(--cor-alerta)" }}>
-              {p.aviso_sem_papel}
-            </p>
-          )}
           {p.classes.map((cl) => (
             <section key={cl.id} aria-label={`Papéis — ${cl.titulo}`}>
               <h4 className="mb-2 text-sm font-semibold">{cl.titulo}</h4>

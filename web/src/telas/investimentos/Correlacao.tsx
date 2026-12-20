@@ -68,7 +68,7 @@ function Conteudo({ c }: { c: CorrelacaoDados }) {
       )}
       {c.legenda_janela && <p className="mt-3 text-xs" style={suave}>{c.legenda_janela}</p>}
       {c.metodologia && <Detalhe texto={c.metodologia} />}
-      <Avisos avisos={c.avisos} />
+      <Avisos avisos={c.avisos.filter(aviso => !aviso.startsWith("Fora da matriz de correlação:"))} />
     </Secao>
   )
 }

@@ -127,11 +127,12 @@ def test_grafico_abre_com_acoes_etf_e_tesouro_e_o_resto_na_legenda():
 def test_sem_nenhuma_inicial_o_grafico_mostra_tudo():
     import views.investimentos as inv
 
-    fig = inv._fig_desempenho_categorias({"Empresas Americanas": _serie(-3.0),
-                                          "Renda Fixa": _serie(1.0)})
+    # Renda Fixa é a única categoria fora de INICIAIS.
+    assert "Renda Fixa" not in dc.INICIAIS
+    fig = inv._fig_desempenho_categorias({"Renda Fixa": _serie(-3.0)})
     assert all(t.visible is True for t in fig.data)
     textos = [t.text[0] for t in fig.data if t.mode == "text"]
-    assert textos == ["<b>-3,0%</b>", "<b>+1,0%</b>"]
+    assert textos == ["<b>-3,0%</b>"]
 
 
 def test_rotulos_de_fim_de_linha_nao_se_sobrepoem():

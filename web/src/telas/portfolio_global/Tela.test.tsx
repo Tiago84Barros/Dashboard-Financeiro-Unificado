@@ -13,6 +13,10 @@ beforeEach(() => { window.location.hash = "#/portfolio_global" })
 afterEach(() => vi.unstubAllGlobals())
 
 const chamadas = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map(([u]) => new URL(u))
+const abrirSecao = async (nome: RegExp) => {
+  fireEvent.click(await screen.findByRole("tab", { name: nome }))
+  await screen.findByRole("tabpanel", { name: nome })
+}
 
 const base = {
   titulo: "🌐 Portfólio Global",
@@ -101,7 +105,7 @@ describe("TelaPortfolioGlobal", () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByRole("heading", { name: "🌐 Portfólio Global" })).toBeInTheDocument()
-    expect(chamadas()[0].pathname).toBe("/api/portfolio-global")
+    expect(chamadas().filter(u => u.pathname === "/api/portfolio-global")).toHaveLength(1)
     expect(screen.getByText("Na web, esta tela só lê.")).toBeInTheDocument()
 
     const aloc = screen.getByTestId("alocacao")
@@ -113,9 +117,12 @@ describe("TelaPortfolioGlobal", () => {
     expect(conc).toHaveTextContent("3,9")
     expect(conc).toHaveTextContent("maior: AAAA3 · 30.0%")
     expect(conc.parentElement).toHaveAttribute("title", "1/HHI")
+    const top = screen.getByTestId("top")
+    expect(top).toHaveClass("lg:grid-cols-4")
     expect(screen.getByTestId("kpi-top-top1")).toHaveTextContent("30,0%")
     expect(screen.getByTestId("kpi-metricas-pl")).toHaveTextContent("—")
-    expect(screen.getByText("earnings yield ponderado").tagName).toBe("STRONG")
+    expect(screen.queryByText(/earnings yield ponderado/)).toBeNull()
+    expect(screen.queryByText("Escalas diferentes.")).toBeNull()
     expect(screen.getByTestId("kpi-qualidade-b3")).toHaveTextContent("62,0")
   })
 
@@ -141,11 +148,15 @@ describe("TelaPortfolioGlobal", () => {
     expect(within(await screen.findByRole("table", { name: "Por país" })).getByText("BR")).toBeInTheDocument()
   })
 
-  it("avisos recolhidos com contagem e detalhe técnico à parte", async () => {
+  it("avisos da análise ficam fora da visão geral e aparecem em Risco e em Detalhes", async () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
-    expect(await screen.findByText("⚠️ Dados que faltaram nesta análise (1)")).toBeInTheDocument()
-    expect(screen.getByRole("list", { name: "Avisos" })).toHaveTextContent("P/L agregado: sem dado disponível")
+    await screen.findByRole("heading", { name: "🌐 Portfólio Global" })
+    expect(screen.queryByText("⚠️ Dados que faltaram nesta análise (1)")).not.toBeInTheDocument()
+    await abrirSecao(/Risco e estratégia/)
+    expect(screen.getByText("⚠️ Dados que faltaram nesta análise (1)")).toBeInTheDocument()
+    await abrirSecao(/Detalhes/)
+    expect(screen.getByText("⚠️ Dados que faltaram nesta análise (1)")).toBeInTheDocument()
     expect(screen.getByText("Detalhe técnico")).toBeInTheDocument()
     expect(screen.getByText("Qualidade Empresas B3: cobertura 100% · 2 ativos")).toBeInTheDocument()
   })
@@ -171,6 +182,7 @@ describe("TelaPortfolioGlobal", () => {
   it("correlação: cartões e tabela de pares com 2 casas", async () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     expect(await screen.findByRole("heading", { name: "Correlação, fatores e risco" })).toBeInTheDocument()
     const media = screen.getByTestId("kpi-correlacao-correlacao_media")
     expect(media).toHaveTextContent("0,42")
@@ -184,6 +196,7 @@ describe("TelaPortfolioGlobal", () => {
   it("fatores: tabela com as casas do Streamlit, marca de significância e nota", async () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     const t = await screen.findByRole("table", { name: "Exposição a fatores" })
     expect(within(t).getByText("0,912")).toBeInTheDocument()
     expect(within(t).getByText("-0,031")).toBeInTheDocument()
@@ -194,16 +207,23 @@ describe("TelaPortfolioGlobal", () => {
   it("risco e papéis: cartões, aviso de sem papel e cards por classe", async () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     expect(await screen.findByTestId("kpi-risco-vol_anual")).toHaveTextContent("12,3%")
     expect(screen.getByTestId("kpi-papeis-sem_papel")).toHaveTextContent("1")
     expect(screen.getByTestId("kpi-papeis-renda")).toHaveTextContent("Geração de renda")
-    expect(screen.getByText("1 ativo sem papel: BBBB4.")).toBeInTheDocument()
+    expect(screen.queryByText("1 ativo sem papel: BBBB4.")).not.toBeInTheDocument()
     const classe = screen.getByRole("region", { name: "Papéis — Empresas B3 · 50.0% do patrimônio · 2 ativos" })
     const a = within(classe).getByRole("article", { name: "Papel de AAAA3" })
     expect(a).toHaveTextContent("1 papel")
     expect(a).toHaveTextContent("Empresas B3 · 30.00% do patrimônio")
-    expect(a).toHaveTextContent("payout estável")
-    expect(a).toHaveTextContent("Paga proventos regulares.")
+    expect(within(a).getByText("Ver detalhes")).toBeInTheDocument()
+    expect(within(a).getByText("✅ Geração de renda")).not.toBeVisible()
+    expect(within(a).getByText("Paga proventos regulares.")).not.toBeVisible()
+
+    fireEvent.click(within(a).getByText("Ver detalhes"))
+
+    expect(within(a).getByText("payout estável")).toBeVisible()
+    expect(within(a).getByText("Paga proventos regulares.")).toBeVisible()
     expect(within(a).getByText("✅ Geração de renda").getAttribute("style")).toContain("var(--cor-positivo)")
     expect(within(a).getByText("❔ Crescimento").getAttribute("style")).toContain("var(--cor-alerta)")
     expect(within(classe).getByRole("article", { name: "Papel de BBBB4" })).toHaveTextContent("nenhum papel")
@@ -218,6 +238,7 @@ describe("TelaPortfolioGlobal", () => {
       risco: { info: msg, cartoes: [] },
     } } })
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     expect(await screen.findAllByText(msg)).toHaveLength(3)
     expect(screen.queryByTestId("correlacao")).not.toBeInTheDocument()
     expect(screen.queryByRole("table", { name: "Exposição a fatores" })).not.toBeInTheDocument()
@@ -229,6 +250,7 @@ describe("TelaPortfolioGlobal", () => {
     mockarApi({ "portfolio-global": { ...cheio, analise: {
       ...analise, correlacao: { ...analise.correlacao, pares: [], sem_pares: "Nenhum par acima do limiar." } } } })
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     expect(await screen.findByText("Nenhum par acima do limiar.")).toBeInTheDocument()
     expect(screen.queryByRole("table", { name: "Pares redundantes" })).not.toBeInTheDocument()
   })
@@ -239,6 +261,7 @@ describe("TelaPortfolioGlobal", () => {
                  como_score: null, benchmark: null }
     mockarApi({ "portfolio-global": { ...cheio, black_litterman: bl } })
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     const titulo = await screen.findByRole("heading", { name: "Alocação Black-Litterman" })
     const analise = screen.getByRole("heading", { name: "Correlação, fatores e risco" })
     expect(analise.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -248,6 +271,7 @@ describe("TelaPortfolioGlobal", () => {
   it("sem Black-Litterman na resposta: o painel não aparece", async () => {
     mockarApi({ "portfolio-global": cheio })
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     await screen.findByRole("heading", { name: "Correlação, fatores e risco" })
     expect(screen.queryByTestId("black-litterman")).not.toBeInTheDocument()
   })
@@ -276,17 +300,45 @@ describe("TelaPortfolioGlobal", () => {
       return new Response(JSON.stringify(corpo), { status: 200 })
     }))
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     const titulo = await screen.findByRole("heading", { name: "Recomendações do motor de movimentação" })
     const tituloBl = screen.getByRole("heading", { name: "Alocação Black-Litterman" })
     expect(tituloBl.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByTestId("rec-AAAA3")).toBeInTheDocument()
-    expect(urls.find((u) => u.pathname === "/api/portfolio-global")!.search).toBe("")
+    const inicial = urls.find((u) => u.pathname === "/api/portfolio-global")!
+    expect(inicial.searchParams.has("alvo_motor")).toBe(false)
+    expect(inicial.searchParams.get("acompanhamento")).toMatch(/^[a-f0-9-]{36}$/)
 
     fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
     expect(await screen.findByTestId("rec-BBBB4")).toBeInTheDocument()
     const telas = urls.filter((u) => u.pathname === "/api/portfolio-global")
     expect(telas.at(-1)!.searchParams.get("alvo_motor")).toBe("bl")
+    expect(telas.at(-1)!.searchParams.get("acompanhamento")).not.toBe(inicial.searchParams.get("acompanhamento"))
     expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked()
+  })
+
+  it("acompanha o cálculo até aparecer a carteira e mantém o botão antes do resultado", async () => {
+    let concluir!: (r: Response) => void
+    const pendente = new Promise<Response>(resolve => { concluir = resolve })
+    vi.stubGlobal("fetch", vi.fn(async (entrada: string) => {
+      const { pathname } = new URL(entrada)
+      if (pathname.endsWith("/alocacao")) return Response.json(editorAlocacaoVazio)
+      if (pathname.includes("/progresso/")) return Response.json({
+        etapa: "Calculando correlações", decorrido: 10, duracao_estimada: 40,
+      })
+      if (pathname.endsWith("/portfolio-global")) return pendente
+      return Response.json({}, { status: 404 })
+    }))
+    render(<TelaPortfolioGlobal />)
+    expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow")
+    await screen.findByText("Calculando correlações", {}, { timeout: 3500 })
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25")
+    expect(screen.getByText(/Tempo restante estimado/)).toHaveTextContent("00:30")
+    concluir(Response.json(cheio))
+    const alocacao = await screen.findByTestId("alocacao")
+    expect(screen.queryByRole("progressbar")).toBeNull()
+    const botao = screen.getByRole("button", { name: "Salvar Portfólio Global" })
+    expect(botao.compareDocumentPosition(alocacao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("API fora do ar: mostra o erro e o botão de tentar de novo", async () => {
@@ -310,6 +362,7 @@ describe("TelaPortfolioGlobal", () => {
       return new Response(JSON.stringify(corpo), { status: 200 })
     }))
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Aportes/)
     const campo = await screen.findByLabelText("Aporte a distribuir (R$)")
     expect(chamadas().find((u) => u.pathname.endsWith("/aporte"))!.searchParams.get("aporte")).toBe("0")
     fireEvent.change(campo, { target: { value: "1500" } })
@@ -374,9 +427,7 @@ describe("Chat do Portfólio Global", () => {
     const leitura = urls.find((u) => u.pathname === "/api/chat/portfolio-global")!
     expect(leitura.searchParams.get("conversa")).toBe(CONVERSA)
     expect(leitura.searchParams.get("versao")).toBe(VERSAO)
-    // Depois das recomendações e do plano de aporte: o chat é a última seção.
-    const recomendacoes = screen.getByRole("heading", { name: "Recomendações do motor de movimentação" })
-    expect(recomendacoes.compareDocumentPosition(secao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole("tab", { name: /Risco e estratégia/ })).toBeInTheDocument()
 
     const caixa = within(secao).getByRole("textbox", { name: "Sua pergunta" })
     fireEvent.change(caixa, { target: { value: "Por que reduzir AAAA3?" } })
@@ -395,6 +446,7 @@ describe("Chat do Portfólio Global", () => {
     mockar()
     render(<TelaPortfolioGlobal />)
     await screen.findByText(chatInfo.titulo)
+    await abrirSecao(/Risco e estratégia/)
     fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
     await waitFor(() => expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked())
     const secao = (await screen.findByText(chatInfo.titulo)).closest("section")!
@@ -418,6 +470,7 @@ describe("Chat do Portfólio Global", () => {
     const leiturasDoChat = () => urls.filter((u) => u.pathname === "/api/chat/portfolio-global").length
     expect(leiturasDoChat()).toBe(1)
 
+    await abrirSecao(/Risco e estratégia/)
     fireEvent.click(screen.getByRole("radio", { name: "Black-Litterman" }))
     await waitFor(() => expect(screen.getByRole("radio", { name: "Black-Litterman" })).toBeChecked())
     secao = screen.getByText(chatInfo.titulo).closest("section")!
@@ -436,6 +489,7 @@ describe("Chat do Portfólio Global", () => {
   it("sem conversa na resposta (sem patrimônio), o chat não é buscado", async () => {
     mockar(chatInfo, null)
     render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
     await screen.findByRole("heading", { name: "Recomendações do motor de movimentação" })
     expect(urls.some((u) => u.pathname.startsWith("/api/chat/"))).toBe(false)
     expect(screen.queryByText(chatInfo.titulo)).toBeNull()
@@ -465,7 +519,7 @@ describe("TelaPortfolioGlobal com o editor da alocação-alvo", () => {
     }))
     render(<TelaPortfolioGlobal />)
     fireEvent.change(await screen.findByLabelText("Empresas B3 (%)"), { target: { value: "100" } })
-    fireEvent.click(screen.getByRole("button", { name: "Salvar alocação" }))
+    fireEvent.click(screen.getByRole("button", { name: "Salvar Portfólio Global" }))
     await waitFor(() => expect(lidas.filter((c) => c === "/api/portfolio-global")).toHaveLength(2))
     expect(await screen.findByTestId("alocacao")).toBeInTheDocument()
   })

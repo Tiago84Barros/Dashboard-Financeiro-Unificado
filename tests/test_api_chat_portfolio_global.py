@@ -164,7 +164,7 @@ def test_get_devolve_textos_do_fluxo_e_quantas_mensagens_lembra(chat, banco):
                                  {"role": "assistant", "content": "ok"}]
     out = cliente.get(ROTA_GET, params=LER).json()
     assert out["titulo"] == fluxo_chat.TITULO
-    assert out["intro"] == fluxo_chat.INTRO
+    assert out["intro"] == ""
     assert out["placeholder"] == fluxo_chat.PLACEHOLDER
     assert out["espera"] == fluxo_chat.ESPERA
     assert out["tem_posicoes"] is True and out["disponivel"] is True

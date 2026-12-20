@@ -76,6 +76,17 @@ def calcular_meses_reserva(
 
 
 @user_cache_data(ttl=300)
+def get_visao_geral_estrita() -> dict:
+    """Guarda apenas leituras bem-sucedidas. Uma falha permite nova consulta imediata."""
+    if settings.MOCK_MODE:
+        dados = _visao_geral_mock()
+        dados["data_source"] = "mock"
+    else:
+        dados = _visao_geral_real()
+        dados["data_source"] = "real"
+    return dados
+
+
 def get_visao_geral() -> dict:
     """
     Retorna o dicionário completo de dados para o Dashboard Geral.
@@ -93,24 +104,15 @@ def get_visao_geral() -> dict:
         alertas           list  (tipo, icone, titulo, descricao, acao, modulo)
         proximos_passos   list  (numero, urgencia, titulo, descricao, modulo)
     """
-    if settings.MOCK_MODE:
-        dados = _visao_geral_mock()
-        dados["data_source"] = "mock"
-        return dados
-
-    # Modo real: tenta banco — fallback para mock em caso de qualquer erro
     try:
-        dados = _visao_geral_real()
-        dados["data_source"] = "real"
-        return dados
+        return get_visao_geral_estrita()
     except Exception as exc:
         from core.user_context import principal
-        if principal():
+        if settings.MOCK_MODE or principal():
             raise RuntimeError("Não foi possível carregar seus dados financeiros.") from None
         logger.warning(
-            "[financeiro] Banco real falhou (%s: %s) — usando mock.",
+            "[financeiro] Banco real falhou (%s) — usando mock.",
             type(exc).__name__,
-            str(exc)[:120],
         )
         dados = _visao_geral_mock()
         dados["data_source"] = "mock_fallback"

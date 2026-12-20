@@ -59,8 +59,6 @@ function Avaliacao({ d, consulta }: { d: AvaliacaoEua; consulta: string }) {
     <div className="space-y-6 pt-4">
       <header>
         <h2 className="text-xl font-semibold">{d.titulo}</h2>
-        <p className="mt-1 text-sm" style={suave}>{d.intro}</p>
-        <p className="mt-1 text-xs" style={suave}>{d.nota}</p>
       </header>
       {d.mensagem && (
         <div role="status" className="rounded-lg border p-3 text-sm" style={caixa}>

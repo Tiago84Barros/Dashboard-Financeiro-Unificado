@@ -175,7 +175,7 @@ export const corrInvFixture: CorrelacaoDados = {
   legenda_intervalo: "Intervalo 95%: Faixa em que a correlação verdadeira provavelmente está.",
   legenda_janela: "Janela comum de 24 meses.",
   metodologia: "Correlação de Pearson sobre retornos mensais.",
-  avisos: ["Ativo fora da matriz: DDDD3."],
+  avisos: ["Fora da matriz de correlação: DDDD3.", "Sem câmbio histórico e fora da matriz de correlação: EEEE."],
   vazio: null,
   indisponivel: null,
 }

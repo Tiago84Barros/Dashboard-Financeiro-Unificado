@@ -10,6 +10,17 @@ afterEach(() => vi.unstubAllGlobals())
 const chamadas = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map(([u]) => new URL(u))
 
 describe("ImpostoRenda", () => {
+  it("recolhe avisos por venda e evento sem esconder os demais alertas", async () => {
+    const venda = "Venda de AAAA3 sem custo de aquisição conhecido."
+    const evento = "Evento da Movimentação não aplicado: desdobramento."
+    mockarApi({ ir: { ...impostoRendaFixture, avisos: [venda, evento, "Fonte indisponível."] } })
+    render(<ImpostoRenda />)
+    expect(await screen.findByText(/Fonte indisponível/)).toBeVisible()
+    for (const texto of [venda, evento]) expect(screen.getByText(texto)).not.toBeVisible()
+    fireEvent.click(screen.getByText("Detalhe técnico"))
+    for (const texto of [venda, evento]) expect(screen.getByText(texto)).toBeVisible()
+  })
+
   it("mostra título, cards com a explicação ao passar o mouse e o ano sugerido pela API", async () => {
     mockarApi({ ir: impostoRendaFixture })
     render(<ImpostoRenda />)

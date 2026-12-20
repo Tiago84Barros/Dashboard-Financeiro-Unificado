@@ -33,8 +33,8 @@ export const buscarEstadoCriacaoB3 = (valores: Record<string, ValorControleB3>) 
   buscarJson<EstadoCriacaoB3>(`/api/empresas-b3/criacao/perfil?${consulta(valores)}`)
 
 /** Botão Gerar portfólio B3: roda a seleção no servidor com os controles atuais (só leitura). */
-export const rodarCriacaoB3 = (valores: Record<string, ValorControleB3>) =>
-  buscarJson<ResultadoCriacaoB3>(`/api/empresas-b3/criacao/rodar?${consulta(valores)}`)
+export const rodarCriacaoB3 = (valores: Record<string, ValorControleB3>, acompanhamento: string) =>
+  buscarJson<ResultadoCriacaoB3>(`/api/empresas-b3/criacao/rodar?${consulta({ ...valores, acompanhamento })}`)
 
 /** Gerar com a caixa do filtro por IA ligada: usa IA paga, por isso é POST com o token
  *  de escrita e nunca sai do cache. Os controles vão no corpo, os mesmos da consulta. */

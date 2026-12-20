@@ -20,6 +20,7 @@ from core import investimentos_desempenho_tela as desemp
 from core.investimentos import _CLASS_LABEL as R
 
 C_ACOES = dc.CATEGORIAS[0].nome
+C_FII = dc.CATEGORIAS[1].nome
 C_EUA = dc.CATEGORIAS[2].nome
 C_ETF = dc.CATEGORIAS[3].nome
 C_TESOURO = dc.CATEGORIAS[4].nome
@@ -475,6 +476,7 @@ def test_pontos_grafico():
 
 def test_visiveis_e_rotulos():
     assert desemp.visiveis_de_inicio([C_ACOES, C_RF]) == {C_ACOES}
+    assert desemp.visiveis_de_inicio([C_FII, C_EUA, C_RF]) == {C_FII, C_EUA}
     assert desemp.visiveis_de_inicio([C_RF]) == {C_RF}
     assert desemp.rotulos_sem_colisao([("a", 1.0), ("b", 1.2), ("c", 9.0)], 1.0) == {
         "a": 1.0, "b": 2.0, "c": 9.0}

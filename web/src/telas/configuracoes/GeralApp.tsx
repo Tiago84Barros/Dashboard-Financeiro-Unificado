@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from "react"
+import { Fragment, useId, useState, type ReactNode } from "react"
 import { useDados, type Estado } from "@/hooks/useDados"
 import { CarregaDados } from "@/kit/CarregaDados"
 import {
@@ -7,8 +7,34 @@ import {
 } from "./api"
 import { EVENTO_SECOES } from "./eventos"
 import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
-import { Bloco, type Recado } from "./ui"
+import { MostraRecado, type Recado } from "./ui"
 import type { Categorias, Geral, Memoria, Orcamento, RespostaGravacao, Secoes, TipoCategoria } from "./tipos"
+
+function Bloco({ indice, titulo, descricao, recado, children }: {
+  indice: string; titulo: string; descricao: string; recado?: Recado; children: ReactNode
+}) {
+  const [aberto, setAberto] = useState(false)
+  const painel = useId()
+  return (
+    <section className="rounded-xl border p-4" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>
+      <h3 className="text-lg font-semibold">
+        <button type="button" aria-expanded={aberto} aria-controls={painel}
+                onClick={() => setAberto(!aberto)} className="flex w-full items-center justify-between text-left">
+          <span>
+            <span aria-hidden="true" className="block text-xs font-semibold" style={estiloSuave}>{indice}</span>
+            {titulo}
+          </span>
+          <span aria-hidden="true" style={estiloSuave}>{aberto ? "▾" : "▸"}</span>
+        </button>
+      </h3>
+      <div id={painel} hidden={!aberto} className="mt-3 space-y-3">
+        <p className="text-sm" style={estiloSuave}>{descricao}</p>
+        <MostraRecado recado={recado ?? null} />
+        {children}
+      </div>
+    </section>
+  )
+}
 
 /** O recado mora na aba, não no bloco: depois de gravar, o bloco relê e renasce. */
 interface Gravador { aoGravar: () => void; recado: Recado; setRecado: (r: Recado) => void }
@@ -57,7 +83,7 @@ function Leitura({ leitura, versao, reler, children }: {
 
 interface LeituraGeral { estado: Estado<Geral>; ultima: { pedido: number; dados: Geral } | null }
 
-// -- 02 · Seções do aplicativo ----------------------------------------------------
+// -- 01 · Seções do aplicativo ----------------------------------------------------
 
 function nomes(lista: string[], todas: Secoes["opcionais"]) {
   return lista.map((m) => todas.find((s) => s.modulo === m)?.nome ?? m).join(", ")
@@ -123,7 +149,7 @@ function ConteudoSecoes({ dados, g }: { dados: Secoes; g: Gravador }) {
   )
 }
 
-// -- 03 · Categorias do Controle Financeiro ----------------------------------------
+// -- 02 · Categorias do Controle Financeiro ----------------------------------------
 
 function Marcaveis({ titulo, itens, escolhidos, alternar }: {
   titulo: string; itens: { id: string; nome: string }[]; escolhidos: string[]; alternar: (id: string) => void
@@ -219,7 +245,7 @@ function BlocoCategorias({ versao, tipo, setTipo, g }: {
 }) {
   const { ocupado, gravar } = useGravacao(g)
   return (
-    <Bloco indice="03" titulo="🏷️ Categorias do Controle Financeiro" recado={g.recado}
+    <Bloco indice="02" titulo="🏷️ Categorias do Controle Financeiro" recado={g.recado}
            descricao="Crie as suas categorias e retire do seletor as que você não usa. Retirar não apaga lançamento.">
       <label className="flex flex-col text-sm sm:w-60">
         Tipo
@@ -237,7 +263,7 @@ function BlocoCategorias({ versao, tipo, setTipo, g }: {
   )
 }
 
-// -- 04 · Limites de orçamento --------------------------------------------------
+// -- 03 · Limites de orçamento --------------------------------------------------
 
 function ConteudoOrcamento({ dados, g }: { dados: Orcamento; g: Gravador }) {
   const [valores, setValores] = useState<Record<string, string>>(
@@ -288,7 +314,7 @@ function ConteudoOrcamento({ dados, g }: { dados: Orcamento; g: Gravador }) {
   )
 }
 
-// -- 06 · Limpar histórico da LLM -------------------------------------------------
+// -- 05 · Limpar histórico da LLM -------------------------------------------------
 
 function ConteudoMemoria({ dados, g }: { dados: Memoria; g: Gravador }) {
   const [escolha, setEscolha] = useState(dados.secoes[0]?.prefixo ?? dados.todas)
@@ -355,25 +381,21 @@ export function GeralApp() {
       <p className="text-sm" style={estiloSuave}>
         A Estratégia e o Cenário de Investimentos se configuram em Investimentos → Inteligência dos Ativos.
       </p>
-      <Bloco indice="01" titulo="🎨 Tema do aplicativo"
-             descricao="Claro ou escuro: muda só quando você escolhe, pelo botão de tema do menu lateral.">
-        <p className="text-xs" style={estiloSuave}>Na web, a escolha fica guardada neste navegador.</p>
-      </Bloco>
-      <Bloco indice="02" titulo="🧭 Seções do aplicativo" recado={recados.secoes ?? null}
+      <Bloco indice="01" titulo="🧭 Seções do aplicativo" recado={recados.secoes ?? null}
              descricao="Escolha o que aparece no menu lateral e no Dashboard Geral. Tirar do menu não apaga nada: a seção volta inteira quando você a ligar.">
         <Leitura leitura={leitura} versao={v("secoes")} reler={relerBloco("secoes")}>{(d) => <ConteudoSecoes dados={d.secoes} g={g("secoes")} />}</Leitura>
       </Bloco>
       <BlocoCategorias versao={v("categorias")} tipo={tipo} setTipo={setTipo} g={g("categorias")} />
-      <Bloco indice="04" titulo="🎯 Limites de orçamento" recado={recados.orcamento ?? null}
+      <Bloco indice="03" titulo="🎯 Limites de orçamento" recado={recados.orcamento ?? null}
              descricao="O teto mensal de gasto por categoria de despesa que os alertas e os painéis usam.">
         <Leitura leitura={leitura} versao={v("orcamento")} reler={relerBloco("orcamento")}>{(d) => <ConteudoOrcamento dados={d.orcamento} g={g("orcamento")} />}</Leitura>
       </Bloco>
-      <Bloco indice="05" titulo="👤 Trocar de usuário" descricao="Não se aplica à versão web.">
+      <Bloco indice="04" titulo="👤 Trocar de usuário" descricao="Não se aplica à versão web.">
         <p className="text-xs" style={estiloSuave}>
           A versão web roda só neste computador, para o dono configurado nele: não há sessão a encerrar.
         </p>
       </Bloco>
-      <Bloco indice="06" titulo="🧹 Limpar histórico da LLM" recado={recados.memoria ?? null}
+      <Bloco indice="05" titulo="🧹 Limpar histórico da LLM" recado={recados.memoria ?? null}
              descricao="Escolha a seção cuja conversa deve ser apagada. Nada é apagado sem a escolha e o clique.">
         <Leitura leitura={leitura} versao={v("memoria")} reler={relerBloco("memoria")}>{(d) => <ConteudoMemoria dados={d.memoria} g={g("memoria")} />}</Leitura>
       </Bloco>

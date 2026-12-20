@@ -75,7 +75,6 @@ export function PainelAporte({ p, aoMudarAporte }: { p: PlanoAportePg; aoMudarAp
         {p.linhas.length > 0 && (
           <Tabela rotulo={p.titulo} colunas={colunas(p)} linhas={p.linhas} idLinha={(l) => l.classe} />
         )}
-        {p.nota && <p className="text-xs" style={suave}>{p.nota}</p>}
         <DetalhesTecnicos detalhes={p.detalhes} />
       </div>
     </Secao>

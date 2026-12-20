@@ -57,7 +57,7 @@ export function SalvarCarteiraFii({ g, aoSalvar }: { g: GravacaoFii; aoSalvar: (
                 onClick={() => { void gravar() }}
                 className="w-full rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ background: "var(--cor-info)", color: "var(--cartao)" }}>
-          {t.botao}
+          {salvar.ocupado ? "Salvando…" : t.botao}
         </button>
         {falta && <p className="text-xs" style={suave}>{t.ajuda_ciente}</p>}
         <RecadoDoEditor recado={salvar.recado} />

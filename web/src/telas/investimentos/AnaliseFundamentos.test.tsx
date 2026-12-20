@@ -18,7 +18,8 @@ describe("Análise › Ações", () => {
     render(<AnaliseAcoes />)
     const chat = await screen.findByRole("region", { name: "Chat da carteira" })
     expect(within(chat).getByRole("heading", { name: chatClasseFixture.titulo })).toBeInTheDocument()
-    expect(within(chat).getByRole("button", { name: "Sugestão da classe" })).toBeInTheDocument()
+    expect(within(chat).queryByRole("button", { name: "Sugestão da classe" })).toBeNull()
+    expect(within(chat).queryByTestId("chat-cartao")).toBeNull()
     expect(urls().filter((u) => u.includes("/api/chat/")).map((u) => new URL(u).pathname)).toEqual(["/api/chat/carteira/acoes"])
     // por último: nada da sub-aba depois do chat
     expect(chat.nextElementSibling).toBeNull()
@@ -100,7 +101,8 @@ describe("Análise › FIIs", () => {
     render(<AnaliseFiis />)
     const chat = await screen.findByRole("region", { name: "Chat da carteira" })
     expect(within(chat).getByRole("heading", { name: chatClasseFixture.titulo })).toBeInTheDocument()
-    expect(within(chat).getByRole("button", { name: "Sugestão da classe" })).toBeInTheDocument()
+    expect(within(chat).queryByRole("button", { name: "Sugestão da classe" })).toBeNull()
+    expect(within(chat).queryByTestId("chat-cartao")).toBeNull()
     expect(urls().filter((u) => u.includes("/api/chat/")).map((u) => new URL(u).pathname)).toEqual(["/api/chat/carteira/fiis"])
     // por último: nada da sub-aba depois do chat
     expect(chat.nextElementSibling).toBeNull()

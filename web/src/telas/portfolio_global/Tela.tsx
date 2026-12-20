@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
+import { useState } from "react"
+import { useDados } from "@/hooks/useDados"
+import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -6,7 +8,6 @@ import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
-import { TextoSimples } from "@/kit/TextoSimples"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { Analise, Cartoes } from "./Analise"
 import { buscarChatPortfolioGlobal, buscarPortfolioGlobal, enviarChatPortfolioGlobal, limparChatPortfolioGlobal } from "./api"
@@ -14,7 +15,7 @@ import { Aporte } from "./Aporte"
 import { BlackLitterman } from "./BlackLitterman"
 import { EditorAlocacao } from "./EditorAlocacao"
 import { Recomendacoes } from "./Recomendacoes"
-import type { AlocacaoPg, AlvoMotor, AtivoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
+import type { AlocacaoPg, AlvoMotor, AtivoPg, CartaoPg, LeituraPg, LinhaDimensao, PortfolioGlobal } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
@@ -22,7 +23,7 @@ const borda = { borderColor: "var(--borda)" }
 function Alocacao({ a }: { a: AlocacaoPg }) {
   if (a.alvos.length === 0) return null
   return (
-    <Secao titulo="Alocação-alvo salva" subtitulo="Para mudar, use o editor no fim da tela.">
+    <Secao titulo="Alocação-alvo salva">
       <div data-testid="alocacao" className="flex flex-wrap gap-2 text-sm">
         {a.alvos.map((x) => (
           <span key={x.id} className="rounded-full border px-3 py-1" style={borda}>
@@ -100,21 +101,35 @@ function Composicao({ c }: { c: LeituraPg["composicao"] }) {
   )
 }
 
+/** Os Top N são apenas percentuais-resumo; não precisam da altura dos KPIs analíticos. */
+function CartoesTop({ cartoes }: { cartoes: CartaoPg[] }) {
+  return (
+    <div data-testid="top" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {cartoes.map((c) => (
+        <div key={c.id} data-testid={`kpi-top-${c.id}`} title={c.ajuda}
+             className="rounded-lg border px-3 py-2"
+             style={{ background: "var(--cartao)", ...borda, borderLeft: `4px solid ${c.cor}` }}>
+          <div className="text-[0.68rem] uppercase tracking-wide" style={suave}>{c.titulo}</div>
+          <div className="mt-0.5 text-xl font-bold">{c.valor}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Leitura({ l }: { l: LeituraPg }) {
   return (
     <>
       <Secao titulo="Concentração">
         <Cartoes id="concentracao" cartoes={l.concentracao} colunas="sm:grid-cols-3 lg:grid-cols-5" />
         {l.top_n.length > 0 && (
-          <div className="mt-3"><Cartoes id="top" cartoes={l.top_n} colunas="sm:grid-cols-3" /></div>
+          <div className="mt-3"><CartoesTop cartoes={l.top_n} /></div>
         )}
       </Secao>
       <Secao titulo="Métricas do patrimônio">
         <Cartoes id="metricas" cartoes={l.metricas.cartoes} colunas="sm:grid-cols-3" />
-        <div className="mt-2 text-xs" style={suave}><TextoSimples texto={l.metricas.nota} /></div>
       </Secao>
       <Secao titulo="Qualidade por classe">
-        <div className="mb-2 text-xs" style={suave}><TextoSimples texto={l.qualidade.nota} /></div>
         {l.qualidade.vazio
           ? <p style={suave}>{l.qualidade.vazio}</p>
           : <Cartoes id="qualidade" cartoes={l.qualidade.itens} colunas="sm:grid-cols-3" />}
@@ -144,80 +159,105 @@ function ChatPortfolioGlobal({ conversa, versao, alvo }: TelaDoChat & { alvo: Al
   )
 }
 
-interface PropsConteudo { p: PortfolioGlobal; aoTrocarAlvo: (a: AlvoMotor) => void; aporte: number; aoMudarAporte: (v: number) => void }
+interface PropsConteudo {
+  p: PortfolioGlobal
+  aoTrocarAlvo: (a: AlvoMotor) => void
+  aporte: number
+  aoMudarAporte: (v: number) => void
+}
 
-function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
+/** Avisos de dado que faltou (análise, Black-Litterman, recomendações): recolhidos, mas sempre declarados. */
+function AvisosAnalise({ avisos }: { avisos: string[] }) {
+  if (avisos.length === 0) return null
   return (
-    <div className="space-y-4">
-      <header>
-        <h2 className="text-xl font-semibold">{p.titulo}</h2>
-        <p className="text-sm" style={suave}>{p.subtitulo}</p>
-        <p className="mt-1 text-xs" style={suave}>{p.nota}</p>
-      </header>
-      {p.info && <p role="status" className="rounded-lg border px-3 py-2 text-sm" style={borda}>{p.info}</p>}
-      {p.alocacao && <Alocacao a={p.alocacao} />}
-      {p.leitura && <Leitura l={p.leitura} />}
-      {p.analise && (
-        <>
-          <h3 className="pt-2 text-lg font-semibold">Correlação, fatores e risco</h3>
-          <Analise a={p.analise} />
-        </>
-      )}
-      {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
-      {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} />}
-      {/* Como no Streamlit: o plano de aporte só aparece quando há carteiras-modelo para ler. */}
-      {p.leitura && <Aporte aporte={aporte} aoMudarAporte={aoMudarAporte} />}
-      {/* Como no Streamlit, o chat fecha a análise. */}
-      {p.avisos.length > 0 && (
-        // Lista recolhida, como na Inteligência: cada seção já mostra "—" no lugar do dado que faltou.
-        <details className="rounded-lg border" style={borda}>
-          <summary className="cursor-pointer px-3 py-2 text-sm" style={{ color: "var(--cor-alerta)" }}>
-            ⚠️ Dados que faltaram nesta análise ({p.avisos.length})
-          </summary>
-          <div className="px-3 pb-3"><Avisos avisos={p.avisos} /></div>
-        </details>
-      )}
-      <DetalhesTecnicos detalhes={p.detalhes} />
-    </div>
+    <details className="rounded-lg border" style={borda}>
+      <summary className="cursor-pointer px-3 py-2 text-sm" style={{ color: "var(--cor-alerta)" }}>
+        ⚠️ Dados que faltaram nesta análise ({avisos.length})
+      </summary>
+      <div className="px-3 pb-3"><Avisos avisos={avisos} /></div>
+    </details>
   )
 }
 
-/**
- * Tela 🌐 Portfólio Global (etapas 4h1 a 4h3c e 8): só leitura — composição, correlação, fatores, risco, papéis,
- * Black-Litterman, recomendações do motor e plano de aporte — e o chat do patrimônio, que grava só a conversa. Trocar o alvo do motor busca a tela de novo, como o
- * rerun do Streamlit; o valor do aporte fica guardado aqui e sobrevive a essa troca, como o session_state.
- */
-/** Passa ao pai a conversa e a versão da leitura mostrada (ou `null` sem patrimônio). */
-function LembrarChat({ conversa, versao, aoMudar }: {
-  conversa: string | null; versao: string | null; aoMudar: (c: TelaDoChat | null) => void
-}) {
-  useEffect(() => {
-    aoMudar(conversa && versao ? { conversa, versao } : null)
-  }, [conversa, versao, aoMudar])
-  return null
+function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
+  return (
+    <>
+      <Abas rotulo="Seções do Portfólio Global" nome="secao_portfolio" abas={[
+      {
+        id: "visao",
+        rotulo: "📊 Visão geral",
+        conteudo: <div className="space-y-4">
+          {p.info && <p role="status" className="rounded-lg border px-3 py-2 text-sm" style={borda}>{p.info}</p>}
+          {p.alocacao && <Alocacao a={p.alocacao} />}
+          {p.leitura && <Leitura l={p.leitura} />}
+        </div>,
+      },
+      {
+        id: "estrategia",
+        rotulo: "⚖️ Risco e estratégia",
+        conteudo: <div className="space-y-4">
+          {p.analise && <><h3 className="text-lg font-semibold">Correlação, fatores e risco</h3><Analise a={p.analise} /></>}
+          {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
+          {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} />}
+          {/* A seção que falhou some da tela; o motivo fica declarado aqui. */}
+          <AvisosAnalise avisos={p.avisos} />
+        </div>,
+      },
+      {
+        id: "aporte",
+        rotulo: "💰 Aportes",
+        conteudo: p.leitura ? <Aporte aporte={aporte} aoMudarAporte={aoMudarAporte} /> : null,
+      },
+      {
+        id: "detalhes",
+        rotulo: "🔎 Detalhes",
+        conteudo: <div className="space-y-4">
+          <AvisosAnalise avisos={p.avisos} />
+          <DetalhesTecnicos detalhes={p.detalhes} />
+        </div>,
+      },
+      ]} />
+    </>
+  )
 }
 
 export function TelaPortfolioGlobal() {
   const [alvo, setAlvo] = useState<AlvoMotor>("tilt")
   const [aporte, setAporte] = useState(0)
-  // Salvar a alocação-alvo relê a tela inteira: as seções dependem dela.
-  const [versaoAlocacao, setVersaoAlocacao] = useState(0)
+  const [chave, setChave] = useState(() => crypto.randomUUID())
+  const reler = () => setChave(crypto.randomUUID())
+  const { estado } = useDados(() => buscarPortfolioGlobal(alvo, chave), chave)
+  const p = estado.tipo === "ok" ? estado.dados : null
   // O chat fica fora do carregamento que depende do alvo do motor: trocar Tilt/Black-Litterman
   // recarrega a tela, mas não apaga a conversa, o rascunho nem a resposta em espera.
   const [chat, setChat] = useState<TelaDoChat | null>(null)
-  const lembrar = useCallback((novo: TelaDoChat | null) => setChat((atual) =>
-    atual?.conversa === novo?.conversa && atual?.versao === novo?.versao ? atual : novo), [])
+  if (p) {
+    const atual = p.conversa && p.versao ? { conversa: p.conversa, versao: p.versao } : null
+    if (chat?.conversa !== atual?.conversa || chat?.versao !== atual?.versao) setChat(atual)
+  }
   return (
     <div className="space-y-4">
-      <CarregaDados buscar={() => buscarPortfolioGlobal(alvo)} chave={`${alvo}|${versaoAlocacao}`}>
-        {(p) => (
-          <>
-            <LembrarChat conversa={p.conversa} versao={p.versao} aoMudar={lembrar} />
-            <Conteudo p={p} aoTrocarAlvo={setAlvo} aporte={aporte} aoMudarAporte={setAporte} />
-          </>
-        )}
-      </CarregaDados>
-      <EditorAlocacao aoGravar={() => setVersaoAlocacao((v) => v + 1)} />
+      {p && (
+        <header>
+          <h2 className="text-2xl font-semibold">{p.titulo}</h2>
+          <p className="text-sm" style={suave}>{p.subtitulo}</p>
+          <p className="mt-1 text-xs" style={suave}>{p.nota}</p>
+        </header>
+      )}
+      {estado.tipo === "carregando" && (
+        <ProgressoPortfolio key={chave} modo="global" chave={chave} nota="Carregando o Portfólio Global…" />
+      )}
+      {estado.tipo === "erro" && (
+        <div role="alert" style={{ color: "var(--cor-negativo)" }}>
+          <p>Não foi possível carregar: {estado.mensagem}</p>
+          <button type="button" onClick={reler} className="mt-2 rounded-md border px-3 py-1.5 text-sm" style={borda}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
+      <EditorAlocacao aoGravar={reler} />
+      {p && <Conteudo p={p} aoTrocarAlvo={(a) => { setAlvo(a); reler() }}
+                        aporte={aporte} aoMudarAporte={setAporte} />}
       {chat && <ChatPortfolioGlobal conversa={chat.conversa} versao={chat.versao} alvo={alvo} />}
     </div>
   )

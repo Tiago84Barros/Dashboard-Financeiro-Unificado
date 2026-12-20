@@ -35,7 +35,7 @@ const cheio: PlanoAportePg = {
 }
 
 describe("PainelAporte", () => {
-  it("mostra título, legendas, campo, os quatro cards com o tom da API, alerta, tabela e nota", () => {
+  it("mostra título, legendas, campo, os quatro cards com o tom da API, alerta e tabela", () => {
     render(<PainelAporte p={cheio} aoMudarAporte={() => {}} />)
     expect(screen.getByRole("heading", { name: "Plano de aporte" })).toBeInTheDocument()
     expect(screen.getByText(cheio.caption)).toBeInTheDocument()
@@ -51,7 +51,7 @@ describe("PainelAporte", () => {
     for (const c of Object.values(colunas)) expect(within(tabela).getByText(c)).toBeInTheDocument()
     expect(within(tabela).getByText("R$ 800,00")).toBeInTheDocument()
     expect(within(tabela).getAllByText("40,00%")).toHaveLength(2)
-    expect(screen.getByText("Valores por classe.")).toBeInTheDocument()
+    expect(screen.queryByText("Valores por classe.")).not.toBeInTheDocument()
   })
 
   it("alerta informativo não é alerta de erro", () => {

@@ -83,7 +83,6 @@ export function BlackLitterman({ bl }: { bl: BlackLittermanPg }) {
   return (
     <Secao titulo={bl.titulo}>
       <div data-testid="black-litterman" className="space-y-4">
-        <div className="text-xs" style={suave}><TextoSimples texto={bl.intro} /></div>
         {bl.info ? <Indisponivel texto={bl.info} /> : (
           <>
             {bl.aviso_teorico && <div className="text-xs" style={suave}><TextoSimples texto={bl.aviso_teorico} /></div>}

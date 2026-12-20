@@ -11,8 +11,6 @@ import { ImpostoRenda } from "./ImpostoRenda"
 import { Inteligencia } from "./Inteligencia"
 import type { AbaInvest, BaseInvest } from "./tipos"
 
-const AVISO_LEITURA = "Para importar arquivos de investimentos, use ⚙️ Configurações → Atualização de dados."
-
 function conteudoAba(aba: AbaInvest) {
   if (aba.disponivel && aba.id === "dashboard") return <Dashboard />
   if (aba.disponivel && aba.id === "historico") return <Historico />
@@ -22,19 +20,29 @@ function conteudoAba(aba: AbaInvest) {
   return <p style={{ color: "var(--texto-suave)" }}>Esta aba não está disponível nesta versão.</p>
 }
 
-function Corpo({ base }: { base: BaseInvest }) {
+/** Origem e frescor do dado: fora do cabeçalho, mas sempre à vista no rodapé. */
+function FonteDados({ base }: { base: BaseInvest }) {
   const { meta } = base
   const referencia = meta.referencia ? dataCompleta(meta.referencia) : "Não informada"
   return (
-    <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="text-xs" style={{ color: "var(--texto-suave)" }}>
-          Referência: {referencia} · Cotações: {meta.cotacoes} · Fonte: {meta.fonte_rotulo}
-        </span>
+    <details data-testid="fonte-dados" className="mt-3 rounded-lg border text-xs" style={{ borderColor: "var(--borda)" }}>
+      <summary className="cursor-pointer px-3 py-2" style={{ color: "var(--texto-suave)" }}>
+        ℹ️ Fonte dos dados: {meta.fonte_rotulo}
+      </summary>
+      <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+        <span style={{ color: "var(--texto-suave)" }}>Referência: {referencia} · Cotações: {meta.cotacoes}</span>
         {base.selos.map((s) => <SeloFonte key={s.rotulo} rotulo={s.rotulo} tom={s.tom ?? undefined} />)}
       </div>
+    </details>
+  )
+}
+
+function Corpo({ base }: { base: BaseInvest }) {
+  return (
+    <>
       <Abas rotulo="Investimentos" abas={base.abas.map((a) => ({ id: a.id, rotulo: a.rotulo, conteudo: conteudoAba(a) }))} />
       <Avisos avisos={base.avisos} />
+      <FonteDados base={base} />
     </>
   )
 }
@@ -43,11 +51,7 @@ export function TelaInvestimentos() {
   return (
     <>
       <header className="mb-3">
-        <h2 className="text-xl font-semibold">📈 Investimentos</h2>
-        <p className="mt-1 text-sm" style={{ color: "var(--texto-suave)" }}>
-          Carteira consolidada, proventos, risco e evolução patrimonial.
-        </p>
-        <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_LEITURA}</p>
+        <h2 className="text-2xl font-semibold">📈 Investimentos</h2>
       </header>
       <CarregaDados buscar={buscarBase}>{(base) => <Corpo base={base} />}</CarregaDados>
     </>

@@ -9,21 +9,12 @@ import { SegurancaApp } from "./SegurancaApp"
 import { MapaApp } from "./MapaApp"
 import { RestricoesApp } from "./RestricoesApp"
 
-const AVISO_LEITURA =
-  "As abas Geral, Atualização de dados, Dados de mercado, Banco de dados e Segurança gravam; as outras são só " +
-  "de leitura. Na Atualização de dados, a fatura do cartão, o extrato bancário, o extrato da empresa (CNPJ) e os " +
-  "arquivos de investimentos já importam pela web."
-
 export function TelaConfiguracoes() {
   return (
     <>
       <header className="mb-4">
         <p className="text-xs uppercase tracking-wide" style={{ color: "var(--texto-suave)" }}>Administração do app</p>
-        <h2 className="text-xl font-semibold">Central de Configurações</h2>
-        <p className="text-sm" style={{ color: "var(--texto-suave)" }}>
-          Importações, atualização de dados e integridade do ambiente em um único lugar.
-        </p>
-        <p className="mt-1 text-xs" style={{ color: "var(--texto-suave)" }}>{AVISO_LEITURA}</p>
+        <h2 className="text-2xl font-semibold">Central de Configurações</h2>
       </header>
       <Abas rotulo="Configurações" abas={[
         { id: "geral", rotulo: "⚙️ Geral", conteudo: <GeralApp /> },

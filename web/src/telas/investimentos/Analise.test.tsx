@@ -94,15 +94,14 @@ describe("Análise › Visão Geral", () => {
     expect(screen.getByRole("list", { name: "⚖️ Maior Peso" })).toHaveTextContent("BBBB4")
   })
 
-  it("alerta de concentração, rosca, Top 15 e as duas listas de concentração", async () => {
+  it("rosca, Top 10 e as duas listas de concentração", async () => {
     montar()
-    expect(await screen.findByRole("heading", { name: "⚠️ Alertas de Concentração" })).toBeInTheDocument()
-    const alerta = screen.getByRole("note", { name: "CONCENTRAÇÃO ELEVADA" })
-    expect(alerta).toHaveTextContent(/AAAA3 \(Ações\) representa 50\.0% da carteira/)
+    await screen.findByRole("heading", { name: "🥧 Distribuição por Classe de Ativo" })
+    expect(screen.queryByRole("heading", { name: "⚠️ Alertas de Concentração" })).toBeNull()
     expect(screen.getByRole("heading", { name: "🥧 Distribuição por Classe de Ativo" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Distribuição por classe de ativo" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "🏆 Top 15 Posições por Custo" })).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "Top 15 posições por custo" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "🏆 Top 10 Posições por Custo" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Top 10 posições por custo" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "📊 Concentração" })).toBeInTheDocument()
     const cls = screen.getByRole("list", { name: "Por Classe de Ativo" })
     expect(within(cls).getAllByRole("listitem")[0]).toHaveTextContent("Ações")
@@ -128,7 +127,9 @@ describe("Análise › Visão Geral", () => {
     montar()
     const chat = await screen.findByRole("region", { name: "Chat da carteira" })
     expect(within(chat).getByRole("heading", { name: chatGeralFixture.titulo })).toBeInTheDocument()
-    expect(within(chat).getByRole("button", { name: "Sugestão sintética" })).toBeInTheDocument()
+    expect(within(chat).queryByRole("button", { name: "Sugestão sintética" })).toBeNull()
+    expect(within(chat).getByRole("textbox", { name: "Sua pergunta" })).toBeInTheDocument()
+    expect(within(chat).getByText("Opções de privacidade").closest("details")).not.toHaveAttribute("open")
     const urls = (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0])
     expect(urls.some((u) => u.endsWith("/api/chat/carteira/geral"))).toBe(true)
   })
@@ -274,7 +275,7 @@ describe("Análise › Stress", () => {
   })
 
   describe("Desempenho por Categoria", () => {
-    it("mostra a seção com cartões na ordem do payload, botões de período e eventos", async () => {
+    it("mostra a seção com cartões na ordem do payload e botões de período", async () => {
       montar()
       const c1 = await screen.findByTestId("dcat-1")
       expect(c1).toHaveTextContent("1º Ações Brasil")
@@ -284,8 +285,8 @@ describe("Análise › Stress", () => {
       const grupo = screen.getByRole("group", { name: "Período" })
       expect(within(grupo).getByRole("button", { name: "12M" })).toHaveAttribute("aria-pressed", "true")
       expect(within(grupo).getByRole("button", { name: "24M" })).toHaveAttribute("aria-pressed", "false")
-      const lista = screen.getByRole("list", { name: desempenhoFixture.eventos_titulo })
-      expect(within(lista).getAllByRole("listitem").map((l) => l.textContent)).toEqual(desempenhoFixture.eventos.map((e) => e.descricao))
+      expect(screen.queryByRole("list", { name: desempenhoFixture.eventos_titulo })).toBeNull()
+      expect(screen.queryByText(desempenhoFixture.eventos[0].descricao)).toBeNull()
       expect(screen.getByText(desempenhoFixture.rodape)).toBeInTheDocument()
     })
 

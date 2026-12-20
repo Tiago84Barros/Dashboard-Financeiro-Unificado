@@ -38,7 +38,6 @@ export function Medias({ v }: { v: ValuationsClasse }) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {v.grades.map((g, i) => <Grade key={g.titulo + i} g={g} i={i} />)}
           </div>
-          {v.legenda && <p data-testid="medias-legenda" className="mt-3 text-xs" style={suave}>{v.legenda}</p>}
         </>
       )}
     </Secao>
