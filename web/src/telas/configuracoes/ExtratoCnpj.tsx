@@ -14,7 +14,7 @@ import type { Tom } from "@/types"
 import { type Acao, useAcao } from "./acoes"
 import { type ArquivoLido, buscarCnpj, conciliarCnpj, importarCnpj, previaCnpj } from "./api"
 import { emMb, lerArquivo } from "./arquivo"
-import { classeBotao, classeCampo, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
+import { classeArquivo, classeBotao, classeCampo, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
 import { Releitura } from "./Releitura"
 import type { CnpjTela, ConciliacaoCnpj, ConferenciaCnpj, PreviaCnpj } from "./tipos"
 import { Bloco, MostraRecado, MostraSaida } from "./ui"
@@ -248,7 +248,7 @@ function Fluxo({ tela, acao }: { tela: CnpjTela; acao: Acao }) {
             Extrato da conta da empresa ({tela.extensoes.map((e) => e.toUpperCase()).join(", ")})
           </span>
           <input key={campoArquivo} type="file" accept={tela.extensoes.map((e) => `.${e}`).join(",")}
-                 className="block text-sm" onChange={(e) => void escolher(e.target.files?.[0])} />
+                 className={classeArquivo} onChange={(e) => void escolher(e.target.files?.[0])} />
         </label>
         <p className="mt-1 text-xs" style={estiloSuave}>No Cora: Extrato › Exportar › OFX.</p>
       </div>

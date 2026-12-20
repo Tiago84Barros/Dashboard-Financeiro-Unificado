@@ -17,7 +17,7 @@ import {
   type ArquivoLido, type PedidoExtrato, buscarExtrato, conciliarExtrato, importarExtrato, previaExtrato,
 } from "./api"
 import { emMb, lerArquivo } from "./arquivo"
-import { classeBotao, classeCampo, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
+import { classeArquivo, classeBotao, classeCampo, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
 import { Releitura } from "./Releitura"
 import type {
   ConciliacaoExtrato, ConferenciaPrevia, ConferenciaSalva, Direcao, ExtratoTela, PreviaExtrato,
@@ -358,7 +358,7 @@ function Fluxo({ tela, acao }: { tela: ExtratoTela; acao: Acao }) {
         </label>
         <label className="block text-sm sm:col-span-2">
           <span className="mb-1 block font-medium">Arquivo PDF do extrato</span>
-          <input key={campoArquivo} type="file" accept=".pdf,application/pdf" className="block text-sm"
+          <input key={campoArquivo} type="file" accept=".pdf,application/pdf" className={classeArquivo}
                  onChange={(e) => void escolher(e.target.files?.[0])} />
         </label>
       </div>
@@ -429,8 +429,7 @@ export function ExtratoBancario() {
   const [versao, setVersao] = useState(0)
   const acao = useAcao(() => setVersao((v) => v + 1))
   return (
-    <Bloco indice="02 · PDF · Controle · Movimentos" titulo="Extrato bancário"
-           descricao="Confira direção, valor e categoria de cada movimento antes da importação.">
+    <Bloco indice="02 · PDF · Controle · Movimentos" titulo="Extrato bancário">
       <Releitura buscar={buscarExtrato} versao={versao}>{(tela) => <Fluxo tela={tela} acao={acao} />}</Releitura>
     </Bloco>
   )

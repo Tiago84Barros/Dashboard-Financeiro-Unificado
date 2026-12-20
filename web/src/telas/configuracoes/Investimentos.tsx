@@ -14,7 +14,7 @@ import {
   type ArquivoLido, buscarInvestimentos, importarLoteInvestimentos, importarNomad, recalcularCarteira,
 } from "./api"
 import { emMb, lerArquivo } from "./arquivo"
-import { classeBotao, estiloPrimario, estiloSuave } from "./estilos"
+import { classeArquivo, classeBotao, estiloPrimario, estiloSuave } from "./estilos"
 import { Releitura } from "./Releitura"
 import type { InvestimentosTela, ResumoInvestimento, RespostaLote, RespostaRecalculo } from "./tipos"
 import { Bloco, ComConfirmacao, MostraRecado, type Recado } from "./ui"
@@ -188,7 +188,7 @@ function BlocoArquivos({ id, titulo, extensoes, maxArquivos, tela, assunto, envi
         <label className="block text-sm">
           <span className="sr-only">{rotulo}</span>
           <input key={campo} type="file" multiple aria-label={rotulo}
-                 accept={extensoes.map((e) => `.${e}`).join(",")} className="block text-sm"
+                 accept={extensoes.map((e) => `.${e}`).join(",")} className={classeArquivo}
                  disabled={oc.ocupado !== null} onChange={(e) => escolher(e.target.files)} />
         </label>
         <button type="button" className={classeBotao} style={estiloPrimario}

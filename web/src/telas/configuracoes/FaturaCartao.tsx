@@ -16,7 +16,7 @@ import {
   type ArquivoLido, buscarFatura, corrigirPagamentosFatura, importarFatura, limparFatura, previaFatura,
 } from "./api"
 import { emMb, lerArquivo } from "./arquivo"
-import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
+import { classeArquivo, classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, estiloSuave } from "./estilos"
 import { Releitura } from "./Releitura"
 import type { FaturaTela, LinhaFatura, PreviaFatura } from "./tipos"
 import { Bloco, ComConfirmacao, MostraRecado, MostraSaida } from "./ui"
@@ -178,7 +178,7 @@ function Fluxo({ tela, acao }: { tela: FaturaTela; acao: Acao }) {
     <div className="space-y-3">
       <label className="block text-sm">
         <span className="mb-1 block font-medium">Arquivo CSV da fatura</span>
-        <input type="file" accept=".csv,text/csv" className="block text-sm"
+        <input type="file" accept=".csv,text/csv" className={classeArquivo}
                title="Modelo com Data de Compra, Nome no Cartão, Final do Cartão, Categoria, Descrição, Parcela e valores."
                onChange={(e) => void escolher(e.target.files?.[0])} />
       </label>
@@ -204,9 +204,6 @@ function Fluxo({ tela, acao }: { tela: FaturaTela; acao: Acao }) {
       </div>
       <MostraSaida saida={acao.saida} />
       {erro && <MostraRecado recado={{ tom: "negativo", texto: erro }} />}
-      {!arquivo && !erro && (
-        <p className="text-sm" style={estiloSuave}>Selecione uma fatura CSV para visualizar a prévia e importar.</p>
-      )}
       {lendo && <p role="status" className="text-sm" style={estiloSuave}>Lendo a fatura…</p>}
       {arquivo && previa && (
         <>
@@ -224,8 +221,7 @@ export function FaturaCartao() {
   const [versao, setVersao] = useState(0)
   const acao = useAcao(() => setVersao((v) => v + 1))
   return (
-    <Bloco indice="01 · CSV · Controle · Cartão" titulo="Fatura do cartão"
-           descricao="Revise vencimento, conta e lançamentos antes de publicar a fatura.">
+    <Bloco indice="01 · CSV · Controle · Cartão" titulo="Fatura do cartão">
       <Releitura buscar={buscarFatura} versao={versao}>{(tela) => <Fluxo tela={tela} acao={acao} />}</Releitura>
     </Bloco>
   )
