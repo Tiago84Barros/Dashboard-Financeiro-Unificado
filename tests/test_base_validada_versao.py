@@ -282,3 +282,18 @@ def test_quebra_em_dia_tirado_passa_ao_pregao_seguinte():
     assert r.isna().all()
     # sem a quebra, o mesmo par daria +900%
     assert V.retorno_sem_quebra(df, q.iloc[0:0], chave="t", data="d", preco="p").iloc[1] == 9.0
+
+
+def test_inventario_tem_o_que_a_regua_b3_e_a_rodada_fii_leem():
+    # pedido de 20/12: os estudos B3 e FII leem estas tabelas; sem elas na
+    # versão, o LeitorBase recusa e o estudo não roda sobre a base congelada
+    for nome in ("market.calculated_metrics", "market.calculated_metric_vintages",
+                 "market.income_statements", "market.balance_sheets",
+                 "market.cash_flow_statements", "market.assets", "market.companies",
+                 "public.setores", "public.macro", "market.cvm_filing_publications",
+                 "market.fii_metric_observations", "market.fii_exposures", "market.fiis",
+                 "market.fii_backtest_periods"):
+        assert inventario.POR_NOME[nome].copiar, nome
+    # fora de propósito: payload bruto (~2 GB) e cotação ao vivo
+    assert "market.brapi_raw_payloads" not in inventario.POR_NOME
+    assert "market.b3_cotacao_atual" not in inventario.POR_NOME
