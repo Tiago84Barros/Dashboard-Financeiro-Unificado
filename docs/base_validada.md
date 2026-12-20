@@ -102,7 +102,8 @@ Só uma base aprovada vira versão. A versão é um manifesto em
 aponta a vigente. Para cada tabela o manifesto guarda:
 
 - `fisica`: onde ler (a tabela original ou a cópia no esquema `base_validada`);
-- `filtro`: o corte por data, os ativos excluídos e os dias tirados;
+- `filtro`: o corte por data (`< corte + 1`, para incluir o dia do corte inteiro
+  em coluna com hora; o fuso é UTC), os ativos excluídos e os dias tirados;
 - `linhas` e `soma`: a contagem e a soma de conferência
   (`hashtextextended` das linhas). A medida fixa fuso (UTC), estilo de data e
   dígitos de float na transação, para a mesma linha dar a mesma soma em
