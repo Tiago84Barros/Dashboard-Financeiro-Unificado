@@ -387,5 +387,143 @@ export interface InteligenciaPayload {
   titulo: string; nota: string; liberada: boolean; info: string | null
   onboarding: OnboardingIA | null
   resumida: { cenario: CartaoIA; grupos: GrupoIA[] } | null
+  visao_geral: VisaoGeralIA | null
+  confronto: ConfrontoIA | null
+  detalhada: AnaliseDetalhadaIA | null
   avisos: string[]; detalhes: string[]
+}
+
+// ── Etapa 4g2: Sua carteira × Portfólio Global (`core.inteligencia_ativos_tela.confronto`) ──
+export type TomConfrontoIA = TomIA | "info"
+export interface ChipIA { rotulo: string; tom: TomConfrontoIA }
+export interface QualidadeIA { rotulo: string; nota: string | null; tom: TomConfrontoIA }
+export interface KpiConfrontoIA {
+  rotulo: string; qualidade: QualidadeIA | null; valor: string | null; sub: string; tom: TomConfrontoIA
+}
+export interface ItemConfrontoIA {
+  ticker: string; entra: string | null; nome: string | null; chip: ChipIA; pesos: string | null
+  texto: string; motivos: string[]
+}
+export interface SecaoConfrontoIA {
+  titulo: string; aberta: boolean; vazio: string | null; itens: ItemConfrontoIA[]
+  subtitulo: string | null; itens_extra: ItemConfrontoIA[]; notas: string[]
+}
+export interface ConfrontoIA {
+  titulo_secao: string; titulo: string; disponivel: boolean; texto?: string
+  kpis?: KpiConfrontoIA[]; nota_qualidade?: string
+  qualidade_por_classe?: { rotulo: string; carteira: QualidadeIA; modelo: QualidadeIA }[]
+  distribuicao?: { rotulo: string; real: string; modelo: string; estrategia: string; diferenca: string
+                   acentuada: boolean }[]
+  leituras?: { chip: ChipIA; texto: string }[]
+  avisos?: string[]; nota_base?: string; secoes?: SecaoConfrontoIA[]
+}
+
+// ── Etapa 4g2: 📊 Visão geral da carteira (`core.inteligencia_ativos_tela.visao_geral`) ──
+export interface TextoTomIA { tom: TomConfrontoIA; texto: string }
+export interface ResumoCarteiraIA {
+  titulo: string
+  kpis: { rotulo: string; valor: string; detalhe: string }[]
+  alocacao: {
+    linhas: { rotulo: string; atual: string; alvo: string; desvio: string; tom: TomConfrontoIA }[]
+    fora: string | null; vazio: string | null
+  }
+  concentracoes: { dimensao: string; chave: string; peso: string; base: string }[]
+  concentracoes_vazio: string | null
+  objetivo: string; estrategia: string; horizonte: string; perfil: string
+  cenario: { texto: string; tom: TomConfrontoIA; revisao: string | null }
+  alertas: TextoTomIA[]; alertas_vazio: string | null
+  eventos: { data: string; ticker: string; rotulo: string }[]; eventos_vazio: string | null
+  revisao: { ticker: string; rotulo: string; tom: TomConfrontoIA; motivo: string | null }[]
+  revisao_vazio: string | null
+  comparacao: string[]
+}
+export interface PremissaIA {
+  titulo: string
+  grade: { rotulo: string; valor: string }[]
+  classes: { rotulo: string; atual: string; alvo: string }[]
+  fora: string | null
+}
+export interface CalculosIA {
+  titulo: string
+  alertas: TextoTomIA[]; alertas_vazio: string | null
+  alocacao: { rotulo: string; atual: string; alvo: string; faixa: string; diferenca: string
+              overweight: string; underweight: string; status: string; tom: TomConfrontoIA }[]
+  concentracao: { rotulo: string; valor: string; detalhe: string }[]
+}
+export interface LinhaCarteiraIA {
+  ativo: string; papel: string; peso: string; classe_vs_alvo: string; acao: string; tom: TomConfrontoIA
+}
+export interface VisaoGeralIA {
+  titulo: string; resumo: ResumoCarteiraIA; premissa: PremissaIA
+  calculos: CalculosIA | null; tabela: LinhaCarteiraIA[]
+}
+
+// ── Etapa 4g3: 🔎 Análise detalhada por ativo (`core.inteligencia_ativos_detalhe`) ──
+export interface CelulaIA {
+  texto: string; tom: TomConfrontoIA; forte: boolean; url: string | null
+  sub: string | null; sub_url: string | null; span: number
+}
+export type BlocoDetalheIA =
+  | BlocoIA
+  | { tipo: "grade"; itens: { rotulo: string; valor: string }[] }
+  | { tipo: "subtitulo"; texto: string }
+  | { tipo: "frases"; itens: string[] }
+  | { tipo: "tabela"; cabecalho: string[]; linhas: CelulaIA[][] }
+  | { tipo: "pares"; itens: { ticker: string; nome: string | null; motivo: string }[] }
+  | { tipo: "citacoes"; itens: { texto: string; fonte: string }[] }
+  | { tipo: "gatilhos"; itens: { marca: string; tom: TomConfrontoIA; texto: string }[] }
+  | { tipo: "destaque"; texto: string; tom: TomConfrontoIA }
+export interface EtapaIA {
+  numero: number; titulo: string; pendente: boolean; tom: TomConfrontoIA | null; blocos: BlocoDetalheIA[]
+}
+export interface QuestaoIA { pergunta: string; resposta: string; disponivel: boolean }
+export interface ConfrontoAtivoIA { titulo: string; item: ItemConfrontoIA }
+/** 4g4: Portfolio Fit pelas regras da política (sem LLM). */
+export interface FitRegrasIA {
+  titulo: string; sub: string; rotulo: string; tom: TomConfrontoIA
+  bloqueios: string[]; a_favor: string[]; contra: string[]; vazio: string
+}
+export interface AvisoCenarioIA { frase: string; motivos: string[]; nota: string }
+export interface AtivoDetalhadoIA {
+  ticker: string; rotulo: string; questoes: QuestaoIA[]; etapas: EtapaIA[]; corte: number
+  relatorios_ia: boolean; relatorios_versao: string | null; referencia: { titulo: string; blocos: BlocoDetalheIA[] }
+  divergencia: ConfrontoAtivoIA | null; substituicao: ConfrontoAtivoIA | null
+  fit_regras: FitRegrasIA | null
+  /** 4g6: versão do contexto do Portfolio Fit; null quando não há leitura por LLM a pedir. */
+  fit_versao: string | null
+  avisos: string[]; detalhes: string[]
+}
+/** 4g5: botão do resumo dos relatórios por IA (a LLM roda só quando o usuário pede). */
+export interface BotaoRelatoriosIA {
+  titulo: string; botao: string; botao_de_novo: string; espera: string; disponivel: boolean; indisponivel: string
+}
+/** 4g5: o cartão do resumo, pronto da API (core.inteligencia_ativos_detalhe.resumo_relatorios). */
+export interface ResumoRelatoriosIA {
+  titulo: string; tom: TomConfrontoIA; rejeitado: boolean; sintese: string | null
+  grupos: { tema: string; rotulo: string; itens: string[] }[]
+  atencao: string[]; lacunas: string[]; validacao: string | null; rodape: string | null; detalhes: string[]
+}
+/** 4g6: a leitura de Portfolio Fit por LLM, pronta da API (core.inteligencia_ativos_detalhe.leitura_fit). */
+export interface LeituraFitIA {
+  titulo: string; rejeitado: boolean; aviso_cenario: AvisoCenarioIA | null; detalhes: string[]
+  dimensoes: {
+    titulo: string; sub: string
+    itens: { rotulo: string; nivel: string; tom: TomConfrontoIA; fato: string; interpretacao: string }[]
+  } | null
+  conclusoes: { titulo: string; sub: string; colunas: string[]; linhas: string[][]; vazio: string } | null
+  leitura: {
+    titulo: string; tese: string; acao: string; papeis: string[]
+    textos: { titulo: string; texto: string; mudo: boolean }[]
+    listas: { titulo: string; tom: TomConfrontoIA; itens: string[] }[]
+    lacunas: string[]; vazio: string
+  } | null
+  validacao: {
+    titulo: string; rotulo: string; tom: TomConfrontoIA; destaque: boolean
+    divergencia: { titulo: string; texto: string; mudo: boolean } | null
+    numeros_sem_ancora: { titulo: string; itens: string[] } | null
+  }
+}
+export interface AnaliseDetalhadaIA {
+  titulo: string; relatorios_ia: BotaoRelatoriosIA; fit_ia: BotaoRelatoriosIA
+  aviso_cenario: AvisoCenarioIA | null; ativos: AtivoDetalhadoIA[]
 }

@@ -111,8 +111,8 @@ def registrar_captura_de_erros(app: FastAPI) -> None:
     """Devolve JSON 500 para exceção não tratada, sem vazar detalhe ao cliente.
 
     Sem isto o Starlette responde o 500 pela camada mais externa (ServerErrorMiddleware),
-    fora do CORS: o navegador vê erro de rede e o front diagnostica "API fora do ar".
-    Chame ANTES de `add_middleware(CORSMiddleware, ...)`: o último registrado é o
-    mais externo, então este fica por dentro do CORS e a resposta leva os cabeçalhos.
+    em texto puro, e o front não acha o ``detail`` para mostrar. Chame antes dos
+    outros ``add_middleware``: o último registrado é o mais externo, então este
+    fica por dentro e a resposta passa pelos demais (cabeçalhos de segurança).
     """
     app.add_middleware(BaseHTTPMiddleware, dispatch=_capturar_erro_interno)

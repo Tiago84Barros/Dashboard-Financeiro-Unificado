@@ -115,6 +115,32 @@ describe("Inteligencia", () => {
     expect(within(ativo).getByText("Margem estável")).toBeInTheDocument()
   })
 
+  it("portão aberto: o confronto com o Portfólio Global vem depois dos grupos", async () => {
+    mockarApi({ inteligencia: inteligenciaFixture })
+    render(<Inteligencia />)
+    const conf = await screen.findByRole("region", { name: "🌐 Sua carteira × Portfólio Global" })
+    const acoes = screen.getByRole("region", { name: "Ações" })
+    expect(acoes.compareDocumentPosition(conf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("portão aberto: a visão geral vem recolhida logo depois do confronto, como no Streamlit", async () => {
+    mockarApi({ inteligencia: inteligenciaFixture })
+    render(<Inteligencia />)
+    const conf = await screen.findByRole("region", { name: "🌐 Sua carteira × Portfólio Global" })
+    const visao = screen.getByText("📊 Visão geral da carteira").closest("details")!
+    expect(visao.open).toBe(false)
+    expect(conf.compareDocumentPosition(visao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("portão aberto: a análise detalhada vem recolhida depois da visão geral, como no Streamlit", async () => {
+    mockarApi({ inteligencia: inteligenciaFixture })
+    render(<Inteligencia />)
+    const visao = (await screen.findByText("📊 Visão geral da carteira")).closest("details")!
+    const det = screen.getByText("🔎 Análise detalhada (13 etapas e Portfolio Fit)").closest("details")!
+    expect(det.open).toBe(false)
+    expect(visao.compareDocumentPosition(det) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it("régua da métrica põe o ativo, os pares e o típico na posição da API", async () => {
     mockarApi({ inteligencia: inteligenciaFixture })
     render(<Inteligencia />)
@@ -137,7 +163,7 @@ describe("Inteligencia", () => {
   })
 
   it("sem ativos: mostra só o recado da API, mais avisos e detalhe técnico", async () => {
-    const p: InteligenciaPayload = { ...inteligenciaFixture, resumida: null, info: "Você ainda não tem ativos na carteira.",
+    const p: InteligenciaPayload = { ...inteligenciaFixture, resumida: null, detalhada: null, info: "Você ainda não tem ativos na carteira.",
                                      avisos: ["Notícias indisponíveis no momento."], detalhes: ["Premissa: estratégia versão 1"] }
     mockarApi({ inteligencia: p })
     render(<Inteligencia />)

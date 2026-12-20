@@ -15,9 +15,12 @@ carteiras do seletor de estratégia: a padrão "rota de valor"
 - os preços mensais vêm só do armazém (``precos_mensais_do_armazem``): a web
   não busca no yfinance; sem preço, o aviso diz que faltou;
 - a web não grava a rodada (``persist_validation_run``): é leitura;
-- o parecer qualitativo por IA fica desligado: a API nunca chama LLM; na
-  Líder, o portão da Inteligência dos Ativos roda só pelas regras
-  (``veredito.avaliar_acao_b3``);
+- o parecer qualitativo por IA (veto com substituição na Líder) só roda
+  pelo botão protegido por token (:func:`rodar_com_portao`, rota
+  ``POST /api/chat/empresas-b3/criacao/rodar-com-portao``): é IA paga, uma
+  geração por vez, e o resultado não entra no cache da geração comum. O
+  ``GET /criacao/rodar`` nunca chama LLM. O portão da Inteligência dos
+  Ativos roda pelas regras (``veredito.avaliar_acao_b3``) nos dois;
 - o filtro nota + fatores da Líder é a mesma caixa da tela (``pb3_filtro_nf``,
   desligada por padrão), com a frase da medição gravada; a camada macro nos
   pesos é a da tela (``core.b3_lider_selecao.aplicar_macro``), com o modo
@@ -50,7 +53,7 @@ import core.b3_rota_valor as rv
 import core.criacao_portfolio_b3 as cr
 from api import b3_gravacao as _b3_gravacao
 from api import empresas_b3_paineis as paineis
-from api.comum import proteger_logger
+from api.comum import TelaIndisponivel, proteger_logger
 from api.empresas_americanas_criacao import _com_cache, _do_cache, _guardar
 from api.empresas_b3_payload import MERCADO, _reserva, _selo, conferir_volta_do_armazem
 from api.investimentos_payload import _json_seguro
@@ -66,8 +69,26 @@ TITULO = "🚀 Criação de Portfólio"
 NOTA_STREAMLIT = ("Aqui você monta a configuração e gera o portfólio. Na estratégia "
                   "Líder de cada segmento, o botão Salvar portfólio padrão grava a "
                   "carteira que está na tela.")
-AVISO_GATE_QUALI = ("O parecer qualitativo (LLM) fica desligado na versão web: "
-                    "ela não chama IA.")
+AVISO_GATE_QUALI = ("O parecer qualitativo (LLM) ficou desligado nesta geração: "
+                    "a carteira saiu só pela estatística e pelas regras.")
+AJUDA_GATE_WEB = ("Com a caixa ligada, o botão Gerar usa IA paga e pede o token "
+                  "de escrita. A geração leva mais tempo: a IA lê o dossiê de "
+                  "cada líder antes de decidir.")
+SEM_GATE_QUALI = ("O parecer qualitativo (LLM) não está disponível agora: "
+                  "nenhum provedor de IA respondeu.")
+OCUPADA_PORTAO = ("A geração com o parecer qualitativo já está rodando. Espere "
+                  "ela terminar para rodar de novo.")
+TITULO_GATE = "🧠 Gate qualitativo (parecer LLM) — vetos e substituições"
+LEGENDA_GATE = (
+    "Vem DEPOIS do ranking estatístico. A IA lê o dossiê fixo "
+    "(fundamentos, dividendo recorrente e extraordinário, eventos "
+    "societários da CVM e alertas sobre os dados) e só veta caso grave "
+    "e documentado. Quem entra no lugar é o próximo do ranking do MESMO "
+    "segmento. Nada aqui altera score, FDR ou Rank-IC. Se a IA falhar, "
+    "ninguém é vetado, mas ninguém é aprovado também: o ativo fica "
+    "marcado como não avaliado.")
+SEM_VETO_GATE = ("✅ Nenhum veto ou ressalva — todas as líderes "
+                 "estatísticas passaram no parecer qualitativo.")
 NOTA_DEMORA = ("A geração lê o histórico de todas as empresas e pode levar "
                "alguns minutos.")
 AVISO_FALHA = "O portfólio B3 não pôde ser gerado agora."
@@ -84,6 +105,9 @@ _RESULTADO_TETO = 8
 _resultado_cache: dict[tuple, tuple[float, Any]] = {}
 #: Uma geração por vez: o segundo clique espera e lê o resultado guardado.
 _rodando = threading.Lock()
+#: Uma geração com o parecer de LLM por vez: o segundo clique é recusado,
+#: nunca paga de novo esperando na fila.
+_rodando_portao = threading.Lock()
 
 #: Colunas da tabela da rota de valor: casas decimais como o ``format="%.1f"``
 #: do Streamlit; ``None`` é texto.
@@ -123,8 +147,9 @@ def montar_spec() -> dict[str, Any]:
         "titulo": TITULO, "metadados": [{"rotulo": "Mercado", "valor": MERCADO}],
         "avisos": [], "detalhes": [], "vazio": None,
         "grupos": list(cr.GRUPOS), "parametros": list(cr.PARAMETROS),
-        "gate_quali": {**cr.PARAMETRO_GATE_QUALI, "disponivel": False,
-                       "aviso": AVISO_GATE_QUALI},
+        "gate_quali": {**cr.PARAMETRO_GATE_QUALI,
+                       "disponivel": _gate_disponivel(),
+                       "aviso": AJUDA_GATE_WEB},
         "filtro_nf": {**cr.PARAMETRO_FILTRO_NF,
                       "medicao": nft.medicao_filtro()},
         "perfis": cr.perfis(), "valores": valores, **_estado(valores),
@@ -273,12 +298,85 @@ def _nota_fatores(resultados: list[dict], precos: pd.DataFrame, hist_batch: dict
     return secao, estado
 
 
+def _gate_disponivel() -> bool:
+    """Há provedor de LLM para o parecer qualitativo? Só consulta a
+    configuração (``quali_gate_disponivel``); nunca chama a IA. Falha vira
+    "indisponível"."""
+    try:
+        from core.dossie_b3 import quali_gate_disponivel
+        from core.llm_b3 import pedido_interativo
+        with pedido_interativo():
+            return bool(quali_gate_disponivel())
+    except Exception:  # noqa: BLE001 - sem provedor, a caixa fica desligada
+        _log.warning("Disponibilidade do parecer qualitativo", exc_info=True)
+        return False
+
+
+def _avaliador_quali(pareceres: dict[str, dict]) -> Any:
+    """O avaliador do portão qualitativo, com o parecer guardado nesta rodada.
+
+    Como o ``_quali_avaliar_cached`` da tela antiga: falha nunca veta nem
+    aprova; o ativo sai ``NAO_AVALIADO`` com a categoria da falha
+    (``motivo_falha_llm``), nunca o texto da exceção."""
+    def avaliar(tk: str) -> dict:
+        if tk not in pareceres:
+            try:
+                from core.dossie_b3 import avaliar_para_selecao
+                pareceres[tk] = avaliar_para_selecao(tk)
+            except Exception as exc:  # noqa: BLE001 - falha nunca veta
+                import core.b3_lider_selecao as lider
+                from core.llm_falha import motivo_falha_llm
+                motivo = motivo_falha_llm(exc, f"portão qualitativo ({tk})")
+                pareceres[tk] = {"classificacao": lider.NAO_AVALIADO,
+                                 "motivo": f"avaliação indisponível ({motivo})",
+                                 "parecer": {}, "dossie": {}}
+        return pareceres[tk]
+    return avaliar
+
+
+def _secao_quali(quali_log: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any]:
+    """A transparência do portão qualitativo, com os textos da tela antiga.
+
+    Os avisos de número a conferir e o motivo de cada "não avaliado" vão para
+    ``detalhes``, como o Streamlit os manda para a aba Restrições."""
+    nao_avaliados = [str(tk) for tk in (quali_log.get("nao_avaliados") or {})]
+    for tk, motivo in (quali_log.get("nao_avaliados") or {}).items():
+        out["detalhes"].append(
+            f"Não avaliado pelo portão (parecer LLM indisponível): {tk}: {motivo}")
+    for tk, aviso in (quali_log.get("avisos_ancoragem") or {}).items():
+        out["detalhes"].append(f"Parecer com número a conferir: {tk}: {aviso}")
+    vetados = [{"ticker": str(v["tk"]), "segmento": v.get("segmento"),
+                "motivo": str(v.get("motivo") or "sem motivo declarado")}
+               for v in quali_log.get("vetados") or []]
+    substituicoes = [{"sai": str(s["sai"]), "entra": str(s["entra"]),
+                      "segmento": s.get("segmento")}
+                     for s in quali_log.get("substituicoes") or []]
+    ressalvas = [{"ticker": str(tk), "motivo": str(m)}
+                 for tk, m in (quali_log.get("ressalvas") or {}).items()]
+    nada = not (vetados or substituicoes or ressalvas or nao_avaliados)
+    return {
+        "titulo": TITULO_GATE, "legenda": LEGENDA_GATE,
+        "aviso_nao_avaliados": (
+            f"{len(nao_avaliados)} ativo(s) da carteira NÃO foram avaliados pelo "
+            f"portão: {', '.join(nao_avaliados)}. Estão na carteira só pela "
+            "estatística.") if nao_avaliados else None,
+        "sem_veto": SEM_VETO_GATE if nada else None,
+        "vetados": vetados, "substituicoes": substituicoes,
+        "titulo_ressalvas": (f"⚠️ Aprovadas com ressalva ({len(ressalvas)})"
+                             if ressalvas else None),
+        "ressalvas": ressalvas, "nao_avaliados": nao_avaliados,
+    }
+
+
 def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any],
-           filtro_nf: bool = False, *, progresso: Progresso) -> dict[str, Any]:
+           filtro_nf: bool = False, *, portao: bool = False,
+           progresso: Progresso | None = None) -> dict[str, Any]:
     """Universo, seleção e as duas carteiras; o resultado vai pronto para a tela.
 
     Exceção sobe (a rota nomeia). Interrupção do universo vira ``erro`` ou
-    ``vazio``, como o ``_interromper_tela`` do Streamlit."""
+    ``vazio``, como o ``_interromper_tela`` do Streamlit. Sem ``progresso``
+    (rodada com o portão), o andamento não é publicado."""
+    progresso = progresso or Progresso(None)
     avisos: list[str] = []
     detalhes: list[str] = []
     interrupcao: list[runner.Interrupcao] = []
@@ -341,7 +439,7 @@ def _gerar(valores: Mapping[str, Any], params: Mapping[str, Any],
                             universo, params, out)
     progresso.atualizar("Finalizando a seleção de ativos")
     out["lider"] = _lider(geracao_b3, universo, params, out,
-                          filtro_nf=filtro_nf, estado_nf=estado_nf)
+                          filtro_nf=filtro_nf, estado_nf=estado_nf, portao=portao)
     paineis.incluir_qualidade(out, geracao_b3)
     return out
 
@@ -516,13 +614,16 @@ def _secao_correlacao(corr_log: list[dict], diag: Mapping[str, Any],
 
 def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
            out: dict[str, Any], *, filtro_nf: bool = False,
-           estado_nf: dict | None = None) -> dict[str, Any]:
+           estado_nf: dict | None = None, portao: bool = False) -> dict[str, Any]:
     """A seção "Empresas líderes para o próximo ano", como o corpo da líder
     em ``views/portfolio_b3.py``, sobre o módulo comum
     ``core.b3_lider_selecao``.
 
-    Diferença de propósito: sem parecer qualitativo (``gate_quali=None``, a
-    web não chama IA). O filtro nota + fatores é o da tela: com a caixa
+    O parecer qualitativo (LLM) só roda com ``portao`` ligado, o que só
+    :func:`rodar_com_portao` faz: a regra é a da tela
+    (``lider.aplicar_gate_qualitativo``), com o parecer guardado só nesta
+    rodada (:func:`_avaliador_quali`). Desligado, ``gate_quali=None`` e o
+    aviso diz que a carteira saiu sem o parecer. O filtro nota + fatores é o da tela: com a caixa
     ligada, tira quem está entre os piores da carteira nota + fatores desta
     mesma rodada (``estado_nf``); sem essa carteira, a Líder sai sem o filtro
     e o aviso diz isso. O portão da Inteligência dos Ativos é o mesmo, por regras, e
@@ -538,8 +639,9 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         "legenda": f"Apenas segmentos aprovados · Para compra em {ano}",
         "ano": ano, "avisos": [], "cartoes": [], "liquidez": None,
         "correlacao": None, "vazio": None, "salvar": None, "macro": None,
-        "filtro_nf": None,
+        "filtro_nf": None, "quali": None,
     }
+    pareceres: dict[str, dict] = {}
     piores = nft.piores_de_hoje(estado_nf) if filtro_nf else None
     barra_nf = piores.__contains__ if piores else None
     try:
@@ -554,12 +656,21 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         logs = lider.LogsLider(piso=lider.novo_piso_log(),
                                intel=veredito.novo_log_selecao(),
                                filtro_nf=[], quali=lider.novo_quali_log())
+        gate_quali = None
+        if portao:
+            avaliador = _avaliador_quali(pareceres)
+
+            def gate_quali(sel, rk, pp, lbl):
+                return lider.aplicar_gate_qualitativo(
+                    sel, rk, guarda, pp, lbl, logs.quali, avaliador=avaliador,
+                    exclui_extra=barra_nf)
         proximos = lider.selecionar_por_segmento(
             aprovados, entry_guard=guarda, df_mult_todos=df_mult, df_set=df_set,
             taxa_selic_aa=float(universo.taxa_selic_aa), ano_atual=ano,
             max_anos_lid=int(params["max_anos_lideranca"]), piso_ativo=piso_ativo,
             piores_nf=piores, avaliador_intel=_avaliar_b3, logs=logs,
-            gate_quali=None, parecer_quali=None)
+            gate_quali=gate_quali,
+            parecer_quali=pareceres.get if portao else None)
         itens = lider.orcamento_e_dedup(proximos)
 
         giro: dict = {}
@@ -575,16 +686,21 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
                 _log.warning("Giro diário/classes irmãs indisponíveis", exc_info=True)
                 out["detalhes"].append(f"Liquidez da Líder: {type(exc).__name__}.")
                 giro, irmas = {}, {}
+        vetados_quali = lider.vetados_do_gate(logs.quali)
         itens, liq_trocas, liq_avisos = lider.aplicar_liquidez(
             itens, giro, irmas, df_mult_todos=df_mult, df_set=df_set,
-            taxa_selic_aa=float(universo.taxa_selic_aa), barra_nf=barra_nf)
+            taxa_selic_aa=float(universo.taxa_selic_aa), barra_nf=barra_nf,
+            vetados_quali=vetados_quali)
 
         diversificar = bool(params["diversificar_corr"])
         threshold = float(params["corr_threshold"])
         itens, corr_log, corr_diag = lider.aplicar_correlacao(
             itens, aprovados, geracao_b3.df_precos_all, guarda,
             ativo=diversificar, threshold=threshold,
-            alpha=float(params["corr_alpha"]), cap=_CAP_DEF, barra_nf=barra_nf)
+            alpha=float(params["corr_alpha"]), cap=_CAP_DEF, barra_nf=barra_nf,
+            vetados_quali=vetados_quali)
+        if portao:
+            lider.marcar_entradas_sem_parecer(logs.quali, corr_log, itens)
         limites = lider.aplicar_limites(
             itens, cap=_CAP_DEF, teto_setor=float(params["teto_setor"]),
             teto_ciclico=float(params["teto_ciclico"]), df_set=df_set,
@@ -600,6 +716,8 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         macro = _macro_lider(itens, params, out)
 
     avisos = secao["avisos"]
+    if portao:
+        secao["quali"] = _secao_quali(logs.quali, out)
     if filtro_nf and piores is None:
         avisos.append(nft.AVISO_FILTRO_SEM_CARTEIRA)
     if piores:
@@ -634,7 +752,8 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         out["detalhes"].append(f"Inteligência indisponível para {ind['tk']}: "
                                f"{ind['erro']}.")
     if itens:
-        avisos.append(AVISO_GATE_QUALI)
+        if not portao:
+            avisos.append(AVISO_GATE_QUALI)
         if not limites.relaxada:
             if macro is None or macro.snapshot is None:
                 avisos.append(lider.MACRO_INDISPONIVEL)
@@ -654,6 +773,7 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         "peso_fundamental": _num(it.get("peso_fundamental")),
         "impacto_macro": _num(it.get("macro_impact")),
         "motivos": [str(m) for m in (it.get("motivos") or [])] or [MOTIVO_PADRAO_LIDER],
+        "quali": _quali_do_cartao(it.get("quali")),
     } for it in itens]
     secao["liquidez"] = _secao_liquidez(liq_trocas)
     secao["painel"] = paineis.painel(itens, resultados, ano)
@@ -661,8 +781,17 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
         secao["correlacao"] = _secao_correlacao(corr_log, corr_diag, threshold)
     secao["salvar"] = _bloco_salvar(geracao_b3, params, ano, resultados, aprovados,
                                     itens, logs, corr_log, corr_diag, limites, out,
-                                    macro=macro, filtro_nf_ligado=bool(piores))
+                                    macro=macro, filtro_nf_ligado=bool(piores),
+                                    gate_ativo=portao)
     return secao
+
+
+def _quali_do_cartao(quali: Any) -> dict[str, str] | None:
+    """O parecer do card: classificação e motivo, só quando o portão rodou."""
+    if not isinstance(quali, Mapping) or not quali.get("classificacao"):
+        return None
+    return {"classificacao": str(quali["classificacao"]),
+            "motivo": str(quali.get("motivo") or "")[:300]}
 
 
 def _bloco_trajetoria(itens: list, params: Mapping[str, Any],
@@ -718,12 +847,13 @@ def _bloco_salvar(geracao_b3: Any, params: Mapping[str, Any], ano: int,
                   resultados: list, aprovados: list, itens: list, logs: Any,
                   corr_log: list, corr_diag: Mapping[str, Any], limites: Any,
                   out: dict[str, Any], *, macro: Any = None,
-                  filtro_nf_ligado: bool = False) -> dict[str, Any] | None:
+                  filtro_nf_ligado: bool = False,
+                  gate_ativo: bool = False) -> dict[str, Any] | None:
     """O bloco do botão **Salvar portfólio padrão**, com o que se grava.
 
     Os parâmetros e as métricas saem de ``core.b3_carteira_gravacao``, a regra
-    da tela antiga. Diferenças de propósito, gravadas como foram: sem parecer
-    qualitativo (``qualitative_gate`` falso). O filtro nota + fatores grava
+    da tela antiga. O parecer qualitativo grava como a tela:
+    ``qualitative_gate`` ligado só quando o portão rodou, com o log. O filtro nota + fatores grava
     como a tela: ligado só quando rodou, com a versão e as trocas.
     A camada macro grava como a tela: o modo escolhido e, quando ela rodou, o
     contexto, a cobertura e o giro."""
@@ -742,7 +872,7 @@ def _bloco_salvar(geracao_b3: Any, params: Mapping[str, Any], ano: int,
             min_anos_dre=params["min_anos_dre"], n_resultados=len(resultados),
             n_aprovados=len(aprovados),
             quality_summary=getattr(geracao_b3, "quality_summary", None),
-            gate_ativo=False, filtro_nf_ligado=filtro_nf_ligado,
+            gate_ativo=gate_ativo, filtro_nf_ligado=filtro_nf_ligado,
             filtro_nf_versao=nf.VERSAO_FILTRO_LIDER,
             filtro_nf_log=logs.filtro_nf, quali_log=logs.quali, intel_log=logs.intel,
             diversificar_corr=bool(params["diversificar_corr"]),
@@ -796,10 +926,48 @@ def rodar(brutos: Mapping[str, object], acompanhamento: str | None = None) -> di
             progresso.remover()
 
 
-def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
-                     chave: tuple, *, filtro_nf: bool = False, progresso: Progresso) -> dict[str, Any]:
+def rodar_com_portao(brutos: Mapping[str, object]) -> dict[str, Any]:
+    """Botão **Gerar portfólio B3** com a caixa do parecer qualitativo ligada.
+
+    É IA paga: só a rota protegida por token chama. Uma de cada vez (o
+    segundo clique é recusado, nunca espera para pagar de novo); sem
+    provedor de LLM, recusa antes de gerar. O resultado não lê nem grava o
+    cache da geração comum: cada clique é uma rodada nova, e só ela fica
+    registrada para o botão Salvar. A geração em si espera a vez da comum
+    (``_rodando``), como dois cliques no Streamlit.
+
+    ``ValueError`` (controle fora da especificação) sobe para a rota."""
+    from core.llm_b3 import pedido_interativo
+    resto, filtro_nf = cr.separar_filtro_nf(brutos)
+    valores = cr.normalizar_valores(resto)
+    params = cr.params_de_valores(valores)
+    conferir_volta_do_armazem()
+    if not _rodando_portao.acquire(blocking=False):
+        raise TelaIndisponivel(OCUPADA_PORTAO)
     try:
-        out = _gerar(valores, params, filtro_nf, progresso=progresso)
+        if not _gate_disponivel():
+            raise TelaIndisponivel(SEM_GATE_QUALI)
+        with _rodando, pedido_interativo():
+            return _gerar_pronto(valores, params, filtro_nf=filtro_nf, portao=True)
+    finally:
+        _rodando_portao.release()
+
+
+def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
+                     chave: tuple, *, filtro_nf: bool = False,
+                     progresso: Progresso | None = None) -> dict[str, Any]:
+    pronto = _gerar_pronto(valores, params, filtro_nf=filtro_nf, progresso=progresso)
+    if not pronto.get("erro"):
+        _guardar(_resultado_cache, chave, _RESULTADO_TTL_S, pronto, _RESULTADO_TETO)
+    return pronto
+
+
+def _gerar_pronto(valores: Mapping[str, Any], params: Mapping[str, Any], *,
+                  filtro_nf: bool = False, portao: bool = False,
+                  progresso: Progresso | None = None) -> dict[str, Any]:
+    """Gera e deixa pronto para o JSON; falha vira ``erro`` nomeado."""
+    try:
+        out = _gerar(valores, params, filtro_nf, portao=portao, progresso=progresso)
     except Exception as exc:  # noqa: BLE001 - falha nomeada, nunca some
         _log.warning("Falha ao gerar o portfólio B3", exc_info=True)
         out = {"avisos": [], "detalhes": [f"Geração do portfólio: {type(exc).__name__}."],
@@ -808,7 +976,4 @@ def _rodar_e_guardar(valores: Mapping[str, Any], params: Mapping[str, Any],
                "lider": None, "execucao": None,
                "gerado_em": date.today().isoformat()}
     _reserva(out)
-    pronto = _json_seguro(out)
-    if not pronto.get("erro"):
-        _guardar(_resultado_cache, chave, _RESULTADO_TTL_S, pronto, _RESULTADO_TETO)
-    return pronto
+    return _json_seguro(out)

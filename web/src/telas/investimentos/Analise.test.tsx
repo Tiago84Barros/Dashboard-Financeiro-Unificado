@@ -38,7 +38,7 @@ describe("Análise do Portfólio", () => {
     const aba = { ...abaAnalise, subabas: abaAnalise.subabas!.map((s) => (s.id === "fiis" ? { ...s, disponivel: false } : s)) }
     render(<Analise aba={aba} />)
     fireEvent.click(screen.getByRole("tab", { name: "🏢 FIIs" }))
-    expect(await screen.findByText("Esta subaba ainda está no modo legado (Streamlit).")).toBeInTheDocument()
+    expect(await screen.findByText("Esta subaba não está disponível nesta versão.")).toBeInTheDocument()
   })
 })
 
@@ -115,7 +115,7 @@ describe("Análise › Visão Geral", () => {
   it("notas, avisos e detalhe técnico", async () => {
     montar()
     expect(await screen.findByText(/Proventos indisponíveis no momento\./)).toBeInTheDocument()
-    expect(screen.queryByText(/ainda está no modo legado/)).toBeNull()
+    expect(screen.queryByText(/não está disponível nesta versão/)).toBeNull()
     expect(screen.queryByText(/chat da carteira continua no Streamlit/)).toBeNull()
     expect(screen.getByText(/Proventos indisponíveis no momento\./).closest("ul")).toHaveAttribute("aria-label", "Avisos")
     const detalhe = screen.getByText("Sem cotações ao vivo: valores pelas cotações do snapshot XP.").closest("details")!

@@ -264,7 +264,9 @@ def test_gerar_com_provedor_fora_e_resposta_invalida_rejeita():
         raise RuntimeError("sem provedor")
 
     le = leitura_llm.gerar(a, ctx, chamar=quebra, mercado=MERCADO)
-    assert le.status == pf.REJEITADA and "sem provedor" in le.problemas[0]
+    # Só a classe: o texto do provedor pode trazer credencial.
+    assert le.status == pf.REJEITADA and "RuntimeError" in le.problemas[0]
+    assert "sem provedor" not in " ".join(le.problemas)
     le = leitura_llm.gerar(a, ctx, chamar=lambda _m: "não sei",
                            mercado=MERCADO)
     assert le.status == pf.REJEITADA

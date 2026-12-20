@@ -769,7 +769,7 @@
     {
       "nome": "Investimentos",
       "resumo": "Sua carteira: resumo, histórico, análises, IA e imposto",
-      "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No topo aparecem a data de referência dos números, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada com o Portfolio Fit ficam no modo legado (Streamlit), que abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No topo aparecem a data de referência dos números, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, o resumo dos relatórios com IA e a leitura de Portfolio Fit por IA, já estão na versão web; o modo legado (Streamlit) abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -1441,7 +1441,7 @@
             {
               "nome": "Sua carteira × Portfólio Global",
               "resumo": "Sua carteira confrontada com a carteira sugerida",
-              "explicacao": "Logo abaixo das caixas dos ativos, compara sempre a sua carteira com a carteira recomendada do Portfólio Global: a qualidade média dos dois lados (de 1, frágil, a 3, forte), o peso em ativos com alerta grave, quanto da carteira já coincide com o modelo e a divisão por classe (a sua, a do modelo e a da sua estratégia). Quando uma classe diverge 5 pontos ou mais, explica se vale manter ou rebalancear pelos aportes, com a sua estratégia como premissa.",
+              "explicacao": "Logo abaixo das caixas dos ativos, compara sempre a sua carteira com a carteira recomendada do Portfólio Global: a qualidade média dos dois lados (de 1, frágil, a 3, forte), o peso em ativos com alerta grave, quanto da carteira já coincide com o modelo e a divisão por classe (a sua, a do modelo e a da sua estratégia). Quando uma classe diverge 5 pontos ou mais, explica se vale manter ou rebalancear pelos aportes, com a sua estratégia como premissa. Na versão web, o confronto aparece no mesmo lugar, com os mesmos indicadores, tabelas por classe, leituras e as três seções recolhíveis.",
               "so_admin": false,
               "filhos": [
                 {
@@ -1467,13 +1467,13 @@
             {
               "nome": "Visão geral da carteira",
               "resumo": "Resumo da carteira frente à estratégia",
-              "explicacao": "Caixa recolhida com o resumo da carteira (Patrimônio total, Rentabilidade, Renda gerada (12 meses), Ativos que merecem revisão, alocação atual contra o alvo, concentrações, alertas e próximos eventos), a estratégia usada como base e uma tabela com papel, peso e ação a considerar para cada ativo. A comparação com a carteira recomendada do Portfólio Global saiu daqui e fica no confronto logo acima.",
+              "explicacao": "Caixa recolhida com o resumo da carteira (Patrimônio total, Rentabilidade, Renda gerada (12 meses), Ativos que merecem revisão, alocação atual contra o alvo, concentrações, alertas e próximos eventos), a estratégia usada como base e uma tabela com papel, peso e ação a considerar para cada ativo. A comparação com a carteira recomendada do Portfólio Global saiu daqui e fica no confronto logo acima. Na versão web, a caixa vem recolhida logo depois do confronto, com o mesmo resumo, a premissa, os cálculos e a tabela; ela não guarda a foto da análise, por isso não mostra o bloco \"Desde a última análise\".",
               "so_admin": false
             },
             {
               "nome": "Análise detalhada (13 etapas e Portfolio Fit)",
               "resumo": "Estudo completo de um ativo escolhido",
-              "explicacao": "Botão de ligar e desligar. Ligado, mostra o estudo passo a passo de um ativo e o quanto ele combina com a sua carteira.",
+              "explicacao": "Botão de ligar e desligar. Ligado, mostra o estudo passo a passo de um ativo e o quanto ele combina com a sua carteira. Na versão web, vem como uma caixa recolhida logo depois da visão geral, com o seletor do ativo, as perguntas, as 13 etapas, a referência do Portfólio Global, o Portfolio Fit pelas regras da sua política, o botão de resumir os relatórios com IA, o botão da leitura de Portfolio Fit por IA e a lista do que faltou para aquele ativo.",
               "so_admin": false,
               "filhos": [
                 {
@@ -1491,13 +1491,13 @@
                 {
                   "nome": "Resumir os relatórios com IA",
                   "resumo": "A IA resume os relatórios da empresa",
-                  "explicacao": "Botão que só aparece quando há relatórios do ativo; gera um resumo e, se não sair bom, oferece 'Tentar de novo'.",
+                  "explicacao": "Botão que só aparece quando há relatórios do ativo; gera um resumo e, se não sair bom, oferece 'Tentar de novo'. Também está na versão web: a IA só roda no clique, um pedido por vez, e o resumo fica na tela enquanto você troca de ativo. Sem IA configurada, aparece um aviso no lugar do botão.",
                   "so_admin": false
                 },
                 {
                   "nome": "Portfolio Fit",
                   "resumo": "Quanto o ativo combina com sua carteira",
-                  "explicacao": "Mostra uma leitura por regras (limites, alvo da classe e papel do ativo) e o botão 'Gerar leitura de Portfolio Fit', em que a IA escreve uma avaliação mais completa. Sem IA configurada, aparece um aviso de indisponibilidade.",
+                  "explicacao": "Mostra uma leitura por regras (limites, alvo da classe e papel do ativo) e o botão 'Gerar leitura de Portfolio Fit', em que a IA escreve uma avaliação mais completa. Sem IA configurada, aparece um aviso de indisponibilidade. Também está na versão web: a leitura por regras, o aviso de revisão do cenário e o botão da IA, que só roda no clique, um pedido por vez; a leitura fica na tela enquanto você troca de ativo, e a web não guarda a foto dela no histórico.",
                   "so_admin": false
                 }
               ]
@@ -1614,7 +1614,7 @@
     {
       "nome": "Empresas B3",
       "resumo": "Estudar ações brasileiras e montar carteiras",
-      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra as três estratégias do seletor, com preços só do armazém local; a líder sai sem o parecer da IA e pode ser salva como portfólio padrão. Na Análise de Empresa, o score com o dossiê e os critérios avançados também está na versão web. Na Avaliação de Portfólio, a análise por LLM também está na versão web, num botão que só chama a IA quando clicado. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
+      "explicacao": "É a área do app dedicada às ações de empresas brasileiras negociadas na bolsa (B3). No topo há cinco abas, em forma de botões: navegar pelas empresas, estudar uma empresa, montar uma carteira, avaliá-la e acompanhar a Carteira 20. Serve para ir da pesquisa de uma empresa até uma carteira montada e acompanhada. Os números da bolsa vêm do armazém local, o banco grande que fica no computador do dono do app e recebe fechamentos do COTAHIST e fundamentos dos ITR/DFP oficiais da CVM. Os indicadores correntes trazem a competência usada no cálculo e exigem uma cotação vigente quando dependem de preço. A tela informa o uso da cópia de reserva, cujos múltiplos sem competência verificável ficam indisponíveis. Na versão web, a Criação de Portfólio gera a carteira e mostra as três estratégias do seletor, com preços só do armazém local; a líder pode passar pelo parecer da IA, numa caixa desmarcada por padrão, e pode ser salva como portfólio padrão. Na Análise de Empresa, o score com o dossiê e os critérios avançados também está na versão web. Na Avaliação de Portfólio, a análise por LLM também está na versão web, num botão que só chama a IA quando clicado. O relatório do analista também está na versão web, montado pelas mesmas regras, sem IA.",
       "so_admin": false,
       "filhos": [
         {
@@ -1844,7 +1844,7 @@
                     {
                       "nome": "Simulação e camadas extras",
                       "resumo": "Aporte, ano inicial e parecer por IA",
-                      "explicacao": "Aporte mensal, ano de início do teste, \"Mostrar segmentos aprovados\", peso de barganha, uso do histórico macro e \"Parecer qualitativo (LLM)\", em que uma inteligência artificial de texto pode vetar e substituir empresas.",
+                      "explicacao": "Aporte mensal, ano de início do teste, \"Mostrar segmentos aprovados\", peso de barganha, uso do histórico macro e \"Parecer qualitativo (LLM)\", em que uma inteligência artificial de texto pode vetar e substituir empresas. Na versão web, a caixa do parecer fica desmarcada e só pode ser marcada quando algum provedor de IA responde; marcada, o botão Gerar usa IA paga, pede o token de escrita e demora mais.",
                       "so_admin": false
                     }
                   ]
@@ -1898,7 +1898,7 @@
                 {
                   "nome": "Líder de cada segmento",
                   "resumo": "A carteira concentrada, uma empresa por segmento aprovado",
-                  "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão. Na versão web, ela mostra as líderes, a troca de negociabilidade e a diversificação por correlação, com a camada macro aplicada pela mesma regra da tela antiga (cada cartão mostra também o peso sem o ajuste da economia; sem Docker nem arquivo macro recente, um aviso diz que os pesos ficaram fundamentalistas), sem o parecer da IA e com a caixa do filtro nota + fatores, desmarcada por padrão; o botão de salvar grava essa carteira, como ela está na tela. Logo abaixo do aviso da camada macro fica o quadro da trajetória macro desde 2010, como na tela antiga.",
+                  "explicacao": "A terceira estratégia do seletor. Ao escolhê-la aparecem as empresas líderes, os ajustes e verificações (com o parecer da IA), o botão de salvar como portfólio padrão e o desempenho. Seu ganho sobre dividir igual não foi provado: a margem de erro cruza o zero. É a única que pode ser salva como portfólio padrão. Na versão web, ela mostra as líderes, a troca de negociabilidade e a diversificação por correlação, com a camada macro aplicada pela mesma regra da tela antiga (cada cartão mostra também o peso sem o ajuste da economia; sem Docker nem arquivo macro recente, um aviso diz que os pesos ficaram fundamentalistas), com o parecer da IA quando a caixa dele estiver marcada e com a caixa do filtro nota + fatores, desmarcada por padrão; o botão de salvar grava essa carteira, como ela está na tela. Logo abaixo do aviso da camada macro fica o quadro da trajetória macro desde 2010, como na tela antiga.",
                   "so_admin": false,
                   "filhos": [
                     {
@@ -1952,7 +1952,7 @@
                 {
                   "nome": "Gate qualitativo (parecer LLM) — vetos e substituições",
                   "resumo": "Vetos feitos pela inteligência artificial",
-                  "explicacao": "Só aparece se o \"Parecer qualitativo (LLM)\" estiver ligado: mostra as empresas que a inteligência artificial vetou e quem as substituiu.",
+                  "explicacao": "Só aparece se o \"Parecer qualitativo (LLM)\" estiver ligado: mostra as empresas que a inteligência artificial vetou e quem as substituiu. Na versão web, a seção aparece na líder de cada segmento com os vetos, as substituições, as aprovadas com ressalva e o aviso dos ativos que a IA não avaliou; cada cartão mostra o parecer da IA sobre a empresa.",
                   "so_admin": false
                 },
                 {
@@ -1972,7 +1972,7 @@
             {
               "nome": "Salvar como portfólio padrão",
               "resumo": "Guarda a carteira como a oficial",
-              "explicacao": "Torna esta carteira a sua carteira-modelo, que aparece resumida no Dashboard Geral e é a usada na aba Avaliação de Portfólio. Ao lado ficam cartões com número de empresas, segmentos aprovados e nota média; a média deixa de fora a nota de quem é a única comprável do segmento (\"sem par comparável\") e mostra \"—\" se não sobrar nenhuma. Quando os líderes não fecham nos limites de concentração (poucos ativos para o limite por ativo, ou tetos de setor e ciclo que não cabem juntos), a carteira normal continua na tela com um aviso, os pesos passam do limite, a camada macro não é aplicada e o botão de salvar fica desligado; por isso a medição fora da amostra conta essas safras (as duas causas) como caixa a Selic, não com esses pesos, que só entram numa sensibilidade à parte. É a mesma regra da Seleção de FIIs. Na versão web, o bloco aparece no fim da líder de cada segmento, com os mesmos cartões e a mesma regra do botão; ele grava a carteira da geração que está na tela, guardada no servidor por 15 minutos (depois disso, a tela pede para gerar de novo). Como a líder da web não roda o parecer da IA, a carteira salva registra isso; o filtro nota + fatores e a camada macro entram como na tela antiga.",
+              "explicacao": "Torna esta carteira a sua carteira-modelo, que aparece resumida no Dashboard Geral e é a usada na aba Avaliação de Portfólio. Ao lado ficam cartões com número de empresas, segmentos aprovados e nota média; a média deixa de fora a nota de quem é a única comprável do segmento (\"sem par comparável\") e mostra \"—\" se não sobrar nenhuma. Quando os líderes não fecham nos limites de concentração (poucos ativos para o limite por ativo, ou tetos de setor e ciclo que não cabem juntos), a carteira normal continua na tela com um aviso, os pesos passam do limite, a camada macro não é aplicada e o botão de salvar fica desligado; por isso a medição fora da amostra conta essas safras (as duas causas) como caixa a Selic, não com esses pesos, que só entram numa sensibilidade à parte. É a mesma regra da Seleção de FIIs. Na versão web, o bloco aparece no fim da líder de cada segmento, com os mesmos cartões e a mesma regra do botão; ele grava a carteira da geração que está na tela, guardada no servidor por 15 minutos (depois disso, a tela pede para gerar de novo). A carteira salva registra se o parecer da IA rodou, com os vetos e as substituições, como na tela antiga; o filtro nota + fatores e a camada macro entram como na tela antiga.",
               "so_admin": false,
               "filhos": [
                 {
@@ -3230,7 +3230,7 @@
         {
           "nome": "Banco de dados",
           "resumo": "Saúde e espaço da base de dados do app",
-          "explicacao": "Diagnóstico da base de dados da versão online do app, onde ficam seus lançamentos e sua carteira. Não mostra senhas nem endereços. Um comentário no código ainda diz que só o administrador vê esta aba, mas hoje ela aparece para todos.",
+          "explicacao": "Diagnóstico da base de dados da versão online do app, onde ficam seus lançamentos e sua carteira. Não mostra senhas nem endereços. Um comentário no código ainda diz que só o administrador vê esta aba, mas hoje ela aparece para todos. A importação de planilha (CSV ou Excel) da versão antiga não veio para cá: ela gravava em tabelas antigas que nenhuma tela lê. Fatura, extratos e arquivos de investimentos entram por Atualização de dados.",
           "so_admin": false,
           "filhos": [
             {
@@ -3250,20 +3250,6 @@
               "resumo": "Conferir se a estrutura está completa",
               "explicacao": "Compara as tabelas que o app espera com as que existem. Se faltar alguma, aparece o botão 'Criar N tabela(s)'; se estiver tudo certo, aparece 'Schema completo ✓'.",
               "so_admin": false
-            },
-            {
-              "nome": "Rotas de importação",
-              "resumo": "Importar planilhas de transações, operações ou proventos",
-              "explicacao": "Uma porta para trazer dados de planilha, sempre com simulação antes de gravar. As importações da B3, XP e Nomad não ficam aqui, e sim em Atualização de dados.",
-              "so_admin": false,
-              "filhos": [
-                {
-                  "nome": "Importar dados de arquivo (CSV / Excel)",
-                  "resumo": "Subir planilha de transações, operações ou proventos",
-                  "explicacao": "Escolha o tipo de dado, envie a planilha e rode primeiro a 'Simulação' para ver o que entraria. Desligando a simulação, o botão vira 'GRAVAR NO BANCO'. Sem arquivo, a tela mostra o modelo de colunas para baixar.",
-                  "so_admin": false
-                }
-              ]
             }
           ]
         },

@@ -303,7 +303,7 @@
     {
       "nome": "Banco de dados",
       "resumo": "Saúde e espaço da base de dados do app",
-      "explicacao": "Diagnóstico da base de dados da versão online do app, onde ficam seus lançamentos e sua carteira. Não mostra senhas nem endereços. Um comentário no código ainda diz que só o administrador vê esta aba, mas hoje ela aparece para todos.",
+      "explicacao": "Diagnóstico da base de dados da versão online do app, onde ficam seus lançamentos e sua carteira. Não mostra senhas nem endereços. Um comentário no código ainda diz que só o administrador vê esta aba, mas hoje ela aparece para todos. A importação de planilha (CSV ou Excel) da versão antiga não veio para cá: ela gravava em tabelas antigas que nenhuma tela lê. Fatura, extratos e arquivos de investimentos entram por Atualização de dados.",
       "so_admin": false,
       "fonte": "views/configuracoes.py:138 → views/configuracoes.py:822",
       "filhos": [
@@ -330,23 +330,6 @@
           "so_admin": false,
           "fonte": "views/configuracoes.py:879",
           "filhos": []
-        },
-        {
-          "nome": "Rotas de importação",
-          "resumo": "Importar planilhas de transações, operações ou proventos",
-          "explicacao": "Uma porta para trazer dados de planilha, sempre com simulação antes de gravar. As importações da B3, XP e Nomad não ficam aqui, e sim em Atualização de dados.",
-          "so_admin": false,
-          "fonte": "views/configuracoes.py:894",
-          "filhos": [
-            {
-              "nome": "Importar dados de arquivo (CSV / Excel)",
-              "resumo": "Subir planilha de transações, operações ou proventos",
-              "explicacao": "Escolha o tipo de dado, envie a planilha e rode primeiro a 'Simulação' para ver o que entraria. Desligando a simulação, o botão vira 'GRAVAR NO BANCO'. Sem arquivo, a tela mostra o modelo de colunas para baixar.",
-              "so_admin": false,
-              "fonte": "views/configuracoes.py:898",
-              "filhos": []
-            }
-          ]
         }
       ]
     },

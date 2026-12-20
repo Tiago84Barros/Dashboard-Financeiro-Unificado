@@ -305,7 +305,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
     },
     notes=(
-        "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra o seletor de estratégia com a rota de valor, a nota + fatores e a líder de cada segmento (os textos e contas saem de core/b3_rota_valor.py, core/b3_nota_fatores_tela.py e core/b3_lider_selecao.py, os mesmos do Streamlit; a líder da web não roda o parecer da IA, mas aplica a camada macro com a mesma regra do Streamlit, core/b3_lider_selecao.aplicar_macro, e mostra em cada cartão o peso antes do ajuste; logo abaixo do aviso macro, o quadro da trajetória macro desde 2010 usa a rota GET /criacao/trajetoria, que reaplica core.macro_data.b3_weights.apply_b3_macro, com os mesmos tetos, à carteira líder guardada pela API daquela geração por 15 minutos, sem gravar nada) e, abaixo, o desempenho safra a safra (core/b3_safras_tela.py e core/b3_aprovacao_segmento.py, também os mesmos do Streamlit), com o bloco \"O que esperar da safra vigente\" (core/b3_safras_expectativa.py, o mesmo do Streamlit); os preços mensais vêm só do armazém local, sem yfinance. Na líder de cada segmento, o botão Salvar portfólio padrão (uma rota de escrita da API, com o token de escrita) grava a carteira que a API guardou daquela geração por 15 minutos, com os mesmos parâmetros, métricas e regra de bloqueio do Streamlit (core/b3_carteira_gravacao.py); a líder da web não roda o parecer da IA, e a carteira salva registra isso; o filtro nota + fatores tem a mesma caixa do Streamlit (pb3_filtro_nf, desmarcada por padrão; a regra é core/b3_nota_fatores.py::trocar_piores e os textos saem de core/b3_nota_fatores_tela.py), usa a carteira nota + fatores da mesma geração e grava como no Streamlit: ligado só quando rodou, com a versão e as trocas; o modo, o recorte e o giro da camada macro entram como no Streamlit.",
+        "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra o seletor de estratégia com a rota de valor, a nota + fatores e a líder de cada segmento (os textos e contas saem de core/b3_rota_valor.py, core/b3_nota_fatores_tela.py e core/b3_lider_selecao.py, os mesmos do Streamlit; a líder da web roda o parecer da IA só com a caixa dele marcada, pela rota de escrita POST /api/chat/empresas-b3/criacao/rodar-com-portao, com o token de escrita e a mesma regra do Streamlit, core/b3_lider_selecao.aplicar_gate_qualitativo, e aplica a camada macro com a mesma regra do Streamlit, core/b3_lider_selecao.aplicar_macro, e mostra em cada cartão o peso antes do ajuste; logo abaixo do aviso macro, o quadro da trajetória macro desde 2010 usa a rota GET /criacao/trajetoria, que reaplica core.macro_data.b3_weights.apply_b3_macro, com os mesmos tetos, à carteira líder guardada pela API daquela geração por 15 minutos, sem gravar nada) e, abaixo, o desempenho safra a safra (core/b3_safras_tela.py e core/b3_aprovacao_segmento.py, também os mesmos do Streamlit), com o bloco \"O que esperar da safra vigente\" (core/b3_safras_expectativa.py, o mesmo do Streamlit); os preços mensais vêm só do armazém local, sem yfinance. Na líder de cada segmento, o botão Salvar portfólio padrão (uma rota de escrita da API, com o token de escrita) grava a carteira que a API guardou daquela geração por 15 minutos, com os mesmos parâmetros, métricas e regra de bloqueio do Streamlit (core/b3_carteira_gravacao.py); a carteira salva registra se o parecer da IA rodou, com os vetos e as substituições; o filtro nota + fatores tem a mesma caixa do Streamlit (pb3_filtro_nf, desmarcada por padrão; a regra é core/b3_nota_fatores.py::trocar_piores e os textos saem de core/b3_nota_fatores_tela.py), usa a carteira nota + fatores da mesma geração e grava como no Streamlit: ligado só quando rodou, com a versão e as trocas; o modo, o recorte e o giro da camada macro entram como no Streamlit.",
     ),
 )
 
@@ -2156,14 +2156,13 @@ FLOW_CONFIGURACOES = FlowSpec(
         ),
         "cfg_banco": _node(
             "cfg_banco", "Banco de dados", "Diagnóstico",
-            "Conexão, capacidade e schema do banco publicado, além da importação de "
-            "planilha (CSV / Excel) com simulação antes de gravar. Diagnóstico técnico, "
-            "sem conteúdo financeiro.",
+            "Conexão, capacidade e schema do banco publicado. Diagnóstico técnico, sem "
+            "conteúdo financeiro. Arquivos entram pela aba Atualização de dados.",
             (
                 "Aba 🗄️ Banco de dados",
                 "Estado da conexão e avisos de ambiente",
                 "Uso do espaço e maiores tabelas",
-                "Importação de dados só por planilha (CSV), sempre com simulação antes de gravar",
+                "Tabelas que o app espera e as que faltam",
             ),
             "O plano gratuito da nuvem tem teto de espaço, e estourar o teto derruba a leitura "
             "do app inteiro. Ver a margem antes de publicar carga nova é o que evita a parada.",
@@ -2752,6 +2751,10 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "da economia mexe com este ativo' e 'Se vender, por qual trocar?', que mostra "
                 "o que o substituto tem de melhor e de pior, com os números dos dois lados "
                 "(recomendacao.diferencas, a mesma conta do confronto)",
+                "Na versão web (etapa 4g2), a 📊 Visão geral da carteira vem recolhida logo "
+                "depois do confronto, com o resumo, a premissa, os cálculos e a tabela dos "
+                "ativos montados por core/inteligencia_ativos_tela.py::visao_geral; ela não "
+                "grava a foto no histórico, e por isso não mostra o 'Desde a última análise'",
             ),
             "A primeira pergunta é 'como está a minha carteira?'. O resumo responde isso de "
             "cara; o detalhe fica fechado até ser pedido.",
@@ -2769,6 +2772,22 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "considerar",
                 "O cenário entra só como premissa; contradição vira aviso, e nada ali altera o "
                 "cenário",
+                "Na versão web (etapa 4g3), a 🔎 Análise detalhada vem recolhida depois da "
+                "visão geral, montada por core/inteligencia_ativos_detalhe.py com as mesmas "
+                "etapas da tela; o resumo dos relatórios com IA e a leitura de Portfolio Fit "
+                "por LLM ainda não rodam na web e aparecem como aviso, sem chamar LLM",
+                "Na etapa 4g4, o Portfolio Fit pelas regras da política e o aviso de revisão "
+                "do cenário (só os sinais dos dados) chegam à web, pela mesma "
+                "portfolio_fit.fit_por_regras da tela, sem LLM e sem gravar nada",
+                "Na etapa 4g5, o botão Resumir os relatórios com IA chega à web: a API roda "
+                "o mesmo leitura_relatorios da tela, um pedido por vez e só no clique, e "
+                "devolve o cartão pronto; sem provedor de IA aparece o mesmo aviso de "
+                "indisponível, e nada é gravado",
+                "Na etapa 4g6, o botão Gerar leitura de Portfolio Fit chega à web: a API "
+                "roda a mesma leitura_llm.gerar da tela, um pedido por vez e só no "
+                "clique, e devolve os cartões prontos (três dimensões, conclusões, leitura "
+                "completa e validação); a web não grava a foto da leitura no histórico nem "
+                "registra lacuna, e as lacunas apontadas pela LLM aparecem como texto",
             ),
             "LLM chamada na renderização trava a tela. No botão, ela só roda quando alguém "
             "pede, e a pré-leitura pelas regras já está na tela antes disso.",
@@ -2785,7 +2804,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
             "com a conclusão e os motivos.",
             (
                 "core/inteligencia_ativos/confronto_modelo.py (puro); a tela é "
-                "views/inteligencia_ativos.py::_render_confronto",
+                "views/inteligencia_ativos.py::_render_confronto e, na versão web, os mesmos "
+                "textos saem de core/inteligencia_ativos_tela.py::confronto",
                 "A qualidade dos dois lados usa a mesma régua: a avaliação por regras da "
                 "Inteligência (veredito.avaliar_ativo); os 25 maiores pesos do modelo fora da "
                 "carteira são avaliados",
@@ -2884,7 +2904,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
         ),
     },
     notes=(
-        "O confronto com o modelo, a visão geral e a análise detalhada com o Portfolio Fit ficam no modo legado (Streamlit), aberto por scripts/abrir_streamlit_legado.bat.",
+        "O confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, o resumo dos relatórios com IA e a leitura de Portfolio Fit por LLM já estão na versão web; o modo legado (Streamlit) abre por scripts/abrir_streamlit_legado.bat.",
     ),
 )
 

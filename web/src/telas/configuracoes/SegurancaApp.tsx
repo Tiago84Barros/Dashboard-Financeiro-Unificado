@@ -103,9 +103,9 @@ function Credencial() {
   const visivel = hash && hash.de === senha ? hash.valor : null
   return (
     <Bloco indice="02" titulo="Credencial do aplicativo"
-           descricao="Gere o hash localmente e armazene apenas o resultado em Secrets.">
+           descricao="Gere o hash localmente e guarde só o resultado no .env.">
       <p className="text-xs" style={estiloSuave}>
-        Cole o hash gerado no campo APP_PASSWORD do .env ou do Streamlit Secrets. Nunca use a senha em texto puro em
+        Cole o hash gerado no campo APP_PASSWORD do .env. Nunca use a senha em texto puro em
         produção. O cálculo é feito no próprio navegador: a senha digitada não sai desta página.
       </p>
       {!globalThis.crypto?.subtle ? (

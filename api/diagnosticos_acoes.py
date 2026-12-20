@@ -30,7 +30,7 @@ proteger_logger(_log)
 
 _TRAVA = threading.Lock()
 
-SEM_BANCO = ("Configure SUPABASE_UNIFICADO_URL em .env ou em Streamlit Secrets "
+SEM_BANCO = ("Configure SUPABASE_UNIFICADO_URL no arquivo .env "
              "para habilitar o pipeline de dados.")
 OCUPADO = "Já existe uma atualização ou criação de tabelas rodando. Espere ela terminar."
 FONTE_DESCONHECIDA = "Essa fonte não está entre as que o pipeline roda."

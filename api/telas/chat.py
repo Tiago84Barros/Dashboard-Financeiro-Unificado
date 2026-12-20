@@ -93,6 +93,29 @@ def portfolio_b3_analise(corpo: PedidoAnaliseB3) -> dict:
     return executar_analise()
 
 
+_ChaveControle = Annotated[str, StringConstraints(min_length=1, max_length=40)]
+_ValorControle = Annotated[str, StringConstraints(max_length=40)]
+
+
+class PedidoCriacaoComPortao(BaseModel):
+    """Os controles da Criação de Portfólio B3, os mesmos da geração comum."""
+    model_config = ConfigDict(extra="forbid")
+
+    controles: dict[_ChaveControle, _ValorControle] = Field(default_factory=dict,
+                                                           max_length=64)
+
+
+@router.post("/empresas-b3/criacao/rodar-com-portao",
+             dependencies=[Depends(exigir_token)])
+def empresas_b3_criacao_rodar_com_portao(corpo: PedidoCriacaoComPortao) -> dict:
+    """Gerar portfólio B3 com o parecer qualitativo (LLM paga, uma de cada vez)."""
+    from api.empresas_b3_criacao import rodar_com_portao
+    try:
+        return rodar_com_portao(corpo.controles)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
 @router.post("/portfolio-b3/limpar", dependencies=[Depends(exigir_token)])
 def portfolio_b3_limpar() -> dict:
     return portfolio_b3.limpar()
@@ -348,3 +371,33 @@ def ativo_mensagem(mercado: Mercado, ticker: Simbolo, corpo: PerguntaPortfolio) 
 @router.post("/ativo/{mercado}/{ticker}/limpar", dependencies=[Depends(exigir_token)])
 def ativo_limpar(mercado: Mercado, ticker: Simbolo) -> dict:
     return _ativo(ativo.limpar, mercado, ticker)
+
+
+class PedidoResumoRelatorios(BaseModel):
+    """A versão dos trechos que a tela mostra (``relatorios_versao``)."""
+    model_config = ConfigDict(extra="forbid")
+    versao: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+
+
+@router.post("/inteligencia/relatorios/{ticker}/resumo",
+             dependencies=[Depends(exigir_token)])
+def inteligencia_relatorios_resumo(ticker: Simbolo,
+                                   corpo: PedidoResumoRelatorios) -> dict:
+    """Resumo por IA dos relatórios de um ativo: chama a LLM paga, um por vez."""
+    from api.inteligencia_relatorios_ia import resumir
+    return resumir(ticker, corpo.versao)
+
+
+class PedidoLeituraFit(BaseModel):
+    """A versão do contexto do ativo que a tela mostra (``fit_versao``)."""
+    model_config = ConfigDict(extra="forbid")
+    versao: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+
+
+@router.post("/inteligencia/fit/{ticker}/leitura",
+             dependencies=[Depends(exigir_token)])
+def inteligencia_fit_leitura(ticker: Simbolo, corpo: PedidoLeituraFit) -> dict:
+    """Leitura de Portfolio Fit por LLM de um ativo (etapa 4g6). Não grava
+    a foto no histórico da Inteligência, como o Streamlit faz."""
+    from api.inteligencia_fit_ia import ler
+    return ler(ticker, corpo.versao)

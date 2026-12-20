@@ -21,7 +21,8 @@ from core import chat_carteira_fluxo as fluxo
 from core import chat_repository, llm_b3
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
-ORIGEM = {"Origin": "http://127.0.0.1:5173"}
+# Mesma origem: o Vite repassa /api sem trocar o Host; o túnel, idem.
+ORIGEM = {"Origin": "http://127.0.0.1"}
 COM_TOKEN = {CABECALHO: TOKEN}
 DONO = "dono-sintetico"
 CARTEIRA = {"posicoes": [{"ticker": "AAAA3"}, {"ticker": "CCCC11"}]}
@@ -94,14 +95,16 @@ def _perguntar(texto="Como está a concentração?", **extra):
 
 # -- travas da escrita ------------------------------------------------------------
 
-def test_token_so_sai_para_a_origem_local():
+def test_token_so_sai_para_a_mesma_origem():
     ok = cliente.get("/api/chat/token", headers=ORIGEM)
     assert ok.status_code == 200
     assert ok.json() == {"cabecalho": CABECALHO, "token": TOKEN}
-    assert cliente.get("/api/chat/token").status_code == 403
-    fora = cliente.get("/api/chat/token", headers={"Origin": "https://site-qualquer.example"})
-    assert fora.status_code == 403
-    assert TOKEN not in fora.text
+    # GET da mesma origem pode vir sem Origin: o navegador não manda.
+    assert cliente.get("/api/chat/token").status_code == 200
+    for origem in ("https://site-qualquer.example", "http://127.0.0.1:5173", "null"):
+        fora = cliente.get("/api/chat/token", headers={"Origin": origem})
+        assert fora.status_code == 403, origem
+        assert TOKEN not in fora.text
 
 
 def test_post_sem_token_ou_com_token_errado_leva_403(chat, banco):
@@ -115,15 +118,15 @@ def test_post_sem_token_ou_com_token_errado_leva_403(chat, banco):
     assert "classe" not in chat
 
 
-def test_preflight_libera_o_cabecalho_do_token_so_para_o_vite():
+def test_preflight_nao_libera_nada_para_outra_origem():
+    """Sem CORS: navegador de outro site nem lê a resposta nem manda o token."""
     pedido = {"Access-Control-Request-Method": "POST",
               "Access-Control-Request-Headers": f"content-type,{CABECALHO.lower()}"}
-    ok = cliente.options("/api/chat/carteira/geral/mensagem", headers={**ORIGEM, **pedido})
-    assert ok.status_code == 200
-    assert ok.headers.get("access-control-allow-origin") == ORIGEM["Origin"]
-    fora = cliente.options("/api/chat/carteira/geral/mensagem",
-                           headers={"Origin": "https://site-qualquer.example", **pedido})
-    assert "access-control-allow-origin" not in fora.headers
+    for origem in ("https://site-qualquer.example", "http://127.0.0.1:5173"):
+        fora = cliente.options("/api/chat/carteira/geral/mensagem",
+                               headers={"Origin": origem, **pedido})
+        assert "access-control-allow-origin" not in fora.headers
+        assert "access-control-allow-headers" not in fora.headers
 
 
 def test_host_estranho_nao_escreve(chat, banco):
@@ -175,6 +178,9 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/chat/carteira/{classe}/mensagem",
                                 "/api/chat/controle-financeiro/limpar",
                                 "/api/chat/controle-financeiro/mensagem",
+                                "/api/chat/empresas-b3/criacao/rodar-com-portao",
+                                "/api/chat/inteligencia/fit/{ticker}/leitura",
+                                "/api/chat/inteligencia/relatorios/{ticker}/resumo",
                                 "/api/chat/portfolio-b3/analise",
                                 "/api/chat/portfolio-b3/limpar",
                                 "/api/chat/portfolio-b3/mensagem",

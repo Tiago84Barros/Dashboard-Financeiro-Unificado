@@ -1,19 +1,22 @@
-"""API local do app web. Só `127.0.0.1`.
+"""API do app web. Escuta só em `127.0.0.1`; de fora, chega pelo túnel do dono.
 
-Toda escrita mora em `/api/chat/` ou `/api/configuracoes/` e exige o token de
-partida de `api/seguranca_escrita.py`; o resto só lê.
+Toda rota de `/api/` exige a sessão do login (`api/sessao.py`), menos
+`/api/saude` e as rotas da própria sessão. Toda escrita mora em `/api/chat/` ou
+`/api/configuracoes/` e exige também o token de `api/seguranca_escrita.py`.
+
+Também serve a tela gerada em ``web/dist`` (``api/estaticos.py``): em produção,
+uma porta só.
 
 Rodar:  py -3.12 -m api.main   (ou scripts/dev_web.py, que sobe também o front)
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import APIRouter, Depends, FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from api import seguranca_escrita
+from api import estaticos, seguranca_escrita, sessao
 from api.comum import registrar_captura_de_erros, registrar_erros
-from api.seguranca_escrita import HOST, HOSTS_PERMITIDOS, ORIGENS_LOCAIS, PORT
+from api.seguranca_escrita import HOST, PORT, hosts_permitidos
 from api.telas import (
     chat,
     configuracoes,
@@ -41,7 +44,7 @@ from api.telas import (
     portfolio_global,
 )
 
-__all__ = ["HOST", "HOSTS_PERMITIDOS", "ORIGENS_LOCAIS", "PORT", "ROTEADORES", "app"]
+__all__ = ["HOST", "PORT", "ROTEADORES", "app"]
 
 # Uma entrada por tela migrada. Tela nova = roteador novo em api/telas/ + linha aqui.
 ROTEADORES: list[APIRouter] = [
@@ -60,20 +63,16 @@ ROTEADORES: list[APIRouter] = [
 ]
 
 app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)
-# Ordem importa: o último registrado é o mais externo. Captura de erro por dentro do CORS.
+# Ordem importa: o último registrado é o mais externo.
 registrar_captura_de_erros(app)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS_PERMITIDOS)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ORIGENS_LOCAIS,
-    # POST só existe em /api/chat/ e /api/configuracoes/ e exige o cabeçalho
-    # do token, que o CORS libera apenas para as origens locais (preflight).
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", seguranca_escrita.CABECALHO],
-)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts_permitidos())
+estaticos.registrar_cabecalhos(app)
 registrar_erros(app)
+# Sem CORS: a tela e a API têm a mesma origem (em desenvolvimento, o Vite
+# repassa /api para cá). Navegador de outra origem não lê nem escreve.
+app.include_router(sessao.router)
 for _roteador in ROTEADORES:
-    app.include_router(_roteador)
+    app.include_router(_roteador, dependencies=[Depends(sessao.exigir_sessao)])
 
 
 @app.get("/api/saude")
@@ -81,7 +80,13 @@ def saude() -> dict:
     return {"ok": True}
 
 
+# Por último: a rota coringa da tela fica atrás de todas as da API.
+estaticos.montar_tela(app)
+
+
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host=HOST, port=PORT)
+    # O túnel do dono fala com a 127.0.0.1 e diz, em X-Forwarded-Proto, que o
+    # pedido veio por HTTPS; só ele (endereço local) é ouvido.
+    uvicorn.run(app, host=HOST, port=PORT, proxy_headers=True, forwarded_allow_ips="127.0.0.1")

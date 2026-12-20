@@ -32,12 +32,12 @@ def test_saude():
     assert cliente.get("/api/saude").json() == {"ok": True}
 
 
-def test_cors_libera_so_a_origem_local_do_vite(monkeypatch):
+def test_sem_cors_nenhuma_outra_origem_le_a_resposta(monkeypatch):
+    """A tela e a API têm a mesma origem (o Vite repassa /api; o túnel, idem)."""
     monkeypatch.setattr(dashboard_geral, "montar_dashboard", lambda: {})
-    ok = cliente.get("/api/dashboard", headers={"Origin": "http://127.0.0.1:5173"})
-    assert ok.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
-    fora = cliente.get("/api/dashboard", headers={"Origin": "https://site-qualquer.example"})
-    assert "access-control-allow-origin" not in fora.headers
+    for origem in ("http://127.0.0.1:5173", "https://site-qualquer.example"):
+        r = cliente.get("/api/dashboard", headers={"Origin": origem})
+        assert "access-control-allow-origin" not in r.headers
 
 
 def test_so_escuta_em_localhost():
@@ -57,23 +57,22 @@ def test_host_estranho_leva_400_contra_dns_rebinding(monkeypatch):
         assert cliente.get(rota).status_code == 200
 
 
-def test_todas_as_rotas_da_etapa_1_sao_so_leitura():
-    metodos = {m for r in main.app.routes for m in getattr(r, "methods", set())}
-    assert metodos <= {"GET", "HEAD", "OPTIONS"}
+def test_o_roteador_do_dashboard_e_so_leitura():
+    metodos = {m for r in dashboard_geral.router.routes for m in getattr(r, "methods", set())}
+    assert metodos and metodos <= {"GET", "HEAD", "OPTIONS"}
 
 
 def test_main_registra_o_roteador_do_dashboard():
     assert dashboard_geral.router in main.ROTEADORES
 
 
-def test_erro_interno_vira_500_com_cors_e_nao_derruba_o_503(monkeypatch):
+def test_erro_interno_vira_500_em_json_e_nao_derruba_o_503(monkeypatch):
     def quebra():
         raise RuntimeError("detalhe-que-nao-pode-vazar")
     monkeypatch.setattr(dashboard_geral, "montar_dashboard", quebra)
-    origem = {"Origin": "http://127.0.0.1:5173"}
+    origem = {"Origin": "http://127.0.0.1"}
     r = cliente.get("/api/dashboard", headers=origem)
     assert r.status_code == 500
-    assert r.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
     assert r.json() == {"detail": "Erro interno na API local. Veja o terminal onde ela roda."}
     assert "detalhe-que-nao-pode-vazar" not in r.text
 
@@ -82,9 +81,12 @@ def test_erro_interno_vira_500_com_cors_e_nao_derruba_o_503(monkeypatch):
     monkeypatch.setattr(dashboard_geral, "montar_dashboard", indisponivel)
     r503 = cliente.get("/api/dashboard", headers=origem)
     assert r503.status_code == 503
-    assert r503.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
 
 
 def test_openapi_e_docs_desligados():
-    assert cliente.get("/openapi.json").status_code == 404
-    assert cliente.get("/docs").status_code == 404
+    # Fora de /api, todo caminho cai na tela (api/estaticos.py): o que importa é
+    # que nem o esquema nem o Swagger saiam.
+    for caminho in ("/openapi.json", "/docs", "/redoc"):
+        r = cliente.get(caminho)
+        assert "openapi" not in r.text.lower(), caminho
+        assert "swagger" not in r.text.lower(), caminho

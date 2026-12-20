@@ -1,8 +1,8 @@
 """Quem age na API web e o que essa pessoa escolheu ver no menu.
 
-A web roda só no computador do dono, sem tela de login: quem lê e quem grava
-é ``settings.OWNER_USER_ID``, por ``core.user_context.como_dono_do_servidor``.
-A identidade nunca vem do cliente.
+A web roda no computador do dono e só o dono entra (login em
+``api/sessao.py``): quem lê e quem grava é ``settings.OWNER_USER_ID``, por
+``core.user_context.como_dono_do_servidor``. A identidade nunca vem do cliente.
 
 ``ESTADO`` faz aqui o papel do ``st.session_state`` para o cache das seções
 ocultas de ``core/secoes_app.py``: a mesma regra, a mesma espera depois de uma

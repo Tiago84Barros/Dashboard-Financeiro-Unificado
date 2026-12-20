@@ -3,7 +3,9 @@
 A regra é a de ``core.criacao_portfolio_b3``, conferida contra a view em
 ``tests/test_criacao_portfolio_b3.py``. Aqui se confere o caminho: a API
 entrega a mesma especificação, valida o que chega como a tela validaria,
-nunca chama IA e nunca grava lacuna.
+nunca chama IA pela geração comum e nunca grava lacuna. A geração com o
+parecer qualitativo (POST com token) mora em
+``tests/test_api_empresas_b3_portao.py``.
 """
 from __future__ import annotations
 
@@ -31,10 +33,17 @@ def _isolado(monkeypatch):
     monkeypatch.setattr(ebp, "aviso_reserva", lambda: None)
     monkeypatch.setattr(ebp, "conferir_volta", lambda: False)
 
-    def _sem_ia(*_a, **_k):
+    # Sem provedor de IA; o parecer de LLM nunca é pedido. O avaliador da API
+    # engole a falha (vira "não avaliado"), então a guarda conta as chamadas.
+    chamadas_ia: list = []
+
+    def _sem_ia(*a, **_k):
+        chamadas_ia.append(a)
         raise AssertionError("a API não chama IA")
-    monkeypatch.setattr("core.dossie_b3.quali_gate_disponivel", _sem_ia)
+    monkeypatch.setattr("core.dossie_b3.quali_gate_disponivel", lambda: False)
     monkeypatch.setattr("core.dossie_b3.avaliar_para_selecao", _sem_ia)
+    yield
+    assert chamadas_ia == [], "a geração comum chamou o parecer de LLM"
 
 
 def _spec() -> dict:
@@ -71,11 +80,23 @@ def test_textos_sao_os_do_core():
     assert t["nota_streamlit"] == ebc.NOTA_STREAMLIT and "Salvar" in t["nota_streamlit"]
 
 
-def test_gate_quali_vai_desligado_e_avisado():
+def test_gate_quali_sem_provedor_vai_indisponivel():
     g = _spec()["gate_quali"]
     assert g["chave"] == "pb3_gate_quali" and g["disponivel"] is False
-    assert g["aviso"] == ebc.AVISO_GATE_QUALI
+    assert g["aviso"] == ebc.AJUDA_GATE_WEB
     assert "pb3_gate_quali" not in _spec()["valores"]
+
+
+def test_gate_quali_com_provedor_vai_disponivel(monkeypatch):
+    monkeypatch.setattr("core.dossie_b3.quali_gate_disponivel", lambda: True)
+    assert _spec()["gate_quali"]["disponivel"] is True
+
+
+def test_gate_quali_que_quebra_vai_indisponivel(monkeypatch):
+    def _quebra():
+        raise RuntimeError("x")
+    monkeypatch.setattr("core.dossie_b3.quali_gate_disponivel", _quebra)
+    assert _spec()["gate_quali"]["disponivel"] is False
 
 
 def test_aprovacao_segue_o_criterio():

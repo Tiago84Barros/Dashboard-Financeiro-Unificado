@@ -25,7 +25,7 @@ export const baseInvFixture: BaseInvest = {
         { id: "alertas", rotulo: "🔔 Alertas", disponivel: true },
         { id: "stress", rotulo: "🌪️ Stress", disponivel: true },
       ],
-      nota_subaba: "Esta subaba ainda está no modo legado (Streamlit)." },
+      nota_subaba: "Esta subaba não está disponível nesta versão." },
     { id: "inteligencia", rotulo: "🧠 Inteligência", disponivel: true },
     { id: "imposto_renda", rotulo: "🧾 Imposto de Renda", disponivel: true },
   ],
@@ -747,7 +747,7 @@ const baseIA = {
 }
 
 export const inteligenciaOnboardingFixture: InteligenciaPayload = {
-  ...baseIA, liberada: false, info: null, resumida: null,
+  ...baseIA, liberada: false, info: null, resumida: null, visao_geral: null, confronto: null, detalhada: null,
   onboarding: {
     kicker: "Primeiro passo", titulo: "Configure sua estratégia",
     paragrafos: ["A análise compara cada ativo com a sua estratégia."],
@@ -758,8 +758,164 @@ export const inteligenciaOnboardingFixture: InteligenciaPayload = {
   },
 }
 
+const qIA = (rotulo: string, nota: string | null, tom: "bom" | "info" | "atencao" | "mudo") => ({ rotulo, nota, tom })
+/** 4g2: Sua carteira × Portfólio Global, com uma troca, um sem substituto e um candidato. */
+export const confrontoFixture: InteligenciaPayload["confronto"] = {
+  titulo_secao: "🌐 Sua carteira × Portfólio Global",
+  titulo: "Sua carteira × carteira recomendada do Portfólio Global", disponivel: true,
+  kpis: [
+    { rotulo: "Qualidade média · sua carteira", qualidade: qIA("adequada", "2,1", "info"), valor: null, sub: "Cobertura: 90,0% do peso", tom: "info" },
+    { rotulo: "Qualidade média · modelo", qualidade: qIA("forte", "2,6", "bom"), valor: null, sub: "Cobertura: 100,0% do peso", tom: "bom" },
+    { rotulo: "Peso com alerta eliminatório", qualidade: null, valor: "5,0%", sub: "No modelo: 0,0%", tom: "atencao" },
+    { rotulo: "Aderência ao modelo", qualidade: null, valor: "60,0%", sub: "da base já em ativos do modelo", tom: "info" },
+  ],
+  nota_qualidade: "Qualidade de 1 (frágil) a 3 (forte).",
+  qualidade_por_classe: [{ rotulo: "Ações", carteira: qIA("adequada", "2,0", "info"), modelo: qIA("sem leitura", null, "mudo") }],
+  distribuicao: [
+    { rotulo: "Ações", real: "90,0%", modelo: "60,0%", estrategia: "80,0%", diferenca: "+30,0 pp", acentuada: true },
+    { rotulo: "Renda fixa", real: "10,0%", modelo: "40,0%", estrategia: "20,0%", diferenca: "-30,0 pp", acentuada: false },
+  ],
+  leituras: [{ chip: { rotulo: "Mudar", tom: "atencao" }, texto: "Ações acima do modelo." }],
+  avisos: ["Um ativo sem leitura de qualidade."],
+  nota_base: "Base dos pesos: carteira inteira.",
+  secoes: [
+    { titulo: "⚖️ Divergências de peso e o porquê (0)", aberta: false, itens: [], subtitulo: null, itens_extra: [], notas: [],
+      vazio: "Nenhum ativo da sua carteira diverge do modelo em 5 pp ou mais." },
+    { titulo: "🔁 Substituições sugeridas no mesmo segmento (1)", aberta: true, vazio: null,
+      itens: [{ ticker: "AAAA3", entra: "CCCC3", nome: "Empresa C", chip: { rotulo: "Troca gradual", tom: "info" },
+                pesos: "Sai AAAA3: 9,0% da base · entra CCCC3: 3,0% no modelo · mesmo segmento", texto: "CCCC3 é melhor na qualidade.", motivos: ["Margem maior"] }],
+      subtitulo: "Sem substituto claramente superior no segmento",
+      itens_extra: [{ ticker: "BBBB4", entra: null, nome: "Empresa B", chip: { rotulo: "Sem avaliação", tom: "mudo" }, pesos: null,
+                      texto: "Nenhum par supera BBBB4.", motivos: ["DDDD3: pior no preço"] }],
+      notas: ["Troca só dentro do mesmo segmento."] },
+    { titulo: "➕ Ativos do modelo fora da sua carteira (1 candidato)", aberta: false, vazio: null, subtitulo: null, itens_extra: [], notas: [],
+      itens: [{ ticker: "EEEE3", entra: null, nome: "Empresa E", chip: { rotulo: "Incluir", tom: "bom" }, pesos: "Peso no modelo 4,0% · qualidade forte",
+                texto: "EEEE3 passa no crivo.", motivos: [] }] },
+  ],
+}
+
+/** 4g2: 📊 Visão geral da carteira, com um alerta, um evento, um ativo em revisão e a tabela. */
+export const visaoGeralIAFixture: InteligenciaPayload["visao_geral"] = {
+  titulo: "📊 Visão geral da carteira",
+  resumo: {
+    titulo: "Resumo da carteira",
+    kpis: [
+      { rotulo: "Patrimônio", valor: "R$ 10.000,00", detalhe: "3 ativos" },
+      { rotulo: "Rentabilidade (12 meses)", valor: "8,0%", detalhe: "" },
+      { rotulo: "Renda gerada (12 meses)", valor: "R$ 120,00", detalhe: "desde o início R$ 480,00" },
+      { rotulo: "Ativos que merecem revisão", valor: "1", detalhe: "" },
+    ],
+    alocacao: { linhas: [
+      { rotulo: "Ações", atual: "50,0%", alvo: "40%", desvio: "+10,0 pp", tom: "atencao" },
+      { rotulo: "FIIs", atual: "30,0%", alvo: "30%", desvio: "+0,0 pp", tom: "bom" },
+    ], fora: null, vazio: null },
+    concentracoes: [{ dimensao: "Setor", chave: "Logística", peso: "30,0%", base: "carteira" }],
+    concentracoes_vazio: null,
+    objetivo: "Renda", estrategia: "Dividendos", horizonte: "Longo prazo", perfil: "Moderado",
+    cenario: { texto: "Juros em queda.", tom: "atencao", revisao: "Existem mudanças relevantes que podem justificar revisão do cenário." },
+    alertas: [{ tom: "ruim", texto: "CCCC11 acima do limite por ativo." }], alertas_vazio: null,
+    eventos: [{ data: "15/01/2027", ticker: "AAAA3", rotulo: "Resultado trimestral" }], eventos_vazio: null,
+    revisao: [{ ticker: "BBBB4", rotulo: "Reavaliar tese", tom: "atencao", motivo: "Margem caiu" }], revisao_vazio: null,
+    comparacao: [],
+  },
+  premissa: {
+    titulo: "Premissa de toda análise",
+    grade: [{ rotulo: "Objetivo", valor: "Renda" }, { rotulo: "Limite por ativo", valor: "20%" }],
+    classes: [{ rotulo: "Ações", atual: "50,0%", alvo: "alvo 40%" }],
+    fora: null,
+  },
+  calculos: {
+    titulo: "Cálculos da carteira · feitos pelo sistema, não pela IA",
+    alertas: [], alertas_vazio: "Nenhum limite ou faixa da sua estratégia foi ultrapassado.",
+    alocacao: [{ rotulo: "Ações", atual: "50,0%", alvo: "40%", faixa: "35,0% a 45,0%", diferenca: "+10,0 pp",
+                 overweight: "+5,0 pp", underweight: "—", status: "Acima", tom: "atencao" }],
+    concentracao: [{ rotulo: "Setor", valor: "Logística 30,0%", detalhe: "HHI 0,30 · ≈ 3,3 iguais · base carteira" }],
+  },
+  tabela: [
+    { ativo: "AAAA3", papel: "Crescimento", peso: "50,0%", classe_vs_alvo: "+10,0 pp", acao: "Manter", tom: "bom" },
+    { ativo: "BBBB4", papel: "—", peso: "20,0%", classe_vs_alvo: "+10,0 pp", acao: "Reavaliar tese", tom: "atencao" },
+  ],
+}
+
+/** 4g3: 🔎 Análise detalhada de dois ativos; o primeiro tem relatórios (botão da IA entre as etapas, 4g5). */
+export const detalhadaIAFixture: InteligenciaPayload["detalhada"] = {
+  titulo: "🔎 Análise detalhada (13 etapas e Portfolio Fit)",
+  relatorios_ia: {
+    titulo: "10 · O que os relatórios mostram (IA)", botao: "Resumir os relatórios com IA",
+    botao_de_novo: "Tentar de novo", espera: "Lendo os relatórios…", disponivel: true,
+    indisponivel: "O resumo dos relatórios por IA não está disponível no momento.",
+  },
+  fit_ia: {
+    titulo: "Leitura de Portfolio Fit por LLM", botao: "Gerar leitura de Portfolio Fit",
+    botao_de_novo: "Gerar de novo", espera: "Lendo o ativo dentro da sua carteira…", disponivel: true,
+    indisponivel: "A leitura por LLM não está disponível no momento.",
+  },
+  aviso_cenario: {
+    frase: "Existem mudanças relevantes que podem justificar revisão do cenário.",
+    motivos: ["Selic publicada acima da premissa"],
+    nota: "O cenário é lido dos dados e se atualiza sozinho quando as séries mudam; nada foi alterado.",
+  },
+  ativos: [
+    {
+      ticker: "AAAA3", rotulo: "AAAA3 · Empresa A",
+      questoes: [
+        { pergunta: "O que mudou?", resposta: "Margem caiu no trimestre.", disponivel: true },
+        { pergunta: "O preço está justo?", resposta: "Sem dado de preço.", disponivel: false },
+      ],
+      etapas: [
+        { numero: 1, titulo: "Fundamentos", pendente: false, tom: null, blocos: [
+          { tipo: "grade", itens: [{ rotulo: "ROE", valor: "12,0%" }, { rotulo: "Margem", valor: "8,0%" }] },
+          { tipo: "subtitulo", texto: "Histórico" },
+          { tipo: "tabela", cabecalho: ["Ano", "Lucro"], linhas: [[
+            { texto: "2025", tom: "normal", forte: true, url: null, sub: null, sub_url: null, span: 1 },
+            { texto: "R$ 10,00", tom: "ruim", forte: false, url: "javascript:alert(1)", sub: "fonte", sub_url: "https://exemplo.test/f", span: 1 },
+          ]] },
+        ] },
+        { numero: 2, titulo: "Relatórios", pendente: false, tom: null, blocos: [
+          { tipo: "citacoes", itens: [{ texto: "Receita cresceu.", fonte: "Release 3T" }] },
+        ] },
+        { numero: 3, titulo: "Pares", pendente: true, tom: null, blocos: [
+          { tipo: "pares", itens: [{ ticker: "CCCC3", nome: "Empresa C", motivo: "mesmo segmento" }] },
+          { tipo: "gatilhos", itens: [{ marca: "⚠", tom: "ruim", texto: "Dívida — acima do limite" }] },
+          { tipo: "frases", itens: ["Tese em revisão."] },
+        ] },
+        { numero: 13, titulo: "Ação a considerar", pendente: false, tom: "atencao", blocos: [
+          { tipo: "destaque", texto: "Reavaliar tese", tom: "atencao" },
+          { tipo: "lista", itens: ["Margem em queda"] },
+        ] },
+      ],
+      corte: 2, relatorios_ia: true, relatorios_versao: "0123456789abcdef", fit_versao: "fedcba9876543210",
+      referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
+        { tipo: "frases", itens: ["AAAA3 está no modelo."] },
+        { tipo: "grade", itens: [{ rotulo: "Peso no modelo", valor: "5,0%" }] },
+      ] },
+      divergencia: null,
+      substituicao: { titulo: "Substituição sugerida · AAAA3", item: {
+        ticker: "AAAA3", entra: "CCCC3", nome: "Empresa C", chip: { rotulo: "Troca gradual", tom: "info" },
+        pesos: "Sai AAAA3: 9,0% da base", texto: "CCCC3 é melhor na qualidade.", motivos: ["Margem maior"] } },
+      fit_regras: {
+        titulo: "Portfolio Fit pelas regras da sua política",
+        sub: "Leitura determinística: limites, alvo da classe e papel do ativo. Não olha fundamentos nem preço.",
+        rotulo: "Baixo", tom: "ruim", bloqueios: ["Peso do ativo acima do limite"],
+        a_favor: [], contra: ["Classe acima do alvo"], vazio: "Dado não disponível.",
+      },
+      avisos: ["Preço: sem cotação recente"], detalhes: ["Base dos pesos: carteira inteira"],
+    },
+    {
+      ticker: "BBBB4", rotulo: "BBBB4 · Empresa B", questoes: [],
+      etapas: [{ numero: 1, titulo: "Fundamentos", pendente: false, tom: null, blocos: [{ tipo: "vazio", texto: "Não disponível." }] }],
+      corte: 1, relatorios_ia: false, relatorios_versao: null, fit_versao: null,
+      referencia: { titulo: "Referência · carteira recomendada do Portfólio Global", blocos: [
+        { tipo: "paragrafos", itens: ["BBBB4 não foi identificado na carteira nem no modelo."], lead: false },
+      ] },
+      divergencia: null, substituicao: null, fit_regras: null, avisos: [], detalhes: [],
+    },
+  ],
+}
+
 export const inteligenciaFixture: InteligenciaPayload = {
-  ...baseIA, liberada: true, info: null, onboarding: null,
+  ...baseIA, liberada: true, info: null, onboarding: null, confronto: confrontoFixture, visao_geral: visaoGeralIAFixture,
+  detalhada: detalhadaIAFixture,
   resumida: {
     cenario: { aviso: false, blocos: [
       { tipo: "titulo", texto: "Cenário de agora" },

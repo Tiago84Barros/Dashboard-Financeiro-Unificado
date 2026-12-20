@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/telas/registro", () => ({
@@ -67,6 +67,50 @@ describe("Casca", () => {
     render(<Casca />)
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(screen.getAllByText("💰 Beta").length).toBeGreaterThan(0)
+  })
+  it("celular: o botão abre a gaveta; escolher tela, Esc ou o fundo fecham", () => {
+    render(<Casca />)
+    const botao = screen.getByTestId("abrir-menu")
+    const nav = screen.getByRole("navigation", { name: "Menu principal" })
+    expect(botao.getAttribute("aria-expanded")).toBe("false")
+    expect(botao.getAttribute("aria-controls")).toBe(nav.id)
+    expect(screen.queryByTestId("fundo-menu")).toBeNull()
+
+    fireEvent.click(botao)
+    expect(botao.getAttribute("aria-expanded")).toBe("true")
+    expect(nav.getAttribute("data-aberto")).toBe("sim")
+    fireEvent.click(screen.getByRole("link", { name: "💰 Beta" }))
+    expect(nav.getAttribute("data-aberto")).toBe("nao")
+
+    fireEvent.click(botao)
+    fireEvent.keyDown(window, { key: "Escape" })
+    expect(nav.getAttribute("data-aberto")).toBe("nao")
+
+    fireEvent.click(botao)
+    fireEvent.click(screen.getByTestId("fundo-menu"))
+    expect(nav.getAttribute("data-aberto")).toBe("nao")
+    expect(screen.queryByTestId("fundo-menu")).toBeNull()
+  })
+  it("celular: com a gaveta aberta o foco fica nela e a página de trás sai do Tab; ao fechar, volta ao botão", () => {
+    window.location.hash = "#/b"
+    render(<Casca />)
+    const botao = screen.getByTestId("abrir-menu")
+    const main = screen.getByRole("main")
+    expect(main.hasAttribute("inert")).toBe(false)
+
+    fireEvent.click(botao)
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "💰 Beta" }))
+    expect(main.hasAttribute("inert")).toBe(true)
+    expect(botao.closest("header")?.hasAttribute("inert")).toBe(true)
+
+    fireEvent.keyDown(window, { key: "Escape" })
+    expect(main.hasAttribute("inert")).toBe(false)
+    expect(document.activeElement).toBe(botao)
+  })
+  it("a barra do topo mostra o nome da tela atual", () => {
+    window.location.hash = "#/b"
+    render(<Casca />)
+    expect(screen.getByRole("banner").textContent).toContain("💰 Beta")
   })
   it("relê depois que a aba Geral grava", async () => {
     render(<Casca />)

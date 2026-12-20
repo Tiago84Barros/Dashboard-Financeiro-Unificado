@@ -30,7 +30,7 @@ function conteudoSecao(secao: Secao, ano: number, mes: number, versao: number) {
   if (secao.disponivel && secao.id === "tabelas") return <Tabelas ano={ano} mes={mes} versao={versao} />
   if (secao.disponivel && secao.id === "cartao_credito") return <Cartao ano={ano} mes={mes} />
   if (secao.disponivel && secao.id === "ipca_pessoal_v2") return <IpcaPessoalV2 />
-  return <p style={{ color: "var(--texto-suave)" }}>Esta seção ainda está no modo legado (Streamlit).</p>
+  return <p style={{ color: "var(--texto-suave)" }}>Esta seção não está disponível nesta versão.</p>
 }
 
 function Corpo({ base }: { base: Base }) {

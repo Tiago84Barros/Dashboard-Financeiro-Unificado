@@ -13,15 +13,20 @@ conferem cada texto contra o HTML da tela do Streamlit.
 """
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable, Iterable
 from typing import Any
 
 from core.estrategia import politica as pol
 from core.estrategia import portao
 from core.inteligencia_ativos import avaliacao as av_
+from core.inteligencia_ativos import calculos as calc
+from core.inteligencia_ativos import confronto_modelo as conf_
 from core.inteligencia_ativos import destaques_relatorios as dr
 from core.inteligencia_ativos import linguagem_simples as ls
 from core.inteligencia_ativos import modelos as m
+from core.inteligencia_ativos import painel as pn
+from core.inteligencia_ativos import referencia_modelo as refm
 from core.inteligencia_ativos import resumida as rs
 from core.utils import fmt_moeda
 
@@ -641,6 +646,369 @@ def resumida(analises, ctx: m.ContextoInvestidor, politica: dict | None,
         })
     return {"cenario": cartao_cenario(rs.cenario_atual(ctx.cenario), col),
             "grupos": grupos}
+
+
+# -- confronto com o Portfólio Global (etapa 4g2) ----------------------------
+# Mesmos textos de ``views.inteligencia_ativos.cartao_confronto``,
+# ``cartao_divergencias``, ``cartao_candidatos`` e ``cartao_substituicoes``.
+
+CONFRONTO_TITULO_SECAO = "🌐 Sua carteira × Portfólio Global"
+CONFRONTO_TITULO = "Sua carteira × carteira recomendada do Portfólio Global"
+CONFRONTO_NOTA_QUALIDADE = (
+    "Qualidade de 1 (frágil) a 3 (forte), média ponderada pelo peso, "
+    "medida com a mesma régua da Inteligência nos dois lados; a "
+    "cobertura é a parte do peso que tem essa leitura. Aderência é a "
+    "parte da base que já está em ativos do modelo, até o peso do modelo.")
+CONFRONTO_NOTA_TROCA = (
+    "Troca só dentro do mesmo segmento, pela régua do \"Se vender, por "
+    "qual trocar?\": melhor na qualidade e, somando os indicadores de "
+    "cada grupo, não pior no preço nem no risco. O substituto vem do "
+    "Portfólio Global ou, sem equivalente lá, dos pares do ativo fora da "
+    "carteira (esses, só pelas métricas publicadas). A troca só vende "
+    "quando a Inteligência já indica vender, substituir ou reduzir.")
+_TOM_CONCLUSAO = {
+    conf_.MUDAR: "atencao", conf_.PERMANECER: "info", conf_.INCLUIR: "bom",
+    conf_.NAO_INCLUIR: "mudo", conf_.SEM_AVALIACAO: "mudo",
+}
+_TOM_SUBSTITUICAO = {conf_.TROCA: "atencao", conf_.TROCA_GRADUAL: "info"}
+
+
+def pp(x: float | None) -> str:
+    """Diferença em pontos percentuais, com sinal (regra da tela)."""
+    return "—" if x is None else f"{x:+.1f} pp".replace(".", ",")
+
+
+def tom_nota(nota: float | None) -> str:
+    """Mesmas faixas de ``conf_.rotulo_nota``: forte, adequada, frágil."""
+    if nota is None:
+        return "mudo"
+    if nota >= 2.5:
+        return "bom"
+    if nota >= 1.5:
+        return "info"
+    return "atencao"
+
+
+def _qualidade(q: conf_.QualidadeLado) -> dict:
+    if q.nota is None:
+        return {"rotulo": "sem leitura", "nota": None, "tom": "mudo"}
+    return {"rotulo": q.rotulo, "nota": f"{q.nota:.1f}".replace(".", ","),
+            "tom": tom_nota(q.nota)}
+
+
+def _chip(conclusao: str) -> dict:
+    return {"rotulo": conf_.ROTULO_CONCLUSAO[conclusao],
+            "tom": _TOM_CONCLUSAO[conclusao]}
+
+
+def _item_divergencia(d: conf_.Divergencia, pesos: str) -> dict:
+    return {"ticker": d.ticker, "entra": None, "nome": d.nome,
+            "chip": _chip(d.conclusao), "pesos": pesos, "texto": d.texto,
+            "motivos": list(d.motivos or ())}
+
+
+def _item_substituicao(x: conf_.Substituicao) -> dict:
+    entra = (f"{pct(x.peso_modelo_entra)} no modelo"
+             if x.origem == conf_.MODELO else "par do segmento, fora do modelo")
+    return {"ticker": x.sai, "entra": x.entra, "nome": x.nome_entra,
+            "chip": {"rotulo": x.rotulo_modo,
+                     "tom": _TOM_SUBSTITUICAO[x.modo]},
+            "pesos": (f"Sai {x.sai}: {pct(x.peso_real_sai)} da base · entra "
+                      f"{x.entra}: {entra} · mesmo segmento"),
+            "texto": x.texto, "motivos": list(x.motivos or ())}
+
+
+def _item_sem_substituto(x: conf_.SemSubstituto) -> dict:
+    return {"ticker": x.sai, "entra": None, "nome": x.nome_sai,
+            "chip": _chip(conf_.SEM_AVALIACAO), "pesos": None,
+            "texto": x.texto, "motivos": list(x.alternativas or ())}
+
+
+def divergencias_confronto(c: conf_.Confronto) -> dict:
+    n = len(c.divergencias)
+    return {
+        "titulo": f"⚖️ Divergências de peso e o porquê ({n})",
+        "aberta": False,
+        "vazio": (None if c.divergencias else
+                  "Nenhum ativo da sua carteira diverge do modelo em "
+                  f"{conf_.LIMIAR_ATIVO_PP:.0f} pp ou mais."),
+        "itens": [_item_divergencia(
+            d, f"Real {pct(d.peso_real)} · modelo {pct(d.peso_modelo)} · "
+               f"real − modelo {pp(d.diferenca)}") for d in c.divergencias],
+        "subtitulo": None, "itens_extra": [], "notas": [],
+    }
+
+
+def substituicoes_confronto(c: conf_.Confronto) -> dict:
+    n = len(c.substituicoes)
+    vazio = not c.substituicoes and not c.sem_substituto
+    return {
+        "titulo": f"🔁 Substituições sugeridas no mesmo segmento ({n})",
+        "aberta": bool(n),
+        "vazio": ("Nenhum ativo do mesmo segmento supera os da sua "
+                  "carteira: nenhuma troca sugerida." if vazio else None),
+        "itens": [_item_substituicao(x) for x in c.substituicoes],
+        "subtitulo": ("Sem substituto claramente superior no segmento"
+                      if c.sem_substituto else None),
+        "itens_extra": [_item_sem_substituto(x) for x in c.sem_substituto],
+        "notas": [] if vazio else [CONFRONTO_NOTA_TROCA],
+    }
+
+
+def candidatos_confronto(c: conf_.Confronto) -> dict:
+    n = len(c.por_conclusao(conf_.INCLUIR))
+    vazio = not c.candidatos and not c.nao_avaliados
+    notas = []
+    if c.nao_avaliados:
+        notas.append(f"Outros {c.nao_avaliados} ativos do modelo, de peso "
+                     "menor, não foram avaliados nesta tela (só os "
+                     f"{conf_.MAX_AVALIADOS_MODELO} maiores).")
+    return {
+        "titulo": ("➕ Ativos do modelo fora da sua carteira "
+                   f"({n} candidato{'s' if n != 1 else ''})"),
+        "aberta": False,
+        "vazio": "Você já tem todos os ativos do modelo." if vazio else None,
+        "itens": [_item_divergencia(
+            d, f"Peso no modelo {pct(d.peso_modelo)}"
+               + (f" · qualidade {d.qualidade.lower()}" if d.qualidade else ""))
+            for d in c.candidatos],
+        "subtitulo": None, "itens_extra": [], "notas": notas,
+    }
+
+
+def confronto(c: conf_.Confronto, col: Coletor) -> dict:
+    """Sua carteira × carteira recomendada do Portfólio Global: qualidade,
+    aderência, classes e, em seções próprias, as divergências por ativo,
+    as substituições e os candidatos a inclusão. Puro."""
+    out: dict[str, Any] = {"titulo_secao": CONFRONTO_TITULO_SECAO,
+                           "titulo": CONFRONTO_TITULO,
+                           "disponivel": bool(c.disponivel)}
+    col.detalhe(refm.AVISO)
+    if not c.disponivel:
+        col.aviso(f"Confronto com o modelo: {c.motivo or 'Não disponível.'}")
+        return {**out, "texto": "Não disponível."}
+    col.detalhe(conf_.AVISO)
+    alerta = c.carteira.peso_com_alerta
+    out["kpis"] = [
+        {"rotulo": "Qualidade média · sua carteira",
+         "qualidade": _qualidade(c.carteira), "valor": None,
+         "sub": f"Cobertura: {pct(c.carteira.cobertura)} do peso",
+         "tom": tom_nota(c.carteira.nota)},
+        {"rotulo": "Qualidade média · modelo",
+         "qualidade": _qualidade(c.modelo), "valor": None,
+         "sub": f"Cobertura: {pct(c.modelo.cobertura)} do peso",
+         "tom": tom_nota(c.modelo.nota)},
+        {"rotulo": "Peso com alerta eliminatório", "qualidade": None,
+         "valor": pct(alerta),
+         "sub": f"No modelo: {pct(c.modelo.peso_com_alerta)}",
+         "tom": "atencao" if (alerta or 0) > 0 else "bom"},
+        {"rotulo": "Aderência ao modelo", "qualidade": None,
+         "valor": pct(c.aderencia), "sub": "da base já em ativos do modelo",
+         "tom": "info"},
+    ]
+    out["nota_qualidade"] = CONFRONTO_NOTA_QUALIDADE
+    out["qualidade_por_classe"] = [
+        {"rotulo": q.rotulo, "carteira": _qualidade(q.carteira),
+         "modelo": _qualidade(q.modelo)} for q in c.por_classe]
+    out["distribuicao"] = [
+        {"rotulo": k.rotulo, "real": pct(k.real),
+         "modelo": pct(k.alvo_modelo), "estrategia": pct(k.alvo_estrategia),
+         "diferenca": pp(k.diferenca), "acentuada": bool(k.acentuada)}
+        for k in c.classes]
+    out["leituras"] = [{"chip": _chip(k.conclusao), "texto": k.texto}
+                       for k in c.classes_acentuadas]
+    out["avisos"] = list(c.avisos or ())
+    out["nota_base"] = (
+        f"Base dos pesos: {refm.ROTULO_BASE[c.base]}. Divergência acentuada: "
+        f"{conf_.LIMIAR_CLASSE_PP:.0f} pp ou mais na classe, "
+        f"{conf_.LIMIAR_ATIVO_PP:.0f} pp ou mais no ativo.")
+    out["secoes"] = [divergencias_confronto(c), substituicoes_confronto(c),
+                     candidatos_confronto(c)]
+    return out
+
+
+# -- visão geral da carteira (etapa 4g2) --------------------------------------
+# Mesmos textos de ``views.inteligencia_ativos_painel.cartao_resumo``,
+# ``views.inteligencia_ativos.cartao_premissa``, ``cartao_calculos`` e
+# ``_tabela_carteira``. A web não grava o histórico: a comparação "Desde a
+# última análise" vem pronta de quem chama, lida sem escrita.
+
+VISAO_GERAL_TITULO = "📊 Visão geral da carteira"
+RESUMO_TITULO = "Resumo da carteira"
+PREMISSA_TITULO = "Premissa de toda análise"
+CALCULOS_TITULO = "Cálculos da carteira · feitos pelo sistema, não pela IA"
+SEM_ALERTA = "Nenhum limite ou faixa da sua estratégia foi ultrapassado."
+_TOM_STATUS = {calc.ACIMA: "ruim", calc.ABAIXO: "atencao", calc.DENTRO: "bom",
+               calc.SEM_REFERENCIA: "mudo"}
+_TOM_SEVERIDADE = {calc.ALTA: "ruim", calc.MEDIA: "atencao", calc.INFO: "info"}
+_TOM_ACAO = {
+    m.REAVALIAR_TESE: "ruim", m.REDUZIR_CONCENTRACAO: "atencao",
+    m.COMPARAR_ALTERNATIVAS: "atencao", m.REAVALIAR_APORTES: "atencao",
+    m.APORTE_COMPATIVEL: "bom", m.EXPOSICAO_ADEQUADA: "bom", m.MANTER: "info",
+}
+_ROTULO_STATUS = {calc.ACIMA: "acima", calc.ABAIXO: "abaixo",
+                  calc.DENTRO: "na faixa", calc.SEM_REFERENCIA: "sem alvo"}
+
+
+def pct0(x: float | None) -> str:
+    """Percentual sem casa decimal (alvos e limites da estratégia)."""
+    return "—" if x is None else f"{x:.0f}%"
+
+
+def data_br(iso: str | None) -> str:
+    try:
+        return dt.date.fromisoformat((iso or "")[:10]).strftime("%d/%m/%Y")
+    except ValueError:
+        return iso or "—"
+
+
+def resumo_carteira(r: pn.ResumoCarteira, col: Coletor,
+                    comparacao: list[str] | None = None) -> dict:
+    """O "Resumo da carteira": KPIs e os blocos do painel. Puro."""
+    if r.rentabilidade_pct is None:
+        col.aviso("Rentabilidade da carteira sem cotação suficiente")
+    if r.renda_total is None:
+        col.aviso("Renda gerada pela carteira sem proventos disponíveis")
+    col.detalhe(f"Estratégia versão {r.versao_politica}")
+    kpis = [
+        {"rotulo": "Patrimônio total", "valor": moeda(r.patrimonio),
+         "detalhe": (f"investido {moeda(r.total_investido)}"
+                     if r.total_investido else "")},
+        {"rotulo": "Rentabilidade", "valor": pct(r.rentabilidade_pct),
+         "detalhe": (f"resultado {moeda(r.resultado)}"
+                     if r.resultado is not None else "")},
+        {"rotulo": "Renda gerada (12 meses)", "valor": moeda(r.renda_12m),
+         "detalhe": (f"desde o início {moeda(r.renda_total)}"
+                     if r.renda_total is not None else "")},
+        {"rotulo": "Ativos que merecem revisão", "valor": str(len(r.revisao)),
+         "detalhe": ""},
+    ]
+    return {
+        "titulo": RESUMO_TITULO,
+        "kpis": kpis,
+        "alocacao": {
+            "linhas": [{"rotulo": ln.rotulo, "atual": pct(ln.atual),
+                        "alvo": pct0(ln.alvo), "desvio": pp(ln.desvio),
+                        "tom": _TOM_STATUS[ln.status]} for ln in r.alocacao],
+            "fora": (f"Fora das classes da estratégia: {pct(r.fora_da_politica)}"
+                     if r.fora_da_politica else None),
+            "vazio": None if r.alocacao else "Sem alocação-alvo.",
+        },
+        "concentracoes": [{"dimensao": c.dimensao, "chave": c.chave,
+                           "peso": pct(c.peso), "base": c.base}
+                          for c in r.concentracoes],
+        "concentracoes_vazio": (None if r.concentracoes
+                                else "Sem concentração identificada."),
+        "objetivo": r.objetivo, "estrategia": r.estrategia,
+        "horizonte": r.horizonte, "perfil": r.perfil,
+        "cenario": {"texto": r.cenario,
+                    "tom": "atencao" if r.cenario_revisao else "normal",
+                    "revisao": ("Existem mudanças relevantes que podem "
+                                "justificar revisão do cenário."
+                                if r.cenario_revisao else None)},
+        "alertas": [{"tom": _TOM_SEVERIDADE[a.severidade], "texto": a.mensagem}
+                    for a in r.alertas],
+        "alertas_vazio": None if r.alertas else SEM_ALERTA,
+        "eventos": [{"data": data_br(e.data), "ticker": e.ticker,
+                     "rotulo": e.rotulo} for e in r.eventos],
+        "eventos_vazio": (None if r.eventos
+                          else "Nenhum evento com data conhecida à frente."),
+        "revisao": [{"ticker": a.ticker, "rotulo": a.rotulo,
+                     "tom": _TOM_ACAO.get(a.acao, "normal"), "motivo": a.motivo or None}
+                    for a in r.revisao],
+        "revisao_vazio": (None if r.revisao
+                          else "Nenhum ativo pede revisão agora."),
+        "comparacao": list(comparacao or []),
+    }
+
+
+def premissa(ctx: m.ContextoInvestidor, col: Coletor) -> dict:
+    """A estratégia que orienta todas as análises. Puro."""
+    col.detalhe(f"Estratégia versão {ctx.versao_politica}")
+
+    def _rot(chave: str, valor) -> str:
+        return pol.formatar(chave, valor) if valor is not None else "—"
+    return {
+        "titulo": PREMISSA_TITULO,
+        "grade": [
+            {"rotulo": "Objetivo", "valor": _rot("objective", ctx.objetivo)},
+            {"rotulo": "Horizonte", "valor": _rot("time_horizon", ctx.horizonte)},
+            {"rotulo": "Perfil de risco",
+             "valor": _rot("risk_profile", ctx.perfil_risco)},
+            {"rotulo": "Estratégia",
+             "valor": _rot("predominant_strategy", ctx.estrategia)},
+            {"rotulo": "Limite por ativo", "valor": pct0(ctx.limite_por_ativo)},
+            {"rotulo": "Limite por setor", "valor": pct0(ctx.limite_por_setor)},
+        ],
+        "classes": [{"rotulo": rot, "atual": pct(ctx.peso_por_classe.get(c)),
+                     "alvo": f"alvo {pct0(ctx.alocacao_alvo.get(c))}"}
+                    for c, rot in pol.CLASSES],
+        "fora": (f"Fora das classes da política: {pct(ctx.peso_fora_da_politica)}"
+                 if ctx.peso_fora_da_politica else None),
+    }
+
+
+def _faixa_txt(f: calc.Faixa) -> str:
+    return "—" if f.vazia else f"{pct(f.piso)} a {pct(f.teto)}"
+
+
+def calculos(c: calc.Calculos | None, col: Coletor) -> dict | None:
+    """Alocação vs alvo, concentração e alertas: só números do código. Puro."""
+    if c is None:
+        return None
+    alocacao = [
+        {"rotulo": a.rotulo, "atual": pct(a.atual), "alvo": pct0(a.faixa.alvo),
+         "faixa": _faixa_txt(a.faixa), "diferenca": pp(a.diferenca_para_alvo),
+         "overweight": pp(a.overweight), "underweight": pp(a.underweight),
+         "status": _ROTULO_STATUS[a.status], "tom": _TOM_STATUS[a.status]}
+        for a in c.alocacao[calc.DIM_CLASSE]]
+    concentracao = []
+    for dim in calc.DIMENSOES_CONCENTRACAO:
+        k = c.concentracao[dim]
+        if k.peso_da_base <= 0:
+            valor, detalhe = "—", f"sem posições em {k.base}"
+        else:
+            maior = k.maior
+            valor = (f"{maior.chave} {pct(maior.peso)}" if maior
+                     else "não identificado")
+            hhi = ("HHI —" if k.hhi is None else
+                   f"HHI {k.hhi:.2f} · ≈ {k.numero_efetivo:.1f} iguais"
+                   .replace(".", ","))
+            detalhe = f"{hhi} · base {k.base}"
+            if k.cobertura < 99.95:
+                col.aviso(f"Concentração por {calc.ROTULO_DIMENSAO[dim]}: só "
+                          f"{pct(k.cobertura)} da base identificado",
+                          entidade=str(dim))
+        concentracao.append({"rotulo": calc.ROTULO_DIMENSAO[dim],
+                             "valor": valor, "detalhe": detalhe})
+    return {
+        "titulo": CALCULOS_TITULO,
+        "alertas": [{"tom": _TOM_SEVERIDADE[a.severidade], "texto": a.mensagem}
+                    for a in c.alertas],
+        "alertas_vazio": None if c.alertas else SEM_ALERTA,
+        "alocacao": alocacao,
+        "concentracao": concentracao,
+    }
+
+
+def tabela_carteira(analises: Iterable[m.AnaliseAtivo]) -> list[dict]:
+    """A tabela do fim da visão geral, uma linha por ativo. Puro."""
+    return [{"ativo": a.ativo.ticker,
+             "papel": a.papel_principal.rotulo if a.papel_principal else "—",
+             "peso": pct(a.ativo.peso_atual),
+             "classe_vs_alvo": pp(a.faixa.desvio_classe),
+             "acao": a.acao.rotulo, "tom": _TOM_ACAO.get(a.acao.estado, "normal")}
+            for a in analises]
+
+
+def visao_geral(r: pn.ResumoCarteira, ctx: m.ContextoInvestidor, analises,
+                col: Coletor, comparacao: list[str] | None = None) -> dict:
+    """O expander "📊 Visão geral da carteira", na ordem do Streamlit."""
+    return {"titulo": VISAO_GERAL_TITULO,
+            "resumo": resumo_carteira(r, col, comparacao),
+            "premissa": premissa(ctx, col),
+            "calculos": calculos(ctx.calculos, col),
+            "tabela": tabela_carteira(analises)}
 
 
 # -- portão fechado: o onboarding ---------------------------------------------
