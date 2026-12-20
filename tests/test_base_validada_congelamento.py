@@ -87,7 +87,19 @@ def test_impressoes_medem_todo_o_inventario_ate_o_corte(monkeypatch):
     monkeypatch.setattr(K, "_existe", lambda con, t: True)
     imp = K.impressoes(None, CORTE)
     assert set(imp) == set(inventario.POR_NOME)
-    assert all("2026-12-01" in filtro and "NOT" not in filtro for _, filtro in vistos)
+    assert all("NOT" not in filtro for _, filtro in vistos)
+    com_data = {t.nome for t in inventario.TABELAS if t.coluna_data}
+    assert all("2026-12-01" in filtro for f, filtro in vistos if f in com_data)
+    # o mapa de trocas de código também é impresso: troca nova depois da
+    # validação barra o congelamento (achado do Codex no PR #1000)
+    assert dict(vistos)["market.ticker_alias"] == "TRUE"
+
+
+def test_troca_de_codigo_nova_barra_o_congelamento():
+    imp = {t.nome: [1, "0"] for t in inventario.TABELAS}
+    agora = {**imp, "market.ticker_alias": [2, "7"]}
+    with pytest.raises(V.BaseNaoValidada, match="ticker_alias"):
+        K.conferir_impressoes({"impressoes": {"inicio": imp, "fim": imp}}, agora)
 
 
 def test_tabela_ausente_nao_derruba_a_validacao_mas_barra_o_congelamento(monkeypatch):

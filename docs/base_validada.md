@@ -133,7 +133,10 @@ checagem nova que exclui algo sem esse destino faz o congelamento falhar.
 A rodada completa grava no relatório a impressão (linhas e soma até o corte)
 de cada tabela no início e no fim. O congelamento mede de novo, no mesmo
 retrato em que copia, e recusa se a base mudou durante ou depois da
-validação: dado que não foi checado não entra na versão.
+validação: dado que não foi checado não entra na versão. O mapa de trocas de
+código (`market.ticker_alias`), que a checagem de proventos usa, está no
+inventário sem coluna de data: entra inteiro, é impresso e copiado, e uma troca
+gravada depois da validação barra o congelamento.
 O mensal EUA (`market_us.prices_monthly`) é derivado do último pregão de cada
 mês do diário. Dia tirado do diário que é fim de mês tira também esse mês, e o
 mês seguinte vira quebra; quebra de nível no diário marca o mês que a contém.

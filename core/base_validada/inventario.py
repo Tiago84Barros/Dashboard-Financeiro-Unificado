@@ -23,7 +23,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class TabelaEstudo:
     nome: str            # esquema.tabela no armazém local
-    coluna_data: str     # corte da versão
+    coluna_data: str | None  # corte da versão; None: tabela sem data, entra inteira
     chave_ativo: str     # coluna usada nas exclusões (ticker/symbol)
     fonte: str           # de onde o dado vem
     uso: str             # para que os estudos usam
@@ -49,6 +49,13 @@ TABELAS: tuple[TabelaEstudo, ...] = (
                  "fator de retroajuste por desdobramento", True, False),
     TabelaEstudo("market.dividends", "ex_date", "ticker",
                  "brapi (proventos B3 e FII)", "retorno total B3 e FII", True, True),
+    # Mapa de trocas de código (código antigo → atual). Sem data: entra
+    # inteiro e copiado, para o estudo ler o mesmo mapa que a validação usou
+    # na véspera dos proventos; a impressão dele barra o congelamento se uma
+    # troca entrar depois da validação.
+    TabelaEstudo("market.ticker_alias", None, "brapi_symbol",
+                 "curadoria: trocas de código provadas (CVM, B3) e pendentes",
+                 "código antigo → atual na série B3 e nos proventos", True, False),
     # --- FIIs
     TabelaEstudo("market.fii_b3_security_history", "trade_date", "ticker",
                  "COTAHIST da B3, recorte de FIIs", "preço diário de FII",

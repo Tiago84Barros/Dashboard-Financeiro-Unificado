@@ -227,6 +227,14 @@ def test_conferir_versao_serve_a_migracao(monkeypatch):
     assert out["a.a"] == "ok" and out["b.b"].startswith("mudou")
 
 
+def test_tabela_sem_data_entra_inteira_e_ignora_dia_tirado():
+    spec = inventario.POR_NOME["market.ticker_alias"]
+    assert V.filtro_de(spec, date(2026, 12, 1), []) == "TRUE"
+    f = V.filtro_de(spec, date(2026, 12, 1),
+                    [{"chave": "VELH3", "data": "2026-01-02", "acao": "tirar", "motivo": "m"}])
+    assert f == "TRUE"
+
+
 def test_inventario_coerente():
     for t in inventario.TABELAS:
         assert V._IDENT_OK.match(t.nome), t.nome

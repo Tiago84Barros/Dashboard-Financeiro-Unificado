@@ -97,7 +97,8 @@ def filtro_de(tabela_spec, data_corte: date, exclusoes: list[dict]) -> str:
     atravessa é falso.
     """
     col = tabela_spec.coluna_data
-    partes = [f'"{col}" <= DATE \'{data_corte.isoformat()}\'']
+    # tabela sem data (um mapa, como o de trocas de código) entra inteira
+    partes = [f'"{col}" <= DATE \'{data_corte.isoformat()}\''] if col else []
     if tabela_spec.chave_ativo == tabela_spec.coluna_data:
         return " AND ".join(partes)
     k = tabela_spec.chave_ativo
@@ -105,12 +106,12 @@ def filtro_de(tabela_spec, data_corte: date, exclusoes: list[dict]) -> str:
     if chaves:
         partes.append(f'"{k}" NOT IN ({", ".join(_lit(c) for c in chaves)})')
     dias = sorted({(e["chave"], date.fromisoformat(str(e["data"])[:10]))
-                   for e in exclusoes if e.get("data") and e.get("acao") == "tirar"
+                   for e in exclusoes if col and e.get("data") and e.get("acao") == "tirar"
                    and e["chave"] not in chaves})
     if dias:
         valores = ", ".join(f"({_lit(c)}, DATE '{d.isoformat()}')" for c, d in dias)
         partes.append(f'NOT (("{k}", "{col}"::date) IN (VALUES {valores}))')
-    return " AND ".join(partes)
+    return " AND ".join(partes) or "TRUE"
 
 
 def quebras_de(exclusoes: list[dict]) -> pd.DataFrame:
