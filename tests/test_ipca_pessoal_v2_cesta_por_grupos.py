@@ -130,3 +130,36 @@ def test_sql_de_gastos_usa_o_previsto_canonico():
     from core.previstos import sql_realizado
     sql = cg._SQL_GASTOS.format(realizado=sql_realizado("t", "a"))
     assert "'pending'" in sql and "'previsto'" not in sql
+
+
+def test_supermercados_e_compras_ganham_grupo_so_na_v2():
+    from core.ipca_grupos import INDICE_GERAL, grupo_da_categoria
+    from core.ipca_pessoal_v2.cesta_por_grupos import grupo_do_gasto
+
+    mercearia = "Supermercados / Mercearia / Padarias / Lojas de Conveniência"
+    assert grupo_do_gasto(mercearia) == ("Alimentação e bebidas", True)
+    assert grupo_do_gasto("Compras") == ("Artigos de residência", True)
+    assert grupo_do_gasto("Compras / Varejo") == ("Artigos de residência", True)
+    # a regra geral (que a v1 usa) fica como estava
+    assert grupo_da_categoria("Compras") == (INDICE_GERAL, False)
+    assert grupo_da_categoria(mercearia) == (INDICE_GERAL, False)
+    # quem a regra geral já ligava não muda; o que ninguém liga segue fora
+    assert grupo_do_gasto("Mercado") == ("Alimentação e bebidas", True)
+    assert grupo_do_gasto("Financiamento")[1] is False
+
+
+def test_gasto_em_supermercados_e_compras_entra_no_peso():
+    from datetime import date
+
+    from core.ipca_pessoal_v2.cesta_por_grupos import calcular_pesos_reais
+
+    def linha(cat, valor):
+        return {"categoria": cat, "valor": -valor, "tipo": "expense", "account_type": "checking",
+                "source": "manual", "conta_id": "1", "vencimento": date(2026, 3, 1)}
+
+    pesos = calcular_pesos_reais(
+        [linha("Supermercados / Mercearia / Padarias / Lojas de Conveniência", 100),
+         linha("Compras", 50), linha("Compras / Varejo", 25), linha("Financiamento", 999)],
+        date(2026, 12, 21))
+    assert pesos.gasto_por_grupo == {"Alimentação e bebidas": 100.0, "Artigos de residência": 75.0}
+    assert [f.categoria for f in pesos.fora] == ["Financiamento"]
