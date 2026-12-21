@@ -48,6 +48,16 @@ MSG_PESO_IBGE_AUSENTE = (
     "Não dá para repartir o gasto sem inventar peso. Atualize o catálogo e tente de novo.")
 MSG_SEM_GASTO = "Os grupos marcados não têm gasto na janela. Marque outro grupo."
 
+# Categorias que a regra geral (``grupo_da_categoria``, usada também pela v1) não
+# liga a nenhum grupo. Valem só aqui, na v2, e só quando a regra geral não achou.
+GRUPO_SUPERMERCADOS = "Alimentação e bebidas"
+GRUPO_COMPRAS = "Artigos de residência"
+_CATEGORIAS_EXTRAS: dict[str, str] = {
+    "supermercados / mercearia / padarias / lojas de conveniencia": GRUPO_SUPERMERCADOS,
+    "compras": GRUPO_COMPRAS,
+    "compras / varejo": GRUPO_COMPRAS,
+}
+
 _TIPOS_DESPESA = {"expense", "saida", "despesa", "despesas"}
 _TIPOS_FORA = {"investment", "investimento", "investimentos", "transfer", "transferencia", "transferencias"}
 
@@ -108,6 +118,15 @@ def _sem_fatura_em_dobro(linhas: list[Mapping]) -> list[Mapping]:
                     and chave(linha) in com_csv)]
 
 
+def grupo_do_gasto(nome: str) -> tuple[str, bool]:
+    """Grupo do IPCA da categoria: a regra geral primeiro, depois as extras da v2."""
+    grupo, definido = grupo_da_categoria(nome)
+    if definido and grupo != INDICE_GERAL:
+        return grupo, True
+    extra = _CATEGORIAS_EXTRAS.get(normalizar(nome))
+    return (extra, True) if extra else (grupo, definido)
+
+
 def calcular_pesos_reais(linhas: Iterable[Mapping], hoje: date, meses: int = MESES_JANELA) -> PesosReais:
     """Gasto por grupo do IPCA a partir dos lançamentos. Função pura.
 
@@ -137,7 +156,7 @@ def calcular_pesos_reais(linhas: Iterable[Mapping], hoje: date, meses: int = MES
         if cat == CATEGORIA_A_REVISAR:
             fora[(nome, MOTIVO_A_REVISAR)] += -valor
             continue
-        grupo, definido = grupo_da_categoria(nome)
+        grupo, definido = grupo_do_gasto(nome)
         if not definido or grupo == INDICE_GERAL:
             fora[(nome, MOTIVO_SEM_GRUPO)] += -valor
             continue
