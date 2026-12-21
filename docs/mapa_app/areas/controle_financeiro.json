@@ -329,7 +329,7 @@
     {
       "nome": "Cartão de Crédito",
       "resumo": "Análise da fatura, parcelas, tarifas e IA",
-      "explicacao": "Painel da fatura do cartão. No alto fica a fatura do mês: quanto você comprou e como isso se compara com a fatura anterior e com a média dos últimos 12 meses. Logo abaixo, para onde foi o dinheiro, o que já está comprometido em parcelas e os pontos de atenção. O resto (lançamentos, gráficos, parcelas, tarifas, evolução, resumo completo e o assistente de IA) fica em gavetas de abrir e fechar, na seção 'Detalhes da fatura'. Os dados vêm das faturas importadas em Configurações → Atualização de dados → Controle Financeiro; sem nenhuma fatura, a aba mostra só um aviso pedindo a importação.",
+      "explicacao": "Painel da fatura do cartão. No alto fica a fatura do mês: quanto você comprou e como isso se compara com a fatura anterior e com a média dos últimos 12 meses. Logo abaixo, para onde foi o dinheiro, o que já está comprometido em parcelas e os pontos de atenção. O resto (lançamentos, gráficos, parcelas, tarifas, evolução, resumo completo e o assistente de IA) fica em gavetas de abrir e fechar, na seção 'Detalhes da fatura'. Os dados vêm das faturas importadas em Configurações → Atualização de dados → Controle Financeiro e também das compras do cartão que o banco envia pelo Open Finance. Quando as duas origens trazem o mesmo vencimento da mesma conta, vale a fatura importada, e nada é contado em dobro. Sem fatura importada e sem compra do Open Finance, a aba mostra só um aviso pedindo a importação.",
       "so_admin": false,
       "fonte": "views/controle_financeiro.py:3328",
       "filhos": [
