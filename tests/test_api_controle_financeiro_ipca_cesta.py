@@ -301,7 +301,8 @@ def _cat_retro():
 
     from core.ipca_pessoal_v2.catalogo import CatalogoIpca, ItemCatalogo
     itens = {}
-    for mes in (date(2026, 9, 1), date(2026, 10, 1)):
+    for k in range(12):  # 11/2025 a 10/2026
+        mes = date(2025 + (10 + k) // 12, (10 + k) % 12 + 1, 1)
         itens[(mes, "7169")] = ItemCatalogo("7169", "Índice geral", None, "indice_geral", Decimal(100), Decimal("1"), mes)
         itens[(mes, "1")] = ItemCatalogo("1", "Educação", "7169", "grupo", Decimal(50), Decimal("2"), mes)
     return CatalogoIpca(itens=itens)
@@ -324,10 +325,10 @@ def gastos_retro(monkeypatch):
 def test_retrospectiva_com_gasto(gastos_retro):
     r = ipca.montar_retrospectiva(HOJE_G)
     assert r["estado"] == "ok" and r["aviso"]
-    assert r["janela"] == {"inicio": "2026-09-01", "fim": "2026-10-01"}
-    assert r["pessoal"] == pytest.approx(1.02 ** 2 - 1) and r["oficial"] == pytest.approx(1.01 ** 2 - 1)
+    assert r["janela"] == {"inicio": "2025-11-01", "fim": "2026-10-01"}
+    assert r["pessoal"] == pytest.approx(1.02 ** 12 - 1) and r["oficial"] == pytest.approx(1.01 ** 12 - 1)
     assert r["diferenca"] == pytest.approx(r["pessoal"] - r["oficial"])
-    assert r["grupos"] == [{"nome": "Educação", "peso": 1.0, "variacao": pytest.approx(1.02 ** 2 - 1)}]
+    assert r["grupos"] == [{"nome": "Educação", "peso": 1.0, "variacao": pytest.approx(1.02 ** 12 - 1)}]
     assert r["serie"][-1]["pessoal"] == r["pessoal"]
     assert gastos_retro[0] == DONO  # leu como o dono
 

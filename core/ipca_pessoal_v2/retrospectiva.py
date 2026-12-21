@@ -62,19 +62,15 @@ def _variacoes_dos_grupos(catalogo: CatalogoIpca) -> dict[str, dict[date, Fracti
     return saida
 
 
-def _acumular(variacoes: list[Fraction | None]) -> Fraction | None:
-    nivel = Fraction(1)
-    for v in variacoes:
-        if v is None:
-            return None
-        nivel *= 1 + v / 100
-    return nivel - 1
-
-
 def calcular_retrospectiva(catalogo: CatalogoIpca, pesos: PesosReais, meses: int = MESES) -> Retrospectiva:
-    """Índice de Laspeyres por grupo, com o peso real, nos últimos ``meses`` do catálogo."""
-    competencias = list(catalogo.competencias())[-meses:]
-    if not competencias:
+    """Laspeyres por grupo, com o peso real, nos ``meses`` meses corridos que terminam no último do catálogo.
+
+    A janela é de calendário: mês que o catálogo não publicou anula o acumulado dali em
+    diante (``None``), nunca é pulado. O peso é o do gasto, aplicado ao preço acumulado
+    de cada grupo: ``sum(peso_g * relativo_g) - 1``, a mesma conta da tabela por grupo.
+    """
+    publicadas = list(catalogo.competencias())
+    if not publicadas:
         raise criacao.CestaInvalida(criacao.MSG_SEM_COMPETENCIAS)
     com_gasto = {g: v for g, v in pesos.gasto_por_grupo.items() if v > 0}
     if not com_gasto:
@@ -85,22 +81,29 @@ def calcular_retrospectiva(catalogo: CatalogoIpca, pesos: PesosReais, meses: int
     total = sum(Fraction(str(v)) for v in com_gasto.values())
     peso = {g: Fraction(str(v)) / total for g, v in com_gasto.items()}
 
+    ultimo = max(publicadas)
+    competencias = [criacao.somar_meses(ultimo, -k) for k in range(meses - 1, -1, -1)]
+    existentes = set(publicadas)
+
+    relativo = {g: Fraction(1) for g in peso}  # preço acumulado de cada grupo (None se faltou mês)
+    rel: dict[str, Fraction | None] = dict(relativo)
     serie_pessoal: list[Fraction | None] = []
-    nivel: Fraction | None = Fraction(1)
     for comp in competencias:
-        mes: Fraction | None = Fraction(0)
-        for g, p in peso.items():
+        for g in peso:
             v = var[g].get(comp)
-            if v is None:
-                mes = None
-                break
-            mes += p * v
-        nivel = None if nivel is None or mes is None else nivel * (1 + mes / 100)
-        serie_pessoal.append(None if nivel is None else nivel - 1)
-    oficiais = serie_oficial(catalogo, competencias)
+            rel[g] = None if rel[g] is None or comp not in existentes or v is None else rel[g] * (1 + v / 100)
+        serie_pessoal.append(None if any(r is None for r in rel.values()) else sum(peso[g] * rel[g] for g in peso) - 1)
+
+    oficiais_pub = serie_oficial(catalogo, [c for c in competencias if c in existentes])
+    por_mes = dict(zip([c for c in competencias if c in existentes], oficiais_pub))
+    oficiais: list[Fraction | None] = []
+    furo = False
+    for comp in competencias:
+        furo = furo or comp not in existentes
+        oficiais.append(None if furo else por_mes[comp])
 
     grupos = tuple(
-        GrupoRetrospectiva(g, p, _acumular([var[g].get(c) for c in competencias]))
+        GrupoRetrospectiva(g, p, None if rel[g] is None else rel[g] - 1)
         for g, p in sorted(peso.items(), key=lambda kv: -kv[1])
     )
     return Retrospectiva(
