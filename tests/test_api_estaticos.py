@@ -84,6 +84,25 @@ def test_sem_build_avisa_em_vez_de_quebrar(tmp_path):
     assert c.get("/api/ping").status_code == 200
 
 
+def test_api_que_sobe_com_o_dist_esvaziado_serve_os_assets_depois(tmp_path):
+    # O build em paralelo esvazia o dist; a API pode subir bem nessa hora.
+    c = TestClient(_app(tmp_path / "dist"))
+    assert c.get("/assets/index-abc123.js").status_code == 404
+    _dist(tmp_path / "dist")
+    r = c.get("/assets/index-abc123.js")
+    assert r.status_code == 200
+    assert r.text == "console.log(1)"
+    assert r.headers["cache-control"] == estaticos.CACHE_ASSETS
+
+
+def test_assets_que_somem_no_build_dao_404_e_voltam(tmp_path):
+    c = TestClient(_app(_dist(tmp_path)))
+    (tmp_path / "assets").rename(tmp_path / "fora")
+    assert c.get("/assets/index-abc123.js").status_code == 404
+    (tmp_path / "fora").rename(tmp_path / "assets")
+    assert c.get("/assets/index-abc123.js").status_code == 200
+
+
 def test_cabecalhos_de_seguranca_em_toda_resposta(tmp_path):
     c = TestClient(_app(_dist(tmp_path)))
     for caminho in ("/", "/assets/index-abc123.js", "/api/ping", "/api/nao-existe"):

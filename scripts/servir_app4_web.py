@@ -21,8 +21,9 @@ O que este supervisor faz, nesta ordem:
 Com uma tela já gerada, os passos 3 e 4 correm em paralelo: a API sobe na hora
 com a tela antiga, e a nova entra no ar quando fica pronta. Em 21/12/2026 um
 ``npm ci`` de 15 minutos segurou a API, e o endereço público respondeu 502 esse
-tempo todo. Sem tela nenhuma (primeira instalação), a API ainda espera: ela só
-liga ``/assets`` se a pasta existir quando sobe (``api/estaticos.py``).
+tempo todo. O build esvazia o ``dist`` por um instante; ``api/estaticos.py``
+aceita a pasta ausente e volta a servi-la sem reiniciar. Sem tela nenhuma
+(primeira instalação), a API ainda espera: não há o que mostrar antes do build.
 
 Nunca imprime valores do ``.env``.
 """

@@ -192,7 +192,7 @@ def test_com_tela_antiga_a_api_sobe_sem_esperar_o_npm(tmp_path, monkeypatch):
 
 
 def test_sem_tela_a_api_espera_o_primeiro_build(tmp_path, monkeypatch):
-    # A API só liga /assets se a pasta existir quando ela sobe (api/estaticos.py).
+    # Sem tela anterior não há o que mostrar enquanto o build corre.
     web = _front(tmp_path, com_build=False)
 
     def rodar(eventos, comando, pasta, log):
