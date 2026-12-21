@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import io
 import logging
+import math
 import re
 import unicodedata
 from collections import Counter
@@ -245,7 +246,14 @@ def _data(row: pd.Series, coluna: str) -> date | None:
 
 def _numero(row: pd.Series, coluna: str) -> float | None:
     bruto = _celula(row, coluna)
-    return to_float_br(bruto) if bruto else None
+    if not bruto:
+        return None
+    numero = to_float_br(bruto)
+    # "NaN" e "inf" passam pelo to_float_br e pelas comparações com zero; no
+    # Postgres, NaN em coluna numeric contamina todo total que a soma.
+    if numero is not None and not math.isfinite(numero):
+        raise ValueError(f"{coluna} não é um número")
+    return numero
 
 
 def _transacao(row: pd.Series) -> dict:
@@ -461,7 +469,11 @@ def _gravar_proventos(
         })
     summary["incomes_imported"] += batch_insert_dividends(conn, novas)
     if aplicada_083:
-        ajustar_quantidades_dividendos(conn, novas + ja_gravadas)
+        # O ajuste completa a quantidade de proventos já gravados por outra
+        # fonte: sem linha nova, o cache ainda precisa ser limpo.
+        summary["_dividendos_ajustados"] = ajustar_quantidades_dividendos(
+            conn, novas + ja_gravadas,
+        ) or 0
 
 
 def _iso(valor: Any) -> str:
@@ -620,6 +632,9 @@ def importar_csv(
 
     if tipo == "operacoes" and summary["transactions_imported"]:
         _recalcular_carteira(engine, owner, summary)
-    if summary["transactions_imported"] or summary["incomes_imported"]:
+    if (
+        summary["transactions_imported"] or summary["incomes_imported"]
+        or summary.get("_dividendos_ajustados")
+    ):
         _limpar_caches(tipo)
     return finalize_summary(summary)

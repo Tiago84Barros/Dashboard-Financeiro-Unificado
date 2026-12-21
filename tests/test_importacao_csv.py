@@ -247,6 +247,25 @@ def test_linha_invalida_nomeia_a_linha_sem_copiar_o_conteudo(banco):
     assert "Segredo" not in " ".join(resumo["errors"])
 
 
+@pytest.mark.parametrize("bruto", ["NaN", "inf", "-Infinity"])
+def test_numero_nao_finito_e_recusado_na_linha(banco, bruto):
+    linhas = [
+        dict(_TRANSACOES[0], valor=bruto),
+        _TRANSACOES[1],
+    ]
+    resumo = imp.importar_csv("transacoes", _df(linhas), simular=True, engine=banco)
+    assert resumo["errors"] == ["Linha 2: valor não é um número"]
+    assert resumo["linhas_validas"] == 1
+
+    ops = [dict(_OPERACOES[0], preco_unitario=bruto)]
+    resumo = imp.importar_csv("operacoes", _df(ops), simular=True, engine=banco)
+    assert resumo["errors"] == ["Linha 2: preco_unitario não é um número"]
+
+    prov = [dict(_PROVENTOS[0], quantidade=bruto)]
+    resumo = imp.importar_csv("proventos", _df(prov), simular=True, engine=banco)
+    assert resumo["errors"] == ["Linha 2: quantidade não é um número"]
+
+
 def test_simular_nao_grava(banco):
     resumo = imp.importar_csv("transacoes", _df(_TRANSACOES), simular=True, engine=banco)
 
@@ -404,6 +423,18 @@ def test_reimportar_proventos_nao_duplica(banco):
     assert segundo["incomes_imported"] == 0
     assert segundo["duplicates_skipped"] == 2
     assert _contar(banco, "dividends") == 2
+
+
+def test_ajuste_de_quantidade_sem_linha_nova_limpa_o_cache(banco, monkeypatch):
+    """Provento já gravado que só ganha a quantidade: a tela não pode atrasar."""
+    imp.importar_csv("proventos", _df(_PROVENTOS), simular=False, engine=banco)
+    banco.caches.clear()
+    monkeypatch.setattr(imp, "migracao_083_aplicada", lambda e: True)
+    monkeypatch.setattr(imp, "ajustar_quantidades_dividendos", lambda conn, linhas: 1)
+    segundo = imp.importar_csv("proventos", _df(_PROVENTOS), simular=False, engine=banco)
+
+    assert segundo["incomes_imported"] == 0
+    assert banco.caches == ["proventos"]
 
 
 def test_provento_sem_quantidade_antes_da_083_nao_grava(banco, monkeypatch):
