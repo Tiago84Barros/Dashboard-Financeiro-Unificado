@@ -1063,6 +1063,34 @@ def _confianca_pessoal(engine, secao: str, tabela: str, col_data: str,
     return ConfiancaSecao(secao, tuple(comps), None, tuple(notas))
 
 
+def _notas_fonte_cartao(engine=None) -> list[str]:
+    """Aba Cartao de Credito: a compra vem da fatura importada (csv) e, desde
+    dez/2026, tambem do Open Finance (source='open_banking'). Quando as duas
+    origens trazem o mesmo vencimento da mesma conta, vale o csv. A nota diz
+    de onde veio o dado e o limite dele; nao entra no calculo da nota."""
+    from core.database import get_engine
+    try:
+        eng = engine or get_engine()
+        with eng.connect() as conn:
+            ob = int(_scalar(conn, """
+                SELECT count(*) FROM transactions t
+                JOIN accounts a ON a.id = t.account_id
+                WHERE a.type = 'credit_card' AND t.source = 'open_banking'""")
+                or 0)
+            dias = _dias_desde(_scalar(conn, """
+                SELECT max(t.due_date) FROM transactions t
+                JOIN accounts a ON a.id = t.account_id
+                WHERE a.type = 'credit_card' AND t.source = 'open_banking'"""))
+    except Exception as exc:  # noqa: BLE001
+        return [f"cartao via Open Finance nao medido: {type(exc).__name__}"]
+    if not ob:
+        return ["cartao: so fatura importada (nenhuma compra via Open Finance)"]
+    return [f"cartao: {ob} compras via Open Finance alem da fatura importada; "
+            f"ultima ha {dias} dias. O banco pode atrasar a compra e nao traz "
+            "parcelas futuras; com as duas origens no mesmo vencimento, vale "
+            "a fatura importada"]
+
+
 def confianca_controle_financeiro(engine=None) -> ConfiancaSecao:
     """Duas fontes independentes por decisao de projeto: o lancamento manual
     (fluxo do mes) e o extrato bancario importado. Medir so a primeira daria
@@ -1119,6 +1147,7 @@ def confianca_controle_financeiro(engine=None) -> ConfiancaSecao:
     except Exception as exc:  # noqa: BLE001
         comps.append(Componente("Extrato importado", None, 0.20,
                                 f"nao medido: {type(exc).__name__}"))
+    notas.extend(_notas_fonte_cartao(engine))
     comps.extend(_componente_saldo_conferido(engine, notas))
     comps.extend(_componente_previstos_em_dia(engine, notas))
     comps.extend(_componente_ipca_grupos(notas))
