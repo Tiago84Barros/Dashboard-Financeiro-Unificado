@@ -155,7 +155,8 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
     """Toda escrita da API exige o token e está listada aqui: um POST novo falha
     até ser conferido (chats e, desde 13/12/2026, as abas Geral, Segurança, Dados de
     mercado, Banco de dados e Importação de Configurações, a Estratégia de
-    Investimentos e a restauração da carteira-modelo)."""
+    Investimentos e a restauração da carteira-modelo; desde 21/12/2026, a
+    importação de planilha CSV/Excel)."""
     escritas = []
     for roteador in main.ROTEADORES:
         for rota in roteador.routes:
@@ -228,6 +229,8 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/configuracoes/importacao/cnpj/conciliacao",
                                 "/api/configuracoes/importacao/cnpj/importar",
                                 "/api/configuracoes/importacao/cnpj/previa",
+                                "/api/configuracoes/importacao/csv/importar",
+                                "/api/configuracoes/importacao/csv/simular",
                                 "/api/configuracoes/importacao/extrato/conciliacao",
                                 "/api/configuracoes/importacao/extrato/importar",
                                 "/api/configuracoes/importacao/extrato/previa",

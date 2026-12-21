@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import data_pipeline.market.normalize as nz
 
@@ -178,11 +178,16 @@ def test_dividend_rows_classe_mista():
 def test_metric_rows_dy_spot_guard():
     # DY spot (consenso brapi) some quando excede 1,5x a soma própria 12m
     # pós-dedup — em multi-classe o consenso soma as classes e infla ~2x.
+    # Datas relativas a hoje: com data fixa o provento saía da janela de 12m
+    # com o passar do tempo e o teste quebrava sozinho (21/12/2026).
+    hoje = datetime.now(timezone.utc).date()
+    pago = (hoje - timedelta(days=60)).isoformat()
+    data_com = (hoje - timedelta(days=69)).isoformat()
     q = {"symbol": "CEBR5", "regularMarketPrice": 26.0,
          "defaultKeyStatistics": {"dividendYield": 0.33},
          "dividendsData": {"cashDividends": [
-             {"paymentDate": "2025-12-19T03:00:00.000Z",
-              "lastDatePrior": "2025-12-10T03:00:00.000Z",
+             {"paymentDate": f"{pago}T03:00:00.000Z",
+              "lastDatePrior": f"{data_com}T03:00:00.000Z",
               "rate": 4.0, "label": "DIVIDENDO", "remarks": ""},
          ]}}
     # própria 12m = 4.0/26 ≈ 0.154; brapi 0.33 > 1.5x → descartado

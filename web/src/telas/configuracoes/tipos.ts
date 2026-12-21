@@ -505,3 +505,47 @@ export interface ArquivoRecusado { arquivo: string; abas: string[] }
 export interface RespostaLote { resumo: ResumoInvestimento | null; por_arquivo: ArquivoDoLote[]; recusados: ArquivoRecusado[] }
 export interface RespostaNomad { resumo: ResumoInvestimento }
 export interface RespostaRecalculo { ok: boolean; mensagem: string; recalculo: RecalculoCarteira | null }
+
+// -- 🔁 Atualização de dados → 📄 Planilha (CSV/Excel genérico) ----------------------
+
+export type TipoPlanilha = "transacoes" | "operacoes" | "proventos"
+
+export interface TipoPlanilhaTela {
+  chave: TipoPlanilha
+  rotulo: string
+  obrigatorias: string[]
+  opcionais: string[]
+  /** Valores aceitos na coluna `tipo`. */
+  valores_tipo: string[]
+  /** O modelo para baixar, em CSV com ponto e vírgula e dados fictícios. */
+  modelo_csv: string
+}
+
+export interface PlanilhaTela {
+  tipos: TipoPlanilhaTela[]
+  extensoes: string[]
+  linhas_maximas: number
+  tamanho_maximo: number
+  tem_dono: boolean
+}
+
+/** O resumo de `core.importacao_csv.importar_csv`, mascarado. */
+export interface ResumoPlanilha {
+  status: StatusImportacao
+  simulado: boolean
+  linhas_validas: number
+  transactions_imported: number
+  incomes_imported: number
+  duplicates_skipped: number
+  rows_skipped: number
+  gravadas: number
+  avisos: string[]
+  avisos_total: number
+  /** Problemas por linha ("Linha N: motivo"), sem o conteúdo da linha. */
+  erros: string[]
+  erros_total: number
+}
+
+export interface PreviaPlanilha { colunas: string[]; linhas: string[][]; total: number }
+
+export interface RespostaPlanilha { resumo: ResumoPlanilha; previa?: PreviaPlanilha }

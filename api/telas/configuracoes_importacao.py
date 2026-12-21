@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api import configuracoes_cnpj as cnpj
+from api import configuracoes_csv as csv_
 from api import configuracoes_extrato as ext
 from api import configuracoes_importacao as imp
 from api import configuracoes_investimentos as inv
@@ -250,3 +251,26 @@ def investimentos_nomad(corpo: InvestimentosNomad) -> dict[str, Any]:
 @router.post("/investimentos/recalcular", dependencies=[Depends(exigir_token)])
 def investimentos_recalcular(corpo: Recalcular) -> dict[str, Any]:
     return _rodar(inv.recalcular)
+
+
+# ── Importar arquivo (CSV/Excel genérico) ────────────────────────────────────
+class ArquivoCsv(Corpo):
+    #: Que dado o arquivo traz: receitas e despesas, operações ou proventos.
+    tipo: Literal["transacoes", "operacoes", "proventos"]
+    nome: Nome
+    conteudo: Conteudo
+
+
+@router.get("/csv")
+def csv_contexto() -> dict[str, Any]:
+    return _rodar(csv_.contexto)
+
+
+@router.post("/csv/simular", dependencies=[Depends(exigir_token)])
+def csv_simular(corpo: ArquivoCsv) -> dict[str, Any]:
+    return _rodar(lambda: csv_.simular(corpo.tipo, corpo.nome, corpo.conteudo))
+
+
+@router.post("/csv/importar", dependencies=[Depends(exigir_token)])
+def csv_importar(corpo: ArquivoCsv) -> dict[str, Any]:
+    return _rodar(lambda: csv_.importar(corpo.tipo, corpo.nome, corpo.conteudo))

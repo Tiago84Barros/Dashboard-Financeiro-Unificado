@@ -1974,7 +1974,8 @@ FLOW_CONFIGURACOES = FlowSpec(
         ("Preferências", ("cfg_tema", "cfg_secoes", "cfg_categorias", "cfg_orcamento",
                           "cfg_trocar_usuario", "cfg_memoria_llm")),
         ("Diagnóstico", ("cfg_confianca", "cfg_restricoes", "cfg_mercado", "cfg_banco")),
-        ("Entrada de arquivo", ("cfg_fatura", "cfg_extrato", "cfg_carteira", "cfg_cnpj")),
+        ("Entrada de arquivo", ("cfg_fatura", "cfg_extrato", "cfg_carteira", "cfg_cnpj",
+                                "cfg_planilha")),
         ("Segurança", ("cfg_conta", "cfg_sessao", "cfg_usuarios", "cfg_logados",
                        "cfg_excluir_conta")),
         ("Referência", ("cfg_mapa", "cfg_documentacao")),
@@ -2207,6 +2208,22 @@ FLOW_CONFIGURACOES = FlowSpec(
                 "Alimenta a seção Controle CNPJ, nunca o financeiro pessoal",
             ),
             "Sub-aba própria porque o destino é outro: as tabelas da empresa.",
+        ),
+        "cfg_planilha": _node(
+            "cfg_planilha", "Planilha própria (CSV/Excel)", "Entrada de arquivo",
+            "Importa uma planilha sua com receitas e despesas, operações de compra e venda "
+            "ou proventos. Mostra as colunas de cada tipo e oferece um modelo; 'Simular' "
+            "confere linha a linha sem gravar, e 'Importar' pede confirmação.",
+            (
+                "Aba 🔁 Atualização de dados › 📄 Planilha",
+                "CSV ou XLSX, até 5 MB e 5.000 linhas",
+                "Receitas e despesas vão para a conta corrente; operações e proventos, "
+                "para a carteira",
+                "core/importacao_csv.py::importar_csv, o mesmo do app antigo",
+            ),
+            "Até 21/12/2026 esta importação gravava em tabelas antigas que nenhuma tela lia: "
+            "o arquivo entrava e não aparecia em lugar nenhum. Agora grava nas mesmas tabelas "
+            "das outras entradas e ganha chave própria, então reenviar não duplica.",
         ),
         "cfg_carteira": _node(
             "cfg_carteira", "Arquivos da carteira", "Entrada de arquivo",

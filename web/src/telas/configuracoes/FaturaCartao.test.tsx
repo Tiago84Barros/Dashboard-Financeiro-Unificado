@@ -215,16 +215,19 @@ describe("Fatura do cartão", () => {
 })
 
 describe("Atualização de dados", () => {
-  it("tem as três subabas do Streamlit e todas gravam pela web", async () => {
+  it("tem as subabas do Streamlit mais a Planilha, e todas gravam pela web", async () => {
     mockarGravacao({ fatura: tela, extrato: { bancos: ["Banco Teste"], mock: false, aviso_mock: null,
       tamanho_maximo: 1024, conferencias: [] }, cnpj: { extensoes: ["ofx"], mock: false, aviso_mock: null,
       tamanho_maximo: 1024 }, investimentos: {
       lotes: { b3: { titulo: "📊 B3", explicacao: "B3.", extensoes: ["xlsx"], tipos: [] },
                tesouro: { titulo: "🏦 Tesouro", explicacao: "Tesouro.", extensoes: ["xlsx"], tipos: [] } },
       nomad: { titulo: "🌎 Nomad", explicacao: "Nomad.", extensoes: ["pdf"] }, tem_dono: true,
-      tamanho_maximo: 1024, total_maximo: 4096, max_arquivos_lote: 60, max_arquivos_nomad: 300 } }, () => ({ corpo: {} }))
+      tamanho_maximo: 1024, total_maximo: 4096, max_arquivos_lote: 60, max_arquivos_nomad: 300 },
+      csv: { tipos: [{ chave: "transacoes", rotulo: "Transações", obrigatorias: ["descricao"], opcionais: [],
+             valores_tipo: ["receita"], modelo_csv: "descricao\n" }], extensoes: ["csv"], linhas_maximas: 5000,
+             tamanho_maximo: 1024, tem_dono: true } }, () => ({ corpo: {} }))
     render(<AtualizacaoApp />)
-    expect(screen.getAllByRole("tab").map((a) => a.getAttribute("aria-label"))).toEqual(["💳 Controle Financeiro", "📈 Investimentos", "🏢 CNPJ"])
+    expect(screen.getAllByRole("tab").map((a) => a.getAttribute("aria-label"))).toEqual(["💳 Controle Financeiro", "📈 Investimentos", "🏢 CNPJ", "📄 Planilha"])
     expect(await screen.findByText("Fatura do cartão")).toBeInTheDocument()
     expect(screen.getByText("Extrato bancário")).toBeInTheDocument()
     expect(await screen.findByLabelText("Arquivo PDF do extrato")).toBeInTheDocument()
@@ -233,6 +236,8 @@ describe("Atualização de dados", () => {
     fireEvent.click(screen.getByRole("tab", { name: "📈 Investimentos" }))
     expect(await screen.findByLabelText("Arquivos — 📊 B3")).toBeInTheDocument()
     expect(screen.getByText("Arquivos da carteira")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("tab", { name: "📄 Planilha" }))
+    expect(await screen.findByLabelText("Arquivo da planilha")).toBeInTheDocument()
     expect(screen.queryByText(/continua no app Streamlit/)).not.toBeInTheDocument()
   })
 })
