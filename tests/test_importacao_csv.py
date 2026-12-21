@@ -93,8 +93,9 @@ def banco(monkeypatch):
         imp, "_recalcular_carteira",
         lambda engine, owner, summary: recalculos.append(owner),
     )
-    monkeypatch.setattr(imp, "_limpar_caches_do_controle", lambda: None)
+    monkeypatch.setattr(imp, "_limpar_caches", lambda tipo: engine.caches.append(tipo))
     engine.recalculos = recalculos
+    engine.caches = []
     return engine
 
 
@@ -157,6 +158,7 @@ def test_transacoes_vao_para_transactions_na_conta_corrente(banco):
     assert {r.source for r in linhas} == {"import"}
     assert [float(r.amount) for r in linhas] == [-100.0, 5000.0, -8.5, -8.5]
     assert [r.type for r in linhas] == ["expense", "income", "expense", "expense"]
+    assert banco.caches == ["transacoes"]
 
 
 def test_reimportar_transacoes_nao_duplica_e_mantem_repeticao_legitima(banco):
@@ -272,6 +274,7 @@ def test_reimportar_operacoes_nao_duplica(banco):
     assert segundo["duplicates_skipped"] == 3
     assert _contar(banco, "investment_transactions") == 3
     assert banco.recalculos == [_DONO]
+    assert banco.caches == ["operacoes"]  # nada novo, nada a limpar
 
 
 def test_operacao_com_quantidade_zero_e_recusada(banco):
@@ -310,6 +313,8 @@ def test_proventos_vao_para_dividends_e_sem_quantidade_fica_sem(banco):
     fii = linhas["ativo-DDDD11"]
     assert fii.type == "reit_income"
     assert fii.quantity is None and fii.amount_per_unit is None
+    # Proventos também ficam no cache da Carteira: sem limpar, a tela atrasa.
+    assert banco.caches == ["proventos"]
 
 
 def test_reimportar_proventos_nao_duplica(banco):

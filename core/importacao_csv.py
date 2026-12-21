@@ -505,11 +505,22 @@ def _recalcular_carteira(engine, owner: str, summary: dict) -> None:
         )
 
 
-def _limpar_caches_do_controle() -> None:
-    try:
-        from core import controle
+def _limpar_caches(tipo: str) -> None:
+    """Tira do cache o que a gravação mudou, como as outras importações.
 
-        controle._clear_controle_caches()
+    Transações: os caches do Controle Financeiro. Operações e proventos: o
+    ``st.cache_data.clear()`` da importação de investimentos, porque a
+    Carteira e os Proventos ficam minutos no cache deste processo.
+    """
+    try:
+        if tipo == "transacoes":
+            from core import controle
+
+            controle._clear_controle_caches()
+        else:
+            import streamlit as st
+
+            st.cache_data.clear()
     except Exception as exc:  # noqa: BLE001 - cache é conveniência
         _log.warning("importacao_csv: cache não limpo (%s)", type(exc).__name__)
 
@@ -589,8 +600,8 @@ def importar_csv(
         summary["status"] = "failed"
         return finalize_summary(summary)
 
-    if tipo == "transacoes" and summary["transactions_imported"]:
-        _limpar_caches_do_controle()
     if tipo == "operacoes" and summary["transactions_imported"]:
         _recalcular_carteira(engine, owner, summary)
+    if summary["transactions_imported"] or summary["incomes_imported"]:
+        _limpar_caches(tipo)
     return finalize_summary(summary)
