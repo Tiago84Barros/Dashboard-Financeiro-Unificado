@@ -49,6 +49,11 @@ def grupos() -> dict[str, Any]:
     return _rodar(ipca.montar_grupos)
 
 
+@router.get("/retrospectiva")
+def retrospectiva() -> dict[str, Any]:
+    return _rodar(ipca.montar_retrospectiva)
+
+
 class NovaCestaGrupos(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

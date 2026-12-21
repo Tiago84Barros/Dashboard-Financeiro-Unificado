@@ -9,6 +9,7 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { mesAno, percentualDeFracao, pontosPercentuais } from "@/lib/format"
 import { buscarIpcaPessoalV2 } from "./api"
 import { CriarCestaIpca } from "./CriarCestaIpca"
+import { RetrospectivaIpca } from "./RetrospectivaIpca"
 import type { IpcaPessoalV2 as Dados } from "./tipos"
 
 const mudo = { color: "var(--texto-suave)" } as const
@@ -81,6 +82,7 @@ export function IpcaPessoalV2() {
         <p className="text-xs" style={mudo}>A inflação da sua cesta declarada de subitens, medida pelo método Laspeyres puro com variações oficiais do IBGE.</p>
       </header>
       <CarregaDados chave={String(versao)} buscar={buscarIpcaPessoalV2}>{(d) => <Corpo d={d} />}</CarregaDados>
+      <RetrospectivaIpca />
       <CriarCestaIpca aoGravar={() => setVersao((v) => v + 1)} />
     </>
   )

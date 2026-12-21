@@ -1,5 +1,5 @@
 import type {
-  Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, OpcoesCartao, OpcoesExtrato, OpcoesLancamento, Tabelas,
+  Analises, Base, Cartao, Conciliacao, Dashboard, Extratos, IpcaPessoalV2, OpcoesCartao, OpcoesExtrato, OpcoesLancamento, RetrospectivaIpca, Tabelas,
 } from "@/telas/controle_financeiro/tipos"
 
 export { mockarApi } from "./cnpj"
@@ -335,4 +335,23 @@ export const opcoesCartaoSintetica: OpcoesCartao = {
   rotulo_revisao: "A revisar",
   categorias_revisao: ["Casa", "Mercado"],
   valor_maximo: 1e9,
+}
+
+export const retrospectivaSintetica: RetrospectivaIpca = {
+  estado: "ok",
+  mensagem: null,
+  aviso: "Simulação para trás (teste).",
+  janela: { inicio: "2025-12-01", fim: "2026-11-01" },
+  janela_gastos: { inicio: "2025-12-01", fim: "2026-12-01" },
+  pessoal: 0.0511,
+  oficial: 0.0482,
+  diferenca: 0.0029,
+  grupos: [
+    { nome: "Grupo A teste", peso: 0.6, variacao: 0.075 },
+    { nome: "Grupo B teste", peso: 0.4, variacao: 0.03 },
+  ],
+  serie: [
+    { competencia: "2025-12-01", pessoal: 0.002, oficial: 0.001 },
+    { competencia: "2026-01-01", pessoal: 0.0511, oficial: 0.0482 },
+  ],
 }
