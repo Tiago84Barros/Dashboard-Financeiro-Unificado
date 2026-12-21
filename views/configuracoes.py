@@ -24,7 +24,6 @@ A tela é a mesma para quem administra e para quem não administra desde
 """
 from __future__ import annotations
 
-import io
 from html import escape
 
 import pandas as pd
@@ -971,22 +970,24 @@ def _executar_criar_schema() -> None:
 
 
 def _render_import_csv() -> None:
-    st.caption("Exporte a planilha em CSV e importe aqui. Use simulação antes de gravar.")
+    # Regras, leitura e gravação moram em core/importacao_csv.py, o mesmo
+    # código da tela web. Grava em transactions, investment_transactions e
+    # dividends, as tabelas que as telas leem.
+    from core import importacao_csv as imp
+
+    st.caption(
+        "Transações vão para a conta corrente; operações e proventos, para a "
+        "carteira. Reimportar o mesmo arquivo não duplica. Simule antes de gravar."
+    )
 
     tipo_dados = st.selectbox(
-        "Tipo de dados",
-        ["transacoes", "operacoes", "proventos"],
-        format_func=lambda x: {
-            "transacoes": "Transações financeiras (receitas/despesas)",
-            "operacoes":  "Operações de investimento (compra/venda)",
-            "proventos":  "Proventos (dividendos, JCP, rendimentos)",
-        }[x],
-        key="_csv_tipo",
+        "Tipo de dados", list(imp.TIPOS),
+        format_func=lambda x: imp.ROTULOS[x], key="_csv_tipo",
     )
 
     arquivo = st.file_uploader(
-        "Arquivo", type=["csv", "xlsx", "xls"], key="_csv_upload",
-        help="CSV (vírgula ou ponto-vírgula) e Excel.",
+        "Arquivo", type=list(imp.EXTENSOES), key="_csv_upload",
+        help="CSV (vírgula ou ponto e vírgula) ou Excel .xlsx.",
     )
 
     if arquivo is None:
@@ -994,100 +995,59 @@ def _render_import_csv() -> None:
         return
 
     try:
-        if arquivo.name.endswith(".csv"):
-            conteudo = arquivo.read()
-            df = None
-            for sep in [",", ";"]:
-                try:
-                    _df = pd.read_csv(io.BytesIO(conteudo), sep=sep)
-                    if len(_df.columns) > 1:
-                        df = _df
-                        break
-                except Exception:
-                    continue
-            if df is None:
-                df = pd.read_csv(io.BytesIO(conteudo))
-        else:
-            df = pd.read_excel(arquivo)
-    except Exception as exc:
-        st.error(f"Erro ao ler arquivo: {exc}")
+        df = imp.ler_arquivo(arquivo.name, arquivo.getvalue())
+    except imp.ArquivoInvalido as exc:
+        st.error(str(exc))
         return
 
     st.success(f"{len(df)} linhas · {len(df.columns)} colunas")
     st.dataframe(df.head(5), width="stretch")
 
-    usuario_id = settings.OWNER_USER_ID or st.text_input(
-        "OWNER_USER_ID", placeholder="UUID do usuário", key="_csv_owner"
-    )
-    conta_id = ""
-    if tipo_dados == "transacoes":
-        conta_id = st.text_input("conta_id", placeholder="UUID da conta", key="_csv_conta")
-
-    dry_run = st.toggle("Simulação (dry run)", value=True, key="_csv_dry")
-    if dry_run:
-        st.info("Dry run: dados validados mas não gravados.", icon="ℹ️")
-
-    if st.button("Simular" if dry_run else "GRAVAR NO BANCO",
+    dry_run = st.toggle("Simulação (não grava)", value=True, key="_csv_dry")
+    if st.button("Simular" if dry_run else "Gravar no banco",
                  type="secondary" if dry_run else "primary", key="_csv_exec"):
-        if not usuario_id:
-            st.error("Informe o OWNER_USER_ID.")
-            return
-        if tipo_dados == "transacoes" and not conta_id:
-            st.error("Informe o conta_id.")
-            return
-        from etl.importacao import ImportadorCSV
-        imp = ImportadorCSV()
         with st.spinner("Processando…"):
-            if tipo_dados == "transacoes":
-                res = imp.importar_transacoes(df, usuario_id, conta_id, dry_run=dry_run)
-            elif tipo_dados == "operacoes":
-                res = imp.importar_operacoes(df, usuario_id, dry_run=dry_run)
-            else:
-                res = imp.importar_proventos(df, usuario_id, dry_run=dry_run)
-        if res.ok:
-            st.success(res.resumo())
-        else:
-            st.error(res.resumo())
-            with st.expander("Ver erros"):
-                for e in res.erros:
-                    st.code(e)
+            res = imp.importar_csv(tipo_dados, df, simular=dry_run)
+        _mostrar_resultado_csv(res)
+
+
+def _mostrar_resultado_csv(res: dict) -> None:
+    gravadas = res.get("transactions_imported", 0) + res.get("incomes_imported", 0)
+    partes = (
+        [f"{res.get('linhas_validas', 0)} linhas válidas (simulação, nada gravado)"]
+        if res.get("simulado")
+        else [f"{gravadas} gravadas", f"{res.get('duplicates_skipped', 0)} já existiam"]
+    )
+    partes.append(f"{res.get('rows_skipped', 0)} recusadas")
+    texto = " · ".join(partes)
+    if res.get("status") == "failed":
+        st.error(texto)
+    elif res.get("status") == "partial_success":
+        st.warning(texto)
+    else:
+        st.success(texto)
+    for aviso in res.get("avisos", []):
+        st.warning(aviso)
+    if res.get("errors"):
+        with st.expander(f"Ver problemas ({len(res['errors'])})"):
+            for e in res["errors"]:
+                st.write(f"- {e}")
 
 
 def _mostrar_template_csv(tipo: str) -> None:
-    templates = {
-        "transacoes": pd.DataFrame({
-            "descricao":        ["Supermercado", "Salário"],
-            "valor":            [-250.00, 8500.00],
-            "data_competencia": ["2026-05-01", "2026-05-05"],
-            "tipo":             ["despesa", "receita"],
-            "status":           ["liquidado", "liquidado"],
-            "origem":           ["csv", "csv"],
-        }),
-        "operacoes": pd.DataFrame({
-            "ticker":         ["IVVB11", "PETR4"],
-            "tipo":           ["compra", "compra"],
-            "quantidade":     [10, 100],
-            "preco_unitario": [290.50, 38.20],
-            "taxas":          [0.00, 0.50],
-            "data_operacao":  ["2026-01-15", "2026-02-10"],
-            "corretora":      ["Clear", "XP"],
-        }),
-        "proventos": pd.DataFrame({
-            "ticker":         ["MXRF11", "ITUB4"],
-            "tipo":           ["rendimento", "dividendo"],
-            "valor_por_cota": [0.10, 0.50],
-            "quantidade":     [200, 150],
-            "valor_total":    [20.00, 75.00],
-            "data_pagamento": ["2026-05-15", "2026-05-20"],
-        }),
-    }
-    df_t = templates[tipo]
-    st.caption("Colunas esperadas:")
-    st.dataframe(df_t, width="stretch")
+    from core import importacao_csv as imp
+
+    obrig = ", ".join(imp.COLUNAS[tipo]["obrigatorias"])
+    opc = ", ".join(imp.COLUNAS[tipo]["opcionais"])
+    st.caption(
+        f"Colunas obrigatórias: {obrig}. Opcionais: {opc}. "
+        f"Valores de tipo: {', '.join(imp.VALORES_DE_TIPO[tipo])}."
+    )
+    st.dataframe(imp.modelo(tipo), width="stretch")
     st.download_button(
-        f"Baixar template {tipo}.csv",
-        df_t.to_csv(index=False).encode("utf-8"),
-        file_name=f"template_{tipo}.csv",
+        f"Baixar modelo {tipo}.csv",
+        imp.modelo_csv(tipo).encode("utf-8-sig"),
+        file_name=f"modelo_{tipo}.csv",
         mime="text/csv",
         key=f"_tpl_{tipo}",
     )

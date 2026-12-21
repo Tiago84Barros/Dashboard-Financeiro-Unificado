@@ -2,10 +2,6 @@ import inspect
 from contextlib import contextmanager
 from datetime import date
 
-import pandas as pd
-from sqlalchemy import create_engine, text
-
-import etl.importacao as importacao
 from core.bank_statement_import import (
     import_bank_statement_pdf,
     import_bank_statement_rows,
@@ -16,6 +12,7 @@ from core.import_guard import (
     import_payload_digest,
     serialized_import,
 )
+from core.importacao_csv import importar_csv
 from etl.importacao import (
     ResultadoImportacao,
     _assign_deterministic_ids,
@@ -110,55 +107,9 @@ def test_generic_batch_locks_before_insert_and_reports_conflicts():
     assert result.total_ignorados == 2
 
 
-def test_csv_transactions_reimport_is_idempotent(monkeypatch):
-    engine = create_engine("sqlite:///:memory:")
-    with engine.begin() as conn:
-        conn.execute(text("""
-            CREATE TABLE transacoes (
-                id TEXT PRIMARY KEY,
-                usuario_id TEXT NOT NULL,
-                conta_id TEXT NOT NULL,
-                categoria_id TEXT,
-                descricao TEXT NOT NULL,
-                valor REAL NOT NULL,
-                data_competencia DATE NOT NULL,
-                data_pagamento DATE,
-                tipo TEXT NOT NULL,
-                status TEXT NOT NULL,
-                recorrente BOOLEAN NOT NULL,
-                origem TEXT NOT NULL
-            )
-        """))
-    monkeypatch.setattr(importacao, "get_engine", lambda: engine)
-    frame = pd.DataFrame([
-        {
-            "descricao": "Mercado",
-            "valor": -100.0,
-            "data_competencia": "2026-07-01",
-            "tipo": "despesa",
-        },
-        {
-            "descricao": "Salário",
-            "valor": 5000.0,
-            "data_competencia": "2026-07-05",
-            "tipo": "receita",
-        },
-    ])
-    importer = importacao.ImportadorCSV()
-
-    first = importer.importar_transacoes(
-        frame, "user-1", "account-1", dry_run=False
-    )
-    second = importer.importar_transacoes(
-        frame, "user-1", "account-1", dry_run=False
-    )
-
-    with engine.connect() as conn:
-        count = conn.execute(text("SELECT COUNT(*) FROM transacoes")).scalar()
-    assert first.total_inseridos == 2
-    assert second.total_inseridos == 0
-    assert second.total_ignorados == 2
-    assert count == 2
+# A reimportacao do CSV generico (Configuracoes -> Banco) e testada em
+# tests/test_importacao_csv.py, contra as tabelas canonicas. O ImportadorCSV
+# antigo gravava em `transacoes`, que nenhuma tela le.
 
 
 def test_serialized_import_holds_and_releases_session_lock():
@@ -189,6 +140,7 @@ def test_every_settings_import_entry_point_uses_a_concurrency_guard():
         import_bank_statement_pdf,
         import_bank_statement_rows,
         _inserir_em_lote,
+        importar_csv,
     )
     for function in guarded_transaction_imports:
         assert "acquire_transaction_import_lock" in inspect.getsource(function)

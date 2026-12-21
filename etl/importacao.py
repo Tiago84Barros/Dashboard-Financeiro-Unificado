@@ -2,6 +2,13 @@
 etl/importacao.py
 Camada de importação de dados de fontes externas para o schema unificado.
 
+AVISO (21/12/2026): ``ImportadorCSV`` grava nas tabelas antigas
+``transacoes``, ``operacoes`` e ``proventos``, que nenhuma tela lê. A tela
+de Configurações deixou de usá-lo; a importação genérica de CSV/Excel mora
+em ``core/importacao_csv.py`` e grava em ``transactions``,
+``investment_transactions`` e ``dividends``. Não ligue esta classe a uma
+tela nova.
+
 Fonte suportada: CSV / Excel — exportação manual de qualquer app ou planilha.
 
 Segurança:
