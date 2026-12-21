@@ -1,8 +1,8 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
-  Banco, Categorias, ClaudeCodeItem, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, CorpoDecisao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, InvestimentosTela, Mapa, PreviaCnpj, PreviaExtrato, PreviaFatura,
-  RespostaCriacao, RespostaDecisao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, RespostaLote, RespostaMedicao, RespostaNomad, RespostaRecalculo, Restricoes, Secoes, Seguranca,
-  TipoCategoria, VisaoGeralDoc,
+  Banco, Categorias, ClaudeCodeItem, CnpjTela, ConciliacaoCnpj, ConciliacaoExtrato, Confianca, DadosMercado, Documentacao, CorpoDecisao, EdicaoExtrato, ExtratoTela, FaturaTela, FiltroRestricoes, Geral, InvestimentosTela, Mapa, PlanilhaTela, PreviaCnpj, PreviaExtrato, PreviaFatura,
+  RespostaCriacao, RespostaDecisao, RespostaExclusao, RespostaExecucao, RespostaGravacao, RespostaImportacao, RespostaLote, RespostaMedicao, RespostaNomad, RespostaPlanilha, RespostaRecalculo, Restricoes, Secoes, Seguranca,
+  TipoCategoria, TipoPlanilha, VisaoGeralDoc,
 } from "./tipos"
 
 const DADOS_MERCADO = "/api/configuracoes/dados-mercado"
@@ -157,3 +157,15 @@ export const importarNomad = (arquivos: ArquivoLido[]) =>
 /** Refaz as posições a partir de todas as operações; a API exige `confirmar: true`. */
 export const recalcularCarteira = () =>
   postarJson<RespostaRecalculo>(`${INVESTIMENTOS}/recalcular`, { confirmar: true })
+
+// -- 🔁 Atualização de dados → 📄 Planilha (CSV/Excel genérico) ----------------------
+
+const PLANILHA = "/api/configuracoes/importacao/csv"
+
+export const buscarPlanilha = () => buscarJson<PlanilhaTela>(PLANILHA)
+/** Lê e valida sem gravar nada; devolve o resumo e as primeiras linhas. */
+export const simularPlanilha = (tipo: TipoPlanilha, arquivo: ArquivoLido) =>
+  postarJson<RespostaPlanilha>(`${PLANILHA}/simular`, { tipo, ...arquivo })
+/** Grava nas tabelas que as telas leem (`core.importacao_csv`, a mesma função do Streamlit). */
+export const importarPlanilha = (tipo: TipoPlanilha, arquivo: ArquivoLido) =>
+  postarJson<RespostaPlanilha>(`${PLANILHA}/importar`, { tipo, ...arquivo })
