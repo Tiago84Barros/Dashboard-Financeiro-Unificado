@@ -25,6 +25,10 @@ tempo todo. O build esvazia o ``dist`` por um instante; ``api/estaticos.py``
 aceita a pasta ausente e volta a servi-la sem reiniciar. Sem tela nenhuma
 (primeira instalação), a API ainda espera: não há o que mostrar antes do build.
 
+A saída do npm e o resultado da geração vão para um log próprio
+(``app4_web_tela.log``, ao lado do principal). A API herda o log principal
+aberto e, no Windows, escreve por cima do que outro processo acrescenta nele.
+
 Nunca imprime valores do ``.env``.
 """
 from __future__ import annotations
@@ -101,6 +105,11 @@ def _marcar_dependencias(web: Path) -> None:
     pasta = web / "node_modules"
     if pasta.is_dir():
         (pasta / MARCA_DEPENDENCIAS).write_text(_hash_lockfile(web), encoding="utf-8")
+
+
+def log_da_tela(log: Path) -> Path:
+    """Log da geração da tela, separado do que a API mantém aberto."""
+    return log.with_name(f"{log.stem}_tela{log.suffix}")
 
 
 def _npm() -> str:
@@ -197,11 +206,15 @@ def main(argv=None) -> int:
     if job is None and os.name == "nt":
         base._log(args.log, "job do Windows indisponível: parar a tarefa pode deixar a API órfã")
     rodar = _rodar_no_job(job)
+    log_tela = log_da_tela(args.log)
+    base._girar(log_tela)
     if (WEB / "dist" / "index.html").is_file():
-        base._log(args.log, "API sobe com a tela que já existe; a conferência da tela corre em paralelo")
-        gerar_tela_em_paralelo(args.log, web=WEB, rodar=rodar)
+        base._log(args.log, "API sobe com a tela que já existe; a conferência da tela corre "
+                            f"em paralelo, com o resultado em {log_tela.name}")
+        gerar_tela_em_paralelo(log_tela, web=WEB, rodar=rodar)
     else:
-        base._log(args.log, gerar_tela(args.log, web=WEB, rodar=rodar))
+        base._log(args.log, f"sem tela gerada; a API espera o build ({log_tela.name})")
+        base._log(args.log, gerar_tela(log_tela, web=WEB, rodar=rodar))
     return base.supervisionar(comando_api(args.porta), args.log,
                               executar=base._executar_no_job(job))
 

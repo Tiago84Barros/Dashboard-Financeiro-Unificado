@@ -55,7 +55,8 @@ navegador ──HTTPS──▶ Cloudflare ──túnel──▶ cloudflared (PC)
    ```
 
    Na primeira vez ela instala as dependências da tela (`npm ci`) e gera a
-   tela; leva alguns minutos. Acompanhe em `%LOCALAPPDATA%\DFU\app4_web.log`.
+   tela; leva alguns minutos. Acompanhe em `%LOCALAPPDATA%\DFU\app4_web_tela.log`;
+   o log da API é o `app4_web.log`, na mesma pasta.
 
 4. **Nome no túnel.** No painel da Cloudflare (Zero Trust → Networks →
    Tunnels → o túnel do armazém → **Public Hostname**), cadastre
@@ -99,6 +100,6 @@ Start-ScheduledTask -TaskName "DFU - App4 web"
 |---|---|
 | 502 ou 1033 da Cloudflare | PC desligado ou ligado há poucos minutos, tarefa parada ou `cloudflared` parado |
 | "Invalid host header" | `APP4_WEB_HOST_PUBLICO` ausente ou diferente do nome no painel; reinicie a tarefa depois de corrigir |
-| 503 "a tela ainda não foi gerada" | `npm run build` falhou; veja o log |
+| 503 "a tela ainda não foi gerada" | `npm run build` falhou; veja o `app4_web_tela.log` |
 | Login volta para a tela de entrada | O cookie `Secure` exige HTTPS; abra pelo endereço `https://` |
 | "Muitas tentativas" | Vinte senhas erradas em um minuto; espere um minuto |
