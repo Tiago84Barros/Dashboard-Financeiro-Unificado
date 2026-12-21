@@ -124,6 +124,26 @@ def test_le_xlsx():
     assert df.iloc[0]["ticker"] == "AAAA3"
 
 
+def test_xlsx_com_data_de_verdade_do_excel_vale_a_data(banco):
+    """Célula de data do Excel chega como "2026-07-01 00:00:00" com dtype=str."""
+    from datetime import date, datetime
+
+    buffer = io.BytesIO()
+    pd.DataFrame([{
+        "ticker": "AAAA3", "tipo": "compra", "quantidade": 10,
+        "preco_unitario": 12.5, "data_operacao": datetime(2026, 7, 1),
+    }]).to_excel(buffer, index=False)
+    df = imp.ler_arquivo("operacoes.xlsx", buffer.getvalue())
+    resumo = imp.importar_csv("operacoes", df, simular=False, engine=banco)
+
+    assert resumo["status"] == "success", resumo["errors"]
+    with banco.connect() as conn:
+        data_gravada = conn.execute(text(
+            "SELECT transaction_date FROM investment_transactions"
+        )).scalar()
+    assert str(data_gravada)[:10] == date(2026, 7, 1).isoformat()
+
+
 def test_recusa_extensao_desconhecida():
     with pytest.raises(imp.ArquivoInvalido):
         imp.ler_arquivo("planilha.ods", b"x")
@@ -159,6 +179,24 @@ def test_transacoes_vao_para_transactions_na_conta_corrente(banco):
     assert [float(r.amount) for r in linhas] == [-100.0, 5000.0, -8.5, -8.5]
     assert [r.type for r in linhas] == ["expense", "income", "expense", "expense"]
     assert banco.caches == ["transacoes"]
+
+
+def test_transferencia_mantem_o_sinal_do_arquivo(banco):
+    """Transferência vai para os dois lados; o sinal digitado é a direção."""
+    linhas = [
+        {"descricao": "Transferência saída teste", "valor": "-100,00",
+         "data_competencia": "01/07/2026", "tipo": "transferencia"},
+        {"descricao": "Transferência entrada teste", "valor": "40,00",
+         "data_competencia": "02/07/2026", "tipo": "transferencia"},
+    ]
+    resumo = imp.importar_csv("transacoes", _df(linhas), simular=False, engine=banco)
+
+    assert resumo["transactions_imported"] == 2
+    with banco.connect() as conn:
+        valores = [float(r[0]) for r in conn.execute(text(
+            "SELECT amount FROM transactions ORDER BY id"
+        ))]
+    assert valores == [-100.0, 40.0]
 
 
 def test_reimportar_transacoes_nao_duplica_e_mantem_repeticao_legitima(banco):
@@ -275,6 +313,48 @@ def test_reimportar_operacoes_nao_duplica(banco):
     assert _contar(banco, "investment_transactions") == 3
     assert banco.recalculos == [_DONO]
     assert banco.caches == ["operacoes"]  # nada novo, nada a limpar
+
+
+def test_mesma_compra_em_corretoras_diferentes_nao_e_duplicata(banco):
+    """Arquivos separados, mesma compra em duas corretoras: são duas compras."""
+    compra = {"ticker": "AAAA3", "tipo": "compra", "quantidade": "100",
+              "preco_unitario": "10", "data_operacao": "02/07/2026"}
+    imp.importar_csv(
+        "operacoes", _df([dict(compra, corretora="CORRETORA TESTE")]),
+        simular=False, engine=banco,
+    )
+    segundo = imp.importar_csv(
+        "operacoes", _df([dict(compra, corretora="OUTRA CORRETORA TESTE")]),
+        simular=False, engine=banco,
+    )
+
+    assert segundo["transactions_imported"] == 1
+    assert segundo["duplicates_skipped"] == 0
+    assert _contar(banco, "investment_transactions") == 2
+
+
+def test_recalculo_da_carteira_que_falha_vira_aviso(monkeypatch):
+    """recompute_for_user não levanta: devolve ok=False. Isso vira aviso."""
+    from data_pipeline.importers.investments import positions
+
+    monkeypatch.setattr(
+        positions, "recompute_for_user",
+        lambda engine, owner: {"ok": False, "error": "falha teste"},
+    )
+    summary = {"avisos": []}
+    imp._recalcular_carteira(None, _DONO, summary)
+
+    assert summary["_positions_recompute"]["ok"] is False
+    assert summary["avisos"] == [
+        "Operações gravadas, mas a carteira não foi recalculada: falha teste"
+    ]
+
+    monkeypatch.setattr(
+        positions, "recompute_for_user", lambda engine, owner: {"ok": True},
+    )
+    summary = {"avisos": []}
+    imp._recalcular_carteira(None, _DONO, summary)
+    assert summary["avisos"] == []
 
 
 def test_operacao_com_quantidade_zero_e_recusada(banco):

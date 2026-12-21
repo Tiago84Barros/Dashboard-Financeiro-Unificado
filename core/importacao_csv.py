@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 import unicodedata
 from collections import Counter
 from datetime import date
@@ -229,9 +230,17 @@ def _celula(row: pd.Series, coluna: str) -> str:
     return "" if valor is None or pd.isna(valor) else str(valor).strip()
 
 
+# Data de verdade numa célula do Excel chega, com ``dtype=str``, como
+# "2026-07-01 00:00:00". Vale a parte da data.
+_DATA_COM_HORA = re.compile(r"^(\d{4}-\d{2}-\d{2})[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$")
+
+
 def _data(row: pd.Series, coluna: str) -> date | None:
     bruto = _celula(row, coluna)
-    return parse_date_br(bruto) if bruto else None
+    if not bruto:
+        return None
+    com_hora = _DATA_COM_HORA.match(bruto)
+    return parse_date_br(com_hora.group(1) if com_hora else bruto)
 
 
 def _numero(row: pd.Series, coluna: str) -> float | None:
@@ -260,9 +269,12 @@ def _transacao(row: pd.Series) -> dict:
     status = _STATUS.get(_sem_acento(_celula(row, "status")))
     if status is None:
         raise ValueError("status deve ser pago, pendente ou cancelado")
+    # Transferência vai para os dois lados e o arquivo não tem coluna de
+    # direção: o sinal digitado é a direção. Receita e despesa seguem o tipo.
+    valor_final = valor if tipo == "transfer" else valor_com_sinal(valor, tipo)
     return {
         "description": descricao[:255],
-        "amount": round(valor_com_sinal(valor, tipo), 2),
+        "amount": round(valor_final, 2),
         "due_date": competencia,
         "payment_date": pagamento,
         "type": tipo,
@@ -298,7 +310,7 @@ def _operacao(row: pd.Series) -> dict:
         "unit_price": preco,
         "fees": taxas or 0.0,
         "transaction_date": data_op,
-        "broker": (_celula(row, "corretora") or "CSV")[:100],
+        "broker": (" ".join(_celula(row, "corretora").split()) or "CSV")[:100],
     }
 
 
@@ -375,7 +387,7 @@ def _gravar_operacoes(conn, owner: str, linhas: list[dict], summary: dict) -> No
     )
     chave = lambda lin: (  # noqa: E731
         lin["transaction_date"].isoformat(), lin["type"], lin["ticker"],
-        lin["quantity"], lin["unit_price"], lin["fees"],
+        lin["quantity"], lin["unit_price"], lin["fees"], lin["broker"].upper(),
     )
     com_id = [
         (lin, make_external_id("csvop", [*chave(lin), ordem]))
@@ -498,10 +510,16 @@ def _recalcular_carteira(engine, owner: str, summary: dict) -> None:
     try:
         from data_pipeline.importers.investments.positions import recompute_for_user
 
-        summary["_positions_recompute"] = recompute_for_user(engine, owner)
+        resultado = recompute_for_user(engine, owner)
     except Exception as exc:  # noqa: BLE001 - a gravação já aconteceu
+        resultado = {"ok": False, "error": safe_error(exc)}
+    summary["_positions_recompute"] = resultado
+    # recompute_for_user trata o próprio erro e devolve ok=False: sem olhar o
+    # retorno, a importação diria "sucesso" com a carteira desatualizada.
+    if not (resultado or {}).get("ok"):
         summary["avisos"].append(
-            f"Operações gravadas, mas a carteira não foi recalculada: {safe_error(exc)}"
+            "Operações gravadas, mas a carteira não foi recalculada: "
+            f"{(resultado or {}).get('error') or 'erro desconhecido'}"
         )
 
 
