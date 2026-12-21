@@ -104,8 +104,8 @@ def _girar(arquivo: Path) -> None:
         try:
             arquivo.replace(arquivo.with_suffix(".log.1"))
         except OSError:
-            # O Windows não renomeia arquivo aberto (no app4 web, o npm escreve
-            # no mesmo log em paralelo). Fica para o próximo giro.
+            # O Windows não renomeia arquivo aberto por outro processo. Fica
+            # para o próximo giro.
             pass
 
 

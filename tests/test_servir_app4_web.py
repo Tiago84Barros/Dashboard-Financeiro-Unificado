@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,6 +192,39 @@ def test_com_tela_antiga_a_api_sobe_sem_esperar_o_npm(tmp_path, monkeypatch):
     assert esperou == [True, True]
 
 
+def test_geracao_em_paralelo_nao_disputa_o_log_com_a_api(tmp_path, monkeypatch):
+    # A API herda o log aberto e, no Windows, escreve por cima do que outro
+    # processo acrescentou. Em 21/12/2026 o resultado da conferência sumiu assim.
+    web = _front(tmp_path, com_build=True)
+    _tocar_depois_do_build(web / "src" / "main.tsx", web)
+    log, log_tela = tmp_path / "x.log", tmp_path / "x_tela.log"
+
+    def rodar(eventos, comando, pasta, arquivo):
+        for _ in range(100):
+            if "api no ar" in log.read_text(encoding="utf-8"):
+                break
+            time.sleep(0.05)
+        with arquivo.open("a", encoding="utf-8") as fh:
+            fh.write("saida do npm\n")
+        return 0
+    _, env, _ = _partida(tmp_path, monkeypatch, web, rodar)
+    api = ("import pathlib,sys,time\nprint('api no ar')\n"
+           f"tela = pathlib.Path({str(log_tela)!r})\n"
+           "for _ in range(60):\n"
+           "    if tela.exists() and b'tela gerada' in tela.read_bytes(): break\n"
+           "    time.sleep(0.05)\n"
+           "print('api respondeu ' + 'x' * 300)\n"
+           f"sys.exit({srv.base.SAIDA_CONFIGURACAO})")
+    monkeypatch.setattr(srv, "comando_api", lambda porta: [sys.executable, "-u", "-c", api])
+
+    assert srv.main(["--env", str(env), "--log", str(log)]) == srv.base.SAIDA_CONFIGURACAO
+    texto_tela = log_tela.read_text(encoding="utf-8")
+    assert "saida do npm" in texto_tela and "tela gerada de novo" in texto_tela
+    texto = log.read_text(encoding="utf-8")
+    assert log_tela.name in texto
+    assert "api no ar" in texto and "api respondeu" in texto
+
+
 def test_sem_tela_a_api_espera_o_primeiro_build(tmp_path, monkeypatch):
     # Sem tela anterior não há o que mostrar enquanto o build corre.
     web = _front(tmp_path, com_build=False)
@@ -203,6 +237,7 @@ def test_sem_tela_a_api_espera_o_primeiro_build(tmp_path, monkeypatch):
                         lambda *a, **kw: eventos.append("api") or 0)
     assert srv.main(["--env", str(env), "--log", str(log)]) == 0
     assert eventos == ["run build", "api"]
+    assert "tela gerada de novo" in log.read_text(encoding="utf-8")
 
 
 def test_erro_inesperado_na_geracao_vai_para_o_log(tmp_path, monkeypatch):

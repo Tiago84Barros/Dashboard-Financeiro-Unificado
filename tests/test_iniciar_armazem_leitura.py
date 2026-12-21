@@ -199,8 +199,7 @@ def test_env_ausente_nao_sobe(tmp_path):
 
 
 def test_girar_log_em_uso_nao_derruba_o_supervisor(tmp_path, monkeypatch):
-    # No app4 web o npm escreve no mesmo log em paralelo, e o Windows não
-    # renomeia arquivo aberto.
+    # O Windows não renomeia arquivo aberto por outro processo.
     log = tmp_path / "x.log"
     log.write_text("conteudo", encoding="utf-8")
     monkeypatch.setattr(sup, "LOG_MAX_BYTES", 1)

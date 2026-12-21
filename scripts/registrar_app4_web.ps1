@@ -17,7 +17,8 @@
     O `.env` continua um so, o da arvore principal; o caminho vai por --env.
     E nele que entra APP4_WEB_HOST_PUBLICO (o nome publico do tunel).
 
-    pythonw.exe: sem janela de console. Log em %LOCALAPPDATA%\DFU\app4_web.log.
+    pythonw.exe: sem janela de console. Logs em %LOCALAPPDATA%\DFU:
+    app4_web.log (API) e app4_web_tela.log (geracao da tela).
 
     O nome publico no `cloudflared` NAO e feito aqui: e no painel da
     Cloudflare, pelo dono da conta. Guia: docs\app4_web_publicacao.md.
@@ -76,7 +77,7 @@ if (Get-ScheduledTask -TaskName $nome -ErrorAction SilentlyContinue) {
 Register-ScheduledTask -TaskName $nome `
     -Description ("Sobe o app4 web (127.0.0.1:8000) que o tunel da Cloudflare " +
                   "leva ao nome publico. Reinicia sozinho se cair; log em " +
-                  "%LOCALAPPDATA%\DFU\app4_web.log.") `
+                  "%LOCALAPPDATA%\DFU\app4_web.log e app4_web_tela.log.") `
     -Action $acao -Trigger $logon -Settings $config -Principal $principal | Out-Null
 Write-Host "Registrada: $nome"
 Write-Host "Para subir agora sem esperar o proximo logon:"
