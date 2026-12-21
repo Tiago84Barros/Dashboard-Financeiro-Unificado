@@ -18,15 +18,23 @@ O que este supervisor faz, nesta ordem:
    continua no ar; sem build nenhum, a API responde 503 com o aviso.
 4. Sobe a API e a levanta de novo se cair.
 
+Com uma tela já gerada, os passos 3 e 4 correm em paralelo: a API sobe na hora
+com a tela antiga, e a nova entra no ar quando fica pronta. Em 21/12/2026 um
+``npm ci`` de 15 minutos segurou a API, e o endereço público respondeu 502 esse
+tempo todo. Sem tela nenhuma (primeira instalação), a API ainda espera: ela só
+liga ``/assets`` se a pasta existir quando sobe (``api/estaticos.py``).
+
 Nunca imprime valores do ``.env``.
 """
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,10 +106,15 @@ def _npm() -> str:
     return "npm.cmd" if os.name == "nt" else "npm"
 
 
-def _rodar(comando: list[str], pasta: Path, log: Path) -> int:
+def _rodar(comando: list[str], pasta: Path, log: Path, *, executar=subprocess.run) -> int:
     with log.open("a", encoding="utf-8") as saida:
-        return subprocess.run(comando, cwd=pasta, stdout=saida, stderr=subprocess.STDOUT,
-                              creationflags=_SEM_JANELA, check=False).returncode
+        return executar(comando, cwd=pasta, stdout=saida, stderr=subprocess.STDOUT,
+                        creationflags=_SEM_JANELA).returncode
+
+
+def _rodar_no_job(job):
+    """``_rodar`` com o npm preso ao job: parar a tarefa no meio não o deixa órfão."""
+    return functools.partial(_rodar, executar=base._executar_no_job(job))
 
 
 def gerar_tela(log: Path, *, web: Path = WEB, rodar=_rodar) -> str:
@@ -125,6 +138,20 @@ def _sem_tela_nova(web: Path, motivo: str) -> str:
     if (web / "dist" / "index.html").is_file():
         return f"{motivo}; segue no ar a tela gerada antes"
     return f"{motivo}; sem tela gerada, a API responde 503 até o próximo build"
+
+
+def gerar_tela_em_paralelo(log: Path, *, web: Path, rodar) -> threading.Thread:
+    """Gera a tela sem segurar a API. Erro inesperado vai para o log."""
+    def _gerar() -> None:
+        try:
+            frase = gerar_tela(log, web=web, rodar=rodar)
+        except Exception as exc:  # noqa: BLE001 - a API segue com a tela antiga
+            frase = f"geração da tela falhou ({type(exc).__name__}); segue a tela gerada antes"
+        base._log(log, frase)
+
+    linha = threading.Thread(target=_gerar, name="gerar-tela", daemon=True)
+    linha.start()
+    return linha
 
 
 def comando_api(porta: int = PORTA_PADRAO, python: str | None = None) -> list[str]:
@@ -162,13 +189,18 @@ def main(argv=None) -> int:
         base._log(args.log, f"arquivo de ambiente não encontrado: {args.env}")
         return base.SAIDA_CONFIGURACAO
     base._log(args.log, f"{base.carregar_env(args.env)} chave(s) lidas de {args.env}")
-    base._log(args.log, gerar_tela(args.log))
 
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
     os.chdir(ROOT)
     job = base._job_que_mata_ao_fechar()
     if job is None and os.name == "nt":
         base._log(args.log, "job do Windows indisponível: parar a tarefa pode deixar a API órfã")
+    rodar = _rodar_no_job(job)
+    if (WEB / "dist" / "index.html").is_file():
+        base._log(args.log, "API sobe com a tela que já existe; a conferência da tela corre em paralelo")
+        gerar_tela_em_paralelo(args.log, web=WEB, rodar=rodar)
+    else:
+        base._log(args.log, gerar_tela(args.log, web=WEB, rodar=rodar))
     return base.supervisionar(comando_api(args.porta), args.log,
                               executar=base._executar_no_job(job))
 

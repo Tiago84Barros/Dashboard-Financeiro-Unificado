@@ -76,7 +76,9 @@ ele só abre o navegador ali.
 ## Atualizações
 
 A cada logon a pasta do serviço vai para `origin/main` e a tela é gerada de
-novo se o front mudou. Para pegar uma atualização sem sair da sessão do
+novo se o front mudou. A API não espera por isso: ela sobe com a tela anterior,
+e a nova entra no ar quando fica pronta (recarregue a página). Só na primeira
+instalação, sem tela nenhuma, a API espera o build. Para pegar uma atualização sem sair da sessão do
 Windows:
 
 ```powershell
@@ -95,7 +97,7 @@ Start-ScheduledTask -TaskName "DFU - App4 web"
 
 | Sintoma | Causa provável |
 |---|---|
-| 502 ou 1033 da Cloudflare | PC desligado, tarefa parada ou `cloudflared` parado |
+| 502 ou 1033 da Cloudflare | PC desligado ou ligado há poucos minutos, tarefa parada ou `cloudflared` parado |
 | "Invalid host header" | `APP4_WEB_HOST_PUBLICO` ausente ou diferente do nome no painel; reinicie a tarefa depois de corrigir |
 | 503 "a tela ainda não foi gerada" | `npm run build` falhou; veja o log |
 | Login volta para a tela de entrada | O cookie `Secure` exige HTTPS; abra pelo endereço `https://` |

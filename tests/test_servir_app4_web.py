@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,3 +146,78 @@ def test_sem_env_para_com_codigo_de_configuracao(tmp_path):
     codigo = srv.main(["--env", str(tmp_path / "nao-existe.env"), "--log", str(tmp_path / "x.log")])
     assert codigo == srv.base.SAIDA_CONFIGURACAO
     assert "não encontrado" in (tmp_path / "x.log").read_text(encoding="utf-8")
+
+
+# --- Partida: a API não espera o npm quando já há tela (502 de 21/12/2026) ---
+
+def _partida(tmp_path, monkeypatch, web, rodar):
+    """Roda ``main`` com front, npm e API falsos. Devolve (código, eventos, log)."""
+    eventos: list[str] = []
+    env = tmp_path / "x.env"
+    env.write_text("", encoding="utf-8")
+    log = tmp_path / "x.log"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(srv, "WEB", web)
+    monkeypatch.setattr(srv, "ROOT", tmp_path)
+    monkeypatch.setattr(srv.base, "_job_que_mata_ao_fechar", lambda: None)
+    monkeypatch.setattr(srv, "_rodar_no_job", lambda job: lambda *a: rodar(eventos, *a))
+    return eventos, env, log
+
+
+def test_com_tela_antiga_a_api_sobe_sem_esperar_o_npm(tmp_path, monkeypatch):
+    web = _front(tmp_path, com_build=True, com_modulos=False)
+    _tocar_depois_do_build(web / "src" / "main.tsx", web)
+    api_no_ar, tela_pronta = threading.Event(), threading.Event()
+    esperou: list[bool] = []
+
+    def rodar(eventos, comando, pasta, log):
+        esperou.append(api_no_ar.wait(5))
+        eventos.append(" ".join(comando[1:]))
+        if comando[1:] == ["run", "build"]:
+            tela_pronta.set()
+        return 0
+
+    eventos, env, log = _partida(tmp_path, monkeypatch, web, rodar)
+
+    def supervisionar(comando, arquivo, **kw):
+        eventos.append("api")
+        api_no_ar.set()
+        assert tela_pronta.wait(5)
+        return 0
+    monkeypatch.setattr(srv.base, "supervisionar", supervisionar)
+
+    assert srv.main(["--env", str(env), "--log", str(log)]) == 0
+    assert eventos == ["api", "ci", "run build"]
+    assert esperou == [True, True]
+
+
+def test_sem_tela_a_api_espera_o_primeiro_build(tmp_path, monkeypatch):
+    # A API só liga /assets se a pasta existir quando ela sobe (api/estaticos.py).
+    web = _front(tmp_path, com_build=False)
+
+    def rodar(eventos, comando, pasta, log):
+        eventos.append(" ".join(comando[1:]))
+        return 0
+    eventos, env, log = _partida(tmp_path, monkeypatch, web, rodar)
+    monkeypatch.setattr(srv.base, "supervisionar",
+                        lambda *a, **kw: eventos.append("api") or 0)
+    assert srv.main(["--env", str(env), "--log", str(log)]) == 0
+    assert eventos == ["run build", "api"]
+
+
+def test_erro_inesperado_na_geracao_vai_para_o_log(tmp_path, monkeypatch):
+    web = _front(tmp_path, com_build=True)
+    log = tmp_path / "x.log"
+
+    def quebra(*a, **kw):
+        raise PermissionError("em uso")
+    monkeypatch.setattr(srv, "gerar_tela", quebra)
+    srv.gerar_tela_em_paralelo(log, web=web, rodar=None).join(5)
+    assert "PermissionError" in log.read_text(encoding="utf-8")
+
+
+def test_rodar_no_job_usa_a_pasta_e_devolve_o_codigo(tmp_path):
+    log = tmp_path / "x.log"
+    comando = [sys.executable, "-c", "import os,sys; print(os.getcwd()); sys.exit(3)"]
+    assert srv._rodar_no_job(None)(comando, tmp_path, log) == 3
+    assert tmp_path.name in log.read_text(encoding="utf-8")

@@ -101,9 +101,12 @@ def _log(arquivo: Path, mensagem: str) -> None:
 
 def _girar(arquivo: Path) -> None:
     if arquivo.exists() and arquivo.stat().st_size > LOG_MAX_BYTES:
-        anterior = arquivo.with_suffix(".log.1")
-        anterior.unlink(missing_ok=True)
-        arquivo.rename(anterior)
+        try:
+            arquivo.replace(arquivo.with_suffix(".log.1"))
+        except OSError:
+            # O Windows não renomeia arquivo aberto (no app4 web, o npm escreve
+            # no mesmo log em paralelo). Fica para o próximo giro.
+            pass
 
 
 def _job_que_mata_ao_fechar():
