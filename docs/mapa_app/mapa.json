@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "20/12/2026",
+  "data_mapa": "21/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -3120,7 +3120,7 @@
         {
           "nome": "Atualização de dados",
           "resumo": "Enviar seus arquivos de cartão, banco, corretoras e da empresa",
-          "explicacao": "É onde você sobe os arquivos baixados do cartão, do banco, das corretoras e da conta da empresa. Sempre há uma prévia para conferir antes de gravar. Tem três sub-abas: Controle Financeiro, Investimentos e CNPJ.",
+          "explicacao": "É onde você sobe os arquivos baixados do cartão, do banco, das corretoras e da conta da empresa. Sempre há uma prévia ou uma simulação para conferir antes de gravar. Tem quatro sub-abas: Controle Financeiro, Investimentos, CNPJ e Planilha.",
           "so_admin": false,
           "filhos": [
             {
@@ -3180,6 +3180,12 @@
               "resumo": "Extrato da conta da empresa (OFX)",
               "explicacao": "Envie o extrato da conta da empresa em OFX (no Cora: Extrato › Exportar › OFX). A prévia mostra cada movimento com uma categoria sugerida do plano de contas da empresa; a categoria que você escolher para um cliente ou fornecedor vira regra para os próximos extratos. Dinheiro enviado a um cliente é sugerido como devolução (dedução da receita), e estorno ou reembolso recebido nunca é sugerido como receita: segue a categoria do fornecedor, ou a da despesa que desfaz (estorno de tarifa volta para Tarifas), ou fica sem categoria. O movimento que já estava lançado à mão (mesmo valor, até 3 dias) aparece marcado para conciliar em vez de duplicar, e o previsto recebe a baixa. O saldo final do arquivo é comparado com o saldo do app. Depois clique em 'Importar extrato'. Tudo vai para a seção Controle CNPJ e nada entra no Controle Financeiro pessoal.",
               "so_admin": false
+            },
+            {
+              "nome": "Planilha",
+              "resumo": "Receitas, despesas, operações ou proventos em CSV ou Excel",
+              "explicacao": "Para o que não vem de um arquivo de banco ou corretora: uma planilha sua com receitas e despesas, compras e vendas de ativos ou proventos. Escolha o tipo, baixe o modelo se quiser e envie o arquivo (CSV ou Excel, até 5 MB e 5.000 linhas). 'Simular' lê e confere cada linha sem gravar nada e mostra as primeiras linhas e as que têm problema. 'Importar' pede confirmação e grava só as linhas válidas: receitas e despesas vão para a conta corrente do Controle Financeiro; operações e proventos, para a carteira de Investimentos. Mandar o mesmo arquivo de novo não duplica.",
+              "so_admin": false
             }
           ]
         },
@@ -3230,7 +3236,7 @@
         {
           "nome": "Banco de dados",
           "resumo": "Saúde e espaço da base de dados do app",
-          "explicacao": "Diagnóstico da base de dados da versão online do app, onde ficam seus lançamentos e sua carteira. Não mostra senhas nem endereços. Um comentário no código ainda diz que só o administrador vê esta aba, mas hoje ela aparece para todos. A importação de planilha (CSV ou Excel) da versão antiga não veio para cá: ela gravava em tabelas antigas que nenhuma tela lê. Fatura, extratos e arquivos de investimentos entram por Atualização de dados.",
+          "explicacao": "Diagnóstico da base de dados da versão online do app, onde ficam seus lançamentos e sua carteira. Não mostra senhas nem endereços. Um comentário no código ainda diz que só o administrador vê esta aba, mas hoje ela aparece para todos. Nenhum arquivo entra por aqui: fatura, extratos, arquivos de investimentos e planilhas próprias (CSV ou Excel) entram por Atualização de dados.",
           "so_admin": false,
           "filhos": [
             {
