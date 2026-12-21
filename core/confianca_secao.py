@@ -1067,28 +1067,44 @@ def _notas_fonte_cartao(engine=None) -> list[str]:
     """Aba Cartao de Credito: a compra vem da fatura importada (csv) e, desde
     dez/2026, tambem do Open Finance (source='open_banking'). Quando as duas
     origens trazem o mesmo vencimento da mesma conta, vale o csv. A nota diz
-    de onde veio o dado e o limite dele; nao entra no calculo da nota."""
+    de onde veio o dado e o limite dele; nao entra no calculo da nota.
+
+    Conta so do dono autorizado (a conexao direta nao tem RLS) e mede o
+    frescor pela gravacao no banco (created_at), nunca pelo vencimento da
+    fatura, que fica no futuro."""
+    from core.config import settings
     from core.database import get_engine
+    dono = settings.OWNER_USER_ID
+    if not dono:
+        return []
     try:
         eng = engine or get_engine()
         with eng.connect() as conn:
-            ob = int(_scalar(conn, """
-                SELECT count(*) FROM transactions t
-                JOIN accounts a ON a.id = t.account_id
-                WHERE a.type = 'credit_card' AND t.source = 'open_banking'""")
-                or 0)
-            dias = _dias_desde(_scalar(conn, """
-                SELECT max(t.due_date) FROM transactions t
-                JOIN accounts a ON a.id = t.account_id
-                WHERE a.type = 'credit_card' AND t.source = 'open_banking'"""))
+            ob = int(_scalar(conn, _SQL_CARTAO_OPEN_BANKING_N,
+                             {"uid": dono}) or 0)
+            dias = _dias_desde(_scalar(conn, _SQL_CARTAO_OPEN_BANKING_ULT,
+                                       {"uid": dono}))
     except Exception as exc:  # noqa: BLE001
         return [f"cartao via Open Finance nao medido: {type(exc).__name__}"]
     if not ob:
         return ["cartao: so fatura importada (nenhuma compra via Open Finance)"]
+    dias = max(int(dias), 0) if dias is not None else None
     return [f"cartao: {ob} compras via Open Finance alem da fatura importada; "
-            f"ultima ha {dias} dias. O banco pode atrasar a compra e nao traz "
-            "parcelas futuras; com as duas origens no mesmo vencimento, vale "
-            "a fatura importada"]
+            f"ultima gravada ha {dias} dias. O banco pode atrasar a compra e "
+            "nao traz parcelas futuras; com as duas origens no mesmo "
+            "vencimento, vale a fatura importada"]
+
+
+_SQL_CARTAO_OPEN_BANKING_N = """
+    SELECT count(*) FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    WHERE t.user_id = :uid AND a.type = 'credit_card'
+      AND t.source = 'open_banking'"""
+_SQL_CARTAO_OPEN_BANKING_ULT = """
+    SELECT max(t.created_at) FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    WHERE t.user_id = :uid AND a.type = 'credit_card'
+      AND t.source = 'open_banking'"""
 
 
 def confianca_controle_financeiro(engine=None) -> ConfiancaSecao:
