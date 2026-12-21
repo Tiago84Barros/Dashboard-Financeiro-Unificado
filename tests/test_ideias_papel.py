@@ -1,0 +1,265 @@
+"""Acompanhamento em papel (D1, C3, C5): regras e registro. Números inventados."""
+from __future__ import annotations
+
+import json
+import zipfile
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from core import ideias_papel as ip
+from scripts import acompanhar_ideias_papel as ac
+
+DIAS = pd.bdate_range("2025-01-01", "2026-07-15")
+T = pd.Timestamp("2026-04-30")
+
+
+def _balancos(lucros: dict, anos=(2023, 2024, 2025)) -> pd.DataFrame:
+    return pd.DataFrame([
+        {"cd_cvm": c, "year": a, "net_income": x, "equity": 100.0, "operating_cash_flow": 10.0,
+         "total_liabilities": 50.0, "total_assets": 150.0,
+         "disp": pd.Timestamp(a + 1, 3, 20)} for c, x in lucros.items() for a in anos])
+
+
+def _dados(papeis: dict, **troca) -> ip.Dados:
+    """papeis: id -> (código CVM, lucro, dividendo por ação, oscilação diária)."""
+    n = len(DIAS)
+    sinal = np.where(np.arange(n) % 2 == 0, 1.0, -1.0)
+    r = pd.DataFrame({i: sinal * v[3] for i, v in papeis.items()}, index=DIAS)
+    renda = pd.DataFrame(0.0, index=DIAS, columns=r.columns)
+    for i, v in papeis.items():
+        renda.loc["2026-02-02", i] = v[2]
+    base = dict(r=r, p=pd.DataFrame(10.0, index=DIAS, columns=r.columns), renda=renda,
+                k=pd.DataFrame(1.0, index=DIAS, columns=r.columns),
+                vol=pd.DataFrame(5e6, index=DIAS, columns=r.columns),
+                cdi=lambda a, z: 0.01, cvm={i: v[0] for i, v in papeis.items()},
+                balancos=_balancos({v[0]: v[1] for v in papeis.values()}),
+                setores={float(v[0]): f"Setor {v[0]}" for v in papeis.values()})
+    return ip.Dados(**{**base, **troca})
+
+
+BOAS = {"AAAA3": (1, 20.0, 0.9, 0.010), "BBBB3": (2, 15.0, 0.3, 0.002),
+        "CCCC4": (3, 30.0, 0.0, 0.005), "DDDD3": (4, 5.0, 2.0, 0.001)}
+
+
+def test_d1_exige_dividendo_e_as_duas_exigem_lucro_sobre_patrimonio():
+    d = _dados(BOAS)
+    assert ip.formar_d1(d, T) == ["AAAA3", "BBBB3"]          # CCCC4 não paga; DDDD3 rende 5%
+    assert ip.formar_c3(d, T) == ["BBBB3", "CCCC4", "AAAA3"]  # da mais calma à mais agitada
+
+
+def test_balanco_entregue_depois_da_data_nao_entra():
+    d = _dados(BOAS)
+    d.balancos.loc[(d.balancos["cd_cvm"] == 1) & (d.balancos["year"] == 2025),
+                   "disp"] = pd.Timestamp("2026-05-10")
+    d.balancos.loc[(d.balancos["cd_cvm"] == 2) & (d.balancos["year"] == 2025),
+                   "disp"] = T  # no próprio dia também não: a regra é "antes de"
+    # sem 2025 sobram dois balanços, e a regra pede três
+    assert ip.formar_d1(d, T) == []
+
+
+def test_formacao_ignora_tudo_o_que_vem_depois_da_data():
+    a, b = _dados(BOAS), _dados(BOAS)
+    depois = DIAS > T
+    b.r.loc[depois] = 0.3
+    b.p.loc[depois] = 99.0
+    b.renda.loc[depois] = 5.0
+    b.vol.loc[depois] = 0.0
+    b.__post_init__()                                         # refaz liquidez e fatores
+    assert ip.formar_d1(a, T) == ip.formar_d1(b, T)
+    assert ip.formar_c3(a, T) == ip.formar_c3(b, T)
+
+
+def test_teto_por_setor():
+    papeis = {f"{x * 4}3": (n, 20.0, 1.0, 0.001 * n) for n, x in enumerate("ABCDEFG", 1)}
+    d = _dados(papeis, setores={float(n): "Energia" for n in range(1, 8)})
+    assert len(ip.formar_c3(d, T)) == ip.MAX_SETOR
+
+
+def test_banco_dispensa_caixa_e_divida_mas_os_demais_nao():
+    d = _dados(BOAS)
+    d.balancos["operating_cash_flow"] = -1.0
+    d.setores[1.0] = "Emp. Adm. Part. - Bancos"
+    assert ip.formar_c3(d, T) == ["AAAA3"]
+
+
+def test_safra_cobra_custos_e_papel_que_sumiu_rende_cdi():
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index > "2026-05-04", "BBBB3"] = np.nan
+    fins = ip.fins_de_mes(DIAS)
+    assert fins[-1] == pd.Timestamp("2026-06-30")            # julho ainda não fechou
+    s = ip.retornos_da_safra(d, ["AAAA3", "BBBB3"], T, fins, meses=2)
+    assert s["ret"].iloc[0] == pytest.approx(-0.001)          # entrada; 27 dias sem preço
+    assert s["ret"].iloc[1] == pytest.approx(1.005 * 0.999 - 1)  # metade em CDI e saída
+
+
+def test_mes_sem_cdi_fica_em_aberto():
+    d = _dados(BOAS, cdi=lambda a, z: 0.01 if z < pd.Timestamp("2026-06-01") else None)
+    assert len(ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS))) == 1
+
+
+def test_balanco_do_ano_por_carregar_segura_a_formacao(tmp_path):
+    d = _dados(BOAS)
+    assert ip.balanco_do_ano_carregado(d.balancos, T)
+    velho = d.balancos[d.balancos["year"] < 2025]
+    assert not ip.balanco_do_ano_carregado(velho, T)
+    d.balancos = velho
+    reg = _registro(tmp_path)
+    assert "2025" in ac.rodar_acoes(d, {}, "bruto", reg)[0]
+    assert reg.linhas == []
+
+
+# ── C5 ───────────────────────────────────────────────────────────────────────
+
+T0, VENC = pd.Timestamp("2026-05-15"), pd.Timestamp("2026-06-19")
+
+
+def _opcoes(extra=()) -> ip.Opcoes:
+    base = [(T0, f"{u}F{s}", u, True, 0.40, 9, 1e6, float(s), VENC)
+            for u in ("AAAA3", "BBBB3", "EEEE3") for s in (10, 12)]
+    maio = [(T0, "AAAA3E10", "AAAA3", True, 0.1, 9, 5e6, 10.0, T0)]
+    semanal = [(T0, "AAAA3FW", "AAAA3", True, 0.1, 9, 10.0, 10.0, pd.Timestamp("2026-06-12"))]
+    return ip.Opcoes(pd.DataFrame(base + maio + semanal + list(extra), columns=[
+        "data", "opcao", "u", "call", "med", "neg", "vol", "strike", "venc"]))
+
+
+def _dados_c5(**troca) -> ip.Dados:
+    papeis = {"AAAA3": (1, 20.0, 0.9, 0.0), "BBBB3": (2, 20.0, 0.5, 0.0),
+              "EEEE3": (5, 20.0, 0.6, 0.0)}
+    return _dados(papeis, **troca)
+
+
+def test_c5_escolhe_vencimento_do_mes_seguinte_e_a_opcao_no_dinheiro():
+    c = ip.formar_c5(_dados_c5(), _opcoes(), T0)
+    assert c["venc"] == VENC                                  # não a semanal
+    assert {i["opcao"] for i in c["itens"]} == {"AAAA3F10", "BBBB3F10", "EEEE3F10"}
+    assert c["itens"][0]["premio"] == pytest.approx(0.42)     # 5% acima do preço médio
+
+
+def test_c5_com_menos_de_tres_papeis_fica_no_cdi():
+    d = _dados_c5()
+    d.renda["EEEE3"] = 0.0
+    c = ip.formar_c5(d, _opcoes(), T0)
+    assert c["itens"] == []
+    assert ip.liquidar_c5(d, _opcoes(), [], T0, VENC, VENC) == (0.0, [])
+
+
+def test_c5_liquida_com_custo_e_desconta_provento_do_exercicio():
+    d = _dados_c5()
+    d.p.loc[VENC, "AAAA3"] = 11.0
+    d.renda.loc["2026-06-01", "BBBB3"] = 0.5                  # exercício cai para 9,50
+    itens = ip.formar_c5(d, _opcoes(), T0)["itens"]
+    z, det = ip.liquidar_c5(d, _opcoes(), itens, T0, VENC, VENC)
+    g = {x["papel"]: x["ganho"] for x in det}
+    assert g["AAAA3"] == pytest.approx((1.0 - 0.42 - 0.022) / 10)
+    assert g["BBBB3"] == pytest.approx((0.5 - 0.42 - 0.020) / 10)
+    assert g["EEEE3"] == pytest.approx(-0.042)                # virou pó: perde só o prêmio
+    assert z == pytest.approx(sum(g.values()) / 3 * 0.5)
+
+
+def test_c5_desdobramento_nao_inventa_nem_apaga_ganho():
+    d = _dados_c5()
+    d.k.loc["2026-06-01", "AAAA3"] = 2.0
+    d.p.loc["2026-06-01":, "AAAA3"] = 5.5                     # equivale a 11 antes do evento
+    itens = [i for i in ip.formar_c5(d, _opcoes(), T0)["itens"] if i["papel"] == "AAAA3"]
+    _, det = ip.liquidar_c5(d, _opcoes(), itens, T0, VENC, VENC)
+    assert det[0]["strike_fim"] == pytest.approx(5.0)
+    assert det[0]["ganho"] == pytest.approx((1.0 - 0.42 - 5.5 * 0.002) / 10)
+
+
+def test_imposto_compensa_prejuizo_anterior():
+    assert ip.imposto_c5([-0.02, 0.01, 0.03]) == pytest.approx([-0.02, 0.01, 0.03 - 0.15 * 0.02])
+
+
+def test_terceira_sexta():
+    assert ip.terceira_sexta(2027, 1) == pd.Timestamp("2027-01-15")
+    assert ip.terceira_sexta(2026, 5) == pd.Timestamp("2026-05-15")
+
+
+def test_encadeia_ciclos_sem_repetir(tmp_path):
+    reg = _registro(tmp_path)
+    pend = ac.rodar_opcoes(_dados_c5(), _opcoes(), {}, "bruto", reg, T0)
+    # a fita de opções inventada para em maio: o ciclo ainda não venceu para ela
+    assert "vence em 2026-06-19" in pend
+    fecha = _opcoes([(VENC, "AAAA3G10", "AAAA3", True, 0.4, 9, 1e6, 10.0,
+                      pd.Timestamp("2026-07-17"))])
+    ac.rodar_opcoes(_dados_c5(), fecha, {}, "bruto", reg, T0)
+    antes = len(reg.linhas)
+    assert [x["tipo"] for x in reg.linhas].count("resultado") == 1
+    ac.rodar_opcoes(_dados_c5(), fecha, {}, "bruto", reg, T0)
+    assert len(reg.linhas) == antes
+
+
+# ── Registro e leitura ───────────────────────────────────────────────────────
+
+def _registro(tmp_path, hoje="2026-12-21", gravar=True) -> ac.Registro:
+    return ac.Registro(tmp_path / "registro.jsonl", gravar, pd.Timestamp(hoje),
+                       {"ultimo_pregao": "2026-12-18"})
+
+
+def test_carteira_gravada_nao_e_refeita(tmp_path):
+    _registro(tmp_path).carteira("D1", "bruto", T, lambda: {"papeis": ["AAAA3"]})
+    de_novo = _registro(tmp_path, "2027-02-01")
+    c = de_novo.carteira("D1", "bruto", T, lambda: pytest.fail("não pode formar de novo"))
+    assert c["papeis"] == ["AAAA3"] and c["atrasada"] is False
+    assert de_novo.novas == []
+
+
+def test_carteira_registrada_tarde_sai_marcada(tmp_path):
+    c = _registro(tmp_path, "2027-05-20").carteira(
+        "D1", "bruto", pd.Timestamp("2027-04-30"), lambda: {"papeis": []})
+    assert c["atrasada"] is True
+
+
+def test_revisao_preserva_o_primeiro_valor(tmp_path):
+    ini, fim = pd.Timestamp("2026-12-30"), pd.Timestamp("2027-01-29")
+    for valor in (0.02, 0.02, 0.03, 0.03, 0.02):
+        _registro(tmp_path).resultado("D1", "bruto", ini, fim, {"ret": valor, "divo11": None})
+    linhas = [json.loads(x) for x in (tmp_path / "registro.jsonl").read_text("utf-8").splitlines()]
+    assert [(x["tipo"], x["ret"]) for x in linhas] == [
+        ("resultado", 0.02), ("revisao", 0.03), ("revisao", 0.02)]
+    texto = ac.resumo(_registro(tmp_path), [])
+    assert "| 1 | +2,0% |" in texto and "revistos depois de gravados: 2" in texto
+
+
+def test_sem_gravar_nao_cria_arquivo(tmp_path):
+    reg = _registro(tmp_path / "nova", gravar=False)
+    reg.carteira("D1", "bruto", T, lambda: {"papeis": ["AAAA3"]})
+    assert len(reg.novas) == 1 and not (tmp_path / "nova").exists()
+
+
+def test_acoes_so_medem_a_partir_do_inicio(tmp_path, monkeypatch):
+    monkeypatch.setattr(ac, "INICIO", pd.Timestamp("2026-05-29"))
+    reg = _registro(tmp_path)
+    ac.rodar_acoes(_dados(BOAS), {}, "bruto", reg)
+    assert [(x["ideia"], x["ini"], x["fim"]) for x in reg.linhas if x["tipo"] == "resultado"] == [
+        ("D1", "2026-05-29", "2026-06-30"), ("C3", "2026-05-29", "2026-06-30")]
+
+
+def test_referencia_usa_a_data_do_periodo_e_nao_inventa():
+    s = pd.Series([100.0, 110.0], index=pd.to_datetime(["2027-01-28", "2027-02-26"]))
+    assert ac.ret_ref(s, pd.Timestamp("2027-01-29"), pd.Timestamp("2027-02-26")) == pytest.approx(0.1)
+    assert ac.ret_ref(s, pd.Timestamp("2027-02-26"), pd.Timestamp("2027-03-31")) is None
+    assert ac.ret_ref(None, T, T) is None
+
+
+def test_le_opcoes_do_arquivo_da_b3(tmp_path):
+    def linha(mercado="070", venc="20260619"):
+        b = [" "] * 245
+        for ini, txt in ((0, "01"), (2, "20260515"), (12, "AAAAF100"), (24, mercado),
+                         (95, "0000000000040"), (147, "00009"), (170, "000000000000100000"),
+                         (188, "0000000001000"), (202, venc), (230, "BRAAAAACNOR0")):
+            b[ini:ini + len(txt)] = txt
+        return "".join(b)
+    z = tmp_path / "COTAHIST_A2026.ZIP"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("x.TXT", "\r\n".join([linha(), linha("080"), linha(venc="20261218"),
+                                         "99FIM"]))
+    o = ac.carregar_opcoes(tmp_path, tmp_path / "cache", [2026], {"BRAAAAACNOR0": "AAAA3"})
+    x = o.df.iloc[0]
+    assert len(o.df) == 1
+    assert (x.u, x.med, x.neg, x.vol, x.strike, x.venc) == ("AAAA3", 0.4, 9, 1000.0, 10.0, VENC)
+    with pytest.raises(FileNotFoundError):
+        ac.carregar_opcoes(tmp_path, tmp_path / "cache", [2025], {})
