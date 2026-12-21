@@ -10,7 +10,9 @@ import streamlit as st
 
 from core.ipca_pessoal_v2 import (
     PREREGISTRO_IDENTIDADE,
+    cesta_por_grupos,
     criacao,
+    retrospectiva,
 )
 from core.ipca_pessoal_v2.catalogo import CatalogoIpca
 from core.ipca_pessoal_v2.motor import ResultadoLaspeyres, calcular_laspeyres
@@ -234,6 +236,52 @@ def _cesta_salva(user_id) -> object | None:
     return cesta_mais_recente(cestas)
 
 
+def _render_retrospectiva(catalogo: CatalogoIpca) -> None:
+    """Seus últimos 12 meses pelos gastos reais (mesma conta da API: ``core.ipca_pessoal_v2.retrospectiva``)."""
+    from datetime import date
+
+    st.markdown("##### Seus últimos 12 meses, pelos gastos reais")
+    hoje = date.today()
+    inicio, fim = cesta_por_grupos.janela(hoje)
+    try:
+        linhas = cesta_por_grupos.ler_lancamentos(require_user(), inicio, fim)
+    except Exception:
+        st.warning("Não foi possível ler seus gastos agora. Tente de novo em instantes.")
+        return
+    pesos = cesta_por_grupos.calcular_pesos_reais(linhas, hoje)
+    try:
+        r = retrospectiva.calcular_retrospectiva(catalogo, pesos)
+    except criacao.CestaInvalida:
+        st.info("Sem gasto na janela: não há como pesar os grupos.")
+        return
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        card_metrica("Sua inflação (12 meses)", _pct_br(r.pessoal))
+    with c2:
+        card_metrica("IPCA oficial (12 meses)", _pct_br(r.oficial))
+    with c3:
+        card_metrica("Diferença", _pp_br(r.diferenca))
+    st.caption(
+        f"Preços de {r.inicio:%m/%Y} a {r.fim:%m/%Y}. "
+        f"Pesos pelos gastos de {pesos.inicio:%m/%Y} a {pesos.fim:%m/%Y}."
+    )
+    st.dataframe(
+        [{"Grupo": g.nome, "Peso nos seus gastos": _pct_br(float(g.peso), 1), "Alta no período": _pct_br(None if g.variacao is None else float(g.variacao))} for g in r.grupos],
+        hide_index=True,
+        use_container_width=True,
+    )
+    fig = go.Figure()
+    meses = [c for c, _, _ in r.serie]
+    fig.add_scatter(x=meses, y=[None if p is None else float(p) * 100 for _, p, _ in r.serie], name="Sua inflação", line={"color": _COR_PESSOAL})
+    fig.add_scatter(x=meses, y=[None if o is None else float(o) * 100 for _, _, o in r.serie], name="IPCA oficial", line={"color": _COR_OFICIAL})
+    fig.update_layout(yaxis_title="Acumulado (%)", height=320, margin={"l": 10, "r": 10, "t": 10, "b": 10})
+    st.plotly_chart(fig, use_container_width=True)
+    st.caption(
+        "Simulação para trás: gastos reais dos últimos 12 meses como pesos fixos sobre as altas oficiais por grupo. "
+        "Não é a cesta salva, que só vale a partir do mês seguinte à criação."
+    )
+
+
 def render_ipca_pessoal_v2() -> None:
     """Ponto de entrada da aba Inflação pessoal."""
     st.markdown("#### 🧺 Inflação pessoal")
@@ -265,6 +313,8 @@ def render_ipca_pessoal_v2() -> None:
             salva = None
         if salva is not None:
             st.session_state["ipca_v2_ultimo_snapshot"] = snapshot = salva
+
+    _render_retrospectiva(catalogo)
 
     # Abas: Formulário | Resultados
     tab_form, tab_result = st.tabs(["📝 Criar/Atualizar cesta", "📊 Resultados"])

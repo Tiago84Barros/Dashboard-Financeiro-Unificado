@@ -292,3 +292,61 @@ def test_post_cesta_grupos_recusa_sem_token_e_campo_a_mais(gastos):
 def test_post_cesta_grupo_inexistente_vira_422(gastos, repo):
     r = cliente.post(f"{BASE}/cesta-grupos", json={"grupos": ["Inventado"]}, headers=COM_TOKEN)
     assert r.status_code == 422 and repo.chamadas == []
+
+
+# -- retrospectiva: sua inflação nos últimos 12 meses ---------------------------------
+
+def _cat_retro():
+    from decimal import Decimal
+
+    from core.ipca_pessoal_v2.catalogo import CatalogoIpca, ItemCatalogo
+    itens = {}
+    for mes in (date(2026, 9, 1), date(2026, 10, 1)):
+        itens[(mes, "7169")] = ItemCatalogo("7169", "Índice geral", None, "indice_geral", Decimal(100), Decimal("1"), mes)
+        itens[(mes, "1")] = ItemCatalogo("1", "Educação", "7169", "grupo", Decimal(50), Decimal("2"), mes)
+    return CatalogoIpca(itens=itens)
+
+
+@pytest.fixture
+def gastos_retro(monkeypatch):
+    chamadas = []
+
+    def ler(user_id, inicio, fim):
+        chamadas.append(require_user())
+        return [_lanc("Educação", -300)]
+
+    monkeypatch.setattr(cg, "ler_lancamentos", ler)
+    monkeypatch.setattr(ipca, "_catalogo", _cat_retro)
+    monkeypatch.setattr(ipca, "_hoje", lambda: HOJE_G)
+    return chamadas
+
+
+def test_retrospectiva_com_gasto(gastos_retro):
+    r = ipca.montar_retrospectiva(HOJE_G)
+    assert r["estado"] == "ok" and r["aviso"]
+    assert r["janela"] == {"inicio": "2026-09-01", "fim": "2026-10-01"}
+    assert r["pessoal"] == pytest.approx(1.02 ** 2 - 1) and r["oficial"] == pytest.approx(1.01 ** 2 - 1)
+    assert r["diferenca"] == pytest.approx(r["pessoal"] - r["oficial"])
+    assert r["grupos"] == [{"nome": "Educação", "peso": 1.0, "variacao": pytest.approx(1.02 ** 2 - 1)}]
+    assert r["serie"][-1]["pessoal"] == r["pessoal"]
+    assert gastos_retro[0] == DONO  # leu como o dono
+
+
+def test_retrospectiva_sem_gasto_avisa_e_nao_inventa(monkeypatch):
+    monkeypatch.setattr(cg, "ler_lancamentos", lambda *a, **k: [])
+    monkeypatch.setattr(ipca, "_catalogo", _cat_retro)
+    r = ipca.montar_retrospectiva(HOJE_G)
+    assert r["estado"] == "sem_gasto" and r["mensagem"] and "pessoal" not in r
+
+
+def test_get_retrospectiva(gastos_retro):
+    r = cliente.get(f"{BASE}/retrospectiva")
+    assert r.status_code == 200 and r.json()["estado"] == "ok"
+
+
+def test_retrospectiva_falha_na_leitura_nao_vaza(monkeypatch):
+    def quebra(*a, **k):
+        raise OSError("senha-do-banco")
+    monkeypatch.setattr(cg, "ler_lancamentos", quebra)
+    r = cliente.get(f"{BASE}/retrospectiva")
+    assert r.status_code == 503 and "senha" not in r.text

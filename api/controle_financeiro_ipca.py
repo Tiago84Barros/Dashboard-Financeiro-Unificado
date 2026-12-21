@@ -21,7 +21,7 @@ from typing import Any
 from api.comum import TelaIndisponivel, proteger_logger
 from api.identidade import como_dono
 from core.config import settings
-from core.ipca_pessoal_v2 import cesta_por_grupos, criacao
+from core.ipca_pessoal_v2 import cesta_por_grupos, criacao, retrospectiva
 from core.ipca_pessoal_v2.painel import catalogo_publicado_estrito
 from core.user_context import require_user
 
@@ -109,6 +109,41 @@ def montar_grupos(hoje: date | None = None) -> dict[str, Any]:
         "janela": {"inicio": pesos.inicio.isoformat(), "fim": pesos.fim.isoformat()},
         "fora": [{"categoria": f.categoria, "motivo": f.motivo, "total": f.total} for f in pesos.fora],
         "gravacao_desligada": MSG_MOCK if settings.MOCK_MODE else None,
+    }
+
+
+AVISO_RETROSPECTIVA = (
+    "Simulação para trás: aplica os seus gastos reais dos últimos 12 meses como pesos fixos sobre "
+    "as altas oficiais do IBGE nos últimos 12 meses publicados. Usa a variação de cada grupo, não de cada subitem. "
+    "Não é a cesta salva, que só vale a partir do mês seguinte à criação."
+)
+MSG_RETRO_SEM_GASTO = "Sem gasto na janela: não há como pesar os grupos."
+
+
+def _f(x: Any) -> float | None:
+    return None if x is None else float(x)
+
+
+def montar_retrospectiva(hoje: date | None = None) -> dict[str, Any]:
+    """Sua inflação nos últimos 12 meses publicados, com o peso real dos seus gastos. Só leitura."""
+    catalogo = _catalogo()
+    pesos = _pesos_reais(hoje)
+    try:
+        r = retrospectiva.calcular_retrospectiva(catalogo, pesos)
+    except criacao.CestaInvalida:
+        _log.warning("IPCA retrospectiva: sem gasto ou catálogo sem grupo")
+        return {"estado": "sem_gasto", "mensagem": MSG_RETRO_SEM_GASTO, "aviso": AVISO_RETROSPECTIVA}
+    return {
+        "estado": "ok",
+        "mensagem": None,
+        "aviso": AVISO_RETROSPECTIVA,
+        "janela": {"inicio": r.inicio.isoformat(), "fim": r.fim.isoformat()},
+        "janela_gastos": {"inicio": pesos.inicio.isoformat(), "fim": pesos.fim.isoformat()},
+        "pessoal": _f(r.pessoal),
+        "oficial": _f(r.oficial),
+        "diferenca": _f(r.diferenca),
+        "grupos": [{"nome": g.nome, "peso": float(g.peso), "variacao": _f(g.variacao)} for g in r.grupos],
+        "serie": [{"competencia": c.isoformat(), "pessoal": _f(p), "oficial": _f(o)} for c, p, o in r.serie],
     }
 
 

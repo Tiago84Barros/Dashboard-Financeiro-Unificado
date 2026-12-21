@@ -470,3 +470,17 @@ export interface GruposCestaIpca {
 }
 
 export interface NovaCestaGruposCorpo { grupos: string[] }
+
+/** Sua inflação nos últimos 12 meses publicados, com o peso real dos gastos (simulação para trás). */
+export interface RetrospectivaIpca {
+  estado: "ok" | "sem_gasto"
+  mensagem: string | null
+  aviso: string
+  janela?: { inicio: string; fim: string }
+  janela_gastos?: { inicio: string; fim: string }
+  pessoal?: number | null
+  oficial?: number | null
+  diferenca?: number | null
+  grupos?: { nome: string; peso: number; variacao: number | null }[]
+  serie?: { competencia: string; pessoal: number | null; oficial: number | null }[]
+}

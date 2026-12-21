@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { ipcaOkSintetica, ipcaSemCestaSintetica, mockarApi } from "@/test/controle_financeiro"
+import { ipcaOkSintetica, ipcaSemCestaSintetica, mockarApi, retrospectivaSintetica } from "@/test/controle_financeiro"
 import { IpcaPessoalV2 } from "./IpcaPessoalV2"
 import type { EstadoIpcaV2, IpcaPessoalV2 as Dados } from "./tipos"
 
@@ -11,7 +11,7 @@ vi.mock("recharts", async (original) => {
 })
 
 async function abrir(dados: Dados = ipcaOkSintetica) {
-  const api = mockarApi({ "ipca-pessoal-v2": dados })
+  const api = mockarApi({ "ipca-pessoal-v2": dados, retrospectiva: retrospectivaSintetica })
   render(<IpcaPessoalV2 />)
   await screen.findByText("Dados de demonstração")
   return api
@@ -34,7 +34,7 @@ describe("aba Inflação pessoal", () => {
     // O acumulado começa na vigência (início da janela), não no mês-base.
     expect(within(screen.getByTestId("kpi-ipca-pessoal")).getByText("Acumulado desde 01/2022")).toBeTruthy()
     expect(screen.queryByText(/mês-base/)).toBeNull()
-    expect(screen.getByRole("img", { name: /IPCA/ })).toBeTruthy()
+    expect(screen.getByRole("img", { name: (n) => /IPCA/.test(n) && !/Acumulado em 12 meses/.test(n) })).toBeTruthy()
   })
 
   it("KPI sem valor mostra N/D, nunca 0,00%", async () => {
@@ -50,7 +50,7 @@ describe("aba Inflação pessoal", () => {
     expect(screen.getByText(/Nenhuma cesta criada ainda/).getAttribute("role")).toBe("status")
     expect(screen.getByRole("note")).toBeTruthy()
     expect(screen.queryByTestId("kpi-ipca-pessoal")).toBeNull()
-    expect(screen.queryByRole("img")).toBeNull()
+    expect(screen.queryByRole("img", { name: (n) => !/Acumulado em 12 meses/.test(n) })).toBeNull()
   })
 
   it.each<[EstadoIpcaV2]>([["cesta_indisponivel"], ["aguardando_ibge"], ["catalogo_diferente"], ["sem_pontos"]])(
@@ -89,12 +89,37 @@ describe("aba Inflação pessoal", () => {
   it("erro da API mostra a falha e o botão para tentar de novo", async () => {
     mockarApi({})
     render(<IpcaPessoalV2 />)
-    expect(await screen.findByText(/Não foi possível carregar/)).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy()
+    expect((await screen.findAllByText(/Não foi possível carregar/)).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole("button", { name: "Tentar de novo" }).length).toBeGreaterThan(0)
   })
 
   it("mostra os avisos da API", async () => {
     await abrir({ ...ipcaOkSintetica, avisos: ["Aviso de teste do IBGE."] })
     expect(screen.getByText(/Aviso de teste do IBGE\./)).toBeTruthy()
+  })
+})
+
+describe("seus últimos 12 meses, pelos gastos reais", () => {
+  it("mostra os três números, a janela, a tabela por grupo e o aviso", async () => {
+    await abrir()
+    await screen.findByText("Seus últimos 12 meses, pelos gastos reais")
+    const cartao = await screen.findByTestId("kpi-retro-pessoal")
+    expect(within(cartao).getByText("5,11%")).toBeTruthy()
+    expect(within(screen.getByTestId("kpi-retro-oficial")).getByText("4,82%")).toBeTruthy()
+    expect(within(screen.getByTestId("kpi-retro-diferenca")).getByText("+0,29 p.p.")).toBeTruthy()
+    expect(screen.getByText(/Preços de 12\/2025 a 11\/2026/)).toBeTruthy()
+    expect(screen.getByText("Grupo A teste")).toBeTruthy()
+    expect(screen.getByText("60,0%")).toBeTruthy()
+    expect(screen.getByText(/Simulação para trás/)).toBeTruthy()
+  })
+
+  it("sem gasto na janela, mostra o recado e nenhum número", async () => {
+    mockarApi({
+      "ipca-pessoal-v2": ipcaOkSintetica,
+      retrospectiva: { estado: "sem_gasto", mensagem: "Sem gasto na janela.", aviso: "x" },
+    })
+    render(<IpcaPessoalV2 />)
+    expect(await screen.findByText("Sem gasto na janela.")).toBeTruthy()
+    expect(screen.queryByTestId("kpi-retro-pessoal")).toBeNull()
   })
 })

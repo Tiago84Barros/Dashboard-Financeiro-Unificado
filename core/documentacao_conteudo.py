@@ -877,8 +877,12 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             "seu gasto real dos últimos 12 meses fechados, com cada compra contada uma vez "
             "(cartão pelo tipo da conta). Pagamento de fatura, investimento, transferência "
             "e categoria sem grupo ficam fora e aparecem listados. Dentro do grupo, o IBGE "
-            "só divide o peso entre os subitens.",
+            "só divide o peso entre os subitens. No alto da aba, o bloco 'Seus últimos "
+            "12 meses, pelos gastos reais' mostra em % a sua inflação dos últimos 12 meses "
+            "publicados contra o IPCA oficial, com o peso e a alta de cada grupo: é uma "
+            "simulação para trás, com os seus gastos como pesos fixos, e não precisa da cesta salva.",
             (
+                "Sua inflação dos últimos 12 meses (%) contra o IPCA oficial, pelos grupos do IPCA e pelos seus gastos reais",
                 "Cesta de subitens do IBGE (SIDRA 7060): na web, pesos reais por grupo; no modo legado, pesos que você define",
                 "Resultado em três degraus: cesta, grupo e IPCA geral",
                 "Catálogo do IBGE lido de arquivo publicado (ipca_catalogo)",
