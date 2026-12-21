@@ -117,9 +117,10 @@ def test_manual_sidebar_blocks_card_related_free_text():
     assert not _is_manual_card_related_text("Renda Fixa")
 
 
-def test_credit_card_tab_accepts_only_csv_invoice_source():
+def test_credit_card_tab_accepts_only_csv_and_open_banking_sources():
     assert _is_credit_card_invoice_source("csv")
     assert _is_credit_card_invoice_source(" CSV ")
+    assert _is_credit_card_invoice_source("open_banking")
     assert not _is_credit_card_invoice_source("manual")
     assert not _is_credit_card_invoice_source("csv_migration")
     assert not _is_credit_card_invoice_source("import")
@@ -128,7 +129,7 @@ def test_credit_card_tab_accepts_only_csv_invoice_source():
 
 def test_credit_card_sql_queries_are_limited_to_csv_imports():
     expected = "COALESCE(t.source, '') = 'csv'"
-    assert expected in _SQL_TRANSACOES_CARTAO
+    assert "COALESCE(t.source, '') IN ('csv', 'open_banking')" in _SQL_TRANSACOES_CARTAO
     assert expected in _SQL_HISTORICO_CC_MENSAL
     assert expected in _SQL_DIVIDAS_CC
 

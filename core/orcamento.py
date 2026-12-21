@@ -143,8 +143,8 @@ def _eh_importado(tx: dict) -> bool:
 
 
 def _eh_fatura_csv(tx: dict) -> bool:
-    return (str(tx.get("account_type") or "") == "credit_card"
-            and str(tx.get("source") or "").strip().lower() == "csv")
+    """Lançamento de conta de cartão, de qualquer origem (csv ou open_banking)."""
+    return str(tx.get("account_type") or "") == "credit_card"
 
 
 def duplicatas_provaveis(transacoes: list[dict],
@@ -154,7 +154,7 @@ def duplicatas_provaveis(transacoes: list[dict],
     Critério: mesma conta, mesmo tipo de fluxo, mesmo valor em centavos e
     datas a até `tolerancia_dias` de distância (o banco lança D+1, D+2).
     Cada lançamento entra em no máximo um par, e o casamento escolhe a data
-    mais próxima primeiro. A fatura CSV do cartão fica de fora: é fluxo
+    mais próxima primeiro. O lançamento de cartão (CSV ou banco) fica de fora: é fluxo
     futuro e não disputa o caixa do mês.
 
     Cada `transacao` precisa de: id, valor, data, tipo_fluxo, conta, source.

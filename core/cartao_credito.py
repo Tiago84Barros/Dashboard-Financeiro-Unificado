@@ -18,7 +18,10 @@ from core.card_categorization import nome_unificado
 from core.dashboard_geral_calc import MESES_PT
 from core.utils import fmt_moeda
 
-CC_IMPORTED_SOURCES = {"csv"}
+CC_IMPORTED_SOURCES = {"csv", "open_banking"}
+# Quando a mesma fatura (cartão + mês de vencimento) tem as duas origens, vale o CSV:
+# é o extrato oficial. O Open Finance entra só nas faturas que o CSV não cobre.
+CC_FONTE_PREFERIDA = "csv"
 CC_FEE_TERMS = ("anuidade", "iof", "juros", "multa", "tarifa", "encargo")
 CC_PAYMENT_TERMS = ("pag fatura", "pagamento fatura", "pagamento de cartao", "boleto fatura")
 CC_REFUND_TERMS = ("estorno", "credito", "creditos", "reembolso", "cashback")
@@ -192,6 +195,25 @@ def annotate_card_recurrence(df: pd.DataFrame) -> pd.DataFrame:
     ])
 
 
+def _sem_fatura_em_dobro(df: pd.DataFrame) -> pd.DataFrame:
+    """Tira as linhas do Open Finance das faturas que o CSV já cobre (nada conta duas vezes).
+
+    A chave é cartão + mês de vencimento. As linhas seguem gravadas no banco com a
+    origem delas; só deixam de entrar na conta da aba.
+    """
+    csv_keys = {
+        (c, m) for c, m, s in zip(df["conta_id"], df["ano_mes"], df["source"])
+        if str(s).casefold() == CC_FONTE_PREFERIDA
+    }
+    if not csv_keys:
+        return df
+    dup = [
+        str(s).casefold() != CC_FONTE_PREFERIDA and (c, m) in csv_keys
+        for c, m, s in zip(df["conta_id"], df["ano_mes"], df["source"])
+    ]
+    return df[~pd.Series(dup, index=df.index)].reset_index(drop=True)
+
+
 def card_rows_dataframe(transacoes: list[dict]) -> pd.DataFrame:
     rows = []
     for tx in transacoes or []:
@@ -248,6 +270,7 @@ def card_rows_dataframe(transacoes: list[dict]) -> pd.DataFrame:
     df = pd.DataFrame(rows)
     if df.empty:
         return df
+    df = _sem_fatura_em_dobro(df)
 
     df["valor_pendente_estimado"] = df["valor_fatura"].clip(lower=0) * df["parcelas_restantes"]
     return annotate_card_recurrence(df)

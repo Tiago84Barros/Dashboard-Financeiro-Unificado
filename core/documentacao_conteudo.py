@@ -811,12 +811,13 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         ),
         "fluxo_futuro": _node(
             "fluxo_futuro", "Cartão de crédito (futuro)", "Natureza do fluxo",
-            "A fatura CSV vive isolada: dinheiro que ainda vai sair, com projeção e parcelas. "
+            "A fatura do cartão (CSV ou Open Finance) vive isolada: dinheiro que ainda vai sair, com projeção e parcelas. "
             "Na web, a aba abre pela fatura do mês: o total de compras comparado com a fatura "
             "anterior e com a média das faturas importadas nos 12 meses anteriores, para onde "
             "foi o dinheiro e o que já está comprometido em parcelas.",
             (
-                "source 'csv' + conta credit_card",
+                "source 'csv' ou 'open_banking' + conta credit_card",
+                "Fatura com as duas origens: vale o CSV, o Open Finance não soma de novo",
                 "Fluxo a vencer (não saiu ainda)",
                 "Exclusivo da aba Cartão de Crédito",
                 "Média de 12 meses: só os meses com fatura importada entram na conta",
