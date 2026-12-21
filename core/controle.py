@@ -359,10 +359,12 @@ _SQL_GASTOS_CARTAO_MENSAL = """
     WHERE  t.user_id = :uid
       AND  c.name    = 'Pagamento de Cartão'
       -- Fluxo de caixa: pagamentos que SAÍRAM da conta (lançamento manual OU
-      -- extrato bancário source='import'). Exclui apenas a fatura CSV do cartão
-      -- (account_type='credit_card' + source='csv'), que é fluxo FUTURO e vive só
-      -- na aba Cartão de Crédito. As duas naturezas não se misturam.
-      AND  NOT (COALESCE(a.type, '') = 'credit_card' AND COALESCE(t.source, '') = 'csv')
+      -- extrato bancário source='import' OU banco source='open_banking'). Exclui
+      -- tudo que vive na conta de cartão (account_type='credit_card'), seja qual
+      -- for a origem (csv, open_banking): é fluxo FUTURO e fica na aba Cartão de
+      -- Crédito. O pagamento da fatura já entra pela conta corrente; contar o
+      -- do cartão também seria gasto em dobro.
+      AND  COALESCE(a.type, '') <> 'credit_card'
       AND  """ + sql_realizado("t", "a") + """
     GROUP  BY ano, mes
     ORDER  BY ano, mes
@@ -1659,8 +1661,8 @@ def get_transacoes_filtradas(
     Retorna transações filtradas para a aba Tabelas.
     Aplica filtros opcionais em Python (sobre lista completa do usuário).
 
-    Por padrão EXCLUI lançamentos da fatura de cartão (account_type='credit_card'
-    AND source='csv') — são fluxo FUTURO (ainda não saíram da conta), enquanto
+    Por padrão EXCLUI lançamentos da fatura de cartão (account_type='credit_card',
+    de qualquer origem: csv ou open_banking) — são fluxo FUTURO (ainda não saíram da conta), enquanto
     esta aba mistura receitas/despesas/investimentos que já são fluxo de caixa.
     Ver `incluir_fatura_cartao=True` para incluí-los explicitamente na consulta.
     """
@@ -2357,7 +2359,8 @@ def _transacoes_real_filtradas(
             "categoria_id": r.category_id,
             "conta": r.account_name,
             "conta_id": r.account_id,
-            "eh_fatura_cartao": (r.account_type == "credit_card" and r.source == "csv"),
+            # Qualquer origem (csv, open_banking): conta de cartão é fluxo futuro.
+            "eh_fatura_cartao": r.account_type == "credit_card",
             "eh_receita": tipo_fluxo == "income",
             "eh_despesa": tipo_fluxo == "expense",
             "eh_investimento": tipo_fluxo == "investment",
