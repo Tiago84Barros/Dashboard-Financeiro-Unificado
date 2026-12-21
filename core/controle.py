@@ -408,7 +408,7 @@ _SQL_TRANSACOES_CARTAO = """
     LEFT JOIN categories c  ON c.id  = t.category_id
     WHERE  t.user_id = :uid
       AND  COALESCE(ac.type, '') = 'credit_card'
-      AND  COALESCE(t.source, '') = 'csv'
+      AND  COALESCE(t.source, '') IN ('csv', 'open_banking')
     ORDER  BY t.due_date DESC, COALESCE(t.payment_date, t.due_date) DESC, t.created_at DESC
 """
 
