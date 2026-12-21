@@ -69,9 +69,10 @@ from core.controle_financeiro_painel import (
     descricao_saldo,
     despesa_media_dia,
     dias_disponiveis,
+    editavel_no_painel,
     filtrar_extratos,
     indice_periodo_com_dados,
-    lancamentos_manuais,
+    lancamentos_do_caixa,
     maior_categoria,
     media_simples,
     normalizar_consulta,
@@ -83,6 +84,7 @@ from core.controle_financeiro_painel import (
     resumo_consulta,
     rotulo_categoria_extrato,
     rotulo_fonte,
+    rotulo_origem,
     rotulo_tipo,
     serie_cartao_mensal,
     serie_despesa_dia,
@@ -235,6 +237,12 @@ def _linha_tabela(tx: dict) -> dict:
             "conta_id": tx.get("conta_id")}
 
 
+def _linha_painel(tx: dict) -> dict:
+    """Linha da lista do Dashboard: a da aba Tabelas mais a origem."""
+    return {**_linha_tabela(tx), "origem": rotulo_origem(tx),
+            "editavel": editavel_no_painel(tx)}
+
+
 def montar_dashboard(ano: int, mes: int) -> dict:
     avisos: list[str] = []
     d = _fonte_base(ano, mes)
@@ -253,7 +261,7 @@ def montar_dashboard(ano: int, mes: int) -> dict:
     fonte_rotulo, fonte_tom = rotulo_fonte(fonte)
 
     cats = d.get("categorias") or []
-    manuais = lancamentos_manuais(d.get("transacoes") or [])
+    do_caixa = lancamentos_do_caixa(d.get("transacoes") or [])
     return {
         "meta": {
             "fonte_rotulo": fonte_rotulo,
@@ -289,8 +297,8 @@ def montar_dashboard(ano: int, mes: int) -> dict:
             for h in ultimos_meses(historico or [], MESES_HISTORICO_CONTROLE)
         ],
         # Com os ids de categoria e conta: o Dashboard abre o mesmo editor da aba Tabelas.
-        "lancamentos": {"linhas": [_linha_tabela(t) for t in manuais[:LIMITE_ULTIMOS]],
-                        "total": len(manuais), "limite": LIMITE_ULTIMOS},
+        "lancamentos": {"linhas": [_linha_painel(t) for t in do_caixa[:LIMITE_ULTIMOS]],
+                        "total": len(do_caixa), "limite": LIMITE_ULTIMOS},
         "avisos": avisos,
     }
 

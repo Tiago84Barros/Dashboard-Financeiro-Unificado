@@ -29,6 +29,12 @@ export interface Lancamento {
   conta_id?: string | null
 }
 
+/** Linha da lista do Dashboard: vem de qualquer origem, e só a manual se edita ali. */
+export interface LancamentoPainel extends Lancamento {
+  origem: string
+  editavel: boolean
+}
+
 export interface Dashboard {
   meta: { fonte_rotulo: string; fonte_tom: Tom; aviso_periodo: string | null }
   kpis: {
@@ -42,7 +48,7 @@ export interface Dashboard {
     itens: { nome: string; gasto: number; pct_renda: number | null }[]
   }
   historico_12m: { ano: number; mes: number; rotulo: string; receitas: number | null; despesas: number | null; investimentos: number | null }[]
-  lancamentos: { linhas: Lancamento[]; total: number; limite: number }
+  lancamentos: { linhas: LancamentoPainel[]; total: number; limite: number }
   avisos: string[]
 }
 

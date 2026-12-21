@@ -66,7 +66,7 @@
     {
       "nome": "Dashboard",
       "resumo": "Resumo do mês e últimos lançamentos",
-      "explicacao": "Primeira aba, a que abre sozinha. Mostra quanto entrou, quanto saiu e quanto sobrou no mês escolhido, onde o dinheiro foi gasto e os últimos lançamentos feitos à mão, que podem ser corrigidos ali mesmo.",
+      "explicacao": "Primeira aba, a que abre sozinha. Mostra quanto entrou, quanto saiu e quanto sobrou no mês escolhido, onde o dinheiro foi gasto e os lançamentos do mês que entram nesses números; os digitados à mão podem ser corrigidos ali mesmo.",
       "so_admin": false,
       "fonte": "views/controle_financeiro.py:590",
       "filhos": [
@@ -89,22 +89,22 @@
         {
           "nome": "Histórico de 12 meses (Receitas × Despesas × Investimentos)",
           "resumo": "Gráfico dos últimos doze meses; a tabela abre no botão",
-          "explicacao": "Gráfico de linhas com receitas, despesas e aplicações dos últimos doze meses. A tabela com os mesmos valores, mês a mês, fica fechada até você clicar em 'Mostrar valores'. No modo legado (Streamlit), o histórico segue com seis meses.",
+          "explicacao": "Gráfico de linhas com receitas, despesas e aplicações dos últimos doze meses, terminando no mês atual: parcelas do cartão já lançadas para meses futuros não entram. A tabela com os mesmos valores, mês a mês, fica fechada até você clicar em 'Mostrar valores'. No modo legado (Streamlit), o histórico segue com seis meses.",
           "so_admin": false,
           "fonte": "views/controle_financeiro.py:682; web: web/src/telas/controle_financeiro/Dashboard.tsx (Historico)",
           "filhos": []
         },
         {
           "nome": "Últimos Lançamentos",
-          "resumo": "Lista dos lançamentos feitos à mão; abre no botão",
-          "explicacao": "Lista dos lançamentos feitos à mão (até 30), com data, descrição, categoria, tipo, valor e conta. Ela fica fechada até você clicar em 'Mostrar lançamentos', que já diz quantos são. Movimentos do extrato e compras do cartão não aparecem aqui; ficam nas abas Tabelas e Cartão de Crédito.",
+          "resumo": "Lista dos lançamentos que os números do mês somam; abre no botão",
+          "explicacao": "Lista dos lançamentos do mês que entram na Renda e nas Despesas do Mês (até 30), de qualquer origem: digitados à mão, vindos do banco ou do extrato. Cada linha traz data, descrição, categoria, tipo, valor, conta e origem. Ela fica fechada até você clicar em 'Mostrar lançamentos', que já diz quantos são. Compras do cartão não aparecem aqui, como não entram nas Despesas do Mês; ficam na aba Cartão de Crédito.",
           "so_admin": false,
           "fonte": "views/controle_financeiro.py:720; web: web/src/telas/controle_financeiro/Dashboard.tsx (Lancamentos)",
           "filhos": [
             {
               "nome": "Editar um lançamento",
               "resumo": "Corrige uma linha da lista",
-              "explicacao": "O botão 'Editar' de cada linha abre, logo abaixo dela, os campos do lançamento (data, descrição, valor, tipo, categoria e conta). Ao salvar, só aquele lançamento é gravado, a lista é lida de novo e continua aberta. No modo legado (Streamlit), a caixa 'Habilitar edição dos lançamentos' faz o mesmo para a lista inteira.",
+              "explicacao": "O botão 'Editar' aparece só nos lançamentos digitados à mão: os que vieram do banco ou do extrato seriam regravados na próxima sincronização. Ele abre, logo abaixo da linha, os campos do lançamento (data, descrição, valor, tipo, categoria e conta). Ao salvar, só aquele lançamento é gravado, a lista é lida de novo e continua aberta. No modo legado (Streamlit), a caixa 'Habilitar edição dos lançamentos' faz o mesmo para todos os digitados à mão da lista.",
               "so_admin": false,
               "fonte": "views/controle_financeiro.py:730; web: web/src/telas/controle_financeiro/Dashboard.tsx (EditarLancamento)",
               "filhos": []

@@ -167,9 +167,21 @@ describe("Dashboard do Controle Financeiro", () => {
     expect(screen.queryByText(/Exibindo/)).not.toBeInTheDocument()
   })
 
-  it("sem lançamentos manuais, diz isso", async () => {
+  it("sem lançamentos no mês, diz isso", async () => {
     await abrir(com({ lancamentos: { linhas: [], total: 0, limite: 30 } }))
-    expect(screen.getByText("Nenhum lançamento manual cadastrado ainda.")).toBeInTheDocument()
+    expect(screen.getByText("Nenhum lançamento neste mês.")).toBeInTheDocument()
+  })
+
+  it("mostra a origem de cada lançamento e só o manual tem Editar", async () => {
+    await abrir(dashboardFixture)
+    abrirLancamentos()
+    const banco = within(screen.getByTestId("linha-1"))
+    expect(banco.getByText("Banco")).toBeInTheDocument()
+    expect(banco.queryByRole("button", { name: /^Editar o lançamento/ })).not.toBeInTheDocument()
+    expect(within(screen.getByTestId("linha-4")).getByText("Extrato")).toBeInTheDocument()
+    const manual = within(screen.getByTestId("linha-2"))
+    expect(manual.getByText("Manual")).toBeInTheDocument()
+    expect(manual.getByRole("button", { name: /^Editar o lançamento/ })).toBeInTheDocument()
   })
 
   it("edita o lançamento na própria lista, com o mesmo editor da aba Tabelas", async () => {

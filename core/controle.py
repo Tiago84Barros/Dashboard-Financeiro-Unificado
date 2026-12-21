@@ -65,6 +65,7 @@ from core.config import settings
 from core.import_guard import acquire_transaction_import_lock
 from core.previstos import sql_realizado
 from core.user_context import user_cache_data
+from core.utils import inicio_do_proximo_mes
 
 logger = logging.getLogger(__name__)
 
@@ -335,6 +336,9 @@ _SQL_HISTORICO_ANUAL = f"""
     LEFT JOIN categories c ON c.id = t.category_id
     WHERE  t.user_id = :uid
       AND  t.status  = 'settled'
+      -- Mesmo teto do gráfico mensal (_SQL_CASHFLOW): lançamento futuro não
+      -- abre um ano vazio no histórico.
+      AND  t.due_date < :ate
       AND  (
                t.type IN ('income', 'entrada', 'expense', 'saida',
                           'investment', 'investimento', 'transfer')
@@ -2230,7 +2234,9 @@ def _historico_anual_real() -> dict:
         raise RuntimeError("OWNER_USER_ID não configurado.")
 
     with engine.connect() as conn:
-        rows = conn.execute(text(_SQL_HISTORICO_ANUAL), {"uid": owner}).fetchall()
+        rows = conn.execute(
+            text(_SQL_HISTORICO_ANUAL), {"uid": owner, "ate": inicio_do_proximo_mes()}
+        ).fetchall()
 
     por_ano: dict[int, dict] = {}
     for r in rows:

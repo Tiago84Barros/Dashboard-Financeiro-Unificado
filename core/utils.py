@@ -4,6 +4,21 @@ Formatadores e helpers de apresentação reutilizados por páginas e componentes
 Sem dependências de Streamlit — testável de forma isolada.
 """
 import re as _re
+from datetime import date as _date
+from datetime import datetime as _datetime
+from zoneinfo import ZoneInfo as _ZoneInfo
+
+_FUSO_BR = _ZoneInfo("America/Sao_Paulo")
+
+
+def inicio_do_proximo_mes(hoje: _date | None = None) -> _date:
+    """Primeiro dia do mês seguinte ao de ``hoje`` (no horário de Brasília).
+
+    Teto dos históricos de caixa: lançamento com data a partir daí é futuro
+    (parcela de cartão já lançada, por exemplo) e não abre mês no gráfico.
+    """
+    hoje = hoje or _datetime.now(_FUSO_BR).date()
+    return _date(hoje.year + (hoje.month == 12), hoje.month % 12 + 1, 1)
 
 
 def fmt_moeda(valor: float, simbolo: str = "R$", casas: int = 2) -> str:
