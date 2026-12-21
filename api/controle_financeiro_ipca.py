@@ -15,13 +15,13 @@ sem o texto do erro (o Streamlit mostrava a exceção).
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from api.comum import TelaIndisponivel, proteger_logger
 from api.identidade import como_dono
 from core.config import settings
-from core.ipca_pessoal_v2 import criacao
+from core.ipca_pessoal_v2 import cesta_por_grupos, criacao
 from core.ipca_pessoal_v2.painel import catalogo_publicado_estrito
 from core.user_context import require_user
 
@@ -29,6 +29,7 @@ _log = logging.getLogger("api")
 proteger_logger(_log)
 
 MSG_CATALOGO_INDISPONIVEL = "Não foi possível carregar o catálogo do IPCA agora. Tente de novo em instantes."
+MSG_GASTOS_INDISPONIVEIS = "Não foi possível ler os seus gastos agora. Tente de novo em instantes."
 MSG_FALHA = "Não foi possível gravar a cesta agora. Tente de novo."
 MSG_SEM_BANCO = "Banco indisponível: a cesta não foi gravada."
 MSG_MOCK = "Modo mock ativo: a cesta não é gravada."
@@ -71,6 +72,57 @@ def montar_opcoes() -> dict[str, Any]:
     }
 
 
+def _hoje() -> date:
+    return date.today()
+
+
+def _pesos_reais(hoje: date | None = None) -> cesta_por_grupos.PesosReais:
+    """Gasto real do dono por grupo do IPCA na janela. Falha na leitura vira ``TelaIndisponivel``."""
+    hoje = hoje or _hoje()
+    inicio, fim = cesta_por_grupos.janela(hoje)
+
+    def ler() -> cesta_por_grupos.PesosReais:
+        linhas = cesta_por_grupos.ler_lancamentos(require_user(), inicio, fim)
+        return cesta_por_grupos.calcular_pesos_reais(linhas, hoje)
+
+    try:
+        return como_dono(ler)
+    except PermissionError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
+        _log.warning("IPCA cesta: gastos indisponíveis (%s)", type(exc).__name__)
+        raise TelaIndisponivel(MSG_GASTOS_INDISPONIVEIS) from exc
+
+
+def montar_grupos(hoje: date | None = None) -> dict[str, Any]:
+    """Os grupos do IPCA com o peso real de cada um e o que ficou fora da conta."""
+    catalogo = _catalogo()
+    try:
+        grupos = cesta_por_grupos.grupos_do_catalogo(catalogo)
+    except criacao.CestaInvalida as exc:
+        raise TelaIndisponivel(MSG_CATALOGO_INDISPONIVEL) from exc
+    pesos = _pesos_reais(hoje)
+    peso = pesos.peso(grupos)
+    return {
+        "grupos": [{"nome": g, "gasto": pesos.gasto_por_grupo.get(g, 0.0), "peso": peso[g]} for g in grupos],
+        "total": round(pesos.total, 2),
+        "janela": {"inicio": pesos.inicio.isoformat(), "fim": pesos.fim.isoformat()},
+        "fora": [{"categoria": f.categoria, "motivo": f.motivo, "total": f.total} for f in pesos.fora],
+        "gravacao_desligada": MSG_MOCK if settings.MOCK_MODE else None,
+    }
+
+
+def criar_cesta_grupos(grupos: list[str]) -> dict[str, Any]:
+    """Cesta dos grupos marcados, com o peso real de cada um. Recusa de negócio vira 422."""
+    catalogo = _catalogo()
+    pesos = _pesos_reais()
+    try:
+        snapshot = cesta_por_grupos.montar_cesta_por_grupos(catalogo, grupos, pesos, datetime.now(timezone.utc))
+    except criacao.CestaInvalida as exc:
+        raise PedidoInvalido(str(exc)) from None
+    return _gravar(snapshot)
+
+
 def criar_cesta(pesos: dict[str, float]) -> dict[str, Any]:
     """Monta a cesta com os pesos e grava como o dono. Recusa de negócio vira 422."""
     catalogo = _catalogo()
@@ -78,7 +130,10 @@ def criar_cesta(pesos: dict[str, float]) -> dict[str, Any]:
         snapshot = criacao.montar_cesta(catalogo, pesos, datetime.now(timezone.utc))
     except criacao.CestaInvalida as exc:
         raise PedidoInvalido(str(exc)) from None
+    return _gravar(snapshot)
 
+
+def _gravar(snapshot) -> dict[str, Any]:
     def gravar() -> dict[str, Any]:
         user_id = require_user()
         if settings.MOCK_MODE:

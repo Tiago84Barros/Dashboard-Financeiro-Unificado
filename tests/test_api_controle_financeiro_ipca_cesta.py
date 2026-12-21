@@ -237,3 +237,58 @@ def test_sem_dono_responde_503(repo, monkeypatch):
     r = cliente.post(f"{BASE}/cesta", json={"pesos": {"104": 1}}, headers=COM_TOKEN)
     assert r.status_code == 503
     assert repo.chamadas == []
+
+
+# -- cesta por grupos do IPCA (peso real dos gastos) -------------------------------
+
+from core.ipca_pessoal_v2 import cesta_por_grupos as cg  # noqa: E402
+
+HOJE_G = date(2026, 12, 21)
+
+
+def _lanc(cat, valor, mes=(2026, 6), tipo="expense"):
+    return {"categoria": cat, "valor": valor, "tipo": tipo, "account_type": "checking",
+            "source": "manual", "conta_id": "cc", "vencimento": date(*mes, 10)}
+
+
+@pytest.fixture
+def gastos(monkeypatch):
+    linhas = [_lanc("Mercado", -300), _lanc("Pagamento de Cartão", -50, tipo="transfer")]
+    chamadas = []
+
+    def ler(user_id, inicio, fim):
+        chamadas.append((require_user(), inicio, fim))
+        return linhas
+
+    monkeypatch.setattr(cg, "ler_lancamentos", ler)
+    monkeypatch.setattr(ipca, "_hoje", lambda: HOJE_G)
+    return chamadas
+
+
+def test_grupos_do_catalogo_sem_gasto_ficam_zerados(gastos):
+    r = ipca.montar_grupos(HOJE_G)
+    assert [g["nome"] for g in r["grupos"]] == cg.grupos_do_catalogo(_cat())
+    assert r["janela"] == {"inicio": "2025-12-01", "fim": "2026-12-01"}
+    assert gastos[0][0] == DONO  # leu como o dono
+    assert {f["categoria"] for f in r["fora"]} == {"Pagamento de Cartão"}
+
+
+def test_grupos_falha_na_leitura_nao_vaza(monkeypatch):
+    def quebra(*a, **k):
+        raise OSError("senha-do-banco")
+    monkeypatch.setattr(cg, "ler_lancamentos", quebra)
+    r = cliente.get(f"{BASE}/grupos")
+    assert r.status_code == 503 and "senha" not in r.text
+
+
+def test_post_cesta_grupos_recusa_sem_token_e_campo_a_mais(gastos):
+    assert cliente.post(f"{BASE}/cesta-grupos", json={"grupos": ["Grupo"]}).status_code in (401, 403)
+    r = cliente.post(f"{BASE}/cesta-grupos", json={"grupos": ["Grupo"], "x": 1}, headers=COM_TOKEN)
+    assert r.status_code == 422
+    r = cliente.post(f"{BASE}/cesta-grupos", json={"grupos": []}, headers=COM_TOKEN)
+    assert r.status_code == 422
+
+
+def test_post_cesta_grupo_inexistente_vira_422(gastos, repo):
+    r = cliente.post(f"{BASE}/cesta-grupos", json={"grupos": ["Inventado"]}, headers=COM_TOKEN)
+    assert r.status_code == 422 and repo.chamadas == []

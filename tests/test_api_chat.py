@@ -211,6 +211,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/configuracoes/controle-financeiro/extrato/confirmar",
                                 "/api/configuracoes/controle-financeiro/extrato/editar",
                                 "/api/configuracoes/controle-financeiro/ipca-v2/cesta",
+                               "/api/configuracoes/controle-financeiro/ipca-v2/cesta-grupos",
                                 "/api/configuracoes/controle-financeiro/lancamento/atualizar",
                                 "/api/configuracoes/controle-financeiro/lancamento/criar",
                                 "/api/configuracoes/dados-mercado/executar",

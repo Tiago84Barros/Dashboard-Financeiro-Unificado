@@ -2,7 +2,7 @@ import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import { buscarJson, postarJson } from "@/lib/api"
 import type {
   Analises, Base, Cartao, CategorizacaoCartaoCorpo, Conciliacao, ConfirmacaoMovimentoCorpo, Dashboard, EdicaoCartaoCorpo, EdicaoLancamentoCorpo, EdicaoMovimentoCorpo,
-  Extratos, IpcaPessoalV2, NovaCestaIpcaCorpo, NovoLancamentoCorpo, OpcoesCartao, OpcoesCestaIpca, OpcoesExtrato, OpcoesLancamento, RespostaLancamento, Tabelas,
+  Extratos, GruposCestaIpca, IpcaPessoalV2, NovaCestaGruposCorpo, NovaCestaIpcaCorpo, NovoLancamentoCorpo, OpcoesCartao, OpcoesCestaIpca, OpcoesExtrato, OpcoesLancamento, RespostaLancamento, Tabelas,
 } from "./tipos"
 
 const RAIZ = "/api/controle-financeiro"
@@ -145,5 +145,8 @@ export const categorizarCartao = (corpo: CategorizacaoCartaoCorpo) =>
 const RAIZ_IPCA = "/api/configuracoes/controle-financeiro/ipca-v2"
 
 export const buscarOpcoesCestaIpca = () => buscarJson<OpcoesCestaIpca>(`${RAIZ_IPCA}/opcoes`)
+export const buscarGruposCestaIpca = () => buscarJson<GruposCestaIpca>(`${RAIZ_IPCA}/grupos`)
+export const criarCestaGruposIpca = (corpo: NovaCestaGruposCorpo) =>
+  postarJson<RespostaLancamento>(`${RAIZ_IPCA}/cesta-grupos`, corpo)
 export const criarCestaIpca = (corpo: NovaCestaIpcaCorpo) =>
   postarJson<RespostaLancamento>(`${RAIZ_IPCA}/cesta`, corpo)

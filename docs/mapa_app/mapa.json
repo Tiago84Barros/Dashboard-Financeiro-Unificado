@@ -711,7 +711,7 @@
         {
           "nome": "IPCA Pessoal v2",
           "resumo": "Sua inflação pela cesta de subitens do IBGE",
-          "explicacao": "Versão em teste (β) do IPCA Pessoal, aberta para todos. Você monta a sua cesta escolhendo subitens oficiais do IBGE (SIDRA 7060) e o peso de cada um; a aba calcula a inflação da cesta pelo método Laspeyres, com as variações oficiais de cada subitem, e mostra o resultado em três degraus (cesta, grupo e IPCA geral). O catálogo do IBGE é lido de um arquivo publicado, e a cesta pode ser salva. A aba IPCA Pessoal anterior continua ao lado.",
+          "explicacao": "Versão em teste (β) do IPCA Pessoal, aberta para todos. Na web, você marca os grupos do IPCA que consome (os 9 grandes grupos) e o peso de cada um vem do seu gasto real dos últimos 12 meses fechados, sem contar nada em dobro; o que não cabe (pagamento de fatura, investimento, transferência, categoria sem grupo) fica fora e aparece listado. No modo legado, você escolhe subitens oficiais do IBGE (SIDRA 7060) e o peso de cada um. A aba calcula a inflação da cesta pelo método Laspeyres, com as variações oficiais de cada subitem, e mostra o resultado em três degraus (cesta, grupo e IPCA geral). O catálogo do IBGE é lido de um arquivo publicado, e a cesta pode ser salva. A aba IPCA Pessoal anterior continua ao lado.",
           "so_admin": false
         }
       ],
