@@ -196,3 +196,18 @@ def test_filho_morre_quando_o_supervisor_e_morto(tmp_path):
 def test_env_ausente_nao_sobe(tmp_path):
     assert sup.main(["--env", str(tmp_path / "nao.env"),
                      "--log", str(tmp_path / "a.log")]) == sup.SAIDA_CONFIGURACAO
+
+
+def test_girar_log_em_uso_nao_derruba_o_supervisor(tmp_path, monkeypatch):
+    # No app4 web o npm escreve no mesmo log em paralelo, e o Windows não
+    # renomeia arquivo aberto.
+    log = tmp_path / "x.log"
+    log.write_text("conteudo", encoding="utf-8")
+    monkeypatch.setattr(sup, "LOG_MAX_BYTES", 1)
+
+    def em_uso(*a, **kw):
+        raise PermissionError("em uso")
+    monkeypatch.setattr(pathlib.Path, "replace", em_uso)
+    monkeypatch.setattr(pathlib.Path, "rename", em_uso)
+    sup._girar(log)
+    assert log.read_text(encoding="utf-8") == "conteudo"

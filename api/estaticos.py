@@ -82,6 +82,18 @@ def registrar_cabecalhos(app: FastAPI) -> None:
 
 
 class _Assets(StaticFiles):
+    """``/assets`` que aceita a pasta ausente: 404 até ela existir.
+
+    O build corre em paralelo com a subida da API e esvazia o ``dist``. Ligar a
+    rota só com a pasta presente deixaria a API sem ``/assets`` até reiniciar.
+    """
+
+    def __init__(self, pasta: Path) -> None:
+        super().__init__(directory=pasta, check_dir=False)
+
+    async def check_config(self) -> None:
+        """Sem a conferência do Starlette, que responde 500 com a pasta ausente."""
+
     async def get_response(self, path: str, scope) -> Response:  # type: ignore[override]
         resposta = await super().get_response(path, scope)
         if resposta.status_code == 200:
@@ -102,9 +114,7 @@ def _arquivo_da_raiz(pasta: Path, caminho: str) -> Path | None:
 
 def montar_tela(app: FastAPI, pasta: Path = PASTA_DIST) -> None:
     """Liga a tela gerada. Registre por último: a rota coringa fica atrás das da API."""
-    assets = pasta / "assets"
-    if assets.is_dir():
-        app.mount("/assets", _Assets(directory=assets), name="assets")
+    app.mount("/assets", _Assets(pasta / "assets"), name="assets")
 
     @app.get("/{caminho:path}", include_in_schema=False)
     def tela(caminho: str) -> Response:
