@@ -3155,7 +3155,7 @@ def render() -> None:
     # os limites, editados em Configurações → Geral desde 31/10/2026.
     _SECOES = ["📊  Dashboard", "📈  Análises", "🧾  Tabelas",
                "📅  A pagar e receber", "💳  Cartão de Crédito",
-               "🧮  IPCA Pessoal", "🧺  IPCA Pessoal v2"]
+               "🧮  IPCA Pessoal", "🧺  Inflação pessoal"]
     secao = abas_secao(_SECOES, key="cf_secao_ativa", default=_SECOES[0])
 
     if secao == _SECOES[1]:

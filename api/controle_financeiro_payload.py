@@ -114,13 +114,13 @@ _log = logging.getLogger("api")
 
 N_OPCOES_MES = 12
 #: As seções do app web, na ordem do Streamlit. "A pagar e receber" e o "IPCA Pessoal" (a v1) ficam de fora por decisão do usuário
-#: (09/12/2026): não serão migrados; do IPCA fica só a v2. Dashboard, Análises, Tabelas, Cartão e IPCA Pessoal v2 já existem no app web.
+#: (09/12/2026): não serão migrados; do IPCA fica só a v2. Dashboard, Análises, Tabelas, Cartão e Inflação pessoal já existem no app web.
 SECOES = [
     ("dashboard", "📊 Dashboard", True),
     ("analises", "📈 Análises", True),
     ("tabelas", "🧾 Tabelas", True),
     ("cartao_credito", "💳 Cartão de Crédito", True),
-    ("ipca_pessoal_v2", "🧺 IPCA Pessoal v2", True),
+    ("ipca_pessoal_v2", "🧺 Inflação pessoal", True),
 ]
 
 DESCRICAO_RENDA = "Somatório de todas as entradas no período selecionado."
@@ -942,7 +942,7 @@ def montar_cartao(
 # /ipca-pessoal-v2
 # ─────────────────────────────────────────────────────────────────────────────
 
-IPCA_V2_INDISPONIVEL = "Não foi possível carregar o IPCA Pessoal v2."
+IPCA_V2_INDISPONIVEL = "Não foi possível carregar o Inflação pessoal."
 MSG_IPCA_SEM_CESTA = (
     "Nenhuma cesta criada ainda. Crie a sua no formulário abaixo."
 )
@@ -962,7 +962,7 @@ def _tom_diferenca(valor: float | None) -> str:
 
 
 def montar_ipca_pessoal_v2() -> dict:
-    """Aba IPCA Pessoal v2, só leitura: a cesta mais recente do dono contra o IPCA oficial.
+    """Aba Inflação pessoal, só leitura: a cesta mais recente do dono contra o IPCA oficial.
 
     As contas são as de ``core.ipca_pessoal_v2`` (as mesmas da tela Streamlit). Falha do
     catálogo ou do motor vira ``TelaIndisponivel``; falha ao ler a cesta vira o estado
@@ -972,10 +972,10 @@ def montar_ipca_pessoal_v2() -> dict:
         catalogo = catalogo_publicado_estrito()
         competencias = catalogo.competencias()
     except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário não leva o detalhe
-        _log.warning("IPCA Pessoal v2: catálogo publicado indisponível", exc_info=True)
+        _log.warning("Inflação pessoal: catálogo publicado indisponível", exc_info=True)
         raise TelaIndisponivel(IPCA_V2_INDISPONIVEL) from exc
     if not competencias:
-        _log.warning("IPCA Pessoal v2: catálogo sem competências")
+        _log.warning("Inflação pessoal: catálogo sem competências")
         raise TelaIndisponivel(IPCA_V2_INDISPONIVEL)
     fim = max(competencias)
 
@@ -1004,7 +1004,7 @@ def montar_ipca_pessoal_v2() -> dict:
     try:
         cesta = cesta_mais_recente(cestas_do_dono_estrito(settings.OWNER_USER_ID))
     except Exception:  # noqa: BLE001
-        _log.warning("IPCA Pessoal v2: não foi possível ler a cesta do dono", exc_info=True)
+        _log.warning("Inflação pessoal: não foi possível ler a cesta do dono", exc_info=True)
         return encerra("cesta_indisponivel", MSG_IPCA_CESTA_INDISPONIVEL, "alerta")
     if cesta is None:
         return encerra("sem_cesta", MSG_IPCA_SEM_CESTA, "info")
@@ -1032,7 +1032,7 @@ def montar_ipca_pessoal_v2() -> dict:
             return encerra("sem_pontos", MSG_IPCA_SEM_PONTOS, "alerta")
         resumo = resumo_do_resultado(resultado, catalogo)  # mesma regra da tela Streamlit
     except Exception as exc:  # noqa: BLE001
-        _log.warning("IPCA Pessoal v2: erro no cálculo", exc_info=True)
+        _log.warning("Inflação pessoal: erro no cálculo", exc_info=True)
         raise TelaIndisponivel(IPCA_V2_INDISPONIVEL) from exc
 
     diferenca = _frac(resumo.diferenca)

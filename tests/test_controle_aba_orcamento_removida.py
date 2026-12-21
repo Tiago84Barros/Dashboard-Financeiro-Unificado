@@ -42,10 +42,10 @@ def test_a_navegacao_mantem_as_demais_secoes_na_ordem():
     secoes = _secoes()
     # "A pagar e receber" entrou em 02/11/2026 (lançamentos previstos);
     # "IPCA Pessoal" entrou em 23/11/2026;
-    # "IPCA Pessoal v2" entrou em 06/12/2026.
+    # "Inflação pessoal" entrou em 06/12/2026.
     assert [s.split("  ", 1)[-1] for s in secoes] == [
         "Dashboard", "Análises", "Tabelas", "A pagar e receber", "Cartão de Crédito",
-        "IPCA Pessoal", "IPCA Pessoal v2",
+        "IPCA Pessoal", "Inflação pessoal",
     ]
 
 

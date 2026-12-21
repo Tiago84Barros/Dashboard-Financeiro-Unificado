@@ -70,14 +70,14 @@ function Corpo({ d }: { d: Dados }) {
   )
 }
 
-/** Aba IPCA Pessoal v2: a cesta mais recente contra o IPCA oficial, e o formulário de uma cesta nova. */
+/** Aba Inflação pessoal: a cesta mais recente contra o IPCA oficial, e o formulário de uma cesta nova. */
 export function IpcaPessoalV2() {
   // Cesta gravada: a leitura busca de novo (o formulário fica fora dela, para o recado não sumir).
   const [versao, setVersao] = useState(0)
   return (
     <>
       <header className="mb-3">
-        <h2 className="text-lg font-semibold">IPCA Pessoal v2</h2>
+        <h2 className="text-lg font-semibold">Inflação pessoal</h2>
         <p className="text-xs" style={mudo}>A inflação da sua cesta declarada de subitens, medida pelo método Laspeyres puro com variações oficiais do IBGE.</p>
       </header>
       <CarregaDados chave={String(versao)} buscar={buscarIpcaPessoalV2}>{(d) => <Corpo d={d} />}</CarregaDados>

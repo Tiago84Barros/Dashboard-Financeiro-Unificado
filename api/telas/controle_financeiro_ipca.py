@@ -22,6 +22,8 @@ SEM_DONO = ("Dono não configurado: defina OWNER_USER_ID no .env da API local "
             "e reinicie a API.")
 #: Teto de sanidade: o catálogo do IPCA tem poucas centenas de subitens.
 MAX_SUBITENS = 600
+#: O IPCA tem 9 grupos; folga para o catálogo mudar.
+MAX_GRUPOS = 20
 
 Codigo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16,
                                           pattern=r"^[0-9.]+$")]
@@ -40,6 +42,23 @@ def _rodar(acao: Callable[[], T]) -> T:
 @router.get("/opcoes")
 def opcoes() -> dict[str, Any]:
     return ipca.montar_opcoes()
+
+
+@router.get("/grupos")
+def grupos() -> dict[str, Any]:
+    return _rodar(ipca.montar_grupos)
+
+
+class NovaCestaGrupos(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    grupos: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]] = Field(
+        min_length=1, max_length=MAX_GRUPOS)
+
+
+@router.post("/cesta-grupos", dependencies=[Depends(exigir_token)])
+def criar_cesta_grupos(corpo: NovaCestaGrupos) -> dict[str, Any]:
+    return _rodar(lambda: ipca.criar_cesta_grupos(corpo.grupos))
 
 
 class NovaCesta(BaseModel):

@@ -459,3 +459,14 @@ export interface OpcoesCestaIpca {
 }
 
 export interface NovaCestaIpcaCorpo { pesos: Record<string, number> }
+
+/** Cesta por grupos: o peso de cada grupo vem do gasto real do dono nos últimos meses fechados. */
+export interface GruposCestaIpca {
+  grupos: { nome: string; gasto: number; peso: number }[]
+  total: number
+  janela: { inicio: string; fim: string }
+  fora: { categoria: string; motivo: string; total: number }[]
+  gravacao_desligada: string | null
+}
+
+export interface NovaCestaGruposCorpo { grupos: string[] }

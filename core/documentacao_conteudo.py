@@ -692,7 +692,7 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         "fatura futura do cartão (fluxo a vencer) — naturezas que nunca se misturam."
     ),
     tela="Controle Financeiro",
-    abas=("Dashboard", "Análises", "Tabelas", "Cartão de Crédito", "IPCA Pessoal v2"),
+    abas=("Dashboard", "Análises", "Tabelas", "Cartão de Crédito", "Inflação pessoal"),
     rows=(
         ("Entrada", ("lanc_manual", "extrato", "fatura_cc")),
         ("Classificação", ("conta", "categoria")),
@@ -826,7 +826,7 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         ),
         "abas": _node(
             "abas", "Abas e filtros", "Visualização",
-            "Navegação: Dashboard, Análises, Tabelas, Cartão de Crédito e IPCA Pessoal v2, "
+            "Navegação: Dashboard, Análises, Tabelas, Cartão de Crédito e Inflação pessoal, "
             "com filtros e edição. As abas A pagar e receber e IPCA Pessoal (a primeira "
             "versão) ficam no modo legado (Streamlit).",
             (
@@ -868,14 +868,18 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             "dizendo de onde veio cada número.",
         ),
         "ipca_pessoal_v2": _node(
-            "ipca_pessoal_v2", "IPCA Pessoal v2", "Visualização",
+            "ipca_pessoal_v2", "Inflação pessoal", "Visualização",
             "Versão em teste (β) aberta para todos: você monta a cesta com subitens "
             "oficiais do IBGE e o peso de cada um, e a aba calcula a inflação dela "
             "pelo método Laspeyres com as variações oficiais de cada subitem. Na web, "
-            "o botão 'Criar nova cesta pessoal', abaixo do resultado, abre o mesmo "
-            "formulário, com as mesmas regras.",
+            "o botão 'Criar nova cesta pessoal', abaixo do resultado, pede só os grupos "
+            "do IPCA que você consome (os 9 grandes grupos): o peso de cada grupo vem do "
+            "seu gasto real dos últimos 12 meses fechados, com cada compra contada uma vez "
+            "(cartão pelo tipo da conta). Pagamento de fatura, investimento, transferência "
+            "e categoria sem grupo ficam fora e aparecem listados. Dentro do grupo, o IBGE "
+            "só divide o peso entre os subitens.",
             (
-                "Cesta de subitens do IBGE (SIDRA 7060) com pesos que você define",
+                "Cesta de subitens do IBGE (SIDRA 7060): na web, pesos reais por grupo; no modo legado, pesos que você define",
                 "Resultado em três degraus: cesta, grupo e IPCA geral",
                 "Catálogo do IBGE lido de arquivo publicado (ipca_catalogo)",
                 "Cesta salva por usuário, com cópia local criptografada",
