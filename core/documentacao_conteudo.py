@@ -831,7 +831,8 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             (
                 "KPIs do mês (renda, despesa, saldo)",
                 "Filtros: categoria / ano / mês / dia",
-                "Tabela editável dos lançamentos",
+                "Lista do Dashboard: tudo o que os números do mês somam, com a origem; "
+                "só o digitado à mão se edita",
             ),
             "Consultar, filtrar e corrigir os lançamentos sem sair da tela.",
         ),
@@ -842,7 +843,8 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
             "As tabelas abaixo dos gráficos abrem no botão 'Mostrar valores'.",
             (
                 "Gastos por categoria (mês)",
-                "Histórico Receitas x Despesas x Investimentos (12 meses na web, 6 no legado)",
+                "Histórico Receitas x Despesas x Investimentos (12 meses na web, 6 no legado), "
+                "até o mês atual",
                 "Pagamento de cartão mensal (exclui fatura CSV), com a média do ano",
                 "Despesa média por dia: despesa do mês / 30, com a média dos 12 meses",
             ),

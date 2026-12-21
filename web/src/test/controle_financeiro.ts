@@ -41,10 +41,10 @@ export const dashboardFixture: Dashboard = {
   ],
   lancamentos: {
     linhas: [
-      { id: 1, data: "2026-12-05", descricao: "Salário exemplo", categoria: "Renda", tipo: "entrada", tom: "positivo", valor: 10000, conta: "Conta A", categoria_id: "c-sal", conta_id: "k-a" },
-      { id: 2, data: "2026-12-04", descricao: "Aluguel exemplo", categoria: "Moradia", tipo: "saída", tom: "negativo", valor: -3000, conta: "Conta A", categoria_id: "c-alu", conta_id: "k-a" },
-      { id: 3, data: "2026-12-03", descricao: "Aporte exemplo", categoria: "Investimentos", tipo: "investimento", tom: "info", valor: 1200, conta: "Conta A" },
-      { id: 4, data: "2026-12-02", descricao: "Transferência exemplo", categoria: "Transferência", tipo: "Transferência", tom: "neutro", valor: 500, conta: "Conta B" },
+      { id: 1, data: "2026-12-05", descricao: "Salário exemplo", categoria: "Renda", tipo: "entrada", tom: "positivo", valor: 10000, conta: "Conta A", categoria_id: "c-sal", conta_id: "k-a", origem: "Banco", editavel: false },
+      { id: 2, data: "2026-12-04", descricao: "Aluguel exemplo", categoria: "Moradia", tipo: "saída", tom: "negativo", valor: -3000, conta: "Conta A", categoria_id: "c-alu", conta_id: "k-a", origem: "Manual", editavel: true },
+      { id: 3, data: "2026-12-03", descricao: "Aporte exemplo", categoria: "Investimentos", tipo: "investimento", tom: "info", valor: 1200, conta: "Conta A", origem: "Manual", editavel: true },
+      { id: 4, data: "2026-12-02", descricao: "Transferência exemplo", categoria: "Transferência", tipo: "Transferência", tom: "neutro", valor: 500, conta: "Conta B", origem: "Extrato", editavel: false },
     ],
     total: 4,
     limite: 30,

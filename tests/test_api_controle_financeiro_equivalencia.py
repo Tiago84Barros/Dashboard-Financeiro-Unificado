@@ -13,7 +13,7 @@ import views.controle_financeiro as view
 from core.controle_financeiro_painel import (
     LIMITE_ULTIMOS,
     descricao_saldo,
-    lancamentos_manuais,
+    lancamentos_do_caixa,
     pct_da_renda,
     tom_comprometido,
     ultimos_meses,
@@ -58,7 +58,7 @@ def test_lancamentos_da_api_sao_os_mesmos_que_a_view_exibe(fontes):
     txs = [_tx(i) for i in range(40)] + [_tx(100 + i, source="csv") for i in range(5)]
     fontes["controle"] = _controle(transacoes=txs)
     lanc = cf.montar_dashboard(2026, 12)["lancamentos"]
-    esperado = lancamentos_manuais(txs)
+    esperado = lancamentos_do_caixa(txs)
     assert [x["id"] for x in lanc["linhas"]] == [t["id"] for t in esperado[:LIMITE_ULTIMOS]]
     assert lanc["total"] == len(esperado)
     for linha, tx in zip(lanc["linhas"], esperado):

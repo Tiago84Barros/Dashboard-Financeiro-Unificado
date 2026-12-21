@@ -73,13 +73,35 @@ def media_simples(valores: list[float | None]) -> float | None:
     return round(sum(presentes) / len(presentes), 2) if presentes else None
 
 
-def lancamentos_manuais(transacoes: list[dict]) -> list[dict]:
-    """Só o que foi digitado à mão.
+def lancamentos_do_caixa(transacoes: list[dict]) -> list[dict]:
+    """Os lançamentos que os cartões do mês somam, de qualquer origem.
 
-    Fatura do cartão (``csv``) e extrato bancário (``import``) vivem nas próprias
-    abas e não entram no fluxo manual do mês. Item sem ``source`` conta como manual.
+    Renda conta toda entrada; despesa e aporte contam o que não é compra no
+    cartão de crédito (essa sai na fatura, que tem aba própria). A lista segue
+    a mesma regra: antes ela mostrava só o digitado à mão e escondia, por
+    exemplo, o salário trazido pelo banco que a Renda já somava.
     """
-    return [t for t in transacoes if (t.get("source") or "manual") == "manual"]
+    return [t for t in transacoes
+            if t.get("eh_receita") or t.get("account_type") != "credit_card"]
+
+
+#: Rótulo da origem de cada lançamento, pela coluna ``source``.
+ORIGENS = {"manual": "Manual", "open_banking": "Banco", "import": "Extrato",
+           "csv": "Fatura"}
+
+
+def rotulo_origem(tx: dict) -> str:
+    source = tx.get("source") or "manual"
+    return ORIGENS.get(source, source.replace("_", " ").capitalize())
+
+
+def editavel_no_painel(tx: dict) -> bool:
+    """Só o lançamento digitado à mão se edita aqui.
+
+    O que veio do banco ou do extrato volta a ser gravado na próxima
+    sincronização; mudar no painel daria um valor que some sozinho.
+    """
+    return (tx.get("source") or "manual") == "manual"
 
 
 def rotulo_tipo(tx: dict) -> str:

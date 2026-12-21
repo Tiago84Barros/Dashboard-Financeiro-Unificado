@@ -114,9 +114,10 @@ from core.controle_financeiro_painel import (
     descricao_saldo,
     despesa_media_dia,
     dias_disponiveis,
+    editavel_no_painel,
     filtrar_extratos,
     indice_periodo_com_dados,
-    lancamentos_manuais,
+    lancamentos_do_caixa,
     maior_categoria,
     opcoes_consulta,
     opcoes_extratos,
@@ -819,12 +820,11 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
     # ── Últimos Lançamentos ───────────────────────────────
     _secao_titulo("📋", "Últimos Lançamentos")
 
-    # Apenas lançamentos inseridos manualmente (source='manual'). Faturas do
-    # cartão (source='csv') e extrato bancário (source='import') não entram aqui —
-    # vivem nas suas próprias abas e não são fluxo de caixa manual do mês.
-    txs = lancamentos_manuais(d["transacoes"])
+    # Tudo o que os cartões do mês somam, de qualquer origem (o salário trazido
+    # pelo banco também). A compra no cartão de crédito fica na aba do cartão.
+    txs = lancamentos_do_caixa(d["transacoes"])
     if not txs:
-        st.caption("Nenhum lançamento manual cadastrado ainda.")
+        st.caption("Nenhum lançamento neste mês.")
         return
 
     edit_mode = st.checkbox("Habilitar edição dos lançamentos", key="dash_edit_mode")
@@ -883,7 +883,9 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
         # Prepara DataFrame para edição
         import pandas as pd
         rows_edit = []
-        for tx in txs[:LIMITE_ULTIMOS]:
+        # Só o digitado à mão se edita: o que veio do banco ou do extrato a
+        # próxima sincronização grava de novo.
+        for tx in [t for t in txs[:LIMITE_ULTIMOS] if editavel_no_painel(t)]:
             rows_edit.append({
                 "ID":        tx["id"],
                 "Tipo":      _tipo_tx_label(tx),

@@ -17,12 +17,17 @@ from core.controle_financeiro_painel import LIMITE_ULTIMOS
 HOJE = date(2026, 12, 15)
 
 
-def _tx(i, tipo_fluxo="expense", valor=-100.0, source="manual", data=date(2026, 12, 3)):
+def _tx(i, tipo_fluxo="expense", valor=-100.0, source="manual", data=date(2026, 12, 3),
+        account_type=None):
+    # A fatura importada (csv) é do cartão; o resto, da conta corrente, como no banco real.
+    if account_type is None:
+        account_type = "credit_card" if source == "csv" else "checking"
     return {"id": f"t{i}", "descricao": f"Lançamento {i}", "valor": valor, "data": data,
             "tipo_fluxo": tipo_fluxo, "tipo_label": {"income": "entrada", "expense": "saída",
                                                        "investment": "investimento",
                                                        "transfer": "transferência"}[tipo_fluxo],
-            "source": source, "categoria": "Moradia", "conta": "Conta Corrente"}
+            "source": source, "categoria": "Moradia", "conta": "Conta Corrente",
+            "account_type": account_type, "eh_receita": tipo_fluxo == "income"}
 
 
 def _controle(receitas=5000.0, despesas=3000.0, fonte="real", transacoes=None, categorias=None):
@@ -141,7 +146,7 @@ def test_status_de_aportes_excedem_sobra_vira_info(fontes):
 
 # ── lançamentos ──────────────────────────────────────────────────────────────
 
-def test_lancamentos_so_manuais_com_tom_e_data_iso(fontes):
+def test_lancamentos_do_caixa_com_tom_e_data_iso(fontes):
     lanc = cf.montar_dashboard(2026, 12)["lancamentos"]
     assert lanc["total"] == 4 and lanc["limite"] == LIMITE_ULTIMOS == 30
     assert [x["id"] for x in lanc["linhas"]] == ["t1", "t2", "t3", "t4"]  # o csv saiu
@@ -150,9 +155,44 @@ def test_lancamentos_so_manuais_com_tom_e_data_iso(fontes):
     assert {k: v for k, v in primeira.items() if k not in ("categoria_id", "conta_id")} == {
         "id": "t1", "data": "2026-12-03", "descricao": "Lançamento 1",
         "categoria": "Moradia", "tipo": "entrada", "tom": "positivo",
-        "valor": 5000.0, "conta": "Conta Corrente"}
-    # Os ids levam o editor do Dashboard ao lançamento: mesma linha da aba Tabelas.
-    assert set(primeira) == set(cf._linha_tabela(_tx(1)))
+        "valor": 5000.0, "conta": "Conta Corrente", "origem": "Manual", "editavel": True}
+    # Os ids levam o editor do Dashboard ao lançamento: a linha da aba Tabelas mais a origem.
+    assert set(primeira) == set(cf._linha_tabela(_tx(1))) | {"origem", "editavel"}
+
+
+def test_lancamento_do_banco_aparece_na_lista_mas_nao_se_edita(fontes):
+    # O caso do 13º: a renda veio do banco (open_banking) e os cartões a somam;
+    # a lista tem de mostrá-la. A compra no cartão segue fora: é da aba do cartão.
+    txs = [_tx(1, "income", 7000.0, source="open_banking"),
+           _tx(2, "expense", -300.0, source="open_banking"),
+           _tx(3, "expense", -90.0, source="open_banking", account_type="credit_card"),
+           _tx(4, "expense", -50.0)]
+    fontes["controle"] = _controle(transacoes=txs)
+    lanc = cf.montar_dashboard(2026, 12)["lancamentos"]
+    por_id = {x["id"]: x for x in lanc["linhas"]}
+    assert list(por_id) == ["t1", "t2", "t4"] and lanc["total"] == 3
+    assert (por_id["t1"]["origem"], por_id["t1"]["editavel"]) == ("Banco", False)
+    assert (por_id["t4"]["origem"], por_id["t4"]["editavel"]) == ("Manual", True)
+
+
+def test_lista_soma_o_mesmo_que_os_cartoes_do_mes():
+    # Renda: toda receita, de qualquer conta. Despesas: as que não são do cartão.
+    # É a regra de _controle_real; a lista tem de bater com os dois totais.
+    from core.controle_financeiro_painel import lancamentos_do_caixa
+    txs = [_tx(1, "income", 7000.0, source="open_banking"),
+           _tx(2, "income", 40.0, source="open_banking", account_type="credit_card"),
+           _tx(3, "expense", -300.0, source="open_banking"),
+           _tx(4, "expense", -90.0, source="csv"),
+           _tx(5, "expense", -50.0),
+           _tx(6, "investment", -1000.0)]
+    for t in txs:
+        t["eh_despesa"] = t["tipo_fluxo"] == "expense"
+    receitas = sum(t["valor"] for t in txs if t["tipo_fluxo"] == "income")
+    despesas = sum(abs(t["valor"]) for t in txs
+                   if t["tipo_fluxo"] == "expense" and t["account_type"] != "credit_card")
+    lista = lancamentos_do_caixa(txs)
+    assert sum(t["valor"] for t in lista if t["eh_receita"]) == receitas
+    assert sum(abs(t["valor"]) for t in lista if t["eh_despesa"]) == despesas
 
 
 def test_quarenta_manuais_e_cinco_csv_dao_trinta_linhas_e_total_quarenta(fontes):

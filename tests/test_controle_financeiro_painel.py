@@ -18,10 +18,11 @@ from core.controle_financeiro_painel import (
     descricao_saldo,
     despesa_media_dia,
     dias_disponiveis,
+    editavel_no_painel,
     filtrar_extratos,
     fluxo_do_tipo,
     indice_periodo_com_dados,
-    lancamentos_manuais,
+    lancamentos_do_caixa,
     maior_categoria,
     normalizar_consulta,
     opcoes_consulta,
@@ -32,6 +33,7 @@ from core.controle_financeiro_painel import (
     resumo_consulta,
     rotulo_categoria_extrato,
     rotulo_fonte,
+    rotulo_origem,
     rotulo_tipo,
     serie_cartao_mensal,
     texto_periodo_sem_lancamentos,
@@ -102,15 +104,28 @@ def test_ultimos_meses_e_media_simples():
     assert media_simples([None]) is None and media_simples([]) is None
 
 
-def test_lancamentos_manuais():
+def test_lancamentos_do_caixa_sao_os_que_os_cartoes_somam():
     txs = [
-        {"id": 1, "source": "manual"},
-        {"id": 2},
-        {"id": 3, "source": None},
-        {"id": 4, "source": "csv"},
+        {"id": 1, "source": "manual", "account_type": "checking"},
+        {"id": 2, "source": "open_banking", "account_type": "checking", "eh_receita": True},
+        {"id": 3, "source": "open_banking", "account_type": "credit_card"},
+        {"id": 4, "source": "csv", "account_type": "credit_card", "eh_receita": True},
         {"id": 5, "source": "import"},
     ]
-    assert [t["id"] for t in lancamentos_manuais(txs)] == [1, 2, 3]
+    # A compra no cartão (3) fica na aba do cartão; a receita entra de qualquer conta (4).
+    assert [t["id"] for t in lancamentos_do_caixa(txs)] == [1, 2, 4, 5]
+
+
+def test_rotulo_origem_e_so_o_manual_se_edita():
+    assert rotulo_origem({"source": "open_banking"}) == "Banco"
+    assert rotulo_origem({"source": "import"}) == "Extrato"
+    assert rotulo_origem({"source": "csv"}) == "Fatura"
+    assert rotulo_origem({}) == "Manual"
+    assert rotulo_origem({"source": "outra_fonte"}) == "Outra fonte"
+    assert editavel_no_painel({}) and editavel_no_painel({"source": None})
+    assert editavel_no_painel({"source": "manual"})
+    assert not editavel_no_painel({"source": "open_banking"})
+    assert not editavel_no_painel({"source": "csv"})
 
 
 def test_rotulo_tipo():

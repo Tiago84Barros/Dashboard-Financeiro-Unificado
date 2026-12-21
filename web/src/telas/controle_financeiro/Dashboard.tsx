@@ -68,11 +68,12 @@ function Historico({ historico }: { historico: Dados["historico_12m"] }) {
 
 interface Edicao { ano: number; mes: number; aoGravar: (mensagem: string) => void; reabrir: boolean }
 
-/** Escondidos até o usuário pedir; cada linha abre o mesmo editor da aba Tabelas. */
+/** Escondidos até o usuário pedir. Mostram tudo o que os cartões do mês somam, de
+ * qualquer origem; o lançamento manual abre o mesmo editor da aba Tabelas. */
 function Lancamentos({ lancamentos, edicao }: { lancamentos: Dados["lancamentos"]; edicao: Edicao }) {
   const [editando, setEditando] = useState<string | null>(null)
   if (lancamentos.total === 0 && lancamentos.linhas.length === 0) {
-    return <p style={mudo}>Nenhum lançamento manual cadastrado ainda.</p>
+    return <p style={mudo}>Nenhum lançamento neste mês.</p>
   }
   return (
     <Recolhivel mostrar={`Mostrar lançamentos (${lancamentos.linhas.length})`} esconder="Esconder lançamentos"
@@ -81,7 +82,7 @@ function Lancamentos({ lancamentos, edicao }: { lancamentos: Dados["lancamentos"
         <table aria-label="Últimos lançamentos" className="w-full text-sm">
           <thead>
             <tr>
-              {["Data", "Descrição", "Categoria", "Tipo", "Valor", "Conta", "Ações"].map((r) => (
+              {["Data", "Descrição", "Categoria", "Tipo", "Valor", "Conta", "Origem", "Ações"].map((r) => (
                 <th key={r} scope="col" className={`px-2 py-1 ${r === "Valor" ? "text-right" : "text-left"} font-semibold`}>{r}</th>
               ))}
             </tr>
@@ -96,17 +97,22 @@ function Lancamentos({ lancamentos, edicao }: { lancamentos: Dados["lancamentos"
                 <td className="px-2 py-1">{l.tipo}</td>
                 <td className="whitespace-nowrap px-2 py-1 text-right font-semibold" style={{ color: corLancamento(l.tom) }}>{valorLancamento(l)}</td>
                 <td className="px-2 py-1">{l.conta}</td>
+                <td className="px-2 py-1">{l.origem}</td>
                 <td className="px-2 py-1">
+                  {l.editavel ? (
                   <button type="button" className="text-xs underline" aria-expanded={editando === String(l.id)}
                           aria-label={`Editar o lançamento de ${l.data ? dataCurta(l.data) : "data N/D"}: ${l.descricao || "sem descrição"}`}
                           onClick={() => setEditando(editando === String(l.id) ? null : String(l.id))}>
                     {editando === String(l.id) ? "Fechar" : "Editar"}
                   </button>
+                  ) : (
+                    <span className="text-xs" style={mudo} title="Veio do banco ou do extrato: a próxima sincronização grava de novo.">—</span>
+                  )}
                 </td>
               </tr>
-              {editando === String(l.id) && (
+              {editando === String(l.id) && l.editavel && (
                 <tr>
-                  <td colSpan={7} className="px-2 py-3">
+                  <td colSpan={8} className="px-2 py-3">
                     <EditarLancamento l={l} ano={edicao.ano} mes={edicao.mes} aoGravar={edicao.aoGravar} aoFechar={() => setEditando(null)} />
                   </td>
                 </tr>

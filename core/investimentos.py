@@ -68,6 +68,7 @@ from core.market_freshness import classificar_cotacao, intervalo_referencia
 from core.precos_medios_manuais import listar as listar_precos_manuais
 from core.tesouro_nomes import nome_amigavel
 from core.user_context import user_cache_data
+from core.utils import inicio_do_proximo_mes
 
 logger = logging.getLogger(__name__)
 
@@ -1884,6 +1885,9 @@ _SQL_CASHFLOW = f"""
     LEFT JOIN accounts a ON a.id = t.account_id
     WHERE t.user_id = :uid
       AND t.status  = 'settled'
+      -- Mês futuro não entra: parcela de cartão lançada adiante abria um mês
+      -- vazio no fim do gráfico e empurrava o mais antigo para fora.
+      AND t.due_date < :ate
       AND (
           t.type IN ('income', 'entrada', 'expense', 'saida', 'investment', 'investimento', 'transfer')
           OR COALESCE(c.name, '') IN ({_INVESTMENT_CATEGORY_SQL})
@@ -1958,7 +1962,9 @@ def _cashflow_real() -> list:
         raise RuntimeError("OWNER_USER_ID não configurado.")
 
     with engine.connect() as conn:
-        rows = conn.execute(text(_SQL_CASHFLOW), {"uid": owner}).fetchall()
+        rows = conn.execute(
+            text(_SQL_CASHFLOW), {"uid": owner, "ate": inicio_do_proximo_mes()}
+        ).fetchall()
 
     result = []
     for r in reversed(rows):
