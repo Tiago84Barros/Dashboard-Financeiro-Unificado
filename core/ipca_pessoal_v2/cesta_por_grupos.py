@@ -29,6 +29,7 @@ from core.ipca_grupos import INDICE_GERAL, grupo_da_categoria
 from core.ipca_pessoal_v2 import criacao
 from core.ipca_pessoal_v2.catalogo import CatalogoIpca
 from core.ipca_pessoal_v2.snapshot import SnapshotPessoal
+from core.previstos import sql_realizado
 
 MESES_JANELA = 12
 FONTE_PREFERIDA = "csv"
@@ -42,6 +43,9 @@ MOTIVO_SEM_GRUPO = "Sem grupo do IPCA correspondente"
 
 MSG_SEM_GRUPO = "Marque pelo menos um grupo."
 MSG_GRUPO_INVALIDO = "Há grupo que não existe no catálogo do IBGE. Recarregue a tela."
+MSG_PESO_IBGE_AUSENTE = (
+    "O IBGE não traz o peso de todos os subitens de um grupo marcado. "
+    "Não dá para repartir o gasto sem inventar peso. Atualize o catálogo e tente de novo.")
 MSG_SEM_GASTO = "Os grupos marcados não têm gasto na janela. Marque outro grupo."
 
 _TIPOS_DESPESA = {"expense", "saida", "despesa", "despesas"}
@@ -154,7 +158,7 @@ _SQL_GASTOS = """
     WHERE  t.user_id = :uid
       AND  t.due_date >= :inicio AND t.due_date < :fim
       AND  t.amount < 0
-      AND  NOT (t.status = 'previsto' AND COALESCE(a.type, '') <> 'credit_card')
+      AND  {realizado}
 """
 
 
@@ -168,7 +172,7 @@ def ler_lancamentos(user_id: str, inicio: date, fim: date) -> list[dict]:
     if engine is None:
         raise RuntimeError("Engine indisponivel.")
     with engine.connect() as conn:
-        rows = conn.execute(text(_SQL_GASTOS), {"uid": user_id, "inicio": inicio, "fim": fim}).fetchall()
+        rows = conn.execute(text(_SQL_GASTOS.format(realizado=sql_realizado("t", "a"))), {"uid": user_id, "inicio": inicio, "fim": fim}).fetchall()
     return [{"categoria": r.categoria, "valor": float(r.valor), "tipo": r.tipo,
              "account_type": r.account_type, "source": r.source,
              "conta_id": r.conta_id, "vencimento": r.vencimento} for r in rows]
@@ -183,7 +187,8 @@ def grupos_do_catalogo(catalogo: CatalogoIpca) -> list[str]:
 def pesos_dos_subitens(catalogo: CatalogoIpca, peso_por_grupo: Mapping[str, float]) -> dict[str, float]:
     """Reparte o peso de cada grupo entre os subitens-folha, pela proporção do IBGE.
 
-    Se o IBGE não traz peso nos subitens do grupo, reparte por igual.
+    Peso ausente no IBGE (None) não vira zero nem repartição por igual: sobe erro.
+    Peso publicado igual a zero segue valendo zero.
     """
     base = criacao.competencia_base(catalogo)
     folhas = dict(criacao.folhas_por_grupo(catalogo, base))
@@ -194,10 +199,14 @@ def pesos_dos_subitens(catalogo: CatalogoIpca, peso_por_grupo: Mapping[str, floa
         itens = folhas.get(grupo)
         if not itens:
             raise criacao.CestaInvalida(MSG_GRUPO_INVALIDO)
-        ibge = [Decimal(i.peso_pct) if i.peso_pct is not None else Decimal(0) for i in itens]
+        if any(i.peso_pct is None for i in itens):
+            raise criacao.CestaInvalida(MSG_PESO_IBGE_AUSENTE)
+        ibge = [Decimal(i.peso_pct) for i in itens]
         soma = sum(ibge)
+        if soma <= 0:
+            raise criacao.CestaInvalida(MSG_PESO_IBGE_AUSENTE)
         for item, p in zip(itens, ibge):
-            frac = float(p / soma) if soma > 0 else 1.0 / len(itens)
+            frac = float(p / soma)
             if frac > 0:
                 saida[item.codigo] = saida.get(item.codigo, 0.0) + peso * frac
     return saida

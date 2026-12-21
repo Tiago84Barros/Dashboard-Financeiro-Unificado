@@ -103,3 +103,30 @@ def test_cesta_recusa(grupos, msg):
 
 def test_grupos_do_catalogo_sem_indice_geral():
     assert cg.grupos_do_catalogo(_catalogo()) == ["Alimentação e bebidas", "Transportes", "Educação"]
+
+
+def _catalogo_sem_peso(peso_arroz, peso_feijao):
+    cat = _catalogo()
+    itens = dict(cat.itens)
+    for cod, p in (("1.1", peso_arroz), ("1.2", peso_feijao)):
+        chave = (OUT, cod)
+        i = itens[chave]
+        itens[chave] = ItemCatalogo(i.codigo, i.nome, i.pai, i.nivel, p, i.variacao_pct, i.competencia)
+    return CatalogoIpca(itens=itens, sha256="x")
+
+
+def test_peso_ausente_no_ibge_nao_vira_zero_nem_divisao_igual():
+    for pesos in ((Decimal("10"), None), (None, None)):
+        with pytest.raises(criacao.CestaInvalida, match="não traz o peso"):
+            cg.pesos_dos_subitens(_catalogo_sem_peso(*pesos), {"Alimentação e bebidas": 1.0})
+
+
+def test_peso_publicado_igual_a_zero_continua_valendo_zero():
+    cat = _catalogo_sem_peso(Decimal("10"), Decimal("0"))
+    assert cg.pesos_dos_subitens(cat, {"Alimentação e bebidas": 1.0}) == {"1.1": 1.0}
+
+
+def test_sql_de_gastos_usa_o_previsto_canonico():
+    from core.previstos import sql_realizado
+    sql = cg._SQL_GASTOS.format(realizado=sql_realizado("t", "a"))
+    assert "'pending'" in sql and "'previsto'" not in sql
