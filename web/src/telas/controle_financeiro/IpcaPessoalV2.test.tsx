@@ -20,10 +20,10 @@ async function abrir(dados: Dados = ipcaOkSintetica) {
 beforeEach(() => { window.location.hash = "#/controle_financeiro?aba=ipca_pessoal_v2" })
 afterEach(() => vi.unstubAllGlobals())
 
-describe("aba IPCA Pessoal v2", () => {
+describe("aba Inflação pessoal", () => {
   it("mostra título, legenda, selo, aviso beta, KPIs, janela e gráfico", async () => {
     await abrir()
-    expect(screen.getByRole("heading", { name: "IPCA Pessoal v2" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Inflação pessoal" })).toBeTruthy()
     expect(screen.getByText("A inflação da sua cesta declarada de subitens, medida pelo método Laspeyres puro com variações oficiais do IBGE.")).toBeTruthy()
     expect(screen.getByText("Dados de demonstração")).toBeTruthy()
     expect(screen.getByRole("note").querySelector("strong")?.textContent).toBe("Validação pendente.")

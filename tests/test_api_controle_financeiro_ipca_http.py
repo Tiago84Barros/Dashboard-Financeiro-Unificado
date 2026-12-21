@@ -1,4 +1,4 @@
-"""Rota HTTP da aba IPCA Pessoal v2: o roteador entrega o que o montador monta.
+"""Rota HTTP da aba Inflação pessoal: o roteador entrega o que o montador monta.
 
 O montador é trocado por um espião; aqui só se confere o que é do roteador
 (caminho, 503, só leitura) e a ponta a ponta com dados sintéticos.
@@ -33,12 +33,12 @@ def test_entrega_o_que_o_montador_monta_sem_argumentos(monkeypatch):
 
 def test_fonte_fora_do_ar_vira_503_com_mensagem_fixa(monkeypatch):
     def quebra():
-        raise TelaIndisponivel("Não foi possível carregar o IPCA Pessoal v2.")
+        raise TelaIndisponivel("Não foi possível carregar o Inflação pessoal.")
 
     monkeypatch.setattr(tela, "montar_ipca_pessoal_v2", quebra)
     r = cliente.get(ROTA)
     assert r.status_code == 503
-    assert r.json() == {"detail": "Não foi possível carregar o IPCA Pessoal v2."}
+    assert r.json() == {"detail": "Não foi possível carregar o Inflação pessoal."}
 
 
 def test_so_leitura_post_put_delete_patch_dao_405(monkeypatch):

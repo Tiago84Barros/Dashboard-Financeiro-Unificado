@@ -25,13 +25,13 @@ describe("Tela Controle Financeiro", () => {
     expect(api.ultima("dashboard")?.searchParams.get("mes")).toBe("12")
   })
 
-  it("a aba IPCA Pessoal v2 mostra a tela, busca só ao abrir e não diz 'ainda está no Streamlit'", async () => {
+  it("a aba Inflação pessoal mostra a tela, busca só ao abrir e não diz 'ainda está no Streamlit'", async () => {
     const api = mockarApi(corpos)
     render(<TelaControleFinanceiro />)
     await screen.findByTestId("kpi-renda")
     expect(api.ultima("ipca-pessoal-v2")).toBeUndefined()
-    fireEvent.click(screen.getByRole("tab", { name: "🧺 IPCA Pessoal v2" }))
-    expect(await screen.findByRole("heading", { name: "IPCA Pessoal v2" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("tab", { name: "🧺 Inflação pessoal" }))
+    expect(await screen.findByRole("heading", { name: "Inflação pessoal" })).toBeInTheDocument()
     expect(await screen.findByTestId("kpi-ipca-pessoal")).toBeInTheDocument()
     expect(screen.queryByText("Esta seção não está disponível nesta versão.")).not.toBeInTheDocument()
     expect(window.location.hash).toContain("aba=ipca_pessoal")
@@ -43,7 +43,7 @@ describe("Tela Controle Financeiro", () => {
     window.location.hash = "#/controle_financeiro?aba=ipca_pessoal_v2"
     mockarApi(corpos)
     render(<TelaControleFinanceiro />)
-    expect(await screen.findByRole("heading", { name: "IPCA Pessoal v2" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Inflação pessoal" })).toBeInTheDocument()
   })
 
   it("a aba Análises mostra a tela de análises, busca o mês e não diz 'ainda está no Streamlit'", async () => {

@@ -1,4 +1,4 @@
-"""Aba "🧺  IPCA Pessoal v2" do Controle Financeiro: seleção hierárquica, formulário de pesos e exibição três degraus.
+"""Aba "🧺  Inflação pessoal" do Controle Financeiro: seleção hierárquica, formulário de pesos e exibição três degraus.
 
 O núcleo v2 mora em core/ipca_pessoal_v2/; a view apenas orquestra formulário, leitura do catálogo/snapshot e apresentação.
 Aberta para todos desde 06/12/2026 (sem feature flag); lê o catálogo publicado em data/public.
@@ -235,8 +235,8 @@ def _cesta_salva(user_id) -> object | None:
 
 
 def render_ipca_pessoal_v2() -> None:
-    """Ponto de entrada da aba IPCA Pessoal v2."""
-    st.markdown("#### 🧺 IPCA Pessoal v2")
+    """Ponto de entrada da aba Inflação pessoal."""
+    st.markdown("#### 🧺 Inflação pessoal")
     st.caption("A inflação da sua cesta declarada de subitens, medida pelo método Laspeyres puro com variações oficiais do IBGE.")
 
     # Badge β + aviso

@@ -1198,7 +1198,7 @@ def _componente_ipca_grupos(notas: list[str]) -> list[Componente]:
 
 
 def _componente_ipca_catalogo(notas: list[str]) -> list[Componente]:
-    """A aba IPCA Pessoal v2 afirma a inflação da cesta com o catálogo de
+    """A aba Inflação pessoal afirma a inflação da cesta com o catálogo de
     subitens do IBGE (SIDRA 7060) publicado em ``data/public/ipca_catalogo.json.gz``.
 
     Arquivo ausente ou ilegível é defeito (``pct=0.0``): a aba não calcula.
@@ -1214,7 +1214,7 @@ def _componente_ipca_catalogo(notas: list[str]) -> list[Componente]:
     except Exception:
         comps_cat = ()
     if not comps_cat:
-        notas.append("catalogo do IPCA por subitem ausente: a aba IPCA Pessoal v2 nao calcula")
+        notas.append("catalogo do IPCA por subitem ausente: a aba Inflação pessoal nao calcula")
         return [Componente("Catálogo do IPCA por subitem", 0.0, 0.05,
                            "arquivo ipca_catalogo.json.gz ausente ou ilegivel")]
     ultimo = max(comps_cat)
