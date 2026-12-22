@@ -59,6 +59,12 @@ AVISO_SEM_HISTORICO = "Há ativo de classe sem histórico medido: a conta está 
 AVISO_SEM_VALOR = "Há posição sem valor conhecido: a conta está incompleta."
 AVISO_NA_CURVA = ("CDB, LCI e LCA não mostram queda no dia a dia, mas vender antes do "
                   "prazo pode dar perda ou nem ser possível.")
+AVISO_NAO_RECOMENDA = ("Isto não é uma recomendação de compra ou venda. É o que já aconteceu "
+                       "com índices de mercado.")
+AVISO_FORA_DA_CONTA = ("A reserva de emergência e o dinheiro com data marcada ficam fora "
+                       "desta conta.")
+#: Sempre visíveis na tela, com ou sem resposta.
+AVISOS_FIXOS = (AVISO_PASSADO, AVISO_NAO_RECOMENDA, AVISO_FORA_DA_CONTA)
 
 
 @dataclass(frozen=True)
@@ -95,6 +101,16 @@ class Encaixe:
 
     def para_dict(self) -> dict:
         return asdict(self)
+
+
+def numero(valor: float) -> str:
+    """12.5 -> "12,5"; 20.0 -> "20"."""
+    return f"{valor:g}".replace(".", ",")
+
+
+def tabela() -> list[dict]:
+    """A tabela inteira, para a tela mostrar a mesma da conta."""
+    return [{"oscila_pct": x, "brasil_pct": b, "outros_paises_pct": o} for x, b, o in _QUEDAS]
 
 
 def teto_do_que_oscila(queda_tolerada_pct: float) -> float:
@@ -168,17 +184,20 @@ def composicao_da_carteira(posicoes) -> Composicao:
     from core.inteligencia_ativos import calculos
 
     posicoes = list(posicoes or [])
-    itens, total, _ = calculos.pesos(posicoes)
+    # Os pesos voltam do maior para o menor: daqui só saem o total e a base, e o
+    # valor é lido de cada posição, sem casar as duas listas pela ordem.
+    _, total, base = calculos.pesos(posicoes)
     if total <= 0:
         return Composicao(erro="Não há posição com valor para comparar com a queda.")
     soma = dict.fromkeys(("calmo_pct", "oscila_pct", "desconhecido_pct", "sem_historico_pct"), 0.0)
     na_curva = sem_valor = False
-    for posicao, item in zip(posicoes, itens):
-        if item.valor <= 0:
+    for posicao in posicoes:
+        valor = calculos._num(posicao.get(base))
+        if valor <= 0:
             sem_valor = True
             continue
         grupo, curva = _grupo(posicao)
-        soma[grupo] += item.peso
+        soma[grupo] += valor / total * 100
         na_curva = na_curva or curva
     return Composicao(**{k: round(v, 2) for k, v in soma.items()}, sem_valor=sem_valor,
                       avisos=(AVISO_NA_CURVA,) if na_curva else ())
@@ -210,13 +229,14 @@ def avaliar(queda_tolerada_pct, composicao: Composicao) -> Encaixe:
 
     if certo > teto + _EPS:
         situacao = PASSA
-        motivo = f"{certo:g}% oscila, acima dos {teto:g}% que combinam com essa queda."
+        piso = "Pelo menos " if maximo > certo else ""
+        motivo = f"{piso}{numero(certo)}% oscila, acima dos {numero(teto)}% que combinam com essa queda."
     elif sem_medida or maximo > teto + _EPS:
         situacao = INDEFINIDO
         motivo = "Não dá para dizer se cabe sem saber mais sobre parte do dinheiro."
     else:
         situacao = CABE
-        motivo = f"No máximo {maximo:g}% oscila, dentro dos {teto:g}% que combinam com essa queda."
+        motivo = f"No máximo {numero(maximo)}% oscila, dentro dos {numero(teto)}% que combinam com essa queda."
     return Encaixe(
         situacao, motivo, queda_tolerada_pct=queda, teto_pct=teto, oscila_pct=certo,
         oscila_max_pct=maximo, excesso_pp=round(max(certo - teto, 0.0), 2),

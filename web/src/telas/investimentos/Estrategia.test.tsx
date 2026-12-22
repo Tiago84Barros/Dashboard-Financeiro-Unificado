@@ -259,4 +259,55 @@ describe("Estrategia", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }))
     expect(await screen.findByText("Em configuração")).toBeInTheDocument()
   })
+
+  describe("quanto de bolsa combina com a queda", () => {
+    const painel = { name: "Quanto de bolsa combina com a queda que você aguenta" }
+    const encaixe = {
+      valor_carteira: 1000, exemplo: false, queda_salva_pct: 20, tabela: [], avisos_fixos: ["FIXO"], legenda: "LEGENDA", avisos: [],
+      rascunho: { id: rascunho().id, revisao: rascunho().revisao },
+    }
+    const falta = { situacao: "FALTA_RESPOSTA", motivo: "FALTA", teto_pct: null, oscila_pct: null,
+                    oscila_max_pct: null, incompleto: false, passado: null, avisos: [] }
+
+    function mockarComEncaixe(dados: EstrategiaPayload) {
+      const m = mockar(dados, (c) => c.endsWith("/encaixe")
+        ? { teto: null, plano: falta, carteira: null, avisos: [] } : { ok: true })
+      const base = globalThis.fetch
+      vi.stubGlobal("fetch", vi.fn((u: string, init?: RequestInit) =>
+        u.endsWith("/encaixe") && init?.method !== "POST"
+          ? Promise.resolve(new Response(JSON.stringify(encaixe))) : base(u, init)))
+      return m
+    }
+
+    it("com rascunho: salva só a queda, no rascunho e na revisão abertos", async () => {
+      const m = mockarComEncaixe(payload())
+      render(<Estrategia />)
+      fireEvent.change(await screen.findByRole("slider"), { target: { value: "30" } })
+      fireEvent.click(await screen.findByRole("button", { name: /Salvar esta resposta/ }))
+      await waitFor(() => expect(m.posts.filter((p) => p.caminho.endsWith("/respostas"))).toEqual([
+        { caminho: "/api/configuracoes/estrategia/respostas",
+          corpo: { rascunho_id: rascunho().id, revisao: rascunho().revisao,
+                   valores: { max_drawdown_tolerance_pct: 30 } } },
+      ]))
+    })
+
+    it("sem estratégia nenhuma ou sem a tabela, o painel não aparece", async () => {
+      mockarComEncaixe(payload({ rascunho: null, texto_ia: null }))
+      const { unmount } = render(<Estrategia />)
+      await screen.findByRole("button", { name: /Iniciar configuração/ })
+      expect(screen.queryByRole("region", painel)).toBeNull()
+      unmount()
+      mockarComEncaixe(payload({ tabela_ausente: true, info: "SEM TABELA" }))
+      render(<Estrategia />)
+      await screen.findByText("SEM TABELA")
+      expect(screen.queryByRole("region", painel)).toBeNull()
+    })
+
+    it("falha do painel não derruba a estratégia", async () => {
+      mockar(payload())
+      render(<Estrategia />)
+      expect(await screen.findByText(/Não foi possível abrir esta conta/)).toBeInTheDocument()
+      expect(screen.getByText("Em configuração")).toBeInTheDocument()
+    })
+  })
 })

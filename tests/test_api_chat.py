@@ -218,6 +218,7 @@ def test_toda_rota_que_escreve_mora_em_api_chat_e_exige_o_token():
                                 "/api/configuracoes/dados-mercado/inicializar",
                                 "/api/configuracoes/estrategia/concluir",
                                 "/api/configuracoes/estrategia/descartar",
+                                "/api/configuracoes/estrategia/encaixe",
                                 "/api/configuracoes/estrategia/iniciar",
                                 "/api/configuracoes/estrategia/mensagem",
                                 "/api/configuracoes/estrategia/respostas",

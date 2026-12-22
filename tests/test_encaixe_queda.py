@@ -172,3 +172,48 @@ def test_resultado_vira_json():
     r = eq.avaliar(20, eq.composicao_do_plano(PLANO))
     d = json.loads(json.dumps(r.para_dict(), allow_nan=False))
     assert d["situacao"] == r.situacao and d["queda_passada"]["brasil_pct"] > 0
+
+
+# -- o que a tela precisa ------------------------------------------------------
+
+def test_tabela_para_a_tela_e_a_mesma_da_conta():
+    linhas = eq.tabela()
+    assert [x["oscila_pct"] for x in linhas] == list(range(0, 101, 5))
+    for x in linhas:
+        q = eq.queda_passada(x["oscila_pct"])
+        assert (x["brasil_pct"], x["outros_paises_pct"]) == (q.brasil_pct, q.outros_paises_pct)
+
+
+def test_avisos_fixos_dizem_passado_recomendacao_e_reserva():
+    passado, recomendacao, reserva = eq.AVISOS_FIXOS
+    assert passado == eq.AVISO_PASSADO
+    assert "não é uma recomendação" in recomendacao.lower()
+    assert "reserva de emergência" in reserva and "data" in reserva
+
+
+def test_motivo_usa_virgula_decimal():
+    r = eq.avaliar(20, eq.composicao_do_plano({"renda_fixa": 77.5, "acoes_br": 22.5}, rf_oscila_pct=0))
+    assert "22,5%" in r.motivo and "22.5" not in r.motivo
+
+
+def test_a_ordem_das_posicoes_nao_troca_os_grupos():
+    # ``calculos.pesos`` devolve do maior para o menor; a conta não pode casar por posição na lista.
+    acao, selic = _pos("Ações BR", "Empresa", 30), _pos("Tesouro Direto", "Tesouro Selic 2029", 70)
+    for posicoes in ([acao, selic], [selic, acao]):
+        comp = eq.composicao_da_carteira(posicoes)
+        assert (comp.oscila_pct, comp.calmo_pct) == (30, 70)
+
+
+def test_carteira_so_com_valor_investido_usa_o_valor_investido():
+    comp = eq.composicao_da_carteira([
+        _pos("Ações BR", "Empresa", None, total_investido=30),
+        _pos("Tesouro Direto", "Tesouro Selic 2029", None, total_investido=70)])
+    assert (comp.oscila_pct, comp.calmo_pct, comp.sem_valor) == (30, 70, False)
+
+
+def test_faixa_acima_do_limite_diz_pelo_menos():
+    """Com renda fixa não identificada, 90% é o piso da faixa, e não o total."""
+    faixa = eq.avaliar(20, eq.composicao_do_plano({"renda_fixa": 10, "acoes_br": 90}))
+    exato = eq.avaliar(20, eq.composicao_do_plano({"renda_fixa": 10, "acoes_br": 90}, rf_oscila_pct=0))
+    assert faixa.motivo.startswith("Pelo menos 90% oscila")
+    assert exato.motivo.startswith("90% oscila")

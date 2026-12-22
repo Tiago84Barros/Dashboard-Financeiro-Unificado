@@ -114,3 +114,40 @@ export const concluirEstrategia = (rascunhoId: string) =>
   postarJson<RespostaGravacao>(`${RAIZ}/concluir`, { rascunho_id: rascunhoId })
 export const descartarEstrategia = (rascunhoId: string) =>
   postarJson<RespostaGravacao>(`${RAIZ}/descartar`, { rascunho_id: rascunhoId, confirmar: true })
+
+// Quanto de bolsa combina com a queda que a pessoa aguenta (api/encaixe_queda.py).
+
+export interface LinhaQueda { oscila_pct: number; brasil_pct: number; outros_paises_pct: number }
+
+export interface EncaixeInicial {
+  valor_carteira: number
+  exemplo: boolean
+  queda_salva_pct: number | null
+  rascunho: { id: string; revisao: string | null } | null
+  tabela: LinhaQueda[]
+  avisos_fixos: string[]
+  legenda: string
+  avisos: string[]
+}
+
+export interface ResultadoEncaixe {
+  situacao: "CABE" | "PASSA" | "INDEFINIDO" | "FALTA_RESPOSTA"
+  motivo: string
+  teto_pct: number | null
+  oscila_pct: number | null
+  oscila_max_pct: number | null
+  incompleto: boolean
+  passado: string | null
+  avisos: string[]
+}
+
+export interface CalculoEncaixe {
+  teto: string | null
+  plano: ResultadoEncaixe
+  carteira: ResultadoEncaixe | null
+  avisos: string[]
+}
+
+export const buscarEncaixe = () => buscarJson<EncaixeInicial>(`${RAIZ}/encaixe`)
+export const calcularEncaixe = (queda: number | null, rfOscila: number | null) =>
+  postarJson<CalculoEncaixe>(`${RAIZ}/encaixe`, { queda_pct: queda, rf_oscila_pct: rfOscila })
