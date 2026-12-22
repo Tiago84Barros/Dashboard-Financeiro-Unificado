@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { dashboardFixture, mockarApi, opcoesLancamentoSintetica } from "@/test/controle_financeiro"
 import { mockarGravacao } from "@/test/lancamento"
 import { Dashboard } from "./Dashboard"
+import { MSG_LINHA_CARTAO } from "./EditarLancamento"
 import type { Dashboard as Dados } from "./tipos"
 
 // jsdom não mede layout: o ResponsiveContainer vira um contêiner de tamanho fixo.
@@ -116,7 +117,7 @@ describe("Dashboard do Controle Financeiro", () => {
   it("lançamentos começam escondidos e abrem no botão com a contagem", async () => {
     await abrir(dashboardFixture)
     expect(screen.queryByRole("table", { name: "Últimos lançamentos" })).not.toBeInTheDocument()
-    const botao = screen.getByRole("button", { name: "Mostrar lançamentos (4)" })
+    const botao = screen.getByRole("button", { name: "Mostrar lançamentos (5)" })
     expect(botao).toHaveAttribute("aria-expanded", "false")
     fireEvent.click(botao)
     expect(screen.getByRole("table", { name: "Últimos lançamentos" })).toBeInTheDocument()
@@ -172,36 +173,40 @@ describe("Dashboard do Controle Financeiro", () => {
     expect(screen.getByText("Nenhum lançamento neste mês.")).toBeInTheDocument()
   })
 
-  it("mostra a origem de cada lançamento e só o manual tem Editar", async () => {
+  it("mostra a origem de cada lançamento e só o da conta do cartão fica sem Editar", async () => {
     await abrir(dashboardFixture)
     abrirLancamentos()
-    const banco = within(screen.getByTestId("linha-1"))
-    expect(banco.getByText("Banco")).toBeInTheDocument()
-    expect(banco.queryByRole("button", { name: /^Editar o lançamento/ })).not.toBeInTheDocument()
-    expect(within(screen.getByTestId("linha-4")).getByText("Extrato")).toBeInTheDocument()
-    const manual = within(screen.getByTestId("linha-2"))
-    expect(manual.getByText("Manual")).toBeInTheDocument()
-    expect(manual.getByRole("button", { name: /^Editar o lançamento/ })).toBeInTheDocument()
+    for (const [linha, origem] of [["linha-1", "Banco"], ["linha-2", "Manual"], ["linha-4", "Extrato"]]) {
+      const l = within(screen.getByTestId(linha))
+      expect(l.getByText(origem)).toBeInTheDocument()
+      expect(l.getByRole("button", { name: /^Editar o lançamento/ })).toBeInTheDocument()
+    }
+    const cartao = within(screen.getByTestId("linha-5"))
+    expect(cartao.queryByRole("button", { name: /^Editar o lançamento/ })).not.toBeInTheDocument()
+    expect(cartao.getByTitle(MSG_LINHA_CARTAO)).toBeInTheDocument()
   })
 
-  it("edita o lançamento na própria lista, com o mesmo editor da aba Tabelas", async () => {
+  it.each([
+    { origem: "Manual", id: "2", categoria: "c-alu" },
+    { origem: "Banco", id: "1", categoria: "c-sal" },
+  ])("edita o lançamento de origem $origem na própria lista, com o mesmo editor da aba Tabelas", async ({ id, categoria }) => {
     const api = mockarGravacao({ dashboard: dashboardFixture, opcoes: opcoesLancamentoSintetica })
     render(<Dashboard ano={2026} mes={12} />)
     await screen.findByTestId("kpi-renda")
     expect(screen.queryByText(/use o Editar da aba Tabelas/i)).not.toBeInTheDocument()
     abrirLancamentos()
-    const editar = within(screen.getByTestId("linha-2")).getByRole("button", { name: /^Editar o lançamento/ })
+    const editar = within(screen.getByTestId(`linha-${id}`)).getByRole("button", { name: /^Editar o lançamento/ })
     expect(editar).toHaveAttribute("aria-expanded", "false")
     fireEvent.click(editar)
     const f = within(await screen.findByRole("form", { name: "Editar lançamento" }))
-    expect(f.getByLabelText("Categoria")).toHaveValue("c-alu")
+    expect(f.getByLabelText("Categoria")).toHaveValue(categoria)
     expect(f.getByLabelText("Conta")).toHaveValue("k-a")
     expect(api.posts).toHaveLength(0)
     fireEvent.change(f.getByLabelText("Valor (R$)"), { target: { value: "3100" } })
     fireEvent.click(f.getByRole("button", { name: "Salvar alterações" }))
     await waitFor(() => expect(api.posts).toHaveLength(1))
     expect(api.posts[0].caminho).toBe("/api/configuracoes/controle-financeiro/lancamento/atualizar")
-    expect(api.posts[0].corpo).toMatchObject({ id: "2", valor: 3100, categoria_id: "c-alu", conta_id: "k-a" })
+    expect(api.posts[0].corpo).toMatchObject({ id, valor: 3100, categoria_id: categoria, conta_id: "k-a" })
     // Depois de gravar, o painel relê e a lista volta aberta, com a mensagem.
     // Pelo texto: enquanto o painel relê, o "Carregando…" também é um status.
     expect((await screen.findByText(/gravado \(teste\)/)).closest('[role="status"]')).not.toBeNull()

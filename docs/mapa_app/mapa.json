@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "21/12/2026",
+  "data_mapa": "22/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -373,7 +373,7 @@
                 {
                   "nome": "Editar um lançamento",
                   "resumo": "Corrige uma linha da lista",
-                  "explicacao": "O botão 'Editar' aparece só nos lançamentos digitados à mão: os que vieram do banco ou do extrato seriam regravados na próxima sincronização. Ele abre, logo abaixo da linha, os campos do lançamento (data, descrição, valor, tipo, categoria e conta). Ao salvar, só aquele lançamento é gravado, a lista é lida de novo e continua aberta. No modo legado (Streamlit), a caixa 'Habilitar edição dos lançamentos' faz o mesmo para todos os digitados à mão da lista.",
+                  "explicacao": "O botão 'Editar' aparece em todo lançamento da lista, de qualquer origem: digitado à mão, vindo do banco ou do extrato. A exceção é o da conta do cartão, que se edita na aba Cartão de Crédito. A origem mostrada na linha não muda com a edição. O botão abre, logo abaixo da linha, os campos do lançamento (data, descrição, valor, tipo, categoria e conta). Ao salvar, só aquele lançamento é gravado, a lista é lida de novo e continua aberta. No modo legado (Streamlit), a caixa 'Habilitar edição dos lançamentos' faz o mesmo para a lista toda, com a mesma exceção.",
                   "so_admin": false
                 }
               ]

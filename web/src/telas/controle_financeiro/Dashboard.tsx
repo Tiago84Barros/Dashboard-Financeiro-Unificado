@@ -11,7 +11,7 @@ import { SeloFonte } from "@/kit/SeloFonte"
 import { Tabela, type Coluna, type Valor } from "@/kit/Tabela"
 import { dataCurta, moeda, percentual, percentualDeFracao } from "@/lib/format"
 import { buscarDashboard } from "./api"
-import { EditarLancamento } from "./EditarLancamento"
+import { EditarLancamento, MSG_LINHA_CARTAO } from "./EditarLancamento"
 import { corLancamento, valorLancamento } from "./lancamento"
 import type { Dashboard as Dados } from "./tipos"
 
@@ -69,7 +69,7 @@ function Historico({ historico }: { historico: Dados["historico_12m"] }) {
 interface Edicao { ano: number; mes: number; aoGravar: (mensagem: string) => void; reabrir: boolean }
 
 /** Escondidos até o usuário pedir. Mostram tudo o que os cartões do mês somam, de
- * qualquer origem; o lançamento manual abre o mesmo editor da aba Tabelas. */
+ * qualquer origem; cada um abre o mesmo editor da aba Tabelas, menos o da conta do cartão. */
 function Lancamentos({ lancamentos, edicao }: { lancamentos: Dados["lancamentos"]; edicao: Edicao }) {
   const [editando, setEditando] = useState<string | null>(null)
   if (lancamentos.total === 0 && lancamentos.linhas.length === 0) {
@@ -106,7 +106,7 @@ function Lancamentos({ lancamentos, edicao }: { lancamentos: Dados["lancamentos"
                     {editando === String(l.id) ? "Fechar" : "Editar"}
                   </button>
                   ) : (
-                    <span className="text-xs" style={mudo} title="Veio do banco ou do extrato: a próxima sincronização grava de novo.">—</span>
+                    <span className="text-xs" style={mudo} title={MSG_LINHA_CARTAO}>—</span>
                   )}
                 </td>
               </tr>

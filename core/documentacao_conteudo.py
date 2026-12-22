@@ -833,7 +833,7 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
                 "KPIs do mês (renda, despesa, saldo)",
                 "Filtros: categoria / ano / mês / dia",
                 "Lista do Dashboard: tudo o que os números do mês somam, com a origem; "
-                "só o digitado à mão se edita",
+                "todos se editam ali, menos os da conta do cartão",
             ),
             "Consultar, filtrar e corrigir os lançamentos sem sair da tela.",
         ),
