@@ -160,18 +160,22 @@ def test_lancamentos_do_caixa_com_tom_e_data_iso(fontes):
     assert set(primeira) == set(cf._linha_tabela(_tx(1))) | {"origem", "editavel"}
 
 
-def test_lancamento_do_banco_aparece_na_lista_mas_nao_se_edita(fontes):
+def test_lancamento_do_banco_aparece_na_lista_e_se_edita(fontes):
     # O caso do 13º: a renda veio do banco (open_banking) e os cartões a somam;
     # a lista tem de mostrá-la. A compra no cartão segue fora: é da aba do cartão.
     txs = [_tx(1, "income", 7000.0, source="open_banking"),
            _tx(2, "expense", -300.0, source="open_banking"),
            _tx(3, "expense", -90.0, source="open_banking", account_type="credit_card"),
-           _tx(4, "expense", -50.0)]
+           _tx(4, "expense", -50.0),
+           _tx(5, "income", 20.0, source="open_banking", account_type="credit_card")]
     fontes["controle"] = _controle(transacoes=txs)
     lanc = cf.montar_dashboard(2026, 12)["lancamentos"]
     por_id = {x["id"]: x for x in lanc["linhas"]}
-    assert list(por_id) == ["t1", "t2", "t4"] and lanc["total"] == 3
-    assert (por_id["t1"]["origem"], por_id["t1"]["editavel"]) == ("Banco", False)
+    assert list(por_id) == ["t1", "t2", "t4", "t5"] and lanc["total"] == 4
+    assert (por_id["t1"]["origem"], por_id["t1"]["editavel"]) == ("Banco", True)
+    assert por_id["t2"]["editavel"] is True
+    # Estorno na conta do cartão: soma na renda, mas se edita na aba do cartão.
+    assert (por_id["t5"]["origem"], por_id["t5"]["editavel"]) == ("Banco", False)
     assert (por_id["t4"]["origem"], por_id["t4"]["editavel"]) == ("Manual", True)
 
 

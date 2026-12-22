@@ -116,7 +116,7 @@ def test_lancamentos_do_caixa_sao_os_que_os_cartoes_somam():
     assert [t["id"] for t in lancamentos_do_caixa(txs)] == [1, 2, 4, 5]
 
 
-def test_rotulo_origem_e_so_o_manual_se_edita():
+def test_rotulo_origem_e_so_o_cartao_nao_se_edita():
     assert rotulo_origem({"source": "open_banking"}) == "Banco"
     assert rotulo_origem({"source": "import"}) == "Extrato"
     assert rotulo_origem({"source": "csv"}) == "Fatura"
@@ -124,8 +124,11 @@ def test_rotulo_origem_e_so_o_manual_se_edita():
     assert rotulo_origem({"source": "outra_fonte"}) == "Outra fonte"
     assert editavel_no_painel({}) and editavel_no_painel({"source": None})
     assert editavel_no_painel({"source": "manual"})
-    assert not editavel_no_painel({"source": "open_banking"})
-    assert not editavel_no_painel({"source": "csv"})
+    for source in ("open_banking", "import", "csv", "outra_fonte"):
+        assert editavel_no_painel({"source": source, "account_type": "checking"})
+    # A conta do cartão tem editor próprio, venha a linha de onde vier.
+    for source in ("manual", "open_banking", "csv"):
+        assert not editavel_no_painel({"source": source, "account_type": "credit_card"})
 
 
 def test_rotulo_tipo():

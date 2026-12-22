@@ -29,7 +29,7 @@ export interface Lancamento {
   conta_id?: string | null
 }
 
-/** Linha da lista do Dashboard: vem de qualquer origem, e só a manual se edita ali. */
+/** Linha da lista do Dashboard: vem de qualquer origem; só a da conta do cartão não se edita ali. */
 export interface LancamentoPainel extends Lancamento {
   origem: string
   editavel: boolean

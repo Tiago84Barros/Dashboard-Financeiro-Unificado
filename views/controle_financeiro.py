@@ -883,8 +883,8 @@ def _tab_dashboard(d: dict, historico: list, fluxo_inv: dict,
         # Prepara DataFrame para edição
         import pandas as pd
         rows_edit = []
-        # Só o digitado à mão se edita: o que veio do banco ou do extrato a
-        # próxima sincronização grava de novo.
+        # Qualquer origem se edita, menos a conta do cartão, que tem editor na
+        # aba própria.
         for tx in [t for t in txs[:LIMITE_ULTIMOS] if editavel_no_painel(t)]:
             rows_edit.append({
                 "ID":        tx["id"],

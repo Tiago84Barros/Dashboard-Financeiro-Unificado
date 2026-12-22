@@ -96,12 +96,14 @@ def rotulo_origem(tx: dict) -> str:
 
 
 def editavel_no_painel(tx: dict) -> bool:
-    """Só o lançamento digitado à mão se edita aqui.
+    """Todo lançamento da lista se edita aqui, menos o da conta do cartão.
 
-    O que veio do banco ou do extrato volta a ser gravado na próxima
-    sincronização; mudar no painel daria um valor que some sozinho.
+    A origem não decide: a aba Tabelas já editava as linhas do banco e do
+    extrato pelo mesmo ``atualizar_transacao``, que preserva a origem. O da
+    conta do cartão tem campos próprios (parcela, pagamento) e se edita na aba
+    Cartão de Crédito.
     """
-    return (tx.get("source") or "manual") == "manual"
+    return tx.get("account_type") != "credit_card"
 
 
 def rotulo_tipo(tx: dict) -> str:
