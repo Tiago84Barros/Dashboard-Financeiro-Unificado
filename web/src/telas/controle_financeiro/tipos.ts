@@ -369,7 +369,6 @@ export interface IpcaPessoalV2 {
   mensagem: { texto: string; tom: Tom } | null
   aviso_beta: string
   explicacao: string
-  preregistro: Record<string, unknown>
   ultimo_ibge: string
   cesta: { base: string; valid_from: string; criada_em: string; n_subitens: number } | null
   janela: { inicio: string; fim: string } | null

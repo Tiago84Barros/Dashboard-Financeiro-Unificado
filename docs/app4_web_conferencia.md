@@ -261,7 +261,6 @@ números de cada versão; sem valores reais neste arquivo.
 | Gráfico | Linha "Sua cesta": valor de cada mês, ponto a ponto | | | |
 | Gráfico | Último ponto da linha igual ao KPI IPCA Pessoal | | | |
 | Recolhidos | "Limitações e metodologia completa": mesmo texto | | | |
-| Recolhidos | "Pré-registro da validação de identidade": mesmo JSON | | | |
 | Estados | Sem cesta: "Nenhuma cesta criada ainda", sem KPIs nem gráfico | | | |
 | Estados | Cesta indisponível (banco fora do ar): aviso, nunca "sem cesta" | | | |
 | Estados | Aguardando IBGE: o IBGE ainda não publicou o mês em que a cesta passa a valer | | | |
@@ -272,8 +271,7 @@ números de cada versão; sem valores reais neste arquivo.
 Diferenças aceitas (layout além do Streamlit, números iguais):
 
 - O gráfico mostra também a linha "IPCA oficial", ao lado de "Sua cesta".
-- "Limitações e metodologia completa" e "Pré-registro" vêm recolhidos
-  (abrem ao clicar).
+- "Limitações e metodologia completa" vem recolhido (abre ao clicar).
 - A Diferença usa o tom `alerta` quando a cesta sobe mais que o IPCA oficial
   e `positivo` quando sobe menos.
 - A tela mostra o selo da fonte dos dados.

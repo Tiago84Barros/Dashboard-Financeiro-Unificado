@@ -59,13 +59,6 @@ function Corpo({ d }: { d: Dados }) {
         <summary className="cursor-pointer font-medium">Limitações e metodologia completa</summary>
         <div className="mt-2"><TextoSimples texto={d.explicacao} /></div>
       </details>
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer font-medium">Pré-registro da validação de identidade</summary>
-        <pre tabIndex={0} aria-label="Pré-registro da validação de identidade (JSON)"
-             className="mt-2 overflow-x-auto rounded-md border p-3 text-xs" style={{ borderColor: "var(--borda)" }}>
-          {JSON.stringify(d.preregistro, null, 2)}
-        </pre>
-      </details>
       <Avisos avisos={d.avisos} />
     </>
   )
