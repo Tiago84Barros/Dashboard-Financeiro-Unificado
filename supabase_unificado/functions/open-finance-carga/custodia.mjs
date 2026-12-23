@@ -118,7 +118,8 @@ const TESOURO = [[/^(LFT|TESOURO SELIC)\b/, "TSELIC"], [/^LTN\b/, "TPRE"], [/^NT
 
 /** Código do papel no app. O Tesouro vem com ISIN; aqui ele é nome e ano. */
 export function tickerDaPosicao(inv) {
-  if (inv.subtype !== "TREASURY") return String(inv.code ?? "").trim().toUpperCase();
+  // O ISIN do Tesouro começa por BRSTN, mesmo quando a classificação não vem.
+  if (inv.subtype !== "TREASURY" && !/^BRSTN/i.test(inv.code ?? "")) return String(inv.code ?? "").trim().toUpperCase();
   const prefixo = TESOURO.find(([re]) => re.test(limpo(inv.name)))?.[1];
   const ano = inv.dueDate && dia(inv.dueDate).slice(0, 4);
   return prefixo && ano ? prefixo + ano : "";
@@ -142,21 +143,25 @@ export function tickerDaPosicao(inv) {
  * foto mais nova do papel em outra fonte, passa de cinco dias da saida: é cota de
  * outra corretora. Antes disso pode ser a B3 com a venda ainda sem liquidar.
  * semValor: papel sem quantidade ou sem valor. Ausente não é zero; com um
- * deles a foto do dia não serve, e quem chama mantém a anterior.
+ * deles a foto do dia não serve, e quem chama mantém a anterior. O papel vivo que
+ * não dá para identificar também entra aqui quando outro sumiu na mesma noite:
+ * podem ser o mesmo. Sem classificação, vale o tipo da última foto.
  */
 export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [] }) {
   const vivos = investimentos.filter((i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0);
   // Lista vazia não prova venda: pode ser falha da corretora.
   const data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
     ?? (investimentos.length && !vivos.length && atualizado ? dia(atualizado) : null);
-  const fora = new Set(emOutraCorretora), linhas = new Map(), semAtivo = [], repetidos = [], semValor = [];
+  const fora = new Set(emOutraCorretora), linhas = new Map(), semCodigo = [], semAtivo = [], repetidos = [], semValor = [];
   for (const i of vivos) {
     const doMapa = mapa?.[i.code], ticker = tickerDaPosicao(i);
     const assetId = doMapa ?? ativos[ticker];
-    const tipo = doMapa ? (fiis.includes(doMapa) ? "fii" : "fundo_rf") : TIPO[i.subtype];
+    const tipo = doMapa ? (fiis.includes(doMapa) ? "fii" : "fundo_rf")
+      : TIPO[i.subtype] ?? anteriores.find((a) => a.asset_id === assetId)?.tipo;
     // Valor bruto, como a B3 publica.
     const quantidade = numero(i.quantity), valor = numero(i.amount ?? i.balance);
     const resumo = { codigo: ticker, nome: i.name, subtipo: i.subtype ?? null, quantidade, valor };
+    if (!assetId && !ticker) semCodigo.push(resumo);
     if (!assetId || !tipo) { semAtivo.push(resumo); continue; }
     if (fora.has(assetId)) { repetidos.push(resumo); continue; }
     if (!Number.isFinite(valor) || !Number.isFinite(quantidade)) { semValor.push(resumo); continue; }
@@ -173,6 +178,8 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
       && !(a.saida && a.outra > a.saida && distancia(a.outra, a.saida) > DIAS_DE_FOLGA))
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,
       tomado: false, quantidade: 0, valor: 0, preco: null }));
+  const saiuHoje = anteriores.some((a) => !a.saida && encerradas.some((e) => e.assetId === a.asset_id));
+  if (saiuHoje) semValor.push(...semCodigo);
   return {
     data, semAtivo, repetidos, semValor, encerradas,
     linhas: [...linhas.values()].map((l) => ({

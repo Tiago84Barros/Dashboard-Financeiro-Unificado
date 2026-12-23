@@ -136,7 +136,9 @@ do dono.
    - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
      papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes
      disso a B3 ainda pode mostrar a venda sem liquidar.
-   - Papel sem quantidade ou sem valor segura a foto do dia inteira.
+   - Papel sem quantidade ou sem valor segura a foto do dia inteira. Papel vivo sem
+     código também, se outro sumiu na mesma noite: podem ser o mesmo.
+   - Papel sem classificação usa o tipo da última foto; não vira venda.
    - Provento que volta com outro id herda a decisão antiga e não entra de novo.
    - Tudo o que a corretora informou como provento fica em `open_finance.proventos`,
      que alimenta a aba Proventos Rico.

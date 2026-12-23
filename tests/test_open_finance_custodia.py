@@ -204,6 +204,25 @@ def test_quantidade_ausente_nao_vira_venda():
         assert p["linhas"] == [] and [x["codigo"] for x in p["semValor"]] == ["AAAA3"]
 
 
+def test_papel_sem_classificacao_ou_sem_codigo_nao_vira_venda():
+    def antes(id_, ticker, tipo, saida=None):
+        return {"asset_id": id_, "ticker": ticker, "tipo": tipo, "data": "2026-12-19", "saida": saida}
+
+    acao = antes("a1", "AAAA3", "stock")
+    for subtipo in (None, "NOVO"):
+        p = _posicao([_papel("AAAA3", 10, 100, subtipo)], anteriores=[acao])
+        assert [(x["assetId"], x["tipo"], x["quantidade"]) for x in p["linhas"]] == [("a1", "stock", 10)]
+        assert p["encerradas"] == [] and p["semValor"] == []
+    titulo = _papel("BRSTNCLF1RU6", 1, 100, None, name="LFT", dueDate="2031-03-01T00:00:00.000Z")
+    p = _posicao([titulo], anteriores=[antes("t1", "TSELIC2031", "tesouro")])
+    assert [(x["assetId"], x["tipo"]) for x in p["linhas"]] == [("t1", "tesouro")] and p["encerradas"] == []
+    # Sem código: segura a foto só se um papel sumiu agora.
+    lista = [_papel(None, 10, 100), _papel("BBBB11", 5, 50, "REAL_ESTATE_FUND")]
+    assert len(_posicao(lista, anteriores=[acao])["semValor"]) == 1
+    p = _posicao(lista, anteriores=[antes("a1", "AAAA3", "stock", "2026-12-20")])
+    assert p["semValor"] == [] and len(p["semAtivo"]) == 1 and len(p["encerradas"]) == 1
+
+
 def test_provento_que_troca_de_id_nao_entra_de_novo():
     texto = "RENDIMENTOS DE CLIENTES BBBB11 S/ 50"
     velho = {"external_id": "velho", "ticker": "BBBB11", "tipo": "reit_income", "data": "2026-12-21", "total": "5"}
