@@ -12,7 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from core.card_categorization import CATEGORY_MAP, CATEGORY_TYPE, MERCHANT_RULES, NOMES_LEGADOS, classify
+from core.card_categorization import (
+    CATEGORY_MAP,
+    CATEGORY_TYPE,
+    MERCHANT_RULES,
+    NOMES_LEGADOS,
+    classify,
+)
 from scripts.gerar_regras_open_finance import DESTINO, conteudo
 
 PASTA = DESTINO.parent
