@@ -152,7 +152,8 @@ export function tickerDaPosicao(inv) {
  *
  * ativos: {ticker: asset_id}; mapa: {CNPJ do fundo: asset_id};
  * atualizado: quando a corretora atualizou os dados. É a data da foto quando
- * tudo foi vendido e não há papel vivo para dar a data.
+ * tudo foi vendido e não há papel vivo para dar a data. Também prova a saída do
+ * papel cuja última foto é mais nova que a data dos que ficaram.
  * emOutraCorretora: asset_ids com cotas na última linha de outra carga do Open
  * Finance ou que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
  * foto por papel, e a desta corretora esconderia as cotas da outra.
@@ -172,7 +173,7 @@ export function tickerDaPosicao(inv) {
 export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [] }) {
   const vivos = investimentos.filter((i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0);
   // Lista vazia não prova venda: pode ser falha da corretora.
-  const data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
+  let data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
     ?? (investimentos.length && !vivos.length && atualizado ? dia(atualizado) : null);
   const fora = new Set(emOutraCorretora), linhas = new Map(), semCodigo = [], semAtivo = [], repetidos = [], semValor = [];
   for (const i of vivos) {
@@ -196,9 +197,14 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   }
   const presentes = new Set([...linhas.values()].map((l) => l.assetId));
   const proprios = new Set([...linhas.values()].filter((l) => !l.tomado).map((l) => l.assetId));
-  const sairam = anteriores
-    .filter((a) => data && a.data <= data && !(a.tomado ? presentes : proprios).has(a.asset_id) && !fora.has(a.asset_id)
+  const sumiram = anteriores
+    .filter((a) => !(a.tomado ? presentes : proprios).has(a.asset_id) && !fora.has(a.asset_id)
       && !(a.saida && a.outra > a.saida && distancia(a.outra, a.saida) > DIAS_DE_FOLGA));
+  // O papel que saiu pode ter foto mais nova que a data dos que ficaram. Se a
+  // corretora atualizou os dados depois dela, a foto de hoje não pode ser mais velha.
+  const provadas = sumiram.map((a) => a.data).filter((d) => atualizado && d <= dia(atualizado));
+  if (data) data = [data, ...provadas].sort().at(-1);
+  const sairam = sumiram.filter((a) => data && a.data <= data);
   // Um zero por papel, mesmo que as cotas e o aluguel tenham saído juntos.
   const encerradas = [...new Map(sairam.map((a) => [a.asset_id, a])).values()]
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,

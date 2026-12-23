@@ -282,6 +282,19 @@ def test_vender_as_cotas_e_seguir_devendo_zera_as_cotas():
     assert len(_posicao([_papel("BBBB11", 5, 50)], anteriores=[antes(False), antes(True)])["encerradas"]) == 1
 
 
+def test_saida_de_papel_com_foto_mais_nova_que_a_dos_que_ficaram():
+    antes = [{"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "tomado": False,
+              "data": "2026-12-21", "saida": None, "outra": None}]
+    ficou = [_papel("BBBB11", 5, 50, data="2026-12-20")]
+    vendido = {**_papel("AAAA3", 0, 0, data="2026-12-22"), "status": "TOTAL_WITHDRAWAL"}
+    for lista in (ficou, [*ficou, vendido]):
+        p = _posicao(lista, anteriores=antes, atualizado="2026-12-22T12:00:00Z")
+        assert p["data"] == "2026-12-21" and [x["assetId"] for x in p["encerradas"]] == ["a1"]
+    # Dado da corretora mais velho que a última foto não prova venda.
+    p = _posicao(ficou, anteriores=antes, atualizado="2026-12-20T12:00:00Z")
+    assert p["data"] == "2026-12-20" and p["encerradas"] == []
+
+
 def test_provento_casa_pelo_ticker_base_do_app():
     from core.investimentos import _base_ticker
     from core.mesmo_ativo import CODIGO_NA_B3
