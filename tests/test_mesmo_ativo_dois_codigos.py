@@ -1,0 +1,125 @@
+"""Um papel com dois códigos conta uma vez só na carteira.
+
+Em 19/12/2026 a Rico gravou como PIER11 (tipo ``fii``) o FIP-IE que a custódia
+da B3 grava como 4606422UNA. Eram dois ``asset_id``: as mesmas cotas somaram
+duas vezes, e a segunda inflou a classe FII. Quantidades e valores são fictícios.
+"""
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from sqlalchemy import create_engine, text
+
+import core.investimentos as inv
+from core import carteira_tabela
+from core.mesmo_ativo import CODIGO_NA_B3, codigo_unico, sql_codigo_unico
+from tests.apoio_armazem import opcoes_conexao, schema_descartavel
+from tests.test_carteira_encerrada_pela_movimentacao import _DDL
+from tests.test_carteira_encerrada_pela_movimentacao import SCHEMA as _SCHEMA_DDL
+
+SCHEMA = schema_descartavel("app4_mesmo_ativo_teste")
+U = str(uuid.uuid4())
+NOME_RICO = "PIER11 - Pátria Infra Energia Core (FIP-IE)"
+
+# (ticker, classe, sistema, fonte, data, quantidade, valor, tipo, nome)
+_FOTOS = [
+    ("4606422UNA", "fixed_income", "app4", "b3_posicao", "2021-10-27", 10, 1000.0,
+     "fundo_rf", "CFF - CLASSE A INFRAESTRUTURA"),
+    ("PIER11", "reit", "open_finance", "pluggy_rico", "2021-12-19", 10, 1010.0,
+     "fii", NOME_RICO),
+    ("ABCD11", "reit", "app4", "b3_posicao", "2021-10-27", 5, 500.0, "fii", "FII ABCD"),
+]
+
+
+def _banco(fotos):
+    try:
+        from scripts.publish_fii_selection_from_local import _warehouse_url
+
+        motor = create_engine(_warehouse_url(), connect_args=opcoes_conexao(SCHEMA))
+        with motor.begin() as conn:
+            conn.execute(text(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"))
+            conn.execute(text(f"CREATE SCHEMA {SCHEMA}"))
+            for ddl in _DDL:
+                conn.execute(text(ddl.replace(_SCHEMA_DDL, SCHEMA)))
+    except Exception as exc:  # noqa: BLE001 - sem armazém, não medimos
+        pytest.skip(f"armazém local indisponível: {exc}")
+    with motor.begin() as conn:
+        for ticker, classe, sistema, fonte, data, qtd, vm, tipo, nome in fotos:
+            ativo = str(uuid.uuid4())
+            conn.execute(text("INSERT INTO assets VALUES (:i, :t, :c, 'other', 'BRL')"),
+                         {"i": ativo, "t": ticker, "c": classe})
+            conn.execute(text("""
+                INSERT INTO portfolio_position_snapshots
+                    (user_id, asset_id, source_system, source_table, source_id,
+                     report_date, quantity, market_value, asset_type, asset_name,
+                     currency, country)
+                VALUES (:u, :a, :s, :f, :t, :d, :q, :v, :tp, :n, 'BRL', 'BR')
+            """), {"u": U, "a": ativo, "s": sistema, "f": fonte, "t": ticker,
+                   "d": data, "q": qtd, "v": vm, "tp": tipo, "n": nome})
+    return motor
+
+
+@pytest.fixture()
+def abrir():
+    motores = []
+
+    def _abrir(fotos):
+        motores.append(_banco(fotos))
+        return motores[-1]
+
+    yield _abrir
+    for motor in motores:
+        with motor.begin() as conn:
+            conn.execute(text(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"))
+        motor.dispose()
+
+
+def test_carteira_de_hoje_e_curva_contam_o_fundo_uma_vez(abrir):
+    with abrir(_FOTOS).connect() as conn:
+        linhas = conn.execute(text(inv._SQL_POSICOES_SNAPSHOT), {"uid": U}).fetchall()
+        curva = {str(r.mes): float(r.valor_mercado) for r in
+                 conn.execute(text(inv._SQL_EVOLUCAO_SNAPSHOTS), {"uid": U})}
+
+    # Fica a foto mais nova, com o código da B3.
+    assert {r.ticker: float(r.market_value) for r in linhas} == {
+        "4606422UNA": 1010.0, "ABCD11": 500.0}
+    assert curva == {"2021-10-27": 1500.0, "2021-12-19": 1510.0}
+
+    classes = {p["ticker"]: (p["classe"], p["valor_mercado"])
+               for p in inv._montar_carteira_snapshot(linhas)["posicoes"]}
+    assert classes == {"4606422UNA": ("FIP", 1010.0), "ABCD11": ("FII", 500.0)}
+
+
+def test_sem_o_codigo_da_b3_no_cadastro_a_posicao_nao_some(abrir):
+    with abrir(_FOTOS[1:2]).connect() as conn:
+        linhas = conn.execute(text(inv._SQL_POSICOES_SNAPSHOT), {"uid": U}).fetchall()
+
+    assert [(r.ticker, float(r.market_value)) for r in linhas] == [("PIER11", 1010.0)]
+
+
+def test_as_duas_consultas_partem_da_mesma_foto_normalizada():
+    for sql in (inv._SQL_POSICOES_SNAPSHOT, inv._SQL_EVOLUCAO_SNAPSHOTS,
+                inv._SQL_POSICOES_SNAPSHOT_SEM_MOVIMENTACAO,
+                inv._SQL_EVOLUCAO_SNAPSHOTS_SEM_MOVIMENTACAO):
+        assert sql.count(inv._CTE_FOTOS_NORMALIZADAS) == 1
+
+
+@pytest.mark.parametrize("ticker", [*CODIGO_NA_B3, "4606422UNA", "BBAS3F", "MXRF11F",
+                                    "ABCD11", " pier11 "])
+def test_regras_de_ticker_em_python_e_sql_concordam(ticker):
+    with create_engine("sqlite://").connect() as conn:
+        em_sql = conn.execute(text(
+            "SELECT " + inv._SQL_TICKER_BASE.replace("LEFT(UPPER(TRIM(a.ticker)), ",
+                                                     "SUBSTR(UPPER(TRIM(a.ticker)), 1, ")
+            + " FROM (SELECT :t AS ticker) a"), {"t": ticker}).scalar()
+    assert inv._base_ticker(ticker) == carteira_tabela.ticker_base(ticker) == em_sql
+    assert codigo_unico("PIER11") == "4606422UNA"
+    assert "PIER11" in sql_codigo_unico("x")
+
+
+@pytest.mark.parametrize("tipo", ["fii", "reit", "fundo_rf", "fixed_income"])
+def test_fip_rotulado_como_fii_pela_fonte_continua_fip(tipo):
+    assert inv._class_key_from_snapshot(tipo, "XPTO11", "BR", NOME_RICO) == "fip"
+    assert inv._class_key_from_snapshot("fii", "ABCD11", "BR", "FII ABCD") == "fii"
+

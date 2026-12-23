@@ -65,6 +65,7 @@ from core.config import settings
 from core.currency_returns import retorno_em_brl, retorno_moeda_origem
 from core.fx_aquisicao import cambio_medio_de_aquisicao, taxa_para
 from core.market_freshness import classificar_cotacao, intervalo_referencia
+from core.mesmo_ativo import SQL_ASSET_ID_UNICO, codigo_unico, sql_codigo_unico
 from core.precos_medios_manuais import listar as listar_precos_manuais
 from core.tesouro_nomes import nome_amigavel
 from core.user_context import user_cache_data
@@ -410,20 +411,38 @@ _CTE_MOV_ENCERRADOS_VAZIA = """
     mov_encerrados AS (SELECT asset_id FROM ranked_snapshots WHERE false),
 """
 
-_SQL_POSICOES_SNAPSHOT = """
-    -- Compatibilidade: a primeira versao do importador do Tesouro reutilizou
-    -- o insert da XP e rotulou seis linhas como xp_consolidado. A origem real
-    -- continua identificavel pelo prefixo imutavel td-snap- do source_id.
-    WITH normalized_snapshots AS (
+# Primeira CTE da carteira de hoje e da curva. As colunas são listadas, e não
+# `pps.*`, porque o asset_id é trocado: um papel com dois códigos vira um só
+# aqui, antes do ranking, do encerramento e do custo, que partem do asset_id.
+_CTE_FOTOS_NORMALIZADAS = """normalized_snapshots AS (
         SELECT
-            pps.*,
+            pps.user_id,
+            """ + SQL_ASSET_ID_UNICO + """ AS asset_id,
+            pps.source_system,
+            pps.source_id,
+            pps.report_date,
+            pps.quantity,
+            pps.market_price,
+            pps.market_value,
+            pps.invested_value,
+            pps.is_loaned,
+            pps.asset_type,
+            pps.asset_name,
+            pps.currency,
+            pps.country,
             CASE
                 WHEN pps.source_id LIKE 'td-snap-%' THEN 'tesouro_direto'
                 ELSE pps.source_table
             END AS effective_source_table
         FROM portfolio_position_snapshots pps
         WHERE pps.user_id = :uid
-    ),
+    ),"""
+
+_SQL_POSICOES_SNAPSHOT = """
+    -- Compatibilidade: a primeira versao do importador do Tesouro reutilizou
+    -- o insert da XP e rotulou seis linhas como xp_consolidado. A origem real
+    -- continua identificavel pelo prefixo imutavel td-snap- do source_id.
+    WITH """ + _CTE_FOTOS_NORMALIZADAS + """
     latest_source AS (
         SELECT
             source_system,
@@ -1288,7 +1307,7 @@ def _juntar_fracionario_posicoes(posicoes: list) -> list:
 
 
 def _base_ticker(ticker: str) -> str:
-    t = (ticker or "").upper().strip()
+    t = codigo_unico(ticker)
     if t.endswith("11F"):
         return t[:-1]
     if t.endswith("F") and len(t) > 4:
@@ -1323,7 +1342,8 @@ def _class_key_from_snapshot(raw_type: str | None, ticker: str, country: str | N
         if not raw:  # tipo ausente: só sai de "other" com sinal positivo
             return classe_por_evidencia(t, nome, None) or "other"
         return raw
-    if raw in {"renda_fixa", "fixed_income", "fundo_rf", "other", ""} and eh_fip(t, nome):
+    # "fii"/"reit" também: o Open Finance entrega o FIP-IE listado como FII.
+    if raw in {"renda_fixa", "fixed_income", "fundo_rf", "fii", "reit", "other", ""} and eh_fip(t, nome):
         return "fip"
     if raw == "tesouro":
         return "tesouro"
@@ -2044,7 +2064,7 @@ _SQL_TICKER_BASE = """
     CASE WHEN UPPER(TRIM(a.ticker)) LIKE '%F'
               AND (LENGTH(TRIM(a.ticker)) > 4 OR UPPER(TRIM(a.ticker)) LIKE '%11F')
          THEN LEFT(UPPER(TRIM(a.ticker)), LENGTH(TRIM(a.ticker)) - 1)
-         ELSE UPPER(TRIM(a.ticker))
+         ELSE """ + sql_codigo_unico("UPPER(TRIM(a.ticker))") + """
     END
 """
 
@@ -2151,16 +2171,7 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
     -- Acao emprestada (aba "Posicao - Emprestimos") continua sendo do
     -- investidor e entra no patrimonio: sem ela dez/23 dava R$ 254 mil contra
     -- R$ 590.520,23 da Evolucao Patrimonial da B3.
-    WITH normalized_snapshots AS (
-        SELECT
-            pps.*,
-            CASE
-                WHEN pps.source_id LIKE 'td-snap-%' THEN 'tesouro_direto'
-                ELSE pps.source_table
-            END AS effective_source_table
-        FROM portfolio_position_snapshots pps
-        WHERE pps.user_id = :uid
-    ),
+    WITH """ + _CTE_FOTOS_NORMALIZADAS + """
     cortes AS (
         -- Um ponto por mes: a ultima foto do mes, de qualquer fonte.
         SELECT MAX(report_date) AS corte

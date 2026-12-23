@@ -36,6 +36,7 @@ from datetime import date, datetime
 from sqlalchemy import text
 
 from core.config import settings
+from core.mesmo_ativo import codigo_unico
 from core.movimentacao_b3 import ticker_da_cota
 from core.user_context import user_cache_data
 
@@ -66,7 +67,7 @@ def ticker_base(ticker: str | None) -> str:
     """Mesma regra de `core.investimentos._base_ticker`, sem importar o módulo
     pesado: fracionário (sufixo F) vira o papel inteiro. O recibo de
     subscrição de FII (``ABCD13``) vira a cota (``ABCD11``): é a mesma posse."""
-    t = ticker_da_cota((ticker or "").upper().strip())
+    t = ticker_da_cota(codigo_unico(ticker))
     if t.endswith("11F"):
         return t[:-1]
     if t.endswith("F") and len(t) > 4:

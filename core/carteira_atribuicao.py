@@ -452,7 +452,7 @@ def _atribuicao_real() -> dict:
     )
     from core.database import get_engine
     from core.inteligencia_ativos.calculos import classe_politica
-    from core.investimentos import _base_ticker
+    from core.investimentos import _base_ticker, eh_fip
     from core.rentabilidade import fator_cdi
 
     engine = get_engine()
@@ -557,6 +557,8 @@ def _atribuicao_real() -> dict:
                     continue
                 c = (classe_de[tk] if tk in classe_de
                      else "exterior" if f["moeda"] not in ("", "BRL")
+                     # FIP rotulado como FII pela fonte não é da classe FIIs.
+                     else None if eh_fip(tk)
                      else _CLASSE_DO_TIPO.get(f["tipo"]))
                 v = f["valor"] * (fx[i0] or 0.0) if f["moeda"] not in ("", "BRL") else f["valor"]
                 if c in valor:
