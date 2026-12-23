@@ -95,6 +95,24 @@ def test_safra_cobra_custos_e_papel_que_sumiu_rende_cdi():
     assert s["ret"].iloc[1] == pytest.approx(1.005 * 0.999 - 1)  # metade em CDI e saída
 
 
+def test_papel_que_volta_a_negociar_nao_muda_o_mes_ja_medido():
+    fins = ip.fins_de_mes(DIAS)
+    medidas = []
+    for volta in ("2026-07-02", "2026-06-29"):               # ainda parado em junho; já voltou
+        d = _dados(BOAS)
+        d.r[:] = 0.0
+        d.p.loc[(d.p.index > "2026-04-20") & (d.p.index < volta), "BBBB3"] = np.nan
+        medidas.append(ip.retornos_da_safra(d, ["AAAA3", "BBBB3"], T, fins, meses=2)["ret"])
+    assert medidas[0].iloc[0] == medidas[1].iloc[0] == pytest.approx(1.005 * 0.999 - 1)
+    assert medidas[0].iloc[1] == pytest.approx((1.0 + 1.01 ** 2) / 2.01 * 0.999 - 1)
+    assert medidas[1].iloc[1] == pytest.approx(0.999 - 1)     # em junho já tinha preço
+
+
+def test_carteira_vazia_rende_cdi_sem_custo():
+    s = ip.retornos_da_safra(_dados(BOAS), [], T, ip.fins_de_mes(DIAS), meses=2)
+    assert s["ret"].tolist() == pytest.approx([0.01, 0.01]) and s.attrs["pesos"] == {}
+
+
 def test_mes_sem_cdi_fica_em_aberto():
     d = _dados(BOAS, cdi=lambda a, z: 0.01 if z < pd.Timestamp("2026-06-01") else None)
     assert len(ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS))) == 1
@@ -166,7 +184,8 @@ def test_c5_desdobramento_nao_inventa_nem_apaga_ganho():
     itens = [i for i in ip.formar_c5(d, _opcoes(), T0)["itens"] if i["papel"] == "AAAA3"]
     _, det = ip.liquidar_c5(d, _opcoes(), itens, T0, VENC, VENC)
     assert det[0]["strike_fim"] == pytest.approx(5.0)
-    assert det[0]["ganho"] == pytest.approx((1.0 - 0.42 - 5.5 * 0.002) / 10)
+    # duas ações de 5,50 custam para exercer o mesmo que uma de 11
+    assert det[0]["ganho"] == pytest.approx((1.0 - 0.42 - 11.0 * 0.002) / 10)
 
 
 def test_imposto_compensa_prejuizo_anterior():
@@ -224,6 +243,15 @@ def test_revisao_preserva_o_primeiro_valor(tmp_path):
     assert "| 1 | +2,0% |" in texto and "revistos depois de gravados: 2" in texto
 
 
+def test_valor_que_deixa_de_existir_vira_revisao(tmp_path):
+    ini, fim = pd.Timestamp("2026-12-30"), pd.Timestamp("2027-01-29")
+    for divo in (0.05, None, None, 0.05):
+        _registro(tmp_path).resultado("D1", "bruto", ini, fim, {"ret": 0.02, "divo11": divo})
+    linhas = [json.loads(x) for x in (tmp_path / "registro.jsonl").read_text("utf-8").splitlines()]
+    assert [(x["tipo"], x["divo11"], x.get("mudou")) for x in linhas] == [
+        ("resultado", 0.05, None), ("revisao", None, ["divo11"]), ("revisao", 0.05, ["divo11"])]
+
+
 def test_sem_gravar_nao_cria_arquivo(tmp_path):
     reg = _registro(tmp_path / "nova", gravar=False)
     reg.carteira("D1", "bruto", T, lambda: {"papeis": ["AAAA3"]})
@@ -236,6 +264,16 @@ def test_acoes_so_medem_a_partir_do_inicio(tmp_path, monkeypatch):
     ac.rodar_acoes(_dados(BOAS), {}, "bruto", reg)
     assert [(x["ideia"], x["ini"], x["fim"]) for x in reg.linhas if x["tipo"] == "resultado"] == [
         ("D1", "2026-05-29", "2026-06-30"), ("C3", "2026-05-29", "2026-06-30")]
+
+
+def test_carteira_vazia_entra_no_acumulado_como_cdi(tmp_path, monkeypatch):
+    monkeypatch.setattr(ac, "INICIO", pd.Timestamp("2026-05-29"))
+    monkeypatch.setattr(ip, "formar_d1", lambda d, t: [])
+    reg = _registro(tmp_path)
+    ac.rodar_acoes(_dados(BOAS), {}, "bruto", reg)
+    x = [x for x in reg.linhas if x["tipo"] == "resultado" and x["ideia"] == "D1"]
+    assert [(i["fim"], i["ret"], i["cdi"]) for i in x] == [("2026-06-30", pytest.approx(0.01), 0.01)]
+    assert "tudo no CDI" in ac.resumo(reg, [])
 
 
 def test_referencia_usa_a_data_do_periodo_e_nao_inventa():

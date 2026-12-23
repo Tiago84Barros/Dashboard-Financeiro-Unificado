@@ -279,8 +279,10 @@ class Registro:
             self._por({"tipo": "resultado", **chave, **valores})
             return
         atual = (self._achar("revisao", chave) or ja)[-1]
-        mudou = {k: v for k, v in valores.items() if isinstance(v, float)
-                 and (atual.get(k) is None or abs(atual[k] - v) > TOLERANCIA)}
+        # valor que some (ou volta) também é revisão: o resumo lê a última linha
+        mudou = [k for k, v in valores.items() if (v is None or isinstance(v, float))
+                 and ((v is None) != (atual.get(k) is None)
+                      or (v is not None and abs(atual[k] - v) > TOLERANCIA))]
         if mudou:
             self._por({"tipo": "revisao", **chave, **valores, "mudou": sorted(mudou)})
 
@@ -310,8 +312,6 @@ def rodar_acoes(d: ip.Dados, refs, leitura: str, reg: Registro) -> list[str]:
         for t in formacoes:
             cart = reg.carteira(ideia, leitura, t,
                                 lambda t=t, regra=regra: {"papeis": regra(d, t)})
-            if not cart["papeis"]:
-                continue
             for x in ip.retornos_da_safra(d, cart["papeis"], t, fins).itertuples():
                 if x.ini >= INICIO:
                     reg.resultado(ideia, leitura, x.ini, x.fim,

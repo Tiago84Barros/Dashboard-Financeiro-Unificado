@@ -169,9 +169,10 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
                       fins: pd.DatetimeIndex, meses: int = 12) -> pd.DataFrame:
     """Retorno mensal da carteira formada em ``t`` e guardada ``meses`` meses.
 
-    O papel sem preço há mais de 31 dias no fim do mês passa a render CDI. Mês
-    sem CDI publicado encerra a série: não se inventa taxa. ``pesos`` do último
-    mês sai em ``attrs``.
+    O papel sem preço há mais de 31 dias no fim do mês rende CDI naquele mês; só
+    conta o preço visto até ali, para a volta do papel não mudar mês já medido.
+    Carteira vazia fica toda no CDI, sem custo. Mês sem CDI publicado encerra a
+    série: não se inventa taxa. ``pesos`` do último mês sai em ``attrs``.
     """
     fs = fins[fins >= t][:meses + 1]
     if not len(fs) or fs[0] != t:
@@ -182,17 +183,18 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
         raise ValueError(f"papel da carteira fora do painel: {faltam}")
     T = (1 + d.r[papeis].fillna(0)).cumprod().reindex(fs)
     rm = T / T.shift(1) - 1
-    ultimo = {i: d.p[i].last_valid_index() for i in set(papeis)}
-    v = np.full(len(papeis), 1 / len(papeis)) * (1 - CUSTO)
+    custo = CUSTO if papeis else 0.0
+    v = np.full(len(papeis), 1 / len(papeis)) * (1 - custo) if papeis else np.ones(1)
     antes, linhas = 1.0, []
     for h in range(1, len(fs)):
         cdi = d.cdi(fs[h - 1], fs[h])
         if cdi is None:
             break
-        x = np.array([rm.iloc[h, j] if fs[h] <= ultimo[i] + pd.Timedelta(days=DIAS_SEM_PRECO)
-                      else cdi for j, i in enumerate(papeis)], dtype=float)
+        vistos = d.p.loc[(d.p.index >= fs[h] - pd.Timedelta(days=DIAS_SEM_PRECO))
+                         & (d.p.index <= fs[h]), papeis].notna().any().to_numpy()
+        x = np.where(vistos, rm.iloc[h].to_numpy(dtype=float), cdi) if papeis else np.array([cdi])
         v = v * (1 + np.nan_to_num(x))
-        total = v.sum() * (1 - CUSTO if h == meses else 1)
+        total = v.sum() * (1 - custo if h == meses else 1)
         linhas.append({"ini": fs[h - 1], "fim": fs[h], "ret": total / antes - 1, "cdi": cdi})
         antes = total
     saida = pd.DataFrame(linhas, columns=["ini", "fim", "ret", "cdi"])
@@ -277,7 +279,8 @@ def liquidar_c5(d: Dados, o: Opcoes, itens: list[dict], t0: pd.Timestamp,
         s1 = float(pf[u])
         kk = float(d.k.loc[(d.k.index > t0) & (d.k.index <= t1), u].prod())
         pago = max(0.0, s1 - ks) * kk
-        g = (pago - it["premio"] - (s1 * CUSTO_EXERCICIO if pago > 0 else 0)) / it["preco"]
+        exercicio = s1 * kk * CUSTO_EXERCICIO if pago > 0 else 0.0   # nas ações de depois do evento
+        g = (pago - it["premio"] - exercicio) / it["preco"]
         soma += g
         det.append({"papel": it["papel"], "opcao": it["opcao"], "preco_fim": s1,
                     "strike_fim": ks, "ganho": g})
