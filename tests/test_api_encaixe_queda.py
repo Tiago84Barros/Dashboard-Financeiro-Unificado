@@ -68,6 +68,7 @@ def test_inicio_traz_tabela_avisos_e_o_valor_da_carteira(banco, ia):
     assert corpo["tabela"] == eq.tabela()
     assert corpo["avisos_fixos"] == list(eq.AVISOS_FIXOS)
     assert corpo["legenda"] == tela.LEGENDA_TABELA and "País do meio" in corpo["legenda"]
+    assert corpo["origem"] == tela.ORIGEM_TABELA
     assert corpo["queda_salva_pct"] is None and corpo["rascunho"] is None
 
 
@@ -92,6 +93,21 @@ def test_carteira_que_falha_e_nomeada_e_vira_exemplo(banco, ia, monkeypatch):
 def test_carteira_de_demonstracao_e_avisada(banco, ia, monkeypatch):
     monkeypatch.setattr(api_encaixe, "_carteira", lambda: {**CARTEIRA, "data_source": "mock"})
     assert api_encaixe.DEMONSTRACAO in cliente.get(ROTA).json()["avisos"]
+
+
+def test_posicao_em_dolar_sem_cambio_avisa_e_deixa_a_conta_incompleta(banco, ia, monkeypatch):
+    aviso = "SPY: posição USD sem USD/BRL válido, excluída da avaliação consolidada."
+    so_selic = {**CARTEIRA, "posicoes": CARTEIRA["posicoes"][1:], "total_mercado": 700.0}
+    monkeypatch.setattr(api_encaixe, "_carteira", lambda: so_selic)
+    assert _calcular(queda_pct=20)["carteira"]["situacao"] == eq.CABE
+
+    monkeypatch.setattr(api_encaixe, "_carteira", lambda: {
+        **so_selic, "avisos_dados": [aviso], "posicoes_excluidas": ["SPY"]})
+    assert aviso in cliente.get(ROTA).json()["avisos"]
+    calculo = _calcular(queda_pct=20)
+    assert calculo["carteira"]["situacao"] == eq.INDEFINIDO
+    assert calculo["carteira"]["incompleto"] is True and calculo["carteira"]["passado"] is None
+    assert aviso in calculo["avisos"]
 
 
 def test_global_diferente_avisa_e_global_que_falha_e_nomeado(banco, ia, monkeypatch):

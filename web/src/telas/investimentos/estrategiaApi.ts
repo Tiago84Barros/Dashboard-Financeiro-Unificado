@@ -127,6 +127,7 @@ export interface EncaixeInicial {
   tabela: LinhaQueda[]
   avisos_fixos: string[]
   legenda: string
+  origem: string
   avisos: string[]
 }
 

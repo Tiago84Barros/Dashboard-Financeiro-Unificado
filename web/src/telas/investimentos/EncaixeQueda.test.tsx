@@ -16,7 +16,8 @@ function inicial(extra: Partial<EncaixeInicial> = {}): EncaixeInicial {
       { oscila_pct: 20, brasil_pct: 11.1, outros_paises_pct: 15.1 },
       { oscila_pct: 45, brasil_pct: 29, outros_paises_pct: 35.4 },
     ],
-    avisos_fixos: ["FIXO PASSADO", "FIXO RECOMENDA", "FIXO RESERVA"], legenda: "LEGENDA DA TABELA", avisos: [], ...extra,
+    avisos_fixos: ["FIXO PASSADO", "FIXO RECOMENDA", "FIXO RESERVA"], legenda: "LEGENDA DA TABELA",
+    origem: "ORIGEM DA TABELA", avisos: [], ...extra,
   }
 }
 
@@ -62,7 +63,8 @@ describe("EncaixeQueda", () => {
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "sem resposta")
     await new Promise((r) => setTimeout(r, 400))
     expect(posts).toEqual([])
-    for (const t of ["FIXO PASSADO", "FIXO RECOMENDA", "FIXO RESERVA", "LEGENDA DA TABELA"]) expect(screen.getByText(t)).toBeVisible()
+    for (const t of ["FIXO PASSADO", "FIXO RECOMENDA", "FIXO RESERVA", "LEGENDA DA TABELA", "ORIGEM DA TABELA"])
+      expect(screen.getByText(t)).toBeVisible()
   })
 
   it("mover o controle põe a queda em reais na pergunta e pede a conta à API", async () => {

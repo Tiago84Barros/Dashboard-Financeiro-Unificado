@@ -145,6 +145,14 @@ def test_posicao_sem_valor_deixa_a_conta_incompleta():
     assert r.incompleto and r.situacao == eq.INDEFINIDO
 
 
+def test_posicao_excluida_da_leitura_deixa_a_conta_incompleta():
+    selic = [_pos("Tesouro Direto", "Tesouro Selic 2029", 100)]
+    assert eq.avaliar(20, eq.composicao_da_carteira(selic, excluidas=[])).situacao == eq.CABE
+    r = eq.avaliar(20, eq.composicao_da_carteira(selic, excluidas=["SPY"]))
+    assert r.incompleto and r.situacao == eq.INDEFINIDO
+    assert eq.AVISO_SEM_VALOR in r.avisos
+
+
 def test_cdb_leva_o_aviso_de_venda_antes_do_prazo():
     comp = eq.composicao_da_carteira([_pos("Renda Fixa", "CDB Banco X 110% CDI", 100)])
     assert any("antes do prazo" in a for a in comp.avisos)

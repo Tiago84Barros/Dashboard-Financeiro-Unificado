@@ -266,7 +266,8 @@ describe("Estrategia", () => {
   describe("quanto de bolsa combina com a queda", () => {
     const painel = { name: "Quanto de bolsa combina com a queda que você aguenta" }
     const encaixe = {
-      valor_carteira: 1000, exemplo: false, queda_salva_pct: 20, tabela: [], avisos_fixos: ["FIXO"], legenda: "LEGENDA", avisos: [],
+      valor_carteira: 1000, exemplo: false, queda_salva_pct: 20, tabela: [], avisos_fixos: ["FIXO"], legenda: "LEGENDA",
+      origem: "ORIGEM", avisos: [],
       rascunho: { id: rascunho().id, revisao: rascunho().revisao },
     }
     const falta = { situacao: "FALTA_RESPOSTA", motivo: "FALTA", teto_pct: null, oscila_pct: null,

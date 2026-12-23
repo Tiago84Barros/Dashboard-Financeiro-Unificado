@@ -179,8 +179,12 @@ def _grupo(posicao: dict) -> tuple[str, bool]:
     return "desconhecido_pct", False
 
 
-def composicao_da_carteira(posicoes) -> Composicao:
-    """Das posições reais, com os pesos da Inteligência dos Ativos."""
+def composicao_da_carteira(posicoes, excluidas=()) -> Composicao:
+    """Das posições reais, com os pesos da Inteligência dos Ativos.
+
+    ``excluidas``: tickers que o leitor da carteira deixou de fora por falta de
+    câmbio. Eles existem, só não têm valor: a conta fica incompleta.
+    """
     from core.inteligencia_ativos import calculos
 
     posicoes = list(posicoes or [])
@@ -190,7 +194,7 @@ def composicao_da_carteira(posicoes) -> Composicao:
     if total <= 0:
         return Composicao(erro="Não há posição com valor para comparar com a queda.")
     soma = dict.fromkeys(("calmo_pct", "oscila_pct", "desconhecido_pct", "sem_historico_pct"), 0.0)
-    na_curva = sem_valor = False
+    na_curva, sem_valor = False, bool(excluidas)
     for posicao in posicoes:
         valor = calculos._num(posicao.get(base))
         if valor <= 0:

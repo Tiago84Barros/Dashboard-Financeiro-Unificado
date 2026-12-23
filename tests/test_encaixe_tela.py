@@ -36,6 +36,20 @@ def test_texto_da_queda_some_sem_conta():
     assert tela.texto_da_queda(_ver(None)) is None
 
 
+def test_texto_da_queda_some_quando_ha_posicao_sem_valor():
+    """O percentual do que sobrou não é o da carteira: "0% oscila, caiu 0%" seria falso."""
+    selic = {"ticker": "T", "nome": "Tesouro Selic 2029", "classe": "Tesouro Direto",
+             "moeda": "BRL", "valor_mercado": 100.0, "valor_atual": 100.0}
+    comp = eq.composicao_da_carteira([selic], excluidas=["SPY"])
+    assert tela.texto_da_queda(eq.avaliar(20, comp)) is None
+
+
+def test_origem_da_tabela_diz_fonte_periodo_e_premissas():
+    for trecho in ("Ibovespa", "1999", "2024", "21 países", "1975", "1926", "estimativa",
+                   "CDI", "todo mês", "antes de imposto", "não é a queda da sua carteira"):
+        assert trecho in tela.ORIGEM_TABELA, trecho
+
+
 def test_global_igual_nao_avisa():
     alvos = {"b3": 25 / 45, "fii": 5 / 45, "us": 15 / 45}
     assert tela.diferenca_do_global(PLANO, {"targets": alvos, "renda_fixa": 0.55}) is None

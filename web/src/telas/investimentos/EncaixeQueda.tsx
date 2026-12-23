@@ -170,6 +170,7 @@ function Painel({ d, revisao, ocupado, salvar }: {
       <p className="text-xs" style={{ color: "var(--texto-suave)" }}>{d.legenda}</p>
       <Tabela rotulo="Parte que oscila e a maior queda do passado" colunas={colunas(d.tabela, feita)} linhas={d.tabela}
               idLinha={(l) => String(l.oscila_pct)} alturaMax={320} />
+      <p className="text-xs" style={estiloSuave}>{d.origem}</p>
     </div>
   )
 }

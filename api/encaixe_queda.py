@@ -15,7 +15,7 @@ from api.comum import TelaIndisponivel, proteger_logger
 from api.configuracoes_estrategia import FALHA_LEITURA
 from api.configuracoes_importacao import Indisponivel
 from api.identidade import como_dono
-from api.investimentos_payload import _carteira
+from api.investimentos_payload import _avisos_carteira, _carteira
 from core.estrategia import encaixe_queda as eq
 from core.estrategia import encaixe_tela as tela
 from core.estrategia import politica as pol
@@ -54,6 +54,7 @@ def _ler_carteira(avisos: list[str]) -> dict | None:
         return None
     if carteira.get("data_source") == "mock":
         avisos.append(DEMONSTRACAO)
+    _avisos_carteira(carteira, avisos)
     return carteira
 
 
@@ -77,7 +78,7 @@ def carregar() -> dict[str, Any]:
             "queda_salva_pct": pol.valor(politica, "max_drawdown_tolerance_pct"),
             "rascunho": {"id": rascunho.id, "revisao": apr.revisao(rascunho)} if rascunho else None,
             "tabela": eq.tabela(), "avisos_fixos": list(eq.AVISOS_FIXOS),
-            "legenda": tela.LEGENDA_TABELA, "avisos": avisos,
+            "legenda": tela.LEGENDA_TABELA, "origem": tela.ORIGEM_TABELA, "avisos": avisos,
         }
     return como_dono(acao)
 
@@ -99,8 +100,9 @@ def calcular(queda_pct: float | None, rf_oscila_pct: float | None) -> dict[str, 
         return {
             "teto": tela.texto_do_teto(queda_pct),
             "plano": _resultado(queda_pct, plano),
-            "carteira": (_resultado(queda_pct, eq.composicao_da_carteira(carteira.get("posicoes")))
-                         if carteira is not None else None),
+            "carteira": (_resultado(queda_pct, eq.composicao_da_carteira(
+                carteira.get("posicoes"), carteira.get("posicoes_excluidas") or ()))
+                if carteira is not None else None),
             "avisos": avisos,
         }
     return como_dono(acao)

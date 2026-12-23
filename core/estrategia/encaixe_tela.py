@@ -11,6 +11,14 @@ from core.estrategia import encaixe_queda as eq
 LEGENDA_TABELA = ("País do meio: de 22 países, metade caiu mais do que ele e metade caiu menos. "
                   "Oscila o que pode cair de preço: ações, fundos imobiliários, exterior, "
                   "IPCA+ e prefixado.")
+#: De onde vem a tabela. Mudou a base ou a conta de ``encaixe_queda``? Muda aqui.
+ORIGEM_TABELA = (
+    "De onde vêm os números: no Brasil, o Ibovespa dia a dia, de janeiro de 1999 a novembro de 2024. "
+    "Fora do Brasil, a bolsa de 21 países: os Estados Unidos desde 1926 e os outros desde 1975. "
+    "Lá os dados são mensais e a queda diária é uma estimativa. "
+    "A conta supõe que a parte calma rende o CDI (fora do Brasil, o título curto do governo "
+    "americano) e que a divisão é refeita todo mês, antes de imposto e custo. "
+    "É um modelo com índices de bolsa: não é a queda da sua carteira.")
 
 _TOLERANCIA_PP = 1.0    # diferença menor que isso entre as divisões é arredondamento
 
@@ -32,7 +40,8 @@ def texto_do_teto(queda_pct: float | None) -> str | None:
 def texto_da_queda(encaixe: eq.Encaixe) -> str | None:
     """O que já caiu a fatia que a pessoa tem. Faixa, quando falta identificar parte."""
     menor, maior = encaixe.queda_passada, encaixe.queda_passada_max
-    if menor is None or maior is None:
+    # Com posição sem valor, o percentual é só do que foi lido, não da carteira.
+    if menor is None or maior is None or eq.AVISO_SEM_VALOR in encaixe.avisos:
         return None
     if encaixe.oscila_max_pct == encaixe.oscila_pct:
         return (f"Com {eq.numero(encaixe.oscila_pct)}% no que oscila, a queda já chegou a "
