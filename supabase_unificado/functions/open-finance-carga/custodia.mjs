@@ -2,6 +2,8 @@
 // Sem rede e sem banco, para rodar no Node dos testes.
 import { dia } from "./nucleo.mjs";
 
+// Number(null) e Number("") dão zero; aqui ausente é NaN.
+const numero = (v) => v == null || v === "" ? NaN : Number(v);
 const centavos = (v) => Math.round(Number(v) * 100);
 const limpo = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toUpperCase().replace(/\s+/g, " ").trim();
@@ -59,8 +61,11 @@ const distancia = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
  * existentes: linhas de dividends {id, ticker, tipo, data, total}
  * vistos: ids da Pluggy já decididos em outra noite, para não voltar a gravar o
  * que o usuário apagou.
+ * sumiveis: os vistos desta corretora dentro do período lido, com {external_id,
+ * ticker, tipo, data, total}. O que não voltou na leitura pode ter trocado de id:
+ * o crédito igual herda a decisão antiga (`revincular`), como em planejar().
  */
-export function planejarProventos({ transacoes, existentes, vistos, ativos }) {
+export function planejarProventos({ transacoes, existentes, vistos, ativos, sumiveis = [] }) {
   const jaVistos = new Set(vistos.map((v) => v.external_id));
   const usados = new Set(vistos.map((v) => v.dividend_id).filter(Boolean));
   const novos = [], conhecidos = [], semAtivo = [], naoLidos = [];
@@ -71,16 +76,30 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos }) {
     else if (p) lidos.push(p);
   }
   lidos.sort((a, b) => a.data.localeCompare(b.data) || a.externalId.localeCompare(b.externalId));
-  const pendentes = lidos.filter((p) => !jaVistos.has(p.externalId));
+  const recebidos = new Set(transacoes.map((t) => t.id));
+  const sumidos = sumiveis.filter((v) => !recebidos.has(v.external_id));
+  const revincular = [], trocados = new Set();
+  const igual = (x, p, folga) => x.ticker === p.ticker && canonico(x.tipo) === canonico(p.tipo)
+    && centavos(x.total) === centavos(p.total) && distancia(x.data, p.data) <= folga;
+  const maisPerto = (p) => (a, b) => distancia(a.data, p.data) - distancia(b.data, p.data);
+  for (const folga of [0, DIAS_DE_FOLGA]) {
+    for (const p of lidos) {
+      if (jaVistos.has(p.externalId) || trocados.has(p.externalId)) continue;
+      const v = sumidos.filter((x) => igual(x, p, folga)).sort(maisPerto(p))[0];
+      if (!v) continue;
+      sumidos.splice(sumidos.indexOf(v), 1);
+      trocados.add(p.externalId);
+      revincular.push({ de: v.external_id, para: p.externalId, data: p.data });
+    }
+  }
+  const pendentes = lidos.filter((p) => !jaVistos.has(p.externalId) && !trocados.has(p.externalId));
   // Primeiro todas as datas exatas; só depois as próximas. Senão um pagamento
   // tomaria a linha do vizinho.
   for (const folga of [0, DIAS_DE_FOLGA]) {
     for (const p of pendentes) {
       if (p.dividendId) continue;
       const achado = existentes
-        .filter((x) => !usados.has(x.id) && x.ticker === p.ticker && canonico(x.tipo) === canonico(p.tipo)
-          && centavos(x.total) === centavos(p.total) && distancia(x.data, p.data) <= folga)
-        .sort((a, b) => distancia(a.data, p.data) - distancia(b.data, p.data))[0];
+        .filter((x) => !usados.has(x.id) && igual(x, p, folga)).sort(maisPerto(p))[0];
       if (achado) { p.dividendId = achado.id; usados.add(achado.id); }
     }
   }
@@ -89,7 +108,7 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos }) {
     if (!assetId) semAtivo.push(p);
     else (p.dividendId ? conhecidos : novos).push({ ...p, assetId });
   }
-  return { novos, conhecidos, semAtivo, naoLidos, lidos: lidos.length };
+  return { novos, conhecidos, revincular, semAtivo, naoLidos, lidos: lidos.length };
 }
 
 // ------------------------------------------------------------------ posição
@@ -116,16 +135,17 @@ export function tickerDaPosicao(inv) {
  * que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
  * foto por papel, e a desta corretora esconderia as cotas da outra.
  * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
- * anteriores: [{asset_id, ticker, tipo, data, saida}], a última foto não zerada de cada
+ * anteriores: [{asset_id, ticker, tipo, data, saida, outra}], a última foto não zerada de cada
  * papel nesta corretora, por esta carga ou pela que ela substitui. O que saiu
- * entra zerado, senão uma foto antiga ficaria valendo. O zero se repete por cinco
- * dias depois da saida, porque a B3 ainda mostra o papel até a venda liquidar.
- * Depois ele para: foto mais nova de outra fonte é cota de outra corretora.
- * semValor: papel com quantidade e sem valor. Valor ausente não é zero; com um
+ * entra zerado, senão uma foto antiga ficaria valendo. O zero se repete toda
+ * noite, porque só vale a última foto de cada fonte. Ele para quando `outra`, a
+ * foto mais nova do papel em outra fonte, passa de cinco dias da saida: é cota de
+ * outra corretora. Antes disso pode ser a B3 com a venda ainda sem liquidar.
+ * semValor: papel sem quantidade ou sem valor. Ausente não é zero; com um
  * deles a foto do dia não serve, e quem chama mantém a anterior.
  */
 export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [] }) {
-  const vivos = investimentos.filter((i) => i.status !== "TOTAL_WITHDRAWAL" && Number(i.quantity));
+  const vivos = investimentos.filter((i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0);
   // Lista vazia não prova venda: pode ser falha da corretora.
   const data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
     ?? (investimentos.length && !vivos.length && atualizado ? dia(atualizado) : null);
@@ -135,11 +155,11 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
     const assetId = doMapa ?? ativos[ticker];
     const tipo = doMapa ? (fiis.includes(doMapa) ? "fii" : "fundo_rf") : TIPO[i.subtype];
     // Valor bruto, como a B3 publica.
-    const quantidade = Number(i.quantity), valor = Number(i.amount ?? i.balance ?? NaN);
+    const quantidade = numero(i.quantity), valor = numero(i.amount ?? i.balance);
     const resumo = { codigo: ticker, nome: i.name, subtipo: i.subtype ?? null, quantidade, valor };
     if (!assetId || !tipo) { semAtivo.push(resumo); continue; }
     if (fora.has(assetId)) { repetidos.push(resumo); continue; }
-    if (!Number.isFinite(valor)) { semValor.push({ ...resumo, valor: null }); continue; }
+    if (!Number.isFinite(valor) || !Number.isFinite(quantidade)) { semValor.push(resumo); continue; }
     // Quantidade negativa é aluguel tomado: dívida, como no extrato da B3.
     const tomado = quantidade < 0, chave = `${assetId}|${tomado}`;
     const l = linhas.get(chave) ?? { assetId, codigo: ticker, nome: i.name, tipo, tomado, quantidade: 0, valor: 0 };
@@ -150,7 +170,7 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   const presentes = new Set([...linhas.values()].map((l) => l.assetId));
   const encerradas = anteriores
     .filter((a) => data && a.data <= data && !presentes.has(a.asset_id) && !fora.has(a.asset_id)
-      && (!a.saida || distancia(data, a.saida) <= DIAS_DE_FOLGA))
+      && !(a.saida && a.outra > a.saida && distancia(a.outra, a.saida) > DIAS_DE_FOLGA))
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,
       tomado: false, quantidade: 0, valor: 0, preco: null }));
   return {

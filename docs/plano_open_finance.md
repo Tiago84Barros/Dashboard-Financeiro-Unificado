@@ -133,10 +133,11 @@ do dono.
    - Papel que a última Posição da B3 (com o nome da corretora) mostra também em
      outra corretora fica de fora, com o total da B3. Limite: a B3 detalhada não
      diz a corretora, então compra feita em outra depois dessa Posição não é vista.
-   - Papel vendido entra zerado na primeira noite sem ele e nos cinco dias
-     seguintes, porque a B3 ainda o mostra até a venda liquidar. Depois o zero para,
-     e vale a foto mais nova: se a B3 mostrar o papel, são cotas de outra corretora.
-     Papel sem valor segura a foto do dia inteira.
+   - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
+     papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes
+     disso a B3 ainda pode mostrar a venda sem liquidar.
+   - Papel sem quantidade ou sem valor segura a foto do dia inteira.
+   - Provento que volta com outro id herda a decisão antiga e não entra de novo.
    - Tudo o que a corretora informou como provento fica em `open_finance.proventos`,
      que alimenta a aba Proventos Rico.
    - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode

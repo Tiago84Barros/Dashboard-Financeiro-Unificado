@@ -20,9 +20,9 @@ def _credito(id_, data, valor, desc, **mais):
     return {"id": id_, "date": data, "amount": valor, "description": desc, **mais}
 
 
-def _proventos(transacoes, existentes=(), vistos=(), ativos=None):
+def _proventos(transacoes, existentes=(), vistos=(), ativos=None, sumiveis=()):
     return _node("return m.planejarProventos(e)", {
-        "transacoes": transacoes, "existentes": list(existentes), "vistos": list(vistos),
+        "transacoes": transacoes, "existentes": list(existentes), "vistos": list(vistos), "sumiveis": list(sumiveis),
         "ativos": ativos or {"AAAA3": "a1", "BBBB11": "b1"}}, "custodia.mjs")
 
 
@@ -183,15 +183,38 @@ def test_venda_de_tudo_zera_a_foto():
     assert p["data"] is None and p["encerradas"] == []
 
 
-def test_zero_do_vendido_para_cinco_dias_depois_da_saida():
-    def zera(saida):
-        antes = [{"asset_id": "b1", "ticker": "BBBB11", "tipo": "fii", "data": "2026-12-01", "saida": saida}]
+def test_zero_do_vendido_so_para_com_foto_mais_nova_de_outra_fonte():
+    def zera(saida, outra):
+        antes = [{"asset_id": "b1", "ticker": "BBBB11", "tipo": "fii", "data": "2026-11-01",
+                  "saida": saida, "outra": outra}]
         return bool(_posicao([_papel("AAAA3", 10, 100, data="2026-12-22")], anteriores=antes)["encerradas"])
 
     # A primeira saída é sempre gravada, mesmo com a carga parada por semanas.
-    assert zera(None)
-    assert zera("2026-12-22") and zera("2026-12-17")
-    assert not zera("2026-12-16")
+    assert zera(None, None) and zera(None, "2026-12-10")
+    # Foto antiga de outra fonte não ressuscita o papel, por mais que o tempo passe.
+    assert zera("2026-11-02", None) and zera("2026-12-01", "2026-11-01")
+    # Até cinco dias depois, a B3 ainda pode mostrar a venda sem liquidar.
+    assert zera("2026-12-01", "2026-12-06") and not zera("2026-12-01", "2026-12-07")
+
+
+def test_quantidade_ausente_nao_vira_venda():
+    antes = [{"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "data": "2026-12-19"}]
+    for ausente in (None, "", "x"):
+        p = _posicao([_papel("AAAA3", ausente, 100)], anteriores=antes, atualizado="2026-12-22T03:00:00.000Z")
+        assert p["linhas"] == [] and [x["codigo"] for x in p["semValor"]] == ["AAAA3"]
+
+
+def test_provento_que_troca_de_id_nao_entra_de_novo():
+    texto = "RENDIMENTOS DE CLIENTES BBBB11 S/ 50"
+    velho = {"external_id": "velho", "ticker": "BBBB11", "tipo": "reit_income", "data": "2026-12-21", "total": "5"}
+    vistos = [{"external_id": "velho", "dividend_id": "d1"}]
+    app = [_linha("d1", "2026-12-21", 5)]
+    p = _proventos([_credito("novo", "2026-12-21", 5, texto)], app, vistos, sumiveis=[velho])
+    assert [(r["de"], r["para"]) for r in p["revincular"]] == [("velho", "novo")]
+    assert p["novos"] == [] and p["conhecidos"] == []
+    # O antigo continua lá: o segundo crédito igual é outro provento.
+    p = _proventos([_credito(i, "2026-12-21", 5, texto) for i in ("velho", "novo")], app, vistos, sumiveis=[velho])
+    assert p["revincular"] == [] and [x["externalId"] for x in p["novos"]] == ["novo"]
 
 
 def test_valor_ausente_nao_vira_zero_nem_venda():

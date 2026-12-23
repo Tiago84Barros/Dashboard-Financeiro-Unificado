@@ -189,11 +189,18 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
                              where user_id = ${cfg.user_id} and source_table = 'b3_posicao')`;
     const outrasNaB3 = daB3.filter((x: any) => grupoNaB3(x.institution) !== grupoNaB3(c.instituicao));
     // saida: o primeiro zero gravado depois da última foto com cotas.
+    // outra: a última foto de outra fonte, se ela ainda mostra o papel.
     const anteriores = await tx`
       select u.*, (
         select min(z.report_date)::text from public.portfolio_position_snapshots z
          where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
-           and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as saida
+           and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as saida, (
+        select max(o.report_date)::text from public.portfolio_position_snapshots o
+         where o.user_id = ${cfg.user_id} and o.asset_id = u.asset_id and o.quantity <> 0
+           and o.source_table not in (${c.fonte}, ${"pluggy_" + c.id})
+           and o.report_date = (select max(m.report_date) from public.portfolio_position_snapshots m
+                                 where m.user_id = o.user_id and m.source_system = o.source_system
+                                   and m.source_table = o.source_table)) as outra
         from (
         select distinct on (s.asset_id) s.asset_id, a.ticker, s.asset_type as tipo, s.report_date::text as data
           from public.portfolio_position_snapshots s join public.assets a on a.id = s.asset_id
@@ -212,13 +219,17 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
         from public.dividends d join public.assets a on a.id = d.asset_id
        where d.user_id = ${cfg.user_id} and d.payment_date >= ${inicio}::date - 10`;
     const vistos = await tx`select external_id, dividend_id from open_finance.proventos where user_id = ${cfg.user_id}`;
-    const proventos = planejarProventos({ transacoes, existentes, vistos, ativos });
+    const sumiveis = !inicio ? [] : await tx`
+      select p.external_id, upper(trim(a.ticker)) as ticker, p.tipo, p.data::text, p.total
+        from open_finance.proventos p join public.assets a on a.id = p.asset_id
+       where p.user_id = ${cfg.user_id} and p.custodia = ${c.id} and p.data >= ${inicio}`;
+    const proventos = planejarProventos({ transacoes, existentes, vistos, ativos, sumiveis });
     const contagens = {
       posicoes: posicao.linhas.length, posicoes_encerradas: posicao.encerradas.length, posicoes_sem_cadastro: posicao.semAtivo.length,
       posicoes_em_outra_corretora: posicao.repetidos.length, posicoes_sem_valor: posicao.semValor.length,
       proventos_lidos: proventos.lidos, proventos_novos: proventos.novos.length,
       proventos_conhecidos: proventos.conhecidos.length, proventos_sem_cadastro: proventos.semAtivo.length,
-      proventos_nao_lidos: proventos.naoLidos.length,
+      proventos_nao_lidos: proventos.naoLidos.length, proventos_revinculados: proventos.revincular.length,
     };
     const vazio = !posicao.data && !proventos.lidos;
     const escreve = modo === "gravar" && !vazio;
@@ -262,6 +273,10 @@ async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos
       quantity: p.quantidade, amount_per_unit: p.quantidade ? p.total / p.quantidade : null,
       payment_date: p.data, external_id: `${c.fonte}-${p.externalId}` };
   });
+  for (const r of proventos.revincular) {
+    await tx`update open_finance.proventos set external_id = ${r.para}, data = ${r.data}
+              where external_id = ${r.de} and user_id = ${cfg.user_id}`;
+  }
   if (novos.length) await tx`insert into public.dividends ${tx(novos)}`;
   if (registros.length) await tx`insert into open_finance.proventos ${tx(registros)}`;
 }
