@@ -72,6 +72,8 @@ const distancia = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
  * sumiveis: os vistos desta corretora dentro do período lido, com {external_id,
  * ticker, tipo, data, total}. O que não voltou na leitura pode ter trocado de id:
  * o crédito igual herda a decisão antiga (`revincular`), como em planejar().
+ * corrigir: créditos já decididos que a corretora mudou de valor, data ou
+ * quantidade, com os números de antes. Quem grava preserva o que o usuário editou.
  */
 export function planejarProventos({ transacoes, existentes, vistos, ativos, sumiveis = [] }) {
   const jaVistos = new Set(vistos.map((v) => v.external_id));
@@ -86,7 +88,16 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos, sumi
   lidos.sort((a, b) => a.data.localeCompare(b.data) || a.externalId.localeCompare(b.externalId));
   const recebidos = new Set(transacoes.map((t) => t.id));
   const sumidos = sumiveis.filter((v) => !recebidos.has(v.external_id));
-  const revincular = [], trocados = new Set();
+  const revincular = [], trocados = new Set(), corrigir = [];
+  const porId = new Map(vistos.map((v) => [v.external_id, v]));
+  const conferir = (p, v) => {
+    if (v?.total == null) return;
+    const quantidade = p.quantidade != null && p.quantidade !== numero(v.quantidade) ? p.quantidade : null;
+    if (centavos(v.total) === centavos(p.total) && v.data === p.data && quantidade == null) return;
+    corrigir.push({ externalId: p.externalId, data: p.data, total: p.total, quantidade,
+      antes: { data: v.data, total: Number(v.total) } });
+  };
+  for (const p of lidos) conferir(p, porId.get(p.externalId));
   const igual = (x, p, folga) => tickerBase(x.ticker) === tickerBase(p.ticker)
     && canonico(x.tipo) === canonico(p.tipo) && centavos(x.total) === centavos(p.total) && distancia(x.data, p.data) <= folga;
   const maisPerto = (p) => (a, b) => distancia(a.data, p.data) - distancia(b.data, p.data);
@@ -97,7 +108,8 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos, sumi
       if (!v) continue;
       sumidos.splice(sumidos.indexOf(v), 1);
       trocados.add(p.externalId);
-      revincular.push({ de: v.external_id, para: p.externalId, data: p.data });
+      revincular.push({ de: v.external_id, para: p.externalId });
+      conferir(p, porId.get(v.external_id));
     }
   }
   const pendentes = lidos.filter((p) => !jaVistos.has(p.externalId) && !trocados.has(p.externalId));
@@ -116,7 +128,7 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos, sumi
     if (!assetId) semAtivo.push(p);
     else (p.dividendId ? conhecidos : novos).push({ ...p, assetId });
   }
-  return { novos, conhecidos, revincular, semAtivo, naoLidos, lidos: lidos.length };
+  return { novos, conhecidos, revincular, corrigir, semAtivo, naoLidos, lidos: lidos.length };
 }
 
 // ------------------------------------------------------------------ posição

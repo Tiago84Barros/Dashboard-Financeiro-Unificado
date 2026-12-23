@@ -620,6 +620,15 @@ def completar_open_finance(posicoes: list[dict]) -> list[dict]:
     return saida
 
 
+def posicoes_de_dezembro(posicoes: list[dict]) -> list[dict]:
+    """As fotos de dezembro, já completadas com os extratos do ano inteiro.
+
+    Cortar antes de completar pegaria o custo do dezembro anterior e pularia o
+    extrato de novembro, que já tem a compra ou a venda do meio do ano.
+    """
+    return [p for p in completar_open_finance(posicoes) if str(p["data"])[5:7] == "12"]
+
+
 def _custo_posicao(p: dict | None) -> Decimal | None:
     if p is None:
         return _c(_ZERO)
@@ -842,6 +851,8 @@ _SQL_PROVENTOS = """
     ORDER BY payment_date
 """
 
+# Todos os meses: a declaração usa só dezembro, mas o custo da foto do Open
+# Finance vem do último extrato antes dela (ver ``posicoes_de_dezembro``).
 _SQL_POSICOES = """
     SELECT s.report_date, a.ticker, s.asset_name, s.asset_type, s.quantity,
            s.invested_value, s.institution,
@@ -853,7 +864,6 @@ _SQL_POSICOES = """
     JOIN assets a ON a.id = s.asset_id
     WHERE s.user_id = :uid
       AND s.source_system IN ('app4', 'open_finance')
-      AND EXTRACT(MONTH FROM s.report_date) = 12
       AND COALESCE(s.currency, 'BRL') = 'BRL'
       -- Aluguel tomado (BTC Tomador) é devido, não bem: somado, abateria a
       -- custódia do mesmo papel.
@@ -908,7 +918,7 @@ def carregar_insumos(engine, user_id: str) -> dict:
         "eventos": eventos,
         "proventos": [{"data": r[0], "ticker": r[1], "tipo": r[2], "valor": r[3],
                        "nome": r[4]} for r in prov or []],
-        "posicoes": completar_open_finance([
+        "posicoes": posicoes_de_dezembro([
             {"data": r[0], "ticker": r[1], "nome": r[2], "tipo": r[3],
              "quantidade": r[4], "investido": r[5], "instituicao": r[6],
              "fonte": r[7], "ativo": r[8]} for r in pos or []]),

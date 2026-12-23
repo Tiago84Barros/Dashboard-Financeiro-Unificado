@@ -177,7 +177,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
     // A carga antiga desta mesma corretora gravava como pluggy_<id>.
     // Vale a última linha do papel em cada corretora: zerada, foi vendido lá. É
     // a linha do papel, e não a foto inteira: o papel que está em duas sai das
-    // duas fotos, e a falta dele não prova venda.
+    // duas fotos, e a falta dele não prova venda. Negativo é aluguel tomado: dívida, não cota.
     const outras = await tx`
       select distinct asset_id from (
         select distinct on (corretora, asset_id) asset_id, quantity from (
@@ -187,13 +187,13 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
            where user_id = ${cfg.user_id} and source_system = 'open_finance'
              and source_table not in (${c.fonte}, ${"pluggy_" + c.id})
              and report_date >= ${menosDias(DIAS_FOTO_RECENTE)}) s
-         order by corretora, asset_id, report_date desc, source_table, (quantity <> 0) desc) u
-       where quantity <> 0`;
+         order by corretora, asset_id, report_date desc, source_table, quantity desc) u
+       where quantity > 0`;
     // A última foto da B3 com o nome da corretora. Rico e XP aparecem lá com o
     // mesmo nome. Papel que também está em outra corretora fica com o total da B3.
     const daB3 = await tx`
       select distinct asset_id, institution from public.portfolio_position_snapshots
-       where user_id = ${cfg.user_id} and source_table = 'b3_posicao' and quantity <> 0
+       where user_id = ${cfg.user_id} and source_table = 'b3_posicao' and quantity > 0
          and report_date = (select max(report_date) from public.portfolio_position_snapshots
                              where user_id = ${cfg.user_id} and source_table = 'b3_posicao')`;
     const outrasNaB3 = daB3.filter((x: any) => grupoNaB3(x.institution) !== grupoNaB3(c.instituicao));
@@ -205,7 +205,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
          where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
            and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as saida, (
         select max(o.report_date)::text from public.portfolio_position_snapshots o
-         where o.user_id = ${cfg.user_id} and o.asset_id = u.asset_id and o.quantity <> 0
+         where o.user_id = ${cfg.user_id} and o.asset_id = u.asset_id and o.quantity > 0
            and o.source_table not in (${c.fonte}, ${"pluggy_" + c.id})
            and o.report_date = (select max(m.report_date) from public.portfolio_position_snapshots m
                                  where m.user_id = o.user_id and m.source_system = o.source_system
@@ -227,7 +227,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
       select d.id, upper(trim(a.ticker)) as ticker, d.type as tipo, d.payment_date::text as data, d.total_amount as total
         from public.dividends d join public.assets a on a.id = d.asset_id
        where d.user_id = ${cfg.user_id} and d.payment_date >= ${inicio}::date - 10`;
-    const vistos = await tx`select external_id, dividend_id from open_finance.proventos where user_id = ${cfg.user_id}`;
+    const vistos = await tx`select external_id, dividend_id, data::text, total, quantidade from open_finance.proventos where user_id = ${cfg.user_id}`;
     const sumiveis = !inicio ? [] : await tx`
       select p.external_id, upper(trim(a.ticker)) as ticker, p.tipo, p.data::text, p.total
         from open_finance.proventos p join public.assets a on a.id = p.asset_id
@@ -239,6 +239,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
       proventos_lidos: proventos.lidos, proventos_novos: proventos.novos.length,
       proventos_conhecidos: proventos.conhecidos.length, proventos_sem_cadastro: proventos.semAtivo.length,
       proventos_nao_lidos: proventos.naoLidos.length, proventos_revinculados: proventos.revincular.length,
+      proventos_corrigidos: proventos.corrigir.length,
     };
     const vazio = !posicao.data && !proventos.lidos;
     const escreve = modo === "gravar" && !vazio;
@@ -283,8 +284,21 @@ async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos
       payment_date: p.data, external_id: `${c.fonte}-${p.externalId}` };
   });
   for (const r of proventos.revincular) {
-    await tx`update open_finance.proventos set external_id = ${r.para}, data = ${r.data}
+    await tx`update open_finance.proventos set external_id = ${r.para}
               where external_id = ${r.de} and user_id = ${cfg.user_id}`;
+  }
+  // No app, só a linha que esta carga inseriu e que ainda tem o valor e a data de
+  // antes: a que o usuário editou, ou que veio de outra fonte, fica como está.
+  for (const r of proventos.corrigir) {
+    await tx`update public.dividends d
+                set payment_date = ${r.data}, total_amount = ${r.total}, quantity = coalesce(${r.quantidade}::numeric, d.quantity),
+                    amount_per_unit = ${r.total}::numeric / nullif(coalesce(${r.quantidade}::numeric, d.quantity), 0)
+               from open_finance.proventos p
+              where p.external_id = ${r.externalId} and p.user_id = ${cfg.user_id} and p.decisao = 'inserido'
+                and d.id = p.dividend_id and d.payment_date = ${r.antes.data} and d.total_amount = ${r.antes.total}`;
+    await tx`update open_finance.proventos
+                set data = ${r.data}, total = ${r.total}, quantidade = coalesce(${r.quantidade}::numeric, quantidade)
+              where external_id = ${r.externalId} and user_id = ${cfg.user_id}`;
   }
   if (novos.length) await tx`insert into public.dividends ${tx(novos)}`;
   if (registros.length) await tx`insert into open_finance.proventos ${tx(registros)}`;

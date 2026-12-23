@@ -236,6 +236,31 @@ def test_provento_que_troca_de_id_nao_entra_de_novo():
     assert p["revincular"] == [] and [x["externalId"] for x in p["novos"]] == ["novo"]
 
 
+def test_correcao_da_corretora_no_mesmo_credito():
+    texto = "RENDIMENTOS DE CLIENTES BBBB11 S/ 50"
+    visto = {"external_id": "x", "dividend_id": "d1", "data": "2026-12-21", "total": "5.00", "quantidade": "50"}
+    igual = _proventos([_credito("x", "2026-12-21", 5, texto)], vistos=[visto])
+    assert igual["corrigir"] == []
+    p = _proventos([_credito("x", "2026-12-22", 6, texto)], vistos=[visto])
+    assert p["novos"] == [] and p["corrigir"] == [{
+        "externalId": "x", "data": "2026-12-22", "total": 6, "quantidade": None,
+        "antes": {"data": "2026-12-21", "total": 5}}]
+    p = _proventos([_credito("x", "2026-12-21", 5, texto.replace("50", "60"))], vistos=[visto])
+    assert [c["quantidade"] for c in p["corrigir"]] == [60]
+    # Trocou de id e de dia: a data nova também chega ao app.
+    velho = {**visto, "ticker": "BBBB11", "tipo": "reit_income"}
+    p = _proventos([_credito("y", "2026-12-23", 5, texto)], vistos=[visto], sumiveis=[velho])
+    assert p["revincular"] == [{"de": "x", "para": "y"}]
+    assert [(c["externalId"], c["data"]) for c in p["corrigir"]] == [("y", "2026-12-23")]
+
+
+def test_aluguel_tomado_em_outra_corretora_nao_conta_como_cota():
+    fonte = (PASTA / "index.ts").read_text(encoding="utf-8")
+    trecho = fonte[fonte.index("const outras = "):fonte.index("const posicao = planejarPosicao")]
+    # Só a última foto da própria corretora ainda aceita negativo: tomado que saiu também zera.
+    assert re.findall(r"\w*\.?quantity <> 0", trecho) == ["s.quantity <> 0"]
+
+
 def test_provento_casa_pelo_ticker_base_do_app():
     from core.investimentos import _base_ticker
     from core.mesmo_ativo import CODIGO_NA_B3

@@ -404,6 +404,17 @@ def test_foto_do_open_finance_entra_com_o_custo_do_extrato():
                     _pos("2026-12-22", "TIPCA2035", qtd=0, **banco)) == {}
 
 
+def test_custo_vem_do_extrato_de_novembro_e_nao_do_dezembro_anterior():
+    from core.irpf_declaracao import posicoes_de_dezembro
+
+    pos = posicoes_de_dezembro([
+        _pos("2025-12-31", "TIPCA2035", 1000, "xp_consolidado", qtd=3),
+        _pos("2026-11-30", "TIPCA2035", 2000, "xp_consolidado", qtd=3),
+        _pos("2026-12-22", "TIPCA2035", None, "open_finance_rico", qtd=3)])
+    # Novembro dá o custo, mas não é foto de 31/12.
+    assert [(str(p["data"]), p["investido"]) for p in pos] == [("2025-12-31", 1000), ("2026-12-22", 2000)]
+
+
 def test_fip_com_dois_codigos_sai_uma_vez_como_fip():
     from core.irpf_declaracao import completar_open_finance
 
