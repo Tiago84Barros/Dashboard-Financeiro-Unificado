@@ -410,17 +410,18 @@ def fetch_price_data(tickers: tuple[str, ...]) -> dict[str, dict]:
         return {}
     try:
         import pandas as pd
-        import yfinance as yf
+
+        from core import yahoo_lote
 
         symbols = [f"{t}.SA" for t in tickers]
         sym_str = " ".join(symbols)
 
         # Preços diários (5d) para cotação atual e variação diária
-        df_d = yf.download(sym_str, period="5d", interval="1d",
-                           auto_adjust=True, progress=False)
+        df_d = yahoo_lote.baixar(sym_str, period="5d", interval="1d",
+                                 auto_adjust=True, progress=False)
         # Histórico mensal (14mo) para var. mês e 12m
-        df_m = yf.download(sym_str, period="14mo", interval="1mo",
-                           auto_adjust=True, progress=False)
+        df_m = yahoo_lote.baixar(sym_str, period="14mo", interval="1mo",
+                                 auto_adjust=True, progress=False)
 
         is_multi = isinstance(df_d.columns, pd.MultiIndex)
         result: dict[str, dict] = {}

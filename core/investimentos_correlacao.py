@@ -10,6 +10,7 @@ import re
 
 import pandas as pd
 
+from core import yahoo_lote
 from core.correlation_analysis import (
     DEFAULT_CORR_PERIOD,
     JANELA_CORR_MESES,
@@ -280,11 +281,6 @@ def carregar_precos(
     """
     if len(symbol_map) + len(tesouro) < 2:
         return {"corr": pd.DataFrame(), "returns": pd.DataFrame(), "symbols_ok": []}
-    try:
-        import yfinance as yf
-    except Exception:
-        return carregar_db(symbol_map, period, tesouro)
-
     asset_symbols = [sym for _, sym, _ in symbol_map]
     symbol_to_ticker = {sym: tk for tk, sym, _ in symbol_map}
     moedas = {tk: moeda for tk, _, moeda in symbol_map}
@@ -308,7 +304,7 @@ def carregar_precos(
         return close_data.rename(columns=symbol_to_ticker)
 
     try:
-        raw = yf.download(
+        raw = yahoo_lote.baixar(
             download_symbols,
             period=period,
             interval="1d",
@@ -325,7 +321,7 @@ def carregar_precos(
         series = {}
         for ticker, symbol, _ in symbol_map:
             try:
-                hist = yf.download(
+                hist = yahoo_lote.baixar(
                     symbol,
                     period=period,
                     interval="1d",
@@ -346,7 +342,7 @@ def carregar_precos(
             cambio_para_brl["USD"] = close.pop("USDBRL=X")
         else:
             try:
-                fx_raw = yf.download(
+                fx_raw = yahoo_lote.baixar(
                     "USDBRL=X",
                     period=period,
                     interval="1d",

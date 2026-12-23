@@ -20,6 +20,7 @@ import pandas as pd
 
 from core import desempenho_categorias as dc
 from core import investimentos_correlacao as corr
+from core import yahoo_lote
 from core.utils import fmt_percentual
 
 # Períodos suportados + janela de dados a carregar.
@@ -110,8 +111,7 @@ def carregar_historico(symbol_map: tuple[tuple[str, str], ...], period_key: str 
 
     # 1) Tenta yfinance (1 chamada batch)
     try:
-        import yfinance as yf
-        raw = yf.download(
+        raw = yahoo_lote.baixar(
             [sym for _, sym in symbol_map],
             period=period_cfg["yf"],
             interval="1d",

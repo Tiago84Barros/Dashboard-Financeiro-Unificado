@@ -14,9 +14,9 @@ from __future__ import annotations
 import logging
 
 import pandas as pd
-import yfinance as yf
 
 import core.market_read as _mr
+from core import yahoo_lote
 
 logger = logging.getLogger(__name__)
 
@@ -138,15 +138,15 @@ def _batch_yf_precos_mensais(tickers: tuple[str, ...], period: str = "5y",
 
     try:
         if len(tks_sa) == 1:
-            raw = yf.download(tks_sa[0], period=period, interval="1mo",
-                              auto_adjust=True, progress=False)
+            raw = yahoo_lote.baixar(tks_sa[0], period=period, interval="1mo",
+                                    auto_adjust=True, progress=False)
             if raw is None or raw.empty:
                 return _rotulado(pd.DataFrame(), "indisponivel", erro_market)
             tk_clean = tks_sa[0].replace(".SA", "").upper()
             close = pd.DataFrame({tk_clean: raw["Close"]})
         else:
-            raw = yf.download(tks_sa, period=period, interval="1mo",
-                              auto_adjust=True, progress=False)
+            raw = yahoo_lote.baixar(tks_sa, period=period, interval="1mo",
+                                    auto_adjust=True, progress=False)
             if raw is None or raw.empty:
                 return _rotulado(pd.DataFrame(), "indisponivel", erro_market)
             close = (

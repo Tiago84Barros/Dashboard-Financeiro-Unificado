@@ -107,10 +107,11 @@ def _momento(simbolo: str, dia: date, agora: datetime) -> datetime:
 def _baixar(simbolos_: tuple[str, ...]) -> dict[str, Cotacao]:
     """Último fechamento (o da barra de hoje, durante o pregão) de cada símbolo."""
     import pandas as pd
-    import yfinance as yf
 
-    df = yf.download(list(simbolos_), period="5d", interval="1d",
-                     auto_adjust=False, progress=False, threads=True, timeout=10)
+    from core import yahoo_lote
+
+    df = yahoo_lote.baixar(list(simbolos_), period="5d", interval="1d",
+                           auto_adjust=False, progress=False, threads=True, timeout=10)
     if df is None or df.empty:
         return {}
     fech = df["Close"]
