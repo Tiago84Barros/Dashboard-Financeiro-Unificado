@@ -46,7 +46,16 @@ export function clientePluggy({ clientId, clientSecret, fetch = globalThis.fetch
 
   return {
     item: (id) => get(`/items/${encodeURIComponent(id)}`),
-    contas: async (id) => (await get(`/accounts?itemId=${encodeURIComponent(id)}`)).results ?? [],
+    async contas(id) {
+      const tudo = [];
+      for (let n = 1; n <= MAX_PAGINAS; n++) {
+        const p = await get(`/accounts?itemId=${encodeURIComponent(id)}&page=${n}`);
+        if (!Array.isArray(p.results)) throw new ErroCarga("pluggy_formato");
+        tudo.push(...p.results);
+        if (n >= (Number(p.totalPages) || 1)) return tudo;
+      }
+      throw new ErroCarga("pluggy_paginacao");
+    },
     async transacoes(conta, de, ate) {
       const tudo = [], vistas = new Set();
       let q = `?accountId=${encodeURIComponent(conta)}&dateFrom=${de}&dateTo=${ate}`;

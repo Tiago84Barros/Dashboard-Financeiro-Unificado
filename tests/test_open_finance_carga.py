@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -55,9 +56,9 @@ def _tx(id_, data, valor, desc, tipo="DEBIT", cat="", **meta):
             "currencyCode": "BRL", "creditCardMetadata": meta or None}
 
 
-def _linha(id_, conta, valor, due, desc, pay=None, cat="Mercado", tipo="expense", source="open_banking", parcela=None):
+def _linha(id_, conta, valor, due, desc, pay=None, cat="Mercado", tipo="expense", source="open_banking", parcela=None, **mais):
     return {"id": id_, "conta": conta, "valor": str(valor), "due_date": due, "payment_date": pay,
-            "descricao": desc, "categoria": cat, "tipo": tipo, "source": source, "parcela": parcela}
+            "descricao": desc, "categoria": cat, "tipo": tipo, "source": source, "parcela": parcela, **mais}
 
 
 def _vinc(ext, tid, data, valor, conta="corrente"):
@@ -279,3 +280,68 @@ def test_migration_nao_traz_dado_pessoal():
     sql = (Path(DESTINO).parents[2] / "schema/092_open_finance_carga.sql").read_text(encoding="utf-8")
     assert "INSERT INTO open_finance.config" not in sql
     assert "ENABLE ROW LEVEL SECURITY" in sql and "REVOKE ALL ON SCHEMA open_finance" in sql
+
+
+# ── fatura, parcelas, previstos e páginas de contas ─────────────────────────
+@pytest.mark.parametrize("data,corte,venc,esperado", [
+    ("2026-12-02", 3, 10, "2026-12-10"), ("2026-12-03", 3, 10, "2027-01-10"),
+    ("2026-12-24", 25, 5, "2027-01-05"), ("2026-12-25", 25, 5, "2027-02-05"),
+])
+def test_vencimento_da_fatura(data, corte, venc, esperado):
+    r = _node("return m.vencimento(e.d, e.c)", {"d": data, "c": {"dia_corte_fatura": corte, "dia_vencimento": venc}})
+    assert r == esperado
+
+
+def test_grupo_da_parcela_e_o_mesmo_da_fatura_csv():
+    from core.controle import _invoice_group_uuid
+
+    casos = [("1234", "LOJA_Y - Açaí  Sul", "2026-11-10", 4), ("", "TAL*LOJA", "2026-02-05", 12), ("1", "X", "2026-01-01", 1)]
+    js = _node("return e.map((c)=>m.grupoDaCompra(...c))", casos)
+    assert js == [_invoice_group_uuid(f, d, date.fromisoformat(c), n) for f, d, c, n in casos]
+
+
+def _parcela(id_, data, n, **meta):
+    return _tx(id_, data, 80, "LOJA Y      CIDADE  BRA", installmentNumber=n, totalInstallments=4, **meta)
+
+
+@pytest.mark.parametrize("meta", [{"purchaseDate": "2026-10-10"}, {}])
+def test_parcelas_novas_da_mesma_compra_dividem_o_grupo(meta):
+    p = _plano(cartao=[_parcela("a", "2026-12-10", 2, **meta), _parcela("b", "2027-01-10", 3, **meta)])
+    a, b = p["inserir"]
+    assert a["grupo"] and a["grupo"] == b["grupo"]
+
+
+def test_parcela_entra_no_grupo_que_o_app_ja_tem():
+    antiga = _linha("1", "cartao", -80.02, "2026-12-10", "LOJA Y | Compra 10/10/2026", pay="2026-10-10",
+                    parcela=1, parcelas=4, grupo="g-antigo")
+    p = _plano(cartao=[_parcela("a", "2026-12-10", 2, purchaseDate="2026-10-10"),
+                       _parcela("b", "2026-12-11", 2, purchaseDate="2026-10-11")], linhas=[antiga])
+    g = {x["externalId"]: x["grupo"] for x in p["inserir"]}
+    assert g["a"] == "g-antigo" and g["b"] not in (None, "g-antigo")
+
+
+@pytest.mark.parametrize("due,desc,baixa", [
+    ("2026-12-10", "Conta qualquer", True), ("2026-12-09", "Conta qualquer", True),
+    ("2026-12-07", "Escola Azul", True), ("2026-12-07", "Conta qualquer", None), ("2026-12-06", "Escola Azul", None),
+])
+def test_conta_a_pagar_recebe_baixa_quando_o_banco_lanca(due, desc, baixa):
+    prevista = _linha("1", "corrente", -500, due, desc, source="manual", status="pending")
+    p = _plano(corrente=[_tx("a", "2026-12-10", -500, "PIX ENVIADO PARA ESCOLA AZUL")], linhas=[prevista])
+    assert [x["baixa"] for x in p["vincular"]] == ([True] if baixa else [])
+    assert p["contagens"]["baixadas"] == bool(baixa) and len(p["inserir"]) == (0 if baixa else 1)
+
+
+def test_lancamento_ja_pago_nao_recebe_baixa():
+    paga = _linha("1", "corrente", -500, "2026-12-10", "Escola", source="manual", status="settled")
+    p = _plano(corrente=[_tx("a", "2026-12-10", -500, "ESCOLA")], linhas=[paga])
+    assert p["vincular"][0]["baixa"] is False
+
+
+def test_contas_le_todas_as_paginas_e_recusa_formato_estranho():
+    corpo = """const ok=(x)=>new Response(JSON.stringify(x));
+    const api=(contas)=>m.clientePluggy({clientId:"a",clientSecret:"b",dormir:async()=>{},
+      fetch:async(u)=>u.endsWith("/auth")?ok({apiKey:"k"}):ok(contas(new URL(u).searchParams.get("page")))});
+    const boa=await api((p)=>({results:[{id:"c"+p}],totalPages:2})).contas("i");
+    const ruim=await api(()=>({})).contas("i").catch((x)=>x.codigo);
+    return [boa.map((c)=>c.id),ruim]"""
+    assert _node(corpo, None, "pluggy.mjs") == [["c1", "c2"], "pluggy_formato"]

@@ -83,11 +83,17 @@ async function gravar(tx: any, cfg: any, plano: any) {
       account_id: l.conta === "cartao" ? cfg.conta_cartao : cfg.conta_corrente,
       description: l.descricao, amount: l.valor, due_date: l.due_date, payment_date: l.payment_date,
       type: l.tipo, status: "settled", recurring: false, source: "open_banking",
-      installment_current: l.parcela, installment_total: l.parcelas,
+      installment_current: l.parcela, installment_total: l.parcelas, installment_group: l.grupo,
     };
   });
   if (novas.length) await tx`insert into public.transactions ${tx(novas)}`;
   if (vinculos.length) await tx`insert into open_finance.vinculos ${tx(vinculos)}`;
+  // Previsto que o banco lançou: a data passa a ser a do banco, como na
+  // conciliação do extrato (core/bank_statement_import.py).
+  for (const v of plano.vincular.filter((x: any) => x.baixa)) {
+    await tx`update public.transactions set status = 'settled', due_date = ${v.data}, payment_date = ${v.data}
+             where id = ${v.transactionId} and user_id = ${cfg.user_id} and status = 'pending'`;
+  }
   for (const r of plano.revincular) {
     await tx`update open_finance.vinculos set external_id = ${r.para}, data = ${r.data} where external_id = ${r.de}`;
   }
@@ -110,14 +116,14 @@ async function carregar(sql: any, cfg: any) {
     const [{ modo }] = await tx`select modo from open_finance.config where id`;
     if (modo === "desligado") return { status: "desligado", modo };
     const linhas = await tx`
-      select t.id, case when a.type = 'credit_card' then 'cartao' else 'corrente' end as conta,
+      select t.id, case when t.account_id = ${cfg.conta_cartao} then 'cartao' else 'corrente' end as conta,
              t.amount as valor, t.due_date::text, t.payment_date::text, t.description as descricao,
-             c.name as categoria, t.type as tipo, t.source, t.installment_current as parcela
+             c.name as categoria, t.type as tipo, t.source, t.status,
+             t.installment_current as parcela, t.installment_total as parcelas, t.installment_group as grupo
         from public.transactions t
-        join public.accounts a on a.id = t.account_id
         left join public.categories c on c.id = t.category_id
        where t.user_id = ${cfg.user_id}
-         and (a.type = 'credit_card' or a.id = ${cfg.conta_corrente})
+         and t.account_id in (${cfg.conta_corrente}, ${cfg.conta_cartao})
          and greatest(t.payment_date, t.due_date) >= ${menosDias(200)}`;
     const vinculos = await tx`select external_id, transaction_id, conta, data::text, valor
                                 from open_finance.vinculos where user_id = ${cfg.user_id}`;
@@ -135,7 +141,8 @@ async function carregar(sql: any, cfg: any) {
     if (escreve) await gravar(tx, cfg, plano);
     const status = vazio ? "vazio" : plano.travado ? "travado" : banco.desatualizado ? "desatualizado" : "ok";
     // Sem gravar, o plano fica guardado para conferência, no esquema fechado.
-    const detalhe = escreve ? null : { inserir: plano.inserir, ignorar: plano.ignorar, atualizar: plano.atualizar };
+    const detalhe = escreve ? null : { inserir: plano.inserir, ignorar: plano.ignorar, atualizar: plano.atualizar,
+      baixar: plano.vincular.filter((v: any) => v.baixa) };
     return { status, modo, contagens: plano.contagens, atualizado: banco.atualizado, detalhe };
   });
 }

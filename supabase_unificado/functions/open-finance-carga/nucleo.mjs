@@ -9,6 +9,8 @@
 // tabelas vêm de regras_cartao.mjs, gerado do Python por
 // scripts/gerar_regras_open_finance.py; a equivalência é cobrada em
 // tests/test_open_finance_carga.py.
+import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import REGRAS from "./regras_cartao.mjs";
 
 export const REVISAR = "A revisar";
@@ -41,10 +43,42 @@ export const estabelecimento = (d) => String(d ?? "").trim().split(/\s{2,}/)[0];
 export const textoBanco = (d) => String(d ?? "")
   .replace(/[\d•*][\d•*.\/-]{7,}/g, " ").replace(/\s+/g, " ").trim();
 
-/** Vencimento da fatura: compra a partir do dia de corte vai para o mês seguinte. */
+/**
+ * Vencimento da fatura. Compra a partir do dia de corte vai para a fatura
+ * seguinte, e quem vence antes do corte (corte 25, vence 5) vence no outro mês.
+ */
 export function vencimento(data, { dia_corte_fatura: corte, dia_vencimento: venc }) {
   const [a, m, d] = data.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1 + (d >= corte ? 1 : 0), venc)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(a, m - 1 + (d >= corte ? 1 : 0) + (venc <= corte ? 1 : 0), venc)).toISOString().slice(0, 10);
+}
+
+// ── grupo da compra parcelada ───────────────────────────────────────────────
+const NS_URL = Buffer.from("6ba7b8119dad11d180b400c04fd430c8", "hex");
+function uuid5(nome) {
+  const h = createHash("sha1").update(NS_URL).update(nome, "utf8").digest().subarray(0, 16);
+  h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
+  return h.toString("hex").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+const normLow = (v) => normUp(String(v ?? "").replace(/[_-]/g, " ")).toLowerCase();
+
+/** O mesmo id que a fatura CSV dá: core/controle.py::_invoice_group_uuid. */
+export function grupoDaCompra(final, descricao, compra, parcelas) {
+  if (!(parcelas > 1)) return null;
+  return uuid5(["app4-card-invoice", normLow(final), normLow(descricao), compra, String(parcelas)].join("|"));
+}
+
+const mesDe = (iso) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
+
+/** Grupo que outra parcela desta compra já tem no app; sem ela, o id calculado. */
+function acharGrupo(t, linhas) {
+  if (!(t.parcelas > 1)) return null;
+  const irmas = linhas.filter((l) => l.grupo && l.conta === "cartao" && l.chave === t.chave
+    && (!(l.parcelas > 1) || l.parcelas === t.parcelas)
+    && l.parcela !== t.parcela && Math.abs(cent(l.valor) - cent(t.valor)) <= 5
+    // Sem a data da compra, a parcela tem de andar junto com o mês da fatura.
+    && (t.temCompra ? l.payment_date === t.compra
+      : t.parcela && l.parcela && t.parcela - l.parcela === mesDe(t.vencimento) - mesDe(l.due_date)));
+  return irmas[0]?.grupo ?? grupoDaCompra(t.final, t.texto, t.compra, t.parcelas);
 }
 
 // ── categoria do cartão (espelho do Python) ─────────────────────────────────
@@ -135,6 +169,8 @@ function casar(itens, candidatos, distancia) {
 
 const mesmoNome = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
 
+const nomeContido = (a, b) => Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a));
+
 function distLinha(t, l) {
   if (l.conta !== t.conta || cent(l.valor) !== cent(t.valor)) return null;
   const d = Math.min(distDias(t.data, l.due_date), distDias(t.data, l.payment_date));
@@ -146,6 +182,11 @@ function distLinha(t, l) {
     // nome, valor e fatura bastam. Com nome diferente, só no mesmo dia (±1).
     if (mesmoNome(t.chave, l.chave)) return compra / 1000;
     return compra <= 1 ? 1 + compra : null;
+  }
+  // Conta a pagar ou a receber: até 3 dias do vencimento, como na conciliação
+  // do extrato (JANELA_DIAS), mas longe do dia só se o nome também bater.
+  if (l.status === "pending" && d > 1) {
+    return d <= 3 && nomeContido(t.chave, l.chave) ? d : null;
   }
   // Lançamento manual costuma sair um dia fora do banco; o automático, não.
   if (d > (l.source === "manual" ? 1 : 0)) return null;
@@ -176,7 +217,8 @@ function normalizar(tx, conta, cfg) {
     id: tx.id, conta, saida, data, texto, chave: normUp(texto),
     valor: (saida ? -1 : 1) * Math.abs(cent(bruto)) / 100,
     categoriaPluggy: tx.category ?? "",
-    compra: dia(meta.purchaseDate) || data,
+    compra: dia(meta.purchaseDate) || data, temCompra: !!dia(meta.purchaseDate),
+    final: String(meta.cardNumber ?? "").replace(/\D/g, "").slice(-4),
     parcela: meta.installmentNumber ?? null,
     parcelas: meta.totalInstallments ?? null,
     vencimento: conta === "cartao" ? vencimento(data, cfg) : null,
@@ -194,6 +236,7 @@ function linhaCartao(t, ctx) {
     descricao: `${t.texto} | Compra ${br(t.compra)} | Parcela ${rotulo}`,
     due_date: t.vencimento, payment_date: t.compra, data: t.data,
     parcela: t.parcelas > 1 ? t.parcela : 1, parcelas: t.parcelas > 1 ? t.parcelas : 1,
+    grupo: acharGrupo(t, ctx.parceladas),
   };
 }
 
@@ -219,13 +262,13 @@ function linhaCorrente(t, ctx) {
   }
   return {
     externalId: t.id, conta: "corrente", valor: t.valor, categoria, tipo, descricao: t.texto,
-    due_date: t.data, payment_date: null, data: t.data, parcela: null, parcelas: null,
+    due_date: t.data, payment_date: null, data: t.data, parcela: null, parcelas: null, grupo: null,
   };
 }
 
 /**
  * @param corrente, cartao  transações cruas da Pluggy
- * @param linhas    lançamentos do app: {id, conta, valor, due_date, payment_date, descricao, categoria, tipo, source, parcela}
+ * @param linhas    lançamentos do app: {id, conta, valor, due_date, payment_date, descricao, categoria, tipo, source, status, parcela, parcelas, grupo}
  * @param vinculos  o que cargas anteriores decidiram: {external_id, transaction_id, conta, data, valor}
  * @param config    {corte, conferido_ate, dia_corte_fatura, dia_vencimento, max_novos}
  */
@@ -294,7 +337,11 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   revincular(0);
   const presos = new Set(vinc.map((v) => v.transaction_id).filter(Boolean));
   const livres = casar(novas, app.filter((l) => !presos.has(l.id)), distLinha);
-  for (const [t, l] of livres) plano.vincular.push({ ...resumo(t), transactionId: l.id });
+  for (const [t, l] of livres) {
+    // O banco lançou o que estava previsto: é a baixa (core/previstos.py).
+    const baixa = l.conta === "corrente" && l.status === "pending";
+    plano.vincular.push({ ...resumo(t), transactionId: l.id, baixa });
+  }
   novas = novas.filter((t) => !livres.has(t));
   revincular(0.02);
 
@@ -311,13 +358,17 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   novas = novas.filter((t) => !anulados.has(t));
 
   const ctx = {
-    regrasUsuario,
+    regrasUsuario, parceladas: [...app],
     historico: { cartao: app.filter((l) => l.conta === "cartao"), corrente: app.filter((l) => l.conta === "corrente") },
   };
   for (const t of novas) {
     if (t.conta === "corrente" && config.conferido_ate && t.data <= config.conferido_ate) {
       plano.ignorar.push({ ...resumo(t), motivo: "conferido_antes" });
-    } else plano.inserir.push(t.conta === "cartao" ? linhaCartao(t, ctx) : linhaCorrente(t, ctx));
+      continue;
+    }
+    const l = t.conta === "cartao" ? linhaCartao(t, ctx) : linhaCorrente(t, ctx);
+    if (l.grupo) ctx.parceladas.push({ ...l, chave: t.chave });
+    plano.inserir.push(l);
   }
 
   const conta = (c) => plano.inserir.filter((l) => l.conta === c).length;
@@ -326,7 +377,8 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
     lidas_cartao: todas.filter((t) => t.conta === "cartao").length,
     invalidas, pendentes, novas_corrente: conta("corrente"), novas_cartao: conta("cartao"),
     a_revisar: plano.inserir.filter((l) => l.categoria === REVISAR).length,
-    vinculadas: plano.vincular.length, ignoradas: plano.ignorar.length,
+    vinculadas: plano.vincular.length, baixadas: plano.vincular.filter((v) => v.baixa).length,
+    ignoradas: plano.ignorar.length,
     revinculadas: plano.revincular.length, atualizadas: plano.atualizar.length,
     // Gravadas antes e que o banco deixou de mandar. A carga avisa, não apaga.
     sumidas: sumidos.filter((v) => v.transaction_id).length,

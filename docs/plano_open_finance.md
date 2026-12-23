@@ -113,6 +113,12 @@ do dono.
    - Pendente na conta corrente espera o banco lançar. No cartão entra logo, porque
      toda a fatura aberta vem como pendente. O que foi gravado e o banco deixou de
      mandar aparece na contagem `sumidas`; a carga não apaga.
+   - Conta a pagar ou a receber prevista no app recebe baixa quando o banco lança o
+     mesmo valor: até 1 dia do vencimento, ou até 3 dias se o nome também bater. A
+     data passa a ser a do banco. Fora disso, entra como lançamento novo e o previsto
+     segue em aberto.
+   - Parcelas da mesma compra dividem o `installment_group`: o que o app já tem ou,
+     sem ele, o mesmo id que a fatura CSV daria.
    - Só conta e cartão. Investimento fica fora: a carteira tem carga própria.
    - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode
      `python scripts/gerar_regras_open_finance.py`.
