@@ -198,12 +198,16 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
                              where user_id = ${cfg.user_id} and source_table = 'b3_posicao')`;
     const outrasNaB3 = daB3.filter((x: any) => grupoNaB3(x.institution) !== grupoNaB3(c.instituicao));
     // saida: o primeiro zero gravado depois da última foto com cotas.
+    // zerado: o último zero depois dela, que ainda vale se o papel voltar.
     // outra: a última foto de outra fonte, se ela ainda mostra o papel.
     const anteriores = await tx`
       select u.*, (
         select min(z.report_date)::text from public.portfolio_position_snapshots z
          where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
            and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as saida, (
+        select max(z.report_date)::text from public.portfolio_position_snapshots z
+         where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
+           and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as zerado, (
         select max(o.report_date)::text from public.portfolio_position_snapshots o
          where o.user_id = ${cfg.user_id} and o.asset_id = u.asset_id and o.quantity > 0
            and o.source_table not in (${c.fonte}, ${"pluggy_" + c.id})

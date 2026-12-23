@@ -152,13 +152,13 @@ export function tickerDaPosicao(inv) {
  *
  * ativos: {ticker: asset_id}; mapa: {CNPJ do fundo: asset_id};
  * atualizado: quando a corretora atualizou os dados. É a data da foto quando
- * tudo foi vendido e não há papel vivo para dar a data. Também prova a saída do
- * papel cuja última foto é mais nova que a data dos que ficaram.
+ * tudo foi vendido e não há papel vivo para dar a data. Também é a data da
+ * foto quando um papel sai e a última foto dele não é mais velha que os que ficaram.
  * emOutraCorretora: asset_ids com cotas na última linha de outra carga do Open
  * Finance ou que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
  * foto por papel, e a desta corretora esconderia as cotas da outra.
  * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
- * anteriores: [{asset_id, ticker, tipo, tomado, data, saida, outra}], a última foto não zerada de
+ * anteriores: [{asset_id, ticker, tipo, tomado, data, saida, zerado, outra}], a última foto não zerada de
  * cada papel nesta corretora, por esta carga ou pela que ela substitui. As cotas próprias e o
  * aluguel tomado vêm separados: vender as cotas e seguir devendo o papel também é saída. O que saiu
  * entra zerado, senão uma foto antiga ficaria valendo. O zero se repete toda
@@ -200,10 +200,15 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   const sumiram = anteriores
     .filter((a) => !(a.tomado ? presentes : proprios).has(a.asset_id) && !fora.has(a.asset_id)
       && !(a.saida && a.outra > a.saida && distancia(a.outra, a.saida) > DIAS_DE_FOLGA));
-  // O papel que saiu pode ter foto mais nova que a data dos que ficaram. Se a
-  // corretora atualizou os dados depois dela, a foto de hoje não pode ser mais velha.
-  const provadas = sumiram.map((a) => a.data).filter((d) => atualizado && d <= dia(atualizado));
-  if (data) data = [data, ...provadas].sort().at(-1);
+  // A última foto do papel que saiu pode ser do dia dos que ficaram, ou mais nova.
+  // Se a corretora atualizou os dados depois dela, a foto leva a data dessa
+  // atualização: na data antiga o zero apagaria cotas que ainda existiam no dia.
+  // Vale também nas noites seguintes, enquanto os que ficaram não têm data mais nova.
+  const visto = atualizado && dia(atualizado);
+  const antesDoZero = sumiram.some((a) => a.data >= data && a.data < visto);
+  // O papel que voltou também: numa foto mais velha, o último zero continuaria valendo.
+  const voltou = anteriores.some((a) => presentes.has(a.asset_id) && a.zerado > data && a.zerado <= visto);
+  if (data && visto && (antesDoZero || voltou)) data = visto;
   const sairam = sumiram.filter((a) => data && a.data <= data);
   // Um zero por papel, mesmo que as cotas e o aluguel tenham saído juntos.
   const encerradas = [...new Map(sairam.map((a) => [a.asset_id, a])).values()]

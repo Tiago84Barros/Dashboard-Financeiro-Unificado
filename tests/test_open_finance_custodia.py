@@ -289,7 +289,22 @@ def test_saida_de_papel_com_foto_mais_nova_que_a_dos_que_ficaram():
     vendido = {**_papel("AAAA3", 0, 0, data="2026-12-22"), "status": "TOTAL_WITHDRAWAL"}
     for lista in (ficou, [*ficou, vendido]):
         p = _posicao(lista, anteriores=antes, atualizado="2026-12-22T12:00:00Z")
-        assert p["data"] == "2026-12-21" and [x["assetId"] for x in p["encerradas"]] == ["a1"]
+        # O zero vai no dia em que a saída foi vista: em 21/12 as cotas existiam.
+        assert p["data"] == "2026-12-22" and [x["assetId"] for x in p["encerradas"]] == ["a1"]
+    # Mesmo dia dos que ficaram: também não apaga a última foto com cotas.
+    p = _posicao([_papel("BBBB11", 5, 50, data="2026-12-21")], anteriores=antes, atualizado="2026-12-22T12:00:00Z")
+    assert p["data"] == "2026-12-22" and len(p["encerradas"]) == 1
+    # Nas cargas seguintes o zero também não volta para o dia em que as cotas existiam.
+    p = _posicao([_papel("BBBB11", 5, 50, data="2026-12-21")], anteriores=[{**antes[0], "saida": "2026-12-22"}],
+                 atualizado="2026-12-22T20:00:00Z")
+    assert p["data"] == "2026-12-22" and len(p["encerradas"]) == 1
+    # O papel que volta passa por cima do último zero, e não fica atrás dele.
+    voltou = [_papel("AAAA3", 10, 100, data="2026-12-21"), *ficou]
+    zerado = [{**antes[0], "saida": "2026-12-22", "zerado": "2026-12-23"}]
+    p = _posicao(voltou, anteriores=zerado, atualizado="2026-12-23T12:00:00Z")
+    assert p["data"] == "2026-12-23" and p["encerradas"] == [] and len(p["linhas"]) == 2
+    p = _posicao(voltou, anteriores=antes, atualizado="2026-12-23T12:00:00Z")
+    assert p["data"] == "2026-12-21"
     # Dado da corretora mais velho que a última foto não prova venda.
     p = _posicao(ficou, anteriores=antes, atualizado="2026-12-20T12:00:00Z")
     assert p["data"] == "2026-12-20" and p["encerradas"] == []
