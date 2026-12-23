@@ -7,7 +7,10 @@ corretora, PIER11. Quantidades e valores são fictícios.
 """
 from __future__ import annotations
 
+import importlib
+import re
 import uuid
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -26,6 +29,7 @@ from tests.apoio_armazem import opcoes_conexao, schema_descartavel
 from tests.test_carteira_encerrada_pela_movimentacao import _DDL
 from tests.test_carteira_encerrada_pela_movimentacao import SCHEMA as _SCHEMA_DDL
 
+RAIZ = Path(__file__).resolve().parents[1]
 SCHEMA = schema_descartavel("app4_mesmo_ativo_teste")
 U = str(uuid.uuid4())
 NOME_RICO = "PIER11 - Pátria Infra Energia Core (FIP-IE)"
@@ -242,3 +246,75 @@ def test_montagem_da_carteira_passa_pelo_aviso():
 
     assert "_avisar_codigos_repetidos(conn, owner, carteira)" in inspect.getsource(
         inv._carteira_snapshot_consolidada)
+
+
+# O que o usuário digita fica gravado pelo código do dia. Quem salvou antes da
+# troca tem a linha em 4606422UNA; a tela, agora, salva e apaga PIER11.
+_DECLARACOES = {
+    "custo": ("core.precos_medios_manuais", "investment_manual_costs",
+              "074_preco_medio_informado.sql", "average_price", "preco_medio", (20.0,)),
+    "abertura": ("core.posicao_anterior", "investment_opening_positions",
+                 "080_posicao_anterior_extrato.sql", "total_cost", "custo_total",
+                 (10.0, 20.0)),
+}
+
+
+@pytest.fixture(params=_DECLARACOES)
+def declaracao(request, abrir, monkeypatch):
+    modulo, tabela, ddl, coluna, campo, valores = _DECLARACOES[request.param]
+    mod = importlib.import_module(modulo)
+    motor = abrir([])
+    inteiro = (RAIZ / "supabase_unificado" / "schema" / ddl).read_text(encoding="utf-8")
+    criar = re.search(rf"CREATE TABLE IF NOT EXISTS {tabela} \(.*?\n\);", inteiro, re.S)
+    with motor.begin() as conn:
+        conn.exec_driver_sql(criar.group(0))
+    monkeypatch.setattr(mod, "get_engine", lambda: motor)
+    # A política RLS do DDL usa ``auth.uid()``, que só existe no Supabase.
+    monkeypatch.setattr(mod, "garantir_tabela", lambda conn: None, raising=False)
+
+    def gravar_direto(ticker, valor, quando):
+        extra = ("quantity, ", "10, ") if coluna == "total_cost" else ("", "")
+        with motor.begin() as conn:
+            conn.execute(text(f"""
+                INSERT INTO {tabela} (user_id, ticker, {extra[0]}{coluna}, updated_at)
+                VALUES (:u, :t, {extra[1]}:v, :q)
+            """), {"u": U, "t": ticker, "v": valor, "q": quando})
+
+    def tickers():
+        with motor.connect() as conn:
+            return sorted(conn.execute(text(f"SELECT ticker FROM {tabela}")).scalars())
+
+    return mod, gravar_direto, tickers, campo, valores
+
+
+def test_editar_declaracao_antiga_nao_deixa_duas_linhas(declaracao):
+    mod, gravar_direto, tickers, campo, valores = declaracao
+    gravar_direto("4606422UNA", 5.0, "2026-01-01")
+    gravar_direto("ABCD11", 7.0, "2026-01-01")
+
+    mod.salvar(U, "PIER11", *valores)
+
+    assert tickers() == ["ABCD11", "PIER11"]
+    assert {t: d[campo] for t, d in mod.listar(U).items()} == {
+        "PIER11": 20.0, "ABCD11": 7.0}
+
+
+def test_apagar_declaracao_alcanca_o_codigo_antigo(declaracao):
+    mod, gravar_direto, tickers, _, _ = declaracao
+    gravar_direto("4606422UNA", 5.0, "2026-01-01")
+    gravar_direto("ABCD11", 7.0, "2026-01-01")
+
+    assert mod.remover(U, "PIER11") is True
+    assert tickers() == ["ABCD11"]
+    assert mod.remover(U, "PIER11") is False
+
+
+@pytest.mark.parametrize("ordem", [("4606422UNA", "PIER11"), ("PIER11", "4606422UNA")])
+def test_com_as_duas_linhas_vale_a_mais_recente(declaracao, ordem):
+    mod, gravar_direto, _, campo, _ = declaracao
+    velho, novo = ordem
+    # A mais nova entra primeiro: sem ordem definida, a leitura a perderia.
+    gravar_direto(novo, 9.0, "2026-02-01")
+    gravar_direto(velho, 5.0, "2026-01-01")
+
+    assert mod.listar(U)["PIER11"][campo] == 9.0

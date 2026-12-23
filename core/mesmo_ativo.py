@@ -54,6 +54,11 @@ def codigo_unico(ticker: str | None, nome: str | None = None) -> str:
     return t
 
 
+def codigos_antigos(codigo: str) -> list[str]:
+    """Outros códigos sob os quais o mesmo papel pode ter sido gravado."""
+    return [de for de, para in CODIGO_NA_CORRETORA.items() if para == codigo]
+
+
 def nome_unico(nome: str | None) -> str:
     """Nome do ativo com o código da corretora no lugar do da B3."""
     texto = nome or ""
