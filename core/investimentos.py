@@ -65,7 +65,14 @@ from core.config import settings
 from core.currency_returns import retorno_em_brl, retorno_moeda_origem
 from core.fx_aquisicao import cambio_medio_de_aquisicao, taxa_para
 from core.market_freshness import classificar_cotacao, intervalo_referencia
-from core.mesmo_ativo import SQL_ASSET_ID_UNICO, codigo_unico, sql_codigo_unico
+from core.mesmo_ativo import (
+    SQL_ASSET_ID_UNICO,
+    codigo_unico,
+    pares_suspeitos,
+    sem_os_vistos_juntos,
+    sql_codigo_unico,
+    texto_do_par,
+)
 from core.precos_medios_manuais import listar as listar_precos_manuais
 from core.tesouro_nomes import nome_amigavel
 from core.user_context import user_cache_data
@@ -1048,7 +1055,45 @@ def _carteira_snapshot_consolidada(conn, owner: str, rows: list) -> dict:
     if recalculo is not None:
         _adicionar_recalculo_ao_snapshot(carteira, recalculo, fx_compra)
     carteira["cotacao_viva"] = cotacao_viva.resumo(cotacoes, n_snap + n_extra + n_recalc)
+    _avisar_codigos_repetidos(conn, owner, carteira)
     return carteira
+
+
+def _avisar_codigos_repetidos(conn, owner: str, carteira: dict) -> None:
+    """Avisa quando duas posições parecem o mesmo papel com dois códigos.
+
+    Só avisa: nenhuma posição sai nem se funde. O texto entra em
+    ``avisos_dados`` (as telas da web já o mostram) e, sozinho, em
+    ``avisos_codigos_repetidos``, para o Streamlit, que só registra os
+    ``avisos_dados``. O caminho de reserva de ``_carteira_real`` não passa por
+    aqui: sem nenhuma foto, tudo vem da mesma lista de negociações.
+    """
+    from sqlalchemy import bindparam, text
+
+    pares = pares_suspeitos(carteira.get("posicoes") or [])
+    if not pares:
+        return
+    tickers = sorted({p["ticker"] for par in pares for p in par})
+    extratos: dict[tuple, set[str]] = defaultdict(set)
+    sql = f"""
+        SELECT pps.source_system, pps.source_table, pps.report_date,
+               {_SQL_TICKER_BASE} AS ticker
+        FROM   portfolio_position_snapshots pps
+        JOIN   assets a ON a.id = pps.asset_id
+        WHERE  pps.user_id = :uid
+          AND  pps.quantity > 0
+          AND  {_SQL_TICKER_BASE} IN :tickers
+    """
+    for r in conn.execute(
+        text(sql).bindparams(bindparam("tickers", expanding=True)),
+        {"uid": owner, "tickers": tickers},
+    ).fetchall():
+        extratos[(r.source_system, r.source_table, r.report_date)].add(r.ticker)
+    avisos = [texto_do_par(a, b)
+              for a, b in sem_os_vistos_juntos(pares, extratos.values())]
+    if avisos:
+        carteira["avisos_codigos_repetidos"] = avisos
+        carteira.setdefault("avisos_dados", []).extend(avisos)
 
 
 def _carteira_real() -> dict:

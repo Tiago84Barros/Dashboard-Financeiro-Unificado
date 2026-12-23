@@ -24,7 +24,7 @@
     {
       "nome": "Indicadores financeiros principais",
       "resumo": "Até cinco números-chave do mês e da carteira",
-      "explicacao": "Uma fileira de até cinco cartões com os números mais importantes: quanto você tem investido, quanto sobrou no mês, quanto conseguiu poupar, quanto a carteira rende e quanto recebeu de rendimentos. Saldo e taxa de poupança são do Controle Financeiro; patrimônio, rentabilidade e rendimentos são de Investimentos. Com uma dessas seções fora do menu, os cartões dela saem e os que ficam ocupam a largura toda. Esse nome não aparece escrito na tela (é o nome que o app dá à fileira para leitores de tela). Se alguma conta ou aplicação em moeda estrangeira ficou fora do total por falta de cotação, aparece um aviso logo abaixo dizendo qual.",
+      "explicacao": "Uma fileira de até cinco cartões com os números mais importantes: quanto você tem investido, quanto sobrou no mês, quanto conseguiu poupar, quanto a carteira rende e quanto recebeu de rendimentos. Saldo e taxa de poupança são do Controle Financeiro; patrimônio, rentabilidade e rendimentos são de Investimentos. Com uma dessas seções fora do menu, os cartões dela saem e os que ficam ocupam a largura toda. Esse nome não aparece escrito na tela (é o nome que o app dá à fileira para leitores de tela). Se alguma conta ou aplicação em moeda estrangeira ficou fora do total por falta de cotação, aparece um aviso logo abaixo dizendo qual. Se dois ativos têm a mesma quantidade e valor quase igual e nunca apareceram juntos num mesmo extrato, um aviso pede para conferir se é o mesmo papel com dois códigos, contado duas vezes. O app só avisa: não junta nem desconta nada.",
       "so_admin": false,
       "fonte": "views/dashboard_geral.py:519",
       "filhos": [

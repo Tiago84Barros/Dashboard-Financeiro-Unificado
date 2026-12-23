@@ -13,7 +13,13 @@ from sqlalchemy import create_engine, text
 
 import core.investimentos as inv
 from core import carteira_tabela
-from core.mesmo_ativo import CODIGO_NA_B3, codigo_unico, sql_codigo_unico
+from core.mesmo_ativo import (
+    CODIGO_NA_B3,
+    codigo_unico,
+    pares_suspeitos,
+    sql_codigo_unico,
+    texto_do_par,
+)
 from tests.apoio_armazem import opcoes_conexao, schema_descartavel
 from tests.test_carteira_encerrada_pela_movimentacao import _DDL
 from tests.test_carteira_encerrada_pela_movimentacao import SCHEMA as _SCHEMA_DDL
@@ -44,11 +50,14 @@ def _banco(fotos):
                 conn.execute(text(ddl.replace(_SCHEMA_DDL, SCHEMA)))
     except Exception as exc:  # noqa: BLE001 - sem armazém, não medimos
         pytest.skip(f"armazém local indisponível: {exc}")
+    ids: dict[str, str] = {}
     with motor.begin() as conn:
         for ticker, classe, sistema, fonte, data, qtd, vm, tipo, nome in fotos:
-            ativo = str(uuid.uuid4())
-            conn.execute(text("INSERT INTO assets VALUES (:i, :t, :c, 'other', 'BRL')"),
-                         {"i": ativo, "t": ticker, "c": classe})
+            if ticker not in ids:
+                ids[ticker] = str(uuid.uuid4())
+                conn.execute(text("INSERT INTO assets VALUES (:i, :t, :c, 'other', 'BRL')"),
+                             {"i": ids[ticker], "t": ticker, "c": classe})
+            ativo = ids[ticker]
             conn.execute(text("""
                 INSERT INTO portfolio_position_snapshots
                     (user_id, asset_id, source_system, source_table, source_id,
@@ -123,3 +132,62 @@ def test_fip_rotulado_como_fii_pela_fonte_continua_fip(tipo):
     assert inv._class_key_from_snapshot(tipo, "XPTO11", "BR", NOME_RICO) == "fip"
     assert inv._class_key_from_snapshot("fii", "ABCD11", "BR", "FII ABCD") == "fii"
 
+
+
+# ── Aviso de par suspeito ─────────────────────────────────────────────────────
+
+def _pos(ticker, qtd, valor, foto="2021-12-19"):
+    return {"ticker": ticker, "quantidade": qtd, "valor_mercado": valor,
+            "snapshot_report_date": foto}
+
+
+@pytest.mark.parametrize("a, b, suspeito", [
+    (_pos("AAAA11", 10, 1000.0), _pos("999UNA", 10, 1010.0), True),
+    (_pos("AAAA11", 10, 1000.0), _pos("999UNA", 11, 1010.0), False),  # quantidade
+    (_pos("AAAA11", 10, 1000.0), _pos("999UNA", 10, 1200.0), False),  # valor
+    (_pos("AAAA11", 0, 0.0), _pos("999UNA", 0, 0.0), False),          # sem posição
+    (_pos("AAAA11", 10, 1000.0, None), _pos("999UNA", 10, 1010.0), True),
+    (_pos("AAAA11", 10, 1000.0, None), _pos("999UNA", 10, 1010.0, None), False),
+])
+def test_par_suspeito_pede_quantidade_igual_e_valor_proximo(a, b, suspeito):
+    assert bool(pares_suspeitos([a, b])) is suspeito
+
+
+def test_texto_do_par_diz_quanto_pode_sobrar():
+    texto = texto_do_par(_pos("AAAA11", 1234, 45678.9), _pos("999UNA", 1234, 45000.5))
+    assert "AAAA11 e 999UNA" in texto and "(1.234)" in texto
+    assert "R$ 45.000,50" in texto and "nada foi descontado" in texto
+
+
+_PAR = [
+    ("999UNA", "fixed_income", "app4", "b3_posicao", "2021-10-27", 10, 1000.0,
+     "fundo_rf", "FUNDO XPTO"),
+    ("XPTO11", "reit", "open_finance", "pluggy_rico", "2021-12-19", 10, 1010.0,
+     "fii", "XPTO11"),
+]
+# O mesmo extrato listou os dois em outra data: são dois papéis.
+_LADO_A_LADO = [
+    (t, c, "app4", "xp_consolidado", "2021-08-31", 7, 700.0, tp, n)
+    for t, c, _s, _f, _d, _q, _v, tp, n in _PAR
+]
+
+
+@pytest.mark.parametrize("fotos, avisa", [(_PAR, True), (_PAR + _LADO_A_LADO, False)])
+def test_carteira_avisa_o_par_e_nao_mexe_no_total(abrir, fotos, avisa):
+    with abrir(fotos).connect() as conn:
+        linhas = conn.execute(text(inv._SQL_POSICOES_SNAPSHOT), {"uid": U}).fetchall()
+        carteira = inv._montar_carteira_snapshot(linhas)
+        inv._avisar_codigos_repetidos(conn, U, carteira)
+
+    assert carteira["total_mercado"] == 2010.0
+    assert len(carteira["posicoes"]) == 2
+    avisos = carteira.get("avisos_codigos_repetidos", [])
+    assert len(avisos) == int(avisa)
+    assert all(a in carteira["avisos_dados"] for a in avisos)
+
+
+def test_montagem_da_carteira_passa_pelo_aviso():
+    import inspect
+
+    assert "_avisar_codigos_repetidos(conn, owner, carteira)" in inspect.getsource(
+        inv._carteira_snapshot_consolidada)

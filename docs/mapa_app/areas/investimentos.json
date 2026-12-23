@@ -15,7 +15,7 @@
         {
           "nome": "Cartões de resumo",
           "resumo": "Sete números-chave: patrimônio, Brasil, exterior, renda",
-          "explicacao": "Duas fileiras de cartões sem título de seção: Patrimônio Total, Brasil, Exterior, Resultado de Mercado (quanto o valor de hoje está acima ou abaixo do que você pagou, sem contar proventos), Renda Recebida (12M), Dividend Yield (12M), que é a renda do último ano dividida pelo patrimônio, e Nº de Ativos. O 'N efetivo' indica quantos ativos, na prática, dividem o peso da carteira.",
+          "explicacao": "Duas fileiras de cartões sem título de seção: Patrimônio Total, Brasil, Exterior, Resultado de Mercado (quanto o valor de hoje está acima ou abaixo do que você pagou, sem contar proventos), Renda Recebida (12M), Dividend Yield (12M), que é a renda do último ano dividida pelo patrimônio, e Nº de Ativos. O 'N efetivo' indica quantos ativos, na prática, dividem o peso da carteira. Se dois ativos têm a mesma quantidade e valor quase igual e nunca apareceram juntos num mesmo extrato, um aviso pede para conferir se é o mesmo papel com dois códigos, contado duas vezes. O app só avisa: não junta nem desconta nada.",
           "so_admin": false,
           "fonte": "views/investimentos.py:1723-1775",
           "filhos": []

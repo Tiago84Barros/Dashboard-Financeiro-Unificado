@@ -329,7 +329,8 @@ Diferenças aceitas (layout além do Streamlit, números iguais):
 - A nota da evolução ("Evolução baseada nos snapshots..." etc.) aparece sob o
   gráfico na web; no Streamlit ela é um detalhe técnico e não aparece na tela.
 - Os avisos de dados da carteira (`avisos_dados`) aparecem sob as abas na web;
-  no Streamlit só vão para o registro de lacunas.
+  no Streamlit só vão para o registro de lacunas, menos o de papel com dois
+  códigos, que aparece nas duas telas.
 - O rótulo da aba Inteligência dos Ativos usa um espaço antes do cadeado
   (dois no Streamlit).
 - As abas que ainda não migraram mostram "Esta aba ainda está no Streamlit.".
