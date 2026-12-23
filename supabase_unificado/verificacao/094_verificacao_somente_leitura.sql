@@ -9,12 +9,40 @@ WITH liberadas(tabela, coluna) AS (VALUES
     ('bank_statement_movements', 'descricao_normalizada'),
     ('pj_lancamentos', 'categoria'), ('pj_lancamentos', 'descricao')
 ),
+sensiveis AS (
+    SELECT c.oid, c.relname
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+      AND (c.relname IN ('profiles', 'usuarios', 'user_settings')
+           OR EXISTS (
+               SELECT 1 FROM pg_attribute a
+               WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                 AND a.attname ~* '(password|passwd|senha|secret|api_?key|credential|(access|refresh|session|auth|reset|api)_token|^token(_hash)?$)'))
+),
 checagens AS (
+    SELECT 'sem acesso a ' || relname AS item,
+           NOT has_any_column_privilege('app4_limitado', oid, 'SELECT, INSERT, UPDATE') AS ok
+    FROM sensiveis
+    UNION ALL
+    -- Views que leem uma tabela sensível.
+    SELECT 'sem acesso à view ' || v.relname,
+           NOT has_any_column_privilege('app4_limitado', v.oid, 'SELECT, INSERT, UPDATE')
+    FROM sensiveis s
+    JOIN pg_depend d ON d.refobjid = s.oid AND d.classid = 'pg_rewrite'::regclass
+    JOIN pg_rewrite w ON w.oid = d.objid
+    JOIN pg_class v ON v.oid = w.ev_class AND v.oid <> s.oid
+    UNION ALL
+    SELECT 'tabela nova nasce fechada',
+           NOT EXISTS (SELECT 1 FROM pg_default_acl d, aclexplode(d.defaclacl) a
+                       WHERE d.defaclobjtype = 'r'
+                         AND a.grantee = 'app4_limitado'::regrole)
+    UNION ALL
     -- UPDATE por coluna: as liberadas, e SÓ elas, em TODO o schema public.
-    SELECT 'update ' || c.table_name || '.' || c.column_name AS item,
+    SELECT 'update ' || c.table_name || '.' || c.column_name,
            has_column_privilege('app4_limitado',
                format('public.%I', c.table_name), c.column_name, 'UPDATE')
-           = (l.coluna IS NOT NULL) AS ok
+           = (l.coluna IS NOT NULL)
     FROM information_schema.columns c
     LEFT JOIN liberadas l ON l.tabela = c.table_name AND l.coluna = c.column_name
     WHERE c.table_schema = 'public'

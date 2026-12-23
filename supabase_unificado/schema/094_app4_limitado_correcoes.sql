@@ -1,7 +1,8 @@
 -- ============================================================
 -- 094_app4_limitado_correcoes.sql
 -- Permite ao papel app4_limitado corrigir CATEGORIA e DESCRIÇÃO de
--- lançamentos, com histórico e desfazer.
+-- lançamentos, com histórico e desfazer, e FECHA para ele as tabelas de
+-- usuário, senha e perfil (inclusive o que já foi concedido em 23/12).
 --
 -- Pré-requisito: o papel app4_limitado já existe (migração
 -- seguranca_papel_app4_limitado, aplicada em 23/12). Sem ele, este arquivo
@@ -183,7 +184,50 @@ GRANT UPDATE (categoria_id, categoria_confirmada_id, categoria_sugerida_texto,
 GRANT UPDATE (categoria, descricao)
     ON public.pj_lancamentos TO app4_limitado;
 
--- ── 6. API REST ──────────────────────────────────────────────
+-- ── 6. Usuários, senhas e perfis: fora do alcance do papel ───
+-- Três critérios: nome conhecido; coluna com cara de credencial (pega tabela
+-- que só exista em produção); e view que leia uma dessas.
+DO $fechar$
+DECLARE
+    r record;
+BEGIN
+    FOR r IN
+        WITH RECURSIVE sensiveis(oid) AS (
+            SELECT c.oid
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+              AND (c.relname IN ('profiles', 'usuarios', 'user_settings')
+                   OR EXISTS (
+                       SELECT 1 FROM pg_attribute a
+                       WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                         AND a.attname ~* '(password|passwd|senha|secret|api_?key|credential|(access|refresh|session|auth|reset|api)_token|^token(_hash)?$)'
+                   ))
+            UNION
+            SELECT w.ev_class
+            FROM sensiveis s
+            JOIN pg_depend d ON d.refobjid = s.oid
+                            AND d.refclassid = 'pg_class'::regclass
+                            AND d.classid = 'pg_rewrite'::regclass
+            JOIN pg_rewrite w ON w.oid = d.objid
+        )
+        SELECT oid::regclass AS relacao FROM sensiveis
+    LOOP
+        EXECUTE format('REVOKE ALL ON TABLE %s FROM app4_limitado', r.relacao);
+        RAISE NOTICE 'app4_limitado sem acesso a %', r.relacao;
+    END LOOP;
+END
+$fechar$;
+
+-- Tabela nova nasce fechada para o papel: default privileges não sabem
+-- excluir por nome, então a concessão automática deixa de existir.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+    REVOKE SELECT, INSERT ON TABLES FROM app4_limitado;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres
+    REVOKE SELECT, INSERT ON TABLES FROM app4_limitado;
+
+-- ── 7. API REST ──────────────────────────────────────────────
 GRANT app4_limitado TO authenticator;
 
 COMMIT;

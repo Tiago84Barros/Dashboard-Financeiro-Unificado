@@ -206,3 +206,7 @@ Conexão via SQLAlchemy (postgres / App 4)
 Aplicar só com aprovação. Depois rodar, nesta ordem, os dois arquivos de
 `../verificacao/`. Volta atrás: `../rollback/094_app4_limitado_correcoes_rollback.sql`.
 Roteiro do token: `docs/seguranca/token-papel-limitado.md`.
+
+A 094 também **fecha** para o papel `profiles`, `usuarios`, `user_settings`,
+qualquer tabela com coluna de credencial e as views sobre elas, e acaba com a
+concessão automática em tabela nova: cada tabela futura precisa de `GRANT`.

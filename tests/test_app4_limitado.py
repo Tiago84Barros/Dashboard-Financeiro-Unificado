@@ -1,13 +1,14 @@
 import base64
-import hashlib
-import hmac
 import json
 import re
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
-from scripts.gerar_token_app4_limitado import gerar_token
+from scripts.gerar_token_app4_limitado import gerar_chave, gerar_token
 
 _BASE = Path(__file__).parents[1] / "supabase_unificado"
 _SQL = (_BASE / "schema/094_app4_limitado_correcoes.sql").read_text(encoding="utf-8")
@@ -33,16 +34,33 @@ def test_update_so_em_categoria_e_descricao():
     assert all(re.search(r"categor|descri", c) for c in colunas)
 
 
-def test_token_tem_papel_validade_e_assinatura():
-    token = gerar_token("segredo-de-teste", 30, agora=1000)
-    cabecalho, corpo, assinatura = token.split(".")
-    dados = json.loads(base64.urlsafe_b64decode(corpo + "=="))
-    assert dados == {"role": "app4_limitado", "iat": 1000, "exp": 1000 + 30 * 86400}
-    esperada = hmac.new(b"segredo-de-teste", f"{cabecalho}.{corpo}".encode(), hashlib.sha256)
-    assert base64.urlsafe_b64decode(assinatura + "==") == esperada.digest()
+def test_migracao_fecha_tabelas_de_login_e_default_privileges():
+    sql = _sem_comentarios(_SQL)
+    assert "'profiles', 'usuarios', 'user_settings'" in sql
+    assert re.search(r"REVOKE ALL ON TABLE %s FROM app4_limitado", sql)
+    assert re.search(r"IN SCHEMA public\s+REVOKE SELECT, INSERT ON TABLES FROM app4_limitado", sql)
+
+
+def _dec(texto):
+    return base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
+
+
+def test_token_es256_confere_com_a_chave_publica():
+    jwk = gerar_chave()
+    cabecalho, corpo, assinatura = gerar_token(jwk, 30, agora=1000).split(".")
+    assert json.loads(_dec(cabecalho)) == {"alg": "ES256", "kid": jwk["kid"], "typ": "JWT"}
+    assert json.loads(_dec(corpo)) == {"role": "app4_limitado", "iat": 1000,
+                                       "exp": 1000 + 30 * 86400}
+    publica = ec.EllipticCurvePublicNumbers(
+        int.from_bytes(_dec(jwk["x"]), "big"), int.from_bytes(_dec(jwk["y"]), "big"),
+        ec.SECP256R1()).public_key()
+    bruta = _dec(assinatura)
+    publica.verify(  # levanta InvalidSignature se não conferir
+        encode_dss_signature(int.from_bytes(bruta[:32], "big"), int.from_bytes(bruta[32:], "big")),
+        f"{cabecalho}.{corpo}".encode(), ec.ECDSA(hashes.SHA256()))
 
 
 @pytest.mark.parametrize("dias", [0, 91])
 def test_token_recusa_validade_fora_do_limite(dias):
     with pytest.raises(ValueError):
-        gerar_token("x", dias)
+        gerar_token(gerar_chave(), dias)

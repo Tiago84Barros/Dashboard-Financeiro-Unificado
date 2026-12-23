@@ -59,6 +59,7 @@ BEGIN
 
     -- Tudo isto tem de ser recusado por falta de permissão.
     FOREACH comando IN ARRAY ARRAY[
+        'SELECT 1 FROM public.profiles',
         format('UPDATE public.transactions SET amount = -2 WHERE id = %L', lanc),
         format('UPDATE public.bank_statement_movements SET valor = -2 WHERE id = %L', mov),
         format('UPDATE public.pj_lancamentos SET valor = -2 WHERE id = %L', pj),

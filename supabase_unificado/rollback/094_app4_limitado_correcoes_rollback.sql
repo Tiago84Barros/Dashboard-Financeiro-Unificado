@@ -21,6 +21,12 @@ REVOKE UPDATE (categoria, descricao)
 REVOKE EXECUTE ON FUNCTION public.desfazer_correcao(UUID) FROM app4_limitado;
 REVOKE INSERT ON TABLE public.historico_correcoes FROM app4_limitado;
 
+-- De propósito, NÃO volta a leitura de usuários, senhas e perfis, nem a
+-- concessão automática em tabela nova. Só se for mesmo preciso, à mão:
+--   GRANT SELECT, INSERT ON TABLE public.profiles TO app4_limitado;
+--   ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+--       GRANT SELECT, INSERT ON TABLES TO app4_limitado;
+
 ALTER TABLE public.transactions             DISABLE TRIGGER registrar_correcao;
 ALTER TABLE public.bank_statement_movements DISABLE TRIGGER registrar_correcao;
 ALTER TABLE public.pj_lancamentos           DISABLE TRIGGER registrar_correcao;

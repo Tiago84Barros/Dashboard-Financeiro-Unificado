@@ -3,48 +3,71 @@
 Tudo aqui é feito no seu computador. Faça só depois de a migração 094 estar
 aplicada e verificada.
 
-## Antes: o que este token alcança
+O token é assinado com uma **chave sua**, criada no seu PC. Ela pode ser
+revogada sozinha, sem mexer no JWT secret antigo nem nas chaves do app.
 
-O papel ignora a proteção por linha (RLS). Quem tiver o token:
+## Antes: dois riscos
 
-- **lê todas as tabelas do `public`, de todos os usuários**, inclusive
-  `profiles` (e-mail e hash de senha);
-- **insere linhas** em todas elas, inclusive contas de acesso novas;
-- **altera categoria e descrição** de lançamentos de qualquer usuário.
+**A chave vale mais que o token.** Depois de importada, o Supabase confia em
+tudo que ela assinar, **inclusive um token `service_role`**. Proteja a chave
+como a senha do banco.
 
-Trate o token como uma senha do banco inteiro em modo leitura. Use a menor
-validade que servir.
+**O token ainda alcança todos os usuários.** O papel ignora a proteção por
+linha (RLS): lê e insere nas tabelas abertas a ele e corrige categoria e
+descrição de qualquer pessoa. Usuários, senhas e perfis ficam fechados. Para
+prender o token a um usuário só, veja `proposta-sem-bypassrls.md`.
 
-## 1. Onde está o JWT secret
+## 1. Criar a chave
 
-Painel do Supabase → projeto **metadados** → **Project Settings** →
-**JWT Keys** → aba **Legacy JWT Secret** → revelar e copiar.
-
-Se a tela mostrar o segredo antigo como **Revoked**, pare: token HS256 não vai
-ser aceito. Veja "Alternativa" no fim.
-
-## 2. Gerar o token
+Num terminal, na pasta do projeto:
 
 ```bash
-python scripts/gerar_token_app4_limitado.py --dias 30
+pip install -r requirements.txt
+python scripts/gerar_token_app4_limitado.py chave
 ```
 
-O script pede o segredo sem mostrá-lo, não grava nada e não usa a internet.
-Não cole o segredo em site de "gerar JWT".
+Sai uma linha de JSON. É a chave privada (JWK). O script não grava nada.
 
-## 3. Onde guardar
+## 2. Guardar
 
-- Gerenciador de senhas, com a data de validade anotada.
-- Nunca no repositório, em `.env` versionado, em chat, e-mail ou print.
-- Se uma sessão do Claude precisar usar o token, cadastre-o como segredo do
-  ambiente (formulário próprio), não como mensagem.
+- A linha inteira vai para o **gerenciador de senhas**, numa nota chamada
+  "Supabase – chave app4_limitado". Anote o `kid`.
+- Nunca no repositório, em `.env`, em chat, e-mail ou print.
+- Limpe o terminal depois.
 
-Para usar, a API REST pede dois cabeçalhos: `apikey` com a chave pública do
-projeto (publishable ou anon) e `Authorization: Bearer <token>`.
+## 3. Importar no Supabase
 
-## 4. Como revogar
+Painel → projeto **metadados** → **Project Settings** → **JWT Keys**.
 
-**Primeiro, o corte imediato, que não quebra o app.** No SQL Editor:
+1. Se o projeto ainda usa só o segredo antigo, o painel pede antes
+   **Migrate JWT secret**. Isso não derruba as chaves atuais.
+2. Criar uma **Standby key**, algoritmo **ES256**, opção de importar chave
+   privada, e colar o JWK. Se já houver uma standby criada pelo Supabase, ela
+   precisa sair da fila primeiro (o painel permite movê-la e revogá-la).
+3. Esperar uns 5 minutos e clicar **Rotate keys**. A sua vira a chave atual.
+4. Esperar mais 5 minutos (e pelo menos o tempo de validade do login, 1 hora
+   por padrão), criar uma standby gerada pelo próprio Supabase e clicar
+   **Rotate keys** de novo. A sua fica em **Previously used**: continua aceita,
+   mas o Supabase não assina mais nada novo com ela.
+
+Pela documentação, uma chave apenas em standby **não** é aceita; por isso a
+rotação. Isso não foi testado no projeto real.
+
+## 4. Gerar o token
+
+```bash
+python scripts/gerar_token_app4_limitado.py token --dias 30
+```
+
+Cole o JWK quando pedir (não aparece na tela; no Windows, clique direito).
+Guarde o token no mesmo gerenciador, com a data de validade. Máximo: 90 dias.
+
+Para usar, a API REST pede dois cabeçalhos: `apikey` com a chave
+**publishable** do projeto e `Authorization: Bearer <token>`.
+
+## 5. Revogar
+
+**Corte imediato, sem tocar em chave nenhuma.** No SQL Editor:
 
 ```sql
 REVOKE app4_limitado FROM authenticator;
@@ -53,32 +76,21 @@ REVOKE app4_limitado FROM authenticator;
 Nenhum token desse papel funciona mais pela API. Para religar:
 `GRANT app4_limitado TO authenticator;`
 
-**Se o token ou o segredo vazou: girar o JWT secret** (Project Settings → JWT
-Keys). Isso invalida o token e também tudo o que foi assinado com o mesmo
-segredo:
+**Se a chave ou o token vazou:** JWT Keys → na sua chave, em **Previously
+used**, **Revoke key**. Só os tokens assinados por ela param, na hora. Quando
+quem vaza é a **chave**, isso é obrigatório: o corte acima não impede alguém de
+assinar um token de outro papel.
 
-- as chaves `anon` e `service_role` antigas (precisam ser trocadas ou
-  desativadas em Settings → API Keys);
-- sessões do Supabase Auth, URLs assinadas do Storage e Edge Functions que
-  conferem o JWT;
-- qualquer automação ou script seu que use essas chaves.
+## 6. O que o Claude nunca deve receber
 
-O app4 conecta direto no banco, com usuário e senha, e o código não usa essas
-chaves para ler ou gravar. Confira mesmo assim o que mais usa as chaves antes
-de girar. O passo a passo atual está em
-<https://supabase.com/docs/guides/auth/signing-keys>.
-
-O Supabase anunciou que as chaves antigas `anon` e `service_role` funcionam
-até o fim de 2026. Confira no painel a situação do seu projeto antes de
-depender do segredo antigo.
-
-## 5. O que o Claude nunca deve receber
-
-- o **JWT secret**;
+- a **chave privada** (o JWK, ou qualquer parte com o campo `d`);
+- o **JWT secret** antigo;
 - a chave **`service_role`** (ou `sb_secret_...`);
 - a **senha do banco** ou a URL de conexão com senha.
 
-Se uma conversa pedir qualquer um deles, recuse.
+Se uma conversa pedir qualquer um deles, recuse. Se uma sessão precisar do
+**token**, cadastre-o como segredo do ambiente (formulário próprio), nunca como
+mensagem.
 
 ## Desfazer uma correção
 
@@ -94,10 +106,3 @@ SELECT public.desfazer_correcao('<id da linha do histórico>');
 Um comando volta todas as colunas mudadas juntas naquela linha. Se a correção
 mexeu no movimento do extrato **e** no lançamento, são duas linhas: desfaça as
 duas.
-
-## Alternativa sem o segredo antigo (não testada aqui)
-
-O Supabase permite importar uma chave de assinatura própria
-(`supabase gen signing-key --algorithm ES256`). A chave privada fica só com
-você e pode ser revogada sozinha, sem afetar `anon` e `service_role`. Exige
-outro gerador de token. Vale a pena se o token for virar coisa permanente.
