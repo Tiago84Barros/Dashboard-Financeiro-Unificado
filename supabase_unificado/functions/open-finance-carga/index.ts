@@ -188,20 +188,18 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
          and report_date = (select max(report_date) from public.portfolio_position_snapshots
                              where user_id = ${cfg.user_id} and source_table = 'b3_posicao')`;
     const outrasNaB3 = daB3.filter((x: any) => grupoNaB3(x.institution) !== grupoNaB3(c.instituicao));
-    // O zero de um papel vendido se repete toda noite, porque vale a última foto.
-    // Ele para quando outra fonte mostra o papel bem depois da saída: é cota de
-    // outra corretora. Cinco dias cobrem a liquidação da venda na B3.
+    // saida: o primeiro zero gravado depois da última foto com cotas.
     const anteriores = await tx`
-      select u.* from (
+      select u.*, (
+        select min(z.report_date)::text from public.portfolio_position_snapshots z
+         where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
+           and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as saida
+        from (
         select distinct on (s.asset_id) s.asset_id, a.ticker, s.asset_type as tipo, s.report_date::text as data
           from public.portfolio_position_snapshots s join public.assets a on a.id = s.asset_id
          where s.user_id = ${cfg.user_id} and s.source_system = 'open_finance'
            and s.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and s.quantity <> 0
-         order by s.asset_id, s.report_date desc) u
-       where not exists (
-        select 1 from public.portfolio_position_snapshots o
-         where o.user_id = ${cfg.user_id} and o.asset_id = u.asset_id and o.quantity <> 0
-           and o.source_table not in (${c.fonte}, ${"pluggy_" + c.id}) and o.report_date > u.data::date + 5)`;
+         order by s.asset_id, s.report_date desc) u`;
     const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, atualizado, anteriores,
       fiis: cadastro.filter((a: any) => a.class === "reit").map((a: any) => a.id),
       emOutraCorretora: [...outras, ...outrasNaB3].map((o: any) => o.asset_id) });

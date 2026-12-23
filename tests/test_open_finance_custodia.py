@@ -183,6 +183,17 @@ def test_venda_de_tudo_zera_a_foto():
     assert p["data"] is None and p["encerradas"] == []
 
 
+def test_zero_do_vendido_para_cinco_dias_depois_da_saida():
+    def zera(saida):
+        antes = [{"asset_id": "b1", "ticker": "BBBB11", "tipo": "fii", "data": "2026-12-01", "saida": saida}]
+        return bool(_posicao([_papel("AAAA3", 10, 100, data="2026-12-22")], anteriores=antes)["encerradas"])
+
+    # A primeira saída é sempre gravada, mesmo com a carga parada por semanas.
+    assert zera(None)
+    assert zera("2026-12-22") and zera("2026-12-17")
+    assert not zera("2026-12-16")
+
+
 def test_valor_ausente_nao_vira_zero_nem_venda():
     antes = [{"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "data": "2026-12-19"}]
     p = _posicao([_papel("AAAA3", 10, 100) | {"amount": None, "balance": None}], anteriores=antes)

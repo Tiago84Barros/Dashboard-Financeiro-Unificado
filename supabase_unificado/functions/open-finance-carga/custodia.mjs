@@ -116,9 +116,11 @@ export function tickerDaPosicao(inv) {
  * que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
  * foto por papel, e a desta corretora esconderia as cotas da outra.
  * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
- * anteriores: [{asset_id, ticker, tipo, data}], a última foto não zerada de cada
+ * anteriores: [{asset_id, ticker, tipo, data, saida}], a última foto não zerada de cada
  * papel nesta corretora, por esta carga ou pela que ela substitui. O que saiu
- * entra zerado, senão uma foto antiga ficaria valendo.
+ * entra zerado, senão uma foto antiga ficaria valendo. O zero se repete por cinco
+ * dias depois da saida, porque a B3 ainda mostra o papel até a venda liquidar.
+ * Depois ele para: foto mais nova de outra fonte é cota de outra corretora.
  * semValor: papel com quantidade e sem valor. Valor ausente não é zero; com um
  * deles a foto do dia não serve, e quem chama mantém a anterior.
  */
@@ -147,7 +149,8 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   }
   const presentes = new Set([...linhas.values()].map((l) => l.assetId));
   const encerradas = anteriores
-    .filter((a) => data && a.data <= data && !presentes.has(a.asset_id) && !fora.has(a.asset_id))
+    .filter((a) => data && a.data <= data && !presentes.has(a.asset_id) && !fora.has(a.asset_id)
+      && (!a.saida || distancia(data, a.saida) <= DIAS_DE_FOLGA))
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,
       tomado: false, quantidade: 0, valor: 0, preco: null }));
   return {
