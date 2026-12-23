@@ -143,6 +143,9 @@ do dono.
    - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
      papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes
      disso a B3 ainda pode mostrar a venda sem liquidar.
+     Vender as cotas e seguir devendo o papel em aluguel também zera as cotas.
+   - A primeira carga de proventos alcança 365 dias; `inicio_proventos` passa a ser
+     a data que ela leu de fato.
    - Papel sem quantidade ou sem valor segura a foto do dia inteira. Papel vivo sem
      código também, se outro sumiu na mesma noite: podem ser o mesmo.
    - Papel sem classificação usa o tipo da última foto; não vira venda.

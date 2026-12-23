@@ -211,11 +211,11 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
                                  where m.user_id = o.user_id and m.source_system = o.source_system
                                    and m.source_table = o.source_table)) as outra
         from (
-        select distinct on (s.asset_id) s.asset_id, a.ticker, s.asset_type as tipo, s.report_date::text as data
+        select distinct on (s.asset_id, s.quantity < 0) s.asset_id, a.ticker, s.asset_type as tipo, s.quantity < 0 as tomado, s.report_date::text as data
           from public.portfolio_position_snapshots s join public.assets a on a.id = s.asset_id
          where s.user_id = ${cfg.user_id} and s.source_system = 'open_finance'
            and s.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and s.quantity <> 0
-         order by s.asset_id, s.report_date desc) u`;
+         order by s.asset_id, s.quantity < 0, s.report_date desc) u`;
     const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, atualizado, anteriores,
       fiis: cadastro.filter((a: any) => a.class === "reit").map((a: any) => a.id),
       emOutraCorretora: [...outras, ...outrasNaB3].map((o: any) => o.asset_id) });
@@ -244,6 +244,12 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
     const vazio = !posicao.data && !proventos.lidos;
     const escreve = modo === "gravar" && !vazio;
     if (escreve) await gravarCustodia(tx, cfg, c, posicao, proventos);
+    // A primeira carga só alcança DIAS_PROVENTOS. O início passa a ser o que ela
+    // leu de fato, porque a tela mostra o total "desde" essa data.
+    if (escreve && inicio) await tx`update open_finance.custodias set inicio_proventos = ${inicio}
+       where id = ${c.id} and inicio_proventos < ${inicio}
+         and not exists (select 1 from open_finance.execucoes
+                          where carga = ${c.id} and modo = 'gravar' and status in ('ok', 'desatualizado'))`;
     const status = vazio ? "vazio" : !posicao.data || posicao.semValor.length || velho(atualizado) || item.status !== "UPDATED" ? "desatualizado" : "ok";
     const avisos = { posicoes_sem_cadastro: posicao.semAtivo, em_outra_corretora: posicao.repetidos, posicoes_sem_valor: posicao.semValor,
       proventos_sem_cadastro: proventos.semAtivo, proventos_nao_lidos: proventos.naoLidos };

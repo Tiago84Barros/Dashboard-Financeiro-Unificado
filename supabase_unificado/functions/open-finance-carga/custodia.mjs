@@ -43,7 +43,8 @@ const cotas = (s) => Number(s.replace(/[.,]/g, "")) || null;
 
 /** Provento da linha do extrato, "?" se parece um e não foi lido, ou null. */
 export function lerProvento(t) {
-  if (!(Number(t.amount) > 0) || t.status === "PENDING") return null;
+  // O sinal não basta: há conexão que manda o débito com valor positivo.
+  if (!(Number(t.amount) > 0) || t.type === "DEBIT" || t.status === "PENDING") return null;
   const texto = limpo(t.description);
   const base = { externalId: t.id, data: dia(t.date), total: centavos(t.amount) / 100 };
   for (const [re, tipo] of PADROES) {
@@ -156,8 +157,9 @@ export function tickerDaPosicao(inv) {
  * Finance ou que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
  * foto por papel, e a desta corretora esconderia as cotas da outra.
  * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
- * anteriores: [{asset_id, ticker, tipo, data, saida, outra}], a última foto não zerada de cada
- * papel nesta corretora, por esta carga ou pela que ela substitui. O que saiu
+ * anteriores: [{asset_id, ticker, tipo, tomado, data, saida, outra}], a última foto não zerada de
+ * cada papel nesta corretora, por esta carga ou pela que ela substitui. As cotas próprias e o
+ * aluguel tomado vêm separados: vender as cotas e seguir devendo o papel também é saída. O que saiu
  * entra zerado, senão uma foto antiga ficaria valendo. O zero se repete toda
  * noite, porque só vale a última foto de cada fonte. Ele para quando `outra`, a
  * foto mais nova do papel em outra fonte, passa de cinco dias da saida: é cota de
@@ -193,12 +195,15 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
     linhas.set(chave, l);
   }
   const presentes = new Set([...linhas.values()].map((l) => l.assetId));
-  const encerradas = anteriores
-    .filter((a) => data && a.data <= data && !presentes.has(a.asset_id) && !fora.has(a.asset_id)
-      && !(a.saida && a.outra > a.saida && distancia(a.outra, a.saida) > DIAS_DE_FOLGA))
+  const proprios = new Set([...linhas.values()].filter((l) => !l.tomado).map((l) => l.assetId));
+  const sairam = anteriores
+    .filter((a) => data && a.data <= data && !(a.tomado ? presentes : proprios).has(a.asset_id) && !fora.has(a.asset_id)
+      && !(a.saida && a.outra > a.saida && distancia(a.outra, a.saida) > DIAS_DE_FOLGA));
+  // Um zero por papel, mesmo que as cotas e o aluguel tenham saído juntos.
+  const encerradas = [...new Map(sairam.map((a) => [a.asset_id, a])).values()]
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,
       tomado: false, quantidade: 0, valor: 0, preco: null }));
-  const saiuHoje = anteriores.some((a) => !a.saida && encerradas.some((e) => e.assetId === a.asset_id));
+  const saiuHoje = sairam.some((a) => !a.saida);
   if (saiuHoje) semValor.push(...semCodigo);
   return {
     data, semAtivo, repetidos, semValor, encerradas,

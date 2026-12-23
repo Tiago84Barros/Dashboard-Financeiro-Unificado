@@ -261,6 +261,27 @@ def test_aluguel_tomado_em_outra_corretora_nao_conta_como_cota():
     assert re.findall(r"\w*\.?quantity <> 0", trecho) == ["s.quantity <> 0"]
 
 
+def test_debito_com_texto_de_provento_nao_e_renda():
+    texto = "DIVIDENDOS DE CLIENTES AAAA3 S/ 50"
+    p = _proventos([_credito("x", "2026-12-21", 5, texto, type="DEBIT"), _credito("y", "2026-12-21", 5, texto, type="CREDIT")])
+    assert [n["externalId"] for n in p["novos"]] == ["y"] and p["lidos"] == 1
+
+
+def test_vender_as_cotas_e_seguir_devendo_zera_as_cotas():
+    def antes(tomado, saida=None):
+        return {"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "tomado": tomado,
+                "data": "2026-12-20", "saida": saida, "outra": None}
+
+    devendo = [_papel("AAAA3", -4, 40)]
+    p = _posicao(devendo, anteriores=[antes(False), antes(True)])
+    assert [(x["quantidade"], x["tomado"]) for x in p["encerradas"]] == [(0, False)]
+    assert [x["quantidade"] for x in p["linhas"]] == [-4]
+    # Quem só devia nunca teve cotas para zerar.
+    assert _posicao(devendo, anteriores=[antes(True)])["encerradas"] == []
+    # Saíram os dois: um zero só.
+    assert len(_posicao([_papel("BBBB11", 5, 50)], anteriores=[antes(False), antes(True)])["encerradas"]) == 1
+
+
 def test_provento_casa_pelo_ticker_base_do_app():
     from core.investimentos import _base_ticker
     from core.mesmo_ativo import CODIGO_NA_B3
