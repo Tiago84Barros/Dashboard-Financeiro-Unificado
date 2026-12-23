@@ -74,6 +74,7 @@ from core.mesmo_ativo import (
     texto_do_par,
 )
 from core.precos_medios_manuais import listar as listar_precos_manuais
+from core.proventos import SQL_CREDITO_PROPRIO
 from core.tesouro_nomes import nome_amigavel
 from core.user_context import user_cache_data
 from core.utils import inicio_do_proximo_mes
@@ -2127,7 +2128,8 @@ _SQL_EVOLUCAO_DIV = """
         SELECT
             d.*,
             ROW_NUMBER() OVER (
-                PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2)
+                PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2),
+                    """ + SQL_CREDITO_PROPRIO + """
                 ORDER BY CASE
                     WHEN d.external_id LIKE 'b3mov-%' THEN 0
                     WHEN d.external_id LIKE 'xpcsl-%' THEN 1
@@ -3015,7 +3017,8 @@ _SQL_RENTAB_PROVENTOS_B3 = """
     WITH dedup AS (
         SELECT d.*, a.ticker,
             ROW_NUMBER() OVER (
-                PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2)
+                PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2),
+                    """ + SQL_CREDITO_PROPRIO + """
                 ORDER BY CASE
                     WHEN d.external_id LIKE 'b3mov-%' THEN 0
                     WHEN d.external_id LIKE 'xpcsl-%' THEN 1

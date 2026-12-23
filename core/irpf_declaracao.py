@@ -772,7 +772,8 @@ _SQL_PROVENTOS = """
     WITH dedup AS (
         SELECT d.payment_date, d.type, d.total_amount, a.ticker, a.name,
             ROW_NUMBER() OVER (
-                PARTITION BY {base}, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2)
+                PARTITION BY {base}, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2),
+                    {credito}
                 ORDER BY CASE
                     WHEN d.external_id LIKE 'b3mov-%' THEN 0
                     WHEN d.external_id LIKE 'xpcsl-%' THEN 1
@@ -831,11 +832,13 @@ def carregar_insumos(engine, user_id: str) -> dict:
     """
     from core.investimentos import _SQL_TICKER_BASE
     from core.ir_renda_variavel import _tickers_etf, carregar_operacoes
+    from core.proventos import SQL_CREDITO_PROPRIO
 
     transacoes, eventos = carregar_operacoes(engine, user_id)
     falhas: list[str] = []
     with engine.connect() as conn:
-        prov = _consulta(conn, _SQL_PROVENTOS.format(base=_SQL_TICKER_BASE), {"uid": user_id})
+        sql_prov = _SQL_PROVENTOS.format(base=_SQL_TICKER_BASE, credito=SQL_CREDITO_PROPRIO)
+        prov = _consulta(conn, sql_prov, {"uid": user_id})
         pos = _consulta(conn, _SQL_POSICOES, {"uid": user_id})
         fiis = _consulta(conn, "SELECT UPPER(ticker), cnpj, name FROM market.fiis")
         empresas = _consulta(conn, """

@@ -110,26 +110,34 @@ export function tickerDaPosicao(inv) {
  * Posição zerada não entra. Papel sem cadastro no app é avisado, nunca criado.
  *
  * ativos: {ticker: asset_id}; mapa: {CNPJ do fundo: asset_id};
- * emOutraCorretora: asset_ids com foto recente em outra carga do Open Finance.
- * Esses ficam de fora: a carteira guarda uma foto por papel, e a desta corretora
- * esconderia as cotas da outra.
+ * atualizado: quando a corretora atualizou os dados. É a data da foto quando
+ * tudo foi vendido e não há papel vivo para dar a data.
+ * emOutraCorretora: asset_ids com foto recente em outra carga do Open Finance ou
+ * que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
+ * foto por papel, e a desta corretora esconderia as cotas da outra.
  * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
- * daCargaAntiga: [{asset_id, ticker, tipo, data}] da carga que esta substitui. O
- * que saiu da corretora entra zerado, senão a foto antiga ficaria valendo.
+ * anteriores: [{asset_id, ticker, tipo, data}], a última foto não zerada de cada
+ * papel nesta corretora, por esta carga ou pela que ela substitui. O que saiu
+ * entra zerado, senão uma foto antiga ficaria valendo.
+ * semValor: papel com quantidade e sem valor. Valor ausente não é zero; com um
+ * deles a foto do dia não serve, e quem chama mantém a anterior.
  */
-export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, daCargaAntiga = [], fiis = [] }) {
+export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [] }) {
   const vivos = investimentos.filter((i) => i.status !== "TOTAL_WITHDRAWAL" && Number(i.quantity));
-  const data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1) ?? null;
-  const fora = new Set(emOutraCorretora), linhas = new Map(), semAtivo = [], repetidos = [];
+  // Lista vazia não prova venda: pode ser falha da corretora.
+  const data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
+    ?? (investimentos.length && !vivos.length && atualizado ? dia(atualizado) : null);
+  const fora = new Set(emOutraCorretora), linhas = new Map(), semAtivo = [], repetidos = [], semValor = [];
   for (const i of vivos) {
     const doMapa = mapa?.[i.code], ticker = tickerDaPosicao(i);
     const assetId = doMapa ?? ativos[ticker];
     const tipo = doMapa ? (fiis.includes(doMapa) ? "fii" : "fundo_rf") : TIPO[i.subtype];
     // Valor bruto, como a B3 publica.
-    const quantidade = Number(i.quantity), valor = Number(i.amount ?? i.balance);
+    const quantidade = Number(i.quantity), valor = Number(i.amount ?? i.balance ?? NaN);
     const resumo = { codigo: ticker, nome: i.name, subtipo: i.subtype ?? null, quantidade, valor };
-    if (!assetId || !tipo || !Number.isFinite(valor)) { semAtivo.push(resumo); continue; }
+    if (!assetId || !tipo) { semAtivo.push(resumo); continue; }
     if (fora.has(assetId)) { repetidos.push(resumo); continue; }
+    if (!Number.isFinite(valor)) { semValor.push({ ...resumo, valor: null }); continue; }
     // Quantidade negativa é aluguel tomado: dívida, como no extrato da B3.
     const tomado = quantidade < 0, chave = `${assetId}|${tomado}`;
     const l = linhas.get(chave) ?? { assetId, codigo: ticker, nome: i.name, tipo, tomado, quantidade: 0, valor: 0 };
@@ -138,12 +146,12 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
     linhas.set(chave, l);
   }
   const presentes = new Set([...linhas.values()].map((l) => l.assetId));
-  const encerradas = daCargaAntiga
+  const encerradas = anteriores
     .filter((a) => data && a.data <= data && !presentes.has(a.asset_id) && !fora.has(a.asset_id))
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,
       tomado: false, quantidade: 0, valor: 0, preco: null }));
   return {
-    data, semAtivo, repetidos, encerradas,
+    data, semAtivo, repetidos, semValor, encerradas,
     linhas: [...linhas.values()].map((l) => ({
       ...l, valor: centavos(l.valor) / 100,
       // PU do Tesouro vem da curva oficial, não daqui.

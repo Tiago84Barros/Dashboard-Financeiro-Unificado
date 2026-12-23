@@ -124,12 +124,19 @@ _MOCK_EVENTOS_RAW: list[tuple] = [
 ]
 
 # ── SQL ───────────────────────────────────────────────────────────────────────
+# A deduplicação junta o mesmo pagamento vindo de fontes diferentes. O crédito do
+# Open Finance já foi casado um a um com o que o app tinha antes de ser gravado:
+# dois iguais no mesmo dia são dois pagamentos. Entra no PARTITION BY de toda
+# consulta que deduplica `dividends d`.
+SQL_CREDITO_PROPRIO = "CASE WHEN external_id LIKE 'open_finance_%' THEN external_id END"
+
 _SQL_PROVENTOS = """
     WITH dedup AS (
         SELECT
             d.*,
             ROW_NUMBER() OVER (
-                PARTITION BY d.asset_id, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2)
+                PARTITION BY d.asset_id, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2),
+                    """ + SQL_CREDITO_PROPRIO + """
                 ORDER BY CASE
                     WHEN d.external_id LIKE 'b3mov-%' THEN 0
                     WHEN d.external_id LIKE 'xpcsl-%' THEN 1

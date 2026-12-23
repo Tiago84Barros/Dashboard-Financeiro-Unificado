@@ -19,6 +19,9 @@ const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
 const menosDias = (n: number) => dia(new Date(Date.now() - n * 86_400_000));
 
+// Nome da corretora como a B3 escreve; Rico é marca da XP.
+const grupoNaB3 = (nome: string) => /^(xp|rico)\b/i.test(nome ?? "") ? "xp" : String(nome ?? "").trim().toUpperCase();
+
 async function mesmoToken(a: string, b: string) {
   const h = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
   const [x, y] = [await h(a), await h(b)];
@@ -177,16 +180,31 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
        where user_id = ${cfg.user_id} and source_system = 'open_finance'
          and source_table not in (${c.fonte}, ${"pluggy_" + c.id})
          and quantity <> 0 and report_date >= ${menosDias(DIAS_FOTO_RECENTE)}`;
-    const daCargaAntiga = await tx`
-      select s.asset_id, a.ticker, s.asset_type as tipo, s.report_date::text as data
-        from public.portfolio_position_snapshots s join public.assets a on a.id = s.asset_id
-       where s.user_id = ${cfg.user_id} and s.source_system = 'open_finance' and s.source_table = ${"pluggy_" + c.id}
-         and s.quantity <> 0 and s.report_date = (
-           select max(report_date) from public.portfolio_position_snapshots
-            where user_id = ${cfg.user_id} and source_system = 'open_finance' and source_table = ${"pluggy_" + c.id})`;
-    const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, daCargaAntiga,
+    // A última foto da B3 com o nome da corretora. Rico e XP aparecem lá com o
+    // mesmo nome. Papel que também está em outra corretora fica com o total da B3.
+    const daB3 = await tx`
+      select distinct asset_id, institution from public.portfolio_position_snapshots
+       where user_id = ${cfg.user_id} and source_table = 'b3_posicao' and quantity <> 0
+         and report_date = (select max(report_date) from public.portfolio_position_snapshots
+                             where user_id = ${cfg.user_id} and source_table = 'b3_posicao')`;
+    const outrasNaB3 = daB3.filter((x: any) => grupoNaB3(x.institution) !== grupoNaB3(c.instituicao));
+    // O zero de um papel vendido se repete toda noite, porque vale a última foto.
+    // Ele para quando outra fonte mostra o papel bem depois da saída: é cota de
+    // outra corretora. Cinco dias cobrem a liquidação da venda na B3.
+    const anteriores = await tx`
+      select u.* from (
+        select distinct on (s.asset_id) s.asset_id, a.ticker, s.asset_type as tipo, s.report_date::text as data
+          from public.portfolio_position_snapshots s join public.assets a on a.id = s.asset_id
+         where s.user_id = ${cfg.user_id} and s.source_system = 'open_finance'
+           and s.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and s.quantity <> 0
+         order by s.asset_id, s.report_date desc) u
+       where not exists (
+        select 1 from public.portfolio_position_snapshots o
+         where o.user_id = ${cfg.user_id} and o.asset_id = u.asset_id and o.quantity <> 0
+           and o.source_table not in (${c.fonte}, ${"pluggy_" + c.id}) and o.report_date > u.data::date + 5)`;
+    const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, atualizado, anteriores,
       fiis: cadastro.filter((a: any) => a.class === "reit").map((a: any) => a.id),
-      emOutraCorretora: outras.map((o: any) => o.asset_id) });
+      emOutraCorretora: [...outras, ...outrasNaB3].map((o: any) => o.asset_id) });
     // Fundo fica com o nome do cadastro: o da corretora muda e a tela classifica por ele.
     for (const l of posicao.linhas) {
       if (l.tipo === "fundo_rf") l.nome = cadastro.find((x: any) => x.id === l.assetId)?.name ?? l.nome;
@@ -199,7 +217,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
     const proventos = planejarProventos({ transacoes, existentes, vistos, ativos });
     const contagens = {
       posicoes: posicao.linhas.length, posicoes_encerradas: posicao.encerradas.length, posicoes_sem_cadastro: posicao.semAtivo.length,
-      posicoes_em_outra_corretora: posicao.repetidos.length,
+      posicoes_em_outra_corretora: posicao.repetidos.length, posicoes_sem_valor: posicao.semValor.length,
       proventos_lidos: proventos.lidos, proventos_novos: proventos.novos.length,
       proventos_conhecidos: proventos.conhecidos.length, proventos_sem_cadastro: proventos.semAtivo.length,
       proventos_nao_lidos: proventos.naoLidos.length,
@@ -207,8 +225,8 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
     const vazio = !posicao.data && !proventos.lidos;
     const escreve = modo === "gravar" && !vazio;
     if (escreve) await gravarCustodia(tx, cfg, c, posicao, proventos);
-    const status = vazio ? "vazio" : velho(atualizado) || item.status !== "UPDATED" ? "desatualizado" : "ok";
-    const avisos = { posicoes_sem_cadastro: posicao.semAtivo, em_outra_corretora: posicao.repetidos,
+    const status = vazio ? "vazio" : !posicao.data || posicao.semValor.length || velho(atualizado) || item.status !== "UPDATED" ? "desatualizado" : "ok";
+    const avisos = { posicoes_sem_cadastro: posicao.semAtivo, em_outra_corretora: posicao.repetidos, posicoes_sem_valor: posicao.semValor,
       proventos_sem_cadastro: proventos.semAtivo, proventos_nao_lidos: proventos.naoLidos };
     const detalhe = !escreve ? { ...avisos, data: posicao.data, posicoes: posicao.linhas,
         proventos_novos: proventos.novos, proventos_conhecidos: proventos.conhecidos }
@@ -218,8 +236,10 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
 }
 
 async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos: any) {
-  if (posicao.linhas.length) {
-    const linhas = [...posicao.linhas, ...posicao.encerradas].map((l: any) => ({
+  const foto = [...posicao.linhas, ...posicao.encerradas];
+  // Com papel sem valor, a foto de ontem, completa, vale mais que a de hoje furada.
+  if (foto.length && !posicao.semValor.length) {
+    const linhas = foto.map((l: any) => ({
       user_id: cfg.user_id, portfolio_id: c.portfolio_id, asset_id: l.assetId, report_date: posicao.data,
       quantity: l.quantidade, market_price: l.preco, market_value: l.valor,
       asset_name: l.nome, asset_type: l.tipo, is_loaned: l.tomado, institution: c.instituicao,

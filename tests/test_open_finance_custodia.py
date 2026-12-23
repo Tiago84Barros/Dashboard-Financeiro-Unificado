@@ -169,8 +169,46 @@ def test_fundo_casa_pelo_cnpj():
 
 def test_carga_antiga_nao_ressuscita_papel_que_saiu():
     antiga = [{"asset_id": i, "ticker": t, "tipo": "fii", "data": "2026-12-19"} for i, t in (("a1", "AAAA3"), ("b1", "BBBB11"))]
-    p = _posicao([_papel("AAAA3", 10, 100)], daCargaAntiga=antiga)
+    p = _posicao([_papel("AAAA3", 10, 100)], anteriores=antiga)
     assert [(x["assetId"], x["quantidade"], x["valor"]) for x in p["encerradas"]] == [("b1", 0, 0)]
+
+
+def test_venda_de_tudo_zera_a_foto():
+    antes = [{"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "data": "2026-12-19"}]
+    vendido = _papel("AAAA3", 0, 0, data="2026-11-01", status="TOTAL_WITHDRAWAL")
+    p = _posicao([vendido], anteriores=antes, atualizado="2026-12-22T03:00:00.000Z")
+    assert p["data"] == "2026-12-22" and [x["assetId"] for x in p["encerradas"]] == ["a1"]
+    # Resposta sem papel nenhum não prova venda.
+    p = _posicao([], anteriores=antes, atualizado="2026-12-22T03:00:00.000Z")
+    assert p["data"] is None and p["encerradas"] == []
+
+
+def test_valor_ausente_nao_vira_zero_nem_venda():
+    antes = [{"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "data": "2026-12-19"}]
+    p = _posicao([_papel("AAAA3", 10, 100) | {"amount": None, "balance": None}], anteriores=antes)
+    assert p["linhas"] == [] and [x["codigo"] for x in p["semValor"]] == ["AAAA3"]
+    fonte = (PASTA / "index.ts").read_text(encoding="utf-8")
+    assert "foto.length && !posicao.semValor.length" in fonte
+
+
+def test_creditos_iguais_do_open_finance_somam_nas_telas():
+    """O carregador já casou cada crédito uma vez; as consultas não juntam de novo."""
+    import sqlite3
+
+    from core import investimentos, irpf_declaracao, proventos
+    from core.proventos import SQL_CREDITO_PROPRIO
+    for sql in (proventos._SQL_PROVENTOS, investimentos._SQL_EVOLUCAO_DIV,
+                investimentos._SQL_RENTAB_PROVENTOS_B3,
+                irpf_declaracao._SQL_PROVENTOS.format(base="a.ticker", credito=SQL_CREDITO_PROPRIO)):
+        assert SQL_CREDITO_PROPRIO in sql
+
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE d (external_id TEXT)")
+    con.executemany("INSERT INTO d VALUES (?)", [
+        ("b3mov-1",), ("xpcsl-1",), (None,), ("open_finance_x-1",), ("open_finance_x-2",)])
+    n = con.execute(f"SELECT COUNT(*) FROM (SELECT ROW_NUMBER() OVER (PARTITION BY {SQL_CREDITO_PROPRIO}) rn"
+                    " FROM d) WHERE rn = 1").fetchone()[0]
+    assert n == 3  # B3, XP e sem origem são o mesmo pagamento; os dois créditos, dois
 
 
 def test_migration_nao_traz_nada_pessoal():

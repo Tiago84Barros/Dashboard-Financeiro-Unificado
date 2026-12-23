@@ -130,6 +130,11 @@ do dono.
      conexão, com modo próprio (`previa` antes de `gravar`). A posição vai para
      `portfolio_position_snapshots` e o provento que falta, para `dividends`.
    - A mesma corretora ligada duas vezes na Pluggy só pode ter uma linha.
+   - Papel que a última Posição da B3 (com o nome da corretora) mostra também em
+     outra corretora fica de fora, com o total da B3. Limite: a B3 detalhada não
+     diz a corretora, então compra feita em outra depois dessa Posição não é vista.
+   - Papel vendido entra zerado toda noite, até outra fonte mostrá-lo mais de cinco
+     dias depois da saída. Papel sem valor segura a foto do dia inteira.
    - Tudo o que a corretora informou como provento fica em `open_finance.proventos`,
      que alimenta a aba Proventos Rico.
    - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode
