@@ -120,6 +120,16 @@ NOTA_DETALHE_DO_CHAT = (
     "o chat do ativo cita tambem o detalhe e a varredura do armazem local, "
     "lidos pelo tunel quando o PC esta ligado; fonte fora da nota: a producao "
     "nao a mede, e o prompt declara, linha a linha, se ela foi lida")
+# Desde 23/12/2026 os chats do Portfólio Global e da Visao Geral de Investimentos
+# citam tambem "quanto de bolsa combina com a queda tolerada"
+# (``core.estrategia.encaixe_llm``): a estrategia salva e a carteira de verdade.
+# Fica fora da nota pelo mesmo motivo da Inteligencia dos Ativos: a queda que a
+# pessoa aguenta e resposta dela, nao dado com fonte a medir, e o proprio bloco
+# diz no prompt quando falta resposta, valor ou cambio.
+NOTA_ENCAIXE_DO_CHAT = (
+    "o chat cita tambem a estrategia salva e a carteira real (quanto de bolsa "
+    "combina com a queda tolerada); fonte fora da nota: e resposta do usuario, "
+    "e o prompt declara quando falta resposta, valor ou cambio")
 #: Dias corridos da resposta da brapi a partir dos quais ainda vale 100%: a
 #: coleta e diaria e o fim de semana nao renova.
 PROVENTOS_FRESCO_DIAS = 3
@@ -985,7 +995,7 @@ def confianca_portfolio_global(engine=None) -> ConfiancaSecao:
     confiabilidade e limitada pela PIOR das fontes, nao pela media - uma
     carteira consolidada com um lado podre nao fica meio boa."""
     comps: list[Componente] = []
-    notas: list[str] = []
+    notas: list[str] = [NOTA_ENCAIXE_DO_CHAT]
     fontes = []
     for fn in (confianca_b3, confianca_fii, confianca_us):
         try:
@@ -1499,7 +1509,8 @@ def confianca_investimentos(engine=None, user_id: str | None = None) -> Confianc
     # Os chats de Visao Geral, Acoes e FIIs citam os proventos publicados.
     comps.append(_proventos_do_chat())
     return ConfiancaSecao("Investimentos", tuple(comps), base.universo,
-                          (*base.notas, NOTA_INDICADORES_CORRENTES_B3))
+                          (*base.notas, NOTA_INDICADORES_CORRENTES_B3,
+                           NOTA_ENCAIXE_DO_CHAT))
 
 
 def confianca_dashboard_geral(engine=None) -> ConfiancaSecao:

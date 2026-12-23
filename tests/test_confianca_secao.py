@@ -43,6 +43,22 @@ def test_secoes_com_chat_do_ativo_declaram_o_detalhe_do_armazem():
         assert NOTA_DETALHE_DO_CHAT in secao(engine=_EngineFora()).notas, secao.__name__
 
 
+def test_secoes_com_quanto_de_bolsa_no_chat_declaram_a_fonte():
+    """Desde 23/12/2026 os chats do Portfolio Global e da Visao Geral de
+    Investimentos citam a estrategia salva e a carteira de verdade (quanto de
+    bolsa combina com a queda tolerada). Nenhum componente mede isso: a secao
+    declara que a fonte existe e fica fora da nota."""
+    from core.confianca_secao import (
+        NOTA_ENCAIXE_DO_CHAT,
+        confianca_investimentos,
+        confianca_portfolio_global,
+    )
+
+    assert "estrategia" in NOTA_ENCAIXE_DO_CHAT and "fora da nota" in NOTA_ENCAIXE_DO_CHAT
+    for secao in (confianca_portfolio_global, confianca_investimentos):
+        assert NOTA_ENCAIXE_DO_CHAT in secao(engine=_EngineFora()).notas, secao.__name__
+
+
 def test_nao_medido_sai_da_media_em_vez_de_virar_cem():
     """Se o não medido contasse 100, a seção daria 75% em vez de 50%."""
     s = _sec(Componente("a", 50.0, 0.5, ""), Componente("b", None, 0.5, ""))
