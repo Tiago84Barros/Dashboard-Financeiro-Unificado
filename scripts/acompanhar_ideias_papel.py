@@ -109,13 +109,43 @@ class LeitorVivo:
 
 
 def ligacao(ids: dict, atual: pd.DataFrame, historico: pd.DataFrame) -> tuple[dict, dict]:
-    m: dict = {}
-    for x in (atual, historico):
-        for tk, c in zip(x["ticker"], x["codigo_cvm"]):
-            m[ids.get(tk, tk)] = int(c)
-    raiz: dict = {}
-    for i, c in m.items():
-        raiz.setdefault(i[:4], c)
+    """Empresa dona de cada papel (por id e pelas quatro letras).
+
+    Código que só teve um dono vale em qualquer data. Código reaproveitado por
+    outra empresa sai com o período de cada uma, para a formação usar a da época;
+    a ordem das linhas no banco não decide nada.
+    """
+    h = historico.assign(id=historico["ticker"].map(lambda k: ids.get(k, k)))
+    a = {ids.get(tk, tk): int(c) for tk, c in zip(atual["ticker"], atual["codigo_cvm"])}
+
+    def donos(hist: pd.DataFrame, de_hoje: set):
+        codigos = {int(c) for c in hist["codigo_cvm"]} | de_hoje
+        if len(codigos) == 1:
+            return codigos.pop()
+        periodos = []
+        for c in sorted(codigos):
+            g = hist[hist["codigo_cvm"] == c].sort_values("ano_fca")
+            if not len(g):       # só no cadastro atual: não se sabe desde quando
+                periodos.append((pd.Timestamp.min, None, c))
+                continue
+            ini, fim = g["ini"].dropna(), g["fim"].iloc[-1]
+            desde = pd.Timestamp(min(ini)) if len(ini) else pd.Timestamp(int(g["ano_fca"].min()), 1, 1)
+            if not pd.isna(fim):
+                ate = pd.Timestamp(fim)
+            else:                # quem saiu do cadastro parou no último formulário entregue
+                ate = None if c in de_hoje else pd.Timestamp(int(g["ano_fca"].max()), 12, 31)
+            periodos.append((desde, ate, c))
+        return periodos
+
+    def por(chave) -> dict:
+        hoje: dict = {}
+        for i, c in a.items():
+            hoje.setdefault(chave(i), set()).add(c)
+        grupos = dict(list(h.groupby(h["id"].map(chave)))) if len(h) else {}
+        return {k: donos(grupos.get(k, h.iloc[:0]), hoje.get(k, set()))
+                for k in sorted(set(hoje) | set(grupos))}
+
+    m, raiz = por(lambda i: i), por(lambda i: i[:4])
     for tk, c in LIGACAO_MANUAL.items():
         m[ids.get(tk, tk)] = m[tk] = c
     return m, raiz
@@ -177,7 +207,8 @@ def montar_dados(b, safras: list[int], leitura: str, setores: dict) -> tuple[ip.
         pd.to_datetime(bal["year"].astype(str) + "-12-31") + pd.Timedelta(days=120))
     bal["ult"] = pd.to_datetime(bal["last_delivered_at"], errors="coerce").fillna(bal["disp"])
     cvm, raiz = ligacao(ids, b.sql("SELECT ticker, codigo_cvm FROM market.ticker_cvm"),
-                        b.sql("SELECT ticker, codigo_cvm FROM market.ticker_cvm_historico"))
+                        b.sql("SELECT ticker, ano_fca, codigo_cvm, data_inicio_negociacao AS ini, "
+                              "data_fim_negociacao AS fim FROM market.ticker_cvm_historico"))
     dados = ip.Dados(
         r=r, p=piv("preco"), renda=piv("renda", "sum"), k=piv("k"),
         vol=fita.pivot_table(index="data", columns="id", values="financial_volume", aggfunc="sum"),
@@ -260,6 +291,18 @@ def carregar_opcoes(pasta_zip: Path, cache: Path, anos: list[int], isin_id: dict
 
 # ── Registro só de acréscimo ─────────────────────────────────────────────────
 
+def _difere(a, b) -> bool:
+    """Diferença que importa entre dois valores do registro, listas e detalhes inclusive."""
+    a, b = (None if isinstance(x, float) and x != x else x for x in (a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return any(_difere(a.get(k), b.get(k)) for k in a.keys() | b.keys())
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) != len(b) or any(map(_difere, a, b))
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(a - b) > TOLERANCIA
+    return a != b
+
+
 class Registro:
     def __init__(self, caminho: Path, gravar: bool, hoje: pd.Timestamp, dado: dict):
         self.caminho, self.gravar, self.hoje, self.dado = caminho, gravar, hoje, dado
@@ -302,11 +345,30 @@ class Registro:
             return
         atual = (self._achar("revisao", chave) or ja)[-1]
         # valor que some (ou volta) também é revisão: o resumo lê a última linha
-        mudou = [k for k, v in valores.items() if (v is None or isinstance(v, float))
-                 and ((v is None) != (atual.get(k) is None)
-                      or (v is not None and abs(atual[k] - v) > TOLERANCIA))]
+        mudou = [k for k, v in valores.items() if _difere(v, atual.get(k))]
         if mudou:
             self._por({"tipo": "revisao", **chave, **valores, "mudou": sorted(mudou)})
+
+    def invalidar(self, ideia, leitura, medidos: set) -> None:
+        """Anula o período gravado que esta rodada não conseguiu mais medir.
+
+        Sem isto, o número antigo continuaria no acumulado depois de o dado que o
+        sustentava sumir. O valor original fica no registro; se o dado voltar,
+        ``resultado`` grava de novo.
+        """
+        vale = {(str(a.date()), str(z.date())) for a, z in medidos}
+        for (ini, fim), x in self.ultimos(ideia, leitura).items():
+            if (ini, fim) in vale or x["ret"] is None:
+                continue
+            nulos = {k: None for k, v in x.items() if isinstance(v, float)}
+            self._por({"tipo": "revisao", "ideia": ideia, "leitura": leitura, "ini": ini,
+                       "fim": fim, **nulos, "mudou": sorted(nulos)})
+
+    def ultimos(self, ideia, leitura) -> dict:
+        """(ini, fim) -> última versão de cada período gravado."""
+        return {(x["ini"], x["fim"]): x for x in self.linhas
+                if x["tipo"] in ("resultado", "revisao")
+                and x["ideia"] == ideia and x["leitura"] == leitura}
 
     def alerta(self, chave: dict) -> None:
         if not self._achar("alerta", chave):
@@ -324,18 +386,21 @@ def rodar_acoes(d: ip.Dados, refs, leitura: str, reg: Registro) -> list[str]:
     fins = ip.fins_de_mes(d.r.index)
     formacoes = [t for t in fins if t.month == ip.MES_FORMACAO and t >= ABERTURA]
     pend = []
-    for t in list(formacoes):
+
+    def formar(regra, t) -> dict | None:
         # carteira não se refaz: com balanço por carregar, melhor atrasar que gravar errado
         if not ip.balanco_do_ano_carregado(d.balancos, t):
-            formacoes.remove(t)
-            pend.append(f"carteiras de {t:%m/%Y} ({NOME_LEITURA[leitura]}): faltam os balanços de "
-                        f"{t.year - 1} no armazém; carregar antes de formar")
+            return None
+        return {"papeis": regra(d, t), "reapresentados": ip.reapresentados(d, t)}
+
     for ideia, regra in (("D1", ip.formar_d1), ("C3", ip.formar_c3)):
+        medidos = set()
         for t in formacoes:
-            cart = reg.carteira(ideia, leitura, t,
-                                lambda t=t, regra=regra: {
-                                    "papeis": regra(d, t),
-                                    "reapresentados": ip.reapresentados(d, t)})
+            cart = reg.carteira(ideia, leitura, t, lambda t=t, regra=regra: formar(regra, t))
+            if cart is None:
+                pend.append(f"carteiras de {t:%m/%Y} ({NOME_LEITURA[leitura]}): faltam os balanços "
+                            f"de {t.year - 1} no armazém; carregar antes de formar")
+                continue
             guardada = fins[fins >= t][:MESES_GUARDADA + 1]
             meses = ip.retornos_da_safra(d, cart["papeis"], t, fins, MESES_GUARDADA)
             if len(meses) < len(guardada) - 1:
@@ -343,12 +408,14 @@ def rodar_acoes(d: ip.Dados, refs, leitura: str, reg: Registro) -> list[str]:
                             f"{guardada[len(meses) + 1]:%m/%Y}")
             for x in meses.itertuples():
                 if x.ini >= INICIO:
+                    medidos.add((x.ini, x.fim))
                     reg.resultado(ideia, leitura, x.ini, x.fim,
                                   {"ret": x.ret, "cdi": x.cdi, **_refs(refs, x.ini, x.fim)})
             # toda carteira, até ela sair: quem roda com atraso ainda mede a anterior
             saida = guardada[-1] if len(guardada) > MESES_GUARDADA else None
             for s in ip.saltos(d, cart["papeis"], max(t, FIM_BASE), saida):
                 reg.alerta({"ideia": ideia, "leitura": leitura, **s})
+        reg.invalidar(ideia, leitura, medidos)
     return list(dict.fromkeys(pend))
 
 
@@ -384,6 +451,7 @@ def rodar_opcoes(d: ip.Dados, o: ip.Opcoes, refs, leitura: str, reg: Registro,
     for (t0, t1, cdi, z, det), liq in zip(ciclos, ip.imposto_c5(brutos, [c[2] for c in ciclos])):
         reg.resultado("C5", leitura, t0, t1, {"ret": cdi + liq, "cdi": cdi, "opcoes_bruto": z,
                                               **_refs(refs, t0, t1), "detalhe": det})
+    reg.invalidar("C5", leitura, {(c[0], c[1]) for c in ciclos})
     return pend
 
 
@@ -407,16 +475,15 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
     meses = 0
     for ideia in nomes:
         for leitura in LEITURAS:
-            ult: dict = {}
-            for x in reg.linhas:
-                if x["tipo"] in ("resultado", "revisao") and x["ideia"] == ideia \
-                        and x["leitura"] == leitura:
-                    ult[x["fim"]] = x
-            v = [ult[k] for k in sorted(ult)]
+            ult = reg.ultimos(ideia, leitura)
+            v = [ult[k] for k in sorted(ult) if ult[k]["ret"] is not None]
+            # um período anulado no meio não pode sumir da conta: sem ele não há acumulado
+            fins = [min(k[0] for k in ult), *(x["fim"] for x in v)] if ult else []
+            buraco = any(x["ini"] != fim for x, fim in zip(v, fins))
             meses = max(meses, len(v))
             ac = []
             for c in ("ret", "cdi", "divo11", "bova11"):
-                f = 1.0
+                f = None if buraco else 1.0
                 for x in v:
                     f = None if f is None or x.get(c) is None else f * (1 + x[c])
                 ac.append(pct(None if f is None or not v else f - 1))

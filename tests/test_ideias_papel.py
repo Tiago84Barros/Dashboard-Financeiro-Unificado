@@ -1,6 +1,7 @@
 """Acompanhamento em papel (D1, C3, C5): regras e registro. Números inventados."""
 from __future__ import annotations
 
+import datetime as dt
 import json
 import zipfile
 
@@ -414,3 +415,109 @@ def test_opcao_sem_preco_no_vencimento_aparece_no_resumo(tmp_path):
         {"papel": "AAAA3", "sem_preco_no_vencimento": True}, {"papel": "BBBB3"}]})
     linha = [x for x in ac.resumo(reg, []).splitlines() if "sem preço no vencimento" in x]
     assert len(linha) == 1 and "AAAA3" in linha[0] and "BBBB3" not in linha[0]
+
+
+# ── Resultado que deixa de poder ser medido ──────────────────────────────────
+
+def _ultimas(reg, ideia):
+    ult = {}
+    for x in reg.linhas:
+        if x["tipo"] in ("resultado", "revisao") and x["ideia"] == ideia:
+            ult[x["fim"]] = x
+    return ult
+
+
+def test_cdi_que_some_invalida_o_mes_gravado_e_os_seguintes(tmp_path, monkeypatch):
+    monkeypatch.setattr(ac, "INICIO", pd.Timestamp("2026-04-30"))
+    ac.rodar_acoes(_dados(BOAS), {}, "bruto", _registro(tmp_path))
+    sem = _dados(BOAS, cdi=lambda a, z: None if z == pd.Timestamp("2026-05-29") else 0.01)
+    for _ in range(2):                                        # repetir não duplica
+        reg = _registro(tmp_path)
+        ac.rodar_acoes(sem, {}, "bruto", reg)
+    ult = _ultimas(reg, "D1")
+    assert [(k, x["tipo"], x["ret"], x["cdi"]) for k, x in ult.items()] == [
+        ("2026-05-29", "revisao", None, None), ("2026-06-30", "revisao", None, None)]
+    assert "| Dividendo + qualidade | provento baixo | 0 | — | — |" in ac.resumo(reg, [])
+    assert sum(x["tipo"] == "revisao" and x["ideia"] == "D1" for x in reg.linhas) == 2
+    # o CDI voltou: vale de novo
+    reg = _registro(tmp_path)
+    ac.rodar_acoes(_dados(BOAS), {}, "bruto", reg)
+    assert all(x["cdi"] == 0.01 for x in _ultimas(reg, "D1").values())
+
+
+def test_cdi_que_some_invalida_o_ciclo_de_opcoes(tmp_path):
+    fecha = _opcoes([(VENC, "AAAA3G10", "AAAA3", True, 0.4, 9, 1e6, 10.0,
+                      pd.Timestamp("2026-07-17"))])
+    reg = _registro(tmp_path)
+    ac.rodar_opcoes(_dados_c5(), fecha, {}, "bruto", reg, T0)
+    ac.rodar_opcoes(_dados_c5(cdi=lambda a, z: None), fecha, {}, "bruto", reg, T0)
+    x, = _ultimas(reg, "C5").values()
+    assert (x["tipo"], x["ret"], x["opcoes_bruto"]) == ("revisao", None, None)
+
+
+def test_periodo_que_mudou_de_data_nao_conta_duas_vezes(tmp_path):
+    reg = _registro(tmp_path)
+    ini = pd.Timestamp("2026-12-30")
+    reg.resultado("D1", "bruto", ini, pd.Timestamp("2027-01-28"), {"ret": 0.02, "cdi": 0.01})
+    reg.resultado("D1", "bruto", ini, pd.Timestamp("2027-01-29"), {"ret": 0.03, "cdi": 0.01})
+    reg.invalidar("D1", "bruto", {(ini, pd.Timestamp("2027-01-29"))})
+    assert "| Dividendo + qualidade | provento baixo | 1 | +3,0% | +1,0% |" in ac.resumo(reg, [])
+
+
+def test_balanco_que_recua_nao_apaga_carteira_ja_formada(tmp_path, monkeypatch):
+    monkeypatch.setattr(ac, "INICIO", pd.Timestamp("2026-05-29"))
+    reg = _registro(tmp_path)
+    ac.rodar_acoes(_dados(BOAS), {}, "bruto", reg)
+    antes = len(reg.linhas)
+    monkeypatch.setattr(ip, "balanco_do_ano_carregado", lambda b, t: False)
+    assert not [x for x in ac.rodar_acoes(_dados(BOAS), {}, "bruto", reg) if "balanços" in x]
+    assert len(reg.linhas) == antes
+
+
+def test_detalhe_que_muda_vira_revisao_mesmo_com_retorno_igual(tmp_path):
+    reg = _registro(tmp_path)
+    base = {"papel": "AAAA3", "preco": 9.0, "ganho": -0.04}
+    for det in ({**base, "ganho": -0.04 + 1e-12}, base,
+                {**base, "preco": None, "sem_preco_no_vencimento": True}):
+        reg.resultado("C5", "bruto", T0, VENC, {"ret": 0.0, "cdi": 0.01, "detalhe": [det]})
+    assert [(x["tipo"], x.get("mudou")) for x in reg.linhas] == [
+        ("resultado", None), ("revisao", ["detalhe"])]
+    assert "sem preço no vencimento em AAAA3" in ac.resumo(reg, [])
+
+
+# ── De quem é o código na data ───────────────────────────────────────────────
+
+def _fca(*linhas) -> pd.DataFrame:
+    return pd.DataFrame(linhas, columns=["ticker", "ano_fca", "codigo_cvm", "ini", "fim"])
+
+
+def test_codigo_reaproveitado_pertence_a_quem_o_usava_na_data():
+    d = dt.date
+    velha, nova = ("XPTO3", 2020, 11, None, d(2021, 6, 30)), ("XPTO3", 2024, 22, d(2023, 3, 1), None)
+    atual = pd.DataFrame({"ticker": ["XPTO3", "AAAA3"], "codigo_cvm": [22, 1]})
+    for linhas in ((velha, nova), (nova, velha)):             # a ordem do banco não decide
+        cvm, raiz = ac.ligacao({}, atual, _fca(*linhas))
+        dados = _dados(BOAS, cvm=cvm, raiz=raiz)
+        assert dados.codigo_cvm("XPTO3", pd.Timestamp("2026-04-30")) == 22
+        assert dados.codigo_cvm("XPTO3", pd.Timestamp("2021-04-30")) == 11
+        assert dados.codigo_cvm("XPTO4", pd.Timestamp("2026-04-30")) == 22   # pela raiz
+        assert dados.codigo_cvm("AAAA3", pd.Timestamp("2021-04-30")) == 1
+
+
+def test_dono_em_duvida_nao_e_chutado():
+    cvm, raiz = ac.ligacao({}, pd.DataFrame({"ticker": [], "codigo_cvm": []}),
+                           _fca(("XPTO3", 2024, 11, None, None), ("XPTO3", 2024, 22, None, None)))
+    assert _dados(BOAS, cvm=cvm, raiz=raiz).codigo_cvm("XPTO3", T) is None
+
+
+def test_periodo_anulado_no_meio_deixa_o_acumulado_sem_numero(tmp_path):
+    reg = _registro(tmp_path)
+    datas = [pd.Timestamp(x) for x in ("2026-12-30", "2027-01-29", "2027-02-26", "2027-03-31")]
+    pares = list(zip(datas, datas[1:]))
+    for a, z in pares:
+        reg.resultado("D1", "bruto", a, z, {"ret": 0.02, "cdi": 0.01})
+    for fora in (pares[1], pares[0]):
+        reg.invalidar("D1", "bruto", set(pares) - {fora})
+        assert "| Dividendo + qualidade | provento baixo | 2 | — | — |" in ac.resumo(reg, [])
+        reg.resultado("D1", "bruto", *fora, {"ret": 0.02, "cdi": 0.01})
+    assert "| 3 | +6,1% |" in ac.resumo(reg, [])

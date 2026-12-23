@@ -47,8 +47,9 @@ class Dados:
     vol: pd.DataFrame        # volume do lote padrão
     cdi: Callable            # (ini, fim) -> fator do período ou None
     ids: dict = field(default_factory=dict)        # código -> id atual
-    cvm: dict = field(default_factory=dict)        # id -> código CVM
-    raiz: dict = field(default_factory=dict)       # 4 letras -> código CVM
+    # código CVM do dono, ou [(desde, até, código)] quando o código trocou de empresa
+    cvm: dict = field(default_factory=dict)        # por id
+    raiz: dict = field(default_factory=dict)       # pelas 4 letras
     balancos: pd.DataFrame | None = None
     setores: dict = field(default_factory=dict)    # código CVM -> SETOR_ATIV
 
@@ -62,8 +63,13 @@ class Dados:
                     .reindex(columns=cols))
         self.K = self.k.cumprod()
 
-    def codigo_cvm(self, i: str):
-        return self.cvm.get(i) or self.raiz.get(i[:4])
+    def codigo_cvm(self, i: str, t: pd.Timestamp):
+        """A empresa dona do papel em ``t``; com dois donos possíveis, nenhuma."""
+        dono = self.cvm.get(i) or self.raiz.get(i[:4])
+        if not isinstance(dono, list):
+            return dono
+        na_data = {c for desde, ate, c in dono if desde <= t and (ate is None or t <= ate)}
+        return na_data.pop() if len(na_data) == 1 else None
 
     def setor(self, c) -> str:
         return re.sub(r"^Emp\. Adm\. Part\. ?-? ?", "", self.setores.get(float(c), "")) or "sem"
@@ -94,7 +100,7 @@ def _papel_por_empresa(d: Dados, t: pd.Timestamp, grupos) -> dict:
     for i in lt.index[lt >= PISO_LIQUIDEZ]:
         if not PAPEL_OK.match(i):
             continue
-        c = d.codigo_cvm(i)
+        c = d.codigo_cvm(i, t)
         if c in grupos and (c not in melhor or lt[i] > lt[melhor[c]]):
             melhor[c] = i
     return melhor
