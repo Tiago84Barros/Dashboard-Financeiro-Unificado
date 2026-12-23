@@ -1,15 +1,19 @@
 // Carga diária do Open Finance, dentro do Supabase.
 //
 // pg_cron -> open_finance.disparar() -> esta função -> Pluggy -> public.transactions
+// e, para cada corretora em open_finance.custodias, posição e proventos.
 //
-// Regras em nucleo.mjs (testadas no CI). Aqui só há entrada e saída. Resposta e
+// Regras em nucleo.mjs e custodia.mjs (testadas no CI). Aqui só há entrada e saída. Resposta e
 // console levam contagens e códigos, nunca descrição, valor ou número de conta.
 import postgres from "npm:postgres@3.4.5";
 import { dia, escolherContas, planejar, REVISAR } from "./nucleo.mjs";
+import { planejarPosicao, planejarProventos } from "./custodia.mjs";
 import { clientePluggy, ErroCarga } from "./pluggy.mjs";
 
 const JANELA_DIAS = 60;
 const HORAS_DESATUALIZADO = 36;
+const DIAS_PROVENTOS = 365;
+const DIAS_FOTO_RECENTE = 120;
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
@@ -21,12 +25,17 @@ async function mesmoToken(a: string, b: string) {
   return x.reduce((dif, v, i) => dif | (v ^ y[i]), 0) === 0;
 }
 
-async function ler(cfg: any, inicio: string) {
+function pluggy() {
   const clientId = Deno.env.get("PLUGGY_CLIENT_ID")?.trim();
   const clientSecret = Deno.env.get("PLUGGY_CLIENT_SECRET")?.trim();
   if (!clientId || !clientSecret) throw new ErroCarga("falta_credencial");
+  return clientePluggy({ clientId, clientSecret });
+}
+const velho = (em: string | null) => !em || Date.now() - Date.parse(em) > HORAS_DESATUALIZADO * 3_600_000;
+
+async function ler(cfg: any, inicio: string) {
   if (!cfg.item_ids?.length) throw new ErroCarga("falta_item");
-  const api = clientePluggy({ clientId, clientSecret });
+  const api = pluggy();
   const contas: any[] = [];
   let atualizado: string | null = null, saudavel = true;
   for (const id of cfg.item_ids) {
@@ -46,8 +55,7 @@ async function ler(cfg: any, inicio: string) {
   }
   const buscar = (id: string | null) => id ? api.transacoes(id, inicio, menosDias(0)) : [];
   const corrente = await buscar(alvo.corrente), cartao = await buscar(alvo.cartao);
-  const velho = !atualizado || Date.now() - Date.parse(atualizado) > HORAS_DESATUALIZADO * 3_600_000;
-  return { corrente, cartao, atualizado, desatualizado: velho || !saudavel };
+  return { corrente, cartao, atualizado, desatualizado: velho(atualizado) || !saudavel };
 }
 
 async function gravar(tx: any, cfg: any, plano: any) {
@@ -147,6 +155,105 @@ async function carregar(sql: any, cfg: any) {
   });
 }
 
+// Uma corretora: posição (foto do dia) e proventos. Só insere e atualiza as
+// próprias linhas; nada de outra fonte é alterado.
+async function carregarCustodia(sql: any, cfg: any, c: any) {
+  const api = pluggy();
+  const item = await api.item(c.item_id);
+  const atualizado = item.lastUpdatedAt ?? null;
+  const investimentos = await api.investimentos(c.item_id);
+  const inicio = c.conta_extrato ? [dia(c.inicio_proventos), menosDias(DIAS_PROVENTOS)].sort().at(-1)! : null;
+  const transacoes = inicio ? await api.transacoes(c.conta_extrato, inicio, menosDias(0)) : [];
+  return sql.begin(async (tx: any) => {
+    const [{ ok }] = await tx`select pg_try_advisory_xact_lock(hashtext('open_finance_carga')) as ok`;
+    if (!ok) throw new ErroCarga("carga_em_andamento");
+    const [{ modo }] = await tx`select modo from open_finance.custodias where id = ${c.id}`;
+    if (modo === "desligado") return { status: "desligado", modo };
+    const cadastro = await tx`select id, upper(trim(ticker)) as ticker, name, class from public.assets`;
+    const ativos = Object.fromEntries(cadastro.map((a: any) => [a.ticker, a.id]));
+    // A carga antiga desta mesma corretora gravava como pluggy_<id>.
+    const outras = await tx`
+      select distinct asset_id from public.portfolio_position_snapshots
+       where user_id = ${cfg.user_id} and source_system = 'open_finance'
+         and source_table not in (${c.fonte}, ${"pluggy_" + c.id})
+         and quantity <> 0 and report_date >= ${menosDias(DIAS_FOTO_RECENTE)}`;
+    const daCargaAntiga = await tx`
+      select s.asset_id, a.ticker, s.asset_type as tipo, s.report_date::text as data
+        from public.portfolio_position_snapshots s join public.assets a on a.id = s.asset_id
+       where s.user_id = ${cfg.user_id} and s.source_system = 'open_finance' and s.source_table = ${"pluggy_" + c.id}
+         and s.quantity <> 0 and s.report_date = (
+           select max(report_date) from public.portfolio_position_snapshots
+            where user_id = ${cfg.user_id} and source_system = 'open_finance' and source_table = ${"pluggy_" + c.id})`;
+    const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, daCargaAntiga,
+      fiis: cadastro.filter((a: any) => a.class === "reit").map((a: any) => a.id),
+      emOutraCorretora: outras.map((o: any) => o.asset_id) });
+    // Fundo fica com o nome do cadastro: o da corretora muda e a tela classifica por ele.
+    for (const l of posicao.linhas) {
+      if (l.tipo === "fundo_rf") l.nome = cadastro.find((x: any) => x.id === l.assetId)?.name ?? l.nome;
+    }
+    const existentes = !inicio ? [] : await tx`
+      select d.id, upper(trim(a.ticker)) as ticker, d.type as tipo, d.payment_date::text as data, d.total_amount as total
+        from public.dividends d join public.assets a on a.id = d.asset_id
+       where d.user_id = ${cfg.user_id} and d.payment_date >= ${inicio}::date - 10`;
+    const vistos = await tx`select external_id, dividend_id from open_finance.proventos where user_id = ${cfg.user_id}`;
+    const proventos = planejarProventos({ transacoes, existentes, vistos, ativos });
+    const contagens = {
+      posicoes: posicao.linhas.length, posicoes_encerradas: posicao.encerradas.length, posicoes_sem_cadastro: posicao.semAtivo.length,
+      posicoes_em_outra_corretora: posicao.repetidos.length,
+      proventos_lidos: proventos.lidos, proventos_novos: proventos.novos.length,
+      proventos_conhecidos: proventos.conhecidos.length, proventos_sem_cadastro: proventos.semAtivo.length,
+      proventos_nao_lidos: proventos.naoLidos.length,
+    };
+    const vazio = !posicao.data && !proventos.lidos;
+    const escreve = modo === "gravar" && !vazio;
+    if (escreve) await gravarCustodia(tx, cfg, c, posicao, proventos);
+    const status = vazio ? "vazio" : velho(atualizado) || item.status !== "UPDATED" ? "desatualizado" : "ok";
+    const avisos = { posicoes_sem_cadastro: posicao.semAtivo, em_outra_corretora: posicao.repetidos,
+      proventos_sem_cadastro: proventos.semAtivo, proventos_nao_lidos: proventos.naoLidos };
+    const detalhe = !escreve ? { ...avisos, data: posicao.data, posicoes: posicao.linhas,
+        proventos_novos: proventos.novos, proventos_conhecidos: proventos.conhecidos }
+      : Object.values(avisos).some((a) => a.length) ? avisos : null;
+    return { status, modo, contagens, atualizado, detalhe };
+  });
+}
+
+async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos: any) {
+  if (posicao.linhas.length) {
+    const linhas = [...posicao.linhas, ...posicao.encerradas].map((l: any) => ({
+      user_id: cfg.user_id, portfolio_id: c.portfolio_id, asset_id: l.assetId, report_date: posicao.data,
+      quantity: l.quantidade, market_price: l.preco, market_value: l.valor,
+      asset_name: l.nome, asset_type: l.tipo, is_loaned: l.tomado, institution: c.instituicao,
+      currency: "BRL", country: "BR", source_system: "open_finance", source_table: c.fonte,
+      source_id: `${c.fonte}-${l.codigo}${l.tomado ? "-tomado" : ""}`,
+    }));
+    // A mesma data relida pode ter perdido um papel: a foto é trocada inteira.
+    await tx`delete from public.portfolio_position_snapshots
+              where user_id = ${cfg.user_id} and portfolio_id = ${c.portfolio_id} and report_date = ${posicao.data}
+                and source_system = 'open_finance' and source_table = ${c.fonte}`;
+    await tx`insert into public.portfolio_position_snapshots ${tx(linhas)}`;
+  }
+  const registro = (p: any, dividend_id: string, decisao: string) => ({
+    external_id: p.externalId, user_id: cfg.user_id, custodia: c.id, asset_id: p.assetId, tipo: p.tipo,
+    data: p.data, quantidade: p.quantidade, total: p.total, dividend_id, decisao,
+  });
+  const registros = proventos.conhecidos.map((p: any) => registro(p, p.dividendId, "conhecido"));
+  const novos = proventos.novos.map((p: any) => {
+    const id = crypto.randomUUID();
+    registros.push(registro(p, id, "inserido"));
+    return { id, user_id: cfg.user_id, asset_id: p.assetId, type: p.tipo, total_amount: p.total,
+      quantity: p.quantidade, amount_per_unit: p.quantidade ? p.total / p.quantidade : null,
+      payment_date: p.data, external_id: `${c.fonte}-${p.externalId}` };
+  });
+  if (novos.length) await tx`insert into public.dividends ${tx(novos)}`;
+  if (registros.length) await tx`insert into open_finance.proventos ${tx(registros)}`;
+}
+
+// Do Postgres sai só o SQLSTATE: a mensagem pode citar a linha.
+const falha = (modo: string, e: any) => ({
+  status: "erro", modo, erro: e instanceof ErroCarga ? e.codigo : `interno_${e?.code ?? e?.name ?? "?"}`,
+  detalhe: e instanceof ErroCarga ? (e as any).detalhe : null,
+});
+
 Deno.serve(async (req: Request) => {
   const token = req.headers.get("x-carga-token") ?? "";
   if (req.method !== "POST" || !/^[0-9a-f]{64}$/.test(token)) return json({ erro: "nao_autorizado" }, 401);
@@ -155,21 +262,26 @@ Deno.serve(async (req: Request) => {
     const [segredo] = await sql`select decrypted_secret as v from vault.decrypted_secrets where name = 'open_finance_token'`;
     if (!segredo?.v || !(await mesmoToken(token, segredo.v))) return json({ erro: "nao_autorizado" }, 401);
     const [cfg] = await sql`select *, corte::text, conferido_ate::text from open_finance.config where id`;
-    if (!cfg || cfg.modo === "desligado") return json({ status: "desligado" });
-    let r: any;
-    try {
-      r = await carregar(sql, cfg);
-    } catch (e: any) {
-      // Do Postgres sai só o SQLSTATE: a mensagem pode citar a linha.
-      r = { status: "erro", modo: cfg.modo, erro: e instanceof ErroCarga ? e.codigo : `interno_${e?.code ?? e?.name ?? "?"}`,
-        detalhe: e instanceof ErroCarga ? (e as any).detalhe : null };
+    if (!cfg) return json({ status: "desligado" });
+    const custodias = await sql`select *, inicio_proventos::text from open_finance.custodias
+                                 where modo <> 'desligado' order by id`;
+    // Cada carga na sua transação e na sua linha: uma que falha não segura a outra.
+    const cargas: [string, string, () => Promise<any>][] = [
+      ...(cfg.modo === "desligado" ? [] : [["contas", cfg.modo, () => carregar(sql, cfg)] as any]),
+      ...custodias.map((c: any) => [c.id, c.modo, () => carregarCustodia(sql, cfg, c)] as any),
+    ];
+    const resposta: Record<string, unknown> = {};
+    for (const [carga, modo, rodar] of cargas) {
+      const r: any = await rodar().catch((e: any) => falha(modo, e));
+      await sql`insert into open_finance.execucoes (carga, modo, status, erro, contagens, banco_atualizado_em, detalhe)
+                values (${carga}, ${r.modo}, ${r.status}, ${r.erro ?? null}, ${sql.json(r.contagens ?? {})},
+                        ${r.atualizado ?? null}, ${r.detalhe ? sql.json(r.detalhe) : null})`;
+      const { detalhe: _, ...publico } = r;
+      resposta[carga] = publico;
     }
-    await sql`insert into open_finance.execucoes (modo, status, erro, contagens, banco_atualizado_em, detalhe)
-              values (${r.modo}, ${r.status}, ${r.erro ?? null}, ${sql.json(r.contagens ?? {})},
-                      ${r.atualizado ?? null}, ${r.detalhe ? sql.json(r.detalhe) : null})`;
-    const { detalhe: _, ...publico } = r;
-    console.log(JSON.stringify(publico));
-    return json(publico, r.status === "erro" ? 500 : 200);
+    console.log(JSON.stringify(resposta));
+    const erro = Object.values(resposta).some((r: any) => r.status === "erro");
+    return json(cargas.length ? resposta : { status: "desligado" }, erro ? 500 : 200);
   } catch {
     console.error("falha_no_banco");
     return json({ erro: "falha_no_banco" }, 500);

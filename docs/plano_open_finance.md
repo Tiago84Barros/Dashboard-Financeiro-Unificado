@@ -28,7 +28,7 @@ dashboard do Meu Pluggy antes do PR 1:
 - banco da conta PJ: na doc da Pluggy aparece só como conector **direto** (não Open
   Finance). Pode não estar no Meu Pluggy, e a conta é de outro titular (CNPJ), o que
   pode cair fora do plano grátis. Fica fora da primeira versão; o OFX segue valendo.
-- corretoras: fora do escopo (gasto diário é conta e cartão).
+- corretoras: posição e proventos, pela migração 093 (ver etapa 2).
 
 ## 3. Segredos
 
@@ -126,7 +126,12 @@ do dono.
    - Data ou valor que o banco corrige depois é acompanhado, inclusive a fatura
      da compra, só nos campos que ninguém editou no app.
    - Parcelas de cartões com finais diferentes nunca dividem o mesmo grupo.
-   - Só conta e cartão. Investimento fica fora: a carteira tem carga própria.
+   - Corretora entra por `open_finance.custodias` (migração 093), uma linha por
+     conexão, com modo próprio (`previa` antes de `gravar`). A posição vai para
+     `portfolio_position_snapshots` e o provento que falta, para `dividends`.
+   - A mesma corretora ligada duas vezes na Pluggy só pode ter uma linha.
+   - Tudo o que a corretora informou como provento fica em `open_finance.proventos`,
+     que alimenta a aba Proventos Rico.
    - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode
      `python scripts/gerar_regras_open_finance.py`.
 3. **Trava na importação PDF/CSV** para datas depois do corte. Pendente.

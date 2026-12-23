@@ -1,0 +1,180 @@
+"""Posição e proventos das corretoras na carga do Open Finance (custodia.mjs).
+
+Todos os dados são inventados. O repositório é público.
+"""
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from data_pipeline.importers.investments.rico_extrato_conta import (
+    classificar_lancamento,
+)
+from tests.test_open_finance_carga import PASTA, _node, pytestmark  # noqa: F401
+
+RAIZ = PASTA.parents[2]
+
+
+def _credito(id_, data, valor, desc, **mais):
+    return {"id": id_, "date": data, "amount": valor, "description": desc, **mais}
+
+
+def _proventos(transacoes, existentes=(), vistos=(), ativos=None):
+    return _node("return m.planejarProventos(e)", {
+        "transacoes": transacoes, "existentes": list(existentes), "vistos": list(vistos),
+        "ativos": ativos or {"AAAA3": "a1", "BBBB11": "b1"}}, "custodia.mjs")
+
+
+def _linha(id_, data, total, ticker="BBBB11", tipo="reit_income"):
+    return {"id": id_, "ticker": ticker, "tipo": tipo, "data": data, "total": str(total)}
+
+
+def _posicao(investimentos, **mais):
+    return _node("return m.planejarPosicao(e)", {
+        "investimentos": investimentos, "ativos": {"AAAA3": "a1", "BBBB11": "b1", "TSELIC2031": "t1", "TIPCA2032": "t2"},
+        "mapa": {}, "emOutraCorretora": [], **mais}, "custodia.mjs")
+
+
+def _papel(code, qtd, valor, subtype="STOCK", data="2026-12-21", **mais):
+    return {"code": code, "name": code, "subtype": subtype, "quantity": qtd, "amount": valor,
+            "balance": valor - 1, "date": f"{data}T00:00:00.000Z", "status": "ACTIVE", **mais}
+
+
+# ── Proventos ────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("texto", [
+    "RENDIMENTOS DE CLIENTES BBBB11 S/ 549",
+    "RENDIMENTO DE CLIENTES BBBB11 S/          1.073",
+    "DIVIDENDOS DE CLIENTES AAAA3 S/ 343",
+    "RENDIMENTO FUNDO FECHADO BALCÃO BBBB11 - Fundo Inventado",
+])
+def test_mesma_leitura_do_extrato_em_excel(texto):
+    """O extrato em Excel e o Open Finance trazem o mesmo texto."""
+    lido = _node("return m.lerProvento(e)", _credito("x", "2026-12-21", 10, texto), "custodia.mjs")
+    planilha = classificar_lancamento(texto)
+    assert (lido["ticker"], lido["tipo"], lido["quantidade"]) == (
+        planilha["ticker"], planilha["tipo"], planilha["quantidade"])
+
+
+@pytest.mark.parametrize("texto,ticker,tipo,quantidade", [
+    ("JUROS S/ CAPITAL DE CLIENTES AAAA3 S/            149", "AAAA3", "jcp", 149),
+    ("RENDIMENTOS DE CLIENTES BBBB11 S/ 1,073", "BBBB11", "reit_income", 1073),
+    ("CREDITO DE REEMBOLSO DE EVENTO BRAAAAACNOR9", "AAAA3", "lending_reimbursement", None),
+])
+def test_formatos_que_so_vem_no_open_finance(texto, ticker, tipo, quantidade):
+    lido = _node("return m.lerProvento(e)", _credito("x", "2026-12-21", 10, texto), "custodia.mjs")
+    assert (lido["ticker"], lido["tipo"], lido["quantidade"]) == (ticker, tipo, quantidade)
+
+
+@pytest.mark.parametrize("valor,texto", [
+    (10, "Crédito Ref. Taxa de Remuneração BTC AAAA3"),
+    (-10, "DIVIDENDOS DE CLIENTES AAAA3 S/ 343"),
+    (-5, "REEMB. EVENTO EMPRÉSTIMO"),
+    (900, "TED RECEBIDA"),
+    (900, "AMORTIZAÇÃO - TESOURO DIRETO"),
+])
+def test_o_que_nao_e_provento(valor, texto):
+    assert _node("return m.lerProvento(e)", _credito("x", "2026-12-21", valor, texto), "custodia.mjs") is None
+
+
+def test_provento_que_ninguem_leu_vira_aviso():
+    p = _proventos([_credito("x", "2026-12-21", 10, "AMORTIZACAO DE CLIENTES BBBB11")])
+    assert len(p["naoLidos"]) == 1 and p["novos"] == []
+
+
+def test_provento_que_o_app_ja_tem_nao_entra_de_novo():
+    p = _proventos([_credito("x", "2026-12-21", 60.39, "RENDIMENTOS DE CLIENTES BBBB11 S/ 549")],
+                   [_linha("d1", "2026-12-20", 60.39)])
+    assert p["novos"] == [] and p["conhecidos"][0]["dividendId"] == "d1"
+
+
+def test_reembolso_e_rendimento_sao_o_mesmo_provento():
+    p = _proventos([_credito("x", "2026-12-21", 7, "CREDITO DE REEMBOLSO DE EVENTO BRAAAAACNOR9")],
+                   [_linha("d1", "2026-12-21", 7, "AAAA3", "reit_income")])
+    assert p["novos"] == []
+
+
+def test_dois_creditos_iguais_so_casam_com_uma_linha():
+    txs = [_credito(i, "2026-12-21", 5, "RENDIMENTOS DE CLIENTES BBBB11 S/ 50") for i in ("x", "y")]
+    p = _proventos(txs, [_linha("d1", "2026-12-21", 5)])
+    assert (len(p["novos"]), len(p["conhecidos"])) == (1, 1)
+
+
+def test_rendimento_mensal_de_mesmo_valor_nao_e_repeticao():
+    p = _proventos([_credito("x", "2026-12-07", 5, "RENDIMENTOS DE CLIENTES BBBB11 S/ 50")],
+                   [_linha("d1", "2026-11-09", 5)])
+    assert len(p["novos"]) == 1
+
+
+def test_data_exata_escolhe_antes_da_proxima():
+    txs = [_credito("x", "2026-12-18", 5, "RENDIMENTOS DE CLIENTES BBBB11 S/ 50"),
+           _credito("y", "2026-12-21", 5, "RENDIMENTOS DE CLIENTES BBBB11 S/ 50")]
+    p = _proventos(txs, [_linha("d1", "2026-12-21", 5)])
+    assert [n["externalId"] for n in p["novos"]] == ["x"]
+
+
+def test_provento_apagado_pelo_usuario_nao_volta():
+    p = _proventos([_credito("x", "2026-12-21", 5, "RENDIMENTOS DE CLIENTES BBBB11 S/ 50")],
+                   vistos=[{"external_id": "x", "dividend_id": None}])
+    assert p["novos"] == [] and p["conhecidos"] == []
+
+
+def test_ativo_sem_cadastro_e_avisado():
+    p = _proventos([_credito("x", "2026-12-21", 5, "RENDIMENTOS DE CLIENTES ZZZZ11 S/ 50")])
+    assert p["semAtivo"][0]["ticker"] == "ZZZZ11" and p["novos"] == []
+
+
+# ── Posição ──────────────────────────────────────────────────────────────────
+
+def test_a_corretora_inteira_sai_numa_data_so():
+    p = _posicao([_papel("AAAA3", 10, 100, data="2026-12-21"),
+                  _papel("BRSTN", 2, 50, "TREASURY", "2026-12-22", name="LFT", dueDate="2031-03-01T00:00:00.000Z")])
+    assert p["data"] == "2026-12-22"
+    assert [(x["codigo"], x["tipo"], x["valor"], x["preco"]) for x in p["linhas"]] == [
+        ("AAAA3", "stock", 100, 10), ("TSELIC2031", "tesouro", 50, None)]
+
+
+def test_ipca_principal_nao_se_confunde_com_o_de_juros():
+    def titulo(nome):
+        return _node("return m.tickerDaPosicao(e)",
+                     {"subtype": "TREASURY", "name": nome, "dueDate": "2032-08-15"}, "custodia.mjs")
+    assert titulo("NTNB PRINC") == "TIPCA2032"
+    assert titulo("NTN-B") == ""
+
+
+def test_posicao_zerada_nao_entra():
+    p = _posicao([_papel("AAAA3", 0, 0), _papel("BBBB11", 5, 50, "REAL_ESTATE_FUND", status="TOTAL_WITHDRAWAL")])
+    assert p["linhas"] == [] and p["data"] is None
+
+
+def test_aluguel_tomado_fica_separado_e_negativo():
+    p = _posicao([_papel("AAAA3", 10, 100), _papel("AAAA3", -4, 40)])
+    assert [(x["tomado"], x["quantidade"], x["valor"]) for x in p["linhas"]] == [(False, 10, 100), (True, -4, -40)]
+
+
+def test_papel_de_outra_corretora_e_sem_cadastro_ficam_de_fora():
+    p = _posicao([_papel("AAAA3", 10, 100), _papel("ZZZZ3", 1, 9)], emOutraCorretora=["a1"])
+    assert p["linhas"] == []
+    assert (p["repetidos"][0]["codigo"], p["semAtivo"][0]["codigo"]) == ("AAAA3", "ZZZZ3")
+
+
+def test_fundo_casa_pelo_cnpj():
+    p = _posicao([_papel("00.000.000/0001-00", 5.5, 80, None)], mapa={"00.000.000/0001-00": "f1"})
+    assert (p["linhas"][0]["assetId"], p["linhas"][0]["tipo"]) == ("f1", "fundo_rf")
+
+    p = _posicao([_papel("00.000.000/0001-00", 5.5, 80, None)], mapa={"00.000.000/0001-00": "f1"}, fiis=["f1"])
+    assert p["linhas"][0]["tipo"] == "fii"
+
+
+def test_carga_antiga_nao_ressuscita_papel_que_saiu():
+    antiga = [{"asset_id": i, "ticker": t, "tipo": "fii", "data": "2026-12-19"} for i, t in (("a1", "AAAA3"), ("b1", "BBBB11"))]
+    p = _posicao([_papel("AAAA3", 10, 100)], daCargaAntiga=antiga)
+    assert [(x["assetId"], x["quantidade"], x["valor"]) for x in p["encerradas"]] == [("b1", 0, 0)]
+
+
+def test_migration_nao_traz_nada_pessoal():
+    sql = (RAIZ / "supabase_unificado/schema/093_open_finance_custodias.sql").read_text(encoding="utf-8")
+    assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", sql)
+    for tabela in ("custodias", "proventos"):
+        assert f"ALTER TABLE open_finance.{tabela} ENABLE ROW LEVEL SECURITY" in sql

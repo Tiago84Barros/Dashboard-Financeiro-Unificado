@@ -1,0 +1,153 @@
+// Regras puras da carga de investimentos: posição e proventos de uma corretora.
+// Sem rede e sem banco, para rodar no Node dos testes.
+import { dia } from "./nucleo.mjs";
+
+const centavos = (v) => Math.round(Number(v) * 100);
+const limpo = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toUpperCase().replace(/\s+/g, " ").trim();
+const DIAS_DE_FOLGA = 5;
+
+// ---------------------------------------------------------------- proventos
+
+const TICKER = "([A-Z]{4}\\d{1,2}B?)";
+// Os padrões do extrato em Excel (rico_extrato_conta.py) e mais dois: o JCP e o
+// reembolso do aluguel, que vem com o ISIN no lugar do ticker.
+const PADROES = [
+  [new RegExp(`^RENDIMENTOS? DE CLIENTES ${TICKER} S/ ?([\\d.,]+)`), "reit_income"],
+  [new RegExp(`^DIVIDENDOS? DE CLIENTES ${TICKER} S/ ?([\\d.,]+)`), "dividend"],
+  [new RegExp(`^JUROS S/ ?CAPITAL DE CLIENTES ${TICKER} S/ ?([\\d.,]+)`), "jcp"],
+  [new RegExp(`^RENDIMENTOS? FUNDO FECHADO BALCAO ${TICKER}\\b`), "reit_income"],
+];
+const REEMBOLSO = /^CREDITO DE REEMBOLSO DE EVENTO (\w{12})\b/;
+// O que parece provento e nenhum padrão reconheceu vira aviso, não some.
+const PARECE = /RENDIMENTO|DIVIDENDO|JUROS S\/|AMORTIZA|REEMBOLSO DE EVENTO/;
+
+/** Ticker do ISIN de ação ON, PN e de cota de fundo. Outro tipo: null. */
+export function tickerDoIsin(isin) {
+  const m = /^BR([A-Z]{4})(ACNOR|ACNPR|CTF)/.exec(isin);
+  return m ? m[1] + { ACNOR: "3", ACNPR: "4", CTF: "11" }[m[2]] : null;
+}
+
+/** Cotas são inteiras: ponto e vírgula só separam milhar. */
+const cotas = (s) => Number(s.replace(/[.,]/g, "")) || null;
+
+/** Provento da linha do extrato, "?" se parece um e não foi lido, ou null. */
+export function lerProvento(t) {
+  if (!(Number(t.amount) > 0) || t.status === "PENDING") return null;
+  const texto = limpo(t.description);
+  const base = { externalId: t.id, data: dia(t.date), total: centavos(t.amount) / 100 };
+  for (const [re, tipo] of PADROES) {
+    const m = re.exec(texto);
+    if (m) return { ...base, ticker: m[1], tipo, quantidade: m[2] ? cotas(m[2]) : null };
+  }
+  const isin = REEMBOLSO.exec(texto)?.[1];
+  const ticker = isin && tickerDoIsin(isin);
+  if (ticker) return { ...base, ticker, tipo: "lending_reimbursement", quantidade: null };
+  // Amortização de título público devolve principal: não é provento.
+  return PARECE.test(texto) && !/TESOURO DIRETO/.test(texto) ? "?" : null;
+}
+
+// Mesma equivalência de common._tipo_canonico_sql.
+const canonico = (tipo) => tipo === "lending_reimbursement" ? "reit_income" : tipo;
+const distancia = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+
+/**
+ * Separa o que a corretora pagou em `novos` (vão para dividends) e `conhecidos`
+ * (o app já tem, por outra fonte). Cada linha do app casa uma vez só: dois
+ * créditos iguais no mesmo dia são dois proventos.
+ *
+ * existentes: linhas de dividends {id, ticker, tipo, data, total}
+ * vistos: ids da Pluggy já decididos em outra noite, para não voltar a gravar o
+ * que o usuário apagou.
+ */
+export function planejarProventos({ transacoes, existentes, vistos, ativos }) {
+  const jaVistos = new Set(vistos.map((v) => v.external_id));
+  const usados = new Set(vistos.map((v) => v.dividend_id).filter(Boolean));
+  const novos = [], conhecidos = [], semAtivo = [], naoLidos = [];
+  const lidos = [];
+  for (const t of transacoes) {
+    const p = lerProvento(t);
+    if (p === "?") naoLidos.push({ data: dia(t.date), descricao: t.description });
+    else if (p) lidos.push(p);
+  }
+  lidos.sort((a, b) => a.data.localeCompare(b.data) || a.externalId.localeCompare(b.externalId));
+  const pendentes = lidos.filter((p) => !jaVistos.has(p.externalId));
+  // Primeiro todas as datas exatas; só depois as próximas. Senão um pagamento
+  // tomaria a linha do vizinho.
+  for (const folga of [0, DIAS_DE_FOLGA]) {
+    for (const p of pendentes) {
+      if (p.dividendId) continue;
+      const achado = existentes
+        .filter((x) => !usados.has(x.id) && x.ticker === p.ticker && canonico(x.tipo) === canonico(p.tipo)
+          && centavos(x.total) === centavos(p.total) && distancia(x.data, p.data) <= folga)
+        .sort((a, b) => distancia(a.data, p.data) - distancia(b.data, p.data))[0];
+      if (achado) { p.dividendId = achado.id; usados.add(achado.id); }
+    }
+  }
+  for (const p of pendentes) {
+    const assetId = ativos[p.ticker];
+    if (!assetId) semAtivo.push(p);
+    else (p.dividendId ? conhecidos : novos).push({ ...p, assetId });
+  }
+  return { novos, conhecidos, semAtivo, naoLidos, lidos: lidos.length };
+}
+
+// ------------------------------------------------------------------ posição
+
+const TIPO = { STOCK: "stock", REAL_ESTATE_FUND: "fii", ETF: "etf", TREASURY: "tesouro", CDB: "fixed_income" };
+const TESOURO = [[/^(LFT|TESOURO SELIC)\b/, "TSELIC"], [/^LTN\b/, "TPRE"], [/^NTN-?B PRINC/, "TIPCA"]];
+
+/** Código do papel no app. O Tesouro vem com ISIN; aqui ele é nome e ano. */
+export function tickerDaPosicao(inv) {
+  if (inv.subtype !== "TREASURY") return String(inv.code ?? "").trim().toUpperCase();
+  const prefixo = TESOURO.find(([re]) => re.test(limpo(inv.name)))?.[1];
+  const ano = inv.dueDate && dia(inv.dueDate).slice(0, 4);
+  return prefixo && ano ? prefixo + ano : "";
+}
+
+/**
+ * Foto única da corretora: tudo numa data só, a mais recente entre os papéis.
+ * Posição zerada não entra. Papel sem cadastro no app é avisado, nunca criado.
+ *
+ * ativos: {ticker: asset_id}; mapa: {CNPJ do fundo: asset_id};
+ * emOutraCorretora: asset_ids com foto recente em outra carga do Open Finance.
+ * Esses ficam de fora: a carteira guarda uma foto por papel, e a desta corretora
+ * esconderia as cotas da outra.
+ * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
+ * daCargaAntiga: [{asset_id, ticker, tipo, data}] da carga que esta substitui. O
+ * que saiu da corretora entra zerado, senão a foto antiga ficaria valendo.
+ */
+export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, daCargaAntiga = [], fiis = [] }) {
+  const vivos = investimentos.filter((i) => i.status !== "TOTAL_WITHDRAWAL" && Number(i.quantity));
+  const data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1) ?? null;
+  const fora = new Set(emOutraCorretora), linhas = new Map(), semAtivo = [], repetidos = [];
+  for (const i of vivos) {
+    const doMapa = mapa?.[i.code], ticker = tickerDaPosicao(i);
+    const assetId = doMapa ?? ativos[ticker];
+    const tipo = doMapa ? (fiis.includes(doMapa) ? "fii" : "fundo_rf") : TIPO[i.subtype];
+    // Valor bruto, como a B3 publica.
+    const quantidade = Number(i.quantity), valor = Number(i.amount ?? i.balance);
+    const resumo = { codigo: ticker, nome: i.name, subtipo: i.subtype ?? null, quantidade, valor };
+    if (!assetId || !tipo || !Number.isFinite(valor)) { semAtivo.push(resumo); continue; }
+    if (fora.has(assetId)) { repetidos.push(resumo); continue; }
+    // Quantidade negativa é aluguel tomado: dívida, como no extrato da B3.
+    const tomado = quantidade < 0, chave = `${assetId}|${tomado}`;
+    const l = linhas.get(chave) ?? { assetId, codigo: ticker, nome: i.name, tipo, tomado, quantidade: 0, valor: 0 };
+    l.quantidade += quantidade;
+    l.valor += tomado ? -Math.abs(valor) : valor;
+    linhas.set(chave, l);
+  }
+  const presentes = new Set([...linhas.values()].map((l) => l.assetId));
+  const encerradas = daCargaAntiga
+    .filter((a) => data && a.data <= data && !presentes.has(a.asset_id) && !fora.has(a.asset_id))
+    .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,
+      tomado: false, quantidade: 0, valor: 0, preco: null }));
+  return {
+    data, semAtivo, repetidos, encerradas,
+    linhas: [...linhas.values()].map((l) => ({
+      ...l, valor: centavos(l.valor) / 100,
+      // PU do Tesouro vem da curva oficial, não daqui.
+      preco: l.tipo === "tesouro" ? null : Math.abs(l.valor / l.quantidade),
+    })),
+  };
+}

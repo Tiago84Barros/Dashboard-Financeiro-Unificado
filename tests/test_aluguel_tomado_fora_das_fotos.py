@@ -129,3 +129,14 @@ def test_curva_nao_encerra_pela_soma_com_o_tomador(custodia_b3):
         encerrados = [r.asset_id for r in conn.execute(text(sql))]
 
     assert encerrados == ["a2"]
+
+
+def test_foto_de_uma_corretora_so_nao_vira_a_carteira_do_dia(engine):
+    """A foto do Open Finance cobre uma corretora: não ancora nem compõe o mês."""
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO portfolio_position_snapshots VALUES
+              ('u', 'a2', '2026-01-15', 5, 15, NULL, 'B', 'stock', 'BRL', 'OUTRA', 0, 'open_finance', 'open_finance_x', 's5')
+        """))
+    for sql in (carteira_risco._SQL_FOTOS, carteira_atribuicao._SQL_FOTOS_VALOR):
+        assert {r.ticker for r in carteira_risco._ler(engine, sql, PERIODO)} == {"AAAA3"}

@@ -15,6 +15,7 @@ export const baseInvFixture: BaseInvest = {
   abas: [
     { id: "dashboard", rotulo: "📊 Dashboard", disponivel: true },
     { id: "historico", rotulo: "📈 Histórico", disponivel: true },
+    { id: "proventos_rico", rotulo: "🏦 Proventos Rico", disponivel: true },
     { id: "analise", rotulo: "🔍 Análise", disponivel: true,
       subabas: [
         { id: "visao_geral", rotulo: "📋 Visão Geral", disponivel: true },

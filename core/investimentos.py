@@ -490,6 +490,10 @@ _SQL_POSICOES_SNAPSHOT = """
                     --                           lido no empate
                     --   xp_consolidado       -- uma corretora
                     --   xp_positions         -- legado
+                    --   open_finance_*       -- uma corretora, carga diaria
+                    --                           (supabase_unificado/functions/
+                    --                           open-finance-carga)
+                    --   pluggy_*             -- carga anterior a ela
                     -- ELSE existe so para nao quebrar com dado antigo. Uma
                     -- origem NOVA que caia nele perde todo empate em
                     -- silencio, entao test_prioridade_fonte_snapshot.py
@@ -501,7 +505,11 @@ _SQL_POSICOES_SNAPSHOT = """
                         WHEN 'b3_posicao_detalhada' THEN 2
                         WHEN 'xp_consolidado' THEN 3
                         WHEN 'xp_positions' THEN 4
-                        ELSE 5
+                        WHEN 'open_finance_rico' THEN 5
+                        WHEN 'open_finance_xp' THEN 6
+                        WHEN 'pluggy_rico' THEN 7
+                        WHEN 'pluggy_c6' THEN 8
+                        ELSE 9
                     END,
                     pps.source_system,
                     pps.effective_source_table
@@ -730,7 +738,8 @@ _TEM_FOTO_DAS_FONTES = """
 # Carteira de hoje: com custódia, o recálculo das negociações não completa a
 # foto. A Posição da B3 consolida todas as corretoras; sem ela na lista, quem
 # só tinha a Posição recebia de volta pelo recálculo o CDB que a Movimentação
-# encerrou.
+# encerrou. O Open Finance fica fora, aqui e na curva: cada foto cobre uma
+# corretora só e nunca é a carteira inteira.
 _SQL_TEM_FOTO_DE_CUSTODIA = _TEM_FOTO_DAS_FONTES.format(
     fontes="'b3_posicao', 'b3_posicao_detalhada', 'xp_consolidado', 'xp_positions'")
 
@@ -2247,7 +2256,11 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
                         WHEN 'b3_posicao_detalhada' THEN 2
                         WHEN 'xp_consolidado' THEN 3
                         WHEN 'xp_positions' THEN 4
-                        ELSE 5
+                        WHEN 'open_finance_rico' THEN 5
+                        WHEN 'open_finance_xp' THEN 6
+                        WHEN 'pluggy_rico' THEN 7
+                        WHEN 'pluggy_c6' THEN 8
+                        ELSE 9
                     END,
                     pps.source_system,
                     pps.effective_source_table

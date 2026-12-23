@@ -1,6 +1,6 @@
 import { buscarJson, postarJson } from "@/lib/api"
 import type { ChatInfo, RespostaChat } from "@/kit/Chat"
-import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, LeituraFitIA, MacroInvest, ProventosAtivo, PosicoesInvest, ResumoRelatoriosIA, StressInvest, SubabaClasse, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
+import type { AnaliseAlertasPayload, AnaliseClassePayload, AnaliseExteriorPayload, AnaliseTesouroPayload, BaseInvest, CorrelacaoDados, DashboardInvest, DependenciasInvest, DesempenhoInvest, FiltrosProventosAtivo, HistoricoInvest, ImpostoRendaPayload, InteligenciaPayload, LeituraFitIA, MacroInvest, ProventosAtivo, PosicoesInvest, ProventosRicoPayload, ResumoRelatoriosIA, StressInvest, SubabaClasse, ValuationPortfolioPayload, VisaoGeralInvest } from "./tipos"
 
 const RAIZ = "/api/investimentos"
 
@@ -10,6 +10,7 @@ export const buscarMacro = () => buscarJson<MacroInvest>(`${RAIZ}/macro`)
 export const buscarDependencias = () => buscarJson<DependenciasInvest>(`${RAIZ}/dependencias`)
 export const buscarCorrelacao = () => buscarJson<CorrelacaoDados>(`${RAIZ}/correlacao`)
 export const buscarHistorico = () => buscarJson<HistoricoInvest>(`${RAIZ}/historico`)
+export const buscarProventosRico = () => buscarJson<ProventosRicoPayload>(`${RAIZ}/proventos-rico`)
 export const buscarAnaliseVisaoGeral = () => buscarJson<VisaoGeralInvest>(`${RAIZ}/analise/visao-geral`)
 export const buscarAnaliseDesempenho = (periodo: string, subaba?: SubabaClasse) =>
   buscarJson<DesempenhoInvest>(`${RAIZ}/analise/desempenho?${new URLSearchParams(subaba ? { periodo, subaba } : { periodo })}`)

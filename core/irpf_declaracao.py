@@ -538,7 +538,8 @@ def _discriminacao_rf(ticker: str, nome: str) -> str:
 # core.investimentos._SQL_POSICOES_SNAPSHOT (um teste prende as duas juntas).
 PRIORIDADE_FONTE = {"tesouro_direto": 0, "b3_posicao": 1,
                     "b3_posicao_detalhada": 2, "xp_consolidado": 3,
-                    "xp_positions": 4}
+                    "xp_positions": 4, "open_finance_rico": 5,
+                    "open_finance_xp": 6, "pluggy_rico": 7, "pluggy_c6": 8}
 
 
 def _ultimo_ate(posicoes: list[dict], corte: str) -> list[dict]:
