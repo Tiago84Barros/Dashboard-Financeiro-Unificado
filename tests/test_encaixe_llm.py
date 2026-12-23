@@ -17,8 +17,16 @@ def _politica(**valores):
     return nova
 
 
-def _registro(politica, versao=1):
-    return repo.Registro(id="r1", version=versao, status_gravado="COMPLETED",
+def _completa(queda):
+    """Política que passa na conclusão: só ela vale como vigente."""
+    return _politica(
+        objective="renda_passiva", time_horizon="longo", risk_profile="moderado",
+        liquidity_need="baixa", predominant_strategy="dividendos",
+        asset_class_targets={"renda_fixa": 90, "acoes_br": 10}, max_drawdown_tolerance_pct=queda)
+
+
+def _registro(politica, versao=1, status="COMPLETED"):
+    return repo.Registro(id="r1", version=versao, status_gravado=status,
                          schema_version=pol.SCHEMA_VERSION, politica=politica, entrevista=[],
                          completion_pct=100, completed_at=None, created_at=None, updated_at=None)
 
@@ -70,11 +78,31 @@ def test_composicao_com_posicao_sem_valor_nao_da_percentual():
 
 
 def test_bloco_le_a_versao_concluida(monkeypatch):
-    estado = repo.Estado(vigente=_registro(_politica(max_drawdown_tolerance_pct=20)),
-                         rascunho=_registro(_politica(max_drawdown_tolerance_pct=50), 2))
+    estado = repo.Estado(vigente=_registro(_completa(20)),
+                         rascunho=_registro(_completa(50), 2, "IN_PROGRESS"))
     monkeypatch.setattr(repo, "carregar", lambda **_k: estado)
     t = enc.bloco(CARTEIRA)
     assert tela.texto_do_teto(20.0) in t and tela.texto_do_teto(50.0) not in t
+
+
+def test_bloco_nao_usa_os_limites_da_estrategia_que_precisa_de_revisao(monkeypatch):
+    estado = repo.Estado(vigente=_registro(_completa(20), status="NEEDS_REVIEW"))
+    monkeypatch.setattr(repo, "carregar", lambda **_k: estado)
+    t = enc.bloco(CARTEIRA)
+    assert enc.ESTRATEGIA_EM_REVISAO in t and tela.texto_do_teto(20.0) not in t
+    # Ela respondeu; dizer que não respondeu seria falso.
+    assert enc.SEM_RESPOSTA not in t and "30%" in t
+
+
+@pytest.mark.parametrize("politica", [{}, {"max_drawdown_tolerance_pct": 20}])
+def test_aviso_de_cotacao_velha_acompanha_a_carteira(politica):
+    aviso = "2 cotação(ões) excedem o limite de frescor e foram marcadas como desatualizadas."
+    velha = {**CARTEIRA, "avisos_dados": [aviso]}
+    assert enc.texto(_politica(**politica), velha).count(aviso) == 1
+
+
+def test_aviso_de_cotacao_velha_chega_a_entrevista():
+    assert "cotação velha" in enc.texto_composicao({**CARTEIRA, "avisos_dados": ["cotação velha"]})
 
 
 def test_bloco_sem_estrategia_diz_que_falta(monkeypatch):
@@ -128,10 +156,7 @@ def test_contexto_da_entrevista_traz_o_que_oscila_na_carteira(monkeypatch):
 
 def test_analise_de_ativo_recebe_o_encaixe():
     from core.inteligencia_ativos import contexto
-    politica = _politica(
-        objective="renda_passiva", time_horizon="longo", risk_profile="moderado",
-        liquidity_need="baixa", predominant_strategy="dividendos",
-        asset_class_targets={"renda_fixa": 90, "acoes_br": 10}, max_drawdown_tolerance_pct=20)
+    politica = _completa(20)
     ctx = contexto.montar(_registro(politica), CARTEIRA)
     assert ctx.texto_encaixe == enc.texto(politica, CARTEIRA)
 

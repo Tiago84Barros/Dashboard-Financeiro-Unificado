@@ -19,6 +19,9 @@ SEM_RESPOSTA = ("A pessoa ainda não disse qual queda aguenta. Pergunte antes de
                 "não suponha um número.")
 SEM_ESTRATEGIA = "A pessoa ainda não concluiu a estratégia de investimento."
 ESTRATEGIA_NAO_LIDA = "A estratégia não pôde ser lida agora: não se sabe a queda que a pessoa aguenta."
+ESTRATEGIA_EM_REVISAO = (
+    "A estratégia da pessoa precisa de revisão e, até lá, não vale para a análise. Diga isso e "
+    "sugira revisá-la em Configurações. Não cite a queda nem a divisão que estavam nela.")
 CARTEIRA_NAO_LIDA = "Carteira de hoje: não pôde ser lida agora. Não compare com ela."
 CARTEIRA_DEMONSTRACAO = ("Carteira de hoje: a que está carregada é de demonstração, não é a da "
                          "pessoa. Não compare com ela.")
@@ -57,8 +60,18 @@ def _carteira_real(carteira) -> tuple[dict | None, str]:
     return lida, ""
 
 
+def _com_avisos_dos_dados(linha: str, carteira: dict) -> str:
+    """A linha da carteira com os avisos da leitura (cotação velha, posição de fora)."""
+    avisos = fluxo.avisos_da_carteira(carteira)
+    return " ".join([linha, "Avisos sobre os dados da carteira:", *avisos]) if avisos else linha
+
+
 def texto_composicao(carteira: dict) -> str:
     """Quanto da carteira de hoje oscila, sem julgar: ainda pode faltar a resposta."""
+    return _com_avisos_dos_dados(_composicao(carteira), carteira)
+
+
+def _composicao(carteira: dict) -> str:
     c = fluxo.composicao_atual(carteira)
     inicio = "Carteira de hoje, pelo que oscila (ações, FIIs, exterior, IPCA+ e prefixado): "
     if c.erro:
@@ -99,7 +112,8 @@ def _montar(politica: dict, carteira, sem_queda: str) -> str:
     else:
         r = fluxo.conta(politica, real, queda, None)
         linhas += [r["teto"], _linha("Plano (divisão da estratégia)", r["plano"]),
-                   _linha("Carteira de hoje", r["carteira"]) if real is not None else motivo]
+                   _com_avisos_dos_dados(_linha("Carteira de hoje", r["carteira"]), real)
+                   if real is not None else motivo]
     return "\n".join([*linhas, _avisos_fixos()])
 
 
@@ -115,7 +129,7 @@ def bloco(carteira=_LER) -> str:
     """O bloco com a estratégia concluída. Nunca derruba a conversa.
 
     Sem ``carteira``, lê a do app. A edição aberta fica de fora: ela só vale
-    depois de concluída, como no resto da análise.
+    depois de concluída, como no resto da análise. A que precisa de revisão também.
     """
     from core.estrategia import repositorio as repo
 
@@ -133,6 +147,8 @@ def bloco(carteira=_LER) -> str:
             sem_queda = ESTRATEGIA_NAO_LIDA
         elif estado.vigente is None:
             sem_queda = f"{SEM_ESTRATEGIA} {SEM_RESPOSTA}"
+        elif estado.vigente.status != pol.COMPLETED:
+            sem_queda = ESTRATEGIA_EM_REVISAO
         else:
             politica = estado.vigente.politica
     except Exception as exc:  # noqa: BLE001
