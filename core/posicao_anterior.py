@@ -26,6 +26,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from core.database import get_engine
+from core.mesmo_ativo import codigos_antigos
 from core.precos_medios_manuais import normalizar_ticker
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,7 @@ _SQL_LISTAR = """
     SELECT ticker, quantity, total_cost, note, updated_at
     FROM investment_opening_positions
     WHERE user_id = :uid
+    ORDER BY updated_at, ticker
 """
 
 
@@ -116,6 +118,17 @@ def salvar(user_id: str, ticker: str, quantidade: float, custo_total: float,
     with get_engine().connect() as conn:
         with conn.begin():
             garantir_tabela(conn)
+            # Linha gravada sob o código antigo do mesmo papel: sai, para a
+            # declaração nova não disputar o lugar com ela na leitura.
+            antigos = codigos_antigos(tk)
+            if antigos:
+                conn.execute(
+                    text("""
+                        DELETE FROM investment_opening_positions
+                        WHERE user_id = :uid AND ticker = ANY(:tks)
+                    """),
+                    {"uid": user_id, "tks": antigos},
+                )
             conn.execute(
                 text("""
                     INSERT INTO investment_opening_positions
@@ -142,8 +155,8 @@ def remover(user_id: str, ticker: str) -> bool:
             res = conn.execute(
                 text("""
                     DELETE FROM investment_opening_positions
-                    WHERE user_id = :uid AND ticker = :tk
+                    WHERE user_id = :uid AND ticker = ANY(:tks)
                 """),
-                {"uid": user_id, "tk": tk},
+                {"uid": user_id, "tks": [tk, *codigos_antigos(tk)]},
             )
     return bool(res.rowcount)

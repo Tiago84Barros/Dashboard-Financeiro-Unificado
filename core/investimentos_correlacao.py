@@ -21,6 +21,7 @@ from core.correlation_analysis import (
     correlacao_media_ponderada,
     intervalo_confianca_correlacao,
 )
+from core.mesmo_ativo import sql_ticker_do_ativo
 
 ICONE = "\U0001F9EC"
 TITULO = "Correlação entre ativos"
@@ -211,7 +212,7 @@ def carregar_precos_db(
         try:
             q_snap = text("""
                 SELECT
-                    a.ticker,
+                    """ + sql_ticker_do_ativo("a") + """ AS ticker,
                     pps.report_date::date AS data,
                     COALESCE(
                         NULLIF(pps.market_price, 0),
@@ -220,7 +221,7 @@ def carregar_precos_db(
                 FROM portfolio_position_snapshots pps
                 JOIN assets a ON a.id = pps.asset_id
                 WHERE pps.user_id = :uid
-                  AND a.ticker IN :tickers
+                  AND """ + sql_ticker_do_ativo("a") + """ IN :tickers
                   AND pps.report_date >= CURRENT_DATE - INTERVAL '5 years'
                   AND COALESCE(
                         NULLIF(pps.market_price, 0),

@@ -65,6 +65,7 @@ from datetime import date, timedelta
 from typing import Sequence
 
 from core.config import settings
+from core.mesmo_ativo import sql_ticker_do_ativo
 from core.user_context import user_cache_data
 
 logger = logging.getLogger(__name__)
@@ -388,7 +389,7 @@ _SQL_REF_FII = """
 """
 
 _SQL_FOTOS_VALOR = """
-    SELECT s.report_date AS data, UPPER(TRIM(a.ticker)) AS ticker,
+    SELECT s.report_date AS data, """ + sql_ticker_do_ativo("a") + """ AS ticker,
            COALESCE(s.institution, '') AS instituicao,
            COALESCE(s.asset_type, '') AS tipo,
            COALESCE(s.currency, a.currency, 'BRL') AS moeda,
