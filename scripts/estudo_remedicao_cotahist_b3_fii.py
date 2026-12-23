@@ -223,13 +223,12 @@ def ret_serie(s: pd.Series, ini, fim, taxa_aa: float = 0.0) -> float | None:
 
 # ── B3 ───────────────────────────────────────────────────────────────────────
 
-def retornos_b3(b: LeitorBase, safras: list[int], info: dict,
-                proventos: str = "desajustar") -> dict:
-    """({(id, safra): rendimentos_do_pregao}, ids) pelo motor, só com a base congelada.
+def painel_b3(b: LeitorBase, safras: list[int], info: dict,
+              proventos: str = "desajustar") -> tuple[pd.DataFrame, dict]:
+    """(diário, ids): preço, retorno total, renda e k por papel e pregão.
 
-    A chave é o id da cadeia de códigos (o código atual): as carteiras da régua
-    guardam o código atual (ISAE4, AXIA3), e o pregão antigo está no código da
-    época (TRPL4, ELET3). ``ids`` leva qualquer código ao id.
+    ``b`` só precisa de ``ler`` e ``quebras``: serve a base congelada e também
+    o leitor vivo do acompanhamento em papel (``acompanhar_ideias_papel``).
     """
     import core.b3_comparacao_estrategias as ce
     import core.carteira20_retornos as cr
@@ -326,6 +325,21 @@ def retornos_b3(b: LeitorBase, safras: list[int], info: dict,
             diario.at[i, "ret"] = np.nan
             neutras.append({"ticker": str(t), "data": str(pd.Timestamp(dq).date())})
     info["quebras_neutralizadas"] = neutras
+    return diario, ids
+
+
+def retornos_b3(b: LeitorBase, safras: list[int], info: dict,
+                proventos: str = "desajustar") -> dict:
+    """({(id, safra): rendimentos_do_pregao}, ids) pelo motor, só com a base congelada.
+
+    A chave é o id da cadeia de códigos (o código atual): as carteiras da régua
+    guardam o código atual (ISAE4, AXIA3), e o pregão antigo está no código da
+    época (TRPL4, ELET3). ``ids`` leva qualquer código ao id.
+    """
+    import core.b3_comparacao_estrategias as ce
+    from core.b3_vigencia import janela_de_vigencia
+
+    diario, ids = painel_b3(b, safras, info, proventos)
     por_id = {i: g for i, g in diario.groupby("id")}
     tol = pd.Timedelta(days=ce.TOLERANCIA_PONTA_DIAS)
 

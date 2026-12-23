@@ -295,3 +295,6 @@ local_staging/noticias/
 
 # Log de lacunas (core/lacunas) — eventos locais e consolidado para o agente
 local_staging/lacunas/
+
+# Opções lidas do COTAHIST para o acompanhamento em papel: reconstruível.
+local_staging/ideias_papel/
