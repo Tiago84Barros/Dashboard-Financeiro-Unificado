@@ -175,11 +175,20 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
     const cadastro = await tx`select id, upper(trim(ticker)) as ticker, name, class from public.assets`;
     const ativos = Object.fromEntries(cadastro.map((a: any) => [a.ticker, a.id]));
     // A carga antiga desta mesma corretora gravava como pluggy_<id>.
+    // Vale a última linha do papel em cada corretora: zerada, foi vendido lá. É
+    // a linha do papel, e não a foto inteira: o papel que está em duas sai das
+    // duas fotos, e a falta dele não prova venda.
     const outras = await tx`
-      select distinct asset_id from public.portfolio_position_snapshots
-       where user_id = ${cfg.user_id} and source_system = 'open_finance'
-         and source_table not in (${c.fonte}, ${"pluggy_" + c.id})
-         and quantity <> 0 and report_date >= ${menosDias(DIAS_FOTO_RECENTE)}`;
+      select distinct asset_id from (
+        select distinct on (corretora, asset_id) asset_id, quantity from (
+          select asset_id, quantity, report_date, source_table,
+                 regexp_replace(source_table, '^(open_finance|pluggy)_', '') as corretora
+            from public.portfolio_position_snapshots
+           where user_id = ${cfg.user_id} and source_system = 'open_finance'
+             and source_table not in (${c.fonte}, ${"pluggy_" + c.id})
+             and report_date >= ${menosDias(DIAS_FOTO_RECENTE)}) s
+         order by corretora, asset_id, report_date desc, source_table, (quantity <> 0) desc) u
+       where quantity <> 0`;
     // A última foto da B3 com o nome da corretora. Rico e XP aparecem lá com o
     // mesmo nome. Papel que também está em outra corretora fica com o total da B3.
     const daB3 = await tx`

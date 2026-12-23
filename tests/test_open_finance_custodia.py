@@ -236,6 +236,18 @@ def test_provento_que_troca_de_id_nao_entra_de_novo():
     assert p["revincular"] == [] and [x["externalId"] for x in p["novos"]] == ["novo"]
 
 
+def test_provento_casa_pelo_ticker_base_do_app():
+    from core.investimentos import _base_ticker
+    from core.mesmo_ativo import CODIGO_NA_B3
+
+    codigos = ["AAAA3", "aaaa3f ", "BBBB11F", "BBBB11", "ABCF", "TREFF", "", *CODIGO_NA_B3, *CODIGO_NA_B3.values()]
+    assert _node("return e.map(m.tickerBase)", codigos, "custodia.mjs") == [_base_ticker(t) for t in codigos]
+    # O app já tem o provento no cadastro do fracionário: não entra de novo.
+    p = _proventos([_credito("x", "2026-12-21", 5, "DIVIDENDOS DE CLIENTES AAAA3 S/ 50")],
+                   [_linha("d1", "2026-12-21", 5, "AAAA3F", "dividend")])
+    assert p["novos"] == [] and len(p["conhecidos"]) == 1
+
+
 def test_valor_ausente_nao_vira_zero_nem_venda():
     antes = [{"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "data": "2026-12-19"}]
     p = _posicao([_papel("AAAA3", 10, 100) | {"amount": None, "balance": None}], anteriores=antes)

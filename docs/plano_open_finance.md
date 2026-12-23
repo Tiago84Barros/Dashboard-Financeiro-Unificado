@@ -133,6 +133,11 @@ do dono.
    - Papel que a última Posição da B3 (com o nome da corretora) mostra também em
      outra corretora fica de fora, com o total da B3. Limite: a B3 detalhada não
      diz a corretora, então compra feita em outra depois dessa Posição não é vista.
+   - Papel que a última linha de outra corretora ligada ainda mostra com cotas também
+     fica de fora. Zerada lá, foi vendido, e a posição daqui entra.
+   - O provento casa pelo ticker-base: o fracionário e o lote padrão são o mesmo papel.
+   - A declaração de IRPF usa a foto de dezembro do Open Finance. Ela não traz o
+     custo: ele vem do extrato, e só com a mesma quantidade.
    - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
      papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes
      disso a B3 ainda pode mostrar a venda sem liquidar.

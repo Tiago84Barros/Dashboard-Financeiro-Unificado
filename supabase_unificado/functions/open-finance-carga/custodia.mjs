@@ -9,6 +9,14 @@ const limpo = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g
   .toUpperCase().replace(/\s+/g, " ").trim();
 const DIAS_DE_FOLGA = 5;
 
+// O mesmo ticker-base de core.investimentos._base_ticker: o fracionário AAAA3F e
+// AAAA3 são o mesmo papel, com dois cadastros. Um teste prende as duas regras.
+const CODIGO_NA_B3 = { PIER11: "4606422UNA" };
+export function tickerBase(ticker) {
+  const t = String(ticker ?? "").trim().toUpperCase(), unico = CODIGO_NA_B3[t] ?? t;
+  return unico.length > 4 && unico.endsWith("F") ? unico.slice(0, -1) : unico;
+}
+
 // ---------------------------------------------------------------- proventos
 
 const TICKER = "([A-Z]{4}\\d{1,2}B?)";
@@ -79,8 +87,8 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos, sumi
   const recebidos = new Set(transacoes.map((t) => t.id));
   const sumidos = sumiveis.filter((v) => !recebidos.has(v.external_id));
   const revincular = [], trocados = new Set();
-  const igual = (x, p, folga) => x.ticker === p.ticker && canonico(x.tipo) === canonico(p.tipo)
-    && centavos(x.total) === centavos(p.total) && distancia(x.data, p.data) <= folga;
+  const igual = (x, p, folga) => tickerBase(x.ticker) === tickerBase(p.ticker)
+    && canonico(x.tipo) === canonico(p.tipo) && centavos(x.total) === centavos(p.total) && distancia(x.data, p.data) <= folga;
   const maisPerto = (p) => (a, b) => distancia(a.data, p.data) - distancia(b.data, p.data);
   for (const folga of [0, DIAS_DE_FOLGA]) {
     for (const p of lidos) {
@@ -132,8 +140,8 @@ export function tickerDaPosicao(inv) {
  * ativos: {ticker: asset_id}; mapa: {CNPJ do fundo: asset_id};
  * atualizado: quando a corretora atualizou os dados. É a data da foto quando
  * tudo foi vendido e não há papel vivo para dar a data.
- * emOutraCorretora: asset_ids com foto recente em outra carga do Open Finance ou
- * que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
+ * emOutraCorretora: asset_ids com cotas na última linha de outra carga do Open
+ * Finance ou que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
  * foto por papel, e a desta corretora esconderia as cotas da outra.
  * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
  * anteriores: [{asset_id, ticker, tipo, data, saida, outra}], a última foto não zerada de cada

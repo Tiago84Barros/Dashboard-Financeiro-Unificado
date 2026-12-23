@@ -2951,6 +2951,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
             (
                 "Layout das fichas em core/irpf_declaracao.py",
                 "O IRRF que sobra em dezembro vai para a declaração",
+                "Posição de 31/12: extrato importado ou Open Finance, o mais recente de dezembro; "
+                "o custo vem do extrato com a mesma quantidade, senão fica em branco",
             ),
             "A tela só carrega, formata e explica: a declaração sai da mesma apuração mensal e "
             "não tem como divergir dela.",

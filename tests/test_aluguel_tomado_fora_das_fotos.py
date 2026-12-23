@@ -79,6 +79,19 @@ def test_irpf_custodia_de_dezembro_nao_abate_o_tomador(engine):
     ]
 
 
+def test_irpf_le_a_foto_do_open_finance(engine):
+    sql = irpf_declaracao._SQL_POSICOES.replace(
+        "EXTRACT(MONTH FROM s.report_date) = 12", "strftime('%m', s.report_date) = '12'")
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO portfolio_position_snapshots VALUES
+              ('u', 'a1', '2026-12-22', 7, 21, NULL, 'A', 'stock', 'BRL', 'CORRETORA', 0,
+               'open_finance', 'open_finance_rico', 's9')
+        """))
+        linhas = conn.execute(text(sql), {"uid": "u"}).fetchall()
+    assert [float(r.quantity) for r in linhas if r.report_date == "2026-12-22"] == [7.0]
+
+
 def _ctes_de_encerramento(sql: str) -> str:
     """Só as CTEs b3_ultima_linha e b3_encerrados, sobre uma tabela crua."""
     ini = sql.index("    b3_ultima_linha AS (")

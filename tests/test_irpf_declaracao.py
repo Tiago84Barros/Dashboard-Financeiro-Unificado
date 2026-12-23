@@ -372,3 +372,48 @@ def test_fip_ie_rotulado_dividendo_vai_para_fip_ie():
     r = rendimentos(ps, 2025, EMISSORES, MERCADO, set())
     assert r["fip_ie"]["total"] == Decimal("300.00")
     assert r["dividendos"]["total"] == Decimal("0.00")
+
+
+def test_foto_do_open_finance_entra_com_o_custo_do_extrato():
+    from core.irpf_declaracao import _ultimo_ate, completar_open_finance
+
+    def dezembro(*posicoes):
+        return {p["ticker"]: p for p in _ultimo_ate(completar_open_finance(list(posicoes)), "2026-12-31")}
+
+    banco = {"fonte": "open_finance_rico", "investido": None}
+    # Mesma quantidade: duas contas do extrato somam, e a leitura sem custo é pulada.
+    p = dezembro(
+        _pos("2026-12-10", "TIPCA2035", 1000, "xp_consolidado", qtd=1, nome="Tesouro"),
+        _pos("2026-12-10", "TIPCA2035", 2000, "xp_consolidado", qtd=2, nome="Tesouro"),
+        _pos("2026-12-19", "TIPCA2035", None, "b3_posicao", qtd=3, nome="Tesouro"),
+        _pos("2026-12-22", "TIPCA2035", qtd=3, tipo="fixed_income", **banco))["TIPCA2035"]
+    assert (p["fonte"], p["investido"], p["tipo"], p["nome"]) == (
+        "open_finance_rico", 3000, "tesouro", "Tesouro")
+    # Outra quantidade, mesmo que uma leitura mais velha bata: custo a informar.
+    p = dezembro(
+        _pos("2026-12-01", "TIPCA2035", 1000, "b3_posicao_detalhada", qtd=3),
+        _pos("2026-12-19", "TIPCA2035", 1500, "b3_posicao_detalhada", qtd=4),
+        _pos("2026-12-22", "TIPCA2035", qtd=3, **banco))
+    assert p["TIPCA2035"]["investido"] is None
+    # Extrato posterior à foto não a completa, e vence por ser mais novo.
+    p = dezembro(_pos("2026-12-22", "TIPCA2035", qtd=3, **banco),
+                 _pos("2026-12-31", "TIPCA2035", 900, "xp_consolidado", qtd=3))
+    assert p["TIPCA2035"]["fonte"] == "xp_consolidado"
+    # Zerado na corretora: foi vendido, e a foto antiga não volta.
+    assert dezembro(_pos("2026-12-19", "TIPCA2035", 1000, "b3_posicao_detalhada", qtd=3),
+                    _pos("2026-12-22", "TIPCA2035", qtd=0, **banco)) == {}
+
+
+def test_fip_com_dois_codigos_sai_uma_vez_como_fip():
+    from core.irpf_declaracao import completar_open_finance
+
+    pos = completar_open_finance([
+        _pos("2025-12-31", "4606422UNA", 300, "xp_consolidado", ativo="b3", tipo="fundo_rf", qtd=3,
+             nome="FUNDO DE INVESTIMENTO EM PARTICIPACOES EM INFRAESTRUTURA"),
+        _pos("2026-12-19", "4606422UNA", 300, "b3_posicao", ativo="b3", tipo="fundo_rf", qtd=3,
+             nome="FUNDO DE INVESTIMENTO EM PARTICIPACOES EM INFRAESTRUTURA"),
+        _pos("2026-12-22", "PIER11", None, "open_finance_rico", ativo="rico", tipo="fii", qtd=3,
+             nome="PIER11 - FIP INFRA")])
+    bens = bens_posicao_consolidada([p for p in pos if p["tipo"] == "fundo_rf"], 2026, {})
+    assert len(pos) == 3 and [b["ticker"] for b in bens] == ["4606422UNA"]
+    assert bens[0]["situacao_atual"] == Decimal("300.00")

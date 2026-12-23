@@ -1551,7 +1551,7 @@
             {
               "nome": "Declaração IRPF",
               "resumo": "Fichas da declaração prontas para digitar",
-              "explicacao": "Só com um ano escolhido, com o título 'Declaração IRPF {ano + 1}'. As fichas do programa da Receita, na ordem e com o nome de cada linha, marcando o que você precisa digitar.",
+              "explicacao": "Só com um ano escolhido, com o título 'Declaração IRPF {ano + 1}'. As fichas do programa da Receita, na ordem e com o nome de cada linha, marcando o que você precisa digitar. A posição de 31/12 vem da foto mais recente de dezembro, do extrato importado ou do Open Finance; o Open Finance não informa o custo, que vem do último extrato com a mesma quantidade ou fica em branco para você preencher.",
               "so_admin": false,
               "filhos": [
                 {

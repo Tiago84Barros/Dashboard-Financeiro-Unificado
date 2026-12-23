@@ -36,6 +36,7 @@ from typing import Any
 
 from core.fii_ticker import e_ticker_fii
 from core.ir_renda_variavel import _TICKER_B3, ALIQUOTA, _base, ler_cnpj_emissores
+from core.mesmo_ativo import CODIGO_NA_B3, codigo_unico
 
 logger = logging.getLogger(__name__)
 
@@ -567,9 +568,56 @@ def _ultimo_ate(posicoes: list[dict], corte: str) -> list[dict]:
         if ativo(p) not in vence or ordem(p) > ordem(vence[ativo(p)]):
             vence[ativo(p)] = p
     # Todas as linhas do ativo na fonte e data vencedoras (custódia em duas
-    # contas da mesma origem soma).
+    # contas da mesma origem soma). Linha zerada é o papel vendido: vence a foto
+    # antiga e não é bem.
     return [p for p in vigentes
-            if (ordem(p), p.get("fonte")) == (ordem(vence[ativo(p)]), vence[ativo(p)].get("fonte"))]
+            if _d(p["quantidade"]) != 0
+            and (ordem(p), p.get("fonte")) == (ordem(vence[ativo(p)]), vence[ativo(p)].get("fonte"))]
+
+
+def completar_open_finance(posicoes: list[dict]) -> list[dict]:
+    """Completa a foto do Open Finance com o que só o extrato informa.
+
+    Ela diz quantas cotas há, mas não quanto custaram, e chama de FII o FIP
+    negociado em bolsa. O nome e o tipo vêm da última linha do extrato (B3, XP)
+    até a data da foto. O custo também, só com a mesma quantidade: com outra,
+    houve compra ou venda no meio e ele fica ``None``, para a tela pedir.
+
+    Papel com dois códigos (``core.mesmo_ativo``) fica com o da B3, senão o
+    mesmo bem sairia duas vezes.
+    """
+    def do_banco(p: dict) -> bool:
+        return str(p.get("fonte") or "").startswith(("open_finance_", "pluggy_"))
+
+    saida = []
+    for p in posicoes:
+        t = codigo_unico(p["ticker"])
+        # Sem ``ativo``, a identidade é o ticker: são dois cadastros do mesmo bem.
+        saida.append({**p, "ticker": t, "ativo": None}
+                     if t in CODIGO_NA_B3.values() else dict(p))
+    # Uma leitura por ticker, data e fonte: duas contas da mesma origem somam.
+    leituras: dict[tuple, list[dict]] = defaultdict(list)
+    for p in saida:
+        if not do_banco(p):
+            leituras[(p["ticker"], str(p["data"])[:10], p.get("fonte"))].append(p)
+    for p in saida:
+        if not do_banco(p):
+            continue
+        antes = sorted((k for k in leituras if k[0] == p["ticker"] and k[1] <= str(p["data"])[:10]),
+                       key=lambda k: (k[1], -PRIORIDADE_FONTE.get(k[2], 9)), reverse=True)
+        if not antes:
+            continue
+        ref = leituras[antes[0]][0]
+        p["nome"], p["tipo"] = ref.get("nome") or p.get("nome"), ref["tipo"]
+        # Volta enquanto a quantidade é a mesma, até a leitura que traz o custo.
+        for k in antes:
+            linhas = leituras[k]
+            if (p.get("investido") is not None
+                    or sum(_d(e["quantidade"]) for e in linhas) != _d(p["quantidade"])):
+                break
+            if all(e.get("investido") is not None for e in linhas):
+                p["investido"] = sum(_d(e["investido"]) for e in linhas)
+    return saida
 
 
 def _custo_posicao(p: dict | None) -> Decimal | None:
@@ -804,7 +852,7 @@ _SQL_POSICOES = """
     FROM portfolio_position_snapshots s
     JOIN assets a ON a.id = s.asset_id
     WHERE s.user_id = :uid
-      AND s.source_system = 'app4'
+      AND s.source_system IN ('app4', 'open_finance')
       AND EXTRACT(MONTH FROM s.report_date) = 12
       AND COALESCE(s.currency, 'BRL') = 'BRL'
       -- Aluguel tomado (BTC Tomador) é devido, não bem: somado, abateria a
@@ -860,10 +908,10 @@ def carregar_insumos(engine, user_id: str) -> dict:
         "eventos": eventos,
         "proventos": [{"data": r[0], "ticker": r[1], "tipo": r[2], "valor": r[3],
                        "nome": r[4]} for r in prov or []],
-        "posicoes": [{"data": r[0], "ticker": r[1], "nome": r[2], "tipo": r[3],
-                      "quantidade": r[4], "investido": r[5], "instituicao": r[6],
-                      "fonte": r[7], "ativo": r[8]}
-                     for r in pos or []],
+        "posicoes": completar_open_finance([
+            {"data": r[0], "ticker": r[1], "nome": r[2], "tipo": r[3],
+             "quantidade": r[4], "investido": r[5], "instituicao": r[6],
+             "fonte": r[7], "ativo": r[8]} for r in pos or []]),
         "mercado": mercado,
         "nomes_fii": {r[0]: r[2] or "" for r in fiis or []},
         "etfs": etfs,
