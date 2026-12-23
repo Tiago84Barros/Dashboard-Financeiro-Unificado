@@ -3096,6 +3096,9 @@ def render() -> None:
     for aviso in carteira.get("avisos_dados", []):
         aviso_lacuna(str(aviso), codigo="tela.investimentos.aviso_dados_carteira")
 
+    for aviso in carteira.get("avisos_codigos_repetidos", []):
+        st.caption(f"⚠️ {aviso}")
+
     # ── Header ────────────────────────────────────────────────────────────────
     _fonte = carteira.get("data_source", "mock")
     _fonte_label = (

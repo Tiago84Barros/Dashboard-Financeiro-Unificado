@@ -1934,6 +1934,9 @@ def render() -> None:
                     + ", ".join(fora_do_total) + ".")
         st.caption(f"⚠️ {mensagem}")
         aviso_lacuna(mensagem, codigo="patrimonio.sem_cambio")
+    # Um papel com dois códigos infla o total: a tela pede a conferência.
+    for aviso in carteira.get("avisos_codigos_repetidos", []):
+        st.caption(f"⚠️ {aviso}")
     # ══════════════════════════════════════════════════════════════════════════
     # BLOCO 0 — Leitura do mês
     # ══════════════════════════════════════════════════════════════════════════
