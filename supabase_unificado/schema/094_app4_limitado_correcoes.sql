@@ -1,0 +1,189 @@
+-- ============================================================
+-- 094_app4_limitado_correcoes.sql
+-- Permite ao papel app4_limitado corrigir CATEGORIA e DESCRIÇÃO de
+-- lançamentos, com histórico e desfazer.
+--
+-- Pré-requisito: o papel app4_limitado já existe (migração
+-- seguranca_papel_app4_limitado, aplicada em 23/12). Sem ele, este arquivo
+-- falha e nada muda.
+--
+-- Aplicar só depois de aprovado. Rodar o arquivo INTEIRO, como postgres.
+-- Volta atrás: rollback/094_app4_limitado_correcoes_rollback.sql
+-- (092 e 093 estão reservados pelo PR #934.)
+-- ============================================================
+
+BEGIN;
+
+SET LOCAL lock_timeout = '5s';
+
+-- ── 1. Histórico ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.historico_correcoes (
+    id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    tabela        TEXT        NOT NULL,
+    linha_id      UUID        NOT NULL,
+    coluna        TEXT        NOT NULL,
+    valor_antigo  TEXT,
+    valor_novo    TEXT,
+    usuario       TEXT        NOT NULL,
+    criado_em     TIMESTAMPTZ NOT NULL,
+    transacao     BIGINT      NOT NULL
+);
+
+COMMENT ON TABLE public.historico_correcoes IS
+    'Uma linha por coluna de categoria/descrição alterada. Contém texto de lançamentos.';
+
+CREATE INDEX IF NOT EXISTS idx_historico_correcoes_linha
+ON public.historico_correcoes (tabela, linha_id, criado_em DESC);
+
+-- Os default privileges dão acesso a anon/authenticated em tabela nova.
+ALTER TABLE public.historico_correcoes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.historico_correcoes FROM PUBLIC, anon, authenticated, app4_limitado;
+GRANT SELECT, INSERT ON TABLE public.historico_correcoes TO app4_limitado;
+
+-- ── 2. Autor, data e id não são escolhidos por quem insere ───
+CREATE OR REPLACE FUNCTION public.historico_correcoes_carimbar()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    NEW.id := gen_random_uuid();
+    -- Papel assumido por SET ROLE (é o que a API REST faz); sem ele, o login.
+    -- current_user não serve: dentro do trigger abaixo ele é o dono da função.
+    NEW.usuario := COALESCE(NULLIF(current_setting('role', true), 'none'), session_user::text);
+    NEW.criado_em := clock_timestamp();
+    NEW.transacao := txid_current();
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER historico_correcoes_carimbar
+BEFORE INSERT ON public.historico_correcoes
+FOR EACH ROW EXECUTE FUNCTION public.historico_correcoes_carimbar();
+
+-- ── 3. Registro automático das correções ─────────────────────
+-- SECURITY DEFINER: quem atualiza pelo app não precisa de permissão no
+-- histórico, e o registro nunca faz a edição do app falhar por permissão.
+CREATE OR REPLACE FUNCTION public.registrar_correcao()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    col TEXT;
+    antes TEXT;
+    depois TEXT;
+BEGIN
+    FOREACH col IN ARRAY TG_ARGV LOOP
+        antes := to_jsonb(OLD) ->> col;
+        depois := to_jsonb(NEW) ->> col;
+        IF antes IS DISTINCT FROM depois THEN
+            INSERT INTO public.historico_correcoes
+                (tabela, linha_id, coluna, valor_antigo, valor_novo)
+            VALUES (TG_TABLE_NAME, NEW.id, col, antes, depois);
+        END IF;
+    END LOOP;
+    RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER registrar_correcao
+AFTER UPDATE OF category_id, description
+ON public.transactions
+FOR EACH ROW EXECUTE FUNCTION public.registrar_correcao('category_id', 'description');
+
+CREATE OR REPLACE TRIGGER registrar_correcao
+AFTER UPDATE OF categoria_id, categoria_confirmada_id, categoria_sugerida_texto,
+                descricao_original, descricao_normalizada
+ON public.bank_statement_movements
+FOR EACH ROW EXECUTE FUNCTION public.registrar_correcao(
+    'categoria_id', 'categoria_confirmada_id', 'categoria_sugerida_texto',
+    'descricao_original', 'descricao_normalizada');
+
+CREATE OR REPLACE TRIGGER registrar_correcao
+AFTER UPDATE OF categoria, descricao
+ON public.pj_lancamentos
+FOR EACH ROW EXECUTE FUNCTION public.registrar_correcao('categoria', 'descricao');
+
+-- ── 4. Desfazer em um passo ──────────────────────────────────
+-- Recebe o id de qualquer linha do histórico e devolve TODAS as colunas que
+-- mudaram junto com ela (mesma linha, mesma transação). Recusa se o valor
+-- atual já não é o que a correção gravou. O próprio desfazer fica no histórico.
+CREATE OR REPLACE FUNCTION public.desfazer_correcao(p_historico_id UUID)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    alvo public.historico_correcoes%ROWTYPE;
+    item public.historico_correcoes%ROWTYPE;
+    tipo TEXT;
+    atual TEXT;
+    total INTEGER := 0;
+BEGIN
+    SELECT * INTO alvo FROM public.historico_correcoes WHERE id = p_historico_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'correcao % nao encontrada', p_historico_id;
+    END IF;
+
+    FOR item IN
+        SELECT * FROM public.historico_correcoes
+        WHERE tabela = alvo.tabela AND linha_id = alvo.linha_id
+          AND transacao = alvo.transacao
+        ORDER BY criado_em DESC
+    LOOP
+        -- Lista fechada: linha forjada no histórico não alcança outra coluna.
+        IF (item.tabela || '.' || item.coluna) <> ALL (ARRAY[
+            'transactions.category_id', 'transactions.description',
+            'bank_statement_movements.categoria_id',
+            'bank_statement_movements.categoria_confirmada_id',
+            'bank_statement_movements.categoria_sugerida_texto',
+            'bank_statement_movements.descricao_original',
+            'bank_statement_movements.descricao_normalizada',
+            'pj_lancamentos.categoria', 'pj_lancamentos.descricao'])
+        THEN
+            RAISE EXCEPTION 'coluna fora da lista: %.%', item.tabela, item.coluna;
+        END IF;
+
+        EXECUTE format('SELECT %I::text FROM public.%I WHERE id = $1 FOR UPDATE',
+                       item.coluna, item.tabela)
+            INTO atual USING item.linha_id;
+        IF atual IS DISTINCT FROM item.valor_novo THEN
+            RAISE EXCEPTION '%.% mudou depois desta correcao; nada foi desfeito',
+                item.tabela, item.coluna;
+        END IF;
+
+        SELECT format_type(a.atttypid, a.atttypmod) INTO tipo
+        FROM pg_attribute a
+        WHERE a.attrelid = format('public.%I', item.tabela)::regclass
+          AND a.attname = item.coluna;
+
+        EXECUTE format('UPDATE public.%I SET %I = CAST($1 AS %s) WHERE id = $2',
+                       item.tabela, item.coluna, tipo)
+            USING item.valor_antigo, item.linha_id;
+        total := total + 1;
+    END LOOP;
+    RETURN total;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.historico_correcoes_carimbar() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.registrar_correcao() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.desfazer_correcao(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.desfazer_correcao(UUID) TO app4_limitado;
+
+-- ── 5. UPDATE só em categoria e descrição ────────────────────
+GRANT UPDATE (category_id, description)
+    ON public.transactions TO app4_limitado;
+GRANT UPDATE (categoria_id, categoria_confirmada_id, categoria_sugerida_texto,
+              descricao_original, descricao_normalizada)
+    ON public.bank_statement_movements TO app4_limitado;
+GRANT UPDATE (categoria, descricao)
+    ON public.pj_lancamentos TO app4_limitado;
+
+-- ── 6. API REST ──────────────────────────────────────────────
+GRANT app4_limitado TO authenticator;
+
+COMMIT;

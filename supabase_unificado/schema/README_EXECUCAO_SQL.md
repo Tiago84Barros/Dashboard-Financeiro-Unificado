@@ -198,3 +198,11 @@ Conexão via SQLAlchemy (postgres / App 4)
 1. **Fase 4.4** — ETL Python: migrar dados históricos dos Apps 1, 2 e 3 para o banco unificado
 2. **Fase 4.7** — Integração com APIs externas: popular `asset_quotes` e `benchmark_quotes`
 3. **Fase 4.9** — Conectar o App 4 (Streamlit) ao banco (desativar `MOCK_MODE`)
+
+---
+
+## 094 — correções pelo papel `app4_limitado` (não aplicada)
+
+Aplicar só com aprovação. Depois rodar, nesta ordem, os dois arquivos de
+`../verificacao/`. Volta atrás: `../rollback/094_app4_limitado_correcoes_rollback.sql`.
+Roteiro do token: `docs/seguranca/token-papel-limitado.md`.
