@@ -1,13 +1,13 @@
 import { render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { chatClasseFixture, chatsDeClasse, mockarApi, tesouroFixture, tesouroPainelFixture, tesouroSemTitulosFixture } from "@/test/investimentos"
+import { chatClasseFixture, chatsDeClasse, desempenhoFixture, mockarApi, tesouroFixture, tesouroPainelFixture, tesouroSemTitulosFixture } from "@/test/investimentos"
 import { AnaliseTesouro } from "./AnaliseTesouro"
 
 beforeEach(() => { window.location.hash = "#/investimentos?aba=analise&subaba=tesouro" })
 afterEach(() => vi.unstubAllGlobals())
 
 const montar = (corpo: unknown = tesouroFixture, status: Record<string, number> = {}) => {
-  mockarApi({ tesouro: corpo, ...chatsDeClasse }, status)
+  mockarApi({ tesouro: corpo, desempenho: desempenhoFixture, ...chatsDeClasse }, status)
   return render(<AnaliseTesouro />)
 }
 
@@ -33,6 +33,8 @@ describe("Análise › Tesouro", () => {
       expect(card).toHaveTextContent(k.titulo)
       expect(card).toHaveTextContent(k.valor)
     }
+    // o desempenho tem busca própria: espera chegar, para o único alerta ser o da marcação
+    await screen.findByText(desempenhoFixture.rodape)
     expect(screen.getByRole("alert")).toHaveTextContent("Sem o Extrato Analítico não há marcação.")
     expect(screen.queryByTestId("painel-venda")).not.toBeInTheDocument()
   })
