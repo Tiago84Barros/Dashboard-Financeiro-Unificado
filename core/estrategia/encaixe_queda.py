@@ -59,6 +59,7 @@ AVISO_SEM_HISTORICO = "Há ativo de classe sem histórico medido: a conta está 
 AVISO_SEM_VALOR = "Há posição sem valor conhecido: a conta está incompleta."
 AVISO_NA_CURVA = ("CDB, LCI e LCA não mostram queda no dia a dia, mas vender antes do "
                   "prazo pode dar perda ou nem ser possível.")
+MOTIVO_SEM_SABER = "Não dá para dizer se cabe sem saber mais sobre parte do dinheiro."
 AVISO_NAO_RECOMENDA = ("Isto não é uma recomendação de compra ou venda. É o que já aconteceu "
                        "com índices de mercado.")
 AVISO_FORA_DA_CONTA = ("A reserva de emergência e o dinheiro com data marcada ficam fora "
@@ -69,7 +70,11 @@ AVISOS_FIXOS = (AVISO_PASSADO, AVISO_NAO_RECOMENDA, AVISO_FORA_DA_CONTA)
 
 @dataclass(frozen=True)
 class Composicao:
-    """Divisão do dinheiro pelo que importa aqui. Percentuais do total."""
+    """Divisão do dinheiro pelo que importa aqui. Percentuais do total.
+
+    Com ``sem_valor`` o total é só o do que foi lido, e nenhum percentual vale
+    para a carteira inteira: ``avaliar`` não os devolve.
+    """
     calmo_pct: float = 0.0
     oscila_pct: float = 0.0
     desconhecido_pct: float = 0.0
@@ -218,7 +223,7 @@ def avaliar(queda_tolerada_pct, composicao: Composicao) -> Encaixe:
     teto = teto_do_que_oscila(queda)
     certo = composicao.oscila_pct
     maximo = round(min(certo + composicao.desconhecido_pct + composicao.sem_historico_pct, 100.0), 2)
-    sem_medida = composicao.sem_historico_pct > 0 or composicao.sem_valor
+    sem_medida = composicao.sem_historico_pct > 0
 
     avisos = list(composicao.avisos)
     if composicao.desconhecido_pct > 0:
@@ -231,13 +236,18 @@ def avaliar(queda_tolerada_pct, composicao: Composicao) -> Encaixe:
         avisos.append(AVISO_CONCENTRACAO)
     avisos.append(AVISO_PASSADO)
 
+    if composicao.sem_valor:
+        # Falta parte do total: nem o "pelo menos" vale, porque o que falta pode
+        # aumentar o total e diminuir a fatia que oscila.
+        return Encaixe(INDEFINIDO, MOTIVO_SEM_SABER, queda_tolerada_pct=queda, teto_pct=teto,
+                       incompleto=True, avisos=tuple(avisos))
     if certo > teto + _EPS:
         situacao = PASSA
         piso = "Pelo menos " if maximo > certo else ""
         motivo = f"{piso}{numero(certo)}% oscila, acima dos {numero(teto)}% que combinam com essa queda."
     elif sem_medida or maximo > teto + _EPS:
         situacao = INDEFINIDO
-        motivo = "Não dá para dizer se cabe sem saber mais sobre parte do dinheiro."
+        motivo = MOTIVO_SEM_SABER
     else:
         situacao = CABE
         motivo = f"No máximo {numero(maximo)}% oscila, dentro dos {numero(teto)}% que combinam com essa queda."

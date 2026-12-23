@@ -40,8 +40,7 @@ def texto_do_teto(queda_pct: float | None) -> str | None:
 def texto_da_queda(encaixe: eq.Encaixe) -> str | None:
     """O que já caiu a fatia que a pessoa tem. Faixa, quando falta identificar parte."""
     menor, maior = encaixe.queda_passada, encaixe.queda_passada_max
-    # Com posição sem valor, o percentual é só do que foi lido, não da carteira.
-    if menor is None or maior is None or eq.AVISO_SEM_VALOR in encaixe.avisos:
+    if menor is None or maior is None:
         return None
     if encaixe.oscila_max_pct == encaixe.oscila_pct:
         return (f"Com {eq.numero(encaixe.oscila_pct)}% no que oscila, a queda já chegou a "

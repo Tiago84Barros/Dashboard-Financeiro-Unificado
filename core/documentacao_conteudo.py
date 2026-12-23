@@ -2751,7 +2751,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Só avisa; não muda a divisão nem entra no portão. A conta "
                 "(encaixe_queda.py) usa o maior tombo já visto no Brasil e em "
                 "22 mercados; renda fixa que o app não reconhece nunca conta como segura, "
-                "e posição sem valor (dólar sem cotação) deixa a conta incompleta",
+                "e posição sem valor (dólar sem cotação) deixa a carteira sem comparação",
             ),
             "Análise sem a estratégia do usuário seria genérica e pareceria pessoal. Sem "
             "conseguir ler a política, não há premissa para a análise usar — por isso a falha "

@@ -153,6 +153,17 @@ def test_posicao_excluida_da_leitura_deixa_a_conta_incompleta():
     assert eq.AVISO_SEM_VALOR in r.avisos
 
 
+def test_posicao_sem_valor_impede_afirmar_que_passa():
+    """30% do que foi lido pode ser bem menos da carteira inteira: não é um mínimo."""
+    r = eq.avaliar(20, eq.composicao_da_carteira([
+        _pos("Ações BR", "Empresa", 30), _pos("Tesouro Direto", "Tesouro Selic 2029", 70),
+        _pos("Tesouro Direto", "Tesouro Selic 2031", None)]))
+    assert r.situacao == eq.INDEFINIDO and r.incompleto
+    assert (r.oscila_pct, r.oscila_max_pct, r.excesso_pp) == (None, None, None)
+    assert (r.queda_passada, r.queda_passada_max) == (None, None)
+    assert "30%" not in r.motivo and eq.AVISO_SEM_VALOR in r.avisos
+
+
 def test_cdb_leva_o_aviso_de_venda_antes_do_prazo():
     comp = eq.composicao_da_carteira([_pos("Renda Fixa", "CDB Banco X 110% CDI", 100)])
     assert any("antes do prazo" in a for a in comp.avisos)
