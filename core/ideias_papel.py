@@ -86,10 +86,9 @@ def terceira_sexta(ano: int, mes: int) -> pd.Timestamp:
 
 # ── D1 e C3 ──────────────────────────────────────────────────────────────────
 
-def qualidade(d: Dados, t: pd.Timestamp) -> pd.DataFrame:
-    """Papéis aprovados no teste de qualidade em ``t``: índice id; roe, setor."""
+def _papel_por_empresa(d: Dados, t: pd.Timestamp, grupos) -> dict:
+    """O papel mais negociado de cada empresa que passa no piso de liquidez."""
     lt = d.liq.loc[t]
-    grupos = {c: g for c, g in d.balancos.groupby("cd_cvm")}
     melhor: dict = {}
     for i in lt.index[lt >= PISO_LIQUIDEZ]:
         if not PAPEL_OK.match(i):
@@ -97,8 +96,28 @@ def qualidade(d: Dados, t: pd.Timestamp) -> pd.DataFrame:
         c = d.codigo_cvm(i)
         if c in grupos and (c not in melhor or lt[i] > lt[melhor[c]]):
             melhor[c] = i
+    return melhor
+
+
+def reapresentados(d: Dados, t: pd.Timestamp) -> list[str]:
+    """Papéis líquidos cujo balanço usado em ``t`` foi reapresentado depois de ``t``.
+
+    O armazém guarda só os números da última versão entregue à CVM (``ult``), e a
+    primeira não está em lugar nenhum. Trocar ``disp`` pela última data não
+    resolve: o balanço some, a empresa passa a ser julgada por anos mais velhos e
+    a carteira muda por isso. Fica a regra do estudo, e quem está nessa situação
+    é nomeado no registro.
+    """
+    grupos = {c: g for c, g in d.balancos.groupby("cd_cvm")}
+    return sorted(i for c, i in _papel_por_empresa(d, t, grupos).items()
+                  if (grupos[c][grupos[c]["disp"] < t].tail(3)["ult"] >= t).any())
+
+
+def qualidade(d: Dados, t: pd.Timestamp) -> pd.DataFrame:
+    """Papéis aprovados no teste de qualidade em ``t``: índice id; roe, setor."""
+    grupos = {c: g for c, g in d.balancos.groupby("cd_cvm")}
     saida = {}
-    for c, i in melhor.items():
+    for c, i in _papel_por_empresa(d, t, grupos).items():
         g = grupos[c]
         g = g[g["disp"] < t].tail(3)
         if len(g) < 3 or g["year"].iloc[-1] < t.year - 2 \
@@ -108,7 +127,7 @@ def qualidade(d: Dados, t: pd.Timestamp) -> pd.DataFrame:
         if not ((g["net_income"] > 0).all() and (g["equity"] > 0).all() and roe.mean() >= 0.12):
             continue
         if not d.financeira(c) and not (
-                g["operating_cash_flow"].sum() > 0
+                g["operating_cash_flow"].sum(min_count=3) > 0   # faltou um ano: não aprova
                 and g["total_liabilities"].iloc[-1] / g["total_assets"].iloc[-1] <= 0.70):
             continue
         saida[i] = (roe.mean(), d.setor(c))
@@ -257,15 +276,36 @@ def formar_c5(d: Dados, o: Opcoes, t0: pd.Timestamp) -> dict | None:
     return {"venc": venc, "itens": itens if len(cesta) >= MIN_C5 else []}
 
 
+def saltos_sem_evento(d: Dados) -> pd.DataFrame:
+    """Dias em que o motor de preços parou a posição por não explicar o salto.
+
+    Neles o retorno é vazio e ``k`` é só preço anterior ÷ preço do dia. Não é
+    desdobramento nem bonificação.
+    """
+    return d.r.isna() & ((d.k - 1.0).abs() > 1e-9)
+
+
 def liquidar_c5(d: Dados, o: Opcoes, itens: list[dict], t0: pd.Timestamp,
                 t1: pd.Timestamp, venc: pd.Timestamp) -> tuple[float, list[dict]]:
-    """Ganho bruto das opções sobre o valor da carteira, e o detalhe por papel."""
+    """Ganho bruto das opções sobre o valor da carteira, e o detalhe por papel.
+
+    Papel com salto de preço sem evento no ciclo não tem como ser apurado: conta
+    o prêmio perdido (a leitura mais severa) e sai marcado para conferência.
+    """
     det, soma = [], 0.0
+    parado = saltos_sem_evento(d)
+    parado = parado.loc[(parado.index > t0) & (parado.index <= t1)].any()
     pf = d.p.loc[:t1].ffill().loc[t1]
     for it in itens:
         if not it["opcao"]:
             continue
         u = d.ids.get(it["papel"], it["papel"])
+        if parado[u]:
+            g = -it["premio"] / it["preco"]
+            soma += g
+            det.append({"papel": it["papel"], "opcao": it["opcao"], "preco_fim": float(pf[u]),
+                        "strike_fim": None, "ganho": g, "salto_sem_evento": True})
+            continue
         x = o.df[(o.df["opcao"] == it["opcao"]) & (o.df["venc"] == venc) & (o.df["data"] <= t1)]
         # o preço de exercício do arquivo já vem ajustado até o último negócio;
         # dali ao vencimento, desconta os proventos e eventos de ações
@@ -287,19 +327,26 @@ def liquidar_c5(d: Dados, o: Opcoes, itens: list[dict], t0: pd.Timestamp,
     return (soma / len(itens) * FRACAO_C5 if itens else 0.0), det
 
 
-def imposto_c5(brutos: list[float]) -> list[float]:
-    """Ganho líquido de 15%, compensando prejuízo de ciclos anteriores."""
-    saldo, out = 0.0, []
-    for z in brutos:
-        saldo += z
-        out.append(z - IR_C5 * max(saldo, 0.0))
+def imposto_c5(brutos: list[float], cdis: list[float]) -> list[float]:
+    """Ganho líquido de 15%, compensando prejuízo de ciclos anteriores.
+
+    ``brutos`` e ``cdis`` são frações da carteira no começo de cada ciclo. O
+    prejuízo é levado adiante em dinheiro, porque a carteira muda de tamanho.
+    """
+    capital, saldo, out = 1.0, 0.0, []
+    for z, cdi in zip(brutos, cdis, strict=True):
+        saldo += capital * z
+        liq = z - IR_C5 * max(saldo, 0.0) / capital
         saldo = min(saldo, 0.0)
+        capital *= 1 + cdi + liq
+        out.append(liq)
     return out
 
 
 def saltos(d: Dados, papeis, desde) -> list[dict]:
     """Movimento diário grande demais em papel da carteira: conferir antes de crer."""
     cols = [i for i in dict.fromkeys(d.ids.get(p, p) for p in papeis) if i in d.r.columns]
-    x = d.r.loc[d.r.index > pd.Timestamp(desde), cols].stack()
+    r = d.r.mask(saltos_sem_evento(d), 1.0 / d.k - 1.0)     # o salto que o motor parou
+    x = r.loc[r.index > pd.Timestamp(desde), cols].stack()
     x = x[x.abs() > SALTO_SUSPEITO]
     return [{"papel": i, "data": str(t.date()), "ret": round(float(v), 4)} for (t, i), v in x.items()]

@@ -19,7 +19,7 @@ def _balancos(lucros: dict, anos=(2023, 2024, 2025)) -> pd.DataFrame:
     return pd.DataFrame([
         {"cd_cvm": c, "year": a, "net_income": x, "equity": 100.0, "operating_cash_flow": 10.0,
          "total_liabilities": 50.0, "total_assets": 150.0,
-         "disp": pd.Timestamp(a + 1, 3, 20)} for c, x in lucros.items() for a in anos])
+         "disp": pd.Timestamp(a + 1, 3, 20), "ult": pd.Timestamp(a + 1, 3, 20)} for c, x in lucros.items() for a in anos])
 
 
 def _dados(papeis: dict, **troca) -> ip.Dados:
@@ -188,8 +188,48 @@ def test_c5_desdobramento_nao_inventa_nem_apaga_ganho():
     assert det[0]["ganho"] == pytest.approx((1.0 - 0.42 - 11.0 * 0.002) / 10)
 
 
-def test_imposto_compensa_prejuizo_anterior():
-    assert ip.imposto_c5([-0.02, 0.01, 0.03]) == pytest.approx([-0.02, 0.01, 0.03 - 0.15 * 0.02])
+def test_c5_salto_sem_evento_nao_vira_desdobramento():
+    """O motor põe k ≠ 1 com retorno vazio só para a posição parar: não é evento."""
+    d = _dados_c5()
+    d.k.loc["2026-06-01", "AAAA3"], d.r.loc["2026-06-01", "AAAA3"] = 10.0, np.nan
+    d.p.loc["2026-06-01":, "AAAA3"] = 2.0                     # de 10 para 1, volta a 2
+    itens = [i for i in ip.formar_c5(d, _opcoes(), T0)["itens"] if i["papel"] == "AAAA3"]
+    _, det = ip.liquidar_c5(d, _opcoes(), itens, T0, VENC, VENC)
+    assert det[0]["ganho"] == pytest.approx(-0.042)           # sem apuração: conta o prêmio perdido
+    assert det[0]["salto_sem_evento"] is True
+    assert ip.saltos(d, ["AAAA3"], T0) == [{"papel": "AAAA3", "data": "2026-06-01", "ret": -0.9}]
+
+
+def test_imposto_compensa_prejuizo_em_dinheiro():
+    # perde 10 de 100; ganha 11% de 90 = 9,90, que ainda não cobre os 10
+    assert ip.imposto_c5([-0.10, 0.11], [0.0, 0.0]) == pytest.approx([-0.10, 0.11])
+    # com CDI de 20% o capital vai a 110: ganha 12,10 e só 2,10 pagam imposto
+    assert ip.imposto_c5([-0.10, 0.11], [0.20, 0.0]) == pytest.approx(
+        [-0.10, 0.11 - 0.15 * 2.1 / 110])
+
+
+def test_caixa_ausente_num_dos_tres_anos_nao_aprova():
+    d = _dados(BOAS)
+    d.balancos.loc[(d.balancos["cd_cvm"] == 1) & (d.balancos["year"] == 2024),
+                   "operating_cash_flow"] = np.nan
+    assert set(ip.qualidade(d, T).index) == {"BBBB3", "CCCC4"}
+
+
+def test_reapresentacao_depois_da_formacao_fica_marcada(tmp_path):
+    """Só há a última versão dos números: quem reapresentou depois vai ao registro."""
+    d = _dados(BOAS)
+
+    def reapresenta(c, ano, quando):
+        d.balancos.loc[(d.balancos["cd_cvm"] == c) & (d.balancos["year"] == ano),
+                       "ult"] = pd.Timestamp(quando)
+    reapresenta(1, 2025, "2026-05-14")                       # depois de formar: marca
+    reapresenta(2, 2025, "2026-04-10")                       # antes: o número já era público
+    assert ip.reapresentados(d, T) == ["AAAA3"]
+    assert ip.formar_d1(d, T) == ["AAAA3", "BBBB3"]          # a regra estudada não muda
+    reg = _registro(tmp_path)
+    ac.rodar_acoes(d, {}, "bruto", reg)
+    assert [x["reapresentados"] for x in reg.linhas if x["tipo"] == "carteira"] == [["AAAA3"]] * 2
+    assert "reapresentado depois da formação em AAAA3" in ac.resumo(reg, [])
 
 
 def test_terceira_sexta():

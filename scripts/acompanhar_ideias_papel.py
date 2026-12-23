@@ -147,11 +147,13 @@ def montar_dados(b, safras: list[int], leitura: str, setores: dict) -> tuple[ip.
     fita["data"] = pd.to_datetime(fita["trade_date"])
     fita["financial_volume"] = fita["financial_volume"].astype(float)
     bal = b.sql("SELECT cd_cvm, year, net_income, equity, operating_cash_flow, "
-                "total_liabilities, total_assets, first_delivered_at FROM market.cvm_dfp_anual")
+                "total_liabilities, total_assets, first_delivered_at, last_delivered_at "
+                "FROM market.cvm_dfp_anual")
     num = ["net_income", "equity", "operating_cash_flow", "total_liabilities", "total_assets"]
     bal[num] = bal[num].astype(float)
     bal["disp"] = pd.to_datetime(bal["first_delivered_at"], errors="coerce").fillna(
         pd.to_datetime(bal["year"].astype(str) + "-12-31") + pd.Timedelta(days=120))
+    bal["ult"] = pd.to_datetime(bal["last_delivered_at"], errors="coerce").fillna(bal["disp"])
     cvm, raiz = ligacao(ids, b.sql("SELECT ticker, codigo_cvm FROM market.ticker_cvm"),
                         b.sql("SELECT ticker, codigo_cvm FROM market.ticker_cvm_historico"))
     cdi = carregar_cdi()
@@ -311,7 +313,9 @@ def rodar_acoes(d: ip.Dados, refs, leitura: str, reg: Registro) -> list[str]:
     for ideia, regra in (("D1", ip.formar_d1), ("C3", ip.formar_c3)):
         for t in formacoes:
             cart = reg.carteira(ideia, leitura, t,
-                                lambda t=t, regra=regra: {"papeis": regra(d, t)})
+                                lambda t=t, regra=regra: {
+                                    "papeis": regra(d, t),
+                                    "reapresentados": ip.reapresentados(d, t)})
             for x in ip.retornos_da_safra(d, cart["papeis"], t, fins).itertuples():
                 if x.ini >= INICIO:
                     reg.resultado(ideia, leitura, x.ini, x.fim,
@@ -351,7 +355,7 @@ def rodar_opcoes(d: ip.Dados, o: ip.Opcoes, refs, leitura: str, reg: Registro,
         brutos.append(z)
         ciclos.append((t0, t1, cdi, z, det))
         alvo = venc
-    for (t0, t1, cdi, z, det), liq in zip(ciclos, ip.imposto_c5(brutos)):
+    for (t0, t1, cdi, z, det), liq in zip(ciclos, ip.imposto_c5(brutos, [c[2] for c in ciclos])):
         reg.resultado("C5", leitura, t0, t1, {"ret": cdi + liq, "cdi": cdi, "opcoes_bruto": z,
                                               **_refs(refs, t0, t1), "detalhe": det})
     return pend
@@ -394,6 +398,7 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
     out += ["", f"Com {meses} período(s), isto **não prova nada**. A primeira leitura "
             f"estatística é com {MESES_MINIMOS}, e vale a pior das duas leituras de provento.",
             "", "## Carteiras em vigor", ""]
+    conferir: list[str] = []
     for ideia in nomes:
         for leitura in LEITURAS:
             cs = [x for x in reg.linhas if x["tipo"] == "carteira" and x["ideia"] == ideia
@@ -407,8 +412,13 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
             out.append(f"- **{nomes[ideia]}** ({NOME_LEITURA[leitura]}), formada em {c['data']}"
                        + (" — registrada com atraso" if c["atrasada"] else "")
                        + f": {', '.join(itens) or 'tudo no CDI'}.")
+            if c.get("reapresentados"):
+                conferir.append(
+                    f"- {nomes[ideia]} ({NOME_LEITURA[leitura]}), {c['data']}: balanço reapresentado "
+                    f"depois da formação em {', '.join(c['reapresentados'])}. A escolha usou os "
+                    "números novos.")
     al = [x for x in reg.linhas if x["tipo"] == "alerta"]
-    out += ["", "## A conferir", ""]
+    out += ["", "## A conferir", "", *conferir]
     out += [f"- Salto de {pct(x['ret'])} em {x['papel']} no dia {x['data']} ({x['ideia']}, "
             f"{NOME_LEITURA[x['leitura']]})." for x in al]
     out += [f"- {p}" for p in pendencias]
