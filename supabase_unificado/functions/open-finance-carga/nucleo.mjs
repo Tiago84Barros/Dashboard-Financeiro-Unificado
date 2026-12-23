@@ -69,11 +69,18 @@ export function grupoDaCompra(final, descricao, compra, parcelas) {
 
 const mesDe = (iso) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
 
+/** Final do cartão escrito na descrição: core/cartao_credito.py::extract_card_final. */
+const finalDe = (descricao) => /Cart\S*\s+(\d{4})/i.exec(String(descricao ?? ""))?.[1] ?? "";
+const outroCartao = (t, l) => {
+  const f = finalDe(l.descricao);
+  return t.final.length === 4 && !!f && f !== t.final;
+};
+
 /** Grupo que outra parcela desta compra já tem no app; sem ela, o id calculado. */
 function acharGrupo(t, linhas) {
   if (!(t.parcelas > 1)) return null;
   const irmas = linhas.filter((l) => l.grupo && l.conta === "cartao" && l.chave === t.chave
-    && (!(l.parcelas > 1) || l.parcelas === t.parcelas)
+    && !outroCartao(t, l) && (!(l.parcelas > 1) || l.parcelas === t.parcelas)
     && l.parcela !== t.parcela && Math.abs(cent(l.valor) - cent(t.valor)) <= 5
     // Sem a data da compra, a parcela tem de andar junto com o mês da fatura.
     && (t.temCompra ? l.payment_date === t.compra
@@ -180,8 +187,11 @@ function distLinha(t, l) {
     const compra = Math.min(d, distDias(t.compra, l.payment_date));
     // A Pluggy data a parcela pelo ciclo; o app guarda a data da compra. Mesmo
     // nome, valor e fatura bastam. Com nome diferente, só no mesmo dia (±1).
-    if (mesmoNome(t.chave, l.chave)) return compra / 1000;
-    return compra <= 1 ? 1 + compra : null;
+    // Final diferente só desempata: a Pluggy pode mandar o do cartão físico onde
+    // a fatura CSV traz o do virtual, e recusar repetiria a compra.
+    const extra = outroCartao(t, l) ? 0.5 : 0;
+    if (mesmoNome(t.chave, l.chave)) return compra / 1000 + extra;
+    return compra <= 1 ? 1 + compra + extra : null;
   }
   // Conta a pagar ou a receber: até 3 dias do vencimento, como na conciliação
   // do extrato (JANELA_DIAS), mas longe do dia só se o nome também bater.
@@ -196,6 +206,9 @@ function distLinha(t, l) {
 function distVinculo(tolerancia) {
   return (t, v) => {
     if (v.conta !== t.conta || Math.sign(v.valor) !== Math.sign(t.valor)) return null;
+    // Mesmo valor em dias próximos não prova que é a mesma transação: o nome
+    // tem de bater. Sem isso ela entra como nova e a antiga conta em `sumidas`.
+    if (!mesmoNome(t.chave, v.nome) && !nomeContido(t.chave, v.nome ?? "")) return null;
     const dv = Math.abs(v.valor - t.valor), dd = distDias(v.data, t.data);
     return dd <= 3 && dv <= Math.abs(v.valor) * tolerancia + 0.001 ? dd + dv / 1e6 : null;
   };
@@ -236,7 +249,7 @@ function linhaCartao(t, ctx) {
   // lê o final do cartão daqui. O corte cai no nome, nunca nos rótulos.
   const fim = ` | Compra ${br(t.compra)}${t.final.length === 4 ? ` | Cartão ${t.final}` : ""} | Parcela ${rotulo}`;
   return {
-    externalId: t.id, conta: "cartao", valor: t.valor, categoria,
+    externalId: t.id, nome: t.chave, conta: "cartao", valor: t.valor, categoria,
     tipo: t.saida ? "expense" : "transfer",
     descricao: t.texto.slice(0, MAX_DESCRICAO - fim.length) + fim,
     due_date: t.vencimento, payment_date: t.compra, data: t.data,
@@ -273,7 +286,7 @@ function linhaCorrente(t, ctx) {
     categoria = t.saida ? PLUGGY[pl] ?? REVISAR : /DEVOL|ESTORNO/.test(t.chave) ? "Reembolso" : "Outros Rendimentos";
   }
   return {
-    externalId: t.id, conta: "corrente", valor: t.valor, categoria, tipo, descricao: t.texto.slice(0, MAX_DESCRICAO),
+    externalId: t.id, nome: t.chave, conta: "corrente", valor: t.valor, categoria, tipo, descricao: t.texto.slice(0, MAX_DESCRICAO),
     due_date: t.data, payment_date: null, data: t.data, parcela: null, parcelas: null, grupo: null,
   };
 }
@@ -281,7 +294,7 @@ function linhaCorrente(t, ctx) {
 /**
  * @param corrente, cartao  transações cruas da Pluggy
  * @param linhas    lançamentos do app: {id, conta, valor, due_date, payment_date, descricao, categoria, tipo, source, status, parcela, parcelas, grupo}
- * @param vinculos  o que cargas anteriores decidiram: {external_id, transaction_id, conta, data, valor}
+ * @param vinculos  o que cargas anteriores decidiram: {external_id, transaction_id, conta, data, valor, nome}
  * @param config    {corte, conferido_ate, dia_corte_fatura, dia_vencimento, max_novos}
  */
 export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [], config }) {
@@ -308,13 +321,25 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   const vinc = vinculos.map((v) => ({ ...v, valor: Number(v.valor), data: dia(v.data) }));
   const conhecidos = new Map(vinc.map((v) => [v.external_id, v]));
 
-  // Valor mudou depois de gravado (compra em dólar, por exemplo): acompanha o
-  // banco só se ninguém mexeu no valor pelo app.
+  // Valor ou data mudou depois de gravado (compra em dólar, compra que o banco
+  // redatou): acompanha o banco, campo a campo, só onde ninguém mexeu pelo app.
   const acompanhar = (t, v) => {
-    if (cent(v.valor) === cent(t.valor)) return;
+    if (cent(v.valor) === cent(t.valor) && v.data === t.data) return;
     const l = porId.get(v.transaction_id);
-    const mexe = !!l && l.source === "open_banking" && cent(l.valor) === cent(v.valor);
-    plano.atualizar.push({ externalId: t.id, transactionId: mexe ? l.id : null, valor: t.valor });
+    const campos = {};
+    if (l?.source === "open_banking") {
+      if (cent(v.valor) !== cent(t.valor) && cent(l.valor) === cent(v.valor)) campos.amount = t.valor;
+      if (v.data !== t.data) {
+        const [antes, depois] = t.conta === "cartao" ? [vencimento(v.data, config), t.vencimento] : [v.data, t.data];
+        if (l.due_date === antes && depois !== antes) campos.due_date = depois;
+        if (l.payment_date === v.data && t.compra !== v.data) {
+          campos.payment_date = t.compra;
+          const velha = ` | Compra ${br(v.data)}`;
+          if (String(l.descricao).includes(velha)) campos.description = l.descricao.replace(velha, ` | Compra ${br(t.compra)}`);
+        }
+      }
+    }
+    plano.atualizar.push({ externalId: t.id, transactionId: Object.keys(campos).length ? l.id : null, valor: t.valor, data: t.data, campos });
   };
 
   let novas = [], pendentes = 0;
@@ -340,7 +365,7 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   const revincular = (tolerancia) => {
     const feitos = casar(novas, sumidos, distVinculo(tolerancia));
     for (const [t, v] of feitos) {
-      plano.revincular.push({ de: v.external_id, para: t.id, data: t.data });
+      plano.revincular.push({ de: v.external_id, para: t.id, data: t.data, nome: t.chave });
       acompanhar(t, v);
     }
     const usados = new Set(feitos.values());
@@ -403,5 +428,5 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
 }
 
 function resumo(t) {
-  return { externalId: t.id, conta: t.conta, data: t.data, valor: t.valor };
+  return { externalId: t.id, nome: t.chave, conta: t.conta, data: t.data, valor: t.valor };
 }

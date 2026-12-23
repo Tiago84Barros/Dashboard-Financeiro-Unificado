@@ -67,7 +67,7 @@ async function gravar(tx: any, cfg: any, plano: any) {
   }
   const vinculo = (x: any, transaction_id: string | null, decisao: string) => ({
     external_id: x.externalId, user_id: cfg.user_id, transaction_id, decisao,
-    conta: x.conta, data: x.data, valor: x.valor,
+    conta: x.conta, data: x.data, valor: x.valor, nome: x.nome,
   });
   const vinculos = [
     ...plano.vincular.map((x: any) => vinculo(x, x.transactionId, "vinculada")),
@@ -95,14 +95,14 @@ async function gravar(tx: any, cfg: any, plano: any) {
              where id = ${v.transactionId} and user_id = ${cfg.user_id} and status = 'pending'`;
   }
   for (const r of plano.revincular) {
-    await tx`update open_finance.vinculos set external_id = ${r.para}, data = ${r.data} where external_id = ${r.de}`;
+    await tx`update open_finance.vinculos set external_id = ${r.para}, data = ${r.data}, nome = ${r.nome} where external_id = ${r.de}`;
   }
   for (const a of plano.atualizar) {
     if (a.transactionId) {
-      await tx`update public.transactions set amount = ${a.valor}
-               where id = ${a.transactionId} and source = 'open_banking'`;
+      await tx`update public.transactions set ${tx(a.campos)}
+               where id = ${a.transactionId} and user_id = ${cfg.user_id} and source = 'open_banking'`;
     }
-    await tx`update open_finance.vinculos set valor = ${a.valor} where external_id = ${a.externalId}`;
+    await tx`update open_finance.vinculos set valor = ${a.valor}, data = ${a.data} where external_id = ${a.externalId}`;
   }
 }
 
@@ -125,7 +125,7 @@ async function carregar(sql: any, cfg: any) {
        where t.user_id = ${cfg.user_id}
          and t.account_id in (${cfg.conta_corrente}, ${cfg.conta_cartao})
          and greatest(t.payment_date, t.due_date) >= ${menosDias(200)}`;
-    const vinculos = await tx`select external_id, transaction_id, conta, data::text, valor
+    const vinculos = await tx`select external_id, transaction_id, conta, data::text, valor, nome
                                 from open_finance.vinculos where user_id = ${cfg.user_id}`;
     // O app só cria esta tabela quando a primeira regra é salva.
     const [{ existe }] = await tx`select to_regclass('public.card_category_rules') is not null as existe`;

@@ -61,8 +61,8 @@ def _linha(id_, conta, valor, due, desc, pay=None, cat="Mercado", tipo="expense"
             "descricao": desc, "categoria": cat, "tipo": tipo, "source": source, "parcela": parcela, **mais}
 
 
-def _vinc(ext, tid, data, valor, conta="corrente"):
-    return {"external_id": ext, "transaction_id": tid, "conta": conta, "data": data, "valor": str(valor)}
+def _vinc(ext, tid, data, valor, conta="corrente", nome=""):
+    return {"external_id": ext, "transaction_id": tid, "conta": conta, "data": data, "valor": str(valor), "nome": nome}
 
 
 # ── categoria: Python e JavaScript dão a mesma resposta ─────────────────────
@@ -133,17 +133,18 @@ def test_segunda_carga_nao_repete_e_apagado_nao_volta():
 
 def test_id_trocado_pelo_banco_e_valor_ajustado():
     p = _plano(cartao=[_tx("novo", "2026-12-07", 101, "SITE")],
-               vinculos=[_vinc("velho", "1", "2026-12-06", -100, "cartao")],
+               vinculos=[_vinc("velho", "1", "2026-12-06", -100, "cartao", "SITE")],
                linhas=[_linha("1", "cartao", -100, "2027-01-10", "SITE | Compra", pay="2026-12-06")])
     assert p["inserir"] == []
-    assert p["revincular"] == [{"de": "velho", "para": "novo", "data": "2026-12-07"}]
-    assert p["atualizar"] == [{"externalId": "novo", "transactionId": "1", "valor": -101}]
+    assert p["revincular"] == [{"de": "velho", "para": "novo", "data": "2026-12-07", "nome": "SITE"}]
+    assert p["atualizar"] == [{"externalId": "novo", "transactionId": "1", "valor": -101, "data": "2026-12-07",
+                               "campos": {"amount": -101, "payment_date": "2026-12-07"}}]
 
 
 def test_valor_editado_pelo_usuario_nao_e_sobrescrito():
     p = _plano(cartao=[_tx("a", "2026-12-06", 101, "SITE")], vinculos=[_vinc("a", "1", "2026-12-06", -100, "cartao")],
                linhas=[_linha("1", "cartao", -70, "2027-01-10", "SITE", pay="2026-12-06")])
-    assert p["atualizar"] == [{"externalId": "a", "transactionId": None, "valor": -101}]
+    assert p["atualizar"] == [{"externalId": "a", "transactionId": None, "valor": -101, "data": "2026-12-06", "campos": {}}]
 
 
 # ── o que não é gasto nem renda ─────────────────────────────────────────────
@@ -382,3 +383,51 @@ def test_imposto_e_rendimento_nao_sao_aporte_nem_resgate(texto, valor, tipo, cat
     tx = _tx("a", "2026-12-22", valor, texto, "DEBIT" if valor < 0 else "CREDIT", "Fixed income")
     r = _plano(corrente=[tx])["inserir"][0]
     assert (r["tipo"], r["categoria"]) == (tipo, categoria)
+
+
+# ── id trocado, data corrigida e final do cartão ────────────────────────────
+def test_mesmo_valor_com_outro_nome_nao_e_id_trocado():
+    p = _plano(cartao=[_tx("novo", "2026-12-07", 80, "MERCEARIA Z")],
+               vinculos=[_vinc("velho", "1", "2026-12-06", -80, "cartao", "HOTEL Y")],
+               linhas=[_linha("1", "cartao", -80, "2027-01-10", "HOTEL Y | Compra 06/12/2026", pay="2026-12-06")])
+    assert p["revincular"] == [] and [x["externalId"] for x in p["inserir"]] == ["novo"]
+    assert p["contagens"]["sumidas"] == 1
+
+
+def _redatada(**linha):
+    base = {"due": "2026-12-10", "pay": "2026-12-02", "desc": "SITE | Compra 02/12/2026 | Parcela Única", **linha}
+    return _plano(cartao=[_tx("a", "2026-12-04", 80, "SITE")],
+                  vinculos=[_vinc("a", "1", "2026-12-02", -80, "cartao", "SITE")],
+                  linhas=[_linha("1", "cartao", -80, base["due"], base["desc"], pay=base["pay"], source=base.get("source", "open_banking"))])
+
+
+def test_compra_redatada_muda_de_fatura():
+    p = _redatada()
+    assert p["inserir"] == []
+    assert p["atualizar"] == [{"externalId": "a", "transactionId": "1", "valor": -80, "data": "2026-12-04", "campos": {
+        "due_date": "2027-01-10", "payment_date": "2026-12-04", "description": "SITE | Compra 04/12/2026 | Parcela Única"}}]
+
+
+def test_redatada_respeita_o_que_o_usuario_editou():
+    assert "due_date" not in _redatada(due="2027-02-10")["atualizar"][0]["campos"]
+    manual = _redatada(source="manual")["atualizar"][0]
+    assert manual["transactionId"] is None and manual["campos"] == {}
+
+
+def test_parcela_de_outro_cartao_nao_herda_o_grupo():
+    def grupo(final):
+        p = _plano(
+            cartao=[_tx("n", "2026-12-06", 50, "LOJA P", installmentNumber=2, totalInstallments=4,
+                        purchaseDate="2026-11-06", cardNumber="2222")],
+            linhas=[_linha("1", "cartao", -50, "2026-12-10", f"LOJA P | Compra 06/11/2026 | Cartão {final} | Parcela 1/4",
+                           pay="2026-11-06", parcela=1, parcelas=4, grupo="g-1")])
+        return p["inserir"][0]["grupo"]
+    assert grupo("2222") == "g-1"
+    assert grupo("1111") != "g-1"
+
+
+def test_final_do_cartao_desempata_compras_iguais():
+    linhas = [_linha(i, "cartao", -50, "2027-01-10", f"LOJA P | Compra 06/12/2026 | Cartão {f} | Parcela Única", pay="2026-12-06")
+              for i, f in (("1", "1111"), ("2", "2222"))]
+    p = _plano(cartao=[_tx("n", "2026-12-06", 50, "LOJA P", cardNumber="2222")], linhas=linhas)
+    assert [v["transactionId"] for v in p["vincular"]] == ["2"]

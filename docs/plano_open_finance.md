@@ -121,6 +121,11 @@ do dono.
      sem ele, o mesmo id que a fatura CSV daria.
    - Lançamento cancelado no app não casa com o do banco. Imposto (IOF, IR) e
      rendimento de aplicação não contam como aporte nem resgate.
+   - Id trocado pelo banco só é aceito com o mesmo nome, além do valor e da data.
+     Sem o nome, a transação entra como nova e a antiga conta em `sumidas`.
+   - Data ou valor que o banco corrige depois é acompanhado, inclusive a fatura
+     da compra, só nos campos que ninguém editou no app.
+   - Parcelas de cartões com finais diferentes nunca dividem o mesmo grupo.
    - Só conta e cartão. Investimento fica fora: a carteira tem carga própria.
    - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode
      `python scripts/gerar_regras_open_finance.py`.

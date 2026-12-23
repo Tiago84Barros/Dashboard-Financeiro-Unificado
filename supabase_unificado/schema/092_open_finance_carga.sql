@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS open_finance.vinculos (
     conta          text NOT NULL CHECK (conta IN ('corrente', 'cartao')),
     data           date NOT NULL,
     valor          numeric NOT NULL,
+    nome           text NOT NULL DEFAULT '',
     criado_em      timestamptz NOT NULL DEFAULT now()
 );
 
