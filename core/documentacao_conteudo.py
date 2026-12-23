@@ -1796,7 +1796,8 @@ FLOW_PORTFOLIO_GLOBAL = FlowSpec(
                 "Recebe os números já apurados nos painéis",
                 "Ações e FIIs da B3 chegam com os proventos publicados, mesmo com o armazém fora",
                 "Lê também a estratégia salva e a carteira de verdade: quanto de bolsa combina "
-                "com a queda tolerada (encaixe_llm.bloco()), fora da nota de confiança",
+                "com a queda tolerada (encaixe_llm.bloco()) e quanto o aporte e o tempo pesam "
+                "(aporte_tempo_llm.bloco()), fora da nota de confiança",
                 "Fica por último na tela, depois da evidência",
                 "Não substitui os painéis",
             ),
@@ -2758,6 +2759,13 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "(encaixe_queda.py) usa o maior tombo já visto no Brasil e em "
                 "22 mercados; renda fixa que o app não reconhece nunca conta como segura, "
                 "e posição sem valor (dólar sem cotação) deixa a carteira sem comparação",
+                "Logo abaixo, o painel Quanto o aporte e o tempo pesam? "
+                "(views/estrategia_aporte.py e a versão web, com os mesmos dados de "
+                "aporte_tempo_fluxo.py) projeta três cenários acima da inflação "
+                "(aporte_tempo.py) e compara aporte, tempo, custo e imposto com o que a "
+                "pessoa não controla. É conta com hipóteses, não previsão. Compara o aporte "
+                "com a sobra do mês no Controle Financeiro e fica fora da análise de cada "
+                "ativo, porque não diz nada sobre um ativo",
             ),
             "Análise sem a estratégia do usuário seria genérica e pareceria pessoal. Sem "
             "conseguir ler a política, não há premissa para a análise usar — por isso a falha "

@@ -6,6 +6,7 @@ import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, est
 import { MostraRecado, type Recado } from "@/telas/configuracoes/ui"
 import type { Tom } from "@/types"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
+import { AporteTempo } from "./AporteTempo"
 import { EncaixeQueda } from "./EncaixeQueda"
 import { EstrategiaFormulario } from "./EstrategiaFormulario"
 import {
@@ -265,6 +266,8 @@ function Conteudo({ p, ocupado, modo, setModo, acoes, erros }: {
   }
   const r = p.rascunho ?? null
   const v = p.vigente ?? null
+  // Muda quando a estratégia muda: os painéis de conta releem o que está salvo.
+  const revisao = r ? `${r.id}:${r.revisao}` : `v${v?.versao}`
   return (
     <div className="space-y-4">
       {p.situacao && <Situacao s={p.situacao} />}
@@ -285,8 +288,10 @@ function Conteudo({ p, ocupado, modo, setModo, acoes, erros }: {
         </div>
       )}
       {(r || v) && (
-        <EncaixeQueda revisao={r ? `${r.id}:${r.revisao}` : `v${v?.versao}`} ocupado={ocupado}
-                      salvar={r ? acoes.salvar : undefined} />
+        <>
+          <EncaixeQueda revisao={revisao} ocupado={ocupado} salvar={r ? acoes.salvar : undefined} />
+          <AporteTempo revisao={revisao} ocupado={ocupado} salvar={r ? acoes.salvar : undefined} />
+        </>
       )}
       {p.texto_ia && (
         <details className="rounded-md border px-3 py-2" style={{ borderColor: "var(--borda)" }}>

@@ -21,7 +21,7 @@ import logging
 from dataclasses import dataclass, field
 
 from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
-from core.estrategia import encaixe_llm
+from core.estrategia import aporte_tempo_llm, encaixe_llm
 from core.estrategia import politica as pol
 from core.llm_b3 import _chat_complete, llm_disponivel, provedores_disponiveis
 
@@ -165,7 +165,8 @@ def _mensagens(politica: dict, historico: list, resposta: str,
               + (", ".join(prog.faltantes) or "nenhum"),
               "Complementares que faltam: "
               + (", ".join(prog.complementares_faltantes) or "nenhum"),
-              "\n" + encaixe_llm.texto_do_plano(politica)]
+              "\n" + encaixe_llm.texto_do_plano(politica),
+              "\n" + aporte_tempo_llm.texto_do_plano(politica)]
     if contexto:
         estado.append("\n=== CONTEXTO (não são respostas do usuário) ===\n"
                       + contexto)
@@ -177,6 +178,7 @@ def _mensagens(politica: dict, historico: list, resposta: str,
              "content": _SISTEMA.format(campos=_descricao_campos())
              + "\n\n" + REGRA_CONTEXTO_MERCADO
              + "\n\n" + encaixe_llm.REGRA_ENCAIXE
+             + "\n\n" + aporte_tempo_llm.REGRA_APORTE
              + "\n\n" + "\n".join(estado)}]
     for m in (historico or [])[-MAX_HISTORICO_PROMPT:]:
         if m.get("role") in ("user", "assistant") and m.get("content"):

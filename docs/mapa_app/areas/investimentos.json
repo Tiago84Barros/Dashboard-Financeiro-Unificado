@@ -385,7 +385,7 @@
             {
               "nome": "Converse sobre sua carteira",
               "resumo": "Chat com IA sobre a carteira inteira",
-              "explicacao": "Conversa com a inteligência artificial, que responde usando os dados desta aba, juros, inflação, câmbio, notícias, os pregões diários recentes da bolsa e os proventos de cada ano (inclusive o do ano em curso) de cada ação e fundo da carteira. Usa também a sua estratégia salva, para dizer quanto de bolsa combina com a queda que você aguenta. Tem perguntas sugeridas, o botão 'Limpar chat' e uma caixa para enviar os valores em reais (por padrão vão só porcentagens). Sem IA configurada, aparece 'Esta conversa não está disponível no momento'.",
+              "explicacao": "Conversa com a inteligência artificial, que responde usando os dados desta aba, juros, inflação, câmbio, notícias, os pregões diários recentes da bolsa e os proventos de cada ano (inclusive o do ano em curso) de cada ação e fundo da carteira. Usa também a sua estratégia salva, para dizer quanto de bolsa combina com a queda que você aguenta e quanto o aporte e o tempo pesam. Tem perguntas sugeridas, o botão 'Limpar chat' e uma caixa para enviar os valores em reais (por padrão vão só porcentagens). Sem IA configurada, aparece 'Esta conversa não está disponível no momento'.",
               "so_admin": false,
               "fonte": "views/investimentos.py:3900 (design/chat_carteira.py:114); core/pregoes_recentes.py",
               "filhos": []
@@ -780,6 +780,14 @@
               "explicacao": "Aparece no app e na versão web, com a estratégia em edição ou concluída. Você informa a maior queda que aguentaria e a pergunta mostra a queda em reais, com o valor da sua carteira. A regra é: a parte do dinheiro que oscila (ações, fundos imobiliários, exterior, IPCA+ e prefixado) não deve passar da queda tolerada. A tela compara esse limite com o seu plano e com a sua carteira de hoje, mostra quanto cada divisão já caiu no Brasil e em 22 mercados e avisa se a divisão salva no Portfólio Global for diferente. Abaixo da tabela, a tela diz de onde vêm os números. Se faltar o valor de alguma posição, como uma em dólar sem a cotação do dia, a tela avisa que a conta está incompleta e não compara a sua carteira com o limite. Só avisa: não muda a sua divisão, não impede nada e não recomenda comprar ou vender. A inteligência artificial recebe esta mesma conta na conversa da estratégia, na análise dos ativos, no relatório da carteira e nos chats da carteira inteira e do Portfólio Global. O passado não garante o futuro.",
               "so_admin": false,
               "fonte": "views/estrategia_encaixe.py; na web, web/src/telas/investimentos/EncaixeQueda.tsx (dados iguais em core/estrategia/encaixe_fluxo.py; texto para a IA em encaixe_llm.py)",
+              "filhos": []
+            },
+            {
+              "nome": "Quanto o aporte e o tempo pesam?",
+              "resumo": "Mostra o efeito de aportar mais, esperar mais e pagar menos custo",
+              "explicacao": "Aparece no app e na versão web, logo abaixo do quadro da queda. Você informa quanto já tem investido, quanto aporta por mês e por quantos anos; os campos já vêm com o que está na sua carteira e na sua estratégia. A tela mostra quanto haveria no fim em três cenários, de 2%, 4% e 6% ao ano acima da inflação, quanto saiu do seu bolso e quanto veio do rendimento. Depois compara o que depende de você (aportar 10% a mais, deixar 5 anos a mais, custo e imposto) com o que não depende (render mais ou menos). Também compara o aporte com o que sobra no seu mês, pelo Controle Financeiro, e avisa quando ele é maior que a sobra. É uma conta com hipóteses, não previsão: não promete ganho e não recomenda comprar ou vender. Só o aporte e o prazo podem ser salvos, e só no clique, com a estratégia em edição. A inteligência artificial recebe a mesma conta, em porcentagens, na entrevista da estratégia, na conversa sobre a sua carteira e no Portfólio Global.",
+              "so_admin": false,
+              "fonte": "views/estrategia_aporte.py; na web, web/src/telas/investimentos/AporteTempo.tsx (dados iguais em core/estrategia/aporte_tempo_fluxo.py, conta em aporte_tempo.py, texto para a IA em aporte_tempo_llm.py)",
               "filhos": []
             }
           ]

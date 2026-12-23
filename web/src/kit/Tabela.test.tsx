@@ -22,6 +22,10 @@ describe("Tabela", () => {
     expect(n(screen.getByTestId("linha-a").textContent)).toContain("R$ 30,00")
     expect(screen.getByTestId("linha-b").textContent).toContain("N/D")
   })
+  it("título que quebra em duas linhas segue o alinhamento da coluna", () => {
+    render(<Tabela rotulo="t" colunas={colunas} linhas={linhas} idLinha={(l) => l.id} />)
+    expect(screen.getByRole("button", { name: "Valor" }).style.textAlign).toBe("inherit")
+  })
   it("clicar no cabeçalho ordena asc e depois desc, com nulo sempre por último", () => {
     render(<Tabela rotulo="t" colunas={colunas} linhas={linhas} idLinha={(l) => l.id} />)
     fireEvent.click(screen.getByRole("button", { name: "Valor" }))

@@ -17,6 +17,11 @@ export function moeda(v: number | null | undefined): string {
   return valido(v) ? BRL.format(v) : ND
 }
 
+/** Reais sem centavos: "R$ 1.234". */
+export function moedaInteira(v: number | null | undefined): string {
+  return valido(v) ? BRL_INT.format(v) : ND
+}
+
 export function moedaCompacta(v: number | null | undefined): string {
   if (!valido(v)) return ND
   return Math.abs(v) >= 1000 ? BRL_COMPACTO.format(v) : BRL_INT.format(v)
