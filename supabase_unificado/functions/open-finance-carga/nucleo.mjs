@@ -225,21 +225,29 @@ function normalizar(tx, conta, cfg) {
   };
 }
 
+const MAX_DESCRICAO = 255; // transactions.description é varchar(255)
+
 function linhaCartao(t, ctx) {
   const cat = classificarCartao(t.categoriaPluggy, t.texto, -t.valor, ctx.regrasUsuario,
     () => categoriaDoHistorico(ctx.historico.cartao, t.chave));
   const categoria = cat === REVISAR && t.saida ? PLUGGY[t.categoriaPluggy] ?? cat : cat;
   const rotulo = t.parcelas > 1 ? `${t.parcela ?? "?"}/${t.parcelas}` : "Única";
+  // Mesmo formato da fatura CSV (core/controle.py::_invoice_description): a tela
+  // lê o final do cartão daqui. O corte cai no nome, nunca nos rótulos.
+  const fim = ` | Compra ${br(t.compra)}${t.final.length === 4 ? ` | Cartão ${t.final}` : ""} | Parcela ${rotulo}`;
   return {
     externalId: t.id, conta: "cartao", valor: t.valor, categoria,
     tipo: t.saida ? "expense" : "transfer",
-    descricao: `${t.texto} | Compra ${br(t.compra)} | Parcela ${rotulo}`,
+    descricao: t.texto.slice(0, MAX_DESCRICAO - fim.length) + fim,
     due_date: t.vencimento, payment_date: t.compra, data: t.data,
     parcela: t.parcelas > 1 ? t.parcela : 1, parcelas: t.parcelas > 1 ? t.parcelas : 1,
     grupo: acharGrupo(t, ctx.parceladas),
   };
 }
 
+// Imposto e rendimento citam a aplicação, mas não são aporte nem resgate.
+const IMPOSTO = /\bIOF\b|\bIRRF\b|\bIR SOBRE\b|IMPOSTO|TRIBUT|TARIFA|\bTAXA DE\b/;
+const RENDIMENTO = /\bRENDIMENTOS?\b|\bJUROS\b|\bDIVIDENDOS?\b/;
 const APLICACAO = /\bCDB\b|\bRDB\b|\bLCI\b|\bLCA\b|APLICACAO|RESGATE/;
 
 function linhaCorrente(t, ctx) {
@@ -248,6 +256,10 @@ function linhaCorrente(t, ctx) {
   const pl = t.categoriaPluggy;
   if (t.saida && (/FATURA/.test(t.chave) || pl === "Credit card payment")) {
     categoria = "Pagamento de Cartão";
+  } else if (t.saida && IMPOSTO.test(t.chave)) {
+    categoria ??= "Impostos e Taxas";
+  } else if (!t.saida && RENDIMENTO.test(t.chave)) {
+    categoria ??= "Outros Rendimentos";
   } else if (APLICACAO.test(t.chave) || /invest|fixed income/i.test(pl)) {
     [tipo, categoria] = t.saida ? ["investment", "Aporte em Investimento"] : ["transfer", "Resgate de Investimento"];
   } else if (pl === "Same person transfer") {
@@ -261,7 +273,7 @@ function linhaCorrente(t, ctx) {
     categoria = t.saida ? PLUGGY[pl] ?? REVISAR : /DEVOL|ESTORNO/.test(t.chave) ? "Reembolso" : "Outros Rendimentos";
   }
   return {
-    externalId: t.id, conta: "corrente", valor: t.valor, categoria, tipo, descricao: t.texto,
+    externalId: t.id, conta: "corrente", valor: t.valor, categoria, tipo, descricao: t.texto.slice(0, MAX_DESCRICAO),
     due_date: t.data, payment_date: null, data: t.data, parcela: null, parcelas: null, grupo: null,
   };
 }
@@ -290,6 +302,8 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
     ...l, valor: Number(l.valor), due_date: dia(l.due_date), payment_date: dia(l.payment_date),
     data: dia(l.payment_date) || dia(l.due_date), chave: normUp(String(l.descricao ?? "").split(" | ")[0]),
   }));
+  // Lançamento cancelado não representa dinheiro: não casa e não ensina categoria.
+  const vivos = app.filter((l) => l.status !== "cancelled");
   const porId = new Map(app.map((l) => [l.id, l]));
   const vinc = vinculos.map((v) => ({ ...v, valor: Number(v.valor), data: dia(v.data) }));
   const conhecidos = new Map(vinc.map((v) => [v.external_id, v]));
@@ -336,7 +350,7 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
 
   revincular(0);
   const presos = new Set(vinc.map((v) => v.transaction_id).filter(Boolean));
-  const livres = casar(novas, app.filter((l) => !presos.has(l.id)), distLinha);
+  const livres = casar(novas, vivos.filter((l) => !presos.has(l.id)), distLinha);
   for (const [t, l] of livres) {
     // O banco lançou o que estava previsto: é a baixa (core/previstos.py).
     const baixa = l.conta === "corrente" && l.status === "pending";
@@ -358,8 +372,8 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   novas = novas.filter((t) => !anulados.has(t));
 
   const ctx = {
-    regrasUsuario, parceladas: [...app],
-    historico: { cartao: app.filter((l) => l.conta === "cartao"), corrente: app.filter((l) => l.conta === "corrente") },
+    regrasUsuario, parceladas: [...vivos],
+    historico: { cartao: vivos.filter((l) => l.conta === "cartao"), corrente: vivos.filter((l) => l.conta === "corrente") },
   };
   for (const t of novas) {
     if (t.conta === "corrente" && config.conferido_ate && t.data <= config.conferido_ate) {

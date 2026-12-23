@@ -119,6 +119,8 @@ do dono.
      segue em aberto.
    - Parcelas da mesma compra dividem o `installment_group`: o que o app já tem ou,
      sem ele, o mesmo id que a fatura CSV daria.
+   - Lançamento cancelado no app não casa com o do banco. Imposto (IOF, IR) e
+     rendimento de aplicação não contam como aporte nem resgate.
    - Só conta e cartão. Investimento fica fora: a carteira tem carga própria.
    - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode
      `python scripts/gerar_regras_open_finance.py`.

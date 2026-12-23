@@ -345,3 +345,40 @@ def test_contas_le_todas_as_paginas_e_recusa_formato_estranho():
     const ruim=await api(()=>({})).contas("i").catch((x)=>x.codigo);
     return [boa.map((c)=>c.id),ruim]"""
     assert _node(corpo, None, "pluggy.mjs") == [["c1", "c2"], "pluggy_formato"]
+
+
+@pytest.mark.parametrize("conta", ["corrente", "cartao"])
+def test_lancamento_cancelado_nao_segura_o_do_banco(conta):
+    velha = _linha("1", conta, -80, "2026-12-10", "LOJA Y", pay="2026-12-10", source="manual", status="cancelled")
+    p = _plano(**{conta: [_tx("a", "2026-12-10", 80 if conta == "cartao" else -80, "LOJA Y", "DEBIT")]}, linhas=[velha])
+    assert not p["vincular"] and len(p["inserir"]) == 1
+
+
+def test_descricao_do_cartao_e_a_da_fatura_csv():
+    from core.cartao_credito import extract_card_final
+    from core.controle import _invoice_description
+
+    r = _plano(cartao=[_parcela("a", "2026-12-10", 2, purchaseDate="2026-11-10", cardNumber="**** 1234")])["inserir"][0]
+    assert r["descricao"] == _invoice_description("LOJA Y", date(2026, 11, 10), "1234", "2/4")
+    assert extract_card_final(r["descricao"]) == "1234"
+
+
+def test_descricao_cabe_na_coluna():
+    p = _plano(corrente=[_tx("b", "2026-12-22", -9, "PIX " + "Z" * 300, "DEBIT")],
+               cartao=[_tx("a", "2026-12-10", 80, "L" * 300, "DEBIT", cardNumber="1234")])
+    d = {x["externalId"]: x["descricao"] for x in p["inserir"]}
+    assert len(d["a"]) == len(d["b"]) == 255
+    assert d["a"].endswith("| Compra 10/12/2026 | Cartão 1234 | Parcela Única")
+
+
+@pytest.mark.parametrize("texto,valor,tipo,categoria", [
+    ("IOF sobre resgate", -2, "expense", "Impostos e Taxas"),
+    ("IR sobre resgate CDB", -2, "expense", "Impostos e Taxas"),
+    ("Rendimento de aplicação", 2, "income", "Outros Rendimentos"),
+    ("Aplicação CDB", -2, "investment", "Aporte em Investimento"),
+    ("Resgate de CDB", 2, "transfer", "Resgate de Investimento"),
+])
+def test_imposto_e_rendimento_nao_sao_aporte_nem_resgate(texto, valor, tipo, categoria):
+    tx = _tx("a", "2026-12-22", valor, texto, "DEBIT" if valor < 0 else "CREDIT", "Fixed income")
+    r = _plano(corrente=[tx])["inserir"][0]
+    assert (r["tipo"], r["categoria"]) == (tipo, categoria)
