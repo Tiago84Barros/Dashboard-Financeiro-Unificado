@@ -107,6 +107,12 @@ do dono.
      vinculado, não duplicado. Lançamento apagado pelo usuário não volta.
    - Modos: `desligado`, `previa` (guarda a proposta e não grava) e `gravar`.
      Mais de `max_novos` lançamentos numa noite trava a gravação.
+   - Uma conta e um cartão do banco. Se a conexão trouxer dois do mesmo tipo, a
+     carga para e guarda os ids em `execucoes.detalhe`; o escolhido vai em
+     `config.pluggy_corrente` ou `config.pluggy_cartao`.
+   - Pendente na conta corrente espera o banco lançar. No cartão entra logo, porque
+     toda a fatura aberta vem como pendente. O que foi gravado e o banco deixou de
+     mandar aparece na contagem `sumidas`; a carga não apaga.
    - Só conta e cartão. Investimento fica fora: a carteira tem carga própria.
    - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode
      `python scripts/gerar_regras_open_finance.py`.

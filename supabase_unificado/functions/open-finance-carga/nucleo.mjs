@@ -94,6 +94,28 @@ export function categoriaDoHistorico(linhas, chave) {
   return usos.length && usos.every((u) => u.categoria === usos[0].categoria) ? usos[0].categoria : null;
 }
 
+// ── contas do banco ─────────────────────────────────────────────────────────
+/**
+ * Uma conta do banco para cada conta do app. Com duas candidatas não há como
+ * adivinhar: a carga para e o id escolhido entra em open_finance.config.
+ * Poupança e investimento nunca são escolhidos sozinhos.
+ */
+export function escolherContas(contas, config) {
+  const uma = (tipo, escolhida, nome) => {
+    const doTipo = contas.filter((c) => c.type === tipo);
+    if (escolhida) {
+      const c = doTipo.find((x) => x.id === escolhida);
+      return c ? { id: c.id } : { erro: `conta_nao_encontrada_${nome}` };
+    }
+    const livres = doTipo.filter((c) => c.subtype !== "SAVINGS_ACCOUNT");
+    return livres.length > 1 ? { erro: `conta_ambigua_${nome}` } : { id: livres[0]?.id ?? null };
+  };
+  const corrente = uma("BANK", config.pluggy_corrente, "corrente");
+  const cartao = uma("CREDIT", config.pluggy_cartao, "cartao");
+  const erro = corrente.erro ?? cartao.erro ?? (corrente.id || cartao.id ? null : "nenhuma_conta");
+  return { erro, corrente: corrente.id ?? null, cartao: cartao.id ?? null };
+}
+
 // ── casamento um a um ───────────────────────────────────────────────────────
 /** Casa cada item com no máximo um candidato, do par mais próximo ao mais distante. */
 function casar(itens, candidatos, distancia) {
@@ -149,6 +171,8 @@ function normalizar(tx, conta, cfg) {
   const meta = tx.creditCardMetadata ?? {};
   const texto = conta === "cartao" ? estabelecimento(tx.description) : textoBanco(tx.description);
   return {
+    // Só na conta corrente: no cartão, toda a fatura aberta vem como PENDING.
+    pendente: conta === "corrente" && String(tx.status ?? "").toUpperCase() === "PENDING",
     id: tx.id, conta, saida, data, texto, chave: normUp(texto),
     valor: (saida ? -1 : 1) * Math.abs(cent(bruto)) / 100,
     categoriaPluggy: tx.category ?? "",
@@ -236,10 +260,12 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
     plano.atualizar.push({ externalId: t.id, transactionId: mexe ? l.id : null, valor: t.valor });
   };
 
-  let novas = [];
+  let novas = [], pendentes = 0;
   for (const t of todas) {
     const v = conhecidos.get(t.id);
-    if (v) acompanhar(t, v); else novas.push(t);
+    if (v) acompanhar(t, v);
+    else if (t.pendente) pendentes++; // espera o banco lançar: pode ser cancelada
+    else novas.push(t);
   }
 
   // Pagamento da fatura visto do lado do cartão: a saída já está na conta.
@@ -273,7 +299,8 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   revincular(0.02);
 
   // Pix devolvido por inteiro: os dois lados se anulam e nenhum entra.
-  const nucleoNome = (t) => t.chave.replace(/^.*\b(?:PARA|DE)\s+(?=\S)/, "");
+  // Tira só o começo ("PIX ENVIADO PARA"): o nome pode ter outro "DE" no meio.
+  const nucleoNome = (t) => t.chave.replace(/^.*?\b(?:PARA|DE)\s+(?=\S)/, "");
   const devolvidos = casar(
     novas.filter((t) => t.conta === "corrente" && !t.saida && /DEVOL|ESTORNO/.test(t.chave)),
     novas.filter((t) => t.conta === "corrente" && t.saida),
@@ -297,10 +324,12 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   plano.contagens = {
     lidas_corrente: todas.filter((t) => t.conta === "corrente").length,
     lidas_cartao: todas.filter((t) => t.conta === "cartao").length,
-    invalidas, novas_corrente: conta("corrente"), novas_cartao: conta("cartao"),
+    invalidas, pendentes, novas_corrente: conta("corrente"), novas_cartao: conta("cartao"),
     a_revisar: plano.inserir.filter((l) => l.categoria === REVISAR).length,
     vinculadas: plano.vincular.length, ignoradas: plano.ignorar.length,
     revinculadas: plano.revincular.length, atualizadas: plano.atualizar.length,
+    // Gravadas antes e que o banco deixou de mandar. A carga avisa, não apaga.
+    sumidas: sumidos.filter((v) => v.transaction_id).length,
   };
   // Muita coisa nova de uma vez é sinal de casamento quebrado, não de gasto.
   plano.travado = plano.inserir.length > config.max_novos;

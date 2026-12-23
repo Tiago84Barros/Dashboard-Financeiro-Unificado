@@ -5,7 +5,7 @@
 // Regras em nucleo.mjs (testadas no CI). Aqui só há entrada e saída. Resposta e
 // console levam contagens e códigos, nunca descrição, valor ou número de conta.
 import postgres from "npm:postgres@3.4.5";
-import { dia, planejar, REVISAR } from "./nucleo.mjs";
+import { dia, escolherContas, planejar, REVISAR } from "./nucleo.mjs";
 import { clientePluggy, ErroCarga } from "./pluggy.mjs";
 
 const JANELA_DIAS = 60;
@@ -27,35 +27,44 @@ async function ler(cfg: any, inicio: string) {
   if (!clientId || !clientSecret) throw new ErroCarga("falta_credencial");
   if (!cfg.item_ids?.length) throw new ErroCarga("falta_item");
   const api = clientePluggy({ clientId, clientSecret });
-  const corrente: any[] = [], cartao: any[] = [];
-  let atualizado: string | null = null, contas = 0, saudavel = true;
+  const contas: any[] = [];
+  let atualizado: string | null = null, saudavel = true;
   for (const id of cfg.item_ids) {
     const item = await api.item(id);
     if (item.status !== "UPDATED") saudavel = false;
     const em = item.lastUpdatedAt ?? null;
     if (!em) saudavel = false;
     else if (!atualizado || em < atualizado) atualizado = em;
-    for (const c of await api.contas(id)) {
-      // Investimento não entra aqui: a carteira tem carga própria.
-      const destino = c.type === "BANK" ? corrente : c.type === "CREDIT" ? cartao : null;
-      if (!destino) continue;
-      contas++;
-      destino.push(...await api.transacoes(c.id, inicio, menosDias(0)));
-    }
+    contas.push(...await api.contas(id));
   }
-  if (!contas) throw new ErroCarga("nenhuma_conta");
+  const alvo: any = escolherContas(contas, cfg);
+  if (alvo.erro) {
+    // Os ids ficam no esquema fechado, para escolher qual entra na config.
+    throw Object.assign(new ErroCarga(alvo.erro), {
+      detalhe: { contas: contas.map((c) => ({ id: c.id, tipo: c.type, subtipo: c.subtype ?? null })) },
+    });
+  }
+  const buscar = (id: string | null) => id ? api.transacoes(id, inicio, menosDias(0)) : [];
+  const corrente = await buscar(alvo.corrente), cartao = await buscar(alvo.cartao);
   const velho = !atualizado || Date.now() - Date.parse(atualizado) > HORAS_DESATUALIZADO * 3_600_000;
   return { corrente, cartao, atualizado, desatualizado: velho || !saudavel };
 }
 
 async function gravar(tx: any, cfg: any, plano: any) {
+  // Mesma busca de core.categorias.SQL_BUSCAR_CATEGORIA: sem olhar maiúscula,
+  // o tipo pesa primeiro e a do usuário ganha da global.
   const cats = await tx`select id, name, type, user_id from public.categories
                         where user_id is null or user_id = ${cfg.user_id}`;
   const achar = (nome: string, tipo: string) => {
-    const c = cats.filter((x: any) => x.name === nome)
+    const c = cats.filter((x: any) => x.name.toLowerCase() === nome.toLowerCase())
       .sort((a: any, b: any) => (Number(b.type === tipo) - Number(a.type === tipo)) || (Number(!!b.user_id) - Number(!!a.user_id)));
     return c[0]?.id;
   };
+  if (plano.inserir.length && !achar(REVISAR, "expense")) {
+    const [nova] = await tx`insert into public.categories (user_id, name, type)
+                            values (${cfg.user_id}, ${REVISAR}, 'expense') returning id, name, type, user_id`;
+    cats.push(nova);
+  }
   const vinculo = (x: any, transaction_id: string | null, decisao: string) => ({
     external_id: x.externalId, user_id: cfg.user_id, transaction_id, decisao,
     conta: x.conta, data: x.data, valor: x.valor,
@@ -109,10 +118,12 @@ async function carregar(sql: any, cfg: any) {
         left join public.categories c on c.id = t.category_id
        where t.user_id = ${cfg.user_id}
          and (a.type = 'credit_card' or a.id = ${cfg.conta_corrente})
-         and coalesce(t.payment_date, t.due_date) >= ${menosDias(200)}`;
+         and greatest(t.payment_date, t.due_date) >= ${menosDias(200)}`;
     const vinculos = await tx`select external_id, transaction_id, conta, data::text, valor
                                 from open_finance.vinculos where user_id = ${cfg.user_id}`;
-    const regras = await tx`select palavra_chave, category_name from public.card_category_rules
+    // O app só cria esta tabela quando a primeira regra é salva.
+    const [{ existe }] = await tx`select to_regclass('public.card_category_rules') is not null as existe`;
+    const regras = !existe ? [] : await tx`select palavra_chave, category_name from public.card_category_rules
                              where user_id = ${cfg.user_id} order by length(palavra_chave) desc`;
     const plano: any = planejar({
       ...banco, linhas, vinculos,
@@ -143,7 +154,8 @@ Deno.serve(async (req: Request) => {
       r = await carregar(sql, cfg);
     } catch (e: any) {
       // Do Postgres sai só o SQLSTATE: a mensagem pode citar a linha.
-      r = { status: "erro", modo: cfg.modo, erro: e instanceof ErroCarga ? e.codigo : `interno_${e?.code ?? e?.name ?? "?"}` };
+      r = { status: "erro", modo: cfg.modo, erro: e instanceof ErroCarga ? e.codigo : `interno_${e?.code ?? e?.name ?? "?"}`,
+        detalhe: e instanceof ErroCarga ? (e as any).detalhe : null };
     }
     await sql`insert into open_finance.execucoes (modo, status, erro, contagens, banco_atualizado_em, detalhe)
               values (${r.modo}, ${r.status}, ${r.erro ?? null}, ${sql.json(r.contagens ?? {})},

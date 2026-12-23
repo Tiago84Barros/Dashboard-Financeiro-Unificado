@@ -163,6 +163,43 @@ def test_pix_devolvido_se_anula_so_com_a_mesma_pessoa():
     assert len(p["inserir"]) == 2
 
 
+def test_devolucao_de_quem_so_divide_o_sobrenome_nao_anula():
+    ida = _tx("i", "2026-12-05", -70, "Pix enviado para FULANA DE TAL")
+    p = _plano(corrente=[ida, _tx("v", "2026-12-06", 70, "Devol recebida pix c de BELTRANO DE TAL", "CREDIT")])
+    assert len(p["inserir"]) == 2 and p["ignorar"] == []
+
+
+def test_pendente_espera_na_conta_e_entra_no_cartao():
+    p = _plano(corrente=[{**_tx("a", "2026-12-05", -50, "X"), "status": "PENDING"}],
+               cartao=[{**_tx("b", "2026-12-05", 30, "LOJA"), "status": "PENDING"}])
+    assert [x["externalId"] for x in p["inserir"]] == ["b"]
+    assert p["contagens"]["pendentes"] == 1 and p["ignorar"] == []
+
+
+def test_gravada_que_o_banco_deixou_de_mandar_e_contada():
+    p = _plano(vinculos=[_vinc("a", "1", "2026-12-05", -50, "cartao"), _vinc("b", None, "2026-12-05", -9)],
+               linhas=[_linha("1", "cartao", -50, "2027-01-10", "LOJA", pay="2026-12-05")])
+    assert p["contagens"]["sumidas"] == 1
+
+
+_B1, _B2 = ({"id": i, "type": "BANK", "subtype": "CHECKING_ACCOUNT"} for i in ("b1", "b2"))
+_POUP = {"id": "p", "type": "BANK", "subtype": "SAVINGS_ACCOUNT"}
+_CARTAO = {"id": "c", "type": "CREDIT", "subtype": "CREDIT_CARD"}
+
+
+@pytest.mark.parametrize(("contas", "config", "esperado"), [
+    ([_B1, _POUP, _CARTAO], {}, (None, "b1", "c")),
+    ([_B1, _B2, _CARTAO], {}, ("conta_ambigua_corrente", None, "c")),
+    ([_B1, _B2, _CARTAO], {"pluggy_corrente": "b2"}, (None, "b2", "c")),
+    ([_B1, _CARTAO, {**_CARTAO, "id": "c2"}], {}, ("conta_ambigua_cartao", "b1", None)),
+    ([_B1], {"pluggy_cartao": "c"}, ("conta_nao_encontrada_cartao", "b1", None)),
+    ([_POUP], {}, ("nenhuma_conta", None, None)),
+])
+def test_uma_conta_do_banco_para_cada_conta_do_app(contas, config, esperado):
+    r = _node("return m.escolherContas(e.contas,e.config)", {"contas": contas, "config": config})
+    assert (r["erro"], r["corrente"], r["cartao"]) == esperado
+
+
 def test_transferencia_propria_aplicacao_e_salario():
     renda = _linha("1", "corrente", 5000, "2026-11-20", "Salário", cat="Salário", tipo="income", source="manual")
     p = _plano(corrente=[

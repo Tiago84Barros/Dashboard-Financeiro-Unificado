@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS open_finance.config (
     conta_cartao     uuid NOT NULL REFERENCES public.accounts(id),
     item_ids         text[] NOT NULL DEFAULT '{}',
     funcao_url       text NOT NULL,
+    -- Id da conta na Pluggy. Vazio = a única do tipo; com duas, a carga para.
+    pluggy_corrente  text,
+    pluggy_cartao    text,
     corte            date NOT NULL,
     conferido_ate    date,
     dia_corte_fatura int  NOT NULL DEFAULT 3  CHECK (dia_corte_fatura BETWEEN 1 AND 28),
@@ -54,7 +57,7 @@ CREATE TABLE IF NOT EXISTS open_finance.execucoes (
     detalhe             jsonb
 );
 COMMENT ON COLUMN open_finance.execucoes.detalhe IS
-    'Lançamentos propostos e não gravados (prévia ou trava). Dado pessoal: não copiar para log.';
+    'Lançamentos propostos e não gravados (prévia ou trava), ou contas a escolher. Dado pessoal: não copiar para log.';
 
 -- Senha aleatória entre o agendador e a função; nasce e fica no Vault.
 DO $$
