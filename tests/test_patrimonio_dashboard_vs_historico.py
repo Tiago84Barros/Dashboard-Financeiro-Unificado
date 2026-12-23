@@ -120,8 +120,12 @@ def test_historico_inclui_acoes_emprestadas():
     sql = " ".join(investimentos._SQL_EVOLUCAO_SNAPSHOTS.lower().split())
     tomador = "not (coalesce(s.is_loaned, false) and s.quantity < 0)"
 
+    # A foto normalizada só repassa a coluna; ela não filtra por aluguel.
+    fotos = " ".join(investimentos._CTE_FOTOS_NORMALIZADAS.lower().split())
+
     assert tomador in sql
-    assert "is_loaned" not in sql.replace(tomador, "")
+    assert fotos.count("is_loaned") == 1 and "pps.is_loaned," in fotos
+    assert "is_loaned" not in sql.replace(fotos, "").replace(tomador, "")
 
 
 def _case_de_prioridade(sql: str) -> str:
