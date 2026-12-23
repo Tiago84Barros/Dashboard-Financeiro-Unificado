@@ -23,6 +23,7 @@ PAPEL_OK = re.compile(r"^[A-Z][A-Z0-9]{3}(3|4|5|6|11)$")
 MES_FORMACAO = 4
 CUSTO = 0.001               # entrada e saída, D1 e C3
 DIAS_SEM_PRECO = 31         # depois disso, o papel que sumiu rende CDI
+PREGOES_SEM_PRECO_C5 = 10   # preço mais velho que isso não escolhe nem liquida opção
 PISO_LIQUIDEZ = 2e6         # mediana de 60 pregões do volume no lote padrão
 MAX_SETOR = 5
 N_D1, N_C3 = 25, 20
@@ -256,7 +257,7 @@ def formar_c5(d: Dados, o: Opcoes, t0: pd.Timestamp) -> dict | None:
     if mes not in v.index:
         return None
     venc = v[mes]
-    pf = d.p.loc[:t0].ffill(limit=10).loc[t0]
+    pf = d.p.loc[:t0].ffill(limit=PREGOES_SEM_PRECO_C5).loc[t0]
     dy = dy_12m(d, 200, 10, True).loc[t0]
     giro = o.giro(t0, d.r.index)
     cesta = [u for u in giro.index if giro[u] > 0 and u in dy.index and dy[u] >= DY_C5
@@ -289,22 +290,26 @@ def liquidar_c5(d: Dados, o: Opcoes, itens: list[dict], t0: pd.Timestamp,
                 t1: pd.Timestamp, venc: pd.Timestamp) -> tuple[float, list[dict]]:
     """Ganho bruto das opções sobre o valor da carteira, e o detalhe por papel.
 
-    Papel com salto de preço sem evento no ciclo não tem como ser apurado: conta
-    o prêmio perdido (a leitura mais severa) e sai marcado para conferência.
+    Papel com salto de preço sem evento no ciclo, ou sem preço recente no
+    vencimento, não tem como ser apurado: conta o prêmio perdido (a leitura mais
+    severa) e sai marcado para conferência.
     """
     det, soma = [], 0.0
     parado = saltos_sem_evento(d)
     parado = parado.loc[(parado.index > t0) & (parado.index <= t1)].any()
-    pf = d.p.loc[:t1].ffill().loc[t1]
+    pf = d.p.loc[:t1].ffill(limit=PREGOES_SEM_PRECO_C5).loc[t1]
     for it in itens:
         if not it["opcao"]:
             continue
         u = d.ids.get(it["papel"], it["papel"])
-        if parado[u]:
+        marcas = {k: True for k, sim in (("salto_sem_evento", parado[u]),
+                                         ("sem_preco_no_vencimento", pd.isna(pf[u]))) if sim}
+        if marcas:
             g = -it["premio"] / it["preco"]
             soma += g
-            det.append({"papel": it["papel"], "opcao": it["opcao"], "preco_fim": float(pf[u]),
-                        "strike_fim": None, "ganho": g, "salto_sem_evento": True})
+            det.append({"papel": it["papel"], "opcao": it["opcao"],
+                        "preco_fim": None if pd.isna(pf[u]) else float(pf[u]),
+                        "strike_fim": None, "ganho": g, **marcas})
             continue
         x = o.df[(o.df["opcao"] == it["opcao"]) & (o.df["venc"] == venc) & (o.df["data"] <= t1)]
         # o preço de exercício do arquivo já vem ajustado até o último negócio;
@@ -343,10 +348,17 @@ def imposto_c5(brutos: list[float], cdis: list[float]) -> list[float]:
     return out
 
 
-def saltos(d: Dados, papeis, desde) -> list[dict]:
-    """Movimento diário grande demais em papel da carteira: conferir antes de crer."""
+def saltos(d: Dados, papeis, desde, ate=None) -> list[dict]:
+    """Movimento diário grande demais em papel da carteira: conferir antes de crer.
+
+    Olha de ``desde`` (exclusivo) a ``ate`` (inclusivo), o tempo em que a
+    carteira ficou guardada; sem ``ate``, vai até o último pregão.
+    """
     cols = [i for i in dict.fromkeys(d.ids.get(p, p) for p in papeis) if i in d.r.columns]
     r = d.r.mask(saltos_sem_evento(d), 1.0 / d.k - 1.0)     # o salto que o motor parou
-    x = r.loc[r.index > pd.Timestamp(desde), cols].stack()
+    na_carteira = r.index > pd.Timestamp(desde)
+    if ate is not None:
+        na_carteira &= r.index <= pd.Timestamp(ate)
+    x = r.loc[na_carteira, cols].stack()
     x = x[x.abs() > SALTO_SUSPEITO]
     return [{"papel": i, "data": str(t.date()), "ret": round(float(v), 4)} for (t, i), v in x.items()]

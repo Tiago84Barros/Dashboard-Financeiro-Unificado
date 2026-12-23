@@ -40,6 +40,7 @@ LEITURAS = ("desajustar", "bruto")
 NOME_LEITURA = {"desajustar": "provento alto", "bruto": "provento baixo"}
 INICIO = pd.Timestamp("2026-12-30")       # último pregão de 2026: 1º mês medido é janeiro
 ABERTURA = pd.Timestamp("2026-04-30")     # carteiras já em vigor quando o papel começa
+MESES_GUARDADA = 12                       # a carteira de abril fica até abril seguinte
 FIM_BASE = pd.Timestamp("2026-12-19")     # até aqui a base congelada já foi conferida
 FOLGA_REGISTRO = 10                       # dias; depois disso a carteira sai "atrasada"
 TOLERANCIA = 1e-4                         # diferença que vira linha de revisão
@@ -125,11 +126,32 @@ def ler_setores(caminho: Path) -> dict:
     return dict(zip(s["CD_CVM"].astype(float), s["SETOR_ATIV"].fillna("")))
 
 
+def cdi_completo(cdi: pd.Series, pregoes=()):
+    """Função (a, z] -> CDI do período, ou None se faltar a taxa de algum dia útil.
+
+    ``fator_cdi`` tolera buracos: no estudo, um dia sem taxa contava como juro
+    zero. Aqui o resultado é gravado uma vez, então o período só fecha com a
+    série inteira: todo dia útil nacional e todo pregão da B3.
+    """
+    from core.tesouro_mtm import feriados_nacionais
+    from scripts.estudo_remedicao_cotahist_b3_fii import fator_cdi
+
+    pregoes = pd.DatetimeIndex(pregoes)
+
+    def periodo(a, z) -> float | None:
+        a, z = pd.Timestamp(a), pd.Timestamp(z)
+        uteis = [x for x in pd.bdate_range(a + pd.Timedelta(days=1), z)
+                 if x.date() not in feriados_nacionais(x.year)]
+        exigidos = pd.DatetimeIndex(uteis).union(pregoes[(pregoes > a) & (pregoes <= z)])
+        return fator_cdi(cdi, a, z) if exigidos.isin(cdi.dropna().index).all() else None
+
+    return periodo
+
+
 def montar_dados(b, safras: list[int], leitura: str, setores: dict) -> tuple[ip.Dados, dict]:
     """Painel e cadastros de uma leitura de proventos; devolve também ISIN -> id."""
     from scripts.estudo_remedicao_cotahist_b3_fii import (
         carregar_cdi,
-        fator_cdi,
         painel_b3,
     )
 
@@ -156,12 +178,10 @@ def montar_dados(b, safras: list[int], leitura: str, setores: dict) -> tuple[ip.
     bal["ult"] = pd.to_datetime(bal["last_delivered_at"], errors="coerce").fillna(bal["disp"])
     cvm, raiz = ligacao(ids, b.sql("SELECT ticker, codigo_cvm FROM market.ticker_cvm"),
                         b.sql("SELECT ticker, codigo_cvm FROM market.ticker_cvm_historico"))
-    cdi = carregar_cdi()
     dados = ip.Dados(
         r=r, p=piv("preco"), renda=piv("renda", "sum"), k=piv("k"),
         vol=fita.pivot_table(index="data", columns="id", values="financial_volume", aggfunc="sum"),
-        # fator_cdi tolera 7 dias sem taxa; aqui o período só fecha com a série completa
-        cdi=lambda a, z: fator_cdi(cdi, a, z) if cdi.index[-1] >= pd.Timestamp(z) else None,
+        cdi=cdi_completo(carregar_cdi(), r.index),
         ids=ids, cvm=cvm, raiz=raiz, balancos=bal.sort_values(["cd_cvm", "year"]),
         setores=setores)
     return dados, dict(zip(fita["isin"], fita["id"]))
@@ -316,14 +336,20 @@ def rodar_acoes(d: ip.Dados, refs, leitura: str, reg: Registro) -> list[str]:
                                 lambda t=t, regra=regra: {
                                     "papeis": regra(d, t),
                                     "reapresentados": ip.reapresentados(d, t)})
-            for x in ip.retornos_da_safra(d, cart["papeis"], t, fins).itertuples():
+            guardada = fins[fins >= t][:MESES_GUARDADA + 1]
+            meses = ip.retornos_da_safra(d, cart["papeis"], t, fins, MESES_GUARDADA)
+            if len(meses) < len(guardada) - 1:
+                pend.append(f"CDI incompleto: carteiras de {t:%m/%Y} sem medida a partir de "
+                            f"{guardada[len(meses) + 1]:%m/%Y}")
+            for x in meses.itertuples():
                 if x.ini >= INICIO:
                     reg.resultado(ideia, leitura, x.ini, x.fim,
                                   {"ret": x.ret, "cdi": x.cdi, **_refs(refs, x.ini, x.fim)})
-            if t == formacoes[-1]:
-                for s in ip.saltos(d, cart["papeis"], max(t, FIM_BASE)):
-                    reg.alerta({"ideia": ideia, "leitura": leitura, **s})
-    return pend
+            # toda carteira, até ela sair: quem roda com atraso ainda mede a anterior
+            saida = guardada[-1] if len(guardada) > MESES_GUARDADA else None
+            for s in ip.saltos(d, cart["papeis"], max(t, FIM_BASE), saida):
+                reg.alerta({"ideia": ideia, "leitura": leitura, **s})
+    return list(dict.fromkeys(pend))
 
 
 def rodar_opcoes(d: ip.Dados, o: ip.Opcoes, refs, leitura: str, reg: Registro,
@@ -341,7 +367,7 @@ def rodar_opcoes(d: ip.Dados, o: ip.Opcoes, refs, leitura: str, reg: Registro,
             pend = f"sem opção do mês seguinte em {t0.date()}"
             break
         venc = pd.Timestamp(cart["venc"])
-        for s in ip.saltos(d, [i["papel"] for i in cart["itens"]], max(t0, FIM_BASE)):
+        for s in ip.saltos(d, [i["papel"] for i in cart["itens"]], max(t0, FIM_BASE), venc):
             reg.alerta({"ideia": "C5", "leitura": leitura, **s})
         if venc > ultimo:
             pend = f"ciclo aberto, vence em {venc.date()}"
@@ -349,7 +375,7 @@ def rodar_opcoes(d: ip.Dados, o: ip.Opcoes, refs, leitura: str, reg: Registro,
         t1 = ip.pregao(dias, venc)
         cdi = d.cdi(t0, t1)
         if cdi is None:
-            pend = f"CDI ainda não cobre {t1.date()}"
+            pend = f"CDI incompleto até {t1.date()}"
             break
         z, det = ip.liquidar_c5(d, o, cart["itens"], t0, t1, venc)
         brutos.append(z)
@@ -417,6 +443,13 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
                     f"- {nomes[ideia]} ({NOME_LEITURA[leitura]}), {c['data']}: balanço reapresentado "
                     f"depois da formação em {', '.join(c['reapresentados'])}. A escolha usou os "
                     "números novos.")
+    ciclos = {(x["leitura"], x["fim"]): x for x in reg.linhas     # vale a última versão
+              if x["tipo"] in ("resultado", "revisao") and x["ideia"] == "C5"}
+    for (leitura, fim), x in ciclos.items():
+        sem = [i["papel"] for i in x.get("detalhe", []) if i.get("sem_preco_no_vencimento")]
+        if sem:
+            conferir.append(f"- {nomes['C5']} ({NOME_LEITURA[leitura]}), {fim}: sem preço no "
+                            f"vencimento em {', '.join(sem)}. Contou o prêmio perdido.")
     al = [x for x in reg.linhas if x["tipo"] == "alerta"]
     out += ["", "## A conferir", "", *conferir]
     out += [f"- Salto de {pct(x['ret'])} em {x['papel']} no dia {x['data']} ({x['ideia']}, "

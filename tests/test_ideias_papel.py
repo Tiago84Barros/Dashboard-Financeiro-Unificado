@@ -200,6 +200,21 @@ def test_c5_salto_sem_evento_nao_vira_desdobramento():
     assert ip.saltos(d, ["AAAA3"], T0) == [{"papel": "AAAA3", "data": "2026-06-01", "ret": -0.9}]
 
 
+def test_c5_sem_preco_recente_no_vencimento_conta_o_premio_perdido():
+    """O último preço de um papel que parou de negociar não liquida a opção."""
+    d = _dados_c5()
+    d.p.loc["2026-05-20":, "AAAA3"] = np.nan
+    d.p.loc["2026-05-19", "AAAA3"] = 15.0                     # daria ganho se fosse carregado
+    d.p.loc["2026-06-15":, "BBBB3"] = np.nan                  # poucos dias sem negócio: ainda vale
+    itens = ip.formar_c5(d, _opcoes(), T0)["itens"]
+    _, det = ip.liquidar_c5(d, _opcoes(), itens, T0, VENC, VENC)
+    g = {x["papel"]: x for x in det}
+    assert g["AAAA3"]["ganho"] == pytest.approx(-0.042)
+    assert g["AAAA3"]["preco_fim"] is None and g["AAAA3"]["sem_preco_no_vencimento"] is True
+    assert g["BBBB3"]["preco_fim"] == 10.0 and "sem_preco_no_vencimento" not in g["BBBB3"]
+    json.dumps(det, allow_nan=False)
+
+
 def test_imposto_compensa_prejuizo_em_dinheiro():
     # perde 10 de 100; ganha 11% de 90 = 9,90, que ainda não cobre os 10
     assert ip.imposto_c5([-0.10, 0.11], [0.0, 0.0]) == pytest.approx([-0.10, 0.11])
@@ -341,3 +356,61 @@ def test_le_opcoes_do_arquivo_da_b3(tmp_path):
     assert (x.u, x.med, x.neg, x.vol, x.strike, x.venc) == ("AAAA3", 0.4, 9, 1000.0, 10.0, VENC)
     with pytest.raises(FileNotFoundError):
         ac.carregar_opcoes(tmp_path, tmp_path / "cache", [2025], {})
+
+
+# ── CDI completo e saltos em todas as carteiras ──────────────────────────────
+
+def test_cdi_com_dia_util_faltando_no_meio_nao_fecha_o_periodo():
+    dias = [x for x in pd.bdate_range("2026-04-01", "2026-07-15") if x.date().isoformat() not in (
+        "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-04")]
+    serie = pd.Series(0.05, index=pd.DatetimeIndex(dias))
+    a, z = pd.Timestamp("2026-04-30"), pd.Timestamp("2026-05-29")
+    assert ac.cdi_completo(serie)(a, z) == pytest.approx(1.0005 ** 20 - 1)   # feriado não é falta
+    assert ac.cdi_completo(serie.drop(pd.Timestamp("2026-05-13")))(a, z) is None
+    assert ac.cdi_completo(serie[:"2026-05-28"])(a, z) is None
+    # o dia da formação já foi: a taxa dele não entra nem é exigida
+    assert ac.cdi_completo(serie.drop(a))(a, z) is not None
+
+
+def test_mes_sem_cdi_vira_pendencia(tmp_path):
+    d = _dados(BOAS, cdi=lambda a, z: 0.01 if z < pd.Timestamp("2026-06-01") else None)
+    pend = ac.rodar_acoes(d, {}, "bruto", _registro(tmp_path))
+    assert [x for x in pend if "CDI" in x and "06/2026" in x]
+
+
+def _duas_safras(monkeypatch):
+    monkeypatch.setattr(ac, "ABERTURA", pd.Timestamp("2025-04-30"))
+    monkeypatch.setattr(ac, "FIM_BASE", pd.Timestamp("2025-01-01"))
+    monkeypatch.setattr(ip, "balanco_do_ano_carregado", lambda b, t: True)
+    monkeypatch.setattr(ip, "formar_c3", lambda d, t: [])
+    monkeypatch.setattr(ip, "formar_d1", lambda d, t: ["AAAA3"] if t.year == 2025 else ["BBBB3"])
+
+
+def test_salto_e_procurado_em_todas_as_carteiras_so_enquanto_guardadas(tmp_path, monkeypatch):
+    _duas_safras(monkeypatch)
+    d = _dados(BOAS)
+    d.r.loc["2025-09-01", "AAAA3"] = 0.60                     # na carteira de 2025
+    d.r.loc["2026-06-01", "AAAA3"] = 0.70                     # já tinha saído
+    d.r.loc["2025-09-02", "BBBB3"] = 0.80                     # ainda não tinha entrado
+    d.r.loc["2026-06-02", "BBBB3"] = 0.90
+    reg = _registro(tmp_path)
+    ac.rodar_acoes(d, {}, "bruto", reg)
+    assert [(x["papel"], x["data"]) for x in reg.linhas if x["tipo"] == "alerta"] == [
+        ("AAAA3", "2025-09-01"), ("BBBB3", "2026-06-02")]
+
+
+def test_salto_depois_do_vencimento_nao_e_do_ciclo(tmp_path, monkeypatch):
+    monkeypatch.setattr(ac, "FIM_BASE", pd.Timestamp("2025-01-01"))
+    d = _dados_c5()
+    d.r.loc["2026-06-01", "AAAA3"], d.r.loc["2026-07-01", "BBBB3"] = 0.60, 0.70
+    reg = _registro(tmp_path)
+    ac.rodar_opcoes(d, _opcoes(), {}, "bruto", reg, T0)
+    assert [x["papel"] for x in reg.linhas if x["tipo"] == "alerta"] == ["AAAA3"]
+
+
+def test_opcao_sem_preco_no_vencimento_aparece_no_resumo(tmp_path):
+    reg = _registro(tmp_path)
+    reg.resultado("C5", "bruto", T0, VENC, {"ret": 0.0, "cdi": 0.01, "detalhe": [
+        {"papel": "AAAA3", "sem_preco_no_vencimento": True}, {"papel": "BBBB3"}]})
+    linha = [x for x in ac.resumo(reg, []).splitlines() if "sem preço no vencimento" in x]
+    assert len(linha) == 1 and "AAAA3" in linha[0] and "BBBB3" not in linha[0]
