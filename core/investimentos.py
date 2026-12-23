@@ -776,13 +776,17 @@ def _adicionar_extras_ao_snapshot(carteira: dict, extra_rows: list,
     fx_rate = _f(extra_rows[0].usd_brl_rate) if extra_rows else 0.0
     if fx_rate < 2.0:  # valor inválido ou ausente
         fx_rate = _get_usd_brl_live()
+    tickers_existentes = {p["ticker"].upper() for p in carteira.get("posicoes", [])}
     if fx_rate is None or fx_rate < 2.0:
-        carteira.setdefault("avisos_dados", []).append(
-            "Posições em USD sem cotação USD/BRL válida foram mantidas fora da avaliação consolidada."
-        )
+        fora = [t for t in ((r.ticker or "").upper().strip() for r in extra_rows if _f(r.quantity) > 0)
+                if t and t not in tickers_existentes]
+        if fora:
+            carteira.setdefault("posicoes_excluidas", []).extend(fora)
+            carteira.setdefault("avisos_dados", []).append(
+                "Posições em USD sem cotação USD/BRL válida foram mantidas fora da avaliação consolidada."
+            )
         return
 
-    tickers_existentes = {p["ticker"].upper() for p in carteira.get("posicoes", [])}
     novas: list[dict] = []
 
     for r in extra_rows:
@@ -939,7 +943,7 @@ def _adicionar_recalculo_ao_snapshot(carteira: dict, rows: list,
            if (r.currency or "BRL").upper() != "USD"
            and float(r.quantity or 0) > 0.000001
            and _base_ticker(r.ticker or "") not in cobertos]
-    novas, avisos = _posicoes_do_recalculo(brl, fx_compra)
+    novas, avisos, _ = _posicoes_do_recalculo(brl, fx_compra)  # só BRL: nada fica fora por câmbio
     if not novas:
         return
     carteira["posicoes"].extend(novas)
@@ -1085,7 +1089,7 @@ def _carteira_real() -> dict:
         )
 
     cotacoes_disponiveis = any(r.current_price is not None for r in rows)
-    posicoes, avisos_dados = _posicoes_do_recalculo(rows, fx_compra)
+    posicoes, avisos_dados, excluidas = _posicoes_do_recalculo(rows, fx_compra)
     total_investido = sum(p["total_investido"] for p in posicoes)
     total_mercado   = sum(p["valor_mercado"] for p in posicoes)
 
@@ -1125,16 +1129,17 @@ def _carteira_real() -> dict:
         "por_classe":              _agregar_por_classe(posicoes),
         "por_setor":               _agregar_por_setor(posicoes),
         "avisos_dados":            avisos_dados,
+        "posicoes_excluidas":      excluidas,
         "cotacao_viva":            cotacao_viva.resumo(cotacoes, n_ao_vivo),
         # data_source injetado pelo caller
     }
 
 
-def _posicoes_do_recalculo(rows: list, fx_compra: dict) -> tuple[list, list]:
+def _posicoes_do_recalculo(rows: list, fx_compra: dict) -> tuple[list, list, list]:
     """Posições lidas de portfolio_positions (o recálculo das negociações).
 
-    Uma por ticker-base, já convertidas para BRL. Devolve também os avisos
-    das posições USD que ficaram fora por falta de câmbio. Serve ao caminho
+    Uma por ticker-base, já convertidas para BRL. Devolve também os avisos e
+    os tickers das posições USD que ficaram fora por falta de câmbio. Serve ao caminho
     de reserva de `_carteira_real` (sem snapshot) e à renda variável de quem
     só tem a foto do Tesouro (`_adicionar_recalculo_ao_snapshot`).
     """
@@ -1143,6 +1148,7 @@ def _posicoes_do_recalculo(rows: list, fx_compra: dict) -> tuple[list, list]:
 
     posicoes: list[dict] = []
     avisos_dados: list[str] = []
+    excluidas: list[str] = []
 
     for r in rows:
         qty    = _f(r.quantity)
@@ -1164,6 +1170,7 @@ def _posicoes_do_recalculo(rows: list, fx_compra: dict) -> tuple[list, list]:
             avisos_dados.append(
                 f"{r.ticker}: posição USD sem USD/BRL válido, excluída da avaliação consolidada."
             )
+            excluidas.append(r.ticker)
             continue
         # Custo converte pelo câmbio da compra; mercado, pelo de hoje.
         taxa_aquisicao = (taxa_para(fx_compra, r.ticker) if ccy == "USD" else None)
@@ -1232,7 +1239,7 @@ def _posicoes_do_recalculo(rows: list, fx_compra: dict) -> tuple[list, list]:
             "cor":               _CLASS_COR.get(classe_raw, "#718096"),
         })
 
-    return _juntar_fracionario_posicoes(posicoes), avisos_dados
+    return _juntar_fracionario_posicoes(posicoes), avisos_dados, excluidas
 
 
 def _juntar_fracionario_posicoes(posicoes: list) -> list:

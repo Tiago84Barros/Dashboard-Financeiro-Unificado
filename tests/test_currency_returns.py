@@ -73,6 +73,27 @@ def test_extra_usd_sem_cambio_atual_nao_recebe_valor_fabricado(monkeypatch):
 
     assert carteira["posicoes"] == []
     assert any("USD/BRL" in aviso for aviso in carteira["avisos_dados"])
+    assert carteira["posicoes_excluidas"] == ["SPY"]
+
+
+def test_extra_usd_sem_cambio_que_ja_esta_na_foto_nao_conta_como_excluido(monkeypatch):
+    carteira = {**_carteira_vazia(), "posicoes": [{"ticker": "SPY"}]}
+    linhas = [SimpleNamespace(ticker=t, quantity=q, usd_brl_rate=None) for t, q in
+              (("SPY", 1.0), ("VAZIO", 0.0))]
+    monkeypatch.setattr(investimentos, "_get_usd_brl_live", lambda: None)
+    investimentos._adicionar_extras_ao_snapshot(carteira, linhas)
+
+    assert not carteira.get("posicoes_excluidas") and not carteira.get("avisos_dados")
+
+
+def test_recalculo_nomeia_a_posicao_usd_que_ficou_fora_por_falta_de_cambio(monkeypatch):
+    linha = SimpleNamespace(ticker="SPY", quantity=1.0, average_price=100.0, total_invested=100.0,
+                            current_price=110.0, currency="USD", usd_brl_rate=None)
+    monkeypatch.setattr(investimentos, "_get_usd_brl_live", lambda: None)
+    posicoes, avisos, excluidas = investimentos._posicoes_do_recalculo([linha], {})
+
+    assert posicoes == [] and excluidas == ["SPY"]
+    assert any("SPY" in a for a in avisos)
 
 
 def test_extra_usd_com_cambio_da_compra_publica_retorno_brl():

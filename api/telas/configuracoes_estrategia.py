@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api import configuracoes_estrategia as est
 from api import configuracoes_importacao as imp
+from api import encaixe_queda
 from api.seguranca_escrita import exigir_token
 from api.telas.configuracoes_geral import SEM_DONO
 
@@ -27,6 +28,7 @@ RascunhoId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
 Resposta = Annotated[str, StringConstraints(min_length=1, max_length=4000)]
 Chave = Annotated[str, StringConstraints(pattern=r"^[a-z_]{1,64}$")]
 Numero = Annotated[float, Field(allow_inf_nan=False, ge=-1e12, le=1e12)]
+Percentual = Annotated[float, Field(allow_inf_nan=False, ge=0, le=100)]
 Texto = Annotated[str, StringConstraints(max_length=2000)]
 Opcao = Annotated[str, StringConstraints(max_length=64)]
 #: Um valor do formulário, como o widget do Streamlit o devolve: escolha ou
@@ -63,6 +65,12 @@ class CorpoRespostas(CorpoRascunho):
     valores: dict[Chave, Valor] = Field(max_length=64)
 
 
+class CorpoEncaixe(CorpoVazio):
+    # Sem padrão: None é "ainda não respondi", e a tela tem de dizer isso.
+    queda_pct: Percentual | None
+    rf_oscila_pct: Percentual | None
+
+
 class CorpoDescarte(CorpoRascunho):
     confirmar: Literal[True]
 
@@ -70,6 +78,17 @@ class CorpoDescarte(CorpoRascunho):
 @router.get("")
 def estrategia() -> dict[str, Any]:
     return _rodar(est.carregar)
+
+
+@router.get("/encaixe")
+def encaixe() -> dict[str, Any]:
+    return _rodar(encaixe_queda.carregar)
+
+
+@router.post("/encaixe", dependencies=[Depends(exigir_token)])
+def calcular_encaixe(corpo: CorpoEncaixe) -> dict[str, Any]:
+    """Só calcula; é POST para a resposta da pessoa não ir na URL."""
+    return _rodar(lambda: encaixe_queda.calcular(corpo.queda_pct, corpo.rf_oscila_pct))
 
 
 @router.post("/iniciar", dependencies=[Depends(exigir_token)])

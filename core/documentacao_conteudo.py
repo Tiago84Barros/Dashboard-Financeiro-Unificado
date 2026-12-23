@@ -2746,6 +2746,12 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Liberada, a aba termina com Minha estratégia, onde a configuração pode ser "
                 "alterada",
                 "Até 27/09/2026 a estratégia morava em Configurações → Geral",
+                "Na versão web, a estratégia traz também o painel Quanto de bolsa combina com "
+                "a queda que você aguenta?: o que oscila não deve passar da queda tolerada. "
+                "Só avisa; não muda a divisão nem entra no portão. A conta "
+                "(encaixe_queda.py) usa o maior tombo já visto no Brasil e em "
+                "22 mercados; renda fixa que o app não reconhece nunca conta como segura, "
+                "e posição sem valor (dólar sem cotação) deixa a carteira sem comparação",
             ),
             "Análise sem a estratégia do usuário seria genérica e pareceria pessoal. Sem "
             "conseguir ler a política, não há premissa para a análise usar — por isso a falha "

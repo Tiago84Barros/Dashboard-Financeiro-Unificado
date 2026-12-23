@@ -6,6 +6,7 @@ import { classeBotao, classeCampo, estiloBotao, estiloCampo, estiloPrimario, est
 import { MostraRecado, type Recado } from "@/telas/configuracoes/ui"
 import type { Tom } from "@/types"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
+import { EncaixeQueda } from "./EncaixeQueda"
 import { EstrategiaFormulario } from "./EstrategiaFormulario"
 import {
   buscarEstrategia, concluirEstrategia, descartarEstrategia, enviarMensagemEstrategia, iniciarEstrategia,
@@ -282,6 +283,10 @@ function Conteudo({ p, ocupado, modo, setModo, acoes, erros }: {
             ▶️ Iniciar configuração
           </button>
         </div>
+      )}
+      {(r || v) && (
+        <EncaixeQueda revisao={r ? `${r.id}:${r.revisao}` : `v${v?.versao}`} ocupado={ocupado}
+                      salvar={r ? acoes.salvar : undefined} />
       )}
       {p.texto_ia && (
         <details className="rounded-md border px-3 py-2" style={{ borderColor: "var(--borda)" }}>
