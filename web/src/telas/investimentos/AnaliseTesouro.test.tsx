@@ -1,13 +1,14 @@
 import { render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { chatClasseFixture, chatsDeClasse, mockarApi, tesouroFixture, tesouroPainelFixture, tesouroSemTitulosFixture } from "@/test/investimentos"
+import { chatClasseFixture, chatsDeClasse, desempenhoFixture, mockarApi, tesouroFixture, tesouroPainelFixture, tesouroSemTitulosFixture } from "@/test/investimentos"
 import { AnaliseTesouro } from "./AnaliseTesouro"
 
 beforeEach(() => { window.location.hash = "#/investimentos?aba=analise&subaba=tesouro" })
 afterEach(() => vi.unstubAllGlobals())
 
 const montar = (corpo: unknown = tesouroFixture, status: Record<string, number> = {}) => {
-  mockarApi({ tesouro: corpo, ...chatsDeClasse }, status)
+  // a sub-aba também busca o desempenho: sem corpo, o erro dele vira um segundo "alert" conforme a ordem das respostas
+  mockarApi({ tesouro: corpo, desempenho: desempenhoFixture, ...chatsDeClasse }, status)
   return render(<AnaliseTesouro />)
 }
 
