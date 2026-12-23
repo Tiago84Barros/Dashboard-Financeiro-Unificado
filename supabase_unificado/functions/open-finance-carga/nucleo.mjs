@@ -1,0 +1,312 @@
+// Regras da carga diária do Open Finance: LÓGICA PURA, sem rede e sem banco.
+//
+// O index.ts lê a Pluggy e o Postgres, chama planejar() e grava o plano. Aqui se
+// decide, para cada transação do banco, uma de quatro coisas: já está no app
+// (vincular), é nova (inserir), não é gasto nem renda (ignorar) ou é a mesma
+// transação com outro id (revincular).
+//
+// A categoria do cartão reproduz core/card_categorization.py::classify(). As
+// tabelas vêm de regras_cartao.mjs, gerado do Python por
+// scripts/gerar_regras_open_finance.py; a equivalência é cobrada em
+// tests/test_open_finance_carga.py.
+import REGRAS from "./regras_cartao.mjs";
+
+export const REVISAR = "A revisar";
+const DIA_MS = 86_400_000;
+
+// ── texto e datas ───────────────────────────────────────────────────────────
+export function normUp(v) {
+  return String(v ?? "").normalize("NFKD").replace(/[^\x00-\x7F]/g, "")
+    .replace(/\s+/g, " ").toUpperCase().trim();
+}
+/**
+ * Dia da transação no Brasil (UTC-3 fixo: sem horário de verão desde 2019). O
+ * banco manda ora só a data (meia-noite), que vale como está, ora a hora real
+ * em UTC, e aí 22h do dia 20 chega como 01h do dia 21.
+ */
+export function dia(v) {
+  const s = v instanceof Date ? v.toISOString() : String(v ?? "");
+  if (!/T\d/.test(s) || /T00:00:00(\.0+)?(Z|$)/.test(s)) return s.slice(0, 10);
+  const t = Date.parse(s);
+  return Number.isNaN(t) ? "" : new Date(t - 3 * 3_600_000).toISOString().slice(0, 10);
+}
+const distDias = (a, b) => (a && b ? Math.abs(Date.parse(a) - Date.parse(b)) / DIA_MS : Infinity);
+const cent = (v) => Math.round(Number(v) * 100);
+const br = (iso) => iso.split("-").reverse().join("/");
+
+/** "BURGER KING APP        BARUERI       BRA" -> "BURGER KING APP" */
+export const estabelecimento = (d) => String(d ?? "").trim().split(/\s{2,}/)[0];
+
+/** Tira CPF/CNPJ, inclusive mascarado, que o banco cola no nome. */
+export const textoBanco = (d) => String(d ?? "")
+  .replace(/[\d•*][\d•*.\/-]{7,}/g, " ").replace(/\s+/g, " ").trim();
+
+/** Vencimento da fatura: compra a partir do dia de corte vai para o mês seguinte. */
+export function vencimento(data, { dia_corte_fatura: corte, dia_vencimento: venc }) {
+  const [a, m, d] = data.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1 + (d >= corte ? 1 : 0), venc)).toISOString().slice(0, 10);
+}
+
+// ── categoria do cartão (espelho do Python) ─────────────────────────────────
+function nomeUnificado(nome, descricao) {
+  const texto = String(nome ?? "").trim();
+  if (!(texto in REGRAS.legados)) return texto;
+  if (REGRAS.legados[texto] !== null) return REGRAS.legados[texto];
+  const up = normUp(descricao);
+  return REGRAS.merchant.some(([k, c]) => c === "Combustível" && up.includes(normUp(k)))
+    ? "Combustível" : "Transporte";
+}
+
+/** `historico` devolve a categoria já usada para o mesmo nome, ou null. */
+export function classificarCartao(categoriaBruta, descricao, valor, regrasUsuario = [], historico = () => null) {
+  const low = normUp(descricao).toLowerCase();
+  const up = normUp(descricao);
+  if (REGRAS.pagamento.some((t) => low.includes(t))) return "Pagamento de Cartão";
+  if (Number(valor || 0) < 0 || REGRAS.estorno.some((t) => low.includes(t))) return "Créditos e Estornos";
+  if (REGRAS.anuidade.some((t) => low.includes(t))) return "Tarifas & Anuidade";
+  for (const [palavra, cat] of regrasUsuario) {
+    const pk = normUp(palavra);
+    const destino = nomeUnificado(cat, palavra);
+    if (pk && up.includes(pk) && REGRAS.categorias.includes(destino)) return destino;
+  }
+  const usada = historico();
+  if (usada) return usada;
+  for (const [k, cat] of REGRAS.merchant) if (up.includes(normUp(k))) return cat;
+  const bruta = String(categoriaBruta ?? "").trim();
+  if (bruta in REGRAS.mapa) return REGRAS.mapa[bruta];
+  if (bruta in REGRAS.legados) return nomeUnificado(bruta, descricao);
+  return REGRAS.categorias.includes(bruta) ? bruta : REVISAR;
+}
+
+// Só categorias da Pluggy que dizem uma coisa só. As demais erram demais para
+// decidir sozinhas (assinatura aparece como "Transfers", por exemplo).
+const PLUGGY = { "Electricity": "Luz", "Gas stations": "Combustível", "Groceries": "Mercado", "Pharmacy": "Saúde" };
+
+// Texto que serve para qualquer pagamento não ensina categoria nenhuma.
+const GENERICO = /^(DEBITO DE CARTAO|COMPRA A VISTA|PAGAMENTO BOLETO|PIX RECEBIDO$|PIX ENVIADO$|TED |TRANSF)/;
+
+/** Categoria usada antes para o mesmo texto; null se nunca houve ou se variou. */
+export function categoriaDoHistorico(linhas, chave) {
+  if (!chave || GENERICO.test(chave)) return null;
+  const usos = linhas
+    .filter((l) => l.categoria && l.categoria !== REVISAR && l.chave === chave)
+    .sort((a, b) => (a.data < b.data ? 1 : -1)).slice(0, 5);
+  return usos.length && usos.every((u) => u.categoria === usos[0].categoria) ? usos[0].categoria : null;
+}
+
+// ── casamento um a um ───────────────────────────────────────────────────────
+/** Casa cada item com no máximo um candidato, do par mais próximo ao mais distante. */
+function casar(itens, candidatos, distancia) {
+  const pares = [];
+  for (const i of itens) for (const c of candidatos) {
+    const d = distancia(i, c);
+    if (d !== null) pares.push([d, i, c]);
+  }
+  pares.sort((a, b) => a[0] - b[0]);
+  const usados = new Set(), feitos = new Map();
+  for (const [, i, c] of pares) {
+    if (feitos.has(i) || usados.has(c)) continue;
+    feitos.set(i, c); usados.add(c);
+  }
+  return feitos;
+}
+
+const mesmoNome = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+
+function distLinha(t, l) {
+  if (l.conta !== t.conta || cent(l.valor) !== cent(t.valor)) return null;
+  const d = Math.min(distDias(t.data, l.due_date), distDias(t.data, l.payment_date));
+  if (t.conta === "cartao") {
+    if (l.due_date !== t.vencimento) return null;
+    if (t.parcela && t.parcelas > 1 && l.parcela && l.parcela !== t.parcela) return null;
+    const compra = Math.min(d, distDias(t.compra, l.payment_date));
+    // A Pluggy data a parcela pelo ciclo; o app guarda a data da compra. Mesmo
+    // nome, valor e fatura bastam. Com nome diferente, só no mesmo dia (±1).
+    if (mesmoNome(t.chave, l.chave)) return compra / 1000;
+    return compra <= 1 ? 1 + compra : null;
+  }
+  // Lançamento manual costuma sair um dia fora do banco; o automático, não.
+  if (d > (l.source === "manual" ? 1 : 0)) return null;
+  return d + (mesmoNome(t.chave, l.chave) ? 0 : 0.5);
+}
+
+function distVinculo(tolerancia) {
+  return (t, v) => {
+    if (v.conta !== t.conta || Math.sign(v.valor) !== Math.sign(t.valor)) return null;
+    const dv = Math.abs(v.valor - t.valor), dd = distDias(v.data, t.data);
+    return dd <= 3 && dv <= Math.abs(v.valor) * tolerancia + 0.001 ? dd + dv / 1e6 : null;
+  };
+}
+
+// ── plano ───────────────────────────────────────────────────────────────────
+function normalizar(tx, conta, cfg) {
+  const saida = tx.type === "DEBIT";
+  // Compra em outra moeda: só vale o valor já convertido.
+  const bruto = tx.currencyCode && tx.currencyCode !== "BRL" ? tx.amountInAccountCurrency : tx.amount;
+  if (bruto === null || bruto === undefined || !Number.isFinite(Number(bruto))) return null;
+  const data = dia(tx.date);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !["DEBIT", "CREDIT"].includes(tx.type)) return null;
+  const meta = tx.creditCardMetadata ?? {};
+  const texto = conta === "cartao" ? estabelecimento(tx.description) : textoBanco(tx.description);
+  return {
+    id: tx.id, conta, saida, data, texto, chave: normUp(texto),
+    valor: (saida ? -1 : 1) * Math.abs(cent(bruto)) / 100,
+    categoriaPluggy: tx.category ?? "",
+    compra: dia(meta.purchaseDate) || data,
+    parcela: meta.installmentNumber ?? null,
+    parcelas: meta.totalInstallments ?? null,
+    vencimento: conta === "cartao" ? vencimento(data, cfg) : null,
+  };
+}
+
+function linhaCartao(t, ctx) {
+  const cat = classificarCartao(t.categoriaPluggy, t.texto, -t.valor, ctx.regrasUsuario,
+    () => categoriaDoHistorico(ctx.historico.cartao, t.chave));
+  const categoria = cat === REVISAR && t.saida ? PLUGGY[t.categoriaPluggy] ?? cat : cat;
+  const rotulo = t.parcelas > 1 ? `${t.parcela ?? "?"}/${t.parcelas}` : "Única";
+  return {
+    externalId: t.id, conta: "cartao", valor: t.valor, categoria,
+    tipo: t.saida ? "expense" : "transfer",
+    descricao: `${t.texto} | Compra ${br(t.compra)} | Parcela ${rotulo}`,
+    due_date: t.vencimento, payment_date: t.compra, data: t.data,
+    parcela: t.parcelas > 1 ? t.parcela : 1, parcelas: t.parcelas > 1 ? t.parcelas : 1,
+  };
+}
+
+const APLICACAO = /\bCDB\b|\bRDB\b|\bLCI\b|\bLCA\b|APLICACAO|RESGATE/;
+
+function linhaCorrente(t, ctx) {
+  let tipo = t.saida ? "expense" : "income";
+  let categoria = categoriaDoHistorico(ctx.historico.corrente.filter((l) => l.tipo === tipo), t.chave);
+  const pl = t.categoriaPluggy;
+  if (t.saida && (/FATURA/.test(t.chave) || pl === "Credit card payment")) {
+    categoria = "Pagamento de Cartão";
+  } else if (APLICACAO.test(t.chave) || /invest|fixed income/i.test(pl)) {
+    [tipo, categoria] = t.saida ? ["investment", "Aporte em Investimento"] : ["transfer", "Resgate de Investimento"];
+  } else if (pl === "Same person transfer") {
+    // Salário também chega como "mesma pessoa" (portabilidade). Só vira renda
+    // se repetir uma renda recente; senão fica visível, mas fora da conta.
+    const renda = !t.saida && ctx.historico.corrente.find((l) => l.tipo === "income" && l.categoria
+      && distDias(l.data, t.data) <= 70 && Math.abs(l.valor - t.valor) <= t.valor * 0.01);
+    if (renda) categoria = renda.categoria;
+    else [tipo, categoria] = ["transfer", "Transferência entre Contas"];
+  } else if (!categoria) {
+    categoria = t.saida ? PLUGGY[pl] ?? REVISAR : /DEVOL|ESTORNO/.test(t.chave) ? "Reembolso" : "Outros Rendimentos";
+  }
+  return {
+    externalId: t.id, conta: "corrente", valor: t.valor, categoria, tipo, descricao: t.texto,
+    due_date: t.data, payment_date: null, data: t.data, parcela: null, parcelas: null,
+  };
+}
+
+/**
+ * @param corrente, cartao  transações cruas da Pluggy
+ * @param linhas    lançamentos do app: {id, conta, valor, due_date, payment_date, descricao, categoria, tipo, source, parcela}
+ * @param vinculos  o que cargas anteriores decidiram: {external_id, transaction_id, conta, data, valor}
+ * @param config    {corte, conferido_ate, dia_corte_fatura, dia_vencimento, max_novos}
+ */
+export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [], config }) {
+  const plano = { inserir: [], vincular: [], ignorar: [], revincular: [], atualizar: [] };
+  const vistos = new Set();
+  const todas = [];
+  let invalidas = 0;
+  for (const [lista, conta] of [[corrente, "corrente"], [cartao, "cartao"]]) {
+    for (const tx of lista) {
+      if (vistos.has(tx.id)) continue;
+      vistos.add(tx.id);
+      const t = normalizar(tx, conta, config);
+      if (!t) invalidas++;
+      else if (t.data >= config.corte) todas.push(t);
+    }
+  }
+  const app = linhas.map((l) => ({
+    ...l, valor: Number(l.valor), due_date: dia(l.due_date), payment_date: dia(l.payment_date),
+    data: dia(l.payment_date) || dia(l.due_date), chave: normUp(String(l.descricao ?? "").split(" | ")[0]),
+  }));
+  const porId = new Map(app.map((l) => [l.id, l]));
+  const vinc = vinculos.map((v) => ({ ...v, valor: Number(v.valor), data: dia(v.data) }));
+  const conhecidos = new Map(vinc.map((v) => [v.external_id, v]));
+
+  // Valor mudou depois de gravado (compra em dólar, por exemplo): acompanha o
+  // banco só se ninguém mexeu no valor pelo app.
+  const acompanhar = (t, v) => {
+    if (cent(v.valor) === cent(t.valor)) return;
+    const l = porId.get(v.transaction_id);
+    const mexe = !!l && l.source === "open_banking" && cent(l.valor) === cent(v.valor);
+    plano.atualizar.push({ externalId: t.id, transactionId: mexe ? l.id : null, valor: t.valor });
+  };
+
+  let novas = [];
+  for (const t of todas) {
+    const v = conhecidos.get(t.id);
+    if (v) acompanhar(t, v); else novas.push(t);
+  }
+
+  // Pagamento da fatura visto do lado do cartão: a saída já está na conta.
+  novas = novas.filter((t) => {
+    if (t.conta !== "cartao" || t.saida) return true;
+    const pagto = t.categoriaPluggy === "Credit card payment" || /PAGAMENTO DE FATURA/.test(t.chave)
+      || classificarCartao("", t.texto, 1) === "Pagamento de Cartão";
+    if (pagto) plano.ignorar.push({ ...resumo(t), motivo: "pagamento_fatura" });
+    return !pagto;
+  });
+
+  // O banco às vezes troca o id (pendente -> lançada). A decisão antiga vale,
+  // inclusive "o usuário apagou".
+  let sumidos = vinc.filter((v) => !vistos.has(v.external_id) && v.data >= config.corte);
+  const revincular = (tolerancia) => {
+    const feitos = casar(novas, sumidos, distVinculo(tolerancia));
+    for (const [t, v] of feitos) {
+      plano.revincular.push({ de: v.external_id, para: t.id, data: t.data });
+      acompanhar(t, v);
+    }
+    const usados = new Set(feitos.values());
+    sumidos = sumidos.filter((v) => !usados.has(v));
+    novas = novas.filter((t) => !feitos.has(t));
+  };
+
+  revincular(0);
+  const presos = new Set(vinc.map((v) => v.transaction_id).filter(Boolean));
+  const livres = casar(novas, app.filter((l) => !presos.has(l.id)), distLinha);
+  for (const [t, l] of livres) plano.vincular.push({ ...resumo(t), transactionId: l.id });
+  novas = novas.filter((t) => !livres.has(t));
+  revincular(0.02);
+
+  // Pix devolvido por inteiro: os dois lados se anulam e nenhum entra.
+  const nucleoNome = (t) => t.chave.replace(/^.*\b(?:PARA|DE)\s+(?=\S)/, "");
+  const devolvidos = casar(
+    novas.filter((t) => t.conta === "corrente" && !t.saida && /DEVOL|ESTORNO/.test(t.chave)),
+    novas.filter((t) => t.conta === "corrente" && t.saida),
+    (c, d) => (cent(c.valor) === -cent(d.valor) && c.data >= d.data && distDias(c.data, d.data) <= 3
+      && nucleoNome(c) === nucleoNome(d) ? distDias(c.data, d.data) : null));
+  const anulados = new Set([...devolvidos.keys(), ...devolvidos.values()]);
+  for (const t of anulados) plano.ignorar.push({ ...resumo(t), motivo: "devolvido" });
+  novas = novas.filter((t) => !anulados.has(t));
+
+  const ctx = {
+    regrasUsuario,
+    historico: { cartao: app.filter((l) => l.conta === "cartao"), corrente: app.filter((l) => l.conta === "corrente") },
+  };
+  for (const t of novas) {
+    if (t.conta === "corrente" && config.conferido_ate && t.data <= config.conferido_ate) {
+      plano.ignorar.push({ ...resumo(t), motivo: "conferido_antes" });
+    } else plano.inserir.push(t.conta === "cartao" ? linhaCartao(t, ctx) : linhaCorrente(t, ctx));
+  }
+
+  const conta = (c) => plano.inserir.filter((l) => l.conta === c).length;
+  plano.contagens = {
+    lidas_corrente: todas.filter((t) => t.conta === "corrente").length,
+    lidas_cartao: todas.filter((t) => t.conta === "cartao").length,
+    invalidas, novas_corrente: conta("corrente"), novas_cartao: conta("cartao"),
+    a_revisar: plano.inserir.filter((l) => l.categoria === REVISAR).length,
+    vinculadas: plano.vincular.length, ignoradas: plano.ignorar.length,
+    revinculadas: plano.revincular.length, atualizadas: plano.atualizar.length,
+  };
+  // Muita coisa nova de uma vez é sinal de casamento quebrado, não de gasto.
+  plano.travado = plano.inserir.length > config.max_novos;
+  return plano;
+}
+
+function resumo(t) {
+  return { externalId: t.id, conta: t.conta, data: t.data, valor: t.valor };
+}

@@ -36,9 +36,7 @@ dashboard do Meu Pluggy antes do PR 1:
   público) e, se a API hospedada precisar, nos secrets do host. Nunca no banco,
   nunca em log, nunca em teste (fixture usa valores falsos).
 - A API key da Pluggy vale 2 h: gerada a cada sincronização, só em memória.
-- `item_id` (a conexão): tabela `open_finance_items`, cifrado com Fernet
-  (`cryptography` já está no `requirements.txt`); a chave `OPEN_FINANCE_FERNET_KEY`
-  fica no `.env`.
+- `item_id` (a conexão): `open_finance.config`, esquema privado (ver seção 6, passo 2).
 - Sem webhook: exigiria expor uma URL pública. A sincronização puxa os dados.
 - Rota web que dispara sincronização: `Depends(exigir_token)`, corpo Pydantic
   `extra="forbid"`, dono de `settings.OWNER_USER_ID`.
@@ -46,6 +44,10 @@ dashboard do Meu Pluggy antes do PR 1:
 - Consentimento Open Finance expira (até 12 meses): a tela mostra a data e avisa.
 
 ## 4. Onde ficam os dados
+
+> Proposta original de 13/12/2026. O que vale desde 23/12/2026 está na seção 6,
+> passo 2: sem `external_id` em `transactions`, sem `open_finance_items` e sem
+> bruto no armazém.
 
 Supabase medido em 13/12/2026: **500,8 MB** (bytes/1e6), no limite.
 `public.transactions` tem 1.677 linhas em 0,81 MB (~480 B/linha). Gasto diário dá
@@ -88,12 +90,27 @@ do dono.
    `PLUGGY_ITEM_IDS` no `.env`; transações saem de `GET /v2/transactions`
    (cursor `next`), porque o `GET /transactions` antigo dá 410 em aplicação nova
    e sai do ar em 31/12/2026.
-2. **Migration + gravação** — `supabase_unificado/schema/092_open_finance.sql`
-   (`open_finance_items`, índice único em `transactions`), bruto no armazém,
-   gravação idempotente, categorização reaproveitando `card_categorization.classify`
-   e as regras do extrato. `--dry-run` por padrão.
-3. **Sincronização diária local** — tarefa agendada no PC (como as rotinas de
-   vitrine), data de corte e trava na importação PDF/CSV.
+2. **Carga diária no Supabase** — decisão do dono de 23/12/2026: a carga roda no
+   próprio Supabase, não no PC. Substitui os antigos passos 2 (migration com
+   `open_finance_items` e bruto no armazém) e 3 (tarefa agendada no PC).
+   - `supabase_unificado/schema/092_open_finance_carga.sql`: esquema privado
+     `open_finance` (configuração, vínculos, execuções) e agendamento às 03:30 UTC
+     (00:30 em Brasília).
+   - `supabase_unificado/functions/open-finance-carga/`: a Edge Function. Publicar
+     com `verify_jwt` desligado; ela confere a própria senha, guardada no Vault.
+   - Credenciais da Pluggy: segredos da Edge Function (o "host" da seção 3).
+     O `item_id` fica em `open_finance.config`, esquema fora da API pública; sem a
+     credencial ele não abre nada, por isso não é cifrado.
+   - Linhas entram com `source='open_banking'`. O id da Pluggy fica em
+     `open_finance.vinculos`, não em `transactions`.
+   - Lançamento já feito à mão, por PDF ou por carga anterior é reconhecido e
+     vinculado, não duplicado. Lançamento apagado pelo usuário não volta.
+   - Modos: `desligado`, `previa` (guarda a proposta e não grava) e `gravar`.
+     Mais de `max_novos` lançamentos numa noite trava a gravação.
+   - Só conta e cartão. Investimento fica fora: a carteira tem carga própria.
+   - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode
+     `python scripts/gerar_regras_open_finance.py`.
+3. **Trava na importação PDF/CSV** para datas depois do corte. Pendente.
 4. **Tela na web** — Configurações > Atualização de dados > Open Finance: estado da
    conexão, última sincronização, validade do consentimento, botão "sincronizar
    agora" (com token). Mesmo PR: Mapa do App, Documentação e Grau de Confiança.
@@ -101,6 +118,6 @@ do dono.
 ## 7. O que depende do dono
 
 - Criar a conta no Meu Pluggy e conectar os bancos (consentimento é dele).
-- Pôr as credenciais no `.env`.
+- Pôr as credenciais nos segredos da Edge Function e informar o `item_id`.
 - Decidir a data de corte e se a conta PJ fica fora.
 - Aplicar a migration no Supabase e liberar espaço, se faltar.

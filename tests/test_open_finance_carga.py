@@ -1,0 +1,238 @@
+"""Carga do Open Finance que roda no Supabase: regras puras, executadas no Node.
+
+Todos os dados são inventados. O repositório é público.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from core.card_categorization import CATEGORY_MAP, CATEGORY_TYPE, MERCHANT_RULES, NOMES_LEGADOS, classify
+from scripts.gerar_regras_open_finance import DESTINO, conteudo
+
+PASTA = DESTINO.parent
+pytestmark = pytest.mark.skipif(
+    shutil.which("node") is None and not os.environ.get("CI"), reason="sem Node nesta máquina"
+)
+CONFIG = {"corte": "2026-11-28", "conferido_ate": None, "dia_corte_fatura": 3, "dia_vencimento": 10, "max_novos": 15}
+
+
+def _node(corpo: str, entrada, modulo: str = "nucleo.mjs"):
+    codigo = (
+        f"import * as m from {json.dumps((PASTA / modulo).as_uri())};"
+        "import {readFileSync} from 'node:fs';"
+        f"const e=JSON.parse(readFileSync(0,'utf8'));const r=await(async()=>{{{corpo}}})();"
+        "process.stdout.write(JSON.stringify(r));"
+    )
+    p = subprocess.run(
+        ["node", "--input-type=module", "-e", codigo],
+        input=json.dumps(entrada), capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    assert p.returncode == 0, p.stderr
+    return json.loads(p.stdout)
+
+
+def _plano(corrente=(), cartao=(), linhas=(), vinculos=(), regras=(), **cfg):
+    return _node("return m.planejar(e)", {
+        "corrente": list(corrente), "cartao": list(cartao), "linhas": list(linhas),
+        "vinculos": list(vinculos), "regrasUsuario": list(regras), "config": {**CONFIG, **cfg},
+    })
+
+
+def _tx(id_, data, valor, desc, tipo="DEBIT", cat="", **meta):
+    return {"id": id_, "date": data, "amount": valor, "description": desc, "type": tipo, "category": cat,
+            "currencyCode": "BRL", "creditCardMetadata": meta or None}
+
+
+def _linha(id_, conta, valor, due, desc, pay=None, cat="Mercado", tipo="expense", source="open_banking", parcela=None):
+    return {"id": id_, "conta": conta, "valor": str(valor), "due_date": due, "payment_date": pay,
+            "descricao": desc, "categoria": cat, "tipo": tipo, "source": source, "parcela": parcela}
+
+
+def _vinc(ext, tid, data, valor, conta="corrente"):
+    return {"external_id": ext, "transaction_id": tid, "conta": conta, "data": data, "valor": str(valor)}
+
+
+# ── categoria: Python e JavaScript dão a mesma resposta ─────────────────────
+def test_regras_geradas_estao_em_dia():
+    assert DESTINO.read_text(encoding="utf-8") == conteudo(), "rode scripts/gerar_regras_open_finance.py"
+
+
+def test_classificacao_igual_nas_duas_linguagens():
+    regras = [("loja azul", "Transporte & Combustível"), ("posto", "Transporte & Combustível"),
+              ("padaria do zé", "Alimentação"), ("invalida", "Não existe")]
+    textos = [k for k, _ in MERCHANT_RULES] + [
+        "Loja Azul Centro", "POSTO CENTRAL", "Padaria do Ze", "invalida ltda", "Pag Fatura Boleto",
+        "Inclusão de Pagamento", "Estorno Tarifa", "Anuidade Diferenciada", "coisa qualquer", "", "AÇAÍ  da   Praça"]
+    brutas = ["", "-", "desconhecida", *CATEGORY_MAP, *NOMES_LEGADOS, *CATEGORY_TYPE]
+    casos = [("", t, 10) for t in textos] + [(b, "coisa qualquer", 10) for b in brutas]
+    casos += [(b, "auto posto xis", 10) for b in NOMES_LEGADOS] + [("", "coisa qualquer", -5)]
+    esperado = [classify(b, t, v, user_rules=regras)[0] for b, t, v in casos]
+    obtido = _node("return e.casos.map(([b,t,v])=>m.classificarCartao(b,t,v,e.regras))", {"casos": casos, "regras": regras})
+    assert [c for c in zip(casos, esperado, obtido) if c[1] != c[2]] == []
+
+
+# ── datas ───────────────────────────────────────────────────────────────────
+def test_dia_do_brasil_e_vencimento():
+    dias = _node("return e.map(m.dia)", ["2026-12-20", "2026-12-20T00:00:00.000Z", "2026-12-20T03:00:00.000Z",
+                                         "2026-12-21T01:15:00.000Z", None])
+    assert dias == ["2026-12-20"] * 4 + [""]
+    venc = _node("return e.map(d=>m.vencimento(d,{dia_corte_fatura:3,dia_vencimento:10}))",
+                 ["2026-12-02", "2026-12-03", "2026-12-31"])
+    assert venc == ["2026-12-10", "2027-01-10", "2027-01-10"]
+
+
+# ── casamento ───────────────────────────────────────────────────────────────
+def test_o_que_ja_esta_no_app_nao_entra_de_novo():
+    p = _plano(
+        corrente=[_tx("a", "2026-12-05", -50, "Pix enviado para FULANA")],
+        cartao=[_tx("b", "2026-12-06", 30, "LOJA X        CIDADE   BRA")],
+        linhas=[_linha("1", "corrente", -50, "2026-12-04", "Diarista", source="manual"),
+                _linha("2", "cartao", -30, "2027-01-10", "LOJA X | Compra 06/12/2026 | Parcela Única", pay="2026-12-06")])
+    assert p["inserir"] == []
+    assert {(v["externalId"], v["transactionId"]) for v in p["vincular"]} == {("a", "1"), ("b", "2")}
+
+
+def test_dois_iguais_no_mesmo_dia_casam_um_a_um():
+    p = _plano(corrente=[_tx("a", "2026-12-05", -9, "Pix enviado para BAR"), _tx("b", "2026-12-05", -9, "Pix enviado para BAR")],
+               linhas=[_linha("1", "corrente", -9, "2026-12-05", "Pix enviado para BAR")])
+    assert len(p["vincular"]) == 1 and len(p["inserir"]) == 1
+
+
+def test_automatico_de_outro_dia_e_outra_compra():
+    p = _plano(corrente=[_tx("a", "2026-12-05", -9, "Pix enviado para BAR")],
+               linhas=[_linha("1", "corrente", -9, "2026-12-04", "Pix enviado para BAR")])
+    assert len(p["inserir"]) == 1
+
+
+def test_parcela_datada_pelo_ciclo_casa_com_a_data_da_compra():
+    p = _plano(cartao=[_tx("a", "2026-12-10", 80, "LOJA Y", installmentNumber=2, totalInstallments=4)],
+               linhas=[_linha("1", "cartao", -80, "2027-01-10", "LOJA Y | Compra 10/11/2026 | Parcela 2/4",
+                              pay="2026-11-10", parcela=2)])
+    assert p["inserir"] == [] and p["vincular"][0]["transactionId"] == "1"
+
+
+def test_segunda_carga_nao_repete_e_apagado_nao_volta():
+    p = _plano(corrente=[_tx("a", "2026-12-05", -50, "X"), _tx("b", "2026-12-06", -60, "Y")],
+               vinculos=[_vinc("a", "1", "2026-12-05", -50), _vinc("b", None, "2026-12-06", -60)],
+               linhas=[_linha("1", "corrente", -50, "2026-12-05", "X")])
+    assert not any(p[k] for k in ("inserir", "vincular", "ignorar", "revincular", "atualizar"))
+
+
+def test_id_trocado_pelo_banco_e_valor_ajustado():
+    p = _plano(cartao=[_tx("novo", "2026-12-07", 101, "SITE")],
+               vinculos=[_vinc("velho", "1", "2026-12-06", -100, "cartao")],
+               linhas=[_linha("1", "cartao", -100, "2027-01-10", "SITE | Compra", pay="2026-12-06")])
+    assert p["inserir"] == []
+    assert p["revincular"] == [{"de": "velho", "para": "novo", "data": "2026-12-07"}]
+    assert p["atualizar"] == [{"externalId": "novo", "transactionId": "1", "valor": -101}]
+
+
+def test_valor_editado_pelo_usuario_nao_e_sobrescrito():
+    p = _plano(cartao=[_tx("a", "2026-12-06", 101, "SITE")], vinculos=[_vinc("a", "1", "2026-12-06", -100, "cartao")],
+               linhas=[_linha("1", "cartao", -70, "2027-01-10", "SITE", pay="2026-12-06")])
+    assert p["atualizar"] == [{"externalId": "a", "transactionId": None, "valor": -101}]
+
+
+# ── o que não é gasto nem renda ─────────────────────────────────────────────
+def test_pagamento_da_fatura_no_cartao_e_ignorado_e_estorno_entra():
+    p = _plano(cartao=[_tx("p", "2026-12-04", -900, "Inclusao de Pagamento Ciclo Corrente", "CREDIT"),
+                       _tx("q", "2026-12-04", -900, "Pagamento de Fatura Boleto", "CREDIT", "Credit card payment"),
+                       _tx("e", "2026-12-04", -98, "Estorno Tarifa", "CREDIT")])
+    assert {i["externalId"] for i in p["ignorar"]} == {"p", "q"}
+    (e,) = p["inserir"]
+    assert (e["valor"], e["tipo"], e["categoria"]) == (98, "transfer", "Créditos e Estornos")
+
+
+def test_pix_devolvido_se_anula_so_com_a_mesma_pessoa():
+    ida = _tx("i", "2026-12-05", -70, "Pix enviado para FULANO DE TAL")
+    p = _plano(corrente=[ida, _tx("v", "2026-12-05", 70, "Devol recebida pix c de FULANO DE TAL", "CREDIT")])
+    assert p["inserir"] == [] and {i["motivo"] for i in p["ignorar"]} == {"devolvido"}
+    p = _plano(corrente=[ida, _tx("v", "2026-12-05", 70, "Devol recebida pix c de OUTRO", "CREDIT")])
+    assert len(p["inserir"]) == 2
+
+
+def test_transferencia_propria_aplicacao_e_salario():
+    renda = _linha("1", "corrente", 5000, "2026-11-20", "Salário", cat="Salário", tipo="income", source="manual")
+    p = _plano(corrente=[
+        _tx("s", "2026-12-20", 5000, "PIX RECEBIDO", "CREDIT", "Same person transfer"),
+        _tx("t", "2026-12-20", 65, "PIX RECEBIDO", "CREDIT", "Same person transfer"),
+        _tx("c", "2026-12-20", -1000, "Aplicação CDB", "DEBIT")], linhas=[renda])
+    r = {x["externalId"]: (x["tipo"], x["categoria"]) for x in p["inserir"]}
+    assert r == {"s": ("income", "Salário"), "t": ("transfer", "Transferência entre Contas"),
+                 "c": ("investment", "Aporte em Investimento")}
+
+
+# ── o que entra ─────────────────────────────────────────────────────────────
+def test_formato_da_linha_do_cartao():
+    p = _plano(cartao=[_tx("a", "2026-12-10", 80, "LOJA Y      CIDADE  BRA", purchaseDate="2026-11-10T03:00:00.000Z",
+                           installmentNumber=2, totalInstallments=4)])
+    (r,) = p["inserir"]
+    assert r["descricao"] == "LOJA Y | Compra 10/11/2026 | Parcela 2/4"
+    assert (r["valor"], r["due_date"], r["payment_date"], r["parcela"], r["parcelas"]) == (-80, "2027-01-10", "2026-11-10", 2, 4)
+    assert r["categoria"] == "A revisar"
+
+
+def test_historico_ensina_mas_texto_generico_nao():
+    linhas = [_linha("1", "corrente", -10, "2026-11-01", "Pix enviado para FULANA", cat="Despesas Domésticas"),
+              _linha("2", "corrente", -10, "2026-11-01", "DEBITO DE CARTAO", cat="Mercado")]
+    p = _plano(corrente=[_tx("a", "2026-12-05", -50, "Pix enviado para FULANA •••.123.456-••"),
+                         _tx("b", "2026-12-05", -51, "DEBITO DE CARTAO")], linhas=linhas)
+    r = {x["externalId"]: x for x in p["inserir"]}
+    assert r["a"]["categoria"] == "Despesas Domésticas" and r["a"]["descricao"] == "Pix enviado para FULANA"
+    assert r["b"]["categoria"] == "A revisar"
+
+
+def test_moeda_estrangeira_usa_o_valor_em_reais():
+    t = {**_tx("a", "2026-12-05", 10, "SITE"), "currencyCode": "USD", "amountInAccountCurrency": 55.5}
+    assert _plano(cartao=[t])["inserir"][0]["valor"] == -55.5
+    p = _plano(cartao=[{**t, "amountInAccountCurrency": None}])
+    assert p["inserir"] == [] and p["contagens"]["invalidas"] == 1
+
+
+def test_trava_corte_e_periodo_conferido():
+    muitas = [_tx(str(i), "2026-12-05", -i - 1, f"Pix enviado para N{i}") for i in range(16)]
+    assert _plano(corrente=muitas)["travado"] is True
+    assert _plano(corrente=muitas[:15])["travado"] is False
+    p = _plano(corrente=[_tx("v", "2026-11-27", -1, "X"), _tx("c", "2026-12-21", -2, "Y"), _tx("n", "2026-12-22", -3, "Z")],
+               conferido_ate="2026-12-21")
+    assert [x["externalId"] for x in p["inserir"]] == ["n"]
+    assert [(x["externalId"], x["motivo"]) for x in p["ignorar"]] == [("c", "conferido_antes")]
+
+
+# ── cliente da Pluggy ───────────────────────────────────────────────────────
+_CLIENTE = """
+const pedidos=[]; const fila=[...e.fila];
+const fetch=async(u,i)=>{pedidos.push(u);const [s,b]=fila.shift();return new Response(JSON.stringify(b),{status:s})};
+const c=m.clientePluggy({clientId:'x',clientSecret:'segredo-falso',fetch,dormir:async()=>{}});
+try{return {r:await c.transacoes('conta','2026-12-01','2026-12-02'),pedidos}}catch(x){return {erro:x.message,pedidos}}
+"""
+
+
+@pytest.mark.parametrize("fila, esperado", [
+    ([[200, {"apiKey": "k"}], [503, {}], [200, {"results": [1], "next": "after=z"}], [200, {"results": [2]}]], [1, 2]),
+    ([[200, {"apiKey": "k"}], [401, {}], [200, {"apiKey": "k2"}], [200, {"results": [3]}]], [3]),
+])
+def test_cliente_repete_renova_e_pagina(fila, esperado):
+    assert _node(_CLIENTE, {"fila": fila}, "pluggy.mjs")["r"] == esperado
+
+
+@pytest.mark.parametrize("fila, erro", [
+    ([[401, {}]], "pluggy_credencial_recusada"),
+    ([[200, {"apiKey": "k"}], [200, {}]], "pluggy_formato"),
+    ([[200, {"apiKey": "k"}], [200, {"results": [], "next": "?a"}], [200, {"results": [], "next": "?a"}]], "pluggy_paginacao"),
+    ([[200, {"apiKey": "k"}]] + [[500, {}]] * 4, "pluggy_http_500"),
+])
+def test_cliente_falha_com_codigo_sem_segredo(fila, erro):
+    assert _node(_CLIENTE, {"fila": fila}, "pluggy.mjs")["erro"] == erro
+
+
+def test_migration_nao_traz_dado_pessoal():
+    sql = (Path(DESTINO).parents[2] / "schema/092_open_finance_carga.sql").read_text(encoding="utf-8")
+    assert "INSERT INTO open_finance.config" not in sql
+    assert "ENABLE ROW LEVEL SECURITY" in sql and "REVOKE ALL ON SCHEMA open_finance" in sql
