@@ -2,7 +2,8 @@
 
 Em 19/12/2026 a Rico gravou como PIER11 (tipo ``fii``) o FIP-IE que a custódia
 da B3 grava como 4606422UNA. Eram dois ``asset_id``: as mesmas cotas somaram
-duas vezes, e a segunda inflou a classe FII. Quantidades e valores são fictícios.
+duas vezes, e a segunda inflou a classe FII. O código que aparece na tela é o da
+corretora, PIER11. Quantidades e valores são fictícios.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from core import carteira_tabela
 from core.mesmo_ativo import (
     CODIGO_NA_B3,
     codigo_unico,
+    nome_unico,
     pares_suspeitos,
     sql_codigo_unico,
     texto_do_par,
@@ -90,14 +92,14 @@ def test_carteira_de_hoje_e_curva_contam_o_fundo_uma_vez(abrir):
         curva = {str(r.mes): float(r.valor_mercado) for r in
                  conn.execute(text(inv._SQL_EVOLUCAO_SNAPSHOTS), {"uid": U})}
 
-    # Fica a foto mais nova, com o código da B3.
-    assert {r.ticker: float(r.market_value) for r in linhas} == {
-        "4606422UNA": 1010.0, "ABCD11": 500.0}
+    # Fica a foto mais nova, no cadastro que a custódia da B3 usa.
+    assert {inv._base_ticker(r.ticker): float(r.market_value) for r in linhas} == {
+        "PIER11": 1010.0, "ABCD11": 500.0}
     assert curva == {"2021-10-27": 1500.0, "2021-12-19": 1510.0}
 
     classes = {p["ticker"]: (p["classe"], p["valor_mercado"])
                for p in inv._montar_carteira_snapshot(linhas)["posicoes"]}
-    assert classes == {"4606422UNA": ("FIP", 1010.0), "ABCD11": ("FII", 500.0)}
+    assert classes == {"PIER11": ("FIP", 1010.0), "ABCD11": ("FII", 500.0)}
 
 
 def test_sem_o_codigo_da_b3_no_cadastro_a_posicao_nao_some(abrir):
@@ -114,17 +116,66 @@ def test_as_duas_consultas_partem_da_mesma_foto_normalizada():
         assert sql.count(inv._CTE_FOTOS_NORMALIZADAS) == 1
 
 
-@pytest.mark.parametrize("ticker", [*CODIGO_NA_B3, "4606422UNA", "BBAS3F", "MXRF11F",
-                                    "ABCD11", " pier11 "])
-def test_regras_de_ticker_em_python_e_sql_concordam(ticker):
+NOME_B3 = "4606422UNA - FUNDO TESTE EM PARTICIPACOES"
+
+
+@pytest.mark.parametrize("ticker, nome", [
+    *((t, None) for t in [*CODIGO_NA_B3, "4606422UNA", "BBAS3F", "MXRF11F", "ABCD11",
+                          " pier11 "]),
+    ("CFF", NOME_B3), ("CFF", NOME_B3.lower()), ("CFF", "5082123CA1 - OUTRO FUNDO"),
+    ("CFF", None), ("ABCD11", "FUNDO QUE CITA 4606422UNA - X"),
+])
+def test_regras_de_ticker_em_python_e_sql_concordam(ticker, nome):
     with create_engine("sqlite://").connect() as conn:
         em_sql = conn.execute(text(
             "SELECT " + inv._SQL_TICKER_BASE.replace("LEFT(UPPER(TRIM(a.ticker)), ",
                                                      "SUBSTR(UPPER(TRIM(a.ticker)), 1, ")
-            + " FROM (SELECT :t AS ticker) a"), {"t": ticker}).scalar()
-    assert inv._base_ticker(ticker) == carteira_tabela.ticker_base(ticker) == em_sql
-    assert codigo_unico("PIER11") == "4606422UNA"
+            + " FROM (SELECT :t AS ticker, :n AS name) a"),
+            {"t": ticker, "n": nome}).scalar()
+    assert inv._base_ticker(ticker, nome) == em_sql
+    if nome is None:
+        assert carteira_tabela.ticker_base(ticker) == em_sql
+
+
+def test_o_codigo_que_aparece_e_o_da_corretora():
+    assert codigo_unico("4606422UNA") == codigo_unico("PIER11") == "PIER11"
+    assert codigo_unico("CFF", NOME_B3) == "PIER11"
+    # O ticker genérico sozinho serve a qualquer fundo: não se adivinha.
+    assert codigo_unico("CFF") == codigo_unico("CFF", "5082123CA1 - OUTRO") == "CFF"
+    assert nome_unico(NOME_B3) == "PIER11 - FUNDO TESTE EM PARTICIPACOES"
     assert "PIER11" in sql_codigo_unico("x")
+
+
+def _ev(ticker, nome, dia, valor, ext):
+    return {"ticker": ticker, "nome": nome, "payment_date": dia, "tipo": "reit_income",
+            "total_amount": valor, "external_id": ext}
+
+
+def test_rendimento_gravado_pela_b3_e_pela_corretora_conta_uma_vez():
+    from core.proventos import _unificar_fracionario
+
+    r = _unificar_fracionario([
+        _ev("PIER11", "PIER11", "2021-01-15", 12.5, "open_f1"),
+        _ev("CFF", NOME_B3, "2021-01-15", 12.5, "b3mov-1"),     # o mesmo pagamento
+        _ev("CFF", NOME_B3, "2020-12-15", 12.5, "b3mov-2"),     # só a B3 tem
+        _ev("CFF", "5082123CA1 - OUTRO", "2021-01-15", 12.5, "b3mov-3"),
+    ])
+    assert [(e["ticker"], e["payment_date"], e["external_id"]) for e in r] == [
+        ("PIER11", "2021-01-15", "b3mov-1"), ("PIER11", "2020-12-15", "b3mov-2"),
+        ("CFF", "2021-01-15", "b3mov-3")]
+    # Um nome só para o ativo, sem o código da B3.
+    assert {e["nome"] for e in r if e["ticker"] == "PIER11"} == {
+        "PIER11 - FUNDO TESTE EM PARTICIPACOES"}
+
+
+def test_fracionario_continua_sem_dar_nome_ao_papel():
+    from core.proventos import _unificar_fracionario
+
+    r = _unificar_fracionario([
+        _ev("AAAA3F", "EMPRESA TESTE FRAC", "2021-01-15", 1.0, "x1"),
+        _ev("AAAA3", "EMPRESA TESTE", "2021-02-15", 2.0, "x2"),
+    ])
+    assert {(e["ticker"], e["nome"]) for e in r} == {("AAAA3", "EMPRESA TESTE")}
 
 
 @pytest.mark.parametrize("tipo", ["fii", "reit", "fundo_rf", "fixed_income"])

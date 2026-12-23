@@ -36,7 +36,7 @@ from datetime import date, datetime
 from sqlalchemy import text
 
 from core.config import settings
-from core.mesmo_ativo import codigo_unico
+from core.mesmo_ativo import codigo_unico, sql_ticker_do_ativo
 from core.movimentacao_b3 import ticker_da_cota
 from core.user_context import user_cache_data
 
@@ -346,7 +346,7 @@ _SQL_MOVIMENTOS = """
 # mas entra na data: é evidência de posse como qualquer outra foto. O aluguel
 # tomado (BTC Tomador, gravado negativo) não é: o papel é devido, não possuído.
 _SQL_FOTOS = """
-    SELECT upper(a.ticker) AS ticker, pps.report_date AS data,
+    SELECT """ + sql_ticker_do_ativo("a") + """ AS ticker, pps.report_date AS data,
            pps.institution AS instituicao
     FROM   portfolio_position_snapshots pps
     JOIN   assets a ON a.id = pps.asset_id

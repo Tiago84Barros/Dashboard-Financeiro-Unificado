@@ -36,6 +36,7 @@ from typing import Any
 
 from core.fii_ticker import e_ticker_fii
 from core.ir_renda_variavel import _TICKER_B3, ALIQUOTA, _base, ler_cnpj_emissores
+from core.mesmo_ativo import codigo_unico
 
 logger = logging.getLogger(__name__)
 
@@ -393,9 +394,21 @@ def _e_fii(ticker: str, etfs: set[str], emissores: dict) -> bool:
     return t not in etfs and t not in emissores and e_ticker_fii(t)
 
 
-def _e_fip_ie(nome: str | None) -> bool:
+#: FIP-IE cujo código na corretora parece de FII. O nome também não resolve: a
+#: Rico escreve "... FIP INFRA", sem "participações" nem "infraestrutura".
+_FIPS_IE = frozenset({"PIER11"})
+
+
+def _e_fip_ie(nome: str | None, ticker: str | None = None) -> bool:
+    if ticker in _FIPS_IE:
+        return True
     n = _sem_acento(str(nome or "")).upper()
     return "INFRAESTRUTURA" in n and "PARTICIPAC" in n
+
+
+def _sem_codigo(nome: str | None) -> str:
+    """"PIER11 - PATRIA INFRAESTRUTURA ..." sem o código do começo."""
+    return _limpar(re.sub(r"^\S*\d\S*\s*\W\s*", "", str(nome or "")))
 
 
 def rendimentos(proventos: list[dict], ano: int, emissores: dict, mercado: dict,
@@ -428,30 +441,41 @@ def rendimentos(proventos: list[dict], ano: int, emissores: dict, mercado: dict,
     for p in proventos:
         if str(p["data"])[:4] != f"{ano:04d}":
             continue
-        t = _base(str(p["ticker"] or ""))
+        t = _base(codigo_unico(p["ticker"], p.get("nome")))
         tipo = str(p.get("tipo") or "").lower()
         valor = _d(p["valor"])
         if tipo == "amortization":
             fora.append({"ticker": t, "tipo": tipo, "valor": _c(valor)})
             continue
-        cnpj, nome = cnpj_de(t, emissores, mercado)
-        if _e_fii(t, etfs, emissores) and tipo in ("dividend", "reit_income", "other"):
+        # O FIP não é companhia aberta: a raiz do código não leva a CNPJ nenhum.
+        cnpj, nome = (mercado.get(t, (None, None)) if t in _FIPS_IE
+                      else cnpj_de(t, emissores, mercado))
+        if t in _FIPS_IE and tipo != "lending_reimbursement":
+            ficha = "fip_ie"
+            nome = _sem_codigo(p.get("nome"))
+        elif _e_fii(t, etfs, emissores) and tipo in ("dividend", "reit_income", "other"):
             ficha = "fii"
         elif not _TICKER_B3.match(t) and _e_fip_ie(p.get("nome")):
             # Antes de jcp/dividend: o extrato pode rotular a distribuição do
             # FIP-IE como dividendo, e ela tem alíquota zero (não é lucro de S.A.)
             ficha = "fip_ie"
-            # "4606422UNA - PATRIA INFRAESTRUTURA ..." -> sem o código interno
-            nome = _limpar(re.sub(r"^\S*\d\S*\s*\W\s*", "", str(p.get("nome"))))
+            nome = _sem_codigo(p.get("nome"))
         elif tipo == "jcp":
             ficha = "jcp"
         elif tipo == "dividend":
             ficha = "dividendos"
         else:
             ficha = "a_classificar"
-        chave = (t, tipo) if ficha == "a_classificar" else (cnpj or nome or f"?{t}",)
+        if ficha == "a_classificar":
+            chave = (t, tipo)
+        elif t in _FIPS_IE:
+            chave = (t,)  # cada fonte escreve o nome de um jeito
+        else:
+            chave = (cnpj or nome or f"?{t}",)
         g = grupos[ficha].setdefault(chave, {"cnpj": cnpj, "nome": nome, "tickers": set(),
                                              "tipo": tipo, "valor": _ZERO})
+        if t in _FIPS_IE and len(nome or "") > len(g["nome"] or ""):
+            g["nome"] = nome
         g["tickers"].add(t)
         g["valor"] += valor
     out: dict[str, Any] = {}
@@ -598,12 +622,16 @@ def bens_posicao_consolidada(posicoes: list[dict], ano: int, emissores: dict) ->
         if ref["tipo"] == "fundo_rf":
             # Só o nome diz que é FIP; "fundo_rf" do consolidado também é
             # fundo de renda fixa, multimercado... -- código pelo informe.
-            if "PARTICIPAC" in n:
-                tipo = "fip_ie" if "INFRAESTRUTURA" in n else "fip"
+            if _e_fip_ie(nome, t):
+                tipo = "fip_ie"
+            elif "PARTICIPAC" in n:
+                tipo = "fip"
             else:
                 tipo = "fundo"
             cnpj, razao = None, None
             fundo = re.sub(r"^CFF\b\W*", "", _limpar(nome)).strip(" -")
+            if t in _FIPS_IE:
+                fundo = _sem_codigo(fundo)
             disc = f"{_fmt_qtd(ref['quantidade'])} COTAS DO {fundo}"
         else:
             tipo = "renda_fixa"
@@ -700,7 +728,7 @@ def _marcar_amortizacao(bens: list[dict], proventos: list[dict], ano: int) -> li
     amort: dict[str, Decimal] = defaultdict(lambda: _ZERO)
     for p in proventos:
         if str(p.get("tipo") or "").lower() == "amortization" and str(p["data"])[:10] <= corte:
-            amort[_base(str(p["ticker"] or ""))] += _d(p["valor"])
+            amort[_base(codigo_unico(p["ticker"], p.get("nome")))] += _d(p["valor"])
     for b in bens:
         b["amortizacao"] = _c(amort[_base(b["ticker"])]) if _base(b["ticker"]) in amort else None
     return bens
@@ -823,6 +851,20 @@ def _consulta(conn, sql: str, params: dict | None = None) -> list | None:
         return None
 
 
+def _posicao(r) -> dict:
+    """Linha de ``_SQL_POSICOES`` com um código só por ativo.
+
+    O FIP-IE tem um ``asset_id`` por código, e a Rico o entrega como "fii": sem
+    isto ele seria dois bens na virada do ano, um deles sem ficha.
+    """
+    ticker = codigo_unico(r[1], r[2])
+    fip = ticker in _FIPS_IE
+    return {"data": r[0], "ticker": ticker, "nome": r[2],
+            "tipo": "fundo_rf" if fip else r[3],
+            "quantidade": r[4], "investido": r[5], "instituicao": r[6],
+            "fonte": r[7], "ativo": ticker if fip else r[8]}
+
+
 def carregar_insumos(engine, user_id: str) -> dict:
     """Operações, proventos, posição de dezembro e cadastros de CNPJ.
 
@@ -854,12 +896,9 @@ def carregar_insumos(engine, user_id: str) -> dict:
     return {
         "transacoes": transacoes,
         "eventos": eventos,
-        "proventos": [{"data": r[0], "ticker": r[1], "tipo": r[2], "valor": r[3],
-                       "nome": r[4]} for r in prov or []],
-        "posicoes": [{"data": r[0], "ticker": r[1], "nome": r[2], "tipo": r[3],
-                      "quantidade": r[4], "investido": r[5], "instituicao": r[6],
-                      "fonte": r[7], "ativo": r[8]}
-                     for r in pos or []],
+        "proventos": [{"data": r[0], "ticker": codigo_unico(r[1], r[4]), "tipo": r[2],
+                       "valor": r[3], "nome": r[4]} for r in prov or []],
+        "posicoes": [_posicao(r) for r in pos or []],
         "mercado": mercado,
         "nomes_fii": {r[0]: r[2] or "" for r in fiis or []},
         "etfs": etfs,
