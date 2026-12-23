@@ -164,9 +164,9 @@ def _fetch_monthly_prices(
     Returns DataFrame (datas × tickers) ou DataFrame vazio em caso de erro.
     """
     try:
-        import yfinance as yf
+        from core import yahoo_lote
         years = max(n_months // 12 + 1, 2)
-        raw = yf.download(
+        raw = yahoo_lote.baixar(
             tickers,
             period=f"{min(years, 10)}y",
             interval="1mo",

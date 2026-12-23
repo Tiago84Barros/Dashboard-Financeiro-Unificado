@@ -16,7 +16,7 @@ import core.b3_precos_mensais as pm
 def _sem_internet(monkeypatch):
     def _proibido(*_a, **_k):
         raise AssertionError("a leitura só-armazém não chama o yfinance")
-    monkeypatch.setattr(pm.yf, "download", _proibido)
+    monkeypatch.setattr(pm.yahoo_lote, "baixar", _proibido)
 
 
 def _precos() -> pd.DataFrame:
