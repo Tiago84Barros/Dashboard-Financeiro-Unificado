@@ -81,3 +81,11 @@ def test_migracao_tira_bypassrls_e_verificacao_usa_os_mesmos_criterios():
                      "'macro_portfolio_assets', 'macro_portfolio_impacts'",
                      "'security_invoker=(true|on|1)'"):
         assert criterio in sql and criterio in verificacao
+
+
+def test_historico_e_macro_nao_se_abrem_por_id_repetido_em_outra_tabela():
+    sql = _sem_comentarios(_SQL)
+    assert "('historico_correcoes', 'dono = auth.uid()')" in sql
+    assert "EXECUTE format('SELECT user_id FROM public.%I WHERE id = $1', NEW.tabela)" in sql
+    for classe in ("b3", "us", "fii"):
+        assert sql.count(f"asset_class = ''{classe}''") == 2

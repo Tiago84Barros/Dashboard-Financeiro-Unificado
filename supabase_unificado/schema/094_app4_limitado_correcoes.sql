@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS public.historico_correcoes (
     valor_novo    TEXT,
     usuario       TEXT        NOT NULL,
     criado_em     TIMESTAMPTZ NOT NULL,
-    transacao     BIGINT      NOT NULL
+    transacao     BIGINT      NOT NULL,
+    dono          UUID
 );
 
 COMMENT ON TABLE public.historico_correcoes IS
@@ -57,6 +58,14 @@ BEGIN
     NEW.usuario := COALESCE(NULLIF(current_setting('role', true), 'none'), session_user::text);
     NEW.criado_em := clock_timestamp();
     NEW.transacao := txid_current();
+    -- Dono copiado do lançamento corrigido, da tabela que o próprio histórico
+    -- diz. Procurar o id nas três deixaria um id repetido abrir a correção de
+    -- outro usuário. Fica gravado: vale mesmo se o lançamento for apagado.
+    NEW.dono := NULL;
+    IF NEW.tabela IN ('transactions', 'bank_statement_movements', 'pj_lancamentos') THEN
+        EXECUTE format('SELECT user_id FROM public.%I WHERE id = $1', NEW.tabela)
+            INTO NEW.dono USING NEW.linha_id;
+    END IF;
     RETURN NEW;
 END;
 $$;
@@ -344,17 +353,20 @@ BEGIN
             ('import_logs',
              'EXISTS (SELECT 1 FROM public.import_batches b WHERE b.id = batch_id)'),
             ('macro_portfolio_assets',
-             'EXISTS (SELECT 1 FROM public.b3_portfolio_models m WHERE m.id = model_id) '
-             'OR EXISTS (SELECT 1 FROM public.us_portfolio_models m WHERE m.id = model_id) '
-             'OR EXISTS (SELECT 1 FROM public.fii_portfolio_models m WHERE m.id = model_id)'),
+             'EXISTS (SELECT 1 FROM public.b3_portfolio_models m '
+             'WHERE m.id = model_id AND asset_class = ''b3'') '
+             'OR EXISTS (SELECT 1 FROM public.us_portfolio_models m '
+             'WHERE m.id = model_id AND asset_class = ''us'') '
+             'OR EXISTS (SELECT 1 FROM public.fii_portfolio_models m '
+             'WHERE m.id = model_id AND asset_class = ''fii'')'),
             ('macro_portfolio_impacts',
-             'EXISTS (SELECT 1 FROM public.b3_portfolio_models m WHERE m.id = model_id) '
-             'OR EXISTS (SELECT 1 FROM public.us_portfolio_models m WHERE m.id = model_id) '
-             'OR EXISTS (SELECT 1 FROM public.fii_portfolio_models m WHERE m.id = model_id)'),
-            ('historico_correcoes',
-             'EXISTS (SELECT 1 FROM public.transactions t WHERE t.id = linha_id) '
-             'OR EXISTS (SELECT 1 FROM public.bank_statement_movements v WHERE v.id = linha_id) '
-             'OR EXISTS (SELECT 1 FROM public.pj_lancamentos j WHERE j.id = linha_id)')
+             'EXISTS (SELECT 1 FROM public.b3_portfolio_models m '
+             'WHERE m.id = model_id AND asset_class = ''b3'') '
+             'OR EXISTS (SELECT 1 FROM public.us_portfolio_models m '
+             'WHERE m.id = model_id AND asset_class = ''us'') '
+             'OR EXISTS (SELECT 1 FROM public.fii_portfolio_models m '
+             'WHERE m.id = model_id AND asset_class = ''fii'')'),
+            ('historico_correcoes', 'dono = auth.uid()')
         ) AS f(tabela, condicao)
     LOOP
         CONTINUE WHEN to_regclass('public.' || r.tabela) IS NULL

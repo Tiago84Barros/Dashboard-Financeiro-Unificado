@@ -83,6 +83,32 @@ BEGIN
 END;
 $$;
 
+-- Id repetido em outra tabela não abre a correção de ninguém.
+DO $$
+DECLARE
+    vitima public.historico_correcoes%ROWTYPE;
+    outro UUID := gen_random_uuid();
+BEGIN
+    SELECT * INTO vitima FROM public.historico_correcoes
+    WHERE tabela = 'pj_lancamentos' LIMIT 1;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', outro)::text, true);
+    BEGIN
+        INSERT INTO public.pj_lancamentos (id, user_id, data, descricao, valor)
+        VALUES (vitima.linha_id, outro, current_date, 'TESTE 094 id repetido', -1);
+    EXCEPTION WHEN unique_violation OR foreign_key_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.transactions (id, user_id, account_id, description, amount, due_date, type)
+        SELECT vitima.linha_id, outro, id, 'TESTE 094 id repetido', -1, current_date, 'expense'
+        FROM public.accounts LIMIT 1;
+    EXCEPTION WHEN unique_violation OR foreign_key_violation THEN NULL;
+    END;
+    IF EXISTS (SELECT 1 FROM public.historico_correcoes WHERE linha_id = vitima.linha_id) THEN
+        RAISE EXCEPTION 'id repetido abriu o histórico de outro usuário';
+    END IF;
+END;
+$$;
+
 -- Outro usuário (id sorteado) não pode ver linha pessoal nenhuma.
 DO $$
 DECLARE
