@@ -3,6 +3,9 @@
 -- Permite ao papel app4_limitado corrigir CATEGORIA e DESCRIÇÃO de
 -- lançamentos, com histórico e desfazer, e FECHA para ele as tabelas de
 -- usuário, senha e perfil (inclusive o que já foi concedido em 23/12).
+-- Também TIRA o BYPASSRLS: o token passa a valer só para o usuário do
+-- claim "sub". Nas tabelas sem dono (mercado, macro) ele segue lendo e
+-- inserindo como antes.
 --
 -- Pré-requisito: o papel app4_limitado já existe (migração
 -- seguranca_papel_app4_limitado, aplicada em 23/12). Sem ele, este arquivo
@@ -227,7 +230,151 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres
     REVOKE SELECT, INSERT ON TABLES FROM app4_limitado;
 
--- ── 7. API REST ──────────────────────────────────────────────
+-- ── 7. Separação por usuário (sem BYPASSRLS) ─────────────────
+DO $escopo$
+DECLARE
+    papel oid := 'app4_limitado'::regrole;
+    pessoais oid[];
+    r record;
+BEGIN
+    -- Pessoal = tem coluna de dono, é filha (chave estrangeira) de uma
+    -- pessoal, ou está na lista das que se ligam ao dono sem chave.
+    WITH RECURSIVE p(oid) AS (
+        SELECT c.oid
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'f')
+          AND (c.relname IN ('profiles', 'usuarios', 'historico_correcoes',
+                             'macro_portfolio_assets', 'macro_portfolio_impacts')
+               OR EXISTS (
+                   SELECT 1 FROM pg_attribute a
+                   WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                     AND a.attname ~* '^(user_id|usuario_id|owner_id|owner_key|owner|profile_id|perfil_id|user_key|user_email|email)$'))
+        UNION
+        SELECT k.conrelid
+        FROM p
+        JOIN pg_constraint k ON k.confrelid = p.oid AND k.contype = 'f'
+        JOIN pg_class c ON c.oid = k.conrelid
+        WHERE c.relnamespace = 'public'::regnamespace
+    )
+    SELECT array_agg(oid) INTO pessoais FROM p;
+
+    -- Sem RLS nas tabelas corrigidas não há separação: aborta tudo.
+    IF EXISTS (SELECT 1 FROM pg_class
+               WHERE oid IN ('public.transactions'::regclass,
+                             'public.bank_statement_movements'::regclass,
+                             'public.pj_lancamentos'::regclass)
+                 AND NOT relrowsecurity) THEN
+        RAISE EXCEPTION 'transactions, bank_statement_movements e pj_lancamentos precisam de RLS ligado';
+    END IF;
+
+    -- Pessoal sem RLS: não há como filtrar, então fecha.
+    FOR r IN
+        SELECT oid::regclass AS relacao FROM pg_class
+        WHERE oid = ANY (pessoais) AND NOT relrowsecurity
+    LOOP
+        EXECUTE format('REVOKE ALL ON TABLE %s FROM app4_limitado', r.relacao);
+        RAISE NOTICE 'app4_limitado sem acesso a % (dado pessoal sem RLS)', r.relacao;
+    END LOOP;
+
+    -- View sem security_invoker (e view materializada) ignora o RLS.
+    FOR r IN
+        WITH RECURSIVE v(oid) AS (
+            SELECT unnest(pessoais)
+            UNION
+            SELECT w.ev_class
+            FROM v
+            JOIN pg_depend d ON d.refobjid = v.oid
+                            AND d.refclassid = 'pg_class'::regclass
+                            AND d.classid = 'pg_rewrite'::regclass
+            JOIN pg_rewrite w ON w.oid = d.objid
+        )
+        SELECT c.oid::regclass AS relacao
+        FROM v JOIN pg_class c ON c.oid = v.oid
+        WHERE c.relkind = 'm'
+           OR (c.relkind = 'v'
+               AND COALESCE(c.reloptions::text, '') !~* 'security_invoker=(true|on|1)')
+    LOOP
+        EXECUTE format('REVOKE ALL ON TABLE %s FROM app4_limitado', r.relacao);
+        RAISE NOTICE 'app4_limitado sem acesso a % (view que ignora RLS)', r.relacao;
+    END LOOP;
+
+    -- Pessoal com user_id e sem política que valha para o papel: dono.
+    FOR r IN
+        SELECT c.oid::regclass AS relacao
+        FROM pg_class c
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'user_id'
+                           AND a.atttypid = 'uuid'::regtype
+        WHERE c.oid = ANY (pessoais) AND c.relrowsecurity
+          AND has_table_privilege(papel, c.oid, 'SELECT')
+          AND NOT EXISTS (
+              SELECT 1 FROM pg_policy pl
+              WHERE pl.polrelid = c.oid AND pl.polpermissive
+                AND (0::oid = ANY (pl.polroles) OR papel = ANY (pl.polroles)))
+    LOOP
+        EXECUTE format('CREATE POLICY app4_dono ON %s TO app4_limitado '
+                       'USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid())',
+                       r.relacao);
+    END LOOP;
+
+    -- Sem dono (mercado, macro, notícias): lê e insere como antes.
+    FOR r IN
+        SELECT c.oid, c.oid::regclass AS relacao
+        FROM pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+          AND c.relrowsecurity AND c.oid <> ALL (pessoais)
+    LOOP
+        IF has_table_privilege(papel, r.oid, 'SELECT') AND NOT EXISTS (
+            SELECT 1 FROM pg_policy WHERE polrelid = r.oid AND polname = 'app4_leitura') THEN
+            EXECUTE format('CREATE POLICY app4_leitura ON %s FOR SELECT '
+                           'TO app4_limitado USING (true)', r.relacao);
+        END IF;
+        IF has_table_privilege(papel, r.oid, 'INSERT') AND NOT EXISTS (
+            SELECT 1 FROM pg_policy WHERE polrelid = r.oid AND polname = 'app4_insercao') THEN
+            EXECUTE format('CREATE POLICY app4_insercao ON %s FOR INSERT '
+                           'TO app4_limitado WITH CHECK (true)', r.relacao);
+        END IF;
+    END LOOP;
+
+    -- Ligadas ao dono por uma tabela mãe (o RLS da mãe filtra a subconsulta).
+    FOR r IN
+        SELECT * FROM (VALUES
+            ('fii_portfolio_model_items',
+             'EXISTS (SELECT 1 FROM public.fii_portfolio_models m WHERE m.id = model_id)'),
+            ('import_logs',
+             'EXISTS (SELECT 1 FROM public.import_batches b WHERE b.id = batch_id)'),
+            ('macro_portfolio_assets',
+             'EXISTS (SELECT 1 FROM public.b3_portfolio_models m WHERE m.id = model_id) '
+             'OR EXISTS (SELECT 1 FROM public.us_portfolio_models m WHERE m.id = model_id) '
+             'OR EXISTS (SELECT 1 FROM public.fii_portfolio_models m WHERE m.id = model_id)'),
+            ('macro_portfolio_impacts',
+             'EXISTS (SELECT 1 FROM public.b3_portfolio_models m WHERE m.id = model_id) '
+             'OR EXISTS (SELECT 1 FROM public.us_portfolio_models m WHERE m.id = model_id) '
+             'OR EXISTS (SELECT 1 FROM public.fii_portfolio_models m WHERE m.id = model_id)'),
+            ('historico_correcoes',
+             'EXISTS (SELECT 1 FROM public.transactions t WHERE t.id = linha_id) '
+             'OR EXISTS (SELECT 1 FROM public.bank_statement_movements v WHERE v.id = linha_id) '
+             'OR EXISTS (SELECT 1 FROM public.pj_lancamentos j WHERE j.id = linha_id)')
+        ) AS f(tabela, condicao)
+    LOOP
+        CONTINUE WHEN to_regclass('public.' || r.tabela) IS NULL
+            OR EXISTS (SELECT 1 FROM pg_policy
+                       WHERE polrelid = to_regclass('public.' || r.tabela)
+                         AND polname = 'app4_dono');
+        BEGIN
+            EXECUTE format('CREATE POLICY app4_dono ON public.%I TO app4_limitado '
+                           'USING (%s)', r.tabela, r.condicao);
+        EXCEPTION WHEN undefined_table OR undefined_column THEN
+            -- Sem política a tabela fica fechada para o papel.
+            RAISE NOTICE '% fica fechada: falta a tabela ou coluna mãe', r.tabela;
+        END;
+    END LOOP;
+END
+$escopo$;
+
+ALTER ROLE app4_limitado NOBYPASSRLS;
+
+-- ── 8. API REST ──────────────────────────────────────────────
 GRANT app4_limitado TO authenticator;
 
 COMMIT;

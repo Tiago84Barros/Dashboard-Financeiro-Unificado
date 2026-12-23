@@ -14,6 +14,10 @@ _BASE = Path(__file__).parents[1] / "supabase_unificado"
 _SQL = (_BASE / "schema/094_app4_limitado_correcoes.sql").read_text(encoding="utf-8")
 
 
+_SQL_VERIFICACAO = (Path(__file__).resolve().parents[1] / "supabase_unificado"
+                    / "verificacao" / "094_verificacao_somente_leitura.sql")
+
+
 def _sem_comentarios(sql: str) -> str:
     return re.sub(r"--[^\n]*", "", sql)
 
@@ -45,11 +49,14 @@ def _dec(texto):
     return base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
 
 
+_USUARIO = "00000000-0000-0000-0000-000000000001"
+
+
 def test_token_es256_confere_com_a_chave_publica():
     jwk = gerar_chave()
-    cabecalho, corpo, assinatura = gerar_token(jwk, 30, agora=1000).split(".")
+    cabecalho, corpo, assinatura = gerar_token(jwk, 30, _USUARIO, agora=1000).split(".")
     assert json.loads(_dec(cabecalho)) == {"alg": "ES256", "kid": jwk["kid"], "typ": "JWT"}
-    assert json.loads(_dec(corpo)) == {"role": "app4_limitado", "iat": 1000,
+    assert json.loads(_dec(corpo)) == {"role": "app4_limitado", "sub": _USUARIO, "iat": 1000,
                                        "exp": 1000 + 30 * 86400}
     publica = ec.EllipticCurvePublicNumbers(
         int.from_bytes(_dec(jwk["x"]), "big"), int.from_bytes(_dec(jwk["y"]), "big"),
@@ -63,4 +70,14 @@ def test_token_es256_confere_com_a_chave_publica():
 @pytest.mark.parametrize("dias", [0, 91])
 def test_token_recusa_validade_fora_do_limite(dias):
     with pytest.raises(ValueError):
-        gerar_token(gerar_chave(), dias)
+        gerar_token(gerar_chave(), dias, _USUARIO)
+
+
+def test_migracao_tira_bypassrls_e_verificacao_usa_os_mesmos_criterios():
+    sql = _sem_comentarios(_SQL)
+    verificacao = (_SQL_VERIFICACAO).read_text(encoding="utf-8")
+    assert "ALTER ROLE app4_limitado NOBYPASSRLS" in sql
+    for criterio in (r"'^(user_id|usuario_id|owner_id|owner_key|",
+                     "'macro_portfolio_assets', 'macro_portfolio_impacts'",
+                     "'security_invoker=(true|on|1)'"):
+        assert criterio in sql and criterio in verificacao

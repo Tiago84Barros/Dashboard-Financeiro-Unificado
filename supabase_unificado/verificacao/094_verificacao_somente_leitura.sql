@@ -1,6 +1,6 @@
 -- Só leitura. Rodar depois de aplicar a 094. Toda linha deve sair ok = true.
 
-WITH liberadas(tabela, coluna) AS (VALUES
+WITH RECURSIVE liberadas(tabela, coluna) AS (VALUES
     ('transactions', 'category_id'), ('transactions', 'description'),
     ('bank_statement_movements', 'categoria_id'),
     ('bank_statement_movements', 'categoria_confirmada_id'),
@@ -20,9 +20,65 @@ sensiveis AS (
                WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
                  AND a.attname ~* '(password|passwd|senha|secret|api_?key|credential|(access|refresh|session|auth|reset|api)_token|^token(_hash)?$)'))
 ),
+pessoais(oid) AS (
+    SELECT c.oid
+    FROM pg_class c
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'f')
+      AND (c.relname IN ('profiles', 'usuarios', 'historico_correcoes',
+                         'macro_portfolio_assets', 'macro_portfolio_impacts')
+           OR EXISTS (
+               SELECT 1 FROM pg_attribute a
+               WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                 AND a.attname ~* '^(user_id|usuario_id|owner_id|owner_key|owner|profile_id|perfil_id|user_key|user_email|email)$'))
+    UNION
+    SELECT k.conrelid
+    FROM pessoais p
+    JOIN pg_constraint k ON k.confrelid = p.oid AND k.contype = 'f'
+    JOIN pg_class c ON c.oid = k.conrelid
+    WHERE c.relnamespace = 'public'::regnamespace
+),
+derivadas(oid) AS (
+    SELECT oid FROM pessoais
+    UNION
+    SELECT w.ev_class
+    FROM derivadas v
+    JOIN pg_depend d ON d.refobjid = v.oid AND d.refclassid = 'pg_class'::regclass
+                    AND d.classid = 'pg_rewrite'::regclass
+    JOIN pg_rewrite w ON w.oid = d.objid
+),
 checagens AS (
-    SELECT 'sem acesso a ' || relname AS item,
-           NOT has_any_column_privilege('app4_limitado', oid, 'SELECT, INSERT, UPDATE') AS ok
+    SELECT 'papel sem BYPASSRLS' AS item,
+           NOT rolbypassrls AND NOT rolsuper AS ok
+    FROM pg_roles WHERE rolname = 'app4_limitado'
+    UNION ALL
+    SELECT 'dado pessoal só com RLS: ' || c.oid::regclass,
+           c.relrowsecurity
+           OR NOT has_any_column_privilege('app4_limitado', c.oid, 'SELECT, INSERT, UPDATE')
+    FROM pessoais p JOIN pg_class c ON c.oid = p.oid
+    UNION ALL
+    SELECT 'sem política aberta em dado pessoal: ' || pl.polrelid::regclass || ' ' || pl.polname, FALSE
+    FROM pessoais p JOIN pg_policy pl ON pl.polrelid = p.oid
+    WHERE pl.polpermissive
+      AND (0::oid = ANY (pl.polroles) OR 'app4_limitado'::regrole = ANY (pl.polroles))
+      AND (pg_get_expr(pl.polqual, pl.polrelid) = 'true'
+           OR pg_get_expr(pl.polwithcheck, pl.polrelid) = 'true')
+      AND has_any_column_privilege('app4_limitado', p.oid, 'SELECT, INSERT')
+    UNION ALL
+    SELECT 'view não ignora o RLS: ' || c.oid::regclass,
+           NOT has_any_column_privilege('app4_limitado', c.oid, 'SELECT, INSERT, UPDATE')
+    FROM derivadas v JOIN pg_class c ON c.oid = v.oid
+    WHERE c.relkind = 'm'
+       OR (c.relkind = 'v'
+           AND COALESCE(c.reloptions::text, '') !~* 'security_invoker=(true|on|1)')
+    UNION ALL
+    SELECT 'sem função SECURITY DEFINER: ' || f.oid::regprocedure, FALSE
+    FROM pg_proc f
+    WHERE f.pronamespace = 'public'::regnamespace AND f.prosecdef
+      AND f.prorettype <> 'trigger'::regtype
+      AND has_function_privilege('app4_limitado', f.oid, 'EXECUTE')
+    UNION ALL
+    SELECT 'sem acesso a ' || relname,
+           NOT has_any_column_privilege('app4_limitado', oid, 'SELECT, INSERT, UPDATE')
     FROM sensiveis
     UNION ALL
     -- Views que leem uma tabela sensível.
@@ -79,3 +135,23 @@ SELECT 'RESUMO: ' || count(*) || ' checagens, falhas = '
        || count(*) FILTER (WHERE ok IS NOT TRUE),
        bool_and(ok)
 FROM checagens;
+
+-- Para revisar: tabelas tratadas como SEM DONO (o token lê e insere tudo).
+-- Se alguma tiver dado pessoal, não aprovar.
+SELECT tablename AS aberta_sem_dono
+FROM pg_policies
+WHERE schemaname = 'public' AND policyname = 'app4_leitura'
+ORDER BY 1;
+
+-- Para revisar: tabelas com RLS que o papel tem permissão de ler mas NENHUMA
+-- política libera. O token as vê vazias.
+SELECT c.relname AS fechada_sem_politica
+FROM pg_class c
+WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+  AND c.relrowsecurity
+  AND has_table_privilege('app4_limitado', c.oid, 'SELECT')
+  AND NOT EXISTS (
+      SELECT 1 FROM pg_policy pl
+      WHERE pl.polrelid = c.oid AND pl.polpermissive AND pl.polcmd IN ('r', '*')
+        AND (0::oid = ANY (pl.polroles) OR 'app4_limitado'::regrole = ANY (pl.polroles)))
+ORDER BY 1;

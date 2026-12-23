@@ -27,6 +27,10 @@ REVOKE INSERT ON TABLE public.historico_correcoes FROM app4_limitado;
 --   ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 --       GRANT SELECT, INSERT ON TABLES TO app4_limitado;
 
+-- De propósito, o BYPASSRLS também NÃO volta e as políticas app4_* ficam
+-- (só valem para este papel). Para devolver o poder de ver todos os usuários:
+--   ALTER ROLE app4_limitado BYPASSRLS;
+
 ALTER TABLE public.transactions             DISABLE TRIGGER registrar_correcao;
 ALTER TABLE public.bank_statement_movements DISABLE TRIGGER registrar_correcao;
 ALTER TABLE public.pj_lancamentos           DISABLE TRIGGER registrar_correcao;

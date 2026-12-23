@@ -12,10 +12,9 @@ revogada sozinha, sem mexer no JWT secret antigo nem nas chaves do app.
 tudo que ela assinar, **inclusive um token `service_role`**. Proteja a chave
 como a senha do banco.
 
-**O token ainda alcança todos os usuários.** O papel ignora a proteção por
-linha (RLS): lê e insere nas tabelas abertas a ele e corrige categoria e
-descrição de qualquer pessoa. Usuários, senhas e perfis ficam fechados. Para
-prender o token a um usuário só, veja `proposta-sem-bypassrls.md`.
+**O token vale para um usuário só.** Ele lê, insere e corrige apenas as linhas
+do id que vai dentro dele. Tabelas sem dono (mercado, macro, notícias) ele lê e
+insere inteiras. Usuários, senhas e perfis ficam fechados.
 
 ## 1. Criar a chave
 
@@ -55,8 +54,14 @@ rotação. Isso não foi testado no projeto real.
 
 ## 4. Gerar o token
 
+Primeiro pegue o id do seu perfil, no SQL Editor:
+
+```sql
+SELECT id, email FROM public.profiles;
+```
+
 ```bash
-python scripts/gerar_token_app4_limitado.py token --dias 30
+python scripts/gerar_token_app4_limitado.py token --dias 30 --usuario <seu id>
 ```
 
 Cole o JWK quando pedir (não aparece na tela; no Windows, clique direito).
