@@ -10,6 +10,7 @@ from core.estrategia import apresentacao as apr
 from core.estrategia import politica as pol
 from core.estrategia import repositorio as repo
 from views import configuracoes_estrategia as tela
+from views import estrategia_encaixe as painel
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -81,6 +82,9 @@ def _sem_llm_real(monkeypatch):
     # o bloco real lê macro e notícias do banco (25 s frio)
     monkeypatch.setattr(tela, "_contexto_mercado",
                         lambda: "CONTEXTO DE MERCADO: Selic 13,75% em 2026")
+    # o painel "quanto de bolsa" lê carteira e Portfólio Global
+    monkeypatch.setattr(painel, "_carteira", lambda: None)
+    monkeypatch.setattr(painel, "_alocacao_global", lambda: {"targets": {}, "renda_fixa": None})
 
 
 def test_nao_iniciada_mostra_zero_e_botao_de_iniciar(monkeypatch):

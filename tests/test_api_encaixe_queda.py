@@ -11,6 +11,7 @@ from sqlalchemy import text
 import api.encaixe_queda as api_encaixe
 from api.comum import TelaIndisponivel
 from api.investimentos_payload import CARTEIRA_INDISPONIVEL
+from core.estrategia import encaixe_fluxo as fluxo
 from core.estrategia import encaixe_queda as eq
 from core.estrategia import encaixe_tela as tela
 from core.estrategia import repositorio as repo
@@ -85,14 +86,14 @@ def test_carteira_que_falha_e_nomeada_e_vira_exemplo(banco, ia, monkeypatch):
     monkeypatch.setattr(api_encaixe, "_carteira", falha)
     corpo = cliente.get(ROTA).json()
     assert corpo["exemplo"] is True and corpo["valor_carteira"] == 100_000
-    assert api_encaixe.SEM_CARTEIRA in corpo["avisos"]
+    assert fluxo.SEM_CARTEIRA in corpo["avisos"]
     calculo = _calcular(queda_pct=20)
-    assert calculo["carteira"] is None and api_encaixe.SEM_CARTEIRA in calculo["avisos"]
+    assert calculo["carteira"] is None and fluxo.SEM_CARTEIRA in calculo["avisos"]
 
 
 def test_carteira_de_demonstracao_e_avisada(banco, ia, monkeypatch):
     monkeypatch.setattr(api_encaixe, "_carteira", lambda: {**CARTEIRA, "data_source": "mock"})
-    assert api_encaixe.DEMONSTRACAO in cliente.get(ROTA).json()["avisos"]
+    assert fluxo.DEMONSTRACAO in cliente.get(ROTA).json()["avisos"]
 
 
 def test_posicao_em_dolar_sem_cambio_avisa_e_deixa_a_conta_incompleta(banco, ia, monkeypatch):
@@ -120,7 +121,7 @@ def test_global_diferente_avisa_e_global_que_falha_e_nomeado(banco, ia, monkeypa
         raise RuntimeError("senha=segredo")
     monkeypatch.setattr(api_encaixe, "load_allocation_targets", falha)
     r = cliente.get(ROTA)
-    assert api_encaixe.SEM_GLOBAL in r.json()["avisos"] and "segredo" not in r.text
+    assert fluxo.SEM_GLOBAL in r.json()["avisos"] and "segredo" not in r.text
 
 
 def test_banco_da_estrategia_que_falha_responde_503_neutro(monkeypatch):

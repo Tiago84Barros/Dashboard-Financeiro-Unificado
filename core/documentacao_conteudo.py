@@ -655,7 +655,8 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "compra, taxa contratada, taxa de hoje na curva e marcação a mercado, além de "
             "quanto da posição atual esses lotes cobrem. Os chats de Visão Geral, Ações e "
             "FIIs recebem os proventos de cada ano dos ativos da B3 do arquivo publicado, "
-            "que não depende do armazém local nem do túnel. Na tela web, o cartão de "
+            "que não depende do armazém local nem do túnel. O de Visão Geral recebe também "
+            "quanto de bolsa combina com a queda tolerada. Na tela web, o cartão de "
             "cada ativo (Posições da Carteira e 🌎 Exterior) abre enxuto, com as três "
             "linhas marcadas resumo por core.investimentos_cards_tela (Peso na carteira, "
             "Valor de mercado atual e Retorno mercado/custo); 'Ver tudo' abre as demais "
@@ -1794,6 +1795,8 @@ FLOW_PORTFOLIO_GLOBAL = FlowSpec(
             (
                 "Recebe os números já apurados nos painéis",
                 "Ações e FIIs da B3 chegam com os proventos publicados, mesmo com o armazém fora",
+                "Lê também a estratégia salva e a carteira de verdade: quanto de bolsa combina "
+                "com a queda tolerada (encaixe_llm.bloco()), fora da nota de confiança",
                 "Fica por último na tela, depois da evidência",
                 "Não substitui os painéis",
             ),
@@ -2123,6 +2126,8 @@ FLOW_CONFIGURACOES = FlowSpec(
                 "publicados (chat)': a idade da resposta da brapi no arquivo de "
                 "proventos que os chats citam (peso 0,05; em B3 e FII também tirado do "
                 "frescor; zero com 10 dias, quando o publicador recusa o arquivo)",
+                "Investimentos e Portfólio Global declaram, sem medir, que o chat cita a "
+                "estratégia salva e a carteira real (NOTA_ENCAIXE_DO_CHAT)",
             ),
             "Medir a cada abertura custava uma varredura inteira do banco por clique de menu. "
             "Ler a última medição e remedir sob comando deixa o custo onde a decisão está. "
@@ -2746,8 +2751,9 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Liberada, a aba termina com Minha estratégia, onde a configuração pode ser "
                 "alterada",
                 "Até 27/09/2026 a estratégia morava em Configurações → Geral",
-                "Na versão web, a estratégia traz também o painel Quanto de bolsa combina com "
-                "a queda que você aguenta?: o que oscila não deve passar da queda tolerada. "
+                "A estratégia traz também o painel Quanto de bolsa combina com a queda que "
+                "você aguenta? (views/estrategia_encaixe.py e a versão web, com os mesmos "
+                "dados de encaixe_fluxo.py): o que oscila não deve passar da queda tolerada. "
                 "Só avisa; não muda a divisão nem entra no portão. A conta "
                 "(encaixe_queda.py) usa o maior tombo já visto no Brasil e em "
                 "22 mercados; renda fixa que o app não reconhece nunca conta como segura, "

@@ -127,6 +127,8 @@ class ContextoInvestidor:
     # só de leitura. ``None`` quando não cadastrado ou ilegível.
     cenario: Cenario | None = None
     sinais_cenario: tuple[Sinal, ...] = ()
+    # "Quanto de bolsa combina com a queda que você aguenta", como a LLM lê.
+    texto_encaixe: str = ""
 
 
 @dataclass(frozen=True)

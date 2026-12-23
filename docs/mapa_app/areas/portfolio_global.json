@@ -186,7 +186,7 @@
     {
       "nome": "Converse com a IA sobre este patrimônio",
       "resumo": "Chat com a IA sobre o patrimônio todo",
-      "explicacao": "Caixa de conversa para perguntar sobre alocação, risco e recomendações. A IA responde só com os dados desta tela e avisa quando algo falta. Botão Limpar chat apaga a conversa.",
+      "explicacao": "Caixa de conversa para perguntar sobre alocação, risco e recomendações. A IA usa os dados desta tela, juros, inflação, câmbio e notícias, e também a sua estratégia salva e a sua carteira de verdade, para dizer quanto de bolsa combina com a queda que você aguenta. Ela avisa quando algo falta. Botão Limpar chat apaga a conversa.",
       "so_admin": false,
       "fonte": "views/portfolio_global.py:1828"
     }

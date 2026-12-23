@@ -170,6 +170,10 @@ def contexto(df: pd.DataFrame, pergunta: str, *, alvos: dict, total_brl: float |
     # GLB-01: a mesma alocação Black-Litterman que a tela mostra.
     if bl is not None:
         texto += "\n\n" + bl.para_llm()
+    # A conta é da estratégia e da carteira de verdade, não dos modelos da tela.
+    from core.estrategia import encaixe_llm
+
+    texto += "\n\n" + encaixe_llm.bloco() + "\n" + encaixe_llm.FORA_DO_MODELO
     # Premissa do app: macro, curva e noticiário dos dois bancos entram em
     # toda conversa, com o dos ativos da carteira.
     from core.contexto_mercado import bloco_contexto_mercado
