@@ -250,7 +250,8 @@ describe("Estrategia", () => {
 
   it("falha ao ler: mostra o erro e tenta de novo", async () => {
     let falhar = true
-    vi.stubGlobal("fetch", vi.fn(async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      if (u.endsWith("/encaixe")) return new Response(JSON.stringify({ detail: "sem conta no teste" }), { status: 404 })
       if (falhar) { falhar = false; return new Response(JSON.stringify({ detail: "Estratégia indisponível." }), { status: 503 }) }
       return new Response(JSON.stringify(payload()))
     }))
@@ -258,6 +259,8 @@ describe("Estrategia", () => {
     expect(await screen.findByText("Estratégia indisponível.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }))
     expect(await screen.findByText("Em configuração")).toBeInTheDocument()
+    // O painel da queda lê outra rota: esperar por ele evita o erro que só aparece depois do fim do teste.
+    expect(await screen.findByText(/Não foi possível abrir esta conta/)).toBeInTheDocument()
   })
 
   describe("quanto de bolsa combina com a queda", () => {
