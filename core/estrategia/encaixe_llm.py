@@ -77,14 +77,14 @@ def _composicao(carteira: dict) -> str:
     if c.erro:
         return inicio + c.erro
     if c.sem_valor:
-        return inicio + eq.AVISO_SEM_VALOR + " Não dá para dizer o percentual."
+        return " ".join([inicio + eq.AVISO_SEM_VALOR, "Não dá para dizer o percentual.", *c.avisos])
     partes = [f"{eq.numero(c.oscila_pct)}% oscila", f"{eq.numero(c.calmo_pct)}% é a parte calma"]
     if c.desconhecido_pct:
         partes.append(f"{eq.numero(c.desconhecido_pct)}% é renda fixa não identificada, que não "
                       "conta como segura")
     if c.sem_historico_pct:
         partes.append(f"{eq.numero(c.sem_historico_pct)}% é de classe sem histórico medido")
-    return inicio + "; ".join(partes) + "."
+    return " ".join([inicio + "; ".join(partes) + ".", *c.avisos])
 
 
 def _avisos_fixos() -> str:

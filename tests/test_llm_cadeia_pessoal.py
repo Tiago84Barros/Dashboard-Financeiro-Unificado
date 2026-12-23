@@ -2,8 +2,8 @@
 
 A cadeia padrão põe o OpenRouter com um modelo ``:free`` na frente -- escolha
 medida para análise de mercado. Mas os chats de finanças pessoais e de cartão
-mandam transações e fatura, os da carteira mandam posições, e a entrevista da
-estratégia e o Portfolio Fit mandam política e renda do usuário. Modelo
+mandam transações e fatura, os da carteira e o do Portfólio Global mandam
+posições, e a entrevista da estratégia e o Portfolio Fit mandam política e renda do usuário. Modelo
 gratuito costuma pagar-se com os prompts; esses chats usam a cadeia
 ``pessoal``, que tira os elos ``:free`` e mantém a ordem dos demais.
 
@@ -94,6 +94,14 @@ def test_chat_e_dossie_da_carteira_usam_a_cadeia_pessoal(monkeypatch):
     llm_dossie_carteira.gerar_dossie_classe("ctx", classe="acoes")
     assert chamadas[0].get("pessoal") is True
     assert chamadas_dossie[0].get("pessoal") is True
+
+
+def test_chat_do_portfolio_global_usa_a_cadeia_pessoal(monkeypatch):
+    """O contexto dele leva a queda tolerada e a carteira real (``encaixe_llm``)."""
+    from core import llm_global
+    chamadas = _captura(monkeypatch, llm_global)
+    llm_global.chat_com_portfolio_global("ctx", [], "e a alocação?")
+    assert chamadas[0].get("pessoal") is True
 
 
 def test_entrevista_da_estrategia_usa_a_cadeia_pessoal(monkeypatch):

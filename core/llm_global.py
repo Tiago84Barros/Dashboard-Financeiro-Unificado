@@ -86,6 +86,8 @@ def chat_com_portfolio_global(
             messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": user_message})
 
+    # O contexto leva a queda tolerada, a estratégia e a carteira real do usuário
+    # (bloco do encaixe): cadeia sem modelo gratuito.
     return _chat_complete(messages, temperature=0.25, json_mode=False,
-                          primary_model=model or _report_model(),
+                          primary_model=model or _report_model(), pessoal=True,
                           ferramentas=FERRAMENTAS_MERCADO)

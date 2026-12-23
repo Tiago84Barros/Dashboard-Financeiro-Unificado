@@ -105,6 +105,30 @@ def test_aviso_de_cotacao_velha_chega_a_entrevista():
     assert "cotação velha" in enc.texto_composicao({**CARTEIRA, "avisos_dados": ["cotação velha"]})
 
 
+def _com_cdb(**extra):
+    return {**CARTEIRA, "posicoes": CARTEIRA["posicoes"] + [
+        {"ticker": "CDB TESTE", "nome": "CDB TESTE", "classe": "Renda Fixa", "moeda": "BRL",
+         "valor_mercado": 100.0, "valor_atual": 100.0, **extra}]}
+
+
+def test_parte_calma_leva_o_aviso_de_vender_antes_do_prazo():
+    carteira = _com_cdb()
+    assert eq.AVISO_NA_CURVA in eq.composicao_da_carteira(carteira["posicoes"]).avisos
+    assert eq.AVISO_NA_CURVA in enc.texto_composicao(carteira)
+    assert eq.AVISO_NA_CURVA in enc.texto({}, carteira)
+    # Com a resposta, o aviso já vem da conta: uma vez só.
+    respondida = enc.texto(_politica(max_drawdown_tolerance_pct=20), carteira)
+    assert respondida.count(eq.AVISO_NA_CURVA) == 1
+
+
+def test_aviso_de_prazo_aparece_mesmo_sem_percentual():
+    carteira = _com_cdb()
+    carteira["posicoes"].append({"ticker": "FALTA3", "classe": "Ações BR", "moeda": "BRL",
+                                 "valor_mercado": None, "valor_atual": None})
+    t = enc.texto_composicao(carteira)
+    assert eq.AVISO_SEM_VALOR in t and eq.AVISO_NA_CURVA in t
+
+
 def test_bloco_sem_estrategia_diz_que_falta(monkeypatch):
     monkeypatch.setattr(repo, "carregar", lambda **_k: repo.Estado())
     t = enc.bloco(CARTEIRA)
