@@ -190,12 +190,12 @@ def contexto_geral(carteira: Mapping | None, proventos: Mapping | None,
                    posicoes: Sequence[Mapping], pergunta: str, *,
                    valores_reais: bool = False) -> str:
     """Contexto do chat da Visão Geral: carteira inteira, risco, atribuição,
-    quanto de bolsa combina com a queda tolerada, mercado (macro, curva,
+    quanto de bolsa combina com a queda tolerada, aporte e tempo, mercado (macro, curva,
     noticiário) e a varredura do armazém local."""
     from core.carteira_atribuicao import get_atribuicao_carteira
     from core.carteira_risco import get_risco_carteira
     from core.contexto_mercado import ativos_por_classe, bloco_contexto_mercado
-    from core.estrategia import encaixe_llm
+    from core.estrategia import aporte_tempo_llm, encaixe_llm
     from core.llm_context_carteira import build_carteira_geral_context
     from core.llm_context_global_armazem import (
         bloco_detalhe_armazem,
@@ -207,6 +207,7 @@ def contexto_geral(carteira: Mapping | None, proventos: Mapping | None,
                                              risco=get_risco_carteira(),
                                              atribuicao=get_atribuicao_carteira())
                 + "\n\n" + encaixe_llm.bloco(carteira)
+                + "\n\n" + aporte_tempo_llm.bloco(carteira)
                 + "\n\n" + bloco_contexto_mercado(ativos_por_classe(posicoes),
                                                max_itens_por_classe=6))
     detalhe = bloco_detalhe_armazem(quadro_das_posicoes(posicoes), pergunta)

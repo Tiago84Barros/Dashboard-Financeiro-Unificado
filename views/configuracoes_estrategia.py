@@ -26,7 +26,7 @@ from core.estrategia import repositorio as repo
 from core.user_context import user_cache_data
 from core.utils import escapar_cifrao
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
-from views import estrategia_encaixe
+from views import estrategia_aporte, estrategia_encaixe
 
 _MODO = "cfg_estrategia_modo"
 _FLASH = "cfg_estrategia_flash"
@@ -73,6 +73,10 @@ def render() -> None:
             atual.politica,
             salvar=(None if estado.rascunho is None
                     else lambda queda: _salvar_queda(estado.rascunho, queda)))
+        estrategia_aporte.render(
+            atual.politica,
+            salvar=(None if estado.rascunho is None
+                    else lambda fatos: _salvar_respostas(estado.rascunho, fatos)))
         with st.expander("Como a IA vai ler sua estratégia"):
             if estado.rascunho is not None:
                 st.caption("Isto é o rascunho. A análise lê a versão concluída.")
@@ -390,8 +394,12 @@ def _gravar_rascunho(rascunho: repo.Registro, nova: dict, recado: str) -> None:
 
 def _salvar_queda(rascunho: repo.Registro, queda: float) -> None:
     """A queda respondida no painel vira resposta do rascunho, e só ela."""
-    nova, erros = pol.aplicar(rascunho.politica,
-                              {encaixe_fluxo.CHAVE_QUEDA: queda}, fonte="manual")
+    _salvar_respostas(rascunho, {encaixe_fluxo.CHAVE_QUEDA: queda})
+
+
+def _salvar_respostas(rascunho: repo.Registro, fatos: dict) -> None:
+    """Só as respostas que o painel entregou; o resto do rascunho fica como está."""
+    nova, erros = pol.aplicar(rascunho.politica, fatos, fonte="manual")
     if erros:
         st.error("Não foi salvo:\n\n" + "\n".join(f"- {e}" for e in erros.values()))
         return

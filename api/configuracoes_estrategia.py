@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import Any, Callable
+from typing import Any, Callable, TypeVar
 
 from api.comum import proteger_logger
 from api.configuracoes_importacao import Indisponivel, PedidoInvalido
@@ -60,8 +60,9 @@ COM_PERFIL = ("Resumo do Controle Financeiro que a IA lê para avaliar seu "
 #: Como no Streamlit: o resumo do Controle Financeiro e o bloco de mercado
 #: valem 10 minutos. O bloco lido do armazém local levou 25 s frio.
 TTL_CONTEXTO_S = 600
-_CACHE: dict[str, tuple[float, str]] = {}
+_CACHE: dict[str, tuple[float, Any]] = {}
 _TRAVA = threading.Lock()
+_T = TypeVar("_T")
 
 
 def limpar_cache() -> None:
@@ -69,7 +70,7 @@ def limpar_cache() -> None:
         _CACHE.clear()
 
 
-def _guardado(chave: str, ler: Callable[[], str]) -> str:
+def _guardado(chave: str, ler: Callable[[], _T]) -> _T:
     agora = time.monotonic()
     with _TRAVA:
         item = _CACHE.get(chave)

@@ -13,11 +13,13 @@ from typing import Annotated, Any, Literal, TypeVar, Union
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from api import aporte_tempo, encaixe_queda
 from api import configuracoes_estrategia as est
 from api import configuracoes_importacao as imp
-from api import encaixe_queda
 from api.seguranca_escrita import exigir_token
 from api.telas.configuracoes_geral import SEM_DONO
+from core.estrategia.aporte_tempo import ANOS_MAX
+from core.estrategia.aporte_tempo_fluxo import VALOR_MAX
 
 router = APIRouter(prefix="/api/configuracoes/estrategia")
 
@@ -29,6 +31,8 @@ Resposta = Annotated[str, StringConstraints(min_length=1, max_length=4000)]
 Chave = Annotated[str, StringConstraints(pattern=r"^[a-z_]{1,64}$")]
 Numero = Annotated[float, Field(allow_inf_nan=False, ge=-1e12, le=1e12)]
 Percentual = Annotated[float, Field(allow_inf_nan=False, ge=0, le=100)]
+Reais = Annotated[float, Field(allow_inf_nan=False, ge=0, le=VALOR_MAX)]
+Anos = Annotated[float, Field(allow_inf_nan=False, ge=0, le=ANOS_MAX)]
 Texto = Annotated[str, StringConstraints(max_length=2000)]
 Opcao = Annotated[str, StringConstraints(max_length=64)]
 #: Um valor do formulário, como o widget do Streamlit o devolve: escolha ou
@@ -71,6 +75,13 @@ class CorpoEncaixe(CorpoVazio):
     rf_oscila_pct: Percentual | None
 
 
+class CorpoAporte(CorpoVazio):
+    # Sem padrão, como no encaixe: None é "ainda não respondi".
+    inicial: Reais | None
+    aporte: Reais | None
+    anos: Anos | None
+
+
 class CorpoDescarte(CorpoRascunho):
     confirmar: Literal[True]
 
@@ -89,6 +100,17 @@ def encaixe() -> dict[str, Any]:
 def calcular_encaixe(corpo: CorpoEncaixe) -> dict[str, Any]:
     """Só calcula; é POST para a resposta da pessoa não ir na URL."""
     return _rodar(lambda: encaixe_queda.calcular(corpo.queda_pct, corpo.rf_oscila_pct))
+
+
+@router.get("/aporte-tempo")
+def aporte_e_tempo() -> dict[str, Any]:
+    return _rodar(aporte_tempo.carregar)
+
+
+@router.post("/aporte-tempo", dependencies=[Depends(exigir_token)])
+def calcular_aporte(corpo: CorpoAporte) -> dict[str, Any]:
+    """Só calcula; é POST para os valores da pessoa não irem na URL."""
+    return _rodar(lambda: aporte_tempo.calcular(corpo.inicial, corpo.aporte, corpo.anos))
 
 
 @router.post("/iniciar", dependencies=[Depends(exigir_token)])

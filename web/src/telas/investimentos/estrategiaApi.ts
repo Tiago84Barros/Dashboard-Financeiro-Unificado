@@ -152,3 +152,52 @@ export interface CalculoEncaixe {
 export const buscarEncaixe = () => buscarJson<EncaixeInicial>(`${RAIZ}/encaixe`)
 export const calcularEncaixe = (queda: number | null, rfOscila: number | null) =>
   postarJson<CalculoEncaixe>(`${RAIZ}/encaixe`, { queda_pct: queda, rf_oscila_pct: rfOscila })
+
+// Quanto o aporte e o tempo pesam (api/aporte_tempo.py). Tudo em dinheiro de hoje.
+
+export interface AporteInicial {
+  inicial: number | null
+  aporte: number | null
+  anos: number | null
+  /** O prazo escolhido na estratégia, por extenso. */
+  prazo: string | null
+  rascunho: { id: string; revisao: string | null } | null
+  avisos: string[]
+  avisos_fixos: string[]
+  origem: string
+}
+
+export interface CenarioAporte {
+  taxa_pct: number
+  final: number
+  colocado: number
+  rendimento: number
+  virada: number | null
+  virada_texto: string
+}
+
+export interface AlavancaAporte {
+  chave: string
+  texto: string
+  /** true: a pessoa controla (aporte, tempo, custo). */
+  controla: boolean
+  final: number
+  diferenca: number
+  diferenca_pct: number | null
+}
+
+export interface CalculoAporte {
+  falta: string[]
+  pergunta: string | null
+  resumo: string | null
+  cenarios: CenarioAporte[]
+  alavancas: AlavancaAporte[]
+  queda: string | null
+  sobra: { alerta: boolean; texto: string } | null
+  /** As respostas que mudaram, prontas para salvar no rascunho. */
+  mudou: Record<string, ValorCampo>
+}
+
+export const buscarAporte = () => buscarJson<AporteInicial>(`${RAIZ}/aporte-tempo`)
+export const calcularAporte = (inicial: number | null, aporte: number | null, anos: number | null) =>
+  postarJson<CalculoAporte>(`${RAIZ}/aporte-tempo`, { inicial, aporte, anos })

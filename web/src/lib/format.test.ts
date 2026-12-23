@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dataCompleta, dataCurta, decimal, mesAno, moeda, moedaCompacta, percentual, percentualDeFracao, pontosPercentuais } from "./format"
+import { dataCompleta, dataCurta, decimal, mesAno, moeda, moedaCompacta, moedaInteira, percentual, percentualDeFracao, pontosPercentuais } from "./format"
 
 const n = (s: string) => s.replace(/ /g, " ")
 
@@ -74,5 +74,10 @@ describe("format: mês/ano e pontos percentuais", () => {
     expect(pontosPercentuais(0.00001)).toBe("+0,00 p.p.")
     expect(pontosPercentuais(-0.00001)).toBe("-0,00 p.p.")
     expect(pontosPercentuais(0)).toBe("+0,00 p.p.")
+  })
+  it("moedaInteira: reais sem centavos, com sinal e N/D", () => {
+    expect(n(moedaInteira(1234.56))).toBe("R$ 1.235")
+    expect(n(moedaInteira(-34000))).toBe("-R$ 34.000")
+    expect(moedaInteira(null)).toBe("N/D")
   })
 })
