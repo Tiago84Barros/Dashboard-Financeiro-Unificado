@@ -135,10 +135,13 @@ def montar_contexto(perfil_fn: Callable[[], str],
     try:
         from core.investimentos import get_carteira
         carteira = get_carteira()
-        if carteira.get("data_source") == "real" and carteira.get("por_classe"):
-            partes.append("Composição atual da carteira (% do valor de mercado): "
-                          + "; ".join(f"{c['nome']} {c['pct_carteira']:.0f}%"
-                                      for c in carteira["por_classe"]))
+        if carteira.get("data_source") == "real":
+            if carteira.get("por_classe"):
+                partes.append("Composição atual da carteira (% do valor de mercado): "
+                              + "; ".join(f"{c['nome']} {c['pct_carteira']:.0f}%"
+                                          for c in carteira["por_classe"]))
+            from core.estrategia import encaixe_llm
+            partes.append(encaixe_llm.texto_composicao(carteira))
     except Exception:  # noqa: BLE001
         pass
     try:

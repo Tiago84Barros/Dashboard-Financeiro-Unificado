@@ -20,12 +20,13 @@ import streamlit as st
 
 from core import llm_estrategia as entrevista
 from core.estrategia import apresentacao as apr
-from core.estrategia import perfil_financeiro
+from core.estrategia import encaixe_fluxo, perfil_financeiro
 from core.estrategia import politica as pol
 from core.estrategia import repositorio as repo
 from core.user_context import user_cache_data
 from core.utils import escapar_cifrao
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
+from views import estrategia_encaixe
 
 _MODO = "cfg_estrategia_modo"
 _FLASH = "cfg_estrategia_flash"
@@ -68,6 +69,10 @@ def render() -> None:
 
     atual = estado.rascunho or estado.vigente
     if atual is not None:
+        estrategia_encaixe.render(
+            atual.politica,
+            salvar=(None if estado.rascunho is None
+                    else lambda queda: _salvar_queda(estado.rascunho, queda)))
         with st.expander("Como a IA vai ler sua estratégia"):
             if estado.rascunho is not None:
                 st.caption("Isto é o rascunho. A análise lê a versão concluída.")
@@ -362,6 +367,12 @@ def _render_formulario(rascunho: repo.Registro) -> None:
     if not mudancas and not remocoes:
         st.info("Nenhuma resposta mudou.")
         return
+    _gravar_rascunho(rascunho, nova, f"{len(mudancas) + len(remocoes)} "
+                                     "resposta(s) atualizada(s).")
+
+
+def _gravar_rascunho(rascunho: repo.Registro, nova: dict, recado: str) -> None:
+    """Grava, faz os campos nascerem do que foi gravado e reexecuta a tela."""
     try:
         repo.salvar_rascunho(rascunho.id, nova, rascunho.entrevista,
                              esperado_em=rascunho.updated_at)
@@ -373,8 +384,18 @@ def _render_formulario(rascunho: repo.Registro) -> None:
         falha_de_acao("Não foi possível salvar.", exc)
         return
     _esquecer_formulario(rascunho.id)
-    _flash("success", f"{len(mudancas) + len(remocoes)} resposta(s) atualizada(s).")
+    _flash("success", recado)
     st.rerun()
+
+
+def _salvar_queda(rascunho: repo.Registro, queda: float) -> None:
+    """A queda respondida no painel vira resposta do rascunho, e só ela."""
+    nova, erros = pol.aplicar(rascunho.politica,
+                              {encaixe_fluxo.CHAVE_QUEDA: queda}, fonte="manual")
+    if erros:
+        st.error("Não foi salvo:\n\n" + "\n".join(f"- {e}" for e in erros.values()))
+        return
+    _gravar_rascunho(rascunho, nova, "Resposta salva na estratégia.")
 
 
 def diferencas(politica: dict, brutos: dict) -> tuple[dict, list[str]]:

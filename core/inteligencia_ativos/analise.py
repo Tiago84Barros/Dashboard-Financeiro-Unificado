@@ -121,6 +121,7 @@ def texto_para_llm(analise: AnaliseAtivo, ctx: ContextoInvestidor) -> str:
     """Entrada da etapa de LLM: política, carteira e a análise estruturada."""
     a = analise.ativo
     linhas = [ctx.texto_politica, "", texto_carteira(ctx), "",
+              ctx.texto_encaixe, "",
               cenario_mod.texto_para_llm(
                   ctx.cenario, hoje=dt.date.today(),
                   classe_politica=a.classe_politica,
