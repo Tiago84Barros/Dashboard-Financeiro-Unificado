@@ -68,9 +68,11 @@ from core.market_freshness import classificar_cotacao, intervalo_referencia
 from core.mesmo_ativo import (
     SQL_ASSET_ID_UNICO,
     codigo_unico,
+    nome_unico,
     pares_suspeitos,
     sem_os_vistos_juntos,
     sql_ticker_base,
+    sql_ticker_do_ativo,
     texto_do_par,
 )
 from core.precos_medios_manuais import listar as listar_precos_manuais
@@ -222,7 +224,7 @@ def _nome_exibicao(nome: str | None, ticker: str, asset_type: str | None) -> str
     nao reescreve `assets.name` de um ticker que ja existe: as linhas ja
     gravadas como "LFT mar/2031" continuariam saindo em codigo para sempre.
     """
-    base = (nome or "").strip() or ticker
+    base = nome_unico((nome or "").strip() or ticker)
     if (asset_type or "").strip().lower() in _TIPOS_TESOURO:
         return nome_amigavel(base)
     return base
@@ -1286,7 +1288,7 @@ def _posicoes_do_recalculo(rows: list, fx_compra: dict) -> tuple[list, list, lis
             else "snapshot"
         )
         posicoes.append({
-            "ticker":            r.ticker,
+            "ticker":            codigo_unico(r.ticker, r.asset_name),
             "nome":              _nome_exibicao(r.asset_name, r.ticker, classe_raw),
             "classe":            _CLASS_LABEL.get(classe_raw, classe_raw.title()),
             "setor":             _SETOR_LABEL.get(setor_raw, setor_raw.title()),
@@ -1361,8 +1363,8 @@ def _juntar_fracionario_posicoes(posicoes: list) -> list:
     return list(grupos.values())
 
 
-def _base_ticker(ticker: str) -> str:
-    t = codigo_unico(ticker)
+def _base_ticker(ticker: str, nome: str | None = None) -> str:
+    t = codigo_unico(ticker, nome)
     if t.endswith("11F"):
         return t[:-1]
     if t.endswith("F") and len(t) > 4:
@@ -1373,10 +1375,11 @@ def _base_ticker(ticker: str) -> str:
 # FIP (fundo de investimento em participações) não é renda fixa: é private
 # equity ilíquido, sem curva nem cotação. A XP o entrega como fixed_income e o
 # código da B3 é numérico ("4606422UNA", "5082123CA1"), então o ticker não
-# denuncia -- a identificação é pelo nome ("... FIP ..." / "Fundo de
-# Investimento em Participações") ou por esta lista, que nasce da auditoria de
-# 04/10/2026 (INV-A1) e cresce quando surgir outro.
-_FIPS_CONHECIDOS = frozenset({"4606422UNA", "5082123CA1"})
+# denuncia; e "PIER11", o código do primeiro na corretora, parece FII. A
+# identificação é pelo nome ("... FIP ..." / "Fundo de Investimento em
+# Participações") ou por esta lista, que nasce da auditoria de 04/10/2026
+# (INV-A1) e cresce quando surgir outro.
+_FIPS_CONHECIDOS = frozenset({"4606422UNA", "PIER11", "5082123CA1"})
 _RE_FIP_NOME = re.compile(
     r"\bFIP\b|FUNDO\s+DE\s+INVEST\w*\s+EM\s+PARTICIPA", re.IGNORECASE)
 
@@ -2115,7 +2118,7 @@ _SQL_EVOLUCAO_TX = """
 # BBAS3 e MXRF11. O dedup de proventos particiona por ele, e não por asset_id,
 # porque o mesmo pagamento gravado como BBAS3 (B3) e BBAS3F (XP) são dois
 # asset_id e entrava duas vezes nas somas.
-_SQL_TICKER_BASE = sql_ticker_base("a.ticker")
+_SQL_TICKER_BASE = sql_ticker_base("a")
 
 _SQL_EVOLUCAO_DIV = """
     WITH dedup AS (
@@ -3012,7 +3015,7 @@ _SQL_RENTAB_TX_B3 = """
 # já foi pago: provento anunciado com data futura ainda não é dinheiro.
 _SQL_RENTAB_PROVENTOS_B3 = """
     WITH dedup AS (
-        SELECT d.*, a.ticker,
+        SELECT d.*, """ + sql_ticker_do_ativo("a") + """ AS ticker,
             ROW_NUMBER() OVER (
                 PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2),
                     """ + SQL_CREDITO_PROPRIO + """

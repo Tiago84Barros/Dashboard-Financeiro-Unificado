@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Iterable
 
 from core.contexto_mercado import REGRA_CADEIA_TRANSMISSAO, REGRA_CONTEXTO_MERCADO
+from core.estrategia.aporte_tempo_llm import REGRA_APORTE
 from core.estrategia.encaixe_llm import REGRA_ENCAIXE
 from core.inteligencia_ativos.veredito import REGRA_VEREDITO
 from core.llm_b3 import _chat_complete, _report_model
@@ -75,6 +76,7 @@ def chat_com_portfolio_global(
         f"{REGRA_CADEIA_TRANSMISSAO}\n\n"
         f"{REGRA_VEREDITO}\n\n"
         f"{REGRA_ENCAIXE}\n\n"
+        f"{REGRA_APORTE}\n\n"
         f"=== CONTEXTO DO PORTFÓLIO GLOBAL ===\n{context}"
     )
 

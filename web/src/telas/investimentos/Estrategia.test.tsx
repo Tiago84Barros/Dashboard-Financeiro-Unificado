@@ -251,7 +251,7 @@ describe("Estrategia", () => {
   it("falha ao ler: mostra o erro e tenta de novo", async () => {
     let falhar = true
     vi.stubGlobal("fetch", vi.fn(async (u: string) => {
-      if (u.endsWith("/encaixe")) return new Response(JSON.stringify({ detail: "sem conta no teste" }), { status: 404 })
+      if (/\/(encaixe|aporte-tempo)$/.test(u)) return new Response(JSON.stringify({ detail: "sem conta no teste" }), { status: 404 })
       if (falhar) { falhar = false; return new Response(JSON.stringify({ detail: "Estratégia indisponível." }), { status: 503 }) }
       return new Response(JSON.stringify(payload()))
     }))
@@ -259,8 +259,9 @@ describe("Estrategia", () => {
     expect(await screen.findByText("Estratégia indisponível.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }))
     expect(await screen.findByText("Em configuração")).toBeInTheDocument()
-    // O painel da queda lê outra rota: esperar por ele evita o erro que só aparece depois do fim do teste.
+    // Os dois painéis leem outra rota: esperar por eles evita o erro que só aparece depois do fim do teste.
     expect(await screen.findByText(/Não foi possível abrir esta conta/)).toBeInTheDocument()
+    expect(await screen.findByText(/Não foi possível abrir a conta do aporte/)).toBeInTheDocument()
   })
 
   describe("quanto de bolsa combina com a queda", () => {
@@ -313,5 +314,25 @@ describe("Estrategia", () => {
       expect(await screen.findByText(/Não foi possível abrir esta conta/)).toBeInTheDocument()
       expect(screen.getByText("Em configuração")).toBeInTheDocument()
     })
+  })
+
+  it("aporte e tempo: aparece com a estratégia e salva no rascunho e na revisão abertos", async () => {
+    const m = mockar(payload(), (c) => c.endsWith("/aporte-tempo")
+      ? { falta: [], pergunta: "PERGUNTA", resumo: null, cenarios: [], alavancas: [], queda: null, sobra: null,
+          mudou: { time_horizon_years: 30 } }
+      : { ok: true })
+    const base = globalThis.fetch
+    vi.stubGlobal("fetch", vi.fn((u: string, init?: RequestInit) =>
+      u.endsWith("/aporte-tempo") && init?.method !== "POST"
+        ? Promise.resolve(new Response(JSON.stringify({
+          inicial: 1000, aporte: 100, anos: 20, prazo: null, avisos: [], avisos_fixos: [], origem: "ORIGEM",
+          rascunho: { id: rascunho().id, revisao: rascunho().revisao } })))
+        : base(u, init)))
+    render(<Estrategia />)
+    fireEvent.click(await screen.findByRole("button", { name: /Salvar aporte e prazo/ }))
+    await waitFor(() => expect(m.posts.filter((p) => p.caminho.endsWith("/respostas"))).toEqual([
+      { caminho: "/api/configuracoes/estrategia/respostas",
+        corpo: { rascunho_id: rascunho().id, revisao: rascunho().revisao, valores: { time_horizon_years: 30 } } },
+    ]))
   })
 })

@@ -34,6 +34,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from core.investimentos import _CLASS_LABEL
+from core.mesmo_ativo import sql_ticker_do_ativo
 
 logger = logging.getLogger(__name__)
 
@@ -285,12 +286,13 @@ def precos_tesouro(engine, posicoes: list[dict], desde: date) -> pd.DataFrame:
 
 
 _SQL_UNITARIO_FOTOS = """
-    SELECT a.ticker, pps.report_date AS data, pps.source_table AS fonte,
+    SELECT """ + sql_ticker_do_ativo("a") + """ AS ticker,
+           pps.report_date AS data, pps.source_table AS fonte,
            pps.market_value::float8 / pps.quantity::float8 AS preco
       FROM portfolio_position_snapshots pps
       JOIN assets a ON a.id = pps.asset_id
      WHERE pps.user_id = :uid
-       AND a.ticker IN :tickers
+       AND """ + sql_ticker_do_ativo("a") + """ IN :tickers
        AND pps.quantity > 0
        AND pps.market_value > 0
        AND pps.report_date >= :desde

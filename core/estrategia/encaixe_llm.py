@@ -122,40 +122,53 @@ def texto(politica: dict, carteira) -> str:
     return _montar(politica, carteira, SEM_RESPOSTA)
 
 
-_LER = object()
+LER = object()
 
 
-def bloco(carteira=_LER) -> str:
-    """O bloco com a estratégia concluída. Nunca derruba a conversa.
+def carteira_do_app() -> dict | None:
+    """A carteira do dono, ou None quando a leitura falhou (a frase diz isso)."""
+    try:
+        from core.investimentos import get_carteira
+        return get_carteira()
+    except Exception as exc:  # noqa: BLE001 - o log guarda só o tipo
+        _log.warning("estratégia na IA: carteira não lida (%s)", type(exc).__name__)
+        return None
 
-    Sem ``carteira``, lê a do app. A edição aberta fica de fora: ela só vale
-    depois de concluída, como no resto da análise. A que precisa de revisão também.
+
+def estrategia_vigente() -> tuple[dict | None, str]:
+    """(política concluída, "") ou (None, frase que diz por que ela não vale).
+
+    A edição aberta fica de fora: ela só vale depois de concluída, como no resto
+    da análise. A que precisa de revisão também.
     """
     from core.estrategia import repositorio as repo
 
-    if carteira is _LER:
-        try:
-            from core.investimentos import get_carteira
-            carteira = get_carteira()
-        except Exception as exc:  # noqa: BLE001 - vira frase; o log guarda só o tipo
-            _log.warning("encaixe: carteira não lida (%s)", type(exc).__name__)
-            carteira = None
-    politica, sem_queda = {}, SEM_RESPOSTA
     try:
         estado = repo.carregar()
-        if estado.tabela_ausente:
-            sem_queda = ESTRATEGIA_NAO_LIDA
-        elif estado.vigente is None:
-            sem_queda = f"{SEM_ESTRATEGIA} {SEM_RESPOSTA}"
-        elif estado.vigente.status != pol.COMPLETED:
-            sem_queda = ESTRATEGIA_EM_REVISAO
-        else:
-            politica = estado.vigente.politica
     except Exception as exc:  # noqa: BLE001
-        _log.warning("encaixe: estratégia não lida (%s)", type(exc).__name__)
-        sem_queda = ESTRATEGIA_NAO_LIDA
+        _log.warning("estratégia na IA: não lida (%s)", type(exc).__name__)
+        return None, ESTRATEGIA_NAO_LIDA
+    if estado.tabela_ausente:
+        return None, ESTRATEGIA_NAO_LIDA
+    if estado.vigente is None:
+        return None, SEM_ESTRATEGIA
+    if estado.vigente.status != pol.COMPLETED:
+        return None, ESTRATEGIA_EM_REVISAO
+    return estado.vigente.politica, ""
+
+
+def bloco(carteira=LER) -> str:
+    """O bloco com a estratégia concluída. Nunca derruba a conversa.
+
+    Sem ``carteira``, lê a do app.
+    """
+    if carteira is LER:
+        carteira = carteira_do_app()
+    politica, motivo = estrategia_vigente()
+    if motivo == SEM_ESTRATEGIA:
+        motivo = f"{SEM_ESTRATEGIA} {SEM_RESPOSTA}"
     try:
-        return _montar(politica, carteira, sem_queda)
+        return _montar(politica or {}, carteira, motivo or SEM_RESPOSTA)
     except Exception as exc:  # noqa: BLE001
         _log.warning("encaixe: conta não feita (%s)", type(exc).__name__)
         return f"{TITULO}\nA conta não pôde ser feita agora. Diga isso se perguntarem."

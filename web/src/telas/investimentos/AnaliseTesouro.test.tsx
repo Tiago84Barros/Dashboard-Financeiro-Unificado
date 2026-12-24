@@ -7,6 +7,7 @@ beforeEach(() => { window.location.hash = "#/investimentos?aba=analise&subaba=te
 afterEach(() => vi.unstubAllGlobals())
 
 const montar = (corpo: unknown = tesouroFixture, status: Record<string, number> = {}) => {
+  // a sub-aba também busca o desempenho: sem corpo, o erro dele vira um segundo "alert" conforme a ordem das respostas
   mockarApi({ tesouro: corpo, desempenho: desempenhoFixture, ...chatsDeClasse }, status)
   return render(<AnaliseTesouro />)
 }

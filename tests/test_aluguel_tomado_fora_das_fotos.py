@@ -17,7 +17,7 @@ from core import carteira_atribuicao, carteira_risco, carteira_tabela, irpf_decl
 def engine():
     eng = create_engine("sqlite://")
     with eng.begin() as conn:
-        conn.execute(text("CREATE TABLE assets (id TEXT, ticker TEXT, currency TEXT)"))
+        conn.execute(text("CREATE TABLE assets (id TEXT, ticker TEXT, currency TEXT, name TEXT)"))
         conn.execute(text("""
             CREATE TABLE portfolio_position_snapshots (
                 user_id TEXT, asset_id TEXT, report_date TEXT, quantity NUMERIC,
@@ -27,7 +27,7 @@ def engine():
                 source_id TEXT)
         """))
         conn.execute(text("""
-            INSERT INTO assets VALUES ('a1', 'AAAA3', 'BRL'), ('a2', 'BBBB3', 'BRL')
+            INSERT INTO assets VALUES ('a1', 'AAAA3', 'BRL', 'A'), ('a2', 'BBBB3', 'BRL', 'B')
         """))
         conn.execute(text("""
             INSERT INTO portfolio_position_snapshots VALUES

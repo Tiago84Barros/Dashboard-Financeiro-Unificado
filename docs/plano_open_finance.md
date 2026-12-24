@@ -137,6 +137,7 @@ do dono.
      fica de fora. Zerada lá, foi vendido, e a posição daqui entra. Aluguel tomado em
      outra corretora é dívida e não conta como cota.
    - O provento casa pelo ticker-base: o fracionário e o lote padrão são o mesmo papel.
+     O fundo que a B3 grava no ticker genérico `CFF` é reconhecido pelo código no nome.
      As cópias do mesmo pagamento (B3 e XP, por exemplo) casam com um crédito só.
      Vale nos dois sentidos: extrato importado depois da carga também não repete o
      crédito já gravado, nem com o código fracionário.

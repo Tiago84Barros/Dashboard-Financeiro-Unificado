@@ -10,10 +10,13 @@ const limpo = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g
 const DIAS_DE_FOLGA = 5;
 
 // O mesmo ticker-base de core.investimentos._base_ticker: o fracionário AAAA3F e
-// AAAA3 são o mesmo papel, com dois cadastros. Um teste prende as duas regras.
-const CODIGO_NA_B3 = { PIER11: "4606422UNA" };
-export function tickerBase(ticker) {
-  const t = String(ticker ?? "").trim().toUpperCase(), unico = CODIGO_NA_B3[t] ?? t;
+// AAAA3 são o mesmo papel, com dois cadastros. A Movimentação da B3 grava todo
+// fundo no ticker genérico CFF, e o código dele só aparece no começo do nome. Um
+// teste prende as duas regras.
+const CODIGO_NA_CORRETORA = { "4606422UNA": "PIER11" };
+export function tickerBase(ticker, nome) {
+  const t = String(ticker ?? "").trim().toUpperCase(), n = String(nome ?? "").trim().toUpperCase();
+  const unico = Object.entries(CODIGO_NA_CORRETORA).find(([b3]) => t === b3 || n.startsWith(`${b3} - `))?.[1] ?? t;
   return unico.length > 4 && unico.endsWith("F") ? unico.slice(0, -1) : unico;
 }
 
@@ -68,7 +71,7 @@ const distancia = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
  * créditos iguais no mesmo dia são dois proventos. As cópias do mesmo pagamento
  * por fontes diferentes valem por uma linha, com a mesma regra das telas.
  *
- * existentes: linhas de dividends {id, ticker, tipo, data, total, proprio};
+ * existentes: linhas de dividends {id, ticker, nome, tipo, data, total, proprio};
  * proprio: gravada por uma carga do Open Finance, que nunca é cópia de outra.
  * vistos: ids da Pluggy já decididos em outra noite, para não voltar a gravar o
  * que o usuário apagou.
@@ -101,7 +104,7 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos, sumi
       antes: { data: v.data, total: Number(v.total) } });
   };
   for (const p of lidos) conferir(p, porId.get(p.externalId));
-  const igual = (x, p, folga) => tickerBase(x.ticker) === tickerBase(p.ticker)
+  const igual = (x, p, folga) => tickerBase(x.ticker, x.nome) === tickerBase(p.ticker)
     && canonico(x.tipo) === canonico(p.tipo) && centavos(x.total) === centavos(p.total) && distancia(x.data, p.data) <= folga;
   const maisPerto = (p) => (a, b) => distancia(a.data, p.data) - distancia(b.data, p.data);
   for (const folga of [0, DIAS_DE_FOLGA]) {
@@ -119,7 +122,7 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos, sumi
   // cópia casasse com um crédito, o segundo sumiria das somas.
   const pagamentos = new Map();
   for (const x of existentes) {
-    const chave = x.proprio ? x.id : [tickerBase(x.ticker), x.data, x.tipo, centavos(x.total)].join("|");
+    const chave = x.proprio ? x.id : [tickerBase(x.ticker, x.nome), x.data, x.tipo, centavos(x.total)].join("|");
     if (!pagamentos.has(chave) || usados.has(x.id)) pagamentos.set(chave, x);
   }
   const pendentes = lidos.filter((p) => !jaVistos.has(p.externalId) && !trocados.has(p.externalId));

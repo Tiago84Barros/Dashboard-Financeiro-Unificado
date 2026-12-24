@@ -32,7 +32,7 @@ _LINHA_B3 = ("Credito", "11/09/2026", "Reembolso", "BBAS3 - BANCO DO BRASIL S/A"
 def _engine():
     engine = create_engine("sqlite://")
     with engine.begin() as conn:
-        conn.execute(text("CREATE TABLE assets (id TEXT PRIMARY KEY, ticker TEXT)"))
+        conn.execute(text("CREATE TABLE assets (id TEXT PRIMARY KEY, ticker TEXT, name TEXT)"))
         conn.execute(text("""
             CREATE TABLE dividends (
                 id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),

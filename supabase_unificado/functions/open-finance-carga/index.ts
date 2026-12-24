@@ -228,7 +228,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
       if (l.tipo === "fundo_rf") l.nome = cadastro.find((x: any) => x.id === l.assetId)?.name ?? l.nome;
     }
     const existentes = !inicio ? [] : await tx`
-      select d.id, upper(trim(a.ticker)) as ticker, d.type as tipo, d.payment_date::text as data, d.total_amount as total,
+      select d.id, upper(trim(a.ticker)) as ticker, a.name as nome, d.type as tipo, d.payment_date::text as data, d.total_amount as total,
              coalesce(d.external_id like 'open_finance_%', false) as proprio
         from public.dividends d join public.assets a on a.id = d.asset_id
        where d.user_id = ${cfg.user_id} and d.payment_date >= ${inicio}::date - 10`;

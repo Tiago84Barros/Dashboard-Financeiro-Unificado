@@ -83,7 +83,7 @@ export function Tabela<L>({ rotulo, colunas, linhas, idLinha, ordemInicial, tota
             {colunas.map((c) => (
               <th key={c.chave} scope="col" className={`px-2 py-1 ${alinhamento(c)}`}
                   aria-sort={ordem?.chave === c.chave ? (ordem.sentido === "asc" ? "ascending" : "descending") : "none"}>
-                <button type="button" onClick={() => alternar(c.chave)} title={c.ajuda} className="font-semibold">{c.rotulo}</button>
+                <button type="button" onClick={() => alternar(c.chave)} title={c.ajuda} className="font-semibold" style={{ textAlign: "inherit" }}>{c.rotulo}</button>
               </th>
             ))}
           </tr>

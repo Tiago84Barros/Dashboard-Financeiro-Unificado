@@ -838,9 +838,9 @@ def _sql_ja_gravado(uid: str, aid: str, dia: str, tipo: str, total: str) -> str:
             WHERE existing.user_id = :{uid}
               AND (existing.asset_id = :{aid}
                    OR (existing.external_id LIKE 'open_finance_%'
-                       AND (SELECT {sql_ticker_base("gravado.ticker")}
+                       AND (SELECT {sql_ticker_base("gravado")}
                             FROM assets gravado WHERE gravado.id = existing.asset_id)
-                         = (SELECT {sql_ticker_base("chegando.ticker")}
+                         = (SELECT {sql_ticker_base("chegando")}
                             FROM assets chegando WHERE chegando.id = :{aid})))
               AND existing.payment_date = :{dia}
               AND {_tipo_canonico_sql("existing.type")}

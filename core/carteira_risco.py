@@ -50,6 +50,7 @@ from statistics import median
 from typing import Iterable, Sequence
 
 from core.config import settings
+from core.mesmo_ativo import sql_ticker_do_ativo
 from core.user_context import user_cache_data
 
 logger = logging.getLogger(__name__)
@@ -499,7 +500,7 @@ _SQL_COTACOES = """
 SQL_SO_FOTO_INTEIRA = "COALESCE(s.source_system, '') <> 'open_finance'"
 
 _SQL_FOTOS = f"""
-    SELECT s.report_date AS data, UPPER(TRIM(a.ticker)) AS ticker,
+    SELECT s.report_date AS data, {sql_ticker_do_ativo("a")} AS ticker,
            COALESCE(s.currency, a.currency, 'BRL') AS moeda,
            COALESCE(s.institution, '') AS instituicao,
            SUM(s.quantity) AS quantidade

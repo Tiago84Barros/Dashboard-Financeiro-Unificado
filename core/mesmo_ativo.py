@@ -8,41 +8,91 @@ patrimônio, uma como FIP e outra como FII.
 
 A equivalência é declarada, nunca inferida: quantidade igual e nome parecido
 não provam que dois papéis são o mesmo. O que se infere é só a suspeita
-(``pares_suspeitos``), que vira aviso e não mexe em número nenhum. Módulo sem dependências, para as duas
-regras de ticker-base (``core.investimentos`` e ``core.carteira_tabela``) e as
-consultas SQL lerem a mesma tabela.
+(``pares_suspeitos``), que vira aviso e não mexe em número nenhum. Módulo sem
+dependências, para as duas regras de ticker-base (``core.investimentos`` e
+``core.carteira_tabela``) e as consultas SQL lerem a mesma tabela.
+
+São dois papéis, e eles não apontam para o mesmo código:
+
+- **O que o app mostra** é o código da corretora (``PIER11``), que o usuário
+  reconhece. Pedido dele em 23/12/2026, para o app inteiro: ``codigo_unico``.
+- **O ``asset_id`` que fica** continua o do cadastro da B3
+  (``SQL_ASSET_ID_UNICO``): é nele que estão as fotos antigas e a prova de
+  encerramento pela Movimentação.
+
+O provento do fundo ainda chega por um terceiro caminho. A Movimentação da B3
+grava todo fundo no ticker genérico ``CFF``, e o código só aparece no começo do
+nome ("4606422UNA - ..."). Por isso as funções aceitam também o nome do ativo.
+Sem ele, o mesmo rendimento contava duas vezes, uma pela B3 e outra pela Rico.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable
 from itertools import combinations
 
-#: código de outra fonte -> código da custódia da B3, que é o que fica. Prova
-#: de PIER11: a mesma quantidade de cotas e o mesmo rendimento mensal, no mesmo valor.
-CODIGO_NA_B3: dict[str, str] = {"PIER11": "4606422UNA"}
+#: código da custódia da B3 -> código na corretora, que é o que o app mostra.
+#: Prova de PIER11: a mesma quantidade de cotas e o mesmo rendimento mensal, no
+#: mesmo valor.
+CODIGO_NA_CORRETORA: dict[str, str] = {"4606422UNA": "PIER11"}
+
+#: O caminho de volta, só para achar o ``asset_id`` do cadastro da B3.
+CODIGO_NA_B3: dict[str, str] = {v: k for k, v in CODIGO_NA_CORRETORA.items()}
+
+_SEPARADOR_NOME = " - "
 
 
-def codigo_unico(ticker: str | None) -> str:
-    """Ticker normalizado, com o código da B3 no lugar do de outra fonte."""
+def codigo_unico(ticker: str | None, nome: str | None = None) -> str:
+    """Ticker normalizado, com o código da corretora no lugar do da B3.
+
+    ``nome`` resolve o ativo de ticker genérico, cujo código está no nome.
+    """
     t = (ticker or "").upper().strip()
-    return CODIGO_NA_B3.get(t, t)
+    n = (nome or "").upper().strip()
+    for de, para in CODIGO_NA_CORRETORA.items():
+        if t == de or n.startswith(de + _SEPARADOR_NOME):
+            return para
+    return t
+
+
+def codigos_antigos(codigo: str) -> list[str]:
+    """Outros códigos sob os quais o mesmo papel pode ter sido gravado."""
+    return [de for de, para in CODIGO_NA_CORRETORA.items() if para == codigo]
+
+
+def nome_unico(nome: str | None) -> str:
+    """Nome do ativo com o código da corretora no lugar do da B3."""
+    texto = nome or ""
+    for de, para in CODIGO_NA_CORRETORA.items():
+        texto = texto.replace(de, para)
+    return texto
 
 
 def sql_codigo_unico(expr: str) -> str:
-    """O mesmo que ``codigo_unico``, para uma expressão SQL já normalizada."""
-    ramos = " ".join(f"WHEN '{de}' THEN '{para}'" for de, para in CODIGO_NA_B3.items())
+    """O mesmo que ``codigo_unico(ticker)``, para uma expressão SQL já normalizada."""
+    ramos = " ".join(f"WHEN '{de}' THEN '{para}'"
+                     for de, para in CODIGO_NA_CORRETORA.items())
     return f"CASE {expr} {ramos} ELSE {expr} END"
 
 
-def sql_ticker_base(expr: str) -> str:
-    """``core.investimentos._base_ticker`` em SQL: o fracionário cai no lote
-    padrão (BBAS3F em BBAS3, MXRF11F em MXRF11). Roda no Postgres e no SQLite."""
-    t = f"UPPER(TRIM({expr}))"
+def sql_ticker_do_ativo(alias: str = "a") -> str:
+    """O mesmo que ``codigo_unico(ticker, nome)``, para uma linha de ``assets``."""
+    ticker, nome = f"UPPER(TRIM({alias}.ticker))", f"UPPER(TRIM({alias}.name))"
+    ramos = " ".join(
+        f"WHEN {ticker} = '{de}' OR {nome} LIKE '{de}{_SEPARADOR_NOME}%' THEN '{para}'"
+        for de, para in CODIGO_NA_CORRETORA.items())
+    return f"CASE {ramos} ELSE {ticker} END"
+
+
+def sql_ticker_base(alias: str = "a") -> str:
+    """``core.investimentos._base_ticker`` em SQL, para uma linha de ``assets``:
+    o fracionário cai no lote padrão (BBAS3F em BBAS3, MXRF11F em MXRF11). Roda
+    no Postgres e no SQLite."""
+    t = f"UPPER(TRIM({alias}.ticker))"
     return f"""
     CASE WHEN {t} LIKE '%F'
               AND (LENGTH({t}) > 4 OR {t} LIKE '%11F')
          THEN SUBSTR({t}, 1, LENGTH({t}) - 1)
-         ELSE {sql_codigo_unico(t)}
+         ELSE {sql_ticker_do_ativo(alias)}
     END
 """
 
@@ -53,7 +103,8 @@ SQL_ASSET_ID_UNICO = """COALESCE((
                 SELECT na_b3.id
                 FROM assets origem
                 JOIN assets na_b3
-                  ON na_b3.ticker = """ + sql_codigo_unico("UPPER(TRIM(origem.ticker))") + """
+                  ON na_b3.ticker = CASE UPPER(TRIM(origem.ticker)) """ + " ".join(
+    f"WHEN '{de}' THEN '{para}'" for de, para in CODIGO_NA_B3.items()) + """ END
                 WHERE origem.id = pps.asset_id
                   AND UPPER(TRIM(origem.ticker)) IN (""" + ", ".join(
     f"'{de}'" for de in CODIGO_NA_B3) + """)

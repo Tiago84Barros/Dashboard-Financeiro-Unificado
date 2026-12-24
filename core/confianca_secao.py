@@ -122,13 +122,15 @@ NOTA_DETALHE_DO_CHAT = (
     "nao a mede, e o prompt declara, linha a linha, se ela foi lida")
 # Desde 23/12/2026 os chats do Portfólio Global e da Visao Geral de Investimentos
 # citam tambem "quanto de bolsa combina com a queda tolerada"
-# (``core.estrategia.encaixe_llm``): a estrategia salva e a carteira de verdade.
+# (``core.estrategia.encaixe_llm``) e quanto o aporte e o tempo pesam
+# (``core.estrategia.aporte_tempo_llm``): a estrategia salva e a carteira de verdade.
 # Fica fora da nota pelo mesmo motivo da Inteligencia dos Ativos: a queda que a
 # pessoa aguenta e resposta dela, nao dado com fonte a medir, e o proprio bloco
 # diz no prompt quando falta resposta, valor ou cambio.
 NOTA_ENCAIXE_DO_CHAT = (
     "o chat cita tambem a estrategia salva e a carteira real (quanto de bolsa "
-    "combina com a queda tolerada); fonte fora da nota: e resposta do usuario, "
+    "combina com a queda tolerada, e quanto o aporte e o tempo pesam); fonte "
+    "fora da nota: e resposta do usuario, "
     "e o prompt declara quando falta resposta, valor ou cambio")
 #: Dias corridos da resposta da brapi a partir dos quais ainda vale 100%: a
 #: coleta e diaria e o fim de semana nao renova.

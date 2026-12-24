@@ -28,7 +28,8 @@ U = str(uuid.uuid4())
 
 _DDL = [
     f"""CREATE TABLE {SCHEMA}.assets (
-        id uuid PRIMARY KEY, ticker text, class text, sector text, currency text)""",
+        id uuid PRIMARY KEY, ticker text, class text, sector text, currency text,
+        name text)""",
     f"""CREATE TABLE {SCHEMA}.portfolio_position_snapshots (
         user_id uuid, asset_id uuid, source_system text, source_table text,
         source_id text, report_date date, quantity numeric, market_price numeric,

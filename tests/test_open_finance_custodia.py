@@ -330,11 +330,19 @@ def test_provento_casa_pelo_ticker_base_do_app():
     from core.mesmo_ativo import CODIGO_NA_B3
 
     codigos = ["AAAA3", "aaaa3f ", "BBBB11F", "BBBB11", "ABCF", "TREFF", "", *CODIGO_NA_B3, *CODIGO_NA_B3.values()]
-    assert _node("return e.map(m.tickerBase)", codigos, "custodia.mjs") == [_base_ticker(t) for t in codigos]
+    pares = [*((t, None) for t in codigos), ("CFF", "4606422una - Fundo Teste"), ("CFF", None),
+             ("CFF", "5082123CA1 - OUTRO"), ("ABCD11", "FUNDO QUE CITA 4606422UNA - X")]
+    assert _node("return e.map(([t, n]) => m.tickerBase(t, n))", pares, "custodia.mjs") == [
+        _base_ticker(t, n) for t, n in pares]
     # O app já tem o provento no cadastro do fracionário: não entra de novo.
     p = _proventos([_credito("x", "2026-12-21", 5, "DIVIDENDOS DE CLIENTES AAAA3 S/ 50")],
                    [_linha("d1", "2026-12-21", 5, "AAAA3F", "dividend")])
     assert p["novos"] == [] and len(p["conhecidos"]) == 1
+    # Nem quando a B3 o gravou no ticker genérico do fundo, com o código só no nome.
+    credito = [_credito("x", "2026-12-21", 5, "RENDIMENTO FUNDO FECHADO BALCAO PIER11 - FUNDO TESTE")]
+    for nome, novos in (("4606422UNA - FUNDO TESTE", 0), ("OUTRO FUNDO", 1)):
+        p = _proventos(credito, [{**_linha("d1", "2026-12-21", 5, "CFF"), "nome": nome}], ativos={"PIER11": "p1"})
+        assert (len(p["novos"]), len(p["conhecidos"])) == (novos, 1 - novos)
 
 
 def test_valor_ausente_nao_vira_zero_nem_venda():

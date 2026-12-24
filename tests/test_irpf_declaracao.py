@@ -416,15 +416,49 @@ def test_custo_vem_do_extrato_de_novembro_e_nao_do_dezembro_anterior():
 
 
 def test_fip_com_dois_codigos_sai_uma_vez_como_fip():
-    from core.irpf_declaracao import completar_open_finance
+    from core.irpf_declaracao import _posicao, completar_open_finance
 
-    pos = completar_open_finance([
+    pos = completar_open_finance([_posicao(tuple(p.values())) for p in (
         _pos("2025-12-31", "4606422UNA", 300, "xp_consolidado", ativo="b3", tipo="fundo_rf", qtd=3,
              nome="FUNDO DE INVESTIMENTO EM PARTICIPACOES EM INFRAESTRUTURA"),
         _pos("2026-12-19", "4606422UNA", 300, "b3_posicao", ativo="b3", tipo="fundo_rf", qtd=3,
              nome="FUNDO DE INVESTIMENTO EM PARTICIPACOES EM INFRAESTRUTURA"),
         _pos("2026-12-22", "PIER11", None, "open_finance_rico", ativo="rico", tipo="fii", qtd=3,
-             nome="PIER11 - FIP INFRA")])
+             nome="PIER11 - FIP INFRA"))])
     bens = bens_posicao_consolidada([p for p in pos if p["tipo"] == "fundo_rf"], 2026, {})
-    assert len(pos) == 3 and [b["ticker"] for b in bens] == ["4606422UNA"]
+    assert len(pos) == 3 and [b["ticker"] for b in bens] == ["PIER11"]
     assert bens[0]["situacao_atual"] == Decimal("300.00")
+
+
+def test_fip_ie_de_dois_codigos_e_uma_linha_so():
+    """A B3 escreve o nome inteiro; a corretora, só o código, que parece FII."""
+    b3 = "4606422UNA - FUNDO TESTE INFRAESTRUTURA FUNDO DE INV EM PARTICIPACOES"
+    ps = [prov("2025-08-01", "CFF", "reit_income", 300, nome=b3),
+          prov("2025-09-01", "PIER11", "reit_income", 200, nome="PIER11"),
+          prov("2025-10-01", "CFF", "amortization", 50, nome=b3)]
+    r = rendimentos(ps, 2025, EMISSORES, MERCADO, set())
+    assert r["fii"]["linhas"] == []
+    (linha,) = r["fip_ie"]["linhas"]
+    assert linha["valor"] == Decimal("500.00") and linha["tickers"] == ["PIER11"]
+    assert linha["nome"].startswith("FUNDO TESTE INFRAESTRUTURA")
+    assert r["fora"] == [{"ticker": "PIER11", "tipo": "amortization",
+                          "valor": Decimal("50.00")}]
+
+
+def test_fip_ie_nao_vira_dois_bens_quando_muda_de_corretora():
+    from core.irpf_declaracao import _posicao
+
+    def foto(dia, ticker, nome, tipo, ativo):
+        return _posicao((date.fromisoformat(dia), ticker, nome, tipo, 10, 1000,
+                         "CORRETORA TESTE", "fonte", ativo))
+
+    pos = [foto("2024-12-31", "4606422UNA", "CFF - FUNDO TESTE", "fundo_rf", "id-b3"),
+           foto("2025-12-31", "PIER11", "PIER11 - Fundo Teste FIP INFRA", "fii", "id-rico")]
+    amort = [prov("2025-10-01", "CFF", "amortization", 50,
+                  nome="4606422UNA - FUNDO TESTE")]
+    d = montar(ap([]), 2025, amort, pos, EMISSORES, MERCADO, set())
+    (bem,) = d["bens"]
+    assert (bem["ticker"], bem["tipo"]) == ("PIER11", "fip_ie")
+    assert bem["situacao_anterior"] == bem["situacao_atual"] == Decimal("1000.00")
+    assert "4606422UNA" not in str(bem) and "PIER11 - " not in bem["discriminacao"]
+    assert bem.get("amortizacao")

@@ -40,6 +40,7 @@ from datetime import timedelta as _timedelta
 
 from core.classe_exterior import classe_ativo_usd, universo_acoes_eua
 from core.config import settings
+from core.mesmo_ativo import nome_unico
 from core.user_context import user_cache_data
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,7 @@ _CLASS_LABEL: dict[str, str] = {
     "etf_intl":     "ETF Internacional",
     "stock_us":     "Ações EUA",
     "bdr":          "BDR",
+    "fip":          "FIP",
     "other":        "Outros",
 }
 
@@ -86,6 +88,7 @@ _CLASS_COR: dict[str, str] = {
     "etf_intl":     "#63cab7",
     "stock_us":     "#3B82F6",
     "bdr":          "#4C9BE8",
+    "fip":          "#C084FC",
     "crypto":       "#FF6B35",
     "other":        "#8b9ab0",
 }
@@ -263,6 +266,8 @@ def _proventos_real() -> dict:
     def _opt(v) -> float | None:
         return float(v) if v is not None else None
 
+    from core.investimentos import _base_ticker, eh_fip
+
     eventos = []
     universo = None  # lido uma vez, e só se houver provento em dólar
     for r in rows:
@@ -273,6 +278,9 @@ def _proventos_real() -> dict:
             if universo is None:
                 universo = universo_acoes_eua()
             classe_raw = classe_ativo_usd(r.ticker, r.asset_name, r.asset_class, universo)
+        # O cadastro grava o mesmo FIP como ação num código e como FII no outro.
+        if eh_fip(_base_ticker(r.ticker, r.asset_name)):
+            classe_raw = "fip"
         tipo_raw   = r.type or "other"
         eventos.append({
             "id":              r.id,
@@ -389,6 +397,10 @@ def _unificar_fracionario(eventos: list) -> list:
     então um pagamento gravado como BBAS3 pela B3 e como BBAS3F pela XP
     entrava duas vezes. Mesmo papel, mesma data, mesmo tipo e mesmo valor
     total é o mesmo pagamento; fica a linha da fonte mais confiável.
+
+    Vale igual para o ativo que cada fonte grava com um código (``core.
+    mesmo_ativo``): o rendimento do FIP vinha da B3 no ticker genérico ``CFF``
+    e da Rico em ``PIER11``, e contava duas vezes.
     """
     from core.investimentos import _base_ticker
 
@@ -399,10 +411,14 @@ def _unificar_fracionario(eventos: list) -> list:
     descartados = 0
     for e in eventos:
         original = str(e.get("ticker") or "").upper().strip()
-        base = _base_ticker(original)
-        if original == base and e.get("nome"):
-            nome_base.setdefault(base, e["nome"])
-        novo = {**e, "ticker": base}
+        base = _base_ticker(original, e.get("nome"))
+        nome = nome_unico(e.get("nome"))
+        # Só o código-base dá nome ao papel (o "F" do fracionário não), salvo o
+        # ativo de dois códigos, em que qualquer linha serve. E o cadastro que
+        # só repete o código no nome não descreve o ativo.
+        if nome and nome != base and (original == base or nome != e.get("nome")):
+            nome_base.setdefault(base, nome)
+        novo = {**e, "ticker": base, "nome": nome or e.get("nome")}
         chave = (base, e.get("payment_date"), e.get("tipo"),
                  round(float(e.get("total_amount") or 0.0), 2))
         por_origem = vistos.setdefault(chave, {})

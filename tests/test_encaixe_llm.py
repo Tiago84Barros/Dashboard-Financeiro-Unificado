@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from core.estrategia import aporte_tempo_llm
 from core.estrategia import encaixe_llm as enc
 from core.estrategia import encaixe_queda as eq
 from core.estrategia import encaixe_tela as tela
@@ -204,8 +205,10 @@ def test_chat_da_carteira_recebe_o_encaixe_da_propria_carteira(monkeypatch):
                         lambda *_a, **_k: "CARTEIRA")
     monkeypatch.setattr("core.llm_context_global_armazem.bloco_detalhe_armazem", lambda *_a: "")
     monkeypatch.setattr(enc, "bloco", lambda carteira: f"ENCAIXE {carteira is CARTEIRA}")
+    monkeypatch.setattr(aporte_tempo_llm, "bloco", lambda carteira: f"APORTE {carteira is CARTEIRA}")
     t = chat.contexto_geral(CARTEIRA, None, [], "oi")
-    assert t.index("CARTEIRA") < t.index("ENCAIXE True") < t.index("MERCADO")
+    assert (t.index("CARTEIRA") < t.index("ENCAIXE True") < t.index("APORTE True")
+            < t.index("MERCADO"))
 
 
 def test_chat_do_portfolio_global_avisa_que_o_modelo_fica_fora_da_conta(monkeypatch):
@@ -218,9 +221,10 @@ def test_chat_do_portfolio_global_avisa_que_o_modelo_fica_fora_da_conta(monkeypa
     monkeypatch.setattr("core.contexto_mercado.bloco_contexto_mercado", lambda *_a, **_k: "MERCADO")
     monkeypatch.setattr("core.llm_context_global_armazem.bloco_detalhe_armazem", lambda *_a: "")
     monkeypatch.setattr(enc, "bloco", lambda: "ENCAIXE")
+    monkeypatch.setattr(aporte_tempo_llm, "bloco", lambda: "APORTE")
     t, _ = chat.contexto(pd.DataFrame(), "oi", alvos={}, total_brl=None, ret=pd.DataFrame(),
                          cob=None, pesos={}, papeis=[], acoes=[])
-    assert t.index("PORTFOLIO") < t.index("ENCAIXE") < t.index(enc.FORA_DO_MODELO) < t.index("MERCADO")
+    assert t.index("PORTFOLIO") < t.index("ENCAIXE") < t.index(enc.FORA_DO_MODELO) < t.index("APORTE") < t.index("MERCADO")
 
 
 def test_chats_recebem_a_regra():
