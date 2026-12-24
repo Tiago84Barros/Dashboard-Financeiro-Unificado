@@ -59,7 +59,11 @@ function Registrar-Tarefa {
         [string]$Descricao,
         [object[]]$Gatilhos,
         [string]$Argumentos,
-        [string]$Diretorio = $repo
+        # Nunca `$repo`: a pasta de trabalho fica na branch em que se esta
+        # mexendo, e correcao mesclada na main nao chega la. A coleta de noticias
+        # rodou assim ate 24/12/2026, com o endereco do Yahoo ja corrigido na
+        # main desde 07/12. O checkout de publicacao se atualiza sozinho.
+        [string]$Diretorio = $RepositorioPublicacao
     )
     $acao = New-ScheduledTaskAction -Execute $python -Argument $Argumentos `
         -WorkingDirectory $Diretorio
@@ -138,6 +142,7 @@ Registrar-Tarefa -Nome "DFU - Coleta de noticias" `
                 "local. Verifica o destino ANTES de gastar cota; o freio de " +
                 "cadencia no banco descarta o que o modo corrente nao pede.") `
     -Gatilhos @($noticias, $logonNoticias) `
+    -Diretorio $RepositorioPublicacao `
     -Argumentos "-m data_pipeline.cli_noticias"
 
 # --- Backfill de documentos FII ----------------------------------------------
