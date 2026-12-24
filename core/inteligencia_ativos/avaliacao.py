@@ -155,6 +155,9 @@ class Criterio:
     # que vai para as LLMs e para a análise detalhada. Vazio: sem versão
     # simples, e a tela não o mostra na conversa.
     simples: str = ""
+    # Só no critério do noticiário próprio: quantas notícias soam
+    # (positivas, neutras, negativas), para a web desenhar.
+    tons: tuple[int, int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -940,7 +943,8 @@ def _mercado(a: m.AnaliseAtivo, c, crits: list[Criterio],
             f"negativa(s), tom médio {_br(media, 2)}{aviso}",
             1 if media > LIMIAR_TOM else -1 if media < -LIMIAR_TOM else 0,
             f"das {len(escores)} notícias recentes sobre a empresa, {pos} "
-            f"soam positivas e {neg} negativas"))
+            f"soam positivas e {neg} negativas",
+            tons=(pos, len(escores) - pos - neg, neg)))
     elif nots.itens:
         nota = "Notícias próprias sem termo que o léxico meça."
     else:

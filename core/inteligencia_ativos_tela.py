@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from typing import Any
 
+from core import inteligencia_ativos_visual as vis
 from core.estrategia import politica as pol
 from core.estrategia import portao
 from core.inteligencia_ativos import avaliacao as av_
@@ -519,6 +521,7 @@ def cartao_macro(mc: rs.Macro, col: Coletor,
             {"rotulo": ls.ROTULO_CENARIO.get(k, k),
              "tendencia": ls.TENDENCIA_SIMPLES.get(direcao or "") or None,
              "valor": ls.valor_simples(v),
+             "destaque": vis.destaque_cenario(k, v),
              "porque": (f"Por que importa: {ls.por_que_pesa(mc.classe, k)}"
                         if ls.por_que_pesa(mc.classe, k) else None),
              "divergente": (MACRO_DIVERGENTE if k in mc.sinais_chaves
@@ -564,12 +567,14 @@ def cartao_cenario(linhas: tuple[rs.LinhaCenario, ...], col: Coletor) -> dict:
             itens.append({"rotulo": rot,
                           "o_que_e": ls.O_QUE_E.get(ln.chave, "") or None,
                           "valor": ls.valor_simples(ln.valor),
+                          "destaque": vis.destaque_cenario(ln.chave, ln.valor),
                           "tendencia": tend,
                           "seta": SETA_TENDENCIA[tend]})
         else:
             col.aviso(f"Cenário econômico — {ln.rotulo}: sem dado "
                       f"({ln.fonte or 'ausente'})", ln.rotulo)
             itens.append({"rotulo": rot, "o_que_e": None, "valor": None,
+                          "destaque": None,
                           "tendencia": None, "seta": None})
     return _cartao([_titulo(TITULO_CENARIO), {"tipo": "cenario",
                                               "itens": itens},
@@ -583,22 +588,31 @@ def ativo(a: m.AnaliseAtivo, sugerido: rs.AlvoSugerido | None,
           gerais: Callable[[], tuple[list[dict], str]] | None = None,
           destaques: Callable[[str], tuple[dr.Destaque, ...]] | None = None
           ) -> dict:
-    """Um ativo inteiro, na ordem da tela do Streamlit."""
+    """Um ativo inteiro. Os textos são os da tela do Streamlit; ``visual``
+    leva os números para os gráficos da web, e o ``id`` de cada cartão diz a
+    ela qual painel é qual. O motivo e a prática saem do primeiro cartão
+    porque a web os mostra fora dele (``visual``)."""
     tk = str(a.ativo.ticker)
     av = av_.avaliar(a)
     d = rs.decisao(a, sugerido, av, na_carteira=na_carteira, ctx=ctx)
     cv = ls.conversar(a, d, sugerido)
-    cartoes = cartoes_conversa(cv)
+    conversa, *investigar = cartoes_conversa(replace(cv, pratica=()))
+    conversa["blocos"] = conversa["blocos"][2:]   # sem o título e o "Por quê"
+    cartoes = [{**conversa, "id": "explicacao"}] if conversa["blocos"] else []
+    cartoes += [{**c, "id": "conferir"} for c in investigar]
+
+    def junta(id_: str, c: dict) -> None:
+        cartoes.append({**c, "id": id_})
     if d.codigo in (rs.VENDER, rs.SUBSTITUIR):
-        cartoes.append(cartao_substitutos(a, rs.substitutos(a, na_carteira)))
-    cartoes.append(cartao_pares(rs.tabela_pares(a), col, tk))
-    cartoes.append(cartao_papel(a))
+        junta("trocas", cartao_substitutos(a, rs.substitutos(a, na_carteira)))
+    junta("pares", cartao_pares(rs.tabela_pares(a), col, tk))
+    junta("papel", cartao_papel(a))
     g = (gerais() if gerais is not None and rs.precisa_noticiario_geral(a)
          else None)
-    cartoes.append(cartao_noticias(a, col, g))
-    cartoes.append(cartao_relatorios(
+    junta("noticias", cartao_noticias(a, col, g))
+    junta("relatorios", cartao_relatorios(
         a, col, destaques(tk) if destaques is not None else ()))
-    cartoes.append(cartao_macro(rs.macro(a, ctx), col, tk))
+    junta("macro", cartao_macro(rs.macro(a, ctx), col, tk))
     return {
         "ticker": tk,
         "nome": a.ativo.nome or None,
@@ -606,6 +620,7 @@ def ativo(a: m.AnaliseAtivo, sugerido: rs.AlvoSugerido | None,
         "decisao": d.codigo,
         "decisao_rotulo": d.rotulo,
         "posicao": posicao(a, sugerido, d, cv),
+        "visual": vis.ativo(a, sugerido, d, av, cv),
         "cartoes": cartoes,
         "tecnico": cartoes_tecnicos(d, av, col, tk),
     }
@@ -626,7 +641,8 @@ def resumida(analises, ctx: m.ContextoInvestidor, politica: dict | None,
         return cache_gerais[0]
 
     grupos = []
-    for b in rs.blocos(analises, ctx):
+    blocos = rs.blocos(analises, ctx)
+    for b in blocos:
         meta = rs.meta_reserva(politica) if b.chave == rs.RESERVA else None
         em_lista = b.chave in rs.GRUPOS_EM_LISTA
         grupos.append({
@@ -645,6 +661,12 @@ def resumida(analises, ctx: m.ContextoInvestidor, politica: dict | None,
                 for a in b.analises]),
         })
     return {"cenario": cartao_cenario(rs.cenario_atual(ctx.cenario), col),
+            "panorama": [{**ln, "peso_texto": pct(ln["peso"]),
+                          "reserva_texto": (None if ln["reserva"] is None
+                                            else pct(ln["reserva"])),
+                          "alvo_texto": (None if ln["alvo"] is None
+                                         else pct(ln["alvo"]))}
+                         for ln in vis.panorama(blocos)],
             "grupos": grupos}
 
 
@@ -811,7 +833,10 @@ def confronto(c: conf_.Confronto, col: Coletor) -> dict:
         {"rotulo": q.rotulo, "carteira": _qualidade(q.carteira),
          "modelo": _qualidade(q.modelo)} for q in c.por_classe]
     out["distribuicao"] = [
-        {"rotulo": k.rotulo, "real": pct(k.real),
+        {"rotulo": k.rotulo,
+         "valores": {"real": k.real, "modelo": k.alvo_modelo,
+                     "estrategia": k.alvo_estrategia},
+         "real": pct(k.real),
          "modelo": pct(k.alvo_modelo), "estrategia": pct(k.alvo_estrategia),
          "diferenca": pp(k.diferenca), "acentuada": bool(k.acentuada)}
         for k in c.classes]

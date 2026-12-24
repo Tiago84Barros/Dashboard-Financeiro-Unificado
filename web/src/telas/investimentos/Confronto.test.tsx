@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 import { confrontoFixture } from "@/test/investimentos"
 import { Confronto } from "./Confronto"
@@ -12,6 +12,11 @@ describe("Confronto com o Portfólio Global (4g2)", () => {
     expect(within(sec).getByText("5,0%")).toBeInTheDocument()
     expect(within(sec).getByText("da base já em ativos do modelo")).toBeInTheDocument()
     expect(within(sec).getByRole("table", { name: "Qualidade por classe" })).toHaveTextContent("sem leitura")
+    // As classes em barras; a tabela com os mesmos números abre num botão.
+    expect(within(sec).queryByRole("table", { name: "Distribuição por classe" })).not.toBeInTheDocument()
+    expect(within(sec).getAllByText("Estratégia")).toHaveLength(2)
+    fireEvent.click(within(sec).getByRole("button", { name: "Mostrar valores" }))
+    fireEvent.click(within(sec).getByRole("button", { name: "Como ler" }))
     const dist = within(sec).getByRole("table", { name: "Distribuição por classe" })
     expect(within(dist).getByText("+30,0 pp")).toHaveTextContent("(acentuada)")
     expect(within(dist).getByText("-30,0 pp")).not.toHaveTextContent("(acentuada)")

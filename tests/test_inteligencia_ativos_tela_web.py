@@ -38,8 +38,10 @@ CARTEIRA = {"total_mercado": 11000.0, "posicoes": [
 ]}
 
 # Chaves que levam código para a web pintar, não texto da tela.
+# ``destaque`` é o número do próprio texto, em outra forma: conferido em
+# tests/test_inteligencia_ativos_visual.py.
 _SEM_TEXTO = {"tipo", "tom", "url", "tendencia", "decisao", "chave",
-              "icone", "sinal"}
+              "icone", "sinal", "destaque"}
 
 
 def _geral(titulo, tipo, nota=50.0, paises=("BR",), tickers=()):
@@ -91,6 +93,8 @@ def _por(analises, ticker):
 
 
 def _textos(obj, chave=None):
+    if chave == "destaque":
+        return
     if isinstance(obj, str):
         if chave not in _SEM_TEXTO and obj:
             yield obj

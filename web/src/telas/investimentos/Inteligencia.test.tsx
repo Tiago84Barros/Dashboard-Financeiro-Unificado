@@ -15,6 +15,15 @@ const estrategiaSemInicio = {
               editando_versao: null, pct: 0, rotulo_progresso: "0 de 5 respostas mínimas", contagem: null },
 }
 
+/** Abre a caixa do ativo e, se pedido, um dos assuntos de "saber mais". */
+async function abrirAtivo(assunto?: string) {
+  const ativo = (await screen.findByTestId("ativo-AAAA3")) as HTMLDetailsElement
+  ativo.open = true
+  fireEvent(ativo, new Event("toggle"))
+  if (assunto) fireEvent.click(await within(ativo).findByRole("button", { name: assunto }))
+  return ativo
+}
+
 const chamadas = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map(([u]) => new URL(u))
 
 describe("Inteligencia", () => {
@@ -102,17 +111,64 @@ describe("Inteligencia", () => {
 
     const rf = screen.getByRole("region", { name: "Renda fixa" })
     expect(within(rf).getByText("TIPCA2029")).toBeInTheDocument()
-    expect(within(rf).getByText("meta da renda fixa: 20,0%")).toBeInTheDocument()
-    expect(within(rf).getByText("100% do grupo")).toBeInTheDocument()
+    expect(within(rf).getByRole("img", { name: "100% do grupo" })).toBeInTheDocument()
 
+    // Fechado, o ativo é uma linha do gráfico: nenhum texto da análise entra na tela.
     const ativo = screen.getByTestId("ativo-AAAA3")
-    expect(within(ativo).getByText("AAAA3 · Empresa A — Manter")).toBeInTheDocument()
-    expect(within(ativo).getByText("+10,0 p.p.")).toBeInTheDocument()
-    expect(within(ativo).getByText("A empresa segue dentro do esperado.")).toBeInTheDocument()
+    expect(within(ativo).getByLabelText("AAAA3 · Empresa A — Manter")).toBeInTheDocument()
+    expect(within(ativo).getByRole("img", { name: "Pesa 90,0%, ideal 80,0%" })).toBeInTheDocument()
+    expect(within(ativo).getByRole("img", { name: "Preço: Barato" })).toHaveTextContent("▲")
+    expect(within(ativo).getByRole("img", { name: "Na bolsa e no noticiário: Sem dados suficientes" })).toHaveTextContent("–")
+    expect(within(ativo).queryByText("A empresa segue dentro do esperado.")).not.toBeInTheDocument()
+
+    await abrirAtivo("Entenda a sugestão")
+    expect(within(ativo).getAllByText("A empresa segue dentro do esperado.").length).toBeGreaterThan(0)
+    expect(within(ativo).getByText("Não precisa vender.")).toBeInTheDocument()
     expect(within(ativo).getByText("A favor:")).toBeInTheDocument()
-    expect(within(ativo).getByText("Ver a análise técnica completa")).toBeInTheDocument()
+    // Um assunto por vez: abrir o técnico fecha a explicação.
+    fireEvent.click(within(ativo).getByRole("button", { name: "Ver a análise técnica completa" }))
     expect(within(ativo).getByText("Peso acima do alvo")).toBeInTheDocument()
     expect(within(ativo).getByText("Margem estável")).toBeInTheDocument()
+    expect(within(ativo).queryByText("A favor:")).not.toBeInTheDocument()
+  })
+
+  it("topo: cada classe contra a meta e a contagem do que fazer", async () => {
+    mockarApi({ inteligencia: inteligenciaFixture })
+    render(<Inteligencia />)
+    const topo = await screen.findByRole("region", { name: "Sua carteira contra a meta" })
+    const fixa = within(topo).getByRole("img", { name: "Renda fixa: hoje 10,0%, meta 20,0%" })
+    // Escala: 90 × 1,05 = 94,5.
+    expect(parseFloat(within(fixa).getByTestId("barra-peso").style.width)).toBeCloseTo(10 / 0.945, 1)
+    expect(parseFloat(within(fixa).getByTestId("marca-meta").style.left)).toBeCloseTo(20 / 0.945, 1)
+    const acoes = within(topo).getByRole("img", { name: "Ações: hoje 90,0%, sem meta" })
+    expect(within(acoes).queryByTestId("marca-meta")).not.toBeInTheDocument()
+    expect(within(topo).getByText("Manter").closest("li")).toHaveTextContent("1Manter AAAA3")
+  })
+
+  it("saúde: o negativo cresce para a esquerda do zero; preço e notícias trazem os números", async () => {
+    mockarApi({ inteligencia: inteligenciaFixture })
+    render(<Inteligencia />)
+    const ativo = await abrirAtivo()
+    // Faixa de −20 a 20: o zero fica no meio.
+    expect(await within(ativo).findByTestId("saude-crescimento_lucro")).toHaveStyle({ left: "0%", width: "50%" })
+    expect(within(ativo).getByTestId("saude-roe")).toHaveStyle({ left: "50%", width: "50%" })
+    const preco = within(ativo).getByRole("region", { name: "Preço" })
+    expect(preco).toHaveTextContent("Hoje10,00xNormal dele20,00x")
+    expect(preco).not.toHaveTextContent("Parecidos")
+    expect(within(ativo).getByRole("region", { name: "Na bolsa e no noticiário" })).toHaveTextContent("1 positiva● 0 neutras▼ 2 negativas")
+    // Retorno negativo fica à esquerda do zero, em vermelho; o dos parecidos, à direita.
+    const barra = within(ativo).getByText("Este ativo").parentElement!.querySelector(".absolute")
+    expect(barra).toHaveStyle({ left: "0%", width: "50%" })
+  })
+
+  it("economia: o número à vista e a explicação num botão", async () => {
+    mockarApi({ inteligencia: inteligenciaFixture })
+    render(<Inteligencia />)
+    expect(await screen.findByText("10,00% ao ano")).toBeInTheDocument()
+    expect(screen.queryByText("Taxa básica")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText("Ler as explicações"))
+    expect(screen.getByText("Taxa básica")).toBeInTheDocument()
+    expect(screen.getByText("Selic em 10,00% ao ano.")).toBeInTheDocument()
   })
 
   it("portão aberto: o confronto com o Portfólio Global vem depois dos grupos", async () => {
@@ -144,6 +200,7 @@ describe("Inteligencia", () => {
   it("régua da métrica põe o ativo, os pares e o típico na posição da API", async () => {
     mockarApi({ inteligencia: inteligenciaFixture })
     render(<Inteligencia />)
+    await abrirAtivo("Empresas parecidas")
     const ponto = await screen.findByTestId("ponto-ativo")
     expect(ponto).toHaveStyle({ left: "40%" })
     expect(ponto).toHaveAttribute("title", "AAAA3: 10,0")
@@ -155,6 +212,7 @@ describe("Inteligencia", () => {
   it("só vira link o endereço http(s); o resto fica como texto", async () => {
     mockarApi({ inteligencia: inteligenciaFixture })
     render(<Inteligencia />)
+    await abrirAtivo("Notícias")
     const link = await screen.findByRole("link", { name: "Manchete com link" })
     expect(link).toHaveAttribute("href", "https://exemplo.test/a")
     expect(link).toHaveAttribute("rel", "noopener noreferrer")

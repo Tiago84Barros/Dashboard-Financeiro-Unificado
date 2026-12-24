@@ -1,5 +1,7 @@
 import type { ChipIA, ConfrontoIA, ItemConfrontoIA, KpiConfrontoIA, QualidadeIA, SecaoConfrontoIA } from "./tipos"
 import { COR_TOM_IA } from "./coresIA"
+import { Recolhivel } from "@/kit/Recolhivel"
+import { Comparacao } from "./InteligenciaVisual"
 
 // Sua carteira × Portfólio Global (etapa 4g2). Só desenha o que a API manda
 // (core.inteligencia_ativos_tela.confronto): nenhuma conta de peso, nota ou troca mora aqui.
@@ -68,6 +70,23 @@ function Secao({ s }: { s: SecaoConfrontoIA }) {
   )
 }
 
+/** Cada classe em três barras: a carteira de hoje, o modelo e a sua estratégia. */
+function Distribuicao({ linhas }: { linhas: NonNullable<ConfrontoIA["distribuicao"]> }) {
+  const medida = (valor: number | null, texto: string) => (valor === null ? null : { valor, texto })
+  const max = Math.max(...linhas.flatMap((l) => [l.valores.real ?? 0, l.valores.modelo ?? 0, l.valores.estrategia ?? 0]), 0)
+  return (
+    <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+      {linhas.map((l) => {
+        const real = medida(l.valores.real, l.real)
+        return real && (
+          <Comparacao key={l.rotulo} max={max} nomes={["Hoje", "Modelo", "Estratégia"]}
+                      c={{ chave: l.rotulo, rotulo: l.rotulo, ativo: real, historico: medida(l.valores.modelo, l.modelo), pares: medida(l.valores.estrategia, l.estrategia) }} />
+        )
+      })}
+    </div>
+  )
+}
+
 const th = "px-2 py-1 text-left text-xs font-semibold"
 const td = "px-2 py-1 tabular-nums"
 
@@ -83,7 +102,6 @@ export function Confronto({ c }: { c: ConfrontoIA }) {
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {(c.kpis ?? []).map((k) => <Kpi key={k.rotulo} k={k} />)}
             </div>
-            {c.nota_qualidade && <p className="text-xs" style={suave}>{c.nota_qualidade}</p>}
             {(c.qualidade_por_classe ?? []).length > 0 && (
               <div className="overflow-x-auto">
                 <table className="text-sm">
@@ -101,7 +119,9 @@ export function Confronto({ c }: { c: ConfrontoIA }) {
                 </table>
               </div>
             )}
+            <Distribuicao linhas={c.distribuicao ?? []} />
             {(c.distribuicao ?? []).length > 0 && (
+              <Recolhivel>
               <div className="overflow-x-auto">
                 <table className="text-sm">
                   <caption className="sr-only">Distribuição por classe</caption>
@@ -124,6 +144,7 @@ export function Confronto({ c }: { c: ConfrontoIA }) {
                   </tbody>
                 </table>
               </div>
+              </Recolhivel>
             )}
             {(c.leituras ?? []).length > 0 && (
               <ul className="space-y-1.5">
@@ -139,7 +160,11 @@ export function Confronto({ c }: { c: ConfrontoIA }) {
                 ))}
               </ul>
             )}
-            {c.nota_base && <p className="text-xs" style={suave}>{c.nota_base}</p>}
+            {(c.nota_qualidade || c.nota_base) && (
+              <Recolhivel mostrar="Como ler" esconder="Esconder">
+                {[c.nota_qualidade, c.nota_base].map((t, i) => t && <p key={i} className="text-xs" style={suave}>{t}</p>)}
+              </Recolhivel>
+            )}
           </>
         )}
       </div>

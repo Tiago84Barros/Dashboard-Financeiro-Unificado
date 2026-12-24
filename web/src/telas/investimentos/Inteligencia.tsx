@@ -7,7 +7,9 @@ import { VisaoGeral } from "./VisaoGeral"
 import { AnaliseDetalhada } from "./AnaliseDetalhada"
 import { Estrategia } from "./Estrategia"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
-import type { AtivoIA, BlocoIA, CartaoIA, GrupoIA, InteligenciaPayload, ManchetIA, MetricaIA, OnboardingIA, TomIA } from "./tipos"
+import { BarraMeta, Certeza, Dimensoes, Estatisticas, Paineis, Panorama, Sinal, type PainelAtivo } from "./InteligenciaVisual"
+import { Recolhivel } from "@/kit/Recolhivel"
+import type { AtivoIA, BlocoIA, CartaoIA, GrupoIA, IdCartaoIA, InteligenciaPayload, ManchetIA, MetricaIA, OnboardingIA, TomIA } from "./tipos"
 
 // A tela só desenha os blocos que a API manda (core.inteligencia_ativos_tela): nenhuma regra de
 // decisão, peso ou leitura mora aqui. Texto sempre como texto: nada de HTML vindo da API.
@@ -72,16 +74,31 @@ function Regua({ mt }: { mt: MetricaIA }) {
 function Metrica({ mt, comparar }: { mt: MetricaIA; comparar: boolean }) {
   return (
     <div className="rounded-md border p-3" style={borda} title={mt.leitura}>
-      <div className="text-sm font-semibold">{mt.rotulo}</div>
-      {mt.o_que_mede && <div className="text-xs" style={suave}>{mt.o_que_mede}</div>}
-      <div className="mt-1 flex flex-wrap items-baseline gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-sm">{mt.rotulo}</span>
         <b className="tabular-nums">{mt.texto_ativo}</b>
-        {mt.posicao && <span className="text-xs" style={suave}>{mt.posicao}</span>}
       </div>
-      {mt.referencia && <div className="text-xs" style={suave}>{mt.referencia}</div>}
       {comparar && <Regua mt={mt} />}
-      {mt.tipico && <div className="text-xs tabular-nums" style={suave}>{mt.tipico}</div>}
-      {mt.pares && <div className="text-xs tabular-nums" style={suave}>{mt.pares}</div>}
+      {mt.posicao && <div className="text-xs" style={suave}>{mt.posicao}</div>}
+    </div>
+  )
+}
+
+/** As réguas à vista; o significado e o valor de cada par, num botão. */
+function Metricas({ itens, comparar }: { itens: MetricaIA[]; comparar: boolean }) {
+  return (
+    <div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{itens.map((mt) => <Metrica key={mt.rotulo} mt={mt} comparar={comparar} />)}</div>
+      <Recolhivel>
+        <dl className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+          {itens.map((mt) => (
+            <div key={mt.rotulo}>
+              <dt className="font-semibold">{mt.rotulo}: <span className="tabular-nums">{mt.texto_ativo}</span></dt>
+              {[mt.o_que_mede, mt.referencia, mt.tipico, mt.pares].filter(Boolean).map((t, i) => <dd key={i} className="tabular-nums" style={suave}>{t}</dd>)}
+            </div>
+          ))}
+        </dl>
+      </Recolhivel>
     </div>
   )
 }
@@ -177,8 +194,7 @@ export function Bloco({ b }: { b: BlocoIA }): ReactNode {
           {b.tipico && <span><span aria-hidden="true">┃ </span>{b.tipico}</span>}
         </div>
       )
-    case "metricas":
-      return <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{b.itens.map((mt) => <Metrica key={mt.rotulo} mt={mt} comparar={b.comparar} />)}</div>
+    case "metricas": return <Metricas itens={b.itens} comparar={b.comparar} />
     case "rotulados":
       return (
         <ul className="space-y-1 text-sm">
@@ -201,41 +217,11 @@ export function Bloco({ b }: { b: BlocoIA }): ReactNode {
         </ul>
       )
     case "macro":
-      return (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {b.itens.map((x) => (
-            <div key={x.rotulo} className="rounded-md border p-2.5 text-sm" style={borda}>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-semibold">{x.rotulo}</span>
-                {x.tendencia && <span className="text-xs" style={suave}>{x.tendencia}</span>}
-              </div>
-              <div className="tabular-nums">{x.valor}</div>
-              {x.porque && <p className="mt-1 text-xs" style={suave}>{x.porque}</p>}
-              {x.divergente && <p className="mt-1 text-xs" style={{ color: "var(--cor-alerta)" }}>⚠️ {x.divergente}</p>}
-            </div>
-          ))}
-        </div>
-      )
+      return <Estatisticas itens={b.itens.map((x) => ({ rotulo: x.rotulo, valor: x.valor, destaque: x.destaque, direcao: x.tendencia,
+                                                        explica: x.porque, alerta: x.divergente }))} />
     case "cenario":
-      return (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {b.itens.map((x) => (
-            <div key={x.rotulo} className="rounded-md border p-2.5 text-sm" style={borda}>
-              <div className="font-semibold">{x.rotulo}</div>
-              {x.o_que_e && <div className="text-xs" style={suave}>{x.o_que_e}</div>}
-              {x.valor
-                ? <>
-                    <div className="mt-1 tabular-nums">{x.valor}</div>
-                    {x.seta && (
-                      <div className="text-xs" style={{ color: x.tendencia === "alta" ? "var(--cor-positivo)"
-                        : x.tendencia === "queda" ? "var(--cor-negativo)" : "var(--texto-suave)" }}>{x.seta}</div>
-                    )}
-                  </>
-                : <div className="mt-1 text-xs italic" style={suave}>sem dado</div>}
-            </div>
-          ))}
-        </div>
-      )
+      return <Estatisticas itens={b.itens.map((x) => ({ rotulo: x.rotulo, valor: x.valor, destaque: x.destaque, direcao: x.seta,
+                                                        explica: x.o_que_e }))} />
   }
 }
 
@@ -248,33 +234,75 @@ function Cartao({ c }: { c: CartaoIA }) {
   )
 }
 
-function Posicao({ a }: { a: AtivoIA }) {
+const ROTULO_PAINEL: Record<IdCartaoIA, string> = {
+  conferir: "Vale conferir", explicacao: "Entenda a sugestão", trocas: "Por qual trocar", pares: "Empresas parecidas",
+  papel: "Por que você tem", noticias: "Notícias", relatorios: "Documentos", macro: "Economia",
+}
+
+function paineisDoAtivo(a: AtivoIA): PainelAtivo[] {
+  const itens = a.cartoes.map((c, i): PainelAtivo => ({
+    id: `${c.id ?? "cartao"}-${i}`, rotulo: c.id ? ROTULO_PAINEL[c.id] : "Mais", alerta: c.id === "conferir",
+    conteudo: () => <Cartao c={c} />,
+  }))
+  // O que pede atenção vem primeiro.
+  itens.sort((x, y) => Number(y.alerta ?? false) - Number(x.alerta ?? false))
+  itens.push({ id: "tecnico", rotulo: TITULO_TECNICO,
+               conteudo: () => <div className="space-y-3">{a.tecnico.map((c, i) => <Cartao key={i} c={c} />)}</div> })
+  return itens
+}
+
+const COLUNAS = "grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 md:grid-cols-[9rem_1fr_8rem_9rem_10.5rem]"
+
+function Ativo({ a, max }: { a: AtivoIA; max: number }) {
+  const [aberto, setAberto] = useState(false)
+  const v = a.visual
+  const [hoje, ideal, fazer, certeza] = a.posicao
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-      {a.posicao.map((p) => (
-        <div key={p.rotulo} className="rounded-md border p-2.5" style={{ ...borda, background: "var(--cartao)" }}>
-          <div className="text-xs" style={suave}>{p.rotulo}</div>
-          <div className="text-base font-semibold tabular-nums" style={p.acao ? { color: "var(--cor-info)" } : undefined}>{p.valor}</div>
-          {p.detalhe && <div className="text-xs" style={suave}>{p.detalhe}</div>}
+    <details className="border-t first:border-t-0" style={borda} data-testid={`ativo-${a.ticker}`} onToggle={(e) => setAberto(e.currentTarget.open)}>
+      <summary aria-label={a.rotulo} className={`cursor-pointer px-3 py-3 text-sm ${COLUNAS}`}>
+        <span className="min-w-0 truncate" title={a.nome ?? undefined}>
+          <span aria-hidden="true" className="mr-1.5 inline-block text-xs" style={suave}>{aberto ? "▾" : "▸"}</span><b>{a.ticker}</b>
+        </span>
+        <span className="order-last col-span-2 md:order-none md:col-span-1">
+          {v.peso !== null && <BarraMeta peso={v.peso} meta={v.ideal} max={max} rotulo={`Pesa ${hoje.valor}, ideal ${ideal.valor}`} />}
+        </span>
+        <span className="hidden text-right tabular-nums md:block"><b>{hoje.valor}</b> <span className="text-xs" style={suave}>/ {ideal.valor}</span></span>
+        <span className="hidden grid-cols-3 md:grid">{v.dimensoes.map((d) => <Sinal key={d.chave} d={d} />)}</span>
+        <span className="justify-self-end rounded-full border px-2.5 py-0.5 text-xs font-semibold" style={{ borderColor: "var(--cor-info)", color: "var(--cor-info)" }}>{a.decisao_rotulo}</span>
+      </summary>
+      {aberto && (
+        <div className="space-y-4 px-3 pb-4 pt-1">
+          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+            <div className="max-w-prose space-y-1">
+              {v.porque.map((t, i) => <p key={i} className={i === 0 ? "text-base font-medium" : "text-sm"}>{t}</p>)}
+              {v.pratica.map((t, i) => <p key={i} className="text-sm"><span aria-hidden="true" style={{ color: "var(--cor-info)" }}>→ </span>{t}</p>)}
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="tabular-nums"><b className="text-sm">{hoje.detalhe}</b> {ideal.detalhe && <span style={suave}>· {ideal.detalhe}</span>}</div>
+              <div><b>{fazer.valor}</b>{fazer.detalhe && <span style={suave}> · {fazer.detalhe}</span>}</div>
+              <Certeza nivel={v.certeza} texto={certeza.valor} />
+              {certeza.detalhe && <div style={suave}>{certeza.detalhe}</div>}
+            </div>
+          </div>
+          <Dimensoes v={v} />
+          <Paineis itens={paineisDoAtivo(a)} />
         </div>
-      ))}
-    </div>
+      )}
+    </details>
   )
 }
 
-function Ativo({ a }: { a: AtivoIA }) {
+/** Os ativos de uma classe: a lista já é o gráfico (barra = hoje, traço = ideal), na mesma escala. */
+function ListaAtivos({ ativos }: { ativos: AtivoIA[] }) {
+  const max = Math.max(...ativos.flatMap((a) => [a.visual.peso ?? 0, a.visual.ideal ?? 0]), 0) * 1.05
   return (
-    <details className="rounded-lg border" style={borda} data-testid={`ativo-${a.ticker}`}>
-      <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">{a.rotulo}</summary>
-      <div className="space-y-3 px-3 pb-3">
-        <Posicao a={a} />
-        {a.cartoes.map((c, i) => <Cartao key={i} c={c} />)}
-        <details className="rounded-md border" style={borda}>
-          <summary className="cursor-pointer px-3 py-2 text-sm" style={suave}>{TITULO_TECNICO}</summary>
-          <div className="space-y-3 px-3 pb-3">{a.tecnico.map((c, i) => <Cartao key={i} c={c} />)}</div>
-        </details>
+    <div className="rounded-lg border" style={{ ...borda, background: "var(--cartao)" }}>
+      <div aria-hidden="true" className={`hidden border-b px-3 py-2 text-xs md:grid ${COLUNAS}`} style={{ ...borda, ...suave }}>
+        <span>Ativo</span><span>Peso hoje (barra) e ideal (traço)</span><span className="text-right">Hoje / ideal</span>
+        <span className="grid grid-cols-3 text-center"><span>Saúde</span><span>Preço</span><span>Bolsa</span></span><span className="text-right">O que fazer</span>
       </div>
-    </details>
+      {ativos.map((a) => <Ativo key={a.ticker} a={a} max={max} />)}
+    </div>
   )
 }
 
@@ -285,29 +313,28 @@ function Grupo({ g }: { g: GrupoIA }) {
         <h4 className="text-base font-semibold">{g.icone} {g.rotulo}</h4>
         <span className="text-sm tabular-nums">{g.valor} · {g.peso}</span>
       </header>
-      {g.meta && <p className="text-xs" style={suave}>{g.meta}</p>}
+      {/* A meta das classes já está no gráfico do topo; a da reserva traz os meses de gastos, que ele não mostra. */}
+      {g.meta && g.chave === "reserva" && <p className="text-xs" style={suave}>{g.meta}</p>}
       {g.lista && g.vazio && <p className="text-sm italic" style={suave}>{g.vazio}</p>}
       {g.lista && g.titulos.length > 0 && (
-        <ul className="space-y-1.5">
+        <ul className="rounded-lg border" style={{ ...borda, background: "var(--cartao)" }}>
           {g.titulos.map((t) => (
-            <li key={t.ticker} className="rounded-md border px-3 py-2 text-sm" style={borda}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span><b>{t.ticker}</b>{t.nome && <span style={suave}> · {t.nome}</span>}</span>
-                <span className="tabular-nums">{t.valor} · {t.peso}</span>
-              </div>
-              {t.parte !== null && (
-                <div className="mt-1 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 rounded" style={{ background: "var(--borda)" }} aria-hidden="true">
-                    <div className="h-1.5 rounded" style={{ width: `${t.parte}%`, background: "var(--cor-info)" }} />
-                  </div>
-                  <span className="text-xs tabular-nums" style={suave}>{t.parte_texto}</span>
-                </div>
-              )}
+            <li key={t.ticker} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 border-t px-3 py-2 text-sm first:border-t-0 md:grid-cols-[18rem_1fr_7rem_4rem]" style={borda}>
+              <span className="min-w-0 truncate" title={t.nome ?? undefined}><b>{t.ticker}</b>{t.nome && <span className="text-xs" style={suave}> {t.nome}</span>}</span>
+              <span className="order-last col-span-2 md:order-none md:col-span-1">
+                {t.parte !== null && (
+                  <span role="img" aria-label={t.parte_texto ?? undefined} title={t.parte_texto ?? undefined} className="block h-2 rounded" style={{ background: "var(--borda)" }}>
+                    <span className="block h-2 rounded-r" style={{ width: `${t.parte}%`, background: "var(--cor-info)" }} />
+                  </span>
+                )}
+              </span>
+              <span className="text-right tabular-nums">{t.valor}</span>
+              <span className="hidden text-right tabular-nums md:block" style={suave}>{t.peso}</span>
             </li>
           ))}
         </ul>
       )}
-      {g.ativos.map((a) => <Ativo key={a.ticker} a={a} />)}
+      {g.ativos.length > 0 && <ListaAtivos ativos={g.ativos} />}
     </section>
   )
 }
@@ -383,6 +410,7 @@ function Conteudo({ p, aoConcluir }: { p: InteligenciaPayload; aoConcluir: (text
       {p.onboarding && <EstrategiaAqui aoConcluir={aoConcluir} />}
       {p.resumida && (
         <>
+          <Panorama linhas={p.resumida.panorama} ativos={p.resumida.grupos.flatMap((g) => g.ativos)} />
           <details className="rounded-lg border" style={borda}>
             <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
               {p.resumida.cenario.blocos[0]?.tipo === "titulo" ? p.resumida.cenario.blocos[0].texto : "Cenário"}

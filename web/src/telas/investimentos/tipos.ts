@@ -362,15 +362,35 @@ export type BlocoIA =
   | { tipo: "rotulados"; itens: { rotulo: string; texto: string; extra: string | null }[] }
   | { tipo: "manchetes"; itens: ManchetIA[] }
   | { tipo: "documentos"; itens: { meta: string; titulo: string; frases: string[] }[] }
-  | { tipo: "macro"; itens: { rotulo: string; tendencia: string | null; valor: string; porque: string | null
+  | { tipo: "macro"; itens: { rotulo: string; tendencia: string | null; valor: string; destaque?: DestaqueIA | null; porque: string | null
                               divergente: string | null }[] }
-  | { tipo: "cenario"; itens: { rotulo: string; o_que_e: string | null; valor: string | null
+  | { tipo: "cenario"; itens: { rotulo: string; o_que_e: string | null; valor: string | null; destaque?: DestaqueIA | null
                                 tendencia: string | null; seta: string | null }[] }
-export interface CartaoIA { aviso: boolean; blocos: BlocoIA[] }
+/** O número principal de uma variável da economia e com o que ele se compara. */
+export interface DestaqueIA { valor: string; compara: string | null }
+export type IdCartaoIA = "explicacao" | "conferir" | "trocas" | "pares" | "papel" | "noticias" | "relatorios" | "macro"
+export interface CartaoIA { aviso: boolean; blocos: BlocoIA[]; id?: IdCartaoIA }
+// Os números dos gráficos (`core.inteligencia_ativos_visual`); dado ausente vem null ou fora da lista.
+export interface MedidaIA { valor: number; texto: string }
+export interface ComparaIA { chave: string; rotulo: string; ativo: MedidaIA; historico: MedidaIA | null; pares: MedidaIA | null }
+export interface SaudeIA extends MedidaIA { chave: string; rotulo: string; referencia: string | null }
+export interface DimensaoVisualIA {
+  chave: string; rotulo: string; leitura: string; tom: TomIA; sem_dado: boolean; favor: number; contra: number
+}
+export interface VisualAtivoIA {
+  peso: number | null; ideal: number | null; limite: number | null; certeza: number | null
+  porque: string[]; pratica: string[]; dimensoes: DimensaoVisualIA[]
+  saude: SaudeIA[]; preco: ComparaIA[]; mercado: ComparaIA[]
+  noticias: { positivas: number; neutras: number; negativas: number } | null
+}
+export interface LinhaPanoramaIA {
+  chave: string; rotulo: string; peso: number; peso_texto: string; reserva: number | null; reserva_texto: string | null
+  alvo: number | null; alvo_texto: string | null
+}
 export interface PecaPosicaoIA { rotulo: string; valor: string; detalhe: string; acao: boolean }
 export interface AtivoIA {
   ticker: string; nome: string | null; rotulo: string; decisao: string; decisao_rotulo: string
-  posicao: PecaPosicaoIA[]; cartoes: CartaoIA[]; tecnico: CartaoIA[]
+  posicao: PecaPosicaoIA[]; visual: VisualAtivoIA; cartoes: CartaoIA[]; tecnico: CartaoIA[]
 }
 export interface TituloGrupoIA {
   ticker: string; nome: string | null; peso: string; valor: string; parte: number | null; parte_texto: string | null
@@ -386,7 +406,7 @@ export interface OnboardingIA {
 export interface InteligenciaPayload {
   titulo: string; nota: string; liberada: boolean; info: string | null
   onboarding: OnboardingIA | null
-  resumida: { cenario: CartaoIA; grupos: GrupoIA[] } | null
+  resumida: { cenario: CartaoIA; panorama: LinhaPanoramaIA[]; grupos: GrupoIA[] } | null
   visao_geral: VisaoGeralIA | null
   confronto: ConfrontoIA | null
   detalhada: AnaliseDetalhadaIA | null
@@ -412,7 +432,7 @@ export interface ConfrontoIA {
   titulo_secao: string; titulo: string; disponivel: boolean; texto?: string
   kpis?: KpiConfrontoIA[]; nota_qualidade?: string
   qualidade_por_classe?: { rotulo: string; carteira: QualidadeIA; modelo: QualidadeIA }[]
-  distribuicao?: { rotulo: string; real: string; modelo: string; estrategia: string; diferenca: string
+  distribuicao?: { rotulo: string; valores: { real: number | null; modelo: number | null; estrategia: number | null }; real: string; modelo: string; estrategia: string; diferenca: string
                    acentuada: boolean }[]
   leituras?: { chip: ChipIA; texto: string }[]
   avisos?: string[]; nota_base?: string; secoes?: SecaoConfrontoIA[]
