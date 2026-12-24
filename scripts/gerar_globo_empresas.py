@@ -5,8 +5,10 @@ empresa entra em ``sem_lugar`` e nunca recebe um ponto inventado.
 
 ``market_us.companies.country`` NÃO é confiável por inteiro: o lote de
 ``scripts/ingerir_fundamentos_deslistadas_por_cik_us.py`` gravou nela o estado
-de registro legal (Delaware, quase sempre). Para as empresas gravadas nesse dia
-o endereço comercial é relido na SEC; as demais vêm de ``addresses.business``.
+de registro legal (Delaware, quase sempre). Para as empresas CRIADAS desde o
+primeiro lote o endereço comercial é relido na SEC; as anteriores vêm de
+``addresses.business``. A marca é ``created_at``: ``updated_at`` muda em qualquer
+UPDATE (gatilho da tabela) e faria o registro legal passar por sede.
 
 Uso: ``python scripts/gerar_globo_empresas.py``
 """
@@ -34,7 +36,7 @@ if str(RAIZ) not in sys.path:
 from scripts.globo_lugares import LUGARES_SEC, LUGARES_UF, Lugar  # noqa: E402
 
 DESTINO = RAIZ / "data" / "public" / "globo_empresas.json.gz"
-DIAS_DE_REGISTRO_LEGAL = ("2026-12-11",)
+PRIMEIRO_LOTE_DE_REGISTRO_LEGAL = "2026-12-11"
 AGENTE = "generic-research-client/1.0"
 URL_SEC = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 URL_IBGE = "https://servicodados.ibge.gov.br/api"
@@ -52,6 +54,13 @@ def endereco_comercial(resposta: dict) -> str | None:
     end = (resposta.get("addresses") or {}).get("business") or {}
     codigo = end.get("stateOrCountry") or end.get("countryCode")
     return str(codigo).strip().upper() if codigo else None
+
+
+def pais_guardado(linha: dict) -> str | None:
+    """``companies.country`` só quando não pode ser estado de registro legal."""
+    if str(linha["criada"]) >= PRIMEIRO_LOTE_DE_REGISTRO_LEGAL:
+        return None
+    return _limpo(linha["country"]).upper() or None
 
 
 def estado_principal(linhas: list[dict]) -> tuple[str, str] | None:
@@ -139,7 +148,8 @@ def coletar_eua() -> list[dict]:
         select s.symbol, s.sector, s.industry, s.security_type, s.is_reit, s.reit_election,
                s.is_active, s.is_investment_company, case when s.metrics is null then null
                else coalesce(s.metrics->>'_revenue', '') end as _receita_json, c.id, c.cik, c.name, c.country,
-               c.updated_at::date::text as dia, coalesce(a.is_active, false) as ativo
+               c.updated_at::date::text as dia, c.created_at::date::text as criada,
+               coalesce(a.is_active, false) as ativo
         from market_us.company_snapshots s
         join market_us.assets a on a.symbol = s.symbol
         join market_us.companies c on c.id = a.company_id
@@ -156,8 +166,8 @@ def coletar_eua() -> list[dict]:
     ritmo, falhas = _Ritmo(SEC_POR_SEGUNDO), []
 
     def codigo(linha: dict) -> str | None:
-        guardado = _limpo(linha["country"]).upper()
-        if guardado and linha["dia"] not in DIAS_DE_REGISTRO_LEGAL:
+        guardado = pais_guardado(linha)
+        if guardado:
             return guardado
         ritmo.esperar()
         try:

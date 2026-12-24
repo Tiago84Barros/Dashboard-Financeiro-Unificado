@@ -10,6 +10,7 @@ from scripts.gerar_globo_empresas import (
     estado_principal,
     montar_mercado,
     normalizar,
+    pais_guardado,
 )
 from scripts.globo_lugares import LUGARES_SEC, LUGARES_UF
 
@@ -20,6 +21,16 @@ def test_endereco_comercial_ignora_incorporacao():
     assert endereco_comercial({"stateOfIncorporation": "DE", "addresses": {"mailing": {"stateOrCountry": "DE"}}}) is None
     assert endereco_comercial({"addresses": {"business": {"stateOrCountry": None, "countryCode": "M0"}}}) == "M0"
     assert endereco_comercial({}) is None
+
+
+def test_atualizacao_posterior_nao_transforma_registro_legal_em_sede():
+    """`updated_at` muda em qualquer UPDATE; só a data de criação identifica o lote."""
+    lote = {"country": "DE", "criada": "2026-12-11"}
+    for dia in ("2026-12-11", "2026-12-24"):
+        assert pais_guardado({**lote, "dia": dia}) is None
+    assert pais_guardado({"country": "DE", "criada": "2027-01-05", "dia": "2027-01-05"}) is None
+    assert pais_guardado({"country": "ca", "criada": "2026-07-18", "dia": "2026-12-11"}) == "CA"
+    assert pais_guardado({"country": None, "criada": "2026-07-18", "dia": "2026-12-01"}) is None
 
 
 def test_estado_principal_usa_uma_fonte_e_declara_os_demais():

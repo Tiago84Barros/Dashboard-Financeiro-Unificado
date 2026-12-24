@@ -35,6 +35,8 @@ e servido por `GET /api/globo/{mercado}` (atrás do login, como as demais).
 de 11/12/2026, de `ingerir_fundamentos_deslistadas_por_cik_us.py`, gravou
 `estado_incorporacao`. Para as empresas desse lote o gerador relê o endereço
 comercial na SEC; se a SEC não responde, a empresa fica sem lugar.
+A marca do lote é `created_at` (desde 11/12/2026, o que cobre cargas futuras);
+`updated_at` muda em qualquer UPDATE e não serve.
 
 Sem lugar conhecido, a empresa não ganha ponto e entra na contagem de fora,
 que a tela mostra. Vários no mesmo lugar formam um cacho em volta do centro: a
