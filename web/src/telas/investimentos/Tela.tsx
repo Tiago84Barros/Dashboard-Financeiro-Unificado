@@ -9,11 +9,13 @@ import { Dashboard } from "./Dashboard"
 import { Historico } from "./Historico"
 import { ImpostoRenda } from "./ImpostoRenda"
 import { Inteligencia } from "./Inteligencia"
+import { ProventosRico } from "./ProventosRico"
 import type { AbaInvest, BaseInvest } from "./tipos"
 
 function conteudoAba(aba: AbaInvest) {
   if (aba.disponivel && aba.id === "dashboard") return <Dashboard />
   if (aba.disponivel && aba.id === "historico") return <Historico />
+  if (aba.disponivel && aba.id === "proventos_rico") return <ProventosRico />
   if (aba.disponivel && aba.id === "analise") return <Analise aba={aba} />
   if (aba.disponivel && aba.id === "imposto_renda") return <ImpostoRenda />
   if (aba.disponivel && aba.id === "inteligencia") return <Inteligencia />

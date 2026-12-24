@@ -132,9 +132,7 @@ NOME_B3 = "4606422UNA - FUNDO TESTE EM PARTICIPACOES"
 def test_regras_de_ticker_em_python_e_sql_concordam(ticker, nome):
     with create_engine("sqlite://").connect() as conn:
         em_sql = conn.execute(text(
-            "SELECT " + inv._SQL_TICKER_BASE.replace("LEFT(UPPER(TRIM(a.ticker)), ",
-                                                     "SUBSTR(UPPER(TRIM(a.ticker)), 1, ")
-            + " FROM (SELECT :t AS ticker, :n AS name) a"),
+            "SELECT " + inv._SQL_TICKER_BASE + " FROM (SELECT :t AS ticker, :n AS name) a"),
             {"t": ticker, "n": nome}).scalar()
     assert inv._base_ticker(ticker, nome) == em_sql
     if nome is None:

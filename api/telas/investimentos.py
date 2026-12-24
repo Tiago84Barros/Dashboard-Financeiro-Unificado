@@ -20,6 +20,7 @@ from api.investimentos_payload import (
     montar_historico,
     montar_macro,
     montar_proventos_ativo,
+    montar_proventos_rico,
 )
 from api.ir_payload import montar_ir
 
@@ -60,6 +61,11 @@ def historico() -> dict:
 def proventos_ativo(situacao: str | None = None, periodo: str | None = None,
                     agrup: str | None = None, ativos: str | None = None) -> dict:
     return montar_proventos_ativo(situacao, periodo, agrup, ativos)
+
+
+@router.get("/investimentos/proventos-rico")
+def proventos_rico() -> dict:
+    return montar_proventos_rico()
 
 
 @router.get("/investimentos/analise/visao-geral")

@@ -106,9 +106,10 @@ def test_base_real(monkeypatch):
                          "fonte_rotulo": "Dados reais", "fonte_tom": "positivo"}
     assert [(s["rotulo"], s["tom"]) for s in b["selos"]] == [
         ("Dados reais", "positivo"), ("Cotações atuais 3/3", "positivo"), ("12 proventos", None)]
-    assert [a["id"] for a in b["abas"]] == ["dashboard", "historico", "analise", "inteligencia", "imposto_renda"]
-    assert b["abas"][3]["rotulo"] == "🧠 Inteligência dos Ativos"
-    assert [a["id"] for a in b["abas"] if a["disponivel"]] == ["dashboard", "historico", "analise",
+    assert [a["id"] for a in b["abas"]] == ["dashboard", "historico", "proventos_rico", "analise",
+                                             "inteligencia", "imposto_renda"]
+    assert b["abas"][4]["rotulo"] == "🧠 Inteligência dos Ativos"
+    assert [a["id"] for a in b["abas"] if a["disponivel"]] == ["dashboard", "historico", "proventos_rico", "analise",
                                                                "inteligencia", "imposto_renda"]
     json.dumps(b)
 
@@ -119,7 +120,7 @@ def test_base_mock_e_portao_fechado(monkeypatch):
     b = ip.montar_base()
     assert (b["meta"]["fonte_rotulo"], b["meta"]["fonte_tom"]) == ("Modo mock", "alerta")
     assert b["meta"]["referencia"] is None
-    assert b["abas"][3]["rotulo"] == "🔒 Inteligência dos Ativos"
+    assert b["abas"][4]["rotulo"] == "🔒 Inteligência dos Ativos"
     for ref in (datetime(2026, 12, 5, 13, 0), pd.Timestamp("2026-12-05 13:00"), "2026-12-05T10:00:00"):
         _usa(monkeypatch, carteira=_carteira(data_referencia_max=ref))
         assert ip.montar_base()["meta"]["referencia"] == "2026-12-05"

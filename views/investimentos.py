@@ -3155,9 +3155,10 @@ def render() -> None:
     if _aba is not None:
         st.session_state[ABA_INVESTIMENTOS_KEY] = _aba
 
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    tab1, tab2, tab_rico, tab3, tab4, tab5 = st.tabs([
         "📊  Dashboard",
         "📈  Histórico",
+        "🏦  Proventos Rico",
         "🔍  Análise",
         _rotulo_ia,
         "🧾  Imposto de Renda",
@@ -3172,6 +3173,11 @@ def render() -> None:
             _tab_historico(cashflow, proventos, evolucao, carteira)
             render_risco_carteira()
             render_atribuicao_carteira()
+
+    if tab_rico.open:
+        with tab_rico:
+            from views.proventos_rico import render as _render_rico
+            _render_rico()
 
     if tab3.open:
         with tab3:

@@ -64,6 +64,7 @@ from bisect import bisect_right
 from datetime import date, timedelta
 from typing import Sequence
 
+from core.carteira_risco import SQL_SO_FOTO_INTEIRA
 from core.config import settings
 from core.mesmo_ativo import sql_ticker_do_ativo
 from core.user_context import user_cache_data
@@ -388,8 +389,8 @@ _SQL_REF_FII = """
     WHERE ticker = :ticker AND date >= :ini AND close IS NOT NULL
 """
 
-_SQL_FOTOS_VALOR = """
-    SELECT s.report_date AS data, """ + sql_ticker_do_ativo("a") + """ AS ticker,
+_SQL_FOTOS_VALOR = f"""
+    SELECT s.report_date AS data, {sql_ticker_do_ativo("a")} AS ticker,
            COALESCE(s.institution, '') AS instituicao,
            COALESCE(s.asset_type, '') AS tipo,
            COALESCE(s.currency, a.currency, 'BRL') AS moeda,
@@ -398,6 +399,7 @@ _SQL_FOTOS_VALOR = """
     JOIN assets a ON a.id = s.asset_id
     WHERE s.user_id = :uid
       AND s.report_date BETWEEN :ini AND :fim
+      AND {SQL_SO_FOTO_INTEIRA}
       -- Aluguel tomado (BTC Tomador) é dívida gravada negativa, não posição.
       AND NOT (COALESCE(s.is_loaned, FALSE) AND s.quantity < 0)
     GROUP BY 1, 2, 3, 4, 5

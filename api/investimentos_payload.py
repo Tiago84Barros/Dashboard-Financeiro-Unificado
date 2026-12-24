@@ -29,6 +29,7 @@ from core import investimentos_correlacao as corr
 from core import investimentos_historico as hist
 from core import investimentos_macro as macro
 from core import investimentos_painel as painel
+from core import proventos_rico
 from core.carteira_tabela import get_extras_tabela, montar_tabela
 from core.config import settings
 from core.correlation_analysis import DEFAULT_CORR_PERIOD
@@ -131,6 +132,7 @@ def montar_base() -> dict[str, Any]:
         "abas": [
             {"id": "dashboard", "rotulo": "📊 Dashboard", "disponivel": True},
             {"id": "historico", "rotulo": "📈 Histórico", "disponivel": True},
+            {"id": "proventos_rico", "rotulo": "🏦 Proventos Rico", "disponivel": True},
             {"id": "analise", "rotulo": "🔍 Análise", "disponivel": True,
              "subabas": SUBABAS_ANALISE, "nota_subaba": NOTA_SUBABA},
             {"id": "inteligencia", "rotulo": painel.rotulo_aba_inteligencia(disponivel, " "),
@@ -438,6 +440,14 @@ def montar_historico() -> dict[str, Any]:
         "por_ativo_base": hist.base_por_ativo(eventos, carteira),
         "avisos": avisos,
     }
+
+
+def montar_proventos_rico() -> dict[str, Any]:
+    try:
+        return proventos_rico.get_proventos_rico()
+    except Exception as exc:  # noqa: BLE001 - a tela diz que não carregou
+        _log.warning("Proventos da Rico indisponíveis", exc_info=True)
+        raise TelaIndisponivel(proventos_rico.FALHA) from exc
 
 
 def montar_proventos_ativo(situacao: str | None, periodo: str | None, agrup: str | None,

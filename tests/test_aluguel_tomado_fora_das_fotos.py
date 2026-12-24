@@ -64,19 +64,23 @@ def test_tabela_nao_toma_o_tomador_como_posse(engine):
 
 
 def test_irpf_custodia_de_dezembro_nao_abate_o_tomador(engine):
-    # EXTRACT é do Postgres; o SQLite lê o mês pelo strftime. O resto da
-    # consulta, filtro do Tomador incluído, roda como está.
-    sql = irpf_declaracao._SQL_POSICOES.replace(
-        "EXTRACT(MONTH FROM s.report_date) = 12",
-        "strftime('%m', s.report_date) = '12'",
-    )
-    assert sql != irpf_declaracao._SQL_POSICOES
     with engine.connect() as conn:
-        linhas = conn.execute(text(sql), {"uid": "u"}).fetchall()
+        linhas = conn.execute(text(irpf_declaracao._SQL_POSICOES), {"uid": "u"}).fetchall()
 
     assert sorted((r.ticker, float(r.quantity)) for r in linhas) == [
         ("AAAA3", 4.0), ("AAAA3", 10.0),
     ]
+
+
+def test_irpf_le_a_foto_do_open_finance(engine):
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO portfolio_position_snapshots VALUES
+              ('u', 'a1', '2026-12-22', 7, 21, NULL, 'A', 'stock', 'BRL', 'CORRETORA', 0,
+               'open_finance', 'open_finance_rico', 's9')
+        """))
+        linhas = conn.execute(text(irpf_declaracao._SQL_POSICOES), {"uid": "u"}).fetchall()
+    assert [float(r.quantity) for r in linhas if r.report_date == "2026-12-22"] == [7.0]
 
 
 def _ctes_de_encerramento(sql: str) -> str:
@@ -129,3 +133,14 @@ def test_curva_nao_encerra_pela_soma_com_o_tomador(custodia_b3):
         encerrados = [r.asset_id for r in conn.execute(text(sql))]
 
     assert encerrados == ["a2"]
+
+
+def test_foto_de_uma_corretora_so_nao_vira_a_carteira_do_dia(engine):
+    """A foto do Open Finance cobre uma corretora: não ancora nem compõe o mês."""
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO portfolio_position_snapshots VALUES
+              ('u', 'a2', '2026-01-15', 5, 15, NULL, 'B', 'stock', 'BRL', 'OUTRA', 0, 'open_finance', 'open_finance_x', 's5')
+        """))
+    for sql in (carteira_risco._SQL_FOTOS, carteira_atribuicao._SQL_FOTOS_VALOR):
+        assert {r.ticker for r in carteira_risco._ler(engine, sql, PERIODO)} == {"AAAA3"}

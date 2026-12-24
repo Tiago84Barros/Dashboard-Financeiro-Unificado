@@ -28,7 +28,7 @@ dashboard do Meu Pluggy antes do PR 1:
 - banco da conta PJ: na doc da Pluggy aparece só como conector **direto** (não Open
   Finance). Pode não estar no Meu Pluggy, e a conta é de outro titular (CNPJ), o que
   pode cair fora do plano grátis. Fica fora da primeira versão; o OFX segue valendo.
-- corretoras: fora do escopo (gasto diário é conta e cartão).
+- corretoras: posição e proventos, pela migração 093 (ver etapa 2).
 
 ## 3. Segredos
 
@@ -126,7 +126,38 @@ do dono.
    - Data ou valor que o banco corrige depois é acompanhado, inclusive a fatura
      da compra, só nos campos que ninguém editou no app.
    - Parcelas de cartões com finais diferentes nunca dividem o mesmo grupo.
-   - Só conta e cartão. Investimento fica fora: a carteira tem carga própria.
+   - Corretora entra por `open_finance.custodias` (migração 093), uma linha por
+     conexão, com modo próprio (`previa` antes de `gravar`). A posição vai para
+     `portfolio_position_snapshots` e o provento que falta, para `dividends`.
+   - A mesma corretora ligada duas vezes na Pluggy só pode ter uma linha.
+   - Papel que a última Posição da B3 (com o nome da corretora) mostra também em
+     outra corretora fica de fora, com o total da B3. Limite: a B3 detalhada não
+     diz a corretora, então compra feita em outra depois dessa Posição não é vista.
+   - Papel que a última linha de outra corretora ligada ainda mostra com cotas também
+     fica de fora. Zerada lá, foi vendido, e a posição daqui entra. Aluguel tomado em
+     outra corretora é dívida e não conta como cota.
+   - O provento casa pelo ticker-base: o fracionário e o lote padrão são o mesmo papel.
+     O fundo que a B3 grava no ticker genérico `CFF` é reconhecido pelo código no nome.
+     As cópias do mesmo pagamento (B3 e XP, por exemplo) casam com um crédito só.
+     Vale nos dois sentidos: extrato importado depois da carga também não repete o
+     crédito já gravado, nem com o código fracionário.
+   - A declaração de IRPF usa a foto de dezembro do Open Finance. Ela não traz o
+     custo: ele vem do último extrato antes dela, de qualquer mês, e só com a mesma
+     quantidade.
+   - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
+     papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes
+     disso a B3 ainda pode mostrar a venda sem liquidar.
+     Vender as cotas e seguir devendo o papel em aluguel também zera as cotas.
+   - A primeira carga de proventos alcança 365 dias; `inicio_proventos` passa a ser
+     a data que ela leu de fato.
+   - Papel sem quantidade ou sem valor segura a foto do dia inteira. Papel vivo sem
+     código também, se outro sumiu na mesma noite: podem ser o mesmo.
+   - Papel sem classificação usa o tipo da última foto; não vira venda.
+   - Provento que volta com outro id herda a decisão antiga e não entra de novo.
+   - Crédito que a corretora corrige (valor, data ou quantidade) é corrigido aqui e no
+     app, menos a linha que o usuário editou ou que veio de outra fonte.
+   - Tudo o que a corretora informou como provento fica em `open_finance.proventos`,
+     que alimenta a aba Proventos Rico.
    - `regras_cartao.mjs` é gerado: mudou `core/card_categorization.py`, rode
      `python scripts/gerar_regras_open_finance.py`.
 3. **Trava na importação PDF/CSV** para datas depois do corte. Pendente.

@@ -447,7 +447,7 @@
         {
           "nome": "Carteira atual",
           "resumo": "Como a carteira de investimentos é analisada",
-          "explicacao": "Fluxograma das subabas Dashboard, Histórico e Análise de Investimentos, da importação dos arquivos até os números da tela.",
+          "explicacao": "Fluxograma das subabas Dashboard, Histórico, Proventos Rico e Análise de Investimentos, da importação dos arquivos até os números da tela.",
           "so_admin": false,
           "fonte": "core/documentacao_conteudo.py:392",
           "filhos": []

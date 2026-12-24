@@ -71,10 +71,12 @@ from core.mesmo_ativo import (
     nome_unico,
     pares_suspeitos,
     sem_os_vistos_juntos,
+    sql_ticker_base,
     sql_ticker_do_ativo,
     texto_do_par,
 )
 from core.precos_medios_manuais import listar as listar_precos_manuais
+from core.proventos import SQL_CREDITO_PROPRIO
 from core.tesouro_nomes import nome_amigavel
 from core.user_context import user_cache_data
 from core.utils import inicio_do_proximo_mes
@@ -491,6 +493,10 @@ _SQL_POSICOES_SNAPSHOT = """
                     --                           lido no empate
                     --   xp_consolidado       -- uma corretora
                     --   xp_positions         -- legado
+                    --   open_finance_*       -- uma corretora, carga diaria
+                    --                           (supabase_unificado/functions/
+                    --                           open-finance-carga)
+                    --   pluggy_*             -- carga anterior a ela
                     -- ELSE existe so para nao quebrar com dado antigo. Uma
                     -- origem NOVA que caia nele perde todo empate em
                     -- silencio, entao test_prioridade_fonte_snapshot.py
@@ -502,7 +508,11 @@ _SQL_POSICOES_SNAPSHOT = """
                         WHEN 'b3_posicao_detalhada' THEN 2
                         WHEN 'xp_consolidado' THEN 3
                         WHEN 'xp_positions' THEN 4
-                        ELSE 5
+                        WHEN 'open_finance_rico' THEN 5
+                        WHEN 'open_finance_xp' THEN 6
+                        WHEN 'pluggy_rico' THEN 7
+                        WHEN 'pluggy_c6' THEN 8
+                        ELSE 9
                     END,
                     pps.source_system,
                     pps.effective_source_table
@@ -731,9 +741,41 @@ _TEM_FOTO_DAS_FONTES = """
 # Carteira de hoje: com custódia, o recálculo das negociações não completa a
 # foto. A Posição da B3 consolida todas as corretoras; sem ela na lista, quem
 # só tinha a Posição recebia de volta pelo recálculo o CDB que a Movimentação
-# encerrou.
+# encerrou. O Open Finance fica fora, aqui e na curva: cada foto cobre uma
+# corretora só e nunca é a carteira inteira.
 _SQL_TEM_FOTO_DE_CUSTODIA = _TEM_FOTO_DAS_FONTES.format(
     fontes="'b3_posicao', 'b3_posicao_detalhada', 'xp_consolidado', 'xp_positions'")
+
+# O que o Open Finance mostrou zerado, para o recálculo não trazer de volta: a
+# venda pode ainda não ter entrado como negociação. Vale a última foto do papel,
+# somando lote padrão e fracionário. Compra lançada depois dela reabre o papel.
+# Só a cota própria conta: o aluguel tomado é dívida.
+_SQL_ZERADOS_NO_OPEN_FINANCE = f"""
+    WITH fotos AS (
+        SELECT {sql_ticker_base("a")} AS ticker, pps.report_date, pps.quantity
+        FROM   portfolio_position_snapshots pps
+        JOIN   assets a ON a.id = pps.asset_id
+        WHERE  pps.user_id = :uid
+          AND  pps.source_table LIKE 'open_finance_%'
+    ),
+    ultima AS (
+        SELECT ticker, MAX(report_date) AS report_date FROM fotos GROUP BY ticker
+    )
+    SELECT f.ticker
+    FROM   fotos f
+    JOIN   ultima u ON u.ticker = f.ticker AND u.report_date = f.report_date
+    GROUP  BY f.ticker, f.report_date
+    HAVING SUM(GREATEST(f.quantity, 0)) = 0
+       AND NOT EXISTS (
+               SELECT 1
+               FROM   investment_transactions t
+               JOIN   assets a ON a.id = t.asset_id
+               WHERE  t.user_id = :uid
+                 AND  t.type = 'buy'
+                 AND  t.transaction_date > f.report_date
+                 AND  {sql_ticker_base("a")} = f.ticker
+           )
+"""
 
 # Curva: sem estas fontes, ela é remontada mês a mês pelas negociações. A
 # Posição da B3 segue de fora, como sempre esteve: uma exportação dá um ponto
@@ -949,7 +991,8 @@ def _recalcular_totais_carteira(carteira: dict) -> None:
 
 
 def _adicionar_recalculo_ao_snapshot(carteira: dict, rows: list,
-                                     fx_compra: dict) -> None:
+                                     fx_compra: dict,
+                                     zerados: frozenset[str] = frozenset()) -> None:
     """Renda variável do recálculo para quem só tem a foto do Tesouro.
 
     O snapshot manda na carteira assim que existe uma linha dele -- e a foto
@@ -962,14 +1005,15 @@ def _adicionar_recalculo_ao_snapshot(carteira: dict, rows: list,
 
     Só é chamada quando NÃO há foto de custódia: com ela, o recálculo é o que
     a custódia desmente (posição vendida em outra corretora continua nele).
+    `zerados`: ticker-base do que o Open Finance já mostrou vendido.
     """
     if not rows:
         return
-    cobertos = {_base_ticker(p.get("ticker") or "") for p in carteira.get("posicoes", [])}
+    cobertos = {_base_ticker(p.get("ticker") or "") for p in carteira.get("posicoes", [])} | zerados
     brl = [r for r in rows
            if (r.currency or "BRL").upper() != "USD"
            and float(r.quantity or 0) > 0.000001
-           and _base_ticker(r.ticker or "") not in cobertos]
+           and _base_ticker(r.ticker or "", r.asset_name) not in cobertos]
     novas, avisos, _ = _posicoes_do_recalculo(brl, fx_compra)  # só BRL: nada fica fora por câmbio
     if not novas:
         return
@@ -1032,6 +1076,8 @@ def _carteira_snapshot_consolidada(conn, owner: str, rows: list) -> dict:
     recalculo = None
     if not conn.execute(text(_SQL_TEM_FOTO_DE_CUSTODIA), {"uid": owner}).scalar():
         recalculo = conn.execute(text(_SQL_POSICOES), {"uid": owner}).fetchall()
+        zerados = frozenset(r.ticker for r in conn.execute(
+            text(_SQL_ZERADOS_NO_OPEN_FINANCE), {"uid": owner}).fetchall())
 
     # Uma busca ao vivo para as três listas: o preço e o câmbio do banco são
     # de ontem (ou de antes), e o card de câmbio da tela é de agora.
@@ -1054,7 +1100,7 @@ def _carteira_snapshot_consolidada(conn, owner: str, rows: list) -> dict:
     if extra_rows:
         _adicionar_extras_ao_snapshot(carteira, extra_rows, fx_compra)
     if recalculo is not None:
-        _adicionar_recalculo_ao_snapshot(carteira, recalculo, fx_compra)
+        _adicionar_recalculo_ao_snapshot(carteira, recalculo, fx_compra, zerados)
     carteira["cotacao_viva"] = cotacao_viva.resumo(cotacoes, n_snap + n_extra + n_recalc)
     _avisar_codigos_repetidos(conn, owner, carteira)
     return carteira
@@ -2107,20 +2153,15 @@ _SQL_EVOLUCAO_TX = """
 # BBAS3 e MXRF11. O dedup de proventos particiona por ele, e não por asset_id,
 # porque o mesmo pagamento gravado como BBAS3 (B3) e BBAS3F (XP) são dois
 # asset_id e entrava duas vezes nas somas.
-_SQL_TICKER_BASE = """
-    CASE WHEN UPPER(TRIM(a.ticker)) LIKE '%F'
-              AND (LENGTH(TRIM(a.ticker)) > 4 OR UPPER(TRIM(a.ticker)) LIKE '%11F')
-         THEN LEFT(UPPER(TRIM(a.ticker)), LENGTH(TRIM(a.ticker)) - 1)
-         ELSE """ + sql_ticker_do_ativo("a") + """
-    END
-"""
+_SQL_TICKER_BASE = sql_ticker_base("a")
 
 _SQL_EVOLUCAO_DIV = """
     WITH dedup AS (
         SELECT
             d.*,
             ROW_NUMBER() OVER (
-                PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2)
+                PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2),
+                    """ + SQL_CREDITO_PROPRIO + """
                 ORDER BY CASE
                     WHEN d.external_id LIKE 'b3mov-%' THEN 0
                     WHEN d.external_id LIKE 'xpcsl-%' THEN 1
@@ -2209,8 +2250,8 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
     --   3. ativo cuja ultima linha da B3 ate D veio zerada esta vendido;
     --   4. ativo cuja saida a Movimentacao da B3 prova entre a foto e D
     --      tambem (mov_encerrados);
-    --   5. se 3 e 4 encerram tudo o que havia no pais, D sai com zero
-    --      (cortes_zerados), e nao some da curva.
+    --   5. se 3, 4 e o zero do Open Finance encerram tudo o que havia no pais,
+    --      D sai com zero (cortes_zerados), e nao some da curva.
     -- As linhas do Tesouro gravadas com rotulo xp_consolidado (source_id
     -- td-snap-%) contam como tesouro_direto, como no ponto de hoje: na mesma
     -- data do consolidado o desempate fica com uma so, e o Tesouro nao soma
@@ -2249,7 +2290,11 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
                         WHEN 'b3_posicao_detalhada' THEN 2
                         WHEN 'xp_consolidado' THEN 3
                         WHEN 'xp_positions' THEN 4
-                        ELSE 5
+                        WHEN 'open_finance_rico' THEN 5
+                        WHEN 'open_finance_xp' THEN 6
+                        WHEN 'pluggy_rico' THEN 7
+                        WHEN 'pluggy_c6' THEN 8
+                        ELSE 9
                     END,
                     pps.source_system,
                     pps.effective_source_table
@@ -2312,8 +2357,9 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
         GROUP BY pps.corte
     ),
     -- Corte em que tudo o que havia no pais foi encerrado, pelo zero do
-    -- extrato ou pela Movimentacao: e carteira vazia, nao falta de foto. O
-    -- ponto fica, com zero, e _exterior_nas_datas soma o exterior da data --
+    -- extrato, pela Movimentacao ou pelo zero que a carga do Open Finance
+    -- grava quando o papel sai da corretora: e carteira vazia, nao falta de
+    -- foto. O ponto fica, com zero, e _exterior_nas_datas soma o exterior da data --
     -- sem a data ele nem e recomposto. Linha que sobra sem valor (foto sem
     -- preco) nao e encerramento, e o corte continua de fora.
     cortes_zerados AS (
@@ -2327,7 +2373,9 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
         WHERE pps.asset_source_rank = 1
           AND upper(coalesce(a.currency, 'BRL')) <> 'USD'
         GROUP BY pps.corte
-        HAVING BOOL_AND(be.asset_id IS NOT NULL OR me.asset_id IS NOT NULL)
+        HAVING BOOL_AND(be.asset_id IS NOT NULL OR me.asset_id IS NOT NULL
+                        OR (pps.effective_source_table LIKE 'open_finance_%'
+                            AND pps.quantity = 0 AND pps.market_value = 0))
     )
     SELECT
         x.report_date AS mes,
@@ -3004,7 +3052,8 @@ _SQL_RENTAB_PROVENTOS_B3 = """
     WITH dedup AS (
         SELECT d.*, """ + sql_ticker_do_ativo("a") + """ AS ticker,
             ROW_NUMBER() OVER (
-                PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2)
+                PARTITION BY """ + _SQL_TICKER_BASE + """, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2),
+                    """ + SQL_CREDITO_PROPRIO + """
                 ORDER BY CASE
                     WHEN d.external_id LIKE 'b3mov-%' THEN 0
                     WHEN d.external_id LIKE 'xpcsl-%' THEN 1
