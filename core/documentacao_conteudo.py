@@ -1601,7 +1601,9 @@ FLOW_EMPRESAS_EUA = FlowSpec(
             "sem nenhuma aprovada, pela margem até a aprovação) e o mesmo alvo de "
             "pesos; o que não cabe nos tetos fica como capital não alocado. Abaixo "
             "dela vêm os mesmos gráficos de alocação por ativo e por setor da "
-            "carteira normal, com essa sobra como \"Não alocado\".",
+            "carteira normal, com essa sobra como \"Não alocado\". O site mostra só "
+            "a alocação por setor e não traz a Auditoria por Indústria, os filtros "
+            "do universo nem a Travessia de Recessão, que seguem no Streamlit.",
             (
                 "Limites por setor e por ativo",
                 "Piso de liquidez",

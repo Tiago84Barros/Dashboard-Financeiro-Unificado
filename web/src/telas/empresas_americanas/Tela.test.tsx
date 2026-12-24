@@ -161,6 +161,14 @@ describe("TelaEmpresasAmericanas", () => {
     expect(chamadas().some((u) => u.pathname === "/api/empresas-americanas/avaliacao")).toBe(true)
   })
 
+  it("a aba de criação abre sem esperar a lista de setores", async () => {
+    window.location.hash = "#/empresas_americanas?aba=criacao"
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})))
+    render(<TelaEmpresasAmericanas />)
+    expect(screen.getByRole("heading", { name: "Empresas Americanas" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "🚀 Criação de Portfólio" })).toBeTruthy()
+  })
+
   it("erro da API mostra a mensagem e o botão de tentar de novo", async () => {
     mockar(() => ({ corpo: { detail: "Falhou." }, status: 500 }))
     render(<TelaEmpresasAmericanas />)

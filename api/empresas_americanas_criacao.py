@@ -5,11 +5,15 @@ Só leitura. A regra mora em ``core.criacao_portfolio_eua``, a mesma que o
 as duas passadas (sem e com macro) e a leitura do resultado em cartões,
 tabelas e gráficos. A composição de revisão sai de ``core.revisao_carteira``;
 o bloco do portão da Inteligência dos Ativos, de
-``core.portao_inteligencia_texto``; a frase da carteira no banco, de
-``core.carteira_salva_resumo``.
+``core.portao_inteligencia_texto``.
 
-A Travessia de Recessão (ciclo e estilos) sai de
-``core.criacao_portfolio_eua.dados_travessia``, a mesma que o Streamlit usa.
+Quatro blocos do Streamlit não vêm para o site, por decisão do usuário
+(23/12/2026): filtros do universo, Auditoria por Indústria, Travessia de
+Recessão e a frase da carteira que está no banco.
+
+``montar_spec`` não espera o painel PIT, que leva dezenas de segundos para
+montar: uma sonda diz se o histórico existe e o painel é lido em segundo
+plano, para o botão Gerar já encontrá-lo.
 
 Aqui nada grava. O botão **💾 Salvar como carteira padrão** tem rota própria
 (``POST /api/configuracoes/carteira-padrao/us/salvar``, em
@@ -46,12 +50,13 @@ from api.empresas_americanas_payload import MERCADO, _selo
 from api.investimentos_payload import _guardar_no_cache, _json_seguro
 from api.progresso_portfolio import etapa
 from core.carteira_salva_resumo import resumo_da_carteira_salva
-from core.market_companies import translate_us_industry
+from core.market_companies import translate_us_industry, us_logo_url
 from core.us_portfolio_creation import params_to_dict
 
 _log = logging.getLogger("api")
 
 TITULO = "🚀 Criação de Portfólio"
+_FORA_DO_SITE = ("filtros", "auditoria", "travessia")
 NOTA_STREAMLIT = ("Depois de rodar, o botão 💾 Salvar como carteira padrão grava a "
                   "carteira que está na tela.")
 NOTA_DEMORA = ("A primeira execução lê o universo inteiro e a Inteligência dos Ativos "
@@ -72,6 +77,9 @@ _AVALIACAO_TTL_S = 3600.0
 _AVALIACAO_TETO = 4096
 
 _trava = threading.Lock()
+# Montar o painel leva dezenas de segundos: quem chega durante a leitura espera
+# por ela em vez de começar outra igual.
+_trava_painel = threading.Lock()
 _universo_cache: dict[tuple, tuple[float, Any]] = {}
 _painel_cache: dict[tuple, tuple[float, Any]] = {}
 _candidatos_cache: dict[tuple, tuple[float, Any]] = {}
@@ -120,7 +128,20 @@ def _universo() -> pd.DataFrame | None:
 
 
 def _painel() -> pd.DataFrame | None:
-    return _com_cache(_painel_cache, ("painel",), _UNIVERSO_TTL_S, us.score_panel)
+    with _trava_painel:
+        return _com_cache(_painel_cache, ("painel",), _UNIVERSO_TTL_S, us.score_panel)
+
+
+def _adiantar_painel() -> None:
+    """Lê o painel em segundo plano, para o botão Gerar já encontrá-lo pronto."""
+    def ler() -> None:
+        try:
+            _painel()
+        except Exception:  # noqa: BLE001 - o botão tenta de novo e nomeia a falha
+            _log.warning("Falha ao adiantar o painel PIT americano", exc_info=True)
+
+    if not _trava_painel.locked():
+        threading.Thread(target=ler, name="painel-pit-eua", daemon=True).start()
 
 
 def _avaliar(tk: str) -> Any:
@@ -151,8 +172,8 @@ def _textos() -> dict[str, Any]:
         "titulo_perfil": cr.TITULO_PERFIL, "ajuda_perfil": cr.AJUDA_PERFIL,
         "titulo_evidencias": cr.TITULO_EVIDENCIAS,
         "legenda_parametros": cr.LEGENDA_PARAMETROS, "legenda_tetos": cr.LEGENDA_TETOS,
-        "titulos": dict(cr.TITULOS), "rotulos_dispersao": dict(cr.ROTULOS_DISPERSAO),
-        "rank_ic_ajuda": cr.RANK_IC_AJUDA, "rank_ic_legenda": cr.RANK_IC_LEGENDA,
+        "titulos": {k: v for k, v in cr.TITULOS.items() if k not in _FORA_DO_SITE},
+        "rotulos_dispersao": dict(cr.ROTULOS_DISPERSAO),
         "metodologia": cr.METODOLOGIA, "nota_streamlit": NOTA_STREAMLIT,
         "nota_demora": NOTA_DEMORA, "macro_ajuda": cr.MACRO_AJUDA,
         "salvar_botao": cr.SALVAR_BOTAO, "salvar_ajuda": cr.SALVAR_AJUDA,
@@ -183,6 +204,12 @@ def montar_spec() -> dict[str, Any]:
         return _json_seguro(out)
     if scored is None or scored.empty:
         out["vazio"] = cr.SEM_SCORE
+        return _json_seguro(out)
+    # A tela só precisa saber se o histórico existe: a montagem dele não a segura.
+    if (_do_cache(_painel_cache, ("painel",), _UNIVERSO_TTL_S) is None
+            and us.tem_historico_de_scores()):
+        _adiantar_painel()
+        out["historico_disponivel"] = True
         return _json_seguro(out)
     try:
         painel = _painel()
@@ -247,9 +274,9 @@ def _portao(log: Mapping[str, Any] | None) -> dict[str, Any] | None:
 def _base_resultado(valores: dict[str, Any], assinatura: dict) -> dict[str, Any]:
     return {"valores": valores, "assinatura": assinatura, "vazio": None, "erro": None,
             "avisos": [], "detalhes": [], "revisao": None, "macro": None,
-            "composicao": None, "filtros": None, "auditoria": None,
+            "composicao": None,
             "sem_carteira": None, "selecionadas": None, "piso": None, "portao": None,
-            "travessia": None, "resumo": None, "alocacao": None, "dispersao": None, "validacao": None,
+            "resumo": None, "alocacao": None, "dispersao": None, "validacao": None,
             "execucao": None}
 
 
@@ -285,13 +312,6 @@ def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
                                        "botao": tm.BOTAO}}
 
     out["composicao"] = cr.kpis_composicao(result)
-    out["filtros"] = {"resumo": cr.resumo_filtros(result),
-                      "tratamento": cr.TRATAMENTO_SETORIAL}
-    audit = result.get("industry_audit")
-    if audit is not None and not audit.empty:
-        out["detalhes"].append(cr.AUDITORIA_DETALHE)
-        out["auditoria"] = {"linhas": cr.tabela_auditoria(audit, translate_us_industry),
-                            "legenda": cr.RANK_IC_LEGENDA}
 
     holdings = result.get("holdings")
     if holdings is None or holdings.empty:
@@ -300,25 +320,20 @@ def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
 
     out["selecionadas"] = {
         "legenda": cr.LEGENDA_SELECIONADAS,
-        "cards": [cr.card_empresa(r, translate_us_industry)
+        "cards": [{**cr.card_empresa(r, translate_us_industry),
+                   "logo": us_logo_url(str(r.get("symbol") or ""))}
                   for r in holdings.to_dict("records")]}
     out["piso"] = cr.log_do_piso(result.get("quality_floor_log"))
     out["portao"] = _portao(result.get("inteligencia_log"))
     for linha in (out["portao"] or {}).get("linhas", []):
         if linha.get("detalhe"):
             out["detalhes"].append(linha["detalhe"])
-    out["travessia"] = cr.dados_travessia(holdings)
-    if out["travessia"] and not out["travessia"]["ciclo"]["medido"]:
-        # O Streamlit manda este texto para a aba Restrições (aviso_lacuna).
-        out["detalhes"].append(cr.CICLO_SEM_SERIE)
 
     metrics = result.get("metrics") or {}
     out["resumo"] = {
         "kpis": cr.kpis_resumo(metrics),
         "bloqueio_publicacao": (str(result["publication_blocking_error"])
                                 if result.get("publication_blocking_error") else None),
-        "carteira_salva": _carteira_salva(holdings),
-        "info": cr.texto_info(len(holdings), metrics),
     }
     out["alocacao"] = cr.dados_alocacao(holdings)
     out["dispersao"] = cr.pontos_dispersao(holdings)

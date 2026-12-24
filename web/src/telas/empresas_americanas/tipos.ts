@@ -161,8 +161,6 @@ export interface CriacaoSpec {
     legenda_tetos: string
     titulos: Record<string, string>
     rotulos_dispersao: Record<string, string>
-    rank_ic_ajuda: string
-    rank_ic_legenda: string
     metodologia: string
     nota_streamlit: string
     nota_demora: string
@@ -214,21 +212,8 @@ export interface DadosAlocacao {
   setores: { nome: string; valor: number }[]
 }
 
-export interface LinhaAuditoria {
-  industria: string
-  setor: string
-  status: string
-  empresas: string
-  lideres: string
-  score_lideres: string
-  vantagem: string
-  cobertura: string
-  spread: string
-  rank_ic: string
-  motivo: string
-}
-
 export interface CardSelecionada {
+  logo: string | null
   symbol: string
   nome: string
   setor: string
@@ -250,23 +235,6 @@ export interface PisoQualidade {
 }
 
 export interface LinhaPortao { tipo: string; texto: string; detalhe?: string }
-
-export type ValorTabela = string | number | null
-
-export interface CicloTravessia {
-  medido: boolean
-  cards: { id: string; rotulo: string; valor: string; detalhe: string | null }[]
-  legenda: string | null
-  linhas: Record<string, ValorTabela>[]
-  ordem: string | null
-}
-
-export interface Travessia {
-  titulo_ciclo: string
-  ciclo: CicloTravessia
-  colunas_ciclo: { chave: string; rotulo: string; pct: boolean }[]
-  estilos: { titulo: string; colunas: string[]; numericas: string[]; linhas: Record<string, ValorTabela>[]; legenda: string } | null
-}
 
 export interface LinhaTrajetoria {
   ativo: string
@@ -301,14 +269,11 @@ export interface CriacaoResultado {
   revisao: RevisaoCriacao | null
   macro: { contexto: string | null; trajetoria: { titulo: string; legenda: string; botao: string } | null } | null
   composicao: KpiCriacao[] | null
-  filtros: { resumo: { legenda: string; linhas: { criterio: string; removidas: number }[] } | null; tratamento: string } | null
-  auditoria: { linhas: LinhaAuditoria[]; legenda: string } | null
   sem_carteira: string | null
   selecionadas: { legenda: string; cards: CardSelecionada[] } | null
   piso: PisoQualidade | null
   portao: { titulo: string; aberto: boolean; legenda: string; linhas: LinhaPortao[] } | null
-  travessia: Travessia | null
-  resumo: { kpis: KpiCriacao[]; bloqueio_publicacao: string | null; carteira_salva: string | null; info: string | null } | null
+  resumo: { kpis: KpiCriacao[]; bloqueio_publicacao: string | null } | null
   alocacao: DadosAlocacao | null
   dispersao: { x: number; y: number; nome: string; setor: string; peso: number }[] | null
   validacao: { disponivel: boolean; texto: string; aviso: string | null } | null

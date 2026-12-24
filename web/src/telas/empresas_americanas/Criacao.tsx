@@ -2,9 +2,10 @@ import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
 import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { useEffect, useRef, useState } from "react"
+import { useDados } from "@/hooks/useDados"
 import { Avisos } from "@/kit/Avisos"
 import { BaixarJson } from "@/kit/BaixarJson"
-import { CarregaDados } from "@/kit/CarregaDados"
+import { Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
 import { GraficoDispersao } from "@/kit/GraficoDispersao"
 import { GraficoPizza } from "@/kit/GraficoPizza"
 import { KpiCard } from "@/kit/KpiCard"
@@ -20,8 +21,7 @@ import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import { buscarCriacao, buscarPerfil, rodarCriacao } from "./api"
 import type {
-  CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, LinhaAuditoria,
-  ParametroCriacao, Travessia, ValorControle, ValorTabela,
+  CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, ParametroCriacao, ValorControle,
 } from "./tipos"
 import { TrajetoriaMacro } from "./TrajetoriaMacro"
 import { ValidacaoHistoricaEua } from "./ValidacaoHistorica"
@@ -32,24 +32,18 @@ import { ValidacaoHistoricaEua } from "./ValidacaoHistorica"
 
 type Valores = Record<string, ValorControle>
 
+/** Fixo aqui, igual ao da API: aparece antes de os controles chegarem. */
+const TITULO = "🚀 Criação de Portfólio"
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
 const caixa = { ...borda, background: "var(--cartao)" }
 const campo = { ...borda, background: "var(--cartao)", color: "var(--texto)" } as const
 const ESPERA_PERFIL_MS = 300
-const INTEIRO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 })
+const SEM_VALORES: Valores = {}
 
 /** Texto estável dos controles, na ordem da especificação, para comparar execuções. */
 const assinatura = (parametros: ParametroCriacao[], v: Valores) =>
   JSON.stringify(parametros.map((p) => String(v[p.chave])))
-
-export function AbaCriacao() {
-  return (
-    <CarregaDados buscar={buscarCriacao}>
-      {(spec) => <Criacao spec={spec} />}
-    </CarregaDados>
-  )
-}
 
 type Execucao =
   | { tipo: "ocioso" }
@@ -57,48 +51,44 @@ type Execucao =
   | { tipo: "pronto"; r: CriacaoResultado; enviados: string; controles: Record<string, string> }
   | { tipo: "erro"; mensagem: string }
 
-function Criacao({ spec }: { spec: CriacaoSpec }) {
-  const t = spec.textos
-  const [valores, setValores] = useState<Valores>(spec.valores)
+/** O globo aparece na hora, sem esperar os controles: o componente é um só para que eles não o desmontem ao chegar. */
+export function AbaCriacao() {
+  const { estado, recarregar } = useDados(buscarCriacao)
+  const spec = estado.tipo === "ok" ? estado.dados : null
+  // null enquanto valem os da API.
+  const [mudados, setMudados] = useState<Valores | null>(null)
+  const valores = mudados ?? spec?.valores ?? SEM_VALORES
   const [opcoes, setOpcoes] = useState(false)
-  const [perfil, setPerfil] = useState<EstadoPerfil>(spec.perfil)
+  const [perfilNovo, setPerfil] = useState<EstadoPerfil | null>(null)
   const [erroPerfil, setErroPerfil] = useState<string | null>(null)
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
-  const primeira = useRef(true)
   const rodada = useRef(0)
-  // Salvar troca a versão ativa: o histórico relê e o "carteira salva" vem da resposta.
+  // Salvar troca a versão ativa: o histórico relê.
   const [salvas, setSalvas] = useState(0)
   const salvar = useAcaoEditor(() => setSalvas((n) => n + 1))
 
-  const gravar = (controles: Record<string, string>, id: string) => salvar.rodar(async () => {
-    const resposta = await salvarCarteiraPadraoUS(controles, id)
-    setExecucao((atual) => (atual.tipo === "pronto" && atual.r.execucao === id && atual.r.resumo
-      ? { ...atual, r: { ...atual.r, resumo: { ...atual.r.resumo, carteira_salva: resposta.carteira_salva } } }
-      : atual))
-    return resposta
-  })
+  const gravar = (controles: Record<string, string>, id: string) =>
+    salvar.rodar(() => salvarCarteiraPadraoUS(controles, id))
 
   // O selo do perfil é regra da API: pergunta de novo quando os controles param de mudar.
   useEffect(() => {
-    if (primeira.current) {
-      primeira.current = false
-      return
-    }
+    if (!mudados) return
     let vivo = true
     const id = setTimeout(() => {
-      buscarPerfil(valores).then(
+      buscarPerfil(mudados).then(
         (p) => { if (vivo) { setPerfil(p); setErroPerfil(null) } },
         (e: unknown) => { if (vivo) setErroPerfil(e instanceof Error ? e.message : String(e)) },
       )
     }, ESPERA_PERFIL_MS)
     return () => { vivo = false; clearTimeout(id) }
-  }, [valores])
+  }, [mudados])
 
-  const mudar = (chave: string, v: ValorControle) => setValores((atual) => ({ ...atual, [chave]: v }))
+  const t = spec?.textos
+  const mudar = (chave: string, v: ValorControle) => setMudados((atual) => ({ ...(atual ?? spec?.valores), [chave]: v }))
 
   const rodar = () => {
     const n = ++rodada.current
-    const enviados = assinatura(spec.parametros, valores)
+    const enviados = assinatura(spec?.parametros ?? [], valores)
     const controles = Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, String(v)]))
     const chave = crypto.randomUUID()
     setExecucao({ tipo: "rodando", chave })
@@ -110,20 +100,24 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
     )
   }
 
-  const alterados = execucao.tipo === "pronto" && execucao.enviados !== assinatura(spec.parametros, valores)
+  const alterados = execucao.tipo === "pronto" && execucao.enviados !== assinatura(spec?.parametros ?? [], valores)
 
   return (
     <div>
-      <h2 className="text-xl font-semibold">{spec.titulo}</h2>
-      <Avisos avisos={spec.avisos} />
-      <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
-                      opcoes={opcoes} setOpcoes={setOpcoes} />
-      {opcoes && (
+      <h2 className="text-xl font-semibold">{spec?.titulo ?? TITULO}</h2>
+      <Avisos avisos={spec?.avisos ?? []} />
+      {estado.tipo === "carregando" && <div className="mt-4"><Carregando /></div>}
+      {estado.tipo === "erro" && <div className="mt-4"><FalhaAoCarregar mensagem={estado.mensagem} recarregar={recarregar} /></div>}
+      {spec && (
+        <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
+                        opcoes={opcoes} setOpcoes={setOpcoes} />
+      )}
+      {spec && opcoes && (
         <div className="space-y-4">
           {!spec.vazio && (
             <>
-              <PainelPerfil spec={spec} perfil={perfil} erro={erroPerfil}
-                            aplicar={(v) => setValores((atual) => ({ ...atual, ...v }))} />
+              <PainelPerfil spec={spec} perfil={perfilNovo ?? spec.perfil} erro={erroPerfil}
+                            aplicar={(v) => setMudados((atual) => ({ ...(atual ?? spec.valores), ...v }))} />
               <Controles spec={spec} valores={valores} mudar={mudar} />
             </>
           )}
@@ -133,13 +127,13 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
           }} />
         </div>
       )}
-      {spec.vazio ? (
+      {spec?.vazio ? (
         <p className="mt-4" style={suave}>{spec.vazio}</p>
       ) : (
         <>
-          {alterados && <p className="mt-3 text-sm" style={{ color: "var(--cor-alerta)" }}>{t.parametros_alterados}</p>}
+          {t && alterados && <p className="mt-3 text-sm" style={{ color: "var(--cor-alerta)" }}>{t.parametros_alterados}</p>}
           <div className="mt-4">
-            {execucao.tipo === "rodando" && (
+            {t && execucao.tipo === "rodando" && (
               <ProgressoPortfolio modo="us" chave={execucao.chave} nota={t.nota_demora} />
             )}
             <GloboEmpresas mercado="eua" fase={execucao.tipo} selecionadas={execucao.tipo === "pronto"
@@ -147,7 +141,7 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
             {execucao.tipo === "erro" && (
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
             )}
-            {execucao.tipo === "pronto" && execucao.r.resumo && (
+            {t && execucao.tipo === "pronto" && execucao.r.resumo && (
               <div className="mt-6 space-y-2" data-testid="salvar-carteira-us">
                 <button type="button" title={t.salvar_ajuda}
                         disabled={salvar.ocupado || alterados || !execucao.r.execucao
@@ -161,7 +155,7 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
                 <RecadoDoEditor recado={salvar.recado} />
               </div>
             )}
-            {execucao.tipo === "pronto" && <Resultado r={execucao.r} spec={spec} />}
+            {spec && execucao.tipo === "pronto" && <Resultado r={execucao.r} spec={spec} />}
           </div>
         </>
       )}
@@ -263,7 +257,7 @@ function Controle({ p, valor, bloqueado, mudar }: {
 
 function Kpis({ id, kpis }: { id: string; kpis: KpiCriacao[] }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className={`grid gap-3 sm:grid-cols-2 ${kpis.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
       {kpis.map((k) => (
         <KpiCard key={k.id} id={`${id}-${k.id}`} titulo={k.rotulo} valor={k.valor} quebraValor
                  detalhe={k.detalhe ?? k.ajuda ?? ""} tom={k.alerta ? "alerta" : k.tom ?? "info"} />
@@ -281,88 +275,14 @@ function TabelaRegistros({ rotulo, linhas }: { rotulo: string; linhas: Record<st
   return <Tabela rotulo={rotulo} colunas={colunas} linhas={linhas} idLinha={(l) => String(Object.values(l)[0])} />
 }
 
-const casas = (n: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: n, maximumFractionDigits: n })
-const UMA_CASA = casas(1)
-const DUAS_CASAS = casas(2)
-const vazioTabela = (v: ValorTabela) => v === null || (typeof v === "number" && Number.isNaN(v))
-
-/** Formatação das colunas da Travessia, a mesma do Streamlit: margens com "%.1f%%",
- *  razão com duas casas (já arredondada na API), estilos com "%.1f". */
-function formatarCiclo(chave: string, pct: boolean) {
-  return (v: ValorTabela) => {
-    if (vazioTabela(v)) return "N/D"
-    if (typeof v !== "number") return String(v)
-    if (pct) return `${UMA_CASA.format(v)}%`
-    if (chave === "razao") return DUAS_CASAS.format(v)
-    return INTEIRO.format(v)
-  }
-}
-
-function SecaoTravessia({ titulo, dados }: { titulo: string; dados: Travessia }) {
-  const { ciclo, estilos } = dados
-  const colunasCiclo: Coluna<Record<string, ValorTabela>>[] = dados.colunas_ciclo.map((c) => ({
-    chave: c.chave, rotulo: c.rotulo, valor: (l) => l[c.chave] ?? null, formatar: formatarCiclo(c.chave, c.pct),
-  }))
-  const colunasEstilos: Coluna<Record<string, ValorTabela>>[] = (estilos?.colunas ?? []).map((c) => ({
-    chave: c, rotulo: c, valor: (l) => l[c] ?? null,
-    formatar: estilos?.numericas.includes(c) ? (v) => (vazioTabela(v) ? "N/D" : UMA_CASA.format(Number(v))) : undefined,
-  }))
-  return (
-    <Secao titulo={titulo}>
-      <h3 className="text-sm font-semibold">{dados.titulo_ciclo}</h3>
-      {!ciclo.medido ? (
-        ciclo.legenda && <p className="mt-1 text-sm" style={suave}>{ciclo.legenda}</p>
-      ) : (
-        <>
-          <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {ciclo.cards.map((c) => (
-              <KpiCard key={c.id} id={`ciclo-${c.id}`} titulo={c.rotulo} valor={c.valor} detalhe={c.detalhe ?? ""} tom="info" />
-            ))}
-          </div>
-          {ciclo.legenda && <div className="mt-2 text-xs" style={suave}><TextoSimples texto={ciclo.legenda} /></div>}
-          {ciclo.linhas.length > 0 && (
-            <div className="mt-3">
-              <Tabela rotulo={dados.titulo_ciclo} colunas={colunasCiclo} linhas={ciclo.linhas}
-                      idLinha={(l) => String(l.ticker)} alturaMax={420} />
-              {ciclo.ordem && <p className="mt-1 text-xs" style={suave}>{ciclo.ordem}</p>}
-            </div>
-          )}
-        </>
-      )}
-      {estilos && (
-        <details className="mt-4 rounded-lg border p-3" style={caixa}>
-          <summary className="cursor-pointer font-semibold">{estilos.titulo}</summary>
-          <div className="mt-2">
-            <Tabela rotulo={estilos.titulo} colunas={colunasEstilos} linhas={estilos.linhas}
-                    idLinha={(l) => String(l[estilos.colunas[0]])} alturaMax={420} />
-          </div>
-          <p className="mt-2 text-xs" style={suave}>{estilos.legenda}</p>
-        </details>
-      )}
-    </Secao>
-  )
-}
-
 function Alocacao({ dados, prefixo }: { dados: DadosAlocacao; prefixo: string }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div>
-        <h3 className="text-sm font-semibold">Por ativo</h3>
-        <GraficoPizza rotulo={`${prefixo}: alocação por ativo`} dados={dados.ativos} formatar={(v) => percentualDeFracao(v)} />
-      </div>
-      <div>
-        <h3 className="text-sm font-semibold">Por setor</h3>
-        <GraficoPizza rotulo={`${prefixo}: alocação por setor`} dados={dados.setores} formatar={(v) => percentualDeFracao(v)} />
-      </div>
+    <div>
+      <h3 className="text-sm font-semibold">Por setor</h3>
+      <GraficoPizza rotulo={`${prefixo}: alocação por setor`} dados={dados.setores} formatar={(v) => percentualDeFracao(v)} />
     </div>
   )
 }
-
-const COLUNAS_AUDITORIA: [keyof LinhaAuditoria, string][] = [
-  ["industria", "Indústria"], ["setor", "Setor"], ["status", "Status"], ["empresas", "Empresas"],
-  ["lideres", "Líderes"], ["score_lideres", "Score dos líderes"], ["vantagem", "Vantagem"],
-  ["cobertura", "Cobertura"], ["spread", "Spread"], ["rank_ic", "Rank-IC"], ["motivo", "Motivo"],
-]
 
 function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
   const t = spec.textos
@@ -416,31 +336,6 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
         </Secao>
       )}
 
-      {r.filtros && (
-        <Secao titulo={t.titulos.filtros} subtitulo={r.filtros.resumo?.legenda}>
-          {r.filtros.resumo && (
-            <Tabela rotulo="Filtros do universo" linhas={r.filtros.resumo.linhas} idLinha={(l) => l.criterio}
-                    colunas={[
-                      { chave: "criterio", rotulo: "Critério", valor: (l) => l.criterio },
-                      { chave: "removidas", rotulo: "Removidas", valor: (l) => l.removidas, alinhar: "dir",
-                        formatar: (v) => (typeof v === "number" ? INTEIRO.format(v) : String(v)) },
-                    ]} />
-          )}
-          <div className="mt-3"><TextoSimples texto={r.filtros.tratamento} /></div>
-        </Secao>
-      )}
-
-      {r.auditoria && (
-        <Secao titulo={t.titulos.auditoria} subtitulo={r.auditoria.legenda}>
-          <Tabela rotulo="Auditoria por indústria" linhas={r.auditoria.linhas} alturaMax={420}
-                  idLinha={(l) => `${l.setor}|${l.industria}`}
-                  colunas={COLUNAS_AUDITORIA.map(([chave, rotulo]) => ({
-                    chave, rotulo, valor: (l: LinhaAuditoria) => l[chave],
-                    ajuda: chave === "rank_ic" ? t.rank_ic_ajuda : undefined,
-                  }))} />
-        </Secao>
-      )}
-
       {r.sem_carteira && <p className="mt-6 text-sm" style={{ color: "var(--cor-alerta)" }}>{r.sem_carteira}</p>}
 
       {r.selecionadas && (
@@ -448,8 +343,16 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {r.selecionadas.cards.map((c) => (
               <div key={c.symbol} data-testid={`selecionada-${c.symbol}`} className="rounded-lg border p-3" style={caixa}>
-                <div className="flex items-baseline justify-between gap-2">
-                  <strong>{c.symbol}</strong><span className="text-lg font-semibold">{c.peso}</span>
+                <div className="flex items-center gap-2">
+                  <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-bold"
+                        style={{ background: "color-mix(in srgb, #5B8DEF 25%, var(--cartao))" }}>
+                    <span aria-hidden="true">{c.symbol.slice(0, 1)}</span>
+                    {c.logo && (
+                      <img src={c.logo} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain"
+                           onError={(e) => { e.currentTarget.style.display = "none" }} />
+                    )}
+                  </span>
+                  <strong>{c.symbol}</strong><span className="ml-auto text-lg font-semibold">{c.peso}</span>
                 </div>
                 <p className="truncate text-sm" title={c.nome}>{c.nome}</p>
                 <p className="text-xs" style={suave}>{c.setor} · {c.industria}</p>
@@ -504,16 +407,12 @@ function Resultado({ r, spec }: { r: CriacaoResultado; spec: CriacaoSpec }) {
         </details>
       )}
 
-      {r.travessia && <SecaoTravessia titulo={t.titulos.travessia} dados={r.travessia} />}
-
       {r.resumo && (
         <Secao titulo={t.titulos.resumo}>
           <Kpis id="resumo" kpis={r.resumo.kpis} />
           {r.resumo.bloqueio_publicacao && (
             <p className="mt-3 text-sm" style={{ color: "var(--cor-negativo)" }}>{r.resumo.bloqueio_publicacao}</p>
           )}
-          {r.resumo.carteira_salva && <p className="mt-3 text-sm" style={suave}>{r.resumo.carteira_salva}</p>}
-          {r.resumo.info && <p className="mt-2 text-xs" style={suave}>{r.resumo.info}</p>}
         </Secao>
       )}
 

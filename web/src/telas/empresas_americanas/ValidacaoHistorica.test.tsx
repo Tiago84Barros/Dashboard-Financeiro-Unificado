@@ -48,7 +48,12 @@ describe("ValidacaoHistoricaEua", () => {
     expect(screen.getByTestId("validacao-indice-0")).toHaveTextContent("+2,00 p.p.")
     expect(screen.getByRole("alert")).toHaveTextContent("Alerta de concentração sintético.")
     expect(screen.getByRole("img", { name: "Curva de capital" })).toBeInTheDocument()
-    expect(screen.getByText("Legenda da curva.")).toBeInTheDocument()
+    // Textos que o usuário tirou da tela: a API ainda os manda para o Streamlit.
+    const v = validacaoSintetica()
+    for (const texto of [v.rank_ic!.legenda, v.rank_ic!.leitura, v.rank_ic!.escala, v.liquido!.legenda, v.bruto!.legenda, v.curva!.legenda]) {
+      expect(texto).toBeTruthy()
+      expect(screen.queryByText(texto!)).not.toBeInTheDocument()
+    }
     expect(screen.getByText(/Aviso sintético da validação/)).toBeInTheDocument()
     expect(screen.getByText("Detalhe sintético da validação.")).toBeInTheDocument()
     // detalhe do índice já vem em `detalhes`: não aparece duas vezes

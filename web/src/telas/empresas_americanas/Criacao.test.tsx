@@ -12,6 +12,8 @@ vi.mock("recharts", async (original) => {
 // Dados 100% sintéticos (repositório público): tickers e números inventados.
 const perfilPadrao: EstadoPerfil = { ativo: "Equilibrado", selo: "Equilibrado", tom: "positivo", alertas: [], personalizado: null }
 
+vi.mock("@/kit/globo/GloboCena", () => ({ default: () => <div data-testid="globo-de-teste" /> }))
+
 const spec: CriacaoSpec = {
   titulo: "🚀 Criação de Portfólio — EUA",
   metadados: [{ rotulo: "Universo", valor: "Vitrine EUA" }],
@@ -38,12 +40,12 @@ const spec: CriacaoSpec = {
     sem_execucao: "Ajuste e rode.", parametros_alterados: "Parâmetros mudaram desde a última execução.",
     titulo_perfil: "Perfil de configuração", ajuda_perfil: "Ajuda do perfil.", titulo_evidencias: "Por que estes valores",
     legenda_parametros: "Legenda dos parâmetros.", legenda_tetos: "Legenda dos tetos.",
-    titulos: { composicao: "Composição de Entrada", filtros: "Filtros", auditoria: "Auditoria por Indústria",
-               selecionadas: "Empresas Selecionadas", piso: "Piso de qualidade", travessia: "Travessia de Recessão",
+    titulos: { composicao: "Composição de Entrada",
+               selecionadas: "Empresas Selecionadas", piso: "Piso de qualidade",
                resumo: "Resumo do Portfólio",
                dispersao: "Relação entre Score e Cobertura", validacao: "Validação histórica", metodologia: "Metodologia" },
     rotulos_dispersao: { coverage: "Cobertura (%)", entry_score: "Score de entrada" },
-    rank_ic_ajuda: "Ajuda do rank-IC.", rank_ic_legenda: "Legenda do rank-IC.", metodologia: "Texto da **metodologia**.",
+    metodologia: "Texto da **metodologia**.",
     nota_streamlit: "Salvar continua no Streamlit.", nota_demora: "Pode levar alguns minutos.", macro_ajuda: "Ajuda macro.",
     salvar_botao: "💾 Salvar como carteira padrão", salvar_ajuda: "Grava a carteira desta execução.",
   },
@@ -73,38 +75,14 @@ const resultado: CriacaoResultado = {
   macro: { contexto: "Impactos macro são contexto histórico.",
            trajetoria: { titulo: "🕰️ Trajetória sintética", legenda: "Legenda da trajetória.", botao: "Calcular trajetória" } },
   composicao: [{ id: "verificadas", rotulo: "Indústrias verificadas", valor: "3", ajuda: "Ajuda da composição", alerta: true }],
-  filtros: { resumo: { legenda: "Legenda dos filtros.", linhas: [{ criterio: "Sem preço", removidas: 1200 }] }, tratamento: "Tratamento **setorial**." },
-  auditoria: { legenda: "Legenda da auditoria.", linhas: [{ industria: "Software", setor: "Tecnologia", status: "Aprovada",
-    empresas: "12", lideres: "2", score_lideres: "80", vantagem: "+5", cobertura: "90%", spread: "3", rank_ic: "0,05", motivo: "—" }] },
   sem_carteira: null,
-  selecionadas: { legenda: "Legenda das selecionadas.", cards: [{ symbol: "USCC", nome: "Gamma Corp", setor: "Tecnologia",
+  selecionadas: { legenda: "Legenda das selecionadas.", cards: [{ logo: "https://exemplo.test/uscc.png", symbol: "USCC", nome: "Gamma Corp", setor: "Tecnologia",
     industria: "Software", peso: "50,0%", score: "75", capital: "US$ 500", impacto_macro: "Neutro", giro: "Alto" }] },
   piso: { legenda: "Legenda do piso.", reprovados: [{ ticker: "USBC", industria: "Software", motivo: "ROE negativo" }],
           substituicoes: [{ entrou: "USCC", saiu: "USBC", industria: "Software" }], sem_substituto: null, afrouxado: null, preservada: null },
   portao: { titulo: "Portão da Inteligência", aberto: true, legenda: "Legenda do portão.",
             linhas: [{ tipo: "vetado", texto: "**USBC** vetada pela Inteligência." }] },
-  travessia: {
-    titulo_ciclo: "Travessia de teste",
-    ciclo: {
-      medido: true,
-      cards: [{ id: "com_veredito", rotulo: "Com veredito", valor: "2", detalhe: "de 3 medidas" },
-              { id: "resiliente", rotulo: "Resiliente", valor: "1", detalhe: null }],
-      legenda: "Legenda do ciclo, **sem veredito** em negrito.",
-      linhas: [{ ticker: "USBB", veredito: "Frágil", razao: 0.25, margem_normal: 12, margem_crise: 3, crises: 1 },
-               { ticker: "USAA", veredito: "Resiliente", razao: 1.1, margem_normal: 20.04, margem_crise: 22, crises: 2 }],
-      ordem: "Ordenado da pior para a melhor.",
-    },
-    colunas_ciclo: [
-      { chave: "ticker", rotulo: "Ticker", pct: false }, { chave: "veredito", rotulo: "Veredito", pct: false },
-      { chave: "razao", rotulo: "Razão de margem", pct: false }, { chave: "margem_normal", rotulo: "Margem normal", pct: true },
-      { chave: "margem_crise", rotulo: "Margem na crise", pct: true }, { chave: "crises", rotulo: "Crises medidas", pct: false },
-    ],
-    estilos: { titulo: "Momento e P&D das escolhidas", colunas: ["Ticker", "Nome", "Momento 12m (%)"], numericas: ["Momento 12m (%)"],
-               linhas: [{ Ticker: "USAA", Nome: "Alpha Corp", "Momento 12m (%)": 12.34 }, { Ticker: "USBB", Nome: null, "Momento 12m (%)": null }],
-               legenda: "Legenda dos estilos." },
-  },
-  resumo: { kpis: [{ id: "n", rotulo: "Empresas", valor: "2" }], bloqueio_publicacao: "Publicação bloqueada no teste.",
-            carteira_salva: null, info: "Info do resumo." },
+  resumo: { kpis: [{ id: "n", rotulo: "Empresas", valor: "2" }], bloqueio_publicacao: "Publicação bloqueada no teste." },
   alocacao: { ativos: [{ nome: "USCC", valor: 1 }], setores: [{ nome: "Tecnologia", valor: 1 }] },
   dispersao: [{ x: 90, y: 75, nome: "USCC", setor: "Tecnologia", peso: 1 }],
   validacao: { disponivel: true, texto: "O teste histórico usa o painel PIT sintético.", aviso: null },
@@ -145,6 +123,41 @@ async function abrirOpcoes() {
 }
 
 describe("AbaCriacao", () => {
+  it("o globo aparece antes dos controles e não é remontado quando eles chegam", async () => {
+    vi.stubGlobal("WebGL2RenderingContext", class {})
+    const contexto = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ getExtension: () => null } as never)
+    let entregar = () => {}
+    rotas["/api/empresas-americanas/criacao"] = () => new Promise<Resposta>((r) => { entregar = () => r({ ok: true, corpo: spec }) })
+    rotas["/api/globo/eua"] = { ok: true, corpo: { disponivel: true, gerado_em: "2026-01-01", fonte: "Fonte de teste",
+      lugares: [["Alfa", 1, 2]], setores: ["S"], empresas: [["USCC", "Gamma", 0, 0]], sem_lugar: [] } }
+    render(<AbaCriacao />)
+    const globo = await screen.findByTestId("globo-de-teste")
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando…")
+    expect(screen.queryByRole("button", { name: "Gerar portfólio" })).not.toBeInTheDocument()
+    entregar()
+    expect(await screen.findByRole("button", { name: "Gerar portfólio" })).toBeEnabled()
+    expect(screen.getByTestId("globo-de-teste")).toBe(globo)
+    contexto.mockRestore()
+  })
+
+  it("falha ao ler os controles mostra o motivo e deixa tentar de novo", async () => {
+    rotas["/api/empresas-americanas/criacao"] = { ok: false, status: 500, corpo: { detail: "Falhou." } }
+    render(<AbaCriacao />)
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar")
+    rotas["/api/empresas-americanas/criacao"] = { ok: true, corpo: spec }
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }))
+    expect(await screen.findByRole("button", { name: "Gerar portfólio" })).toBeInTheDocument()
+  })
+
+  it("os cinco cards da composição ficam na mesma linha", async () => {
+    const kpis = ["a", "b", "c", "d", "e"].map((id) => ({ id, rotulo: id, valor: "1" }))
+    rotas["/api/empresas-americanas/criacao/rodar"] = { ok: true, corpo: { ...resultado, composicao: kpis } }
+    render(<AbaCriacao />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
+    const card = await screen.findByTestId("kpi-composicao-a")
+    expect(card.closest(".grid")).toHaveClass("lg:grid-cols-5")
+  })
+
   it("restaurar outra versão da carteira-modelo apaga o resultado, que comparava com a versão antiga", async () => {
     const VERSAO = "22222222-2222-4222-8222-222222222222"
     const textos = { versao: "Versão arquivada", confirmar: "Confirmo a restauração.", botao: "Restaurar versão selecionada" }
@@ -186,7 +199,7 @@ describe("AbaCriacao", () => {
       }))
     })
 
-    it("grava os controles e o id da execução, relê o histórico e troca o resumo da carteira salva", async () => {
+    it("grava os controles e o id da execução, e relê o histórico", async () => {
       render(<AbaCriacao />)
       await abrirOpcoes()
       fireEvent.change(await screen.findByLabelText("Número de empresas"), { target: { value: "12" } })
@@ -201,7 +214,6 @@ describe("AbaCriacao", () => {
       expect(corpos).toEqual([{ controles: { modo: "a", n: "12", teto: "false", teto_valor: "0.2", historico: "false" },
                                 execucao: EXECUCAO }])
       await waitFor(() => expect(versoesLidas).toBeGreaterThan(lidasAntes))
-      expect(screen.getByText(SALVA_AGORA)).toBeInTheDocument()
     })
 
     it("não aparece antes de rodar e fica travado com a publicação bloqueada", async () => {
@@ -299,14 +311,14 @@ describe("AbaCriacao", () => {
     expect(screen.getByTestId("kpi-revisao-alocado")).toHaveTextContent("100,0%")
     expect(screen.getByRole("table", { name: "Composição em tabela" })).toBeInTheDocument()
     expect(screen.getByRole("table", { name: "Metas por categoria" })).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "Revisão: alocação por ativo" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Revisão: alocação por setor" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Baixar composição para revisão/ })).toBeInTheDocument()
     expect(screen.getByText("Impactos macro são contexto histórico.")).toBeInTheDocument()
     expect(screen.getByTestId("kpi-composicao-verificadas")).toHaveTextContent("Ajuda da composição")
-    expect(within(screen.getByRole("table", { name: "Filtros do universo" })).getByText("1.200")).toBeInTheDocument()
-    expect(screen.getByText("setorial").tagName).toBe("STRONG")
-    expect(within(screen.getByRole("table", { name: "Auditoria por indústria" })).getByText("0,05")).toBeInTheDocument()
     expect(screen.getByTestId("selecionada-USCC")).toHaveTextContent("Gamma Corp")
+    expect(screen.getByTestId("selecionada-USCC").querySelector("img")).toHaveAttribute("src", "https://exemplo.test/uscc.png")
+    expect(screen.queryByRole("img", { name: /alocação por ativo/ })).not.toBeInTheDocument()
+    expect(screen.queryByText("Por ativo")).not.toBeInTheDocument()
     expect(screen.getByText("ROE negativo", { exact: false })).toBeInTheDocument()
     expect(screen.getByText(/entra no lugar de/)).toBeInTheDocument()
     expect(screen.getByText("Portão da Inteligência").closest("details")).toHaveAttribute("open")
@@ -318,43 +330,6 @@ describe("AbaCriacao", () => {
     expect(await screen.findByText("🧪 Teste histórico sintético")).toBeInTheDocument()
     expect(screen.getByText(/Aviso do resultado/)).toBeInTheDocument()
     expect(screen.queryByText("Ajuste e rode.")).not.toBeInTheDocument()
-  })
-
-  it("mostra a Travessia de Recessão com cartões, tabela formatada e estilos recolhidos", async () => {
-    render(<AbaCriacao />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
-    expect(await screen.findByRole("heading", { name: "Travessia de Recessão" })).toBeInTheDocument()
-    expect(screen.getByText("Travessia de teste")).toBeInTheDocument()
-    expect(screen.getByTestId("kpi-ciclo-com_veredito")).toHaveTextContent("de 3 medidas")
-    expect(screen.getByTestId("kpi-ciclo-resiliente")).toHaveTextContent("1")
-    expect(screen.getByText("sem veredito").tagName).toBe("STRONG")
-    const ciclo = within(screen.getByRole("table", { name: "Travessia de teste" }))
-    expect(ciclo.getByText("0,25")).toBeInTheDocument()
-    expect(ciclo.getByText("20,0%")).toBeInTheDocument()
-    expect(ciclo.getByText("3,0%")).toBeInTheDocument()
-    expect(screen.getByText("Ordenado da pior para a melhor.")).toBeInTheDocument()
-    const estilos = screen.getByText("Momento e P&D das escolhidas").closest("details")
-    expect(estilos).not.toHaveAttribute("open")
-    const tabelaEstilos = within(screen.getByRole("table", { name: "Momento e P&D das escolhidas" }))
-    expect(tabelaEstilos.getByText("12,3")).toBeInTheDocument()
-    expect(tabelaEstilos.getAllByText("N/D")).toHaveLength(2)
-    expect(screen.getByText("Legenda dos estilos.")).toBeInTheDocument()
-    // A Travessia vem antes do Resumo, como no Streamlit.
-    const travessia = screen.getByRole("heading", { name: "Travessia de Recessão" })
-    const resumo = screen.getByRole("heading", { name: "Resumo do Portfólio" })
-    expect(travessia.compareDocumentPosition(resumo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it("declara a Travessia não medida sem cartões nem tabela", async () => {
-    rotas["/api/empresas-americanas/criacao/rodar"] = { ok: true, corpo: { ...resultado, travessia: {
-      ...resultado.travessia!, ciclo: { medido: false, cards: [], legenda: "Esta análise não está disponível no momento.", linhas: [], ordem: null },
-      estilos: null } } }
-    render(<AbaCriacao />)
-    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
-    expect(await screen.findByText("Esta análise não está disponível no momento.")).toBeInTheDocument()
-    expect(screen.queryByTestId("kpi-ciclo-com_veredito")).not.toBeInTheDocument()
-    expect(screen.queryByRole("table", { name: "Travessia de teste" })).not.toBeInTheDocument()
-    expect(screen.queryByText("Momento e P&D das escolhidas")).not.toBeInTheDocument()
   })
 
   it("avisa quando os controles mudam depois de rodar", async () => {
