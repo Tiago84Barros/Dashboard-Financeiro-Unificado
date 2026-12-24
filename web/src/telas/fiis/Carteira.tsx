@@ -2,18 +2,20 @@ import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
 import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Avisos } from "@/kit/Avisos"
-import { CarregaDados } from "@/kit/CarregaDados"
+import { Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
 import { Tabela, type Coluna } from "@/kit/Tabela"
 import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas, moeda, valido } from "@/lib/format"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
+import { useDados } from "@/hooks/useDados"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
-import { buscarAporteLiquidez, buscarCarteiraSpec, montarCarteiraLiquidez } from "./api"
-import { CarteiraIntegrada, type PainelFii } from "./CarteiraIntegrada"
+import { buscarAporteLiquidez, buscarCarteiraSpec, buscarSpecIntegrada } from "./api"
+import { PainelIntegrada, ResultadoIntegrada, type PainelFii } from "./CarteiraIntegrada"
 import { Entrada } from "./Entrada"
 import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
-import type { Campo, MemoriaCarteiraFii, Valores } from "./memoriaCarteira"
+import type { Campo, MemoriaCarteiraFii } from "./memoriaCarteira"
+import { assinatura, comandoIntegrada, comandoLiquidez, mensagemDe, temVazio, type Comando } from "./montagemCarteira"
 import type {
   AporteLiquidez, CarteiraSpec, CompraAporte, ControleCarteira, ExcluidoCarteira, FundoCarteira,
   MontagemLiquidez, PuladoPorTeto,
@@ -48,41 +50,18 @@ const COR_STATUS: Record<string, string> = {
 const pctInteiro = (v: number | null | undefined) => (valido(v) ? `${casasFixas(100 * v, 0)}%` : "—")
 const pct1 = (v: number | null | undefined) => (valido(v) ? `${casasFixas(100 * v, 1)}%` : "N/D")
 
-const assinatura = (v: Valores) => JSON.stringify(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
-
-const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
-function CarteiraLiquidez({ spec, mem, aoSalvar, opcoes, setOpcoes, metodo }: PainelFii & { spec: CarteiraSpec }) {
-  const { execucao, setExecucao } = mem
+function PainelLiquidez({ spec, mem, opcoes }: PainelFii & { spec: CarteiraSpec }) {
+  const { execucao } = mem
   const valores = mem.valores ?? spec.padrao
   const mudar = (chave: string, v: Campo) => mem.setValores((atual) => ({ ...(atual ?? spec.padrao), [chave]: v }))
-  const incompletos = Object.values(valores).some((v) => v === "")
-
-  const montar = () => {
-    if (incompletos) return
-    const vale = mem.novaRodada()
-    const enviados = assinatura(valores)
-    const chave = crypto.randomUUID()
-    setExecucao({ tipo: "rodando", chave })
-    // Montagem nova, lista-alvo nova: a sugestão de aporte anterior deixa de valer.
-    mem.novaRodadaAporte()
-    mem.setAporte({ tipo: "ocioso" })
-    mem.setValorAporte(0)
-    montarCarteiraLiquidez(valores as Record<string, number>, chave).then(
-      (m) => { if (vale()) setExecucao({ tipo: "pronto", m, enviados }) },
-      (e: unknown) => { if (vale()) setExecucao({ tipo: "erro", mensagem: mensagemDe(e) }) },
-    )
-  }
+  const incompletos = temVazio(valores)
   const alterados = execucao.tipo === "pronto" && execucao.enviados !== assinatura(valores)
   const [tetoMin, tetoMax] = spec.limites.teto
 
   return (
     <div className="space-y-4">
-      <AcoesPortfolio gerar={montar} bloqueado={incompletos || execucao.tipo === "rodando"}
-                      opcoes={opcoes} setOpcoes={setOpcoes} />
       {opcoes && (
         <div className="space-y-4">
-          {metodo}
           <div className="rounded-lg border p-4" style={{ ...caixa, borderLeft: "4px solid #00C896" }}>
             <h3 className="mb-2 font-semibold">{spec.metodo_nome}</h3>
             <TextoSimples texto={spec.texto_metodo} />
@@ -118,13 +97,6 @@ function CarteiraLiquidez({ spec, mem, aoSalvar, opcoes, setOpcoes, metodo }: Pa
           Os critérios mudaram desde a última montagem. A carteira abaixo ainda é a anterior; clique no botão para atualizá-la.
         </p>
       )}
-      <div>
-        {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
-        <GloboEmpresas mercado="fiis" fase={execucao.tipo}
-                       selecionadas={execucao.tipo === "pronto" ? execucao.m.resultado?.carteira : undefined} />
-        {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
-        {execucao.tipo === "pronto" && <Resultado m={execucao.m} mem={mem} aoSalvar={aoSalvar} />}
-      </div>
     </div>
   )
 }
@@ -213,7 +185,8 @@ function Resultado({ m, mem, aoSalvar }: { m: MontagemLiquidez; mem: MemoriaCart
               </div>
             </details>
           )}
-          {r.excluidos.length > 0 && (
+          {/* Os filtros do universo só aparecem quando ninguém passou: aí explicam o vazio. */}
+          {r.carteira.length === 0 && r.excluidos.length > 0 && (
             <details className="rounded-lg border p-3" style={caixa}>
               <summary className="cursor-pointer text-sm">Fora dos critérios operacionais ({r.excluidos.length})</summary>
               <div className="mt-2">
@@ -293,16 +266,26 @@ function ResultadoAporte({ a }: { a: AporteLiquidez }) {
   )
 }
 
-/** Aba 💼 Carteira-modelo da Seleção de FIIs. */
-/** Cabeçalho da aba e o "Método de criação" do Streamlit; abre no modo padrão da API. */
-function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }) {
-  const modo = mem.modo ?? spec.modo_padrao
-  const integrada = modo !== spec.metodo_nome
+/**
+ * Aba 💼 Carteira-modelo da Seleção de FIIs: o "Método de criação" do Streamlit, que abre no modo
+ * padrão da API, os critérios do modo e a carteira montada.
+ *
+ * O título, os botões e o globo aparecem na hora: só os critérios esperam as duas respostas, que
+ * são pedidas juntas. O globo é um só para os dois modos; trocar de modo não o recarrega.
+ */
+export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
+  const { estado: base, recarregar: recarregarBase } = useDados(buscarCarteiraSpec, "carteira")
+  const { estado: criterios, recarregar: recarregarCriterios } = useDados(buscarSpecIntegrada, "integrada")
   // Salvar troca a versão ativa: o histórico abaixo relê a lista.
   const [salvas, setSalvas] = useState(0)
   const aoSalvar = () => setSalvas((n) => n + 1)
   const [opcoes, setOpcoes] = useState(false)
-  const metodo = (
+
+  const spec = base.tipo === "ok" ? base.dados : null
+  const modo = mem.modo ?? spec?.modo_padrao
+  const integrada = !!spec && modo !== spec.metodo_nome
+  const liquidez = !!spec && !integrada
+  const metodo = spec && (
     <>
       <fieldset className="flex flex-wrap gap-4 text-sm">
         <legend className="mb-1 font-semibold">Método de criação</legend>
@@ -317,21 +300,55 @@ function Carteira({ spec, mem }: { spec: CarteiraSpec; mem: MemoriaCarteiraFii }
       {integrada && <p className="text-xs" style={suave}>{spec.nota_integrada}</p>}
     </>
   )
-  const painel = { mem, aoSalvar, opcoes, setOpcoes, metodo }
+  // Os botões são sempre os mesmos, do carregamento ao resultado: recriá-los perderia o clique.
+  let comando: Comando | null = null
+  let falhou = false
+  let painel: ReactNode
+  if (base.tipo === "erro") {
+    falhou = true
+    painel = <FalhaAoCarregar mensagem={base.mensagem} recarregar={recarregarBase} />
+  } else if (liquidez) {
+    comando = comandoLiquidez(spec, mem)
+    painel = <PainelLiquidez spec={spec} mem={mem} opcoes={opcoes} />
+  } else if (!spec || criterios.tipo === "carregando") {
+    painel = <Carregando />
+  } else if (criterios.tipo === "erro") {
+    // Mesmo sem os critérios integrados, o usuário pode escolher o método por liquidez.
+    falhou = true
+    painel = <FalhaAoCarregar mensagem={criterios.mensagem} recarregar={recarregarCriterios} />
+  } else {
+    comando = comandoIntegrada(criterios.dados, mem)
+    painel = <PainelIntegrada spec={criterios.dados} mem={mem} opcoes={opcoes} />
+  }
+
+  // Antes de saber o modo, o globo fica parado: não há resultado para mostrar.
+  const execucao = liquidez ? mem.execucao : integrada ? mem.execucaoIntegrada : { tipo: "ocioso" as const }
+  let selecionadas
+  if (liquidez && mem.execucao.tipo === "pronto") selecionadas = mem.execucao.m.resultado?.carteira
+  if (integrada && mem.execucaoIntegrada.tipo === "pronto") selecionadas = mem.execucaoIntegrada.m.selecao ?? undefined
+
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">🚀 Criação de Portfólio</h2>
-      {integrada ? <CarteiraIntegrada {...painel} /> : <CarteiraLiquidez spec={spec} {...painel} />}
+      <AcoesPortfolio gerar={() => comando?.gerar()} vazio={falhou} bloqueado={!comando || comando.bloqueado}
+                      opcoes={opcoes} setOpcoes={setOpcoes} />
+      {opcoes && metodo}
+      {painel}
+      <div>
+        {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
+        <GloboEmpresas mercado="fiis" fase={execucao.tipo} selecionadas={selecionadas} />
+        {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
+        {liquidez && mem.execucao.tipo === "pronto" && <Resultado m={mem.execucao.m} mem={mem} aoSalvar={aoSalvar} />}
+        {integrada && mem.execucaoIntegrada.tipo === "pronto" && (
+          <ResultadoIntegrada m={mem.execucaoIntegrada.m} enviados={mem.execucaoIntegrada.enviados} aoSalvar={aoSalvar} />
+        )}
+      </div>
       {/* A Seleção integrada parte dos pesos da carteira ativa: restaurar outra versão muda a
           montagem para os mesmos critérios, e o chat dela recusaria a conversa antiga. */}
-      {opcoes && <HistoricoCarteiraPadrao key={salvas} classe="fii" aoRestaurar={() => {
+      {spec && opcoes && <HistoricoCarteiraPadrao key={salvas} classe="fii" aoRestaurar={() => {
         mem.novaRodadaIntegrada()
         mem.setExecucaoIntegrada({ tipo: "ocioso" })
       }} />}
     </div>
   )
-}
-
-export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
-  return <CarregaDados buscar={buscarCarteiraSpec}>{(spec) => <Carteira spec={spec} mem={mem} />}</CarregaDados>
 }

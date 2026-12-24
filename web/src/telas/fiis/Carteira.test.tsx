@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TelaFiis } from "./Tela"
 import type { AporteLiquidez, CarteiraSpec, DisponiveisFii, MontagemLiquidez } from "./tipos"
 
+vi.mock("@/kit/globo/GloboCena", () => ({ default: () => <div data-testid="globo-de-teste" /> }))
+
 // Dados 100% sintéticos (repositório público): códigos, nomes e números inventados.
 beforeEach(() => { window.location.hash = "#/fiis?aba=carteira" })
 afterEach(() => { vi.unstubAllGlobals() })
@@ -103,7 +105,12 @@ async function renderLiquidez() {
   fireEvent.click(await screen.findByRole("radio", { name: "Diversificada por liquidez" }))
 }
 
-const botaoMontar = () => screen.findByRole("button", { name: "Gerar portfólio" })
+/** O botão já aparece enquanto os critérios carregam, mas só monta depois deles. */
+async function botaoMontar() {
+  const botao = await screen.findByRole<HTMLButtonElement>("button", { name: "Gerar portfólio" })
+  await waitFor(() => expect(botao.disabled).toBe(false))
+  return botao
+}
 
 async function abrirOpcoes() {
   fireEvent.click(await screen.findByRole("button", { name: "Opções", expanded: false }))
@@ -121,6 +128,26 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     expect((screen.getByLabelText("Segmento") as HTMLInputElement).value).toBe("35")
     expect(screen.queryByText(/Ajuste os critérios acima e clique/)).toBeNull()
     expect(chamadas().some((u) => u.pathname.endsWith("/montar"))).toBe(false)  // só monta no clique
+  })
+
+  it("globo e botões aparecem antes dos critérios, e o clique em Opções não se perde", async () => {
+    vi.stubGlobal("WebGL2RenderingContext", class {})
+    const contexto = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ getExtension: () => null } as never)
+    const globoFii = { disponivel: true, gerado_em: "2026-01-01", fonte: "Fonte de teste",
+      lugares: [["Alfa", 1, 2]], setores: ["S"], empresas: [["AAAA11", "Alfa", 0, 0]], sem_lugar: [] }
+    let liberar: (r: Resposta) => void = () => {}
+    mockar((u) => u.pathname === "/api/globo/fiis" ? { corpo: globoFii } : u.pathname.endsWith("/carteira/liquidez") ? new Promise<Resposta>((ok) => { liberar = ok }) : rota(u))
+    render(<TelaFiis />)
+    const globo = await screen.findByTestId("globo-de-teste")
+    expect((screen.getByRole("button", { name: "Gerar portfólio" }) as HTMLButtonElement).disabled).toBe(true)
+    const opcoes = screen.getByRole("button", { name: "Opções" })
+    fireEvent.click(opcoes)
+    expect(screen.queryByRole("radio")).toBeNull()
+    liberar({ corpo: rota(new URL("http://localhost/api/fiis/carteira/liquidez")).corpo })
+    expect(await screen.findByRole("radio", { name: "Diversificada por liquidez" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Opções", expanded: true })).toBe(opcoes)
+    expect(screen.getByTestId("globo-de-teste")).toBe(globo)
+    contexto.mockRestore()
   })
 
   it("montar envia os critérios e mostra status, carteira, controles, pulados e excluídos", async () => {
@@ -145,14 +172,14 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     expect(within(controles).getAllByText("—").length).toBeGreaterThan(0)
     expect(screen.getByText("Sem dados: Gestora.")).toBeTruthy()
     expect(screen.getByText("Pulados por teto (1)")).toBeTruthy()
-    expect(screen.getByText("Fora dos critérios operacionais (1)")).toBeTruthy()
+    expect(screen.queryByText(/Fora dos critérios operacionais/)).toBeNull()  // só quando nenhum fundo passa
     expect(screen.getByText("A lista fica fixa (teste).")).toBeTruthy()
     expect(screen.queryByTestId("salvar-carteira-fii")).toBeNull()  // sem `gravacao`, sem botão
   })
 
   it("carteira sem motivos de publicação salva sem a caixa de ciência", async () => {
     const comGravacao: MontagemLiquidez = { ...montagem, gravacao: {
-      execucao: "44444444-4444-4444-8444-444444444444", motivos: [], resumo: null,
+      execucao: "44444444-4444-4444-8444-444444444444", motivos: [],
       textos: { titulo: "Publicação (teste)", texto: "Texto da publicação.", titulo_motivos: "Motivos:",
                 rodape_motivos: "Rodapé.", ciente: "Entendo e salvo mesmo assim.",
                 botao: "💾 Salvar carteira-modelo", ajuda_ciente: "Marque a confirmação." } } }
@@ -237,6 +264,7 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
     fireEvent.click(await botaoMontar())
     const status = await screen.findByTestId("status-carteira")
     expect(within(status).getByText("Carteira inviável")).toBeTruthy()
+    expect(screen.getByText("Fora dos critérios operacionais (1)")).toBeTruthy()
     expect(within(status).getByText("Só 2 fundos elegíveis.")).toBeTruthy()
     expect(within(status).getByText("Para montar, mude os critérios.")).toBeTruthy()
     expect(screen.queryByRole("table", { name: "Carteira por liquidez" })).toBeNull()

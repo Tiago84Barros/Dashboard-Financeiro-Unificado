@@ -26,6 +26,11 @@ carteiras do seletor de estratégia: a padrão "rota de valor"
   pesos é a da tela (``core.b3_lider_selecao.aplicar_macro``), com o modo
   escolhido no controle "Influência da economia nos pesos da carteira".
 
+Ficam fora do site, por decisão do usuário (23/12/2026), e seguem no
+Streamlit: os textos que explicam a validação histórica da nota + fatores
+(leitura do intervalo, legenda do acumulado e rodapé) e a explicação do
+Rank-IC. Os números, os avisos e a ressalva da rota de valor ficam.
+
 O botão **Salvar portfólio padrão** grava a carteira Líder que a tela
 mostrou: :func:`_bloco_salvar` guarda o que se grava em ``api.b3_gravacao``
 e a rota protegida por token (``api.carteira_padrao.salvar_b3``) lê de lá.
@@ -60,6 +65,7 @@ from api.progresso_portfolio import Progresso
 from core import b3_carteira_gravacao as _bgr
 from core import b3_paineis
 from core.b3_precos_mensais import precos_mensais_do_armazem, texto_fonte_precos
+from core.empresas_b3_setores import logo_url
 from core.fonte_b3 import geracao
 
 _log = logging.getLogger("api")
@@ -257,7 +263,7 @@ def _nota_fatores(resultados: list[dict], precos: pd.DataFrame, hist_batch: dict
 
     secao: dict[str, Any] = {
         "titulo": nft.TITULO, "legenda": nft.LEGENDA, "avisos": [],
-        "cartoes": [], "leitura": None, "acumulado": None, "rodape": None,
+        "cartoes": [], "acumulado": None,
         "previa": None, "safra": None, "tabela": None, "vazio": None,
     }
     dados = oos.carregar(nft.CAMINHO_MEDICAO)
@@ -266,10 +272,8 @@ def _nota_fatores(resultados: list[dict], precos: pd.DataFrame, hist_batch: dict
     secao["avisos"] = nft.avisos_da_medicao(dados, motivos, perfil or None)
     if dados:
         secao["cartoes"] = nft.cartoes_evidencia(dados)
-        secao["leitura"] = nft.leitura_evidencia(dados)
-        acum = nft.acumulado(dados)
-        secao["acumulado"] = acum if acum["cartoes"] else None
-        secao["rodape"] = nft.rodape_evidencia(dados)
+        cartoes = nft.acumulado(dados)["cartoes"]
+        secao["acumulado"] = {"cartoes": cartoes} if cartoes else None
         out["detalhes"].append(nft.detalhe_medicao(dados))
 
     try:
@@ -310,6 +314,15 @@ def _gate_disponivel() -> bool:
     except Exception:  # noqa: BLE001 - sem provedor, a caixa fica desligada
         _log.warning("Disponibilidade do parecer qualitativo", exc_info=True)
         return False
+
+
+def adiantar_gate() -> None:
+    """Consulta o provedor de IA em segundo plano, quando o servidor sobe.
+
+    A primeira consulta monta os clientes e leva segundos: sem isto, quem
+    abre a aba primeiro espera por ela. Não chama a IA e não guarda a
+    resposta: cada abertura da aba consulta de novo."""
+    threading.Thread(target=_gate_disponivel, name="gate-quali-b3", daemon=True).start()
 
 
 def _avaliador_quali(pareceres: dict[str, dict]) -> Any:
@@ -768,6 +781,7 @@ def _lider(geracao_b3: Any, universo: Any, params: Mapping[str, Any],
     secao["cartoes"] = [{
         "ticker": str(it["tk"]),
         "nome": str(it.get("nome") or it["tk"]),
+        "logo": logo_url(str(it["tk"])),
         "setor": it.get("setor"), "segmento": it.get("segmento"),
         "peso": _num(it.get("peso")),
         "peso_fundamental": _num(it.get("peso_fundamental")),

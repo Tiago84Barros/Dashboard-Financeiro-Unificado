@@ -130,7 +130,10 @@ def test_expectativa_igual_a_da_tela_legada(monkeypatch):
     assert [c["titulo"] for c in exp["cartoes"]][0] == "Ordena?"
     tabela, fontes = vistos[0]
     aprovados = [_resultado_b3("A", 2025, ["AAAA3", "BBBB3"])]
-    assert exp == original(aprovados, tabela, fontes)
+    esperado = original(aprovados, tabela, fontes)
+    # A explicação longa fica só no Streamlit.
+    assert esperado.pop("explicacao") and "explicacao" not in exp
+    assert exp == esperado
 
 
 def test_expectativa_que_quebra_so_some_e_e_nomeada(monkeypatch):

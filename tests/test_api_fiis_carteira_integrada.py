@@ -208,6 +208,7 @@ def test_montagem_completa_com_universo_sintetico(monkeypatch):
     rows, gravou = _universo(monkeypatch, "full")
     out = integrada.montar_integrada(_prefs())
     assert out["falha"] is None and out["erro"] is None
+    assert out["exclusao"] is None  # só aparece quando nenhum fundo passa
     tickers = {r["ticker"] for r in rows}
     linhas = out["tabela"]["linhas"]
     assert linhas and {linha["Ticker"] for linha in linhas} <= tickers
@@ -361,10 +362,10 @@ def test_montagem_traz_os_diagnosticos_da_tela(monkeypatch):
     assert retro["titulo"] == "Retrospectiva da seleção vs. mercado"
     assert [c["label"] for c in retro["cards"]] == [
         "Seleção atual", "IFIX", "Mercado (mediana)", "vs. IFIX"]
-    assert retro["detalhe"] == integrada._fci.DETALHE_RETROSPECTIVA_MERCADO
+    assert "detalhe" not in retro
     assert curva["titulo"] == "Risco × número de fundos" and curva["vazio"] is None
     assert curva["referencia"]["rotulo"].startswith("Vol. IFIX ")
-    assert curva["legenda"].startswith("Efeito incremental da diversificação")
+    assert "legenda" not in curva
     pesos = {linha["Ticker"]: linha["Peso"] for linha in out["tabela"]["linhas"]}
     assert [p["n"] for p in curva["pontos"]] == list(range(1, len(curva["pontos"]) + 1))
     assert len(curva["pontos"]) <= len(pesos)
@@ -388,7 +389,6 @@ def test_diagnosticos_da_api_iguais_a_conta_do_core(monkeypatch):
     assert diag["curva"]["pontos"] == [{"n": p["n"], "vol": round(p["vol"], 4)}
                                        for p in curva["pontos"]]
     assert diag["curva"]["referencia"] == curva["referencia"]
-    assert diag["curva"]["legenda"] == curva["legenda"]
 
 
 def test_diagnosticos_sem_historico_viram_texto_da_lacuna(monkeypatch):
@@ -397,7 +397,7 @@ def test_diagnosticos_sem_historico_viram_texto_da_lacuna(monkeypatch):
                                    pd.DataFrame())
     assert diag["retrospectiva"] is None
     assert diag["curva"]["vazio"] == integrada._fci.CURVA_RISCO_SEM_HISTORICO
-    assert diag["curva"]["pontos"] == [] and diag["curva"]["legenda"] is None
+    assert diag["curva"]["pontos"] == []
 
 
 def test_revisao_traz_o_arquivo_do_botao_de_baixar():
@@ -405,6 +405,7 @@ def test_revisao_traz_o_arquivo_do_botao_de_baixar():
     import json
 
     import core.revisao_carteira as rc
+    from core.fii_tela import fii_logo_url
     review = {"items": [{"ticker": "CCCC11", "weight": 0.3, "tipo": "Tijolo"}],
               "allocated_weight": 0.3, "unallocated_weight": 0.7,
               "category_targets": {"Tijolo": {"minimum": 0.2, "maximum": 0.6, "actual": 0.3}},
@@ -412,4 +413,5 @@ def test_revisao_traz_o_arquivo_do_botao_de_baixar():
     out = integrada._revisao(review)
     json.dumps(out, allow_nan=False)
     assert out["exportacao"] == rc.exportacao(review, chave="fii_review")
+    assert out["cards"][0]["logo"] == fii_logo_url("CCCC11")
     assert out["exportacao"]["conteudo"]["items"] == [{"ticker": "CCCC11", "weight": 0.3}]

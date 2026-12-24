@@ -4,7 +4,8 @@ import { Avisos } from "@/kit/Avisos"
 import { Paineis } from "./Paineis"
 import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
-import { CarregaDados } from "@/kit/CarregaDados"
+import { Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
+import { useDados } from "@/hooks/useDados"
 import { KpiCard } from "@/kit/KpiCard"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna, Valor } from "@/kit/Tabela"
@@ -37,6 +38,9 @@ import type {
 
 type Valores = Record<string, ValorControleB3>
 
+/** Fixo aqui, igual ao da API: o cabeçalho e o globo não esperam os controles. */
+const TITULO = "🚀 Criação de Portfólio"
+const SEM_VALORES: Valores = {}
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
 const caixa = { ...borda, background: "var(--cartao)" }
@@ -51,50 +55,44 @@ type Execucao =
   | { tipo: "erro"; mensagem: string }
 
 export function AbaCriacaoB3() {
-  return (
-    <CarregaDados buscar={buscarCriacaoB3}>
-      {(spec) => <Criacao spec={spec} />}
-    </CarregaDados>
-  )
-}
-
-function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
-  const t = spec.textos
+  const { estado: carga, recarregar } = useDados(buscarCriacaoB3)
+  const spec = carga.tipo === "ok" ? carga.dados : null
+  const t = spec?.textos
   const [opcoes, setOpcoes] = useState(false)
-  const [valores, setValores] = useState<Valores>(spec.valores)
-  const [estado, setEstado] = useState<EstadoCriacaoB3>({ perfil: spec.perfil, aprovacao: spec.aprovacao })
+  // null enquanto valem os da API.
+  const [mudados, setMudados] = useState<Valores | null>(null)
+  const valores = mudados ?? spec?.valores ?? SEM_VALORES
+  const [estadoNovo, setEstado] = useState<EstadoCriacaoB3 | null>(null)
+  const estado = estadoNovo ?? spec
   const [erro, setErro] = useState<string | null>(null)
   const [execucao, setExecucao] = useState<Execucao>({ tipo: "ocioso" })
-  const [estrategia, setEstrategia] = useState<string>(t.estrategias[0]?.chave ?? "")
+  const [escolhida, setEstrategia] = useState<string | null>(null)
+  const estrategia = escolhida ?? t?.estrategias[0]?.chave ?? ""
   // Filtro por IA: fora dos controles da consulta, porque liga a IA paga e muda a rota (POST com token).
   const [portao, setPortao] = useState(false)
   // Salvar troca a versão ativa: o histórico da carteira-modelo relê.
   const [salvas, setSalvas] = useState(0)
-  const primeira = useRef(true)
   // Só a resposta do último clique vale: uma resposta atrasada não cobre a mais nova.
   const rodada = useRef(0)
 
   // O selo e o quadro de aprovação são regra da API: pergunta de novo quando os controles param de mudar.
   useEffect(() => {
-    if (primeira.current) {
-      primeira.current = false
-      return
-    }
+    if (!mudados) return
     let vivo = true
     const id = setTimeout(() => {
-      buscarEstadoCriacaoB3(valores).then(
+      buscarEstadoCriacaoB3(mudados).then(
         (e) => { if (vivo) { setEstado(e); setErro(null) } },
         (e: unknown) => { if (vivo) setErro(e instanceof Error ? e.message : String(e)) },
       )
     }, ESPERA_ESTADO_MS)
     return () => { vivo = false; clearTimeout(id) }
-  }, [valores])
+  }, [mudados])
 
   // Mexeu nos controles: o resultado deixa de valer e a resposta em curso é descartada.
   const trocar = (novos: Valores) => {
     rodada.current += 1
     setExecucao({ tipo: "ocioso" })
-    setValores((atual) => ({ ...atual, ...novos }))
+    setMudados((atual) => ({ ...(atual ?? spec?.valores), ...novos }))
   }
   const mudar = (chave: string, v: ValorControleB3) => trocar({ [chave]: v })
   const mudarPortao = (ligado: boolean) => {
@@ -108,7 +106,7 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
     const chave = crypto.randomUUID()
     setExecucao({ tipo: "rodando", chave })
     // Com o portão (IA paga, POST com token) a API não publica o andamento: a barra mostra só o tempo.
-    const pedido = portao && spec.gate_quali.disponivel
+    const pedido = portao && spec?.gate_quali.disponivel
       ? rodarCriacaoB3ComPortao(valores) : rodarCriacaoB3(valores, chave)
     pedido.then(
       (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r }) },
@@ -120,11 +118,15 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
 
   return (
     <div>
-      <h2 className="text-xl font-semibold">{spec.titulo}</h2>
-      <Avisos avisos={spec.avisos} />
-      <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
-                      opcoes={opcoes} setOpcoes={setOpcoes} />
-      {opcoes && (
+      <h2 className="text-xl font-semibold">{spec?.titulo ?? TITULO}</h2>
+      <Avisos avisos={spec?.avisos ?? []} />
+      {carga.tipo === "carregando" && <div className="mt-4"><Carregando /></div>}
+      {carga.tipo === "erro" && <div className="mt-4"><FalhaAoCarregar mensagem={carga.mensagem} recarregar={recarregar} /></div>}
+      {spec && (
+        <AcoesPortfolio gerar={rodar} vazio={!!spec.vazio} bloqueado={execucao.tipo === "rodando"}
+                        opcoes={opcoes} setOpcoes={setOpcoes} />
+      )}
+      {spec && estado && opcoes && (
         <div className="space-y-4">
           {!spec.vazio && (
             <>
@@ -137,17 +139,17 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
           <HistoricoCarteiraPadrao key={salvas} classe="b3" />
         </div>
       )}
-      {spec.vazio && <p className="mt-4" style={suave}>{spec.vazio}</p>}
+      {spec?.vazio && <p className="mt-4" style={suave}>{spec.vazio}</p>}
       <div className="mt-4">
         {execucao.tipo === "rodando" && (
-          <ProgressoPortfolio modo="b3" key={execucao.chave} chave={execucao.chave} nota={t.nota_demora} />
+          <ProgressoPortfolio modo="b3" key={execucao.chave} chave={execucao.chave} nota={t?.nota_demora ?? ""} />
         )}
         <GloboEmpresas mercado="b3" fase={execucao.tipo}
                        selecionadas={execucao.tipo === "pronto" ? escolhidas(execucao.r, estrategia) : undefined} />
         {execucao.tipo === "erro" && (
           <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
         )}
-        {execucao.tipo === "pronto" && (
+        {execucao.tipo === "pronto" && t && (
           <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia}
                      aoSalvar={() => setSalvas((n) => n + 1)} />
         )}
@@ -395,10 +397,13 @@ function SeletorEstrategia({ textos, estrategia, escolher }: {
   )
 }
 
-function Cartoes({ cartoes, prefixo, quatro = false }: { cartoes: CartaoRotaB3[]; prefixo: string; quatro?: boolean }) {
+/** Colunas no computador, uma por cartão, para caberem na mesma linha. Classes inteiras: o Tailwind lê o texto do arquivo. */
+const COLUNAS = ["", "lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3", "lg:grid-cols-4", "lg:grid-cols-5", "lg:grid-cols-6"]
+
+function Cartoes({ cartoes, prefixo }: { cartoes: CartaoRotaB3[]; prefixo: string }) {
   if (cartoes.length === 0) return null
   return (
-    <div className={`mt-3 grid gap-3 sm:grid-cols-2 ${quatro ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+    <div className={`mt-3 grid gap-3 sm:grid-cols-2 ${COLUNAS[cartoes.length] ?? "lg:grid-cols-4"}`}>
       {cartoes.map((c, i) => (
         <div key={c.titulo} title={c.ajuda}>
           <KpiCard id={`${prefixo}-${i}`} titulo={c.titulo} valor={c.valor} quebraValor detalhe={c.delta ?? ""}
@@ -432,8 +437,18 @@ function SecaoLider({ s }: { s: LiderB3 }) {
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {s.cartoes.map((c) => (
             <li key={c.ticker} data-testid={`lider-${c.ticker}`} className="rounded-md border p-3" style={caixa}>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-bold">{c.ticker}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-bold"
+                        style={{ background: "color-mix(in srgb, #5B8DEF 25%, var(--cartao))" }}>
+                    <span aria-hidden="true">{c.ticker.slice(0, 1)}</span>
+                    {c.logo && (
+                      <img src={c.logo} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain"
+                           onError={(e) => { e.currentTarget.style.display = "none" }} />
+                    )}
+                  </span>
+                  <span className="font-bold">{c.ticker}</span>
+                </span>
                 {c.peso !== null && <span className="text-xs" style={suave}>{percentualDeFracao(c.peso)}</span>}
               </div>
               <div className="text-sm">{c.nome}</div>
@@ -602,14 +617,7 @@ function SecaoNotaFatores({ s }: { s: NotaFatoresB3 }) {
       <p className="mt-1 text-xs" style={suave}>{s.legenda}</p>
       <Avisos avisos={s.avisos} />
       <Cartoes cartoes={s.cartoes} prefixo="nf" />
-      {s.leitura && <p className="mt-3 text-xs" style={suave}>{s.leitura}</p>}
-      {s.acumulado && (
-        <>
-          <Cartoes cartoes={s.acumulado.cartoes} prefixo="nf-acum" />
-          {s.acumulado.legenda && <p className="mt-2 text-xs" style={suave}>{s.acumulado.legenda}</p>}
-        </>
-      )}
-      {s.rodape && <p className="mt-2 text-xs" style={suave}>{s.rodape}</p>}
+      {s.acumulado && <Cartoes cartoes={s.acumulado.cartoes} prefixo="nf-acum" />}
       {s.vazio && <p className="mt-3 text-sm" style={suave}><TextoSimples texto={s.vazio} /></p>}
       {s.previa && (
         <div className="mt-3 rounded-md border p-2 text-sm" style={caixa}>🕒 <TextoSimples texto={s.previa} /></div>
@@ -661,11 +669,7 @@ function ExpectativaSafras({ e }: { e: ExpectativaSafrasB3 }) {
   return (
     <section className="mt-5" aria-label={e.titulo} data-testid="expectativa-safras">
       <h4 className="text-sm font-bold">{e.titulo}</h4>
-      <Cartoes cartoes={e.cartoes} prefixo="expectativa" quatro />
-      <details className="mt-3 rounded-md border p-2 text-sm" style={borda}>
-        <summary className="cursor-pointer">ℹ️ O que é Rank-IC — e como ler este número</summary>
-        <div className="mt-2"><TextoSimples texto={e.explicacao} /></div>
-      </details>
+      <Cartoes cartoes={e.cartoes} prefixo="expectativa" />
       <DetalhesTecnicos detalhes={e.detalhes.map((d) => d.texto)} />
     </section>
   )

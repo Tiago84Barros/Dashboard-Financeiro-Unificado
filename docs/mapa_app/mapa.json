@@ -1916,7 +1916,7 @@
                 {
                   "nome": "Nota + fatores",
                   "resumo": "Tira os 30% piores e divide igual no resto",
-                  "explicacao": "Foi a estratégia padrão de 20/11 a 26/11/2026, quando era a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão. Na versão web, a seção mostra os mesmos avisos, cartões, lista e cobertura dos dados, e logo abaixo o desempenho safra a safra.",
+                  "explicacao": "Foi a estratégia padrão de 20/11 a 26/11/2026, quando era a única com ganho medido fora do zero: em média, 2,5 pontos ao ano acima de dividir igual entre todas as empresas. É uma carteira ampla feita com a mesma nota. Junta a nota com três dados de mercado (momento, baixa volatilidade e ROE), tira os 30% de pior resultado e divide o dinheiro em partes iguais entre os que ficam. É refeita uma vez por ano, em abril. Três cartões mostram quanto ela rendeu a mais que dividir igual entre todas as empresas nos anos passados, ao lado da nota sozinha e da líder de cada segmento. Outros três mostram quanto R$ 1 teria virado reaplicado a cada abril nesses anos (nota + fatores, a nota sozinha e partes iguais), com a taxa ao ano: é o resultado do período, não a prova. A lista de hoje aparece depois de rodar a aba; entre janeiro e março ela é uma prévia. Logo abaixo vêm o desempenho safra a safra e a metodologia. Ela não passa pelo parecer da IA e não pode ser salva como portfólio padrão. Na versão web, a seção mostra os mesmos avisos, cartões, lista e cobertura dos dados, e logo abaixo o desempenho safra a safra; os textos longos sobre como a medição foi feita ficam só no Streamlit.",
                   "so_admin": false
                 },
                 {
@@ -1944,7 +1944,7 @@
                 {
                   "nome": "Cartões das líderes",
                   "resumo": "Cada empresa escolhida, motivo e peso",
-                  "explicacao": "Logotipo, código, nome, motivos da escolha e peso sugerido de cada empresa na carteira. Quem entrou no lugar de outra pelo piso de qualidade, pelo filtro nota + fatores ou pela Inteligência dos Ativos vem marcado nos motivos. Na versão web, os cartões trazem os mesmos dados: ticker, nome, setor e segmento, peso e motivos.",
+                  "explicacao": "Logotipo, código, nome, motivos da escolha e peso sugerido de cada empresa na carteira. Quem entrou no lugar de outra pelo piso de qualidade, pelo filtro nota + fatores ou pela Inteligência dos Ativos vem marcado nos motivos. Na versão web, os cartões trazem os mesmos dados: logo, ticker, nome, setor e segmento, peso e motivos.",
                   "so_admin": false
                 },
                 {
@@ -2046,7 +2046,7 @@
                     {
                       "nome": "O que esperar da safra vigente",
                       "resumo": "Expectativa e fragilidade da carteira atual",
-                      "explicacao": "Quatro cartões: se a nota ordena bem as empresas, se a carteira tende a superar a Selic e o mercado, e quão frágil é essa conclusão. As faixas contra a Selic e contra as partes iguais usam as carteiras escolhidas em cada abril, já descontando o custo de trocar ações. \"Ordena?\" e \"Fragilidade\" usam, para cada ano, quanto a nota acertou a ordem de todas as empresas, medido fora da amostra. Se faltar uma dessas medições, o bloco volta a refazer as safras com os segmentos aprovados hoje e avisa na tela. Abaixo dos cartões vêm a legenda, a fonte, a leitura do Rank-IC e o quadro \"O que é Rank-IC\". Na versão web, o bloco mostra os mesmos cartões e textos, montados pelo mesmo código do modo legado; as ressalvas ficam no \"Detalhe técnico\".",
+                      "explicacao": "Quatro cartões: se a nota ordena bem as empresas, se a carteira tende a superar a Selic e o mercado, e quão frágil é essa conclusão. As faixas contra a Selic e contra as partes iguais usam as carteiras escolhidas em cada abril, já descontando o custo de trocar ações. \"Ordena?\" e \"Fragilidade\" usam, para cada ano, quanto a nota acertou a ordem de todas as empresas, medido fora da amostra. Se faltar uma dessas medições, o bloco volta a refazer as safras com os segmentos aprovados hoje e avisa na tela. Abaixo dos cartões vêm a legenda, a fonte, a leitura do Rank-IC e o quadro \"O que é Rank-IC\". Na versão web, o bloco mostra os mesmos cartões, montados pelo mesmo código do modo legado, sem o quadro \"O que é Rank-IC\"; as ressalvas ficam no \"Detalhe técnico\".",
                       "so_admin": false
                     }
                   ]
@@ -2740,7 +2740,7 @@
             {
               "nome": "Resultado da seleção",
               "resumo": "Exigência cedida, trocas e diagnóstico",
-              "explicacao": "Começa pelo resultado da carteira. Quando os filtros precisaram ser afrouxados para diversificar, um cartão diz qual exigência foi cedida. Quando houver trocas, a seção Inteligência dos Ativos — vetos e substituições abre ao clicar. Se nenhum fundo passar nos filtros, aparecem os motivos de exclusão e um diagnóstico.",
+              "explicacao": "Começa pelo resultado da carteira. Quando os filtros precisaram ser afrouxados para diversificar, um cartão diz qual exigência foi cedida. Quando houver trocas, a seção Inteligência dos Ativos — vetos e substituições abre ao clicar. Se nenhum fundo passar nos filtros, aparecem os motivos de exclusão e um diagnóstico. No site, a lista de motivos de exclusão só aparece nesse caso.",
               "so_admin": false
             },
             {
@@ -2776,7 +2776,7 @@
             {
               "nome": "Retrospectiva da seleção vs. mercado",
               "resumo": "Como a seleção teria rendido contra o IFIX",
-              "explicacao": "Cartões comparando o retorno anual da seleção com o IFIX e com o conjunto dos fundos, e o gráfico Risco × número de fundos, que mostra como o risco cai ao adicionar fundos, com a volatilidade do IFIX tracejada. Os cartões só aparecem com 6 meses em comum; sem histórico para a curva, a tela mostra só o aviso. Aparece também na tela web.",
+              "explicacao": "Cartões comparando o retorno anual da seleção com o IFIX e com o conjunto dos fundos, e o gráfico Risco × número de fundos, que mostra como o risco cai ao adicionar fundos, com a volatilidade do IFIX tracejada. Os cartões só aparecem com 6 meses em comum; sem histórico para a curva, a tela mostra só o aviso. Aparece também na tela web, sem os textos de explicação.",
               "so_admin": false
             },
             {
@@ -2788,7 +2788,7 @@
             {
               "nome": "Publicação da carteira-modelo",
               "resumo": "Salvar a carteira e ver versões antigas",
-              "explicacao": "Explica que a carteira salva passa a ser usada no Dashboard Geral e no Portfólio Global e diz qual carteira está no banco hoje e se ela é a montada acima. Quando a carteira não passa nos gates da metodologia, lista os motivos. Traz o botão principal da aba e, quando existirem, as informações da carteira já salva e das versões anteriores.",
+              "explicacao": "Explica que a carteira salva passa a ser usada no Dashboard Geral e no Portfólio Global e diz qual carteira está no banco hoje e se ela é a montada acima. Quando a carteira não passa nos gates da metodologia, lista os motivos. Traz o botão principal da aba e, quando existirem, as informações da carteira já salva e das versões anteriores. No site não há a frase da carteira no banco.",
               "so_admin": false,
               "filhos": [
                 {
