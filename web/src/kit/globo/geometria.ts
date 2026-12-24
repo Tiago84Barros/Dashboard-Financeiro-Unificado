@@ -1,0 +1,184 @@
+/** Contas do globo, sem three.js nem React: dá para testar sem placa de vídeo. */
+
+export interface DadoGlobo {
+  disponivel: true
+  gerado_em: string
+  fonte: string
+  lugares: [nome: string, lat: number, lon: number][]
+  setores: string[]
+  /** [tickers separados por espaço, nome, índice do setor (-1 = sem), índice do lugar, detalhe?] */
+  empresas: [string, string, number, number, string?][]
+  sem_lugar: string[]
+}
+
+export interface Selecionada { ticker: string; peso: number | null }
+
+export interface Ponto {
+  tickers: string
+  nome: string
+  setor: string | null
+  lugar: string
+  detalhe: string | null
+  lat: number
+  lon: number
+  /** 0 a 1; no portfólio cresce com o peso. */
+  tamanho: number
+}
+
+export type Ligacao = [de: number, para: number]
+export type Vetor = [number, number, number]
+
+const GRAU = Math.PI / 180
+const ANGULO_AUREO = Math.PI * (3 - Math.sqrt(5))
+
+/** Longitude 0 fica de frente para +z; o norte é +y. */
+export function posicao(lat: number, lon: number, raio = 1): Vetor {
+  const c = Math.cos(lat * GRAU) * raio
+  return [c * Math.sin(lon * GRAU), Math.sin(lat * GRAU) * raio, c * Math.cos(lon * GRAU)]
+}
+
+/** Grade de 1 grau, 360 x 180 bits, de norte a sul e de oeste a leste. */
+export function lerMascara(base64: string): (lat: number, lon: number) => boolean {
+  const bits = atob(base64)
+  return (lat, lon) => {
+    const linha = Math.min(179, Math.max(0, Math.floor(90 - lat)))
+    const coluna = ((Math.floor(lon + 180) % 360) + 360) % 360
+    const i = linha * 360 + coluna
+    return (bits.charCodeAt(i >> 3) >> (i & 7) & 1) === 1
+  }
+}
+
+/** Linhas em diferenças inteiras viram pares de pontos (segmentos) sobre a esfera. */
+export function segmentos(linhas: number[][], escala: number, raio: number): Float32Array {
+  const saida: number[] = []
+  for (const linha of linhas) {
+    let x = 0, y = 0
+    let anterior: Vetor | null = null
+    for (let i = 0; i < linha.length; i += 2) {
+      x += linha[i]
+      y += linha[i + 1]
+      const atual = posicao(y / escala, x / escala, raio)
+      if (anterior) saida.push(...anterior, ...atual)
+      anterior = atual
+    }
+  }
+  return new Float32Array(saida)
+}
+
+/** Colunas de caracteres sobre a terra. O passo dobra perto dos polos para não amontoar. */
+export function caracteres(terra: (lat: number, lon: number) => boolean, passo = 1.5) {
+  const pontos: { lat: number; lon: number; coluna: number }[] = []
+  for (let lat = 84; lat > -84; lat -= passo) {
+    const salto = Math.abs(lat) < 50 ? 1 : Math.abs(lat) < 70 ? 2 : 4
+    for (let coluna = 0; coluna * passo < 360; coluna += salto) {
+      const lon = coluna * passo - 180
+      if (terra(lat, lon)) pontos.push({ lat, lon, coluna })
+    }
+  }
+  return pontos
+}
+
+/** Quem divide o mesmo lugar é arrumado em espiral em volta do centro dele. */
+export function espalhar(lat: number, lon: number, i: number, passo: number): [number, number] {
+  const raio = passo * Math.sqrt(i)
+  const angulo = i * ANGULO_AUREO
+  return [lat + raio * Math.sin(angulo), lon + raio * Math.cos(angulo) / Math.max(0.2, Math.cos(lat * GRAU))]
+}
+
+function montar(dado: DadoGlobo, indices: number[], passo: number, tamanho: (i: number) => number): Ponto[] {
+  const ocupados = new Map<number, number>()
+  return indices.map((i) => {
+    const [tickers, nome, setor, lugar, detalhe] = dado.empresas[i]
+    const n = ocupados.get(lugar) ?? 0
+    ocupados.set(lugar, n + 1)
+    const [rotulo, latCentro, lonCentro] = dado.lugares[lugar]
+    const [lat, lon] = espalhar(latCentro, lonCentro, n, passo)
+    return {
+      tickers, nome, lugar: rotulo, lat, lon, tamanho: tamanho(i),
+      setor: setor >= 0 ? dado.setores[setor] : null, detalhe: detalhe ?? null,
+    }
+  })
+}
+
+export function todasAsEmpresas(dado: DadoGlobo): Ponto[] {
+  return montar(dado, dado.empresas.map((_, i) => i), 0.17, () => 0)
+}
+
+const limpo = (ticker: string) => ticker.trim().toUpperCase().replace(/\.SA$/, "")
+
+/** Só as escolhidas, da mais pesada para a mais leve; quem não tem lugar é devolvida à parte. */
+export function empresasEscolhidas(dado: DadoGlobo, escolhidas: Selecionada[]) {
+  const onde = new Map<string, number>()
+  dado.empresas.forEach(([tickers], i) => { for (const t of tickers.split(" ")) onde.set(t, i) })
+  const pesos = new Map<number, number | null>()
+  const semLugar: string[] = []
+  for (const { ticker, peso } of escolhidas) {
+    const i = onde.get(limpo(ticker))
+    if (i === undefined) semLugar.push(limpo(ticker))
+    else pesos.set(i, pesos.has(i) ? (pesos.get(i) ?? 0) + (peso ?? 0) : peso)
+  }
+  const maior = Math.max(0, ...[...pesos.values()].map((p) => p ?? 0))
+  const ordem = [...pesos.keys()].sort((a, b) => (pesos.get(b) ?? 0) - (pesos.get(a) ?? 0))
+  const pontos = montar(dado, ordem, 2.2, (i) => {
+    const peso = pesos.get(i)
+    return peso == null || maior <= 0 ? 0.5 : Math.sqrt(Math.max(0, peso) / maior)
+  })
+  return { pontos, semLugar }
+}
+
+/** Antes de gerar: liga lugares diferentes do mesmo setor, começando pelos setores maiores. */
+export function ligacoesPorSetor(pontos: Ponto[], limite = 70): Ligacao[] {
+  const setores = new Map<string, Map<string, number[]>>()
+  pontos.forEach((p, i) => {
+    if (!p.setor) return
+    const lugares = setores.get(p.setor) ?? new Map<string, number[]>()
+    lugares.set(p.lugar, [...(lugares.get(p.lugar) ?? []), i])
+    setores.set(p.setor, lugares)
+  })
+  const porSetor = [...setores.values()].map((lugares) => {
+    const grupos = [...lugares.values()].sort((a, b) => b.length - a.length)
+    // A mesma cidade lidera vários setores: cada lugar entra com uma empresa do setor.
+    return grupos.slice(1).map((g): Ligacao => [grupos[0][0], g[0]])
+  }).filter((l) => l.length).sort((a, b) => b.length - a.length)
+  const saida: Ligacao[] = []
+  for (let volta = 0; saida.length < limite && porSetor.some((l) => l.length > volta); volta++) {
+    for (const lista of porSetor) {
+      if (saida.length < limite && lista[volta]) saida.push(lista[volta])
+    }
+  }
+  return saida
+}
+
+/** Depois de gerar: a de maior peso liga a todas, e as vizinhas fecham a rede. */
+export function ligacoesDaCarteira(pontos: Ponto[]): Ligacao[] {
+  const saida = new Map<string, Ligacao>()
+  const ligar = (a: number, b: number) => {
+    if (a !== b) saida.set(`${Math.min(a, b)}-${Math.max(a, b)}`, [a, b])
+  }
+  for (let i = 1; i < pontos.length; i++) ligar(0, i)
+  const volta = pontos.map((_, i) => i).sort((a, b) => pontos[a].lon - pontos[b].lon)
+  volta.forEach((a, k) => ligar(a, volta[(k + 1) % volta.length]))
+  return [...saida.values()]
+}
+
+/** Arco de círculo máximo que sobe com a distância e volta ao chão nas pontas. */
+export function arco(a: Vetor, b: Vetor, passos = 28): Vetor[] {
+  const dot = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))
+  const angulo = Math.acos(dot)
+  const seno = Math.sin(angulo)
+  const altura = 0.02 + 0.28 * (angulo / Math.PI) + 0.1 * Math.min(1, angulo * 2)
+  return Array.from({ length: passos + 1 }, (_, k) => {
+    const t = k / passos
+    const pa = seno < 1e-6 ? 1 - t : Math.sin((1 - t) * angulo) / seno
+    const pb = seno < 1e-6 ? t : Math.sin(t * angulo) / seno
+    const r = 1 + altura * 4 * t * (1 - t)
+    return [0, 1, 2].map((e) => (a[e] * pa + b[e] * pb) * r) as Vetor
+  })
+}
+
+/** Lugares com mais empresas, para a legenda e para o leitor de tela. */
+export function lugaresMaiores(pontos: Ponto[], quantos = 3): [string, number][] {
+  const conta = new Map<string, number>()
+  for (const p of pontos) conta.set(p.lugar, (conta.get(p.lugar) ?? 0) + 1)
+  return [...conta].sort((a, b) => b[1] - a[1]).slice(0, quantos)
+}

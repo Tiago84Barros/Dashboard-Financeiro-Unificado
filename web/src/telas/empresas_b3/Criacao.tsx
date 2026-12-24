@@ -2,6 +2,7 @@ import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
 import { Paineis } from "./Paineis"
+import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { CarregaDados } from "@/kit/CarregaDados"
 import { KpiCard } from "@/kit/KpiCard"
@@ -141,6 +142,8 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
         {execucao.tipo === "rodando" && (
           <ProgressoPortfolio modo="b3" key={execucao.chave} chave={execucao.chave} nota={t.nota_demora} />
         )}
+        <GloboEmpresas mercado="b3" fase={execucao.tipo}
+                       selecionadas={execucao.tipo === "pronto" ? escolhidas(execucao.r, estrategia) : undefined} />
         {execucao.tipo === "erro" && (
           <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
         )}
@@ -151,6 +154,13 @@ function Criacao({ spec }: { spec: CriacaoSpecB3 }) {
       </div>
     </div>
   )
+}
+
+/** As empresas da estratégia aberta. As tabelas das outras duas não trazem peso. */
+function escolhidas(r: ResultadoCriacaoB3, estrategia: string) {
+  if (estrategia === "lider") return r.lider?.cartoes
+  const tabela = estrategia === "rota_valor" ? r.rota_valor?.tabela : r.nota_fatores?.tabela
+  return tabela?.linhas.map((l) => ({ ticker: String(l.Ticker), peso: null }))
 }
 
 function PainelPerfil({ spec, estado, erro, aplicar }: {

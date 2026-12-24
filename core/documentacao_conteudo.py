@@ -305,6 +305,10 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
     },
     notes=(
+        "Na web, a tela de criação da carteira mostra um globo com a cidade da sede de cada empresa (CVM). "
+        "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
+        "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
+        "conhecido fica fora e é contado na tela; o globo não entra em nota nem peso.",
         "Na web, o botão Gerar portfólio B3 roda a seleção no servidor sem gravar nada e mostra o seletor de estratégia com a rota de valor, a nota + fatores e a líder de cada segmento (os textos e contas saem de core/b3_rota_valor.py, core/b3_nota_fatores_tela.py e core/b3_lider_selecao.py, os mesmos do Streamlit; a líder da web roda o parecer da IA só com a caixa dele marcada, pela rota de escrita POST /api/chat/empresas-b3/criacao/rodar-com-portao, com o token de escrita e a mesma regra do Streamlit, core/b3_lider_selecao.aplicar_gate_qualitativo, e aplica a camada macro com a mesma regra do Streamlit, core/b3_lider_selecao.aplicar_macro, e mostra em cada cartão o peso antes do ajuste; logo abaixo do aviso macro, o quadro da trajetória macro desde 2010 usa a rota GET /criacao/trajetoria, que reaplica core.macro_data.b3_weights.apply_b3_macro, com os mesmos tetos, à carteira líder guardada pela API daquela geração por 15 minutos, sem gravar nada) e, abaixo, o desempenho safra a safra (core/b3_safras_tela.py e core/b3_aprovacao_segmento.py, também os mesmos do Streamlit), com o bloco \"O que esperar da safra vigente\" (core/b3_safras_expectativa.py, o mesmo do Streamlit); os preços mensais vêm só do armazém local, sem yfinance. Na líder de cada segmento, o botão Salvar portfólio padrão (uma rota de escrita da API, com o token de escrita) grava a carteira que a API guardou daquela geração por 15 minutos, com os mesmos parâmetros, métricas e regra de bloqueio do Streamlit (core/b3_carteira_gravacao.py); a carteira salva registra se o parecer da IA rodou, com os vetos e as substituições; o filtro nota + fatores tem a mesma caixa do Streamlit (pb3_filtro_nf, desmarcada por padrão; a regra é core/b3_nota_fatores.py::trocar_piores e os textos saem de core/b3_nota_fatores_tela.py), usa a carteira nota + fatores da mesma geração e grava como no Streamlit: ligado só quando rodou, com a versão e as trocas; o modo, o recorte e o giro da camada macro entram como no Streamlit.",
     ),
 )
@@ -1370,6 +1374,10 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
+        "Na web, a tela de criação da carteira mostra um globo com o estado com mais imóveis de cada fundo (menos da metade dos fundos tem esse dado). "
+        "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
+        "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
+        "conhecido fica fora e é contado na tela; o globo não entra em nota nem peso.",
         "O relatório do analista da Busca de ativo também está na tela web: GET /api/fiis/relatorio/{ticker}, antes do chat do FII, montado pelas mesmas regras e sem IA. "
         "O botão Baixar composição para revisão já está na tela web e baixa o mesmo arquivo da tela legada. "
         "O mapa de correlação entre os FIIs selecionados já está na tela web, com a mesma conta e a mesma ordem.",
@@ -1624,6 +1632,10 @@ FLOW_EMPRESAS_EUA = FlowSpec(
         ),
     },
     notes=(
+        "Na web, a tela de criação da carteira mostra um globo com o estado ou país da sede de cada empresa (SEC). "
+        "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
+        "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
+        "conhecido fica fora e é contado na tela; o globo não entra em nota nem peso.",
         "Na web, o botão Executar Análise LLM da Avaliação de Portfólio roda a mesma análise qualitativa (core/analise_portfolio_us_llm.py, a mesma função do Streamlit), no cenário macro escolhido na tela: relatório consolidado, alocação do modelo, relatório por empresa e conclusão. A LLM só é chamada no clique, uma análise por vez, por uma rota de escrita da API com o token de escrita.",
         "O relatório do analista da Análise de Empresa também está na tela web: GET /api/empresas-americanas/empresa/{symbol}/relatorio, entre o score e o chat, montado pelas mesmas regras e sem IA.",
         "O universo americano do app é de ações operacionais. REIT, fundo, SPAC e "

@@ -40,6 +40,7 @@ from api.telas import (
     empresas_americanas,
     empresas_b3,
     fiis,
+    globo,
     investimentos,
     portfolio_global,
 )
@@ -59,7 +60,7 @@ ROTEADORES: list[APIRouter] = [
     controle_cnpj_gravacao.router,
     controle_financeiro_cartao.router,
     configuracoes_restricoes.router,
-    seguranca_escrita.router, chat.router,
+    seguranca_escrita.router, chat.router, globo.router,
 ]
 
 app = FastAPI(title="App4 web", docs_url=None, redoc_url=None, openapi_url=None)

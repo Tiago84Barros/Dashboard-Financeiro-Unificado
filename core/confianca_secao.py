@@ -120,6 +120,16 @@ NOTA_DETALHE_DO_CHAT = (
     "o chat do ativo cita tambem o detalhe e a varredura do armazem local, "
     "lidos pelo tunel quando o PC esta ligado; fonte fora da nota: a producao "
     "nao a mede, e o prompt declara, linha a linha, se ela foi lida")
+# Desde 23/12/2026 as telas web de criação de carteira de Empresas B3, Empresas
+# Americanas e Seleção de FIIs desenham um globo com o lugar de cada nome
+# (``data/public/globo_empresas.json.gz``, de ``scripts/gerar_globo_empresas.py``).
+# Fica fora da nota: é ilustração, nao entra em score nem em peso de carteira, e
+# o arquivo e uma foto gerada a mao, sem frescor a cobrar.
+NOTA_GLOBO = (
+    "o globo da criacao de carteira (site) mostra o lugar de cada nome: sede "
+    "pela SEC (EUA) e pela CVM (B3), estado com mais imoveis pelo Status Invest "
+    "e brapi (FIIs); fonte fora da nota: e ilustracao, nao entra em score nem "
+    "em peso, e a tela conta quem ficou sem lugar")
 # Desde 23/12/2026 os chats do Portfólio Global e da Visao Geral de Investimentos
 # citam tambem "quanto de bolsa combina com a queda tolerada"
 # (``core.estrategia.encaixe_llm``) e quanto o aporte e o tempo pesam
@@ -707,6 +717,7 @@ def confianca_b3(engine=None) -> ConfiancaSecao:
     notas.append(NOTA_INDICADORES_CORRENTES_B3)
     notas.append(nota_selic_mensal(engine))
     notas.append(NOTA_DETALHE_DO_CHAT)
+    notas.append(NOTA_GLOBO)
     notas.append(nota_medicao_rota_valor())
     notas.append(nota_medicao_nota_fatores())
     notas.append(nota_medicao_filtro_lider())
@@ -901,6 +912,7 @@ def confianca_fii(engine=None) -> ConfiancaSecao:
                                 f"nao medido: {type(exc).__name__}"))
     notas.append(NOTA_COTACAO_FII)
     notas.append(NOTA_DETALHE_DO_CHAT)
+    notas.append(NOTA_GLOBO)
     return ConfiancaSecao("Seleção de FIIs", tuple(comps), u, tuple(notas))
 
 
@@ -991,6 +1003,7 @@ def confianca_us(engine=None) -> ConfiancaSecao:
         comps.append(Componente("Metodologia validada", None, 0.15,
                                 f"nao medido: {type(exc).__name__}"))
     notas.append(NOTA_DETALHE_DO_CHAT)
+    notas.append(NOTA_GLOBO)
     return ConfiancaSecao("Empresas Americanas", tuple(comps), u, tuple(notas))
 
 

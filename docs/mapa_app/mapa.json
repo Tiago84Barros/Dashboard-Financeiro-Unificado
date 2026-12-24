@@ -1824,6 +1824,12 @@
           "so_admin": false,
           "filhos": [
             {
+              "nome": "Globo dos lugares",
+              "resumo": "Mostra no planeta onde estão os nomes",
+              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo mostra das empresas da bolsa na cidade da sede informada à CVM. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+              "so_admin": false
+            },
+            {
               "nome": "Montar a carteira",
               "resumo": "Perfil, ajustes finos e botão de rodar",
               "explicacao": "Parte de cima da aba, sempre visível: escolha do perfil, ajustes opcionais e o botão que inicia o cálculo. Na primeira visita o perfil recomendado já vem selecionado.",
@@ -2361,6 +2367,12 @@
           "so_admin": false,
           "filhos": [
             {
+              "nome": "Globo dos lugares",
+              "resumo": "Mostra no planeta onde estão os nomes",
+              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo mostra das empresas americanas no estado ou país da sede informado à SEC, a comissão de valores dos EUA. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+              "so_admin": false
+            },
+            {
               "nome": "Perfil de configuração",
               "resumo": "Escolha um conjunto de regras pronto",
               "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Há uma explicação que abre ao clicar (Por que estes valores) e alertas quando um ajuste seu tem custo conhecido.",
@@ -2643,6 +2655,12 @@
           "explicacao": "No topo, a escolha do método de criação: Seleção integrada (o padrão) ou Diversificada por liquidez. Na seleção integrada, você define suas preferências e clica em Rodar seleção de FIIs para o app montar uma carteira diversificada de fundos. Antes do clique, a aba mostra só os ajustes. Mostra por que cada fundo entrou ou saiu, riscos, desempenho passado e um chat, e permite salvar a carteira.",
           "so_admin": false,
           "filhos": [
+            {
+              "nome": "Globo dos lugares",
+              "resumo": "Mostra no planeta onde estão os nomes",
+              "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo mostra dos fundos no estado onde o fundo tem mais imóveis. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+              "so_admin": false
+            },
             {
               "nome": "Método de criação",
               "resumo": "Seleção integrada ou Diversificada por liquidez",
