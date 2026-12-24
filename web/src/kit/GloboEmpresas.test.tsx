@@ -1,0 +1,54 @@
+import { render, screen, waitFor } from "@testing-library/react"
+import { afterEach, expect, test, vi } from "vitest"
+import { GloboEmpresas } from "./GloboEmpresas"
+
+vi.mock("./globo/GloboCena", () => ({
+  default: (p: { ritmo: string; daCarteira: boolean; pontos: unknown[]; descricao: string }) => (
+    <div role="img" aria-label={p.descricao}>{`${p.ritmo} ${p.daCarteira} ${p.pontos.length}`}</div>
+  ),
+}))
+
+const DADO = {
+  disponivel: true, gerado_em: "2026-01-01", fonte: "Fonte de teste", lugares: [["Alfa", 1, 2]], setores: ["S"],
+  empresas: [["AAA3", "A", 0, 0], ["BBB3", "B", 0, 0]], sem_lugar: ["ZZZ3"],
+}
+const responder = (corpo: unknown, status = 200) => {
+  const f = vi.fn(async () => new Response(JSON.stringify(corpo), { status }))
+  vi.stubGlobal("fetch", f)
+  return f
+}
+const com3d = () => {
+  vi.stubGlobal("WebGL2RenderingContext", class {})
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ getExtension: () => null } as never)
+}
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+test("sem 3D a tela fica como era e nada é buscado", () => {
+  const f = responder(DADO)
+  const { container } = render(<GloboEmpresas mercado="b3" fase="ocioso" />)
+  expect(container).toBeEmptyDOMElement()
+  expect(f).not.toHaveBeenCalled()
+})
+
+test("antes, durante e depois de gerar", async () => {
+  com3d()
+  responder(DADO)
+  const { rerender } = render(<GloboEmpresas mercado="b3" fase="ocioso" />)
+  expect(await screen.findByText("ocioso false 2")).toBeInTheDocument()
+  expect(screen.getByText(/1 sem sede conhecida ficaram fora/)).toBeInTheDocument()
+  rerender(<GloboEmpresas mercado="b3" fase="rodando" />)
+  expect(screen.getByText("rodando false 2")).toBeInTheDocument()
+  rerender(<GloboEmpresas mercado="b3" fase="pronto"
+                          selecionadas={[{ ticker: "AAA3", peso: 1 }, { ticker: "ZZZ3", peso: 1 }]} />)
+  expect(screen.getByText("pronto true 1")).toBeInTheDocument()
+  expect(screen.getByText(/Fora do globo, sem sede conhecida: ZZZ3/)).toBeInTheDocument()
+})
+
+test.each([[{ disponivel: false }, 200], [{ detail: "x" }, 500]])("sem dado não aparece: %o", async (corpo, status) => {
+  com3d()
+  const f = responder(corpo, status)
+  const { container } = render(<GloboEmpresas mercado="fiis" fase="ocioso" />)
+  await waitFor(() => expect(f).toHaveBeenCalled())
+  await new Promise((r) => setTimeout(r, 20))
+  expect(container).toBeEmptyDOMElement()
+})

@@ -1,4 +1,5 @@
 import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
+import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Avisos } from "@/kit/Avisos"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -119,6 +120,8 @@ function CarteiraLiquidez({ spec, mem, aoSalvar, opcoes, setOpcoes, metodo }: Pa
       )}
       <div>
         {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
+        <GloboEmpresas mercado="fiis" fase={execucao.tipo}
+                       selecionadas={execucao.tipo === "pronto" ? execucao.m.resultado?.carteira : undefined} />
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
         {execucao.tipo === "pronto" && <Resultado m={execucao.m} mem={mem} aoSalvar={aoSalvar} />}
       </div>

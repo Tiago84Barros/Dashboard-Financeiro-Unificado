@@ -1,0 +1,81 @@
+import { expect, test } from "vitest"
+import mundo from "./mundo.json"
+import {
+  arco, caracteres, empresasEscolhidas, espalhar, lerMascara, ligacoesDaCarteira, ligacoesPorSetor,
+  posicao, segmentos, todasAsEmpresas,
+} from "./geometria"
+import type { DadoGlobo } from "./geometria"
+
+const dado: DadoGlobo = {
+  disponivel: true, gerado_em: "2026-01-01", fonte: "teste",
+  lugares: [["Alfa", 10, 20], ["Beta", -10, -40]], setores: ["Energia", "Bancos"],
+  empresas: [["AAA3 AAA4", "Empresa A", 0, 0], ["BBB3", "Empresa B", 0, 1], ["CCC3", "Empresa C", -1, 0],
+             ["DDD3", "Empresa D", 1, 0]],
+  sem_lugar: ["ZZZ3"],
+}
+const tamanho = (v: number[]) => Math.hypot(...v)
+
+test("posição: norte para cima, longitude zero de frente, leste à direita", () => {
+  expect(posicao(90, 0)[1]).toBeCloseTo(1)
+  expect(posicao(0, 0)[2]).toBeCloseTo(1)
+  expect(posicao(0, 90)[0]).toBeCloseTo(1)
+})
+
+test("máscara separa terra, mar e país", () => {
+  const terra = lerMascara(mundo.terra), brasil = lerMascara(mundo.brasil), eua = lerMascara(mundo.eua)
+  expect([terra(-15, -47), brasil(-15, -47), eua(-15, -47)]).toEqual([true, true, false])
+  expect([terra(39, -98), brasil(39, -98), eua(39, -98)]).toEqual([true, false, true])
+  // Atlântico e Pacífico: a faixa de Fiji não pode virar terra.
+  expect([terra(0, -25), terra(-16.5, -140), terra(-16.5, 170)]).toEqual([false, false, false])
+  expect(caracteres(terra).every((p) => terra(p.lat, p.lon))).toBe(true)
+})
+
+test("segmentos desfazem as diferenças e ficam na esfera", () => {
+  const s = segmentos([[0, 0, 90, 0, 0, 90]], 1, 2)
+  expect(s).toHaveLength(12)
+  expect(s[3]).toBeCloseTo(2)
+  expect(tamanho([...s.slice(9)])).toBeCloseTo(2)
+})
+
+test("a primeira do lugar fica no centro e as outras em volta", () => {
+  expect(espalhar(10, 20, 0, 1)).toEqual([10, 20])
+  const [a, , c] = todasAsEmpresas(dado)
+  expect([a.lat, a.lon, a.lugar]).toEqual([10, 20, "Alfa"])
+  expect(c.lat === a.lat && c.lon === a.lon).toBe(false)
+  expect(c.setor).toBeNull()
+})
+
+test("escolhidas: acha pelo ticker, soma classes, ordena por peso e declara quem falta", () => {
+  const { pontos, semLugar } = empresasEscolhidas(dado, [
+    { ticker: "bbb3.SA", peso: 0.6 }, { ticker: "AAA3", peso: 0.05 }, { ticker: "AAA4", peso: 0.1 },
+    { ticker: "ZZZ3", peso: 0.2 }, { ticker: "QQQ3", peso: null },
+  ])
+  expect(pontos.map((p) => p.nome)).toEqual(["Empresa B", "Empresa A"])
+  expect(pontos[0].tamanho).toBe(1)
+  expect(pontos[1].tamanho).toBeCloseTo(0.5)
+  expect(semLugar).toEqual(["ZZZ3", "QQQ3"])
+})
+
+test("sem peso conhecido o tamanho é igual para todas", () => {
+  const { pontos } = empresasEscolhidas(dado, [{ ticker: "AAA3", peso: null }, { ticker: "BBB3", peso: null }])
+  expect(pontos.map((p) => p.tamanho)).toEqual([0.5, 0.5])
+})
+
+test("ligações: mesmo setor em lugares diferentes; na carteira, todas ligadas sem repetir", () => {
+  const todas = todasAsEmpresas(dado)
+  expect(ligacoesPorSetor(todas)).toEqual([[0, 1]])
+  expect(ligacoesPorSetor(todas, 0)).toEqual([])
+  const rede = ligacoesDaCarteira(todas)
+  expect(new Set(rede.flat()).size).toBe(4)
+  expect(new Set(rede.map(([a, b]) => [a, b].sort().join())).size).toBe(rede.length)
+  expect(ligacoesDaCarteira(todas.slice(0, 1))).toEqual([])
+})
+
+test("arco sai do chão, sobe e volta, mesmo entre pontos iguais", () => {
+  const a = posicao(0, 0), b = posicao(0, 90)
+  const curva = arco(a, b)
+  expect(tamanho(curva[0])).toBeCloseTo(1)
+  expect(tamanho(curva[curva.length - 1])).toBeCloseTo(1)
+  expect(tamanho(curva[14])).toBeGreaterThan(1.1)
+  expect(arco(a, a).flat().every(Number.isFinite)).toBe(true)
+})

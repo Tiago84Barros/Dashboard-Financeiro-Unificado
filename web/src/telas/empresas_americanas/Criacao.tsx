@@ -1,4 +1,5 @@
 import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
+import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { useEffect, useRef, useState } from "react"
 import { Avisos } from "@/kit/Avisos"
@@ -141,6 +142,8 @@ function Criacao({ spec }: { spec: CriacaoSpec }) {
             {execucao.tipo === "rodando" && (
               <ProgressoPortfolio modo="us" chave={execucao.chave} nota={t.nota_demora} />
             )}
+            <GloboEmpresas mercado="eua" fase={execucao.tipo} selecionadas={execucao.tipo === "pronto"
+              ? execucao.r.selecionadas?.cards.map((c) => ({ ticker: c.symbol, peso: parseFloat(c.peso) || null })) : undefined} />
             {execucao.tipo === "erro" && (
               <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
             )}

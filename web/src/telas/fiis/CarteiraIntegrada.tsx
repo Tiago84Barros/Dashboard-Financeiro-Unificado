@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { useDados } from "@/hooks/useDados"
 import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
+import { GloboEmpresas } from "@/kit/GloboEmpresas"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Avisos } from "@/kit/Avisos"
 import { BaixarJson } from "@/kit/BaixarJson"
@@ -162,6 +163,8 @@ function Formulario({ spec, mem, aoSalvar, opcoes, setOpcoes, metodo }: PainelFi
       )}
       <div>
         {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
+        <GloboEmpresas mercado="fiis" fase={execucao.tipo}
+                       selecionadas={execucao.tipo === "pronto" ? execucao.m.selecao ?? undefined : undefined} />
         {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
         {execucao.tipo === "pronto" && execucao.m.gravacao && (
           <div className="mt-6">
