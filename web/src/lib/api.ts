@@ -34,11 +34,34 @@ async function chamarLeitura(caminho: string): Promise<Response> {
   return resposta
 }
 
+// 524: o túnel corta um pedido perto de 125 s. As contas longas respondem 202 antes
+// disso ("ainda calculando"); repetir o mesmo pedido volta a esperar a MESMA conta.
+const DEMOROU = 524
+const AINDA_CALCULANDO = 202
+const PAUSA_MS = 500
+const MAX_REPETICOES = 40 // com ~25 s de espera na API por volta, uns 17 minutos
+const NAO_TERMINOU = "A conta não terminou no tempo esperado. Tente de novo em instantes."
+const REINICIOU = "O serviço reiniciou no meio do pedido. Confira se ele foi feito antes de repetir."
+
+/** Repete `pedir` enquanto a API responder que a conta segue em andamento. */
+async function ateTerminar(primeira: Response, pedir: () => Promise<Response>): Promise<Response> {
+  let resposta = primeira
+  for (let i = 0; resposta.status === AINDA_CALCULANDO; i++) {
+    if (i >= MAX_REPETICOES) throw new Error(NAO_TERMINOU)
+    await new Promise((seguir) => setTimeout(seguir, PAUSA_MS))
+    resposta = await pedir()
+  }
+  return resposta
+}
+
+const MENSAGENS: Record<number, string> = {
+  [FORA_DO_AR]: "O serviço está fora do ar ou reiniciando. Tente de novo em instantes.",
+  [DEMOROU]: "A resposta demorou mais do que o limite da conexão. Tente de novo em instantes.",
+}
+
 async function lerJson<T>(resposta: Response): Promise<T> {
   if (!resposta.ok) {
-    let mensagem = resposta.status === FORA_DO_AR
-      ? "O serviço está fora do ar ou reiniciando. Tente de novo em instantes."
-      : `A API respondeu ${resposta.status}.`
+    let mensagem = MENSAGENS[resposta.status] ?? `A API respondeu ${resposta.status}.`
     try {
       const { detail } = await resposta.json()
       // O detail do 422 do FastAPI é uma lista; só texto vira mensagem.
@@ -51,7 +74,8 @@ async function lerJson<T>(resposta: Response): Promise<T> {
 
 // GET simples, sem headers. Só ele tenta de novo: repetir uma leitura não muda nada.
 export async function buscarJson<T>(caminho: string): Promise<T> {
-  return lerJson<T>(await chamarLeitura(caminho))
+  const pedir = () => chamarLeitura(caminho)
+  return lerJson<T>(await ateTerminar(await pedir(), pedir))
 }
 
 type Token = { cabecalho: string; token: string }
@@ -68,7 +92,9 @@ function tokenDeEscrita(renovar = false): Promise<Token> {
 
 /** POST das escritas da API (chats e, desde 13/12/2026, Configurações), com o token no cabeçalho.
  * Um 403 pode ser token velho (a API reiniciou): renova uma vez e tenta de novo.
- * Um 502 não repete sozinho: a escrita pode ter sido feita antes de a API cair. */
+ * Um 502 não repete sozinho: a escrita pode ter sido feita antes de a API cair.
+ * Depois de um 202 a conta já começou: um 403 ou 502 aí é reinício, e reenviar a refaria
+ * do zero (no filtro por IA, pagando de novo). */
 export async function postarJson<T>(caminho: string, corpo?: unknown): Promise<T> {
   const enviar = async (renovar: boolean) => {
     const { cabecalho, token } = await tokenDeEscrita(renovar)
@@ -80,7 +106,13 @@ export async function postarJson<T>(caminho: string, corpo?: unknown): Promise<T
   }
   let resposta = await enviar(false)
   if (resposta.status === 403) resposta = await enviar(true)
-  if (resposta.status === FORA_DO_AR) throw new Error("O serviço reiniciou no meio do pedido. Confira se ele foi feito antes de repetir.")
+  resposta = await ateTerminar(resposta, async () => {
+    const seguinte = await enviar(false)
+    if (seguinte.status === 403) throw new Error(REINICIOU)
+    return seguinte
+  })
+  if (resposta.status === FORA_DO_AR) throw new Error(REINICIOU)
+  if (resposta.status === DEMOROU) throw new Error("A resposta demorou mais do que o limite da conexão. Confira se o pedido foi feito antes de repetir.")
   return lerJson<T>(resposta)
 }
 

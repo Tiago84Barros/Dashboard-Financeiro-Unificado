@@ -58,7 +58,7 @@ describe("TrajetoriaMacro", () => {
 
   it("mostra o ano mais recente com os formatos do Streamlit e troca de ano", async () => {
     await calcular()
-    expect(pedidos[0].url).toBe("/api/empresas-americanas/criacao/trajetoria?modo=a&n=10&teto=false")
+    expect(pedidos[0].url).toMatch(/^\/api\/empresas-americanas\/criacao\/trajetoria\?modo=a&n=10&teto=false&acompanhamento=[0-9a-f-]{36}$/)
     const seletor = screen.getByLabelText("Data de corte reconstruída") as HTMLSelectElement
     expect(seletor.value).toBe("2026")
     const tabela = screen.getByRole("table", { name: `${textos.titulo} — 2026` })

@@ -546,7 +546,7 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(chamadas.some((u) => u.startsWith("/api/empresas-b3/criacao/rodar"))).toBe(false)
     expect(corpos).toEqual([{
       caminho: "/api/chat/empresas-b3/criacao/rodar-com-portao",
-      corpo: { controles: { aporte: "1000", pb3_criterio_aprov2: "Opção A", diversificar: "false", limite: "0.5", auditoria: "true" } },
+      corpo: { controles: { aporte: "1000", pb3_criterio_aprov2: "Opção A", diversificar: "false", limite: "0.5", auditoria: "true" }, acompanhamento: expect.any(String) },
     }])
     fireEvent.click(within(secao).getByRole("radio", { name: "Líder" }))
     const q = within(secao).getByTestId("lider-quali")
@@ -623,7 +623,8 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(chamadas.filter((u) => u.includes("/criacao/trajetoria"))).toEqual([])
     fireEvent.click(within(bloco).getByRole("button", { name: "Calcular trajetória" }))
     expect(await within(bloco).findByText("AAAA3")).toBeInTheDocument()
-    expect(chamadas.filter((u) => u.includes("/criacao/trajetoria"))).toEqual([`/api/empresas-b3/criacao/trajetoria?execucao=${execucao}`])
+    expect(chamadas.filter((u) => u.includes("/criacao/trajetoria"))).toEqual([expect.stringMatching(
+      new RegExp(`^/api/empresas-b3/criacao/trajetoria\\?execucao=${execucao}&acompanhamento=[0-9a-f-]{36}$`))])
   })
 
   it("sem a camada macro, a líder não mostra o peso antes do ajuste", async () => {

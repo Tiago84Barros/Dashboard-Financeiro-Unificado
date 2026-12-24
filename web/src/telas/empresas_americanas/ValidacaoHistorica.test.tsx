@@ -36,7 +36,7 @@ async function carregar(v = validacaoSintetica()) {
 describe("ValidacaoHistoricaEua", () => {
   it("primeira carga sem parâmetros e blocos na ordem do Streamlit", async () => {
     await carregar()
-    expect(pedidos[0].url).toBe("/api/empresas-americanas/criacao/validacao")
+    expect(pedidos[0].url).toMatch(/^\/api\/empresas-americanas\/criacao\/validacao\?acompanhamento=[0-9a-f-]{36}$/)
     expect(screen.getByText("🧪 Teste histórico sintético")).toBeInTheDocument()
     const titulos = screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)
     expect(titulos).toEqual(["🧪 Teste histórico sintético", "📐 Rank-IC sintético", "🇧🇷 Líquido em reais",
@@ -68,7 +68,7 @@ describe("ValidacaoHistoricaEua", () => {
     expect(pedidos.length).toBe(1)
     await act(async () => { vi.advanceTimersByTime(450) })
     expect(pedidos.length).toBe(2)
-    expect(consulta(pedidos[1].url)).toEqual({ top_n: "25", ponderacao: "equal", benchmark: "LIDER" })
+    expect(consulta(pedidos[1].url)).toEqual({ top_n: "25", ponderacao: "equal", benchmark: "LIDER", acompanhamento: expect.any(String) })
     expect(screen.getByRole("status")).toHaveTextContent("Calculando o teste histórico…")
     // o resultado anterior segue na tela enquanto calcula
     expect(screen.getByText("📐 Rank-IC sintético")).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe("ValidacaoHistoricaEua", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar")
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }))
     await waitFor(() => expect(pedidos.length).toBe(2))
-    expect(pedidos[1].url).toBe("/api/empresas-americanas/criacao/validacao")
+    expect(pedidos[1].url).toMatch(/^\/api\/empresas-americanas\/criacao\/validacao\?acompanhamento=[0-9a-f-]{36}$/)
     await act(async () => pedidos[1].resolver(validacaoSintetica()))
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).not.toBeInTheDocument()
     expect(screen.getByText("📐 Rank-IC sintético")).toBeInTheDocument()
