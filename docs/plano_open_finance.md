@@ -42,6 +42,12 @@ dashboard do Meu Pluggy antes do PR 1:
   `extra="forbid"`, dono de `settings.OWNER_USER_ID`.
 - Log diz contagens e status, nunca descrição, valor ou número de conta.
 - Consentimento Open Finance expira (até 12 meses): a tela mostra a data e avisa.
+- Alerta (24/12/2026): `core/open_finance/saude.py` julga a última linha de cada
+  carga em `open_finance.execucoes`. O mesmo texto sai no topo do Dashboard Geral
+  e no Telegram (tarefa "DFU - Vigia Open Finance", 8h10). A função grava em
+  `contagens.conexao` o estado da conexão e o vencimento do consentimento.
+  Medido em 24/12/2026: o vencimento veio nulo nas três conexões do Meu Pluggy.
+  Sem essa data não há aviso antecipado; o aviso sai quando a conexão para.
 
 ## 4. Onde ficam os dados
 

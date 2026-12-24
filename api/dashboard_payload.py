@@ -42,6 +42,7 @@ from core.investimentos import (
     get_cashflow_mensal_estrito,
     get_evolucao_patrimonial,
 )
+from core.open_finance.saude import get_alertas_open_finance
 
 _CAIXA = "controle_financeiro"
 _CARTEIRA = "investimentos"
@@ -137,6 +138,10 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
     hist_cashflow = hist_lido if aportes_lidos else []
     hist_anual = (
         _ler("histórico anual", get_historico_anual, {}, avisos) if tem_caixa or tem_carteira else {}
+    )
+    alertas_open_finance = (
+        _ler("situação do Open Finance", get_alertas_open_finance, [], avisos)
+        if tem_caixa or tem_carteira else []
     )
     carteira = _ler("carteira", get_carteira, {}, avisos) if tem_carteira else {}
     evolucao = _ler("evolução patrimonial", get_evolucao_patrimonial, {}, avisos) if tem_carteira else {}
@@ -304,5 +309,6 @@ def montar_dashboard(hoje: date | None = None, areas: frozenset[str] | None = No
                 for s in snapshots
             ],
         },
+        "alertas_open_finance": alertas_open_finance,
         "avisos": avisos,
     }

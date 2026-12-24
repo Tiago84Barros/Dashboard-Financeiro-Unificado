@@ -140,6 +140,10 @@ uma semana fora publica o que venceu, na ordem; ligar duas vezes no mesmo dia n�
 publica nada de novo. Um agendador puramente horário perderia o dia em silêncio e
 no dia seguinte publicaria como se nada tivesse acontecido.
 
+Também registra **DFU - Vigia Open Finance**, todo dia às 08:10. Ela roda
+`python scripts/vigia_automacoes.py --so-open-finance` e avisa no Telegram se a
+carga da noite falhou ou se uma conexão precisa ser refeita.
+
 Também registra **DFU - Coleta de noticias**, a cada 30 minutos (:17 e :47) e
 ao entrar na sessão. Ela roda `python -m data_pipeline.cli_noticias`.
 

@@ -1,12 +1,12 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "23/12/2026",
+  "data_mapa": "24/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
       "resumo": "Resumo do seu dinheiro e dos investimentos numa página",
-      "explicacao": "É a primeira tela do app: uma página única, de rolar, que junta o mês atual (quanto entrou, quanto saiu, quanto sobrou), o histórico, a carteira que você tem investida e as carteiras sugeridas pelo app. Ela se monta com as seções que você mantém no menu (Configurações → Geral → Seções do aplicativo): o bloco de uma seção desligada não aparece, e o que sobra continua na mesma ordem. Aqui você só consulta: nada é digitado nem salvo. Para lançar ou corrigir valores, use os outros itens do menu. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026.",
+      "explicacao": "É a primeira tela do app: uma página única, de rolar, que junta o mês atual (quanto entrou, quanto saiu, quanto sobrou), o histórico, a carteira que você tem investida e as carteiras sugeridas pelo app. Ela se monta com as seções que você mantém no menu (Configurações → Geral → Seções do aplicativo): o bloco de uma seção desligada não aparece, e o que sobra continua na mesma ordem. Aqui você só consulta: nada é digitado nem salvo. Para lançar ou corrigir valores, use os outros itens do menu. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. Outro aviso no topo aparece só para o dono das conexões do Open Finance, quando a carga da noite falha ou uma conexão com o banco precisa ser refeita.",
       "so_admin": false,
       "filhos": [
         {
@@ -3573,7 +3573,7 @@
             {
               "nome": "Avisos no Telegram",
               "resumo": "Avisa quando algo falha ou atrasa",
-              "explicacao": "No fim de cada rodada, um 'vigia' manda mensagem no Telegram quando uma publicação falhou ou passou do prazo, quando uma tarefa agendada na nuvem falhou 2 vezes seguidas, quando os balanços da B3 estão atrasados, ou quando a coleta de notícias para: o coletor sem rodar há mais de 26 horas, um provedor sem sucesso há 2 dias ou um provedor que responde mas traz menos de 20% do normal dele por 2 dias. Não avisa quando está tudo bem, e só repete o aviso se o problema mudar ou depois de 24 horas.",
+              "explicacao": "No fim de cada rodada, um 'vigia' manda mensagem no Telegram quando uma publicação falhou ou passou do prazo, quando uma tarefa agendada na nuvem falhou 2 vezes seguidas, quando os balanços da B3 estão atrasados, ou quando a coleta de notícias para: o coletor sem rodar há mais de 26 horas, um provedor sem sucesso há 2 dias ou um provedor que responde mas traz menos de 20% do normal dele por 2 dias. Avisa também quando a carga da noite do Open Finance falha ou não roda, ou quando a conexão com um banco precisa ser refeita; isso é conferido toda manhã, às 8h10, pela tarefa 'DFU - Vigia Open Finance'. Depende do computador ligado: se ele estiver desligado nessa hora, confere quando ligar. Não avisa quando está tudo bem, e só repete o aviso se o problema mudar ou depois de 24 horas.",
               "so_admin": false
             }
           ]

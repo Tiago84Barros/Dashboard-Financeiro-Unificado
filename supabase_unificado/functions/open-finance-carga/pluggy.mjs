@@ -8,6 +8,20 @@ export class ErroCarga extends Error {
   constructor(codigo) { super(codigo); this.codigo = codigo; }
 }
 
+// Estado da conexão para o alerta do app: o pior estado e o vencimento mais
+// próximo. Só códigos e data; campo que a Pluggy não mandar fica nulo.
+// Conexão que pede ação do dono vem antes da que só está atualizando.
+const gravidade = (s) => (["LOGIN_ERROR", "WAITING_USER_INPUT"].includes(s) ? 3
+  : s === "UPDATED" ? 0 : s === "UPDATING" ? 1 : 2);
+export function resumoConexao(itens) {
+  const vencimentos = itens.map((i) => i.consentExpiresAt).filter(Boolean).sort();
+  const estados = itens.map((i) => i.status).sort((a, b) => gravidade(b) - gravidade(a));
+  return {
+    status: estados[0] ?? null,
+    consentimento_ate: vencimentos[0] ?? null,
+  };
+}
+
 export function clientePluggy({ clientId, clientSecret, fetch = globalThis.fetch,
   dormir = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   let chave = null;
