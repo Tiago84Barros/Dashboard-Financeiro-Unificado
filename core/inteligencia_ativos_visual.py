@@ -174,13 +174,15 @@ def panorama(blocos: Iterable[rs.Bloco]) -> list[dict]:
 # -- o número principal de cada variável da economia --------------------------------
 
 _N = r"([+-]?\d[\d.]*(?:,\d+)?)"
-# chave → (padrão do número, antes, depois, padrão da comparação). O texto é
+# chave → (padrão do número, antes, depois, padrão da comparação[, prazo do
+# título]). Taxa é sempre ao ano: o prazo do título vai à parte, senão "4,20% em
+# 10 anos" se lê como o retorno somado do período. O texto é
 # o de ``core/cenario/automatico.py``; o que não casa fica só com a frase.
-_DESTAQUE: dict[str, tuple[tuple[str, str, str, str | None], ...]] = {
+_DESTAQUE: dict[str, tuple[tuple[str | None, ...], ...]] = {
     "interest_rate": ((rf"^Selic {_N}% a\.a\.", "", "% ao ano",
                        rf"\({_N}% em (\d{{4}})\)"),),
     "interest_rate_outlook": ((rf"prefixado de ~1 ano {_N}% a\.a\.", "",
-                               "% em 1 ano", None),),
+                               "% ao ano", None, "título de ~1 ano"),),
     "inflation": (
         (rf"^IPCA acumulado em \d{{4}} até o último mês divulgado: {_N}%", "",
          "% no ano", None),
@@ -192,11 +194,12 @@ _DESTAQUE: dict[str, tuple[tuple[str, str, str, str | None], ...]] = {
     "fiscal_policy": ((rf"dívida do governo central {_N}% do PIB", "",
                        "% do PIB", rf"\({_N}% em (\d{{4}})\)"),),
     "credit": ((rf"juro real de mercado \(IPCA\+ ~3 anos\) {_N}% a\.a\.", "",
-                "% + inflação", None),),
+                "% ao ano + inflação", None),),
     "global_economy": (
         (rf"juro do Fed {_N}%", "", "% ao ano",
          rf"{_N}% em (\d{{2}}/\d{{2}}/\d{{4}})\)"),
-        (rf"Treasury 10 anos {_N}%", "", "% em 10 anos", None)),
+        (rf"Treasury 10 anos {_N}%", "", "% ao ano", None,
+         "título dos EUA de 10 anos")),
     "capital_markets": ((rf"spread high yield EUA {_N} pp", "", " pontos",
                          rf"\({_N} pp em (\d{{2}}/\d{{2}}/\d{{4}})\)"),),
 }
@@ -206,7 +209,7 @@ _VARIACAO_CAMBIO = re.compile(rf"\({_N}% desde (\S+)\)")
 def destaque_cenario(chave: str, texto: str | None) -> dict | None:
     """O número principal da variável e com o que ele se compara. Lê do
     próprio texto do cenário: nenhum número novo, e sem casar volta None."""
-    for padrao, antes, depois, anterior in _DESTAQUE.get(chave, ()):
+    for padrao, antes, depois, anterior, *prazo in _DESTAQUE.get(chave, ()):
         achado = re.search(padrao, texto or "")
         if achado is None:
             continue
@@ -220,6 +223,6 @@ def destaque_cenario(chave: str, texto: str | None) -> dict | None:
             era = re.search(anterior, texto) if anterior else None
             sufixo = " pontos" if chave == "capital_markets" else "%"
             compara = (f"era {era.group(1)}{sufixo} em {era.group(2)}"
-                       if era else None)
+                       if era else prazo[0] if prazo else None)
         return {"valor": f"{antes}{numero}{depois}", "compara": compara}
     return None

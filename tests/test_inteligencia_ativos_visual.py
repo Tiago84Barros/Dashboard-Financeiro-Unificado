@@ -123,7 +123,7 @@ def test_nenhum_cartao_do_streamlit_se_perde(carteira):
      "13,75% ao ano", "era 15,00% em 2025"),
     ("interest_rate_outlook", "prefixado de ~1 ano 13,62% a.a. contra Selic "
      "13,75%: mercado precifica juros estáveis; ~5 anos 13,97%",
-     "13,62% em 1 ano", None),
+     "13,62% ao ano", "título de ~1 ano"),
     ("inflation", "IPCA acumulado em 2026 até o último mês divulgado: 3,10%",
      "3,10% no ano", None),
     ("inflation", "IPCA 2025: 4,26%; anos fechados 2024 4,83% → 2025 4,26%",
@@ -138,11 +138,12 @@ def test_nenhum_cartao_do_streamlit_se_perde(carteira):
     ("fiscal_policy", "dívida do governo central 90,7% do PIB em 2025 (81,9% "
      "em 2024)", "90,7% do PIB", "era 81,9% em 2024"),
     ("credit", "juro real de mercado (IPCA+ ~3 anos) 7,80% a.a.; Selic 13,75%",
-     "7,80% + inflação", None),
+     "7,80% ao ano + inflação", None),
     ("global_economy", "juro do Fed 3,50% (Fed Funds efetivo 3,52%; 4,10% em "
      "01/05/2026); Treasury 10 anos 4,20%",
      "3,50% ao ano", "era 4,10% em 01/05/2026"),
-    ("global_economy", "Treasury 10 anos 4,20%", "4,20% em 10 anos", None),
+    ("global_economy", "Treasury 10 anos 4,20%", "4,20% ao ano",
+     "título dos EUA de 10 anos"),
     ("capital_markets", "spread high yield EUA 3,58 pp (3,52 pp em "
      "19/11/2026); spread menor = mais apetite a risco",
      "3,58 pontos", "era 3,52 pontos em 19/11/2026"),
