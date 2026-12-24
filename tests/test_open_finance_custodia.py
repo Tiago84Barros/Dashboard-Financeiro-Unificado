@@ -378,3 +378,22 @@ def test_migration_nao_traz_nada_pessoal():
     assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", sql)
     for tabela in ("custodias", "proventos"):
         assert f"ALTER TABLE open_finance.{tabela} ENABLE ROW LEVEL SECURITY" in sql
+
+
+def test_registro_repetido_entre_paginas_vale_uma_vez():
+    texto = "DIVIDENDOS DE CLIENTES AAAA3 S/ 50"
+    x, y = _credito("x", "2026-12-21", 5, texto), _credito("y", "2026-12-21", 5, texto)
+    p = _proventos([x, y, x])
+    # Pagamentos iguais com ids diferentes são dois.
+    assert [n["externalId"] for n in p["novos"]] == ["x", "y"] and p["lidos"] == 2
+    papel = _papel("AAAA3", 10, 100, id="i1")
+    [linha] = _posicao([papel, papel])["linhas"]
+    assert (linha["quantidade"], linha["valor"]) == (10, 100)
+
+
+def test_correcao_so_mexe_na_linha_com_todos_os_numeros_de_antes():
+    fonte = (PASTA / "index.ts").read_text(encoding="utf-8")
+    trecho = fonte[fonte.index("for (const r of proventos.corrigir)"):fonte.index("update open_finance.proventos\n                set data")]
+    for campo in ("d.payment_date =", "d.total_amount =", "d.quantity is not distinct from",
+                  "round(d.amount_per_unit, 6) is not distinct from"):
+        assert campo in trecho

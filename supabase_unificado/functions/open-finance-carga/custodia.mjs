@@ -86,7 +86,7 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos, sumi
   const usados = new Set(vistos.map((v) => v.dividend_id).filter(Boolean));
   const novos = [], conhecidos = [], semAtivo = [], naoLidos = [];
   const lidos = [];
-  for (const t of transacoes) {
+  for (const t of semRepetir(transacoes)) {
     const p = lerProvento(t);
     if (p === "?") naoLidos.push({ data: dia(t.date), descricao: t.description });
     else if (p) lidos.push(p);
@@ -158,6 +158,12 @@ export function tickerDaPosicao(inv) {
   return prefixo && ano ? prefixo + ano : "";
 }
 
+/** A Pluggy pode repetir o mesmo registro entre páginas. Sem id, não dá para saber. */
+function semRepetir(lista) {
+  const ids = new Set();
+  return lista.filter((x) => x.id == null || (!ids.has(x.id) && ids.add(x.id)));
+}
+
 /**
  * Foto única da corretora: tudo numa data só, a mais recente entre os papéis.
  * Posição zerada não entra. Papel sem cadastro no app é avisado, nunca criado.
@@ -183,7 +189,7 @@ export function tickerDaPosicao(inv) {
  * podem ser o mesmo. Sem classificação, vale o tipo da última foto.
  */
 export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [] }) {
-  const vivos = investimentos.filter((i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0);
+  const vivos = semRepetir(investimentos).filter((i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0);
   // Lista vazia não prova venda: pode ser falha da corretora.
   let data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
     ?? (investimentos.length && !vivos.length && atualizado ? dia(atualizado) : null);

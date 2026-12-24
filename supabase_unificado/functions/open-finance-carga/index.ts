@@ -298,15 +298,18 @@ async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos
     await tx`update open_finance.proventos set external_id = ${r.para}
               where external_id = ${r.de} and user_id = ${cfg.user_id}`;
   }
-  // No app, só a linha que esta carga inseriu e que ainda tem o valor e a data de
-  // antes: a que o usuário editou, ou que veio de outra fonte, fica como está.
+  // No app, só a linha que esta carga inseriu e que ainda tem os números de antes:
+  // a que o usuário editou, ou que veio de outra fonte, fica como está. O valor por
+  // cota é comparado com as casas que a coluna guarda.
   for (const r of proventos.corrigir) {
     await tx`update public.dividends d
                 set payment_date = ${r.data}, total_amount = ${r.total}, quantity = coalesce(${r.quantidade}::numeric, d.quantity),
                     amount_per_unit = ${r.total}::numeric / nullif(coalesce(${r.quantidade}::numeric, d.quantity), 0)
                from open_finance.proventos p
               where p.external_id = ${r.externalId} and p.user_id = ${cfg.user_id} and p.decisao = 'inserido'
-                and d.id = p.dividend_id and d.payment_date = ${r.antes.data} and d.total_amount = ${r.antes.total}`;
+                and d.id = p.dividend_id and d.payment_date = ${r.antes.data} and d.total_amount = ${r.antes.total}
+                and d.quantity is not distinct from p.quantidade
+                and round(d.amount_per_unit, 6) is not distinct from round(p.total / nullif(p.quantidade, 0), 6)`;
     await tx`update open_finance.proventos
                 set data = ${r.data}, total = ${r.total}, quantidade = coalesce(${r.quantidade}::numeric, quantidade)
               where external_id = ${r.externalId} and user_id = ${cfg.user_id}`;

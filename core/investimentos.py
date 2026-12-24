@@ -746,6 +746,37 @@ _TEM_FOTO_DAS_FONTES = """
 _SQL_TEM_FOTO_DE_CUSTODIA = _TEM_FOTO_DAS_FONTES.format(
     fontes="'b3_posicao', 'b3_posicao_detalhada', 'xp_consolidado', 'xp_positions'")
 
+# O que o Open Finance mostrou zerado, para o recálculo não trazer de volta: a
+# venda pode ainda não ter entrado como negociação. Vale a última foto do papel,
+# somando lote padrão e fracionário. Compra lançada depois dela reabre o papel.
+# Só a cota própria conta: o aluguel tomado é dívida.
+_SQL_ZERADOS_NO_OPEN_FINANCE = f"""
+    WITH fotos AS (
+        SELECT {sql_ticker_base("a")} AS ticker, pps.report_date, pps.quantity
+        FROM   portfolio_position_snapshots pps
+        JOIN   assets a ON a.id = pps.asset_id
+        WHERE  pps.user_id = :uid
+          AND  pps.source_table LIKE 'open_finance_%'
+    ),
+    ultima AS (
+        SELECT ticker, MAX(report_date) AS report_date FROM fotos GROUP BY ticker
+    )
+    SELECT f.ticker
+    FROM   fotos f
+    JOIN   ultima u ON u.ticker = f.ticker AND u.report_date = f.report_date
+    GROUP  BY f.ticker, f.report_date
+    HAVING SUM(GREATEST(f.quantity, 0)) = 0
+       AND NOT EXISTS (
+               SELECT 1
+               FROM   investment_transactions t
+               JOIN   assets a ON a.id = t.asset_id
+               WHERE  t.user_id = :uid
+                 AND  t.type = 'buy'
+                 AND  t.transaction_date > f.report_date
+                 AND  {sql_ticker_base("a")} = f.ticker
+           )
+"""
+
 # Curva: sem estas fontes, ela é remontada mês a mês pelas negociações. A
 # Posição da B3 segue de fora, como sempre esteve: uma exportação dá um ponto
 # só, e quem só tem ela perderia o histórico mensal.
@@ -960,7 +991,8 @@ def _recalcular_totais_carteira(carteira: dict) -> None:
 
 
 def _adicionar_recalculo_ao_snapshot(carteira: dict, rows: list,
-                                     fx_compra: dict) -> None:
+                                     fx_compra: dict,
+                                     zerados: frozenset[str] = frozenset()) -> None:
     """Renda variável do recálculo para quem só tem a foto do Tesouro.
 
     O snapshot manda na carteira assim que existe uma linha dele -- e a foto
@@ -973,14 +1005,15 @@ def _adicionar_recalculo_ao_snapshot(carteira: dict, rows: list,
 
     Só é chamada quando NÃO há foto de custódia: com ela, o recálculo é o que
     a custódia desmente (posição vendida em outra corretora continua nele).
+    `zerados`: ticker-base do que o Open Finance já mostrou vendido.
     """
     if not rows:
         return
-    cobertos = {_base_ticker(p.get("ticker") or "") for p in carteira.get("posicoes", [])}
+    cobertos = {_base_ticker(p.get("ticker") or "") for p in carteira.get("posicoes", [])} | zerados
     brl = [r for r in rows
            if (r.currency or "BRL").upper() != "USD"
            and float(r.quantity or 0) > 0.000001
-           and _base_ticker(r.ticker or "") not in cobertos]
+           and _base_ticker(r.ticker or "", r.asset_name) not in cobertos]
     novas, avisos, _ = _posicoes_do_recalculo(brl, fx_compra)  # só BRL: nada fica fora por câmbio
     if not novas:
         return
@@ -1043,6 +1076,8 @@ def _carteira_snapshot_consolidada(conn, owner: str, rows: list) -> dict:
     recalculo = None
     if not conn.execute(text(_SQL_TEM_FOTO_DE_CUSTODIA), {"uid": owner}).scalar():
         recalculo = conn.execute(text(_SQL_POSICOES), {"uid": owner}).fetchall()
+        zerados = frozenset(r.ticker for r in conn.execute(
+            text(_SQL_ZERADOS_NO_OPEN_FINANCE), {"uid": owner}).fetchall())
 
     # Uma busca ao vivo para as três listas: o preço e o câmbio do banco são
     # de ontem (ou de antes), e o card de câmbio da tela é de agora.
@@ -1065,7 +1100,7 @@ def _carteira_snapshot_consolidada(conn, owner: str, rows: list) -> dict:
     if extra_rows:
         _adicionar_extras_ao_snapshot(carteira, extra_rows, fx_compra)
     if recalculo is not None:
-        _adicionar_recalculo_ao_snapshot(carteira, recalculo, fx_compra)
+        _adicionar_recalculo_ao_snapshot(carteira, recalculo, fx_compra, zerados)
     carteira["cotacao_viva"] = cotacao_viva.resumo(cotacoes, n_snap + n_extra + n_recalc)
     _avisar_codigos_repetidos(conn, owner, carteira)
     return carteira

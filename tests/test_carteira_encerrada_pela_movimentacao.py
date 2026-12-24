@@ -42,6 +42,9 @@ _DDL = [
     f"""CREATE TABLE {SCHEMA}.investment_movement_events (
         user_id uuid, event_date date, movement text, direction text,
         ticker text, product text, quantity numeric)""",
+    f"""CREATE TABLE {SCHEMA}.investment_transactions (
+        user_id uuid, asset_id uuid, type text, quantity numeric,
+        transaction_date date)""",
 ]
 
 # ticker -> (classe, fonte, data da foto, quantidade, valor de mercado)
@@ -270,6 +273,37 @@ def test_corte_encerrado_so_pelo_zero_do_open_finance_fica_na_curva(banco):
             "2021-01-29": 100.00, "2021-02-26": 0.00}
         assert _curva(conn, inv._SQL_EVOLUCAO_SNAPSHOTS_SEM_MOVIMENTACAO, usuario) == {
             "2021-01-29": 100.00, "2021-02-26": 0.00}
+
+
+def test_so_o_ultimo_zero_do_open_finance_barra_o_recalculo(banco):
+    """Zero barra. Papel que voltou, compra depois do zero e zero de outra fonte, não."""
+    usuario = str(uuid.uuid4())
+    fotos = {
+        "ZERO3": [("open_finance_x", "2021-01-29", 10), ("open_finance_x", "2021-02-26", 0)],
+        "VOLTOU3": [("open_finance_x", "2021-01-29", 0), ("open_finance_x", "2021-02-26", 5)],
+        "RECOMPRA3": [("open_finance_x", "2021-02-26", 0)],
+        "DEVENDO3": [("open_finance_x", "2021-02-26", -4)],
+        "FRACAO3": [("open_finance_x", "2021-02-26", 0)],
+        "FRACAO3F": [("open_finance_x", "2021-02-26", 2)],
+        "OUTRAFONTE3": [("xp_consolidado", "2021-02-26", 0)],
+    }
+    with banco.begin() as conn:
+        for ticker, linhas in fotos.items():
+            ativo = str(uuid.uuid4())
+            conn.execute(text("INSERT INTO assets VALUES (:a, :t, 'stock', 'other', 'BRL')"),
+                         {"a": ativo, "t": ticker})
+            for fonte, data, qtd in linhas:
+                conn.execute(text("""
+                    INSERT INTO portfolio_position_snapshots
+                        (user_id, asset_id, source_table, report_date, quantity)
+                    VALUES (:u, :a, :f, :d, :q)
+                """), {"u": usuario, "a": ativo, "f": fonte, "d": data, "q": qtd})
+            for tipo, data in {"RECOMPRA3": [("buy", "2021-03-01")],
+                               "ZERO3": [("buy", "2021-01-10"), ("sell", "2021-03-01")]}.get(ticker, []):
+                conn.execute(text("INSERT INTO investment_transactions VALUES (:u, :a, :t, 10, :d)"),
+                             {"u": usuario, "a": ativo, "t": tipo, "d": data})
+    with banco.connect() as conn:
+        assert _carteira(conn, inv._SQL_ZERADOS_NO_OPEN_FINANCE, usuario) == {"ZERO3", "DEVENDO3"}
 
 
 def test_so_com_a_posicao_da_b3_o_recalculo_nao_devolve_o_resgatado(banco):
