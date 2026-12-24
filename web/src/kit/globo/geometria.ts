@@ -48,6 +48,24 @@ export function lerMascara(base64: string): (lat: number, lon: number) => boolea
   }
 }
 
+/** Vários mercados num globo só. Setores e lugares seguem separados: cada mercado tem a sua régua. */
+export function juntarDados(dados: DadoGlobo[]): DadoGlobo {
+  const junto: DadoGlobo = {
+    disponivel: true, gerado_em: dados.map((d) => d.gerado_em).sort()[0] ?? "",
+    fonte: dados.map((d) => d.fonte).join(" · "), lugares: [], setores: [], empresas: [], sem_lugar: [],
+  }
+  for (const d of dados) {
+    const setores = junto.setores.length, lugares = junto.lugares.length
+    for (const [tickers, nome, setor, lugar, detalhe] of d.empresas) {
+      junto.empresas.push([tickers, nome, setor < 0 ? -1 : setor + setores, lugar + lugares, detalhe])
+    }
+    junto.lugares.push(...d.lugares)
+    junto.setores.push(...d.setores)
+    junto.sem_lugar.push(...d.sem_lugar)
+  }
+  return junto
+}
+
 /** Linhas em diferenças inteiras viram pares de pontos (segmentos) sobre a esfera. */
 export function segmentos(linhas: number[][], escala: number, raio: number): Float32Array {
   const saida: number[] = []

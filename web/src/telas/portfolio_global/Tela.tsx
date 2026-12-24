@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useDados } from "@/hooks/useDados"
 import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Abas } from "@/kit/Abas"
@@ -8,6 +8,8 @@ import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
+import { GloboEmpresas } from "@/kit/GloboEmpresas"
+import { LogoAtivo } from "@/kit/LogoAtivo"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { Analise, Cartoes } from "./Analise"
 import { buscarChatPortfolioGlobal, buscarPortfolioGlobal, enviarChatPortfolioGlobal, limparChatPortfolioGlobal } from "./api"
@@ -19,6 +21,9 @@ import type { AlocacaoPg, AlvoMotor, AtivoPg, CartaoPg, LeituraPg, LinhaDimensao
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
+// Fixos aqui: o cabeçalho aparece antes de os dados chegarem.
+const TITULO = "🌐 Portfólio Global"
+const SUBTITULO = "As três carteiras lidas como um único patrimônio."
 
 function Alocacao({ a }: { a: AlocacaoPg }) {
   if (a.alvos.length === 0) return null
@@ -41,14 +46,7 @@ function Ativo({ a }: { a: AtivoPg }) {
   return (
     <div data-testid={`ativo-${a.symbol}`} className="flex items-center gap-3 rounded-md border p-3"
          style={{ background: "var(--cartao)", ...borda, borderLeft: "4px solid #5B8DEF" }}>
-      <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[0.6rem] font-bold"
-            style={{ background: "color-mix(in srgb, #5B8DEF 25%, var(--cartao))" }}>
-        {a.symbol.slice(0, 4)}
-        {a.logo && (
-          <img src={a.logo} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain"
-               onError={(e) => { e.currentTarget.style.display = "none" }} />
-        )}
-      </span>
+      <LogoAtivo symbol={a.symbol} logo={a.logo} />
       <div className="min-w-0">
         <div className="flex items-baseline gap-2">
           <span className="text-sm font-extrabold">{a.symbol}</span>
@@ -159,6 +157,8 @@ function ChatPortfolioGlobal({ conversa, versao, alvo }: TelaDoChat & { alvo: Al
   )
 }
 
+const ativosDe = (p: PortfolioGlobal | null): AtivoPg[] => p?.leitura?.composicao.classes.flatMap((c) => c.ativos) ?? []
+
 interface PropsConteudo {
   p: PortfolioGlobal
   aoTrocarAlvo: (a: AlvoMotor) => void
@@ -180,6 +180,7 @@ function AvisosAnalise({ avisos }: { avisos: string[] }) {
 }
 
 function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
+  const logos = useMemo(() => new Map(ativosDe(p).map((a) => [a.symbol, a.logo])), [p])
   return (
     <>
       <Abas rotulo="Seções do Portfólio Global" nome="secao_portfolio" abas={[
@@ -196,9 +197,9 @@ function Conteudo({ p, aoTrocarAlvo, aporte, aoMudarAporte }: PropsConteudo) {
         id: "estrategia",
         rotulo: "⚖️ Risco e estratégia",
         conteudo: <div className="space-y-4">
-          {p.analise && <><h3 className="text-lg font-semibold">Correlação, fatores e risco</h3><Analise a={p.analise} /></>}
+          {p.analise && <><h3 className="text-lg font-semibold">Correlação, fatores e risco</h3><Analise a={p.analise} logos={logos} /></>}
           {p.black_litterman && <BlackLitterman bl={p.black_litterman} />}
-          {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} />}
+          {p.recomendacoes && <Recomendacoes r={p.recomendacoes} aoTrocarAlvo={aoTrocarAlvo} logos={logos} />}
           {/* A seção que falhou some da tela; o motivo fica declarado aqui. */}
           <AvisosAnalise avisos={p.avisos} />
         </div>,
@@ -228,6 +229,7 @@ export function TelaPortfolioGlobal() {
   const reler = () => setChave(crypto.randomUUID())
   const { estado } = useDados(() => buscarPortfolioGlobal(alvo, chave), chave)
   const p = estado.tipo === "ok" ? estado.dados : null
+  const selecionadas = ativosDe(p).map((a) => ({ ticker: a.symbol, peso: a.peso_num }))
   // O chat fica fora do carregamento que depende do alvo do motor: trocar Tilt/Black-Litterman
   // recarrega a tela, mas não apaga a conversa, o rascunho nem a resposta em espera.
   const [chat, setChat] = useState<TelaDoChat | null>(null)
@@ -237,13 +239,10 @@ export function TelaPortfolioGlobal() {
   }
   return (
     <div className="space-y-4">
-      {p && (
-        <header>
-          <h2 className="text-2xl font-semibold">{p.titulo}</h2>
-          <p className="text-sm" style={suave}>{p.subtitulo}</p>
-          <p className="mt-1 text-xs" style={suave}>{p.nota}</p>
-        </header>
-      )}
+      <header>
+        <h2 className="text-2xl font-semibold">{TITULO}</h2>
+        <p className="text-sm" style={suave}>{SUBTITULO}</p>
+      </header>
       {estado.tipo === "carregando" && (
         <ProgressoPortfolio key={chave} modo="global" chave={chave} nota="Carregando o Portfólio Global…" />
       )}
@@ -255,6 +254,9 @@ export function TelaPortfolioGlobal() {
           </button>
         </div>
       )}
+      <GloboEmpresas mercado="global" selecionadas={selecionadas}
+                     fase={estado.tipo === "carregando" ? "rodando" : estado.tipo === "erro" ? "erro"
+                       : selecionadas.length ? "pronto" : "ocioso"} />
       <EditorAlocacao aoGravar={reler} />
       {p && <Conteudo p={p} aoTrocarAlvo={(a) => { setAlvo(a); reler() }}
                         aporte={aporte} aoMudarAporte={setAporte} />}

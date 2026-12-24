@@ -474,6 +474,7 @@ def montar_leitura(snapshots: dict, alvos: dict, *,
             ativos.append({
                 "symbol": symbol,
                 "peso": fmt((linha.get("weight_global") or 0.0) * 100, "%", casas=2),
+                "peso_num": _numero(linha.get("weight_global")),
                 "apoio": texto_de_apoio_do_ativo(
                     linha.get("name"), rotulo_maior("asset_class", asset_class),
                     rotulo_maior("sector", linha.get("sector")),

@@ -1838,6 +1838,12 @@ FLOW_PORTFOLIO_GLOBAL = FlowSpec(
     notes=(
         "Nenhum painel do Portfólio Global executa ordem. Tudo aqui termina em sugestão "
         "com custo estimado, para você decidir.",
+        "Na web, a tela mostra um globo com o estado ou país da sede das empresas americanas (SEC), a cidade "
+        "da sede das empresas da B3 (CVM) e o estado com mais imóveis de cada fundo. Os lugares vêm de "
+        "data/public/globo_empresas.json.gz, servido por GET /api/globo/{mercado}. Quem não tem lugar conhecido "
+        "fica fora e é contado na tela, e o mercado que não carregar é nomeado; o globo não entra em nota nem peso.",
+        "Na web, os textos longos do método (como o score vira retorno esperado, por exemplo) não aparecem; "
+        "continuam no Streamlit. Os avisos de resultado teórico e de dado ausente ficam nas duas versões.",
     ),
 )
 

@@ -6,7 +6,6 @@ import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
-import { TextoSimples } from "@/kit/TextoSimples"
 import type { Tom } from "@/types"
 import type { BenchmarkBl, BlackLittermanPg, CartaoBl, LinhaBl, LinhaClasseBl, TextosBl } from "./tipos"
 
@@ -85,28 +84,20 @@ export function BlackLitterman({ bl }: { bl: BlackLittermanPg }) {
       <div data-testid="black-litterman" className="space-y-4">
         {bl.info ? <Indisponivel texto={bl.info} /> : (
           <>
-            {bl.aviso_teorico && <div className="text-xs" style={suave}><TextoSimples texto={bl.aviso_teorico} /></div>}
+            {bl.aviso_teorico && <p className="text-xs" style={suave}>Resultado teórico do modelo: não é ordem de compra.</p>}
             <CartoesBl id="bl-parametros" cartoes={bl.parametros} colunas="sm:grid-cols-2 lg:grid-cols-4" />
             {bl.confianca.length > 0 && (
               <CartoesBl id="bl-confianca" cartoes={bl.confianca} colunas="sm:grid-cols-3" />
             )}
             <Tabela rotulo="Pesos por ativo" colunas={COLUNAS_ATIVO} linhas={bl.tabela} idLinha={(l) => l.ativo} />
-            <div>
+            <div title={bl.nota_por_classe ?? undefined}>
               <Tabela rotulo="Pesos por classe" colunas={COLUNAS_CLASSE} linhas={bl.por_classe} idLinha={(l) => l.classe} />
-              {bl.nota_por_classe && <p className="mt-2 text-xs" style={suave}>{bl.nota_por_classe}</p>}
             </div>
             {bl.fronteira && (
-              <div>
+              <div title={bl.fronteira.nota}>
                 <GraficoFronteira rotulo={bl.fronteira.rotulo} pontos={bl.fronteira.pontos} marcadores={bl.fronteira.marcadores}
                                   cor={bl.fronteira.cor} rotuloX={bl.fronteira.eixo_x} rotuloY={bl.fronteira.eixo_y} />
-                <p className="mt-2 text-xs" style={suave}>{bl.fronteira.nota}</p>
               </div>
-            )}
-            {bl.como_score && (
-              <details className="rounded-lg border" style={borda}>
-                <summary className="cursor-pointer px-3 py-2 text-sm">{bl.como_score.titulo}</summary>
-                <div className="px-3 pb-3 text-sm"><TextoSimples texto={bl.como_score.texto} /></div>
-              </details>
             )}
             {bl.benchmark && <Benchmark b={bl.benchmark} />}
           </>

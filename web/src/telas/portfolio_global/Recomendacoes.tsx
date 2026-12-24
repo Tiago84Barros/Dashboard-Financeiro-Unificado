@@ -3,7 +3,8 @@
 // exibe. A ordem dos cards também vem pronta (rec.ordenar_acoes).
 import { KpiCard } from "@/kit/KpiCard"
 import { Secao } from "@/kit/Secao"
-import type { AlvoMotor, CardRec, EscolhaAlvo, RecomendacoesPg } from "./tipos"
+import { LogoAtivo } from "@/kit/LogoAtivo"
+import type { AlvoMotor, CardRec, EscolhaAlvo, Logos, RecomendacoesPg } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
@@ -26,12 +27,15 @@ function Alvo({ alvo, aoTrocar }: { alvo: EscolhaAlvo; aoTrocar: (a: AlvoMotor) 
   )
 }
 
-function Card({ c }: { c: CardRec }) {
+function Card({ c, logo }: { c: CardRec; logo?: string | null }) {
   return (
     <article data-testid={`rec-${c.symbol}`} aria-label={`${c.symbol}: ${c.rotulo}`}
              className="rounded-md border p-3" style={{ background: "var(--cartao)", ...borda, borderLeft: `4px solid ${c.accent}` }}>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-sm font-extrabold">{c.symbol}</span>
+        <span className="flex items-center gap-2">
+          <LogoAtivo symbol={c.symbol} logo={logo} />
+          <span className="text-sm font-extrabold">{c.symbol}</span>
+        </span>
         <span className="rounded-full px-2 py-0.5 text-xs font-bold"
               style={{ color: c.accent, background: `color-mix(in srgb, ${c.accent} 15%, transparent)` }}>{c.rotulo}</span>
       </div>
@@ -56,7 +60,11 @@ function Card({ c }: { c: CardRec }) {
   )
 }
 
-export function Recomendacoes({ r, aoTrocarAlvo }: { r: RecomendacoesPg; aoTrocarAlvo: (a: AlvoMotor) => void }) {
+export function Recomendacoes({ r, aoTrocarAlvo, logos }: {
+  r: RecomendacoesPg
+  aoTrocarAlvo: (a: AlvoMotor) => void
+  logos?: Logos
+}) {
   return (
     <Secao titulo={r.titulo} subtitulo={r.caption ?? undefined}>
       <div className="space-y-3">
@@ -78,7 +86,7 @@ export function Recomendacoes({ r, aoTrocarAlvo }: { r: RecomendacoesPg; aoTroca
         )}
         {r.cards.length > 0 && (
           <div data-testid="rec-cards" className="grid gap-3 md:grid-cols-2">
-            {r.cards.map((c) => <Card key={c.symbol} c={c} />)}
+            {r.cards.map((c) => <Card key={c.symbol} c={c} logo={logos?.get(c.symbol)} />)}
           </div>
         )}
       </div>

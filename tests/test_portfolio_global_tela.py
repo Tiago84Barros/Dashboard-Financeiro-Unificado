@@ -145,6 +145,7 @@ def test_composicao_por_classe_ordem_e_textos():
     aaaa = b3["ativos"][0]
     linha = df[df["symbol"] == "AAAA3"].iloc[0]
     assert aaaa["peso"] == tela.fmt(linha["weight_global"] * 100, "%", casas=2)
+    assert aaaa["peso_num"] == linha["weight_global"]
     assert "Alfa SA" in aaaa["apoio"]
     assert aaaa["logo"] == tela.logo_url_ativo("b3", "AAAA3")
 

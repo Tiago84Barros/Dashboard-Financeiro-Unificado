@@ -1,12 +1,12 @@
 // Correlação, fatores, risco e papéis (etapa 4h2). Todo texto e número vem
 // pronto de core.portfolio_global_analise via API; aqui só se exibe.
 import { KpiCard } from "@/kit/KpiCard"
+import { LogoAtivo } from "@/kit/LogoAtivo"
 import { Secao } from "@/kit/Secao"
 import { Tabela } from "@/kit/Tabela"
 import type { Coluna } from "@/kit/Tabela"
-import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas } from "@/lib/format"
-import type { AnalisePg, CardPapel, CartaoPg, ExposicaoFator, ParRedundante, TomLinha } from "./tipos"
+import type { AnalisePg, CardPapel, CartaoPg, ExposicaoFator, Logos, ParRedundante, TomLinha } from "./tipos"
 
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
@@ -78,12 +78,18 @@ const COLUNAS_FATORES: Coluna<ExposicaoFator>[] = [
 ]
 
 function Fatores({ f }: { f: AnalisePg["fatores"] }) {
+  // A API manda a nota sempre que há linhas; ela só vale para os fatores marcados com ⚠️.
+  const semEvidencia = f.linhas.some((l) => l.significativo.startsWith("⚠️"))
   return (
     <Secao titulo="Exposição a fatores de risco">
       {f.info ? <Indisponivel texto={f.info} /> : (
         <>
           <Tabela rotulo="Exposição a fatores" colunas={COLUNAS_FATORES} linhas={f.linhas} idLinha={(l) => l.fator} />
-          {f.nota && <div className="mt-2 text-xs" style={suave}><TextoSimples texto={f.nota} /></div>}
+          {f.nota && semEvidencia && (
+            <div className="mt-2 text-xs" style={suave}>
+              ⚠️ marca o fator sem evidência de exposição real: pode ser só ruído da amostra.
+            </div>
+          )}
         </>
       )}
     </Secao>
@@ -98,15 +104,18 @@ function Risco({ r }: { r: AnalisePg["risco"] }) {
   )
 }
 
-function Papel({ c }: { c: CardPapel }) {
+function Papel({ c, logo }: { c: CardPapel; logo?: string | null }) {
   const destaque = c.cumpre ? "var(--cor-info)" : "var(--cor-negativo)"
   return (
     <article data-testid={`papel-${c.symbol}`} aria-label={`Papel de ${c.symbol}`} className="rounded-md border p-3"
              style={{ background: "var(--cartao)", ...borda, borderLeft: `3px solid ${destaque}` }}>
       <details>
         <summary className="cursor-pointer list-none">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="font-extrabold">{c.symbol}</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <LogoAtivo symbol={c.symbol} logo={logo} />
+              <span className="font-extrabold">{c.symbol}</span>
+            </span>
             <span className="text-[0.62rem] font-extrabold uppercase tracking-wider" style={{ color: destaque }}>{c.rotulo}</span>
           </div>
           {c.procedencia && <div className="mt-1 text-[0.63rem]" style={suave}>{c.procedencia}</div>}
@@ -130,7 +139,7 @@ function Papel({ c }: { c: CardPapel }) {
   )
 }
 
-function Papeis({ p }: { p: AnalisePg["papeis"] }) {
+function Papeis({ p, logos }: { p: AnalisePg["papeis"]; logos?: Logos }) {
   return (
     <Secao titulo="Papel estratégico por ativo">
       {p.info ? <Indisponivel texto={p.info} /> : (
@@ -141,7 +150,7 @@ function Papeis({ p }: { p: AnalisePg["papeis"] }) {
             <section key={cl.id} aria-label={`Papéis — ${cl.titulo}`}>
               <h4 className="mb-2 text-sm font-semibold">{cl.titulo}</h4>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {cl.cards.map((c) => <Papel key={c.symbol} c={c} />)}
+                {cl.cards.map((c) => <Papel key={c.symbol} c={c} logo={logos?.get(c.symbol)} />)}
               </div>
             </section>
           ))}
@@ -151,13 +160,13 @@ function Papeis({ p }: { p: AnalisePg["papeis"] }) {
   )
 }
 
-export function Analise({ a }: { a: AnalisePg }) {
+export function Analise({ a, logos }: { a: AnalisePg; logos?: Logos }) {
   return (
     <>
       <Correlacao c={a.correlacao} />
       <Fatores f={a.fatores} />
       <Risco r={a.risco} />
-      <Papeis p={a.papeis} />
+      <Papeis p={a.papeis} logos={logos} />
     </>
   )
 }
