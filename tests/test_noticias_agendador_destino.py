@@ -27,6 +27,7 @@ Três coisas são cobradas aqui:
 from __future__ import annotations
 
 import io
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -232,6 +233,23 @@ def test_existe_tarefa_local_de_coleta_com_repeticao():
     assert "-m data_pipeline.cli_noticias" in texto
     assert "RepetitionInterval" in texto
     assert "New-TimeSpan -Minutes 30" in texto
+
+
+def test_as_tarefas_registradas_rodam_no_checkout_de_publicacao():
+    """Na pasta de trabalho, correção mesclada na main não chega à coleta.
+
+    Foi o que manteve o Yahoo quebrado de 07/12 a 24/12/2026: o endereço já
+    estava certo na main, e a tarefa rodava o código de uma branch antiga.
+    """
+    texto = _texto(TAREFAS)
+    assert "[string]$Diretorio = $RepositorioPublicacao" in texto
+
+    # Cada chamada vai do nome até a linha em branco seguinte.
+    chamadas = re.findall(r"^Registrar-Tarefa -Nome (?:.+\n)+", texto, re.M)
+    coleta = [c for c in chamadas if "data_pipeline.cli_noticias" in c]
+    assert len(coleta) == 1
+    for chamada in chamadas:
+        assert "-Diretorio $RepositorioPublicacao" in chamada, chamada
 
 
 def test_a_tarefa_local_nao_usa_a_duracao_maxima():
