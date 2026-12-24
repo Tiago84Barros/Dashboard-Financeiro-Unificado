@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import mundo from "./mundo.json"
 import {
-  arco, caracteres, empresasEscolhidas, espalhar, lerMascara, ligacoesDaCarteira, ligacoesPorSetor,
+  arco, caracteres, empresasEscolhidas, espalhar, juntarDados, lerMascara, ligacoesDaCarteira, ligacoesPorSetor,
   posicao, segmentos, todasAsEmpresas,
 } from "./geometria"
 import type { DadoGlobo } from "./geometria"
@@ -13,6 +13,25 @@ const dado: DadoGlobo = {
              ["DDD3", "Empresa D", 1, 0]],
   sem_lugar: ["ZZZ3"],
 }
+test("juntar mercados mantém cada empresa no seu lugar e no seu setor", () => {
+  const outro: DadoGlobo = {
+    disponivel: true, gerado_em: "2025-12-31", fonte: "outra", lugares: [["Gama", 5, 6]], setores: ["Logística"],
+    empresas: [["EEE11", "Fundo E", 0, 0], ["FFF11", "Fundo F", -1, 0]], sem_lugar: ["YYY11"],
+  }
+  const junto = juntarDados([dado, outro])
+  expect(junto.fonte).toBe("teste · outra")
+  expect(junto.gerado_em).toBe("2025-12-31")
+  expect(junto.sem_lugar).toEqual(["ZZZ3", "YYY11"])
+  const de = (t: string) => {
+    const e = junto.empresas.find((x) => x[0] === t)!
+    return [junto.setores[e[2]] ?? null, junto.lugares[e[3]][0]]
+  }
+  expect(de("BBB3")).toEqual(["Energia", "Beta"])
+  expect(de("EEE11")).toEqual(["Logística", "Gama"])
+  expect(de("FFF11")).toEqual([null, "Gama"])
+  expect(dado.empresas).toHaveLength(4)
+})
+
 const tamanho = (v: number[]) => Math.hypot(...v)
 
 test("posição: norte para cima, longitude zero de frente, leste à direita", () => {

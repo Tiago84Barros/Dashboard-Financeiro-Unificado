@@ -34,6 +34,13 @@ const cheio: RecomendacoesPg = {
 }
 
 describe("Recomendacoes", () => {
+  it("põe o logo da composição no card; sem logo ficam as letras", () => {
+    render(<Recomendacoes r={cheio} aoTrocarAlvo={() => {}} logos={new Map([["AAAA3", "https://exemplo.invalid/AAAA3.png"]])} />)
+    expect(screen.getByTestId("rec-AAAA3").querySelector("img")).toHaveAttribute("src", "https://exemplo.invalid/AAAA3.png")
+    expect(screen.getByTestId("rec-CCCC11").querySelector("img")).toBeNull()
+    expect(screen.getByTestId("rec-CCCC11")).toHaveTextContent("CCCC")
+  })
+
   it("mostra título, legenda, resumo, cartão de não calibrado e os cards na ordem da API", () => {
     render(<Recomendacoes r={cheio} aoTrocarAlvo={() => {}} />)
     expect(screen.getByRole("heading", { name: cheio.titulo })).toBeInTheDocument()

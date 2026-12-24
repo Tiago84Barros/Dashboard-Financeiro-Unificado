@@ -8,7 +8,7 @@ import { arco, caracteres, lerMascara, posicao, segmentos } from "./geometria"
 import type { Ligacao, Ponto } from "./geometria"
 import mundo from "./mundo.json"
 
-export type Pais = "eua" | "brasil"
+export type Pais = "eua" | "brasil" | "americas"
 export type Ritmo = "ocioso" | "rodando" | "pronto"
 export interface Cores { terra: string; ponto: string; escolhida: string; esfera: string; escuro: boolean }
 export interface Alvo { ponto: Ponto; x: number; y: number; largura: number }
@@ -16,6 +16,7 @@ export interface Alvo { ponto: Ponto; x: number; y: number; largura: number }
 const VISTA: Record<Pais, { lat: number; lon: number; distancia: number }> = {
   eua: { lat: 34, lon: -96, distancia: 3.45 },
   brasil: { lat: -15, lon: -50, distancia: 3.4 },
+  americas: { lat: 10, lon: -74, distancia: 3.8 },
 }
 const GRAU = Math.PI / 180
 const CAMPO = 36
@@ -155,13 +156,15 @@ export function criarCena(
   globo.add(esfera)
 
   const terra = lerMascara(mundo.terra)
-  const casa = lerMascara(pais === "eua" ? mundo.eua : mundo.brasil)
+  const casas = [
+    ...(pais === "brasil" ? [] : [lerMascara(mundo.eua)]), ...(pais === "eua" ? [] : [lerMascara(mundo.brasil)]),
+  ]
   const letras = caracteres(terra)
   const gLetras = new BufferGeometry()
   gLetras.setAttribute("position", numeros(letras.flatMap((p) => posicao(p.lat, p.lon)), 3))
   gLetras.setAttribute("coluna", numeros(letras.map((p) => p.coluna), 1))
   gLetras.setAttribute("semente", numeros(letras.map((_, i) => i % 997), 1))
-  gLetras.setAttribute("pais", numeros(letras.map((p) => (casa(p.lat, p.lon) ? 1 : 0)), 1))
+  gLetras.setAttribute("pais", numeros(letras.map((p) => (casas.some((c) => c(p.lat, p.lon)) ? 1 : 0)), 1))
   const atlas = atlasDeLetras()
   const mLetras = new ShaderMaterial({
     uniforms: { tempo, escala, claro, cor: corTerra, letras: { value: atlas } },
@@ -171,7 +174,8 @@ export function criarCena(
 
   const linhas = ([
     [mundo.contornos, 0.35],
-    [pais === "eua" ? mundo.divisas_eua : mundo.divisas_brasil, 0.3],
+    ...(pais === "brasil" ? [] : [[mundo.divisas_eua, 0.3]]),
+    ...(pais === "eua" ? [] : [[mundo.divisas_brasil, 0.3]]),
   ] as [number[][], number][]).map(([traco, opacity]) => {
     const g = new BufferGeometry()
     g.setAttribute("position", new BufferAttribute(segmentos(traco, mundo.escala, 0.996), 3))

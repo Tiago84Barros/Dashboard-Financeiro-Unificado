@@ -52,3 +52,30 @@ test.each([[{ disponivel: false }, 200], [{ detail: "x" }, 500]])("sem dado não
   await new Promise((r) => setTimeout(r, 20))
   expect(container).toBeEmptyDOMElement()
 })
+
+const doMercado = (ticker: string, fonte: string) => ({
+  ...DADO, fonte, empresas: [[ticker, ticker, 0, 0]], sem_lugar: [],
+})
+const porRota = (rotas: Record<string, unknown>) => vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+  const corpo = rotas[String(u).split("/").pop()!]
+  return new Response(JSON.stringify(corpo ?? {}), { status: corpo ? 200 : 500 })
+}))
+
+test("global junta os três mercados", async () => {
+  com3d()
+  porRota({ eua: doMercado("AAA", "Fonte E"), b3: doMercado("BBB3", "Fonte B"), fiis: doMercado("CCC11", "Fonte F") })
+  render(<GloboEmpresas mercado="global" fase="pronto"
+                        selecionadas={["AAA", "BBB3", "CCC11", "ZZZ9"].map((ticker) => ({ ticker, peso: null }))} />)
+  expect(await screen.findByText("pronto true 3")).toBeInTheDocument()
+  expect(screen.getByText(/Fora do globo, sem lugar conhecido: ZZZ9/)).toBeInTheDocument()
+  expect(screen.getByText("Fonte: Fonte E · Fonte B · Fonte F")).toBeInTheDocument()
+  expect(screen.queryByText(/Não carregaram/)).toBeNull()
+})
+
+test("global com um mercado fora do ar mostra os outros e diz qual faltou", async () => {
+  com3d()
+  porRota({ eua: doMercado("AAA", "Fonte E"), b3: { disponivel: false } })
+  render(<GloboEmpresas mercado="global" fase="rodando" />)
+  expect(await screen.findByText("rodando false 1")).toBeInTheDocument()
+  expect(screen.getByText(/Não carregaram os lugares de Empresas B3 e FIIs\./)).toBeInTheDocument()
+})

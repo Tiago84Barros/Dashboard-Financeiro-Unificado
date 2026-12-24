@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "23/12/2026",
+  "data_mapa": "24/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -2863,6 +2863,12 @@
       "so_admin": false,
       "filhos": [
         {
+          "nome": "Globo dos lugares",
+          "resumo": "Globo 3D com o lugar das empresas e dos fundos.",
+          "explicacao": "Só na versão web. Aparece logo que a tela abre, enquanto os dados carregam. Um globo que gira com o mouse ou o dedo mostra a sede de cada empresa e o estado onde cada fundo tem mais imóveis; com a carteira carregada, ficam só os ativos dela. Quem não tem lugar conhecido fica fora e é contado. É ilustração: não entra em nenhuma nota nem peso.",
+          "so_admin": false
+        },
+        {
           "nome": "Alocação-alvo por classe",
           "resumo": "Quanto você quer em cada tipo de investimento",
           "explicacao": "Formulário com a porcentagem desejada para Empresas B3, Empresas Americanas e FIIs, a fatia em renda fixa e, se quiser, o patrimônio total em reais. Clique em Salvar alocação. Abre sozinho quando ainda não há alvo; sem ele, a tela pede para defini-lo e não mostra o resto.",
@@ -2943,7 +2949,7 @@
         {
           "nome": "Papel estratégico por ativo",
           "resumo": "Para que serve cada ativo na carteira",
-          "explicacao": "Classifica cada ativo em papéis como geração de renda, crescimento, proteção contra inflação, hedge cambial ou redução de volatilidade. Mostra quantos ativos há em cada papel, alerta os que ficaram sem papel e traz um cartão por ativo, agrupado por classe.",
+          "explicacao": "Classifica cada ativo em papéis como geração de renda, crescimento, proteção contra inflação, hedge cambial ou redução de volatilidade. Mostra quantos ativos há em cada papel, alerta os que ficaram sem papel e traz um cartão por ativo, agrupado por classe. Na web, cada cartão traz o logo do ativo.",
           "so_admin": false
         },
         {
@@ -2973,7 +2979,7 @@
             {
               "nome": "Como o score vira retorno esperado",
               "resumo": "Explicação da conta, para os curiosos",
-              "explicacao": "Seção que abre ao clicar, com a explicação de como a nota de cada ativo vira um retorno esperado.",
+              "explicacao": "Só na versão Streamlit. Seção que abre ao clicar, com a explicação de como a nota de cada ativo vira um retorno esperado.",
               "so_admin": false
             },
             {
@@ -3005,7 +3011,7 @@
             {
               "nome": "Cartões de recomendação",
               "resumo": "Uma sugestão detalhada por ativo",
-              "explicacao": "Um cartão por ativo, em duas colunas, com a ação sugerida, o peso atual e o custo estimado da mudança.",
+              "explicacao": "Um cartão por ativo, em duas colunas, com a ação sugerida, o peso atual e o custo estimado da mudança. Na web, cada cartão traz o logo do ativo.",
               "so_admin": false
             }
           ]

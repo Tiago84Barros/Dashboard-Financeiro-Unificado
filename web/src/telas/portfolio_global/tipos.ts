@@ -5,7 +5,10 @@ import type { PontoTempo, SerieTempo } from "@/kit/GraficoLinhasTempo"
 
 export interface CartaoPg { id: string; titulo: string; valor: string; cor: string; detalhe?: string | null; ajuda?: string }
 
-export interface AtivoPg { symbol: string; peso: string; apoio: string; logo: string | null }
+export interface AtivoPg { symbol: string; peso: string; peso_num: number | null; apoio: string; logo: string | null }
+/** Logo por código do ativo, tirado da composição. */
+export type Logos = Map<string, string | null>
+
 export interface ClassePg { id: string; titulo: string; ativos: AtivoPg[] }
 /** Linha de "Por setor"/"Por país": `peso` em % (0–100), arredondado na API. */
 export interface LinhaDimensao { rotulo: string | null; peso: number | null; n_ativos: number }

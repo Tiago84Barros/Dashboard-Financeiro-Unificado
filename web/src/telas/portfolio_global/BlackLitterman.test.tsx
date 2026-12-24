@@ -61,7 +61,7 @@ describe("BlackLitterman", () => {
     render(<BlackLitterman bl={bl} />)
     expect(screen.getByRole("heading", { name: "Alocação Black-Litterman" })).toBeInTheDocument()
     expect(screen.queryByText("equilíbrio")).not.toBeInTheDocument()
-    expect(screen.getByText("Resultado teórico.")).toBeInTheDocument()
+    expect(screen.getByText("Resultado teórico do modelo: não é ordem de compra.")).toBeInTheDocument()
     const delta = screen.getByTestId("kpi-bl-parametros-delta")
     expect(delta).toHaveTextContent("2,50")
     expect(delta.parentElement).toHaveAttribute("title", "ajuda δ")
@@ -79,18 +79,16 @@ describe("BlackLitterman", () => {
     expect(within(tabela).getByRole("columnheader", { name: /BL − meta \(pp\)/ })).toBeInTheDocument()
     const classe = screen.getByRole("table", { name: "Pesos por classe" })
     expect(classe).toHaveTextContent("Real (ativos do modelo)")
-    expect(screen.getByText("Real só com os ativos do modelo.")).toBeInTheDocument()
+    expect(screen.getByTitle("Real só com os ativos do modelo.")).toContainElement(classe)
   })
 
-  it("fronteira com legenda dos marcadores, nota e o 'como o score' recolhido", () => {
+  it("fronteira com legenda dos marcadores; o método fica fora da tela", () => {
     render(<BlackLitterman bl={bl} />)
     expect(screen.getByRole("img", { name: "Fronteira (teórica)" })).toBeInTheDocument()
     const marcas = screen.getAllByTestId("marcador-fronteira")
     expect(marcas.map((m) => m.textContent)).toEqual(["◆ Meta (12,0%; 3,0%)", "◆ Black-Litterman (13,0%; 3,5%)"])
-    expect(screen.getByText("A fronteira é teórica.")).toBeInTheDocument()
-    const resumo = screen.getByText("Como o score vira retorno esperado")
-    expect(resumo.closest("details")).not.toHaveAttribute("open")
-    expect(screen.getByText("z").tagName).toBe("CODE")
+    expect(screen.getByTitle("A fronteira é teórica.")).toBeInTheDocument()
+    expect(screen.queryByText("Como o score vira retorno esperado")).toBeNull()
   })
 
   it("benchmark: pesos, cartões com o tom do delta, gráfico e nota", () => {

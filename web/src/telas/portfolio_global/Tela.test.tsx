@@ -85,8 +85,8 @@ const cheio: PortfolioGlobal = {
       classes: [{
         id: "b3", titulo: "Empresas B3 · 50.0% do patrimônio · 2 ativos",
         ativos: [
-          { symbol: "AAAA3", peso: "30,00%", apoio: "Alfa SA · Empresas B3 · Financeiro · R$ 30.000", logo: "https://exemplo.invalid/AAAA3.png" },
-          { symbol: "BBBB4", peso: "20,00%", apoio: "Beta SA · Empresas B3 · Outros · R$ 20.000", logo: null },
+          { symbol: "AAAA3", peso: "30,00%", peso_num: 0.3, apoio: "Alfa SA · Empresas B3 · Financeiro · R$ 30.000", logo: "https://exemplo.invalid/AAAA3.png" },
+          { symbol: "BBBB4", peso: "20,00%", peso_num: 0.2, apoio: "Beta SA · Empresas B3 · Outros · R$ 20.000", logo: null },
         ],
       }],
       setores: [{ rotulo: "Financeiro", peso: 30, n_ativos: 1 }, { rotulo: "Outros", peso: 20, n_ativos: 1 }],
@@ -106,7 +106,8 @@ describe("TelaPortfolioGlobal", () => {
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByRole("heading", { name: "🌐 Portfólio Global" })).toBeInTheDocument()
     expect(chamadas().filter(u => u.pathname === "/api/portfolio-global")).toHaveLength(1)
-    expect(screen.getByText("Na web, esta tela só lê.")).toBeInTheDocument()
+    expect(screen.queryByText("Na web, esta tela só lê.")).toBeNull()
+    await screen.findByTestId("alocacao")
 
     const aloc = screen.getByTestId("alocacao")
     expect(aloc).toHaveTextContent("Empresas B3: 50,0%")
@@ -201,7 +202,7 @@ describe("TelaPortfolioGlobal", () => {
     expect(within(t).getByText("0,912")).toBeInTheDocument()
     expect(within(t).getByText("-0,031")).toBeInTheDocument()
     expect(within(t).getByText("⚠️ Não")).toBeInTheDocument()
-    expect(screen.getByText("por fator").tagName).toBe("STRONG")
+    expect(screen.getByText(/pode ser só ruído da amostra/)).toBeInTheDocument()
   })
 
   it("risco e papéis: cartões, aviso de sem papel e cards por classe", async () => {
@@ -346,6 +347,7 @@ describe("TelaPortfolioGlobal", () => {
     render(<TelaPortfolioGlobal />)
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar")
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "🌐 Portfólio Global" })).toBeInTheDocument()
   })
 
   it("plano de aporte: aparece no fim, busca a rota própria e guarda o valor confirmado", async () => {
