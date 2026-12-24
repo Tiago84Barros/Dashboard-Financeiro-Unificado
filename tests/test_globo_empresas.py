@@ -6,6 +6,7 @@ import pytest
 
 from api import globo_payload
 from scripts.gerar_globo_empresas import (
+    conferir,
     endereco_comercial,
     estado_principal,
     montar_mercado,
@@ -61,24 +62,42 @@ def test_lugares_tem_coordenada_valida(lugares):
     assert all(nome and -90 <= lat <= 90 and -180 <= lon <= 180 for nome, lat, lon in lugares.values())
 
 
-@pytest.mark.parametrize("mercado", ["eua", "b3", "fiis"])
-def test_arquivo_publicado_e_coerente(mercado):
-    dado = globo_payload.montar_globo(mercado)
-    assert dado["disponivel"] and dado["empresas"]
-    vistos = set()
-    for tickers, nome, setor, lugar, *_ in dado["empresas"]:
-        assert nome and 0 <= lugar < len(dado["lugares"]) and -1 <= setor < len(dado["setores"])
-        assert not vistos & set(tickers.split())
-        vistos |= set(tickers.split())
-    assert not vistos & set(dado["sem_lugar"])
+def _mercado(**muda) -> dict:
+    return {"fonte": "teste", "lugares": [["Lugar X", 1.0, 2.0], ["Delaware", 3.0, 4.0]], "setores": ["S"],
+            "empresas": [["AAA3 AAA4", "A", 0, 0], ["BBB3", "B", -1, 0]], "sem_lugar": ["CCC3"], **muda}
 
 
-def test_arquivo_publicado_nao_confunde_registro_legal_com_sede():
-    """Delaware e Nevada lideram em registro legal, nunca em sede."""
-    dado = globo_payload.montar_globo("eua")
-    nomes = [dado["lugares"][e[3]][0] for e in dado["empresas"]]
-    assert nomes.count("Delaware") < 0.02 * len(nomes)
-    assert nomes.count("Nevada") < 0.05 * len(nomes)
+def test_arquivo_coerente_e_aceito_e_servido(tmp_path, monkeypatch):
+    mercados = {"eua": _mercado(), "b3": _mercado(), "fiis": _mercado()}
+    conferir(mercados)
+    arquivo = tmp_path / "globo.json.gz"
+    arquivo.write_bytes(gzip.compress(json.dumps({"gerado_em": "2026-01-01", "mercados": mercados}).encode()))
+    monkeypatch.setattr(globo_payload, "ARQUIVO", arquivo)
+    for mercado in mercados:
+        dado = globo_payload.montar_globo(mercado)
+        assert dado["disponivel"] and dado["empresas"] == _mercado()["empresas"]
+
+
+@pytest.mark.parametrize("muda", [
+    {"empresas": []},
+    {"empresas": [["AAA3", "A", 0, 9]]},
+    {"empresas": [["AAA3", "A", 7, 0]]},
+    {"empresas": [["AAA3", "", 0, 0]]},
+    {"empresas": [["AAA3", "A", 0, 0], ["AAA3", "B", 0, 0]]},
+    {"sem_lugar": ["BBB3"]},
+])
+def test_arquivo_incoerente_nao_e_publicado(muda):
+    with pytest.raises(ValueError):
+        conferir({"b3": _mercado(**muda)})
+
+
+def test_registro_legal_no_lugar_da_sede_nao_e_publicado():
+    """Delaware lidera em registro legal, nunca em sede; na B3 o teto não vale."""
+    empresas = [[f"T{i}", f"Empresa {i}", 0, 1 if i < 3 else 0] for i in range(100)]
+    with pytest.raises(ValueError, match="Delaware"):
+        conferir({"eua": _mercado(empresas=empresas)})
+    conferir({"b3": _mercado(empresas=empresas)})
+    conferir({"eua": _mercado(empresas=empresas[2:])})
 
 
 def test_arquivo_ausente_ou_quebrado_nao_derruba(tmp_path, monkeypatch):

@@ -94,6 +94,33 @@ def montar_mercado(fonte: str, empresas: list[dict]) -> dict:
             "setores": list(setores), "empresas": linhas, "sem_lugar": sorted(fora)}
 
 
+#: Estados que lideram em registro legal, com a fatia máxima plausível como SEDE.
+TETO_DE_SEDE = {"Delaware": 0.02, "Nevada": 0.05}
+
+
+def conferir(mercados: dict) -> None:
+    """Recusa publicar arquivo incoerente ou com registro legal no lugar da sede."""
+    for chave, m in mercados.items():
+        if not m["empresas"]:
+            raise ValueError(f"{chave}: nenhuma empresa com lugar")
+        vistos: set[str] = set()
+        for tickers, nome, setor, lugar, *_ in m["empresas"]:
+            codigos = set(tickers.split())
+            if not (nome and 0 <= lugar < len(m["lugares"]) and -1 <= setor < len(m["setores"])):
+                raise ValueError(f"{chave}: linha incoerente em {tickers}")
+            if codigos & vistos:
+                raise ValueError(f"{chave}: código repetido em {tickers}")
+            vistos |= codigos
+        if vistos & set(m["sem_lugar"]):
+            raise ValueError(f"{chave}: código com lugar e sem lugar ao mesmo tempo")
+    if "eua" in mercados:
+        m = mercados["eua"]
+        nomes = Counter(m["lugares"][e[3]][0] for e in m["empresas"])
+        for estado, teto in TETO_DE_SEDE.items():
+            if nomes[estado] > teto * len(m["empresas"]):
+                raise ValueError(f"eua: {estado} com {nomes[estado]} sedes; parece registro legal")
+
+
 # ------------------------------------------------------------------------ fontes
 def _baixar(url: str, tentativas: int = 3) -> bytes:
     for vez in range(tentativas):
@@ -263,6 +290,7 @@ def main() -> None:
               f" {len(m['setores'])} setores")
         maiores = Counter(m["lugares"][e[3]][0] for e in m["empresas"]).most_common(6)
         print("  maiores:", maiores)
+    conferir(mercados)
     corpo = {"gerado_em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "mercados": mercados}
     DESTINO.write_bytes(gzip.compress(
         json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), mtime=0))
