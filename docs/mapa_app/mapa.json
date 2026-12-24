@@ -1409,7 +1409,7 @@
             {
               "nome": "Ações · Fundos imobiliários · Internacional · Outros ativos",
               "resumo": "Uma caixa por ativo: a ação sugerida e por quê",
-              "explicacao": "Cada ativo vira uma caixa recolhida com um título do tipo 'BBAS3 · pesa 8,5% (ideal 2,3%) · Rebalancear' (quanto pesa hoje, o peso ideal e o que fazer). Abrindo, aparece a análise resumida daquele ativo.",
+              "explicacao": "Cada ativo vira uma caixa recolhida com um título do tipo 'BBAS3 · pesa 8,5% (ideal 2,3%) · Rebalancear' (quanto pesa hoje, o peso ideal e o que fazer). Abrindo, aparece a análise resumida daquele ativo. Na versão web, a lista é um gráfico: barra com o peso de hoje, traço no ideal e sinais ▲ ● ▼ para saúde, preço e bolsa. Abrindo o ativo, os números aparecem em barras e os textos ficam em botões (Entenda a sugestão, Empresas parecidas, Notícias, Documentos, Economia).",
               "so_admin": false,
               "filhos": [
                 {

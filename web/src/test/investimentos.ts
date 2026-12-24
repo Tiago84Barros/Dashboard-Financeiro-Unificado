@@ -773,8 +773,8 @@ export const confrontoFixture: InteligenciaPayload["confronto"] = {
   nota_qualidade: "Qualidade de 1 (frágil) a 3 (forte).",
   qualidade_por_classe: [{ rotulo: "Ações", carteira: qIA("adequada", "2,0", "info"), modelo: qIA("sem leitura", null, "mudo") }],
   distribuicao: [
-    { rotulo: "Ações", real: "90,0%", modelo: "60,0%", estrategia: "80,0%", diferenca: "+30,0 pp", acentuada: true },
-    { rotulo: "Renda fixa", real: "10,0%", modelo: "40,0%", estrategia: "20,0%", diferenca: "-30,0 pp", acentuada: false },
+    { rotulo: "Ações", valores: { real: 90, modelo: 60, estrategia: 80 }, real: "90,0%", modelo: "60,0%", estrategia: "80,0%", diferenca: "+30,0 pp", acentuada: true },
+    { rotulo: "Renda fixa", valores: { real: 10, modelo: 40, estrategia: 20 }, real: "10,0%", modelo: "40,0%", estrategia: "20,0%", diferenca: "-30,0 pp", acentuada: false },
   ],
   leituras: [{ chip: { rotulo: "Mudar", tom: "atencao" }, texto: "Ações acima do modelo." }],
   avisos: ["Um ativo sem leitura de qualidade."],
@@ -921,10 +921,14 @@ export const inteligenciaFixture: InteligenciaPayload = {
     cenario: { aviso: false, blocos: [
       { tipo: "titulo", texto: "Cenário de agora" },
       { tipo: "cenario", itens: [
-        { rotulo: "Juros", o_que_e: "Taxa básica", valor: "10,00%", tendencia: "queda", seta: "▼ caindo" },
+        { rotulo: "Juros", o_que_e: "Taxa básica", valor: "Selic em 10,00% ao ano.", destaque: { valor: "10,00% ao ano", compara: "era 12,00% em 2025" }, tendencia: "queda", seta: "▼ caindo" },
         { rotulo: "Inflação", o_que_e: null, valor: null, tendencia: null, seta: null },
       ] },
     ] },
+    panorama: [
+      { chave: "renda_fixa", rotulo: "Renda fixa", peso: 10, peso_texto: "10,0%", reserva: null, reserva_texto: null, alvo: 20, alvo_texto: "20,0%" },
+      { chave: "acoes", rotulo: "Ações", peso: 90, peso_texto: "90,0%", reserva: null, reserva_texto: null, alvo: null, alvo_texto: null },
+    ],
     grupos: [
       { chave: "renda_fixa", rotulo: "Renda fixa", icone: "🏦", valor: "R$ 1.000,00", peso: "10,0%",
         meta: "meta da renda fixa: 20,0%", lista: true, vazio: null, ativos: [],
@@ -935,16 +939,32 @@ export const inteligenciaFixture: InteligenciaPayload = {
           posicao: [
             { rotulo: "Hoje", valor: "90,0%", detalhe: "R$ 9.000,00", acao: false },
             { rotulo: "Alvo", valor: "80,0%", detalhe: "", acao: false },
-            { rotulo: "Diferença", valor: "+10,0 p.p.", detalhe: "", acao: false },
             { rotulo: "O que fazer", valor: "Manter", detalhe: "sem pressa", acao: true },
+            { rotulo: "Certeza", valor: "Média", detalhe: "sinais mistos", acao: false },
           ],
+          visual: {
+            peso: 90, ideal: 80, limite: null, certeza: 2,
+            porque: ["A empresa segue dentro do esperado."], pratica: ["Não precisa vender."],
+            dimensoes: [
+              { chave: "qualidade", rotulo: "Saúde da empresa", leitura: "Boa", tom: "bom", sem_dado: false, favor: 2, contra: 1 },
+              { chave: "valuation", rotulo: "Preço", leitura: "Barato", tom: "bom", sem_dado: false, favor: 1, contra: 0 },
+              { chave: "mercado", rotulo: "Na bolsa e no noticiário", leitura: "Sem dados suficientes", tom: "mudo", sem_dado: true, favor: 0, contra: 0 },
+            ],
+            saude: [
+              { chave: "crescimento_lucro", rotulo: "Lucro: variação", valor: -20, texto: "-20,0%", referencia: "2025" },
+              { chave: "roe", rotulo: "Retorno dos sócios (ROE)", valor: 20, texto: "20,0%", referencia: null },
+            ],
+            preco: [{ chave: "p_l", rotulo: "Preço ÷ lucro (P/L)", ativo: { valor: 10, texto: "10,00x" }, historico: { valor: 20, texto: "20,00x" }, pares: null }],
+            mercado: [{ chave: "retorno_12m", rotulo: "Rendeu em 12 meses", ativo: { valor: -10, texto: "-10,0%" }, historico: null, pares: { valor: 10, texto: "10,0%" } }],
+            noticias: { positivas: 1, neutras: 0, negativas: 2 },
+          },
           cartoes: [
-            { aviso: false, blocos: [
+            { aviso: false, id: "explicacao", blocos: [
               { tipo: "titulo", texto: "Em poucas palavras" },
               { tipo: "paragrafos", itens: ["A empresa segue dentro do esperado."], lead: true },
               { tipo: "pesos", itens: [{ rotulo: "A favor", texto: "Lucro estável" }, { rotulo: "Contra", texto: "Dívida alta" }] },
             ] },
-            { aviso: false, blocos: [
+            { aviso: false, id: "pares", blocos: [
               { tipo: "titulo", texto: "Como se compara com empresas parecidas" },
               { tipo: "legenda", itens: [{ ticker: "AAAA3", nome: null, ativo: true }, { ticker: "BBBB4", nome: null, ativo: false }], tipico: "Típico dos pares" },
               { tipo: "metricas", comparar: true, itens: [{
@@ -953,7 +973,7 @@ export const inteligenciaFixture: InteligenciaPayload = {
                 pontos: [{ ticker: "AAAA3", texto: "10,0", posicao: 40, eh_ativo: true }, { ticker: "BBBB4", texto: "12,0", posicao: 60, eh_ativo: false }],
               }] },
             ] },
-            { aviso: false, blocos: [
+            { aviso: false, id: "noticias", blocos: [
               { tipo: "titulo", texto: "Notícias" },
               { tipo: "manchetes", itens: [
                 { meta: "01/01 · Fonte A", titulo: "Manchete com link", url: "https://exemplo.test/a" },

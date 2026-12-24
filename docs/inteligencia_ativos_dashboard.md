@@ -172,6 +172,28 @@ Dados em `core/inteligencia_ativos/resumida.py` (puro, só reagrupa o que
 Os cartões antigos da grade "Ativos" (`tela_painel.render_cards`) saíram da
 tela; a função continua no módulo.
 
+## Gráficos na web (24/12/2026)
+
+Pedido do usuário: a aba da web tinha texto demais. O que é número virou
+gráfico ou estatística; as frases que não viram número continuam, em botões.
+O Streamlit legado não mudou.
+
+- **Dados**: `core/inteligencia_ativos_visual.py` entrega como número o que a
+  análise já calculou (campo `visual` de cada ativo, `panorama` da página,
+  `destaque` das variáveis da economia, `valores` da distribuição por classe).
+  Nenhuma regra nova; dado ausente fica `None` ou fora da lista.
+- **Desenho**: `web/src/telas/investimentos/InteligenciaVisual.tsx`.
+- **Topo**: cada classe contra a meta (a reserva é parte da barra da renda
+  fixa) e quantos ativos pedem cada ação.
+- **Lista de ativos**: barra = peso hoje, traço = ideal, na mesma escala dentro
+  do grupo; ▲ ● ▼ para saúde, preço e bolsa; "–" é falta de dado.
+- **Ativo aberto**: motivo e prática em texto; fundamentos em %, preço contra
+  a mediana do histórico e dos pares, retorno contra os pares e tom das
+  notícias em barras. Os fundamentos mostram o período do dado e a barra é
+  cortada em 100% (o número escrito é o real).
+- **Saber mais**: um botão por assunto, um aberto por vez. "Vale conferir" vem
+  primeiro, na cor de alerta.
+
 ## Cenário lido dos dados
 
 Desde 30/09/2026 o cenário não é perguntado ao usuário: havia dado
