@@ -791,3 +791,13 @@ def test_fluxo_dossie_usa_o_gerador_do_dossie_por_padrao(monkeypatch):
     monkeypatch.setattr(fluxo.veredito, "com_aviso", lambda r, p: r)
     monkeypatch.setattr(fluxo, "aviso_ancoragem", lambda *a: None)
     assert fluxo.dossie("fiis", "CTX", {}) == ("padrão", None)
+
+
+@pytest.mark.parametrize("classe", ["geral", "fiis"])
+def test_get_leva_o_aviso_da_ia_gratuita(chat_classe, banco, monkeypatch, classe):
+    from core import llm_b3
+    monkeypatch.setattr(llm_b3, "aviso_ia_gratuita", lambda: "AVISO")
+    corpo = cliente.get(f"/api/chat/carteira/{classe}").json()
+    assert corpo["disponivel"] is True and corpo["aviso_ia"] == "AVISO"
+    monkeypatch.setattr(cp, "_llm_disponivel", lambda: False)
+    assert cliente.get(f"/api/chat/carteira/{classe}").json()["aviso_ia"] is None

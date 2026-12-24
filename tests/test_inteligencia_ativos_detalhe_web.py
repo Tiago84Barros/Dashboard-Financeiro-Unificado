@@ -232,6 +232,12 @@ def test_sem_ativos_nao_ha_analise_detalhada():
     ctx = _ctx(CARTEIRA)
     assert det.analise_detalhada(_analises(), _ref(), None, ctx,
                                  llm=True)["fit_ia"]["disponivel"] is True
+    # O aviso da IA gratuita acompanha o botão: sem botão, sem aviso.
+    assert fit["aviso_ia"] is None
+    assert det.analise_detalhada(_analises(), _ref(), None, ctx, llm=True,
+                                 aviso_ia="AVISO")["fit_ia"]["aviso_ia"] == "AVISO"
+    assert det.analise_detalhada(_analises(), _ref(), None, llm=True,
+                                 aviso_ia="AVISO")["fit_ia"]["aviso_ia"] is None
     ia = d["relatorios_ia"]
     assert ia["titulo"] == det.TITULO_RELATORIOS_IA
     assert ia["botao"] == det.BOTAO_RELATORIOS_IA and ia["disponivel"] is False

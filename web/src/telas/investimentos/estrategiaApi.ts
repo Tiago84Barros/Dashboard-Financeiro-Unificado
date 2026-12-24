@@ -26,6 +26,8 @@ export interface MensagemEstrategia {
 
 export interface EntrevistaEstrategia {
   llm_disponivel: boolean
+  /** O que a pessoa conta pode ir a uma IA gratuita; null quando não vai. */
+  aviso_ia?: string | null
   mensagens: MensagemEstrategia[]
   turnos: number
   max_turnos: number

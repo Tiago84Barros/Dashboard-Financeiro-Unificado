@@ -210,6 +210,7 @@ def rodada(monkeypatch, tmp_path):
     # estado da produção e o acervo de verdade (achado do Codex no PR #700). A
     # rota dos bancos tem teste próprio, com engines injetadas.
     monkeypatch.setattr(sv, "noticias_do_acervo", lambda: None)
+    monkeypatch.setattr(sv, "execucoes_open_finance", lambda: None)
     enviados = []
     import scripts.notificar as notif
     monkeypatch.setattr(notif, "notificar",
@@ -429,3 +430,68 @@ def test_vitrine_com_artefato_pendente_diz_que_nao_chegou_a_main():
     assert [p.chave for p in problemas] == ["vitrine:fii_selection"]
     assert "não chegou à main" in problemas[0].texto
     assert "falhou" not in problemas[0].texto
+
+
+def test_rodada_so_do_open_finance_nao_toca_na_memoria_do_resto(rodada, monkeypatch):
+    sv, estado, memoria, enviados = rodada
+    antes = {"avisos": {"vitrine:x": {"assinatura": "a", "avisado_em": AGORA.isoformat()}},
+             "github": {"falhando_desde": None}, "ultima_rodada": "2026-01-01T00:00:00+00:00"}
+    memoria.write_text(json.dumps(antes), encoding="utf-8")
+    monkeypatch.setattr(sv, "_gh", lambda: pytest.fail("a rodada leve não consulta o GitHub"))
+    monkeypatch.setattr(sv, "execucoes_open_finance", lambda: [{
+        "carga": "rico", "executada_em": AGORA, "status": "erro", "erro": "pluggy_http_404",
+        "contagens": None, "banco_atualizado_em": None}])
+    for _ in range(2):  # a segunda rodada não repete o aviso
+        sv.vigiar(estado_publicacao=estado, memoria_path=memoria, agora=AGORA,
+                  saida=lambda _: None, so_open_finance=True)
+    assert len(enviados) == 1 and "Open Finance (Rico)" in enviados[0][1]
+    depois = json.loads(memoria.read_text(encoding="utf-8"))
+    assert depois["avisos"]["vitrine:x"] == antes["avisos"]["vitrine:x"]
+    assert {k: depois[k] for k in ("github", "ultima_rodada")} == {
+        k: antes[k] for k in ("github", "ultima_rodada")}
+
+
+_ERRO_RICO = [{"carga": "rico", "executada_em": AGORA, "status": "erro",
+               "erro": "pluggy_http_404", "contagens": None, "banco_atualizado_em": None}]
+
+
+def test_rodadas_simultaneas_nao_perdem_o_aviso_uma_da_outra(rodada, monkeypatch):
+    """A completa começa enquanto a da manhã espera o Telegram (Codex, PR #1039)."""
+    import threading
+
+    import scripts.notificar as notif
+
+    sv, estado, memoria, _enviados = rodada
+    monkeypatch.setattr(sv, "execucoes_open_finance", lambda: _ERRO_RICO)
+    completa = threading.Thread(target=lambda: sv.vigiar(
+        estado_publicacao=estado, memoria_path=memoria, agora=AGORA, saida=lambda _l: None))
+    textos = []
+
+    def notificar(texto, assunto=None):
+        textos.append(texto)
+        if len(textos) == 1:
+            completa.start()
+            completa.join(timeout=2)
+        return True
+
+    monkeypatch.setattr(notif, "notificar", notificar)
+    sv.vigiar(estado_publicacao=estado, memoria_path=memoria, agora=AGORA,
+              saida=lambda _l: None, so_open_finance=True)
+    completa.join(timeout=20)
+    assert not completa.is_alive()
+    avisos = json.loads(memoria.read_text(encoding="utf-8"))["avisos"]
+    assert {"open_finance:Open Finance (Rico)", "vitrine:fii_selection",
+            "workflow:a.yml"} <= set(avisos)
+    assert sum("Open Finance (Rico)" in t for t in textos) == 1
+
+
+def test_memoria_ocupada_nao_avisa_nem_grava(rodada, monkeypatch):
+    sv, estado, memoria, enviados = rodada
+    monkeypatch.setattr(sv, "ESPERA_MEMORIA_S", 0)
+    linhas = []
+    with sv._memoria_exclusiva(memoria) as minha:
+        assert minha
+        sv.vigiar(estado_publicacao=estado, memoria_path=memoria, agora=AGORA,
+                  saida=linhas.append)
+    assert enviados == [] and not memoria.exists()
+    assert any("outra rodada" in linha for linha in linhas)

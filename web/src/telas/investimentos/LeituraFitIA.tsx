@@ -94,6 +94,7 @@ export function LeituraFitIA({ ticker, versao, b, aviso, leitura, aoLer }: Props
             {leitura ? b.botao_de_novo : b.botao}
           </button>
         )}
+      {versao && b.aviso_ia && <p className="text-xs" style={suave}>{b.aviso_ia}</p>}
       {rodando && <p role="status" className="text-sm" style={suave}>⏳ {b.espera}</p>}
       {erro && <p role="alert" className="text-sm" style={{ color: "var(--cor-alerta)" }}>{erro}</p>}
       {avisoAtual && <AvisoCenario c={avisoAtual} />}

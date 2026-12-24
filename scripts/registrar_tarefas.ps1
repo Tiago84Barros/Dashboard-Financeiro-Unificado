@@ -95,6 +95,18 @@ Registrar-Tarefa -Nome "DFU - Atualizar vitrines" `
     -Diretorio $RepositorioPublicacao `
     -Argumentos "`"$RepositorioPublicacao\scripts\atualizar_vitrines.py`""
 
+# --- Vigia do Open Finance ----------------------------------------------------
+# A carga do Open Finance roda no Supabase as 0h30. O vigia completo so roda no
+# fim da publicacao da noite, quase um dia depois; esta rodada leve confere so
+# as conexoes e avisa no Telegram de manha. Mesma memoria, entao nao repete.
+$manha = New-ScheduledTaskTrigger -Daily -At "08:10"
+Registrar-Tarefa -Nome "DFU - Vigia Open Finance" `
+    -Descricao ("Confere se a carga da noite do Open Finance rodou e se as " +
+                "conexoes estao ativas. Avisa no Telegram so quando ha problema.") `
+    -Gatilhos @($manha) `
+    -Diretorio $RepositorioPublicacao `
+    -Argumentos "`"$RepositorioPublicacao\scripts\vigia_automacoes.py`" --so-open-finance"
+
 # --- Coleta de noticias -------------------------------------------------------
 # Este e o agendador REAL da coleta, e ele mora aqui e nao no GitHub Actions.
 # O motivo e estrutural, o mesmo das vitrines: desde que o acervo passou a

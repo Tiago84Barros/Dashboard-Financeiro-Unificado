@@ -181,6 +181,23 @@ def _llm_disponivel() -> bool:
         return False
 
 
+def aviso_ia(disponivel: bool) -> str | None:
+    """Aviso da IA gratuita dos chats pessoais, só quando há IA para usar.
+
+    Se a conferência falha, o aviso vai assim mesmo: calar seria dizer que o
+    dado não vai à IA gratuita.
+    """
+    from core import llm_b3
+    if not disponivel:
+        return None
+    try:
+        with pedido_interativo():
+            return llm_b3.aviso_ia_gratuita()
+    except Exception as exc:  # noqa: BLE001
+        _avisar("Falha ao conferir a IA gratuita", exc)
+        return llm_b3.AVISO_IA_GRATUITA
+
+
 def _historico(chave: str, uid: str) -> tuple[list[dict[str, str]], list[dict[str, str]], bool]:
     """(conversa para a LLM, turnos pendentes, leitura deu certo)."""
     salvo, lido = _ler(chave, uid)
@@ -213,6 +230,7 @@ def montar_chat(classe: str) -> dict[str, Any]:
         },
         "lembradas": 0,
         "aviso_memoria": None,
+        "aviso_ia": None,
         "dossie": None if classe == "geral" else {
             "rotulo": fluxo.DOSSIE_BOTAO,
             "ajuda": fluxo.DOSSIE_LABEL.get(classe, ""),
@@ -223,6 +241,7 @@ def montar_chat(classe: str) -> dict[str, Any]:
     if not tickers:
         return base
     base["disponivel"] = _llm_disponivel()
+    base["aviso_ia"] = aviso_ia(base["disponivel"])
     historico, _, lido = _historico(fluxo.chave_da_conversa(classe, tickers), _dono())
     base["lembradas"] = len(historico)
     base["aviso_memoria"] = None if lido else fluxo.MEMORIA_INDISPONIVEL

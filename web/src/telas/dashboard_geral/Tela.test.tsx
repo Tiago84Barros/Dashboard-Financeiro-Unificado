@@ -44,6 +44,14 @@ describe("Tela: raio-x da carteira", () => {
     expect(screen.queryByText(/Valor Investido sem linha/)).not.toBeInTheDocument()
   })
 
+  it("mostra o alerta do Open Finance antes dos indicadores", async () => {
+    buscar.mockResolvedValue({ ...dashboardFixture, alertas_open_finance: ["Open Finance (Rico): reconecte."] })
+    render(<TelaDashboardGeral />)
+    const alerta = await screen.findByText(/Open Finance \(Rico\)/)
+    const kpis = screen.getByLabelText("Indicadores financeiros principais")
+    expect(alerta.compareDocumentPosition(kpis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it("com carteira, mostra o raio-x", async () => {
     buscar.mockResolvedValue(dashboardFixture)
     render(<TelaDashboardGeral />)

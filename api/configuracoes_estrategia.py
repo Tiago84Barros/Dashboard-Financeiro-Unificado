@@ -145,6 +145,8 @@ def _situacao(estado: repo.Estado) -> dict:
 
 
 def _entrevista(rascunho: repo.Registro) -> dict:
+    from api.chat_payload import aviso_ia
+
     disponivel = entrevista.llm_disponivel()
     historico = list(rascunho.entrevista)
     if not historico:
@@ -159,6 +161,7 @@ def _entrevista(rascunho: repo.Registro) -> dict:
                      type(exc).__name__)
     return {
         "llm_disponivel": disponivel,
+        "aviso_ia": aviso_ia(disponivel),
         "mensagens": [{"papel": m.get("role"), "texto": m.get("content", "")}
                       for m in historico],
         "turnos": turnos,

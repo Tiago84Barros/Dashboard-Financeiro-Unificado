@@ -14,7 +14,7 @@ gravavam essa ``resposta`` no histórico (``save_chat_history``). Três defeitos
 
 Aqui o detalhe vai para ``logger.error`` com o traceback, e a tela recebe só
 o motivo em categoria. A exceção de configuração que o próprio app escreve
-(``Nenhum provedor LLM configurado``, ``Só há provedor LLM gratuito``) é
+(``Nenhum provedor LLM configurado``) é
 acionável pelo usuário e sai como está.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ proteger_logger(logger)
 
 #: Mensagens do próprio app (core/llm_b3._chat_complete) que dizem ao usuário
 #: o que configurar: não têm dado de terceiro, então vão à tela inteiras.
-_DO_APP = ("Nenhum provedor LLM configurado", "Só há provedor LLM gratuito")
+_DO_APP = ("Nenhum provedor LLM configurado",)
 
 
 #: Prefixo do erro de ``core.llm_b3._chat_complete`` quando a cadeia inteira
@@ -43,7 +43,9 @@ _NOME_PROVEDOR = {"anthropic": "Claude", "openrouter": "OpenRouter",
 
 def _categoria(nome: str, texto: str) -> str | None:
     """Categoria curta de rede/cota/chave/modelo, ou None se não é nenhuma."""
-    if "timeout" in nome or "timed out" in texto or "timeout" in texto:
+    # "não respondeu em" é o prazo total do app (core/prazo.py).
+    if ("timeout" in nome or "timed out" in texto or "timeout" in texto
+            or "não respondeu em" in texto):
         return "demorou demais"
     if any(m in texto for m in ("429", "rate limit", "quota", "insufficient",
                                 "crédito", "credit", "billing", "usage limit")):

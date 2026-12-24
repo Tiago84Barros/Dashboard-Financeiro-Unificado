@@ -443,3 +443,12 @@ def test_view_monta_os_filtros_no_formato_que_a_api_reproduz():
                                       "categoria": "Todas", "tipo": "Todos", "texto": "",
                                       "parceladas": False, "valor_minimo": 0.0}):
         assert f'"{chave}"' in fonte
+
+
+def test_os_dois_chats_levam_o_aviso_da_ia_gratuita(chat, monkeypatch):
+    from core import llm_b3
+    monkeypatch.setattr(llm_b3, "aviso_ia_gratuita", lambda: "AVISO")
+    for rota in (f"/api/chat/controle-financeiro?ano={ANO}&mes={MES}",
+                 f"/api/chat/cartao-credito?{_query(ESCOLHAS[0])}"):
+        out = cliente.get(rota).json()
+        assert out["disponivel"] is True and out["aviso_ia"] == "AVISO"

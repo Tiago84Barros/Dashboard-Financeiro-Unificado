@@ -16,6 +16,7 @@ export function TelaDashboardGeral() {
       {(dados) => (
         <>
           <Cabecalho meta={dados.meta} />
+          <Avisos avisos={dados.alertas_open_finance} />
           <KpiGrid kpis={dados.kpis} meta={dados.meta} />
           {dados.leitura_mes && (
             <p className="mt-4 rounded-md border p-3 text-sm" style={{ borderColor: "var(--borda)", background: "var(--cartao)" }}>

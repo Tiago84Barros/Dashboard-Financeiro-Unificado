@@ -95,6 +95,7 @@ def montar_chat(conversa: str, versao: str) -> dict[str, Any]:
         "espera": fluxo_chat.ESPERA,
         "lembradas": 0,
         "aviso_memoria": None,
+        "aviso_ia": None,
     }
     mostrado = _posicoes()
     if mostrado is None:
@@ -104,6 +105,7 @@ def montar_chat(conversa: str, versao: str) -> dict[str, Any]:
         base["mensagem_indisponivel"] = CARTEIRA_MUDOU
         return base
     base["disponivel"] = cp._llm_disponivel()
+    base["aviso_ia"] = cp.aviso_ia(base["disponivel"])
     historico, _, lido = cp._historico(conversa, cp._dono())
     base["lembradas"] = len(historico)
     base["aviso_memoria"] = None if lido else fluxo.MEMORIA_INDISPONIVEL
