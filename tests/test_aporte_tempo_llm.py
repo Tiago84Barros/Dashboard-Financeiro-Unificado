@@ -108,6 +108,32 @@ def test_plano_da_entrevista_conta_so_os_aportes():
     assert "não suponha" in apl.texto_do_plano({})
 
 
+def test_conta_diz_que_ja_usa_as_respostas_da_pessoa():
+    """Medido em 23/12/2026: sem isto, a IA chamou a conta de genérica em 5 de 5
+    respostas e pediu de novo o prazo e o aporte já informados."""
+    com_carteira = apl.texto(_politica(**RESPOSTAS), CARTEIRA)
+    so_plano = apl.texto_do_plano(_politica(**RESPOSTAS))
+    for t in (com_carteira, so_plano):
+        assert "Já informado pela pessoa: o aporte mensal e o prazo de 20 anos." in t
+        assert "Na conta desta pessoa" in t
+    assert "Já lido da carteira: o valor investido." in com_carteira
+    assert "Já lido da carteira" not in so_plano
+    assert "não o liste como dado ausente" in apl.REGRA_APORTE
+
+
+def test_quem_nao_aporta_nao_aparece_como_se_tivesse_dito_um_aporte():
+    respostas = {k: v for k, v in RESPOSTAS.items() if k != "monthly_contribution"}
+    t = apl.texto(_politica(**{**respostas, "makes_contributions": False}), CARTEIRA)
+    assert "Já informado pela pessoa: que não aporta hoje e o prazo de 20 anos." in t
+    assert "o aporte mensal e o prazo" not in t
+
+
+def test_sem_conta_nao_diz_que_as_respostas_ja_estao_nela():
+    politica = _politica(**RESPOSTAS)
+    for t in (apl.texto({}, CARTEIRA), apl.texto(politica, None), apl.texto_do_plano({})):
+        assert "Já informado" not in t and "conta desta pessoa" not in t
+
+
 def test_regra_so_avisa():
     r = apl.REGRA_APORTE.lower()
     for trecho in ("não prometa", "comprar ou vender", "não suponha", "divisão salva", "previsão"):

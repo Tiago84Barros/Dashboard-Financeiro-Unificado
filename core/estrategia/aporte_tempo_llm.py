@@ -29,7 +29,9 @@ REGRA_APORTE = (
     "depende da pessoa: aporte, tempo, custo e imposto. "
     "Junto de qualquer número dele, diga que é conta com hipóteses, não previsão, e em dinheiro "
     "de hoje. Não prometa rendimento nem diga que uma escolha de ativo vai render mais. "
-    "Se faltar uma resposta, pergunte; não suponha. "
+    "A conta é desta pessoa, não um exemplo. O que o bloco marca como já informado ou já lido "
+    "não falta: não o liste como dado ausente nem o pergunte de novo. "
+    "Se o bloco disser que falta uma resposta, pergunte; não suponha. "
     "O bloco só informa: não o use para mandar comprar ou vender, para mudar a divisão salva nem "
     "para vetar ou rebaixar um ativo."
 )
@@ -42,14 +44,23 @@ def _efeito(a: at.Alavanca) -> str:
     return f"{a.texto}: {abs(a.diferenca_pct):.0f}% {sentido} no fim"
 
 
-def _conta(inicial: float, aporte: float, anos: float) -> list[str]:
+def _ja_se_sabe(aporte: float, anos: float, com_carteira: bool) -> str:
+    """Sem os reais no bloco, a IA tomava a conta por um exemplo genérico."""
+    dito = "o aporte mensal" if aporte > 0 else "que não aporta hoje"
+    linha = f"Já informado pela pessoa: {dito} e o prazo de {fluxo.texto_anos(anos)}."
+    if com_carteira:
+        linha += " Já lido da carteira: o valor investido."
+    return linha + " Tudo isso está na conta; só os valores em reais não aparecem aqui."
+
+
+def _conta(inicial: float, aporte: float, anos: float, *, com_carteira: bool) -> list[str]:
     meio = at.projetar(inicial, aporte, anos, at.TAXA_DO_MEIO)
-    linhas = [f"Prazo da conta: {fluxo.texto_anos(anos)}. Cenário do meio: "
-              f"{numero(at.TAXA_DO_MEIO)}% ao ano acima da inflação."]
+    linhas = [_ja_se_sabe(aporte, anos, com_carteira),
+              f"Cenário do meio: {numero(at.TAXA_DO_MEIO)}% ao ano acima da inflação."]
     if meio.final > 0:
         bolso = round(100 * meio.colocado / meio.final)
-        linhas.append(f"{bolso}% do valor final sai do bolso da pessoa e {100 - bolso}% vem do "
-                      "rendimento.")
+        linhas.append(f"Na conta desta pessoa, em {fluxo.texto_anos(anos)}, {bolso}% do valor "
+                      f"final sai do bolso dela e {100 - bolso}% vem do rendimento.")
     lista = at.alavancas(inicial, aporte, anos)
     if not aporte:
         # A alavanca de quem não aporta é um exemplo em reais; aqui só há percentual.
@@ -72,7 +83,7 @@ def texto(politica: dict, carteira) -> str:
             linhas.append(CARTEIRA_FORA[None if lida is None else "mock"])
         linhas.append(f"{fluxo.texto_da_pergunta(falta)} {NAO_SUPONHA}")
     else:
-        linhas += _conta(d["inicial"], d["aporte"], d["anos"])
+        linhas += _conta(d["inicial"], d["aporte"], d["anos"], com_carteira=True)
     if avisos:
         linhas.append("Avisos sobre os dados: " + " ".join(avisos))
     return "\n".join([*linhas, _avisos_fixos()])
@@ -88,7 +99,7 @@ def texto_do_plano(politica: dict) -> str:
         linhas = ["A pessoa não aporta hoje. Sem aporte e sem o valor investido, não há conta."]
     else:
         linhas = ["Conta só dos aportes, sem o que já está investido.",
-                  *_conta(0.0, d["aporte"], d["anos"])]
+                  *_conta(0.0, d["aporte"], d["anos"], com_carteira=False)]
     return "\n".join([TITULO, *linhas, _avisos_fixos()])
 
 
