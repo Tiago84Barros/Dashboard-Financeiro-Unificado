@@ -3525,7 +3525,7 @@
         {
           "nome": "Rotina diária no computador do dono",
           "resumo": "Atualiza tudo e publica na versão online",
-          "explicacao": "Tarefa agendada no Windows chamada 'DFU - Atualizar vitrines'. Roda todo dia às 19:30 e também 3 minutos depois de o dono entrar no computador. Ela vê o que está vencido, atualiza a base de dados do computador e publica um resumo na versão online do app; se o computador ficou desligado, ao ligar ela recupera o que venceu. Tem um prazo de 3h45: o que não couber fica para a próxima rodada.",
+          "explicacao": "Tarefa agendada no Windows chamada 'DFU - Atualizar vitrines'. Roda todo dia às 19:30 e também 15 minutos depois de o dono entrar no computador. Ela vê o que está vencido, atualiza a base de dados do computador e publica um resumo na versão online do app; se o computador ficou desligado, ao ligar ela recupera o que venceu. Tem um prazo de 3h45: o que não couber fica para a próxima rodada.",
           "so_admin": false,
           "filhos": [
             {

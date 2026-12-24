@@ -59,12 +59,17 @@ def carregar_env(caminho: Path) -> int:
     return novas
 
 
+#: O git é programa de console: chamado pelo pythonw, abriria uma janela própria.
+_SEM_JANELA = 0x08000000 if os.name == "nt" else 0
+
+
 def _git(*args: str, pasta: Path) -> subprocess.CompletedProcess:
     # UTF-8 explícito: com `text=True` sozinho o Windows decodifica em cp1252,
     # que não tem o byte 0x81 do "Á" de "Área de Trabalho" em UTF-8; a saída
     # vinha como None e o `.strip()` seguinte derrubava o supervisor.
     return subprocess.run(["git", "-C", str(pasta), *args], capture_output=True,
-                          text=True, encoding="utf-8", errors="replace", timeout=120)
+                          text=True, encoding="utf-8", errors="replace", timeout=120,
+                          creationflags=_SEM_JANELA)
 
 
 def atualizar_para_main(pasta: Path, *, git=_git) -> str:
