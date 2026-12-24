@@ -440,3 +440,16 @@ def test_resumo_da_conexao_traz_o_pior_estado_e_o_primeiro_vencimento():
     ], "pluggy.mjs")
     vazio = {"status": None, "consentimento_ate": None}
     assert r == [{"status": "LOGIN_ERROR", "consentimento_ate": "2027-02-01T00:00:00Z"}, vazio, vazio]
+
+
+@pytest.mark.parametrize("estados, pior", [
+    (["UPDATING", "LOGIN_ERROR"], "LOGIN_ERROR"),
+    (["LOGIN_ERROR", "UPDATING"], "LOGIN_ERROR"),
+    (["OUTDATED", "WAITING_USER_INPUT"], "WAITING_USER_INPUT"),
+    (["UPDATING", "OUTDATED"], "OUTDATED"),
+    (["UPDATED", "UPDATING"], "UPDATING"),
+    (["UPDATED", "UPDATED"], "UPDATED"),
+])
+def test_conexao_parada_nao_some_atras_de_outra_atualizando(estados, pior):
+    r = _node("return m.resumoConexao(e)", [{"status": s} for s in estados], "pluggy.mjs")
+    assert r["status"] == pior

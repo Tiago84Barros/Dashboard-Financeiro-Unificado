@@ -10,10 +10,14 @@ export class ErroCarga extends Error {
 
 // Estado da conexão para o alerta do app: o pior estado e o vencimento mais
 // próximo. Só códigos e data; campo que a Pluggy não mandar fica nulo.
+// Conexão que pede ação do dono vem antes da que só está atualizando.
+const gravidade = (s) => (["LOGIN_ERROR", "WAITING_USER_INPUT"].includes(s) ? 3
+  : s === "UPDATED" ? 0 : s === "UPDATING" ? 1 : 2);
 export function resumoConexao(itens) {
   const vencimentos = itens.map((i) => i.consentExpiresAt).filter(Boolean).sort();
+  const estados = itens.map((i) => i.status).sort((a, b) => gravidade(b) - gravidade(a));
   return {
-    status: (itens.find((i) => i.status !== "UPDATED") ?? itens[0])?.status ?? null,
+    status: estados[0] ?? null,
     consentimento_ate: vencimentos[0] ?? null,
   };
 }

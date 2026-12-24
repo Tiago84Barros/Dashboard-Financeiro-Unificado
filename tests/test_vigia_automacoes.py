@@ -449,3 +449,49 @@ def test_rodada_so_do_open_finance_nao_toca_na_memoria_do_resto(rodada, monkeypa
     assert depois["avisos"]["vitrine:x"] == antes["avisos"]["vitrine:x"]
     assert {k: depois[k] for k in ("github", "ultima_rodada")} == {
         k: antes[k] for k in ("github", "ultima_rodada")}
+
+
+_ERRO_RICO = [{"carga": "rico", "executada_em": AGORA, "status": "erro",
+               "erro": "pluggy_http_404", "contagens": None, "banco_atualizado_em": None}]
+
+
+def test_rodadas_simultaneas_nao_perdem_o_aviso_uma_da_outra(rodada, monkeypatch):
+    """A completa começa enquanto a da manhã espera o Telegram (Codex, PR #1039)."""
+    import threading
+
+    import scripts.notificar as notif
+
+    sv, estado, memoria, _enviados = rodada
+    monkeypatch.setattr(sv, "execucoes_open_finance", lambda: _ERRO_RICO)
+    completa = threading.Thread(target=lambda: sv.vigiar(
+        estado_publicacao=estado, memoria_path=memoria, agora=AGORA, saida=lambda _l: None))
+    textos = []
+
+    def notificar(texto, assunto=None):
+        textos.append(texto)
+        if len(textos) == 1:
+            completa.start()
+            completa.join(timeout=2)
+        return True
+
+    monkeypatch.setattr(notif, "notificar", notificar)
+    sv.vigiar(estado_publicacao=estado, memoria_path=memoria, agora=AGORA,
+              saida=lambda _l: None, so_open_finance=True)
+    completa.join(timeout=20)
+    assert not completa.is_alive()
+    avisos = json.loads(memoria.read_text(encoding="utf-8"))["avisos"]
+    assert {"open_finance:Open Finance (Rico)", "vitrine:fii_selection",
+            "workflow:a.yml"} <= set(avisos)
+    assert sum("Open Finance (Rico)" in t for t in textos) == 1
+
+
+def test_memoria_ocupada_nao_avisa_nem_grava(rodada, monkeypatch):
+    sv, estado, memoria, enviados = rodada
+    monkeypatch.setattr(sv, "ESPERA_MEMORIA_S", 0)
+    linhas = []
+    with sv._memoria_exclusiva(memoria) as minha:
+        assert minha
+        sv.vigiar(estado_publicacao=estado, memoria_path=memoria, agora=AGORA,
+                  saida=linhas.append)
+    assert enviados == [] and not memoria.exists()
+    assert any("outra rodada" in linha for linha in linhas)

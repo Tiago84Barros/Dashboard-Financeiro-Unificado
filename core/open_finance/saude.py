@@ -102,9 +102,10 @@ def _julgar(linha: dict, agora: datetime) -> tuple[str, str] | None:
     if banco is None or quando - banco > BANCO_PARADO:
         return (f"banco:{banco.isoformat() if banco else '-'}",
                 f"o banco não manda dados novos desde {_dia(banco)}. {_COMO}")
+    if status == "desatualizado" and contagens.get("posicoes_sem_valor"):
+        # Vale mesmo com o banco atualizando: a carga segurou a carteira anterior.
+        return "sem_valor", "a corretora mandou investimento sem valor. A carteira pode estar incompleta."
     if status == "desatualizado" and estado != "UPDATING":
-        if contagens.get("posicoes_sem_valor"):
-            return "sem_valor", "a corretora mandou investimento sem valor. A carteira pode estar incompleta."
         return (f"incompleto:{estado or '-'}",
                 "a última atualização do banco veio incompleta. Se continuar amanhã: " + _COMO)
     if vence and (vence - hoje).days <= DIAS_AVISO_CONSENTIMENTO:

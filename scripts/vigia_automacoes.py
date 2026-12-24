@@ -42,6 +42,8 @@ import json
 import shutil
 import subprocess
 import sys
+import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -66,6 +68,8 @@ WORKFLOWS_DIR = ROOT / ".github" / "workflows"
 ESTADO_PUBLICACAO = ROOT / "local_staging" / "estado_publicacao.json"
 MEMORIA = ROOT / "local_staging" / "vigia_automacoes.json"
 JANELA_RUNS = 10
+# Maior que o prazo do envio (30 s em scripts/notificar.py).
+ESPERA_MEMORIA_S = 120
 _GH_WINDOWS = Path(r"C:\Program Files\GitHub CLI\gh.exe")
 
 
@@ -222,6 +226,36 @@ def _gravar_json(caminho: Path, dados: dict) -> None:
     temporario.replace(caminho)
 
 
+@contextmanager
+def _memoria_exclusiva(memoria_path: Path):
+    """Uma rodada por vez entre ler a memória e gravá-la, contando o envio.
+
+    A tarefa da manhã e a completa têm nomes diferentes, e o Agendador só evita
+    sobreposição dentro da mesma tarefa. A trava é do sistema operacional: some
+    sozinha se o processo morrer. Devolve ``False`` se não a conseguiu a tempo.
+    """
+    memoria_path.parent.mkdir(parents=True, exist_ok=True)
+    limite = time.monotonic() + ESPERA_MEMORIA_S
+    with open(memoria_path.with_suffix(".lock"), "a+b") as arquivo:
+        while not (minha := _travar(arquivo)) and time.monotonic() < limite:
+            time.sleep(0.5)
+        yield minha  # fechar o arquivo solta a trava
+
+
+def _travar(arquivo) -> bool:
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            arquivo.seek(0)
+            msvcrt.locking(arquivo.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+
+
 def _conferir_rotinas(problemas: list, verificados: set[str], meta_github: dict | None,
                       estado_publicacao: Path, agora: datetime, saida) -> dict:
     """Itens 1 a 4. Acrescenta em ``problemas`` e ``verificados``; devolve a
@@ -282,32 +316,11 @@ def _conferir_rotinas(problemas: list, verificados: set[str], meta_github: dict 
     return meta_github
 
 
-def vigiar(dry_run: bool = False, estado_publicacao: Path = ESTADO_PUBLICACAO,
-           memoria_path: Path = MEMORIA, agora: datetime | None = None,
-           saida=print, so_open_finance: bool = False) -> int:
-    """Uma rodada do vigia. Devolve 0 sempre que conseguiu decidir."""
-    agora = agora or datetime.now(timezone.utc)
-    problemas: list = []
-    verificados: set[str] = set()
-    medido: dict = {}
-    if not so_open_finance:
-        meta_github = (_ler_json(memoria_path) or {}).get("github")
-        medido = {"github": _conferir_rotinas(problemas, verificados, meta_github,
-                                              estado_publicacao, agora, saida),
-                  "ultima_rodada": agora.isoformat()}
-
-    # 5. Open Finance (última carga de cada conexão, na produção)
-    execucoes = execucoes_open_finance()
-    if execucoes is None:
-        saida("  open finance: banco indisponível, não medido")
-    else:
-        problemas_of, verif_of = problemas_open_finance(execucoes, agora)
-        problemas.extend(problemas_of)
-        verificados |= verif_of
-        saida(f"  open finance: {len(execucoes)} carga(s) -- {len(problemas_of)} problema(s)")
-
-    # Lida só agora: as consultas acima demoram, e a tarefa da manhã usa o
-    # mesmo arquivo. O que esta rodada não mediu fica como estava.
+def _avisar(problemas: list, verificados: set[str], medido: dict, memoria_path: Path,
+            agora: datetime, saida, dry_run: bool) -> int:
+    """Lê a memória, decide, avisa e grava. Fora do ``dry_run``, só com a trava."""
+    # Lida só agora: as consultas demoram, e as duas tarefas usam o mesmo
+    # arquivo. O que esta rodada não mediu fica como estava.
     nova = {**(_ler_json(memoria_path) or {}), **medido}
     avisos_anteriores = nova.get("avisos") or {}
     decisao = decidir(problemas, avisos_anteriores, agora, verificados)
@@ -342,6 +355,40 @@ def vigiar(dry_run: bool = False, estado_publicacao: Path = ESTADO_PUBLICACAO,
     except OSError as exc:
         saida(f"  ATENÇÃO: memória do vigia não gravada ({exc})")
     return 0
+
+
+def vigiar(dry_run: bool = False, estado_publicacao: Path = ESTADO_PUBLICACAO,
+           memoria_path: Path = MEMORIA, agora: datetime | None = None,
+           saida=print, so_open_finance: bool = False) -> int:
+    """Uma rodada do vigia. Devolve 0 sempre que conseguiu decidir."""
+    agora = agora or datetime.now(timezone.utc)
+    problemas: list = []
+    verificados: set[str] = set()
+    medido: dict = {}
+    if not so_open_finance:
+        meta_github = (_ler_json(memoria_path) or {}).get("github")
+        medido = {"github": _conferir_rotinas(problemas, verificados, meta_github,
+                                              estado_publicacao, agora, saida),
+                  "ultima_rodada": agora.isoformat()}
+
+    # 5. Open Finance (última carga de cada conexão, na produção)
+    execucoes = execucoes_open_finance()
+    if execucoes is None:
+        saida("  open finance: banco indisponível, não medido")
+    else:
+        problemas_of, verif_of = problemas_open_finance(execucoes, agora)
+        problemas.extend(problemas_of)
+        verificados |= verif_of
+        saida(f"  open finance: {len(execucoes)} carga(s) -- {len(problemas_of)} problema(s)")
+
+    if dry_run:
+        return _avisar(problemas, verificados, medido, memoria_path, agora, saida, True)
+    with _memoria_exclusiva(memoria_path) as minha:
+        if not minha:
+            saida("  ATENÇÃO: outra rodada do vigia está usando a memória dos "
+                  "avisos; nada enviado nem gravado agora")
+            return 0
+        return _avisar(problemas, verificados, medido, memoria_path, agora, saida, False)
 
 
 def main(argv=None) -> int:

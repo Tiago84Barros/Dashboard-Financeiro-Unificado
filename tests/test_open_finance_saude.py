@@ -44,6 +44,9 @@ def test_em_dia_nao_avisa(linha):
     (_linha(status="desatualizado", conexao={"status": "LOGIN_ERROR"}), "conecte de novo"),
     (_linha(status="desatualizado", conexao={"status": "OUTDATED"}), "incompleta"),
     (_linha(status="desatualizado", contagens={"posicoes_sem_valor": 1}), "sem valor"),
+    # Investimento sem valor segura a carteira antiga mesmo com o banco atualizando.
+    (_linha(status="desatualizado", contagens={
+        "posicoes_sem_valor": 1, "conexao": {"status": "UPDATING"}}), "sem valor"),
     (_linha(status="desatualizado", banco_atualizado_em=RODOU - timedelta(days=3)),
      "desde 21/12/2026"),
     (_linha(status="vazio"), "nenhum dado"),
