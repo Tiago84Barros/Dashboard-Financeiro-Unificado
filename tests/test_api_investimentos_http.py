@@ -25,6 +25,7 @@ def test_as_duas_rotas_devolvem_o_que_o_montador_monta(monkeypatch):
                                            ("dependencias", "montar_dependencias"),
                                            ("correlacao", "montar_correlacao"),
                                            ("historico", "montar_historico"),
+                                           ("proventos-rico", "montar_proventos_rico"),
                                            ("historico/proventos-ativo", "montar_proventos_ativo"),
                                            ("analise/visao-geral", "montar_analise_visao_geral"),
                                            ("analise/stress", "montar_analise_stress")])

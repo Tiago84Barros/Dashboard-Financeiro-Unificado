@@ -34,6 +34,8 @@ describe("Análise › Tesouro", () => {
       expect(card).toHaveTextContent(k.titulo)
       expect(card).toHaveTextContent(k.valor)
     }
+    // o desempenho tem busca própria: espera chegar, para o único alerta ser o da marcação
+    await screen.findByText(desempenhoFixture.rodape)
     expect(screen.getByRole("alert")).toHaveTextContent("Sem o Extrato Analítico não há marcação.")
     expect(screen.queryByTestId("painel-venda")).not.toBeInTheDocument()
   })

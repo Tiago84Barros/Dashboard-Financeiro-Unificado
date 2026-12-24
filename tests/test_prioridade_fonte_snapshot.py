@@ -147,3 +147,9 @@ def test_o_corte_por_rank_continua_existindo():
     edicao. A ordenacao so vale acompanhada do filtro.
     """
     assert "asset_source_rank = 1" in _case_da_consulta()
+
+
+@pytest.mark.parametrize("origem", ["open_finance_rico", "open_finance_xp", "pluggy_rico", "pluggy_c6"])
+def test_open_finance_perde_da_custodia_central_no_empate(origem: str):
+    """Quem grava é a Edge Function, que a varredura dos importadores não vê."""
+    assert _posicao_no_desempate("b3_posicao_detalhada") < _posicao_no_desempate(origem)

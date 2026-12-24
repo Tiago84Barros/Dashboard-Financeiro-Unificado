@@ -357,11 +357,13 @@ SECOES_SEM_AFIRMACAO = ("Configurações",)
 #   * Carteira 20: registro imutavel e desempenho diario publicados a parte.
 #   * Inteligencia dos Ativos: estrategia, politicas e LLM; a nota de
 #     Investimentos so mede o registro de operacoes.
+#   * Proventos Rico: o que a corretora informou pelo Open Finance
+#     (open_finance.proventos), que nenhum componente mede.
 # Subaba nova entra aqui ou fica coberta pela nota, decidido no mesmo PR
 # (``tests/test_configuracoes_sincronizadas.py``).
 SUBABAS_FORA_DA_NOTA: dict[str, tuple[str, ...]] = {
     "Empresas B3": ("Carteira 20",),
-    "Investimentos": ("Inteligência dos Ativos",),
+    "Investimentos": ("Proventos Rico", "Inteligência dos Ativos"),
 }
 
 

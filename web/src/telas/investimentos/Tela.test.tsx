@@ -12,7 +12,7 @@ beforeEach(() => { window.location.hash = "#/investimentos" })
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Tela Investimentos", () => {
-  it("mostra título e as cinco abas sem os textos do cabeçalho", async () => {
+  it("mostra título e as seis abas sem os textos do cabeçalho", async () => {
     mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
     await screen.findByRole("tablist")

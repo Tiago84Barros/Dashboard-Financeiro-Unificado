@@ -527,3 +527,14 @@ export interface AnaliseDetalhadaIA {
   titulo: string; relatorios_ia: BotaoRelatoriosIA; fit_ia: BotaoRelatoriosIA
   aviso_cenario: AvisoCenarioIA | null; ativos: AtivoDetalhadoIA[]
 }
+
+export interface LinhaProventoRico {
+  id: string; data: string; ticker: string; nome: string; tipo: string
+  quantidade: number | null; total: number; situacao: string
+}
+export interface ProventosRicoPayload {
+  subtitulo: string; vazio: string | null
+  resumo: { total: number; total_mes: number; pagamentos: number; ativos: number; incluidos: number; desde: string; atualizado_em: string | null } | null
+  mensal: { rotulo: string; total: number }[]
+  linhas: LinhaProventoRico[]
+}

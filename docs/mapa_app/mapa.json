@@ -769,7 +769,7 @@
     {
       "nome": "Investimentos",
       "resumo": "Sua carteira: resumo, histórico, análises, IA e imposto",
-      "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No rodapé, o quadro recolhido Fonte dos dados diz se os números são reais ou de exemplo e mostra a data de referência, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em cinco abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, o resumo dos relatórios com IA e a leitura de Portfolio Fit por IA, já estão na versão web; o modo legado (Streamlit) abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No rodapé, o quadro recolhido Fonte dos dados diz se os números são reais ou de exemplo e mostra a data de referência, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em seis abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, o resumo dos relatórios com IA e a leitura de Portfolio Fit por IA, já estão na versão web; o modo legado (Streamlit) abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -995,6 +995,12 @@
               ]
             }
           ]
+        },
+        {
+          "nome": "Proventos Rico",
+          "resumo": "Os dividendos e rendimentos que a Rico informou",
+          "explicacao": "Mostra os créditos que a corretora Rico informou pelo Open Finance: o total recebido, o do mês, um gráfico por mês e a lista de pagamentos. A coluna Situação diz se o app já tinha o pagamento por outra fonte ou se ele entrou pela Rico. É a visão da corretora: os totais das outras abas já incluem estes pagamentos, sem repetir. Em conta sem a Rico conectada, aparece um aviso no lugar dos números.",
+          "so_admin": false
         },
         {
           "nome": "Análise",
@@ -1551,7 +1557,7 @@
             {
               "nome": "Declaração IRPF",
               "resumo": "Fichas da declaração prontas para digitar",
-              "explicacao": "Só com um ano escolhido, com o título 'Declaração IRPF {ano + 1}'. As fichas do programa da Receita, na ordem e com o nome de cada linha, marcando o que você precisa digitar.",
+              "explicacao": "Só com um ano escolhido, com o título 'Declaração IRPF {ano + 1}'. As fichas do programa da Receita, na ordem e com o nome de cada linha, marcando o que você precisa digitar. A posição de 31/12 vem da foto mais recente de dezembro, do extrato importado ou do Open Finance; o Open Finance não informa o custo, que vem do último extrato com a mesma quantidade ou fica em branco para você preencher.",
               "so_admin": false,
               "filhos": [
                 {
@@ -3354,7 +3360,7 @@
             {
               "nome": "Carteira atual",
               "resumo": "Como a carteira de investimentos é analisada",
-              "explicacao": "Fluxograma das subabas Dashboard, Histórico e Análise de Investimentos, da importação dos arquivos até os números da tela.",
+              "explicacao": "Fluxograma das subabas Dashboard, Histórico, Proventos Rico e Análise de Investimentos, da importação dos arquivos até os números da tela.",
               "so_admin": false
             },
             {

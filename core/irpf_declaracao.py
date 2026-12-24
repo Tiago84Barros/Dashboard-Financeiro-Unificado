@@ -562,7 +562,8 @@ def _discriminacao_rf(ticker: str, nome: str) -> str:
 # core.investimentos._SQL_POSICOES_SNAPSHOT (um teste prende as duas juntas).
 PRIORIDADE_FONTE = {"tesouro_direto": 0, "b3_posicao": 1,
                     "b3_posicao_detalhada": 2, "xp_consolidado": 3,
-                    "xp_positions": 4}
+                    "xp_positions": 4, "open_finance_rico": 5,
+                    "open_finance_xp": 6, "pluggy_rico": 7, "pluggy_c6": 8}
 
 
 def _ultimo_ate(posicoes: list[dict], corte: str) -> list[dict]:
@@ -590,9 +591,60 @@ def _ultimo_ate(posicoes: list[dict], corte: str) -> list[dict]:
         if ativo(p) not in vence or ordem(p) > ordem(vence[ativo(p)]):
             vence[ativo(p)] = p
     # Todas as linhas do ativo na fonte e data vencedoras (custódia em duas
-    # contas da mesma origem soma).
+    # contas da mesma origem soma). Linha zerada é o papel vendido: vence a foto
+    # antiga e não é bem.
     return [p for p in vigentes
-            if (ordem(p), p.get("fonte")) == (ordem(vence[ativo(p)]), vence[ativo(p)].get("fonte"))]
+            if _d(p["quantidade"]) != 0
+            and (ordem(p), p.get("fonte")) == (ordem(vence[ativo(p)]), vence[ativo(p)].get("fonte"))]
+
+
+def completar_open_finance(posicoes: list[dict]) -> list[dict]:
+    """Completa a foto do Open Finance com o que só o extrato informa.
+
+    Ela diz quantas cotas há, mas não quanto custaram, e chama de FII o FIP
+    negociado em bolsa. O nome e o tipo vêm da última linha do extrato (B3, XP)
+    até a data da foto. O custo também, só com a mesma quantidade: com outra,
+    houve compra ou venda no meio e ele fica ``None``, para a tela pedir.
+
+    As linhas chegam de ``_posicao``, com um código só por papel: o extrato e a
+    foto do mesmo bem já têm o mesmo ticker.
+    """
+    def do_banco(p: dict) -> bool:
+        return str(p.get("fonte") or "").startswith(("open_finance_", "pluggy_"))
+
+    saida = [dict(p) for p in posicoes]
+    # Uma leitura por ticker, data e fonte: duas contas da mesma origem somam.
+    leituras: dict[tuple, list[dict]] = defaultdict(list)
+    for p in saida:
+        if not do_banco(p):
+            leituras[(p["ticker"], str(p["data"])[:10], p.get("fonte"))].append(p)
+    for p in saida:
+        if not do_banco(p):
+            continue
+        antes = sorted((k for k in leituras if k[0] == p["ticker"] and k[1] <= str(p["data"])[:10]),
+                       key=lambda k: (k[1], -PRIORIDADE_FONTE.get(k[2], 9)), reverse=True)
+        if not antes:
+            continue
+        ref = leituras[antes[0]][0]
+        p["nome"], p["tipo"] = ref.get("nome") or p.get("nome"), ref["tipo"]
+        # Volta enquanto a quantidade é a mesma, até a leitura que traz o custo.
+        for k in antes:
+            linhas = leituras[k]
+            if (p.get("investido") is not None
+                    or sum(_d(e["quantidade"]) for e in linhas) != _d(p["quantidade"])):
+                break
+            if all(e.get("investido") is not None for e in linhas):
+                p["investido"] = sum(_d(e["investido"]) for e in linhas)
+    return saida
+
+
+def posicoes_de_dezembro(posicoes: list[dict]) -> list[dict]:
+    """As fotos de dezembro, já completadas com os extratos do ano inteiro.
+
+    Cortar antes de completar pegaria o custo do dezembro anterior e pularia o
+    extrato de novembro, que já tem a compra ou a venda do meio do ano.
+    """
+    return [p for p in completar_open_finance(posicoes) if str(p["data"])[5:7] == "12"]
 
 
 def _custo_posicao(p: dict | None) -> Decimal | None:
@@ -799,7 +851,8 @@ _SQL_PROVENTOS = """
     WITH dedup AS (
         SELECT d.payment_date, d.type, d.total_amount, a.ticker, a.name,
             ROW_NUMBER() OVER (
-                PARTITION BY {base}, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2)
+                PARTITION BY {base}, d.payment_date, d.type, ROUND(d.total_amount::numeric, 2),
+                    {credito}
                 ORDER BY CASE
                     WHEN d.external_id LIKE 'b3mov-%' THEN 0
                     WHEN d.external_id LIKE 'xpcsl-%' THEN 1
@@ -820,6 +873,8 @@ _SQL_PROVENTOS = """
     ORDER BY payment_date
 """
 
+# Todos os meses: a declaração usa só dezembro, mas o custo da foto do Open
+# Finance vem do último extrato antes dela (ver ``posicoes_de_dezembro``).
 _SQL_POSICOES = """
     SELECT s.report_date, a.ticker, s.asset_name, s.asset_type, s.quantity,
            s.invested_value, s.institution,
@@ -830,8 +885,7 @@ _SQL_POSICOES = """
     FROM portfolio_position_snapshots s
     JOIN assets a ON a.id = s.asset_id
     WHERE s.user_id = :uid
-      AND s.source_system = 'app4'
-      AND EXTRACT(MONTH FROM s.report_date) = 12
+      AND s.source_system IN ('app4', 'open_finance')
       AND COALESCE(s.currency, 'BRL') = 'BRL'
       -- Aluguel tomado (BTC Tomador) é devido, não bem: somado, abateria a
       -- custódia do mesmo papel.
@@ -872,11 +926,13 @@ def carregar_insumos(engine, user_id: str) -> dict:
     """
     from core.investimentos import _SQL_TICKER_BASE
     from core.ir_renda_variavel import _tickers_etf, carregar_operacoes
+    from core.proventos import SQL_CREDITO_PROPRIO
 
     transacoes, eventos = carregar_operacoes(engine, user_id)
     falhas: list[str] = []
     with engine.connect() as conn:
-        prov = _consulta(conn, _SQL_PROVENTOS.format(base=_SQL_TICKER_BASE), {"uid": user_id})
+        sql_prov = _SQL_PROVENTOS.format(base=_SQL_TICKER_BASE, credito=SQL_CREDITO_PROPRIO)
+        prov = _consulta(conn, sql_prov, {"uid": user_id})
         pos = _consulta(conn, _SQL_POSICOES, {"uid": user_id})
         fiis = _consulta(conn, "SELECT UPPER(ticker), cnpj, name FROM market.fiis")
         empresas = _consulta(conn, """
@@ -898,7 +954,7 @@ def carregar_insumos(engine, user_id: str) -> dict:
         "eventos": eventos,
         "proventos": [{"data": r[0], "ticker": codigo_unico(r[1], r[4]), "tipo": r[2],
                        "valor": r[3], "nome": r[4]} for r in prov or []],
-        "posicoes": [_posicao(r) for r in pos or []],
+        "posicoes": posicoes_de_dezembro([_posicao(r) for r in pos or []]),
         "mercado": mercado,
         "nomes_fii": {r[0]: r[2] or "" for r in fiis or []},
         "etfs": etfs,

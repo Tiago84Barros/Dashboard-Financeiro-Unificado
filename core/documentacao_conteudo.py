@@ -527,16 +527,16 @@ FLOW_INVESTIMENTOS = FlowSpec(
     title="Análise da carteira atual de investimentos",
     subtitle=(
         "Mostra como a tela Investimentos lê a carteira real, consolida posições e "
-        "apresenta, nas subabas Dashboard, Histórico e Análise, risco, distribuição, "
+        "apresenta, nas subabas Dashboard, Histórico, Proventos Rico e Análise, risco, distribuição, "
         "exposição macro e stress tests."
     ),
     tela="Investimentos",
-    abas=("Dashboard", "Histórico", "Análise"),
+    abas=("Dashboard", "Histórico", "Proventos Rico", "Análise"),
     rows=(
         ("Fontes", ("positions_ai", "quotes_ai", "dividends_ai")),
         ("Consolidação", ("snapshot_ai", "classes_ai", "setores_ai")),
         ("Análise", ("rentabilidade_ai", "risco_ai", "stress_ai")),
-        ("Saída", ("dashboard_ai", "historico_ai", "analise_ai", "alertas_ai")),
+        ("Saída", ("dashboard_ai", "historico_ai", "proventos_rico_ai", "analise_ai", "alertas_ai")),
     ),
     default="positions_ai",
     nodes={
@@ -627,6 +627,18 @@ FLOW_INVESTIMENTOS = FlowSpec(
              "pagadores no gráfico (FIIs inclusive) e a lista de ativos fechada",
              "A tabela por ativo fica fechada em 'Ver tabela por ativo'"),
             "Mostra o caminho do patrimônio e da renda; não mede risco nem compara com a meta.",
+        ),
+        "proventos_rico_ai": _node(
+            "proventos_rico_ai", "Subaba 🏦 Proventos Rico", "Saída",
+            "Mostra os créditos que a Rico informou pelo Open Finance: total, mês atual, "
+            "barras por mês e a lista de pagamentos. A coluna Situação diz se o app já tinha "
+            "o pagamento por outra fonte ou se ele entrou pela Rico.",
+            ("core/proventos_rico.py::get_proventos_rico()",
+             "open_finance.proventos, gravada pela carga diária do Open Finance",
+             "GET /api/investimentos/proventos-rico",
+             "Amortização de título público fica fora: é devolução de principal"),
+            "É a visão da corretora. Os totais das outras subabas saem de public.dividends e "
+            "já incluem estes pagamentos, sem contar duas vezes.",
         ),
         "analise_ai": _node(
             "analise_ai", "Subaba 🔍 Análise", "Saída",
@@ -2724,7 +2736,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
     key="inteligencia_ir",
     title="Inteligência dos Ativos e Imposto de Renda — as duas últimas subabas de Investimentos",
     subtitle=(
-        "Investimentos tem cinco subabas. Dashboard, Histórico e Análise estão no fluxo da "
+        "Investimentos tem seis subabas. Dashboard, Histórico, Proventos Rico e Análise estão no fluxo da "
         "carteira atual; este cobre as outras duas. A Inteligência dos Ativos lê a carteira "
         "pela sua estratégia; o Imposto de Renda apura o imposto sobre renda variável."
     ),
@@ -2947,6 +2959,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
             (
                 "Layout das fichas em core/irpf_declaracao.py",
                 "O IRRF que sobra em dezembro vai para a declaração",
+                "Posição de 31/12: extrato importado ou Open Finance, o mais recente de dezembro; "
+                "o custo vem do extrato com a mesma quantidade, senão fica em branco",
             ),
             "A tela só carrega, formata e explica: a declaração sai da mesma apuração mensal e "
             "não tem como divergir dela.",

@@ -1,19 +1,26 @@
 // Carga diária do Open Finance, dentro do Supabase.
 //
 // pg_cron -> open_finance.disparar() -> esta função -> Pluggy -> public.transactions
+// e, para cada corretora em open_finance.custodias, posição e proventos.
 //
-// Regras em nucleo.mjs (testadas no CI). Aqui só há entrada e saída. Resposta e
+// Regras em nucleo.mjs e custodia.mjs (testadas no CI). Aqui só há entrada e saída. Resposta e
 // console levam contagens e códigos, nunca descrição, valor ou número de conta.
 import postgres from "npm:postgres@3.4.5";
 import { dia, escolherContas, planejar, REVISAR } from "./nucleo.mjs";
+import { planejarPosicao, registrosIguais, planejarProventos } from "./custodia.mjs";
 import { clientePluggy, ErroCarga } from "./pluggy.mjs";
 
 const JANELA_DIAS = 60;
 const HORAS_DESATUALIZADO = 36;
+const DIAS_PROVENTOS = 365;
+const DIAS_FOTO_RECENTE = 120;
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
 const menosDias = (n: number) => dia(new Date(Date.now() - n * 86_400_000));
+
+// Nome da corretora como a B3 escreve; Rico é marca da XP.
+const grupoNaB3 = (nome: string) => /^(xp|rico)\b/i.test(nome ?? "") ? "xp" : String(nome ?? "").trim().toUpperCase();
 
 async function mesmoToken(a: string, b: string) {
   const h = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
@@ -21,12 +28,17 @@ async function mesmoToken(a: string, b: string) {
   return x.reduce((dif, v, i) => dif | (v ^ y[i]), 0) === 0;
 }
 
-async function ler(cfg: any, inicio: string) {
+function pluggy() {
   const clientId = Deno.env.get("PLUGGY_CLIENT_ID")?.trim();
   const clientSecret = Deno.env.get("PLUGGY_CLIENT_SECRET")?.trim();
   if (!clientId || !clientSecret) throw new ErroCarga("falta_credencial");
+  return clientePluggy({ clientId, clientSecret });
+}
+const velho = (em: string | null) => !em || Date.now() - Date.parse(em) > HORAS_DESATUALIZADO * 3_600_000;
+
+async function ler(cfg: any, inicio: string) {
   if (!cfg.item_ids?.length) throw new ErroCarga("falta_item");
-  const api = clientePluggy({ clientId, clientSecret });
+  const api = pluggy();
   const contas: any[] = [];
   let atualizado: string | null = null, saudavel = true;
   for (const id of cfg.item_ids) {
@@ -46,8 +58,7 @@ async function ler(cfg: any, inicio: string) {
   }
   const buscar = (id: string | null) => id ? api.transacoes(id, inicio, menosDias(0)) : [];
   const corrente = await buscar(alvo.corrente), cartao = await buscar(alvo.cartao);
-  const velho = !atualizado || Date.now() - Date.parse(atualizado) > HORAS_DESATUALIZADO * 3_600_000;
-  return { corrente, cartao, atualizado, desatualizado: velho || !saudavel };
+  return { corrente, cartao, atualizado, desatualizado: velho(atualizado) || !saudavel };
 }
 
 async function gravar(tx: any, cfg: any, plano: any) {
@@ -147,6 +158,175 @@ async function carregar(sql: any, cfg: any) {
   });
 }
 
+// Uma corretora: posição (foto do dia) e proventos. Só insere e atualiza as
+// próprias linhas; nada de outra fonte é alterado.
+async function carregarCustodia(sql: any, cfg: any, c: any) {
+  const api = pluggy();
+  const item = await api.item(c.item_id);
+  const atualizado = item.lastUpdatedAt ?? null;
+  const investimentos = await api.investimentos(c.item_id);
+  const inicio = c.conta_extrato ? [dia(c.inicio_proventos), menosDias(DIAS_PROVENTOS)].sort().at(-1)! : null;
+  const transacoes = inicio ? await api.transacoes(c.conta_extrato, inicio, menosDias(0)) : [];
+  return sql.begin(async (tx: any) => {
+    const [{ ok }] = await tx`select pg_try_advisory_xact_lock(hashtext('open_finance_carga')) as ok`;
+    if (!ok) throw new ErroCarga("carga_em_andamento");
+    const [{ modo }] = await tx`select modo from open_finance.custodias where id = ${c.id}`;
+    if (modo === "desligado") return { status: "desligado", modo };
+    const cadastro = await tx`select id, upper(trim(ticker)) as ticker, name, class from public.assets`;
+    const ativos = Object.fromEntries(cadastro.map((a: any) => [a.ticker, a.id]));
+    const iguais = registrosIguais(cadastro);
+    // A carga antiga desta mesma corretora gravava como pluggy_<id>.
+    // Vale a última linha do papel em cada corretora: zerada, foi vendido lá. É
+    // a linha do papel, e não a foto inteira: o papel que está em duas sai das
+    // duas fotos, e a falta dele não prova venda. Negativo é aluguel tomado: dívida, não cota.
+    const outras = await tx`
+      select distinct asset_id from (
+        select distinct on (corretora, asset_id) asset_id, quantity from (
+          select asset_id, quantity, report_date, source_table,
+                 regexp_replace(source_table, '^(open_finance|pluggy)_', '') as corretora
+            from public.portfolio_position_snapshots
+           where user_id = ${cfg.user_id} and source_system = 'open_finance'
+             and source_table not in (${c.fonte}, ${"pluggy_" + c.id})
+             and report_date >= ${menosDias(DIAS_FOTO_RECENTE)}) s
+         order by corretora, asset_id, report_date desc, source_table, quantity desc) u
+       where quantity > 0`;
+    // A última foto da B3 com o nome da corretora. Rico e XP aparecem lá com o
+    // mesmo nome. Papel que também está em outra corretora fica com o total da B3.
+    const daB3 = await tx`
+      select distinct asset_id, institution from public.portfolio_position_snapshots
+       where user_id = ${cfg.user_id} and source_table = 'b3_posicao' and quantity > 0
+         and report_date = (select max(report_date) from public.portfolio_position_snapshots
+                             where user_id = ${cfg.user_id} and source_table = 'b3_posicao')`;
+    const outrasNaB3 = daB3.filter((x: any) => grupoNaB3(x.institution) !== grupoNaB3(c.instituicao));
+    // saida: o primeiro zero gravado depois da última foto com cotas.
+    // zerado: o último zero depois dela, que ainda vale se o papel voltar.
+    // outra: a última foto de outra fonte, se ela ainda mostra o papel.
+    const anteriores = await tx`
+      select u.*, (
+        select min(z.report_date)::text from public.portfolio_position_snapshots z
+         where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
+           and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as saida, (
+        select max(z.report_date)::text from public.portfolio_position_snapshots z
+         where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
+           and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as zerado, (
+        select max(o.report_date)::text from public.portfolio_position_snapshots o
+         where o.user_id = ${cfg.user_id} and o.quantity > 0
+           and (o.asset_id = u.asset_id or o.asset_id::text in (
+             select jsonb_array_elements_text(${tx.json(iguais)}::jsonb -> u.asset_id::text)))
+           and o.source_table not in (${c.fonte}, ${"pluggy_" + c.id})
+           and o.report_date = (select max(m.report_date) from public.portfolio_position_snapshots m
+                                 where m.user_id = o.user_id and m.source_system = o.source_system
+                                   and m.source_table = o.source_table)) as outra
+        from (
+        select distinct on (s.asset_id, s.quantity < 0) s.asset_id, a.ticker, s.asset_type as tipo, s.quantity < 0 as tomado, s.report_date::text as data
+          from public.portfolio_position_snapshots s join public.assets a on a.id = s.asset_id
+         where s.user_id = ${cfg.user_id} and s.source_system = 'open_finance'
+           and s.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and s.quantity <> 0
+         order by s.asset_id, s.quantity < 0, s.report_date desc) u`;
+    const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, atualizado, anteriores, iguais,
+      fiis: cadastro.filter((a: any) => a.class === "reit").map((a: any) => a.id),
+      emOutraCorretora: [...outras, ...outrasNaB3].map((o: any) => o.asset_id) });
+    // Fundo fica com o nome do cadastro: o da corretora muda e a tela classifica por ele.
+    for (const l of posicao.linhas) {
+      if (l.tipo === "fundo_rf") l.nome = cadastro.find((x: any) => x.id === l.assetId)?.name ?? l.nome;
+    }
+    const existentes = !inicio ? [] : await tx`
+      select d.id, upper(trim(a.ticker)) as ticker, a.name as nome, d.type as tipo, d.payment_date::text as data, d.total_amount as total,
+             coalesce(d.external_id like 'open_finance_%', false) as proprio
+        from public.dividends d join public.assets a on a.id = d.asset_id
+       where d.user_id = ${cfg.user_id} and d.payment_date >= ${inicio}::date - 10`;
+    const vistos = await tx`select external_id, dividend_id, data::text, total, quantidade from open_finance.proventos where user_id = ${cfg.user_id}`;
+    const sumiveis = !inicio ? [] : await tx`
+      select p.external_id, upper(trim(a.ticker)) as ticker, p.tipo, p.data::text, p.total
+        from open_finance.proventos p join public.assets a on a.id = p.asset_id
+       where p.user_id = ${cfg.user_id} and p.custodia = ${c.id} and p.data >= ${inicio}`;
+    const proventos = planejarProventos({ transacoes, existentes, vistos, ativos, sumiveis });
+    const contagens = {
+      posicoes: posicao.linhas.length, posicoes_encerradas: posicao.encerradas.length, posicoes_sem_cadastro: posicao.semAtivo.length,
+      posicoes_em_outra_corretora: posicao.repetidos.length, posicoes_sem_valor: posicao.semValor.length,
+      proventos_lidos: proventos.lidos, proventos_novos: proventos.novos.length,
+      proventos_conhecidos: proventos.conhecidos.length, proventos_sem_cadastro: proventos.semAtivo.length,
+      proventos_nao_lidos: proventos.naoLidos.length, proventos_revinculados: proventos.revincular.length,
+      proventos_corrigidos: proventos.corrigir.length,
+    };
+    const vazio = !posicao.data && !proventos.lidos;
+    const escreve = modo === "gravar" && !vazio;
+    if (escreve) await gravarCustodia(tx, cfg, c, posicao, proventos);
+    // A primeira carga só alcança DIAS_PROVENTOS. O início passa a ser o que ela
+    // leu de fato, porque a tela mostra o total "desde" essa data.
+    if (escreve && inicio) await tx`update open_finance.custodias set inicio_proventos = ${inicio}
+       where id = ${c.id} and inicio_proventos < ${inicio}
+         and not exists (select 1 from open_finance.execucoes
+                          where carga = ${c.id} and modo = 'gravar' and status in ('ok', 'desatualizado'))`;
+    const status = vazio ? "vazio" : !posicao.data || posicao.semValor.length || velho(atualizado) || item.status !== "UPDATED" ? "desatualizado" : "ok";
+    const avisos = { posicoes_sem_cadastro: posicao.semAtivo, em_outra_corretora: posicao.repetidos, posicoes_sem_valor: posicao.semValor,
+      proventos_sem_cadastro: proventos.semAtivo, proventos_nao_lidos: proventos.naoLidos };
+    const detalhe = !escreve ? { ...avisos, data: posicao.data, posicoes: posicao.linhas,
+        proventos_novos: proventos.novos, proventos_conhecidos: proventos.conhecidos }
+      : Object.values(avisos).some((a) => a.length) ? avisos : null;
+    return { status, modo, contagens, atualizado, detalhe };
+  });
+}
+
+async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos: any) {
+  const foto = [...posicao.linhas, ...posicao.encerradas];
+  // Com papel sem valor, a foto de ontem, completa, vale mais que a de hoje furada.
+  if (foto.length && !posicao.semValor.length) {
+    const linhas = foto.map((l: any) => ({
+      user_id: cfg.user_id, portfolio_id: c.portfolio_id, asset_id: l.assetId, report_date: posicao.data,
+      quantity: l.quantidade, market_price: l.preco, market_value: l.valor,
+      asset_name: l.nome, asset_type: l.tipo, is_loaned: l.tomado, institution: c.instituicao,
+      currency: "BRL", country: "BR", source_system: "open_finance", source_table: c.fonte,
+      source_id: `${c.fonte}-${l.codigo}${l.tomado ? "-tomado" : ""}`,
+    }));
+    // A mesma data relida pode ter perdido um papel: a foto é trocada inteira.
+    await tx`delete from public.portfolio_position_snapshots
+              where user_id = ${cfg.user_id} and portfolio_id = ${c.portfolio_id} and report_date = ${posicao.data}
+                and source_system = 'open_finance' and source_table = ${c.fonte}`;
+    await tx`insert into public.portfolio_position_snapshots ${tx(linhas)}`;
+  }
+  const registro = (p: any, dividend_id: string, decisao: string) => ({
+    external_id: p.externalId, user_id: cfg.user_id, custodia: c.id, asset_id: p.assetId, tipo: p.tipo,
+    data: p.data, quantidade: p.quantidade, total: p.total, dividend_id, decisao,
+  });
+  const registros = proventos.conhecidos.map((p: any) => registro(p, p.dividendId, "conhecido"));
+  const novos = proventos.novos.map((p: any) => {
+    const id = crypto.randomUUID();
+    registros.push(registro(p, id, "inserido"));
+    return { id, user_id: cfg.user_id, asset_id: p.assetId, type: p.tipo, total_amount: p.total,
+      quantity: p.quantidade, amount_per_unit: p.quantidade ? p.total / p.quantidade : null,
+      payment_date: p.data, external_id: `${c.fonte}-${p.externalId}` };
+  });
+  for (const r of proventos.revincular) {
+    await tx`update open_finance.proventos set external_id = ${r.para}
+              where external_id = ${r.de} and user_id = ${cfg.user_id}`;
+  }
+  // No app, só a linha que esta carga inseriu e que ainda tem os números de antes:
+  // a que o usuário editou, ou que veio de outra fonte, fica como está. O valor por
+  // cota é comparado com as casas que a coluna guarda.
+  for (const r of proventos.corrigir) {
+    await tx`update public.dividends d
+                set payment_date = ${r.data}, total_amount = ${r.total}, quantity = coalesce(${r.quantidade}::numeric, d.quantity),
+                    amount_per_unit = ${r.total}::numeric / nullif(coalesce(${r.quantidade}::numeric, d.quantity), 0)
+               from open_finance.proventos p
+              where p.external_id = ${r.externalId} and p.user_id = ${cfg.user_id} and p.decisao = 'inserido'
+                and d.id = p.dividend_id and d.payment_date = ${r.antes.data} and d.total_amount = ${r.antes.total}
+                and d.quantity is not distinct from p.quantidade
+                and round(d.amount_per_unit, 6) is not distinct from round(p.total / nullif(p.quantidade, 0), 6)`;
+    await tx`update open_finance.proventos
+                set data = ${r.data}, total = ${r.total}, quantidade = coalesce(${r.quantidade}::numeric, quantidade)
+              where external_id = ${r.externalId} and user_id = ${cfg.user_id}`;
+  }
+  if (novos.length) await tx`insert into public.dividends ${tx(novos)}`;
+  if (registros.length) await tx`insert into open_finance.proventos ${tx(registros)}`;
+}
+
+// Do Postgres sai só o SQLSTATE: a mensagem pode citar a linha.
+const falha = (modo: string, e: any) => ({
+  status: "erro", modo, erro: e instanceof ErroCarga ? e.codigo : `interno_${e?.code ?? e?.name ?? "?"}`,
+  detalhe: e instanceof ErroCarga ? (e as any).detalhe : null,
+});
+
 Deno.serve(async (req: Request) => {
   const token = req.headers.get("x-carga-token") ?? "";
   if (req.method !== "POST" || !/^[0-9a-f]{64}$/.test(token)) return json({ erro: "nao_autorizado" }, 401);
@@ -155,21 +335,26 @@ Deno.serve(async (req: Request) => {
     const [segredo] = await sql`select decrypted_secret as v from vault.decrypted_secrets where name = 'open_finance_token'`;
     if (!segredo?.v || !(await mesmoToken(token, segredo.v))) return json({ erro: "nao_autorizado" }, 401);
     const [cfg] = await sql`select *, corte::text, conferido_ate::text from open_finance.config where id`;
-    if (!cfg || cfg.modo === "desligado") return json({ status: "desligado" });
-    let r: any;
-    try {
-      r = await carregar(sql, cfg);
-    } catch (e: any) {
-      // Do Postgres sai só o SQLSTATE: a mensagem pode citar a linha.
-      r = { status: "erro", modo: cfg.modo, erro: e instanceof ErroCarga ? e.codigo : `interno_${e?.code ?? e?.name ?? "?"}`,
-        detalhe: e instanceof ErroCarga ? (e as any).detalhe : null };
+    if (!cfg) return json({ status: "desligado" });
+    const custodias = await sql`select *, inicio_proventos::text from open_finance.custodias
+                                 where modo <> 'desligado' order by id`;
+    // Cada carga na sua transação e na sua linha: uma que falha não segura a outra.
+    const cargas: [string, string, () => Promise<any>][] = [
+      ...(cfg.modo === "desligado" ? [] : [["contas", cfg.modo, () => carregar(sql, cfg)] as any]),
+      ...custodias.map((c: any) => [c.id, c.modo, () => carregarCustodia(sql, cfg, c)] as any),
+    ];
+    const resposta: Record<string, unknown> = {};
+    for (const [carga, modo, rodar] of cargas) {
+      const r: any = await rodar().catch((e: any) => falha(modo, e));
+      await sql`insert into open_finance.execucoes (carga, modo, status, erro, contagens, banco_atualizado_em, detalhe)
+                values (${carga}, ${r.modo}, ${r.status}, ${r.erro ?? null}, ${sql.json(r.contagens ?? {})},
+                        ${r.atualizado ?? null}, ${r.detalhe ? sql.json(r.detalhe) : null})`;
+      const { detalhe: _, ...publico } = r;
+      resposta[carga] = publico;
     }
-    await sql`insert into open_finance.execucoes (modo, status, erro, contagens, banco_atualizado_em, detalhe)
-              values (${r.modo}, ${r.status}, ${r.erro ?? null}, ${sql.json(r.contagens ?? {})},
-                      ${r.atualizado ?? null}, ${r.detalhe ? sql.json(r.detalhe) : null})`;
-    const { detalhe: _, ...publico } = r;
-    console.log(JSON.stringify(publico));
-    return json(publico, r.status === "erro" ? 500 : 200);
+    console.log(JSON.stringify(resposta));
+    const erro = Object.values(resposta).some((r: any) => r.status === "erro");
+    return json(cargas.length ? resposta : { status: "desligado" }, erro ? 500 : 200);
   } catch {
     console.error("falha_no_banco");
     return json({ erro: "falha_no_banco" }, 500);

@@ -494,8 +494,13 @@ _SQL_COTACOES = """
     ORDER BY q.timestamp
 """
 
-_SQL_FOTOS = """
-    SELECT s.report_date AS data, """ + sql_ticker_do_ativo("a") + """ AS ticker,
+#: Foto do Open Finance cobre uma corretora só. Quem lê a foto como a carteira
+#: inteira do dia (âncora de quantidade, composição do mês) leria como vendido
+#: tudo o que está nas outras. Vale também para ``core.carteira_atribuicao``.
+SQL_SO_FOTO_INTEIRA = "COALESCE(s.source_system, '') <> 'open_finance'"
+
+_SQL_FOTOS = f"""
+    SELECT s.report_date AS data, {sql_ticker_do_ativo("a")} AS ticker,
            COALESCE(s.currency, a.currency, 'BRL') AS moeda,
            COALESCE(s.institution, '') AS instituicao,
            SUM(s.quantity) AS quantidade
@@ -503,6 +508,7 @@ _SQL_FOTOS = """
     JOIN assets a ON a.id = s.asset_id
     WHERE s.user_id = :uid
       AND s.report_date BETWEEN :ini AND :fim
+      AND {SQL_SO_FOTO_INTEIRA}
       -- Aluguel tomado (BTC Tomador) entra negativo: é dívida, não posição.
       -- Somado, zeraria a ação própria do mesmo papel na mesma corretora.
       AND NOT (COALESCE(s.is_loaned, FALSE) AND s.quantity < 0)

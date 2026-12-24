@@ -64,8 +64,8 @@ class _Resultado:
 
 
 class _Conexao:
-    def __init__(self, tem_custodia):
-        self.tem_custodia = tem_custodia
+    def __init__(self, tem_custodia, zerados=()):
+        self.tem_custodia, self.zerados = tem_custodia, zerados
 
     def __enter__(self):
         return self
@@ -81,11 +81,13 @@ class _Conexao:
             return _Resultado([], escalar=self.tem_custodia)
         if sql == investimentos._SQL_POSICOES:
             return _Resultado(_RECALCULO)
+        if sql == investimentos._SQL_ZERADOS_NO_OPEN_FINANCE:
+            return _Resultado([SimpleNamespace(ticker=t) for t in self.zerados])
         return _Resultado([])
 
 
-def _banco(monkeypatch, tem_custodia):
-    engine = SimpleNamespace(connect=lambda: _Conexao(tem_custodia))
+def _banco(monkeypatch, tem_custodia, zerados=()):
+    engine = SimpleNamespace(connect=lambda: _Conexao(tem_custodia, zerados))
     monkeypatch.setattr(investimentos.settings, "OWNER_USER_ID", "u1")
     monkeypatch.setattr(database, "get_engine", lambda: engine)
     monkeypatch.setattr(investimentos, "_montar_carteira_snapshot", _carteira_so_do_tesouro)
@@ -110,6 +112,16 @@ def test_so_tesouro_traz_acoes_e_fiis_do_recalculo(monkeypatch):
     assert carteira["num_ativos"] == 3
     assert sum(p["pct_carteira"] for p in carteira["posicoes"]) == pytest.approx(100.0)
     assert {c["nome"] for c in carteira["por_classe"]} >= {"Tesouro Direto", "FII"}
+
+
+def test_zerado_no_open_finance_nao_volta_pelo_recalculo(monkeypatch):
+    _banco(monkeypatch, tem_custodia=False, zerados=["TAEE3"])
+
+    carteira = investimentos._carteira_real()
+
+    # Sai com o fracionário; o que a corretora não mostrou continua completando.
+    assert sorted(p["ticker"] for p in carteira["posicoes"]) == ["MXRF11", "TIPCA2029"]
+    assert carteira["total_mercado"] == pytest.approx(2000.0)
 
 
 def test_com_custodia_o_recalculo_nao_entra(monkeypatch):
