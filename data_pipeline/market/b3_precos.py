@@ -61,7 +61,7 @@ from sqlalchemy import text
 from core.destino_local import HOSTS_LOCAIS, DestinoRemotoRecusado  # noqa: F401
 from core.destino_local import exigir_local as _exigir_local
 from data_pipeline.market import b3_cotahist
-from data_pipeline.market.fii_b3_history import fetch_year, ultimo_pregao_esperado
+from data_pipeline.market.fii_b3_history import BRT, fetch_year, ultimo_pregao_esperado
 from data_pipeline.market.repository import save_raw_payload
 
 SOURCE = "b3_cotahist"
@@ -234,13 +234,21 @@ def linhas_do_pregao(conteudo: bytes, dia: date) -> list[dict]:
 
 
 def atualizar_pregoes_diarios(engine, *, gravar: bool = False, agora: datetime | None = None) -> dict:
-    """Busca os arquivos de cada pregão recente que falta no armazém."""
+    """Busca os arquivos de cada pregão recente que falta no armazém.
+
+    O ZIP diário sai por volta das 21h de Brasília, e a rotina roda às 19:30.
+    Por isso o 404 do **próprio dia** vai em ``pendentes``, não em ``falhas``:
+    a execução do dia seguinte o busca. 404 de dia passado e qualquer outro
+    erro, inclusive no próprio dia, continuam sendo falha.
+    """
     import requests
 
     from core.pregao import _e_dia_util
     from core.tesouro_mtm import feriados_nacionais
 
     exigir_local(engine)
+    agora = agora or datetime.now(timezone.utc)
+    hoje = agora.astimezone(BRT).date()
     ultimo = ultimo_pregao_esperado(agora)
     primeiro = ultimo - timedelta(days=20)
     with engine.connect() as conn:
@@ -249,7 +257,7 @@ def atualizar_pregoes_diarios(engine, *, gravar: bool = False, agora: datetime |
             WHERE trade_date BETWEEN :de AND :ate
         """), {"de": primeiro, "ate": ultimo}).scalars())
     procurados = (primeiro + timedelta(days=i) for i in range((ultimo - primeiro).days + 1))
-    relatorio = {"pregoes": [], "falhas": []}
+    relatorio = {"pregoes": [], "pendentes": [], "falhas": []}
     for dia in procurados:
         # O calendário observado pode terminar antes do pregão que buscamos.
         # Feriados nacionais e os recessos de fim de ano continuam conhecidos.
@@ -260,6 +268,9 @@ def atualizar_pregoes_diarios(engine, *, gravar: bool = False, agora: datetime |
                f"COTAHIST_D{dia:%d%m%Y}.ZIP")
         try:
             resposta = requests.get(url, timeout=(5, 12))
+            if resposta.status_code == 404 and dia == hoje:
+                relatorio["pendentes"].append(dia)
+                continue
             resposta.raise_for_status()
             if gravar:
                 ingerir_ano(engine, dia.year, conteudo=resposta.content,

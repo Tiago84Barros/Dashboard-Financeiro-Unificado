@@ -32,7 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 _BATCH_SIZE = 1_000
 
 
-_BRT = timezone(timedelta(hours=-3))
+BRT = timezone(timedelta(hours=-3))
 # A B3 publica o ZIP do dia depois do fechamento; a rotina diária roda às 19:30.
 _HORA_FECHAMENTO_BRT = 19
 
@@ -44,7 +44,7 @@ def ultimo_pregao_esperado(agora: datetime | None = None) -> date:
     anterior. Feriado nacional não é descontado: ele só pode apontar um dia
     sem pregão, o que acusa atraso a mais, nunca esconde atraso real.
     """
-    agora = (agora or datetime.now(timezone.utc)).astimezone(_BRT)
+    agora = (agora or datetime.now(timezone.utc)).astimezone(BRT)
     dia = agora.date()
     if dia.weekday() < 5 and agora.hour < _HORA_FECHAMENTO_BRT:
         dia -= timedelta(days=1)
