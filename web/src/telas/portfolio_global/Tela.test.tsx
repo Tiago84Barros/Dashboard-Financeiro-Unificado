@@ -202,7 +202,16 @@ describe("TelaPortfolioGlobal", () => {
     expect(within(t).getByText("0,912")).toBeInTheDocument()
     expect(within(t).getByText("-0,031")).toBeInTheDocument()
     expect(within(t).getByText("⚠️ Não")).toBeInTheDocument()
-    expect(screen.getByText(/pode ser só ruído da amostra/)).toBeInTheDocument()
+    expect(screen.getByText(/marca o fator sem evidência.*pode ser só ruído da amostra/)).toBeInTheDocument()
+  })
+
+  it("fatores: sem fator marcado com ⚠️ a nota de ruído não aparece", async () => {
+    const linhas = analise.fatores.linhas.map((l) => ({ ...l, significativo: "✅ Sim" }))
+    mockarApi({ "portfolio-global": { ...cheio, analise: { ...analise, fatores: { ...analise.fatores, linhas } } } })
+    render(<TelaPortfolioGlobal />)
+    await abrirSecao(/Risco e estratégia/)
+    await screen.findByRole("table", { name: "Exposição a fatores" })
+    expect(screen.queryByText(/pode ser só ruído da amostra/)).not.toBeInTheDocument()
   })
 
   it("risco e papéis: cartões, aviso de sem papel e cards por classe", async () => {

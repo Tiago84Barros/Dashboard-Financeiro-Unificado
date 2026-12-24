@@ -78,12 +78,18 @@ const COLUNAS_FATORES: Coluna<ExposicaoFator>[] = [
 ]
 
 function Fatores({ f }: { f: AnalisePg["fatores"] }) {
+  // A API manda a nota sempre que há linhas; ela só vale para os fatores marcados com ⚠️.
+  const semEvidencia = f.linhas.some((l) => l.significativo.startsWith("⚠️"))
   return (
     <Secao titulo="Exposição a fatores de risco">
       {f.info ? <Indisponivel texto={f.info} /> : (
         <>
           <Tabela rotulo="Exposição a fatores" colunas={COLUNAS_FATORES} linhas={f.linhas} idLinha={(l) => l.fator} />
-          {f.nota && <div className="mt-2 text-xs" style={suave}>⚠️ Sem evidência de exposição real: pode ser só ruído da amostra.</div>}
+          {f.nota && semEvidencia && (
+            <div className="mt-2 text-xs" style={suave}>
+              ⚠️ marca o fator sem evidência de exposição real: pode ser só ruído da amostra.
+            </div>
+          )}
         </>
       )}
     </Secao>

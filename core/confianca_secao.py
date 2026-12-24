@@ -121,7 +121,8 @@ NOTA_DETALHE_DO_CHAT = (
     "lidos pelo tunel quando o PC esta ligado; fonte fora da nota: a producao "
     "nao a mede, e o prompt declara, linha a linha, se ela foi lida")
 # Desde 23/12/2026 as telas web de criação de carteira de Empresas B3, Empresas
-# Americanas e Seleção de FIIs desenham um globo com o lugar de cada nome
+# Americanas e Seleção de FIIs, e desde 24/12/2026 a do Portfólio Global,
+# desenham um globo com o lugar de cada nome
 # (``data/public/globo_empresas.json.gz``, de ``scripts/gerar_globo_empresas.py``).
 # Fica fora da nota: é ilustração, nao entra em score nem em peso de carteira, e
 # o arquivo e uma foto gerada a mao, sem frescor a cobrar.
@@ -1012,7 +1013,7 @@ def confianca_portfolio_global(engine=None) -> ConfiancaSecao:
     confiabilidade e limitada pela PIOR das fontes, nao pela media - uma
     carteira consolidada com um lado podre nao fica meio boa."""
     comps: list[Componente] = []
-    notas: list[str] = [NOTA_ENCAIXE_DO_CHAT]
+    notas: list[str] = [NOTA_ENCAIXE_DO_CHAT, NOTA_GLOBO]
     fontes = []
     for fn in (confianca_b3, confianca_fii, confianca_us):
         try:

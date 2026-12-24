@@ -59,6 +59,22 @@ def test_secoes_com_quanto_de_bolsa_no_chat_declaram_a_fonte():
         assert NOTA_ENCAIXE_DO_CHAT in secao(engine=_EngineFora()).notas, secao.__name__
 
 
+def test_secoes_com_globo_na_criacao_declaram_a_fonte():
+    """As quatro telas web de criacao de carteira mostram o globo. O lugar de
+    cada nome e uma fonte que nenhum componente mede: a secao declara."""
+    from core.confianca_secao import (
+        NOTA_GLOBO,
+        confianca_b3,
+        confianca_fii,
+        confianca_portfolio_global,
+        confianca_us,
+    )
+
+    assert "fora da nota" in NOTA_GLOBO
+    for secao in (confianca_b3, confianca_fii, confianca_us, confianca_portfolio_global):
+        assert NOTA_GLOBO in secao(engine=_EngineFora()).notas, secao.__name__
+
+
 def test_nao_medido_sai_da_media_em_vez_de_virar_cem():
     """Se o não medido contasse 100, a seção daria 75% em vez de 50%."""
     s = _sec(Componente("a", 50.0, 0.5, ""), Componente("b", None, 0.5, ""))
