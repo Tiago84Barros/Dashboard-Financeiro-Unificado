@@ -123,6 +123,13 @@ describe("Estrategia", () => {
     expect(campo).toHaveValue("Texto sintético")
   })
 
+  it("entrevista: mostra o aviso da IA gratuita que a API manda", async () => {
+    const r = rascunho()
+    mockar(payload({ rascunho: { ...r, entrevista: { ...r.entrevista, aviso_ia: "Aviso sintético da IA gratuita." } } }))
+    render(<Estrategia />)
+    expect(await screen.findByText("Aviso sintético da IA gratuita.")).toBeInTheDocument()
+  })
+
   it("sem IA: avisa e não mostra a caixa de resposta", async () => {
     const r = rascunho()
     mockar(payload({ rascunho: { ...r, entrevista: { ...r.entrevista, llm_disponivel: false } } }))

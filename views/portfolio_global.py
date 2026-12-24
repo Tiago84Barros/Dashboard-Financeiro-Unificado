@@ -98,6 +98,7 @@ from core.portfolio_global_tela import fmt as _fmt
 from core.portfolio_global_tela import logo_url_ativo as _logo_url_ativo
 from core.portfolio_global_tela import setores_sem_mapa as _setores_sem_mapa
 from core.utils import escapar_cifrao
+from design.aviso_ia import render_aviso_ia_gratuita
 from design.componentes import card_metrica
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 from design.market_companies import render_company_logo
@@ -920,6 +921,7 @@ def _painel_chat(df: pd.DataFrame, *, alvos: dict, total_brl: float | None,
     """
     st.markdown(f"#### {fluxo_chat.TITULO}")
     st.caption(fluxo_chat.INTRO)
+    render_aviso_ia_gratuita()
 
     _memory_key = fluxo_chat.chave_conversa(df)
     _, coluna_limpar = st.columns([5, 1])

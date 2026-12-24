@@ -361,3 +361,10 @@ def test_api_do_chat_nao_grava_carteira_nem_registra_lacuna():
                  "salvar", "restore"):
         assert f"{nome}(" not in fonte, nome
     assert "import streamlit" not in fonte
+
+
+def test_get_leva_o_aviso_da_ia_gratuita(chat, banco, monkeypatch):
+    from core import llm_b3
+    monkeypatch.setattr(llm_b3, "aviso_ia_gratuita", lambda: "AVISO")
+    out = cliente.get(ROTA_GET, params=LER).json()
+    assert out["disponivel"] is True and out["aviso_ia"] == "AVISO"

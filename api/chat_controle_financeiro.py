@@ -47,12 +47,14 @@ def _base(titulo: str, intro: str, sugestoes: list[str], placeholder: str,
         "espera": espera,
         "lembradas": 0,
         "aviso_memoria": None,
+        "aviso_ia": None,
     }
 
 
 def _com_memoria(base: dict[str, Any], chave: str) -> dict[str, Any]:
     base["tem_posicoes"] = True
     base["disponivel"] = cp._llm_disponivel()
+    base["aviso_ia"] = cp.aviso_ia(base["disponivel"])
     historico, _, lido = cp._historico(chave, cp._dono())
     base["lembradas"] = len(historico)
     base["aviso_memoria"] = None if lido else fluxo.MEMORIA_INDISPONIVEL

@@ -139,6 +139,7 @@ from core.controle_indicadores import indicadores_caixa
 from core.investimentos import get_cashflow_mensal, get_evolucao_patrimonial
 from core.previstos import MAX_REPETICOES, criar_previstos
 from core.utils import escapar_cifrao, fmt_moeda, fmt_percentual
+from design.aviso_ia import render_aviso_ia_gratuita
 from design.componentes import (
     abas_secao,
     badge_status,
@@ -1273,6 +1274,7 @@ def _render_chat_financeiro(
         )
         return
 
+    render_aviso_ia_gratuita()
     provider_labels = {"anthropic": "Claude", "openai": "OpenAI", "gemini": "Gemini"}
     detalhe_tecnico(
         "Provedor(es) LLM: " + ", ".join(
@@ -2964,6 +2966,7 @@ def _render_chat_cartao(df: pd.DataFrame, df_all: pd.DataFrame, filters: dict) -
         )
         return
 
+    render_aviso_ia_gratuita()
     provider_labels = {"anthropic": "Claude", "openai": "OpenAI", "gemini": "Gemini"}
     detalhe_tecnico(
         "Provedor(es) LLM: " + ", ".join(

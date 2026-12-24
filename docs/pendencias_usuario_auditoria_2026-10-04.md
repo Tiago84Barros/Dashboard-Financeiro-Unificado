@@ -150,7 +150,9 @@ bloqueio, reprovaria as validações 88 a 90 — #494.
 - **Primeiro elo da cadeia de LLM:** desde 26/10/2026 é `nvidia/nemotron-3.5-super-vl:free`,
   com `nvidia/nemotron-3-ultra-550b-a55b:free` de reserva no próprio OpenRouter
   (o endpoint gratuito do `nemotron-3-super-120b-a12b` sumiu na NVIDIA).
-  Desde o #482, dado pessoal não vai para modelo `:free`.
+  Do #482 até 23/12/2026, dado pessoal não ia para modelo `:free`. Nesse dia o
+  usuário autorizou, em todas as contas: o gratuito entra por último, só quando
+  nenhum provedor pago responde.
 - **Uma linha por empresa no ranking B3:** 91 empresas têm mais de uma classe.
   `public.setores` guarda uma classe por empresa de propósito — #497.
 - **Teto por gestora:** a exposição vem do administrador (o BTG DTVM administra

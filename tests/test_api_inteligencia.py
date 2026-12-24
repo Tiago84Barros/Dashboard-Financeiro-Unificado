@@ -93,7 +93,7 @@ def _cenario(monkeypatch, lib=None, carteira=None, disponivel=True, falha=None):
     # A análise detalhada tem o próprio teste de ouro; aqui só o caminho.
     detalhadas = []
 
-    def detalhada(analises_, ref, confronto, ctx=None, *, llm=False):
+    def detalhada(analises_, ref, confronto, ctx=None, *, llm=False, aviso_ia=None):
         detalhadas.append((analises_, ref, confronto, ctx))
         return DETALHADA
     monkeypatch.setattr(ip.detalhe, "analise_detalhada", detalhada)
@@ -323,6 +323,7 @@ def test_analise_detalhada_e_a_do_nucleo_sem_llm(monkeypatch, cheia):  # noqa: F
     real = det.analise_detalhada
     _, ctx, analises = _cenario(monkeypatch)
     monkeypatch.setattr(ip.detalhe, "analise_detalhada", real)
+    monkeypatch.setattr("api.chat_payload._llm_disponivel", lambda: False)
     out = ip.montar_inteligencia()
     assert out["detalhada"] == invp._json_seguro(
         real(analises, REFERENCIA, CONFRONTO, ctx))

@@ -37,6 +37,8 @@ import math
 import threading
 from datetime import date
 
+from core.prazo import com_prazo as _com_prazo
+
 VERSAO_DOSSIE_PIT = "dossie-pit-1.2.0"
 
 #: Faixa dos fatores de escala (log-uniforme). Larga o bastante para o porte
@@ -576,31 +578,9 @@ def acertou_sonda(resposta: dict, tk: str, safra: int) -> dict:
 # O timeout do cliente é de LEITURA (entre bytes), não total: o OpenRouter
 # mantém a conexão viva com espaços enquanto o modelo gratuito enfileira, e uma
 # chamada ficou pendurada 30+ min sem nunca estourar os 90 s. As chamadas
-# legítimas mais lentas medidas levaram ~430 s.
+# legítimas mais lentas medidas levaram ~430 s. Estouro é falha, e falha
+# nunca veta.
 PRAZO_LLM_S = 600.0
-
-
-def _com_prazo(fn, prazo: float):
-    """Roda `fn` numa thread daemon e desiste depois de `prazo` segundos.
-
-    A thread abandonada segue até o provedor soltar, mas não segura o processo
-    (daemon) nem o parecer: estouro é falha, e falha nunca veta."""
-    res: dict = {}
-
-    def _alvo():
-        try:
-            res["v"] = fn()
-        except BaseException as exc:  # noqa: BLE001 -- repassado abaixo
-            res["e"] = exc
-
-    t = threading.Thread(target=_alvo, daemon=True)
-    t.start()
-    t.join(prazo)
-    if t.is_alive():
-        raise TimeoutError(f"provedor não respondeu em {prazo:.0f} s")
-    if "e" in res:
-        raise res["e"]
-    return res["v"]
 
 
 def _llm_json(prompt: str) -> tuple[dict, str | None]:

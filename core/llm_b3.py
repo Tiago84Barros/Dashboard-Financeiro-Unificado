@@ -22,6 +22,7 @@ import re
 import sys
 import threading
 import time
+from types import SimpleNamespace
 from typing import Sequence
 
 import pandas as pd
@@ -32,6 +33,7 @@ from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
 from core.escrita_simples import anexar_ao_system, com_regra_escrita
 from core.inteligencia_ativos import veredito as _veredito
 from core.inteligencia_ativos.veredito import REGRA_VEREDITO
+from core.prazo import com_prazo
 from core.seguranca.segredos import proteger_logger
 
 logger = logging.getLogger(__name__)
@@ -71,6 +73,14 @@ _ANTHROPIC_EFFORT_DEFAULT = "medium"
 _GEMINI_BASE_URL_DEFAULT = "https://generativelanguage.googleapis.com/v1beta/openai/"
 _TEMPERATURE   = 0.2
 _TIMEOUT       = 90
+#: Prazo total (s) do modelo gratuito no chat pessoal, onde ele é o último da
+#: fila: soma todas as chamadas da resposta. O túnel da versão web corta em
+#: 125 s, e o preparo do contexto e os provedores que falham antes gastam parte.
+_PRAZO_GRATUITO_PESSOAL = 100
+#: Teto de raciocínio dele. Sem teto, a mesma pergunta levou de 107 a 189 s; com
+#: 1.500 tokens, de 40 a 55 s; com 600, a resposta ignorou parte do contexto
+#: (medido em 23 e 24/12/2026).
+_RACIOCINIO_GRATUITO_PESSOAL = 1500
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -238,6 +248,23 @@ def _modelo_gratuito(modelo: str | None) -> bool:
     return ":free" in str(modelo or "").lower()
 
 
+class _ClienteComPrazo:
+    """Cliente cujas chamadas dividem um prazo total.
+
+    O ``timeout`` do cliente é de leitura: o OpenRouter mantém a conexão viva
+    enquanto o modelo gratuito enfileira, e ele nunca estoura.
+    """
+
+    def __init__(self, chamar, prazo: float):
+        self._chamar = chamar
+        self._fim = time.monotonic() + prazo
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+    def create(self, **kwargs):
+        return com_prazo(lambda: self._chamar(**kwargs),
+                         max(0.0, self._fim - time.monotonic()))
+
+
 def _extra_openrouter(nome: str, modelo: str | None) -> dict:
     """``extra_body`` com a reserva gratuita, só para modelo ``:free`` do OpenRouter.
 
@@ -269,8 +296,9 @@ def _provider_chain(primary_model: str | None = None, *,
 
     ``pessoal=True`` é a cadeia dos chats que mandam dado do usuário
     (transações, fatura, posições, política, renda): os elos com modelo
-    ``:free`` saem e a ordem dos demais fica. A cadeia dos chats de mercado
-    não muda.
+    ``:free`` vão para o fim, porque o provedor gratuito pode guardar o pedido
+    e treinar com ele. O usuário autorizou esse uso em todas as contas
+    (23/12/2026). A cadeia dos chats de mercado não muda.
 
     O OpenRouter vai na frente por medição, não por preferência: no teste de
     `scripts/avaliar_provedor_llm.py` o Nemotron super-120b acertou o julgamento
@@ -292,7 +320,7 @@ def _provider_chain(primary_model: str | None = None, *,
     if gc is not None:
         chain.append(("gemini", gc, _gemini_model()))
     if pessoal:
-        chain = [elo for elo in chain if not _modelo_gratuito(elo[2])]
+        chain.sort(key=lambda elo: _modelo_gratuito(elo[2]))
     return chain
 
 
@@ -303,6 +331,26 @@ def llm_disponivel() -> bool:
 def provedores_disponiveis() -> list[str]:
     """Nomes dos provedores LLM ativos (para exibição na UI)."""
     return [nome for nome, _c, _m in _provider_chain()]
+
+
+# O usuário liberou o modelo gratuito nos chats pessoais em 23/12/2026, com
+# este aviso na tela: o provedor gratuito pode guardar e treinar com o prompt.
+AVISO_IA_GRATUITA = (
+    "Quando nenhuma IA paga responde, a pergunta e os dados usados na resposta "
+    "vão para uma IA gratuita. O provedor dela pode guardar esses dados e "
+    "treinar com eles.")
+
+
+def aviso_ia_gratuita() -> str | None:
+    """Aviso dos chats com dado pessoal; None sem modelo gratuito na cadeia.
+
+    Confere os dois modelos do OpenRouter (chat e relatório): as leituras
+    pessoais usam os dois, e basta um ser gratuito para o dado poder ir a ele.
+    """
+    if _get_openrouter_client() is None:
+        return None
+    modelos = (_openrouter_model(_MODEL_DEFAULT), _openrouter_model("relatorio"))
+    return AVISO_IA_GRATUITA if any(map(_modelo_gratuito, modelos)) else None
 
 
 # Quem respondeu a última chamada desta thread ("provedor/modelo"). Serve à
@@ -533,9 +581,9 @@ def _chat_complete(
     `timeout` (s) vale por provedor e substitui o padrão de 90 s: tela
     interativa prefere passar ao próximo provedor a esperar um modelo lento.
 
-    `pessoal=True` usa a cadeia sem modelos ``:free`` (ver ``_provider_chain``):
-    é o que passam os chats com dado do usuário. Se só houver modelo gratuito,
-    recusa em vez de mandar o dado para ele.
+    `pessoal=True` é o que passam os chats com dado do usuário: modelo ``:free``
+    só depois de todos os pagos (ver ``_provider_chain``), numa tentativa única
+    de até ``_PRAZO_GRATUITO_PESSOAL`` segundos, com raciocínio limitado.
 
     `ferramentas` (``core.llm_ferramentas.Ferramenta``) liga o function
     calling: a LLM pode pedir uma série antes de responder (ver
@@ -558,12 +606,6 @@ def _chat_complete(
              else _provider_chain(primary_model))
     if not sob_demanda:
         chain = [elo for elo in chain if elo[0] != "anthropic"]
-    if not chain and pessoal and _provider_chain(primary_model):
-        raise RuntimeError(
-            "Só há provedor LLM gratuito configurado, e este chat leva dado "
-            "pessoal -- defina OPENAI_API_KEY ou GEMINI_API_KEY (ou um "
-            "OPENROUTER_MODEL pago)."
-        )
     if not chain:
         raise RuntimeError(
             "Nenhum provedor LLM configurado — defina OPENAI_API_KEY e/ou "
@@ -577,9 +619,16 @@ def _chat_complete(
     _ULTIMO.modelo = None
     _ULTIMO.ferramentas = []
     for nome, client, modelo in chain:
-        if timeout is not None and hasattr(client, "with_options"):
-            client = client.with_options(timeout=timeout, max_retries=0)
+        ultimo_recurso = pessoal and _modelo_gratuito(modelo)
+        espera = _PRAZO_GRATUITO_PESSOAL if ultimo_recurso else timeout
+        if espera is not None and hasattr(client, "with_options"):
+            client = client.with_options(timeout=espera, max_retries=0)
         reserva = _extra_openrouter(nome, modelo)
+        if ultimo_recurso:
+            client = _ClienteComPrazo(client.chat.completions.create,
+                                      _PRAZO_GRATUITO_PESSOAL)
+            reserva.setdefault("extra_body", {})["reasoning"] = {
+                "max_tokens": _RACIOCINIO_GRATUITO_PESSOAL}
         try:
             if nome == "anthropic":
                 conteudo, real = _responder_claude(client, modelo, messages,

@@ -236,12 +236,13 @@ def _analise_detalhada(resultado: dict, carteira: dict,
     Portfolio Fit pelas regras. O resumo dos relatórios por IA e a leitura
     de Portfolio Fit por LLM só ganham o botão: rodam pelas rotas de
     escrita, quando o usuário pede."""
-    from api.chat_payload import _llm_disponivel
+    from api.chat_payload import _llm_disponivel, aviso_ia
 
     try:
+        llm = _llm_disponivel()
         return detalhe.analise_detalhada(
             resultado["analises"], _referencia(carteira), confronto,
-            resultado.get("contexto"), llm=_llm_disponivel())
+            resultado.get("contexto"), llm=llm, aviso_ia=aviso_ia(llm))
     except Exception as exc:  # noqa: BLE001 - a análise detalhada não derruba a página
         _log.warning("Análise detalhada falhou", exc_info=True)
         col.aviso(f"Análise detalhada: leitura falhou ({type(exc).__name__})")

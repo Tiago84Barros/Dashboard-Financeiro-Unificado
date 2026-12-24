@@ -139,6 +139,7 @@ function Entrevista({ r, ocupado, enviar }: {
         : <p role="status" className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: "var(--cor-info)" }}>
             A entrevista com a IA não está disponível no momento. Você ainda pode preencher tudo em <strong>{MODO_FORM}</strong>.
           </p>}
+      {e.aviso_ia && <p className="text-xs" style={estiloSuave}>{e.aviso_ia}</p>}
       <details className="rounded-md border px-3 py-2" style={{ borderColor: "var(--borda)" }}>
         <summary className="cursor-pointer text-sm font-medium">📊 O que a IA vê das suas finanças</summary>
         <p className="mt-2 text-xs" style={estiloSuave}>{e.perfil_legenda}</p>

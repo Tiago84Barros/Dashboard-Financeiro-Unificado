@@ -19,6 +19,8 @@ export interface ChatInfo {
   /** Quantas mensagens a memória guarda; o texto delas não volta à tela. */
   lembradas: number
   aviso_memoria: string | null
+  /** O dado pode ir a uma IA gratuita: só nos chats pessoais, quando a API manda. */
+  aviso_ia?: string | null
   /** Botão do dossiê da classe (só nas sub-abas de classe da carteira). */
   dossie?: { rotulo: string; ajuda: string; pedido: string; espera: string } | null
 }
@@ -195,6 +197,7 @@ export function Chat({ info, enviar, limpar, gerarDossie, rotulo = "Chat da cart
       </div>
       {erro && <p role="alert" className="mt-3 text-sm" style={{ color: "var(--cor-negativo)" }}>{erro}</p>}
       {avisoMemoria && <p className="mt-3 text-xs" style={suave}>{avisoMemoria}</p>}
+      {info.aviso_ia && <p className="mt-3 text-xs" style={suave}>{info.aviso_ia}</p>}
 
       <form onSubmit={aoEnviar} className="mt-4 flex gap-2">
         <input type="text" aria-label="Sua pergunta" value={texto} maxLength={4000}
