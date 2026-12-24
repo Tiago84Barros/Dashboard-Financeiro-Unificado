@@ -60,7 +60,7 @@ FONTES_DO_FRONT = (
 #: ``npm ci`` apaga a pasta inteira, e a marca some junto: instalação nova, marca nova.
 MARCA_DEPENDENCIAS = ".app4_package_lock.sha256"
 #: Sem janela de console para o npm quando o supervisor roda pelo pythonw.
-_SEM_JANELA = 0x08000000 if os.name == "nt" else 0
+_SEM_JANELA = base._SEM_JANELA
 
 
 def _mais_recente(web: Path) -> float:

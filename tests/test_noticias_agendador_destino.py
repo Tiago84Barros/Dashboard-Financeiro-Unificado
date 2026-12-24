@@ -252,6 +252,39 @@ def test_as_tarefas_registradas_rodam_no_checkout_de_publicacao():
         assert "-Diretorio $RepositorioPublicacao" in chamada, chamada
 
 
+def test_nenhuma_tarefa_abre_janela():
+    """Registrar o programa direto abre um terminal a cada execução -- a coleta
+    de notícias sozinha faria isso a cada 30 minutos.
+    """
+    codigo = "\n".join(linha for linha in _texto(TAREFAS).splitlines()
+                       if not linha.lstrip().startswith("#"))
+    # Uma ação só, a da função; todo o resto passa por ela.
+    assert codigo.count("New-ScheduledTaskAction") == 1
+    funcao = codigo.split("function Nova-AcaoOculta")[1].split("\n}\n")[0]
+    assert "New-ScheduledTaskAction -Execute $pythonw" in funcao
+    assert '-I `"$oculto`" `"$Nome`" -- `"$Programa`" $Argumentos' in funcao
+    assert codigo.count("= Nova-AcaoOculta") == 2
+
+
+def test_o_que_falta_para_ocultar_e_descoberto_antes_de_apagar_tarefa():
+    texto = _texto(TAREFAS)
+    assert (RAIZ / "scripts" / "oculto.pyw").is_file()
+    primeira_remocao = texto.index("Unregister-ScheduledTask")
+    for trava in ("pythonw.exe nao encontrado", 'throw "Falta $ocultoOriginal."'):
+        assert texto.index(trava) < primeira_remocao
+
+
+def test_o_git_do_supervisor_nao_abre_janela(monkeypatch):
+    """App4 web e armazém rodam pelo pythonw, sem console para o git herdar."""
+    from scripts import iniciar_armazem_leitura as sup
+
+    visto = {}
+    monkeypatch.setattr(sup, "_SEM_JANELA", 0x08000000)
+    monkeypatch.setattr(sup.subprocess, "run", lambda *_a, **k: visto.update(k))
+    sup._git("status", pasta=RAIZ)
+    assert visto["creationflags"] == 0x08000000
+
+
 def test_a_tarefa_local_nao_usa_a_duracao_maxima():
     """``[TimeSpan]::MaxValue`` é aceito por umas versões do agendador e
     recusado por outras -- e a recusa aconteceria na máquina do usuário.

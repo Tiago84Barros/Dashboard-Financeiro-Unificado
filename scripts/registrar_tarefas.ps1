@@ -14,8 +14,8 @@
     DOIS GATILHOS, e os dois importam:
 
       * diario as 19:30, depois do fechamento da B3;
-      * ao entrar na sessao (logon), com 3 minutos de folga para o Docker
-        Desktop subir.
+      * ao entrar na sessao (logon), com 15 minutos de folga para o Docker
+        Desktop subir e o computador terminar de abrir.
 
     O gatilho de logon e o que cobre a maquina desligada. Nao e redundancia com
     o diario: e o unico caminho pelo qual um dia perdido e recuperado. Ele so
@@ -30,10 +30,20 @@
     `MultipleInstances IgnoreNew` impede que o gatilho de logon atropele uma
     execucao diaria em andamento.
 
+    SEM JANELA: toda tarefa roda por `oculto.pyw`, que da ao programa um console
+    invisivel e guarda a saida em `logs\<nome da tarefa>.log`, ao lado dele. O
+    original fica em `scripts\oculto.pyw`; a copia que roda fica em
+    `C:\dev\tarefas-ocultas`, fora do git, para os logs nao sujarem o checkout de
+    publicacao. Copia que ja existe nunca e sobrescrita: se for diferente do
+    original, o script so avisa.
+
     ATENCAO: nao ha `WakeToRun`. Acordar a maquina sozinha para publicar seria
     decisao do usuario sobre a propria maquina, nao do script.
 #>
-param([string]$RepositorioPublicacao)
+param(
+    [string]$RepositorioPublicacao,
+    [string]$PastaOculta = "C:\dev\tarefas-ocultas"
+)
 
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
@@ -53,6 +63,30 @@ if (-not (Test-Path $python)) {
     $python = $encontrado.Source
 }
 
+# Conferido antes de mexer em qualquer tarefa: parar no meio deixaria tarefa
+# apagada e nao recriada.
+$pythonw = Join-Path (Split-Path -Parent $python) "pythonw.exe"
+if (-not (Test-Path -LiteralPath $pythonw)) { throw "pythonw.exe nao encontrado ao lado de $python." }
+$ocultoOriginal = Join-Path $PSScriptRoot "oculto.pyw"
+if (-not (Test-Path -LiteralPath $ocultoOriginal)) { throw "Falta $ocultoOriginal." }
+$oculto = Join-Path $PastaOculta "oculto.pyw"
+if (-not (Test-Path -LiteralPath $oculto)) {
+    New-Item -ItemType Directory -Force -Path $PastaOculta | Out-Null
+    Copy-Item -LiteralPath $ocultoOriginal -Destination $oculto
+    Write-Host "Instalado: $oculto"
+} elseif ((Get-FileHash -LiteralPath $oculto).Hash -ne (Get-FileHash -LiteralPath $ocultoOriginal).Hash) {
+    Write-Warning "$oculto difere de $ocultoOriginal. Mantido como esta."
+}
+
+# Unico lugar que cria a acao de uma tarefa. Registrar python.exe ou
+# powershell.exe direto abre uma janela de terminal a cada execucao.
+function Nova-AcaoOculta {
+    param([string]$Nome, [string]$Programa, [string]$Argumentos, [string]$Diretorio)
+    New-ScheduledTaskAction -Execute $pythonw `
+        -Argument "-I `"$oculto`" `"$Nome`" -- `"$Programa`" $Argumentos" `
+        -WorkingDirectory $Diretorio
+}
+
 function Registrar-Tarefa {
     param(
         [string]$Nome,
@@ -65,8 +99,8 @@ function Registrar-Tarefa {
         # main desde 07/12. O checkout de publicacao se atualiza sozinho.
         [string]$Diretorio = $RepositorioPublicacao
     )
-    $acao = New-ScheduledTaskAction -Execute $python -Argument $Argumentos `
-        -WorkingDirectory $Diretorio
+    $acao = Nova-AcaoOculta -Nome $Nome -Programa $python `
+        -Argumentos $Argumentos -Diretorio $Diretorio
     $config = New-ScheduledTaskSettingsSet `
         -StartWhenAvailable `
         -MultipleInstances IgnoreNew `
@@ -89,7 +123,8 @@ function Registrar-Tarefa {
 $diario = New-ScheduledTaskTrigger -Daily -At "19:30"
 $logon  = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 # Folga para o Docker Desktop subir antes de o orquestrador procurar o container.
-$logon.Delay = "PT3M"
+# Eram 3 minutos; em 01/09/2026 o Docker ainda nao tinha subido nesse prazo.
+$logon.Delay = "PT15M"
 
 Registrar-Tarefa -Nome "DFU - Atualizar vitrines" `
     -Descricao ("Publica as vitrines vencidas (FII, B3, EUA) do armazem local " +
@@ -150,11 +185,11 @@ Registrar-Tarefa -Nome "DFU - Coleta de noticias" `
 # prazo de validade. Diario disputaria CPU e rede com a publicacao sem que a
 # vitrine ficasse melhor por isso.
 $semanal = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At "09:00"
-$acaoBackfill = New-ScheduledTaskAction `
-    -Execute "powershell.exe" `
-    -Argument ("-NoProfile -ExecutionPolicy Bypass -File " +
-               "`"$repo\scripts\run_fii_document_backfill.ps1`"") `
-    -WorkingDirectory $repo
+$acaoBackfill = Nova-AcaoOculta -Nome "DFU - Backfill documentos FII" `
+    -Programa "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
+    -Argumentos ("-NoProfile -ExecutionPolicy Bypass -File " +
+                "`"$repo\scripts\run_fii_document_backfill.ps1`"") `
+    -Diretorio $repo
 $configBackfill = New-ScheduledTaskSettingsSet -StartWhenAvailable `
     -MultipleInstances IgnoreNew `
     -ExecutionTimeLimit (New-TimeSpan -Hours 8) `
