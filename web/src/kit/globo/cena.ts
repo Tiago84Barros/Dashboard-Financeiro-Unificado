@@ -4,7 +4,7 @@ import {
   LineBasicMaterial, LineSegments, Mesh, NormalBlending, PerspectiveCamera, Points, Raycaster, Scene,
   ShaderMaterial, SphereGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three"
-import { ampliar, anguloNoGlobo, arco, caracteres, lerMascara, posicao, segmentos } from "./geometria"
+import { ampliar, ancorar, arco, caracteres, lerMascara, posicao, segmentos } from "./geometria"
 import type { Ligacao, Ponto } from "./geometria"
 import mundo from "./mundo.json"
 
@@ -232,12 +232,9 @@ export function criarCena(
     const { width, height } = tela.getBoundingClientRect()
     if (destino < vista.distancia && ponteiro && !arrasto && width && height) {
       const meio = Math.tan(camera.fov * GRAU / 2)
-      const anda = (tangente: number) => {
-        const angulo = Math.atan(tangente)
-        return (anguloNoGlobo(distancia, angulo) - anguloNoGlobo(nova, angulo)) / GRAU
-      }
-      lon += anda((ponteiro.x / width * 2 - 1) * meio * camera.aspect) / Math.cos(lat * GRAU)
-      lat = Math.max(-70, Math.min(70, lat + anda((1 - ponteiro.y / height * 2) * meio)))
+      const x = (ponteiro.x / width * 2 - 1) * meio * camera.aspect
+      const y = (1 - ponteiro.y / height * 2) * meio
+      ;({ lat, lon } = ancorar(lat, lon, distancia, nova, x, y))
     }
     distancia = nova
   }
