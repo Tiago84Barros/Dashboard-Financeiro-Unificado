@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buscarDashboard, buscarJson } from "./api"
 
 afterEach(() => vi.unstubAllGlobals())
@@ -158,5 +158,68 @@ describe("sessão", () => {
     await postarJson("/api/chat/x")
     expect(fetchMock.mock.calls[2][0]).toMatch(/\/api\/chat\/token$/)
     expect(fetchMock.mock.calls[3][1].headers["X-App4-Token"]).toBe("t2")
+  })
+})
+
+describe("serviço reiniciando (502 do túnel)", () => {
+  // Enquanto a API reinicia, quem responde é o túnel: 502 com página HTML.
+  const doTunel = () => new Response("<html>Bad gateway</html>", { status: 502 })
+  const carregar = async () => { vi.resetModules(); return import("./api") }
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it("a leitura espera e tenta de novo até o serviço voltar", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(doTunel()).mockResolvedValueOnce(doTunel())
+      .mockResolvedValueOnce(new Response('{"x":1}'))
+    vi.stubGlobal("fetch", fetchMock)
+    const pedido = buscarJson("/api/x")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await pedido).toEqual({ x: 1 })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it("aguenta um reinício de 40 segundos e desiste antes de 1 minuto, com mensagem clara", async () => {
+    const fetchMock = vi.fn(async () => doTunel())
+    vi.stubGlobal("fetch", fetchMock)
+    const fim = vi.fn()
+    void buscarJson("/api/x").catch((e: Error) => fim(e.message))
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(fim).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(fim).toHaveBeenCalledWith("O serviço está fora do ar ou reiniciando. Tente de novo em instantes.")
+    const total = fetchMock.mock.calls.length
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(total)
+  })
+
+  it("erro da própria API (503) aparece na hora, sem nova tentativa", async () => {
+    const fetchMock = vi.fn(async () => new Response('{"detail":"Fonte fora."}', { status: 503 }))
+    vi.stubGlobal("fetch", fetchMock)
+    await expect(buscarJson("/api/x")).rejects.toThrow("Fonte fora.")
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("a escrita nunca é repetida sozinha: pode já ter sido gravada", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('{"cabecalho":"X-App4-Token","token":"t1"}'))
+      .mockImplementation(async () => doTunel())
+    vi.stubGlobal("fetch", fetchMock)
+    const { postarJson } = await carregar()
+    const fim = vi.fn()
+    void postarJson("/api/x").catch((e: Error) => fim(e.message))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(fim).toHaveBeenCalledWith("O serviço reiniciou no meio do pedido. Confira se ele foi feito antes de repetir.")
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("entrar durante o reinício mostra a mensagem clara, sem repetir", async () => {
+    const fetchMock = vi.fn(async () => doTunel())
+    vi.stubGlobal("fetch", fetchMock)
+    const { entrar } = await carregar()
+    await expect(entrar("titular@exemplo.test", "senha-sintetica")).rejects.toThrow("O serviço está fora do ar ou reiniciando.")
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

@@ -19,9 +19,26 @@ async function chamar(caminho: string, init?: RequestInit): Promise<Response> {
   return resposta
 }
 
+// 502 nunca sai da API: é o túnel dizendo que ela não atende, o que acontece por
+// uns 25 s a cada reinício. A leitura espera até 45 s; os outros erros saem na hora.
+const FORA_DO_AR = 502
+const ESPERAS_MS = [2_000, 3_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000]
+
+async function chamarLeitura(caminho: string): Promise<Response> {
+  let resposta = await chamar(caminho)
+  for (const espera of ESPERAS_MS) {
+    if (resposta.status !== FORA_DO_AR) return resposta
+    await new Promise((seguir) => setTimeout(seguir, espera))
+    resposta = await chamar(caminho)
+  }
+  return resposta
+}
+
 async function lerJson<T>(resposta: Response): Promise<T> {
   if (!resposta.ok) {
-    let mensagem = `A API respondeu ${resposta.status}.`
+    let mensagem = resposta.status === FORA_DO_AR
+      ? "O serviço está fora do ar ou reiniciando. Tente de novo em instantes."
+      : `A API respondeu ${resposta.status}.`
     try {
       const { detail } = await resposta.json()
       // O detail do 422 do FastAPI é uma lista; só texto vira mensagem.
@@ -32,9 +49,9 @@ async function lerJson<T>(resposta: Response): Promise<T> {
   return (await resposta.json()) as T
 }
 
-// GET simples, sem headers.
+// GET simples, sem headers. Só ele tenta de novo: repetir uma leitura não muda nada.
 export async function buscarJson<T>(caminho: string): Promise<T> {
-  return lerJson<T>(await chamar(caminho))
+  return lerJson<T>(await chamarLeitura(caminho))
 }
 
 type Token = { cabecalho: string; token: string }
@@ -50,7 +67,8 @@ function tokenDeEscrita(renovar = false): Promise<Token> {
 }
 
 /** POST das escritas da API (chats e, desde 13/12/2026, Configurações), com o token no cabeçalho.
- * Um 403 pode ser token velho (a API reiniciou): renova uma vez e tenta de novo. */
+ * Um 403 pode ser token velho (a API reiniciou): renova uma vez e tenta de novo.
+ * Um 502 não repete sozinho: a escrita pode ter sido feita antes de a API cair. */
 export async function postarJson<T>(caminho: string, corpo?: unknown): Promise<T> {
   const enviar = async (renovar: boolean) => {
     const { cabecalho, token } = await tokenDeEscrita(renovar)
@@ -62,6 +80,7 @@ export async function postarJson<T>(caminho: string, corpo?: unknown): Promise<T
   }
   let resposta = await enviar(false)
   if (resposta.status === 403) resposta = await enviar(true)
+  if (resposta.status === FORA_DO_AR) throw new Error("O serviço reiniciou no meio do pedido. Confira se ele foi feito antes de repetir.")
   return lerJson<T>(resposta)
 }
 
