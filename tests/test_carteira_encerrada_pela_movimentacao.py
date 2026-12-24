@@ -247,6 +247,30 @@ def test_corte_com_tudo_encerrado_fica_na_curva_com_zero(banco):
             if str(r.mes) == "2021-02-26"] == [0.0]
 
 
+def test_corte_encerrado_so_pelo_zero_do_open_finance_fica_na_curva(banco):
+    usuario, ativo = str(uuid.uuid4()), str(uuid.uuid4())
+    with banco.begin() as conn:
+        conn.execute(text("INSERT INTO assets VALUES (:a, 'ACAO9', 'stock', 'other', 'BRL')"),
+                     {"a": ativo})
+        for fonte, data, qtd, vm in (("open_finance_x", "2021-01-29", 10, 100.00),
+                                     ("open_finance_x", "2021-02-26", 0, 0.00),
+                                     # Zero de outra origem não prova encerramento.
+                                     ("xp_consolidado", "2021-03-31", 0, 0.00)):
+            conn.execute(text("""
+                INSERT INTO portfolio_position_snapshots
+                    (user_id, asset_id, source_system, source_table, source_id,
+                     report_date, quantity, market_value, asset_type, asset_name,
+                     currency, country)
+                VALUES (:u, :a, 'teste', :f, :sid, :d, :q, :vm, 'stock', 'ACAO9', 'BRL', 'BR')
+            """), {"u": usuario, "a": ativo, "f": fonte, "sid": f"zero-{data}",
+                   "d": data, "q": qtd, "vm": vm})
+    with banco.connect() as conn:
+        assert _curva(conn, inv._SQL_EVOLUCAO_SNAPSHOTS, usuario) == {
+            "2021-01-29": 100.00, "2021-02-26": 0.00}
+        assert _curva(conn, inv._SQL_EVOLUCAO_SNAPSHOTS_SEM_MOVIMENTACAO, usuario) == {
+            "2021-01-29": 100.00, "2021-02-26": 0.00}
+
+
 def test_so_com_a_posicao_da_b3_o_recalculo_nao_devolve_o_resgatado(banco):
     with banco.connect() as conn:
         carteira = _carteira(conn, inv._SQL_POSICOES_SNAPSHOT, U_SO_POSICAO)
@@ -337,12 +361,15 @@ def test_so_a_posicao_da_b3_com_renda_fixa_confirma_a_saida():
         assert cte.count("WHERE s." + inv._SQL_FONTE_CUSTODIA_B3) == 1
 
 
-def test_corte_todo_encerrado_entra_na_curva_pelas_duas_provas():
+def test_corte_todo_encerrado_entra_na_curva_pelas_tres_provas():
     for sql in (inv._SQL_EVOLUCAO_SNAPSHOTS, inv._SQL_EVOLUCAO_SNAPSHOTS_SEM_MOVIMENTACAO):
         trecho = sql.split("cortes_zerados AS (")[1]
         assert "LEFT JOIN b3_encerrados be" in trecho
         assert "LEFT JOIN mov_encerrados me" in trecho
-        assert "HAVING BOOL_AND(be.asset_id IS NOT NULL OR me.asset_id IS NOT NULL)" in trecho
+        assert " ".join(trecho.split("HAVING ")[1].split("\n    )")[0].split()) == (
+            "BOOL_AND(be.asset_id IS NOT NULL OR me.asset_id IS NOT NULL "
+            "OR (pps.effective_source_table LIKE 'open_finance_%' "
+            "AND pps.quantity = 0 AND pps.market_value = 0))")
         assert "FROM cortes_zerados z" in trecho, (
             "a CTE existir nao basta: o corte zerado precisa sair na curva"
         )

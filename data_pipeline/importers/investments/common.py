@@ -18,6 +18,8 @@ from typing import Any, Iterable
 from sqlalchemy import bindparam, text
 from sqlalchemy.engine import Connection, Engine
 
+from core.mesmo_ativo import sql_ticker_base
+
 logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -823,6 +825,31 @@ def insert_investment_transaction(
     return str(row[0]) if row else None
 
 
+def _sql_ja_gravado(uid: str, aid: str, dia: str, tipo: str, total: str) -> str:
+    """NOT EXISTS da chave canônica, com os nomes dos parâmetros de quem insere.
+
+    Entre extratos o ativo é o mesmo ``asset_id``: o que escapa pelo código
+    fracionário as telas juntam. O crédito do Open Finance elas nunca juntam
+    (``core.proventos.SQL_CREDITO_PROPRIO``), então contra ele vale o
+    ticker-base: AAAA3F no extrato é o AAAA3 que a carga já gravou."""
+    return f"""NOT EXISTS (
+            SELECT 1
+            FROM dividends existing
+            WHERE existing.user_id = :{uid}
+              AND (existing.asset_id = :{aid}
+                   OR (existing.external_id LIKE 'open_finance_%'
+                       AND (SELECT {sql_ticker_base("gravado.ticker")}
+                            FROM assets gravado WHERE gravado.id = existing.asset_id)
+                         = (SELECT {sql_ticker_base("chegando.ticker")}
+                            FROM assets chegando WHERE chegando.id = :{aid})))
+              AND existing.payment_date = :{dia}
+              AND {_tipo_canonico_sql("existing.type")}
+                  = {_tipo_canonico_sql(f"CAST(:{tipo} AS VARCHAR)")}
+              AND ROUND(CAST(existing.total_amount AS NUMERIC), 2)
+                  = ROUND(CAST(:{total} AS NUMERIC), 2)
+        )"""
+
+
 def insert_dividend(
     conn: Connection,
     *,
@@ -856,17 +883,7 @@ def insert_dividend(
                  total_amount, ex_date, payment_date, external_id)
             SELECT
                 :uid, :aid, :type, :apu, :qty, :total, :exd, :pd, :ext
-            WHERE NOT EXISTS (
-                SELECT 1
-                FROM dividends existing
-                WHERE existing.user_id = :uid
-                  AND existing.asset_id = :aid
-                  AND existing.payment_date = :pd
-                  AND """ + _tipo_canonico_sql("existing.type") + """
-                      = """ + _tipo_canonico_sql("CAST(:type AS VARCHAR)") + """
-                  AND ROUND(CAST(existing.total_amount AS NUMERIC), 2)
-                      = ROUND(CAST(:total AS NUMERIC), 2)
-            )
+            WHERE """ + _sql_ja_gravado("uid", "aid", "pd", "type", "total") + """
             ON CONFLICT (external_id) WHERE external_id IS NOT NULL DO NOTHING
             RETURNING id
         """),
@@ -1109,17 +1126,8 @@ def batch_insert_dividends(
         SELECT
             :user_id, :asset_id, :type, :amount_per_unit, :quantity,
             :total_amount, :ex_date, :payment_date, :external_id
-        WHERE NOT EXISTS (
-            SELECT 1
-            FROM dividends existing
-            WHERE existing.user_id = :user_id
-              AND existing.asset_id = :asset_id
-              AND existing.payment_date = :payment_date
-              AND """ + _tipo_canonico_sql("existing.type") + """
-                  = """ + _tipo_canonico_sql("CAST(:type AS VARCHAR)") + """
-              AND ROUND(CAST(existing.total_amount AS NUMERIC), 2)
-                  = ROUND(CAST(:total_amount AS NUMERIC), 2)
-        )
+        WHERE """ + _sql_ja_gravado(
+            "user_id", "asset_id", "payment_date", "type", "total_amount") + """
         ON CONFLICT (external_id) WHERE external_id IS NOT NULL DO NOTHING
     """)
     result = conn.execute(stmt, rows)

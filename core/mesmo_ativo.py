@@ -34,6 +34,19 @@ def sql_codigo_unico(expr: str) -> str:
     return f"CASE {expr} {ramos} ELSE {expr} END"
 
 
+def sql_ticker_base(expr: str) -> str:
+    """``core.investimentos._base_ticker`` em SQL: o fracionário cai no lote
+    padrão (BBAS3F em BBAS3, MXRF11F em MXRF11). Roda no Postgres e no SQLite."""
+    t = f"UPPER(TRIM({expr}))"
+    return f"""
+    CASE WHEN {t} LIKE '%F'
+              AND (LENGTH({t}) > 4 OR {t} LIKE '%11F')
+         THEN SUBSTR({t}, 1, LENGTH({t}) - 1)
+         ELSE {sql_codigo_unico(t)}
+    END
+"""
+
+
 #: ``asset_id`` do código da B3 para a linha ``pps``. Sem esse ativo no
 #: cadastro, a linha fica com o próprio ``asset_id``: não some.
 SQL_ASSET_ID_UNICO = """COALESCE((

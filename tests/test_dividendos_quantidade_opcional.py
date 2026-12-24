@@ -27,6 +27,7 @@ _DIA = date(2026, 10, 22)
 def _engine():
     engine = create_engine("sqlite://")
     with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE assets (id TEXT PRIMARY KEY, ticker TEXT)"))
         conn.execute(text("""
             CREATE TABLE dividends (
                 id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),

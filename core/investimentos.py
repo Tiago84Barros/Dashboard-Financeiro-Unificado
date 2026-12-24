@@ -70,7 +70,7 @@ from core.mesmo_ativo import (
     codigo_unico,
     pares_suspeitos,
     sem_os_vistos_juntos,
-    sql_codigo_unico,
+    sql_ticker_base,
     texto_do_par,
 )
 from core.precos_medios_manuais import listar as listar_precos_manuais
@@ -2115,13 +2115,7 @@ _SQL_EVOLUCAO_TX = """
 # BBAS3 e MXRF11. O dedup de proventos particiona por ele, e não por asset_id,
 # porque o mesmo pagamento gravado como BBAS3 (B3) e BBAS3F (XP) são dois
 # asset_id e entrava duas vezes nas somas.
-_SQL_TICKER_BASE = """
-    CASE WHEN UPPER(TRIM(a.ticker)) LIKE '%F'
-              AND (LENGTH(TRIM(a.ticker)) > 4 OR UPPER(TRIM(a.ticker)) LIKE '%11F')
-         THEN LEFT(UPPER(TRIM(a.ticker)), LENGTH(TRIM(a.ticker)) - 1)
-         ELSE """ + sql_codigo_unico("UPPER(TRIM(a.ticker))") + """
-    END
-"""
+_SQL_TICKER_BASE = sql_ticker_base("a.ticker")
 
 _SQL_EVOLUCAO_DIV = """
     WITH dedup AS (
@@ -2218,8 +2212,8 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
     --   3. ativo cuja ultima linha da B3 ate D veio zerada esta vendido;
     --   4. ativo cuja saida a Movimentacao da B3 prova entre a foto e D
     --      tambem (mov_encerrados);
-    --   5. se 3 e 4 encerram tudo o que havia no pais, D sai com zero
-    --      (cortes_zerados), e nao some da curva.
+    --   5. se 3, 4 e o zero do Open Finance encerram tudo o que havia no pais,
+    --      D sai com zero (cortes_zerados), e nao some da curva.
     -- As linhas do Tesouro gravadas com rotulo xp_consolidado (source_id
     -- td-snap-%) contam como tesouro_direto, como no ponto de hoje: na mesma
     -- data do consolidado o desempate fica com uma so, e o Tesouro nao soma
@@ -2325,8 +2319,9 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
         GROUP BY pps.corte
     ),
     -- Corte em que tudo o que havia no pais foi encerrado, pelo zero do
-    -- extrato ou pela Movimentacao: e carteira vazia, nao falta de foto. O
-    -- ponto fica, com zero, e _exterior_nas_datas soma o exterior da data --
+    -- extrato, pela Movimentacao ou pelo zero que a carga do Open Finance
+    -- grava quando o papel sai da corretora: e carteira vazia, nao falta de
+    -- foto. O ponto fica, com zero, e _exterior_nas_datas soma o exterior da data --
     -- sem a data ele nem e recomposto. Linha que sobra sem valor (foto sem
     -- preco) nao e encerramento, e o corte continua de fora.
     cortes_zerados AS (
@@ -2340,7 +2335,9 @@ _SQL_EVOLUCAO_SNAPSHOTS = """
         WHERE pps.asset_source_rank = 1
           AND upper(coalesce(a.currency, 'BRL')) <> 'USD'
         GROUP BY pps.corte
-        HAVING BOOL_AND(be.asset_id IS NOT NULL OR me.asset_id IS NOT NULL)
+        HAVING BOOL_AND(be.asset_id IS NOT NULL OR me.asset_id IS NOT NULL
+                        OR (pps.effective_source_table LIKE 'open_finance_%'
+                            AND pps.quantity = 0 AND pps.market_value = 0))
     )
     SELECT
         x.report_date AS mes,

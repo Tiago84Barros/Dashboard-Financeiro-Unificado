@@ -14,6 +14,7 @@ from data_pipeline.importers.investments import xp_consolidado as xp
 def _sqlite_dividends_engine():
     engine = create_engine("sqlite://")
     with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE assets (id TEXT PRIMARY KEY, ticker TEXT)"))
         conn.execute(text("""
             CREATE TABLE dividends (
                 id TEXT PRIMARY KEY DEFAULT (
@@ -87,6 +88,31 @@ def test_batch_insert_dividends_deduplica_chave_canonica():
         count = conn.execute(text("SELECT COUNT(*) FROM dividends")).scalar()
 
     assert count == 1
+
+
+def test_extrato_no_fracionario_nao_repete_o_credito_do_open_finance():
+    """As telas contam cada crédito do Open Finance: o extrato que chega depois,
+    com o mesmo pagamento no código fracionário, não pode virar outra linha."""
+    base = {"user_id": "u", "type": "dividend", "amount_per_unit": 0.1, "quantity": 50,
+            "total_amount": 5.0, "ex_date": None, "payment_date": date(2026, 12, 21)}
+
+    def _gravadas(ja_gravado: str, *, um_a_um: bool) -> int:
+        engine = _sqlite_dividends_engine()
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO assets VALUES ('a', 'AAAA3'), ('af', 'AAAA3F'), ('b', 'BBBB3')"))
+            common.batch_insert_dividends(conn, [{**base, "asset_id": "a", "external_id": ja_gravado}])
+            for i, ativo in enumerate(("af", "b")):
+                linha = {**base, "asset_id": ativo, "external_id": f"b3mov-{i}"}
+                if um_a_um:
+                    linha["div_type"] = linha.pop("type")
+                    common.insert_dividend(conn, **linha)
+                else:
+                    common.batch_insert_dividends(conn, [linha])
+            return conn.execute(text("SELECT COUNT(*) FROM dividends")).scalar()
+
+    for um_a_um in (True, False):
+        assert _gravadas("open_finance_x-1", um_a_um=um_a_um) == 2  # o crédito e o de BBBB3
+        assert _gravadas("xpcsl-inc-1", um_a_um=um_a_um) == 3  # entre extratos, as telas juntam
 
 
 class _FakeConnection:

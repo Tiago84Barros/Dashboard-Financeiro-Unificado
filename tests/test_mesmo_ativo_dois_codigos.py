@@ -119,9 +119,7 @@ def test_as_duas_consultas_partem_da_mesma_foto_normalizada():
 def test_regras_de_ticker_em_python_e_sql_concordam(ticker):
     with create_engine("sqlite://").connect() as conn:
         em_sql = conn.execute(text(
-            "SELECT " + inv._SQL_TICKER_BASE.replace("LEFT(UPPER(TRIM(a.ticker)), ",
-                                                     "SUBSTR(UPPER(TRIM(a.ticker)), 1, ")
-            + " FROM (SELECT :t AS ticker) a"), {"t": ticker}).scalar()
+            "SELECT " + inv._SQL_TICKER_BASE + " FROM (SELECT :t AS ticker) a"), {"t": ticker}).scalar()
     assert inv._base_ticker(ticker) == carteira_tabela.ticker_base(ticker) == em_sql
     assert codigo_unico("PIER11") == "4606422UNA"
     assert "PIER11" in sql_codigo_unico("x")

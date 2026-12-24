@@ -43,6 +43,7 @@ def _engine():
                 broker TEXT, external_id TEXT UNIQUE
             )
         """))
+        conn.execute(text("CREATE TABLE assets (id TEXT PRIMARY KEY, ticker TEXT)"))
         conn.execute(text("""
             CREATE TABLE dividends (
                 id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),

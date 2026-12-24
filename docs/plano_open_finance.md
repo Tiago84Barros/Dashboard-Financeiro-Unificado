@@ -138,6 +138,8 @@ do dono.
      outra corretora é dívida e não conta como cota.
    - O provento casa pelo ticker-base: o fracionário e o lote padrão são o mesmo papel.
      As cópias do mesmo pagamento (B3 e XP, por exemplo) casam com um crédito só.
+     Vale nos dois sentidos: extrato importado depois da carga também não repete o
+     crédito já gravado, nem com o código fracionário.
    - A declaração de IRPF usa a foto de dezembro do Open Finance. Ela não traz o
      custo: ele vem do último extrato antes dela, de qualquer mês, e só com a mesma
      quantidade.
