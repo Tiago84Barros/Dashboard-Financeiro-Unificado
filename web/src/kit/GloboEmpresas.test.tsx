@@ -41,7 +41,8 @@ test("antes, durante e depois de gerar", async () => {
   rerender(<GloboEmpresas mercado="b3" fase="pronto"
                           selecionadas={[{ ticker: "AAA3", peso: 1 }, { ticker: "ZZZ3", peso: 1 }]} />)
   expect(screen.getByText("pronto true 1")).toBeInTheDocument()
-  expect(screen.getByText(/Fora do globo, sem sede conhecida: ZZZ3/)).toBeInTheDocument()
+  expect(screen.getByText("Fora do globo, sem sede conhecida: ZZZ3.")).toBeInTheDocument()
+  expect(screen.queryByText(/tamanho do ponto|linhas unem|lado a lado|Fonte/)).toBeNull()
 })
 
 test.each([[{ disponivel: false }, 200], [{ detail: "x" }, 500]])("sem dado não aparece: %o", async (corpo, status) => {
@@ -68,7 +69,6 @@ test("global junta os três mercados", async () => {
                         selecionadas={["AAA", "BBB3", "CCC11", "ZZZ9"].map((ticker) => ({ ticker, peso: null }))} />)
   expect(await screen.findByText("pronto true 3")).toBeInTheDocument()
   expect(screen.getByText(/Fora do globo, sem lugar conhecido: ZZZ9/)).toBeInTheDocument()
-  expect(screen.getByText("Fonte: Fonte E · Fonte B · Fonte F")).toBeInTheDocument()
   expect(screen.queryByText(/Não carregaram/)).toBeNull()
 })
 

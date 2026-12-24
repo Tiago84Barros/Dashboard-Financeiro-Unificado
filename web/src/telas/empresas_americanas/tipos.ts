@@ -276,7 +276,7 @@ export interface CriacaoResultado {
   resumo: { kpis: KpiCriacao[]; bloqueio_publicacao: string | null } | null
   alocacao: DadosAlocacao | null
   dispersao: { x: number; y: number; nome: string; setor: string; peso: number }[] | null
-  validacao: { disponivel: boolean; texto: string; aviso: string | null } | null
+  validacao: { disponivel: boolean; texto: string | null; aviso: string | null } | null
   /** Id desta execução: volta no pedido de gravação. */
   execucao: string | null
 }
@@ -293,7 +293,6 @@ export interface ControlesValidacao {
 
 export interface ValidacaoHistorica {
   titulo: string
-  legenda: string
   controles: ControlesValidacao
   vazio: string | null
   rank_ic: { titulo: string; legenda: string; cartoes: CartaoValidacao[]; leitura: string; escala: string } | null

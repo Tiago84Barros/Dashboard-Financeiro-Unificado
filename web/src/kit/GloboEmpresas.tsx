@@ -12,15 +12,14 @@ type Mercado = Fonte | "global"
 type Fase = "ocioso" | "rodando" | "pronto" | "erro"
 type Cena = ComponentType<import("react").ComponentProps<typeof import("./globo/GloboCena").default>>
 
-const TEXTOS: Record<Mercado, { quem: string; onde: string; falta: string; lugar: string }> = {
-  eua: { quem: "empresas", onde: "no estado ou país da sede", falta: "sem sede conhecida", lugar: "estado" },
-  b3: { quem: "empresas", onde: "na cidade da sede", falta: "sem sede conhecida", lugar: "cidade" },
-  fiis: { quem: "fundos", onde: "no estado onde têm mais imóveis", falta: "sem local dos imóveis informado", lugar: "estado" },
-  global: { quem: "empresas e fundos", onde: "na sede ou onde têm mais imóveis", falta: "sem lugar conhecido", lugar: "lugar" },
+const TEXTOS: Record<Mercado, { quem: string; onde: string; falta: string }> = {
+  eua: { quem: "empresas", onde: "no estado ou país da sede", falta: "sem sede conhecida" },
+  b3: { quem: "empresas", onde: "na cidade da sede", falta: "sem sede conhecida" },
+  fiis: { quem: "fundos", onde: "no estado onde têm mais imóveis", falta: "sem local dos imóveis informado" },
+  global: { quem: "empresas e fundos", onde: "na sede ou onde têm mais imóveis", falta: "sem lugar conhecido" },
 }
 const FONTES: Record<Mercado, Fonte[]> = { eua: ["eua"], b3: ["b3"], fiis: ["fiis"], global: ["eua", "b3", "fiis"] }
 const NOMES: Record<Fonte, string> = { eua: "Empresas Americanas", b3: "Empresas B3", fiis: "FIIs" }
-const MESMO_LUGAR: Record<string, string> = { cidade: "a mesma cidade", estado: "o mesmo estado", lugar: "o mesmo lugar" }
 const PAIS = { eua: "eua", b3: "brasil", fiis: "brasil", global: "americas" } as const
 const numero = (n: number) => n.toLocaleString("pt-BR")
 const NENHUMA: Selecionada[] = []
@@ -86,7 +85,6 @@ export function GloboEmpresas({ mercado, fase, selecionadas = NENHUMA }: {
   if (!pronto || !vista || falhou) return null
   const t = TEXTOS[mercado]
   const { Cena } = pronto
-  const temPeso = selecionadas.some((s) => s.peso != null)
   const total = vista.pontos.length
   const maiores = lugaresMaiores(vista.pontos).map(([nome, n]) => `${nome} ${numero(n)}`).join(" · ")
   const resumo = vista.daCarteira
@@ -95,6 +93,11 @@ export function GloboEmpresas({ mercado, fase, selecionadas = NENHUMA }: {
   const fora = vista.semLugar.length === 0 ? null
     : vista.daCarteira ? `Fora do globo, ${t.falta}: ${vista.semLugar.join(", ")}.`
     : `${numero(vista.semLugar.length)} ${t.falta} ficaram fora do globo.`
+  const observacoes = [
+    !vista.daCarteira && `As linhas unem lugares com ${t.quem} do mesmo setor.`,
+    fora,
+    pronto.faltou.length > 0 && `Não carregaram os lugares de ${pronto.faltou.join(" e ")}.`,
+  ].filter(Boolean).join(" ")
 
   return (
     <figure className="my-4">
@@ -107,14 +110,7 @@ export function GloboEmpresas({ mercado, fase, selecionadas = NENHUMA }: {
       </div>
       <figcaption className="mx-auto mt-2 max-w-3xl text-center text-xs" style={{ color: "var(--texto-suave)" }}>
         <p><strong style={{ color: "var(--texto)" }}>{resumo}</strong>{maiores && ` · ${maiores}`}</p>
-        <p>
-          {vista.daCarteira ? `${temPeso ? "O tamanho do ponto segue o peso; as" : "As"} linhas unem o portfólio. `
-            : "As linhas unem lugares com empresas do mesmo setor. ".replace("empresas", t.quem)}
-          {`Quem divide ${MESMO_LUGAR[t.lugar]} aparece lado a lado, só para caber. `}
-          {fora}
-          {pronto.faltou.length > 0 && ` Não carregaram os lugares de ${pronto.faltou.join(" e ")}.`}
-        </p>
-        <p>Fonte: {dado?.fonte}</p>
+        {observacoes && <p>{observacoes}</p>}
       </figcaption>
     </figure>
   )

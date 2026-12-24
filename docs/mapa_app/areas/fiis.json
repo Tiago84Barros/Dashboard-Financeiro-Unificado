@@ -96,7 +96,7 @@
         {
           "nome": "Globo dos lugares",
           "resumo": "Mostra no planeta onde estão os nomes",
-          "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo mostra dos fundos no estado onde o fundo tem mais imóveis. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+          "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo mostra os fundos no estado onde cada um tem mais imóveis, pela lista de imóveis do Status Invest e da brapi. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
           "so_admin": false,
           "fonte": "web: web/src/telas/fiis/Carteira.tsx e CarteiraIntegrada.tsx -> web/src/kit/GloboEmpresas.tsx -> api/telas/globo.py"
         },

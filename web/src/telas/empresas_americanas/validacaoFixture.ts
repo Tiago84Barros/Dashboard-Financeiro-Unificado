@@ -6,7 +6,6 @@ const cartao = (rotulo: string, valor: string, extra: Partial<CartaoValidacao> =
 
 export const validacaoSintetica = (sobre: Partial<ValidacaoHistorica> = {}): ValidacaoHistorica => ({
   titulo: "Teste histórico sintético",
-  legenda: "Legenda **do teste**.",
   controles: {
     top_n: { rotulo: "Top N por período", min: 5, max: 40, padrao: 20, valor: 20 },
     ponderacao: { rotulo: "Ponderação", valor: "score", opcoes: [{ valor: "score", rotulo: "Por score" }, { valor: "equal", rotulo: "Pesos iguais" }] },

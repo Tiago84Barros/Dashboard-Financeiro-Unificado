@@ -8,7 +8,7 @@
     {
       "nome": "Globo dos lugares",
       "resumo": "Globo 3D com o lugar das empresas e dos fundos.",
-      "explicacao": "Só na versão web. Aparece logo que a tela abre, enquanto os dados carregam. Um globo que gira com o mouse ou o dedo mostra a sede de cada empresa e o estado onde cada fundo tem mais imóveis; com a carteira carregada, ficam só os ativos dela. Quem não tem lugar conhecido fica fora e é contado. É ilustração: não entra em nenhuma nota nem peso.",
+      "explicacao": "Só na versão web. Aparece logo que a tela abre, enquanto os dados carregam. Um globo que gira com o mouse ou o dedo mostra a sede de cada empresa (informada à SEC, nos EUA, e à CVM, no Brasil) e o estado onde cada fundo tem mais imóveis (pela lista do Status Invest e da brapi); com a carteira carregada, ficam só os ativos dela. Quem não tem lugar conhecido fica fora e é contado. É ilustração: não entra em nenhuma nota nem peso.",
       "so_admin": false,
       "fonte": "web: web/src/telas/portfolio_global/Tela.tsx -> web/src/kit/GloboEmpresas.tsx -> api/telas/globo.py"
     },

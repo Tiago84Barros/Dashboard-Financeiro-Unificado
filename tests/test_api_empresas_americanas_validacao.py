@@ -121,7 +121,7 @@ def test_payload_e_o_dos_blocos_do_nucleo(monkeypatch, res_ok):
         return json.loads(json.dumps(x))
 
     assert out["vazio"] is None
-    assert (out["titulo"], out["legenda"]) == (vh.TITULO, vh.LEGENDA)
+    assert out["titulo"] == vh.TITULO and "legenda" not in out
     assert out["rank_ic"] == _j(vh.bloco_rank_ic(res_ok))
     assert out["liquido"] == _j(vh.bloco_liquido(res_ok))
     assert out["bruto"] == _j(vh.bloco_bruto(res_ok))

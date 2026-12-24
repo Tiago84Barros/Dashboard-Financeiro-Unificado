@@ -34,8 +34,6 @@ TOP_N_MIN, TOP_N_MAX, TOP_N_PADRAO = 5, 40, 20
 PONDERACOES = ("equal", "score")
 
 TITULO = "Teste histórico com janela móvel — ponto no tempo"
-LEGENDA = ("Pontuações recalculadas em cada data usando apenas informações já "
-           "disponíveis, evitando antecipação indevida.")
 DETALHE_REQUER_PIT = ("Requer histórico PIT: python run_us_ingest.py score-history "
                       "--warehouse.")
 INDISPONIVEL = "Esta análise não está disponível no momento."
