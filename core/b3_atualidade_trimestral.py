@@ -68,6 +68,51 @@ def rotulo(t: Trimestre | None) -> str:
     return "—" if t is None else f"{int(t[0])}T{int(t[1])}"
 
 
+#: Diferença aceita entre a soma dos quatro trimestres e o exercício fechado.
+TOLERANCIA_SOMA_ANUAL = 0.10
+
+
+def doze_meses(trimestres: Mapping[Trimestre, float | None],
+               anuais: Mapping[int, float | None] | None = None,
+               nao_antes_de: Trimestre | None = None,
+               ) -> tuple[float, float, Trimestre] | None:
+    """``(12 meses, 12 meses anteriores, último trimestre)`` ou ``None``.
+
+    ``trimestres``: valor de cada trimestre isolado. Exige os oito últimos em
+    sequência e preenchidos: um buraco faria a soma misturar períodos.
+
+    ``anuais``: valor dos exercícios encerrados em dezembro (só esses cobrem
+    os mesmos quatro trimestres). Quando os quatro trimestres de um ano que
+    entra na conta não somam o exercício, dentro da tolerância, um deles está
+    errado na base (por exemplo, o 4T gravado com o acumulado do ano) e a
+    conta não é usada. Ano sem exercício fechado não tem como ser conferido.
+
+    ``nao_antes_de``: trimestre em que terminou o último exercício; 12 meses
+    mais velhos que ele não atualizam nada.
+    """
+    validos = {serial(t): float(v) for t, v in trimestres.items()
+               if v is not None and v == v}
+    presentes = [serial(t) for t in trimestres]
+    if not presentes:
+        return None
+    fim = max(presentes)
+    if nao_antes_de is not None and fim < serial(nao_antes_de):
+        return None
+    janela = range(fim - 7, fim + 1)
+    if any(s not in validos for s in janela):
+        return None
+    for ano in {de_serial(s)[0] for s in janela}:
+        anual = (anuais or {}).get(ano)
+        do_ano = [validos.get(serial((ano, q))) for q in (1, 2, 3, 4)]
+        if anual is None or anual != anual or None in do_ano:
+            continue
+        if abs(sum(do_ano) - anual) > TOLERANCIA_SOMA_ANUAL * abs(anual):
+            return None
+    return (sum(validos[s] for s in range(fim - 3, fim + 1)),
+            sum(validos[s] for s in range(fim - 7, fim - 3)),
+            de_serial(fim))
+
+
 def prazo_cvm(t: Trimestre) -> date:
     ano, tri = int(t[0]), int(t[1])
     if tri == 4:

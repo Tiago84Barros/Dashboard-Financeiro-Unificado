@@ -2839,6 +2839,11 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "da economia mexe com este ativo' e 'Se vender, por qual trocar?', que mostra "
                 "o que o substituto tem de melhor e de pior, com os números dos dois lados "
                 "(recomendacao.diferencas, a mesma conta do confronto)",
+                "Nas ações B3, o crescimento do lucro e da receita compara os últimos 12 meses "
+                "com os 12 anteriores, somando trimestres de market.income_statements "
+                "(core/inteligencia_ativos/fontes_fundamentos.py, 24/12/2026). Sem trimestres "
+                "suficientes, compara o último ano fechado com o anterior; o cartão mostra o "
+                "período usado, e base nula ou negativa fica sem valor",
                 "Na versão web (etapa 4g2), a 📊 Visão geral da carteira vem recolhida logo "
                 "depois do confronto, com o resumo, a premissa, os cálculos e a tabela dos "
                 "ativos montados por core/inteligencia_ativos_tela.py::visao_geral; ela não "

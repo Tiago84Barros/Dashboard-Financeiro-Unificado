@@ -30,7 +30,7 @@ para a LLM) e em `core/inteligencia_ativos/fontes_fundamentos.py` (leitores por 
 | Indicador | Fonte | Observação |
 |---|---|---|
 | Receita, lucro líquido, FCO, FCL, dívida bruta, dívida líquida | `market.income_statements`, `balance_sheets`, `cash_flow_statements` via `core.market_read.load_demonstracoes` | último exercício anual |
-| Crescimento da receita e do lucro | idem | variação anual; só entre exercícios consecutivos e com base positiva |
+| Crescimento da receita e do lucro | idem | últimos 12 meses contra os 12 anteriores, pelos trimestres da mesma tabela. Exige oito trimestres seguidos cuja soma confira com o exercício fechado (10% de tolerância, só para exercício de dezembro). Sem isso, ano fechado contra o anterior. A referência diz o período usado; base nula ou negativa fica sem valor |
 | Dívida líquida/EBITDA | idem, calculado | só quando o EBITDA está gravado e é positivo; hoje ele vem vazio para boa parte da base, então o indicador fica indisponível |
 | Dívida líquida/EBITDA (base sem EBITDA) | dívida líquida do balanço da base ÷ EBITDA de 12 meses da brapi | a dívida é sempre a do balanço, a mesma da Empresas B3 e do chat; a razão pronta da brapi só entra quando a base não tem dívida líquida |
 | Dívida bruta/patrimônio | `Endividamento_Total` de `load_multiplos` (o número da Empresas B3); na falta dele, dívida bruta ÷ PL do exercício | sem valor com PL negativo. A avaliação o mede contra o teto do arquétipo do segmento (`core.segment_calibration`), refinado pelo p90 dos pares como na Empresas B3. Acima do teto pesa contra em qualquer ação B3; na incorporadora é a régua de dívida (acima de 2× o teto elimina) e dívida/EBITDA vira contexto |

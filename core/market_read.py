@@ -376,6 +376,7 @@ def load_multiplos(ticker: str) -> pd.Series:
 # market.* (EN) -> colunas que as telas esperam (PT do legado)
 _DEMO_SQL = """
     SELECT i.ticker AS "Ticker", i.year AS _year,
+           i.period_end_date AS "Fim_Exercicio",
            i.revenue    AS "Receita_Liquida", i.ebit AS "EBIT",
            i.ebitda     AS "EBITDA", i.net_income AS "Lucro_Liquido", i.eps AS "LPA",
            b.equity     AS "Patrimonio_Liquido", b.net_debt AS "Divida_Liquida",
@@ -393,13 +394,20 @@ _DEMO_SQL = """
 
 
 def _demo_finalize(df: pd.DataFrame) -> pd.DataFrame:
-    """Adiciona Data (31/12), dividendos/ano e tipa numéricos."""
+    """Adiciona Data (31/12), dividendos/ano e tipa numéricos.
+
+    ``Data`` é só o ano do exercício, sempre em 31/12. O fechamento de verdade
+    (março ou junho em algumas empresas) está em ``Fim_Exercicio``, que fica
+    vazio quando a fonte não informa.
+    """
     if df.empty:
         return df
     df = df.copy()
     df["Ticker"] = _norm_ticker(df["Ticker"])
     df["Data"] = df["_year"].map(
         lambda y: pd.Timestamp(_dt.date(int(y), 12, 31)) if pd.notna(y) else pd.NaT)
+    if "Fim_Exercicio" in df:
+        df["Fim_Exercicio"] = pd.to_datetime(df["Fim_Exercicio"], errors="coerce")
     num = ["Receita_Liquida", "EBIT", "EBITDA", "Lucro_Liquido", "LPA",
            "Patrimonio_Liquido", "Divida_Liquida", "Divida_Total", "Ativo_Total",
            "Caixa", "FCO", "FCI", "FCF"]
@@ -450,6 +458,22 @@ def load_demonstracoes(ticker: str) -> pd.DataFrame:
     df = df.sort_values("Data").reset_index(drop=True)
     _procedencia_dos_proventos(df, divs, tk)
     return df
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_resultado_trimestral(ticker: str) -> pd.DataFrame:
+    """Receita e lucro dos 12 últimos trimestres (``year``, ``quarter``,
+    ``revenue``, ``net_income``), do mais novo para o mais velho.
+
+    Doze, e não oito: o ano mais velho da janela de 24 meses precisa vir
+    inteiro para ser conferido contra o exercício fechado."""
+    tk = ticker.strip().upper().replace(".SA", "")
+    return _q_b3(
+        "SELECT year, quarter, revenue, net_income "
+        "FROM market.income_statements "
+        "WHERE ticker = :t AND period <> 'annual' "
+        "AND quarter BETWEEN 1 AND 4 "
+        "ORDER BY year DESC, quarter DESC LIMIT 12", {"t": tk})
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
