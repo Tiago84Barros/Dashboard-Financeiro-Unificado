@@ -24,6 +24,7 @@ from sqlalchemy import text
 
 import core.brapi as brapi
 from core.b3_troca_codigo import MOTIVO_TROCA, MOTIVO_TROCA_PENDENTE
+from data_pipeline.market import correcao_trimestral as correcao
 from data_pipeline.market import normalize as nz
 from data_pipeline.market import repository as repo
 from data_pipeline.market.troca_codigo import carregar_trocas, e_troca
@@ -235,7 +236,8 @@ def _registrar_troca_pendente(conn, antigo: str, novo: str, cod, prog: dict) -> 
 
 def ingest_ticker(engine, ticker: str, *, range_: str, full: bool,
                   cvm_map: dict[str, int], prog: dict,
-                  interval: str = "1mo", trocas: dict[str, str] | None = None) -> None:
+                  interval: str = "1mo", trocas: dict[str, str] | None = None,
+                  correcoes: dict | None = None) -> None:
     """Busca 1 ticker na brapi e grava tudo em market.* (1 transação).
 
     ``interval`` é a granularidade das velas e precisa acompanhar ``range_``.
@@ -305,6 +307,8 @@ def ingest_ticker(engine, ticker: str, *, range_: str, full: bool,
                 ON CONFLICT (brapi_symbol) DO UPDATE
                     SET b3_ticker = EXCLUDED.b3_ticker, codigo_cvm = EXCLUDED.codigo_cvm
             """), {"s": alias_sym, "b": tk, "c": cvm_map.get(tk)})
+        # depois do rótulo final: a correção é procurada pelo ticker gravado
+        alheia = correcao.preparar(data, tk, alias_sym, novo, cvm_map, correcoes)
         for _t_pit in ("income_statements", "balance_sheets", "cash_flow_statements"):
             for _r_pit in data.get(_t_pit) or []:
                 _r_pit["raw_payload_id"] = pid
@@ -331,7 +335,7 @@ def ingest_ticker(engine, ticker: str, *, range_: str, full: bool,
         if novo:
             _registrar_troca_pendente(conn, tk, novo, cod, prog)
         # qualidade: sinaliza ausências relevantes
-        if full and dem == 0:
+        if full and dem == 0 and not alheia:
             repo.log_quality(conn, ticker=novo or tk, table_name="income_statements",
                              issue_type="missing", severity="warn",
                              new_value="sem demonstrações no payload")
@@ -352,12 +356,13 @@ def _run(engine, tickers: list[str], *, range_: str, full: bool,
             return prog
         cvm_map = repo.load_cvm_to_ticker(conn)
     trocas = _carregar_trocas(engine)
+    correcoes = correcao.carregar(engine)
 
     blocks = 0
     for i, tk in enumerate(tickers):
         try:
             ingest_ticker(engine, tk, range_=range_, full=full, cvm_map=cvm_map,
-                          prog=prog, interval=interval, trocas=trocas)
+                          prog=prog, interval=interval, trocas=trocas, correcoes=correcoes)
             blocks = 0
         except Exception as exc:
             if brapi.is_rate_limited(exc):
@@ -425,6 +430,7 @@ def bootstrap(tickers: list[str] | None = None, source: str = "setores",
         carteira = _carteira_tickers(conn)
         cvm_map = repo.load_cvm_to_ticker(conn)
     trocas = _carregar_trocas(engine)
+    correcoes = correcao.carregar(engine)
     # código substituído não conta como pendente: nunca seria baixado
     universe = [t for t in universe if t not in trocas]
     pending = [t for t in universe if t not in done]
@@ -437,7 +443,7 @@ def bootstrap(tickers: list[str] | None = None, source: str = "setores",
     for i, tk in enumerate(lote):
         try:
             ingest_ticker(engine, tk, range_="max", full=True, cvm_map=cvm_map, prog=prog,
-                          trocas=trocas)
+                          trocas=trocas, correcoes=correcoes)
             _mark_bootstrap(engine, tk, "ok")
             blocks = 0
         except Exception as exc:
@@ -582,6 +588,7 @@ def validate(tickers: list[str], persist: bool = True) -> dict:
         schema_ok = repo.schema_exists(conn)
         cvm_map = repo.load_cvm_to_ticker(conn) if schema_ok else {}
     trocas = _carregar_trocas(engine) if schema_ok else {}
+    correcoes = correcao.carregar(engine) if schema_ok else {}
     report["schema_market"] = schema_ok
     do_persist = persist and schema_ok
 
@@ -620,7 +627,7 @@ def validate(tickers: list[str], persist: bool = True) -> dict:
             try:
                 prog = _new_progress()
                 ingest_ticker(engine, tk, range_="max", full=True, cvm_map=cvm_map, prog=prog,
-                              trocas=trocas)
+                              trocas=trocas, correcoes=correcoes)
                 entry["persistido"] = True
                 report["persistido"] = True
                 # registra ausências relevantes
@@ -807,6 +814,7 @@ def renormalize(tickers: list[str] | None = None, limit: int | None = None) -> d
         rows = conn.execute(text(q), params).fetchall()
         composicoes = _composicoes_mais_novas(conn, params.get("tks"))
     trocas = _carregar_trocas(engine)
+    correcoes = correcao.carregar(engine)
     if limit:
         rows = rows[:limit]
 
@@ -840,6 +848,7 @@ def renormalize(tickers: list[str] | None = None, limit: int | None = None) -> d
                         ON CONFLICT (brapi_symbol) DO UPDATE
                             SET b3_ticker = EXCLUDED.b3_ticker, codigo_cvm = EXCLUDED.codigo_cvm
                     """), {"s": alias_sym, "b": tk, "c": cod})
+                correcao.preparar(data, tk, alias_sym, novo, cvm_map, correcoes)
                 comp = data["companies"]
                 if comp and cod is not None:
                     comp[0]["codigo_cvm"] = cod
@@ -930,6 +939,7 @@ def renormalize_demonstracoes(tickers: list[str] | None = None,
         return {**prog, "erros": -1}
     repo.reset_db_cols_cache()
     trocas = _carregar_trocas(engine)
+    correcoes = correcao.carregar(engine)
     params: dict = {"trocas": json.dumps(trocas)}
     filtro = ""
     if tickers:
@@ -940,6 +950,7 @@ def renormalize_demonstracoes(tickers: list[str] | None = None,
     with engine.connect() as conn:
         if not repo.schema_exists(conn):
             return {**prog, "erros": -1}
+        cvm_map = repo.load_cvm_to_ticker(conn)
         rows = conn.execute(text(_SQL_PAYLOAD_DE_DEMONSTRACAO.format(
             filtro=filtro, so_pendentes="" if forcar else _SO_PENDENTES)),
                             params).fetchall()
@@ -953,7 +964,10 @@ def renormalize_demonstracoes(tickers: list[str] | None = None,
             if not quote:
                 continue
             data = nz.normalize_all(quote)
-            _reconcile_ticker(data, dono)
+            alias_sym = _reconcile_ticker(data, dono)
+            # payload guardado sob o código antigo (tk != dono) é troca provada
+            correcao.preparar(data, dono, alias_sym, dono if tk != dono else None,
+                              cvm_map, correcoes)
             if tk != dono:
                 logger.info("%s: demonstrações do payload %s, gravado sob %s antes da troca",
                             dono, pid, tk)

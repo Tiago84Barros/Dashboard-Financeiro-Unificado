@@ -1,0 +1,213 @@
+"""Trimestres da B3 em que o número da brapi está errado e o da CVM é conhecido.
+
+Dois defeitos distintos chegavam a ``market.income_statements``:
+
+* **Outra companhia.** Depois de uma incorporação a brapi responde ao código
+  extinto com os dados da sucessora (outro registro na CVM). O balanço dela era
+  gravado sob o código antigo, inclusive nos anos anteriores à operação. As
+  demonstrações desse payload são descartadas (``companhia_alheia``).
+* **Lucro errado em trimestre avulso.** O número oficial, conferido contra o
+  acumulado do ano, fica em ``market.correcao_trimestral`` junto da linha
+  original. Toda escrita consulta a tabela e vale o oficial, qualquer que seja
+  o número da brapi: o mesmo payload já rendeu dois valores errados diferentes
+  conforme a versão da normalização, então "mudou" não quer dizer "consertou".
+  Número novo sai no log; para adotar o dela, ``reverter`` o lote.
+
+Só ``aplicar``/``reverter`` alteram o histórico, sempre na transação de quem
+chama. A rotina diária nunca as executa: mover histórico pede uma pessoa.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import math
+
+from sqlalchemy import text
+
+logger = logging.getLogger(__name__)
+
+TABELA = "market.correcao_trimestral"
+_ALVO = "market.income_statements"
+_DEMONSTRACOES = ("income_statements", "balance_sheets", "cash_flow_statements")
+
+MOTIVO_LUCRO = "lucro_divergente"
+MOTIVO_ALHEIA = "companhia_alheia"
+
+#: (código, símbolo devolvido) com registros diferentes na CVM, mas a MESMA
+#: série: a Brisanet trocou de registro e os trimestres da brapi coincidem com
+#: os que a própria BRIT3 entregou.
+MESMA_SERIE = frozenset({("BRIT3", "BRST3")})
+
+#: Colunas que uma correção pode alterar. Os nomes entram no SQL, então a lista
+#: é fechada.
+CAMPOS = ("revenue", "gross_profit", "ebit", "ebitda", "net_income", "eps",
+          "raw_payload_id")
+
+_DDL = f"""
+CREATE TABLE IF NOT EXISTS {TABELA} (
+    id bigserial PRIMARY KEY, lote text NOT NULL, ticker text NOT NULL,
+    year integer NOT NULL, quarter integer NOT NULL, motivo text NOT NULL,
+    escopo text, errado numeric, oficial numeric,
+    linha jsonb NOT NULL, novo jsonb NOT NULL,
+    criado_em timestamptz NOT NULL DEFAULT now(), revertido_em timestamptz);
+CREATE INDEX IF NOT EXISTS correcao_trimestral_lote_idx ON {TABELA} (lote);
+CREATE INDEX IF NOT EXISTS correcao_trimestral_chave_idx
+    ON {TABELA} (ticker, year, quarter);"""
+
+
+def _simbolo(s) -> str:
+    return str(s or "").strip().upper().replace(".SA", "")
+
+
+def companhia_alheia(tk: str, alias_sym: str | None, novo: str | None,
+                     cvm_map: dict | None) -> bool:
+    """O payload pedido por ``tk`` é de outra companhia?
+
+    Só afirma com os dois registros da CVM conhecidos e diferentes. Troca de
+    código provada (``novo``) é a mesma companhia.
+    """
+    tk, sym = _simbolo(tk), _simbolo(alias_sym)
+    if not sym or sym == tk or novo or (tk, sym) in MESMA_SERIE:
+        return False
+    a, b = (cvm_map or {}).get(tk), (cvm_map or {}).get(sym)
+    return a is not None and b is not None and int(a) != int(b)
+
+
+def _existe(conn) -> bool:
+    return bool(conn.execute(text("SELECT to_regclass(:t) IS NOT NULL"),
+                             {"t": TABELA}).scalar())
+
+
+def carregar(engine) -> dict:
+    """``(ticker, ano, trimestre) -> {"errado", "oficial"}`` das correções de
+    lucro em vigor. Base sem a tabela devolve ``{}``."""
+    try:
+        with engine.connect() as conn:
+            if not _existe(conn):
+                return {}
+            rows = conn.execute(text(
+                f"SELECT ticker, year, quarter, errado, oficial FROM {TABELA} "
+                "WHERE revertido_em IS NULL AND motivo = :m ORDER BY id"),
+                {"m": MOTIVO_LUCRO}).fetchall()
+    except Exception as erro:  # noqa: BLE001 - a ingestão não para por isto
+        logger.warning("correções trimestrais não carregadas: %s", erro)
+        return {}
+    return {(r[0], int(r[1]), int(r[2])): {"errado": r[3], "oficial": r[4]}
+            for r in rows}
+
+
+def _igual(a, b) -> bool:
+    """Mesmo valor; nulo e zero contam como o mesmo "sem lucro" da brapi."""
+    return math.isclose(float(a or 0), float(b or 0), rel_tol=1e-9, abs_tol=0.5)
+
+
+def corrigir_lucros(linhas, correcoes: dict | None) -> int:
+    """Põe o lucro oficial no trimestre conferido na CVM. Devolve quantas
+    linhas mudaram."""
+    n = 0
+    for r in linhas or []:
+        if not correcoes or r.get("period") != "quarterly":
+            continue
+        c = correcoes.get((r.get("ticker"), r.get("year"), r.get("quarter")))
+        if not c or _igual(r.get("net_income"), c["oficial"]):
+            continue
+        if not _igual(r.get("net_income"), c["errado"]):
+            logger.warning("%s %sT%s: a brapi mandou %s; mantido o oficial %s",
+                        r.get("ticker"), r.get("year"), r.get("quarter"),
+                        r.get("net_income"), c["oficial"])
+        r["net_income"] = c["oficial"]
+        n += 1
+    return n
+
+
+def preparar(data: dict, tk: str, alias_sym: str | None, novo: str | None,
+             cvm_map: dict | None, correcoes: dict | None) -> bool:
+    """Passo comum às três escritas de demonstrações, depois do
+    ``_reconcile_ticker``. Devolve True quando o payload é de outra companhia
+    (e as demonstrações foram descartadas)."""
+    if companhia_alheia(tk, alias_sym, novo, cvm_map):
+        logger.warning("%s: a brapi devolveu %s, outra companhia na CVM; "
+                       "demonstrações descartadas", tk, alias_sym)
+        for t in _DEMONSTRACOES:
+            data[t] = []
+        return True
+    corrigir_lucros(data.get("income_statements"), correcoes)
+    return False
+
+
+def criar_tabela(conn) -> None:
+    conn.exec_driver_sql(_DDL)
+
+
+def aplicar(conn, lote: str, linhas: list[dict]) -> int:
+    """Guarda a linha original e grava a correção, na transação de quem chama.
+
+    Cada item: ``id, ticker, year, quarter, errado, motivo, escopo, novo``
+    (``novo`` = coluna -> valor). Se a linha não estiver como foi medida,
+    levanta ValueError e nada é gravado.
+    """
+    if conn.execute(text(f"SELECT count(*) FROM {TABELA} WHERE lote = :l"),
+                    {"l": lote}).scalar():
+        raise ValueError(f"lote {lote} já existe")
+    for x in linhas:
+        fora = set(x["novo"]) - set(CAMPOS)
+        if fora or not x["novo"]:
+            raise ValueError(f"colunas inválidas: {sorted(fora)}")
+        ident = f"{x['ticker']} {x['year']}T{x['quarter']}"
+        atual = conn.execute(text(
+            f"SELECT net_income FROM {_ALVO} WHERE id = :id AND ticker = :tk "
+            "AND year = :y AND quarter = :q AND period = 'quarterly' FOR UPDATE"),
+            {"id": x["id"], "tk": x["ticker"], "y": x["year"],
+             "q": x["quarter"]}).fetchone()
+        if atual is None:
+            raise ValueError(f"{ident}: linha não encontrada")
+        if (atual[0] is None) != (x["errado"] is None) or not _igual(atual[0], x["errado"]):
+            raise ValueError(f"{ident}: o lucro mudou desde a medição")
+        conn.execute(text(
+            f"INSERT INTO {TABELA} (lote, ticker, year, quarter, motivo, escopo, "
+            "errado, oficial, linha, novo) "
+            "SELECT :l, ticker, year, quarter, :m, :e, net_income, "
+            "CAST(:o AS numeric), to_jsonb(s), CAST(:n AS jsonb) "
+            f"FROM {_ALVO} s WHERE id = :id"),
+            {"l": lote, "m": x["motivo"], "e": x.get("escopo"),
+             "o": x["novo"].get("net_income"), "n": json.dumps(x["novo"]),
+             "id": x["id"]})
+        sets = ", ".join(f"{c} = :{c}" for c in x["novo"])
+        conn.execute(text(f"UPDATE {_ALVO} SET {sets}, updated_at = now() "
+                          "WHERE id = :id"), {**x["novo"], "id": x["id"]})
+    return len(linhas)
+
+
+def reverter(conn, lote: str) -> dict:
+    """Devolve a cada coluna corrigida o valor original. Coluna que a ingestão
+    já trocou por um número novo fica como está (``mantidas``)."""
+    rows = conn.execute(text(
+        f"SELECT id, (linha->>'id')::bigint, novo FROM {TABELA} "
+        "WHERE lote = :l AND revertido_em IS NULL ORDER BY id FOR UPDATE"),
+        {"l": lote}).fetchall()
+    if not rows:
+        raise ValueError(f"lote {lote} desconhecido ou já revertido")
+    prog = {"linhas": len(rows), "colunas": 0, "mantidas": 0}
+    for cid, sid, novo in rows:
+        for c in (json.loads(novo) if isinstance(novo, str) else novo):
+            if c not in CAMPOS:
+                raise ValueError(f"coluna inválida no lote: {c}")
+            n = conn.execute(text(
+                f"UPDATE {_ALVO} s SET "
+                f"{c} = (jsonb_populate_record(NULL::{_ALVO}, b.linha)).{c}, "
+                f"updated_at = now() FROM {TABELA} b WHERE b.id = :b AND s.id = :s "
+                f"AND s.{c} IS NOT DISTINCT FROM "
+                f"(jsonb_populate_record(NULL::{_ALVO}, b.novo)).{c}"),
+                {"b": cid, "s": sid}).rowcount
+            prog["colunas" if n else "mantidas"] += 1
+    conn.execute(text(f"UPDATE {TABELA} SET revertido_em = now() "
+                      "WHERE lote = :l AND revertido_em IS NULL"), {"l": lote})
+    return prog
+
+
+def lotes(conn) -> list:
+    if not _existe(conn):
+        return []
+    return conn.execute(text(
+        f"SELECT lote, motivo, count(*), min(criado_em), max(revertido_em) "
+        f"FROM {TABELA} GROUP BY lote, motivo ORDER BY 4, 1, 2")).fetchall()

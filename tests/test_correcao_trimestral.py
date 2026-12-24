@@ -1,0 +1,264 @@
+"""Trimestres errados da B3: zero falso, outra companhia e valor já corrigido.
+Números fictícios."""
+import uuid
+
+import pytest
+from sqlalchemy import create_engine, text
+
+from data_pipeline.market import correcao_trimestral as ct
+from data_pipeline.market import ingest as ig
+from data_pipeline.market import normalize as nz
+
+CVM = {"AAAA3": 1, "BBBB3": 2, "CCCC3": 1, "BRIT3": 10, "BRST3": 20}
+
+
+# ── A: zero que quer dizer "não informado" ──────────────────────────────────
+
+def test_lucro_zero_com_receita_e_ausente():
+    assert nz._lucro({"totalRevenue": 100, "netIncome": 0}, trimestral=True) is None
+
+
+def test_lucro_zero_sem_receita_continua_zero():
+    assert nz._lucro({"totalRevenue": 0, "netIncome": 0}, trimestral=True) == 0
+    assert nz._lucro({"netIncome": 0}, trimestral=True) == 0
+
+
+def test_lucro_diferente_de_zero_nao_muda():
+    assert nz._lucro({"totalRevenue": 100, "netIncome": -7}, trimestral=True) == -7
+
+
+def test_zero_do_ano_fica_e_o_do_trimestre_vira_ausente():
+    linha = {"endDate": "2015-12-31", "totalRevenue": 100, "netIncome": 0}
+    linhas = nz.income_rows({
+        "symbol": "AAAA3",
+        "incomeStatementHistory": [dict(linha)],
+        "incomeStatementHistoryQuarterly": [dict(linha)],
+    })
+    assert {r["period"]: r["net_income"] for r in linhas} == {
+        "annual": 0, "quarterly": None}
+
+
+def test_trimestre_com_netincome_zero_nao_usa_operacoes_continuadas():
+    it = {"totalRevenue": 100, "netIncome": 0, "netIncomeFromContinuingOps": 77}
+    assert nz._lucro(it, trimestral=True) is None
+    assert nz._lucro(it) == 77                      # no ano nada muda
+
+
+def test_trimestre_sem_netincome_segue_usando_operacoes_continuadas():
+    it = {"totalRevenue": 100, "netIncome": None, "netIncomeFromContinuingOps": 77}
+    assert nz._lucro(it, trimestral=True) == 77
+
+
+# ── B: a brapi devolveu outra companhia ─────────────────────────────────────
+
+@pytest.mark.parametrize("tk,sym,novo,esperado", [
+    ("AAAA3", "BBBB3", None, True),
+    ("AAAA3", "CCCC3", None, False),      # mesmo registro
+    ("AAAA3", "BBBB3", "BBBB3", False),   # troca provada
+    ("AAAA3", "ZZZZ3", None, False),      # registro desconhecido: não afirma
+    ("AAAA3", None, None, False),
+    ("BRIT3", "BRST3", None, False),      # mesma série, registro novo
+])
+def test_companhia_alheia(tk, sym, novo, esperado):
+    assert ct.companhia_alheia(tk, sym, novo, CVM) is esperado
+
+
+# ── C: o trimestre conferido na CVM não volta atrás ─────────────────────────
+
+def _linha(lucro, period="quarterly"):
+    return {"ticker": "AAAA3", "period": period, "year": 2020, "quarter": 3,
+            "revenue": 100, "net_income": lucro}
+
+
+@pytest.mark.parametrize("chega", [50, 60, 0, None, 42])
+def test_vale_o_oficial_qualquer_que_seja_o_numero_da_brapi(chega):
+    linhas = [_linha(chega)]
+    ct.corrigir_lucros(linhas, {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}})
+    assert linhas[0]["net_income"] == 42
+
+
+def test_numero_novo_da_brapi_e_avisado(caplog):
+    c = {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}}
+    ct.corrigir_lucros([_linha(50), _linha(42)], c)
+    assert not caplog.records
+    ct.corrigir_lucros([_linha(60)], c)
+    assert "AAAA3 2020T3" in caplog.text
+
+
+def test_linha_anual_nao_e_tocada():
+    linhas = [_linha(50, "annual")]
+    ct.corrigir_lucros(linhas, {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}})
+    assert linhas[0]["net_income"] == 50
+
+
+# ── os três caminhos de escrita passam pela mesma regra ─────────────────────
+
+class _Result:
+    def __init__(self, rows=None):
+        self._rows = rows or []
+
+    def fetchall(self):
+        return self._rows
+
+    def scalar(self):
+        return None
+
+
+class _Conn:
+    def __init__(self, payloads):
+        self.payloads = payloads
+
+    def execute(self, clause, params=None):
+        sql = str(clause)
+        if "brapi_raw_payloads" in sql and "defaultKeyStatistics" not in sql:
+            return _Result(self.payloads)
+        return _Result()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class _Engine:
+    def __init__(self, conn):
+        self._c = conn
+
+    def connect(self):
+        return self._c
+
+    begin = connect
+
+
+def _data(sym):
+    base = {"ticker": sym, "period": "quarterly", "year": 2020, "quarter": 3}
+    return {"companies": [{"codigo_cvm": None, "name": "X"}], "assets": [{"ticker": sym}],
+            "historical_prices": [], "dividends": [], "calculated_metrics": [],
+            "income_statements": [{**base, "revenue": 100, "net_income": 50}],
+            "balance_sheets": [dict(base)], "cash_flow_statements": [dict(base)]}
+
+
+def _rodar(monkeypatch, caminho, sym):
+    quote = {"symbol": sym}
+    linha = (("AAAA3", "AAAA3", 9, quote) if caminho == "demonstracoes"
+             else ("AAAA3", 9, {"results": [quote]}))
+    engine = _Engine(_Conn([linha]))
+    gravado = {}
+
+    def _upsert(c, t, rows):
+        gravado.setdefault(t, []).extend(rows or [])
+        return len(rows or [])
+    correcoes = {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}}
+    monkeypatch.setattr(ig, "_engine", lambda: engine)
+    monkeypatch.setattr(ig, "_carregar_trocas", lambda e: {})
+    monkeypatch.setattr(ig.correcao, "carregar", lambda e: correcoes)
+    monkeypatch.setattr(ig.nz, "normalize_all", lambda q, composicao=None: _data(sym))
+    monkeypatch.setattr(ig.repo, "upsert", _upsert)
+    monkeypatch.setattr(ig.repo, "upsert_company", lambda *a, **k: 1, raising=False)
+    monkeypatch.setattr(ig.repo, "save_raw_payload", lambda *a, **k: 9)
+    monkeypatch.setattr(ig.repo, "log_quality", lambda *a, **k: None)
+    monkeypatch.setattr(ig.repo, "reset_db_cols_cache", lambda: None)
+    monkeypatch.setattr(ig.repo, "schema_exists", lambda c: True)
+    monkeypatch.setattr(ig.repo, "load_cvm_to_ticker", lambda c: dict(CVM))
+    if caminho == "ingest":
+        monkeypatch.setattr(ig.brapi, "fetch_quote", lambda *a, **k: quote, raising=False)
+        ig.ingest_ticker(engine, "AAAA3", range_="1mo", full=False, cvm_map=dict(CVM),
+                         prog=ig._new_progress(), trocas={}, correcoes=correcoes)
+    elif caminho == "renormalize":
+        prog = ig.renormalize()
+        assert prog["erros"] == 0
+    else:
+        prog = ig.renormalize_demonstracoes()
+        assert prog["erros"] == 0
+    return gravado
+
+
+CAMINHOS = ["ingest", "renormalize", "demonstracoes"]
+
+
+@pytest.mark.parametrize("caminho", CAMINHOS)
+def test_outra_companhia_nao_grava_demonstracao(monkeypatch, caminho):
+    g = _rodar(monkeypatch, caminho, "BBBB3")
+    for t in ("income_statements", "balance_sheets", "cash_flow_statements"):
+        assert g.get(t, []) == []
+
+
+@pytest.mark.parametrize("caminho", CAMINHOS)
+def test_valor_corrigido_sobrevive_a_regravacao(monkeypatch, caminho):
+    g = _rodar(monkeypatch, caminho, "AAAA3")
+    assert [r["net_income"] for r in g["income_statements"]] == [42]
+
+
+# ── aplicar e reverter, num banco descartável ───────────────────────────────
+
+@pytest.fixture
+def banco():
+    try:
+        from scripts.publish_fii_selection_from_local import _warehouse_url
+        url = _warehouse_url()
+        adm = create_engine(url, isolation_level="AUTOCOMMIT")
+        nome = f"teste_correcao_{uuid.uuid4().hex[:10]}"
+        with adm.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{nome}"'))
+    except Exception as erro:  # noqa: BLE001
+        pytest.skip(f"sem armazém local ({erro})")
+    eng = create_engine(url.rsplit("/", 1)[0] + f"/{nome}")
+    with eng.begin() as c:
+        c.exec_driver_sql("""CREATE SCHEMA market;
+            CREATE TABLE market.income_statements (id bigserial PRIMARY KEY,
+              ticker text, period text, year int, quarter int, revenue numeric,
+              gross_profit numeric, ebit numeric, ebitda numeric, net_income numeric,
+              eps numeric, raw_payload_id bigint, updated_at timestamptz);
+            INSERT INTO market.income_statements
+              (ticker, period, year, quarter, revenue, net_income, raw_payload_id)
+            VALUES ('AAAA3','quarterly',2020,3,100.25,50.75,7),
+                   ('AAAA3','quarterly',2020,4,100,0,7);""")
+    try:
+        yield eng
+    finally:
+        eng.dispose()
+        with adm.connect() as c:
+            c.execute(text(f'DROP DATABASE IF EXISTS "{nome}" WITH (FORCE)'))
+        adm.dispose()
+
+
+def _item(id_, q, errado, novo, motivo=ct.MOTIVO_LUCRO):
+    return {"id": id_, "ticker": "AAAA3", "year": 2020, "quarter": q,
+            "errado": errado, "motivo": motivo, "escopo": "con", "novo": novo}
+
+
+def _lucros(eng):
+    with eng.connect() as c:
+        return [None if r[0] is None else float(r[0]) for r in c.execute(text(
+            "SELECT net_income FROM market.income_statements ORDER BY id"))]
+
+
+def test_aplica_carrega_e_reverte(banco):
+    assert ct.carregar(banco) == {}
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        ct.aplicar(c, "l1", [_item(1, 3, 50.75, {"net_income": 42.5}),
+                             _item(2, 4, 0, {"net_income": None, "revenue": None},
+                                   ct.MOTIVO_ALHEIA)])
+    assert _lucros(banco) == [42.5, None]
+    corr = ct.carregar(banco)          # a de outra companhia não vira correção
+    assert list(corr) == [("AAAA3", 2020, 3)]
+    assert float(corr[("AAAA3", 2020, 3)]["oficial"]) == 42.5
+    with banco.begin() as c:
+        # a ingestão trouxe um número novo depois da correção: não se perde
+        c.execute(text("UPDATE market.income_statements SET net_income = 43 WHERE id = 1"))
+        assert ct.reverter(c, "l1") == {"linhas": 2, "colunas": 2, "mantidas": 1}
+    assert _lucros(banco) == [43, 0]
+    assert ct.carregar(banco) == {}
+    with pytest.raises(ValueError), banco.begin() as c:
+        ct.reverter(c, "l1")
+
+
+def test_linha_que_mudou_desde_a_medicao_aborta_o_lote_inteiro(banco):
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+    with pytest.raises(ValueError), banco.begin() as c:
+        ct.aplicar(c, "l1", [_item(1, 3, 50.75, {"net_income": 1}),
+                             _item(2, 4, 999, {"net_income": 1})])
+    assert _lucros(banco) == [50.75, 0]
