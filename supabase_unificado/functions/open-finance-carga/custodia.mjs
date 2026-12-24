@@ -65,9 +65,11 @@ const distancia = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
 /**
  * Separa o que a corretora pagou em `novos` (vão para dividends) e `conhecidos`
  * (o app já tem, por outra fonte). Cada linha do app casa uma vez só: dois
- * créditos iguais no mesmo dia são dois proventos.
+ * créditos iguais no mesmo dia são dois proventos. As cópias do mesmo pagamento
+ * por fontes diferentes valem por uma linha, com a mesma regra das telas.
  *
- * existentes: linhas de dividends {id, ticker, tipo, data, total}
+ * existentes: linhas de dividends {id, ticker, tipo, data, total, proprio};
+ * proprio: gravada por uma carga do Open Finance, que nunca é cópia de outra.
  * vistos: ids da Pluggy já decididos em outra noite, para não voltar a gravar o
  * que o usuário apagou.
  * sumiveis: os vistos desta corretora dentro do período lido, com {external_id,
@@ -113,13 +115,20 @@ export function planejarProventos({ transacoes, existentes, vistos, ativos, sumi
       conferir(p, porId.get(v.external_id));
     }
   }
+  // As telas somam uma vez o que tem o mesmo papel, data, tipo e valor. Se cada
+  // cópia casasse com um crédito, o segundo sumiria das somas.
+  const pagamentos = new Map();
+  for (const x of existentes) {
+    const chave = x.proprio ? x.id : [tickerBase(x.ticker), x.data, x.tipo, centavos(x.total)].join("|");
+    if (!pagamentos.has(chave) || usados.has(x.id)) pagamentos.set(chave, x);
+  }
   const pendentes = lidos.filter((p) => !jaVistos.has(p.externalId) && !trocados.has(p.externalId));
   // Primeiro todas as datas exatas; só depois as próximas. Senão um pagamento
   // tomaria a linha do vizinho.
   for (const folga of [0, DIAS_DE_FOLGA]) {
     for (const p of pendentes) {
       if (p.dividendId) continue;
-      const achado = existentes
+      const achado = [...pagamentos.values()]
         .filter((x) => !usados.has(x.id) && igual(x, p, folga)).sort(maisPerto(p))[0];
       if (achado) { p.dividendId = achado.id; usados.add(achado.id); }
     }

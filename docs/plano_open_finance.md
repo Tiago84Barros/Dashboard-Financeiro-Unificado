@@ -137,6 +137,7 @@ do dono.
      fica de fora. Zerada lá, foi vendido, e a posição daqui entra. Aluguel tomado em
      outra corretora é dívida e não conta como cota.
    - O provento casa pelo ticker-base: o fracionário e o lote padrão são o mesmo papel.
+     As cópias do mesmo pagamento (B3 e XP, por exemplo) casam com um crédito só.
    - A declaração de IRPF usa a foto de dezembro do Open Finance. Ela não traz o
      custo: ele vem do último extrato antes dela, de qualquer mês, e só com a mesma
      quantidade.

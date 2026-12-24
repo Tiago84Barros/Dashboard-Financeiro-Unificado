@@ -282,6 +282,21 @@ def test_vender_as_cotas_e_seguir_devendo_zera_as_cotas():
     assert len(_posicao([_papel("BBBB11", 5, 50)], anteriores=[antes(False), antes(True)])["encerradas"]) == 1
 
 
+def test_copias_do_mesmo_pagamento_casam_com_um_credito_so():
+    """As telas somam as cópias uma vez: o segundo crédito igual tem de entrar."""
+    creditos = [_credito(i, "2026-12-21", 5, "DIVIDENDOS DE CLIENTES AAAA3 S/ 10") for i in ("p1", "p2")]
+    copias = [_linha("b3", "2026-12-21", 5, "AAAA3", "dividend"), _linha("xp", "2026-12-21", 5, "AAAA3F", "dividend")]
+    r = _proventos(creditos, copias)
+    assert [p["externalId"] for p in r["conhecidos"]] == ["p1"] and [p["externalId"] for p in r["novos"]] == ["p2"]
+    # Uma das cópias já casou em outra noite: a que sobrou não é outro pagamento.
+    for usada in ("b3", "xp"):
+        r = _proventos(creditos, copias, vistos=[{"external_id": "p1", "dividend_id": usada}])
+        assert r["conhecidos"] == [] and [p["externalId"] for p in r["novos"]] == ["p2"]
+    # Créditos gravados pelo Open Finance são pagamentos distintos, não cópias.
+    r = _proventos(creditos, [{**x, "proprio": True} for x in copias])
+    assert len(r["conhecidos"]) == 2 and r["novos"] == []
+
+
 def test_saida_de_papel_com_foto_mais_nova_que_a_dos_que_ficaram():
     antes = [{"asset_id": "a1", "ticker": "AAAA3", "tipo": "stock", "tomado": False,
               "data": "2026-12-21", "saida": None, "outra": None}]
