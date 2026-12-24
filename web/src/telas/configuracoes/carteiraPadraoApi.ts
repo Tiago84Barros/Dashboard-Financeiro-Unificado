@@ -40,7 +40,7 @@ export interface RespostaSalvarUS { id: string; mensagem: string; carteira_salva
 export const salvarCarteiraPadraoUS = (controles: Record<string, string>, execucao: string) =>
   postarJson<RespostaSalvarUS>(`${BASE}/us/salvar`, { controles, execucao })
 
-export type RespostaSalvarFII = RespostaSalvarUS
+export interface RespostaSalvarFII { id: string; mensagem: string }
 
 /** 💾 Salvar carteira-modelo (FIIs, os dois modos): o id que a montagem devolveu em
  *  `gravacao` e a caixa de ciência dos motivos de publicação. A API grava a carteira que ela

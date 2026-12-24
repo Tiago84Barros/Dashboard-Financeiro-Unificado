@@ -99,14 +99,12 @@ const montagem: MontagemIntegrada = {
         { label: "Mercado (mediana)", value: "6,6% a.a.", sub: "Universo FII", sub_color: "#4A5568", accent: "#9CA3AF" },
         { label: "vs. IFIX", value: "+2,2 p.p.", sub: "Retrospectivo, não preditivo", sub_color: "#4A5568", accent: "#00C896" },
       ],
-      detalhe: "Detalhe sintético da retrospectiva.",
     },
     curva: {
       titulo: "Risco × número de fundos", vazio: null,
       eixo_x: "Nº de fundos na carteira", eixo_y: "Volatilidade anual (%)",
       pontos: [{ n: 1, vol: 6.4 }, { n: 2, vol: 4.9 }],
       referencia: { valor: 3.1, rotulo: "Vol. IFIX 3.1%" },
-      legenda: "Legenda sintética da curva de risco.",
     },
   },
 }
@@ -145,7 +143,7 @@ function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
     if (init?.method === "POST") {
       posts.push({ caminho: u.pathname, corpo: init.body ? JSON.parse(String(init.body)) : null })
       if (u.pathname.endsWith("/carteira-padrao/fii/salvar")) {
-        return new Response(JSON.stringify({ id: VERSAO, mensagem: "Carteira salva (teste).", carteira_salva: "**No banco hoje:** 2 FIIs (teste)." }))
+        return new Response(JSON.stringify({ id: VERSAO, mensagem: "Carteira salva (teste)." }))
       }
       if (u.pathname.endsWith("/carteira-padrao/fii/restaurar")) {
         return new Response(JSON.stringify({ id: VERSAO, mensagem: "Versão restaurada (teste)." }))
@@ -172,7 +170,12 @@ const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
   return { corpo: disponiveis }
 }
 
-const botaoMontar = () => screen.findByRole("button", { name: "Gerar portfólio" })
+/** O botão já aparece enquanto os critérios carregam, mas só monta depois deles. */
+async function botaoMontar() {
+  const botao = await screen.findByRole<HTMLButtonElement>("button", { name: "Gerar portfólio" })
+  await waitFor(() => expect(botao.disabled).toBe(false))
+  return botao
+}
 
 async function abrirOpcoes() {
   fireEvent.click(await screen.findByRole("button", { name: "Opções", expanded: false }))
@@ -195,7 +198,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
   it("salvar a carteira montada manda só o id e a ciência, e relê o histórico", async () => {
     const EXECUCAO = "33333333-3333-4333-8333-333333333333"
     const comGravacao: MontagemIntegrada = { ...montagem, gravacao: {
-      execucao: EXECUCAO, motivos: ["Gate sintético reprovado."], resumo: "Nada salvo ainda (teste).",
+      execucao: EXECUCAO, motivos: ["Gate sintético reprovado."],
       textos: { titulo: "Publicação (teste)", texto: "Texto da publicação.", titulo_motivos: "Motivos:",
                 rodape_motivos: "Rodapé dos motivos.", ciente: "Entendo e salvo mesmo assim.",
                 botao: "💾 Salvar carteira-modelo", ajuda_ciente: "Marque a confirmação." } } }
@@ -207,7 +210,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     expect(botao.disabled).toBe(true)  // com motivos, só salva com a ciência
     expect(within(bloco).getByText("Gate sintético reprovado.")).toBeTruthy()
     expect(within(bloco).getByText("Marque a confirmação.")).toBeTruthy()
-    expect(within(bloco).getByText("Nada salvo ainda (teste).")).toBeTruthy()
+    expect(within(bloco).queryByText(/No banco hoje|Nada salvo ainda/)).toBeNull()
     await abrirOpcoes()
     const versoesAntes = chamadas().filter((u) => u.pathname.endsWith("/carteira-padrao/fii/versoes")).length
     fireEvent.click(within(bloco).getByLabelText("Entendo e salvo mesmo assim."))
@@ -217,8 +220,6 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     expect(within(bloco).getByText("Carteira salva (teste).")).toBeTruthy()
     expect(posts).toEqual([{ caminho: "/api/configuracoes/carteira-padrao/fii/salvar",
                              corpo: { execucao: EXECUCAO, ciente: true } }])
-    // O resumo passa a ser o da carteira que acabou de ser salva.
-    expect(within(bloco).queryByText("Nada salvo ainda (teste).")).toBeNull()
     await waitFor(() => expect(chamadas().filter((u) => u.pathname.endsWith("/carteira-padrao/fii/versoes")).length)
       .toBeGreaterThan(versoesAntes))
     // A carteira montada continua na tela: salvar não desmonta.
@@ -314,10 +315,8 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     const cards = within(diag).getByTestId("cards-retrospectiva-mercado")
     expect(within(cards).getByText("+2,2 p.p.")).toBeTruthy()
     expect(within(cards).getByText("Mercado (mediana)")).toBeTruthy()
-    expect(within(diag).getByText("Detalhe sintético da retrospectiva.")).toBeTruthy()
     const curva = within(diag).getByTestId("fii-curva-risco")
     expect(within(curva).getByText("Risco × número de fundos")).toBeTruthy()
-    expect(within(curva).getByText("Legenda sintética da curva de risco.")).toBeTruthy()
     expect(within(curva).getByRole("img", { name: "Risco × número de fundos" })).toBeTruthy()
   })
 
@@ -326,7 +325,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
       ...montagem,
       diagnosticos: {
         retrospectiva: null,
-        curva: { ...montagem.diagnosticos!.curva, vazio: "Sem histórico sintético.", pontos: [], referencia: null, legenda: null },
+        curva: { ...montagem.diagnosticos!.curva, vazio: "Sem histórico sintético.", pontos: [], referencia: null },
       },
     }
     mockar((u) => rota(u, semHistorico))
@@ -461,6 +460,30 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     fireEvent.click(await botaoMontar())
     await screen.findByText("Não foi possível montar")
     expect(chamadas().some((u) => u.pathname.startsWith("/api/chat/"))).toBe(false)
+  })
+
+  it("cartões da composição para revisão mostram o logo, ou a inicial sem ele", async () => {
+    const base = { categoria: "Tijolo", peso: "10%", score: "70", score_valor: 70, tom: "neutro" as const,
+      situacao: null, aprovado: true, grupo: null }
+    const m: MontagemIntegrada = { ...montagem, revisao: {
+      titulo: "Composição de teste", legenda: "Legenda.", kpis: [], alocado: 0.2, livre: 0.8,
+      cards: [{ ...base, ticker: "AAAA11", logo: "https://exemplo.test/AAAA11.png" }, { ...base, ticker: "BBBB11" }],
+      tabela: [], sem_ativo: null, metas_titulo: "Metas", metas: [], motivos: [],
+      exportacao: { nome: "teste.json", conteudo: {} } as never } }
+    mockar((u) => rota(u, m))
+    render(<TelaFiis />)
+    fireEvent.click(await botaoMontar())
+    expect((await screen.findByTestId("revisao-AAAA11")).querySelector("img")!.getAttribute("src")).toBe("https://exemplo.test/AAAA11.png")
+    expect(screen.getByTestId("revisao-BBBB11").querySelector("img")).toBeNull()
+  })
+
+  it("com os critérios da integrada fora do ar, a liquidez continua disponível", async () => {
+    mockar((u) => u.pathname.endsWith("/carteira/integrada") ? { ok: false, status: 503, corpo: { detail: "Fora do ar." } } : rota(u))
+    render(<TelaFiis />)
+    expect(await screen.findByText(/Fora do ar/)).toBeTruthy()
+    await abrirOpcoes()
+    fireEvent.click(screen.getByRole("radio", { name: "Diversificada por liquidez" }))
+    await waitFor(() => expect((screen.getByRole("button", { name: "Gerar portfólio" }) as HTMLButtonElement).disabled).toBe(false))
   })
 
   it("trocar para a liquidez e voltar mantém a montagem integrada", async () => {

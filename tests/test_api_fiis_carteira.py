@@ -99,7 +99,6 @@ def test_montar_guarda_para_o_botao_a_mesma_carteira_da_tela(monkeypatch):
     from api import fiis_gravacao
     from core import fii_carteira_gravacao as fgr
     fiis_gravacao.limpar()
-    monkeypatch.setattr(fiis_gravacao, "resumo", lambda port: None)
     gravou: list[int] = []
     monkeypatch.setattr("core.fii_portfolio_model.save_fii_portfolio_model",
                         lambda *_a, **_k: gravou.append(1))

@@ -9,8 +9,8 @@ A tela legada escolhe o topo pela estratégia do seletor; aqui saem os dois
 (``topo_lider`` e ``topo_rota``) e a web mostra o da estratégia escolhida.
 
 O Bloco 3, "🎯 O que esperar da safra vigente" (``expectativa``), sai de
-``core.b3_safras_expectativa.expectativa_para_tela``: os mesmos cartões,
-legendas e explicação do Rank-IC da tela legada.
+``core.b3_safras_expectativa.expectativa_para_tela``: os mesmos cartões e
+legendas da tela legada, sem a explicação do Rank-IC.
 
 A API não registra lacuna: o que a tela legada manda para a aba Restrições
 vai em ``detalhes`` do resultado.
@@ -190,7 +190,10 @@ def _expectativa(resultados: list[dict], tabela: pd.DataFrame, fontes: dict,
     """O Bloco 3. Uma falha aqui não derruba o topo nem o gráfico, que
     já foram montados: o bloco some e o motivo vai para ``detalhes``."""
     try:
-        return expectativa_para_tela(resultados, tabela, fontes)
+        bloco = expectativa_para_tela(resultados, tabela, fontes)
+        # Fora do site por decisão do usuário (23/12/2026); segue no Streamlit.
+        bloco.pop("explicacao", None)
+        return bloco
     except Exception as exc:  # noqa: BLE001 -- o resto da seção segue de pé
         _log.warning("Expectativa das safras indisponível", exc_info=True)
         detalhes.append(f"O que esperar da safra vigente: {type(exc).__name__}.")

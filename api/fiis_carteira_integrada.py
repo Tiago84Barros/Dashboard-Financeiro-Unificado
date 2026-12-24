@@ -67,7 +67,7 @@ from core.fii_portfolio_v4 import (
 from core.fii_presentation import enrich_review_presentation, pvp_da_carteira
 from core.fii_renda_recorrente import dy_recorrente
 from core.fii_selection_explanations import build_selection_reports
-from core.fii_tela import snapshot_as_of
+from core.fii_tela import fii_logo_url, snapshot_as_of
 from core.fii_validation import validation_supports_strategy
 from core.inteligencia_ativos import veredito
 from core.macro_cenario import CenarioObservado, cenario_macro_observado
@@ -330,13 +330,16 @@ def preferencias(*, n_ativos: int, max_fii_pct: int, liquidez_mi: float,
 
 # --------------------------------------------------------------------- seções
 
-def _exclusao(eligibility: dict, aberto: bool) -> dict | None:
-    """``_diagnostico_de_exclusao``: motivos de quem ficou de fora."""
+def _exclusao(eligibility: dict) -> dict | None:
+    """``_diagnostico_de_exclusao``: motivos de quem ficou de fora.
+
+    No site só aparece quando nenhum fundo passa, para explicar o vazio
+    (decisão do usuário de 23/12/2026); com carteira, segue só no Streamlit."""
     if not eligibility.get("exclusion_counts"):
         return None
     return {
         "titulo": _fci.TITULO_EXCLUSAO,
-        "aberto": bool(aberto),
+        "aberto": True,
         "so_ausencia": (_fci.TEXTO_EXCLUSAO_SO_AUSENCIA
                         if _fci.universo_vazio_por_ausencia(eligibility) else None),
         "linhas": _fci.linhas_de_exclusao(eligibility),
@@ -369,7 +372,8 @@ def _revisao(review: dict) -> dict:
         "alocado": float(review.get("allocated_weight") or 0.0),
         "livre": float(review.get("unallocated_weight") or 0.0),
         "cards": [{
-            "ticker": str(r["ticker"]), "categoria": revisao.categoria(r),
+            "ticker": str(r["ticker"]), "logo": fii_logo_url(str(r["ticker"])),
+            "categoria": revisao.categoria(r),
             "peso": f"{float(r['weight']):.2%}", "score": revisao.texto_score(r),
             "score_valor": revisao.numero(revisao.score(r)),
             "tom": revisao.tom_score(revisao.numero(revisao.score(r))),
@@ -558,7 +562,9 @@ def _diagnosticos(items: list[dict], returns: pd.DataFrame) -> dict[str, Any]:
     A mesma ordem e a mesma conta de ``_render_portfolio_history_diagnostics``:
     os retornos são os do mapa de correlação, o mercado é o de
     ``load_mercado_retorno_mensal`` e a curva usa a volatilidade do IFIX da
-    retrospectiva. A lacuna e o detalhe técnico vão como texto, sem registro.
+    retrospectiva. A lacuna vai como texto, sem registro. O detalhe da
+    retrospectiva e a legenda da curva saíram do site (decisão do usuário de
+    23/12/2026) e seguem só no Streamlit.
     """
     weights = {item["ticker"]: item["weight"] for item in items}
     retro = _fci.retrospectiva_vs_mercado(weights, returns, _mr.load_mercado_retorno_mensal())
@@ -568,7 +574,6 @@ def _diagnosticos(items: list[dict], returns: pd.DataFrame) -> dict[str, Any]:
         "retrospectiva": None if retro is None else {
             "titulo": _fci.TITULO_RETROSPECTIVA_MERCADO,
             "cards": retro["cards"],
-            "detalhe": _fci.DETALHE_RETROSPECTIVA_MERCADO,
         },
         "curva": {
             "titulo": _fci.TITULO_CURVA_RISCO,
@@ -577,7 +582,6 @@ def _diagnosticos(items: list[dict], returns: pd.DataFrame) -> dict[str, Any]:
             "eixo_y": _fci.EIXO_Y_CURVA_RISCO,
             "pontos": [{"n": p["n"], "vol": round(p["vol"], 4)} for p in curva["pontos"]],
             "referencia": curva["referencia"],
-            "legenda": curva["legenda"],
         },
     }
 
@@ -643,7 +647,7 @@ def _montar_integrada(preferences: dict, out: dict,
 
     candidatos_da_concessao = eligibility.get("concession_candidates") or ()
     if not eligible_rows:
-        out["exclusao"] = _exclusao(eligibility, True)
+        out["exclusao"] = _exclusao(eligibility)
         if not candidatos_da_concessao:
             if _fci.universo_vazio_por_ausencia(eligibility):
                 out["avisos"].append(_fci.mensagem_de_universo_vazio(eligibility))
@@ -659,8 +663,6 @@ def _montar_integrada(preferences: dict, out: dict,
             "número que permita montar a carteira. Cada readmissão aparece pelo nome "
             "logo abaixo. Menos proteção não significa ausência de risco."
         )
-    else:
-        out["exclusao"] = _exclusao(eligibility, False)
 
     etapa("Avaliando os fundos por categoria")
     validation = _mr.load_fii_validation_status(METHODOLOGY_VERSION)

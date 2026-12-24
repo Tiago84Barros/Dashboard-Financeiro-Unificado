@@ -181,7 +181,6 @@ export interface TextosLiquidez {
 export interface GravacaoFii {
   execucao: string
   motivos: string[]
-  resumo: string | null
   textos: {
     titulo: string; texto: string; titulo_motivos: string; rodape_motivos: string
     ciente: string; botao: string; ajuda_ciente: string
@@ -269,6 +268,8 @@ export interface KpiRevisao { id: string; rotulo: string; valor: string; detalhe
 
 export interface CardRevisao {
   ticker: string
+  /** Endereço do logo; sem ele (ou com ele quebrado) fica a inicial do ticker. */
+  logo?: string | null
   categoria: string
   peso: string
   score: string
@@ -357,7 +358,7 @@ export interface MontagemIntegrada {
 /** Diagnósticos do histórico da seleção (`_render_portfolio_history_diagnostics`). */
 export interface DiagnosticosIntegrada {
   /** Null quando a seleção não tem 6 meses em comum: a tela não mostra os cartões. */
-  retrospectiva: { titulo: string; cards: CardIntegrada[]; detalhe: string } | null
+  retrospectiva: { titulo: string; cards: CardIntegrada[] } | null
   curva: {
     titulo: string
     /** Lacuna quando não há dois pontos na janela comum. */
@@ -367,7 +368,6 @@ export interface DiagnosticosIntegrada {
     /** Volatilidade anual em %, por número de fundos. */
     pontos: { n: number; vol: number }[]
     referencia: { valor: number; rotulo: string } | null
-    legenda: string | null
   }
 }
 

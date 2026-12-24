@@ -13,20 +13,15 @@ import type { GravacaoFii } from "./tipos"
 const suave = { color: "var(--texto-suave)" }
 const caixa = { borderColor: "var(--borda)", background: "var(--cartao)" }
 
-/** Chamado com `key={g.execucao}`: outra montagem zera a ciência e o resumo. */
+/** Chamado com `key={g.execucao}`: outra montagem zera a ciência. */
 export function SalvarCarteiraFii({ g, aoSalvar }: { g: GravacaoFii; aoSalvar: () => void }) {
   const t = g.textos
   const comMotivos = g.motivos.length > 0
   const [ciente, setCiente] = useState(false)
-  const [resumo, setResumo] = useState(g.resumo)
   const salvar = useAcaoEditor(aoSalvar)
   const falta = comMotivos && !ciente
 
-  const gravar = () => salvar.rodar(async () => {
-    const resposta = await salvarCarteiraPadraoFII(g.execucao, ciente)
-    setResumo(resposta.carteira_salva)
-    return resposta
-  })
+  const gravar = () => salvar.rodar(() => salvarCarteiraPadraoFII(g.execucao, ciente))
 
   return (
     <section className="grid gap-4 border-t pt-4 md:grid-cols-[3fr_1fr]" data-testid="salvar-carteira-fii"
@@ -44,7 +39,6 @@ export function SalvarCarteiraFii({ g, aoSalvar }: { g: GravacaoFii; aoSalvar: (
             <div className="mt-2"><TextoSimples texto={t.rodape_motivos} /></div>
           </div>
         )}
-        {resumo && <div className="text-sm"><TextoSimples texto={resumo} /></div>}
       </div>
       <div className="space-y-2">
         {comMotivos && (
