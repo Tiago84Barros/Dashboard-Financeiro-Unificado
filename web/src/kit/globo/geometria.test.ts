@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import mundo from "./mundo.json"
 import {
-  arco, caracteres, empresasEscolhidas, espalhar, juntarDados, lerMascara, ligacoesDaCarteira, ligacoesPorSetor,
+  PERTO, ampliar, anguloNoGlobo, arco, caracteres, empresasEscolhidas, espalhar, juntarDados, lerMascara, ligacoesDaCarteira, ligacoesPorSetor,
   posicao, segmentos, todasAsEmpresas,
 } from "./geometria"
 import type { DadoGlobo } from "./geometria"
@@ -97,4 +97,23 @@ test("arco sai do chão, sobe e volta, mesmo entre pontos iguais", () => {
   expect(tamanho(curva[curva.length - 1])).toBeCloseTo(1)
   expect(tamanho(curva[14])).toBeGreaterThan(1.1)
   expect(arco(a, a).flat().every(Number.isFinite)).toBe(true)
+})
+
+test("a roda do mouse amplia entre o limite de perto e a vista normal", () => {
+  const perto = ampliar(3.4, 3.4, -100)
+  expect(perto).toBeLessThan(3.4)
+  expect(ampliar(perto, 3.4, 100)).toBeCloseTo(3.4)
+  expect(ampliar(3.4, 3.4, 100)).toBe(3.4)
+  expect(ampliar(3.4, 3.4, -99999)).toBe(PERTO)
+  expect(ampliar(PERTO, 3.4, -100)).toBe(PERTO)
+})
+
+test("o ponto do globo debaixo do mouse fica mais perto do centro quando a câmera chega", () => {
+  expect(anguloNoGlobo(3.4, 0)).toBe(0)
+  const longe = anguloNoGlobo(3.4, 0.1), perto = anguloNoGlobo(1.5, 0.1)
+  // Conferido pela geometria: o ponto a φ do centro aparece a atan(sen φ / (d - cos φ)).
+  expect(Math.atan(Math.sin(longe) / (3.4 - Math.cos(longe)))).toBeCloseTo(0.1)
+  expect(Math.atan(Math.sin(perto) / (1.5 - Math.cos(perto)))).toBeCloseTo(0.1)
+  expect(perto).toBeLessThan(longe)
+  expect(anguloNoGlobo(3.4, 0.5)).toBeCloseTo(Math.PI / 2 - 0.5)
 })

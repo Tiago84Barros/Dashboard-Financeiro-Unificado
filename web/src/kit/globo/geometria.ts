@@ -37,6 +37,21 @@ export function posicao(lat: number, lon: number, raio = 1): Vetor {
   return [c * Math.sin(lon * GRAU), Math.sin(lat * GRAU) * raio, c * Math.cos(lon * GRAU)]
 }
 
+/** O mais perto que a roda do mouse chega; o globo tem raio 1. */
+export const PERTO = 1.5
+
+/** Nova distância da câmera depois de um giro da roda: de `PERTO` até a distância normal do país. */
+export function ampliar(distancia: number, normal: number, giro: number): number {
+  // Na altura sobre o chão, e não no centro: cada giro aproxima na mesma proporção.
+  const altura = (distancia - 1) * Math.exp(giro * 0.0015)
+  return Math.min(normal, Math.max(PERTO, 1 + altura))
+}
+
+/** Quantos radianos separam o centro do globo do ponto dele visto a `angulo` do meio da tela. */
+export function anguloNoGlobo(distancia: number, angulo: number): number {
+  return Math.asin(Math.max(-1, Math.min(1, distancia * Math.sin(angulo)))) - angulo
+}
+
 /** Grade de 1 grau, 360 x 180 bits, de norte a sul e de oeste a leste. */
 export function lerMascara(base64: string): (lat: number, lon: number) => boolean {
   const bits = atob(base64)
