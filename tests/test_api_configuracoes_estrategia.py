@@ -409,3 +409,12 @@ def test_post_sem_token_e_recusado(banco, ia, rota, corpo):
 def test_corpo_fora_do_formato_e_422(banco, ia, rota, corpo):
     r = cliente.post(f"{BASE}/{rota}", json=corpo, headers=COM_TOKEN)
     assert r.status_code == 422
+
+
+def test_entrevista_leva_o_aviso_da_ia_gratuita(banco, ia, monkeypatch):
+    from core import llm_b3
+    monkeypatch.setattr(llm_b3, "aviso_ia_gratuita", lambda: "AVISO")
+    _iniciar()
+    assert cliente.get(BASE).json()["rascunho"]["entrevista"]["aviso_ia"] == "AVISO"
+    monkeypatch.setattr(entrevista, "llm_disponivel", lambda: False)
+    assert cliente.get(BASE).json()["rascunho"]["entrevista"]["aviso_ia"] is None

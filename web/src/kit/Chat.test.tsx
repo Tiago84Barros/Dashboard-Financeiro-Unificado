@@ -41,6 +41,16 @@ describe("Chat", () => {
     expect(screen.queryByText("Sugestão um")).toBeNull()
   })
 
+  it("mostra o aviso da IA gratuita também no modo compacto, e só quando a API manda", () => {
+    const aviso = "Aviso sintético da IA gratuita."
+    const { rerender } = render(<Chat info={{ ...info, aviso_ia: aviso }} enviar={vi.fn()} limpar={vi.fn()} />)
+    expect(screen.getByText(aviso)).toBeInTheDocument()
+    rerender(<Chat info={{ ...info, aviso_ia: aviso }} enviar={vi.fn()} limpar={vi.fn()} compacto />)
+    expect(screen.getByText(aviso)).toBeInTheDocument()
+    rerender(<Chat info={info} enviar={vi.fn()} limpar={vi.fn()} />)
+    expect(screen.queryByText(aviso)).toBeNull()
+  })
+
   it("sem opção de reais nem cartão mostra a introdução e pergunta só o texto", () => {
     const enviar = vi.fn().mockResolvedValue(resposta)
     const semReais = { ...info, intro: "Introdução sintética.", rotulo_reais: undefined,

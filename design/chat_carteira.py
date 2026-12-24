@@ -24,6 +24,7 @@ from core.llm_b3 import llm_disponivel, provedores_disponiveis
 from core.llm_carteira import chat_com_carteira
 from core.llm_dossie_carteira import gerar_dossie_classe
 from core.utils import escapar_cifrao
+from design.aviso_ia import render_aviso_ia_gratuita
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 
 _PROVEDOR_LABEL = {"anthropic": "Claude", "openai": "OpenAI", "gemini": "Gemini",
@@ -94,6 +95,7 @@ def render_chat_carteira(
                      entidade=classe)
         return
 
+    render_aviso_ia_gratuita()
     provedores = provedores_disponiveis()
     if provedores:
         detalhe_tecnico("Provedor disponível: " + ", ".join(

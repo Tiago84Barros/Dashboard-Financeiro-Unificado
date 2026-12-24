@@ -32,6 +32,7 @@ MAX_HISTORICO_PROMPT = 30
 TEMPERATURA = 0.2
 # Tempo por provedor em cada resposta. O Nemotron gratuito levou 85 s num turno
 # (28/09/2026); numa conversa, passar ao próximo provedor é melhor que esperar.
+# O gratuito é o último da cadeia pessoal e espera mais (``llm_b3``).
 TIMEOUT_TURNO_S = 25
 
 __all__ = ["Etapa", "MAX_TURNOS", "abertura", "llm_disponivel",
@@ -243,8 +244,8 @@ def proxima_etapa(politica: dict, historico: list, resposta: str, *,
     função de completion (injeção para teste); por padrão, a cadeia de
     provedores do app.
     """
-    # A entrevista leva renda e gastos do Controle Financeiro: cadeia sem
-    # modelo gratuito.
+    # A entrevista leva renda e gastos do Controle Financeiro: cadeia pessoal,
+    # com o modelo gratuito por último.
     chat = chat or functools.partial(_chat_complete, pessoal=True)
     resposta = (resposta or "").strip()
     if not resposta:

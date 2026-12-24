@@ -25,6 +25,7 @@ from core.estrategia import politica as pol
 from core.estrategia import repositorio as repo
 from core.user_context import user_cache_data
 from core.utils import escapar_cifrao
+from design.aviso_ia import render_aviso_ia_gratuita
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 from views import estrategia_aporte, estrategia_encaixe
 
@@ -198,6 +199,7 @@ def _render_entrevista(rascunho: repo.Registro) -> None:
     disponivel = entrevista.llm_disponivel()
     if disponivel:
         st.caption("A IA registra só o que você disser; nada é suposto.")
+        render_aviso_ia_gratuita()
         detalhe_tecnico(
             "Provedores de IA da entrevista: "
             + ", ".join(entrevista.provedores_disponiveis()),

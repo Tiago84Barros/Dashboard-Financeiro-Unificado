@@ -784,8 +784,12 @@ def analise_detalhada(analises: Iterable[m.AnaliseAtivo],
                       ref: refm.ReferenciaModelo,
                       confronto: conf_.Confronto | None,
                       ctx: m.ContextoInvestidor | None = None, *,
-                      llm: bool = False) -> dict | None:
-    """A análise detalhada de cada ativo da carteira, na ordem da tela."""
+                      llm: bool = False,
+                      aviso_ia: str | None = None) -> dict | None:
+    """A análise detalhada de cada ativo da carteira, na ordem da tela.
+
+    ``aviso_ia`` acompanha o botão do Portfolio Fit, a única leitura daqui que
+    manda dado da carteira à IA."""
     ativos = []
     for a in analises:
         x = ativo(a, ref, confronto, ctx, llm=llm)
@@ -804,6 +808,7 @@ def analise_detalhada(analises: Iterable[m.AnaliseAtivo],
                 "botao_de_novo": BOTAO_DE_NOVO_FIT_IA,
                 "espera": ESPERA_FIT_IA,
                 "disponivel": bool(llm) and ctx is not None,
+                "aviso_ia": aviso_ia if llm and ctx is not None else None,
                 "indisponivel": INDISPONIVEL_FIT_IA},
             "aviso_cenario": aviso_cenario(ctx),
             "ativos": ativos}

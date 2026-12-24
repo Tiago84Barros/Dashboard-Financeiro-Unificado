@@ -27,6 +27,7 @@ import streamlit as st
 
 from core.inteligencia_ativos import modelos as m
 from core.inteligencia_ativos import portfolio_fit as pf
+from design.aviso_ia import render_aviso_ia_gratuita
 from design.lacunas import aviso_lacuna, detalhe_tecnico
 
 _COR_NIVEL = {
@@ -242,11 +243,14 @@ def render(analise: m.AnaliseAtivo, ctx: m.ContextoInvestidor,
         aviso_lacuna("Leitura de Portfolio Fit por LLM indisponível: nenhum "
                      "provedor configurado",
                      codigo="tela.inteligencia.fit_sem_provedor")
-    elif st.button("Gerar leitura de Portfolio Fit", key=f"{chave}_botao",
-                   type="primary"):
-        with st.spinner("Lendo o ativo dentro da sua carteira…"):
-            st.session_state[chave] = leitura_llm.gerar(
-                analise, ctx, referencia_modelo=referencia_modelo)
+    else:
+        pediu = st.button("Gerar leitura de Portfolio Fit",
+                          key=f"{chave}_botao", type="primary")
+        render_aviso_ia_gratuita()
+        if pediu:
+            with st.spinner("Lendo o ativo dentro da sua carteira…"):
+                st.session_state[chave] = leitura_llm.gerar(
+                    analise, ctx, referencia_modelo=referencia_modelo)
 
     leitura = st.session_state.get(chave)
     aviso = aviso_cenario(ctx, leitura if isinstance(leitura, pf.Leitura)

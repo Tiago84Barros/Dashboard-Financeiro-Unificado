@@ -228,6 +228,15 @@ describe("Resumo dos relatórios por IA (4g5)", () => {
 })
 
 describe("Leitura de Portfolio Fit por IA (4g6)", () => {
+  it("mostra o aviso da IA gratuita junto do botão, e só com ele", () => {
+    const aviso = "Aviso sintético da IA gratuita."
+    render(<AnaliseDetalhada d={{ ...d, fit_ia: { ...d.fit_ia, aviso_ia: aviso } }} />)
+    fireEvent.click(screen.getByText(d.titulo))
+    expect(screen.getByText(aviso)).toBeInTheDocument()
+    fireEvent.change(screen.getByRole("combobox", { name: "Ativo" }), { target: { value: "1" } })
+    expect(screen.queryByText(aviso)).toBeNull()
+  })
+
   it("nada chama a API antes do clique", () => {
     const fn = mockar(leitura)
     abrir()
