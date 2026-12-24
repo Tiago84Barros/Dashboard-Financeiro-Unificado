@@ -250,6 +250,7 @@ export function criarCena(
     destino = vista.distancia
     solta = 0
     ancorado = false
+    chegando = !parado // com animação, o giro leva o globo de volta ao país
     if (parado) { lat = vista.lat; lon = vista.lon; distancia = vista.distancia }
   }
 

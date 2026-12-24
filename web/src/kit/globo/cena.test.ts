@@ -118,4 +118,19 @@ describe("roda do mouse no globo", () => {
     expect(distancia()).toBeCloseTo(normal, 6)
     expect(lugar(200, 200).distanceTo(antes)).toBeLessThan(1e-6)
   })
+
+  it("com animação, duplo clique também traz o país de volta para a frente", () => {
+    montar(true)
+    const normal = distancia(), casa = lugar(200, 200)
+    const { rolar, dobrar } = montar(false)
+    passar(25) // o giro automático leva o globo para longe do país
+    rolar(-600, 250, 170)
+    passar(1)
+    expect(lugar(200, 200).distanceTo(casa)).toBeGreaterThan(0.5)
+    dobrar()
+    let menor = Infinity
+    passar(5, () => { menor = Math.min(menor, lugar(200, 200).distanceTo(casa)) })
+    expect(menor).toBeLessThan(0.05)
+    expect(distancia()).toBeCloseTo(normal, 2)
+  })
 })
