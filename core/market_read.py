@@ -453,6 +453,22 @@ def load_demonstracoes(ticker: str) -> pd.DataFrame:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
+def load_resultado_trimestral(ticker: str) -> pd.DataFrame:
+    """Receita e lucro dos 12 últimos trimestres (``year``, ``quarter``,
+    ``revenue``, ``net_income``), do mais novo para o mais velho.
+
+    Doze, e não oito: o ano mais velho da janela de 24 meses precisa vir
+    inteiro para ser conferido contra o exercício fechado."""
+    tk = ticker.strip().upper().replace(".SA", "")
+    return _q_b3(
+        "SELECT year, quarter, revenue, net_income "
+        "FROM market.income_statements "
+        "WHERE ticker = :t AND period <> 'annual' "
+        "AND quarter BETWEEN 1 AND 4 "
+        "ORDER BY year DESC, quarter DESC LIMIT 12", {"t": tk})
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_demonstracoes_batch(tickers: tuple[str, ...]) -> dict[str, pd.DataFrame]:
     """Demonstrações anuais p/ vários tickers (dict ticker->DataFrame)."""
     if not tickers:

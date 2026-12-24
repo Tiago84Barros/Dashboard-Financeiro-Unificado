@@ -430,11 +430,13 @@ def _qualidade_acao(f: fnd.Fundamentos, c, perfil_: str,
         if cresc_l <= -20:
             crits.append(Criterio(f"Lucro caiu {_pct(-cresc_l)}"
                                   f"{_ref(ind('crescimento_lucro'))}", -1,
-                                  f"o lucro caiu {_pct(-cresc_l)}"))
+                                  f"o lucro caiu {_pct(-cresc_l)}"
+                                  f"{_ref(ind('crescimento_lucro'))}"))
         elif cresc_l >= 10:
             crits.append(Criterio(f"Lucro cresceu {_pct(cresc_l)}"
                                   f"{_ref(ind('crescimento_lucro'))}", 1,
-                                  f"o lucro cresceu {_pct(cresc_l)}"))
+                                  f"o lucro cresceu {_pct(cresc_l)}"
+                                  f"{_ref(ind('crescimento_lucro'))}"))
 
     payout = val_("payout")
     if perfil_ == FINANCEIRA:
@@ -469,11 +471,13 @@ def _qualidade_acao(f: fnd.Fundamentos, c, perfil_: str,
         if cresc >= 5:
             crits.append(Criterio(f"Receita cresceu {_pct(cresc)}"
                                   f"{_ref(ind('crescimento_receita'))}", 1,
-                                  f"as vendas cresceram {_pct(cresc)}"))
+                                  f"as vendas cresceram {_pct(cresc)}"
+                                  f"{_ref(ind('crescimento_receita'))}"))
         elif cresc < 0:
             crits.append(Criterio(f"Receita encolheu {_pct(-cresc)}"
                                   f"{_ref(ind('crescimento_receita'))}", -1,
-                                  f"as vendas encolheram {_pct(-cresc)}"))
+                                  f"as vendas encolheram {_pct(-cresc)}"
+                                  f"{_ref(ind('crescimento_receita'))}"))
 
     # O lucro vira caixa?
     fco = val_("fluxo_caixa_operacional")

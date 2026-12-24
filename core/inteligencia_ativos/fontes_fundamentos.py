@@ -442,6 +442,7 @@ def ler_etf(posicao: dict) -> dict[str, Dado]:
 # arquivo de valuation (ver scripts/publish_valuation_historico.py).
 
 FONTE_B3_DEMO = "Demonstrações anuais B3 (market.income_statements, balance_sheets, cash_flow_statements)"
+FONTE_B3_TRI = "Demonstrações trimestrais B3 (market.income_statements), 12 meses"
 FONTE_B3_MET = "Métricas calculadas B3 (market.calculated_metrics, 12 meses)"
 FONTE_B3_PROVENTOS = "Proventos B3 publicados (brapi, resposta mais nova)"
 FONTE_B3_BRAPI = ("brapi financialData e demonstrativo anual "
@@ -466,6 +467,44 @@ def _crescimento(atual, anterior) -> float | None:
     if a is None or b is None or b <= 0:
         return None  # base nula ou negativa: a taxa não tem leitura
     return (a / b - 1.0) * 100.0
+
+
+def _crescimento_b3(df, trimestres, coluna_ano: str,
+                    coluna_tri: str) -> Dado | None:
+    """Variação dos últimos 12 meses contra os 12 anteriores. Sem trimestres
+    que sustentem a conta, o exercício fechado contra o anterior, e a
+    referência diz qual dos dois períodos foi usado."""
+    from core.b3_atualidade_trimestral import doze_meses
+    ult = df.iloc[-1]
+    fim_exercicio = (int(ult["Data"].year), (int(ult["Data"].month) + 2) // 3)
+    if trimestres is not None and not getattr(trimestres, "empty", True):
+        serie = {(int(r["year"]), int(r["quarter"])): _num(r[coluna_tri])
+                 for _, r in trimestres.iterrows()}
+        # Só exercício encerrado em dezembro cobre 1T a 4T do mesmo ano.
+        anuais = {int(r["Data"].year): _num(r.get(coluna_ano))
+                  for _, r in df.iterrows() if int(r["Data"].month) == 12}
+        conta = doze_meses(serie, anuais, nao_antes_de=fim_exercicio)
+        if conta is not None:
+            atual, anterior, (ano, tri) = conta
+            valor = _crescimento(atual, anterior)
+            if valor is None:
+                return None  # base nula ou negativa: o ano fechado não supre
+            aa = ano % 100
+            return Dado(valor, FONTE_B3_TRI,
+                        f"12 meses até {tri}T{aa:02d} vs até "
+                        f"{tri}T{(ano - 1) % 100:02d}",
+                        "últimos 12 meses contra os 12 anteriores")
+    if len(df) < 2:
+        return None
+    ant, ano = df.iloc[-2], int(ult["Data"].year)
+    if int(ant["Data"].year) != ano - 1:
+        return None
+    valor = _crescimento(ult.get(coluna_ano), ant.get(coluna_ano))
+    if valor is None:
+        return None
+    return Dado(valor, FONTE_B3_DEMO, f"{ano} vs {ano - 1}",
+                "ano fechado contra o anterior: os trimestres não permitem "
+                "a conta de 12 meses")
 
 
 def _divergencia_brapi(dle: float | None, ebitda: float | None,
@@ -508,13 +547,16 @@ def _proventos_ultimo_ano(proventos: dict | None, hoje,
 def dados_acao_b3(demonstracoes, multiplos,
                   alavancagem: dict | None = None,
                   proventos: dict | None = None, hoje=None,
-                  fonte_proventos: str = FONTE_B3_PROVENTOS) -> dict[str, Dado]:
+                  fonte_proventos: str = FONTE_B3_PROVENTOS,
+                  trimestres=None) -> dict[str, Dado]:
     """``demonstracoes``: DataFrame anual de ``load_demonstracoes`` (colunas
     PT, ``Data`` = 31/12). ``multiplos``: Series de ``load_multiplos``.
     ``alavancagem``: o item do ticker no arquivo de valuation (chaves
     ``divida_liquida_ebitda``, ``cobertura_juros``...), só preenche o que a
     base contábil não tem. ``proventos``: {ano de pagamento: soma por ação}
-    de ``core.proventos_b3.renda_anual``."""
+    de ``core.proventos_b3.renda_anual``. ``trimestres``: DataFrame de
+    ``load_resultado_trimestral``; dá a variação de 12 meses da receita e do
+    lucro."""
     saida: dict[str, Dado] = {}
     from datetime import date as _date
     prov = _proventos_ultimo_ano(proventos, hoje or _date.today(),
@@ -545,19 +587,12 @@ def dados_acao_b3(demonstracoes, multiplos,
         if bruta is not None and pl is not None and pl > 0:
             put("divida_bruta_patrimonio", bruta / pl,
                 "calculada: dívida bruta ÷ patrimônio líquido do mesmo exercício")
-        if len(df) >= 2:
-            ant = df.iloc[-2]
-            if int(ant["Data"].year) == ano - 1:
-                ref_g = f"{ano} vs {ano - 1}"
-                put("crescimento_receita",
-                    _crescimento(ult.get("Receita_Liquida"),
-                                 ant.get("Receita_Liquida")),
-                    "variação anual", ref_g)
-                put("crescimento_lucro",
-                    _crescimento(ult.get("Lucro_Liquido"),
-                                 ant.get("Lucro_Liquido")),
-                    "variação anual; sem valor quando o lucro anterior é "
-                    "nulo ou negativo", ref_g)
+        for chave, col_ano, col_tri in (
+                ("crescimento_receita", "Receita_Liquida", "revenue"),
+                ("crescimento_lucro", "Lucro_Liquido", "net_income")):
+            variacao = _crescimento_b3(df, trimestres, col_ano, col_tri)
+            if variacao is not None:
+                saida[chave] = variacao
 
     if multiplos is not None and not getattr(multiplos, "empty", True):
         data = multiplos.get("data")
@@ -641,9 +676,15 @@ def ler_acao_b3(ticker: str) -> dict[str, Dado]:
             fonte = frame.attrs.get("fonte") or fonte
     except Exception:  # noqa: BLE001 - sem proventos o campo fica sem dado
         logger.warning("proventos de %s ilegíveis", tk, exc_info=True)
+    trimestres = None
+    try:
+        trimestres = market_read.load_resultado_trimestral(ticker)
+    except Exception:  # noqa: BLE001 - sem trimestres vale o ano fechado
+        logger.warning("trimestres de %s ilegíveis", tk, exc_info=True)
     return dados_acao_b3(market_read.load_demonstracoes(ticker),
                          market_read.load_multiplos(ticker), alav,
-                         proventos, fonte_proventos=fonte)
+                         proventos, fonte_proventos=fonte,
+                         trimestres=trimestres)
 
 
 # -- ações EUA ----------------------------------------------------------------------
@@ -667,16 +708,17 @@ def dados_acao_eua(metricas: dict | None, financials) -> dict[str, Dado]:
             ref = f"exercício {int(ult['fiscal_year'])}"
     m_ = metricas or {}
 
-    def put(chave, valor, nota=None):
+    def put(chave, valor, nota=None, ref_=ref):
         if valor is not None:
-            saida[chave] = Dado(valor, FONTE_EUA, ref, nota)
+            saida[chave] = Dado(valor, FONTE_EUA, ref_, nota)
 
+    ref_3a = f"3 anos até o {ref}" if ref else "3 anos"
     put("receita", _num(m_.get("_revenue")))
     put("lucro_liquido", _num(m_.get("_net_income")))
     put("crescimento_receita", _pct(m_.get("revenue_cagr_3y")),
-        "crescimento anual composto em 3 anos")
+        "crescimento anual composto em 3 anos", ref_3a)
     put("crescimento_lucro", _pct(m_.get("eps_growth_3y")),
-        "crescimento do lucro por ação em 3 anos")
+        "crescimento do lucro por ação em 3 anos", ref_3a)
     put("margem_bruta", _pct(m_.get("gross_margin")))
     put("margem_ebit", _pct(m_.get("operating_margin")), "margem operacional")
     put("margem_liquida", _pct(m_.get("net_margin")))
