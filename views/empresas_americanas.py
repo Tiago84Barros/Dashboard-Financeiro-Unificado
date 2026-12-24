@@ -1863,7 +1863,6 @@ def _tab_portfolio(status: dict) -> None:
 # ── Testes históricos sem viés temporal ───────────────────────────────────────
 def _tab_backtests(status: dict) -> None:
     secao_titulo(_validacao.TITULO, "🧪")
-    st.caption(_validacao.LEGENDA)
     detalhe_tecnico("Requer histórico PIT: python run_us_ingest.py score-history "
                     "--warehouse.", codigo="eua.backtests_requer_pit")
     c1, c2, c3 = st.columns(3)

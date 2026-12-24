@@ -140,12 +140,7 @@ export function ValidacaoHistoricaEua() {
 
   return (
     <div data-testid="validacao-historica">
-      {v && (
-        <>
-          <h4 className="text-sm font-semibold">🧪 {v.titulo}</h4>
-          <Legenda texto={v.legenda} />
-        </>
-      )}
+      {v && <h4 className="text-sm font-semibold">🧪 {v.titulo}</h4>}
       {c && valores && (
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className="text-sm">

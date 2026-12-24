@@ -115,7 +115,7 @@ def montar_validacao(brutos: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Payload da validação histórica. ``ValueError`` para controle inválido."""
     valores = normalizar(brutos)
     out: dict[str, Any] = {
-        "titulo": vh.TITULO, "legenda": vh.LEGENDA, "controles": _controles(valores),
+        "titulo": vh.TITULO, "controles": _controles(valores),
         "vazio": None, "rank_ic": None, "liquido": None, "bruto": None,
         "benchmark": None, "alerta": None, "curva": None,
         "avisos": [], "detalhes": [vh.DETALHE_REQUER_PIT],

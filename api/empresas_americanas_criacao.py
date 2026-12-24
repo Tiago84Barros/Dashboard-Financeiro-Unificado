@@ -63,8 +63,6 @@ NOTA_DEMORA = ("A primeira execução lê o universo inteiro e a Inteligência d
                "de cada líder: pode levar alguns minutos. As seguintes são rápidas.")
 AVISO_SEM_PAINEL = ("Painel histórico PIT indisponível: {motivo}"
                     " A aprovação usa o sinal institucional atual SEC/GAAP.")
-VALIDACAO_DISPONIVEL = ("O teste histórico usa o painel PIT: escolha o Top N, a "
-                        "ponderação e o índice de comparação.")
 AVISO_FALHA = "A criação de portfólio não pôde rodar agora."
 AVISO_FALHA_LEITURA = "O universo americano pontuado não pôde ser lido agora."
 
@@ -339,8 +337,7 @@ def montar_resultado(result: Mapping[str, Any], painel: pd.DataFrame | None,
     out["dispersao"] = cr.pontos_dispersao(holdings)
     if painel is not None and not painel.empty:
         out["detalhes"].append(cr.PAINEL_DISPONIVEL)
-        out["validacao"] = {"disponivel": True, "texto": VALIDACAO_DISPONIVEL,
-                            "aviso": None}
+        out["validacao"] = {"disponivel": True, "texto": None, "aviso": None}
     else:
         out["validacao"] = {"disponivel": False, "texto": cr.ANALISE_INDISPONIVEL,
                             "aviso": cr.SEM_SIMULACAO + cr.motivo_sem_painel(painel)}

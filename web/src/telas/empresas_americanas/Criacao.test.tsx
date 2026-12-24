@@ -85,7 +85,7 @@ const resultado: CriacaoResultado = {
   resumo: { kpis: [{ id: "n", rotulo: "Empresas", valor: "2" }], bloqueio_publicacao: "Publicação bloqueada no teste." },
   alocacao: { ativos: [{ nome: "USCC", valor: 1 }], setores: [{ nome: "Tecnologia", valor: 1 }] },
   dispersao: [{ x: 90, y: 75, nome: "USCC", setor: "Tecnologia", peso: 1 }],
-  validacao: { disponivel: true, texto: "O teste histórico usa o painel PIT sintético.", aviso: null },
+  validacao: { disponivel: true, texto: null, aviso: null },
   execucao: EXECUCAO,
 }
 
@@ -326,7 +326,6 @@ describe("AbaCriacao", () => {
     expect(screen.getByText("Publicação bloqueada no teste.")).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Carteira: alocação por setor" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Relação entre Score e Cobertura" })).toBeInTheDocument()
-    expect(screen.getByText("O teste histórico usa o painel PIT sintético.")).toBeInTheDocument()
     expect(await screen.findByText("🧪 Teste histórico sintético")).toBeInTheDocument()
     expect(screen.getByText(/Aviso do resultado/)).toBeInTheDocument()
     expect(screen.queryByText("Ajuste e rode.")).not.toBeInTheDocument()
