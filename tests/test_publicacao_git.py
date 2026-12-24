@@ -536,3 +536,43 @@ def test_deteccao_sem_resposta_nao_vira_artefato_identico(monkeypatch, repositor
     assert not resultado.ok and not resultado.commitou and not resultado.empurrou
     assert "não deu para saber se o artefato mudou" in resultado.resumo()
     assert _commits_do_remoto(repositorio) == [MENSAGEM, "base"]
+
+
+def _merge_sem_resposta(monkeypatch, *, conclui):
+    """O merge estoura o prazo; `conclui` diz se ele terminou mesmo assim."""
+    from core import publicacao_git as pg
+
+    real = pg._git
+
+    def _git_lento(raiz, *argumentos, **opcoes):
+        if argumentos[:1] != ("merge",):
+            return real(raiz, *argumentos, **opcoes)
+        if conclui:
+            assert real(raiz, *argumentos, **opcoes).returncode == 0
+        return _sem_resposta(argumentos)
+
+    monkeypatch.setattr(pg, "_git", _git_lento)
+
+
+def test_merge_sem_resposta_que_terminou_conta_como_avanco(monkeypatch, repositorio, tmp_path):
+    """24/12/2026: o merge terminou, a rotina não conferiu e bloqueou tudo."""
+    _commit_de_outro(tmp_path, "novo.txt")
+    _merge_sem_resposta(monkeypatch, conclui=True)
+
+    resultado = atualizar_main(repositorio, pausas=())
+
+    assert resultado.ok and resultado.pode_publicar
+    assert resultado.avancou == 1
+    assert (repositorio / "novo.txt").exists()
+
+
+def test_merge_sem_resposta_que_nao_terminou_bloqueia_sem_culpar_arquivo(
+        monkeypatch, repositorio, tmp_path):
+    _commit_de_outro(tmp_path, "novo.txt")
+    _merge_sem_resposta(monkeypatch, conclui=False)
+
+    resultado = atualizar_main(repositorio, pausas=())
+
+    assert not resultado.ok and not resultado.pode_publicar
+    assert "não terminou" in resultado.resumo()
+    assert "árvore de trabalho" not in resultado.resumo()

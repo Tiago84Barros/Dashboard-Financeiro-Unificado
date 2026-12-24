@@ -263,6 +263,23 @@ def _buscar_origin(raiz: Path, pausas) -> tuple[subprocess.CompletedProcess, int
     return proc, tentativas
 
 
+def _merge_terminou_depois(raiz: Path, pausas) -> bool:
+    """Depois de um merge sem resposta: o HEAD já contém a `origin/main`?
+
+    Em 24/12/2026 o fast-forward estourou `TIMEOUT_GIT` com o PC lento, mas
+    tinha terminado, e a rotina bloqueou todos os alvos sem conferir. O git só
+    move o HEAD depois de escrever os arquivos, então HEAD em dia é prova. O
+    merge não é repetido: o primeiro pode ainda estar rodando.
+    """
+    for pausa in (0, *pausas):
+        if pausa:
+            time.sleep(pausa)
+        contagem = _contagem(raiz)
+        if contagem is not None and contagem[1] == 0:
+            return True
+    return False
+
+
 def _motivo_da_recusa(proc: subprocess.CompletedProcess) -> str:
     """O que o git disse ao recusar o merge, com os arquivos que ele nomeou.
 
@@ -346,7 +363,14 @@ def _atualizar(raiz: Path, resultado: ResultadoAtualizacao, pausas) -> None:
         return
 
     proc = _git(raiz, "merge", "--ff-only", f"origin/{RAMO_PUBLICADO}")
-    if proc.returncode != 0:
+    if proc.returncode == RC_TIMEOUT:
+        if not _merge_terminou_depois(raiz, pausas):
+            resultado.erro = (
+                f"fast-forward não terminou ({atras} commit(s) atrás): "
+                f"{_motivo_da_recusa(proc)}. PC lento ou git preso; a próxima "
+                "execução tenta de novo.")
+            return
+    elif proc.returncode != 0:
         resultado.erro = (
             f"fast-forward recusado ({atras} commit(s) atrás): "
             f"{_motivo_da_recusa(proc)}. Provável mudança na árvore de trabalho "
