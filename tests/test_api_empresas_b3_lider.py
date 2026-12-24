@@ -265,6 +265,7 @@ def test_lider_monta_os_cartoes(cenario):
     _p, secao, _out = _rodar(cenario)
     assert [c["ticker"] for c in secao["cartoes"]] == ["AAAA3", "BBBB4"]
     assert secao["cartoes"][0]["motivos"] == [ebc.MOTIVO_PADRAO_LIDER]
+    assert [c["logo"] for c in secao["cartoes"]] == [ebc.logo_url("AAAA3"), ebc.logo_url("BBBB4")]
     assert sum(c["peso"] for c in secao["cartoes"]) == pytest.approx(1.0)
     assert secao["vazio"] is None
     assert str(secao["ano"]) in secao["titulo"]

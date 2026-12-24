@@ -191,9 +191,7 @@ export interface NotaFatoresB3 {
   legenda: string
   avisos: string[]
   cartoes: CartaoRotaB3[]
-  leitura: string | null
-  acumulado: { cartoes: CartaoRotaB3[]; legenda: string | null } | null
-  rodape: string | null
+  acumulado: { cartoes: CartaoRotaB3[] } | null
   previa: string | null
   safra: string | null
   vazio: string | null
@@ -244,7 +242,6 @@ export interface ExpectativaSafrasB3 {
   fonte: string
   leitura: string | null
   ic_medio: number | null
-  explicacao: string
   detalhes: { codigo: string; texto: string }[]
 }
 
@@ -279,7 +276,7 @@ export interface LiderB3 {
   ano: number
   avisos: string[]
   cartoes: {
-    ticker: string; nome: string; setor: string | null; segmento: string | null; peso: number | null
+    ticker: string; nome: string; logo?: string | null; setor: string | null; segmento: string | null; peso: number | null
     /** O peso antes do ajuste pela economia; igual a `peso` sem a camada macro. */
     peso_fundamental: number | null
     /** null quando a camada macro não rodou. */

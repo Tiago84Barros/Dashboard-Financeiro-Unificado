@@ -305,6 +305,8 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         ),
     },
     notes=(
+        "Na web, os cartões das líderes trazem o logo, e os textos longos da medição da nota + fatores e do "
+        "Rank-IC não aparecem: ficam só no Streamlit.",
         "Na web, a tela de criação da carteira mostra um globo com a cidade da sede de cada empresa (CVM). "
         "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
         "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "
@@ -1374,6 +1376,8 @@ FLOW_SELECAO_FIIS = FlowSpec(
         ),
     },
     notes=(
+        "Na web, a Carteira-modelo não mostra a frase da carteira que está no banco, e a lista de motivos de "
+        "exclusão só aparece quando nenhum fundo passa nos filtros.",
         "Na web, a tela de criação da carteira mostra um globo com o estado com mais imóveis de cada fundo (menos da metade dos fundos tem esse dado). "
         "Os lugares vêm de data/public/globo_empresas.json.gz, gerado do armazém local por "
         "scripts/gerar_globo_empresas.py e servido por GET /api/globo/{mercado}. Quem não tem lugar "

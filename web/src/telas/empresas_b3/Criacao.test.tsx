@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AbaCriacaoB3 } from "./Criacao"
 import type { CriacaoSpecB3, EstadoCriacaoB3, LiderB3, ResultadoCriacaoB3 } from "./tipos"
 
+vi.mock("@/kit/globo/GloboCena", () => ({ default: () => <div data-testid="globo-de-teste" /> }))
+
 vi.mock("recharts", async (original) => {
   const { comContainerFixo } = await import("@/test/recharts")
   return comContainerFixo(await original<typeof import("recharts")>())
@@ -90,6 +92,27 @@ async function abrirOpcoes() {
 }
 
 describe("AbaCriacaoB3", () => {
+  it("o globo aparece antes dos controles e não é remontado quando eles chegam", async () => {
+    vi.stubGlobal("WebGL2RenderingContext", class {})
+    const contexto = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ getExtension: () => null } as never)
+    rotas["/api/globo/b3"] = { ok: true, corpo: { disponivel: true, gerado_em: "2026-01-01", fonte: "Fonte de teste",
+      lugares: [["Alfa", 1, 2]], setores: ["S"], empresas: [["AAAA3", "Alfa", 0, 0]], sem_lugar: [] } }
+    const base = vi.mocked(fetch).getMockImplementation()!
+    let entregar = () => {}
+    const espera = new Promise<void>((ok) => { entregar = ok })
+    vi.mocked(fetch).mockImplementation(async (...args) => {
+      if (String(args[0]).endsWith("/api/empresas-b3/criacao")) await espera
+      return base(...args)
+    })
+    render(<AbaCriacaoB3 />)
+    const globo = await screen.findByTestId("globo-de-teste")
+    expect(screen.queryByRole("button", { name: "Gerar portfólio" })).not.toBeInTheDocument()
+    entregar()
+    expect(await screen.findByRole("button", { name: "Gerar portfólio" })).toBeEnabled()
+    expect(screen.getByTestId("globo-de-teste")).toBe(globo)
+    contexto.mockRestore()
+  })
+
   it("mostra os textos, o perfil e os controles agrupados, sem pedir o selo de novo", async () => {
     render(<AbaCriacaoB3 />)
     expect(await screen.findByRole("button", { name: "Gerar portfólio" })).toBeEnabled()
@@ -310,7 +333,7 @@ const lider: LiderB3 = {
   titulo: "📋 Empresas líderes para o próximo ano (2027)", legenda: "Legenda da líder.", ano: 2027,
   avisos: ["Aviso da líder."],
   cartoes: [
-    { ticker: "AAAA3", nome: "EMPRESA TESTE", setor: "Setor A", segmento: "Segmento A", peso: 0.25,
+    { ticker: "AAAA3", nome: "EMPRESA TESTE", logo: "https://exemplo.test/AAAA3.png", setor: "Setor A", segmento: "Segmento A", peso: 0.25,
       peso_fundamental: 0.2, impacto_macro: 100, motivos: ["Motivo um.", "Motivo dois."] },
     { ticker: "BBBB4", nome: "EMPRESA TESTE B", setor: null, segmento: null, peso: null,
       peso_fundamental: null, impacto_macro: null, motivos: ["Líder do segmento"] },
@@ -404,7 +427,7 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(within(secao).getByText(/Aviso da nota/)).toBeInTheDocument()
     expect(within(secao).getByTestId("kpi-nf-0")).toHaveTextContent("+2,0 pp")
     expect(within(secao).getByTestId("kpi-nf-acum-0")).toHaveTextContent("+10%")
-    expect(within(secao).getByText("Legenda acumulada.")).toBeInTheDocument()
+    expect(within(secao).queryByText("Legenda acumulada.")).not.toBeInTheDocument()
     expect(within(secao).getByText("NF").tagName).toBe("STRONG")
     expect(within(secao).getByText("Safra NF.")).toBeInTheDocument()
     const tabelaNf = within(secao).getByRole("table", { name: "Carteira nota e fatores de teste" })
@@ -429,6 +452,8 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(a).toHaveTextContent("Setor A · Segmento A")
     expect(a).toHaveTextContent("• Motivo dois.")
     expect(a).toHaveTextContent("Para compra em 2027")
+    expect(a.querySelector("img")).toHaveAttribute("src", "https://exemplo.test/AAAA3.png")
+    expect(within(secao).getByTestId("lider-BBBB4").querySelector("img")).toBeNull()
     expect(within(secao).getByTestId("lider-BBBB4")).toHaveTextContent("• Líder do segmento")
     expect(within(secao).getByTestId("kpi-liq-1")).toHaveTextContent("20× mais negociável")
     expect(within(secao).getByText("Rodapé da liquidez.")).toBeInTheDocument()
@@ -753,8 +778,8 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     expect(bloco.queryByText("Ordena")).toBeNull()
     expect(bloco.queryByText("Fonte de teste.")).toBeNull()
     expect(bloco.queryByText(/Leitura do IC de teste/)).toBeNull()
-    expect(bloco.getByText("ℹ️ O que é Rank-IC — e como ler este número")).toBeInTheDocument()
-    expect(bloco.getByText("Explicação de teste.")).toBeInTheDocument()
+    expect(bloco.queryByText(/O que é Rank-IC/)).not.toBeInTheDocument()
+    expect(bloco.queryByText("Explicação de teste.")).not.toBeInTheDocument()
     expect(bloco.getByText("Nota de independência de teste.")).toBeInTheDocument()
   })
 

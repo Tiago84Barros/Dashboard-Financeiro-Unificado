@@ -231,8 +231,7 @@ def salvar_fii(execucao: str, ciente: bool) -> dict[str, Any]:
     ``execucao`` é o id que a montagem devolveu em ``gravacao``. Só grava a
     carteira guardada daquela montagem; expirada, pede para montar de novo.
     Com motivos de publicação, exige ``ciente`` como a caixa da tela, e o
-    modelo salvo leva ``publication_status`` e ``publication_blockers``. A
-    resposta traz o resumo da carteira salva já relido."""
+    modelo salvo leva ``publication_status`` e ``publication_blockers``."""
     guardado = _fii_gravacao.ler(execucao)
     if guardado is None:
         raise PedidoInvalido(MONTE_DE_NOVO_FII)
@@ -260,8 +259,7 @@ def salvar_fii(execucao: str, ciente: bool) -> dict[str, Any]:
         raise Indisponivel(_fgr.SALVAR_FALHA) from None
     _limpar_caches_da_api("fii")
     model_id = str(model_id)
-    return {"id": model_id, "mensagem": _fgr.SALVAR_SUCESSO.format(id=model_id[:8]),
-            "carteira_salva": _fii_gravacao.resumo(port)}
+    return {"id": model_id, "mensagem": _fgr.SALVAR_SUCESSO.format(id=model_id[:8])}
 
 
 #: A seção Líder guardou a carteira por um prazo; depois dele, gera-se de novo.

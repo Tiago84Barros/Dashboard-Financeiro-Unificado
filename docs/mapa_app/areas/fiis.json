@@ -191,7 +191,7 @@
         {
           "nome": "Resultado da seleção",
           "resumo": "Exigência cedida, trocas e diagnóstico",
-          "explicacao": "Começa pelo resultado da carteira. Quando os filtros precisaram ser afrouxados para diversificar, um cartão diz qual exigência foi cedida. Quando houver trocas, a seção Inteligência dos Ativos — vetos e substituições abre ao clicar. Se nenhum fundo passar nos filtros, aparecem os motivos de exclusão e um diagnóstico.",
+          "explicacao": "Começa pelo resultado da carteira. Quando os filtros precisaram ser afrouxados para diversificar, um cartão diz qual exigência foi cedida. Quando houver trocas, a seção Inteligência dos Ativos — vetos e substituições abre ao clicar. Se nenhum fundo passar nos filtros, aparecem os motivos de exclusão e um diagnóstico. No site, a lista de motivos de exclusão só aparece nesse caso.",
           "so_admin": false,
           "fonte": "views/fiis.py:2028 (cessão em :2087, fora em :495, trocas em :2231, diagnóstico em :2253)"
         },
@@ -233,7 +233,7 @@
         {
           "nome": "Retrospectiva da seleção vs. mercado",
           "resumo": "Como a seleção teria rendido contra o IFIX",
-          "explicacao": "Cartões comparando o retorno anual da seleção com o IFIX e com o conjunto dos fundos, e o gráfico Risco × número de fundos, que mostra como o risco cai ao adicionar fundos, com a volatilidade do IFIX tracejada. Os cartões só aparecem com 6 meses em comum; sem histórico para a curva, a tela mostra só o aviso. Aparece também na tela web.",
+          "explicacao": "Cartões comparando o retorno anual da seleção com o IFIX e com o conjunto dos fundos, e o gráfico Risco × número de fundos, que mostra como o risco cai ao adicionar fundos, com a volatilidade do IFIX tracejada. Os cartões só aparecem com 6 meses em comum; sem histórico para a curva, a tela mostra só o aviso. Aparece também na tela web, sem os textos de explicação.",
           "so_admin": false,
           "fonte": "core/fii_carteira_integrada.py (retrospectiva_vs_mercado, curva_de_risco); views/fiis.py (_render_portfolio_history_diagnostics)"
         },
@@ -247,7 +247,7 @@
         {
           "nome": "Publicação da carteira-modelo",
           "resumo": "Salvar a carteira e ver versões antigas",
-          "explicacao": "Explica que a carteira salva passa a ser usada no Dashboard Geral e no Portfólio Global e diz qual carteira está no banco hoje e se ela é a montada acima. Quando a carteira não passa nos gates da metodologia, lista os motivos. Traz o botão principal da aba e, quando existirem, as informações da carteira já salva e das versões anteriores.",
+          "explicacao": "Explica que a carteira salva passa a ser usada no Dashboard Geral e no Portfólio Global e diz qual carteira está no banco hoje e se ela é a montada acima. Quando a carteira não passa nos gates da metodologia, lista os motivos. Traz o botão principal da aba e, quando existirem, as informações da carteira já salva e das versões anteriores. No site não há a frase da carteira no banco.",
           "so_admin": false,
           "fonte": "views/fiis.py:2614",
           "filhos": [

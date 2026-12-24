@@ -458,7 +458,6 @@ def gravacoes_fii(monkeypatch):
         return NOVA
 
     monkeypatch.setattr(fiim, "save_fii_portfolio_model", salvar)
-    monkeypatch.setattr(fiis_gravacao, "resumo", lambda port: RESUMO_SALVA)
     yield feitas
     fiis_gravacao.limpar()
 
@@ -471,8 +470,7 @@ def test_fii_salva_como_o_dono_o_que_a_montagem_guardou(gravacoes_fii):
     execucao = fiis_gravacao.guardar(PORT_FII, PARAMS_FII, METRICS_FII, [])
     r = _salvar_fii({"execucao": execucao})
     assert r.status_code == 200
-    assert r.json() == {"id": NOVA, "mensagem": fgr.SALVAR_SUCESSO.format(id=NOVA[:8]),
-                        "carteira_salva": RESUMO_SALVA}
+    assert r.json() == {"id": NOVA, "mensagem": fgr.SALVAR_SUCESSO.format(id=NOVA[:8])}
     feita = gravacoes_fii[0]
     assert feita["dono"] == DONO
     assert feita["items"] == PORT_FII
@@ -576,22 +574,12 @@ def test_fii_falha_ao_gravar_sai_em_frase_neutra(monkeypatch, gravacoes_fii, err
     assert "detalhe-interno" not in r.text and "host-secreto" not in r.text
 
 
-def test_fii_bloco_sem_carteira_e_none_e_com_carteira_traz_id_e_textos(monkeypatch):
+def test_fii_bloco_sem_carteira_e_none_e_com_carteira_traz_id_e_textos():
     fiis_gravacao.limpar()
-    monkeypatch.setattr(fiis_gravacao, "resumo", lambda port: RESUMO_SALVA)
     assert fiis_gravacao.bloco([], PARAMS_FII, METRICS_FII, []) is None
     bloco = fiis_gravacao.bloco(PORT_FII, PARAMS_FII, METRICS_FII, ["m"])
-    assert set(bloco) == {"execucao", "motivos", "resumo", "textos"}
-    assert bloco["motivos"] == ["m"] and bloco["resumo"] == RESUMO_SALVA
+    assert set(bloco) == {"execucao", "motivos", "textos"}
+    assert bloco["motivos"] == ["m"]
     assert bloco["textos"]["botao"] == fgr.ROTULO_SALVAR
     assert fiis_gravacao.ler(bloco["execucao"])["port"] == PORT_FII
     fiis_gravacao.limpar()
-
-
-def test_fii_resumo_ilegivel_vira_none(monkeypatch):
-    import core.fii_portfolio_model as modelo
-
-    def quebra():
-        raise RuntimeError("detalhe-interno")
-    monkeypatch.setattr(modelo, "load_active_fii_portfolio_model", quebra)
-    assert fiis_gravacao.resumo(PORT_FII) is None

@@ -242,6 +242,18 @@ def geracao_falsa(monkeypatch):
     ebc._resultado_cache.clear()
 
 
+def test_adiantar_gate_le_em_segundo_plano_e_nao_derruba_a_api(monkeypatch):
+    import threading
+    chamou = threading.Event()
+
+    def _quebra():
+        chamou.set()
+        raise RuntimeError("falha sintética")
+    monkeypatch.setattr(ebc, "_gate_disponivel", _quebra)
+    ebc.adiantar_gate()
+    assert chamou.wait(10)
+
+
 def test_progresso_isolado_e_removido_apos_geracao(geracao_falsa, monkeypatch):
     from uuid import uuid4
 
@@ -451,7 +463,7 @@ def test_rodar_nota_fatores_com_medicao(geracao_falsa, monkeypatch):
     assert [c["titulo"] for c in s["cartoes"]] == [
         "Nota + fatores vs. pesos iguais", "Só a nota, tirando 30%", "Líder de cada segmento"]
     assert s["cartoes"][0]["valor"] == "+1,2 pp" and s["cartoes"][0]["positivo"] is True
-    assert s["rodape"].startswith("Medido em 2 safras")
+    assert "rodape" not in s and "leitura" not in s
     assert any("perfil “outro”" in a for a in s["avisos"])
 
 

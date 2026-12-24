@@ -1,8 +1,3 @@
-import type { ReactNode } from "react"
-import { useDados } from "@/hooks/useDados"
-import { AcoesPortfolio } from "@/kit/AcoesPortfolio"
-import { GloboEmpresas } from "@/kit/GloboEmpresas"
-import { ProgressoPortfolio } from "@/kit/ProgressoPortfolio"
 import { Avisos } from "@/kit/Avisos"
 import { BaixarJson } from "@/kit/BaixarJson"
 import { CarregaDados } from "@/kit/CarregaDados"
@@ -17,15 +12,13 @@ import { TextoSimples } from "@/kit/TextoSimples"
 import { casasFixas, valido } from "@/lib/format"
 import { corDoTom } from "@/lib/tons"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
-import {
-  buscarChatCarteiraFii, buscarSpecIntegrada, enviarChatCarteiraFii, limparChatCarteiraFii,
-  montarCarteiraIntegrada,
-} from "./api"
+import { buscarChatCarteiraFii, enviarChatCarteiraFii, limparChatCarteiraFii } from "./api"
 import { CardsFii as Cards } from "./CardsFii"
 import { Entrada } from "./Entrada"
 import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
 import { formatarCelula, impactoCenario } from "./formatoIntegrada"
-import type { Campo, MemoriaCarteiraFii, ValoresIntegrada } from "./memoriaCarteira"
+import type { Campo, MemoriaCarteiraFii } from "./memoriaCarteira"
+import { assinatura, padroes, temVazio } from "./montagemCarteira"
 import type {
   ColunaIntegrada, CorrelacaoIntegrada, DiagnosticosIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
   RevisaoIntegrada, SpecIntegrada,
@@ -46,19 +39,6 @@ const borda = { borderColor: "var(--borda)" }
 const caixa = { ...borda, background: "var(--cartao)" }
 const alerta = { color: "var(--cor-alerta)" }
 
-const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const assinatura = (v: ValoresIntegrada) =>
-  JSON.stringify(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
-
-/** Valores iniciais do formulário: os padrões da spec, caixas desmarcadas, modo macro recomendado. */
-function padroes(spec: SpecIntegrada): ValoresIntegrada {
-  const v: ValoresIntegrada = {}
-  for (const c of [...spec.carteira, spec.incerteza, ...spec.macro]) v[c.chave] = c.padrao
-  for (const o of [spec.pvp, ...spec.patrimoniais]) v[o.chave] = false
-  v.macro_mode = spec.macro_modo_padrao
-  return v
-}
-
 function Caixa({ titulo, texto, cor }: { titulo: string; texto: string; cor: string }) {
   return (
     <div className="rounded-lg border p-3" style={{ ...caixa, borderLeft: `4px solid ${cor}` }}>
@@ -77,35 +57,21 @@ function Marcar({ rotulo, marcado, mudar }: { rotulo: string; marcado: boolean; 
   )
 }
 
-function Formulario({ spec, mem, aoSalvar, opcoes, setOpcoes, metodo }: PainelFii & { spec: SpecIntegrada }) {
-  const { execucaoIntegrada: execucao, setExecucaoIntegrada: setExecucao } = mem
+/** Botões, critérios e avisos do modo integrado. O globo e o resultado ficam em Carteira.tsx. */
+export function PainelIntegrada({ spec, mem, opcoes }: PainelFii & { spec: SpecIntegrada }) {
+  const execucao = mem.execucaoIntegrada
   const valores = mem.valoresIntegrada ?? padroes(spec)
   const mudar = (chave: string, v: Campo | boolean | string) =>
     mem.setValoresIntegrada((atual) => ({ ...(atual ?? padroes(spec)), [chave]: v }))
   const numero = (chave: string) => valores[chave] as Campo
-  const incompletos = Object.values(valores).some((v) => v === "")
-
-  const montar = () => {
-    if (incompletos) return
-    const vale = mem.novaRodadaIntegrada()
-    const enviados = assinatura(valores)
-    const chave = crypto.randomUUID()
-    setExecucao({ tipo: "rodando", chave })
-    montarCarteiraIntegrada(valores, chave).then(
-      (m) => { if (vale()) setExecucao({ tipo: "pronto", m, enviados }) },
-      (e: unknown) => { if (vale()) setExecucao({ tipo: "erro", mensagem: mensagemDe(e) }) },
-    )
-  }
+  const incompletos = temVazio(valores)
   const alterados = execucao.tipo === "pronto" && execucao.enviados !== assinatura(valores)
   const modoAtual = String(valores.macro_mode ?? spec.macro_modo_padrao)
 
   return (
     <div className="space-y-4">
-      <AcoesPortfolio gerar={montar} bloqueado={incompletos || execucao.tipo === "rodando"}
-                      opcoes={opcoes} setOpcoes={setOpcoes} />
       {opcoes && (
         <div className="space-y-4">
-          {metodo}
           <fieldset className="rounded-lg border p-4" style={caixa}>
             <legend className="px-1 text-sm font-semibold">{spec.titulo_carteira}</legend>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -161,21 +127,24 @@ function Formulario({ spec, mem, aoSalvar, opcoes, setOpcoes, metodo }: PainelFi
           Os critérios mudaram desde a última montagem. A carteira abaixo ainda é a anterior; clique no botão para atualizá-la.
         </p>
       )}
-      <div>
-        {execucao.tipo === "rodando" && <ProgressoPortfolio modo="fiis" chave={execucao.chave} nota="Montando a carteira…" />}
-        <GloboEmpresas mercado="fiis" fase={execucao.tipo}
-                       selecionadas={execucao.tipo === "pronto" ? execucao.m.selecao ?? undefined : undefined} />
-        {execucao.tipo === "erro" && <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>}
-        {execucao.tipo === "pronto" && execucao.m.gravacao && (
-          <div className="mt-6">
-            <SalvarCarteiraFii key={execucao.m.gravacao.execucao} g={execucao.m.gravacao} aoSalvar={aoSalvar} />
-          </div>
-        )}
-        {execucao.tipo === "pronto" && <Resultado m={execucao.m} />}
-        {execucao.tipo === "pronto" && execucao.m.selecao?.length && execucao.m.conversa
-          ? <ChatCarteiraFii enviados={execucao.enviados} conversa={execucao.m.conversa} /> : null}
-      </div>
     </div>
+  )
+}
+
+/** A carteira montada no modo integrado: salvar, resultado e o chat da seleção. */
+export function ResultadoIntegrada({ m, enviados, aoSalvar }: {
+  m: MontagemIntegrada; enviados: string; aoSalvar: () => void
+}) {
+  return (
+    <>
+      {m.gravacao && (
+        <div className="mt-6">
+          <SalvarCarteiraFii key={m.gravacao.execucao} g={m.gravacao} aoSalvar={aoSalvar} />
+        </div>
+      )}
+      <Resultado m={m} />
+      {m.selecao?.length && m.conversa ? <ChatCarteiraFii enviados={enviados} conversa={m.conversa} /> : null}
+    </>
   )
 }
 
@@ -214,7 +183,7 @@ function TabelaRegistros({ rotulo, linhas }: { rotulo: string; linhas: RegistroI
 function Revisao({ r }: { r: RevisaoIntegrada }) {
   return (
     <Secao titulo={r.titulo} subtitulo={r.legenda}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
         {r.kpis.map((k) => (
           <KpiCard key={k.id} id={`revisao-${k.id}`} titulo={k.rotulo} valor={k.valor} quebraValor
                    detalhe={k.detalhe ?? ""} tom={k.tom} />
@@ -224,8 +193,16 @@ function Revisao({ r }: { r: RevisaoIntegrada }) {
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {r.cards.map((c) => (
           <div key={c.ticker} data-testid={`revisao-${c.ticker}`} className="rounded-lg border p-3" style={caixa}>
-            <div className="flex items-baseline justify-between gap-2">
-              <strong>{c.ticker}</strong><span className="text-lg font-semibold">{c.peso}</span>
+            <div className="flex items-center gap-2">
+              <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-bold"
+                    style={{ background: "color-mix(in srgb, #5B8DEF 25%, var(--cartao))" }}>
+                <span aria-hidden="true">{c.ticker.slice(0, 1)}</span>
+                {c.logo && (
+                  <img src={c.logo} alt="" loading="lazy" className="absolute inset-0 h-full w-full bg-white object-contain"
+                       onError={(e) => { e.currentTarget.style.display = "none" }} />
+                )}
+              </span>
+              <strong>{c.ticker}</strong><span className="ml-auto text-lg font-semibold">{c.peso}</span>
             </div>
             <p className="text-xs" style={suave}>{c.categoria}{c.grupo ? ` · ${c.grupo}` : ""}</p>
             <p className="mt-1 text-sm" style={{ color: corDoTom(c.tom) }}>{c.score}</p>
@@ -364,7 +341,7 @@ function Resultado({ m }: { m: MontagemIntegrada }) {
         <Tabela rotulo="Carteira integrada" colunas={colunasDaTabela(m.tabela.colunas)} linhas={m.tabela.linhas}
                 idLinha={(l) => String(l.Ticker ?? JSON.stringify(l))} />
       )}
-      {m.kpis && <Cards id="kpis" cards={m.kpis} />}
+      {m.kpis && <Cards id="kpis" cards={m.kpis} colunas="sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none" />}
       {m.nota_parcial && <p className="text-xs" style={suave}>{m.nota_parcial}</p>}
       {m.correlacao && <Correlacao c={m.correlacao} />}
       {m.diagnosticos && <Diagnosticos d={m.diagnosticos} />}
@@ -443,19 +420,15 @@ function Diagnosticos({ d }: { d: DiagnosticosIntegrada }) {
         <div className="space-y-2">
           <h4 className="text-base font-semibold">{r.titulo}</h4>
           <Cards id="retrospectiva-mercado" cards={r.cards} colunas="sm:grid-cols-2 lg:grid-cols-4" />
-          <DetalhesTecnicos detalhes={[r.detalhe]} />
         </div>
       )}
       <div className="space-y-2" data-testid="fii-curva-risco">
         <h4 className="text-base font-semibold">{c.titulo}</h4>
         {c.vazio ? <Avisos avisos={[c.vazio]} /> : (
-          <>
-            {c.legenda && <p className="text-xs" style={suave}>{c.legenda}</p>}
-            <GraficoLinha rotulo={c.titulo} dados={c.pontos.map((p) => ({ [c.eixo_x]: p.n, [c.eixo_y]: p.vol }))}
-                          categoria={c.eixo_x} series={[{ chave: c.eixo_y, nome: c.eixo_y, cor: "#00C896", pontos: true }]}
-                          formatar={pct} formatarEixo={(v) => casasFixas(v, 1)}
-                          referencia={c.referencia ? { ...c.referencia, cor: "#FC5C7D" } : undefined} />
-          </>
+          <GraficoLinha rotulo={c.titulo} dados={c.pontos.map((p) => ({ [c.eixo_x]: p.n, [c.eixo_y]: p.vol }))}
+                        categoria={c.eixo_x} series={[{ chave: c.eixo_y, nome: c.eixo_y, cor: "#00C896", pontos: true }]}
+                        formatar={pct} formatarEixo={(v) => casasFixas(v, 1)}
+                        referencia={c.referencia ? { ...c.referencia, cor: "#FC5C7D" } : undefined} />
         )}
       </div>
     </div>
@@ -464,23 +437,5 @@ function Diagnosticos({ d }: { d: DiagnosticosIntegrada }) {
 
 export interface PainelFii {
   mem: MemoriaCarteiraFii
-  aoSalvar: () => void
   opcoes: boolean
-  setOpcoes: (aberto: boolean) => void
-  metodo: ReactNode
-}
-
-export function CarteiraIntegrada(props: PainelFii) {
-  const { estado, recarregar } = useDados(buscarSpecIntegrada)
-  if (estado.tipo === "ok") return <Formulario spec={estado.dados} {...props} />
-  if (estado.tipo === "carregando") return <p role="status" style={suave}>Carregando…</p>
-  // Mesmo sem os critérios integrados, o usuário pode escolher o método por liquidez.
-  return (
-    <>
-      <AcoesPortfolio gerar={recarregar} vazio bloqueado opcoes={props.opcoes} setOpcoes={props.setOpcoes} />
-      {props.opcoes && props.metodo}
-      <p role="alert">Não foi possível carregar: {estado.mensagem}</p>
-      <button type="button" onClick={recarregar}>Tentar de novo</button>
-    </>
-  )
 }
