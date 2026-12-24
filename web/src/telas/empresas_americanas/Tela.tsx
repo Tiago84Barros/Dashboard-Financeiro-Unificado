@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
-import { CarregaDados } from "@/kit/CarregaDados"
+import { Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
 import { GradeSetores } from "@/kit/GradeSetores"
+import { useDados } from "@/hooks/useDados"
 import { useRespostaAtual } from "@/kit/useRespostaAtual"
 import { useRota } from "@/lib/rota"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
@@ -13,6 +14,8 @@ import { AbaCriacao } from "./Criacao"
 import { AbaEmpresa } from "./Empresa"
 import type { SetoresEua } from "./tipos"
 
+/** Fixo aqui, igual ao da API: o cabeçalho não espera a lista de setores. */
+const TITULO = "Empresas Americanas"
 const suave = { color: "var(--texto-suave)" }
 const borda = { borderColor: "var(--borda)" }
 
@@ -40,57 +43,59 @@ function Busca({ valor, aoBuscar }: { valor: string; aoBuscar: (b: string) => vo
   )
 }
 
-function Conteudo({ d: resposta, aoBuscar }: { d: SetoresEua; aoBuscar: (b: string) => void }) {
+/**
+ * Tela 🌎 Empresas Americanas (etapas 5a a 5d): a lista de empresas por setor, com busca, a análise de
+ * uma empresa, a criação de portfólio (a única gravação: 💾 salvar como carteira padrão) e a avaliação
+ * da carteira salva. Buscar pede a lista de novo à API, como o rerun do Streamlit.
+ *
+ * As abas aparecem na hora: só a 🏢 espera a lista de setores, que é a consulta lenta da tela.
+ */
+export function TelaEmpresasAmericanas() {
+  const [busca, setBusca] = useState("")
+  const { estado, recarregar } = useDados(() => buscarSetores(busca), busca)
+  const resposta = estado.tipo === "ok" ? estado.dados : null
   const abrir = useAbrirAnalise()
   const { params } = useRota()
-  const criacao = params.get("aba") === "criacao"
-  // Cabeçalho, avisos, detalhes e cards vêm da mesma resposta, também depois do "Mostrar mais".
-  const [d, trocar] = useRespostaAtual(resposta)
+  const aba = params.get("aba") ?? "setores"
+  // Avisos, detalhes e cards vêm da mesma resposta, também depois do "Mostrar mais".
+  const [d, trocar] = useRespostaAtual<SetoresEua | null>(resposta)
   // Ticker exato na busca abre a análise, uma vez por resposta (como o Streamlit troca de aba no rerun).
+  // Quem já saiu da lista enquanto a busca corria fica onde está.
   const aberto = useRef<SetoresEua | null>(null)
   useEffect(() => {
-    if (resposta.abrir && aberto.current !== resposta) {
+    if (resposta?.abrir && aberto.current !== resposta) {
       aberto.current = resposta
-      abrir(resposta.abrir)
+      if (aba === "setores") abrir(resposta.abrir)
     }
-  }, [resposta, abrir])
+  }, [resposta, abrir, aba])
   const setores = (
     <div className="space-y-4 pt-4">
-      <Busca valor={d.busca} aoBuscar={aoBuscar} />
-      {d.nota_abrir && <p role="status" className="rounded-lg border px-3 py-2 text-sm" style={borda}>{d.nota_abrir}</p>}
-      {d.nota_busca && <p className="text-sm" style={suave}>{d.nota_busca}</p>}
-      <GradeSetores key={resposta.busca} dados={d} aoCarregar={trocar}
-                    maisCards={(limite) => buscarSetores(resposta.busca, limite)} />
+      {estado.tipo === "carregando" && <Carregando />}
+      {estado.tipo === "erro" && <FalhaAoCarregar mensagem={estado.mensagem} recarregar={recarregar} />}
+      {d && resposta && (
+        <>
+          <Busca valor={d.busca} aoBuscar={setBusca} />
+          {d.nota_abrir && <p role="status" className="rounded-lg border px-3 py-2 text-sm" style={borda}>{d.nota_abrir}</p>}
+          {d.nota_busca && <p className="text-sm" style={suave}>{d.nota_busca}</p>}
+          <GradeSetores key={resposta.busca} dados={d} aoCarregar={trocar}
+                        maisCards={(limite) => buscarSetores(resposta.busca, limite)} />
+        </>
+      )}
     </div>
   )
   return (
     <div className="space-y-4">
       <header>
-        <h2 className="text-2xl font-semibold">{d.titulo}</h2>
+        <h2 className="text-2xl font-semibold">{TITULO}</h2>
       </header>
-      <Avisos avisos={d.avisos} />
-      <Abas rotulo="Empresas Americanas" abas={[
+      <Avisos avisos={d?.avisos ?? []} />
+      <Abas rotulo={TITULO} abas={[
         { id: "setores", rotulo: "🏢 Empresas por Setor", conteudo: setores },
         { id: "empresa", rotulo: "🔍 Análise de Empresa", conteudo: <AbaEmpresa /> },
         { id: "criacao", rotulo: "🚀 Criação de Portfólio", conteudo: <AbaCriacao /> },
         { id: "avaliacao", rotulo: "🧠 Avaliação de Portfólio", conteudo: <AbaAvaliacao /> },
       ]} />
-      {!criacao && <DetalhesTecnicos detalhes={d.detalhes} />}
+      {aba !== "criacao" && d && <DetalhesTecnicos detalhes={d.detalhes} />}
     </div>
-  )
-}
-
-/**
- * Tela 🌎 Empresas Americanas (etapas 5a a 5d): a lista de empresas por setor, com busca, a análise de
- * uma empresa, a criação de portfólio (a única gravação: 💾 salvar como carteira padrão) e a avaliação
- * da carteira salva. Buscar pede a
- * lista de novo à API, como o rerun do Streamlit; a análise por LLM e o chat da avaliação seguem lá.
- */
-export function TelaEmpresasAmericanas() {
-  const [busca, setBusca] = useState("")
-  return (
-    <CarregaDados buscar={() => buscarSetores(busca)} chave={busca}>
-      {(d) => <Conteudo d={d} aoBuscar={setBusca} />}
-    </CarregaDados>
   )
 }

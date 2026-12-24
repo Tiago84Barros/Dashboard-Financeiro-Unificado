@@ -283,6 +283,11 @@ def dossie(symbol: str) -> dict:
 HORIZONTE_PAINEL_MESES = 12
 
 
+def tem_historico_de_scores() -> bool:
+    """Sonda barata do painel PIT (core.us_read); só o "sim" conclui."""
+    return _read.tem_historico_de_scores()
+
+
 @_cache_pesado
 def score_panel(score_version: str | None = None,
                 horizon_months: int = HORIZONTE_PAINEL_MESES):

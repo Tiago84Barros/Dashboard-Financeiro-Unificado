@@ -9,6 +9,7 @@ Dado sintético (USAA, USBB, USBC, USCC).
 from __future__ import annotations
 
 import json
+import threading
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -22,6 +23,7 @@ import core.criacao_portfolio_eua as cr
 import core.revisao_carteira as revisao
 import core.trajetoria_macro as tm
 from api.main import app
+from core.market_companies import us_logo_url
 from tests.test_api_investimentos_payload_analise import _sem_escrita_de_lacuna
 
 cliente = TestClient(app, base_url="http://127.0.0.1")
@@ -70,6 +72,7 @@ def _isolado(monkeypatch):
     monkeypatch.setattr(eac.us, "data_status", lambda: {"offline": False})
     monkeypatch.setattr(eac.us, "scored_universe", _scored)
     monkeypatch.setattr(eac.us, "score_panel", _painel)
+    monkeypatch.setattr(eac.us, "tem_historico_de_scores", lambda: False)
     monkeypatch.setattr(eac.us, "portfolio_candidates_with_renda_sustentavel",
                         lambda scored, params: scored)
     monkeypatch.setattr(eac, "_carteira_salva", lambda holdings: None)
@@ -145,6 +148,41 @@ def test_spec_painel_quebrado_vira_detalhe(monkeypatch):
     out = eac.montar_spec()
     assert out["historico_disponivel"] is False
     assert "Painel PIT: RuntimeError." in out["detalhes"]
+
+
+def test_spec_nao_espera_o_painel_e_o_adianta_em_segundo_plano(monkeypatch):
+    liberar, lido = threading.Event(), threading.Event()
+    leituras = []
+
+    def _lento():
+        leituras.append(1)
+        assert liberar.wait(10)
+        lido.set()
+        return _painel()
+    monkeypatch.setattr(eac.us, "score_panel", _lento)
+    monkeypatch.setattr(eac.us, "tem_historico_de_scores", lambda: True)
+    try:
+        # Volta com o painel ainda preso; abrir a tela de novo não o lê outra vez.
+        assert eac.montar_spec()["historico_disponivel"] is True
+        assert eac.montar_spec()["avisos"] == []
+        assert not lido.is_set()
+    finally:
+        liberar.set()
+    # Quem gera durante a leitura espera por ela e recebe o mesmo painel.
+    assert not eac._painel().empty
+    assert leituras == [1]
+
+
+def test_falha_ao_adiantar_o_painel_nao_derruba_a_tela(monkeypatch):
+    chamou = threading.Event()
+
+    def _quebra():
+        chamou.set()
+        raise RuntimeError("falha sintética")
+    monkeypatch.setattr(eac.us, "score_panel", _quebra)
+    monkeypatch.setattr(eac.us, "tem_historico_de_scores", lambda: True)
+    assert eac.montar_spec()["historico_disponivel"] is True
+    assert chamou.wait(10)
 
 
 def test_rota_spec():
@@ -228,8 +266,11 @@ def test_resultado_completo_na_ordem_da_tela(monkeypatch):
     assert out["composicao"][0]["valor"] == "10"
     assert out["resumo"]["kpis"] == cr.kpis_resumo({"assets": 2,
                                                    "benchmark": "S&P 500 (SPY)"})
-    assert out["resumo"]["info"] == cr.texto_info(2, {"assets": 2,
-                                                      "benchmark": "S&P 500 (SPY)"})
+    assert [c["logo"] for c in out["selecionadas"]["cards"]] == [
+        us_logo_url("USAA"), us_logo_url("USBB")]
+    # Blocos que o usuário tirou do site em 23/12/2026.
+    assert not {"filtros", "auditoria", "travessia"} & set(out)
+    assert set(out["resumo"]) == {"kpis", "bloqueio_publicacao"}
     assert out["alocacao"]["ativos"][-1]["nome"] == "Não alocado"
     assert [p["nome"] for p in out["dispersao"]] == ["USAA", "USBB"]
     assert out["piso"] is None and out["portao"] is None and out["macro"] is None
@@ -258,31 +299,10 @@ def test_macro_com_corte_vira_contexto_e_detalhe(monkeypatch):
         macro={"coverage": 0.5, "turnover": 0.01})) in out["detalhes"]
 
 
-def test_bloqueio_de_publicacao_e_carteira_salva(monkeypatch):
-    monkeypatch.setattr(eac, "_carteira_salva", lambda h: "Carteira salva igual.")
+def test_bloqueio_de_publicacao(monkeypatch):
     _com_resultado(monkeypatch, _resultado(publication_blocking_error="Sem liquidez."))
     out = eac.rodar({})
     assert out["resumo"]["bloqueio_publicacao"] == "Sem liquidez."
-    assert out["resumo"]["carteira_salva"] == "Carteira salva igual."
-
-
-def test_auditoria_e_filtros(monkeypatch):
-    audit = pd.DataFrame([{"industry_group": "Software", "sector_group": "Tecnologia",
-                           "status": "Aprovada", "company_count": 5, "leaders": 2,
-                           "avg_entry_score": 71.234, "score_edge": 3.21,
-                           "avg_coverage": 88.6, "resilience_spread_pp": 1.26,
-                           "rank_ic": 0.12345, "reason": "ok"}])
-    excl = pd.DataFrame([{"label": "Sem preço", "count": 3}])
-    _com_resultado(monkeypatch, _resultado(industry_audit=audit, exclusions=excl,
-                                           universe_count=13))
-    out = eac.rodar({})
-    assert out["auditoria"]["linhas"][0]["score_lideres"] == 71.2
-    assert out["auditoria"]["linhas"][0]["rank_ic"] == 0.123
-    assert out["auditoria"]["legenda"] == cr.RANK_IC_LEGENDA
-    assert cr.AUDITORIA_DETALHE in out["detalhes"]
-    assert out["filtros"]["resumo"]["linhas"] == [{"criterio": "Sem preço", "removidas": 3}]
-    assert out["filtros"]["tratamento"] == cr.TRATAMENTO_SETORIAL
-    assert out["composicao"][1]["valor"] == "1"
 
 
 def test_piso_e_portao(monkeypatch):
@@ -297,41 +317,11 @@ def test_piso_e_portao(monkeypatch):
     assert "Avaliação indisponível: timeout" in out["detalhes"]
 
 
-def test_travessia_sem_serie_anual_declara_e_vai_para_detalhes(monkeypatch):
-    """_holdings() não traz as colunas de crise: a seção declara a
-    indisponibilidade e o motivo vai para os detalhes (sem gravar lacuna)."""
-    _com_resultado(monkeypatch, _resultado())
-    out = eac.rodar({})
-    assert out["travessia"]["ciclo"] == {
-        "medido": False, "cards": [], "legenda": cr.CICLO_INDISPONIVEL,
-        "linhas": [], "ordem": None}
-    assert out["travessia"]["estilos"] is None
-    assert cr.CICLO_SEM_SERIE in out["detalhes"]
-
-
-def test_travessia_medida_com_ciclo_e_estilos(monkeypatch):
-    h = _holdings().assign(
-        crise_razao=[0.9, 0.3], crise_margem_normal=[0.2, 0.1],
-        crise_margem_crise=[0.18, 0.03], crise_anos_2008=[3, 3],
-        crise_anos_covid=[3, 3], momento_12_1=[0.1, float("nan")],
-        score_momentum=[80.0, 50.0])
-    _com_resultado(monkeypatch, _resultado(holdings=h))
-    out = eac.rodar({})
-    json.dumps(out)
-    assert out["travessia"] == json.loads(json.dumps(
-        eac._json_seguro(cr.dados_travessia(h))))
-    ciclo = out["travessia"]["ciclo"]
-    assert ciclo["medido"] and [x["ticker"] for x in ciclo["linhas"]] == ["USBB", "USAA"]
-    assert out["travessia"]["estilos"]["linhas"][1]["Momento 12m (%)"] is None
-    assert cr.CICLO_SEM_SERIE not in out["detalhes"]
-
-
 def test_sem_carteira(monkeypatch):
     _com_resultado(monkeypatch, _resultado(holdings=pd.DataFrame()))
     out = eac.rodar({})
     assert out["sem_carteira"] == cr.SEM_CARTEIRA
     assert out["selecionadas"] is None and out["resumo"] is None
-    assert out["travessia"] is None
     assert out["composicao"] is not None
 
 

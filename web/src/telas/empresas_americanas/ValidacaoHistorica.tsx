@@ -58,10 +58,7 @@ function Resultado({ v }: { v: ValidacaoHistorica }) {
     <>
       {v.rank_ic && (
         <Bloco titulo={`📐 ${v.rank_ic.titulo}`}>
-          <Legenda texto={v.rank_ic.legenda} />
           <Cartoes cartoes={v.rank_ic.cartoes} id="ic" />
-          <Legenda texto={v.rank_ic.leitura} />
-          <Legenda texto={v.rank_ic.escala} />
         </Bloco>
       )}
       {v.liquido && !v.liquido.ok && v.liquido.aviso && <Alerta texto={v.liquido.aviso} />}
@@ -69,12 +66,10 @@ function Resultado({ v }: { v: ValidacaoHistorica }) {
         <Bloco titulo={`🇧🇷 ${v.liquido.titulo ?? ""}`}>
           <Cartoes cartoes={v.liquido.cartoes} id="liquido" />
           <Cartoes cartoes={v.liquido.cartoes_indice} id="liquido-indice" />
-          <Legenda texto={v.liquido.legenda} />
         </Bloco>
       )}
       {v.bruto && (
         <Bloco titulo={`📈 ${v.bruto.titulo}`}>
-          <Legenda texto={v.bruto.legenda} />
           <Cartoes cartoes={v.bruto.cartoes} id="bruto" />
         </Bloco>
       )}
@@ -92,7 +87,6 @@ function Resultado({ v }: { v: ValidacaoHistorica }) {
             <GraficoCurvaCapital rotulo="Curva de capital" rotuloEixo="Capital (1 = valor inicial)"
                                  series={v.curva.series} pontos={v.curva.pontos} />
           </div>
-          <Legenda texto={v.curva.legenda} />
         </Bloco>
       )}
     </>

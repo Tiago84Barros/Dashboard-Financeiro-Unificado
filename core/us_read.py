@@ -1277,6 +1277,32 @@ def _painel_vazio(motivo: str) -> pd.DataFrame:
     return vazio
 
 
+def tem_historico_de_scores(score_version: str | None = None) -> bool:
+    """Há safra PIT da versão atual e preço mensal para montar o painel?
+
+    Sonda barata (duas linhas) para a tela saber se o histórico existe sem
+    esperar `load_score_panel`, que lê centenas de milhares de preços. Só o
+    "sim" conclui: no "não" ou na falha, quem chama monta o painel, que nomeia
+    o motivo.
+    """
+    if score_version is None:
+        from core.us_methodology import US_FUNDAMENTAL_SCORE_VERSION
+        score_version = US_FUNDAMENTAL_SCORE_VERSION
+    eng = _engine()
+    if eng is None:
+        return False
+    try:
+        with eng.connect() as conn:
+            return all(conn.execute(text(sql), params).scalar() is not None
+                       for sql, params in (
+                ("SELECT 1 FROM market_us.score_vintages WHERE track='fundamental' "
+                 "AND score_version=:v LIMIT 1", {"v": score_version}),
+                ("SELECT 1 FROM market_us.prices_monthly LIMIT 1", {})))
+    except Exception as exc:  # noqa: BLE001 - sem resposta, o painel decide
+        logger.info("sonda do histórico de scores falhou: %s", exc)
+        return False
+
+
 def load_score_panel(score_version: str | None = None,
                      horizon_months: int = 12, *,
                      publicado: bool = True, engine=None) -> pd.DataFrame:

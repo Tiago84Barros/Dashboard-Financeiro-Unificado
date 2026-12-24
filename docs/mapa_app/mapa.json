@@ -2393,31 +2393,31 @@
             {
               "nome": "Composição possível com proteção ao investidor",
               "resumo": "Proposta parcial quando a carteira não fecha",
-              "explicacao": "Aparece no lugar da carteira quando nenhuma indústria é aprovada ou os tetos não fecham. Traz os líderes de cada indústria pela mesma regra da carteira normal, quanto do dinheiro ficaria sem aplicar e o botão \"Baixar composição para revisão\". Logo abaixo vêm os mesmos dois gráficos da carteira normal, Alocação por ativo e Alocação por setor, com o dinheiro sem aplicar como \"Não alocado\".",
+              "explicacao": "Aparece no lugar da carteira quando nenhuma indústria é aprovada ou os tetos não fecham. Traz os líderes de cada indústria pela mesma regra da carteira normal, quanto do dinheiro ficaria sem aplicar e o botão \"Baixar composição para revisão\". Logo abaixo vêm os mesmos dois gráficos da carteira normal, Alocação por ativo e Alocação por setor, com o dinheiro sem aplicar como \"Não alocado\". No site aparece só o gráfico por setor.",
               "so_admin": false
             },
             {
               "nome": "Composição de Entrada — Mercado Americano",
               "resumo": "Quantas empresas e indústrias foram aprovadas",
-              "explicacao": "Aparece depois de rodar. Cartões com empresas elegíveis, indústrias aprovadas, em observação e excluídas. Abaixo há uma seção que abre ao clicar com a qualidade dos dados e a Auditoria por Indústria.",
+              "explicacao": "Aparece depois de rodar. Cartões com empresas elegíveis, indústrias aprovadas, em observação e excluídas. Abaixo há uma seção que abre ao clicar com a qualidade dos dados e a Auditoria por Indústria; no site ficam só os cartões, em uma linha.",
               "so_admin": false
             },
             {
               "nome": "Empresas Selecionadas",
               "resumo": "Cartões das empresas que entraram",
-              "explicacao": "Um cartão por empresa da carteira, com setor, peso, nota e valor investido. Quando há, aparecem também seções que abrem ao clicar com as empresas barradas pelo piso de qualidade e com as trocas feitas pela Inteligência dos Ativos.",
+              "explicacao": "Um cartão por empresa da carteira, com setor, peso, nota e valor investido; no site, também o logo. Quando há, aparecem também seções que abrem ao clicar com as empresas barradas pelo piso de qualidade e com as trocas feitas pela Inteligência dos Ativos.",
               "so_admin": false
             },
             {
               "nome": "Travessia de Recessão",
               "resumo": "Como estas empresas passaram pela última crise",
-              "explicacao": "Mostra, com dados medidos, como as margens das empresas escolhidas se comportaram na última recessão, da pior para a melhor.",
+              "explicacao": "Mostra, com dados medidos, como as margens das empresas escolhidas se comportaram na última recessão, da pior para a melhor. Só no Streamlit: o site não mostra esta seção.",
               "so_admin": false
             },
             {
               "nome": "Resumo do Portfólio",
               "resumo": "Números da carteira e botões para salvar",
-              "explicacao": "Cartões com número de ações, nota média, maior posição, capital, setores e indústrias, seguidos do botão de salvar, de uma frase que diz qual carteira está no banco hoje e se ela é a montada acima, e de dois gráficos de alocação.",
+              "explicacao": "Cartões com número de ações, nota média, maior posição, capital, setores e indústrias, seguidos do botão de salvar, de uma frase que diz qual carteira está no banco hoje e se ela é a montada acima, e de dois gráficos de alocação. No site não há a frase da carteira no banco, e a alocação é só por setor.",
               "so_admin": false,
               "filhos": [
                 {
@@ -2435,7 +2435,7 @@
                 {
                   "nome": "Alocação por ativo e Alocação por setor",
                   "resumo": "Gráficos de pizza e barras dos pesos",
-                  "explicacao": "Dois gráficos lado a lado: quanto cada ação pesa na carteira e quanto cada setor pesa. São os mesmos que aparecem depois da composição para revisão; dinheiro sem aplicar aparece como \"Não alocado\".",
+                  "explicacao": "Dois gráficos lado a lado: quanto cada ação pesa na carteira e quanto cada setor pesa. São os mesmos que aparecem depois da composição para revisão; dinheiro sem aplicar aparece como \"Não alocado\". No site aparece só o gráfico por setor.",
                   "so_admin": false
                 },
                 {

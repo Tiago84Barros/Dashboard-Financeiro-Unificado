@@ -141,3 +141,20 @@ def test_armazem_monta_e_grava_no_armazem_sem_tocar_no_supabase(ambiente,
     assert pub.main(["--apply", "--armazem", "--versao", VERSAO]) == 0
     assert urls == ["postgresql://armazem"]
     assert ur.load_score_panel(score_version=VERSAO).attrs["fonte"] == "publicado"
+
+
+def test_sonda_do_historico_responde_sem_montar_o_painel(ambiente, monkeypatch):
+    import core.us_read as ur
+    monkeypatch.setattr(ur, "load_score_panel",
+                        lambda *a, **k: pytest.fail("a sonda não monta o painel"))
+    assert ur.tem_historico_de_scores(VERSAO) is True
+    assert ur.tem_historico_de_scores("versao-inexistente") is False
+    monkeypatch.setattr(ur, "_engine", lambda: None)
+    assert ur.tem_historico_de_scores(VERSAO) is False
+
+
+def test_sonda_do_historico_que_falha_nao_afirma_nada(monkeypatch):
+    import core.us_read as ur
+    vazio = create_engine("sqlite://", poolclass=StaticPool)
+    monkeypatch.setattr(ur, "_engine", lambda: vazio)
+    assert ur.tem_historico_de_scores("qualquer") is False
