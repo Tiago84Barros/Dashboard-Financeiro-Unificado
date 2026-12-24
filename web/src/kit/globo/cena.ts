@@ -4,7 +4,7 @@ import {
   LineBasicMaterial, LineSegments, Mesh, NormalBlending, PerspectiveCamera, Points, Raycaster, Scene,
   ShaderMaterial, SphereGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three"
-import { arco, caracteres, lerMascara, posicao, segmentos } from "./geometria"
+import { ampliar, ancorar, arco, caracteres, lerMascara, posicao, segmentos } from "./geometria"
 import type { Ligacao, Ponto } from "./geometria"
 import mundo from "./mundo.json"
 
@@ -71,7 +71,7 @@ const LETRAS_PIXEL = /* glsl */`
   }`
 const PONTO_VERTICE = /* glsl */`
   attribute float tamanho; attribute float semente;
-  uniform float tempo, escala, base, extra, apontado, brilho;
+  uniform float tempo, escala, lupa, base, extra, apontado, brilho;
   varying float vFrente, vApontado, vBrilho;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -81,7 +81,7 @@ const PONTO_VERTICE = /* glsl */`
     float cintila = pow(0.5 + 0.5 * sin(tempo * 1.3 + semente * 2.399), 3.0);
     vBrilho = max(vApontado, mix(0.16 + 0.84 * cintila, 1.0, brilho));
     float pulso = 1.0 + 0.18 * sin(tempo * 2.0 + semente * 1.7);
-    gl_PointSize = max(2.5, (base + extra * tamanho) * pulso * (1.0 + 2.0 * vApontado * (1.0 - brilho) + vApontado * brilho) * escala / -mv.z);
+    gl_PointSize = max(2.5, (base + extra * tamanho) * pulso * (1.0 + 2.0 * vApontado * (1.0 - brilho) + vApontado * brilho) * lupa * escala / -mv.z);
     gl_Position = projectionMatrix * mv;
   }`
 const PONTO_PIXEL = /* glsl */`
@@ -144,6 +144,7 @@ export function criarCena(
   cena.add(globo)
   const tempo = { value: 0 }
   const escala = { value: 1 }
+  const lupa = { value: 1 }
   const claro = { value: 1 }
   const corTerra = { value: new Color() }
   const corPonto = { value: new Color() }
@@ -189,7 +190,7 @@ export function criarCena(
   const apontado = { value: -1 }
   const brilho = { value: 0 } // 0: nuvem que cintila; 1: pontos acesos do portfólio
   const mPontos = new ShaderMaterial({
-    uniforms: { tempo, escala, claro, base, extra, apontado, brilho, cor: corPonto },
+    uniforms: { tempo, escala, lupa, claro, base, extra, apontado, brilho, cor: corPonto },
     vertexShader: PONTO_VERTICE, fragmentShader: PONTO_PIXEL, transparent: true, depthWrite: false,
   })
   const pontos3d = new Points(new BufferGeometry(), mPontos)
@@ -211,6 +212,9 @@ export function criarCena(
   let lon = vista.lon - (parado ? 0 : 70)
   let lat = vista.lat
   let distancia = parado ? vista.distancia : vista.distancia + 1.4
+  let destino = vista.distancia // até onde a roda do mouse levou a câmera
+  let ancorado = false // a roda está no comando: o ponto debaixo do mouse não sai do lugar
+  let pressa = 2.2
   let velocidade = 0
   let solta = 0 // segundos até o giro automático voltar depois de um arrasto
   let chegando = !parado
@@ -221,12 +225,41 @@ export function criarCena(
   let ponteiro: { x: number; y: number } | null = null
   const raio = new Raycaster()
 
+  /** 1 na vista normal, menor quanto mais perto do chão. */
+  const altura = () => Math.min(1, (distancia - 1) / (vista.distancia - 1))
+
+  /** Leva a câmera sem tirar do lugar o ponto do globo que está debaixo do mouse. */
+  function aproximar(nova: number) {
+    const { width, height } = tela.getBoundingClientRect()
+    if (ancorado && ponteiro && !arrasto && width && height) {
+      const meio = Math.tan(camera.fov * GRAU / 2)
+      const x = (ponteiro.x / width * 2 - 1) * meio * camera.aspect
+      const y = (1 - ponteiro.y / height * 2) * meio
+      ;({ lat, lon } = ancorar(lat, lon, distancia, nova, x, y))
+    }
+    distancia = nova
+    // De volta à vista normal, a roda solta o globo e o giro automático recomeça.
+    if (destino === vista.distancia && Math.abs(distancia - destino) < 0.002) {
+      distancia = destino
+      ancorado = false
+    }
+  }
+
+  /** Desfaz a ampliação e devolve o globo à vista de origem; sem animação, de uma vez. */
+  function voltar() {
+    destino = vista.distancia
+    solta = 0
+    ancorado = false
+    chegando = !parado // com animação, o giro leva o globo de volta ao país
+    if (parado) { lat = vista.lat; lon = vista.lon; distancia = vista.distancia }
+  }
+
   function apontar() {
     if (!ponteiro || !pontos3d.visible) return
     const { width, height } = tela.getBoundingClientRect()
     if (!width || !height) return
     raio.setFromCamera(new Vector2(ponteiro.x / width * 2 - 1, 1 - ponteiro.y / height * 2), camera)
-    raio.params.Points.threshold = escolhidas ? 0.035 : 0.014
+    raio.params.Points.threshold = (escolhidas ? 0.035 : 0.014) * lupa.value
     const melhor = raio.intersectObject(pontos3d, false)
       .filter((h) => h.index !== undefined && h.point.dot(camera.position.clone().sub(h.point)) > 0)
       .sort((a, b) => (a.distanceToRay ?? 0) - (b.distanceToRay ?? 0))[0]
@@ -239,6 +272,8 @@ export function criarCena(
   function desenhar() {
     globo.rotation.set(lat * GRAU, -lon * GRAU, 0)
     camera.position.set(0, 0, distancia)
+    // De perto os pontos crescem menos que o mapa: vizinhos amontoados se separam.
+    lupa.value = Math.sqrt(altura())
     globo.updateMatrixWorld()
     camera.updateMatrixWorld()
     apontar()
@@ -253,7 +288,8 @@ export function criarCena(
     const longe = ((vista.lon - lon) % 360 + 540) % 360 - 180
     const suave = 1 - Math.exp(-dt * 2.2)
     solta = Math.max(0, solta - dt)
-    if (!arrasto && solta === 0) {
+    // Ampliado, o globo fica parado: quem chegou perto quer olhar aquele lugar.
+    if (!arrasto && solta === 0 && !ancorado) {
       if (ritmo === "rodando") velocidade += (55 - velocidade) * suave
       else if (chegando || ritmo === "pronto") {
         // Volta para o país e fica balançando de leve em volta dele.
@@ -268,7 +304,7 @@ export function criarCena(
       lat += (vista.lat - lat) * suave
     } else if (!arrasto) velocidade *= Math.exp(-dt * 3)
     if (!arrasto) lon += velocidade * dt
-    distancia += (vista.distancia - distancia) * suave
+    aproximar(distancia + (destino - distancia) * (1 - Math.exp(-dt * pressa)))
     desenhar()
   }
 
@@ -290,7 +326,7 @@ export function criarCena(
     desenhar()
   }
 
-  const noQuadro = (e: PointerEvent) => {
+  const noQuadro = (e: MouseEvent) => {
     const r = tela.getBoundingClientRect()
     return { x: e.clientX - r.left, y: e.clientY - r.top }
   }
@@ -307,7 +343,7 @@ export function criarCena(
     ponteiro = noQuadro(e)
     if (arrasto && arrasto.id === e.pointerId) {
       const { width } = tela.getBoundingClientRect()
-      const porPixel = 110 / Math.max(1, Math.min(width, tela.clientHeight))
+      const porPixel = 110 / Math.max(1, Math.min(width, tela.clientHeight)) * altura()
       const dx = (e.clientX - arrasto.x) * porPixel
       lon -= dx
       lat = Math.max(-70, Math.min(70, lat + (e.clientY - arrasto.y) * porPixel))
@@ -318,12 +354,30 @@ export function criarCena(
   }
   const aoSoltar = () => { if (arrasto) solta = 4; arrasto = null; tela.style.cursor = "grab" }
   const aoSair = () => { ponteiro = null; apontado.value = -1; aoApontar(null); if (parado) desenhar() }
+  const aoRolar = (e: WheelEvent) => {
+    // Mouse que conta em linhas ou páginas; pinça do touchpad chega como ctrl, em passos miúdos.
+    const passoRoda = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : e.ctrlKey ? 8 : 1
+    const novo = ampliar(destino, vista.distancia, e.deltaY * passoRoda)
+    // No limite a roda volta a rolar a página, sem prender quem só está passando.
+    if (novo === destino) { if (e.ctrlKey) e.preventDefault(); return }
+    e.preventDefault()
+    ponteiro = noQuadro(e)
+    destino = novo
+    ancorado = true
+    pressa = 8
+    velocidade = 0
+    chegando = false
+    if (parado) { aproximar(destino); desenhar() }
+  }
+  const aoDobrar = () => { voltar(); pedir() }
   const aoPerder = (e: Event) => { e.preventDefault(); aoFalhar() }
   tela.addEventListener("pointerdown", aoDescer)
   tela.addEventListener("pointermove", aoMover)
   tela.addEventListener("pointerup", aoSoltar)
   tela.addEventListener("pointercancel", aoSoltar)
   tela.addEventListener("pointerleave", aoSair)
+  tela.addEventListener("wheel", aoRolar, { passive: false })
+  tela.addEventListener("dblclick", aoDobrar)
   tela.addEventListener("webglcontextlost", aoPerder)
 
   const tamanho = new ResizeObserver(medir)
@@ -351,7 +405,7 @@ export function criarCena(
 
   return {
     definirCores(novas: Cores) { cores = novas; pintar(); if (parado) desenhar() },
-    definirRitmo(novo: Ritmo) { ritmo = novo; solta = 0; if (novo !== "ocioso") chegando = false; pedir() },
+    definirRitmo(novo: Ritmo) { ritmo = novo; voltar(); if (novo !== "ocioso") chegando = false; pedir() },
     definirEmpresas(novas: Ponto[], ligacoes: Ligacao[], daCarteira: boolean) {
       empresas = novas
       escolhidas = daCarteira

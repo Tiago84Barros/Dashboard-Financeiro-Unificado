@@ -37,6 +37,53 @@ export function posicao(lat: number, lon: number, raio = 1): Vetor {
   return [c * Math.sin(lon * GRAU), Math.sin(lat * GRAU) * raio, c * Math.cos(lon * GRAU)]
 }
 
+/** O mais perto que a roda do mouse chega; o globo tem raio 1. */
+export const PERTO = 1.5
+
+/** Nova distância da câmera depois de um giro da roda: de `PERTO` até a distância normal do país. */
+export function ampliar(distancia: number, normal: number, giro: number): number {
+  // Na altura sobre o chão, e não no centro: cada giro aproxima na mesma proporção.
+  const altura = (distancia - 1) * Math.exp(giro * 0.0015)
+  return Math.min(normal, Math.max(PERTO, 1 + altura))
+}
+
+/** Quantos radianos separam o centro do globo do ponto dele visto a `angulo` do meio da tela. */
+export function anguloNoGlobo(distancia: number, angulo: number): number {
+  return Math.asin(Math.max(-1, Math.min(1, distancia * Math.sin(angulo)))) - angulo
+}
+
+/**
+ * Giro do globo (graus) que mantém debaixo do mouse o mesmo ponto quando a câmera vai de `de` para `para`.
+ * `x` e `y` são as tangentes da direção do mouse a partir do meio da tela, para a direita e para cima.
+ */
+export function ancorar(
+  lat: number, lon: number, de: number, para: number, x: number, y: number,
+): { lat: number; lon: number } {
+  const r = Math.hypot(x, y)
+  if (!r) return { lat, lon }
+  // O ponto da esfera que o mouse vê, com a câmera em cada distância.
+  const visto = (distancia: number) => {
+    const angulo = anguloNoGlobo(distancia, Math.atan(r))
+    return { x: Math.sin(angulo) * x / r, y: Math.sin(angulo) * y / r, z: Math.cos(angulo) }
+  }
+  // O mesmo ponto sem a inclinação do globo: a altura só depende da latitude, a volta só da longitude.
+  const semInclinar = (p: { x: number; y: number; z: number }, inclinacao: number) => {
+    const c = Math.cos(inclinacao), s = Math.sin(inclinacao)
+    return { altura: c * p.y + s * p.z, volta: Math.atan2(p.x, c * p.z - s * p.y) }
+  }
+  const volta = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+  const antes = lat * Math.PI / 180
+  const ponto = semInclinar(visto(de), antes)
+  const alvo = visto(para)
+  const base = Math.atan2(alvo.y, alvo.z)
+  const s = Math.asin(Math.max(-1, Math.min(1, ponto.altura / Math.hypot(alvo.y, alvo.z))))
+  // Duas inclinações põem o ponto na mesma altura; vale a que menos mexe no globo.
+  const [giro] = [s - base - antes, Math.PI - s - base - antes].map(volta).sort((a, b) => Math.abs(a) - Math.abs(b))
+  const nova = Math.max(-70, Math.min(70, lat + giro * 180 / Math.PI))
+  const depois = semInclinar(alvo, nova * Math.PI / 180)
+  return { lat: nova, lon: lon + volta(ponto.volta - depois.volta) * 180 / Math.PI }
+}
+
 /** Grade de 1 grau, 360 x 180 bits, de norte a sul e de oeste a leste. */
 export function lerMascara(base64: string): (lat: number, lon: number) => boolean {
   const bits = atob(base64)

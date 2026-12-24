@@ -209,7 +209,7 @@
         {
           "nome": "Globo dos lugares",
           "resumo": "Mostra no planeta onde estão os nomes",
-          "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo mostra das empresas americanas no estado ou país da sede informado à SEC, a comissão de valores dos EUA. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+          "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra das empresas americanas no estado ou país da sede informado à SEC, a comissão de valores dos EUA. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
           "so_admin": false,
           "fonte": "web: web/src/telas/empresas_americanas/Criacao.tsx -> web/src/kit/GloboEmpresas.tsx -> api/telas/globo.py"
         },

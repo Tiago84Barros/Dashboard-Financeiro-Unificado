@@ -1,7 +1,8 @@
+import { Group, PerspectiveCamera, Raycaster, Sphere, Vector2, Vector3 } from "three"
 import { expect, test } from "vitest"
 import mundo from "./mundo.json"
 import {
-  arco, caracteres, empresasEscolhidas, espalhar, juntarDados, lerMascara, ligacoesDaCarteira, ligacoesPorSetor,
+  PERTO, ampliar, ancorar, anguloNoGlobo, arco, caracteres, empresasEscolhidas, espalhar, juntarDados, lerMascara, ligacoesDaCarteira, ligacoesPorSetor,
   posicao, segmentos, todasAsEmpresas,
 } from "./geometria"
 import type { DadoGlobo } from "./geometria"
@@ -97,4 +98,57 @@ test("arco sai do chão, sobe e volta, mesmo entre pontos iguais", () => {
   expect(tamanho(curva[curva.length - 1])).toBeCloseTo(1)
   expect(tamanho(curva[14])).toBeGreaterThan(1.1)
   expect(arco(a, a).flat().every(Number.isFinite)).toBe(true)
+})
+
+test("a roda do mouse amplia entre o limite de perto e a vista normal", () => {
+  const perto = ampliar(3.4, 3.4, -100)
+  expect(perto).toBeLessThan(3.4)
+  expect(ampliar(perto, 3.4, 100)).toBeCloseTo(3.4)
+  expect(ampliar(3.4, 3.4, 100)).toBe(3.4)
+  expect(ampliar(3.4, 3.4, -99999)).toBe(PERTO)
+  expect(ampliar(PERTO, 3.4, -100)).toBe(PERTO)
+})
+
+test("o ponto do globo debaixo do mouse fica mais perto do centro quando a câmera chega", () => {
+  expect(anguloNoGlobo(3.4, 0)).toBe(0)
+  const longe = anguloNoGlobo(3.4, 0.1), perto = anguloNoGlobo(1.5, 0.1)
+  // Conferido pela geometria: o ponto a φ do centro aparece a atan(sen φ / (d - cos φ)).
+  expect(Math.atan(Math.sin(longe) / (3.4 - Math.cos(longe)))).toBeCloseTo(0.1)
+  expect(Math.atan(Math.sin(perto) / (1.5 - Math.cos(perto)))).toBeCloseTo(0.1)
+  expect(perto).toBeLessThan(longe)
+  expect(anguloNoGlobo(3.4, 0.5)).toBeCloseTo(Math.PI / 2 - 0.5)
+})
+
+test.each([[-15, 0.12, 0.12], [-15, -0.15, 0.1], [34, 0.1, -0.14], [34, -0.12, 0.13], [10, 0, 0.15]])(
+  "ampliar com o mouse fora do centro não tira o ponto de debaixo dele (lat %d, mouse %d, %d)", (inicio, x, y) => {
+    // A mesma cena do globo, conferida pela projeção do próprio three.
+    const camera = new PerspectiveCamera(38, 1, 0.1, 20), globo = new Group()
+    let giro = { lat: inicio, lon: -50 }, distancia = 3.4
+    const montar = () => {
+      globo.rotation.set(giro.lat * Math.PI / 180, -giro.lon * Math.PI / 180, 0)
+      camera.position.set(0, 0, distancia)
+      globo.updateMatrixWorld()
+      camera.updateMatrixWorld()
+    }
+    montar()
+    const meio = Math.tan(19 * Math.PI / 180)
+    const raio = new Raycaster()
+    raio.setFromCamera(new Vector2(x / meio, y / meio), camera)
+    const ponto = globo.worldToLocal(raio.ray.intersectSphere(new Sphere(new Vector3(), 1), new Vector3())!)
+    while (distancia > PERTO + 0.001) {
+      const nova = Math.max(PERTO, distancia - 0.1)
+      giro = ancorar(giro.lat, giro.lon, distancia, nova, x, y)
+      distancia = nova
+      montar()
+    }
+    const visto = globo.localToWorld(ponto.clone()).project(camera)
+    expect(visto.x * meio).toBeCloseTo(x, 4)
+    expect(visto.y * meio).toBeCloseTo(y, 4)
+  },
+)
+
+test("com o mouse fora do globo, aproximar não gira nada", () => {
+  const giro = ancorar(-15, -50, 3.4, 3.3, 0.4, 0.4)
+  expect(giro.lat).toBeCloseTo(-15)
+  expect(giro.lon).toBeCloseTo(-50)
 })
