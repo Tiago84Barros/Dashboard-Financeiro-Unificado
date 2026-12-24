@@ -84,6 +84,7 @@ from core.investimentos import (
     get_cashflow_mensal,
     get_evolucao_patrimonial,
 )
+from core.open_finance.saude import get_alertas_open_finance
 from core.secoes_app import TODAS as _TODAS_AS_SECOES
 from core.secoes_app import secao as _secao_do_menu
 from core.secoes_app import visiveis_da_sessao
@@ -1826,6 +1827,18 @@ def _load_decision_models(
     return modelo_b3, modelo_us, fiis_port, fiis_salvo
 
 
+def _alertas_open_finance() -> None:
+    """Conexão vencida ou carga da noite com falha, só para o dono das conexões."""
+    try:
+        alertas = get_alertas_open_finance()
+    except Exception as exc:  # noqa: BLE001 - o alerta não derruba o painel
+        alertas = ["Não foi possível conferir a situação do Open Finance."]
+        detalhe_tecnico(f"get_alertas_open_finance levantou {type(exc).__name__}.",
+                        codigo="dashboard.open_finance_erro")
+    for texto in alertas:
+        st.warning(texto)
+
+
 def _carteira_modelo_us() -> dict:
     """Carteira americana salva; falha de banco não pode derrubar o dashboard.
 
@@ -1916,6 +1929,8 @@ def render() -> None:
         parcial_ate=mes_parcial_ate(mes_corrente, hoje),
         subtitulo=_subtitulo_do_cabecalho(areas),
     )
+    if tem_caixa or tem_carteira:
+        _alertas_open_finance()
     _render_kpi_grid(
         pat,
         receitas_mes,

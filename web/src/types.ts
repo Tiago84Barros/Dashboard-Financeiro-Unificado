@@ -45,6 +45,7 @@ export interface Dashboard {
   }
   kpis: Kpis
   leitura_mes: string | null
+  alertas_open_finance: string[]
   historico_6m: PontoHistorico[]
   categorias_ano: { ano: number; itens: Categoria[] }
   ano_a_ano: AnoAno[]

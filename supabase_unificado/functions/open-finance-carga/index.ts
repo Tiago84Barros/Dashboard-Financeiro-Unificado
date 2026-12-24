@@ -8,7 +8,7 @@
 import postgres from "npm:postgres@3.4.5";
 import { dia, escolherContas, planejar, REVISAR } from "./nucleo.mjs";
 import { planejarPosicao, registrosIguais, planejarProventos } from "./custodia.mjs";
-import { clientePluggy, ErroCarga } from "./pluggy.mjs";
+import { clientePluggy, ErroCarga, resumoConexao } from "./pluggy.mjs";
 
 const JANELA_DIAS = 60;
 const HORAS_DESATUALIZADO = 36;
@@ -39,10 +39,11 @@ const velho = (em: string | null) => !em || Date.now() - Date.parse(em) > HORAS_
 async function ler(cfg: any, inicio: string) {
   if (!cfg.item_ids?.length) throw new ErroCarga("falta_item");
   const api = pluggy();
-  const contas: any[] = [];
+  const contas: any[] = [], itens: any[] = [];
   let atualizado: string | null = null, saudavel = true;
   for (const id of cfg.item_ids) {
     const item = await api.item(id);
+    itens.push(item);
     if (item.status !== "UPDATED") saudavel = false;
     const em = item.lastUpdatedAt ?? null;
     if (!em) saudavel = false;
@@ -58,7 +59,7 @@ async function ler(cfg: any, inicio: string) {
   }
   const buscar = (id: string | null) => id ? api.transacoes(id, inicio, menosDias(0)) : [];
   const corrente = await buscar(alvo.corrente), cartao = await buscar(alvo.cartao);
-  return { corrente, cartao, atualizado, desatualizado: velho(atualizado) || !saudavel };
+  return { corrente, cartao, atualizado, desatualizado: velho(atualizado) || !saudavel, conexao: resumoConexao(itens) };
 }
 
 async function gravar(tx: any, cfg: any, plano: any) {
@@ -154,7 +155,7 @@ async function carregar(sql: any, cfg: any) {
     // Sem gravar, o plano fica guardado para conferência, no esquema fechado.
     const detalhe = escreve ? null : { inserir: plano.inserir, ignorar: plano.ignorar, atualizar: plano.atualizar,
       baixar: plano.vincular.filter((v: any) => v.baixa) };
-    return { status, modo, contagens: plano.contagens, atualizado: banco.atualizado, detalhe };
+    return { status, modo, contagens: { ...plano.contagens, conexao: banco.conexao }, atualizado: banco.atualizado, detalhe };
   });
 }
 
@@ -247,7 +248,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
       proventos_lidos: proventos.lidos, proventos_novos: proventos.novos.length,
       proventos_conhecidos: proventos.conhecidos.length, proventos_sem_cadastro: proventos.semAtivo.length,
       proventos_nao_lidos: proventos.naoLidos.length, proventos_revinculados: proventos.revincular.length,
-      proventos_corrigidos: proventos.corrigir.length,
+      proventos_corrigidos: proventos.corrigir.length, conexao: resumoConexao([item]),
     };
     const vazio = !posicao.data && !proventos.lidos;
     const escreve = modo === "gravar" && !vazio;

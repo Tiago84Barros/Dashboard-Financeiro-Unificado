@@ -16,6 +16,7 @@ export const dashboardFixture: Dashboard = {
     rentabilidade: { valor: 8.5, tom: "positivo" },
     proventos: { mes: 12.5, ano: 300 },
   },
+  alertas_open_finance: [],
   leitura_mes: "As despesas ficaram abaixo das receitas: sobrou caixa no mês.",
   historico_6m: [7, 8, 9, 10, 11, 12].map((m) => ({
     rotulo: `${["Jul", "Ago", "Set", "Out", "Nov", "Dez"][m - 7]}/26`, ano: 2026, mes: m,

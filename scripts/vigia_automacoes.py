@@ -1,6 +1,6 @@
 """Vigia das automações: avisa no Telegram o que parou sem reclamar.
 
-Confere quatro coisas e avisa pelo `scripts.notificar` (Hermes -> Telegram):
+Confere cinco coisas e avisa pelo `scripts.notificar` (Hermes -> Telegram):
 
 1. workflow AGENDADO do GitHub Actions com 2+ execuções agendadas seguidas em
    falha (lista descoberta em `.github/workflows/*.yml` pelo gatilho
@@ -14,6 +14,9 @@ Confere quatro coisas e avisa pelo `scripts.notificar` (Hermes -> Telegram):
    provedor que responde mas rende quase nada (o Alpha Vantage de 07/10/2026),
    lidos de `noticias_coleta_estado` (banco da produção) e `noticias_itens`
    (acervo local) -- os mesmos bancos em que a coleta grava.
+5. Open Finance: carga da noite que falhou ou não rodou, conexão que precisa
+   ser refeita ou autorização perto de vencer (`open_finance.execucoes`, na
+   produção; a régua é de `core.open_finance.saude`).
 
 A decisão é de `core.vigia_automacoes`; aqui só há I/O. A memória dos avisos
 fica em `local_staging/vigia_automacoes.json` (estado de máquina, fora do git):
@@ -24,11 +27,13 @@ avisa uma vez.
 é um GitHub Action. Ele é chamado no fim de `scripts/atualizar_vitrines.py`,
 que a tarefa "DFU - Atualizar vitrines" dispara todo dia às 19:30 e no logon
 (`scripts/registrar_tarefas.ps1`). Falha do vigia nunca derruba a publicação,
-e falta de notificação nunca derruba nada.
+e falta de notificação nunca derruba nada. A carga do Open Finance roda às
+0h30, então a tarefa "DFU - Vigia Open Finance" confere só o item 5 de manhã.
 
 Uso:
     python scripts/vigia_automacoes.py             # confere e avisa
     python scripts/vigia_automacoes.py --dry-run   # imprime o que avisaria
+    python scripts/vigia_automacoes.py --so-open-finance   # só o item 5
 """
 from __future__ import annotations
 
@@ -44,6 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from core.open_finance.saude import problemas_open_finance  # noqa: E402
 from core.vigia_automacoes import (  # noqa: E402
     CHAVE_ATUALIDADE_B3,
     atualizar_cegueira,
@@ -186,6 +192,17 @@ def noticias_do_acervo() -> tuple[dict, dict] | None:
     return estados, por_dia
 
 
+def execucoes_open_finance() -> list[dict] | None:
+    """Última execução de cada carga ligada, ou ``None`` se não deu para ler."""
+    try:
+        from core.database import get_engine
+        from core.open_finance.saude import ler_execucoes
+        engine = get_engine()
+        return None if engine is None else ler_execucoes(engine)
+    except Exception:  # noqa: BLE001 - vigia não derruba a rotina
+        return None
+
+
 def _ler_json(caminho: Path) -> dict | None:
     """Conteúdo do JSON, ``{}`` se não existe, ``None`` se ilegível."""
     if not caminho.exists():
@@ -205,16 +222,11 @@ def _gravar_json(caminho: Path, dados: dict) -> None:
     temporario.replace(caminho)
 
 
-def vigiar(dry_run: bool = False, estado_publicacao: Path = ESTADO_PUBLICACAO,
-           memoria_path: Path = MEMORIA, agora: datetime | None = None,
-           saida=print) -> int:
-    """Uma rodada do vigia. Devolve 0 sempre que conseguiu decidir."""
-    agora = agora or datetime.now(timezone.utc)
-    memoria_bruta = _ler_json(memoria_path) or {}
-    avisos_anteriores = memoria_bruta.get("avisos") or {}
-
-    problemas = []
-    verificados: set[str] = {"vigia:github"}
+def _conferir_rotinas(problemas: list, verificados: set[str], meta_github: dict | None,
+                      estado_publicacao: Path, agora: datetime, saida) -> dict:
+    """Itens 1 a 4. Acrescenta em ``problemas`` e ``verificados``; devolve a
+    medida nova da cegueira do gh."""
+    verificados.add("vigia:github")
 
     # 1. Workflows agendados
     gh = _gh()
@@ -232,7 +244,7 @@ def vigiar(dry_run: bool = False, estado_publicacao: Path = ESTADO_PUBLICACAO,
               + ("PROBLEMA" if problema else "ok"))
         if problema:
             problemas.append(problema)
-    meta_github, cego = atualizar_cegueira(memoria_bruta.get("github"),
+    meta_github, cego = atualizar_cegueira(meta_github,
                                            algum_ok or not nomes, agora)
     if cego:
         problemas.append(cego)
@@ -267,7 +279,37 @@ def vigiar(dry_run: bool = False, estado_publicacao: Path = ESTADO_PUBLICACAO,
         verificados |= verif_n
         saida(f"  notícias: {len(verif_n)} verificação(ões) -- "
               f"{len(problemas_n)} problema(s)")
+    return meta_github
 
+
+def vigiar(dry_run: bool = False, estado_publicacao: Path = ESTADO_PUBLICACAO,
+           memoria_path: Path = MEMORIA, agora: datetime | None = None,
+           saida=print, so_open_finance: bool = False) -> int:
+    """Uma rodada do vigia. Devolve 0 sempre que conseguiu decidir."""
+    agora = agora or datetime.now(timezone.utc)
+    problemas: list = []
+    verificados: set[str] = set()
+    medido: dict = {}
+    if not so_open_finance:
+        meta_github = (_ler_json(memoria_path) or {}).get("github")
+        medido = {"github": _conferir_rotinas(problemas, verificados, meta_github,
+                                              estado_publicacao, agora, saida),
+                  "ultima_rodada": agora.isoformat()}
+
+    # 5. Open Finance (última carga de cada conexão, na produção)
+    execucoes = execucoes_open_finance()
+    if execucoes is None:
+        saida("  open finance: banco indisponível, não medido")
+    else:
+        problemas_of, verif_of = problemas_open_finance(execucoes, agora)
+        problemas.extend(problemas_of)
+        verificados |= verif_of
+        saida(f"  open finance: {len(execucoes)} carga(s) -- {len(problemas_of)} problema(s)")
+
+    # Lida só agora: as consultas acima demoram, e a tarefa da manhã usa o
+    # mesmo arquivo. O que esta rodada não mediu fica como estava.
+    nova = {**(_ler_json(memoria_path) or {}), **medido}
+    avisos_anteriores = nova.get("avisos") or {}
     decisao = decidir(problemas, avisos_anteriores, agora, verificados)
     mensagem = montar_mensagem(decisao, avisos_anteriores)
     silenciados = len(problemas) - len(decisao.avisar)
@@ -294,8 +336,7 @@ def vigiar(dry_run: bool = False, estado_publicacao: Path = ESTADO_PUBLICACAO,
 
     # Aviso que não saiu não conta como dado: a memória antiga fica, e a
     # próxima rodada tenta de novo. A cegueira do gh é medida, não aviso.
-    nova = {"avisos": decisao.memoria if enviado else avisos_anteriores,
-            "github": meta_github, "ultima_rodada": agora.isoformat()}
+    nova["avisos"] = decisao.memoria if enviado else avisos_anteriores
     try:
         _gravar_json(memoria_path, nova)
     except OSError as exc:
@@ -310,8 +351,11 @@ def main(argv=None) -> int:
                    help="Lê gh e estado, imprime o que avisaria; não envia nem grava.")
     p.add_argument("--estado", type=Path, default=ESTADO_PUBLICACAO,
                    help="Estado da rotina de publicação a ler (padrão: o deste checkout).")
+    p.add_argument("--so-open-finance", action="store_true",
+                   help="Confere só o Open Finance (tarefa da manhã).")
     args = p.parse_args(argv)
-    return vigiar(dry_run=args.dry_run, estado_publicacao=args.estado)
+    return vigiar(dry_run=args.dry_run, estado_publicacao=args.estado,
+                  so_open_finance=args.so_open_finance)
 
 
 if __name__ == "__main__":

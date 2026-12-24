@@ -210,6 +210,7 @@ def rodada(monkeypatch, tmp_path):
     # estado da produção e o acervo de verdade (achado do Codex no PR #700). A
     # rota dos bancos tem teste próprio, com engines injetadas.
     monkeypatch.setattr(sv, "noticias_do_acervo", lambda: None)
+    monkeypatch.setattr(sv, "execucoes_open_finance", lambda: None)
     enviados = []
     import scripts.notificar as notif
     monkeypatch.setattr(notif, "notificar",
@@ -429,3 +430,22 @@ def test_vitrine_com_artefato_pendente_diz_que_nao_chegou_a_main():
     assert [p.chave for p in problemas] == ["vitrine:fii_selection"]
     assert "não chegou à main" in problemas[0].texto
     assert "falhou" not in problemas[0].texto
+
+
+def test_rodada_so_do_open_finance_nao_toca_na_memoria_do_resto(rodada, monkeypatch):
+    sv, estado, memoria, enviados = rodada
+    antes = {"avisos": {"vitrine:x": {"assinatura": "a", "avisado_em": AGORA.isoformat()}},
+             "github": {"falhando_desde": None}, "ultima_rodada": "2026-01-01T00:00:00+00:00"}
+    memoria.write_text(json.dumps(antes), encoding="utf-8")
+    monkeypatch.setattr(sv, "_gh", lambda: pytest.fail("a rodada leve não consulta o GitHub"))
+    monkeypatch.setattr(sv, "execucoes_open_finance", lambda: [{
+        "carga": "rico", "executada_em": AGORA, "status": "erro", "erro": "pluggy_http_404",
+        "contagens": None, "banco_atualizado_em": None}])
+    for _ in range(2):  # a segunda rodada não repete o aviso
+        sv.vigiar(estado_publicacao=estado, memoria_path=memoria, agora=AGORA,
+                  saida=lambda _: None, so_open_finance=True)
+    assert len(enviados) == 1 and "Open Finance (Rico)" in enviados[0][1]
+    depois = json.loads(memoria.read_text(encoding="utf-8"))
+    assert depois["avisos"]["vitrine:x"] == antes["avisos"]["vitrine:x"]
+    assert {k: depois[k] for k in ("github", "ultima_rodada")} == {
+        k: antes[k] for k in ("github", "ultima_rodada")}
