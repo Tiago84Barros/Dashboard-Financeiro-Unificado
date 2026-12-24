@@ -469,6 +469,12 @@ def _crescimento(atual, anterior) -> float | None:
     return (a / b - 1.0) * 100.0
 
 
+def _fim_do_exercicio(linha):
+    """Fechamento real do exercício; sem ele, ``Data`` (31/12 do ano)."""
+    fim = linha.get("Fim_Exercicio")
+    return linha["Data"] if fim is None or fim != fim else fim
+
+
 def _crescimento_b3(df, trimestres, coluna_ano: str,
                     coluna_tri: str) -> Dado | None:
     """Variação dos últimos 12 meses contra os 12 anteriores. Sem trimestres
@@ -476,13 +482,15 @@ def _crescimento_b3(df, trimestres, coluna_ano: str,
     referência diz qual dos dois períodos foi usado."""
     from core.b3_atualidade_trimestral import doze_meses
     ult = df.iloc[-1]
-    fim_exercicio = (int(ult["Data"].year), (int(ult["Data"].month) + 2) // 3)
+    fim = _fim_do_exercicio(ult)
+    fim_exercicio = (int(fim.year), (int(fim.month) + 2) // 3)
     if trimestres is not None and not getattr(trimestres, "empty", True):
         serie = {(int(r["year"]), int(r["quarter"])): _num(r[coluna_tri])
                  for _, r in trimestres.iterrows()}
         # Só exercício encerrado em dezembro cobre 1T a 4T do mesmo ano.
         anuais = {int(r["Data"].year): _num(r.get(coluna_ano))
-                  for _, r in df.iterrows() if int(r["Data"].month) == 12}
+                  for _, r in df.iterrows()
+                  if int(_fim_do_exercicio(r).month) == 12}
         conta = doze_meses(serie, anuais, nao_antes_de=fim_exercicio)
         if conta is not None:
             atual, anterior, (ano, tri) = conta

@@ -1,4 +1,6 @@
 """Variação de 12 meses da receita e do lucro das ações B3 (dados sintéticos)."""
+import datetime as dt
+
 import pandas as pd
 import pytest
 
@@ -66,11 +68,45 @@ def test_base_negativa_fica_sem_valor_sem_recorrer_ao_ano():
     assert _lucro(_demo(ANUAIS), _tri(tri)) is None
 
 
-def test_exercicio_deslocado_nao_e_punido_pela_soma():
-    """Exercício de março cobre outra janela: a soma do ano civil não precisa
-    conferir com ele."""
-    d = _lucro(_demo({2025: 999, 2026: 1500}, "03-31"), _tri(NORMAL))
+def _pelo_leitor(monkeypatch, por_ano, fins):
+    """Demonstrações pelo leitor real, que carimba ``Data`` em 31/12."""
+    bruto = pd.DataFrame({"Ticker": "XPTO3", "_year": list(por_ano)})
+    for c in ("Receita_Liquida", "EBIT", "EBITDA", "Lucro_Liquido", "LPA",
+              "Patrimonio_Liquido", "Divida_Liquida", "Divida_Total",
+              "Ativo_Total", "Caixa", "FCO", "FCI", "FCF"):
+        bruto[c] = [float(v) for v in por_ano.values()]
+    if fins is not None:
+        bruto["Fim_Exercicio"] = fins
+    monkeypatch.setattr(market_read, "_q_b3", lambda *a, **k: bruto.copy())
+    monkeypatch.setattr(market_read, "_renda_anual", lambda tks: pd.DataFrame(
+        {"ticker": [], "ano": [], "total": []}))
+    market_read.load_demonstracoes.clear()
+    try:
+        return market_read.load_demonstracoes("XPTO3")
+    finally:
+        market_read.load_demonstracoes.clear()
+
+
+@pytest.mark.parametrize("mes_dia", ["03-31", "06-30"])
+def test_exercicio_deslocado_usa_o_fechamento_real(monkeypatch, mes_dia):
+    """Exercício de março ou junho: já há trimestre depois dele, e a soma do
+    ano civil não precisa conferir com ele."""
+    demo = _pelo_leitor(monkeypatch, {2025: 999, 2026: 1500},
+                        [dt.date.fromisoformat(f"{a}-{mes_dia}") for a in (2025, 2026)])
+    assert list(demo["Data"].dt.month) == [12, 12]  # o ano segue em 31/12
+    d = _lucro(demo, _tri(NORMAL))
     assert d.valor == pytest.approx(-20.0)
+    assert d.referencia == "12 meses até 3T26 vs até 3T25"
+
+
+@pytest.mark.parametrize("fins", [None, [None, None]])
+def test_sem_fechamento_informado_vale_dezembro(monkeypatch, fins):
+    demo = _pelo_leitor(monkeypatch, {2025: 999, 2026: 1500}, fins)
+    assert _lucro(demo, _tri(NORMAL)).referencia == "2026 vs 2025"
+
+
+def test_consulta_traz_o_fechamento():
+    assert 'period_end_date AS "Fim_Exercicio"' in market_read._DEMO_SQL
 
 
 def test_doze_meses_puro():
