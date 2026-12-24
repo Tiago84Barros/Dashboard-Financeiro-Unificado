@@ -46,6 +46,8 @@ dashboard do Meu Pluggy antes do PR 1:
   carga em `open_finance.execucoes`. O mesmo texto sai no topo do Dashboard Geral
   e no Telegram (tarefa "DFU - Vigia Open Finance", 8h10). A função grava em
   `contagens.conexao` o estado da conexão e o vencimento do consentimento.
+  Medido em 24/12/2026: o vencimento veio nulo nas três conexões do Meu Pluggy.
+  Sem essa data não há aviso antecipado; o aviso sai quando a conexão para.
 
 ## 4. Onde ficam os dados
 
