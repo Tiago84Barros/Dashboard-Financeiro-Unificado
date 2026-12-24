@@ -367,7 +367,9 @@ SECOES_SEM_AFIRMACAO = ("Configurações",)
 # Carteira 20, que nenhum componente olha.
 #   * Carteira 20: registro imutavel e desempenho diario publicados a parte.
 #   * Inteligencia dos Ativos: estrategia, politicas e LLM; a nota de
-#     Investimentos so mede o registro de operacoes.
+#     Investimentos so mede o registro de operacoes. Por isso o crescimento do
+#     lucro e da receita B3 em 12 meses (24/12/2026), lido dos trimestres de
+#     ``market.income_statements``, tambem nao entra na nota.
 #   * Proventos Rico: o que a corretora informou pelo Open Finance
 #     (open_finance.proventos), que nenhum componente mede.
 # Subaba nova entra aqui ou fica coberta pela nota, decidido no mesmo PR
