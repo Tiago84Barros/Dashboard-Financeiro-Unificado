@@ -7,7 +7,7 @@
 // console levam contagens e códigos, nunca descrição, valor ou número de conta.
 import postgres from "npm:postgres@3.4.5";
 import { dia, escolherContas, planejar, REVISAR } from "./nucleo.mjs";
-import { planejarPosicao, planejarProventos } from "./custodia.mjs";
+import { planejarPosicao, registrosIguais, planejarProventos } from "./custodia.mjs";
 import { clientePluggy, ErroCarga } from "./pluggy.mjs";
 
 const JANELA_DIAS = 60;
@@ -174,6 +174,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
     if (modo === "desligado") return { status: "desligado", modo };
     const cadastro = await tx`select id, upper(trim(ticker)) as ticker, name, class from public.assets`;
     const ativos = Object.fromEntries(cadastro.map((a: any) => [a.ticker, a.id]));
+    const iguais = registrosIguais(cadastro);
     // A carga antiga desta mesma corretora gravava como pluggy_<id>.
     // Vale a última linha do papel em cada corretora: zerada, foi vendido lá. É
     // a linha do papel, e não a foto inteira: o papel que está em duas sai das
@@ -209,7 +210,9 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
          where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance'
            and z.source_table = ${c.fonte} and z.quantity = 0 and z.report_date > u.data::date) as zerado, (
         select max(o.report_date)::text from public.portfolio_position_snapshots o
-         where o.user_id = ${cfg.user_id} and o.asset_id = u.asset_id and o.quantity > 0
+         where o.user_id = ${cfg.user_id} and o.quantity > 0
+           and (o.asset_id = u.asset_id or o.asset_id::text in (
+             select jsonb_array_elements_text(${tx.json(iguais)}::jsonb -> u.asset_id::text)))
            and o.source_table not in (${c.fonte}, ${"pluggy_" + c.id})
            and o.report_date = (select max(m.report_date) from public.portfolio_position_snapshots m
                                  where m.user_id = o.user_id and m.source_system = o.source_system
@@ -220,7 +223,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
          where s.user_id = ${cfg.user_id} and s.source_system = 'open_finance'
            and s.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and s.quantity <> 0
          order by s.asset_id, s.quantity < 0, s.report_date desc) u`;
-    const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, atualizado, anteriores,
+    const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, atualizado, anteriores, iguais,
       fiis: cadastro.filter((a: any) => a.class === "reit").map((a: any) => a.id),
       emOutraCorretora: [...outras, ...outrasNaB3].map((o: any) => o.asset_id) });
     // Fundo fica com o nome do cadastro: o da corretora muda e a tela classifica por ele.

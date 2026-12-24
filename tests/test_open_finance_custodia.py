@@ -159,6 +159,21 @@ def test_papel_de_outra_corretora_e_sem_cadastro_ficam_de_fora():
     assert (p["repetidos"][0]["codigo"], p["semAtivo"][0]["codigo"]) == ("AAAA3", "ZZZZ3")
 
 
+def test_papel_de_outra_corretora_com_outro_codigo_tambem_fica_de_fora():
+    """A B3 guarda o fundo sob um código e a corretora sob outro. É o mesmo papel."""
+    cadastro = [{"id": "p1", "ticker": "PIER11"}, {"id": "p2", "ticker": "4606422UNA"},
+                {"id": "a1", "ticker": "AAAA3"}, {"id": "a2", "ticker": "AAAA3F"},
+                {"id": "n1", "ticker": None}, {"id": "n2", "ticker": ""}]
+    iguais = _node("return m.registrosIguais(e)", cadastro, "custodia.mjs")
+    assert iguais == {"p1": ["p1", "p2"], "p2": ["p1", "p2"]}
+    antes = [{"asset_id": "p1", "ticker": "PIER11", "tipo": "fii", "data": "2026-12-19"}]
+    caso = {"ativos": {"PIER11": "p1", "AAAA3": "a1"}, "emOutraCorretora": ["p2"], "iguais": iguais}
+    p = _posicao([_papel("PIER11", 60, 600, "REAL_ESTATE_FUND"), _papel("AAAA3", 10, 100)], **caso)
+    assert ([x["codigo"] for x in p["linhas"]], [x["codigo"] for x in p["repetidos"]]) == (["AAAA3"], ["PIER11"])
+    # Vendido aqui e mantido na outra: o zero esconderia as cotas de lá.
+    assert _posicao([_papel("AAAA3", 10, 100)], anteriores=antes, **caso)["encerradas"] == []
+
+
 def test_fundo_casa_pelo_cnpj():
     p = _posicao([_papel("00.000.000/0001-00", 5.5, 80, None)], mapa={"00.000.000/0001-00": "f1"})
     assert (p["linhas"][0]["assetId"], p["linhas"][0]["tipo"]) == ("f1", "fundo_rf")

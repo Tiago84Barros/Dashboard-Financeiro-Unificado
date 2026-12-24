@@ -20,6 +20,21 @@ export function tickerBase(ticker, nome) {
   return unico.length > 4 && unico.endsWith("F") ? unico.slice(0, -1) : unico;
 }
 
+/**
+ * {asset_id: [asset_ids do mesmo papel]}, só dos papéis com dois códigos no
+ * cadastro. É a identidade com que a carteira junta as fotos
+ * (core/mesmo_ativo.py::SQL_ASSET_ID_UNICO); o fracionário fica à parte lá também.
+ */
+export function registrosIguais(cadastro) {
+  const grupos = new Map();
+  for (const a of cadastro) {
+    const t = String(a.ticker ?? "").trim().toUpperCase(), codigo = CODIGO_NA_CORRETORA[t] ?? t;
+    if (codigo) grupos.set(codigo, [...(grupos.get(codigo) ?? []), a.id]);
+  }
+  return Object.fromEntries([...grupos.values()].filter((ids) => ids.length > 1)
+    .flatMap((ids) => ids.map((id) => [id, ids])));
+}
+
 // ---------------------------------------------------------------- proventos
 
 const TICKER = "([A-Z]{4}\\d{1,2}B?)";
@@ -175,6 +190,7 @@ function semRepetir(lista) {
  * emOutraCorretora: asset_ids com cotas na última linha de outra carga do Open
  * Finance ou que a B3 mostra em outra corretora. Esses ficam de fora: a carteira guarda uma
  * foto por papel, e a desta corretora esconderia as cotas da outra.
+ * iguais: registrosIguais do cadastro. A B3 pode ter o papel sob outro código.
  * fiis: ids de cota negociada em bolsa; no mapa, o resto é fundo de balcão.
  * anteriores: [{asset_id, ticker, tipo, tomado, data, saida, zerado, outra}], a última foto não zerada de
  * cada papel nesta corretora, por esta carga ou pela que ela substitui. As cotas próprias e o
@@ -188,12 +204,12 @@ function semRepetir(lista) {
  * não dá para identificar também entra aqui quando outro sumiu na mesma noite:
  * podem ser o mesmo. Sem classificação, vale o tipo da última foto.
  */
-export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [] }) {
+export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [], iguais = {} }) {
   const vivos = semRepetir(investimentos).filter((i) => i.status !== "TOTAL_WITHDRAWAL" && numero(i.quantity) !== 0);
   // Lista vazia não prova venda: pode ser falha da corretora.
   let data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
     ?? (investimentos.length && !vivos.length && atualizado ? dia(atualizado) : null);
-  const fora = new Set(emOutraCorretora), linhas = new Map(), semCodigo = [], semAtivo = [], repetidos = [], semValor = [];
+  const fora = new Set(emOutraCorretora.flatMap((id) => [id, ...(iguais[id] ?? [])])), linhas = new Map(), semCodigo = [], semAtivo = [], repetidos = [], semValor = [];
   for (const i of vivos) {
     const doMapa = mapa?.[i.code], ticker = tickerDaPosicao(i);
     const assetId = doMapa ?? ativos[ticker];
