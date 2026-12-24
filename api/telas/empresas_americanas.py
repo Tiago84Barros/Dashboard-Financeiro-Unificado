@@ -16,6 +16,7 @@ from api.empresas_americanas_trajetoria import montar_trajetoria
 from api.empresas_americanas_validacao import montar_validacao
 from api.progresso_portfolio import acompanhar, consultar
 from api.relatorio_analista import montar as montar_relatorio
+from api.tarefa_longa import executar
 from core.empresas_por_setor import TAMANHO_PAGINA
 
 router = APIRouter(prefix="/api")
@@ -94,11 +95,15 @@ def empresas_americanas_criacao_rodar(request: Request, acompanhamento: UUID | N
     try:
         controles = _controles(request)
         controles.pop("acompanhamento", None)
-        with acompanhar(acompanhamento, "us", "Carregando empresas americanas") as progresso:
-            resultado = rodar(controles)
-            if resultado.get("resumo") and resultado.get("execucao"):
-                progresso.concluir()
-            return resultado
+
+        def criar() -> dict:
+            with acompanhar(acompanhamento, "us", "Carregando empresas americanas") as progresso:
+                resultado = rodar(controles)
+                if resultado.get("resumo") and resultado.get("execucao"):
+                    progresso.concluir()
+                return resultado
+
+        return executar(request, acompanhamento, criar)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
@@ -109,19 +114,25 @@ def progresso_criacao(chave: UUID) -> dict:
 
 
 @router.get("/empresas-americanas/criacao/validacao")
-def empresas_americanas_criacao_validacao(request: Request) -> dict:
+def empresas_americanas_criacao_validacao(request: Request,
+                                          acompanhamento: UUID | None = None) -> dict:
     """Validação histórica (backtest PIT) com Top N, ponderação e benchmark da query."""
     try:
-        return montar_validacao(_controles(request))
+        controles = _controles(request)
+        controles.pop("acompanhamento", None)
+        return executar(request, acompanhamento, lambda: montar_validacao(controles))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 @router.get("/empresas-americanas/criacao/trajetoria")
-def empresas_americanas_criacao_trajetoria(request: Request) -> dict:
+def empresas_americanas_criacao_trajetoria(request: Request,
+                                           acompanhamento: UUID | None = None) -> dict:
     """Sensibilidade dos pesos ao histórico macro para os controles da query."""
     try:
-        return montar_trajetoria(_controles(request))
+        controles = _controles(request)
+        controles.pop("acompanhamento", None)
+        return executar(request, acompanhamento, lambda: montar_trajetoria(controles))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

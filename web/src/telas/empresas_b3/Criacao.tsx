@@ -107,7 +107,7 @@ export function AbaCriacaoB3() {
     setExecucao({ tipo: "rodando", chave })
     // Com o portão (IA paga, POST com token) a API não publica o andamento: a barra mostra só o tempo.
     const pedido = portao && spec?.gate_quali.disponivel
-      ? rodarCriacaoB3ComPortao(valores) : rodarCriacaoB3(valores, chave)
+      ? rodarCriacaoB3ComPortao(valores, chave) : rodarCriacaoB3(valores, chave)
     pedido.then(
       (r) => { if (n === rodada.current) setExecucao({ tipo: "pronto", r }) },
       (e: unknown) => {

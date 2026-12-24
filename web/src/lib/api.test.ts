@@ -223,3 +223,72 @@ describe("serviço reiniciando (502 do túnel)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("conta demorada (202: a API segue calculando)", () => {
+  // O túnel corta um pedido perto de 125 s. A API devolve 202 antes disso e a tela pergunta de novo.
+  const andando = () => new Response('{"em_andamento":true}', { status: 202 })
+  const token = () => new Response('{"cabecalho":"X-App4-Token","token":"t1"}')
+  const carregar = async () => { vi.resetModules(); return import("./api") }
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it("a leitura repete o mesmo pedido até a conta terminar, mesmo com o serviço caindo no meio", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(andando())
+      .mockResolvedValueOnce(new Response("<html/>", { status: 502 }))
+      .mockResolvedValueOnce(andando())
+      .mockResolvedValueOnce(new Response('{"x":1}'))
+    vi.stubGlobal("fetch", fetchMock)
+    const pedido = buscarJson("/api/x?acompanhamento=a")
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await pedido).toEqual({ x: 1 })
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(new Set(fetchMock.mock.calls.map(([url]) => url)).size).toBe(1)
+  })
+
+  it("a escrita repete com o mesmo corpo enquanto a API diz que segue calculando", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(andando()).mockResolvedValueOnce(new Response('{"x":1}'))
+    vi.stubGlobal("fetch", fetchMock)
+    const { postarJson } = await carregar()
+    const pedido = postarJson("/api/x", { acompanhamento: "a" })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await pedido).toEqual({ x: 1 })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock.mock.calls[2][1].body).toBe(fetchMock.mock.calls[1][1].body)
+  })
+
+  it.each([403, 502])("depois do 202, um %i não reenvia a escrita: a IA paga rodaria de novo", async (status) => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(andando())
+      .mockImplementation(async () => new Response("{}", { status }))
+    vi.stubGlobal("fetch", fetchMock)
+    const { postarJson } = await carregar()
+    const fim = vi.fn()
+    void postarJson("/api/x").catch((e: Error) => fim(e.message))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(fim).toHaveBeenCalledWith("O serviço reiniciou no meio do pedido. Confira se ele foi feito antes de repetir.")
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it("não pergunta para sempre: desiste com mensagem clara", async () => {
+    const fetchMock = vi.fn(async () => andando())
+    vi.stubGlobal("fetch", fetchMock)
+    const fim = vi.fn()
+    void buscarJson("/api/x").catch((e: Error) => fim(e.message))
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(fim).toHaveBeenCalledWith("A conta não terminou no tempo esperado. Tente de novo em instantes.")
+    const total = fetchMock.mock.calls.length
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(fetchMock).toHaveBeenCalledTimes(total)
+  })
+
+  it("524 vira mensagem legível; na escrita, pede para conferir antes de repetir", async () => {
+    const corte = async () => new Response("<html/>", { status: 524 })
+    vi.stubGlobal("fetch", vi.fn(corte))
+    await expect(buscarJson("/api/x")).rejects.toThrow("A resposta demorou mais do que o limite da conexão. Tente de novo em instantes.")
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(token()).mockImplementation(corte))
+    const { postarJson } = await carregar()
+    await expect(postarJson("/api/x")).rejects.toThrow("A resposta demorou mais do que o limite da conexão. Confira se o pedido foi feito antes de repetir.")
+  })
+})

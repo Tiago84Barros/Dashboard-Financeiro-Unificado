@@ -2,24 +2,29 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 
 from api.portfolio_global_payload import montar_aporte_payload, montar_portfolio_global
 from api.progresso_portfolio import acompanhar, consultar
+from api.tarefa_longa import executar
 from core.portfolio_global_aporte import APORTE_MAXIMO
 
 router = APIRouter(prefix="/api")
 
 
 @router.get("/portfolio-global")
-def portfolio_global(alvo_motor: Literal["tilt", "bl"] = "tilt",
+def portfolio_global(request: Request, alvo_motor: Literal["tilt", "bl"] = "tilt",
                      acompanhamento: UUID | None = None) -> dict:
     """``alvo_motor``: alvo das recomendações do motor (tilt, o padrão, ou bl)."""
-    with acompanhar(acompanhamento, "global", "Carregando as carteiras de B3, FIIs e EUA") as progresso:
-        resultado = montar_portfolio_global(alvo_motor)
-        if resultado.get("leitura") and resultado.get("analise"):
-            progresso.concluir()
-        return resultado
+    def criar() -> dict:
+        with acompanhar(acompanhamento, "global",
+                        "Carregando as carteiras de B3, FIIs e EUA") as progresso:
+            resultado = montar_portfolio_global(alvo_motor)
+            if resultado.get("leitura") and resultado.get("analise"):
+                progresso.concluir()
+            return resultado
+
+    return executar(request, acompanhamento, criar)
 
 
 @router.get("/portfolio-global/progresso/{chave}")

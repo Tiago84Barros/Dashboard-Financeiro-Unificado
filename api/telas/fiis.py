@@ -2,7 +2,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from api import fiis_carteira_integrada as integrada
@@ -11,6 +11,7 @@ from api import fiis_retrospectiva as retrospectiva
 from api.fiis_payload import montar_busca, montar_disponiveis
 from api.progresso_portfolio import acompanhar, consultar
 from api.relatorio_analista import montar as montar_relatorio
+from api.tarefa_longa import executar
 from core.fii_tela import TAMANHO_PAGINA_DISPONIVEIS
 
 router = APIRouter(prefix="/api")
@@ -60,6 +61,7 @@ def progresso_carteira(chave: UUID) -> dict:
 
 @router.get("/fiis/carteira/liquidez/montar")
 def fiis_carteira_liquidez_montar(
+    request: Request,
     n_alvo: Annotated[int, Query(ge=1, le=60)],
     liquidez_mi: Annotated[float, Query(ge=0.0, le=100.0)],
     historico: Annotated[int, Query(ge=0, le=240)],
@@ -72,13 +74,17 @@ def fiis_carteira_liquidez_montar(
     tetos = {"teto_fundo": teto_fundo, "teto_administrador": teto_administrador,
              "teto_tipo": teto_tipo, "teto_segmento": teto_segmento,
              "teto_inquilino": teto_inquilino, "teto_devedor": teto_devedor}
-    try:
+
+    def criar() -> dict:
         with acompanhar(acompanhamento, "liquidez", "Carregando os dados dos FIIs") as progresso:
             resultado = carteira.montar_liquidez(n_alvo=n_alvo, liquidez_mi=liquidez_mi,
                                                  historico=historico, tetos=tetos)
             if resultado.get("gravacao"):
                 progresso.concluir()
             return resultado
+
+    try:
+        return executar(request, acompanhamento, criar)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
@@ -149,16 +155,21 @@ class MontagemIntegrada(CriteriosIntegrada):
 
 @router.get("/fiis/carteira/integrada/montar")
 def fiis_carteira_integrada_montar(
+    request: Request,
     criterios: Annotated[MontagemIntegrada, Query()],
 ) -> dict:
     """Monta a Seleção integrada com a vitrine de agora. Não grava: guarda a
     carteira mostrada para o botão de salvar (`POST /api/configuracoes/carteira-padrao/fii/salvar`)."""
-    with acompanhar(criterios.acompanhamento, "integrada", "Carregando o cenário econômico") as progresso:
-        filtros = CriteriosIntegrada(**criterios.model_dump(exclude={"acompanhamento"}))
-        resultado = integrada.montar_integrada(preferencias_integrada(filtros))
-        if resultado.get("gravacao"):
-            progresso.concluir()
-        return resultado
+    def criar() -> dict:
+        with acompanhar(criterios.acompanhamento, "integrada",
+                        "Carregando o cenário econômico") as progresso:
+            filtros = CriteriosIntegrada(**criterios.model_dump(exclude={"acompanhamento"}))
+            resultado = integrada.montar_integrada(preferencias_integrada(filtros))
+            if resultado.get("gravacao"):
+                progresso.concluir()
+            return resultado
+
+    return executar(request, criterios.acompanhamento, criar)
 
 
 @router.get("/fiis/retrospectiva")

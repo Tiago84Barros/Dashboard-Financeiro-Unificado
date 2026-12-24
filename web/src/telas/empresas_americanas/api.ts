@@ -52,11 +52,11 @@ export const rodarCriacao = (valores: Record<string, ValorControle>, acompanhame
 
 /** Sensibilidade dos pesos ao histórico macro, para os mesmos controles da carteira rodada. */
 export const buscarTrajetoria = (valores: Record<string, ValorControle>) =>
-  buscarJson<TrajetoriaMacro>(`/api/empresas-americanas/criacao/trajetoria?${consultaDosValores(valores)}`)
+  buscarJson<TrajetoriaMacro>(`/api/empresas-americanas/criacao/trajetoria?${consultaDosValores({ ...valores, acompanhamento: crypto.randomUUID() })}`)
 
 /** Validação histórica (backtest PIT) para Top N, ponderação e índice; sem valores, a API usa os padrões. */
 export const buscarValidacao = (valores?: { top_n: number; ponderacao: string; benchmark: string }) =>
-  buscarJson<ValidacaoHistorica>(`/api/empresas-americanas/criacao/validacao${valores ? `?${consultaDosValores(valores)}` : ""}`)
+  buscarJson<ValidacaoHistorica>(`/api/empresas-americanas/criacao/validacao?${consultaDosValores({ ...valores, acompanhamento: crypto.randomUUID() })}`)
 
 /** Avaliação da carteira salva; `consulta` leva só os controles macro mexidos (vazio = cenário observado). */
 export const buscarAvaliacao = (consulta = "") =>

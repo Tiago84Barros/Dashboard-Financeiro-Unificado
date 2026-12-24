@@ -12,6 +12,7 @@ from api.empresas_b3_score import montar_score
 from api.empresas_b3_trajetoria import montar_trajetoria
 from api.progresso_portfolio import consultar
 from api.relatorio_analista import montar as montar_relatorio
+from api.tarefa_longa import executar
 from api.telas.empresas_americanas import _controles
 from core.empresas_por_setor import TAMANHO_PAGINA
 
@@ -74,7 +75,8 @@ def empresas_b3_criacao_rodar(request: Request, acompanhamento: UUID | None = No
     try:
         controles = _controles(request)
         controles.pop("acompanhamento", None)
-        return rodar(controles, str(acompanhamento) if acompanhamento else None)
+        chave = str(acompanhamento) if acompanhamento else None
+        return executar(request, acompanhamento, lambda: rodar(controles, chave))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
@@ -86,11 +88,13 @@ def progresso_criacao(chave: UUID) -> dict:
 
 @router.get("/empresas-b3/criacao/trajetoria")
 def empresas_b3_criacao_trajetoria(
+    request: Request,
     execucao: Annotated[str, Query(min_length=32, max_length=32)],
+    acompanhamento: UUID | None = None,
 ) -> dict:
     """Sensibilidade dos pesos da Líder ao histórico macro (só leitura)."""
     try:
-        return montar_trajetoria(execucao)
+        return executar(request, acompanhamento, lambda: montar_trajetoria(execucao))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

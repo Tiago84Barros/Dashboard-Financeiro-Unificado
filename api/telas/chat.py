@@ -1,7 +1,8 @@
 """Rotas dos chats da web (etapa 8). Toda escrita exige o token de partida."""
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api import chat_ativo as ativo
@@ -19,6 +20,7 @@ from api.chat_payload import (
     responder,
 )
 from api.seguranca_escrita import exigir_token
+from api.tarefa_longa import executar
 from api.telas.controle_financeiro import _inteiro_ou_padrao
 from api.telas.fiis import CriteriosIntegrada, preferencias_integrada
 
@@ -103,15 +105,19 @@ class PedidoCriacaoComPortao(BaseModel):
 
     controles: dict[_ChaveControle, _ValorControle] = Field(default_factory=dict,
                                                            max_length=64)
+    acompanhamento: UUID | None = None
 
 
 @router.post("/empresas-b3/criacao/rodar-com-portao",
              dependencies=[Depends(exigir_token)])
-def empresas_b3_criacao_rodar_com_portao(corpo: PedidoCriacaoComPortao) -> dict:
+def empresas_b3_criacao_rodar_com_portao(request: Request,
+                                         corpo: PedidoCriacaoComPortao) -> dict:
     """Gerar portfólio B3 com o parecer qualitativo (LLM paga, uma de cada vez)."""
     from api.empresas_b3_criacao import rodar_com_portao
     try:
-        return rodar_com_portao(corpo.controles)
+        # Repetir com a mesma chave entra na mesma rodada: a IA paga roda uma vez só.
+        return executar(request, corpo.acompanhamento,
+                        lambda: rodar_com_portao(corpo.controles), corpo.controles)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
