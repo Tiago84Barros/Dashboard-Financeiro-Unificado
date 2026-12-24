@@ -213,6 +213,7 @@ export function criarCena(
   let lat = vista.lat
   let distancia = parado ? vista.distancia : vista.distancia + 1.4
   let destino = vista.distancia // até onde a roda do mouse levou a câmera
+  let ancorado = false // a roda está no comando: o ponto debaixo do mouse não sai do lugar
   let pressa = 2.2
   let velocidade = 0
   let solta = 0 // segundos até o giro automático voltar depois de um arrasto
@@ -230,13 +231,26 @@ export function criarCena(
   /** Leva a câmera sem tirar do lugar o ponto do globo que está debaixo do mouse. */
   function aproximar(nova: number) {
     const { width, height } = tela.getBoundingClientRect()
-    if (destino < vista.distancia && ponteiro && !arrasto && width && height) {
+    if (ancorado && ponteiro && !arrasto && width && height) {
       const meio = Math.tan(camera.fov * GRAU / 2)
       const x = (ponteiro.x / width * 2 - 1) * meio * camera.aspect
       const y = (1 - ponteiro.y / height * 2) * meio
       ;({ lat, lon } = ancorar(lat, lon, distancia, nova, x, y))
     }
     distancia = nova
+    // De volta à vista normal, a roda solta o globo e o giro automático recomeça.
+    if (destino === vista.distancia && Math.abs(distancia - destino) < 0.002) {
+      distancia = destino
+      ancorado = false
+    }
+  }
+
+  /** Desfaz a ampliação e devolve o globo à vista de origem; sem animação, de uma vez. */
+  function voltar() {
+    destino = vista.distancia
+    solta = 0
+    ancorado = false
+    if (parado) { lat = vista.lat; lon = vista.lon; distancia = vista.distancia }
   }
 
   function apontar() {
@@ -274,7 +288,7 @@ export function criarCena(
     const suave = 1 - Math.exp(-dt * 2.2)
     solta = Math.max(0, solta - dt)
     // Ampliado, o globo fica parado: quem chegou perto quer olhar aquele lugar.
-    if (!arrasto && solta === 0 && destino === vista.distancia) {
+    if (!arrasto && solta === 0 && !ancorado) {
       if (ritmo === "rodando") velocidade += (55 - velocidade) * suave
       else if (chegando || ritmo === "pronto") {
         // Volta para o país e fica balançando de leve em volta dele.
@@ -348,16 +362,13 @@ export function criarCena(
     e.preventDefault()
     ponteiro = noQuadro(e)
     destino = novo
+    ancorado = true
     pressa = 8
     velocidade = 0
     chegando = false
     if (parado) { aproximar(destino); desenhar() }
   }
-  const aoDobrar = () => {
-    destino = vista.distancia
-    solta = 0
-    if (parado) { lat = vista.lat; lon = vista.lon; aproximar(destino); desenhar() }
-  }
+  const aoDobrar = () => { voltar(); pedir() }
   const aoPerder = (e: Event) => { e.preventDefault(); aoFalhar() }
   tela.addEventListener("pointerdown", aoDescer)
   tela.addEventListener("pointermove", aoMover)
@@ -393,7 +404,7 @@ export function criarCena(
 
   return {
     definirCores(novas: Cores) { cores = novas; pintar(); if (parado) desenhar() },
-    definirRitmo(novo: Ritmo) { ritmo = novo; solta = 0; destino = vista.distancia; if (novo !== "ocioso") chegando = false; pedir() },
+    definirRitmo(novo: Ritmo) { ritmo = novo; voltar(); if (novo !== "ocioso") chegando = false; pedir() },
     definirEmpresas(novas: Ponto[], ligacoes: Ligacao[], daCarteira: boolean) {
       empresas = novas
       escolhidas = daCarteira
