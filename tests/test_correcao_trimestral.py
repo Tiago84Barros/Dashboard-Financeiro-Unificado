@@ -353,6 +353,22 @@ def test_correcao_do_proprio_codigo_atual_prevalece(banco):
     assert _oficial(banco, "BBBB3") == 8
 
 
+def test_entre_codigos_antigos_vale_a_correcao_mais_recente(banco):
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        ct.aplicar(c, "l1", [_item(1, 3, 50.75, {"net_income": 42})])
+        c.execute(text("UPDATE market.income_statements SET ticker = 'BBBB3'"))
+        ct.aplicar(c, "l2", [{**_item(1, 3, 42, {"net_income": 40}), "ticker": "BBBB3"}])
+        c.execute(text("UPDATE market.income_statements SET ticker = 'CCCC3'"))
+        _trocas(c, ("AAAA3", "BBBB3"), ("BBBB3", "CCCC3"))
+    assert _oficial(banco, "CCCC3") == 40
+    # desfeita a segunda, volta a valer a primeira
+    with banco.begin() as c:
+        c.execute(text("UPDATE market.correcao_trimestral SET revertido_em = "
+                       "CURRENT_TIMESTAMP WHERE lote = 'l2'"))
+    assert _oficial(banco, "CCCC3") == 42
+
+
 def test_falha_ao_ler_as_trocas_tambem_impede_a_gravacao(banco):
     with banco.begin() as c:
         ct.criar_tabela(c)

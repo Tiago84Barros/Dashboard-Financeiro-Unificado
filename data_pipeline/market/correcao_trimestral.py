@@ -92,9 +92,9 @@ def _existe(conn) -> bool:
 def carregar(engine) -> dict:
     """``(ticker, ano, trimestre) -> {"errado", "oficial"}`` das correções de
     lucro em vigor. A do código antigo vale também no atual, salvo se o atual
-    tiver a sua. Base sem a tabela devolve ``{}``; falha de leitura (das
-    correções ou das trocas de código) devolve ``NAO_CARREGADAS``, para ninguém
-    gravar o número errado por engano."""
+    tiver a sua; entre vários antigos, vale a mais recente. Base sem a tabela
+    devolve ``{}``; falha de leitura (das correções ou das trocas de código)
+    devolve ``NAO_CARREGADAS``, para ninguém gravar o número errado por engano."""
     try:
         with engine.connect() as conn:
             if not _existe(conn):
@@ -110,9 +110,11 @@ def carregar(engine) -> dict:
         return NAO_CARREGADAS
     mapa = {(r[0], int(r[1]), int(r[2])): {"errado": r[3], "oficial": r[4]}
             for r in rows}
-    for (tk, ano, tri), c in list(mapa.items()):
+    # da mais recente para a mais antiga: entre códigos antigos vale a última
+    for tk, ano, tri, errado, oficial in reversed(rows):
         if tk in trocas:
-            mapa.setdefault((trocas[tk], ano, tri), c)
+            mapa.setdefault((trocas[tk], int(ano), int(tri)),
+                            {"errado": errado, "oficial": oficial})
     return mapa
 
 
