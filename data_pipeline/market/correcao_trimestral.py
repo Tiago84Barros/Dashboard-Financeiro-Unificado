@@ -11,10 +11,12 @@ Dois defeitos distintos chegavam a ``market.income_statements``:
   original. Toda escrita consulta a tabela e vale o oficial, qualquer que seja
   o número da brapi: o mesmo payload já rendeu dois valores errados diferentes
   conforme a versão da normalização, então "mudou" não quer dizer "consertou".
-  Número novo sai no log; para adotar o dela, ``reverter`` o lote.
+  Número novo sai no log; para adotar o dela, ``reverter`` o lote. Sem
+  conseguir ler a tabela (``NAO_CARREGADAS``), nenhuma demonstração é gravada.
 
 Só ``aplicar``/``reverter`` alteram o histórico, sempre na transação de quem
 chama. A rotina diária nunca as executa: mover histórico pede uma pessoa.
+Lotes que tocam a mesma coluna são revertidos do mais novo para o mais antigo.
 """
 from __future__ import annotations
 
@@ -42,6 +44,10 @@ MESMA_SERIE = frozenset({("BRIT3", "BRST3")})
 #: é fechada.
 CAMPOS = ("revenue", "gross_profit", "ebit", "ebitda", "net_income", "eps",
           "raw_payload_id")
+
+#: ``carregar`` falhou: não se sabe quais trimestres têm correção. É diferente
+#: de ``{}`` (nenhuma correção) e se compara por identidade.
+NAO_CARREGADAS = object()
 
 _DDL = f"""
 CREATE TABLE IF NOT EXISTS {TABELA} (
@@ -80,7 +86,8 @@ def _existe(conn) -> bool:
 
 def carregar(engine) -> dict:
     """``(ticker, ano, trimestre) -> {"errado", "oficial"}`` das correções de
-    lucro em vigor. Base sem a tabela devolve ``{}``."""
+    lucro em vigor. Base sem a tabela devolve ``{}``; falha de leitura
+    devolve ``NAO_CARREGADAS``, para ninguém gravar o número errado por engano."""
     try:
         with engine.connect() as conn:
             if not _existe(conn):
@@ -89,9 +96,10 @@ def carregar(engine) -> dict:
                 f"SELECT ticker, year, quarter, errado, oficial FROM {TABELA} "
                 "WHERE revertido_em IS NULL AND motivo = :m ORDER BY id"),
                 {"m": MOTIVO_LUCRO}).fetchall()
-    except Exception as erro:  # noqa: BLE001 - a ingestão não para por isto
-        logger.warning("correções trimestrais não carregadas: %s", erro)
-        return {}
+    except Exception as erro:  # noqa: BLE001 - quem grava decide pelo sentinela
+        logger.error("correções trimestrais não carregadas; demonstrações não "
+                     "serão gravadas: %s", erro)
+        return NAO_CARREGADAS
     return {(r[0], int(r[1]), int(r[2])): {"errado": r[3], "oficial": r[4]}
             for r in rows}
 
@@ -99,6 +107,11 @@ def carregar(engine) -> dict:
 def _igual(a, b) -> bool:
     """Mesmo valor; nulo e zero contam como o mesmo "sem lucro" da brapi."""
     return math.isclose(float(a or 0), float(b or 0), rel_tol=1e-9, abs_tol=0.5)
+
+
+def _mesmo(a, b) -> bool:
+    """Como ``_igual``, mas ausente e zero são valores diferentes."""
+    return (a is None) == (b is None) and _igual(a, b)
 
 
 def corrigir_lucros(linhas, correcoes: dict | None) -> int:
@@ -109,7 +122,7 @@ def corrigir_lucros(linhas, correcoes: dict | None) -> int:
         if not correcoes or r.get("period") != "quarterly":
             continue
         c = correcoes.get((r.get("ticker"), r.get("year"), r.get("quarter")))
-        if not c or _igual(r.get("net_income"), c["oficial"]):
+        if not c or _mesmo(r.get("net_income"), c["oficial"]):
             continue
         if not _igual(r.get("net_income"), c["errado"]):
             logger.warning("%s %sT%s: a brapi mandou %s; mantido o oficial %s",
@@ -123,8 +136,14 @@ def corrigir_lucros(linhas, correcoes: dict | None) -> int:
 def preparar(data: dict, tk: str, alias_sym: str | None, novo: str | None,
              cvm_map: dict | None, correcoes: dict | None) -> bool:
     """Passo comum às três escritas de demonstrações, depois do
-    ``_reconcile_ticker``. Devolve True quando o payload é de outra companhia
-    (e as demonstrações foram descartadas)."""
+    ``_reconcile_ticker``. Devolve True quando as demonstrações foram
+    descartadas: payload de outra companhia ou correções não carregadas."""
+    if correcoes is NAO_CARREGADAS:
+        logger.error("%s: demonstrações não gravadas, correções oficiais "
+                     "indisponíveis", tk)
+        for t in _DEMONSTRACOES:
+            data[t] = []
+        return True
     if companhia_alheia(tk, alias_sym, novo, cvm_map):
         logger.warning("%s: a brapi devolveu %s, outra companhia na CVM; "
                        "demonstrações descartadas", tk, alias_sym)
@@ -180,13 +199,26 @@ def aplicar(conn, lote: str, linhas: list[dict]) -> int:
 
 def reverter(conn, lote: str) -> dict:
     """Devolve a cada coluna corrigida o valor original. Coluna que a ingestão
-    já trocou por um número novo fica como está (``mantidas``)."""
+    já trocou por um número novo fica como está (``mantidas``). Recusa o lote
+    coberto por outro mais novo ainda em vigor: o original do mais novo é o valor
+    deste, e revertê-lo depois traria de volta um número já desfeito."""
     rows = conn.execute(text(
         f"SELECT id, (linha->>'id')::bigint, novo FROM {TABELA} "
         "WHERE lote = :l AND revertido_em IS NULL ORDER BY id FOR UPDATE"),
         {"l": lote}).fetchall()
     if not rows:
         raise ValueError(f"lote {lote} desconhecido ou já revertido")
+    por_cima = conn.execute(text(
+        f"SELECT DISTINCT n.lote FROM {TABELA} v JOIN {TABELA} n "
+        "ON n.id > v.id AND n.lote <> v.lote AND n.revertido_em IS NULL "
+        "AND n.linha->>'id' = v.linha->>'id' "
+        "WHERE v.lote = :l AND v.revertido_em IS NULL AND EXISTS ("
+        "SELECT 1 FROM jsonb_object_keys(v.novo) k "
+        "JOIN jsonb_object_keys(n.novo) m ON m = k) ORDER BY 1"),
+        {"l": lote}).scalars().all()
+    if por_cima:
+        raise ValueError(f"lote {lote} coberto por outro mais novo; reverta antes: "
+                         + ", ".join(por_cima))
     prog = {"linhas": len(rows), "colunas": 0, "mantidas": 0}
     for cid, sid, novo in rows:
         for c in (json.loads(novo) if isinstance(novo, str) else novo):

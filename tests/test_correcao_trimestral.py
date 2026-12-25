@@ -77,6 +77,14 @@ def test_vale_o_oficial_qualquer_que_seja_o_numero_da_brapi(chega):
     assert linhas[0]["net_income"] == 42
 
 
+@pytest.mark.parametrize("chega,oficial", [(0, None), (None, 0)])
+def test_ausente_e_zero_nao_sao_o_mesmo_oficial(chega, oficial):
+    linhas = [_linha(chega)]
+    ct.corrigir_lucros(linhas, {("AAAA3", 2020, 3): {"errado": 50, "oficial": oficial}})
+    assert linhas[0]["net_income"] == oficial
+    assert (linhas[0]["net_income"] is None) == (oficial is None)
+
+
 def test_numero_novo_da_brapi_e_avisado(caplog):
     c = {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}}
     ct.corrigir_lucros([_linha(50), _linha(42)], c)
@@ -139,7 +147,10 @@ def _data(sym):
             "balance_sheets": [dict(base)], "cash_flow_statements": [dict(base)]}
 
 
-def _rodar(monkeypatch, caminho, sym):
+_CORRECOES = {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}}
+
+
+def _rodar(monkeypatch, caminho, sym, correcoes=_CORRECOES, erros=0):
     quote = {"symbol": sym}
     linha = (("AAAA3", "AAAA3", 9, quote) if caminho == "demonstracoes"
              else ("AAAA3", 9, {"results": [quote]}))
@@ -149,7 +160,6 @@ def _rodar(monkeypatch, caminho, sym):
     def _upsert(c, t, rows):
         gravado.setdefault(t, []).extend(rows or [])
         return len(rows or [])
-    correcoes = {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}}
     monkeypatch.setattr(ig, "_engine", lambda: engine)
     monkeypatch.setattr(ig, "_carregar_trocas", lambda e: {})
     monkeypatch.setattr(ig.correcao, "carregar", lambda e: correcoes)
@@ -167,10 +177,10 @@ def _rodar(monkeypatch, caminho, sym):
                          prog=ig._new_progress(), trocas={}, correcoes=correcoes)
     elif caminho == "renormalize":
         prog = ig.renormalize()
-        assert prog["erros"] == 0
+        assert prog["erros"] == erros
     else:
         prog = ig.renormalize_demonstracoes()
-        assert prog["erros"] == 0
+        assert prog["erros"] == erros
     return gravado
 
 
@@ -188,6 +198,20 @@ def test_outra_companhia_nao_grava_demonstracao(monkeypatch, caminho):
 def test_valor_corrigido_sobrevive_a_regravacao(monkeypatch, caminho):
     g = _rodar(monkeypatch, caminho, "AAAA3")
     assert [r["net_income"] for r in g["income_statements"]] == [42]
+
+
+def test_falha_ao_ler_as_correcoes_nao_e_ausencia_de_correcao():
+    class _Fora:
+        def connect(self):
+            raise RuntimeError("banco fora do ar")
+    assert ct.carregar(_Fora()) is ct.NAO_CARREGADAS
+
+
+@pytest.mark.parametrize("caminho", CAMINHOS)
+def test_sem_ler_as_correcoes_nenhuma_demonstracao_e_gravada(monkeypatch, caminho):
+    g = _rodar(monkeypatch, caminho, "AAAA3", ct.NAO_CARREGADAS, erros=-1)
+    for t in ("income_statements", "balance_sheets", "cash_flow_statements"):
+        assert g.get(t, []) == []
 
 
 # ── aplicar e reverter, num banco descartável ───────────────────────────────
@@ -262,3 +286,26 @@ def test_linha_que_mudou_desde_a_medicao_aborta_o_lote_inteiro(banco):
         ct.aplicar(c, "l1", [_item(1, 3, 50.75, {"net_income": 1}),
                              _item(2, 4, 999, {"net_income": 1})])
     assert _lucros(banco) == [50.75, 0]
+
+
+def test_reverter_lote_coberto_por_outro_mais_novo_e_recusado(banco):
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        ct.aplicar(c, "a", [_item(1, 3, 50.75, {"net_income": 42})])
+        ct.aplicar(c, "b", [_item(1, 3, 42, {"net_income": 40})])
+    with pytest.raises(ValueError, match="b"), banco.begin() as c:
+        ct.reverter(c, "a")
+    assert _lucros(banco) == [40, 0]
+    for lote in ("b", "a"):
+        with banco.begin() as c:
+            ct.reverter(c, lote)
+    assert _lucros(banco) == [50.75, 0]
+
+
+def test_reverter_lote_antigo_sem_sobreposicao_continua_livre(banco):
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        ct.aplicar(c, "a", [_item(1, 3, 50.75, {"net_income": 42})])
+        ct.aplicar(c, "b", [_item(2, 4, 0, {"net_income": 5})])
+        ct.reverter(c, "a")
+    assert _lucros(banco) == [50.75, 5]

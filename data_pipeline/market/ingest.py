@@ -815,6 +815,9 @@ def renormalize(tickers: list[str] | None = None, limit: int | None = None) -> d
         composicoes = _composicoes_mais_novas(conn, params.get("tks"))
     trocas = _carregar_trocas(engine)
     correcoes = correcao.carregar(engine)
+    if correcoes is correcao.NAO_CARREGADAS:
+        prog["erros"] = -1
+        return prog
     if limit:
         rows = rows[:limit]
 
@@ -940,6 +943,8 @@ def renormalize_demonstracoes(tickers: list[str] | None = None,
     repo.reset_db_cols_cache()
     trocas = _carregar_trocas(engine)
     correcoes = correcao.carregar(engine)
+    if correcoes is correcao.NAO_CARREGADAS:
+        return {**prog, "erros": -1}
     params: dict = {"trocas": json.dumps(trocas)}
     filtro = ""
     if tickers:
