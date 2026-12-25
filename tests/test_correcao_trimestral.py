@@ -311,6 +311,29 @@ def test_reverter_lote_antigo_sem_sobreposicao_continua_livre(banco):
     assert _lucros(banco) == [50.75, 5]
 
 
+def test_reverter_recusa_lote_cuja_linha_a_troca_de_codigo_apagou(banco):
+    """Dois códigos com o mesmo trimestre: a unificação apaga a linha do antigo,
+    que é a corrigida. Desfazer a correção ali não tocaria linha nenhuma."""
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        ct.aplicar(c, "a", [_item(1, 3, 50.75, {"net_income": 42})])
+        c.exec_driver_sql("""INSERT INTO market.income_statements
+            (ticker, period, year, quarter, revenue, net_income, raw_payload_id)
+            VALUES ('BBBB3','quarterly',2020,3,100.25,42,8)""")
+        c.exec_driver_sql("CREATE TABLE guardada AS "
+                          "SELECT * FROM market.income_statements WHERE id = 1")
+        c.exec_driver_sql("DELETE FROM market.income_statements WHERE id = 1")
+    with pytest.raises(ValueError, match="AAAA3 2020T3"):
+        with banco.begin() as c:
+            ct.reverter(c, "a")
+    assert _oficial(banco, "AAAA3") == 42  # o lote segue em vigor
+    # desfeita a troca de código, a linha volta com o mesmo id e a reversão vale
+    with banco.begin() as c:
+        c.exec_driver_sql("INSERT INTO market.income_statements SELECT * FROM guardada")
+        ct.reverter(c, "a")
+    assert _lucros(banco)[0] == 50.75
+
+
 # ── D: a correção acompanha a companhia na troca de código ──────────────────
 
 def _trocas(c, *pares):

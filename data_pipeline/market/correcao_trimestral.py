@@ -219,7 +219,10 @@ def reverter(conn, lote: str) -> dict:
     """Devolve a cada coluna corrigida o valor original. Coluna que a ingestão
     já trocou por um número novo fica como está (``mantidas``). Recusa o lote
     coberto por outro mais novo ainda em vigor: o original do mais novo é o valor
-    deste, e revertê-lo depois traria de volta um número já desfeito."""
+    deste, e revertê-lo depois traria de volta um número já desfeito. Recusa
+    também o lote com linha que não existe mais (a troca de código apaga a do
+    código antigo quando os dois têm o mesmo trimestre): a linha que ficou
+    seguiria corrigida e o lote sairia como revertido."""
     rows = conn.execute(text(
         f"SELECT id, (linha->>'id')::bigint, novo FROM {TABELA} "
         "WHERE lote = :l AND revertido_em IS NULL ORDER BY id FOR UPDATE"),
@@ -237,6 +240,16 @@ def reverter(conn, lote: str) -> dict:
     if por_cima:
         raise ValueError(f"lote {lote} coberto por outro mais novo; reverta antes: "
                          + ", ".join(por_cima))
+    sumidas = conn.execute(text(
+        "SELECT v.linha->>'ticker' || ' ' || (v.linha->>'year') || 'T' || "
+        f"(v.linha->>'quarter') FROM {TABELA} v "
+        "WHERE v.lote = :l AND v.revertido_em IS NULL AND NOT EXISTS ("
+        f"SELECT 1 FROM {_ALVO} s WHERE s.id = (v.linha->>'id')::bigint) "
+        "ORDER BY 1"), {"l": lote}).scalars().all()
+    if sumidas:
+        raise ValueError(
+            f"lote {lote}: {len(sumidas)} linha(s) corrigida(s) não existem mais; se "
+            "foi troca de código, reverta antes a troca: " + ", ".join(sumidas[:10]))
     prog = {"linhas": len(rows), "colunas": 0, "mantidas": 0}
     for cid, sid, novo in rows:
         for c in (json.loads(novo) if isinstance(novo, str) else novo):
