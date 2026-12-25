@@ -53,6 +53,7 @@ def _prepara(monkeypatch, comportamento):
     monkeypatch.setattr(ingest.repo, "schema_exists", lambda c: True)
     monkeypatch.setattr(ingest.repo, "load_cvm_to_ticker", lambda c: {})
     monkeypatch.setattr(ingest, "_carregar_trocas", lambda e: {})
+    monkeypatch.setattr(ingest.correcao, "carregar", lambda e: {})
     monkeypatch.setattr(ingest, "ingest_ticker", falso_ingest_ticker)
     monkeypatch.setattr(ingest.sched, "sleep_jittered", lambda **k: None)
     monkeypatch.delenv("MARKET_MAX_BLOCKS", raising=False)

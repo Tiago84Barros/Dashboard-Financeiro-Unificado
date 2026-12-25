@@ -398,7 +398,7 @@ def _run(engine, tickers: list[str], *, range_: str, full: bool,
             prog["ecos_dividendos"] = eco["linhas_eco"]
     except Exception as exc:
         logger.warning("%s: checagem de ecos de dividendos falhou: %s", batch_label, exc)
-    if prog.get("bloqueio_brapi"):
+    if prog.get("bloqueio_brapi") or correcoes is correcao.NAO_CARREGADAS:
         prog["erros"] = -1  # exit 1 no runner; o que já foi coletado foi gravado acima
     logger.info("market/%s: %s", batch_label, prog)
     return prog
@@ -431,6 +431,10 @@ def bootstrap(tickers: list[str] | None = None, source: str = "setores",
         cvm_map = repo.load_cvm_to_ticker(conn)
     trocas = _carregar_trocas(engine)
     correcoes = correcao.carregar(engine)
+    if correcoes is correcao.NAO_CARREGADAS:
+        # sem demonstrações, marcar "ok" tiraria o ticker da fila sem o histórico
+        return {**prog, "erros": -1, "restantes": None,
+                "msg": "correções trimestrais ilegíveis; nenhum ticker marcado"}
     # código substituído não conta como pendente: nunca seria baixado
     universe = [t for t in universe if t not in trocas]
     pending = [t for t in universe if t not in done]
@@ -591,6 +595,9 @@ def validate(tickers: list[str], persist: bool = True) -> dict:
     correcoes = correcao.carregar(engine) if schema_ok else {}
     report["schema_market"] = schema_ok
     do_persist = persist and schema_ok
+    if do_persist and correcoes is correcao.NAO_CARREGADAS:
+        report["erro"] = "correções trimestrais ilegíveis; nada foi gravado"
+        do_persist = False
 
     for tk in tickers:
         tk = tk.upper().replace(".SA", "")

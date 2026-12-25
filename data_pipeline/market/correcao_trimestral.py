@@ -13,6 +13,9 @@ Dois defeitos distintos chegavam a ``market.income_statements``:
   conforme a versão da normalização, então "mudou" não quer dizer "consertou".
   Número novo sai no log; para adotar o dela, ``reverter`` o lote. Sem
   conseguir ler a tabela (``NAO_CARREGADAS``), nenhuma demonstração é gravada.
+  A correção acompanha a companhia na troca de código: o código atual é
+  resolvido na leitura, por ``market.ticker_alias``; desfeita a troca, volta só
+  ao código antigo.
 
 Só ``aplicar``/``reverter`` alteram o histórico, sempre na transação de quem
 chama. A rotina diária nunca as executa: mover histórico pede uma pessoa.
@@ -25,6 +28,8 @@ import logging
 import math
 
 from sqlalchemy import text
+
+from data_pipeline.market.troca_codigo import ler_trocas
 
 logger = logging.getLogger(__name__)
 
@@ -86,8 +91,10 @@ def _existe(conn) -> bool:
 
 def carregar(engine) -> dict:
     """``(ticker, ano, trimestre) -> {"errado", "oficial"}`` das correções de
-    lucro em vigor. Base sem a tabela devolve ``{}``; falha de leitura
-    devolve ``NAO_CARREGADAS``, para ninguém gravar o número errado por engano."""
+    lucro em vigor. A do código antigo vale também no atual, salvo se o atual
+    tiver a sua. Base sem a tabela devolve ``{}``; falha de leitura (das
+    correções ou das trocas de código) devolve ``NAO_CARREGADAS``, para ninguém
+    gravar o número errado por engano."""
     try:
         with engine.connect() as conn:
             if not _existe(conn):
@@ -96,12 +103,17 @@ def carregar(engine) -> dict:
                 f"SELECT ticker, year, quarter, errado, oficial FROM {TABELA} "
                 "WHERE revertido_em IS NULL AND motivo = :m ORDER BY id"),
                 {"m": MOTIVO_LUCRO}).fetchall()
+            trocas = ler_trocas(conn)
     except Exception as erro:  # noqa: BLE001 - quem grava decide pelo sentinela
         logger.error("correções trimestrais não carregadas; demonstrações não "
                      "serão gravadas: %s", erro)
         return NAO_CARREGADAS
-    return {(r[0], int(r[1]), int(r[2])): {"errado": r[3], "oficial": r[4]}
+    mapa = {(r[0], int(r[1]), int(r[2])): {"errado": r[3], "oficial": r[4]}
             for r in rows}
+    for (tk, ano, tri), c in list(mapa.items()):
+        if tk in trocas:
+            mapa.setdefault((trocas[tk], ano, tri), c)
+    return mapa
 
 
 def _igual(a, b) -> bool:
@@ -150,6 +162,10 @@ def preparar(data: dict, tk: str, alias_sym: str | None, novo: str | None,
         for t in _DEMONSTRACOES:
             data[t] = []
         return True
+    if novo and correcoes:
+        # troca ainda pendente: as linhas já vêm no código novo, a correção não
+        correcoes = {**{(novo, ano, tri): c for (cod, ano, tri), c
+                        in correcoes.items() if cod == tk}, **correcoes}
     corrigir_lucros(data.get("income_statements"), correcoes)
     return False
 

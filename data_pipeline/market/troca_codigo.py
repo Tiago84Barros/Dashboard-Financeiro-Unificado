@@ -87,29 +87,35 @@ _ESTADO = (("market.assets", "ticker IN (:a, :n)"),
            ("public.setores", f"{_TK_SETORES} IN (:a, :n)"))
 
 
-def carregar_trocas(conn) -> dict[str, str]:
-    """{antigo: atual} das trocas gravadas com ``MOTIVO_TROCA``.
+def ler_trocas(conn) -> dict[str, str]:
+    """{antigo: atual} das trocas gravadas com ``MOTIVO_TROCA``; falha de
+    leitura sobe, para quem não pode confundir falha com "nenhuma troca".
 
     Só o que está no banco — ``PARES_CONHECIDOS`` fica de fora: pular um
     código antigo que ainda não foi unificado deixaria o histórico dele
     parado. Sem a tabela, ``{}``.
     """
-    try:
-        if not conn.execute(text(
-                "SELECT to_regclass('market.ticker_alias') IS NOT NULL")).scalar():
-            return {}
-        rows = conn.execute(text(
-            "SELECT brapi_symbol, b3_ticker FROM market.ticker_alias WHERE motivo = :m"),
-            {"m": MOTIVO_TROCA}).fetchall()
-    except Exception as exc:
-        logger.warning("trocas de código: market.ticker_alias ilegível: %s", exc)
+    if not conn.execute(text(
+            "SELECT to_regclass('market.ticker_alias') IS NOT NULL")).scalar():
         return {}
+    rows = conn.execute(text(
+        "SELECT brapi_symbol, b3_ticker FROM market.ticker_alias WHERE motivo = :m"),
+        {"m": MOTIVO_TROCA}).fetchall()
     mapa = {}
     for s, b in rows:
         s, b = normalizar(s), normalizar(b)
         if s and b and s != b and mesma_classe(s, b):
             mapa[s] = b
     return fechar_cadeias(mapa)
+
+
+def carregar_trocas(conn) -> dict[str, str]:
+    """``ler_trocas`` tolerante: tabela ilegível vira aviso no log e ``{}``."""
+    try:
+        return ler_trocas(conn)
+    except Exception as exc:
+        logger.warning("trocas de código: market.ticker_alias ilegível: %s", exc)
+        return {}
 
 
 def mesma_companhia(conn, cvm_map: dict | None, a: str, b: str) -> bool:

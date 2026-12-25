@@ -309,3 +309,113 @@ def test_reverter_lote_antigo_sem_sobreposicao_continua_livre(banco):
         ct.aplicar(c, "b", [_item(2, 4, 0, {"net_income": 5})])
         ct.reverter(c, "a")
     assert _lucros(banco) == [50.75, 5]
+
+
+# ── D: a correção acompanha a companhia na troca de código ──────────────────
+
+def _trocas(c, *pares):
+    from data_pipeline.market.troca_codigo import MOTIVO_TROCA
+    c.exec_driver_sql("CREATE TABLE IF NOT EXISTS market.ticker_alias "
+                      "(brapi_symbol text, b3_ticker text, motivo text)")
+    for antigo, novo in pares:
+        c.execute(text("INSERT INTO market.ticker_alias VALUES (:a, :n, :m)"),
+                  {"a": antigo, "n": novo, "m": MOTIVO_TROCA})
+
+
+def _oficial(eng, tk):
+    c = ct.carregar(eng).get((tk, 2020, 3))
+    return None if c is None else float(c["oficial"])
+
+
+def test_correcao_vale_no_codigo_atual_mesmo_em_cadeia_e_desfaz_com_a_troca(banco):
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        ct.aplicar(c, "l1", [_item(1, 3, 50.75, {"net_income": 42})])
+        _trocas(c, ("AAAA3", "BBBB3"), ("BBBB3", "CCCC3"))
+        c.execute(text("UPDATE market.income_statements SET ticker = 'CCCC3'"))
+    assert _oficial(banco, "CCCC3") == 42
+    assert _oficial(banco, "AAAA3") == 42
+    with banco.begin() as c:
+        c.execute(text("DELETE FROM market.ticker_alias"))
+    assert _oficial(banco, "CCCC3") is None
+    assert _oficial(banco, "AAAA3") == 42
+
+
+def test_correcao_do_proprio_codigo_atual_prevalece(banco):
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        # a do código atual é a mais antiga: quem decide não é a ordem
+        c.execute(text("INSERT INTO market.income_statements (ticker, period, year, "
+                       "quarter, net_income) VALUES ('BBBB3','quarterly',2020,3,9)"))
+        ct.aplicar(c, "l1", [{**_item(3, 3, 9, {"net_income": 8}), "ticker": "BBBB3"}])
+        ct.aplicar(c, "l2", [_item(1, 3, 50.75, {"net_income": 42})])
+        _trocas(c, ("AAAA3", "BBBB3"))
+    assert _oficial(banco, "BBBB3") == 8
+
+
+def test_falha_ao_ler_as_trocas_tambem_impede_a_gravacao(banco):
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        ct.aplicar(c, "l1", [_item(1, 3, 50.75, {"net_income": 42})])
+        c.exec_driver_sql("CREATE TABLE market.ticker_alias (outra_coluna text)")
+    assert ct.carregar(banco) is ct.NAO_CARREGADAS
+
+
+@pytest.mark.parametrize("extra,esperado", [
+    ({}, 42), ({("BBBB3", 2020, 3): {"errado": 50, "oficial": 8}}, 8)])
+def test_troca_ainda_pendente_usa_a_correcao_do_codigo_antigo(extra, esperado):
+    correcoes = {**_CORRECOES, **extra}
+    antes = dict(correcoes)
+    linha = {**_linha(50), "ticker": "BBBB3"}      # já reetiquetada
+    ct.preparar({"income_statements": [linha]}, "AAAA3", "BBBB3", "BBBB3",
+                CVM, correcoes)
+    assert linha["net_income"] == esperado
+    assert correcoes == antes
+
+
+# ── E: sem as correções, ninguém declara o trabalho concluído ───────────────
+
+def _sem_correcoes(monkeypatch):
+    chamados = {"ingest": [], "marcados": []}
+    monkeypatch.setattr(ig, "_engine", lambda: _Engine(_Conn([])))
+    monkeypatch.setattr(ig, "_carregar_trocas", lambda e: {})
+    monkeypatch.setattr(ig.correcao, "carregar", lambda e: ct.NAO_CARREGADAS)
+    monkeypatch.setattr(ig.repo, "reset_db_cols_cache", lambda: None)
+    monkeypatch.setattr(ig.repo, "schema_exists", lambda c: True)
+    monkeypatch.setattr(ig.repo, "load_cvm_to_ticker", lambda c: {})
+    monkeypatch.setattr(ig, "_ensure_bootstrap_state", lambda c: None)
+    monkeypatch.setattr(ig, "_bootstrap_done", lambda c: set())
+    monkeypatch.setattr(ig, "_carteira_tickers", lambda c: set())
+    monkeypatch.setattr(ig.sched, "sleep_jittered", lambda **k: None)
+    monkeypatch.setattr(ig, "_mark_bootstrap",
+                        lambda e, tk, *a: chamados["marcados"].append(tk))
+    monkeypatch.setattr(ig, "ingest_ticker",
+                        lambda e, tk, **k: chamados["ingest"].append(tk))
+    return chamados
+
+
+def test_bootstrap_sem_correcoes_deixa_os_tickers_pendentes(monkeypatch):
+    chamados = _sem_correcoes(monkeypatch)
+    prog = ig.bootstrap(["AAAA3"])
+    assert chamados == {"ingest": [], "marcados": []}
+    assert prog["erros"] == -1 and prog["restantes"] is None
+
+
+def test_rotina_sem_correcoes_grava_o_resto_e_sai_com_erro(monkeypatch):
+    chamados = _sem_correcoes(monkeypatch)
+    prog = ig._run(_Engine(_Conn([])), ["AAAA3"], range_="1mo", full=False,
+                   batch_label="teste", delay=0)
+    assert chamados["ingest"] == ["AAAA3"]
+    assert prog["erros"] == -1
+
+
+def test_validacao_sem_correcoes_nao_diz_que_gravou(monkeypatch):
+    chamados = _sem_correcoes(monkeypatch)
+    monkeypatch.setattr(ig.brapi, "fetch_quote_full", lambda t: {"symbol": t})
+    monkeypatch.setattr(ig.nz, "normalize_all", lambda q: {k: [] for k in (
+        "companies", "historical_prices", "income_statements", "balance_sheets",
+        "cash_flow_statements", "dividends", "calculated_metrics")})
+    monkeypatch.setattr(ig.repo, "market_table_stats", lambda c: {})
+    report = ig.validate(["AAAA3"], persist=True)
+    assert chamados["ingest"] == []
+    assert report["persistido"] is False and report["erro"]
