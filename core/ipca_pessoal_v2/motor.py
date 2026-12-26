@@ -19,6 +19,68 @@ from core.ipca_pessoal_v2.catalogo import CatalogoIpca
 from core.ipca_pessoal_v2.snapshot import SnapshotPessoal
 
 
+def _fracao_peso_grupo(valor: object) -> Fraction:
+    if isinstance(valor, bool):
+        raise ValueError("Peso de grupo inválido")
+    try:
+        peso = Fraction(str(valor))
+    except (TypeError, ValueError, ZeroDivisionError) as exc:
+        raise ValueError(f"Peso de grupo inválido: {valor!r}") from exc
+    if peso < 0:
+        raise ValueError("Peso de grupo não pode ser negativo")
+    return peso
+
+
+def distribuir_pesos_grupo_para_subitens(
+    pesos_grupo_editados: Dict[str, object], catalogo: CatalogoIpca
+) -> Dict[str, Fraction]:
+    """Distribui pesos dos grupos pelos subitens na proporção oficial.
+
+    Um grupo zerado não deixa resíduos: seus subitens saem da cesta. Os grupos
+    positivos são renormalizados entre si e, dentro de cada grupo, somente os
+    pesos oficiais de suas folhas definem a divisão.
+    """
+    if not pesos_grupo_editados:
+        raise ValueError("Informe ao menos um peso de grupo positivo")
+    competencia = catalogo.competencias()[-1]
+    editados = {str(grupo): _fracao_peso_grupo(valor)
+                 for grupo, valor in pesos_grupo_editados.items()}
+    soma_grupos = sum(editados.values())
+    if soma_grupos <= 0:
+        raise ValueError("Informe ao menos um peso de grupo positivo")
+    folhas_por_grupo: Dict[str, list] = {grupo: [] for grupo in editados}
+    for folha in catalogo.folhas(competencia):
+        atual = folha
+        while getattr(atual, "pai", None):
+            pai = catalogo.item(competencia, atual.pai)
+            if pai is None:
+                break
+            atual = pai
+            if getattr(atual, "nome", None) in folhas_por_grupo:
+                folhas_por_grupo[atual.nome].append(folha)
+                break
+    finais: Dict[str, Fraction] = {}
+    for grupo, peso_editado in editados.items():
+        if peso_editado == 0:
+            continue
+        folhas = folhas_por_grupo[grupo]
+        if not folhas:
+            raise ValueError(f"Grupo sem subitens oficiais no catálogo: {grupo}")
+        oficiais: Dict[str, Fraction] = {}
+        for folha in folhas:
+            bruto = getattr(folha, "peso_pct", None)
+            if bruto is None:
+                raise ValueError(f"Subitem sem peso oficial: {folha.codigo}")
+            oficiais[folha.codigo] = Fraction(str(bruto))
+        soma_oficial = sum(oficiais.values())
+        if soma_oficial <= 0:
+            raise ValueError(f"Grupo sem peso oficial positivo: {grupo}")
+        peso_normalizado = peso_editado / soma_grupos
+        for codigo, oficial in oficiais.items():
+            finais[codigo] = peso_normalizado * oficial / soma_oficial
+    return finais
+
+
 @dataclass(frozen=True)
 class PontoLaspeyres:
     """Resultado do cálculo para uma competência."""
