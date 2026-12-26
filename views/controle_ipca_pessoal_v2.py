@@ -9,7 +9,6 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from core.ipca_pessoal_v2 import (
-    PREREGISTRO_IDENTIDADE,
     cesta_por_grupos,
     criacao,
     retrospectiva,
@@ -217,10 +216,6 @@ def _render_resultados(
 
     with st.expander("Limitações e metodologia completa"):
         st.markdown(_EXPLICACAO_3_DEGRAUS)
-
-    # Prerregistro da identidade
-    with st.expander("Pré-registro da validação de identidade"):
-        st.json(PREREGISTRO_IDENTIDADE)
 
 
 def _cesta_salva(user_id) -> object | None:

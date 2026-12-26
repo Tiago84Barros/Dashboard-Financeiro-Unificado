@@ -97,7 +97,7 @@ from core.controle_financeiro_painel import (
 from core.controle_indicadores import indicadores_caixa
 from core.dashboard_geral_calc import MESES_PT, tom_saldo
 from core.investimentos import get_cashflow_mensal_estrito
-from core.ipca_pessoal_v2 import PREREGISTRO_IDENTIDADE, calcular_laspeyres
+from core.ipca_pessoal_v2 import calcular_laspeyres
 from core.ipca_pessoal_v2.painel import (
     AVISO_BETA,
     EXPLICACAO_3_DEGRAUS,
@@ -985,7 +985,6 @@ def montar_ipca_pessoal_v2() -> dict:
         "mensagem": None,
         "aviso_beta": AVISO_BETA,
         "explicacao": EXPLICACAO_3_DEGRAUS,
-        "preregistro": dict(PREREGISTRO_IDENTIDADE),
         "ultimo_ibge": _iso(fim),
         "cesta": None,
         "janela": None,
