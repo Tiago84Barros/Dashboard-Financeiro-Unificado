@@ -201,7 +201,8 @@ As seis últimas entraram na migration `095_imoveis_e_dividas.sql`.
 
 Imóveis da pessoa (migration 095). Nenhuma tela lê ou grava estas quatro
 tabelas ainda. Na API, `authenticated` só lê e insere as próprias linhas, e
-`anon` não tem acesso.
+`anon` não tem acesso. As contas do bloco estão em
+`core/imoveis_dividas.py`, que recebe os valores prontos e não lê o banco.
 
 | Coluna | Sem. | Regra de negócio |
 |--------|:----:|-----------------|
