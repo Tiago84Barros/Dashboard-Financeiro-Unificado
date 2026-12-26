@@ -90,9 +90,13 @@ class Saldo:
     parcela_cheia: Dado
     restantes: Dado
     lancamento_id: str | None
+    #: Saldo escrito na linha gravada. Vale sobre a conta: o da construtora é fato.
+    informado: Dado | None = None
 
     @property
     def saldo_cheio(self) -> Dado:
+        if self.informado is not None:
+            return self.informado
         return saldo_cheio(self.parcela_cheia, self.restantes)
 
 

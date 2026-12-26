@@ -44,6 +44,7 @@ from api.telas import (
     empresas_b3,
     fiis,
     globo,
+    imoveis_dividas,
     investimentos,
     portfolio_global,
 )
@@ -64,6 +65,7 @@ ROTEADORES: list[APIRouter] = [
     controle_financeiro_cartao.router,
     configuracoes_restricoes.router,
     seguranca_escrita.router, chat.router, globo.router,
+    imoveis_dividas.router,
 ]
 
 @asynccontextmanager

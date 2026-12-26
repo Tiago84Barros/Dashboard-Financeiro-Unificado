@@ -1533,6 +1533,13 @@ def confianca_investimentos(engine=None, user_id: str | None = None) -> Confianc
                            NOTA_ENCAIXE_DO_CHAT))
 
 
+# O bloco nao soma em nenhum numero do Dashboard: medi-lo aqui mudaria a nota
+# do caixa e da carteira por um dado que eles nao usam.
+NOTA_IMOVEIS_FORA = (
+    "O bloco Imóveis e dívidas não entra nesta nota: cada número dele mostra o próprio "
+    "grau de certeza, a fonte e a data.")
+
+
 def confianca_dashboard_geral(engine=None) -> ConfiancaSecao:
     """Dashboard Geral so agrega. Herda o pior entre caixa e investimentos."""
     fontes = [confianca_controle_financeiro(engine),
@@ -1543,7 +1550,7 @@ def confianca_dashboard_geral(engine=None) -> ConfiancaSecao:
         "limitado pela pior fonte: " + min(
             fontes, key=lambda f: f.pct if f.pct is not None else 1e9).secao
         if pcts else "nenhuma fonte medida")
-    return ConfiancaSecao("Dashboard Geral", (comp,))
+    return ConfiancaSecao("Dashboard Geral", (comp,), notas=(NOTA_IMOVEIS_FORA,))
 
 
 # ── relatorio ────────────────────────────────────────────────────────────────

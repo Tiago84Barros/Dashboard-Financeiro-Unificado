@@ -1,0 +1,152 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const { buscar, postar } = vi.hoisted(() => ({ buscar: vi.fn(), postar: vi.fn() }))
+vi.mock("@/lib/api", () => ({ buscarJson: buscar, postarJson: postar }))
+
+import { reaisDoCampo } from "./api"
+import { ImoveisDividas } from "./ImoveisDividas"
+import type { ImoveisDividas as Dados, Imovel, Numero } from "./tipos"
+
+const numero = (rotulo: string, baixo: number | null, alto: number | null = null, troca: Partial<Numero> = {}): Numero => ({
+  rotulo, baixo, alto, tom: "texto", desatualizado: false, falta: null, nota: null, aviso: null,
+  selo: { rotulo: "Estimativa · calculado das parcelas · 10/04/2030", tom: "info" }, ...troca,
+})
+const imovel: Imovel = {
+  id: "i1", nome: "Lote Exemplo", tem_divida: true,
+  numeros: [
+    { ...numero("Valor de mercado", 60_000, 70_000), detalhes: [] },
+    { ...numero("Saldo devedor", 50_000), detalhes: [numero("Com desconto para quitar", 47_500)] },
+    { ...numero("Líquido estimado", 7_000, 16_500, { aviso: "Não desconta corretagem nem imposto." }), detalhes: [] },
+  ],
+  sugestoes: [{ lancamento_id: "p1", papel: "parcela", rotulo: "Parcela", data: "2030-04-10", descricao: "Boleto", valor: 950 }],
+}
+const dados = (troca: Partial<Dados> = {}, i: Partial<Imovel> = {}): Dados => ({
+  aviso: "Aviso fixo.", avisos: [], imoveis: [{ ...imovel, ...i }], gravacao_desligada: null,
+  pagamentos: [{ id: "p2", data: "2030-04-11", descricao: "Outro", valor: 990 }],
+  fontes: [{ valor: "corretor", rotulo: "corretor" }],
+  papeis: [{ valor: "parcela", rotulo: "Parcela" }, { valor: "condominio", rotulo: "Condomínio" }], ...troca,
+})
+const ok = { ok: true, mensagem: "Gravado.", pode_aceitar: false }
+const ROTA = "/api/configuracoes/imoveis-dividas"
+const texto = (el: HTMLElement) => el.textContent?.replace(/\u00a0/g, " ")
+const abrir = async (botao: string) => {
+  render(<ImoveisDividas />)
+  fireEvent.click(await screen.findByRole("button", { name: botao }))
+}
+
+describe("ImoveisDividas", () => {
+  beforeEach(() => {
+    buscar.mockReset().mockResolvedValue(dados())
+    postar.mockReset().mockResolvedValue(ok)
+  })
+
+  it("mostra faixas, selo e avisos que vêm da API", async () => {
+    render(<ImoveisDividas />)
+    expect(await screen.findByText("Aviso fixo.")).toBeInTheDocument()
+    expect(texto(screen.getByRole("group", { name: "Líquido estimado" })))
+      .toMatch(/R\$ 7\.000,00 a R\$ 16\.500,00.*Não desconta corretagem/)
+    expect(texto(screen.getByRole("group", { name: "Saldo devedor" })))
+      .toMatch(/R\$ 50\.000,00Estimativa · calculado das parcelas · 10\/04\/2030.*R\$ 47\.500,00/)
+  })
+
+  it("dado ausente é 'faltando', e dado velho é 'desatualizado'", async () => {
+    buscar.mockResolvedValue(dados({}, { numeros: [
+      { ...numero("Taxa de venda", null, null, { falta: "Falta: valor de mercado." }), detalhes: [] },
+      { ...numero("Saldo devedor", 50_000, null, { desatualizado: true }), detalhes: [] },
+    ] }))
+    render(<ImoveisDividas />)
+    const taxa = await screen.findByRole("group", { name: "Taxa de venda" })
+    expect(within(taxa).getByText("faltando")).toBeInTheDocument()
+    expect(texto(taxa)).not.toContain("R$")
+    expect(within(screen.getByRole("group", { name: "Saldo devedor" })).getByText("desatualizado")).toBeInTheDocument()
+  })
+
+  it("sem imóvel, o bloco não aparece", async () => {
+    buscar.mockResolvedValue(dados({ imoveis: [] }))
+    const { container } = render(<ImoveisDividas />)
+    await waitFor(() => expect(buscar).toHaveBeenCalled())
+    await Promise.resolve()
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it("falha de leitura mostra o erro e deixa tentar de novo", async () => {
+    buscar.mockRejectedValueOnce(new Error("sem leitura"))
+    render(<ImoveisDividas />)
+    expect(await screen.findByText(/sem leitura/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button"))
+    expect(await screen.findByText("Lote Exemplo")).toBeInTheDocument()
+  })
+
+  it("só grava a sugestão depois do clique, e recarrega", async () => {
+    render(<ImoveisDividas />)
+    const botao = await screen.findByRole("button", { name: "Confirmar Parcela de 10/04/2030" })
+    expect(postar).not.toHaveBeenCalled()
+    fireEvent.click(botao)
+    expect(postar).toHaveBeenCalledWith(`${ROTA}/parcela`, { imovel_id: "i1", lancamento_id: "p1" })
+    expect(await screen.findByText("Gravado.")).toBeInTheDocument()
+    expect(buscar).toHaveBeenCalledTimes(2)
+  })
+
+  it("parcela que não bate só grava depois de aceitar", async () => {
+    postar.mockResolvedValueOnce({ ok: false, mensagem: "Conferir parcela.", pode_aceitar: true })
+    await abrir("Confirmar outro pagamento")
+    fireEvent.change(screen.getByLabelText("Pagamento"), { target: { value: "p2" } })
+    fireEvent.change(screen.getByLabelText("Tipo de gasto"), { target: { value: "parcela" } })
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
+    expect(await screen.findByText("Conferir parcela.")).toBeInTheDocument()
+    expect(buscar).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole("button", { name: /aceitar o valor pago/ }))
+    expect(postar.mock.calls.map((c) => c[1].aceitar_diferenca)).toEqual([false, true])
+    expect(await screen.findByText("Gravado.")).toBeInTheDocument()
+  })
+
+  it("condomínio vai para a rota de gasto", async () => {
+    await abrir("Confirmar outro pagamento")
+    fireEvent.change(screen.getByLabelText("Pagamento"), { target: { value: "p2" } })
+    fireEvent.change(screen.getByLabelText("Tipo de gasto"), { target: { value: "condominio" } })
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
+    expect(postar).toHaveBeenCalledWith(`${ROTA}/gasto`, { imovel_id: "i1", lancamento_id: "p2", papel: "condominio" })
+  })
+
+  it("valor de mercado: recusa texto que não é dinheiro e grava a faixa", async () => {
+    await abrir("Informar valor de mercado")
+    const baixo = screen.getByLabelText("Valor mais baixo (R$)")
+    fireEvent.change(baixo, { target: { value: "60.00.0" } })
+    fireEvent.change(screen.getByLabelText("Valor mais alto (R$)"), { target: { value: "70.000,50" } })
+    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2030-04-10" } })
+    fireEvent.change(screen.getByLabelText("Fonte"), { target: { value: "corretor" } })
+    fireEvent.click(screen.getByRole("button", { name: "Gravar valor" }))
+    expect(screen.getByRole("alert")).toHaveTextContent("Escreva os valores em reais")
+    expect(postar).not.toHaveBeenCalled()
+    fireEvent.change(baixo, { target: { value: "" } })
+    fireEvent.change(baixo, { target: { value: "60.000" } })
+    fireEvent.click(screen.getByRole("button", { name: "Gravar valor" }))
+    expect(postar).toHaveBeenCalledWith(`${ROTA}/valor`,
+      { imovel_id: "i1", em: "2030-04-10", baixo: 60_000, alto: 70_000.5, fonte: "corretor", nota: undefined })
+  })
+
+  it("saldo da construtora", async () => {
+    await abrir("Informar saldo devedor")
+    fireEvent.change(screen.getByLabelText("Saldo devedor (R$)"), { target: { value: "0" } })
+    fireEvent.change(screen.getByLabelText("Data do saldo"), { target: { value: "2030-04-10" } })
+    fireEvent.change(screen.getByLabelText("Parcelas restantes (opcional)"), { target: { value: "0" } })
+    fireEvent.click(screen.getByLabelText(/A construtora informou/))
+    fireEvent.click(screen.getByRole("button", { name: "Gravar saldo" }))
+    expect(postar).toHaveBeenCalledWith(`${ROTA}/saldo`,
+      expect.objectContaining({ saldo: 0, restantes: 0, da_construtora: true, em: "2030-04-10" }))
+  })
+
+  it("com a gravação desligada, não oferece formulário", async () => {
+    buscar.mockResolvedValue(dados({ gravacao_desligada: "Modo mock ativo." }))
+    render(<ImoveisDividas />)
+    expect(await screen.findByText("Modo mock ativo.")).toBeInTheDocument()
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+})
+
+it("reaisDoCampo entende o ponto de milhar", () => {
+  expect(["60.000", "60.000,5", "60000", "60000.50", "1.234.567,89"].map(reaisDoCampo))
+    .toEqual([60_000, 60_000.5, 60_000, 60_000.5, 1_234_567.89])
+  expect(["", "abc", "60.00.0", "-5", "1,234"].map(reaisDoCampo)).toEqual([null, null, null, null, null])
+})

@@ -4,15 +4,34 @@ import { dashboardFixture } from "@/test/fixture"
 import type { Dashboard } from "@/types"
 
 const buscar = vi.hoisted(() => vi.fn())
-vi.mock("@/lib/api", () => ({ buscarDashboard: buscar }))
+const buscarBloco = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/api", () => ({ buscarDashboard: buscar, buscarJson: buscarBloco, postarJson: vi.fn() }))
 
 import { TelaDashboardGeral } from "./Tela"
 
 const com = (meta: Partial<Dashboard["meta"]>): Dashboard =>
   ({ ...dashboardFixture, meta: { ...dashboardFixture.meta, ...meta } })
 
+function zerar() {
+  buscar.mockReset()
+  buscarBloco.mockReset().mockResolvedValue({ imoveis: [] })
+}
+
+describe("Tela: imóveis e dívidas", () => {
+  beforeEach(zerar)
+
+  it("se a leitura dos imóveis falha, o resto do Dashboard continua", async () => {
+    buscar.mockResolvedValue(dashboardFixture)
+    buscarBloco.mockRejectedValue(new Error("imóveis fora do ar"))
+    render(<TelaDashboardGeral />)
+    expect(await screen.findByText(/imóveis fora do ar/)).toBeInTheDocument()
+    expect(screen.getByLabelText("Indicadores financeiros principais")).toBeInTheDocument()
+    expect(screen.getByText("Evolução financeira")).toBeInTheDocument()
+  })
+})
+
 describe("Tela: seção do caixa", () => {
-  beforeEach(() => buscar.mockReset())
+  beforeEach(zerar)
 
   it("com caixa, mostra a leitura do mês e a evolução financeira", async () => {
     buscar.mockResolvedValue(dashboardFixture)
@@ -32,7 +51,7 @@ describe("Tela: seção do caixa", () => {
 })
 
 describe("Tela: raio-x da carteira", () => {
-  beforeEach(() => buscar.mockReset())
+  beforeEach(zerar)
 
   it("omite só o informe de custo incompleto e preserva os demais avisos", async () => {
     buscar.mockResolvedValue({
