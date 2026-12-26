@@ -186,6 +186,90 @@ Constraint UNIQUE em `(user_id, category_id, month_year)`.
 | `total_installments` | ○ | Total de parcelas. |
 | `paid_installments` | ○ | Parcelas já pagas. |
 | `active` | ✳️ | `FALSE` = dívida quitada. |
+| `asset_id` | 🔗○ | Imóvel financiado (`real_assets`), sempre do mesmo dono. NULL = dívida sem imóvel. |
+| `index_code` | ○ | Índice que corrige a parcela: `IPCA`, `INCC`, `IGPM`, `INPC`, `TR` ou `nenhum`. NULL = não informado, que não é o mesmo que `nenhum`. |
+| `index_lag_months` | ○ | Defasagem do índice, em meses (0 a 12). |
+| `early_discount_pct` | ○ | Desconto por antecipação, em percentual (0 a 100). |
+| `terms_confidence` | ○ | Confiança nas condições do contrato: `fato`, `estimativa` ou `faltando`. |
+| `terms_source` | ○ | De onde vieram as condições (ex: "contrato, cláusula 4"). |
+
+As seis últimas entraram na migration `095_imoveis_e_dividas.sql`.
+
+---
+
+## `real_assets`
+
+Imóveis da pessoa (migration 095). Nenhuma tela lê ou grava estas quatro
+tabelas ainda. Na API, `authenticated` só lê e insere as próprias linhas, e
+`anon` não tem acesso.
+
+| Coluna | Sem. | Regra de negócio |
+|--------|:----:|-----------------|
+| `id` | 🔑✳️🔒 | UUID. |
+| `user_id` | 🔗✳️🔒 | Proprietário. |
+| `name` | ✳️ | Nome do imóvel (ex: "Lote Exemplo"). |
+| `kind` | ✳️ | `terreno`, `casa`, `apartamento`, `comercial` ou `outro`. |
+| `purpose` | ✳️ | `investimento`, `moradia` ou `outro`. |
+| `area_m2` | ○ | Área em m². |
+| `acquired_on` | ○ | Data da compra. |
+| `purchase_price` | ○ | Preço de compra. |
+| `sale_fee_pct` | ○ | Custo de venda, em percentual (0 a 100). |
+| `active` | ✳️ | `FALSE` = imóvel vendido ou retirado. |
+| `created_at` | ✳️🔒 | — |
+
+---
+
+## `real_asset_valuations`
+
+Histórico de valor do imóvel, sempre em faixa. ⚠️ Linha gravada não se edita
+(gatilho `historico_sem_edicao`): correção é linha nova. Vale a de `valued_on`
+mais recente e, no empate, a de `created_at` mais recente.
+
+| Coluna | Sem. | Regra de negócio |
+|--------|:----:|-----------------|
+| `id` | 🔑✳️🔒 | UUID. |
+| `user_id`, `asset_id` | 🔗✳️🔒 | Imóvel, sempre do mesmo dono. |
+| `valued_on` | ✳️🔒 | Data da avaliação. |
+| `value_low`, `value_high` | ○🔒 | Faixa de valor. As duas preenchidas, ou as duas NULL quando `confidence = 'faltando'`. |
+| `source_type` | ✳️🔒 | `anuncio`, `avaliacao`, `corretor`, `dono` ou `outro`. |
+| `source_note` | ○🔒 | Detalhe da fonte. |
+| `confidence` | ✳️🔒 | `fato`, `estimativa` ou `faltando`. |
+| `created_at` | ✳️🔒 | — |
+
+---
+
+## `debt_balance_snapshots`
+
+Histórico do saldo da dívida. ⚠️ Também não se edita; a única mudança aceita é
+`transaction_id` virar NULL, que é o que acontece quando o lançamento é apagado.
+
+| Coluna | Sem. | Regra de negócio |
+|--------|:----:|-----------------|
+| `id` | 🔑✳️🔒 | UUID. |
+| `user_id`, `debt_id` | 🔗✳️🔒 | Dívida, sempre do mesmo dono. |
+| `reference_date` | ✳️🔒 | Data a que o saldo se refere. |
+| `installment_full` | ○🔒 | Parcela cheia, sem desconto. |
+| `installments_left` | ○🔒 | Parcelas restantes. |
+| `balance_full` | ○🔒 | Saldo cheio. NULL só quando `confidence = 'faltando'`; zero exige zero parcelas restantes. |
+| `method` | ✳️🔒 | `extrato`, `calculo` ou `manual`. |
+| `source_note` | ○🔒 | Detalhe da fonte. |
+| `confidence` | ✳️🔒 | `fato`, `estimativa` ou `faltando`. |
+| `transaction_id` | 🔗○ | Pagamento que gerou o saldo, da mesma pessoa (gatilho `conferir_dono_lancamento`). Um lançamento gera no máximo um saldo. |
+| `created_at` | ✳️🔒 | — |
+
+---
+
+## `transaction_asset_links`
+
+Liga um lançamento a um imóvel, no máximo um por lançamento. Apagar o
+lançamento apaga o vínculo.
+
+| Coluna | Sem. | Regra de negócio |
+|--------|:----:|-----------------|
+| `transaction_id` | 🔑🔗✳️ | Lançamento, da mesma pessoa (gatilho `conferir_dono_lancamento`). |
+| `user_id`, `asset_id` | 🔗✳️ | Imóvel, sempre do mesmo dono. |
+| `role` | ✳️ | `parcela`, `condominio`, `iptu` ou `manutencao`. |
+| `created_at` | ✳️🔒 | — |
 
 ---
 
