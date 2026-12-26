@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import calendar
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -164,8 +164,10 @@ def saldo_cheio(parcela_cheia: Dado, restantes: Dado) -> Dado:
 
 
 def saldo_com_desconto(saldo: Dado, desconto_pct: Dado) -> Dado:
-    """Informação secundária: não se sabe se o desconto da parcela vale para quitação."""
-    return _derivar(lambda: saldo.valor * (1 - _fracao(desconto_pct)), saldo, desconto_pct)
+    """Informação secundária, sempre estimativa: não se sabe se o desconto da
+    parcela vale para quitação."""
+    r = _derivar(lambda: saldo.valor * (1 - _fracao(desconto_pct)), saldo, desconto_pct)
+    return r if r.valor is None else replace(r, confianca="estimativa")
 
 
 def taxa_de_venda(valor: Faixa, taxa_pct: Dado) -> Faixa:
@@ -199,14 +201,17 @@ def custo_mensal(parcela_paga: Dado, condominio: Dado, iptu: Dado | None = None,
     return Dado(total.valor, total.data, total.fonte, "estimativa", (*total.faltam, *faltam))
 
 
-def virou_patrimonio(saldo_anterior: Dado, saldo_atual: Dado) -> Dado:
-    """Quanto a dívida caiu no mês. Negativo quando a correção superou a parcela."""
-    r = _derivar(lambda: saldo_anterior.valor - saldo_atual.valor, saldo_anterior, saldo_atual)
-    if r.valor is not None and not (
-            saldo_anterior.data and saldo_atual.data
-            and _indice_do_mes(saldo_atual.data) - _indice_do_mes(saldo_anterior.data) == 1):
+def virou_patrimonio(anterior: Saldo | None, atual: Saldo) -> Dado:
+    """Quanto a dívida caiu no mês. Negativo quando a correção superou a parcela.
+
+    O mês vem de ``Saldo.referencia``. A data do ``Dado`` é a da parte mais
+    antiga (a do contrato, por exemplo) e não diz de que mês é o saldo.
+    """
+    if (anterior is None
+            or _indice_do_mes(atual.referencia) - _indice_do_mes(anterior.referencia) != 1):
         return Dado.ausente("saldo do mês anterior")
-    return r
+    antes, depois = anterior.saldo_cheio, atual.saldo_cheio
+    return _derivar(lambda: antes.valor - depois.valor, antes, depois)
 
 
 def foi_custo(custo: Dado, patrimonio: Dado) -> Dado:

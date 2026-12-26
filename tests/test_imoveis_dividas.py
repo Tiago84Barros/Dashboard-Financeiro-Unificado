@@ -28,6 +28,10 @@ CONDICOES = Condicoes(indice="IPCA", defasagem_meses=2, taxa_mensal_pct=fato("0.
 ANTERIOR = Saldo(MES_ANTERIOR, fato(990, MES_ANTERIOR), fato(51, MES_ANTERIOR), "pag-03")
 
 
+def saldo_de(valor, em=MES):
+    return Saldo(em, fato(valor, em), fato(1, em), None)
+
+
 def pagamento(pago=950, *, id="pag-04", vencimento=MES, atrasado=False, multa=None):
     return Pagamento(id, vencimento, fato(pago, vencimento), atrasado, multa)
 
@@ -42,13 +46,14 @@ def test_lote_exemplo_resultado_exato():
     saldo = r.saldo_liberado.saldo_cheio
     assert (r.saldo_liberado.parcela_cheia.valor, r.saldo_liberado.restantes.valor) == (1000, 50)
     assert saldo.valor == 50_000
-    assert im.saldo_com_desconto(saldo, CONDICOES.desconto_pct).valor == 47_500
+    com_desconto = im.saldo_com_desconto(saldo, CONDICOES.desconto_pct)
+    assert (com_desconto.valor, com_desconto.confianca) == (47_500, "estimativa")
     taxa = im.taxa_de_venda(FAIXA, fato(5))
     assert (taxa.baixo.valor, taxa.alto.valor) == (3_000, 3_500)
     liquido = im.liquido_estimado(FAIXA, taxa, saldo)
     assert (liquido.baixo.valor, liquido.alto.valor) == (7_000, 16_500)
     custo = im.custo_mensal(fato(950), fato(300))
-    virou = im.virou_patrimonio(ANTERIOR.saldo_cheio, saldo)
+    virou = im.virou_patrimonio(ANTERIOR, r.saldo_liberado)
     assert (custo.valor, virou.valor, im.foi_custo(custo, virou).valor) == (1_250, 490, 760)
 
 
@@ -70,7 +75,8 @@ def test_dado_ausente_nunca_vira_zero_e_contamina():
     taxa = im.taxa_de_venda(FAIXA, FALTA)
     assert im.liquido_estimado(FAIXA, taxa, fato(50_000)).baixo.valor is None
     assert im.liquido_estimado(FAIXA, im.taxa_de_venda(FAIXA, fato(5)), saldo).alto.valor is None
-    assert im.virou_patrimonio(FALTA, fato(50_000)).valor is None
+    sem_parcela = Saldo(MES_ANTERIOR, FALTA, fato(51), None)
+    assert im.virou_patrimonio(sem_parcela, saldo_de(50_000)).faltam == ("dado de teste",)
     assert im.foi_custo(fato(1250), FALTA).valor is None
     assert im.custo_mensal(FALTA, fato(300)).valor is None
     assert im.custo_mensal(fato(950), FALTA).valor is None
@@ -108,14 +114,24 @@ def test_liquido_pode_ser_negativo():
 
 
 def test_saldo_que_subiu_vira_patrimonio_negativo():
-    virou = im.virou_patrimonio(fato(50_000, MES_ANTERIOR), fato(50_200))
+    virou = im.virou_patrimonio(saldo_de(50_000, MES_ANTERIOR), saldo_de(50_200))
     assert virou.valor == -200
     assert im.foi_custo(fato(1_250), virou).valor == 1_450
 
 
 @pytest.mark.parametrize("antes", [date(2030, 2, 10), MES, None])
 def test_patrimonio_exige_o_mes_imediatamente_anterior(antes):
-    assert im.virou_patrimonio(fato(50_490, antes), fato(50_000)).confianca == "faltando"
+    anterior = antes and saldo_de(50_490, antes)
+    assert im.virou_patrimonio(anterior, saldo_de(50_000)).faltam == ("saldo do mês anterior",)
+
+
+def test_condicao_antiga_do_contrato_nao_muda_o_mes_do_saldo():
+    antiga = date(2029, 1, 5)
+    condicoes = Condicoes("IPCA", 2, fato("0.5", antiga), fato(5, antiga))
+    novo = registrar(condicoes=condicoes).saldo_liberado
+    virou = im.virou_patrimonio(ANTERIOR, novo)
+    assert (virou.valor, virou.data) == (490, antiga)
+    assert im.foi_custo(im.custo_mensal(fato(950), fato(300)), virou).valor == 760
 
 
 # ── pagamento ────────────────────────────────────────────────────────────────
@@ -144,7 +160,7 @@ def test_atraso_vai_para_custo_e_nao_muda_a_parcela_cheia():
     r = registrar(pagamento(1020, atrasado=True, multa=fato(20)))
     assert r.situacao == "liberado"
     assert r.saldo_liberado.parcela_cheia.valor == 1_000
-    virou = im.virou_patrimonio(ANTERIOR.saldo_cheio, r.saldo_liberado.saldo_cheio)
+    virou = im.virou_patrimonio(ANTERIOR, r.saldo_liberado)
     custo = im.foi_custo(im.custo_mensal(fato(1020), fato(300)), virou)
     assert virou.valor == 490
     assert custo.valor == 760 + 20 + 50  # multa e desconto perdido
@@ -160,7 +176,7 @@ def test_ultima_parcela_zera_e_nao_passa_de_zero():
     ultima = Saldo(MES_ANTERIOR, fato(990, MES_ANTERIOR), fato(1, MES_ANTERIOR), None)
     fim = registrar(historico=(ultima,)).saldo_liberado
     assert (fim.restantes.valor, fim.saldo_cheio.valor) == (0, 0)
-    assert im.virou_patrimonio(ultima.saldo_cheio, fim.saldo_cheio).valor == 990
+    assert im.virou_patrimonio(ultima, fim).valor == 990
     r = registrar(pagamento(id="extra", vencimento=date(2030, 5, 10)), historico=(ultima, fim))
     assert (r.situacao, r.proposta) == ("sem_conferencia", None)
 
