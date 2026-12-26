@@ -2305,6 +2305,9 @@ FLOW_CONFIGURACOES = FlowSpec(
                 "core.user_accounts.cadastrar_usuario",
                 "Conta nova mora no Supabase das contas novas (SUPABASE_NOVOS_URL); as contas "
                 "anteriores continuam no Supabase principal",
+                "scripts/preparar_supabase_novos.py leva ao banco das contas novas as tabelas "
+                "de pessoa com as regras e os gatilhos do principal, inclusive as de imóveis e "
+                "dívidas (migration 095), que ainda não têm tela",
                 "Sem SUPABASE_NOVOS_URL, a aba Criar conta diz que o cadastro ainda não abriu",
                 "A conta nasce com o menu enxuto: Dashboard Geral, Controle Financeiro, "
                 "Investimentos e Configurações. O resto se liga em ⚙️ Geral → 🧭 Seções do "

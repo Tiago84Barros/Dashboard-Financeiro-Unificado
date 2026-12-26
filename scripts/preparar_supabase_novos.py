@@ -17,6 +17,9 @@ O banco ``novos`` fica assim:
   recriadas localmente, para somar os dados de quem mora aqui.
 - As **linhas sem dono** das tabelas de pessoa (as categorias do sistema,
   ``user_id IS NULL``) são copiadas, com o mesmo id.
+- **Gatilhos** das tabelas de pessoa, com as funções do ``public`` que eles
+  chamam: sem eles a conta nova gravaria o que a antiga não pode (ex.: ligar
+  um imóvel ao lançamento de outra pessoa). São criados depois da cópia.
 - RLS ligado nas tabelas locais, com as mesmas policies do principal (os
   preflights das carteiras-modelo as exigem pelo nome), e nada liberado para
   ``anon`` e ``authenticated``: a API de dados do Supabase não expõe nada. O
@@ -36,7 +39,8 @@ Rodar de novo é seguro, e é OBRIGATÓRIO depois de cada migration aplicada no
 principal: a camada remota é refeita inteira (as tabelas estrangeiras são uma
 foto do catálogo), tabelas e colunas novas de pessoa são criadas, e nenhum
 dado de pessoa já gravado no novos é apagado. Uma migration que muda tipo,
-restrição ou índice de tabela de pessoa precisa ser aplicada também no novos.
+restrição ou índice de tabela de pessoa precisa ser aplicada também no novos,
+e gatilho removido no principal precisa ser removido lá à mão.
 
 A senha do principal vai para o mapeamento de usuário do ``postgres_fdw`` no
 banco novos (visível só ao dono) e nunca é impressa: o SQL mostrado sai com a
@@ -291,6 +295,28 @@ def _criar_policy(tabela: str, pol: dict, papeis_da_api: bool) -> list[str]:
     return [f"DROP POLICY IF EXISTS {q(pol['nome'])} ON public.{q(tabela)}", sql]
 
 
+def _gatilhos(conn, locais: list[str]) -> tuple[dict[str, str], list[tuple[str, str, str]]]:
+    """Gatilhos ligados das tabelas locais e as funções que eles chamam.
+
+    Devolve ``{assinatura: DDL da função}`` e ``[(tabela, gatilho, DDL)]``. Só
+    função do ``public``: a de outro esquema é do Supabase ou de extensão, e o
+    novos tem a dele. ``pg_get_functiondef`` já sai como ``CREATE OR REPLACE``.
+    """
+    linhas = conn.execute(text("""
+        SELECT c.relname, t.tgname, pg_get_triggerdef(t.oid), n.nspname,
+               p.oid::regprocedure::text, pg_get_functiondef(p.oid)
+          FROM pg_trigger t
+          JOIN pg_class c ON c.oid = t.tgrelid
+          JOIN pg_proc p ON p.oid = t.tgfoid
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE NOT t.tgisinternal AND t.tgenabled <> 'D'
+           AND c.relnamespace = 'public'::regnamespace AND c.relname = ANY(:t)
+         ORDER BY c.relname, t.tgname
+    """), {"t": locais}).all()
+    funcoes = {assinatura: ddl for *_, esquema, assinatura, ddl in linhas if esquema == "public"}
+    return funcoes, [(tabela, nome, ddl) for tabela, nome, ddl, *_ in linhas]
+
+
 def _sequencia(conn, nome_qualificado: str) -> str:
     tipo, inicio, passo, minimo, maximo, cache, ciclo = conn.execute(text("""
         SELECT format_type(seqtypid, NULL), seqstart, seqincrement, seqmin, seqmax,
@@ -334,6 +360,7 @@ def montar_plano(principal, fdw: dict, papeis_da_api: bool = True) -> Plano:
         restricoes = {t: _restricoes(conn, t) for t in locais}
         indices = {t: _indices(conn, t) for t in locais}
         policies = {t: _policies(conn, t) for t in locais}
+        funcoes, gatilhos = _gatilhos(conn, locais)
         sequencias: dict[str, tuple[str, str]] = {}
         for t in locais:
             for col in colunas[t]:
@@ -420,6 +447,15 @@ def montar_plano(principal, fdw: dict, papeis_da_api: bool = True) -> Plano:
     for seq, (t, coluna) in sequencias.items():
         c.append(f"SELECT setval({lit(seq)}, COALESCE((SELECT max({q(coluna)}) "
                  f"FROM public.{q(t)}), 0) + 1, false)")
+
+    # Gatilhos por último: a cópia das linhas sem dono não passa por eles.
+    papeis_sem_execute = ", ".join(("PUBLIC", *_PAPEIS_DA_API) if papeis_da_api else ("PUBLIC",))
+    for assinatura, ddl in funcoes.items():
+        c.append(ddl)
+        c.append(f"REVOKE ALL ON FUNCTION {assinatura} FROM {papeis_sem_execute}")
+    for tabela, nome, ddl in gatilhos:
+        c.append(f"DROP TRIGGER IF EXISTS {q(nome)} ON public.{q(tabela)}")
+        c.append(ddl)
 
     # Nada exposto pela API de dados do Supabase.
     for t in locais:
