@@ -346,7 +346,7 @@ def test_provento_casa_pelo_ticker_base_do_app():
 
     codigos = ["AAAA3", "aaaa3f ", "BBBB11F", "BBBB11", "ABCF", "TREFF", "", *CODIGO_NA_B3, *CODIGO_NA_B3.values()]
     pares = [*((t, None) for t in codigos), ("CFF", "4606422una - Fundo Teste"), ("CFF", None),
-             ("CFF", "5082123CA1 - OUTRO"), ("ABCD11", "FUNDO QUE CITA 4606422UNA - X")]
+             ("CFF", "5082123CA1 - OUTRO"), ("CFF", "9999999XX1 - OUTRO"), ("ABCD11", "FUNDO QUE CITA 4606422UNA - X")]
     assert _node("return e.map(([t, n]) => m.tickerBase(t, n))", pares, "custodia.mjs") == [
         _base_ticker(t, n) for t, n in pares]
     # O app já tem o provento no cadastro do fracionário: não entra de novo.

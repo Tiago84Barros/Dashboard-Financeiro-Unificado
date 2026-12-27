@@ -156,12 +156,10 @@ function BlocoImovel({ imovel, dados, aoGravar }: { imovel: Imovel; dados: Dados
   )
 }
 
-/** Busca própria: se ela falhar, só este bloco mostra o erro. Sem imóvel cadastrado, nada aparece. */
+/** Busca própria: se ela falhar, só esta aba mostra o erro. Sem imóvel cadastrado, a aba diz isso. */
 export function ImoveisDividas() {
   const { estado, recarregar } = useDados(buscarImoveis)
   const [gravado, setGravado] = useState<string | null>(null)
-  if (estado.tipo === "carregando" && gravado === null) return null
-  if (estado.tipo === "ok" && estado.dados.imoveis.length === 0) return null
   const aoGravar = (mensagem: string) => { setGravado(mensagem); recarregar() }
   return (
     <Secao titulo={TITULO} subtitulo={estado.tipo === "ok" ? estado.dados.aviso : undefined}>
@@ -171,6 +169,7 @@ export function ImoveisDividas() {
       {estado.tipo === "ok" && (
         <>
           <Avisos avisos={estado.dados.avisos} />
+          {estado.dados.imoveis.length === 0 && <Cartao><p className="text-sm" style={estiloSuave}>Nenhum imóvel cadastrado.</p></Cartao>}
           {estado.dados.imoveis.map((i) => <BlocoImovel key={i.id} imovel={i} dados={estado.dados} aoGravar={aoGravar} />)}
         </>
       )}

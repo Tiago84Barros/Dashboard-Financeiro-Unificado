@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const { buscar, postar } = vi.hoisted(() => ({ buscar: vi.fn(), postar: vi.fn() }))
@@ -83,12 +83,11 @@ describe("ImoveisDividas", () => {
     expect(within(screen.getByRole("group", { name: "Saldo devedor" })).getByText("desatualizado")).toBeInTheDocument()
   })
 
-  it("sem imóvel, o bloco não aparece", async () => {
+  it("sem imóvel, a aba diz que não há nenhum em vez de ficar em branco", async () => {
     buscar.mockResolvedValue(dados({ imoveis: [] }))
-    const { container } = render(<ImoveisDividas />)
-    await waitFor(() => expect(buscar).toHaveBeenCalled())
-    await Promise.resolve()
-    expect(container).toBeEmptyDOMElement()
+    render(<ImoveisDividas />)
+    expect(await screen.findByText("Nenhum imóvel cadastrado.")).toBeInTheDocument()
+    expect(screen.queryByRole("article")).not.toBeInTheDocument()
   })
 
   it("falha de leitura mostra o erro e deixa tentar de novo", async () => {

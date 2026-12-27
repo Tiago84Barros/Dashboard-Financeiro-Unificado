@@ -412,7 +412,7 @@ def _unificar_fracionario(eventos: list) -> list:
     for e in eventos:
         original = str(e.get("ticker") or "").upper().strip()
         base = _base_ticker(original, e.get("nome"))
-        nome = nome_unico(e.get("nome"))
+        nome = nome_unico(e.get("nome"), original)
         # Só o código-base dá nome ao papel (o "F" do fracionário não), salvo o
         # ativo de dois códigos, em que qualquer linha serve. E o cadastro que
         # só repete o código no nome não descreve o ativo.

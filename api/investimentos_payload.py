@@ -138,6 +138,7 @@ def montar_base() -> dict[str, Any]:
             {"id": "inteligencia", "rotulo": painel.rotulo_aba_inteligencia(disponivel, " "),
              "disponivel": True},
             {"id": "imposto_renda", "rotulo": "🧾 Imposto de Renda", "disponivel": True},
+            {"id": "imoveis_dividas", "rotulo": "🏠 Imóveis e dívidas", "disponivel": True},
         ],
         "avisos": avisos,
     }
