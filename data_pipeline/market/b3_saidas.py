@@ -231,17 +231,40 @@ def _do_controlador(ds: str) -> bool:
     return "controlador" in ds and "nao controlador" not in ds
 
 
+def _parcela_da_controladora(contas: dict, total: str) -> float | None:
+    """A subconta dos controladores de ``total``, com o sinal que fecha a conta.
+
+    Há companhia que preenche a subconta com o sinal contrário ao do total
+    (prejuízo de 100 com +100 atribuído aos controladores). O sinal só é
+    invertido quando controladores e não controladores não somam o total como
+    vieram e somam com os controladores invertidos; a parcela dos não
+    controladores também pode ter vindo trocada. Lucro dos controladores com
+    prejuízo total é legítimo quando os não controladores explicam a
+    diferença, e o que não fecha de jeito nenhum fica como veio."""
+    ctrl = _v(contas, _filha(contas, total, _do_controlador))
+    ni = _v(contas, total)
+    if not ctrl or not ni:
+        return ctrl
+    nao = _v(contas, _filha(contas, total, lambda d: "nao controlador" in d)) or 0.0
+    folga = abs(ni) * 1e-4      # arredondamento da companhia
+
+    def fecha(x: float) -> bool:
+        return min(abs(x + nao - ni), abs(x - nao - ni)) <= folga
+
+    return -ctrl if fecha(-ctrl) and not fecha(ctrl) else ctrl
+
+
 def _lucro_dos_controladores(dem: DemonstracaoAnual) -> float | None:
     """Lucro do exercício atribuído aos controladores (3.11.01 no plano
     comercial, 3.09.01 nos bancos do plano do Itaú, 3.13.01 nas seguradoras).
     Na demonstração individual, ou com a subconta em 0 (conta não informada,
-    não lucro zero), vale o lucro do período inteiro."""
+    não lucro zero), vale o lucro do período inteiro. O sinal da subconta é
+    conferido com o total (``_parcela_da_controladora``)."""
     c = dem.contas
     total = _conta_de_topo(c, "3", lambda d: "do periodo" in d and ("lucro" in d or "prejuizo" in d)
                            and "antes" not in d) or "3.11"
     ni_total = _v(c, total)
-    ctrl = _filha(c, total, _do_controlador) if dem.consolidado else None
-    ni_ctrl = _v(c, ctrl) if ctrl else None
+    ni_ctrl = _parcela_da_controladora(c, total) if dem.consolidado else None
     return ni_ctrl if ni_ctrl else ni_total
 
 
@@ -254,9 +277,9 @@ def _pl_dos_controladores(dem: DemonstracaoAnual) -> float | None:
     eq = _v(c, pl)
     if eq is None or not dem.consolidado:
         return eq
-    ctrl = _filha(c, pl, _do_controlador)
-    if ctrl and _v(c, ctrl):
-        return _v(c, ctrl)
+    ctrl = _parcela_da_controladora(c, pl)
+    if ctrl:
+        return ctrl
     nao = _filha(c, pl, lambda d: "nao controlador" in d)
     return eq - _v(c, nao) if nao else eq
 

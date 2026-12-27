@@ -20,7 +20,8 @@ def _grava(tmp_path, linhas):
 
 
 def test_plano_valido_e_devolvido_inteiro(tmp_path):
-    linhas = [_item(1), _item(2, motivo=ct.MOTIVO_ALHEIA)]
+    linhas = [_item(1), _item(2, motivo=ct.MOTIVO_ALHEIA),
+              _item(1, tabela="balance_sheets", quarter=0)]  # id é por tabela
     assert cmd.ler_plano(_grava(tmp_path, linhas)) == linhas
 
 
@@ -30,6 +31,8 @@ def test_plano_valido_e_devolvido_inteiro(tmp_path):
     [_item(sobra=1)],
     [{k: v for k, v in _item().items() if k != "errado"}],
     [_item(1), _item(1)],
+    [_item(1), _item(1, tabela="income_statements")],
+    [_item(tabela="prices_daily")],
 ])
 def test_plano_invalido_e_recusado(tmp_path, linhas):
     with pytest.raises(ValueError):

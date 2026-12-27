@@ -56,7 +56,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE = "cvm_itr"
 PARSER_NAME = "cvm_itr_trimestral"
-PARSER_VERSION = "1.0.0"
+PARSER_VERSION = "1.0.1"
 ITR_URL = "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/itr_cia_aberta_{ano}.zip"
 ANO_MIN = 2011           # o ITR em dados abertos começa em 2011
 TABELA = "market.cvm_itr_trimestral"
