@@ -335,6 +335,33 @@ def test_fundo_da_vinci_aparece_com_o_nome_da_corretora():
     assert nome_unico("OUTRO FUNDO", "ABCD11") == "OUTRO FUNDO"
 
 
+def test_trend_pe_xix_aparece_com_o_nome_da_corretora_e_segue_renda_fixa():
+    """O nome na XP cita o FIP da Vinci, mas o fundo é de renda fixa."""
+    from core.precos_medios_manuais import normalizar_ticker
+
+    na_xp = "Vinci Capital Partners IV FIP Classe A - Trend PE XIX FIC FI RL"
+    for ticker in ("50786035000176", "TREND-PE-XIX"):
+        assert inv._base_ticker(ticker) == normalizar_ticker(ticker) == "TREND-PE-XIX"
+        for gravado in ("TREND PE XIX FIC FI RL", na_xp):
+            assert inv._nome_exibicao(gravado, ticker, "fundo_rf") == na_xp
+            for tipo in ("fixed_income", "fundo_rf"):
+                assert inv._class_key_from_snapshot(tipo, ticker, "BR", gravado) == "fundo_rf"
+    # A exceção é só dele: outro fundo com FIP no nome continua FIP.
+    assert inv.eh_fip("ABCD", na_xp)
+
+
+@pytest.mark.parametrize("tipo", ["fundo_rf", "fixed_income"])
+def test_declaracao_do_ir_mantem_o_nome_oficial_do_trend_pe_xix(tipo):
+    from core.irpf_declaracao import _posicao, bens_posicao_consolidada
+
+    linha = ("2025-12-31", "50786035000176", "TREND PE XIX FIC FI RL", tipo, 10, 1000,
+             "CORRETORA", "b3_posicao", "id-1")
+    bem, = bens_posicao_consolidada([_posicao(linha)], 2025, {})
+    assert bem["tipo"] == ("fundo" if tipo == "fundo_rf" else "renda_fixa")
+    assert "TREND PE XIX FIC FI RL" in bem["discriminacao"]
+    assert "TREND-PE-XIX" not in bem["discriminacao"]
+
+
 def test_declaracao_do_ir_mantem_o_nome_oficial_do_fundo_da_vinci():
     """O rótulo do app não entra no texto do bem."""
     from core.irpf_declaracao import _posicao, bens_posicao_consolidada
