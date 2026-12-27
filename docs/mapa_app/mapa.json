@@ -1403,7 +1403,7 @@
             {
               "nome": "Reserva de emergência · Renda fixa",
               "resumo": "Lista dos títulos com valor e peso",
-              "explicacao": "Para esses dois grupos a tela mostra um cartão por título, com o nome, o valor, a porcentagem da carteira e uma barra com a parte do título dentro do grupo; o cabeçalho traz o alvo da renda fixa e a meta da reserva.",
+              "explicacao": "Para esses dois grupos a tela mostra um cartão por título, com o nome, o valor, a porcentagem da carteira e uma barra com a parte do título dentro do grupo. Na versão web, com dois títulos ou mais, a barra dá lugar a uma pizza colorida, com a lista dos títulos ao lado; do oitavo em diante, os menores aparecem juntos, em cinza. O cabeçalho traz o alvo da renda fixa e a meta da reserva.",
               "so_admin": false
             },
             {
