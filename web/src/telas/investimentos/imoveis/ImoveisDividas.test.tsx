@@ -36,6 +36,8 @@ const dados = (troca: Partial<Dados> = {}, i: Partial<Imovel> = {}): Dados => ({
 const ok = { ok: true, mensagem: "Gravado.", pode_aceitar: false }
 const ROTA = "/api/configuracoes/imoveis-dividas"
 const texto = (el: HTMLElement) => el.textContent?.replace(/\u00a0/g, " ")
+/** Leituras da aba, sem contar a busca do chat. */
+const leituras = () => buscar.mock.calls.filter(([url]) => !String(url).startsWith("/api/chat/")).length
 const abrir = async (botao: string) => {
   render(<ImoveisDividas />)
   fireEvent.click(await screen.findByRole("button", { name: botao }))
@@ -105,7 +107,7 @@ describe("ImoveisDividas", () => {
     fireEvent.click(botao)
     expect(postar).toHaveBeenCalledWith(`${ROTA}/parcela`, { imovel_id: "i1", lancamento_id: "p1" })
     expect(await screen.findByText("Gravado.")).toBeInTheDocument()
-    expect(buscar).toHaveBeenCalledTimes(2)
+    expect(leituras()).toBe(2)
   })
 
   it("parcela que não bate só grava depois de aceitar", async () => {
@@ -115,7 +117,7 @@ describe("ImoveisDividas", () => {
     fireEvent.change(screen.getByLabelText("Tipo de gasto"), { target: { value: "parcela" } })
     fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
     expect(await screen.findByText("Conferir parcela.")).toBeInTheDocument()
-    expect(buscar).toHaveBeenCalledTimes(1)
+    expect(leituras()).toBe(1)
     fireEvent.click(screen.getByRole("button", { name: /aceitar o valor pago/ }))
     expect(postar.mock.calls.map((c) => c[1].aceitar_diferenca)).toEqual([false, true])
     expect(await screen.findByText("Gravado.")).toBeInTheDocument()
@@ -169,4 +171,44 @@ it("reaisDoCampo entende o ponto de milhar", () => {
   expect(["60.000", "60.000,5", "60000", "60000.50", "1.234.567,89"].map(reaisDoCampo))
     .toEqual([60_000, 60_000.5, 60_000, 60_000.5, 1_234_567.89])
   expect(["", "abc", "60.00.0", "-5", "1,234"].map(reaisDoCampo)).toEqual([null, null, null, null, null])
+})
+
+describe("conversa com IA", () => {
+  const CHAT = "/api/chat/imoveis-dividas"
+  const info = {
+    titulo: "Converse", tem_posicoes: true, disponivel: true, mensagem_indisponivel: "", sugestoes: ["Quanto já paguei?"],
+    placeholder: "Pergunte", espera: "Lendo…", lembradas: 0, aviso_memoria: null,
+  }
+  beforeEach(() => { buscar.mockReset(); postar.mockReset() })
+  const porRota = (chat: () => Promise<unknown>, lista: Dados = dados()) =>
+    buscar.mockImplementation((url: string) => (url === CHAT ? chat() : Promise.resolve(lista)))
+  const responder = () => postar.mockImplementation((url: string) =>
+    Promise.resolve(url === `${CHAT}/mensagem` ? { resposta: "Pagou R$ 950.", aviso_ancoragem: null, aviso_memoria: null, lembradas: 2 } : ok))
+
+  it("pergunta pela rota dos imóveis e continua na tela depois de gravar", async () => {
+    porRota(() => Promise.resolve(info))
+    responder()
+    render(<ImoveisDividas />)
+    fireEvent.click(await screen.findByRole("button", { name: "Quanto já paguei?" }))
+    expect(await screen.findByText("Pagou R$ 950.")).toBeInTheDocument()
+    expect(postar).toHaveBeenCalledWith(`${CHAT}/mensagem`, { pergunta: "Quanto já paguei?" })
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar Parcela de 10/04/2030" }))
+    expect(await screen.findByText("Gravado.")).toBeInTheDocument()
+    expect(await screen.findByRole("group", { name: "Saldo devedor" })).toBeInTheDocument()
+    expect(screen.getByText("Pagou R$ 950.")).toBeInTheDocument()
+  })
+
+  it("sem imóvel não busca o chat", async () => {
+    porRota(() => Promise.resolve(info), dados({ imoveis: [] }))
+    render(<ImoveisDividas />)
+    expect(await screen.findByText("Nenhum imóvel cadastrado.")).toBeInTheDocument()
+    expect(buscar).not.toHaveBeenCalledWith(CHAT)
+  })
+
+  it("chat fora do ar não esconde os imóveis", async () => {
+    porRota(() => Promise.reject(new Error("Chat indisponível.")))
+    render(<ImoveisDividas />)
+    expect(await screen.findByText(/Chat indisponível\./)).toBeInTheDocument()
+    expect(screen.getByRole("group", { name: "Saldo devedor" })).toBeInTheDocument()
+  })
 })

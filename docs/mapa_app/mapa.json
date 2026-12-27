@@ -1653,6 +1653,12 @@
               "resumo": "Digita o saldo que falta pagar",
               "explicacao": "Quando a construtora informa o saldo por escrito, ele substitui o calculado e passa a valer como fato. Os saldos antigos ficam guardados.",
               "so_admin": false
+            },
+            {
+              "nome": "Conversa com IA sobre a aba",
+              "resumo": "Pergunte sobre o valor, a dívida e os pagamentos",
+              "explicacao": "Aparece quando há imóvel cadastrado. A IA lê os números desta aba, os pagamentos já ligados, os lançamentos dos últimos 120 dias ainda sem ligação, a economia e as notícias. Diz o que é fato, o que é estimativa e o que falta. Não recomenda vender, manter ou quitar, não prevê o preço do imóvel e não grava nada. A conversa fica guardada até você limpar.",
+              "so_admin": false
             }
           ]
         }
