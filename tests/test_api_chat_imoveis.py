@@ -10,11 +10,13 @@ from fastapi.testclient import TestClient
 
 import api.chat_payload as cp
 import api.imoveis_dividas_payload as tela
+from api import identidade
 from api.main import app
 from api.seguranca_escrita import CABECALHO, TOKEN
 from core import chat_carteira_fluxo as fluxo
 from core import chat_imoveis_fluxo as fluxo_im
 from core import chat_repository, contexto_mercado, llm_b3, llm_financeiro
+from core.config import settings
 from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
 from tests.lote_exemplo import DIVIDA, HOJE, IPCA, linha_solta, linha_vinculo, registro
 
@@ -61,6 +63,8 @@ def chat(monkeypatch):
     monkeypatch.setattr(chat_repository, "save", save)
     monkeypatch.setattr(chat_repository, "clear", clear)
     monkeypatch.setattr(cp, "settings", SimpleNamespace(OWNER_USER_ID=DONO))
+    monkeypatch.setattr(settings, "OWNER_USER_ID", DONO)  # sem depender do .env da máquina
+    monkeypatch.setattr(identidade, "ESTADO", {})
     monkeypatch.setattr(cp, "_llm_disponivel", lambda: True)
     monkeypatch.setattr(tela, "settings", SimpleNamespace(MOCK_MODE=False))
     monkeypatch.setattr(tela, "require_user", lambda: DONO)
