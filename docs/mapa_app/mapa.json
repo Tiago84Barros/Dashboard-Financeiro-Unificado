@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "26/12/2026",
+  "data_mapa": "27/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -170,13 +170,13 @@
         {
           "nome": "Imóveis e dívidas",
           "resumo": "O que o imóvel vale, o que falta pagar e quanto custa por mês",
-          "explicacao": "Cinco números para cada imóvel cadastrado, cada um com o grau de certeza, a fonte e a data. Só aparece se houver imóvel cadastrado. Se a leitura falhar, só este bloco mostra o erro. Um aviso fixo lembra que o bloco mostra só os imóveis cadastrados aqui: estes valores não entram nos investimentos nem em outra conta do app, e não devem ser somados ao patrimônio.",
+          "explicacao": "No alto, o líquido estimado e uma barra que mostra para onde vai o valor do imóvel. Embaixo, valor de mercado, saldo devedor e custo por mês. Cada número traz o grau de certeza, a fonte e a data. Só aparece se houver imóvel cadastrado. Se a leitura falhar, só este bloco mostra o erro. Um aviso fixo lembra que o bloco mostra só os imóveis cadastrados aqui: estes valores não entram nos investimentos nem em outra conta do app, e não devem ser somados ao patrimônio.",
           "so_admin": false,
           "filhos": [
             {
               "nome": "Valor, saldo devedor, taxa de venda, líquido e custo mensal",
               "resumo": "Cinco números com selo de fonte e data",
-              "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. A taxa de venda e o líquido estimado saem nas duas pontas da faixa; o líquido não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
+              "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. O líquido estimado vem em destaque, com uma barra que separa dívida, taxa de venda e o que sobra, no valor mais baixo da faixa. Se o valor não cobre a dívida e a taxa, a barra mostra quanto falta; se falta algum dado, ela não aparece. A taxa de venda e o líquido estimado saem nas duas pontas da faixa; o líquido desconta o saldo cheio, não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
               "so_admin": false
             },
             {

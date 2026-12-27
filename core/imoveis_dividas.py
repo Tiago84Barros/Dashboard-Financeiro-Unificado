@@ -75,6 +75,14 @@ class Faixa:
 
 
 @dataclass(frozen=True)
+class ParteDoValor:
+    """Uma fatia do valor do imóvel, em reais e em percentual da base."""
+    nome: Literal["divida", "taxa", "liquido", "coberto", "descoberto"]
+    valor: Decimal
+    pct: Decimal
+
+
+@dataclass(frozen=True)
 class Condicoes:
     """Condições do contrato. ``indice`` None é "não informado"; "nenhum" é sem índice."""
     indice: str | None
@@ -185,6 +193,23 @@ def liquido_estimado(valor: Faixa, taxa: Faixa, saldo: Dado) -> Faixa:
     def ponta(v: Dado, t: Dado) -> Dado:
         return _derivar(lambda: v.valor - t.valor - saldo.valor, v, t, saldo)
     return Faixa(ponta(valor.baixo, taxa.baixo), ponta(valor.alto, taxa.alto))
+
+
+def partes_do_valor(valor: Dado, taxa: Dado, saldo: Dado) -> tuple[ParteDoValor, ...]:
+    """Para onde vai o valor do imóvel: dívida, taxa de venda e o que sobra.
+
+    Quando o valor não cobre a dívida e a taxa, a base passa a ser o que se deve,
+    e as partes são o que o imóvel cobre e o que falta. Sem um dos três, não há
+    divisão a mostrar.
+    """
+    if valor.valor is None or taxa.valor is None or saldo.valor is None:
+        return ()
+    compromisso = saldo.valor + taxa.valor
+    sobra = valor.valor - compromisso
+    partes = ((("divida", saldo.valor), ("taxa", taxa.valor), ("liquido", sobra)) if sobra >= 0
+              else (("coberto", valor.valor), ("descoberto", -sobra)))
+    base = max(valor.valor, compromisso)
+    return tuple(ParteDoValor(nome, v, v / base * _CEM) for nome, v in partes if v > 0)
 
 
 # ── mês ──────────────────────────────────────────────────────────────────────

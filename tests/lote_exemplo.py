@@ -44,7 +44,8 @@ AVALIACAO = {"asset_id": "im", "valued_on": date(2030, 4, 1), "value_low": D(60_
 def registro(**troca):
     """Com a parcela e o condomínio de abril já confirmados."""
     base = {
-        "imovel": {"id": "im", "name": "Lote Exemplo", "sale_fee_pct": D(5)},
+        "imovel": {"id": "im", "name": "Lote Exemplo", "kind": "terreno", "area_m2": D(300),
+                   "sale_fee_pct": D(5)},
         "avaliacao": AVALIACAO, "dividas": [DIVIDA],
         "saldos": [linha_saldo(MES_ANTERIOR, 990, 51, "p3"), linha_saldo(MES, 1000, 50, "p4")],
         "vinculos": [linha_vinculo("p4", "parcela", -950, MES),
@@ -111,8 +112,8 @@ def semear(engine, *, anterior=MES_ANTERIOR, avaliado_em=date(2030, 4, 1), user_
         for sql in (
             "INSERT INTO profiles (id, name, email, password_hash) VALUES (:u, 'Teste', :mail, 'x')",
             "INSERT INTO accounts (id, user_id, name, type) VALUES (:c, :u, 'Conta', 'checking')",
-            "INSERT INTO real_assets (id, user_id, name, kind, purpose, sale_fee_pct) "
-            "VALUES (:a, :u, 'Lote Exemplo', 'terreno', 'investimento', 5)",
+            "INSERT INTO real_assets (id, user_id, name, kind, purpose, area_m2, sale_fee_pct) "
+            "VALUES (:a, :u, 'Lote Exemplo', 'terreno', 'investimento', 300, 5)",
             "INSERT INTO real_asset_valuations (user_id, asset_id, valued_on, value_low, value_high, "
             "source_type, confidence) VALUES (:u, :a, :av, 60000, 70000, 'anuncio', 'estimativa')",
             "INSERT INTO debts (id, user_id, name, type, outstanding_balance, asset_id, interest_rate, "

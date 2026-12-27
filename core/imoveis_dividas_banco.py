@@ -61,7 +61,7 @@ def ler_registros(engine: Engine, user_id: str, hoje: date
                   ) -> tuple[list[qd.RegistroImovel], list[qd.Linha]]:
     """Os imóveis ativos da pessoa e os pagamentos dela ainda sem vínculo."""
     with engine.connect() as conn:
-        imoveis = _linhas(conn, "SELECT id, name, sale_fee_pct FROM real_assets "
+        imoveis = _linhas(conn, "SELECT id, name, kind, area_m2, sale_fee_pct FROM real_assets "
                                 "WHERE user_id = :u AND active ORDER BY created_at, id", u=user_id)
         if not imoveis:
             return [], []

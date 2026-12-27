@@ -9,6 +9,8 @@ const PCT = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFr
 
 const DEC1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
+const AREA = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 })
+
 const ND = "N/D"
 export const valido = (v: number | null | undefined): v is number =>
   v !== null && v !== undefined && Number.isFinite(v)
@@ -35,6 +37,11 @@ export function percentual(v: number | null | undefined, sinal = false): string 
 
 export function decimal(v: number | null | undefined): string {
   return valido(v) ? DEC1.format(v) : ND
+}
+
+/** Área em metros quadrados: "300 m²". */
+export function areaM2(v: number | null | undefined): string {
+  return valido(v) ? `${AREA.format(v)} m²` : ND
 }
 
 export function dataCurta(iso: string): string {

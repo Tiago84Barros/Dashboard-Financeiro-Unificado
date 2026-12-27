@@ -24,7 +24,7 @@ _log = logging.getLogger("api")
 
 AVISO = ("Este bloco mostra só os imóveis cadastrados aqui. Outros imóveis e dívidas ficam de fora, "
          "e o saldo da conta corrente no app pode estar errado. Não some estes valores ao patrimônio.")
-AVISO_LIQUIDO = ("Valor de mercado menos o saldo com desconto e a taxa de venda. "
+AVISO_LIQUIDO = ("Valor de mercado menos o saldo devedor cheio e a taxa de venda. "
                  "Não desconta corretagem nem imposto.")
 AVISO_SEM_IPCA = "O IPCA não pôde ser lido agora. As sugestões de parcela podem não aparecer."
 SEM_DONO = "Dono não configurado: defina OWNER_USER_ID no .env da API local e reinicie a API."
@@ -34,6 +34,12 @@ MSG_FALHA = "Não foi possível gravar agora. Recarregue a tela antes de tentar 
 _NIVEL = {"fato": ("Fato", "positivo"), "estimativa": ("Estimativa", "info"),
           "faltando": ("Faltando", "alerta")}
 _PAPEL = {"parcela": "Parcela", "condominio": "Condomínio", "iptu": "IPTU", "manutencao": "Manutenção"}
+
+_TIPO = {"terreno": "Terreno", "casa": "Casa", "apartamento": "Apartamento",
+         "comercial": "Imóvel comercial", "outro": "Outro imóvel"}
+_PARTE = {"divida": ("Dívida", "neutro"), "taxa": ("Taxa de venda", "alerta"),
+          "liquido": ("Líquido", "positivo"), "coberto": ("Valor do imóvel", "neutro"),
+          "descoberto": ("Falta para cobrir a dívida e a taxa", "negativo")}
 
 
 # ── leitura ──────────────────────────────────────────────────────────────────
@@ -67,15 +73,17 @@ def _imovel(q: qd.Quadro) -> dict[str, Any]:
     derivado = "desatualizado" if "desatualizado" in (saldo, valor) else "atual"
     mes = f" de {q.mes_do_custo:%m/%Y}" if q.mes_do_custo else ""
     return {
-        "id": q.id, "nome": q.nome, "tem_divida": q.tem_divida,
+        "id": q.id, "nome": q.nome, "tipo": _TIPO[q.tipo], "area_m2": _num(q.area_m2),
+        "tem_divida": q.tem_divida,
+        "liquido": {**_faixa("Líquido estimado", q.liquido, atualidade=derivado, aviso=AVISO_LIQUIDO),
+                    "detalhes": [_faixa("Taxa de venda", q.taxa, atualidade=valor)]},
+        "barra": [{"rotulo": _PARTE[p.nome][0], "tom": _PARTE[p.nome][1], "valor": _num(p.valor),
+                   "pct": round(float(p.pct), 2)} for p in q.partes],
         "numeros": [
             {**_faixa("Valor de mercado", q.valor, atualidade=valor, nota=q.avaliacao_nota),
              "detalhes": []},
             {**_numero("Saldo devedor", q.saldo, atualidade=saldo),
              "detalhes": [_numero("Com desconto para quitar", q.saldo_com_desconto, atualidade=saldo)]},
-            {**_faixa("Taxa de venda", q.taxa, atualidade=valor), "detalhes": []},
-            {**_faixa("Líquido estimado", q.liquido, atualidade=derivado, aviso=AVISO_LIQUIDO),
-             "detalhes": []},
             {**_numero(f"Custo mensal{mes}", q.custo, atualidade=saldo),
              "detalhes": [_numero("Virou patrimônio", q.patrimonio),
                           _numero("Foi custo", q.foi_custo)]}],

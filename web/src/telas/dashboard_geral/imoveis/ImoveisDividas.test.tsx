@@ -13,11 +13,17 @@ const numero = (rotulo: string, baixo: number | null, alto: number | null = null
   selo: { rotulo: "Estimativa · calculado das parcelas · 10/04/2030", tom: "info" }, ...troca,
 })
 const imovel: Imovel = {
-  id: "i1", nome: "Lote Exemplo", tem_divida: true,
+  id: "i1", nome: "Lote Exemplo", tipo: "Terreno", area_m2: 300, tem_divida: true,
+  liquido: { ...numero("Líquido estimado", 7_000, 16_500, { aviso: "Não desconta corretagem nem imposto." }),
+             detalhes: [numero("Taxa de venda", 3_000, 3_500)] },
+  barra: [
+    { rotulo: "Dívida", tom: "neutro", valor: 50_000, pct: 83.33 },
+    { rotulo: "Taxa de venda", tom: "alerta", valor: 3_000, pct: 5 },
+    { rotulo: "Líquido", tom: "positivo", valor: 7_000, pct: 11.67 },
+  ],
   numeros: [
     { ...numero("Valor de mercado", 60_000, 70_000), detalhes: [] },
     { ...numero("Saldo devedor", 50_000), detalhes: [numero("Com desconto para quitar", 47_500)] },
-    { ...numero("Líquido estimado", 7_000, 16_500, { aviso: "Não desconta corretagem nem imposto." }), detalhes: [] },
   ],
   sugestoes: [{ lancamento_id: "p1", papel: "parcela", rotulo: "Parcela", data: "2030-04-10", descricao: "Boleto", valor: 950 }],
 }
@@ -50,9 +56,24 @@ describe("ImoveisDividas", () => {
       .toMatch(/R\$ 50\.000,00Estimativa · calculado das parcelas · 10\/04\/2030.*R\$ 47\.500,00/)
   })
 
+  it("mostra tipo, área e a divisão do valor que veio da API", async () => {
+    render(<ImoveisDividas />)
+    expect(await screen.findByText("Terreno · 300 m²")).toBeInTheDocument()
+    const barra = screen.getByRole("img", { name: /^No valor mais baixo: Dívida, .*50\.000,00; Taxa de venda, .*; Líquido, .*7\.000,00$/ })
+    expect([...barra.children].map((e) => (e as HTMLElement).style.width)).toEqual(["83.33%", "5%", "11.67%"])
+  })
+
+  it("sem área nem divisão, não inventa nenhuma das duas", async () => {
+    buscar.mockResolvedValue(dados({}, { area_m2: null, barra: [] }))
+    render(<ImoveisDividas />)
+    expect(await screen.findByText("Terreno")).toBeInTheDocument()
+    expect(screen.queryByRole("img")).not.toBeInTheDocument()
+  })
+
   it("dado ausente é 'faltando', e dado velho é 'desatualizado'", async () => {
-    buscar.mockResolvedValue(dados({}, { numeros: [
-      { ...numero("Taxa de venda", null, null, { falta: "Falta: valor de mercado." }), detalhes: [] },
+    buscar.mockResolvedValue(dados({}, {
+      liquido: { ...imovel.liquido, detalhes: [numero("Taxa de venda", null, null, { falta: "Falta: valor de mercado." })] },
+      numeros: [
       { ...numero("Saldo devedor", 50_000, null, { desatualizado: true }), detalhes: [] },
     ] }))
     render(<ImoveisDividas />)

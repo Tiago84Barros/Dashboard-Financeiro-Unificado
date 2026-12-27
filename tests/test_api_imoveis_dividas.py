@@ -59,7 +59,8 @@ def ler(monkeypatch, reg, soltos=(), hoje=HOJE):
 
 
 def por_rotulo(corpo):
-    ns = corpo["imoveis"][0]["numeros"]
+    imovel = corpo["imoveis"][0]
+    ns = [imovel["liquido"], *imovel["numeros"]]
     return {n["rotulo"]: n for n in ns} | {d["rotulo"]: d for n in ns for d in n["detalhes"]}
 
 
@@ -74,16 +75,27 @@ def test_payload_do_lote_exemplo(cliente, monkeypatch):
     assert n["Saldo devedor"]["selo"] == {
         "rotulo": "Estimativa · calculado das parcelas · 10/04/2030", "tom": "info"}
     assert n["Líquido estimado"]["aviso"] == tela.AVISO_LIQUIDO
+    assert "saldo devedor cheio" in tela.AVISO_LIQUIDO  # a conta não usa o saldo com desconto
     assert not any(v["desatualizado"] for v in n.values())
+    imovel = corpo["imoveis"][0]
+    assert (imovel["tipo"], imovel["area_m2"]) == ("Terreno", 300)
+    assert [(p["rotulo"], p["tom"], p["valor"], p["pct"]) for p in imovel["barra"]] == [
+        ("Dívida", "neutro", 50_000, 83.33), ("Taxa de venda", "alerta", 3_000, 5),
+        ("Líquido", "positivo", 7_000, 11.67)]
     assert (corpo["aviso"], corpo["avisos"]) == (tela.AVISO, [])
 
 
 def test_vencido_negativo_e_faltando(cliente, monkeypatch):
     baixa = {**AVALIACAO, "value_low": D(40_000), "value_high": D(50_000)}
-    n = por_rotulo(ler(monkeypatch, registro(avaliacao=baixa), hoje=date(2031, 1, 1)))
+    corpo = ler(monkeypatch, registro(avaliacao=baixa), hoje=date(2031, 1, 1))
+    n = por_rotulo(corpo)
+    assert [(p["rotulo"], p["valor"]) for p in corpo["imoveis"][0]["barra"]] == [
+        ("Valor do imóvel", 40_000), ("Falta para cobrir a dívida e a taxa", 12_000)]
     assert (n["Líquido estimado"]["baixo"], n["Líquido estimado"]["tom"]) == (-12_000, "negativo")
     assert all(n[r]["desatualizado"] for r in ("Valor de mercado", "Saldo devedor", "Líquido estimado"))
-    n = por_rotulo(ler(monkeypatch, registro(avaliacao=None, dividas=[], saldos=[], vinculos=[])))
+    corpo = ler(monkeypatch, registro(avaliacao=None, dividas=[], saldos=[], vinculos=[]))
+    n = por_rotulo(corpo)
+    assert corpo["imoveis"][0]["barra"] == []
     for v in n.values():
         assert (v["baixo"], v["alto"], v["selo"]["rotulo"]) == (None, None, "Faltando")
         assert v["falta"].startswith("Falta: ")

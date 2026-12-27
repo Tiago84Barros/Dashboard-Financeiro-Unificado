@@ -49,12 +49,15 @@ class Sugestao:
 class Quadro:
     id: str
     nome: str
+    tipo: str
+    area_m2: Decimal | None
     valor: Faixa
     avaliacao_nota: str | None
     saldo: Dado
     saldo_com_desconto: Dado
     taxa: Faixa
     liquido: Faixa
+    partes: tuple[im.ParteDoValor, ...]
     custo: Dado
     patrimonio: Dado
     foi_custo: Dado
@@ -215,10 +218,12 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
     mes, custo, patrimonio = _custo_do_mes(registro.vinculos, historico)
     quitada = saldo.valor == 0  # dívida paga não vence com o tempo
     return Quadro(
-        id=str(imovel["id"]), nome=imovel["name"], valor=valor,
+        id=str(imovel["id"]), nome=imovel["name"], tipo=imovel["kind"],
+        area_m2=imovel["area_m2"], valor=valor,
         avaliacao_nota=None if avaliacao is None else avaliacao["source_note"],
         saldo=saldo, saldo_com_desconto=im.saldo_com_desconto(saldo, desconto), taxa=taxa,
-        liquido=im.liquido_estimado(valor, taxa, saldo), custo=custo, patrimonio=patrimonio,
+        liquido=im.liquido_estimado(valor, taxa, saldo),
+        partes=im.partes_do_valor(valor.baixo, taxa.baixo, saldo), custo=custo, patrimonio=patrimonio,
         foi_custo=im.foi_custo(custo, patrimonio), mes_do_custo=mes,
         atualidade_avaliacao=im.atualidade_da_avaliacao(
             None if avaliacao is None else avaliacao["valued_on"], hoje),

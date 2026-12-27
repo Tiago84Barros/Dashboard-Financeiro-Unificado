@@ -22,11 +22,20 @@ export interface Sugestao {
   valor: number
 }
 
+/** Fatia do valor do imóvel. A API manda o percentual pronto. */
+export interface Parte { rotulo: string; tom: Tom; valor: number; pct: number }
+export type NumeroComDetalhes = Numero & { detalhes: Numero[] }
+
 export interface Imovel {
   id: string
   nome: string
+  tipo: string
+  area_m2: number | null
   tem_divida: boolean
-  numeros: (Numero & { detalhes: Numero[] })[]
+  liquido: NumeroComDetalhes
+  /** Vazia quando falta algum dado: sem ele não há divisão a mostrar. */
+  barra: Parte[]
+  numeros: NumeroComDetalhes[]
   sugestoes: Sugestao[]
 }
 
