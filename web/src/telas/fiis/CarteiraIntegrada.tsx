@@ -14,13 +14,14 @@ import { corDoTom } from "@/lib/tons"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { buscarChatCarteiraFii, enviarChatCarteiraFii, limparChatCarteiraFii } from "./api"
 import { CardsFii as Cards } from "./CardsFii"
+import { CardsFundos } from "./CardsFundos"
 import { Entrada } from "./Entrada"
 import { SalvarCarteiraFii } from "./SalvarCarteiraFii"
-import { formatarCelula, impactoCenario } from "./formatoIntegrada"
+import { impactoCenario } from "./formatoIntegrada"
 import type { Campo, MemoriaCarteiraFii } from "./memoriaCarteira"
 import { assinatura, padroes, temVazio } from "./montagemCarteira"
 import type {
-  ColunaIntegrada, CorrelacaoIntegrada, DiagnosticosIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
+  CorrelacaoIntegrada, DiagnosticosIntegrada, ExplicacaoIntegrada, MontagemIntegrada, RegistroIntegrada,
   RevisaoIntegrada, SpecIntegrada,
 } from "./tipos"
 
@@ -232,15 +233,6 @@ function Revisao({ r }: { r: RevisaoIntegrada }) {
   )
 }
 
-function colunasDaTabela(colunas: ColunaIntegrada[]): Coluna<RegistroIntegrada>[] {
-  return colunas.map((c) => ({
-    chave: c.chave, rotulo: c.chave, valor: (l) => l[c.chave],
-    formatar: (v) => formatarCelula(c.formato, v),
-    alinhar: c.formato ? "dir" : undefined,
-    ajuda: c.ajuda ?? undefined,
-  }))
-}
-
 function Lista({ titulo, itens }: { titulo: string; itens: string[] }) {
   return (
     <div className="mt-3">
@@ -338,8 +330,7 @@ function Resultado({ m }: { m: MontagemIntegrada }) {
       {m.macro?.legenda && <p className="text-xs" style={suave}>{m.macro.legenda}</p>}
       {m.macro?.info && <p className="text-sm" style={{ color: "var(--cor-info)" }}>{m.macro.info}</p>}
       {m.tabela && (
-        <Tabela rotulo="Carteira integrada" colunas={colunasDaTabela(m.tabela.colunas)} linhas={m.tabela.linhas}
-                idLinha={(l) => String(l.Ticker ?? JSON.stringify(l))} />
+        <CardsFundos colunas={m.tabela.colunas} linhas={m.tabela.linhas} />
       )}
       {m.kpis && <Cards id="kpis" cards={m.kpis} colunas="sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none" />}
       {m.nota_parcial && <p className="text-xs" style={suave}>{m.nota_parcial}</p>}

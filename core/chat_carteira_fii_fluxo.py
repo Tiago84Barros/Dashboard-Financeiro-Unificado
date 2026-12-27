@@ -27,17 +27,9 @@ from core.llm_fii import chat_com_fiis
 from core.llm_grounding import aviso_ancoragem
 
 TITULO = "💬 Tire dúvidas sobre os FIIs e a seleção"
-CARTAO_TITULO = "Chat especializado em FIIs"
-INTRO = ("Pergunte por que um fundo entrou, compare pares, avalie riscos de vacância, "
-         "crédito, indexadores, concentração, liquidez ou o efeito do cenário macro. A "
-         "resposta usa os dados da seleção atual e explicita quando uma informação não "
-         "está disponível.")
+INTRO = ""
 SEM_PROVEDOR = "O chat não está disponível no momento."
-SUGESTOES = (
-    "Quais são os principais riscos desta seleção?",
-    "Quais FIIs se destacam em renda sem depender apenas do DY?",
-    "Como o cenário de juros afeta tijolo, papel e FoFs desta carteira?",
-)
+SUGESTOES: tuple[str, ...] = ()
 PLACEHOLDER = "Pergunte sobre os FIIs ou sobre a carteira…"
 ESPERA = "Consultando seleção, pares, cenário e qualidade dos dados…"
 REINICIADO = "O histórico foi reiniciado porque a seleção ou o cenário mudou."

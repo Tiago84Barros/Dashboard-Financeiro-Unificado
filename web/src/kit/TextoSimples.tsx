@@ -23,7 +23,7 @@ function blocosDoTexto(texto: string): Bloco[] {
   return blocos
 }
 
-function Inline({ texto }: { texto: string }) {
+export function Inline({ texto }: { texto: string }) {
   return (
     <>
       {texto.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g).map((p, i) => {

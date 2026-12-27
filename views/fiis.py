@@ -556,9 +556,6 @@ def _render_fii_chat(*, items: list[dict], scored: list[dict], methodology_rows:
     """Chat contextual da carteira de FIIs, inspirado na Avaliação de Portfólio B3."""
     st.markdown("---")
     st.markdown(f"#### {fluxo_chat_fii.TITULO}")
-    st.markdown(_info_card_html(
-        fluxo_chat_fii.CARTAO_TITULO, fluxo_chat_fii.INTRO, accent="#B084F6",
-    ), unsafe_allow_html=True)
 
     if not llm_disponivel():
         st.info(fluxo_chat_fii.SEM_PROVEDOR)
@@ -587,15 +584,6 @@ def _render_fii_chat(*, items: list[dict], scored: list[dict], methodology_rows:
             clear_chat_history(memory_key, session_key="fii_chat_history")
             st.rerun()
 
-    suggestions = fluxo_chat_fii.SUGESTOES
-    suggested_input = None
-    suggestion_cols = st.columns(3)
-    for index, question in enumerate(suggestions):
-        with suggestion_cols[index]:
-            if st.button(question, key=f"fii_chat_suggestion_{index}",
-                         width="stretch"):
-                suggested_input = question
-
     # A conversa mora num container aberto antes do st.chat_input. Dentro de
     # aba ou coluna a barra aparece onde é chamada; a pergunta nova e a
     # resposta escritas aqui ficam acima dela, e a barra fica no fim do chat.
@@ -605,9 +593,7 @@ def _render_fii_chat(*, items: list[dict], scored: list[dict], methodology_rows:
         with conversa.chat_message(message["role"]):
             st.markdown(escapar_cifrao(message["content"]))
 
-    typed_input = st.chat_input(
-        fluxo_chat_fii.PLACEHOLDER, key="fii_chat_input")
-    user_input = suggested_input or typed_input
+    user_input = st.chat_input(fluxo_chat_fii.PLACEHOLDER, key="fii_chat_input")
     if not user_input:
         return
 
@@ -885,47 +871,44 @@ def _render_portfolio_history_diagnostics(weights: dict[str, float],
 _merge_portfolio_views = _fci.unir_visoes_da_carteira
 
 
+# O card fechado mostra poucos campos; o resto abre em "Ver detalhes".
+_NO_CABECALHO_DO_CARD = ("Ticker", "Tipo", "Segmento", "Peso", "Peso v4", "Peso complementar")
+_NO_RESUMO_DO_CARD = ("Score", "Score v4", "Score complementar", "DY recorrente", "P/VP")
+
+
+def _render_card_do_fundo(fundo: dict, resumo: list[str], detalhes: list[str]) -> None:
+    """Um fundo da carteira: o essencial à vista e o restante sob demanda."""
+    texto = _fci.formatar_campo_da_carteira
+    pesos = [(c, texto(c, fundo[c])) for c in ("Peso", "Peso v4", "Peso complementar")
+             if c in fundo]
+    st.markdown(f"**{texto('Ticker', fundo.get('Ticker'))}** · "
+                + " · ".join(f"{nome}: {valor}" for nome, valor in pesos))
+    st.caption(f"{texto('Tipo', fundo.get('Tipo'))} · "
+               f"{texto('Segmento', fundo.get('Segmento'))}")
+    for campo in resumo:
+        st.markdown(f"{campo}: **{texto(campo, fundo.get(campo))}**".replace("$", "\\$"))
+    if detalhes:
+        with st.expander("Ver detalhes"):
+            for campo in detalhes:
+                st.markdown(
+                    f"{campo}: **{texto(campo, fundo.get(campo))}**".replace("$", "\\$"),
+                    help=_fci.AJUDAS_DA_CARTEIRA.get(campo))
+
+
 def _render_portfolio_table(slot, primary: pd.DataFrame | None,
                             complementary: pd.DataFrame | None = None) -> None:
     show = _merge_portfolio_views(primary, complementary)
     if show.empty:
         return
-    slot.dataframe(show, width="stretch", hide_index=True, column_config={
-        "Peso": st.column_config.NumberColumn(format="percent"),
-        "Score": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.1f"),
-        "Peso v4": st.column_config.NumberColumn(format="percent"),
-        "Peso complementar": st.column_config.NumberColumn(format="percent"),
-        "Score v4": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.1f"),
-        "Score complementar": st.column_config.ProgressColumn(
-            min_value=0, max_value=100, format="%.1f"),
-        "Ajuste macro": st.column_config.NumberColumn(format="%+.1f"),
-        "Impacto macro": st.column_config.NumberColumn(format="%+.1f"),
-        "Confiança": st.column_config.ProgressColumn(min_value=0, max_value=1, format="percent"),
-        "Cobertura": st.column_config.ProgressColumn(min_value=0, max_value=1, format="percent"),
-        "DY recorrente": st.column_config.NumberColumn(format="percent"),
-        "DY divulgado": st.column_config.NumberColumn(format="percent"),
-        "P/VP": st.column_config.NumberColumn(format="%.2f"),
-        "Liquidez/dia": st.column_config.NumberColumn(format="R$ %.0f"),
-        "Qtd. ativos": st.column_config.NumberColumn(format="%d", help="Total de itens declarado na carteira do fundo."),
-        "Vacância": st.column_config.NumberColumn(format="percent", help="Vacância física; aplicável a tijolo e híbridos."),
-        "Imóveis": st.column_config.NumberColumn(format="%d"),
-        "Divers. imóveis": st.column_config.NumberColumn(
-            format="percent", help="1−HHI da participação na receita por imóvel; exige cobertura mínima de 60%."),
-        "Regiões": st.column_config.NumberColumn(format="%d"),
-        "Divers. regiões": st.column_config.NumberColumn(
-            format="percent", help="1−HHI da exposição regional divulgada."),
-        "Qtd. papéis": st.column_config.NumberColumn(
-            format="%d", help="Quantidade de ativos financeiros declarados; aplicável a papel e híbridos."),
-        "Divers. papel": st.column_config.NumberColumn(
-            format="percent", help="1−HHI por devedor ou emissor disponível; não presume que emissor seja devedor."),
-        "Qtd. fundos": st.column_config.NumberColumn(
-            format="%d", help="Quantidade de fundos investidos identificados no look-through."),
-        "Divers. FoF": st.column_config.NumberColumn(
-            format="percent", help="1−HHI dos pesos dos fundos investidos; aplicável a FoFs e híbridos."),
-        "Cresc. a.a.": st.column_config.NumberColumn(format="percent"),
-        "Pior queda": st.column_config.NumberColumn(format="percent"),
-        "Hist. (m)": st.column_config.NumberColumn(format="%d"),
-    })
+    colunas = [c for c in show.columns if c not in _NO_CABECALHO_DO_CARD]
+    resumo = [c for c in _NO_RESUMO_DO_CARD if c in colunas]
+    detalhes = [c for c in colunas if c not in resumo]
+    fundos = show.to_dict("records")
+    with slot.container():
+        for inicio in range(0, len(fundos), 3):
+            for coluna, fundo in zip(st.columns(3), fundos[inicio:inicio + 3]):
+                with coluna, st.container(border=True):
+                    _render_card_do_fundo(fundo, resumo, detalhes)
 
 
 _CLASSE_DA_FAIXA = {"alto": "fii-sc-high", "medio": "fii-sc-mid", "baixo": "fii-sc-low"}
@@ -1976,13 +1959,11 @@ def _carteira_integrada(preferences: dict):
     corr_coverage = float((result.get("correlation_info") or {}).get("coverage") or 0)
     inativos = tetos_inativos(result)
     k6.markdown(_kpi_html("Cobertura da correlação", f"{corr_coverage:.0%}",
-                          sub=f"{len(inativos)} tetos de concentração inativos",
                           accent="#FC5C7D" if corr_coverage < .80 else "#4A9EFF"),
                 unsafe_allow_html=True)
     aviso_tetos = _aviso_de_tetos_inativos(inativos)
     if aviso_tetos:
         aviso_lacuna(aviso_tetos, codigo="tela.fii.teto_concentracao_inativo")
-        st.warning(_aviso_de_concentracao_livre(inativos))
     for aviso in _avisos_de_cessao_de_protecao(result):
         st.warning(aviso)
     if result.get("protecao_excedida"):

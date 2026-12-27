@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react"
+import { TextoResposta } from "./TextoResposta"
 import { TextoSimples } from "./TextoSimples"
 
 /** Textos da conversa que a API manda (GET); nada aqui é decidido no navegador. */
@@ -188,7 +189,7 @@ export function Chat({ info, enviar, limpar, gerarDossie, rotulo = "Chat da cart
                className={m.papel === "user" ? "ml-auto max-w-[85%] rounded-lg px-3 py-2" : "rounded-lg border px-3 py-2"}
                style={m.papel === "user" ? { background: "var(--cartao)" } : { borderColor: "var(--borda)" }}>
             <span className="sr-only">{m.papel === "user" ? "Você:" : "Resposta:"}</span>
-            <TextoSimples texto={m.texto} />
+            {m.papel === "user" ? <TextoSimples texto={m.texto} /> : <TextoResposta texto={m.texto} />}
             {m.aviso && <p className="mt-2 text-xs" style={suave}>{m.aviso}</p>}
           </div>
         ))}

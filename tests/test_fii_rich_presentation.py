@@ -89,15 +89,25 @@ def test_actual_portfolio_route_keeps_rich_panels_and_chat(mode):
     body = "\n".join(element.value for element in app.markdown)
     for label in ("Cenários estruturais", "Correlação entre os FIIs",
                   "Por que estes FIIs avançaram", "Retrospectiva da seleção",
-                  "Risco × número de fundos", "Chat especializado em FIIs",
+                  "Risco × número de fundos",
                   "DY recorrente ponderado", "fii-selection-card"):
         assert label in body
     assert len(app.get("plotly_chart")) >= 3
     assert len(app.chat_input) == 1
     assert app.button(key="fii_save_model_integrated_v6_5").disabled
     assert not app.session_state["fii_portfolio_can_publish"]
-    table = next(e.value for e in app.dataframe if "Ticker" in e.value.columns)
-    assert {"P/VP", "DY divulgado", "DY recorrente", "Confiança", "Peso", "Tipo"}.issubset(table.columns)
+    # A carteira sai em cards: o essencial à vista, o resto em "Ver detalhes".
+    fundos = app.session_state["fii_port"]
+    assert not any("Ticker" in e.value.columns and "Peso" in e.value.columns
+                   for e in app.dataframe)
+    for ticker in fundos:
+        assert f"**{ticker}** · Peso: " in body
+    assert sum(e.label == "Ver detalhes" for e in app.expander) == len(fundos)
+    for campo in ("P/VP: **", "DY recorrente: **", "DY divulgado: **", "Confiança: **"):
+        assert body.count(campo) >= len(fundos)
+    # Textos que o usuário pediu para tirar da tela.
+    assert "Chat especializado em FIIs" not in body
+    assert "tetos de concentração inativos" not in body
     if mode == "partial":
         expected = fii_review(synthetic_rows(), PortfolioPolicy(max_assets=14, max_asset=.1),
                               MacroScenario(selic=15, ipca=4))

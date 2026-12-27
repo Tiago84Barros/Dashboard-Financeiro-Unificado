@@ -204,8 +204,8 @@
         },
         {
           "nome": "Ativos selecionados",
-          "resumo": "Tabela da carteira e indicadores gerais",
-          "explicacao": "Tabela com cada fundo, tipo, peso, nota, confiança, renda e P/VP, e cartões com número de fundos, P/VP médio, número efetivo de fundos (quantos fundos de mesmo peso dariam a mesma diversificação) e confiança média. Pode trazer avisos de concentração.",
+          "resumo": "Cartões dos fundos e indicadores gerais",
+          "explicacao": "Um cartão por fundo, com peso, tipo, nota, renda recorrente e P/VP; Ver detalhes abre os demais dados, como confiança e liquidez. Há também cartões com número de fundos, P/VP médio, número efetivo de fundos (quantos fundos de mesmo peso dariam a mesma diversificação) e confiança média.",
           "so_admin": false,
           "fonte": "views/fiis.py:2388 (cartões em :2397)"
         },
@@ -240,7 +240,7 @@
         {
           "nome": "Tire dúvidas sobre os FIIs e a seleção",
           "resumo": "Chat com a IA sobre a carteira",
-          "explicacao": "Caixa de conversa com perguntas sugeridas em botões. A conversa recomeça quando a seleção ou o cenário muda. Só funciona quando a IA está configurada. Os fundos citados na pergunta chegam com os pregões diários recentes da bolsa.",
+          "explicacao": "Caixa de conversa com respostas curtas, em tabela quando os números pedem comparação. A conversa recomeça quando a seleção ou o cenário muda. Só funciona quando a IA está configurada. Os fundos citados na pergunta chegam com os pregões diários recentes da bolsa.",
           "so_admin": false,
           "fonte": "views/fiis.py:1008; core/pregoes_recentes.py"
         },

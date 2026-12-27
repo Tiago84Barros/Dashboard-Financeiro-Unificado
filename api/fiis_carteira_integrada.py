@@ -16,6 +16,8 @@ pede a esta montagem os mesmos insumos que a tela passa a ``_render_fii_chat``,
 por ``insumos_do_chat``. O que a tela registra como lacuna
 (``aviso_lacuna``) ou detalhe técnico (``detalhe_tecnico``) vai aqui em
 ``avisos`` e ``detalhes``, sem registro: quem registra é o Streamlit.
+Exceção: o aviso de tetos de concentração inativos não sai na
+resposta (pedido do usuário); o registro fica em Restrições, pelo Streamlit.
 """
 from __future__ import annotations
 
@@ -62,7 +64,6 @@ from core.fii_methodology import (
 from core.fii_portfolio_v4 import (
     LIVE_PORTFOLIO_STRATEGY_ID,
     PortfolioPolicy,
-    tetos_inativos,
 )
 from core.fii_presentation import enrich_review_presentation, pvp_da_carteira
 from core.fii_renda_recorrente import dy_recorrente
@@ -401,30 +402,8 @@ def _portao(log: dict) -> dict | None:
     }
 
 
-# Formato de cada coluna da tabela da carteira, como ``_render_portfolio_table``.
-FORMATOS = {
-    "Peso": "percent", "Score": "score", "Ajuste macro": "sinal1",
-    "Impacto macro": "sinal1", "Confiança": "barra_pct", "Cobertura": "barra_pct",
-    "DY recorrente": "percent", "DY divulgado": "percent", "P/VP": "dec2",
-    "Liquidez/dia": "reais0", "Qtd. ativos": "inteiro", "Vacância": "percent",
-    "Imóveis": "inteiro", "Divers. imóveis": "percent", "Regiões": "inteiro",
-    "Divers. regiões": "percent", "Qtd. papéis": "inteiro", "Divers. papel": "percent",
-    "Qtd. fundos": "inteiro", "Divers. FoF": "percent", "Cresc. a.a.": "percent",
-    "Pior queda": "percent", "Hist. (m)": "inteiro",
-}
-AJUDAS = {
-    "Qtd. ativos": "Total de itens declarado na carteira do fundo.",
-    "Vacância": "Vacância física; aplicável a tijolo e híbridos.",
-    "Divers. imóveis": ("1−HHI da participação na receita por imóvel; exige "
-                        "cobertura mínima de 60%."),
-    "Divers. regiões": "1−HHI da exposição regional divulgada.",
-    "Qtd. papéis": ("Quantidade de ativos financeiros declarados; aplicável a papel "
-                    "e híbridos."),
-    "Divers. papel": ("1−HHI por devedor ou emissor disponível; não presume que "
-                      "emissor seja devedor."),
-    "Qtd. fundos": "Quantidade de fundos investidos identificados no look-through.",
-    "Divers. FoF": "1−HHI dos pesos dos fundos investidos; aplicável a FoFs e híbridos.",
-}
+FORMATOS = _fci.FORMATOS_DA_CARTEIRA
+AJUDAS = _fci.AJUDAS_DA_CARTEIRA
 
 
 def _tabela(items: list[dict], inputs: pd.DataFrame) -> dict:
@@ -455,7 +434,6 @@ def _kpis(result: dict, items: list[dict], eligibility: dict,
     average_confidence = sum(float(item["confidence"]) * float(item["weight"])
                              for item in items) / allocated_weight
     corr_coverage = float((result.get("correlation_info") or {}).get("coverage") or 0)
-    inativos = tetos_inativos(result)
     return [
         _fci._card("Ativos selecionados", len(items),
                    sub=f"{eligibility['eligible_count']} elegíveis", accent="#4A9EFF"),
@@ -466,7 +444,6 @@ def _kpis(result: dict, items: list[dict], eligibility: dict,
         _fci._card("Número efetivo", f"{result['effective_assets']:.1f}", accent="#F6C90E"),
         _fci._card("Confiança ponderada", f"{average_confidence:.0%}", accent="#00C896"),
         _fci._card("Cobertura da correlação", f"{corr_coverage:.0%}",
-                   sub=f"{len(inativos)} tetos de concentração inativos",
                    accent="#FC5C7D" if corr_coverage < .80 else "#4A9EFF"),
     ]
 
@@ -828,11 +805,6 @@ def _montar_integrada(preferences: dict, out: dict,
 
     out["tabela"] = _tabela(items, inputs)
     out["kpis"] = _kpis(result, items, eligibility, allocated_weight)
-    inativos = tetos_inativos(result)
-    aviso_tetos = _fci.aviso_de_tetos_inativos(inativos)
-    if aviso_tetos:
-        out["avisos"].append(aviso_tetos)
-        out["avisos"].append(_fci.aviso_de_concentracao_livre(inativos))
     out["avisos"].extend(_fci.avisos_de_cessao_de_protecao(result))
     protecao = _fci.aviso_de_protecao_excedida(result)
     if protecao:

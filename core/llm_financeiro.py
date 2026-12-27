@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Iterable
 
 from core.contexto_mercado import REGRA_CADEIA_TRANSMISSAO, REGRA_CONTEXTO_MERCADO
+from core.formato_resposta import REGRA_FORMATO_RESPOSTA
 from core.llm_b3 import _chat_complete, parse_chart_directives  # noqa: F401 (reexport)
 from core.llm_ferramentas import FERRAMENTAS_MERCADO
 
@@ -61,9 +62,7 @@ mostre o risco com os números do usuário.
 8. Seja conciso. Responda à pergunta primeiro; detalhe só o necessário.
 9. {regra_mercado}
 
-FORMATO: responda em markdown. Quando útil, use seções curtas como \
-**Resposta**, **Números**, **Cálculo**, **Riscos**, **Recomendações**, \
-**Premissas e limitações**. Não use todas se a pergunta for simples.
+{regra_formato}
 
 GRÁFICOS (opcional): se um gráfico ajudar OU o usuário pedir um, TERMINE a resposta \
 com um bloco exatamente assim:
@@ -95,7 +94,8 @@ def chat_com_financas(context: str, history: Iterable[dict], user_message: str,
     """
     # Concatenação (NÃO str.format): o prompt contém chaves { } literais dos
     # exemplos de diretiva JSON, que o str.format interpretaria como campos.
-    system = (_SYSTEM.replace("{regra_mercado}", REGRA_CONTEXTO_MERCADO
+    system = (_SYSTEM.replace("{regra_formato}", REGRA_FORMATO_RESPOSTA)
+              .replace("{regra_mercado}", REGRA_CONTEXTO_MERCADO
                               + "\n10. " + REGRA_CADEIA_TRANSMISSAO) + (context or ""))
     messages = [{"role": "system", "content": system}]
     for message in list(history)[-10:]:
@@ -149,8 +149,7 @@ concentrado se mostra com os números do usuário.
 8. Seja conciso. Responda primeiro; detalhe só o necessário.
 9. {regra_mercado}
 
-FORMATO: markdown, com seções curtas quando útil (**Resposta**, **Números**, \
-**Cálculo**, **Riscos**, **Recomendações**, **Premissas e limitações**).
+{regra_formato}
 
 GRÁFICOS (opcional): se ajudar OU o usuário pedir, TERMINE com um bloco:
 ```charts
@@ -177,7 +176,8 @@ def chat_com_cartao(context: str, history: Iterable[dict], user_message: str,
     contexto fornecido. Mesma cadeia de provedores e protocolo de gráficos do
     chat de Análises, com foco no cartão.
     """
-    system = (_SYSTEM_CARTAO.replace("{regra_mercado}", REGRA_CONTEXTO_MERCADO)
+    system = (_SYSTEM_CARTAO.replace("{regra_formato}", REGRA_FORMATO_RESPOSTA)
+              .replace("{regra_mercado}", REGRA_CONTEXTO_MERCADO)
               + (context or ""))
     messages = [{"role": "system", "content": system}]
     for message in list(history)[-10:]:

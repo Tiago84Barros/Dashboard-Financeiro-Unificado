@@ -706,6 +706,69 @@ def chave_da_montagem(preferences: dict, portfolio_policy, eligible_rows: list,
     return hashlib.sha256("\x1f".join(partes).encode("utf-8")).hexdigest()
 
 
+# Formato e ajuda de cada campo da carteira. Uma cópia só: a API entrega estes
+# formatos ao site e o Streamlit os aplica em ``formatar_campo_da_carteira``.
+FORMATOS_DA_CARTEIRA = {
+    "Peso": "percent", "Peso v4": "percent", "Peso complementar": "percent",
+    "Score": "score", "Score v4": "score", "Score complementar": "score",
+    "Ajuste macro": "sinal1",
+    "Impacto macro": "sinal1", "Confiança": "barra_pct", "Cobertura": "barra_pct",
+    "DY recorrente": "percent", "DY divulgado": "percent", "P/VP": "dec2",
+    "Liquidez/dia": "reais0", "Qtd. ativos": "inteiro", "Vacância": "percent",
+    "Imóveis": "inteiro", "Divers. imóveis": "percent", "Regiões": "inteiro",
+    "Divers. regiões": "percent", "Qtd. papéis": "inteiro", "Divers. papel": "percent",
+    "Qtd. fundos": "inteiro", "Divers. FoF": "percent", "Cresc. a.a.": "percent",
+    "Pior queda": "percent", "Hist. (m)": "inteiro",
+}
+AJUDAS_DA_CARTEIRA = {
+    "Qtd. ativos": "Total de itens declarado na carteira do fundo.",
+    "Vacância": "Vacância física; aplicável a tijolo e híbridos.",
+    "Divers. imóveis": ("1−HHI da participação na receita por imóvel; exige "
+                        "cobertura mínima de 60%."),
+    "Divers. regiões": "1−HHI da exposição regional divulgada.",
+    "Qtd. papéis": ("Quantidade de ativos financeiros declarados; aplicável a papel "
+                    "e híbridos."),
+    "Divers. papel": ("1−HHI por devedor ou emissor disponível; não presume que "
+                      "emissor seja devedor."),
+    "Qtd. fundos": "Quantidade de fundos investidos identificados no look-through.",
+    "Divers. FoF": "1−HHI dos pesos dos fundos investidos; aplicável a FoFs e híbridos.",
+}
+
+
+def formatar_campo_da_carteira(coluna: str, valor) -> str:
+    """Texto de um campo do card, igual ao ``formatarCelula`` do site.
+
+    Valor ausente sai como "—"; nunca vira zero.
+    """
+    if valor is None or valor == "":
+        return "—"
+    if isinstance(valor, str):
+        return valor
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return str(valor)
+    if not math.isfinite(numero):
+        return "—"
+    formato = FORMATOS_DA_CARTEIRA.get(coluna)
+    if formato in ("percent", "barra_pct"):
+        texto = f"{100 * numero:,.2f}%"
+    elif formato == "score":
+        texto = f"{numero:,.1f}"
+    elif formato == "sinal1":
+        texto = f"{numero:+,.1f}"
+    elif formato == "dec2":
+        texto = f"{numero:,.2f}"
+    elif formato == "reais0":
+        texto = f"R$ {numero:,.0f}"
+    elif formato == "inteiro":
+        texto = f"{numero:,.0f}"
+    else:
+        texto = str(valor)
+        return texto
+    return texto.translate(str.maketrans(",.", ".,"))
+
+
 def unir_visoes_da_carteira(primary: pd.DataFrame | None,
                             complementary: pd.DataFrame | None = None) -> pd.DataFrame:
     """Une as seleções v4 e complementar sem duplicar ativos ou métricas comuns."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Iterable
 
 from core.contexto_mercado import REGRA_CADEIA_TRANSMISSAO, REGRA_CONTEXTO_MERCADO
+from core.formato_resposta import REGRA_FORMATO_RESPOSTA
 from core.inteligencia_ativos.veredito import REGRA_VEREDITO
 from core.llm_b3 import _chat_complete, _report_model
 from core.llm_ferramentas import FERRAMENTAS_MERCADO
@@ -47,9 +48,7 @@ def chat_com_fiis(context: str, history: Iterable[dict], user_message: str,
         "12. Evidência de proteção marcada como 'não divulgado pelo gestor' é um fato sobre "
         "o fundo, não uma lacuna do sistema. Ao citar esse fundo, nomeie a proteção não "
         "divulgada e não trate sua ausência como ausência de risco.\n\n"
-        "FORMATO: responda diretamente à pergunta. Quando útil, use as seções "
-        "**Resposta objetiva**, **Evidências**, **Riscos e contrapontos**, "
-        "**Dados ausentes** e **Conclusão para diligência**. Evite texto genérico.\n\n"
+        f"{REGRA_FORMATO_RESPOSTA}\n\n"
         f"{REGRA_CONTEXTO_MERCADO}\n\n"
         f"{REGRA_CADEIA_TRANSMISSAO}\n\n"
         f"{REGRA_VEREDITO}\n\n"
