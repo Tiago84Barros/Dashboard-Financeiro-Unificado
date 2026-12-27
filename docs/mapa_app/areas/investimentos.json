@@ -1138,7 +1138,7 @@
         {
           "nome": "Conversa com IA sobre a aba",
           "resumo": "Pergunte sobre o valor, a dívida e os pagamentos",
-          "explicacao": "Aparece quando há imóvel cadastrado. A IA lê os números desta aba, os pagamentos já ligados, os lançamentos dos últimos 120 dias ainda sem ligação, a economia e as notícias. Diz o que é fato, o que é estimativa e o que falta. Não recomenda vender, manter ou quitar, não prevê o preço do imóvel e não grava nada. A conversa fica guardada até você limpar.",
+          "explicacao": "Aparece quando há imóvel cadastrado. A IA lê os números desta aba, os pagamentos já ligados, os que parecem parcela, a economia e as notícias. Seus outros gastos não vão para a IA. Diz o que é fato, o que é estimativa e o que falta. Não recomenda vender, manter ou quitar, não prevê o preço do imóvel e não grava nada. A conversa fica guardada até você limpar.",
           "so_admin": false,
           "fonte": "web/src/telas/investimentos/imoveis/ImoveisDividas.tsx; api/chat_imoveis.py; core/chat_imoveis_fluxo.py",
           "filhos": []

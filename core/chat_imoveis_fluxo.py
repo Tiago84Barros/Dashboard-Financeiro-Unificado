@@ -33,8 +33,6 @@ AVISO = ("Só os imóveis cadastrados nesta aba. Estes valores não entram na ca
 SEM_PESQUISA = ("Não estão no banco: ofertas por plataforma de venda, crescimento de preços da "
                 "região, planos para os arredores e lotes já vendidos.")
 
-#: Pagamentos sem vínculo que entram no contexto, do mais novo para o mais antigo.
-MAX_SOLTOS = 80
 _PAPEL = {"parcela": "Parcela", "condominio": "Condomínio", "iptu": "IPTU",
           "manutencao": "Manutenção"}
 _ATUALIDADE = {"desatualizado": "DESATUALIZADO", "sem_data": "SEM DATA",
@@ -151,14 +149,14 @@ def _imovel(registro: qd.RegistroImovel, q: qd.Quadro) -> list[str]:
 
 
 def _soltos(soltos: Sequence[qd.Linha]) -> list[str]:
+    """Só a contagem: gasto sem ligação é da vida da pessoa, não do imóvel, e a IA é externa.
+
+    O que parece do imóvel já entra por ``q.sugestoes``, escolhido em Python."""
     if not soltos:
         return []
-    corte = f" Mostrando os {MAX_SOLTOS} mais novos de {len(soltos)}." if len(soltos) > MAX_SOLTOS else ""
-    return ["## Outros pagamentos recentes da pessoa, SEM ligação com imóvel",
-            "A maioria não tem relação com os imóveis. Servem só para achar um pagamento que "
-            f"faltou ligar.{corte}",
-            *(f"- {s['due_date']:%d/%m/%Y}: {_reais(-Decimal(s['amount']))}, "
-              f"{_limpo(s['description']) or 'sem descrição'}" for s in soltos[:MAX_SOLTOS])]
+    return [f"Pagamentos recentes sem ligação com imóvel: {len(soltos)}. Por privacidade, data, "
+            "valor e descrição não estão aqui. Para achar um que faltou ligar, a pessoa usa o "
+            "botão \"Confirmar outro pagamento\" da aba."]
 
 
 def contexto(registros: Sequence[qd.RegistroImovel], soltos: Sequence[qd.Linha],

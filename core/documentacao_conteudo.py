@@ -2803,8 +2803,9 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Diferença acima de R$ 1,00 pede para conferir a parcela antes de gravar",
                 "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
                 "Conversa com IA: core/chat_imoveis_fluxo.py; GET /api/chat/imoveis-dividas. Lê "
-                "valores, dívida, pagamentos ligados e lançamentos dos últimos 120 dias, mais "
-                "economia e notícias (core/contexto_mercado.py). Os totais pagos saem do Python",
+                "valores, dívida, pagamentos ligados e os que parecem parcela, mais "
+                "economia e notícias (core/contexto_mercado.py). Gasto sem ligação não vai para a "
+                "IA, só a contagem. Os totais pagos saem do Python",
                 "A IA não recomenda vender, manter ou quitar, não projeta valorização e não grava",
             ),
             "Os valores são estimativas e cobrem só os imóveis cadastrados. Por isso não entram "
