@@ -6,7 +6,7 @@
     {
       "nome": "Dashboard Geral",
       "resumo": "Resumo do seu dinheiro e dos investimentos numa página",
-      "explicacao": "É a primeira tela do app: uma página única, de rolar, que junta o mês atual (quanto entrou, quanto saiu, quanto sobrou), o histórico, a carteira que você tem investida e as carteiras sugeridas pelo app. Ela se monta com as seções que você mantém no menu (Configurações → Geral → Seções do aplicativo): o bloco de uma seção desligada não aparece, e o que sobra continua na mesma ordem. Aqui você só consulta, menos no bloco Imóveis e dívidas, que aceita confirmar pagamentos e informar valor e saldo do imóvel. Para lançar ou corrigir outros valores, use os outros itens do menu. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. Outro aviso no topo aparece só para o dono das conexões do Open Finance, quando a carga da noite falha ou uma conexão com o banco precisa ser refeita.",
+      "explicacao": "É a primeira tela do app: uma página única, de rolar, que junta o mês atual (quanto entrou, quanto saiu, quanto sobrou), o histórico, a carteira que você tem investida e as carteiras sugeridas pelo app. Ela se monta com as seções que você mantém no menu (Configurações → Geral → Seções do aplicativo): o bloco de uma seção desligada não aparece, e o que sobra continua na mesma ordem. Aqui você só consulta. Para lançar ou corrigir valores, use os outros itens do menu. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. Outro aviso no topo aparece só para o dono das conexões do Open Finance, quando a carga da noite falha ou uma conexão com o banco precisa ser refeita.",
       "so_admin": false,
       "filhos": [
         {
@@ -163,38 +163,6 @@
               "nome": "Evolução dos investimentos",
               "resumo": "Valor da carteira ao longo do tempo",
               "explicacao": "Linha do tempo com o valor de mercado da carteira e quanto você pagou por ela. Se ainda não houver histórico suficiente, mostra apenas um aviso de que a evolução não está disponível.",
-              "so_admin": false
-            }
-          ]
-        },
-        {
-          "nome": "Imóveis e dívidas",
-          "resumo": "O que o imóvel vale, o que falta pagar e quanto custa por mês",
-          "explicacao": "No alto, o líquido estimado e uma barra que mostra para onde vai o valor do imóvel. Embaixo, valor de mercado, saldo devedor e custo por mês. Cada número traz o grau de certeza, a fonte e a data. Só aparece se houver imóvel cadastrado. Se a leitura falhar, só este bloco mostra o erro. Um aviso fixo lembra que o bloco mostra só os imóveis cadastrados aqui: estes valores não entram nos investimentos nem em outra conta do app, e não devem ser somados ao patrimônio.",
-          "so_admin": false,
-          "filhos": [
-            {
-              "nome": "Valor, saldo devedor, taxa de venda, líquido e custo mensal",
-              "resumo": "Cinco números com selo de fonte e data",
-              "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. O líquido estimado vem em destaque, com uma barra que separa dívida, taxa de venda e o que sobra, no valor mais baixo da faixa. Se o valor não cobre a dívida e a taxa, a barra mostra quanto falta; se falta algum dado, ela não aparece. A taxa de venda e o líquido estimado saem nas duas pontas da faixa; o líquido desconta o saldo cheio, não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
-              "so_admin": false
-            },
-            {
-              "nome": "Confirmar pagamento",
-              "resumo": "Liga um pagamento já lançado à parcela ou ao condomínio",
-              "explicacao": "O app sugere o pagamento com valor parecido com o esperado e você confirma. O valor pago manda. Diferença acima de R$ 1,00 pede para conferir a parcela e não grava sozinha. A multa por atraso conta como custo. O lançamento original não muda.",
-              "so_admin": false
-            },
-            {
-              "nome": "Informar valor de mercado",
-              "resumo": "Digita a faixa de valor, a fonte e a data",
-              "explicacao": "O valor é digitado à mão; o app não busca anúncio sozinho. Cada valor entra como registro novo, e os antigos ficam guardados.",
-              "so_admin": false
-            },
-            {
-              "nome": "Informar saldo devedor",
-              "resumo": "Digita o saldo que falta pagar",
-              "explicacao": "Quando a construtora informa o saldo por escrito, ele substitui o calculado e passa a valer como fato. Os saldos antigos ficam guardados.",
               "so_admin": false
             }
           ]
@@ -801,7 +769,7 @@
     {
       "nome": "Investimentos",
       "resumo": "Sua carteira: resumo, histórico, análises, IA e imposto",
-      "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No rodapé, o quadro recolhido Fonte dos dados diz se os números são reais ou de exemplo e mostra a data de referência, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em seis abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, o resumo dos relatórios com IA e a leitura de Portfolio Fit por IA, já estão na versão web; o modo legado (Streamlit) abre por scripts/abrir_streamlit_legado.bat.",
+      "explicacao": "É a área que reúne tudo sobre os seus investimentos: quanto você tem, como evoluiu, onde estão os riscos, o que a inteligência do app sugere e quanto imposto há a pagar. No rodapé, o quadro recolhido Fonte dos dados diz se os números são reais ou de exemplo e mostra a data de referência, se as cotações são de hoje e selos com a contagem de cotações atualizadas e de proventos (dividendos e rendimentos) registrados. O conteúdo fica dividido em sete abas. O botão Gerar dossiê da classe, no chat de cada classe, também está na versão web. Na Inteligência dos Ativos, o confronto com o modelo, a visão geral e a análise detalhada, com o Portfolio Fit pelas regras, o resumo dos relatórios com IA e a leitura de Portfolio Fit por IA, já estão na versão web; o modo legado (Streamlit) abre por scripts/abrir_streamlit_legado.bat.",
       "so_admin": false,
       "filhos": [
         {
@@ -1652,6 +1620,38 @@
               "nome": "Como o cálculo é feito",
               "resumo": "As regras do imposto explicadas",
               "explicacao": "Caixa recolhida com as regras usadas: 15% sobre o ganho em operações comuns, 20% em day-trade e FIIs, isenção de vendas de ações até R$ 20 mil no mês, prazo do DARF e como o preço médio é calculado.",
+              "so_admin": false
+            }
+          ]
+        },
+        {
+          "nome": "Imóveis e dívidas",
+          "resumo": "O que o imóvel vale, o que falta pagar e quanto custa por mês",
+          "explicacao": "No alto, o líquido estimado e uma barra que mostra para onde vai o valor do imóvel. Embaixo, valor de mercado, saldo devedor e custo por mês. Cada número traz o grau de certeza, a fonte e a data. Sem imóvel cadastrado, a aba diz que não há nenhum. Se a leitura falhar, só esta aba mostra o erro. Um aviso fixo lembra que a aba mostra só os imóveis cadastrados aqui: estes valores não entram no total da carteira nem em outra conta do app, e não devem ser somados ao patrimônio. Esta aba só existe na versão web.",
+          "so_admin": false,
+          "filhos": [
+            {
+              "nome": "Valor, saldo devedor, taxa de venda, líquido e custo mensal",
+              "resumo": "Cinco números com selo de fonte e data",
+              "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. O líquido estimado vem em destaque, com uma barra que separa dívida, taxa de venda e o que sobra, no valor mais baixo da faixa. Se o valor não cobre a dívida e a taxa, a barra mostra quanto falta; se falta algum dado, ela não aparece. A taxa de venda e o líquido estimado saem nas duas pontas da faixa; o líquido desconta o saldo cheio, não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
+              "so_admin": false
+            },
+            {
+              "nome": "Confirmar pagamento",
+              "resumo": "Liga um pagamento já lançado à parcela ou ao condomínio",
+              "explicacao": "O app sugere o pagamento com valor parecido com o esperado e você confirma. O valor pago manda. Diferença acima de R$ 1,00 pede para conferir a parcela e não grava sozinha. A multa por atraso conta como custo. O lançamento original não muda.",
+              "so_admin": false
+            },
+            {
+              "nome": "Informar valor de mercado",
+              "resumo": "Digita a faixa de valor, a fonte e a data",
+              "explicacao": "O valor é digitado à mão; o app não busca anúncio sozinho. Cada valor entra como registro novo, e os antigos ficam guardados.",
+              "so_admin": false
+            },
+            {
+              "nome": "Informar saldo devedor",
+              "resumo": "Digita o saldo que falta pagar",
+              "explicacao": "Quando a construtora informa o saldo por escrito, ele substitui o calculado e passa a valer como fato. Os saldos antigos ficam guardados.",
               "so_admin": false
             }
           ]
@@ -3421,8 +3421,8 @@
             },
             {
               "nome": "Inteligência e IR",
-              "resumo": "As duas últimas subabas de Investimentos",
-              "explicacao": "Fluxograma da Inteligência dos Ativos, que lê a carteira pela sua estratégia, e do Imposto de Renda, que apura o imposto sobre renda variável.",
+              "resumo": "As três últimas subabas de Investimentos",
+              "explicacao": "Fluxograma da Inteligência dos Ativos, que lê a carteira pela sua estratégia, do Imposto de Renda, que apura o imposto sobre renda variável, e de Imóveis e dívidas, que mostra o imóvel e o que falta pagar.",
               "so_admin": false
             },
             {

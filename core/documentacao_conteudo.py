@@ -2436,8 +2436,7 @@ FLOW_DASHBOARD_GERAL = FlowSpec(
     tela="Dashboard Geral",
     rows=(
         ("Cabeçalho", ("dg_cabecalho", "dg_kpis")),
-        ("Fatos do período", ("dg_leitura", "dg_resumo_areas", "dg_evolucao", "dg_raio_x",
-                              "dg_imoveis")),
+        ("Fatos do período", ("dg_leitura", "dg_resumo_areas", "dg_evolucao", "dg_raio_x")),
         ("Referência", ("dg_recomendadas",)),
     ),
     default="dg_cabecalho",
@@ -2541,29 +2540,6 @@ FLOW_DASHBOARD_GERAL = FlowSpec(
             ),
             "Contar ativos não mede diversificação: dez posições com uma pesando metade da "
             "carteira se comportam como poucas. O N efetivo e o Top 5 mostram isso direto.",
-        ),
-        "dg_imoveis": _node(
-            "dg_imoveis", "Imóveis e dívidas", "Fatos do período",
-            "O líquido estimado vem em destaque, com uma barra que divide o valor do imóvel "
-            "em dívida, taxa de venda e sobra. Embaixo ficam valor de mercado em faixa, saldo "
-            "devedor e custo mensal. Cada um traz o grau de certeza, a "
-            "fonte e a data. O bloco também confirma pagamentos e recebe valor e saldo novos.",
-            (
-                "Conta em core/imoveis_dividas.py; leitura e gravação em "
-                "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
-                "A barra usa a ponta mais baixa da faixa (partes_do_valor); valor que não cobre "
-                "a dívida e a taxa mostra quanto falta, e dado ausente tira a barra",
-                "Sem imóvel cadastrado, o bloco não aparece; falha de leitura fica só nele",
-                "Avaliação com mais de 6 meses ou saldo com mais de 45 dias sai como "
-                "desatualizado; dado ausente sai como faltando, nunca R$ 0,00",
-                "Confirmar grava o vínculo do pagamento, o saldo novo e a dívida na mesma "
-                "transação; repetir o mesmo pagamento não baixa duas parcelas",
-                "Diferença acima de R$ 1,00 pede para conferir a parcela antes de gravar",
-                "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
-            ),
-            "Os valores são estimativas e cobrem só os imóveis cadastrados. Por isso não entram "
-            "em Investimentos, alocação, Portfólio Global nem na nota de saúde, e a tela avisa "
-            "para não somá-los ao patrimônio.",
         ),
         "dg_recomendadas": _node(
             "dg_recomendadas", "Detalhes da carteira recomendada", "Referência",
@@ -2789,22 +2765,47 @@ FLOW_EMPRESAS_B3_TELAS = FlowSpec(
 
 FLOW_INTELIGENCIA_IR = FlowSpec(
     key="inteligencia_ir",
-    title="Inteligência dos Ativos e Imposto de Renda — as duas últimas subabas de Investimentos",
+    title="Inteligência, Imposto de Renda e Imóveis — as três últimas subabas de Investimentos",
     subtitle=(
-        "Investimentos tem seis subabas. Dashboard, Histórico, Proventos Rico e Análise estão no fluxo da "
-        "carteira atual; este cobre as outras duas. A Inteligência dos Ativos lê a carteira "
-        "pela sua estratégia; o Imposto de Renda apura o imposto sobre renda variável."
+        "Investimentos tem sete subabas. Dashboard, Histórico, Proventos Rico e Análise estão no fluxo da "
+        "carteira atual; este cobre as outras três. A Inteligência dos Ativos lê a carteira "
+        "pela sua estratégia; o Imposto de Renda apura o imposto sobre renda variável; "
+        "Imóveis e dívidas mostra o imóvel e o que falta pagar, fora do total da carteira."
     ),
     tela="Investimentos",
-    abas=("Inteligência dos Ativos", "Imposto de Renda"),
+    abas=("Inteligência dos Ativos", "Imposto de Renda", "Imóveis e dívidas"),
     rows=(
         ("Portão", ("ia_portao",)),
         ("Painel", ("ia_painel", "ia_confronto", "ia_detalhe", "ia_referencia")),
         ("Apuração", ("ir_apuracao", "ir_cobertura")),
         ("Declaração", ("ir_darf", "ir_fichas")),
+        ("Imóveis", ("iv_imoveis",)),
     ),
     default="ia_portao",
     nodes={
+        "iv_imoveis": _node(
+            "iv_imoveis", "Imóveis e dívidas", "Imóveis",
+            "O líquido estimado vem em destaque, com uma barra que divide o valor do imóvel "
+            "em dívida, taxa de venda e sobra. Embaixo ficam valor de mercado em faixa, saldo "
+            "devedor e custo mensal. Cada um traz o grau de certeza, a "
+            "fonte e a data. A aba também confirma pagamentos e recebe valor e saldo novos.",
+            (
+                "Só na versão web; conta em core/imoveis_dividas.py; leitura e gravação em "
+                "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
+                "A barra usa a ponta mais baixa da faixa (partes_do_valor); valor que não cobre "
+                "a dívida e a taxa mostra quanto falta, e dado ausente tira a barra",
+                "Sem imóvel cadastrado, a aba diz que não há nenhum; falha de leitura fica só nela",
+                "Avaliação com mais de 6 meses ou saldo com mais de 45 dias sai como "
+                "desatualizado; dado ausente sai como faltando, nunca R$ 0,00",
+                "Confirmar grava o vínculo do pagamento, o saldo novo e a dívida na mesma "
+                "transação; repetir o mesmo pagamento não baixa duas parcelas",
+                "Diferença acima de R$ 1,00 pede para conferir a parcela antes de gravar",
+                "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
+            ),
+            "Os valores são estimativas e cobrem só os imóveis cadastrados. Por isso não entram "
+            "no total da carteira, na alocação, no Portfólio Global nem na nota de saúde, e a "
+            "tela avisa para não somá-los ao patrimônio.",
+        ),
         "ia_portao": _node(
             "ia_portao", "Subaba Inteligência dos Ativos: o portão da estratégia", "Portão",
             "A aba só analisa depois que a sua Estratégia de Investimentos está concluída. Sem "

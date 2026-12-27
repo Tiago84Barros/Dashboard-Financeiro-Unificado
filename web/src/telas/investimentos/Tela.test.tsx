@@ -12,7 +12,7 @@ beforeEach(() => { window.location.hash = "#/investimentos" })
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Tela Investimentos", () => {
-  it("mostra título e as seis abas sem os textos do cabeçalho", async () => {
+  it("mostra título e as sete abas sem os textos do cabeçalho", async () => {
     mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture })
     render(<TelaInvestimentos />)
     await screen.findByRole("tablist")
@@ -65,6 +65,24 @@ describe("Tela Investimentos", () => {
     expect(await screen.findByRole("tablist", { name: "Análise do Portfólio" })).toBeInTheDocument()
     expect(await screen.findByTestId("kpi-analise-investido")).toBeInTheDocument()
     expect(screen.queryByText("Esta aba não está disponível nesta versão.")).toBeNull()
+  })
+
+  it("aba Imóveis e dívidas abre dentro de Investimentos", async () => {
+    mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture,
+                "imoveis-dividas": { aviso: "Não some ao patrimônio.", avisos: [], gravacao_desligada: null, imoveis: [], opcoes: {} } })
+    render(<TelaInvestimentos />)
+    fireEvent.click(await screen.findByRole("tab", { name: "🏠 Imóveis e dívidas" }))
+    expect(await screen.findByText("Nenhum imóvel cadastrado.")).toBeInTheDocument()
+    expect(screen.queryByText("Esta aba não está disponível nesta versão.")).toBeNull()
+  })
+
+  it("carteira fora do ar não esconde a aba de imóveis", async () => {
+    mockarApi({ "imoveis-dividas": { aviso: "Não some ao patrimônio.", avisos: [], gravacao_desligada: null, imoveis: [], opcoes: {} } }, { base: 503 })
+    render(<TelaInvestimentos />)
+    expect(await screen.findByRole("alert")).toHaveTextContent("Carteira indisponível.")
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("tab", { name: "🏠 Imóveis e dívidas" }))
+    expect(await screen.findByText("Nenhum imóvel cadastrado.")).toBeInTheDocument()
   })
 
   it("aba Imposto de Renda abre a tela nova, não o recado do Streamlit", async () => {

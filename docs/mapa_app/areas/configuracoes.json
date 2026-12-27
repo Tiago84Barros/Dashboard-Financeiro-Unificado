@@ -454,8 +454,8 @@
         },
         {
           "nome": "Inteligência e IR",
-          "resumo": "As duas últimas subabas de Investimentos",
-          "explicacao": "Fluxograma da Inteligência dos Ativos, que lê a carteira pela sua estratégia, e do Imposto de Renda, que apura o imposto sobre renda variável.",
+          "resumo": "As três últimas subabas de Investimentos",
+          "explicacao": "Fluxograma da Inteligência dos Ativos, que lê a carteira pela sua estratégia, do Imposto de Renda, que apura o imposto sobre renda variável, e de Imóveis e dívidas, que mostra o imóvel e o que falta pagar.",
           "so_admin": false,
           "fonte": "core/documentacao_conteudo.py:1941",
           "filhos": []
