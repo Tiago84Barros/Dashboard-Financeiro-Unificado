@@ -631,7 +631,8 @@ FLOW_INVESTIMENTOS = FlowSpec(
              "Proventos mês a mês ou por ano",
              "Proventos por ativo abre no ano mais recente com pagamento, com todos os "
              "pagadores no gráfico (FIIs inclusive) e a lista de ativos fechada",
-             "A tabela por ativo fica fechada em 'Ver tabela por ativo'"),
+             "A tabela por ativo fica fechada em 'Ver tabela por ativo' e mostra a "
+             "rentabilidade anual: renda recebida sobre o custo da posição de hoje"),
             "Mostra o caminho do patrimônio e da renda; não mede risco nem compara com a meta.",
         ),
         "proventos_rico_ai": _node(

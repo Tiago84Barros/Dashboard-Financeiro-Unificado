@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Iterable
 
 from core.contexto_mercado import REGRA_CADEIA_TRANSMISSAO, REGRA_CONTEXTO_MERCADO
+from core.formato_resposta import REGRA_FORMATO_RESPOSTA
 from core.inteligencia_ativos.veredito import REGRA_VEREDITO
 from core.llm_b3 import _chat_complete, _report_model
 from core.llm_ferramentas import FERRAMENTAS_MERCADO
@@ -56,9 +57,7 @@ def chat_com_ativo(context: str, history: Iterable[dict], user_message: str,
         "AVALIAÇÃO POR REGRAS (regra abaixo). Não feche a resposta com aviso "
         "genérico (\"não é recomendação\", \"não há garantia\"): o app não usa "
         "esse tipo de alerta.\n\n"
-        "FORMATO: responda direto à pergunta. Quando ajudar, use as seções "
-        "**Resposta objetiva**, **Evidências**, **Riscos e contrapontos** e "
-        "**Dados ausentes**. Evite texto genérico e evite repetir o contexto inteiro.\n\n"
+        f"{REGRA_FORMATO_RESPOSTA}\n\n"
         f"{REGRA_CONTEXTO_MERCADO}\n\n"
         f"{REGRA_CADEIA_TRANSMISSAO}\n\n"
         f"{REGRA_VEREDITO}\n\n"

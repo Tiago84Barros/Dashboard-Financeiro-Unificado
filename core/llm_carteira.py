@@ -6,6 +6,7 @@ from typing import Iterable
 from core.contexto_mercado import REGRA_CADEIA_TRANSMISSAO, REGRA_CONTEXTO_MERCADO
 from core.estrategia.aporte_tempo_llm import REGRA_APORTE
 from core.estrategia.encaixe_llm import REGRA_ENCAIXE
+from core.formato_resposta import REGRA_FORMATO_RESPOSTA
 from core.inteligencia_ativos.veredito import REGRA_VEREDITO
 from core.llm_b3 import _chat_complete, _report_model
 from core.llm_ferramentas import FERRAMENTAS_MERCADO
@@ -122,9 +123,7 @@ def chat_com_carteira(context: str, history: Iterable[dict], user_message: str,
         f"carteira sobre {escopo_da_classe(classe)} Responda em português do "
         "Brasil.\n\n"
         f"{regras}\n\n"
-        "FORMATO: responda diretamente à pergunta. Quando útil, use as seções "
-        "**Resposta objetiva**, **Evidências**, **Riscos e contrapontos** e "
-        "**Dados ausentes**. Evite texto genérico de manual.\n\n"
+        f"{REGRA_FORMATO_RESPOSTA}\n\n"
         f"{REGRA_CADEIA_TRANSMISSAO}\n\n"
         f"{REGRA_ENCAIXE}\n\n"
         f"{REGRA_APORTE}\n\n"

@@ -106,8 +106,8 @@ export interface ProventosAtivo {
   aviso: AvisoHist | null; vazio: string | null
   periodos: string[]
   series: { ticker: string; cor: string; valores: number[] }[]
-  ranking: { ativo: string; total: number; pct: number; media: number; pagos: string }[]
-  rotulo_media: string; legenda: string; avisos: string[]
+  ranking: { ativo: string; total: number; pct: number; media: number; rentabilidade: number | null; pagos: string }[]
+  rotulo_media: string; rotulo_rentabilidade: string; legenda: string; avisos: string[]
 }
 
 /** Bloco fora do ar: a API manda o texto do Streamlit e os avisos da causa. */

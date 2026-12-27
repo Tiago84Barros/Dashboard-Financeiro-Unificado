@@ -31,6 +31,7 @@ import streamlit as st
 import core.data_quality as _dq
 from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
 from core.escrita_simples import anexar_ao_system, com_regra_escrita
+from core.formato_resposta import REGRA_FORMATO_RESPOSTA
 from core.inteligencia_ativos import veredito as _veredito
 from core.inteligencia_ativos.veredito import REGRA_VEREDITO
 from core.prazo import com_prazo
@@ -1145,10 +1146,7 @@ def chat_com_portfolio(
         "encadeie os fatos na linha do tempo, mostre como guidance/CAPEX/dividendos/dívida/aquisições "
         "evoluíram e conclua com a TENDÊNCIA e o que esperar — sempre citando as datas dos fatos. "
         "Se não houver documentos para o ticker citado, diga isso e use fundamentos + setor.\n\n"
-        "FORMATO DA RESPOSTA (use só as seções aplicáveis, em markdown):\n"
-        "**Resumo** · **Dados utilizados** · **Comparação dentro da carteira** · "
-        "**Comparação com empresas fora** · **Pontos fortes** · **Pontos de atenção** · "
-        "**Possíveis substituições/inclusões** · **Conclusão prática**.\n\n"
+        f"{REGRA_FORMATO_RESPOSTA}\n\n"
         "GRÁFICOS: quando um gráfico ajudar (comparação, ranking, composição, dividendos, "
         "correlação, desempenho de preço, receita×lucro), TERMINE a resposta com UM bloco de "
         "código ```charts contendo um array JSON. Cada item: {\"tipo\", \"metrica\", \"tickers\", "

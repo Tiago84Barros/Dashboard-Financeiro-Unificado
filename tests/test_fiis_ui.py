@@ -156,11 +156,12 @@ def test_nenhum_parametro_de_selecao_mudou():
 def test_carteira_exibe_o_yield_recorrente_que_decide_ao_lado_do_divulgado():
     """A mesma renda usada no gate precisa ser visível para quem avalia a carteira."""
     corpo = inspect.getsource(fiis._carteira_integrada)
-    tabela = inspect.getsource(fiis._render_portfolio_table)
+    from core.fii_carteira_integrada import FORMATOS_DA_CARTEIRA
     assert '"DY recorrente": dy_recorrente(item)' in corpo
     assert '"DY divulgado": item.get("dy_12m")' in corpo
-    assert '"DY recorrente"' in tabela
-    assert '"DY divulgado"' in tabela
+    assert "DY recorrente" in FORMATOS_DA_CARTEIRA
+    assert "DY divulgado" in FORMATOS_DA_CARTEIRA
+    assert "DY recorrente" in fiis._NO_RESUMO_DO_CARD
 
 
 def test_nota_de_viabilidade_da_opacidade_e_exibida():

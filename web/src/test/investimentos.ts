@@ -386,11 +386,11 @@ export const provAtivoFixture: ProventosAtivo = {
     { ticker: "CCCC11", cor: "#F6C90E", valores: [0, 10] },
   ],
   ranking: [
-    { ativo: "AAAA3", total: 30, pct: 60, media: 15, pagos: "2/2" },
-    { ativo: "BBBB4", total: 10, pct: 20, media: 5, pagos: "2/2" },
-    { ativo: "CCCC11", total: 10, pct: 20, media: 5, pagos: "1/2" },
+    { ativo: "AAAA3", total: 30, pct: 60, media: 15, rentabilidade: 7.5, pagos: "2/2" },
+    { ativo: "BBBB4", total: 10, pct: 20, media: 5, rentabilidade: null, pagos: "2/2" },
+    { ativo: "CCCC11", total: 10, pct: 20, media: 5, rentabilidade: 4.2, pagos: "1/2" },
   ],
-  rotulo_media: "Média por ano", legenda: "Todo o histórico · 3 ativo(s) · total R$ 50,00.", avisos: [],
+  rotulo_media: "Média por ano", rotulo_rentabilidade: "Rentabilidade em 12 meses", legenda: "Todo o histórico · 3 ativo(s) · total R$ 50,00.", avisos: [],
 }
 
 /** Troca o `fetch`: cada rota (último trecho do caminho) devolve o corpo dado (ou o status, se for número). */
