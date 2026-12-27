@@ -1,6 +1,7 @@
+import { useDados } from "@/hooks/useDados"
 import { Abas } from "@/kit/Abas"
 import { Avisos } from "@/kit/Avisos"
-import { CarregaDados } from "@/kit/CarregaDados"
+import { Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
 import { SeloFonte } from "@/kit/SeloFonte"
 import { dataCompleta } from "@/lib/format"
 import { Analise } from "./Analise"
@@ -51,13 +52,26 @@ function Corpo({ base }: { base: BaseInvest }) {
   )
 }
 
+/** Carteira fora do ar: os imóveis têm rota própria e continuam acessíveis. */
+function SemCarteira({ mensagem, recarregar }: { mensagem: string; recarregar: () => void }) {
+  return (
+    <Abas rotulo="Investimentos" abas={[
+      { id: "dashboard", rotulo: "📊 Dashboard", conteudo: <FalhaAoCarregar mensagem={mensagem} recarregar={recarregar} /> },
+      { id: "imoveis_dividas", rotulo: "🏠 Imóveis e dívidas", conteudo: <ImoveisDividas /> },
+    ]} />
+  )
+}
+
 export function TelaInvestimentos() {
+  const { estado, recarregar } = useDados(buscarBase)
   return (
     <>
       <header className="mb-3">
         <h2 className="text-2xl font-semibold">📈 Investimentos</h2>
       </header>
-      <CarregaDados buscar={buscarBase}>{(base) => <Corpo base={base} />}</CarregaDados>
+      {estado.tipo === "carregando" && <Carregando />}
+      {estado.tipo === "erro" && <SemCarteira mensagem={estado.mensagem} recarregar={recarregar} />}
+      {estado.tipo === "ok" && <Corpo base={estado.dados} />}
     </>
   )
 }

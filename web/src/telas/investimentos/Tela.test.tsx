@@ -76,6 +76,15 @@ describe("Tela Investimentos", () => {
     expect(screen.queryByText("Esta aba não está disponível nesta versão.")).toBeNull()
   })
 
+  it("carteira fora do ar não esconde a aba de imóveis", async () => {
+    mockarApi({ "imoveis-dividas": { aviso: "Não some ao patrimônio.", avisos: [], gravacao_desligada: null, imoveis: [], opcoes: {} } }, { base: 503 })
+    render(<TelaInvestimentos />)
+    expect(await screen.findByRole("alert")).toHaveTextContent("Carteira indisponível.")
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("tab", { name: "🏠 Imóveis e dívidas" }))
+    expect(await screen.findByText("Nenhum imóvel cadastrado.")).toBeInTheDocument()
+  })
+
   it("aba Imposto de Renda abre a tela nova, não o recado do Streamlit", async () => {
     mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture, ir: impostoRendaFixture })
     render(<TelaInvestimentos />)
