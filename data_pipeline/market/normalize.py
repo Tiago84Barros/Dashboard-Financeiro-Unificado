@@ -295,6 +295,7 @@ def _statement_items(quote: dict, annual_key: str, quarterly_key: str) -> list[t
 # ausência (``_lucro``). Alguns bancos (ITUB4, BPAC11) vêm sem netIncome e
 # com o lucro só nos campos de operações continuadas / atribuível. A mesma
 # ordem serve ao lucro gravado e ao LPA implícito (lucro / ações).
+_RECEITA = ("totalRevenue", "revenue", "operatingRevenue")
 _LUCRO = ("netIncomeApplicableToCommonShares", "netIncome",
           "netIncomeFromContinuingOps", "netIncomeCommonStockholders")
 # PL consolidado (com os minoritários) e as contas que separam os dois lados.
@@ -341,12 +342,20 @@ def _nao_zero(d: dict, names: tuple[str, ...]):
     return None
 
 
-def _lucro(it: dict):
+def _lucro(it: dict, trimestral: bool = False):
     """Lucro dos controladores: o primeiro campo de ``_LUCRO`` diferente de 0
-    (a brapi grava 0 no lugar de nulo). Só quando todos são 0 ou nulos vale o
-    primeiro presente, para o lucro zero continuar zero."""
-    x = _nao_zero(it, _LUCRO)
-    return x if x is not None else _first(it, _LUCRO)
+    (a brapi grava 0 no lugar de nulo). No trimestre com receita, todos 0 ou
+    nulos é o "não informado" da brapi (519 trimestres de bancos, 2011-2021,
+    conferidos na CVM) e vira nulo; com netIncome 0 explícito, o campo de
+    operações continuadas não serve de reserva (502 de 511 trimestres não batem
+    com a CVM). No ano nada disso muda: não há caso medido."""
+    campos = _LUCRO
+    if trimestral and _f((it or {}).get("netIncome")) == 0:
+        campos = tuple(c for c in _LUCRO if c != "netIncomeFromContinuingOps")
+    x = _nao_zero(it, campos)
+    if x is not None or (trimestral and _nao_zero(it, _RECEITA) is not None):
+        return x
+    return _first(it, _LUCRO)
 
 
 def _patrimonio(it: dict):
@@ -566,11 +575,11 @@ def income_rows(quote: dict) -> list[dict]:
             # point-in-time (migração 019): fim do exercício + proveniência
             # (raw_payload_id preenchido pelo ingest ao salvar o payload)
             "period_end_date": period_end, "raw_payload_id": None,
-            "revenue": _first(it, ("totalRevenue", "revenue", "operatingRevenue")),
+            "revenue": _first(it, _RECEITA),
             "gross_profit": _first(it, ("grossProfit",)),
             "ebit": _ebit(it),
             "ebitda": _first(it, ("ebitda", "normalizedEBITDA")),
-            "net_income": _lucro(it),
+            "net_income": _lucro(it, trimestral=not annual),
             "eps": eps,
         })
     return out

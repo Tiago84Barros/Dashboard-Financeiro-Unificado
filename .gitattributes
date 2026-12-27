@@ -5,3 +5,5 @@ data/public/carteira20_registro.jsonl text eol=lf
 *.py text eol=lf
 *.pyw text eol=lf
 *.pyi text eol=lf
+# Migration aprovada pelo hash dos bytes com LF: o que roda tem de ser o que foi lido.
+supabase_unificado/schema/095_imoveis_e_dividas.sql text eol=lf

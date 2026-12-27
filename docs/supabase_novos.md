@@ -94,6 +94,10 @@ do catálogo, e tabela ou coluna nova do principal só aparece no novos depois
 disso. Rodar de novo é seguro: a camada remota é refeita, tabelas e colunas
 novas de pessoa são criadas, e nenhum dado de pessoa já gravado é apagado.
 
+Os **gatilhos** das tabelas de pessoa vão junto, com as funções do `public` que
+eles chamam (ex.: a trava da 095 que recusa ligar um imóvel ao lançamento de
+outra pessoa). Gatilho apagado no principal não é apagado no novos: remova à mão.
+
 Uma migration que muda tipo, restrição ou índice de uma **tabela de pessoa**
 tem de ser aplicada também no novos, à mão. O script cria o que falta, mas não
 altera o que já existe.

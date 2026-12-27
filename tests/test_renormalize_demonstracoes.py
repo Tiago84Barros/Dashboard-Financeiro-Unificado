@@ -17,6 +17,10 @@ class _Result:
     def fetchall(self):
         return self._rows
 
+    def scalar(self):
+        # to_regclass: base sem a tabela de correções trimestrais
+        return None
+
 
 class _FakeConn:
     def __init__(self, payload_rows):

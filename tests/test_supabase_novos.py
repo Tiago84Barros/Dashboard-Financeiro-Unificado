@@ -17,6 +17,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 
 import core.user_accounts as accounts
 import core.user_context as context
@@ -351,3 +352,89 @@ def test_lista_nomeia_o_novos_fora_do_ar(dois_bancos, user_state, monkeypatch):
     assert [str(p["id"]) for p in perfis] == [ADMIN] and len(falhas) == 1
     # Login de quem mora no principal segue funcionando.
     assert accounts.authenticate("administrador", PASSWORD)["id"] == ADMIN
+
+
+# ── Imóveis e dívidas (migration 095) ────────────────────────────────────────
+
+
+def _aplicar_095(engine):
+    with engine.begin() as conn:  # papéis são do servidor: podem já existir
+        conn.execute(text("DO $$ BEGIN IF to_regrole('anon') IS NULL THEN CREATE ROLE anon; END IF; "
+                          "IF to_regrole('authenticated') IS NULL THEN CREATE ROLE authenticated; "
+                          "END IF; END $$"))
+    bruta = engine.raw_connection()
+    try:  # o arquivo tem o próprio BEGIN/COMMIT
+        bruta.driver_connection.autocommit = True
+        with bruta.cursor() as cursor:
+            cursor.execute((_SCHEMA / "095_imoveis_e_dividas.sql").read_text(encoding="utf-8"))
+    finally:
+        bruta.driver_connection.autocommit = False
+        bruta.close()
+
+
+def _semear_lote_exemplo(engine, uid):
+    """O "Lote Exemplo" fictício, com um lançamento da própria pessoa."""
+    ids = {"u": uid, "a": str(uuid4()), "d": str(uuid4())}
+    with engine.begin() as conn:
+        ids["t"] = str(conn.execute(text("SELECT id FROM transactions WHERE user_id = :u"), ids).scalar())
+        for sql in (
+            "INSERT INTO real_assets (id, user_id, name, kind, purpose) "
+            "VALUES (:a, :u, 'Lote Exemplo', 'terreno', 'investimento')",
+            "INSERT INTO real_asset_valuations (user_id, asset_id, valued_on, value_low, "
+            "value_high, source_type, confidence) "
+            "VALUES (:u, :a, '2026-01-01', 60000, 70000, 'corretor', 'estimativa')",
+            "INSERT INTO debts (id, user_id, name, type, outstanding_balance, asset_id, "
+            "early_discount_pct) VALUES (:d, :u, 'Lote Exemplo', 'financing', 50000, :a, 5)",
+            "INSERT INTO debt_balance_snapshots (user_id, debt_id, reference_date, "
+            "installment_full, installments_left, balance_full, method, confidence, transaction_id) "
+            "VALUES (:u, :d, '2026-01-01', 1000, 50, 50000, 'manual', 'estimativa', :t)",
+            "INSERT INTO transaction_asset_links (transaction_id, user_id, asset_id, role) "
+            "VALUES (:t, :u, :a, 'condominio')",
+        ):
+            conn.execute(text(sql), ids)
+    return ids
+
+
+def test_travas_de_imoveis_chegam_ao_novos_e_valem_la(dois_bancos, user_state):
+    engines, _, fdw = dois_bancos
+    principal, novos = engines[BANCO_PRINCIPAL], engines[BANCO_NOVOS]
+    _aplicar_095(principal)
+    for _ in range(2):  # a segunda rodada prova que reaplicar é seguro
+        prep.aplicar(novos, prep.montar_plano(principal, fdw, papeis_da_api=False))
+
+    gatilhos = ("SELECT string_agg(tgrelid::regclass || ' ' || pg_get_triggerdef(oid), '; ' "
+                "ORDER BY tgrelid::regclass::text, tgname) FROM pg_trigger WHERE NOT tgisinternal")
+    assert _contar(principal, gatilhos).count("CREATE TRIGGER") == 4
+    assert _contar(novos, gatilhos) == _contar(principal, gatilhos)
+    # O CHECK recriado sai com outra grafia do mesmo sentido: dele se compara o nome.
+    restricoes = ("SELECT string_agg(conname || CASE contype WHEN 'c' THEN '' ELSE ' ' || "
+                  "pg_get_constraintdef(oid) END, '; ' ORDER BY conname) FROM pg_constraint WHERE conrelid = ANY(ARRAY['debts', 'real_assets', "
+                  "'real_asset_valuations', 'debt_balance_snapshots', 'transaction_asset_links']"
+                  "::regclass[])")
+    assert _contar(novos, restricoes) == _contar(principal, restricoes)
+    assert not _contar(novos, "SELECT bool_or(has_function_privilege('public', oid, 'EXECUTE')) "
+                              "FROM pg_proc WHERE proname LIKE 'imoveis_%'")
+
+    alvo = accounts.cadastrar_usuario("Alvo", "alvo@example.test", PASSWORD)
+    fica = accounts.cadastrar_usuario("Fica", "fica@example.test", PASSWORD)
+    for uid in (alvo, fica):
+        _semear(novos, uid)
+    do_alvo, do_outro = _semear_lote_exemplo(novos, alvo), _semear_lote_exemplo(novos, fica)
+
+    with pytest.raises(DBAPIError, match="outra pessoa"), novos.begin() as conn:
+        conn.execute(text("UPDATE transaction_asset_links SET transaction_id = :alheio "
+                          "WHERE user_id = :u"), {"alheio": do_outro["t"], "u": alvo})
+    with pytest.raises(DBAPIError, match="historico nao se edita"), novos.begin() as conn:
+        conn.execute(text("UPDATE real_asset_valuations SET value_high = 80000 WHERE user_id = :u"),
+                     {"u": alvo})
+    with novos.begin() as conn:  # apagar o lançamento solta o saldo e leva o vínculo
+        conn.execute(text("DELETE FROM transactions WHERE id = :t"), do_alvo)
+    assert _contar(novos, "SELECT count(*) FROM debt_balance_snapshots WHERE user_id = :u "
+                          "AND transaction_id IS NULL", u=alvo) == 1
+    assert _contar(novos, "SELECT count(*) FROM transaction_asset_links WHERE user_id = :u", u=alvo) == 0
+
+    _login(user_state, ADMIN)
+    accounts.excluir_usuario(alvo, BANCO_NOVOS)
+    for tabela in ("real_assets", "real_asset_valuations", "debts", "debt_balance_snapshots"):
+        assert _contar(novos, f"SELECT count(*) FROM {tabela} WHERE user_id = :u", u=alvo) == 0
+        assert _contar(novos, f"SELECT count(*) FROM {tabela} WHERE user_id = :u", u=fica) == 1
