@@ -113,6 +113,21 @@ def test_liquido_pode_ser_negativo():
     assert (r.baixo.valor, r.alto.valor) == (-23_000, -13_500)
 
 
+def test_partes_do_valor_somam_a_base():
+    def partes(saldo, valor=FAIXA.baixo, taxa=None):
+        taxa = im.taxa_de_venda(FAIXA, fato(5)).baixo if taxa is None else taxa
+        return [(p.nome, p.valor) for p in im.partes_do_valor(valor, taxa, saldo)]
+    assert partes(fato(50_000)) == [("divida", 50_000), ("taxa", 3_000), ("liquido", 7_000)]
+    assert partes(fato(80_000)) == [("coberto", 60_000), ("descoberto", 23_000)]
+    assert partes(fato(0)) == [("taxa", 3_000), ("liquido", 57_000)]
+    assert partes(fato(57_000)) == [("divida", 57_000), ("taxa", 3_000)]
+    assert partes(FALTA) == partes(fato(1), valor=FALTA) == partes(fato(1), taxa=FALTA) == []
+    for saldo in (0, 50_000, 80_000):
+        soma = sum(p.pct for p in im.partes_do_valor(
+            FAIXA.baixo, im.taxa_de_venda(FAIXA, fato(5)).baixo, fato(saldo)))
+        assert abs(soma - 100) < D("0.0001")
+
+
 def test_saldo_que_subiu_vira_patrimonio_negativo():
     virou = im.virou_patrimonio(saldo_de(50_000, MES_ANTERIOR), saldo_de(50_200))
     assert virou.valor == -200

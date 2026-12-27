@@ -2308,7 +2308,7 @@ FLOW_CONFIGURACOES = FlowSpec(
                 "anteriores continuam no Supabase principal",
                 "scripts/preparar_supabase_novos.py leva ao banco das contas novas as tabelas "
                 "de pessoa com as regras e os gatilhos do principal, inclusive as de imóveis e "
-                "dívidas (migration 095), que ainda não têm tela",
+                "dívidas (migration 095), que só a versão web mostra",
                 "Sem SUPABASE_NOVOS_URL, a aba Criar conta diz que o cadastro ainda não abriu",
                 "A conta nasce com o menu enxuto: Dashboard Geral, Controle Financeiro, "
                 "Investimentos e Configurações. O resto se liga em ⚙️ Geral → 🧭 Seções do "
@@ -2436,7 +2436,8 @@ FLOW_DASHBOARD_GERAL = FlowSpec(
     tela="Dashboard Geral",
     rows=(
         ("Cabeçalho", ("dg_cabecalho", "dg_kpis")),
-        ("Fatos do período", ("dg_leitura", "dg_resumo_areas", "dg_evolucao", "dg_raio_x")),
+        ("Fatos do período", ("dg_leitura", "dg_resumo_areas", "dg_evolucao", "dg_raio_x",
+                              "dg_imoveis")),
         ("Referência", ("dg_recomendadas",)),
     ),
     default="dg_cabecalho",
@@ -2540,6 +2541,29 @@ FLOW_DASHBOARD_GERAL = FlowSpec(
             ),
             "Contar ativos não mede diversificação: dez posições com uma pesando metade da "
             "carteira se comportam como poucas. O N efetivo e o Top 5 mostram isso direto.",
+        ),
+        "dg_imoveis": _node(
+            "dg_imoveis", "Imóveis e dívidas", "Fatos do período",
+            "O líquido estimado vem em destaque, com uma barra que divide o valor do imóvel "
+            "em dívida, taxa de venda e sobra. Embaixo ficam valor de mercado em faixa, saldo "
+            "devedor e custo mensal. Cada um traz o grau de certeza, a "
+            "fonte e a data. O bloco também confirma pagamentos e recebe valor e saldo novos.",
+            (
+                "Conta em core/imoveis_dividas.py; leitura e gravação em "
+                "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
+                "A barra usa a ponta mais baixa da faixa (partes_do_valor); valor que não cobre "
+                "a dívida e a taxa mostra quanto falta, e dado ausente tira a barra",
+                "Sem imóvel cadastrado, o bloco não aparece; falha de leitura fica só nele",
+                "Avaliação com mais de 6 meses ou saldo com mais de 45 dias sai como "
+                "desatualizado; dado ausente sai como faltando, nunca R$ 0,00",
+                "Confirmar grava o vínculo do pagamento, o saldo novo e a dívida na mesma "
+                "transação; repetir o mesmo pagamento não baixa duas parcelas",
+                "Diferença acima de R$ 1,00 pede para conferir a parcela antes de gravar",
+                "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
+            ),
+            "Os valores são estimativas e cobrem só os imóveis cadastrados. Por isso não entram "
+            "em Investimentos, alocação, Portfólio Global nem na nota de saúde, e a tela avisa "
+            "para não somá-los ao patrimônio.",
         ),
         "dg_recomendadas": _node(
             "dg_recomendadas", "Detalhes da carteira recomendada", "Referência",
