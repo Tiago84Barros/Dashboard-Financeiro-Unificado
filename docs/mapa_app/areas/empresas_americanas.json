@@ -216,14 +216,14 @@
         {
           "nome": "Perfil de configuração",
           "resumo": "Escolha um conjunto de regras pronto",
-          "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Há uma explicação que abre ao clicar (Por que estes valores) e alertas quando um ajuste seu tem custo conhecido.",
+          "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Os perfis dividem o dinheiro em partes iguais entre as empresas. Há uma explicação que abre ao clicar (Por que estes valores) e alertas quando um ajuste seu tem custo conhecido.",
           "so_admin": false,
           "fonte": "views/empresas_americanas.py:1567 (conteúdo em :1354)"
         },
         {
           "nome": "Parâmetros",
           "resumo": "Todos os ajustes finos da carteira",
-          "explicacao": "Seção fechada por padrão. Reúne índice de comparação, taxa livre de risco americana (Treasury), tamanho mínimo da empresa, capital simulado, número de ações, pesos máximos por ação, indústria e setor, nota mínima, aporte mensal, volume mínimo negociado, piso de qualidade e exigências de resiliência.",
+          "explicacao": "Seção fechada por padrão. Reúne índice de comparação, taxa livre de risco americana (Treasury), tamanho mínimo da empresa, capital simulado, número de ações, pesos máximos por ação, indústria e setor, forma de dividir os pesos (partes iguais, o padrão, ou pela nota), nota mínima, aporte mensal, volume mínimo negociado, piso de qualidade e exigências de resiliência.",
           "so_admin": false,
           "fonte": "views/empresas_americanas.py:1571"
         },

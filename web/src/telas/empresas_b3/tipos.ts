@@ -127,6 +127,13 @@ export interface EstadoCriacaoB3 {
   aprovacao: { legendas: string[]; detalhes: string[] }
 }
 
+export interface ComparacaoB3 {
+  titulo: string
+  nota: string
+  colunas: { chave: string; rotulo: string; casas: number | null; ajuda: string | null }[]
+  linhas: Record<string, CelulaB3>[]
+}
+
 /** Contrato de `/api/empresas-b3/criacao` (api/empresas_b3_criacao.py). */
 export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
   titulo: string
@@ -141,6 +148,8 @@ export interface CriacaoSpecB3 extends EstadoCriacaoB3 {
   filtro_nf: { chave: string; rotulo: string; ajuda: string; grupo: string; medicao: string }
   perfis: PerfilMedidoB3[]
   valores: Record<string, ValorControleB3>
+  /** As estratégias lado a lado (core/b3_veredito_estrategias.py); nulo sem medição gravada. */
+  comparacao: ComparacaoB3 | null
   textos: {
     intro: string
     titulo_parametros: string

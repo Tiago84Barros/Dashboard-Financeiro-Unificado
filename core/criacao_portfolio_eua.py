@@ -49,7 +49,9 @@ TURNOVER_FLOORS = {"Sem piso": 0.0, "≥ US$ 1 milhão": 1_000_000.0,
                    "≥ US$ 20 milhões": 20_000_000.0}
 BENCHMARKS = ("S&P 500 (SPY)", "Russell 1000 (IWB)", "Nasdaq-100 (QQQ)",
               "Pesos iguais do universo")
-WEIGHTING_LABELS = {"score": "Pontuação fundamentalista", "equal": "Pesos iguais"}
+# O primeiro item é o que o controle mostra sem perfil aplicado. Partes iguais
+# vêm primeiro desde 27/12/2026 (motivo em core/us_portfolio_presets.py).
+WEIGHTING_LABELS = {"equal": "Pesos iguais", "score": "Pontuação fundamentalista"}
 MACRO_LABELS = {
     "fundamental": "Somente fundamentos",
     "moderate": "Contextual moderado (recomendado)",
@@ -115,7 +117,7 @@ PARAMETROS: tuple[dict, ...] = (
      "tipo": "numero", "min": 10, "max": 50, "passo": 1, "padrao": 25,
      "inteiro": True, "ajuda": None},
     {"chave": "us_create_weighting", "rotulo": "Ponderação", "tipo": "opcao",
-     "opcoes": _opcoes(WEIGHTING_LABELS, WEIGHTING_LABELS), "padrao": "score",
+     "opcoes": _opcoes(WEIGHTING_LABELS, WEIGHTING_LABELS), "padrao": "equal",
      "ajuda": None},
     {"chave": "us_create_entry_score", "rotulo": "Score de entrada mínimo",
      "tipo": "numero", "min": 30, "max": 80, "passo": 1, "padrao": 55,

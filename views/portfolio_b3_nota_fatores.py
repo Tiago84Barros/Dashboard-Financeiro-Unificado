@@ -20,9 +20,11 @@ from __future__ import annotations
 import html
 import logging
 
+import pandas as pd
 import streamlit as st
 
 import core.b3_nota_fatores as nf
+import core.b3_veredito_estrategias as _veredito
 from core.b3_nota_fatores_tela import (  # noqa: F401 -- reexporta a parte sem tela
     AJUDA,
     AJUDA_ESTRATEGIA,
@@ -88,6 +90,19 @@ def escolher_estrategia() -> str:
         help=AJUDA_ESTRATEGIA,
     )
     return escolha if escolha in ESTRATEGIAS else ESTRATEGIA_ROTA_VALOR
+
+
+def render_comparacao() -> None:
+    """As três estratégias lado a lado; nada na tela sem medição gravada."""
+    quadro = _veredito.carregar_quadro()
+    if not quadro:
+        return
+    st.markdown(f"**{quadro['titulo']}**")
+    st.dataframe(
+        pd.DataFrame(quadro["linhas"]), hide_index=True, width="stretch",
+        column_config={c["chave"]: st.column_config.TextColumn(c["rotulo"], help=c["ajuda"])
+                       for c in quadro["colunas"]})
+    st.caption(quadro["nota"])
 
 
 _AJUDA = AJUDA

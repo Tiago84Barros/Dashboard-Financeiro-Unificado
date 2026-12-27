@@ -54,6 +54,7 @@ import core.b3_geracao_runner as runner
 import core.b3_nota_fatores as nf
 import core.b3_nota_fatores_tela as nft
 import core.b3_rota_valor as rv
+import core.b3_veredito_estrategias as _veredito
 import core.criacao_portfolio_b3 as cr
 from api import b3_gravacao as _b3_gravacao
 from api import empresas_b3_paineis as paineis
@@ -159,6 +160,7 @@ def montar_spec() -> dict[str, Any]:
         "filtro_nf": {**cr.PARAMETRO_FILTRO_NF,
                       "medicao": nft.medicao_filtro()},
         "perfis": cr.perfis(), "valores": valores, **_estado(valores),
+        "comparacao": _veredito.carregar_quadro(),
         "textos": _textos(),
     }
     _selo(out)

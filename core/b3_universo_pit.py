@@ -65,6 +65,20 @@ PREGOES_MES = 21
 DIAS_PARADO = 90
 
 
+#: Último pregão de códigos que a B3 encerrou e que a fonte de preços continuou
+#: alimentando com a cotação da sucessora. Pelo preço, o papel parece vivo; pela
+#: bolsa, ele não existe mais, e a mesma empresa concorria duas vezes à carteira
+#: de hoje. Datas do arquivo oficial da B3 (``market.b3_security_history`` no
+#: armazém local), conferidas em 27/12/2026. TRAD3 (último pregão em 06/07/2026)
+#: fica de fora de propósito: a sucessora ECOM3 ainda não tem dado no app, e
+#: tirar o código antigo faria a empresa sumir.
+CODIGOS_ENCERRADOS: dict[str, date] = {
+    "SOMA3": date(2024, 7, 31),   # AZZA3
+    "BRIT3": date(2024, 12, 4),   # BRST3
+    "NTCO3": date(2025, 7, 1),    # NATU3
+}
+
+
 def janela_decisao(ano: int, rebal_month: int, meses: int) -> tuple[date, date]:
     """[início, fim) dos meses que antecedem o rebalanceamento de ``ano``."""
     fim = date(ano, rebal_month, 1)
@@ -84,6 +98,9 @@ def parados_em(mensal: pd.DataFrame, data_ref: date,
     granularidade da série: o último negócio é tomado como o fim do último mês
     com volume, a leitura mais branda possível. A referência é o fim do último
     mês com negócio de qualquer ticker, limitada a ``data_ref``.
+
+    Código de ``CODIGOS_ENCERRADOS`` conta pela data oficial, com a mesma folga,
+    tenha ou não linha no quadro: o preço gravado depois do fim é da sucessora.
     """
     if mensal is None or mensal.empty:
         return set()
@@ -95,9 +112,13 @@ def parados_em(mensal: pd.DataFrame, data_ref: date,
         return set()
     referencia = min(data_ref, _mais_um_mes(df["mes"].max()))
     ultimo = df.groupby("ticker")["mes"].max()
-    return {
+    parados = {
         str(t) for t, m in ultimo.items()
         if (referencia - _mais_um_mes(m)).days > int(dias_parado)
+    }
+    return parados | {
+        t for t, fim in CODIGOS_ENCERRADOS.items()
+        if (referencia - fim).days > int(dias_parado)
     }
 
 

@@ -92,11 +92,17 @@ def test_toda_chave_de_perfil_existe_como_controle_na_view():
 def test_valores_de_selectbox_batem_com_as_opcoes_da_tela():
     """Valor fora da lista de opções quebra o widget em runtime."""
     from pathlib import Path
+
+    from core.criacao_portfolio_eua import WEIGHTING_LABELS
     fonte = (Path(__file__).resolve().parents[1]
              / "views" / "empresas_americanas.py").read_text(encoding="utf-8")
     for preset in PRESETS.values():
         for chave, valor in preset.valores.items():
-            if isinstance(valor, str):
+            if chave == "us_create_weighting":
+                # As opções deste controle vêm do core, não do texto da view.
+                assert "list(_WEIGHTING_LABELS)" in fonte
+                assert valor in WEIGHTING_LABELS
+            elif isinstance(valor, str):
                 assert f'"{valor}"' in fonte, f"{chave}={valor!r} não está nas opções"
 
 
@@ -120,3 +126,48 @@ def test_todo_perfil_declara_evidencia(nome):
     """Perfil sem evidência é gosto disfarçado de medição."""
     assert PRESETS[nome].evidencias
     assert PRESETS[nome].resumo
+
+
+# ── Divisão padrão: partes iguais (27/12/2026) ───────────────────────────────
+
+@pytest.mark.parametrize("nome", list(PRESETS))
+def test_todo_perfil_divide_em_partes_iguais(nome):
+    """Pesar pela nota custou 1,8 p.p. ao ano no top 20 investível."""
+    assert PRESETS[nome].valores["us_create_weighting"] == "equal"
+
+
+@pytest.mark.parametrize("nome", [RECOMENDADO, DEFENSIVO])
+def test_perfil_diz_por_que_divide_em_partes_iguais(nome):
+    texto = " ".join(PRESETS[nome].evidencias)
+    assert "partes iguais" in texto and "1,8" in texto
+
+
+def test_partes_iguais_e_a_primeira_opcao_dos_controles():
+    """Sem perfil semeado, a tela nasce na primeira opção da lista."""
+    from core.criacao_portfolio_eua import _POR_CHAVE, WEIGHTING_LABELS
+
+    assert next(iter(WEIGHTING_LABELS)) == "equal"
+    spec = _POR_CHAVE["us_create_weighting"]
+    assert spec["padrao"] == "equal"
+    assert [o["valor"] for o in spec["opcoes"]] == ["equal", "score"]
+
+
+def test_perfil_recomendado_gera_pesos_iguais():
+    """O perfil chega ao motor: com tetos folgados, todo peso é o mesmo."""
+    import pandas as pd
+
+    from core.criacao_portfolio_eua import params_de_valores, valores_iniciais
+    from core.us_portfolio_creation import allocate_weights
+
+    params = params_de_valores(valores_iniciais())
+    assert params.weighting == "equal"
+    n = 30
+    candidatos = pd.DataFrame({
+        "symbol": [f"US{i:02d}" for i in range(n)],
+        "industry_group": [f"Ind {i}" for i in range(n)],
+        "sector_group": [f"Setor {i % 10}" for i in range(n)],
+        "entry_score": [60.0 + i for i in range(n)],
+    })
+    saida = allocate_weights(candidatos, params)
+    carteira = saida[0] if isinstance(saida, tuple) else saida
+    assert carteira["weight"].max() - carteira["weight"].min() < 1e-6
