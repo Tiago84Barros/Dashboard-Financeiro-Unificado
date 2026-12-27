@@ -1850,6 +1850,7 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
 
     # Ranking do período: o total de cada ativo e quanto ele pesa no conjunto.
     col_media = r["rotulo_media"]
+    col_rentab = r["rotulo_rentabilidade"]
     st.dataframe(
         pd.DataFrame([
             {
@@ -1857,6 +1858,7 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
                 "Total": linha["total"],
                 "% do selecionado": linha["pct"],
                 col_media: linha["media"],
+                col_rentab: linha["rentabilidade"],
                 "Períodos com pagamento": linha["pagos"],
             }
             for linha in r["ranking"]
@@ -1868,6 +1870,7 @@ def _proventos_por_ativo(proventos: dict, carteira: dict | None = None) -> None:
             "% do selecionado": st.column_config.ProgressColumn(
                 format="%.1f%%", min_value=0, max_value=100),
             col_media: st.column_config.NumberColumn(format="R$ %.2f"),
+            col_rentab: st.column_config.NumberColumn(format="%.1f%%"),
         },
     )
     st.caption(r["legenda"])

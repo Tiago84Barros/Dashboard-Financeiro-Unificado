@@ -10,9 +10,17 @@ o markdown.
 """
 from __future__ import annotations
 
-from core.investimentos import crescimento_patrimonio, crescimento_proventos
+from datetime import date
+
+from core.investimentos import (
+    _base_ticker,
+    _custo_confiavel,
+    crescimento_patrimonio,
+    crescimento_proventos,
+)
 from core.proventos import (
     SITUACOES_ATIVO,
+    _como_data,
     filtrar_por_situacao,
     media_por_periodo,
     serie_por_ativo,
@@ -393,10 +401,54 @@ def base_por_ativo(eventos: list, carteira: dict | None) -> dict:
     }
 
 
+LEGENDA_RENTABILIDADE = (
+    "Rentabilidade é a renda recebida "
+    "dividida pelo que você investiu na posição de hoje; não inclui a variação do preço. "
+    "O traço indica ativo fora da carteira ou sem custo confiável.")
+
+
+def _custo_por_ativo(carteira: dict | None) -> dict[str, float | None]:
+    """Custo em reais da posição de hoje por ticker-base; ``None`` se não for confiável.
+
+    Soma as posições do mesmo papel (duas corretoras, fracionário). Basta uma
+    delas ter custo estimado ou ausente para o papel inteiro ficar sem custo:
+    dividir a renda toda por parte do custo inflaria a rentabilidade.
+    """
+    custos: dict[str, float | None] = {}
+    for p in (carteira or {}).get("posicoes") or []:
+        if not p.get("ticker") or float(p.get("quantidade") or 0) <= 0:
+            continue
+        t = _base_ticker(str(p["ticker"]))
+        custo = float(p.get("total_investido") or 0)
+        confiavel = (custo > 0 and _custo_confiavel(p)
+                     and p.get("custo_fonte") != "cambio_atual_estimado")
+        anterior = custos.get(t, 0.0)
+        custos[t] = anterior + custo if confiavel and anterior is not None else None
+    return custos
+
+
+def _renda_12m(eventos: list, ativos: list[str], hoje: date) -> dict[str, float]:
+    """Renda recebida por ativo nos 12 meses que terminam em ``hoje``."""
+    # 29/02 não existe no ano anterior: recua para 28/02.
+    inicio = (hoje.replace(year=hoje.year - 1, day=28)
+              if (hoje.month, hoje.day) == (2, 29) else hoje.replace(year=hoje.year - 1))
+    recentes = []
+    for e in eventos or []:
+        pago = _como_data(e.get("payment_date"))
+        if pago is not None and inicio < pago <= hoje:
+            recentes.append(e)
+    return serie_por_ativo(recentes, "anual", tickers=ativos)["totais"]
+
+
 def proventos_por_ativo(eventos: list, carteira: dict | None, situacao: str,
                         periodo: str, agrup: str, ativos: list[str] | None,
-                        *, base: dict | None = None) -> dict:
-    """Comparação dos pagadores, ativo a ativo, no histórico todo ou num ano."""
+                        *, base: dict | None = None, hoje: date | None = None) -> dict:
+    """Comparação dos pagadores, ativo a ativo, no histórico todo ou num ano.
+
+    ``rentabilidade`` é a renda recebida no ano escolhido (ou nos últimos 12
+    meses, no histórico todo) sobre o custo da posição de hoje, em %. Fica
+    ``None`` para quem saiu da carteira e para custo que não é confiável.
+    """
     base = base or base_por_ativo(eventos, carteira)
 
     if situacao not in SITUACOES_ATIVO:
@@ -428,6 +480,8 @@ def proventos_por_ativo(eventos: list, carteira: dict | None, situacao: str,
         "situacao": situacao, "periodo": periodo, "agrup": agrup, "ativos": ativos,
         "aviso": aviso, "vazio": None, "periodos": [], "series": [], "ranking": [],
         "rotulo_media": "Média por ano" if agrup == "Anual" else "Média por mês",
+        "rotulo_rentabilidade": ("Rentabilidade em 12 meses" if ano is None
+                                 else f"Rentabilidade em {ano}"),
         "legenda": "",
     }
     if base["vazio"]:
@@ -448,8 +502,12 @@ def proventos_por_ativo(eventos: list, carteira: dict | None, situacao: str,
     x = dados["periodos"]
     total = sum(dados["totais"].values()) or 1.0
     n_periodos = len(x)
+    custos = _custo_por_ativo(carteira)
+    renda = (dados["totais"] if ano is not None
+             else _renda_12m(eventos, dados["ordem"], hoje or date.today()))
     ranking = []
     for t in dados["ordem"]:
+        custo = custos.get(_base_ticker(t))
         vals = dados["series"][t]
         pagos = sum(1 for v in vals if v > 0)
         ranking.append({
@@ -457,6 +515,7 @@ def proventos_por_ativo(eventos: list, carteira: dict | None, situacao: str,
             "total": dados["totais"][t],
             "pct": dados["totais"][t] / total * 100,
             "media": dados["totais"][t] / n_periodos,
+            "rentabilidade": renda.get(t, 0.0) / custo * 100 if custo else None,
             "pagos": f"{pagos}/{n_periodos}",
         })
     saida.update({
@@ -468,7 +527,8 @@ def proventos_por_ativo(eventos: list, carteira: dict | None, situacao: str,
             f"{periodo} · {len(dados['ordem'])} ativo(s) · total "
             f"{fmt_brl(sum(dados['totais'].values()))}. "
             "Conta só renda (dividendos, JCP e rendimentos de FII); amortização e "
-            "venda de direitos ficam de fora. Períodos sem pagamento aparecem zerados."
+            "venda de direitos ficam de fora. Períodos sem pagamento aparecem zerados. "
+            + LEGENDA_RENTABILIDADE
         ),
     })
     return saida

@@ -114,6 +114,11 @@ describe("Histórico: proventos por ativo", () => {
     expect(within(t).getByText("60,0%")).toBeInTheDocument()
     expect(within(t).getByText("1/2")).toBeInTheDocument()
     expect(within(t).getByText("Média por ano")).toBeInTheDocument()
+    // Rentabilidade ao lado da média; sem custo confiável aparece o traço, nunca 0%.
+    expect(within(t).getByText("Rentabilidade em 12 meses")).toBeInTheDocument()
+    expect(within(t).getByText("7,5%")).toBeInTheDocument()
+    expect(within(t).getAllByText("—")).toHaveLength(1)
+    expect(within(t).queryByText("0,0%")).toBeNull()
     expect(screen.getByText(provAtivoFixture.legenda)).toBeInTheDocument()
     const u = urlsProventos()[0]
     expect(u.searchParams.get("situacao")).toBe("Todos")

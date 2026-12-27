@@ -448,13 +448,69 @@ def test_por_ativo_padrao_e_ranking():
     total = 750.0
     assert r["ranking"][0] == {"ativo": "AAAA3", "total": 400.0,
                                "pct": 400.0 / total * 100, "media": 200.0,
-                               "pagos": "2/2"}
+                               "rentabilidade": None, "pagos": "2/2"}
     assert r["ranking"][2]["pagos"] == "1/2"
     assert r["ranking"][2]["media"] == 25.0
     assert r["legenda"] == (
         "Todo o histórico · 3 ativo(s) · total R$ 750,00. Conta só renda (dividendos, "
         "JCP e rendimentos de FII); amortização e venda de direitos ficam de fora. "
-        "Períodos sem pagamento aparecem zerados.")
+        "Períodos sem pagamento aparecem zerados. " + h.LEGENDA_RENTABILIDADE)
+
+
+def _cart_custo(*posicoes):
+    return {"posicoes": [{"quantidade": 10, **p} for p in posicoes]}
+
+
+def _rentab(carteira, periodo="2022", eventos=EVENTOS, hoje=date(2022, 12, 31)):
+    r = h.proventos_por_ativo(eventos, carteira, "Todos", periodo, "Anual", None, hoje=hoje)
+    return r["rotulo_rentabilidade"], {x["ativo"]: x["rentabilidade"] for x in r["ranking"]}
+
+
+def test_rentabilidade_do_ano_escolhido_e_quem_saiu_fica_sem():
+    cart = _cart_custo({"ticker": "AAAA3", "total_investido": 4000.0},
+                       {"ticker": "CCCC11", "total_investido": 1000.0})
+    rotulo, v = _rentab(cart)
+    assert rotulo == "Rentabilidade em 2022"
+    # CCCC11 devolveu 999 de amortização: não é renda, não entra.
+    assert v == {"AAAA3": pytest.approx(7.5), "CCCC11": pytest.approx(5.0), "BBBB4": None}
+
+
+def test_rentabilidade_no_historico_todo_usa_so_12_meses():
+    cart = _cart_custo({"ticker": "AAAA3", "total_investido": 4000.0},
+                       {"ticker": "CCCC11", "total_investido": 1000.0})
+    rotulo, v = _rentab(cart, "Todo o histórico", hoje=date(2023, 3, 10))
+    assert rotulo == "Rentabilidade em 12 meses"
+    # O pagamento de 10/03/2022 faz um ano exato e já saiu da janela.
+    assert v == {"AAAA3": 0.0, "CCCC11": pytest.approx(5.0), "BBBB4": None}
+    _, v = _rentab(cart, "Todo o histórico", hoje=date(2023, 3, 9))
+    assert v["AAAA3"] == pytest.approx(7.5)
+    _, v = _rentab(cart, "Todo o histórico", hoje=date(2024, 2, 29))
+    assert v["CCCC11"] == 0.0
+
+
+def test_rentabilidade_soma_posicoes_do_mesmo_papel():
+    cart = _cart_custo({"ticker": "AAAA3", "total_investido": 2000.0},
+                       {"ticker": "AAAA3F", "total_investido": 1000.0},
+                       {"ticker": "AAAA3", "total_investido": 9e9, "quantidade": 0})
+    assert _rentab(cart)[1]["AAAA3"] == pytest.approx(10.0)
+
+
+@pytest.mark.parametrize("ruim", [
+    {"total_investido": 0}, {"total_investido": None},
+    {"total_investido": 500.0, "sem_marcacao": True},
+    {"total_investido": 500.0, "custo_estimado": True},
+    {"total_investido": 500.0, "custo_fonte": "mercado_fallback"},
+    {"total_investido": 500.0, "custo_fonte": "cambio_atual_estimado"},
+])
+def test_rentabilidade_sem_custo_confiavel_fica_ausente(ruim):
+    bom = {"ticker": "AAAA3", "total_investido": 2000.0}
+    ruim = {"ticker": "AAAA3", **ruim}
+    for cart in (_cart_custo(ruim), _cart_custo(bom, ruim), _cart_custo(ruim, bom)):
+        assert _rentab(cart)[1]["AAAA3"] is None
+
+
+def test_rentabilidade_sem_carteira_fica_ausente():
+    assert set(_rentab(None)[1].values()) == {None}
 
 
 def test_por_ativo_todos_os_pagadores_por_padrao():

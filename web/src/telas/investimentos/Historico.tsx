@@ -236,6 +236,7 @@ function Resultado({ d, tipoGrafico }: { d: ProventosAtivo; tipoGrafico: string 
     { chave: "total", rotulo: "Total", valor: (l) => l.total, alinhar: "dir", formatar: (v) => moeda(v as number) },
     { chave: "pct", rotulo: "% do selecionado", valor: (l) => l.pct, alinhar: "dir", formatar: (v) => casasFixas(v as number, 1) + "%" },
     { chave: "media", rotulo: d.rotulo_media, valor: (l) => l.media, alinhar: "dir", formatar: (v) => moeda(v as number) },
+    { chave: "rentabilidade", rotulo: d.rotulo_rentabilidade, valor: (l) => l.rentabilidade, alinhar: "dir", formatar: (v) => (v === null ? "—" : casasFixas(v as number, 1) + "%") },
     { chave: "pagos", rotulo: "Períodos com pagamento", valor: (l) => l.pagos, alinhar: "dir" },
   ]
   return (
