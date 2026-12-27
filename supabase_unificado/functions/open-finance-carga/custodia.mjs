@@ -13,7 +13,7 @@ const DIAS_DE_FOLGA = 5;
 // AAAA3 são o mesmo papel, com dois cadastros. A Movimentação da B3 grava todo
 // fundo no ticker genérico CFF, e o código dele só aparece no começo do nome. Um
 // teste prende as duas regras.
-const CODIGO_NA_CORRETORA = { "4606422UNA": "PIER11" };
+const CODIGO_NA_CORRETORA = { "4606422UNA": "PIER11", "5082123CA1": "VINCI-IV" };
 export function tickerBase(ticker, nome) {
   const t = String(ticker ?? "").trim().toUpperCase(), n = String(nome ?? "").trim().toUpperCase();
   const unico = Object.entries(CODIGO_NA_CORRETORA).find(([b3]) => t === b3 || n.startsWith(`${b3} - `))?.[1] ?? t;
