@@ -4,8 +4,7 @@ import { dashboardFixture } from "@/test/fixture"
 import type { Dashboard } from "@/types"
 
 const buscar = vi.hoisted(() => vi.fn())
-const buscarBloco = vi.hoisted(() => vi.fn())
-vi.mock("@/lib/api", () => ({ buscarDashboard: buscar, buscarJson: buscarBloco, postarJson: vi.fn() }))
+vi.mock("@/lib/api", () => ({ buscarDashboard: buscar }))
 
 import { TelaDashboardGeral } from "./Tela"
 
@@ -14,21 +13,7 @@ const com = (meta: Partial<Dashboard["meta"]>): Dashboard =>
 
 function zerar() {
   buscar.mockReset()
-  buscarBloco.mockReset().mockResolvedValue({ imoveis: [] })
 }
-
-describe("Tela: imóveis e dívidas", () => {
-  beforeEach(zerar)
-
-  it("se a leitura dos imóveis falha, o resto do Dashboard continua", async () => {
-    buscar.mockResolvedValue(dashboardFixture)
-    buscarBloco.mockRejectedValue(new Error("imóveis fora do ar"))
-    render(<TelaDashboardGeral />)
-    expect(await screen.findByText(/imóveis fora do ar/)).toBeInTheDocument()
-    expect(screen.getByLabelText("Indicadores financeiros principais")).toBeInTheDocument()
-    expect(screen.getByText("Evolução financeira")).toBeInTheDocument()
-  })
-})
 
 describe("Tela: seção do caixa", () => {
   beforeEach(zerar)
@@ -40,6 +25,7 @@ describe("Tela: seção do caixa", () => {
     expect(screen.getByText("Comparativo ano a ano")).toBeInTheDocument()
     expect(screen.getByText("Despesas por categoria (2026)")).toBeInTheDocument()
     expect(screen.getByText(/Leitura do mês\./)).toBeInTheDocument()
+    expect(screen.queryByText("Imóveis e dívidas")).not.toBeInTheDocument()
   })
 
   it("sem caixa, esconde a evolução financeira", async () => {

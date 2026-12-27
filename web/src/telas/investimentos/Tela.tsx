@@ -7,6 +7,7 @@ import { Analise } from "./Analise"
 import { buscarBase } from "./api"
 import { Dashboard } from "./Dashboard"
 import { Historico } from "./Historico"
+import { ImoveisDividas } from "./imoveis/ImoveisDividas"
 import { ImpostoRenda } from "./ImpostoRenda"
 import { Inteligencia } from "./Inteligencia"
 import { ProventosRico } from "./ProventosRico"
@@ -18,6 +19,7 @@ function conteudoAba(aba: AbaInvest) {
   if (aba.disponivel && aba.id === "proventos_rico") return <ProventosRico />
   if (aba.disponivel && aba.id === "analise") return <Analise aba={aba} />
   if (aba.disponivel && aba.id === "imposto_renda") return <ImpostoRenda />
+  if (aba.disponivel && aba.id === "imoveis_dividas") return <ImoveisDividas />
   if (aba.disponivel && aba.id === "inteligencia") return <Inteligencia />
   return <p style={{ color: "var(--texto-suave)" }}>Esta aba não está disponível nesta versão.</p>
 }
