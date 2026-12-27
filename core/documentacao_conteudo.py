@@ -58,7 +58,7 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
         "Subaba Criação de Portfólio de Empresas B3: setores, subsetores e segmentos "
         "entram no motor; o app testa desempenho e mostra a estratégia escolhida no "
         "seletor: rota de valor (padrão), nota + fatores ou a líder de cada "
-        "segmento, que pode ser salva como carteira modelo."
+        "segmento. As três podem ser salvas como carteira modelo."
     ),
     tela="Empresas B3",
     abas=("Criação de Portfólio",),
@@ -254,8 +254,11 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "(logo, nome e o motivo da rota), a pizza por setor e os Patches 1-5, "
             "os mesmos da líder (função única); no Patch 1 a régua é a nota da rota, "
             "e os Patches 2 e 4 avisam que medem a estratégia de líder. Por fim, o "
-            "desempenho safra a safra e a metodologia. Não chama LLM e não pode ser salva como "
-            "carteira modelo. A tela avisa quando a medição é de outra versão ou "
+            "desempenho safra a safra e a metodologia. Não chama LLM e pode ser salva como "
+            "carteira modelo. Logo abaixo do seletor, um quadro põe as três estratégias "
+            "lado a lado, da mesma medição, e diz de que investidores vem cada regra "
+            "(core/b3_veredito_estrategias.py): bom resultado no teste e regra "
+            "conhecida dão \"aceitável, não provada\", nunca prova. A tela avisa quando a medição é de outra versão ou "
             "de outro perfil.",
             ("core/b3_estrategias_fundamentalistas.py: carteira_rota_valor, a regra da medição",
              "core/b3_value_route.py: rank_value_opportunities",
@@ -276,8 +279,8 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "ampla_cp", "Nota + fatores", "Portfólio",
             "Estratégia padrão da aba de 20/11/2026 a 26/11/2026; hoje é a segunda "
             "opção do seletor \"Estratégia\". \"Líder de cada segmento\", a "
-            "terceira, leva à carteira concentrada, com o portão de LLM e o botão de "
-            "salvar. Esta rota mostra esta seção, o desempenho safra a safra e a "
+            "terceira, leva à carteira concentrada, com o portão de LLM. "
+            "Esta rota mostra esta seção, o botão de salvar, o desempenho safra a safra e a "
             "metodologia, e não chama LLM. Em vez de escolher o "
             "líder de cada segmento, junta todo nome com nota de hoje, tira os 30% de "
             "pior sinal e divide igualmente entre o resto. O sinal é a média do "
@@ -1598,7 +1601,8 @@ FLOW_EMPRESAS_EUA = FlowSpec(
         "carteira_us": _node(
             "carteira_us", "Criação de portfólio", "Aplicação",
             "Transforma o ranking em carteira, com limites por setor e por ativo "
-            "definidos por você. O botão 💾 Salvar como carteira padrão grava no "
+            "definidos por você. Os perfis prontos dividem o dinheiro em partes "
+            "iguais; pesar pela nota segue como opção. O botão 💾 Salvar como carteira padrão grava no "
             "banco; é essa carteira que o Dashboard Geral, o Portfólio Global e a "
             "Avaliação de Portfólio usam. Quando nenhuma indústria é aprovada ou os "
             "tetos não fecham, a composição para revisão segue a mesma regra: os "

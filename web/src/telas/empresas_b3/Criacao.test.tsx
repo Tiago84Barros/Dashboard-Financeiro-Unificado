@@ -37,6 +37,13 @@ const spec: CriacaoSpecB3 = {
                 disponivel: false, aviso: "Parecer da IA fica desligado na web." },
   filtro_nf: { chave: "pb3_filtro_nf", rotulo: "🧪 Filtro de teste", ajuda: "Ajuda do filtro", grupo: "Grupo Dois",
                medicao: "Medição **gravada** de teste." },
+  comparacao: {
+    titulo: "Estratégias de teste lado a lado", nota: "Isto não prova ganho futuro.",
+    colunas: [{ chave: "Estratégia", rotulo: "Estratégia", casas: null, ajuda: null },
+              { chave: "Situação", rotulo: "Situação", casas: null, ajuda: "Ajuda da situação" }],
+    linhas: [{ "Estratégia": "Rota de teste", "Situação": "Aceitável, não provada" },
+             { "Estratégia": "Outra de teste", "Situação": "Não passou no teste" }],
+  },
   perfis: [
     { nome: "Perfil Alfa", resumo: "Resumo alfa.", valores: { aporte: 1000, pb3_criterio_aprov2: "Opção A" },
       evidencias: ["Evidência **alfa**."], ressalva: null },
@@ -383,6 +390,22 @@ describe("AbaCriacaoB3 — Gerar portfólio", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Nota e fatores" }))
     expect(screen.getByRole("group", { name: "b" })).toBeVisible()
     expect(screen.getByRole("button", { name: "Salvar portfólio padrão" })).toBeEnabled()
+  })
+
+  it("mostra as estratégias lado a lado depois do seletor, e some sem medição", async () => {
+    rotas["/api/empresas-b3/criacao/rodar"] = { ok: true, corpo: resultado }
+    const { unmount } = render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
+    const quadro = await screen.findByRole("region", { name: "Estratégias de teste lado a lado" })
+    expect(within(quadro).getByText("Aceitável, não provada")).toBeInTheDocument()
+    expect(within(quadro).getByText("Não passou no teste")).toBeInTheDocument()
+    expect(within(quadro).getByText("Isto não prova ganho futuro.")).toBeInTheDocument()
+    unmount()
+    rotas["/api/empresas-b3/criacao"] = { ok: true, corpo: { ...spec, comparacao: null } }
+    render(<AbaCriacaoB3 />)
+    fireEvent.click(await screen.findByRole("button", { name: "Gerar portfólio" }))
+    await screen.findByTestId("resultado-b3")
+    expect(screen.queryByRole("region", { name: "Estratégias de teste lado a lado" })).toBeNull()
   })
 
   it("roda com os controles atuais e mostra o resultado e a rota de valor", async () => {

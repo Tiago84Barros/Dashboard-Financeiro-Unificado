@@ -22,7 +22,7 @@ import {
   buscarCriacaoB3, buscarEstadoCriacaoB3, buscarTrajetoriaLiderB3, rodarCriacaoB3, rodarCriacaoB3ComPortao,
 } from "./api"
 import type {
-  CartaoRotaB3, CelulaB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, LiderB3, NotaFatoresB3,
+  CartaoRotaB3, CelulaB3, ComparacaoB3, CriacaoSpecB3, EstadoCriacaoB3, ExpectativaSafrasB3, LiderB3, NotaFatoresB3,
   ParametroCriacaoB3, ResultadoCriacaoB3, RotaValorB3, SalvarLiderB3, ValorControleB3,
 } from "./tipos"
 
@@ -150,7 +150,7 @@ export function AbaCriacaoB3() {
           <p role="alert" style={{ color: "var(--cor-negativo)" }}>{execucao.mensagem}</p>
         )}
         {execucao.tipo === "pronto" && t && (
-          <Resultado r={execucao.r} textos={t} estrategia={estrategia} escolher={setEstrategia}
+          <Resultado r={execucao.r} textos={t} comparacao={spec?.comparacao ?? null} estrategia={estrategia} escolher={setEstrategia}
                      aoSalvar={() => setSalvas((n) => n + 1)} />
         )}
       </div>
@@ -323,8 +323,9 @@ function Controle({ p, valor, mudar }: {
   )
 }
 
-function Resultado({ r, textos, estrategia, escolher, aoSalvar }: {
+function Resultado({ r, textos, comparacao, estrategia, escolher, aoSalvar }: {
   r: ResultadoCriacaoB3
+  comparacao: ComparacaoB3 | null
   textos: CriacaoSpecB3["textos"]
   estrategia: string
   escolher: (chave: string) => void
@@ -341,6 +342,7 @@ function Resultado({ r, textos, estrategia, escolher, aoSalvar }: {
       {(r.rota_valor || r.nota_fatores || r.lider) && (
         <SeletorEstrategia textos={textos} estrategia={estrategia} escolher={escolher} />
       )}
+      {(r.rota_valor || r.nota_fatores || r.lider) && comparacao && <Comparacao c={comparacao} />}
       {salvar && !r.erro && !r.vazio && <SalvarCarteira key={salvar.execucao} s={salvar} aoSalvar={aoSalvar} />}
       {estrategia === "rota_valor" && r.rota_valor && <SecaoRotaValor s={r.rota_valor} />}
       {estrategia === "nota_fatores" && r.nota_fatores && <SecaoNotaFatores s={r.nota_fatores} />}
@@ -394,6 +396,20 @@ function SeletorEstrategia({ textos, estrategia, escolher }: {
         ))}
       </div>
     </fieldset>
+  )
+}
+
+/** As estratégias lado a lado: o que o teste mediu e de quem é a regra. */
+function Comparacao({ c }: { c: ComparacaoB3 }) {
+  return (
+    <section className="mt-4" aria-label={c.titulo}>
+      <h3 className="text-sm font-bold">{c.titulo}</h3>
+      <div className="mt-2">
+        <Tabela rotulo={c.titulo} colunas={colunasDaSecao(c)} linhas={c.linhas}
+                idLinha={(l) => String(Object.values(l)[0])} />
+      </div>
+      <p className="mt-2 text-xs" style={suave}>{c.nota}</p>
+    </section>
   )
 }
 

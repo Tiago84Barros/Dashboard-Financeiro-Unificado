@@ -74,7 +74,9 @@ def test_ingestao_inteira_parada_nao_vira_parado():
     linhas = _meses("AAAA3", date(2025, 1, 1), date(2025, 8, 1))
     linhas += _meses("BBBB3", date(2025, 1, 1), date(2025, 8, 1))
     linhas += _meses("PARO3", date(2025, 1, 1), date(2025, 3, 1))
-    assert upit.parados_em(_vol(linhas), date(2026, 1, 15)) == {"PARO3"}
+    # Os códigos encerrados pela bolsa saem pela data oficial, não pelo quadro.
+    parados = upit.parados_em(_vol(linhas), date(2026, 1, 15))
+    assert parados - set(upit.CODIGOS_ENCERRADOS) == {"PARO3"}
 
 
 def test_volume_zero_nao_conta_como_negocio_e_regra_desligavel():
@@ -124,7 +126,7 @@ def test_segmento_parado_concorre_ate_parar_e_nao_entra_na_carteira_atual():
     vol = _vol(linhas)
     el = upit.elegiveis_por_ano(vol, list(range(2018, hoje.year)), 0.0)
     parados_hoje = upit.parados_em(vol, hoje.date())
-    assert parados_hoje == {"PARA3"}
+    assert parados_hoje - set(upit.CODIGOS_ENCERRADOS) == {"PARA3"}
     res = portfolio._processar_segmento(
         tks, _hist_seg(tks), precos, "S", "SS", "SEG",
         taxa_selic_aa=0.0, selic_macro={}, macro_history={}, aporte=1000.0,
@@ -168,3 +170,39 @@ def test_leitor_do_universo_herda_setor_pela_raiz_com_exato_primeiro(monkeypatch
     assert ("LEFT(UPPER(REPLACE(s2.ticker, '.SA', '')), 4) = LEFT(a.ticker, 4)"
             in sql)
     assert "ORDER BY (UPPER(REPLACE(s2.ticker, '.SA', '')) = a.ticker) DESC" in sql
+
+
+# ── Código encerrado que segue recebendo preço (27/12/2026) ──────────────────
+# SOMA3 virou AZZA3 em 01/08/2024, mas a fonte de preços seguiu gravando a
+# cotação da sucessora no código antigo. O papel "negociava" e a mesma empresa
+# concorria duas vezes à carteira de hoje.
+
+def _com_sucessora():
+    linhas = _meses("AZZA3", date(2011, 1, 1), date(2026, 11, 1))
+    return linhas + _meses("SOMA3", date(2025, 8, 1), date(2026, 10, 1))
+
+
+def test_codigo_encerrado_com_preco_da_sucessora_e_parado_hoje():
+    parados = upit.parados_em(_vol(_com_sucessora()), date(2026, 12, 27))
+    assert "SOMA3" in parados
+    assert "AZZA3" not in parados
+
+
+def test_codigo_encerrado_fica_nos_anos_em_que_negociava():
+    linhas = _meses("AZZA3", date(2020, 1, 1), date(2026, 11, 1))
+    linhas += _meses("SOMA3", date(2020, 8, 1), date(2024, 7, 1))
+    linhas += _meses("SOMA3", date(2025, 8, 1), date(2026, 10, 1))
+    el = upit.elegiveis_por_ano(_vol(linhas), [2023, 2024, 2025, 2026], 0.0)
+    assert ["SOMA3" in el[a]["parados"] for a in (2023, 2024, 2025, 2026)] == [
+        False, False, True, True]
+
+
+def test_codigo_encerrado_sai_mesmo_sem_linha_de_volume():
+    # Se um dia a linha errada for apagada, o código não pode voltar à lista
+    # pela regra "quem nunca apareceu segue elegível".
+    linhas = _meses("AZZA3", date(2011, 1, 1), date(2026, 11, 1))
+    assert "SOMA3" in upit.parados_em(_vol(linhas), date(2026, 12, 27))
+
+
+def test_sucessoras_dos_codigos_encerrados_nao_estao_na_tabela():
+    assert not {"AZZA3", "BRST3", "NATU3"} & set(upit.CODIGOS_ENCERRADOS)

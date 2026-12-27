@@ -1828,7 +1828,7 @@ def _tab_portfolio(status: dict) -> None:
         maxs = st.slider("Peso máx/setor %", 15, 60, 30, key="us_pf_maxs") / 100
     with c4:
         wmode = st.selectbox(
-            "Ponderação", ["score", "equal"],
+            "Ponderação", list(_WEIGHTING_LABELS),
             format_func=lambda value: _WEIGHTING_LABELS[value], key="us_pf_wmode",
         )
 

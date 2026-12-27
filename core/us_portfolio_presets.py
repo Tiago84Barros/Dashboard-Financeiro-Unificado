@@ -25,13 +25,27 @@ negociabilidade age separado do de tamanho.
 Carteira idêntica em três sementes de hash distintas (PYTHONHASHSEED 0, 12345 e
 99999), incluindo ordem e pesos.
 
+**Divisão em partes iguais desde 27/12/2026** (versão 1.1.0), por decisão do
+usuário. No motor oficial do teste histórico (``walk_forward``, anual, top 20), a
+mesma seleção entre as empresas investíveis ficou 1,46 p.p. ao ano ABAIXO do
+universo em pesos iguais quando pesada pela nota, e 0,33 p.p. acima quando
+dividida em partes iguais: pesar pela nota custou 1,8 p.p. ao ano. No universo
+completo não houve custo (-4,46 contra -4,48), e a diferença não tem prova
+estatística; é a escolha mais simples, não uma promessa de ganho. É a mesma ordem
+que ``core.validacao_historica_eua.PONDERACOES`` usa desde 14/12/2026.
+
+As notas e os maiores setores citados nas evidências vêm da varredura de
+03/08/2026, feita com pesos pela nota: servem para comparar as configurações entre
+si. A escolha das empresas não depende da ponderação; a nota média da carteira e o
+peso de cada setor, sim.
+
 Puro (sem Streamlit, sem banco). Coberto por tests/test_us_portfolio_presets.py.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-VERSION = "us-presets-1.0.0"
+VERSION = "us-presets-1.1.0"
 
 RECOMENDADO = "Equilibrado (recomendado)"
 DEFENSIVO = "Defensivo (large caps líquidas)"
@@ -47,6 +61,13 @@ class Preset:
     valores: dict = field(default_factory=dict)
     evidencias: tuple[str, ...] = ()
     ressalva: str = ""
+
+
+_PARTES_IGUAIS = (
+    "Dinheiro dividido em partes iguais: no teste histórico das 20 empresas de "
+    "maior nota, entre as que têm volume para comprar, pesar pela nota rendeu "
+    "1,8 p.p. ao ano a menos. A diferença não tem prova estatística. As notas e "
+    "os setores citados abaixo foram medidos com pesos pela nota.")
 
 
 PRESETS: dict[str, Preset] = {
@@ -70,9 +91,10 @@ PRESETS: dict[str, Preset] = {
             "us_create_max_weight": 8,
             "us_create_max_industry": 15,
             "us_create_max_sector": 25,
-            "us_create_weighting": "score",
+            "us_create_weighting": "equal",
         },
         evidencias=(
+            _PARTES_IGUAIS,
             "Contra a configuração de fábrica: 10 setores e 30 indústrias, "
             "contra 7 e 20; nota 73,2 contra 72,4; maior setor 20% contra 25%.",
             "Um líder por indústria em vez de dois: com dois, o segundo "
@@ -110,9 +132,10 @@ PRESETS: dict[str, Preset] = {
             "us_create_max_weight": 10,
             "us_create_max_industry": 15,
             "us_create_max_sector": 25,
-            "us_create_weighting": "score",
+            "us_create_weighting": "equal",
         },
         evidencias=(
+            _PARTES_IGUAIS,
             "20 ativos em 7 setores e 13 indústrias, nota 71,1.",
             "Valor de mercado mediano de US$ 31 bi (mínimo US$ 5,2 bi) e giro "
             "mediano de US$ 220 mi/dia (mínimo US$ 47 mi/dia).",

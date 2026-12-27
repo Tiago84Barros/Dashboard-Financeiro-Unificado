@@ -2198,6 +2198,7 @@ def render(show_header: bool = True) -> None:
     st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
                 unsafe_allow_html=True)
     _estrategia = _nota_fatores.escolher_estrategia()
+    _nota_fatores.render_comparacao()
     if _estrategia == _nota_fatores.ESTRATEGIA_ROTA_VALOR:
         _rota_rota_valor(
             aprovados or resultados, df_precos_all,
@@ -2209,6 +2210,7 @@ def render(show_header: bool = True) -> None:
         _rota_nota_fatores(
             aprovados or resultados, df_precos_all,
             selic_hist=selic_hist, taxa_selic_aa=taxa_selic_aa,
+            resultados=resultados, df_set=df_set,
         )
         return
 
@@ -2966,6 +2968,33 @@ def _selic_mensal() -> dict[tuple[int, int], float]:
         return {}
 
 
+def _render_salvar_pesos_iguais(itens: list[dict], estado: dict,
+                                estrategia: str) -> None:
+    """Botão de salvar da rota de valor e da nota + fatores, como na web.
+
+    Grava no ``on_click``, pelo mesmo motivo do botão da líder."""
+    modelo = _b3_grav.modelo_pesos_iguais(itens, estado, estrategia)
+    if modelo is None:
+        return
+    st.markdown("<hr style='margin:24px 0;border-color:var(--app-border);'>",
+                unsafe_allow_html=True)
+    _sec_hdr(_b3_grav.TITULO)
+    st.caption(modelo["legenda"])
+    chave = f"pb3_save_{estrategia}"
+    st.button(
+        _b3_grav.ROTULO_SALVAR, type="primary", key=chave,
+        on_click=_gravacao.ao_clicar_gravar(
+            chave,
+            lambda: save_b3_portfolio_model(
+                itens, params=modelo["params"], metrics=modelo["metrics"],
+                name=modelo["nome"]),
+            sucesso=_b3_grav.SALVAR_SUCESSO, falha=_b3_grav.SALVAR_FALHA,
+        ),
+    )
+    _gravacao.mostrar_resultado(chave)
+    _render_b3_portfolio_version_history(chave)
+
+
 def _rota_rota_valor(
     base_safras: list[dict],
     df_precos_all: pd.DataFrame,
@@ -3002,6 +3031,7 @@ def _rota_rota_valor(
         _render_distribuicao_setorial(itens_rv)
         _render_paineis_analiticos(_res, itens_rv, df_precos_all,
                                    rota_valor=True)
+        _render_salvar_pesos_iguais(itens_rv, _estado_rv, "rota_valor")
     render_safras(
         base_safras,
         df_precos_all,
@@ -3019,6 +3049,8 @@ def _rota_nota_fatores(
     *,
     selic_hist: dict[int, float],
     taxa_selic_aa: float,
+    resultados: list[dict] | None = None,
+    df_set: pd.DataFrame | None = None,
 ) -> None:
     """Opção do seletor: a carteira ampla nota + fatores.
 
@@ -3034,6 +3066,12 @@ def _rota_nota_fatores(
     """
     _estado_nf = st.session_state.get(_nota_fatores.CHAVE_ESTADO) or {}
     _nota_fatores.render_nota_fatores(perfil_ativo=_estado_nf.get("perfil"))
+    _itens_nf = _itens_da_revisao(
+        {"items": [{"ticker": tk, "weight": peso}
+                   for tk, peso in (_estado_nf.get("pesos") or {}).items()]},
+        [], resultados if resultados is not None else base_safras,
+        df_set if df_set is not None else pd.DataFrame())
+    _render_salvar_pesos_iguais(_itens_nf, _estado_nf, "nota_fatores")
     selic_mensal = _selic_mensal()
     render_safras(
         base_safras,

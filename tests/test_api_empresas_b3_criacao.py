@@ -492,3 +492,17 @@ def test_textos_trazem_as_estrategias():
     assert "estrategia_legado" not in t  # a Líder também roda na web
     assert "legado" not in t["nota_streamlit"] and "Streamlit" not in t["nota_streamlit"]
     assert t["ajuda_estrategia"] == nft.AJUDA_ESTRATEGIA
+
+
+def test_spec_traz_a_comparacao_das_tres_estrategias(monkeypatch):
+    import core.b3_veredito_estrategias as ve
+
+    esperado = ve.carregar_quadro()
+    assert cliente.get(URL).json()["comparacao"] == esperado
+    monkeypatch.setattr(ve, "carregar_quadro", lambda: None)
+    assert cliente.get(URL).json()["comparacao"] is None
+
+
+def test_textos_nao_dizem_que_so_a_lider_pode_ser_salva():
+    # As três estratégias têm o botão de salvar.
+    assert "é a que pode ser salva" not in nft.AJUDA_ESTRATEGIA

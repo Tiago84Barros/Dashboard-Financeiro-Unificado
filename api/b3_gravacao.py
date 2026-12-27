@@ -12,7 +12,6 @@ O que se grava sai de ``core.b3_carteira_gravacao``, a regra do Streamlit.
 from __future__ import annotations
 
 import copy
-import math
 import threading
 import time
 import uuid
@@ -62,24 +61,14 @@ def _cartao(titulo: str, valor: str) -> dict[str, Any]:
 
 def bloco_pesos_iguais(itens: list[dict], estado: dict, estrategia: str) -> dict | None:
     """Guarda a seleção pronta da rota ou de nota + fatores, sem refazer os pesos."""
-    pesos = estado.get("pesos") or {}
-    if not itens or len(itens) != len(pesos) or not estado.get("safra"):
+    modelo = _bgr.modelo_pesos_iguais(itens, estado, estrategia)
+    if modelo is None:
         return None
-    if len({i["tk"] for i in itens}) != len(itens) or any(
-        not math.isclose(i["peso"], 1 / len(itens)) for i in itens
-    ):
-        return None
-    titulo = {"rota_valor": "Rota de valor", "nota_fatores": "Nota + fatores"}[estrategia]
-    params = {"estrategia": estrategia, "perfil": estado.get("perfil"),
-              "ano_compra": estado["safra"], "previa": estado.get("previa")}
-    nome = f"B3 · {titulo} · {estado['safra']}"
     return {
-        "execucao": guardar(itens, params, {"n_ativos": len(itens)}, nome=nome,
-                            pode=True, motivo=None),
-        "pode_salvar": True, "motivo": None, "titulo": nome,
-        "legenda": (f"{len(itens)} ativos com pesos iguais. Ao salvar, esta carteira será "
-                    "o modelo B3 ativo. A versão anterior ficará no histórico."),
-        "rotulo": _bgr.ROTULO_SALVAR, "cartoes": [],
+        "execucao": guardar(itens, modelo["params"], modelo["metrics"],
+                            nome=modelo["nome"], pode=True, motivo=None),
+        "pode_salvar": True, "motivo": None, "titulo": modelo["nome"],
+        "legenda": modelo["legenda"], "rotulo": _bgr.ROTULO_SALVAR, "cartoes": [],
     }
 
 

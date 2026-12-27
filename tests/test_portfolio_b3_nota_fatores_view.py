@@ -145,7 +145,7 @@ def test_rota_de_valor_e_a_estrategia_padrao():
 def test_tela_b3_rotas_amplas_vem_antes_do_portao_e_retornam(constante, rota):
     """Na tela, a rota de valor (padrão) e a nota + fatores desviam cada uma
     para a sua rota e retornam antes do cabeçalho das líderes -- portanto
-    antes do portão de LLM e do botão de salvar. A líder segue pelo caminho
+    antes do portão de LLM. A líder segue pelo caminho
     de antes."""
     import ast
     fonte = (ROOT / "views" / "portfolio_b3.py").read_text(encoding="utf-8")
@@ -185,7 +185,8 @@ def test_rotas_amplas_mostram_secao_safras_e_metodologia(rota_nome, secao):
     chamadas = [ast.unparse(no.func) for no in ast.walk(rota) if isinstance(no, ast.Call)]
     for nome in (secao, "render_safras", "_render_metodologia_portfolio"):
         assert nome in chamadas, nome
-    # Sem LLM nem gravação de carteira-modelo nesta rota.
+    # Sem LLM nesta rota; a gravação fica só no clique de
+    # `_render_salvar_pesos_iguais` (tests/test_b3_salvar_pesos_iguais.py).
     texto = ast.unparse(rota)
     for proibido in ("save_b3_portfolio", "avaliar", "_gate", "intel"):
         assert proibido not in texto, proibido

@@ -27,8 +27,8 @@ CAMINHO_MEDICAO = Path(__file__).resolve().parents[1] / "data" / "oos_nota_fator
 #: inteira é a padrão, por passar as três regras da comparação da §29
 #: (retorno sobre pesos iguais com IC acima de zero, renda crescendo sem mais
 #: quedas, capital pelo preço acima de pesos iguais). A nota + fatores (padrão
-#: de 20/11 a 26/11) e a líder de cada segmento seguem como opção; só a líder
-#: tem o portão, a guarda e o botão de salvar a carteira-modelo.
+#: de 20/11 a 26/11) e a líder de cada segmento seguem como opção. Só a líder
+#: tem o portão e a guarda; as três podem ser salvas como carteira-modelo.
 ESTRATEGIA_ROTA_VALOR = "rota_valor"
 ESTRATEGIA_NOTA_FATORES = "nota_fatores"
 ESTRATEGIA_LIDER = "lider"
@@ -41,7 +41,7 @@ AJUDA_ESTRATEGIA = (
     "Rota de valor é a padrão: compra em partes iguais quem está barato frente "
     "ao valor e aguenta as dívidas. Nota + fatores tira os 30% piores do "
     "universo e divide igual entre o resto. Líder de cada segmento escolhe uma "
-    "ou poucas empresas por segmento aprovado e é a que pode ser salva como "
+    "ou poucas empresas por segmento aprovado. As três podem ser salvas como "
     "carteira-modelo.")
 
 #: Título e legenda da seção, iguais no Streamlit e na web.

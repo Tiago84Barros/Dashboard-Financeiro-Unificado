@@ -10,6 +10,7 @@ Quem grava e confere é ``core.b3_portfolio_model.save_b3_portfolio_model``.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
@@ -52,6 +53,33 @@ def motivo_para_nao_salvar(viavel: bool, relaxada: bool) -> str | None:
 
 def nome_modelo(ano: int) -> str:
     return f"Portfolio B3 Modelo {int(ano)}"
+
+
+#: Nome gravado das estratégias de pesos iguais do seletor.
+_NOMES_PESOS_IGUAIS = {"rota_valor": "Rota de valor", "nota_fatores": "Nota + fatores"}
+
+
+def modelo_pesos_iguais(itens: Sequence[Mapping[str, Any]], estado: Mapping[str, Any],
+                        estrategia: str) -> dict[str, Any] | None:
+    """O que se grava da rota de valor ou da nota + fatores, nas duas telas.
+
+    ``None`` quando a lista não é a carteira inteira da safra em pesos iguais:
+    gravar uma parte dela mudaria a estratégia sem avisar."""
+    pesos = estado.get("pesos") or {}
+    if not itens or len(itens) != len(pesos) or not estado.get("safra"):
+        return None
+    if len({i["tk"] for i in itens}) != len(itens) or any(
+        not math.isclose(i["peso"], 1 / len(itens)) for i in itens
+    ):
+        return None
+    return {
+        "nome": f"B3 · {_NOMES_PESOS_IGUAIS[estrategia]} · {estado['safra']}",
+        "legenda": (f"{len(itens)} ativos com pesos iguais. Ao salvar, esta carteira será "
+                    "o modelo B3 ativo. A versão anterior ficará no histórico."),
+        "params": {"estrategia": estrategia, "perfil": estado.get("perfil"),
+                   "ano_compra": estado["safra"], "previa": estado.get("previa")},
+        "metrics": {"n_ativos": len(itens)},
+    }
 
 
 def params_modelo(
