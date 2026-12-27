@@ -111,7 +111,9 @@ describe("Inteligencia", () => {
 
     const rf = screen.getByRole("region", { name: "Renda fixa" })
     expect(within(rf).getByText("TIPCA2029")).toBeInTheDocument()
-    expect(within(rf).getByRole("img", { name: "100% do grupo" })).toBeInTheDocument()
+    // Um título só: não há o que dividir, fica a lista.
+    expect(within(rf).queryByRole("img")).not.toBeInTheDocument()
+    expect(within(rf).getByTestId("titulo-TIPCA2029")).toHaveTextContent("100% do grupo")
 
     // Fechado, o ativo é uma linha do gráfico: nenhum texto da análise entra na tela.
     const ativo = screen.getByTestId("ativo-AAAA3")

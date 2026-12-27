@@ -8,6 +8,7 @@ import { AnaliseDetalhada } from "./AnaliseDetalhada"
 import { Estrategia } from "./Estrategia"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { BarraMeta, Certeza, Dimensoes, Estatisticas, Paineis, Panorama, Sinal, type PainelAtivo } from "./InteligenciaVisual"
+import { PizzaTitulos } from "./PizzaTitulos"
 import { Recolhivel } from "@/kit/Recolhivel"
 import type { AtivoIA, BlocoIA, CartaoIA, GrupoIA, IdCartaoIA, InteligenciaPayload, ManchetIA, MetricaIA, OnboardingIA, TomIA } from "./tipos"
 
@@ -316,24 +317,7 @@ function Grupo({ g }: { g: GrupoIA }) {
       {/* A meta das classes já está no gráfico do topo; a da reserva traz os meses de gastos, que ele não mostra. */}
       {g.meta && g.chave === "reserva" && <p className="text-xs" style={suave}>{g.meta}</p>}
       {g.lista && g.vazio && <p className="text-sm italic" style={suave}>{g.vazio}</p>}
-      {g.lista && g.titulos.length > 0 && (
-        <ul className="rounded-lg border" style={{ ...borda, background: "var(--cartao)" }}>
-          {g.titulos.map((t) => (
-            <li key={t.ticker} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 border-t px-3 py-2 text-sm first:border-t-0 md:grid-cols-[18rem_1fr_7rem_4rem]" style={borda}>
-              <span className="min-w-0 truncate" title={t.nome ?? undefined}><b>{t.ticker}</b>{t.nome && <span className="text-xs" style={suave}> {t.nome}</span>}</span>
-              <span className="order-last col-span-2 md:order-none md:col-span-1">
-                {t.parte !== null && (
-                  <span role="img" aria-label={t.parte_texto ?? undefined} title={t.parte_texto ?? undefined} className="block h-2 rounded" style={{ background: "var(--borda)" }}>
-                    <span className="block h-2 rounded-r" style={{ width: `${t.parte}%`, background: "var(--cor-info)" }} />
-                  </span>
-                )}
-              </span>
-              <span className="text-right tabular-nums">{t.valor}</span>
-              <span className="hidden text-right tabular-nums md:block" style={suave}>{t.peso}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {g.lista && g.titulos.length > 0 && <PizzaTitulos g={g} />}
       {g.ativos.length > 0 && <ListaAtivos ativos={g.ativos} />}
     </section>
   )
