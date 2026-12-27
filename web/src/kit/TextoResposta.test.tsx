@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
-import { medidasDaTabela, trechosDaResposta } from "./tabelaDaResposta"
+import { colunaNumerica, medidasDaTabela, trechosDaResposta } from "./tabelaDaResposta"
 import { TextoResposta } from "./TextoResposta"
 
 const RESPOSTA = `**Resumo:** quatro fundos.
@@ -57,6 +57,21 @@ describe("leitura da resposta", () => {
     expect(medidasDaTabela(tabela("Valor", ["10%", "R$ 20", "30%"]))).toEqual([])
     expect(medidasDaTabela(tabela("Retorno", ["10%", "-5%", "3%"]))).toEqual([])
     expect(medidasDaTabela(tabela("Ano", ["2022", "2023", "2024"]))).toEqual([])
+  })
+
+  it("não faz gráfico de número em formato americano ou ambíguo", () => {
+    for (const v of [
+      ["US$ 1,000.00", "US$ 500.00", "US$ 250.00"], ["1,000", "500", "250"],
+      ["1,000,000", "2,000,000", "3,000,000"], ["12,5%", "9.1%", "10,0%"], ["1.000", "500.00", "250.00"],
+    ]) {
+      expect(medidasDaTabela(tabela("Valor", v))).toEqual([])
+      expect(colunaNumerica(tabela("Valor", v), 1)).toBe(true)
+    }
+  })
+
+  it("lê milhar e centavos em português", () => {
+    const [m] = medidasDaTabela(tabela("Valor", ["R$ 1.234,56", "R$ 500,00", "R$ 0,125"]))
+    expect(m.barras.map((b) => b.valor)).toEqual([1234.56, 500, 0.125])
   })
 
   it("deixa a linha de total fora das barras", () => {

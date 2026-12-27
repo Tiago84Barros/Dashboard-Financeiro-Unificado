@@ -489,7 +489,7 @@ def test_rentabilidade_no_historico_todo_usa_so_12_meses():
 
 
 def test_rentabilidade_soma_posicoes_do_mesmo_papel():
-    cart = _cart_custo({"ticker": "AAAA3", "total_investido": 2000.0},
+    cart = _cart_custo({"ticker": "AAAA3", "total_investido": 2000.0, "moeda": "BRL"},
                        {"ticker": "AAAA3F", "total_investido": 1000.0},
                        {"ticker": "AAAA3", "total_investido": 9e9, "quantidade": 0})
     assert _rentab(cart)[1]["AAAA3"] == pytest.approx(10.0)
@@ -501,6 +501,8 @@ def test_rentabilidade_soma_posicoes_do_mesmo_papel():
     {"total_investido": 500.0, "custo_estimado": True},
     {"total_investido": 500.0, "custo_fonte": "mercado_fallback"},
     {"total_investido": 500.0, "custo_fonte": "cambio_atual_estimado"},
+    # Custo em reais, renda sem conversão declarada: não se divide um pelo outro.
+    {"total_investido": 500.0, "moeda": "USD", "custo_fonte": "cambio_historico_compras"},
 ])
 def test_rentabilidade_sem_custo_confiavel_fica_ausente(ruim):
     bom = {"ticker": "AAAA3", "total_investido": 2000.0}

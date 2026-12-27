@@ -404,7 +404,7 @@ def base_por_ativo(eventos: list, carteira: dict | None) -> dict:
 LEGENDA_RENTABILIDADE = (
     "Rentabilidade é a renda recebida "
     "dividida pelo que você investiu na posição de hoje; não inclui a variação do preço. "
-    "O traço indica ativo fora da carteira ou sem custo confiável.")
+    "O traço indica ativo fora da carteira, em outra moeda ou sem custo confiável.")
 
 
 def _custo_por_ativo(carteira: dict | None) -> dict[str, float | None]:
@@ -412,7 +412,9 @@ def _custo_por_ativo(carteira: dict | None) -> dict[str, float | None]:
 
     Soma as posições do mesmo papel (duas corretoras, fracionário). Basta uma
     delas ter custo estimado ou ausente para o papel inteiro ficar sem custo:
-    dividir a renda toda por parte do custo inflaria a rentabilidade.
+    dividir a renda toda por parte do custo inflaria a rentabilidade. Posição em
+    outra moeda também fica sem custo: ele está em reais, mas a renda é gravada
+    sem conversão declarada, e dividir um pelo outro misturaria moedas.
     """
     custos: dict[str, float | None] = {}
     for p in (carteira or {}).get("posicoes") or []:
@@ -421,6 +423,7 @@ def _custo_por_ativo(carteira: dict | None) -> dict[str, float | None]:
         t = _base_ticker(str(p["ticker"]))
         custo = float(p.get("total_investido") or 0)
         confiavel = (custo > 0 and _custo_confiavel(p)
+                     and str(p.get("moeda") or "BRL").upper() == "BRL"
                      and p.get("custo_fonte") != "cambio_atual_estimado")
         anterior = custos.get(t, 0.0)
         custos[t] = anterior + custo if confiavel and anterior is not None else None
@@ -447,7 +450,7 @@ def proventos_por_ativo(eventos: list, carteira: dict | None, situacao: str,
 
     ``rentabilidade`` é a renda recebida no ano escolhido (ou nos últimos 12
     meses, no histórico todo) sobre o custo da posição de hoje, em %. Fica
-    ``None`` para quem saiu da carteira e para custo que não é confiável.
+    ``None`` para quem saiu da carteira, posição em outra moeda e custo não confiável.
     """
     base = base or base_por_ativo(eventos, carteira)
 

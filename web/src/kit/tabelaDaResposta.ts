@@ -56,7 +56,12 @@ export function trechosDaResposta(texto: string): Trecho[] {
   return trechos
 }
 
-interface Lido { valor: number; unidade: string; milharDuvidoso: boolean; pontoDecimal: boolean }
+interface Lido { valor: number; unidade: string; milharDuvidoso: boolean; pontoDecimal: boolean; virgulaDecimal: boolean; duvidoso: boolean }
+
+// Vírgula decimal do português: 12,5 ou 1.234,56. O resto com vírgula é inglês (1,000.00) ou
+// ambíguo (1,000 pode ser mil ou um) e não vira barra.
+const COM_VIRGULA = /^(\d+|\d{1,3}(\.\d{3})+),\d+$/
+const MIL_OU_UM = /^[1-9]\d{0,2},\d{3}$/
 
 function lerNumero(texto: string): Lido | null {
   const m = NUMERO.exec(texto)
@@ -65,13 +70,15 @@ function lerNumero(texto: string): Lido | null {
   const temVirgula = digitos.includes(",")
   const temPonto = digitos.includes(".")
   const milhar = /^[1-9]\d{0,2}(\.\d{3})+$/.test(digitos)
-  const normal = temVirgula ? digitos.replace(/\./g, "").replace(",", ".") : milhar ? digitos.replace(/\./g, "") : digitos
+  const duvidoso = temVirgula && (!COM_VIRGULA.test(digitos) || MIL_OU_UM.test(digitos))
+  const normal = duvidoso ? digitos.replace(/[.,]/g, "") : temVirgula ? digitos.replace(/\./g, "").replace(",", ".") : milhar ? digitos.replace(/\./g, "") : digitos
   const valor = Number(normal)
   if (!Number.isFinite(valor)) return null
   return {
     valor: sinal && sinal !== "+" ? -valor : valor,
     unidade: `${moeda}|${sufixo}|${periodo}`.toLowerCase(),
     milharDuvidoso: milhar && !temVirgula, pontoDecimal: temPonto && !temVirgula && !milhar,
+    virgulaDecimal: temVirgula, duvidoso,
   }
 }
 
@@ -99,7 +106,8 @@ export function medidasDaTabela(t: TabelaLida): Medida[] {
     })
     if (lidos.length < 3 || new Set(lidos.map((l) => l.unidade)).size > 1) return []
     if (lidos.some((l) => l.valor < 0) || lidos.every((l) => l.valor === 0)) return []
-    if (lidos.some((l) => l.milharDuvidoso) && lidos.some((l) => l.pontoDecimal)) return []
+    if (lidos.some((l) => l.duvidoso)) return []
+    if (lidos.some((l) => l.pontoDecimal) && lidos.some((l) => l.milharDuvidoso || l.virgulaDecimal)) return []
     const semUnidade = lidos[0].unidade === "||"
     if (semUnidade && lidos.every((l) => Number.isInteger(l.valor) && l.valor >= 1900 && l.valor <= 2100)) return []
     if (/^(#|nº|n°|rank|ranking|posição|ano|ordem)$/i.test(semMarcas(nome))) return []
