@@ -275,6 +275,41 @@ lançamento apaga o vínculo.
 
 ---
 
+## `real_asset_research`
+
+Pesquisa de mercado de cada imóvel (migration 096, **ainda não aplicada em
+produção**): ofertas, lotes vendidos, crescimento da região e obras. Nenhuma
+tela lê ou grava esta tabela, e nada a preenche sozinho. ⚠️ Linha gravada não
+se edita (gatilho `historico_sem_edicao`): correção é linha nova. Em cada
+`item_key` vale a de `seen_on` mais recente e, no empate, a de `created_at`
+mais recente. Na API, `authenticated` só lê e insere as próprias linhas, e
+`anon` não tem acesso.
+
+| Coluna | Sem. | Regra de negócio |
+|--------|:----:|-----------------|
+| `id` | 🔑✳️🔒 | UUID. |
+| `user_id`, `asset_id` | 🔗✳️🔒 | Imóvel, sempre do mesmo dono. |
+| `kind` | ✳️🔒 | `oferta`, `lotes_vendidos`, `crescimento` ou `obra`. Cada tipo só preenche os campos dele. |
+| `item_key` | ✳️🔒 | Chave do assunto. Pesquisa nova do mesmo assunto repete a chave. |
+| `title` | ✳️🔒 | Texto curto do item. |
+| `source_name` | ✳️🔒 | Nome da fonte. |
+| `source_url` | ○🔒 | Endereço `http` ou `https`. |
+| `source_date` | ○🔒 | Data da fonte, nunca depois de `seen_on`. NULL = fonte sem data. |
+| `seen_on` | ✳️🔒 | Dia da pesquisa. |
+| `checked` | ✳️🔒 | `TRUE` = a página foi aberta e conferida. |
+| `confidence` | ✳️🔒 | `fato`, `estimativa` ou `faltando`. `faltando` não tem o número; os outros têm de ter. |
+| `active` | ✳️🔒 | `FALSE` = sai da tela e fica no histórico. |
+| `detail` | ○🔒 | Observação. |
+| `asking_price`, `area_m2`, `installments` | ○🔒 | Oferta: preço pedido, área em m² e se o preço é parcelado. |
+| `units_sold`, `units_total` | ○🔒 | Lotes vendidos e total. Total NULL = não informado. |
+| `growth_pct_year`, `year_from`, `year_to` | ○🔒 | Crescimento em % ao ano e o período. |
+| `inflation_removed` | ○🔒 | Crescimento já sem a inflação. NULL = não se aplica (população). |
+| `work_status` | ○🔒 | Obra: `anunciada`, `licenciada`, `em_andamento`, `concluida`, `parada` ou `nao_confirmada`. |
+| `progress_pct` | ○🔒 | Avanço da obra, em percentual (0 a 100). |
+| `created_at` | ✳️🔒 | — |
+
+---
+
 ## `assets`
 
 | Coluna | Sem. | Regra de negócio |

@@ -354,19 +354,20 @@ def test_lista_nomeia_o_novos_fora_do_ar(dois_bancos, user_state, monkeypatch):
     assert accounts.authenticate("administrador", PASSWORD)["id"] == ADMIN
 
 
-# ── Imóveis e dívidas (migration 095) ────────────────────────────────────────
+# ── Imóveis e dívidas (migrations 095 e 096) ───────────────────────────────────────
 
 
-def _aplicar_095(engine):
+def _aplicar_imoveis(engine):
     with engine.begin() as conn:  # papéis são do servidor: podem já existir
         conn.execute(text("DO $$ BEGIN IF to_regrole('anon') IS NULL THEN CREATE ROLE anon; END IF; "
                           "IF to_regrole('authenticated') IS NULL THEN CREATE ROLE authenticated; "
                           "END IF; END $$"))
     bruta = engine.raw_connection()
-    try:  # o arquivo tem o próprio BEGIN/COMMIT
+    try:  # cada arquivo tem o próprio BEGIN/COMMIT
         bruta.driver_connection.autocommit = True
         with bruta.cursor() as cursor:
-            cursor.execute((_SCHEMA / "095_imoveis_e_dividas.sql").read_text(encoding="utf-8"))
+            for arquivo in ("095_imoveis_e_dividas.sql", "096_pesquisa_de_imoveis.sql"):
+                cursor.execute((_SCHEMA / arquivo).read_text(encoding="utf-8"))
     finally:
         bruta.driver_connection.autocommit = False
         bruta.close()
@@ -390,6 +391,9 @@ def _semear_lote_exemplo(engine, uid):
             "VALUES (:u, :d, '2026-01-01', 1000, 50, 50000, 'manual', 'estimativa', :t)",
             "INSERT INTO transaction_asset_links (transaction_id, user_id, asset_id, role) "
             "VALUES (:t, :u, :a, 'condominio')",
+            "INSERT INTO real_asset_research (user_id, asset_id, kind, item_key, title, source_name, "
+            "seen_on, confidence, asking_price) VALUES (:u, :a, 'oferta', 'oferta-1', 'Lote Exemplo', "
+            "'Fonte Exemplo', '2026-01-01', 'estimativa', 60000)",
         ):
             conn.execute(text(sql), ids)
     return ids
@@ -398,18 +402,18 @@ def _semear_lote_exemplo(engine, uid):
 def test_travas_de_imoveis_chegam_ao_novos_e_valem_la(dois_bancos, user_state):
     engines, _, fdw = dois_bancos
     principal, novos = engines[BANCO_PRINCIPAL], engines[BANCO_NOVOS]
-    _aplicar_095(principal)
+    _aplicar_imoveis(principal)
     for _ in range(2):  # a segunda rodada prova que reaplicar é seguro
         prep.aplicar(novos, prep.montar_plano(principal, fdw, papeis_da_api=False))
 
     gatilhos = ("SELECT string_agg(tgrelid::regclass || ' ' || pg_get_triggerdef(oid), '; ' "
                 "ORDER BY tgrelid::regclass::text, tgname) FROM pg_trigger WHERE NOT tgisinternal")
-    assert _contar(principal, gatilhos).count("CREATE TRIGGER") == 4
+    assert _contar(principal, gatilhos).count("CREATE TRIGGER") == 5
     assert _contar(novos, gatilhos) == _contar(principal, gatilhos)
     # O CHECK recriado sai com outra grafia do mesmo sentido: dele se compara o nome.
     restricoes = ("SELECT string_agg(conname || CASE contype WHEN 'c' THEN '' ELSE ' ' || "
                   "pg_get_constraintdef(oid) END, '; ' ORDER BY conname) FROM pg_constraint WHERE conrelid = ANY(ARRAY['debts', 'real_assets', "
-                  "'real_asset_valuations', 'debt_balance_snapshots', 'transaction_asset_links']"
+                  "'real_asset_valuations', 'debt_balance_snapshots', 'transaction_asset_links', 'real_asset_research']"
                   "::regclass[])")
     assert _contar(novos, restricoes) == _contar(principal, restricoes)
     assert not _contar(novos, "SELECT bool_or(has_function_privilege('public', oid, 'EXECUTE')) "
@@ -435,6 +439,48 @@ def test_travas_de_imoveis_chegam_ao_novos_e_valem_la(dois_bancos, user_state):
 
     _login(user_state, ADMIN)
     accounts.excluir_usuario(alvo, BANCO_NOVOS)
-    for tabela in ("real_assets", "real_asset_valuations", "debts", "debt_balance_snapshots"):
+    for tabela in ("real_assets", "real_asset_valuations", "debts", "debt_balance_snapshots",
+                   "real_asset_research"):
         assert _contar(novos, f"SELECT count(*) FROM {tabela} WHERE user_id = :u", u=alvo) == 0
         assert _contar(novos, f"SELECT count(*) FROM {tabela} WHERE user_id = :u", u=fica) == 1
+
+
+def test_pesquisa_aceita_cada_tipo_e_recusa_o_que_nao_bate(dois_bancos):
+    principal = dois_bancos[0][BANCO_PRINCIPAL]
+    _aplicar_imoveis(principal)
+    with principal.begin() as conn:
+        aid = str(conn.execute(text(
+            "INSERT INTO real_assets (user_id, name, kind, purpose) "
+            "VALUES (:u, 'Lote Exemplo', 'terreno', 'investimento') RETURNING id"), {"u": ADMIN}).scalar())
+
+    def gravar(**troca):
+        linha = {"user_id": ADMIN, "asset_id": aid, "kind": "oferta", "item_key": "x",
+                 "title": "Exemplo", "source_name": "Fonte Exemplo", "seen_on": "2026-01-10",
+                 "confidence": "estimativa", **troca}
+        with principal.begin() as conn:
+            conn.execute(text(f"INSERT INTO real_asset_research ({', '.join(linha)}) "
+                              f"VALUES ({', '.join(':' + c for c in linha)})"), linha)
+
+    aceitas = (
+        {"asking_price": 60000, "area_m2": 300, "installments": True},
+        {"kind": "lotes_vendidos", "units_sold": 50},
+        {"kind": "crescimento", "growth_pct_year": -1, "year_from": 2020, "year_to": 2025},
+        {"kind": "crescimento", "confidence": "faltando"},
+        {"kind": "obra", "work_status": "em_andamento", "progress_pct": 50},
+    )
+    for linha in aceitas:
+        gravar(**linha)
+    for linha, trava in (
+        ({}, "faltando_check"),
+        ({"confidence": "faltando", "asking_price": 1}, "faltando_check"),
+        ({"kind": "obra", "work_status": "parada", "asking_price": 1}, "campos_check"),
+        ({"kind": "lotes_vendidos", "units_sold": 9, "units_total": 5}, "vendidos_check"),
+        ({"asking_price": 1, "source_date": "2026-02-01"}, "data_check"),
+        ({"asking_price": 1, "source_url": "javascript:x"}, "source_url_check"),
+        ({"asking_price": 1, "asset_id": str(uuid4())}, "imovel_fkey"),
+    ):
+        with pytest.raises(DBAPIError, match=trava):
+            gravar(**linha)
+    with pytest.raises(DBAPIError, match="historico nao se edita"), principal.begin() as conn:
+        conn.execute(text("UPDATE real_asset_research SET title = 'y'"))
+    assert _contar(principal, "SELECT count(*) FROM real_asset_research") == len(aceitas)
