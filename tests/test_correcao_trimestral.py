@@ -237,7 +237,15 @@ def banco():
             INSERT INTO market.income_statements
               (ticker, period, year, quarter, revenue, net_income, raw_payload_id)
             VALUES ('AAAA3','quarterly',2020,3,100.25,50.75,7),
-                   ('AAAA3','quarterly',2020,4,100,0,7);""")
+                   ('AAAA3','quarterly',2020,4,100,0,7);
+            CREATE TABLE market.balance_sheets (id bigserial PRIMARY KEY,
+              ticker text, period text, year int, quarter int, total_assets numeric,
+              equity numeric, cash numeric, raw_payload_id bigint,
+              updated_at timestamptz);
+            CREATE TABLE market.cash_flow_statements (id bigserial PRIMARY KEY,
+              ticker text, period text, year int, quarter int,
+              operating_cash_flow numeric, capex numeric, raw_payload_id bigint,
+              updated_at timestamptz);""")
     try:
         yield eng
     finally:
@@ -285,6 +293,84 @@ def test_linha_que_mudou_desde_a_medicao_aborta_o_lote_inteiro(banco):
     with pytest.raises(ValueError), banco.begin() as c:
         ct.aplicar(c, "l1", [_item(1, 3, 50.75, {"net_income": 1}),
                              _item(2, 4, 999, {"net_income": 1})])
+    assert _lucros(banco) == [50.75, 0]
+
+
+def _anuais(eng):
+    with eng.begin() as c:
+        ct.criar_tabela(c)
+        c.exec_driver_sql("""
+            INSERT INTO market.income_statements
+              (ticker, period, year, quarter, revenue, net_income, raw_payload_id)
+              VALUES ('AAAA3','annual',2020,0,900,90,7);
+            INSERT INTO market.balance_sheets
+              (ticker, period, year, quarter, total_assets, equity, cash, raw_payload_id)
+              VALUES ('AAAA3','annual',2020,0,5000,2000,30,7);
+            INSERT INTO market.cash_flow_statements
+              (ticker, period, year, quarter, operating_cash_flow, capex, raw_payload_id)
+              VALUES ('AAAA3','annual',2020,0,300,-20,7);""")
+
+
+def _tudo(eng):
+    with eng.connect() as c:
+        return [[tuple(r) for r in c.execute(text(
+            f"SELECT (to_jsonb(s) - 'updated_at')::text FROM market.{t} s ORDER BY id"))]
+            for t in ct.CAMPOS]
+
+
+def test_ano_das_tres_demonstracoes_aplica_e_volta(banco):
+    _anuais(banco)
+    antes = _tudo(banco)
+    alheia = ct.MOTIVO_ALHEIA
+    linhas = [
+        _item(3, 0, 90, {"net_income": 9, "revenue": 80, "raw_payload_id": None}, alheia),
+        {**_item(1, 0, 5000, {"total_assets": 700, "cash": None}, alheia),
+         "tabela": "balance_sheets"},
+        {**_item(1, 0, 300, {"operating_cash_flow": None, "capex": None}, alheia),
+         "tabela": "cash_flow_statements"}]
+    with banco.begin() as c:
+        ct.aplicar(c, "anual", linhas)
+        assert c.execute(text("SELECT total_assets, equity, cash "
+                              "FROM market.balance_sheets")).one() == (700, 2000, None)
+        assert c.execute(text("SELECT operating_cash_flow, capex "
+                              "FROM market.cash_flow_statements")).one() == (None, None)
+    assert _lucros(banco) == [50.75, 0, 9]
+    assert ct.carregar(banco) == {}
+    with banco.begin() as c:
+        assert ct.reverter(c, "anual") == {"linhas": 3, "colunas": 7, "mantidas": 0}
+    assert _tudo(banco) == antes
+
+
+def test_mesmo_id_em_outra_demonstracao_nao_cobre_o_lote(banco):
+    _anuais(banco)
+    with banco.begin() as c:
+        ct.aplicar(c, "a", [_item(1, 3, 50.75, {"raw_payload_id": None})])
+        ct.aplicar(c, "b", [{**_item(1, 0, 5000, {"raw_payload_id": None}),
+                             "tabela": "balance_sheets"}])
+        ct.reverter(c, "a")
+        assert c.execute(text("SELECT raw_payload_id FROM market.balance_sheets")
+                         ).scalar() is None
+        # some só a linha do balanço: a do resultado, de mesmo id, não a encobre
+        c.exec_driver_sql("DELETE FROM market.balance_sheets")
+    with pytest.raises(ValueError, match="não existem mais"), banco.begin() as c:
+        ct.reverter(c, "b")
+
+
+@pytest.mark.parametrize("troca", [
+    {"tabela": "prices_daily"}, {"novo": {"revenue": 1}, "tabela": "balance_sheets"},
+    {"quarter": 1, "tabela": "balance_sheets"}])
+def test_item_que_nao_casa_com_a_demonstracao_e_recusado(banco, troca):
+    _anuais(banco)
+    with pytest.raises(ValueError), banco.begin() as c:
+        ct.aplicar(c, "x", [{**_item(1, 0, 5000, {"total_assets": 1}), **troca}])
+
+
+def test_lote_gravado_antes_da_coluna_tabela_ainda_reverte(banco):
+    with banco.begin() as c:
+        ct.criar_tabela(c)
+        ct.aplicar(c, "a", [_item(1, 3, 50.75, {"net_income": 42})])
+        c.exec_driver_sql(f"ALTER TABLE {ct.TABELA} DROP COLUMN tabela")
+        ct.reverter(c, "a")
     assert _lucros(banco) == [50.75, 0]
 
 

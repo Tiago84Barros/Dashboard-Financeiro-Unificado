@@ -1,9 +1,10 @@
-"""Corrige trimestres errados da B3 no armazém local, com cópia e volta.
+"""Corrige trimestres e anos errados da B3 no armazém local, com cópia e volta.
 
 A medição (o que está errado e qual é o número oficial da CVM) vem pronta num
 arquivo JSON fora do repositório: uma lista de itens no formato de
 ``data_pipeline.market.correcao_trimestral.aplicar``. Este script não decide
-número nenhum; confere o plano, guarda a linha original e grava.
+número nenhum; confere o plano, guarda a linha original e grava. Item com
+``quarter`` 0 é o ano; ``tabela`` (opcional) escolhe a demonstração.
 
 Mexer em histórico exige confirmação humana: nunca entra na rotina agendada.
 
@@ -38,11 +39,13 @@ def ler_plano(caminho: str) -> list[dict]:
     if not linhas:
         raise ValueError("plano vazio")
     for x in linhas:
-        if set(x) != _CHAVES:
+        if set(x) - {"tabela"} != _CHAVES:
             raise ValueError(f"item fora do formato: {sorted(set(x) ^ _CHAVES)}")
+        if x.get("tabela", "income_statements") not in correcao.CAMPOS:
+            raise ValueError(f"demonstração desconhecida: {x['tabela']}")
         if x["motivo"] not in (correcao.MOTIVO_LUCRO, correcao.MOTIVO_ALHEIA):
             raise ValueError(f"motivo desconhecido: {x['motivo']}")
-    if len({x["id"] for x in linhas}) != len(linhas):
+    if len({(x.get("tabela", "income_statements"), x["id"]) for x in linhas}) != len(linhas):
         raise ValueError("a mesma linha aparece duas vezes no plano")
     return linhas
 
