@@ -1,4 +1,4 @@
-"""Bloco "Imóveis e dívidas" do Dashboard Geral: leitura e gravações da versão web.
+"""Aba "Imóveis e dívidas" de Investimentos: leitura e gravações da versão web.
 
 As contas vêm de ``core/imoveis_dividas.py`` e o SQL de ``core/imoveis_dividas_banco.py``.
 Aqui só se escolhe o que vai à tela: rótulo, selo, tom e aviso.
@@ -22,7 +22,7 @@ from core.user_context import require_user
 
 _log = logging.getLogger("api")
 
-AVISO = ("Este bloco mostra só os imóveis cadastrados aqui. Outros imóveis e dívidas ficam de fora, "
+AVISO = ("Esta aba mostra só os imóveis cadastrados aqui. Outros imóveis e dívidas ficam de fora, "
          "e o saldo da conta corrente no app pode estar errado. Não some estes valores ao patrimônio.")
 AVISO_LIQUIDO = ("Valor de mercado menos o saldo devedor cheio e a taxa de venda. "
                  "Não desconta corretagem nem imposto.")

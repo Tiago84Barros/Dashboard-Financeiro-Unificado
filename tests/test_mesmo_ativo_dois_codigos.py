@@ -127,6 +127,7 @@ NOME_B3 = "4606422UNA - FUNDO TESTE EM PARTICIPACOES"
     *((t, None) for t in [*CODIGO_NA_B3, "4606422UNA", "BBAS3F", "MXRF11F", "ABCD11",
                           " pier11 "]),
     ("CFF", NOME_B3), ("CFF", NOME_B3.lower()), ("CFF", "5082123CA1 - OUTRO FUNDO"),
+    ("CFF", "9999999XX1 - OUTRO FUNDO"),
     ("CFF", None), ("ABCD11", "FUNDO QUE CITA 4606422UNA - X"),
 ])
 def test_regras_de_ticker_em_python_e_sql_concordam(ticker, nome):
@@ -143,7 +144,7 @@ def test_o_codigo_que_aparece_e_o_da_corretora():
     assert codigo_unico("4606422UNA") == codigo_unico("PIER11") == "PIER11"
     assert codigo_unico("CFF", NOME_B3) == "PIER11"
     # O ticker genérico sozinho serve a qualquer fundo: não se adivinha.
-    assert codigo_unico("CFF") == codigo_unico("CFF", "5082123CA1 - OUTRO") == "CFF"
+    assert codigo_unico("CFF") == codigo_unico("CFF", "9999999XX1 - OUTRO") == "CFF"
     assert nome_unico(NOME_B3) == "PIER11 - FUNDO TESTE EM PARTICIPACOES"
     assert "PIER11" in sql_codigo_unico("x")
 
@@ -160,7 +161,7 @@ def test_rendimento_gravado_pela_b3_e_pela_corretora_conta_uma_vez():
         _ev("PIER11", "PIER11", "2021-01-15", 12.5, "open_f1"),
         _ev("CFF", NOME_B3, "2021-01-15", 12.5, "b3mov-1"),     # o mesmo pagamento
         _ev("CFF", NOME_B3, "2020-12-15", 12.5, "b3mov-2"),     # só a B3 tem
-        _ev("CFF", "5082123CA1 - OUTRO", "2021-01-15", 12.5, "b3mov-3"),
+        _ev("CFF", "9999999XX1 - OUTRO", "2021-01-15", 12.5, "b3mov-3"),
     ])
     assert [(e["ticker"], e["payment_date"], e["external_id"]) for e in r] == [
         ("PIER11", "2021-01-15", "b3mov-1"), ("PIER11", "2020-12-15", "b3mov-2"),
@@ -316,3 +317,59 @@ def test_com_as_duas_linhas_vale_a_mais_recente(declaracao, ordem):
     gravar_direto(velho, 5.0, "2026-01-01")
 
     assert mod.listar(U)["PIER11"][campo] == 9.0
+
+
+def test_fundo_da_vinci_aparece_com_o_nome_da_corretora():
+    """Só a B3 tem código para ele; a corretora mostra o nome do fundo."""
+    from core.precos_medios_manuais import normalizar_ticker
+
+    gravado = "CFF — VINCI CAPITAL PARTNERS IV ADVISORY FUNDO DE INVESTIMENTO EM PARTICIPACOES"
+    for ticker in ("5082123CA1", "VINCI-IV"):
+        # A chave do preço médio digitado é a mesma da posição.
+        assert inv._base_ticker(ticker) == normalizar_ticker(ticker) == "VINCI-IV"
+        nome = inv._nome_exibicao(gravado, ticker, "fundo_rf")
+        assert nome.startswith("Vinci Capital Partners IV - Classe A")
+        assert nome_unico(nome, ticker) == nome
+        assert inv._class_key_from_snapshot("fixed_income", ticker, "BR", None) == "fip"
+    assert nome_unico("5082123CA1 - VINCI", "CFF") == nome
+    assert nome_unico("OUTRO FUNDO", "ABCD11") == "OUTRO FUNDO"
+
+
+def test_trend_pe_xix_aparece_com_o_nome_da_corretora_e_segue_renda_fixa():
+    """O nome na XP cita o FIP da Vinci, mas o fundo é de renda fixa."""
+    from core.precos_medios_manuais import normalizar_ticker
+
+    na_xp = "Vinci Capital Partners IV FIP Classe A - Trend PE XIX FIC FI RL"
+    for ticker in ("50786035000176", "TREND-PE-XIX"):
+        assert inv._base_ticker(ticker) == normalizar_ticker(ticker) == "TREND-PE-XIX"
+        for gravado in ("TREND PE XIX FIC FI RL", na_xp):
+            assert inv._nome_exibicao(gravado, ticker, "fundo_rf") == na_xp
+            for tipo in ("fixed_income", "fundo_rf"):
+                assert inv._class_key_from_snapshot(tipo, ticker, "BR", gravado) == "fundo_rf"
+    # A exceção é só dele: outro fundo com FIP no nome continua FIP.
+    assert inv.eh_fip("ABCD", na_xp)
+
+
+@pytest.mark.parametrize("tipo", ["fundo_rf", "fixed_income"])
+def test_declaracao_do_ir_mantem_o_nome_oficial_do_trend_pe_xix(tipo):
+    from core.irpf_declaracao import _posicao, bens_posicao_consolidada
+
+    linha = ("2025-12-31", "50786035000176", "TREND PE XIX FIC FI RL", tipo, 10, 1000,
+             "CORRETORA", "b3_posicao", "id-1")
+    bem, = bens_posicao_consolidada([_posicao(linha)], 2025, {})
+    assert bem["tipo"] == ("fundo" if tipo == "fundo_rf" else "renda_fixa")
+    assert "TREND PE XIX FIC FI RL" in bem["discriminacao"]
+    assert "TREND-PE-XIX" not in bem["discriminacao"]
+
+
+def test_declaracao_do_ir_mantem_o_nome_oficial_do_fundo_da_vinci():
+    """O rótulo do app não entra no texto do bem."""
+    from core.irpf_declaracao import _posicao, bens_posicao_consolidada
+
+    oficial = "VINCI CAPITAL PARTNERS IV ADVISORY FUNDO DE INVESTIMENTO EM PARTICIPACOES"
+    linha = ("2025-12-31", "5082123CA1", f"CFF - {oficial}", "fundo_rf", 10, 1000,
+             "CORRETORA", "b3_posicao", "id-1")
+    bem, = bens_posicao_consolidada([_posicao(linha)], 2025, {})
+    assert bem["tipo"] == "fip"
+    assert oficial in bem["discriminacao"]
+    assert "VINCI-IV" not in bem["discriminacao"]

@@ -200,7 +200,7 @@ As seis últimas entraram na migration `095_imoveis_e_dividas.sql`.
 ## `real_assets`
 
 Imóveis da pessoa (migration 095). Só a versão web lê e grava estas quatro
-tabelas, no bloco "Imóveis e dívidas" do Dashboard Geral
+tabelas, na aba "Imóveis e dívidas" de Investimentos
 (`core/imoveis_dividas_banco.py`). Na API do Supabase, `authenticated` só lê e insere as próprias linhas, e
 `anon` não tem acesso. As contas do bloco estão em
 `core/imoveis_dividas.py`, que recebe os valores prontos e não lê o banco.

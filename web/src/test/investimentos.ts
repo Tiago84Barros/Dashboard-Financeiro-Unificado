@@ -29,6 +29,7 @@ export const baseInvFixture: BaseInvest = {
       nota_subaba: "Esta subaba não está disponível nesta versão." },
     { id: "inteligencia", rotulo: "🧠 Inteligência", disponivel: true },
     { id: "imposto_renda", rotulo: "🧾 Imposto de Renda", disponivel: true },
+    { id: "imoveis_dividas", rotulo: "🏠 Imóveis e dívidas", disponivel: true },
   ],
   avisos: [],
 }

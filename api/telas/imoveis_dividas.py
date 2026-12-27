@@ -1,4 +1,4 @@
-"""Rotas do bloco "Imóveis e dívidas" do Dashboard Geral.
+"""Rotas da aba "Imóveis e dívidas" de Investimentos.
 
 Toda gravação exige o token e recusa campo a mais (422). Quem lê e grava é sempre
 o dono deste computador; o corpo nunca traz usuário.

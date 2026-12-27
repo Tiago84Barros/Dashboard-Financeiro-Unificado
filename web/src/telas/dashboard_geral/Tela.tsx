@@ -7,7 +7,6 @@ import { Cabecalho } from "./Cabecalho"
 import { GraficoAnoAno } from "./GraficoAnoAno"
 import { GraficoCategorias } from "./GraficoCategorias"
 import { GraficoHistorico } from "./GraficoHistorico"
-import { ImoveisDividas } from "./imoveis/ImoveisDividas"
 import { KpiGrid } from "./KpiGrid"
 import { RaioX } from "./RaioX"
 
@@ -37,7 +36,6 @@ export function TelaDashboardGeral() {
             </Secao>
           )}
           {dados.meta.tem_carteira && <RaioX dados={dados.raio_x} />}
-          <ImoveisDividas />
           <Avisos avisos={dados.avisos.filter(aviso => !aviso.startsWith("Valor Investido sem linha em "))} />
         </>
       )}

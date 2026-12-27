@@ -138,6 +138,12 @@ NOTA_GLOBO = (
 # Fica fora da nota pelo mesmo motivo da Inteligencia dos Ativos: a queda que a
 # pessoa aguenta e resposta dela, nao dado com fonte a medir, e o proprio bloco
 # diz no prompt quando falta resposta, valor ou cambio.
+# A aba nao soma em nenhum numero da carteira: medi-la aqui mudaria a nota por um
+# dado que o resto da tela nao usa.
+NOTA_IMOVEIS_FORA = (
+    "A aba Imóveis e dívidas não entra nesta nota: cada número dela mostra o próprio "
+    "grau de certeza, a fonte e a data.")
+
 NOTA_ENCAIXE_DO_CHAT = (
     "o chat cita tambem a estrategia salva e a carteira real (quanto de bolsa "
     "combina com a queda tolerada, e quanto o aporte e o tempo pesam); fonte "
@@ -372,11 +378,13 @@ SECOES_SEM_AFIRMACAO = ("Configurações",)
 #     ``market.income_statements``, tambem nao entra na nota.
 #   * Proventos Rico: o que a corretora informou pelo Open Finance
 #     (open_finance.proventos), que nenhum componente mede.
+#   * Imoveis e dividas: valores digitados a mao, que nao somam em nenhum numero
+#     da carteira; cada um ja mostra o proprio grau de certeza, fonte e data.
 # Subaba nova entra aqui ou fica coberta pela nota, decidido no mesmo PR
 # (``tests/test_configuracoes_sincronizadas.py``).
 SUBABAS_FORA_DA_NOTA: dict[str, tuple[str, ...]] = {
     "Empresas B3": ("Carteira 20",),
-    "Investimentos": ("Proventos Rico", "Inteligência dos Ativos"),
+    "Investimentos": ("Proventos Rico", "Inteligência dos Ativos", "Imóveis e dívidas"),
 }
 
 
@@ -1530,14 +1538,7 @@ def confianca_investimentos(engine=None, user_id: str | None = None) -> Confianc
     comps.append(_proventos_do_chat())
     return ConfiancaSecao("Investimentos", tuple(comps), base.universo,
                           (*base.notas, NOTA_INDICADORES_CORRENTES_B3,
-                           NOTA_ENCAIXE_DO_CHAT))
-
-
-# O bloco nao soma em nenhum numero do Dashboard: medi-lo aqui mudaria a nota
-# do caixa e da carteira por um dado que eles nao usam.
-NOTA_IMOVEIS_FORA = (
-    "O bloco Imóveis e dívidas não entra nesta nota: cada número dele mostra o próprio "
-    "grau de certeza, a fonte e a data.")
+                           NOTA_ENCAIXE_DO_CHAT, NOTA_IMOVEIS_FORA))
 
 
 def confianca_dashboard_geral(engine=None) -> ConfiancaSecao:
@@ -1550,7 +1551,7 @@ def confianca_dashboard_geral(engine=None) -> ConfiancaSecao:
         "limitado pela pior fonte: " + min(
             fontes, key=lambda f: f.pct if f.pct is not None else 1e9).secao
         if pcts else "nenhuma fonte medida")
-    return ConfiancaSecao("Dashboard Geral", (comp,), notas=(NOTA_IMOVEIS_FORA,))
+    return ConfiancaSecao("Dashboard Geral", (comp,))
 
 
 # ── relatorio ────────────────────────────────────────────────────────────────

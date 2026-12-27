@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Geral",
   "resumo": "Resumo do seu dinheiro e dos investimentos numa página",
-  "explicacao": "É a primeira tela do app: uma página única, de rolar, que junta o mês atual (quanto entrou, quanto saiu, quanto sobrou), o histórico, a carteira que você tem investida e as carteiras sugeridas pelo app. Ela se monta com as seções que você mantém no menu (Configurações → Geral → Seções do aplicativo): o bloco de uma seção desligada não aparece, e o que sobra continua na mesma ordem. Aqui você só consulta, menos no bloco Imóveis e dívidas, que aceita confirmar pagamentos e informar valor e saldo do imóvel. Para lançar ou corrigir outros valores, use os outros itens do menu. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. Outro aviso no topo aparece só para o dono das conexões do Open Finance, quando a carga da noite falha ou uma conexão com o banco precisa ser refeita.",
+  "explicacao": "É a primeira tela do app: uma página única, de rolar, que junta o mês atual (quanto entrou, quanto saiu, quanto sobrou), o histórico, a carteira que você tem investida e as carteiras sugeridas pelo app. Ela se monta com as seções que você mantém no menu (Configurações → Geral → Seções do aplicativo): o bloco de uma seção desligada não aparece, e o que sobra continua na mesma ordem. Aqui você só consulta. Para lançar ou corrigir valores, use os outros itens do menu. Os preços da bolsa brasileira usados aqui vêm do armazém local; se ele não responder, um aviso amarelo no topo diz que podem ser a cópia guardada em 15/11/2026. Outro aviso no topo aparece só para o dono das conexões do Open Finance, quando a carga da noite falha ou uma conexão com o banco precisa ser refeita.",
   "so_admin": false,
   "fonte": "views/dashboard_geral.py:1882",
   "filhos": [
@@ -205,47 +205,6 @@
           "explicacao": "Linha do tempo com o valor de mercado da carteira e quanto você pagou por ela. Se ainda não houver histórico suficiente, mostra apenas um aviso de que a evolução não está disponível.",
           "so_admin": false,
           "fonte": "views/dashboard_geral.py:1250",
-          "filhos": []
-        }
-      ]
-    },
-    {
-      "nome": "Imóveis e dívidas",
-      "resumo": "O que o imóvel vale, o que falta pagar e quanto custa por mês",
-      "explicacao": "No alto, o líquido estimado e uma barra que mostra para onde vai o valor do imóvel. Embaixo, valor de mercado, saldo devedor e custo por mês. Cada número traz o grau de certeza, a fonte e a data. Só aparece se houver imóvel cadastrado. Se a leitura falhar, só este bloco mostra o erro. Um aviso fixo lembra que o bloco mostra só os imóveis cadastrados aqui: estes valores não entram nos investimentos nem em outra conta do app, e não devem ser somados ao patrimônio.",
-      "so_admin": false,
-      "fonte": "web/src/telas/dashboard_geral/imoveis/ImoveisDividas.tsx; api/imoveis_dividas_payload.py; core/imoveis_dividas_quadro.py",
-      "filhos": [
-        {
-          "nome": "Valor, saldo devedor, taxa de venda, líquido e custo mensal",
-          "resumo": "Cinco números com selo de fonte e data",
-          "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. O líquido estimado vem em destaque, com uma barra que separa dívida, taxa de venda e o que sobra, no valor mais baixo da faixa. Se o valor não cobre a dívida e a taxa, a barra mostra quanto falta; se falta algum dado, ela não aparece. A taxa de venda e o líquido estimado saem nas duas pontas da faixa; o líquido desconta o saldo cheio, não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
-          "so_admin": false,
-          "fonte": "web/src/telas/dashboard_geral/imoveis/ImoveisDividas.tsx; core/imoveis_dividas.py",
-          "filhos": []
-        },
-        {
-          "nome": "Confirmar pagamento",
-          "resumo": "Liga um pagamento já lançado à parcela ou ao condomínio",
-          "explicacao": "O app sugere o pagamento com valor parecido com o esperado e você confirma. O valor pago manda. Diferença acima de R$ 1,00 pede para conferir a parcela e não grava sozinha. A multa por atraso conta como custo. O lançamento original não muda.",
-          "so_admin": false,
-          "fonte": "web/src/telas/dashboard_geral/imoveis/Formularios.tsx; core/imoveis_dividas_banco.py",
-          "filhos": []
-        },
-        {
-          "nome": "Informar valor de mercado",
-          "resumo": "Digita a faixa de valor, a fonte e a data",
-          "explicacao": "O valor é digitado à mão; o app não busca anúncio sozinho. Cada valor entra como registro novo, e os antigos ficam guardados.",
-          "so_admin": false,
-          "fonte": "web/src/telas/dashboard_geral/imoveis/Formularios.tsx; core/imoveis_dividas_banco.py",
-          "filhos": []
-        },
-        {
-          "nome": "Informar saldo devedor",
-          "resumo": "Digita o saldo que falta pagar",
-          "explicacao": "Quando a construtora informa o saldo por escrito, ele substitui o calculado e passa a valer como fato. Os saldos antigos ficam guardados.",
-          "so_admin": false,
-          "fonte": "web/src/telas/dashboard_geral/imoveis/Formularios.tsx; core/imoveis_dividas_banco.py",
           "filhos": []
         }
       ]
