@@ -1,10 +1,16 @@
-"""Acompanhamento em papel de D1, C3 e C5 (sem dinheiro, sem banco, sem tela).
+"""Acompanhamento em papel de cinco modelos (sem dinheiro, sem banco, sem tela).
 
 Protocolo registrado antes da primeira leitura no vault
 (``metodologia_estudo_portfolios.md``, §10 item 5d, 21/12/2026). As regras moram
 em ``core/ideias_papel.py`` e são as do estudo, sem mudança.
 
-* Só lê o armazém local; não grava em banco nenhum.
+D1, C3 e C5 vêm do estudo de portfólios. Rota de valor (RV) e Nota por fatores
+(NF) são modelos do app, acrescentados em 27/12/2026: foram os que melhor
+juntaram valorização e dividendo crescente na comparação da B3. A lista deles
+sai do motor da própria tela, até 10 dias antes da compra, e é gravada uma vez.
+
+* Só lê: o armazém local e, para a lista dos modelos do app, o banco da nuvem.
+  Não grava em banco nenhum.
 * Lê o dado **vivo** com as exclusões da versão congelada vigente: a base
   congelada para em 19/12/2026 e o papel começa depois.
 * O registro (``registro.jsonl``) é só de acréscimo. Carteira formada não é
@@ -24,6 +30,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -46,6 +53,12 @@ FOLGA_REGISTRO = 10                       # dias; depois disso a carteira sai "a
 TOLERANCIA = 1e-4                         # diferença que vira linha de revisão
 REFS = ("BOVA11", "DIVO11")
 MESES_MINIMOS = 24
+ANTECEDENCIA = 10                         # dias antes da compra em que a lista do app já vale
+RENDA_BASE = 100_000.0                    # reais no começo, para mostrar a renda em dinheiro
+
+NOMES = {"RV": "Rota de valor", "NF": "Nota por fatores", "D1": "Dividendo + qualidade",
+         "C3": "Qualidade + ações calmas", "C5": "CDI + opção de compra"}
+BLOCO_DO_APP = {"RV": "rota_valor", "NF": "nota_fatores"}
 
 # Ligações papel -> CVM que as tabelas não trazem (as mesmas do estudo).
 LIGACAO_MANUAL = {
@@ -335,7 +348,7 @@ class Registro:
             return None
         limite = max(data, INICIO) + pd.Timedelta(days=FOLGA_REGISTRO)
         return self._por({"tipo": "carteira", **chave, **conteudo,
-                          "atrasada": bool(self.hoje > limite)})
+                          "atrasada": bool(self.hoje > limite or conteudo.get("atrasada"))})
 
     def resultado(self, ideia, leitura, ini, fim, valores: dict) -> None:
         chave = {"ideia": ideia, "leitura": leitura, "ini": str(ini.date()), "fim": str(fim.date())}
@@ -381,6 +394,28 @@ def _refs(refs, ini, fim) -> dict:
     return {k.lower(): ret_ref(refs.get(k), ini, fim) for k in REFS}
 
 
+def _medir(d: ip.Dados, refs, ideia, leitura, reg: Registro, papeis: list[str], t, fins,
+           meses: int, medidos: set) -> list[str]:
+    """Mede uma carteira formada em ``t`` e guardada ``meses`` meses; devolve pendências."""
+    pend = []
+    guardada = fins[fins >= t][:meses + 1]
+    serie = ip.retornos_da_safra(d, papeis, t, fins, meses)
+    if len(serie) < len(guardada) - 1:
+        pend.append(f"CDI incompleto: carteiras de {t:%m/%Y} sem medida a partir de "
+                    f"{guardada[len(serie) + 1]:%m/%Y}")
+    for x in serie.itertuples():
+        if x.ini >= INICIO:
+            medidos.add((x.ini, x.fim))
+            reg.resultado(ideia, leitura, x.ini, x.fim,
+                          {"ret": x.ret, "renda": x.renda, "cap": x.cap, "cdi": x.cdi,
+                           **_refs(refs, x.ini, x.fim)})
+    # toda carteira, até ela sair: quem roda com atraso ainda mede a anterior
+    saida = guardada[-1] if len(guardada) > meses else None
+    for s in ip.saltos(d, papeis, max(t, FIM_BASE), saida):
+        reg.alerta({"ideia": ideia, "leitura": leitura, **s})
+    return pend
+
+
 def rodar_acoes(d: ip.Dados, refs, leitura: str, reg: Registro) -> list[str]:
     """Forma (uma vez) e mede as carteiras de abril; devolve pendências."""
     fins = ip.fins_de_mes(d.r.index)
@@ -401,22 +436,129 @@ def rodar_acoes(d: ip.Dados, refs, leitura: str, reg: Registro) -> list[str]:
                 pend.append(f"carteiras de {t:%m/%Y} ({NOME_LEITURA[leitura]}): faltam os balanços "
                             f"de {t.year - 1} no armazém; carregar antes de formar")
                 continue
-            guardada = fins[fins >= t][:MESES_GUARDADA + 1]
-            meses = ip.retornos_da_safra(d, cart["papeis"], t, fins, MESES_GUARDADA)
-            if len(meses) < len(guardada) - 1:
-                pend.append(f"CDI incompleto: carteiras de {t:%m/%Y} sem medida a partir de "
-                            f"{guardada[len(meses) + 1]:%m/%Y}")
-            for x in meses.itertuples():
-                if x.ini >= INICIO:
-                    medidos.add((x.ini, x.fim))
-                    reg.resultado(ideia, leitura, x.ini, x.fim,
-                                  {"ret": x.ret, "cdi": x.cdi, **_refs(refs, x.ini, x.fim)})
-            # toda carteira, até ela sair: quem roda com atraso ainda mede a anterior
-            saida = guardada[-1] if len(guardada) > MESES_GUARDADA else None
-            for s in ip.saltos(d, cart["papeis"], max(t, FIM_BASE), saida):
-                reg.alerta({"ideia": ideia, "leitura": leitura, **s})
+            pend += _medir(d, refs, ideia, leitura, reg, cart["papeis"], t, fins,
+                           MESES_GUARDADA, medidos)
         reg.invalidar(ideia, leitura, medidos)
     return list(dict.fromkeys(pend))
+
+
+def datas_do_app(hoje: pd.Timestamp) -> list[tuple[pd.Timestamp, int]]:
+    """(dia da compra, meses guardada) dos modelos do app cuja lista já pode existir.
+
+    A primeira compra é em ``INICIO`` e vai até o fim de abril seguinte; depois é
+    todo fim de abril, por 12 meses. O último dia de semana de abril é sempre
+    pregão: nenhum feriado da bolsa cai depois do dia 25.
+    """
+    def fim_de_abril(ano):
+        return pd.offsets.BMonthEnd().rollback(pd.Timestamp(ano, 4, 30))
+
+    ano = INICIO.year + (INICIO >= fim_de_abril(INICIO.year))
+    datas = [(INICIO, (ano - INICIO.year) * 12 + 4 - INICIO.month)]
+    datas += [(fim_de_abril(a), MESES_GUARDADA) for a in range(ano, hoje.year + 1)]
+    return [x for x in datas if hoje >= x[0] - pd.Timedelta(days=ANTECEDENCIA)]
+
+
+def rodar_modelos_app(d: ip.Dados, refs, leitura: str, reg: Registro, listas) -> list[str]:
+    """Grava (uma vez) e mede as listas que o app forma; devolve pendências.
+
+    ``listas()`` roda o motor do app e só é chamada quando falta carteira. Lista
+    pedida mais de ``FOLGA_REGISTRO`` dias depois da compra não é fabricada: ela
+    usaria preço que na data ninguém conhecia.
+    """
+    fins = ip.fins_de_mes(d.r.index)
+    pend: list[str] = []
+
+    def formar(ideia, t) -> dict | None:
+        nome = f"{NOMES[ideia]} de {t:%d/%m/%Y}"
+        if reg.hoje > t + pd.Timedelta(days=FOLGA_REGISTRO):
+            pend.append(f"{nome}: lista não registrada e já passou o prazo; fica sem carteira")
+            return None
+        if t > INICIO and not ip.balanco_do_ano_carregado(d.balancos, t):
+            pend.append(f"{nome}: faltam os balanços de {t.year - 1} no armazém; carregar antes")
+            return None
+        try:
+            x = listas().get(ideia)
+        except Exception as e:  # noqa: BLE001 - o papel dos outros modelos segue; o motivo aparece
+            pend.append(f"{nome}: o motor do app falhou ({type(e).__name__}: {str(e)[:120]})")
+            return None
+        if not x or not x.get("papeis"):
+            pend.append(f"{nome}: {(x or {}).get('motivo') or 'o app não devolveu lista'}")
+            return None
+        if x["safra"] != t.year or x["previa"]:
+            pend.append(f"{nome}: a lista do app é " + ("prévia" if x["previa"] else
+                        f"da safra {x['safra']}") + "; não entra")
+            return None
+        ate = min(t, d.p.index[-1])
+        com_preco = d.p.loc[(d.p.index > ate - pd.Timedelta(days=ip.DIAS_SEM_PRECO))
+                            & (d.p.index <= ate)].notna().any()
+        fora = [p for p in x["papeis"] if not com_preco.get(d.ids.get(p, p), False)]
+        dentro = [p for p in x["papeis"] if p not in fora]
+        if not dentro:
+            pend.append(f"{nome}: nenhum papel da lista tem preço recente no armazém")
+            return None
+        return {"papeis": dentro, "fora": fora, "gerada_em": x["gerada_em"],
+                "atrasada": bool(reg.hoje > t)}
+
+    for ideia in BLOCO_DO_APP:
+        medidos: set = set()
+        for t, meses in datas_do_app(reg.hoje):
+            cart = reg.carteira(ideia, leitura, t, lambda t=t, i=ideia: formar(i, t))
+            if cart is not None and (fins >= t).any():
+                pend += _medir(d, refs, ideia, leitura, reg, cart["papeis"], t, fins, meses, medidos)
+        reg.invalidar(ideia, leitura, medidos)
+    return list(dict.fromkeys(pend))
+
+
+def uma_vez(f):
+    """Chama ``f`` uma vez só e guarda o resultado, ou a falha: o motor leva minutos."""
+    guardado: list = []
+
+    def chamada():
+        if not guardado:
+            try:
+                guardado.append((f(), None))
+            except Exception as e:  # noqa: BLE001 - repassada a quem chamou, agora e depois
+                guardado.append((None, e))
+        valor, erro = guardado[0]
+        if erro is not None:
+            raise erro
+        return valor
+
+    return chamada
+
+
+def listas_do_app() -> dict:
+    """Roda o motor da tela de criação de portfólio da B3 com os valores padrão (uns 3 min)."""
+    from dotenv import load_dotenv
+
+    for p in (RAIZ, *RAIZ.parents):                # num worktree, o .env do checkout principal
+        if (p / ".env").is_file():
+            load_dotenv(p / ".env")
+            break
+    import core.criacao_portfolio_b3 as cr
+    from api import empresas_b3_criacao as tela
+
+    valores = cr.normalizar_valores({})
+    x = tela._gerar(valores, cr.params_de_valores(valores))
+    if x.get("erro"):
+        raise RuntimeError(str(x["erro"]))
+    return {ideia: lista_do_bloco(x.get(bloco), x["gerado_em"])
+            for ideia, bloco in BLOCO_DO_APP.items()}
+
+
+def lista_do_bloco(bloco: dict | None, gerado_em) -> dict:
+    """A lista de uma seção da tela, ou ``{"motivo"}`` quando ela não trouxe lista.
+
+    A tela entrega a safra numa frase ("Safra 2026: ...") e a prévia como aviso.
+    """
+    linhas = ((bloco or {}).get("tabela") or {}).get("linhas") or []
+    if not linhas:
+        return {"motivo": (bloco or {}).get("vazio") or "o app não devolveu lista"}
+    safra = re.match(r"Safra (\d{4})\b", str(bloco["safra"]))
+    if safra is None:
+        return {"motivo": "não deu para ler a safra da lista do app"}
+    return {"papeis": [str(x["Ticker"]).upper() for x in linhas], "safra": int(safra[1]),
+            "previa": bool(bloco["previa"]), "gerada_em": str(gerado_em)}
 
 
 def rodar_opcoes(d: ip.Dados, o: ip.Opcoes, refs, leitura: str, reg: Registro,
@@ -463,12 +605,14 @@ def _c5_registro(d, o, t0) -> dict | None:
 def resumo(reg: Registro, pendencias: list[str]) -> str:
     """Página curta de leitura: a pior leitura manda."""
     pct = lambda x: "—" if x is None else f"{x * 100:+.1f}%".replace(".", ",")  # noqa: E731
-    nomes = {"D1": "Dividendo + qualidade", "C3": "Qualidade + ações calmas",
-             "C5": "CDI + opção de compra"}
-    out = ["# Acompanhamento em papel das três ideias", "",
+    reais = lambda x: f"R$ {x:,.0f}".replace(",", ".")  # noqa: E731
+    nomes = NOMES
+    renda = []
+    out = ["# Acompanhamento em papel dos modelos", "",
            f"Atualizado em {reg.hoje:%d/%m/%Y}. Dado até "
            f"{pd.Timestamp(reg.dado['ultimo_pregao']):%d/%m/%Y}. Sem dinheiro real.", "",
-           "Nenhuma das três passou no estudo. Aqui a regra corre sem mudança em dado novo.", "",
+           "Nenhum destes modelos passou no teste completo do estudo. Aqui a regra corre sem "
+           "mudança em dado novo.", "",
            "## Resultado acumulado", "",
            "| Ideia | Leitura | Períodos | Retorno | CDI | DIVO11 | BOVA11 |",
            "|---|---|---|---|---|---|---|"]
@@ -481,6 +625,13 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
             fins = [min(k[0] for k in ult), *(x["fim"] for x in v)] if ult else []
             buraco = any(x["ini"] != fim for x, fim in zip(v, fins))
             meses = max(meses, len(v))
+            if ideia != "C5":                      # opção não paga dividendo
+                g = None if buraco else ip.renda_gasta(v, RENDA_BASE)
+                renda.append(f"| {nomes[ideia]} | {NOME_LEITURA[leitura]} | " + (
+                    "— | — | — | — |" if g is None else
+                    f"{reais(g['total'])} | "
+                    + (", ".join(f"{a}: {reais(x)}" for a, x in g["por_ano"].items()) or "nenhum")
+                    + f" | {g['quedas']} | {reais(g['capital'])} |"))
             ac = []
             for c in ("ret", "cdi", "divo11", "bova11"):
                 f = None if buraco else 1.0
@@ -490,6 +641,15 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
             out.append(f"| {nomes[ideia]} | {NOME_LEITURA[leitura]} | {len(v)} | " + " | ".join(ac) + " |")
     out += ["", f"Com {meses} período(s), isto **não prova nada**. A primeira leitura "
             f"estatística é com {MESES_MINIMOS}, e vale a pior das duas leituras de provento.",
+            "", "## Renda em dinheiro", "",
+            f"Quem começou com {reais(RENDA_BASE)} e gastou todos os dividendos. O objetivo é a "
+            "renda subir todo ano e o capital não encolher.", "",
+            "O dividendo conta no dia em que a ação perde o direito a ele, não na data de "
+            "pagamento. O dinheiro costuma cair na conta depois, às vezes no ano seguinte.", "",
+            "Dividendo que falta na tabela não entra na renda, e a queda de preço que ele causou "
+            "fica no capital. Nesses casos a renda e o total saem menores que os reais.", "",
+            "| Ideia | Leitura | Renda com direito | Por ano fechado | Anos em que caiu | Capital hoje |",
+            "|---|---|---|---|---|---|", *renda,
             "", "## Carteiras em vigor", ""]
     conferir: list[str] = []
     for ideia in nomes:
@@ -505,6 +665,9 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
             out.append(f"- **{nomes[ideia]}** ({NOME_LEITURA[leitura]}), formada em {c['data']}"
                        + (" — registrada com atraso" if c["atrasada"] else "")
                        + f": {', '.join(itens) or 'tudo no CDI'}.")
+            if c.get("fora"):
+                conferir.append(f"- {nomes[ideia]} ({NOME_LEITURA[leitura]}), {c['data']}: fora da "
+                                f"carteira por falta de preço recente: {', '.join(c['fora'])}.")
             if c.get("reapresentados"):
                 conferir.append(
                     f"- {nomes[ideia]} ({NOME_LEITURA[leitura]}), {c['data']}: balanço reapresentado "
@@ -519,7 +682,7 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
                             f"vencimento em {', '.join(sem)}. Contou o prêmio perdido.")
     al = [x for x in reg.linhas if x["tipo"] == "alerta"]
     out += ["", "## A conferir", "", *conferir]
-    out += [f"- Salto de {pct(x['ret'])} em {x['papel']} no dia {x['data']} ({x['ideia']}, "
+    out += [f"- Salto de {pct(x['ret'])} em {x['papel']} no dia {x['data']} ({nomes[x['ideia']]}, "
             f"{NOME_LEITURA[x['leitura']]})." for x in al]
     out += [f"- {p}" for p in pendencias]
     rev = sum(x["tipo"] == "revisao" for x in reg.linhas)
@@ -556,6 +719,7 @@ def main(argv: list[str] | None = None) -> int:
     inicio_c5 = ip.terceira_sexta(INICIO.year + 1, 1)
     pend: list[str] = []
     reg = None
+    listas = uma_vez(listas_do_app)        # as duas leituras usam a mesma lista
     with LeitorVivo() as b:
         safras = list(range(ABERTURA.year - 1, hoje.year + 1))
         for leitura in LEITURAS:
@@ -572,6 +736,7 @@ def main(argv: list[str] | None = None) -> int:
                 if (hoje - prov.tz_localize(None)).days > 10:
                     pend.append(f"proventos parados em {prov.date()}")
             pend += rodar_acoes(d, refs, leitura, reg)
+            pend += rodar_modelos_app(d, refs, leitura, reg, listas)
             if ultimo >= inicio_c5:
                 o = carregar_opcoes(a.cotahist or pasta_cotahist(),
                                     RAIZ / "local_staging" / "ideias_papel",
@@ -580,6 +745,7 @@ def main(argv: list[str] | None = None) -> int:
                             + rodar_opcoes(d, o, refs, leitura, reg, inicio_c5))
             else:
                 pend.append(f"CDI + opção ({NOME_LEITURA[leitura]}): começa em {inicio_c5:%d/%m/%Y}")
+    pend = list(dict.fromkeys(pend))               # a mesma pendência vale nas duas leituras
     texto = resumo(reg, pend)
     if a.gravar:
         pasta.mkdir(parents=True, exist_ok=True)

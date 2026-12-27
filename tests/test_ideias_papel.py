@@ -521,3 +521,261 @@ def test_periodo_anulado_no_meio_deixa_o_acumulado_sem_numero(tmp_path):
         assert "| Dividendo + qualidade | provento baixo | 2 | — | — |" in ac.resumo(reg, [])
         reg.resultado("D1", "bruto", *fora, {"ret": 0.02, "cdi": 0.01})
     assert "| 3 | +6,1% |" in ac.resumo(reg, [])
+
+
+# ── Renda em dinheiro ────────────────────────────────────────────────────────
+
+def test_renda_do_mes_e_o_provento_sobre_o_valor_da_carteira():
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.renda.loc["2026-05-11", "AAAA3"] = 0.5                  # 5% do preço de 10
+    d.r.loc["2026-05-11", "AAAA3"] = 0.05
+    s = ip.retornos_da_safra(d, ["AAAA3", "BBBB3"], T, ip.fins_de_mes(DIAS), meses=12)
+    assert s["renda"].tolist() == pytest.approx([0.999 * 0.05 / 2, 0.0])
+    assert s["ret"].iloc[0] == pytest.approx(0.999 * 1.025 - 1)
+
+
+def test_renda_segue_a_valorizacao_do_papel_dentro_do_mes():
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.r.loc["2026-05-04", "AAAA3"] = 1.0                      # dobra de preço
+    d.p.loc[d.p.index >= "2026-05-04", "AAAA3"] = 20.0
+    d.renda.loc["2026-05-11", "AAAA3"] = 1.0                  # 5% do preço de 20
+    s = ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS), meses=12)
+    assert s["renda"].iloc[0] == pytest.approx(0.999 * 2 * 0.05)
+
+
+def test_papel_no_cdi_e_dia_parado_pelo_motor_nao_pagam_renda():
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index > "2026-04-20", "BBBB3"] = np.nan        # sem preço: rende CDI
+    d.renda.loc["2026-05-11", ["AAAA3", "BBBB3"]] = 0.5
+    d.r.loc["2026-05-11", "AAAA3"] = np.nan                    # retorno vazio: fora da conta
+    s = ip.retornos_da_safra(d, ["AAAA3", "BBBB3"], T, ip.fins_de_mes(DIAS), meses=1)
+    assert s["renda"].tolist() == [0.0]
+    assert ip.retornos_da_safra(d, [], T, ip.fins_de_mes(DIAS), meses=1)["renda"].tolist() == [0.0]
+
+
+def test_quem_gasta_o_dividendo_nao_ganha_com_ele_reaplicado():
+    # preço 10, paga 1, abre a 9 e dobra para 18: quem reaplica tem 20, quem gasta tem 18
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index >= "2026-05-11", "AAAA3"] = 9.0
+    d.p.loc[d.p.index >= "2026-05-18", "AAAA3"] = 18.0
+    d.renda.loc["2026-05-11", "AAAA3"] = 1.0
+    d.r.loc["2026-05-18", "AAAA3"] = 1.0
+    s = ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS), meses=12)
+    assert s["ret"].iloc[0] == pytest.approx(0.999 * 2 - 1)
+    assert s["renda"].iloc[0] == pytest.approx(0.999 * 0.1)
+    assert s["cap"].iloc[0] == pytest.approx(0.999 * 1.8 - 1)
+
+
+def test_quem_gasta_o_dividendo_segue_com_a_propria_carteira_no_mes_seguinte():
+    # AAAA3 paga metade do preço em maio; em junho cada papel paga 10% do que vale
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index >= "2026-05-11", "AAAA3"] = 5.0
+    d.renda.loc["2026-05-11", "AAAA3"] = 5.0
+    d.renda.loc["2026-06-15", "AAAA3"] = 0.5
+    d.r.loc["2026-06-16", "BBBB3"] = 1.0
+    d.p.loc[d.p.index >= "2026-06-16", "BBBB3"] = 20.0
+    d.p.loc[d.p.index >= "2026-06-15", "AAAA3"] = 4.5
+    s = ip.retornos_da_safra(d, ["AAAA3", "BBBB3"], T, ip.fins_de_mes(DIAS), meses=12)
+    # sobrou 0,25 em AAAA3 e 0,5 em BBBB3; quem reaplica teria 0,5 e 0,5
+    assert s["cap"].iloc[0] == pytest.approx(0.999 * 0.75 - 1)
+    assert s["renda"].iloc[1] == pytest.approx(0.025 / 0.75)
+    assert s["cap"].iloc[1] == pytest.approx((0.225 + 1.0) / 0.75 - 1)
+
+
+def test_dividendo_estimado_pela_queda_do_preco_nao_fica_no_capital():
+    # o provento de 1 falta na tabela: o motor repõe no retorno, mas não o mostra na renda
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index >= "2026-05-11", "AAAA3"] = 9.0
+    s = ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS), meses=12)
+    assert s["ret"].iloc[0] == pytest.approx(0.999 - 1)
+    assert s["renda"].iloc[0] == 0.0
+    assert s["cap"].iloc[0] == pytest.approx(0.999 * 0.9 - 1)
+
+
+def test_desdobramento_nao_muda_o_capital_nem_encolhe_a_renda_seguinte():
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index >= "2026-05-11", "AAAA3"] = 5.0         # uma ação vira duas
+    d = _dados(BOAS, r=d.r, p=d.p, renda=d.renda * 0,
+               k=d.k.where(~((d.k.index == "2026-05-11")[:, None] & (d.k.columns == "AAAA3")), 2.0))
+    d.renda.loc["2026-05-18", "AAAA3"] = 0.5
+    d.p.loc[d.p.index >= "2026-05-18", "AAAA3"] = 4.5
+    s = ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS), meses=12)
+    assert s["renda"].iloc[0] == pytest.approx(0.999 * 0.1)
+    assert s["cap"].iloc[0] == pytest.approx(0.999 * 0.9 - 1)
+
+
+def _meses(ano, renda, cap=0.0, n=12):
+    return [{"fim": f"{ano}-{m:02d}-28", "ret": cap + renda, "renda": renda, "cap": cap}
+            for m in range(1, n + 1)]
+
+
+def test_renda_gasta_em_reais_por_ano_fechado_e_quedas():
+    x = ip.renda_gasta(_meses(2027, 0.01) + _meses(2028, 0.005) + _meses(2029, 0.02, -0.01, n=3),
+                       100_000.0)
+    # em 2027 e 2028 só rendeu o provento gasto: capital parado; em 2029 ele encolhe 1% ao mês
+    assert x["por_ano"] == pytest.approx({2027: 12_000.0, 2028: 6_000.0})  # 2029 não fechou
+    assert x["quedas"] == 1
+    assert x["total"] == pytest.approx(12_000 + 6_000 + 2_000 + 1_980 + 1_960.2)
+    assert x["capital"] == pytest.approx(100_000 * 0.99 ** 3)
+
+
+def test_renda_sem_medida_nao_vira_zero():
+    assert ip.renda_gasta([{"fim": "2027-01-29", "ret": 0.01}], 100_000.0) is None
+    assert ip.renda_gasta([{"fim": "2027-01-29", "ret": 0.01, "renda": 0.01}], 100_000.0) is None
+    assert ip.renda_gasta([], 100_000.0) is None
+
+
+# ── Modelos do app: lista pronta ─────────────────────────────────────────────
+
+def _lista(*papeis, safra=2026, previa=False):
+    return {"papeis": list(papeis), "safra": safra, "previa": previa, "gerada_em": "2026-05-28"}
+
+
+@pytest.fixture
+def _app(monkeypatch):
+    monkeypatch.setattr(ac, "INICIO", pd.Timestamp("2026-05-29"))
+    return lambda **k: (lambda: {"RV": _lista("AAAA3", "BBBB3"), "NF": _lista("CCCC4"), **k})
+
+
+def _de(reg, tipo, ideia):
+    return [x for x in reg.linhas if x["tipo"] == tipo and x["ideia"] == ideia]
+
+
+def test_datas_dos_modelos_do_app():
+    assert ac.datas_do_app(pd.Timestamp("2026-12-27")) == [(pd.Timestamp("2026-12-30"), 4)]
+    assert ac.datas_do_app(pd.Timestamp("2027-04-19")) == [(pd.Timestamp("2026-12-30"), 4)]
+    assert ac.datas_do_app(pd.Timestamp("2028-04-20")) == [
+        (pd.Timestamp("2026-12-30"), 4), (pd.Timestamp("2027-04-30"), 12),
+        (pd.Timestamp("2028-04-28"), 12)]
+
+
+def test_modelo_do_app_e_gravado_antes_da_compra_e_medido_depois(tmp_path, _app):
+    cedo = _registro(tmp_path, "2026-05-28")
+    d = _dados(BOAS)
+    so_abril = _dados(BOAS)
+    for c in ("r", "p", "renda", "k", "vol", "K", "liq"):      # ainda em maio
+        setattr(so_abril, c, getattr(d, c).loc[:"2026-05-27"])
+    assert ac.rodar_modelos_app(so_abril, {}, "bruto", cedo, _app()) == []
+    assert [x["papeis"] for x in cedo.linhas] == [["AAAA3", "BBBB3"], ["CCCC4"]]
+    assert {x["data"] for x in cedo.linhas} == {"2026-05-29"}
+
+    def nunca():
+        raise AssertionError("carteira gravada não pede lista nova")
+
+    depois = _registro(tmp_path, "2026-07-02")
+    ac.rodar_modelos_app(d, {}, "bruto", depois, nunca)
+    r = _de(depois, "resultado", "RV")
+    assert [(x["ini"], x["fim"]) for x in r] == [("2026-05-29", "2026-06-30")]
+    assert "renda" in r[0]
+
+
+def test_nome_sem_preco_fica_de_fora_e_aparece_no_resumo(tmp_path, _app):
+    reg = _registro(tmp_path, "2026-05-28")
+    d = _dados(BOAS)
+    d.p.loc[d.p.index > "2026-03-02", "BBBB3"] = np.nan        # parou de negociar
+    ac.rodar_modelos_app(d, {}, "bruto", reg, _app(NF=_lista("CCCC4", "SUMIU3")))
+    rv, nf = _de(reg, "carteira", "RV")[0], _de(reg, "carteira", "NF")[0]
+    assert (rv["papeis"], rv["fora"]) == (["AAAA3"], ["BBBB3"])
+    assert (nf["papeis"], nf["fora"]) == (["CCCC4"], ["SUMIU3"])
+    texto = ac.resumo(reg, [])
+    assert "BBBB3" in texto and "SUMIU3" in texto
+
+
+@pytest.mark.parametrize("troca,trecho", [
+    ({"safra": 2025}, "safra"), ({"previa": True}, "prévia")])
+def test_lista_de_outra_safra_ou_previa_nao_entra(tmp_path, _app, troca, trecho):
+    reg = _registro(tmp_path, "2026-05-28")
+    pend = ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", reg, _app(RV=_lista("AAAA3", **troca)))
+    assert _de(reg, "carteira", "RV") == [] and _de(reg, "carteira", "NF")
+    assert len(pend) == 1 and trecho in pend[0]
+
+
+def test_lista_vazia_ou_motor_que_falha_vira_pendencia(tmp_path, _app):
+    reg = _registro(tmp_path, "2026-05-28")
+    pend = ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", reg, _app(RV=None))
+    assert len(pend) == 1 and "Rota de valor" in pend[0]
+
+    def falha():
+        raise RuntimeError("banco fora do ar")
+
+    outro = ac.Registro(tmp_path / "outro.jsonl", False, pd.Timestamp("2026-05-28"), {})
+    pend = ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", outro, falha)
+    with pytest.raises(RuntimeError, match="fora do ar"):      # guarda também a falha
+        ac.uma_vez(falha)()
+    vezes = []
+
+    def conta():
+        vezes.append(1)
+        falha()
+
+    ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", outro, ac.uma_vez(conta))
+    assert len(vezes) == 1
+    assert outro.linhas == [] and all("banco fora do ar" in p for p in pend) and len(pend) == 2
+
+
+def test_lista_tarde_demais_nao_e_fabricada(tmp_path, _app):
+    def nunca():
+        raise AssertionError("não se gera lista com o futuro já conhecido")
+
+    reg = _registro(tmp_path, "2026-06-30")
+    pend = ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", reg, nunca)
+    assert reg.linhas == [] and all("passou o prazo" in p for p in pend) and len(pend) == 2
+
+
+def test_lista_feita_depois_da_compra_sai_marcada(tmp_path, _app):
+    reg = _registro(tmp_path, "2026-06-03")
+    ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", reg, _app())
+    assert _de(reg, "carteira", "RV")[0]["atrasada"] is True
+
+
+def test_resumo_mostra_a_renda_e_nao_mostra_na_c5(tmp_path):
+    reg = _registro(tmp_path)
+    for i, m in enumerate(_meses(2027, 0.01)):
+        fim = pd.Timestamp(m["fim"])
+        ini = pd.Timestamp("2026-12-28") if i == 0 else pd.Timestamp(f"2027-{i:02d}-28")
+        reg.resultado("RV", "bruto", ini, fim, {"ret": 0.01, "cdi": 0.01, "renda": 0.01, "cap": 0.0})
+    renda = ac.resumo(reg, []).split("## Renda em dinheiro")[1].split("##")[0]
+    assert "R$ 12.000" in renda and "2027" in renda and "R$ 100.000" in renda
+    assert "opção" not in renda
+    # a data é a do direito, não a do pagamento: a página tem de dizer isso
+    assert "Renda recebida" not in renda and "data de pagamento" in renda
+    assert "falta na tabela não entra na renda" in renda
+
+
+def _bloco(safra, previa=None):
+    return {"safra": safra, "previa": previa, "vazio": None,
+            "tabela": {"linhas": [{"Ticker": "AAAA3"}, {"Ticker": "bbbb3"}]}}
+
+
+def test_le_a_lista_no_formato_que_a_tela_do_app_escreve():
+    # as frases vêm das funções do app: se elas mudarem de forma, o teste avisa
+    import core.b3_nota_fatores_tela as nft
+    import core.b3_rota_valor as rv
+
+    rota = {"safra": 2026, "n_universo": 139, "previa": False}
+    nota = {"safra": 2026, "inicio": "2026-04-01", "mes_fatores": "2026-03", "previa": False}
+    for frase, previa in ((rv.texto_safra(rota, 44), rv.texto_previa(rota)),
+                          (nft.texto_safra(nota, 98), nft.texto_previa(nota))):
+        assert ac.lista_do_bloco(_bloco(frase, previa), "2026-12-27") == {
+            "papeis": ["AAAA3", "BBBB3"], "safra": 2026, "previa": False,
+            "gerada_em": "2026-12-27"}
+    antes = rv.texto_previa({**rota, "previa": True})
+    assert ac.lista_do_bloco(_bloco("Safra 2026: x", antes), "2026-02-01")["previa"] is True
+
+
+def test_bloco_sem_lista_leva_o_motivo_e_nao_derruba_o_outro(tmp_path, _app):
+    assert ac.lista_do_bloco({"tabela": None, "safra": None, "vazio": "sem universo"}, "x") == {
+        "motivo": "sem universo"}
+    assert "motivo" in ac.lista_do_bloco(None, "x")
+    assert "motivo" in ac.lista_do_bloco(_bloco("frase nova sem ano"), "x")
+    reg = _registro(tmp_path, "2026-05-28")
+    pend = ac.rodar_modelos_app(_dados(BOAS), {}, "bruto", reg,
+                                _app(RV={"motivo": "sem universo"}))
+    assert _de(reg, "carteira", "NF") and len(pend) == 1 and "sem universo" in pend[0]
