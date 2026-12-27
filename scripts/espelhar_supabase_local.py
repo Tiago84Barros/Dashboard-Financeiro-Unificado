@@ -67,6 +67,8 @@ TABELAS = (
     # imóveis e dívidas (migration 095)
     "real_assets", "real_asset_valuations", "debt_balance_snapshots",
     "transaction_asset_links",
+    # "real_asset_research" (migration 096) entra aqui quando a 096 for aplicada:
+    # tabela que não existe no Supabase bloqueia o espelho inteiro.
     # investimentos e carteira
     "assets", "asset_quotes", "portfolios", "portfolio_positions",
     "portfolio_position_snapshots", "portfolio_snapshots", "portfolio_snapshot_items",
