@@ -1,4 +1,4 @@
-"""Regras das três ideias acompanhadas em papel: D1, C3 e C5 (sem I/O).
+"""Regras do acompanhamento em papel (sem I/O).
 
 Protocolo no vault (``metodologia_estudo_portfolios.md``, §10 item 5d, registrado
 em 21/12/2026). As regras são as do estudo do item 5, sem mudança: mudar uma
@@ -7,6 +7,11 @@ constante daqui muda a ideia e invalida o acompanhamento.
 * **D1** — dividendo + qualidade; **C3** — qualidade + ações calmas. Formadas no
   último pregão de abril, 12 meses, pesos iguais na entrada, sem rebalancear.
 * **C5** — CDI + opções de compra no dinheiro, de vencimento a vencimento.
+
+A **Rota de valor** e a **Nota por fatores** (acrescentadas em 27/12/2026) são
+modelos do app: a lista vem pronta do motor da tela e aqui só é medida, com o
+mesmo ``retornos_da_safra``. Todas as carteiras de ações medem também a renda em
+dinheiro, porque o objetivo é valorização **e** dividendo que cresce sem falhar.
 
 Tudo o que forma carteira em ``t`` só usa dado até ``t``.
 """
@@ -199,6 +204,10 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
     conta o preço visto até ali, para a volta do papel não mudar mês já medido.
     Carteira vazia fica toda no CDI, sem custo. Mês sem CDI publicado encerra a
     série: não se inventa taxa. ``pesos`` do último mês sai em ``attrs``.
+
+    ``renda`` é o provento do mês sobre o valor da carteira no começo do mês. Já
+    está dentro de ``ret``. Usa só o provento da tabela, nunca o estimado pela
+    queda do preço, e zera nos dias que o motor de preços parou.
     """
     fs = fins[fins >= t][:meses + 1]
     if not len(fs) or fs[0] != t:
@@ -209,6 +218,9 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
         raise ValueError(f"papel da carteira fora do painel: {faltam}")
     T = (1 + d.r[papeis].fillna(0)).cumprod().reindex(fs)
     rm = T / T.shift(1) - 1
+    # provento do dia × posição da véspera, na unidade "1 real em t"
+    provento = ((d.renda[papeis] / d.p[papeis].ffill().shift(1)).where(d.r[papeis].notna())
+                * (1 + d.r[papeis].fillna(0)).cumprod().shift(1)).fillna(0.0)
     custo = CUSTO if papeis else 0.0
     v = np.full(len(papeis), 1 / len(papeis)) * (1 - custo) if papeis else np.ones(1)
     antes, linhas = 1.0, []
@@ -219,13 +231,37 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
         vistos = d.p.loc[(d.p.index >= fs[h] - pd.Timedelta(days=DIAS_SEM_PRECO))
                          & (d.p.index <= fs[h]), papeis].notna().any().to_numpy()
         x = np.where(vistos, rm.iloc[h].to_numpy(dtype=float), cdi) if papeis else np.array([cdi])
+        no_mes = (provento.index > fs[h - 1]) & (provento.index <= fs[h])
+        y = (provento.loc[no_mes].sum() / T.iloc[h - 1]).to_numpy(dtype=float)
+        renda = float((v * np.where(vistos, np.nan_to_num(y), 0.0)).sum()) / antes if papeis else 0.0
         v = v * (1 + np.nan_to_num(x))
         total = v.sum() * (1 - custo if h == meses else 1)
-        linhas.append({"ini": fs[h - 1], "fim": fs[h], "ret": total / antes - 1, "cdi": cdi})
+        linhas.append({"ini": fs[h - 1], "fim": fs[h], "ret": total / antes - 1, "cdi": cdi,
+                       "renda": renda})
         antes = total
-    saida = pd.DataFrame(linhas, columns=["ini", "fim", "ret", "cdi"])
+    saida = pd.DataFrame(linhas, columns=["ini", "fim", "ret", "cdi", "renda"])
     saida.attrs["pesos"] = dict(zip(papeis, (v / v.sum()).tolist()))
     return saida
+
+
+def renda_gasta(meses: list[dict], inicial: float) -> dict | None:
+    """Quem gasta os proventos: quanto recebeu, por ano, e com que capital ficou.
+
+    ``por_ano`` só traz ano com os 12 meses medidos, e ``quedas`` conta os anos
+    fechados que pagaram menos que o anterior. Mês sem renda medida: ``None``.
+    """
+    if not meses or any(m.get("renda") is None or m.get("ret") is None for m in meses):
+        return None
+    capital, total, anos = float(inicial), 0.0, {}
+    for m in meses:
+        pago = capital * m["renda"]
+        capital *= 1 + m["ret"] - m["renda"]
+        total += pago
+        anos.setdefault(int(str(m["fim"])[:4]), []).append(pago)
+    por_ano = {a: sum(v) for a, v in sorted(anos.items()) if len(v) == 12}
+    v = list(por_ano.values())
+    return {"total": total, "capital": capital, "por_ano": por_ano,
+            "quedas": sum(b < a for a, b in zip(v, v[1:]))}
 
 
 # ── C5 ───────────────────────────────────────────────────────────────────────
