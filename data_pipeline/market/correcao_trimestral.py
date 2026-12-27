@@ -8,8 +8,8 @@ Dois defeitos distintos chegavam às demonstrações em ``market``:
   demonstrações desse payload são descartadas (``companhia_alheia``). O que
   já estava gravado, trimestre ou ano, resultado, balanço ou fluxo de caixa,
   se corrige por ``aplicar``: a tabela guarda todos, apesar do nome.
-* **Lucro errado em trimestre avulso.** O número oficial, conferido contra o
-  acumulado do ano, fica em ``market.correcao_trimestral`` junto da linha
+* **Lucro errado em trimestre ou ano avulso.** O número oficial, conferido na
+  CVM (o do trimestre, contra o acumulado do ano), fica em ``market.correcao_trimestral`` junto da linha
   original. Toda escrita consulta a tabela e vale o oficial, qualquer que seja
   o número da brapi: o mesmo payload já rendeu dois valores errados diferentes
   conforme a versão da normalização, então "mudou" não quer dizer "consertou".
@@ -143,13 +143,15 @@ def _mesmo(a, b) -> bool:
 
 
 def corrigir_lucros(linhas, correcoes: dict | None) -> int:
-    """Põe o lucro oficial no trimestre conferido na CVM. Devolve quantas
-    linhas mudaram."""
+    """Põe o lucro oficial no trimestre ou no ano conferido na CVM. A linha
+    anual casa com a correção de ``quarter`` 0, como em ``aplicar``. Devolve
+    quantas linhas mudaram."""
     n = 0
     for r in linhas or []:
-        if not correcoes or r.get("period") != "quarterly":
+        if not correcoes or r.get("period") not in ("quarterly", "annual"):
             continue
-        c = correcoes.get((r.get("ticker"), r.get("year"), r.get("quarter")))
+        tri = 0 if r["period"] == "annual" else r.get("quarter")
+        c = correcoes.get((r.get("ticker"), r.get("year"), tri))
         if not c or _mesmo(r.get("net_income"), c["oficial"]):
             continue
         if not _igual(r.get("net_income"), c["errado"]):
@@ -203,8 +205,10 @@ def aplicar(conn, lote: str, linhas: list[dict]) -> int:
     Cada item: ``id, ticker, year, quarter, errado, motivo, escopo, novo``
     (``novo`` = coluna -> valor) e, opcional, ``tabela`` (a demonstração; sem
     ela, o resultado). ``quarter`` 0 é a linha anual. ``errado`` é o valor
-    medido na primeira coluna de ``CAMPOS[tabela]``. Se a linha não estiver como foi medida,
-    levanta ValueError e nada é gravado.
+    medido na primeira coluna de ``CAMPOS[tabela]``. Se a linha não estiver
+    como foi medida, levanta ValueError e nada é gravado. ``MOTIVO_LUCRO`` só
+    vale para o resultado e exige ``net_income`` em ``novo``: é esse número que
+    a ingestão passa a repetir.
     """
     if conn.execute(text(f"SELECT count(*) FROM {TABELA} WHERE lote = :l"),
                     {"l": lote}).scalar():
@@ -216,6 +220,9 @@ def aplicar(conn, lote: str, linhas: list[dict]) -> int:
         fora = set(x["novo"]) - set(campos)
         if fora or not x["novo"]:
             raise ValueError(f"colunas inválidas: {sorted(fora)}")
+        if x["motivo"] == MOTIVO_LUCRO and (tabela != _PADRAO
+                                            or "net_income" not in x["novo"]):
+            raise ValueError(f"{MOTIVO_LUCRO} exige net_income em {_PADRAO}")
         ident = f"{tabela} {x['ticker']} {x['year']}T{x['quarter']}"
         atual = conn.execute(text(
             f"SELECT {conferida} FROM {alvo} WHERE id = :id AND ticker = :tk "

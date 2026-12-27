@@ -93,10 +93,12 @@ def test_numero_novo_da_brapi_e_avisado(caplog):
     assert "AAAA3 2020T3" in caplog.text
 
 
-def test_linha_anual_nao_e_tocada():
-    linhas = [_linha(50, "annual")]
-    ct.corrigir_lucros(linhas, {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}})
-    assert linhas[0]["net_income"] == 50
+@pytest.mark.parametrize("tri_da_correcao,ano,trimestre", [(3, 50, 42), (0, 42, 50)])
+def test_correcao_do_ano_e_a_do_trimestre_nao_se_misturam(tri_da_correcao, ano, trimestre):
+    linhas = [{**_linha(50, "annual"), "quarter": 0}, _linha(50)]
+    ct.corrigir_lucros(linhas, {("AAAA3", 2020, tri_da_correcao):
+                                {"errado": 50, "oficial": 42}})
+    assert [r["net_income"] for r in linhas] == [ano, trimestre]
 
 
 # ── os três caminhos de escrita passam pela mesma regra ─────────────────────
@@ -139,8 +141,9 @@ class _Engine:
     begin = connect
 
 
-def _data(sym):
-    base = {"ticker": sym, "period": "quarterly", "year": 2020, "quarter": 3}
+def _data(sym, period="quarterly"):
+    base = {"ticker": sym, "period": period, "year": 2020,
+            "quarter": 3 if period == "quarterly" else 0}
     return {"companies": [{"codigo_cvm": None, "name": "X"}], "assets": [{"ticker": sym}],
             "historical_prices": [], "dividends": [], "calculated_metrics": [],
             "income_statements": [{**base, "revenue": 100, "net_income": 50}],
@@ -150,7 +153,8 @@ def _data(sym):
 _CORRECOES = {("AAAA3", 2020, 3): {"errado": 50, "oficial": 42}}
 
 
-def _rodar(monkeypatch, caminho, sym, correcoes=_CORRECOES, erros=0):
+def _rodar(monkeypatch, caminho, sym, correcoes=_CORRECOES, erros=0,
+           period="quarterly"):
     quote = {"symbol": sym}
     linha = (("AAAA3", "AAAA3", 9, quote) if caminho == "demonstracoes"
              else ("AAAA3", 9, {"results": [quote]}))
@@ -163,7 +167,7 @@ def _rodar(monkeypatch, caminho, sym, correcoes=_CORRECOES, erros=0):
     monkeypatch.setattr(ig, "_engine", lambda: engine)
     monkeypatch.setattr(ig, "_carregar_trocas", lambda e: {})
     monkeypatch.setattr(ig.correcao, "carregar", lambda e: correcoes)
-    monkeypatch.setattr(ig.nz, "normalize_all", lambda q, composicao=None: _data(sym))
+    monkeypatch.setattr(ig.nz, "normalize_all", lambda q, composicao=None: _data(sym, period))
     monkeypatch.setattr(ig.repo, "upsert", _upsert)
     monkeypatch.setattr(ig.repo, "upsert_company", lambda *a, **k: 1, raising=False)
     monkeypatch.setattr(ig.repo, "save_raw_payload", lambda *a, **k: 9)
@@ -197,6 +201,13 @@ def test_outra_companhia_nao_grava_demonstracao(monkeypatch, caminho):
 @pytest.mark.parametrize("caminho", CAMINHOS)
 def test_valor_corrigido_sobrevive_a_regravacao(monkeypatch, caminho):
     g = _rodar(monkeypatch, caminho, "AAAA3")
+    assert [r["net_income"] for r in g["income_statements"]] == [42]
+
+
+@pytest.mark.parametrize("caminho", CAMINHOS)
+def test_lucro_anual_corrigido_sobrevive_a_regravacao(monkeypatch, caminho):
+    g = _rodar(monkeypatch, caminho, "AAAA3", period="annual",
+               correcoes={("AAAA3", 2020, 0): {"errado": 50, "oficial": 42}})
     assert [r["net_income"] for r in g["income_statements"]] == [42]
 
 
@@ -341,11 +352,36 @@ def test_ano_das_tres_demonstracoes_aplica_e_volta(banco):
     assert _tudo(banco) == antes
 
 
+def test_lucro_anual_aplicado_e_repetido_na_carga_ate_reverter(banco):
+    _anuais(banco)
+    with banco.begin() as c:
+        ct.aplicar(c, "ano", [_item(3, 0, 90, {"net_income": 9})])
+    linha = {**_linha(90, "annual"), "quarter": 0}
+    ct.corrigir_lucros([linha], ct.carregar(banco))
+    assert linha["net_income"] == 9
+    with banco.begin() as c:
+        ct.reverter(c, "ano")
+    linha["net_income"] = 90
+    assert ct.corrigir_lucros([linha], ct.carregar(banco)) == 0
+
+
+@pytest.mark.parametrize("troca", [
+    {"tabela": "balance_sheets", "errado": 5000, "id": 1, "novo": {"total_assets": 7}},
+    {"novo": {"revenue": 80}}])
+def test_correcao_de_lucro_sem_lucro_e_recusada(banco, troca):
+    """A carga repetiria como lucro um número que não é, ou o apagaria."""
+    _anuais(banco)
+    item = {**_item(3, 0, 90, {"net_income": 9}), **troca}
+    with pytest.raises(ValueError, match="exige net_income"), banco.begin() as c:
+        ct.aplicar(c, "x", [item])
+
+
 def test_mesmo_id_em_outra_demonstracao_nao_cobre_o_lote(banco):
     _anuais(banco)
     with banco.begin() as c:
-        ct.aplicar(c, "a", [_item(1, 3, 50.75, {"raw_payload_id": None})])
-        ct.aplicar(c, "b", [{**_item(1, 0, 5000, {"raw_payload_id": None}),
+        ct.aplicar(c, "a", [_item(1, 3, 50.75, {"raw_payload_id": None},
+                                  ct.MOTIVO_ALHEIA)])
+        ct.aplicar(c, "b", [{**_item(1, 0, 5000, {"raw_payload_id": None}, ct.MOTIVO_ALHEIA),
                              "tabela": "balance_sheets"}])
         ct.reverter(c, "a")
         assert c.execute(text("SELECT raw_payload_id FROM market.balance_sheets")
@@ -362,7 +398,8 @@ def test_mesmo_id_em_outra_demonstracao_nao_cobre_o_lote(banco):
 def test_item_que_nao_casa_com_a_demonstracao_e_recusado(banco, troca):
     _anuais(banco)
     with pytest.raises(ValueError), banco.begin() as c:
-        ct.aplicar(c, "x", [{**_item(1, 0, 5000, {"total_assets": 1}), **troca}])
+        ct.aplicar(c, "x", [{**_item(1, 0, 5000, {"total_assets": 1},
+                                         ct.MOTIVO_ALHEIA), **troca}])
 
 
 def test_lote_gravado_antes_da_coluna_tabela_ainda_reverte(banco):
