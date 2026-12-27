@@ -36,7 +36,7 @@ from typing import Any
 
 from core.fii_ticker import e_ticker_fii
 from core.ir_renda_variavel import _TICKER_B3, ALIQUOTA, _base, ler_cnpj_emissores
-from core.mesmo_ativo import codigo_unico
+from core.mesmo_ativo import CODIGO_NA_B3, codigo_unico
 
 logger = logging.getLogger(__name__)
 
@@ -692,7 +692,7 @@ def bens_posicao_consolidada(posicoes: list[dict], ano: int, emissores: dict) ->
             else:
                 emissor = re.sub(r"^CDB\b\W*", "", _limpar(nome)).strip(" -")
                 cnpj, razao = _cnpj_emissor_por_nome(emissor, emissores)
-            disc = _discriminacao_rf(t, nome)
+            disc = _discriminacao_rf(CODIGO_NA_B3.get(t, t), nome)
         itens.append({
             **BENS[tipo],
             "tipo": tipo,

@@ -23,7 +23,9 @@ São dois papéis, e eles não apontam para o mesmo código:
 O fundo da Vinci (``5082123CA1``) é outro caso: um ``asset_id`` só, mas nenhuma
 corretora mostra código para ele, só o nome. ``VINCI-IV`` é um rótulo do app,
 curto e sem espaço (``normalizar_ticker`` tira os espaços da chave), e o nome que
-a XP escreve vem de ``NOME_NA_CORRETORA``.
+a XP escreve vem de ``NOME_NA_CORRETORA``. O Trend PE XIX é igual: a custódia o
+grava pelo CNPJ (``50786035000176``) e a XP mostra o nome; ``TREND-PE-XIX`` é o
+rótulo.
 
 O provento do fundo ainda chega por um terceiro caminho. A Movimentação da B3
 grava todo fundo no ticker genérico ``CFF``, e o código só aparece no começo do
@@ -40,13 +42,17 @@ from itertools import combinations
 #: mesmo valor. Prova de VINCI-IV: o anúncio de início da oferta do Vinci Capital
 #: Partners IV Advisory FIP Multiestratégia dá 5082123CA1 como o código da cota
 #: Classe A na B3 (a B é 5082123CB1 e a C, 5082123CC1).
-CODIGO_NA_CORRETORA: dict[str, str] = {"4606422UNA": "PIER11", "5082123CA1": "VINCI-IV"}
+#: TREND-PE-XIX: o código gravado é o próprio CNPJ do fundo, 50.786.035/0001-76.
+CODIGO_NA_CORRETORA: dict[str, str] = {
+    "4606422UNA": "PIER11", "5082123CA1": "VINCI-IV", "50786035000176": "TREND-PE-XIX"}
 
 #: código que o app mostra -> nome na tela da corretora, para o fundo que ela
 #: identifica só pelo nome. A XP corta o fim ("Multiest"); aqui vai inteiro. A
 #: declaração do IR não passa por aqui: lá fica o nome oficial.
 NOME_NA_CORRETORA: dict[str, str] = {
-    "VINCI-IV": "Vinci Capital Partners IV - Classe A - Advisory FIP Multiestratégia"}
+    "VINCI-IV": "Vinci Capital Partners IV - Classe A - Advisory FIP Multiestratégia",
+    # A XP põe na frente o FIP a que este fundo de renda fixa serve de caixa.
+    "TREND-PE-XIX": "Vinci Capital Partners IV FIP Classe A - Trend PE XIX FIC FI RL"}
 
 #: O caminho de volta, só para achar o ``asset_id`` do cadastro da B3.
 CODIGO_NA_B3: dict[str, str] = {v: k for k, v in CODIGO_NA_CORRETORA.items()}

@@ -1415,12 +1415,18 @@ def _base_ticker(ticker: str, nome: str | None = None) -> str:
 # Participações") ou por esta lista, que nasce da auditoria de 04/10/2026
 # (INV-A1) e cresce quando surgir outro.
 _FIPS_CONHECIDOS = frozenset({"4606422UNA", "PIER11", "5082123CA1", "VINCI-IV"})
+# O nome que a XP dá a este fundo de renda fixa cita o FIP a que ele serve de
+# caixa ("Vinci Capital Partners IV FIP Classe A - Trend PE XIX FIC FI RL").
+_NAO_SAO_FIP = frozenset({"50786035000176", "TREND-PE-XIX"})
 _RE_FIP_NOME = re.compile(
     r"\bFIP\b|FUNDO\s+DE\s+INVEST\w*\s+EM\s+PARTICIPA", re.IGNORECASE)
 
 
 def eh_fip(ticker: str | None, nome: str | None = None) -> bool:
-    return ((ticker or "").upper().strip() in _FIPS_CONHECIDOS
+    t = (ticker or "").upper().strip()
+    if t in _NAO_SAO_FIP:
+        return False
+    return (t in _FIPS_CONHECIDOS
             or bool(_RE_FIP_NOME.search(nome or "")))
 
 
