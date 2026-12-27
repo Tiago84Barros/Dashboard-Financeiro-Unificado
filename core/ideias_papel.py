@@ -205,9 +205,13 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
     Carteira vazia fica toda no CDI, sem custo. Mês sem CDI publicado encerra a
     série: não se inventa taxa. ``pesos`` do último mês sai em ``attrs``.
 
-    ``renda`` é o provento do mês sobre o valor da carteira no começo do mês. Já
-    está dentro de ``ret``. Usa só o provento da tabela, nunca o estimado pela
-    queda do preço, e zera nos dias que o motor de preços parou.
+    ``renda`` e ``cap`` são de quem **gasta** o provento, e por isso seguem uma
+    carteira própria: ``ret`` reaplica o provento no papel, e subtrair a renda dele
+    deixaria no capital o ganho sobre o dinheiro já gasto. ``renda`` é o provento do
+    mês sobre o valor dessa carteira no começo do mês; ``cap``, a variação dela só
+    pelo preço. O provento é o da tabela, nunca o estimado pela queda do preço, zera
+    nos dias que o motor de preços parou e conta na data do direito (data ex), não
+    na do pagamento.
     """
     fs = fins[fins >= t][:meses + 1]
     if not len(fs) or fs[0] != t:
@@ -218,12 +222,15 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
         raise ValueError(f"papel da carteira fora do painel: {faltam}")
     T = (1 + d.r[papeis].fillna(0)).cumprod().reindex(fs)
     rm = T / T.shift(1) - 1
-    # provento do dia × posição da véspera, na unidade "1 real em t"
-    provento = ((d.renda[papeis] / d.p[papeis].ffill().shift(1)).where(d.r[papeis].notna())
-                * (1 + d.r[papeis].fillna(0)).cumprod().shift(1)).fillna(0.0)
+    # quem gasta: o papel anda só pelo preço, e o provento do dia incide na véspera
+    y = (d.renda[papeis] / d.p[papeis].ffill().shift(1)).where(d.r[papeis].notna()).fillna(0.0)
+    so_preco = (1 + d.r[papeis].fillna(0) - y).cumprod()
+    provento = (y * so_preco.shift(1)).fillna(0.0)
+    G = so_preco.reindex(fs)
     custo = CUSTO if papeis else 0.0
     v = np.full(len(papeis), 1 / len(papeis)) * (1 - custo) if papeis else np.ones(1)
-    antes, linhas = 1.0, []
+    g = v.copy()                                # a carteira de quem gasta
+    antes, antes_g, linhas = 1.0, 1.0, []
     for h in range(1, len(fs)):
         cdi = d.cdi(fs[h - 1], fs[h])
         if cdi is None:
@@ -232,30 +239,34 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
                          & (d.p.index <= fs[h]), papeis].notna().any().to_numpy()
         x = np.where(vistos, rm.iloc[h].to_numpy(dtype=float), cdi) if papeis else np.array([cdi])
         no_mes = (provento.index > fs[h - 1]) & (provento.index <= fs[h])
-        y = (provento.loc[no_mes].sum() / T.iloc[h - 1]).to_numpy(dtype=float)
-        renda = float((v * np.where(vistos, np.nan_to_num(y), 0.0)).sum()) / antes if papeis else 0.0
-        v = v * (1 + np.nan_to_num(x))
-        total = v.sum() * (1 - custo if h == meses else 1)
+        renda, xg = 0.0, x
+        if papeis:
+            pago = (provento.loc[no_mes].sum() / G.iloc[h - 1]).to_numpy(dtype=float)
+            renda = float((g * np.where(vistos, np.nan_to_num(pago), 0.0)).sum()) / antes_g
+            xg = np.where(vistos, (G.iloc[h] / G.iloc[h - 1] - 1).to_numpy(dtype=float), cdi)
+        v, g = v * (1 + np.nan_to_num(x)), g * (1 + np.nan_to_num(xg))
+        saida_custo = 1 - custo if h == meses else 1
+        total, total_g = v.sum() * saida_custo, g.sum() * saida_custo
         linhas.append({"ini": fs[h - 1], "fim": fs[h], "ret": total / antes - 1, "cdi": cdi,
-                       "renda": renda})
-        antes = total
-    saida = pd.DataFrame(linhas, columns=["ini", "fim", "ret", "cdi", "renda"])
+                       "renda": renda, "cap": total_g / antes_g - 1})
+        antes, antes_g = total, total_g
+    saida = pd.DataFrame(linhas, columns=["ini", "fim", "ret", "cdi", "renda", "cap"])
     saida.attrs["pesos"] = dict(zip(papeis, (v / v.sum()).tolist()))
     return saida
 
 
 def renda_gasta(meses: list[dict], inicial: float) -> dict | None:
-    """Quem gasta os proventos: quanto recebeu, por ano, e com que capital ficou.
+    """Quem gasta os proventos: quanto teve de provento, por ano, e com que capital ficou.
 
     ``por_ano`` só traz ano com os 12 meses medidos, e ``quedas`` conta os anos
     fechados que pagaram menos que o anterior. Mês sem renda medida: ``None``.
     """
-    if not meses or any(m.get("renda") is None or m.get("ret") is None for m in meses):
+    if not meses or any(m.get("renda") is None or m.get("cap") is None for m in meses):
         return None
     capital, total, anos = float(inicial), 0.0, {}
     for m in meses:
         pago = capital * m["renda"]
-        capital *= 1 + m["ret"] - m["renda"]
+        capital *= 1 + m["cap"]
         total += pago
         anos.setdefault(int(str(m["fim"])[:4]), []).append(pago)
     por_ano = {a: sum(v) for a, v in sorted(anos.items()) if len(v) == 12}

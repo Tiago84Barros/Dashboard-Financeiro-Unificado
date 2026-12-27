@@ -407,7 +407,7 @@ def _medir(d: ip.Dados, refs, ideia, leitura, reg: Registro, papeis: list[str], 
         if x.ini >= INICIO:
             medidos.add((x.ini, x.fim))
             reg.resultado(ideia, leitura, x.ini, x.fim,
-                          {"ret": x.ret, "renda": x.renda, "cdi": x.cdi,
+                          {"ret": x.ret, "renda": x.renda, "cap": x.cap, "cdi": x.cdi,
                            **_refs(refs, x.ini, x.fim)})
     # toda carteira, até ela sair: quem roda com atraso ainda mede a anterior
     saida = guardada[-1] if len(guardada) > meses else None
@@ -644,7 +644,9 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
             "", "## Renda em dinheiro", "",
             f"Quem começou com {reais(RENDA_BASE)} e gastou todos os dividendos. O objetivo é a "
             "renda subir todo ano e o capital não encolher.", "",
-            "| Ideia | Leitura | Renda recebida | Por ano fechado | Anos em que caiu | Capital hoje |",
+            "O dividendo conta no dia em que a ação perde o direito a ele, não na data de "
+            "pagamento. O dinheiro costuma cair na conta depois, às vezes no ano seguinte.", "",
+            "| Ideia | Leitura | Renda com direito | Por ano fechado | Anos em que caiu | Capital hoje |",
             "|---|---|---|---|---|---|", *renda,
             "", "## Carteiras em vigor", ""]
     conferir: list[str] = []

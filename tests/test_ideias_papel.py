@@ -556,12 +556,42 @@ def test_papel_no_cdi_e_dia_parado_pelo_motor_nao_pagam_renda():
     assert ip.retornos_da_safra(d, [], T, ip.fins_de_mes(DIAS), meses=1)["renda"].tolist() == [0.0]
 
 
-def _meses(ano, renda, ret=0.01, n=12):
-    return [{"fim": f"{ano}-{m:02d}-28", "ret": ret, "renda": renda} for m in range(1, n + 1)]
+def test_quem_gasta_o_dividendo_nao_ganha_com_ele_reaplicado():
+    # preço 10, paga 1, abre a 9 e dobra para 18: quem reaplica tem 20, quem gasta tem 18
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index >= "2026-05-11", "AAAA3"] = 9.0
+    d.p.loc[d.p.index >= "2026-05-18", "AAAA3"] = 18.0
+    d.renda.loc["2026-05-11", "AAAA3"] = 1.0
+    d.r.loc["2026-05-18", "AAAA3"] = 1.0
+    s = ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS), meses=12)
+    assert s["ret"].iloc[0] == pytest.approx(0.999 * 2 - 1)
+    assert s["renda"].iloc[0] == pytest.approx(0.999 * 0.1)
+    assert s["cap"].iloc[0] == pytest.approx(0.999 * 1.8 - 1)
+
+
+def test_quem_gasta_o_dividendo_segue_com_a_propria_carteira_no_mes_seguinte():
+    # AAAA3 paga metade do preço em maio; em junho cada papel paga 10% do que vale
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index >= "2026-05-11", "AAAA3"] = 5.0
+    d.renda.loc["2026-05-11", "AAAA3"] = 5.0
+    d.renda.loc["2026-06-15", "AAAA3"] = 0.5
+    d.r.loc["2026-06-16", "BBBB3"] = 1.0
+    s = ip.retornos_da_safra(d, ["AAAA3", "BBBB3"], T, ip.fins_de_mes(DIAS), meses=12)
+    # sobrou 0,25 em AAAA3 e 0,5 em BBBB3; quem reaplica teria 0,5 e 0,5
+    assert s["cap"].iloc[0] == pytest.approx(0.999 * 0.75 - 1)
+    assert s["renda"].iloc[1] == pytest.approx(0.025 / 0.75)
+    assert s["cap"].iloc[1] == pytest.approx((0.225 + 1.0) / 0.75 - 1)
+
+
+def _meses(ano, renda, cap=0.0, n=12):
+    return [{"fim": f"{ano}-{m:02d}-28", "ret": cap + renda, "renda": renda, "cap": cap}
+            for m in range(1, n + 1)]
 
 
 def test_renda_gasta_em_reais_por_ano_fechado_e_quedas():
-    x = ip.renda_gasta(_meses(2027, 0.01) + _meses(2028, 0.005, 0.005) + _meses(2029, 0.02, n=3),
+    x = ip.renda_gasta(_meses(2027, 0.01) + _meses(2028, 0.005) + _meses(2029, 0.02, -0.01, n=3),
                        100_000.0)
     # em 2027 e 2028 só rendeu o provento gasto: capital parado; em 2029 ele encolhe 1% ao mês
     assert x["por_ano"] == pytest.approx({2027: 12_000.0, 2028: 6_000.0})  # 2029 não fechou
@@ -572,6 +602,7 @@ def test_renda_gasta_em_reais_por_ano_fechado_e_quedas():
 
 def test_renda_sem_medida_nao_vira_zero():
     assert ip.renda_gasta([{"fim": "2027-01-29", "ret": 0.01}], 100_000.0) is None
+    assert ip.renda_gasta([{"fim": "2027-01-29", "ret": 0.01, "renda": 0.01}], 100_000.0) is None
     assert ip.renda_gasta([], 100_000.0) is None
 
 
@@ -683,10 +714,12 @@ def test_resumo_mostra_a_renda_e_nao_mostra_na_c5(tmp_path):
     for i, m in enumerate(_meses(2027, 0.01)):
         fim = pd.Timestamp(m["fim"])
         ini = pd.Timestamp("2026-12-28") if i == 0 else pd.Timestamp(f"2027-{i:02d}-28")
-        reg.resultado("RV", "bruto", ini, fim, {"ret": 0.01, "cdi": 0.01, "renda": 0.01})
+        reg.resultado("RV", "bruto", ini, fim, {"ret": 0.01, "cdi": 0.01, "renda": 0.01, "cap": 0.0})
     renda = ac.resumo(reg, []).split("## Renda em dinheiro")[1].split("##")[0]
     assert "R$ 12.000" in renda and "2027" in renda and "R$ 100.000" in renda
     assert "opção" not in renda
+    # a data é a do direito, não a do pagamento: a página tem de dizer isso
+    assert "Renda recebida" not in renda and "data de pagamento" in renda
 
 
 def _bloco(safra, previa=None):
