@@ -26,6 +26,7 @@ from data_pipeline.market.b3_saidas import (
     _eh_divida,
     _filha,
     _norm,
+    _parcela_da_controladora,
     _v,
 )
 from data_pipeline.market.cvm_publicacao import (
@@ -301,9 +302,8 @@ def _atribuido(contas: _Contas, codigo: str, escopo: str) -> float | None:
     total = _v(contas, codigo)
     if escopo == "ind":
         return total
-    controlador = _filha(contas, codigo, _do_controlador)
     minoritarios = _filha(contas, codigo, lambda desc: "nao controlador" in desc)
-    direto = _v(contas, controlador)
+    direto = _parcela_da_controladora(contas, codigo)
     parcela_minoritarios = _v(contas, minoritarios)
     if direto not in {None, 0}:
         return direto

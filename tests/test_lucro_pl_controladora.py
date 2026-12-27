@@ -11,9 +11,11 @@ são sintéticos.
 from datetime import datetime, timezone
 
 import pandas as pd
+import pytest
 
 import data_pipeline.market.normalize as nz
 from data_pipeline.market import b3_saidas as bs
+from data_pipeline.market.cvm_fundamentos import _atribuido
 from data_pipeline.market.metrics import compute_snapshot
 
 
@@ -133,3 +135,30 @@ def test_cvm_lucro_dos_controladores_vence_o_total():
     d = _dem({"3.11": ("Lucro/Prejuízo Consolidado do Período", 100.0),
               "3.11.01": ("Atribuído a Sócios da Empresa Controladora", 80.0)})
     assert bs.fundamentos(d)["net_income"] == 80.0
+
+
+# ------------------------------------------ controladores com o sinal trocado
+
+def _dre(total, ctrl, nao=None) -> dict:
+    c = {"3.11": ("Lucro/Prejuízo Consolidado do Período", total),
+         "3.11.01": ("Atribuído a Sócios da Empresa Controladora", ctrl)}
+    if nao is not None:
+        c["3.11.02"] = ("Atribuído a Sócios Não Controladores", nao)
+    return c
+
+
+@pytest.mark.parametrize("total, ctrl, nao, certo", [
+    (-100.0, 100.0, 0.0, -100.0),      # prejuízo com os controladores positivos
+    (100.0, -100.0, None, 100.0),      # lucro com os controladores negativos
+    (-48.0, 64.0, 16.0, -64.0),        # só a linha dos controladores trocada
+    (-90.0, 80.0, 10.0, -80.0),        # as duas parcelas trocadas
+    (26.0, 8.0, 34.0, -8.0),           # sinal igual ao do total e mesmo assim trocado
+    (-10.0, 20.0, -30.0, 20.0),        # sinais opostos que fecham: legítimo
+    (70.0, 100.0, 30.0, 100.0),        # trocado é o minoritário, não o controlador
+    (-100.0, 98.0, 0.0, 98.0),         # não fecha de jeito nenhum: fica como veio
+])
+def test_cvm_sinal_dos_controladores(total, ctrl, nao, certo):
+    """O leitor anual e o dos 12 meses dão o mesmo lucro."""
+    contas = _dre(total, ctrl, nao)
+    assert bs.fundamentos(_dem(contas))["net_income"] == certo
+    assert _atribuido(contas, "3.11", "con") == certo

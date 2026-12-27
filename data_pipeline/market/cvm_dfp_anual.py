@@ -56,7 +56,7 @@ logger = logging.getLogger(__name__)
 
 SOURCE = "cvm_dfp"
 PARSER_NAME = "cvm_dfp_anual"
-PARSER_VERSION = "1.0.0"
+PARSER_VERSION = "1.0.1"
 DFP_URL = "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_{ano}.zip"
 ANO_MIN = 2010
 TABELA = "market.cvm_dfp_anual"
