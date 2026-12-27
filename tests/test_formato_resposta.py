@@ -13,7 +13,7 @@ _MODULOS = ["ativo", "b3", "carteira", "fii", "financeiro", "global"]
 def test_todo_chat_carrega_a_regra_de_formato(nome):
     fonte = inspect.getsource(importlib.import_module(f"core.llm_{nome}"))
     if nome == "financeiro":
-        assert fonte.count('.replace("{regra_formato}", REGRA_FORMATO_RESPOSTA)') == 2
+        assert fonte.count('.replace("{regra_formato}", REGRA_FORMATO_RESPOSTA)') == 3
     else:
         # O prompt é montado dentro da função que chama a IA.
         assert 'f"{REGRA_FORMATO_RESPOSTA}\\n\\n"' in fonte

@@ -83,6 +83,8 @@ SECOES: tuple[Secao, ...] = (
     Secao("Portfólio Global", "portfolio_global", ("portfolio_global_chat_historico",)),
     Secao("Ativo individual (B3, EUA e FIIs)", "chat_ativo", ("chat_ativo_",)),
     Secao("Carteira por classe", "chat_carteira", ("chat_carteira_",)),
+    # Só existe na web: não há chave de sessão do Streamlit para limpar.
+    Secao("Imóveis e dívidas", "imoveis_dividas", ()),
 )
 
 
@@ -105,7 +107,7 @@ def contagens() -> dict[str, int]:
 
     A tela precisa disto para não oferecer um botão que não apaga nada — e para
     dizer o número ANTES do clique, já que a ação é irreversível. Uma consulta
-    por seção seriam oito idas ao banco para desenhar um selectbox.
+    por seção seriam nove idas ao banco para desenhar um selectbox.
     """
     uid = require_user()
     with _engine().connect() as conn:

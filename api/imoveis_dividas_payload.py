@@ -6,10 +6,11 @@ Aqui só se escolhe o que vai à tela: rótulo, selo, tom e aviso.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeVar
 
 from api.comum import TelaIndisponivel
 from api.identidade import como_dono
@@ -21,6 +22,7 @@ from core.imoveis_dividas import Dado, Faixa
 from core.user_context import require_user
 
 _log = logging.getLogger("api")
+T = TypeVar("T")
 
 AVISO = ("Esta aba mostra só os imóveis cadastrados aqui. Outros imóveis e dívidas ficam de fora, "
          "e o saldo da conta corrente no app pode estar errado. Não some estes valores ao patrimônio.")
@@ -103,11 +105,33 @@ def _bloco(imoveis: list[dict], soltos: list[qd.Linha], avisos: list[str]) -> di
         "papeis": [{"valor": p, "rotulo": _PAPEL[p]} for p in qd.PAPEIS]}
 
 
-def montar(hoje: date) -> dict[str, Any]:
-    if settings.MOCK_MODE:  # sem imóvel, o bloco não aparece
-        return _bloco([], [], [])
+def _sem_detalhe(acao: Callable[[], T]) -> T:
+    """A falha vira frase fixa; o log leva só a classe do erro."""
+    try:
+        return acao()
+    except PermissionError:
+        raise TelaIndisponivel(SEM_DONO) from None
+    except TelaIndisponivel:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário é fixa
+        _log.warning("imóveis: leitura falhou (%s)", type(exc).__name__)
+        raise TelaIndisponivel(MSG_LEITURA) from None
 
-    def ler() -> dict[str, Any]:
+
+@dataclass(frozen=True)
+class Leitura:
+    """O que o banco tem dos imóveis: a mesma leitura serve à tela e ao chat."""
+    registros: Sequence[qd.RegistroImovel] = ()
+    soltos: Sequence[qd.Linha] = ()
+    ipca: Mapping[date, Decimal] = field(default_factory=dict)
+    avisos: Sequence[str] = ()
+
+
+def ler(hoje: date) -> Leitura:
+    if settings.MOCK_MODE:  # sem imóvel, o bloco não aparece
+        return Leitura()
+
+    def do_banco() -> Leitura:
         user_id, engine = require_user(), get_engine()
         if engine is None:
             raise TelaIndisponivel(MSG_LEITURA)
@@ -120,17 +144,16 @@ def montar(hoje: date) -> dict[str, Any]:
                 _log.warning("imóveis: IPCA não lido (%s)", type(exc).__name__)
             if not ipca:
                 avisos.append(AVISO_SEM_IPCA)
-        return _bloco([_imovel(qd.montar_quadro(r, soltos, ipca, hoje)) for r in registros],
-                      soltos, avisos)
-    try:
-        return como_dono(ler)
-    except PermissionError:
-        raise TelaIndisponivel(SEM_DONO) from None
-    except TelaIndisponivel:
-        raise
-    except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário é fixa
-        _log.warning("imóveis: leitura falhou (%s)", type(exc).__name__)
-        raise TelaIndisponivel(MSG_LEITURA) from None
+        return Leitura(registros, soltos, ipca, avisos)
+    return _sem_detalhe(lambda: como_dono(do_banco))
+
+
+def montar(hoje: date) -> dict[str, Any]:
+    def bloco() -> dict[str, Any]:
+        lido = ler(hoje)
+        return _bloco([_imovel(qd.montar_quadro(r, lido.soltos, lido.ipca, hoje))
+                       for r in lido.registros], list(lido.soltos), list(lido.avisos))
+    return _sem_detalhe(bloco)
 
 
 # ── gravação ─────────────────────────────────────────────────────────────────

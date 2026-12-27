@@ -1,3 +1,4 @@
+import type { ChatInfo, RespostaChat } from "@/kit/Chat"
 import { buscarJson, postarJson } from "@/lib/api"
 import { dataCompleta, moeda } from "@/lib/format"
 import type { ImoveisDividas, Opcao, Pagamento, RespostaImovel } from "./tipos"
@@ -6,6 +7,11 @@ export const buscarImoveis = () => buscarJson<ImoveisDividas>("/api/imoveis-divi
 
 export const gravarImovel = (rota: "gasto" | "parcela" | "saldo" | "valor", corpo: Record<string, unknown>) =>
   postarJson<RespostaImovel>(`/api/configuracoes/imoveis-dividas/${rota}`, corpo)
+
+const CHAT = "/api/chat/imoveis-dividas"
+export const buscarChatImoveis = () => buscarJson<ChatInfo>(CHAT)
+export const enviarChatImoveis = (pergunta: string) => postarJson<RespostaChat>(`${CHAT}/mensagem`, { pergunta })
+export const limparChatImoveis = () => postarJson<{ ok: boolean }>(`${CHAT}/limpar`)
 
 const REAIS = /^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$|^\d+\.\d{1,2}$/
 

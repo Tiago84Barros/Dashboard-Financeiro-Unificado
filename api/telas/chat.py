@@ -1,4 +1,5 @@
 """Rotas dos chats da web (etapa 8). Toda escrita exige o token de partida."""
+from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from api import chat_ativo as ativo
 from api import chat_carteira_fii as carteira_fii
 from api import chat_controle_financeiro as controle_financeiro
+from api import chat_imoveis as imoveis
 from api import chat_portfolio_b3 as portfolio_b3
 from api import chat_portfolio_eua as portfolio_eua
 from api import chat_portfolio_global as portfolio_global
@@ -293,6 +295,21 @@ class FiltrosCartao(BaseModel):
 
 class PerguntaCartao(FiltrosCartao):
     pergunta: _PERGUNTA
+
+
+@router.get("/imoveis-dividas")
+def imoveis_chat() -> dict:
+    return imoveis.montar()
+
+
+@router.post("/imoveis-dividas/mensagem", dependencies=[Depends(exigir_token)])
+def imoveis_mensagem(corpo: PerguntaPortfolio) -> dict:
+    return imoveis.responder(corpo.pergunta, date.today())
+
+
+@router.post("/imoveis-dividas/limpar", dependencies=[Depends(exigir_token)])
+def imoveis_limpar() -> dict:
+    return imoveis.limpar()
 
 
 @router.get("/controle-financeiro")

@@ -1,8 +1,9 @@
 import { useState, type ComponentType } from "react"
 import { useDados } from "@/hooks/useDados"
 import { Avisos } from "@/kit/Avisos"
-import { Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
+import { CarregaDados, Carregando, FalhaAoCarregar } from "@/kit/CarregaDados"
 import { Cartao } from "@/kit/Cartao"
+import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
 import { SeloFonte } from "@/kit/SeloFonte"
 import { areaM2, moeda } from "@/lib/format"
@@ -10,7 +11,7 @@ import { corDoTom } from "@/lib/tons"
 import { classeBotao, estiloBotao, estiloPrimario, estiloSuave } from "@/telas/configuracoes/estilos"
 import { useTravaGravacao } from "@/telas/controle_financeiro/useGravacaoLancamento"
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
-import { buscarImoveis } from "./api"
+import { buscarChatImoveis, buscarImoveis, enviarChatImoveis, limparChatImoveis } from "./api"
 import { FormularioPagamento, FormularioSaldo, FormularioValor, LinhaSugestao, type PropsFormulario } from "./Formularios"
 import type { ImoveisDividas as Dados, Imovel, Numero, NumeroComDetalhes, Parte } from "./tipos"
 
@@ -156,11 +157,25 @@ function BlocoImovel({ imovel, dados, aoGravar }: { imovel: Imovel; dados: Dados
   )
 }
 
+/** Busca própria: chat fora do ar não esconde os imóveis. */
+function ChatImoveis() {
+  return (
+    <div className="mt-6">
+      <CarregaDados buscar={buscarChatImoveis} chave="chat-imoveis">
+        {(info) => <Chat info={info} rotulo="Conversa sobre imóveis e dívidas" enviar={enviarChatImoveis} limpar={limparChatImoveis} />}
+      </CarregaDados>
+    </div>
+  )
+}
+
 /** Busca própria: se ela falhar, só esta aba mostra o erro. Sem imóvel cadastrado, a aba diz isso. */
 export function ImoveisDividas() {
   const { estado, recarregar } = useDados(buscarImoveis)
   const [gravado, setGravado] = useState<string | null>(null)
   const aoGravar = (mensagem: string) => { setGravado(mensagem); recarregar() }
+  // Gravar um valor recarrega a aba; a conversa aberta continua na tela.
+  const [comChat, setComChat] = useState(false)
+  if (!comChat && estado.tipo === "ok" && estado.dados.imoveis.length > 0) setComChat(true)
   return (
     <Secao titulo={TITULO} subtitulo={estado.tipo === "ok" ? estado.dados.aviso : undefined}>
       <RecadoDoEditor recado={gravado === null ? null : { tom: "ok", texto: gravado }} />
@@ -173,6 +188,7 @@ export function ImoveisDividas() {
           {estado.dados.imoveis.map((i) => <BlocoImovel key={i.id} imovel={i} dados={estado.dados} aoGravar={aoGravar} />)}
         </>
       )}
+      {comChat && <ChatImoveis />}
     </Secao>
   )
 }

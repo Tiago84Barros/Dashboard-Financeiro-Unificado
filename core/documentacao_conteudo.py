@@ -2792,7 +2792,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
             "O líquido estimado vem em destaque, com uma barra que divide o valor do imóvel "
             "em dívida, taxa de venda e sobra. Embaixo ficam valor de mercado em faixa, saldo "
             "devedor e custo mensal. Cada um traz o grau de certeza, a "
-            "fonte e a data. A aba também confirma pagamentos e recebe valor e saldo novos.",
+            "fonte e a data. A aba também confirma pagamentos e recebe valor e saldo novos. No fim "
+            "fica uma conversa com IA sobre os imóveis e as dívidas.",
             (
                 "Só na versão web; conta em core/imoveis_dividas.py; leitura e gravação em "
                 "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
@@ -2805,6 +2806,11 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "transação; repetir o mesmo pagamento não baixa duas parcelas",
                 "Diferença acima de R$ 1,00 pede para conferir a parcela antes de gravar",
                 "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
+                "Conversa com IA: core/chat_imoveis_fluxo.py; GET /api/chat/imoveis-dividas. Lê "
+                "valores, dívida, pagamentos ligados e os que parecem parcela, mais "
+                "economia e notícias (core/contexto_mercado.py). Gasto sem ligação não vai para a "
+                "IA, só a contagem. Os totais pagos saem do Python",
+                "A IA não recomenda vender, manter ou quitar, não projeta valorização e não grava",
             ),
             "Os valores são estimativas e cobrem só os imóveis cadastrados. Por isso não entram "
             "no total da carteira, na alocação, no Portfólio Global nem na nota de saúde, e a "
