@@ -646,6 +646,8 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
             "renda subir todo ano e o capital não encolher.", "",
             "O dividendo conta no dia em que a ação perde o direito a ele, não na data de "
             "pagamento. O dinheiro costuma cair na conta depois, às vezes no ano seguinte.", "",
+            "Dividendo que falta na tabela não entra na renda, e a queda de preço que ele causou "
+            "fica no capital. Nesses casos a renda e o total saem menores que os reais.", "",
             "| Ideia | Leitura | Renda com direito | Por ano fechado | Anos em que caiu | Capital hoje |",
             "|---|---|---|---|---|---|", *renda,
             "", "## Carteiras em vigor", ""]

@@ -209,9 +209,11 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
     carteira própria: ``ret`` reaplica o provento no papel, e subtrair a renda dele
     deixaria no capital o ganho sobre o dinheiro já gasto. ``renda`` é o provento do
     mês sobre o valor dessa carteira no começo do mês; ``cap``, a variação dela só
-    pelo preço. O provento é o da tabela, nunca o estimado pela queda do preço, zera
-    nos dias que o motor de preços parou e conta na data do direito (data ex), não
-    na do pagamento.
+    pelo preço (fechamento × ações, como o ``preco`` de
+    `core.b3_comparacao_estrategias.rendimentos_do_pregao`). O provento é o da tabela,
+    zera nos dias que o motor de preços parou e conta na data do direito (data ex), não
+    na do pagamento. O que falta na tabela não entra na renda nem volta ao capital:
+    a queda de preço dele fica em ``cap``.
     """
     fs = fins[fins >= t][:meses + 1]
     if not len(fs) or fs[0] != t:
@@ -222,10 +224,11 @@ def retornos_da_safra(d: Dados, papeis: list[str], t: pd.Timestamp,
         raise ValueError(f"papel da carteira fora do painel: {faltam}")
     T = (1 + d.r[papeis].fillna(0)).cumprod().reindex(fs)
     rm = T / T.shift(1) - 1
-    # quem gasta: o papel anda só pelo preço, e o provento do dia incide na véspera
-    y = (d.renda[papeis] / d.p[papeis].ffill().shift(1)).where(d.r[papeis].notna()).fillna(0.0)
-    so_preco = (1 + d.r[papeis].fillna(0) - y).cumprod()
-    provento = (y * so_preco.shift(1)).fillna(0.0)
+    # quem gasta: a posição vale preço × ações, e o provento cai sobre as ações da véspera.
+    # Sai do preço, não de ``r``: ``r`` traz também o provento estimado e a cisão.
+    K = d.K[papeis]
+    so_preco = (d.p[papeis] * K).ffill()
+    provento = (d.renda[papeis] * K.shift(1)).where(d.r[papeis].notna()).fillna(0.0)
     G = so_preco.reindex(fs)
     custo = CUSTO if papeis else 0.0
     v = np.full(len(papeis), 1 / len(papeis)) * (1 - custo) if papeis else np.ones(1)

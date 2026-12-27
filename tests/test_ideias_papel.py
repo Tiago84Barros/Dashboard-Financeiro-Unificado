@@ -578,11 +578,37 @@ def test_quem_gasta_o_dividendo_segue_com_a_propria_carteira_no_mes_seguinte():
     d.renda.loc["2026-05-11", "AAAA3"] = 5.0
     d.renda.loc["2026-06-15", "AAAA3"] = 0.5
     d.r.loc["2026-06-16", "BBBB3"] = 1.0
+    d.p.loc[d.p.index >= "2026-06-16", "BBBB3"] = 20.0
+    d.p.loc[d.p.index >= "2026-06-15", "AAAA3"] = 4.5
     s = ip.retornos_da_safra(d, ["AAAA3", "BBBB3"], T, ip.fins_de_mes(DIAS), meses=12)
     # sobrou 0,25 em AAAA3 e 0,5 em BBBB3; quem reaplica teria 0,5 e 0,5
     assert s["cap"].iloc[0] == pytest.approx(0.999 * 0.75 - 1)
     assert s["renda"].iloc[1] == pytest.approx(0.025 / 0.75)
     assert s["cap"].iloc[1] == pytest.approx((0.225 + 1.0) / 0.75 - 1)
+
+
+def test_dividendo_estimado_pela_queda_do_preco_nao_fica_no_capital():
+    # o provento de 1 falta na tabela: o motor repõe no retorno, mas não o mostra na renda
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index >= "2026-05-11", "AAAA3"] = 9.0
+    s = ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS), meses=12)
+    assert s["ret"].iloc[0] == pytest.approx(0.999 - 1)
+    assert s["renda"].iloc[0] == 0.0
+    assert s["cap"].iloc[0] == pytest.approx(0.999 * 0.9 - 1)
+
+
+def test_desdobramento_nao_muda_o_capital_nem_encolhe_a_renda_seguinte():
+    d = _dados(BOAS)
+    d.r[:] = 0.0
+    d.p.loc[d.p.index >= "2026-05-11", "AAAA3"] = 5.0         # uma ação vira duas
+    d = _dados(BOAS, r=d.r, p=d.p, renda=d.renda * 0,
+               k=d.k.where(~((d.k.index == "2026-05-11")[:, None] & (d.k.columns == "AAAA3")), 2.0))
+    d.renda.loc["2026-05-18", "AAAA3"] = 0.5
+    d.p.loc[d.p.index >= "2026-05-18", "AAAA3"] = 4.5
+    s = ip.retornos_da_safra(d, ["AAAA3"], T, ip.fins_de_mes(DIAS), meses=12)
+    assert s["renda"].iloc[0] == pytest.approx(0.999 * 0.1)
+    assert s["cap"].iloc[0] == pytest.approx(0.999 * 0.9 - 1)
 
 
 def _meses(ano, renda, cap=0.0, n=12):
@@ -720,6 +746,7 @@ def test_resumo_mostra_a_renda_e_nao_mostra_na_c5(tmp_path):
     assert "opção" not in renda
     # a data é a do direito, não a do pagamento: a página tem de dizer isso
     assert "Renda recebida" not in renda and "data de pagamento" in renda
+    assert "falta na tabela não entra na renda" in renda
 
 
 def _bloco(safra, previa=None):
