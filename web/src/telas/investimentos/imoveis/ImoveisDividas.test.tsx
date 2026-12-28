@@ -16,15 +16,33 @@ const imovel: Imovel = {
   id: "i1", nome: "Lote Exemplo", tipo: "Terreno", area_m2: 300, tem_divida: true,
   liquido: { ...numero("Líquido estimado", 7_000, 16_500, { aviso: "Não desconta corretagem nem imposto." }),
              detalhes: [numero("Taxa de venda", 3_000, 3_500)] },
-  barra: [
-    { rotulo: "Dívida", tom: "neutro", valor: 50_000, pct: 83.33 },
-    { rotulo: "Taxa de venda", tom: "alerta", valor: 3_000, pct: 5 },
-    { rotulo: "Líquido", tom: "positivo", valor: 7_000, pct: 11.67 },
+  precos: [
+    { preco: 60_000, largura: 85.71, partes: [
+      { chave: "divida", rotulo: "Dívida", valor: 50_000, pct: 83.33 },
+      { chave: "taxa", rotulo: "Taxa de venda", valor: 3_000, pct: 5 },
+      { chave: "liquido", rotulo: "Sobra", valor: 7_000, pct: 11.67 },
+    ] },
+    { preco: 70_000, largura: 100, partes: [
+      { chave: "divida", rotulo: "Dívida", valor: 50_000, pct: 71.43 },
+      { chave: "taxa", rotulo: "Taxa de venda", valor: 3_500, pct: 5 },
+      { chave: "liquido", rotulo: "Sobra", valor: 16_500, pct: 23.57 },
+    ] },
   ],
-  numeros: [
-    { ...numero("Valor de mercado", 60_000, 70_000), detalhes: [] },
-    { ...numero("Saldo devedor", 50_000), detalhes: [numero("Com desconto para quitar", 47_500)] },
-  ],
+  valor: { ...numero("Valor de mercado", 60_000, 70_000), detalhes: [] },
+  saldo: { ...numero("Saldo devedor", 50_000), detalhes: [numero("Com desconto para quitar", 47_500)] },
+  quitacao: {
+    ...numero("Falta para quitar", 14), quitada: false, fim: "2031-06-01", pagas: 86, total: 100,
+    caminho: [{ mes: "2030-04-01", hoje: 50_000, juros: 50_000 }, { mes: "2030-05-01", hoje: 46_000, juros: 46_230 },
+              { mes: "2030-12-01", hoje: 21_000, juros: 21_860 }, { mes: "2031-06-01", hoje: 0, juros: 0 }],
+    aviso_caminho: "Cálculo sem a correção futura pelo IPCA, que também aumenta a parcela.",
+  },
+  custo: { ...numero("Custo mensal de 04/2030", 1_250), detalhes: [] },
+  destino: [{ chave: "patrimonio", rotulo: "Virou patrimônio", valor: 490, pct: 39.2 }, { chave: "custo", rotulo: "Foi custo", valor: 760, pct: 60.8 }],
+  pagos: {
+    series: [{ chave: "parcela", nome: "Parcela" }, { chave: "condominio", nome: "Condomínio" }],
+    meses: [{ mes: "2030-03-01", parcela: 940, condominio: null }, { mes: "2030-04-01", parcela: 950, condominio: 300 }],
+    sem_registro: ["Condomínio: 03/2030"],
+  },
   sugestoes: [{ lancamento_id: "p1", papel: "parcela", rotulo: "Parcela", data: "2030-04-10", descricao: "Boleto", valor: 950 }],
 }
 const dados = (troca: Partial<Dados> = {}, i: Partial<Imovel> = {}): Dados => ({
@@ -61,28 +79,76 @@ describe("ImoveisDividas", () => {
   it("mostra tipo, área e a divisão do valor que veio da API", async () => {
     render(<ImoveisDividas />)
     expect(await screen.findByText("Terreno · 300 m²")).toBeInTheDocument()
-    const barra = screen.getByRole("img", { name: /^No valor mais baixo: Dívida, .*50\.000,00; Taxa de venda, .*; Líquido, .*7\.000,00$/ })
+    const barra = screen.getByRole("img", { name: /^No valor mais baixo: Dívida, .*50\.000,00; Taxa de venda, .*; Sobra, .*7\.000,00$/ })
     expect([...barra.children].map((e) => (e as HTMLElement).style.width)).toEqual(["83.33%", "5%", "11.67%"])
+    expect((barra.parentElement as HTMLElement).style.width).toBe("85.71%")
+    expect(screen.getByRole("img", { name: /^No valor mais alto: .*Sobra, .*16\.500,00$/ })).toBeInTheDocument()
   })
 
   it("sem área nem divisão, não inventa nenhuma das duas", async () => {
-    buscar.mockResolvedValue(dados({}, { area_m2: null, barra: [] }))
+    buscar.mockResolvedValue(dados({}, {
+      area_m2: null, precos: [], quitacao: null, destino: [], pagos: { series: [], meses: [], sem_registro: [] },
+    }))
     render(<ImoveisDividas />)
     expect(await screen.findByText("Terreno")).toBeInTheDocument()
     expect(screen.queryByRole("img")).not.toBeInTheDocument()
+    expect(screen.queryByText("Caminho até a quitação")).not.toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: "Falta para quitar" })).not.toBeInTheDocument()
+    expect(screen.getByRole("group", { name: "Valor de mercado" })).toBeInTheDocument()
   })
 
   it("dado ausente é 'faltando', e dado velho é 'desatualizado'", async () => {
     buscar.mockResolvedValue(dados({}, {
       liquido: { ...imovel.liquido, detalhes: [numero("Taxa de venda", null, null, { falta: "Falta: valor de mercado." })] },
-      numeros: [
-      { ...numero("Saldo devedor", 50_000, null, { desatualizado: true }), detalhes: [] },
-    ] }))
+      saldo: { ...numero("Saldo devedor", 50_000, null, { desatualizado: true }), detalhes: [] },
+    }))
     render(<ImoveisDividas />)
     const taxa = await screen.findByRole("group", { name: "Taxa de venda" })
     expect(within(taxa).getByText("faltando")).toBeInTheDocument()
     expect(texto(taxa)).not.toContain("R$")
     expect(within(screen.getByRole("group", { name: "Saldo devedor" })).getByText("desatualizado")).toBeInTheDocument()
+  })
+
+  it("diz quanto tempo falta, em que mês acaba e quanto já foi pago", async () => {
+    render(<ImoveisDividas />)
+    expect(texto(await screen.findByRole("group", { name: "Falta para quitar" })))
+      .toMatch(/1 ano e 2 meses.*14 parcelas · última em 06\/2031/)
+    expect(screen.getByRole("progressbar", { name: "Parcelas pagas" })).toHaveAttribute("aria-valuetext", "86 de 100 parcelas pagas")
+    expect(screen.getByRole("img", { name: /mês a mês até a quitação/ })).toBeInTheDocument()
+    expect(screen.getByText(/sem a correção futura pelo IPCA/)).toBeInTheDocument()
+    // A tabela pula os meses do meio e mostra o começo, dezembro e o fim.
+    const linhas = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(1)
+    expect(linhas.map((l) => l.firstElementChild?.textContent)).toEqual(["04/2030", "12/2030", "06/2031"])
+  })
+
+  it.each([[1, "1 mês"], [12, "1 ano"], [24, "2 anos"], [57, "4 anos e 9 meses"]])("%i parcelas são %s", async (n, esperado) => {
+    buscar.mockResolvedValue(dados({}, { quitacao: { ...imovel.quitacao!, baixo: n } }))
+    render(<ImoveisDividas />)
+    expect(within(await screen.findByRole("group", { name: "Falta para quitar" })).getByText(esperado)).toBeInTheDocument()
+  })
+
+  it("dívida paga aparece como quitada, sem gráfico de caminho", async () => {
+    buscar.mockResolvedValue(dados({}, { quitacao: { ...imovel.quitacao!, baixo: 0, quitada: true, fim: null, caminho: [] } }))
+    render(<ImoveisDividas />)
+    const grupo = await screen.findByRole("group", { name: "Falta para quitar" })
+    expect(within(grupo).getByText("Quitada")).toBeInTheDocument()
+    expect(texto(grupo)).not.toContain("última em")
+    expect(screen.queryByText("Caminho até a quitação")).not.toBeInTheDocument()
+  })
+
+  it("sem os juros, o caminho fica com uma conta só", async () => {
+    const caminho = imovel.quitacao!.caminho.map((p) => ({ ...p, juros: null }))
+    buscar.mockResolvedValue(dados({}, { quitacao: { ...imovel.quitacao!, caminho } }))
+    render(<ImoveisDividas />)
+    await screen.findByText("Caminho até a quitação")
+    expect(screen.queryByText("Só com os juros")).not.toBeInTheDocument()
+  })
+
+  it("mês sem pagamento é 'sem registro', nunca zero", async () => {
+    render(<ImoveisDividas />)
+    expect(await screen.findByText(/Condomínio: 03\/2030\./)).toBeInTheDocument()
+    const linha = within(screen.getAllByRole("table")[1]).getByText("03/2030").closest("tr")!
+    expect(texto(linha)).toBe("03/2030R$ 940,00sem registro")
   })
 
   it("a taxa diz sobre o que foi calculada", async () => {

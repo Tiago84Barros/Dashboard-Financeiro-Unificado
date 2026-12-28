@@ -241,3 +241,12 @@ def test_contexto_diz_sobre_o_que_a_taxa_incide():
     texto = fluxo_im.contexto([registro()], [], IPCA, HOJE)
     assert "- Taxa de venda: de R$ 3.000,00 a R$ 3.500,00" in texto
     assert "Calculada sobre o valor de mercado." in texto
+
+
+def test_contexto_diz_quanto_falta_e_que_mes_vazio_nao_prova_falta():
+    texto = ctx(financiado(vinculos=[linha_vinculo("p2", "parcela", -940, date(2030, 2, 10)),
+                                     linha_vinculo("p4", "parcela", -950, date(2030, 4, 10))]))
+    assert "- Parcelas que faltam para quitar: 50 [" in texto
+    assert "- Parcelas pagas: 50 de 100" in texto
+    assert "última parcela: 06/2034" in texto
+    assert "03/2030 (pode ter sido pago e não ligado)" in texto

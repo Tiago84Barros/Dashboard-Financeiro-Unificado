@@ -30,9 +30,11 @@ interface Props {
   coresPorCategoria?: boolean
   /** Legenda menor (letra e quadradinho), para gráficos com muitas séries. */
   legendaCompacta?: boolean
+  /** Largura do eixo de valores: "R$ 2,2 mil" não cabe nos 60 px de fábrica. */
+  larguraEixo?: number
 }
 
-export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip, coresPorCategoria = false, legendaCompacta = false }: Props) {
+export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, empilhado = false, altura = 300, horizontal = false, referencia, sinal = false, extrasTooltip, coresPorCategoria = false, legendaCompacta = false, larguraEixo = 60 }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -50,7 +52,7 @@ export function GraficoBarras({ rotulo, dados, categoria, series, formatar = moe
           ) : (
             <>
               <XAxis dataKey={categoria} stroke="var(--texto-suave)" />
-              <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
+              <YAxis width={larguraEixo} stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
             </>
           )}
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />

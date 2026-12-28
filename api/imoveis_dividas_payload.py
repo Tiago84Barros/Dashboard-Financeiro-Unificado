@@ -1,7 +1,7 @@
 """Aba "Imóveis e dívidas" de Investimentos: leitura e gravações da versão web.
 
 As contas vêm de ``core/imoveis_dividas.py`` e o SQL de ``core/imoveis_dividas_banco.py``.
-Aqui só se escolhe o que vai à tela: rótulo, selo, tom e aviso.
+Aqui só se escolhe o que vai à tela: rótulo, selo, chave e aviso.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from core import imoveis_dividas_banco as banco
 from core import imoveis_dividas_quadro as qd
 from core.config import settings
 from core.database import get_engine
-from core.imoveis_dividas import Dado, Faixa
+from core.imoveis_dividas import Dado, Faixa, ParteDoValor
 from core.user_context import require_user
 
 _log = logging.getLogger("api")
@@ -39,9 +39,9 @@ _PAPEL = {"parcela": "Parcela", "condominio": "Condomínio", "iptu": "IPTU", "ma
 
 _TIPO = {"terreno": "Terreno", "casa": "Casa", "apartamento": "Apartamento",
          "comercial": "Imóvel comercial", "outro": "Outro imóvel"}
-_PARTE = {"divida": ("Dívida", "neutro"), "taxa": ("Taxa de venda", "alerta"),
-          "liquido": ("Líquido", "positivo"), "coberto": ("Valor do imóvel", "neutro"),
-          "descoberto": ("Falta para cobrir a dívida e a taxa", "negativo")}
+_PARTE = {"divida": "Dívida", "taxa": "Taxa de venda", "liquido": "Sobra",
+          "coberto": "Valor do imóvel", "descoberto": "Falta para cobrir a dívida e a taxa",
+          "patrimonio": "Virou patrimônio", "custo": "Foi custo"}
 
 
 # ── leitura ──────────────────────────────────────────────────────────────────
@@ -70,6 +70,54 @@ def _faixa(rotulo: str, faixa: Faixa, **k: Any) -> dict[str, Any]:
     return _numero(rotulo, faixa.baixo, faixa.alto, **k)
 
 
+def _partes(partes: Sequence[ParteDoValor]) -> list[dict[str, Any]]:
+    return [{"chave": p.nome, "rotulo": _PARTE[p.nome], "valor": _num(p.valor),
+             "pct": round(float(p.pct), 2)} for p in partes]
+
+
+def _precos(q: qd.Quadro) -> list[dict[str, Any]]:
+    """Uma barra por ponta da faixa. Vazia se falta dado: não há divisão a mostrar."""
+    pontas = [(q.valor.baixo.valor, q.partes)]
+    if q.valor.alto.valor != q.valor.baixo.valor:
+        pontas.append((q.valor.alto.valor, q.partes_alto))
+    if any(preco is None or not partes for preco, partes in pontas):
+        return []
+    # A largura compara as barras entre si: o preço maior tem a barra maior.
+    totais = [sum(p.valor for p in partes) for _, partes in pontas]
+    return [{"preco": _num(preco), "largura": round(float(total / max(totais) * 100), 2),
+             "partes": _partes(partes)}
+            for (preco, partes), total in zip(pontas, totais, strict=True)]
+
+
+def _quitacao(q: qd.Quadro) -> dict[str, Any] | None:
+    t = q.quitacao
+    if t is None:
+        return None
+    if t.indice is None:
+        aviso = "O índice de correção do contrato não foi informado. A conta não o inclui."
+    elif t.indice == "nenhum":
+        aviso = "O contrato não tem índice de correção."
+    else:
+        aviso = f"Cálculo sem a correção futura pelo {t.indice}, que também aumenta a parcela."
+    return {
+        **_numero("Falta para quitar", t.restantes, atualidade=q.atualidade_saldo),
+        "quitada": t.quitada, "fim": t.fim and t.fim.isoformat(), "pagas": t.pagas, "total": t.total,
+        "caminho": [{"mes": p.mes.isoformat(), "hoje": _num(p.parcela_de_hoje),
+                     "juros": _num(p.com_juros)} for p in t.caminho],
+        "aviso_caminho": aviso}
+
+
+def _pagos(q: qd.Quadro) -> dict[str, Any]:
+    """Mês sem registro vai nulo, nunca zero."""
+    papeis = [p for p in qd.PAPEIS if any(p in m.valores for m in q.pagos)]
+    return {
+        "series": [{"chave": p, "nome": _PAPEL[p]} for p in papeis],
+        "meses": [{"mes": m.mes.isoformat(), **{p: _num(m.valores.get(p)) for p in papeis}}
+                  for m in q.pagos],
+        "sem_registro": [f"{_PAPEL[p]}: {', '.join(f'{m:%m/%Y}' for m in meses)}"
+                         for p, meses in q.sem_registro.items()]}
+
+
 def _imovel(q: qd.Quadro) -> dict[str, Any]:
     saldo, valor = q.atualidade_saldo, q.atualidade_avaliacao
     # Sobre o preço de compra, a taxa é um valor só: "X a X" não é faixa.
@@ -82,16 +130,17 @@ def _imovel(q: qd.Quadro) -> dict[str, Any]:
                              aviso=AVISO_LIQUIDO),
                     "detalhes": [_numero("Taxa de venda", q.taxa.baixo, taxa_alta,
                                          atualidade=q.atualidade_taxa, nota=q.taxa_base)]},
-        "barra": [{"rotulo": _PARTE[p.nome][0], "tom": _PARTE[p.nome][1], "valor": _num(p.valor),
-                   "pct": round(float(p.pct), 2)} for p in q.partes],
-        "numeros": [
-            {**_faixa("Valor de mercado", q.valor, atualidade=valor, nota=q.avaliacao_nota),
-             "detalhes": []},
-            {**_numero("Saldo devedor", q.saldo, atualidade=saldo),
-             "detalhes": [_numero("Com desconto para quitar", q.saldo_com_desconto, atualidade=saldo)]},
-            {**_numero(f"Custo mensal{mes}", q.custo, atualidade=saldo),
-             "detalhes": [_numero("Virou patrimônio", q.patrimonio),
-                          _numero("Foi custo", q.foi_custo)]}],
+        "precos": _precos(q),
+        "valor": {**_faixa("Valor de mercado", q.valor, atualidade=valor, nota=q.avaliacao_nota),
+                  "detalhes": []},
+        "saldo": {**_numero("Saldo devedor", q.saldo, atualidade=saldo),
+                  "detalhes": [_numero("Com desconto para quitar", q.saldo_com_desconto,
+                                       atualidade=saldo)]},
+        "quitacao": _quitacao(q),
+        "custo": {**_numero(f"Custo mensal{mes}", q.custo, atualidade=saldo),
+                  "detalhes": [_numero("Virou patrimônio", q.patrimonio),
+                               _numero("Foi custo", q.foi_custo)]},
+        "destino": _partes(q.partes_custo), "pagos": _pagos(q),
         "sugestoes": [{"lancamento_id": s.lancamento_id, "papel": s.papel,
                        "rotulo": _PAPEL[s.papel], "data": s.data.isoformat(),
                        "descricao": s.descricao, "valor": _num(s.valor)} for s in q.sugestoes]}

@@ -1,7 +1,7 @@
 {
   "nome": "Dashboard Financeiro Unificado",
   "explicacao": "Junta num lugar só suas contas do dia a dia, seus investimentos e a análise de empresas do Brasil e dos EUA. Abaixo estão as 8 telas do menu lateral e, por último, o que funciona por trás delas.",
-  "data_mapa": "27/12/2026",
+  "data_mapa": "28/12/2026",
   "filhos": [
     {
       "nome": "Dashboard Geral",
@@ -1627,13 +1627,25 @@
         {
           "nome": "Imóveis e dívidas",
           "resumo": "O que o imóvel vale, o que falta pagar e quanto custa por mês",
-          "explicacao": "No alto, o líquido estimado e uma barra que mostra para onde vai o valor do imóvel. Embaixo, valor de mercado, saldo devedor e custo por mês. Cada número traz o grau de certeza, a fonte e a data. Sem imóvel cadastrado, a aba diz que não há nenhum. Se a leitura falhar, só esta aba mostra o erro. Um aviso fixo lembra que a aba mostra só os imóveis cadastrados aqui: estes valores não entram no total da carteira nem em outra conta do app, e não devem ser somados ao patrimônio. Esta aba só existe na versão web.",
+          "explicacao": "No alto, três cartões: quanto sobra na venda, saldo devedor e tempo para quitar. Embaixo, gráficos mostram a divisão do preço de venda, o caminho até a quitação e os pagamentos de cada mês, ao lado do valor de mercado e do custo do mês. Cada número traz o grau de certeza, a fonte e a data. Sem imóvel cadastrado, a aba diz que não há nenhum. Se a leitura falhar, só esta aba mostra o erro. Um aviso fixo lembra que a aba mostra só os imóveis cadastrados aqui: estes valores não entram no total da carteira nem em outra conta do app, e não devem ser somados ao patrimônio. Esta aba só existe na versão web.",
           "so_admin": false,
           "filhos": [
             {
               "nome": "Valor, saldo devedor, taxa de venda, líquido e custo mensal",
               "resumo": "Cinco números com selo de fonte e data",
-              "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. O líquido estimado vem em destaque, com uma barra que separa dívida, taxa de venda e o que sobra, no valor mais baixo da faixa. Se o valor não cobre a dívida e a taxa, a barra mostra quanto falta; se falta algum dado, ela não aparece. A taxa de venda de um imóvel com dívida e preço de compra incide sobre esse preço, corrigido na proporção das parcelas, e é um valor só. Sem dívida ou sem preço de compra, ela incide sobre o valor de mercado e sai em faixa. A tela diz qual base usou, e se falta um dado da conta a taxa aparece como 'faltando'. O líquido estimado sai nas duas pontas da faixa; ele desconta o saldo cheio, não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
+              "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. O líquido estimado vem em destaque, com o título 'Sobra para você, se vender'. Duas barras separam dívida, taxa de venda e o que sobra, uma no valor mais baixo da faixa e outra no mais alto. Se o valor não cobre a dívida e a taxa, a barra mostra quanto falta; se falta algum dado, ela não aparece. A taxa de venda de um imóvel com dívida e preço de compra incide sobre esse preço, corrigido na proporção das parcelas, e é um valor só. Sem dívida ou sem preço de compra, ela incide sobre o valor de mercado e sai em faixa. A tela diz qual base usou, e se falta um dado da conta a taxa aparece como 'faltando'. O líquido estimado sai nas duas pontas da faixa; ele desconta o saldo cheio, não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
+              "so_admin": false
+            },
+            {
+              "nome": "Tempo e caminho até a quitação",
+              "resumo": "Quanto falta para quitar e como a dívida cai mês a mês",
+              "explicacao": "O tempo sai das parcelas que faltam no último saldo, uma por mês, sem antecipar nem atrasar. O gráfico tem duas linhas: uma mantém a parcela de hoje; a outra soma só os juros do contrato e some se eles não foram informados. Nenhuma inclui a correção futura pelo índice, e a tela avisa. A barra de parcelas pagas precisa do total do contrato. Sem dívida, esta parte não aparece.",
+              "so_admin": false
+            },
+            {
+              "nome": "Pagamentos por mês",
+              "resumo": "Parcela, condomínio, IPTU e manutenção em até 12 meses",
+              "explicacao": "Soma só os pagamentos ligados ao imóvel. Mês sem pagamento ligado aparece como 'sem registro', nunca como zero: ele pode ter sido pago e não ligado. Ao lado, o custo do último mês é dividido entre o que virou patrimônio e o que foi custo. Cada gráfico tem a opção de ver os números em tabela.",
               "so_admin": false
             },
             {
