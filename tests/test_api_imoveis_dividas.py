@@ -290,7 +290,7 @@ def test_preco_estimado_nao_passa_por_preco_de_anuncio(cliente, monkeypatch):
         (True, False), (False, True)]
 
 
-def test_dados_dos_graficos_simples(monkeypatch):
+def test_dados_dos_graficos_simples(cliente, monkeypatch):
     imovel = ler(monkeypatch, financiado())["imoveis"][0]
     assert imovel["saldos"][-1] == {"em": "2030-04-10", "valor": 50000.0}
     assert {"ano": 2030, "pagas": 4, "restantes": 8} in imovel["por_ano"]
