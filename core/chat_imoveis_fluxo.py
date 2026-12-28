@@ -152,10 +152,12 @@ def _anuncios(q: qd.Quadro) -> list[str]:
     linhas = ["Anúncios de lotes à venda (PREÇO PEDIDO, não é preço de venda e não entra na "
               "estimativa; do menor para o maior preço por m²):"]
     for rotulo, proprio in (("no mesmo condomínio", True), ("em condomínios parecidos", False)):
-        faixa = qd.faixa_do_m2([a for a in q.anuncios if a.proprio is proprio])
+        lista = [a for a in q.anuncios if a.proprio is proprio]
+        faixa = qd.faixa_do_m2(lista)
         if faixa:
             linhas.append(f"- Preço pedido por m² {rotulo}: de {_reais(faixa[0])} a "
-                          f"{_reais(faixa[1])}")
+                          f"{_reais(faixa[1])}"
+                          f"{' (inclui preço estimado)' if qd.tem_estimado(lista) else ''}")
     for a in q.anuncios:
         partes = [f"{_reais(a.preco)}{' (parcelado)' if a.parcelado else ''}",
                   "área FALTANDO" if a.area_m2 is None or a.preco_m2 is None

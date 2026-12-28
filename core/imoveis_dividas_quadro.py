@@ -358,6 +358,11 @@ def anuncios(ofertas: Sequence[Linha], hoje: date) -> tuple[Anuncio, ...]:
     return tuple(sorted(lista, key=lambda a: (a.preco_m2 is None, a.preco_m2 or a.preco, a.chave)))
 
 
+def tem_estimado(lista: Sequence[Anuncio]) -> bool:
+    """Se a faixa por m² usa algum preço estimado, e não só preço lido em anúncio."""
+    return any(a.confianca == "estimativa" for a in lista if a.preco_m2 is not None)
+
+
 def faixa_do_m2(lista: Sequence[Anuncio]) -> tuple[Decimal, Decimal] | None:
     precos = [a.preco_m2 for a in lista if a.preco_m2 is not None]
     return (min(precos), max(precos)) if precos else None

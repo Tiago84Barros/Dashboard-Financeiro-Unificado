@@ -276,3 +276,15 @@ def test_anuncios_comparam_por_m2_e_nao_mudam_a_estimativa(cliente, monkeypatch)
     assert itens[1]["url"] is None and itens[1]["desatualizado"]
     assert itens[2]["url"].startswith("https://") and not itens[2]["desatualizado"]
     assert "não é preço de venda" in anuncios["aviso"]
+
+
+def test_preco_estimado_nao_passa_por_preco_de_anuncio(cliente, monkeypatch):
+    ofertas = [
+        linha_oferta("proprio:1", "Lote Exemplo", 60_000, 300),
+        linha_oferta("similar:a:1", "Condomínio Modelo", 60_000, 200, confidence="estimativa"),
+        linha_oferta("similar:a:2", "Condomínio Modelo", 75_000, 300)]
+    anuncios = ler(monkeypatch, registro(ofertas=ofertas))["imoveis"][0]["anuncios"]
+    assert {i["chave"]: i["estimado"] for i in anuncios["itens"]} == {
+        "proprio:1": False, "similar:a:1": True, "similar:a:2": False}
+    assert [(f["proprio"], f["estimado"]) for f in anuncios["faixas"]] == [
+        (True, False), (False, True)]

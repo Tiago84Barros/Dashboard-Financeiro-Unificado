@@ -163,7 +163,7 @@ const corDoAnuncio = (proprio: boolean) => (proprio ? "var(--cat-5)" : "var(--ca
 function LinhaDoAnuncio({ a }: { a: Anuncio }) {
   const detalhes = [
     a.area_m2 === null ? "área não informada" : areaM2(a.area_m2),
-    `${moedaInteira(a.preco)}${a.parcelado ? " parcelado" : ""}`,
+    `${moedaInteira(a.preco)}${a.parcelado ? " parcelado" : ""}${a.estimado ? " (preço estimado)" : ""}`,
   ]
   return (
     <li>
@@ -196,7 +196,7 @@ function CartaoAnuncios({ anuncios }: { anuncios: Anuncios }) {
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         {anuncios.faixas.map((f) => (
           <div key={f.rotulo} className="border-l-4 pl-3" style={{ borderColor: corDoAnuncio(f.proprio) }}>
-            <div className="text-xs" style={estiloSuave}>{f.rotulo}</div>
+            <div className="text-xs" style={estiloSuave}>{f.rotulo}{f.estimado && " · inclui preço estimado"}</div>
             <div className="text-lg font-semibold tabular-nums">
               {moedaInteira(f.baixo)}{f.alto !== f.baixo && ` a ${moedaInteira(f.alto)}`}<span className="text-sm font-normal">/m²</span>
             </div>

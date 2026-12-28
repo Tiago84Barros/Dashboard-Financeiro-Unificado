@@ -55,6 +55,8 @@ export interface Anuncio {
   /** Compara as barras entre si. Nula sem área. */
   largura: number | null
   parcelado: boolean | null
+  /** Preço deduzido, não lido no anúncio. */
+  estimado: boolean
   fonte: string
   url: string | null
   visto_em: string
@@ -64,7 +66,7 @@ export interface Anuncio {
 }
 export interface Anuncios {
   aviso: string
-  faixas: { rotulo: string; proprio: boolean; baixo: number; alto: number }[]
+  faixas: { rotulo: string; proprio: boolean; baixo: number; alto: number; estimado: boolean }[]
   itens: Anuncio[]
 }
 

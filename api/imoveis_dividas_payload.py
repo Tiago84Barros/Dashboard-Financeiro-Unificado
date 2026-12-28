@@ -126,18 +126,20 @@ def _anuncios(q: qd.Quadro) -> dict[str, Any] | None:
         return None
     geral = qd.faixa_do_m2(q.anuncios)
     grupos = (("No mesmo condomínio", True), ("Em condomínios parecidos", False))
-    faixas = [(rotulo, proprio, qd.faixa_do_m2([a for a in q.anuncios if a.proprio is proprio]))
-              for rotulo, proprio in grupos]
+    faixas = []
+    for rotulo, proprio in grupos:
+        lista = [a for a in q.anuncios if a.proprio is proprio]
+        faixas.append((rotulo, proprio, qd.faixa_do_m2(lista), qd.tem_estimado(lista)))
     return {
         "aviso": AVISO_ANUNCIOS,
-        "faixas": [{"rotulo": rotulo, "proprio": proprio, "baixo": _num(f[0]), "alto": _num(f[1])}
-                   for rotulo, proprio, f in faixas if f],
+        "faixas": [{"rotulo": rotulo, "proprio": proprio, "baixo": _num(f[0]), "alto": _num(f[1]),
+                    "estimado": estimado} for rotulo, proprio, f, estimado in faixas if f],
         "itens": [{
             "chave": a.chave, "nome": a.nome, "proprio": a.proprio, "preco": _num(a.preco),
             "area_m2": _num(a.area_m2), "preco_m2": _num(a.preco_m2),
             "largura": (round(float(a.preco_m2 / geral[1] * 100), 2)
                         if geral and a.preco_m2 is not None else None),
-            "parcelado": a.parcelado, "fonte": a.fonte,
+            "parcelado": a.parcelado, "estimado": a.confianca == "estimativa", "fonte": a.fonte,
             # Só endereço de site vira link: outro esquema executaria na tela.
             "url": a.url if a.url and a.url.startswith(("https://", "http://")) else None,
             "visto_em": a.visto_em.isoformat(),

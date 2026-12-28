@@ -38,14 +38,14 @@ const imovel: Imovel = {
   },
   anuncios: {
     aviso: "Preço pedido no anúncio não é preço de venda.",
-    faixas: [{ rotulo: "No mesmo condomínio", proprio: true, baixo: 200, alto: 200 },
-             { rotulo: "Em condomínios parecidos", proprio: false, baixo: 250, alto: 300 }],
+    faixas: [{ rotulo: "No mesmo condomínio", proprio: true, baixo: 200, alto: 200, estimado: false },
+             { rotulo: "Em condomínios parecidos", proprio: false, baixo: 250, alto: 300, estimado: true }],
     itens: [
       { chave: "proprio:1", nome: "Lote Exemplo", proprio: true, preco: 60_000, area_m2: 300, preco_m2: 200, largura: 66.67,
-        parcelado: null, fonte: "site de exemplo", url: "https://anuncios.example/1", visto_em: "2030-04-15", data_da_fonte: null,
+        parcelado: null, estimado: false, fonte: "site de exemplo", url: "https://anuncios.example/1", visto_em: "2030-04-15", data_da_fonte: null,
         desatualizado: false, observacao: null },
       { chave: "similar:2", nome: "Condomínio Modelo", proprio: false, preco: 50_000, area_m2: null, preco_m2: null, largura: null,
-        parcelado: true, fonte: "outro site", url: null, visto_em: "2029-10-01", data_da_fonte: "2029-09-30",
+        parcelado: true, estimado: true, fonte: "outro site", url: null, visto_em: "2029-10-01", data_da_fonte: "2029-09-30",
         desatualizado: true, observacao: "esquina" },
     ],
   },
@@ -168,12 +168,13 @@ describe("ImoveisDividas", () => {
   it("compara os lotes à venda, com fonte, data e aviso", async () => {
     render(<ImoveisDividas />)
     const cartao = (await screen.findByText(/Lotes parecidos à venda/)).closest("section, article, div")!.parentElement!
-    expect(texto(cartao)).toMatch(/Em condomínios parecidosR\$ 250 a R\$ 300\/m².*não é preço de venda/)
+    expect(texto(cartao)).toMatch(/Em condomínios parecidos · inclui preço estimadoR\$ 250 a R\$ 300\/m².*não é preço de venda/)
     const [meu, outro] = within(cartao).getAllByRole("listitem")
     expect(texto(meu)).toMatch(/Lote Exemplo 300 m² · R\$ 60\.000R\$ 200\/m².*visto em 15\/04\/2030 · anúncio sem data/)
+    expect(texto(meu)).not.toMatch(/estimado/)
     expect((meu.querySelector("[aria-hidden]") as HTMLElement).style.width).toBe("66.67%")
     expect(within(meu).getByRole("link")).toHaveAttribute("href", "https://anuncios.example/1")
-    expect(texto(outro)).toMatch(/área não informada · R\$ 50\.000 parceladosem preço por m².*anúncio de 30\/09\/2029 · desatualizado · esquina/)
+    expect(texto(outro)).toMatch(/área não informada · R\$ 50\.000 parcelado \(preço estimado\)sem preço por m².*anúncio de 30\/09\/2029 · desatualizado · esquina/)
     expect(outro.querySelector("[aria-hidden]")).toBeNull()
     expect(within(outro).queryByRole("link")).not.toBeInTheDocument()
   })

@@ -260,6 +260,9 @@ def test_contexto_traz_os_anuncios_como_preco_pedido():
     assert "PREÇO PEDIDO, não é preço de venda" in texto
     assert "no mesmo condomínio: de R$ 200,00 a R$ 200,00" in texto
     assert "R$ 300,00 por m² [fato; site de exemplo; visto em 15/04/2030; anúncio sem data" in texto
-    assert "\n=== Modelo" not in texto
+    assert "\n=== Modelo" not in texto and "estimado" not in texto.split("Anúncios de lotes")[1]
+    deduzido = ctx(registro(ofertas=[
+        linha_oferta("similar:a:1", "Condomínio Modelo", 60_000, 200, confidence="estimativa")]))
+    assert "a R$ 300,00 (inclui preço estimado)" in deduzido and "[estimativa;" in deduzido
     assert "Anúncios de lotes parecidos: nenhum gravado." in ctx(registro())
     assert "PREÇO PEDIDO, não preço de venda" in llm_financeiro._SYSTEM_IMOVEIS
