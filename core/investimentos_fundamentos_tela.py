@@ -16,6 +16,7 @@ from typing import Any
 import core.fundamentus as fund
 from core.dashboard_geral_calc import is_exterior_position
 from core.investimentos_cards_tela import url_logo
+from core.portfolio_valuations import CUSTO_NAO_CONHECIDO
 
 TEXTO_SEM_ACOES = "Sem posições de ações na carteira."
 TEXTO_SEM_FIIS = "Sem posições de FIIs na carteira."
@@ -153,6 +154,26 @@ def _variacao(chg: float) -> dict:
     return {"tom": "neutro", "texto": f"{chg:.2f}% hoje"}
 
 
+def variacao_sobre_custo(pos: dict, preco, preco_medio) -> float | None:
+    """Quanto o preço atual está acima ou abaixo do preço médio, em %.
+
+    ``None`` sem preço, sem preço médio ou com custo que não é conhecido em
+    reais (``CUSTO_NAO_CONHECIDO``): comparar o mercado com ele mesmo daria um
+    0% que não é resultado.
+    """
+    if not preco or not preco_medio or pos.get("custo_fonte") in CUSTO_NAO_CONHECIDO:
+        return None
+    return (float(preco) / float(preco_medio) - 1) * 100
+
+
+def _variacao_custo(v: float | None) -> dict:
+    if v is None:
+        return {"tom": "neutro", "texto": "— vs. preço médio"}
+    tom = _tom_pct(v)
+    seta = {"positivo": "▲ ", "negativo": "▼ "}.get(tom, "")
+    return {"tom": tom, "texto": f"{seta}{abs(v) if seta else v:.2f}% vs. preço médio"}
+
+
 def _linhas_variacao(hist) -> list[dict]:
     vm_mes = fund.var_mes(hist)
     vm_12 = fund.var_12m(hist)
@@ -162,7 +183,7 @@ def _linhas_variacao(hist) -> list[dict]:
     ]
 
 
-def _cabecalho(pos: dict, preco, chg: float) -> dict[str, Any]:
+def _cabecalho(pos: dict, preco, chg: float, preco_medio) -> dict[str, Any]:
     ticker = pos["ticker"]
     return {
         "ticker": ticker,
@@ -170,6 +191,7 @@ def _cabecalho(pos: dict, preco, chg: float) -> dict[str, Any]:
         "logo_url": url_logo(ticker),
         "preco_texto": f"R$ {_br(preco)}" if preco else "—",
         "variacao": _variacao(chg),
+        "variacao_custo": _variacao_custo(variacao_sobre_custo(pos, preco, preco_medio)),
     }
 
 
@@ -278,7 +300,7 @@ def card_acao(pos: dict, fd: dict, price_info: dict, alertas: list) -> dict[str,
         preco_var.append(_linha("Subsetor", subsetor))
 
     return {
-        **_cabecalho(pos, preco, chg),
+        **_cabecalho(pos, preco, chg, pm),
         "chips": chips,
         "secoes": [
             {"titulo": "Posição", "linhas": posicao},
@@ -339,6 +361,8 @@ def card_fii(pos: dict, fd: dict, price_info: dict, renda_recebida: float,
                _linha("Custo investido", _brs(custo, 0)),
                _linha("Cotas", _br(qty, 0))]
     pm_fii = float(pos.get("preco_medio") or 0) or (custo / qty if qty > 0 else 0)
+    if pm_fii and pos.get("custo_fonte") not in CUSTO_NAO_CONHECIDO:
+        posicao.append(_linha("Preço médio", _brs(pm_fii)))
     dy_custo = dy_sobre_custo(dy_f, preco, pm_fii)
     if dy_custo is not None:
         posicao.append(_linha("DY sobre o custo", f"{dy_custo:.2f}%"))
@@ -381,7 +405,7 @@ def card_fii(pos: dict, fd: dict, price_info: dict, renda_recebida: float,
         ocup.append(_linha("Liq. Diária", _big(liq)))
 
     return {
-        **_cabecalho(pos, preco, chg),
+        **_cabecalho(pos, preco, chg, pm_fii),
         "chips": chips,
         "secoes": [
             {"titulo": "Posição", "linhas": posicao},

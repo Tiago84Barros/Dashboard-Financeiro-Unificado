@@ -286,6 +286,8 @@ export interface LinhaFundamento { chave: string; valor: string; tom: TomFundame
 export interface CardFundamentos {
   ticker: string; nome: string; logo_url: string; preco_texto: string
   variacao: { tom: TomFundamento; texto: string }
+  /** Preço atual sobre o preço médio de compra; "—" quando o custo não é conhecido. */
+  variacao_custo: { tom: TomFundamento; texto: string }
   chips: { texto: string; cor: CorChip }[]
   secoes: { titulo: string; linhas: LinhaFundamento[] }[]
 }

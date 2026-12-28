@@ -116,3 +116,37 @@ def test_carga_com_fundamentos_exige_um_valor_que_os_alertas_leem():
     assert not ft.carga_tem_fundamentos("acoes", {"AAAA3": {"pl": None, "cotacao": 10.0}})
     assert not ft.carga_tem_fundamentos("fiis", {"CCCC11": {"pvp": None, "vacancia_financ": 2.0}})
     assert not ft.carga_tem_fundamentos("fiis", {})
+
+
+def _linhas_posicao(card):
+    return {linha["chave"]: linha["valor"] for linha in card["secoes"][0]["linhas"]}
+
+
+def test_topo_traz_a_variacao_sobre_o_preco_medio_alem_da_do_dia():
+    acao = ft.card_acao(_pos("AAAA3", "Ações"), {"cotacao": 12.0}, {"change_pct": -1.0}, [])
+    assert acao["variacao"] == {"tom": "negativo", "texto": "▼ 1.00% hoje"}
+    assert acao["variacao_custo"] == {"tom": "positivo", "texto": "▲ 20.00% vs. preço médio"}
+
+    fii = ft.card_fii(_pos("CCCC11", "FII", quantidade=100), {}, {"price": 8.0}, 0.0, [])
+    assert fii["variacao_custo"] == {"tom": "negativo", "texto": "▼ 20.00% vs. preço médio"}
+    assert _linhas_posicao(fii)["Preço médio"] == "R$ 10,00"
+
+
+def test_variacao_sobre_o_custo_sem_fonte_nunca_vira_zero():
+    ausente = {"tom": "neutro", "texto": "— vs. preço médio"}
+    pos = _pos("AAAA3", "Ações")
+    assert ft.card_acao(pos, {}, {}, [])["variacao_custo"] == ausente  # sem preço
+    sem_pm = {**pos, "preco_medio": 0}
+    assert ft.card_acao(sem_pm, {"cotacao": 12.0}, {}, [])["variacao_custo"] == ausente
+    for fonte in ("mercado_fallback", "cambio_atual_estimado"):
+        p = {**pos, "custo_fonte": fonte, "quantidade": 100}
+        assert ft.card_acao(p, {"cotacao": 12.0}, {}, [])["variacao_custo"] == ausente
+        fii = ft.card_fii(p, {"cotacao": 12.0}, {}, 0.0, [])
+        assert fii["variacao_custo"] == ausente
+        assert "Preço médio" not in _linhas_posicao(fii)
+
+
+def test_fii_sem_preco_medio_usa_custo_por_cota():
+    pos = _pos("CCCC11", "FII", preco_medio=0, quantidade=50)
+    card = ft.card_fii(pos, {"cotacao": 20.0}, {}, 0.0, [])
+    assert card["variacao_custo"] == {"tom": "neutro", "texto": "0.00% vs. preço médio"}
