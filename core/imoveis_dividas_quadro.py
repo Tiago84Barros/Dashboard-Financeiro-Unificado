@@ -574,9 +574,10 @@ def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[An
     baixo, alto = (Dado(p, visto_em, FONTE_AVALIACAO["anuncio"], "estimativa")
                    for p in (min(precos), max(precos)))
     quantos = f"{len(meus)} anúncio{'s' if len(meus) > 1 else ''} do mesmo condomínio."
-    if not vigente:
-        return Faixa(baixo, alto), visto_em, f"Menor e maior preço pedido em {quantos}"
     base = _faixa_da_avaliacao(avaliacao)
+    # Avaliação gravada como "faltando" não tem pontas para alargar.
+    if not vigente or base.baixo.valor is None or base.alto.valor is None:
+        return Faixa(baixo, alto), visto_em, f"Menor e maior preço pedido em {quantos}"
     if base.baixo.valor <= baixo.valor and alto.valor <= base.alto.valor:
         return base, gravada, avaliacao["source_note"]
     return (Faixa(min(base.baixo, baixo, key=lambda d: d.valor),

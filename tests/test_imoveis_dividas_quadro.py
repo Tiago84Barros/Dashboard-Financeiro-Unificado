@@ -330,6 +330,12 @@ def test_anuncio_que_nao_serve_nao_muda_a_faixa(troca):
     assert _faixa([{**PROPRIOS[0], **troca}]) == (60_000, 70_000)
 
 
+def test_avaliacao_sem_valor_deixa_a_faixa_com_os_anuncios():
+    sem_valor = {**AVALIACAO, "value_low": None, "value_high": None, "confidence": "faltando"}
+    assert _faixa(PROPRIOS, sem_valor) == (63_000, 75_000)
+    assert _faixa([], sem_valor) == (None, None)
+
+
 def test_anuncio_mais_velho_que_a_avaliacao_nao_volta_com_um_novo():
     velho = linha_oferta("proprio:3", "Lote Exemplo", 15_000, 300, seen_on=date(2030, 3, 31))
     assert _faixa([*PROPRIOS, velho]) == (60_000, 75_000)
