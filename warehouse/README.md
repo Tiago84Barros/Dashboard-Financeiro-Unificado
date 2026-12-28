@@ -1,5 +1,8 @@
 # Armazém local (warehouse) — runbook da migração
 
+> Este documento descreve a operação **no PC**. O preparo do servidor na nuvem
+> está em `docs/app4_nuvem.md`. Só uma das duas máquinas roda as rotinas.
+
 Objetivo: tirar do Supabase (plano Free, **0,5 GB por projeto**) os ~1,3 GB de
 dados pesados de mercado/FII que a interface **não lê ao vivo**, movendo-os para
 um Postgres local no seu PC. O Supabase passa a guardar só a **vitrine**

@@ -1,5 +1,8 @@
 # Armazém local ao alcance da produção (túnel só-leitura)
 
+> Este documento descreve a operação **no PC**. O preparo do servidor na nuvem
+> está em `docs/app4_nuvem.md`. Só uma das duas máquinas roda as rotinas.
+
 O app na Streamlit Cloud não enxerga o Docker desta máquina. Sem o túnel, as
 LLMs em produção só recebem a **vitrine** de notícias do Supabase, que é um
 recorte por ativo. Não recebem o acervo inteiro nem as séries do
