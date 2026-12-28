@@ -182,12 +182,29 @@ def test_mesma_descricao_separa_parcela_de_condominio_pelo_valor():
     assert contados(antes, soltos) == [("a", "condominio"), ("b", "parcela")]
 
 
-def test_um_lancamento_conta_num_imovel_so_e_nao_duas_vezes_no_mes():
-    um = registro(**MARCO)
-    outro = replace(um, imovel={**um.imovel, "id": "im2"})
-    soltos = [linha_solta("a", -950, MES)]
-    regs, sobra = qd.com_pagamentos_novos([um, outro], soltos, IPCA)
-    assert ([len(r.vinculos) for r in regs], sobra) == ([1, 0], [])
+def test_na_duvida_entre_dois_imoveis_a_ordem_do_cadastro_nao_decide():
+    def com(id, descricao):
+        r = registro(**{**MARCO, "vinculos": [
+            linha_vinculo(f"v{id}", "parcela", -940, MES_ANTERIOR, descricao)]})
+        return replace(r, imovel={**r.imovel, "id": id})
+
+    def ligados(regs, descricao, valor=-950):
+        regs, sobra = qd.com_pagamentos_novos(
+            regs, [linha_solta("a", valor, MES, descricao)], IPCA)
+        return [r.imovel["id"] for r in regs if len(r.vinculos) > 1], len(sobra)
+
+    a, b = com("A", "Lote Alfa"), com("B", "Lote Beta")
+    for regs in ([a, b], [b, a]):
+        assert ligados(regs, "Lote Beta") == (["B"], 0)
+        assert ligados(regs, "Pagamento") == ([], 1)  # serve aos dois: fica sem dono
+    # A descrição é do B, mas o valor só serve ao A: não vai para o A.
+    longe = replace(b, vinculos=[{**b.vinculos[0], "amount": -5_000}], saldos=[
+        linha_saldo(MES_ANTERIOR, 5_000, 51)])
+    assert ligados([a, longe], "Lote Beta") == ([], 1)
+
+
+def test_um_lancamento_conta_uma_vez_so_no_mes():
+    um, soltos = registro(**MARCO), [linha_solta("a", -950, MES)]
     assert contados(um, [*soltos, linha_solta("b", -950, MES)]) == [("a", "parcela")]
 
 

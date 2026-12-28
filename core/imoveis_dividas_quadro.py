@@ -418,6 +418,20 @@ def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
     return None
 
 
+def _dono(lancamento: Linha, registros: Sequence[RegistroImovel],
+          candidatos: Mapping[int, RegistroImovel]) -> int | None:
+    """Qual imóvel fica com o pagamento. Empate não se resolve pela ordem do cadastro.
+
+    A descrição de um pagamento já confirmado diz de quem ele é, mesmo que o valor
+    também sirva a outro imóvel. Sem isso, só vale se houver um candidato só.
+    """
+    descricao = _descricao(lancamento)
+    donos = {i for i, r in enumerate(registros) if descricao and any(
+        not v.get("automatico") and _descricao(v) == descricao for v in r.vinculos)}
+    possiveis = [i for i in candidatos if not donos or i in donos]
+    return possiveis[0] if len(possiveis) == 1 else None
+
+
 def com_pagamentos_novos(registros: Sequence[RegistroImovel], soltos: Sequence[Linha],
                          ipca: Mapping[date, Decimal]
                          ) -> tuple[list[RegistroImovel], list[Linha]]:
@@ -425,17 +439,17 @@ def com_pagamentos_novos(registros: Sequence[RegistroImovel], soltos: Sequence[L
 
     Nada é gravado: a cada leitura a conta sai de novo dos lançamentos. Vai do mais
     antigo ao mais novo, porque cada parcela parte do saldo da anterior. Um
-    lançamento conta uma vez só, num imóvel só.
+    lançamento conta uma vez só, num imóvel só; na dúvida entre dois, fica sem dono.
     """
     atuais, sobra = list(registros), []
     for t in sorted(soltos, key=lambda t: (t["due_date"], str(t["id"]))):
-        for i, registro in enumerate(atuais):
-            novo = _com_pagamento(registro, t, ipca)
-            if novo is not None:
-                atuais[i] = novo
-                break
-        else:
+        candidatos = {i: novo for i, r in enumerate(atuais)
+                      if (novo := _com_pagamento(r, t, ipca)) is not None}
+        dono = _dono(t, atuais, candidatos)
+        if dono is None:
             sobra.append(t)
+        else:
+            atuais[dono] = candidatos[dono]
     return atuais, sobra
 
 
