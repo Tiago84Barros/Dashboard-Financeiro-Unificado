@@ -5,7 +5,7 @@ const suave = { color: "var(--texto-suave)" } as const
 const borda = { borderColor: "var(--borda)" } as const
 // Ordem que mantém as fatias vizinhas distintas também para quem não distingue bem as cores.
 // Além destas a cor repetiria: as menores entram juntas em "Outros", em cinza.
-const CORES = [1, 3, 2, 4, 5, 10, 7].map((n) => `var(--cat-${n})`)
+export const CORES = [1, 3, 2, 4, 5, 10, 7].map((n) => `var(--cat-${n})`)
 const COR_OUTROS = "var(--texto-suave)"
 const COLUNAS = "md:grid-cols-[1fr_7rem_5rem_5rem]"
 

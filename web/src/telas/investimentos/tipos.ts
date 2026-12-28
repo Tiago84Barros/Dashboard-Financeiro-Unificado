@@ -434,7 +434,7 @@ export interface ConfrontoIA {
   qualidade_por_classe?: { rotulo: string; carteira: QualidadeIA; modelo: QualidadeIA }[]
   distribuicao?: { rotulo: string; valores: { real: number | null; modelo: number | null; estrategia: number | null }; real: string; modelo: string; estrategia: string; diferenca: string
                    acentuada: boolean }[]
-  leituras?: { chip: ChipIA; texto: string }[]
+  leituras?: { rotulo?: string; chip: ChipIA; texto: string }[]
   avisos?: string[]; nota_base?: string; secoes?: SecaoConfrontoIA[]
 }
 
