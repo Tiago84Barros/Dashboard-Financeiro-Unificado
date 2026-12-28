@@ -777,7 +777,7 @@ export const confrontoFixture: InteligenciaPayload["confronto"] = {
     { rotulo: "Ações", valores: { real: 90, modelo: 60, estrategia: 80 }, real: "90,0%", modelo: "60,0%", estrategia: "80,0%", diferenca: "+30,0 pp", acentuada: true },
     { rotulo: "Renda fixa", valores: { real: 10, modelo: 40, estrategia: 20 }, real: "10,0%", modelo: "40,0%", estrategia: "20,0%", diferenca: "-30,0 pp", acentuada: false },
   ],
-  leituras: [{ chip: { rotulo: "Mudar", tom: "atencao" }, texto: "Ações acima do modelo." }],
+  leituras: [{ rotulo: "Ações", chip: { rotulo: "Mudar", tom: "atencao" }, texto: "Ações acima do modelo." }],
   avisos: ["Um ativo sem leitura de qualidade."],
   nota_base: "Base dos pesos: carteira inteira.",
   secoes: [

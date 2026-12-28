@@ -72,6 +72,8 @@ const abrir = () => {
   return det
 }
 
+const tocar = (nome: string | RegExp) => fireEvent.click(screen.getByRole("button", { name: nome }))
+
 describe("Análise detalhada por ativo (4g3)", () => {
   it("começa fechada, como o toggle do Streamlit, e lista os ativos pelo rótulo", () => {
     const det = abrir()
@@ -80,47 +82,59 @@ describe("Análise detalhada por ativo (4g3)", () => {
     expect(within(sel).getAllByRole("option").map((o) => o.textContent)).toEqual(["AAAA3 · Empresa A", "BBBB4 · Empresa B"])
   })
 
-  it("questões, etapas, e o botão dos relatórios por IA logo depois do corte", () => {
+  it("a resposta vem primeiro; perguntas e etapas abrem uma por vez", () => {
     abrir()
-    expect(screen.getByText("O que mudou?")).toBeInTheDocument()
-    const etapas = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))
-    expect(etapas).toEqual([
-      "Etapa 1", "Etapa 2", "10 · O que os relatórios mostram (IA)", "Etapa 3", "Etapa 13", "Referência · carteira recomendada do Portfólio Global",
-      "Portfolio Fit pelas regras da sua política",
-    ])
-    const nota = screen.getByRole("button", { name: d.relatorios_ia.botao })
-    const e2 = screen.getByRole("region", { name: "Etapa 2" })
-    const e3 = screen.getByRole("region", { name: "Etapa 3" })
-    expect(e2.compareDocumentPosition(nota) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(nota.compareDocumentPosition(e3) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const curta = screen.getByRole("list", { name: "Resposta curta" })
+    expect(within(curta).getByText("Reavaliar tese")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-alerta)"))
+    expect(within(curta).getByText("Baixo")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-negativo)"))
+    expect(screen.queryByText("Margem caiu no trimestre.")).toBeNull()
+    tocar("O que mudou?")
+    expect(screen.getByText("Margem caiu no trimestre.")).toBeInTheDocument()
+    const regioes = () => screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))
+    const fixas = ["10 · O que os relatórios mostram (IA)", "Portfolio Fit pelas regras da sua política"]
+    expect(regioes()).toEqual(fixas)
+    tocar(/^1\. /)
+    expect(regioes()).toEqual(["Etapa 1", ...fixas])
+    tocar(/^2\. /)
+    expect(regioes()).toEqual(["Etapa 2", ...fixas])
+    // O botão dos relatórios por IA fica sempre à vista, fora das etapas.
+    expect(screen.getByRole("button", { name: d.relatorios_ia.botao })).toBeInTheDocument()
   })
 
   it("blocos novos: grade, tabela, citações, pares, gatilhos, destaque e etapa em preparação", () => {
     abrir()
+    tocar(/^1\. /)
     expect(screen.getByText("ROE")).toBeInTheDocument()
-    const tab = screen.getByRole("table")
-    expect(within(tab).getByText("R$ 10,00")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-negativo)"))
+    expect(within(screen.getByRole("table")).getByText("R$ 10,00")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-negativo)"))
+    tocar(/^2\. /)
     expect(screen.getByText("Receita cresceu.")).toBeInTheDocument()
     expect(screen.getByText("— Release 3T")).toBeInTheDocument()
+    tocar(/^3\. /)
     expect(within(screen.getByRole("region", { name: "Etapa 3" })).getByText("em preparação")).toBeInTheDocument()
     expect(screen.getByText("⚠")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-negativo)"))
-    expect(screen.getByText("Reavaliar tese")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-alerta)"))
-    expect(screen.getByRole("region", { name: "Etapa 13" })).toHaveAttribute("style", expect.stringContaining("border-left: 4px solid var(--cor-alerta)"))
+    tocar(/^13\. /)
+    const e13 = screen.getByRole("region", { name: "Etapa 13" })
+    expect(within(e13).getByText("Reavaliar tese")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-alerta)"))
+    expect(e13).toHaveAttribute("style", expect.stringContaining("border-left: 4px solid var(--cor-alerta)"))
   })
 
   it("só http vira link", () => {
     abrir()
+    tocar(/^1\. /)
     expect(screen.getByText("R$ 10,00").closest("a")).toBeNull()
     expect(screen.getByRole("link", { name: "fonte" })).toHaveAttribute("href", "https://exemplo.test/f")
   })
 
   it("referência, substituição, Portfolio Fit inerte, avisos e detalhes do ativo", () => {
     abrir()
+    tocar(/^Referência · /)
     expect(screen.getByText("AAAA3 está no modelo.")).toBeInTheDocument()
     expect(screen.getByText("Substituição sugerida · AAAA3")).toBeInTheDocument()
+    tocar("Por quê?")
     expect(screen.getByText("CCCC3 é melhor na qualidade.")).toBeInTheDocument()
     expect(screen.getByText("Portfolio Fit")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: d.fit_ia.botao })).toBeInTheDocument()
+    tocar("⚠️ Dados que faltaram (1)")
     expect(screen.getByRole("list", { name: "Dados que faltaram neste ativo" })).toHaveTextContent("Preço: sem cotação recente")
   })
 
@@ -130,6 +144,7 @@ describe("Análise detalhada por ativo (4g3)", () => {
     expect(within(fit).getByText("Baixo")).toHaveAttribute("style", expect.stringContaining("color: var(--cor-negativo)"))
     expect(within(fit).getByText("Limites da política violados")).toBeInTheDocument()
     expect(within(fit).getByText("Peso do ativo acima do limite")).toBeInTheDocument()
+    tocar("Prós e contras (1)")
     expect(within(fit).getByText("Classe acima do alvo")).toBeInTheDocument()
     // "A favor" vazio mostra o texto de dado ausente, como no Streamlit.
     expect(within(fit).getByText("Dado não disponível.")).toBeInTheDocument()
@@ -153,6 +168,7 @@ describe("Análise detalhada por ativo (4g3)", () => {
   it("trocar de ativo troca o conteúdo; sem relatórios, sem o botão da IA", () => {
     abrir()
     fireEvent.change(screen.getByRole("combobox", { name: "Ativo" }), { target: { value: "1" } })
+    tocar(/^Referência/)
     expect(screen.getByText("BBBB4 não foi identificado na carteira nem no modelo.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: d.relatorios_ia.botao })).toBeNull()
     expect(screen.queryByText("O que mudou?")).toBeNull()
