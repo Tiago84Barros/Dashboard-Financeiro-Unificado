@@ -466,7 +466,8 @@ def _ganhadores(do_mes: Sequence[Linha], registros: Sequence[RegistroImovel],
     """Quem fica com cada vaga do mês. Empate não se resolve pela ordem de nada.
 
     Ganha quem só cabe numa vaga e não tem concorrente nela. Lançamentos com a mesma
-    descrição e o mesmo valor são o mesmo pagamento repetido: conta o primeiro.
+    descrição e o mesmo valor são o mesmo pagamento repetido: conta o primeiro. Descrição
+    genérica não prova repetição, então esses concorrem entre si.
     """
     disputa: dict[_Vaga, list[tuple[Linha, int]]] = {}
     for t in do_mes:
@@ -475,7 +476,7 @@ def _ganhadores(do_mes: Sequence[Linha], registros: Sequence[RegistroImovel],
             disputa.setdefault(vaga, []).append((t, len(vagas)))
     return [(vaga, quem[0][0]) for vaga, quem in disputa.items()
             if quem[0][1] == 1
-            and len({(_descricao(t), Decimal(t["amount"])) for t, _ in quem}) == 1]
+            and len({(_descricao(t) or t["id"], Decimal(t["amount"])) for t, _ in quem}) == 1]
 
 
 def com_pagamentos_novos(registros: Sequence[RegistroImovel], soltos: Sequence[Linha],

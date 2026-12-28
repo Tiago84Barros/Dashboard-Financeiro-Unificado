@@ -266,8 +266,18 @@ def test_vaga_de_descricao_confirmada_libera_a_outra_em_qualquer_ordem():
 
 
 def test_um_lancamento_conta_uma_vez_so_no_mes():
-    um, soltos = registro(**MARCO), [linha_solta("a", -950, MES)]
-    assert contados(um, [*soltos, linha_solta("b", -950, MES)]) == [("a", "parcela")]
+    um = registro(**MARCO)
+    repetido = [linha_solta(i, -950, MES, "Lote Exemplo") for i in "ab"]
+    assert contados(um, repetido) == [("a", "parcela")]
+
+
+@pytest.mark.parametrize("uma, outra", [("PIX", "Pagamento Boleto"), ("PIX", "PIX"), (None, "")])
+def test_descricao_generica_nao_prova_que_o_pagamento_e_repetido(uma, outra):
+    antes = registro(**MARCO)
+    soltos = [linha_solta("a", -950, COMECO_DO_MES, uma), linha_solta("b", -950, MES, outra)]
+    assert contados(antes, soltos) == []
+    assert montar(antes, soltos).saldo.valor == 50_490
+    assert contados(antes, soltos[:1]) == [("a", "parcela")]
 
 
 def test_custo_com_pagamento_ligado_sozinho_e_estimativa():
