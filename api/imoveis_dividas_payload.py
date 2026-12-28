@@ -171,6 +171,13 @@ def _imovel(q: qd.Quadro) -> dict[str, Any]:
                   "detalhes": [_numero("Virou patrimônio", q.patrimonio),
                                _numero("Foi custo", q.foi_custo)]},
         "destino": _partes(q.partes_custo), "pagos": _pagos(q),
+        "saldos": [{"em": em.isoformat(), "valor": _num(v)} for em, v in q.saldos],
+        "por_ano": [{"ano": a.ano, "pagas": a.pagas, "restantes": a.restantes}
+                    for a in q.por_ano],
+        "ja_pago": None if q.parcelas_ligadas is None else {
+            "parcelas": q.parcelas_ligadas[0], "valor": _num(q.parcelas_ligadas[1])},
+        "custo_partes": [{"chave": p, "nome": _PAPEL[p], "valor": _num(v)}
+                         for p, v in q.custo_por_papel.items()],
         "sugestoes": [{"lancamento_id": s.lancamento_id, "papel": s.papel,
                        "rotulo": _PAPEL[s.papel], "data": s.data.isoformat(),
                        "descricao": s.descricao, "valor": _num(s.valor)} for s in q.sugestoes]}

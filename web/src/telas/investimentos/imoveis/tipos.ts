@@ -89,6 +89,13 @@ export interface Imovel {
   /** O custo do mês dividido em dois. Vazio se falta dado. */
   destino: Parte[]
   pagos: Pagos
+  /** Um saldo registrado por data. */
+  saldos: { em: string; valor: number }[]
+  /** Calendário do contrato, não dos lançamentos. */
+  por_ano: { ano: number; pagas: number; restantes: number }[]
+  /** Só as parcelas ligadas a este imóvel. */
+  ja_pago: { parcelas: number; valor: number } | null
+  custo_partes: { chave: Papel; nome: string; valor: number }[]
   sugestoes: Sugestao[]
 }
 

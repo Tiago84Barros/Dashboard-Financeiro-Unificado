@@ -288,3 +288,13 @@ def test_preco_estimado_nao_passa_por_preco_de_anuncio(cliente, monkeypatch):
         "proprio:1": False, "similar:a:1": True, "similar:a:2": False}
     assert [(f["proprio"], f["estimado"]) for f in anuncios["faixas"]] == [
         (True, False), (False, True)]
+
+
+def test_dados_dos_graficos_simples(cliente, monkeypatch):
+    imovel = ler(monkeypatch, financiado())["imoveis"][0]
+    assert imovel["saldos"][-1] == {"em": "2030-04-10", "valor": 50000.0}
+    assert {"ano": 2030, "pagas": 4, "restantes": 8} in imovel["por_ano"]
+    assert imovel["ja_pago"] == {"parcelas": 1, "valor": 950.0}
+    assert imovel["custo_partes"] == [
+        {"chave": "parcela", "nome": "Parcela", "valor": 950.0},
+        {"chave": "condominio", "nome": "Condomínio", "valor": 300.0}]

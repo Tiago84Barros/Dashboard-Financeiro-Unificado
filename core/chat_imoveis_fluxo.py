@@ -200,7 +200,7 @@ def _soltos(soltos: Sequence[qd.Linha]) -> list[str]:
         return []
     return [f"Pagamentos recentes sem ligação com imóvel: {len(soltos)}. Por privacidade, data, "
             "valor e descrição não estão aqui. Para achar um que faltou ligar, a pessoa usa o "
-            "botão \"Confirmar outro pagamento\" da aba."]
+            "formulário \"Pagamento do mês\" da aba."]
 
 
 def contexto(registros: Sequence[qd.RegistroImovel], soltos: Sequence[qd.Linha],

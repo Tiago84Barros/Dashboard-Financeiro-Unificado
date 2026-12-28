@@ -5,7 +5,11 @@ import { corCategoria } from "@/lib/tons"
 import { LEGENDA_COMPACTA } from "./legenda"
 import { type ExtraTooltip, TooltipMoeda } from "./TooltipMoeda"
 
-export interface Serie { chave: string; nome: string; cor?: string; pontos?: boolean; area?: boolean }
+export interface Serie {
+  chave: string; nome: string; cor?: string; pontos?: boolean; area?: boolean
+  /** Na linha, liga dois pontos separados por meses sem dado. O padrão deixa o buraco. */
+  ligar?: boolean
+}
 
 interface Props {
   rotulo: string

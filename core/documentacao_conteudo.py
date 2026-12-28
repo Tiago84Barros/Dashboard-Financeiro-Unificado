@@ -2790,23 +2790,28 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
     nodes={
         "iv_imoveis": _node(
             "iv_imoveis", "Imóveis e dívidas", "Imóveis",
-            "Três cartões abrem a aba: quanto sobra na venda, saldo devedor e tempo para quitar. "
-            "Gráficos mostram a divisão do preço de venda em dívida, taxa e sobra, o caminho até "
-            "a quitação e os pagamentos de cada mês, ao lado do valor de mercado em faixa e do "
-            "custo mensal. Um cartão compara o preço pedido por lotes parecidos, se houver anúncio "
-            "gravado. Cada número traz o grau de certeza, a "
+            "Um cartão abre a aba com o anel de parcelas pagas e quatro números: saldo devedor, "
+            "tempo para quitar, custo do mês e quanto sobra na venda. Embaixo, cada gráfico responde "
+            "a uma pergunta: para onde vai o dinheiro, custo do mês por tipo, saldo devedor no tempo, "
+            "parcelas por ano, se vender hoje e quanto foi pago por mês. Um quadro compara o preço "
+            "pedido por lotes parecidos, se houver anúncio gravado. 'De onde vem' abre o grau de certeza, a "
             "fonte e a data. A aba também confirma pagamentos e recebe valor e saldo novos. No fim "
             "fica uma conversa com IA sobre os imóveis e as dívidas.",
             (
                 "Só na versão web; conta em core/imoveis_dividas.py; leitura e gravação em "
                 "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
-                "Uma barra por ponta da faixa (partes_do_valor); valor que não cobre "
-                "a dívida e a taxa mostra quanto falta, e dado ausente tira a barra",
+                "Se vender hoje: mercado, dívida e sobra na mesma régua; a divisão de cada ponta da "
+                "faixa (partes_do_valor) abre em tabela. Sobra pode ser negativa, e dado ausente "
+                "tira as barras",
+                "Para onde vai o dinheiro soma só as parcelas ligadas ao imóvel e diz quantas são; "
+                "a entrada não está registrada",
+                "Parcelas por ano é o calendário do contrato, contado do último saldo, e não o dos "
+                "lançamentos",
                 "Lotes parecidos: anúncios de real_asset_research, comparados por m². É preço "
                 "pedido e não entra em nenhuma conta; visto há mais de 6 meses sai como "
                 "desatualizado",
-                "O caminho até a quitação (caminho_ate_quitar) parte do último saldo e não inclui "
-                "a correção futura pelo índice; a tela avisa",
+                "O saldo no tempo junta os saldos registrados e a previsão (caminho_ate_quitar), que "
+                "parte do último saldo e não inclui a correção futura pelo índice; a tela avisa",
                 "Mês sem pagamento ligado sai como 'sem registro', nunca como zero",
                 "Com dívida e preço de compra, a taxa de venda incide sobre esse preço, corrigido "
                 "na proporção das parcelas; sem um dos dois, sobre o valor de mercado. A tela diz "
