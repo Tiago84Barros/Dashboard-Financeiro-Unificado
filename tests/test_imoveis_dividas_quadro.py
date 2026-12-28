@@ -14,6 +14,7 @@ from tests.lote_exemplo import (
     MES,
     MES_ANTERIOR,
     financiado,
+    linha_oferta,
     linha_saldo,
     linha_solta,
     linha_vinculo,
@@ -22,7 +23,14 @@ from tests.lote_exemplo import (
 
 
 def montar(reg=None, soltos=(), ipca=IPCA, hoje=HOJE):
-    return qd.montar_quadro(reg or registro(), soltos, ipca, hoje)
+    (reg,), _ = qd.com_pagamentos_novos([reg or registro()], soltos, ipca)
+    return qd.montar_quadro(reg, hoje)
+
+
+def contados(reg, soltos, ipca=IPCA):
+    """Os lançamentos que o app ligou sozinho, na ordem."""
+    (reg,), _ = qd.com_pagamentos_novos([reg], soltos, ipca)
+    return [(v["transaction_id"], v["role"]) for v in reg.vinculos if v.get("automatico")]
 
 
 def test_lote_exemplo_exato():
@@ -100,31 +108,126 @@ def test_parcela_atrasada_conta_no_mes_do_vencimento():
         date(2030, 4, 1), 1_350, 490, 860)
 
 
-def test_sugere_a_parcela_que_bate_e_o_condominio_repetido():
-    maio = date(2030, 5, 10)
-    antes = registro(saldos=[linha_saldo(MES_ANTERIOR, 990, 51)],
-                     vinculos=[linha_vinculo("c3", "condominio", -300, MES_ANTERIOR)])
+# ── pagamentos novos contam sozinhos ─────────────────────────────────────────
+
+MAIO = date(2030, 5, 10)
+#: Parado em março: 990 x 51.
+MARCO = {"saldos": [linha_saldo(MES_ANTERIOR, 990, 51)], "vinculos": []}
+
+
+def test_conta_a_parcela_que_bate_e_o_condominio_repetido():
+    antes = registro(**{**MARCO, "vinculos": [linha_vinculo("c3", "condominio", -300, MES_ANTERIOR)]})
     soltos = [linha_solta("ok", -950, MES), linha_solta("longe", -960, MES),
-              linha_solta("cond", D("-300.50"), MES), linha_solta("velho", -300, MES_ANTERIOR),
-              linha_solta("maio", -950, maio)]
+              linha_solta("cond", D("-300.50"), MES), linha_solta("velho", -300, MES_ANTERIOR)]
     q = montar(antes, soltos)
-    assert [(s.lancamento_id, s.papel, s.valor) for s in q.sugestoes] == [
-        ("ok", "parcela", 950), ("cond", "condominio", D("300.50"))]
+    assert contados(antes, soltos) == [("cond", "condominio"), ("ok", "parcela")]
+    assert (q.saldo.valor, q.saldo.confianca, q.quitacao.restantes.valor) == (50_000, "estimativa", 50)
+    assert (q.custo.valor, q.mes_do_custo) == (D("1250.50"), date(2030, 4, 1))
+    (_,), sobra = qd.com_pagamentos_novos([antes], soltos, IPCA)
+    assert [t["id"] for t in sobra] == ["velho", "longe"]
+    assert (len(antes.saldos), len(antes.vinculos)) == (1, 1)  # o que veio do banco não muda
 
 
-def test_ipca_negativo_tambem_sugere():
+def test_meses_seguidos_contam_em_cadeia_em_qualquer_ordem():
+    # maio: 1.000 x 1,005 x 1,005 = 1.010,03; com 5% de desconto, 959,53
+    ipca = {**IPCA, date(2030, 3, 1): D("0.5")}
+    soltos = [linha_solta("maio", D("-959.53"), MAIO), linha_solta("abril", -950, MES)]
+    antes = registro(**MARCO)
+    assert contados(antes, soltos, ipca) == [("abril", "parcela"), ("maio", "parcela")]
+    q = montar(antes, soltos, ipca, hoje=date(2030, 5, 20))
+    assert (q.quitacao.restantes.valor, q.parcelas_ligadas) == (49, (2, D("1909.53")))
+    assert q.saldo.data == MAIO
+
+
+def test_ipca_negativo_tambem_conta():
     # 990 x 0,995 x 1,005 = 989,98; com 5% de desconto, 940,48
-    antes = registro(saldos=[linha_saldo(MES_ANTERIOR, 990, 51)], vinculos=[])
-    q = montar(antes, [linha_solta("ok", D("-940.48"), MES)], ipca={date(2030, 2, 1): D("-0.5")})
-    assert [s.lancamento_id for s in q.sugestoes] == ["ok"]
+    assert contados(registro(**MARCO), [linha_solta("ok", D("-940.48"), MES)],
+                    {date(2030, 2, 1): D("-0.5")}) == [("ok", "parcela")]
 
 
-def test_sem_ipca_ou_com_outro_indice_nao_sugere():
-    antes = registro(saldos=[linha_saldo(MES_ANTERIOR, 990, 51)], vinculos=[])
-    soltos = [linha_solta("ok", -950, MES)]
-    assert montar(antes, soltos, ipca={}).sugestoes == ()
-    outro = replace(antes, dividas=[{**DIVIDA, "index_code": "INCC"}])
-    assert montar(outro, soltos).sugestoes == ()
+def test_sem_ipca_ou_com_outro_indice_nao_adivinha():
+    antes, soltos = registro(**MARCO), [linha_solta("ok", -950, MES)]
+    assert contados(antes, soltos, {}) == []
+    assert contados(replace(antes, dividas=[{**DIVIDA, "index_code": "INCC"}]), soltos) == []
+
+
+def test_a_descricao_de_sempre_conta_mesmo_com_outro_valor():
+    """O valor pago manda: 900 com 5% de desconto é parcela cheia de 947,37."""
+    antes = registro(**{**MARCO, "vinculos": [
+        linha_vinculo("p3", "parcela", -940, MES_ANTERIOR, "[Financiamento] Lote Exemplo 03/2030")]})
+    pago = linha_solta("p", -900, MES, "LOTE EXEMPLO 04/2030")
+    assert contados(antes, [pago]) == [("p", "parcela")]
+    q = montar(antes, [pago])
+    assert (q.saldo.confianca, q.quitacao.restantes.valor) == ("estimativa", 50)
+    assert abs(q.saldo.valor - D("47368.50")) < 1
+
+
+@pytest.mark.parametrize("descricao, valor", [
+    ("Lote Exemplo", -400),      # valor longe demais do último
+    ("Outra Coisa", -900),       # descrição nunca ligada
+    ("Pagamento Boleto", -900),  # descrição que qualquer conta tem
+])
+def test_descricao_parecida_nao_basta(descricao, valor):
+    antes = registro(**{**MARCO, "vinculos": [
+        linha_vinculo("p3", "parcela", -940, MES_ANTERIOR, "Lote Exemplo"),
+        linha_vinculo("p2", "parcela", -940, date(2030, 2, 10), "Pagamento Boleto")]})
+    assert contados(antes, [linha_solta("x", valor, MES, descricao)]) == []
+
+
+def test_mesma_descricao_separa_parcela_de_condominio_pelo_valor():
+    antes = registro(**{**MARCO, "vinculos": [
+        linha_vinculo("p3", "parcela", -940, MES_ANTERIOR, "Lote Exemplo"),
+        linha_vinculo("c3", "condominio", -300, MES_ANTERIOR, "Lote Exemplo")]})
+    soltos = [linha_solta("a", -330, MES, "Lote Exemplo"), linha_solta("b", -930, MES, "Lote Exemplo")]
+    assert contados(antes, soltos) == [("a", "condominio"), ("b", "parcela")]
+
+
+def test_um_lancamento_conta_num_imovel_so_e_nao_duas_vezes_no_mes():
+    um = registro(**MARCO)
+    outro = replace(um, imovel={**um.imovel, "id": "im2"})
+    soltos = [linha_solta("a", -950, MES)]
+    regs, sobra = qd.com_pagamentos_novos([um, outro], soltos, IPCA)
+    assert ([len(r.vinculos) for r in regs], sobra) == ([1, 0], [])
+    assert contados(um, [*soltos, linha_solta("b", -950, MES)]) == [("a", "parcela")]
+
+
+# ── valor de mercado pelos anúncios do mesmo condomínio ──────────────────────
+
+def _faixa(ofertas, avaliacao=AVALIACAO, hoje=HOJE):
+    q = montar(registro(ofertas=ofertas, avaliacao=avaliacao), hoje=hoje)
+    return q.valor.baixo.valor, q.valor.alto.valor
+
+
+PROPRIOS = [linha_oferta("proprio:1", "Lote Exemplo", 63_000, 300),
+            linha_oferta("proprio:2", "Lote Exemplo", 50_000, 200, seen_on=date(2030, 4, 14))]
+
+
+def test_anuncios_mais_novos_do_condominio_dao_a_faixa_pela_area():
+    q = montar(registro(ofertas=PROPRIOS))
+    assert (q.valor.baixo.valor, q.valor.alto.valor) == (63_000, 75_000)  # 210 e 250 por m² x 300
+    assert (q.valor.baixo.confianca, q.valor.baixo.data) == ("estimativa", date(2030, 4, 15))
+    assert "2 anúncios do mesmo condomínio" in q.avaliacao_nota
+    assert _faixa(PROPRIOS, avaliacao=None) == (63_000, 75_000)
+
+
+@pytest.mark.parametrize("troca", [
+    {"item_key": "similar:a:1"}, {"confidence": "estimativa"}, {"area_m2": None},
+    {"seen_on": date(2029, 1, 1)}, {"seen_on": date(2030, 3, 31)}])
+def test_anuncio_que_nao_serve_nao_muda_a_faixa(troca):
+    assert _faixa([{**PROPRIOS[0], **troca}]) == (60_000, 70_000)
+
+
+def test_corretor_vale_mais_que_anuncio_ate_vencer():
+    corretor = {**AVALIACAO, "source_type": "corretor"}
+    assert _faixa(PROPRIOS, corretor) == (60_000, 70_000)
+    assert _faixa(PROPRIOS, {**corretor, "valued_on": date(2029, 1, 1)}) == (63_000, 75_000)
+
+
+def test_preco_e_data_da_compra():
+    q = montar(financiado(imovel={"acquired_on": date(2023, 5, 20)}))
+    assert (q.preco_de_compra, q.comprado_em) == (40_000, date(2023, 5, 20))
+    q = montar()
+    assert (q.preco_de_compra, q.comprado_em) == (None, None)
 
 
 # ── taxa sobre o preço de compra corrigido ───────────────────────────────────

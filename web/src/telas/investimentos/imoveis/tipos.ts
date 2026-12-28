@@ -13,15 +13,6 @@ export interface Numero {
   aviso: string | null
 }
 
-export interface Sugestao {
-  lancamento_id: string
-  papel: string
-  rotulo: string
-  data: string
-  descricao: string | null
-  valor: number
-}
-
 export type ChaveParte = "divida" | "taxa" | "liquido" | "coberto" | "descoberto" | "patrimonio" | "custo"
 /** Fatia de um valor. A API manda o percentual pronto; a cor sai da chave. */
 export interface Parte { chave: ChaveParte; rotulo: string; valor: number; pct: number }
@@ -75,6 +66,8 @@ export interface Imovel {
   nome: string
   tipo: string
   area_m2: number | null
+  /** Nula sem preço nem data no cadastro. */
+  compra: { preco: number | null; data: string | null } | null
   tem_divida: boolean
   liquido: NumeroComDetalhes
   /** Vazia quando falta algum dado: sem ele não há divisão a mostrar. */
@@ -96,20 +89,10 @@ export interface Imovel {
   /** Só as parcelas ligadas a este imóvel. */
   ja_pago: { parcelas: number; valor: number } | null
   custo_partes: { chave: Papel; nome: string; valor: number }[]
-  sugestoes: Sugestao[]
 }
-
-export interface Pagamento { id: string; data: string; descricao: string | null; valor: number }
-export interface Opcao { valor: string; rotulo: string }
 
 export interface ImoveisDividas {
   aviso: string
   avisos: string[]
   imoveis: Imovel[]
-  gravacao_desligada: string | null
-  pagamentos: Pagamento[]
-  fontes: Opcao[]
-  papeis: Opcao[]
 }
-
-export interface RespostaImovel { ok: boolean; mensagem: string; pode_aceitar: boolean }

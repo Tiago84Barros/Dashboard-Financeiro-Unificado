@@ -5,8 +5,10 @@ cada conta, de que mês ela é e com que fonte e confiança.
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -28,6 +30,11 @@ PREFIXO_DO_CONDOMINIO = "proprio:"
 PAPEIS = ("parcela", "condominio", "iptu", "manutencao")
 _FALTA_DO_PAPEL = {"parcela": "parcela do mês", "condominio": "condomínio do mês",
                    "iptu": "IPTU do mês", "manutencao": "manutenção do mês"}
+#: Quanto o valor pode variar de um mês para o outro, se a descrição é a de sempre.
+VARIACAO_CONHECIDA = Decimal("0.30")
+#: Palavras que qualquer pagamento tem: sozinhas, não dizem de quem ele é.
+_GENERICAS = frozenset("boleto conta condominio da de debito do doc em automatico pagamento pagto "
+                       "parcela pix ted titulo transferencia".split())
 
 
 @dataclass(frozen=True)
@@ -39,15 +46,6 @@ class RegistroImovel:
     saldos: Sequence[Linha] = ()
     vinculos: Sequence[Linha] = ()
     ofertas: Sequence[Linha] = ()
-
-
-@dataclass(frozen=True)
-class Sugestao:
-    lancamento_id: str
-    papel: str
-    data: date
-    descricao: str
-    valor: Decimal
 
 
 @dataclass(frozen=True)
@@ -79,7 +77,7 @@ class ParcelasDoAno:
 
 @dataclass(frozen=True)
 class Anuncio:
-    """Um lote à venda. ``preco`` é o pedido, não o de venda: não entra em conta nenhuma."""
+    """Um lote à venda. ``preco`` é o pedido, não o de venda."""
     chave: str
     nome: str
     proprio: bool
@@ -120,8 +118,9 @@ class Quadro:
     #: Sobre o que a taxa incide, e se o dado usado nela venceu.
     taxa_base: str = TAXA_SOBRE_MERCADO
     atualidade_taxa: im.Atualidade = "atual"
-    sugestoes: tuple[Sugestao, ...] = ()
-    #: Lotes à venda: só para comparar. Nenhum número acima sai daqui.
+    preco_de_compra: Decimal | None = None
+    comprado_em: date | None = None
+    #: Lotes à venda. Os do mesmo condomínio podem dar o valor de mercado; os parecidos, nunca.
     anuncios: tuple[Anuncio, ...] = ()
     #: As fatias na ponta mais alta da faixa, e as do custo do mês.
     partes_alto: tuple[im.ParteDoValor, ...] = ()
@@ -355,26 +354,78 @@ def _custo_do_mes(vinculos: Sequence[Linha], historico: Sequence[Saldo]
                         else im.virou_patrimonio(anterior, do_mes))
 
 
-def _sugestoes(vinculos: Sequence[Linha], soltos: Sequence[Linha], historico: Sequence[Saldo],
-               condicoes: Condicoes | None, ipca: Mapping[date, Decimal]) -> tuple[Sugestao, ...]:
-    """Lançamentos que batem pelo valor: a descrição do banco pode ser genérica."""
-    achados: list[Sugestao] = []
-    condominio = max((v for v in vinculos if v["role"] == "condominio"),
+def _descricao(linha: Linha) -> str:
+    """A descrição sem acento, número, marca entre colchetes nem palavra genérica."""
+    texto = unicodedata.normalize("NFKD", linha.get("description") or "")
+    texto = "".join(c for c in texto if not unicodedata.combining(c)).casefold()
+    palavras = re.findall(r"[a-z]+", re.sub(r"\[[^\]]*\]", " ", texto))
+    return "" if set(palavras) <= _GENERICAS else " ".join(palavras)
+
+
+def _conhecido(lancamento: Linha, vinculos: Sequence[Linha], papel: str) -> bool:
+    """Tem a descrição de um pagamento já ligado e valor próximo do último desse tipo."""
+    meus = [v for v in vinculos if v["role"] == papel and Decimal(v["amount"]) < 0]
+    descricao = _descricao(lancamento)
+    if not descricao or descricao not in {_descricao(v) for v in meus}:
+        return False
+    ultimo = Decimal(max(meus, key=lambda v: v["due_date"])["amount"])
+    return abs(Decimal(lancamento["amount"]) - ultimo) <= abs(ultimo) * VARIACAO_CONHECIDA
+
+
+def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
+                   ipca: Mapping[date, Decimal]) -> RegistroImovel | None:
+    """O registro com o pagamento dentro, ou ``None`` se ele não é deste imóvel."""
+    def ligado(papel: str) -> list[Linha]:
+        return [*registro.vinculos, {
+            "asset_id": registro.imovel["id"], "transaction_id": lancamento["id"], "role": papel,
+            "amount": lancamento["amount"], "due_date": lancamento["due_date"],
+            "description": lancamento["description"], "automatico": True}]
+
+    divida, _ = divida_do_imovel(registro.dividas)
+    if divida is not None:
+        condicoes = condicoes_da_divida(divida)
+        r = im.registrar_pagamento(
+            historico_da_divida(registro.saldos, divida["id"]), pagamento_do_lancamento(lancamento),
+            condicoes, indices_do_contrato(condicoes, ipca))
+        novo = r.proposta
+        # O pago manda: valor fora do esperado, mas do pagamento de sempre, também baixa.
+        if novo is not None and novo.saldo_cheio.valor is not None and (
+                r.saldo_liberado is not None or _conhecido(lancamento, registro.vinculos, "parcela")):
+            return replace(registro, vinculos=ligado("parcela"), saldos=[*registro.saldos, {
+                "debt_id": divida["id"], "reference_date": novo.referencia,
+                "installment_full": novo.parcela_cheia.valor,
+                "installments_left": novo.restantes.valor, "balance_full": novo.saldo_cheio.valor,
+                "method": "calculo", "source_note": None, "confidence": "estimativa",
+                "transaction_id": lancamento["id"]}])
+    condominio = max((v for v in registro.vinculos if v["role"] == "condominio"),
                      key=lambda v: v["due_date"], default=None)
-    for t in soltos:
-        pagamento = pagamento_do_lancamento(t)
-        pago, em = pagamento.pago.valor, pagamento.vencimento
-        papel = None
-        if condicoes is not None and im.registrar_pagamento(
-                historico, pagamento, condicoes,
-                indices_do_contrato(condicoes, ipca)).saldo_liberado is not None:
-            papel = "parcela"
-        elif (condominio is not None and _mes(em) > _mes(condominio["due_date"])
-              and abs(pago + Decimal(condominio["amount"])) <= im.TOLERANCIA_PARCELA):
-            papel = "condominio"
-        if papel:
-            achados.append(Sugestao(pagamento.lancamento_id, papel, em, t["description"] or "", pago))
-    return tuple(achados)
+    if (condominio is not None and _mes(lancamento["due_date"]) > _mes(condominio["due_date"])
+            and (abs(Decimal(lancamento["amount"]) - Decimal(condominio["amount"]))
+                 <= im.TOLERANCIA_PARCELA
+                 or _conhecido(lancamento, registro.vinculos, "condominio"))):
+        return replace(registro, vinculos=ligado("condominio"))
+    return None
+
+
+def com_pagamentos_novos(registros: Sequence[RegistroImovel], soltos: Sequence[Linha],
+                         ipca: Mapping[date, Decimal]
+                         ) -> tuple[list[RegistroImovel], list[Linha]]:
+    """Os imóveis com os pagamentos novos já contados, e o que sobrou sem dono.
+
+    Nada é gravado: a cada leitura a conta sai de novo dos lançamentos. Vai do mais
+    antigo ao mais novo, porque cada parcela parte do saldo da anterior. Um
+    lançamento conta uma vez só, num imóvel só.
+    """
+    atuais, sobra = list(registros), []
+    for t in sorted(soltos, key=lambda t: (t["due_date"], str(t["id"]))):
+        for i, registro in enumerate(atuais):
+            novo = _com_pagamento(registro, t, ipca)
+            if novo is not None:
+                atuais[i] = novo
+                break
+        else:
+            sobra.append(t)
+    return atuais, sobra
 
 
 def _positivo(valor: Any, fonte: str, confianca: str | None, nome: str) -> Dado:
@@ -426,8 +477,36 @@ def faixa_do_m2(lista: Sequence[Anuncio]) -> tuple[Decimal, Decimal] | None:
     return (min(precos), max(precos)) if precos else None
 
 
-def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
-                  ipca: Mapping[date, Decimal], hoje: date) -> Quadro:
+def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[Anuncio],
+                      hoje: date) -> tuple[Faixa, date | None, str | None]:
+    """Faixa, data e nota do valor de mercado.
+
+    Os anúncios lidos do mesmo condomínio dão a faixa quando são tão novos quanto a
+    última avaliação por anúncio, ou quando não há avaliação que ainda valha. Laudo,
+    corretor e valor informado pelo dono valem mais que anúncio enquanto não vencem.
+    """
+    area = imovel["area_m2"]
+    meus = [a for a in lista if a.proprio and a.confianca == "fato" and a.atualidade == "atual"
+            and (a.preco_m2 is not None or not area)]
+    visto_em = max((a.visto_em for a in meus), default=None)
+    gravada = None if avaliacao is None else avaliacao["valued_on"]
+    vale = visto_em is not None and (
+        gravada is None or im.atualidade_da_avaliacao(gravada, hoje) == "desatualizado"
+        or (avaliacao["source_type"] == "anuncio" and visto_em >= gravada))
+    if not vale:
+        return (_faixa_da_avaliacao(avaliacao), gravada,
+                None if avaliacao is None else avaliacao["source_note"])
+    precos = [(a.preco_m2 * area).quantize(Decimal("0.01")) if area else a.preco for a in meus]
+    # Preço pedido é fato do anúncio; como valor deste imóvel, é estimativa.
+    baixo, alto = (Dado(p, visto_em, FONTE_AVALIACAO["anuncio"], "estimativa")
+                   for p in (min(precos), max(precos)))
+    return Faixa(baixo, alto), visto_em, (
+        f"Menor e maior preço pedido em {len(meus)} anúncio{'s' if len(meus) > 1 else ''} "
+        "do mesmo condomínio.")
+
+
+def montar_quadro(registro: RegistroImovel, hoje: date) -> Quadro:
+    """``registro`` já vem com os pagamentos novos (ver ``com_pagamentos_novos``)."""
     imovel, avaliacao = registro.imovel, registro.avaliacao
     divida, falta = divida_do_imovel(registro.dividas)
     condicoes = None if divida is None else condicoes_da_divida(divida)
@@ -435,13 +514,13 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
     ultimo = ultimo_saldo(historico)
     saldo = Dado.ausente(falta or "saldo devedor") if ultimo is None else ultimo.saldo_cheio
     desconto = Dado.ausente(falta) if condicoes is None else condicoes.desconto_pct
-    valor = _faixa_da_avaliacao(avaliacao)
+    a_venda = anuncios(registro.ofertas, hoje)
+    valor, avaliado_em, nota = _valor_de_mercado(imovel, avaliacao, a_venda, hoje)
     taxa, taxa_base, parcela_em = _taxa(imovel, divida, valor, historico)
     mes, custo, patrimonio = _custo_do_mes(registro.vinculos, historico)
     quitada = saldo.valor == 0  # dívida paga não vence com o tempo
     pagos, sem_registro = _pagos(registro.vinculos, historico, quitada, hoje)
-    atualidade_avaliacao = im.atualidade_da_avaliacao(
-        None if avaliacao is None else avaliacao["valued_on"], hoje)
+    atualidade_avaliacao = im.atualidade_da_avaliacao(avaliado_em, hoje)
     if taxa_base == TAXA_SOBRE_MERCADO:
         atualidade_taxa = atualidade_avaliacao
     else:
@@ -450,7 +529,8 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
     return Quadro(
         id=str(imovel["id"]), nome=imovel["name"], tipo=imovel["kind"],
         area_m2=imovel["area_m2"], valor=valor,
-        avaliacao_nota=None if avaliacao is None else avaliacao["source_note"],
+        avaliacao_nota=nota, preco_de_compra=imovel["purchase_price"] or None,
+        comprado_em=imovel["acquired_on"],
         saldo=saldo, saldo_com_desconto=im.saldo_com_desconto(saldo, desconto), taxa=taxa,
         liquido=im.liquido_estimado(valor, taxa, saldo),
         partes=im.partes_do_valor(valor.baixo, taxa.baixo, saldo),
@@ -467,5 +547,4 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
             None if ultimo is None else ultimo.referencia, hoje),
         tem_divida=divida is not None, ultimo=ultimo,
         taxa_base=taxa_base, atualidade_taxa=atualidade_taxa,
-        anuncios=anuncios(registro.ofertas, hoje),
-        sugestoes=_sugestoes(registro.vinculos, soltos, historico, condicoes, ipca))
+        anuncios=a_venda)

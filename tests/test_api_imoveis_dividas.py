@@ -1,19 +1,22 @@
-"""API do bloco "Imóveis e dívidas": payload, token, recusas e falhas.
+"""API do bloco "Imóveis e dívidas": payload, só leitura e falhas.
 
 Os testes com PostgreSQL pulam sem ``APP4_USERS_TEST_DATABASE_URL``.
 """
 import os
 from datetime import date
 from decimal import Decimal as D
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from api import identidade
 from api import imoveis_dividas_payload as tela
 from api.main import app
 from api.seguranca_escrita import CABECALHO, TOKEN
+from api.telas import imoveis_dividas as rota
 from core import imoveis_dividas_banco as banco
 from core import imoveis_dividas_quadro as qd
 from core.config import settings
@@ -34,17 +37,7 @@ from tests.lote_exemplo import (
     semear,
 )
 
-DONO, IMOVEL, PAGAMENTO = (str(uuid4()) for _ in range(3))
-BASE = "/api/configuracoes/imoveis-dividas"
-COM_TOKEN = {CABECALHO: TOKEN}
-CORPOS = {
-    "gasto": {"imovel_id": IMOVEL, "lancamento_id": PAGAMENTO, "papel": "condominio"},
-    "parcela": {"imovel_id": IMOVEL, "lancamento_id": PAGAMENTO},
-    "saldo": {"imovel_id": IMOVEL, "em": "2030-04-10", "saldo": 50000, "da_construtora": True},
-    "valor": {"imovel_id": IMOVEL, "em": "2030-04-10", "baixo": 60000, "alto": 70000,
-              "fonte": "corretor"}}
-GRAVADORES = {"gasto": "confirmar_gasto", "parcela": "confirmar_parcela", "saldo": "informar_saldo",
-              "valor": "informar_valor"}
+DONO = str(uuid4())
 
 
 @pytest.fixture
@@ -92,7 +85,17 @@ def test_payload_do_lote_exemplo(cliente, monkeypatch):
     assert [p["valor"] for p in alto["partes"]] == [50_000, 3_500, 16_500]
     assert [(p["chave"], p["valor"], p["pct"]) for p in imovel["destino"]] == [
         ("patrimonio", 490, 39.2), ("custo", 760, 60.8)]
-    assert (corpo["aviso"], corpo["avisos"]) == (tela.AVISO, [])
+    assert (corpo["aviso"], corpo["avisos"], imovel["compra"]) == (tela.AVISO, [], None)
+    assert set(corpo) == {"aviso", "avisos", "imoveis"}
+
+
+@pytest.mark.parametrize("preco, data, esperado", [
+    (D(40_000), date(2023, 5, 20), {"preco": 40_000, "data": "2023-05-20"}),
+    (D(40_000), None, {"preco": 40_000, "data": None}),
+    (None, date(2023, 5, 20), {"preco": None, "data": "2023-05-20"})])
+def test_preco_e_data_da_compra(cliente, monkeypatch, preco, data, esperado):
+    reg = financiado(imovel={"purchase_price": preco, "acquired_on": data})
+    assert ler(monkeypatch, reg)["imoveis"][0]["compra"] == esperado
 
 
 def test_quitacao_e_pagamentos_por_mes(cliente, monkeypatch):
@@ -150,20 +153,19 @@ def test_vencido_negativo_e_faltando(cliente, monkeypatch):
         assert v["falta"].startswith("Falta: ")
 
 
-def test_sugestao_e_ipca_fora_do_ar(cliente, monkeypatch):
+def test_parcela_nova_conta_sozinha_e_ipca_fora_do_ar_e_dito(cliente, monkeypatch):
     antes = registro(saldos=[linha_saldo(MES_ANTERIOR, 990, 51)], vinculos=[])
-    soltos = [linha_solta(PAGAMENTO, -950, MES)]
+    soltos = [linha_solta("p", -950, MES)]
     corpo = ler(monkeypatch, antes, soltos)
-    assert corpo["imoveis"][0]["sugestoes"] == [
-        {"lancamento_id": PAGAMENTO, "papel": "parcela", "rotulo": "Parcela", "data": "2030-04-10",
-         "descricao": "Pagamento", "valor": 950}]
-    assert corpo["pagamentos"][0]["valor"] == 950
+    assert por_rotulo(corpo)["Saldo devedor"]["baixo"] == 50_000
+    assert corpo["imoveis"][0]["ja_pago"] == {"parcelas": 1, "valor": 950}
 
     def quebra():
         raise RuntimeError("segredo")
     monkeypatch.setattr(banco, "ipca_mensal", quebra)
     corpo = ler(monkeypatch, antes, soltos)
-    assert corpo["imoveis"][0]["sugestoes"] == [] and corpo["avisos"] == [tela.AVISO_SEM_IPCA]
+    assert por_rotulo(corpo)["Saldo devedor"]["baixo"] == 50_490
+    assert corpo["avisos"] == [tela.AVISO_SEM_IPCA]
 
 
 def test_sem_imovel_e_mock_devolvem_lista_vazia(cliente, monkeypatch):
@@ -171,8 +173,7 @@ def test_sem_imovel_e_mock_devolvem_lista_vazia(cliente, monkeypatch):
     assert cliente.get("/api/imoveis-dividas").json()["imoveis"] == []
     monkeypatch.setattr(settings, "MOCK_MODE", True)
     monkeypatch.setattr(banco, "ler_registros", None)
-    corpo = cliente.get("/api/imoveis-dividas").json()
-    assert (corpo["imoveis"], corpo["gravacao_desligada"]) == ([], tela.MSG_MOCK)
+    assert cliente.get("/api/imoveis-dividas").json()["imoveis"] == []
 
 
 def test_falha_de_leitura_vira_503_sem_vazar(cliente, monkeypatch):
@@ -185,50 +186,15 @@ def test_falha_de_leitura_vira_503_sem_vazar(cliente, monkeypatch):
     assert cliente.get("/api/imoveis-dividas").status_code == 503
 
 
-def test_sem_dono_nao_le_nem_grava(cliente, monkeypatch):
+def test_sem_dono_nao_le(cliente, monkeypatch):
     monkeypatch.setattr(settings, "OWNER_USER_ID", "")
     assert cliente.get("/api/imoveis-dividas").status_code == 503
-    r = cliente.post(f"{BASE}/gasto", json=CORPOS["gasto"], headers=COM_TOKEN)
-    assert r.status_code == 503
 
 
-@pytest.mark.parametrize("rota", CORPOS)
-def test_gravacao_exige_token_e_usa_o_dono(cliente, monkeypatch, rota):
-    chamadas = []
-
-    def gravar(engine, user_id, imovel_id, *a, **k):
-        chamadas.append((user_id, imovel_id))
-        return banco.Gravacao(True, "Gravado.")
-    monkeypatch.setattr(banco, GRAVADORES[rota], gravar)
-    url, corpo = f"{BASE}/{rota}", CORPOS[rota]
-    assert cliente.post(url, json=corpo).status_code == 403
-    assert cliente.post(url, json={**corpo, "user_id": DONO}, headers=COM_TOKEN).status_code == 422
-    assert cliente.post(url, json={**corpo, "imovel_id": "x"}, headers=COM_TOKEN).status_code == 422
-    assert chamadas == []
-    r = cliente.post(url, json=corpo, headers=COM_TOKEN)
-    assert r.json() == {"ok": True, "mensagem": "Gravado.", "pode_aceitar": False}
-    assert chamadas == [(DONO, IMOVEL)]
-    monkeypatch.setattr(settings, "MOCK_MODE", True)
-    assert cliente.post(url, json=corpo, headers=COM_TOKEN).json()["mensagem"] == tela.MSG_MOCK
-    assert len(chamadas) == 1
-
-
-@pytest.mark.parametrize(("erro", "mensagem"), [
-    (banco.Recusa("Imóvel não encontrado."), "Imóvel não encontrado."),
-    (RuntimeError("INSERT segredo"), tela.MSG_FALHA)])
-def test_recusa_vai_a_tela_e_erro_de_banco_nao(cliente, monkeypatch, erro, mensagem):
-    def quebra(*a, **k):
-        raise erro
-    monkeypatch.setattr(banco, "confirmar_gasto", quebra)
-    r = cliente.post(f"{BASE}/gasto", json=CORPOS["gasto"], headers=COM_TOKEN)
-    assert r.json() == {"ok": False, "mensagem": mensagem, "pode_aceitar": False}
-
-
-def test_parcela_a_conferir_nao_e_sucesso(cliente, monkeypatch):
-    monkeypatch.setattr(banco, "confirmar_parcela",
-                        lambda *a, **k: banco.Gravacao(False, "Conferir parcela: x.", True))
-    r = cliente.post(f"{BASE}/parcela", json=CORPOS["parcela"], headers=COM_TOKEN)
-    assert r.json() == {"ok": False, "mensagem": "Conferir parcela: x.", "pode_aceitar": True}
+@pytest.mark.parametrize("acao", ["gasto", "parcela", "saldo", "valor"])
+def test_a_tela_nao_tem_rota_de_gravacao(cliente, acao):
+    r = cliente.post(f"/api/configuracoes/imoveis-dividas/{acao}", json={}, headers={CABECALHO: TOKEN})
+    assert r.status_code in (404, 405)
 
 
 def test_pela_api_com_banco_de_verdade(cliente, monkeypatch):
@@ -238,20 +204,22 @@ def test_pela_api_com_banco_de_verdade(cliente, monkeypatch):
     with banco_descartavel(url) as engine:
         ids, outro = semear(engine, user_id=DONO), semear(engine)
         monkeypatch.setattr(tela, "get_engine", lambda: engine)
-        p = lancar(engine, ids, -950, MES)
+        monkeypatch.setattr(rota, "date", SimpleNamespace(today=lambda: HOJE))
+        lancar(engine, outro, -950, MES)
 
-        def post(imovel):
-            return cliente.post(f"{BASE}/parcela", headers=COM_TOKEN,
-                                json={"imovel_id": imovel, "lancamento_id": p}).json()
-        assert not post(outro["a"])["ok"]
-        assert post(ids["a"])["mensagem"] == "Parcela confirmada e saldo atualizado."
-        assert "Nada mudou" in post(ids["a"])["mensagem"]
-        corpo = cliente.get("/api/imoveis-dividas").json()
-        assert [i["id"] for i in corpo["imoveis"]] == [ids["a"]]
-        assert por_rotulo(corpo)["Saldo devedor"]["baixo"] == 50_000
+        def saldo():
+            corpo = cliente.get("/api/imoveis-dividas").json()
+            assert [i["id"] for i in corpo["imoveis"]] == [ids["a"]]
+            return por_rotulo(corpo)["Saldo devedor"]["baixo"]
+        assert saldo() == 50_490  # a parcela do outro não conta
+        lancar(engine, ids, -950, MES)
+        assert (saldo(), saldo()) == (50_000, 50_000)
+        with engine.connect() as conn:  # ler não grava
+            assert conn.execute(text("SELECT (SELECT count(*) FROM transaction_asset_links), "
+                                     "(SELECT count(*) FROM debt_balance_snapshots)")).one() == (0, 2)
 
 
-def test_anuncios_comparam_por_m2_e_nao_mudam_a_estimativa(cliente, monkeypatch):
+def test_so_o_anuncio_do_mesmo_condominio_muda_o_valor(cliente, monkeypatch):
     antes = ler(monkeypatch, registro())["imoveis"][0]
     assert antes["anuncios"] is None
     ofertas = [
@@ -261,10 +229,13 @@ def test_anuncios_comparam_por_m2_e_nao_mudam_a_estimativa(cliente, monkeypatch)
         linha_oferta("similar:a:2", "Condomínio Modelo", 75_000, 300, seen_on=date(2029, 10, 1),
                      source_url="javascript:alert(1)"),
         linha_oferta("similar:b:3", "Condomínio Sem Área", 50_000, None)]
-    depois = ler(monkeypatch, registro(ofertas=ofertas))["imoveis"][0]
-    anuncios = depois.pop("anuncios")
-    antes.pop("anuncios")
-    assert depois == antes
+    parecidos = [o for o in ofertas if not o["item_key"].startswith("proprio")]
+    depois = ler(monkeypatch, registro(ofertas=parecidos))["imoveis"][0]
+    assert {**depois, "anuncios": None} == antes
+    corpo = ler(monkeypatch, registro(ofertas=ofertas))
+    valor, anuncios = por_rotulo(corpo)["Valor de mercado"], corpo["imoveis"][0]["anuncios"]
+    assert (valor["baixo"], "1 anúncio do mesmo condomínio" in valor["nota"]) == (60_000, True)
+    assert valor["alto"] in (None, 60_000)
     itens = anuncios["itens"]
     assert [(i["chave"], i["preco_m2"], i["largura"]) for i in itens] == [
         ("proprio:1", 200, 66.67), ("similar:a:2", 250, 83.33), ("similar:a:1", 300, 100),

@@ -378,7 +378,7 @@ SECOES_SEM_AFIRMACAO = ("Configurações",)
 #     ``market.income_statements``, tambem nao entra na nota.
 #   * Proventos Rico: o que a corretora informou pelo Open Finance
 #     (open_finance.proventos), que nenhum componente mede.
-#   * Imoveis e dividas: valores digitados a mao, que nao somam em nenhum numero
+#   * Imoveis e dividas: valores estimados do imovel, que nao somam em nenhum numero
 #     da carteira; cada um ja mostra o proprio grau de certeza, fonte e data.
 # Subaba nova entra aqui ou fica coberta pela nota, decidido no mesmo PR
 # (``tests/test_configuracoes_sincronizadas.py``).
