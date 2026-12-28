@@ -6,26 +6,25 @@ import { Cartao } from "@/kit/Cartao"
 import { Chat } from "@/kit/Chat"
 import { Secao } from "@/kit/Secao"
 import { areaM2 } from "@/lib/format"
-import { classeBotao, estiloBotao, estiloPrimario, estiloSuave } from "@/telas/configuracoes/estilos"
+import { estiloSuave } from "@/telas/configuracoes/estilos"
 import { useTravaGravacao } from "@/telas/controle_financeiro/useGravacaoLancamento"
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { buscarChatImoveis, buscarImoveis, enviarChatImoveis, limparChatImoveis } from "./api"
 import { FormularioPagamento, FormularioSaldo, FormularioValor, LinhaSugestao, type PropsFormulario } from "./Formularios"
+import { Secao as Quadro } from "./Graficos"
 import { PainelDoImovel } from "./PainelDoImovel"
 import type { ImoveisDividas as Dados, Imovel } from "./tipos"
 
 const TITULO = "Imóveis e dívidas"
 
-const FORMULARIOS: { id: string; rotulo: string; Tela: ComponentType<PropsFormulario>; soComDivida?: boolean }[] = [
-  { id: "pagamento", rotulo: "Confirmar outro pagamento", Tela: FormularioPagamento },
-  { id: "valor", rotulo: "Informar valor de mercado", Tela: FormularioValor },
-  { id: "saldo", rotulo: "Informar saldo devedor", Tela: FormularioSaldo, soComDivida: true },
+const FORMULARIOS: { rotulo: string; Tela: ComponentType<PropsFormulario>; soComDivida?: boolean }[] = [
+  { rotulo: "Pagamento do mês", Tela: FormularioPagamento },
+  { rotulo: "Nova faixa de mercado", Tela: FormularioValor },
+  { rotulo: "Novo saldo devedor", Tela: FormularioSaldo, soComDivida: true },
 ]
 
 function BlocoImovel({ imovel, dados, aoGravar }: { imovel: Imovel; dados: Dados; aoGravar: (m: string) => void }) {
-  const [aberto, setAberto] = useState<string | null>(null)
   const trava = useTravaGravacao()
-  const Aberto = FORMULARIOS.find((f) => f.id === aberto)?.Tela
   return (
     <article className="mt-4" aria-label={imovel.nome}>
       <h3 className="text-base font-semibold">{imovel.nome}</h3>
@@ -44,15 +43,17 @@ function BlocoImovel({ imovel, dados, aoGravar }: { imovel: Imovel; dados: Dados
                 ))}
               </ul>
             )}
-            <div className="mt-4 flex flex-wrap gap-2">
-              {FORMULARIOS.filter((f) => !f.soComDivida || imovel.tem_divida).map((f, i) => (
-                <button key={f.id} type="button" className={classeBotao} style={i === 0 ? estiloPrimario : estiloBotao} disabled={trava.ocupado}
-                        aria-expanded={aberto === f.id} onClick={() => setAberto(aberto === f.id ? null : f.id)}>
-                  {f.rotulo}
-                </button>
-              ))}
+            <div className="mt-5">
+              <Quadro titulo="Registrar">
+                <div className="grid items-start gap-4 lg:grid-cols-3">
+                  {FORMULARIOS.filter((f) => !f.soComDivida || imovel.tem_divida).map(({ rotulo, Tela }) => (
+                    <div key={rotulo} role="group" aria-label={rotulo} className="min-w-0">
+                      <Cartao titulo={rotulo}><Tela imovel={imovel} dados={dados} trava={trava} aoGravar={aoGravar} /></Cartao>
+                    </div>
+                  ))}
+                </div>
+              </Quadro>
             </div>
-            {Aberto && <Aberto imovel={imovel} dados={dados} trava={trava} aoGravar={aoGravar} />}
           </>
         )}
     </article>

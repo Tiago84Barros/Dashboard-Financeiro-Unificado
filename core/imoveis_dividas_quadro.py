@@ -70,6 +70,14 @@ class Quitacao:
 
 
 @dataclass(frozen=True)
+class ParcelasDoAno:
+    """Vencimentos do contrato num ano: quantos já pagos e quantos por vir."""
+    ano: int
+    pagas: int
+    restantes: int
+
+
+@dataclass(frozen=True)
 class Anuncio:
     """Um lote à venda. ``preco`` é o pedido, não o de venda: não entra em conta nenhuma."""
     chave: str
@@ -121,6 +129,11 @@ class Quadro:
     quitacao: Quitacao | None = None
     pagos: tuple[MesPago, ...] = ()
     sem_registro: Mapping[str, tuple[date, ...]] = field(default_factory=dict)
+    saldos: tuple[tuple[date, Decimal], ...] = ()
+    por_ano: tuple[ParcelasDoAno, ...] = ()
+    # Soma do que está ligado, não do contrato: parcela sem lançamento fica fora.
+    parcelas_ligadas: tuple[int, Decimal] | None = None
+    custo_por_papel: Mapping[str, Decimal] = field(default_factory=dict)
 
     @property
     def atualidade_liquido(self) -> im.Atualidade:
@@ -276,6 +289,51 @@ def _quitacao(divida: Linha | None, ultimo: Saldo | None, condicoes: Condicoes |
         caminho=im.caminho_ate_quitar(ultimo, condicoes.taxa_mensal_pct), indice=condicoes.indice)
 
 
+def _saldos_no_tempo(historico: Sequence[Saldo]) -> tuple[tuple[date, Decimal], ...]:
+    """Um ponto por data; na mesma data vale o gravado por último, como no saldo da tela."""
+    por_data: dict[date, Saldo] = {}
+    for s in historico:
+        por_data[s.referencia] = s
+    return tuple((em, por_data[em].saldo_cheio.valor) for em in sorted(por_data)
+                 if por_data[em].saldo_cheio.valor is not None)
+
+
+def _por_ano(quitacao: Quitacao | None, ultimo: Saldo | None) -> tuple[ParcelasDoAno, ...]:
+    """Uma parcela por mês, para trás e para a frente do último saldo.
+
+    É o calendário do contrato, não o dos lançamentos: parcela adiantada ou
+    atrasada continua no ano em que vence.
+    """
+    if quitacao is None or ultimo is None or quitacao.pagas is None or quitacao.quitada:
+        return ()
+    base = _mes(ultimo.referencia)
+    anos: dict[int, list[int]] = {}
+    for k in range(1 - quitacao.pagas, int(quitacao.restantes.valor) + 1):
+        anos.setdefault(im.somar_meses(base, k).year, [0, 0])[k > 0] += 1
+    return tuple(ParcelasDoAno(ano, *anos[ano]) for ano in sorted(anos))
+
+
+def _parcelas_ligadas(vinculos: Sequence[Linha], historico: Sequence[Saldo]
+                      ) -> tuple[int, Decimal] | None:
+    """Meses com parcela ligada e a soma paga; estorno inteiro não conta."""
+    mes_de = _regra_do_mes(historico)
+    meses: dict[date, Decimal] = {}
+    for v in vinculos:
+        if v["role"] == "parcela":
+            meses[mes_de(v)] = meses.get(mes_de(v), Decimal(0)) - Decimal(v["amount"])
+    pagos = [v for v in meses.values() if v]
+    return (len(pagos), sum(pagos, Decimal(0))) if pagos else None
+
+
+def _custo_por_papel(vinculos: Sequence[Linha], historico: Sequence[Saldo], mes: date | None
+                     ) -> Mapping[str, Decimal]:
+    """O custo do mês mostrado, aberto por tipo; tipo sem registro fica de fora."""
+    mes_de = _regra_do_mes(historico)
+    somas = {p: _soma([v for v in vinculos if v["role"] == p and mes_de(v) == mes], p).valor
+             for p in PAPEIS}
+    return {p: v for p, v in somas.items() if v}
+
+
 def _custo_do_mes(vinculos: Sequence[Linha], historico: Sequence[Saldo]
                   ) -> tuple[date | None, Dado, Dado]:
     """Mês mostrado, custo e quanto virou patrimônio."""
@@ -388,6 +446,7 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
         atualidade_taxa = atualidade_avaliacao
     else:
         atualidade_taxa = "atual" if quitada else im.atualidade_do_saldo(parcela_em, hoje)
+    quitacao = _quitacao(divida, ultimo, condicoes)
     return Quadro(
         id=str(imovel["id"]), nome=imovel["name"], tipo=imovel["kind"],
         area_m2=imovel["area_m2"], valor=valor,
@@ -397,7 +456,10 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
         partes=im.partes_do_valor(valor.baixo, taxa.baixo, saldo),
         partes_alto=im.partes_do_valor(valor.alto, taxa.alto, saldo),
         partes_custo=im.partes_do_custo(custo, patrimonio),
-        quitacao=_quitacao(divida, ultimo, condicoes), pagos=pagos, sem_registro=sem_registro,
+        quitacao=quitacao, pagos=pagos, sem_registro=sem_registro,
+        saldos=_saldos_no_tempo(historico), por_ano=_por_ano(quitacao, ultimo),
+        parcelas_ligadas=_parcelas_ligadas(registro.vinculos, historico),
+        custo_por_papel=_custo_por_papel(registro.vinculos, historico, mes),
         custo=custo, patrimonio=patrimonio,
         foi_custo=im.foi_custo(custo, patrimonio), mes_do_custo=mes,
         atualidade_avaliacao=atualidade_avaliacao,

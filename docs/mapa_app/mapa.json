@@ -1633,13 +1633,31 @@
         {
           "nome": "Imóveis e dívidas",
           "resumo": "O que o imóvel vale, o que falta pagar e quanto custa por mês",
-          "explicacao": "No alto, três cartões: quanto sobra na venda, saldo devedor e tempo para quitar. Embaixo, gráficos mostram a divisão do preço de venda, o caminho até a quitação e os pagamentos de cada mês, ao lado do valor de mercado e do custo do mês. Se houver anúncios gravados, um cartão compara o preço pedido por lotes parecidos. Cada número traz o grau de certeza, a fonte e a data. Sem imóvel cadastrado, a aba diz que não há nenhum. Se a leitura falhar, só esta aba mostra o erro. Um aviso fixo lembra que a aba mostra só os imóveis cadastrados aqui: estes valores não entram no total da carteira nem em outra conta do app, e não devem ser somados ao patrimônio. Esta aba só existe na versão web.",
+          "explicacao": "No alto, um cartão mostra um anel com as parcelas pagas e quatro números: saldo devedor, tempo para quitar, custo do mês e quanto sobra na venda. Embaixo, cada gráfico responde a uma pergunta: para onde vai o dinheiro, do que é feito o custo do mês, como a dívida cai, quantas parcelas há em cada ano, o que sobra se vender hoje e quanto foi pago por mês. Se houver anúncios gravados, um quadro compara o preço pedido por lotes parecidos. Em 'Registrar' ficam os formulários. O grau de certeza, a fonte e a data de cada número abrem em 'De onde vem'; o que falta e o que está velho aparecem sem abrir. Sem imóvel cadastrado, a aba diz que não há nenhum. Se a leitura falhar, só esta aba mostra o erro. Um aviso fixo lembra que a aba mostra só os imóveis cadastrados aqui: estes valores não entram no total da carteira nem em outra conta do app, e não devem ser somados ao patrimônio. Esta aba só existe na versão web.",
           "so_admin": false,
           "filhos": [
             {
-              "nome": "Valor, saldo devedor, taxa de venda, líquido e custo mensal",
-              "resumo": "Cinco números com selo de fonte e data",
-              "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. O líquido estimado vem em destaque, com o título 'Sobra para você, se vender'. Duas barras separam dívida, taxa de venda e o que sobra, uma no valor mais baixo da faixa e outra no mais alto. Se o valor não cobre a dívida e a taxa, a barra mostra quanto falta; se falta algum dado, ela não aparece. A taxa de venda de um imóvel com dívida e preço de compra incide sobre esse preço, corrigido na proporção das parcelas, e é um valor só. Sem dívida ou sem preço de compra, ela incide sobre o valor de mercado e sai em faixa. A tela diz qual base usou, e se falta um dado da conta a taxa aparece como 'faltando'. O líquido estimado sai nas duas pontas da faixa; ele desconta o saldo cheio, não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
+              "nome": "Resumo e 'Se vender hoje'",
+              "resumo": "Saldo devedor, valor de mercado, taxa de venda, líquido e custo mensal",
+              "explicacao": "O valor de mercado aparece em faixa. O saldo devedor é o cheio, com o saldo com desconto embaixo. O líquido estimado tem o título 'Sobra, se vender hoje'. As barras de 'Se vender hoje' põem na mesma régua o mercado, a dívida e a sobra, no mínimo e no máximo da faixa. Sobra negativa aparece com o sinal e em vermelho; se falta algum dado, as barras não aparecem. A conta de cada ponta, com a taxa, abre em 'Ver em números'. A taxa de venda de um imóvel com dívida e preço de compra incide sobre esse preço, corrigido na proporção das parcelas, e é um valor só. Sem dívida ou sem preço de compra, ela incide sobre o valor de mercado e sai em faixa. A tela diz qual base usou, e se falta um dado da conta a taxa aparece como 'faltando'. O líquido estimado sai nas duas pontas da faixa; ele desconta o saldo cheio, não desconta corretagem nem imposto e pode ficar negativo. O custo mensal separa o que virou patrimônio do que foi custo. Dado que falta aparece como 'faltando', nunca como zero. Avaliação com mais de 6 meses ou saldo com mais de 45 dias aparece como 'desatualizado'.",
+              "so_admin": false
+            },
+            {
+              "nome": "Para onde vai o dinheiro",
+              "resumo": "Parcelas já pagas e saldo que ainda falta",
+              "explicacao": "Uma barra compara a soma das parcelas ligadas ao imóvel com o saldo devedor. Se há parcela paga sem ligação, a tela diz quantas entraram na soma. A entrada não está registrada e não entra. Sem um dos dois valores, o quadro não aparece.",
+              "so_admin": false
+            },
+            {
+              "nome": "Custo do mês por tipo",
+              "resumo": "Parcela, condomínio, IPTU e manutenção do último mês",
+              "explicacao": "Uma rosca divide o custo do mês por tipo, com o valor de cada um e o total. Embaixo, uma linha diz quanto virou patrimônio e quanto foi custo. Se falta um gasto do mês, a rosca não aparece e o número diz o que falta.",
+              "so_admin": false
+            },
+            {
+              "nome": "Parcelas por ano",
+              "resumo": "Parcelas pagas e restantes em cada ano do contrato",
+              "explicacao": "É o calendário do contrato, uma parcela por mês para trás e para a frente do último saldo. Parcela adiantada ou atrasada continua no ano em que vence. Precisa do número de parcelas do contrato.",
               "so_admin": false
             },
             {
@@ -1649,31 +1667,31 @@
               "so_admin": false
             },
             {
-              "nome": "Tempo e caminho até a quitação",
-              "resumo": "Quanto falta para quitar e como a dívida cai mês a mês",
-              "explicacao": "O tempo sai das parcelas que faltam no último saldo, uma por mês, sem antecipar nem atrasar. O gráfico tem duas linhas: uma mantém a parcela de hoje; a outra soma só os juros do contrato e some se eles não foram informados. Nenhuma inclui a correção futura pelo índice, e a tela avisa. A barra de parcelas pagas precisa do total do contrato. Sem dívida, esta parte não aparece.",
+              "nome": "Saldo devedor no tempo",
+              "resumo": "Quanto a dívida já caiu, quanto falta e até quando",
+              "explicacao": "O tempo sai das parcelas que faltam no último saldo, uma por mês, sem antecipar nem atrasar. O gráfico junta os saldos registrados e a previsão com a parcela de hoje, num eixo de meses corridos. A tabela mostra também a previsão que soma só os juros do contrato, se eles foram informados. Nenhuma inclui a correção futura pelo índice, e a tela avisa. O anel de parcelas pagas precisa do total do contrato. Sem dívida, esta parte não aparece.",
               "so_admin": false
             },
             {
-              "nome": "Pagamentos por mês",
+              "nome": "Quanto você pagou por mês",
               "resumo": "Parcela, condomínio, IPTU e manutenção em até 12 meses",
-              "explicacao": "Soma só os pagamentos ligados ao imóvel. Mês sem pagamento ligado aparece como 'sem registro', nunca como zero: ele pode ter sido pago e não ligado. Ao lado, o custo do último mês é dividido entre o que virou patrimônio e o que foi custo. Cada gráfico tem a opção de ver os números em tabela.",
+              "explicacao": "Soma só os pagamentos ligados ao imóvel. Mês sem pagamento ligado aparece como 'sem registro', nunca como zero: ele pode ter sido pago e não ligado. Os números abrem em tabela.",
               "so_admin": false
             },
             {
-              "nome": "Confirmar pagamento",
+              "nome": "Registrar: pagamento do mês",
               "resumo": "Liga um pagamento já lançado à parcela ou ao condomínio",
               "explicacao": "O app sugere o pagamento com valor parecido com o esperado e você confirma. O valor pago manda. Diferença acima de R$ 1,00 pede para conferir a parcela e não grava sozinha. A multa por atraso conta como custo. O lançamento original não muda.",
               "so_admin": false
             },
             {
-              "nome": "Informar valor de mercado",
+              "nome": "Registrar: nova faixa de mercado",
               "resumo": "Digita a faixa de valor, a fonte e a data",
               "explicacao": "O valor é digitado à mão; o app não busca anúncio sozinho. Cada valor entra como registro novo, e os antigos ficam guardados.",
               "so_admin": false
             },
             {
-              "nome": "Informar saldo devedor",
+              "nome": "Registrar: novo saldo devedor",
               "resumo": "Digita o saldo que falta pagar",
               "explicacao": "Quando a construtora informa o saldo por escrito, ele substitui o calculado e passa a valer como fato. Os saldos antigos ficam guardados.",
               "so_admin": false

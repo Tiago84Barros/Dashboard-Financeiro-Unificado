@@ -45,7 +45,7 @@ export function Formulario({ ocupado, recado, botao, enviar, children, extra }: 
 }) {
   return (
     <form className="mt-3 grid gap-3" onSubmit={(e) => { e.preventDefault(); enviar() }}>
-      <fieldset disabled={ocupado} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</fieldset>
+      <fieldset disabled={ocupado} className="grid min-w-0 gap-3">{children}</fieldset>
       <RecadoDoEditor recado={recado} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={ocupado} className={classeBotao} style={estiloPrimario}>{botao}</button>

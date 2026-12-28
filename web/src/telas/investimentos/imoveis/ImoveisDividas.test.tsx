@@ -56,6 +56,10 @@ const imovel: Imovel = {
     meses: [{ mes: "2030-03-01", parcela: 940, condominio: null }, { mes: "2030-04-01", parcela: 950, condominio: 300 }],
     sem_registro: ["Condomínio: 03/2030"],
   },
+  saldos: [{ em: "2029-12-10", valor: 54_000 }, { em: "2030-04-10", valor: 50_000 }],
+  por_ano: [{ ano: 2029, pagas: 12, restantes: 0 }, { ano: 2030, pagas: 4, restantes: 8 }],
+  ja_pago: { parcelas: 80, valor: 75_000 },
+  custo_partes: [{ chave: "parcela", nome: "Parcela", valor: 950 }, { chave: "condominio", nome: "Condomínio", valor: 300 }],
   sugestoes: [{ lancamento_id: "p1", papel: "parcela", rotulo: "Parcela", data: "2030-04-10", descricao: "Boleto", valor: 950 }],
 }
 const dados = (troca: Partial<Dados> = {}, i: Partial<Imovel> = {}): Dados => ({
@@ -69,10 +73,12 @@ const ROTA = "/api/configuracoes/imoveis-dividas"
 const texto = (el: HTMLElement) => el.textContent?.replace(/\u00a0/g, " ")
 /** Leituras da aba, sem contar a busca do chat. */
 const leituras = () => buscar.mock.calls.filter(([url]) => !String(url).startsWith("/api/chat/")).length
-const abrir = async (botao: string) => {
+/** Os três formulários ficam abertos: cada teste olha só o seu. */
+const formulario = async (nome: string) => {
   render(<ImoveisDividas />)
-  fireEvent.click(await screen.findByRole("button", { name: botao }))
+  return within(await screen.findByRole("group", { name: nome }))
 }
+const secao = (nome: string | RegExp) => screen.getByRole("region", { name: nome })
 
 describe("ImoveisDividas", () => {
   beforeEach(() => {
@@ -84,28 +90,77 @@ describe("ImoveisDividas", () => {
     render(<ImoveisDividas />)
     expect(await screen.findByText("Aviso fixo.")).toBeInTheDocument()
     expect(texto(screen.getByRole("group", { name: "Líquido estimado" })))
-      .toMatch(/R\$ 7\.000,00 a R\$ 16\.500,00.*Não desconta corretagem/)
+      .toMatch(/Sobra, se vender hojeR\$ 7\.000 a R\$ 16\.500Estimativa.*Valor exato: R\$ 7\.000,00 a R\$ 16\.500,00.*Não desconta corretagem/)
     expect(texto(screen.getByRole("group", { name: "Saldo devedor" })))
-      .toMatch(/R\$ 50\.000,00Estimativa · calculado das parcelas · 10\/04\/2030.*R\$ 47\.500,00/)
+      .toMatch(/R\$ 50\.000R\$ 47\.500 com desconto para quitar.*Valor exato: R\$ 50\.000,00Estimativa · calculado das parcelas · 10\/04\/2030.*R\$ 47\.500,00/)
   })
 
   it("mostra tipo, área e a divisão do valor que veio da API", async () => {
     render(<ImoveisDividas />)
     expect(await screen.findByText("Terreno · 300 m²")).toBeInTheDocument()
-    const barra = screen.getByRole("img", { name: /^No valor mais baixo: Dívida, .*50\.000,00; Taxa de venda, .*; Sobra, .*7\.000,00$/ })
-    expect([...barra.children].map((e) => (e as HTMLElement).style.width)).toEqual(["83.33%", "5%", "11.67%"])
-    expect((barra.parentElement as HTMLElement).style.width).toBe("85.71%")
-    expect(screen.getByRole("img", { name: /^No valor mais alto: .*Sobra, .*16\.500,00$/ })).toBeInTheDocument()
+    const linhas = within(within(secao("Se vender hoje")).getByRole("table")).getAllByRole("row")
+    expect(linhas.map(texto)).toEqual([
+      "ContaNo valor mais baixoNo valor mais alto", "Preço de vendaR$ 60.000,00R$ 70.000,00", "DívidaR$ 50.000,00R$ 50.000,00",
+      "Taxa de vendaR$ 3.000,00R$ 3.500,00", "SobraR$ 7.000,00R$ 16.500,00",
+    ])
+  })
+
+  it("se vender hoje, põe mercado, dívida e sobra na mesma régua", async () => {
+    render(<ImoveisDividas />)
+    await screen.findByText("Aviso fixo.")
+    const barras = within(secao("Se vender hoje")).getAllByRole("listitem")
+    expect(barras.map(texto)).toEqual([
+      "Mercado, mínimoR$ 60.000", "Mercado, máximoR$ 70.000", "Saldo cheioR$ 50.000", "Saldo com descontoR$ 47.500",
+      "Sobra, mínimoR$ 7.000", "Sobra, máximoR$ 16.500",
+    ])
+    const largura = (li: HTMLElement) => parseFloat((li.querySelector("[aria-hidden] > span") as HTMLElement).style.width)
+    expect(largura(barras[1])).toBe(100)
+    expect(largura(barras[4])).toBeCloseTo(10)
+  })
+
+  it("sobra negativa aparece negativa e na cor de alerta", async () => {
+    buscar.mockResolvedValue(dados({}, { liquido: { ...imovel.liquido, baixo: -4_000, alto: 5_000 } }))
+    render(<ImoveisDividas />)
+    await screen.findByText("Aviso fixo.")
+    const barra = within(secao("Se vender hoje")).getByText("Sobra, mínimo").closest("li")!
+    expect(texto(barra)).toMatch(/-R\$ 4\.000|R\$ -4\.000/)
+    expect((barra.querySelector("[aria-hidden] > span") as HTMLElement).style.background).toBe("var(--cor-negativo)")
+  })
+
+  it("compara o que já foi pago com a dívida, sem fingir que a soma é completa", async () => {
+    render(<ImoveisDividas />)
+    expect(await screen.findByRole("img", { name: /^Para onde vai o dinheiro: Parcelas pagas, .*75\.000,00; Saldo devedor, .*50\.000,00$/ })).toBeInTheDocument()
+    expect(texto(secao("Para onde vai o dinheiro"))).toMatch(/Soma de 80 das 86 parcelas pagas.*A entrada não está registrada/)
+  })
+
+  it("abre o custo do mês por tipo, com o total", async () => {
+    render(<ImoveisDividas />)
+    await screen.findByText("Aviso fixo.")
+    expect(texto(secao("Custo mensal de 04/2030"))).toMatch(/ParcelaR\$ 950,00CondomínioR\$ 300,00Total no mêsR\$ 1\.250,00.*virou patrimônio R\$ 490,00; foi custo R\$ 760,00/)
+  })
+
+  it("custo incompleto não vira rosca", async () => {
+    buscar.mockResolvedValue(dados({}, { custo: { ...numero("Custo mensal de 04/2030", null, null, { falta: "Falta: condomínio." }), detalhes: [] } }))
+    render(<ImoveisDividas />)
+    expect(texto(await screen.findByRole("group", { name: "Custo mensal de 04/2030" }))).toMatch(/faltandoFalta: condomínio\./)
+    expect(screen.queryByRole("region", { name: "Custo mensal de 04/2030" })).not.toBeInTheDocument()
+  })
+
+  it("conta as parcelas de cada ano", async () => {
+    render(<ImoveisDividas />)
+    await screen.findByText("Aviso fixo.")
+    expect(texto(secao("Parcelas por ano"))).toMatch(/16 pagas · 8 restantes · termina em 06\/2031.*2029120203048/)
   })
 
   it("sem área nem divisão, não inventa nenhuma das duas", async () => {
     buscar.mockResolvedValue(dados({}, {
       area_m2: null, precos: [], anuncios: null, quitacao: null, destino: [], pagos: { series: [], meses: [], sem_registro: [] },
+      saldos: [], por_ano: [], ja_pago: null, custo_partes: [], liquido: { ...numero("Líquido estimado", null, null, { falta: "Falta: saldo." }), detalhes: [] },
     }))
     render(<ImoveisDividas />)
     expect(await screen.findByText("Terreno")).toBeInTheDocument()
     expect(screen.queryByRole("img")).not.toBeInTheDocument()
-    expect(screen.queryByText("Caminho até a quitação")).not.toBeInTheDocument()
+    expect(screen.queryByText("Saldo devedor no tempo")).not.toBeInTheDocument()
     expect(screen.queryByText(/Lotes parecidos à venda/)).not.toBeInTheDocument()
     expect(screen.queryByRole("group", { name: "Falta para quitar" })).not.toBeInTheDocument()
     expect(screen.getByRole("group", { name: "Valor de mercado" })).toBeInTheDocument()
@@ -128,10 +183,10 @@ describe("ImoveisDividas", () => {
     expect(texto(await screen.findByRole("group", { name: "Falta para quitar" })))
       .toMatch(/1 ano e 2 meses.*14 parcelas · última em 06\/2031/)
     expect(screen.getByRole("progressbar", { name: "Parcelas pagas" })).toHaveAttribute("aria-valuetext", "86 de 100 parcelas pagas")
-    expect(screen.getByRole("img", { name: /mês a mês até a quitação/ })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: /mês a mês, do primeiro registro até a quitação/ })).toBeInTheDocument()
     expect(screen.getByText(/sem a correção futura pelo IPCA/)).toBeInTheDocument()
     // A tabela pula os meses do meio e mostra o começo, dezembro e o fim.
-    const linhas = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(1)
+    const linhas = within(within(secao("Saldo devedor no tempo")).getByRole("table")).getAllByRole("row").slice(1)
     expect(linhas.map((l) => l.firstElementChild?.textContent)).toEqual(["04/2030", "12/2030", "06/2031"])
   })
 
@@ -141,33 +196,34 @@ describe("ImoveisDividas", () => {
     expect(within(await screen.findByRole("group", { name: "Falta para quitar" })).getByText(esperado)).toBeInTheDocument()
   })
 
-  it("dívida paga aparece como quitada, sem gráfico de caminho", async () => {
-    buscar.mockResolvedValue(dados({}, { quitacao: { ...imovel.quitacao!, baixo: 0, quitada: true, fim: null, caminho: [] } }))
+  it("dívida paga aparece como quitada, sem anel nem previsão", async () => {
+    buscar.mockResolvedValue(dados({}, { quitacao: { ...imovel.quitacao!, baixo: 0, quitada: true, fim: null, caminho: [] }, saldos: [] }))
     render(<ImoveisDividas />)
     const grupo = await screen.findByRole("group", { name: "Falta para quitar" })
     expect(within(grupo).getByText("Quitada")).toBeInTheDocument()
     expect(texto(grupo)).not.toContain("última em")
-    expect(screen.queryByText("Caminho até a quitação")).not.toBeInTheDocument()
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
+    expect(screen.queryByText("Saldo devedor no tempo")).not.toBeInTheDocument()
   })
 
   it("sem os juros, o caminho fica com uma conta só", async () => {
     const caminho = imovel.quitacao!.caminho.map((p) => ({ ...p, juros: null }))
     buscar.mockResolvedValue(dados({}, { quitacao: { ...imovel.quitacao!, caminho } }))
     render(<ImoveisDividas />)
-    await screen.findByText("Caminho até a quitação")
+    await screen.findByText("Saldo devedor no tempo")
     expect(screen.queryByText("Só com os juros")).not.toBeInTheDocument()
   })
 
   it("mês sem pagamento é 'sem registro', nunca zero", async () => {
     render(<ImoveisDividas />)
     expect(await screen.findByText(/Condomínio: 03\/2030\./)).toBeInTheDocument()
-    const linha = within(screen.getAllByRole("table")[1]).getByText("03/2030").closest("tr")!
+    const linha = within(within(secao("Quanto você pagou por mês")).getByRole("table")).getByText("03/2030").closest("tr")!
     expect(texto(linha)).toBe("03/2030R$ 940,00sem registro")
   })
 
   it("compara os lotes à venda, com fonte, data e aviso", async () => {
     render(<ImoveisDividas />)
-    const cartao = (await screen.findByText(/Lotes parecidos à venda/)).closest("section, article, div")!.parentElement!
+    const cartao = await screen.findByRole("region", { name: /Lotes parecidos à venda/ })
     expect(texto(cartao)).toMatch(/Em condomínios parecidos · inclui preço estimadoR\$ 250 a R\$ 300\/m².*não é preço de venda/)
     const [meu, outro] = within(cartao).getAllByRole("listitem")
     expect(texto(meu)).toMatch(/Lote Exemplo 300 m² · R\$ 60\.000R\$ 200\/m².*visto em 15\/04\/2030 · anúncio sem data/)
@@ -215,51 +271,59 @@ describe("ImoveisDividas", () => {
 
   it("parcela que não bate só grava depois de aceitar", async () => {
     postar.mockResolvedValueOnce({ ok: false, mensagem: "Conferir parcela.", pode_aceitar: true })
-    await abrir("Confirmar outro pagamento")
-    fireEvent.change(screen.getByLabelText("Pagamento"), { target: { value: "p2" } })
-    fireEvent.change(screen.getByLabelText("Tipo de gasto"), { target: { value: "parcela" } })
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
-    expect(await screen.findByText("Conferir parcela.")).toBeInTheDocument()
+    const tela = await formulario("Pagamento do mês")
+    fireEvent.change(tela.getByLabelText("Pagamento"), { target: { value: "p2" } })
+    fireEvent.change(tela.getByLabelText("Tipo de gasto"), { target: { value: "parcela" } })
+    fireEvent.click(tela.getByRole("button", { name: "Confirmar pagamento" }))
+    expect(await tela.findByText("Conferir parcela.")).toBeInTheDocument()
     expect(leituras()).toBe(1)
-    fireEvent.click(screen.getByRole("button", { name: /aceitar o valor pago/ }))
+    fireEvent.click(tela.getByRole("button", { name: /aceitar o valor pago/ }))
     expect(postar.mock.calls.map((c) => c[1].aceitar_diferenca)).toEqual([false, true])
     expect(await screen.findByText("Gravado.")).toBeInTheDocument()
   })
 
   it("condomínio vai para a rota de gasto", async () => {
-    await abrir("Confirmar outro pagamento")
-    fireEvent.change(screen.getByLabelText("Pagamento"), { target: { value: "p2" } })
-    fireEvent.change(screen.getByLabelText("Tipo de gasto"), { target: { value: "condominio" } })
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar pagamento" }))
+    const tela = await formulario("Pagamento do mês")
+    fireEvent.change(tela.getByLabelText("Pagamento"), { target: { value: "p2" } })
+    fireEvent.change(tela.getByLabelText("Tipo de gasto"), { target: { value: "condominio" } })
+    fireEvent.click(tela.getByRole("button", { name: "Confirmar pagamento" }))
     expect(postar).toHaveBeenCalledWith(`${ROTA}/gasto`, { imovel_id: "i1", lancamento_id: "p2", papel: "condominio" })
   })
 
   it("valor de mercado: recusa texto que não é dinheiro e grava a faixa", async () => {
-    await abrir("Informar valor de mercado")
-    const baixo = screen.getByLabelText("Valor mais baixo (R$)")
+    const tela = await formulario("Nova faixa de mercado")
+    const baixo = tela.getByLabelText("Valor mais baixo (R$)")
     fireEvent.change(baixo, { target: { value: "60.00.0" } })
-    fireEvent.change(screen.getByLabelText("Valor mais alto (R$)"), { target: { value: "70.000,50" } })
-    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2030-04-10" } })
-    fireEvent.change(screen.getByLabelText("Fonte"), { target: { value: "corretor" } })
-    fireEvent.click(screen.getByRole("button", { name: "Gravar valor" }))
-    expect(screen.getByRole("alert")).toHaveTextContent("Escreva os valores em reais")
+    fireEvent.change(tela.getByLabelText("Valor mais alto (R$)"), { target: { value: "70.000,50" } })
+    fireEvent.change(tela.getByLabelText("Data"), { target: { value: "2030-04-10" } })
+    fireEvent.change(tela.getByLabelText("Fonte"), { target: { value: "corretor" } })
+    fireEvent.click(tela.getByRole("button", { name: "Gravar valor" }))
+    expect(tela.getByRole("alert")).toHaveTextContent("Escreva os valores em reais")
     expect(postar).not.toHaveBeenCalled()
     fireEvent.change(baixo, { target: { value: "" } })
     fireEvent.change(baixo, { target: { value: "60.000" } })
-    fireEvent.click(screen.getByRole("button", { name: "Gravar valor" }))
+    fireEvent.click(tela.getByRole("button", { name: "Gravar valor" }))
     expect(postar).toHaveBeenCalledWith(`${ROTA}/valor`,
       { imovel_id: "i1", em: "2030-04-10", baixo: 60_000, alto: 70_000.5, fonte: "corretor", nota: undefined })
   })
 
   it("saldo da construtora", async () => {
-    await abrir("Informar saldo devedor")
-    fireEvent.change(screen.getByLabelText("Saldo devedor (R$)"), { target: { value: "0" } })
-    fireEvent.change(screen.getByLabelText("Data do saldo"), { target: { value: "2030-04-10" } })
-    fireEvent.change(screen.getByLabelText("Parcelas restantes (opcional)"), { target: { value: "0" } })
-    fireEvent.click(screen.getByLabelText(/A construtora informou/))
-    fireEvent.click(screen.getByRole("button", { name: "Gravar saldo" }))
+    const tela = await formulario("Novo saldo devedor")
+    fireEvent.change(tela.getByLabelText("Saldo devedor (R$)"), { target: { value: "0" } })
+    fireEvent.change(tela.getByLabelText("Data do saldo"), { target: { value: "2030-04-10" } })
+    fireEvent.change(tela.getByLabelText("Parcelas restantes (opcional)"), { target: { value: "0" } })
+    fireEvent.click(tela.getByLabelText(/A construtora informou/))
+    fireEvent.click(tela.getByRole("button", { name: "Gravar saldo" }))
     expect(postar).toHaveBeenCalledWith(`${ROTA}/saldo`,
       expect.objectContaining({ saldo: 0, restantes: 0, da_construtora: true, em: "2030-04-10" }))
+  })
+
+  it("os formulários ficam à vista, e o de saldo só existe com dívida", async () => {
+    buscar.mockResolvedValue(dados({}, { tem_divida: false }))
+    render(<ImoveisDividas />)
+    expect(await screen.findByRole("group", { name: "Pagamento do mês" })).toBeInTheDocument()
+    expect(screen.getByRole("group", { name: "Nova faixa de mercado" })).toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: "Novo saldo devedor" })).not.toBeInTheDocument()
   })
 
   it("com a gravação desligada, não oferece formulário", async () => {

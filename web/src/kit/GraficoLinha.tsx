@@ -44,10 +44,10 @@ export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moed
             const cor = s.cor ?? corCategoria(i)
             return s.area ? (
               <Area key={s.chave} type="linear" dataKey={s.chave} name={s.nome} stroke={cor} fill={cor}
-                    fillOpacity={0.18} strokeWidth={2} dot={s.pontos ? { r: 3 } : false} isAnimationActive={!menosMovimento} />
+                    fillOpacity={0.18} strokeWidth={2} dot={s.pontos ? { r: 3 } : false} connectNulls={s.ligar} isAnimationActive={!menosMovimento} />
             ) : (
               <Line key={s.chave} dataKey={s.chave} name={s.nome} stroke={cor}
-                    dot={s.pontos ? { r: 3 } : false} strokeWidth={2} isAnimationActive={!menosMovimento} />
+                    dot={s.pontos ? { r: 3 } : false} strokeWidth={2} connectNulls={s.ligar} isAnimationActive={!menosMovimento} />
             )
           })}
         </ComposedChart>

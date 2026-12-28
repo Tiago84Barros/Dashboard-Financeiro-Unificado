@@ -236,3 +236,32 @@ def test_grafico_poe_a_parcela_atrasada_no_mes_do_vencimento():
     q = montar(registro(vinculos=[linha_vinculo("p3", "parcela", -940, date(2030, 4, 2)),
                                   linha_vinculo("p4", "parcela", -950, MES)]))
     assert [m.valores["parcela"] for m in q.pagos] == [940, 950]
+
+
+def test_saldos_no_tempo_um_ponto_por_data_e_o_gravado_por_ultimo_vale():
+    q = montar(registro(saldos=[linha_saldo(MES_ANTERIOR, 990, 51), linha_saldo(MES, 1000, 50),
+                                linha_saldo(MES, 1010, 50, metodo="manual")]))
+    assert q.saldos == ((date(2030, 3, 10), D(990 * 51)), (date(2030, 4, 10), D(1010 * 50)))
+
+
+def test_parcelas_por_ano_segue_o_calendario_do_contrato():
+    q = montar(financiado())
+    anos = {a.ano: (a.pagas, a.restantes) for a in q.por_ano}
+    assert sum(p for p, _ in anos.values()) == 50 and sum(r for _, r in anos.values()) == 50
+    # Último saldo em abril de 2030: 4 meses pagos no ano e 8 por vir.
+    assert anos[2030] == (4, 8)
+    assert min(anos) == 2026 and anos[2026] == (10, 0)
+    assert max(anos) == 2034 == q.quitacao.fim.year and anos[2034] == (0, 6)
+
+
+def test_sem_saldo_nao_inventa_parcelas_por_ano_nem_linha():
+    q = montar(replace(financiado(), saldos=[]))
+    assert q.por_ano == () and q.saldos == ()
+
+
+def test_parcelas_ligadas_e_custo_aberto_por_tipo():
+    q = montar(registro())
+    assert q.parcelas_ligadas == (1, D(950))
+    assert q.custo_por_papel == {"parcela": D(950), "condominio": D(300)}
+    vazio = montar(replace(registro(), vinculos=[]))
+    assert vazio.parcelas_ligadas is None and vazio.custo_por_papel == {}
