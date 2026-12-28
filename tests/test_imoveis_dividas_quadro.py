@@ -217,6 +217,29 @@ def test_na_duvida_entre_parcela_e_condominio_a_divida_nao_baixa(descricao, pape
     assert montar(antes, pago).saldo.valor == saldo
 
 
+@pytest.mark.parametrize("uma, outra, iguais", [
+    ("Lote 1", "Lote 2", False), ("Exemplo [Lote 1]", "Exemplo [Lote 2]", False),
+    ("Quadra 3/12", "Quadra 3/13", False), ("Lote 1 03/2030", "Lote 2 04/2030", False),
+    ("Lote 1 03/2030", "LOTE 01 04/2030", True), ("Lote 1 10/03/2030", "Lote 1 10/04/2030", True),
+    ("Lote 1 parcela 9/60", "Lote 1 Parcela 10 de 60", True),
+    ("Lote 1 [Financiamento]", "Lote 1", True)])
+def test_numero_que_identifica_o_imovel_fica_na_descricao(uma, outra, iguais):
+    a, b = (qd._descricao({"description": d}) for d in (uma, outra))
+    assert a and b and (a == b) is iguais
+
+
+@pytest.mark.parametrize("descricao", ["Financiamento", "Pagamento 123", "Boleto 04/2030", "", None])
+def test_descricao_generica_nao_identifica(descricao):
+    assert qd._descricao({"description": descricao}) == ""
+
+
+def test_pagamento_do_lote_2_nao_baixa_a_divida_do_lote_1():
+    um = registro(**{**MARCO, "vinculos": [
+        linha_vinculo("p1", "parcela", -940, MES_ANTERIOR, "Lote 1 03/2030")]})
+    assert contados(um, [linha_solta("x", -900, MES, "Lote 2 04/2030")]) == []
+    assert contados(um, [linha_solta("x", -900, MES, "Lote 1 04/2030")]) == [("x", "parcela")]
+
+
 COMECO_DO_MES = MES.replace(day=1)
 
 

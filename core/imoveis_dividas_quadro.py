@@ -35,8 +35,14 @@ _FALTA_DO_PAPEL = {"parcela": "parcela do mês", "condominio": "condomínio do m
 #: Quanto o valor pode variar de um mês para o outro, se a descrição é a de sempre.
 VARIACAO_CONHECIDA = Decimal("0.30")
 #: Palavras que qualquer pagamento tem: sozinhas, não dizem de quem ele é.
-_GENERICAS = frozenset("boleto conta condominio da de debito do doc em automatico pagamento pagto "
-                       "parcela pix ted titulo transferencia".split())
+_GENERICAS = frozenset("boleto conta condominio da de debito do doc em automatico financiamento "
+                       "pagamento pagto parcela pix ted titulo transferencia".split())
+#: O que muda de um mês para o outro: data completa, mês/ano e número da parcela.
+#: "3/12" sozinho pode ser quadra e lote, então fica.
+_DO_MES = re.compile(
+    r"\b\d{1,2}/\d{1,2}/(?:\d{4}|\d{2})\b|\b\d{4}-\d{2}-\d{2}\b"
+    r"|(?<![\d/])(?:0?[1-9]|1[0-2])/(?:19|20)\d{2}\b"
+    r"|\bparc(?:ela)?\b\.?\s*(?:n[ºo.]*\s*)?\d+(?:\s*(?:/|de)\s*\d+)?\b")
 
 
 @dataclass(frozen=True)
@@ -366,11 +372,24 @@ def _custo_do_mes(vinculos: Sequence[Linha], historico: Sequence[Saldo]
 
 
 def _descricao(linha: Linha) -> str:
-    """A descrição sem acento, número, marca entre colchetes nem palavra genérica."""
+    """A descrição sem acento, data nem número da parcela; vazia se for só genérica.
+
+    Os outros números ficam: "Lote 1" e "Lote 2" são imóveis diferentes. A marca entre
+    colchetes só sai quando é genérica, como "[Financiamento]".
+    """
     texto = unicodedata.normalize("NFKD", linha.get("description") or "")
     texto = "".join(c for c in texto if not unicodedata.combining(c)).casefold()
-    palavras = re.findall(r"[a-z]+", re.sub(r"\[[^\]]*\]", " ", texto))
-    return "" if set(palavras) <= _GENERICAS else " ".join(palavras)
+    texto = _DO_MES.sub(" ", texto)
+    texto = re.sub(r"\[[^\]]*\]", lambda m: " " if _generica(m[0]) else m[0], texto)
+    return "" if _generica(texto) else " ".join(
+        p.lstrip("0") or "0" if p.isdigit() else p for p in re.findall(r"[a-z]+|[0-9]+", texto))
+
+
+def _generica(texto: str) -> bool:
+    """Só palavras que qualquer conta tem. Número solto não identifica ninguém."""
+    if "[" in texto and re.search(r"[0-9]", texto):
+        return False
+    return set(re.findall(r"[a-z]+", texto)) <= _GENERICAS
 
 
 def _conhecido(lancamento: Linha, vinculos: Sequence[Linha], papel: str) -> bool:
