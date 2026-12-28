@@ -22,9 +22,9 @@ def montar() -> dict[str, Any]:
     disponivel = cp._llm_disponivel()
     historico, _, lido = cp._historico(fluxo_im.chave(), cp._dono())
     return {
-        "titulo": fluxo_im.TITULO, "intro": fluxo_im.INTRO, "tem_posicoes": True,
+        "titulo": fluxo_im.TITULO, "tem_posicoes": True,
         "disponivel": disponivel, "mensagem_indisponivel": fluxo.SEM_PROVEDOR,
-        "sugestoes": list(fluxo_im.SUGESTOES), "placeholder": fluxo_im.PLACEHOLDER,
+        "sugestoes": [], "placeholder": fluxo_im.PLACEHOLDER,
         "espera": fluxo_im.ESPERA, "lembradas": len(historico),
         "aviso_memoria": None if lido else fluxo.MEMORIA_INDISPONIVEL,
         "aviso_ia": cp.aviso_ia(disponivel)}

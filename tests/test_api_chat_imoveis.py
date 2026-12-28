@@ -97,7 +97,7 @@ def ctx(reg, soltos=(), hoje=HOJE, avisos=()):
 def test_abre_responde_lembra_e_limpa(chat):
     info = cliente.get(ROTA).json()
     assert (info["tem_posicoes"], info["disponivel"], info["lembradas"]) == (True, True, 0)
-    assert info["titulo"] == fluxo_im.TITULO and info["sugestoes"] == fluxo_im.SUGESTOES
+    assert info["titulo"] == fluxo_im.TITULO and info["sugestoes"] == [] and "intro" not in info
 
     resposta = perguntar().json()
     assert resposta["resposta"] == "Você pagou R$ 950,00 em parcelas."
