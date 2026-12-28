@@ -1,0 +1,76 @@
+name: Ensaio ARM
+
+# O servidor gratuito da nuvem é ARM; a suíte normal roda em x86.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - requirements*.txt
+      - warehouse/docker-compose.nuvem.yml
+      - nuvem/**
+      - .github/workflows/ensaio-arm.yml
+
+permissions:
+  contents: read
+
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      APP_ENV: test
+      MOCK_MODE: "true"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Unidades, horários e sintaxe dos scripts
+        run: |
+          # Molde das pastas do servidor, para o systemd achar o que cada unidade chama.
+          sudo useradd --system dfu
+          sudo mkdir -p /srv/dfu/venv/bin
+          for p in app publicacao rotinas; do sudo ln -s "$PWD" /srv/dfu/$p; done
+          sudo ln -s "$(which python)" /srv/dfu/venv/bin/python
+          sudo cp nuvem/systemd/* /etc/systemd/system/
+          sudo systemd-analyze verify /etc/systemd/system/dfu-*.timer /etc/systemd/system/dfu-app4-web.service
+          for u in nuvem/systemd/*.timer; do systemd-analyze calendar "$(sed -n 's/^OnCalendar=//p' "$u")"; done
+          bash -n nuvem/backup.sh
+          bash -n nuvem/atualizar_servidor.sh
+      - name: Banco sobe com pgvector
+        run: |
+          sudo mkdir -p /srv/dfu/dumps
+          cd warehouse
+          WAREHOUSE_PASSWORD=ensaio docker compose -p warehouse -f docker-compose.nuvem.yml up -d --wait
+          docker exec dfu_warehouse psql -U postgres -c 'CREATE EXTENSION vector' -c 'CREATE EXTENSION pgcrypto'
+          docker exec dfu_warehouse psql -U postgres -tAc "SELECT version()" | grep aarch64
+          docker port dfu_warehouse | grep '127.0.0.1:5433'
+      - name: Cópia de segurança restaura igual
+        run: |
+          no_banco() { docker exec dfu_warehouse "$@"; }
+          no_banco createdb -U postgres -T template0 noticias
+          no_banco createdb -U postgres -T template0 macro_staging
+          no_banco psql -U postgres -c "CREATE TABLE prova AS SELECT g AS id, '[1,2]'::vector AS v FROM generate_series(1, 500) g"
+          bash nuvem/backup.sh
+          copia=/dumps/backup/$(date +%F)
+          no_banco test -s "$copia/papeis.sql"
+          no_banco test -s "$copia/noticias.dump"
+          no_banco test -s "$copia/macro_staging.dump"
+          no_banco createdb -U postgres -T template0 volta
+          no_banco pg_restore -U postgres --exit-on-error -d volta "$copia/postgres.dump"
+          test "$(no_banco psql -U postgres -d volta -tAc 'SELECT count(*) FROM prova')" = 500
+          # A suíte não pode achar um banco de verdade nesta máquina.
+          WAREHOUSE_PASSWORD=ensaio docker compose -p warehouse -f warehouse/docker-compose.nuvem.yml down -v
+      - name: Tela compila
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Dependências
+        run: pip install -r requirements.txt -r requirements-web.txt -r requirements-dev.txt pytest
+      - name: Suíte
+        run: python -m pytest tests -q

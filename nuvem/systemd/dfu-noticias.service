@@ -1,0 +1,14 @@
+[Unit]
+Description=DFU - Coleta de noticias
+After=network-online.target docker.service
+Wants=network-online.target
+OnFailure=dfu-avisa@%n.service
+
+[Service]
+Type=oneshot
+User=dfu
+WorkingDirectory=/srv/dfu/publicacao
+Environment=PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONPATH=/srv/dfu/publicacao
+EnvironmentFile=/etc/dfu/avisos.env
+ExecStart=/srv/dfu/venv/bin/python -m data_pipeline.cli_noticias
+TimeoutStartSec=25min

@@ -1,0 +1,9 @@
+[Unit]
+Description=Agenda de dfu-backfill-fii
+
+[Timer]
+OnCalendar=Sat *-*-* 09:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

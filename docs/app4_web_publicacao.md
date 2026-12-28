@@ -1,5 +1,8 @@
 # App4 web na internet
 
+> Este documento descreve a operação **no PC**. O preparo do servidor na nuvem
+> está em `docs/app4_nuvem.md`. Só uma das duas máquinas roda as rotinas.
+
 O app4 web roda no PC do dono e sai para a internet pelo túnel da Cloudflare
 que já leva o armazém. Só o dono entra, com o mesmo login do Streamlit
 (e-mail ou `administrador` e senha, conferidos por

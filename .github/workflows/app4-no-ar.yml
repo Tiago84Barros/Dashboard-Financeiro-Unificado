@@ -1,0 +1,28 @@
+name: App4 no ar
+
+# Vigia de fora: o servidor não consegue avisar que ele mesmo caiu. Quando
+# falha, o GitHub manda e-mail ao dono do repositório.
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  saude:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Segredo, e não texto: o repositório é público.
+      APP4_WEB_URL: ${{ secrets.APP4_WEB_URL }}
+    steps:
+      - name: O app responde
+        run: |
+          if [ -z "$APP4_WEB_URL" ]; then
+            echo "APP4_WEB_URL não cadastrado; vigia desligado."
+            exit 0
+          fi
+          curl --silent --show-error --fail --retry 4 --retry-delay 20 --retry-all-errors \
+            --max-time 30 --output saude.json "$APP4_WEB_URL/api/saude"
+          grep -q '"ok":true' saude.json
