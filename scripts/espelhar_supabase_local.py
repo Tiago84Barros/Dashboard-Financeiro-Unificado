@@ -64,11 +64,9 @@ TABELAS = (
     "categories", "card_category_rules", "transactions", "budgets", "debts",
     "financial_goals", "alerts", "import_batches", "import_logs",
     "bank_statement_movements", "bank_statement_classification_rules",
-    # imóveis e dívidas (migration 095)
+    # imóveis e dívidas (migrations 095 e 096)
     "real_assets", "real_asset_valuations", "debt_balance_snapshots",
-    "transaction_asset_links",
-    # "real_asset_research" (migration 096) entra aqui quando a 096 for aplicada:
-    # tabela que não existe no Supabase bloqueia o espelho inteiro.
+    "transaction_asset_links", "real_asset_research",
     # investimentos e carteira
     "assets", "asset_quotes", "portfolios", "portfolio_positions",
     "portfolio_position_snapshots", "portfolio_snapshots", "portfolio_snapshot_items",

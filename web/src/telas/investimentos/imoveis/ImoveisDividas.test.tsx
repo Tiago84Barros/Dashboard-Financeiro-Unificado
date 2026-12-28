@@ -36,6 +36,19 @@ const imovel: Imovel = {
               { mes: "2030-12-01", hoje: 21_000, juros: 21_860 }, { mes: "2031-06-01", hoje: 0, juros: 0 }],
     aviso_caminho: "Cálculo sem a correção futura pelo IPCA, que também aumenta a parcela.",
   },
+  anuncios: {
+    aviso: "Preço pedido no anúncio não é preço de venda.",
+    faixas: [{ rotulo: "No mesmo condomínio", proprio: true, baixo: 200, alto: 200, estimado: false },
+             { rotulo: "Em condomínios parecidos", proprio: false, baixo: 250, alto: 300, estimado: true }],
+    itens: [
+      { chave: "proprio:1", nome: "Lote Exemplo", proprio: true, preco: 60_000, area_m2: 300, preco_m2: 200, largura: 66.67,
+        parcelado: null, estimado: false, fonte: "site de exemplo", url: "https://anuncios.example/1", visto_em: "2030-04-15", data_da_fonte: null,
+        desatualizado: false, observacao: null },
+      { chave: "similar:2", nome: "Condomínio Modelo", proprio: false, preco: 50_000, area_m2: null, preco_m2: null, largura: null,
+        parcelado: true, estimado: true, fonte: "outro site", url: null, visto_em: "2029-10-01", data_da_fonte: "2029-09-30",
+        desatualizado: true, observacao: "esquina" },
+    ],
+  },
   custo: { ...numero("Custo mensal de 04/2030", 1_250), detalhes: [] },
   destino: [{ chave: "patrimonio", rotulo: "Virou patrimônio", valor: 490, pct: 39.2 }, { chave: "custo", rotulo: "Foi custo", valor: 760, pct: 60.8 }],
   pagos: {
@@ -87,12 +100,13 @@ describe("ImoveisDividas", () => {
 
   it("sem área nem divisão, não inventa nenhuma das duas", async () => {
     buscar.mockResolvedValue(dados({}, {
-      area_m2: null, precos: [], quitacao: null, destino: [], pagos: { series: [], meses: [], sem_registro: [] },
+      area_m2: null, precos: [], anuncios: null, quitacao: null, destino: [], pagos: { series: [], meses: [], sem_registro: [] },
     }))
     render(<ImoveisDividas />)
     expect(await screen.findByText("Terreno")).toBeInTheDocument()
     expect(screen.queryByRole("img")).not.toBeInTheDocument()
     expect(screen.queryByText("Caminho até a quitação")).not.toBeInTheDocument()
+    expect(screen.queryByText(/Lotes parecidos à venda/)).not.toBeInTheDocument()
     expect(screen.queryByRole("group", { name: "Falta para quitar" })).not.toBeInTheDocument()
     expect(screen.getByRole("group", { name: "Valor de mercado" })).toBeInTheDocument()
   })
@@ -151,6 +165,20 @@ describe("ImoveisDividas", () => {
     expect(texto(linha)).toBe("03/2030R$ 940,00sem registro")
   })
 
+  it("compara os lotes à venda, com fonte, data e aviso", async () => {
+    render(<ImoveisDividas />)
+    const cartao = (await screen.findByText(/Lotes parecidos à venda/)).closest("section, article, div")!.parentElement!
+    expect(texto(cartao)).toMatch(/Em condomínios parecidos · inclui preço estimadoR\$ 250 a R\$ 300\/m².*não é preço de venda/)
+    const [meu, outro] = within(cartao).getAllByRole("listitem")
+    expect(texto(meu)).toMatch(/Lote Exemplo 300 m² · R\$ 60\.000R\$ 200\/m².*visto em 15\/04\/2030 · anúncio sem data/)
+    expect(texto(meu)).not.toMatch(/estimado/)
+    expect((meu.querySelector("[aria-hidden]") as HTMLElement).style.width).toBe("66.67%")
+    expect(within(meu).getByRole("link")).toHaveAttribute("href", "https://anuncios.example/1")
+    expect(texto(outro)).toMatch(/área não informada · R\$ 50\.000 parcelado \(preço estimado\)sem preço por m².*anúncio de 30\/09\/2029 · desatualizado · esquina/)
+    expect(outro.querySelector("[aria-hidden]")).toBeNull()
+    expect(within(outro).queryByRole("link")).not.toBeInTheDocument()
+  })
+
   it("a taxa diz sobre o que foi calculada", async () => {
     buscar.mockResolvedValue(dados({}, {
       liquido: { ...imovel.liquido, detalhes: [numero("Taxa de venda", 2_500, null, { nota: "Calculada sobre o preço de compra." })] },
@@ -172,7 +200,7 @@ describe("ImoveisDividas", () => {
     render(<ImoveisDividas />)
     expect(await screen.findByText(/sem leitura/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button"))
-    expect(await screen.findByText("Lote Exemplo")).toBeInTheDocument()
+    expect(await screen.findByRole("article")).toHaveTextContent("Lote Exemplo")
   })
 
   it("só grava a sugestão depois do clique, e recarrega", async () => {

@@ -44,6 +44,32 @@ export type Papel = "parcela" | "condominio" | "iptu" | "manutencao"
 export type MesPago = { mes: string } & Partial<Record<Papel, number | null>>
 export interface Pagos { series: { chave: Papel; nome: string }[]; meses: MesPago[]; sem_registro: string[] }
 
+/** Um lote à venda. O preço é o pedido no anúncio, não o de venda. */
+export interface Anuncio {
+  chave: string
+  nome: string
+  proprio: boolean
+  preco: number
+  area_m2: number | null
+  preco_m2: number | null
+  /** Compara as barras entre si. Nula sem área. */
+  largura: number | null
+  parcelado: boolean | null
+  /** Preço deduzido, não lido no anúncio. */
+  estimado: boolean
+  fonte: string
+  url: string | null
+  visto_em: string
+  data_da_fonte: string | null
+  desatualizado: boolean
+  observacao: string | null
+}
+export interface Anuncios {
+  aviso: string
+  faixas: { rotulo: string; proprio: boolean; baixo: number; alto: number; estimado: boolean }[]
+  itens: Anuncio[]
+}
+
 export interface Imovel {
   id: string
   nome: string
@@ -57,6 +83,8 @@ export interface Imovel {
   saldo: NumeroComDetalhes
   /** Nula sem dívida cadastrada. */
   quitacao: Quitacao | null
+  /** Nulo quando nenhum anúncio foi gravado. */
+  anuncios: Anuncios | null
   custo: NumeroComDetalhes
   /** O custo do mês dividido em dois. Vazio se falta dado. */
   destino: Parte[]

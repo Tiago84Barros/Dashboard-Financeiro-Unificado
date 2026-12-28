@@ -230,3 +230,36 @@ def test_falha_no_meio_desfaz_tudo(engine, ids, monkeypatch):
     with pytest.raises(RuntimeError):
         parcela(engine, ids, p)
     assert estado(engine, ids) == antes
+
+
+def anunciar(engine, ids, chave, preco, visto, **troca):
+    p = {"u": ids["u"], "a": ids["a"], "k": chave, "p": preco, "v": visto, "ativo": True, **troca}
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO real_asset_research (user_id, asset_id, kind, item_key, title, source_name, "
+            "seen_on, confidence, active, asking_price, area_m2) VALUES (:u, :a, 'oferta', :k, "
+            "'Condomínio Modelo', 'site de exemplo', :v, 'fato', :ativo, :p, 300)"), p)
+
+
+def test_anuncio_vale_o_visto_por_ultimo_e_so_o_do_dono(engine, ids):
+    outro = semear(engine)
+    anunciar(engine, outro, "similar:x:9", 1_000, HOJE)
+    anunciar(engine, ids, "similar:x:1", 90_000, HOJE)
+    anunciar(engine, ids, "similar:x:1", 60_000, MES)  # gravado depois, visto antes
+    anunciar(engine, ids, "proprio:2", 75_000, MES)
+    anunciar(engine, ids, "proprio:2", 72_000, MES)  # mesmo dia: vale o último gravado
+    anunciar(engine, ids, "similar:x:3", 50_000, MES)
+    anunciar(engine, ids, "similar:x:3", 50_000, HOJE, ativo=False)
+    assert [(a.chave, a.preco) for a in quadro(engine, ids).anuncios] == [
+        ("proprio:2", 72_000), ("similar:x:1", 90_000)]
+
+
+def test_sem_a_tabela_de_pesquisa_a_aba_continua(engine, ids):
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE real_asset_research RENAME TO guardada"))
+    try:
+        q = quadro(engine, ids)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE guardada RENAME TO real_asset_research"))
+    assert q.anuncios == () and q.saldo.valor == 50_490

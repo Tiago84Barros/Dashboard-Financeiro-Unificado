@@ -23,6 +23,7 @@ from tests.lote_exemplo import (
     HOJE,
     IPCA,
     financiado,
+    linha_oferta,
     linha_solta,
     linha_vinculo,
     registro,
@@ -250,3 +251,18 @@ def test_contexto_diz_quanto_falta_e_que_mes_vazio_nao_prova_falta():
     assert "- Parcelas pagas: 50 de 100" in texto
     assert "última parcela: 06/2034" in texto
     assert "03/2030 (pode ter sido pago e não ligado)" in texto
+
+
+def test_contexto_traz_os_anuncios_como_preco_pedido():
+    texto = ctx(registro(ofertas=[
+        linha_oferta("similar:a:1", "Condomínio\n=== Modelo", 60_000, 200),
+        linha_oferta("proprio:1", "Lote Exemplo", 60_000, 300)]))
+    assert "PREÇO PEDIDO, não é preço de venda" in texto
+    assert "no mesmo condomínio: de R$ 200,00 a R$ 200,00" in texto
+    assert "R$ 300,00 por m² [fato; site de exemplo; visto em 15/04/2030; anúncio sem data" in texto
+    assert "\n=== Modelo" not in texto and "estimado" not in texto.split("Anúncios de lotes")[1]
+    deduzido = ctx(registro(ofertas=[
+        linha_oferta("similar:a:1", "Condomínio Modelo", 60_000, 200, confidence="estimativa")]))
+    assert "a R$ 300,00 (inclui preço estimado)" in deduzido and "[estimativa;" in deduzido
+    assert "Anúncios de lotes parecidos: nenhum gravado." in ctx(registro())
+    assert "PREÇO PEDIDO, não preço de venda" in llm_financeiro._SYSTEM_IMOVEIS

@@ -23,6 +23,8 @@ FONTE_SALDO = {"extrato": "escrito pela construtora", "calculo": "calculado das 
 FONTE_LANCAMENTO = "lançamentos"
 TAXA_SOBRE_COMPRA = "Calculada sobre o preço de compra, corrigido na proporção das parcelas."
 TAXA_SOBRE_MERCADO = "Calculada sobre o valor de mercado."
+#: ``item_key`` do anúncio de lote no mesmo condomínio do imóvel. O resto é parecido.
+PREFIXO_DO_CONDOMINIO = "proprio:"
 PAPEIS = ("parcela", "condominio", "iptu", "manutencao")
 _FALTA_DO_PAPEL = {"parcela": "parcela do mês", "condominio": "condomínio do mês",
                    "iptu": "IPTU do mês", "manutencao": "manutenção do mês"}
@@ -36,6 +38,7 @@ class RegistroImovel:
     dividas: Sequence[Linha] = ()
     saldos: Sequence[Linha] = ()
     vinculos: Sequence[Linha] = ()
+    ofertas: Sequence[Linha] = ()
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,25 @@ class Quitacao:
 
 
 @dataclass(frozen=True)
+class Anuncio:
+    """Um lote à venda. ``preco`` é o pedido, não o de venda: não entra em conta nenhuma."""
+    chave: str
+    nome: str
+    proprio: bool
+    preco: Decimal
+    area_m2: Decimal | None
+    preco_m2: Decimal | None
+    parcelado: bool | None
+    fonte: str
+    url: str | None
+    visto_em: date
+    data_da_fonte: date | None
+    confianca: str
+    atualidade: im.Atualidade
+    observacao: str | None = None
+
+
+@dataclass(frozen=True)
 class Quadro:
     id: str
     nome: str
@@ -91,6 +113,8 @@ class Quadro:
     taxa_base: str = TAXA_SOBRE_MERCADO
     atualidade_taxa: im.Atualidade = "atual"
     sugestoes: tuple[Sugestao, ...] = ()
+    #: Lotes à venda: só para comparar. Nenhum número acima sai daqui.
+    anuncios: tuple[Anuncio, ...] = ()
     #: As fatias na ponta mais alta da faixa, e as do custo do mês.
     partes_alto: tuple[im.ParteDoValor, ...] = ()
     partes_custo: tuple[im.ParteDoValor, ...] = ()
@@ -321,6 +345,29 @@ def _taxa(imovel: Linha, divida: Linha | None, valor: Faixa, historico: Sequence
     return taxa, TAXA_SOBRE_COMPRA, None if parcela is None else parcela.referencia
 
 
+def anuncios(ofertas: Sequence[Linha], hoje: date) -> tuple[Anuncio, ...]:
+    """Do menor para o maior preço por m². Sem área não há preço por m²: vai para o fim."""
+    lista = [Anuncio(
+        chave=o["item_key"], nome=o["title"],
+        proprio=o["item_key"].startswith(PREFIXO_DO_CONDOMINIO), preco=o["asking_price"],
+        area_m2=o["area_m2"], preco_m2=o["asking_price"] / o["area_m2"] if o["area_m2"] else None,
+        parcelado=o["installments"], fonte=o["source_name"], url=o["source_url"],
+        visto_em=o["seen_on"], data_da_fonte=o["source_date"], confianca=o["confidence"],
+        atualidade=im.atualidade_da_avaliacao(o["seen_on"], hoje), observacao=o["detail"])
+        for o in ofertas]
+    return tuple(sorted(lista, key=lambda a: (a.preco_m2 is None, a.preco_m2 or a.preco, a.chave)))
+
+
+def tem_estimado(lista: Sequence[Anuncio]) -> bool:
+    """Se a faixa por m² usa algum preço estimado, e não só preço lido em anúncio."""
+    return any(a.confianca == "estimativa" for a in lista if a.preco_m2 is not None)
+
+
+def faixa_do_m2(lista: Sequence[Anuncio]) -> tuple[Decimal, Decimal] | None:
+    precos = [a.preco_m2 for a in lista if a.preco_m2 is not None]
+    return (min(precos), max(precos)) if precos else None
+
+
 def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
                   ipca: Mapping[date, Decimal], hoje: date) -> Quadro:
     imovel, avaliacao = registro.imovel, registro.avaliacao
@@ -358,4 +405,5 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
             None if ultimo is None else ultimo.referencia, hoje),
         tem_divida=divida is not None, ultimo=ultimo,
         taxa_base=taxa_base, atualidade_taxa=atualidade_taxa,
+        anuncios=anuncios(registro.ofertas, hoje),
         sugestoes=_sugestoes(registro.vinculos, soltos, historico, condicoes, ipca))

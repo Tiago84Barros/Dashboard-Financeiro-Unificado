@@ -42,6 +42,14 @@ AVALIACAO = {"asset_id": "im", "valued_on": date(2030, 4, 1), "value_low": D(60_
              "confidence": "estimativa"}
 
 
+def linha_oferta(chave, nome, preco, area, **troca):
+    return {"asset_id": "im", "item_key": chave, "title": nome, "source_name": "site de exemplo",
+            "source_url": "https://anuncios.example/1", "source_date": None,
+            "seen_on": date(2030, 4, 15), "confidence": "fato", "active": True, "detail": None,
+            "asking_price": D(preco), "area_m2": None if area is None else D(area),
+            "installments": None, **troca}
+
+
 def registro(**troca):
     """Com a parcela e o condomínio de abril já confirmados."""
     base = {
@@ -67,7 +75,7 @@ def financiado(divida=None, imovel=None, **troca):
 
 @contextmanager
 def banco_descartavel(url):
-    """Base nova num PostgreSQL local, com o schema até a 095. Some no fim."""
+    """Base nova num PostgreSQL local, com o schema até a 096. Some no fim."""
     alvo = make_url(url)
     assert alvo.host in {"localhost", "127.0.0.1"}
     raiz = create_engine(url, isolation_level="AUTOCOMMIT")
@@ -87,7 +95,7 @@ def banco_descartavel(url):
 
 def preparar_schema(engine):
     bruta = engine.raw_connection()
-    try:  # a 095 tem o próprio BEGIN/COMMIT
+    try:  # a 095 e a 096 têm o próprio BEGIN/COMMIT
         bruta.driver_connection.autocommit = True
         with bruta.cursor() as cursor:
             for papel in ("anon", "authenticated"):  # são do servidor: podem já existir
@@ -96,7 +104,8 @@ def preparar_schema(engine):
             cursor.execute("CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql "
                            "STABLE AS 'SELECT NULL::uuid'")
             for arquivo in ("001_core_tables", "002_financial_tables", "003_investment_tables",
-                            "004_import_migration_tables", "007_views", "095_imoveis_e_dividas"):
+                            "004_import_migration_tables", "007_views", "095_imoveis_e_dividas",
+                            "096_pesquisa_de_imoveis"):
                 cursor.execute((_SCHEMA / f"{arquivo}.sql").read_text(encoding="utf-8"))
     finally:
         bruta.driver_connection.autocommit = False

@@ -1,7 +1,7 @@
 """Chat da aba "Imóveis e dívidas": textos, chave da conversa, contexto e resposta.
 
 O contexto leva tudo que o banco tem sobre os imóveis da pessoa (avaliação, dívida,
-saldos gravados, pagamentos ligados e os ainda sem vínculo), mais a conjuntura de
+saldos gravados, pagamentos ligados e os ainda sem vínculo, anúncios parecidos), mais a conjuntura de
 ``core.contexto_mercado``. As somas saem prontas daqui: a LLM não soma lançamento.
 Dado que falta é nomeado, nunca some nem vira zero.
 """
@@ -30,8 +30,8 @@ ESPERA = "Lendo seus imóveis e dívidas…"
 
 AVISO = ("Só os imóveis cadastrados nesta aba. Estes valores não entram na carteira nem em outra "
          "conta do app e não são patrimônio total.")
-SEM_PESQUISA = ("Não estão no banco: ofertas por plataforma de venda, crescimento de preços da "
-                "região, planos para os arredores e lotes já vendidos.")
+SEM_PESQUISA = ("Não estão neste contexto: crescimento de preços da região, planos para os "
+                "arredores e lotes já vendidos.")
 
 _PAPEL = {"parcela": "Parcela", "condominio": "Condomínio", "iptu": "IPTU",
           "manutencao": "Manutenção"}
@@ -146,6 +146,32 @@ def _pagamentos(vinculos: Sequence[qd.Linha]) -> list[str]:
     return linhas
 
 
+def _anuncios(q: qd.Quadro) -> list[str]:
+    if not q.anuncios:
+        return ["Anúncios de lotes parecidos: nenhum gravado."]
+    linhas = ["Anúncios de lotes à venda (PREÇO PEDIDO, não é preço de venda e não entra na "
+              "estimativa; do menor para o maior preço por m²):"]
+    for rotulo, proprio in (("no mesmo condomínio", True), ("em condomínios parecidos", False)):
+        lista = [a for a in q.anuncios if a.proprio is proprio]
+        faixa = qd.faixa_do_m2(lista)
+        if faixa:
+            linhas.append(f"- Preço pedido por m² {rotulo}: de {_reais(faixa[0])} a "
+                          f"{_reais(faixa[1])}"
+                          f"{' (inclui preço estimado)' if qd.tem_estimado(lista) else ''}")
+    for a in q.anuncios:
+        partes = [f"{_reais(a.preco)}{' (parcelado)' if a.parcelado else ''}",
+                  "área FALTANDO" if a.area_m2 is None or a.preco_m2 is None
+                  else f"{_br(a.area_m2, 2)} m², {_reais(a.preco_m2)} por m²"]
+        origem = [a.confianca, _limpo(a.fonte), f"visto em {a.visto_em:%d/%m/%Y}",
+                  f"anúncio de {a.data_da_fonte:%d/%m/%Y}" if a.data_da_fonte
+                  else "anúncio sem data", _ATUALIDADE.get(a.atualidade)]
+        nota = f" Nota: {_limpo(a.observacao)}" if a.observacao else ""
+        onde = "mesmo condomínio" if a.proprio else "parecido"
+        linhas.append(f"- {_limpo(a.nome)} ({onde}): {', '.join(partes)} "
+                      f"[{'; '.join(o for o in origem if o)}]{nota}")
+    return linhas
+
+
 def _imovel(registro: qd.RegistroImovel, q: qd.Quadro) -> list[str]:
     valor, saldo = q.atualidade_avaliacao, q.atualidade_saldo
     taxa_alta = None if q.taxa.baixo == q.taxa.alto else q.taxa.alto
@@ -166,7 +192,7 @@ def _imovel(registro: qd.RegistroImovel, q: qd.Quadro) -> list[str]:
         _dado(f"Parte do custo{mes} que virou patrimônio", q.patrimonio),
         _dado(f"Parte do custo{mes} que foi custo", q.foi_custo)]
     linhas += (_divida(registro) + _quitacao(q) + _pagamentos(registro.vinculos)
-               + _sem_registro(q))
+               + _sem_registro(q) + _anuncios(q))
     if q.sugestoes:
         linhas.append("Pagamentos que parecem deste imóvel, AINDA NÃO CONFIRMADOS:")
         linhas += [f"- {s.data:%d/%m/%Y}: {_reais(s.valor)}, {_limpo(s.descricao)} "

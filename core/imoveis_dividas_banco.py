@@ -1,4 +1,4 @@
-"""Leitura e gravação de "Imóveis e dívidas" (migração 095).
+"""Leitura e gravação de "Imóveis e dívidas" (migrações 095 e 096).
 
 Toda consulta filtra ``user_id``. Os históricos só recebem linha nova: correção
 nunca apaga nem sobrescreve. ``transactions`` só é lida.
@@ -53,6 +53,23 @@ def ipca_mensal() -> dict[date, Decimal]:
             if grupo == INDICE_GERAL and v is not None}
 
 
+#: De cada anúncio vale a linha vista por último; a desativada sai da tela.
+_OFERTAS = """
+    SELECT * FROM (
+        SELECT DISTINCT ON (asset_id, item_key) asset_id, item_key, title, source_name, source_url,
+               source_date, seen_on, confidence, active, detail, asking_price, area_m2, installments
+        FROM real_asset_research WHERE user_id = :u AND kind = 'oferta'
+        ORDER BY asset_id, item_key, seen_on DESC, created_at DESC) o
+    WHERE active AND asking_price IS NOT NULL ORDER BY item_key"""
+
+
+def _ofertas(conn: Connection, user_id: str) -> list[qd.Linha]:
+    """Vazia no banco que ainda não tem a tabela da 096: o resto da aba não depende dela."""
+    if not _linhas(conn, "SELECT 1 WHERE to_regclass('public.real_asset_research') IS NOT NULL"):
+        return []
+    return _linhas(conn, _OFERTAS, u=user_id)
+
+
 def _linhas(conn: Connection, sql: str, **params: object) -> list[qd.Linha]:
     return list(conn.execute(text(sql), params).mappings())
 
@@ -78,6 +95,7 @@ def ler_registros(engine: Engine, user_id: str, hoje: date
             FROM transaction_asset_links l
             JOIN transactions t ON t.id = l.transaction_id AND t.user_id = l.user_id
             WHERE l.user_id = :u AND t.status <> 'cancelled'""", u=user_id)
+        ofertas = _ofertas(conn, user_id)
         soltos = _linhas(conn, _SOLTOS, u=user_id, hoje=hoje,
                          desde=hoje - timedelta(days=JANELA_LANCAMENTOS_DIAS))
     por_imovel = {a["asset_id"]: a for a in avaliacoes}
@@ -87,7 +105,8 @@ def ler_registros(engine: Engine, user_id: str, hoje: date
         ids = {d["id"] for d in minhas}
         registros.append(qd.RegistroImovel(
             i, por_imovel.get(i["id"]), minhas, [s for s in saldos if s["debt_id"] in ids],
-            [v for v in vinculos if v["asset_id"] == i["id"]]))
+            [v for v in vinculos if v["asset_id"] == i["id"]],
+            [o for o in ofertas if o["asset_id"] == i["id"]]))
     return registros, soltos
 
 

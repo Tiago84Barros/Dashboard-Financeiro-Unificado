@@ -26,6 +26,7 @@ from tests.lote_exemplo import (
     banco_descartavel,
     financiado,
     lancar,
+    linha_oferta,
     linha_saldo,
     linha_solta,
     linha_vinculo,
@@ -248,3 +249,42 @@ def test_pela_api_com_banco_de_verdade(cliente, monkeypatch):
         corpo = cliente.get("/api/imoveis-dividas").json()
         assert [i["id"] for i in corpo["imoveis"]] == [ids["a"]]
         assert por_rotulo(corpo)["Saldo devedor"]["baixo"] == 50_000
+
+
+def test_anuncios_comparam_por_m2_e_nao_mudam_a_estimativa(cliente, monkeypatch):
+    antes = ler(monkeypatch, registro())["imoveis"][0]
+    assert antes["anuncios"] is None
+    ofertas = [
+        linha_oferta("similar:a:1", "Condomínio Modelo", 60_000, 200),
+        linha_oferta("proprio:1", "Lote Exemplo", 60_000, 300, source_date=date(2030, 4, 2),
+                     installments=True, detail="esquina"),
+        linha_oferta("similar:a:2", "Condomínio Modelo", 75_000, 300, seen_on=date(2029, 10, 1),
+                     source_url="javascript:alert(1)"),
+        linha_oferta("similar:b:3", "Condomínio Sem Área", 50_000, None)]
+    depois = ler(monkeypatch, registro(ofertas=ofertas))["imoveis"][0]
+    anuncios = depois.pop("anuncios")
+    antes.pop("anuncios")
+    assert depois == antes
+    itens = anuncios["itens"]
+    assert [(i["chave"], i["preco_m2"], i["largura"]) for i in itens] == [
+        ("proprio:1", 200, 66.67), ("similar:a:2", 250, 83.33), ("similar:a:1", 300, 100),
+        ("similar:b:3", None, None)]
+    assert [(f["proprio"], f["baixo"], f["alto"]) for f in anuncios["faixas"]] == [
+        (True, 200, 200), (False, 250, 300)]
+    assert (itens[0]["parcelado"], itens[0]["data_da_fonte"], itens[0]["observacao"]) == (
+        True, "2030-04-02", "esquina")
+    assert itens[1]["url"] is None and itens[1]["desatualizado"]
+    assert itens[2]["url"].startswith("https://") and not itens[2]["desatualizado"]
+    assert "não é preço de venda" in anuncios["aviso"]
+
+
+def test_preco_estimado_nao_passa_por_preco_de_anuncio(cliente, monkeypatch):
+    ofertas = [
+        linha_oferta("proprio:1", "Lote Exemplo", 60_000, 300),
+        linha_oferta("similar:a:1", "Condomínio Modelo", 60_000, 200, confidence="estimativa"),
+        linha_oferta("similar:a:2", "Condomínio Modelo", 75_000, 300)]
+    anuncios = ler(monkeypatch, registro(ofertas=ofertas))["imoveis"][0]["anuncios"]
+    assert {i["chave"]: i["estimado"] for i in anuncios["itens"]} == {
+        "proprio:1": False, "similar:a:1": True, "similar:a:2": False}
+    assert [(f["proprio"], f["estimado"]) for f in anuncios["faixas"]] == [
+        (True, False), (False, True)]
