@@ -14,7 +14,7 @@ import { Tabela, type Coluna, type Valor } from "@/kit/Tabela"
 import { moeda, percentual, percentualDeFracao } from "@/lib/format"
 import { useRota } from "@/lib/rota"
 import { buscarAnalises, buscarChatPessoal, enviarChatPessoal, limparChatPessoal } from "./api"
-import type { Analises as Dados } from "./tipos"
+import type { Analises as Dados, Serie12Meses } from "./tipos"
 
 const mudo = { color: "var(--texto-suave)" } as const
 
@@ -44,7 +44,7 @@ type Item = Dados["categorias_ano"]["itens"][number]
 type AnoComp = Dados["comparativo"]["anos"][number]
 type MesCartao = Dados["cartao"]["meses"][number]
 type AnoPat = Dados["patrimonio"][number]
-type MesDia = Dados["despesa_dia_12m"]["meses"][number]
+type Mes12 = Serie12Meses["meses"][number]
 
 const linhaMedia = (media: number | null) =>
   media == null ? undefined : { valor: media, rotulo: `Média: ${moeda(media)}` }
@@ -149,30 +149,41 @@ function Patrimonio({ patrimonio, aviso }: { patrimonio: Dados["patrimonio"]; av
   )
 }
 
-/** Despesa média por dia nos últimos 12 meses, com a linha da média dos meses mostrados. */
-function DespesaDia({ serie }: { serie: Dados["despesa_dia_12m"] }) {
+interface PropsSerie12 {
+  serie: Serie12Meses
+  /** Nome do gráfico (o mesmo do título da seção). */
+  rotulo: string
+  nomeSerie: string
+  cor: string
+  tabela: string
+  coluna: string
+  /** O que falta quando não há mês: "despesas", "receitas". */
+  dado: string
+}
+
+/** Barras dos últimos 12 meses com a linha da média dos meses mostrados. */
+function Serie12({ serie, rotulo, nomeSerie, cor, tabela, coluna, dado }: PropsSerie12) {
   if (serie.meses.length === 0) {
     return (
       <p style={mudo}>
         {serie.indisponivel
-          ? "Não foi possível confirmar as despesas dos últimos 12 meses: a fonte está indisponível (veja os avisos)."
-          : "Sem despesas registradas nos últimos 12 meses."}
+          ? `Não foi possível confirmar as ${dado} dos últimos 12 meses: a fonte está indisponível (veja os avisos).`
+          : `Sem ${dado} registradas nos últimos 12 meses.`}
       </p>
     )
   }
-  const colunas: Coluna<MesDia>[] = [
+  const colunas: Coluna<Mes12>[] = [
     { chave: "rotulo", rotulo: "Mês", valor: (m) => m.rotulo },
-    { chave: "valor", rotulo: "Despesa por dia (R$)", valor: (m) => m.valor, formatar: celulaMoeda },
+    { chave: "valor", rotulo: coluna, valor: (m) => m.valor, formatar: celulaMoeda },
   ]
   return (
     <div className="grid gap-2">
-      <GraficoBarras rotulo="Despesa média por dia (últimos 12 meses)" dados={serie.meses.map((m) => ({ ...m }))} categoria="rotulo"
-                     series={[{ chave: "valor", nome: "Despesa por dia", cor: "var(--cor-negativo)" }]}
+      <GraficoBarras rotulo={rotulo} dados={serie.meses.map((m) => ({ ...m }))} categoria="rotulo"
+                     series={[{ chave: "valor", nome: nomeSerie, cor }]}
                      referencia={linhaMedia(serie.media)} />
       <p className="text-sm" style={mudo}>{serie.descricao}</p>
       <Recolhivel>
-        <Tabela rotulo="Despesa média por dia por mês" colunas={colunas} linhas={serie.meses}
-                idLinha={(m) => `${m.ano}-${m.mes}`} />
+        <Tabela rotulo={tabela} colunas={colunas} linhas={serie.meses} idLinha={(m) => `${m.ano}-${m.mes}`} />
       </Recolhivel>
     </div>
   )
@@ -210,12 +221,21 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
             <Secao titulo="Comparativo ano a ano">
               <Cartao><Comparativo comparativo={d.comparativo} /></Cartao>
             </Secao>
+            <Secao titulo="Renda por mês (últimos 12 meses)">
+              <Cartao>
+                <Serie12 serie={d.renda_12m} rotulo="Renda por mês (últimos 12 meses)" nomeSerie="Renda"
+                         cor="var(--cor-positivo)" tabela="Renda por mês" coluna="Renda (R$)" dado="receitas" />
+              </Cartao>
+            </Secao>
             <Secao titulo="Gastos com pagamento de cartão (mensal)">
               <SeletorAno nome="ano_cartao" rotulo="Ano do cartão" disponiveis={d.cartao.anos_disponiveis} atual={d.cartao.ano} />
               <Cartao><CartaoMensal cartao={d.cartao} /></Cartao>
             </Secao>
             <Secao titulo="Despesa média por dia (últimos 12 meses)">
-              <Cartao><DespesaDia serie={d.despesa_dia_12m} /></Cartao>
+              <Cartao>
+                <Serie12 serie={d.despesa_dia_12m} rotulo="Despesa média por dia (últimos 12 meses)" nomeSerie="Despesa por dia"
+                         cor="var(--cor-negativo)" tabela="Despesa média por dia por mês" coluna="Despesa por dia (R$)" dado="despesas" />
+              </Cartao>
             </Secao>
             <Secao titulo="Evolução do patrimônio investido (ano a ano)">
               <Cartao><Patrimonio patrimonio={d.patrimonio} aviso={d.comparativo.aviso} /></Cartao>

@@ -67,6 +67,15 @@ export interface AnoPatrimonio { ano: number; investido: number; acumulado: numb
 /** Status do saldo de caixa; `null` quando o aporte do mês é desconhecido. */
 export type StatusSaldo = "deficit" | "aportes_excedem_sobra" | "superavit" | "equilibrio"
 
+export interface Serie12Meses {
+  meses: { ano: number; mes: number; rotulo: string; valor: number | null }[]
+  /** Média dos meses com valor (mês sem dado fica fora). */
+  media: number | null
+  /** true quando a leitura do histórico falhou. */
+  indisponivel: boolean
+  descricao: string
+}
+
 export interface Analises {
   meta: { fonte_rotulo: string; fonte_tom: Tom }
   kpis: {
@@ -93,15 +102,10 @@ export interface Analises {
     /** Média simples dos meses mostrados (meses zerados entram); `null` sem mês. */
     media: number | null
   }
+  /** Entradas do mês, sem investimentos, nos últimos 12 meses. */
+  renda_12m: Serie12Meses
   /** Despesa do mês dividida pela base de dias do KPI, nos últimos 12 meses. */
-  despesa_dia_12m: {
-    meses: { ano: number; mes: number; rotulo: string; valor: number | null }[]
-    /** Média dos meses com valor (mês sem despesa fica fora). */
-    media: number | null
-    /** true quando a leitura do histórico falhou. */
-    indisponivel: boolean
-    descricao: string
-  }
+  despesa_dia_12m: Serie12Meses
   patrimonio: AnoPatrimonio[]
   avisos: string[]
 }
