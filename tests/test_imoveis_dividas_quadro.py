@@ -13,6 +13,7 @@ from tests.lote_exemplo import (
     IPCA,
     MES,
     MES_ANTERIOR,
+    financiado,
     linha_saldo,
     linha_solta,
     linha_vinculo,
@@ -124,3 +125,60 @@ def test_sem_ipca_ou_com_outro_indice_nao_sugere():
     assert montar(antes, soltos, ipca={}).sugestoes == ()
     outro = replace(antes, dividas=[{**DIVIDA, "index_code": "INCC"}])
     assert montar(outro, soltos).sugestoes == ()
+
+
+# ── taxa sobre o preço de compra corrigido ───────────────────────────────────
+
+def test_taxa_do_financiado_incide_sobre_a_compra_corrigida():
+    # 40.000 x 1.000/800 = 50.000; 5% = 2.500, seja qual for o valor de mercado
+    q = montar(financiado())
+    assert (q.taxa.baixo.valor, q.taxa.alto.valor) == (2_500, 2_500)
+    assert (q.liquido.baixo.valor, q.liquido.alto.valor) == (7_500, 17_500)
+    assert (q.taxa.baixo.confianca, q.taxa.baixo.data) == ("estimativa", MES)
+    assert q.taxa_base == qd.TAXA_SOBRE_COMPRA
+    assert {p.nome: p.valor for p in q.partes} == {"divida": 50_000, "taxa": 2_500, "liquido": 7_500}
+
+
+def test_taxa_da_compra_e_estimativa_mesmo_com_tudo_fato():
+    q = montar(financiado(saldos=[linha_saldo(MES, 1000, 50, None, "extrato", "fato")]))
+    assert (q.saldo.confianca, q.taxa.baixo.confianca) == ("fato", "estimativa")
+
+
+@pytest.mark.parametrize("reg", [
+    registro(),
+    financiado(imovel={"purchase_price": None}),
+    financiado(dividas=[], saldos=[]),
+])
+def test_sem_divida_ou_sem_preco_a_taxa_segue_o_valor_de_mercado(reg):
+    q = montar(reg)
+    assert (q.taxa.baixo.valor, q.taxa.alto.valor) == (3_000, 3_500)
+    assert (q.taxa_base, q.atualidade_taxa) == (qd.TAXA_SOBRE_MERCADO, q.atualidade_avaliacao)
+
+
+@pytest.mark.parametrize(("troca", "falta"), [
+    ({"divida": {"original_amount": None}}, "valor financiado"),
+    ({"divida": {"original_amount": D(0)}}, "valor financiado"),
+    ({"divida": {"total_installments": None}}, "total de parcelas"),
+    ({"divida": {"total_installments": 0}}, "total de parcelas"),
+    ({"saldos": []}, "parcela sem desconto"),
+    ({"imovel": {"sale_fee_pct": None}}, "taxa de venda"),
+])
+def test_dado_que_falta_nao_troca_a_base_em_silencio(troca, falta):
+    q = montar(financiado(**troca))
+    assert (q.taxa.baixo.valor, q.liquido.baixo.valor) == (None, None)
+    assert falta in q.taxa.baixo.faltam
+    assert q.taxa_base == qd.TAXA_SOBRE_COMPRA
+
+
+def test_saldo_sem_parcela_usa_a_ultima_conhecida_e_avisa_se_venceu():
+    sem_parcela = {**linha_saldo(date(2030, 6, 10), 1, 1, None, "manual", saldo=48_000),
+                   "installment_full": None, "installments_left": 48}
+    q = montar(financiado(saldos=[linha_saldo(MES, 1000, 50), sem_parcela]), hoje=date(2030, 6, 20))
+    assert (q.saldo.valor, q.taxa.baixo.valor) == (48_000, 2_500)
+    assert (q.atualidade_saldo, q.atualidade_taxa, q.atualidade_liquido) == (
+        "atual", "desatualizado", "desatualizado")
+
+
+def test_quitada_mantem_a_taxa_e_nao_vence():
+    q = montar(financiado(saldos=[linha_saldo(MES, 1000, 0, "p4")]), hoje=date(2030, 9, 1))
+    assert (q.taxa.baixo.valor, q.atualidade_taxa, q.atualidade_liquido) == (2_500, "atual", "atual")

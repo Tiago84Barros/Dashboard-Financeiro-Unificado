@@ -35,7 +35,8 @@ def linha_solta(id, valor, em, descricao="Pagamento"):
 
 DIVIDA = {"id": "div", "asset_id": "im", "active": True, "interest_rate": D("0.5"),
           "index_code": "IPCA", "index_lag_months": 2, "early_discount_pct": D(5),
-          "terms_confidence": "fato", "terms_source": "contrato"}
+          "terms_confidence": "fato", "terms_source": "contrato",
+          "original_amount": None, "total_installments": None}
 AVALIACAO = {"asset_id": "im", "valued_on": date(2030, 4, 1), "value_low": D(60_000),
              "value_high": D(70_000), "source_type": "anuncio", "source_note": None,
              "confidence": "estimativa"}
@@ -45,12 +46,21 @@ def registro(**troca):
     """Com a parcela e o condomínio de abril já confirmados."""
     base = {
         "imovel": {"id": "im", "name": "Lote Exemplo", "kind": "terreno", "area_m2": D(300),
-                   "sale_fee_pct": D(5)},
+                   "purchase_price": None, "sale_fee_pct": D(5)},
         "avaliacao": AVALIACAO, "dividas": [DIVIDA],
         "saldos": [linha_saldo(MES_ANTERIOR, 990, 51, "p3"), linha_saldo(MES, 1000, 50, "p4")],
         "vinculos": [linha_vinculo("p4", "parcela", -950, MES),
                      linha_vinculo("c4", "condominio", -300, MES)]}
     return qd.RegistroImovel(**{**base, **troca})
+
+
+def financiado(divida=None, imovel=None, **troca):
+    """Comprado por 40.000, com 80.000 em 100 parcelas de 800. Com a de 1.000, o preço vai a 50.000."""
+    base = registro()
+    return registro(**{
+        "imovel": {**base.imovel, "purchase_price": D(40_000), **(imovel or {})},
+        "dividas": [{**DIVIDA, "original_amount": D(80_000), "total_installments": 100,
+                     **(divida or {})}], **troca})
 
 
 # ── banco descartável ────────────────────────────────────────────────────────

@@ -51,7 +51,7 @@ function Detalhes({ detalhes }: { detalhes: Numero[] }) {
         <strong className="tabular-nums" style={{ color: corDoValor(d) }}>{valorNaTela(d)}</strong>
       </div>
       <Origem n={d} />
-      <Observacoes textos={[d.falta]} />
+      <Observacoes textos={[d.falta, d.nota]} />
     </div>
   ))
 }

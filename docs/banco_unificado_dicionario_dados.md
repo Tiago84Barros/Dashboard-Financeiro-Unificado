@@ -215,7 +215,7 @@ tabelas, na aba "Imóveis e dívidas" de Investimentos
 | `area_m2` | ○ | Área em m². |
 | `acquired_on` | ○ | Data da compra. |
 | `purchase_price` | ○ | Preço de compra. |
-| `sale_fee_pct` | ○ | Custo de venda, em percentual (0 a 100). |
+| `sale_fee_pct` | ○ | Custo de venda, em percentual (0 a 100). Com dívida ligada e `purchase_price`, incide sobre o preço de compra corrigido na proporção das parcelas; sem um dos dois, sobre o valor de mercado. |
 | `active` | ✳️ | `FALSE` = imóvel vendido ou retirado. |
 | `created_at` | ✳️🔒 | — |
 

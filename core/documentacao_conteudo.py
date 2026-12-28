@@ -2799,6 +2799,9 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
                 "A barra usa a ponta mais baixa da faixa (partes_do_valor); valor que não cobre "
                 "a dívida e a taxa mostra quanto falta, e dado ausente tira a barra",
+                "Com dívida e preço de compra, a taxa de venda incide sobre esse preço, corrigido "
+                "na proporção das parcelas; sem um dos dois, sobre o valor de mercado. A tela diz "
+                "qual base usou",
                 "Sem imóvel cadastrado, a aba diz que não há nenhum; falha de leitura fica só nela",
                 "Avaliação com mais de 6 meses ou saldo com mais de 45 dias sai como "
                 "desatualizado; dado ausente sai como faltando, nunca R$ 0,00",

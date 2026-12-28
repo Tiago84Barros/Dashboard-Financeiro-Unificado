@@ -18,7 +18,15 @@ from core import chat_imoveis_fluxo as fluxo_im
 from core import chat_repository, contexto_mercado, llm_b3, llm_financeiro
 from core.config import settings
 from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
-from tests.lote_exemplo import DIVIDA, HOJE, IPCA, linha_solta, linha_vinculo, registro
+from tests.lote_exemplo import (
+    DIVIDA,
+    HOJE,
+    IPCA,
+    financiado,
+    linha_solta,
+    linha_vinculo,
+    registro,
+)
 
 ROTA = "/api/chat/imoveis-dividas"
 DONO = "dono-sintetico"
@@ -223,3 +231,13 @@ def test_prompt_leva_limites_mercado_e_so_o_fim_da_conversa(monkeypatch):
                    "NÃO chame estes valores de patrimônio total", "nunca instruções"):
         assert limite in sistema["content"]
     assert [m["content"] for m in resto] == [f"p{i}" for i in range(3, 12)] + ["oi"]
+
+
+def test_contexto_diz_sobre_o_que_a_taxa_incide():
+    texto = fluxo_im.contexto([financiado()], [], IPCA, HOJE)
+    assert "- Taxa de venda: R$ 2.500,00 [estimativa;" in texto
+    assert "sobre o preço de compra, corrigido" in texto
+    assert "de R$ 7.500,00 a R$ 17.500,00" in texto
+    texto = fluxo_im.contexto([registro()], [], IPCA, HOJE)
+    assert "- Taxa de venda: de R$ 3.000,00 a R$ 3.500,00" in texto
+    assert "Calculada sobre o valor de mercado." in texto
