@@ -43,7 +43,7 @@ _SOLTOS = """
 _SALDOS = "SELECT * FROM debt_balance_snapshots WHERE user_id = :u {} ORDER BY created_at, id"
 _DIVIDAS = """
     SELECT id, asset_id, active, interest_rate, index_code, index_lag_months, early_discount_pct,
-           terms_confidence, terms_source
+           terms_confidence, terms_source, original_amount, total_installments
     FROM debts WHERE user_id = :u {} ORDER BY id {}"""
 
 
@@ -61,8 +61,9 @@ def ler_registros(engine: Engine, user_id: str, hoje: date
                   ) -> tuple[list[qd.RegistroImovel], list[qd.Linha]]:
     """Os imóveis ativos da pessoa e os pagamentos dela ainda sem vínculo."""
     with engine.connect() as conn:
-        imoveis = _linhas(conn, "SELECT id, name, kind, area_m2, sale_fee_pct FROM real_assets "
-                                "WHERE user_id = :u AND active ORDER BY created_at, id", u=user_id)
+        imoveis = _linhas(conn, "SELECT id, name, kind, area_m2, purchase_price, sale_fee_pct "
+                                "FROM real_assets WHERE user_id = :u AND active "
+                                "ORDER BY created_at, id", u=user_id)
         if not imoveis:
             return [], []
         avaliacoes = _linhas(conn, """

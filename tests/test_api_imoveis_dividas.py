@@ -15,6 +15,7 @@ from api import imoveis_dividas_payload as tela
 from api.main import app
 from api.seguranca_escrita import CABECALHO, TOKEN
 from core import imoveis_dividas_banco as banco
+from core import imoveis_dividas_quadro as qd
 from core.config import settings
 from tests.lote_exemplo import (
     AVALIACAO,
@@ -23,6 +24,7 @@ from tests.lote_exemplo import (
     MES,
     MES_ANTERIOR,
     banco_descartavel,
+    financiado,
     lancar,
     linha_saldo,
     linha_solta,
@@ -83,6 +85,15 @@ def test_payload_do_lote_exemplo(cliente, monkeypatch):
         ("Dívida", "neutro", 50_000, 83.33), ("Taxa de venda", "alerta", 3_000, 5),
         ("Líquido", "positivo", 7_000, 11.67)]
     assert (corpo["aviso"], corpo["avisos"]) == (tela.AVISO, [])
+
+
+def test_taxa_sobre_a_compra_sai_como_valor_unico_e_diz_a_base(cliente, monkeypatch):
+    n = por_rotulo(ler(monkeypatch, financiado()))
+    taxa = n["Taxa de venda"]
+    assert (taxa["baixo"], taxa["alto"], taxa["nota"]) == (2_500, None, qd.TAXA_SOBRE_COMPRA)
+    assert (n["Líquido estimado"]["baixo"], n["Líquido estimado"]["alto"]) == (7_500, 17_500)
+    n = por_rotulo(ler(monkeypatch, registro()))
+    assert n["Taxa de venda"]["nota"] == qd.TAXA_SOBRE_MERCADO
 
 
 def test_vencido_negativo_e_faltando(cliente, monkeypatch):

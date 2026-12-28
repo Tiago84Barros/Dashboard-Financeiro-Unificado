@@ -125,7 +125,7 @@ def _pagamentos(vinculos: Sequence[qd.Linha]) -> list[str]:
 
 def _imovel(registro: qd.RegistroImovel, q: qd.Quadro) -> list[str]:
     valor, saldo = q.atualidade_avaliacao, q.atualidade_saldo
-    derivado: Atualidade = "desatualizado" if "desatualizado" in (valor, saldo) else "atual"
+    taxa_alta = None if q.taxa.baixo == q.taxa.alto else q.taxa.alto
     mes = f" de {q.mes_do_custo:%m/%Y}" if q.mes_do_custo else ""
     linhas = [f"## Imóvel: {_limpo(q.nome)} ({q.tipo})",
               f"- Área: {_br(q.area_m2, 2)} m²" if q.area_m2 is not None else "- Área: FALTANDO",
@@ -135,8 +135,10 @@ def _imovel(registro: qd.RegistroImovel, q: qd.Quadro) -> list[str]:
     linhas += [
         _dado("Saldo devedor", q.saldo, atualidade=saldo),
         _dado("Saldo com desconto para quitar", q.saldo_com_desconto, atualidade=saldo),
-        _faixa("Taxa de venda", q.taxa, valor),
-        _faixa("Líquido estimado (sem descontar corretagem nem imposto)", q.liquido, derivado),
+        _dado("Taxa de venda", q.taxa.baixo, taxa_alta, atualidade=q.atualidade_taxa),
+        f"  - {q.taxa_base}",
+        _faixa("Líquido estimado (sem descontar corretagem nem imposto)", q.liquido,
+               q.atualidade_liquido),
         _dado(f"Custo mensal{mes}", q.custo),
         _dado(f"Parte do custo{mes} que virou patrimônio", q.patrimonio),
         _dado(f"Parte do custo{mes} que foi custo", q.foi_custo)]

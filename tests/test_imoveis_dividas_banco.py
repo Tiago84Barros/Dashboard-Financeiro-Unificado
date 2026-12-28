@@ -84,6 +84,15 @@ def test_fluxo_do_lote_exemplo(engine, ids):
     assert depois["lancamentos"] == antes["lancamentos"]
 
 
+def test_taxa_sobre_a_compra_com_as_colunas_do_banco(engine, ids):
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE real_assets SET purchase_price = 40000 WHERE id = :a"), ids)
+        conn.execute(text("UPDATE debts SET original_amount = 80000, total_installments = 100 "
+                          "WHERE id = :d"), ids)
+    q = quadro(engine, ids)  # 40.000 x 990/800 x 5%
+    assert (q.taxa.baixo.valor, q.taxa.alto.valor) == (2_475, 2_475)
+
+
 def test_confirmar_duas_vezes_baixa_uma_parcela(engine, ids):
     p = lancar(engine, ids, -950, MES)
     assert parcela(engine, ids, p).gravou

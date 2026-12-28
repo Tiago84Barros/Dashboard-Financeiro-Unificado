@@ -8,7 +8,8 @@ Todo número anda num ``Dado``, com data, fonte e confiança. Dado que falta é
 ``None`` e "faltando", nunca zero, e contamina o que depende dele.
 
 O líquido estimado desconta a taxa de venda e o saldo cheio. Não desconta
-corretagem nem imposto.
+corretagem nem imposto. Em imóvel financiado com preço de compra informado, a
+taxa incide sobre esse preço corrigido; nos outros, sobre o valor de mercado.
 """
 from __future__ import annotations
 
@@ -186,6 +187,25 @@ def taxa_de_venda(valor: Faixa, taxa_pct: Dado) -> Faixa:
     def ponta(v: Dado) -> Dado:
         return _derivar(lambda: v.valor * _fracao(taxa_pct), v, taxa_pct)
     return Faixa(ponta(valor.baixo), ponta(valor.alto))
+
+
+def taxa_sobre_a_compra(preco: Dado, financiado: Dado, parcelas: Dado, parcela_cheia: Dado,
+                        taxa_pct: Dado) -> Faixa:
+    """Taxa de transferência sobre o preço de compra corrigido, igual nas duas pontas.
+
+    O preço sobe na mesma proporção da parcela: a cheia de hoje sobre a original
+    (valor financiado / total de parcelas). Vale para parcelas iguais, corrigidas
+    junto com o saldo. É sempre estimativa: a construtora pode corrigir de outro modo.
+    """
+    if parcelas.valor is not None and parcelas.valor <= 0:
+        raise ValueError("total de parcelas precisa ser positivo")
+    if financiado.valor is not None and financiado.valor <= 0:
+        raise ValueError("valor financiado precisa ser positivo")
+    r = _derivar(lambda: (preco.valor * _fracao(taxa_pct) * parcela_cheia.valor * parcelas.valor
+                          / financiado.valor),
+                 preco, financiado, parcelas, parcela_cheia, taxa_pct)
+    taxa = r if r.valor is None else replace(r, confianca="estimativa")
+    return Faixa(taxa, taxa)
 
 
 def liquido_estimado(valor: Faixa, taxa: Faixa, saldo: Dado) -> Faixa:

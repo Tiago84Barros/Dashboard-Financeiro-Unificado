@@ -72,13 +72,16 @@ def _faixa(rotulo: str, faixa: Faixa, **k: Any) -> dict[str, Any]:
 
 def _imovel(q: qd.Quadro) -> dict[str, Any]:
     saldo, valor = q.atualidade_saldo, q.atualidade_avaliacao
-    derivado = "desatualizado" if "desatualizado" in (saldo, valor) else "atual"
+    # Sobre o preço de compra, a taxa é um valor só: "X a X" não é faixa.
+    taxa_alta = None if q.taxa.baixo == q.taxa.alto else q.taxa.alto
     mes = f" de {q.mes_do_custo:%m/%Y}" if q.mes_do_custo else ""
     return {
         "id": q.id, "nome": q.nome, "tipo": _TIPO[q.tipo], "area_m2": _num(q.area_m2),
         "tem_divida": q.tem_divida,
-        "liquido": {**_faixa("Líquido estimado", q.liquido, atualidade=derivado, aviso=AVISO_LIQUIDO),
-                    "detalhes": [_faixa("Taxa de venda", q.taxa, atualidade=valor)]},
+        "liquido": {**_faixa("Líquido estimado", q.liquido, atualidade=q.atualidade_liquido,
+                             aviso=AVISO_LIQUIDO),
+                    "detalhes": [_numero("Taxa de venda", q.taxa.baixo, taxa_alta,
+                                         atualidade=q.atualidade_taxa, nota=q.taxa_base)]},
         "barra": [{"rotulo": _PARTE[p.nome][0], "tom": _PARTE[p.nome][1], "valor": _num(p.valor),
                    "pct": round(float(p.pct), 2)} for p in q.partes],
         "numeros": [

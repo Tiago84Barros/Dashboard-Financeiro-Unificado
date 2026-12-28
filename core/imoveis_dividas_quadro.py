@@ -21,6 +21,8 @@ FONTE_AVALIACAO = {"anuncio": "anúncio", "avaliacao": "laudo de avaliação",
 FONTE_SALDO = {"extrato": "escrito pela construtora", "calculo": "calculado das parcelas",
                "manual": "informado por você"}
 FONTE_LANCAMENTO = "lançamentos"
+TAXA_SOBRE_COMPRA = "Calculada sobre o preço de compra, corrigido na proporção das parcelas."
+TAXA_SOBRE_MERCADO = "Calculada sobre o valor de mercado."
 PAPEIS = ("parcela", "condominio", "iptu", "manutencao")
 _FALTA_DO_PAPEL = {"parcela": "parcela do mês", "condominio": "condomínio do mês",
                    "iptu": "IPTU do mês", "manutencao": "manutenção do mês"}
@@ -66,7 +68,15 @@ class Quadro:
     atualidade_saldo: im.Atualidade
     tem_divida: bool
     ultimo: Saldo | None
+    #: Sobre o que a taxa incide, e se o dado usado nela venceu.
+    taxa_base: str = TAXA_SOBRE_MERCADO
+    atualidade_taxa: im.Atualidade = "atual"
     sugestoes: tuple[Sugestao, ...] = ()
+
+    @property
+    def atualidade_liquido(self) -> im.Atualidade:
+        partes = (self.atualidade_saldo, self.atualidade_avaliacao, self.atualidade_taxa)
+        return "desatualizado" if "desatualizado" in partes else "atual"
 
 
 def _dado(valor: Any, em: date | None, fonte: str, confianca: str | None, nome: str) -> Dado:
@@ -203,6 +213,32 @@ def _sugestoes(vinculos: Sequence[Linha], soltos: Sequence[Linha], historico: Se
     return tuple(achados)
 
 
+def _positivo(valor: Any, fonte: str, confianca: str | None, nome: str) -> Dado:
+    """Zero no cadastro é dado que falta: não divide nem corrige nada."""
+    return _dado(valor if valor and valor > 0 else None, None, fonte, confianca, nome)
+
+
+def _taxa(imovel: Linha, divida: Linha | None, valor: Faixa, historico: Sequence[Saldo]
+          ) -> tuple[Faixa, str, date | None]:
+    """Taxa, base e data da parcela usada.
+
+    Financiado com preço de compra: contrato cobra sobre o preço corrigido. Se
+    falta um dado dessa conta, a taxa falta; não se troca de base em silêncio.
+    """
+    pct = _dado(imovel["sale_fee_pct"], None, "contrato", "fato", "taxa de venda")
+    if divida is None or imovel["purchase_price"] is None:
+        return im.taxa_de_venda(valor, pct), TAXA_SOBRE_MERCADO, None
+    fonte, confianca = divida["terms_source"] or "contrato", divida["terms_confidence"]
+    # O saldo informado à mão pode vir sem parcela: vale a última conhecida.
+    parcela = ultimo_saldo([s for s in historico if s.parcela_cheia.valor is not None])
+    taxa = im.taxa_sobre_a_compra(
+        _dado(imovel["purchase_price"], None, "contrato", "fato", "preço de compra"),
+        _positivo(divida["original_amount"], fonte, confianca, "valor financiado"),
+        _positivo(divida["total_installments"], fonte, confianca, "total de parcelas"),
+        Dado.ausente("parcela sem desconto") if parcela is None else parcela.parcela_cheia, pct)
+    return taxa, TAXA_SOBRE_COMPRA, None if parcela is None else parcela.referencia
+
+
 def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
                   ipca: Mapping[date, Decimal], hoje: date) -> Quadro:
     imovel, avaliacao = registro.imovel, registro.avaliacao
@@ -213,10 +249,15 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
     saldo = Dado.ausente(falta or "saldo devedor") if ultimo is None else ultimo.saldo_cheio
     desconto = Dado.ausente(falta) if condicoes is None else condicoes.desconto_pct
     valor = _faixa_da_avaliacao(avaliacao)
-    taxa = im.taxa_de_venda(valor, _dado(imovel["sale_fee_pct"], None, "contrato", "fato",
-                                         "taxa de venda"))
+    taxa, taxa_base, parcela_em = _taxa(imovel, divida, valor, historico)
     mes, custo, patrimonio = _custo_do_mes(registro.vinculos, historico)
     quitada = saldo.valor == 0  # dívida paga não vence com o tempo
+    atualidade_avaliacao = im.atualidade_da_avaliacao(
+        None if avaliacao is None else avaliacao["valued_on"], hoje)
+    if taxa_base == TAXA_SOBRE_MERCADO:
+        atualidade_taxa = atualidade_avaliacao
+    else:
+        atualidade_taxa = "atual" if quitada else im.atualidade_do_saldo(parcela_em, hoje)
     return Quadro(
         id=str(imovel["id"]), nome=imovel["name"], tipo=imovel["kind"],
         area_m2=imovel["area_m2"], valor=valor,
@@ -225,9 +266,9 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
         liquido=im.liquido_estimado(valor, taxa, saldo),
         partes=im.partes_do_valor(valor.baixo, taxa.baixo, saldo), custo=custo, patrimonio=patrimonio,
         foi_custo=im.foi_custo(custo, patrimonio), mes_do_custo=mes,
-        atualidade_avaliacao=im.atualidade_da_avaliacao(
-            None if avaliacao is None else avaliacao["valued_on"], hoje),
+        atualidade_avaliacao=atualidade_avaliacao,
         atualidade_saldo="atual" if quitada else im.atualidade_do_saldo(
             None if ultimo is None else ultimo.referencia, hoje),
         tem_divida=divida is not None, ultimo=ultimo,
+        taxa_base=taxa_base, atualidade_taxa=atualidade_taxa,
         sugestoes=_sugestoes(registro.vinculos, soltos, historico, condicoes, ipca))

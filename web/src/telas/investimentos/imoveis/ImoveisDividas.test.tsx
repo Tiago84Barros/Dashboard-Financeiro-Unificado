@@ -85,6 +85,15 @@ describe("ImoveisDividas", () => {
     expect(within(screen.getByRole("group", { name: "Saldo devedor" })).getByText("desatualizado")).toBeInTheDocument()
   })
 
+  it("a taxa diz sobre o que foi calculada", async () => {
+    buscar.mockResolvedValue(dados({}, {
+      liquido: { ...imovel.liquido, detalhes: [numero("Taxa de venda", 2_500, null, { nota: "Calculada sobre o preço de compra." })] },
+    }))
+    render(<ImoveisDividas />)
+    const taxa = await screen.findByRole("group", { name: "Taxa de venda" })
+    expect(texto(taxa)).toMatch(/R\$ 2\.500,00.*Calculada sobre o preço de compra\./)
+  })
+
   it("sem imóvel, a aba diz que não há nenhum em vez de ficar em branco", async () => {
     buscar.mockResolvedValue(dados({ imoveis: [] }))
     render(<ImoveisDividas />)
