@@ -384,8 +384,14 @@ def _conhecido(lancamento: Linha, vinculos: Sequence[Linha], papel: str) -> bool
 
 
 def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
-                   ipca: Mapping[date, Decimal]) -> RegistroImovel | None:
-    """O registro com o pagamento dentro, ou ``None`` se ele não é deste imóvel."""
+                   ipca: Mapping[date, Decimal]) -> dict[str, RegistroImovel]:
+    """O registro com o pagamento dentro, para cada papel que ele pode ter aqui.
+
+    Vazio: não é deste imóvel. Dois papéis: serve de parcela e de condomínio, e
+    quem decide é :func:`_dono`, antes de qualquer baixa na dívida.
+    """
+    possiveis: dict[str, RegistroImovel] = {}
+
     def ligado(papel: str) -> list[Linha]:
         return [*registro.vinculos, {
             "asset_id": registro.imovel["id"], "transaction_id": lancamento["id"], "role": papel,
@@ -402,7 +408,7 @@ def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
         # O pago manda: valor fora do esperado, mas do pagamento de sempre, também baixa.
         if novo is not None and novo.saldo_cheio.valor is not None and (
                 r.saldo_liberado is not None or _conhecido(lancamento, registro.vinculos, "parcela")):
-            return replace(registro, vinculos=ligado("parcela"), saldos=[*registro.saldos, {
+            possiveis["parcela"] = replace(registro, vinculos=ligado("parcela"), saldos=[*registro.saldos, {
                 "debt_id": divida["id"], "reference_date": novo.referencia,
                 "installment_full": novo.parcela_cheia.valor,
                 "installments_left": novo.restantes.valor, "balance_full": novo.saldo_cheio.valor,
@@ -414,21 +420,22 @@ def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
             and (abs(Decimal(lancamento["amount"]) - Decimal(condominio["amount"]))
                  <= im.TOLERANCIA_PARCELA
                  or _conhecido(lancamento, registro.vinculos, "condominio"))):
-        return replace(registro, vinculos=ligado("condominio"))
-    return None
+        possiveis["condominio"] = replace(registro, vinculos=ligado("condominio"))
+    return possiveis
 
 
 def _dono(lancamento: Linha, registros: Sequence[RegistroImovel],
-          candidatos: Mapping[int, RegistroImovel]) -> int | None:
-    """Qual imóvel fica com o pagamento. Empate não se resolve pela ordem do cadastro.
+          candidatos: Mapping[tuple[int, str], RegistroImovel]) -> tuple[int, str] | None:
+    """Imóvel e papel do pagamento. Empate não se resolve pela ordem da conta.
 
-    A descrição de um pagamento já confirmado diz de quem ele é, mesmo que o valor
-    também sirva a outro imóvel. Sem isso, só vale se houver um candidato só.
+    A descrição de um pagamento já confirmado diz de quem ele é e se é parcela ou
+    condomínio, mesmo que o valor também sirva a outro. Sem isso, só vale se houver
+    um candidato só.
     """
     descricao = _descricao(lancamento)
-    donos = {i for i, r in enumerate(registros) if descricao and any(
-        not v.get("automatico") and _descricao(v) == descricao for v in r.vinculos)}
-    possiveis = [i for i in candidatos if not donos or i in donos]
+    donos = {(i, v["role"]) for i, r in enumerate(registros) for v in r.vinculos
+             if descricao and not v.get("automatico") and _descricao(v) == descricao}
+    possiveis = [c for c in candidatos if not donos or c in donos]
     return possiveis[0] if len(possiveis) == 1 else None
 
 
@@ -439,17 +446,17 @@ def com_pagamentos_novos(registros: Sequence[RegistroImovel], soltos: Sequence[L
 
     Nada é gravado: a cada leitura a conta sai de novo dos lançamentos. Vai do mais
     antigo ao mais novo, porque cada parcela parte do saldo da anterior. Um
-    lançamento conta uma vez só, num imóvel só; na dúvida entre dois, fica sem dono.
+    lançamento conta uma vez só, num imóvel e num papel só; na dúvida, fica sem dono.
     """
     atuais, sobra = list(registros), []
     for t in sorted(soltos, key=lambda t: (t["due_date"], str(t["id"]))):
-        candidatos = {i: novo for i, r in enumerate(atuais)
-                      if (novo := _com_pagamento(r, t, ipca)) is not None}
+        candidatos = {(i, papel): novo for i, r in enumerate(atuais)
+                      for papel, novo in _com_pagamento(r, t, ipca).items()}
         dono = _dono(t, atuais, candidatos)
         if dono is None:
             sobra.append(t)
         else:
-            atuais[dono] = candidatos[dono]
+            atuais[dono[0]] = candidatos[dono]
     return atuais, sobra
 
 

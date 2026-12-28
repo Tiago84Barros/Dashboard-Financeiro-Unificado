@@ -203,6 +203,20 @@ def test_na_duvida_entre_dois_imoveis_a_ordem_do_cadastro_nao_decide():
     assert ligados([a, longe], "Lote Beta") == ([], 1)
 
 
+@pytest.mark.parametrize("descricao, papel, saldo", [
+    ("Associacao Alfa", "condominio", 50_490),  # só o condomínio confirmado se chama assim
+    ("Lote Alfa", "parcela", 50_000),
+    ("Pagamento", None, 50_490),                # serve aos dois: fica sem ligação
+])
+def test_na_duvida_entre_parcela_e_condominio_a_divida_nao_baixa(descricao, papel, saldo):
+    antes = registro(**{**MARCO, "vinculos": [
+        linha_vinculo("p3", "parcela", -940, MES_ANTERIOR, "Lote Alfa"),
+        linha_vinculo("c3", "condominio", -950, MES_ANTERIOR, "Associacao Alfa")]})
+    pago = [linha_solta("a", -950, MES, descricao)]
+    assert contados(antes, pago) == ([("a", papel)] if papel else [])
+    assert montar(antes, pago).saldo.valor == saldo
+
+
 def test_um_lancamento_conta_uma_vez_so_no_mes():
     um, soltos = registro(**MARCO), [linha_solta("a", -950, MES)]
     assert contados(um, [*soltos, linha_solta("b", -950, MES)]) == [("a", "parcela")]
