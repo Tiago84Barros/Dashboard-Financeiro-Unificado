@@ -17,14 +17,6 @@ from core.imoveis_dividas import Atualidade, Dado, Faixa
 from core.llm_grounding import aviso_ancoragem
 
 TITULO = "🤖 Converse sobre seus imóveis e dívidas (IA)"
-INTRO = ("Pergunte sobre o valor, a dívida, os pagamentos e o custo por mês. A IA lê o que está "
-         "nesta aba, a economia e as notícias, e diz quando falta algum dado.")
-SUGESTOES = [
-    "Quanto já paguei em parcelas e em condomínio?",
-    "O que falta informar para saber quanto sobra para mim?",
-    "Como os pagamentos mudaram de um mês para o outro?",
-    "Como a inflação e os juros de hoje afetam este financiamento?",
-]
 PLACEHOLDER = "Pergunte sobre seus imóveis e dívidas…"
 ESPERA = "Lendo seus imóveis e dívidas…"
 
