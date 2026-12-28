@@ -21,7 +21,7 @@ const colunas = (aporte: number | null): Coluna<LinhaDivisao>[] => [
   { chave: "diferenca", rotulo: "Diferença", alinhar: "dir", valor: (l) => l.diferenca_pp,
     formatar: (v) => `${Number(v) > 0.05 ? "+" : ""}${casasFixas(Number(v), 1)}` , ajuda: "Hoje menos o alvo, em pontos." },
   { chave: "falta", rotulo: "Falta aportar", alinhar: "dir", valor: (l) => l.falta,
-    formatar: (v) => moedaInteira(Number(v)), ajuda: "Para chegar no alvo sem vender nada." },
+    formatar: (v) => moedaInteira(v as number | null), ajuda: "Para chegar no alvo sem vender nada." },
   ...(aporte ? [{ chave: "aportar", rotulo: "Do próximo aporte", alinhar: "dir" as const,
                   valor: (l: LinhaDivisao) => l.aportar, formatar: (v: unknown) => moedaInteira(Number(v)),
                   ajuda: "Quanto do aporte do mês cobre o que está mais longe do alvo." }] : []),

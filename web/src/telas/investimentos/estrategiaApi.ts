@@ -213,7 +213,7 @@ export interface LinhaDivisao {
   alvo_pct: number
   diferenca_pp: number
   aportar: number
-  falta: number
+  falta: number | null // null: só com aporte não chega no alvo
 }
 
 export interface ReferenciaDivisao {

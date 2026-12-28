@@ -85,6 +85,12 @@ def test_com_divisao_propria_compara_com_ela_e_deixa_trocar(monkeypatch):
     assert not app.exception and "Divisão dos estudos:" in _textos(app)
 
 
+def test_falta_sem_valor_nao_vira_zero():
+    linha = {"rotulo": "Outros", "atual_pct": 10.0, "alvo_pct": 0.0, "diferenca_pp": 10.0,
+             "falta": None, "aportar": 0.0}
+    assert painel._linhas([linha], None).splitlines()[-1].endswith("| N/D |")
+
+
 def test_estrategia_concluida_nao_mostra_o_botao(monkeypatch):
     _RepoFalso(monkeypatch, repo.Estado(vigente=_registro(politica=_politica())))
     app = _rodar()

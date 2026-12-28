@@ -170,7 +170,8 @@ def test_pagina_mostra_as_tres_carteiras_e_as_cinco_de_antes(tmp_path):
     for nome in dp.NOMES.values():
         assert bloco.count(f"| {nome} |") == 2        # uma por leitura
     assert "não prova nada" in bloco and "R$ 101.000" in bloco
-    assert "dividendos" in bloco
+    # O preço do BIEF39 e do BIEM39 não traz o dividendo pago: a página diz que falta e quanto.
+    assert "BIEF39 e BIEM39" in bloco and "não entra na conta" in bloco and "0,3 ponto" in bloco
     assert all(n in texto for n in ac.NOMES.values())
 
 

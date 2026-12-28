@@ -690,8 +690,10 @@ def _bloco_divisao(reg: Registro, pct, reais) -> list[str]:
         "", f"Com {meses} mês(es), isto **não prova nada**: a primeira leitura é com "
         f"{MESES_MINIMOS}, e vale a pior das duas leituras de provento.", "",
         "O retorno não conta o aporte como ganho. A queda é medida só no fim de cada mês, então a "
-        "pior do meio do mês não aparece. Os fundos de fora são os recibos negociados na B3: parte "
-        "dos dividendos se perde em imposto e taxa. Não há imposto de renda na conta."]
+        "pior do meio do mês não aparece. Os fundos de fora são os recibos negociados na B3. "
+        "BIEF39 e BIEM39 pagam dividendo em dinheiro, e esse pagamento **não entra na conta**: ele "
+        "tira perto de 0,3 ponto por ano da alvo e da mista na comparação com a Selic. Não há "
+        "imposto de renda na conta."]
 
 
 def resumo(reg: Registro, pendencias: list[str]) -> str:

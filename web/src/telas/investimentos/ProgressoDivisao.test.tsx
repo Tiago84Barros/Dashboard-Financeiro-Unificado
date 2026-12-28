@@ -55,6 +55,14 @@ describe("ProgressoDivisao", () => {
     expect(screen.queryByText("Do próximo aporte")).not.toBeInTheDocument()
   })
 
+  it("quando só aporte não leva ao alvo, a falta aparece como N/D e não como zero", async () => {
+    const r = referencia("estrategia", "Minha estratégia")
+    mockar(painel({ referencias: [{ ...r, linhas: r.linhas.map((l) => ({ ...l, falta: null })) }] }))
+    render(<ProgressoDivisao />)
+    await screen.findByText("RESUMO estrategia")
+    expect(within(screen.getByRole("table")).getAllByText("N/D")).toHaveLength(2)
+  })
+
   it("com rascunho aberto grava a divisão dos estudos só no clique", async () => {
     const salvar = vi.fn()
     mockar(painel({ rascunho: { id: "r1", revisao: "v2" } }))

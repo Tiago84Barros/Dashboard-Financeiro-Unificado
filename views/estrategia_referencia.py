@@ -115,7 +115,8 @@ def _linhas(linhas: list[dict], aporte: float | None) -> str:
     for x in linhas:
         sinal = "+" if x["diferenca_pp"] > 0.05 else ""
         celulas = [x["rotulo"], _pct(x["atual_pct"]), _pct(x["alvo_pct"]),
-                   sinal + _pct(x["diferenca_pp"])[:-1], fmt_moeda(x["falta"], casas=0)]
+                   sinal + _pct(x["diferenca_pp"])[:-1],
+                   "N/D" if x["falta"] is None else fmt_moeda(x["falta"], casas=0)]
         if aporte:
             celulas.append(fmt_moeda(x["aportar"], casas=0))
         saida.append("| " + " | ".join(celulas) + " |")
