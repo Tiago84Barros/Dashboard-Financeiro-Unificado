@@ -90,9 +90,13 @@ function Distribuicao({ linhas }: { linhas: LinhaClasse[] }) {
     if (!dados.length) return []
     // O que não está nestas classes vira fatia cinza: sem ela, a pizza aumentaria as outras fatias.
     const resto = 100 - dados.reduce((t, d) => t + d.valor, 0)
-    return [{ titulo, resto: resto > 0.5, dados: resto > 0.5 ? [...dados, { nome: "Fora destas classes", valor: resto, cor: "var(--texto-suave)" }] : dados }]
+    // Alvo ausente não é zero: a fatia cinza não pode afirmar que o resto está fora destas classes.
+    const semAlvo = linhas.filter((l) => l.valores[chave] === null).map((l) => l.rotulo)
+    const nome = semAlvo.length ? "Sem alvo conhecido ou fora destas classes" : "Fora destas classes"
+    return [{ titulo, semAlvo, resto: resto > 0.5 ? nome : null, dados: resto > 0.5 ? [...dados, { nome, valor: resto, cor: "var(--texto-suave)" }] : dados }]
   })
   if (!pizzas.length) return null
+  const restos = [...new Set(pizzas.flatMap((p) => p.resto ?? []))]
   return (
     <div className="space-y-3">
       <p className="text-xs" style={suave}>Cada cor é uma classe de ativo. A fatia mostra quanto do dinheiro está nela. Compare a mesma cor nas pizzas.</p>
@@ -101,6 +105,7 @@ function Distribuicao({ linhas }: { linhas: LinhaClasse[] }) {
           <figure key={p.titulo} className="mx-auto w-full max-w-72">
             <figcaption className="text-center text-sm font-semibold">{p.titulo}</figcaption>
             <GraficoPizza rotulo={`${p.titulo}: divisão por classe`} dados={p.dados} altura={220} legenda={false} formatar={pct} />
+            {p.semAlvo.length > 0 && <p className="text-center text-xs" style={suave}>Sem alvo conhecido: {p.semAlvo.join(", ")}.</p>}
           </figure>
         ))}
       </div>
@@ -115,11 +120,11 @@ function Distribuicao({ linhas }: { linhas: LinhaClasse[] }) {
             </b>
           </li>
         ))}
-        {pizzas.some((p) => p.resto) && (
-          <li className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs" style={borda}>
-            <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ background: "var(--texto-suave)" }} />Fora destas classes
+        {restos.map((nome) => (
+          <li key={nome} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs" style={borda}>
+            <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ background: "var(--texto-suave)" }} />{nome}
           </li>
-        )}
+        ))}
       </ul>
       <p className="text-center text-xs" style={suave}>O número ao lado da classe é a sua carteira menos o modelo, em pontos percentuais (pp).</p>
     </div>

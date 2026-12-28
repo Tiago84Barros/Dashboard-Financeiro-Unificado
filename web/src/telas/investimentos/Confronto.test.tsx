@@ -38,6 +38,16 @@ describe("Confronto com o Portfólio Global (4g2)", () => {
     expect(screen.queryByRole("img", { name: "Sua estratégia: divisão por classe" })).not.toBeInTheDocument()
   })
 
+  it("alvo ausente em uma classe não vira zero: a pizza avisa qual falta", () => {
+    const c = confrontoFixture!
+    render(<Confronto c={{ ...c, distribuicao: c.distribuicao!.map((l) => l.rotulo === "Renda fixa"
+      ? { ...l, valores: { ...l.valores, estrategia: null }, estrategia: "—" } : l) }} />)
+    expect(screen.getByRole("img", { name: "Sua estratégia: divisão por classe" })).toBeInTheDocument()
+    expect(screen.getByText("Sem alvo conhecido: Renda fixa.")).toBeInTheDocument()
+    expect(screen.getByText("Sem alvo conhecido ou fora destas classes")).toBeInTheDocument()
+    expect(screen.queryByText("Fora destas classes")).not.toBeInTheDocument()
+  })
+
   it("seções começam fechadas; cada uma abre num botão, com o porquê sob pedido", () => {
     render(<Confronto c={confrontoFixture!} />)
     expect(screen.queryByText("CCCC3")).not.toBeInTheDocument()
