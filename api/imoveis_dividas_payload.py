@@ -107,6 +107,15 @@ def _quitacao(q: qd.Quadro) -> dict[str, Any] | None:
         "aviso_caminho": aviso}
 
 
+def _aviso_dos_ligados(n: int) -> str | None:
+    """A tela diz quando a soma tem pagamento que ninguém confirmou ser do imóvel."""
+    if not n:
+        return None
+    plural = "s" if n > 1 else ""
+    return (f"Inclui {n} pagamento{plural} que o app ligou sozinho, pelo valor ou pela "
+            "descrição.")
+
+
 def _pagos(q: qd.Quadro) -> dict[str, Any]:
     """Mês sem registro vai nulo, nunca zero."""
     papeis = [p for p in qd.PAPEIS if any(p in m.valores for m in q.pagos)]
@@ -115,7 +124,8 @@ def _pagos(q: qd.Quadro) -> dict[str, Any]:
         "meses": [{"mes": m.mes.isoformat(), **{p: _num(m.valores.get(p)) for p in papeis}}
                   for m in q.pagos],
         "sem_registro": [f"{_PAPEL[p]}: {', '.join(f'{m:%m/%Y}' for m in meses)}"
-                         for p, meses in q.sem_registro.items()]}
+                         for p, meses in q.sem_registro.items()],
+        "aviso": _aviso_dos_ligados(q.ligados_pelo_app)}
 
 
 def _anuncios(q: qd.Quadro) -> dict[str, Any] | None:

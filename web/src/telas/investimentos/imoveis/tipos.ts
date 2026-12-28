@@ -33,7 +33,7 @@ export type Quitacao = Numero & {
 export type Papel = "parcela" | "condominio" | "iptu" | "manutencao"
 /** Mês sem registro vem nulo: não é zero. */
 export type MesPago = { mes: string } & Partial<Record<Papel, number | null>>
-export interface Pagos { series: { chave: Papel; nome: string }[]; meses: MesPago[]; sem_registro: string[] }
+export interface Pagos { series: { chave: Papel; nome: string }[]; meses: MesPago[]; sem_registro: string[]; aviso: string | null }
 
 /** Um lote à venda. O preço é o pedido no anúncio, não o de venda. */
 export interface Anuncio {

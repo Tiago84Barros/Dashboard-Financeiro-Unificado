@@ -191,6 +191,19 @@ def test_um_lancamento_conta_num_imovel_so_e_nao_duas_vezes_no_mes():
     assert contados(um, [*soltos, linha_solta("b", -950, MES)]) == [("a", "parcela")]
 
 
+def test_custo_com_pagamento_ligado_sozinho_e_estimativa():
+    """O valor é do banco, mas que ele é deste imóvel foi o app que deduziu."""
+    extras = [linha_vinculo("i1", "iptu", -50, MES), linha_vinculo("m1", "manutencao", -20, MES)]
+    antes = registro(**MARCO)
+    q = montar(replace(antes, vinculos=[
+        *antes.vinculos, linha_vinculo("c1", "condominio", -300, MES), *extras]),
+        [linha_solta("a", -950, MES)])
+    assert (q.custo.valor, q.custo.confianca, q.custo.faltam) == (1_320, "estimativa", ())
+    assert (qd.FONTE_LIGADO_PELO_APP in q.custo.fonte, q.ligados_pelo_app) == (True, 1)
+    confirmado = montar(registro(vinculos=[*registro().vinculos, *extras]))
+    assert (confirmado.custo.confianca, confirmado.ligados_pelo_app) == ("fato", 0)
+
+
 # ── valor de mercado pelos anúncios do mesmo condomínio ──────────────────────
 
 def _faixa(ofertas, avaliacao=AVALIACAO, hoje=HOJE):
@@ -215,6 +228,12 @@ def test_anuncios_mais_novos_do_condominio_dao_a_faixa_pela_area():
     {"seen_on": date(2029, 1, 1)}, {"seen_on": date(2030, 3, 31)}])
 def test_anuncio_que_nao_serve_nao_muda_a_faixa(troca):
     assert _faixa([{**PROPRIOS[0], **troca}]) == (60_000, 70_000)
+
+
+def test_anuncio_mais_velho_que_a_avaliacao_nao_volta_com_um_novo():
+    velho = linha_oferta("proprio:3", "Lote Exemplo", 15_000, 300, seen_on=date(2030, 3, 31))
+    assert _faixa([*PROPRIOS, velho]) == (63_000, 75_000)
+    assert _faixa([*PROPRIOS, velho], avaliacao=None) == (15_000, 75_000)
 
 
 def test_sem_a_area_do_imovel_o_anuncio_nao_da_a_faixa():

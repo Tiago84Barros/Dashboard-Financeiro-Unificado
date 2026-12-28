@@ -54,7 +54,7 @@ const imovel: Imovel = {
   pagos: {
     series: [{ chave: "parcela", nome: "Parcela" }, { chave: "condominio", nome: "Condomínio" }],
     meses: [{ mes: "2030-03-01", parcela: 940, condominio: null }, { mes: "2030-04-01", parcela: 950, condominio: 300 }],
-    sem_registro: ["Condomínio: 03/2030"],
+    sem_registro: ["Condomínio: 03/2030"], aviso: null,
   },
   saldos: [{ em: "2029-12-10", valor: 54_000 }, { em: "2030-04-10", valor: 50_000 }],
   por_ano: [{ ano: 2029, pagas: 12, restantes: 0 }, { ano: 2030, pagas: 4, restantes: 8 }],
@@ -172,9 +172,16 @@ describe("ImoveisDividas", () => {
     expect(texto(secao("Parcelas por ano"))).toMatch(/16 pagas · 8 restantes · termina em 06\/2031.*2029120203048/)
   })
 
+  it("diz quando a soma tem pagamento ligado sozinho pelo app", async () => {
+    const aviso = "Inclui 1 pagamento que o app ligou sozinho, pelo valor ou pela descrição."
+    buscar.mockResolvedValue(dados({}, { pagos: { ...imovel.pagos, aviso } }))
+    render(<ImoveisDividas />)
+    expect(await screen.findAllByText((t) => t.includes(aviso))).toHaveLength(2)
+  })
+
   it("sem área nem divisão, não inventa nenhuma das duas", async () => {
     buscar.mockResolvedValue(dados({}, {
-      area_m2: null, precos: [], anuncios: null, quitacao: null, destino: [], pagos: { series: [], meses: [], sem_registro: [] },
+      area_m2: null, precos: [], anuncios: null, quitacao: null, destino: [], pagos: { series: [], meses: [], sem_registro: [], aviso: null },
       saldos: [], por_ano: [], ja_pago: null, custo_partes: [], liquido: { ...numero("Líquido estimado", null, null, { falta: "Falta: saldo." }), detalhes: [] },
     }))
     render(<ImoveisDividas />)

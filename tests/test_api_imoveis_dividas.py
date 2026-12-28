@@ -109,7 +109,7 @@ def test_quitacao_e_pagamentos_por_mes(cliente, monkeypatch):
     assert "correção futura pelo IPCA" in t["aviso_caminho"]
     assert imovel["pagos"] == {
         "series": [{"chave": "parcela", "nome": "Parcela"}, {"chave": "condominio", "nome": "Condomínio"}],
-        "meses": [{"mes": "2030-04-01", "parcela": 950, "condominio": 300}], "sem_registro": []}
+        "meses": [{"mes": "2030-04-01", "parcela": 950, "condominio": 300}], "sem_registro": [], "aviso": None}
 
 
 @pytest.mark.parametrize("indice, texto", [("nenhum", "não tem índice"), (None, "não foi informado")])
@@ -147,7 +147,7 @@ def test_vencido_negativo_e_faltando(cliente, monkeypatch):
     n = por_rotulo(corpo)
     vazio = corpo["imoveis"][0]
     assert (vazio["precos"], vazio["destino"], vazio["quitacao"]) == ([], [], None)
-    assert vazio["pagos"] == {"series": [], "meses": [], "sem_registro": []}
+    assert vazio["pagos"] == {"series": [], "meses": [], "sem_registro": [], "aviso": None}
     for v in n.values():
         assert (v["baixo"], v["alto"], v["selo"]["rotulo"]) == (None, None, "Faltando")
         assert v["falta"].startswith("Falta: ")
@@ -159,6 +159,7 @@ def test_parcela_nova_conta_sozinha_e_ipca_fora_do_ar_e_dito(cliente, monkeypatc
     corpo = ler(monkeypatch, antes, soltos)
     assert por_rotulo(corpo)["Saldo devedor"]["baixo"] == 50_000
     assert corpo["imoveis"][0]["ja_pago"] == {"parcelas": 1, "valor": 950}
+    assert "1 pagamento que o app ligou sozinho" in corpo["imoveis"][0]["pagos"]["aviso"]
 
     def quebra():
         raise RuntimeError("segredo")

@@ -2812,8 +2812,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "pedido; visto há mais de 6 meses sai como desatualizado. O app não busca anúncio "
                 "sozinho",
                 "Valor de mercado: menor e maior preço por m² dos anúncios do mesmo condomínio, "
-                "vezes a área, se são tão novos quanto a última avaliação por anúncio ou se não há "
-                "avaliação que ainda valha. Corretor, laudo e valor do dono valem mais até vencer. "
+                "vezes a área. Enquanto a avaliação por anúncio vale, só entra anúncio tão novo "
+                "quanto ela. Corretor, laudo e valor do dono valem mais até vencer. "
                 "Lote parecido nunca entra. Imóvel sem área fica sem faixa por anúncio",
                 "O saldo no tempo junta os saldos registrados e a previsão (caminho_ate_quitar), que "
                 "parte do último saldo e não inclui a correção futura pelo índice; a tela avisa",
@@ -2827,7 +2827,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Pagamento novo conta sozinho (com_pagamentos_novos), em memória e a cada leitura: "
                 "parcela que bate com o contrato e condomínio que repete o último, com até R$ 1,00 "
                 "de diferença, ou a descrição de um pagamento já ligado com valor até 30% "
-                "diferente. IPTU e manutenção não entram sozinhos",
+                "diferente. IPTU e manutenção não entram sozinhos. O custo do mês com pagamento "
+                "assim sai como estimativa, e a tela diz quantos são",
                 "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
                 "Conversa com IA: core/chat_imoveis_fluxo.py; GET /api/chat/imoveis-dividas. Lê "
                 "valores, compra, dívida, anúncios parecidos e pagamentos do imóvel, mais "

@@ -23,6 +23,8 @@ FONTE_AVALIACAO = {"anuncio": "anúncio", "avaliacao": "laudo de avaliação",
 FONTE_SALDO = {"extrato": "escrito pela construtora", "calculo": "calculado das parcelas",
                "manual": "informado por você"}
 FONTE_LANCAMENTO = "lançamentos"
+#: O valor é do banco; que ele é deste imóvel, foi o app que deduziu.
+FONTE_LIGADO_PELO_APP = "lançamentos ligados sozinhos pelo app"
 TAXA_SOBRE_COMPRA = "Calculada sobre o preço de compra, corrigido na proporção das parcelas."
 TAXA_SOBRE_MERCADO = "Calculada sobre o valor de mercado."
 #: ``item_key`` do anúncio de lote no mesmo condomínio do imóvel. O resto é parecido.
@@ -132,6 +134,7 @@ class Quadro:
     por_ano: tuple[ParcelasDoAno, ...] = ()
     # Soma do que está ligado, não do contrato: parcela sem lançamento fica fora.
     parcelas_ligadas: tuple[int, Decimal] | None = None
+    ligados_pelo_app: int = 0
     custo_por_papel: Mapping[str, Decimal] = field(default_factory=dict)
 
     @property
@@ -215,11 +218,19 @@ def _faixa_da_avaliacao(linha: Linha | None) -> Faixa:
     return Faixa(ponta("value_low"), ponta("value_high"))
 
 
+def ligados_pelo_app(vinculos: Sequence[Linha]) -> int:
+    """Quantos pagamentos entraram pelo valor ou pela descrição, sem confirmação."""
+    return sum(bool(v.get("automatico")) for v in vinculos)
+
+
 def _soma(vinculos: Sequence[Linha], papel: str) -> Dado:
+    """Soma com ligação deduzida é estimativa: o valor é fato, ser deste imóvel não."""
     if not vinculos:
         return Dado.ausente(_FALTA_DO_PAPEL[papel])
     return Dado(sum((-Decimal(v["amount"]) for v in vinculos), Decimal(0)),
-                min(v["due_date"] for v in vinculos), FONTE_LANCAMENTO, "fato")
+                min(v["due_date"] for v in vinculos),
+                *((FONTE_LIGADO_PELO_APP, "estimativa") if ligados_pelo_app(vinculos)
+                  else (FONTE_LANCAMENTO, "fato")))
 
 
 def _regra_do_mes(historico: Sequence[Saldo]) -> Callable[[Linha], date]:
@@ -481,22 +492,21 @@ def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[An
                       hoje: date) -> tuple[Faixa, date | None, str | None]:
     """Faixa, data e nota do valor de mercado.
 
-    Os anúncios lidos do mesmo condomínio dão a faixa quando são tão novos quanto a
-    última avaliação por anúncio, ou quando não há avaliação que ainda valha. Laudo,
+    Os anúncios lidos do mesmo condomínio dão a faixa. Enquanto a avaliação por anúncio
+    vale, só entra o anúncio tão novo quanto ela: o mais antigo ela já substituiu. Laudo,
     corretor e valor informado pelo dono valem mais que anúncio enquanto não vencem.
     Sem a área do imóvel não há faixa por anúncio: o preço de outro lote não diz o deste.
     """
     area = imovel["area_m2"]
-    meus = [a for a in lista if area and a.proprio and a.confianca == "fato"
-            and a.atualidade == "atual" and a.preco_m2 is not None]
-    visto_em = max((a.visto_em for a in meus), default=None)
     gravada = None if avaliacao is None else avaliacao["valued_on"]
-    vale = visto_em is not None and (
-        gravada is None or im.atualidade_da_avaliacao(gravada, hoje) == "desatualizado"
-        or (avaliacao["source_type"] == "anuncio" and visto_em >= gravada))
-    if not vale:
+    vigente = gravada is not None and im.atualidade_da_avaliacao(gravada, hoje) != "desatualizado"
+    meus = [a for a in lista if area and a.proprio and a.confianca == "fato"
+            and a.atualidade == "atual" and a.preco_m2 is not None
+            and (not vigente or (avaliacao["source_type"] == "anuncio" and a.visto_em >= gravada))]
+    if not meus:
         return (_faixa_da_avaliacao(avaliacao), gravada,
                 None if avaliacao is None else avaliacao["source_note"])
+    visto_em = max(a.visto_em for a in meus)
     precos = [(a.preco_m2 * area).quantize(Decimal("0.01")) for a in meus]
     # Preço pedido é fato do anúncio; como valor deste imóvel, é estimativa.
     baixo, alto = (Dado(p, visto_em, FONTE_AVALIACAO["anuncio"], "estimativa")
@@ -540,6 +550,7 @@ def montar_quadro(registro: RegistroImovel, hoje: date) -> Quadro:
         quitacao=quitacao, pagos=pagos, sem_registro=sem_registro,
         saldos=_saldos_no_tempo(historico), por_ano=_por_ano(quitacao, ultimo),
         parcelas_ligadas=_parcelas_ligadas(registro.vinculos, historico),
+        ligados_pelo_app=ligados_pelo_app(registro.vinculos),
         custo_por_papel=_custo_por_papel(registro.vinculos, historico, mes),
         custo=custo, patrimonio=patrimonio,
         foi_custo=im.foi_custo(custo, patrimonio), mes_do_custo=mes,

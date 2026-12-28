@@ -127,8 +127,11 @@ def _pagamentos(vinculos: Sequence[qd.Linha]) -> list[str]:
     """Total por tipo e cada pagamento. O estorno entra com sinal contrário."""
     if not vinculos:
         return ["Pagamentos ligados a este imóvel: nenhum."]
-    linhas = ["Pagamentos ligados a este imóvel (fato, vindos dos lançamentos; meses anteriores "
-              "ao primeiro podem não estar ligados):"]
+    linhas = ["Pagamentos ligados a este imóvel (valores são fato, vindos dos lançamentos; "
+              "meses anteriores ao primeiro podem não estar ligados):"]
+    if n := qd.ligados_pelo_app(vinculos):
+        linhas.append(f"- {n} deles o app ligou sozinho: que são deste imóvel é estimativa, e "
+                      "os totais abaixo os incluem")
     for papel in qd.PAPEIS:
         meus = sorted((v for v in vinculos if v["role"] == papel), key=lambda v: v["due_date"])
         if not meus:
