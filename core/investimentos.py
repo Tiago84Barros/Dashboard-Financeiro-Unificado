@@ -138,7 +138,7 @@ _SETOR_LABEL: dict[str, str] = {
 # Posições mock baseadas nas 34 posições reais do banco (subconjunto de 20)
 # Formato: (ticker, nome, classe, setor, moeda, qty, preco_medio, total_investido)
 _MOCK_POSICOES_RAW: list[tuple] = [
-    ("BITH11",  "BTG Pactual Infra FII",         "reit",  "real_estate", "BRL", 190,    137.87, 26_195.40),
+    ("KNRI11",  "Kinea Renda Imobiliária FII",   "reit",  "real_estate", "BRL", 190,    137.87, 26_195.40),
     ("PSSA3",   "Porto Seguro",                   "stock", "financials",  "BRL", 643,     35.15, 22_598.69),
     ("EQTL3F",  "Equatorial Energia",             "stock", "utilities",   "BRL", 591,     24.25, 14_329.72),
     ("MXRF15",  "Maxi Renda FII",                 "stock", "real_estate", "BRL", 1352,    10.29, 13_912.08),
@@ -1312,6 +1312,8 @@ def _posicoes_do_recalculo(rows: list, fx_compra: dict) -> tuple[list, list, lis
         classe_raw = r.asset_class or "other"
         if ccy == "USD" and classe_raw in {"etf", "etf_intl", "stock"}:
             classe_raw = classe_ativo_usd(r.ticker, r.asset_name, r.asset_class)
+        elif ccy == "BRL" and eh_etf_cripto(r.ticker, r.asset_name, r.asset_class):
+            classe_raw = "crypto"
         setor_raw  = r.sector or "other"
 
 
@@ -1430,6 +1432,33 @@ def eh_fip(ticker: str | None, nome: str | None = None) -> bool:
             or bool(_RE_FIP_NOME.search(nome or "")))
 
 
+# ETF listado na B3 cujo lastro é criptoativo. O cadastro o grava como ``etf``
+# (o veículo), e o app o somava às ações brasileiras na comparação com a
+# política. Para exposição vale o lastro: ele fica fora das quatro classes. A
+# identificação é pelo ticker conhecido ou pelo nome; empresa de tecnologia
+# ("blockchain") não é criptoativo. Imposto e cotação seguem o cadastro.
+# ETF de bitcoin em dólar (IBIT) continua ``etf_intl``: entra pelo exterior.
+_ETFS_CRIPTO_CONHECIDOS = frozenset({
+    "BITH11", "HASH11", "ETHE11", "SOLH11", "XRPH11", "DEFI11", "WEB311",
+    "META11", "QBTC11", "QETH11", "QSOL11", "QDFI11", "BITI11", "CRPT11",
+    "COIN11", "IBIT39", "ETHA39",
+})
+_RE_CRIPTO_NOME = re.compile(
+    r"\b(BITCOIN|ETHEREUM|ETHER|SOLANA|XRP|CR[IY]PTO\w*)\b", re.IGNORECASE)
+
+
+def eh_etf_cripto(ticker: str | None, nome: str | None = None,
+                  tipo: str | None = "etf") -> bool:
+    """``tipo`` é a classe do cadastro. O nome só decide quando ela já diz
+    fundo (ou nada): uma empresa com "Bitcoin" no nome continua ação."""
+    tipo = (tipo or "").strip().lower()
+    if tipo not in {"", "other", "etf", "etf_br", "fii", "reit", "bdr", "stock"}:
+        return False
+    if (ticker or "").upper().strip() in _ETFS_CRIPTO_CONHECIDOS:
+        return True
+    return tipo not in {"bdr", "stock"} and bool(_RE_CRIPTO_NOME.search(nome or ""))
+
+
 def _class_key_from_snapshot(raw_type: str | None, ticker: str, country: str | None,
                              nome: str | None = None) -> str:
     raw = (raw_type or "").strip().lower()
@@ -1444,6 +1473,8 @@ def _class_key_from_snapshot(raw_type: str | None, ticker: str, country: str | N
     # "fii"/"reit" também: o Open Finance entrega o FIP-IE listado como FII.
     if raw in {"renda_fixa", "fixed_income", "fundo_rf", "fii", "reit", "other", ""} and eh_fip(t, nome):
         return "fip"
+    if eh_etf_cripto(t, nome, raw):
+        return "crypto"
     if raw == "tesouro":
         return "tesouro"
     if raw in {"renda_fixa", "fixed_income"}:
@@ -2483,7 +2514,7 @@ def ganho_total(evolucao: dict, realizado: dict | None = None) -> dict | None:
 
 
 #: Classes cujo rendimento aparece como provento em ``dividends``. Renda fixa,
-#: fundo e FIP rendem dentro do valor de mercado e não geram linha de provento.
+#: fundo, FIP e cripto rendem dentro do valor de mercado e não geram linha de provento.
 _CLASSES_COM_PROVENTO = frozenset({
     "Ações BR", "FII", "ETF", "ETF Brasil", "ETF Internacional", "Ações EUA",
     "BDR",
@@ -3106,8 +3137,9 @@ def _ler_eventos_movimentacao(engine, owner: str) -> list | None:
         return None
 
 
-# Classes da posição que são negociadas na B3 em reais.
-_CLASSES_RV_B3 = {"Ações BR", "FII", "ETF", "ETF Brasil", "BDR"}
+# Classes da posição que são negociadas na B3 em reais. "Cripto" em reais é o
+# ETF listado (BITH11): sem ele aqui, a posição sumiria do retorno e do risco.
+_CLASSES_RV_B3 = {"Ações BR", "FII", "ETF", "ETF Brasil", "BDR", "Cripto"}
 
 
 @user_cache_data(ttl=3600)

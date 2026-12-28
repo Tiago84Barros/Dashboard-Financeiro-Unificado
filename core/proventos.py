@@ -72,6 +72,7 @@ _CLASS_LABEL: dict[str, str] = {
     "stock_us":     "Ações EUA",
     "bdr":          "BDR",
     "fip":          "FIP",
+    "crypto":       "Cripto",
     "other":        "Outros",
 }
 
@@ -97,7 +98,7 @@ _CLASS_COR: dict[str, str] = {
 # (ticker, nome, classe, tipo, amount_per_unit, quantity, total_amount, payment_date)
 _MOCK_EVENTOS_RAW: list[tuple] = [
     # Mai 2026
-    ("BITH11", "BTG Pactual Infra FII",      "reit",  "reit_income", 1.28, 190,  243.20, "2026-05-12"),
+    ("KNRI11", "Kinea Renda Imobiliária FII", "reit",  "reit_income", 1.28, 190,  243.20, "2026-05-12"),
     ("HGLG11", "CSHG Logística FII",          "reit",  "reit_income", 1.18,  44,   51.92, "2026-05-12"),
     ("KNCR11", "Kinea CR FII",                "reit",  "reit_income", 1.10,  64,   70.40, "2026-05-12"),
     ("BRCO11", "Bresco Logística FII",        "reit",  "reit_income", 0.90,  60,   54.00, "2026-05-12"),
@@ -106,21 +107,21 @@ _MOCK_EVENTOS_RAW: list[tuple] = [
     # Abr 2026
     ("PSSA3",  "Porto Seguro",                "stock", "dividend",    0.85, 643,  546.55, "2026-04-15"),
     ("BBAS3F", "Banco do Brasil",             "stock", "dividend",    0.62, 339,  210.18, "2026-04-10"),
-    ("BITH11", "BTG Pactual Infra FII",       "reit",  "reit_income", 1.25, 190,  237.50, "2026-04-10"),
+    ("KNRI11", "Kinea Renda Imobiliária FII", "reit",  "reit_income", 1.25, 190,  237.50, "2026-04-10"),
     ("HGLG11", "CSHG Logística FII",          "reit",  "reit_income", 1.15,  44,   50.60, "2026-04-10"),
     ("KNCR11", "Kinea CR FII",                "reit",  "reit_income", 1.08,  64,   69.12, "2026-04-10"),
     # Mar 2026
     ("PETR3F", "Petrobras PN",                "stock", "dividend",    1.20, 230,  276.00, "2026-03-20"),
-    ("BITH11", "BTG Pactual Infra FII",       "reit",  "reit_income", 1.22, 190,  231.80, "2026-03-10"),
+    ("KNRI11", "Kinea Renda Imobiliária FII", "reit",  "reit_income", 1.22, 190,  231.80, "2026-03-10"),
     ("BRCO11", "Bresco Logística FII",        "reit",  "reit_income", 0.88,  60,   52.80, "2026-03-10"),
     ("VISC11", "Vinci Shopping Centers FII",  "reit",  "reit_income", 0.72,  62,   44.64, "2026-03-10"),
     # Fev 2026
     ("ITUB3F", "Itaú Unibanco",               "stock", "jcp",         0.35, 174,   60.90, "2026-02-15"),
-    ("BITH11", "BTG Pactual Infra FII",       "reit",  "reit_income", 1.20, 190,  228.00, "2026-02-10"),
+    ("KNRI11", "Kinea Renda Imobiliária FII", "reit",  "reit_income", 1.20, 190,  228.00, "2026-02-10"),
     ("HGLG11", "CSHG Logística FII",          "reit",  "reit_income", 1.12,  44,   49.28, "2026-02-10"),
     ("IRDM11", "Iridium Recebíveis CRI FII",  "reit",  "reit_income", 0.65,  69,   44.85, "2026-02-10"),
     # Jan 2026
-    ("BITH11", "BTG Pactual Infra FII",       "reit",  "reit_income", 1.18, 190,  224.20, "2026-01-10"),
+    ("KNRI11", "Kinea Renda Imobiliária FII", "reit",  "reit_income", 1.18, 190,  224.20, "2026-01-10"),
     ("BRCO11", "Bresco Logística FII",        "reit",  "reit_income", 0.85,  60,   51.00, "2026-01-10"),
     ("VISC11", "Vinci Shopping Centers FII",  "reit",  "reit_income", 0.70,  62,   43.40, "2026-01-10"),
     ("KNCR11", "Kinea CR FII",                "reit",  "reit_income", 1.05,  64,   67.20, "2026-01-10"),
@@ -266,7 +267,7 @@ def _proventos_real() -> dict:
     def _opt(v) -> float | None:
         return float(v) if v is not None else None
 
-    from core.investimentos import _base_ticker, eh_fip
+    from core.investimentos import _base_ticker, eh_etf_cripto, eh_fip
 
     eventos = []
     universo = None  # lido uma vez, e só se houver provento em dólar
@@ -281,6 +282,9 @@ def _proventos_real() -> dict:
         # O cadastro grava o mesmo FIP como ação num código e como FII no outro.
         if eh_fip(_base_ticker(r.ticker, r.asset_name)):
             classe_raw = "fip"
+        elif (getattr(r, "currency", None) or "BRL").upper() == "BRL" \
+                and eh_etf_cripto(r.ticker, r.asset_name, classe_raw):
+            classe_raw = "crypto"
         tipo_raw   = r.type or "other"
         eventos.append({
             "id":              r.id,

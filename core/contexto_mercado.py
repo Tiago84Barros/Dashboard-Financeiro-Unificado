@@ -81,10 +81,11 @@ _FAMILIAS_CURVA = ("Tesouro Selic", "Tesouro Prefixado", "Tesouro IPCA+",
 _PROVEDOR_ESPELHO = "app4_domestic"
 
 #: Rótulo de classe da carteira (``core.investimentos._CLASS_LABEL``) para a
-#: classe de conjuntura. O que não está aqui (Tesouro, renda fixa, cripto)
+#: classe de conjuntura. O que não está aqui (Tesouro, renda fixa)
 #: não tem noticiário por ativo — o macro cobre.
 _CLASSE_CONJUNTURA = {
     "Ações BR": "b3", "BDR": "b3", "ETF": "b3", "ETF Brasil": "b3",
+    "Cripto": "b3",  # ETF de cripto listado na B3 (BITH11)
     "FII": "fii", "FIIs": "fii",
     "ETF Internacional": "us", "Ações EUA": "us", "Stock": "us",
 }
