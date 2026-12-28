@@ -2241,7 +2241,7 @@ def _card_fundamentos_html(card: dict) -> str:
         for linha in secao["linhas"]:
             rows += _f_row(linha["chave"], _html.escape(linha["valor"]),
                            _CLS_TOM[linha["tom"]])
-    var = card["variacao"]
+    var, var_custo = card["variacao"], card["variacao_custo"]
     return (
         f'<div class="fund-card">'
         f'<div class="fund-header">'
@@ -2251,7 +2251,8 @@ def _card_fundamentos_html(card: dict) -> str:
         f'    <div class="fund-name">{_html.escape(card["nome"])}</div></div>'
         f'  </div>'
         f'  <div><div class="fund-price">{card["preco_texto"]}</div>'
-        f'  <div class="{_CLS_VARIACAO[var["tom"]]}">{var["texto"]}</div></div>'
+        f'  <div class="{_CLS_VARIACAO[var["tom"]]}">{var["texto"]}</div>'
+        f'  <div class="{_CLS_VARIACAO[var_custo["tom"]]}">{var_custo["texto"]}</div></div>'
         f'</div>'
         f'<div style="margin-bottom:8px;">{chips}</div>'
         f'{rows}'

@@ -1105,7 +1105,7 @@
                 {
                   "nome": "Cartões por ação",
                   "resumo": "Indicadores e alertas de cada empresa",
-                  "explicacao": "Um cartão por ação, três por linha, com preço, indicadores da empresa (lucro, dividendos, dívida etc.) e alertas coloridos. Não tem título de seção na tela.",
+                  "explicacao": "Um cartão por ação, três por linha, com preço, variação do dia, variação sobre o seu preço médio, indicadores da empresa (lucro, dividendos, dívida etc.) e alertas coloridos. Não tem título de seção na tela.",
                   "so_admin": false
                 },
                 {
@@ -1143,7 +1143,7 @@
                 {
                   "nome": "Cartões por FII",
                   "resumo": "Preço, renda e alertas de cada fundo",
-                  "explicacao": "Um cartão por fundo, três por linha, com preço, renda recebida, indicadores (como P/VP, preço sobre patrimônio) e alertas. Não tem título de seção na tela.",
+                  "explicacao": "Um cartão por fundo, três por linha, com preço, variação do dia, variação sobre o seu preço médio, renda recebida, indicadores (como P/VP, preço sobre patrimônio) e alertas. Não tem título de seção na tela.",
                   "so_admin": false
                 },
                 {

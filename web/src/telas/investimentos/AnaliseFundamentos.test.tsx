@@ -32,6 +32,10 @@ describe("Análise › Ações", () => {
     expect(card.querySelector("b")).toBeNull()
     expect(within(card).getByTestId("fund-preco")).toHaveTextContent("R$ 10,00")
     expect(within(card).getByTestId("fund-variacao").getAttribute("style")).toContain("var(--cor-positivo)")
+    // a do dia e a sobre o preço médio são independentes: cada uma com o seu tom
+    const custo = within(card).getByTestId("fund-variacao-custo")
+    expect(custo).toHaveTextContent("▼ 20.00% vs. preço médio")
+    expect(custo.getAttribute("style")).toContain("var(--cor-negativo)")
     expect(within(card).getAllByTestId("fund-chip").map((c) => c.textContent)).toEqual(["Revisar", "Setor X"])
     expect(within(card).getAllByTestId("fund-chip")[0].getAttribute("style")).toContain("var(--cor-alerta)")
     // recolhido: só a seção Posição; o botão abre o resto

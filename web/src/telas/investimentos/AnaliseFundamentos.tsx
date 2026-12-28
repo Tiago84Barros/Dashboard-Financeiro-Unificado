@@ -54,6 +54,7 @@ export function CardFundamentosAtivo({ c, aberto, alternar }: { c: CardFundament
         <div className="shrink-0 text-right">
           <div data-testid="fund-preco" className="font-bold">{c.preco_texto}</div>
           <div data-testid="fund-variacao" className="text-xs" style={{ color: COR_TOM[c.variacao.tom] }}>{c.variacao.texto}</div>
+          <div data-testid="fund-variacao-custo" className="text-xs" style={{ color: COR_TOM[c.variacao_custo.tom] }}>{c.variacao_custo.texto}</div>
         </div>
       </header>
       <div className="mb-2 flex flex-wrap gap-1">

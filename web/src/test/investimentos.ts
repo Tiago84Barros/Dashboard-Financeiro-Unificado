@@ -632,6 +632,7 @@ export const tesouroSemTitulosFixture: AnaliseTesouroPayload = {
 const cardFund = (ticker: string, extra: Partial<CardFundamentos> = {}): CardFundamentos => ({
   ticker, nome: `Empresa ${ticker} <b>&`, logo_url: `https://cdn.exemplo/${ticker}.png`, preco_texto: "R$ 10,00",
   variacao: { tom: "positivo", texto: "▲ 1.00% hoje" },
+  variacao_custo: { tom: "negativo", texto: "▼ 20.00% vs. preço médio" },
   chips: [{ texto: "Revisar", cor: "yellow" }, { texto: "Setor X", cor: "blue" }],
   secoes: [
     { titulo: "Posição", linhas: [{ chave: "Peso", valor: "10.0%", tom: "neutro" }, { chave: "Resultado", valor: "+10.0%", tom: "positivo" }] },
