@@ -840,7 +840,7 @@ def confronto(c: conf_.Confronto, col: Coletor) -> dict:
          "modelo": pct(k.alvo_modelo), "estrategia": pct(k.alvo_estrategia),
          "diferenca": pp(k.diferenca), "acentuada": bool(k.acentuada)}
         for k in c.classes]
-    out["leituras"] = [{"chip": _chip(k.conclusao), "texto": k.texto}
+    out["leituras"] = [{"rotulo": k.rotulo, "chip": _chip(k.conclusao), "texto": k.texto}
                        for k in c.classes_acentuadas]
     out["avisos"] = list(c.avisos or ())
     out["nota_base"] = (

@@ -1,8 +1,10 @@
 import { type ReactNode, useState } from "react"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
+import { Recolhivel } from "@/kit/Recolhivel"
 import { COR_TOM_IA as COR } from "./coresIA"
 import { Item } from "./Confronto"
 import { Bloco } from "./Inteligencia"
+import { Paineis } from "./InteligenciaVisual"
 import { LeituraFitIA, ListaFit } from "./LeituraFitIA"
 import { ResumoRelatoriosIA } from "./ResumoRelatoriosIA"
 import type {
@@ -128,11 +130,13 @@ function FitRegras({ f }: { f: FitRegrasIA }) {
   return (
     <section aria-label={f.titulo} className="rounded-lg border p-3" style={{ ...borda, background: "var(--cartao)" }}>
       <h5 className="text-sm font-bold">{f.titulo}</h5>
-      <p className="text-xs" style={suave}>{f.sub}</p>
       <div className="mt-1 text-base font-bold" style={{ color: COR[f.tom] }}>{f.rotulo}</div>
       {f.bloqueios.length > 0 && <ListaFit titulo="Limites da política violados" itens={f.bloqueios} cor={COR.ruim} vazio={f.vazio} />}
-      <ListaFit titulo="A favor" itens={f.a_favor} cor={COR.bom} vazio={f.vazio} />
-      <ListaFit titulo="Contra" itens={f.contra} cor={COR.atencao} vazio={f.vazio} />
+      <Recolhivel mostrar={`Prós e contras (${f.a_favor.length + f.contra.length})`} esconder="Esconder">
+        <ListaFit titulo="A favor" itens={f.a_favor} cor={COR.bom} vazio={f.vazio} />
+        <ListaFit titulo="Contra" itens={f.contra} cor={COR.atencao} vazio={f.vazio} />
+        <p className="mt-2 text-xs" style={suave}>{f.sub}</p>
+      </Recolhivel>
     </section>
   )
 }
@@ -146,6 +150,25 @@ function ConfrontoAtivo({ c }: { c: ConfrontoAtivoIA }) {
   )
 }
 
+/** A resposta primeiro: o que a API marcou como destaque nas etapas e o nível do Portfolio Fit. */
+function Respostas({ a }: { a: AtivoDetalhadoIA }) {
+  const cartoes = [
+    ...a.etapas.flatMap((e) => e.blocos.flatMap((b) => (b.tipo === "destaque" ? [{ rotulo: e.titulo, valor: b.texto, tom: b.tom }] : []))),
+    ...(a.fit_regras ? [{ rotulo: "Encaixe na sua carteira", valor: a.fit_regras.rotulo, tom: a.fit_regras.tom }] : []),
+  ]
+  if (!cartoes.length) return null
+  return (
+    <ul className="grid gap-2 sm:grid-cols-2" aria-label="Resposta curta">
+      {cartoes.map((k, i) => (
+        <li key={i} className="rounded-md border p-2.5" style={{ ...borda, borderTop: `3px solid ${COR[k.tom]}`, background: "var(--cartao)" }}>
+          <div className="text-xs" style={suave}>{k.rotulo}</div>
+          <div className="text-base font-semibold" style={{ color: COR[k.tom] }}>{k.valor}</div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 interface PropsAtivo {
   a: AtivoDetalhadoIA; d: AnaliseDetalhadaIA; resumo: ResumoIA | undefined; aoResumir: (r: ResumoIA) => void
   leitura: LeituraFit | undefined; aoLer: (l: LeituraFit) => void
@@ -154,23 +177,32 @@ interface PropsAtivo {
 function Ativo({ a, d, resumo, aoResumir, leitura, aoLer }: PropsAtivo) {
   return (
     <div className="space-y-3">
-      <div className="grid gap-2 sm:grid-cols-2">
-        {a.questoes.map((q, i) => (
-          <div key={i} className="rounded-md border p-2.5" style={{ ...borda, background: "var(--cartao)" }}>
-            <div className="text-xs font-semibold" style={suave}>{q.pergunta}</div>
-            <p className="text-sm" style={q.disponivel ? undefined : suave}>{q.resposta}</p>
-          </div>
-        ))}
+      <Respostas a={a} />
+      {a.questoes.length > 0 && (
+        <div className="space-y-2">
+          <h5 className="text-sm font-semibold">Perguntas sobre o ativo</h5>
+          <Paineis itens={a.questoes.map((q, i) => ({
+            id: String(i), rotulo: q.pergunta,
+            conteudo: () => <p className="text-sm" style={q.disponivel ? undefined : suave}>{q.resposta}</p>,
+          }))} />
+        </div>
+      )}
+      <div className="space-y-2">
+        <h5 className="text-sm font-semibold">Análise passo a passo</h5>
+        <Paineis itens={[
+          ...a.etapas.map((e) => ({ id: String(e.numero), rotulo: `${e.numero}. ${e.titulo}`, conteudo: () => <Etapa e={e} /> })),
+          { id: "referencia", rotulo: a.referencia.titulo, conteudo: () => (
+            <section aria-label={a.referencia.titulo} className="rounded-lg border border-dashed p-3" style={borda}>
+              <h5 className="mb-2 text-sm font-semibold">{a.referencia.titulo}</h5>
+              <Blocos blocos={a.referencia.blocos} />
+            </section>
+          ) },
+        ]} />
       </div>
-      {a.etapas.slice(0, a.corte).map((e) => <Etapa key={e.numero} e={e} />)}
+      {/* Fora dos botões: trocar de etapa não pode derrubar um resumo que está sendo gerado. */}
       {a.relatorios_ia && a.relatorios_versao && (
         <ResumoRelatoriosIA ticker={a.ticker} versao={a.relatorios_versao} b={d.relatorios_ia} resumo={resumo} aoResumir={aoResumir} />
       )}
-      {a.etapas.slice(a.corte).map((e) => <Etapa key={e.numero} e={e} />)}
-      <section aria-label={a.referencia.titulo} className="rounded-lg border border-dashed p-3" style={borda}>
-        <h5 className="mb-2 text-sm font-semibold">{a.referencia.titulo}</h5>
-        <Blocos blocos={a.referencia.blocos} />
-      </section>
       {a.divergencia && <ConfrontoAtivo c={a.divergencia} />}
       {a.substituicao && <ConfrontoAtivo c={a.substituicao} />}
       <h5 className="text-sm font-semibold">Portfolio Fit</h5>
@@ -178,9 +210,11 @@ function Ativo({ a, d, resumo, aoResumir, leitura, aoLer }: PropsAtivo) {
       <LeituraFitIA ticker={a.ticker} versao={a.fit_versao} b={d.fit_ia} aviso={d.aviso_cenario}
                     leitura={leitura} aoLer={aoLer} />
       {a.avisos.length > 0 && (
-        <ul className="space-y-1 text-sm" aria-label="Dados que faltaram neste ativo" style={{ color: "var(--cor-alerta)" }}>
-          {a.avisos.map((x, i) => <li key={i}>⚠️ {x}</li>)}
-        </ul>
+        <Recolhivel mostrar={`⚠️ Dados que faltaram (${a.avisos.length})`} esconder="Esconder">
+          <ul className="space-y-1 text-sm" aria-label="Dados que faltaram neste ativo" style={{ color: "var(--cor-alerta)" }}>
+            {a.avisos.map((x, i) => <li key={i}>⚠️ {x}</li>)}
+          </ul>
+        </Recolhivel>
       )}
       <DetalhesTecnicos detalhes={a.detalhes} />
     </div>

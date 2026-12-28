@@ -1465,7 +1465,7 @@
             {
               "nome": "Sua carteira × Portfólio Global",
               "resumo": "Sua carteira confrontada com a carteira sugerida",
-              "explicacao": "Logo abaixo das caixas dos ativos, compara sempre a sua carteira com a carteira recomendada do Portfólio Global: a qualidade média dos dois lados (de 1, frágil, a 3, forte), o peso em ativos com alerta grave, quanto da carteira já coincide com o modelo e a divisão por classe (a sua, a do modelo e a da sua estratégia). Quando uma classe diverge 5 pontos ou mais, explica se vale manter ou rebalancear pelos aportes, com a sua estratégia como premissa. Na versão web, o confronto aparece no mesmo lugar, com os mesmos indicadores, tabelas por classe, leituras e as três seções recolhíveis.",
+              "explicacao": "Logo abaixo das caixas dos ativos, compara sempre a sua carteira com a carteira recomendada do Portfólio Global: a qualidade média dos dois lados (de 1, frágil, a 3, forte), o peso em ativos com alerta grave, quanto da carteira já coincide com o modelo e a divisão por classe (a sua, a do modelo e a da sua estratégia). Quando uma classe diverge 5 pontos ou mais, explica se vale manter ou rebalancear pelos aportes, com a sua estratégia como premissa. Na versão web, o confronto aparece no mesmo lugar, com os mesmos indicadores. A divisão por classe vem em três pizzas (a sua carteira, o modelo e a sua estratégia), com a diferença de cada classe na legenda; as tabelas com os valores exatos, a leitura de cada classe e as três seções abrem em botões.",
               "so_admin": false,
               "filhos": [
                 {
@@ -1491,13 +1491,13 @@
             {
               "nome": "Visão geral da carteira",
               "resumo": "Resumo da carteira frente à estratégia",
-              "explicacao": "Caixa recolhida com o resumo da carteira (Patrimônio total, Rentabilidade, Renda gerada (12 meses), Ativos que merecem revisão, alocação atual contra o alvo, concentrações, alertas e próximos eventos), a estratégia usada como base e uma tabela com papel, peso e ação a considerar para cada ativo. A comparação com a carteira recomendada do Portfólio Global saiu daqui e fica no confronto logo acima. Na versão web, a caixa vem recolhida logo depois do confronto, com o mesmo resumo, a premissa, os cálculos e a tabela; ela não guarda a foto da análise, por isso não mostra o bloco \"Desde a última análise\".",
+              "explicacao": "Caixa recolhida com o resumo da carteira (Patrimônio total, Rentabilidade, Renda gerada (12 meses), Ativos que merecem revisão, alocação atual contra o alvo, concentrações, alertas e próximos eventos), a estratégia usada como base e uma tabela com papel, peso e ação a considerar para cada ativo. A comparação com a carteira recomendada do Portfólio Global saiu daqui e fica no confronto logo acima. Na versão web, a caixa vem recolhida logo depois do confronto, com os indicadores, a distância do alvo por classe em cartões e os alertas à vista; os ativos para revisar, o cenário, as concentrações, os eventos, a tabela, a premissa e os cálculos abrem em botões. Ela não guarda a foto da análise, por isso não mostra o bloco \"Desde a última análise\".",
               "so_admin": false
             },
             {
               "nome": "Análise detalhada (13 etapas e Portfolio Fit)",
               "resumo": "Estudo completo de um ativo escolhido",
-              "explicacao": "Botão de ligar e desligar. Ligado, mostra o estudo passo a passo de um ativo e o quanto ele combina com a sua carteira. Na versão web, vem como uma caixa recolhida logo depois da visão geral, com o seletor do ativo, as perguntas, as 13 etapas, a referência do Portfólio Global, o Portfolio Fit pelas regras da sua política, o botão de resumir os relatórios com IA, o botão da leitura de Portfolio Fit por IA e a lista do que faltou para aquele ativo.",
+              "explicacao": "Botão de ligar e desligar. Ligado, mostra o estudo passo a passo de um ativo e o quanto ele combina com a sua carteira. Na versão web, vem como uma caixa recolhida logo depois da visão geral, com o seletor do ativo e a resposta curta em cartões; cada pergunta, cada uma das 13 etapas e a referência do Portfólio Global abrem em botões. Traz também o Portfolio Fit pelas regras da sua política, o botão de resumir os relatórios com IA, o botão da leitura de Portfolio Fit por IA e a lista do que faltou para aquele ativo.",
               "so_admin": false,
               "filhos": [
                 {
