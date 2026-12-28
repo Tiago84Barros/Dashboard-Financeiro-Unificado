@@ -277,9 +277,11 @@ lançamento apaga o vínculo.
 
 ## `real_asset_research`
 
-Pesquisa de mercado de cada imóvel (migration 096, **ainda não aplicada em
-produção**): ofertas, lotes vendidos, crescimento da região e obras. Nenhuma
-tela lê ou grava esta tabela, e nada a preenche sozinho. ⚠️ Linha gravada não
+Pesquisa de mercado de cada imóvel (migration 096): ofertas, lotes
+vendidos, crescimento da região e obras. A aba Imóveis e dívidas da web e o chat
+dela leem só as ofertas (`kind = 'oferta'`), como preço pedido: elas não mudam
+nenhuma conta. `item_key` que começa com `proprio:` é lote do mesmo condomínio;
+o resto é parecido. Nenhuma tela grava aqui, e nada a preenche sozinho. ⚠️ Linha gravada não
 se edita (gatilho `historico_sem_edicao`): correção é linha nova. Em cada
 `item_key` vale a de `seen_on` mais recente e, no empate, a de `created_at`
 mais recente. Na API, `authenticated` só lê e insere as próprias linhas, e

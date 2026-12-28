@@ -2793,7 +2793,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
             "Três cartões abrem a aba: quanto sobra na venda, saldo devedor e tempo para quitar. "
             "Gráficos mostram a divisão do preço de venda em dívida, taxa e sobra, o caminho até "
             "a quitação e os pagamentos de cada mês, ao lado do valor de mercado em faixa e do "
-            "custo mensal. Cada número traz o grau de certeza, a "
+            "custo mensal. Um cartão compara o preço pedido por lotes parecidos, se houver anúncio "
+            "gravado. Cada número traz o grau de certeza, a "
             "fonte e a data. A aba também confirma pagamentos e recebe valor e saldo novos. No fim "
             "fica uma conversa com IA sobre os imóveis e as dívidas.",
             (
@@ -2801,6 +2802,9 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
                 "Uma barra por ponta da faixa (partes_do_valor); valor que não cobre "
                 "a dívida e a taxa mostra quanto falta, e dado ausente tira a barra",
+                "Lotes parecidos: anúncios de real_asset_research, comparados por m². É preço "
+                "pedido e não entra em nenhuma conta; visto há mais de 6 meses sai como "
+                "desatualizado",
                 "O caminho até a quitação (caminho_ate_quitar) parte do último saldo e não inclui "
                 "a correção futura pelo índice; a tela avisa",
                 "Mês sem pagamento ligado sai como 'sem registro', nunca como zero",
@@ -2815,7 +2819,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Diferença acima de R$ 1,00 pede para conferir a parcela antes de gravar",
                 "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
                 "Conversa com IA: core/chat_imoveis_fluxo.py; GET /api/chat/imoveis-dividas. Lê "
-                "valores, dívida, pagamentos ligados e os que parecem parcela, mais "
+                "valores, dívida, anúncios parecidos, pagamentos ligados e os que parecem parcela, mais "
                 "economia e notícias (core/contexto_mercado.py). Gasto sem ligação não vai para a "
                 "IA, só a contagem. Os totais pagos saem do Python",
                 "A IA não recomenda vender, manter ou quitar, não projeta valorização e não grava",

@@ -68,7 +68,7 @@ Execute os arquivos **exatamente nesta sequência** no SQL Editor do Supabase:
 | 48 | `048_market_us_macro.sql` | Macro EUA | Dados macroeconômicos `market_us` |
 | 49 | `049_portfolio_asset_snapshots.sql` | Snapshots de carteira | Ativos e metas de alocação |
 | 95 | `095_imoveis_e_dividas.sql` | Imóveis e dívidas (as migrations 50 a 94 não estão nesta lista) | `real_assets`, `real_asset_valuations`, `debt_balance_snapshots`, `transaction_asset_links`, 6 colunas em `debts`, gatilhos e RLS |
-| 96 | `096_pesquisa_de_imoveis.sql` | Pesquisa de mercado de imóveis (exige a 095; ainda não aplicada em produção) | `real_asset_research`, índice, gatilho e RLS. Ao aplicar, incluir a tabela em `scripts/espelhar_supabase_local.py` e rodar `scripts/preparar_supabase_novos.py` |
+| 96 | `096_pesquisa_de_imoveis.sql` | Pesquisa de mercado de imóveis (exige a 095) | `real_asset_research`, índice, gatilho e RLS. Depois de aplicar, rodar `scripts/preparar_supabase_novos.py`; a tabela já está em `scripts/espelhar_supabase_local.py` |
 
 > **Regra:** execute exatamente na ordem acima. Os arquivos com o mesmo número
 > usam sufixos A/B para fixar a ordem documental: `018_fiis_hardening.sql` antes

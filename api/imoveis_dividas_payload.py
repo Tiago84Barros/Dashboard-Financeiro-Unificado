@@ -28,6 +28,8 @@ AVISO = ("Esta aba mostra só os imóveis cadastrados aqui. Outros imóveis e d�
          "e o saldo da conta corrente no app pode estar errado. Não some estes valores ao patrimônio.")
 AVISO_LIQUIDO = ("Valor de mercado menos o saldo devedor cheio e a taxa de venda. "
                  "Não desconta corretagem nem imposto.")
+AVISO_ANUNCIOS = ("Preço pedido no anúncio não é preço de venda. Estes valores não mudam a "
+                  "estimativa do seu imóvel.")
 AVISO_SEM_IPCA = "O IPCA não pôde ser lido agora. As sugestões de parcela podem não aparecer."
 SEM_DONO = "Dono não configurado: defina OWNER_USER_ID no .env da API local e reinicie a API."
 MSG_LEITURA = "os imóveis e dívidas não puderam ser lidos agora."
@@ -118,6 +120,32 @@ def _pagos(q: qd.Quadro) -> dict[str, Any]:
                          for p, meses in q.sem_registro.items()]}
 
 
+def _anuncios(q: qd.Quadro) -> dict[str, Any] | None:
+    """Os lotes à venda, no mesmo condomínio e nos parecidos. Nulo sem anúncio gravado."""
+    if not q.anuncios:
+        return None
+    geral = qd.faixa_do_m2(q.anuncios)
+    grupos = (("No mesmo condomínio", True), ("Em condomínios parecidos", False))
+    faixas = [(rotulo, proprio, qd.faixa_do_m2([a for a in q.anuncios if a.proprio is proprio]))
+              for rotulo, proprio in grupos]
+    return {
+        "aviso": AVISO_ANUNCIOS,
+        "faixas": [{"rotulo": rotulo, "proprio": proprio, "baixo": _num(f[0]), "alto": _num(f[1])}
+                   for rotulo, proprio, f in faixas if f],
+        "itens": [{
+            "chave": a.chave, "nome": a.nome, "proprio": a.proprio, "preco": _num(a.preco),
+            "area_m2": _num(a.area_m2), "preco_m2": _num(a.preco_m2),
+            "largura": (round(float(a.preco_m2 / geral[1] * 100), 2)
+                        if geral and a.preco_m2 is not None else None),
+            "parcelado": a.parcelado, "fonte": a.fonte,
+            # Só endereço de site vira link: outro esquema executaria na tela.
+            "url": a.url if a.url and a.url.startswith(("https://", "http://")) else None,
+            "visto_em": a.visto_em.isoformat(),
+            "data_da_fonte": a.data_da_fonte and a.data_da_fonte.isoformat(),
+            "desatualizado": a.atualidade == "desatualizado", "observacao": a.observacao}
+            for a in q.anuncios]}
+
+
 def _imovel(q: qd.Quadro) -> dict[str, Any]:
     saldo, valor = q.atualidade_saldo, q.atualidade_avaliacao
     # Sobre o preço de compra, a taxa é um valor só: "X a X" não é faixa.
@@ -136,7 +164,7 @@ def _imovel(q: qd.Quadro) -> dict[str, Any]:
         "saldo": {**_numero("Saldo devedor", q.saldo, atualidade=saldo),
                   "detalhes": [_numero("Com desconto para quitar", q.saldo_com_desconto,
                                        atualidade=saldo)]},
-        "quitacao": _quitacao(q),
+        "quitacao": _quitacao(q), "anuncios": _anuncios(q),
         "custo": {**_numero(f"Custo mensal{mes}", q.custo, atualidade=saldo),
                   "detalhes": [_numero("Virou patrimônio", q.patrimonio),
                                _numero("Foi custo", q.foi_custo)]},

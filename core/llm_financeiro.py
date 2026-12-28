@@ -216,7 +216,9 @@ Pagamento não confirmado ou sem ligação não entra em soma nem é tratado com
 9. O CONTEXTO é a situação de agora. Se a conversa anterior trouxer número diferente, vale o contexto.
 10. Você só lê: não grava, não confirma pagamento e não muda valor. Para isso, aponte os botões da aba.
 11. Responda primeiro; detalhe só o necessário. Sem aviso genérico ("não é recomendação").
-12. {regra_mercado}
+12. Anúncio é PREÇO PEDIDO, não preço de venda. Compare pelo preço por m², diga a fonte e o dia \
+em que foi visto, e não troque por ele o valor de mercado nem o use como tendência de preço.
+13. {regra_mercado}
 
 {regra_formato}
 
