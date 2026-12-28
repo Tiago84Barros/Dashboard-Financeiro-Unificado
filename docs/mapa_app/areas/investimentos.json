@@ -21,6 +21,14 @@
           "filhos": []
         },
         {
+          "nome": "🎯 Sua carteira e a divisão alvo",
+          "resumo": "Quanto falta em cada parte para chegar à divisão que você escolheu",
+          "explicacao": "Aparece no app e na versão web. Compara a sua carteira de verdade com a divisão da estratégia concluída, ou com a divisão dos estudos: 30% em ações da B3, 20% em FIIs, 40% em ETFs do exterior e 10% em renda fixa. Quem ainda não concluiu a estratégia vê a comparação com a dos estudos. O caminho sugerido é levar os aportes para o que está abaixo do alvo, sem vender só para acertar a conta. A divisão dos estudos é aceitável, não provada: foi escolhida depois de olhar o passado, e pede prazo longo e tolerância a quedas. O painel só informa: não bloqueia nada e não muda a sua estratégia.",
+          "so_admin": false,
+          "fonte": "views/estrategia_referencia.py; na web, web/src/telas/investimentos/ProgressoDivisao.tsx",
+          "filhos": []
+        },
+        {
           "nome": "Visão Geral",
           "resumo": "Diagnóstico em frases e gráfico da evolução",
           "explicacao": "Duas colunas lado a lado: à esquerda, observações automáticas sobre a carteira; à direita, o gráfico de como o patrimônio cresceu ao longo do tempo.",
@@ -796,6 +804,14 @@
               "explicacao": "Aparece no app e na versão web, logo abaixo do quadro da queda. Você informa quanto já tem investido, quanto aporta por mês e por quantos anos; os campos já vêm com o que está na sua carteira e na sua estratégia. A tela mostra quanto haveria no fim em três cenários, de 2%, 4% e 6% ao ano acima da inflação, quanto saiu do seu bolso e quanto veio do rendimento. Depois compara o que depende de você (aportar 10% a mais, deixar 5 anos a mais, custo e imposto) com o que não depende (render mais ou menos). Também compara o aporte com o que sobra no seu mês, pelo Controle Financeiro, e avisa quando ele é maior que a sobra. É uma conta com hipóteses, não previsão: não promete ganho e não recomenda comprar ou vender. Só o aporte e o prazo podem ser salvos, e só no clique, com a estratégia em edição. A inteligência artificial recebe a mesma conta, em porcentagens, na entrevista da estratégia, na conversa sobre a sua carteira e no Portfólio Global.",
               "so_admin": false,
               "fonte": "views/estrategia_aporte.py; na web, web/src/telas/investimentos/AporteTempo.tsx (dados iguais em core/estrategia/aporte_tempo_fluxo.py, conta em aporte_tempo.py, texto para a IA em aporte_tempo_llm.py)",
+              "filhos": []
+            },
+            {
+              "nome": "🎯 Sua carteira e a divisão alvo",
+              "resumo": "Compara a carteira com a divisão da estratégia e com a dos estudos",
+              "explicacao": "É o mesmo painel do Dashboard, abaixo do quadro do aporte e do tempo. Aqui ele usa a divisão do rascunho que você está editando. Com a estratégia em edição, um botão copia a divisão dos estudos (30% ações da B3, 20% FIIs, 40% exterior, 10% renda fixa) para as suas respostas; sem o clique, nada muda. A inteligência artificial recebe a mesma comparação, só em porcentagens, na análise dos ativos, na entrevista da estratégia, na conversa sobre a carteira e no Portfólio Global. Ela usa como informação e não pode tratar a divisão como prova nem como ordem de compra ou venda.",
+              "so_admin": false,
+              "fonte": "views/estrategia_referencia.py; na web, web/src/telas/investimentos/ProgressoDivisao.tsx",
               "filhos": []
             }
           ]

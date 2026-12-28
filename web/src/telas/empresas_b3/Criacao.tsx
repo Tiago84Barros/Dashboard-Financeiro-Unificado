@@ -18,6 +18,7 @@ import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
 import { TrajetoriaMacro } from "@/telas/empresas_americanas/TrajetoriaMacro"
+import { NotaDivisao } from "@/telas/investimentos/NotaDivisao"
 import {
   buscarCriacaoB3, buscarEstadoCriacaoB3, buscarTrajetoriaLiderB3, rodarCriacaoB3, rodarCriacaoB3ComPortao,
 } from "./api"
@@ -120,6 +121,7 @@ export function AbaCriacaoB3() {
     <div>
       <h2 className="text-xl font-semibold">{spec?.titulo ?? TITULO}</h2>
       <Avisos avisos={spec?.avisos ?? []} />
+      {spec && <NotaDivisao mercado="b3" />}
       {carga.tipo === "carregando" && <div className="mt-4"><Carregando /></div>}
       {carga.tipo === "erro" && <div className="mt-4"><FalhaAoCarregar mensagem={carga.mensagem} recarregar={recarregar} /></div>}
       {spec && (

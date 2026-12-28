@@ -13,7 +13,7 @@ vêm de ``calculos.calcular`` e ficam em ``ContextoInvestidor.calculos``.
 """
 from __future__ import annotations
 
-from core.estrategia import encaixe_llm
+from core.estrategia import carteira_referencia_llm, encaixe_llm
 from core.estrategia import politica as pol
 from core.estrategia import repositorio as repo
 from core.inteligencia_ativos import calculos
@@ -74,6 +74,7 @@ def montar(registro: repo.Registro | None, carteira: dict, *,
         restricoes=restricoes,
         texto_politica=texto,
         texto_encaixe=encaixe_llm.texto(registro.politica, carteira),
+        texto_divisao=carteira_referencia_llm.texto(registro.politica, carteira),
         total_mercado=calc.total,
         posicoes=posicoes,
         peso_por_classe={k: round(x, 2) for k, x in

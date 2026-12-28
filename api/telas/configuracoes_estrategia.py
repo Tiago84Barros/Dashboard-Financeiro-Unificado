@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal, TypeVar, Union
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from api import aporte_tempo, encaixe_queda
+from api import aporte_tempo, carteira_referencia, encaixe_queda
 from api import configuracoes_estrategia as est
 from api import configuracoes_importacao as imp
 from api.seguranca_escrita import exigir_token
@@ -111,6 +111,23 @@ def aporte_e_tempo() -> dict[str, Any]:
 def calcular_aporte(corpo: CorpoAporte) -> dict[str, Any]:
     """Só calcula; é POST para os valores da pessoa não irem na URL."""
     return _rodar(lambda: aporte_tempo.calcular(corpo.inicial, corpo.aporte, corpo.anos))
+
+
+@router.get("/divisao")
+def divisao_da_carteira() -> dict[str, Any]:
+    """A carteira contra o alvo que vale hoje e contra a divisão dos estudos."""
+    return _rodar(carteira_referencia.progresso)
+
+
+@router.get("/divisao/edicao")
+def divisao_na_edicao() -> dict[str, Any]:
+    """A mesma conta com a estratégia aberta na tela, que ainda pode mudar."""
+    return _rodar(carteira_referencia.na_edicao)
+
+
+@router.get("/divisao/criacao/{mercado}")
+def divisao_na_criacao(mercado: Literal["b3", "fii", "us"]) -> dict[str, Any]:
+    return _rodar(lambda: carteira_referencia.na_criacao(mercado))
 
 
 @router.post("/iniciar", dependencies=[Depends(exigir_token)])

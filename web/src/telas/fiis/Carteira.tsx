@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react"
 import { useDados } from "@/hooks/useDados"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
+import { NotaDivisao } from "@/telas/investimentos/NotaDivisao"
 import { buscarAporteLiquidez, buscarCarteiraSpec, buscarSpecIntegrada } from "./api"
 import { PainelIntegrada, ResultadoIntegrada, type PainelFii } from "./CarteiraIntegrada"
 import { Entrada } from "./Entrada"
@@ -330,6 +331,7 @@ export function AbaCarteiraFii({ mem }: { mem: MemoriaCarteiraFii }) {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">🚀 Criação de Portfólio</h2>
+      <NotaDivisao mercado="fii" />
       <AcoesPortfolio gerar={() => comando?.gerar()} vazio={falhou} bloqueado={!comando || comando.bloqueado}
                       opcoes={opcoes} setOpcoes={setOpcoes} />
       {opcoes && metodo}

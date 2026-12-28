@@ -7,6 +7,7 @@ import { MostraRecado, type Recado } from "@/telas/configuracoes/ui"
 import type { Tom } from "@/types"
 import { DetalhesTecnicos } from "@/kit/DetalhesTecnicos"
 import { AporteTempo } from "./AporteTempo"
+import { ProgressoDivisao } from "./ProgressoDivisao"
 import { EncaixeQueda } from "./EncaixeQueda"
 import { EstrategiaFormulario } from "./EstrategiaFormulario"
 import {
@@ -290,6 +291,7 @@ function Conteudo({ p, ocupado, modo, setModo, acoes, erros }: {
       )}
       {(r || v) && (
         <>
+          <ProgressoDivisao edicao revisao={revisao} ocupado={ocupado} salvar={r ? acoes.salvar : undefined} />
           <EncaixeQueda revisao={revisao} ocupado={ocupado} salvar={r ? acoes.salvar : undefined} />
           <AporteTempo revisao={revisao} ocupado={ocupado} salvar={r ? acoes.salvar : undefined} />
         </>

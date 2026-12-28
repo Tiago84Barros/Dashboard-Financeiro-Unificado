@@ -203,3 +203,53 @@ export interface CalculoAporte {
 export const buscarAporte = () => buscarJson<AporteInicial>(`${RAIZ}/aporte-tempo`)
 export const calcularAporte = (inicial: number | null, aporte: number | null, anos: number | null) =>
   postarJson<CalculoAporte>(`${RAIZ}/aporte-tempo`, { inicial, aporte, anos })
+
+/** Uma classe da carteira contra o alvo. Percentuais do patrimônio todo. */
+export interface LinhaDivisao {
+  classe: string
+  rotulo: string
+  valor: number
+  atual_pct: number
+  alvo_pct: number
+  diferenca_pp: number
+  aportar: number
+  falta: number
+}
+
+export interface ReferenciaDivisao {
+  chave: string
+  rotulo: string
+  divisao: string
+  resumo: string[]
+  linhas: LinhaDivisao[]
+}
+
+export interface PainelDivisao {
+  avisos: string[]
+  vazio: string | null
+  sem_divisao: string | null
+  aporte: number | null
+  padrao: string
+  referencias: ReferenciaDivisao[]
+  por_dentro: string[]
+  estudo: string
+  origem: string
+  limites: string[]
+  /** A divisão dos estudos, pronta para o rascunho; nula quando já é a do usuário. */
+  adotar: Record<string, ValorCampo> | null
+  /** Só na tela da estratégia: o rascunho que o "usar esta divisão" altera. */
+  rascunho?: { id: string; revisao: string | null } | null
+}
+
+export interface NotaCriacao {
+  texto: string
+  estudo: string | null
+  etfs: { ticker: string; nome: string; pct_total: number }[]
+  aviso: string | null
+  limite: string
+}
+
+export const buscarDivisao = (edicao: boolean) =>
+  buscarJson<PainelDivisao>(`${RAIZ}/divisao${edicao ? "/edicao" : ""}`)
+export const buscarNotaCriacao = (mercado: "b3" | "fii" | "us") =>
+  buscarJson<NotaCriacao>(`${RAIZ}/divisao/criacao/${mercado}`)

@@ -258,7 +258,7 @@ describe("Estrategia", () => {
   it("falha ao ler: mostra o erro e tenta de novo", async () => {
     let falhar = true
     vi.stubGlobal("fetch", vi.fn(async (u: string) => {
-      if (/\/(encaixe|aporte-tempo)$/.test(u)) return new Response(JSON.stringify({ detail: "sem conta no teste" }), { status: 404 })
+      if (/\/(encaixe|aporte-tempo|divisao\/edicao)$/.test(u)) return new Response(JSON.stringify({ detail: "sem conta no teste" }), { status: 404 })
       if (falhar) { falhar = false; return new Response(JSON.stringify({ detail: "Estratégia indisponível." }), { status: 503 }) }
       return new Response(JSON.stringify(payload()))
     }))

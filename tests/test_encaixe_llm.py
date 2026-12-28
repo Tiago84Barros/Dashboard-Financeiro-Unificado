@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.estrategia import aporte_tempo_llm
+from core.estrategia import aporte_tempo_llm, carteira_referencia_llm
 from core.estrategia import encaixe_llm as enc
 from core.estrategia import encaixe_queda as eq
 from core.estrategia import encaixe_tela as tela
@@ -166,6 +166,8 @@ def test_entrevista_recebe_o_plano_e_a_regra():
     msgs = ent._mensagens(politica, [], "oi", "")
     assert [m["role"] for m in msgs] == ["system", "user"]
     assert enc.REGRA_ENCAIXE in msgs[0]["content"]
+    assert carteira_referencia_llm.REGRA_DIVISAO_ESTUDOS in msgs[0]["content"]
+    assert carteira_referencia_llm.texto_do_plano() in msgs[0]["content"]
     assert tela.texto_do_teto(20.0) in msgs[0]["content"]
 
 
@@ -184,6 +186,7 @@ def test_analise_de_ativo_recebe_o_encaixe():
     politica = _completa(20)
     ctx = contexto.montar(_registro(politica), CARTEIRA)
     assert ctx.texto_encaixe == enc.texto(politica, CARTEIRA)
+    assert ctx.texto_divisao == carteira_referencia_llm.texto(politica, CARTEIRA)
 
 
 def test_portfolio_fit_recebe_o_bloco_e_nao_so_a_regra():
@@ -193,6 +196,7 @@ def test_portfolio_fit_recebe_o_bloco_e_nao_so_a_regra():
     assert enc.TITULO in ctx.texto_encaixe
     c = pf.contexto(base._analise("TAEE11", ctx), ctx)
     assert c["risk_fit"] == ctx.texto_encaixe
+    assert carteira_referencia_llm.TITULO in c["split_progress"]
     assert enc.TITULO in pf.mensagens(c, None)[1]["content"]
 
 
@@ -206,9 +210,10 @@ def test_chat_da_carteira_recebe_o_encaixe_da_propria_carteira(monkeypatch):
     monkeypatch.setattr("core.llm_context_global_armazem.bloco_detalhe_armazem", lambda *_a: "")
     monkeypatch.setattr(enc, "bloco", lambda carteira: f"ENCAIXE {carteira is CARTEIRA}")
     monkeypatch.setattr(aporte_tempo_llm, "bloco", lambda carteira: f"APORTE {carteira is CARTEIRA}")
+    monkeypatch.setattr(carteira_referencia_llm, "bloco", lambda carteira: f"DIVISAO {carteira is CARTEIRA}")
     t = chat.contexto_geral(CARTEIRA, None, [], "oi")
     assert (t.index("CARTEIRA") < t.index("ENCAIXE True") < t.index("APORTE True")
-            < t.index("MERCADO"))
+            < t.index("DIVISAO True") < t.index("MERCADO"))
 
 
 def test_chat_do_portfolio_global_avisa_que_o_modelo_fica_fora_da_conta(monkeypatch):
@@ -222,9 +227,11 @@ def test_chat_do_portfolio_global_avisa_que_o_modelo_fica_fora_da_conta(monkeypa
     monkeypatch.setattr("core.llm_context_global_armazem.bloco_detalhe_armazem", lambda *_a: "")
     monkeypatch.setattr(enc, "bloco", lambda: "ENCAIXE")
     monkeypatch.setattr(aporte_tempo_llm, "bloco", lambda: "APORTE")
+    monkeypatch.setattr(carteira_referencia_llm, "bloco", lambda: "DIVISAO")
     t, _ = chat.contexto(pd.DataFrame(), "oi", alvos={}, total_brl=None, ret=pd.DataFrame(),
                          cob=None, pesos={}, papeis=[], acoes=[])
-    assert t.index("PORTFOLIO") < t.index("ENCAIXE") < t.index(enc.FORA_DO_MODELO) < t.index("APORTE") < t.index("MERCADO")
+    ordem = [t.index(x) for x in ("PORTFOLIO", "ENCAIXE", enc.FORA_DO_MODELO, "APORTE", "DIVISAO", "MERCADO")]
+    assert ordem == sorted(ordem)
 
 
 def test_chats_recebem_a_regra():
@@ -234,6 +241,7 @@ def test_chats_recebem_a_regra():
     from core.inteligencia_ativos import portfolio_fit
     for modulo in (llm_carteira, llm_global, portfolio_fit):
         assert "{REGRA_ENCAIXE}" in inspect.getsource(modulo), modulo.__name__
+        assert "{REGRA_DIVISAO_ESTUDOS}" in inspect.getsource(modulo), modulo.__name__
 
 
 def test_regra_so_avisa():

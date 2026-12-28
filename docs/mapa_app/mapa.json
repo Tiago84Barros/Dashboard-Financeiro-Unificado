@@ -791,6 +791,12 @@
               "so_admin": false
             },
             {
+              "nome": "🎯 Sua carteira e a divisão alvo",
+              "resumo": "Quanto falta em cada parte para chegar à divisão que você escolheu",
+              "explicacao": "Aparece no app e na versão web. Compara a sua carteira de verdade com a divisão da estratégia concluída, ou com a divisão dos estudos: 30% em ações da B3, 20% em FIIs, 40% em ETFs do exterior e 10% em renda fixa. Quem ainda não concluiu a estratégia vê a comparação com a dos estudos. O caminho sugerido é levar os aportes para o que está abaixo do alvo, sem vender só para acertar a conta. A divisão dos estudos é aceitável, não provada: foi escolhida depois de olhar o passado, e pede prazo longo e tolerância a quedas. O painel só informa: não bloqueia nada e não muda a sua estratégia.",
+              "so_admin": false
+            },
+            {
               "nome": "Visão Geral",
               "resumo": "Diagnóstico em frases e gráfico da evolução",
               "explicacao": "Duas colunas lado a lado: à esquerda, observações automáticas sobre a carteira; à direita, o gráfico de como o patrimônio cresceu ao longo do tempo.",
@@ -1397,6 +1403,12 @@
                   "resumo": "Mostra o efeito de aportar mais, esperar mais e pagar menos custo",
                   "explicacao": "Aparece no app e na versão web, logo abaixo do quadro da queda. Você informa quanto já tem investido, quanto aporta por mês e por quantos anos; os campos já vêm com o que está na sua carteira e na sua estratégia. A tela mostra quanto haveria no fim em três cenários, de 2%, 4% e 6% ao ano acima da inflação, quanto saiu do seu bolso e quanto veio do rendimento. Depois compara o que depende de você (aportar 10% a mais, deixar 5 anos a mais, custo e imposto) com o que não depende (render mais ou menos). Também compara o aporte com o que sobra no seu mês, pelo Controle Financeiro, e avisa quando ele é maior que a sobra. É uma conta com hipóteses, não previsão: não promete ganho e não recomenda comprar ou vender. Só o aporte e o prazo podem ser salvos, e só no clique, com a estratégia em edição. A inteligência artificial recebe a mesma conta, em porcentagens, na entrevista da estratégia, na conversa sobre a sua carteira e no Portfólio Global.",
                   "so_admin": false
+                },
+                {
+                  "nome": "🎯 Sua carteira e a divisão alvo",
+                  "resumo": "Compara a carteira com a divisão da estratégia e com a dos estudos",
+                  "explicacao": "É o mesmo painel do Dashboard, abaixo do quadro do aporte e do tempo. Aqui ele usa a divisão do rascunho que você está editando. Com a estratégia em edição, um botão copia a divisão dos estudos (30% ações da B3, 20% FIIs, 40% exterior, 10% renda fixa) para as suas respostas; sem o clique, nada muda. A inteligência artificial recebe a mesma comparação, só em porcentagens, na análise dos ativos, na entrevista da estratégia, na conversa sobre a carteira e no Portfólio Global. Ela usa como informação e não pode tratar a divisão como prova nem como ordem de compra ou venda.",
+                  "so_admin": false
                 }
               ]
             },
@@ -1889,6 +1901,12 @@
               "nome": "Globo dos lugares",
               "resumo": "Mostra no planeta onde estão os nomes",
               "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra das empresas da bolsa na cidade da sede informada à CVM. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+              "so_admin": false
+            },
+            {
+              "nome": "🧩 Onde este portfólio entra no seu patrimônio",
+              "resumo": "Quanto do patrimônio cabe às ações da B3",
+              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para ações da B3 ou, sem estratégia concluída, quanto a divisão dos estudos reserva (30%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Lembra também que o estudo usou a Rota de Valor, com até 20 empresas e a lista refeita todo mês de abril. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
               "so_admin": false
             },
             {
@@ -2435,6 +2453,12 @@
               "so_admin": false
             },
             {
+              "nome": "🧩 Onde este portfólio entra no seu patrimônio",
+              "resumo": "Quanto do patrimônio cabe ao exterior, e por que o estudo usou ETFs",
+              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para o exterior ou, sem estratégia concluída, quanto a divisão dos estudos reserva (40%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Mostra a parte de cada um dos três fundos de índice do estudo: SPY (60% do exterior), IEFA (20%) e IEMG (20%). Avisa que esta tela escolhe empresas, e por isso o resultado do estudo não vale para ela. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+              "so_admin": false
+            },
+            {
               "nome": "Perfil de configuração",
               "resumo": "Escolha um conjunto de regras pronto",
               "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Os perfis dividem o dinheiro em partes iguais entre as empresas. Há uma explicação que abre ao clicar (Por que estes valores) e alertas quando um ajuste seu tem custo conhecido.",
@@ -2721,6 +2745,12 @@
               "nome": "Globo dos lugares",
               "resumo": "Mostra no planeta onde estão os nomes",
               "explicacao": "Só na versão web. Um globo que gira com o mouse ou o dedo, e amplia com a roda do mouse, mostra os fundos no estado onde cada um tem mais imóveis, pela lista de imóveis do Status Invest e da brapi. Antes de gerar, as linhas unem lugares com nomes do mesmo setor. Depois, ficam só os escolhidos, ligados entre si. Quem não tem lugar conhecido não ganha ponto, e a tela diz quantos ficaram de fora. É ilustração: não entra em nenhuma nota nem peso.",
+              "so_admin": false
+            },
+            {
+              "nome": "🧩 Onde este portfólio entra no seu patrimônio",
+              "resumo": "Quanto do patrimônio cabe aos FIIs",
+              "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para FIIs ou, sem estratégia concluída, quanto a divisão dos estudos reserva (20%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Lembra também que o estudo usou 10 fundos; com mais fundos na lista, a parte de cada um diminui. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
               "so_admin": false
             },
             {

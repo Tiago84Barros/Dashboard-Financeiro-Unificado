@@ -88,6 +88,7 @@ from design.componentes import (
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 from design.market_companies import company_logo_html, prebuscar_logos
 from design.relatorio_analista import secao_relatorio
+from views import estrategia_referencia
 
 _log = logging.getLogger(__name__)
 
@@ -1224,6 +1225,7 @@ def _tab_carteira(ranked: pd.DataFrame) -> None:
     # hipótese 4, ficou abaixo do IFIX; a tela diz isso.
     modo = st.radio("Método de criação", _MODOS_DE_CRIACAO, horizontal=True,
                     key="fii_carteira_modo")
+    estrategia_referencia.nota("fii")
     if modo == _fml.METODO_NOME:
         _carteira_por_liquidez()
         return
