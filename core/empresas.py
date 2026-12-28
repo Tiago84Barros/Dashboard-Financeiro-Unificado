@@ -70,7 +70,7 @@ _SETOR_LABEL: dict[str, str] = {
 # ── Mock ──────────────────────────────────────────────────────────────────────
 # (ticker, nome, classe_raw, setor_raw, moeda, exchange, preco_mock)
 _MOCK_RAW: list[tuple] = [
-    ("BITH11",  "BTG Pactual Infra FII",         "reit",         "real_estate",  "BRL", "B3",   137.87),
+    ("KNRI11",  "Kinea Renda Imobiliária FII",   "reit",         "real_estate",  "BRL", "B3",   137.87),
     ("PSSA3",   "Porto Seguro",                   "stock",        "financials",   "BRL", "B3",    35.15),
     ("EQTL3F",  "Equatorial Energia",             "stock",        "utilities",    "BRL", "B3",    24.25),
     ("MXRF15",  "Maxi Renda FII",                 "reit",         "real_estate",  "BRL", "B3",    10.29),
@@ -254,7 +254,11 @@ def _build_ativo(
     preco,
     ultima_cotacao=None,
 ) -> dict:
+    from core.investimentos import eh_etf_cripto
+
     cr = classe_raw or "other"
+    if (moeda or "BRL").upper() == "BRL" and eh_etf_cripto(ticker, nome, cr):
+        cr = "crypto"
     sr = setor_raw  or "other"
     return {
         "ticker":          ticker,

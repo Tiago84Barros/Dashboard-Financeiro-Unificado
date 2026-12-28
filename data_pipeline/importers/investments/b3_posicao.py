@@ -237,7 +237,8 @@ def _ler_etf(hdr: dict[str, int], linha: tuple):
     if pos is None:
         return None, motivo
     # "Criptoativo" aparece em Tipo (BITH11). Continua sendo ETF listado na
-    # B3: a classe do ativo e o veiculo, nao o lastro.
+    # B3: aqui se grava o veiculo, nao o lastro. Quem mostra a exposicao como
+    # Cripto e core.investimentos.eh_etf_cripto.
     pos["asset_type"] = "etf"
     return pos, ""
 

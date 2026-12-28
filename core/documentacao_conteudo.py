@@ -586,7 +586,8 @@ FLOW_INVESTIMENTOS = FlowSpec(
         ),
         "classes_ai": _node(
             "classes_ai", "Classes", "Consolidação",
-            "Agrupa por Ações BR, FII, ETF, Tesouro, Renda Fixa, Exterior e outros.",
+            "Agrupa por Ações BR, FII, ETF, Cripto (inclui ETF de bitcoin da B3), "
+            "Tesouro, Renda Fixa, Exterior e outros.",
             ("Valor por classe", "Percentual da carteira", "Rentabilidade por classe"),
             "Ajuda a enxergar a alocação antes de olhar ativo por ativo.",
         ),

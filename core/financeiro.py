@@ -197,6 +197,7 @@ def _resumo_por_classe(linhas, universo=None, fx_compra=None,
     """
     from core.classe_exterior import classe_ativo_usd, universo_acoes_eua
     from core.fx_aquisicao import taxa_para
+    from core.investimentos import eh_etf_cripto
 
     def _f(v) -> float:
         return float(v) if v is not None else 0.0
@@ -225,6 +226,8 @@ def _resumo_por_classe(linhas, universo=None, fx_compra=None,
                 if universo is None:
                     universo = universo_acoes_eua()
                 classe = classe_ativo_usd(r.ticker, r.asset_name, r.asset_class, universo)
+        elif eh_etf_cripto(r.ticker, r.asset_name, classe):
+            classe = "crypto"
         g = grupos.setdefault(classe, {"ids": set(), "inv": 0.0, "val": 0.0,
                                        "estimado": False})
         g["estimado"] = g["estimado"] or custo_estimado
