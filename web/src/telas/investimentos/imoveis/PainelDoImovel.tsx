@@ -126,7 +126,7 @@ function CartaoCaminho({ q }: { q: Quitacao }) {
     <Cartao titulo="Caminho até a quitação">
       {q.pagas !== null && q.total !== null && <Progresso pagas={q.pagas} total={q.total} />}
       <GraficoLinha
-        rotulo="Saldo devedor mês a mês até a quitação" categoria="mes" altura={260}
+        rotulo="Saldo devedor mês a mês até a quitação" categoria="mes" altura={260} larguraEixo={84}
         dados={q.caminho.map((p) => ({ mes: mesAno(p.mes), hoje: p.hoje, juros: p.juros }))}
         series={[{ chave: "hoje", nome: "Com a parcela de hoje", cor: "var(--cat-1)" },
                  ...(comJuros ? [{ chave: "juros", nome: "Só com os juros do contrato", cor: "var(--cat-3)" }] : [])]} />

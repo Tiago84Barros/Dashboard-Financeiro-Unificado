@@ -35,6 +35,18 @@ describe("gráficos genéricos do kit", () => {
     const { container } = render(<GraficoLinha rotulo="Evolução" dados={dados} categoria="mes" series={series} />)
     expect(container.querySelectorAll(".recharts-line").length).toBe(2)
   })
+  it("linha: larguraEixo abre espaço para o rótulo longo do eixo de valores", () => {
+    semAnimacao()
+    const inicio = (largura?: number) => {
+      const { container, unmount } = render(
+        <GraficoLinha rotulo="x" dados={[{ mes: "a", v: 120000 }, { mes: "b", v: 0 }]} categoria="mes"
+                      series={[{ chave: "v", nome: "V" }]} larguraEixo={largura} />)
+      const x = Number(container.querySelector(".recharts-yAxis line")?.getAttribute("x2"))
+      unmount()
+      return x
+    }
+    expect(inicio(84) - inicio()).toBe(24)
+  })
   it("linha: ponto isolado só aparece com pontos ligado", () => {
     semAnimacao()
     const isolado = [{ mes: "a", v: null }, { mes: "b", v: 100 }, { mes: "c", v: null }]

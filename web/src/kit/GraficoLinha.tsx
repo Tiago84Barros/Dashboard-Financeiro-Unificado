@@ -20,9 +20,11 @@ interface Props {
   referencia?: { valor: number; rotulo: string; cor?: string }
   /** Legenda menor (letra e quadradinho), para gráficos com muitas séries. */
   legendaCompacta?: boolean
+  /** Largura do eixo de valores. O padrão corta rótulos longos, como "R$ 120 mil". */
+  larguraEixo?: number
 }
 
-export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, altura = 300, extrasTooltip, referencia, legendaCompacta = false }: Props) {
+export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moeda, formatarEixo = moedaCompacta, altura = 300, extrasTooltip, referencia, legendaCompacta = false, larguraEixo = 60 }: Props) {
   const menosMovimento = useMenosMovimento()
   if (dados.length === 0) return <p style={{ color: "var(--texto-suave)" }}>Sem dados para mostrar.</p>
   return (
@@ -31,7 +33,7 @@ export function GraficoLinha({ rotulo, dados, categoria, series, formatar = moed
         <ComposedChart data={dados}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--borda)" />
           <XAxis dataKey={categoria} stroke="var(--texto-suave)" />
-          <YAxis stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
+          <YAxis width={larguraEixo} stroke="var(--texto-suave)" tickFormatter={formatarEixo} />
           <Tooltip content={<TooltipMoeda formatar={formatar} extras={extrasTooltip} />} />
           <Legend {...(legendaCompacta ? LEGENDA_COMPACTA : {})} />
           {referencia && (
