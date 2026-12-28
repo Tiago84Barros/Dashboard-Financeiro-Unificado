@@ -1,0 +1,21 @@
+[Unit]
+Description=DFU - App4 web
+After=network-online.target docker.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+OnFailure=dfu-avisa@%n.service
+
+[Service]
+Type=exec
+User=dfu
+WorkingDirectory=/srv/dfu/app
+Environment=PYTHONUTF8=1 PYTHONIOENCODING=utf-8
+EnvironmentFile=/etc/dfu/avisos.env
+ExecStart=/srv/dfu/venv/bin/python scripts/servir_app4_web.py --atualizar --env /srv/dfu/app/.env --log /srv/dfu/logs/app4_web.log
+Restart=on-failure
+RestartSec=30
+# 2 = erro de configuracao: reiniciar so repetiria a mesma falha.
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=multi-user.target

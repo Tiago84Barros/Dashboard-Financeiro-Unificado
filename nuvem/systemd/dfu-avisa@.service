@@ -1,0 +1,10 @@
+[Unit]
+Description=DFU - Avisa no Telegram que %i falhou
+
+[Service]
+Type=oneshot
+User=dfu
+WorkingDirectory=/srv/dfu/rotinas
+Environment=PYTHONUTF8=1
+EnvironmentFile=/etc/dfu/avisos.env
+ExecStart=/srv/dfu/venv/bin/python scripts/notificar.py --assunto "Servidor" "%i falhou. Ver: journalctl -u %i"

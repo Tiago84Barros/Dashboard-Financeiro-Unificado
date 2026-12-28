@@ -1,0 +1,13 @@
+[Unit]
+Description=DFU - Atualizar codigo e reiniciar o app
+After=network-online.target docker.service
+Wants=network-online.target
+OnFailure=dfu-avisa@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/dfu/rotinas
+Environment=PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONPATH=/srv/dfu/rotinas
+EnvironmentFile=/etc/dfu/avisos.env
+ExecStart=/bin/bash nuvem/atualizar_servidor.sh
+TimeoutStartSec=30min

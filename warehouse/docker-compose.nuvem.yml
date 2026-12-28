@@ -1,0 +1,39 @@
+# Armazém no servidor da nuvem (Ubuntu ARM). Arquivo inteiro, não um
+# complemento do docker-compose.yml: o Compose SOMA as listas de portas ao
+# juntar arquivos, e a porta aberta para todas as redes continuaria lá.
+#
+# Uso: docker compose -p warehouse -f docker-compose.nuvem.yml up -d
+services:
+  warehouse:
+    image: pgvector/pgvector:pg17
+    container_name: dfu_warehouse
+    restart: unless-stopped
+    shm_size: 1gb
+    command:
+      - postgres
+      - -c
+      - shared_buffers=3GB
+      - -c
+      - effective_cache_size=7GB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - max_wal_size=4GB
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${WAREHOUSE_PASSWORD:?defina WAREHOUSE_PASSWORD em warehouse/.env}
+      POSTGRES_DB: postgres
+      LANG: en_US.utf8
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - warehouse_data:/var/lib/postgresql/data
+      - /srv/dfu/dumps:/dumps
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  warehouse_data:
