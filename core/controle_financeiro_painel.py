@@ -251,6 +251,14 @@ DESCRICAO_RENDA_12M = (
 )
 
 
+#: Texto sob o gráfico do dinheiro transferido para investimentos (aba Análises).
+DESCRICAO_INVESTIMENTOS_12M = (
+    "Dinheiro enviado para investimentos no mês, a mesma base das barras Investimentos do Dashboard. "
+    "Resgates não são descontados. "
+    "A linha tracejada é a média dos meses mostrados."
+)
+
+
 def _serie_12m(historico: list[dict], valor_do_mes: Callable[[dict], float | None]) -> dict:
     """``{"meses": [{ano, mes, rotulo, valor}], "media"}`` dos últimos 12 meses do histórico.
 
@@ -281,6 +289,15 @@ def serie_renda_mensal(historico: list[dict]) -> dict:
     def valor(h: dict) -> float | None:
         receitas = h.get("receitas")
         return None if receitas is None else float(receitas)
+
+    return _serie_12m(historico, valor)
+
+
+def serie_investimentos_mensal(historico: list[dict]) -> dict:
+    """Dinheiro transferido para investimentos em cada um dos últimos 12 meses, e a média."""
+    def valor(h: dict) -> float | None:
+        investimentos = h.get("investimentos")
+        return None if investimentos is None else float(investimentos)
 
     return _serie_12m(historico, valor)
 
