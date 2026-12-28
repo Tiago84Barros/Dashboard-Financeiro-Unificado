@@ -1663,7 +1663,7 @@
             {
               "nome": "Lotes parecidos à venda",
               "resumo": "Preço pedido por m² no mesmo condomínio e em outros parecidos",
-              "explicacao": "Barras comparam o preço pedido por metro quadrado, do menor para o maior, com uma cor para o mesmo condomínio e outra para os parecidos. Cada anúncio mostra a área, o preço, a fonte e o dia em que foi visto. Preço pedido não é preço de venda. Só os lotes do mesmo condomínio podem entrar no valor de mercado do imóvel; os parecidos servem só para comparar. O app não busca anúncio sozinho. Anúncio visto há mais de 6 meses aparece como 'desatualizado'. Sem anúncio gravado, o cartão não aparece.",
+              "explicacao": "Barras comparam o preço pedido por metro quadrado, do menor para o maior, com uma cor para o mesmo condomínio e outra para os parecidos. Cada anúncio mostra a área, o preço, a fonte e o dia em que foi visto. Preço pedido não é preço de venda. Só os lotes do mesmo condomínio podem entrar no valor de mercado do imóvel, e só se a área dele estiver cadastrada; os parecidos servem só para comparar. O app não busca anúncio sozinho. Anúncio visto há mais de 6 meses aparece como 'desatualizado'. Sem anúncio gravado, o cartão não aparece.",
               "so_admin": false
             },
             {

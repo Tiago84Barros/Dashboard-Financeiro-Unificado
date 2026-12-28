@@ -2814,7 +2814,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Valor de mercado: menor e maior preço por m² dos anúncios do mesmo condomínio, "
                 "vezes a área, se são tão novos quanto a última avaliação por anúncio ou se não há "
                 "avaliação que ainda valha. Corretor, laudo e valor do dono valem mais até vencer. "
-                "Lote parecido nunca entra",
+                "Lote parecido nunca entra. Imóvel sem área fica sem faixa por anúncio",
                 "O saldo no tempo junta os saldos registrados e a previsão (caminho_ate_quitar), que "
                 "parte do último saldo e não inclui a correção futura pelo índice; a tela avisa",
                 "Mês sem pagamento ligado sai como 'sem registro', nunca como zero",

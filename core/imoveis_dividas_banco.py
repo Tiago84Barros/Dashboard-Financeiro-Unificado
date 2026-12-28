@@ -86,10 +86,9 @@ def _desde(imoveis: set[object], dividas: list[qd.Linha], saldos: list[qd.Linha]
     """
     datas = [hoje - timedelta(days=JANELA_LANCAMENTOS_DIAS)]
     for d in dividas:
-        meus = [s for s in saldos if s["debt_id"] == d["id"]]
-        ultimo = max(meus, key=lambda s: s["reference_date"], default=None)
-        if d["asset_id"] in imoveis and ultimo is not None and ultimo["balance_full"] != 0:
-            datas.append(ultimo["reference_date"])
+        ultimo = qd.ultimo_saldo(qd.historico_da_divida(saldos, d["id"]))
+        if d["asset_id"] in imoveis and ultimo is not None and ultimo.saldo_cheio.valor != 0:
+            datas.append(ultimo.referencia)
     for i in imoveis:
         condominios = [v["due_date"] for v in vinculos
                        if v["asset_id"] == i and v["role"] == "condominio"]

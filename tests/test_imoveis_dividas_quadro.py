@@ -217,6 +217,14 @@ def test_anuncio_que_nao_serve_nao_muda_a_faixa(troca):
     assert _faixa([{**PROPRIOS[0], **troca}]) == (60_000, 70_000)
 
 
+def test_sem_a_area_do_imovel_o_anuncio_nao_da_a_faixa():
+    """Lotes de 100 e 1.000 m² ao mesmo preço por m² não dizem quanto vale um sem área."""
+    for avaliacao, esperado in ((None, (None, None)), (AVALIACAO, (60_000, 70_000))):
+        q = montar(registro(imovel={**registro().imovel, "area_m2": None}, ofertas=PROPRIOS,
+                            avaliacao=avaliacao))
+        assert (q.valor.baixo.valor, q.valor.alto.valor) == esperado
+
+
 def test_corretor_vale_mais_que_anuncio_ate_vencer():
     corretor = {**AVALIACAO, "source_type": "corretor"}
     assert _faixa(PROPRIOS, corretor) == (60_000, 70_000)

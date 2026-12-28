@@ -484,10 +484,11 @@ def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[An
     Os anúncios lidos do mesmo condomínio dão a faixa quando são tão novos quanto a
     última avaliação por anúncio, ou quando não há avaliação que ainda valha. Laudo,
     corretor e valor informado pelo dono valem mais que anúncio enquanto não vencem.
+    Sem a área do imóvel não há faixa por anúncio: o preço de outro lote não diz o deste.
     """
     area = imovel["area_m2"]
-    meus = [a for a in lista if a.proprio and a.confianca == "fato" and a.atualidade == "atual"
-            and (a.preco_m2 is not None or not area)]
+    meus = [a for a in lista if area and a.proprio and a.confianca == "fato"
+            and a.atualidade == "atual" and a.preco_m2 is not None]
     visto_em = max((a.visto_em for a in meus), default=None)
     gravada = None if avaliacao is None else avaliacao["valued_on"]
     vale = visto_em is not None and (
@@ -496,7 +497,7 @@ def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[An
     if not vale:
         return (_faixa_da_avaliacao(avaliacao), gravada,
                 None if avaliacao is None else avaliacao["source_note"])
-    precos = [(a.preco_m2 * area).quantize(Decimal("0.01")) if area else a.preco for a in meus]
+    precos = [(a.preco_m2 * area).quantize(Decimal("0.01")) for a in meus]
     # Preço pedido é fato do anúncio; como valor deste imóvel, é estimativa.
     baixo, alto = (Dado(p, visto_em, FONTE_AVALIACAO["anuncio"], "estimativa")
                    for p in (min(precos), max(precos)))

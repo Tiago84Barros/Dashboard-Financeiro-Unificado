@@ -5,7 +5,7 @@ ficam os testes do quadro, das contas e da API.
 """
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal as D
 from uuid import uuid4
 
@@ -15,12 +15,14 @@ from sqlalchemy import text
 from core import imoveis_dividas_banco as bd
 from core.imoveis_dividas_quadro import com_pagamentos_novos, montar_quadro
 from tests.lote_exemplo import (
+    DIVIDA,
     HOJE,
     IPCA,
     MES,
     MES_ANTERIOR,
     banco_descartavel,
     lancar,
+    linha_saldo,
     semear,
 )
 
@@ -277,6 +279,14 @@ def test_a_janela_de_leitura_alcanca_o_ultimo_saldo(engine):
     p = lancar(engine, velho, -950, date(2029, 9, 10))
     _, soltos = bd.ler_registros(engine, velho["u"], HOJE)
     assert p in [str(t["id"]) for t in soltos]
+
+
+def test_a_janela_segue_o_saldo_corrigido_no_mesmo_dia():
+    """Um zero gravado por engano e corrigido não encurta a janela; o contrário, sim."""
+    em, limite = date(2029, 8, 10), HOJE - timedelta(days=bd.JANELA_LANCAMENTOS_DIAS)
+    zero, aberto = linha_saldo(em, 950, 0), linha_saldo(em, 950, 57)
+    assert bd._desde({"im"}, [DIVIDA], [zero, aberto], [], HOJE) == em
+    assert bd._desde({"im"}, [DIVIDA], [aberto, zero], [], HOJE) == limite
 
 
 def test_le_a_data_da_compra_e_a_descricao_do_pagamento(engine, ids):
