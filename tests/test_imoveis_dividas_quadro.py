@@ -217,6 +217,31 @@ def test_na_duvida_entre_parcela_e_condominio_a_divida_nao_baixa(descricao, pape
     assert montar(antes, pago).saldo.valor == saldo
 
 
+COMECO_DO_MES = MES.replace(day=1)
+
+
+def test_gasto_igual_no_comeco_do_mes_nao_toma_o_lugar_da_parcela():
+    antes = registro(**{**MARCO, "vinculos": [
+        linha_vinculo("p3", "parcela", -940, MES_ANTERIOR, "Lote Exemplo")]})
+    alheio = linha_solta("x", -950, COMECO_DO_MES, "Oficina")
+    certo = linha_solta("p", -900, MES, "Lote Exemplo")
+    assert contados(antes, [alheio, certo]) == [("p", "parcela")]
+    assert abs(montar(antes, [alheio, certo]).saldo.valor - D("47368.50")) < 1
+    # Dois sem descrição confirmada, ou dois confirmados de valor diferente: nenhum conta.
+    assert contados(antes, [alheio, linha_solta("y", -950, MES, "Padaria")]) == []
+    assert contados(antes, [certo, linha_solta("q", -950, MES, "Lote Exemplo"), alheio]) == []
+
+
+def test_vaga_de_descricao_confirmada_libera_a_outra_em_qualquer_ordem():
+    """Com a parcela já reconhecida, o outro pagamento igual só pode ser o condomínio."""
+    antes = registro(**{**MARCO, "vinculos": [
+        linha_vinculo("p3", "parcela", -940, MES_ANTERIOR, "Lote Alfa"),
+        linha_vinculo("c3", "condominio", -950, MES_ANTERIOR, "Associacao Alfa")]})
+    for dia_do_outro in (COMECO_DO_MES, MES.replace(day=20)):
+        soltos = [linha_solta("o", -950, dia_do_outro), linha_solta("p", -950, MES, "Lote Alfa")]
+        assert contados(antes, soltos) == [("p", "parcela"), ("o", "condominio")]
+
+
 def test_um_lancamento_conta_uma_vez_so_no_mes():
     um, soltos = registro(**MARCO), [linha_solta("a", -950, MES)]
     assert contados(um, [*soltos, linha_solta("b", -950, MES)]) == [("a", "parcela")]

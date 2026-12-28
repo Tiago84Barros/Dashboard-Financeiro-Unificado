@@ -2829,7 +2829,7 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "de diferença, ou a descrição de um pagamento já ligado com valor até 30% "
                 "diferente. IPTU e manutenção não entram sozinhos. O custo do mês com pagamento "
                 "assim sai como estimativa, e a tela diz quantos são. Se serve a dois imóveis, "
-                "ou a parcela e condomínio, "
+                "ou a parcela e condomínio, ou se dois disputam o mesmo mês, "
                 "a descrição de um pagamento confirmado decide; sem ela, fica sem ligação",
                 "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
                 "Conversa com IA: core/chat_imoveis_fluxo.py; GET /api/chat/imoveis-dividas. Lê "

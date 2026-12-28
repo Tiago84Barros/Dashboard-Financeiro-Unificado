@@ -388,7 +388,7 @@ def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
     """O registro com o pagamento dentro, para cada papel que ele pode ter aqui.
 
     Vazio: não é deste imóvel. Dois papéis: serve de parcela e de condomínio, e
-    quem decide é :func:`_dono`, antes de qualquer baixa na dívida.
+    quem decide é :func:`_ganhadores`, antes de qualquer baixa na dívida.
     """
     possiveis: dict[str, RegistroImovel] = {}
 
@@ -424,19 +424,39 @@ def _com_pagamento(registro: RegistroImovel, lancamento: Linha,
     return possiveis
 
 
-def _dono(lancamento: Linha, registros: Sequence[RegistroImovel],
-          candidatos: Mapping[tuple[int, str], RegistroImovel]) -> tuple[int, str] | None:
-    """Imóvel e papel do pagamento. Empate não se resolve pela ordem da conta.
+#: Onde um pagamento cabe num mês: qual imóvel e se é parcela ou condomínio.
+_Vaga = tuple[int, str]
 
-    A descrição de um pagamento já confirmado diz de quem ele é e se é parcela ou
-    condomínio, mesmo que o valor também sirva a outro. Sem isso, só vale se houver
-    um candidato só.
+
+def _vagas(lancamento: Linha, registros: Sequence[RegistroImovel],
+           ipca: Mapping[date, Decimal]) -> tuple[list[_Vaga], bool]:
+    """As vagas em que o pagamento cabe, e se a descrição já foi confirmada antes.
+
+    A descrição de um pagamento confirmado diz de quem ele é e se é parcela ou
+    condomínio, mesmo que o valor também sirva a outra vaga.
     """
     descricao = _descricao(lancamento)
     donos = {(i, v["role"]) for i, r in enumerate(registros) for v in r.vinculos
              if descricao and not v.get("automatico") and _descricao(v) == descricao}
-    possiveis = [c for c in candidatos if not donos or c in donos]
-    return possiveis[0] if len(possiveis) == 1 else None
+    return [(i, papel) for i, r in enumerate(registros) for papel in _com_pagamento(r, lancamento, ipca)
+            if not donos or (i, papel) in donos], bool(donos)
+
+
+def _ganhadores(do_mes: Sequence[Linha], registros: Sequence[RegistroImovel],
+                ipca: Mapping[date, Decimal], so_confirmados: bool) -> list[tuple[_Vaga, Linha]]:
+    """Quem fica com cada vaga do mês. Empate não se resolve pela ordem de nada.
+
+    Ganha quem só cabe numa vaga e não tem concorrente nela. Lançamentos com a mesma
+    descrição e o mesmo valor são o mesmo pagamento repetido: conta o primeiro.
+    """
+    disputa: dict[_Vaga, list[tuple[Linha, int]]] = {}
+    for t in do_mes:
+        vagas, confirmado = _vagas(t, registros, ipca)
+        for vaga in vagas if confirmado or not so_confirmados else ():
+            disputa.setdefault(vaga, []).append((t, len(vagas)))
+    return [(vaga, quem[0][0]) for vaga, quem in disputa.items()
+            if quem[0][1] == 1
+            and len({(_descricao(t), Decimal(t["amount"])) for t, _ in quem}) == 1]
 
 
 def com_pagamentos_novos(registros: Sequence[RegistroImovel], soltos: Sequence[Linha],
@@ -444,20 +464,20 @@ def com_pagamentos_novos(registros: Sequence[RegistroImovel], soltos: Sequence[L
                          ) -> tuple[list[RegistroImovel], list[Linha]]:
     """Os imóveis com os pagamentos novos já contados, e o que sobrou sem dono.
 
-    Nada é gravado: a cada leitura a conta sai de novo dos lançamentos. Vai do mais
-    antigo ao mais novo, porque cada parcela parte do saldo da anterior. Um
-    lançamento conta uma vez só, num imóvel e num papel só; na dúvida, fica sem dono.
+    Nada é gravado: a cada leitura a conta sai de novo dos lançamentos. Vai do mês
+    mais antigo ao mais novo, porque cada parcela parte do saldo da anterior. Dentro
+    do mês, todos concorrem antes de qualquer baixa: primeiro os de descrição
+    confirmada, depois os outros. Na dúvida, o pagamento fica sem dono.
     """
-    atuais, sobra = list(registros), []
-    for t in sorted(soltos, key=lambda t: (t["due_date"], str(t["id"]))):
-        candidatos = {(i, papel): novo for i, r in enumerate(atuais)
-                      for papel, novo in _com_pagamento(r, t, ipca).items()}
-        dono = _dono(t, atuais, candidatos)
-        if dono is None:
-            sobra.append(t)
-        else:
-            atuais[dono[0]] = candidatos[dono]
-    return atuais, sobra
+    atuais, ligados = list(registros), set()
+    ordem = sorted(soltos, key=lambda t: (t["due_date"], str(t["id"])))
+    for mes in sorted({_mes(t["due_date"]) for t in ordem}):
+        for so_confirmados in (True, False):
+            livres = [t for t in ordem if _mes(t["due_date"]) == mes and t["id"] not in ligados]
+            for (i, papel), t in _ganhadores(livres, atuais, ipca, so_confirmados):
+                atuais[i] = _com_pagamento(atuais[i], t, ipca)[papel]
+                ligados.add(t["id"])
+    return atuais, [t for t in ordem if t["id"] not in ligados]
 
 
 def _positivo(valor: Any, fonte: str, confianca: str | None, nome: str) -> Dado:
