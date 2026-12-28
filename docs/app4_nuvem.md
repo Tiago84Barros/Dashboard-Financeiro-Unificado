@@ -511,11 +511,26 @@ Enable-ScheduledTask -TaskName 'DFU - App4 web'; Start-ScheduledTask -TaskName '
 
 O app abre com o banco do PC, que tem a idade da virada ou da última cópia restaurada. Lançamentos e carteira estão atuais, porque moram no Supabase.
 
-- [ ] **Step 2: As rotinas, só com o servidor parado.** Se ele ainda responde:
+- [ ] **Step 2: As rotinas, só com o servidor parado.** Se ele ainda responde, desligar os timers. Isto impede novas execuções, mas **não para a rotina que já começou**:
 
 ```bash
 sudo systemctl disable --now dfu-{vitrines,noticias,open-finance,saidas-eua,backfill-fii,backup,atualiza}.timer
 ```
+
+Ver o que ainda roda e, se der, esperar a rotina terminar:
+
+```bash
+systemctl list-units 'dfu-*.service' --state=active,activating,deactivating
+```
+
+Depois parar o que sobrou e o app do servidor, que também grava no banco:
+
+```bash
+sudo systemctl stop dfu-{vitrines,noticias,open-finance,saidas-eua,backfill-fii,backup,atualiza}.service
+sudo systemctl disable --now dfu-app4-web.service
+```
+
+Repetir o `list-units`. Expected: 0 unidades. **Não seguir para o Step 3 nem religar tarefa do PC antes disso**: dois escritores deixam os dois bancos diferentes.
 
 - [ ] **Step 3: Restaurar a cópia mais nova no PC num volume novo,** mantendo o antigo, com os comandos do Step 4 da Tarefa 7 (na cópia semanal, os arquivos terminam em `.dump`). Conferir com a Tarefa 2. Trazer de volta os dois arquivos do Step 4 da Tarefa 9.
 

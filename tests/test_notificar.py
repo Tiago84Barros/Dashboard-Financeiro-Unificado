@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import urllib.error
+import urllib.parse
 
 from scripts import notificar as alvo
 
@@ -60,3 +61,43 @@ def test_sem_token_segue_pelo_hermes_como_hoje(monkeypatch):
     monkeypatch.setattr(alvo, "_executavel", lambda: chamadas.append(1))
     assert alvo.notificar("corpo") is False
     assert chamadas == [1]
+
+
+def _unidades(texto):
+    return len(texto.encode("utf-16-le")) // 2
+
+
+def test_aviso_longo_cabe_no_telegram_e_guarda_o_desfecho(monkeypatch):
+    """Quem chama a função direto não passa pelo corte da linha de comando."""
+    _configurar(monkeypatch)
+    enviados = []
+
+    def falso(url, data, timeout):
+        enviados.append(urllib.parse.parse_qs(data.decode())["text"][0])
+        return _Resposta()
+
+    monkeypatch.setattr(alvo.urllib.request, "urlopen", falso)
+    for corpo in ("x" * 5000 + "FIM", "🔴" * 5000 + "FIM"):
+        assert alvo.notificar(corpo, "Vitrines " * 100) is True
+    assert len(enviados) == 2
+    for texto in enviados:
+        assert _unidades(texto) <= 4096
+        assert texto.startswith("Vitrines")
+        assert "(...)" in texto
+        assert texto.endswith("FIM")
+
+
+def test_aviso_longo_tambem_e_cortado_no_hermes(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    monkeypatch.setattr(alvo, "_executavel", lambda: "hermes")
+    entradas = []
+
+    class _Proc:
+        returncode = 0
+
+    monkeypatch.setattr(alvo.subprocess, "run",
+                        lambda cmd, input, **k: entradas.append(input) or _Proc())
+    assert alvo.notificar("x" * 5000 + "FIM", "Vitrines") is True
+    assert _unidades(entradas[0]) <= 4096
+    assert entradas[0].endswith("FIM")

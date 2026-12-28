@@ -53,6 +53,26 @@ def _executavel() -> str | None:
     return shutil.which("hermes")
 
 
+# Folga sobre os 4096 do Telegram, para o marcador de corte e o que o Hermes põe.
+LIMITE_MENSAGEM = 3800
+
+
+def _cortar(texto: str, assunto: str | None) -> tuple[str, str | None]:
+    """Faz assunto e texto caberem juntos numa mensagem do Telegram.
+
+    O Telegram recusa mensagem acima de 4096 unidades UTF-16 (emoji vale 2).
+    Cortar o começo e manter o fim é intencional: num log de publicação, o
+    desfecho está no fim.
+    """
+    if assunto:
+        assunto = assunto[:200]
+    sobra = LIMITE_MENSAGEM - len((assunto or "").encode("utf-16-le")) // 2
+    bruto = texto.encode("utf-16-le")
+    if len(bruto) // 2 > sobra:
+        texto = "(...)\n" + bruto[-2 * sobra:].decode("utf-16-le", errors="ignore")
+    return texto, assunto
+
+
 def _telegram_direto(texto: str, assunto: str | None, timeout: int) -> bool | None:
     """Envia pela API do Telegram. ``None`` = não configurado, use o Hermes.
 
@@ -79,9 +99,13 @@ def _telegram_direto(texto: str, assunto: str | None, timeout: int) -> bool | No
 
 def notificar(texto: str, assunto: str | None = None,
               destino: str = "telegram", timeout: int = 30) -> bool:
-    """Tenta enviar. Devolve se saiu, nunca levanta."""
+    """Tenta enviar. Devolve se saiu, nunca levanta.
+
+    O corte vale para todo caminho; o texto inteiro só vai para o stderr.
+    """
+    corpo, assunto = _cortar(texto, assunto)
     if destino == "telegram":
-        direto = _telegram_direto(texto, assunto, timeout)
+        direto = _telegram_direto(corpo, assunto, timeout)
         if direto:
             return True
         if direto is False:
@@ -97,7 +121,7 @@ def notificar(texto: str, assunto: str | None = None,
     if assunto:
         comando += ["--subject", assunto]
     try:
-        proc = subprocess.run(comando, input=texto, text=True, timeout=timeout,
+        proc = subprocess.run(comando, input=corpo, text=True, timeout=timeout,
                               capture_output=True, encoding="utf-8",
                               errors="replace")
     except Exception as exc:  # noqa: BLE001
@@ -136,11 +160,6 @@ def main(argv=None) -> int:
     if not texto:
         print("[notificar] nada a enviar", file=sys.stderr)
         return 0
-    # O Telegram recusa mensagem acima de ~4096 caracteres. Cortar o começo e
-    # manter o fim é intencional: num log de publicação, o desfecho está no fim.
-    if len(texto) > 3800:
-        texto = "(...)\n" + texto[-3800:]
-
     notificar(texto, args.assunto, args.destino)
     # Sempre 0: quem chama está publicando vitrine, não enviando mensagem.
     return 0
