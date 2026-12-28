@@ -47,3 +47,12 @@ def test_resumo_e_cadastro_usam_a_mesma_classe_da_carteira():
     assert n == 2 and {c["nome"] for c in classes} == {"Cripto", "ETF"}
     ativo = empresas._build_ativo("BITH11", "Hashdex", "etf", None, "BRL", "B3", 1)
     assert ativo["classe"] == "Cripto"
+
+
+def test_recalculo_das_negociacoes_usa_a_mesma_classe():
+    """Quem importou negociações e não tem foto de custódia passa por aqui."""
+    linhas = [NS(ticker=t, asset_name=t, asset_class="etf", quantity=1.0, average_price=100.0,
+                 total_invested=100.0, current_price=110.0, currency="BRL", usd_brl_rate=None,
+                 sector=None) for t in ("BITH11", "BOVA11")]
+    posicoes, _, _ = inv._posicoes_do_recalculo(linhas, {})
+    assert {p["ticker"]: p["classe"] for p in posicoes} == {"BITH11": "Cripto", "BOVA11": "ETF"}

@@ -1312,6 +1312,8 @@ def _posicoes_do_recalculo(rows: list, fx_compra: dict) -> tuple[list, list, lis
         classe_raw = r.asset_class or "other"
         if ccy == "USD" and classe_raw in {"etf", "etf_intl", "stock"}:
             classe_raw = classe_ativo_usd(r.ticker, r.asset_name, r.asset_class)
+        elif ccy == "BRL" and eh_etf_cripto(r.ticker, r.asset_name, r.asset_class):
+            classe_raw = "crypto"
         setor_raw  = r.sector or "other"
 
 
