@@ -182,3 +182,57 @@ def test_saldo_sem_parcela_usa_a_ultima_conhecida_e_avisa_se_venceu():
 def test_quitada_mantem_a_taxa_e_nao_vence():
     q = montar(financiado(saldos=[linha_saldo(MES, 1000, 0, "p4")]), hoje=date(2030, 9, 1))
     assert (q.taxa.baixo.valor, q.atualidade_taxa, q.atualidade_liquido) == (2_500, "atual", "atual")
+
+
+# ── quitação e pagamentos por mês ────────────────────────────────────────────
+
+def test_quitacao_conta_do_ultimo_saldo():
+    t = montar(financiado()).quitacao
+    assert (t.restantes.valor, t.fim, t.pagas, t.total, t.quitada) == (
+        50, date(2034, 6, 1), 50, 100, False)
+
+
+def test_quitacao_sem_divida_sem_saldo_e_quitada():
+    assert montar(registro(dividas=[], saldos=[])).quitacao is None
+    sem_saldo = montar(financiado(saldos=[])).quitacao
+    assert (sem_saldo.restantes.valor, sem_saldo.fim, sem_saldo.caminho) == (None, None, ())
+    paga = montar(financiado(saldos=[linha_saldo(MES, 1000, 0, "p4")])).quitacao
+    assert (paga.quitada, paga.fim, paga.caminho) == (True, None, ())
+
+
+def test_total_menor_que_o_que_falta_nao_vira_progresso():
+    assert montar(financiado(divida={"total_installments": 40})).quitacao.pagas is None
+
+
+def pagos(*vinculos, hoje=HOJE, **troca):
+    return montar(registro(vinculos=[linha_vinculo(f"v{i}", *v) for i, v in enumerate(vinculos)],
+                           **troca), hoje=hoje)
+
+
+def test_pagos_para_em_doze_meses_e_nao_cobra_o_mes_em_curso():
+    q = pagos(("parcela", -900, date(2028, 12, 10)), ("parcela", -950, date(2030, 3, 10)))
+    assert (q.pagos[0].mes, q.pagos[-1].mes, len(q.pagos)) == (date(2029, 4, 1), date(2030, 3, 1), 12)
+    assert q.sem_registro["parcela"] == tuple(m.mes for m in q.pagos[:-1])
+
+
+def test_lacuna_so_depois_do_primeiro_pagamento_e_so_do_que_e_mensal():
+    q = pagos(("parcela", -950, date(2030, 1, 10)), ("iptu", -400, date(2030, 1, 15)),
+              ("condominio", -300, date(2030, 2, 10)), ("parcela", -950, MES))
+    assert q.sem_registro == {"parcela": (date(2030, 2, 1), date(2030, 3, 1)),
+                              "condominio": (date(2030, 3, 1), date(2030, 4, 1))}
+
+
+def test_pago_e_estornado_e_mes_sem_pagamento():
+    q = pagos(("parcela", -950, MES_ANTERIOR), ("condominio", -300, MES), ("condominio", 300, MES))
+    assert all("condominio" not in m.valores for m in q.pagos)
+
+
+def test_quitada_nao_deixa_lacuna_de_parcela():
+    q = pagos(("parcela", -950, MES), hoje=date(2030, 9, 1), saldos=[linha_saldo(MES, 1000, 0)])
+    assert "parcela" not in q.sem_registro
+
+
+def test_grafico_poe_a_parcela_atrasada_no_mes_do_vencimento():
+    q = montar(registro(vinculos=[linha_vinculo("p3", "parcela", -940, date(2030, 4, 2)),
+                                  linha_vinculo("p4", "parcela", -950, MES)]))
+    assert [m.valores["parcela"] for m in q.pagos] == [940, 950]

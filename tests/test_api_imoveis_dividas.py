@@ -28,6 +28,7 @@ from tests.lote_exemplo import (
     lancar,
     linha_saldo,
     linha_solta,
+    linha_vinculo,
     registro,
     semear,
 )
@@ -62,7 +63,7 @@ def ler(monkeypatch, reg, soltos=(), hoje=HOJE):
 
 def por_rotulo(corpo):
     imovel = corpo["imoveis"][0]
-    ns = [imovel["liquido"], *imovel["numeros"]]
+    ns = [imovel[k] for k in ("liquido", "valor", "saldo", "custo")]
     return {n["rotulo"]: n for n in ns} | {d["rotulo"]: d for n in ns for d in n["detalhes"]}
 
 
@@ -81,10 +82,44 @@ def test_payload_do_lote_exemplo(cliente, monkeypatch):
     assert not any(v["desatualizado"] for v in n.values())
     imovel = corpo["imoveis"][0]
     assert (imovel["tipo"], imovel["area_m2"]) == ("Terreno", 300)
-    assert [(p["rotulo"], p["tom"], p["valor"], p["pct"]) for p in imovel["barra"]] == [
-        ("Dívida", "neutro", 50_000, 83.33), ("Taxa de venda", "alerta", 3_000, 5),
-        ("Líquido", "positivo", 7_000, 11.67)]
+    baixo, alto = imovel["precos"]
+    assert (baixo["preco"], baixo["largura"], alto["preco"], alto["largura"]) == (
+        60_000, 85.71, 70_000, 100)
+    assert [(p["chave"], p["rotulo"], p["valor"], p["pct"]) for p in baixo["partes"]] == [
+        ("divida", "Dívida", 50_000, 83.33), ("taxa", "Taxa de venda", 3_000, 5),
+        ("liquido", "Sobra", 7_000, 11.67)]
+    assert [p["valor"] for p in alto["partes"]] == [50_000, 3_500, 16_500]
+    assert [(p["chave"], p["valor"], p["pct"]) for p in imovel["destino"]] == [
+        ("patrimonio", 490, 39.2), ("custo", 760, 60.8)]
     assert (corpo["aviso"], corpo["avisos"]) == (tela.AVISO, [])
+
+
+def test_quitacao_e_pagamentos_por_mes(cliente, monkeypatch):
+    imovel = ler(monkeypatch, financiado())["imoveis"][0]
+    t = imovel["quitacao"]
+    assert (t["baixo"], t["fim"], t["pagas"], t["total"], t["quitada"]) == (
+        50, "2034-06-01", 50, 100, False)
+    assert (len(t["caminho"]), t["caminho"][0], t["caminho"][-1]) == (
+        51, {"mes": "2030-04-01", "hoje": 50_000, "juros": 50_000},
+        {"mes": "2034-06-01", "hoje": 0, "juros": 0})
+    assert "correção futura pelo IPCA" in t["aviso_caminho"]
+    assert imovel["pagos"] == {
+        "series": [{"chave": "parcela", "nome": "Parcela"}, {"chave": "condominio", "nome": "Condomínio"}],
+        "meses": [{"mes": "2030-04-01", "parcela": 950, "condominio": 300}], "sem_registro": []}
+
+
+@pytest.mark.parametrize("indice, texto", [("nenhum", "não tem índice"), (None, "não foi informado")])
+def test_caminho_diz_se_o_indice_falta_ou_nao_existe(cliente, monkeypatch, indice, texto):
+    imovel = ler(monkeypatch, financiado(divida={"index_code": indice}))["imoveis"][0]
+    assert texto in imovel["quitacao"]["aviso_caminho"]
+
+
+def test_mes_sem_registro_vai_nulo(cliente, monkeypatch):
+    vinculos = [linha_vinculo("p2", "parcela", -940, date(2030, 2, 10)),
+                linha_vinculo("p4", "parcela", -950, MES)]
+    pagos = ler(monkeypatch, registro(vinculos=vinculos))["imoveis"][0]["pagos"]
+    assert [m["parcela"] for m in pagos["meses"]] == [940, None, 950]
+    assert pagos["sem_registro"] == ["Parcela: 03/2030"]
 
 
 def test_taxa_sobre_a_compra_sai_como_valor_unico_e_diz_a_base(cliente, monkeypatch):
@@ -100,13 +135,15 @@ def test_vencido_negativo_e_faltando(cliente, monkeypatch):
     baixa = {**AVALIACAO, "value_low": D(40_000), "value_high": D(50_000)}
     corpo = ler(monkeypatch, registro(avaliacao=baixa), hoje=date(2031, 1, 1))
     n = por_rotulo(corpo)
-    assert [(p["rotulo"], p["valor"]) for p in corpo["imoveis"][0]["barra"]] == [
+    assert [(p["rotulo"], p["valor"]) for p in corpo["imoveis"][0]["precos"][0]["partes"]] == [
         ("Valor do imóvel", 40_000), ("Falta para cobrir a dívida e a taxa", 12_000)]
     assert (n["Líquido estimado"]["baixo"], n["Líquido estimado"]["tom"]) == (-12_000, "negativo")
     assert all(n[r]["desatualizado"] for r in ("Valor de mercado", "Saldo devedor", "Líquido estimado"))
     corpo = ler(monkeypatch, registro(avaliacao=None, dividas=[], saldos=[], vinculos=[]))
     n = por_rotulo(corpo)
-    assert corpo["imoveis"][0]["barra"] == []
+    vazio = corpo["imoveis"][0]
+    assert (vazio["precos"], vazio["destino"], vazio["quitacao"]) == ([], [], None)
+    assert vazio["pagos"] == {"series": [], "meses": [], "sem_registro": []}
     for v in n.values():
         assert (v["baixo"], v["alto"], v["selo"]["rotulo"]) == (None, None, "Faltando")
         assert v["falta"].startswith("Falta: ")

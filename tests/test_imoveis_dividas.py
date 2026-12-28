@@ -273,3 +273,35 @@ def test_modulo_e_conta_pura():
     modulos |= {a.name for n in ast.walk(arvore) if isinstance(n, ast.Import) for a in n.names}
     assert modulos <= {"__future__", "calendar", "collections.abc", "dataclasses", "datetime",
                        "decimal", "typing"}
+
+
+# ── quitação ─────────────────────────────────────────────────────────────────
+
+def test_caminho_ate_quitar_termina_em_zero_e_os_juros_so_aumentam():
+    caminho = im.caminho_ate_quitar(Saldo(MES, fato(1000), fato(4), None), fato("0.5", None))
+    assert [p.mes for p in caminho] == [date(2030, m, 1) for m in (4, 5, 6, 7, 8)]
+    assert [p.parcela_de_hoje for p in caminho] == [4000, 3000, 2000, 1000, 0]
+    assert [p.com_juros for p in caminho] == [4000, D("3015.00"), D("2020.05"), D("1015.08"), 0]
+
+
+def test_caminho_sem_juros_nao_inventa_a_segunda_conta():
+    caminho = im.caminho_ate_quitar(Saldo(MES, fato(1000), fato(2), None), FALTA)
+    assert [p.com_juros for p in caminho] == [None, None, None]
+
+
+def test_caminho_e_mes_final_vazios_sem_parcelas_restantes():
+    for restantes in (FALTA, fato(0)):
+        saldo = Saldo(MES, fato(1000), restantes, None)
+        assert im.caminho_ate_quitar(saldo, fato(1)) == ()
+        assert im.mes_da_quitacao(saldo) is None
+
+
+def test_somar_meses_vira_o_ano():
+    assert im.somar_meses(date(2030, 12, 31), 1) == date(2031, 1, 1)
+    assert im.somar_meses(date(2030, 1, 5), -1) == date(2029, 12, 1)
+
+
+@pytest.mark.parametrize("custo, patrimonio", [(FALTA, fato(1)), (fato(10), FALTA), (fato(10), fato(11)),
+                                               (fato(10), fato(-1)), (fato(0), fato(0))])
+def test_custo_que_nao_se_divide_nao_vira_barra(custo, patrimonio):
+    assert im.partes_do_custo(custo, patrimonio) == ()

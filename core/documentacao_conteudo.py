@@ -2789,16 +2789,20 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
     nodes={
         "iv_imoveis": _node(
             "iv_imoveis", "Imóveis e dívidas", "Imóveis",
-            "O líquido estimado vem em destaque, com uma barra que divide o valor do imóvel "
-            "em dívida, taxa de venda e sobra. Embaixo ficam valor de mercado em faixa, saldo "
-            "devedor e custo mensal. Cada um traz o grau de certeza, a "
+            "Três cartões abrem a aba: quanto sobra na venda, saldo devedor e tempo para quitar. "
+            "Gráficos mostram a divisão do preço de venda em dívida, taxa e sobra, o caminho até "
+            "a quitação e os pagamentos de cada mês, ao lado do valor de mercado em faixa e do "
+            "custo mensal. Cada número traz o grau de certeza, a "
             "fonte e a data. A aba também confirma pagamentos e recebe valor e saldo novos. No fim "
             "fica uma conversa com IA sobre os imóveis e as dívidas.",
             (
                 "Só na versão web; conta em core/imoveis_dividas.py; leitura e gravação em "
                 "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
-                "A barra usa a ponta mais baixa da faixa (partes_do_valor); valor que não cobre "
+                "Uma barra por ponta da faixa (partes_do_valor); valor que não cobre "
                 "a dívida e a taxa mostra quanto falta, e dado ausente tira a barra",
+                "O caminho até a quitação (caminho_ate_quitar) parte do último saldo e não inclui "
+                "a correção futura pelo índice; a tela avisa",
+                "Mês sem pagamento ligado sai como 'sem registro', nunca como zero",
                 "Com dívida e preço de compra, a taxa de venda incide sobre esse preço, corrigido "
                 "na proporção das parcelas; sem um dos dois, sobre o valor de mercado. A tela diz "
                 "qual base usou",

@@ -77,8 +77,8 @@ class Faixa:
 
 @dataclass(frozen=True)
 class ParteDoValor:
-    """Uma fatia do valor do imóvel, em reais e em percentual da base."""
-    nome: Literal["divida", "taxa", "liquido", "coberto", "descoberto"]
+    """Uma fatia de um valor (o do imóvel ou o custo do mês), em reais e em percentual da base."""
+    nome: Literal["divida", "taxa", "liquido", "coberto", "descoberto", "patrimonio", "custo"]
     valor: Decimal
     pct: Decimal
 
@@ -265,6 +265,60 @@ def virou_patrimonio(anterior: Saldo | None, atual: Saldo) -> Dado:
 
 def foi_custo(custo: Dado, patrimonio: Dado) -> Dado:
     return _derivar(lambda: custo.valor - patrimonio.valor, custo, patrimonio)
+
+
+def partes_do_custo(custo: Dado, patrimonio: Dado) -> tuple[ParteDoValor, ...]:
+    """O gasto do mês dividido em dois. Vazia se falta dado ou se uma parte é negativa."""
+    if custo.valor is None or patrimonio.valor is None or custo.valor <= 0:
+        return ()
+    if not 0 <= patrimonio.valor <= custo.valor:
+        return ()
+    return tuple(ParteDoValor(nome, valor, valor / custo.valor * _CEM) for nome, valor in (
+        ("patrimonio", patrimonio.valor), ("custo", custo.valor - patrimonio.valor)))
+
+
+# ── quitação ─────────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class PontoDaDivida:
+    """Saldo no fim de um mês. ``com_juros`` é None se os juros faltam."""
+    mes: date
+    parcela_de_hoje: Decimal
+    com_juros: Decimal | None
+
+
+def somar_meses(d: date, meses: int) -> date:
+    ano, mes = divmod(_indice_do_mes(d) + meses, 12)
+    return date(ano, mes + 1, 1)
+
+
+def mes_da_quitacao(saldo: Saldo) -> date | None:
+    """Mês da última parcela, com uma parcela por mês depois do saldo gravado."""
+    n = saldo.restantes.valor
+    if n is None or n <= 0 or saldo.saldo_cheio.valor == 0:
+        return None
+    return somar_meses(saldo.referencia, int(n))
+
+
+def caminho_ate_quitar(saldo: Saldo, taxa_mensal_pct: Dado) -> tuple[PontoDaDivida, ...]:
+    """Saldo mês a mês, do gravado até zero, em duas contas.
+
+    Uma mantém a parcela de hoje. A outra corrige a parcela só pelos juros do
+    contrato. Nenhuma inclui o índice de correção, que não se conhece antes.
+    Parte do saldo gravado, que pode ser o da construtora.
+    """
+    total, n = saldo.saldo_cheio.valor, saldo.restantes.valor
+    if total is None or n is None or total <= 0 or n <= 0:
+        return ()
+    n = int(n)
+    juros = None if taxa_mensal_pct.valor is None else 1 + _fracao(taxa_mensal_pct)
+    pontos = []
+    for k in range(n + 1):
+        sobra = total * (n - k) / n
+        pontos.append(PontoDaDivida(
+            somar_meses(saldo.referencia, k), sobra.quantize(_CENTAVO),
+            None if juros is None else (sobra * juros ** k).quantize(_CENTAVO)))
+    return tuple(pontos)
 
 
 # ── pagamento da parcela ─────────────────────────────────────────────────────

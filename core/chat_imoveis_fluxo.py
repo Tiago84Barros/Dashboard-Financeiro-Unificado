@@ -104,6 +104,29 @@ def _divida(registro: qd.RegistroImovel) -> list[str]:
     return linhas
 
 
+def _quitacao(q: qd.Quadro) -> list[str]:
+    t = q.quitacao
+    if t is None:
+        return []
+    if t.quitada:
+        return ["- Dívida quitada."]
+    linhas = [_dado("Parcelas que faltam para quitar", t.restantes, atualidade=q.atualidade_saldo,
+                    escrever=lambda v: _br(v, 0))]
+    if t.pagas is not None:
+        linhas.append(f"- Parcelas pagas: {t.pagas} de {t.total}")
+    if t.fim:
+        linhas.append(f"- Mês previsto da última parcela: {t.fim:%m/%Y} (estimativa; uma parcela "
+                      "por mês, sem antecipar nem atrasar)")
+    return linhas
+
+
+def _sem_registro(q: qd.Quadro) -> list[str]:
+    """Mês sem pagamento ligado não prova que não foi pago."""
+    return [f"- {_PAPEL[p]} sem pagamento ligado nos últimos 12 meses mostrados: "
+            f"{', '.join(f'{m:%m/%Y}' for m in meses)} (pode ter sido pago e não ligado)"
+            for p, meses in q.sem_registro.items()]
+
+
 def _pagamentos(vinculos: Sequence[qd.Linha]) -> list[str]:
     """Total por tipo e cada pagamento. O estorno entra com sinal contrário."""
     if not vinculos:
@@ -142,7 +165,8 @@ def _imovel(registro: qd.RegistroImovel, q: qd.Quadro) -> list[str]:
         _dado(f"Custo mensal{mes}", q.custo),
         _dado(f"Parte do custo{mes} que virou patrimônio", q.patrimonio),
         _dado(f"Parte do custo{mes} que foi custo", q.foi_custo)]
-    linhas += _divida(registro) + _pagamentos(registro.vinculos)
+    linhas += (_divida(registro) + _quitacao(q) + _pagamentos(registro.vinculos)
+               + _sem_registro(q))
     if q.sugestoes:
         linhas.append("Pagamentos que parecem deste imóvel, AINDA NÃO CONFIRMADOS:")
         linhas += [f"- {s.data:%d/%m/%Y}: {_reais(s.valor)}, {_limpo(s.descricao)} "

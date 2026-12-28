@@ -5,8 +5,8 @@ cada conta, de que mês ela é e com que fonte e confiança.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -48,6 +48,25 @@ class Sugestao:
 
 
 @dataclass(frozen=True)
+class MesPago:
+    """O que foi pago no mês, por papel. Papel sem registro não aparece: não é zero."""
+    mes: date
+    valores: Mapping[str, Decimal]
+
+
+@dataclass(frozen=True)
+class Quitacao:
+    """Quanto falta para quitar, pelo último saldo gravado."""
+    restantes: Dado
+    quitada: bool = False
+    fim: date | None = None
+    pagas: int | None = None
+    total: int | None = None
+    caminho: tuple[im.PontoDaDivida, ...] = ()
+    indice: str | None = None
+
+
+@dataclass(frozen=True)
 class Quadro:
     id: str
     nome: str
@@ -72,6 +91,12 @@ class Quadro:
     taxa_base: str = TAXA_SOBRE_MERCADO
     atualidade_taxa: im.Atualidade = "atual"
     sugestoes: tuple[Sugestao, ...] = ()
+    #: As fatias na ponta mais alta da faixa, e as do custo do mês.
+    partes_alto: tuple[im.ParteDoValor, ...] = ()
+    partes_custo: tuple[im.ParteDoValor, ...] = ()
+    quitacao: Quitacao | None = None
+    pagos: tuple[MesPago, ...] = ()
+    sem_registro: Mapping[str, tuple[date, ...]] = field(default_factory=dict)
 
     @property
     def atualidade_liquido(self) -> im.Atualidade:
@@ -161,9 +186,8 @@ def _soma(vinculos: Sequence[Linha], papel: str) -> Dado:
                 min(v["due_date"] for v in vinculos), FONTE_LANCAMENTO, "fato")
 
 
-def _custo_do_mes(vinculos: Sequence[Linha], historico: Sequence[Saldo]
-                  ) -> tuple[date | None, Dado, Dado]:
-    """Mês mostrado, custo e quanto virou patrimônio.
+def _regra_do_mes(historico: Sequence[Saldo]) -> Callable[[Linha], date]:
+    """Em que mês um pagamento conta.
 
     O mês da parcela é o do vencimento gravado no saldo: a atrasada sai do banco
     no mês seguinte e, pela data do banco, cairia no mês errado.
@@ -173,7 +197,65 @@ def _custo_do_mes(vinculos: Sequence[Linha], historico: Sequence[Saldo]
     def mes_de(v: Linha) -> date:
         em = vencimento.get(str(v["transaction_id"])) if v["role"] == "parcela" else None
         return _mes(em or v["due_date"])
+    return mes_de
 
+
+def _pagos(vinculos: Sequence[Linha], historico: Sequence[Saldo], quitada: bool, hoje: date
+           ) -> tuple[tuple[MesPago, ...], Mapping[str, tuple[date, ...]]]:
+    """Os últimos 12 meses pagos por tipo, e os meses sem registro.
+
+    Só parcela e condomínio são mensais; IPTU e manutenção não deixam lacuna.
+    Vai até o mês passado, ou até o último pago se for mais novo: o mês em
+    curso ainda pode ser pago.
+    """
+    mes_de = _regra_do_mes(historico)
+    soma: dict[str, dict[date, Decimal]] = {p: {} for p in PAPEIS}
+    for v in vinculos:
+        do_papel, mes = soma[v["role"]], mes_de(v)
+        do_papel[mes] = do_papel.get(mes, Decimal(0)) - Decimal(v["amount"])
+    # Pago e estornado por inteiro é mês sem pagamento, não barra de R$ 0,00.
+    pagos = {p: {m: v for m, v in meses.items() if v} for p, meses in soma.items()}
+    todos = {m for meses in pagos.values() for m in meses}
+    if not todos:
+        return (), {}
+    fim = max(*todos, im.somar_meses(hoje, -1))
+    inicio = max(min(todos), im.somar_meses(fim, -11))
+    janela = [m for m in (im.somar_meses(inicio, k) for k in range(12)) if m <= fim]
+    if not todos & set(janela):
+        return (), {}
+    lacunas = {}
+    for papel in ("parcela", "condominio"):
+        meus = pagos[papel]
+        if not meus:
+            continue
+        ate = max(meus) if papel == "parcela" and quitada else fim
+        faltam = tuple(m for m in janela if min(meus) <= m <= ate and m not in meus)
+        if faltam:
+            lacunas[papel] = faltam
+    return tuple(MesPago(m, {p: pagos[p][m] for p in PAPEIS if m in pagos[p]})
+                 for m in janela), lacunas
+
+
+def _quitacao(divida: Linha | None, ultimo: Saldo | None, condicoes: Condicoes | None
+              ) -> Quitacao | None:
+    if divida is None or condicoes is None:
+        return None
+    if ultimo is None:
+        return Quitacao(Dado.ausente("parcelas restantes"), indice=condicoes.indice)
+    total, restantes = divida["total_installments"], ultimo.restantes.valor
+    pagas = None if not total or restantes is None else total - int(restantes)
+    return Quitacao(
+        restantes=ultimo.restantes, quitada=ultimo.saldo_cheio.valor == 0,
+        fim=im.mes_da_quitacao(ultimo),
+        # Contrato e saldo que não combinam não viram progresso.
+        pagas=pagas if pagas is not None and pagas >= 0 else None, total=total or None,
+        caminho=im.caminho_ate_quitar(ultimo, condicoes.taxa_mensal_pct), indice=condicoes.indice)
+
+
+def _custo_do_mes(vinculos: Sequence[Linha], historico: Sequence[Saldo]
+                  ) -> tuple[date | None, Dado, Dado]:
+    """Mês mostrado, custo e quanto virou patrimônio."""
+    mes_de = _regra_do_mes(historico)
     ultimo = ultimo_saldo(historico)
     meses = [mes_de(v) for v in vinculos if v["role"] == "parcela"]
     if meses:
@@ -252,6 +334,7 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
     taxa, taxa_base, parcela_em = _taxa(imovel, divida, valor, historico)
     mes, custo, patrimonio = _custo_do_mes(registro.vinculos, historico)
     quitada = saldo.valor == 0  # dívida paga não vence com o tempo
+    pagos, sem_registro = _pagos(registro.vinculos, historico, quitada, hoje)
     atualidade_avaliacao = im.atualidade_da_avaliacao(
         None if avaliacao is None else avaliacao["valued_on"], hoje)
     if taxa_base == TAXA_SOBRE_MERCADO:
@@ -264,7 +347,11 @@ def montar_quadro(registro: RegistroImovel, soltos: Sequence[Linha],
         avaliacao_nota=None if avaliacao is None else avaliacao["source_note"],
         saldo=saldo, saldo_com_desconto=im.saldo_com_desconto(saldo, desconto), taxa=taxa,
         liquido=im.liquido_estimado(valor, taxa, saldo),
-        partes=im.partes_do_valor(valor.baixo, taxa.baixo, saldo), custo=custo, patrimonio=patrimonio,
+        partes=im.partes_do_valor(valor.baixo, taxa.baixo, saldo),
+        partes_alto=im.partes_do_valor(valor.alto, taxa.alto, saldo),
+        partes_custo=im.partes_do_custo(custo, patrimonio),
+        quitacao=_quitacao(divida, ultimo, condicoes), pagos=pagos, sem_registro=sem_registro,
+        custo=custo, patrimonio=patrimonio,
         foi_custo=im.foi_custo(custo, patrimonio), mes_do_custo=mes,
         atualidade_avaliacao=atualidade_avaliacao,
         atualidade_saldo="atual" if quitada else im.atualidade_do_saldo(

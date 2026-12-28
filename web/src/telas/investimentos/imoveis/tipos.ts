@@ -22,9 +22,27 @@ export interface Sugestao {
   valor: number
 }
 
-/** Fatia do valor do imóvel. A API manda o percentual pronto. */
-export interface Parte { rotulo: string; tom: Tom; valor: number; pct: number }
+export type ChaveParte = "divida" | "taxa" | "liquido" | "coberto" | "descoberto" | "patrimonio" | "custo"
+/** Fatia de um valor. A API manda o percentual pronto; a cor sai da chave. */
+export interface Parte { chave: ChaveParte; rotulo: string; valor: number; pct: number }
+/** Uma ponta da faixa de preço. `largura` compara as barras entre si. */
+export interface Preco { preco: number; largura: number; partes: Parte[] }
 export type NumeroComDetalhes = Numero & { detalhes: Numero[] }
+
+export interface PontoDaDivida { mes: string; hoje: number; juros: number | null }
+export type Quitacao = Numero & {
+  quitada: boolean
+  fim: string | null
+  pagas: number | null
+  total: number | null
+  caminho: PontoDaDivida[]
+  aviso_caminho: string
+}
+
+export type Papel = "parcela" | "condominio" | "iptu" | "manutencao"
+/** Mês sem registro vem nulo: não é zero. */
+export type MesPago = { mes: string } & Partial<Record<Papel, number | null>>
+export interface Pagos { series: { chave: Papel; nome: string }[]; meses: MesPago[]; sem_registro: string[] }
 
 export interface Imovel {
   id: string
@@ -34,8 +52,15 @@ export interface Imovel {
   tem_divida: boolean
   liquido: NumeroComDetalhes
   /** Vazia quando falta algum dado: sem ele não há divisão a mostrar. */
-  barra: Parte[]
-  numeros: NumeroComDetalhes[]
+  precos: Preco[]
+  valor: NumeroComDetalhes
+  saldo: NumeroComDetalhes
+  /** Nula sem dívida cadastrada. */
+  quitacao: Quitacao | null
+  custo: NumeroComDetalhes
+  /** O custo do mês dividido em dois. Vazio se falta dado. */
+  destino: Parte[]
+  pagos: Pagos
   sugestoes: Sugestao[]
 }
 
