@@ -2825,8 +2825,8 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "pedido; visto há mais de 6 meses sai como desatualizado. O app não busca anúncio "
                 "sozinho",
                 "Valor de mercado: menor e maior preço por m² dos anúncios do mesmo condomínio, "
-                "vezes a área. Enquanto a avaliação por anúncio vale, só entra anúncio tão novo "
-                "quanto ela. Corretor, laudo e valor do dono valem mais até vencer. "
+                "vezes a área. Enquanto a avaliação por anúncio vale, ela é a base, e anúncio "
+                "tão novo quanto ela só pode alargar a faixa. Corretor, laudo e valor do dono valem mais até vencer. "
                 "Lote parecido nunca entra. Imóvel sem área fica sem faixa por anúncio",
                 "O saldo no tempo junta os saldos registrados e a previsão (caminho_ate_quitar), que "
                 "parte do último saldo e não inclui a correção futura pelo índice; a tela avisa",

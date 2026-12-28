@@ -225,7 +225,7 @@ def test_so_o_anuncio_do_mesmo_condominio_muda_o_valor(cliente, monkeypatch):
     assert antes["anuncios"] is None
     ofertas = [
         linha_oferta("similar:a:1", "Condomínio Modelo", 60_000, 200),
-        linha_oferta("proprio:1", "Lote Exemplo", 60_000, 300, source_date=date(2030, 4, 2),
+        linha_oferta("proprio:1", "Lote Exemplo", 54_000, 300, source_date=date(2030, 4, 2),
                      installments=True, detail="esquina"),
         linha_oferta("similar:a:2", "Condomínio Modelo", 75_000, 300, seen_on=date(2029, 10, 1),
                      source_url="javascript:alert(1)"),
@@ -235,14 +235,14 @@ def test_so_o_anuncio_do_mesmo_condominio_muda_o_valor(cliente, monkeypatch):
     assert {**depois, "anuncios": None} == antes
     corpo = ler(monkeypatch, registro(ofertas=ofertas))
     valor, anuncios = por_rotulo(corpo)["Valor de mercado"], corpo["imoveis"][0]["anuncios"]
-    assert (valor["baixo"], "1 anúncio do mesmo condomínio" in valor["nota"]) == (60_000, True)
-    assert valor["alto"] in (None, 60_000)
+    assert (valor["baixo"], "1 anúncio do mesmo condomínio" in valor["nota"]) == (54_000, True)
+    assert valor["alto"] == 70_000
     itens = anuncios["itens"]
     assert [(i["chave"], i["preco_m2"], i["largura"]) for i in itens] == [
-        ("proprio:1", 200, 66.67), ("similar:a:2", 250, 83.33), ("similar:a:1", 300, 100),
+        ("proprio:1", 180, 60), ("similar:a:2", 250, 83.33), ("similar:a:1", 300, 100),
         ("similar:b:3", None, None)]
     assert [(f["proprio"], f["baixo"], f["alto"]) for f in anuncios["faixas"]] == [
-        (True, 200, 200), (False, 250, 300)]
+        (True, 180, 180), (False, 250, 300)]
     assert (itens[0]["parcelado"], itens[0]["data_da_fonte"], itens[0]["observacao"]) == (
         True, "2030-04-02", "esquina")
     assert itens[1]["url"] is None and itens[1]["desatualizado"]

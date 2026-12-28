@@ -554,7 +554,8 @@ def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[An
     """Faixa, data e nota do valor de mercado.
 
     Os anúncios lidos do mesmo condomínio dão a faixa. Enquanto a avaliação por anúncio
-    vale, só entra o anúncio tão novo quanto ela: o mais antigo ela já substituiu. Laudo,
+    vale, ela é a base: o anúncio tão novo quanto ela pode alargar a faixa, nunca estreitar,
+    e o mais antigo ela já substituiu. Um anúncio só não apaga os que ela resume. Laudo,
     corretor e valor informado pelo dono valem mais que anúncio enquanto não vencem.
     Sem a área do imóvel não há faixa por anúncio: o preço de outro lote não diz o deste.
     """
@@ -572,9 +573,15 @@ def _valor_de_mercado(imovel: Linha, avaliacao: Linha | None, lista: Sequence[An
     # Preço pedido é fato do anúncio; como valor deste imóvel, é estimativa.
     baixo, alto = (Dado(p, visto_em, FONTE_AVALIACAO["anuncio"], "estimativa")
                    for p in (min(precos), max(precos)))
-    return Faixa(baixo, alto), visto_em, (
-        f"Menor e maior preço pedido em {len(meus)} anúncio{'s' if len(meus) > 1 else ''} "
-        "do mesmo condomínio.")
+    quantos = f"{len(meus)} anúncio{'s' if len(meus) > 1 else ''} do mesmo condomínio."
+    if not vigente:
+        return Faixa(baixo, alto), visto_em, f"Menor e maior preço pedido em {quantos}"
+    base = _faixa_da_avaliacao(avaliacao)
+    if base.baixo.valor <= baixo.valor and alto.valor <= base.alto.valor:
+        return base, gravada, avaliacao["source_note"]
+    return (Faixa(min(base.baixo, baixo, key=lambda d: d.valor),
+                  max(base.alto, alto, key=lambda d: d.valor)), visto_em,
+            f"Última avaliação por anúncio, alargada pelo preço pedido em {quantos}")
 
 
 def montar_quadro(registro: RegistroImovel, hoje: date) -> Quadro:
