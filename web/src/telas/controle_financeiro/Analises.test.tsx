@@ -197,12 +197,13 @@ describe("aba Análises do Controle Financeiro", () => {
 
   it("tabelas de valores começam escondidas e abrem no botão", async () => {
     await abrir(analisesSintetica, { valores: false })
-    for (const nome of ["Despesas por categoria no ano", "Comparativo ano a ano", "Renda por mês", "Pagamento de cartão por mês",
+    for (const nome of ["Despesas por categoria no ano", "Comparativo ano a ano", "Renda por mês", "Transferido para investimentos por mês",
+                        "Pagamento de cartão por mês",
                         "Despesa média por dia por mês", "Evolução do patrimônio investido"]) {
       expect(screen.queryByRole("table", { name: nome })).not.toBeInTheDocument()
     }
     const botoes = screen.getAllByRole("button", { name: "Mostrar valores" })
-    expect(botoes).toHaveLength(6)
+    expect(botoes).toHaveLength(7)
     for (const b of botoes) expect(b).toHaveAttribute("aria-expanded", "false")
     fireEvent.click(botoes[1])
     expect(screen.getByRole("table", { name: "Comparativo ano a ano" })).toBeInTheDocument()
@@ -231,6 +232,31 @@ describe("aba Análises do Controle Financeiro", () => {
   it("renda sem meses e fonte ok: 'Sem receitas registradas nos últimos 12 meses.'", async () => {
     await abrir(com({ renda_12m: { ...analisesSintetica.renda_12m, meses: [], media: null } }))
     expect(screen.getByText("Sem receitas registradas nos últimos 12 meses.")).toBeInTheDocument()
+  })
+
+  it("investimentos: barras dos 12 meses, linha da média, texto da API, zero em R$ 0,00 e mês sem dado em N/D", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByRole("heading", { name: "Transferido para investimentos por mês (últimos 12 meses)" })).toBeInTheDocument()
+    const grafico = screen.getByRole("img", { name: "Transferido para investimentos por mês (últimos 12 meses)" })
+    expect(within(grafico).getByText("Média: R$ 750,25")).toBeInTheDocument()
+    expect(grafico.querySelector(".recharts-reference-line")).not.toBeNull()
+    expect(screen.getByText(analisesSintetica.investimentos_12m.descricao)).toBeInTheDocument()
+    const tabela = screen.getByRole("table", { name: "Transferido para investimentos por mês" })
+    expect(n(within(tabela).getByTestId("linha-2026-12").textContent)).toContain("R$ 1.500,50")
+    expect(n(within(tabela).getByTestId("linha-2026-10").textContent)).toContain("R$ 0,00")
+    expect(within(tabela).getByTestId("linha-2026-11").textContent).toContain("N/D")
+  })
+
+  it("investimentos: fonte que falhou não vira 'sem transferências'", async () => {
+    const vazia = { ...analisesSintetica.investimentos_12m, meses: [], media: null }
+    await abrir(com({ investimentos_12m: { ...vazia, indisponivel: true } }))
+    expect(screen.getByText(/transferências para investimentos dos últimos 12 meses: a fonte está indisponível/)).toBeInTheDocument()
+    expect(screen.queryByText("Sem transferências para investimentos registradas nos últimos 12 meses.")).not.toBeInTheDocument()
+  })
+
+  it("investimentos sem meses e fonte ok: diz que não há transferências registradas", async () => {
+    await abrir(com({ investimentos_12m: { ...analisesSintetica.investimentos_12m, meses: [], media: null } }))
+    expect(screen.getByText("Sem transferências para investimentos registradas nos últimos 12 meses.")).toBeInTheDocument()
   })
 
   it("despesa por dia: barras dos 12 meses, linha da média, texto da API e mês sem dado em N/D", async () => {

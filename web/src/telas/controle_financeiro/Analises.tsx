@@ -157,7 +157,7 @@ interface PropsSerie12 {
   cor: string
   tabela: string
   coluna: string
-  /** O que falta quando não há mês: "despesas", "receitas". */
+  /** O que falta quando não há mês: "despesas", "receitas" (no feminino: a frase diz "registradas"). */
   dado: string
 }
 
@@ -225,6 +225,12 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
               <Cartao>
                 <Serie12 serie={d.renda_12m} rotulo="Renda por mês (últimos 12 meses)" nomeSerie="Renda"
                          cor="var(--cor-positivo)" tabela="Renda por mês" coluna="Renda (R$)" dado="receitas" />
+              </Cartao>
+            </Secao>
+            <Secao titulo="Transferido para investimentos por mês (últimos 12 meses)">
+              <Cartao>
+                <Serie12 serie={d.investimentos_12m} rotulo="Transferido para investimentos por mês (últimos 12 meses)" nomeSerie="Transferido"
+                         cor="var(--cor-info)" tabela="Transferido para investimentos por mês" coluna="Transferido (R$)" dado="transferências para investimentos" />
               </Cartao>
             </Secao>
             <Secao titulo="Gastos com pagamento de cartão (mensal)">

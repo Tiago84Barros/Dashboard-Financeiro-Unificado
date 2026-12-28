@@ -57,6 +57,7 @@ from core.controle import (
 from core.controle_financeiro_painel import (
     ANO_TODOS,
     DESCRICAO_DESPESA_DIA_12M,
+    DESCRICAO_INVESTIMENTOS_12M,
     DESCRICAO_RENDA_12M,
     DESCRICAO_SALDO_ANALISES,
     LIMITE_TABELA,
@@ -89,6 +90,7 @@ from core.controle_financeiro_painel import (
     rotulo_tipo,
     serie_cartao_mensal,
     serie_despesa_dia,
+    serie_investimentos_mensal,
     serie_renda_mensal,
     texto_periodo_sem_lancamentos,
     tom_comprometido,
@@ -425,6 +427,13 @@ def _renda_12m(historico: list[dict] | None) -> dict:
     return {**serie, "indisponivel": historico is None, "descricao": DESCRICAO_RENDA_12M}
 
 
+def _investimentos_12m(historico: list[dict] | None) -> dict:
+    """Transferido para investimentos em cada mês; histórico que falhou fica ``indisponivel``."""
+    serie = serie_investimentos_mensal(historico or [])
+    return {**serie, "indisponivel": historico is None,
+            "descricao": DESCRICAO_INVESTIMENTOS_12M}
+
+
 def montar_analises(
     ano: int, mes: int,
     ano_categorias: int | None = None, ano_cartao: int | None = None,
@@ -449,6 +458,7 @@ def montar_analises(
         "categorias_ano": _categorias_do_ano(ano_categorias, anos, avisos),
         "comparativo": _comparativo(hist, anos),
         "renda_12m": _renda_12m(historico),
+        "investimentos_12m": _investimentos_12m(historico),
         "cartao": _cartao_do_ano(ano_cartao, anos, hoje, avisos),
         "despesa_dia_12m": _despesa_dia_12m(historico),
         "patrimonio": [{"ano": i["ano"], "investido": float(i["investido"]),
