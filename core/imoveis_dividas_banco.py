@@ -2,6 +2,9 @@
 
 Toda consulta filtra ``user_id``. Os históricos só recebem linha nova: correção
 nunca apaga nem sobrescreve. ``transactions`` só é lida.
+
+A tela não grava: ela conta os pagamentos novos na leitura. As gravações daqui são
+para correção assistida, com o valor conferido antes pelo dono.
 """
 from __future__ import annotations
 
@@ -17,7 +20,7 @@ from core import imoveis_dividas as im
 from core import imoveis_dividas_quadro as qd
 from core.ipca_grupos import INDICE_GERAL, ler_ipca_grupos_publicado
 
-#: Até onde se procura pagamento ainda sem vínculo.
+#: Até onde, no mínimo, se procura pagamento ainda sem vínculo.
 JANELA_LANCAMENTOS_DIAS = 120
 
 
@@ -74,11 +77,31 @@ def _linhas(conn: Connection, sql: str, **params: object) -> list[qd.Linha]:
     return list(conn.execute(text(sql), params).mappings())
 
 
+def _desde(imoveis: set[object], dividas: list[qd.Linha], saldos: list[qd.Linha],
+           vinculos: list[qd.Linha], hoje: date) -> date:
+    """Recua até o último saldo e o último condomínio de cada imóvel.
+
+    Os pagamentos novos se contam em cadeia: um que ficasse fora da janela pararia
+    todos os seguintes. Dívida quitada não espera pagamento.
+    """
+    datas = [hoje - timedelta(days=JANELA_LANCAMENTOS_DIAS)]
+    for d in dividas:
+        ultimo = qd.ultimo_saldo(qd.historico_da_divida(saldos, d["id"]))
+        if d["asset_id"] in imoveis and ultimo is not None and ultimo.saldo_cheio.valor != 0:
+            datas.append(ultimo.referencia)
+    for i in imoveis:
+        condominios = [v["due_date"] for v in vinculos
+                       if v["asset_id"] == i and v["role"] == "condominio"]
+        datas += [max(condominios)] if condominios else []
+    return min(datas)
+
+
 def ler_registros(engine: Engine, user_id: str, hoje: date
                   ) -> tuple[list[qd.RegistroImovel], list[qd.Linha]]:
     """Os imóveis ativos da pessoa e os pagamentos dela ainda sem vínculo."""
     with engine.connect() as conn:
-        imoveis = _linhas(conn, "SELECT id, name, kind, area_m2, purchase_price, sale_fee_pct "
+        imoveis = _linhas(conn, "SELECT id, name, kind, area_m2, purchase_price, "
+                                "acquired_on, sale_fee_pct "
                                 "FROM real_assets WHERE user_id = :u AND active "
                                 "ORDER BY created_at, id", u=user_id)
         if not imoveis:
@@ -91,13 +114,14 @@ def ler_registros(engine: Engine, user_id: str, hoje: date
         dividas = _linhas(conn, _DIVIDAS.format("AND asset_id IS NOT NULL", ""), u=user_id)
         saldos = _linhas(conn, _SALDOS.format(""), u=user_id)
         vinculos = _linhas(conn, """
-            SELECT l.asset_id, l.role, l.transaction_id, t.amount, t.due_date
+            SELECT l.asset_id, l.role, l.transaction_id, t.amount, t.due_date,
+                   t.description
             FROM transaction_asset_links l
             JOIN transactions t ON t.id = l.transaction_id AND t.user_id = l.user_id
             WHERE l.user_id = :u AND t.status <> 'cancelled'""", u=user_id)
         ofertas = _ofertas(conn, user_id)
         soltos = _linhas(conn, _SOLTOS, u=user_id, hoje=hoje,
-                         desde=hoje - timedelta(days=JANELA_LANCAMENTOS_DIAS))
+                         desde=_desde({i["id"] for i in imoveis}, dividas, saldos, vinculos, hoje))
     por_imovel = {a["asset_id"]: a for a in avaliacoes}
     registros = []
     for i in imoveis:

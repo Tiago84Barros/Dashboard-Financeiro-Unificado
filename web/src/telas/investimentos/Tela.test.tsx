@@ -69,7 +69,7 @@ describe("Tela Investimentos", () => {
 
   it("aba Imóveis e dívidas abre dentro de Investimentos", async () => {
     mockarApi({ base: baseInvFixture, dashboard: dashInvFixture, macro: macroInvFixture, dependencias: depsInvFixture,
-                "imoveis-dividas": { aviso: "Não some ao patrimônio.", avisos: [], gravacao_desligada: null, imoveis: [], opcoes: {} } })
+                "imoveis-dividas": { aviso: "Não some ao patrimônio.", avisos: [], imoveis: [] } })
     render(<TelaInvestimentos />)
     fireEvent.click(await screen.findByRole("tab", { name: "🏠 Imóveis e dívidas" }))
     expect(await screen.findByText("Nenhum imóvel cadastrado.")).toBeInTheDocument()
@@ -77,7 +77,7 @@ describe("Tela Investimentos", () => {
   })
 
   it("carteira fora do ar não esconde a aba de imóveis", async () => {
-    mockarApi({ "imoveis-dividas": { aviso: "Não some ao patrimônio.", avisos: [], gravacao_desligada: null, imoveis: [], opcoes: {} } }, { base: 503 })
+    mockarApi({ "imoveis-dividas": { aviso: "Não some ao patrimônio.", avisos: [], imoveis: [] } }, { base: 503 })
     render(<TelaInvestimentos />)
     expect(await screen.findByRole("alert")).toHaveTextContent("Carteira indisponível.")
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument()

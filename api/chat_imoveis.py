@@ -39,8 +39,7 @@ def responder(pergunta: str, hoje: date) -> dict[str, Any]:
         raise TelaIndisponivel(SEM_IMOVEL)
 
     def gerar(historico: list[dict[str, str]]) -> tuple[str, str | None]:
-        contexto = fluxo_im.contexto(leitura.registros, leitura.soltos, leitura.ipca, hoje,
-                                     leitura.avisos)
+        contexto = fluxo_im.contexto(leitura.registros, leitura.soltos, hoje, leitura.avisos)
         resposta, aviso = fluxo_im.responder(contexto, historico, pergunta)
         return resposta, aviso or None
 

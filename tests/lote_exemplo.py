@@ -25,8 +25,9 @@ def linha_saldo(em, parcela, restantes, lancamento=None, metodo="calculo", confi
             "source_note": None, "confidence": confianca, "transaction_id": lancamento}
 
 
-def linha_vinculo(id, papel, valor, em):
-    return {"asset_id": "im", "transaction_id": id, "role": papel, "amount": D(valor), "due_date": em}
+def linha_vinculo(id, papel, valor, em, descricao=None):
+    return {"asset_id": "im", "transaction_id": id, "role": papel, "amount": D(valor), "due_date": em,
+            "description": descricao}
 
 
 def linha_solta(id, valor, em, descricao="Pagamento"):
@@ -54,7 +55,7 @@ def registro(**troca):
     """Com a parcela e o condomínio de abril já confirmados."""
     base = {
         "imovel": {"id": "im", "name": "Lote Exemplo", "kind": "terreno", "area_m2": D(300),
-                   "purchase_price": None, "sale_fee_pct": D(5)},
+                   "purchase_price": None, "acquired_on": None, "sale_fee_pct": D(5)},
         "avaliacao": AVALIACAO, "dividas": [DIVIDA],
         "saldos": [linha_saldo(MES_ANTERIOR, 990, 51, "p3"), linha_saldo(MES, 1000, 50, "p4")],
         "vinculos": [linha_vinculo("p4", "parcela", -950, MES),

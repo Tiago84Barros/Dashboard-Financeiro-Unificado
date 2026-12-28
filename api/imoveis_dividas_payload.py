@@ -1,4 +1,4 @@
-"""Aba "Imóveis e dívidas" de Investimentos: leitura e gravações da versão web.
+"""Aba "Imóveis e dívidas" de Investimentos: a leitura da versão web. A aba não grava.
 
 As contas vêm de ``core/imoveis_dividas.py`` e o SQL de ``core/imoveis_dividas_banco.py``.
 Aqui só se escolhe o que vai à tela: rótulo, selo, chave e aviso.
@@ -6,8 +6,8 @@ Aqui só se escolhe o que vai à tela: rótulo, selo, chave e aviso.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any, TypeVar
@@ -28,13 +28,11 @@ AVISO = ("Esta aba mostra só os imóveis cadastrados aqui. Outros imóveis e d�
          "e o saldo da conta corrente no app pode estar errado. Não some estes valores ao patrimônio.")
 AVISO_LIQUIDO = ("Valor de mercado menos o saldo devedor cheio e a taxa de venda. "
                  "Não desconta corretagem nem imposto.")
-AVISO_ANUNCIOS = ("Preço pedido no anúncio não é preço de venda. Estes valores não mudam a "
-                  "estimativa do seu imóvel.")
-AVISO_SEM_IPCA = "O IPCA não pôde ser lido agora. As sugestões de parcela podem não aparecer."
+AVISO_ANUNCIOS = ("Preço pedido no anúncio não é preço de venda. Só os lotes do mesmo condomínio "
+                  "podem entrar no valor de mercado do seu imóvel.")
+AVISO_SEM_IPCA = "O IPCA não pôde ser lido agora. A parcela mais nova pode não aparecer ainda."
 SEM_DONO = "Dono não configurado: defina OWNER_USER_ID no .env da API local e reinicie a API."
 MSG_LEITURA = "os imóveis e dívidas não puderam ser lidos agora."
-MSG_MOCK = "Modo mock ativo: nada é gravado."
-MSG_FALHA = "Não foi possível gravar agora. Recarregue a tela antes de tentar de novo."
 _NIVEL = {"fato": ("Fato", "positivo"), "estimativa": ("Estimativa", "info"),
           "faltando": ("Faltando", "alerta")}
 _PAPEL = {"parcela": "Parcela", "condominio": "Condomínio", "iptu": "IPTU", "manutencao": "Manutenção"}
@@ -109,6 +107,15 @@ def _quitacao(q: qd.Quadro) -> dict[str, Any] | None:
         "aviso_caminho": aviso}
 
 
+def _aviso_dos_ligados(n: int) -> str | None:
+    """A tela diz quando a soma tem pagamento que ninguém confirmou ser do imóvel."""
+    if not n:
+        return None
+    plural = "s" if n > 1 else ""
+    return (f"Inclui {n} pagamento{plural} que o app ligou sozinho, pelo valor ou pela "
+            "descrição.")
+
+
 def _pagos(q: qd.Quadro) -> dict[str, Any]:
     """Mês sem registro vai nulo, nunca zero."""
     papeis = [p for p in qd.PAPEIS if any(p in m.valores for m in q.pagos)]
@@ -117,7 +124,8 @@ def _pagos(q: qd.Quadro) -> dict[str, Any]:
         "meses": [{"mes": m.mes.isoformat(), **{p: _num(m.valores.get(p)) for p in papeis}}
                   for m in q.pagos],
         "sem_registro": [f"{_PAPEL[p]}: {', '.join(f'{m:%m/%Y}' for m in meses)}"
-                         for p, meses in q.sem_registro.items()]}
+                         for p, meses in q.sem_registro.items()],
+        "aviso": _aviso_dos_ligados(q.ligados_pelo_app)}
 
 
 def _anuncios(q: qd.Quadro) -> dict[str, Any] | None:
@@ -155,6 +163,9 @@ def _imovel(q: qd.Quadro) -> dict[str, Any]:
     mes = f" de {q.mes_do_custo:%m/%Y}" if q.mes_do_custo else ""
     return {
         "id": q.id, "nome": q.nome, "tipo": _TIPO[q.tipo], "area_m2": _num(q.area_m2),
+        "compra": None if q.preco_de_compra is None and q.comprado_em is None else {
+            "preco": _num(q.preco_de_compra),
+            "data": q.comprado_em and q.comprado_em.isoformat()},
         "tem_divida": q.tem_divida,
         "liquido": {**_faixa("Líquido estimado", q.liquido, atualidade=q.atualidade_liquido,
                              aviso=AVISO_LIQUIDO),
@@ -177,21 +188,7 @@ def _imovel(q: qd.Quadro) -> dict[str, Any]:
         "ja_pago": None if q.parcelas_ligadas is None else {
             "parcelas": q.parcelas_ligadas[0], "valor": _num(q.parcelas_ligadas[1])},
         "custo_partes": [{"chave": p, "nome": _PAPEL[p], "valor": _num(v)}
-                         for p, v in q.custo_por_papel.items()],
-        "sugestoes": [{"lancamento_id": s.lancamento_id, "papel": s.papel,
-                       "rotulo": _PAPEL[s.papel], "data": s.data.isoformat(),
-                       "descricao": s.descricao, "valor": _num(s.valor)} for s in q.sugestoes]}
-
-
-def _bloco(imoveis: list[dict], soltos: list[qd.Linha], avisos: list[str]) -> dict[str, Any]:
-    return {
-        "aviso": AVISO, "avisos": avisos, "imoveis": imoveis,
-        "gravacao_desligada": MSG_MOCK if settings.MOCK_MODE else None,
-        "pagamentos": [{"id": str(s["id"]), "data": s["due_date"].isoformat(),
-                        "descricao": s["description"], "valor": _num(-Decimal(s["amount"]))}
-                       for s in soltos],
-        "fontes": [{"valor": v, "rotulo": r} for v, r in qd.FONTE_AVALIACAO.items()],
-        "papeis": [{"valor": p, "rotulo": _PAPEL[p]} for p in qd.PAPEIS]}
+                         for p, v in q.custo_por_papel.items()]}
 
 
 def _sem_detalhe(acao: Callable[[], T]) -> T:
@@ -209,10 +206,12 @@ def _sem_detalhe(acao: Callable[[], T]) -> T:
 
 @dataclass(frozen=True)
 class Leitura:
-    """O que o banco tem dos imóveis: a mesma leitura serve à tela e ao chat."""
+    """O que o banco tem dos imóveis: a mesma leitura serve à tela e ao chat.
+
+    ``registros`` já conta os pagamentos novos; ``soltos`` são os que ficaram sem imóvel.
+    """
     registros: Sequence[qd.RegistroImovel] = ()
     soltos: Sequence[qd.Linha] = ()
-    ipca: Mapping[date, Decimal] = field(default_factory=dict)
     avisos: Sequence[str] = ()
 
 
@@ -229,57 +228,17 @@ def ler(hoje: date) -> Leitura:
         if any(r.dividas for r in registros):
             try:
                 ipca = banco.ipca_mensal()
-            except Exception as exc:  # noqa: BLE001 - só as sugestões dependem dele
+            except Exception as exc:  # noqa: BLE001 - só a parcela nova depende dele
                 _log.warning("imóveis: IPCA não lido (%s)", type(exc).__name__)
             if not ipca:
                 avisos.append(AVISO_SEM_IPCA)
-        return Leitura(registros, soltos, ipca, avisos)
+        return Leitura(*qd.com_pagamentos_novos(registros, soltos, ipca), avisos)
     return _sem_detalhe(lambda: como_dono(do_banco))
 
 
 def montar(hoje: date) -> dict[str, Any]:
     def bloco() -> dict[str, Any]:
         lido = ler(hoje)
-        return _bloco([_imovel(qd.montar_quadro(r, lido.soltos, lido.ipca, hoje))
-                       for r in lido.registros], list(lido.soltos), list(lido.avisos))
+        return {"aviso": AVISO, "avisos": list(lido.avisos),
+                "imoveis": [_imovel(qd.montar_quadro(r, hoje)) for r in lido.registros]}
     return _sem_detalhe(bloco)
-
-
-# ── gravação ─────────────────────────────────────────────────────────────────
-
-def _gravar(acao: Callable[[Any, str], banco.Gravacao]) -> dict[str, Any]:
-    """Recusa do core vai à tela; erro de banco vira frase fixa."""
-    def gravar() -> dict[str, Any]:
-        user_id = require_user()
-        if settings.MOCK_MODE:
-            return {"ok": False, "mensagem": MSG_MOCK, "pode_aceitar": False}
-        try:
-            engine = get_engine()
-            if engine is None:
-                raise RuntimeError("sem banco")
-            r = acao(engine, user_id)
-        except banco.Recusa as exc:
-            return {"ok": False, "mensagem": str(exc), "pode_aceitar": False}
-        except Exception as exc:  # noqa: BLE001 - a mensagem ao usuário é fixa
-            _log.warning("imóveis: gravação falhou (%s)", type(exc).__name__)
-            return {"ok": False, "mensagem": MSG_FALHA, "pode_aceitar": False}
-        # Repetir o que já estava gravado não é erro; parcela a conferir é.
-        return {"ok": not r.pode_aceitar, "mensagem": r.mensagem, "pode_aceitar": r.pode_aceitar}
-    return como_dono(gravar)
-
-
-def confirmar_parcela(imovel_id: str, lancamento_id: str, **k: Any) -> dict[str, Any]:
-    return _gravar(lambda e, u: banco.confirmar_parcela(
-        e, u, imovel_id, lancamento_id, ipca=banco.ipca_mensal(), **k))
-
-
-def confirmar_gasto(imovel_id: str, lancamento_id: str, papel: str) -> dict[str, Any]:
-    return _gravar(lambda e, u: banco.confirmar_gasto(e, u, imovel_id, lancamento_id, papel))
-
-
-def informar_valor(imovel_id: str, hoje: date, **k: Any) -> dict[str, Any]:
-    return _gravar(lambda e, u: banco.informar_valor(e, u, imovel_id, hoje=hoje, **k))
-
-
-def informar_saldo(imovel_id: str, hoje: date, **k: Any) -> dict[str, Any]:
-    return _gravar(lambda e, u: banco.informar_saldo(e, u, imovel_id, hoje=hoje, **k))

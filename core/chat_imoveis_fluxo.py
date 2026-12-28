@@ -7,7 +7,7 @@ Dado que falta é nomeado, nunca some nem vira zero.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 
@@ -29,6 +29,10 @@ _PAPEL = {"parcela": "Parcela", "condominio": "Condomínio", "iptu": "IPTU",
           "manutencao": "Manutenção"}
 _ATUALIDADE = {"desatualizado": "DESATUALIZADO", "sem_data": "SEM DATA",
                "data_futura": "DATA FUTURA"}
+
+
+#: O pagamento entrou sozinho na conta: a IA tem de poder dizer isso.
+RECONHECIDO = " (ligado sozinho pelo app, pelo valor ou pela descrição)"
 
 
 def chave() -> str:
@@ -88,7 +92,7 @@ def _divida(registro: qd.RegistroImovel) -> list[str]:
     historico = sorted(qd.historico_da_divida(registro.saldos, divida["id"]),
                        key=lambda s: s.referencia)
     if historico:
-        linhas.append("Saldos gravados, do mais antigo ao mais novo:")
+        linhas.append("Saldos, do mais antigo ao mais novo:")
     for s in historico:
         linhas += [_dado(f"Saldo em {s.referencia:%d/%m/%Y}", s.saldo_cheio),
                    _dado("  Parcela sem desconto", s.parcela_cheia),
@@ -123,8 +127,11 @@ def _pagamentos(vinculos: Sequence[qd.Linha]) -> list[str]:
     """Total por tipo e cada pagamento. O estorno entra com sinal contrário."""
     if not vinculos:
         return ["Pagamentos ligados a este imóvel: nenhum."]
-    linhas = ["Pagamentos ligados a este imóvel (fato, vindos dos lançamentos; meses anteriores "
-              "ao primeiro podem não estar ligados):"]
+    linhas = ["Pagamentos ligados a este imóvel (valores são fato, vindos dos lançamentos; "
+              "meses anteriores ao primeiro podem não estar ligados):"]
+    if n := qd.ligados_pelo_app(vinculos):
+        linhas.append(f"- {n} deles o app ligou sozinho: que são deste imóvel é estimativa, e "
+                      "os totais abaixo os incluem")
     for papel in qd.PAPEIS:
         meus = sorted((v for v in vinculos if v["role"] == papel), key=lambda v: v["due_date"])
         if not meus:
@@ -132,7 +139,8 @@ def _pagamentos(vinculos: Sequence[qd.Linha]) -> list[str]:
             continue
         total = sum((-Decimal(v["amount"]) for v in meus), Decimal(0))
         linhas.append(f"- {_PAPEL[papel]}: {len(meus)} pagamento(s), total {_reais(total)}")
-        linhas += [f"  - {v['due_date']:%d/%m/%Y}: {_reais(-Decimal(v['amount']))}" for v in meus]
+        linhas += [f"  - {v['due_date']:%d/%m/%Y}: {_reais(-Decimal(v['amount']))}"
+                   f"{RECONHECIDO if v.get('automatico') else ''}" for v in meus]
     geral = sum((-Decimal(v["amount"]) for v in vinculos), Decimal(0))
     linhas.append(f"- Total de todos os pagamentos ligados: {_reais(geral)}")
     return linhas
@@ -141,8 +149,8 @@ def _pagamentos(vinculos: Sequence[qd.Linha]) -> list[str]:
 def _anuncios(q: qd.Quadro) -> list[str]:
     if not q.anuncios:
         return ["Anúncios de lotes parecidos: nenhum gravado."]
-    linhas = ["Anúncios de lotes à venda (PREÇO PEDIDO, não é preço de venda e não entra na "
-              "estimativa; do menor para o maior preço por m²):"]
+    linhas = ["Anúncios de lotes à venda (PREÇO PEDIDO, não é preço de venda; só os do mesmo "
+              "condomínio podem dar o valor de mercado; do menor para o maior preço por m²):"]
     for rotulo, proprio in (("no mesmo condomínio", True), ("em condomínios parecidos", False)):
         lista = [a for a in q.anuncios if a.proprio is proprio]
         faixa = qd.faixa_do_m2(lista)
@@ -170,6 +178,10 @@ def _imovel(registro: qd.RegistroImovel, q: qd.Quadro) -> list[str]:
     mes = f" de {q.mes_do_custo:%m/%Y}" if q.mes_do_custo else ""
     linhas = [f"## Imóvel: {_limpo(q.nome)} ({q.tipo})",
               f"- Área: {_br(q.area_m2, 2)} m²" if q.area_m2 is not None else "- Área: FALTANDO",
+              f"- Preço de compra: {_reais(q.preco_de_compra)}" if q.preco_de_compra is not None
+              else "- Preço de compra: FALTANDO",
+              f"- Data da compra: {q.comprado_em:%d/%m/%Y}" if q.comprado_em
+              else "- Data da compra: FALTANDO",
               _faixa("Valor de mercado", q.valor, valor)]
     if q.avaliacao_nota:
         linhas.append(f"- Nota da avaliação: {_limpo(q.avaliacao_nota)}")
@@ -185,32 +197,28 @@ def _imovel(registro: qd.RegistroImovel, q: qd.Quadro) -> list[str]:
         _dado(f"Parte do custo{mes} que foi custo", q.foi_custo)]
     linhas += (_divida(registro) + _quitacao(q) + _pagamentos(registro.vinculos)
                + _sem_registro(q) + _anuncios(q))
-    if q.sugestoes:
-        linhas.append("Pagamentos que parecem deste imóvel, AINDA NÃO CONFIRMADOS:")
-        linhas += [f"- {s.data:%d/%m/%Y}: {_reais(s.valor)}, {_limpo(s.descricao)} "
-                   f"(talvez {_PAPEL[s.papel].lower()})" for s in q.sugestoes]
     return linhas
 
 
 def _soltos(soltos: Sequence[qd.Linha]) -> list[str]:
     """Só a contagem: gasto sem ligação é da vida da pessoa, não do imóvel, e a IA é externa.
 
-    O que parece do imóvel já entra por ``q.sugestoes``, escolhido em Python."""
+    O que é do imóvel já entrou no registro, escolhido em Python."""
     if not soltos:
         return []
     return [f"Pagamentos recentes sem ligação com imóvel: {len(soltos)}. Por privacidade, data, "
-            "valor e descrição não estão aqui. Para achar um que faltou ligar, a pessoa usa o "
-            "formulário \"Pagamento do mês\" da aba."]
+            "valor e descrição não estão aqui. O app liga sozinho só a parcela e o "
+            "condomínio que reconhece pelo valor ou pela descrição."]
 
 
 def contexto(registros: Sequence[qd.RegistroImovel], soltos: Sequence[qd.Linha],
-             ipca: Mapping[date, Decimal], hoje: date, avisos: Sequence[str] = ()) -> str:
+             hoje: date, avisos: Sequence[str] = ()) -> str:
     """O contexto completo de uma pergunta, com a conjuntura no fim."""
     from core.contexto_mercado import bloco_contexto_mercado
 
     linhas = [f"Data de hoje: {hoje:%d/%m/%Y}", AVISO, SEM_PESQUISA, *avisos]
     for r in registros:
-        linhas += ["", *_imovel(r, qd.montar_quadro(r, soltos, ipca, hoje))]
+        linhas += ["", *_imovel(r, qd.montar_quadro(r, hoje))]
     linhas += ["", *_soltos(soltos)]
     return "\n".join(linhas).rstrip() + "\n\n" + bloco_contexto_mercado()
 

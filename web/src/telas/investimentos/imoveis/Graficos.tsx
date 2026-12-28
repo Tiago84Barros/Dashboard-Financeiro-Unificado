@@ -119,7 +119,7 @@ export function DinheiroDaDivida({ imovel }: { imovel: Imovel }) {
           {faltam
             ? `Soma de ${pago.parcelas} das ${quitacao!.pagas} parcelas pagas: as outras não estão ligadas a este imóvel.`
             : `Soma de ${plural(pago.parcelas, "parcela ligada", "parcelas ligadas")} a este imóvel.`}
-          {" "}A entrada não está registrada.
+          {" "}A entrada não está registrada.{imovel.pagos.aviso && ` ${imovel.pagos.aviso}`}
         </Nota>
       </Cartao>
     </Secao>
@@ -263,6 +263,7 @@ export function PagoPorMes({ pagos }: { pagos: Pagos }) {
           rotulo="Pagamentos por mês, por tipo" categoria="mes" altura={260} empilhado sinal larguraEixo={84}
           dados={pagos.meses.map((m) => ({ ...m, mes: mesAno(m.mes) }))}
           series={pagos.series.map((s) => ({ ...s, cor: COR_PAPEL[s.chave] }))} />
+        {pagos.aviso && <Nota>{pagos.aviso}</Nota>}
         {pagos.sem_registro.length > 0 && <Nota>Sem pagamento ligado a este imóvel. {pagos.sem_registro.join(". ")}.</Nota>}
         <Tabela colunas={["Mês", ...pagos.series.map((s) => s.nome)]}
                 linhas={pagos.meses.map((m) => [mesAno(m.mes), ...pagos.series.map((s) => {

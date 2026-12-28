@@ -5,7 +5,7 @@ ficam os testes do quadro, das contas e da API.
 """
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal as D
 from uuid import uuid4
 
@@ -13,14 +13,16 @@ import pytest
 from sqlalchemy import text
 
 from core import imoveis_dividas_banco as bd
-from core.imoveis_dividas_quadro import montar_quadro
+from core.imoveis_dividas_quadro import com_pagamentos_novos, montar_quadro
 from tests.lote_exemplo import (
+    DIVIDA,
     HOJE,
     IPCA,
     MES,
     MES_ANTERIOR,
     banco_descartavel,
     lancar,
+    linha_saldo,
     semear,
 )
 
@@ -40,8 +42,13 @@ def ids(engine):
 
 
 def quadro(engine, ids, hoje=HOJE):
-    (reg,), soltos = bd.ler_registros(engine, ids["u"], hoje)
-    return montar_quadro(reg, soltos, IPCA, hoje)
+    (reg,), _ = com_pagamentos_novos(*bd.ler_registros(engine, ids["u"], hoje), IPCA)
+    return montar_quadro(reg, hoje)
+
+
+def contados(engine, ids, hoje=HOJE):
+    (reg,), _ = com_pagamentos_novos(*bd.ler_registros(engine, ids["u"], hoje), IPCA)
+    return [str(v["transaction_id"]) for v in reg.vinculos if v.get("automatico")]
 
 
 def estado(engine, ids):
@@ -68,7 +75,8 @@ def parcela(engine, ids, t, **k):
 def test_fluxo_do_lote_exemplo(engine, ids):
     p, c = lancar(engine, ids, -950, MES), lancar(engine, ids, -300, MES, "Condomínio")
     antes = estado(engine, ids)
-    assert [s.lancamento_id for s in quadro(engine, ids).sugestoes] == [p]
+    assert contados(engine, ids) == [p]
+    assert (quadro(engine, ids).saldo.valor, estado(engine, ids)) == (50_000, antes)
     assert parcela(engine, ids, p).gravou
     assert bd.confirmar_gasto(engine, ids["u"], ids["a"], c, "condominio").gravou
     q = quadro(engine, ids)
@@ -76,7 +84,7 @@ def test_fluxo_do_lote_exemplo(engine, ids):
     assert (q.taxa.baixo.valor, q.taxa.alto.valor) == (3_000, 3_500)
     assert (q.liquido.baixo.valor, q.liquido.alto.valor) == (7_000, 16_500)
     assert (q.custo.valor, q.patrimonio.valor, q.foi_custo.valor) == (1_250, 490, 760)
-    assert q.sugestoes == ()
+    assert contados(engine, ids) == []
     depois = estado(engine, ids)
     assert depois["divida"] == 50_000
     assert depois["vinculos"] == [(c, "condominio"), (p, "parcela")]
@@ -188,7 +196,7 @@ def test_um_usuario_nao_le_nem_grava_dado_de_outro(engine, ids):
     meu, dele = lancar(engine, ids, -950, MES), lancar(engine, outro, -950, MES)
     parcela(engine, outro, dele)
     antes = estado(engine, outro), estado(engine, ids)
-    assert [s.lancamento_id for s in quadro(engine, ids).sugestoes] == [meu]
+    assert contados(engine, ids) == [meu]
     u, a = ids["u"], ids["a"]
     tentativas = [
         lambda: bd.confirmar_parcela(engine, u, outro["a"], meu, ipca=IPCA),
@@ -214,7 +222,7 @@ def test_sem_imovel_devolve_vazio(engine):
 def test_receita_pendente_e_cancelado_nao_servem_de_pagamento(engine, ids):
     ts = [lancar(engine, ids, 950, MES, tipo="income"), lancar(engine, ids, -950, MES, status="pending"),
           lancar(engine, ids, -950, MES, status="cancelled")]
-    assert quadro(engine, ids).sugestoes == ()
+    assert contados(engine, ids) == []
     for t in ts:
         with pytest.raises(bd.Recusa):
             parcela(engine, ids, t)
@@ -263,3 +271,28 @@ def test_sem_a_tabela_de_pesquisa_a_aba_continua(engine, ids):
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE guardada RENAME TO real_asset_research"))
     assert q.anuncios == () and q.saldo.valor == 50_490
+
+
+def test_a_janela_de_leitura_alcanca_o_ultimo_saldo(engine):
+    """Meses sem abrir a aba não podem esconder as parcelas do meio."""
+    velho = semear(engine, anterior=date(2029, 8, 10), avaliado_em=date(2029, 8, 1))
+    p = lancar(engine, velho, -950, date(2029, 9, 10))
+    _, soltos = bd.ler_registros(engine, velho["u"], HOJE)
+    assert p in [str(t["id"]) for t in soltos]
+
+
+def test_a_janela_segue_o_saldo_corrigido_no_mesmo_dia():
+    """Um zero gravado por engano e corrigido não encurta a janela; o contrário, sim."""
+    em, limite = date(2029, 8, 10), HOJE - timedelta(days=bd.JANELA_LANCAMENTOS_DIAS)
+    zero, aberto = linha_saldo(em, 950, 0), linha_saldo(em, 950, 57)
+    assert bd._desde({"im"}, [DIVIDA], [zero, aberto], [], HOJE) == em
+    assert bd._desde({"im"}, [DIVIDA], [aberto, zero], [], HOJE) == limite
+
+
+def test_le_a_data_da_compra_e_a_descricao_do_pagamento(engine, ids):
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE real_assets SET acquired_on = '2023-05-20' WHERE id = :a"), ids)
+    assert parcela(engine, ids, lancar(engine, ids, -950, MES, "Lote Exemplo")).gravou
+    (reg,), _ = bd.ler_registros(engine, ids["u"], HOJE)
+    assert reg.imovel["acquired_on"] == date(2023, 5, 20)
+    assert [v["description"] for v in reg.vinculos] == ["Lote Exemplo"]

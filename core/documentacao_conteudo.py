@@ -2808,10 +2808,11 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
             "a uma pergunta: para onde vai o dinheiro, custo do mês por tipo, saldo devedor no tempo, "
             "parcelas por ano, se vender hoje e quanto foi pago por mês. Um quadro compara o preço "
             "pedido por lotes parecidos, se houver anúncio gravado. 'De onde vem' abre o grau de certeza, a "
-            "fonte e a data. A aba também confirma pagamentos e recebe valor e saldo novos. No fim "
-            "fica uma conversa com IA sobre os imóveis e as dívidas.",
+            "fonte e a data. Preço e data da compra ficam embaixo do nome. A aba só mostra: ela se "
+            "atualiza sozinha com o que está no banco. No fim fica uma conversa com IA sobre os "
+            "imóveis e as dívidas.",
             (
-                "Só na versão web; conta em core/imoveis_dividas.py; leitura e gravação em "
+                "Só na versão web; conta em core/imoveis_dividas.py; leitura em "
                 "core/imoveis_dividas_banco.py; GET /api/imoveis-dividas",
                 "Se vender hoje: mercado, dívida e sobra na mesma régua; a divisão de cada ponta da "
                 "faixa (partes_do_valor) abre em tabela. Sobra pode ser negativa, e dado ausente "
@@ -2821,8 +2822,12 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Parcelas por ano é o calendário do contrato, contado do último saldo, e não o dos "
                 "lançamentos",
                 "Lotes parecidos: anúncios de real_asset_research, comparados por m². É preço "
-                "pedido e não entra em nenhuma conta; visto há mais de 6 meses sai como "
-                "desatualizado",
+                "pedido; visto há mais de 6 meses sai como desatualizado. O app não busca anúncio "
+                "sozinho",
+                "Valor de mercado: menor e maior preço por m² dos anúncios do mesmo condomínio, "
+                "vezes a área. Enquanto a avaliação por anúncio vale, só entra anúncio tão novo "
+                "quanto ela. Corretor, laudo e valor do dono valem mais até vencer. "
+                "Lote parecido nunca entra. Imóvel sem área fica sem faixa por anúncio",
                 "O saldo no tempo junta os saldos registrados e a previsão (caminho_ate_quitar), que "
                 "parte do último saldo e não inclui a correção futura pelo índice; a tela avisa",
                 "Mês sem pagamento ligado sai como 'sem registro', nunca como zero",
@@ -2832,12 +2837,16 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "Sem imóvel cadastrado, a aba diz que não há nenhum; falha de leitura fica só nela",
                 "Avaliação com mais de 6 meses ou saldo com mais de 45 dias sai como "
                 "desatualizado; dado ausente sai como faltando, nunca R$ 0,00",
-                "Confirmar grava o vínculo do pagamento, o saldo novo e a dívida na mesma "
-                "transação; repetir o mesmo pagamento não baixa duas parcelas",
-                "Diferença acima de R$ 1,00 pede para conferir a parcela antes de gravar",
+                "Pagamento novo conta sozinho (com_pagamentos_novos), em memória e a cada leitura: "
+                "parcela que bate com o contrato e condomínio que repete o último, com até R$ 1,00 "
+                "de diferença, ou a descrição de um pagamento já ligado com valor até 30% "
+                "diferente (data e número da parcela não contam; número do lote conta). IPTU e manutenção não entram sozinhos. O custo do mês com pagamento "
+                "assim sai como estimativa, e a tela diz quantos são. Se serve a dois imóveis, "
+                "ou a parcela e condomínio, ou se dois disputam o mesmo mês, "
+                "a descrição de um pagamento confirmado decide; sem ela, fica sem ligação",
                 "O lançamento em transactions não muda, e a parcela segue inteira como despesa",
                 "Conversa com IA: core/chat_imoveis_fluxo.py; GET /api/chat/imoveis-dividas. Lê "
-                "valores, dívida, anúncios parecidos, pagamentos ligados e os que parecem parcela, mais "
+                "valores, compra, dívida, anúncios parecidos e pagamentos do imóvel, mais "
                 "economia e notícias (core/contexto_mercado.py). Gasto sem ligação não vai para a "
                 "IA, só a contagem. Os totais pagos saem do Python",
                 "A IA não recomenda vender, manter ou quitar, não projeta valorização e não grava",
