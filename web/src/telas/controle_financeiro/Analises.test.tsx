@@ -197,16 +197,40 @@ describe("aba Análises do Controle Financeiro", () => {
 
   it("tabelas de valores começam escondidas e abrem no botão", async () => {
     await abrir(analisesSintetica, { valores: false })
-    for (const nome of ["Despesas por categoria no ano", "Comparativo ano a ano", "Pagamento de cartão por mês",
+    for (const nome of ["Despesas por categoria no ano", "Comparativo ano a ano", "Renda por mês", "Pagamento de cartão por mês",
                         "Despesa média por dia por mês", "Evolução do patrimônio investido"]) {
       expect(screen.queryByRole("table", { name: nome })).not.toBeInTheDocument()
     }
     const botoes = screen.getAllByRole("button", { name: "Mostrar valores" })
-    expect(botoes).toHaveLength(5)
+    expect(botoes).toHaveLength(6)
     for (const b of botoes) expect(b).toHaveAttribute("aria-expanded", "false")
     fireEvent.click(botoes[1])
     expect(screen.getByRole("table", { name: "Comparativo ano a ano" })).toBeInTheDocument()
     expect(screen.queryByRole("table", { name: "Pagamento de cartão por mês" })).not.toBeInTheDocument()
+  })
+
+  it("renda: barras dos 12 meses, linha da média, texto da API e mês sem dado em N/D", async () => {
+    await abrir(analisesSintetica)
+    expect(screen.getByRole("heading", { name: "Renda por mês (últimos 12 meses)" })).toBeInTheDocument()
+    const grafico = screen.getByRole("img", { name: "Renda por mês (últimos 12 meses)" })
+    expect(within(grafico).getByText("Média: R$ 9.500,25")).toBeInTheDocument()
+    expect(grafico.querySelector(".recharts-reference-line")).not.toBeNull()
+    expect(screen.getByText(analisesSintetica.renda_12m.descricao)).toBeInTheDocument()
+    const tabela = screen.getByRole("table", { name: "Renda por mês" })
+    expect(n(within(tabela).getByTestId("linha-2026-12").textContent)).toContain("R$ 10.000,50")
+    expect(within(tabela).getByTestId("linha-2026-11").textContent).toContain("N/D")
+  })
+
+  it("renda indisponível: não conclui 'sem receitas'", async () => {
+    const vazia = { ...analisesSintetica.renda_12m, meses: [], media: null }
+    await abrir(com({ renda_12m: { ...vazia, indisponivel: true } }))
+    expect(screen.getByText(/receitas dos últimos 12 meses: a fonte está indisponível/)).toBeInTheDocument()
+    expect(screen.queryByText("Sem receitas registradas nos últimos 12 meses.")).not.toBeInTheDocument()
+  })
+
+  it("renda sem meses e fonte ok: 'Sem receitas registradas nos últimos 12 meses.'", async () => {
+    await abrir(com({ renda_12m: { ...analisesSintetica.renda_12m, meses: [], media: null } }))
+    expect(screen.getByText("Sem receitas registradas nos últimos 12 meses.")).toBeInTheDocument()
   })
 
   it("despesa por dia: barras dos 12 meses, linha da média, texto da API e mês sem dado em N/D", async () => {

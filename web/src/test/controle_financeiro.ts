@@ -97,6 +97,16 @@ export const analisesSintetica: Analises = {
     ],
     media: 1266.92,
   },
+  renda_12m: {
+    meses: [
+      { ano: 2026, mes: 10, rotulo: "Out/26", valor: 9000 },
+      { ano: 2026, mes: 11, rotulo: "Nov/26", valor: null },
+      { ano: 2026, mes: 12, rotulo: "Dez/26", valor: 10000.5 },
+    ],
+    media: 9500.25,
+    indisponivel: false,
+    descricao: "Entradas liquidadas do mês. A linha tracejada é a média dos meses mostrados.",
+  },
   despesa_dia_12m: {
     meses: [
       { ano: 2026, mes: 10, rotulo: "Out/26", valor: 150 },

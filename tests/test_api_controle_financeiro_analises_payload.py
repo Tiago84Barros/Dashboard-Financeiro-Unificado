@@ -84,10 +84,10 @@ def _montar(**kw):
 
 # ── caso feliz ───────────────────────────────────────────────────────────────
 
-def test_caminho_feliz_devolve_as_cinco_partes(fontes):
+def test_caminho_feliz_devolve_todas_as_partes(fontes):
     r = _montar()
     assert set(r) == {"meta", "kpis", "categorias_ano", "comparativo", "cartao",
-                      "despesa_dia_12m", "patrimonio", "avisos"}
+                      "renda_12m", "despesa_dia_12m", "patrimonio", "avisos"}
     assert r["avisos"] == []
     json.dumps(r)  # serializa sem Decimal nem date
 
@@ -330,6 +330,31 @@ def test_despesa_dia_12m_historico_falhando_fica_indisponivel(fontes):
     fontes["hist"] = RuntimeError("falha")
     d = _montar()["despesa_dia_12m"]
     assert d["meses"] == [] and d["media"] is None and d["indisponivel"] is True
+
+
+def test_renda_12m_sao_as_receitas_dos_ultimos_12_meses_e_a_media(fontes):
+    fontes["hist"] = _hist(14)
+    r = _montar()["renda_12m"]
+    assert len(r["meses"]) == 12 and r["indisponivel"] is False
+    assert r["meses"][-1] == {"ano": 2026, "mes": 12, "rotulo": "M2026-12", "valor": 5000.0}
+    assert r["media"] == pytest.approx(5005.5)  # 5000..5011
+    assert "investimento" in r["descricao"]
+
+
+def test_renda_12m_zero_entra_na_media_e_mes_sem_dado_nao(fontes):
+    hist = _hist(3)
+    hist[0]["receitas"] = None
+    hist[1]["receitas"] = 0.0
+    fontes["hist"] = hist
+    r = _montar()["renda_12m"]
+    assert [m["valor"] for m in r["meses"]] == [None, 0.0, 5000.0]
+    assert r["media"] == 2500.0
+
+
+def test_renda_12m_historico_falhando_fica_indisponivel(fontes):
+    fontes["hist"] = RuntimeError("falha")
+    r = _montar()["renda_12m"]
+    assert r["meses"] == [] and r["media"] is None and r["indisponivel"] is True
 
 
 def test_cartao_do_ano_pedido(fontes):

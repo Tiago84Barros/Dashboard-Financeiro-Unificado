@@ -862,13 +862,14 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         ),
         "graficos": _node(
             "graficos", "Gráficos e análises", "Visualização",
-            "Gastos por categoria, histórico de 12 meses, pagamento de cartão mensal com a "
-            "linha da média e despesa média por dia dos últimos 12 meses (só fluxo de caixa). "
+            "Gastos por categoria, histórico de 12 meses, renda por mês com a linha da média "
+            "(na web), pagamento de cartão mensal com a linha da média e despesa média por dia dos últimos 12 meses (só fluxo de caixa). "
             "As tabelas abaixo dos gráficos abrem no botão 'Mostrar valores'.",
             (
                 "Gastos por categoria (mês)",
                 "Histórico Receitas x Despesas x Investimentos (12 meses na web, 6 no legado), "
                 "até o mês atual",
+                "Renda por mês, com a média dos 12 meses (só na web)",
                 "Pagamento de cartão mensal (exclui fatura CSV), com a média do ano",
                 "Despesa média por dia: despesa do mês / 30, com a média dos 12 meses",
             ),

@@ -145,6 +145,14 @@
           "filhos": []
         },
         {
+          "nome": "Renda por mês (últimos 12 meses)",
+          "resumo": "Quanto entrou em cada um dos últimos doze meses",
+          "explicacao": "Barras com a renda de cada um dos doze meses mais recentes, sem contar resgates e outros lançamentos de investimento. A linha tracejada é a média dos meses mostrados; o mês atual entra com o que já foi recebido. Mês sem dado aparece como N/D. A tabela abre em 'Mostrar valores'. Só existe na versão web.",
+          "so_admin": false,
+          "fonte": "web: web/src/telas/controle_financeiro/Analises.tsx (Serie12)",
+          "filhos": []
+        },
+        {
           "nome": "Gastos com pagamento de cartão (mensal)",
           "resumo": "Quanto foi pago de fatura a cada mês",
           "explicacao": "Escolha o ano e veja, mês a mês, quanto saiu da conta para pagar a fatura do cartão (lançamentos na categoria 'Pagamento de Cartão'). A linha tracejada é a média dos meses do ano. Meses sem pagamento aparecem com zero. A tabela abre em 'Mostrar valores'.",
@@ -155,9 +163,9 @@
         {
           "nome": "Despesa média por dia (últimos 12 meses)",
           "resumo": "Gasto diário médio de cada um dos últimos doze meses",
-          "explicacao": "Barras com a despesa de cada mês dividida por 30 dias, a mesma conta do indicador 'Despesa Média / Dia', para os doze meses até o mês escolhido. A linha tracejada é a média dos meses mostrados. Mês sem dado aparece como N/D. A tabela abre em 'Mostrar valores'. Só existe na versão web.",
+          "explicacao": "Barras com a despesa de cada mês dividida por 30 dias, a mesma conta do indicador 'Despesa Média / Dia', para os doze meses mais recentes. A linha tracejada é a média dos meses mostrados. Mês sem dado aparece como N/D. A tabela abre em 'Mostrar valores'. Só existe na versão web.",
           "so_admin": false,
-          "fonte": "web: web/src/telas/controle_financeiro/Analises.tsx (DespesaDia)",
+          "fonte": "web: web/src/telas/controle_financeiro/Analises.tsx (Serie12)",
           "filhos": []
         },
         {

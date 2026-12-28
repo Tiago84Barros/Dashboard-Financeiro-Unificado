@@ -8,6 +8,7 @@ lançamentos, ``neutro``. Quem desenha traduz o tom em cor.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 from core.controle import _MESES_PT
@@ -242,21 +243,46 @@ DESCRICAO_DESPESA_DIA_12M = (
 )
 
 
-def serie_despesa_dia(historico: list[dict]) -> dict:
-    """Despesa média por dia de cada um dos últimos 12 meses do histórico, e a média.
+#: Texto sob o gráfico da renda de cada mês (aba Análises).
+DESCRICAO_RENDA_12M = (
+    "Entradas liquidadas do mês, a mesma base do cartão Renda do Dashboard. "
+    "Resgates e outros lançamentos de investimento não entram. "
+    "A linha tracejada é a média dos meses mostrados."
+)
 
-    ``{"meses": [{ano, mes, rotulo, valor}], "media"}``. Mês sem despesa
-    informada fica ``None`` e não entra na média.
+
+def _serie_12m(historico: list[dict], valor_do_mes: Callable[[dict], float | None]) -> dict:
+    """``{"meses": [{ano, mes, rotulo, valor}], "media"}`` dos últimos 12 meses do histórico.
+
+    Mês em que ``valor_do_mes`` devolve ``None`` fica ``None`` e não entra na média.
     """
     meses = []
     for h in ultimos_meses(historico, MESES_HISTORICO_CONTROLE):
-        despesas = h.get("despesas")
+        valor = valor_do_mes(h)
         meses.append({
             "ano": h["ano"], "mes": h["mes"],
             "rotulo": h.get("label") or f"{_MESES_PT[h['mes']]}/{str(h['ano'])[-2:]}",
-            "valor": None if despesas is None else round(despesa_media_dia(float(despesas)), 2),
+            "valor": None if valor is None else round(valor, 2),
         })
     return {"meses": meses, "media": media_simples([m["valor"] for m in meses])}
+
+
+def serie_despesa_dia(historico: list[dict]) -> dict:
+    """Despesa média por dia de cada um dos últimos 12 meses do histórico, e a média."""
+    def valor(h: dict) -> float | None:
+        despesas = h.get("despesas")
+        return None if despesas is None else despesa_media_dia(float(despesas))
+
+    return _serie_12m(historico, valor)
+
+
+def serie_renda_mensal(historico: list[dict]) -> dict:
+    """Renda de cada um dos últimos 12 meses do histórico, e a média."""
+    def valor(h: dict) -> float | None:
+        receitas = h.get("receitas")
+        return None if receitas is None else float(receitas)
+
+    return _serie_12m(historico, valor)
 
 
 def agrupar_categorias_pequenas(
