@@ -306,10 +306,21 @@ PROPRIOS = [linha_oferta("proprio:1", "Lote Exemplo", 63_000, 300),
 
 def test_anuncios_mais_novos_do_condominio_dao_a_faixa_pela_area():
     q = montar(registro(ofertas=PROPRIOS))
-    assert (q.valor.baixo.valor, q.valor.alto.valor) == (63_000, 75_000)  # 210 e 250 por m² x 300
-    assert (q.valor.baixo.confianca, q.valor.baixo.data) == ("estimativa", date(2030, 4, 15))
+    # 210 e 250 por m² x 300; a ponta de baixo segue a da avaliação, que ainda vale.
+    assert (q.valor.baixo.valor, q.valor.alto.valor) == (60_000, 75_000)
+    assert (q.valor.alto.confianca, q.valor.alto.data) == ("estimativa", date(2030, 4, 15))
     assert "2 anúncios do mesmo condomínio" in q.avaliacao_nota
     assert _faixa(PROPRIOS, avaliacao=None) == (63_000, 75_000)
+
+
+@pytest.mark.parametrize("dia", [AVALIACAO["valued_on"], date(2030, 4, 15)])
+def test_um_anuncio_novo_nao_apaga_a_faixa_da_avaliacao(dia):
+    """A avaliação resume vários anúncios; um só, do mesmo dia ou depois, não a substitui."""
+    q = montar(registro(ofertas=[{**PROPRIOS[0], "seen_on": dia}]))
+    assert (q.valor.baixo.valor, q.valor.alto.valor) == (60_000, 70_000)
+    assert q.avaliacao_nota == AVALIACAO["source_note"]
+    barato = linha_oferta("proprio:4", "Lote Exemplo", 54_000, 300, seen_on=dia)
+    assert _faixa([barato]) == (54_000, 70_000)
 
 
 @pytest.mark.parametrize("troca", [
@@ -319,9 +330,15 @@ def test_anuncio_que_nao_serve_nao_muda_a_faixa(troca):
     assert _faixa([{**PROPRIOS[0], **troca}]) == (60_000, 70_000)
 
 
+def test_avaliacao_sem_valor_deixa_a_faixa_com_os_anuncios():
+    sem_valor = {**AVALIACAO, "value_low": None, "value_high": None, "confidence": "faltando"}
+    assert _faixa(PROPRIOS, sem_valor) == (63_000, 75_000)
+    assert _faixa([], sem_valor) == (None, None)
+
+
 def test_anuncio_mais_velho_que_a_avaliacao_nao_volta_com_um_novo():
     velho = linha_oferta("proprio:3", "Lote Exemplo", 15_000, 300, seen_on=date(2030, 3, 31))
-    assert _faixa([*PROPRIOS, velho]) == (63_000, 75_000)
+    assert _faixa([*PROPRIOS, velho]) == (60_000, 75_000)
     assert _faixa([*PROPRIOS, velho], avaliacao=None) == (15_000, 75_000)
 
 
