@@ -1,4 +1,8 @@
-"""Manda um aviso para o Telegram pelo Hermes, sem gastar LLM.
+"""Manda um aviso para o Telegram, direto ou pelo Hermes, sem gastar LLM.
+
+Com ``TELEGRAM_BOT_TOKEN`` e ``TELEGRAM_CHAT_ID`` no ambiente, envia direto pela
+API do Telegram: é o caminho do servidor na nuvem, que não tem o Hermes. Sem
+elas, vai pelo Hermes, como no PC.
 
 Por que isto existe antes do orquestrador: em 31/08/2026 havia duas automações
 falhando e nenhuma das duas tinha reclamado. A tarefa local de backfill saía com
@@ -27,6 +31,8 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 # Onde o instalador do Hermes põe o executável no Windows. Procurar aqui antes
@@ -47,9 +53,40 @@ def _executavel() -> str | None:
     return shutil.which("hermes")
 
 
+def _telegram_direto(texto: str, assunto: str | None, timeout: int) -> bool | None:
+    """Envia pela API do Telegram. ``None`` = não configurado, use o Hermes.
+
+    Existe para o servidor na nuvem, que não tem o Hermes. O token vai na URL
+    da chamada, então o erro registra só o tipo da exceção, nunca a mensagem.
+    """
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat:
+        return None
+    corpo = f"{assunto}\n\n{texto}" if assunto else texto
+    dados = urllib.parse.urlencode({"chat_id": chat, "text": corpo}).encode("utf-8")
+    try:
+        with urllib.request.urlopen(
+            f"https://api.telegram.org/bot{token}/sendMessage", data=dados,
+            timeout=timeout,
+        ) as resposta:
+            return 200 <= resposta.status < 300
+    except Exception as exc:  # noqa: BLE001
+        print(f"[notificar] Telegram direto falhou ({type(exc).__name__})",
+              file=sys.stderr)
+        return False
+
+
 def notificar(texto: str, assunto: str | None = None,
               destino: str = "telegram", timeout: int = 30) -> bool:
     """Tenta enviar. Devolve se saiu, nunca levanta."""
+    if destino == "telegram":
+        direto = _telegram_direto(texto, assunto, timeout)
+        if direto:
+            return True
+        if direto is False:
+            print(texto, file=sys.stderr)
+            return False
     exe = _executavel()
     if not exe:
         print("[notificar] Hermes não encontrado; aviso não enviado:",
