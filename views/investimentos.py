@@ -50,6 +50,7 @@ from design.componentes import badge_status, container_pagina
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 from design.tabela_posicoes import render_tabela_posicoes
 from design.tema_canvas import escala_correlacao
+from views import estrategia_referencia
 from views.investimentos_atribuicao import render_atribuicao_carteira
 from views.investimentos_risco import render_risco_carteira
 
@@ -1210,6 +1211,8 @@ def _tab_dashboard(carteira: dict, proventos: dict, cashflow: list, evolucao: di
             f"N efetivo: {n_efetivo}",
             "var(--app-text)",
         ), unsafe_allow_html=True)
+
+    estrategia_referencia.progresso(carteira)
 
     # ── Visão Geral ───────────────────────────────────────────────────────────
     _secao_titulo_orig("🗂️", "Visão Geral")

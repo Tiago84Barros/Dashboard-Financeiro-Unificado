@@ -129,6 +129,8 @@ class ContextoInvestidor:
     sinais_cenario: tuple[Sinal, ...] = ()
     # "Quanto de bolsa combina com a queda que você aguenta", como a LLM lê.
     texto_encaixe: str = ""
+    # Carteira de hoje contra a divisão salva e contra a dos estudos do app.
+    texto_divisao: str = ""
 
 
 @dataclass(frozen=True)

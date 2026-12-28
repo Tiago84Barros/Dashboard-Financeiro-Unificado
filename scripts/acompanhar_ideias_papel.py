@@ -9,6 +9,10 @@ D1, C3 e C5 vêm do estudo de portfólios. Rota de valor (RV) e Nota por fatores
 juntaram valorização e dividendo crescente na comparação da B3. A lista deles
 sai do motor da própria tela, até 10 dias antes da compra, e é gravada uma vez.
 
+Desde 28/12/2026 a página traz também a divisão 30/20/40/10 (item 5d-ter): a
+Rota de valor já medida aqui, mais fundos de índice com preço oficial da B3 e a
+Selic. A conta mora em ``core/estrategia/divisao_papel.py``.
+
 * Só lê: o armazém local e, para a lista dos modelos do app, o banco da nuvem.
   Não grava em banco nenhum.
 * Lê o dado **vivo** com as exclusões da versão congelada vigente: a base
@@ -42,6 +46,7 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 from core import ideias_papel as ip  # noqa: E402
+from core.estrategia import divisao_papel as dp  # noqa: E402
 
 LEITURAS = ("desajustar", "bruto")
 NOME_LEITURA = {"desajustar": "provento alto", "bruto": "provento baixo"}
@@ -58,6 +63,8 @@ RENDA_BASE = 100_000.0                    # reais no começo, para mostrar a ren
 
 NOMES = {"RV": "Rota de valor", "NF": "Nota por fatores", "D1": "Dividendo + qualidade",
          "C3": "Qualidade + ações calmas", "C5": "CDI + opção de compra"}
+DIVISAO_PAPEL = "DIVISAO"                 # fora de NOMES: não é um modelo de ação
+APORTE_DIVISAO = 1_000.0                  # reais no começo de cada mês, sem correção
 BLOCO_DO_APP = {"RV": "rota_valor", "NF": "nota_fatores"}
 
 # Ligações papel -> CVM que as tabelas não trazem (as mesmas do estudo).
@@ -254,6 +261,49 @@ def ret_ref(s: pd.Series | None, ini, fim) -> float | None:
     return float(pts[1] / pts[0] - 1)
 
 
+# ── Fundos de índice da divisão (mesmo arquivo anual da B3) ──────────────────
+
+def ler_fundos_zip(arquivo: Path) -> pd.DataFrame:
+    """Fechamento oficial, no mercado à vista, dos fundos que a divisão usa."""
+    quero = {t.encode() for t in dp.FONTES.values()}
+    recs = []
+    with zipfile.ZipFile(arquivo) as z, z.open(z.namelist()[0]) as f:
+        for linha in f:
+            if linha[0:2] != b"01" or linha[24:27] != b"010":
+                continue
+            ticker = linha[12:24].strip()
+            if ticker in quero:
+                recs.append((linha[2:10].decode(), ticker.decode(),
+                             int(linha[108:121]) / 100 / (int(linha[210:217]) or 1)))
+    df = pd.DataFrame(recs, columns=["data", "ticker", "fecha"])
+    df["data"] = pd.to_datetime(df["data"], format="%Y%m%d")
+    return df
+
+
+def ler_fundos_da_divisao(pasta_zip: Path, cache: Path, anos: list[int]) -> dict[str, pd.Series]:
+    df = pd.concat([_anual("fundos_divisao", ler_fundos_zip, pasta_zip, cache, ano)
+                    for ano in anos], ignore_index=True)
+    return {t: g.set_index("data")["fecha"].sort_index() for t, g in df.groupby("ticker")}
+
+
+def _anual(nome: str, ler, pasta_zip: Path, cache: Path, ano: int) -> pd.DataFrame:
+    """O arquivo anual já lido, guardado até o arquivo da B3 mudar."""
+    cache.mkdir(parents=True, exist_ok=True)
+    z = pasta_zip / f"COTAHIST_A{ano}.ZIP"
+    if not z.exists():
+        raise FileNotFoundError(f"falta o arquivo da B3 de {ano}: {z}")
+    st = z.stat()
+    pq = cache / f"{nome}_{ano}_{st.st_size}_{int(st.st_mtime)}.parquet"
+    if not pq.exists():
+        df = ler(z)
+        for velho in cache.glob(f"{nome}_{ano}_*.parquet"):
+            velho.unlink()
+        tmp = pq.with_suffix(".tmp")       # interrompido no meio não vira cache
+        df.to_parquet(tmp)
+        tmp.replace(pq)
+    return pd.read_parquet(pq)
+
+
 # ── Opções (COTAHIST anual que a rotina local já mantém) ─────────────────────
 
 def ler_opcoes_zip(arquivo: Path) -> pd.DataFrame:
@@ -281,22 +331,7 @@ def ler_opcoes_zip(arquivo: Path) -> pd.DataFrame:
 
 
 def carregar_opcoes(pasta_zip: Path, cache: Path, anos: list[int], isin_id: dict) -> ip.Opcoes:
-    partes = []
-    cache.mkdir(parents=True, exist_ok=True)
-    for ano in anos:
-        z = pasta_zip / f"COTAHIST_A{ano}.ZIP"
-        if not z.exists():
-            raise FileNotFoundError(f"falta o arquivo da B3 de {ano}: {z}")
-        st = z.stat()
-        pq = cache / f"opcoes_{ano}_{st.st_size}_{int(st.st_mtime)}.parquet"
-        if not pq.exists():
-            df = ler_opcoes_zip(z)
-            for velho in cache.glob(f"opcoes_{ano}_*.parquet"):
-                velho.unlink()
-            tmp = pq.with_suffix(".tmp")   # interrompido no meio não vira cache
-            df.to_parquet(tmp)
-            tmp.replace(pq)
-        partes.append(pd.read_parquet(pq))
+    partes = [_anual("opcoes", ler_opcoes_zip, pasta_zip, cache, ano) for ano in anos]
     df = pd.concat(partes, ignore_index=True)
     df["u"] = df["isin"].map(isin_id)
     return ip.Opcoes(df)
@@ -509,6 +544,28 @@ def rodar_modelos_app(d: ip.Dados, refs, leitura: str, reg: Registro, listas) ->
     return list(dict.fromkeys(pend))
 
 
+def rodar_divisao(fundos: dict[str, pd.Series], leitura: str, reg: Registro) -> list[str]:
+    """Grava o retorno de cada parte nas datas já medidas da Rota de valor."""
+    def formar() -> dict:
+        return {"carteiras": dp.CARTEIRAS, "pesos": {k: dp.pesos(k) for k in dp.CARTEIRAS},
+                "fontes": dp.FONTES, "inicial": RENDA_BASE, "aporte": APORTE_DIVISAO}
+
+    reg.carteira(DIVISAO_PAPEL, leitura, INICIO, formar)
+    pend = []
+    for (a, z), rv in sorted(reg.ultimos("RV", leitura).items()):
+        ini, fim = pd.Timestamp(a), pd.Timestamp(z)
+        partes = {"acoes_br": rv["ret"],
+                  **{p: ret_ref(fundos.get(t), ini, fim) for p, t in dp.FONTES.items()},
+                  "renda_fixa": dp.selic(rv.get("cdi"), ini, fim)}
+        reg.resultado(DIVISAO_PAPEL, leitura, ini, fim, partes)
+        falta = [{**dp.FONTES, "acoes_br": "Rota de valor", "renda_fixa": "CDI"}[p]
+                 for p, x in partes.items() if x is None]
+        if falta:
+            pend.append(f"divisão 30/20/40/10 em {fim:%m/%Y}: mês sem medida, "
+                        f"falta {', '.join(falta)}")
+    return pend
+
+
 def uma_vez(f):
     """Chama ``f`` uma vez só e guarda o resultado, ou a falha: o motor leva minutos."""
     guardado: list = []
@@ -602,6 +659,43 @@ def _c5_registro(d, o, t0) -> dict | None:
     return None if c is None else {"venc": str(c["venc"].date()), "itens": c["itens"]}
 
 
+def _bloco_divisao(reg: Registro, pct, reais) -> list[str]:
+    out = ["", "## A divisão 30/20/40/10", "",
+           f"Três carteiras com o mesmo dinheiro: {reais(RENDA_BASE)} em {INICIO:%d/%m/%Y} e "
+           f"{reais(APORTE_DIVISAO)} no começo de cada mês seguinte. O aporte vai para o que está "
+           "abaixo do alvo, e nada é vendido.", "",
+           "| Carteira | Leitura | Meses | Até | Colocado | Valor | Retorno | Maior queda |",
+           "|---|---|---|---|---|---|---|---|"]
+    meses = 0
+    for nome, rotulo in dp.NOMES.items():
+        for leitura in LEITURAS:
+            combinado = next((x for x in reg.linhas if x["tipo"] == "carteira"
+                              and x["ideia"] == DIVISAO_PAPEL and x["leitura"] == leitura), None)
+            ult = reg.ultimos(DIVISAO_PAPEL, leitura)
+            v, fim = [], str(INICIO.date())
+            for k in sorted(ult):              # para no primeiro mês que falta
+                if k[0] != fim or any(ult[k].get(p) is None for p in dp.PARTES):
+                    break
+                v.append(ult[k])
+                fim = k[1]
+            # os pesos gravados valem, mesmo que a divisão do app mude depois
+            x = dp.acompanhar(combinado["pesos"][nome], v, combinado["inicial"],
+                              combinado["aporte"]) if combinado else None
+            meses = max(meses, len(v))
+            out.append(f"| {rotulo} | {NOME_LEITURA[leitura]} | " + (
+                "0 | — | — | — | — | — |" if x is None else
+                f"{len(v)} | {pd.Timestamp(fim):%d/%m/%Y} | {reais(x['investido'])} | "
+                f"{reais(x['valor'])} | {pct(x['retorno'])} | {pct(x['maior_queda'])} |"))
+    return out + [
+        "", f"Com {meses} mês(es), isto **não prova nada**: a primeira leitura é com "
+        f"{MESES_MINIMOS}, e vale a pior das duas leituras de provento.", "",
+        "O retorno não conta o aporte como ganho. A queda é medida só no fim de cada mês, então a "
+        "pior do meio do mês não aparece. Os fundos de fora são os recibos negociados na B3. "
+        "BIEF39 e BIEM39 pagam dividendo em dinheiro, e esse pagamento **não entra na conta**: ele "
+        "tira perto de 0,3 ponto por ano da alvo e da mista na comparação com a Selic. Não há "
+        "imposto de renda na conta."]
+
+
 def resumo(reg: Registro, pendencias: list[str]) -> str:
     """Página curta de leitura: a pior leitura manda."""
     pct = lambda x: "—" if x is None else f"{x * 100:+.1f}%".replace(".", ",")  # noqa: E731
@@ -650,7 +744,7 @@ def resumo(reg: Registro, pendencias: list[str]) -> str:
             "fica no capital. Nesses casos a renda e o total saem menores que os reais.", "",
             "| Ideia | Leitura | Renda com direito | Por ano fechado | Anos em que caiu | Capital hoje |",
             "|---|---|---|---|---|---|", *renda,
-            "", "## Carteiras em vigor", ""]
+            *_bloco_divisao(reg, pct, reais), "", "## Carteiras em vigor", ""]
     conferir: list[str] = []
     for ideia in nomes:
         for leitura in LEITURAS:
@@ -718,7 +812,7 @@ def main(argv: list[str] | None = None) -> int:
     hoje = pd.Timestamp.now().normalize()
     inicio_c5 = ip.terceira_sexta(INICIO.year + 1, 1)
     pend: list[str] = []
-    reg = None
+    reg = fundos = None
     listas = uma_vez(listas_do_app)        # as duas leituras usam a mesma lista
     with LeitorVivo() as b:
         safras = list(range(ABERTURA.year - 1, hoje.year + 1))
@@ -737,6 +831,15 @@ def main(argv: list[str] | None = None) -> int:
                     pend.append(f"proventos parados em {prov.date()}")
             pend += rodar_acoes(d, refs, leitura, reg)
             pend += rodar_modelos_app(d, refs, leitura, reg, listas)
+            if fundos is None:
+                try:
+                    fundos = ler_fundos_da_divisao(
+                        a.cotahist or pasta_cotahist(), RAIZ / "local_staging" / "ideias_papel",
+                        list(range(INICIO.year, ultimo.year + 1)))
+                except FileNotFoundError as e:     # os cinco modelos seguem sem a divisão
+                    pend.append(f"divisão 30/20/40/10: {e}")
+            if fundos is not None:                 # sem arquivo, nada é gravado como falta
+                pend += rodar_divisao(fundos, leitura, reg)
             if ultimo >= inicio_c5:
                 o = carregar_opcoes(a.cotahist or pasta_cotahist(),
                                     RAIZ / "local_staging" / "ideias_papel",

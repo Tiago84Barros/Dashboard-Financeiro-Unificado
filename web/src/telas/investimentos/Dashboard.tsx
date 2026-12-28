@@ -13,6 +13,7 @@ import { corDoTom } from "@/lib/tons"
 import { buscarDashboard } from "./api"
 import { Correlacao } from "./Correlacao"
 import { DependenciasMacro, Macro } from "./Macro"
+import { ProgressoDivisao } from "./ProgressoDivisao"
 import { valorKpi } from "./valorKpi"
 import type { DashboardInvest, Evolucao } from "./tipos"
 
@@ -62,6 +63,8 @@ function Conteudo({ dash }: { dash: DashboardInvest }) {
           <KpiCard key={k.id} id={k.id} titulo={k.titulo} valor={valorKpi(k)} detalhe={k.detalhe} tom={k.tom} atrasoMs={i * 40} />
         ))}
       </div>
+
+      <div className="mt-6"><ProgressoDivisao /></div>
 
       <Secao titulo="🗂️ Visão Geral">
         <div className="grid gap-4 lg:grid-cols-2">

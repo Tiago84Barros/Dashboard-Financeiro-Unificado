@@ -259,7 +259,9 @@ FLOW_CRIACAO_PORTFOLIO = FlowSpec(
             "lado a lado, da mesma medição, e diz de que investidores vem cada regra "
             "(core/b3_veredito_estrategias.py): bom resultado no teste e regra "
             "conhecida dão \"aceitável, não provada\", nunca prova. A tela avisa quando a medição é de outra versão ou "
-            "de outro perfil.",
+            "de outro perfil. A nota 🧩 Onde este portfólio entra no seu patrimônio diz "
+            "quanto do patrimônio a estratégia (ou, sem ela, o estudo: 30%) reserva para "
+            "ações da B3 (views/estrategia_referencia.py).",
             ("core/b3_estrategias_fundamentalistas.py: carteira_rota_valor, a regra da medição",
              "core/b3_value_route.py: rank_value_opportunities",
              "data/oos_comparacao_estrategias_b3.json (scripts/comparar_estrategias_b3.py)",
@@ -621,7 +623,9 @@ FLOW_INVESTIMENTOS = FlowSpec(
             "dashboard_ai", "Subaba 📊 Dashboard", "Saída",
             "Resume a carteira em seções: Visão Geral, Análise de Risco, Distribuição do "
             "Portfólio, Cenário Macroeconômico, Dependências Macro do Portfólio, Ativos "
-            "expostos aos fatores macro e Correlação entre ativos.",
+            "expostos aos fatores macro e Correlação entre ativos. Logo abaixo dos cartões, o "
+            "painel 🎯 Sua carteira e a divisão alvo mostra quanto falta em cada parte para a "
+            "divisão da estratégia concluída ou para a dos estudos (30/20/40/10).",
             ("_tab_dashboard()", "KPIs", "Radar de risco", "Dependências e correlação",
              "Badges de fonte"),
             "Dá uma visão rápida para quem quer decidir o próximo passo.",
@@ -1301,6 +1305,8 @@ FLOW_SELECAO_FIIS = FlowSpec(
                 "Diagnóstico quando a restrição é inalcançável",
                 "Cessão controlada da forma, nunca do risco",
                 "Revisão: capital, depois bandas por tipo, depois utilidade",
+                "Nota 🧩 Onde este portfólio entra no seu patrimônio: quanto a estratégia "
+                "(ou, sem ela, o estudo: 20%, em 10 fundos) reserva para FIIs; só informa (views/estrategia_referencia.py)",
             ),
             "Carteira vazia quase nunca é falta de ativo bom: é teto inalcançável. "
             "O app precisa dizer QUAL limite travou, não devolver uma lista em branco.",
@@ -1619,6 +1625,9 @@ FLOW_EMPRESAS_EUA = FlowSpec(
                 "Piso de liquidez",
                 "Diagnóstico de restrição inalcançável",
                 "Revisão: líderes por indústria e o alvo de pesos da carteira normal",
+                "Nota 🧩 Onde este portfólio entra no seu patrimônio: quanto a estratégia "
+                "(ou, sem ela, o estudo: 40%, em SPY, IEFA e IEMG) reserva para o exterior; "
+                "o estudo não usou empresas uma a uma",
                 "save_us_portfolio_model() → us_portfolio_models, no clique "
                 "(on_click), antes do rerun da tela",
             ),
@@ -1834,6 +1843,8 @@ FLOW_PORTFOLIO_GLOBAL = FlowSpec(
                 "Lê também a estratégia salva e a carteira de verdade: quanto de bolsa combina "
                 "com a queda tolerada (encaixe_llm.bloco()) e quanto o aporte e o tempo pesam "
                 "(aporte_tempo_llm.bloco()), fora da nota de confiança",
+                "Recebe também a distância até a divisão alvo e a divisão dos estudos, 30/20/40/10 "
+                "(carteira_referencia_llm.py), só em porcentagens e como informação",
                 "Fica por último na tela, depois da evidência",
                 "Não substitui os painéis",
             ),
@@ -2861,6 +2872,12 @@ FLOW_INTELIGENCIA_IR = FlowSpec(
                 "pessoa não controla. É conta com hipóteses, não previsão. Compara o aporte "
                 "com a sobra do mês no Controle Financeiro e fica fora da análise de cada "
                 "ativo, porque não diz nada sobre um ativo",
+                "Em seguida, o painel Sua carteira e a divisão alvo "
+                "(views/estrategia_referencia.py e a versão web, com os mesmos dados de "
+                "carteira_referencia_fluxo.py) compara a carteira com a divisão da estratégia e "
+                "com a dos estudos: 30% ações da B3, 20% FIIs, 40% ETFs do exterior e 10% renda "
+                "fixa (carteira_referencia.py). Adotar a dos estudos exige o clique, com rascunho "
+                "aberto. É aceitável, não provada; os prompts a recebem como informação",
             ),
             "Análise sem a estratégia do usuário seria genérica e pareceria pessoal. Sem "
             "conseguir ler a política, não há premissa para a análise usar — por isso a falha "

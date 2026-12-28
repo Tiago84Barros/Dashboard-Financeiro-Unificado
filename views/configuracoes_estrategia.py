@@ -27,7 +27,7 @@ from core.user_context import user_cache_data
 from core.utils import escapar_cifrao
 from design.aviso_ia import render_aviso_ia_gratuita
 from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
-from views import estrategia_aporte, estrategia_encaixe
+from views import estrategia_aporte, estrategia_encaixe, estrategia_referencia
 
 _MODO = "cfg_estrategia_modo"
 _FLASH = "cfg_estrategia_flash"
@@ -70,6 +70,10 @@ def render() -> None:
 
     atual = estado.rascunho or estado.vigente
     if atual is not None:
+        estrategia_referencia.render(
+            atual.politica,
+            salvar=(None if estado.rascunho is None
+                    else lambda fatos: _salvar_respostas(estado.rascunho, fatos)))
         estrategia_encaixe.render(
             atual.politica,
             salvar=(None if estado.rascunho is None

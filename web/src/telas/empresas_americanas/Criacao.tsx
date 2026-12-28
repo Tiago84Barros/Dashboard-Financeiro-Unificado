@@ -19,6 +19,7 @@ import { salvarCarteiraPadraoUS } from "@/telas/configuracoes/carteiraPadraoApi"
 import { HistoricoCarteiraPadrao } from "@/telas/configuracoes/HistoricoCarteiraPadrao"
 import { RecadoDoEditor } from "@/telas/investimentos/EditoresComum"
 import { useAcaoEditor } from "@/telas/investimentos/useAcaoEditor"
+import { NotaDivisao } from "@/telas/investimentos/NotaDivisao"
 import { buscarCriacao, buscarPerfil, rodarCriacao } from "./api"
 import type {
   CriacaoResultado, CriacaoSpec, DadosAlocacao, EstadoPerfil, KpiCriacao, ParametroCriacao, ValorControle,
@@ -106,6 +107,7 @@ export function AbaCriacao() {
     <div>
       <h2 className="text-xl font-semibold">{spec?.titulo ?? TITULO}</h2>
       <Avisos avisos={spec?.avisos ?? []} />
+      {spec && <NotaDivisao mercado="us" />}
       {estado.tipo === "carregando" && <div className="mt-4"><Carregando /></div>}
       {estado.tipo === "erro" && <div className="mt-4"><FalhaAoCarregar mensagem={estado.mensagem} recarregar={recarregar} /></div>}
       {spec && (

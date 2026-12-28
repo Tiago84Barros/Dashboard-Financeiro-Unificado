@@ -47,6 +47,7 @@ from dataclasses import asdict, dataclass, field
 from core.cenario.modelo import FRASE_REVISAO, REGRA_CENARIO
 from core.contexto_mercado import REGRA_CONTEXTO_MERCADO
 from core.estrategia import politica as pol
+from core.estrategia.carteira_referencia_llm import REGRA_DIVISAO_ESTUDOS
 from core.estrategia.encaixe_llm import REGRA_ENCAIXE
 from core.inteligencia_ativos import adequacao
 from core.inteligencia_ativos import calculos as calc_
@@ -482,6 +483,8 @@ def contexto(analise: m.AnaliseAtivo, ctx: m.ContextoInvestidor, *,
         # Quanto de bolsa combina com a queda tolerada: fala da carteira
         # inteira e só avisa, por isso fica fora de "rules".
         "risk_fit": ctx.texto_encaixe or NAO_DISPONIVEL,
+        # Distância até a divisão salva e a dos estudos: também só informa.
+        "split_progress": ctx.texto_divisao or NAO_DISPONIVEL,
         "scenario": {
             "cenario_do_investidor": (analise.cenario.dados
                                       if analise.cenario.estado == m.DISPONIVEL
@@ -617,6 +620,7 @@ def sistema() -> str:
         f"{REGRA_REFERENCIA}\n\n"
         f"{REGRA_CONTEXTO_MERCADO}\n\n"
         f"{REGRA_ENCAIXE}\n\n"
+        f"{REGRA_DIVISAO_ESTUDOS}\n\n"
         f"{REGRA_CENARIO}\n"
         "O cenário do usuário está em \"scenario.cenario_do_investidor\". "
         "Use \"scenario_impact\" para dizer como ele afeta este ativo nesta "

@@ -98,6 +98,7 @@ from design.market_companies import (
     render_sector_grid,
 )
 from design.relatorio_analista import secao_relatorio
+from views import estrategia_referencia
 
 _PLOT_LAYOUT = dict(
     template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
@@ -1223,6 +1224,7 @@ def _tab_criacao_portfolio(status: dict) -> None:
         "A aplicação americana é feita em duas etapas para comportar milhares de "
         "empresas: filtro institucional vetorizado e revisão apenas dos líderes por "
         "indústria.", codigo="eua.criacao_duas_etapas")
+    estrategia_referencia.nota("us")
     st.caption(
         "O universo é de **ações**: REITs, fundos, SPACs, preferenciais "
         "e units ficam de fora, e financeiras usam pesos setoriais próprios."

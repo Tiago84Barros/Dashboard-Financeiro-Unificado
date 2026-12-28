@@ -98,6 +98,7 @@ from design.lacunas import aviso_lacuna, detalhe_tecnico, falha_de_acao
 from design.market_companies import company_logo_html
 
 # ── Importa engine compartilhado de empresas_b3 ───────────────────────────────
+from views import estrategia_referencia
 from views.empresas_b3 import (
     _CAP_DEF,
     _COR_ALT,
@@ -1455,6 +1456,7 @@ def render(show_header: bool = True) -> None:
         "Escolha um perfil e clique em **Gerar portfólio B3**. A carteira padrão é a "
         "rota de valor; as outras estratégias ficam no seletor que aparece depois."
     )
+    estrategia_referencia.nota("b3")
 
     # ── PERFIL ────────────────────────────────────────────────────────────────
     # FORA do expander de parâmetros, e antes dele: perfil é estrutura medida,

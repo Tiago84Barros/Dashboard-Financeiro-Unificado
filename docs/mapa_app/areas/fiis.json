@@ -101,6 +101,14 @@
           "fonte": "web: web/src/telas/fiis/Carteira.tsx e CarteiraIntegrada.tsx -> web/src/kit/GloboEmpresas.tsx -> api/telas/globo.py"
         },
         {
+          "nome": "🧩 Onde este portfólio entra no seu patrimônio",
+          "resumo": "Quanto do patrimônio cabe aos FIIs",
+          "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para FIIs ou, sem estratégia concluída, quanto a divisão dos estudos reserva (20%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Lembra também que o estudo usou 10 fundos; com mais fundos na lista, a parte de cada um diminui. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+          "so_admin": false,
+          "fonte": "views/estrategia_referencia.py; na web, web/src/telas/investimentos/NotaDivisao.tsx",
+          "filhos": []
+        },
+        {
           "nome": "Método de criação",
           "resumo": "Seleção integrada ou Diversificada por liquidez",
           "explicacao": "Botões de escolha no topo da aba. Seleção integrada é o padrão e mostra tudo o que vem abaixo. Diversificada por liquidez troca a aba por uma regra simples, descrita no item seguinte.",

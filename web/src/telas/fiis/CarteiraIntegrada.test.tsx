@@ -121,6 +121,9 @@ const retroVazia = {
 
 type Resposta = { corpo: unknown; status?: number }
 
+// Nota "onde este portfólio entra no patrimônio" (ProgressoDivisao.test.tsx cobre o bloco).
+const NOTA_DIVISAO = { texto: "", estudo: null, etfs: [], aviso: null, limite: "" }
+
 const VERSAO = "22222222-2222-4222-8222-222222222222"
 const TEXTOS_HISTORICO = { versao: "Versão arquivada", confirmar: "Confirmo a restauração.", botao: "Restaurar versão selecionada" }
 const historicoComVersao = {
@@ -161,6 +164,7 @@ function mockar(resposta: (u: URL) => Resposta | Promise<Resposta>) {
 const rota = (u: URL, m: MontagemIntegrada = montagem): Resposta => {
   // Histórico da carteira-modelo (HistoricoCarteiraPadrao.test.tsx cobre o bloco): sem versão arquivada.
   if (u.pathname.endsWith("/carteira-padrao/fii/versoes")) return { corpo: { titulo: "Histórico", versoes: [], textos: { versao: "", confirmar: "", botao: "" } } }
+  if (u.pathname.endsWith("/divisao/criacao/fii")) return { corpo: NOTA_DIVISAO }
   if (u.pathname === "/api/chat/carteira-fii") return { corpo: chatInfo }
   if (u.pathname.endsWith("/integrada/montar")) return { corpo: m }
   if (u.pathname.endsWith("/carteira/integrada")) return { corpo: spec }

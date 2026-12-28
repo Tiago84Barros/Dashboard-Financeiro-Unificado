@@ -122,6 +122,7 @@ def texto_para_llm(analise: AnaliseAtivo, ctx: ContextoInvestidor) -> str:
     a = analise.ativo
     linhas = [ctx.texto_politica, "", texto_carteira(ctx), "",
               ctx.texto_encaixe, "",
+              ctx.texto_divisao, "",
               cenario_mod.texto_para_llm(
                   ctx.cenario, hoje=dt.date.today(),
                   classe_politica=a.classe_politica,

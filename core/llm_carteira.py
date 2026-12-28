@@ -5,6 +5,7 @@ from typing import Iterable
 
 from core.contexto_mercado import REGRA_CADEIA_TRANSMISSAO, REGRA_CONTEXTO_MERCADO
 from core.estrategia.aporte_tempo_llm import REGRA_APORTE
+from core.estrategia.carteira_referencia_llm import REGRA_DIVISAO_ESTUDOS
 from core.estrategia.encaixe_llm import REGRA_ENCAIXE
 from core.formato_resposta import REGRA_FORMATO_RESPOSTA
 from core.inteligencia_ativos.veredito import REGRA_VEREDITO
@@ -127,6 +128,7 @@ def chat_com_carteira(context: str, history: Iterable[dict], user_message: str,
         f"{REGRA_CADEIA_TRANSMISSAO}\n\n"
         f"{REGRA_ENCAIXE}\n\n"
         f"{REGRA_APORTE}\n\n"
+        f"{REGRA_DIVISAO_ESTUDOS}\n\n"
         f"=== {titulo} ===\n{context}"
     )
     messages = [{"role": "system", "content": system}]

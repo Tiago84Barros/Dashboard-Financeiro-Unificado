@@ -214,6 +214,14 @@
           "fonte": "web: web/src/telas/empresas_americanas/Criacao.tsx -> web/src/kit/GloboEmpresas.tsx -> api/telas/globo.py"
         },
         {
+          "nome": "🧩 Onde este portfólio entra no seu patrimônio",
+          "resumo": "Quanto do patrimônio cabe ao exterior, e por que o estudo usou ETFs",
+          "explicacao": "Mostra quanto do patrimônio a sua estratégia concluída reserva para o exterior ou, sem estratégia concluída, quanto a divisão dos estudos reserva (40%). O portfólio criado aqui divide só essa parte, não o patrimônio todo. Mostra a parte de cada um dos três fundos de índice do estudo: SPY (60% do exterior), IEFA (20%) e IEMG (20%). Avisa que esta tela escolhe empresas, e por isso o resultado do estudo não vale para ela. A nota só informa: não muda a seleção, os pesos nem os limites desta tela.",
+          "so_admin": false,
+          "fonte": "views/estrategia_referencia.py; na web, web/src/telas/investimentos/NotaDivisao.tsx",
+          "filhos": []
+        },
+        {
           "nome": "Perfil de configuração",
           "resumo": "Escolha um conjunto de regras pronto",
           "explicacao": "Selo mostrando o perfil ativo, uma lista de perfis prontos e o botão Aplicar perfil, que preenche todos os parâmetros de uma vez. Os perfis dividem o dinheiro em partes iguais entre as empresas. Há uma explicação que abre ao clicar (Por que estes valores) e alertas quando um ajuste seu tem custo conhecido.",

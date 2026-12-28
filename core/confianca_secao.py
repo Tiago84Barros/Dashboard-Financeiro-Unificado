@@ -135,6 +135,8 @@ NOTA_GLOBO = (
 # citam tambem "quanto de bolsa combina com a queda tolerada"
 # (``core.estrategia.encaixe_llm``) e quanto o aporte e o tempo pesam
 # (``core.estrategia.aporte_tempo_llm``): a estrategia salva e a carteira de verdade.
+# Desde 28/12/2026 citam tambem a distancia da carteira ate a divisao alvo e a
+# divisao dos estudos, 30/20/40/10 (``core.estrategia.carteira_referencia_llm``).
 # Fica fora da nota pelo mesmo motivo da Inteligencia dos Ativos: a queda que a
 # pessoa aguenta e resposta dela, nao dado com fonte a medir, e o proprio bloco
 # diz no prompt quando falta resposta, valor ou cambio.
@@ -146,7 +148,8 @@ NOTA_IMOVEIS_FORA = (
 
 NOTA_ENCAIXE_DO_CHAT = (
     "o chat cita tambem a estrategia salva e a carteira real (quanto de bolsa "
-    "combina com a queda tolerada, e quanto o aporte e o tempo pesam); fonte "
+    "combina com a queda tolerada, quanto o aporte e o tempo pesam, e a distancia "
+    "ate a divisao alvo e a dos estudos, 30/20/40/10); fonte "
     "fora da nota: e resposta do usuario, "
     "e o prompt declara quando falta resposta, valor ou cambio")
 #: Dias corridos da resposta da brapi a partir dos quais ainda vale 100%: a
