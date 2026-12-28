@@ -139,7 +139,15 @@ describe("ImoveisDividas", () => {
     expect(texto(secao("Custo mensal de 04/2030"))).toMatch(/ParcelaR\$ 950,00CondomínioR\$ 300,00Total no mêsR\$ 1\.250,00.*virou patrimônio R\$ 490,00; foi custo R\$ 760,00/)
   })
 
-  it("custo incompleto não vira rosca", async () => {
+  it("rosca sem IPTU nem manutenção não chama a soma de total e diz o que falta", async () => {
+    buscar.mockResolvedValue(dados({}, { custo: { ...numero("Custo mensal de 04/2030", 1_250, null, { falta: "Não inclui: IPTU do mês, manutenção do mês." }), detalhes: [] } }))
+    render(<ImoveisDividas />)
+    const rosca = texto(await screen.findByRole("region", { name: "Custo mensal de 04/2030" }))
+    expect(rosca).toMatch(/Soma do registradoR\$ 1\.250,00.*Não inclui: IPTU do mês, manutenção do mês\./)
+    expect(rosca).not.toContain("Total no mês")
+  })
+
+  it("custo sem condomínio não vira rosca", async () => {
     buscar.mockResolvedValue(dados({}, { custo: { ...numero("Custo mensal de 04/2030", null, null, { falta: "Falta: condomínio." }), detalhes: [] } }))
     render(<ImoveisDividas />)
     expect(texto(await screen.findByRole("group", { name: "Custo mensal de 04/2030" }))).toMatch(/faltandoFalta: condomínio\./)

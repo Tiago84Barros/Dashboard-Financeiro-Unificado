@@ -126,7 +126,8 @@ export function DinheiroDaDivida({ imovel }: { imovel: Imovel }) {
   )
 }
 
-/** O custo do mês aberto por tipo. Custo incompleto não vira rosca: o número já diz o que falta. */
+/** O custo do mês aberto por tipo. Sem parcela ou condomínio não há rosca; sem IPTU ou
+ *  manutenção ela mostra só o registrado e diz o que ficou de fora. */
 export function CustoDoMes({ imovel }: { imovel: Imovel }) {
   const { custo, custo_partes, destino } = imovel
   if (custo.baixo === null || custo_partes.length === 0) return null
@@ -136,8 +137,9 @@ export function CustoDoMes({ imovel }: { imovel: Imovel }) {
       <Cartao>
         <div className="grid items-center gap-4 sm:grid-cols-2">
           <GraficoPizza rotulo={`${custo.rotulo}, por tipo`} dados={itens} altura={200} legenda={false} />
-          <Legenda itens={itens} total={{ nome: "Total no mês", valor: custo.baixo }} />
+          <Legenda itens={itens} total={{ nome: custo.falta ? "Soma do registrado" : "Total no mês", valor: custo.baixo }} />
         </div>
+        {custo.falta && <Nota>{custo.falta}</Nota>}
         {destino.length > 0 && <Nota>Deste valor: {destino.map((p) => `${p.rotulo.toLowerCase()} ${moeda(p.valor)}`).join("; ")}.</Nota>}
       </Cartao>
     </Secao>
