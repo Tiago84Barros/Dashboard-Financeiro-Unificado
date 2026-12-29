@@ -8,7 +8,8 @@ import type { GravacaoFii } from "./tipos"
 // 💾 Salvar carteira-modelo da Seleção de FIIs (`_render_save_portfolio` do Streamlit), nos
 // dois modos. A API manda os textos, os motivos de publicação e o id da carteira que ela
 // guardou ao montar; o botão devolve só esse id e a caixa de ciência. Nenhuma regra mora aqui:
-// com motivos, a API também recusa a gravação sem a ciência.
+// com motivos, a API também recusa a gravação sem a ciência. A lista de motivos não aparece
+// (pedido do usuário de 29/12/2026); eles só ligam a caixa de ciência.
 
 const suave = { color: "var(--texto-suave)" }
 const caixa = { borderColor: "var(--borda)", background: "var(--cartao)" }
@@ -26,19 +27,9 @@ export function SalvarCarteiraFii({ g, aoSalvar }: { g: GravacaoFii; aoSalvar: (
   return (
     <section className="grid gap-4 border-t pt-4 md:grid-cols-[3fr_1fr]" data-testid="salvar-carteira-fii"
              style={{ borderColor: "var(--borda)" }}>
-      <div className="space-y-3">
-        <div className="rounded-lg border p-3 text-sm" style={{ ...caixa, borderLeft: "4px solid #F6C90E" }}>
-          <p className="font-semibold">{t.titulo}</p>
-          <TextoSimples texto={t.texto} />
-        </div>
-        {comMotivos && (
-          <div role="note" className="rounded-lg border p-3 text-sm"
-               style={{ ...caixa, borderLeft: "4px solid var(--cor-alerta)" }}>
-            <p className="font-semibold">{t.titulo_motivos}</p>
-            <ul className="mt-2 list-disc pl-5">{g.motivos.map((m, i) => <li key={i}>{m}</li>)}</ul>
-            <div className="mt-2"><TextoSimples texto={t.rodape_motivos} /></div>
-          </div>
-        )}
+      <div className="self-start rounded-lg border p-3 text-sm" style={{ ...caixa, borderLeft: "4px solid #F6C90E" }}>
+        <p className="font-semibold">{t.titulo}</p>
+        <TextoSimples texto={t.texto} />
       </div>
       <div className="space-y-2">
         {comMotivos && (

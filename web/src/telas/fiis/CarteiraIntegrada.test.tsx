@@ -203,8 +203,8 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     const EXECUCAO = "33333333-3333-4333-8333-333333333333"
     const comGravacao: MontagemIntegrada = { ...montagem, gravacao: {
       execucao: EXECUCAO, motivos: ["Gate sintético reprovado."],
-      textos: { titulo: "Publicação (teste)", texto: "Texto da publicação.", titulo_motivos: "Motivos:",
-                rodape_motivos: "Rodapé dos motivos.", ciente: "Entendo e salvo mesmo assim.",
+      textos: { titulo: "Publicação (teste)", texto: "Texto da publicação.",
+                ciente: "Entendo e salvo mesmo assim.",
                 botao: "💾 Salvar carteira-modelo", ajuda_ciente: "Marque a confirmação." } } }
     const chamadas = mockar((u) => rota(u, comGravacao))
     render(<TelaFiis />)
@@ -212,7 +212,7 @@ describe("Carteira-modelo, Seleção integrada (FIIs)", () => {
     const bloco = await screen.findByTestId("salvar-carteira-fii")
     const botao = within(bloco).getByRole("button", { name: "💾 Salvar carteira-modelo" }) as HTMLButtonElement
     expect(botao.disabled).toBe(true)  // com motivos, só salva com a ciência
-    expect(within(bloco).getByText("Gate sintético reprovado.")).toBeTruthy()
+    expect(within(bloco).queryByText("Gate sintético reprovado.")).toBeNull()  // motivos fora da tela
     expect(within(bloco).getByText("Marque a confirmação.")).toBeTruthy()
     expect(within(bloco).queryByText(/No banco hoje|Nada salvo ainda/)).toBeNull()
     await abrirOpcoes()

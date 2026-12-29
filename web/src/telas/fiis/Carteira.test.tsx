@@ -182,8 +182,8 @@ describe("Carteira-modelo por liquidez (FIIs)", () => {
   it("carteira sem motivos de publicação salva sem a caixa de ciência", async () => {
     const comGravacao: MontagemLiquidez = { ...montagem, gravacao: {
       execucao: "44444444-4444-4444-8444-444444444444", motivos: [],
-      textos: { titulo: "Publicação (teste)", texto: "Texto da publicação.", titulo_motivos: "Motivos:",
-                rodape_motivos: "Rodapé.", ciente: "Entendo e salvo mesmo assim.",
+      textos: { titulo: "Publicação (teste)", texto: "Texto da publicação.",
+                ciente: "Entendo e salvo mesmo assim.",
                 botao: "💾 Salvar carteira-modelo", ajuda_ciente: "Marque a confirmação." } } }
     const chamadas = mockar((u) => rota(u, comGravacao))
     await renderLiquidez()

@@ -769,13 +769,14 @@ def _montar_integrada(preferences: dict, out: dict,
         validation_status=validation_status, snapshot_as_of=snapshot_as_of(inputs))
     prontos = sum(row.get("data_readiness_status") == "ready" for row in scored_exibido)
     composicao = _fci.texto_de_composicao(len(eligible_rows), readmitidos)
+    # O card "Protocolo PIT" saiu do site (pedido do usuário de 29/12/2026) e segue
+    # só no Streamlit; o portão continua usando a validação.
     out["gate"] = [
         _fci._card("Prontidão do universo da carteira", f"{prontos}/{len(scored_exibido)}",
                    sub=f"mínimo de 80% para publicação · {composicao}", accent="#F6C90E"),
         _fci._card("Confiança mediana do universo", f"{gate.median_confidence:.1%}",
                    sub=f"mínimo de 75% · {composicao}",
                    accent="#00C896" if gate.median_confidence >= .75 else "#FC5C7D"),
-        _fci.card_do_protocolo_pit(validation_status, validation.get("metrics") or {}),
     ]
     pode_publicar = bool(result.get("can_publish") and gate.can_publish_recommendation)
     if pode_publicar:

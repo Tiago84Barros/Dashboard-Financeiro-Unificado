@@ -56,7 +56,6 @@ def ler(execucao: str) -> dict | None:
 
 def textos() -> dict[str, str]:
     return {"titulo": _fgr.TITULO_PUBLICACAO, "texto": _fgr.TEXTO_PUBLICACAO,
-            "titulo_motivos": _fgr.TITULO_MOTIVOS, "rodape_motivos": _fgr.RODAPE_MOTIVOS,
             "ciente": _fgr.ROTULO_CIENTE, "botao": _fgr.ROTULO_SALVAR,
             "ajuda_ciente": _fgr.AJUDA_CIENTE}
 
@@ -66,7 +65,8 @@ def bloco(port: list[dict], params: dict, metrics: dict,
     """O bloco ``gravacao`` da resposta: id, motivos e textos.
 
     A frase "No banco hoje" saiu do site (decisão do usuário de 23/12/2026) e
-    segue só no Streamlit.
+    segue só no Streamlit. O card com a lista de motivos também (29/12/2026):
+    o site recebe ``motivos`` só para exigir a caixa de ciência.
 
     ``None`` sem carteira: na tela o botão fica desligado."""
     if not port:

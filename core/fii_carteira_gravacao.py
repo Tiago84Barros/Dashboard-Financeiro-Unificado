@@ -31,7 +31,10 @@ TEXTO_PUBLICACAO = ("Ao salvar, o Dashboard Geral e o Portfólio Global passam a
 TITULO_MOTIVOS = "Esta carteira não passou nos gates da metodologia:"
 RODAPE_MOTIVOS = ("Você ainda pode salvá-la; ela fica marcada como salva **sem "
                   "aprovação da metodologia**.")
-ROTULO_CIENTE = "Entendo os motivos acima e quero salvar mesmo assim."
+# O site não lista os motivos (pedido do usuário de 29/12/2026): o rótulo se
+# explica sozinho.
+ROTULO_CIENTE = ("Entendo que a metodologia não aprovou esta carteira e quero salvar "
+                 "mesmo assim.")
 ROTULO_SALVAR = "💾 Salvar carteira-modelo"
 AJUDA_CIENTE = "Marque a confirmação ao lado para salvar."
 SALVAR_SUCESSO = ("Carteira-modelo salva, relida e verificada na mesma transação — "

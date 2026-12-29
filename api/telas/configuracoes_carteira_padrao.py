@@ -14,7 +14,7 @@ id que o Rodar devolveu.
 
 A gravação da carteira-modelo de FIIs (``POST /fii/salvar``) segue a mesma
 regra: exige o token, não pede ``confirmar`` e leva o id que a montagem
-devolveu em ``gravacao``. ``ciente`` é a caixa "Entendo os motivos acima";
+devolveu em ``gravacao``. ``ciente`` é a caixa de ciência (``ROTULO_CIENTE``);
 com motivos de publicação, sem ela a gravação é recusada (422).
 
 A gravação do portfólio padrão B3 (``POST /b3/salvar``) também: exige o

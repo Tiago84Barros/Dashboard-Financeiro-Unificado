@@ -213,9 +213,11 @@ def test_montagem_completa_com_universo_sintetico(monkeypatch):
     linhas = out["tabela"]["linhas"]
     assert linhas and {linha["Ticker"] for linha in linhas} <= tickers
     assert sum(linha["Peso"] for linha in linhas) == pytest.approx(1.0, abs=1e-6)
-    assert len(out["kpis"]) == 6 and len(out["gate"]) == 3
+    assert len(out["kpis"]) == 6 and len(out["gate"]) == 2
     assert out["publicavel"] == {"ok": False, "texto": "Rascunho não publicável."}
     assert any("PIT pendente" in d for d in out["detalhes"])
+    assert [c["label"] for c in out["gate"]] == [
+        "Prontidão do universo da carteira", "Confiança mediana do universo"]
     assert any("Camada macro indisponível" in a for a in out["avisos"])
     assert out["composicao"]["titulo"] == "Composição por tipo (%)"
     assert out["cenarios"]["itens"] and out["criterio"]["texto"]
@@ -236,6 +238,7 @@ def test_montagem_guarda_para_o_botao_a_mesma_carteira_da_tela(monkeypatch):
     bloco = out["gravacao"]
     assert bloco is not None and "PIT pendente" in bloco["motivos"]
     assert bloco["textos"]["botao"] == fgr.ROTULO_SALVAR
+    assert "titulo_motivos" not in bloco["textos"]
     guardado = fiis_gravacao.ler(bloco["execucao"])
     assert sorted(i["ticker"] for i in guardado["port"]) == sorted(
         linha["Ticker"] for linha in out["tabela"]["linhas"])
