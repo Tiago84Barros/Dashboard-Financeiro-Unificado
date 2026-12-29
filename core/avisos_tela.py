@@ -31,6 +31,10 @@ CHAVE_SOLTA = "aviso"
 #: segue na resposta e o texto é registrado.
 SO_REGISTRO = frozenset({("dossie", "erro"), ("cadeia", "erros")})
 
+#: Valores de ``estado`` em que a ``mensagem`` ao lado conta uma dificuldade do
+#: app, e não algo que a pessoa possa resolver. O estado segue na resposta.
+ESTADOS_DIFICULDADE = frozenset({"cesta_indisponivel", "sem_pontos"})
+
 #: Trechos dos avisos que CONTINUAM na tela.
 CONTEUDO = (
     # Imposto e limites da empresa
@@ -124,7 +128,13 @@ def limpar(conteudo: Any) -> tuple[Any, list[str]]:
         if not isinstance(no, Mapping):
             return no
         saida: dict[Any, Any] = {}
+        estado = no.get("estado")
+        app_falhou = isinstance(estado, str) and estado in ESTADOS_DIFICULDADE
         for chave, valor in no.items():
+            if app_falhou and chave == "mensagem" and _texto(valor):
+                saida[chave] = None
+                fora.append(_texto(valor))
+                continue
             if (bloco, chave) in SO_REGISTRO:
                 itens = valor if isinstance(valor, list | tuple) else [valor]
                 fora.extend(t for t in map(_texto, itens) if t)

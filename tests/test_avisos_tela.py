@@ -113,6 +113,21 @@ def test_decisao_do_motor_sobre_a_carteira_continua_na_tela():
     assert at.limpar({"avisos": [sem_dado]}) == ({"avisos": []}, [sem_dado])
 
 
+def test_inflacao_pessoal_so_perde_a_mensagem_que_e_dificuldade_do_app():
+    from api import controle_financeiro_payload as cf
+
+    for estado, texto in (("cesta_indisponivel", cf.MSG_IPCA_CESTA_INDISPONIVEL),
+                          ("sem_pontos", cf.MSG_IPCA_SEM_PONTOS)):
+        corpo = {"estado": estado, "mensagem": {"texto": texto, "tom": "alerta"}, "kpis": None}
+        assert at.limpar(corpo) == ({"estado": estado, "mensagem": None, "kpis": None}, [texto])
+    # O que a pessoa resolve, ou precisa saber, fica.
+    for estado, texto in (("sem_cesta", cf.MSG_IPCA_SEM_CESTA),
+                          ("catalogo_diferente", cf.MSG_IPCA_CATALOGO_DIFERENTE),
+                          ("aguardando_ibge", "Cesta criada. Ela vale a partir de 01/2027.")):
+        corpo = {"estado": estado, "mensagem": {"texto": texto, "tom": "info"}}
+        assert at.limpar(corpo) == (corpo, [])
+
+
 def test_a_resposta_original_nao_e_alterada():
     corpo = {"avisos": [FONTE]}
     at.limpar(corpo)
