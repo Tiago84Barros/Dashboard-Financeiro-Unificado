@@ -44,10 +44,11 @@ def _node(corpo: str, entrada, modulo: str = "nucleo.mjs"):
     return json.loads(p.stdout)
 
 
-def _plano(corrente=(), cartao=(), linhas=(), vinculos=(), regras=(), **cfg):
+def _plano(corrente=(), cartao=(), linhas=(), vinculos=(), regras=(), corretoras=(), **cfg):
     return _node("return m.planejar(e)", {
         "corrente": list(corrente), "cartao": list(cartao), "linhas": list(linhas),
-        "vinculos": list(vinculos), "regrasUsuario": list(regras), "config": {**CONFIG, **cfg},
+        "vinculos": list(vinculos), "regrasUsuario": list(regras), "corretoras": list(corretoras),
+        "config": {**CONFIG, **cfg},
     })
 
 
@@ -211,6 +212,87 @@ def test_transferencia_propria_aplicacao_e_salario():
     r = {x["externalId"]: (x["tipo"], x["categoria"]) for x in p["inserir"]}
     assert r == {"s": ("income", "Salário"), "t": ("transfer", "Transferência entre Contas"),
                  "c": ("investment", "Aporte em Investimento")}
+
+
+# ── transferência para corretora ────────────────────────────────────────────
+PROPRIA = "Same person transfer"
+
+
+def _saida(id_, data, valor, desc="Pix enviado para FULANO DE TAL", cat=PROPRIA):
+    return _tx(id_, data, -valor, desc, "DEBIT", cat)
+
+
+def _entrada(data, valor, cat="Transfers"):
+    return _tx(f"e{data}{valor}", data, valor, "Pix recebido de FULANO DE TAL", "CREDIT", cat)
+
+
+def _corretora(nome, *contas):
+    return {"nome": nome, "contas": [list(c) for c in contas]}
+
+
+def _destinos(corrente, *corretoras):
+    return {x["externalId"]: x["descricao"] for x in _plano(corrente=corrente, corretoras=corretoras)["inserir"]
+            if (x["tipo"], x["categoria"]) == ("investment", "Aporte em Investimento")}
+
+
+def test_transferencia_para_corretora_vira_investimento_com_o_nome():
+    p = _plano(corrente=[_saida("a", "2026-12-07", 300)], corretoras=[_corretora("Alfa Investimentos", [_entrada("2026-12-07", 300)])])
+    (r,) = p["inserir"]
+    assert (r["tipo"], r["categoria"], r["descricao"]) == (
+        "investment", "Aporte em Investimento", "Transferência para Alfa Investimentos")
+    # O vínculo guarda o texto do banco: é ele que reconhece a transação se o id mudar.
+    assert r["nome"] == "PIX ENVIADO PARA FULANO DE TAL"
+    assert p["contagens"]["para_corretora"] == 1
+
+
+@pytest.mark.parametrize("entrada", [
+    [], [_entrada("2026-12-06", 300)], [_entrada("2026-12-13", 300)], [_entrada("2026-12-07", 300.01)],
+    [_entrada("2026-12-07", 300, "Proceeds interests and dividends")], [_saida("x", "2026-12-07", 300)]])
+def test_sem_entrada_que_prove_continua_transferencia(entrada):
+    (r,) = _plano(corrente=[_saida("a", "2026-12-07", 300)], corretoras=[_corretora("Alfa", entrada)])["inserir"]
+    assert (r["tipo"], r["categoria"], r["descricao"]) == (
+        "transfer", "Transferência entre Contas", "Pix enviado para FULANO DE TAL")
+
+
+def test_entrada_depois_do_fim_de_semana_conta():
+    assert _destinos([_saida("a", "2026-12-05", 300)], _corretora("Alfa", [_entrada("2026-12-07", 300)])) == {
+        "a": "Transferência para Alfa"}
+
+
+def test_um_credito_prova_uma_saida_so_mesmo_repetido_em_duas_contas():
+    saidas = [_saida("a", "2026-12-07", 300), _saida("b", "2026-12-09", 300)]
+    digital, extrato = [_entrada("2026-12-07", 300)], [_entrada("2026-12-09", 300)]
+    # Uma entrada só, vista em dois dias: a segunda saída foi para outro lugar.
+    assert list(_destinos(saidas, _corretora("Alfa", digital, extrato))) == ["a"]
+    assert list(_destinos(saidas, _corretora("Alfa", extrato))) == ["b"]
+    assert sorted(_destinos(saidas, _corretora("Alfa", digital + extrato, extrato))) == ["a", "b"]
+
+
+def test_duas_corretoras_e_pagamento_a_terceiro():
+    saidas = [_saida("a", "2026-12-07", 300), _saida("b", "2026-12-07", 400),
+              _saida("c", "2026-12-07", 500, "Pix enviado para BELTRANA", "Transfer - PIX"),
+              _saida("d", "2026-12-07", 600, "TED para BETA CORRETORA", "Transfer - TED")]
+    alfa = _corretora("Alfa Investimentos", [_entrada("2026-12-07", 300), _entrada("2026-12-07", 500)])
+    beta = _corretora("BETA CCTVM", [_entrada("2026-12-07", 400), _entrada("2026-12-07", 600)])
+    assert _destinos(saidas, alfa, beta) == {
+        "a": "Transferência para Alfa Investimentos", "b": "Transferência para BETA CCTVM", "d": "Transferência para BETA CCTVM"}
+
+
+def test_saida_ja_gravada_e_corrigida_quando_a_corretora_mostra_a_entrada():
+    texto = "Pix enviado para FULANO DE TAL"
+    def rodar(**mais):
+        linha = {**_linha("1", "corrente", -300, "2026-12-07", texto, cat="Transferência entre Contas", tipo="transfer"), **mais}
+        return _plano(corrente=[_saida("a", "2026-12-07", 300)], linhas=[linha],
+                      vinculos=[_vinc("a", "1", "2026-12-07", -300, nome=texto.upper())],
+                      corretoras=[_corretora("Alfa", [_entrada("2026-12-07", 300)])])
+    p = rodar()
+    assert p["inserir"] == [] and p["contagens"]["reclassificadas"] == 1
+    (r,) = p["reclassificar"]
+    assert (r["transactionId"], r["tipo"], r["categoria"], r["descricao"]) == (
+        "1", "investment", "Aporte em Investimento", "Transferência para Alfa")
+    # O que o usuário lançou ou editou fica como está.
+    for mais in ({"source": "manual"}, {"descricao": "Empréstimo"}, {"categoria": "Outros"}, {"tipo": "expense"}):
+        assert rodar(**mais)["reclassificar"] == [], mais
 
 
 # ── o que entra ─────────────────────────────────────────────────────────────

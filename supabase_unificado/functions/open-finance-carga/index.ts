@@ -62,6 +62,22 @@ async function ler(cfg: any, inicio: string) {
   return { corrente, cartao, atualizado, desatualizado: velho(atualizado) || !saudavel, conexao: resumoConexao(itens) };
 }
 
+// As contas de cada corretora: mostram se a saída do banco entrou lá. Uma que não
+// responde não segura a carga do banco; a transferência é corrigida na próxima.
+async function lerCorretoras(custodias: any[], inicio: string) {
+  const api = pluggy();
+  const lidas = await Promise.all(custodias.map(async (c: any) => {
+    try {
+      const contas = (await api.contas(c.item_id)).filter((x: any) => x.type === "BANK");
+      return { nome: c.instituicao, contas: await Promise.all(contas.map((x: any) => api.transacoes(x.id, inicio, menosDias(0)))) };
+    } catch {
+      return null;
+    }
+  }));
+  const corretoras = lidas.filter((x: any) => x);
+  return { corretoras, semLeitura: lidas.length - corretoras.length };
+}
+
 async function gravar(tx: any, cfg: any, plano: any) {
   // Mesma busca de core.categorias.SQL_BUSCAR_CATEGORIA: sem olhar maiúscula,
   // o tipo pesa primeiro e a do usuário ganha da global.
@@ -116,11 +132,19 @@ async function gravar(tx: any, cfg: any, plano: any) {
     }
     await tx`update open_finance.vinculos set valor = ${a.valor}, data = ${a.data} where external_id = ${a.externalId}`;
   }
+  for (const r of plano.reclassificar) {
+    const categoria = achar(r.categoria, r.tipo);
+    if (!categoria) throw new ErroCarga("categoria_inexistente");
+    await tx`update public.transactions set type = ${r.tipo}, category_id = ${categoria}, description = ${r.descricao}
+             where id = ${r.transactionId} and user_id = ${cfg.user_id} and source = 'open_banking'
+               and type = 'transfer' and description = ${r.antes.descricao}`;
+  }
 }
 
-async function carregar(sql: any, cfg: any) {
+async function carregar(sql: any, cfg: any, custodias: any[]) {
   const inicio = [dia(cfg.corte), menosDias(JANELA_DIAS)].sort().at(-1)!;
   const banco = await ler(cfg, inicio);
+  const { corretoras, semLeitura } = await lerCorretoras(custodias, inicio);
   return sql.begin(async (tx: any) => {
     const [{ ok }] = await tx`select pg_try_advisory_xact_lock(hashtext('open_finance_carga')) as ok`;
     if (!ok) throw new ErroCarga("carga_em_andamento");
@@ -144,7 +168,7 @@ async function carregar(sql: any, cfg: any) {
     const regras = !existe ? [] : await tx`select palavra_chave, category_name from public.card_category_rules
                              where user_id = ${cfg.user_id} order by length(palavra_chave) desc`;
     const plano: any = planejar({
-      ...banco, linhas, vinculos,
+      ...banco, linhas, vinculos, corretoras,
       regrasUsuario: regras.map((r: any) => [r.palavra_chave, r.category_name]),
       config: { ...cfg, corte: inicio, conferido_ate: cfg.conferido_ate ? dia(cfg.conferido_ate) : null },
     });
@@ -153,9 +177,9 @@ async function carregar(sql: any, cfg: any) {
     if (escreve) await gravar(tx, cfg, plano);
     const status = vazio ? "vazio" : plano.travado ? "travado" : banco.desatualizado ? "desatualizado" : "ok";
     // Sem gravar, o plano fica guardado para conferência, no esquema fechado.
-    const detalhe = escreve ? null : { inserir: plano.inserir, ignorar: plano.ignorar, atualizar: plano.atualizar,
+    const detalhe = escreve ? null : { inserir: plano.inserir, ignorar: plano.ignorar, atualizar: plano.atualizar, reclassificar: plano.reclassificar,
       baixar: plano.vincular.filter((v: any) => v.baixa) };
-    return { status, modo, contagens: { ...plano.contagens, conexao: banco.conexao }, atualizado: banco.atualizado, detalhe };
+    return { status, modo, contagens: { ...plano.contagens, corretoras_sem_leitura: semLeitura, conexao: banco.conexao }, atualizado: banco.atualizado, detalhe };
   });
 }
 
@@ -341,7 +365,7 @@ Deno.serve(async (req: Request) => {
                                  where modo <> 'desligado' order by id`;
     // Cada carga na sua transação e na sua linha: uma que falha não segura a outra.
     const cargas: [string, string, () => Promise<any>][] = [
-      ...(cfg.modo === "desligado" ? [] : [["contas", cfg.modo, () => carregar(sql, cfg)] as any]),
+      ...(cfg.modo === "desligado" ? [] : [["contas", cfg.modo, () => carregar(sql, cfg, custodias)] as any]),
       ...custodias.map((c: any) => [c.id, c.modo, () => carregarCustodia(sql, cfg, c)] as any),
     ];
     const resposta: Record<string, unknown> = {};
