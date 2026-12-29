@@ -521,7 +521,8 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   novas = novas.filter((t) => !anulados.has(t));
 
   // Entram também as já gravadas: cada crédito tem de ficar com a saída dele. A
-  // devolvida, nesta carga ou em outra, não foi a lugar nenhum e não gasta crédito.
+  // devolvida, nesta carga ou em outra, não foi a lugar nenhum e não gasta crédito,
+  // menos se já está gravada como aporte: soltar o crédito contaria o dinheiro duas vezes.
   const lancadas = todas.filter((t) => t.conta === "corrente" && !t.pendente && !anulados.has(t));
   const voltou = new Set(devolvidos(lancadas));
   const idDaLinha = new Map([
@@ -538,7 +539,7 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   const antigas = vinc.filter((v) => v.conta === "corrente" && !vistos.has(v.external_id) && !trocados.has(v.external_id)
     && aporteDe(v.external_id)).map((v) => ({ id: v.external_id, data: v.data, valor: Number(v.valor), chave: normUp(v.nome),
     categoriaPluggy: "Same person transfer", aporte: aporteDe(v.external_id) }));
-  const destino = paraCorretoras([...antigas, ...lancadas.filter((t) => t.saida && !voltou.has(t))
+  const destino = paraCorretoras([...antigas, ...lancadas.filter((t) => t.saida && (!voltou.has(t) || aporteDe(t.id)))
     .map((t) => ({ ...t, aporte: aporteDe(t.id) }))], corretoras);
   const ctx = {
     regrasUsuario, destino, parceladas: [...vivos],
@@ -555,7 +556,7 @@ export function planejar({ corrente, cartao, linhas, vinculos, regrasUsuario = [
   };
   for (const t of lancadas) {
     const v = conhecidos.get(t.id), l = porId.get(v?.transaction_id);
-    if (!destino.has(t.id) || l?.source !== "open_banking" || l.conta !== v.conta
+    if (!destino.has(t.id) || voltou.has(t) || l?.source !== "open_banking" || l.conta !== v.conta
       || l.status === "cancelled" || !comoGravada(t, l)
       || normUp(l.descricao) !== normUp(t.texto.slice(0, MAX_DESCRICAO))
       || cent(l.valor) !== cent(v.valor) || l.due_date !== v.data || (l.payment_date && l.payment_date !== v.data)) continue;

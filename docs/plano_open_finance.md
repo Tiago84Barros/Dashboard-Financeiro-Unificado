@@ -142,7 +142,8 @@ do dono.
      depois. Com mais de uma corretora possível, vale a que o texto do banco cita (pelo nome
      próprio: "banco" ou "investimentos" sozinho não cita ninguém); sem
      citação, a de crédito mais próximo, e o empate fica sem destino. Tarifa, fatura e
-     saída devolvida nunca contam. O crédito que já provou um aporte gravado não serve
+     saída devolvida nunca contam; a devolvida depois de gravada como aporte segura o
+     crédito dela, para o dinheiro não contar duas vezes. O crédito que já provou um aporte gravado não serve
      para outra saída, e o registro que a Pluggy repete entre páginas conta uma vez.
      Sem essa prova, a linha segue a classificação comum. Se a entrada só aparece
      na corretora depois, a linha é corrigida na carga seguinte (`reclassificadas`),

@@ -357,6 +357,20 @@ def test_saida_gravada_sem_prova_e_corrigida_na_carga_seguinte(texto, cat):
         assert segunda(**mudou) == []
 
 
+def test_aporte_gravado_e_depois_devolvido_segura_o_credito():
+    ida = _saida("a", "2026-12-07", 300, "Pix enviado para FULANO DE TAL")
+    volta = _tx("v", "2026-12-09", 300, "Devol recebida pix c de FULANO DE TAL", "CREDIT", PROPRIA)
+    def outra(tipo, cat, desc):
+        p = _plano(corrente=[ida, volta, _saida("b", "2026-12-09", 300, "Pix enviado para BELTRANO")],
+                   linhas=[_linha("1", "corrente", -300, "2026-12-07", desc, cat=cat, tipo=tipo)],
+                   vinculos=[_vinc("a", "1", "2026-12-07", -300, nome="PIX ENVIADO PARA FULANO DE TAL")],
+                   corretoras=[_corretora("Alfa", [_entrada("2026-12-09", 300)])])
+        assert p["reclassificar"] == []
+        return next(x["tipo"] for x in p["inserir"] if x["externalId"] == "b")
+    assert outra("investment", "Aporte em Investimento", "Transferência para Alfa") == "transfer"
+    assert outra("transfer", "Transferência entre Contas", ida["description"]) == "investment"
+
+
 def test_credito_que_provou_um_aporte_nao_serve_para_outra_saida():
     beta = _corretora("Beta", [])
     alfa = _corretora("Alfa", [_entrada("2026-12-09", 300)])
