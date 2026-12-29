@@ -183,6 +183,7 @@ do dono.
      sumir continua sendo sair.
      Limites: papel que troca de código some sem venda, e o código antigo fica junto do
      novo até a próxima Posição da B3. Venda no mesmo dia da única foto não prova saída.
+     Compra que a foto pode não ter mostrado também precisa ser coberta pelas vendas.
      Papel que era o único da classe na B3 também não sai pela foto dela.
    - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
      papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes

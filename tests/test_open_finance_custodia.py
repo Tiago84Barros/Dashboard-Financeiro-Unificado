@@ -399,6 +399,16 @@ def test_papel_que_some_sem_venda_e_mantido():
     ([(20, 100)], [(18, 100), (22, -100)], True),
     # Uma foto que ainda não mostrava a compra não basta para fechar o papel.
     ([(18, 50), (21, 150)], [(17, 100), (22, -50)], False),
+    # Comprou no dia da foto, que não mostrou a compra, e vendeu só uma parte.
+    ([(17, 100), (21, 100)], [(17, 100), (18, -100)], False),
+    ([(17, 100), (21, 100)], [(17, 100), (18, -200)], True),
+    # O mesmo com a compra de dias antes: a foto anterior mostra que ela faltava.
+    ([(15, 100), (17, 100), (21, 100)], [(16, 100), (18, -100)], False),
+    # A foto mais velha não tem outra antes dela que tire a dúvida.
+    ([(14, 100), (21, 100)], [(13, 100), (18, -100)], False),
+    # A foto já trazia a compra: a venda total fecha o papel.
+    ([(15, 100), (17, 200)], [(17, 100), (18, -200)], True),
+    ([(16, 100), (17, 100), (18, 200)], [(17, 100), (19, -200)], True),
 ])
 def test_compras_e_vendas_em_volta_da_ultima_foto(fotos, negocios, saiu):
     encerradas, mantidas = _sem_a1(_negocios(*negocios), antes=_fotos(*fotos))

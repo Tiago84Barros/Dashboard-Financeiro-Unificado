@@ -204,15 +204,25 @@ export const negociosDe = (movimentos) => semRepetir(movimentos).filter((m) => m
 // fotos de até cinco dias antes da última, e a anterior a elas. As vendas também têm
 // de cobrir a maior foto dali em diante, senão uma compra que a foto ainda não
 // mostrava passaria por saída. A recompra entra na conta e desfaz a venda.
-// Negócio do mesmo dia da foto não conta: não dá para saber se ela já o descontou.
+// Venda do mesmo dia da foto não conta: não dá para saber se ela já a descontou.
+// A compra feita até cinco dias antes da foto, ou no dia dela, pode não estar nela.
+// Está quando a foto anterior à compra, mais os negócios entre as duas, não passa
+// desta. Sem foto anterior, a do mesmo dia e a da foto mais velha ficam em dúvida.
+// Na dúvida, as vendas têm de cobrir a compra também.
 const vendido = (a, negocios) => {
   const fotos = a.fotos ?? [{ data: a.data, quantidade: a.quantidade }];
   const soma = (lista) => lista.reduce((s, n) => s + n.quantidade, 0);
   if (!negocios.some((n) => n.quantidade < 0 && (n.data > a.data || distancia(n.data, a.data) <= DIAS_DE_FOLGA))) return false;
+  const naFoto = (n, f) => {
+    const g = fotos.filter((x) => x.data < n.data).sort((x, y) => x.data < y.data ? -1 : 1).at(-1);
+    if (!g) return n.data < f.data && distancia(f.data, a.data) <= DIAS_DE_FOLGA;
+    return numero(g.quantidade) + soma(negocios.filter((m) => m.data > g.data && m.data <= f.data)) <= numero(f.quantidade) + 1e-6;
+  };
   return fotos.some((f) => {
+    const emDuvida = negocios.filter((n) => n.quantidade > 0 && n.data <= f.data && distancia(f.data, n.data) <= DIAS_DE_FOLGA && !naFoto(n, f));
     const depois = negocios.filter((n) => n.data > f.data);
     const maior = Math.max(...fotos.filter((x) => x.data >= f.data).map((x) => numero(x.quantidade)));
-    return numero(f.quantidade) + soma(depois) <= 1e-6 && -soma(depois.filter((n) => n.quantidade < 0)) + 1e-6 >= maior;
+    return numero(f.quantidade) + soma(emDuvida) + soma(depois) <= 1e-6 && -soma(depois.filter((n) => n.quantidade < 0)) + 1e-6 >= maior;
   });
 };
 
