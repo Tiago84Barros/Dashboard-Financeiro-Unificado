@@ -140,6 +140,7 @@ def chat(cliente, monkeypatch):
         visto["llm"].append((contexto, list(historico), pergunta))
         return "Faltam 7 parcelas."
     monkeypatch.setattr(cp, "_pendentes", {})
+    monkeypatch.setattr(cp, "_llm_disponivel", lambda: True)  # sem depender da chave da máquina
     monkeypatch.setattr(chat_repository, "load", load)
     monkeypatch.setattr(chat_repository, "save", save)
     monkeypatch.setattr(chat_repository, "clear", lambda c, *, uid=None: visto["conversas"].pop(c, None))
