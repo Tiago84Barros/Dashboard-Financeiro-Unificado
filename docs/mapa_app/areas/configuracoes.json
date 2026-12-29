@@ -88,7 +88,7 @@
         {
           "nome": "Confiança por seção",
           "resumo": "Um cartão para cada tela do menu",
-          "explicacao": "Sete cartões: Dashboard Geral, Controle Financeiro, Investimentos, Empresas B3, Empresas Americanas, Seleção de FIIs e Portfólio Global. Cada cartão abre os itens que formam a nota e a prova por trás de cada um. Em Empresas B3 e Seleção de FIIs, o item 'Pregão diário (chat)' mede a idade dos pregões que o chat do ativo cita. Em Empresas B3, Seleção de FIIs e Investimentos, o item 'Proventos publicados (chat)' mede a idade dos proventos que os chats citam. Em Investimentos e Portfólio Global, um aviso diz que o chat também usa a sua estratégia salva, que fica fora da nota.",
+          "explicacao": "Sete cartões: Dashboard Geral, Controle Financeiro, Investimentos, Empresas B3, Empresas Americanas, Seleção de FIIs e Portfólio Global. Cada cartão abre os itens que formam a nota e a prova por trás de cada um. Em Empresas B3 e Seleção de FIIs, o item 'Pregão diário (chat)' mede a idade dos pregões que o chat do ativo cita. Em Empresas B3, Seleção de FIIs e Investimentos, o item 'Proventos publicados (chat)' mede a idade dos proventos que os chats citam. Em Investimentos e Portfólio Global, um aviso diz que o chat também usa a sua estratégia salva, que fica fora da nota. Em Controle Financeiro e Investimentos, outro aviso diz que as abas do imóvel financiado (Casa financiada e Imóveis e dívidas) ficam fora da nota.",
           "so_admin": false,
           "fonte": "views/confianca.py:675; core/confianca_secao.py:754",
           "filhos": []
@@ -431,7 +431,7 @@
         {
           "nome": "Controle financeiro",
           "resumo": "Como entram e se somam receitas e gastos",
-          "explicacao": "Fluxograma da tela Controle Financeiro: de onde vêm os lançamentos, o cartão e o extrato, e como o app chega aos totais.",
+          "explicacao": "Fluxograma da tela Controle Financeiro: de onde vêm os lançamentos, o cartão e o extrato, como o app chega aos totais e de onde sai o andamento do financiamento da casa.",
           "so_admin": false,
           "fonte": "core/documentacao_conteudo.py:510",
           "filhos": []

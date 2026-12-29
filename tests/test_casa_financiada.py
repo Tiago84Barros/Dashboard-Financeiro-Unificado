@@ -74,7 +74,8 @@ def test_pagamento_atrasado_e_parcelas_juntas_caem_no_vencimento_certo():
 
 
 @pytest.mark.parametrize("troca, falta", [
-    ({"type": "outro"}, "contrato na tabela SAC"), ({"original_amount": None}, "valor financiado"),
+    ({"type": "loan"}, "contrato na tabela SAC"),
+    ({"terms_source": "contrato"}, "contrato na tabela SAC"), ({"original_amount": None}, "valor financiado"),
     ({"interest_rate": None}, "juros do contrato"), ({"total_installments": 0}, "número de parcelas"),
     ({"index_code": "IPCA"}, "índice de correção (TR ou nenhum)"),
     ({"total_installments": 40}, "datas do contrato que combinem com o número de parcelas"),

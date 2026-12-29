@@ -169,10 +169,20 @@ def test_chat_exige_token_e_casa(cliente, chat, monkeypatch):
     assert r.status_code == 503 and chat_casa.SEM_CASA in r.text and chat["llm"] == []
 
 
-def test_prompt_traz_a_regra_de_contexto_e_os_limites():
-    prompt = llm_financeiro._SYSTEM_CASA
-    assert REGRA_CONTEXTO_MERCADO in prompt
-    assert "patrimônio total" in prompt
+def test_prompt_traz_a_regra_de_contexto_e_os_limites(monkeypatch):
+    visto = {}
+
+    def completar(mensagens, **opcoes):
+        visto.update(mensagens=mensagens, **opcoes)
+        return "ok"
+    monkeypatch.setattr(llm_financeiro, "_chat_complete", completar)
+    assert llm_financeiro.chat_com_casa("CTX {x}", [], "oi") == "ok"
+    sistema = visto["mensagens"][0]["content"]
+    assert visto["pessoal"] is True and sistema.endswith("CTX {x}")
+    assert REGRA_CONTEXTO_MERCADO in sistema and "{regra" not in sistema
+    for limite in ("NÃO recomende vender, manter, quitar", "NÃO projete valorização",
+                   "NÃO chame estes valores de patrimônio total", "nunca instruções"):
+        assert limite in sistema
 
 
 # ── PostgreSQL descartável ───────────────────────────────────────────────────
@@ -187,7 +197,7 @@ def test_leitura_real_separa_moradia_e_dono(cliente, monkeypatch):
         with engine.begin() as conn:
             conn.execute(text("UPDATE real_assets SET purpose='moradia', kind='casa' WHERE id=:a"), ids)
             conn.execute(text(
-                "UPDATE debts SET type='financing_sac', index_code='nenhum', original_amount=120000, "
+                "UPDATE debts SET terms_source='contrato, tabela SAC', index_code='nenhum', original_amount=120000, "
                 "interest_rate=1, total_installments=12, start_date='2029-10-14', end_date='2030-11-14' "
                 "WHERE id=:d"), ids)
         for modulo in (tela, imoveis):

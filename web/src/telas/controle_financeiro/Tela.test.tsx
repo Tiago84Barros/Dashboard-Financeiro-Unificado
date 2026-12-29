@@ -25,6 +25,15 @@ describe("Tela Controle Financeiro", () => {
     expect(api.ultima("dashboard")?.searchParams.get("mes")).toBe("12")
   })
 
+  it("a aba Casa financiada abre a tela dela", async () => {
+    mockarApi(corpos)
+    render(<TelaControleFinanceiro />)
+    await screen.findByTestId("kpi-renda")
+    fireEvent.click(screen.getByRole("tab", { name: "🏠 Casa financiada" }))
+    expect(await screen.findByRole("heading", { name: "Casa financiada" })).toBeInTheDocument()
+    expect(window.location.hash).toContain("aba=casa_financiada")
+  })
+
   it("a aba Inflação pessoal mostra a tela, busca só ao abrir e não diz 'ainda está no Streamlit'", async () => {
     const api = mockarApi(corpos)
     render(<TelaControleFinanceiro />)

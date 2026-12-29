@@ -146,6 +146,10 @@ NOTA_IMOVEIS_FORA = (
     "A aba Imóveis e dívidas não entra nesta nota: cada número dela mostra o próprio "
     "grau de certeza, a fonte e a data.")
 
+NOTA_CASA_FORA = (
+    "A aba Casa financiada não entra nesta nota: cada número dela mostra o próprio "
+    "grau de certeza, a fonte e a data.")
+
 NOTA_ENCAIXE_DO_CHAT = (
     "o chat cita tambem a estrategia salva e a carteira real (quanto de bolsa "
     "combina com a queda tolerada, quanto o aporte e o tempo pesam, e a distancia "
@@ -383,9 +387,12 @@ SECOES_SEM_AFIRMACAO = ("Configurações",)
 #     (open_finance.proventos), que nenhum componente mede.
 #   * Imoveis e dividas: valores estimados do imovel, que nao somam em nenhum numero
 #     da carteira; cada um ja mostra o proprio grau de certeza, fonte e data.
+#   * Casa financiada: saldo e juros calculados do contrato; cada um mostra o
+#     proprio grau de certeza, fonte e data.
 # Subaba nova entra aqui ou fica coberta pela nota, decidido no mesmo PR
 # (``tests/test_configuracoes_sincronizadas.py``).
 SUBABAS_FORA_DA_NOTA: dict[str, tuple[str, ...]] = {
+    "Controle Financeiro": ("Casa financiada",),
     "Empresas B3": ("Carteira 20",),
     "Investimentos": ("Proventos Rico", "Inteligência dos Ativos", "Imóveis e dívidas"),
 }
@@ -1210,7 +1217,7 @@ def confianca_controle_financeiro(engine=None) -> ConfiancaSecao:
     comps.extend(_componente_ipca_grupos(notas))
     comps.extend(_componente_ipca_catalogo(notas))
     return ConfiancaSecao("Controle Financeiro", tuple(comps),
-                          notas=tuple(notas))
+                          notas=(*notas, NOTA_CASA_FORA))
 
 
 _TRANSACOES_REALIZADAS = """(

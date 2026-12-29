@@ -5,7 +5,8 @@ from decimal import Decimal as D
 from tests.lote_exemplo import DIVIDA, linha_vinculo, registro
 
 HOJE = date(2030, 4, 20)
-CONTRATO = {**DIVIDA, "id": "dc", "asset_id": "casa", "type": "financing_sac", "index_code": "nenhum",
+CONTRATO = {**DIVIDA, "id": "dc", "asset_id": "casa", "type": "financing",
+            "terms_source": "contrato, tabela SAC", "index_code": "nenhum",
             "original_amount": D(120_000), "interest_rate": D(1), "total_installments": 12,
             "start_date": date(2029, 10, 14), "end_date": date(2030, 11, 14)}
 #: Vencimento e valor pago: a prestação calculada mais 100 de seguro e tarifa.

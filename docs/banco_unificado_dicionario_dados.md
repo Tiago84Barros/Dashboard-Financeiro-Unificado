@@ -191,7 +191,7 @@ Constraint UNIQUE em `(user_id, category_id, month_year)`.
 | `index_lag_months` | ○ | Defasagem do índice, em meses (0 a 12). |
 | `early_discount_pct` | ○ | Desconto por antecipação, em percentual (0 a 100). |
 | `terms_confidence` | ○ | Confiança nas condições do contrato: `fato`, `estimativa` ou `faltando`. |
-| `terms_source` | ○ | De onde vieram as condições (ex: "contrato, cláusula 4"). |
+| `terms_source` | ○ | De onde vieram as condições (ex: "contrato, cláusula 4"). Na casa financiada, precisa citar a tabela ("contrato, tabela SAC"): é o que liga o cálculo do saldo. |
 
 As seis últimas entraram na migration `095_imoveis_e_dividas.sql`.
 
@@ -200,8 +200,9 @@ As seis últimas entraram na migration `095_imoveis_e_dividas.sql`.
 ## `real_assets`
 
 Imóveis da pessoa (migration 095). Só a versão web lê e grava estas quatro
-tabelas, na aba "Imóveis e dívidas" de Investimentos
-(`core/imoveis_dividas_banco.py`). Na API do Supabase, `authenticated` só lê e insere as próprias linhas, e
+tabelas (`core/imoveis_dividas_banco.py`). Imóvel com `purpose = 'moradia'`
+aparece na aba "Casa financiada" do Controle Financeiro; os outros, na aba
+"Imóveis e dívidas" de Investimentos. Na API do Supabase, `authenticated` só lê e insere as próprias linhas, e
 `anon` não tem acesso. As contas do bloco estão em
 `core/imoveis_dividas.py`, que recebe os valores prontos e não lê o banco.
 

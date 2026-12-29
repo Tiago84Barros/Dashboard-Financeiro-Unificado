@@ -6,6 +6,7 @@ marcado como estimativa até existir um extrato do banco (``method = 'extrato'``
 """
 from __future__ import annotations
 
+import re
 from calendar import monthrange
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -19,8 +20,9 @@ from core.imoveis_dividas import Atualidade, Dado, Faixa, atualidade_da_avaliaca
 Linha = Mapping[str, Any]
 
 MORADIA = "moradia"
-#: Prefixo de ``debts.type`` das dívidas que este módulo sabe calcular.
-SAC = "financing_sac"
+#: O esquema não tem coluna para o sistema de amortização, e ``debts.type`` só aceita
+#: tipos gerais. A fonte do contrato diz, por exemplo "contrato, tabela SAC".
+SAC = re.compile(r"\bSAC\b")
 INDICES = ("TR", "nenhum")
 CENTAVO = Decimal("0.01")
 ZERO = Decimal(0)
@@ -141,7 +143,8 @@ def _mes(d: date) -> date:
 # ── contrato ─────────────────────────────────────────────────────────────────
 
 def e_sac(divida: Linha | None) -> bool:
-    return divida is not None and str(divida.get("type") or "").startswith(SAC)
+    return (divida is not None and divida.get("type") == "financing"
+            and SAC.search(str(divida.get("terms_source") or "")) is not None)
 
 
 def contrato_da_divida(divida: Linha | None) -> tuple[Contrato | None, tuple[str, ...]]:
