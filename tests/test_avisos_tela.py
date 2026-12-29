@@ -82,6 +82,15 @@ def test_aviso_solto_em_dicionario_perde_o_texto_e_guarda_a_legenda():
     assert fora == [texto, texto]
 
 
+def test_erro_que_a_tela_nao_mostra_e_registrado_e_segue_como_estado():
+    corpo = {"dossie": {"erro": "Dossiê indisponível."}, "cadeia": {"erros": ["elo 3 quebrado"]},
+             "leitura": {"lacunas": ["sem o relatório do trimestre"]}, "acao": {"erro": "Valor inválido."}}
+    limpo, fora = at.limpar(corpo)
+    assert limpo == corpo
+    assert fora == ["Dossiê indisponível.", "elo 3 quebrado", "sem o relatório do trimestre"]
+    assert at.limpar({"dossie": {"erro": None}, "cadeia": {"erros": []}})[1] == []
+
+
 def test_a_resposta_original_nao_e_alterada():
     corpo = {"avisos": [FONTE]}
     at.limpar(corpo)

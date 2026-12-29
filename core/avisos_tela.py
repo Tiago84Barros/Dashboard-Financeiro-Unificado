@@ -27,6 +27,10 @@ CHAVES_DIFICULDADE = frozenset({"aviso_memoria", "aviso_medida", "aviso_cotacao"
 #: Campo solto: explicação fixa na maioria das vezes.
 CHAVE_SOLTA = "aviso"
 
+#: ``(bloco, campo)`` que a tela deixou de mostrar, mas usa como estado: o valor
+#: segue na resposta e o texto é registrado.
+SO_REGISTRO = frozenset({("dossie", "erro"), ("cadeia", "erros"), ("leitura", "lacunas")})
+
 #: Trechos dos avisos que CONTINUAM na tela.
 CONTEUDO = (
     # Imposto e limites da empresa
@@ -110,13 +114,16 @@ def limpar(conteudo: Any) -> tuple[Any, list[str]]:
     """Cópia da resposta sem as dificuldades do app, e os textos retirados."""
     fora: list[str] = []
 
-    def andar(no: Any) -> Any:
+    def andar(no: Any, bloco: Any = None) -> Any:
         if isinstance(no, list | tuple):
-            return [andar(x) for x in no]
+            return [andar(x, bloco) for x in no]
         if not isinstance(no, Mapping):
             return no
         saida: dict[Any, Any] = {}
         for chave, valor in no.items():
+            if (bloco, chave) in SO_REGISTRO:
+                itens = valor if isinstance(valor, list | tuple) else [valor]
+                fora.extend(t for t in map(_texto, itens) if t)
             if chave in CHAVES_LISTA and isinstance(valor, list | tuple):
                 saida[chave], retirados = separar(valor)
                 fora.extend(retirados)
@@ -129,7 +136,7 @@ def limpar(conteudo: Any) -> tuple[Any, list[str]]:
                 saida[chave] = {**valor, "texto": None} if valor.get("legenda") else None
                 fora.append(_texto(valor))
             else:
-                saida[chave] = andar(valor)
+                saida[chave] = andar(valor, chave)
         return saida
 
     return andar(conteudo), fora
