@@ -406,6 +406,8 @@ def test_papel_que_some_sem_venda_e_mantido():
     ([(15, 100), (17, 100), (21, 100)], [(16, 100), (18, -100)], False),
     # A foto mais velha não tem outra antes dela que tire a dúvida.
     ([(14, 100), (21, 100)], [(13, 100), (18, -100)], False),
+    # Recebeu 100 por transferência entre as fotos e vendeu 100: sobram 100.
+    ([(17, 100), (21, 100)], [(18, 100), (19, -100)], False),
     # A foto já trazia a compra: a venda total fecha o papel.
     ([(15, 100), (17, 200)], [(17, 100), (18, -200)], True),
     ([(16, 100), (17, 100), (18, 200)], [(17, 100), (19, -200)], True),
@@ -478,6 +480,11 @@ def test_negocios_lidos_da_pluggy():
                   {"id": "2", "type": "SELL", "quantity": 5, "date": "2026-12-23T03:00:00Z", "tradeDate": "2026-12-21T03:00:00Z"},
                   {"id": "3", "type": "TRANSFER", "movementType": "DEBIT", "quantity": 5, "date": "2026-12-21T03:00:00Z"}]
     assert _node("return m.negociosDe(e)", movimentos, "custodia.mjs") == _negocios((1, 9), (21, -5))
+    # Transferência recebida soma cotas: vender só o que já havia não fecha o papel.
+    recebida = [{"id": "4", "type": "TRANSFER", "movementType": "CREDIT", "quantity": 100, "date": "2026-12-18T03:00:00Z"},
+                {"id": "5", "type": "TRANSFER", "quantity": 7, "date": "2026-12-18T03:00:00Z"},
+                {"id": "6", "type": "TAX", "movementType": "CREDIT", "quantity": 3, "date": "2026-12-18T03:00:00Z"}]
+    assert _node("return m.negociosDe(e)", recebida, "custodia.mjs") == _negocios((18, 100), (18, 7))
 
 
 def test_linha_mantida_nao_conta_como_papel_visto():

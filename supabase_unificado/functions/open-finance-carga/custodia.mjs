@@ -194,9 +194,11 @@ export function papeisAConferir({ investimentos, ativos, mapa, comCotas }) {
     .filter((p) => p.id && comCotas.includes(p.asset_id) && !vivos.has(p.asset_id));
 }
 
-/** As compras (positivas) e vendas (negativas) do papel. Imposto e transferência
- *  não provam saída. */
-export const negociosDe = (movimentos) => semRepetir(movimentos).filter((m) => m.type === "SELL" || m.type === "BUY")
+/** As entradas (positivas) e vendas (negativas) do papel. A transferência recebida
+ *  soma cotas como a compra, e a sem direção declarada também, por cautela. Imposto e
+ *  transferência enviada não provam saída. */
+export const negociosDe = (movimentos) => semRepetir(movimentos)
+  .filter((m) => m.type === "SELL" || m.type === "BUY" || (m.type === "TRANSFER" && m.movementType !== "DEBIT"))
   .map((m) => ({ data: dia(m.tradeDate ?? m.date), quantidade: (m.type === "SELL" ? -1 : 1) * Math.abs(numero(m.quantity)) }));
 
 // A venda está provada quando os negócios feitos depois de uma foto levam as cotas
