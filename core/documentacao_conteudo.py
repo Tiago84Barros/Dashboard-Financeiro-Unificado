@@ -871,7 +871,7 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
         ),
         "graficos": _node(
             "graficos", "Gráficos e análises", "Visualização",
-            "Gastos por categoria, histórico de 12 meses, renda e dinheiro transferido para "
+            "Gastos por categoria, histórico de 12 meses, renda, despesas e dinheiro transferido para "
             "investimentos por mês com a linha da média (na web), pagamento de cartão mensal com a linha da média e despesa média por dia dos últimos 12 meses (só fluxo de caixa). "
             "As tabelas abaixo dos gráficos abrem no botão 'Mostrar valores'.",
             (
@@ -879,6 +879,8 @@ FLOW_CONTROLE_FINANCEIRO = FlowSpec(
                 "Histórico Receitas x Despesas x Investimentos (12 meses na web, 6 no legado), "
                 "até o mês atual",
                 "Renda por mês, com a média dos 12 meses (só na web)",
+                "Despesas por mês, sem compras no cartão de crédito, com a média dos 12 meses "
+                "(só na web)",
                 "Transferido para investimentos por mês, sem descontar resgates, com a média "
                 "dos 12 meses (só na web)",
                 "Pagamento de cartão mensal (exclui fatura CSV), com a média do ano",
@@ -2499,8 +2501,9 @@ FLOW_DASHBOARD_GERAL = FlowSpec(
                 "Subtítulo conforme as seções no menu (_subtitulo_do_cabecalho); sem "
                 "nenhuma seção com resumo, o aviso Painel sem seções aponta onde ligá-las",
                 "Alerta do Open Finance logo abaixo do cabeçalho, só para o dono das conexões: "
-                "carga da noite que falhou ou não rodou, conexão a refazer ou autorização "
-                "perto de vencer (core/open_finance/saude.py lê open_finance.execucoes)",
+                "carga da noite que falhou ou não rodou, conexão a refazer, autorização "
+                "perto de vencer ou papel que a corretora deixou de listar sem venda, com a "
+                "data das cotas mantidas (core/open_finance/saude.py lê open_finance.execucoes)",
                 "O resumo agregado (get_visao_geral) junta caixa e carteira numa leitura só "
                 "e é lido sempre que alguma seção com resumo está no menu; sem nenhuma, nem "
                 "ele é consultado",

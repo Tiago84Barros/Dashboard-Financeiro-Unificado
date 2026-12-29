@@ -88,7 +88,7 @@ function Comparativo({ comparativo }: { comparativo: Dados["comparativo"] }) {
   ]
   return (
     <div className="grid gap-4">
-      <GraficoBarras rotulo="Comparativo ano a ano" dados={comparativo.anos.map((a) => ({ ...a, ano: String(a.ano) }))} categoria="ano"
+      <GraficoBarras larguraEixo={76} rotulo="Comparativo ano a ano" dados={comparativo.anos.map((a) => ({ ...a, ano: String(a.ano) }))} categoria="ano"
                      series={[{ chave: "receitas", nome: "Receitas", cor: "var(--cor-positivo)" },
                               { chave: "despesas", nome: "Despesas", cor: "var(--cor-negativo)" },
                               { chave: "investimentos", nome: "Investimentos", cor: "var(--cor-info)" }]} />
@@ -115,7 +115,7 @@ function CartaoMensal({ cartao }: { cartao: Dados["cartao"] }) {
   ]
   return (
     <div className="grid gap-4">
-      <GraficoBarras rotulo="Gastos com pagamento de cartão (mensal)" dados={cartao.meses.map((m) => ({ ...m }))} categoria="rotulo"
+      <GraficoBarras larguraEixo={76} rotulo="Gastos com pagamento de cartão (mensal)" dados={cartao.meses.map((m) => ({ ...m }))} categoria="rotulo"
                      series={[{ chave: "total", nome: "Total relacionado a cartão", cor: "var(--cor-gasto-cartao)" }]}
                      referencia={linhaMedia(cartao.media)} />
       <Recolhivel>
@@ -137,9 +137,9 @@ function Patrimonio({ patrimonio, aviso }: { patrimonio: Dados["patrimonio"]; av
   return (
     <div className="grid gap-4">
       <div className="grid gap-4 md:grid-cols-2">
-        <GraficoBarras rotulo="Investido por ano" dados={dados} categoria="ano"
+        <GraficoBarras larguraEixo={76} rotulo="Investido por ano" dados={dados} categoria="ano"
                        series={[{ chave: "investido", nome: "Investido no ano", cor: "var(--cor-info)" }]} />
-        <GraficoLinha rotulo="Acumulado investido" dados={dados} categoria="ano"
+        <GraficoLinha larguraEixo={76} rotulo="Acumulado investido" dados={dados} categoria="ano"
                       series={[{ chave: "acumulado", nome: "Acumulado investido", cor: "var(--cor-positivo)" }]} />
       </div>
       <Recolhivel>
@@ -178,7 +178,7 @@ function Serie12({ serie, rotulo, nomeSerie, cor, tabela, coluna, dado }: PropsS
   ]
   return (
     <div className="grid gap-2">
-      <GraficoBarras rotulo={rotulo} dados={serie.meses.map((m) => ({ ...m }))} categoria="rotulo"
+      <GraficoBarras larguraEixo={76} rotulo={rotulo} dados={serie.meses.map((m) => ({ ...m }))} categoria="rotulo"
                      series={[{ chave: "valor", nome: nomeSerie, cor }]}
                      referencia={linhaMedia(serie.media)} />
       <p className="text-sm" style={mudo}>{serie.descricao}</p>
@@ -227,6 +227,12 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
                          cor="var(--cor-positivo)" tabela="Renda por mês" coluna="Renda (R$)" dado="receitas" />
               </Cartao>
             </Secao>
+            <Secao titulo="Despesas por mês (últimos 12 meses)">
+              <Cartao>
+                <Serie12 serie={d.despesa_12m} rotulo="Despesas por mês (últimos 12 meses)" nomeSerie="Despesas"
+                         cor="var(--cor-negativo)" tabela="Despesas por mês" coluna="Despesas (R$)" dado="despesas" />
+              </Cartao>
+            </Secao>
             <Secao titulo="Transferido para investimentos por mês (últimos 12 meses)">
               <Cartao>
                 <Serie12 serie={d.investimentos_12m} rotulo="Transferido para investimentos por mês (últimos 12 meses)" nomeSerie="Transferido"
@@ -240,7 +246,7 @@ export function Analises({ ano, mes }: { ano: number; mes: number }) {
             <Secao titulo="Despesa média por dia (últimos 12 meses)">
               <Cartao>
                 <Serie12 serie={d.despesa_dia_12m} rotulo="Despesa média por dia (últimos 12 meses)" nomeSerie="Despesa por dia"
-                         cor="var(--cor-negativo)" tabela="Despesa média por dia por mês" coluna="Despesa por dia (R$)" dado="despesas" />
+                         cor="var(--cor-despesa-dia)" tabela="Despesa média por dia por mês" coluna="Despesa por dia (R$)" dado="despesas" />
               </Cartao>
             </Secao>
             <Secao titulo="Evolução do patrimônio investido (ano a ano)">

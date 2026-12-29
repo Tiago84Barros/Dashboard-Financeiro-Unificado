@@ -114,6 +114,22 @@ def _julgar(linha: dict, agora: datetime) -> tuple[str, str] | None:
     return None
 
 
+def _mantidas(linha: dict, nome: str) -> Problema | None:
+    """Papel que a corretora deixou de listar sem venda: as cotas na tela são antigas."""
+    contagens = linha["contagens"] or {}
+    n = contagens.get("posicoes_mantidas")
+    if not n:
+        return None
+    desde = _data(contagens.get("mantidas_desde"))
+    visto = f"em {desde:%d/%m/%Y}" if desde else "antes"
+    texto = (f"1 papel sumiu da lista da corretora sem venda registrada. A carteira mantém as cotas vistas {visto}."
+             if n == 1 else
+             f"{n} papéis sumiram da lista da corretora sem venda registrada. A carteira mantém as últimas "
+             f"cotas vistas, a mais antiga {visto}.")
+    return Problema(f"open_finance:{nome}:mantidas", f"mantidas:{n}:{desde or '-'}",
+                    f"{nome}: {texto} Confira na corretora.")
+
+
 def problemas_open_finance(linhas: list[dict], agora: datetime
                            ) -> tuple[list[Problema], set[str]]:
     """Puro. ``(problemas, verificados)``, no contrato de ``core.vigia_automacoes``."""
@@ -134,6 +150,12 @@ def problemas_open_finance(linhas: list[dict], agora: datetime
         verificados.add(chave)
         if achado := _julgar(linha, agora):
             problemas.append(Problema(chave, achado[0], f"{nome}: {achado[1]}"))
+        # À parte: não some atrás de outro problema. Carga que falhou não traz a
+        # contagem, e o que já foi avisado não vira "resolvido" por isso.
+        if "posicoes_mantidas" in (linha["contagens"] or {}):
+            verificados.add(f"{chave}:mantidas")
+            if mantidas := _mantidas(linha, nome):
+                problemas.append(mantidas)
     return problemas, verificados
 
 

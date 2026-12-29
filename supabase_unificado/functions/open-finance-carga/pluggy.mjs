@@ -73,6 +73,7 @@ export function clientePluggy({ clientId, clientSecret, fetch = globalThis.fetch
     item: (id) => get(`/items/${encodeURIComponent(id)}`),
     contas: (id) => paginas(`/accounts?itemId=${encodeURIComponent(id)}`),
     investimentos: (id) => paginas(`/investments?itemId=${encodeURIComponent(id)}`),
+    movimentos: (id) => paginas(`/investments/${encodeURIComponent(id)}/transactions?pageSize=100`),
     async transacoes(conta, de, ate) {
       const tudo = [], vistas = new Set();
       let q = `?accountId=${encodeURIComponent(conta)}&dateFrom=${de}&dateTo=${ate}`;

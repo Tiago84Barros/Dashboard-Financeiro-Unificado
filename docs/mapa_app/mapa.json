@@ -411,6 +411,12 @@
               "so_admin": false
             },
             {
+              "nome": "Despesas por mês (últimos 12 meses)",
+              "resumo": "Quanto foi gasto em cada um dos últimos doze meses",
+              "explicacao": "Barras com a despesa de cada um dos doze meses mais recentes, sem contar compras no cartão de crédito nem aportes. A linha tracejada é a média dos meses mostrados; o mês atual entra com o que já foi pago. Mês sem dado aparece como N/D. A tabela abre em 'Mostrar valores'. Só existe na versão web.",
+              "so_admin": false
+            },
+            {
               "nome": "Transferido para investimentos por mês (últimos 12 meses)",
               "resumo": "Quanto foi enviado para investimentos em cada um dos últimos doze meses",
               "explicacao": "Barras com o dinheiro enviado para investimentos em cada um dos doze meses mais recentes, sem descontar resgates. A linha tracejada é a média dos meses mostrados; o mês atual entra com o que já foi enviado, e mês sem envio conta como zero. Mês sem dado aparece como N/D. A tabela abre em 'Mostrar valores'. Só existe na versão web.",

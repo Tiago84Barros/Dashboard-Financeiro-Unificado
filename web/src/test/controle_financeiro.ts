@@ -118,6 +118,17 @@ export const analisesSintetica: Analises = {
     indisponivel: false,
     descricao: "Dinheiro enviado para investimentos no mês. A linha tracejada é a média dos meses mostrados.",
   },
+  despesa_12m: {
+    meses: [
+      { ano: 2026, mes: 9, rotulo: "Set/26", valor: 0 },
+      { ano: 2026, mes: 10, rotulo: "Out/26", valor: 4500 },
+      { ano: 2026, mes: 11, rotulo: "Nov/26", valor: null },
+      { ano: 2026, mes: 12, rotulo: "Dez/26", valor: 7515.75 },
+    ],
+    media: 4005.25,
+    indisponivel: false,
+    descricao: "Despesas liquidadas do mês. A linha tracejada é a média dos meses mostrados.",
+  },
   despesa_dia_12m: {
     meses: [
       { ano: 2026, mes: 10, rotulo: "Out/26", valor: 150 },

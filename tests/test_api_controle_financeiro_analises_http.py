@@ -95,7 +95,7 @@ def test_pedido_de_ponta_a_ponta_com_fontes_trocadas_serializa_em_json(monkeypat
     r = cliente.get(f"{ROTA}?ano=2026&mes=12")
     assert r.status_code == 200
     assert set(r.json()) == {"meta", "kpis", "categorias_ano", "comparativo", "cartao",
-                             "renda_12m", "investimentos_12m", "despesa_dia_12m",
+                             "renda_12m", "despesa_12m", "investimentos_12m", "despesa_dia_12m",
                              "patrimonio", "avisos"}
 
 

@@ -87,7 +87,7 @@ def _montar(**kw):
 def test_caminho_feliz_devolve_todas_as_partes(fontes):
     r = _montar()
     assert set(r) == {"meta", "kpis", "categorias_ano", "comparativo", "cartao",
-                      "renda_12m", "investimentos_12m", "despesa_dia_12m",
+                      "renda_12m", "despesa_12m", "investimentos_12m", "despesa_dia_12m",
                       "patrimonio", "avisos"}
     assert r["avisos"] == []
     json.dumps(r)  # serializa sem Decimal nem date
@@ -306,6 +306,45 @@ def test_cartao_padrao_e_o_ano_mais_recente_com_lancamento_serie_densa(fontes):
 
 def test_cartao_sem_mes_nao_tem_media(fontes):
     assert _montar(ano_cartao=2024)["cartao"]["media"] is None
+
+
+def test_despesa_12m_traz_a_despesa_de_cada_mes_e_a_media(fontes):
+    fontes["hist"] = _hist(14)
+    d = _montar()["despesa_12m"]
+    assert len(d["meses"]) == 12 and d["indisponivel"] is False
+    assert d["meses"][-1] == {"ano": 2026, "mes": 12, "rotulo": "M2026-12", "valor": 3000.0}
+    assert d["media"] == 3000.0
+    assert "cartão de crédito" in d["descricao"]
+
+
+def test_despesa_12m_mes_sem_dado_sai_da_media_e_zero_entra(fontes):
+    hist = _hist(3)
+    hist[0]["despesas"] = None
+    hist[1]["despesas"] = 0.0
+    fontes["hist"] = hist
+    d = _montar()["despesa_12m"]
+    assert [m["valor"] for m in d["meses"]] == [None, 0.0, 3000.0]
+    assert d["media"] == 1500.0
+
+
+def test_despesa_12m_historico_falhando_fica_indisponivel(fontes):
+    fontes["hist"] = RuntimeError("falha")
+    d = _montar()["despesa_12m"]
+    assert d["meses"] == [] and d["media"] is None and d["indisponivel"] is True
+
+
+def test_despesa_12m_e_a_mesma_das_barras_do_dashboard_e_da_despesa_por_dia(fontes):
+    """Três desenhos da mesma despesa: um mês não pode ter dois valores."""
+    hist = _hist(12)
+    for i, h in enumerate(hist):
+        h["despesas"] = None if i == 4 else 300.0 * i
+    fontes["hist"] = hist
+    analises = _montar()
+    meses = [(m["ano"], m["mes"], m["valor"]) for m in analises["despesa_12m"]["meses"]]
+    dashboard = cf.montar_dashboard(2026, 12)["historico_12m"]
+    assert meses == [(h["ano"], h["mes"], h["despesas"]) for h in dashboard]
+    por_dia = [m["valor"] for m in analises["despesa_dia_12m"]["meses"]]
+    assert [None if v is None else v / 30 for _, _, v in meses] == por_dia
 
 
 def test_despesa_dia_12m_e_a_despesa_do_mes_sobre_30_dias(fontes):
