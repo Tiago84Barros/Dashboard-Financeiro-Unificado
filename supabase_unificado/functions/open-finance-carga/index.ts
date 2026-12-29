@@ -154,6 +154,12 @@ async function carregar(sql: any, cfg: any, custodias: any[]) {
     // Relê o modo aqui: quem desligou durante a leitura do banco é respeitado.
     const [{ modo }] = await tx`select modo from open_finance.config where id`;
     if (modo === "desligado") return { status: "desligado", modo };
+    // Trava antes de ler, em comando separado: a edição feita na tela neste instante
+    // ou já aparece na leitura, ou espera a carga acabar. Nenhuma é sobrescrita.
+    await tx`select id from public.transactions
+              where user_id = ${cfg.user_id} and account_id in (${cfg.conta_corrente}, ${cfg.conta_cartao})
+                and greatest(payment_date, due_date) >= ${menosDias(200)}
+              order by id for no key update`;
     const linhas = await tx`
       select t.id, case when t.account_id = ${cfg.conta_cartao} then 'cartao' else 'corrente' end as conta,
              t.amount as valor, t.due_date::text, t.payment_date::text, t.description as descricao,

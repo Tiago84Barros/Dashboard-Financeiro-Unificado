@@ -148,7 +148,7 @@ do dono.
      para outra saída, e o registro que a Pluggy repete entre páginas conta uma vez.
      Sem essa prova, a linha segue a classificação comum. Se a entrada só aparece
      na corretora depois, a linha é corrigida na carga seguinte (`reclassificadas`),
-     menos a que o usuário editou. Corretora que não responde conta em
+     menos a que o usuário editou, mesmo durante a carga: ela trava as linhas antes de ler. Corretora que não responde conta em
      `corretoras_sem_leitura` e não segura a carga do banco.
    - A mesma corretora ligada duas vezes na Pluggy só pode ter uma linha.
    - Papel que a última Posição da B3 (com o nome da corretora) mostra também em

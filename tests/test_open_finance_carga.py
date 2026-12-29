@@ -364,6 +364,13 @@ def test_saida_gravada_sem_prova_e_corrigida_na_carga_seguinte(texto, cat):
         assert segunda(**mudou) == []
 
 
+def test_carga_trava_as_linhas_antes_de_ler():
+    """Sem a trava, a edição feita na tela entre a leitura e a gravação era sobrescrita."""
+    fonte = (PASTA / "index.ts").read_text(encoding="utf-8")
+    carga = fonte[fonte.index("async function carregar("):fonte.index("async function carregarCustodia(")]
+    assert 0 < carga.find("for no key update") < carga.index("const linhas = await tx`")
+
+
 def test_categoria_do_usuario_igual_a_do_historico_nao_e_desfeita():
     saida = _saida("a", "2026-12-07", 300, "Pix enviado para ALFA", "Transfer - PIX")
     linhas = [_linha("1", "corrente", -300, "2026-12-07", saida["description"]),
