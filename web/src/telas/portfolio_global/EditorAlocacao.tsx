@@ -62,7 +62,7 @@ function Formulario({ dados, acao }: { dados: EditorAlocacaoPayload; acao: AcaoE
   )
 }
 
-/** A alocação fica visível também ao revisar um portfólio já salvo. */
+/** Nasce sempre recolhido, com ou sem alvo salvo (pedido do usuário): quem quer editar abre no título. */
 export function EditorAlocacao({ aoGravar }: { aoGravar: () => void }) {
   const [versao, setVersao] = useState(0)
   const acao = useAcaoEditor(() => { setVersao((v) => v + 1); aoGravar() })
@@ -71,7 +71,7 @@ export function EditorAlocacao({ aoGravar }: { aoGravar: () => void }) {
       {(dados) => (
         <div className="space-y-2">
           <RecadoDoEditor recado={acao.recado} />
-          <details className="rounded-md border p-3 text-sm" style={{ borderColor: "var(--borda)" }} open
+          <details className="rounded-md border p-3 text-sm" style={{ borderColor: "var(--borda)" }}
                    data-testid="editor-alocacao">
             <summary className="cursor-pointer font-semibold">{dados.titulo}</summary>
             <Formulario key={chaveDoFormularioAlocacao(dados)} dados={dados} acao={acao} />
