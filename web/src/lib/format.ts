@@ -109,3 +109,8 @@ export function casasFixas(v: number | null | undefined, casas: number): string 
   }
   return f(v)
 }
+
+/** Percentual (0 a 100) sempre com uma casa: "30,0%". */
+export function percentualFixo(v: number | null | undefined): string {
+  return valido(v) ? `${casasFixas(v, 1)}%` : ND
+}

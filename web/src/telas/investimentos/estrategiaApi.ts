@@ -220,6 +220,9 @@ export interface ReferenciaDivisao {
   chave: string
   rotulo: string
   divisao: string
+  no_lugar_pct: number
+  falta_aportar: number | null // null: só com aporte não chega no alvo
+  meses: number | null
   resumo: string[]
   linhas: LinhaDivisao[]
 }
