@@ -190,16 +190,27 @@ export function papeisAConferir({ investimentos, ativos, comCotas }) {
     .filter((p) => p.id && comCotas.includes(p.asset_id) && !vivos.has(p.asset_id));
 }
 
-/** As vendas do papel. O resto (compra, imposto, transferência) não prova saída. */
-export const vendasDe = (movimentos) => semRepetir(movimentos).filter((m) => m.type === "SELL")
-  .map((m) => ({ data: dia(m.tradeDate ?? m.date), quantidade: Math.abs(numero(m.quantity)) }));
+/** As compras (positivas) e vendas (negativas) do papel. Imposto e transferência
+ *  não provam saída. */
+export const negociosDe = (movimentos) => semRepetir(movimentos).filter((m) => m.type === "SELL" || m.type === "BUY")
+  .map((m) => ({ data: dia(m.tradeDate ?? m.date), quantidade: (m.type === "SELL" ? -1 : 1) * Math.abs(numero(m.quantity)) }));
 
-// A foto pode mostrar as cotas até a venda liquidar, daí a folga. `maior` é a
-// maior quantidade vista nessa folga: sem ela, a venda parcial que a foto já
-// descontou provaria a saída do resto.
-const vendido = (a, vendas) => vendas
-  .filter((v) => v.data && (v.data > a.data || distancia(v.data, a.data) <= DIAS_DE_FOLGA))
-  .reduce((soma, v) => soma + (v.quantidade || 0), 0) + 1e-6 >= numero(a.maior ?? a.quantidade);
+// A venda está provada quando os negócios feitos depois de uma foto levam as cotas
+// dela a zero. A foto pode mostrar as cotas até a venda liquidar: por isso contam as
+// fotos de até cinco dias antes da última, e a anterior a elas. As vendas também têm
+// de cobrir a maior foto dali em diante, senão uma compra que a foto ainda não
+// mostrava passaria por saída. A recompra entra na conta e desfaz a venda.
+// Negócio do mesmo dia da foto não conta: não dá para saber se ela já o descontou.
+const vendido = (a, negocios) => {
+  const fotos = a.fotos ?? [{ data: a.data, quantidade: a.quantidade }];
+  const soma = (lista) => lista.reduce((s, n) => s + n.quantidade, 0);
+  if (!negocios.some((n) => n.quantidade < 0 && (n.data > a.data || distancia(n.data, a.data) <= DIAS_DE_FOLGA))) return false;
+  return fotos.some((f) => {
+    const depois = negocios.filter((n) => n.data > f.data);
+    const maior = Math.max(...fotos.filter((x) => x.data >= f.data).map((x) => numero(x.quantidade)));
+    return numero(f.quantidade) + soma(depois) <= 1e-6 && -soma(depois.filter((n) => n.quantidade < 0)) + 1e-6 >= maior;
+  });
+};
 
 /**
  * Foto única da corretora: tudo numa data só, a mais recente entre os papéis.
@@ -221,18 +232,22 @@ const vendido = (a, vendas) => vendas
  * noite, porque só vale a última foto de cada fonte. Ele para quando `outra`, a
  * foto mais nova do papel em outra fonte, passa de cinco dias da saida: é cota de
  * outra corretora. Antes disso pode ser a B3 com a venda ainda sem liquidar.
- * vendas: {asset_id: vendasDe(...)}. Ação, FII e ETF só são zerados com venda que
- * cubra as cotas da última foto. A corretora também esconde papel que o dono não
- * vendeu; sem a venda, ele vai em `mantidas`, com as últimas cotas e valor vistos.
- * b3: {data, papeis}, a última foto da B3 e os asset_ids com cotas nela. Mais nova
- * que a última vez que o papel foi visto, é ela que decide: se mostra o papel,
- * nada é gravado aqui e vale a linha dela; se não mostra, ele saiu.
+ * negocios: {asset_id: negociosDe(...)}, sem os papéis cuja leitura falhou. Ação, FII
+ * e ETF só são zerados com venda que cubra as cotas. A corretora também esconde papel
+ * que o dono não vendeu; sem a venda, ele vai em `mantidas`, com as últimas cotas e
+ * valor vistos. `lido` diz se os negócios foram lidos: só então o zero antigo é apagado.
+ * b3: {data, papeis, tipos}, a última foto da B3, os asset_ids com cotas e as classes
+ * nela. Mais nova que a última vez que o papel foi visto, é ela que decide: se mostra
+ * o papel, nada é gravado aqui e vale a linha dela; se não mostra, mas traz a classe
+ * dele, ele saiu. Sem a classe, a aba pode ter faltado no arquivo: não prova nada.
+ * anteriores.vendida e .encerrada: o zero já gravado teve prova, de venda ou outra.
+ * Vale enquanto o papel não voltar, mesmo que a leitura de hoje falhe.
  * semValor: papel sem quantidade ou sem valor. Ausente não é zero; com um
  * deles a foto do dia não serve, e quem chama mantém a anterior. O papel vivo que
  * não dá para identificar também entra aqui quando outro sumiu na mesma noite:
  * podem ser o mesmo. Sem classificação, vale o tipo da última foto.
  */
-export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [], iguais = {}, vendas = {}, b3 = null }) {
+export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora, atualizado = null, anteriores = [], fiis = [], iguais = {}, negocios = {}, b3 = null }) {
   const vivos = semRepetir(investimentos).filter(vivo);
   // Lista vazia não prova venda: pode ser falha da corretora.
   let data = vivos.map((i) => dia(i.date)).filter(Boolean).sort().at(-1)
@@ -273,21 +288,23 @@ export function planejarPosicao({ investimentos, ativos, mapa, emOutraCorretora,
   if (data && visto && (antesDoZero || voltou)) data = visto;
   const naB3 = new Set((b3?.papeis ?? []).flatMap((id) => [id, ...(iguais[id] ?? [])]));
   const destino = (a) => {
-    if (a.tomado || !PRECISA_DE_VENDA.has(a.tipo) || DIREITO.test(a.ticker) || vendido(a, vendas[a.asset_id] ?? [])) return "saiu";
-    if (b3?.data > a.data) return naB3.has(a.asset_id) ? "b3" : "saiu";
-    return "mantido";
+    if (a.tomado || a.vendida || !PRECISA_DE_VENDA.has(a.tipo) || DIREITO.test(a.ticker)) return "saiu";
+    if (b3?.data > a.data && naB3.has(a.asset_id)) return "b3";
+    return a.encerrada || (b3?.data > a.data && b3.tipos.includes(a.tipo)) ? "saiu" : "mantido";
   };
-  const conferidos = sumiram.filter((a) => data && a.data <= data).map((a) => ({ ...a, destino: destino(a) }));
+  const conferidos = sumiram.filter((a) => data && a.data <= data)
+    .map((a) => ({ ...a, vendida: !a.tomado && (a.vendida || vendido(a, negocios[a.asset_id] ?? [])) }))
+    .map((a) => ({ ...a, destino: destino(a) }));
   const mantidas = conferidos.filter((a) => a.destino === "mantido")
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo, tomado: false, mantida: true,
-      vistoEm: a.data, quantidade: numero(a.quantidade), valor: numero(a.valor), preco: numero(a.valor) / numero(a.quantidade) }));
+      vistoEm: a.data, lido: a.asset_id in negocios, quantidade: numero(a.quantidade), valor: numero(a.valor), preco: numero(a.valor) / numero(a.quantidade) }));
   // Cotas que seguem valendo, aqui ou na B3, não convivem com um zero.
   const seguem = new Set(conferidos.filter((a) => a.destino !== "saiu").map((a) => a.asset_id));
   const sairam = conferidos.filter((a) => a.destino === "saiu" && !seguem.has(a.asset_id));
   // Um zero por papel, mesmo que as cotas e o aluguel tenham saído juntos.
   const encerradas = [...new Map(sairam.map((a) => [a.asset_id, a])).values()]
     .map((a) => ({ assetId: a.asset_id, codigo: a.ticker, nome: a.ticker, tipo: a.tipo,
-      tomado: false, quantidade: 0, valor: 0, preco: null }));
+      tomado: false, vendida: sairam.some((s) => s.asset_id === a.asset_id && s.vendida), quantidade: 0, valor: 0, preco: null }));
   const saiuHoje = sairam.some((a) => !a.saida);
   if (saiuHoje) semValor.push(...semCodigo);
   return {

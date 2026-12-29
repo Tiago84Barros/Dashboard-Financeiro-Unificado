@@ -165,16 +165,24 @@ do dono.
    - A declaração de IRPF usa a foto de dezembro do Open Finance. Ela não traz o
      custo: ele vem do último extrato antes dela, de qualquer mês, e só com a mesma
      quantidade.
-   - Ação, FII e ETF só entram zerados com prova: vendas na Pluggy
-     (`/investments/{id}/transactions`, tipo `SELL`) que cubram as cotas da última foto,
-     ou uma foto da B3 mais nova que não mostre mais o papel. A corretora já escondeu
-     papel que o dono não vendeu. Sem prova, as últimas cotas e o último valor vistos
-     se repetem na foto do dia (`source_id` terminado em `-mantida`, contagem
-     `posicoes_mantidas`) e o zero gravado antes sem prova é apagado. Foto da B3 mais
-     nova que ainda mostra o papel vale no lugar da linha mantida. Título, fundo e
-     direito de subscrição vencem ou caducam: neles, sumir continua sendo sair.
-     Limite: papel que troca de código some sem venda, e o código antigo fica junto do
-     novo até a próxima Posição da B3.
+   - Ação, FII e ETF só entram zerados com prova. A corretora já escondeu papel que o
+     dono não vendeu. Valem duas provas:
+     - os negócios da Pluggy (`/investments/{id}/transactions`, `BUY` e `SELL`) feitos
+       depois de uma das últimas fotos levam as cotas a zero. A recompra desconta a venda;
+     - uma foto da B3 mais nova traz a classe do papel e não mostra mais o papel. Sem a
+       classe, a aba pode ter faltado no arquivo, e a foto não prova nada.
+
+     A prova fica no zero gravado (`source_id` terminado em `-vendida` ou `-encerrada`)
+     e vale até o papel voltar, mesmo que a leitura dos negócios falhe depois.
+     Sem prova, as últimas cotas e o último valor vistos se repetem na foto do dia
+     (`-mantida`, contagem `posicoes_mantidas`), e o zero antigo sem prova é apagado se
+     os negócios foram lidos. Papel que some no mesmo dia em que foi visto fica com a
+     linha de visto. Foto da B3 mais nova que ainda mostra o papel vale no lugar da
+     linha mantida. Título, fundo e direito de subscrição vencem ou caducam: neles,
+     sumir continua sendo sair.
+     Limites: papel que troca de código some sem venda, e o código antigo fica junto do
+     novo até a próxima Posição da B3. Venda no mesmo dia da única foto não prova saída.
+     Papel que era o único da classe na B3 também não sai pela foto dela.
    - Papel vendido entra zerado toda noite. O zero para quando outra fonte mostra o
      papel mais de cinco dias depois da saída: são cotas de outra corretora. Antes
      disso a B3 ainda pode mostrar a venda sem liquidar.

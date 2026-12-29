@@ -7,7 +7,7 @@
 // console levam contagens e códigos, nunca descrição, valor ou número de conta.
 import postgres from "npm:postgres@3.4.5";
 import { dia, escolherContas, planejar, REVISAR } from "./nucleo.mjs";
-import { papeisAConferir, planejarPosicao, planejarProventos, registrosIguais, vendasDe } from "./custodia.mjs";
+import { negociosDe, papeisAConferir, planejarPosicao, planejarProventos, registrosIguais } from "./custodia.mjs";
 import { clientePluggy, ErroCarga, resumoConexao } from "./pluggy.mjs";
 
 const JANELA_DIAS = 60;
@@ -192,9 +192,9 @@ async function carregar(sql: any, cfg: any, custodias: any[]) {
   });
 }
 
-// As vendas dos papéis que sumiram, antes da transação para não segurar a trava.
-// Movimento que não pôde ser lido fica sem venda: o papel é mantido, não zerado.
-async function lerVendas(sql: any, api: any, cfg: any, c: any, investimentos: any[]) {
+// As compras e vendas dos papéis que sumiram, antes da transação para não segurar a trava.
+// Papel com leitura que falhou fica fora do resultado: sem prova, nada muda para ele.
+async function lerNegocios(sql: any, api: any, cfg: any, c: any, investimentos: any[]) {
   const linhas = await sql`
     select a.id, upper(trim(a.ticker)) as ticker, exists (
       select 1 from public.portfolio_position_snapshots s
@@ -204,13 +204,13 @@ async function lerVendas(sql: any, api: any, cfg: any, c: any, investimentos: an
   const papeis = papeisAConferir({ investimentos,
     ativos: Object.fromEntries(linhas.map((a: any) => [a.ticker, a.id])),
     comCotas: linhas.filter((a: any) => a.com_cotas).map((a: any) => a.id) });
-  const vendas: Record<string, any[]> = {};
+  const negocios: Record<string, any[]> = {}, falhou = new Set<string>();
   for (let n = 0; n < papeis.length; n += 5) {
     await Promise.all(papeis.slice(n, n + 5).map(async (p: any) => {
-      try { (vendas[p.asset_id] ??= []).push(...vendasDe(await api.movimentos(p.id))); } catch { /* sem prova */ }
+      try { const lidos = negociosDe(await api.movimentos(p.id)); (negocios[p.asset_id] ??= []).push(...lidos); } catch { falhou.add(p.asset_id); }
     }));
   }
-  return vendas;
+  return Object.fromEntries(Object.entries(negocios).filter(([id]) => !falhou.has(id)));
 }
 
 // Uma corretora: posição (foto do dia) e proventos. Só insere e atualiza as
@@ -222,7 +222,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
   const investimentos = await api.investimentos(c.item_id);
   const inicio = c.conta_extrato ? [dia(c.inicio_proventos), menosDias(DIAS_PROVENTOS)].sort().at(-1)! : null;
   const transacoes = inicio ? await api.transacoes(c.conta_extrato, inicio, menosDias(0)) : [];
-  const vendas = await lerVendas(sql, api, cfg, c, investimentos);
+  const negocios = await lerNegocios(sql, api, cfg, c, investimentos);
   return sql.begin(async (tx: any) => {
     const [{ ok }] = await tx`select pg_try_advisory_xact_lock(hashtext('open_finance_carga')) as ok`;
     if (!ok) throw new ErroCarga("carga_em_andamento");
@@ -256,16 +256,22 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
     const outrasNaB3 = daB3.filter((x: any) => grupoNaB3(x.institution) !== grupoNaB3(c.instituicao));
     // A foto mais nova da B3, de qualquer corretora: decide o papel que sumiu daqui.
     const fotoB3 = await tx`
-      select asset_id, quantity > 0 as com_cotas, report_date::text as data from public.portfolio_position_snapshots
+      select asset_id, asset_type as tipo, quantity > 0 as com_cotas, report_date::text as data from public.portfolio_position_snapshots
        where user_id = ${cfg.user_id} and source_table in ('b3_posicao', 'b3_posicao_detalhada')
          and report_date = (select max(report_date) from public.portfolio_position_snapshots
                              where user_id = ${cfg.user_id} and source_table in ('b3_posicao', 'b3_posicao_detalhada'))`;
-    const b3 = fotoB3.length ? { data: fotoB3[0].data, papeis: fotoB3.filter((x: any) => x.com_cotas).map((x: any) => x.asset_id) } : null;
+    const b3 = fotoB3.length ? { data: fotoB3[0].data, papeis: fotoB3.filter((x: any) => x.com_cotas).map((x: any) => x.asset_id),
+      tipos: fotoB3.map((x: any) => x.tipo) } : null;
     // A linha mantida repete as últimas cotas vistas; não conta como vista de novo.
-    // maior: a maior quantidade nos cinco dias até a última foto com cotas.
+    // fotos: as dos cinco dias até a última com cotas, e a anterior a elas.
+    // vendida, encerrada: o zero depois dela foi gravado com prova, de venda ou outra.
     // saida: o primeiro zero gravado depois da última foto com cotas.
     // zerado: o último zero depois dela, que ainda vale se o papel voltar.
     // outra: a última foto de outra fonte, se ela ainda mostra o papel.
+    const provado = (prova: string) => tx`exists (
+        select 1 from public.portfolio_position_snapshots z
+         where z.user_id = ${cfg.user_id} and z.asset_id = u.asset_id and z.source_system = 'open_finance' and z.source_table = ${c.fonte}
+           and z.quantity = 0 and z.report_date > u.data::date and z.source_id like ${"%-" + prova})`;
     const anteriores = await tx`
       select u.*, (
         select min(z.report_date)::text from public.portfolio_position_snapshots z
@@ -282,10 +288,14 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
            and o.report_date = (select max(m.report_date) from public.portfolio_position_snapshots m
                                  where m.user_id = o.user_id and m.source_system = o.source_system
                                    and m.source_table = o.source_table)) as outra, (
-        select max(m.quantity) from public.portfolio_position_snapshots m
-         where m.user_id = ${cfg.user_id} and m.asset_id = u.asset_id and m.source_system = 'open_finance'
-           and m.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and coalesce(m.source_id, '') not like '%-mantida'
-           and m.report_date between u.data::date - 5 and u.data::date) as maior
+        select jsonb_agg(jsonb_build_object('data', f.data::text, 'quantidade', f.quantity)) from (
+          select m.report_date as data, m.quantity, max(m.report_date) filter (where m.report_date < u.data::date - 5) over () as antes
+            from public.portfolio_position_snapshots m
+           where m.user_id = ${cfg.user_id} and m.asset_id = u.asset_id and m.source_system = 'open_finance'
+             and m.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and coalesce(m.source_id, '') not like '%-mantida'
+             and m.quantity > 0 and m.report_date <= u.data::date) f
+         where f.data >= coalesce(f.antes, u.data::date - 5)) as fotos,
+        ${provado("vendida")} as vendida, ${provado("encerrada")} as encerrada
         from (
         select distinct on (s.asset_id, s.quantity < 0) s.asset_id, a.ticker, s.asset_type as tipo, s.quantity < 0 as tomado, s.report_date::text as data,
                s.quantity as quantidade, s.market_value as valor
@@ -294,7 +304,7 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
            and s.source_table in (${c.fonte}, ${"pluggy_" + c.id}) and s.quantity <> 0
            and coalesce(s.source_id, '') not like '%-mantida'
          order by s.asset_id, s.quantity < 0, s.report_date desc) u`;
-    const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, atualizado, anteriores, iguais, vendas, b3,
+    const posicao = planejarPosicao({ investimentos, ativos, mapa: c.mapa, atualizado, anteriores, iguais, negocios, b3,
       fiis: cadastro.filter((a: any) => a.class === "reit").map((a: any) => a.id),
       emOutraCorretora: [...outras, ...outrasNaB3].map((o: any) => o.asset_id) });
     // Fundo fica com o nome do cadastro: o da corretora muda e a tela classifica por ele.
@@ -339,6 +349,11 @@ async function carregarCustodia(sql: any, cfg: any, c: any) {
   });
 }
 
+// O papel que some no mesmo dia em que foi visto continua com a linha de visto: a
+// foto do dia é trocada inteira, e como mantida ele perderia as últimas cotas vistas.
+const sufixo = (l: any, data: string) => l.tomado ? "-tomado" : l.quantidade === 0 ? (l.vendida ? "-vendida" : "-encerrada")
+  : l.mantida && l.vistoEm !== data ? "-mantida" : "";
+
 async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos: any) {
   const foto = [...posicao.linhas, ...posicao.encerradas, ...posicao.mantidas];
   // Com papel sem valor, a foto de ontem, completa, vale mais que a de hoje furada.
@@ -348,15 +363,16 @@ async function gravarCustodia(tx: any, cfg: any, c: any, posicao: any, proventos
       quantity: l.quantidade, market_price: l.preco, market_value: l.valor,
       asset_name: l.nome, asset_type: l.tipo, is_loaned: l.tomado, institution: c.instituicao,
       currency: "BRL", country: "BR", source_system: "open_finance", source_table: c.fonte,
-      source_id: `${c.fonte}-${l.codigo}${l.tomado ? "-tomado" : l.mantida ? "-mantida" : ""}`,
+      source_id: `${c.fonte}-${l.codigo}${sufixo(l, posicao.data)}`,
     }));
     // A mesma data relida pode ter perdido um papel: a foto é trocada inteira.
     await tx`delete from public.portfolio_position_snapshots
               where user_id = ${cfg.user_id} and portfolio_id = ${c.portfolio_id} and report_date = ${posicao.data}
                 and source_system = 'open_finance' and source_table = ${c.fonte}`;
     await tx`insert into public.portfolio_position_snapshots ${tx(linhas)}`;
-    // O zero que esta carga gravou sem prova de venda sai da história.
-    for (const m of posicao.mantidas) {
+    // O zero que esta carga gravou sem prova sai da história. Só depois de ler os
+    // negócios: com a leitura fora do ar, nada do que já está gravado é apagado.
+    for (const m of posicao.mantidas.filter((x: any) => x.lido)) {
       await tx`delete from public.portfolio_position_snapshots
                 where user_id = ${cfg.user_id} and portfolio_id = ${c.portfolio_id} and asset_id = ${m.assetId}
                   and source_system = 'open_finance' and source_table = ${c.fonte} and quantity = 0 and report_date > ${m.vistoEm}`;
