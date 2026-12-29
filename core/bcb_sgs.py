@@ -16,7 +16,10 @@ from __future__ import annotations
 import html
 import logging
 import re
-from datetime import date
+import threading
+import time
+from datetime import date, timedelta
+from decimal import Decimal
 
 logger = logging.getLogger(__name__)
 
@@ -116,3 +119,63 @@ def ultimo_valor_sgs(codigo: int, janela_dias: int = 45,
     if not serie:
         return None
     return serie[max(serie)]
+
+
+# ── TR ───────────────────────────────────────────────────────────────────────
+
+SERIE_TR = 226
+#: A REST recusa mais de dez anos de série diária num pedido só.
+_ANOS_POR_PEDIDO = 9
+_ESPERA_APOS_FALHA = 600.0
+_tr_lida: dict[date, tuple[date, dict[date, Decimal]]] = {}
+_tr_falhou_em: dict[date, float] = {}
+_trava_tr = threading.Lock()
+
+
+def _tr_rest(inicio: date, fim: date, timeout: float) -> dict[date, Decimal]:
+    import requests
+
+    r = requests.get(f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{SERIE_TR}/dados",
+                     params={"formato": "json", "dataInicial": f"{inicio:%d/%m/%Y}",
+                             "dataFinal": f"{fim:%d/%m/%Y}"}, timeout=timeout)
+    r.raise_for_status()
+    # Há mais de uma linha por data de início; vale a última, a do mês cheio.
+    return {_data(p["data"]): Decimal(str(p["valor"]).replace(",", ".")) for p in r.json()}
+
+
+def _baixar_tr(inicio: date, fim: date, timeout: float) -> dict[date, Decimal]:
+    serie: dict[date, Decimal] = {}
+    while inicio <= fim:
+        ate = min(fim, date(inicio.year + _ANOS_POR_PEDIDO, inicio.month, 1))
+        try:
+            parte = _tr_rest(inicio, ate, timeout)
+        except Exception as exc:  # noqa: BLE001 - a reserva tenta em seguida
+            logger.warning("[bcb_sgs] TR pela REST falhou (%s).", type(exc).__name__)
+            soap, motivo = baixar_sgs_soap(SERIE_TR, inicio, ate, timeout=timeout * 2)
+            if motivo:
+                return {}
+            parte = {d: Decimal(str(v)) for d, v in soap.items()}
+        serie.update(parte)
+        inicio = ate + timedelta(days=1)
+    return serie
+
+
+def tr_mensal(inicio: date, hoje: date, timeout: float = 8.0) -> dict[date, Decimal]:
+    """TR em % do mês que começa em cada data, desde ``inicio``. Lida uma vez por dia.
+
+    Se o Banco Central não responde, vale a última leitura deste processo; sem ela,
+    vazio, e quem chama avisa que a correção ficou de fora.
+    """
+    with _trava_tr:
+        lida_em, serie = _tr_lida.get(inicio, (None, {}))
+        falhou = _tr_falhou_em.get(inicio)
+        esperando = falhou is not None and time.monotonic() - falhou < _ESPERA_APOS_FALHA
+        if lida_em == hoje or esperando:
+            return serie
+        nova = _baixar_tr(inicio, hoje, timeout)
+        if not nova:
+            _tr_falhou_em[inicio] = time.monotonic()
+            return serie
+        _tr_falhou_em.pop(inicio, None)
+        _tr_lida[inicio] = (hoje, nova)
+        return nova

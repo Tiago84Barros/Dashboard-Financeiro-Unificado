@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api import chat_ativo as ativo
 from api import chat_carteira_fii as carteira_fii
+from api import chat_casa as casa
 from api import chat_controle_financeiro as controle_financeiro
 from api import chat_imoveis as imoveis
 from api import chat_portfolio_b3 as portfolio_b3
@@ -310,6 +311,21 @@ def imoveis_mensagem(corpo: PerguntaPortfolio) -> dict:
 @router.post("/imoveis-dividas/limpar", dependencies=[Depends(exigir_token)])
 def imoveis_limpar() -> dict:
     return imoveis.limpar()
+
+
+@router.get("/casa-financiada")
+def casa_chat() -> dict:
+    return casa.montar()
+
+
+@router.post("/casa-financiada/mensagem", dependencies=[Depends(exigir_token)])
+def casa_mensagem(corpo: PerguntaPortfolio) -> dict:
+    return casa.responder(corpo.pergunta, date.today())
+
+
+@router.post("/casa-financiada/limpar", dependencies=[Depends(exigir_token)])
+def casa_limpar() -> dict:
+    return casa.limpar()
 
 
 @router.get("/controle-financeiro")

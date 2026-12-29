@@ -119,12 +119,14 @@ _log = logging.getLogger("api")
 N_OPCOES_MES = 12
 #: As seções do app web, na ordem do Streamlit. "A pagar e receber" e o "IPCA Pessoal" (a v1) ficam de fora por decisão do usuário
 #: (09/12/2026): não serão migrados; do IPCA fica só a v2. Dashboard, Análises, Tabelas, Cartão e Inflação pessoal já existem no app web.
+#: "Casa financiada" só existe no app web e tem rota própria (``api/telas/casa_financiada.py``).
 SECOES = [
     ("dashboard", "📊 Dashboard", True),
     ("analises", "📈 Análises", True),
     ("tabelas", "🧾 Tabelas", True),
     ("cartao_credito", "💳 Cartão de Crédito", True),
     ("ipca_pessoal_v2", "🧺 Inflação pessoal", True),
+    ("casa_financiada", "🏠 Casa financiada", True),
 ]
 
 DESCRICAO_RENDA = "Somatório de todas as entradas no período selecionado."

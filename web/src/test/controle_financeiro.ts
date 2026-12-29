@@ -16,6 +16,7 @@ export const baseFixture: Base = {
     { id: "tabelas", rotulo: "🧾 Tabelas", disponivel: true },
     { id: "cartao_credito", rotulo: "💳 Cartão de Crédito", disponivel: true },
     { id: "ipca_pessoal_v2", rotulo: "🧺 Inflação pessoal", disponivel: true },
+    { id: "casa_financiada", rotulo: "🏠 Casa financiada", disponivel: true },
   ],
   avisos: [],
 }

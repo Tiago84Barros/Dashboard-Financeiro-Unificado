@@ -6,6 +6,7 @@ import { FiltroSelecao, useFiltroUrl } from "@/kit/Filtros"
 import { buscarBase } from "./api"
 import { Analises } from "./Analises"
 import { Cartao } from "./Cartao"
+import { CasaFinanciada } from "./casa/CasaFinanciada"
 import { Dashboard } from "./Dashboard"
 import { IpcaPessoalV2 } from "./IpcaPessoalV2"
 import { NovoLancamento } from "./NovoLancamento"
@@ -30,6 +31,7 @@ function conteudoSecao(secao: Secao, ano: number, mes: number, versao: number) {
   if (secao.disponivel && secao.id === "tabelas") return <Tabelas ano={ano} mes={mes} versao={versao} />
   if (secao.disponivel && secao.id === "cartao_credito") return <Cartao ano={ano} mes={mes} />
   if (secao.disponivel && secao.id === "ipca_pessoal_v2") return <IpcaPessoalV2 />
+  if (secao.disponivel && secao.id === "casa_financiada") return <CasaFinanciada />
   return <p style={{ color: "var(--texto-suave)" }}>Esta seção não está disponível nesta versão.</p>
 }
 

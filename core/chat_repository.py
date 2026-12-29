@@ -85,6 +85,7 @@ SECOES: tuple[Secao, ...] = (
     Secao("Carteira por classe", "chat_carteira", ("chat_carteira_",)),
     # Só existe na web: não há chave de sessão do Streamlit para limpar.
     Secao("Imóveis e dívidas", "imoveis_dividas", ()),
+    Secao("Casa financiada", "casa_financiada", ()),
 )
 
 
